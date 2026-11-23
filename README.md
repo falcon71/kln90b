@@ -4,46 +4,11 @@ This is a simulation of the Bendix/King KLN 90B GPS for the Microsoft Flight Sim
 
 ## Pilots
 
-Download the current version on the [releases page](https://github.com/falcon71/kln90b/releases/latest). This package
-only contains the GPS device. To use the KLN 90B, you will need
-an [aircraft that incorporates this project](https://github.com/falcon71/kln90b/wiki/Aircraft-using-the-KLN-90B).
-
-> [!NOTE]  
-> Version [2.x](https://github.com/falcon71/kln90b/releases/latest) is only compatible with MSFS 2024.  
-> Version [1.x](https://github.com/falcon71/kln90b/releases?q=tag%3Av1) is only compatible with MSFS 2020.
-
-Documentation for the real device:
-
-[KLN-90B Abbreviated Operation Manual](https://www.bendixking.com/content/dam/bendixking/en/documents/document-lists/downloads-and-manuals/006-08774-0000-KLN-90B-Abbreviated-Operations-Manual.pdf)  
-[KLN-90B Pilot's Guide](https://www.bendixking.com/content/dam/bendixking/en/documents/document-lists/downloads-and-manuals/006-08773-0000-KLN-90B-Pilots-Guide.pdf)
+Please see the [home page](https://falcon71.github.io/kln90b/) for downloads and documentation.
 
 You can join our Discord community here:
 
 [![Discord](https://discordapp.com/api/guilds/1203664270282334248/widget.png?style=banner2)](https://discord.gg/ZdQ6htedtT)
-
-### Keyboard Mode
-
-When a cursor is active, left click on the CRSR indication to switch to keyboard mode. While KYBD is flashing, the
-simulator will disable all inputs, including joystick inputs. To leave keyboard mode, right click anywhere on the
-screen or press Escape.
-
-Hardware such as a Stream Deck can use the H events `KLN90B_LeftKeyboard_Toggle` and `KLN90B_RightKeyboard_Toggle`
-instead of the click. They turn the cursor on if it is off and switch that side to keyboard mode. Pressed again, they
-leave keyboard mode and the cursor stays on.
-
-Mapping:
-
-* Home, End: Outer knob
-* Page up, Page down: Inner knob
-* Enter: ENT
-* Delete: CLR
-* A-Z, 0-9 and backspace work in certain text and number fields
-* 0 also types a blank digit, for example the thousands of an NDB frequency below 1000 kHz
-* Escape: Leave keyboard mode
-
-## FAQ
-
-Please see the [Wiki](https://github.com/falcon71/kln90b/wiki/FAQ) for answers to common questions.
 
 ## Aircraft developers
 
