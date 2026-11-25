@@ -866,3 +866,27 @@ SET 4 on, restarted by the maintainer before the check; raw data and report in
   check cannot show the page, so the page and its answers follow the Pilot's Guide and the design of #77.
 - The third-party AVsoftech KLN 90B trainer, which is unreliable, does not model the question either: SWR and the
   fixes of the KAPA procedures PIKES2 and DANDD1 entered into flight plans brought up no page.
+
+**2026-11-25** (the ETA of the RAIM prediction, OTH 3 on the 89 and STA 5 on the 90B, #473; take-home flying, FPL 0
+ending at GRB, GS 120 kt and later 60 kt, the screen recorded every 10 to 12 s)
+- On entering the page the destination and the ETA show the current values: the ETA matched the FPL 0 UTC column, and
+  a Direct To a waypoint outside FPL 0 made that waypoint the destination. At GS 0 both show dashes and no
+  prediction starts. The prediction starts by itself on entering the page, without ENT.
+- While the page is shown, the default ETA is refreshed in jumps. Flying away from the destination (the ETA growing
+  about 2 minutes a minute), it went 17:23, 17:26, 17:29, 17:31, 17:34, 17:36, a jump about every 80 s. With a slow
+  drift (about 0.4 minutes a minute) it kept 18:00 for five minutes and then jumped to 18:03, while NAV 3 moved on in
+  steps of one minute and showed the same values. The data fit a refresh once the ETA is more than about 2 minutes off
+  (medium for the exact threshold).
+- An ETA entered by the pilot (19:00) was never overwritten while the page was shown: it held for 3.5 minutes while the
+  current ETA drifted about 2 minutes a minute.
+- A destination entered by the pilot gets the ETA direct from the present position (7.0 NM at 60 kt), and the cursor
+  moves on to the ETA. That ETA was not refreshed while the page was shown, although the distance grew from about 7 to
+  10 NM.
+- Leaving the page and coming back shows the default destination and ETA again, after either entry.
+- Not observable: take-home flying tracks no satellites, so the prediction never finished, and whether a refreshed ETA
+  starts a new prediction could not be seen. Nor whether a dashed ETA fills in while the page is shown, since the
+  groundspeed is set on another page.
+- The third-party AVsoftech KLN 90B trainer, which is unreliable, showed a blank DEST and a fixed ETA on STA 5 that did
+  not change over a page change, with its receiver still in INIT.
+- Left behind in the trainer: OBS mode on course 193, a Direct To 91C, GS 60, GRB added as the last waypoint of FPL 0,
+  its data column set to UTC.

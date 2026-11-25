@@ -5,6 +5,7 @@ import {GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {predictRaim} from '../../../../kln90b/GpsSolution';
 import {RAIM_ENROUTE_NOT_APPROACH, stubSatellites} from '../../../harness/predictionStub';
 import {standardRoute} from '../../../harness/fixtures';
+import {intersection} from '../../../harness/navdata/builders';
 import {distanceNm} from '../../../harness/flight/geo';
 import {Screen} from '../../../harness/render/screen';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
@@ -215,6 +216,191 @@ describe('STA 5 page, the defaults of the RAIM prediction (6-20)', () => {
         expect(new Date(times[3]).toISOString().slice(11, 16)).toBe(hhmm);
         //The DOP of a fresh context reads 0, which counts as available: only predict() makes the bars mean something
         expect(predict.mock.invocationCallOrder).toEqual(setPosition.mock.invocationCallOrder.map(n => n + 1));
+    });
+});
+
+// 6-20: the unit keeps the default ETA up to date. The KLN 89 trainer's OTH 3 (2026-11-25, docs/kln89-trainer-record.md)
+// refreshes it while the page is shown, in jumps once it is more than about 2 minutes off, and only while the DEST and the
+// ETA are still the defaults; a DEST the pilot enters gets the ETA direct from the present position (#473). The aircraft
+// stands still in these tests, so the ETA moves with the groundspeed set, and with the seconds that pass
+describe('STA 5 page, the ETA kept up to date (6-20, #473)', () => {
+    const here = {lat: 47.01, lon: 8.02};
+    const hhmmAt = (ms: number) => new Date(ms).toISOString().slice(11, 16);
+    const shownEta = () => Screen.read().rows('L')[2].slice(6, 11);
+
+    /** The ETA at KBBB along the route from here at the groundspeed, measured with geo.ts */
+    function routeEtaMs(groundspeedKt: number): number {
+        const {abc, kbbb} = standardRoute();
+        return Date.now() + (distanceNm(here, abc) + distanceNm(abc, kbbb)) / groundspeedKt * 3600 * 1000;
+    }
+
+    /** The groundspeed that puts the route ETA `minutes` later than it is at 120 kt */
+    function groundspeedForLaterEta(minutes: number): number {
+        const {abc, kbbb} = standardRoute();
+        const nm = distanceNm(here, abc) + distanceNm(abc, kbbb);
+        return nm / (nm / 120 + minutes / 60);
+    }
+
+    async function atSta5(): Promise<HeadlessUnit> {
+        const unit = await bootOnStandardRoute();
+        await moveAircraft(unit, here, {groundspeedKt: 120, trackTrue: 50});
+        await unit.panel.selectPage('L', 'STA 5');
+        expect(shownEta()).toBe(hhmmAt(routeEtaMs(120))); // Precondition: the default ETA at 120 kt
+        await vi.advanceTimersByTimeAsync(11_000);
+        expect(Screen.read().rows('L')[4]).toBe('  èèèèèèè  '); // Precondition: the first prediction is done
+        return unit;
+    }
+
+    it('refreshes the default ETA while the page is shown, and predicts again (6-20, #473)', async () => {
+        const unit = await atSta5();
+
+        await moveAircraft(unit, here, {groundspeedKt: 60});
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(shownEta()).toBe(hhmmAt(routeEtaMs(60)));
+        expect(Screen.read().rows('L')[4]).toBe(' COMPUTING ');
+        const refreshed = shownEta();
+        const setPosition = vi.spyOn(unit.props.sensors.in.gps.raimPrediction, 'setPosition');
+        await vi.advanceTimersByTimeAsync(11_000);
+        expect(setPosition.mock.calls).toHaveLength(7);
+        expect(hhmmAt(setPosition.mock.calls[3][3])).toBe(refreshed);
+        expect(Screen.read().rows('L')[4]).toBe('  èèèèèèè  ');
+    });
+
+    // The KLN 89 kept its ETA for five minutes while the current ETA drifted about 2 minutes, and NAV 3 moved on in steps
+    // of one minute
+    it('keeps the default ETA while it is off by less than 2 minutes (#473)', async () => {
+        const unit = await atSta5();
+        const before = shownEta();
+
+        await moveAircraft(unit, here, {groundspeedKt: groundspeedForLaterEta(1.25)});
+        await vi.advanceTimersByTimeAsync(5000);
+
+        expect(unit.props.memory.navPage.eteToDest).not.toBeNull(); // Precondition: the unit has an ETA
+        expect(shownEta()).toBe(before);
+        expect(Screen.read().rows('L')[4]).toBe('  èèèèèèè  ');
+    });
+
+    it('refreshes the default ETA once it is off by more than 2 minutes (#473)', async () => {
+        const unit = await atSta5();
+
+        await moveAircraft(unit, here, {groundspeedKt: groundspeedForLaterEta(2.5)});
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(shownEta()).toBe(hhmmAt(routeEtaMs(groundspeedForLaterEta(2.5))));
+    });
+
+    // The trainer showed only later ETAs; an earlier one is off just the same
+    it('refreshes the default ETA when it gets earlier (#473)', async () => {
+        const unit = await atSta5();
+
+        await moveAircraft(unit, here, {groundspeedKt: 240});
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(shownEta()).toBe(hhmmAt(routeEtaMs(240)));
+    });
+
+    // The KLN 89 held a pilot-entered ETA for 3.5 minutes while the current one drifted about 2 minutes a minute
+    it('never overwrites an ETA the pilot entered (6-20, #473)', async () => {
+        const unit = await atSta5();
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 1); // the ETA, after the destination
+        await unit.panel.inner('L', 3);
+        await unit.panel.ent();
+        await unit.panel.cursor('L');
+        const entered = shownEta();
+        expect(entered).not.toBe(hhmmAt(routeEtaMs(120))); // Precondition: the entry changed the ETA
+
+        await moveAircraft(unit, here, {groundspeedKt: 60});
+        await vi.advanceTimersByTimeAsync(5000);
+
+        expect(shownEta()).toBe(entered);
+    });
+
+    // The KLN 89 gave a DEST entered by the pilot the ETA direct from the present position, the cursor moved on to the
+    // ETA, and the ETA stayed while the distance grew
+    it('gives a DEST the pilot enters the ETA direct from the present position, and predicts for it (6-20, #473)', async () => {
+        const {abc} = standardRoute();
+        const unit = await atSta5();
+        await unit.panel.cursor('L');
+        await unit.panel.enterIdent('L', 'ABC');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        expect(Screen.read().rows('L')[1]).toBe('DEST: ABC  '); // Precondition: the DEST was entered
+
+        const direct = Date.now() + distanceNm(here, abc) / 120 * 3600 * 1000;
+        expect(shownEta()).toBe(hhmmAt(direct));
+        expect(Screen.read().rows('L')[4]).toBe(' COMPUTING ');
+        await unit.panel.cursor('L');
+
+        await moveAircraft(unit, here, {groundspeedKt: 60});
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(shownEta()).toBe(hhmmAt(direct));
+    });
+
+    // The entry counts, not the waypoint: the default destination entered by the pilot gets its direct ETA too, which is
+    // not the ETA along the route, and keeps it
+    it('keeps the direct ETA of the default destination when the pilot enters it (6-20, #473)', async () => {
+        const {kbbb} = standardRoute();
+        const unit = await atSta5();
+        await unit.panel.cursor('L');
+        await unit.panel.enterIdent('L', 'KBBB');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await unit.panel.cursor('L');
+        expect(Screen.read().rows('L')[1]).toBe('DEST: KBBB '); // Precondition: the same DEST as the default
+        const direct = hhmmAt(Date.now() + distanceNm(here, kbbb) / 120 * 3600 * 1000);
+        expect(direct).not.toBe(hhmmAt(routeEtaMs(120))); // Precondition: the direct ETA is not the one along the route
+
+        await vi.advanceTimersByTimeAsync(5000);
+
+        expect(shownEta()).toBe(direct);
+    });
+
+    // Not observed in the trainer: once the default destination is another waypoint (a Direct To here), the ETA to it
+    // would not belong to the DEST shown, so the page keeps both
+    it('stops refreshing when the default destination changes while the page is shown (#473)', async () => {
+        const {kaaa} = standardRoute();
+        const unit = await atSta5();
+        const before = shownEta();
+
+        unit.props.memory.navPage.activeWaypoint.directTo(kaaa, intersection('OUTSD', 47.6, 8.4)); // not in FPL 0
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(unit.props.memory.navPage.activeWaypoint.getDestination()?.icaoStruct.ident).toBe('OUTSD'); // Precondition
+        expect(hhmmAt(Date.now() + unit.props.memory.navPage.eteToDest! * 1000)).not.toBe(before); // Precondition: another ETA
+
+        expect(Screen.read().rows('L').slice(1, 3)).toEqual(['DEST: KBBB ', `ETA:  ${before}`]);
+    });
+
+    // Leaving the page drops the pilot's entries: the KLN 89 showed the default DEST and ETA again
+    it('shows the default ETA again after leaving the page (6-20, #473)', async () => {
+        const unit = await atSta5();
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 1);
+        await unit.panel.inner('L', 3);
+        await unit.panel.ent();
+        await unit.panel.cursor('L');
+        expect(shownEta()).not.toBe(hhmmAt(routeEtaMs(120))); // Precondition: the entry changed the ETA
+
+        await unit.panel.selectPage('L', 'STA 4');
+        await unit.panel.selectPage('L', 'STA 5');
+
+        expect(shownEta()).toBe(hhmmAt(routeEtaMs(120)));
+    });
+
+    // Not observed in the trainer: there the groundspeed is set on another page. A blank ETA is the default too, so it
+    // fills in once the unit has one
+    it('fills in the blank default ETA once the unit has one (#473)', async () => {
+        const unit = await bootOnStandardRoute();
+        await moveAircraft(unit, here, {groundspeedKt: 0});
+        await unit.panel.selectPage('L', 'STA 5');
+        expect(Screen.read().rows('L')[2]).toBe('ETA:  __:__'); // Precondition: no ETA
+
+        await moveAircraft(unit, here, {groundspeedKt: 120, trackTrue: 50});
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(shownEta()).toBe(hhmmAt(routeEtaMs(120)));
+        expect(Screen.read().rows('L')[4]).toBe(' COMPUTING ');
     });
 });
 

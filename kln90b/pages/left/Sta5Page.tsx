@@ -2,6 +2,8 @@ import {
     DebounceTimer,
     Facility,
     FSComponent,
+    ICAO,
+    UnitType,
     UserSetting,
     VNode,
 } from '@microsoft/msfs-sdk';
@@ -27,6 +29,8 @@ type Sta5PageTypes = {
 }
 
 const RAIM_CALCULATION_TIME = 10 * 1000; //No idea, the manual mentions a few seconds
+/** #473: the default ETA jumps to the current one once it is off by more than this. KLN 89 trainer, 2026-11-25 */
+const ETA_REFRESH_THRESHOLD = 2 * 60 * 1000;
 
 /**
  * 6-20
@@ -40,6 +44,8 @@ export class Sta5Page extends SixLineHalfPage {
 
     private wpt: Facility | null = this.props.memory.navPage.activeWaypoint.getDestination();
     private etaZulu: TimeStamp | null = null;
+    /** The pilot entered the DEST or the ETA, so the ETA is no longer kept up to date (#473). A new page starts without */
+    private pilotEntered = false;
     private timezoneSetting: UserSetting<number>;
 
     private refDebounce = new DebounceTimer();
@@ -83,14 +89,74 @@ export class Sta5Page extends SixLineHalfPage {
         </pre>);
     }
 
+    tick(blink: boolean): void {
+        this.refreshDefaultEta();
+        super.tick(blink);
+    }
+
+    /**
+     * 6-20: the unit keeps the default ETA up to date. The KLN 89 trainer's OTH 3 (2026-11-25, #473) refreshed it while the
+     * page was shown, but only in jumps: it kept its ETA while the current one drifted about 2 minutes and jumped to it
+     * after that, while NAV 3 moved on in steps of one minute. It refreshed only while the DEST and the ETA were still the
+     * defaults, and every refresh starts a new prediction, since the bars are for the ETA shown (6-20).
+     * Not observed: a blank ETA fills in like any other refresh. A missing ETA (no groundspeed) keeps the one shown, and
+     * a change of the default destination while the page is shown stops the refresh, since the ETA would then belong to
+     * another waypoint than the DEST shown
+     */
+    private refreshDefaultEta(): void {
+        if (this.pilotEntered) {
+            return;
+        }
+        const destination = this.props.memory.navPage.activeWaypoint.getDestination();
+        if (this.wpt === null || destination === null || !ICAO.valueEquals(this.wpt.icaoStruct, destination.icaoStruct)) {
+            return;
+        }
+        const eteToDest = this.props.memory.navPage.eteToDest;
+        if (eteToDest === null) {
+            return;
+        }
+        const eta = this.props.sensors.in.gps.timeZulu.addSeconds(eteToDest);
+        if (this.etaZulu !== null && Math.abs(eta.getTimestamp() - this.etaZulu.getTimestamp()) <= ETA_REFRESH_THRESHOLD) {
+            return;
+        }
+        this.setEta(eta);
+        this.calculateRaim();
+    }
+
+    /**
+     * 6-20: the pilot may enter any waypoint. The KLN 89 trainer (2026-11-25, #473) then showed the ETA direct from the
+     * present position to it and moved the cursor on to the ETA; that ETA was not refreshed while the page was shown
+     */
     private setWpt(waypoint: Facility | null) {
         this.wpt = waypoint;
+        this.pilotEntered = true;
+        if (waypoint !== null) {
+            this.setEta(this.directEta(waypoint));
+        }
         this.calculateRaim();
+    }
+
+    /**
+     * The ETA direct from the present position, or null without a groundspeed. The ETE uses the minimum groundspeed of the
+     * ETEs that NavCalculator computes
+     */
+    private directEta(waypoint: Facility): TimeStamp | null {
+        const groundspeed = this.props.sensors.in.gps.groundspeed;
+        if (groundspeed <= 2) {
+            return null;
+        }
+        const distance = UnitType.GA_RADIAN.convertTo(this.props.sensors.in.gps.coords.distance(waypoint), UnitType.NMILE);
+        return this.props.sensors.in.gps.timeZulu.addSeconds(distance / groundspeed * HOURS_TO_SECONDS);
+    }
+
+    private setEta(eta: TimeStamp | null): void {
+        this.etaZulu = eta;
+        this.children.get("eta").setValue(this.etaZulu?.atTimezone(TIMEZONES[this.timezoneSetting.get()]) ?? null);
     }
 
     private saveTimezone(tzIndex: number): void {
         this.props.userSettings.getSetting("timezone").set(tzIndex);
-        this.children.get("eta").setValue(this.etaZulu?.atTimezone(TIMEZONES[this.timezoneSetting.get()]) ?? null);
+        this.setEta(this.etaZulu);
     }
 
     /**
@@ -100,6 +166,7 @@ export class Sta5Page extends SixLineHalfPage {
      */
     private saveTime(time: TimeStamp): void {
         this.etaZulu = TimeStamp.createTime(time.getHours(), time.getMinutes(), TIMEZONES[this.timezoneSetting.get()]).atTimezone(UTC);
+        this.pilotEntered = true;
         this.calculateRaim();
     }
 
