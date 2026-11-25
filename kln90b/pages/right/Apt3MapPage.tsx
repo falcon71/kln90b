@@ -12,7 +12,6 @@ type Apt3MapPageTypes = {
     canvas: Canvas,
 }
 
-//todo we should see what happens at heliports
 export class Apt3MapPage extends WaypointPage<AirportFacility> {
 
     public readonly cursorController = NO_CURSOR_CONTROLLER;
@@ -53,7 +52,12 @@ export class Apt3MapPage extends WaypointPage<AirportFacility> {
 
     protected redraw() {
         const facility = unpackFacility(this.facility);
-        const runways = facility!.runways.map((r, idx) => RunwayUtils.getOneWayRunways(r, idx));
+        //3-43, #476: a runway entry with a single designation (a helipad such as H1) has only one end and no line to
+        //draw, so it is left out
+        const runways = facility!.runways.map((r, idx) => RunwayUtils.getOneWayRunways(r, idx)).filter(r => r.length >= 2);
+        if (runways.length === 0) {
+            return;
+        }
 
         const flatRunways = runways.reduce((acc, val) => acc.concat(val), []);
 

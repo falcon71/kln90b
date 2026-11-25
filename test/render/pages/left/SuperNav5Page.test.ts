@@ -497,6 +497,24 @@ describe('Super NAV 5 page', () => {
         expect(map.drawn.includes('icon & KAAB')).toBe(symbol);
     });
 
+    // 3-38, #476: a runway entry with a single designation (a helipad such as H1, no '-') has only one end; the other
+    // runways are still drawn and labeled
+    it('skips a runway entry with a single designation (3-38, #476)', async () => {
+        const kaab = airport('KAAB', 47.0, 8.005, {runways: [{heading: 90, lengthFt: 6000}, {heading: 180, lengthFt: 4000}]});
+        (kaab.runways[1] as { designation: string }).designation = 'H1';
+        const map = recordMap({KAAB: kaab});
+        const unit = await bootUnit({
+            facilities: [kaab], position: {lat: 47.0, lon: 8.0},
+            storage: {superNav5Apt: true, superNav5MapRange: 1},
+        });
+        await settle(unit);
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+        await showSuperNav5(unit);
+
+        expect(labels(map.drawn).filter(l => l !== 'KAAB').sort()).toEqual(['09', '27']);
+        expect(unit.errors).toEqual([]);
+    });
+
     // 3-29, 4-8: during the waypoint alert the whole identifier of the active waypoint flashes on Super NAV 5. The
     // aircraft moves at 120 kt 0.4 NM before ABC, 12 s out, inside the 15 s alert of a Direct To with turn anticipation on (#372).
     it('flashes the active identifier during the waypoint alert (3-29, 4-8)', async () => {

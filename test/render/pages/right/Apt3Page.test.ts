@@ -103,6 +103,34 @@ describe('APT 3 page, runway diagram', () => {
         expect(lines).toEqual(['E-W', 'N-S']);
         expect(labels).toEqual(['label 09 W', 'label 18 N', 'label 27 E', 'label 36 S']);
     });
+
+    // 3-43, #476: a runway entry with a single designation (a helipad such as H1, no '-') has only one end, so there is
+    // no line to draw. The other runways are drawn and labeled as before.
+    it('skips a runway entry with a single designation (3-43, #476)', async () => {
+        const half = 2500 / 6076.12;
+        const map = recordMap({W: pointFrom(CENTER, 270, half), E: pointFrom(CENTER, 90, half)});
+        const kaaa = withRunways('KAAA', [{heading: 270}, {heading: 360}]);
+        (kaaa.runways[1] as { designation: string }).designation = 'H1';
+        const unit = await bootUnit({facilities: [kaaa], position: {lat: 47.0, lon: 12.0}});
+        await unit.panel.selectPage('R', 'APT 3');
+
+        const lines = map.drawn.filter(d => d.startsWith('plain')).map(d => d.split(' ').slice(1).sort().join('-')).sort();
+        const labels = map.drawn.filter(d => d.startsWith('label')).sort();
+        expect(lines).toEqual(['E-W']);
+        expect(labels).toEqual(['label 09 W', 'label 27 E']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // #476: an airport whose only runway entry has a single designation leaves nothing to draw
+    it('shows an airport whose only runway has a single designation without an error (#476)', async () => {
+        const kaaa = withRunways('KAAA', [{}]);
+        (kaaa.runways[0] as { designation: string }).designation = 'H1';
+        const unit = await bootUnit({facilities: [kaaa], position: {lat: 47.0, lon: 12.0}});
+        await unit.panel.selectPage('R', 'APT 3');
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(unit.errors).toEqual([]);
+    });
 });
 
 describe('APT 3 page, runway list', () => {

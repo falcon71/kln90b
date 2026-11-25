@@ -368,7 +368,13 @@ export class SuperNav5Page extends SevenLinePage {
 
         for (let i = 0; i < airport.runways.length; i++) {
             const rwy = airport.runways[i];
-            runways.push(RunwayUtils.getOneWayRunways(rwy, i));
+            const ends = RunwayUtils.getOneWayRunways(rwy, i);
+            //3-38, #476: a runway entry with a single designation (a helipad such as H1) has only one end and no line to
+            //draw, so it is left out
+            if (ends.length < 2) {
+                continue;
+            }
+            runways.push(ends);
 
             if (longestRunway === null || rwy.length > longestRunway.length) {
                 longestRunway = rwy;
