@@ -391,8 +391,14 @@ It follows the transient rule above.
 
 A loss of sensitivity in the antenna, the coax or the receiver module (IM C-7; KLN 900 Pilot's Guide B-6). Every
 satellite's SNR (#467) drops by a loss drawn when the failure starts, 6 to 15 dB (guess), while the failure is effective;
-it is subtracted with the transmitters' noise rise (`GPS.currentNoiseRiseDb`), which itself is unchanged. The spoofer's
-fake satellites lose it too, as they enter through the same antenna (the design's choice). There is no code, no message
+it is subtracted with the transmitters' noise rise (`GPS.currentNoiseRiseDb`). The loss lowers everything the antenna
+picks up, so the jammer's and the spoofer's levels over the receiver's thermal noise are divided by it before their noise
+rise is computed, and the fake receiver gets those lowered levels (#484). A linear fault lowers every signal's level over
+that noise by the same factor, wherever in the antenna, the coax or the front end it sits (Friis). With a strong jammer
+the satellites therefore lose less than the noise rise plus the full loss: with a jammer 20 dB over the noise and a loss
+of 10 dB, 20.4 dB rather than 30. The spoofer's fake satellites lose it too, as they enter through the same antenna; near
+the spoofer, where the other fake signals are most of a fake satellite's noise, they lose little of it, and far from it
+nearly all, so the spoofer captures the receiver closer to its site. There is no code, no message
 and no `TEST FAIL`: low SNRs on STA 1 (IM C-7: 30 and below unusable, 30 to 35 marginal), satellites lost at low
 elevation by the lock rule, and the RAIM and geometry messages of #453 follow from the physics. A repair ends the loss
 at the next signal tick.

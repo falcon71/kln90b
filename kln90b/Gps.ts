@@ -50,7 +50,7 @@ import {Failures} from "./failures/Failures";
 import {GpsFailures, ReceiverView} from "./failures/GpsFailures";
 import {FailingMeasurement} from "./failures/FailingMeasurement";
 import {TransmitterInputs, Transmitters} from "./failures/Transmitters";
-import {METERS_PER_MS, noiseRiseDb} from "./GpsTransmitter";
+import {dbToRatio, METERS_PER_MS, noiseRiseDb} from "./GpsTransmitter";
 import {AntennaAttitude, LEVEL_ATTITUDE, MASK_ZENITH_RAD, SatelliteSignals} from "./GpsSignal";
 import {AntennaAttitudeSource} from "./AntennaAttitude";
 import {ChannelRow, FakeReceiver, FakeReceiverInputs} from "./failures/FakeReceiver";
@@ -516,7 +516,7 @@ export class GPS {
         //#465: the fake sky at the false position and time, and the sky the unit's almanac predicts at its belief
         this.fakeReceiver = new FakeReceiver(this.gpsSatComputer.createPredictionContext(), this.gpsSatComputer.createPredictionContext(), signalRandom);
         this.fakeInputs = {
-            simTimeMs: 0, spoofer: null, spooferRatio: 0, jammerRatio: 0, antennaLossDb: 0, beliefLat: 0, beliefLon: 0, beliefTimeMs: 0,
+            simTimeMs: 0, spoofer: null, spooferRatio: 0, jammerRatio: 0, beliefLat: 0, beliefLon: 0, beliefTimeMs: 0,
             searchAll: false, almanacSearch: false, acquisitionFactor: 1, sdkChannels: this.gpsSatComputer.getChannels(),
             realSnr: prn => this.signals.snr(prn), realLost: prn => this.signals.isLost(prn),
         };
@@ -745,9 +745,10 @@ export class GPS {
         inputs.spoofer = this.transmitters.spoofer;
         //#465: no signal reaches a dead antenna or receiver (IM C-7). The fake satellites fall below the lock rule and their
         //claims go in this tick; their rows leave the solution with the real ones (updateSolution)
-        inputs.spooferRatio = this.failures.receiverFailed ? 0 : this.transmitters.spooferRatio;
-        inputs.jammerRatio = this.transmitters.jammerRatio;
-        inputs.antennaLossDb = this.failures.receiverErrors.antennaLossDb;
+        //#484: the levels at the receiver, after the antennaGain loss, which then carries into the fake signals' SNR
+        const loss = this.transmitterLossFactor();
+        inputs.spooferRatio = this.failures.receiverFailed ? 0 : this.transmitters.spooferRatio / loss;
+        inputs.jammerRatio = this.transmitters.jammerRatio / loss;
         inputs.beliefLat = this.coords.lat;
         inputs.beliefLon = this.coords.lon;
         inputs.beliefTimeMs = this.timeZulu.getTimestamp();
@@ -767,13 +768,24 @@ export class GPS {
     }
 
     /**
+     * The antennaGain failure's loss as a factor (#471, IM C-7; KLN 900 Pilot's Guide B-6), 1 without it. It lowers the
+     * jammer's and the spoofer's levels over the thermal noise as much as the satellites' (#484): they come through the same
+     * antenna, coax and front end, and a linear fault lowers every signal's level over the receiver's noise by the same
+     * factor, wherever it sits (Friis)
+     */
+    private transmitterLossFactor(): number {
+        return dbToRatio(this.failures.receiverErrors.antennaLossDb);
+    }
+
+    /**
      * What the signals subtract from every real satellite's SNR: the rise of the noise floor from the jammer's and the
-     * spoofer's levels at the aircraft (#465), plus the antennaGain failure's loss (#471, IM C-7; KLN 900 Pilot's Guide B-6).
-     * Only the signals call it, so the loss is no transmitter's noise rise anywhere else. The fake satellites take the
-     * loss through FakeReceiverInputs.antennaLossDb
+     * spoofer's levels at the receiver (#465), lowered by the antennaGain failure's loss (#484), plus that loss itself
+     * (#471). Only the signals call it, so the loss is no transmitter's noise rise anywhere else. The fake satellites take
+     * the loss through the lowered levels in their inputs (readFakeInputs)
      */
     private currentNoiseRiseDb(): number {
-        return noiseRiseDb(this.transmitters.jammerRatio, this.transmitters.spooferRatio) + this.failures.receiverErrors.antennaLossDb;
+        const loss = this.transmitterLossFactor();
+        return noiseRiseDb(this.transmitters.jammerRatio / loss, this.transmitters.spooferRatio / loss) + this.failures.receiverErrors.antennaLossDb;
     }
 
     /**

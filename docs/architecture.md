@@ -373,7 +373,8 @@ prediction context of the main computer.
   satellite and is ticked in `GPS.tick` after `GpsFailures.tick` and before the search and the SDK's update. The SNR is
   the sum of the antenna's gain toward the satellite (the SNR curve evaluated at the elevation above the antenna's plane,
   which tilts with the aircraft), an offset by the satellite's block, a slow fade, the receiver's estimate jitter, minus
-  the rise of the noise floor from the jammer and the spoofer (#465, below) and `antennaGain`'s loss (#471). The antenna's attitude comes from the platform (`createAntennaAttitude`): `SimVarAntennaAttitude`
+  the rise of the noise floor from the jammer and the spoofer (#465, below) and `antennaGain`'s loss (#471), which also
+  lowers the jammer's and the spoofer's levels before their noise rise is computed (#484). The antenna's attitude comes from the platform (`createAntennaAttitude`): `SimVarAntennaAttitude`
   in the sim (heading, pitch, bank and `SIM ON GROUND`, with the MSFS signs flipped there), a level antenna in the tests
   unless a boot opts in (`antennaAttitude`).
     - **One lock rule for every cause**: a tracked satellite is lost below SNR 30, a lost one comes back at 35 or more
@@ -421,7 +422,8 @@ prediction context of the main computer.
       and FAST decide their start (the battery's `userMemoryLost` has run by then); the live bits and `antennaGain`'s
       loss are cached at every `failureChanged`, so the ticks read no setting text. `GPS` reads `hostBlocked` (0400),
       `acquisitionFactor` (0800, passed to `GpsSearch` until the first fix) and `antennaLossDb` (added in
-      `currentNoiseRiseDb` and the fake receiver's SNR). `ReceiverHardwareMessage` shows `reportedCode`, and
+      `currentNoiseRiseDb`, and dividing the transmitters' levels both there and in the fake receiver's inputs, #484).
+      `ReceiverHardwareMessage` shows `reportedCode`, and
       `SelfTestLeftPage` reads `testFailCode`.
     - **Inhibit ownership.** `GpsSearch` keeps its own choice (the allowed PRNs) and is given one callback,
       `GpsFailures.receiverFailed`, asked once per application because it reads the settings. The SDK inhibit is set

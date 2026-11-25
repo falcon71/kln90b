@@ -34,12 +34,13 @@ export interface FakeReceiverInputs {
     simTimeMs: number;
     /** The spoofer, null without one or while it is pending */
     spoofer: Readonly<SpooferSite> | null;
-    /** The spoofer's total level at the aircraft as a ratio over the thermal noise */
+    /**
+     * The spoofer's total level at the receiver as a ratio over the thermal noise, after the antennaGain failure's loss,
+     * which the fake signals suffer in the same antenna as the real ones (#471, #484, IM C-7)
+     */
     spooferRatio: number;
-    /** The jammer's level at the aircraft as a ratio */
+    /** The jammer's level at the receiver as a ratio, after the antennaGain failure's loss (#484) */
     jammerRatio: number;
-    /** The antennaGain failure's loss in dB, which the fake signals suffer in the same antenna as the real ones (#471, IM C-7) */
-    antennaLossDb: number;
     /** The position the unit navigates on and its clock (UNIX ms) */
     beliefLat: number;
     beliefLon: number;
@@ -407,7 +408,7 @@ export class FakeReceiver {
         if (n === 0 || !(inputs.spooferRatio > 0)) {
             return;
         }
-        const base = fakeSnr(inputs.spooferRatio / n, n, inputs.jammerRatio) - inputs.antennaLossDb;
+        const base = fakeSnr(inputs.spooferRatio / n, n, inputs.jammerRatio);
         const sigma = jitterSigmaDb(base) * this.jitterScale;
         for (let i = 0; i < n; i++) {
             this.snrs[this.fakePrns[i]] = base + sigma * this.normal();

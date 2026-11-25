@@ -70,7 +70,7 @@ beforeEach(() => {
     // Every normal of the jitter is 0, every acquisition time its mean less half its range
     receiver = new FakeReceiver(fakeSky.context, believedSky.context, () => 0);
     input = {
-        simTimeMs: T0, spoofer: {...SPOOFER}, spooferRatio: 1e6, jammerRatio: 0, antennaLossDb: 0,
+        simTimeMs: T0, spoofer: {...SPOOFER}, spooferRatio: 1e6, jammerRatio: 0,
         beliefLat: TRUE_POSITION.lat, beliefLon: TRUE_POSITION.lon, beliefTimeMs: T0, searchAll: false, almanacSearch: false,
         acquisitionFactor: 1, sdkChannels: channels, realSnr: prn => realSnr.get(prn) ?? 0, realLost: prn => realLost.has(prn),
     };
