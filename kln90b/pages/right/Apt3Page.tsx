@@ -73,12 +73,16 @@ export class Apt3Page extends WaypointPage<AirportFacility> {
     }
 
     protected changeFacility(fac: string | AirportFacility) {
+        //3-44, #475: while the cursor is on the identifier of the runway list, the page stays on the list. Moving to the
+        //diagram of the airport entered would take the cursor away in the middle of the entry
+        const keepList = this.getCursorController().cursorActive && this.getCurrentPage() === this.listPage;
+
         super.changeFacility(fac);
         this.mapPage.changeFacility(fac);
         this.listPage.changeFacility(fac);
         this.numPages = this.mapPage.numPages + this.listPage.numPages;
 
-        const targetPage = Math.min(this.currentPage, this.mapPage.numPages);
+        const targetPage = keepList ? this.mapPage.numPages : Math.min(this.currentPage, this.mapPage.numPages);
         if (targetPage !== this.currentPage) {
             this.setCurrentPage(targetPage);
         }

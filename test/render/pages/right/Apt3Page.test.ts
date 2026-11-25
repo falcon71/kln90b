@@ -213,3 +213,47 @@ describe('APT 3 page while scanning', () => {
         expect(text).toBe('KBBB RUNWAY DATA NOT AVAILABLE');
     });
 });
+
+describe('APT 3 page while the identifier is entered', () => {
+    // 3-44: the cursor is on the identifier of the runway list page, and the knob turns the identifier from KAAA past
+    // KAAB, which matches nothing (the create-waypoint prompt), to KAAC, which has runways. The page must not move to
+    // KAAC's diagram from under the cursor (#475).
+    it('keeps the runway list and the cursor while the identifier passes an unknown one (3-44, #475)', async () => {
+        const kaac = withRunways('KAAC', [{heading: 90, lengthFt: 5000}]);
+        const unit = await bootUnit({facilities: [twoRunways(), kaac], position: {lat: 47.0, lon: 12.0}});
+        await unit.panel.selectPage('R', 'APT 3');
+        await unit.panel.inner('R', 1); // the runway list
+        await unit.panel.cursor('R');
+        await unit.panel.outer('R', 3); // the fourth character of the identifier
+        await unit.panel.inner('R', 1); // KAAB: no match
+        expect(Screen.read().rows('R')[0]).toMatch(/^ KAAB/);
+        await unit.panel.inner('R', 1); // KAAC
+
+        const rows = Screen.read().rows('R');
+        expect(rows[0]).toMatch(/^ KAAC/);
+        expect(Screen.read().maskRows('R')[0]).toContain('I'); // the cursor is still on the identifier
+        expect(rows[2].trim().split(/ +/)).toEqual(['09', '/27']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // 3-44: with the cursor off, the scan from a runway list over an airport without runways ends on the diagram of the
+    // next airport with runways, as before #475
+    it('still goes back to the diagram on a scan with the cursor off (3-44)', async () => {
+        const kaab = airport('KAAB', CENTER.lat, CENTER.lon, {runways: []});
+        const kaac = withRunways('KAAC', [{heading: 90, lengthFt: 5000}]);
+        const unit = await bootUnit({facilities: [twoRunways(), kaab, kaac], position: {lat: 47.0, lon: 12.0}});
+        await unit.panel.selectPage('R', 'APT 3');
+        await unit.panel.inner('R', 1); // the runway list
+        await unit.panel.scan();
+        await unit.panel.inner('R', 1); // KAAB
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(Screen.read().rows('R')[0]).toBe(' KAAB      ');
+        await unit.panel.inner('R', 1); // KAAC
+        await vi.advanceTimersByTimeAsync(1000);
+        await unit.panel.scan();
+
+        expect(Screen.read().rows('R')[0]).toBe('           '); // the diagram has no ident row
+        expect(Screen.read().status().right).toBe('APT+3');
+        expect(unit.errors).toEqual([]);
+    });
+});
