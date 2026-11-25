@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {AirportFacility, Facility, FixTypeFlags, LegTurnDirection, Procedure} from '@microsoft/msfs-sdk';
-import {BootOptions, bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
+import {BootOptions, bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS, settle} from '../../../harness/boot';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {Screen} from '../../../harness/render/screen';
 import {approachWorld, sidStarWorld} from '../../../harness/fixtures';
@@ -1642,5 +1642,29 @@ describe('APT 7 page on a change of airport', () => {
 
         expect(rows('R').slice(0, 3)).toEqual(['›KBBB', 'SELECT SID', ' 1 OTH1']);
         expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('APT 7 page with the cursor on the nearest rank', () => {
+    // 3-24: as long as the cursor stays parked on nr 1, the page shows the nearest airport as the flight goes on (#268
+    // for APT 1). KBBB is nearest at the start, then the aircraft moves next to KCCC. The procedure page changes its own
+    // airport in its tick, so the identifier and the parent page are not told (#535).
+    it.fails('follows the nearest airport while the cursor is parked on nr 1 (3-24, #535)', async () => {
+        const sidLegs = {runways: [{runway: '27', legs: [Leg.CA(270), Leg.DF(depaa)]}], common: [Leg.TF(enraa)]};
+        const kbbb = withProcedures(airport('KBBB', 47.2, 8.0), {departures: [sid('BBB1', sidLegs)]});
+        const kccc = withProcedures(airport('KCCC', 47.6, 8.0), {departures: [sid('CCC1', sidLegs)]});
+        const unit = await bootUnit({facilities: [kbbb, kccc, depaa, enraa], position: {lat: 47.19, lon: 8.0}});
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+        await unit.panel.msg();
+        await unit.panel.ent();
+        await unit.panel.selectPage('R', 'APT 7');
+        await unit.panel.cursor('R');
+        await unit.panel.cursorTo('R', 'nr 1');
+        expect(rows('R').slice(0, 3)).toEqual([' KBBB  nr 1', 'SELECT SID', ' 1 BBB1']);
+
+        unit.env.sim.set('PLANE LATITUDE', 'degrees', 47.59);
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+
+        expect(rows('R').slice(0, 3)).toEqual([' KCCC  nr 1', 'SELECT SID', ' 1 CCC1']);
     });
 });
