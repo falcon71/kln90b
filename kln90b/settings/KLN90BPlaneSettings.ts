@@ -281,6 +281,15 @@ export class KLN90BPlaneSettingsParser {
             options.output.externalAnnunciators.armInstalled = false;
         }
 
+        //Installation manual A-13: only format D leaves out the fuel on board (asterisks in bytes 3-9), and format D carries
+        //the fuel used of format B (bytes 31-36, A-11). So no fuel computer sends neither: a Shadin without a fuel flow
+        //display sends no fuel on board, an ARNAV no fuel used (5-41). Reported, not corrected: without the fuel used, the
+        //entered fuel on board is not counted down (#530)
+        const fuelComputer = options.input.fuelComputer;
+        if (fuelComputer.isInterfaced && !fuelComputer.fobTransmitted && !fuelComputer.fuelUsedTransmitted) {
+            this.problems.push("Input.FuelComputer.FuelUsedTransmitted: a fuel computer that sends no fuel on board (FOBTransmitted false) sends format D, which always carries the fuel used. The entered fuel on board is not counted down.");
+        }
+
         console.log("Plane Settings", options, xmlConfig);
         if (this.problems.length > 0) {
             console.warn("Invalid panel.xml values", this.problems);

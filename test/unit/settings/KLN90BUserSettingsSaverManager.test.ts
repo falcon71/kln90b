@@ -72,6 +72,8 @@ const DEFAULTS: Record<string, unknown> = {
     triReserve: 0, // #192
     tri5Fpl: 0, // #192
     othReserve: 0, // #192
+    fuelOnBoard: 0, // #530
+    fuelUsedSample: -1, // #530, none yet
     aptPageWpt: '', // #192
     vorPageWpt: '', // #192
     ndbPageWpt: '', // #192

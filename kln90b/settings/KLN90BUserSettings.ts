@@ -122,6 +122,8 @@ export type KLN90BUserSettingsTypes = {
     triReserve: number,
     tri5Fpl: number,
     othReserve: number,
+    fuelOnBoard: number,
+    fuelUsedSample: number,
 
     aptPageWpt: string,
     vorPageWpt: string,
@@ -385,6 +387,17 @@ export class KLN90BUserSettings extends DefaultUserSettingManager<KLN90BUserSett
                 //OTH 5/6 reserve, kept like the TRI reserve (no trainer has OTH; #192)
                 name: "othReserve",
                 defaultValue: 0,
+            },
+            {
+                //OTH 5 fuel on board the pilot entered (FOBTransmitted false), counted down by the fuel used and kept over a
+                //power cycle: nothing but the unit knows it (5-40, Installation manual A-13, #530)
+                name: "fuelOnBoard",
+                defaultValue: 0,
+            },
+            {
+                //The total fuel used the fuel computer sent last, in the unit of panel.xml; -1 = none yet (#530)
+                name: "fuelUsedSample",
+                defaultValue: -1,
             },
             {
                 //The APT page waypoint, an ICAO string (V2), kept over a power cycle (KLN 89 trainer 2026-10-24, #192)

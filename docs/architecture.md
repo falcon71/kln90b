@@ -251,7 +251,12 @@ calls `in.reset()` and `out.reset()`, and on a power-off also `out.setPoweredOff
 
 `FuelComputer` (only if `Input.FuelComputer.IsInterfaced`) reads `FUEL TOTAL QUANTITY WEIGHT EX1`, `ENG FUEL FLOW PPH:n`
 and `GENERAL ENG FUEL USED SINCE START:n`, and converts them to the configured unit and fuel density. The KLN only knows
-1 or 2 engines; with more than 2 engines everything is summed into engine 1.
+1 or 2 engines; with more than 2 engines everything is summed into engine 1. With `FOBTransmitted` false the pilot
+enters the fuel on board on OTH 5 (`enterFob`), and nothing outside the unit knows it, so each tick subtracts the rise of
+the total fuel used over the last sample; a fall (an engine start, a reset on the fuel computer) only moves the sample.
+The fuel on board and the sample are the user settings `fuelOnBoard` and `fuelUsedSample`, written on an entry, on a
+fall, when the value crosses a whole unit (at most once a minute) and at power-off, and read back at power-on (#530).
+OTH 8 shows the received fuel used unchanged.
 
 **Failed inputs and missing values (#458).** The readers ask the port once per tick (`isReceiving`) and take the values
 of a failed port as missing, not as zero: `FuelComputer.fob`, `fuelFlow1/2` and the fuel used, and `Airdata.pressureAltitude`,

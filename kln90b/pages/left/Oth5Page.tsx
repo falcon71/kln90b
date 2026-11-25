@@ -131,12 +131,12 @@ class FuelOnBoardSelect implements Field {
     }
 
     public innerLeft(): boolean {
-        this.sensors.in.fuelComputer.fob = Math.max((this.sensors.in.fuelComputer.fob ?? 0) - 1, 0);
+        this.sensors.in.fuelComputer.enterFob((this.sensors.in.fuelComputer.fob ?? 0) - 1); //Kept over a power cycle (#530)
         return true;
     }
 
     public innerRight(): boolean {
-        this.sensors.in.fuelComputer.fob = Math.min((this.sensors.in.fuelComputer.fob ?? 0) + 1, 99999);
+        this.sensors.in.fuelComputer.enterFob((this.sensors.in.fuelComputer.fob ?? 0) + 1);
         return false;
     }
 

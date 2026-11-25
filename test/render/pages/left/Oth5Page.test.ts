@@ -47,6 +47,34 @@ describe('OTH 5 page', () => {
 
         expect(Screen.read().rows('L')[1]).toBe('FOB   99999');
     });
+
+    // 5-40: with a Shadin that sends no fuel on board, the pilot enters it here (FOB with a colon). Nothing but the unit
+    // knows it, so it is a user setting kept over a power cycle (#530). With the RS-232 input failed no fuel used
+    // arrives, so the entry itself stores it; the field stays editable, as an entered value is never missing (#458)
+    it('stores an entered fuel on board as a user setting, also with the RS-232 input failed (#530)', async () => {
+        const unit = await bootUnit({panelXml: panelXml(fuelComputer({unit: 'LB', fob: false}))});
+        unit.props.failures.fail('rs232In');
+        await unit.panel.selectPage('L', 'OTH 5');
+        await unit.panel.cursor('L');
+        await unit.panel.inner('L', 3);
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(Screen.read().rows('L')[1]).toBe('FOB:      3');
+        expect(storedSetting(unit, 'fuelOnBoard')).toBe(3);
+    });
+
+    it('stores a fuel on board turned down on the knob (#530)', async () => {
+        const unit = await bootUnit({panelXml: panelXml(fuelComputer({unit: 'LB', fob: false}))});
+        unit.props.failures.fail('rs232In');
+        await unit.panel.selectPage('L', 'OTH 5');
+        await unit.panel.cursor('L');
+        await unit.panel.inner('L', 3);
+        await unit.panel.inner('L', -1);
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(Screen.read().rows('L')[1]).toBe('FOB:      2');
+        expect(storedSetting(unit, 'fuelOnBoard')).toBe(2);
+    });
 });
 
 /** Where the aircraft flies at 120 kt toward ABC: on the first leg of the standard route, 0.8 NM past KAAA */

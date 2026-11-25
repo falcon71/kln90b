@@ -367,6 +367,31 @@ describe('panel.xml parser', () => {
             expect(parseWithProblems(kln('<VFROnly>true</VFROnly>'
                 + '<Input><ExternalSwitches><AppArmSwitchInstalled>false</AppArmSwitchInstalled></ExternalSwitches></Input>')).problems).toEqual([]);
         });
+
+        // #530, Installation Manual A-11 and A-13: a fuel computer without a fuel on board sends format D, which always
+        // carries the fuel used. The combination is reported, but both values are kept as configured
+        const fuel = (fob: boolean, fuelUsed: boolean, interfaced = true) => kln('<Input><FuelComputer>'
+            + (interfaced ? '<IsInterfaced>true</IsInterfaced>' : '')
+            + `<FOBTransmitted>${fob}</FOBTransmitted><FuelUsedTransmitted>${fuelUsed}</FuelUsedTransmitted></FuelComputer></Input>`);
+
+        it('reports a fuel computer that sends neither fuel on board nor fuel used, and keeps both values (#530)', () => {
+            const {settings, problems} = parseWithProblems(fuel(false, false));
+
+            const expected = withField('input.fuelComputer.isInterfaced', true);
+            expected.input.fuelComputer.fobTransmitted = false;
+            expected.input.fuelComputer.fuelUsedTransmitted = false;
+            expect(settings).toEqual(expected);
+            expect(problems).toEqual(['Input.FuelComputer.FuelUsedTransmitted: a fuel computer that sends no fuel on board (FOBTransmitted false) sends format D, which always carries the fuel used. The entered fuel on board is not counted down.']);
+        });
+
+        it('accepts a Shadin without fuel on board and an ARNAV without fuel used (#530)', () => {
+            expect(parseWithProblems(fuel(false, true)).problems).toEqual([]);
+            expect(parseWithProblems(fuel(true, false)).problems).toEqual([]);
+        });
+
+        it('does not report the combination without a fuel computer (#530)', () => {
+            expect(parseWithProblems(fuel(false, false, false)).problems).toEqual([]);
+        });
     });
 
     // The maintainer's ruling (#141): false is intended, as the wiki sample and cfg/panel.xml show. An aircraft that

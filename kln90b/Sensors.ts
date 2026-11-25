@@ -73,13 +73,30 @@ export class FuelComputer implements CalcTickable {
     public fuelUsed1: number | null = null;
     public fuelUsed2: number | null = null;
     private readonly realNumberOfEngines: number = 0;
+    /**
+     * #530: the total fuel used of the last tick that had one, null before the first. An entered fuel on board is counted
+     * down by its rises
+     */
+    private fuelUsedSample: number | null = null;
+    /**
+     * The whole units of the fuel on board last written to the user settings, and the ticks since that write. Settings are
+     * saved and synced on every write, so the countdown writes only when the displayed value has changed, and at most once
+     * a minute, like the timers. The fuel on board and the sample are written together, so an older pair counts on to the
+     * same value (#530)
+     */
+    private storedFobUnits: number = 0;
+    private ticksSinceStore: number = 0;
 
+
+    private static readonly STORE_INTERVAL_TICKS = 60;
 
     public static readonly GALLON_FUEL_JETB = new SimpleUnit(UnitFamily.Weight, 'gallon', 2.9484);
     public static readonly IMP_GALLON_FUEL_JETB = new SimpleUnit(UnitFamily.Weight, 'imperial gallon', 3.5408);
     private static readonly LITER_FUEL_JETB = new SimpleUnit(UnitFamily.Weight, 'liter', 0.7789);
 
-    constructor(private readonly options: KLN90PlaneSettings, private readonly interconnect: Interconnect) {
+    constructor(private readonly options: KLN90PlaneSettings, private readonly interconnect: Interconnect,
+                private readonly userSettings: KLN90BUserSettings) {
+        this.restoreEnteredFob();
         if (this.options.input.fuelComputer.isInterfaced) {
             //Real unit: RS-232 IN, fuel/air data formats B, C and D. A single-engine aircraft sends asterisks in all
             //engine one and engine two fields (Installation manual A-11). Format A has no engine fields at all
@@ -159,7 +176,7 @@ export class FuelComputer implements CalcTickable {
                 this.fuelUsed1 = null;
                 this.fuelUsed2 = null;
             }
-            return;
+            return; //The fuel used is missing: an entered fuel on board keeps its sample until the input returns (#530)
         }
 
         if (this.realNumberOfEngines === 2) {
@@ -190,6 +207,66 @@ export class FuelComputer implements CalcTickable {
                 }
             }
         }
+
+        this.countDownEnteredFob();
+    }
+
+    /**
+     * #530: the pilot enters the fuel on board on OTH 5 (5-40), and nothing but the unit knows it: the fuel computer sends
+     * asterisks instead (format D, Installation manual A-13), a Shadin computer without a fuel flow display has no fuel
+     * remaining to send (Shadin ADC 2000 installation manual 2.5.1), and the unit's RS-232 output carries no fuel item
+     * (Installation manual A-4 to A-9). The fuel pages work from the fuel presently on board (5-39), so the unit counts it
+     * down by the fuel used the fuel computer sends (format D bytes 31-36, A-11); the KLN 900 ties the two together, as
+     * setting its fuel on board to full zeroes its fuel used (KLN 900 Pilot's Guide 5-42). The fuel used can fall at any
+     * moment (an engine start, a reset by the pilot on the fuel computer), so the unit takes each rise over the last
+     * sample, and a fall only moves the sample. OTH 8 still shows the received value
+     */
+    private countDownEnteredFob(): void {
+        const fuelComputer = this.options.input.fuelComputer;
+        if (fuelComputer.fobTransmitted || !fuelComputer.fuelUsedTransmitted) {
+            return;
+        }
+        const used = this.getTotalFuelUsed();
+        if (used === null) {
+            return;
+        }
+        this.ticksSinceStore++;
+        const last = this.fuelUsedSample;
+        this.fuelUsedSample = used;
+        if (last === null || used < last) {
+            this.storeEnteredFob(); //Rare; a later power cycle then counts from the new value
+            return;
+        }
+        this.fob = Math.max((this.fob ?? 0) - (used - last), 0);
+        if (Math.floor(this.fob) !== this.storedFobUnits && this.ticksSinceStore >= FuelComputer.STORE_INTERVAL_TICKS) {
+            this.storeEnteredFob();
+        }
+    }
+
+    /**
+     * The pilot's entry on OTH 5, 0 to 99999 (5-40, #531). Kept over a power cycle (#530)
+     */
+    public enterFob(fob: number): void {
+        this.fob = Math.max(Math.min(fob, 99999), 0);
+        this.storeEnteredFob();
+    }
+
+    private storeEnteredFob(): void {
+        const fob = this.fob ?? 0;
+        this.storedFobUnits = Math.floor(fob);
+        this.ticksSinceStore = 0;
+        this.userSettings.getSetting('fuelOnBoard').set(fob);
+        this.userSettings.getSetting('fuelUsedSample').set(this.fuelUsedSample ?? -1);
+    }
+
+    private restoreEnteredFob(): void {
+        if (this.options.input.fuelComputer.fobTransmitted) {
+            return;
+        }
+        this.fob = this.userSettings.getSetting('fuelOnBoard').get();
+        this.storedFobUnits = Math.floor(this.fob);
+        const sample = this.userSettings.getSetting('fuelUsedSample').get();
+        this.fuelUsedSample = sample < 0 ? null : sample;
     }
 
 
@@ -213,8 +290,18 @@ export class FuelComputer implements CalcTickable {
         return this.fuelUsed1 + (this.numberOfEngines === 2 ? this.fuelUsed2! : 0);
     }
 
-    public reset() {
-        this.fob = 0;
+    /**
+     * An entered fuel on board is stored at power-off and read back at power-on, which also brings back the defaults after
+     * a lost user memory (#461, #530). A transmitted one is read again at the next tick
+     */
+    public reset(evt: PowerEventData) {
+        if (this.options.input.fuelComputer.fobTransmitted) {
+            this.fob = 0;
+        } else if (evt.isPowered) {
+            this.restoreEnteredFob();
+        } else {
+            this.storeEnteredFob();
+        }
     }
 }
 
@@ -333,7 +420,7 @@ export class SensorsIn implements CalcTickable {
         this.airdata = new Airdata(userSettings, options, interconnect);
         //5-29: the altitude input is a measurement of the GPS solution. Airdata reports none until its first tick
         this.gps = new GPS(bus, userSettings, options, messageHandler, () => this.airdata.getIndicatedAlt(), gpsMeasurement, antenna, signalRandom, failures);
-        this.fuelComputer = new FuelComputer(options, interconnect);
+        this.fuelComputer = new FuelComputer(options, interconnect, userSettings);
         //Pages and selectors built before the first tick (a force-ready start) see the heading input already (#458)
         this.headingAvailable = this.readHeading();
     }
@@ -402,9 +489,9 @@ export class SensorsIn implements CalcTickable {
         return this.headingAvailable;
     }
 
-    public reset() {
+    public reset(evt: PowerEventData) {
         this.gps.reset();
-        this.fuelComputer.reset();
+        this.fuelComputer.reset(evt);
     }
 
 }
@@ -1053,7 +1140,7 @@ export class Sensors implements CalcTickable {
     }
 
     private reset(evt: PowerEventData) {
-        this.in.reset();
+        this.in.reset(evt);
         //A power change writes the null state of every port, a failed one too (#458): a power-on while failed leaves the
         //null state on the failed port, which writes nothing from then on
         this.interconnect.writeNullState('all', () => {
