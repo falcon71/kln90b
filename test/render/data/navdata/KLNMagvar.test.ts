@@ -34,7 +34,7 @@ describe('MAGNETIC VAR INVALID at the southern limit (3-1, 5-44, B-2)', () => {
 
         expect(messages(unit)).not.toContain(MAGVAR_INVALID);
         // The list is the live one: the empty storage has no last position, so the first fix differs from it
-        expect(messages(unit)).toContain('POSITION DIFFERS FROM LAST POSITION BY >2NM');
+        expect(messages(unit)).toContain('POSITION DIFFERS FROM LAST POSITION BY > 2NM');
     });
 });
 
@@ -106,7 +106,7 @@ describe('OBS mode with the active waypoint outside the coverage area', () => {
         expect(unit.props.memory.navPage.navmode).toBe(NavMode.ENR_LEG);
         expect(messages(unit)).not.toContain(MAGVAR_INVALID);
         // The list is the live one: the empty storage has no last position, so the first fix differs from it
-        expect(messages(unit)).toContain('POSITION DIFFERS FROM LAST POSITION BY >2NM');
+        expect(messages(unit)).toContain('POSITION DIFFERS FROM LAST POSITION BY > 2NM');
     });
 
     // The unit enters OBS mode on the leg to KFAR, which runs due north (characterization)

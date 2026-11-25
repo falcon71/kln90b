@@ -530,8 +530,8 @@ describe('SYSTEM TIME UPDATED TO GPS TIME (B-4)', () => {
 // B-3: the message appears when the GPS first reaches NAV and the position differs from the one at power-off by more
 // than 2 NM. One minute of latitude is one nautical mile. REAL: FAST sets the stored position to the true one at power-on
 // and never posts it (#468)
-describe('POSITION DIFFERS FROM LAST POSITION BY >2NM (B-3)', () => {
-    const TEXT = 'POSITION DIFFERS FROM LAST POSITION BY >2NM';
+describe('POSITION DIFFERS FROM LAST POSITION BY > 2NM (B-3)', () => {
+    const TEXT = 'POSITION DIFFERS FROM LAST POSITION BY > 2NM';
 
     it('does not post when the stored position is 1.5 NM away (B-3)', async () => {
         const unit = await bootUnit({storage: {...WARM, lastLatitude: 47 + 1.5 / 60}});
@@ -617,7 +617,7 @@ describe('messages at power-on (B-3, B-4)', () => {
         await settle(unit);
 
         expect(unit.props.sensors.in.gps.isValid()).toBe(true);
-        expect(messages(unit)).not.toContain('POSITION DIFFERS FROM LAST POSITION BY >2NM');
+        expect(messages(unit)).not.toContain('POSITION DIFFERS FROM LAST POSITION BY > 2NM');
         expect(Screen.read().status().left).toBe('NAV 2');
     });
 
@@ -718,7 +718,7 @@ describe('GPS data kept over a power-off', () => {
 // receiver as REAL: at power-on the unit's memory is set to the true state (position, clock, almanac, ephemeris), and the
 // start model of #62 runs as in REAL, which makes it a hot start
 describe('FAST GPS acquisition (#468)', () => {
-    const POSITION_DIFFERS = 'POSITION DIFFERS FROM LAST POSITION BY >2NM';
+    const POSITION_DIFFERS = 'POSITION DIFFERS FROM LAST POSITION BY > 2NM';
     const TIME_UPDATED = 'SYSTEM TIME UPDATED TO GPS TIME';
     /** Last used on the other side of the world, more than six months ago: REAL needs an almanac search */
     const FAR_AND_OLD = {...ANTIPODE, lastAlmanacDownload: START - 400 * DAY};

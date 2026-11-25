@@ -23,7 +23,7 @@ const HOME: LatLon = {lat: 47, lon: 8};
 const STORED_HOME = {lastLatitude: HOME.lat, lastLongitude: HOME.lon};
 const POSITION_ERROR = 'RAIM POSITION ERROR CROSS CHECK POSITION';
 const TIME_UPDATED = 'SYSTEM TIME UPDATED TO GPS TIME';
-const POSITION_DIFFERS = 'POSITION DIFFERS FROM LAST POSITION BY >2NM';
+const POSITION_DIFFERS = 'POSITION DIFFERS FROM LAST POSITION BY > 2NM';
 const HOUR = 3600 * 1000;
 const JET_FT = 35_000;
 /** The jet's spoofer is this far east of HOME: inside its edge at FL350 (about 261 NM), so that a session keeps it, and outside the band of about 251 to 243 NM in which its fake signals drown the real satellites */

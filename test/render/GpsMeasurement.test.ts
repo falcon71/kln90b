@@ -10,7 +10,7 @@ import {computeGeometry, GpsGeometry, MAX_ROWS} from '../../kln90b/GpsSolution';
 // #402: the unit takes its position, ground speed and track from a measurement strategy (kln90b/GpsMeasurement.ts,
 // design 6.1). The harness boots with the exact one unless a test passes simulatedGps.
 
-const POSITION_DIFFERS = 'POSITION DIFFERS FROM LAST POSITION BY >2NM';
+const POSITION_DIFFERS = 'POSITION DIFFERS FROM LAST POSITION BY > 2NM';
 const STORED = {lastLatitude: 47, lastLongitude: 8}; //The boot position
 
 const distanceNm = (a: GeoPoint, lat: number, lon: number): number =>

@@ -130,7 +130,7 @@ describe('AIRSPACE ALERT ahead on the track', () => {
 
         expect(sua(unit)).toEqual([]);
         // The list is the live one: the empty storage has no last position, so the first fix differs from it
-        expect(messages(unit)).toContain('POSITION DIFFERS FROM LAST POSITION BY >2NM');
+        expect(messages(unit)).toContain('POSITION DIFFERS FROM LAST POSITION BY > 2NM');
     });
 
     // The message is given once while the projection keeps meeting the area (characterization: the manual names the
@@ -164,7 +164,7 @@ describe('AIRSPACE ALERT ahead on the track', () => {
 
         expect(sua(unit)).toEqual([]);
         // The list is the live one: the empty storage has no last position, so the first fix differs from it
-        expect(messages(unit)).toContain('POSITION DIFFERS FROM LAST POSITION BY >2NM');
+        expect(messages(unit)).toContain('POSITION DIFFERS FROM LAST POSITION BY > 2NM');
     });
 
     // After the pilot has read the alert and turned away, turning back toward the area alerts again (characterization)

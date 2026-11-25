@@ -1154,7 +1154,7 @@ export class GPS {
         //would compare with the position where the fix was lost (#454). Before coords takes the new position. #461: after
         //a wipe there is no stored position to compare with
         if (firstFix && !this.noStoredPosition && UnitType.GA_RADIAN.convertTo(this.coords.distance(pos), UnitType.NMILE) > 2) {
-            this.messageHandler.addMessage(new OneTimeMessage(["POSITION DIFFERS FROM", "LAST POSITION BY >2NM"]));
+            this.messageHandler.addMessage(new OneTimeMessage(["POSITION DIFFERS FROM", "LAST POSITION BY > 2NM"]));
         }
         this.noStoredPosition = false;
 

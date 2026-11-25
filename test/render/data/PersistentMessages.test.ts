@@ -30,7 +30,7 @@ describe('ALTITUDE FAIL', () => {
 
         expect(messages(unit)).not.toContain('ALTITUDE FAIL');
         // The list is the live one: the empty storage has no last position, so the first fix differs from it
-        expect(messages(unit)).toContain('POSITION DIFFERS FROM LAST POSITION BY >2NM');
+        expect(messages(unit)).toContain('POSITION DIFFERS FROM LAST POSITION BY > 2NM');
     });
 
     it('does not show on a VFR-only unit without an altitude input (characterization)', async () => {
@@ -39,7 +39,7 @@ describe('ALTITUDE FAIL', () => {
 
         expect(messages(unit)).not.toContain('ALTITUDE FAIL');
         // The list is the live one: the empty storage has no last position, so the first fix differs from it
-        expect(messages(unit)).toContain('POSITION DIFFERS FROM LAST POSITION BY >2NM');
+        expect(messages(unit)).toContain('POSITION DIFFERS FROM LAST POSITION BY > 2NM');
     });
 
     it('does not show when an air data computer supplies the altitude (B-1)', async () => {
@@ -48,7 +48,7 @@ describe('ALTITUDE FAIL', () => {
 
         expect(messages(unit)).not.toContain('ALTITUDE FAIL');
         // The list is the live one: the empty storage has no last position, so the first fix differs from it
-        expect(messages(unit)).toContain('POSITION DIFFERS FROM LAST POSITION BY >2NM');
+        expect(messages(unit)).toContain('POSITION DIFFERS FROM LAST POSITION BY > 2NM');
     });
 });
 
@@ -70,7 +70,7 @@ describe('MAGNETIC VAR INVALID (5-44, B-2)', () => {
 
         expect(messages(unit)).not.toContain('MAGNETIC VAR INVALID ALL DATA REFERENCED TO TRUE NORTH');
         // The list is the live one: the empty storage has no last position, so the first fix differs from it
-        expect(messages(unit)).toContain('POSITION DIFFERS FROM LAST POSITION BY >2NM');
+        expect(messages(unit)).toContain('POSITION DIFFERS FROM LAST POSITION BY > 2NM');
     });
 });
 

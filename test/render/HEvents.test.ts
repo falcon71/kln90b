@@ -247,7 +247,7 @@ describe('MSG button (3-16)', () => {
         // Messages of two rows each, the newest on the first two rows. The messages the boot posted follow it
         const messages = [[0, 1], [2, 3], [4, 5]].map(([a, b]) => [screen.row(a).trimEnd(), screen.row(b).trimEnd()]);
         expect(messages[0]).toEqual(['NEWEST MESSAGE', ' SECOND LINE']);
-        expect(messages.slice(1)).toContainEqual(['POSITION DIFFERS FROM', ' LAST POSITION BY >2NM']);
+        expect(messages.slice(1)).toContainEqual(['POSITION DIFFERS FROM', ' LAST POSITION BY > 2NM']);
 
         await unit.panel.press('KLN90B_MSG_Push');
         expect(Screen.read().status().left).toBe('NAV 2');

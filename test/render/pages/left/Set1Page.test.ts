@@ -173,10 +173,10 @@ async function enterLatitude46N(unit: HeadlessUnit): Promise<void> {
 
 // What the real unit uses the confirmed position for, the satellite search, has its tests in GpsAcquisition.test.ts
 // (#357). What these see is the position the first fix is compared with, which posts POSITION DIFFERS FROM LAST
-// POSITION BY >2NM when they are more than 2 NM apart. B-3 compares only the first fix after a power-on (#454), so the
+// POSITION BY > 2NM when they are more than 2 NM apart. B-3 compares only the first fix after a power-on (#454), so the
 // unit is powered on cold and dark: a coldGps boot is a reset of a running unit, whose fix was already its first.
 describe('SET 1 CONFIRM? before the first fix (characterization)', () => {
-    const MESSAGE = 'POSITION DIFFERS FROM LAST POSITION BY >2NM';
+    const MESSAGE = 'POSITION DIFFERS FROM LAST POSITION BY > 2NM';
 
     /**
      * A unit powered on cold and dark whose stored last position is the aircraft's, so that the boot itself posts no
