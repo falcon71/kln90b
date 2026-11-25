@@ -910,3 +910,43 @@ row, the aircraft not moving)
 - Left behind: the 89 closed, its FPL 0 `KMKE BAE`, TRUDO1, `KMKE C29` with a Direct To C29 and the data column on
   distance; no user waypoints or settings changed. The AVsoftech trainer running and never started, its FPL 0 the test
   plan around KAPA (its own plan `ORD KMDW KCGX KFLD` was deleted).
+
+**2026-11-25** (OBS mode for #495, #496 and #537, and the active waypoint when FPL 0 is cut down or replaced, #503; the
+KLN 89 trainer in take-home mode at GS 0 near 45C, FPL 0 DLL OSH GRB and variants; every deviation compared with
+spherical predictions for the OBS line through the active waypoint, the FPL 0 legs and a fresh direct course; the VM was
+restarted by the maintainer between the two runs, not by the agent)
+- NAV 1 in OBS mode shows only the arrow and the active waypoint, both after OBS on an FPL 0 leg (`DLL → OSH` became
+  `→ OSH`) and after a Direct To in OBS mode (`→ MSN`, where Leg mode shows the Direct To symbol before the arrow).
+  After OBS back to Leg on the TO side the line stays without a from waypoint and without the Direct To symbol
+  (`→ GRB`, 3 times); only a real plan leg shows one (#495).
+- D->, CLR, ENT in OBS mode changes nothing: the active waypoint, the OBS course and the deviation from the OBS line
+  through that waypoint stay, with no message. Fly L 53.8 and Fly R 46.3 to GRB in FPL 0 (OBS 110 and 350, two fresh
+  setups), Fly L 33.2 to MSN outside FPL 0, Fly L 20.2 on a plain plan leg without a Direct To; the nearest leg would
+  have given Fly R 3.0, a fresh direct course 0.00 (high, #496).
+- The same in Leg mode re-orients on the FPL 0 leg nearest the aircraft, not on the leg into the cancelled target; with
+  FPL 0 empty it leaves no active waypoint.
+- In OBS mode the active waypoint, the course and the deviation also stay when the waypoint is deleted from FPL 0, when
+  FPL 0 is emptied, and when a numbered plan is activated, normal or inverted (medium-high, one run each).
+- OBS with no active waypoint shows `No Act Wpt` for about 3 s and the mode field keeps `Leg`, but the key switches a
+  hidden OBS mode: a following Direct To comes up in OBS mode, and the next press switches back without a message
+  (medium-high).
+- In that hidden OBS mode, as soon as FPL 0 has a leg (a second waypoint inserted, or a numbered plan activated), the
+  TO waypoint of the leg nearest the aircraft becomes active, in OBS mode, with the course set to the leg's course at
+  that waypoint and the cursor on it, so the deviation is the leg's: Fly R 3.2 on DLL-OSH twice, and Fly L 3.2 to DLL
+  on the inverted plan, where the first leg would have made OSH active. The old course is dropped (high, three runs,
+  #537).
+- Leg mode on a plain plan leg: deleting FPL 0 waypoints until only the active TO waypoint is left drops the active
+  waypoint at the deletion that leaves no leg (dashes, NAV flag, no message, nothing re-oriented); it does not matter
+  whether the plan holds a waypoint twice (KMKE BAE KMKE C29 and DLL OSH GRB, twice each). As soon as FPL 0 has a leg
+  again, that leg becomes active by itself as a plain plan leg.
+- A Direct To is never dropped that way: with the target last, not last, or outside FPL 0, cutting FPL 0 down to one
+  waypoint or emptying it kept the Direct To (one run each, medium-high).
+- `Use?` in Leg mode during a Direct To drops the Direct To and activates the leg of the new FPL 0 nearest the aircraft,
+  with the target in the new plan or not (three runs, #503). In OBS mode the same activation keeps the active waypoint
+  (above).
+- The third-party AVsoftech KLN 90B trainer, which is unreliable, models the OBS/LEG switch: with it on OBS at power-on
+  the self test showed `OBS IN 300°`, and the unit came up in OBS mode (`ENR 300`) on its saved active waypoint, NAV 1
+  `→ALS` without a from waypoint, with `OBS WPT > 200NM`.
+- Left behind: the 89 running in Leg mode, FPL 0 OSH GRB with GRB active, FPL 1 DLL OSH GRB and FPL 2 KMKE BAE KMKE C29
+  (both new; the FPL 0 it came up with, KMKE BAE KMKE C29 with a Direct To C29, was replaced), SET 1 unchanged, no user
+  waypoints. The AVsoftech trainer closed, its switch back on LEG, its FPL 0 unchanged.
