@@ -472,6 +472,34 @@ describe('SUP page', () => {
         expect(rightRows().slice(4)).toEqual(["N 48°39.82'", "E 10°30.00'"]);
     });
 
+    // #488: a reference entered last, after the radial and the distance, creates the waypoint as the reference entered
+    // first does (sibling: the creation test at the top). 120.0 NM on the radial 090 from ABC as there
+    it('creates the waypoint from a REF entered after the radial and distance (5-19, #488)', async () => {
+        const unit = await createNewQq();
+        await unit.panel.cursorTo('R', 'USER POS?');
+        await unit.panel.ent();
+        await unit.panel.outer('R', -2); // RAD
+        await unit.panel.type('R', '0900');
+        await unit.panel.ent();
+        expect(unit.panel.focused('R')).toEqual({row: 3, col: 16, text: '___._'}); // precondition: DIS
+        await unit.panel.type('R', '1200');
+        await unit.panel.ent();
+        expect(userWaypoint(unit, 'QQ')).toBeUndefined(); // precondition: no reference yet, so no waypoint
+        await unit.panel.cursorTo('R', '_____'); // REF
+        await unit.panel.enterIdent('R', 'ABC');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(REF_DELAY_MS); // the page must not calculate the nearest VOR over them
+
+        expect(rightRows().slice(4)).toEqual(["N 46°57.76'", "E 13°25.56'"]);
+        expect(rightRows()[1]).toBe('REF:  ABC  ');
+        expect(Screen.read().status().right).toBe('SUP');
+        const qq = userWaypoint(unit, 'QQ')!;
+        const expected = pointFrom({lat: 47.0, lon: 10.5}, 90, 120);
+        expect(qq.lat).toBeCloseTo(expected.lat, 6);
+        expect(qq.lon).toBeCloseTo(expected.lon, 6);
+    });
+
     // The distance is followed by nm in the small glyphs (lowercase in the font, as NAV 2 writes it): figures 3-155 to
     // 3-159 and 5-67 to 5-76, checked in the KLN 89 trainer, 2026-10-07.
     it('writes nm in the small glyphs after the distance (3-51, the KLN 89 trainer, #283)', async () => {

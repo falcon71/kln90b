@@ -478,6 +478,31 @@ describe('user intersection (5-18, 5-19)', () => {
         expect(w[4]).toBeCloseTo(p.lon, 6);
     });
 
+    // #488: the order of the entries does not matter. A reference entered last, after the radial and the distance,
+    // creates the waypoint as the reference entered first does (sibling: the test above)
+    it('computes the position from a REF entered after RAD and DIS (5-19, #488)', async () => {
+        const unit = await userPos();
+        await unit.panel.outer('R', -2); // RAD
+        await unit.panel.type('R', '0900');
+        await unit.panel.ent();
+        expect(unit.panel.focused('R')).toEqual({row: 3, col: 16, text: '___._'}); // precondition: DIS
+        await unit.panel.type('R', '0481');
+        await unit.panel.ent();
+        expect(userTuples(unit)).toEqual([]); // precondition: no reference yet, so no waypoint
+        await unit.panel.cursorTo('R', '_____'); // REF
+        await unit.panel.enterIdent('R', 'ORD');
+        await unit.panel.ent(); // the waypoint page of ORD
+        await unit.panel.ent(); // approved
+
+        const p = pointFrom({lat: 47.0, lon: 11.0}, 90, 48.1);
+        expect(Screen.read().rows('R').slice(4)).toEqual(["N 46°59.64'", "E 12°10.40'"]);
+        expect(Screen.read().status().right).toBe('INT');
+        const [w] = userTuples(unit);
+        expect(w.slice(0, 3)).toEqual([FacilityType.Intersection, 'XX', 'INT15']);
+        expect(w[3]).toBeCloseTo(p.lat, 6);
+        expect(w[4]).toBeCloseTo(p.lon, 6);
+    });
+
     // Figure 5-74 shows three digits before the point of DIS, and the KLN 89 trainer (2026-10-07) accepted 400.0 (and
     // 999.9) without a message. The first cell of the field takes 4, and ORD has no
     // variation, so the waypoint lies 400.0 NM out on the true 090° course (pointFrom, flight/geo.ts)

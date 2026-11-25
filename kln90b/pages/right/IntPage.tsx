@@ -213,6 +213,9 @@ export class IntPage extends WaypointPage<IntersectionFacility | RunwayFacility>
         if (ref !== null && facility) {
             //3-51 The page shows radial and distance from the entered reference
             this.calculateRadialAndDistance(ref, facility);
+        } else if (ref !== null && this.rad !== null && this.dis !== null) {
+            //5-19 A new waypoint is created once reference, radial and distance are all entered, in any order (#488)
+            this.createIfReady();
         }
         this.requiresRedraw = true;
     }
