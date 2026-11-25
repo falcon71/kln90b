@@ -1230,7 +1230,7 @@ inputs as the KLN 89 does: angle, offset and waypoint cleared, FR set to SEL (#7
   that sets the volume of an instrument sound, so the SET 9 volume only reaches the sound if the aircraft maps
   `L:KLN90B_AlertVolume` to a Wwise RTPC on both sounds (#197).
 - `MSA` is a lat/lon 1-degree grid from `Assets/msa.json` (`[lat+56][lon+180]`); `getMSAForRoute` gives the ESA.
-- `Timers` keeps the flight timer (GS >= 30 kt or power-on, depending on the `flightTimer` setting) and the persisted
+- `Timers` keeps the flight timer (GS > 30 kt or power-on, depending on the `flightTimer` setting) and the persisted
   `totalTime`.
 
 ## Core 6. Navdata access

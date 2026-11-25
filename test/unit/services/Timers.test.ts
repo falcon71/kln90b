@@ -24,7 +24,7 @@ function setup(mode: boolean, totalTime = 0) {
 }
 
 describe('flight timer and departure time with RUN WHEN GS > 30KT', () => {
-    // 4-13: FLT is the time spent above 30 kt, and DEP the time the ground speed first reached 30 kt
+    // 4-13: FLT is the time spent above 30 kt, and DEP the time the ground speed first exceeded 30 kt
     it('does not count the seconds below 30 kt and leaves DEP empty', () => {
         const {gps, state, timers} = setup(FLT_TIMER_GS30);
         gps.groundspeed = 29;
@@ -34,7 +34,7 @@ describe('flight timer and departure time with RUN WHEN GS > 30KT', () => {
         expect(state.departureTime).toBeNull();
     });
 
-    // 4-13: FLT is the time spent above 30 kt, and DEP the time the ground speed first reached 30 kt
+    // 4-13: FLT is the time spent above 30 kt, and DEP the time the ground speed first exceeded 30 kt
     it('counts the seconds above 30 kt and takes DEP at the first of them', () => {
         const {gps, state, timers} = setup(FLT_TIMER_GS30);
         gps.groundspeed = 31;
@@ -62,12 +62,15 @@ describe('flight timer and departure time with RUN WHEN GS > 30KT', () => {
     });
 });
 
-describe('flight timer at exactly 30 kt (characterization of the boundary)', () => {
-    it('counts exactly 30 kt as reached', () => {
+describe('flight timer at exactly 30 kt', () => {
+    // 4-13: FLT counts only the time above 30 kt and DEP is the time the ground speed first exceeded it, as the
+    // SET 4 choice GS > 30KT says, so exactly 30 kt does not start either (#522)
+    it('neither counts exactly 30 kt nor takes DEP there (#522)', () => {
         const {gps, state, timers} = setup(FLT_TIMER_GS30);
         gps.groundspeed = 30;
         timers.tick();
-        expect(state.flightTimer).toBe(1);
+        expect(state.flightTimer).toBe(0);
+        expect(state.departureTime).toBeNull();
     });
 });
 
