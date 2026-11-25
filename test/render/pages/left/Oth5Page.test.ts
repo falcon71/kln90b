@@ -25,6 +25,28 @@ describe('OTH 5 page', () => {
         expect(rows[1]).toBe('FOB      50');
         expect(rows[0].endsWith('GAL')).toBe(true);
     });
+
+    // #531: the field has five cells. A heavy aircraft can transmit 100000 lb or more; the value is clamped to 99999,
+    // as REQD, L FOB and EXTRA below it are (OthFuelDisplay). No source shows what the real unit does here
+    it('clamps a transmitted fuel on board of 100000 or more to 99999 (#531)', async () => {
+        const unit = await bootUnit({panelXml: panelXml(fuelComputer({unit: 'LB', fob: true}))});
+        unit.env.sim.set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', 120000);
+
+        await unit.panel.selectPage('L', 'OTH 5');
+        await vi.advanceTimersByTimeAsync(1500);
+
+        expect(Screen.read().rows('L')[1]).toBe('FOB   99999');
+    });
+
+    it('shows a transmitted fuel on board of 99999 unchanged (#531)', async () => {
+        const unit = await bootUnit({panelXml: panelXml(fuelComputer({unit: 'LB', fob: true}))});
+        unit.env.sim.set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', 99999);
+
+        await unit.panel.selectPage('L', 'OTH 5');
+        await vi.advanceTimersByTimeAsync(1500);
+
+        expect(Screen.read().rows('L')[1]).toBe('FOB   99999');
+    });
 });
 
 /** Where the aircraft flies at 120 kt toward ABC: on the first leg of the standard route, 0.8 NM past KAAA */

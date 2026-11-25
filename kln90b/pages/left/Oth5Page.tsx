@@ -185,7 +185,11 @@ class FuelOnBoardSelect implements Field {
 
     private getDisplayValue(): string {
         const fob = this.sensors.in.fuelComputer.fob;
-        return fob === null ? "-----" : padInt(fob, 1).padStart(5, " "); //Dashed while a failed input leaves it missing (#458)
+        if (fob === null) {
+            return "-----"; //Dashed while a failed input leaves it missing (#458)
+        }
+        //#531: the field has five cells, clamped like REQD, L FOB and EXTRA (OthFuelDisplay)
+        return padInt(Math.max(Math.min(fob, 99999), 0), 1).padStart(5, " ");
     }
 
 
