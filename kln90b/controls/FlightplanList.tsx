@@ -96,9 +96,27 @@ class UseInvertButton implements UiElement {
 }
 
 
+/**
+ * DELETE FPL? (4-5). As the DEL question of a waypoint (#317), the question is withdrawn when the cursor leaves it, by
+ * the outer knob or by going off (#505)
+ */
+class DeleteFplButton extends Button {
+    constructor(deleteFpl: () => void, cancel: () => void, private readonly withdraw: () => void) {
+        super("DELETE FPL?", deleteFpl, cancel);
+    }
+
+    public setFocused(focused: boolean) {
+        const lostFocus = this.isFocused && !focused;
+        super.setFocused(focused);
+        if (lostFocus && this.isVisible) {
+            this.withdraw();
+        }
+    }
+}
+
 type FPLFirstLineTypes = {
     useInverted: UseInvertButton,
-    del: Button,
+    del: DeleteFplButton,
     load0: Button,
 }
 
@@ -114,7 +132,7 @@ class FPLFirstLine implements ListItem {
     ) {
         this.children = new UIElementChildren<FPLFirstLineTypes>({
             useInverted: new UseInvertButton(useFpl, useInvertedFpl),
-            del: new Button("DELETE FPL?", deleteFpl, this.cancelDeleteAll.bind(this)),
+            del: new DeleteFplButton(deleteFpl, this.cancelDeleteAll.bind(this), this.refreshButtons.bind(this)),
             load0: new Button("LOAD FPL 0?", loadFpl0),
         });
         //Popping in looks better than popping out
@@ -154,6 +172,10 @@ class FPLFirstLine implements ListItem {
         this.children.get("useInverted").setVisible(false);
         this.children.get("del").setVisible(true);
         this.children.get("load0").setVisible(false);
+    }
+
+    public isDeleteFocused(): boolean {
+        return this.children.get("del").isFocused;
     }
 
     public cancelDeleteAll() {
@@ -523,7 +545,10 @@ class EditableFlightplan {
     public askDeleteAll(): void {
         this.firstLine.askDeleteAll();
         this.cursorController.setCursorActive(true);
-        this.cursorController.focusIndex(0);
+        if (!this.firstLine.isDeleteFocused()) {
+            //Not when it is focused already: focusIndex takes the focus away first, which withdraws the question (#505)
+            this.cursorController.focusIndex(0);
+        }
     }
 
     public load(fpl: Flightplan): void {

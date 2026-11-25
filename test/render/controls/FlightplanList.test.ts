@@ -460,6 +460,42 @@ describe('FlightplanList, the DEL question', () => {
         });
 });
 
+describe('FlightplanList, the DELETE FPL? question (4-5, #505)', () => {
+    /** FPL 4 = FX1AA to FX4AA, the cursor off and CLR pressed: DELETE FPL? on the top line */
+    async function deleteQuestion(): Promise<HeadlessUnit> {
+        const unit = await fpl4(eight().slice(0, 4));
+        await unit.panel.cursor('L'); // the cursor off
+        await unit.panel.clr();
+        expect(unit.panel.focused('L')).toEqual({row: 0, col: 0, text: 'DELETE FPL?'}); // Precondition
+        return unit;
+    }
+
+    // As the DEL question of a waypoint (#317), the outer knob withdraws the question and the cursor moves on: the top
+    // line is back to USE? INVRT?
+    it('withdraws DELETE FPL? when the outer knob moves the cursor to the first waypoint (#505, #317)', async () => {
+        const unit = await deleteQuestion();
+
+        await unit.panel.outer('L', 1);
+
+        expect(left()[0]).toBe('USE? INVRT?');
+        expect(unit.panel.focused('L')).toEqual({row: 1, col: 4, text: 'FX1AA'});
+        expect(fplIdents(unit, 4)).toEqual(['FX1AA', 'FX2AA', 'FX3AA', 'FX4AA']);
+    });
+
+    // The knob back to the top line finds USE? INVRT?, not the withdrawn question: ENT there does not delete the plan
+    it('does not delete the plan on ENT after the knob turns away and back (#505)', async () => {
+        const unit = await deleteQuestion();
+
+        await unit.panel.outer('L', 1);
+        await unit.panel.outer('L', -1);
+
+        expect(unit.panel.focused('L')).toEqual({row: 0, col: 0, text: 'USE? INVRT?'});
+        await unit.panel.ent(); // USE? INVRT? copies the plan inverted into FPL 0 and leaves FPL 4 as it is (4-6)
+
+        expect(fplIdents(unit, 4)).toEqual(['FX1AA', 'FX2AA', 'FX3AA', 'FX4AA']);
+    });
+});
+
 describe('FlightplanList, MOVE ? on a DME arc entry (6-17, #134)', () => {
     /**
      * The aircraft 15 NM out on the 200 radial of ABC, flying `track`, FPL 0 with the arc loaded (D225J is the entry), the
