@@ -8,7 +8,7 @@ import {efbRoute, EfbRouteSpec} from '../../harness/platform';
 import {airport, intersection, vor} from '../../harness/navdata/builders';
 import {Screen} from '../../harness/render/screen';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
-import {NO_GPS_SIMVARS, panelXml} from '../../harness/panelXml';
+import {APR_ARM_SWITCH, NO_GPS_SIMVARS, panelXml, PanelOptions, VFR_ONLY} from '../../harness/panelXml';
 import {fplIdents, messages, userWaypoints} from '../../harness/readers';
 import {KLNFacilityRepository} from '../../../kln90b/data/navdata/KLNFacilityRepository';
 import {showSuperNav5} from '../../harness/render/superNav5';
@@ -1136,8 +1136,9 @@ describe('EFB route import of procedures (#378)', () => {
     const ILS_27 = {type: ApproachType.APPROACH_TYPE_ILS, runway: '27'};
     const {USER, SID, STAR, APP} = {USER: KLNLegType.USER, SID: KLNLegType.SID, STAR: KLNLegType.STAR, APP: KLNLegType.APP};
 
-    async function boot(airports: Facility[], extra: Facility[] = []): Promise<HeadlessUnit> {
-        const unit = await bootUnit({facilities: [...airports, ...fixes, ...extra], efb: true, position: {lat: 47.0, lon: 8.0}});
+    /** An installation with the approach arm switch, which has APT 8 (3-49), unless `installation` says otherwise */
+    async function boot(airports: Facility[], extra: Facility[] = [], installation: PanelOptions = APR_ARM_SWITCH): Promise<HeadlessUnit> {
+        const unit = await bootUnit({facilities: [...airports, ...fixes, ...extra], efb: true, position: {lat: 47.0, lon: 8.0}, panelXml: panelXml(installation)});
         await settle(unit);
         return unit;
     }
@@ -1236,6 +1237,25 @@ describe('EFB route import of procedures (#378)', () => {
         const deleted = await sync(unit, {departure: kaaa, enroute: [e1], approach: ILS_27, approachTransition: 'IAF1', destination: kbbb});
 
         expect(fplIdents(unit)).toEqual(['KAAA', 'E1', 'KBBB']);
+        expect(deleted).toEqual(['WAYPOINT IAF1 DELETED', 'WAYPOINT FAF DELETED', 'WAYPOINT MAP DELETED', 'WAYPOINT MAHP DELETED']);
+    });
+
+    // #479: without the approach arm switch the unit has no APT 8 (3-49, #133), so the pilot could not have loaded the
+    // approach. It is skipped and reported like one APT 8 does not list; the STAR, from APT 7, still loads
+    it.each([
+        ['an IFR en route installation', {}],
+        ['a VFR installation', VFR_ONLY],
+    ] as [string, PanelOptions][])('skips the approach in %s without the approach arm switch and keeps the STAR (#479)', async (_, installation) => {
+        const kbbb = destinationWith([arr1()], [rnav27()]);
+        const unit = await boot([kaaa, kbbb], [], installation);
+
+        const deleted = await sync(unit, {
+            departure: kaaa, enroute: [e1], arrival: 'ARR1', arrivalTransition: 'T1',
+            approach: RNAV_27, approachTransition: 'IAF1', destination: kbbb,
+        });
+
+        expect(fplIdents(unit)).toEqual(['KAAA', 'E1', 'T1', 'A1', 'A2', 'KBBB']);
+        expect(types(unit)).toEqual([USER, USER, STAR, STAR, STAR, USER]);
         expect(deleted).toEqual(['WAYPOINT IAF1 DELETED', 'WAYPOINT FAF DELETED', 'WAYPOINT MAP DELETED', 'WAYPOINT MAHP DELETED']);
     });
 
@@ -1558,7 +1578,7 @@ describe('EFB route import of procedures (#378)', () => {
     it('loses the procedures at the first power-on of a fresh session (§2 ruling, 6-5)', async () => {
         const kaaa = departureWith([dep1()]);
         const kbbb = destinationWith([arr1()], [rnav27()]);
-        const unit = await bootUnit({engineRunning: false, efb: true, facilities: [kaaa, kbbb, ...fixes], position: {lat: 47.0, lon: 8.0}});
+        const unit = await bootUnit({engineRunning: false, efb: true, facilities: [kaaa, kbbb, ...fixes], position: {lat: 47.0, lon: 8.0}, panelXml: panelXml(APR_ARM_SWITCH)});
         unit.efb!.sync(efbRoute({
             departure: kaaa, sid: 'DEP1', enroute: [e1], arrival: 'ARR1', arrivalTransition: 'T1',
             approach: RNAV_27, approachTransition: 'IAF1', destination: kbbb,

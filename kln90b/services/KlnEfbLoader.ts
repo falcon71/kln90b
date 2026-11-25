@@ -16,7 +16,7 @@ import {SidStar} from "../data/navdata/SidStar";
 /**
  * Imports routes from the EFB into the KLN. The route is resolved first (EfbRouteResolver), then fitted into the
  * limits of FPL 0 in one step (fitEfbRoute, #195). FPL 0 gets the SID, STAR and approach of the route where APT 7/8
- * would have let the pilot load them (#378)
+ * would have let the pilot load them (#378): the approach only in an installation that has APT 8 (#479)
  */
 export class KlnEfbLoader extends Flightplanloader {
 
@@ -25,10 +25,10 @@ export class KlnEfbLoader extends Flightplanloader {
     /** Counts the imports, so that one overtaken by a newer route can tell */
     private loadOpId = 0;
 
-    constructor(protected readonly bus: EventBus, protected readonly facilityLoader: FacilityClient, protected messageHandler: MessageHandler, private readonly flightPlanRouteManager: FlightPlanRouteManager, private readonly flightplans: Flightplan[], private readonly pageManager: PageManager, private readonly facilityRepository: KLNFacilityRepository, private readonly hardware: Hardware, sidstar: SidStar, private readonly interconnect: Interconnect) {
+    constructor(protected readonly bus: EventBus, protected readonly facilityLoader: FacilityClient, protected messageHandler: MessageHandler, private readonly flightPlanRouteManager: FlightPlanRouteManager, private readonly flightplans: Flightplan[], private readonly pageManager: PageManager, private readonly facilityRepository: KLNFacilityRepository, private readonly hardware: Hardware, sidstar: SidStar, private readonly interconnect: Interconnect, approachesInstalled: boolean) {
         super(bus, facilityLoader, messageHandler);
         this.fpl0 = flightplans[0];
-        this.resolver = new EfbRouteResolver(bus, facilityLoader, facilityRepository, sidstar);
+        this.resolver = new EfbRouteResolver(bus, facilityLoader, facilityRepository, sidstar, approachesInstalled);
         this.flightPlanRouteManager.syncedAvionicsRoute.sub(this.loadRoute.bind(this));
     }
 

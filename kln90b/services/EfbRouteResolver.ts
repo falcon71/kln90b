@@ -64,11 +64,16 @@ interface Choice<T> {
  * - An airway leg is expanded into the fixes of the airway between the fix before it and its exit fix.
  * - A SID, STAR or approach is a `procedure` segment when APT 7/8 would have let the pilot load it as the route names
  *   it, and an `invalid` one with the idents of its legs otherwise (design §4 "Invalid procedure"). One the airport
- *   does not have, or one without its airport, gives no segment.
+ *   does not have, or one without its airport, gives no segment. An installation without the approach arm switch has
+ *   no APT 8 (3-49), so its approach is always `invalid` (#479); APT 7 is in every installation.
  */
 export class EfbRouteResolver {
 
-    constructor(private readonly bus: EventBus, private readonly facilityLoader: FacilityClient, private readonly facilityRepository: KLNFacilityRepository, private readonly sidstar: SidStar) {
+    /**
+     * @param approachesInstalled whether the installation has the approach arm switch (Input.ExternalSwitches.AppArmSwitchInstalled).
+     * Without it the unit has no APT 8 (3-49, #133), so the pilot could not load an approach (#479)
+     */
+    constructor(private readonly bus: EventBus, private readonly facilityLoader: FacilityClient, private readonly facilityRepository: KLNFacilityRepository, private readonly sidstar: SidStar, private readonly approachesInstalled: boolean) {
     }
 
     public async resolve(route: ReadonlyFlightPlanRoute): Promise<EfbRouteResolution> {
@@ -190,8 +195,8 @@ export class EfbRouteResolver {
     /**
      * #378: the approach the route names, as APT 8 would load it (Apt8Page.selectApproach): APT 8 lists only the
      * approaches the unit can fly (SidStar.isApproachRecognized), selects the IAF itself where there are none or one,
-     * and lists every IAF otherwise, so the route must name one (an approach starts at an IAF, never at the IF). Null
-     * when the airport has no such approach
+     * and lists every IAF otherwise, so the route must name one (an approach starts at an IAF, never at the IF). An
+     * installation without APT 8 (3-49) loads no approach at all (#479). Null when the airport has no such approach
      */
     private async resolveApproach(airport: Facility, identifier: DeepReadonly<ApproachIdentifier>, transitionName: string, created: Facility[]): Promise<EfbSegment | null> {
         if (!FacilityUtils.isFacilityType(airport, FacilityType.Airport)) {
@@ -208,7 +213,7 @@ export class EfbRouteResolver {
         // The conversion names the approach, and SidStar has no name for a type the unit does not list (an ILS). The
         // legs of such an approach are only reported, never loaded, so a copy of another type gives them
         const convertible: ApproachProcedure = recognized ? app : {...app, approachType: ApproachType.APPROACH_TYPE_RNAV};
-        return this.procedureSegment(recognized && iaf.made, () => this.sidstar.getKLNApproachLegList(airport, convertible, iaf.choice), created);
+        return this.procedureSegment(this.approachesInstalled && recognized && iaf.made, () => this.sidstar.getKLNApproachLegList(airport, convertible, iaf.choice), created);
     }
 
     /**

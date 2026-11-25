@@ -463,9 +463,10 @@ export class KLN90BCore {
 
         const sidstar = new SidStar(facilityLoader, facilityRepository, sensors);
 
+        const approachesInstalled = this.planeSettings.input.externalSwitches.appArmSwitchInstalled; //#479: APT 8 (3-49)
         this.platform.getRouteManager().then(manager => {
             this.efbSaver = new KlnEfbSaver(interconnect, manager, flightplans[0], this.hardware);
-            this.efbLoader = new KlnEfbLoader(this.bus, facilityLoader, this.messageHandler, manager, flightplans, this.pageManager, facilityRepository, this.hardware, sidstar, interconnect);
+            this.efbLoader = new KlnEfbLoader(this.bus, facilityLoader, this.messageHandler, manager, flightplans, this.pageManager, facilityRepository, this.hardware, sidstar, interconnect, approachesInstalled);
         });
 
         Promise.all([nearestUtils.init(), nearestLists.init(), airspaceAlert.init(), this.pendingCalls.track("msa.json", msa.init(this.planeSettings.basePath))]).then(() => {
