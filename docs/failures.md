@@ -1106,7 +1106,7 @@ SERVICE?
 - `BATTERY` is the remaining charge in percent, read-only.
 - `SERVICE?` is a button on line 6. ENT shows `CONFIRM?`; ENT again repairs everything, installs a new battery and sets the clock,
   and the status line shows `SERVICED` (a new `StatusLineMessage`; the status line holds 11 characters). CLR at
-  `CONFIRM?` cancels.
+  `CONFIRM?` cancels. Without a question the button does not take CLR.
 
 #### FLR 2
 
@@ -1139,6 +1139,11 @@ EEPROM
   fail in this installation is not listed.
 - ENT on an entry shows `FAIL      ?` in its place; ENT again fails it at once, also with MTBF off, and draws its
   values. CLR cancels.
+
+The questions of FLR 1 to 3 (`CONFIRM?`, `REPAIR    ?`, `FAIL      ?`) are open entries, as the unit's DEL questions
+are: they take CLR before the right side, and they are withdrawn when the cursor leaves the field or goes off, which
+includes the outer knob turned against the end of the fields and Direct To opened over the page (#483). A single ENT
+afterwards only asks again. `test/render/pages/left/FlrQuestions.test.ts` holds the three pages to these rules.
 
 ## The ports
 

@@ -83,34 +83,46 @@ export class FlrPage extends SixLineHalfPage implements CustomPageTreeController
 
 /**
  * The SERVICE? button asks CONFIRM? before it repairs. The text changes inside the display tick, and the cursor stays on
- * the button. CLR withdraws the question.
+ * the button. The question is an open entry (isEntered), as the questions of FLR 2 and FLR 3 are: CLR withdraws it and
+ * takes CLR before the other side (#307), and the cursor leaving the button or going off withdraws it (#317, #385, #483).
  */
 class ServiceButton extends Button {
-    private asking = false;
 
     constructor(private readonly onConfirmed: () => void) {
         super("SERVICE?", () => undefined, () => undefined); //enter and clear are overridden
     }
 
+    public setFocused(focused: boolean): void {
+        this.isEntered = false;
+        super.setFocused(focused);
+    }
+
     public enter(): Promise<EnterResult> {
-        if (this.asking) {
-            this.asking = false;
+        if (this.isEntered) {
+            this.isEntered = false;
             this.onConfirmed();
         } else {
-            this.asking = true;
+            this.isEntered = true;
         }
         return Promise.resolve(EnterResult.Handled_Keep_Focus);
     }
 
+    /**
+     * Without a question the button has no use for CLR, so the other side gets it (#483)
+     */
+    public isClearAccepted(): boolean {
+        return this.isEntered;
+    }
+
     public clear(): boolean {
-        this.asking = false;
+        this.isEntered = false;
         return true;
     }
 
     public tick(blink: boolean): void {
         super.tick(blink);
         if (TickController.checkRef(this.ref)) {
-            const text = this.asking ? "CONFIRM?" : "SERVICE?";
+            const text = this.isEntered ? "CONFIRM?" : "SERVICE?";
             if (this.ref.instance.textContent !== text) {
                 this.ref.instance.textContent = text;
             }

@@ -9,7 +9,7 @@ import {openFlr1, openFlr2, rows} from '../../../harness/render/flrPages';
 
 // #458: the FLR pages are fictional, as SET 10 is; the unit has no such pages. FLR 1 and the container FlrPage, which
 // turns FLR 1 to FLR 3 with the inner knob: docs/failures.md, "UI". FLR 2 and FLR 3 are in Flr2Page.test.ts and
-// Flr3Page.test.ts
+// Flr3Page.test.ts; the withdrawal of the questions of all three is in FlrQuestions.test.ts (#483)
 
 describe('FLR 1 (#458)', () => {
     it('the default screen', async () => {
