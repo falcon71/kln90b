@@ -111,9 +111,10 @@ describe('the GPS solution (5-29, #453)', () => {
         expect(seconds).toBeLessThanOrEqual(20); // A blind search takes minutes
     }, 30_000);
 
-    // The worst geometry of the real constellation (design section 2): near 64.5°S 52°W a tracked satellite sets at
-    // 01:50:35Z, and the HDOP jumps from about 1 to about 4.6 with six satellites in use, until a rising satellite is
-    // acquired about 50 s later. The fix stays valid. The SDK reduces time to the time of week, so the case repeats
+    // The worst geometry of the real constellation (design section 2): near 64.5°S 52°W a satellite in use sets through
+    // the 5° mask (#477, 5-30) at about 01:49:24Z, and the HDOP jumps from about 1 to about 4.7 with six satellites in
+    // use, until a satellite that rose through the mask at about 01:52:30Z is in use at about 01:53:45Z. The fix stays valid. Before
+    // #477 the SDK's line of sight at 4.5° set the times (01:50:35Z, and 50 s). The SDK reduces time to the time of week, so the case repeats
     // every week. It comes from the unit's ephemeris file (generated from ephemeris/ by tools/ephemeris): changed
     // ephemeris sources must fail here, and the case must then be found again.
     // The date lies outside the harness navdata cycle (BootOptions.start), so the data base is out of date; nothing here
@@ -126,11 +127,11 @@ describe('the GPS solution (5-29, #453)', () => {
         await settle(unit);
         const gps = unit.props.sensors.in.gps;
 
-        await vi.advanceTimersByTimeAsync(Date.parse('2026-11-05T01:50:00Z') - Date.now());
-        // Good geometry before the drop; the REAL timings (#468) keep a setting satellite searched, so the set differs: about 1.36
+        await vi.advanceTimersByTimeAsync(Date.parse('2026-11-05T01:49:00Z') - Date.now());
+        // Good geometry before the drop: about 1.04
         expect(gps.solution.hdop).toBeLessThan(1.5);
 
-        await vi.advanceTimersByTimeAsync(Date.parse('2026-11-05T01:50:45Z') - Date.now());
+        await vi.advanceTimersByTimeAsync(Date.parse('2026-11-05T01:49:45Z') - Date.now());
         expect(gps.solution.hdop).toBeGreaterThan(4.5);
         expect(gps.solution.satellites).toBe(6);
         expect(gps.isValid()).toBe(true);

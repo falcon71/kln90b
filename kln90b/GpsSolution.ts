@@ -1,5 +1,6 @@
 import {GPSSatelliteState, ReadonlyFloat64Array, Vec3Math} from '@microsoft/msfs-sdk';
 import type {GPSPredictionContext} from '@microsoft/msfs-sdk';
+import {MASK_ZENITH_RAD} from './GpsSignal';
 
 /**
  * The receiver's position solution from the geometry of the satellites in use: whether there is one, how good it is
@@ -399,7 +400,9 @@ const predictedLos: ReadonlyFloat64Array[] = [];
  * Whether RAIM is predicted available for the alert limit at a place and time (6-3, 6-20): the satellites the prediction
  * context would use there (InUse, InUseDiffApplied), with the altitude row when the unit has an altitude input, through the
  * same geometry and RAIM check as the live solution. The ACTV gate predicts the FAF and the MAP with it, STA 5 the
- * destination. The prediction is for sea level, as STA 5 always made it (#214)
+ * destination. The prediction is for sea level, as STA 5 always made it (#214). The 5 degree mask (#477, 5-30) is on the
+ * unit's prediction context, so that its channels go only to satellites above it (Gps.ts wrapElevationMaskOf); the
+ * filter here keeps a context without it, as in the unit tests, from counting a satellite under the mask
  * @param timeMs the time of the prediction, a Javascript timestamp
  */
 export function predictRaim(prediction: GPSPredictionContext, lat: number, lon: number, timeMs: number, altitudeAided: boolean, halNm: number): boolean {
@@ -408,7 +411,8 @@ export function predictRaim(prediction: GPSPredictionContext, lat: number, lon: 
     for (let i = 0; i < satellites.length; i++) {
         const state = satellites[i].state.get();
         const position = satellites[i].position.get();
-        if ((state === GPSSatelliteState.InUse || state === GPSSatelliteState.InUseDiffApplied) && hasFiniteAngles(position)) {
+        if ((state === GPSSatelliteState.InUse || state === GPSSatelliteState.InUseDiffApplied) && hasFiniteAngles(position)
+            && position[0] < MASK_ZENITH_RAD) {
             predictedLos.push(position);
         }
     }

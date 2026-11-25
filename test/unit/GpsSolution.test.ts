@@ -398,6 +398,14 @@ describe('predictRaim', () => {
         expect(predict(context, 2, true)).toBe(true);
     });
 
+    // #477, 5-30: the prediction runs at sea level, where the SDK's line of sight reaches 4.5°; the 5° mask leaves out the
+    // satellites between. Four satellites have no RAIM without the altitude; a fifth at elevation 6° gives it, one at 4° does not
+    it('leaves out a satellite in use under the 5° mask (#477)', () => {
+        const four: [number, number][] = [[30, 0], [30, 120], [30, 240], [80, 60]];
+        expect(predict(stubContext(stubSatellites([...four, [84, 300]])), 2)).toBe(true); // The control
+        expect(predict(stubContext(stubSatellites([...four, [86, 300]])), 2)).toBe(false);
+    });
+
     // #456: for a satellite exactly due north or south of the plane, the SDK's acos can round past ±1 and give a NaN
     // azimuth. That satellite is left out, and the others still predict RAIM
     it('leaves out a satellite whose azimuth is NaN (#456)', () => {

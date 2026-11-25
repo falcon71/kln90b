@@ -3,6 +3,7 @@ import {
     GeoPoint,
     GPSSatComputer,
     GPSPredictionContext,
+    GPSPredictionSatellite,
     GPSSatComputerOptions,
     GPSSatellite,
     GPSSatelliteState,
@@ -50,7 +51,7 @@ import {GpsFailures, ReceiverView} from "./failures/GpsFailures";
 import {FailingMeasurement} from "./failures/FailingMeasurement";
 import {TransmitterInputs, Transmitters} from "./failures/Transmitters";
 import {METERS_PER_MS, noiseRiseDb} from "./GpsTransmitter";
-import {AntennaAttitude, LEVEL_ATTITUDE, SatelliteSignals} from "./GpsSignal";
+import {AntennaAttitude, LEVEL_ATTITUDE, MASK_ZENITH_RAD, SatelliteSignals} from "./GpsSignal";
 import {AntennaAttitudeSource} from "./AntennaAttitude";
 import {ChannelRow, FakeReceiver, FakeReceiverInputs} from "./failures/FakeReceiver";
 import {falseReferenceOf, RangeErrors} from "./failures/RangeErrors";
@@ -97,6 +98,30 @@ function parseEphemeris(saved: string): [number, number][] {
 
 export interface GPSEvents {
     timeUpdatedEvent: TimeStamp; //This is fired if either the time was manually updated by the other or when the time was changed by more than 10 minutes
+}
+
+/**
+ * #477: puts the 5 degree elevation mask on the given satellites, the receiver's (KLNGPSSatComputer.wrapElevationMask)
+ * or a prediction context's, whose satellites are GPSSatellite objects too (GPSSat.ts SatelliteSimulationContext). See
+ * wrapElevationMask. Safe to call again; allocates nothing per call
+ * @throws Error if a satellite's private signal strength moved in an SDK upgrade
+ */
+function wrapElevationMaskOf(satellites: readonly (GPSSatellite | GPSPredictionSatellite)[]): void {
+    const original = GPSSatellite.prototype.calculateSignalStrength;
+    const wrapper = function (this: GPSSatellite, invMaxZenithAngle: number): void {
+        original.call(this, invMaxZenithAngle);
+        const data = (this as any).data;
+        if (data.signalStrength !== 0 && this.position.get()[0] >= MASK_ZENITH_RAD) {
+            data.signalStrength = 0;
+            this.signalStrength.set(0);
+        }
+    };
+    for (const sat of satellites) {
+        if (typeof (sat as any).data?.signalStrength !== "number" || typeof (sat as any).calculateSignalStrength !== "function") {
+            throw new Error("GPSSatellite data moved: recheck Gps.ts after the SDK upgrade");
+        }
+        (sat as any).calculateSignalStrength = wrapper;
+    }
 }
 
 /**
@@ -174,7 +199,8 @@ export class KLNGPSSatComputer extends GPSSatComputer {
      * belief (GpsSearch.searchesBlind false), a lost satellite that is up by the SDK's own geometry has its acquisition
      * clock (timeSpentAcquiring, private) cleared before each update, and never reaches the timeout. One that is below
      * the horizon still times out, and the blind searches keep the SDK's timeout, which moves them on to the next PRN
-     * (GpsSearch.nextPassWhenAllGivenUp)
+     * (GpsSearch.nextPassWhenAllGivenUp). "Up" is above the 5 degree mask: the strength read here is the masked one
+     * (#477, wrapElevationMask), so a satellite that sets through the mask times out and frees its channel
      *
      * Safe to call again: each call wraps the SDK's own method, never an earlier wrapper. The data is private in the SDK
      * @param isLost Whether the receiver has lost the satellite's signal
@@ -205,6 +231,24 @@ export class KLNGPSSatComputer extends GPSSatComputer {
             }
             (sat as any).updateState = wrapper;
         }
+    }
+
+    /**
+     * #477, 5-30: the receiver's 5 degree elevation mask. The SDK's line of sight (signalStrength above 0.05, from
+     * 1 - zenith / (horizon angle + 90 degrees)) lets a satellite in from about 4.5 degrees at sea level and 1.4 at FL350.
+     * Each satellite's calculateSignalStrength is wrapped so that a satellite at MASK_ZENITH_RAD or more has a strength
+     * of 0, the private value and the subject both. The SDK then sees it out of line of sight in its channel assignment,
+     * in updateStateTracked and in the forced acquisition: it gets no channel, and a tracked one falls back to None at
+     * once. A satellite that sets through the mask is searched in its channel until the SDK's acquisition timeout, as
+     * the #470 clock clear in wrapReachability reads the masked strength, and is then Unreachable, which frees the
+     * channel. A zenith angle that is not a number fails the comparison and keeps the SDK's value, which is not
+     * reachable either (#456).
+     *
+     * Safe to call again: each call wraps the SDK's own method, never an earlier wrapper. Allocates nothing per call
+     * @throws Error if a satellite's private signal strength moved in an SDK upgrade
+     */
+    public wrapElevationMask(): void {
+        wrapElevationMaskOf(this.getSatellites());
     }
 
     /**
@@ -487,6 +531,7 @@ export class GPS {
         };
         this.gpsSatComputer.onBeforeForcedAcquisition = () => {
             //A forced acquisition the SDK delays until its satellites are loaded runs before awaitInit resolves below
+            this.gpsSatComputer.wrapElevationMask();
             this.gpsSatComputer.wrapReachability(isLost);
             this.antenna.read(this.attitude);
             if (this.transmitters.anyActive) {
@@ -499,6 +544,9 @@ export class GPS {
             this.signalsRefreshPending = true;
         };
         this.raimPrediction = this.gpsSatComputer.createPredictionContext(); //STA 5 (6-20): one context for the life of the unit; pages are rebuilt on every knob step
+        //#477: the prediction's channels go only to satellites above the mask, as the receiver's do. The context builds its
+        //satellites once, at its init; the promise resolves before any prediction made after it can run
+        this.raimPrediction.awaitInit().then(() => wrapElevationMaskOf(this.raimPrediction.getSatellites()));
         this.gpsSatComputer.onForcedAcquisition = () => this.acceptForcedSolution();
         bus.getSubscriber<PowerEvent>().on("powerEvent").handle(this.powerChanged.bind(this));
         //Published before the powerEvent of the same power-on, and after the storage wipe (KLN90BCore subscribes first)
@@ -517,6 +565,7 @@ export class GPS {
                 //A FAST power-on ran before the satellites were loaded: its ephemeris would be lost to the restore (#468)
                 this.gpsSatComputer.setEphemerisCurrent(this.currentSimUnixTime());
             }
+            this.gpsSatComputer.wrapElevationMask();
             this.gpsSatComputer.wrapReachability(isLost);
         });
 

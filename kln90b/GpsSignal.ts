@@ -48,7 +48,12 @@ export const ACQUIRE_SNR = 35;
 export const FADE_TAU_AIR_S = 20;
 /** Correlation time of the fade on the ground: reflections change over minutes with the satellite's elevation */
 export const FADE_TAU_GROUND_S = 120;
-/** The receiver's mask: a satellite above this zenith angle (5 degrees elevation) is not used */
+/**
+ * The receiver's mask (5-30: STA 1's elevations range from 5 to 90): a satellite above this zenith angle (5 degrees
+ * elevation) gets no channel and is not used. It acts on the SDK's line of sight through Gps.ts wrapElevationMask
+ * (#477) and on the RAIM prediction (GpsSolution.predictRaim); STA 1's ACQ state, the faulty-satellite pick and the fake
+ * receiver read it too
+ */
 export const MASK_ZENITH_RAD = 85 * Math.PI / 180;
 
 /** The attitude that decides where the antenna's plane points */

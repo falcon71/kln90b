@@ -392,6 +392,15 @@ prediction context of the main computer.
       is up by the SDK's geometry is searched without end (#470): the wrapper clears its private `timeSpentAcquiring`
       before each update, so the SDK's acquisition timeout never makes it `Unreachable`, the SDK's state for a
       satellite below the horizon.
+    - **The 5° elevation mask** (5-30, #477) acts on the SDK's line of sight. The SDK alone lets a satellite in from
+      about 4.5° at sea level and 1.4° at FL350 (`signalStrength > 0.05`). `KLNGPSSatComputer.wrapElevationMask` wraps
+      each satellite's `calculateSignalStrength` so that one at `MASK_ZENITH_RAD` or more has a strength of 0, which the
+      SDK reads as out of line of sight in its channel assignment, its state update and the forced acquisition: no
+      channel below the mask, and a satellite in use drops out at once. A satellite that sets through the mask stays
+      `None` in its channel until the SDK's acquisition timeout (the #470 clock clear reads the masked strength), then
+      becomes `Unreachable`, which opens the channel. The RAIM prediction's context (`GPS.raimPrediction`) has the same
+      wrapper on its satellites, so its channels go only to satellites above the mask, and `predictRaim` filters by the
+      mask as well.
     - **The block** of each PRN comes from `block` in `gps_ephemeris.json`, read from the SDK satellite's private
       ephemeris entry; the offset per block is in `GpsSignal.ts`. A satellite without a known block gets 0.
     - **The ephemeris is generated.** `gps_ephemeris.json` is no committed file: the build generates it from the RINEX
