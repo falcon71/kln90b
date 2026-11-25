@@ -132,6 +132,9 @@ export class Apt4Page extends WaypointPage<AirportFacility> {
         this.children.get("activeArrow").icao = unpackFacility(this.facility)?.icaoStruct ?? null;
         this.children.get("apt").setValue(this.ident);
         this.buildFreqList();
+        //3-45, #474: the list starts at its first page for the new airport, as APT 3 does for its runway list. A later
+        //page may not exist for the new airport
+        this.currentPage = 0;
     }
 
     protected getMemory(): WaypointPageState<AirportFacility> {

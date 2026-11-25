@@ -257,3 +257,40 @@ describe('APT 4 page while scanning', () => {
         expect(unit.errors).toEqual([]);
     });
 });
+
+describe('APT 4 page on a change of airport', () => {
+    /** KAAA with six frequencies on its second APT 4 page; the scan knob then moves on to KBBB */
+    async function scanFromSecondPage(kbbbFreqs: FacilityFrequency[]) {
+        const kaaa = {...airport('KAAA', 47.1, 8.0), frequencies: [...FIVE, freq(FacilityFrequencyType.Approach, 124.45)]} as AirportFacility;
+        const kbbb = {...airport('KBBB', 47.2, 8.0), frequencies: kbbbFreqs} as AirportFacility;
+        const unit = await bootUnit({facilities: [kaaa, kbbb], position: {lat: 47.0, lon: 8.0}});
+        await unit.panel.selectPage('R', 'APT 4');
+        await unit.panel.inner('R', 1);
+        expect(Screen.read().rows('R')[1]).toBe('APR  124.45'); // the second page of KAAA
+
+        await unit.panel.scan();
+        await unit.panel.inner('R', 1);
+        await vi.advanceTimersByTimeAsync(1000);
+        await unit.panel.scan();
+        return unit;
+    }
+
+    // 3-45: the frequency list starts at its first page for the airport scanned to, as APT 3 does for its runway list
+    it('shows the first frequency page of the airport scanned to (3-45, #474)', async () => {
+        const unit = await scanFromSecondPage([freq(FacilityFrequencyType.Tower, 118.35)]);
+
+        expect(Screen.read().rows('R')[0]).toBe(' KBBB      ');
+        expect(Screen.read().rows('R')[1]).toBe('TWR  118.35');
+        expect(Screen.read().status().right).toBe('APT 4');
+        expect(unit.errors).toEqual([]);
+    });
+
+    // 3-46: the note is shown also when the scan came from a later page of an airport with frequencies
+    it('shows the note of an airport without frequencies after a scan from a later page (3-46, #474)', async () => {
+        await scanFromSecondPage([]);
+
+        const text = Screen.read().rows('R').slice(1).join(' ').replace(/ +/g, ' ').trim();
+        expect(text).toBe('COMM FREQ DATA NOT AVAILABLE');
+        expect(Screen.read().status().right).toBe('APT 4');
+    });
+});
