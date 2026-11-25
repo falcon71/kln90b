@@ -573,7 +573,12 @@ export class GPS {
             userSettings.getSetting("lastLatitude").get(),
             userSettings.getSetting("lastLongitude").get(),
         );
-        this.gpsSatComputer.downloadAlamanac(userSettings.getSetting("lastAlmanacDownload").get());
+        //#533: 0, the default and what savePosition stores without an almanac, is no almanac. Passed on as 1970-01-01, it
+        //would look current modulo the GPS era (GpsSearch.receiverTimeDifference) to dates within six months of an era later
+        const lastAlmanacDownload = userSettings.getSetting("lastAlmanacDownload").get();
+        if (lastAlmanacDownload !== 0) {
+            this.gpsSatComputer.downloadAlamanac(lastAlmanacDownload);
+        }
 
         this.gpsSatComputer.syncLastKnownPosition(this.coords);
 

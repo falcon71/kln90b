@@ -257,6 +257,17 @@ describe('GPS time to first fix, slow acquisition', () => {
         expect(await secondsToFix(unit, 360)).toBeLessThan(360);
     }, VERY_SLOW);
 
+    // #533: a unit that never collected an almanac stores the time 0 (1970-01-01), which is not an almanac at all. Modulo
+    // the 1024-week era 2028-12-01 lies within six months of three eras after 0, 2026-12-01 does not: both search for an
+    // almanac (ORS 01 6-30). The search begins at the first calculation tick after the power-on
+    it.each(['2026-12-01T12:00:00Z', '2028-12-01T12:00:00Z'])('a start on %s that never collected an almanac searches for one (ORS 01 6-30, #533)', async date => {
+        const unit = await bootUnit({engineRunning: false, start: new Date(date), storage: {fastGpsAcquisition: false, lastLatitude: 47, lastLongitude: 8}});
+        await unit.panel.powerOn();
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(unit.props.sensors.in.gps.search.mode).toBe(SearchMode.AlmanacSearch);
+    });
+
     // 30 years in whole days is about 9 years from the nearest multiple of the 1024-week era the receiver cannot tell apart
     it('a start with the clock 30 years behind is not NAV ready within 17 minutes, and is within 23 (ORS 01 6-30, #62)', async () => {
         const unit = await powerOnCold(WARM, -30 * 365 * DAY);
