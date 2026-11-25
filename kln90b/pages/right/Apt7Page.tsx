@@ -32,7 +32,7 @@ import {OneTimeMessage} from "../../data/MessageHandler";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {NearestSelector} from "../../controls/selects/NearestSelector";
 import {RunwayChoice, SidStar} from "../../data/navdata/SidStar";
-import {deleteFrontLegs, roomSteps} from "../../services/FlightplanUtils";
+import {deleteFrontLegs, procedureAirportIndex, roomSteps} from "../../services/FlightplanUtils";
 import {ProcedureMakeRoomPage} from "../left/ProcedureMakeRoomPage";
 
 
@@ -507,7 +507,7 @@ export class Apt7Page extends WaypointPage<AirportFacility> {
         fpl0.removeProcedure(type); //I don't think you can have two approaches at the same time
         deleteFrontLegs(fpl0, deleteCount);
         const fpl0Legs = fpl0.getLegs();
-        let idx = fpl0Legs.findIndex(wpt => ICAO.valueEquals(wpt.wpt.icaoStruct, facility.icaoStruct));
+        let idx = procedureAirportIndex(fpl0Legs, facility, type); //#480: a SID at the first, a STAR at the last
         if (idx === -1) {
             //Airport not in FPL?
             idx = type === KLNLegType.SID ? 0 : fpl0Legs.length;

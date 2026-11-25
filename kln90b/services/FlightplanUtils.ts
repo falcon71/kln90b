@@ -81,6 +81,24 @@ export function mayAddWaypointBefore(legs: KLNFlightplanLeg[], toIdx: number): b
     return !(legs[toIdx - 1]?.type === KLNLegType.APP && legs[toIdx]?.type === KLNLegType.APP);
 }
 
+/**
+ * #480: the index in `legs` of the airport that a procedure of `type` is loaded at, -1 when the airport is not there. A
+ * SID follows the first time the airport is in the plan (6-22), a STAR or an approach goes in front of the last, also on
+ * a round trip and whichever leg is active (checked in the KLN 89 trainer, 2026-11-25)
+ */
+export function procedureAirportIndex(legs: KLNFlightplanLeg[], airport: Facility, type: KLNLegType): number {
+    const isAirport = (leg: KLNFlightplanLeg) => ICAO.valueEquals(leg.wpt.icaoStruct, airport.icaoStruct);
+    if (type === KLNLegType.SID) {
+        return legs.findIndex(isAirport);
+    }
+    for (let i = legs.length - 1; i >= 0; i--) {
+        if (isAirport(legs[i])) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 /** #148: deletes `count` legs from the front of the plan */
 export function deleteFrontLegs(fpl: Flightplan, count: number): void {
     for (let i = 0; i < count; i++) {

@@ -1668,3 +1668,92 @@ describe('APT 7 page with the cursor on the nearest rank', () => {
         expect(rows('R').slice(0, 3)).toEqual([' KCCC  nr 1', 'SELECT SID', ' 1 CCC1']);
     });
 });
+
+// #480: on a round trip the airport is in FPL 0 twice. A STAR goes in front of the last time it is there (checked in the
+// KLN 89 trainer, 2026-11-25), a SID behind the first (6-22; the 89's database has no SID, the AVsoftech KLN 90B trainer
+// did the same)
+describe('APT 7 loading a procedure for an airport that FPL 0 holds twice (#480)', () => {
+    function roundTrip(extra: Facility[] = []) {
+        const w = approachWorld();
+        const east = (nm: number) => pointFrom(w.mapaa, 90, nm);
+        const straa = intersection('STRAA', east(30).lat, east(30).lon);
+        const strab = intersection('STRAB', east(12).lat, east(12).lon);
+        const sidaa = intersection('SIDAA', east(8).lat, east(8).lon);
+        const sidab = intersection('SIDAB', east(20).lat, east(20).lon);
+        const kprc = withProcedures(w.kprc, {
+            approaches: [],
+            departures: [sid('DEP1', {runways: [{runway: '09', legs: [Leg.CA(90), Leg.DF(sidaa)]}], common: [Leg.TF(sidab)]})],
+            arrivals: [star('ARR1', {common: [Leg.IF(straa), Leg.TF(strab)]})],
+        });
+        return {
+            w, kprc,
+            facilities: [kprc, w.enraa, straa, strab, sidaa, sidab, ...extra],
+        };
+    }
+
+    it('puts the STAR in front of the last KPRC of a round trip (checked in the KLN 89 trainer, 2026-11-25, #480)', async () => {
+        const {w, kprc, facilities} = roundTrip();
+        const unit = await bootUnit({facilities, position: w.north(40), storage: savedFlightplan(0, [kprc, w.enraa, kprc])});
+        await settle(unit);
+        await unit.panel.selectPage('R', 'APT 6');
+        await unit.panel.inner('R', 2); // the STAR page
+        await unit.panel.cursor('R');
+        await unit.panel.ent(); // ARR1: the waypoints
+        await unit.panel.ent(); // LOAD IN FPL
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(fpl0Legs(unit)).toEqual([
+            ['KPRC', KLNLegType.USER], ['ENRAA', KLNLegType.USER], ['STRAA', KLNLegType.STAR], ['STRAB', KLNLegType.STAR],
+            ['KPRC', KLNLegType.USER],
+        ]);
+    });
+
+    // The active waypoint past both: the STAR still goes in front of the last KPRC, behind the active waypoint, which stays
+    it('puts the STAR in front of the last KPRC with the active waypoint past it (checked in the KLN 89 trainer, 2026-11-25, #480)', async () => {
+        const kuuuPos = approachWorld().north(90);
+        const kuuu = airport('KUUU', kuuuPos.lat, kuuuPos.lon);
+        const {w, kprc, facilities} = roundTrip([kuuu]);
+        const unit = await bootUnit({facilities, position: w.north(40), storage: savedFlightplan(0, [kprc, w.enraa, kprc, kuuu])});
+        await settle(unit);
+        await unit.panel.directTo('KUUU');
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(3); // Precondition
+
+        await unit.panel.selectPage('R', 'APT 1');
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'KPRC');
+        await unit.panel.cursor('R');
+        await unit.panel.selectPage('R', 'APT 6');
+        await unit.panel.inner('R', 2); // the STAR page
+        expect(rows('R')[0]).toContain('KPRC'); // Precondition: the STARs of KPRC
+        await unit.panel.cursor('R');
+        await unit.panel.ent(); // ARR1: the waypoints
+        await unit.panel.ent(); // LOAD IN FPL
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(fpl0Legs(unit)).toEqual([
+            ['KPRC', KLNLegType.USER], ['ENRAA', KLNLegType.USER], ['STRAA', KLNLegType.STAR], ['STRAB', KLNLegType.STAR],
+            ['KPRC', KLNLegType.USER], ['KUUU', KLNLegType.USER],
+        ]);
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(5);
+    });
+
+    it('puts the SID behind the first KPRC of a round trip (6-22; AVsoftech KLN 90B trainer, 2026-11-25, #480)', async () => {
+        const {w, kprc, facilities} = roundTrip();
+        const unit = await bootUnit({facilities, position: w.north(40), storage: savedFlightplan(0, [kprc, w.enraa, kprc])});
+        await settle(unit);
+        await unit.panel.selectPage('R', 'APT 6');
+        await unit.panel.inner('R', 1); // the SID page
+        await unit.panel.cursor('R');
+        await unit.panel.ent(); // DEP1: its only runway and no transition
+        await vi.advanceTimersByTimeAsync(1000);
+        if (Screen.read().text().includes('LOAD IN FPL')) {
+            await unit.panel.ent(); // LOAD IN FPL
+        }
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(fpl0Legs(unit)).toEqual([
+            ['KPRC', KLNLegType.USER], ['SIDAA', KLNLegType.SID], ['SIDAB', KLNLegType.SID], ['ENRAA', KLNLegType.USER],
+            ['KPRC', KLNLegType.USER],
+        ]);
+    });
+});

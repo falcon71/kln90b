@@ -890,3 +890,23 @@ ending at GRB, GS 120 kt and later 60 kt, the screen recorded every 10 to 12 s)
   not change over a page change, with its receiver still in INIT.
 - Left behind in the trainer: OBS mode on course 193, a Direct To 91C, GS 60, GRB added as the last waypoint of FPL 0,
   its data column set to UTC.
+
+**2026-11-25** (where APT 7 and APT 8 put a STAR or an approach when the airport is in FPL 0 twice, #480; the 89 had
+the KUGN NDB 23 approach and the KMKE STAR TRUDO1 with runway 01L, the active waypoint set by a Direct To on an FPL 0
+row, the aircraft not moving)
+- A STAR or an approach goes in front of the last time the airport is in FPL 0, never the first: `KUGN BAE C29 KUGN`
+  became `KUGN BAE C29`, the approach, `KUGN`; the STAR did the same on `KMKE BAE C29 KMKE` (high).
+- It is the last occurrence of the airport, not the end of the plan: on `KUGN BAE KUGN C29` the approach went in front
+  of the second KUGN, and C29 stayed last.
+- The active leg makes no difference: active before both occurrences, on the first, or between them gave the last
+  occurrence each time, which also rules out "the first occurrence after the active leg". With the active waypoint
+  past both KMKE, the STAR still went in front of the last KMKE, behind the active waypoint, and the active waypoint
+  stayed. An approach was not tried with the active leg past the airport.
+- An airport that is not in FPL 0: the approach was appended at the end without the airport and without a question; the
+  STAR asked to add the STAR and the airport, then appended both (one run each).
+- SIDs cannot be checked: the demo database has none. The third-party AVsoftech KLN 90B trainer, which is unreliable,
+  put the SID PIKES2 behind the first KAPA of `KAPA ALS DEN KAPA`, and the NDB 35R approach and the STAR DANDD1 in front
+  of the last KAPA (the STAR behind the approach there, likely a fault of that trainer).
+- Left behind: the 89 closed, its FPL 0 `KMKE BAE`, TRUDO1, `KMKE C29` with a Direct To C29 and the data column on
+  distance; no user waypoints or settings changed. The AVsoftech trainer running and never started, its FPL 0 the test
+  plan around KAPA (its own plan `ORD KMDW KCGX KFLD` was deleted).

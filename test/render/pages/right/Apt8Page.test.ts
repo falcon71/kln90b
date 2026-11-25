@@ -1232,3 +1232,43 @@ describe('APT 8 selection steps with FPL 0 on the left, its cursor off (6-5, #38
         expect(rows('L')).toEqual(left); // no DELETE FPL?
     });
 });
+
+// #480: on a round trip or a training flight the airport is in FPL 0 twice. The approach goes in front of the last time
+// it is there, where the flight arrives, not in front of the departure (checked in the KLN 89 trainer, 2026-11-25)
+describe('APT 8 loading an approach for an airport that FPL 0 holds twice (#480)', () => {
+    const RNAV_18 = [['IAFAA', KLNLegType.APP], ['IFAAA', KLNLegType.APP], ['FAFAA', KLNLegType.APP],
+        ['SDFAA', KLNLegType.APP], ['MAPAA', KLNLegType.APP]];
+
+    it('puts the approach in front of the last KPRC of a round trip (checked in the KLN 89 trainer, 2026-11-25, #480)', async () => {
+        const w = approachWorld();
+        const unit = await bootUnit({
+            facilities: w.facilities, position: w.north(40), panelXml: panelXml(APR_ARM_SWITCH),
+            storage: savedFlightplan(0, [w.kprc, w.enraa, w.kprc]),
+        });
+        await settle(unit);
+
+        await unit.panel.loadProcedure('APT 8');
+
+        expect(fpl0Legs(unit)).toEqual([
+            ['KPRC', KLNLegType.USER], ['ENRAA', KLNLegType.USER], ...RNAV_18, ['KPRC', KLNLegType.USER],
+        ]);
+    });
+
+    // The last time the airport is in the plan, not the end of the plan: the waypoint after it stays last
+    it('puts the approach in front of the last KPRC, not at the end of FPL 0 (checked in the KLN 89 trainer, 2026-11-25, #480)', async () => {
+        const w = approachWorld();
+        const kuuu = airport('KUUU', w.north(90).lat, w.north(90).lon);
+        const unit = await bootUnit({
+            facilities: [...w.facilities, kuuu], position: w.north(40), panelXml: panelXml(APR_ARM_SWITCH),
+            storage: savedFlightplan(0, [w.kprc, w.enraa, w.kprc, kuuu]),
+        });
+        await settle(unit);
+
+        await unit.panel.loadProcedure('APT 8', {ident: 'KPRC'});
+
+        expect(fpl0Legs(unit)).toEqual([
+            ['KPRC', KLNLegType.USER], ['ENRAA', KLNLegType.USER], ...RNAV_18, ['KPRC', KLNLegType.USER],
+            ['KUUU', KLNLegType.USER],
+        ]);
+    });
+});
