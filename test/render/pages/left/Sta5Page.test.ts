@@ -235,3 +235,78 @@ describe('the RAIM prediction context', () => {
         expect(antipode).not.toBeCloseTo(here, 3);
     });
 });
+
+// 6-20: the ETA is entered in the time zone shown under it, so the prediction is for that time in UTC (#472). The time zone
+// is the persisted setting `timezone`, an index into TIMEZONES; 5 is EST, five hours behind UTC
+describe('STA 5 page, the ETA in a time zone other than UTC (#472)', () => {
+    const EST = {timezone: 5};
+
+    async function predictedUtcHhmm(unit: HeadlessUnit): Promise<string> {
+        const setPosition = vi.spyOn(unit.props.sensors.in.gps.raimPrediction, 'setPosition');
+        await vi.advanceTimersByTimeAsync(11_000);
+        const times = setPosition.mock.calls.map(c => c[3]);
+        expect(times).toHaveLength(7); // Precondition: one prediction for the ETA and its six offsets
+        return new Date(times[3]).toISOString().slice(11, 16);
+    }
+
+    /** Opens the ETA entry with the cursor and turns the hour by `clicks` */
+    async function enterEtaHour(unit: HeadlessUnit, clicks: number): Promise<string> {
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 1); // the ETA, after the destination
+        await unit.panel.inner('L', clicks);
+        await unit.panel.ent();
+        return Screen.read().rows('L')[2].slice(6, 11);
+    }
+
+    const plusFiveHours = (hhmm: string) =>
+        `${String((Number(hhmm.slice(0, 2)) + 5) % 24).padStart(2, '0')}:${hhmm.slice(3, 5)}`;
+
+    // The ETA of the unit itself, as the sibling of the entries below: it was always converted
+    it('predicts for the default ETA shown in EST (6-20, #472)', async () => {
+        const unit = await bootOnStandardRoute({storage: EST});
+        await moveAircraft(unit, {lat: 47.01, lon: 8.02}, {groundspeedKt: 120, trackTrue: 50});
+        await unit.panel.selectPage('L', 'STA 5');
+        const shown = Screen.read().rows('L')[2].slice(6, 11);
+        expect(Screen.read().rows('L')[3]).toBe('        EST'); // Precondition
+
+        expect(await predictedUtcHhmm(unit)).toBe(plusFiveHours(shown));
+    });
+
+    it('predicts for an ETA entered over the default in EST (6-20, #472)', async () => {
+        const unit = await bootOnStandardRoute({storage: EST});
+        await moveAircraft(unit, {lat: 47.01, lon: 8.02}, {groundspeedKt: 120, trackTrue: 50});
+        await unit.panel.selectPage('L', 'STA 5');
+        const before = Screen.read().rows('L')[2].slice(6, 11);
+        const entered = await enterEtaHour(unit, 3);
+        expect(entered).not.toBe(before); // Precondition: the entry changed the ETA
+
+        expect(await predictedUtcHhmm(unit)).toBe(plusFiveHours(entered));
+    });
+
+    // On the ground the unit has no ETA (no groundspeed), and the pilot fills in the blank field
+    it('predicts for an ETA entered into the blank field in EST (6-20, #472)', async () => {
+        const unit = await bootOnStandardRoute({storage: EST});
+        await moveAircraft(unit, {lat: 47.01, lon: 8.02}, {groundspeedKt: 0});
+        await unit.panel.selectPage('L', 'STA 5');
+        expect(Screen.read().rows('L')[2]).toBe('ETA:  __:__'); // Precondition: no ETA
+        const entered = await enterEtaHour(unit, 15);
+        expect(entered).toMatch(/^\d\d:\d\d$/); // Precondition: an ETA was entered
+
+        expect(await predictedUtcHhmm(unit)).toBe(plusFiveHours(entered));
+    });
+
+    // After the entry the ETA follows a change of the time zone on the page: the time entered in EST shows five hours
+    // later in UTC, and the prediction stays at that time
+    it('shows the ETA entered in EST in UTC when the time zone is changed to UTC (6-20, #472)', async () => {
+        const unit = await bootOnStandardRoute({storage: EST});
+        await moveAircraft(unit, {lat: 47.01, lon: 8.02}, {groundspeedKt: 0});
+        await unit.panel.selectPage('L', 'STA 5');
+        const entered = await enterEtaHour(unit, 15);
+        expect(Screen.read().maskRows('L')[3]).toBe('........III'); // Precondition: the cursor moved on to the time zone
+        await unit.panel.inner('L', -5); // EST is index 5, UTC index 0
+        await settle(unit);
+
+        expect(Screen.read().rows('L').slice(2, 4)).toEqual([`ETA:  ${plusFiveHours(entered)}`, '        UTC']);
+        expect(await predictedUtcHhmm(unit)).toBe(plusFiveHours(entered));
+    });
+});

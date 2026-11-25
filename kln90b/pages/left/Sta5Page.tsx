@@ -12,7 +12,7 @@ import {WaypointEditor} from "../../controls/editors/WaypointEditor";
 import {TimeEditor} from "../../controls/editors/TimeEditor";
 import {SelectField} from "../../controls/selects/SelectField";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
-import {TimeStamp, TIMEZONES} from "../../data/Time";
+import {TimeStamp, TIMEZONES, UTC} from "../../data/Time";
 import {HOURS_TO_SECONDS} from "../../services/KLNNavmath";
 import {predictRaim} from "../../GpsSolution";
 import {halForMode} from "../../services/ModeController";
@@ -93,8 +93,13 @@ export class Sta5Page extends SixLineHalfPage {
         this.children.get("eta").setValue(this.etaZulu?.atTimezone(TIMEZONES[this.timezoneSetting.get()]) ?? null);
     }
 
+    /**
+     * 6-20: the pilot enters the ETA in the time zone shown under it (#472). The editor hands over the hours and minutes
+     * of the field, in a stamp whose zone is the shown one only when the field had a value, so the zone is taken from
+     * the setting and the entry converted to UTC here
+     */
     private saveTime(time: TimeStamp): void {
-        this.etaZulu = time;
+        this.etaZulu = TimeStamp.createTime(time.getHours(), time.getMinutes(), TIMEZONES[this.timezoneSetting.get()]).atTimezone(UTC);
         this.calculateRaim();
     }
 
