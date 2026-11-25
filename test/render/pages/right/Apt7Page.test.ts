@@ -1555,3 +1555,92 @@ describe('APT 7 runways the unit cannot tell apart (#409)', () => {
         expect(rows('R')).toEqual(['ARR4-Æ', 'TRANSITION', ' 1 TRNAA', ' 2 TRNAB', '', '']);
     });
 });
+
+describe('APT 7 page on a change of airport', () => {
+    /** KAAA with the SID DEP1 and KBBB with the SID OTH1; the aircraft is at KAAA, and APT 7 shows KAAA's SIDs */
+    async function bootTwoAirports(): Promise<HeadlessUnit> {
+        const sidLegs = {runways: [{runway: '27', legs: [Leg.CA(270), Leg.DF(depaa)]}], common: [Leg.TF(enraa)]};
+        const kaaa = withProcedures(airport('KAAA', 47.0, 8.0), {departures: [sid('DEP1', sidLegs)]});
+        const kbbb = withProcedures(airport('KBBB', 47.1, 8.0), {departures: [sid('OTH1', sidLegs)]});
+        const unit = await bootUnit({facilities: [kaaa, kbbb, depaa, enraa], position: {lat: 47, lon: 8}});
+        await settle(unit);
+        await unit.panel.selectPage('R', 'APT 7');
+        expect(rows('R').slice(0, 3)).toEqual([' KAAA', 'SELECT SID', ' 1 DEP1']);
+        return unit;
+    }
+
+    // 3-24, 3-49: the scan knob changes the airport of all APT pages; APT 7 shows the airport scanned to and its SIDs,
+    // as APT 8 shows its approaches
+    it('shows the airport scanned to and its SIDs (3-24, #486)', async () => {
+        const unit = await bootTwoAirports();
+
+        await unit.panel.scan();
+        await unit.panel.inner('R', 1);
+        await vi.advanceTimersByTimeAsync(1000);
+        await unit.panel.scan();
+
+        expect(rows('R').slice(0, 3)).toEqual([' KBBB', 'SELECT SID', ' 1 OTH1']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // #486: the identifier entered on APT 7 itself keeps the cursor on the identifier and shows the new airport's SIDs
+    it('keeps the cursor while the identifier is entered on APT 7 (#486)', async () => {
+        const unit = await bootTwoAirports();
+
+        await unit.panel.cursor('R');
+        await unit.panel.cursorToTop('R'); // the cursor starts on the SID list (6-4)
+        await unit.panel.enterIdent('R', 'KBBB');
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(rows('R').slice(0, 3)).toEqual([' KBBB', 'SELECT SID', ' 1 OTH1']);
+        expect(Screen.read().maskRows('R')[0]).toContain('I');
+        expect(unit.errors).toEqual([]);
+    });
+
+    // 3-49, #486: the scan from the STAR page of KAAA reaches KBBB, which has SIDs only; APT 7 shows KBBB's SIDs and not
+    // the note of an airport without procedures
+    it('shows the SIDs of an airport without STARs after a scan from the STAR page (3-49, #486)', async () => {
+        const sidLegs = {runways: [{runway: '27', legs: [Leg.CA(270), Leg.DF(depaa)]}], common: [Leg.TF(enraa)]};
+        const kaaa = withProcedures(airport('KAAA', 47.0, 8.0), {
+            departures: [sid('DEP1', sidLegs)],
+            arrivals: [star('ARR1', {common: [Leg.IF(enraa), Leg.TF(depaa)]})],
+        });
+        const kbbb = withProcedures(airport('KBBB', 47.1, 8.0), {departures: [sid('OTH1', sidLegs)]});
+        const unit = await bootUnit({facilities: [kaaa, kbbb, depaa, enraa], position: {lat: 47, lon: 8}});
+        await settle(unit);
+        await unit.panel.selectPage('R', 'APT 7');
+        expect(rows('R').slice(0, 3)).toEqual([' KAAA', 'SELECT STAR', ' 1 ARR1']); // selectPage stops on the last APT 7 page
+
+        await unit.panel.scan();
+        await unit.panel.inner('R', 1);
+        await vi.advanceTimersByTimeAsync(1000);
+        await unit.panel.scan();
+
+        expect(rows('R').slice(0, 3)).toEqual([' KBBB', 'SELECT SID', ' 1 OTH1']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // 3-45, 3-49: the arrow marks the active airport on APT 7 also when its identifier is entered there, as it does after
+    // a scan. FPL 0 KAAA to KBBB, with the aircraft nearer to KBBB, makes KBBB active; APT 7 opens on KAAA, the first
+    // airport of the scan list.
+    it('shows the arrow after the identifier of the active airport is entered on APT 7 (3-49, #486)', async () => {
+        const sidLegs = {runways: [{runway: '27', legs: [Leg.CA(270), Leg.DF(depaa)]}], common: [Leg.TF(enraa)]};
+        const kaaa = withProcedures(airport('KAAA', 47.3, 8.0), {departures: [sid('DEP1', sidLegs)]});
+        const kbbb = withProcedures(airport('KBBB', 47.1, 8.0), {departures: [sid('OTH1', sidLegs)]});
+        const unit = await bootUnit({
+            facilities: [kaaa, kbbb, depaa, enraa], position: {lat: 47.0, lon: 8.0},
+            storage: savedFlightplan(0, [kaaa, kbbb]),
+        });
+        await settle(unit);
+        await unit.panel.selectPage('R', 'APT 7');
+        expect(rows('R')[0]).toBe(' KAAA');
+
+        await unit.panel.cursor('R');
+        await unit.panel.cursorToTop('R');
+        await unit.panel.enterIdent('R', 'KBBB');
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(rows('R').slice(0, 3)).toEqual(['›KBBB', 'SELECT SID', ' 1 OTH1']);
+        expect(unit.errors).toEqual([]);
+    });
+});

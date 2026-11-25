@@ -114,7 +114,10 @@ export class Apt7Page extends WaypointPage<AirportFacility> {
         super.changeFacility(fac);
         this.refreshPageInformation();
         if (this.currentApt7Page instanceof Apt7ProcedurePage) {
-            this.currentApt7Page.setProcedureType(this.getProcedureType());
+            //#486: a scan reaches only this page, and the identifier selector of the procedure page calls this page
+            //first. Either way the procedure page shows the new airport and its procedures, as APT 8 does. The page is
+            //updated in place, not rebuilt, so the cursor of an identifier entry stays where it is.
+            this.currentApt7Page.changeAirport(fac, this.getProcedureType());
         } else {
             this.currentApt7Page = new Apt7ProcedurePage({
                 ...this.props,
@@ -646,8 +649,14 @@ class Apt7ProcedurePage extends WaypointPage<AirportFacility> {
         return this.props.scanLists.aptScanlist;
     }
 
-    public setProcedureType(procedureType: KLNLegType) {
+    /**
+     * Shows another airport with the procedures of the given type, as a scan does (#486)
+     */
+    public changeAirport(fac: string | AirportFacility, procedureType: KLNLegType) {
+        this.changeFacility(fac);
         this.procedureType = procedureType;
+        this.children.get("apt").setValue(this.ident);
+        this.children.get("activeArrow").icao = unpackFacility(this.facility)?.icaoStruct ?? null;
     }
 
     protected getMemory(): WaypointPageState<AirportFacility> {
