@@ -1,4 +1,4 @@
-import {AirportFacility, FacilityFrequencyType, FSComponent, NodeReference, VNode} from '@microsoft/msfs-sdk';
+import {AirportFacility, FacilityFrequency, FacilityFrequencyType, FSComponent, NodeReference, VNode} from '@microsoft/msfs-sdk';
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
@@ -148,7 +148,7 @@ export class Apt4Page extends WaypointPage<AirportFacility> {
     private buildFreqList() {
         const facility = unpackFacility(this.facility);
         if (facility) {
-            this.freqs = facility.frequencies.filter(f => f.type != 0).map(f => `${this.freqTypeString(f.type)} ${this.freqString(f.freqMHz)}`);
+            this.freqs = facility.frequencies.filter(f => f.type != 0).map(f => `${this.freqTypeString(f)} ${this.freqString(f.freqMHz)}`);
             this.numPages = Math.max(Math.ceil(this.freqs.length / 5), 1);
         } else {
             this.freqs = [];
@@ -166,8 +166,13 @@ export class Apt4Page extends WaypointPage<AirportFacility> {
         return padFixed(freqMHz, 3, 2);
     }
 
-    private freqTypeString(type: FacilityFrequencyType): string {
-        switch (type) {
+    /**
+     * 3-45 lists RDO (radio) and AFIS among the types. The sim has neither: its FSS type carries the US flight service
+     * stations and the radio services of Europe and Canada, and AFIS services arrive as Unicom with a name ending in
+     * INFORMATION (sim check of 2026-11-25, docs/superpowers/specs/2026-11-25-apt-page-fixes-design.md, #481)
+     */
+    private freqTypeString(freq: FacilityFrequency): string {
+        switch (freq.type) {
             case FacilityFrequencyType.None:
                 return "    ";
             case FacilityFrequencyType.ATIS:
@@ -175,7 +180,7 @@ export class Apt4Page extends WaypointPage<AirportFacility> {
             case FacilityFrequencyType.Multicom:
                 return "MCOM";
             case FacilityFrequencyType.Unicom:
-                return "UNIC";
+                return freq.name.endsWith("INFORMATION") ? "AFIS" : "UNIC";
             case FacilityFrequencyType.CTAF:
                 return "CTAF";
             case FacilityFrequencyType.Ground:
@@ -192,7 +197,7 @@ export class Apt4Page extends WaypointPage<AirportFacility> {
             case FacilityFrequencyType.Center:
                 return "CTR ";
             case FacilityFrequencyType.FSS:
-                return "AFIS";
+                return "RDO ";
             case FacilityFrequencyType.AWOS:
                 return "AWOS";
             case FacilityFrequencyType.ASOS:
@@ -200,7 +205,7 @@ export class Apt4Page extends WaypointPage<AirportFacility> {
             case FacilityFrequencyType.CPT:
                 return "PTAX";
             default:
-                console.log("Unkonwn Type!", type);
+                console.log("Unkonwn Type!", freq.type);
                 return "    ";
         }
     }

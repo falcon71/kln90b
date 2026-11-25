@@ -6,8 +6,8 @@ import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan, savedUserWaypoints} from '../../../harness/storage';
 
 /** A frequency as the sim's facility record carries it; airport() has no frequencies option, so the tests add them */
-function freq(type: FacilityFrequencyType, freqMHz: number): FacilityFrequency {
-    return {name: '', icao: '', icaoStruct: ICAO.emptyValue(), freqMHz, freqBCD16: 0, type};
+function freq(type: FacilityFrequencyType, freqMHz: number, name = ''): FacilityFrequency {
+    return {name, icao: '', icaoStruct: ICAO.emptyValue(), freqMHz, freqBCD16: 0, type};
 }
 
 /** KAAA with the given frequencies, in the order the database holds them */
@@ -71,9 +71,8 @@ describe('APT 4 page (characterization)', () => {
         `);
     });
 
-    // The guide's list of types has no entry for the sim's FSS and remote clearance (GCO) types; the labels are the code's
+    // The guide's list of types has no entry for the sim's remote clearance (GCO) type; the label is the code's
     it.each([
-        ['FSS', FacilityFrequencyType.FSS, 'AFIS 122.20'],
         ['GCO', FacilityFrequencyType.GCO, 'CLR  122.20'],
     ])('labels the sim frequency type %s as the code chooses', async (_name, type, row) => {
         const unit = await bootUnit({facilities: [withFreqs(freq(type, 122.2))]});
@@ -255,6 +254,26 @@ describe('APT 4 page while scanning', () => {
 
         expect(Screen.read().rows('R')[0]).toBe('›KBBB      ');
         expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('APT 4 page, flight service and AFIS labels', () => {
+    // 3-45 lists RDO (radio) and AFIS among the types. The sim check of 2026-11-25 (design doc
+    // docs/superpowers/specs/2026-11-25-apt-page-fixes-design.md) found that the SDK's FSS type carries the US flight
+    // service stations and the radio services of Europe and Canada, never AFIS, while AFIS services arrive as Unicom with
+    // a name ending in INFORMATION (LFOV LAVAL INFORMATION). US Unicom frequencies are named after the airport.
+    it.each([
+        ['FSS', 'COLUMBUS', 'RDO  122.20', FacilityFrequencyType.FSS],
+        ['FSS', 'LONDON RADIO', 'RDO  122.20', FacilityFrequencyType.FSS],
+        ['Unicom', 'LAVAL INFORMATION', 'AFIS 122.20', FacilityFrequencyType.Unicom],
+        ['Unicom', 'OSHKOSH', 'UNIC 122.20', FacilityFrequencyType.Unicom],
+        ['Unicom', '', 'UNIC 122.20', FacilityFrequencyType.Unicom],
+        ['CTAF', 'CAMDEN INFORMATION', 'CTAF 122.20', FacilityFrequencyType.CTAF],
+    ])('labels a %s frequency named "%s" as %s (3-45, #481)', async (_name, name, row, type) => {
+        const unit = await bootUnit({facilities: [withFreqs(freq(type, 122.2, name))]});
+        await unit.panel.selectPage('R', 'APT 4');
+
+        expect(Screen.read().rows('R')[1]).toBe(row);
     });
 });
 
