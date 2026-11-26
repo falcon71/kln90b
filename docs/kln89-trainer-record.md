@@ -950,3 +950,31 @@ restarted by the maintainer between the two runs, not by the agent)
 - Left behind: the 89 running in Leg mode, FPL 0 OSH GRB with GRB active, FPL 1 DLL OSH GRB and FPL 2 KMKE BAE KMKE C29
   (both new; the FPL 0 it came up with, KMKE BAE KMKE C29 with a Direct To C29, was replaced), SET 1 unchanged, no user
   waypoints. The AVsoftech trainer closed, its switch back on LEG, its FPL 0 unchanged.
+
+**2026-11-26** (Ref, Rad and Dis of a user waypoint against its stored position, #490; an agent check of about an hour
+on USR 1 and USR 2, the 89's pages of the user waypoint's position and of its reference, with the aircraft standing near
+GRB; test waypoints ZQA and ZQB made with `User Pos R/D?`, ZQC with `User Pos L/L?`)
+- A user waypoint stores only its position. USR 2 shows the nearest VOR with its radial and distance whenever it is
+  shown again, even after only USR 1 and back with the inner knob; a Ref, Rad and Dis entered there last only while the
+  page stays on screen (high: two R/D creations, two Rad/Dis edits, two Ref changes).
+- R/D creation: Ref starts blank, not with the nearest VOR. After Ref, Rad and Dis the cursor turns off and the unit
+  shows USR 2 with the entered values (`BAE 345.0° 50.0nm`); back from USR 1 it showed `OSH 170.6° 3.8nm`, the nearest.
+  The entered values stayed for 31 s while USR 2 was shown, so the VOR is not picked again while the page is up. An L/L
+  creation ends on USR 1 instead, and its USR 2 shows the nearest VOR.
+- A latitude or longitude changed on USR 1 shows on USR 2 at once, from the nearest VOR: `GRB 256.7° 15.4nm` after a
+  latitude change (GRB was neither the creation Ref nor the Ref shown before), `MTW 291.2° 7.0nm` after a longitude
+  change (it was OSH). Never the old Ref with new numbers, never stale numbers (three times).
+- USR 2 of a stored waypoint can be edited. A new Rad moves the waypoint along it at the shown distance and the cursor
+  goes to Dis; a new Dis moves it along the shown radial and the cursor stays on Dis. A new Ref keeps the position and
+  recomputes Rad and Dis from it, the cursor going to Rad (twice); while the Ref is typed, Rad and Dis keep the old
+  numbers. The Ref field takes any waypoint type (the autofill passed intersections).
+- CLR on Ref, Rad or Dis without an open entry does nothing: no dashes, no message, and the position stays (Ref twice,
+  Rad and Dis once each). During an open entry CLR brings the old value back (Ref and Dis once each). ENT on the closed
+  Ref, Rad or Dis field afterwards did nothing either.
+- Ref is blank only on the R/D creation page. There a Rad and a Dis were each taken with ENT but created no waypoint
+  (no message seen, medium: a message was already pending), and a Ref entered afterwards blanked them again.
+- INT 2 of a database intersection showed a VOR that may be the nearest one (inconclusive: the demo database lacks the
+  defining VORs). A Ref typed there shows Rad and Dis from it, with the cursor staying on Ref (Rad and Dis cannot be
+  edited); on return the page shows its VOR again.
+- Left behind: the 89 running on OTH 4, the knob pushed in (it had been left pulled out), FPL 0 unchanged with GRB
+  active, the earlier message still pending; ZQA, ZQB and ZQC deleted.
