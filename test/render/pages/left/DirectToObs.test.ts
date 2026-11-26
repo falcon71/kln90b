@@ -540,3 +540,76 @@ describe('the left side after a direct-to from FPL 0 (#82)', () => {
         expect(planRows()).toEqual(['1:KAAA', '2:ABC ', '3:KBBB']);
     });
 });
+
+// 3-29: D->, CLR, ENT cancels a Direct To. In OBS mode it changes nothing: the active waypoint, the OBS course and the
+// deviation from the OBS line through that waypoint all stay, with no message (checked in the KLN 89 trainer, 2026-11-25,
+// #496: Fly L 53.8 and Fly R 46.3 to a waypoint of FPL 0, Fly L 33.2 to one outside it, where the nearest leg would have
+// given Fly R 3.0). In Leg mode the cancel re-orients on the FPL 0 leg nearest the aircraft, as before
+describe('D->, CLR, ENT in OBS mode (checked in the KLN 89 trainer, 2026-11-25, #496)', () => {
+    const eee = vor('EEE', 47.0, 9.5);
+    /** 3 NM right of KAAA - ABC, 20 NM before ABC: the issue's reproduction */
+    const position = pointFrom(pointBefore(kaaa, abc, 20), finalCourseDeg(kaaa, abc) + 90, 3);
+
+    /** A Direct To `ident`, in OBS mode with `course` unless `obs` is false, then D->, CLR, ENT */
+    async function cancelInObs(ident: string, course: number, obs = true) {
+        const unit = await bootOnStandardRoute({position, panelXml: panelXml(NO_OBS), facilities: [eee]});
+        const nav = unit.props.memory.navPage;
+        const mc = unit.props.modeController;
+        await unit.panel.directTo(ident);
+        if (obs) {
+            await unit.panel.obsMode();
+            mc.setObsOnUnit(course);
+        }
+        await vi.advanceTimersByTimeAsync(2000);
+        const xtkBefore = nav.xtkToActive!;
+        await unit.panel.dct();
+        await unit.panel.clr();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(2000);
+        return {unit, nav, mc, xtkBefore};
+    }
+
+    it('keeps the active waypoint, the OBS course and the deviation from the OBS line (#496)', async () => {
+        const {unit, nav, mc, xtkBefore} = await cancelInObs('ABC', 72);
+        expect(Math.abs(xtkBefore)).toBeGreaterThan(5); // Precondition: the plan leg would give about 3
+
+        expect(nav.navmode).toBe(NavMode.ENR_OBS);
+        expect(activeIdent(unit)).toBe('ABC');
+        expect(nav.activeWaypoint.isDctNavigation()).toBe(true);
+        expect(Math.abs(mc.getObsMag() - 72)).toBeLessThan(0.01);
+        expect(nav.xtkToActive!).toBeCloseTo(xtkBefore, 1);
+    });
+
+    // NAV 1 on both sides is Super NAV 1 (3-32), whose first row holds the leg across the screen
+    it('shows the OBS course on the status line and nothing before the arrow on NAV 1 (#496, #495)', async () => {
+        const {unit} = await cancelInObs('ABC', 72);
+
+        await unit.panel.selectPage('L', 'NAV 1');
+        await vi.advanceTimersByTimeAsync(1000);
+
+        const screen = Screen.read();
+        expect(screen.status().mode).toMatch(/^enr:072/);
+        expect(screen.row(0).split('›')[0].trim()).toBe('');
+        expect(screen.row(0).split('›')[1].trimEnd()).toBe('ABC');
+    });
+
+    it('keeps a Direct To outside FPL 0 and its course (checked in the KLN 89 trainer, 2026-11-25, #496)', async () => {
+        const {unit, nav, mc, xtkBefore} = await cancelInObs('EEE', 240);
+        expect(Math.abs(xtkBefore)).toBeGreaterThan(5); // Precondition: off the 240 line through EEE
+
+        expect(activeIdent(unit)).toBe('EEE');
+        expect(nav.activeWaypoint.getActiveFplIdx()).toBe(-1);
+        expect(Math.abs(mc.getObsMag() - 240)).toBeLessThan(0.01);
+        expect(nav.xtkToActive!).toBeCloseTo(xtkBefore, 1);
+    });
+
+    // 3-29; the KLN 89 trainer, 2026-11-25: in Leg mode the cancel takes the FPL 0 leg nearest the aircraft. The sibling
+    // that shows the OBS guard above does not reach Leg mode
+    it('re-orients on the nearest FPL 0 leg in Leg mode, as before (3-29)', async () => {
+        const {unit, nav} = await cancelInObs('ABC', 0, false);
+
+        expect(nav.activeWaypoint.isDctNavigation()).toBe(false);
+        expect(activeIdent(unit)).toBe('ABC');
+        expect(nav.activeWaypoint.getFromWpt()!.icaoStruct.ident).toBe('KAAA');
+    });
+});

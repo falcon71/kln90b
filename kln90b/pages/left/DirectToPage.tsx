@@ -101,7 +101,11 @@ export class DirectToPage extends SixLineHalfPage {
         mainPage.popLeftPage();
         mainPage.getLeftPage().getCursorController().setCursorActive(false); //4-11 figure 4-42: the left page comes back with the cursor off
         if (waypoint === null) { //3-29 clear DCT
-            this.props.memory.navPage.activeWaypoint.cancelDirectTo();
+            //In OBS mode the cancel changes nothing: the active waypoint, the OBS course and the deviation from the OBS
+            //line through that waypoint all stay, with no message (checked in the KLN 89 trainer, 2026-11-25, #496)
+            if (!this.props.modeController.isObsModeActive()) {
+                this.props.memory.navPage.activeWaypoint.cancelDirectTo();
+            }
         } else {
             const from = UserFacilityUtils.createFromLatLon(ICAO.value("U", "XX", "", "d"), this.props.sensors.in.gps.coords.lat, this.props.sensors.in.gps.coords.lon, true);
             if (this.flightPlanIndex !== null && ICAO.valueEquals(this.props.memory.fplPage.flightplans[0].getLegs()[this.flightPlanIndex].wpt.icaoStruct, waypoint.icaoStruct)) {
