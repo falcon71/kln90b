@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {Facility, FixTypeFlags, LegTurnDirection} from '@microsoft/msfs-sdk';
-import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
+import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
 import {muteConsoleError} from '../../../harness/console';
 import {activeIdent, fplIdents, userWaypoints} from '../../../harness/readers';
@@ -1331,5 +1331,49 @@ describe('USE? during a Direct To (checked in the KLN 89 trainer, 2026-11-25, #5
         expect(aw.isDctNavigation()).toBe(true);
         expect(Math.abs(unit.props.modeController.getObsMag() - 200)).toBeLessThan(0.01);
         expect(nav.xtkToActive!).toBeCloseTo(xtkBefore, 1);
+    });
+});
+
+// #538: USE? without a Direct To leaves the new legs to the edit check of ActiveWaypoint, which compares legs by instance.
+// A numbered plan copied with LOAD FPL 0? shares its leg objects with FPL 0, so the active leg is kept, while the same
+// plan restored from storage gets the leg nearest the aircraft. The nearest leg is the expectation by analogy with USE?
+// during a Direct To (the KLN 89 trainer, 2026-11-25, #503); a plain plan leg was not checked. ABC is active 20 NM
+// before it, then the aircraft is moved to 5 NM before KBBB at GS 0, where nothing is sequenced
+describe('USE? without a Direct To (#538)', () => {
+    const {kaaa, abc, kbbb} = standardRoute();
+
+    async function useAfterMove(storage: Record<string, unknown>, copyFpl0: boolean) {
+        const unit = await bootUnit({facilities: [kaaa, abc, kbbb], position: pointBefore(kaaa, abc, 20), storage});
+        await settle(unit);
+        expect(activeIdent(unit)).toBe('ABC'); // Precondition
+        await unit.panel.selectPage('L', 'FPL 1');
+        if (copyFpl0) {
+            await unit.panel.cursor('L');
+            await unit.panel.outer('L', -1); // LOAD FPL 0?
+            await unit.panel.ent();
+        }
+        expect(fplIdents(unit, 1)).toEqual(['KAAA', 'ABC', 'KBBB']); // Precondition
+        await moveAircraft(unit, pointBefore(abc, kbbb, 5), {groundspeedKt: 0});
+        expect(activeIdent(unit)).toBe('ABC'); // Precondition: not sequenced
+        await unit.panel.selectPage('L', 'FPL 1');
+        await unit.panel.cursor('L');
+        expect(unit.panel.focused('L').text).toBe('USE?');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        return unit;
+    }
+
+    it('activates the nearest leg after USE? of a plan restored from storage (#538)', async () => {
+        const unit = await useAfterMove({...savedFlightplan(0, [kaaa, abc, kbbb]), ...savedFlightplan(1, [kaaa, abc, kbbb])}, false);
+
+        expect(activeIdent(unit)).toBe('KBBB');
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(2);
+    });
+
+    it.fails('activates the nearest leg after USE? of a plan copied with LOAD FPL 0? (#538)', async () => {
+        const unit = await useAfterMove(savedFlightplan(0, [kaaa, abc, kbbb]), true);
+
+        expect(activeIdent(unit)).toBe('KBBB');
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(2);
     });
 });
