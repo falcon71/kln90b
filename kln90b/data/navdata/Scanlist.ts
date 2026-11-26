@@ -1,5 +1,6 @@
 import {EventBus, FacilityClient, FacilitySearchType, ICAO, IcaoValue} from "@microsoft/msfs-sdk";
 import {KLNFacilityRepository} from "./KLNFacilityRepository";
+import {filterInDatabase, firstInDatabase, lastInDatabase} from "./DatabaseVor";
 
 const TARGET_CACHE_SIZE = 1000;
 const MAXIMUM_CACHE_SIZE = TARGET_CACHE_SIZE * 1.5;
@@ -26,7 +27,8 @@ export class Scanlists {
 
     constructor(facilityLoader: FacilityClient, bus: EventBus) {
         this.aptScanlist = new FacilityLoaderScanlist(FacilitySearchType.Airport, facilityLoader, bus);
-        this.vorScanlist = new FacilityLoaderScanlist(FacilitySearchType.Vor, facilityLoader, bus);
+        //#489: the VOR search of the sim finds localizers, VOTs and TACANs too
+        this.vorScanlist = new FacilityLoaderScanlist(FacilitySearchType.Vor, facilityLoader, bus, true);
         this.ndbScanlist = new FacilityLoaderScanlist(FacilitySearchType.Ndb, facilityLoader, bus);
         this.intScanlist = new FacilityLoaderScanlist(FacilitySearchType.Intersection, facilityLoader, bus);
         this.supScanlist = new FacilityLoaderScanlist(FacilitySearchType.User, facilityLoader, bus);
@@ -104,7 +106,11 @@ export class FacilityLoaderScanlist implements Scanlist {
     private readonly loggingEnabled: boolean = false;
 
 
-    constructor(private readonly facilitySearchType: FacilitySearchType, private readonly facilityLoader: FacilityClient, bus: EventBus) {
+    /**
+     * @param databaseOnly #489: the list holds only the waypoints of the database. Each one found is loaded to tell
+     */
+    constructor(private readonly facilitySearchType: FacilitySearchType, private readonly facilityLoader: FacilityClient, bus: EventBus,
+                private readonly databaseOnly = false) {
         bus.getSubscriber<any>().on(KLNFacilityRepository.SYNC_TOPIC).handle(this.waypointsChanged.bind(this));
     }
 
@@ -319,9 +325,17 @@ export class FacilityLoaderScanlist implements Scanlist {
                     ident = ident + CHARSET[CHARSET.length - 1];
                     continue;
                 }
-                this.cacheValidFromIdent = ident;
                 const exactIdent: string = ident;
-                this.icaoListCache = this.addResultToCache(exact ? results.filter(icao => icao.ident === exactIdent) : results);
+                let found = exact ? results.filter(icao => icao.ident === exactIdent) : results;
+                if (this.databaseOnly) {
+                    found = await filterInDatabase(this.facilityLoader, found);
+                    if (jobId !== this.lastManangerJobId) {
+                        this.log(`${this.facilitySearchType}: filling of list canceled`);
+                        return;
+                    }
+                }
+                this.cacheValidFromIdent = ident;
+                this.icaoListCache = this.addResultToCache(found);
                 //#201: only the waypoints before the current one count. The search of the current ident's own prefix
                 //finds the longer idents after it too, and so do all of its longer prefixes when that search was cut
                 sizeBeforeCurrent = this.countBefore(lastIcao);
@@ -367,14 +381,30 @@ export class FacilityLoaderScanlist implements Scanlist {
                     //first in its prefix; it is in a cut result only if the sim keeps the first idents in list order
                     //(not known; as with the exact ident towards the beginning, the other case is not covered)
                     const prefix: string = ident;
-                    this.icaoListCache = this.addResultToCache(results.filter(icao => icao.ident === prefix));
+                    let found = results.filter(icao => icao.ident === prefix);
+                    if (this.databaseOnly) {
+                        found = await filterInDatabase(this.facilityLoader, found);
+                        if (jobId !== this.lastManangerJobId) {
+                            this.log(`${this.facilitySearchType}: filling of list canceled`);
+                            return;
+                        }
+                    }
+                    this.icaoListCache = this.addResultToCache(found);
                     sizeAfterCurrent += this.icaoListCache.length - sizeBefore;
                     //The bound stays: it lies below this prefix or inside it, and is true either way. Lowering it to the
                     //first longer prefix would search cached idents again
                     ident = prefix + CHARSET[0];
                     continue;
                 }
-                this.icaoListCache = this.addResultToCache(results);
+                let found = results;
+                if (this.databaseOnly) {
+                    found = await filterInDatabase(this.facilityLoader, found);
+                    if (jobId !== this.lastManangerJobId) {
+                        this.log(`${this.facilitySearchType}: filling of list canceled`);
+                        return;
+                    }
+                }
+                this.icaoListCache = this.addResultToCache(found);
                 sizeAfterCurrent += this.icaoListCache.length - sizeBefore;
                 this.cacheValidBelowIdent = upperIdent;
                 ident = upperIdent;
@@ -503,16 +533,33 @@ export class FacilityLoaderScanlist implements Scanlist {
     }
 
     /**
-     * Builds the index. It is built aside and becomes the list's index only while its build is the newest one (#416)
+     * Builds the index. It is built aside and becomes the list's index only while its build is the newest one (#416).
+     * #489: a build of the database-only list that is no longer the newest stops early (superseded)
      * @param generation The build's number from buildGeneration
      */
     private async rebuildIndex(generation: number): Promise<void> {
         const index: IcaoValue[] = [];
         for (let i = 0; i < CHARSET.length; i++) {
-            const res = await this.facilityLoader.searchByIdentWithIcaoStructs(this.facilitySearchType, CHARSET[i], 1);
+            const res = await this.facilityLoader.searchByIdentWithIcaoStructs(this.facilitySearchType, CHARSET[i], this.databaseOnly ? INDEX_SEARCH_SIZE : 1);
+            if (this.superseded(generation)) {
+                return;
+            }
+            if (this.databaseOnly) {
+                const first = await this.findFirstInDatabase(CHARSET[i], res, generation);
+                if (this.superseded(generation)) {
+                    return;
+                }
+                if (first !== null) {
+                    index.push(first);
+                }
+                continue;
+            }
             if (res.length > 0) {
                 //#105: with duplicate idents the search may return any of them. The index holds the first in list order
                 const sameIdent = await this.searchExactIdent(res[0].ident);
+                if (this.superseded(generation)) {
+                    return;
+                }
                 index.push(sameIdent.length > 0 ? sameIdent[0] : res[0]);
             }
         }
@@ -520,7 +567,10 @@ export class FacilityLoaderScanlist implements Scanlist {
         //Now we just need to find the very last navaid
         if (index.length > 0) {
             const lastResult = index[index.length - 1];
-            const lastEntry = await this.findLastInListOrder(lastResult.ident.substring(0, 1));
+            const lastEntry = await this.findLastInListOrder(lastResult.ident.substring(0, 1), generation);
+            if (this.superseded(generation)) {
+                return;
+            }
             if (lastEntry !== null && !ICAO.valueEquals(lastEntry, lastResult)) {
                 index.push(lastEntry);
             }
@@ -530,6 +580,15 @@ export class FacilityLoaderScanlist implements Scanlist {
         if (generation === this.buildGeneration) {
             this.index = index;
         }
+    }
+
+    /**
+     * #489: whether a build of the database-only list is no longer the newest. Such a build stops at its next search or
+     * load: each one loads many waypoints, and a burst of waypoint changes would otherwise run every build to its end.
+     * The builds of the other lists run to their end as before (#416)
+     */
+    private superseded(generation: number): boolean {
+        return this.databaseOnly && generation !== this.buildGeneration;
     }
 
     /**
@@ -545,21 +604,55 @@ export class FacilityLoaderScanlist implements Scanlist {
      * results may have been cut (whether the sim honors maxItems is not known), so the longest group is searched then,
      * from the last character down.
      */
-    private async findLastInListOrder(prefix: string): Promise<IcaoValue | null> {
+    private async findLastInListOrder(prefix: string, generation: number): Promise<IcaoValue | null> {
         const results = await this.facilityLoader.searchByIdentWithIcaoStructs(this.facilitySearchType, prefix, INDEX_SEARCH_SIZE);
+        if (this.superseded(generation)) {
+            return null; //#489: superseded, the build stops
+        }
         if (results.length < INDEX_SEARCH_SIZE || prefix.length >= MAX_IDENT_LENGTH) {
             const sorted = results.slice().sort(this.listSortFunction);
+            if (this.databaseOnly) {
+                return lastInDatabase(this.facilityLoader, sorted);
+            }
             return sorted.length > 0 ? sorted[sorted.length - 1] : null;
         }
         for (let i = CHARSET.length - 1; i >= 0; i--) {
-            const last = await this.findLastInListOrder(prefix + CHARSET[i]);
-            if (last !== null) {
+            const last = await this.findLastInListOrder(prefix + CHARSET[i], generation);
+            if (last !== null || this.superseded(generation)) {
                 return last;
             }
         }
         //No longer ident exists: the prefix is an ident of its own
         const sameIdent = await this.searchExactIdent(prefix);
+        if (this.databaseOnly && !this.superseded(generation)) {
+            return lastInDatabase(this.facilityLoader, sameIdent);
+        }
         return sameIdent.length > 0 ? sameIdent[sameIdent.length - 1] : null;
+    }
+
+    /**
+     * #489: the first waypoint of the database in list order whose ident starts with the prefix, from the results of its
+     * search with INDEX_SEARCH_SIZE. As with the last one, a search that may have been cut is searched again by its
+     * longer prefixes, from the first character, but only when the part returned holds no waypoint of the database. The
+     * prefix as an ident of its own sorts first in its search, so it is in the part returned
+     */
+    private async findFirstInDatabase(prefix: string, results: IcaoValue[], generation: number): Promise<IcaoValue | null> {
+        const first = await firstInDatabase(this.facilityLoader, results.slice().sort(this.listSortFunction));
+        if (first !== null || results.length < INDEX_SEARCH_SIZE || prefix.length >= MAX_IDENT_LENGTH || this.superseded(generation)) {
+            return first;
+        }
+        for (const char of CHARSET) {
+            const longerPrefix = prefix + char;
+            const longerResults = await this.facilityLoader.searchByIdentWithIcaoStructs(this.facilitySearchType, longerPrefix, INDEX_SEARCH_SIZE);
+            if (this.superseded(generation)) {
+                return null; //#489: superseded, the build stops
+            }
+            const longer = await this.findFirstInDatabase(longerPrefix, longerResults, generation);
+            if (longer !== null || this.superseded(generation)) {
+                return longer;
+            }
+        }
+        return null;
     }
 
     /**

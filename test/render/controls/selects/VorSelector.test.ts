@@ -72,11 +72,10 @@ describe('VOR selector (3-20, 5-18)', () => {
         expect(vorIdent(unit)).toBe('ADM');
     });
 
-    // A localizer and a VOT are VOR facilities of the sim (VorType.ILS and VorType.VOT) that the VOR ident search returns.
-    // The database list of the guide (2-1) names VORs with their DME indicator and no localizers or test transmitters,
-    // but it does not say that they are left out of the VOR page, so this holds what the code does today: nothing is
-    // offered, and a four-character localizer ident does not turn up in the three cells
-    it.each([['localizer', VorType.ILS], ['VOT', VorType.VOT]])('does not offer a %s after AD (characterization)', async (_name, type) => {
+    // 2-2: the database holds VORs with their DME indicator. A localizer and a VOT are VOR facilities of the sim
+    // (VorType.ILS and VorType.VOT) that the VOR ident search returns; the unit's database has neither, so nothing is
+    // offered, and a four-character localizer ident does not turn up in the three cells (#489)
+    it.each([['localizer', VorType.ILS], ['VOT', VorType.VOT]])('does not offer a %s after AD (2-2, #489)', async (_name, type) => {
         const unit = await abcWithCursor(vor('ADM', 47.3, 8.3, {type}));
         await unit.panel.outer('R', 1);
 
@@ -85,10 +84,9 @@ describe('VOR selector (3-20, 5-18)', () => {
         expect(vorIdent(unit)).toBeUndefined();
     });
 
-    // The selector leaves out a station of the type TACAN: the nearest list of the VOR page leaves out TACAN too,
-    // and no page of the guide shows one. What the real unit does with a TACAN-only station is not known, so
-    // this holds only what the code does today: nothing is offered and the user VOR creation opens
-    it('does not offer a TACAN station after AD (characterization)', async () => {
+    // 2-2: no page of the guide shows a TACAN-only station, which needs military equipment to use; the unit's database
+    // has none (the maintainer's ruling on #489). Nothing is offered and the user VOR creation opens
+    it('does not offer a TACAN station after AD (2-2, #489)', async () => {
         const unit = await abcWithCursor(vor('ADM', 47.3, 8.3, {type: VorType.TACAN, name: 'ARDMORE'}));
         await unit.panel.outer('R', 1);
 

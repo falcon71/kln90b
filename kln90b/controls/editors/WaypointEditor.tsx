@@ -1,5 +1,5 @@
 import {Editor, Rawvalue} from "./Editor";
-import {Facility, FacilitySearchType, FSComponent, VNode} from "@microsoft/msfs-sdk";
+import {Facility, FacilitySearchType, FSComponent, IcaoValue, VNode} from "@microsoft/msfs-sdk";
 import {AlphabetEditorField, EditorField, EditorFieldValue, FirstIdentEditorField} from "./EditorField";
 import {PageProps, PageSide} from "../../pages/Page";
 import {MainPage} from "../../pages/MainPage";
@@ -10,6 +10,7 @@ import {isWapointPage, unpackFacility} from "../../pages/right/WaypointPage";
 import {SixLineHalfPage} from "../../pages/FiveSegmentPage";
 import {SupPage} from "../../pages/right/SupPage";
 import {reportErrors} from "../ErrorPage";
+import {filterInDatabase, firstInDatabase, isInDatabase} from "../../data/navdata/DatabaseVor";
 
 interface WaypointEditorProps extends PageProps {
     value?: Facility | null,
@@ -34,6 +35,9 @@ interface WaypointEditorProps extends PageProps {
     offerCreation?: boolean,
 
 }
+
+//#489: the results searched for the first waypoint of the database when the first one found is not in it
+const AUTOCOMPLETE_SEARCH_SIZE = 1000;
 
 /**
  * 3-14 3.4.2 Data Entry
@@ -291,7 +295,7 @@ export class WaypointEditor extends Editor<Facility | null> {
         const ident = val.join("").trim();
         const mainPage = this.props.pageManager.getMainPage();
         const results = (await this.props.facilityLoader.findNearestFacilitiesByIdent(FacilitySearchType.All, ident, this.props.sensors.in.gps.coords.lat, this.props.sensors.in.gps.coords.lon, 99))
-            .filter(wpt => wpt.icaoStruct.ident === ident); //We only want exact matches
+            .filter(wpt => wpt.icaoStruct.ident === ident && isInDatabase(wpt)); //We only want exact matches of the database (#489)
         if (results.length === 0) {
             return null;
         } else if (results.length === 1) {
@@ -326,8 +330,15 @@ export class WaypointEditor extends Editor<Facility | null> {
             .join("");
 
         const values = await this.props.facilityLoader.searchByIdentWithIcaoStructs(FacilitySearchType.All, ident, 1);
-        if (values.length > 0) {
-            ident = values[0].ident;
+        let first: IcaoValue | null = values.length > 0 ? values[0] : null;
+        if (first !== null && (await filterInDatabase(this.props.facilityLoader, [first])).length === 0) {
+            //#489: the first waypoint found is not in the database (a localizer, VOT or TACAN): the first one of a longer
+            //search that is
+            const longer = await this.props.facilityLoader.searchByIdentWithIcaoStructs(FacilitySearchType.All, ident, AUTOCOMPLETE_SEARCH_SIZE);
+            first = await firstInDatabase(this.props.facilityLoader, longer);
+        }
+        if (first !== null) {
+            ident = first.ident;
         }
         ident = ident.padEnd(5, " ");
 

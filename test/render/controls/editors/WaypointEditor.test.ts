@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {Facility} from '@microsoft/msfs-sdk';
+import {Facility, VorType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
 import {airport, vor} from '../../../harness/navdata/builders';
 import {blinkCycle} from '../../../harness/render/blink';
@@ -752,5 +752,54 @@ describe('waypoint editor, a character after a blank cell (#343)', () => {
         await unit.panel.inner('L', 1);
 
         expect(dctIdent()).toBe('   AB A    ');
+    });
+});
+
+describe('waypoint editor, waypoints that are not in the database (#489)', () => {
+    // 2-2: the database holds VORs, and a VORTAC is one. The sim lists localizers, VOTs and TACAN-only stations as VOR
+    // facilities too; the unit's database has none of them, so the left fields find them neither by their ident nor in
+    // the autocompletion
+    it.each([['localizer', VorType.ILS], ['VOT', VorType.VOT], ['TACAN', VorType.TACAN]])(
+        'offers the creation of a user waypoint for the ident of a %s (2-2, #489)', async (_name, type) => {
+            const unit = await blankDirectTo([vor('IKSA', 47.9, 8.1, {type})]);
+            await unit.panel.type('L', 'IKSA');
+
+            await unit.panel.ent();
+
+            expect(Screen.read().rows('R').slice(2, 4)).toEqual(['CREATE NEW ', 'WPT AT:    ']);
+        });
+
+    // A localizer that shares the ident of a VOR makes no duplicate: ENT shows the VOR page of the one VOR (3-30)
+    it('takes the VOR of an ident that a localizer shares without the duplicate list (2-2, #489)', async () => {
+        const unit = await blankDirectTo([vor('ALF', 47.01, 8.0, {type: VorType.ILS, region: 'K2'})]);
+        await unit.panel.type('L', 'ALF');
+
+        await unit.panel.ent();
+
+        expect(Screen.read().status().right).toBe('VOR');
+        expect(Screen.read().rows('R')[0]).toBe(' ALF D     ');
+    });
+
+    // 3-14: the autocompletion offers the first identifier that begins with the characters entered. A localizer, a
+    // TACAN and a VOT come before the VORTAC AAD; the VORTAC is the first one of the database
+    it('offers the first identifier of the database after the first click, a VORTAC (2-2, 3-14, #489)', async () => {
+        const unit = await blankDirectTo([
+            vor('AAA', 47.9, 8.1, {type: VorType.ILS}), vor('AAB', 47.9, 8.1, {type: VorType.TACAN}),
+            vor('AAC', 47.9, 8.1, {type: VorType.VOT}), vor('AAD', 47.9, 8.1, {type: VorType.VORTAC}),
+        ]);
+
+        await unit.panel.inner('L', 1);
+
+        expect(dctIdent()).toBe('   AAD     ');
+    });
+
+    // With no waypoint of the database that begins with the characters entered, the cells after them stay blank, as
+    // after a 9 that no identifier begins with (see the first inner click above)
+    it('offers nothing after the first character when only localizers and TACANs begin with it (2-2, 3-14, #489)', async () => {
+        const unit = await blankDirectTo([vor('IAAA', 47.9, 8.1, {type: VorType.ILS}), vor('IAB', 47.9, 8.1, {type: VorType.TACAN})]);
+
+        await startEntryAt(unit, 'I');
+
+        expect(dctIdent()).toBe('   I       ');
     });
 });

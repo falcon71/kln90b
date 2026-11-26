@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {EventBus, Facility, FacilityClient, FacilitySearchType, ICAO, IcaoValue, UserFacilityType} from '@microsoft/msfs-sdk';
+import {EventBus, Facility, FacilityClient, FacilitySearchType, ICAO, IcaoValue, UserFacilityType, VorType} from '@microsoft/msfs-sdk';
 import {FacilityLoaderScanlist, MAX_SCROLL_SPEED} from '../../../../kln90b/data/navdata/Scanlist';
 import {ActualFacilityClient, KLNFacilityLoader} from '../../../../kln90b/data/navdata/KLNFacilityLoader';
 import {KLNFacilityRepository} from '../../../../kln90b/data/navdata/KLNFacilityRepository';
@@ -1248,5 +1248,179 @@ describe('FacilityLoaderScanlist at the top scan speed (characterization)', () =
         const list = await scanlist(FacilitySearchType.Airport, world());
 
         expect((await list.getNext(ICAO.value('A', '', '', 'LBBB'), -MAX_SCROLL_SPEED))?.ident).toBe('LAAA');
+    });
+});
+
+// 2-2: the database holds VORs; the sim's VOR search finds localizers, VOTs and TACAN-only stations too, which the unit's
+// database has none of. The VOR scan list is built with databaseOnly (Scanlists), and holds only the VORs (#489)
+/** The localizers <prefix>000 to <prefix>0RS: more than one search returns (#489) */
+function localizers(prefix: string): Facility[] {
+    const ch = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    return Array.from({length: 1001}, (_, i) => vor(prefix + '0' + ch[Math.floor(i / 36)] + ch[i % 36], 47, 8, {type: VorType.ILS}));
+}
+
+describe('FacilityLoaderScanlist of the database only (#489)', () => {
+
+    async function vorScanlist(facilities: Facility[]): Promise<FacilityLoaderScanlist> {
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Vor, new MemoryFacilityClient(facilities) as unknown as FacilityClient,
+            new EventBus(), true);
+        await list.init();
+        await managerJob(list);
+        return list;
+    }
+
+    function indexIdents(list: FacilityLoaderScanlist): string[] {
+        return (list as unknown as { index: IcaoValue[] }).index.map(icao => icao.ident);
+    }
+
+    it('scans over localizers, VOTs and TACANs, and keeps VORTACs, DMEs and user VORs', async () => {
+        const list = await vorScanlist([
+            vor('AAA', 47, 8, {type: VorType.ILS}), vor('ABA', 47, 8), vor('ABB', 47, 8, {type: VorType.VOT}),
+            vor('ABC', 47, 8, {type: VorType.TACAN}), vor('ABD', 47, 8, {type: VorType.VORTAC}),
+            vor('ABE', 47, 8, {type: VorType.DME}), vor('ABF', 47, 8, {type: VorType.Unknown}),
+            vor('ZAA', 47, 8), vor('ZZZ', 47, 8, {type: VorType.ILS}),
+        ]);
+        const seen: string[] = [];
+        let icao: IcaoValue | null = list.start();
+        while (icao !== null) {
+            seen.push(icao.ident);
+            icao = await list.getNext(icao, 1);
+        }
+
+        expect(seen).toEqual(['ABA', 'ABD', 'ABE', 'ABF', 'ZAA']);
+        expect(await list.getNext(ICAO.value('V', 'K1', '', 'ABA'), -1)).toBeNull(); // Not the localizer AAA before it
+        expect(indexIdents(list)).toEqual(['ABA', 'ZAA']); // Neither the localizer AAA first nor ZZZ last
+        expect(await list.getNext(ICAO.value('V', 'K1', '', 'ZAA'), MAX_SCROLL_SPEED)).toBeNull();
+    });
+
+    // The first VOR of a character lies beyond more localizers than one search returns. The longer prefixes are searched
+    // from the first character: IAB comes before IAH
+    it('finds the first VOR of a character after more localizers than one search returns', async () => {
+        const list = await vorScanlist([
+            vor('ABC', 47, 8), ...localizers('IA'), vor('IAH', 47, 8, {type: VorType.VORTAC}), vor('IAB', 47, 8),
+        ]);
+
+        expect(indexIdents(list)).toEqual(['ABC', 'IAB', 'IAH']); // IAH is the last VOR of the list
+    });
+
+    // The last VOR of the list lies before more localizers than one search returns
+    it('finds the last VOR of the list before more localizers than one search returns', async () => {
+        const list = await vorScanlist([vor('ABC', 47, 8), vor('ZA', 47, 8), ...localizers('ZZ')]);
+
+        expect(indexIdents(list)).toEqual(['ABC', 'ZA']);
+        expect(await list.getNext(ICAO.value('V', 'K1', '', 'ZA'), MAX_SCROLL_SPEED)).toBeNull();
+    });
+
+    // The fill searches a prefix whose search may have been cut by its longer prefixes, and takes the prefix as an ident
+    // of its own first (#201): the localizer IA is not taken
+    it('scans over a localizer whose ident is a prefix with more localizers than one search returns', async () => {
+        const list = await vorScanlist([vor('ABC', 47, 8), vor('IA', 47, 8, {type: VorType.ILS}), ...localizers('IA'), vor('IAH', 47, 8)]);
+
+        expect((await list.getNext(ICAO.value('V', 'K1', '', 'ABC'), 1))?.ident).toBe('IAH');
+    });
+
+    // The last VOR shares its ident with a localizer of another region that sorts after it (#105: equal idents sort by
+    // region), and the longer idents after both are localizers
+    it('finds the last VOR of the list when a localizer of its ident follows it', async () => {
+        const list = await vorScanlist([
+            vor('ABC', 47, 8), vor('ZZ', 47, 8, {region: 'K1'}), vor('ZZ', 47, 8, {region: 'K2', type: VorType.ILS}), ...localizers('ZZ'),
+        ]);
+        const index = (list as unknown as { index: IcaoValue[] }).index;
+
+        expect(index.map(icao => `${icao.ident}/${icao.region}`)).toEqual(['ABC/K1', 'ZZ/K1']);
+    });
+});
+
+/** A client whose loads of the waypoints with one ident wait to be released one by one, once the gate is closed */
+class LoadGatedClient extends MemoryFacilityClient {
+    public gatedIdent: string | null = null;
+    public readonly searched: string[] = [];
+    public readonly waiting: (() => void)[] = [];
+
+    public searchByIdentWithIcaoStructs(filter: FacilitySearchType, ident: string, maxItems?: number): Promise<IcaoValue[]> {
+        this.searched.push(ident);
+        return super.searchByIdentWithIcaoStructs(filter, ident, maxItems);
+    }
+
+    public getFacility(type: any, icao: any): Promise<any> {
+        const result = super.getFacility(type, icao);
+        if (this.gatedIdent === null || (typeof icao === 'string' ? ICAO.stringV1ToValue(icao) : icao).ident !== this.gatedIdent) {
+            return result;
+        }
+        return new Promise(resolve => this.waiting.push(() => resolve(result)));
+    }
+
+    /** Lets the oldest waiting load answer and the job behind it run up to its next wait */
+    public async release(): Promise<void> {
+        this.waiting.shift()!();
+        for (let i = 0; i < 20; i++) {
+            await Promise.resolve();
+        }
+    }
+}
+
+// #489: the VOR list loads the waypoints it finds, which a newer job can overtake as it can overtake a search (#117).
+// The job stops then and searches no further
+describe('FacilityLoaderScanlist of the database only, jobs overtaken while they load (#489)', () => {
+    async function filledList(client: LoadGatedClient): Promise<FacilityLoaderScanlist> {
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Vor, client as unknown as FacilityClient, new EventBus(), true);
+        await list.init();
+        await managerJob(list);
+        return list;
+    }
+
+    // A sync to an ICAO that is not cached throws the cache away. With the loads of AAB held, the job waits in the half
+    // towards the beginning, which searches AAB first. With the loads of AAC held, it waits in the half towards the end:
+    // the half towards the beginning searches only idents before AAC. With the loads of IA held, it waits in the half
+    // towards the end, where the search of IA may have been cut and the localizer IA is taken as an ident of its own
+    it.each([['the beginning', 'AAB'], ['the end', 'AAC'], ['the end, at a search that may have been cut', 'IA']])(
+        'a job that waits for a load in the half towards %s stops when a newer job has started', async (_half, gated) => {
+            const client = new LoadGatedClient([
+                vor('AAA', 47, 8), vor('AAB', 47, 8), vor('AAC', 47, 8), vor('AAD', 47, 8), vor('IA', 47, 8, {type: VorType.ILS}), ...localizers('IA'),
+            ]);
+            const list = await filledList(client);
+            client.gatedIdent = gated;
+
+            list.sync(ICAO.value('V', 'K9', '', 'AAB'));
+            await vi.waitFor(() => expect(client.waiting).toHaveLength(1)); // The first job waits for its load
+            list.sync(ICAO.value('V', 'K8', '', 'AAB'));
+            await vi.waitFor(() => expect(client.waiting).toHaveLength(2)); // The second job waits for its load
+            const searchedByBoth = client.searched.length;
+
+            await client.release(); // The load of the first job
+
+            expect(client.searched).toHaveLength(searchedByBoth); // The first job searched no further
+            expect(client.waiting).toHaveLength(1);
+        });
+});
+
+// #489: each build of the VOR list's index loads waypoints. A build that a newer one overtook stops at its next search,
+// so that a burst of waypoint changes (the user waypoints restored one by one at the start) does not run every build
+// to its end. The builds of the other lists still run to their end (#416, held by the tests of overlapping builds)
+describe('FacilityLoaderScanlist of the database only, builds overtaken (#489)', () => {
+    it('a build that a newer one overtook searches no further', async () => {
+        const client = new GatedClient([vor('ABC', 47, 8), vor('KAA', 47, 8)]);
+        const bus = new EventBus();
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Vor, client as unknown as FacilityClient, bus, true);
+        await list.init();
+        await managerJob(list);
+        const sync = () => bus.getPublisher<any>().pub(KLNFacilityRepository.SYNC_TOPIC, {}, false, false);
+        client.gateClosed = true;
+        client.searched.length = 0;
+
+        sync();
+        expect(client.searched[0]).toBe('0'); // Precondition: the first build waits for its first index search
+        sync();
+        const searchedByBoth = client.searched.length;
+
+        await client.release(); // The first build's search answers
+
+        expect(client.searched).toHaveLength(searchedByBoth);
+
+        client.gateClosed = false;
+        while (client.waiting.length > 0) {
+            await client.release();
+        }
+        expect(list.start()?.ident).toBe('ABC'); // The newest build makes the index
     });
 });

@@ -1,5 +1,6 @@
-import {EventBus, FacilityClient, FacilitySearchType, VorFacility, VorType} from "@microsoft/msfs-sdk";
+import {EventBus, FacilityClient, FacilitySearchType, VorFacility} from "@microsoft/msfs-sdk";
 import {WaypointSelector} from "./WaypointSelector";
+import {isInDatabase} from "../../data/navdata/DatabaseVor";
 
 
 export class VorSelector extends WaypointSelector<VorFacility> {
@@ -10,6 +11,6 @@ export class VorSelector extends WaypointSelector<VorFacility> {
 
 
     protected isValidResult(facility: VorFacility): boolean {
-        return facility.type === VorType.VORDME || facility.type === VorType.VORTAC || facility.type === VorType.DME || facility.type === VorType.VOR || facility.type === VorType.Unknown;
+        return isInDatabase(facility);
     }
 }

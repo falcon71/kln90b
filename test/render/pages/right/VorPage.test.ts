@@ -334,3 +334,39 @@ describe('VOR page with a VORTAC (3-49)', () => {
         expect(Screen.read().rows('R')[1]).toBe('ARDMORE    ');
     });
 });
+
+describe('VOR page scan, stations that are not in the database (#489)', () => {
+    // 2-2: the database holds VORs, and a VORTAC is one (figures 3-151 and 3-152); a DME-only station keeps its D (see
+    // above). The sim lists localizers, VOTs and TACAN-only stations as VOR facilities too; the unit's database has
+    // none of them, so the scan (3-21) steps over them. The localizer AAA would be the first VOR of the list
+    const world = () => ({
+        facilities: [
+            vor('AAA', 47.1, 8.1, {type: VorType.ILS}), vor('ABA', 47.1, 8.1), vor('ABB', 47.1, 8.1, {type: VorType.ILS}),
+            vor('ABC', 47.1, 8.1, {type: VorType.VOT}), vor('ABD', 47.1, 8.1, {type: VorType.TACAN}),
+            vor('ABE', 47.1, 8.1, {type: VorType.VORTAC}), vor('ABF', 47.1, 8.1, {type: VorType.DME}),
+        ],
+        position: {lat: 47, lon: 8},
+    });
+
+    it('starts on the first VOR of the database and scans over localizers, VOTs and TACANs (2-2, 3-21, #489)', async () => {
+        const unit = await bootUnit(world());
+        await unit.panel.selectPage('R', 'VOR  ');
+        expect(identAndName()[0]).toBe(' ABA D     ');
+        await unit.panel.scan();
+
+        const seen: string[] = [];
+        for (let i = 0; i < 2; i++) {
+            await vi.advanceTimersByTimeAsync(400); // Another scan step within 350 ms would speed the scan up (WaypointPage SPEEDSTEP)
+            await unit.panel.inner('R', 1);
+            seen.push(identAndName()[0]);
+        }
+        for (let i = 0; i < 2; i++) {
+            await vi.advanceTimersByTimeAsync(400);
+            await unit.panel.inner('R', -1);
+            seen.push(identAndName()[0]);
+        }
+
+        expect(seen).toEqual([' ABE D     ', ' ABF D     ', ' ABE D     ', ' ABA D     ']);
+        expect(unit.errors).toEqual([]);
+    });
+});
