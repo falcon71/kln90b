@@ -864,3 +864,68 @@ describe('INT page CLR while the reference waypoint awaits approval (#359)', () 
         expect(Screen.read().rows('R').slice(0, 2)).toEqual([' INT15     ', 'REF:  _____']); // the INT page again, REF blank and waiting for ENT
     });
 });
+
+// #490: as on the SUP page (SupPage.test.ts), checked in the KLN 89 trainer, 2026-11-26 on USR 2: a change of the
+// position shows the nearest VOR, and CLR on REF without an open entry changes nothing. QQI is 6.0 NM north of MKC
+describe('stored user intersection, the reference after a change (#490)', () => {
+    const storage = () => savedUserWaypoints([{kind: 'int', ident: 'QQI', lat: 47.1, lon: 11.0}]);
+
+    /** The INT page of QQI after the REF calculation, the cursor on the field that shows `text` */
+    async function qqiWithCursorOn(text: string, extra: Facility[] = []): Promise<HeadlessUnit> {
+        const unit = await bootUnit({facilities: [mkc(), ...extra], storage: storage(), position: {lat: 47, lon: 8}});
+        await unit.panel.selectPage('R', 'INT  ');
+        await vi.advanceTimersByTimeAsync(9000);
+        expect(Screen.read().rows('R')[1]).toBe('REF:  MKC  '); // precondition
+        await unit.panel.cursor('R');
+        await unit.panel.cursorTo('R', text);
+        return unit;
+    }
+
+    // 47°27' N is 3.0 NM south of NOR and 21 NM north of MKC: NOR, radial 180.0. The stale values would be MKC 000.0
+    it('shows the nearest VOR after the latitude is changed (the KLN 89 trainer, 2026-11-26, #490)', async () => {
+        const unit = await qqiWithCursorOn('N 47°06.00', [vor('NOR', 47.5, 11.0)]);
+
+        await unit.panel.type('R', 'N472700');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(9000);
+
+        expect(Screen.read().rows('R').slice(1, 3)).toEqual(['REF:  NOR  ', 'RAD: 180.0°']);
+    });
+
+    // 11°24' E is 4 NM west of EAS and about 18 NM from MKC. The east longitude below 100 degrees is typed as in
+    // SupPage.test.ts (typeEastBelow100): E, the inner knob for the hundreds 0 (#304), then the other digits
+    it('shows the nearest VOR after the longitude is changed (the KLN 89 trainer, 2026-11-26, #490)', async () => {
+        const unit = await qqiWithCursorOn('E 11°00.00', [vor('EAS', 47.1, 11.5)]);
+
+        await unit.panel.type('R', 'E');
+        await unit.panel.inner('R', 1);
+        await unit.panel.outer('R', 1);
+        await unit.panel.type('R', '112400');
+        await unit.panel.ent();
+        expect(Screen.read().rows('R')[5]).toBe("E 11°24.00'"); // precondition
+        await vi.advanceTimersByTimeAsync(9000);
+
+        expect(Screen.read().rows('R')[1]).toBe('REF:  EAS  ');
+    });
+
+    // Not checked in a trainer: while the intersection is being created, CLR keeps blanking the REF (3-29)
+    it('characterization: blanks an approved REF with CLR while the waypoint is being created (3-29, #490)', async () => {
+        const unit = await refOrd();
+        await unit.panel.outer('R', -1);
+        expect(unit.panel.focused('R').row).toBe(1); // precondition: the REF field
+
+        await unit.panel.clr();
+
+        expect(Screen.read().rows('R')[1]).toBe('REF:  _____');
+    });
+
+    it('keeps REF, RAD and DIS on CLR without an open entry (the KLN 89 trainer, 2026-11-26, #490)', async () => {
+        const unit = await qqiWithCursorOn('MKC');
+
+        await unit.panel.clr();
+
+        expect(Screen.read().rows('R').slice(1, 3)).toEqual(['REF:  MKC  ', 'RAD: 000.0°']);
+        expect(Screen.read().rows('R')[3].slice(5, 9)).toBe(' 6.0');
+        expect(Screen.read().status().right).toBe('CRSR'); // nothing waits for ENT
+    });
+});

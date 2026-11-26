@@ -36,6 +36,13 @@ export class RefPage extends SixLineHalfPage {
 
     readonly name: string = "REF  ";
 
+    /**
+     * #490: the reference waypoint just made here while its approval is built; that approval shows the reference it was
+     * made from (figure 5-85). SupPage reads it on the right page below the approval. Null at any other time, so a
+     * later approval of the same waypoint shows the nearest VOR
+     */
+    public newReferenceWaypoint: Facility | null = null;
+
     private readonly refFpl: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
     private readonly refOther: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
 
@@ -132,7 +139,12 @@ export class RefPage extends SixLineHalfPage {
             console.error(e);
             return;
         }
-        page.insertRefWpt(facility, closest.legIdx);
+        this.newReferenceWaypoint = facility;
+        try {
+            page.insertRefWpt(facility, closest.legIdx); //builds the approval page at once
+        } finally {
+            this.newReferenceWaypoint = null;
+        }
         this.children.get("wpt").setValue(null);
     }
 

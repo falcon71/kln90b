@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {Facility, FixTypeFlags, ICAO, VorType} from '@microsoft/msfs-sdk';
 import {BootOptions, bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {insertLeg} from '../../../harness/flightplan';
-import {approachWorld, dtWorld, sidStarWorld} from '../../../harness/fixtures';
+import {approachWorld, arcWorld, dtWorld, sidStarWorld} from '../../../harness/fixtures';
 import {pointFrom} from '../../../harness/flight/geo';
 import {airport, intersection, ndb, vor} from '../../../harness/navdata/builders';
 import {approach, Leg, withProcedures} from '../../../harness/navdata/procedures';
@@ -510,5 +510,33 @@ describe('ACT 7 (characterization)', () => {
         expect(Screen.read().status().right).toBe('ACT+7');
         expect(Screen.read().rows('R').slice(0, 3)).toEqual(['› 2 KPRC  A', 'SELECT SID ', ' 1 DEP1    ']);
         expect(unit.errors).toEqual([]);
+    });
+});
+
+
+// #490: the entry waypoint the unit makes for a DME arc (6-17) carries its arc VOR, radial and distance, but no source
+// says its page shows them; the maintainer ruled that the unit treats it as any other waypoint, so its page shows the
+// nearest VOR (5-19 note). The KLN 89 trainer could not tell the two apart (2026-11-26: at its arc fixes the arc VOR was
+// also the nearest). NER lies 3 NM north of the entry D225J, which is 10 NM from the arc VOR ABC
+describe('ACT page of a DME arc entry (#490)', () => {
+    it('characterization: shows the nearest VOR, not the arc VOR, for the arc entry waypoint (5-19, #490)', async () => {
+        const w = arcWorld();
+        const ner = pointFrom(w.at(225, 10), 0, 3);
+        const unit = await bootUnit({
+            facilities: [...w.facilities, vor('NER', ner.lat, ner.lon)], position: w.at(225, 10),
+            storage: savedFlightplan(0, [w.kprc]), panelXml: panelXml(APR_ARM_SWITCH),
+        });
+        await settle(unit);
+        await unit.panel.loadProcedure('APT 8');
+        expect(fplIdents(unit)).toEqual(['D225J', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC']); // precondition
+
+        await unit.panel.selectPage('R', 'ACT  ');
+        await unit.panel.scan();
+        await unit.panel.inner('R', -1); // from the active ARCEN back to the entry
+        await unit.panel.scan();
+        await vi.advanceTimersByTimeAsync(9000); // the search for the nearest VOR (REF_CALCULATION_TIME)
+
+        expect(Screen.read().rows('R')[0]).toContain('D225J'); // precondition: the arc entry
+        expect(Screen.read().rows('R')[1]).toBe('REF:  NER  ');
     });
 });

@@ -28,6 +28,13 @@ interface WaypointEditorProps extends PageProps {
     clearBlanks?: boolean,
 
     /**
+     * #490: asked at each CLR; true makes CLR act as with clearBlanks false: it only closes an open edit (or a waypoint
+     * awaiting its approval), and the old value stays. The REF field of a stored INT or SUP waypoint, checked in the KLN
+     * 89 trainer, 2026-11-26 (USR 2). False, or not given: clearBlanks decides
+     */
+    clearKeepsValue?: () => boolean,
+
+    /**
      * #262 4-2: true on the flight plan pages and D->: ENT on an ident in no database brings up the SUP page that
      * creates a user waypoint of that name, and the new waypoint then waits for the normal approval. Default false: every
      * other host answers NO SUCH WPT (C-2)
@@ -242,14 +249,14 @@ export class WaypointEditor extends Editor<Facility | null> {
     }
 
     isClearAccepted(): boolean {
-        if (this.props.clearBlanks === false) {
+        if (this.props.clearBlanks === false || this.clearKeepsValue()) {
             return super.isClearAccepted();
         }
         return true;
     }
 
     clear(): boolean {
-        if (this.props.clearBlanks === false) {
+        if (this.props.clearBlanks === false || this.clearKeepsValue()) {
             return super.clear();
         }
         if (this.isCreationPageOpen()) {
@@ -273,6 +280,10 @@ export class WaypointEditor extends Editor<Facility | null> {
         this.confirmValue(null, null);
 
         return true;
+    }
+
+    private clearKeepsValue(): boolean {
+        return this.props.clearKeepsValue !== undefined && this.props.clearKeepsValue();
     }
 
     protected convertFromValue(value: Facility): Rawvalue {
@@ -458,7 +469,7 @@ export class WaypointEditor extends Editor<Facility | null> {
      * keep NO SUCH WPT
      */
     private propsForPushedPage(): WaypointEditorProps {
-        return {...this.props, offerCreation: false};
+        return {...this.props, offerCreation: false, clearKeepsValue: undefined}; //#490 the CLR of this field stays here
     }
 
     /**

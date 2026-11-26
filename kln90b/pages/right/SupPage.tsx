@@ -28,6 +28,7 @@ import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {TickController} from "../../TickController";
 import {buildIcao, buildIcaoStruct, isUserWaypoint, USER_WAYPOINT} from "../../data/navdata/IcaoBuilder";
 import {KLNMagvar} from "../../data/navdata/KLNMagvar";
+import type {MainPage} from "../MainPage";
 
 
 type SupPageTypes = {
@@ -73,6 +74,12 @@ export class SupPage extends WaypointPage<UserFacility> {
     private refDebounce = new DebounceTimer();
     private userSupplementary: UserSupplementary | null = null;
     private readonly onCreated: ((facility: UserFacility) => void) | null = null;
+    /**
+     * #490: true only on the approval of a reference waypoint just made on the REF page, which shows the reference it
+     * was made from (figure 5-85). Every other view, later approvals and the OTH 3 delete question included, shows the
+     * nearest VOR (5-19 note; the KLN 89 trainer, 2026-11-26, during the approval of a user waypoint)
+     */
+    private readonly showsStoredReference: boolean;
 
     /**
      * @param props
@@ -110,6 +117,9 @@ export class SupPage extends WaypointPage<UserFacility> {
                 emptyFieldValue: null,
                 pageSite: PageSide.RightPage,
                 parent: this,
+                //#490, checked in the KLN 89 trainer, 2026-11-26: CLR on REF of a stored waypoint only closes an open
+                //edit; the creation page keeps its blanking CLR (#359)
+                clearKeepsValue: () => unpackFacility(this.facility) !== null,
             }),
             refBearing: new RadialEditor(this.props.bus, null, this.setRad.bind(this)),
             refDist: new DistanceEditor(this.props.bus, null, this.setDist.bind(this)),
@@ -119,6 +129,12 @@ export class SupPage extends WaypointPage<UserFacility> {
         });
 
         this.mainRef = FSComponent.createRef<HTMLDivElement>();
+        //The approval is built while the page that asks for it is still the right page
+        const mainPage = props.pageManager.getCurrentPage();
+        const pageBelow = "getRightPage" in mainPage ? (mainPage as MainPage).getRightPage() : null;
+        const newReferenceWaypoint = pageBelow !== null && "newReferenceWaypoint" in pageBelow ? (pageBelow as { newReferenceWaypoint: Facility | null }).newReferenceWaypoint : null;
+        this.showsStoredReference = "callingEditor" in props && facility !== null && newReferenceWaypoint !== null
+            && ICAO.valueEquals(newReferenceWaypoint.icaoStruct, facility.icaoStruct);
 
         if (this.activeIdx !== -1 || this.onCreated !== null) {
             this.children.get("sup").setReadonly(true);
@@ -280,9 +296,9 @@ export class SupPage extends WaypointPage<UserFacility> {
             return;
         }
         const facility = unpackFacility(this.facility);
-        if (facility.reference1IcaoStruct !== undefined) {
+        if (this.showsStoredReference && facility.reference1IcaoStruct !== undefined) {
             this.props.facilityLoader.getFacility(ICAO.getFacilityTypeFromValue(facility.reference1IcaoStruct), facility.reference1IcaoStruct).then(ref => {
-                this.ref = ref; //5-22 This is only set for REF Waypoints
+                this.ref = ref; //5-22, figure 5-85: the reference a REF waypoint was made from
                 this.dis = facility.reference1Distance!;
                 this.rad = this.props.magvar.trueToMag(facility.reference1Radial!, KLNMagvar.getReferenceMagvar(ref)); //#280: stored true, shown magnetic
                 this.requiresRedraw = true;
@@ -359,6 +375,9 @@ export class SupPage extends WaypointPage<UserFacility> {
         const facility = unpackFacility(this.facility);
         if (facility) {
             this.props.facilityRepository.update(facility!, fac => fac.lat = latitude);
+            //#490, checked in the KLN 89 trainer, 2026-11-26: the new position shows the nearest VOR
+            this.calculateRef();
+            this.requiresRedraw = true;
         } else {
             this.userSupplementary!.lat = latitude;
             this.createIfReady();
@@ -369,6 +388,9 @@ export class SupPage extends WaypointPage<UserFacility> {
         const facility = unpackFacility(this.facility);
         if (facility) {
             this.props.facilityRepository.update(facility!, fac => fac.lon = longitude);
+            //#490, checked in the KLN 89 trainer, 2026-11-26: the new position shows the nearest VOR
+            this.calculateRef();
+            this.requiresRedraw = true;
         } else {
             this.userSupplementary!.lon = longitude;
             this.createIfReady();

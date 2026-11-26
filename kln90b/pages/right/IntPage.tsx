@@ -95,6 +95,9 @@ export class IntPage extends WaypointPage<IntersectionFacility | RunwayFacility>
                 emptyFieldValue: null,
                 pageSite: PageSide.RightPage,
                 parent: this,
+                //#490, checked in the KLN 89 trainer, 2026-11-26: CLR on REF of a stored waypoint only closes an open
+                //edit; the creation page keeps its blanking CLR (#359)
+                clearKeepsValue: () => unpackFacility(this.facility) !== null,
             }),
             refBearing: new RadialEditor(this.props.bus, null, this.setRad.bind(this)),
             refDist: new DistanceEditor(this.props.bus, null, this.setDist.bind(this)),
@@ -309,6 +312,9 @@ export class IntPage extends WaypointPage<IntersectionFacility | RunwayFacility>
         const facility = unpackFacility(this.facility);
         if (facility) {
             this.props.facilityRepository.update(facility, fac => fac.lat = latitude);
+            //#490, checked in the KLN 89 trainer, 2026-11-26: the new position shows the nearest VOR
+            this.calculateRef();
+            this.requiresRedraw = true;
         } else {
             this.userIntersection!.lat = latitude;
             this.createIfReady();
@@ -319,6 +325,9 @@ export class IntPage extends WaypointPage<IntersectionFacility | RunwayFacility>
         const facility = unpackFacility(this.facility);
         if (facility) {
             this.props.facilityRepository.update(facility, fac => fac.lon = longitude);
+            //#490, checked in the KLN 89 trainer, 2026-11-26: the new position shows the nearest VOR
+            this.calculateRef();
+            this.requiresRedraw = true;
         } else {
             this.userIntersection!.lon = longitude;
             this.createIfReady();

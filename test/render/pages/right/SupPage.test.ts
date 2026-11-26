@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {ICAO, UserFacility} from '@microsoft/msfs-sdk';
+import {ICAO, UserFacility, UserFacilityType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {insertLeg} from '../../../harness/flightplan';
 import {courseDeg, pointFrom} from '../../../harness/flight/geo';
@@ -831,5 +831,124 @@ describe('SUP page, a radial just below north (characterization)', () => {
         expect(rightRows()[0]).toBe(' USUP      '); // precondition
 
         expect(rightRows()[2]).toBe('RAD: 000.0°');
+    });
+});
+
+// #490: the page shows the radial and distance of the position the waypoint has. Checked in the KLN 89 trainer,
+// 2026-11-26 (USR 2, docs/kln89-trainer-record.md): a user waypoint stores only its position, and its page shows the
+// nearest VOR whenever it is shown again and after every change of the latitude or the longitude; a REF, radial and
+// distance entered on the page last only until the page is left. 5-19 (note, figure 5-76) says the same. USUP is 12.0
+// NM north of ABC; XYZ lies 0.3 degrees (18.0 NM) north of USUP.
+describe('SUP page, the reference after a change of the position (#490)', () => {
+    const xyz = () => vor('XYZ', 47.5, 10.5);
+
+    // 47°27' N is 0.05 degrees (3.0 NM) south of XYZ and 27 NM north of ABC: the nearest VOR is XYZ, radial 180.0. The
+    // stale values would be ABC 000.0 12.0
+    it('shows the nearest VOR after the latitude is changed (the KLN 89 trainer, 2026-11-26, #490)', async () => {
+        const unit = await supPage({extra: [xyz()]});
+        await unit.panel.cursor('R');
+        await unit.panel.cursorTo('R', 'N 47°12.00');
+
+        await unit.panel.type('R', 'N472700');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(REF_DELAY_MS);
+
+        expect(rightRows().slice(1, 3)).toEqual(['REF:  XYZ  ', 'RAD: 180.0°']);
+        expect(rightRows()[3].slice(5, 9)).toBe(' 3.0'); // the digits only: the format has its own tests (#282)
+    });
+
+    // 10°54' E is 4 NM west of EAS and about 20 NM from ABC
+    it('shows the nearest VOR after the longitude is changed (the KLN 89 trainer, 2026-11-26, #490)', async () => {
+        const unit = await supPage({extra: [vor('EAS', 47.2, 11.0)]});
+        await unit.panel.cursor('R');
+        await unit.panel.cursorTo('R', 'E 10°30.00');
+
+        await typeEastBelow100(unit, '105400');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(REF_DELAY_MS);
+
+        expect(rightRows()[1]).toBe('REF:  EAS  ');
+    });
+
+    // A REF waypoint (5-22) or a center waypoint carries the reference it was made from. The page that approves it shows
+    // that reference (figure 5-85, RefPage.test.ts); a later view shows the nearest VOR like any user waypoint (5-19
+    // note; the KLN 89 trainer, 2026-11-26). USUP is added with the reference XYZ 180.0 18.0, its true position from XYZ,
+    // as RefPage and Ctr1Page add theirs
+    it('shows the nearest VOR, not a stored reference, when the page shows the waypoint again (5-19, the KLN 89 trainer, 2026-11-26, #490)', async () => {
+        const unit = await bootUnit({facilities: [abc(), xyz()], position: POSITION});
+        // noinspection JSDeprecatedSymbols
+        const usup: UserFacility = {
+            icao: 'UXX        USUP    ',
+            icaoStruct: ICAO.value('U', 'XX', '', 'USUP'),
+            name: '', lat: 47.2, lon: 10.5, region: 'XX', city: '', isTemporary: false,
+            userFacilityType: UserFacilityType.LAT_LONG,
+            reference1IcaoStruct: xyz().icaoStruct,
+            reference1Radial: 180,
+            reference1Distance: 18,
+        };
+        KLNFacilityRepository.getRepository(unit.props.bus).add(usup);
+
+        await unit.panel.selectPage('R', 'SUP  ');
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'USUP');
+        await unit.panel.cursor('R');
+        await vi.advanceTimersByTimeAsync(REF_DELAY_MS);
+
+        expect(rightRows()[0]).toBe(' USUP      '); // precondition
+        expect(rightRows().slice(1, 3)).toEqual(['REF:  ABC  ', 'RAD: 000.0°']);
+    });
+
+    // Checked in the KLN 89 trainer, 2026-11-26: CLR on REF without an open entry changes nothing; the radial and
+    // distance stay with their REF and nothing waits for ENT
+    it('keeps REF, RAD and DIS on CLR without an open entry (the KLN 89 trainer, 2026-11-26, #490)', async () => {
+        const unit = await supPageWithCursorOn('ABC');
+
+        await unit.panel.clr();
+
+        expect(rightRows().slice(1, 3)).toEqual(['REF:  ABC  ', 'RAD: 000.0°']);
+        expect(rightRows()[3].slice(5, 9)).toBe('12.0');
+        expect(Screen.read().status().right).toBe('CRSR');
+    });
+
+    // Checked in the KLN 89 trainer, 2026-11-26: CLR during an open entry brings the old value back
+    it('brings the old REF back with CLR during an open entry (the KLN 89 trainer, 2026-11-26, #490)', async () => {
+        const unit = await supPageWithCursorOn('ABC');
+        await unit.panel.inner('R', 2);
+        expect(rightRows()[1]).not.toBe('REF:  ABC  '); // precondition: the entry is open, on B
+
+        await unit.panel.clr();
+
+        expect(rightRows()[1]).toBe('REF:  ABC  ');
+    });
+
+    // Not checked in a trainer: on the creation page (no waypoint stored yet) CLR keeps blanking the REF (3-29), unlike on
+    // a stored waypoint above
+    it('characterization: blanks an approved REF with CLR while the waypoint is being created (3-29, #490)', async () => {
+        const unit = await qqWithApprovedRefAbc();
+        await unit.panel.outer('R', -1);
+        expect(unit.panel.focused('R').row).toBe(1); // precondition: the REF field
+
+        await unit.panel.clr();
+
+        expect(rightRows()[1]).toBe('REF:  _____');
+    });
+
+    // Not checked in a trainer: CLR on the waypoint page of a new REF that awaits its approval rejects it (#359), and the
+    // stored waypoint keeps the REF it had, as CLR during an open entry does
+    it('characterization: CLR rejects a new REF awaiting approval and keeps the old one (#359, #490)', async () => {
+        const unit = await supPage({extra: [xyz()]});
+        await unit.panel.cursor('R');
+        await unit.panel.cursorTo('R', 'ABC');
+        await unit.panel.enterIdent('R', 'XYZ');
+        await unit.panel.ent();
+        expect(Screen.read().status().right).toBe('VOR'); // precondition: the page awaits the approval
+
+        await unit.panel.clr();
+
+        expect(unit.errors).toEqual([]);
+        expect(rightRows().slice(0, 3)).toEqual([' USUP      ', 'REF:  ABC  ', 'RAD: 000.0°']);
+        expect(Screen.read().status().right).toBe('CRSR');
+        await unit.panel.outer('R', 1);
+        expect(unit.panel.focused('R').row).toBe(2); // nothing awaits an approval any more: the cursor moves on to RAD
     });
 });

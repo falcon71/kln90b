@@ -261,6 +261,28 @@ describe('REF page, the radial of the reference waypoint', () => {
         expect(row).toMatch(/^RAD: \d{3}\.\d°$/);
         expect(Math.abs(parseFloat(row.slice(5, 10)) - expected)).toBeLessThan(0.1);
     });
+
+    // #490: only the approval on the REF page shows the reference the waypoint was made from (figure 5-85). Every later
+    // view, an approval on D-> included, shows the nearest VOR, as any user waypoint (5-19 note; the KLN 89 trainer,
+    // 2026-11-26, showed the nearest VOR during the approval of a user waypoint made from a reference). NEA is 6 NM
+    // north of TXKA (47.5 N 10.0 E), TXK 12 NM east of it
+    it('shows the nearest VOR, not the reference it was made from, on a later approval of the waypoint (5-19, the KLN 89 trainer, 2026-11-26, #490)', async () => {
+        const unit = await bootOnRef('FPL 2', [vor('NEA', 47.6, 10.0)]);
+        await enterReference(unit, 'TXK');
+        await vi.advanceTimersByTimeAsync(9000); // longer than the search for the nearest VOR (REF_CALCULATION_TIME)
+        expect(Screen.read().rows('R').slice(0, 2).map(r => r.trim())).toEqual(['TXKA', 'REF:  TXK']); // the approval on REF
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(fplIdents(unit, 2)).toEqual(['KAAA', 'TXKA', 'KBBB']); // precondition: approved and inserted
+
+        await unit.panel.dct();
+        await unit.panel.enterIdent('L', 'TXKA');
+        await unit.panel.ent(); // the SUP page of TXKA for the approval
+        await vi.advanceTimersByTimeAsync(9000);
+
+        expect(Screen.read().status().right).toBe('SUP');
+        expect(Screen.read().rows('R').slice(0, 2).map(r => r.trim())).toEqual(['TXKA', 'REF:  NEA']);
+    });
 });
 
 describe('REF page, where the reference waypoint is placed', () => {
