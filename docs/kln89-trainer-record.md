@@ -1001,3 +1001,29 @@ page, against the #488 fix; a DME arc; the approval page of a user waypoint. The
   an approval page.
 - Left behind: the 89 running on OTH 4, knob pushed in, FPL 0 OSH GRB in Leg mode with GRB active, no approach, no
   Direct To; test waypoints ZA to ZE deleted.
+
+**2026-11-26** (a third agent check: whether the pilot can edit a DME arc intercept waypoint, #510, and the CTR pages
+of the third-party AVsoftech KLN 90B trainer, #541. The demo database's VOR/D 12 at KAUW, IAFs D104U, D271U and HENNI;
+the aircraft placed with SET 1 north-east of AUW)
+- The D104U arc runs counterclockwise over north from radial 104 to CF12 (NAV 1 desired track 298° at radial 028). From
+  about AUW 028° 34 NM, choosing D104U put the intercept `D029Ui` on the present radial as the first approach waypoint
+  (6-16), and the load activated the arc leg D029Ui to CF12.
+- The intercept is an approach terminal waypoint, not a user waypoint. The user waypoint list held nothing starting
+  with D, and typing `D` on USR went to the creation page. INT found neither `D029U` nor `D104U` (dashes, ENT did
+  nothing). D-> from its FPL 0 row offers it as `D029Ui` (high).
+- ACT 1 (`3 D029Ui T`, its position, bearing and distance) and ACT 2 (`Ref AUW`, `Rad 29.2°`, `Dis 21.0nm`) show it,
+  but no position field takes the cursor. On ACT 1 only `Leg` and the To/Fr bearing do; on ACT 2 only `Leg` (three
+  times, also with it active, high). On its FPL 0 row the inner knob gives `Invald Add`.
+- The only change is the move of 6-17. CLR on the row shows `MOVE?`; ENT recomputes from the ground track and renames
+  the waypoint after the new radial (`D029Ui` became `D036Ui`, ACT 2 `AUW 36.2° 21.0nm`). An outbound track gave
+  `No Intcpt` and kept it. At 0 kt, CLR showed `No Intcpt` at once without `MOVE?` (twice; the reason is inferred). A
+  second CLR cancels `MOVE?`.
+- The arc start from the database behaves the same. Through IAF D271U from outside that arc, the waypoint was `D271Ui`
+  (ACT 2 `AUW 271.0° 21.0nm`), read-only on ACT 1 and ACT 2, with `MOVE?` on CLR.
+- The third-party AVsoftech KLN 90B trainer, which is unreliable, has CTR 1 and CTR 2. Its two center waypoints for
+  KAPA ALS DEN KAPA lay far off the route. After one was moved on its SUP page (Dis 57.7 to 30.0), CTR 2 kept all of
+  its old values: VOR, radial, distance, latitude and longitude (low). Any change to FPL 0 reset CTR 2 to the compute
+  prompt.
+- Left behind: the 89 closed, FPL 0 OSH GRB with GRB active, no approach, SET 1 back at N43°50.82' W89°07.14' at 0 kt
+  (heading 67°), knob pushed in. The AVsoftech trainer closed, its FPL 0 KAPA ALS DEN KAPA (the leg to ALS active, no
+  Direct To); its center waypoints ANW00 and PHP01 may remain as SUP waypoints.
