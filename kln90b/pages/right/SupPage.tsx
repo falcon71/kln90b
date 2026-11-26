@@ -246,14 +246,22 @@ export class SupPage extends WaypointPage<UserFacility> {
             this.children.get("lat").setValue(facility.lat);
             this.children.get("lon").setValue(facility.lon);
 
-            const isUserWpt = isUserWaypoint(facility);
+            //#510, 6-17, the KLN 89 trainer, 2026-11-26: an arc intercept is moved only with MOVE?; an edit took it off
+            //the arc
+            const editable = isUserWaypoint(facility) && !this.isArcEntryOfFpl0(facility);
 
             this.children.get("ref").isReadonly = false;
-            this.children.get("refBearing").isReadonly = !isUserWpt;
-            this.children.get("refDist").isReadonly = !isUserWpt;
-            this.children.get("lat").isReadonly = !isUserWpt;
-            this.children.get("lon").isReadonly = !isUserWpt;
+            this.children.get("refBearing").isReadonly = !editable;
+            this.children.get("refDist").isReadonly = !editable;
+            this.children.get("lat").isReadonly = !editable;
+            this.children.get("lon").isReadonly = !editable;
         }
+    }
+
+    /** #510: the facility is the entry of a DME arc in FPL 0, the only plan with procedures */
+    private isArcEntryOfFpl0(facility: Facility): boolean {
+        return this.props.memory.fplPage.flightplans[0].getLegs().some(leg =>
+            leg.arcData !== undefined && ICAO.valueEquals(leg.arcData.entryFacility.icaoStruct, facility.icaoStruct));
     }
 
     protected getMemory(): WaypointPageState<UserFacility> {

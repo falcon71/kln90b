@@ -1,12 +1,14 @@
 import {describe, expect, it, vi} from 'vitest';
 import {ICAO, UserFacility, UserFacilityType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
+import {arcWorld} from '../../../harness/fixtures';
+import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {insertLeg} from '../../../harness/flightplan';
 import {courseDeg, pointFrom} from '../../../harness/flight/geo';
 import {ndb, vor} from '../../../harness/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {collectStatusMessages} from '../../../harness/statusLine';
-import {savedUserWaypoints} from '../../../harness/storage';
+import {savedFlightplan, savedUserWaypoints} from '../../../harness/storage';
 import {activeIdent} from '../../../harness/readers';
 import {muteConsoleError} from '../../../harness/console';
 import {KLNFacilityRepository} from '../../../../kln90b/data/navdata/KLNFacilityRepository';
@@ -982,5 +984,36 @@ describe('SUP page, the reference after a change of the position (#490)', () => 
         expect(Screen.read().status().right).toBe('CRSR');
         await unit.panel.outer('R', 1);
         expect(unit.panel.focused('R').row).toBe(2); // nothing awaits an approval any more: the cursor moves on to RAD
+    });
+});
+
+// #510, 6-17: the KLN 89 trainer, 2026-11-26 (third check): no page lets the pilot edit the position, radial or
+// distance of a DME arc intercept; only MOVE? changes it. On the SUP page the entry of an arc in FPL 0 is read-only
+// like a database waypoint, so no edit can take it off the arc (the turn calculation threw on every tick)
+describe('SUP page of a DME arc entry (#510)', () => {
+    it('takes the cursor only on the ident and REF of the entry of an arc in FPL 0 (6-17, #510)', async () => {
+        const w = arcWorld();
+        const unit = await bootUnit({facilities: w.facilities, position: w.at(225, 10), magvar: 0,
+            panelXml: panelXml(APR_ARM_SWITCH), storage: savedFlightplan(0, [w.kprc]),
+        });
+        await settle(unit);
+        await unit.panel.loadProcedure('APT 8');
+        const entry = unit.props.memory.fplPage.flightplans[0].getLegs().find(leg => leg.arcData !== undefined)!.arcData!.entryFacility;
+        const ident = entry.icaoStruct.ident.trim();
+        await unit.panel.selectPage('R', 'SUP  ');
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', ident);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(REF_DELAY_MS);
+        expect(rightRows()[0].trim()).toBe(ident); // precondition: the entry is shown
+
+        const rows = new Set<number>();
+        for (let i = 0; i < 8; i++) {
+            rows.add(unit.panel.focused('R').row);
+            await unit.panel.outer('R', 1);
+        }
+
+        expect([...rows].sort()).toEqual([0, 1]); // the ident and REF, never RAD, DIS, LAT or LON (rows 2 to 5)
+        expect(unit.errors).toEqual([]);
     });
 });
