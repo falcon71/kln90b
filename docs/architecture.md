@@ -1128,6 +1128,16 @@ sim.
   turn (#427). Both comparisons allow
   `OBS_SAME_COURSE_EPSILON` (1e-6°), so that the round-trip of a magnetic course to true and back does not count as a
   turn of the indicator (#122, #261, #425).
+- **`ActiveWaypoint` does not know the mode**, and in OBS mode every active waypoint is a Direct To (`setObsTrue`), so
+  the callers that change the active leg keep OBS mode consistent:
+    - `DirectToPage` cancels a Direct To (D->, CLR, ENT) only in LEG mode; in OBS mode the cancel changes nothing (#496).
+    - When `NavCalculator.updateActiveLeg` activates FPL 0 in OBS mode (OBS without an active waypoint, the external
+      switch at a power-on), it lays the course through `ModeController.layObsCourseOnActiveLeg`, the same choice as on
+      entering OBS: the read indicator's course, otherwise the leg's course at the waypoint (#537).
+    - **Whatever replaces FPL 0 calls `ModeController.onFpl0Replaced` right after the load**: USE? and USE? INVRT?
+      (`FplPage`) and a route synced from the EFB (`KlnEfbLoader`, not a cleared route). In LEG mode it drops a Direct
+      To and activates the leg of the new FPL 0 nearest the aircraft; in OBS mode it does nothing (#503). A new caller
+      that replaces FPL 0 must call it too.
 - Status-line feedback: `NO APPROACH`, `NO ACTV WPT`.
 
 **`RollSteeringController`** (1 Hz, after `NavCalculator`) applies one control law, `rollSteeringCommand` in

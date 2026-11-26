@@ -4,17 +4,18 @@ import {
 } from '@microsoft/msfs-sdk';
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, settle} from '../../harness/boot';
+import {standardRoute} from '../../harness/fixtures';
 import {efbRoute, EfbRouteSpec} from '../../harness/platform';
 import {airport, intersection, vor} from '../../harness/navdata/builders';
 import {Screen} from '../../harness/render/screen';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
-import {APR_ARM_SWITCH, NO_GPS_SIMVARS, panelXml, PanelOptions, VFR_ONLY} from '../../harness/panelXml';
-import {fplIdents, messages, userWaypoints} from '../../harness/readers';
+import {APR_ARM_SWITCH, NO_GPS_SIMVARS, NO_OBS, panelXml, PanelOptions, VFR_ONLY} from '../../harness/panelXml';
+import {activeIdent, fplIdents, messages, userWaypoints} from '../../harness/readers';
 import {KLNFacilityRepository} from '../../../kln90b/data/navdata/KLNFacilityRepository';
 import {showSuperNav5} from '../../harness/render/superNav5';
 import {MessagePage} from '../../../kln90b/controls/MessagePage';
 import {approach, Leg, sid, star, withProcedures} from '../../harness/navdata/procedures';
-import {pointFrom} from '../../harness/flight/geo';
+import {pointBefore, pointFrom} from '../../harness/flight/geo';
 import {KLNLegType} from '../../../kln90b/data/flightplan/Flightplan';
 
 const kaaa = airport('KAAA', 47.0, 8.0);
@@ -1627,5 +1628,74 @@ describe('EFB route sync while the nav data port is failed (#458)', () => {
         await vi.advanceTimersByTimeAsync(2000);
 
         expect(fplIdents(unit)).toEqual(['KAAA', 'KBBB']);
+    });
+});
+
+// A route synced from the EFB replaces FPL 0 as USE? does, so it follows the USE? rule of the KLN 89 trainer (2026-11-25,
+// #503): in Leg mode the Direct To is dropped and the leg of the new FPL 0 nearest the aircraft becomes active (the
+// maintainer, 2026-11-26: the closest analogy). A cleared route empties FPL 0, which keeps a Direct To in the trainer.
+// The standard route KAAA, ABC, KBBB; the aircraft 5 NM before KBBB on ABC - KBBB with a Direct To KAAA
+describe('an EFB route during a Direct To (as USE?, the maintainer, 2026-11-26, #503)', () => {
+    const route = standardRoute();
+
+    async function directToKaaa(xml?: string): Promise<HeadlessUnit> {
+        const unit = await bootUnit({
+            facilities: [route.kaaa, route.abc, route.kbbb], position: pointBefore(route.abc, route.kbbb, 5), efb: true,
+            storage: savedFlightplan(0, [route.kaaa, route.abc, route.kbbb]), panelXml: xml,
+        });
+        await settle(unit);
+        await unit.panel.directTo('KAAA');
+        expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(true); // Precondition
+        return unit;
+    }
+
+    it('drops the Direct To and activates the nearest leg of the synced route (#503)', async () => {
+        const unit = await directToKaaa();
+
+        unit.efb!.sync(efbRoute({departure: route.kaaa, destination: route.kbbb, enroute: [route.abc]}));
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(fplIdents(unit)).toEqual(['KAAA', 'ABC', 'KBBB']);
+        expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(false);
+        expect(activeIdent(unit)).toBe('KBBB');
+    });
+
+    // In OBS mode USE? keeps the active waypoint, the course and the deviation (the KLN 89 trainer, 2026-11-25), and so
+    // does a synced route
+    it('keeps the active waypoint, the course and the deviation in OBS mode (#503)', async () => {
+        const unit = await directToKaaa(panelXml(NO_OBS));
+        const nav = unit.props.memory.navPage;
+        await unit.panel.obsMode();
+        unit.props.modeController.setObsOnUnit(200);
+        await vi.advanceTimersByTimeAsync(2000);
+        const xtkBefore = nav.xtkToActive!;
+
+        unit.efb!.sync(efbRoute({departure: route.kaaa, destination: route.kbbb, enroute: [route.abc]}));
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(fplIdents(unit)).toEqual(['KAAA', 'ABC', 'KBBB']); // Precondition: the route was loaded
+        expect(activeIdent(unit)).toBe('KAAA');
+        expect(nav.activeWaypoint.isDctNavigation()).toBe(true);
+        expect(Math.abs(unit.props.modeController.getObsMag() - 200)).toBeLessThan(0.01);
+        expect(nav.xtkToActive!).toBeCloseTo(xtkBefore, 1);
+    });
+
+    // The synced route starts as null, and a Subject sends no repeat of it: a route is synced first, then the Direct To made
+    it('keeps the Direct To when the synced route is cleared (#503)', async () => {
+        const unit = await bootUnit({
+            facilities: [route.kaaa, route.abc, route.kbbb], position: pointBefore(route.abc, route.kbbb, 5), efb: true,
+        });
+        await settle(unit);
+        unit.efb!.sync(efbRoute({departure: route.kaaa, destination: route.kbbb, enroute: [route.abc]}));
+        await vi.advanceTimersByTimeAsync(2000);
+        await unit.panel.directTo('KAAA');
+        expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(true); // Precondition
+
+        unit.efb!.sync(null);
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(fplIdents(unit)).toEqual([]);
+        expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(true);
+        expect(activeIdent(unit)).toBe('KAAA');
     });
 });

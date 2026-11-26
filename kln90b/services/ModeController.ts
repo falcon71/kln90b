@@ -119,6 +119,20 @@ export class ModeController implements CalcTickable {
     }
 
     /**
+     * FPL 0 was replaced: USE? or USE? INVRT? on a numbered plan (4-4), or a route synced from the EFB. In Leg mode a
+     * Direct To is dropped and the leg of the new FPL 0 nearest the aircraft becomes active, whether or not the target is
+     * in the new plan; in OBS mode the active waypoint, the course and the deviation stay (checked in the KLN 89 trainer,
+     * 2026-11-25, three runs, #503; 4-3 and 4-4 say nothing about it). The EFB route counts as USE? (the maintainer,
+     * 2026-11-26). Without a Direct To the new legs are left to the edit check of ActiveWaypoint (assertToMatchesFplIdx),
+     * which keeps the active leg when the numbered plan shares its leg objects with FPL 0 (#538)
+     */
+    public onFpl0Replaced(): void {
+        if (!this.isObsModeActive() && this.navState.activeWaypoint.isDctNavigation()) {
+            this.navState.activeWaypoint.cancelDirectTo();
+        }
+    }
+
+    /**
      * 5-36 When the user switched to ENR-LEG via the MOD 1 page
      */
     public switchToEnrLegMode() {

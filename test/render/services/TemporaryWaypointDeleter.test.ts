@@ -94,7 +94,11 @@ describe('TemporaryWaypointDeleter', () => {
         expect(userWaypointNames(unit)).toEqual(['FARM XX']);
     });
 
-    /** D-> CUST, a temporary waypoint of an EFB route, then a re-sync without it: CUST stays the target, no plan holds it */
+    /**
+     * D-> CUST, a temporary waypoint of an EFB route, then CUST deleted from FPL 0: CUST stays the target, no plan holds it
+     * (a deleted Direct To target stays a Direct To, #67). A re-sync without CUST would drop the Direct To, as USE? does
+     * (#503)
+     */
     async function directToCustNoPlanHolds() {
         const unit = await bootUnit({facilities: [kaaa, kbbb], efb: true});
         await settle(unit);
@@ -106,7 +110,11 @@ describe('TemporaryWaypointDeleter', () => {
         await unit.panel.dct();
         await unit.panel.ent();
         await vi.advanceTimersByTimeAsync(2000);
-        unit.efb!.sync(efbRoute({departure: kaaa, destination: kbbb})); // FPL 0 no longer holds CUST
+        await unit.panel.cursor('L'); // 4-11 figure 4-42: the approval turns the cursor off
+        await unit.panel.cursorTo('L', 'CUST');
+        await unit.panel.clr();
+        await unit.panel.ent(); // DEL CUST ?: FPL 0 no longer holds CUST
+        await unit.panel.cursor('L');
         await vi.advanceTimersByTimeAsync(2000);
         expect(activeIdent(unit)).toBe('CUST'); // Precondition: CUST is still the direct-to target
         expect(fplIdents(unit)).toEqual(['KAAA', 'KBBB']);

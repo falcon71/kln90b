@@ -3,14 +3,14 @@ import {Facility, FixTypeFlags, LegTurnDirection} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
 import {muteConsoleError} from '../../../harness/console';
-import {fplIdents, userWaypoints} from '../../../harness/readers';
+import {activeIdent, fplIdents, userWaypoints} from '../../../harness/readers';
 import {collectStatusMessages} from '../../../harness/statusLine';
-import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
+import {APR_ARM_SWITCH, NO_OBS, panelXml} from '../../../harness/panelXml';
 import {savedFlightplan, savedUserWaypoints, storedSetting} from '../../../harness/storage';
 import {airport, intersection, vor} from '../../../harness/navdata/builders';
 import {approach, Leg, sid, withProcedures} from '../../../harness/navdata/procedures';
-import {approachWorld} from '../../../harness/fixtures';
-import {pointFrom} from '../../../harness/flight/geo';
+import {approachWorld, standardRoute} from '../../../harness/fixtures';
+import {pointBefore, pointFrom} from '../../../harness/flight/geo';
 import {blinkCycle} from '../../../harness/render/blink';
 
 /** Seven waypoints north-east of KAAA. Idents sort before the default navdata (ZZXA, ZZV, ZZN, ZZXIN) */
@@ -1253,5 +1253,83 @@ describe('FPL pages, creating a user waypoint for an unknown ident', () => {
         expect(Screen.read().status().right).toBe('APT 1');
         expect(userIdents(unit)).not.toContain('QQQQ');
         expect(fplIdents(unit, 0)).toEqual(route7Idents());
+    });
+});
+
+// The KLN 89 trainer, 2026-11-25 (three runs, #503): in Leg mode, USE? during a Direct To drops the Direct To and
+// activates the leg of the new FPL 0 nearest the aircraft, whether or not the target is in the new plan. In OBS mode the
+// same activation keeps the active waypoint, the course and the deviation. 4-3 and 4-4 say nothing about it. The
+// standard route KAAA, ABC, KBBB is FPL 0 and FPL 1; the aircraft is 5 NM before KBBB on ABC - KBBB with a Direct To
+// KAAA, so the nearest leg is not the leg into the target
+describe('USE? during a Direct To (checked in the KLN 89 trainer, 2026-11-25, #503)', () => {
+    const {kaaa, abc, kbbb} = standardRoute();
+
+    async function useDuringDirectTo(fpl1: Facility[], o: { inverted?: boolean, obsCourse?: number } = {}) {
+        const unit = await bootUnit({
+            facilities: [kaaa, abc, kbbb], position: pointBefore(abc, kbbb, 5),
+            panelXml: o.obsCourse === undefined ? undefined : panelXml(NO_OBS),
+            storage: {...savedFlightplan(0, [kaaa, abc, kbbb]), ...savedFlightplan(1, fpl1)},
+        });
+        await settle(unit);
+        const nav = unit.props.memory.navPage;
+        await unit.panel.directTo('KAAA');
+        if (o.obsCourse !== undefined) {
+            await unit.panel.obsMode();
+            unit.props.modeController.setObsOnUnit(o.obsCourse);
+            await vi.advanceTimersByTimeAsync(2000);
+        }
+        expect(nav.activeWaypoint.isDctNavigation()).toBe(true); // Precondition
+        const xtkBefore = nav.xtkToActive!;
+        await unit.panel.selectPage('L', 'FPL 1');
+        await unit.panel.cursor('L');
+        if (o.inverted) await unit.panel.outer('L', 1);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        return {unit, aw: nav.activeWaypoint, nav, xtkBefore};
+    }
+
+    it('drops the Direct To and activates the nearest leg of the new FPL 0 (#503)', async () => {
+        const {unit, aw} = await useDuringDirectTo([kaaa, abc, kbbb]);
+
+        expect(aw.isDctNavigation()).toBe(false);
+        expect(activeIdent(unit)).toBe('KBBB');
+        expect(aw.getActiveFplIdx()).toBe(2);
+        expect(aw.getFromWpt()!.icaoStruct.ident).toBe('ABC');
+    });
+
+    it('does the same with USE? INVRT? (#503)', async () => {
+        const {unit, aw} = await useDuringDirectTo([kaaa, abc, kbbb], {inverted: true});
+
+        expect(fplIdents(unit, 0)).toEqual(['KBBB', 'ABC', 'KAAA']); // Precondition: the inverted plan
+        expect(aw.isDctNavigation()).toBe(false);
+        expect(activeIdent(unit)).toBe('ABC');
+        expect(aw.getActiveFplIdx()).toBe(1);
+    });
+
+    it('drops a Direct To whose target is not in the new plan (#503)', async () => {
+        const {unit, aw} = await useDuringDirectTo([abc, kbbb]);
+
+        expect(aw.isDctNavigation()).toBe(false);
+        expect(activeIdent(unit)).toBe('KBBB');
+    });
+
+    it('keeps the active waypoint, the course and the deviation in OBS mode (#503)', async () => {
+        const {unit, aw, nav, xtkBefore} = await useDuringDirectTo([kaaa, abc, kbbb], {obsCourse: 200});
+
+        expect(activeIdent(unit)).toBe('KAAA');
+        expect(aw.isDctNavigation()).toBe(true);
+        expect(Math.abs(unit.props.modeController.getObsMag() - 200)).toBeLessThan(0.01);
+        expect(nav.xtkToActive!).toBeCloseTo(xtkBefore, 1);
+    });
+
+    // The trainer kept them for an inverted plan too (one run)
+    it('keeps the active waypoint, the course and the deviation in OBS mode with USE? INVRT? (#503)', async () => {
+        const {unit, aw, nav, xtkBefore} = await useDuringDirectTo([kaaa, abc, kbbb], {inverted: true, obsCourse: 200});
+
+        expect(fplIdents(unit, 0)).toEqual(['KBBB', 'ABC', 'KAAA']); // Precondition: the inverted plan
+        expect(activeIdent(unit)).toBe('KAAA');
+        expect(aw.isDctNavigation()).toBe(true);
+        expect(Math.abs(unit.props.modeController.getObsMag() - 200)).toBeLessThan(0.01);
+        expect(nav.xtkToActive!).toBeCloseTo(xtkBefore, 1);
     });
 });

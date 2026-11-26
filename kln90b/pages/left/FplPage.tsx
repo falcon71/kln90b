@@ -106,6 +106,7 @@ export abstract class FplPage extends SixLineHalfPage {
      */
     private useInvertedFpl() {
         this.props.memory.fplPage.flightplans[0].loadInverted(this.flightplan);
+        this.props.modeController.onFpl0Replaced(); //#503
 
         const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
         mainPage.setLeftPage(new Fpl0Page(this.props));
@@ -117,6 +118,7 @@ export abstract class FplPage extends SixLineHalfPage {
      */
     private useFpl() {
         this.props.memory.fplPage.flightplans[0].load(this.flightplan);
+        this.props.modeController.onFpl0Replaced(); //#503
 
         const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
         mainPage.setLeftPage(new Fpl0Page(this.props));

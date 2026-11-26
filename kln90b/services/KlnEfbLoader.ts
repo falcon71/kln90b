@@ -12,6 +12,7 @@ import {EfbRouteResolver} from "./EfbRouteResolver";
 import {fitEfbRoute} from "./EfbRouteFit";
 import {TemporaryWaypointDeleter} from "./TemporaryWaypointDeleter";
 import {SidStar} from "../data/navdata/SidStar";
+import {ModeController} from "./ModeController";
 
 /**
  * Imports routes from the EFB into the KLN. The route is resolved first (EfbRouteResolver), then fitted into the
@@ -25,7 +26,7 @@ export class KlnEfbLoader extends Flightplanloader {
     /** Counts the imports, so that one overtaken by a newer route can tell */
     private loadOpId = 0;
 
-    constructor(protected readonly bus: EventBus, protected readonly facilityLoader: FacilityClient, protected messageHandler: MessageHandler, private readonly flightPlanRouteManager: FlightPlanRouteManager, private readonly flightplans: Flightplan[], private readonly pageManager: PageManager, private readonly facilityRepository: KLNFacilityRepository, private readonly hardware: Hardware, sidstar: SidStar, private readonly interconnect: Interconnect, approachesInstalled: boolean) {
+    constructor(protected readonly bus: EventBus, protected readonly facilityLoader: FacilityClient, protected messageHandler: MessageHandler, private readonly flightPlanRouteManager: FlightPlanRouteManager, private readonly flightplans: Flightplan[], private readonly pageManager: PageManager, private readonly facilityRepository: KLNFacilityRepository, private readonly hardware: Hardware, sidstar: SidStar, private readonly interconnect: Interconnect, approachesInstalled: boolean, private readonly modeController: ModeController) {
         super(bus, facilityLoader, messageHandler);
         this.fpl0 = flightplans[0];
         this.resolver = new EfbRouteResolver(bus, facilityLoader, facilityRepository, sidstar, approachesInstalled);
@@ -65,6 +66,9 @@ export class KlnEfbLoader extends Flightplanloader {
         const fit = fitEfbRoute(resolved);
         console.log("Route loaded", fit.legs);
         this.fpl0.loadLegs(fit.legs); //#378: with the procedures
+        //#503: a synced route replaces FPL 0 as USE? does (the maintainer, 2026-11-26). A cleared route (null, above) only
+        //empties FPL 0, which keeps a Direct To (checked in the KLN 89 trainer, 2026-11-25)
+        this.modeController.onFpl0Replaced();
 
         this.removeUnusedWaypoints(resolved.createdWaypoints);
         this.addDeletedMessages(fit.deleted.map(ident => new OneTimeMessage([`WAYPOINT ${ident} DELETED`])));
