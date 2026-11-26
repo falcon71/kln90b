@@ -332,6 +332,27 @@ describe('ACT page without an active waypoint', () => {
         expect(messages).toEqual([]);
         expect(Screen.read().status().mode).toMatch(/^enr-leg/);
     });
+
+    // NO ACTIVE WAYPOINT shows no field, so CRSR has nothing to turn on, as on every page without cursor fields (3-6:
+    // the cursor goes to the fields of a page). The SupPage placeholder behind the text has USER POS? and PRES POS?,
+    // which must not take the cursor nor the ENT, and ENT must create no waypoint
+    it('does not turn on the cursor and ignores ENT (#492)', async () => {
+        const unit = await bootWithoutPlan();
+        await unit.panel.selectPage('R', 'ACT');
+
+        await unit.panel.cursor('R');
+
+        const status = Screen.read().status();
+        expect(status.right).toBe('ACT');
+        expect(status.mode.split(' ')).not.toContain('ent');
+
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(Screen.read().rows('R')[2]).toBe('NO ACTIVE  ');
+        expect(Screen.read().status().right).toBe('ACT');
+        expect(unit.errors).toEqual([]);
+    });
 });
 
 /** The ACT page of KPRC (approachWorld(), FPL 0 ENRAA, KPRC), then the inner knob one click back to ACT 8 */

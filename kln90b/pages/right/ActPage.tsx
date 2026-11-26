@@ -111,19 +111,35 @@ export class ActPagePage extends WaypointPage<Facility> {
         return true;
     }
 
+    /*
+     * NO ACTIVE WAYPOINT shows no field, so the hidden SupPage placeholder behind it must not take the cursor, ENT or CLR:
+     * CRSR would show the cursor with nothing to edit, and ENT would act on its USER POS? (#492)
+     */
     public isEnterAccepted(): boolean {
+        if (this.facility === null) {
+            return false;
+        }
         return this.pageTreeController.currentPage.isEnterAccepted();
     }
 
     public enter(): Promise<EnterResult> {
+        if (this.facility === null) {
+            return Promise.resolve(EnterResult.Not_Handled);
+        }
         return this.pageTreeController.currentPage.enter();
     }
 
     public clear(): boolean {
+        if (this.facility === null) {
+            return false;
+        }
         return this.pageTreeController.currentPage.clear();
     }
 
     public getCursorController(): CursorController {
+        if (this.facility === null) {
+            return NO_CURSOR_CONTROLLER;
+        }
         return this.pageTreeController.currentPage.getCursorController();
     }
 
