@@ -913,22 +913,17 @@ describe('SUP page, the reference after a change of the position (#490)', () => 
     // Checked in the KLN 89 trainer, 2026-11-26: ENT on the closed REF field of a stored waypoint does nothing. The
     // waypoint of the page itself is no waypoint for the 3-15 entry by ENT (#380), which takes the waypoint page on the
     // other side
-    it.fails('does nothing on ENT on the closed REF field (the KLN 89 trainer, 2026-11-26, #539)', async () => {
+    it('does nothing on ENT on the closed REF field (the KLN 89 trainer, 2026-11-26, #539)', async () => {
         const unit = await supPageWithCursorOn('ABC');
+        expect(unit.panel.focused('R')).toEqual({row: 1, col: 18, text: 'ABC  '}); // precondition: the closed REF field
 
+        await unit.panel.ent();
         await unit.panel.ent();
 
         expect(rightRows().slice(0, 3)).toEqual([' USUP      ', 'REF:  ABC  ', 'RAD: 000.0°']);
         expect(Screen.read().status().right).toBe('CRSR');
     });
 
-    // The setup sibling of the pin above: the cursor is on the closed REF field of USUP, and nothing waits for ENT
-    it('puts the cursor on the closed REF field of a stored waypoint (#539)', async () => {
-        const unit = await supPageWithCursorOn('ABC');
-
-        expect(unit.panel.focused('R')).toEqual({row: 1, col: 18, text: 'ABC  '});
-        expect(Screen.read().status().right).toBe('CRSR');
-    });
     // Checked in the KLN 89 trainer, 2026-11-26: CLR during an open entry brings the old value back
     it('brings the old REF back with CLR during an open entry (the KLN 89 trainer, 2026-11-26, #490)', async () => {
         const unit = await supPageWithCursorOn('ABC');

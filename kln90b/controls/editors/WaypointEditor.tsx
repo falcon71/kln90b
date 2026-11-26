@@ -130,11 +130,13 @@ export class WaypointEditor extends Editor<Facility | null> {
     }
 
     /**
-     * The waypoint of the waypoint page on the right, which ENT on a closed editor takes (3-15), or null
+     * The waypoint of the waypoint page on the right, which ENT on a closed editor takes (3-15), or null. #539: not the
+     * page that holds this editor (REF on INT and SUP), where ENT on the closed field does nothing (checked in the KLN 89
+     * trainer, 2026-11-26)
      */
     private rightPageFacility(): Facility | null {
         const rightPage = (this.props.pageManager.getCurrentPage() as MainPage).getRightPage();
-        return isWapointPage(rightPage) ? unpackFacility(rightPage.facility) : null;
+        return isWapointPage(rightPage) && rightPage !== this.props.parent ? unpackFacility(rightPage.facility) : null;
     }
 
     /**

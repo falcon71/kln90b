@@ -278,9 +278,24 @@ describe('INT page reference waypoint (3-50, 3-51)', () => {
         expect(Screen.read().rows('R')[1]).toBe('REF:  RIS  ');
     });
 
-    // CLR and ENT on the REF field hand a null reference to the page, which has no radial and distance to compute from
-    // it. A throw on input is a bug, so the page must take it; it shows nothing for the reference
-    it('takes CLR and ENT on the REF field without an error (characterization)', async () => {
+    // CLR and ENT on the REF field of the creation page hand a null reference to the page, which has no radial and
+    // distance to compute from it. A throw on input is a bug, so the page must take it; it shows nothing for the
+    // reference. On a stored waypoint CLR keeps the REF instead (#490), and ENT on the closed field does nothing (#539)
+    it('takes CLR and ENT on the REF field of the creation page without an error (characterization)', async () => {
+        const unit = await refOrd();
+        await unit.panel.outer('R', -1);
+        expect(unit.panel.focused('R').row).toBe(1); // precondition: the REF field
+
+        await unit.panel.clr();
+        await unit.panel.ent();
+
+        expect(unit.errors).toEqual([]);
+        expect(Screen.read().rows('R')[1]).toBe('REF:  _____');
+    });
+
+    // The same keys on a database intersection keep its REF: extended by analogy from the user waypoints of the KLN 89
+    // trainer, 2026-11-26 (USR 2; CLR was not checked on INT 2), with #490 and #539
+    it('characterization: keeps the REF of a database intersection on CLR and ENT (#490, #539)', async () => {
         const unit = await intPageOf([kenzy(), mkc(), vor('RIS', 47.3, 11.0)]);
         await unit.panel.cursor('R');
         await unit.panel.cursorTo('R', 'MKC');
@@ -289,7 +304,7 @@ describe('INT page reference waypoint (3-50, 3-51)', () => {
         await unit.panel.ent();
 
         expect(unit.errors).toEqual([]);
-        expect(Screen.read().rows('R')[1]).toBe('REF:  _____');
+        expect(Screen.read().rows('R')[1]).toBe('REF:  MKC  ');
     });
 
     // 3-50, 3-51: the closest VOR is only the default. The search for it takes 8 s from the page build, and a REF entered
@@ -917,6 +932,18 @@ describe('stored user intersection, the reference after a change (#490)', () => 
         await unit.panel.clr();
 
         expect(Screen.read().rows('R')[1]).toBe('REF:  _____');
+    });
+
+    // Checked in the KLN 89 trainer, 2026-11-26: ENT on the closed REF field does nothing; the INT page itself is no
+    // waypoint for the 3-15 entry by ENT (#380)
+    it('does nothing on ENT on the closed REF field (the KLN 89 trainer, 2026-11-26, #539)', async () => {
+        const unit = await qqiWithCursorOn('MKC');
+
+        await unit.panel.ent();
+        await unit.panel.ent();
+
+        expect(Screen.read().rows('R').slice(0, 3)).toEqual([' QQI       ', 'REF:  MKC  ', 'RAD: 000.0°']);
+        expect(Screen.read().status().right).toBe('CRSR');
     });
 
     it('keeps REF, RAD and DIS on CLR without an open entry (the KLN 89 trainer, 2026-11-26, #490)', async () => {
