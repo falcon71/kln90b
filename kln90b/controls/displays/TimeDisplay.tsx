@@ -5,14 +5,18 @@ import {padInt} from "../../data/NumberFormat";
 import {TimeStamp} from "../../data/Time";
 
 /**
- * Displays a time in the format HH:MM
+ * Displays a time in the format HH:MM, or the empty text without a time
  */
 export class TimeDisplay implements UiElement {
     readonly children = NO_CHILDREN;
     public isVisible = true;
     private readonly ref: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
 
-    constructor(public time: TimeStamp | null = null) {
+    /**
+     * @param time The time shown
+     * @param emptyText Shown without a time; five characters wide
+     */
+    constructor(public time: TimeStamp | null = null, private readonly emptyText: string = "--:--") {
     }
 
     render(): VNode {
@@ -33,7 +37,7 @@ export class TimeDisplay implements UiElement {
 
     private formatTime(): string {
         if (this.time === null) {
-            return "--:--";
+            return this.emptyText;
         }
 
         return `${padInt(this.time.getHours(), 2)}:${padInt(this.time.getMinutes(), 2)}`;

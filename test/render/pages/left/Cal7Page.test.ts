@@ -129,3 +129,34 @@ describe('CAL 7 page (5-15)', () => {
         expect(Screen.read().rows('L').slice(2, 6)).toEqual(['  04 MAR 26', '        CST', 'RISE  06:22', 'SET   17:45']);
     });
 });
+
+// #543: where CAL 7 has no time to show, it shows NEVER. On the KLN 89 trainer (2026-11-26) the sunrise/sunset page (CAL 8
+// there) showed Never for both once its waypoint field was empty; the 90B is taken to show the same, in upper case
+// because the font has no small v. Polar night or midnight sun is the other case without a time (by analogy)
+describe('CAL 7 page without a time (#543)', () => {
+    it('shows NEVER for rise and set when the waypoint field is empty (KLN 89 trainer 2026-11-26, #543)', async () => {
+        const unit = await bootUnit({facilities: [airport('KAAA', 41.0, -87.0)], position: {lat: 41.0, lon: -87.0}});
+        await settle(unit);
+        await unit.panel.selectPage('L', 'CAL 7');
+
+        const rows = Screen.read().rows('L');
+        expect(unit.errors).toEqual([]);
+        expect(rows[1].trim()).toBe(''); // Precondition: no flight plan, so no destination to default to (5-15)
+        expect(rows.slice(4)).toEqual(['RISE  NEVER', 'SET   NEVER']);
+    });
+
+    // 80 S on 1 June (declination +22): the sun stays below the horizon all day
+    it('shows NEVER where the sun does not rise on that date (#543)', async () => {
+        const kaaa = airport('KAAA', 41.0, -87.0);
+        const pole = airport('SPOL', -80.0, 15.0);
+        const unit = await bootUnit({
+            facilities: [kaaa, pole], position: {lat: 41.0, lon: -87.0}, storage: savedFlightplan(0, [kaaa, pole]),
+        });
+        await settle(unit);
+        await unit.panel.selectPage('L', 'CAL 7');
+
+        const rows = Screen.read().rows('L');
+        expect(rows[1]).toBe('SPOL       '); // Precondition
+        expect(rows.slice(4)).toEqual(['RISE  NEVER', 'SET   NEVER']);
+    });
+});

@@ -62,8 +62,10 @@ export class Cal7Page extends SixLineHalfPage {
             }),
             date: new DateEditor(this.props.bus, date, this.saveDate.bind(this)),
             zone: new SelectField(TIMEZONES.map(t => t.code), zone, this.saveZone.bind(this)),
-            rise: new TimeDisplay(null),
-            set: new TimeDisplay(null),
+            //#543: without a time (no waypoint, or the sun does not rise or set there that day) the times show NEVER, as on
+            //CAL 8 of the KLN 89 trainer (2026-11-26). Upper case, since the font has no small v
+            rise: new TimeDisplay(null, "NEVER"),
+            set: new TimeDisplay(null, "NEVER"),
         });
 
         this.cursorController = new CursorController(this.children);

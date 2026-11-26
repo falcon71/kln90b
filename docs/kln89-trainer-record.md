@@ -1027,3 +1027,8 @@ the aircraft placed with SET 1 north-east of AUW)
 - Left behind: the 89 closed, FPL 0 OSH GRB with GRB active, no approach, SET 1 back at N43°50.82' W89°07.14' at 0 kt
   (heading 67°), knob pushed in. The AVsoftech trainer closed, its FPL 0 KAPA ALS DEN KAPA (the leg to ALS active, no
   Direct To); its center waypoints ANW00 and PHP01 may remain as SUP waypoints.
+
+**2026-11-26** (a check by the maintainer: what the pages show once the waypoint they hold is deleted, #487, #543)
+- CAL 8, the 89's sunrise/sunset page, held a user waypoint that was then deleted on OTH. The waypoint field became
+  empty, the date stayed, and both SUNRISE and SUNSET showed `Never` (screenshot). Taken as the 90B's CAL 7 behavior
+  for a page without a time (#543).
