@@ -2,7 +2,7 @@ import {describe, expect, it, onTestFinished, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS, settle} from '../../harness/boot';
 import {approachWorld, defaultNavdata, standardRoute} from '../../harness/fixtures';
 import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
-import {savedFlightplan, savedUserWaypoints, storedSetting} from '../../harness/storage';
+import {savedFlightplan, savedIcao, savedUserWaypoints, storedSetting} from '../../harness/storage';
 import {efbRoute} from '../../harness/platform';
 import {setTriFigures} from '../../harness/triSettings';
 import {activeIdent, fplIdents} from '../../harness/readers';
@@ -663,7 +663,6 @@ function waypointWorld() {
 }
 
 /** The setting value of a waypoint: its ICAO string (V2) */
-const savedIcao = (type: string, region: string, ident: string) => ICAO.valueToStringV2(ICAO.value(type, region, '', ident));
 const savedOf = (f: Facility) => ICAO.valueToStringV2(f.icaoStruct);
 /** The activeWaypoint setting: its ICAO string (V2, #415) */
 const activeIcao = (type: string, region: string, ident: string) => ICAO.valueToStringV2(ICAO.value(type, region, '', ident));
@@ -1403,8 +1402,10 @@ describe('the TRI waypoints over a sim restart (#192)', () => {
 // fails here. The guard sees the own keys of a page state, so every field needs an initializer (see VolatileMemory)
 describe('the page states over a power-on (#192)', () => {
     const SENTINEL = {sentinel: true};
-    // Not page state in the sense of #192: persisted on their own path, or the maps reset() clears (checked below)
-    const KEPT = new Set(['fplPage.flightplans', 'navPage.activeWaypoint', 'navPage.airspaceWarned', 'navPage.airspaceEntered']);
+    // Not page state in the sense of #192: persisted on their own path, the maps reset() clears (checked below), or the
+    // constant empty ident of a waypoint page (#487)
+    const KEPT = new Set(['fplPage.flightplans', 'navPage.activeWaypoint', 'navPage.airspaceWarned', 'navPage.airspaceEntered',
+        ...['apt', 'vor', 'ndb', 'int', 'sup'].map(type => `${type}Page.emptyIdent`)]);
 
     /**
      * The fields a power-on restores from the user settings or the scan list, so that their value is the result of the

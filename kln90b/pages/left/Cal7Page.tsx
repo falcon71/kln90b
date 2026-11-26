@@ -28,6 +28,9 @@ export class Cal7Page extends SixLineHalfPage {
 
     readonly name: string = "CAL 7";
 
+    /** The waypoint the page shows: the pilot's entry, or the destination until there is one */
+    private wpt: Facility | null;
+
     constructor(props: PageProps) {
         super(props);
 
@@ -47,11 +50,13 @@ export class Cal7Page extends SixLineHalfPage {
         }
 
 
-        let wpt = this.props.memory.calPage.cal7Wpt;
-        if (wpt === null) {
-            wpt = this.props.memory.navPage.activeWaypoint.getDestination();
-            this.props.memory.calPage.cal7Wpt = wpt;
-        }
+        //5-15 names only the first view after the power-on. The KLN 89 trainer (2026-11-26, CAL 8) showed the current
+        //destination until the pilot entered a waypoint, then kept the entry over a destination change, and an empty
+        //field once the entry was deleted (#487). A power-on forgets the entry
+        this.wpt = this.props.memory.calPage.cal7WptEntered
+            ? this.props.memory.calPage.cal7Wpt
+            : this.props.memory.navPage.activeWaypoint.getDestination();
+        const wpt = this.wpt;
 
         this.children = new UIElementChildren<Cal7PageTypes>({
             wpt: new WaypointEditor({
@@ -84,7 +89,7 @@ export class Cal7Page extends SixLineHalfPage {
     }
 
     protected redraw(): void {
-        if (this.props.memory.calPage.cal7Wpt === null) {
+        if (this.wpt === null) {
             this.children.get("rise").time = null;
             this.children.get("set").time = null;
         } else {
@@ -93,15 +98,17 @@ export class Cal7Page extends SixLineHalfPage {
             //as entered, so a zone change does not move it
             const d = this.props.memory.calPage.cal7Date!;
             const date = TimeStamp.createDate(d.getYear(), d.getMonth(), d.getDate(), timeZone);
-            const sunrise = calculateSunrise(date, this.props.memory.calPage.cal7Wpt);
-            const sunset = calculateSunset(date, this.props.memory.calPage.cal7Wpt);
+            const sunrise = calculateSunrise(date, this.wpt);
+            const sunset = calculateSunset(date, this.wpt);
             this.children.get("rise").time = sunrise?.atTimezone(timeZone) ?? null;
             this.children.get("set").time = sunset?.atTimezone(timeZone) ?? null;
         }
     }
 
     private saveWpt(wpt: Facility | null): void {
+        this.wpt = wpt;
         this.props.memory.calPage.cal7Wpt = wpt;
+        this.props.memory.calPage.cal7WptEntered = true;
         this.requiresRedraw = true;
     }
 

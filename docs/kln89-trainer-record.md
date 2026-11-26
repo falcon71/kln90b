@@ -1032,3 +1032,9 @@ the aircraft placed with SET 1 north-east of AUW)
 - CAL 8, the 89's sunrise/sunset page, held a user waypoint that was then deleted on OTH. The waypoint field became
   empty, the date stayed, and both SUNRISE and SUNSET showed `Never` (screenshot). Taken as the 90B's CAL 7 behavior
   for a page without a time (#543).
+- USR: with user waypoint `1` shown on USR, it was deleted on OTH 4; back on USR the page showed `0`. The same with `2`
+  deleted: `0` again, although `1` was still there. The page goes to its empty state, not to a neighbor (#487).
+- CAL 8 waypoint over a power-on: the first view showed the destination. After the destination was changed in FPL 0,
+  CAL 8 showed the new one. A waypoint entered on CAL 8 was kept when the destination changed again. A USR waypoint
+  entered there, then deleted, left the field empty, also after a new destination was set. A restart of the unit
+  forgot the entry, and CAL 8 showed the destination again (#487). Pilot's Guide 5-15 names only the first view.

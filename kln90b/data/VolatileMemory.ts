@@ -3,9 +3,11 @@ import {
     EventBus,
     Facility,
     FacilityClient,
+    FacilityRepositoryEvents,
     FacilityType,
     GeoCircle,
     ICAO,
+    IcaoValue,
     IntersectionFacility,
     NdbFacility,
     RunwayFacility,
@@ -43,7 +45,27 @@ export class WaypointPageState<T extends Facility> {
      */
     public lastMatch: T | null = null;
 
+    /** The ident of the page without a waypoint */
+    public readonly emptyIdent: string;
+
     constructor(public ident: string, private readonly saved: SavedWaypoint<T>) {
+        this.emptyIdent = ident;
+    }
+
+    /**
+     * #487: a waypoint removed from the repository leaves the page, which goes to its empty state, also when other
+     * waypoints of its scan list are left (KLN 89 trainer 2026-11-26, USR page). A scan does not start from it either
+     * @param icao The removed waypoint
+     */
+    public clear(icao: IcaoValue): void {
+        const shown = unpackFacility(this._facility);
+        if (shown !== null && ICAO.valueEquals(shown.icaoStruct, icao)) {
+            this.facility = null;
+            this.ident = this.emptyIdent;
+        }
+        if (this.lastMatch !== null && ICAO.valueEquals(this.lastMatch.icaoStruct, icao)) {
+            this.lastMatch = null;
+        }
     }
 
     get facility(): T | NearestWpt<T> | null {
@@ -260,6 +282,23 @@ export class TriPageState {
     }
 
     /**
+     * #487: a waypoint removed from the repository leaves the fields that hold it, which become empty (by analogy with
+     * the USR and CAL pages of the KLN 89 trainer, 2026-11-26)
+     * @param icao The removed waypoint
+     */
+    public clear(icao: IcaoValue): void {
+        if (this._tri1To !== null && ICAO.valueEquals(this._tri1To.icaoStruct, icao)) {
+            this.tri1To = null;
+        }
+        if (this._tri3From !== null && ICAO.valueEquals(this._tri3From.icaoStruct, icao)) {
+            this.tri3From = null;
+        }
+        if (this._tri3To !== null && ICAO.valueEquals(this._tri3To.icaoStruct, icao)) {
+            this.tri3To = null;
+        }
+    }
+
+    /**
      * Resolves the saved waypoints again; one that does not resolve becomes null. The settings are not written here: they
      * hold the resolved waypoints, and SavedWaypoint.restore cleared one that does not resolve
      * @param loader The facility client
@@ -288,7 +327,17 @@ export interface CalPageState {
     cal6FromTimezone: number | null,
     cal6ToTimezone: number | null,
 
+    /**
+     * The waypoint the pilot entered on CAL 7 in this power-on; null if none was entered or the entered one was deleted.
+     * Until the pilot enters one, the page shows the current destination, which is not stored here (KLN 89 trainer
+     * 2026-11-26, CAL 8: 5-15 names only the first view)
+     */
     cal7Wpt: Facility | null,
+    /**
+     * Whether the pilot entered a waypoint on CAL 7 in this power-on. The entry is kept over a change of the
+     * destination, and a deleted one leaves the field empty (#487, KLN 89 trainer 2026-11-26)
+     */
+    cal7WptEntered: boolean,
     /** The calendar date shown on CAL 7: a UTC midnight stamp used only for its year, month and day (#390) */
     cal7Date: TimeStamp | null,
     cal7Timezone: number | null,
@@ -349,6 +398,7 @@ export class VolatileMemory {
         cal6ToTimezone: null,
 
         cal7Wpt: null,
+        cal7WptEntered: false,
         cal7Timezone: null,
         cal7Date: null,
 
@@ -407,6 +457,27 @@ export class VolatileMemory {
 
         bus.getSubscriber<UserMemoryLostEvent>().on("userMemoryLost").handle(this.forgetUserMemory.bind(this));
         bus.getSubscriber<PowerEvent>().on("powerEvent").handle(this.reset.bind(this));
+        bus.getSubscriber<FacilityRepositoryEvents>().on("facility_removed").handle(this.onFacilityRemoved.bind(this));
+    }
+
+    /**
+     * #487: a waypoint removed from the repository (deleted on OTH 3, a temporary waypoint dropped at the power-on, a
+     * removal synced from another unit) leaves every page state that holds it. The pages show their empty state, as on
+     * the USR page and CAL 8 of the KLN 89 trainer (2026-11-26). Flight plans and the active waypoint need nothing: OTH 3
+     * refuses to delete a waypoint in use there
+     */
+    private onFacilityRemoved(fac: Facility): void {
+        const icao = fac.icaoStruct;
+        this.aptPage.clear(icao);
+        this.vorPage.clear(icao);
+        this.ndbPage.clear(icao);
+        this.intPage.clear(icao);
+        this.supPage.clear(icao);
+        this.triPage.clear(icao);
+        //An entered waypoint stays entered: the field stays empty until the pilot enters another (cal7WptEntered)
+        if (this.calPage.cal7Wpt !== null && ICAO.valueEquals(this.calPage.cal7Wpt.icaoStruct, icao)) {
+            this.calPage.cal7Wpt = null;
+        }
     }
 
     /**
@@ -535,6 +606,7 @@ export class VolatileMemory {
         this.calPage.cal6ToTimezone = null;
 
         this.calPage.cal7Wpt = null;
+        this.calPage.cal7WptEntered = false;
         this.calPage.cal7Date = null;
         this.calPage.cal7Timezone = null;
 

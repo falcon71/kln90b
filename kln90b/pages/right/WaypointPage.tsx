@@ -80,6 +80,11 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
     //#268: the rank the cursor is parked on (3-24), null while the cursor is elsewhere. The cursor does not survive a
     //new page, so neither does the rank
     private parkedRank: number | null = null;
+    /**
+     * #487: whether the page shows the waypoint of its memory, which a deletion can clear under it. A confirmation page
+     * and an ACT page show the waypoint they were given
+     */
+    private readonly followsMemory: boolean;
 
     protected constructor(props: PageProps) {
         super(props);
@@ -93,6 +98,7 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
                 this.ident = facility.icaoStruct.ident;
                 this.getMemory().ident = this.ident;
                 this.getScanlist().sync(facility.icaoStruct);
+                this.followsMemory = true;
             } else { //This branch occurs, when the page is shown temporarily for confirmation or in the ACT page. We do not want to set the memory location
                 this.facility = props.facility;
                 if (this.facility === null) {
@@ -100,6 +106,7 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
                 } else {
                     this.ident = props.facility.icaoStruct.ident;
                 }
+                this.followsMemory = false;
             }
             if (isActiveWaypointPageProps(props)) {
                 this.activeIdx = props.idx;
@@ -117,6 +124,7 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
             }
 
             this.activeIdx = -1;
+            this.followsMemory = true;
         }
         this.scanHandler = new ScanHandler(this.getScanlist(), this.props.facilityLoader);
     }
@@ -124,6 +132,11 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
     public abstract getScanlist(): Scanlist;
 
     tick(blink: boolean) {
+        if (this.followsMemory && this.facility !== null && this.getMemory().facility === null) {
+            //#487: the waypoint was removed (VolatileMemory.onFacilityRemoved), and the page goes to its empty state, as
+            //the USR page of the KLN 89 trainer did (2026-11-26). Each page updates its fields in changeFacility
+            this.changeFacility(this.getMemory().ident);
+        }
         super.tick(blink);
         const nearestSelector = this.children.get("nearestSelector");
         if (isNearestWpt(this.facility) && nearestSelector && (nearestSelector as NearestSelector).isFocused) {

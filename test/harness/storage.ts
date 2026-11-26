@@ -93,3 +93,8 @@ export function storedSetting(unit: HeadlessUnit, name: string): unknown {
     const raw = unit.env.storage.data.get(`persistent-setting.${unit.atcModel}.profile_1.${name}`);
     return raw === undefined || raw === '' ? undefined : JSON.parse(raw);
 }
+
+/**
+ * The ICAO (V2 string) a saved waypoint setting holds, such as `supPageWpt` or `tri1To`, for BootOptions.storage
+ */
+export const savedIcao = (type: string, region: string, ident: string) => ICAO.valueToStringV2(ICAO.value(type, region, '', ident));
