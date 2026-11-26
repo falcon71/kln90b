@@ -21,8 +21,17 @@ Short design, 2026-11-26. #543 lands first, because its empty state is the one #
     with), and no `lastMatch`; the saved waypoint is cleared too. The right page showing it at that moment follows at
     its next display tick, so D-> no longer prefills it.
   - TRI 1/2 to, TRI 3/4 from and to: null (the field is empty and the results are dashed, as for a field never filled).
-  - CAL 7 waypoint: empty, the date and zone stay, the times show `NEVER`. It stays empty on later visits until the
-    pilot enters a waypoint; the 5-15 default to the destination applies only to a field never filled in this power-on.
+  - CAL 7 waypoint: empty, the date and zone stay, the times show `NEVER`. It stays empty on later visits, also when
+    the destination changes, until the pilot enters a waypoint.
+- CAL 7 waypoint rule (KLN 89 trainer 2026-11-26, CAL 8; 5-15 says only that the first view after power-on shows the
+  destination):
+  - Until the pilot enters a waypoint on CAL 7 in this power-on, the page shows the current destination of FPL 0, and
+    follows it: a changed destination shows the next time the page is built.
+  - Once the pilot has entered one, the page keeps that entry, also when the destination changes, and also when the
+    entered waypoint is deleted (then the field is empty).
+  - A power-on forgets the entry; the page follows the destination again.
+  - The memory therefore holds the pilot's entry and whether there is one, never the destination. Only an entered
+    waypoint can be a deleted user waypoint: a destination is in FPL 0, and OTH 3 refuses to delete it.
 
 ## Non-goals
 
@@ -50,13 +59,15 @@ Short design, 2026-11-26. #543 lands first, because its empty state is the one #
 
 ## Evidence and calls
 
-- SUP, CAL: KLN 89 trainer 2026-11-26 (recorded in `docs/kln89-trainer-record.md`).
+- SUP, CAL, and the CAL 7 waypoint rule: KLN 89 trainer 2026-11-26 (recorded in `docs/kln89-trainer-record.md`).
 - APT, VOR, NDB, INT, TRI: by analogy with the trainer's USR and CAL pages (pages reset to their empty state).
-- CAL 7 staying empty on later visits, and `NEVER` at polar night or midnight sun: the builder's call, by analogy.
+- `NEVER` at polar night or midnight sun: the builder's call, by analogy.
 
 ## Tests (render stage)
 
 - #543: CAL 7 with no waypoint, and with a waypoint at a polar-night date, shows `NEVER` for both times.
 - #487: delete `HOME` on OTH 3 while it is on SUP (shown on the right, and not shown), on APT as a user airport, on TRI 1,
   on TRI 3 from, and on CAL 7: each ends in its empty state; D-> has no prefill after the SUP case; CAL 7 stays empty
-  after the page is left and turned to again.
+  after the page is left and turned to again, also with a new destination.
+- CAL 7 rule: without an entry the page shows a changed destination; with an entry it keeps it over a destination change;
+  after a power cycle it shows the destination again.

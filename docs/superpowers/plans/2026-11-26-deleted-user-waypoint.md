@@ -24,7 +24,7 @@
 1. A removal that does not come from OTH 3 (temporary-waypoint cleanup at power-on, EFB loader, sync from a second unit): the same clearing, since all publish `facility_removed`. Test: Task 2, removal through `facilityRepository.remove` directly.
 2. Other user waypoints left: the SUP page still goes to `0`, not to a neighbor (trainer). Test: Task 3, `AAA` remains.
 3. A waypoint page whose `lastMatch` is the deleted waypoint (typed ident matching nothing): the next scan must not start from a removed ICAO. Test: Task 2.
-4. CAL 7 revisited after the deletion while FPL 0 has a destination: stays empty. Test: Task 2.
+4. CAL 7 revisited after the deletion while FPL 0 gets a new destination: stays empty. Test: Task 2.
 5. A removal of a waypoint that no state holds changes nothing (no saved setting rewritten, no page cleared). Test: Task 2.
 
 ---
@@ -53,7 +53,8 @@
 
 **Files:**
 - Modify: `kln90b/data/VolatileMemory.ts` (`WaypointPageState`, `TriPageState`, `CalPageState`, constructor, `reset`)
-- Modify: `kln90b/pages/left/Cal7Page.tsx` (destination default only for a field never filled; `saveWpt` resets the flag)
+- Modify: `kln90b/pages/left/Cal7Page.tsx` (shows the destination until an entry, the entry after; `saveWpt` sets the flag)
+- Modify: `docs/kln89-trainer-record.md` (add to the 2026-11-26 block: CAL 8 followed a changed destination until a manual entry, kept the entry over a destination change, kept the field empty after the entered USR waypoint was deleted and a new destination set, and showed the destination again after a restart)
 - Test: `test/render/data/DeletedUserWaypoint.test.ts` (new)
 
 **Interfaces:**
@@ -61,14 +62,17 @@
   - `WaypointPageState.emptyIdent: string` (readonly, the `ident` passed to the constructor).
   - `WaypointPageState.clear(icao: IcaoValue): void`: the shown waypoint (unpacked from a nearest rank) equal to `icao` → `facility = null` (which saves null) and `ident = emptyIdent`; `lastMatch` equal to `icao` → `null`. Nothing written when neither matches.
   - `TriPageState.clear(icao: IcaoValue): void`: each of `tri1To`, `tri3From`, `tri3To` equal to `icao` set to null through its setter.
-  - `CalPageState.cal7WptCleared: boolean` (initial `false`, `false` again at the power-on reset next to `cal7Wpt = null`): true once a deletion emptied CAL 7; while true CAL 7 does not default to the destination (5-15 applies only to a field never filled). `Cal7Page.saveWpt` sets it false.
-  - `VolatileMemory` subscribes in its constructor to `facility_removed` on the shared bus (the repository publishes it, `KLNFacilityRepository.ts:407`) and calls the clears for `aptPage`, `vorPage`, `ndbPage`, `intPage`, `supPage`, `triPage`, and for `calPage.cal7Wpt` (null, `cal7WptCleared = true`). Compare with `ICAO.valueEquals`.
+  - CAL 7 rule (KLN 89 trainer 2026-11-26, spec "CAL 7 waypoint rule"): `CalPageState.cal7Wpt` now holds only the pilot's entry, and a new `CalPageState.cal7WptEntered: boolean` says whether there is one (initial `false`; the power-on reset sets `cal7Wpt = null` and `cal7WptEntered = false`). `Cal7Page` shows `cal7WptEntered ? cal7Wpt : activeWaypoint.getDestination()`, resolved each time the page is built and never written to memory; `Cal7Page.saveWpt` writes `cal7Wpt` and sets `cal7WptEntered = true`. The page's `redraw` computes the times from the waypoint the page shows, not from `memory.calPage.cal7Wpt`.
+  - `VolatileMemory` subscribes in its constructor to `facility_removed` on the shared bus (the repository publishes it, `KLNFacilityRepository.ts:407`) and calls the clears for `aptPage`, `vorPage`, `ndbPage`, `intPage`, `supPage`, `triPage`, and sets `calPage.cal7Wpt` to null when it is the removed waypoint (`cal7WptEntered` stays true, so the field stays empty). Compare with `ICAO.valueEquals`.
 
 - [ ] **Step 1: Write the failing tests** (boot with `savedUserWaypoints` holding a sup `HOME` and a sup `AAA`, plus the settings named below with the `savedIcao` V2 string; move the `savedIcao` helper from `VolatileMemory.test.ts` to `test/harness/storage.ts` and import it in both). Delete `HOME` on OTH 3 with cursor, outer knob to its row, CLR, ENT, as in `Oth3Page.test.ts`:
   - `clears the SUP page state holding a deleted waypoint, also with another user waypoint left (KLN 89 trainer 2026-11-26, #487)`: `supPageWpt` = HOME, right on NAV 1; after the deletion `memory.supPage.facility` is null, `memory.supPage.ident` is `'0    '`; after `vi.advanceTimersByTimeAsync(1000)` `storedSetting(unit, 'supPageWpt')` is not HOME's string.
   - `clears the APT page state holding a deleted user airport (#487)`: user apt `UAPT`, `aptPageWpt` = UAPT; `memory.aptPage.facility` null, ident `'0   '`.
   - `empties TRI 1 and TRI 3 from when their waypoint is deleted (#487)`: settings `tri1To` and `tri3From` = HOME; both null after; select `TRI 1`: the waypoint field after `P.POS-` is blank.
-  - `empties CAL 7 when its waypoint is deleted and keeps it empty on a return (KLN 89 trainer 2026-11-26, #487)`: FPL 0 KAAA→KBBB; set `memory.calPage.cal7Wpt` to the loaded HOME facility; delete; select `CAL 7`: row 1 blank, rows 4 and 5 `NEVER`, the date row unchanged from before; select `CAL 6` and `CAL 7` again: row 1 still blank (not `KBBB`).
+  - `empties CAL 7 when its entered waypoint is deleted and keeps it empty with a new destination (KLN 89 trainer 2026-11-26, #487)`: FPL 0 KAAA→KBBB→KCCC; on `CAL 7` enter `HOME` in the waypoint field with the cursor and ENT (as the existing CAL 7 tests edit fields); note the date row; delete HOME on OTH 3; select `CAL 7`: row 1 blank, rows 4 and 5 `NEVER`, the date row unchanged; delete KCCC from FPL 0 on the FPL 0 page (the destination becomes KBBB) and select `CAL 7` again: row 1 still blank.
+  - `follows a changed destination until a waypoint is entered (KLN 89 trainer 2026-11-26, #487)`: FPL 0 KAAA→KBBB→KCCC; `CAL 7` row 1 is `KCCC`; delete KCCC from FPL 0, select `CAL 7`: row 1 is `KBBB`.
+  - `keeps an entered waypoint when the destination changes (KLN 89 trainer 2026-11-26, #487)`: same plan; enter `KAAA` on CAL 7; delete KCCC from FPL 0; `CAL 7` row 1 is `KAAA`.
+  - `shows the destination again after a power cycle (KLN 89 trainer 2026-11-26, #487)`: enter `KAAA`; power cycle with the harness's power-off/on helper (as `VolatileMemory.test.ts` does, longer than the 5-minute reset); `CAL 7` row 1 is `KCCC`.
   - `forgets a deleted waypoint as the last ident match (#487)`: set `memory.supPage.lastMatch` to HOME; delete; it is null.
   - `clears the states also for a removal outside OTH 3 (#487)`: `supPageWpt` = HOME, call `unit.props.facilityRepository.remove(home)`; `memory.supPage.facility` null.
   - `leaves the states alone when another waypoint is removed (#487)`: `supPageWpt` = HOME, `tri1To` = HOME; delete `AAA`; both still HOME, and `vi.spyOn` on the `supPageWpt` setting's `set` shows no call.
