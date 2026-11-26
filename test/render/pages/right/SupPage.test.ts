@@ -59,8 +59,8 @@ async function supPage(o: { magvar?: number, vorVariation?: number, extra?: Retu
 }
 
 /** The SUP page with the cursor on and the unknown ident QQ entered: the CREATE NEW WPT AT: prompt (5-18, 5-19) */
-async function createNewQq(o: { magvar?: number, vorVariation?: number } = {}): Promise<HeadlessUnit> {
-    const unit = await bootUnit({facilities: [abc(o.vorVariation ?? 0)], position: POSITION, magvar: o.magvar ?? 0});
+async function createNewQq(o: { magvar?: number, vorVariation?: number, extra?: ReturnType<typeof vor>[] } = {}): Promise<HeadlessUnit> {
+    const unit = await bootUnit({facilities: [abc(o.vorVariation ?? 0), ...(o.extra ?? [])], position: POSITION, magvar: o.magvar ?? 0});
     await unit.panel.selectPage('R', 'SUP  ');
     await unit.panel.cursor('R');
     await unit.panel.enterIdent('R', 'QQ');
@@ -68,7 +68,7 @@ async function createNewQq(o: { magvar?: number, vorVariation?: number } = {}): 
 }
 
 /** QQ is entered, USER POS? chosen and the reference waypoint ABC approved on its waypoint page (5-19 steps 3 to 8) */
-async function qqWithApprovedRefAbc(o: { magvar?: number, vorVariation?: number } = {}): Promise<HeadlessUnit> {
+async function qqWithApprovedRefAbc(o: { magvar?: number, vorVariation?: number, extra?: ReturnType<typeof vor>[] } = {}): Promise<HeadlessUnit> {
     const unit = await createNewQq(o);
     await unit.panel.cursorTo('R', 'USER POS?');
     await unit.panel.ent();
@@ -452,29 +452,8 @@ describe('SUP page', () => {
         expect(rightRows().slice(1, 3)).toEqual(['REF:  XYN  ', 'RAD: 165.0°']);
     });
 
-    // #280: the page keeps the magnetic radial it shows and converts it with the reference in use when it moves the
-    // waypoint, so a radial typed before the REF lands as one typed after it (the sibling is the REF-first test above)
-    it('characterization: converts a radial typed before the REF with that REF\'s variation (#280)', async () => {
-        const unit = await createNewQq({magvar: 4, vorVariation: 10});
-        await unit.panel.cursorTo('R', 'USER POS?');
-        await unit.panel.ent();
-        await unit.panel.outer('R', -2); // RAD
-        await unit.panel.type('R', '3500');
-        await unit.panel.ent();
-        await unit.panel.cursorTo('R', '_____'); // REF
-        await unit.panel.enterIdent('R', 'ABC');
-        await unit.panel.ent();
-        await unit.panel.ent();
-        await unit.panel.cursorTo('R', '___._'); // DIS
-        await unit.panel.type('R', '1000');
-        await unit.panel.ent();
-
-        expect(rightRows().slice(4)).toEqual(["N 48°39.82'", "E 10°30.00'"]);
-    });
-
-    // #488: a reference entered last, after the radial and the distance, creates the waypoint as the reference entered
-    // first does (sibling: the creation test at the top). 120.0 NM on the radial 090 from ABC as there
-    it('creates the waypoint from a REF entered after the radial and distance (5-19, #488)', async () => {
+    /** QQ with USER POS?, the radial 090.0 and the distance 120.0 entered, then the REF ABC entered and approved */
+    async function qqRadDisThenRefAbc(): Promise<HeadlessUnit> {
         const unit = await createNewQq();
         await unit.panel.cursorTo('R', 'USER POS?');
         await unit.panel.ent();
@@ -489,15 +468,54 @@ describe('SUP page', () => {
         await unit.panel.enterIdent('R', 'ABC');
         await unit.panel.ent();
         await unit.panel.ent();
+        return unit;
+    }
+
+    // #540, checked in the KLN 89 trainer, 2026-11-26 (high): on the creation page the approval of a REF blanks RAD and
+    // DIS and puts the cursor on RAD, whatever was entered before; no waypoint is created yet
+    it('blanks RAD and DIS when a REF is approved after them (the KLN 89 trainer, 2026-11-26, #540)', async () => {
+        const unit = await qqRadDisThenRefAbc();
+
+        expect(rightRows().slice(1, 4)).toEqual(['REF:  ABC  ', 'RAD: ___._°', 'DIS:___._nm']);
+        expect(unit.panel.focused('R')).toEqual({row: 2, col: 17, text: '___._'});
+        expect(userWaypoint(unit, 'QQ')).toBeUndefined();
+    });
+
+    // #540: the ENT that fills the last of REF, RAD and DIS creates the waypoint (the KLN 89 trainer, 2026-11-26), here
+    // RAD and DIS entered again after the REF: 120.0 NM on the radial 090 from ABC, as in the creation test at the top
+    it('creates the waypoint once RAD and DIS are entered again after the REF (5-19, the KLN 89 trainer, 2026-11-26, #540)', async () => {
+        const unit = await qqRadDisThenRefAbc();
+        await unit.panel.type('R', '0900');
+        await unit.panel.ent();
+        await unit.panel.type('R', '1200');
+        await unit.panel.ent();
         await vi.advanceTimersByTimeAsync(REF_DELAY_MS); // the page must not calculate the nearest VOR over them
 
         expect(rightRows().slice(4)).toEqual(["N 46°57.76'", "E 13°25.56'"]);
         expect(rightRows()[1]).toBe('REF:  ABC  ');
-        expect(Screen.read().status().right).toBe('SUP');
         const qq = userWaypoint(unit, 'QQ')!;
         const expected = pointFrom({lat: 47.0, lon: 10.5}, 90, 120);
         expect(qq.lat).toBeCloseTo(expected.lat, 6);
         expect(qq.lon).toBeCloseTo(expected.lon, 6);
+    });
+
+    // #540, the KLN 89 trainer, 2026-11-26: a second REF blanks a RAD entered after the first, so DIS alone creates
+    // nothing
+    it('blanks RAD when a second REF is approved (the KLN 89 trainer, 2026-11-26, #540)', async () => {
+        const unit = await qqWithApprovedRefAbc({extra: [vor('XYZ', 47.5, 10.5)]});
+        await unit.panel.type('R', '0900');
+        await unit.panel.ent();
+        await unit.panel.outer('R', -2); // REF
+        await unit.panel.enterIdent('R', 'XYZ');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        expect(rightRows()[2]).toBe('RAD: ___._°');
+
+        await unit.panel.outer('R', 1); // DIS
+        await unit.panel.type('R', '1200');
+        await unit.panel.ent();
+
+        expect(userWaypoint(unit, 'QQ')).toBeUndefined();
     });
 
     // The distance is followed by nm in the small glyphs (lowercase in the font, as NAV 2 writes it): figures 3-155 to

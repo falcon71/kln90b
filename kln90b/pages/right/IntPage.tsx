@@ -216,9 +216,12 @@ export class IntPage extends WaypointPage<IntersectionFacility | RunwayFacility>
         if (ref !== null && facility) {
             //3-51 The page shows radial and distance from the entered reference
             this.calculateRadialAndDistance(ref, facility);
-        } else if (ref !== null && this.rad !== null && this.dis !== null) {
-            //5-19 A new waypoint is created once reference, radial and distance are all entered, in any order (#488)
-            this.createIfReady();
+        } else if (ref !== null) {
+            //#540, as on the SUP page (the KLN 89 trainer, 2026-11-26, on USR; the 89 has no user INT): on the creation
+            //page an approved reference blanks the radial and the distance; the ENT that fills the last of the three
+            //creates the waypoint (setRad, setDist, 5-19)
+            this.rad = null;
+            this.dis = null;
         }
         this.requiresRedraw = true;
     }

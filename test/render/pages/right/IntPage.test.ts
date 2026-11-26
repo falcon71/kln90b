@@ -493,9 +493,10 @@ describe('user intersection (5-18, 5-19)', () => {
         expect(w[4]).toBeCloseTo(p.lon, 6);
     });
 
-    // #488: the order of the entries does not matter. A reference entered last, after the radial and the distance,
-    // creates the waypoint as the reference entered first does (sibling: the test above)
-    it('computes the position from a REF entered after RAD and DIS (5-19, #488)', async () => {
+    // #540, extended by analogy from the SUP page (the KLN 89 trainer, 2026-11-26, on its USR R/D page; the 89 has no
+    // user intersections): a REF approved after the radial and the distance blanks both and creates nothing; the ENT
+    // that fills the last of the three creates the waypoint, here RAD and DIS entered again (sibling: the test above)
+    it('characterization: blanks RAD and DIS on a REF approved after them and creates the waypoint once they are entered again (5-19, #540)', async () => {
         const unit = await userPos();
         await unit.panel.outer('R', -2); // RAD
         await unit.panel.type('R', '0900');
@@ -508,6 +509,14 @@ describe('user intersection (5-18, 5-19)', () => {
         await unit.panel.enterIdent('R', 'ORD');
         await unit.panel.ent(); // the waypoint page of ORD
         await unit.panel.ent(); // approved
+        expect(Screen.read().rows('R').slice(1, 4)).toEqual(['REF:  ORD  ', 'RAD: ___._°', 'DIS:___._nm']);
+        expect(unit.panel.focused('R')).toEqual({row: 2, col: 17, text: '___._'});
+        expect(userTuples(unit)).toEqual([]);
+
+        await unit.panel.type('R', '0900');
+        await unit.panel.ent();
+        await unit.panel.type('R', '0481');
+        await unit.panel.ent();
 
         const p = pointFrom({lat: 47.0, lon: 11.0}, 90, 48.1);
         expect(Screen.read().rows('R').slice(4)).toEqual(["N 46°59.64'", "E 12°10.40'"]);
