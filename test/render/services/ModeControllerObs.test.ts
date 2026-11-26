@@ -589,3 +589,104 @@ describe('the external GPS CRS switch without an active waypoint (characterizati
         expect(Screen.read().status().mode).toMatch(/^enr:000/);
     });
 });
+
+// OBS mode without an active waypoint (the external switch, 3-7) and then a leg in FPL 0: the TO waypoint of the leg
+// nearest the aircraft becomes active, in OBS mode, with the course set to the leg's course at that waypoint, so the
+// deviation is the leg's; the old course is dropped (checked in the KLN 89 trainer, 2026-11-25, three runs, #537). 5-34
+// item 2: the OBS course is defined by the active waypoint and the selected course. Where the unit reads an indicator it
+// cannot drive, its course is the input (5-37, #435) and is laid through the new waypoint. The world of Nav1Page.test.ts:
+// KAAA 200 NM west of KDDD on the 270 great circle, the leg's course at KDDD 090; the aircraft 2 NM north of the leg,
+// 65 NM west of KDDD
+describe('the external GPS CRS switch without an active waypoint when FPL 0 gets a leg (checked in the KLN 89 trainer, 2026-11-25, #537)', () => {
+    const KDDD = airport('KDDD', 47.0, 9.0);
+    const KAAA = airport('KAAA', pointFrom(KDDD, 270, 200).lat, pointFrom(KDDD, 270, 200).lon);
+    const position = pointFrom(pointFrom(KDDD, 270, 65), 0, 2);
+    const SWITCH_NO_OBS = panelXml({...LEG_OBS_SWITCH, ...NO_OBS});
+    const SWITCH_READ_INDICATOR = panelXml({...LEG_OBS_SWITCH, 'Input.ObsSource': 1, 'Output.ObsTarget': 0});
+
+    /** Boots without a plan, switches to OBS, checks there is no active waypoint, sets `course` on the unit or the indicator */
+    async function obsWithoutWaypoint(xml: string, course: number, onIndicator = false): Promise<HeadlessUnit> {
+        const unit = await bootUnit({facilities: [KAAA, KDDD], position, panelXml: xml});
+        await settle(unit);
+        if (onIndicator) unit.env.sim.set('Nav OBS:1', 'degrees', course);
+        unit.env.sim.set('GPS OBS ACTIVE', 'bool', true);
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveWpt()).toBeNull(); // Preconditions
+        expect(unit.props.memory.navPage.navmode).toBe(NavMode.ENR_OBS);
+        if (!onIndicator) unit.props.modeController.setObsOnUnit(course);
+        await vi.advanceTimersByTimeAsync(6000); // NO ACTV WPT (C-1) holds the status line for 5 s
+        return unit;
+    }
+
+    /** KDDD active in OBS mode on the leg's course 090, the deviation the leg's, NAV 1 without a from waypoint */
+    async function expectLegCourse(unit: HeadlessUnit) {
+        await unit.panel.selectPage('L', 'NAV 1');
+        await vi.advanceTimersByTimeAsync(2000);
+        const nav = unit.props.memory.navPage;
+        expect(nav.navmode).toBe(NavMode.ENR_OBS);
+        expect(activeIdent(unit)).toBe('KDDD');
+        expect(Math.abs(unit.props.modeController.getObsMag() - 90)).toBeLessThan(0.2);
+        expect(Math.abs(nav.xtkToActive!)).toBeCloseTo(2, 1);
+        const screen = Screen.read();
+        expect(screen.status().mode).toMatch(/^enr:090/);
+        expect(screen.rows('L')[0].slice(0, 5)).toBe('     ');
+    }
+
+    it('sets the leg\'s course at the waypoint when FPL 0 gets two waypoints (#537)', async () => {
+        const unit = await obsWithoutWaypoint(SWITCH_NO_OBS, 0);
+
+        await unit.panel.appendToFpl0(['KAAA', 'KDDD']);
+
+        await expectLegCourse(unit);
+    });
+
+    // 3-7: with the switch in OBS at the power-on the unit starts in OBS mode
+    it('sets the leg\'s course at a power-on with the switch in OBS and FPL 0 stored (3-7, #537)', async () => {
+        const unit = await bootUnit({
+            facilities: [KAAA, KDDD], position, panelXml: SWITCH_NO_OBS,
+            simVars: [{name: 'GPS OBS ACTIVE', unit: 'bool', value: true}], storage: savedFlightplan(0, [KAAA, KDDD]),
+        });
+        await settle(unit);
+
+        await expectLegCourse(unit);
+    });
+
+    it('lays the course of an indicator the unit reads through the new active waypoint (5-37, #435, #537)', async () => {
+        const unit = await obsWithoutWaypoint(SWITCH_READ_INDICATOR, 70, true);
+        const nav = unit.props.memory.navPage;
+        const expected = crossTrackNm(position, KDDD, 70);
+        expect(Math.abs(expected)).toBeGreaterThan(10); // So the leg's deviation of 2 NM cannot match
+        // What each calculation tick left behind, sampled as the next one starts: the next tick reads the indicator again
+        // and would hide a wrong course laid at the activation for one second
+        const left: { course: number, xtk: number | null }[] = [];
+        const sensors = unit.props.sensors;
+        const tick = sensors.tick.bind(sensors);
+        vi.spyOn(sensors, 'tick').mockImplementation(() => {
+            if (activeIdent(unit) === 'KDDD') left.push({course: unit.props.modeController.getObsMag(), xtk: nav.xtkToActive});
+            tick();
+        });
+
+        await unit.panel.appendToFpl0(['KAAA', 'KDDD']);
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(left.length).toBeGreaterThan(0); // Precondition: sampled after the activation
+        for (const s of left) {
+            expect(s.course).toBe(70);
+            expect(Math.abs(Math.abs(s.xtk!) - Math.abs(expected))).toBeLessThan(0.1);
+        }
+        expect(nav.navmode).toBe(NavMode.ENR_OBS);
+        expect(activeIdent(unit)).toBe('KDDD');
+        expect(unit.props.modeController.getObsMag()).toBe(70);
+        expect(Math.abs(Math.abs(nav.xtkToActive!) - Math.abs(expected))).toBeLessThan(0.1);
+    });
+
+    it('activates nothing and keeps the course while FPL 0 has one waypoint (#537)', async () => {
+        const unit = await obsWithoutWaypoint(SWITCH_NO_OBS, 70);
+
+        await unit.panel.appendToFpl0(['KDDD']);
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveWpt()).toBeNull();
+        expect(unit.props.modeController.getObsMag()).toBe(70);
+    });
+});

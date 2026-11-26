@@ -377,6 +377,12 @@ export class NavCalculator implements CalcTickable {
 
         if (toLeg === null) {
             toLeg = activeWaypoint.activateFpl0();
+            if (toLeg !== null && this.modeController.isObsModeActive()) {
+                //#537: OBS mode without an active waypoint, or after a power-on that dropped the Direct To (#422), and FPL 0
+                //has a leg: its TO waypoint is active in OBS mode with the course of the leg at it (checked in the KLN 89
+                //trainer, 2026-11-25; 5-34 item 2). Laying the course makes a new from leg, which is read below
+                this.modeController.layObsCourseOnActiveLeg();
+            }
         }
 
         if (toLeg === null) {

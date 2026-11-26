@@ -360,8 +360,6 @@ export class ModeController implements CalcTickable {
     }
 
     private forceSwitchToEnrObsMode() {
-        const active = this.navState.activeWaypoint.getActiveWpt();
-
         this.navState.activeWaypoint.clearTurnStack();
 
         if (this.navState.navmode === NavMode.APR_LEG) {
@@ -372,6 +370,17 @@ export class ModeController implements CalcTickable {
             this.navState.navmode = this.navState.navmode === NavMode.ARM_LEG ? NavMode.ARM_OBS : NavMode.ENR_OBS;
         }
 
+        this.layObsCourseOnActiveLeg();
+    }
+
+    /**
+     * Chooses the OBS course for the active leg and lays it through the active waypoint: on entering OBS mode, and when
+     * OBS mode without an active waypoint gets a leg of FPL 0 (#537: checked in the KLN 89 trainer, 2026-11-25, the course
+     * became the leg's course at the waypoint, so the deviation is the leg's). The indicator's course where the unit reads
+     * one it cannot drive (5-37, #435), otherwise the course of the path at the active waypoint
+     */
+    public layObsCourseOnActiveLeg(): void {
+        const active = this.navState.activeWaypoint.getActiveWpt();
         const obsIndicator = this.sensors.in.obsMag;
         if (obsIndicator !== null && this.isObsReadFromIndicator()) {
             this.setObs(obsIndicator, true);
