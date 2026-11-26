@@ -978,3 +978,26 @@ GRB; test waypoints ZQA and ZQB made with `User Pos R/D?`, ZQC with `User Pos L/
   edited); on return the page shows its VOR again.
 - Left behind: the 89 running on OTH 4, the knob pushed in (it had been left pulled out), FPL 0 unchanged with GRB
   active, the earlier message still pending; ZQA, ZQB and ZQC deleted.
+
+**2026-11-26** (a second agent check after the review of the #490 fix: the order of Ref, Rad and Dis on the R/D creation
+page, against the #488 fix; a DME arc; the approval page of a user waypoint. The only message pending was the lasting
+`Inside SUA`, read before and after, so no step raised a message)
+- On the R/D creation page the approval of a Ref (ENT on it, ENT on its waypoint page) blanks Rad and Dis and puts the
+  cursor on Rad, whatever was entered before. Rad and Dis never blank each other. The waypoint is created by the ENT
+  that fills the last of the three, in any order; the cursor then turns off and USR 2 shows the entered values. Seen
+  for Rad, Dis, Ref (three times over both checks: after the Ref, Rad and Dis had to be entered again, which then
+  created the waypoint), for Rad, Ref, Dis (the Dis after the Ref was kept, and the Rad entered again created it), for
+  Dis, Ref, Rad, and for Ref, Rad, a second Ref (which blanked Rad); Ref, Rad, Dis created the waypoint every time
+  (high). This contradicts the #488 fix, where a Ref entered last creates the waypoint.
+- The demo database's VOR/D 12 at KAUW has a DME arc from D104U to CF12, a single leg with no arc waypoints of its own.
+  On ACT 2 its terminal fixes showed AUW with the arc radial and the DME distance (`AUW 104.0° 21.0nm` at D104U), and
+  the database intersection D271G on INT 2 `AUW 271.0° 7.0nm`. AUW is also the nearest VOR at every one of these fixes
+  (STE is about 21.6 NM from D104U by hand), so the check cannot tell the arc VOR from the nearest VOR (inconclusive).
+  The FPL 0 distance over the arc leg was about the chord, not the arc (inferred).
+- The approval page of a user waypoint made by R/D (Ref BAE), reached by typing its ident on D->, is USR 1 with the
+  flashing ident; the inner knob turns to USR 2 during the approval, which showed the nearest VOR (`OSH 167.3° 8.7nm`),
+  not BAE. After a latitude change the approval showed the new position and the new nearest VOR (twice,
+  medium-high). D-> from the waypoint's own USR 2 page right after the creation made the Direct To at once, without
+  an approval page.
+- Left behind: the 89 running on OTH 4, knob pushed in, FPL 0 OSH GRB in Leg mode with GRB active, no approach, no
+  Direct To; test waypoints ZA to ZE deleted.
