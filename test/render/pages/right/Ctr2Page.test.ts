@@ -1,9 +1,11 @@
 import {describe, expect, it, vi} from 'vitest';
+import {ICAO} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {centerWorld} from '../../../harness/fixtures';
 import {intersection, vor} from '../../../harness/navdata/builders';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
+import {KLNFacilityRepository} from '../../../../kln90b/data/navdata/KLNFacilityRepository';
 
 /**
  * The world of centerWorld(): three Centers stacked along 100 W (FW, ABQ and DEN in FIRMAP, Appendix D) with their
@@ -138,6 +140,23 @@ describe('CTR 2 page (5-25, 5-26)', () => {
 
         expect(first).toEqual([' BGD00  new', 'FW -ABQ CTR', 'BGD    180°', '     30.1nm', 'N 42°45.00\'', 'W100°00.00\'']);
         expect(right()).toEqual([' GCK00  new', 'ABQ-DEN CTR', 'GCK    180°', '     30.1nm', 'N 47°45.00\'', 'W100°00.00\'']);
+    });
+
+    // #541: the AVsoftech KLN 90B trainer (unreliable), 2026-11-26: after a Center waypoint was moved on its SUP page,
+    // CTR 2 kept all of its old values. The guide (5-25..5-27) does not cover it. The move is what
+    // SupPage.setLatitude does: KLNFacilityRepository.update with a new latitude
+    it('shows the position of the computation after the waypoint is moved (#541)', async () => {
+        const unit = await computed();
+        const repo = KLNFacilityRepository.getRepository(unit.props.bus);
+        const bgd00 = repo.get(ICAO.value('U', 'XY', '', 'BGD00'))!;
+        expect(bgd00).toBeDefined(); // precondition: CTR 1 stored the waypoint
+        repo.update(bgd00, fac => {
+            fac.lat = 42.85;
+            fac.lon = -100.2;
+        });
+        await unit.panel.inner('R', 1);
+
+        expect(right()).toEqual([' BGD00  new', 'FW -ABQ CTR', 'BGD    180°', '     30.1nm', 'N 42°45.00\'', 'W100°00.00\'']);
     });
 
     // 5-44: within the coverage area the unit shows magnetic angles. A variation of 10 degrees east everywhere, at the

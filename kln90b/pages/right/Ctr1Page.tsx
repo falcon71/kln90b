@@ -41,6 +41,12 @@ export interface CenterWaypoint {
     isNew: boolean,
     /** #362: the variation of the reference VOR, east positive; null when the waypoint has no reference yet */
     refMagvar: number | null,
+    /**
+     * #541: the position as CTR 1 computed it. CTR 2 shows the computation as made, also after the waypoint is moved on
+     * its SUP page (the AVsoftech KLN 90B trainer, 2026-11-26)
+     */
+    lat: number,
+    lon: number,
 }
 
 /**
@@ -290,6 +296,8 @@ export class Ctr1Page extends SixLineHalfPage {
                     airspaceFrom: intersection.airspaceFrom,
                     airspaceTo: intersection.airspaceTo,
                     wpt: leg.wpt as UserFacility,
+                    lat: leg.wpt.lat,
+                    lon: leg.wpt.lon,
                 }
             }
         }
@@ -339,6 +347,8 @@ export class Ctr1Page extends SixLineHalfPage {
             airspaceFrom: intersection.airspaceFrom,
             airspaceTo: intersection.airspaceTo,
             wpt: facility,
+            lat: intersection.intersection.lat,
+            lon: intersection.intersection.lon,
         };
     }
 

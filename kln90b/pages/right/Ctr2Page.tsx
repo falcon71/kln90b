@@ -112,8 +112,8 @@ export class Ctr2Page extends SixLineHalfPage {
         this.children.get("vor").text = wpt.wpt.reference1IcaoStruct!.ident.padEnd(5, " ");
         this.children.get("bearing").bearing = this.props.magvar.trueToMag(wpt.wpt.reference1Radial!, wpt.refMagvar ?? undefined); //#362
         this.children.get("dist").distance = wpt.wpt.reference1Distance!;
-        this.children.get("lat").latitude = wpt.wpt.lat;
-        this.children.get("lon").longitude = wpt.wpt.lon;
+        this.children.get("lat").latitude = wpt.lat; //#541: the position of the computation
+        this.children.get("lon").longitude = wpt.lon;
     }
 
     private getAirspaceName(airspace: LodBoundary): string {
