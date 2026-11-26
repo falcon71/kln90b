@@ -379,3 +379,59 @@ describe('NAV 1 deviation bar', () => {
         expect(Screen.read().rows('L')[1]).toBe('ηηηηηΥΑηηηη');
     });
 });
+
+// Figures 5-113, 5-115 and 5-119: NAV 1 in OBS mode shows only the arrow and the active waypoint. The KLN 89 trainer
+// showed the same on 2026-11-25, also after a Direct To in OBS mode, and after OBS back to LEG on the TO side it showed
+// `→ GRB` with nothing before the arrow (3 times): 5-36 item 3 keeps the Direct To behavior then, but not the Direct To
+// symbol (#495). The first row is read across the whole screen, because NAV 1 on both sides is Super NAV 1 (3-32)
+describe('NAV 1 in OBS mode and after OBS back to LEG (figures 5-113, 5-115, 5-119; checked in the KLN 89 trainer, 2026-11-25, #495)', () => {
+    /** What stands before the arrow and after it in the first row */
+    const leg = () => {
+        const [before, after] = Screen.read().row(0).split('›');
+        return {before: before.trim(), after: after.trim().split(' ')[0]};
+    };
+
+    async function onLegInObs(): Promise<HeadlessUnit> {
+        const unit = await onLeg(30, 120, 0, panelXml(NO_OBS));
+        await unit.panel.obsMode();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(unit.props.memory.navPage.navmode).toBe(NavMode.ENR_OBS); // Precondition
+        return unit;
+    }
+
+    async function showNav1(unit: HeadlessUnit) {
+        await unit.panel.selectPage('L', 'NAV 1');
+        await vi.advanceTimersByTimeAsync(2000);
+    }
+
+    it('shows only the arrow and KDDD in OBS mode on a plan leg (#495)', async () => {
+        const unit = await onLegInObs();
+
+        await showNav1(unit);
+
+        expect(leg()).toEqual({before: '', after: 'KDDD'});
+    });
+
+    it('shows only the arrow and KDDD after a Direct To in OBS mode (#495)', async () => {
+        const unit = await onLegInObs();
+        await unit.panel.directTo('KDDD');
+
+        await showNav1(unit);
+
+        expect(leg()).toEqual({before: '', after: 'KDDD'});
+    });
+
+    it('shows only the arrow and KDDD after OBS back to LEG on the TO side (5-36, #495)', async () => {
+        const unit = await onLegInObs();
+        await unit.panel.selectPage('L', 'MOD 1');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(2000);
+        const nav = unit.props.memory.navPage;
+        expect(nav.navmode).toBe(NavMode.ENR_LEG); // Preconditions: Leg mode, a Direct To by 5-36 item 3
+        expect(nav.activeWaypoint.isDctNavigation()).toBe(true);
+
+        await showNav1(unit);
+
+        expect(leg()).toEqual({before: '', after: 'KDDD'});
+    });
+});

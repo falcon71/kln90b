@@ -132,7 +132,9 @@ export class ModeController implements CalcTickable {
                 this.navState.activeWaypoint.activateFpl0();
             } else {
                 const fromCoords: LatLonInterface = this.navState.activeWaypoint.getFromWpt()!;
-                const from = UserFacilityUtils.createFromLatLon(ICAO.value("U", "XX", "", "d"), fromCoords.lat, fromCoords.lon, true);
+                //5-36 item 3: the Direct To behavior applies, but NAV 1 shows no Direct To symbol before the arrow, only
+                //the arrow and the active waypoint (checked in the KLN 89 trainer, 2026-11-25, 3 times, #495)
+                const from = UserFacilityUtils.createFromLatLon(ICAO.value("U", "XX", "", ""), fromCoords.lat, fromCoords.lon, true);
                 const activeIdx = this.navState.activeWaypoint.getActiveFplIdx();
                 if (activeIdx >= 0) {
                     const fafIdx = this.getFafCopyIdx(activeIdx);
