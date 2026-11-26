@@ -349,7 +349,7 @@ export class WaypointEditor extends Editor<Facility | null> {
 
     public keyboard(key: string): boolean {
         if (this.refusesKey(key)) {
-            return false; //Editor.keyboard would open the edit first
+            return false; //before the creation page and the approval are cancelled below
         }
         this.cancelCreation(); //#262 the ident is changed: its creation page goes
         if (this.isAwaitingConfirmation) { //3-28 Note: If an incorrect identifier has been entered, you may immediately start using the left inner knob to re-enter the correct identifier

@@ -252,9 +252,22 @@ export abstract class Editor<T> implements Field {
         this.editorFields[this.cursorIndex].decrementChar();
     }
 
+    /**
+     * #485: a key that opens the edit goes to the first cell. The cell is asked before the edit opens, so that a refused
+     * key changes nothing and the field keeps its value, as on the waypoint pages (WaypointEditor.refusesKey). A cell
+     * changes its value only when it takes the key
+     */
     public keyboard(key: string): boolean {
         if (!this.isEntered) {
+            const first = this.editorFields[0];
+            if (!first.keyboard(key)) {
+                return false;
+            }
+            const typed = first.value;
             this.setEntered(true);
+            first.value = typed;
+            this.onCharChanged();
+            return true;
         }
 
         const field = this.editorFields[this.cursorIndex];

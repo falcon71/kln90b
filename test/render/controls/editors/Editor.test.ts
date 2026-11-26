@@ -365,6 +365,24 @@ describe('editor keyboard entry (characterization, sim-only feature, #25)', () =
         expect(latRow()).toBe("N 8_°__.__'");
     });
 
+    // #485: a refused key changes nothing, as on the waypoint pages (WaypointEditor.refusesKey, #374). A key the first
+    // cell does not take leaves a closed field closed, with its value shown, instead of opening a blank edit
+    it('leaves a closed field closed and its value shown on a key the first cell refuses (#485)', async () => {
+        const unit = await onSet1Latitude();
+
+        await unit.panel.type('L', '4'); // the hemisphere takes N or S only
+
+        expect(unit.errors).toEqual([]);
+        expect(latRow()).toBe("N 47°30.00'");
+        expect(await entPromptShown()).toBe(false);
+
+        await unit.panel.type('L', 'S'); // an accepted key still opens the edit and lands in the first cell
+
+        expect(unit.errors).toEqual([]);
+        expect(latRow()).toBe("S __°__.__'");
+        expect(await entPromptShown()).toBe(true);
+    });
+
     // After the last cell the automatic advance (KeyboardService: outerRight after every accepted key) stays on the
     // last cell (the cursor stops there, #306), so the next key overwrites the hundredths and not the hemisphere
     it('keeps the cursor on the last cell after the last key, so the next key overwrites it', async () => {
