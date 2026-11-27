@@ -2,7 +2,7 @@ import {AirportFacility, FacilityFrequency, FacilityFrequencyType, FSComponent, 
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
-import {padFixed} from "../../data/NumberFormat";
+import {formatFrequency, isAfis} from "../../data/navdata/Frequencies";
 import {AirportSelector} from "../../controls/selects/AirportSelector";
 import {unpackFacility, WaypointPage} from "./WaypointPage";
 import {WaypointPageState} from "../../data/VolatileMemory";
@@ -148,22 +148,12 @@ export class Apt4Page extends WaypointPage<AirportFacility> {
     private buildFreqList() {
         const facility = unpackFacility(this.facility);
         if (facility) {
-            this.freqs = facility.frequencies.filter(f => f.type != 0).map(f => `${this.freqTypeString(f)} ${this.freqString(f.freqMHz)}`);
+            this.freqs = facility.frequencies.filter(f => f.type != 0).map(f => `${this.freqTypeString(f)} ${formatFrequency(f.freqMHz)}`);
             this.numPages = Math.max(Math.ceil(this.freqs.length / 5), 1);
         } else {
             this.freqs = [];
             this.numPages = 1;
         }
-    }
-
-    /**
-     * 3-45: HF frequencies (2000 to 30000 kHz) are shown in kHz without a decimal point, VHF frequencies in MHz
-     */
-    private freqString(freqMHz: number): string {
-        if (freqMHz <= 30) {
-            return String(Math.round(freqMHz * 1000));
-        }
-        return padFixed(freqMHz, 3, 2);
     }
 
     /**
@@ -180,7 +170,7 @@ export class Apt4Page extends WaypointPage<AirportFacility> {
             case FacilityFrequencyType.Multicom:
                 return "MCOM";
             case FacilityFrequencyType.Unicom:
-                return freq.name.endsWith("INFORMATION") ? "AFIS" : "UNIC";
+                return isAfis(freq) ? "AFIS" : "UNIC";
             case FacilityFrequencyType.CTAF:
                 return "CTAF";
             case FacilityFrequencyType.Ground:
