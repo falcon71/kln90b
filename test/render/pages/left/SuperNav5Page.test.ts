@@ -557,6 +557,64 @@ describe('Super NAV 5 page', () => {
     });
 });
 
+// 3-37, 3-38 (#499): the active waypoint outside FPL 0 (a Direct To or the OBS waypoint) is the star ("%" in the map font)
+// with its identifier, like every waypoint on the map. It is drawn once: a nearest VOR, NDB or airport that is the active
+// waypoint gives way to the star (the maintainer's ruling on #499)
+describe('Super NAV 5 active waypoint outside FPL 0 (3-37, #499)', () => {
+    /** The symbols and labels drawn at the point named id, in the order drawn */
+    const of = (drawn: string[], id: string) => drawn.filter(d => (d.startsWith('icon ') || d.startsWith('label ')) && d.endsWith(` ${id}`));
+
+    /** The world of superNav5OnRoute with every layer on, a Direct To ident taken before Super NAV 5 is shown */
+    async function directTo(ident: string) {
+        const w = world();
+        const map = recordMap({KAAA: w.kaaa, ABC: w.abc, KBBB: w.kbbb, LOW: w.low, HIG: w.hig, AB: w.ab, KAAB: w.kaab});
+        const unit = await bootOnStandardRoute({facilities: [w.low, w.hig, w.ab, w.kaab], storage: ALL_LAYERS});
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+        await unit.panel.directTo(ident, {waitMs: 2000});
+        expect(activeIdent(unit)).toBe(ident); // Precondition
+        return {unit, map};
+    }
+
+    it('labels a Direct To airport outside FPL 0 once, as the star (3-37, #499)', async () => {
+        const {unit, map} = await directTo('KAAB');
+        await showSuperNav5(unit);
+
+        expect(of(map.drawn, 'KAAB')).toEqual(['icon % KAAB', 'label KAAB KAAB']);
+    });
+
+    it('labels a Direct To VOR outside FPL 0 once, as the star (3-37, #499)', async () => {
+        const {unit, map} = await directTo('LOW');
+        await showSuperNav5(unit);
+
+        expect(of(map.drawn, 'LOW')).toEqual(['icon % LOW', 'label LOW LOW']);
+    });
+
+    it('labels the OBS waypoint outside FPL 0 once, as the star (3-37, #499)', async () => {
+        const {unit, map} = await directTo('LOW');
+        await unit.panel.obsMode();
+        await showSuperNav5(unit);
+        expect(unit.props.modeController.isObsModeActive()).toBe(true); // Precondition
+
+        expect(of(map.drawn, 'LOW')).toEqual(['icon % LOW', 'label LOW LOW']);
+    });
+
+    // 3-37: a Direct To a waypoint of FPL 0 keeps the waypoint symbol of the plan ("@") and its single label; the star is
+    // only for a waypoint outside FPL 0
+    it('draws no star at a Direct To waypoint of FPL 0 (3-37, #499)', async () => {
+        const {unit, map} = await directTo('KBBB');
+        await showSuperNav5(unit);
+
+        expect(of(map.drawn, 'KBBB')).toEqual(['icon @ KBBB', 'label KBBB KBBB']);
+    });
+
+    it('keeps the nearest airport symbol and label of a waypoint that is not active (3-37)', async () => {
+        const {map} = await superNav5OnRoute({storage: ALL_LAYERS});
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(of(map.drawn, 'KAAB')).toEqual(['icon & KAAB', 'label KAAB KAAB']);
+    });
+});
+
 // #394: pulling the knob with the menu open closes the menu and shows the scan window, by analogy with the KLN 89's map
 // page, the maintainer's check (the KLN 89 trainer, 2026-10-17, docs/kln89-trainer-record.md). The CRSR transitions and
 // the push are the maintainer's ruling (#394). A cursor field takes the pulled knob like the pushed-in one (by analogy
