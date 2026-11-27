@@ -17,6 +17,7 @@ import {KLNFixType} from "../../data/flightplan/Flightplan";
 import {FROM} from "../../data/VolatileMemory";
 import {FlightPlanWaypint, isFlightPlanWaypint} from "../../controls/FlightplanList";
 import {courseAtWaypoint} from "../../data/navdata/ObsGeometry";
+import {ActPagePage} from "../right/ActPage";
 
 
 type DirectToPageTypes = {
@@ -108,7 +109,9 @@ export class DirectToPage extends SixLineHalfPage {
             }
         } else {
             const from = UserFacilityUtils.createFromLatLon(ICAO.value("U", "XX", "", "d"), this.props.sensors.in.gps.coords.lat, this.props.sensors.in.gps.coords.lon, true);
-            if (this.flightPlanIndex !== null && ICAO.valueEquals(this.props.memory.fplPage.flightplans[0].getLegs()[this.flightPlanIndex].wpt.icaoStruct, waypoint.icaoStruct)) {
+            //FPL 0 can change while the page is open (an EFB route sync), so the index may no longer name the waypoint
+            const leg = this.flightPlanIndex === null ? undefined : this.props.memory.fplPage.flightplans[0].getLegs()[this.flightPlanIndex];
+            if (this.flightPlanIndex !== null && leg !== undefined && ICAO.valueEquals(leg.wpt.icaoStruct, waypoint.icaoStruct)) {
                 this.props.memory.navPage.activeWaypoint.directToFlightplanIndex(from, this.flightPlanIndex);
             } else {
                 this.props.memory.navPage.activeWaypoint.directTo(from, waypoint);
@@ -177,6 +180,14 @@ export class DirectToPage extends SixLineHalfPage {
         //3 waypoint page is shown
         const rightPage = mainPage.getRightPage();
 
+        if (rightPage instanceof ActPagePage) {
+            //#493: the ACT page gives the copy it shows by its place in FPL 0 (checked in the KLN 89 trainer, 2026-11-27)
+            const shownIdx = rightPage.getShownFplIdx();
+            const shown = unpackFacility(rightPage.facility);
+            if (shown !== null && shownIdx !== null) {
+                return {wpt: shown, index: shownIdx};
+            }
+        }
         if (isWapointPage(rightPage)) {
             //An empty waypoint page, such as the SUP page after power-up, shows no waypoint and falls through to rule 4
             const shown = unpackFacility(rightPage.facility);
@@ -185,12 +196,20 @@ export class DirectToPage extends SixLineHalfPage {
             }
         }
 
-        //4 current active waypoint or missed approach if MAP
-        const active = this.props.memory.navPage.activeWaypoint.getActiveLeg();
+        //4 current active waypoint or missed approach if MAP. #493: a plan waypoint is given with its index in FPL 0, so
+        //that recentering keeps the active copy of a waypoint that FPL 0 holds twice (checked in the KLN 89 trainer,
+        //2026-11-27), and the missed approach is the leg after the MAP, not an earlier copy (by the same rule, not
+        //trainer-checked)
+        const activeWaypoint = this.props.memory.navPage.activeWaypoint;
+        const active = activeWaypoint.getActiveLeg();
         if (active !== null) {
+            const activeIdx = activeWaypoint.getActiveFplIdx();
             if (active.fixType === KLNFixType.MAP && this.props.memory.navPage.toFrom === FROM) {
                 //Special rule for MAP. Activates the missed approach
-                return this.props.memory.navPage.activeWaypoint.getFollowingLeg()?.wpt ?? null;
+                const following = activeWaypoint.getFollowingLeg();
+                return following === null ? null : {wpt: following.wpt, index: activeIdx + 1};
+            } else if (activeIdx >= 0) {
+                return {wpt: active.wpt, index: activeIdx};
             } else {
                 return active.wpt;
             }

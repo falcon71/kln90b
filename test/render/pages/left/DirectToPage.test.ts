@@ -350,8 +350,11 @@ describe('DIRECT TO page from Super NAV 1 (3-27, 3-28, 3-32)', () => {
 // of the missed approach. RNAV 18 to KPRC with the MAP MAPAA on the airport and the missed approach to MAHAA 5 NM east
 // (the world of the MAP tests in NavCalculator.test.ts; approachWorld() has no missed approach)
 describe('DIRECT TO page at the missed approach point (3-27)', () => {
-    /** The aircraft 0.3 NM from MAPAA at `bearingFromMap` (180: past it, on its FROM side; 0: before it, TO side) */
-    async function nearTheMap(bearingFromMap: number) {
+    /**
+     * The aircraft 0.3 NM from MAPAA at `bearingFromMap` (180: past it, on its FROM side; 0: before it, TO side). With
+     * `mahaaEnRoute`, FPL 0 holds MAHAA as an en-route waypoint in front of ENRAA too
+     */
+    async function nearTheMap(bearingFromMap: number, mahaaEnRoute = false) {
         const kprc = airport('KPRC', 47.0, 8.0);
         const mapaa = intersection('MAPAA', 47.0, 8.0);
         const fafPos = pointFrom(mapaa, 0, 5);
@@ -371,7 +374,7 @@ describe('DIRECT TO page at the missed approach point (3-27)', () => {
         const unit = await bootUnit({
             facilities: [apt, enraa, fafaa, mapaa, mahaa], position: pointFrom(mapaa, 0, 2),
             panelXml: panelXml(APR_ARM_SWITCH),
-            storage: {...savedFlightplan(0, [enraa, apt]), turnAnticipation: false},
+            storage: {...savedFlightplan(0, mahaaEnRoute ? [mahaa, enraa, apt] : [enraa, apt]), turnAnticipation: false},
         });
         await settle(unit);
         await unit.panel.loadProcedure('APT 8');
@@ -407,6 +410,25 @@ describe('DIRECT TO page at the missed approach point (3-27)', () => {
         await unit.panel.dct();
 
         expect(Screen.read().rows('L')[2]).toBe('   MAPAA   ');
+    });
+
+    // #493: the missed approach holding fix also an earlier waypoint of FPL 0 (here an en-route MAHAA in front of the
+    // approach). The default after the MAP is the leg after the MAP, so its copy is the one activated, not the first
+    // MAHAA; by the rule of the KLN 89 trainer check of 2026-11-27 (the copy by its place in FPL 0), the MAP itself not
+    // trainer-checked
+    it('activates the missed approach copy of a fix that FPL 0 also holds earlier (#493)', async () => {
+        const unit = await nearTheMap(180, true);
+        const aw = unit.props.memory.navPage.activeWaypoint;
+        expect(activeIdent(unit)).toBe('MAPAA'); // Precondition
+        const mapIdx = aw.getActiveFplIdx();
+        expect(unit.props.memory.fplPage.flightplans[0].getLegs()[0].wpt.icaoStruct.ident).toBe('MAHAA'); // Precondition
+
+        await unit.panel.dct();
+        await unit.panel.ent();
+
+        expect(unit.errors).toEqual([]);
+        expect(activeIdent(unit)).toBe('MAHAA');
+        expect(aw.getActiveFplIdx()).toBe(mapIdx + 1);
     });
 });
 
@@ -564,5 +586,164 @@ describe('DIRECT TO page turned off right after ENT on a typed ident (#452)', ()
         await vi.advanceTimersByTimeAsync(1000);
 
         expect(unit.errors).toEqual([]);
+    });
+});
+
+// #493: D-> to a waypoint that FPL 0 holds twice activates the copy of the default by its place in FPL 0 (checked in the
+// KLN 89 trainer, 2026-11-27: a plain D->, ENT keeps the active copy; a D-> from an ACT page activates the copy with the
+// number that page shows). A waypoint typed over the default takes the first copy
+describe('DIRECT TO page with a waypoint twice in FPL 0 (#493)', () => {
+    const xyz = vor('XYZ', 47.3, 8.4);
+
+    /** FPL 0 KAAA, ABC, KBBB, ABC with the aircraft on the first leg, then a D-> to copy `idx` of ABC from the FPL 0 cursor */
+    async function abcCopyActive(idx: 1 | 3) {
+        const unit = await bootUnit({
+            facilities: [kaaa, abc, kbbb, xyz], position: {lat: 47.1, lon: 8.0}, storage: savedFlightplan(0, [kaaa, abc, kbbb, abc]),
+        });
+        await settle(unit);
+        const aw = unit.props.memory.navPage.activeWaypoint;
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', idx);
+        await unit.panel.dct();
+        await unit.panel.ent();
+        expect(aw.getActiveFplIdx()).toBe(idx); // Precondition
+        await unit.panel.selectPage('L', 'NAV 2');
+        await unit.panel.selectPage('R', 'NAV 1');
+        return {unit, aw};
+    }
+
+    async function directToDefault(unit: HeadlessUnit) {
+        await unit.panel.dct();
+        expect(Screen.read().rows('L')[2]).toBe('   ABC     '); // Precondition: the default
+        await unit.panel.ent();
+    }
+
+    it('recentering on the active second copy keeps it active (#493)', async () => {
+        const {unit, aw} = await abcCopyActive(3);
+
+        await directToDefault(unit);
+
+        expect(unit.errors).toEqual([]);
+        expect(aw.getActiveFplIdx()).toBe(3);
+        expect(aw.isDctNavigation()).toBe(true);
+    });
+
+    it('a D-> from the ACT page scanned to the first copy activates the first copy (#493)', async () => {
+        const {unit, aw} = await abcCopyActive(3);
+        await unit.panel.selectPage('R', 'ACT');
+        await unit.panel.scan();
+        await unit.panel.inner('R', -2);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(Screen.read().rows('R')[0].slice(0, 7)).toBe('  2 ABC'); // Precondition
+
+        await directToDefault(unit);
+
+        expect(aw.getActiveFplIdx()).toBe(1);
+    });
+
+    it('a D-> from the ACT page scanned to the second copy activates the second copy (#493)', async () => {
+        const {unit, aw} = await abcCopyActive(1);
+        await unit.panel.selectPage('R', 'ACT');
+        await unit.panel.scan();
+        await unit.panel.inner('R', 2);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(Screen.read().rows('R')[0].slice(0, 7)).toBe('  4 ABC'); // Precondition
+
+        await directToDefault(unit);
+
+        expect(aw.getActiveFplIdx()).toBe(3);
+    });
+
+    // 3-27: the FPL 0 cursor (rule 1) comes before the waypoint page on the right (rule 3), also when the ACT page there
+    // shows the other copy of the same waypoint
+    it('the FPL 0 cursor on one copy wins over the ACT page showing the other (#493)', async () => {
+        const {unit, aw} = await abcCopyActive(1);
+        await unit.panel.selectPage('R', 'ACT');
+        expect(Screen.read().rows('R')[0].slice(0, 7)).toBe('› 2 ABC'); // Precondition: the ACT page of the first copy
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 3); // The second ABC
+
+        await directToDefault(unit);
+
+        expect(unit.errors).toEqual([]);
+        expect(aw.getActiveFplIdx()).toBe(3);
+    });
+
+    it('a waypoint typed over another default takes the first copy (#493)', async () => {
+        const {unit, aw} = await abcCopyActive(3);
+        await unit.panel.selectPage('R', 'APT 1');
+
+        await unit.panel.dct();
+        await unit.panel.enterIdent('L', 'ABC');
+        await unit.panel.ent();
+        await unit.panel.ent();
+
+        expect(unit.errors).toEqual([]);
+        expect(aw.getActiveFplIdx()).toBe(1);
+    });
+
+    /** FPL 0 KAAA, ABC, KBBB with the aircraft on the last leg, so KBBB (index 2) is active */
+    async function kbbbLastActive() {
+        const unit = await bootUnit({
+            facilities: [kaaa, abc, kbbb], position: {lat: 47.3, lon: 8.0}, storage: savedFlightplan(0, [kaaa, abc, kbbb]),
+        });
+        await settle(unit);
+        const aw = unit.props.memory.navPage.activeWaypoint;
+        expect(aw.getActiveFplIdx()).toBe(2); // Precondition
+        return {unit, aw};
+    }
+
+    // The ACT page of the last waypoint keeps its index when a leg in front of it is deleted, so the index no longer
+    // names a leg of FPL 0; the D-> must not take it (the final review of #493)
+    it('a D-> from an ACT page whose index FPL 0 no longer has goes to the waypoint shown (#493)', async () => {
+        const {unit, aw} = await kbbbLastActive();
+        await unit.panel.selectPage('L', 'NAV 2');
+        await unit.panel.selectPage('R', 'ACT');
+        unit.props.memory.fplPage.flightplans[0].deleteLeg(0);
+        await vi.advanceTimersByTimeAsync(1000);
+
+        await unit.panel.dct();
+        await unit.panel.ent();
+
+        expect(unit.errors).toEqual([]);
+        expect(activeIdent(unit)).toBe('KBBB');
+        expect(aw.getActiveFplIdx()).toBe(1);
+    });
+
+    // FPL 0 can change while the DIRECT TO page is open (an EFB route sync), so the index of the default can be gone at
+    // ENT (the final review of #493)
+    it('ENT on the default after FPL 0 lost the index of the default goes to the waypoint (#493)', async () => {
+        const {unit, aw} = await kbbbLastActive();
+        await unit.panel.selectPage('R', 'NAV 1');
+        await unit.panel.dct();
+        expect(Screen.read().rows('L')[2]).toBe('   KBBB    '); // Precondition: the default
+        unit.props.memory.fplPage.flightplans[0].deleteLeg(0);
+
+        await unit.panel.ent();
+
+        expect(unit.errors).toEqual([]);
+        expect(activeIdent(unit)).toBe('KBBB');
+        expect(aw.getActiveFplIdx()).toBe(1);
+    });
+
+    it('the ACT page of a Direct To outside the plan gives the waypoint outside the plan (#493)', async () => {
+        const {unit, aw} = await abcCopyActive(3);
+        await unit.panel.selectPage('R', 'APT 1');
+        await unit.panel.dct();
+        await unit.panel.enterIdent('L', 'XYZ');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        expect(activeIdent(unit)).toBe('XYZ'); // Precondition
+        await unit.panel.selectPage('L', 'NAV 2');
+        await unit.panel.selectPage('R', 'ACT');
+
+        await unit.panel.dct();
+        await unit.panel.ent();
+
+        expect(unit.errors).toEqual([]);
+        expect(activeIdent(unit)).toBe('XYZ');
+        expect(aw.getActiveFplIdx()).toBe(-1);
     });
 });

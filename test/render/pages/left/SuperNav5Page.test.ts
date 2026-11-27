@@ -475,6 +475,28 @@ describe('Super NAV 5 page', () => {
         expect(rows[2].trim()).toBe('KBBB');
     });
 
+    // #493: the window offers the waypoint by its place in FPL 0, so a D-> from it activates that copy of a waypoint
+    // that FPL 0 holds twice (the rule of the KLN 89 trainer check of 2026-11-27 for the ACT pages; the 89 has no Super
+    // NAV 5)
+    it('a D-> from the scan window on the second copy of a waypoint activates that copy (#493)', async () => {
+        const {kaaa, abc, kbbb} = standardRoute();
+        const unit = await bootOnStandardRoute({storage: savedFlightplan(0, [kaaa, abc, kbbb, abc])});
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+        await showSuperNav5(unit);
+        const aw = unit.props.memory.navPage.activeWaypoint;
+        expect(aw.getActiveFplIdx()).toBe(1); // Precondition: the first ABC
+        await unit.panel.scan();
+        await unit.panel.inner('R', 2);
+        expect(SuperNav5.read().directTo).toBe('ABC   '); // Precondition: the second ABC
+
+        await unit.panel.dct();
+        await vi.advanceTimersByTimeAsync(250);
+        await unit.panel.ent();
+
+        expect(unit.errors).toEqual([]);
+        expect(aw.getActiveFplIdx()).toBe(3);
+    });
+
     // 3-38: at the 1 NM scale an airport is drawn as its runway diagram with every runway number, at the 2 NM scale with
     // the numbers of its longest runway only, and at larger scales as the airport symbol
     it.each([

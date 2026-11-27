@@ -81,6 +81,20 @@ export class ActPagePage extends WaypointPage<Facility> {
 
     }
 
+    /**
+     * #493: the index in FPL 0 of the waypoint the page shows, null without a waypoint or for a Direct To outside the
+     * plan. A D-> from the page activates this copy (checked in the KLN 89 trainer, 2026-11-27)
+     */
+    public getShownFplIdx(): number | null {
+        const shown = unpackFacility(this.facility);
+        if (shown === null || this.activeIdx < 0) {
+            return null;
+        }
+        //An edit in front of the last waypoint can leave the page with an index FPL 0 no longer has
+        const leg = this.props.memory.fplPage.flightplans[0].getLegs()[this.activeIdx];
+        return leg !== undefined && ICAO.valueEquals(leg.wpt.icaoStruct, shown.icaoStruct) ? this.activeIdx : null;
+    }
+
     public getScanlist(): Scanlist {
         return this.props.scanLists.aptScanlist; //Doesn't really matter, we disable scanning anyway by overwriting the scan methods
     }

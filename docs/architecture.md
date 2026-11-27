@@ -2111,7 +2111,8 @@ export class Set3Page extends SixLineHalfPage {
    editors of SUP and INT keep `NO SUCH WPT`.
 10. `confirmCurrentValue()` starts confirmation directly. Used by `DirectToPage` (pre-filled from: the FPL 0 cursor
    waypoint → the Super NAV 5 target → the right waypoint page → the active waypoint, or the missed approach on a MAP
-   FROM leg → blank) and by FPL inserts from the REF page (`FplWptEnterMode.CONFIRM`); the left cursor stays on until
+   FROM leg → blank; every default but a non-ACT waypoint page carries its FPL 0 index, so a D-> activates that copy of
+   a waypoint FPL 0 holds twice, #493) and by FPL inserts from the REF page (`FplWptEnterMode.CONFIRM`); the left cursor stays on until
    the approval or rejection (#291).
 
 ### Dynamic lists pattern (FPL, OTH, APT 7/8)

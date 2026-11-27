@@ -29,6 +29,7 @@ import {NearestWpt} from '../../data/navdata/NearestList';
 import {SuperNav5DirectToSelector} from "../../controls/selects/SuperNav5DirectToSelector";
 import {NauticalMiles} from "../../data/Units";
 import {MAP_RANGES} from "../../data/MapRanges";
+import type {FlightPlanWaypint} from "../../controls/FlightplanList";
 
 type SuperNav5PageTypes = {
     canvas: Canvas,
@@ -129,7 +130,7 @@ export class SuperNav5Page extends SevenLinePage {
     }
 
     /** 3-27 rule 2: the waypoint of the scan window, null while the window is not shown (#394) */
-    public getDirectToTarget(): Facility | null {
+    public getDirectToTarget(): FlightPlanWaypint | null {
         return this.children.get("directTo").getDirectToTarget();
     }
 

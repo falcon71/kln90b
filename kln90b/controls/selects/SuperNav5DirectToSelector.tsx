@@ -1,4 +1,4 @@
-import {EventBus, Facility, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
+import {EventBus, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {NO_CHILDREN, UiElement} from "../../pages/Page";
 import {Hardware} from "../../Hardware";
 import {Flightplan, KLNFlightplanLeg} from "../../data/flightplan/Flightplan";
@@ -6,6 +6,7 @@ import {ActiveWaypoint} from "../../data/flightplan/ActiveWaypoint";
 import {SidStar} from "../../data/navdata/SidStar";
 import {Sensors} from "../../Sensors";
 import {moveArcEntry} from "../../services/FlightplanUtils";
+import type {FlightPlanWaypint} from "../FlightplanList";
 
 export class SuperNav5DirectToSelector implements UiElement {
 
@@ -74,10 +75,14 @@ export class SuperNav5DirectToSelector implements UiElement {
         return true;
     }
 
-    public getDirectToTarget(): Facility | null {
+    /**
+     * #493: the waypoint with its index in FPL 0, so that a D-> activates the copy shown of a waypoint that FPL 0 holds
+     * twice (the rule of the KLN 89 trainer check of 2026-11-27 for the ACT pages)
+     */
+    public getDirectToTarget(): FlightPlanWaypint | null {
         //#394: a window hidden by the menu offers no waypoint
         if (this.isWindowShown() && this.legs.length > 0) {
-            return this.legs[this.idx].wpt;
+            return {wpt: this.legs[this.idx].wpt, index: this.idx};
         } else {
             return null;
         }
