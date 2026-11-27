@@ -142,18 +142,42 @@ describe('Vnav angle', () => {
         expect(vnav.getAngle()).toBeCloseTo(expected, 3);
     });
 
-    // characterization: an angle of 10 degrees or more is shown as 0.0 (the field has one digit before the point)
-    it('gives 0 for an angle of 10 degrees or more (characterization)', () => {
+    // #501: the field has one digit before the point and shows dashes beyond it, so the angle is not clamped to 0 and
+    // VNAV starts nothing. The KLN 89 trainer had no angle limit on its VS field, showed dashes beyond its width and
+    // started nothing with the cursor on the dashes (trainer 2026-11-27); an analogy, the 90B field is ANGLE.
+    it('gives a computed descent of 10 degrees or more as it is and starts nothing (#501)', () => {
         const {vnav} = dct({distToActive: 5, ind: 7500});
-        expect(vnav.getAngle()).toBe(0);
+        expect(vnav.getAngle()).toBeCloseTo(-10.444, 2);
         vnav.armVnav();
         expect(vnav.state).toBe(VnavState.Inactive);
     });
 
-    // characterization: the limit holds for a climb too: from 3000 to 9000 ft over 5 NM is atan(6000 / 30380) = 11.2 deg
-    it('gives 0 for a climb of 10 degrees or more (characterization)', () => {
+    // from 3000 to 9000 ft over 5 NM is atan(6000 / 30380) = 11.2 deg
+    it('gives a computed climb of 10 degrees or more as it is and starts nothing (#501)', () => {
         const {vnav} = dct({distToActive: 5, ind: 3000, sel: 9000});
-        expect(vnav.getAngle()).toBe(0);
+        expect(vnav.getAngle()).toBeCloseTo(11.172, 2);
+        vnav.armVnav();
+        expect(vnav.state).toBe(VnavState.Inactive);
+    });
+
+    it('starts on a computed angle that shows 9.9 (#501)', () => {
+        const {vnav} = dct({distToActive: 5.28, ind: 7500});
+        expect(vnav.getAngle()).toBeCloseTo(-9.901, 2);
+        vnav.armVnav();
+        expect(vnav.state).toBe(VnavState.Active);
+    });
+
+    // -9.975 rounds to 10.0, which the field shows as dashes (#314)
+    it('starts nothing on a computed angle that rounds to 10.0 (#501, #314)', () => {
+        const {vnav} = dct({distToActive: 5.24, ind: 7500});
+        expect(vnav.getAngle()).toBeCloseTo(-9.975, 2);
+        vnav.armVnav();
+        expect(vnav.state).toBe(VnavState.Inactive);
+    });
+
+    // 0 NM to the target at SEL is 0 / 0
+    it('starts nothing on a computed angle that is not a number (#501)', () => {
+        const {vnav} = dct({distToActive: 0, ind: 1900});
         vnav.armVnav();
         expect(vnav.state).toBe(VnavState.Inactive);
     });

@@ -71,12 +71,7 @@ export class Vnav implements CalcTickable {
                 return 0;
             }
 
-            const angle = this.calculateAngle(altFrom, this.navState.nav4SelectedAltitude, this.getDistanceToTarget(vnavWpt));
-            if (Math.abs(angle) >= 10) {
-                return 0;
-            } else {
-                return angle;
-            }
+            return this.calculateAngle(altFrom, this.navState.nav4SelectedAltitude, this.getDistanceToTarget(vnavWpt));
         } else {
             return this.navState.nav4VnavAngle;
         }
@@ -85,8 +80,11 @@ export class Vnav implements CalcTickable {
     public armVnav(): void {
         const angle = this.getAngle();
         //5-8: the cursor over ANGLE starts VNAV; an active VNAV keeps its path while the cursor stays there (#194).
-        //An angle that shows 0.0 starts nothing, as the 89 with its VS at 0 (#73)
-        if (this.state === VnavState.Inactive && Math.round(angle * 10) !== 0) {
+        //An angle that shows 0.0 starts nothing, as the 89 with its VS at 0 (#73). The field shows dashes for an angle
+        //of 10 or more and for NaN (#314), and the cursor on the dashes starts nothing: the 89 had no angle limit on its
+        //VS field and started nothing on its dashes (trainer 2026-11-27, #501). Only 0.1 to 9.9 as shown starts.
+        const tenths = Math.round(Math.abs(angle) * 10);
+        if (this.state === VnavState.Inactive && tenths >= 1 && tenths <= 99) {
             this.navState.nav4VnavAngle = angle;
             this.navState.nav4VnavWpt = this.getVnavWaypoint();
             this.state = VnavState.Armed;

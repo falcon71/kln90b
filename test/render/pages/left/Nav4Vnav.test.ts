@@ -63,6 +63,17 @@ describe('NAV 4 VNAV', () => {
         ]);
     });
 
+    // #501: bootAt(6) puts the target 4 NM ahead, a 12.98 deg descent, which the field cannot show. It shows dashes
+    // and the cursor on them starts nothing (as the KLN 89 trainer's dashed VS field, 2026-11-27).
+    it('dashes ANGLE for a computed angle of 10 degrees or more and the cursor starts nothing (#501)', async () => {
+        const unit = await bootAt(6);
+
+        expect((await unit.panel.show('L', 'NAV 4'))[5]).toBe('ANGLE: -.-°');
+        await cursorToAngle(unit);
+
+        expect(Screen.read().rows('L')[0]).toBe('VNV INACTV ');
+    });
+
     // 5-8 (figure 5-26): bringing the cursor over ANGLE starts VNAV at the displayed angle; the top line shows the
     // advisory altitude, which at the start is the present altitude
     it('starts VNAV at the displayed angle when the cursor is over ANGLE (5-8)', async () => {
