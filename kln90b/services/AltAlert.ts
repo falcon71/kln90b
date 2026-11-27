@@ -14,12 +14,21 @@ export class AltAlert implements CalcTickable {
     }
 
     public tick(): void {
+        if (!this.settings.output.altitudeAlertEnabled) {
+            return;
+        }
+        const nav = this.memory.navPage;
+        //#519: ALERT OFF forgets the progress, so switching it on again starts armed, as a new SEL does
+        if (!this.userSettings.getSetting("altAlertEnabled").get()) {
+            nav.altAlertState = AltAlertState.ARMED;
+            return;
+        }
+        //#519: a lost altitude input keeps the progress, so a deviation during the loss sounds when the input returns
         const indicatedAlt = this.sensors.in.airdata.getIndicatedAlt();
-        if (!this.userSettings.getSetting("altAlertEnabled").get() || indicatedAlt === null || !this.settings.output.altitudeAlertEnabled) {
+        if (indicatedAlt === null) {
             return;
         }
 
-        const nav = this.memory.navPage;
         const roundetAlt = Math.round(indicatedAlt / 100) * 100;
         if (nav.nav4SelectedAltitude !== nav.altAlertArmedSel) {
             nav.altAlertState = AltAlertState.ARMED;

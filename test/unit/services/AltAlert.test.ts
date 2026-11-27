@@ -211,4 +211,76 @@ describe('AltAlert', () => {
         r.at(1500);
         expect(r.tones).toEqual([2]);
     });
+
+    // #519: ALERT OFF forgets the progress, so switching it on again is like a new SEL: no deviation tones for a
+    // deviation flown while it was off, and the next approach to SEL gets its tones again
+    it('gives no deviation tones when ALERT is switched on again away from SEL (#519)', () => {
+        const r = rig({sel: 5000});
+        r.at(4000);
+        r.at(5000);
+        r.userSettings.getSetting('altAlertEnabled').set(false);
+        r.at(8000);
+        r.userSettings.getSetting('altAlertEnabled').set(true);
+        r.at(8000);
+        expect(r.tones).toEqual([3, 2]);
+        r.at(6000);
+        r.at(5000);
+        expect(r.tones).toEqual([3, 2, 3, 2]);
+    });
+
+    // #519: switched on again inside the 1000 ft window, the alert starts armed: three tones at once, as for a new SEL
+    it('gives three tones when ALERT is switched on again within 1000 ft of SEL (#519)', () => {
+        const r = rig({sel: 5000});
+        r.at(4000);
+        r.at(5000);
+        r.userSettings.getSetting('altAlertEnabled').set(false);
+        r.at(4500);
+        r.userSettings.getSetting('altAlertEnabled').set(true);
+        r.at(4500);
+        expect(r.tones).toEqual([3, 2, 3]);
+    });
+
+    // #519: switched on again at SEL, the "reached" tones come again, as for a new SEL at the present altitude
+    it('gives two tones when ALERT is switched on again at SEL (#519)', () => {
+        const r = rig({sel: 5000});
+        r.at(4000);
+        r.at(5000);
+        r.userSettings.getSetting('altAlertEnabled').set(false);
+        r.at(5000);
+        r.userSettings.getSetting('altAlertEnabled').set(true);
+        r.at(5000);
+        expect(r.tones).toEqual([3, 2, 2]);
+    });
+
+    it('starts over after ALERT OFF also without an altitude input (#519)', () => {
+        const r = rig({sel: 5000});
+        r.at(4000);
+        r.at(5000);
+        r.userSettings.getSetting('altAlertEnabled').set(false);
+        r.at(null);
+        r.userSettings.getSetting('altAlertEnabled').set(true);
+        r.at(8000);
+        expect(r.tones).toEqual([3, 2]);
+    });
+
+    // #519: a lost altitude input keeps the progress, deliberately unlike the fix the issue suggests: a deviation during
+    // the loss is what the alert is for, and returning at SEL must not repeat "reached"
+    it('gives the deviation tones when the input returns off SEL after a loss (#519)', () => {
+        const r = rig({sel: 5000, warn: 300});
+        r.at(4000);
+        r.at(5000);
+        r.at(null);
+        r.at(null);
+        r.at(5500);
+        expect(r.tones).toEqual([3, 2, 4]);
+    });
+
+    it('stays silent when the input returns at SEL after a loss (#519)', () => {
+        const r = rig({sel: 5000});
+        r.at(4000);
+        r.at(5000);
+        r.at(null);
+        r.at(5000);
+        expect(r.tones).toEqual([3, 2]);
+    });
 });
