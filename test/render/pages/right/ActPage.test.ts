@@ -344,6 +344,26 @@ describe('ACT page over a sequence (the KLN 89 trainer, 2026-11-27, #491)', () =
     });
 });
 
+// #545: the ACT page of the active last waypoint keeps its old number past the end of FPL 0 and loses the arrow when a
+// waypoint in front of it is deleted; an insert in front renumbers it (the test "follows the active waypoint when the
+// flight plan changes" above). Turns red once the bug is fixed
+describe('ACT page after a delete in front of the active last waypoint (#545)', () => {
+    it.fails('shows the new number of the active last waypoint with the arrow (#545)', async () => {
+        const kaaa = airport('KAAA', 47.0, 8.0);
+        const abc = vor('ABC', 47.2, 8.0);
+        const kbbb = airport('KBBB', 47.4, 8.0);
+        const unit = await bootUnit({facilities: [kaaa, abc, kbbb], position: {lat: 47.3, lon: 8.0}, storage: savedFlightplan(0, [kaaa, abc, kbbb])});
+        await settle(unit);
+        await unit.panel.selectPage('R', 'ACT');
+        expect(Screen.read().rows('R')[0]).toBe('› 3 KBBB  A'); // Precondition
+
+        unit.props.memory.fplPage.flightplans[0].deleteLeg(0);
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(Screen.read().rows('R')[0]).toBe('› 2 KBBB  A');
+    });
+});
+
 describe('ACT page without an active waypoint', () => {
     async function bootWithoutPlan(): Promise<HeadlessUnit> {
         const unit = await bootUnit({facilities: [airport('KAAA', 47.0, 10.0)], position: {lat: 47.1, lon: 10.0}});
