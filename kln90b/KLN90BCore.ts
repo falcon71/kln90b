@@ -89,6 +89,7 @@ import {Hardware} from "./Hardware";
 import {Timers} from "./services/Timers";
 import {MSA} from "./services/MSA";
 import {Vnav} from "./services/Vnav";
+import {VnavAlert} from "./services/VnavAlert";
 import {TemporaryWaypointDeleter} from "./services/TemporaryWaypointDeleter";
 import {ModeController} from "./services/ModeController";
 import {Database} from "./data/navdata/Database";
@@ -444,6 +445,7 @@ export class KLN90BCore {
                 new AltAlert(memory, this.planeSettings, sensors, this.userSettings),
                 new Timers(this.bus, sensors, this.userSettings, memory.dtPage),
                 vnav,
+                new VnavAlert(vnav, memory.navPage, this.pageManager, this.messageHandler),
                 this.messageHandler,
                 new RollSteeringController(sensors, memory, this.planeSettings),
             ], [

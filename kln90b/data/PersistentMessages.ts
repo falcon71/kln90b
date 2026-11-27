@@ -12,8 +12,6 @@ import {PageManager} from "../pages/PageManager";
 import {MainPage} from "../pages/MainPage";
 import {AltPage} from "../pages/left/AltPage";
 import {Message} from "./MessageHandler";
-import {Vnav, VnavState} from "../services/Vnav";
-import {Nav4LeftPage, Nav4RightPage} from "../pages/left/Nav4Page";
 import {isBaroTransmitted, KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {SustainedCondition} from "./SustainedCondition";
 import {Raim, raimStatus} from "../GpsSolution";
@@ -51,7 +49,6 @@ export function buildPersistentMessages(props: PageProps): Message[] {
         new MagvarMessage(props.magvar, props.memory.navPage),
         new Obs200NMMessage(props.memory.navPage, props.modeController),
         new PressAltToSetBaroMessage(props.memory.navPage, props.pageManager, props.planeSettings),
-        new VnavAlertMessage(props.vnav, props.pageManager),
         //Both course messages are always built: Output.ObsTarget can change while the unit runs (L:KLN90B_ObsTarget,
         //SimVarSync), so each decides on every call which indicator case applies (#401)
         new AdjustCourseToMessage(props.sensors, props.modeController, props.memory.navPage, props.planeSettings),
@@ -493,45 +490,6 @@ class PressAltToSetBaroMessage implements Message {
 
 
         return !this.altShown;
-    }
-}
-
-
-class VnavAlertMessage implements Message {
-
-    public readonly message: string[] = ["VNV ALERT"];
-    public seen: boolean = false;
-    private nav4Shown = true;
-
-
-    constructor(private readonly vnav: Vnav, private readonly pageManager: PageManager) {
-    }
-
-    public isConditionValid(): boolean {
-        //A null time (the navigation is flagged, #514) is not 0: null <= 90 would be true
-        if (this.vnav.state !== VnavState.Armed || this.vnav.timeToVnav === null) {
-            this.nav4Shown = false;
-            return false;
-        }
-
-        if (this.vnav.timeToVnav <= 90) {
-            if (!this.nav4Shown) {
-                const mainPage = this.pageManager.getCurrentPage();
-                if (mainPage instanceof MainPage) {
-                    if (mainPage.getLeftPage() instanceof Nav4LeftPage) {
-                        this.nav4Shown = true;
-                    } else if (mainPage.getRightPage() instanceof Nav4RightPage) {
-                        this.nav4Shown = true;
-                    }
-                }
-            }
-        } else {
-            this.nav4Shown = false;
-            return false;
-        }
-
-
-        return !this.nav4Shown;
     }
 }
 

@@ -227,15 +227,35 @@ describe('NAV 4 VNAV', () => {
         expect(messages(unit)).not.toContain('VNV ALERT');
     });
 
-    // B-4: the message is not shown while NAV 4 is in view
-    it('posts no VNV ALERT while NAV 4 is in view (B-4)', async () => {
+    // B-4: the message is not shown while NAV 4 is in view. The maintainer's reading (#517): only the moment it falls due
+    // counts, so nothing comes either once NAV 4 is left. NAV 4 is shown before the arming, as a pilot arms VNAV on NAV 4
+    it('posts no VNV ALERT when NAV 4 is in view as it falls due, also after NAV 4 is left (B-4, #517)', async () => {
         const unit = await bootAt(33.75, {angle: -1.8});
-        unit.props.vnav.armVnav();
         await unit.panel.show('L', 'NAV 4');
+        unit.props.vnav.armVnav();
         await vi.advanceTimersByTimeAsync(2000);
 
         expect(unit.props.vnav.timeToVnav).toBeLessThan(90);
         expect(messages(unit)).not.toContain('VNV ALERT');
+
+        await unit.panel.show('L', 'NAV 1');
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(messages(unit)).not.toContain('VNV ALERT');
+    });
+
+    // #517: a posted alert stays until it is read, whatever pages are browsed afterwards
+    it('keeps VNV ALERT after a visit to NAV 4 (#517)', async () => {
+        const unit = await bootAt(33.75, {angle: -1.8});
+        unit.props.vnav.armVnav();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(messages(unit)).toContain('VNV ALERT');
+
+        await unit.panel.show('L', 'NAV 4');
+        await vi.advanceTimersByTimeAsync(2000);
+        await unit.panel.show('L', 'NAV 1');
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(messages(unit).filter(m => m === 'VNV ALERT')).toHaveLength(1);
     });
 });
 

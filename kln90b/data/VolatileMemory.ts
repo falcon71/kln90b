@@ -229,6 +229,8 @@ export class NavPageState {
     public nav4VnavWpt: Facility | null = null;
     public nav4VnavDist: NauticalMiles = 0;
     public nav4VnavAngle: Degrees | null = null;
+    /** One VNV ALERT per arming of VNAV (#517): set when it fell due, cleared while VNAV is inactive */
+    public vnavAlertDone: boolean = false;
     public superNav5ActualRange = 40;
 
     //When operating outside the database coverage
@@ -566,6 +568,7 @@ export class VolatileMemory {
 
         this.navPage.nav4VnavWpt = null;
         this.navPage.nav4VnavAngle = null;
+        this.navPage.vnavAlertDone = false;
         this.navPage.nav4FromAlt = 0;
         this.navPage.nav4VnavDist = 0;
         this.navPage.navmode = NavMode.ENR_LEG;
