@@ -902,7 +902,9 @@ effect (guess): everything that arrives on RS-232 IN is missing.
   show dashes), and so the altitude (`ALTITUDE FAIL`).
 - The baro setting (`Input.Airdata.BaroSource`, always RS-232): the unit behaves as if no baro were transmitted. The
   barometer keeps its last value and the pilot can set it again.
-- With an RS-232 heading: the heading is missing, as without a heading input (a HDG up map is drawn north up, #368).
+- With an RS-232 heading: the heading is missing. CAL 3, OTH 9 and roll steering behave as without a heading input.
+  NAV 5 and Super NAV 5 keep HDG up as a choice and, at HDG up, draw no map and dash the orientation value, as TK up
+  without a track (3-35, #498); only switching the input off at runtime falls back to north up (#368).
 
 ### ARINC 429 air data receiver (`airdata429`)
 

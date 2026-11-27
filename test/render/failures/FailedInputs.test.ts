@@ -1,4 +1,4 @@
-import {describe, expect, it, vi} from 'vitest';
+import {describe, expect, it, onTestFinished, vi} from 'vitest';
 import {bootUnit, settle} from '../../harness/boot';
 import {AIRDATA, fuelComputer, NO_ALTIMETER, panelXml} from '../../harness/panelXml';
 import {Screen} from '../../harness/render/screen';
@@ -10,6 +10,7 @@ import {showSuperNav5, SuperNav5} from '../../harness/render/superNav5';
 import {courseDeg, pointBefore, pointFrom} from '../../harness/flight/geo';
 import {moveAircraft} from '../../harness/boot';
 import {NavMode} from '../../../kln90b/data/VolatileMemory';
+import {Canvas} from '../../../kln90b/controls/Canvas';
 
 /**
  * #458: a failed input port reports it is not receiving, and its readers treat the value as missing (docs/failures.md,
@@ -108,7 +109,9 @@ describe('a failed RS-232 input (#458)', () => {
         expect([a.pressureAltitude, a.tas, a.mach, a.sat, a.tat]).toEqual([null, null, null, null, null]);
     });
 
-    it('a failed RS-232 heading draws the map north up', async () => {
+    // 3-35 (#498): a configured heading input that fails keeps HDG up. As TK up without a track, the map is not drawn
+    // and the orientation value is dashed; the page does not need to be selected again
+    it('a failed RS-232 heading at HDG up blanks the NAV 5 map and dashes the orientation while the page is shown (3-35, #498)', async () => {
         const {kaaa} = standardRoute();
         const map = recordMap({AC: kaaa});
         const unit = await bootOnStandardRoute({
@@ -116,18 +119,58 @@ describe('a failed RS-232 input (#458)', () => {
             storage: {nav5MapOrientation: 3},
         });
         unit.env.sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 90);
+        await unit.panel.selectPage('L', 'NAV 5');
         await vi.advanceTimersByTimeAsync(2000);
-        expect(unit.props.sensors.in.headingGyro).toBe(90); // Precondition
+        expect(map.drawn).toContain('icon # AC'); // Precondition: heading up
+        const clear = vi.spyOn(Canvas.prototype, 'clear');
+        onTestFinished(() => clear.mockRestore());
 
         unit.props.failures.fail('rs232In');
-        await unit.panel.selectPage('L', 'NAV 5');
+        map.reset();
         await vi.advanceTimersByTimeAsync(2000);
 
         expect(unit.props.sensors.in.headingGyro).toBeNull();
-        expect(map.drawn).toContain('icon $ AC'); // north up draws the plane symbol $, a rotated map #
-        expect(map.drawn).not.toContain('icon # AC');
-        expect(Screen.read().rows('L')[5].slice(0, 4)).toBe('N^  '); // as without a heading input (#368)
+        expect(map.drawn).toEqual([]);
+        expect(clear).toHaveBeenCalled(); // the last heading-up frame does not stay on the screen
+        expect(Screen.read().rows('L')[5].slice(0, 4)).toBe('---°');
         expect(storedSetting(unit, 'nav5MapOrientation')).toBe(3);
+    });
+
+    it('the NAV 5 map is heading up again once the failed heading is repaired (#498)', async () => {
+        const {kaaa} = standardRoute();
+        const map = recordMap({AC: kaaa});
+        const unit = await bootOnStandardRoute({
+            panelXml: panelXml({'Input.HeadingInput': true, 'Input.HeadingInterface': 'RS232'}),
+            storage: {nav5MapOrientation: 3},
+        });
+        unit.env.sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 90);
+        await unit.panel.selectPage('L', 'NAV 5');
+        unit.props.failures.fail('rs232In');
+        await vi.advanceTimersByTimeAsync(2000);
+
+        unit.props.failures.repair('rs232In');
+        map.reset();
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(map.drawn).toContain('icon # AC');
+        expect(Screen.read().rows('L')[5].slice(0, 4)).toBe('090°');
+    });
+
+    // 3-35 (#498): HDG up stays a choice while the configured heading input has failed
+    it('offers HDG up with a failed heading input (3-35, #498)', async () => {
+        const unit = await bootOnStandardRoute({
+            panelXml: panelXml({'Input.HeadingInput': true, 'Input.HeadingInterface': 'RS232'}),
+            storage: {nav5MapOrientation: 3},
+        });
+        unit.props.failures.fail('rs232In');
+        await vi.advanceTimersByTimeAsync(2000);
+        await unit.panel.selectPage('L', 'NAV 5');
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', 'HDG^'); // throws when the orientation field does not show HDG up
+
+        expect(unit.panel.focused('L')).toEqual({row: 5, col: 0, text: 'HDG^'});
+        await unit.panel.inner('L', 1); // four choices: HDG up is the last, the next one wraps to north up
+        expect(unit.panel.focused('L')).toEqual({row: 5, col: 0, text: 'N^  '});
     });
 
     it('takes the transmitted fuel values away', async () => {
@@ -263,12 +306,13 @@ describe('a failed OBS resolver (#458)', () => {
     });
 });
 
-// A failed RS-232 heading behaves as without a heading input (docs/failures.md, "RS-232 input"): every consumer that keys
-// on the presence of the heading asks SensorsIn.isHeadingAvailable
-describe('a failed RS-232 heading behaves as without a heading input (#458)', () => {
+// A failed RS-232 heading (docs/failures.md, "RS-232 input"): the map orientation keys on the configured heading input
+// and treats the missing heading as TK up treats a missing track (#498); every other consumer that keys on the presence
+// of the heading asks SensorsIn.isHeadingAvailable and behaves as without a heading input
+describe('a failed RS-232 heading (#458, #498)', () => {
     const HEADING_XML = panelXml({'Input.HeadingInput': true, 'Input.HeadingInterface': 'RS232'});
 
-    it('Super NAV 5 draws north up, shows N^ in the orientation field and keeps the stored HDG up', async () => {
+    it('Super NAV 5 at HDG up draws no map and dashes the orientation value with a failed heading (3-35, #498)', async () => {
         const {kaaa} = standardRoute();
         const map = recordMap({AC: kaaa});
         const unit = await bootOnStandardRoute({panelXml: HEADING_XML, storage: {superNav5MapOrientation: 3}});
@@ -277,12 +321,17 @@ describe('a failed RS-232 heading behaves as without a heading input (#458)', ()
         unit.props.failures.fail('rs232In');
         await vi.advanceTimersByTimeAsync(2000);
         await showSuperNav5(unit);
+        map.reset();
+        const clear = vi.spyOn(Canvas.prototype, 'clear');
+        onTestFinished(() => clear.mockRestore());
         await vi.advanceTimersByTimeAsync(2000);
         await unit.panel.cursor('R');
 
-        expect(map.drawn).toContain('icon $ AC');
-        expect(map.drawn).not.toContain('icon # AC');
-        expect(SuperNav5.read().right![3].slice(-3)).toBe(' N^');
+        expect(map.drawn).toEqual([]);
+        expect(clear).toHaveBeenCalled(); // no map is left on the screen
+        const row = SuperNav5.read().right![3];
+        expect(row).toContain('---');
+        expect(row.endsWith('Ú^')).toBe(true);
         expect(storedSetting(unit, 'superNav5MapOrientation')).toBe(3);
     });
 

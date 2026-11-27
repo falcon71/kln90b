@@ -160,7 +160,7 @@ export class SuperNav5Page extends SevenLinePage {
         let ctx: CoordinateCanvasDrawContext;
 
 
-        switch (effectiveMapOrientation(this.orientationSetting.get(), this.props.sensors.in.isHeadingAvailable())) {
+        switch (effectiveMapOrientation(this.orientationSetting.get(), this.props.planeSettings.input.headingInput)) {
             case Nav5Orientation.NORTH_UP:
                 ctx = this.children.get("canvas").getDrawingContextWithCenterRange(this.props.sensors.in.gps.coords, range);
                 break;
@@ -177,7 +177,13 @@ export class SuperNav5Page extends SevenLinePage {
                 ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, range, tk);
                 break;
             case Nav5Orientation.HDG_UP:
-                const hdg = this.props.magvar.magToTrue(this.props.sensors.in.headingGyro!);
+                //3-35, #498: a configured heading input that fails draws no map, as TK up without a track
+                const heading = this.props.sensors.in.headingGyro;
+                if (heading === null) {
+                    this.children.get("canvas").clear();
+                    return;
+                }
+                const hdg = this.props.magvar.magToTrue(heading);
                 ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, range, hdg);
                 break;
             default:
@@ -413,7 +419,7 @@ export class SuperNav5Page extends SevenLinePage {
     }
 
     private drawPlaneIcon(ctx: CoordinateCanvasDrawContext) {
-        switch (effectiveMapOrientation(this.orientationSetting.get(), this.props.sensors.in.isHeadingAvailable())) {
+        switch (effectiveMapOrientation(this.orientationSetting.get(), this.props.planeSettings.input.headingInput)) {
             case Nav5Orientation.NORTH_UP:
             case Nav5Orientation.DTK_UP:
                 ctx.drawIcon(this.props.sensors.in.gps.coords, "$");
