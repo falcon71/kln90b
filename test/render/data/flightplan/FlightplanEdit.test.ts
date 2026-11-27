@@ -342,18 +342,20 @@ describe('adding a waypoint to a full FPL 0', () => {
         return unit;
     }
 
-    // An ENT that takes no waypoint adds none, so it deletes none and does not ask; the empty row it opens in front of
-    // FA01 stays as before #380
-    it('does not ask on an ENT that adds no waypoint (characterization, #380)', async () => {
+    // 3-15: ENT on a filled row takes the waypoint of the waypoint page on the right. With none to take it has no
+    // effect, like ENT on any field with nothing to accept (#354): it adds no waypoint, so it does not ask, and it opens
+    // no empty row in front of FA01 (#504)
+    it('has no effect on a filled row while the right side shows no waypoint page (#380, #504)', async () => {
         const unit = await entWithoutWaypointOnTheRight();
 
         expect(leftRows()[5]).not.toBe('CONTINUE?');
-        expect(leftRows()[0]).toBe('  1:FA00');
+        expect(leftRows().slice(0, 3)).toEqual(['  1:FA00', '  2:FA01', '  3:FA02']);
+        expect(unit.panel.focused('L').text.trim()).toBe('FA01');
         expect(fplIdents(unit)).toEqual(FIXES.map(f => f.icaoStruct.ident));
     });
 
-    // The inner knob on that empty row opens its entry, which asks; the row goes in front of FA01, where it was
-    it('asks on the inner knob on the empty row such an ENT opened and inserts in front of the same waypoint (characterization, #380)', async () => {
+    // After that ENT, the inner knob on FA01 asks as it does without it; the entry goes in front of FA01
+    it('asks on the inner knob after such an ENT and inserts in front of the same waypoint (characterization, #380, #504)', async () => {
         const unit = await entWithoutWaypointOnTheRight();
         await unit.panel.inner('L', 1);
 
@@ -369,8 +371,8 @@ describe('adding a waypoint to a full FPL 0', () => {
         expect(fplIdents(unit)).toHaveLength(30);
     });
 
-    // After an ENT that opened an empty row in front of FA01, a cancel removes the row; the cursor is on FA01, where the row was
-    it('removes the empty row and keeps the cursor on the waypoint after CRSR (characterization, #385)', async () => {
+    // After such an ENT, the question and a cancel with CRSR leave no row in front of FA01; the cursor is on FA01
+    it('leaves no empty row and keeps the cursor on the waypoint after CRSR (characterization, #385, #504)', async () => {
         const unit = await entWithoutWaypointOnTheRight();
         await unit.panel.inner('L', 1); // the question
         await unit.panel.cursor('L');

@@ -219,7 +219,11 @@ export class FlightplanListItem implements Field, ListItem {
                 return EnterResult.Handled_Keep_Focus;
             }
             if (!this.waypointEditor.isEntered && this.wpt !== null) {
-                this.props.onCreate(this.props.wptIdx, FplWptEnterMode.ENTER);
+                //#504: ENT on a filled row only takes the waypoint of the right page (3-15). With none, it has no
+                //effect, like ENT on any field with nothing to accept (#354)
+                if (this.waypointEditor.offersRightPageWaypoint()) {
+                    this.props.onCreate(this.props.wptIdx, FplWptEnterMode.ENTER);
+                }
                 return EnterResult.Handled_Keep_Focus;
             }
             const pending = this.type === KLNLegType.USER ? this.waypointEditor.pendingValue() : null;
