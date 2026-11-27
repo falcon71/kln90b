@@ -160,7 +160,7 @@ export class SuperNav5Page extends SevenLinePage {
         let ctx: CoordinateCanvasDrawContext;
 
 
-        switch (effectiveMapOrientation(this.orientationSetting.get(), this.props.sensors.in.isHeadingAvailable())) {
+        switch (effectiveMapOrientation(this.orientationSetting.get(), this.props.planeSettings.input.headingInput)) {
             case Nav5Orientation.NORTH_UP:
                 ctx = this.children.get("canvas").getDrawingContextWithCenterRange(this.props.sensors.in.gps.coords, range);
                 break;
@@ -177,7 +177,13 @@ export class SuperNav5Page extends SevenLinePage {
                 ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, range, tk);
                 break;
             case Nav5Orientation.HDG_UP:
-                const hdg = this.props.magvar.magToTrue(this.props.sensors.in.headingGyro!);
+                //3-35, #498: a configured heading input that fails draws no map, as TK up without a track
+                const heading = this.props.sensors.in.headingGyro;
+                if (heading === null) {
+                    this.children.get("canvas").clear();
+                    return;
+                }
+                const hdg = this.props.magvar.magToTrue(heading);
                 ctx = this.children.get("canvas").getDrawingContextWithOffsetCenterRangeRotation(this.props.sensors.in.gps.coords, range, hdg);
                 break;
             default:
@@ -192,20 +198,25 @@ export class SuperNav5Page extends SevenLinePage {
             this.drawFlightplan(ctx, legs, activeWaypoint);
         }
 
+        const star = this.getStarWaypoint(activeWaypoint);
+
         if (!this.isDecluttered && this.vorSetting.get() !== SuperNav5VOR.OFF) {
-            this.drawNearestList(ctx, this.props.nearestLists.vorNearestList.getNearestList().filter(this.filterNearestVor.bind(this)), ")", legs);
+            this.drawNearestList(ctx, this.props.nearestLists.vorNearestList.getNearestList().filter(this.filterNearestVor.bind(this)), ")", legs, star);
         }
         if (!this.isDecluttered && this.ndbSetting.get()) {
-            this.drawNearestList(ctx, this.props.nearestLists.ndbNearestList.getNearestList(), "(", legs);
+            this.drawNearestList(ctx, this.props.nearestLists.ndbNearestList.getNearestList(), "(", legs, star);
         }
         if (!this.isDecluttered && this.aptSetting.get()) {
-            this.drawAirports(ctx, legs, range)
+            this.drawAirports(ctx, legs, range, star)
         }
 
         if (this.props.modeController.isObsModeActive() && activeWaypoint.getActiveWpt() !== null) {
             this.drawObs(ctx, activeWaypoint, range);
         } else if (activeWaypoint.isDctNavigation()) {
             this.drawDirectTo(ctx, activeWaypoint);
+        }
+        if (star !== null) {
+            this.drawStar(ctx, star, legs);
         }
 
         this.drawFlightplanLabels(ctx, legs, range);
@@ -321,10 +332,6 @@ export class SuperNav5Page extends SevenLinePage {
         toGeo.set(actGeo);
         toGeo.offset(obs - 180, dist);
         ctx.drawLine(actWpt, toGeo);
-
-        if (activeWaypoint.getActiveFplIdx() === -1) {
-            ctx.drawIcon(actWpt, "%");
-        }
     }
 
     private drawDirectTo(ctx: CoordinateCanvasDrawContext, activeWaypoint: ActiveWaypoint) {
@@ -332,16 +339,37 @@ export class SuperNav5Page extends SevenLinePage {
         //Direct to, to anywhere
         const from = activeWaypoint.getFromWpt()!;
         ctx.drawFlightplanArrow(from, actWpt);
+    }
 
-        if (activeWaypoint.getActiveFplIdx() === -1) {
-            ctx.drawIcon(actWpt, "%");
+    /**
+     * The active waypoint outside FPL 0, the OBS waypoint or the Direct To waypoint, which is drawn as the star. Null when
+     * there is none
+     */
+    private getStarWaypoint(activeWaypoint: ActiveWaypoint): Facility | null {
+        const actWpt = activeWaypoint.getActiveWpt();
+        if (actWpt === null || activeWaypoint.getActiveFplIdx() !== -1) {
+            return null;
+        }
+        return this.props.modeController.isObsModeActive() || activeWaypoint.isDctNavigation() ? actWpt : null;
+    }
+
+    /**
+     * 3-37, 3-38, #499: the star carries the identifier, like every waypoint on the map. A waypoint of FPL 0 is labeled
+     * by drawFlightplanLabels already
+     */
+    private drawStar(ctx: CoordinateCanvasDrawContext, star: Facility, legs: KLNFlightplanLeg[]) {
+        ctx.drawIcon(star, "%");
+        if (!legs.some(leg => ICAO.valueEquals(leg.wpt.icaoStruct, star.icaoStruct))) {
+            ctx.drawLabel(star, star.icaoStruct.ident);
         }
     }
 
-    private drawAirports(ctx: CoordinateCanvasDrawContext, legs: KLNFlightplanLeg[], range: NauticalMiles) {
+    private drawAirports(ctx: CoordinateCanvasDrawContext, legs: KLNFlightplanLeg[], range: NauticalMiles, star: Facility | null) {
         const airports = this.props.nearestLists.aptNearestList.getNearestList();
         for (const airport of airports) {
-            if (!legs.some(leg => ICAO.valueEquals(leg.wpt.icaoStruct, airport.facility.icaoStruct))) { //Don't draw it, if it is already drawn by the flightplan
+            //Don't draw it, if it is already drawn by the flightplan or as the star (#499)
+            if (!legs.some(leg => ICAO.valueEquals(leg.wpt.icaoStruct, airport.facility.icaoStruct))
+                && (star === null || !ICAO.valueEquals(star.icaoStruct, airport.facility.icaoStruct))) {
                 if (range <= 2 && !isUserWaypoint(airport.facility)) {
                     this.drawRunways(ctx, airport.facility, range);
                 } else {
@@ -400,11 +428,13 @@ export class SuperNav5Page extends SevenLinePage {
         }
     }
 
-    private drawNearestList(ctx: CoordinateCanvasDrawContext, waypoints: NearestWpt<Facility>[], icon: string, legs: KLNFlightplanLeg[]) {
+    private drawNearestList(ctx: CoordinateCanvasDrawContext, waypoints: NearestWpt<Facility>[], icon: string, legs: KLNFlightplanLeg[], star: Facility | null) {
         for (const wpt of waypoints) {
             //3-37, figures 3-121 and 3-122, #233: a waypoint of FPL 0 is drawn and labeled once, by the flight plan, as
-            //drawAirports does for airports. By ICAO: the plan and the nearest list load their facilities separately
-            if (legs.some(leg => ICAO.valueEquals(leg.wpt.icaoStruct, wpt.facility.icaoStruct))) {
+            //drawAirports does for airports, and the active waypoint outside FPL 0 once, as the star (#499). By ICAO: the
+            //plan and the nearest list load their facilities separately
+            if (legs.some(leg => ICAO.valueEquals(leg.wpt.icaoStruct, wpt.facility.icaoStruct))
+                || (star !== null && ICAO.valueEquals(star.icaoStruct, wpt.facility.icaoStruct))) {
                 continue;
             }
             ctx.drawIcon(wpt.facility, icon);
@@ -413,7 +443,7 @@ export class SuperNav5Page extends SevenLinePage {
     }
 
     private drawPlaneIcon(ctx: CoordinateCanvasDrawContext) {
-        switch (effectiveMapOrientation(this.orientationSetting.get(), this.props.sensors.in.isHeadingAvailable())) {
+        switch (effectiveMapOrientation(this.orientationSetting.get(), this.props.planeSettings.input.headingInput)) {
             case Nav5Orientation.NORTH_UP:
             case Nav5Orientation.DTK_UP:
                 ctx.drawIcon(this.props.sensors.in.gps.coords, "$");

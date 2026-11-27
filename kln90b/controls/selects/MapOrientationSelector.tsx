@@ -12,14 +12,17 @@ import {ModeController} from "../../services/ModeController";
 export class MapOrientationSelector extends SelectField {
 
 
-    private constructor(valueSet: string[], value: number, private readonly orientationSetting: UserSetting<Nav5Orientation>, private readonly sensors: Sensors, private readonly modeController: ModeController, changedCallback: (value: number) => void) {
+    private constructor(valueSet: string[], value: number, private readonly options: KLN90PlaneSettings, private readonly orientationSetting: UserSetting<Nav5Orientation>, private readonly sensors: Sensors, private readonly modeController: ModeController, changedCallback: (value: number) => void) {
         super(valueSet, value, changedCallback);
     }
 
     public static build(options: KLN90PlaneSettings, orientationSetting: UserSetting<Nav5Orientation>, sensors: Sensors, modeController: ModeController): MapOrientationSelector {
-        return new MapOrientationSelector(this.getValueset(sensors.in.isHeadingAvailable()), effectiveMapOrientation(orientationSetting.get(), sensors.in.isHeadingAvailable()), orientationSetting, sensors, modeController, (orientation) => this.saveMapOrientation(orientationSetting, orientation));
+        return new MapOrientationSelector(this.getValueset(options.input.headingInput), effectiveMapOrientation(orientationSetting.get(), options.input.headingInput), options, orientationSetting, sensors, modeController, (orientation) => this.saveMapOrientation(orientationSetting, orientation));
     }
 
+    /**
+     * 3-35, #498: HDG up is offered with a configured heading input, also while it has failed
+     */
     private static getValueset(headingAvailable: boolean): string[] {
         return headingAvailable ? ["N^  ", "DTK^", "TK^ ", "HDG^"] : ["N^  ", "DTK^", "TK^ "];
     }
@@ -43,7 +46,7 @@ export class MapOrientationSelector extends SelectField {
         } else {
             this.ref!.instance.classList.remove("inverted");
 
-            switch (effectiveMapOrientation(this.value, this.sensors.in.isHeadingAvailable())) {
+            switch (effectiveMapOrientation(this.value, this.options.input.headingInput)) {
                 case Nav5Orientation.NORTH_UP:
                     this.ref.instance.textContent = "N^  ";
                     break;

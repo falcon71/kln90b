@@ -25,6 +25,9 @@ export const enum Nav5Orientation {
 /**
  * #368: HDG up needs a heading input. Without one the map is drawn north up; the stored setting is the pilot's and is kept
  * for when the input returns (an aircraft may switch it on after loading)
+ * @param headingInput Whether a heading input is configured (Input.HeadingInput, L:KLN90B_HeadingInput), not whether a
+ * heading arrives: a configured input that fails keeps HDG up, and the map shows no heading, as TK up without a track
+ * (3-35, #498)
  */
 export function effectiveMapOrientation(orientation: Nav5Orientation, headingInput: boolean): Nav5Orientation {
     return orientation === Nav5Orientation.HDG_UP && !headingInput ? Nav5Orientation.NORTH_UP : orientation;

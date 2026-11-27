@@ -152,6 +152,48 @@ describe('Super NAV 5 OBS field (characterization)', () => {
     });
 });
 
+// 5-35 (#500): the selected course can be changed on Super NAV 5 only while the page shows it in place of the desired
+// track, so with field 2 on BRG or RAD the hidden course is no cursor stop. The cursor runs from the bottom: the scale,
+// field 3, the course, field 2
+describe('Super NAV 5 OBS course and field 2 (5-35, #500)', () => {
+    /** The course in whole magnetic degrees */
+    const course = (unit: HeadlessUnit) => Math.round(unit.props.modeController.getDtkOrObsMagnetic()!) % 360;
+
+    /** The left cursor on field 2, which still shows DTK */
+    async function onField2(unit: HeadlessUnit): Promise<void> {
+        await unit.panel.cursor('L');
+        for (let i = 0; i < 5 && SuperNav5.focused().join('').trim() !== 'DTK'; i++) {
+            await unit.panel.outer('L', -1);
+        }
+        expect(SuperNav5.focused()).toEqual(['DTK   ']); // Precondition
+    }
+
+    it.each([
+        ['BRG', 1],
+        ['RAD', 2],
+    ] as const)('skips the hidden OBS course with field 2 on %s (5-35, #500)', async (_name, steps) => {
+        const {unit} = await enrouteObs();
+        await onField2(unit);
+        await unit.panel.inner('L', steps);
+        await unit.panel.outer('L', 1);
+        const before = course(unit);
+
+        expect(SuperNav5.focused()).toEqual([' TK   ']); // field 3, past the hidden course
+        await unit.panel.inner('L', 1);
+        expect(course(unit)).toBe(before);
+    });
+
+    it('reaches the OBS course from field 2 on DTK (5-35, #500)', async () => {
+        const {unit} = await enrouteObs();
+        await onField2(unit);
+        await unit.panel.outer('L', 1);
+        const before = course(unit);
+
+        await unit.panel.inner('L', 1);
+        expect(course(unit)).toBe((before + 1) % 360);
+    });
+});
+
 // The Super NAV 5 mode row is the 90B's own. The KLN 89 trainer (2026-10-07) shows the OBS course at north as 000, never
 // 360; that rule is applied to this row by analogy
 describe('Super NAV 5 mode row at north (characterization)', () => {

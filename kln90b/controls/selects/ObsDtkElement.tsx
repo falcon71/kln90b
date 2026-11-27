@@ -17,7 +17,6 @@ export class ObsDtkElement implements Field {
     readonly children = NO_CHILDREN;
     public readonly isEntered: boolean = false;
     public isFocused: boolean = false;
-    public isReadonly: boolean = true;
     public isVisible: boolean = true;
 
     protected readonly ref: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
@@ -26,11 +25,22 @@ export class ObsDtkElement implements Field {
     /**
      * @param withoutDegreeWhenEditable Super NAV 5 (#396): where the course can be entered, the colon after OBS takes the
      * cell of the degree sign
+     * @param shownInPlace Super NAV 5 (5-35, #500): whether the host shows the course in place of the desired track.
+     * Hidden behind BRG or RAD, the course is no cursor stop
      */
     constructor(private readonly planeSettings: KLN90PlaneSettings,
                 private readonly sensors: Sensors,
                 private readonly modeController: ModeController,
-                private readonly withoutDegreeWhenEditable: boolean = false) {
+                private readonly withoutDegreeWhenEditable: boolean = false,
+                private readonly shownInPlace: () => boolean = () => true) {
+    }
+
+    /**
+     * Read when the cursor collects its fields, so that a change of field 2 counts at the next knob step and not one
+     * display tick later (#500)
+     */
+    public get isReadonly(): boolean {
+        return !this.canObsBeEntered() || !this.shownInPlace();
     }
 
     public clear(): boolean {
@@ -86,8 +96,6 @@ export class ObsDtkElement implements Field {
         } else {
             this.ref.instance.classList.add("d-none");
         }
-
-        this.isReadonly = !this.canObsBeEntered();
 
         if (blink && this.isFlashing()) {
             this.ref.instance.classList.add("blink");
