@@ -263,6 +263,87 @@ describe('OBS to LEG (5-36)', () => {
         expect(Math.abs(nav.xtkToActive! - 2)).toBeLessThan(0.1);
     });
 
+    // #497: the FROM side after a Direct To outside FPL 0. XYZ lies 3 NM right of the leg ABC - KBBB, 10 NM along it.
+    // Checked in the KLN 89 trainer, 2026-11-27: the FPL 0 leg nearest the aircraft became active with its DTK, TO, the
+    // deviation kept and no Direct To symbol (3 runs); with FPL 0 empty no waypoint was active (3 runs); on the TO side the
+    // waypoint outside the plan stayed (2 runs)
+    describe('after a Direct To outside FPL 0 (#497)', () => {
+        const legCourse = courseDeg(abc, kbbb);
+        const xyz = vor('XYZ', ...latLon(pointFrom(pointFrom(abc, legCourse, 10), legCourse + 90, 3)));
+
+        function latLon(p: { lat: number; lon: number }): [number, number] {
+            return [p.lat, p.lon];
+        }
+
+        /** FPL 0 `legs`, a D-> XYZ from 6 NM before it, OBS on the course `legCourse`, then the aircraft `alongNm` past XYZ */
+        async function obsPastXyz(legs: Facility[], alongNm: number) {
+            const unit = await bootUnit({
+                facilities: [kaaa, abc, kbbb, xyz], position: pointFrom(xyz, legCourse + 180, 6),
+                storage: legs.length > 0 ? savedFlightplan(0, legs) : {},
+            });
+            await settle(unit);
+            await unit.panel.dct();
+            await unit.panel.enterIdent('L', 'XYZ');
+            await unit.panel.ent();
+            await unit.panel.ent();
+            expect(activeIdent(unit)).toBe('XYZ'); // Precondition
+            unit.env.sim.set('Nav OBS:1', 'degrees', legCourse);
+            await unit.panel.obsMode();
+            await vi.advanceTimersByTimeAsync(2000);
+            const position = pointFrom(xyz, legCourse, alongNm);
+            await moveAircraft(unit, position, {groundspeedKt: 120, trackTrue: legCourse});
+            const nav = unit.props.memory.navPage;
+            expect(nav.navmode).toBe(NavMode.ENR_OBS); // Precondition
+            expect(activeIdent(unit)).toBe('XYZ'); // Precondition: OBS does not sequence (5-35)
+            return {unit, nav, position};
+        }
+
+        it('re-activates the FPL 0 leg nearest the aircraft on the FROM side (#497)', async () => {
+            const {unit, nav, position} = await obsPastXyz([kaaa, abc, kbbb], 2);
+            expect(nav.toFrom).toBe(FROM); // Precondition
+
+            await legMode(unit);
+
+            expect(unit.errors).toEqual([]);
+            expect(nav.navmode).toBe(NavMode.ENR_LEG);
+            expect(activeIdent(unit)).toBe('KBBB');
+            expect(nav.activeWaypoint.isDctNavigation()).toBe(false);
+            expect(nav.activeWaypoint.getFromWpt()!.icaoStruct.ident).toBe('ABC');
+            expect(nav.toFrom).not.toBe(FROM);
+            expect(Math.abs(Math.abs(nav.xtkToActive!) - Math.abs(crossTrackNm(position, abc, legCourse)))).toBeLessThan(0.1);
+        });
+
+        it('leaves no active waypoint on the FROM side with an empty FPL 0 (#497)', async () => {
+            const {unit, nav} = await obsPastXyz([], 2);
+            expect(nav.toFrom).toBe(FROM); // Precondition
+
+            await legMode(unit);
+
+            expect(unit.errors).toEqual([]);
+            expect(nav.activeWaypoint.getActiveWpt()).toBeNull();
+        });
+
+        it('leaves no active waypoint on the FROM side with FPL 0 of one waypoint (#497)', async () => {
+            const {unit, nav} = await obsPastXyz([kaaa], 2);
+            expect(nav.toFrom).toBe(FROM); // Precondition
+
+            await legMode(unit);
+
+            expect(unit.errors).toEqual([]);
+            expect(nav.activeWaypoint.getActiveWpt()).toBeNull();
+        });
+
+        it('keeps the waypoint outside the plan on the TO side (#497)', async () => {
+            const {unit, nav} = await obsPastXyz([kaaa, abc, kbbb], -2);
+            expect(nav.toFrom).not.toBe(FROM); // Precondition
+
+            await legMode(unit);
+
+            expect(activeIdent(unit)).toBe('XYZ');
+            expect(nav.activeWaypoint.getActiveFplIdx()).toBe(-1);
+        });
+    });
+
     // 5-36 rule 1: the waypoint that was active in OBS stays active, and with a waypoint twice in FPL 0 that is the copy
     // that was active, not the first one
     /** FPL 0 KAAA, ABC, KBBB, ABC, the second ABC active by a direct-to from FPL 0, then OBS */

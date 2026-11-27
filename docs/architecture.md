@@ -913,7 +913,8 @@ Flightplan really is dead simple".
 - Emits **`activeWaypointChanged`** and persists the active waypoint ICAO to the `activeWaypoint` setting.
 - `assertToMatchesFplIdx()` runs on every getter and compares by **instance** (not ICAO). When the active leg is no
   longer at `fplIdx`, the plan was edited:
-    - a Direct To follows its target to the new index, or becomes a random direct-to when the target was deleted;
+    - a Direct To follows its target to the new index. When the target was deleted it moves to the first remaining copy
+      of the same waypoint, with the same from point (#544), and becomes a random direct-to only when no copy remains (#67);
     - an edit in front of the from waypoint (`legs[idx - 1]` is still `fromPlanLeg`) follows the active leg
       (`followActiveLeg`, #440): the index changes, and the from waypoint, the plan and the waypoint's own started turn
       stay. A turn left over from the waypoint just sequenced is dropped, except the run-out of an abeam turn. Then the
@@ -2111,7 +2112,8 @@ export class Set3Page extends SixLineHalfPage {
    editors of SUP and INT keep `NO SUCH WPT`.
 10. `confirmCurrentValue()` starts confirmation directly. Used by `DirectToPage` (pre-filled from: the FPL 0 cursor
    waypoint → the Super NAV 5 target → the right waypoint page → the active waypoint, or the missed approach on a MAP
-   FROM leg → blank) and by FPL inserts from the REF page (`FplWptEnterMode.CONFIRM`); the left cursor stays on until
+   FROM leg → blank; every default but a non-ACT waypoint page carries its FPL 0 index, so a D-> activates that copy of
+   a waypoint FPL 0 holds twice, #493) and by FPL inserts from the REF page (`FplWptEnterMode.CONFIRM`); the left cursor stays on until
    the approval or rejection (#291).
 
 ### Dynamic lists pattern (FPL, OTH, APT 7/8)

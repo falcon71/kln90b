@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {Facility, FixTypeFlags, ICAO, VorType} from '@microsoft/msfs-sdk';
-import {BootOptions, bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
+import {BootOptions, bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {insertLeg} from '../../../harness/flightplan';
 import {approachWorld, arcWorld, dtWorld, sidStarWorld} from '../../../harness/fixtures';
 import {pointFrom} from '../../../harness/flight/geo';
@@ -294,6 +294,73 @@ describe('ACT page, scanning FPL 0 (4-10)', () => {
         await vi.advanceTimersByTimeAsync(1000);
 
         expect(Screen.read().rows('R')[0]).toBe('  4 ABC D V');
+    });
+});
+
+// Checked in the KLN 89 trainer, 2026-11-27 (#491): the ACT page keeps the waypoint it shows over a sequence, with its
+// number, and only loses the arrow; a page scanned to another waypoint stays there too; the ACT page selected again shows
+// the new active waypoint. dtWorld: KAAA, ABC, DEF, KBBB along 10 E, the leg KAAA - ABC active at the boot
+describe('ACT page over a sequence (the KLN 89 trainer, 2026-11-27, #491)', () => {
+    /** Flies past ABC on the plan, so the unit sequences to DEF */
+    async function passAbc(unit: HeadlessUnit) {
+        await moveAircraft(unit, {lat: 47.6, lon: 10.0}, {groundspeedKt: 120, trackTrue: 0});
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(2); // Precondition: DEF active
+    }
+
+    it('keeps the passed waypoint with its number and without the arrow after a sequence (#491)', async () => {
+        const {kaaa, abc, def, kbbb} = dtWorld();
+        const unit = await bootOnAct([kaaa, abc, def, kbbb], [kaaa, abc, def, kbbb]);
+        expect(Screen.read().rows('R')[0]).toBe('› 2 ABC D V'); // Precondition: the ACT page of the active ABC
+
+        await passAbc(unit);
+
+        expect(unit.errors).toEqual([]);
+        expect(Screen.read().rows('R')[0]).toBe('  2 ABC D V');
+    });
+
+    it('keeps the waypoint scanned to over a sequence (#491)', async () => {
+        const {kaaa, abc, def, kbbb} = dtWorld();
+        const unit = await bootOnAct([kaaa, abc, def, kbbb], [kaaa, abc, def, kbbb]);
+        await unit.panel.scan();
+        await unit.panel.inner('R', -1);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(Screen.read().rows('R')[0]).toBe('  1 KAAA  A'); // Precondition: scanned to KAAA
+
+        await passAbc(unit);
+
+        expect(Screen.read().rows('R')[0]).toBe('  1 KAAA  A');
+    });
+
+    it('shows the new active waypoint when the ACT page is selected again (#491)', async () => {
+        const {kaaa, abc, def, kbbb} = dtWorld();
+        const unit = await bootOnAct([kaaa, abc, def, kbbb], [kaaa, abc, def, kbbb]);
+        await passAbc(unit);
+
+        await unit.panel.selectPage('R', 'NAV 1');
+        await unit.panel.selectPage('R', 'ACT');
+
+        expect(Screen.read().rows('R')[0].slice(0, 7)).toBe('› 3 DEF');
+    });
+});
+
+// #545: the ACT page of the active last waypoint keeps its old number past the end of FPL 0 and loses the arrow when a
+// waypoint in front of it is deleted; an insert in front renumbers it (the test "follows the active waypoint when the
+// flight plan changes" above). Turns red once the bug is fixed
+describe('ACT page after a delete in front of the active last waypoint (#545)', () => {
+    it.fails('shows the new number of the active last waypoint with the arrow (#545)', async () => {
+        const kaaa = airport('KAAA', 47.0, 8.0);
+        const abc = vor('ABC', 47.2, 8.0);
+        const kbbb = airport('KBBB', 47.4, 8.0);
+        const unit = await bootUnit({facilities: [kaaa, abc, kbbb], position: {lat: 47.3, lon: 8.0}, storage: savedFlightplan(0, [kaaa, abc, kbbb])});
+        await settle(unit);
+        await unit.panel.selectPage('R', 'ACT');
+        expect(Screen.read().rows('R')[0]).toBe('› 3 KBBB  A'); // Precondition
+
+        unit.props.memory.fplPage.flightplans[0].deleteLeg(0);
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(Screen.read().rows('R')[0]).toBe('› 2 KBBB  A');
     });
 });
 
