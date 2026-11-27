@@ -131,6 +131,15 @@ export function isObsMode(mode: NavMode): boolean {
  */
 export const APR_RAIM_FLAG_DELAY = 120_000;
 
+/**
+ * 3-56: the progress of the altitude alert towards the NAV 4 selected altitude. REACHED arms the deviation alert
+ */
+export enum AltAlertState {
+    ARMED,
+    REACHING,
+    REACHED,
+}
+
 export class NavPageState {
 
     public isSelfTestActive: boolean = false;
@@ -213,6 +222,9 @@ export class NavPageState {
     public turnPlanCheckPhase: Seconds = 0;
 
     public nav4SelectedAltitude: Feet = 0;
+    /** #518: the altitude alert's state (AltAlert), and the selected altitude it belongs to */
+    public altAlertState: AltAlertState = AltAlertState.ARMED;
+    public altAlertArmedSel: Feet = 0;
     public nav4FromAlt: Feet = 0;
     public nav4VnavWpt: Facility | null = null;
     public nav4VnavDist: NauticalMiles = 0;
@@ -575,6 +587,9 @@ export class VolatileMemory {
         //altitude (2026-10-24). The OBS course is not offered again: the unit powers up in LEG (3-3). The Super NAV 5 range is
         //a cache of the automatic range (SuperNav5Page), not pilot state
         this.navPage.nav4SelectedAltitude = 0;
+        //#518: the altitude alert starts over with the selected altitude
+        this.navPage.altAlertState = AltAlertState.ARMED;
+        this.navPage.altAlertArmedSel = 0;
         this.navPage.obsTrue = 0;
         this.navPage.superNav5ActualRange = 40;
         //The derived values are recomputed by the first calculation tick

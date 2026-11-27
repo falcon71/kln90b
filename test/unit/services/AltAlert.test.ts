@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
 import {AltAlert} from '../../../kln90b/services/AltAlert';
-import {VolatileMemory} from '../../../kln90b/data/VolatileMemory';
+import {AltAlertState, VolatileMemory} from '../../../kln90b/data/VolatileMemory';
 import {KLN90PlaneSettings} from '../../../kln90b/settings/KLN90BPlaneSettings';
 import {Sensors} from '../../../kln90b/Sensors';
 import {KLN90BUserSettings} from '../../../kln90b/settings/KLN90BUserSettings';
@@ -18,14 +18,15 @@ interface Rig {
     tones: number[];
     /** Sets IND and runs one calculation tick */
     at: (indFt: number | null) => void;
-    memory: { navPage: { nav4SelectedAltitude: number } };
+    memory: { navPage: { nav4SelectedAltitude: number, altAlertState: AltAlertState, altAlertArmedSel: number } };
     /** The ALT page's ALERT and WARN (#259) */
     userSettings: KLN90BUserSettings;
 }
 
 function rig(opts: { sel: number, warn?: number, alertEnabled?: boolean, installed?: boolean }): Rig {
     const memory = {
-        navPage: {nav4SelectedAltitude: opts.sel},
+        // #518: the alert's state is in the memory, at its defaults
+        navPage: {nav4SelectedAltitude: opts.sel, altAlertState: AltAlertState.ARMED, altAlertArmedSel: 0},
     };
     // #259: ALERT and WARN are user settings. The rig's own bus keeps the tests of this file apart
     const userSettings = new KLN90BUserSettings(new EventBus());
@@ -178,5 +179,36 @@ describe('AltAlert', () => {
         r.userSettings.getSetting('altAlertEnabled').set(true);
         r.at(4500);
         expect(r.tones).toEqual([3]);
+    });
+
+    // #518: a selected altitude of 0 means none. The power-on resets SEL to 0 (#192) while ALERT ON is kept (#259), so
+    // without this a field below 1000 ft gave three tones right after the power-on (two at 0 ft)
+    it('stays silent with SEL 0 near 0 ft (#518)', () => {
+        const r = rig({sel: 0});
+        r.at(0);
+        r.at(500);
+        r.at(900);
+        expect(r.tones).toEqual([]);
+    });
+
+    it('arms normally once a SEL is entered after SEL 0 (#518)', () => {
+        const r = rig({sel: 0});
+        r.at(500);
+        r.memory.navPage.nav4SelectedAltitude = 1500;
+        r.at(500);
+        r.at(1500);
+        expect(r.tones).toEqual([3, 2]);
+    });
+
+    // #518: setting SEL back to 0 silences the alert, also the deviation alert armed by "reached"
+    it('goes silent when SEL is set to 0 after reaching SEL (#518)', () => {
+        const r = rig({sel: 500});
+        r.at(500);
+        expect(r.tones).toEqual([2]);
+        r.memory.navPage.nav4SelectedAltitude = 0;
+        r.at(500);
+        r.at(0);
+        r.at(1500);
+        expect(r.tones).toEqual([2]);
     });
 });

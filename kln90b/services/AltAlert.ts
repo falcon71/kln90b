@@ -1,24 +1,14 @@
 import {CalcTickable} from "../TickController";
-import {VolatileMemory} from "../data/VolatileMemory";
+import {AltAlertState, VolatileMemory} from "../data/VolatileMemory";
 import {KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {Sensors} from "../Sensors";
 import {Feet} from "../data/Units";
 import {KLN90BUserSettings} from "../settings/KLN90BUserSettings";
 
-enum AltAlertState {
-    ARMED,
-    REACHING,
-    REACHED,
-}
-
 /**
- * 3-56
+ * 3-56. The state is kept in memory.navPage, so that a power-on resets it (#518)
  */
 export class AltAlert implements CalcTickable {
-
-    private state: AltAlertState = AltAlertState.ARMED;
-    private selectedAltitude = 0;
-
 
     constructor(private memory: VolatileMemory, private settings: KLN90PlaneSettings, private sensors: Sensors, private readonly userSettings: KLN90BUserSettings) {
     }
@@ -29,34 +19,39 @@ export class AltAlert implements CalcTickable {
             return;
         }
 
+        const nav = this.memory.navPage;
         const roundetAlt = Math.round(indicatedAlt / 100) * 100;
-        if (this.memory.navPage.nav4SelectedAltitude !== this.selectedAltitude) {
-            this.state = AltAlertState.ARMED;
-            this.selectedAltitude = this.memory.navPage.nav4SelectedAltitude;
+        if (nav.nav4SelectedAltitude !== nav.altAlertArmedSel) {
+            nav.altAlertState = AltAlertState.ARMED;
+            nav.altAlertArmedSel = nav.nav4SelectedAltitude;
         }
+        //#518: a selected altitude of 0 means none. The power-on resets it (#192) while ALERT ON is kept (#259)
+        if (nav.altAlertArmedSel === 0) {
+            return;
+        }
+        const selectedAltitude = nav.altAlertArmedSel;
 
-
-        switch (this.state) {
+        switch (nav.altAlertState) {
             case AltAlertState.ARMED:
-                if (roundetAlt === this.selectedAltitude) {
-                    this.state = AltAlertState.REACHED;
+                if (roundetAlt === selectedAltitude) {
+                    nav.altAlertState = AltAlertState.REACHED;
                     this.sensors.out.audioGenerator.shortBeeps(2);
-                } else if (this.isAltWithinWindow(roundetAlt, this.selectedAltitude, 1000)) {
-                    this.state = AltAlertState.REACHING;
+                } else if (this.isAltWithinWindow(roundetAlt, selectedAltitude, 1000)) {
+                    nav.altAlertState = AltAlertState.REACHING;
                     this.sensors.out.audioGenerator.shortBeeps(3);
                 }
                 return;
             case AltAlertState.REACHING:
-                if (roundetAlt === this.selectedAltitude) {
-                    this.state = AltAlertState.REACHED;
+                if (roundetAlt === selectedAltitude) {
+                    nav.altAlertState = AltAlertState.REACHED;
                     this.sensors.out.audioGenerator.shortBeeps(2);
-                } else if (!this.isAltWithinWindow(roundetAlt, this.selectedAltitude, 1000)) {
-                    this.state = AltAlertState.ARMED;
+                } else if (!this.isAltWithinWindow(roundetAlt, selectedAltitude, 1000)) {
+                    nav.altAlertState = AltAlertState.ARMED;
                 }
                 return;
             case AltAlertState.REACHED:
-                if (!this.isAltWithinWindow(roundetAlt, this.selectedAltitude, this.userSettings.getSetting("altAlertWarn").get())) {
-                    this.state = AltAlertState.REACHING;
+                if (!this.isAltWithinWindow(roundetAlt, selectedAltitude, this.userSettings.getSetting("altAlertWarn").get())) {
+                    nav.altAlertState = AltAlertState.REACHING;
                     this.sensors.out.audioGenerator.shortBeeps(4);
                 }
                 return;
