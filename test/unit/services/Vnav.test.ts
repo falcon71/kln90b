@@ -245,6 +245,26 @@ describe('Vnav states', () => {
         expect(vnav.state).toBe(VnavState.Inactive);
     });
 
+    // characterization: the 90B takes only offsets before the waypoint: the offset makes the unit reach the altitude
+    // a given distance before it (5-8), and NAV 4 shows a fixed minus sign before the offset (figure 5-25). With
+    // offset 0 the advisory altitude rises again past the waypoint and VNAV stays active; the KLN 89 trainer showed
+    // the same rise, and the maintainer kept it (#516, not planned). 10 NM before: 3809.5 ft, 0.05 NM: 1909.5 ft,
+    // 2 NM past: 2281.9 ft
+    it('keeps VNAV active past a waypoint it does not sequence with offset 0, the advisory altitude rising again (KLN 89 trainer 2026-11-27, #516)', () => {
+        const {vnav, nav} = dct({distToActive: 10, ind: 7500, angle: -1.8});
+        vnav.armVnav();
+        expect(vnav.state).toBe(VnavState.Active);
+        expect(vnav.advisoryAltitude).toBeCloseTo(3809.5, 0);
+        nav.distToActive = 0.05;
+        vnav.tick();
+        expect(vnav.state).toBe(VnavState.Active);
+        expect(vnav.advisoryAltitude).toBeCloseTo(1909.5, 0);
+        nav.distToActive = 2; // the distance after passing the waypoint
+        vnav.tick();
+        expect(vnav.state).toBe(VnavState.Active);
+        expect(vnav.advisoryAltitude).toBeCloseTo(2281.9, 0);
+    });
+
     // 5-7: an ascent: from 3000 to 9000 ft at +2.0 deg the climb needs 28.28 NM; 20 NM before the target it is
     // active with 9000 - tan(2 deg) * 20 NM = 4756.3 ft
     it('guides a climb with an advisory altitude below SEL (5-7)', () => {
