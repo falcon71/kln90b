@@ -456,6 +456,14 @@ class PressAltToSetBaroMessage implements Message {
     constructor(private readonly navState: NavPageState, private readonly pageManager: PageManager, private readonly planeSettings: KLN90PlaneSettings) {
     }
 
+    /**
+     * A power-on starts in ENR-LEG. The mode controller ticks first and may arm again before this message sees the
+     * ENR-LEG, which is still an arming (#513)
+     */
+    public onPowerOff(): void {
+        this.lastMode = NavMode.ENR_LEG;
+    }
+
     public isConditionValid(): boolean {
         //6-8: Not displayed when an air data computer supplies the barometric pressure. The ALT page is read-only then
         if (isBaroTransmitted(this.planeSettings)) {
@@ -464,7 +472,10 @@ class PressAltToSetBaroMessage implements Message {
 
         const mode = this.navState.navmode;
         if (mode !== this.lastMode) {
-            if (mode === NavMode.ARM_OBS || mode === NavMode.ARM_LEG) {
+            //6-8, B-3: asked at the arming, which is the change from en route into an arm mode. A change between the
+            //arm modes or from approach active back to arm is no new arming (#513)
+            const wasEnroute = this.lastMode === NavMode.ENR_LEG || this.lastMode === NavMode.ENR_OBS;
+            if (wasEnroute && (mode === NavMode.ARM_OBS || mode === NavMode.ARM_LEG)) {
                 this.altShown = false;
             }
             this.lastMode = mode;
