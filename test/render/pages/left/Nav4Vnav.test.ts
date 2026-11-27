@@ -375,3 +375,53 @@ describe('VNAV and the switch to OBS (checked in the KLN 89 trainer, 2026-10-14,
         expect(unit.props.memory.navPage.nav4VnavWpt!.icaoStruct.ident).toBe('MIDAA');
     });
 });
+
+describe('NAV 4 VNAV while the navigation is flagged (#514)', () => {
+    // Flags the navigation through the receiver: NavCalculator sets the flag at its next 1 Hz tick
+    async function flag(unit: HeadlessUnit) {
+        const spy = vi.spyOn(unit.props.sensors.in.gps, 'isValid').mockReturnValue(false);
+        await vi.advanceTimersByTimeAsync(2000);
+        return spy;
+    }
+
+    it('shows VNV IN--:-- while armed and flagged, and the countdown again afterwards (#514)', async () => {
+        const unit = await bootAt(40, {angle: -1.8});
+        unit.props.vnav.armVnav();
+        await unit.panel.show('L', 'NAV 4');
+        expect(unit.props.vnav.state).toBe(VnavState.Armed);
+
+        const spy = await flag(unit);
+
+        expect(unit.props.memory.navPage.distToActive).toBeNull(); // The precondition: the flag is set
+        expect(Screen.read().rows('L')[0]).toBe('VNV IN--:--');
+        expect(Screen.read().rows('L')[5]).toBe('ANGLE:-1.8°');
+
+        spy.mockRestore();
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(Screen.read().rows('L')[0]).toMatch(/^VNV IN [ 0-9]?[0-9]:[0-9]{2}/);
+    });
+
+    it('shows VNV -----ft while active and flagged (#514)', async () => {
+        const unit = await bootAt(31, {angle: -1.8});
+        unit.props.vnav.armVnav();
+        await unit.panel.show('L', 'NAV 4');
+        expect(unit.props.vnav.state).toBe(VnavState.Active);
+
+        await flag(unit);
+
+        expect(unit.props.memory.navPage.distToActive).toBeNull();
+        expect(Screen.read().rows('L')[0]).toBe('VNV -----ft');
+    });
+
+    it('shows dashes for a computed ANGLE while flagged (#514)', async () => {
+        const unit = await bootAt(64.8);
+        await unit.panel.show('L', 'NAV 4');
+        expect(Screen.read().rows('L')[5]).toBe('ANGLE:-0.8°'); // The precondition: a computed angle shows
+
+        await flag(unit);
+
+        expect(unit.props.memory.navPage.distToActive).toBeNull();
+        expect(Screen.read().rows('L')[5]).toBe('ANGLE: -.-°');
+    });
+});

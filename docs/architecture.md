@@ -1170,7 +1170,9 @@ comment gives the sources for the 1 Hz rate.
 `navPage.nav4*` fields and has no sim output. Bringing the cursor onto ANGLE starts it from Inactive (a cursor
 resting there does not), and only on an angle that ANGLE shows as 0.1 to 9.9 (#73, #501; a computed angle beyond that shows dashes); an angle entered on ANGLE re-arms it
 (`setAngle`, #418). When the path reaches SEL or a programmed VNAV waypoint stops being valid, it resets the NAV 4
-inputs as the KLN 89 does: angle, offset and waypoint cleared, FR set to SEL (#73).
+inputs as the KLN 89 does: angle, offset and waypoint cleared, FR set to SEL (#73). While the navigation is flagged
+(`distToActive` null: a lost fix or the APR integrity flag) it holds its state and inputs, shows dashes for the time and
+the advisory altitude, and goes on along its path when the position returns (#514).
 
 **`KLNMagvar`** (`data/navdata/KLNMagvar.ts`):
 

@@ -528,6 +528,111 @@ describe('Vnav states', () => {
     });
 });
 
+describe('Vnav and the NAV flag (#514)', () => {
+    // The flag is distToActive null (a lost fix or the APR integrity flag). The KLN 89 trainer cannot lose its position;
+    // it counted an active VNAV down to its original start again after a position jump back, so the path is stored and
+    // not re-derived from the flag.
+    it('holds an armed VNAV and its inputs while flagged and goes active on the stored path afterwards (#514)', () => {
+        const {vnav, nav} = dct({distToActive: 40, ind: 7500, offset: 2, angle: -1.8});
+        vnav.armVnav();
+        expect(vnav.state).toBe(VnavState.Armed);
+
+        nav.distToActive = null as unknown as number;
+        vnav.tick();
+
+        expect(vnav.state).toBe(VnavState.Armed);
+        expect(vnav.timeToVnav).toBeNull();
+        expect(vnav.advisoryAltitude).toBeNull();
+        expect(nav.nav4VnavAngle).toBe(-1.8);
+        expect(nav.nav4VnavWpt).toBe(WPT_B);
+        expect(nav.nav4VnavDist).toBe(2);
+        expect(nav.nav4FromAlt).toBe(0); // a reset would set 1900
+
+        nav.distToActive = 31;
+        vnav.tick();
+
+        expect(vnav.state).toBe(VnavState.Active);
+        expect(vnav.advisoryAltitude).toBeCloseTo(7437.5, 0);
+    });
+
+    it('holds an active VNAV while flagged and goes on along the path (#514)', () => {
+        const {vnav, nav} = dct({distToActive: 31, ind: 7500, offset: 2, angle: -1.8});
+        vnav.armVnav();
+        vnav.tick();
+        expect(vnav.state).toBe(VnavState.Active);
+
+        nav.distToActive = null as unknown as number;
+        vnav.tick();
+
+        expect(vnav.state).toBe(VnavState.Active);
+        expect(vnav.advisoryAltitude).toBeNull();
+
+        nav.distToActive = 12;
+        vnav.tick();
+
+        expect(vnav.state).toBe(VnavState.Active);
+        expect(vnav.advisoryAltitude).toBeCloseTo(3809.5, 0);
+    });
+
+    it('ends with the usual reset at the first tick back when the end passed while flagged (#514)', () => {
+        const {vnav, nav} = dct({distToActive: 31, ind: 7500, offset: 2, angle: -1.8});
+        vnav.armVnav();
+        vnav.tick();
+        expect(vnav.state).toBe(VnavState.Active);
+        nav.distToActive = null as unknown as number;
+        vnav.tick();
+
+        expect(vnav.state).toBe(VnavState.Active);
+        expect(nav.nav4VnavWpt).toBe(WPT_B);
+        expect(nav.nav4VnavAngle).toBe(-1.8);
+        expect(nav.nav4VnavDist).toBe(2);
+
+        nav.distToActive = 1.9;
+        vnav.tick();
+
+        expect(vnav.state).toBe(VnavState.Inactive);
+        expect(nav.nav4FromAlt).toBe(1900);
+        expect(nav.nav4VnavWpt).toBeNull();
+    });
+
+    it('holds VNAV to a waypoint further ahead in FPL 0 (#514)', () => {
+        const {vnav, nav} = vnavFor({fplIdx: 1, active: WPT_B, distToActive: 20, ind: 7500, angle: -1.8});
+        nav.nav4VnavWpt = WPT_C;
+        vnav.armVnav();
+        const state = vnav.state;
+        expect(state).not.toBe(VnavState.Inactive);
+
+        nav.distToActive = null as unknown as number;
+        vnav.tick();
+
+        expect(vnav.state).toBe(state);
+        expect(vnav.timeToVnav).toBeNull();
+        expect(vnav.advisoryAltitude).toBeNull();
+        expect(nav.nav4VnavWpt).toBe(WPT_C);
+    });
+
+    it('gives no computed angle while flagged and starts nothing (#514)', () => {
+        const {vnav, nav} = dct({distToActive: 64.8, ind: 7500});
+        nav.distToActive = null as unknown as number;
+
+        expect(vnav.getAngle()).toBeNull();
+        vnav.armVnav();
+
+        expect(vnav.state).toBe(VnavState.Inactive);
+    });
+
+    it('shows a programmed angle and arms on an entered angle while flagged (#514)', () => {
+        const {vnav, nav} = dct({distToActive: 64.8, ind: 7500});
+        nav.distToActive = null as unknown as number;
+
+        vnav.setAngle(-1.8);
+
+        expect(vnav.state).toBe(VnavState.Armed);
+        expect(vnav.timeToVnav).toBeNull();
+        expect(vnav.getAngle()).toBe(-1.8);
+    });
+});
+
 describe('Vnav.formatDuration', () => {
     // 5-8 (figure 5-27), 5-9: the countdown is minutes and seconds, "VNV IN 8:53" and "V 4:53"
     it('formats minutes and seconds (5-8, 5-9)', () => {

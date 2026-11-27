@@ -387,6 +387,14 @@ describe('VNV ALERT', () => {
         expect(armed(91).h.tick()).toEqual([]);
     });
 
+    // null <= 90 is true in JavaScript, so a null time (the navigation is flagged) must be left out explicitly
+    it('posts no VNV ALERT while flagged (#514)', () => {
+        const {w, h} = armed(60);
+        expect(h.tick()).toEqual(['VNV ALERT']); // The precondition: it shows with a time
+        w.timeToVnav = null;
+        expect(h.tick()).toEqual([]);
+    });
+
     it('goes when VNAV is no longer armed (characterization)', () => {
         const {w, h} = armed(60);
         expect(h.tick()).toEqual(['VNV ALERT']); // The precondition: it shows while armed

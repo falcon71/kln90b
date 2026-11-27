@@ -36,8 +36,17 @@ export class Vnav implements CalcTickable {
             return;
         }
 
+        //#514: while the navigation is flagged (a lost fix, or the integrity flag of the approach) the distance is
+        //unknown. The state and the inputs stay, the time and the advisory altitude are null (dashes) and the path goes
+        //on where the position returns. The KLN 89 trainer cannot lose its position; it counted an active VNAV down to
+        //its original start again after a position jump back, so it also keeps the path.
+        const distToTarget = this.getDistanceToTarget(this.navState.nav4VnavWpt);
+        if (distToTarget === null) {
+            return;
+        }
+
         if (this.state === VnavState.Armed) {
-            const distToVnav = this.getDistanceToTarget(this.navState.nav4VnavWpt!) - this.calcDistWithAngle();
+            const distToVnav = distToTarget - this.calcDistWithAngle();
             this.timeToVnav = distToVnav / this.sensors.in.gps.groundspeed * HOURS_TO_SECONDS;
             if (!(this.timeToVnav > 0)) { //Also true for NaN, 0 NM at 0 kt: the descent starts where the aircraft is
                 this.state = VnavState.Active;
@@ -45,7 +54,6 @@ export class Vnav implements CalcTickable {
         }
 
         if (this.state === VnavState.Active) {
-            const distToTarget = this.getDistanceToTarget(this.navState.nav4VnavWpt!);
             this.advisoryAltitude = this.calcAltitude(distToTarget);
             if ((this.navState.nav4VnavAngle! > 0 && this.advisoryAltitude >= this.navState.nav4SelectedAltitude) //climb
                 || (this.navState.nav4VnavAngle! < 0 && this.advisoryAltitude <= this.navState.nav4SelectedAltitude)//descend
@@ -62,7 +70,10 @@ export class Vnav implements CalcTickable {
         return this.navState.nav4VnavWpt ?? this.navState.activeWaypoint.getActiveWpt();
     }
 
-    public getAngle(): Degrees {
+    /**
+     * The programmed angle, else the computed one; null for a computed angle while the distance is unknown (#514)
+     */
+    public getAngle(): Degrees | null {
         const altFrom = this.sensors.in.airdata.getIndicatedAlt() ?? this.navState.nav4FromAlt;
 
         if (this.navState.nav4VnavAngle === null) {
@@ -71,7 +82,12 @@ export class Vnav implements CalcTickable {
                 return 0;
             }
 
-            return this.calculateAngle(altFrom, this.navState.nav4SelectedAltitude, this.getDistanceToTarget(vnavWpt));
+            const dist = this.getDistanceToTarget(vnavWpt);
+            if (dist === null) {
+                return null;
+            }
+
+            return this.calculateAngle(altFrom, this.navState.nav4SelectedAltitude, dist);
         } else {
             return this.navState.nav4VnavAngle;
         }
@@ -83,8 +99,9 @@ export class Vnav implements CalcTickable {
         //An angle that shows 0.0 starts nothing, as the 89 with its VS at 0 (#73). The field shows dashes for an angle
         //of 10 or more and for NaN (#314), and the cursor on the dashes starts nothing: the 89 had no angle limit on its
         //VS field and started nothing on its dashes (trainer 2026-11-27, #501). Only 0.1 to 9.9 as shown starts.
-        const tenths = Math.round(Math.abs(angle) * 10);
-        if (this.state === VnavState.Inactive && tenths >= 1 && tenths <= 99) {
+        //No computed angle while the navigation is flagged (null): nothing starts either (#514).
+        const tenths = angle === null ? NaN : Math.round(Math.abs(angle) * 10);
+        if (angle !== null && this.state === VnavState.Inactive && tenths >= 1 && tenths <= 99) {
             this.navState.nav4VnavAngle = angle;
             this.navState.nav4VnavWpt = this.getVnavWaypoint();
             this.state = VnavState.Armed;
@@ -192,16 +209,20 @@ export class Vnav implements CalcTickable {
     /**
      * Returns the distance from the current position to the given waypoint.
      * This function assumes, that the WPT is either the active waypoint or it is a future WPT in the FPL.
+     * Null while the navigation is flagged and the distance to the active waypoint is unknown (#514).
      * @param target
      * @private
      */
-    private getDistanceToTarget(target: Facility): NauticalMiles {
+    private getDistanceToTarget(target: Facility): NauticalMiles | null {
         console.assert(this.isValidVnavWpt(target), "VNAV Wpt is not valid", target);
+        if (this.navState.distToActive === null) {
+            return null;
+        }
         const activeWpt = this.navState.activeWaypoint.getActiveWpt()!;
         if (ICAO.valueEquals(activeWpt.icaoStruct, target.icaoStruct)) {
-            return this.navState.distToActive! - this.navState.nav4VnavDist;
+            return this.navState.distToActive - this.navState.nav4VnavDist;
         } else {
-            let dist = this.navState.distToActive! - this.navState.nav4VnavDist;
+            let dist = this.navState.distToActive - this.navState.nav4VnavDist;
             const legs = this.fpl0.getLegs();
             const fplIdx = this.navState.activeWaypoint.getActiveFplIdx();
             for (let i = fplIdx + 1; i < legs.length; i++) {

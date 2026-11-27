@@ -111,13 +111,18 @@ abstract class Nav4Page extends SixLineHalfPage {
             case VnavState.Inactive:
                 return "VNV INACTV";
             case VnavState.Armed:
-                if (vnav.timeToVnav! / 60 > 10) {
+                if (vnav.timeToVnav === null) { //The navigation is flagged (#514)
+                    return "VNV IN--:--";
+                } else if (vnav.timeToVnav / 60 > 10) {
                     return "VNV ARMED";
                 } else {
                     return `VNV IN${this.props.vnav.formatDuration(vnav.timeToVnav)}`;
                 }
             case VnavState.Active:
-                return `VNV${this.formatAlt(vnav.advisoryAltitude!)}ft`;
+                if (vnav.advisoryAltitude === null) { //The navigation is flagged (#514)
+                    return "VNV -----ft";
+                }
+                return `VNV${this.formatAlt(vnav.advisoryAltitude)}ft`;
         }
     }
 

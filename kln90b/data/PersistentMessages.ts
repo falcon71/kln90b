@@ -508,12 +508,13 @@ class VnavAlertMessage implements Message {
     }
 
     public isConditionValid(): boolean {
-        if (this.vnav.state !== VnavState.Armed) {
+        //A null time (the navigation is flagged, #514) is not 0: null <= 90 would be true
+        if (this.vnav.state !== VnavState.Armed || this.vnav.timeToVnav === null) {
             this.nav4Shown = false;
             return false;
         }
 
-        if (this.vnav.timeToVnav! <= 90) {
+        if (this.vnav.timeToVnav <= 90) {
             if (!this.nav4Shown) {
                 const mainPage = this.pageManager.getCurrentPage();
                 if (mainPage instanceof MainPage) {
