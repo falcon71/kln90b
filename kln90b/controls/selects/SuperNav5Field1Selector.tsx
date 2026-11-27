@@ -58,13 +58,18 @@ export class SuperNav5Field1Selector extends SelectField {
             case VnavState.Inactive:
                 return "V OFF";
             case VnavState.Armed:
-                if (vnav.timeToVnav! / 60 > 10) {
+                if (vnav.timeToVnav === null) { //The navigation is flagged (#514)
+                    return "V--:--";
+                } else if (vnav.timeToVnav / 60 > 10) {
                     return "V ARM";
                 } else {
                     return `V${this.vnav.formatDuration(vnav.timeToVnav)}`;
                 }
             case VnavState.Active:
-                return `V${this.formatAlt(vnav.advisoryAltitude!)}`;
+                if (vnav.advisoryAltitude === null) { //The navigation is flagged (#514)
+                    return "V-----";
+                }
+                return `V${this.formatAlt(vnav.advisoryAltitude)}`;
         }
     }
 

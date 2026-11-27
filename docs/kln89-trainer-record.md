@@ -1063,3 +1063,31 @@ and, for the copies, MSN BAE FAH GRB BAE)
   aircraft, which acts like a relaunch; the 90B's SET 1 does not move the aircraft, so this is not used.
 - Left behind: the 89 running on NAV 1 in Leg mode, FPL 0 MSN BAE FAH GRB with the leg FAH - GRB active, the new plans
   FPL 3 MSN BAE FAH GRB and FPL 4 MSN BAE FAH GRB BAE; the old FPL 0 was overwritten; no user waypoints.
+
+**2026-11-27** (agent checks for #516, #514, #517 and #501, VNAV; the KLN 89 trainer; the VM was not started,
+stopped or reset)
+- VNAV to a waypoint the unit does not sequence, offset 0 (high): in OBS mode after a Direct To, and in Leg mode with
+  the last waypoint of FPL 0, VNAV stayed active after the waypoint and the advisory altitude rose again with the
+  distance past it (0.3 NM past 700 ft, 5.0 NM past 3700 ft, selected 500); NAV 1 showed FROM and the same value.
+  With an offset of +2 NM the advisory kept descending after the waypoint and VNAV ended with the usual reset between
+  1.7 and 2.2 NM past it, so a non-zero offset is measured along the track; why offset 0 is not is unknown (#516).
+- The trainer's VNAV state follows the position and the stored path: after a jump back before the waypoint an active
+  VNAV showed a countdown to the original start point again. VNAV survived a position jump, a Direct To and OBS.
+- Navigation flags (#514) cannot be observed: the trainer simulates no satellites (OTH 1 state and OTH 2 dashed, the
+  knob does nothing there) and never loses its position.
+- The VNAV alert prompt (#517, medium): it appeared only at a recompute, at once, when the countdown was first found
+  under about 90 s, also while ALT 2 was up. Without a recompute it never came; one per arming. MSG cleared the prompt
+  without showing a message page, so its text could not be read.
+- Required vertical speed for steep geometry (#501): no limit by angle (10, 15, 30 and 39 degrees showed their
+  values truncated to 100 fpm, and the cursor on the field started VNAV at 30 degrees); above about 9900 fpm the field
+  showed dashes, the cursor on it gave +0000 that the knob could not change, and VNAV did not start.
+- The maintainer then checked the trainer's VNAV himself and found it broken (it recomputes only when an ALT 2 value is
+  turned; resetting its user data did not help). Outcome: #516 kept as not planned, since its behavior is plausible;
+  #517 decided on the guides and the maintainer's reading, not on the trainer; #501 fixed (dashes, no start).
+
+**2026-11-27** (agent check for #517 on the third-party AVsoftech KLN 90B trainer, which is unreliable; the VM was not
+started, stopped or reset)
+- The VNAV alert cannot be observed there: an angle entered on NAV 4 gave VNV ARMED and stayed so through the 90 s
+  point and past the start point (level at 19000 ft, 200 kt, 6.1 degrees to an airport 18 NM ahead); the computed angle
+  read -0.1 degrees where about 3 was due, and moving the cursor onto it started VNAV at once. No countdown and no VNV
+  ALERT appeared. No evidence for #517.

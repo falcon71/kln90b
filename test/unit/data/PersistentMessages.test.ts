@@ -3,10 +3,8 @@ import {buildPersistentMessages} from '../../../kln90b/data/PersistentMessages';
 import {MessageHandler} from '../../../kln90b/data/MessageHandler';
 import {NavMode} from '../../../kln90b/data/VolatileMemory';
 import {KLNFixType} from '../../../kln90b/data/flightplan/Flightplan';
-import {VnavState} from '../../../kln90b/services/Vnav';
 import {MainPage} from '../../../kln90b/pages/MainPage';
 import {AltPage} from '../../../kln90b/pages/left/AltPage';
-import {Nav4LeftPage, Nav4RightPage} from '../../../kln90b/pages/left/Nav4Page';
 import {Nav2Page} from '../../../kln90b/pages/left/Nav2Page';
 import {PageProps} from '../../../kln90b/pages/Page';
 
@@ -25,8 +23,6 @@ interface World {
     dtkMag: number | null;
     obsIn: number | null;
     obsOut: number | null;
-    vnavState: VnavState;
-    timeToVnav: number | null;
     left: object;
     right: object;
     obsTarget: number;
@@ -67,8 +63,6 @@ function quietWorld(): World {
         dtkMag: null,
         obsIn: null,
         obsOut: null,
-        vnavState: VnavState.Inactive,
-        timeToVnav: null,
         left: pageOf(Nav2Page),
         right: pageOf(Nav2Page),
         obsTarget: 0,
@@ -134,14 +128,6 @@ function harness(w: World) {
         modeController: {isObsModeActive: () => w.obsMode, getDtkOrObsMagnetic: () => w.dtkMag},
         magvar: {isMagvarValid: () => w.magvarValid},
         pageManager: {getCurrentPage: () => mainPage},
-        vnav: {
-            get state() {
-                return w.vnavState;
-            },
-            get timeToVnav() {
-                return w.timeToVnav;
-            },
-        },
         sensors: {
             in: {
                 get obsMag() {
@@ -364,88 +350,6 @@ describe('MAGNETIC VAR INVALID (B-2, 5-44)', () => {
         expect(h.tick()).toHaveLength(1); // The precondition: it shows before the entry
         w.userMagvar = -10;
         expect(h.tick()).toEqual([]);
-    });
-});
-
-describe('VNV ALERT', () => {
-    // About 90 s before the VNAV start, unless NAV 4 is on the screen (B-4 on the spec tests below). VNAV is armed on
-    // NAV 4, so the unit ticks with VNAV inactive first
-    const armed = (seconds: number, w = quietWorld()) => {
-        const h = harness(w);
-        h.tick();
-        w.vnavState = VnavState.Armed;
-        w.timeToVnav = seconds;
-        return {w, h};
-    };
-
-    it('shows 90 s before the start (B-4)', () => {
-        expect(armed(90).h.tick()).toEqual(['VNV ALERT']);
-    });
-
-    // The manual says about 90 s, so the exact cut-off at 91 s is the code's choice (PersistentMessages.ts, timeToVnav <= 90)
-    it('does not show 91 s before the start (characterization)', () => {
-        expect(armed(91).h.tick()).toEqual([]);
-    });
-
-    it('goes when VNAV is no longer armed (characterization)', () => {
-        const {w, h} = armed(60);
-        expect(h.tick()).toEqual(['VNV ALERT']); // The precondition: it shows while armed
-        w.vnavState = VnavState.Inactive;
-        expect(h.tick()).toEqual([]);
-    });
-
-    // The alert warns of the start of the descent, so it has no purpose once VNAV is active
-    it('goes when the descent has started and VNAV is active (characterization)', () => {
-        const {w, h} = armed(60);
-        expect(h.tick()).toEqual(['VNV ALERT']); // The precondition: it shows while armed
-        w.vnavState = VnavState.Active;
-        expect(h.tick()).toEqual([]);
-    });
-
-    it('does not show with NAV 4 on the left (B-4)', () => {
-        const w = quietWorld();
-        w.left = pageOf(Nav4LeftPage);
-        expect(armed(60, w).h.tick()).toEqual([]);
-    });
-
-    it('does not show with NAV 4 on the right (B-4)', () => {
-        const w = quietWorld();
-        w.right = pageOf(Nav4RightPage);
-        expect(armed(60, w).h.tick()).toEqual([]);
-    });
-
-    it('goes once NAV 4 is selected, and does not come back when NAV 4 is left again (characterization)', () => {
-        const {w, h} = armed(80);
-        expect(h.tick()).toEqual(['VNV ALERT']);
-        w.right = pageOf(Nav4RightPage);
-        w.timeToVnav = 79;
-        expect(h.tick()).toEqual([]);
-        w.right = pageOf(Nav2Page);
-        w.timeToVnav = 78;
-        expect(h.tick()).toEqual([]);
-    });
-
-    it('comes back for a new VNAV after the next arming (characterization)', () => {
-        const {w, h} = armed(80);
-        w.right = pageOf(Nav4RightPage);
-        h.tick();
-        w.right = pageOf(Nav2Page);
-        w.vnavState = VnavState.Inactive;
-        h.tick();
-        w.vnavState = VnavState.Armed;
-        w.timeToVnav = 60;
-        expect(h.tick()).toEqual(['VNV ALERT']);
-    });
-
-    it('comes back when the time to the start rises above 90 s and falls again (characterization)', () => {
-        const {w, h} = armed(80);
-        w.right = pageOf(Nav4RightPage);
-        h.tick();
-        w.right = pageOf(Nav2Page);
-        w.timeToVnav = 100;
-        expect(h.tick()).toEqual([]);
-        w.timeToVnav = 80;
-        expect(h.tick()).toEqual(['VNV ALERT']);
     });
 });
 

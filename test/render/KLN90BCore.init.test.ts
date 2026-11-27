@@ -12,6 +12,7 @@ import {NavCalculator} from '../../kln90b/data/navdata/NavCalculator';
 import {AirspaceAlert} from '../../kln90b/data/navdata/AirspaceAlert';
 import {HtAboveAirportAlert} from '../../kln90b/services/HtAboveAirportAlert';
 import {AltAlert} from '../../kln90b/services/AltAlert';
+import {VnavAlert} from '../../kln90b/services/VnavAlert';
 import {Timers} from '../../kln90b/services/Timers';
 import {RollSteeringController} from '../../kln90b/services/RollSteeringController';
 import {SignalOutputFillterTick} from '../../kln90b/services/SignalOutputFillterTick';
@@ -87,14 +88,14 @@ describe('the order of the calculation tickables (spec, docs/architecture.md Cor
                 [NavCalculator, 'NavCalculator'], [AirspaceAlert, 'airspaceAlert'],
                 [HtAboveAirportAlert, 'HtAboveAirportAlert'], [AltAlert, 'AltAlert'], [FailureTrigger, 'FailureTrigger'], [FailureDetector, 'FailureDetector'], [Timers, 'Timers'],
                 [RollSteeringController, 'RollSteeringController'],
-                [SignalOutputFillterTick, 'SignalOutputFillterTick'],
+                [SignalOutputFillterTick, 'SignalOutputFillterTick'], [VnavAlert, 'VnavAlert'],
             ];
             return byClass.find(([cls]) => t instanceof cls)?.[1] ?? 'unknown';
         };
 
         expect(tickController.calcTickables.map(name)).toEqual([
             'sensors', 'FailureTrigger', 'FailureDetector', 'magvar', 'ndbNearestList', 'aptNearestList', 'vorNearestList', 'modeController',
-            'NavCalculator', 'airspaceAlert', 'HtAboveAirportAlert', 'AltAlert', 'Timers', 'vnav', 'messageHandler',
+            'NavCalculator', 'airspaceAlert', 'HtAboveAirportAlert', 'AltAlert', 'Timers', 'vnav', 'VnavAlert', 'messageHandler',
             'RollSteeringController',
         ]);
         expect(tickController.signalTickables.map(name)).toEqual(['SignalOutputFillterTick']);

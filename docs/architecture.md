@@ -83,7 +83,7 @@ topic and rendered by `controls/ErrorPage` as a full-screen error page with a Gi
       not rewritten at boot; it becomes V2 the next time the active waypoint is saved.
     - If `userDataFormat !== 2`, or when a restore failed, it re-persists everything in the V2 format and sets
       `userDataFormat=2` (see Core 7).
-7. Constructs `VolatileMemory`, `WTFlightplanSync`, `AirspaceAlert`, `Vnav`, `KLNMagvar`, `ModeController`, then adds
+7. Constructs `VolatileMemory`, `WTFlightplanSync`, `AirspaceAlert`, `Vnav`, `VnavAlert`, `KLNMagvar`, `ModeController`, then adds
    the calculations to the `TickController` (Core 2, `addCalculations`), then `SimVarSync`,
    `MSA`, `TemporaryWaypointDeleter` and `SidStar`. The platform's route manager (in the sim
    `FlightPlanRouteManager.getManager()`) then creates `KlnEfbSaver` and `KlnEfbLoader` (EFB route sync).
@@ -209,7 +209,7 @@ Turn-On page ticks during the boot (#416).
 | constant                                 | rate                                                                         | tickables                                                                                                                                                                                                        |
 |------------------------------------------|------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `TICK_TIME_DISPLAY = 250` ms (4 Hz)      | `DisplayTickable.tick(blink)`; `blink` is true one tick in four (1 Hz blink) | `[pageManager]`, which ticks the current page and controls                                                                                                                                                       |
-| `TICK_TIME_CALC = 1000` ms (1 Hz)        | `CalcTickable.tick()`                                                        | `sensors, FailureTrigger, FailureDetector, magvar, ndb/apt/vor NearestList, modeController, NavCalculator, airspaceAlert, HtAboveAirportAlert, AltAlert, Timers, vnav, messageHandler, RollSteeringController` (in this order; the order matters) |
+| `TICK_TIME_CALC = 1000` ms (1 Hz)        | `CalcTickable.tick()`                                                        | `sensors, FailureTrigger, FailureDetector, magvar, ndb/apt/vor NearestList, modeController, NavCalculator, airspaceAlert, HtAboveAirportAlert, AltAlert, Timers, vnav, VnavAlert, messageHandler, RollSteeringController` (in this order; the order matters) |
 | `TICK_TIME_SIGNALS = 1000/16` ms (16 Hz) | `CalcTickable.tick()`                                                        | `SignalOutputFillterTick(sensors)`, which writes the smoothed `GPS WP CROSS TRK`                                                                                                                                 |
 
 - `CalcTickable.onTicksStopped?()` is called when the loops stop (power off, hot-swap disable), for a tickable that
@@ -1168,9 +1168,17 @@ comment gives the sources for the 1 Hz rate.
 
 **`Vnav`** (`services/Vnav.ts`): NAV 4 advisory VNAV with the state machine `Inactive/Armed/Active`. It uses
 `navPage.nav4*` fields and has no sim output. Bringing the cursor onto ANGLE starts it from Inactive (a cursor
-resting there does not), and only on an angle that shows other than 0.0; an angle entered on ANGLE re-arms it
+resting there does not), and only on an angle that ANGLE shows as 0.1 to 9.9 (#73, #501; a computed angle beyond that shows dashes); an angle entered on ANGLE re-arms it
 (`setAngle`, #418). When the path reaches SEL or a programmed VNAV waypoint stops being valid, it resets the NAV 4
-inputs as the KLN 89 does: angle, offset and waypoint cleared, FR set to SEL (#73).
+inputs as the KLN 89 does: angle, offset and waypoint cleared, FR set to SEL (#73). While the navigation is flagged
+(`distToActive` null: a lost fix or the APR integrity flag) it holds its state and inputs, shows dashes for the time and
+the advisory altitude, and goes on along its path when the position returns (#514).
+
+**`VnavAlert`** (`services/VnavAlert.ts`, #517): a calculation tickable after `Vnav` that posts VNV ALERT as a one-time
+message when `Vnav` is `Armed` and the time to the start is 90 s or less (5-8, B-4). It falls due once per arming
+(`navPage.vnavAlertDone`, cleared while `Vnav` is `Inactive`, so a new angle on an armed VNAV brings no new alert, #418). If
+NAV 4 is on screen at that moment nothing is posted; otherwise the message stays until it is read, whatever pages are
+browsed afterwards. A flagged navigation (null time) posts nothing and does not use up the arming (#514).
 
 **`KLNMagvar`** (`data/navdata/KLNMagvar.ts`):
 
@@ -1517,7 +1525,7 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
     - Messages are added with `messageHandler.addMessage(new OneTimeMessage(["LINE1","LINE2"]))`; each line holds at
       most about 22 to 23 characters.
 - `buildPersistentMessages(props)` creates: `AltitudeFailMessage`, `ArmGPSApproachMessage`, `DatabaseOutOfDateMessage`,
-  `IfRequiredSelectObsMessage`, `MagvarMessage`, `Obs200NMMessage`, `PressAltToSetBaroMessage`, `VnavAlertMessage`, the
+  `IfRequiredSelectObsMessage`, `MagvarMessage`, `Obs200NMMessage`, `PressAltToSetBaroMessage`, the
   signal and RAIM messages of #453 (`SatelliteCoverageMessage`, `RaimNotAvailableMessage`, `BadGeometryMessage`,
   `BadGeometryApproachMessage`, `AprModeInhibitedMessage`, `PressGpsAprMessage`; see Core 3 and Core 5), and both
   course messages, which decide on every call which indicator case applies, because `Output.ObsTarget` can change

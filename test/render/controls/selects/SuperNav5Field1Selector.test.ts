@@ -113,6 +113,34 @@ describe('Super NAV 5 field 1', () => {
     });
 });
 
+describe('Super NAV 5 field 1 set to VNAV while the navigation is flagged (#514)', () => {
+    // Armed 60 NM out (the start of the descent is ahead), active 6 NM out (the descent should have started)
+    it.each([
+        ['armed', 60, 'V--:--'],
+        ['active', 6, 'V-----'],
+    ])('shows %s VNAV as dashes (#514)', async (_name, westNm, expected) => {
+        const unit = await superNav5OnLeg({westNm, storage: {superNav5Field1: SuperNav5Field1.VNAV}});
+        const nav = unit.props.memory.navPage;
+        // The superNav5OnLeg world is at sea level, so IND is set: the descent from 7500 ft to 1900 ft at 1.8 degrees
+        // needs 29.3 NM before the waypoint
+        vi.spyOn(unit.props.sensors.in.airdata, 'getIndicatedAlt').mockReturnValue(7500);
+        nav.nav4SelectedAltitude = 1900;
+        nav.nav4VnavDist = 0;
+        nav.nav4VnavAngle = -1.8;
+        unit.props.vnav.armVnav();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(field1()).not.toBe('V OFF'); // The precondition: VNAV runs and shows a time or an altitude
+
+        const spy = vi.spyOn(unit.props.sensors.in.gps, 'isValid').mockReturnValue(false);
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(nav.distToActive).toBeNull();
+        expect(field1().startsWith(expected)).toBe(true);
+        spy.mockRestore();
+        vi.restoreAllMocks();
+    });
+});
+
 // The harness test superNav5.test.ts holds the text of the field without an active waypoint ("-.-NM-") as a
 // characterization. This holds the width of the field, which the text must not exceed.
 describe('Super NAV 5 field 1 set to XTK without a cross track (eef92e8)', () => {

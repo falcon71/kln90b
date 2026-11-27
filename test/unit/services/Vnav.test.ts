@@ -142,18 +142,42 @@ describe('Vnav angle', () => {
         expect(vnav.getAngle()).toBeCloseTo(expected, 3);
     });
 
-    // characterization: an angle of 10 degrees or more is shown as 0.0 (the field has one digit before the point)
-    it('gives 0 for an angle of 10 degrees or more (characterization)', () => {
+    // #501: the field has one digit before the point and shows dashes beyond it, so the angle is not clamped to 0 and
+    // VNAV starts nothing. The KLN 89 trainer had no angle limit on its VS field, showed dashes beyond its width and
+    // started nothing with the cursor on the dashes (trainer 2026-11-27); an analogy, the 90B field is ANGLE.
+    it('gives a computed descent of 10 degrees or more as it is and starts nothing (#501)', () => {
         const {vnav} = dct({distToActive: 5, ind: 7500});
-        expect(vnav.getAngle()).toBe(0);
+        expect(vnav.getAngle()).toBeCloseTo(-10.444, 2);
         vnav.armVnav();
         expect(vnav.state).toBe(VnavState.Inactive);
     });
 
-    // characterization: the limit holds for a climb too: from 3000 to 9000 ft over 5 NM is atan(6000 / 30380) = 11.2 deg
-    it('gives 0 for a climb of 10 degrees or more (characterization)', () => {
+    // from 3000 to 9000 ft over 5 NM is atan(6000 / 30380) = 11.2 deg
+    it('gives a computed climb of 10 degrees or more as it is and starts nothing (#501)', () => {
         const {vnav} = dct({distToActive: 5, ind: 3000, sel: 9000});
-        expect(vnav.getAngle()).toBe(0);
+        expect(vnav.getAngle()).toBeCloseTo(11.172, 2);
+        vnav.armVnav();
+        expect(vnav.state).toBe(VnavState.Inactive);
+    });
+
+    it('starts on a computed angle that shows 9.9 (#501)', () => {
+        const {vnav} = dct({distToActive: 5.28, ind: 7500});
+        expect(vnav.getAngle()).toBeCloseTo(-9.901, 2);
+        vnav.armVnav();
+        expect(vnav.state).toBe(VnavState.Active);
+    });
+
+    // -9.975 rounds to 10.0, which the field shows as dashes (#314)
+    it('starts nothing on a computed angle that rounds to 10.0 (#501, #314)', () => {
+        const {vnav} = dct({distToActive: 5.24, ind: 7500});
+        expect(vnav.getAngle()).toBeCloseTo(-9.975, 2);
+        vnav.armVnav();
+        expect(vnav.state).toBe(VnavState.Inactive);
+    });
+
+    // 0 NM to the target at SEL is 0 / 0
+    it('starts nothing on a computed angle that is not a number (#501)', () => {
+        const {vnav} = dct({distToActive: 0, ind: 1900});
         vnav.armVnav();
         expect(vnav.state).toBe(VnavState.Inactive);
     });
@@ -243,6 +267,26 @@ describe('Vnav states', () => {
         nav.distToActive = 1.9;
         vnav.tick();
         expect(vnav.state).toBe(VnavState.Inactive);
+    });
+
+    // characterization: the 90B takes only offsets before the waypoint: the offset makes the unit reach the altitude
+    // a given distance before it (5-8), and NAV 4 shows a fixed minus sign before the offset (figure 5-25). With
+    // offset 0 the advisory altitude rises again past the waypoint and VNAV stays active; the KLN 89 trainer showed
+    // the same rise, and the maintainer kept it (#516, not planned). 10 NM before: 3809.5 ft, 0.05 NM: 1909.5 ft,
+    // 2 NM past: 2281.9 ft
+    it('keeps VNAV active past a waypoint it does not sequence with offset 0, the advisory altitude rising again (KLN 89 trainer 2026-11-27, #516)', () => {
+        const {vnav, nav} = dct({distToActive: 10, ind: 7500, angle: -1.8});
+        vnav.armVnav();
+        expect(vnav.state).toBe(VnavState.Active);
+        expect(vnav.advisoryAltitude).toBeCloseTo(3809.5, 0);
+        nav.distToActive = 0.05;
+        vnav.tick();
+        expect(vnav.state).toBe(VnavState.Active);
+        expect(vnav.advisoryAltitude).toBeCloseTo(1909.5, 0);
+        nav.distToActive = 2; // the distance after passing the waypoint
+        vnav.tick();
+        expect(vnav.state).toBe(VnavState.Active);
+        expect(vnav.advisoryAltitude).toBeCloseTo(2281.9, 0);
     });
 
     // 5-7: an ascent: from 3000 to 9000 ft at +2.0 deg the climb needs 28.28 NM; 20 NM before the target it is
@@ -481,6 +525,111 @@ describe('Vnav states', () => {
         vnav.setAngle(0);
 
         expect(vnav.state).toBe(VnavState.Inactive);
+    });
+});
+
+describe('Vnav and the NAV flag (#514)', () => {
+    // The flag is distToActive null (a lost fix or the APR integrity flag). The KLN 89 trainer cannot lose its position;
+    // it counted an active VNAV down to its original start again after a position jump back, so the path is stored and
+    // not re-derived from the flag.
+    it('holds an armed VNAV and its inputs while flagged and goes active on the stored path afterwards (#514)', () => {
+        const {vnav, nav} = dct({distToActive: 40, ind: 7500, offset: 2, angle: -1.8});
+        vnav.armVnav();
+        expect(vnav.state).toBe(VnavState.Armed);
+
+        nav.distToActive = null as unknown as number;
+        vnav.tick();
+
+        expect(vnav.state).toBe(VnavState.Armed);
+        expect(vnav.timeToVnav).toBeNull();
+        expect(vnav.advisoryAltitude).toBeNull();
+        expect(nav.nav4VnavAngle).toBe(-1.8);
+        expect(nav.nav4VnavWpt).toBe(WPT_B);
+        expect(nav.nav4VnavDist).toBe(2);
+        expect(nav.nav4FromAlt).toBe(0); // a reset would set 1900
+
+        nav.distToActive = 31;
+        vnav.tick();
+
+        expect(vnav.state).toBe(VnavState.Active);
+        expect(vnav.advisoryAltitude).toBeCloseTo(7437.5, 0);
+    });
+
+    it('holds an active VNAV while flagged and goes on along the path (#514)', () => {
+        const {vnav, nav} = dct({distToActive: 31, ind: 7500, offset: 2, angle: -1.8});
+        vnav.armVnav();
+        vnav.tick();
+        expect(vnav.state).toBe(VnavState.Active);
+
+        nav.distToActive = null as unknown as number;
+        vnav.tick();
+
+        expect(vnav.state).toBe(VnavState.Active);
+        expect(vnav.advisoryAltitude).toBeNull();
+
+        nav.distToActive = 12;
+        vnav.tick();
+
+        expect(vnav.state).toBe(VnavState.Active);
+        expect(vnav.advisoryAltitude).toBeCloseTo(3809.5, 0);
+    });
+
+    it('ends with the usual reset at the first tick back when the end passed while flagged (#514)', () => {
+        const {vnav, nav} = dct({distToActive: 31, ind: 7500, offset: 2, angle: -1.8});
+        vnav.armVnav();
+        vnav.tick();
+        expect(vnav.state).toBe(VnavState.Active);
+        nav.distToActive = null as unknown as number;
+        vnav.tick();
+
+        expect(vnav.state).toBe(VnavState.Active);
+        expect(nav.nav4VnavWpt).toBe(WPT_B);
+        expect(nav.nav4VnavAngle).toBe(-1.8);
+        expect(nav.nav4VnavDist).toBe(2);
+
+        nav.distToActive = 1.9;
+        vnav.tick();
+
+        expect(vnav.state).toBe(VnavState.Inactive);
+        expect(nav.nav4FromAlt).toBe(1900);
+        expect(nav.nav4VnavWpt).toBeNull();
+    });
+
+    it('holds VNAV to a waypoint further ahead in FPL 0 (#514)', () => {
+        const {vnav, nav} = vnavFor({fplIdx: 1, active: WPT_B, distToActive: 20, ind: 7500, angle: -1.8});
+        nav.nav4VnavWpt = WPT_C;
+        vnav.armVnav();
+        const state = vnav.state;
+        expect(state).not.toBe(VnavState.Inactive);
+
+        nav.distToActive = null as unknown as number;
+        vnav.tick();
+
+        expect(vnav.state).toBe(state);
+        expect(vnav.timeToVnav).toBeNull();
+        expect(vnav.advisoryAltitude).toBeNull();
+        expect(nav.nav4VnavWpt).toBe(WPT_C);
+    });
+
+    it('gives no computed angle while flagged and starts nothing (#514)', () => {
+        const {vnav, nav} = dct({distToActive: 64.8, ind: 7500});
+        nav.distToActive = null as unknown as number;
+
+        expect(vnav.getAngle()).toBeNull();
+        vnav.armVnav();
+
+        expect(vnav.state).toBe(VnavState.Inactive);
+    });
+
+    it('shows a programmed angle and arms on an entered angle while flagged (#514)', () => {
+        const {vnav, nav} = dct({distToActive: 64.8, ind: 7500});
+        nav.distToActive = null as unknown as number;
+
+        vnav.setAngle(-1.8);
+
+        expect(vnav.state).toBe(VnavState.Armed);
+        expect(vnav.timeToVnav).toBeNull();
+        expect(vnav.getAngle()).toBe(-1.8);
     });
 });
 

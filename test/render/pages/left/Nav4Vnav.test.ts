@@ -63,6 +63,17 @@ describe('NAV 4 VNAV', () => {
         ]);
     });
 
+    // #501: bootAt(6) puts the target 4 NM ahead, a 12.98 deg descent, which the field cannot show. It shows dashes
+    // and the cursor on them starts nothing (as the KLN 89 trainer's dashed VS field, 2026-11-27).
+    it('dashes ANGLE for a computed angle of 10 degrees or more and the cursor starts nothing (#501)', async () => {
+        const unit = await bootAt(6);
+
+        expect((await unit.panel.show('L', 'NAV 4'))[5]).toBe('ANGLE: -.-°');
+        await cursorToAngle(unit);
+
+        expect(Screen.read().rows('L')[0]).toBe('VNV INACTV ');
+    });
+
     // 5-8 (figure 5-26): bringing the cursor over ANGLE starts VNAV at the displayed angle; the top line shows the
     // advisory altitude, which at the start is the present altitude
     it('starts VNAV at the displayed angle when the cursor is over ANGLE (5-8)', async () => {
@@ -216,15 +227,35 @@ describe('NAV 4 VNAV', () => {
         expect(messages(unit)).not.toContain('VNV ALERT');
     });
 
-    // B-4: the message is not shown while NAV 4 is in view
-    it('posts no VNV ALERT while NAV 4 is in view (B-4)', async () => {
+    // B-4: the message is not shown while NAV 4 is in view. The maintainer's reading (#517): only the moment it falls due
+    // counts, so nothing comes either once NAV 4 is left. NAV 4 is shown before the arming, as a pilot arms VNAV on NAV 4
+    it('posts no VNV ALERT when NAV 4 is in view as it falls due, also after NAV 4 is left (B-4, #517)', async () => {
         const unit = await bootAt(33.75, {angle: -1.8});
-        unit.props.vnav.armVnav();
         await unit.panel.show('L', 'NAV 4');
+        unit.props.vnav.armVnav();
         await vi.advanceTimersByTimeAsync(2000);
 
         expect(unit.props.vnav.timeToVnav).toBeLessThan(90);
         expect(messages(unit)).not.toContain('VNV ALERT');
+
+        await unit.panel.show('L', 'NAV 1');
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(messages(unit)).not.toContain('VNV ALERT');
+    });
+
+    // #517: a posted alert stays until it is read, whatever pages are browsed afterwards
+    it('keeps VNV ALERT after a visit to NAV 4 (#517)', async () => {
+        const unit = await bootAt(33.75, {angle: -1.8});
+        unit.props.vnav.armVnav();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(messages(unit)).toContain('VNV ALERT');
+
+        await unit.panel.show('L', 'NAV 4');
+        await vi.advanceTimersByTimeAsync(2000);
+        await unit.panel.show('L', 'NAV 1');
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(messages(unit).filter(m => m === 'VNV ALERT')).toHaveLength(1);
     });
 });
 
@@ -362,5 +393,55 @@ describe('VNAV and the switch to OBS (checked in the KLN 89 trainer, 2026-10-14,
 
         expect(unit.props.vnav.state).not.toBe(VnavState.Inactive);
         expect(unit.props.memory.navPage.nav4VnavWpt!.icaoStruct.ident).toBe('MIDAA');
+    });
+});
+
+describe('NAV 4 VNAV while the navigation is flagged (#514)', () => {
+    // Flags the navigation through the receiver: NavCalculator sets the flag at its next 1 Hz tick
+    async function flag(unit: HeadlessUnit) {
+        const spy = vi.spyOn(unit.props.sensors.in.gps, 'isValid').mockReturnValue(false);
+        await vi.advanceTimersByTimeAsync(2000);
+        return spy;
+    }
+
+    it('shows VNV IN--:-- while armed and flagged, and the countdown again afterwards (#514)', async () => {
+        const unit = await bootAt(40, {angle: -1.8});
+        unit.props.vnav.armVnav();
+        await unit.panel.show('L', 'NAV 4');
+        expect(unit.props.vnav.state).toBe(VnavState.Armed);
+
+        const spy = await flag(unit);
+
+        expect(unit.props.memory.navPage.distToActive).toBeNull(); // The precondition: the flag is set
+        expect(Screen.read().rows('L')[0]).toBe('VNV IN--:--');
+        expect(Screen.read().rows('L')[5]).toBe('ANGLE:-1.8°');
+
+        spy.mockRestore();
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(Screen.read().rows('L')[0]).toMatch(/^VNV IN [ 0-9]?[0-9]:[0-9]{2}/);
+    });
+
+    it('shows VNV -----ft while active and flagged (#514)', async () => {
+        const unit = await bootAt(31, {angle: -1.8});
+        unit.props.vnav.armVnav();
+        await unit.panel.show('L', 'NAV 4');
+        expect(unit.props.vnav.state).toBe(VnavState.Active);
+
+        await flag(unit);
+
+        expect(unit.props.memory.navPage.distToActive).toBeNull();
+        expect(Screen.read().rows('L')[0]).toBe('VNV -----ft');
+    });
+
+    it('shows dashes for a computed ANGLE while flagged (#514)', async () => {
+        const unit = await bootAt(64.8);
+        await unit.panel.show('L', 'NAV 4');
+        expect(Screen.read().rows('L')[5]).toBe('ANGLE:-0.8°'); // The precondition: a computed angle shows
+
+        await flag(unit);
+
+        expect(unit.props.memory.navPage.distToActive).toBeNull();
+        expect(Screen.read().rows('L')[5]).toBe('ANGLE: -.-°');
     });
 });
