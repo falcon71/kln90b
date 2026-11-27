@@ -913,7 +913,8 @@ Flightplan really is dead simple".
 - Emits **`activeWaypointChanged`** and persists the active waypoint ICAO to the `activeWaypoint` setting.
 - `assertToMatchesFplIdx()` runs on every getter and compares by **instance** (not ICAO). When the active leg is no
   longer at `fplIdx`, the plan was edited:
-    - a Direct To follows its target to the new index, or becomes a random direct-to when the target was deleted;
+    - a Direct To follows its target to the new index. When the target was deleted it moves to the first remaining copy
+      of the same waypoint, with the same from point (#544), and becomes a random direct-to only when no copy remains (#67);
     - an edit in front of the from waypoint (`legs[idx - 1]` is still `fromPlanLeg`) follows the active leg
       (`followActiveLeg`, #440): the index changes, and the from waypoint, the plan and the waypoint's own started turn
       stay. A turn left over from the waypoint just sequenced is dropped, except the run-out of an abeam turn. Then the

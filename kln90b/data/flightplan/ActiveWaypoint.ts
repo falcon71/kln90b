@@ -515,8 +515,17 @@ export class ActiveWaypoint {
             return;
         }
         if (this.isDirectTo) {
-            //The target moved when a leg was inserted or deleted in front of it, and becomes a random DTO when it is deleted from the plan
+            //The target moved when a leg was inserted or deleted in front of it, and becomes a random DTO when it is deleted from the plan (#67)
             this.fplIdx = legs.indexOf(this.to);
+            if (this.fplIdx === -1) {
+                //#544: where another copy of the deleted target remains, the Direct To moves to it, with the same from point
+                //and path (checked in the KLN 89 trainer, 2026-11-27). The first of several copies is the design's call
+                const to = this.to;
+                this.fplIdx = legs.findIndex(leg => ICAO.valueEquals(leg.wpt.icaoStruct, to.wpt.icaoStruct));
+                if (this.fplIdx !== -1) {
+                    this.to = legs[this.fplIdx];
+                }
+            }
             this.assertFollowingLegUnchanged(legs);
             return;
         }

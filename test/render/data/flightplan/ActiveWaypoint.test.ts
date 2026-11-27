@@ -118,6 +118,51 @@ describe('ActiveWaypoint on FPL 0', () => {
         expect(screen.rows('R')[0].slice(5)).toBe('›KBBB ');
     });
 
+    // #544: FPL 0 KAAA, ABC, KBBB, ABC with a direct-to the second ABC from FPL 0, then the second ABC deleted: the
+    // direct-to moves to the first ABC, and NAV 1 keeps the Direct To symbol (checked in the KLN 89 trainer, 2026-11-27)
+    async function directToSecondAbc() {
+        const {kaaa, abc, kbbb} = standardRoute();
+        const unit = await bootOnStandardRoute({position: {lat: 47.1, lon: 8.0}, storage: savedFlightplan(0, [kaaa, abc, kbbb, abc])});
+        const aw = unit.props.memory.navPage.activeWaypoint;
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 3); // The second ABC
+        await unit.panel.dct();
+        await unit.panel.ent();
+        expect(aw.getActiveFplIdx()).toBe(3); // Precondition
+        return {unit, aw};
+    }
+
+    it('moves a deleted direct-to target to the remaining copy of the waypoint (#544)', async () => {
+        const {unit, aw} = await directToSecondAbc();
+
+        unit.props.memory.fplPage.flightplans[0].deleteLeg(3);
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(unit.errors).toEqual([]);
+        expect(aw.getActiveFplIdx()).toBe(1);
+        expect(aw.isDctNavigation()).toBe(true);
+        expect(Screen.read().rows('R')[0].slice(4)).toBe('d›ABC  ');
+    });
+
+    it('keeps the OBS course and the deviation when the copy moves in OBS mode (#544)', async () => {
+        const {unit, aw} = await directToSecondAbc();
+        await unit.panel.obsMode();
+        await vi.advanceTimersByTimeAsync(2000);
+        const nav = unit.props.memory.navPage;
+        expect(nav.navmode).toBe(NavMode.ENR_OBS); // Precondition
+        const obs = unit.props.modeController.getObsTrue();
+        const xtk = nav.xtkToActive!;
+
+        unit.props.memory.fplPage.flightplans[0].deleteLeg(3);
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(unit.errors).toEqual([]);
+        expect(aw.getActiveFplIdx()).toBe(1);
+        expect(unit.props.modeController.getObsTrue()).toBeCloseTo(obs, 3);
+        expect(nav.xtkToActive!).toBeCloseTo(xtk, 2);
+    });
+
     // 3-31, figure 3-97: the same symbol directly in front of KBBB after its leg was deleted (4-10 to 4-11). The passing
     // test above is the sibling.
     it('a deleted direct-to target shows the Direct To symbol right before KBBB on NAV 1 (3-31, figure 3-97, #227)', async () => {

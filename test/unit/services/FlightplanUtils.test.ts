@@ -489,6 +489,59 @@ describe('ActiveWaypoint after a leg is inserted in front of the active waypoint
             expect(identsOf(aw.getFutureLegs())).toEqual(['DEF']);
         });
 
+        // #544: where another copy of the deleted target remains in the plan, the direct-to moves to it, earlier or later,
+        // with the same from point and path (checked in the KLN 89 trainer, 2026-11-27, 4 runs). Several copies left: the
+        // first one, the design's call (not observed)
+        describe('and another copy of the deleted target remains (#544)', () => {
+            const withCopy = (idx: number) => {
+                const built = build([A, B, C, D, B].map(user), pointFrom(A, 0, 3));
+                built.aw.directToFlightplanIndex(A, idx);
+                expect(built.aw.getActiveFplIdx()).toBe(idx); // Precondition
+                return built;
+            };
+
+            it('moves to the earlier copy when the later target copy is deleted (#544)', () => {
+                const {fpl0, aw} = withCopy(4);
+
+                fpl0.deleteLeg(4);
+
+                expect(aw.isDctNavigation()).toBe(true);
+                expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('ABC');
+                expect(aw.getActiveFplIdx()).toBe(1);
+                expect(aw.getActiveLeg()).toBe(fpl0.getLegs()[1]); // The remaining copy itself, with its metadata
+                expect(identsOf(aw.getFutureLegs())).toEqual(['ABC', 'DEF', 'GHI']);
+            });
+
+            it('moves to the later copy when the earlier target copy is deleted (#544)', () => {
+                const {fpl0, aw} = withCopy(1);
+
+                fpl0.deleteLeg(1);
+
+                expect(aw.isDctNavigation()).toBe(true);
+                expect(aw.getActiveFplIdx()).toBe(3);
+                expect(identsOf(aw.getFutureLegs())).toEqual(['ABC']);
+            });
+
+            it('keeps the from point of the direct-to (#544)', () => {
+                const {fpl0, aw} = withCopy(4);
+                const from = aw.getFromWpt();
+
+                fpl0.deleteLeg(4);
+
+                expect(aw.getActiveFplIdx()).toBe(1); // Precondition: moved to the copy
+                expect(aw.getFromWpt()).toBe(from);
+            });
+
+            it('takes the first of several remaining copies (#544, a call of the design)', () => {
+                const {fpl0, aw} = build([B, A, B, C, B].map(user), pointFrom(A, 0, 3));
+                aw.directToFlightplanIndex(A, 2);
+
+                fpl0.deleteLeg(2);
+
+                expect(aw.getActiveFplIdx()).toBe(0);
+            });
+        });
+
         // A direct-to to the first waypoint has no leg in front of it: an insert in front of it moves it, and a delete
         // behind it does not
         it('follows a direct-to the first waypoint when a leg is inserted in front of it', () => {
