@@ -14,7 +14,7 @@ import {isNearestWpt, unpackFacility} from '../../../kln90b/data/navdata/Nearest
 import {Leg, runwayFix, star, withProcedures} from '../../harness/navdata/procedures';
 import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
 import {pointFrom} from '../../harness/flight/geo';
-import {CtrState, NavMode, TriPageState, VolatileMemory, WaypointPageState} from '../../../kln90b/data/VolatileMemory';
+import {AltAlertState, CtrState, NavMode, TriPageState, VolatileMemory, WaypointPageState} from '../../../kln90b/data/VolatileMemory';
 import {PowerEvent} from '../../../kln90b/PowerSupply';
 import {TimeStamp} from '../../../kln90b/data/Time';
 import {CenterWaypoint} from '../../../kln90b/pages/right/Ctr1Page';
@@ -388,6 +388,8 @@ describe('VolatileMemory over a power cycle', () => {
         m.navPage.nav4VnavAngle = -3;
         m.navPage.obsTrue = 123;
         m.navPage.superNav5ActualRange = 100;
+        m.navPage.altAlertState = AltAlertState.REACHED; // #518
+        m.navPage.altAlertArmedSel = 5000;
         m.calPage.cal6FromTimezone = 4;
         m.calPage.cal6ToTimezone = 5;
         m.calPage.cal7Wpt = abc;
@@ -410,6 +412,8 @@ describe('VolatileMemory over a power cycle', () => {
         expect(m.navPage.nav4VnavDist).toBe(0);
         expect(m.navPage.obsTrue).toBe(0);
         expect(m.navPage.superNav5ActualRange).toBe(40);
+        expect(m.navPage.altAlertState).toBe(AltAlertState.ARMED);
+        expect(m.navPage.altAlertArmedSel).toBe(0);
         expect(m.calPage).toMatchObject({cal6FromTimezone: null, cal6ToTimezone: null, cal7Wpt: null, cal7Date: null, cal7Timezone: null});
         expect(m.ctrPage).toEqual({state: CtrState.NO_FPL, lastFpl: null, lastFplPage: null, waypoints: [], computedLegs: null});
         expect(m.isReady).toBe(true);
