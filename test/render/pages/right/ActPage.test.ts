@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {Facility, FixTypeFlags, ICAO, VorType} from '@microsoft/msfs-sdk';
-import {BootOptions, bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
+import {BootOptions, bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {insertLeg} from '../../../harness/flightplan';
 import {approachWorld, arcWorld, dtWorld, sidStarWorld} from '../../../harness/fixtures';
 import {pointFrom} from '../../../harness/flight/geo';
@@ -294,6 +294,53 @@ describe('ACT page, scanning FPL 0 (4-10)', () => {
         await vi.advanceTimersByTimeAsync(1000);
 
         expect(Screen.read().rows('R')[0]).toBe('  4 ABC D V');
+    });
+});
+
+// Checked in the KLN 89 trainer, 2026-11-27 (#491): the ACT page keeps the waypoint it shows over a sequence, with its
+// number, and only loses the arrow; a page scanned to another waypoint stays there too; the ACT page selected again shows
+// the new active waypoint. dtWorld: KAAA, ABC, DEF, KBBB along 10 E, the leg KAAA - ABC active at the boot
+describe('ACT page over a sequence (the KLN 89 trainer, 2026-11-27, #491)', () => {
+    /** Flies past ABC on the plan, so the unit sequences to DEF */
+    async function passAbc(unit: HeadlessUnit) {
+        await moveAircraft(unit, {lat: 47.6, lon: 10.0}, {groundspeedKt: 120, trackTrue: 0});
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(2); // Precondition: DEF active
+    }
+
+    it('keeps the passed waypoint with its number and without the arrow after a sequence (#491)', async () => {
+        const {kaaa, abc, def, kbbb} = dtWorld();
+        const unit = await bootOnAct([kaaa, abc, def, kbbb], [kaaa, abc, def, kbbb]);
+        expect(Screen.read().rows('R')[0]).toBe('› 2 ABC D V'); // Precondition: the ACT page of the active ABC
+
+        await passAbc(unit);
+
+        expect(unit.errors).toEqual([]);
+        expect(Screen.read().rows('R')[0]).toBe('  2 ABC D V');
+    });
+
+    it('keeps the waypoint scanned to over a sequence (#491)', async () => {
+        const {kaaa, abc, def, kbbb} = dtWorld();
+        const unit = await bootOnAct([kaaa, abc, def, kbbb], [kaaa, abc, def, kbbb]);
+        await unit.panel.scan();
+        await unit.panel.inner('R', -1);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(Screen.read().rows('R')[0]).toBe('  1 KAAA  A'); // Precondition: scanned to KAAA
+
+        await passAbc(unit);
+
+        expect(Screen.read().rows('R')[0]).toBe('  1 KAAA  A');
+    });
+
+    it('shows the new active waypoint when the ACT page is selected again (#491)', async () => {
+        const {kaaa, abc, def, kbbb} = dtWorld();
+        const unit = await bootOnAct([kaaa, abc, def, kbbb], [kaaa, abc, def, kbbb]);
+        await passAbc(unit);
+
+        await unit.panel.selectPage('R', 'NAV 1');
+        await unit.panel.selectPage('R', 'ACT');
+
+        expect(Screen.read().rows('R')[0].slice(0, 7)).toBe('› 3 DEF');
     });
 });
 

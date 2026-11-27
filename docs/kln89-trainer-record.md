@@ -1038,3 +1038,28 @@ the aircraft placed with SET 1 north-east of AUW)
   CAL 8 showed the new one. A waypoint entered on CAL 8 was kept when the destination changed again. A USR waypoint
   entered there, then deleted, left the field empty, also after a new destination was set. A restart of the unit
   forgot the entry, and CAL 8 showed the destination again (#487). Pilot's Guide 5-15 names only the first view.
+
+**2026-11-27** (the ACT page over a sequence for #491, the D-> copy for #493, OBS to Leg off the plan for #497 and the
+deleted Direct To target for #544; the KLN 89 trainer at 150 kt, the aircraft placed with SET 1, FPL 0 MSN BAE FAH GRB
+and, for the copies, MSN BAE FAH GRB BAE)
+- The ACT page left on screen does not follow a sequence: it keeps the waypoint it shows with its plan number, and only
+  the arrow goes (2 runs). A page scanned to another waypoint stays there over a sequence (2 runs). Selecting the ACT
+  pages again shows the new active waypoint. Every completed D-> ended on NAV 1, so the 89 cannot show an ACT page over a
+  Direct To; this is not used for the 90B (#491, not a bug).
+- D-> to a waypoint twice in FPL 0: the plain D->, ENT on the active waypoint keeps the active copy, the second as well as
+  the first (4 runs; with the second copy active it went FROM and did not sequence back into the plan). A D-> from an ACT
+  page activates the copy with the number that page shows, also when the other copy is active (4 runs). The default at
+  the MAP could not be tested (#493).
+- OBS to Leg on the FROM side after a Direct To outside FPL 0 (BJB beside the leg BAE - FAH) made the FPL 0 leg nearest
+  the aircraft active, with its DTK, TO and the deviation kept, no Direct To symbol (3 runs). In one run a Direct To
+  GRB before the Direct To BJB was not restored. With FPL 0 empty no waypoint was active afterwards (3 runs). On the TO
+  side the waypoint outside the plan stays, without the Direct To symbol (2 runs) (#497).
+- Deleting the Direct To target from FPL 0 in Leg mode: where it was the only copy, the Direct To went on outside the plan,
+  with the FPL 0 distances dashed and the DTK unchanged, near the plan, far from it and on the FROM side (4 runs). Where
+  another copy remained, earlier or later in the plan, the Direct To moved to that copy with the DTK unchanged and the
+  arrow on it, wherever the aircraft was (4 runs). With the aircraft already past the remaining copy, the leg after it
+  became active (1 run) (#544).
+- A SET 1 initialization during a Direct To made the leg after the target active. SET 1 moves the trainer's simulated
+  aircraft, which acts like a relaunch; the 90B's SET 1 does not move the aircraft, so this is not used.
+- Left behind: the 89 running on NAV 1 in Leg mode, FPL 0 MSN BAE FAH GRB with the leg FAH - GRB active, the new plans
+  FPL 3 MSN BAE FAH GRB and FPL 4 MSN BAE FAH GRB BAE; the old FPL 0 was overwritten; no user waypoints.

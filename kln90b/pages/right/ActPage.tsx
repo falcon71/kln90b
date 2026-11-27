@@ -190,7 +190,10 @@ export class ActPagePage extends WaypointPage<Facility> {
     }
 
     /**
-     * The active waypoint can change all the time. Here we do a sanity check, if our currently displayed waypoint still makes sense
+     * The active waypoint can change all the time. Here we do a sanity check, if our currently displayed waypoint still makes sense.
+     * A plan waypoint is compared with the leg at the page's own index, not with the active leg: over a sequence the page
+     * keeps the waypoint it shows, with its number, and only loses the arrow, and a page scanned to another waypoint stays
+     * there; the ACT page selected again shows the new active waypoint (checked in the KLN 89 trainer, 2026-11-27, #491)
      * @private
      */
     private getExpectedActiveWaypoint(): Facility | null {
