@@ -141,8 +141,10 @@ export class ModeController implements CalcTickable {
         const active = this.navState.activeWaypoint.getActiveWpt();
         this.navState.obsTrue = 0;
         if (active !== null) {
-            if (this.navState.toFrom === FROM && this.navState.activeWaypoint.getActiveFplIdx() !== -1) {
-                //5-36: on the FROM side the unit re-orients on FPL 0 and the leg found by position becomes active as a plan leg (#155)
+            if (this.navState.toFrom === FROM) {
+                //5-36: on the FROM side the unit re-orients on FPL 0 and the leg found by position becomes active as a plan leg (#155).
+                //The same after a Direct To outside FPL 0, and with fewer than two waypoints in FPL 0 no waypoint is active
+                //(checked in the KLN 89 trainer, 2026-11-27, #497)
                 this.navState.activeWaypoint.activateFpl0();
             } else {
                 const fromCoords: LatLonInterface = this.navState.activeWaypoint.getFromWpt()!;
