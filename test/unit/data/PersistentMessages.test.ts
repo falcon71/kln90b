@@ -474,6 +474,58 @@ describe('PRESS ALT TO SET BARO (6-8, B-3)', () => {
         expect(h.tick()).toEqual(['PRESS ALT TO SET BARO']);
     });
 
+    // 6-8, B-3: the message comes with the arming; changes within the approach modes are no new arming (#513)
+    function answeredAtArming() {
+        const w = quietWorld();
+        const h = harness(w);
+        h.tick();
+        w.navmode = NavMode.ARM_LEG;
+        expect(h.tick()).toEqual(['PRESS ALT TO SET BARO']);
+        w.left = pageOf(AltPage);
+        h.tick();
+        w.left = pageOf(Nav2Page);
+        expect(h.tick()).toEqual([]);
+        return {w, h};
+    }
+
+    it('does not come back between ARM-LEG and ARM-OBS (6-8, B-3) (#513)', () => {
+        const {w, h} = answeredAtArming();
+        w.navmode = NavMode.ARM_OBS;
+        expect(h.tick()).toEqual([]);
+        w.navmode = NavMode.ARM_LEG;
+        expect(h.tick()).toEqual([]);
+    });
+
+    it('does not come back from APR-LEG to ARM-LEG (6-8, B-3) (#513)', () => {
+        const {w, h} = answeredAtArming();
+        w.navmode = NavMode.APR_LEG;
+        expect(h.tick()).toEqual([]);
+        w.navmode = NavMode.ARM_LEG;
+        expect(h.tick()).toEqual([]);
+    });
+
+    it('comes back at a re-arming after en route (6-8, B-3) (#513)', () => {
+        const {w, h} = answeredAtArming();
+        w.navmode = NavMode.ENR_LEG;
+        expect(h.tick()).toEqual([]);
+        w.navmode = NavMode.ARM_LEG;
+        expect(h.tick()).toEqual(['PRESS ALT TO SET BARO']);
+    });
+
+    // A power-on starts in ENR-LEG, and the mode controller ticks before the messages: after a short power-off within
+    // 30 NM the unit arms again in its first tick, and the message never sees the ENR-LEG. That is still an arming (#513)
+    it.each([
+        ['APR-LEG', NavMode.APR_LEG],
+        ['ARM-LEG', NavMode.ARM_LEG],
+    ])('comes back at the arming in the first tick after a power cycle in %s (6-8, B-3) (#513)', (_name, before) => {
+        const {w, h} = answeredAtArming();
+        w.navmode = before;
+        expect(h.tick()).toEqual([]);
+        h.handler.clear(); // The power-off
+        w.navmode = NavMode.ARM_LEG; // ENR-LEG at the power-on, armed again before the messages tick
+        expect(h.tick()).toEqual(['PRESS ALT TO SET BARO']);
+    });
+
     // 6-8 (the note): with an air data computer supplying the baro the message is not shown. The ALT page takes the baro
     // from either source of the panel.xml (BaroSource 1 or 2), and the message is held back in both arming modes
     it.each([
