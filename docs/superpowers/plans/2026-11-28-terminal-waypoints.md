@@ -31,6 +31,9 @@ facility's shape.
 
 - **A search for one result whose only sim answer is a terminal fix** (the scan list's index search,
   `Scanlist.ts:543`, asks for 1). Expected: the next en-route intersection is still found. Pinned in Task 1.
+- **A run of coded terminal fixes longer than one scan-list search** (prefix `FD`: about 1900 in a row). Expected: the
+  scan list steps from the visible ident before the run to the one after it, and the INT index finds a character's
+  first visible ident. Pinned in Task 1 (Scanlist tests); `ScanlistStress.test.ts` stays green.
 - **An ident shared by a terminal fix and an en-route intersection** (the duplicate page, `findNearestFacilitiesByIdent`).
   Expected: only the en-route one, no duplicate page. Pinned in Task 1.
 - **A sim restart while an arc entry is the active waypoint.** Expected: no `WAYPOINT … DELETED` message (the entry was
@@ -43,80 +46,72 @@ facility's shape.
 
 ---
 
-### Task 1: No ident search returns a terminal-only intersection
+### Task 1: No ident search returns a coded terminal intersection (rule R2)
+
+**Amended 2026-11-28 (second time), superseding the earlier Task 1 text.** The KLN 89 trainer hides only the coded
+approach points (CF12, MA12, FF05, RW27, D104U, D159G: terminal fixes whose ident contains a digit). Named fixes that
+are terminal-only in today's data (PEENA, POBER, WAUKE) are ordinary INTs there, and an en-route INT with digits
+(D104G) is found. So the rule is R2, and no airport is ever loaded: the per-airport SID/STAR check of the WIP commit
+8bf5ab76 goes (its sim cost: 180-290 ms frame stalls per 50 airports). The existing WIP code on the branch is the
+starting point; remove what this text no longer asks for (the airport cache, the `legsOf` export if nothing else uses
+it, the SID/STAR tests).
 
 **Files:**
-- Modify: `kln90b/data/navdata/KLNFacilityLoader.ts:271-310` (`searchByIdentWithIcaoStructs`)
-- Test: `test/unit/data/navdata/KLNFacilityLoader.test.ts`, `test/render/pages/right/IntPage.test.ts`
+- Modify: `kln90b/data/navdata/IcaoBuilder.ts`, `kln90b/data/navdata/KLNFacilityLoader.ts`,
+  `kln90b/data/navdata/Scanlist.ts`, `kln90b/services/FlyOverWaypoints.ts` (revert the export if unused)
+- Test: `test/unit/data/navdata/KLNFacilityLoader.test.ts`, `test/unit/data/navdata/Scanlist.test.ts`,
+  `test/render/pages/right/IntPage.test.ts`, and the #77 fixtures (see Step 5)
 
 **Interfaces:**
-- Produces: `export function isTerminalIntersection(icao: IcaoValue): boolean` in `kln90b/data/navdata/IcaoBuilder.ts`:
-  true when `icao.type === 'W'` and `icao.airport.trim() !== ''`. Task 3 uses it.
+- Produces: `export function isTerminalIntersection(icao: IcaoValue): boolean` (type `W`, airport non-empty; Task 3
+  uses it for the boot restore) and `export function isCodedTerminalIntersection(icao: IcaoValue): boolean` (a terminal
+  intersection whose ident contains a digit `0`-`9`), both in `IcaoBuilder.ts`. Task 2b uses the second for the ACT
+  letter.
+- `KLNFacilityLoader.searchByIdentWithIcaoStructs(filter, ident, maxItems)`: drops coded terminal intersections and
+  widens its sim request (multiply by 4) while the kept results are fewer than `maxItems` and the sim's answer was
+  full, up to `MAX_TERMINAL_WIDENED_SEARCH = 4000` (the longest hidden run in today's data is about 1940, prefix `FD`).
+  Every caller outside `Scanlist` uses it: autofill and ENT in `WaypointEditor`, `WaypointSelector`,
+  `UniqueIdentGenerator`, and `findNearestFacilitiesByIdent` (the duplicate page).
+- `KLNFacilityLoader.searchByIdentWithIcaoStructsUnfiltered(filter, ident, maxItems)`: today's raw merge of the sim's
+  answer and the user waypoints, no filter, no widening. `Scanlist` calls only this one, decides whether an answer may
+  be cut from its raw length (as today), and drops coded terminal intersections afterwards, at the places where its
+  database-only lists already drop user waypoints. The sim's answer is sorted by ident, and a cut answer keeps the first
+  idents (sim check 2026-11-28).
 
-- [ ] **Step 1: Write the failing unit tests** in a new describe
-  `KLNFacilityLoader.searchByIdentWithIcaoStructs, terminal waypoints (the KLN 89 trainer, 2026-11-28, #542)`, using
-  `setup()` and `intersection(ident, lat, lon, {airport: 'KPRC'})` from the builders:
-
-```ts
-it('drops a terminal-only intersection from the intersection search and the search of all types (#542)', async () => {
-    const {loader} = setup([intersection('TERMA', 47, 8, {airport: 'KPRC'}), intersection('TERMB', 47.1, 8)]);
-    expect((await loader.searchByIdentWithIcaoStructs(FacilitySearchType.Intersection, 'TERM')).map(describeIcao)).toEqual(['TERMB W K1']);
-    expect((await loader.searchByIdentWithIcaoStructs(FacilitySearchType.All, 'TERM')).map(describeIcao)).toEqual(['TERMB W K1']);
-});
-it('finds the en-route intersection behind terminal ones when asked for one result (Scanlist index search, #542)', async () => {
-    const {loader} = setup([
-        intersection('AAAA', 47, 8, {airport: 'KPRC'}), intersection('AAAB', 47, 8, {airport: 'KPRC'}), intersection('AAAC', 47, 8),
-    ]);
-    expect((await loader.searchByIdentWithIcaoStructs(FacilitySearchType.Intersection, 'A', 1)).map(describeIcao)).toEqual(['AAAC W K1']);
-});
-it('fills maxItems with en-route intersections when terminal ones come first (#542)', async () => {
-    const {loader} = setup([
-        ...['BAAA', 'BAAB', 'BAAC'].map(i => intersection(i, 47, 8, {airport: 'KPRC'})),
-        ...['BAAD', 'BAAE', 'BAAF'].map(i => intersection(i, 47, 8)),
-    ]);
-    expect((await loader.searchByIdentWithIcaoStructs(FacilitySearchType.Intersection, 'B', 2)).map(icao => icao.ident)).toEqual(['BAAD', 'BAAE']);
-});
-it('lists only the en-route intersection of an ident a terminal fix shares, so no duplicate page (3-15, #542)', async () => {
-    const {loader} = setup([intersection('DUPE', 47, 8, {airport: 'KPRC'}), intersection('DUPE', 47.5, 8)]);
-    const found = await loader.findNearestFacilitiesByIdent(FacilitySearchType.Intersection, 'DUPE', 47, 8);
-    expect(found.map(f => f.lat)).toEqual([47.5]);
-});
-```
-
-  Predict: all four fail before the change; the existing describe of the file stays green after it.
-
-- [ ] **Step 2: Run** `npx vitest run test/unit/data/navdata/KLNFacilityLoader.test.ts`. Expected: the four new tests
-  FAIL (terminal results present, or `[]` for the one-result search after a naive filter).
-
-- [ ] **Step 3: Implement** `isTerminalIntersection` in `IcaoBuilder.ts`, and the filter in
-  `searchByIdentWithIcaoStructs`: drop terminal intersections from the sim's answer before the repository merge. The
-  sim cuts its answer at the requested count, so widen when the filter leaves too few:
-
-```ts
-let request = maxItems;
-let raw = await this.actualFacilityLoader.searchByIdentWithIcaoStructs(filter, ident, request);
-let kept = raw.filter(icao => !isTerminalIntersection(icao));
-while (kept.length < maxItems && raw.length >= request && request < MAX_TERMINAL_WIDENED_SEARCH) {
-    request = Math.min(request * 4, MAX_TERMINAL_WIDENED_SEARCH);
-    raw = await this.actualFacilityLoader.searchByIdentWithIcaoStructs(filter, ident, request);
-    kept = raw.filter(icao => !isTerminalIntersection(icao));
-}
-const results = kept.slice(0, maxItems);
-```
-
-  `MAX_TERMINAL_WIDENED_SEARCH = 1000` as a module constant. The comment cites the KLN 89 trainer check of 2026-11-28
-  (terminal-only fixes are found by no ident lookup) and the sim check of the same day (the sim's search returns them).
-
-- [ ] **Step 4: Write a render test** in `test/render/pages/right/IntPage.test.ts`:
-  `it('does not find a terminal-only intersection by its ident (the KLN 89 trainer, 2026-11-28, #542)')`. Boot with
-  facilities `[intersection('TERMA', 47.5, 8.5, {airport: 'KPRC'})]`, select `INT  ` on the right, cursor, enter
-  `TERMA`. Assert the page shows what it shows for an unknown ident (copy the assertion of the file's existing
-  unknown-ident or creation-prompt test), and `unit.errors` is `[]`.
-
-- [ ] **Step 5: Run** `npx vitest run test/unit/data/navdata/KLNFacilityLoader.test.ts test/render/pages/right/IntPage.test.ts test/unit/data/navdata/Scanlist.test.ts test/unit/data/navdata/ScanlistStress.test.ts`.
-  Expected: PASS.
-
-- [ ] **Step 6: Stage** (`git add` the files). Do not commit.
+- [ ] **Step 1: Write the failing unit tests** (`KLNFacilityLoader.test.ts`, describe
+  `KLNFacilityLoader.searchByIdentWithIcaoStructs, coded terminal intersections (the KLN 89 trainer, 2026-11-28, #542)`):
+  - `hides a terminal intersection with a digit in its ident (CF12) from the intersection search and the search of all types`:
+    `intersection('CF12', …, {airport: 'KPRC'})` and `intersection('CF13', …)`: `'CF1'` gives `['CF13 W K1']` for both
+    filters.
+  - `finds a terminal intersection with an all-letter name (PEENA) like any intersection`: `intersection('PEENA', …,
+    {airport: 'KOSH'})`: `'PEEN'` gives `['PEENA W K1']`.
+  - `finds an en-route intersection with digits (D104G)`: no airport: found.
+  - `finds the first visible intersection behind coded terminal ones when asked for one result` and
+    `fills maxItems behind a run of coded terminal ones`: as the earlier versions, with coded idents (`AAA1`, `AAA2`
+    terminal, `AAA3` en-route; `BA1`..`BA3` terminal, `BAD`, `BAE`, `BAF` en-route, maxItems 2 gives `['BAD', 'BAE']`).
+  - `lists only the en-route intersection of an ident a coded terminal fix shares (3-15)`: `findNearestFacilitiesByIdent`.
+  - `leaves the unfiltered search raw`: `searchByIdentWithIcaoStructsUnfiltered` returns the terminal `CF12`.
+  The tests of the earlier version that use all-letter terminal fixes (`TERMA`, …) and the SID/STAR and load-once
+  tests are removed or rewritten to coded idents.
+- [ ] **Step 2: Write the failing Scanlist tests** (`Scanlist.test.ts`, with `MemoryFacilityClient` as the file does):
+  - `scans across a run of coded terminal intersections longer than one search between two visible ones (#542)`: the
+    visible `FC` and `FE` with more than `SEARCH_SIZE` coded terminal fixes `FD000`… between them: one step from `FC`
+    reaches `FE`, and back.
+  - `starts the index of a character at its first visible intersection when coded terminal ones come first (#542)`.
+  - `never shows a coded terminal intersection while scanning (#542)`.
+  Predict: all fail on the WIP code (the scan list either shows them or skips across the cut).
+- [ ] **Step 3: Run** both files; expected FAIL as predicted.
+- [ ] **Step 4: Implement** the predicates, the two loader methods, and the Scanlist change. Comments cite the trainer
+  checks of 2026-11-26 and 2026-11-28, 3-15, 3-21 and 3-50; no manual text.
+- [ ] **Step 5: The #77 fixtures.** `WaypointTypePage.test.ts` (`DF1`, `DF4`) and `FlightplanEdit.test.ts` (`TFO1`)
+  use coded terminal idents that R2 now hides. Rename them to all-letter idents (`DFAAA`, `DFDDD`, `TFOAA`) and every
+  expected screen row that shows them, changing nothing else. Their subject, the #77 type question for a terminal
+  fly-over fix, is unchanged; a coded one can no longer be typed.
+- [ ] **Step 6: Render test** (`IntPage.test.ts`): `does not find a coded terminal intersection by its ident (CF12, the
+  KLN 89 trainer, 2026-11-26, #542)` (replace the earlier `TERMA` version), and
+  `finds a named terminal intersection by its ident (PEENA, the KLN 89 trainer, 2026-11-28, #542)`.
+- [ ] **Step 7: Verify:** `npx tsc --noEmit`, `npm test` fully green.
+- [ ] **Step 8: Commit** `WIP #542 task 1 rework: hide coded terminal intersections (R2) without airport loads`.
 
 ### Task 2: The DME arc entry is a terminal intersection outside the user database
 
@@ -200,6 +195,44 @@ const results = kept.slice(0, maxItems);
 
 - [ ] **Step 9: Stage.** Do not commit.
 
+### Task 2b: The ACT letter of terminal fixes and of the DME arc entry
+
+**Files:**
+- Modify: `kln90b/pages/right/IntPage.tsx:80-85`, `kln90b/data/navdata/SidStar.ts` (`ArcData`, `getArcEntryData`
+  and its caller, `recalculateArcEntryData`)
+- Test: `test/render/pages/right/ActPage.test.ts`, `test/unit/data/navdata/SidStar.test.ts`
+
+**Interfaces:**
+- Consumes: `isCodedTerminalIntersection(icao)` from Task 1.
+- Produces: `ArcData.entryTerminal: boolean`: true when the entry takes `T`. It is
+  `isCodedTerminalIntersection(<the fix the entry replaces>.icaoStruct)` for the start fix or IAF the entry replaces
+  (`originalEntry` in the caller); `true` when it replaces none (an arc after an arc). `recalculateArcEntryData` keeps
+  the value.
+
+Evidence: the KLN 89 trainer, 2026-11-28: ACT shows `T` only for the coded approach points; PEENA, POBER and WAUKE
+(terminal-only today, ordinary INTs in its database) show `I`. The arc entry `D159Gi` showed `I` after the IAF D271G
+(an en-route INT), on two loads, while `D028Ui` showed `T` after the IAF D104U (a coded terminal fix); one case each,
+the maintainer chose to follow it.
+
+- [ ] **Step 1: Failing tests:**
+  - `ActPage.test.ts`: the existing `shows T for a terminal waypoint` (TERMA, all letters) becomes
+    `shows I for a named terminal waypoint (the KLN 89 trainer, 2026-11-28, #542)` with the expected row
+    `'› 2 TERMA I'`; a new `shows T for a coded terminal waypoint (CF12, 4-10, the KLN 89 trainer, #542)` with
+    `ICAO.value('W', region, 'KAAA', 'CF12')` and the row of the same layout (check the padding against the TERMA row).
+  - `ActPage.test.ts`, describe `ACT page of a DME arc entry (#490, #542)`: the existing T test uses `arcWorld`, whose
+    IAF `ARCBG` is an en-route INT, so its expected row becomes `'  1 D225J I'`
+    (`… takes the letter of the en-route IAF it replaces, I (the KLN 89 trainer, 2026-11-28, #542)`), and a new test
+    with the IAF as a coded terminal fix (airport `KPRC`, an ident with a digit; add a variant of `arcWorld` in the test
+    file, not in `fixtures.ts`) expects `T`.
+  - `SidStar.test.ts`: `entryTerminal` is false after an en-route IAF, true after a coded terminal IAF, true for an arc
+    after an arc, and kept by `recalculateArcEntryData`.
+- [ ] **Step 2: Run**, expected FAIL.
+- [ ] **Step 3: Implement:** `IntPage` shows `T` when the facility is a coded terminal intersection, or when it is the
+  arc entry of the FPL 0 leg the ACT page shows and that leg's `arcData.entryTerminal` is true; `I` otherwise (on the ACT
+  page only, as today). Comment: 4-10 and the trainer check.
+- [ ] **Step 4: Verify** `npx tsc --noEmit` and `npm test` fully green; commit
+  `WIP #542 task 2b: the ACT letter follows the coded terminal points, and the arc entry takes the letter of the fix it replaces`.
+
 ### Task 3: Boot restore, docs, trainer record, and the #542 commit
 
 **Files:**
@@ -237,7 +270,14 @@ const results = kept.slice(0, maxItems);
   (`trainer-542-report.md`): the terminal-only fixes found by no lookup (INT, USR, typed D->, FPL 1, autofill, NRST INT),
   HENNI as an ordinary INT with `I`, a same-named user waypoint with no duplicate page, the ACT letters and that only
   `Leg` and the To/Fr bearing take the cursor, the inconclusive power cycle, the AVsoftech notes (unreliable), and the
-  "Left behind" line. Paraphrase; no manual text.
+  "Left behind" line. Paraphrase; no manual text. Add a second block for the SID/STAR check of the same day
+  (`trainer-sidstar-report.md`): the 89's only STAR, TRUDO1 at KMKE, uses ordinary INTs that every lookup finds and ACT
+  shows as `I`; no type question appeared; neither trainer has a terminal-only SID/STAR fix, so the question is open.
+  And a third block from `trainer-named-terminal-report.md`: no all-letter fix shows `T` (the airports and approaches
+  checked), the named fixes that are terminal-only today are ordinary INTs (`I`, found by every lookup), the hidden
+  points all have coded idents, D104G is found, the locators are NDB and INT under the fix name, and the arc entry's
+  letter followed the IAF it replaced (`D159Gi I`, two loads). Mention that the replacement of an approach sometimes
+  made an approach row active (not followed up).
 
 - [ ] **Step 7: Verify:** `npx tsc --noEmit` clean; `npm test` green; `npm run build` succeeds (no new circular
   dependency warning compared with master).
