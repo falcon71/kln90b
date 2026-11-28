@@ -87,4 +87,20 @@ describe('NAV 3 ESA in Leg mode', () => {
         expect(Screen.read().leftName()).toBe('NAV 3');
         expect(esaRow.startsWith('ESA ')).toBe(true);
     });
+    // 3-33: the ESA is defined from the present position, so without a position there is nothing to compute it from.
+    // MSA and the other position-based fields are dashed then; the ESA kept the value of the last known position (#502).
+    it('dashes the ESA while the unit has no position (3-33, #502)', async () => {
+        const kaaa = airport('KAAA', 47.1, 8.1);
+        const kbbb = airport('KBBB', 47.5, 8.5);
+        const kccc = airport('KCCC', 47.8, 8.8);
+        const {unit, esaRow} = await nav3Esa([kaaa, kbbb, kccc], {lat: 47.3, lon: 8.3});
+        expect(esaRow).toBe(`ESA ${SECTOR_47N_8E}ft`);
+
+        unit.props.sensors.in.gps.reset();
+        await vi.advanceTimersByTimeAsync(1500);
+
+        const rows = Screen.read().rows('L');
+        expect(rows[4]).toBe('MSA -----ft');
+        expect(rows[5]).toBe('ESA -----ft');
+    });
 });
