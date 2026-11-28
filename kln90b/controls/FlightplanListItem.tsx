@@ -407,13 +407,14 @@ export class FlightplanListItem implements Field, ListItem {
             }
             return handled;
         }
+        //6-17: on the first waypoint of a DME arc in FPL 0, CLR asks MOVE ? and a second CLR withdraws it (4-5). Any arc
+        //entry asks it, of an approach or of a SID or STAR, as Super NAV 5 does (#509)
+        if (this.props.fplIdx === 0 && this.props.leg?.arcData !== undefined) {
+            this.isMoving = !this.isMoving;
+            this.isEntered = this.isMoving;
+            return true;
+        }
         if (this.type === KLNLegType.APP) {
-            //6-17: on the first waypoint of a DME arc in FPL 0, CLR asks MOVE ? and a second CLR withdraws it (4-5)
-            if (this.props.fplIdx === 0 && this.props.leg?.arcData !== undefined) {
-                this.isMoving = !this.isMoving;
-                this.isEntered = this.isMoving;
-                return true;
-            }
             this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "INVALID DEL");
             return true;
         }

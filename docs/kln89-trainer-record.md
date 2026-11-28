@@ -1091,3 +1091,19 @@ started, stopped or reset)
   point and past the start point (level at 19000 ft, 200 kt, 6.1 degrees to an airport 18 NM ahead); the computed angle
   read -0.1 degrees where about 3 was due, and moving the cursor onto it started VNAV at once. No countdown and no VNV
   ALERT appeared. No evidence for #517.
+
+**2026-11-28** (agent check for #509 and #511, CLR and inserts on the rows of a DME arc in FPL 0; the KLN 89 trainer,
+then the third-party AVsoftech KLN 90B trainer, which is unreliable; the VM was not started, stopped or reset)
+- The 89 demo database has no SID, and its only STAR (TRUDO1 at KMKE) has no arc, so CLR on the arc rows of a SID or STAR
+  could not be observed on the 89.
+- Approach arc, KAUW VOR/D 12 via D104U, 0 kt: CLR on the entry showed No Intcpt and kept it (the moving case, MOVE ?,
+  is the 2026-11-26 record). CLR on the end fix CF12 showed Invald Del, as on the next approach waypoint HENNI, so it is
+  the rule of every approach row and not one of the arc. The inner knob on CF12 showed Invald Add and opened no insert.
+  CLR on a STAR row (CAPPY) asked Del CAPPY ? as usual.
+- AVsoftech, KYKM WENAS5 with the transition ELN (also GROMO2 to BRYAN): the arc starts at the named fix and the computed
+  fix is its end, the reverse of the 90B's naming. The entry and the end fix were each deleted on their own after a plain
+  DEL question, and a waypoint could be inserted between them. That trainer draws even an intact arc as a straight
+  chord, so it shows nothing about what happens to the arc; weighted low.
+- Outcome: no reliable evidence either way. The maintainer ruled that the arc entry and its end fix stay together: the
+  entry of any arc asks MOVE ? (#509), deleting the end fix deletes the entry with it, and nothing is inserted between
+  them (#511).

@@ -7,7 +7,7 @@ import {fplIdents} from '../../harness/readers';
 import {savedFlightplan} from '../../harness/storage';
 import {intersection} from '../../harness/navdata/builders';
 import {courseDeg, distanceNm, pointFrom} from '../../harness/flight/geo';
-import {approachWorld, arcWorld} from '../../harness/fixtures';
+import {approachWorld, arcStarWorld, arcWorld} from '../../harness/fixtures';
 import {blinkCycle} from '../../harness/render/blink';
 import {collectStatusMessages} from '../../harness/statusLine';
 
@@ -640,5 +640,60 @@ describe('FlightplanList, MOVE ? on a DME arc entry (6-17, #134)', () => {
         const active = unit.props.memory.navPage.activeWaypoint;
         expect(active.getFromWpt()!.icaoStruct.ident).toBe('D205J');
         expect(active.getFromLeg()!.path.isGreatCircle()).toBe(false);
+    });
+});
+
+describe('FlightplanList, MOVE ? on a SID/STAR DME arc entry (6-17, #509)', () => {
+    /**
+     * As the #134 helper above, with the arc in the STAR ARCS1 instead of the approach: the aircraft 15 NM out on the 200
+     * radial of ABC flying `track`, the cursor on the arc entry and CLR pressed
+     */
+    async function starMoveQuestion(track = 10) {
+        const w = arcStarWorld();
+        const unit = await bootUnit({
+            facilities: w.facilities, position: w.at(225, 10), storage: savedFlightplan(0, [w.kprc]),
+        });
+        await settle(unit);
+        await unit.panel.loadProcedure('APT 7');
+        expect(fplIdents(unit)).toEqual(['D225J', 'ARCEN', 'FAFAA', 'KPRC']); // Precondition
+        await moveAircraft(unit, w.at(200, 15), {groundspeedKt: 0});
+        await moveAircraft(unit, pointFrom(w.at(200, 15), track, 0.05), {groundspeedKt: 120});
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', 'D225J');
+        await unit.panel.clr();
+        return {unit, w};
+    }
+
+    // 6-17: the arc entry of a STAR asks MOVE ? as the one of an approach does, not DEL
+    it('asks MOVE ? on CLR on the arc entry of a STAR (6-17, #509)', async () => {
+        const {unit} = await starMoveQuestion();
+
+        expect(unit.panel.focused('L').text).toBe('MOVE      ?');
+        expect(fplIdents(unit)).toEqual(['D225J', 'ARCEN', 'FAFAA', 'KPRC']);
+    });
+
+    // 6-17: ENT moves the STAR's arc entry to the intercept of the present track, as in the #134 test of the approach
+    it('moves the STAR arc entry on ENT (6-17, #509)', async () => {
+        const {unit} = await starMoveQuestion();
+
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(fplIdents(unit)).toEqual(['D205J', 'ARCEN', 'FAFAA', 'KPRC']);
+        const [entry] = unit.props.memory.fplPage.flightplans[0].getLegs();
+        expect(entry.arcData!.entryFacility).toBe(entry.wpt);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // 4-5: a STAR waypoint that starts no arc still asks DEL
+    it('keeps DEL on CLR on a STAR waypoint that starts no arc (4-5, #509)', async () => {
+        const {unit} = await starMoveQuestion();
+        await unit.panel.clr(); // withdraw the question
+        await unit.panel.cursorTo('L', 'FAFAA');
+
+        await unit.panel.clr();
+
+        expect(unit.panel.focused('L').text).toBe('DEL FAFAA ?');
     });
 });
