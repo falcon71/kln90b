@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {BoundaryAltitudeType, BoundaryFacility, BoundaryType, BoundaryVectorType, LodBoundary} from '@microsoft/msfs-sdk';
 import {airspace, AirspaceOptions, circularAirspace} from '../../../harness/navdata/airspaces';
-import {AirspaceAreas, airspaceAreaKey} from '../../../../kln90b/data/navdata/AirspaceAreas';
+import {AirspaceAreas, airspaceAreaKey, groupAirspaceAreas} from '../../../../kln90b/data/navdata/AirspaceAreas';
 
 // #410: the sim holds most airspaces more than once, as boundaries with the same type, limits and vectors but other
 // names and ids. These are the project's own rules for one area per group of copies; no manual page covers them. The
@@ -85,15 +85,16 @@ describe('AirspaceAreas (#410)', () => {
         expect(areas.areas()).toEqual([]);
     });
 
-    it('answers the same key for both copies through keyOf', () => {
+    it('groups the held copies into one area keyed by their airspaceAreaKey, and hands out every copy', () => {
         const long = boundary('R-4711 ALPHA');
         const short = boundary('R-4711');
         const areas = new AirspaceAreas();
         areas.add(long);
         areas.add(short);
 
-        expect(areas.keyOf(long)).toBe(areas.keyOf(short));
-        expect(areas.keyOf(long)).toBe(airspaceAreaKey(long.facility));
+        const grouped = areas.groupedAreas();
+        expect(grouped.map(a => ({key: a.key, name: a.name, sectors: a.sectors}))).toEqual([{key: airspaceAreaKey(long.facility), name: 'R-4711', sectors: [short]}]);
+        expect(areas.copies()).toEqual([long, short]);
     });
 
     it('ignores the removal of an id it does not hold', () => {
@@ -103,5 +104,129 @@ describe('AirspaceAreas (#410)', () => {
         areas.remove(-1);
 
         expect(names(areas)).toEqual(['R-4711']);
+    });
+});
+
+// #523: the sim holds a Class B or C area as several sectors, each its own boundary with the same name and type but other
+// limits and vectors. They are one area, together with the copies of each sector (#410). The sectors are invented; the
+// project's own rule, no manual page.
+describe('groupAirspaceAreas (#523)', () => {
+    const west: [number, number][] = [[47.1, 7.9], [47.1, 8.0], [46.9, 8.0], [46.9, 7.9]];
+    const east: [number, number][] = [[47.1, 8.0], [47.1, 8.1], [46.9, 8.1], [46.9, 8.0]];
+    const shape = (a: { name: string, type: BoundaryType, sectors: LodBoundary[] }) => ({name: a.name, type: a.type, sectors: a.sectors});
+
+    it('joins two Class B sectors of the same name into one area (#523)', () => {
+        const a = boundary('SEATTLE', {maxFt: 7000}, west, BoundaryType.ClassB);
+        const b = boundary('SEATTLE', {maxFt: 10000}, east, BoundaryType.ClassB);
+
+        const areas = groupAirspaceAreas([a, b]);
+
+        expect(areas.map(shape)).toEqual([{name: 'SEATTLE', type: BoundaryType.ClassB, sectors: [a, b]}]);
+    });
+
+    it('joins two Class C sectors of the same name into one area (#523)', () => {
+        const a = boundary('BOEING', {maxFt: 4000}, west, BoundaryType.ClassC);
+        const b = boundary('BOEING', {maxFt: 5000}, east, BoundaryType.ClassC);
+
+        expect(groupAirspaceAreas([a, b]).map(shape)).toEqual([{name: 'BOEING', type: BoundaryType.ClassC, sectors: [a, b]}]);
+    });
+
+    // A name join over empty names would make one area of every nameless Class B around
+    it('keeps two Class B boundaries without a name apart (#523)', () => {
+        const a = boundary('', {}, west, BoundaryType.ClassB);
+        const b = boundary('', {}, east, BoundaryType.ClassB);
+
+        expect(groupAirspaceAreas([a, b]).map(shape)).toEqual([
+            {name: '', type: BoundaryType.ClassB, sectors: [a]},
+            {name: '', type: BoundaryType.ClassB, sectors: [b]},
+        ]);
+        expect(groupAirspaceAreas([a, b]).map(x => x.key)).toEqual([airspaceAreaKey(a.facility), airspaceAreaKey(b.facility)]);
+    });
+
+    // The alert remembers its messages by the key: a sector entering or leaving the search of the alert must not re-key
+    // the area
+    it('keys a Class B area the same with one or both of its sectors (#523)', () => {
+        const a = boundary('SEATTLE', {maxFt: 7000}, west, BoundaryType.ClassB);
+        const b = boundary('SEATTLE', {maxFt: 10000}, east, BoundaryType.ClassB);
+        const key = groupAirspaceAreas([a, b])[0].key;
+
+        expect(groupAirspaceAreas([a])[0].key).toBe(key);
+        expect(groupAirspaceAreas([b])[0].key).toBe(key);
+    });
+
+    // The alert remembers its messages by the key, and the search may hand out the same sectors in another order
+    it('keys an area of two sectors the same whichever sector comes first (#523)', () => {
+        const a = boundary('SEATTLE', {maxFt: 7000}, west, BoundaryType.ClassB);
+        const b = boundary('SEATTLE', {maxFt: 10000}, east, BoundaryType.ClassB);
+
+        expect(groupAirspaceAreas([b, a])[0].key).toBe(groupAirspaceAreas([a, b])[0].key);
+    });
+
+    // The representative of sector A is its copy SEA, whose name differs from sector B's; the grouping must see the other
+    // copy of A, which shares B's name
+    it('joins a renamed copy of one sector with the other sector (#410, #523)', () => {
+        const a = boundary('SEATTLE CLASS B', {}, west, BoundaryType.ClassB);
+        const aCopy = boundary('SEA', {}, west, BoundaryType.ClassB);
+        const b = boundary('SEATTLE CLASS B', {maxFt: 7000}, east, BoundaryType.ClassB);
+
+        expect(groupAirspaceAreas([a, aCopy, b]).map(shape)).toEqual([{name: 'SEA', type: BoundaryType.ClassB, sectors: [aCopy, b]}]);
+    });
+
+    // Generic names such as AIRSPACE CLASS C occur at unrelated airports, while the sectors of one area touch: boundaries
+    // of the same type and name join only when their bounding boxes are within 10 NM of each other. The second box lies
+    // 100 NM (1.667 degrees of latitude) north of the first
+    it('keeps two Class C areas of the same name 100 NM apart (#523)', () => {
+        const north = (corners: [number, number][]) => corners.map(([lat, lon]) => [lat + 100 / 60, lon] as [number, number]);
+        const a = boundary('AIRSPACE CLASS C', {maxFt: 4000}, west, BoundaryType.ClassC);
+        const b = boundary('AIRSPACE CLASS C', {maxFt: 4000}, north(west), BoundaryType.ClassC);
+
+        const areas = groupAirspaceAreas([a, b]);
+
+        expect(areas.map(shape)).toEqual([
+            {name: 'AIRSPACE CLASS C', type: BoundaryType.ClassC, sectors: [a]},
+            {name: 'AIRSPACE CLASS C', type: BoundaryType.ClassC, sectors: [b]},
+        ]);
+        // The alert remembers its messages by the key, so the two areas must not share one
+        expect(areas[0].key).not.toBe(areas[1].key);
+    });
+
+    // The east box starts 9 NM (0.15 degrees of latitude) north of the west box: within 10 NM, so one area; at 11 NM two
+    it.each([
+        [9, 1],
+        [11, 2],
+    ])('joins two Class B sectors of the same name whose boxes are %i NM apart into %i area(s) (#523)', (gapNm, count) => {
+        const a = boundary('SEATTLE', {maxFt: 7000}, west, BoundaryType.ClassB);
+        const b = boundary('SEATTLE', {maxFt: 10000}, [[47.4 + gapNm / 60, 7.9], [47.4 + gapNm / 60, 8.1], [47.1 + gapNm / 60, 8.1], [47.1 + gapNm / 60, 7.9]], BoundaryType.ClassB);
+
+        expect(groupAirspaceAreas([a, b])).toHaveLength(count);
+    });
+
+    it('keeps two restricted areas of the same name apart (#523)', () => {
+        const a = boundary('R-4711', {}, west);
+        const b = boundary('R-4711', {}, east);
+
+        expect(groupAirspaceAreas([a, b]).map(shape)).toEqual([
+            {name: 'R-4711', type: BoundaryType.Restricted, sectors: [a]},
+            {name: 'R-4711', type: BoundaryType.Restricted, sectors: [b]},
+        ]);
+    });
+
+    it('keeps a Class B and a Class C of the same name apart', () => {
+        const b = boundary('SEATTLE', {}, west, BoundaryType.ClassB);
+        const c = boundary('SEATTLE', {}, east, BoundaryType.ClassC);
+
+        expect(groupAirspaceAreas([b, c]).map(shape)).toEqual([
+            {name: 'SEATTLE', type: BoundaryType.ClassB, sectors: [b]},
+            {name: 'SEATTLE', type: BoundaryType.ClassC, sectors: [c]},
+        ]);
+    });
+
+    it('keys a single copy group by its airspaceAreaKey (#410)', () => {
+        const long = boundary('R-4711 ALPHA');
+        const short = boundary('R-4711');
+
+        const areas = groupAirspaceAreas([long, short]);
+
+        expect(areas.map(a => ({key: a.key, name: a.name, sectors: a.sectors}))).toEqual([{key: airspaceAreaKey(long.facility), name: 'R-4711', sectors: [short]}]);
     });
 });

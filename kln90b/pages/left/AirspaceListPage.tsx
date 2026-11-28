@@ -139,7 +139,7 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
             if (token !== this.searchToken) {
                 return;
             }
-            const areas = airspaces.map(a => ({name: a.facility.name, type: a.facility.type}));
+            const areas = airspaces.map(a => ({name: a.name, type: a.type}));
             const result: AirspaceListResult = {routeKey: key, esa: esa, areas: areas};
             this.props.memory.triAirspaces[this.resultSlot] = result;
             this.show(esa, areas);

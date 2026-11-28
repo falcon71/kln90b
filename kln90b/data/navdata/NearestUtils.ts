@@ -94,14 +94,14 @@ export class NearestUtils {
      * @param filter
      */
     public async getAirspacesAt(lat: number, lon: number, maxItems: number, filter: number): Promise<LodBoundary[]> {
-        const found = await this.searchAirspaces(lat, lon, 0, maxItems, filter);
+        const found = await this.searchAirspaces(lat, lon, 0, maxItems, filter, () => this.airspaceMap.areas());
         //searchNearest seems to only check the bounding box, which can be huge like CANADA RVSM
         return found.filter(airspace => BoundaryUtils.isInside(airspace, lat, lon));
     }
 
     /**
-     * Returns the airspaces whose bounding box seems to meet the search circle, for the route searches (TRI 2, 4 and 6,
-     * CTR 1); the caller checks the geometry
+     * Returns the airspaces whose bounding box seems to meet the search circle, one per group of copies, for the
+     * crossings along the route (CTR 1); the caller checks the geometry
      * @param lat
      * @param lon
      * @param radius in meters
@@ -109,10 +109,23 @@ export class NearestUtils {
      * @param filter
      */
     public getAirspaces(lat: number, lon: number, radius: number, maxItems: number, filter: number): Promise<LodBoundary[]> {
-        return this.searchAirspaces(lat, lon, radius, maxItems, filter);
+        return this.searchAirspaces(lat, lon, radius, maxItems, filter, () => this.airspaceMap.areas());
     }
 
-    private searchAirspaces(lat: number, lon: number, radius: number, maxItems: number, filter: number): Promise<LodBoundary[]> {
+    /**
+     * Like getAirspaces, but returns every boundary the search holds, every copy included, so that the caller can group
+     * the boundaries of several searches into areas (TRI 2, 4 and 6, #523)
+     * @param lat
+     * @param lon
+     * @param radius in meters
+     * @param maxItems
+     * @param filter
+     */
+    public getAirspaceCopies(lat: number, lon: number, radius: number, maxItems: number, filter: number): Promise<LodBoundary[]> {
+        return this.searchAirspaces(lat, lon, radius, maxItems, filter, () => this.airspaceMap.copies());
+    }
+
+    private searchAirspaces(lat: number, lon: number, radius: number, maxItems: number, filter: number, read: () => LodBoundary[]): Promise<LodBoundary[]> {
         const run = async () => {
             this.airspaceSession!.setFilter(filter);
             const result = await this.airspaceSession!.searchNearest(lat, lon, radius, maxItems);
@@ -122,7 +135,7 @@ export class NearestUtils {
             for (const airspace of result.added) {
                 this.airspaceMap.add(airspace);
             }
-            return this.airspaceMap.areas();
+            return read();
         };
         const search = this.airspaceQueue.then(run);
         this.airspaceQueue = search.catch(() => undefined);

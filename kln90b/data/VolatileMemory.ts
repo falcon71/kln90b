@@ -25,7 +25,7 @@ import {ActiveWaypoint} from "./flightplan/ActiveWaypoint";
 import {TimeStamp} from "./Time";
 import {CenterWaypoint} from "../pages/right/Ctr1Page";
 import type {FplPage} from "../pages/left/FplPage";
-import type {Message} from "./MessageHandler";
+import type {AirspaceAlertMessage, InsideAirspaceMessage} from "./MessageHandler";
 import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "../PowerSupply";
 import {Sensors} from "../Sensors";
 import {SustainedCondition} from "./SustainedCondition";
@@ -242,8 +242,8 @@ export class NavPageState {
      * posted for it. An airspace message is valid while its key maps to it, so the maps are the condition; both are reset
      * at power-on (#412)
      */
-    public readonly airspaceWarned = new Map<string, Message>();
-    public readonly airspaceEntered = new Map<string, Message>();
+    public readonly airspaceWarned = new Map<string, AirspaceAlertMessage>();
+    public readonly airspaceEntered = new Map<string, InsideAirspaceMessage>();
 
     constructor(bus: EventBus, userSettings: KLN90BUserSettings, sensors: Sensors, fpl0: Flightplan, lastactiveWaypoint: Facility | null) {
         this.activeWaypoint = new ActiveWaypoint(bus, userSettings, sensors, fpl0, lastactiveWaypoint);

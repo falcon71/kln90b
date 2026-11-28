@@ -309,3 +309,35 @@ describe('TRI 4 page (#525)', () => {
         expect(unit.errors).toEqual([]);
     });
 });
+
+// #523: a Class B or C area is listed once, however many of its sectors the route crosses. The route runs 60 NM south
+// from KAAA to KBBB through two sectors of SEATTLE with a restricted area between them; the sectors are invented
+describe('TRI 4 page (#523)', () => {
+    it('lists SEATTLE CL B once for a route through two of its sectors (#523)', async () => {
+        const square = (name: string, type: BoundaryType, lat: number, maxFt: number): BoundaryFacility =>
+            airspace(name, type, [[lat + 0.05, 7.95], [lat + 0.05, 8.05], [lat - 0.05, 8.05], [lat - 0.05, 7.95]], {maxFt});
+        const unit = await bootUnit({
+            facilities: [airport('KAAA', 47.0, 8.0), airport('KBBB', 46.0, 8.0)],
+            airspaces: [
+                square('SEATTLE', BoundaryType.ClassB, 46.8, 10000),
+                square('R-ONE', BoundaryType.Restricted, 46.7, 10000),
+                square('SEATTLE', BoundaryType.ClassB, 46.6, 7000), // 6 NM from the first sector, within the join distance
+            ],
+        });
+        await settle(unit);
+        await unit.panel.selectPage('L', 'TRI 3');
+        await unit.panel.cursor('L');
+        await unit.panel.type('L', 'KAAA');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await unit.panel.type('L', 'KBBB');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await unit.panel.cursor('L');
+        await unit.panel.selectPage('L', 'TRI 4');
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(Screen.read().rows('L').slice(2, 6)).toEqual(['SEATTLE    ', ' CL B      ', 'R-ONE      ', ' REST      ']);
+        expect(Screen.read().status().left).toBe('TRI 4'); // One page: nothing more to list
+    });
+});

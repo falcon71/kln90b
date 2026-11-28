@@ -21,7 +21,7 @@ import {CenterWaypoint} from '../../../kln90b/pages/right/Ctr1Page';
 import {FplPage} from '../../../kln90b/pages/left/FplPage';
 import {TurnPlan} from '../../../kln90b/data/flightplan/ActiveWaypoint';
 import {SavedWaypoint} from '../../../kln90b/data/SavedWaypoint';
-import type {Message} from '../../../kln90b/data/MessageHandler';
+import type {AirspaceAlertMessage, InsideAirspaceMessage} from '../../../kln90b/data/MessageHandler';
 
 /** hh:mm of the simulated UTC clock, read from the fake Date and not from the unit */
 const utcNow = () => new Date(Date.now()).toISOString().slice(11, 16);
@@ -1453,7 +1453,7 @@ describe('the page states over a power-on (#192)', () => {
                 }
             }
         }
-        const message = {} as unknown as Message; // Only its presence is read here
+        const message = {} as unknown as AirspaceAlertMessage & InsideAirspaceMessage; // Only its presence is read here
         memory.navPage.airspaceWarned.set('area', message);
         memory.navPage.airspaceEntered.set('area', message);
 
