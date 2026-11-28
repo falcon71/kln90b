@@ -1508,8 +1508,8 @@ describe('EFB route import of procedures (#378)', () => {
         });
     });
 
-    // Design §6: SidStar adds the entry of a DME arc to the user waypoints while it converts the approach (6-16). The
-    // import removes the entry of an approach it does not load, and keeps the one FPL 0 uses
+    // #542, 6-6, 6-16: the entry of a DME arc is a terminal intersection of the airport of the approach, in no database,
+    // so the conversion of an approach leaves nothing in the user waypoints, whether the import loads the approach or not
     describe('the DME arc entry of an approach', () => {
         const abc = vor('ABC', 47.7, 8.3);
         const at = (bearing: number, nm: number) => pointFrom({lat: abc.lat, lon: abc.lon}, bearing, nm);
@@ -1529,48 +1529,31 @@ describe('EFB route import of procedures (#378)', () => {
             final: [Leg.TF(mapaa, FixTypeFlags.MAP)],
         });
         const arcFixes = [abc, arcbg, arcen, fafaa, mapaa];
-        const ENTRY = /^D\d{3}J$/; // 6-6: D, the magnetic radial and the letter of 10 NM
         const xyWaypoints = (unit: HeadlessUnit) => userWaypoints(unit).map(f => [f.icaoStruct.ident, f.icaoStruct.region]);
 
-        it('removes the DME arc entry of a skipped approach', async () => {
-            const kbbb = destinationWith([], [arcApproach(ApproachType.APPROACH_TYPE_ILS)]);
-            const unit = await boot([kaaa, kbbb], arcFixes);
-
-            const deleted = await sync(unit, {departure: kaaa, enroute: [e1], approach: ILS_27, destination: kbbb});
-
-            expect(fplIdents(unit)).toEqual(['KAAA', 'E1', 'KBBB']);
-            // Precondition: the conversion made an entry, which is reported in place of ARCBG
-            expect(deleted.slice(1)).toEqual(['WAYPOINT ARCEN DELETED', 'WAYPOINT FAFAA DELETED', 'WAYPOINT MAPAA DELETED']);
-            expect(deleted[0]).toMatch(/^WAYPOINT D\d{3}J DELETED$/);
-            expect(xyWaypoints(unit)).toEqual([]);
-        });
-
-        it('keeps the DME arc entry of a loaded approach', async () => {
+        it('never puts the DME arc entry of an imported approach into the user waypoints (#542)', async () => {
             const kbbb = destinationWith([], [arcApproach(ApproachType.APPROACH_TYPE_RNAV)]);
             const unit = await boot([kaaa, kbbb], arcFixes);
 
             await sync(unit, {departure: kaaa, enroute: [e1], approach: RNAV_27, destination: kbbb});
 
             const idents = fplIdents(unit);
-            expect(idents[2]).toMatch(ENTRY);
             expect(idents).toEqual(['KAAA', 'E1', idents[2], 'ARCEN', 'FAFAA', 'MAPAA', 'KBBB']);
-            expect(xyWaypoints(unit)).toEqual([[idents[2], 'XY']]);
+            expect(idents[2]).toMatch(/^D\d{3}J$/); // 6-6: D, the magnetic radial and the letter of 10 NM
+            const entry = unit.props.memory.fplPage.flightplans[0].getLegs()[2].wpt;
+            expect(entry.icaoStruct.type).toBe('W');
+            expect(entry.icaoStruct.airport).toBe('KBBB');
+            expect(xyWaypoints(unit)).toEqual([]);
         });
 
-        // Design §6: a waypoint that was in the repository before the import is never removed. The second import
-        // converts the same arc again, to the same entry, and does not load it
-        it('keeps a DME arc entry that was in the user waypoints before the import', async () => {
-            const kbbb = destinationWith([], [arcApproach(ApproachType.APPROACH_TYPE_RNAV), arcApproach(ApproachType.APPROACH_TYPE_ILS)]);
+        it('leaves the user waypoints empty after a skipped approach with an arc (#542)', async () => {
+            const kbbb = destinationWith([], [arcApproach(ApproachType.APPROACH_TYPE_ILS)]);
             const unit = await boot([kaaa, kbbb], arcFixes);
-            await sync(unit, {departure: kaaa, enroute: [e1], approach: RNAV_27, destination: kbbb});
-            const entry = fplIdents(unit)[2];
-            expect(entry).toMatch(ENTRY); // Precondition: the first import loaded the entry
 
             const deleted = await sync(unit, {departure: kaaa, enroute: [e1], approach: ILS_27, destination: kbbb});
-
-            expect(deleted[0]).toBe(`WAYPOINT ${entry} DELETED`); // Precondition: the same entry, converted again
+            expect(deleted[0]).toMatch(/^WAYPOINT D\d{3}J DELETED$/); // the skipped approach's arc entry is still reported
             expect(fplIdents(unit)).toEqual(['KAAA', 'E1', 'KBBB']);
-            expect(xyWaypoints(unit)).toEqual([[entry, 'XY']]);
+            expect(xyWaypoints(unit)).toEqual([]);
         });
     });
 

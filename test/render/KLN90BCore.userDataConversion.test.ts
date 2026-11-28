@@ -127,6 +127,36 @@ describe('the stored last active waypoint is an ICAO string', () => {
         expect(messages(unit).filter(m => m.includes('DELETED'))).toEqual(['WAYPOINT ABC DELETED']);
     });
 
+    // 6-5: a terminal waypoint lives only in a procedure; a generated DME arc entry is in no database at all
+    it('posts no WAYPOINT DELETED for a last active DME arc entry, which no database holds (B-4, #542)', async () => {
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        onTestFinished(() => spy.mockRestore());
+
+        const unit = await bootUnit({facilities: [], storage: {activeWaypoint: ICAO.valueToStringV2(ICAO.value('W', 'K1', 'KPRC', 'D225J'))}});
+
+        expect(messages(unit).filter(m => m.includes('DELETED'))).toEqual([]);
+        expect(unit.props.memory.navPage.activeWaypoint.lastactiveWaypoint).toBeNull();
+    });
+
+    it('still posts WAYPOINT DELETED for a missing en-route intersection, which has no airport (B-4, #542)', async () => {
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        onTestFinished(() => spy.mockRestore());
+
+        const unit = await bootUnit({facilities: [], storage: {activeWaypoint: ICAO.valueToStringV2(ICAO.value('W', 'K1', '', 'ENRTE'))}});
+
+        expect(messages(unit).filter(m => m.includes('DELETED'))).toEqual(['WAYPOINT ENRTE DELETED']);
+    });
+
+    // The KLN 89 trainer, 2026-11-28: a named terminal fix is an ordinary INT, which B-4 reports
+    it('still posts WAYPOINT DELETED for a missing named terminal intersection, which is an ordinary INT (B-4, #542)', async () => {
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        onTestFinished(() => spy.mockRestore());
+
+        const unit = await bootUnit({facilities: [], storage: {activeWaypoint: ICAO.valueToStringV2(ICAO.value('W', 'K1', 'KPRC', 'NAMED'))}});
+
+        expect(messages(unit).filter(m => m.includes('DELETED'))).toEqual(['WAYPOINT NAMED DELETED']);
+    });
+
     it('posts no message when the last active waypoint is restored (#421)', async () => {
         const unit = await bootUnit({facilities: [abc], storage: {activeWaypoint: ICAO.valueToStringV2(abc.icaoStruct)}});
 

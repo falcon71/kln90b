@@ -37,7 +37,7 @@ type ResolvedFix = { readonly facility: Facility } | { readonly missing: string 
 export interface EfbRouteResolution extends ResolvedEfbRoute {
     /**
      * Design §6: every waypoint this resolve created in the repository (the temporary waypoints of lat/lon and
-     * point-bearing-distance legs, the DME arc entries SidStar adds while it converts a procedure), whether the fit
+     * point-bearing-distance legs; the DME arc entry of a procedure is no repository waypoint, #542), whether the fit
      * keeps its leg or not. The loader removes those that no flight plan uses after the fit; nothing else in the
      * repository is touched
      */
@@ -91,7 +91,7 @@ export class EfbRouteResolver {
                 segments.push({kind: "user", legs: [EfbRouteResolver.userLeg(departure)]});
                 previous = departure;
 
-                const sid = await this.resolveDepartureArrival(departure, KLNLegType.SID, route.departure, route.departureTransition, route.departureRunway, createdWaypoints);
+                const sid = await this.resolveDepartureArrival(departure, KLNLegType.SID, route.departure, route.departureTransition, route.departureRunway);
                 if (sid !== null) {
                     segments.push(sid);
                     if (sid.kind === "procedure" && sid.legs.length > 0) {
@@ -130,11 +130,11 @@ export class EfbRouteResolver {
             } else {
                 destination = EfbRouteResolver.userLeg(facility);
 
-                const star = await this.resolveDepartureArrival(facility, KLNLegType.STAR, route.arrival, route.arrivalTransition, route.destinationRunway, createdWaypoints);
+                const star = await this.resolveDepartureArrival(facility, KLNLegType.STAR, route.arrival, route.arrivalTransition, route.destinationRunway);
                 if (star !== null) {
                     segments.push(star);
                 }
-                const approach = await this.resolveApproach(facility, route.approach, route.approachTransition, createdWaypoints);
+                const approach = await this.resolveApproach(facility, route.approach, route.approachTransition);
                 if (approach !== null) {
                     segments.push(approach);
                 }
@@ -153,7 +153,7 @@ export class EfbRouteResolver {
      * transition first, and each list depends on the choice before it. Null when the airport has no procedure of that
      * name (nothing is known, nothing is reported)
      */
-    private async resolveDepartureArrival(airport: Facility, type: KLNLegType.SID | KLNLegType.STAR, name: string, transitionName: string, runway: DeepReadonly<RunwayIdentifier>, created: Facility[]): Promise<EfbSegment | null> {
+    private async resolveDepartureArrival(airport: Facility, type: KLNLegType.SID | KLNLegType.STAR, name: string, transitionName: string, runway: DeepReadonly<RunwayIdentifier>): Promise<EfbSegment | null> {
         if (!FacilityUtils.isFacilityType(airport, FacilityType.Airport)) {
             return null;
         }
@@ -189,7 +189,7 @@ export class EfbRouteResolver {
 
         const valid = SidStar.isProcedureRecognized(proc) && rwy.made && trans.made;
         const legs = () => this.sidstar.getKLNProcedureLegList(airport, proc, type, rwy.choice, trans.choice);
-        return this.procedureSegment(valid, legs, created);
+        return this.procedureSegment(valid, legs);
     }
 
     /**
@@ -198,7 +198,7 @@ export class EfbRouteResolver {
      * and lists every IAF otherwise, so the route must name one (an approach starts at an IAF, never at the IF). An
      * installation without APT 8 (3-49) loads no approach at all (#479). Null when the airport has no such approach
      */
-    private async resolveApproach(airport: Facility, identifier: DeepReadonly<ApproachIdentifier>, transitionName: string, created: Facility[]): Promise<EfbSegment | null> {
+    private async resolveApproach(airport: Facility, identifier: DeepReadonly<ApproachIdentifier>, transitionName: string): Promise<EfbSegment | null> {
         if (!FacilityUtils.isFacilityType(airport, FacilityType.Airport)) {
             return null;
         }
@@ -213,7 +213,7 @@ export class EfbRouteResolver {
         // The conversion names the approach, and SidStar has no name for a type the unit does not list (an ILS). The
         // legs of such an approach are only reported, never loaded, so a copy of another type gives them
         const convertible: ApproachProcedure = recognized ? app : {...app, approachType: ApproachType.APPROACH_TYPE_RNAV};
-        return this.procedureSegment(this.approachesInstalled && recognized && iaf.made, () => this.sidstar.getKLNApproachLegList(airport, convertible, iaf.choice), created);
+        return this.procedureSegment(this.approachesInstalled && recognized && iaf.made, () => this.sidstar.getKLNApproachLegList(airport, convertible, iaf.choice));
     }
 
     /**
@@ -234,15 +234,11 @@ export class EfbRouteResolver {
 
     /**
      * Converts a procedure with SidStar, the conversion of APT 7/8, into a `procedure` segment, or into an `invalid`
-     * one with the idents of its legs (design §4: those of the procedure without the missing choice). The DME arc
-     * entries the conversion adds to the repository (6-16) are listed in `created` unless the repository held them
-     * before; the loader removes those no flight plan uses. Null when the conversion fails (a fix of the procedure is
-     * not in the database)
+     * one with the idents of its legs (design §4: those of the procedure without the missing choice). The entry of a
+     * DME arc is a terminal intersection in no repository (6-16, #542), so the conversion creates nothing to list in
+     * `createdWaypoints`. Null when the conversion fails (a fix of the procedure is not in the database)
      */
-    private async procedureSegment(valid: boolean, convert: () => Promise<KLNFlightplanLeg[]>, created: Facility[]): Promise<EfbSegment | null> {
-        const held = new Set<string>();
-        this.facilityRepository.forEach(fac => held.add(ICAO.getUid(fac.icaoStruct)), [FacilityType.USR]);
-
+    private async procedureSegment(valid: boolean, convert: () => Promise<KLNFlightplanLeg[]>): Promise<EfbSegment | null> {
         let legs: KLNFlightplanLeg[];
         try {
             legs = await convert();
@@ -250,13 +246,6 @@ export class EfbRouteResolver {
             console.error("Error converting a procedure of the route", e);
             // Deliberate: no segment and no message, as for a procedure not in the database (design §4)
             return null;
-        }
-
-        for (const leg of legs) {
-            const entry = leg.arcData?.entryFacility;
-            if (entry !== undefined && !held.has(ICAO.getUid(entry.icaoStruct)) && !created.includes(entry)) {
-                created.push(entry);
-            }
         }
 
         return valid ? {kind: "procedure", legs} : {kind: "invalid", idents: legs.map(leg => leg.wpt.icaoStruct.ident)};

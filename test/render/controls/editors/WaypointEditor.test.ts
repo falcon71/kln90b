@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {Facility, VorType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
-import {airport, vor} from '../../../harness/navdata/builders';
+import {airport, intersection, vor} from '../../../harness/navdata/builders';
 import {blinkCycle} from '../../../harness/render/blink';
 import {Screen} from '../../../harness/render/screen';
 import {activeIdent, fplIdents} from '../../../harness/readers';
@@ -791,6 +791,16 @@ describe('waypoint editor, waypoints that are not in the database (#489)', () =>
         await unit.panel.inner('L', 1);
 
         expect(dctIdent()).toBe('   AAD     ');
+    });
+
+    // The KLN 89 trainer finds no coded terminal intersection by its ident (2026-11-26 and 2026-11-28, #542): the
+    // autocompletion skips CF12, a terminal fix of KPRC, for the en-route CF13. No other identifier of the world begins with C
+    it('offers the first visible intersection, not a coded terminal one, after the first character (3-14, #542)', async () => {
+        const unit = await blankDirectTo([intersection('CF12', 47.9, 8.2, {airport: 'KPRC'}), intersection('CF13', 47.95, 8.2)]);
+
+        await startEntryAt(unit, 'C');
+
+        expect(dctIdent()).toBe('   CF13    ');
     });
 
     // With no waypoint of the database that begins with the characters entered, the cells after them stay blank, as

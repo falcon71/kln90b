@@ -453,7 +453,7 @@ describe('adding a waypoint in front of a SID waypoint of a full FPL 0', () => {
     // The rule of the design doc of #77: a waypoint added inside a SID is a SID leg already, so it is not asked EN ROUTE
     // or SID/STAR, also when it is a terminal fix flown over by a procedure of its airport
     it('adds a terminal fly-over fix in front of SIDAB as a SID leg without asking its type (characterization, #77)', async () => {
-        const tfo1 = intersection('TFO1', 47.05, 8.2, {airport: 'KPRC'});
+        const tfo1 = intersection('TFOAA', 47.05, 8.2, {airport: 'KPRC'});
         const unit = await bootWithSid(tfo1);
         await unit.panel.selectPage('L', 'FPL 0');
         await unit.panel.cursor('L');
@@ -463,14 +463,14 @@ describe('adding a waypoint in front of a SID waypoint of a full FPL 0', () => {
         }
         expect(unit.panel.focused('L').text.trim()).toBe('SIDAB'); // Precondition
         await unit.panel.inner('L', 1);
-        await unit.panel.enterIdent('L', 'TFO1');
+        await unit.panel.enterIdent('L', 'TFOAA');
         await unit.panel.ent(); // the waypoint page
         await unit.panel.ent();
         await vi.advanceTimersByTimeAsync(1500);
 
         const legs = unit.props.memory.fplPage.flightplans[0].getLegs();
         expect(legs.slice(0, 4).map(l => [l.wpt.icaoStruct.ident, l.type, l.flyOver === true])).toEqual([
-            ['KPRC', KLNLegType.USER, false], ['SIDAA', KLNLegType.SID, false], ['TFO1', KLNLegType.SID, false],
+            ['KPRC', KLNLegType.USER, false], ['SIDAA', KLNLegType.SID, false], ['TFOAA', KLNLegType.SID, false],
             ['SIDAB', KLNLegType.SID, false],
         ]);
         expect(Screen.read().rows('L')).not.toContain('  TYPE WPT ');

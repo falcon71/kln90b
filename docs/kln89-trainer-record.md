@@ -1107,3 +1107,56 @@ then the third-party AVsoftech KLN 90B trainer, which is unreliable; the VM was 
 - Outcome: no reliable evidence either way. The maintainer ruled that the arc entry and its end fix stay together: the
   entry of any arc asks MOVE ? (#509), deleting the end fix deletes the entry with it, and nothing is inserted between
   them (#511).
+
+**2026-11-28** (an agent check: terminal waypoints as a category, #542; the KLN 89 trainer, then the third-party
+AVsoftech KLN 90B trainer, which is unreliable; the VM was not started, stopped or reset)
+- KAUW VOR/D 12 via D104U gives FPL 0 `D028Ui`, `CF12`, `HENNIf`, `MA12m`, `AUWh`. The fixes that exist only inside a
+  procedure (CF12, MA12, D271U, D104U and the computed intercept D028U) are found by no lookup: INT shows dashes, a typed
+  D-> or FPL 1 entry opens the user waypoint creation page, the autofill never offers them, and NRST INT skips them
+  (high; NRST INT was checked without the approach loaded and read only to rank 5). They exist only as rows of the approach, where ACT shows them with `T`.
+- HENNI, the FAF and an IAF of the same approach, is an ordinary INT everywhere: found on INT, D-> and FPL 1, listed by
+  NRST INT, shown with `I` on ACT even as an approach row, and found with or without the approach loaded (high).
+- A user waypoint named CF12 could be created, and it lived beside the terminal CF12 with no duplicate-ident page; a typed
+  `CF12` then went to the user waypoint. The terminal fix takes no part in the ident lookup, not even as a duplicate
+  (high).
+- On ACT, CF12, MA12 and also HENNI take only `Leg` and the To/Fr bearing on ACT 1 and only `Leg` on ACT 2: the fields
+  cannot tell a terminal fix, an INT and the intercept apart, only the letter does (high).
+- The power cycle is inconclusive: a relaunch drops every approach, also one with no intercept (HENNI), so it says nothing
+  about whether an intercept survives a short interruption. User waypoints and FPL 1 survived it.
+- AVsoftech (all low): a center waypoint is listed on OTH 3 as `S` and its ACT fields take the cursor, while the 89 makes
+  no ACT position editable. It shows a named IAF (DOCKY) as `T`, where the 89 shows HENNI as `I`; the FF28 of the KAPA
+  RNAV 28 was not reachable through INT, which finds another FF28. No approach with a DME arc was known there.
+- Left behind: the 89 closed, FPL 0 `OSH GRB` active, no approach, FPL 1 empty, no user waypoints; its next launch may
+  restore KMKE instead (not checked). AVsoftech closed, its center waypoints ANW00 and PHP00 remain on OTH 3.
+
+**2026-11-28** (an agent check: SID/STAR fixes and ident lookup; the KLN 89 trainer, then AVsoftech, which is
+unreliable; the VM was not started, stopped or reset)
+- The 89 holds one STAR, TRUDO1 at KMKE, and no SID. All five fixes (TRUDO, VEENA, MATRU, BUKKI, CAPPY) are ordinary INTs:
+  INT, the autofill and a typed D-> find them, FPL 1 takes BUKKI as an INT, and ACT shows every row with `I` (high).
+- No type question appeared when BUKKI was typed into FPL 1 (21 entries on 2026-11-01 gave none either), but with no
+  fly-over SID/STAR waypoint in the database the 90B's page of 4-2 to 4-3 cannot be raised there (high for "not seen").
+- Neither trainer has a SID or STAR fix that exists only in the procedure, so whether the real unit finds such a fix by its
+  ident is open. Approach fixes (CF12, MA12) are not findable, but 4-2 to 4-3 describes typing a SID/STAR waypoint by
+  ident (inferred). AVsoftech previews at KAPA (DEN83, DEN50 are INTs there) gave no answer either (low).
+- Left behind: the 89 closed with FPL 0 `OSH GRB`, the STAR and the added KMKE deleted, FPL 1 empty. AVsoftech closed, only
+  previews, its FPL 0 unchanged.
+
+**2026-11-28** (an agent check: named terminal fixes and locators; the KLN 89 trainer; the VM was not started,
+stopped or reset)
+- In 11 approach loads at 7 airports no all-letter fix shows `T`. The named fixes that today's navdata lists only as
+  terminal waypoints (PEENA, PRIMO, GRATE, WAUKE, POBER, HAMTN) show `I` on ACT, except POBER, which is a locator NDB row
+  with no letter. INT and D-> lookups were done only for PEENA, PRIMO, WAUKE and POBER (found each time), and HAMTN was
+  seen only in NRST INT (high). The hidden points all have coded idents (CF12, MA36, MA03, FF05, RW05, RW27, RW01L, D104U,
+  D271U, D159G), but a digit alone does not hide a fix: D104G and D271G are INTs (`D104Gi I`, INT finds D104G) while D159G
+  is not found (high). The rule is the database category; for this data it acts like "terminal and coded ident", and a
+  rule for all-letter fixes cannot be tested here.
+- A locator is an NDB and an INT under its fix name: KOSH `OS` (POBER) and KMKE `MK` (CAPPY) have an NDB page under the
+  two-letter ident and an INT page under the name at the same position; INT `OS` finds nothing (medium). In an approach the row is
+  the NDB without a letter, and NRST NDB and NRST INT each list it once (high).
+- The arc entry takes the letter of the IAF it replaces: KAUW VOR-A via the INT D271G gave `D159Gi I` in two loads, while
+  VOR/D 12 via the terminal D104U gave `D028Ui T`. The `I` intercept is not findable either (observed: dashes for D159G). The letter inheritance
+  itself is an inference from one case of each kind.
+- Replacing an approach made an approach row active in two cases (KOSH NDB 36, KMSN VOR 31) instead of keeping GRB; not
+  followed up.
+- Left behind: the 89 closed with FPL 0 `OSH GRB`, GRB active, no approach, FPL 1 empty, no test waypoints; the trainer had
+  been found running although it was reported closed.

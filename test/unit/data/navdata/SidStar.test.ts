@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {
     AirportFacility, ApproachProcedure, Facility, FixTypeFlags, FlightPlan, FlightPlanLeg, GeoCircle, GeoPoint, ICAO, LegTurnDirection,
-    LegType, Procedure, RnavTypeFlags, RunwayTransition, RunwayUtils,
+    LegType, Procedure, RnavTypeFlags, RunwayTransition, RunwayUtils, UnitType,
 } from '@microsoft/msfs-sdk';
 import {RunwayChoice, SidStar} from '../../../../kln90b/data/navdata/SidStar';
 import {KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../../kln90b/data/flightplan/Flightplan';
@@ -154,7 +154,7 @@ describe('SidStar.getRunwayChoices (#409, 6-22 figure 6-35)', () => {
     const b = intersection('RWYAB', 47.2, 8.2);
     const c = intersection('RWYAC', 47.3, 8.3);
     const abc = vor('ABC', 47.3, 8.5);
-    const sidStar = new SidStar(new MemoryFacilityClient([]) as any, {add() {}} as any,
+    const sidStar = new SidStar(new MemoryFacilityClient([]) as any,
                                 {in: {gps: {coords: new GeoPoint(47, 8)}}} as any);
     const rw = (r: RunwayTransition) => RunwayUtils.getRunwayNameString(r.runwayNumber, r.runwayDesignation, true, 'RW');
     const names = (c: RunwayChoice[]) => c.map(e => [e.name, e.members.map(rw)]);
@@ -357,13 +357,15 @@ describe('SidStar.recalculateArcEntryData (9ce23bf, f4f5395, 1ef2a35)', () => {
     const toDeg = (nm: number) => nm / R * 180 / Math.PI;
 
     const arcEnd = intersection('ARCEN', 0.14, 0.08);
+    /** The entry the leg had before the recalculation: a terminal intersection of KPRC */
+    const oldEntry = intersection('D000J', 0, 0, {airport: 'KPRC'});
 
-    function arcLeg(turnDirection: LegTurnDirection, beginRadial: number, endRadial: number): KLNFlightplanLeg {
+    function arcLeg(turnDirection: LegTurnDirection, beginRadial: number, endRadial: number, entryTerminal = true): KLNFlightplanLeg {
         const circle = new GeoCircle(GeoPoint.sphericalToCartesian({lat: 0, lon: 0}, new Float64Array(3)), 10 / R);
         if (turnDirection === LegTurnDirection.Right) {
             circle.reverse(); // as getArcEntryData does for right-hand arcs
         }
-        return {arcData: {beginRadial, endRadial, turnDirection, vor: vor('ABC', 0, 0), endFacility: arcEnd, circle}} as unknown as KLNFlightplanLeg;
+        return {arcData: {beginRadial, endRadial, turnDirection, vor: vor('ABC', 0, 0), endFacility: arcEnd, circle, entryFacility: oldEntry, entryTerminal}} as unknown as KLNFlightplanLeg;
     }
 
     function sensorsAt(lat: number, lon: number, track: number | null): Sensors {
@@ -378,10 +380,10 @@ describe('SidStar.recalculateArcEntryData (9ce23bf, f4f5395, 1ef2a35)', () => {
     it('enters a left-hand arc ahead of the aircraft, not at the closer point behind it (9ce23bf)', () => {
         const arc = arcLeg(LegTurnDirection.Left, 170, 10);
         const data = SidStar.recalculateArcEntryData(arc, sensorsAt(SOUTH_EAST.lat, SOUTH_EAST.lon, 0))!;
-        const entry = data.entryFacility as unknown as { icaoStruct: { ident: string }, lat: number, lon: number, reference1Radial: number, reference1Distance: number };
+        const entry = data.entryFacility as unknown as { icaoStruct: { ident: string }, lat: number, lon: number, nearestVorTrueRadial: number, nearestVorDistance: number };
         expect(entry.icaoStruct.ident).toBe('D030J');
-        expect(entry.reference1Radial).toBeCloseTo(30, 3);
-        expect(entry.reference1Distance).toBeCloseTo(10, 3);
+        expect(entry.nearestVorTrueRadial).toBeCloseTo(30, 3);
+        expect(UnitType.METER.convertTo(entry.nearestVorDistance, UnitType.NMILE)).toBeCloseTo(10, 3);
         expect(Math.abs(entry.lat - 0.14408)).toBeLessThan(1e-5);
         expect(Math.abs(entry.lon - 0.08318)).toBeLessThan(1e-5);
     });
@@ -392,9 +394,9 @@ describe('SidStar.recalculateArcEntryData (9ce23bf, f4f5395, 1ef2a35)', () => {
     it('enters at the closer of two intersections ahead of the aircraft (9ce23bf)', () => {
         const arc = arcLeg(LegTurnDirection.Left, 170, 10);
         const data = SidStar.recalculateArcEntryData(arc, sensorsAt(toDeg(-15), toDeg(5), 0))!;
-        const entry = data.entryFacility as unknown as { icaoStruct: { ident: string }, lat: number, lon: number, reference1Radial: number };
+        const entry = data.entryFacility as unknown as { icaoStruct: { ident: string }, lat: number, lon: number, nearestVorTrueRadial: number };
         expect(entry.icaoStruct.ident).toBe('D150J');
-        expect(entry.reference1Radial).toBeCloseTo(150, 3);
+        expect(entry.nearestVorTrueRadial).toBeCloseTo(150, 3);
         expect(Math.abs(entry.lat + 0.14408)).toBeLessThan(1e-5);
         expect(Math.abs(entry.lon - 0.08318)).toBeLessThan(1e-5);
     });
@@ -402,10 +404,26 @@ describe('SidStar.recalculateArcEntryData (9ce23bf, f4f5395, 1ef2a35)', () => {
     it('enters a right-hand arc on the radial ahead of the aircraft (1ef2a35)', () => {
         const arc = arcLeg(LegTurnDirection.Right, 10, 170);
         const data = SidStar.recalculateArcEntryData(arc, sensorsAt(SOUTH_EAST.lat, SOUTH_EAST.lon, 0))!;
-        const entry = data.entryFacility as unknown as { lat: number, lon: number, reference1Radial: number };
-        expect(entry.reference1Radial).toBeCloseTo(30, 3);
+        const entry = data.entryFacility as unknown as { lat: number, lon: number, nearestVorTrueRadial: number };
+        expect(entry.nearestVorTrueRadial).toBeCloseTo(30, 3);
         expect(Math.abs(entry.lat - 0.14408)).toBeLessThan(1e-5);
         expect(Math.abs(entry.lon - 0.08318)).toBeLessThan(1e-5);
+    });
+
+    // 6-17, the KLN 89 trainer, 2026-11-26 and 2026-11-28: the recalculated intercept is a terminal waypoint too
+    it('keeps a recalculated entry a terminal intersection of the same airport (6-17, #542)', () => {
+        const arc = arcLeg(LegTurnDirection.Left, 170, 10);
+        const data = SidStar.recalculateArcEntryData(arc, sensorsAt(SOUTH_EAST.lat, SOUTH_EAST.lon, 0))!;
+        expect(data.entryFacility.icaoStruct.type).toBe('W');
+        expect(data.entryFacility.icaoStruct.airport).toBe('KPRC');
+        expect(data.entryFacility.icaoStruct.ident).toBe('D030J');
+    });
+
+    // 4-10, 6-17, the KLN 89 trainer, 2026-11-28: the new intercept keeps the ACT letter of the first one
+    it.each([[true], [false]])('keeps the ACT letter of the entry, entryTerminal %s (4-10, 6-17, #542)', (entryTerminal) => {
+        const arc = arcLeg(LegTurnDirection.Left, 170, 10, entryTerminal);
+        const data = SidStar.recalculateArcEntryData(arc, sensorsAt(SOUTH_EAST.lat, SOUTH_EAST.lon, 0))!;
+        expect(data.entryTerminal).toBe(entryTerminal);
     });
 
     it('returns the arc itself with the new entry, unchanged otherwise', () => {
@@ -438,9 +456,9 @@ describe('SidStar.recalculateArcEntryData (9ce23bf, f4f5395, 1ef2a35)', () => {
     it('enters ahead of the aircraft when it flies east (f4f5395)', () => {
         const arc = arcLeg(LegTurnDirection.Left, 330, 30);
         const data = SidStar.recalculateArcEntryData(arc, sensorsAt(toDeg(5), -toDeg(3), 90))!;
-        const entry = data.entryFacility as unknown as { icaoStruct: { ident: string }, lat: number, lon: number, reference1Radial: number };
+        const entry = data.entryFacility as unknown as { icaoStruct: { ident: string }, lat: number, lon: number, nearestVorTrueRadial: number };
         expect(entry.icaoStruct.ident).toBe('D060J');
-        expect(entry.reference1Radial).toBeCloseTo(60, 3);
+        expect(entry.nearestVorTrueRadial).toBeCloseTo(60, 3);
         expect(Math.abs(entry.lat - 0.083184)).toBeLessThan(1e-5);
         expect(Math.abs(entry.lon - 0.14408)).toBeLessThan(1e-5);
     });
@@ -451,9 +469,9 @@ describe('SidStar.recalculateArcEntryData (9ce23bf, f4f5395, 1ef2a35)', () => {
     it('names a right-hand arc entry D030J and stores the distance of the arc (#104)', () => {
         const arc = arcLeg(LegTurnDirection.Right, 10, 170);
         const data = SidStar.recalculateArcEntryData(arc, sensorsAt(SOUTH_EAST.lat, SOUTH_EAST.lon, 0))!;
-        const entry = data.entryFacility as unknown as { icaoStruct: { ident: string }, reference1Distance: number };
+        const entry = data.entryFacility as unknown as { icaoStruct: { ident: string }, nearestVorDistance: number };
         expect(entry.icaoStruct.ident).toBe('D030J');
-        expect(entry.reference1Distance).toBeCloseTo(10, 6);
+        expect(UnitType.METER.convertTo(entry.nearestVorDistance, UnitType.NMILE)).toBeCloseTo(10, 6);
     });
 
     // The arc radius decides the name beyond the letter range as well, and the left-hand arc is the reference: the same
@@ -468,9 +486,9 @@ describe('SidStar.recalculateArcEntryData (9ce23bf, f4f5395, 1ef2a35)', () => {
                 circle.reverse();
             }
             const [beginRadial, endRadial] = turn === LegTurnDirection.Left ? [180, 0] : [0, 180];
-            const arc = {arcData: {beginRadial, endRadial, turnDirection: turn, vor: vor('ABC', 0, 0), endFacility: arcEnd, circle}} as unknown as KLNFlightplanLeg;
+            const arc = {arcData: {beginRadial, endRadial, turnDirection: turn, vor: vor('ABC', 0, 0), endFacility: arcEnd, circle, entryFacility: oldEntry}} as unknown as KLNFlightplanLeg;
             const data = SidStar.recalculateArcEntryData(arc, sensorsAt(0, -toDeg(45), 90))!;
-            return data.entryFacility as unknown as { icaoStruct: { ident: string }, reference1Radial: number, reference1Distance: number };
+            return data.entryFacility as unknown as { icaoStruct: { ident: string }, nearestVorTrueRadial: number, nearestVorDistance: number };
         };
 
         it.each([
@@ -481,14 +499,14 @@ describe('SidStar.recalculateArcEntryData (9ce23bf, f4f5395, 1ef2a35)', () => {
             const left = entryOf(LegTurnDirection.Left);
             const other = entryOf(turn);
 
-            expect([left.reference1Radial, other.reference1Radial]).toEqual([expect.closeTo(90, 3), expect.closeTo(90, 3)]);
-            expect([left.reference1Distance, other.reference1Distance]).toEqual([expect.closeTo(40, 6), expect.closeTo(40, 6)]);
+            expect([left.nearestVorTrueRadial, other.nearestVorTrueRadial]).toEqual([expect.closeTo(90, 3), expect.closeTo(90, 3)]);
+            expect([left.nearestVorDistance, other.nearestVorDistance].map(m => UnitType.METER.convertTo(m, UnitType.NMILE))).toEqual([expect.closeTo(40, 6), expect.closeTo(40, 6)]);
             expect(other.icaoStruct.ident).toBe(left.icaoStruct.ident);
         });
     });
 });
 
-// The conversion of procedures to KLN legs. SidStar reads only getFacility, repo.add and gps.coords here, so the unit
+// The conversion of procedures to KLN legs. SidStar reads only getFacility and gps.coords here, so the unit
 // is built without a boot. The VOR ABC is at 47.3 N 8.3 E; every arc has a radius of 10 NM and runs through the
 // south-west quarter: a left (counterclockwise) arc from radial 270 to 180, a right (clockwise) one from 180 to 270.
 describe('SidStar conversion of procedures to KLN legs', () => {
@@ -505,7 +523,7 @@ describe('SidStar conversion of procedures to KLN legs', () => {
     const RIGHT = LegTurnDirection.Right;
 
     const sidStar = (facs: Facility[], where: { lat: number; lon: number }) =>
-        new SidStar(new MemoryFacilityClient(facs) as any, {add() {}} as any,
+        new SidStar(new MemoryFacilityClient(facs) as any,
                     {in: {gps: {coords: new GeoPoint(where.lat, where.lon)}}} as any);
     const convert = (facs: Facility[], where: { lat: number; lon: number }, apt: AirportFacility, app: ApproachProcedure) =>
         sidStar(facs, where).getKLNApproachLegList(apt, app, app.transitions[0]);
@@ -590,6 +608,61 @@ describe('SidStar conversion of procedures to KLN legs', () => {
             expect(identsOf(legs)).toEqual([entry, 'ARCEN', 'FAFAA', 'MAPAA']);
         });
 
+        // 4-10, 6-16, the KLN 89 trainer, 2026-11-28: the entry takes the ACT letter of the IAF it replaces
+        it('marks the entry I after an en-route IAF (4-10, the KLN 89 trainer, 2026-11-28, #542)', async () => {
+            const {app, facs} = arcApproach(LEFT, 270, 180);
+            const legs = await convert(facs, at(225, 20), kprc, app);
+            expect(identsOf(legs)[0]).toBe('D225J');
+            expect(legs[0].arcData!.entryTerminal).toBe(false);
+        });
+
+        it('marks the entry T after a coded terminal IAF (4-10, the KLN 89 trainer, 2026-11-28, #542)', async () => {
+            const coded = intersection('AR12B', at(270, 10).lat, at(270, 10).lon, {airport: 'KPRC'});
+            const arcen = fixAt('ARCEN', 180, 10);
+            const app = approach({
+                type: ApproachType.APPROACH_TYPE_RNAV, runway: '27',
+                transitions: [{
+                    name: 'AR12B',
+                    legs: [Leg.IF(coded, FixTypeFlags.IAF), Leg.AF(arcen, abc, {radiusNm: 10, fromRadial: 270, toRadial: 180, turn: LEFT}), Leg.TF(fafaa, FixTypeFlags.FAF)],
+                }],
+                final: [Leg.TF(mapaa, FixTypeFlags.MAP)],
+            });
+            const legs = await convert([abc, coded, arcen, fafaa, mapaa, kprc], at(225, 20), kprc, app);
+            expect(identsOf(legs)[0]).toBe('D225J');
+            expect(legs[0].arcData!.entryTerminal).toBe(true);
+        });
+
+        // 4-10, the KLN 89 trainer, 2026-11-28: a named terminal fix is an ordinary INT, so the entry after it shows I
+        it('marks the entry I after a named terminal IAF (4-10, the KLN 89 trainer, 2026-11-28, #542)', async () => {
+            const named = intersection('ARCBG', at(270, 10).lat, at(270, 10).lon, {airport: 'KPRC'});
+            const arcen = fixAt('ARCEN', 180, 10);
+            const app = approach({
+                type: ApproachType.APPROACH_TYPE_RNAV, runway: '27',
+                transitions: [{
+                    name: 'ARCBG',
+                    legs: [Leg.IF(named, FixTypeFlags.IAF), Leg.AF(arcen, abc, {radiusNm: 10, fromRadial: 270, toRadial: 180, turn: LEFT}), Leg.TF(fafaa, FixTypeFlags.FAF)],
+                }],
+                final: [Leg.TF(mapaa, FixTypeFlags.MAP)],
+            });
+            const legs = await convert([abc, named, arcen, fafaa, mapaa, kprc], at(225, 20), kprc, app);
+            expect(identsOf(legs)[0]).toBe('D225J');
+            expect(legs[0].arcData!.entryTerminal).toBe(false);
+        });
+
+        // 6-6: the entry is a waypoint of the procedure's airport (a terminal intersection), the arc VOR is its reference.
+        // The aircraft is 20 NM out on the radial 225; the arc has a radius of 10 NM
+        it('makes the entry a terminal intersection of the airport of the procedure, with the arc VOR as its reference (6-6, the KLN 89 trainer, 2026-11-26, #542)', async () => {
+            const {app, facs} = arcApproach(LEFT, 270, 180);
+            const legs = await convert(facs, at(225, 20), kprc, app);
+            const entry = legs[0].wpt as unknown as { icaoStruct: { type: string, airport: string, region: string, ident: string }, nearestVorICAOStruct: unknown, nearestVorDistance: number };
+            expect(entry.icaoStruct.type).toBe('W');
+            expect(entry.icaoStruct.airport).toBe('KPRC');
+            expect(entry.icaoStruct.region).toBe(abc.icaoStruct.region);
+            expect(entry.icaoStruct.ident).toBe('D225J');
+            expect(ICAO.valueEquals(entry.nearestVorICAOStruct as any, abc.icaoStruct)).toBe(true);
+            expect(UnitType.METER.convertTo(entry.nearestVorDistance, UnitType.NMILE)).toBeCloseTo(10, 4);
+        });
+
         // 6-6: the name carries the radial from the VOR, which is magnetic with the VOR's own variation (real-world
         // names match "true minus the station declination", the comment on #363). The aircraft is on the true 235 radial,
         // the magnetic 225, inside the arc
@@ -608,7 +681,7 @@ describe('SidStar conversion of procedures to KLN legs', () => {
             const legs = await convert([abcE, arcbg, arcen, fafaa, mapaa, kprc], at(235, 20), kprc, app);
 
             expect(identsOf(legs)[0]).toBe('D225J');
-            expect((legs[0].wpt as unknown as { reference1Radial: number }).reference1Radial).toBeCloseTo(235, 0);
+            expect((legs[0].wpt as unknown as { nearestVorTrueRadial: number }).nearestVorTrueRadial).toBeCloseTo(235, 0);
         });
 
         // 6-16: outside the published arc the entry is its beginning. The published radials are magnetic by the ARINC 424
@@ -716,10 +789,10 @@ describe('SidStar conversion of procedures to KLN legs', () => {
 
             const data = SidStar.recalculateArcEntryData(legs[0], sensors)!;
 
-            const entry = data.entryFacility as unknown as { icaoStruct: { ident: string }, reference1Radial: number, reference1Distance: number };
+            const entry = data.entryFacility as unknown as { icaoStruct: { ident: string }, nearestVorTrueRadial: number, nearestVorDistance: number };
             expect(entry.icaoStruct.ident).toBe('D225J');
-            expect(entry.reference1Radial).toBeCloseTo(225, 0);
-            expect(entry.reference1Distance).toBeCloseTo(10, 4);
+            expect(entry.nearestVorTrueRadial).toBeCloseTo(225, 0);
+            expect(UnitType.METER.convertTo(entry.nearestVorDistance, UnitType.NMILE)).toBeCloseTo(10, 4);
         });
 
         // 6-6 gives the name format; that its radial is magnetic comes from the real-world navdata (the comment on #363).
@@ -797,7 +870,7 @@ describe('SidStar conversion of procedures to KLN legs', () => {
             const legs = await convert([abc, arcbg, step, arcen, fafaa, mapaa, kprc], at(260, 20), kprc, app);
             expect(identsOf(legs)).toEqual(['D260J', 'ARCEN', 'FAFAA', 'MAPAA']);
             const arc = legs[0].arcData!;
-            expect((arc.entryFacility as unknown as { reference1Radial: number }).reference1Radial).toBeCloseTo(260, 0);
+            expect((arc.entryFacility as unknown as { nearestVorTrueRadial: number }).nearestVorTrueRadial).toBeCloseTo(260, 0);
             expect(arc.beginRadial).toBe(270);
             expect(arc.endRadial).toBe(180);
             expect(arc.endFacility.icaoStruct.ident).toBe('ARCEN');
@@ -1105,6 +1178,14 @@ describe('SidStar conversion of procedures to KLN legs', () => {
             expect(radiusNm(second)).toBeCloseTo(10, 1);
         });
 
+        // 4-10: an arc after an arc replaces no fix, its entry takes T; the first arc replaces the en-route STFIX, I
+        it('marks the entry of an arc after an arc T, the first arc after an en-route fix I (4-10, #542)', async () => {
+            const legs = await convertStar();
+            expect(identsOf(legs)).toEqual(['D270M', 'ARC1E', 'D225J', 'ARC2E', 'FINAL']);
+            expect(legs[0].arcData!.entryTerminal).toBe(false);
+            expect(legs[2].arcData!.entryTerminal).toBe(true);
+        });
+
         // The aircraft is on radial 200, inside the span of the second arc (225 to 180). A first arc is entered abeam the
         // aircraft there (6-16), but the second follows the first and so starts at its published beginning, not at D200J
         it('starts the second arc at its beginning although the aircraft is abeam a point of it (characterization, #131)', async () => {
@@ -1283,7 +1364,7 @@ const WORLD: Facility[] = [kprc, iafaa, ifaaa, fafaa, mapaa, misaa, mahaa, hldaa
 const FAR = {lat: 48, lon: 9};
 
 const sidStar = (facs: Facility[] = WORLD) =>
-    new SidStar(new MemoryFacilityClient(facs) as any, {add() {}} as any, {in: {gps: {coords: new GeoPoint(FAR.lat, FAR.lon)}}} as any);
+    new SidStar(new MemoryFacilityClient(facs) as any, {in: {gps: {coords: new GeoPoint(FAR.lat, FAR.lon)}}} as any);
 const convertApp = (app: ApproachProcedure, iafIdx: number | null = 0, apt: AirportFacility = kprc) =>
     sidStar().getKLNApproachLegList(apt, app, iafIdx === null ? null : app.transitions[iafIdx]);
 
@@ -1767,7 +1848,7 @@ describe('DME arcs in the conversion', () => {
     const L = LegTurnDirection.Left;
     const convertAt = (app: ApproachProcedure, radial: number) => {
         const from = pointFrom({lat: abc.lat, lon: abc.lon}, radial, 20);
-        return new SidStar(new MemoryFacilityClient(facs) as any, {add() {}} as any,
+        return new SidStar(new MemoryFacilityClient(facs) as any,
                            {in: {gps: {coords: new GeoPoint(from.lat, from.lon)}}} as any)
             .getKLNApproachLegList(kprc, app, app.transitions[0]);
     };
@@ -1803,7 +1884,7 @@ describe('DME arcs in the conversion', () => {
         ]);
     });
 
-    it('makes the arc entry a user waypoint on the arc radius from the VOR (characterization)', async () => {
+    it('makes the arc entry a terminal intersection on the arc radius from the VOR (characterization, #542)', async () => {
         const app = approach({
             type: ApproachType.APPROACH_TYPE_VOR, runway: '27',
             transitions: [{
@@ -1813,11 +1894,11 @@ describe('DME arcs in the conversion', () => {
             final: [Leg.TF(mapaa, FixTypeFlags.MAP)],
         });
         const legs = await convertAt(app, 225);
-        const entry = legs[0].wpt as unknown as { icaoStruct: { ident: string }, reference1IcaoStruct: { ident: string }, reference1Radial: number, reference1Distance: number };
+        const entry = legs[0].wpt as unknown as { icaoStruct: { ident: string }, nearestVorICAOStruct: { ident: string }, nearestVorTrueRadial: number, nearestVorDistance: number };
         expect(entry.icaoStruct.ident).toBe('D225J');
-        expect(entry.reference1IcaoStruct.ident).toBe('ABC');
-        expect(entry.reference1Radial).toBeCloseTo(225, 0);
-        expect(entry.reference1Distance).toBeCloseTo(10, 6);
+        expect(entry.nearestVorICAOStruct.ident).toBe('ABC');
+        expect(entry.nearestVorTrueRadial).toBeCloseTo(225, 0);
+        expect(UnitType.METER.convertTo(entry.nearestVorDistance, UnitType.NMILE)).toBeCloseTo(10, 6);
     });
 
     // 6-6, 6-7: the FAF keeps its suffix when the arc ends at the fix where the final starts (the PHNY pattern of

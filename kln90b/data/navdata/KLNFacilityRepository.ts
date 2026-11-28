@@ -328,10 +328,6 @@ export class KLNFacilityRepository {
      * @param fac The facility to add.
      */
     private addToRepo(fac: Facility): void {
-        if (this.size() >= MAX_USER_WAYPOINTS) {
-            throw new Error("Repository is full");
-        }
-
         const facilityType = ICAO.getFacilityTypeFromValue(fac.icaoStruct);
 
         let repo = this.repos.get(facilityType);
@@ -342,6 +338,12 @@ export class KLNFacilityRepository {
         const uid = ICAO.getUid(fac.icaoStruct);
 
         const existing = repo.get(uid);
+
+        // 2-8, C-2 (USR DB FULL): the limit counts waypoints. One of the same name replaces the stored one and adds none,
+        // so only a new name is refused in a full database (#512)
+        if (existing === undefined && this.size() >= MAX_USER_WAYPOINTS) {
+            throw new Error("Repository is full");
+        }
 
         repo.set(uid, fac);
 

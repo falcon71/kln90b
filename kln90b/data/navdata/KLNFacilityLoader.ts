@@ -34,6 +34,13 @@ import {
     VorType,
 } from "@microsoft/msfs-sdk";
 import {KLNFacilityRepository, KLNRepoSearchableFacilityTypes} from "./KLNFacilityRepository";
+import {isCodedTerminalIntersection} from "./IcaoBuilder";
+
+/**
+ * #542: the most results asked of the sim's ident search while looking past coded terminal intersections. The longest
+ * run of them between two visible idents in the navdata of AIRAC 2607 is about 1940 (prefix FD)
+ */
+const MAX_TERMINAL_WIDENED_SEARCH = 4000;
 
 /**
  * This is an adaption the class NearestUserFacilitySearchSession from the SDK. That class can unfortunately only
@@ -267,10 +274,37 @@ export class KLNFacilityLoader implements FacilityClient {
 
     }
 
-    /** @inheritDoc */
+    /**
+     * The ident search of the lookups: autofill and ENT of an ident entry, the duplicate page (3-15) and the free idents.
+     * The KLN 89 trainer finds no coded terminal intersection by its ident (2026-11-26 and 2026-11-28, #542), but the
+     * sim's search returns them. The sim's answer is sorted by ident and a cut one keeps the first idents (sim check of
+     * 2026-11-28), so the request is widened while the coded ones leave fewer than maxItems of a full answer
+     */
     public async searchByIdentWithIcaoStructs(filter: FacilitySearchType, ident: string, maxItems = 40): Promise<IcaoValue[]> {
-        const results = await this.actualFacilityLoader.searchByIdentWithIcaoStructs(filter, ident, maxItems);
+        let request = maxItems;
+        let raw = await this.actualFacilityLoader.searchByIdentWithIcaoStructs(filter, ident, request);
+        let kept = raw.filter(icao => !isCodedTerminalIntersection(icao));
+        while (kept.length < maxItems && raw.length >= request && request < MAX_TERMINAL_WIDENED_SEARCH) {
+            request = Math.min(request * 4, MAX_TERMINAL_WIDENED_SEARCH);
+            raw = await this.actualFacilityLoader.searchByIdentWithIcaoStructs(filter, ident, request);
+            kept = raw.filter(icao => !isCodedTerminalIntersection(icao));
+        }
+        return this.addUserWaypoints(filter, ident, kept.slice(0, maxItems));
+    }
 
+    /**
+     * The sim's answer as it is, with the user waypoints added. #542: the scan list (3-21) decides from the length of
+     * the sim's answer whether it was cut, and hides the coded terminal intersections itself
+     */
+    public async searchByIdentWithIcaoStructsUnfiltered(filter: FacilitySearchType, ident: string, maxItems = 40): Promise<IcaoValue[]> {
+        const results = await this.actualFacilityLoader.searchByIdentWithIcaoStructs(filter, ident, maxItems);
+        return this.addUserWaypoints(filter, ident, results);
+    }
+
+    /**
+     * Adds the user waypoints of the type whose ident starts with the ident to the sim's results, in ident order
+     */
+    private addUserWaypoints(filter: FacilitySearchType, ident: string, results: IcaoValue[]): IcaoValue[] {
         let repoType: FacilityType[] | undefined;
         switch (filter) {
             case FacilitySearchType.Airport:

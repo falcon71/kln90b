@@ -4,9 +4,9 @@ import {bootUnit, HeadlessUnit, settle} from '../../harness/boot';
 import {efbRoute} from '../../harness/platform';
 import {airport, intersection, vor} from '../../harness/navdata/builders';
 import {approach, Leg, withProcedures} from '../../harness/navdata/procedures';
-import {APR_ARM_SWITCH, NO_GPS_SIMVARS, panelXml} from '../../harness/panelXml';
+import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
-import {activeIdent, fplIdents, userWaypoints} from '../../harness/readers';
+import {activeIdent, fplIdents, messages, userWaypoints} from '../../harness/readers';
 import {Screen} from '../../harness/render/screen';
 import {pointFrom} from '../../harness/flight/geo';
 
@@ -26,7 +26,7 @@ const savedTemporary = (ident: string, latMin: string, lonMin: string) => `UXY  
 /** The ICAO of that waypoint, for savedFlightplan, which reads only the ICAO */
 const temporaryIcao = (ident: string) => ({icaoStruct: ICAO.value('U', 'XY', '', ident)}) as unknown as Facility;
 
-// The unit treats every temporary waypoint (region XY: reference, center, EFB lat/lon and DME arc entry waypoints) alike.
+// The unit treats every temporary waypoint (region XY: reference, center and EFB lat/lon waypoints) alike.
 // The spec tests cite their pages; the tests labeled characterization pin what the code does beyond the manual.
 describe('TemporaryWaypointDeleter', () => {
     // 5-22 and 5-26: reference and center waypoints that no flight plan holds any more are deleted from the user waypoint
@@ -167,16 +167,15 @@ describe('TemporaryWaypointDeleter', () => {
         expect(userWaypointNames(unit)).toEqual(['TMPB XY']);
     });
 
-    /**
-     * An RNAV approach to KPRC with a DME arc: right, 10 NM around ABC from the 180 to the 270 radial. A unit on the 190
-     * radial gets the entry waypoint D190J
-     */
-    function arcWorld() {
+    // The entry of a DME arc is no repository waypoint (#542). The plan leg to it is active when a power cycle of more
+    // than 5 minutes removes the approach (6-5): the leg is gone, and the power-on neither fails nor reports anything
+    it('survives a power cycle of more than 5 minutes that removes the approach whose DME arc entry leg is active (6-5, #193, #542)', async () => {
         const abc = vor('ABC', 47.3, 8.3);
         const at = (radial: number, nm: number) => pointFrom(abc, radial, nm);
         const arcbg = intersection('ARCBG', at(180, 10).lat, at(180, 10).lon);
         const arcen = intersection('ARCEN', at(270, 10).lat, at(270, 10).lon);
         const mapaa = intersection('MAPAA', at(270, 1).lat, at(270, 1).lon);
+        const enr = intersection('ENRAA', at(190, 30).lat, at(190, 30).lon);
         const kprc = withProcedures(airport('KPRC', at(270, 1).lat, at(270, 1).lon), {
             approaches: [approach({
                 type: ApproachType.APPROACH_TYPE_RNAV, runway: '27',
@@ -189,52 +188,20 @@ describe('TemporaryWaypointDeleter', () => {
                 final: [Leg.TF(mapaa, FixTypeFlags.MAP)],
             })],
         });
-        return {at, kprc, facilities: [kprc, abc, arcbg, arcen, mapaa]};
-    }
-
-    // The entry waypoint of a DME arc (SidStar) is a temporary waypoint in the repository while the approach is in FPL 0.
-    // A power cycle of more than 5 minutes removes the procedures from FPL 0 (6-5, VolatileMemory.reset) before the purge
-    // runs, so the entry is gone after it (#193)
-    it('deletes the entry waypoint of a DME arc at a power cycle of more than 5 minutes that removes the approach (#193)', async () => {
-        const w = arcWorld();
         const unit = await bootUnit({
-            facilities: w.facilities, position: w.at(190, 10), storage: savedFlightplan(0, [w.kprc]),
+            facilities: [kprc, abc, arcbg, arcen, mapaa, enr], position: at(190, 20), storage: savedFlightplan(0, [enr, kprc]),
             panelXml: panelXml(APR_ARM_SWITCH),
         });
         await settle(unit);
         await unit.panel.loadProcedure('APT 8');
-        expect(userWaypointNames(unit)).toEqual(['D190J XY']); // Precondition: the entry waypoint exists
-
-        await unit.panel.powerCycle({offSeconds: 6 * 60});
-        await unit.panel.approveSelfTest();
-
-        expect(fplIdents(unit)).toEqual(['KPRC']);
-        expect(userWaypointNames(unit)).toEqual([]);
-    });
-
-    // The plan leg to D190J is active (no Direct To). The power-on removes its approach, so the leg is gone: the purge
-    // must not take the entry waypoint of that removed leg for the active waypoint. With the GPS SimVars the flight planner
-    // mirror resolves the removed leg before the purge runs; without them only the purge's own lookup does
-    it.each([
-        {simVars: 'with', options: APR_ARM_SWITCH},
-        {simVars: 'without', options: {...APR_ARM_SWITCH, ...NO_GPS_SIMVARS}},
-    ])('does not spare the entry waypoint of a DME arc on a plan leg that the power-on removed with its approach, $simVars the GPS SimVars (5-22, #193)', async ({options}) => {
-        const w = arcWorld();
-        const enr = intersection('ENRAA', w.at(190, 30).lat, w.at(190, 30).lon);
-        const unit = await bootUnit({
-            facilities: [...w.facilities, enr], position: w.at(190, 20), storage: savedFlightplan(0, [enr, w.kprc]),
-            panelXml: panelXml(options),
-        });
-        await settle(unit);
-        await unit.panel.loadProcedure('APT 8');
-        expect(userWaypointNames(unit)).toEqual(['D190J XY']); // Precondition: the entry waypoint exists
-        expect(activeIdent(unit)).toBe('D190J'); // and the leg to it is active
+        expect(activeIdent(unit)).toBe('D190J'); // Precondition: the leg to the entry is active
         expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(false);
 
         await unit.panel.powerCycle({offSeconds: 6 * 60});
         await unit.panel.approveSelfTest();
 
         expect(fplIdents(unit)).toEqual(['ENRAA', 'KPRC']);
-        expect(userWaypointNames(unit)).toEqual([]);
+        expect(messages(unit).filter(m => m.includes('DELETED'))).toEqual([]);
+        expect(unit.errors).toEqual([]);
     });
 });

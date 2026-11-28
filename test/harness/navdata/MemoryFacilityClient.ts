@@ -258,6 +258,15 @@ export class MemoryFacilityClient {
             .slice(0, maxItems));
     }
 
+    /**
+     * Lets the scan list (ScanlistFacilityClient) run on this client without a KLNFacilityLoader: the raw search of the
+     * loader is the sim's answer as it is (#542). It goes through searchByIdentWithIcaoStructs, so a test that replaces
+     * or spies on that method sees the scan list's searches too
+     */
+    public searchByIdentWithIcaoStructsUnfiltered(filter: FacilitySearchType, ident: string, maxItems = 40): Promise<IcaoValue[]> {
+        return this.searchByIdentWithIcaoStructs(filter, ident, maxItems);
+    }
+
     public startNearestSearchSessionWithIcaoStructs(type: FacilitySearchType): Promise<any> {
         const id = this.nextSessionId++;
         if (type === FacilitySearchType.Boundary) {

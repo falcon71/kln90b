@@ -1,6 +1,8 @@
 import {EventBus, FacilityClient, FacilitySearchType, ICAO, IcaoValue} from "@microsoft/msfs-sdk";
 import {KLNFacilityRepository} from "./KLNFacilityRepository";
 import {filterInDatabase, firstInDatabase, lastInDatabase} from "./DatabaseVor";
+import type {KLNFacilityLoader} from "./KLNFacilityLoader";
+import {isCodedTerminalIntersection} from "./IcaoBuilder";
 
 const TARGET_CACHE_SIZE = 1000;
 const MAXIMUM_CACHE_SIZE = TARGET_CACHE_SIZE * 1.5;
@@ -17,6 +19,12 @@ const INDEX_SEARCH_SIZE = 1000;
 //search that returns this many or more may have been cut, so its prefix is not taken as complete (#201)
 const SEARCH_SIZE = TARGET_CACHE_SIZE / 2 + 100;
 
+/**
+ * #542: the scan list asks for the sim's answer as it is. It decides from the length of that answer whether the sim cut
+ * it, and only then hides the coded terminal intersections
+ */
+export type ScanlistFacilityClient = FacilityClient & Pick<KLNFacilityLoader, 'searchByIdentWithIcaoStructsUnfiltered'>;
+
 export class Scanlists {
     public readonly aptScanlist: Scanlist;
     public readonly vorScanlist: Scanlist;
@@ -25,7 +33,7 @@ export class Scanlists {
     public readonly supScanlist: Scanlist;
 
 
-    constructor(facilityLoader: FacilityClient, bus: EventBus) {
+    constructor(facilityLoader: ScanlistFacilityClient, bus: EventBus) {
         this.aptScanlist = new FacilityLoaderScanlist(FacilitySearchType.Airport, facilityLoader, bus);
         //#489: the VOR search of the sim finds localizers, VOTs and TACANs too
         this.vorScanlist = new FacilityLoaderScanlist(FacilitySearchType.Vor, facilityLoader, bus, true);
@@ -109,7 +117,7 @@ export class FacilityLoaderScanlist implements Scanlist {
     /**
      * @param databaseOnly #489: the list holds only the waypoints of the database. Each one found is loaded to tell
      */
-    constructor(private readonly facilitySearchType: FacilitySearchType, private readonly facilityLoader: FacilityClient, bus: EventBus,
+    constructor(private readonly facilitySearchType: FacilitySearchType, private readonly facilityLoader: ScanlistFacilityClient, bus: EventBus,
                 private readonly databaseOnly = false) {
         bus.getSubscriber<any>().on(KLNFacilityRepository.SYNC_TOPIC).handle(this.waypointsChanged.bind(this));
     }
@@ -311,22 +319,22 @@ export class FacilityLoaderScanlist implements Scanlist {
                     continue;
                 }
                 this.log(`${this.facilitySearchType} : Searching for ${ident}`);
-                const results = await this.facilityLoader.searchByIdentWithIcaoStructs(this.facilitySearchType, ident, SEARCH_SIZE);
+                const results = await this.search(ident, SEARCH_SIZE);
                 if (jobId !== this.lastManangerJobId) {
                     //Happens, when we use the index, that one does not wait for this job to finish
                     this.log(`${this.facilitySearchType}: filling of list canceled`);
                     return;
                 }
                 //An exact ident is not divided any further. Its search is a prefix search too: when the sim cuts it, the
-                //waypoints of the exact ident stay only if the sim keeps the first idents in list order (the shorter
-                //ident sorts first). Which ones the sim keeps is not known; that case is not covered
+                //waypoints of the exact ident stay, since the sim keeps the first idents in list order (the shorter
+                //ident sorts first; sim check of 2026-11-28, #542)
                 if (!exact && this.mayBeCut(results, ident)) {
                     //#201: the scan needs the last idents of this prefix. Search its longer prefixes, from the last one
                     ident = ident + CHARSET[CHARSET.length - 1];
                     continue;
                 }
                 const exactIdent: string = ident;
-                let found = exact ? results.filter(icao => icao.ident === exactIdent) : results;
+                let found = this.shown(exact ? results.filter(icao => icao.ident === exactIdent) : results);
                 if (this.databaseOnly) {
                     found = await filterInDatabase(this.facilityLoader, found);
                     if (jobId !== this.lastManangerJobId) {
@@ -370,7 +378,7 @@ export class FacilityLoaderScanlist implements Scanlist {
                 }
                 this.log(`${this.facilitySearchType} : Searching for ${ident}`);
                 const sizeBefore = this.icaoListCache.length;
-                const results = await this.facilityLoader.searchByIdentWithIcaoStructs(this.facilitySearchType, ident, SEARCH_SIZE);
+                const results = await this.search(ident, SEARCH_SIZE);
                 if (jobId !== this.lastManangerJobId) {
                     //Happens, when we use the index, that one does not wait for this job to finish
                     this.log(`${this.facilitySearchType}: filling of list canceled`);
@@ -378,10 +386,9 @@ export class FacilityLoaderScanlist implements Scanlist {
                 }
                 if (this.mayBeCut(results, ident)) {
                     //#201: take this ident itself, then search its longer prefixes, from the first one. The ident sorts
-                    //first in its prefix; it is in a cut result only if the sim keeps the first idents in list order
-                    //(not known; as with the exact ident towards the beginning, the other case is not covered)
+                    //first in its prefix, and the sim keeps the first idents in list order (sim check of 2026-11-28, #542)
                     const prefix: string = ident;
-                    let found = results.filter(icao => icao.ident === prefix);
+                    let found = this.shown(results.filter(icao => icao.ident === prefix));
                     if (this.databaseOnly) {
                         found = await filterInDatabase(this.facilityLoader, found);
                         if (jobId !== this.lastManangerJobId) {
@@ -396,7 +403,7 @@ export class FacilityLoaderScanlist implements Scanlist {
                     ident = prefix + CHARSET[0];
                     continue;
                 }
-                let found = results;
+                let found = this.shown(results);
                 if (this.databaseOnly) {
                     found = await filterInDatabase(this.facilityLoader, found);
                     if (jobId !== this.lastManangerJobId) {
@@ -502,7 +509,7 @@ export class FacilityLoaderScanlist implements Scanlist {
 
     /**
      * #201: a search that returned SEARCH_SIZE results or more may have been cut at maxItems, unless its prefix cannot be
-     * divided any further
+     * divided any further. #542: judged from the sim's answer before the coded terminal intersections are hidden
      */
     private mayBeCut(results: IcaoValue[], prefix: string): boolean {
         return results.length >= SEARCH_SIZE && prefix.length < MAX_IDENT_LENGTH;
@@ -540,11 +547,17 @@ export class FacilityLoaderScanlist implements Scanlist {
     private async rebuildIndex(generation: number): Promise<void> {
         const index: IcaoValue[] = [];
         for (let i = 0; i < CHARSET.length; i++) {
-            const res = await this.facilityLoader.searchByIdentWithIcaoStructs(this.facilitySearchType, CHARSET[i], this.databaseOnly ? INDEX_SEARCH_SIZE : 1);
+            let res = await this.search(CHARSET[i], this.databaseOnly ? INDEX_SEARCH_SIZE : 1);
             if (this.superseded(generation)) {
                 return;
             }
-            if (this.databaseOnly) {
+            //#542: the one result is the first ident (sim check of 2026-11-28). When it is a coded terminal intersection,
+            //the first one shown is looked for as in the database-only list
+            const firstHidden = !this.databaseOnly && res.length > 0 && isCodedTerminalIntersection(res[0]);
+            if (firstHidden) {
+                res = await this.search(CHARSET[i], INDEX_SEARCH_SIZE);
+            }
+            if (this.databaseOnly || firstHidden) {
                 const first = await this.findFirstInDatabase(CHARSET[i], res, generation);
                 if (this.superseded(generation)) {
                     return;
@@ -595,8 +608,8 @@ export class FacilityLoaderScanlist implements Scanlist {
      * The waypoints with exactly this ident, in list order
      */
     private async searchExactIdent(ident: string): Promise<IcaoValue[]> {
-        const results = await this.facilityLoader.searchByIdentWithIcaoStructs(this.facilitySearchType, ident, INDEX_SEARCH_SIZE);
-        return results.filter(icao => icao.ident === ident).sort(this.listSortFunction);
+        const results = await this.search(ident, INDEX_SEARCH_SIZE);
+        return this.shown(results.filter(icao => icao.ident === ident)).sort(this.listSortFunction);
     }
 
     /**
@@ -605,12 +618,12 @@ export class FacilityLoaderScanlist implements Scanlist {
      * from the last character down.
      */
     private async findLastInListOrder(prefix: string, generation: number): Promise<IcaoValue | null> {
-        const results = await this.facilityLoader.searchByIdentWithIcaoStructs(this.facilitySearchType, prefix, INDEX_SEARCH_SIZE);
+        const results = await this.search(prefix, INDEX_SEARCH_SIZE);
         if (this.superseded(generation)) {
             return null; //#489: superseded, the build stops
         }
         if (results.length < INDEX_SEARCH_SIZE || prefix.length >= MAX_IDENT_LENGTH) {
-            const sorted = results.slice().sort(this.listSortFunction);
+            const sorted = this.shown(results).sort(this.listSortFunction);
             if (this.databaseOnly) {
                 return lastInDatabase(this.facilityLoader, sorted);
             }
@@ -634,16 +647,19 @@ export class FacilityLoaderScanlist implements Scanlist {
      * #489: the first waypoint of the database in list order whose ident starts with the prefix, from the results of its
      * search with INDEX_SEARCH_SIZE. As with the last one, a search that may have been cut is searched again by its
      * longer prefixes, from the first character, but only when the part returned holds no waypoint of the database. The
-     * prefix as an ident of its own sorts first in its search, so it is in the part returned
+     * prefix as an ident of its own sorts first in its search, so it is in the part returned.
+     * #542: the coded terminal intersections are not shown, so the first one shown is looked for the same way in every
+     * list, and only the database-only list loads waypoints to tell
      */
     private async findFirstInDatabase(prefix: string, results: IcaoValue[], generation: number): Promise<IcaoValue | null> {
-        const first = await firstInDatabase(this.facilityLoader, results.slice().sort(this.listSortFunction));
+        const sorted = this.shown(results).sort(this.listSortFunction);
+        const first = this.databaseOnly ? await firstInDatabase(this.facilityLoader, sorted) : (sorted.length > 0 ? sorted[0] : null);
         if (first !== null || results.length < INDEX_SEARCH_SIZE || prefix.length >= MAX_IDENT_LENGTH || this.superseded(generation)) {
             return first;
         }
         for (const char of CHARSET) {
             const longerPrefix = prefix + char;
-            const longerResults = await this.facilityLoader.searchByIdentWithIcaoStructs(this.facilitySearchType, longerPrefix, INDEX_SEARCH_SIZE);
+            const longerResults = await this.search(longerPrefix, INDEX_SEARCH_SIZE);
             if (this.superseded(generation)) {
                 return null; //#489: superseded, the build stops
             }
@@ -696,6 +712,21 @@ export class FacilityLoaderScanlist implements Scanlist {
             return [ident.substring(0, ident.length - 1), true];
         }
         return [this.getNextIdentForSearch(ident, -1), false];
+    }
+
+    /**
+     * #542: the sim's answer as it is, with the user waypoints. Whether it was cut is judged from its length
+     */
+    private search(ident: string, maxItems: number): Promise<IcaoValue[]> {
+        return this.facilityLoader.searchByIdentWithIcaoStructsUnfiltered(this.facilitySearchType, ident, maxItems);
+    }
+
+    /**
+     * #542: the waypoints the list shows, in their order. The KLN 89 trainer shows no coded terminal intersection on the
+     * INT page (checks of 2026-11-26 and 2026-11-28); 3-50 has the INT pages hold the named intersections
+     */
+    private shown(icaos: readonly IcaoValue[]): IcaoValue[] {
+        return icaos.filter(icao => !isCodedTerminalIntersection(icao));
     }
 
     private log(message?: any, ...optionalParams: any[]): void {

@@ -13,6 +13,8 @@ import {
     GeoCircle,
     GeoPoint,
     ICAO,
+    IntersectionFacility,
+    IntersectionType,
     LatLonInterface,
     LegTurnDirection,
     LegType,
@@ -23,8 +25,6 @@ import {
     RunwayTransition,
     RunwayUtils,
     UnitType,
-    UserFacility,
-    UserFacilityType,
     VorFacility,
 } from "@microsoft/msfs-sdk";
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType, ProcedureInformation} from "../flightplan/Flightplan";
@@ -34,8 +34,7 @@ import {KLNMagvar} from "./KLNMagvar";
 import {padInt} from "../NumberFormat";
 import {Sensors} from "../../Sensors";
 import {NavPageState} from "../VolatileMemory";
-import {buildIcao, buildIcaoStruct, TEMPORARY_WAYPOINT} from "./IcaoBuilder";
-import {KLNFacilityRepository} from "./KLNFacilityRepository";
+import {buildIcaoWithAirport, isCodedTerminalIntersection} from "./IcaoBuilder";
 
 export interface ArcData {
     beginRadial: Degrees, //The published beginning radial, true (#365)
@@ -51,6 +50,13 @@ export interface ArcData {
     vor: VorFacility, //The VOR
 
     circle: GeoCircle,
+
+    /**
+     * The ACT page shows T for the entry when true, I when false. 4-10, 6-16, 6-17, the KLN 89 trainer, 2026-11-28: the
+     * entry takes the letter of the start fix or IAF it replaces (T after a coded terminal fix, I after an en-route
+     * one); it is true when it replaces none, as for an arc after an arc (#542)
+     */
+    entryTerminal: boolean,
 }
 
 /** #409 6-22, figure 6-35: an entry of the APT 7 runway list */
@@ -65,7 +71,7 @@ export class SidStar {
 
 
 
-    public constructor(private readonly facilityLoader: FacilityClient, private readonly facilityRepository: KLNFacilityRepository, private readonly sensors: Sensors) {
+    public constructor(private readonly facilityLoader: FacilityClient, private readonly sensors: Sensors) {
     }
 
     /**
@@ -253,30 +259,9 @@ export class SidStar {
 
 
             if (NavMath.bearingIsBetween(radial, start, end)) {
-                // noinspection JSDeprecatedSymbols
-                const entryFacility: UserFacility = {
-                    icao: buildIcao('U', TEMPORARY_WAYPOINT, this.getArcEntryName(arcData.vor.icaoStruct.ident, SidStar.magneticRadial(radial, arcData.vor), dist)),
-                    icaoStruct: buildIcaoStruct('U', TEMPORARY_WAYPOINT, this.getArcEntryName(arcData.vor.icaoStruct.ident, SidStar.magneticRadial(radial, arcData.vor), dist)),
-                    name: "",
-                    lat: entryPoint.lat,
-                    lon: entryPoint.lon,
-                    region: TEMPORARY_WAYPOINT,
-                    city: "",
-                    isTemporary: false, //irrelevant, because this flag is not persisted
-                    userFacilityType: UserFacilityType.LAT_LONG,
-                    reference1IcaoStruct: arcData.vor.icaoStruct,
-                    reference1Radial: radial,
-                    reference1Distance: dist,
-                };
-
-                /*
-                try {
-                    //Not sure, but I would expect this to behave like the REF page
-                    this.facilityLoader.facilityRepo.add(entryFacility);
-                } catch (e) {
-                    //DB full. Oh well, what's the worst that could possibly happen?
-                }
-                 */
+                //6-17, the KLN 89 trainer, 2026-11-28: the new intercept is a terminal waypoint like the first one, of the same
+                //airport, and in no database (#542)
+                const entryFacility = SidStar.buildArcEntryFacility(arcData.vor, arcData.entryFacility.icaoStruct.airport, entryPoint, radial, dist);
 
                 return {
                     beginRadial: arcData.beginRadial,
@@ -288,6 +273,7 @@ export class SidStar {
                     turnDirection: arcData.turnDirection,
                     vor: arcData.vor,
                     circle: arcData.circle,
+                    entryTerminal: arcData.entryTerminal, //6-17: the new intercept keeps the letter of the first one
                 }
             }
         }
@@ -363,6 +349,37 @@ export class SidStar {
         }
 
         return null;
+    }
+
+    /**
+     * 6-6, 6-16, 6-17, the KLN 89 trainer, 2026-11-26 and 2026-11-28 (#542): the entry of a DME arc is a terminal
+     * intersection of the procedure's airport: it is no user waypoint, no ident lookup finds it, and only MOVE? changes
+     * it. The nearestVor* fields carry the arc VOR, radial and distance of the entry; the page shows the nearest VOR (#490).
+     * @param radialTrue the true radial from the arc VOR
+     * @param distNm the radius of the arc
+     */
+    private static buildArcEntryFacility(vor: VorFacility, airportIdent: string, point: LatLonInterface, radialTrue: Degrees, distNm: NauticalMiles): IntersectionFacility {
+        const ident = SidStar.getArcEntryName(vor.icaoStruct.ident, SidStar.magneticRadial(radialTrue, vor), distNm);
+        // noinspection JSDeprecatedSymbols
+        return {
+            icao: buildIcaoWithAirport('W', vor.icaoStruct.region, airportIdent.padEnd(4, " "), ident),
+            icaoStruct: ICAO.value('W', vor.icaoStruct.region, airportIdent, ident),
+            name: "",
+            lat: point.lat,
+            lon: point.lon,
+            region: vor.icaoStruct.region,
+            city: "",
+            routes: [],
+            nearestVorICAO: vor.icao,
+            nearestVorICAOStruct: vor.icaoStruct,
+            nearestVorType: vor.type,
+            nearestVorFrequencyBCD16: vor.freqBCD16,
+            nearestVorFrequencyMHz: vor.freqMHz,
+            nearestVorTrueRadial: radialTrue,
+            nearestVorMagneticRadial: SidStar.magneticRadial(radialTrue, vor),
+            nearestVorDistance: UnitType.NMILE.convertTo(distNm, UnitType.METER), //the SDK's unit for this field
+            type: IntersectionType.Unnamed,
+        };
     }
 
     /**
@@ -820,7 +837,8 @@ export class SidStar {
                 const originalEntry = afterArc ? undefined : klnLegs.pop()!;
 
 
-                const arcData = await this.getArcEntryData(enrichedLeg, afterArc);
+                const arcData = await this.getArcEntryData(enrichedLeg, facility.icaoStruct.ident, afterArc,
+                    originalEntry === undefined || isCodedTerminalIntersection(originalEntry.wpt.icaoStruct));
                 klnLegs.push({
                     wpt: arcData.entryFacility,
                     type: legType,
@@ -886,9 +904,11 @@ export class SidStar {
      * "Normal" systems use the published CI point as an entry. The KLN-90B does not support that type.
      * Therefore, it generates an artificialy entry waypoint based on the radial of the current position to the VOR.
      * @param convertedLeg
+     * @param airportIdent the airport of the procedure: the entry is a terminal waypoint of it (6-6, #542)
      * @param atBeginning enters at the published beginning, not abeam the aircraft: the arc follows an arc of another radius (#131)
+     * @param entryTerminal the ACT letter of the entry is T: the fix it replaces is a coded terminal fix, or there is none (4-10, #542)
      */
-    private async getArcEntryData(convertedLeg: { facility: Facility; leg: FlightPlanLeg }, atBeginning: boolean = false): Promise<ArcData> {
+    private async getArcEntryData(convertedLeg: { facility: Facility; leg: FlightPlanLeg }, airportIdent: string, atBeginning: boolean, entryTerminal: boolean): Promise<ArcData> {
         const vor = await this.facilityLoader.getFacility(FacilityType.VOR, convertedLeg.leg.originIcaoStruct);
         const vorPoint = new GeoPoint(vor.lat, vor.lon);
 
@@ -933,32 +953,11 @@ export class SidStar {
             radial = beginRadial;
         }
 
-        // noinspection JSDeprecatedSymbols
-        const entryFacility: UserFacility = {
-            icao: buildIcao('U', TEMPORARY_WAYPOINT, SidStar.getArcEntryName(vor.icaoStruct.ident, SidStar.magneticRadial(radial, vor), dist)),
-            icaoStruct: buildIcaoStruct('U', TEMPORARY_WAYPOINT, SidStar.getArcEntryName(vor.icaoStruct.ident, SidStar.magneticRadial(radial, vor), dist)),
-            name: "",
-            lat: entryPoint.lat,
-            lon: entryPoint.lon,
-            region: TEMPORARY_WAYPOINT,
-            city: "",
-            isTemporary: false, //irrelevant, because this flag is not persisted
-            userFacilityType: UserFacilityType.LAT_LONG,
-            reference1IcaoStruct: vor.icaoStruct,
-            reference1Radial: radial,
-            reference1Distance: dist,
-        };
+        const entryFacility = SidStar.buildArcEntryFacility(vor, airportIdent, entryPoint, radial, dist);
 
         //End point. The precision of the facility coordinates may not be precise enough and cause errors in the resample of the NAV 5 page
         const endPoint = new GeoPoint(0, 0);
         circle.closest(convertedLeg.facility, endPoint);
-
-        try {
-            //Not sure, but I would expect this to behave like the REF page
-            this.facilityRepository.add(entryFacility);
-        } catch (e) {
-            //DB full. Oh well, what's the worst that could possibly happen?
-        }
 
         return {
             beginRadial: beginRadial,
@@ -971,6 +970,7 @@ export class SidStar {
 
             vor: vor,
             circle: circle,
+            entryTerminal: entryTerminal,
         }
     }
 
