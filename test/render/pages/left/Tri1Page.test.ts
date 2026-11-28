@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
+import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {distanceNm, pointFrom} from '../../../harness/flight/geo';
 import {airport} from '../../../harness/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
@@ -270,5 +270,64 @@ describe('TRI 1 page with the aircraft on the waypoint', () => {
 
         expect(Screen.read().rows('L').slice(0, 3)).toEqual(['P.POS-KAAA ', '   0nm ---°', '---kt --:--']);
         expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('TRI 1 follows the aircraft (#528)', () => {
+    // Trainer 2026-11-28: TRI 1 updates about once a second while shown
+    it('follows the present position while shown (#528)', async () => {
+        const unit = await bootTri1();
+        await enterTo(unit, 'KBBB');
+        await unit.panel.cursor('L');
+        expect(Screen.read().rows('L')[1]).toBe('  60nm 180°');
+        await moveAircraft(unit, pointFrom(POS, 180, 10), {groundspeedKt: 100});
+        await vi.advanceTimersByTimeAsync(1500);
+        expect(Screen.read().rows('L')[1]).toBe('  50nm 180°');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('fills in once the fix arrives when selected before it (#528)', async () => {
+        const unit = await bootTri1({coldGps: true});
+        expect(unit.props.sensors.in.gps.isValid()).toBe(false);
+        await enterTo(unit, 'KBBB');
+        await unit.panel.cursor('L');
+        expect(Screen.read().rows('L')[1]).toBe('----nm ---°');
+        for (let i = 0; i < 120 && !unit.props.sensors.in.gps.isValid(); i++) {
+            await vi.advanceTimersByTimeAsync(1000);
+        }
+        expect(unit.props.sensors.in.gps.isValid()).toBe(true);
+        await vi.advanceTimersByTimeAsync(1500);
+        expect(Screen.read().rows('L')[1]).toMatch(/^ +[0-9]+nm [0-9]{3}°$/);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // Trainer 2026-11-28: a groundspeed entered by hand stays, the ETE follows the distance at it
+    it('keeps a groundspeed entered by hand while the aircraft moves (#528, trainer 2026-11-28)', async () => {
+        const unit = await bootTri1();
+        await enterTo(unit, 'KBBB');
+        await cursorToCell(unit, 2, 0);
+        await setDigit(unit, 0); // 150 -> 050
+        expect(Screen.read().rows('L')[2]).toBe('050kt  1:12');
+        await moveAircraft(unit, pointFrom(POS, 180, 10), {groundspeedKt: 100});
+        await vi.advanceTimersByTimeAsync(1500);
+        const rows = Screen.read().rows('L');
+        expect(rows[1]).toBe('  50nm 180°');
+        expect(rows[2]).toBe('050kt  1:00');
+    });
+
+    it('takes the TAS and wind groundspeed again after a new waypoint (#528)', async () => {
+        const unit = await bootTri1();
+        await enterTo(unit, 'KBBB');
+        await cursorToCell(unit, 2, 0);
+        await setDigit(unit, 0);
+        expect(Screen.read().rows('L')[2].slice(0, 5)).toBe('050kt');
+        await unit.panel.cursor('L'); // off
+        await unit.panel.cursor('L'); // on, at the waypoint
+        await unit.panel.clr();
+        await unit.panel.type('L', 'KBBB');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1500);
+        expect(Screen.read().rows('L')[2].slice(0, 5)).toBe('150kt');
     });
 });

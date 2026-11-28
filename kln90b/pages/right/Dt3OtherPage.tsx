@@ -117,13 +117,21 @@ export class Dt3OtherPage extends SixLineHalfPage {
 
         const active = navState.activeWaypoint.getActiveWpt()!;
 
-        return navState.distToActive! + UnitType.GA_RADIAN.convertTo(new GeoPoint(active.lat, active.lon).distance(following), UnitType.NMILE);
+        if (navState.distToActive === null) {
+            return null; //4-16: flagged, the active block shows dashes, and so does the distance to the following waypoint
+        }
+
+        return navState.distToActive + UnitType.GA_RADIAN.convertTo(new GeoPoint(active.lat, active.lon).distance(following), UnitType.NMILE);
     }
 
     private calcDtkToFollowing(following: Facility | null): NauticalMiles | null {
         const navState = this.props.memory.navPage;
         if (following === null) {
             return null;
+        }
+
+        if (navState.distToActive === null) {
+            return null; //4-16: flagged, dashes like the active block's DTK
         }
 
         const active = navState.activeWaypoint.getActiveWpt()!;

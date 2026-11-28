@@ -2,7 +2,7 @@ import {GeoCircle, GeoPoint, LatLonInterface, LodBoundary, UnitType} from "@micr
 import {NearestUtils} from "../data/navdata/NearestUtils";
 import {SPECIAL_USE_AIRSPACE_FILTER} from "../data/navdata/AirspaceAlert";
 import {BoundaryUtils} from "../data/navdata/BoundaryUtils";
-import {airspaceAreaKey} from "../data/navdata/AirspaceAreas";
+import {AirspaceArea, groupAirspaceAreas, intersectsArea, isInsideArea} from "../data/navdata/AirspaceAreas";
 import {NauticalMiles} from "../data/Units";
 
 
@@ -64,11 +64,12 @@ function splitLeg(idx: number, from: LatLonInterface, to: LatLonInterface, maxDi
 }
 
 /**
- * Returns all airspaces in order along the route
+ * Returns the airspace areas along the route, in the order the route first meets them (TRI 2, 4 and 6). An area is on the
+ * route when any of its sectors meets a leg, or on the first leg holds the start (#523).
  * @param route
  * @param utils
  */
-export async function airspacesAlongRoute(route: LatLonInterface[], utils: NearestUtils): Promise<LodBoundary[]> {
+export async function airspacesAlongRoute(route: LatLonInterface[], utils: NearestUtils): Promise<AirspaceArea[]> {
     if (route.length < 2) {
         throw new Error("airspacesAlongRoute requires at least two waypoints");
     }
@@ -78,34 +79,51 @@ export async function airspacesAlongRoute(route: LatLonInterface[], utils: Neare
     for (let i = 1; i < route.length; i++) {
         legs.push(...splitLeg(i - 1, route[i - 1], route[i]));
     }
-    const airspaces: LodBoundary[][] = Array.from({length: route.length - 1}, (): LodBoundary[] => []);
+    //#523: NearestUtils holds only what its latest search circle found, so one search may see only some sectors of an
+    //area. Every copy of every search is collected, and all of them are grouped once at the end
+    const copiesPerLeg: LodBoundary[][] = Array.from({length: route.length - 1}, (): LodBoundary[] => []);
+    const copies = new Map<number, LodBoundary>();
     for (const leg of legs) {
-        airspaces[leg.fromIdx].push(...await utils.getAirspaces(leg.coord.lat, leg.coord.lon, UnitType.METER.convertFrom(leg.searchRadius, UnitType.NMILE), 200, SPECIAL_USE_AIRSPACE_FILTER));
+        const found = await utils.getAirspaceCopies(leg.coord.lat, leg.coord.lon, UnitType.METER.convertFrom(leg.searchRadius, UnitType.NMILE), 200, SPECIAL_USE_AIRSPACE_FILTER);
+        for (const copy of found) {
+            copiesPerLeg[leg.fromIdx].push(copy);
+            if (!copies.has(copy.facility.id)) {
+                copies.set(copy.facility.id, copy);
+            }
+        }
     }
 
-    console.log(route, airspaces);
-    const foundAirspaces: LodBoundary[] = [];
-    //#410: an area is listed once, even if the searches of two legs hand out different copies of it
-    const foundKeys = new Set<string>();
+    const areaOf: AirspaceArea[] = [];
+    const copyList = [...copies.values()];
+    groupAirspaceAreas(copyList, areaOf);
+    const areaOfCopy = new Map<number, AirspaceArea>();
+    for (let i = 0; i < copyList.length; i++) {
+        areaOfCopy.set(copyList[i].facility.id, areaOf[i]);
+    }
+
+    console.log(route, copiesPerLeg);
+    const foundAreas: AirspaceArea[] = [];
+    const found = new Set<AirspaceArea>();
 
     for (let i = 1; i < route.length; i++) {
         const from = route[i - 1];
         const to = route[i];
-        const airspacesForLeg = airspaces[i - 1];
-        for (const airspace of airspacesForLeg) {
-            const key = airspaceAreaKey(airspace.facility);
-            if (!foundKeys.has(key)) {
-                const intersects = BoundaryUtils.intersects(airspace, from.lat, from.lon, to.lat, to.lon);
-                if (intersects || (i == 1 && BoundaryUtils.isInside(airspace, from.lat, from.lon))) {
-                    foundAirspaces.push(airspace);
-                    foundKeys.add(key);
-                }
+        const checked = new Set<AirspaceArea>();
+        for (const copy of copiesPerLeg[i - 1]) {
+            const area = areaOfCopy.get(copy.facility.id)!;
+            if (found.has(area) || checked.has(area)) {
+                continue;
+            }
+            checked.add(area);
+            if (intersectsArea(area, from.lat, from.lon, to.lat, to.lon) || (i == 1 && isInsideArea(area, from.lat, from.lon))) {
+                foundAreas.push(area);
+                found.add(area);
             }
         }
     }
 
 
-    return foundAirspaces;
+    return foundAreas;
 }
 
 interface HalfAirspaceIntersection {

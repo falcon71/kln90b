@@ -39,6 +39,8 @@ export interface BootOptions {
     defaultNavdata?: boolean;
     /** Airspaces the boundary search finds (navdata/airspaces.ts) */
     airspaces?: BoundaryFacility[];
+    /** How long each boundary search takes on the fake clock; a test changes the input while a search runs. Default 0 */
+    airspaceSearchDelayMs?: number;
     position?: { lat: number; lon: number };
     altitudeFt?: number;
     /** A PlaneHTMLConfig document; the parser defaults apply to everything it leaves out */
@@ -257,7 +259,7 @@ function prepareBoot(opts: BootOptions): PreparedBoot {
     if (clash.length > 0) {
         throw new Error(`bootUnit: ${clash.map(f => f.icaoStruct.ident).join(', ')} is an ident of the default navdata (fixtures.ts); rename it or pass defaultNavdata: false`);
     }
-    const navdata = new MemoryFacilityClient([...opts.facilities ?? [], ...defaults], opts.airspaces ?? []);
+    const navdata = new MemoryFacilityClient([...opts.facilities ?? [], ...defaults], opts.airspaces ?? [], opts.airspaceSearchDelayMs ?? 0);
     const missing = navdata.missingProcedureFixes();
     if (missing.length > 0) {
         throw new Error(`bootUnit: procedure fixes missing from the navdata: ${missing.join(', ')}`);

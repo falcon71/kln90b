@@ -17,14 +17,20 @@ const KBBB = airport('KBBB', KBBB_POS.lat, KBBB_POS.lon);
 // 1e-9 degrees north of KAAA: a leg between them has no length to split (#391)
 const KNEAR = airport('KNEAR', POS.lat + 1e-9, POS.lon);
 
-/** A restricted area of 5 NM by 5 NM, centered alongNm NM along the route (corners from pointFrom) */
-function squareAt(name: string, alongNm: number): BoundaryFacility {
+/** A restricted area of 5 NM by 5 NM (or twice halfNm), centered alongNm NM along the route (corners from pointFrom) */
+function squareAt(name: string, alongNm: number, halfNm = 2.5): BoundaryFacility {
     const c = pointFrom(POS, 0, alongNm);
-    const n = pointFrom(c, 0, 2.5).lat;
-    const s = pointFrom(c, 180, 2.5).lat;
-    const e = pointFrom(c, 90, 2.5).lon;
-    const w = pointFrom(c, 270, 2.5).lon;
+    const n = pointFrom(c, 0, halfNm).lat;
+    const s = pointFrom(c, 180, halfNm).lat;
+    const e = pointFrom(c, 90, halfNm).lon;
+    const w = pointFrom(c, 270, halfNm).lon;
     return airspace(name, BoundaryType.Restricted, [[n, w], [n, e], [s, e], [s, w]]);
+}
+
+/** A Class B sector of 5 NM by 5 NM (or twice halfNm), centered alongNm NM along the route, with the given ceiling (#523) */
+function classBAt(name: string, alongNm: number, maxFt: number, halfNm = 2.5): BoundaryFacility {
+    const square = squareAt(name, alongNm, halfNm);
+    return airspace(name, BoundaryType.ClassB, square.vectors.slice(0, 4).map(v => [v.lat, v.lon] as [number, number]), {maxFt});
 }
 
 /** The two rows of the first listed airspace: its name, then its type */
@@ -184,5 +190,69 @@ describe('special use airspaces along the route, TRI 6 (5-6)', () => {
         await showTri6(unit);
 
         expect(areaRows()).toEqual(FIRST_AREA('R-FAR'));
+    });
+});
+
+// #523: the sim holds a Class B or C area as several sectors with the same name and type. The pages list the area once
+// (the issue; the KLN 89 trainer and the AVsoftech trainer list an area once). The sectors are invented.
+describe('a Class B along the route (#523)', () => {
+    // Rows 2 to 5: the area's name and type, then nothing
+    const ONCE = ['SEATTLE    ', ' CL B      ', '           ', '           '];
+
+    // The sectors are 5 NM apart, within the join distance of 10 NM
+    it('lists a Class B once when the route crosses two of its sectors (#523)', async () => {
+        const unit = await bootWith([classBAt('SEATTLE', 10, 10000), classBAt('SEATTLE', 20, 7000)]);
+
+        await showTri4(unit);
+
+        expect(Screen.read().rows('L').slice(2, 6)).toEqual(ONCE);
+    });
+
+    // FPL 0 runs 4 NM north to KMID and 4 NM on to KFAR; each leg is searched from its start and its middle, radius
+    // 2 NM. The sector of 1 NM by 1 NM 1 NM along is seen by the first leg's circles only, the one 7 NM along by the last
+    // circle only, so no single search holds both. The sectors are 5 NM apart, within the join distance of 10 NM
+    it('lists a Class B once when its sectors are found by different search circles (#523)', async () => {
+        const mid = pointFrom(POS, 0, 4);
+        const far = pointFrom(POS, 0, 8);
+        const KMID = airport('KMID', mid.lat, mid.lon);
+        const KFAR = airport('KFAR', far.lat, far.lon);
+        const unit = await bootUnit({
+            facilities: [KAAA, KMID, KFAR], position: POS, altitudeFt: 0,
+            airspaces: [classBAt('SEATTLE', 1, 10000, 0.5), classBAt('SEATTLE', 7, 7000, 0.5)],
+            storage: savedFlightplan(0, [KAAA, KMID, KFAR]),
+        });
+
+        await showTri6(unit);
+
+        expect(Screen.read().rows('L').slice(2, 6)).toEqual(ONCE);
+    });
+
+    // The second sector is held twice, as SEATTLE CLASS B and as its copy SEA (#410); the first sector only as
+    // SEATTLE CLASS B. The copy that is not the representative joins the two sectors, and the area takes the shortest
+    // name, which is not the name of its first sector
+    it('lists a Class B under the shortest name of all copies of its sectors (#410, #523)', async () => {
+        const unit = await bootWith([
+            classBAt('SEATTLE CLASS B', 10, 10000), classBAt('SEATTLE CLASS B', 20, 7000), classBAt('SEA', 20, 7000),
+        ]);
+
+        await showTri4(unit);
+
+        expect(Screen.read().rows('L').slice(2, 6)).toEqual(['SEA        ', ' CL B      ', '           ', '           ']);
+    });
+
+    // The first sector is a triangle west of the route: its bounding box holds the start, so the search hands it out
+    // first, but its edge stays 4 NM or more west of the leg and it does not hold the start. The second sector lies on
+    // the leg 30 NM along
+    it('lists a Class B whose first sector found misses the leg (#523)', async () => {
+        const nmLat = 1 / 60;
+        const nmLon = 1 / (60 * Math.cos(POS.lat * Math.PI / 180));
+        const triangle = airspace('SEATTLE', BoundaryType.ClassB, [
+            [POS.lat - 20 * nmLat, POS.lon - 20 * nmLon], [POS.lat + 20 * nmLat, POS.lon - 20 * nmLon], [POS.lat - 20 * nmLat, POS.lon + 10 * nmLon],
+        ]);
+        const unit = await bootWith([triangle, classBAt('SEATTLE', 30, 7000)]);
+
+        await showTri4(unit);
+
+        expect(Screen.read().rows('L').slice(2, 6)).toEqual(ONCE);
     });
 });

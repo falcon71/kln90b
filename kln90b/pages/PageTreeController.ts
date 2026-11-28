@@ -204,7 +204,7 @@ export class PageTreeController {
                     this.setPageSubIndex(newIdx);
                     const type = this.tree[this.pageIndex][this.getPageSubIndex()];
                     this.setPage(this.createPage(type));
-                    this.currentPage.setCurrentPage(this.currentPage.numPages - 1);
+                    this.currentPage.showLastPage();
                 }
             }
 

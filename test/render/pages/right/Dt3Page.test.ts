@@ -211,7 +211,44 @@ describe('D/T 3 page, the DTK of the active waypoint', () => {
 
         const rows = await show(unit, 'FPL 0');
         expect(rows[0]).toBe('DIS     DTK');
-        expect(rows.slice(1, 3).map(r => r.slice(0, 4))).toEqual(['----', '----']);
+        expect(rows[1]).toBe('           '); // KAAA, the first waypoint: blank (figure 4-56 by analogy)
+        expect(rows[2]).toBe('----   ---°');
+    });
+
+    // 4-12, 4-16, figure 4-56: flagged, the rows before the active waypoint stay blank; the active row and the later ones
+    // show dashes in DIS and DTK, the DTK of the later legs too although it does not depend on the position
+    it('shows dashes in the active and later rows while the navigation is flagged (4-12, 4-16, figure 4-56, #506)', async () => {
+        const unit = await bootMoving();
+        unit.props.sensors.in.gps.reset();
+        await vi.advanceTimersByTimeAsync(1500);
+        expect(unit.props.memory.navPage.distToActive).toBeNull(); // precondition: flagged, ABC still active
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(1);
+
+        expect(await show(unit, 'FPL 0')).toEqual([
+            'DIS     DTK',
+            '           ',
+            '----   ---°',
+            '----   ---°',
+            '----   ---°',
+            '           ',
+        ]);
+    });
+
+    // 4-12: beside any other page, the following block's DIS and DTK are dashes while flagged, like the active block's
+    it('shows dashes in the following block beside another page while the navigation is flagged (4-12, #506)', async () => {
+        const unit = await bootMoving();
+        unit.props.sensors.in.gps.reset();
+        await vi.advanceTimersByTimeAsync(1500);
+        expect(unit.props.memory.navPage.distToActive).toBeNull(); // precondition
+
+        expect(await show(unit, 'NAV 2')).toEqual([
+            ' › 2 ABC   ',
+            'DIS  ----nm',
+            'DTK    ---°',
+            '   3 DEF   ',
+            'DIS  ----nm',
+            'DTK    ---°',
+        ]);
     });
 });
 

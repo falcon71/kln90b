@@ -76,6 +76,14 @@ export abstract class SixLineHalfPage extends DisplayComponent<PageProps> implem
         this.requiresRedraw = true;
     }
 
+    /**
+     * Shows the last page, when the page is entered from the page after it by turning the knob back (#525). A page that
+     * cannot tell its number of pages yet overrides it.
+     */
+    public showLastPage(): void {
+        this.setCurrentPage(this.numPages - 1);
+    }
+
     public scanRight(): boolean {
         return false;
     }

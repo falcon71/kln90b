@@ -3,9 +3,7 @@ import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {WaypointEditor} from "../../controls/editors/WaypointEditor";
-import {SixLineHalfPage} from "../FiveSegmentPage";
-import {airspacesAlongRoute} from "../../services/AirspacesAlongRoute";
-import {formatAirspaceTypeName} from "../../data/navdata/AirspaceAlert";
+import {AirspaceListPage, routeKey} from "./AirspaceListPage";
 
 
 type Tri2PageTypes = {
@@ -15,18 +13,20 @@ type Tri2PageTypes = {
     line2: TextDisplay,
     line3: TextDisplay,
     line4: TextDisplay,
+    line5: TextDisplay,
 }
 
 /**
  * 5-4
  */
-export class Tri2Page extends SixLineHalfPage {
+export class Tri2Page extends AirspaceListPage {
 
     public readonly cursorController;
     readonly children: UIElementChildren<Tri2PageTypes>;
 
     readonly name: string = "TRI 2";
-    private lines: string[] = [];
+
+    protected readonly resultSlot = 'tri2';
 
     constructor(props: PageProps) {
         super(props);
@@ -43,6 +43,7 @@ export class Tri2Page extends SixLineHalfPage {
             line2: new TextDisplay(""),
             line3: new TextDisplay(""),
             line4: new TextDisplay(""),
+            line5: new TextDisplay(""),
         });
 
         this.cursorController = new CursorController(this.children);
@@ -52,58 +53,45 @@ export class Tri2Page extends SixLineHalfPage {
 
     public render(): VNode {
         return (<pre>
-                P.POS-{this.children.get("to").render()}<br/>
+                <span ref={this.headerRef}>P.POS-{this.children.get("to").render()}<br/></span>
             {this.children.get("line0").render()}<br/>
             {this.children.get("line1").render()}<br/>
             {this.children.get("line2").render()}<br/>
             {this.children.get("line3").render()}<br/>
             {this.children.get("line4").render()}
+            <span ref={this.line5Ref} class="d-none"><br/>{this.children.get("line5").render()}</span>
             </pre>);
     }
 
-    protected redraw() {
-        const startIndex = this.currentPage * 5;
-
-        for (let i = 0; i < 5; i++) {
-            if (i + startIndex < this.lines.length) {
-                this.children.get(`line${i}` as any).text = this.lines[i + startIndex];
-            } else {
-                this.children.get(`line${i}` as any).text = "";
-            }
-
+    /** The search starts in the display tick once the fix is valid; a fix lost later keeps the list (#528) */
+    tick(blink: boolean): void {
+        if (this.waitingForSearch && this.props.sensors.in.gps.isValid()) {
+            this.search(this.props.memory.triPage.tri1To, true);
         }
+        super.tick(blink);
     }
 
     private setTo(wpt: Facility | null) {
-        this.lines = [];
         this.props.memory.triPage.tri1To = wpt;
-        this.requiresRedraw = true;
+        this.search(wpt);
+    }
+
+    /**
+     * @param wpt
+     * @param afterWait The search starts because the fix arrived: a turn back while waiting still asks for the last
+     * page (#525)
+     */
+    private search(wpt: Facility | null, afterWait = false) {
         if (wpt === null || !this.props.sensors.in.gps.isValid()) {
-            this.numPages = 1;
-            this.currentPage = 0;
+            this.clearList();
+            //A waypoint is set but there is no fix to search from; the display tick starts the search once there is (#528)
+            this.waitingForSearch = wpt !== null;
         } else {
+            this.waitingForSearch = false;
             const esa = this.props.msa.getMSAFromTo(this.props.sensors.in.gps.coords, wpt);
-            const lines = ["ESA " + (esa?.toString().padStart(5, " ") ?? "-----") + "ft"];
             //A copy: the search reads the route again after its awaits, and gps.coords moves on in place (#402)
-            airspacesAlongRoute([new GeoPoint(0, 0).set(this.props.sensors.in.gps.coords), wpt], this.props.nearestUtils).then(airspaces => {
-                for (const airspace of airspaces) {
-                    console.log("found airspace", airspace);
-                    const name = airspace.facility.name;
-                    const type = formatAirspaceTypeName(airspace.facility.type);
-                    let line2 = ` ${type}`;
-                    if (name.length > 11) {
-                        line2 = ` ${name.substring(11, 21 - line2.length)}${line2}`;
-                    }
-                    lines.push(name.substring(0, 11));
-                    lines.push(line2);
-                }
-
-                this.lines = lines;
-
-                this.numPages = Math.max(Math.ceil(this.lines.length / 5), 1);
-                this.currentPage = 0;
-                this.requiresRedraw = true;
-            });
+            //The route is the waypoint: the position of the search is part of the result, so the list stays as the aircraft flies on
+            this.showOrSearch(routeKey([wpt]), esa, [new GeoPoint(0, 0).set(this.props.sensors.in.gps.coords), wpt], afterWait);
         }
     }
 

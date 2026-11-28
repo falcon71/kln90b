@@ -120,12 +120,18 @@ export class Dt3FplPage extends SixLineHalfPage {
             const navState = this.props.memory.navPage;
             const actIdx = navState.activeWaypoint.getActiveFplIdx();
             let distanceTotal = 0;
+            //4-16, figure 4-56: while the navigation is flagged, the active row and the later ones show dashes
+            const flagged = navState.distToActive === null;
             for (let i = 0; i < legs.length; i++) {
-                if (actIdx > i || actIdx === -1) {
+                if (actIdx > i || actIdx === -1 || (flagged && i > actIdx)) {
                     disDtk.push({dis: null, dtkMag: null});
                 } else if (actIdx === i) {
-                    distanceTotal += navState.distToActive!;
-                    disDtk.push({dis: distanceTotal, dtkMag: this.props.modeController.getDtkOrObsMagnetic()});
+                    if (navState.distToActive === null) {
+                        disDtk.push({dis: null, dtkMag: null});
+                    } else {
+                        distanceTotal += navState.distToActive;
+                        disDtk.push({dis: distanceTotal, dtkMag: this.props.modeController.getDtkOrObsMagnetic()});
+                    }
                 } else {
                     const prev = legs[i - 1];
                     const next = legs[i];
@@ -203,12 +209,12 @@ export class Dt3FplPage extends SixLineHalfPage {
     }
 
     /**
-     * Without an active leg (index -1) the rows show dashes before the unit navigates (4-16, figure 4-56), but they are
-     * blank during a Direct To to a waypoint outside FPL 0 (4-11, figure 4-44)
+     * Without an active leg (index -1) the first row is blank and the later rows show dashes before the unit navigates
+     * (4-16, figure 4-56), but all rows are blank during a Direct To to a waypoint outside FPL 0 (4-11, figure 4-44)
      */
     private isAhead(legIdx: number, actIdx: number): boolean {
-        if (actIdx === -1 && this.props.memory.navPage.activeWaypoint.isDctNavigation()) {
-            return false;
+        if (actIdx === -1) {
+            return !this.props.memory.navPage.activeWaypoint.isDctNavigation() && legIdx >= 1;
         }
         return legIdx >= actIdx;
     }

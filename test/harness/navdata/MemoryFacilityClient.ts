@@ -113,7 +113,7 @@ class MemoryBoundarySession {
     private searchId = 0;
     private mask = ~0;
 
-    constructor(private readonly airspaces: BoundaryFacility[], public readonly sessionId: number) {
+    constructor(private readonly airspaces: BoundaryFacility[], public readonly sessionId: number, private readonly delayMs = 0) {
     }
 
     public setBoundaryFilter(mask: number): void {
@@ -137,7 +137,11 @@ class MemoryBoundarySession {
         const removed = [...this.cached];
         this.cached.clear();
         found.forEach(a => this.cached.add(a.id));
-        return Promise.resolve({sessionId: this.sessionId, searchId: this.searchId++, added, removed});
+        const result = {sessionId: this.sessionId, searchId: this.searchId++, added, removed};
+        if (this.delayMs > 0) {
+            return new Promise(resolve => setTimeout(() => resolve(result), this.delayMs));
+        }
+        return Promise.resolve(result);
     }
 }
 
@@ -151,7 +155,11 @@ export class MemoryFacilityClient {
     private readonly airways = new Map<string, Facility[]>();
     private nextSessionId = 1;
 
-    constructor(facilities: Facility[] = [], airspaces: BoundaryFacility[] = []) {
+    /**
+     * @param airspaceSearchDelayMs How long each boundary search takes on the fake clock, so that a test can change the
+     * input while a search is running. Zero answers at once
+     */
+    constructor(facilities: Facility[] = [], airspaces: BoundaryFacility[] = [], private readonly airspaceSearchDelayMs = 0) {
         facilities.forEach(f => this.add(f));
         airspaces.forEach(a => this.addAirspace(a));
     }
@@ -270,7 +278,7 @@ export class MemoryFacilityClient {
     public startNearestSearchSessionWithIcaoStructs(type: FacilitySearchType): Promise<any> {
         const id = this.nextSessionId++;
         if (type === FacilitySearchType.Boundary) {
-            return Promise.resolve(new MemoryBoundarySession(this.airspaces, id));
+            return Promise.resolve(new MemoryBoundarySession(this.airspaces, id, this.airspaceSearchDelayMs));
         }
         const facType = SEARCH_TYPES[type]?.[0];
         if (facType === undefined) {

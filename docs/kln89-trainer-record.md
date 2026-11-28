@@ -1160,3 +1160,43 @@ stopped or reset)
   followed up.
 - Left behind: the 89 closed with FPL 0 `OSH GRB`, GRB active, no approach, FPL 1 empty, no test waypoints; the trainer had
   been found running although it was reported closed.
+
+**2026-11-28 — D/T and TRI (#506, #523, #525, #526, #528, #547)** (an agent check: the AVsoftech KLN 90B trainer, which
+is unreliable by standing ruling, and the KLN 89 trainer; they never ran together; the VM was already running and was not
+started, stopped or reset; no screenshots are kept in the repo)
+- **COMPUTING while the airspace search runs** (AVsoftech, high for what was seen, trainer unreliable): the header stays,
+  line 2 shows the ESA as five dashes, line 3 shows `COMPUTING` with one leading space. On TRI 2 the lines below are blank.
+  On TRI 4 the word is drawn over the old list without clearing it (the old lines 4-6 stay). Durations differ per page:
+  TRI 2 about 5 s, TRI 4 about 15 s (BAJ-KLAX), TRI 6 about 4-5 s. On TRI 6 the ESA is not dashed during the search: a
+  number shows. It appears again on every waypoint or flight plan number change, but not when the page is re-entered with
+  the knob and not while flying. After the search TRI 4 and TRI 6 showed header and ESA only, and the list appeared after
+  leaving and re-entering the page.
+- **Layout from page 2 on** (AVsoftech, TRI 2 and TRI 4, high): page 1 holds the header, the ESA line and two areas; every
+  later page holds three areas over all six lines, with no header and no ESA. A short last page leaves the bottom lines
+  blank (TRI 4 ended with one area and four blank lines). CRSR does nothing on page 2 and later (checked on TRI 2) and works
+  on page 1, where it lands on the waypoint. TRI 6 never had more than one page, so its multi-page layout is unchecked.
+- **Turning back** (AVsoftech, TRI 2 and TRI 4, high): turning the inner knob counterclockwise from the next page lands on
+  the last page of a multi-page page, then walks back through the pages. TRI 0 to TRI 6 could not tell first from last.
+- **TRI 1 while flying** (AVsoftech TRI 1, KLN 89 CAL 1 with From set to present position, high): distance, ETE and the fuel
+  figures update live while the page is shown, about once a second. A hand-entered groundspeed stays, and ETE follows the
+  new distance at that speed; that it stays after leaving and re-entering the page was seen on AVsoftech only (the KLN 89
+  CAL 1 kept it while flying, on the page). On AVsoftech it needs no ENT; on the 89 the groundspeed is a manual field
+  with no TAS or wind input.
+- **TRI 2 does not refresh** (AVsoftech, high within the run): in 2.3 min of flight (about 6 NM) the ESA and the list never
+  changed and COMPUTING never appeared. A refresh on a longer interval or a distance threshold is not excluded.
+- **Class B/C once** (AVsoftech, medium): each Class B and Class C area was listed once per list (Chicago B on TRI 2 and
+  TRI 6, New York B, Los Angeles B, Cincinnati C, Ontario C, Chicago C). This suggests one area per class, but the trainer's
+  database files were not inspected, and a route crossing one Class B through several sectors with both ends outside was
+  not checked.
+- **D/T 1, 2 and 3 beside FPL 0** (AVsoftech, high): in the normal case the from-waypoint row is blank and the later rows
+  show values (ETE and CDT dashed only because the groundspeed was 0). After a Direct To to a waypoint that is not in the
+  plan, all three pages are blank in every row, with only the headers left: blank, not dashes. After a Direct To to a
+  waypoint in the plan the values return for the active and the later rows, and the rows before the active one stay blank.
+  On the KLN 89, the FPL 0 data column shows dashes in the same off-plan case (`----`, `--:--`, `----`, `---°`), not blank;
+  into-the-plan Direct To brought the values back there too. The two trainers disagree, and the 89 uses another page layout.
+- **Before NAV is ready**: not producible on either trainer. AVsoftech showed values within seconds of power-on and about
+  1 s after a reset; the 89 simulates no satellites and showed values at once.
+- **The maintainer's three AVsoftech screenshots** (described in words): (1) TRI 4, KJFK-KLAX: the rows `KJFK -KLAX`,
+  `ESA -----FT` and ` COMPUTING`, the rest blank, status line CRSR. (2) TRI+2 page 2: `JUNIPER B`, `MOA`, `HART B`, `MOA`,
+  `HART A`, `MOA` over all six rows, status line TRI+2. (3) D/T 3 beside FPL 0 (`KAPA ALS DEN KAPA`) after a Direct To to a
+  waypoint not in the plan: only the header `DIS DTK`, every row blank.

@@ -1,5 +1,6 @@
 import {
     AirportFacility,
+    BoundaryType,
     EventBus,
     Facility,
     FacilityClient,
@@ -24,7 +25,7 @@ import {ActiveWaypoint} from "./flightplan/ActiveWaypoint";
 import {TimeStamp} from "./Time";
 import {CenterWaypoint} from "../pages/right/Ctr1Page";
 import type {FplPage} from "../pages/left/FplPage";
-import type {Message} from "./MessageHandler";
+import type {AirspaceAlertMessage, InsideAirspaceMessage} from "./MessageHandler";
 import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "../PowerSupply";
 import {Sensors} from "../Sensors";
 import {SustainedCondition} from "./SustainedCondition";
@@ -241,8 +242,8 @@ export class NavPageState {
      * posted for it. An airspace message is valid while its key maps to it, so the maps are the condition; both are reset
      * at power-on (#412)
      */
-    public readonly airspaceWarned = new Map<string, Message>();
-    public readonly airspaceEntered = new Map<string, Message>();
+    public readonly airspaceWarned = new Map<string, AirspaceAlertMessage>();
+    public readonly airspaceEntered = new Map<string, InsideAirspaceMessage>();
 
     constructor(bus: EventBus, userSettings: KLN90BUserSettings, sensors: Sensors, fpl0: Flightplan, lastactiveWaypoint: Facility | null) {
         this.activeWaypoint = new ActiveWaypoint(bus, userSettings, sensors, fpl0, lastactiveWaypoint);
@@ -387,6 +388,19 @@ const RESET_TIME = 5 * 60 * 1000; //6-5 Reset occurs after 5 minutes
  * test in VolatileMemory.test.ts finds the fields as the own keys of the object, and a field without an initializer is
  * none of them, so a missing reset would go unnoticed.
  */
+/** The ESA and the airspaces a TRI list page computed for one route (#547) */
+export interface AirspaceListResult {
+    routeKey: string;
+    esa: number | null;
+    areas: { name: string, type: BoundaryType }[];
+}
+
+export interface TriAirspaceState {
+    tri2: AirspaceListResult | null;
+    tri4: AirspaceListResult | null;
+    tri6: AirspaceListResult | null;
+}
+
 export class VolatileMemory {
 
     public readonly aptPage: WaypointPageState<AirportFacility>;
@@ -425,6 +439,9 @@ export class VolatileMemory {
         waypoints: [],
         computedLegs: null,
     };
+
+    /** The last result of TRI 2, TRI 4 and TRI 6 with the route it was computed for, shown again for the same route (#547) */
+    public readonly triAirspaces: TriAirspaceState = {tri2: null, tri4: null, tri6: null};
 
     public isReady = false;
 
@@ -633,6 +650,10 @@ export class VolatileMemory {
         this.ctrPage.lastFplPage = null;
         this.ctrPage.waypoints = [];
         this.ctrPage.computedLegs = null;
+
+        this.triAirspaces.tri2 = null;
+        this.triAirspaces.tri4 = null;
+        this.triAirspaces.tri6 = null;
 
         //#192: each waypoint page shows its saved waypoint again (KLN 89 trainer 2026-10-24), else the first of its scan
         //list; the TRI waypoints come back or become null

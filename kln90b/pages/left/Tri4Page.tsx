@@ -3,9 +3,7 @@ import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {WaypointEditor} from "../../controls/editors/WaypointEditor";
-import {SixLineHalfPage} from "../FiveSegmentPage";
-import {airspacesAlongRoute} from "../../services/AirspacesAlongRoute";
-import {formatAirspaceTypeName} from "../../data/navdata/AirspaceAlert";
+import {AirspaceListPage, routeKey} from "./AirspaceListPage";
 
 
 type Tri4PageTypes = {
@@ -16,18 +14,20 @@ type Tri4PageTypes = {
     line2: TextDisplay,
     line3: TextDisplay,
     line4: TextDisplay,
+    line5: TextDisplay,
 }
 
 /**
  * 5-5
  */
-export class Tri4Page extends SixLineHalfPage {
+export class Tri4Page extends AirspaceListPage {
 
     public readonly cursorController;
     readonly children: UIElementChildren<Tri4PageTypes>;
 
     readonly name: string = "TRI 4";
-    private lines: string[] = [];
+
+    protected readonly resultSlot = 'tri4';
 
     constructor(props: PageProps) {
         super(props);
@@ -50,6 +50,7 @@ export class Tri4Page extends SixLineHalfPage {
             line2: new TextDisplay(""),
             line3: new TextDisplay(""),
             line4: new TextDisplay(""),
+            line5: new TextDisplay(""),
         });
 
         this.cursorController = new CursorController(this.children);
@@ -59,26 +60,14 @@ export class Tri4Page extends SixLineHalfPage {
 
     public render(): VNode {
         return (<pre>
-            {this.children.get("from").render()}-{this.children.get("to").render()}<br/>
+            <span ref={this.headerRef}>{this.children.get("from").render()}-{this.children.get("to").render()}<br/></span>
             {this.children.get("line0").render()}<br/>
             {this.children.get("line1").render()}<br/>
             {this.children.get("line2").render()}<br/>
             {this.children.get("line3").render()}<br/>
             {this.children.get("line4").render()}
+            <span ref={this.line5Ref} class="d-none"><br/>{this.children.get("line5").render()}</span>
             </pre>);
-    }
-
-    protected redraw() {
-        const startIndex = this.currentPage * 5;
-
-        for (let i = 0; i < 5; i++) {
-            if (i + startIndex < this.lines.length) {
-                this.children.get(`line${i}` as any).text = this.lines[i + startIndex];
-            } else {
-                this.children.get(`line${i}` as any).text = "";
-            }
-
-        }
     }
 
     private setFrom(wpt: Facility | null) {
@@ -93,33 +82,12 @@ export class Tri4Page extends SixLineHalfPage {
     }
 
     private calcRoute() {
-        this.lines = [];
-        this.requiresRedraw = true;
-        if (this.props.memory.triPage.tri3From === null || this.props.memory.triPage.tri3To === null) {
-            this.numPages = 1;
-            this.currentPage = 0;
+        const from = this.props.memory.triPage.tri3From;
+        const to = this.props.memory.triPage.tri3To;
+        if (from === null || to === null) {
+            this.clearList();
         } else {
-            const esa = this.props.msa.getMSAFromTo(this.props.memory.triPage.tri3From, this.props.memory.triPage.tri3To);
-            const lines = ["ESA " + (esa?.toString().padStart(5, " ") ?? "-----") + "ft"];
-            airspacesAlongRoute([this.props.memory.triPage.tri3From, this.props.memory.triPage.tri3To], this.props.nearestUtils).then(airspaces => {
-                for (const airspace of airspaces) {
-                    console.log("found airspace", airspace);
-                    const name = airspace.facility.name;
-                    const type = formatAirspaceTypeName(airspace.facility.type);
-                    let line2 = ` ${type}`;
-                    if (name.length > 11) {
-                        line2 = ` ${name.substring(11, 21 - line2.length)}${line2}`;
-                    }
-                    lines.push(name.substring(0, 11));
-                    lines.push(line2);
-                }
-
-                this.lines = lines;
-
-                this.numPages = Math.max(Math.ceil(this.lines.length / 5), 1);
-                this.currentPage = 0;
-                this.requiresRedraw = true;
-            });
+            this.showOrSearch(routeKey([from, to]), this.props.msa.getMSAFromTo(from, to), [from, to]);
         }
     }
 

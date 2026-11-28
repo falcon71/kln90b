@@ -8,6 +8,7 @@ import {savedFlightplan} from '../../../harness/storage';
 import {pointFrom} from '../../../harness/flight/geo';
 import {APR_ARM_SWITCH, NO_ALTIMETER, panelXml} from '../../../harness/panelXml';
 import {messages} from '../../../harness/readers';
+import {boxCopy, r6714e, R6714E_BOX} from '../../../harness/navdata/airspaceCopies';
 import {NavMode} from '../../../../kln90b/data/VolatileMemory';
 
 /** REAL GPS acquisition: an engine-running boot with no stored position posts POSITION DIFFERS, which a FAST one no longer does (#468) */
@@ -868,5 +869,209 @@ describe('airspace messages while their condition holds (characterization, #412)
         await vi.advanceTimersByTimeAsync(ALERT_PERIOD_MS);
 
         expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE R-AROUND          REST 1000ft to 18000ft']);
+    });
+});
+
+// #523 and its comment: the sim holds a Class B or C area as several sectors with the same name and type. They are one
+// area for the alert: one message, inside when in any sector, near when near any sector, and the cylinder of 3-40 under
+// the highest ceiling of the sectors. The sectors are invented.
+describe('the sectors of a Class B (3-40, #523)', () => {
+    const SEATTLE = (corners: [number, number][], maxFt = 10000) => airspace('SEATTLE', BoundaryType.ClassB, corners, {minFt: 3000, maxFt});
+
+    /** Opens the MSG page to read the messages, and leaves it again with a second press, as the pilot does */
+    async function readMessages(unit: HeadlessUnit) {
+        await unit.panel.msg();
+        await vi.advanceTimersByTimeAsync(1000);
+        await unit.panel.msg();
+    }
+
+    // Two sectors one behind the other, 5 to 10 NM and 10 to 15 NM ahead: the 10 minute track meets both
+    it('posts one AIRSPACE ALERT for two sectors of a Class B (3-40, #523)', async () => {
+        const unit = await flying(0, [
+            SEATTLE(box(47 + 5 * NM_LAT, 47 + 10 * NM_LAT, 7.9, 8.1)),
+            SEATTLE(box(47 + 10 * NM_LAT, 47 + 15 * NM_LAT, 7.9, 8.1)),
+        ]);
+
+        expect(sua(unit)).toEqual(['AIRSPACE ALERT: SEATTLE           CL B BELOW 10000ft']);
+    });
+
+    it('posts one AIRSPACE ALERT for two sectors of a Class C (3-40, #523)', async () => {
+        const unit = await flying(0, [
+            airspace('BOEING', BoundaryType.ClassC, box(47 + 5 * NM_LAT, 47 + 10 * NM_LAT, 7.9, 8.1), {minFt: 1500, maxFt: 4000}),
+            airspace('BOEING', BoundaryType.ClassC, box(47 + 10 * NM_LAT, 47 + 15 * NM_LAT, 7.9, 8.1), {minFt: 2000, maxFt: 4000}),
+        ]);
+
+        expect(sua(unit)).toEqual(['AIRSPACE ALERT: BOEING            CL C BELOW 4000ft']);
+    });
+
+    // 3-39: a ceiling above ground counts as unlimited. One sector's ceiling is 7000 ft MSL, the other's (6 NM north) is
+    // above ground, so the area has no ceiling: the aircraft at 8000 ft in the first sector is inside, and the message
+    // shows no limits line
+    it('shows no ceiling when the ceiling of one sector is above ground (3-39, 3-40, #523)', async () => {
+        const unit = await flying(0, [
+            SEATTLE(box(46.9, 47.1, 7.9, 8.1), 7000),
+            airspace('SEATTLE', BoundaryType.ClassB, box(47.2, 47.4, 7.9, 8.1), {minFt: 3000, maxFt: 3000, maxType: BoundaryAltitudeType.AGL}),
+        ], {altitudeFt: 8000});
+
+        expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE SEATTLE           CL B']);
+    });
+
+    // The alert's search holds the boundaries within 100 NM; a sector of an area that enters or leaves it on a later
+    // check must not post the area's alert anew. The aircraft has read the alert; the other sector has the lower ceiling
+    it('posts no second AIRSPACE ALERT when a second sector enters the search (#523)', async () => {
+        const unit = await flying(0, [SEATTLE(box(47 + 5 * NM_LAT, 47 + 10 * NM_LAT, 7.9, 8.1))]);
+        expect(sua(unit)).toEqual(['AIRSPACE ALERT: SEATTLE           CL B BELOW 10000ft']); // Precondition
+        await readMessages(unit);
+
+        unit.navdata.addAirspace(SEATTLE(box(47 + 10 * NM_LAT, 47 + 15 * NM_LAT, 7.9, 8.1), 7000));
+        await vi.advanceTimersByTimeAsync(ALERT_PERIOD_MS);
+
+        expect(sua(unit)).toEqual(['AIRSPACE ALERT: SEATTLE           CL B BELOW 10000ft']);
+        expect(unit.props.messageHandler.getMessages().filter(m => m.message[0] === 'AIRSPACE ALERT:').map(m => m.seen)).toEqual([true]);
+    });
+
+    it('posts no second AIRSPACE ALERT when a sector leaves the search (#523)', async () => {
+        const second = SEATTLE(box(47 + 10 * NM_LAT, 47 + 15 * NM_LAT, 7.9, 8.1), 7000);
+        const unit = await flying(0, [SEATTLE(box(47 + 5 * NM_LAT, 47 + 10 * NM_LAT, 7.9, 8.1)), second]);
+        expect(sua(unit)).toEqual(['AIRSPACE ALERT: SEATTLE           CL B BELOW 10000ft']); // Precondition
+        await readMessages(unit);
+
+        unit.navdata.removeAirspace(second.id);
+        await vi.advanceTimersByTimeAsync(ALERT_PERIOD_MS);
+
+        expect(sua(unit)).toEqual(['AIRSPACE ALERT: SEATTLE           CL B BELOW 10000ft']);
+        expect(unit.props.messageHandler.getMessages().filter(m => m.message[0] === 'AIRSPACE ALERT:').map(m => m.seen)).toEqual([true]);
+    });
+
+    it('shows the highest ceiling of the sectors (3-40, #523)', async () => {
+        const unit = await flying(0, [
+            SEATTLE(box(47 + 5 * NM_LAT, 47 + 10 * NM_LAT, 7.9, 8.1), 7000),
+            SEATTLE(box(47 + 10 * NM_LAT, 47 + 15 * NM_LAT, 7.9, 8.1), 10000),
+        ]);
+
+        expect(sua(unit)).toEqual(['AIRSPACE ALERT: SEATTLE           CL B BELOW 10000ft']);
+    });
+
+    // 3-40: the area is one cylinder under its highest ceiling. At 8000 ft the aircraft is above the ceiling of the sector
+    // it is in, and its buffer, but below the ceiling of the other sector, 6 NM north
+    it('counts an altitude above the ceiling of one sector but below the highest ceiling as inside (3-40, #523)', async () => {
+        const unit = await flying(0, [
+            SEATTLE(box(46.9, 47.1, 7.9, 8.1), 7000),
+            SEATTLE(box(47.2, 47.4, 7.9, 8.1), 10000),
+        ], {altitudeFt: 8000});
+
+        expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE SEATTLE           CL B BELOW 10000ft']);
+    });
+
+    // Two overlapping sectors, both around the aircraft
+    it('posts one INSIDE SPC USE AIRSPACE when inside a Class B with two sectors (#523)', async () => {
+        const unit = await flying(0, [
+            SEATTLE(box(46.9, 47.1, 7.9, 8.1)),
+            SEATTLE(box(46.95, 47.2, 7.95, 8.2), 7000),
+        ]);
+
+        expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE SEATTLE           CL B BELOW 10000ft']);
+    });
+
+    // The first sector is a triangle west of the aircraft: its bounding box holds the aircraft, so the search hands it
+    // out first, but its edge is 4 NM away and the track north never meets it. The second sector's west edge is 1 NM east
+    it('alerts beside the second sector of a Class B (3-40, #523)', async () => {
+        const unit = await flying(0, [
+            SEATTLE([[47 - 20 * NM_LAT, 8 - 20 * NM_LON], [47 + 20 * NM_LAT, 8 - 20 * NM_LON], [47 - 20 * NM_LAT, 8 + 10 * NM_LON]]),
+            SEATTLE(box(47 - 12 * NM_LAT, 47 + 12 * NM_LAT, 8 + NM_LON, 8 + 10 * NM_LON)),
+        ]);
+
+        expect(sua(unit)).toEqual(['AIRSPACE ALERT: SEATTLE           CL B BELOW 10000ft']);
+    });
+
+    // The same triangle first; the second sector lies 5 to 10 NM ahead, where only the 10 minute track meets it
+    it('alerts ahead of the second sector of a Class B (3-40, #523)', async () => {
+        const unit = await flying(0, [
+            SEATTLE([[47 - 20 * NM_LAT, 8 - 20 * NM_LON], [47 + 20 * NM_LAT, 8 - 20 * NM_LON], [47 - 20 * NM_LAT, 8 + 10 * NM_LON]]),
+            SEATTLE(box(47 + 5 * NM_LAT, 47 + 10 * NM_LAT, 7.95, 8.05)),
+        ]);
+
+        expect(sua(unit)).toEqual(['AIRSPACE ALERT: SEATTLE           CL B BELOW 10000ft']);
+    });
+
+    // The live position makes the alert go at once when the aircraft enters the area, here its second sector: the
+    // triangle comes first, and the aircraft flies into the sector ahead before the next check
+    it('removes AIRSPACE ALERT at once when the aircraft enters the second sector of a Class B (#523)', async () => {
+        const unit = await flying(0, [
+            SEATTLE([[47 - 20 * NM_LAT, 8 - 20 * NM_LON], [47 + 20 * NM_LAT, 8 - 20 * NM_LON], [47 - 20 * NM_LAT, 8 + 10 * NM_LON]]),
+            SEATTLE(box(47 + 5 * NM_LAT, 47 + 10 * NM_LAT, 7.95, 8.05)),
+        ]);
+        expect(sua(unit)).toEqual(['AIRSPACE ALERT: SEATTLE           CL B BELOW 10000ft']); // Precondition
+
+        await moveAircraft(unit, {lat: 47 + 7 * NM_LAT, lon: 8.0}, {groundspeedKt: 120, trackTrue: 0});
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(sua(unit).filter(m => m.startsWith('AIRSPACE ALERT'))).toEqual([]);
+    });
+
+    // The aircraft is in the southern sector, reads the message and flies on into the northern one: the area is the
+    // same, so the read message stays and none is posted anew
+    it('keeps INSIDE SPC USE AIRSPACE when moving from one sector into the next (#523)', async () => {
+        const unit = await flying(0, [
+            SEATTLE(box(46.9, 47.05, 7.9, 8.1)),
+            SEATTLE(box(47.05, 47.2, 7.9, 8.1), 7000),
+        ]);
+        expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE SEATTLE           CL B BELOW 10000ft']); // Precondition
+        await readMessages(unit);
+
+        await moveAircraft(unit, {lat: 47.1, lon: 8.0}, {groundspeedKt: 120, trackTrue: 0});
+        await vi.advanceTimersByTimeAsync(ALERT_PERIOD_MS);
+
+        expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE SEATTLE           CL B BELOW 10000ft']);
+        expect(unit.props.messageHandler.getMessages().filter(m => m.message[0] === 'INSIDE SPC USE AIRSPACE').map(m => m.seen)).toEqual([true]);
+    });
+
+    // The open message must test the area as it is now: the northern sector joins the search only after the message was
+    // posted, and the aircraft then flies into it. The area is the same, so the read message stays and none is posted
+    // anew
+    it('keeps INSIDE SPC USE AIRSPACE when moving into a sector that joined the search after the message (#523)', async () => {
+        const unit = await flying(0, [SEATTLE(box(46.9, 47.05, 7.9, 8.1))]);
+        expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE SEATTLE           CL B BELOW 10000ft']); // Precondition
+        await readMessages(unit);
+
+        unit.navdata.addAirspace(SEATTLE(box(47.05, 47.2, 7.9, 8.1), 7000));
+        await vi.advanceTimersByTimeAsync(ALERT_PERIOD_MS);
+        await moveAircraft(unit, {lat: 47.1, lon: 8.0}, {groundspeedKt: 120, trackTrue: 0});
+        await vi.advanceTimersByTimeAsync(ALERT_PERIOD_MS);
+
+        expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE SEATTLE           CL B BELOW 10000ft']);
+        expect(unit.props.messageHandler.getMessages().filter(m => m.message[0] === 'INSIDE SPC USE AIRSPACE').map(m => m.seen)).toEqual([true]);
+    });
+});
+
+// #548: in the MSFS 2024 navdata (sim check 2026-11-28) the copies of one area differ slightly in their vectors, boxes
+// and limits. The restricted area of the fixture is held twice, with 81 and 33 vectors, boxes 0.001 degrees and limits a
+// foot apart; the alert sees one area under the shortest name, with the limits of the copy with the most vectors, which
+// is the sector's geometry
+describe('copies of one area that differ slightly (#548)', () => {
+    it('gives one INSIDE SPC USE AIRSPACE for the two copies of a restricted area (#548)', async () => {
+        const unit = await bootUnit({position: {lat: 46.65, lon: -120.175}, altitudeFt: 1200, airspaces: r6714e()});
+        await settle(unit);
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+
+        expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE R-6714E           REST 0ft to 29000ft']);
+    });
+
+    // The copy with the shortest name is a coarse diamond inside the box, the other copy fills it. The aircraft near the
+    // north-east corner is inside the detailed outline only
+    it('tests the position against the copy with the most vectors (#548)', async () => {
+        const b = R6714E_BOX;
+        const midLat = (b.top + b.bottom) / 2;
+        const midLon = (b.left + b.right) / 2;
+        const unit = await bootUnit({
+            position: {lat: b.top - 0.01, lon: b.right - 0.01}, altitudeFt: 1200, airspaces: [
+                airspace('R-6714E', BoundaryType.Restricted, [[b.top, midLon], [midLat, b.right], [b.bottom, midLon], [midLat, b.left]], {minFt: 0, maxFt: 29000}),
+                boxCopy('R-6714E YAKIMA', BoundaryType.Restricted, b, 80, {minFt: 0, maxFt: 29000}),
+            ],
+        });
+        await settle(unit);
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+
+        expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE R-6714E           REST 0ft to 29000ft']);
     });
 });

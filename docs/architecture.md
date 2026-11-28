@@ -1234,20 +1234,46 @@ browsed afterwards. A flagged navigation (null time) posts nothing and does not 
 - `AirspaceAlert` (3-39) uses `NearestLodBoundarySearchSession` every 10 s with `SPECIAL_USE_AIRSPACE_FILTER`. It is
   inhibited in ARM/APR modes and posts `AirspaceAlertMessage` / `InsideAirspaceMessage`. It warns when the 10-minute
   projection of the track meets the area or the area is within 2 NM (`ALERT_DISTANCE_NM`, 3-40, B-1, #189), with the
-  vertical check applied to both. The sim holds most areas two or three times, as boundaries with the same type, limits
-  and vectors but other names and ids, so the alert works on one area per group of copies (`AirspaceAreas`, #410): the
-  search session's per-id bookkeeping stays, `areas()` hands out the copy with the shortest name (ties by the lowest id),
-  and the warned and entered areas are remembered by key (`airspaceAreaKey`), so a change of the shown copy posts no
-  second message.
+  vertical check applied to both. The sim holds most areas two or three times, as boundaries with other names and ids
+  (#410), and a Class B or C area as several sectors with the same name and type (#523). In the MSFS 2024 navdata the
+  copies also differ slightly (#548, sim check 2026-11-28): other vector counts, boxes about 0.001 degrees apart and
+  limits a foot apart (a MOA with ceilings of 3999 and 4000 ft, one copy with another floor altitude type). So two
+  boundaries are copies (`areCopies`) when they have the same type, floors and ceilings each within 50 ft (the altitude
+  types ignored) and bounding boxes within 0.01 degrees on each edge. The alert works on areas
+  (`AirspaceAreas.groupedAreas()`, built by `groupAirspaceAreas`): a union-find over every held copy joins the copies
+  of each sector and, for Class B and C only, sectors with the same type and a non-empty name whose bounding boxes are
+  within 10 NM of each other (`SECTOR_JOIN_DISTANCE_NM`: generic names such as AIRSPACE CLASS C occur at unrelated
+  airports, while an area's sectors touch). The Seattle sectors, each held as `ANM WA B SEATTLE (N)`, `SEATTLE AREA N`
+  and `SEATTLE`, are joined through their copies named SEATTLE; Spokane and Fairchild AFB, adjacent Class C areas with
+  their own names, stay two. The union-find chains the copy relation, so distinct areas of one type with limits within
+  50 ft whose box edges step by 0.01 degrees or less from one to the next would merge; the real sectors of one area have
+  clearly different boxes. Copies are compared only within one type and a 0.01-degree bucket of the top edge, and
+  sectors only within one type and name, so the cost stays near-linear (about 0.1 ms in Node for 300 boundaries; the
+  `airspaceAreaKey` of a facility is built once, on first sight). An `AirspaceArea` has a key, the shortest name over
+  all its copies (ties by the lowest id), its type and one copy per sector: the one with the most vectors (ties by the
+  lowest id), whose outline and limits the checks use, because the shortest-named copy is often the coarsest outline
+  (SEATTLE 15 vectors against 35 and 37, #548). The search session's per-id
+  bookkeeping stays. The warned and entered areas are remembered by the area's key, so a change of the shown copy posts
+  no second message. Any other area is keyed by the smallest `airspaceAreaKey` over its copies: it stays while the same
+  copies are held, and changes (posting the message again) only when the copy with the smallest key leaves the search
+  alone or a copy with a smaller one enters; copies have nearly the same box, so the search finds and drops them
+  together. A Class B or C area is keyed by its type and its shortest name (ties by the smallest), so a sector entering
+  or leaving the alert's search keeps the area's messages; the longer names differ per sector (#548). Two unrelated
+  areas of that type and name in one search also take the smallest copy key of their copies. On every check the alert hands each open message the current area of
+  its key, so a sector that joined the search since the message was posted counts. An area is inside, met by the track or
+  within 2 NM when any of its sectors is (`isInsideArea`, `intersectsArea`, `distanceToAreaNm`). A Class B or C area is
+  one cylinder below the highest ceiling of its sectors (3-40), which the message shows; any other area has one sector
+  and keeps its own floor and ceiling.
 - AIRSPACE ALERT and INSIDE SPC USE AIRSPACE stay on the MSG page while their condition holds, and reading them does
   not remove them (#412). The warned and the entered areas live on `NavPageState` (`airspaceWarned`,
   `airspaceEntered`), each key mapped to the message posted for it, and are reset at power-on, so a condition that
   still holds posts its message again after a power cycle. Each check drops the keys of areas that left the search.
   Entering an area ends its alert, so leaving it within 2 NM alerts again. With the alert disabled on SET 8 or
   inhibited in ARM/APR both maps are cleared and the open messages go. Each message also tests the live position
-  laterally on every message tick, so it goes at once when the aircraft enters (alert) or leaves (inside), before the
-  next check. A message whose condition has failed stays invalid, so a check that finds the condition true again posts
-  a new message (which flashes MSG), even when the aircraft was back across the edge before that check.
+  laterally (any sector of the area) on every message tick, so it goes at once when the aircraft enters (alert) or
+  leaves (inside), before the next check. A message whose condition has failed stays invalid, so a check that finds the
+  condition true again posts a new message (which flashes MSG), even when the aircraft was back across the edge before
+  that check.
 - `BoundaryUtils` (`isInside`, `intersects`, `getIntersections`, `distanceToBoundaryNm`) works on a polyline per
   boundary, built once on first use and cached per `LodBoundary`, over every shape of LOD 0. Lines stay single segments;
   arcs and circles are cut into chords at most `ARC_CHORD_TOLERANCE_NM` off the curve (#209). The point-in-polygon and
@@ -1318,16 +1344,32 @@ browsed afterwards. A flagged navigation (null time) posts nothing and does not 
 - `NearestUtils`: nearest helpers for pages and airspaces. Every airspace search goes through one
   `NearestLodBoundarySearchSession`, which reports a result as the difference from its previous search. So the class
   mirrors the session in one map (every added airspace in, every removed one out) and runs the searches one at a time
-  in a FIFO queue; each queued run sets its own type mask first (#102). The map is an `AirspaceAreas`, so every list
-  holds one boundary per group of identical copies, under the shortest name (#410). `getAirspacesAt` (OTH 2, the APT 1
-  airspace row) searches at radius 0 and keeps only the airspaces that contain the point (`BoundaryUtils.isInside`),
-  because the SDK seems to only check the bounding box ("CANADA RVSM"). `getAirspaces` (TRI 2, 4 and 6, CTR 1) returns
-  the airspaces whose box meets the search circle and leaves the geometry to the caller; TRI 2, 4 and 6 list an area
-  once by its `airspaceAreaKey`, even when two leg searches hand out different copies of it. `getNearestLowHighVor` gives
+  in a FIFO queue; each queued run sets its own type mask first (#102). The map is an `AirspaceAreas`, so the lists of
+  `getAirspacesAt` and `getAirspaces` hold one boundary per group of copies, under the shortest name (#410); copies
+  match within 50 ft and 0.01 degrees (`areCopies`, #548, sim check 2026-11-28).
+  `getAirspacesAt` (OTH 2, the APT 1 airspace row) searches at radius 0 and keeps only the airspaces that contain the
+  point (`BoundaryUtils.isInside`), because the SDK seems to only check the bounding box ("CANADA RVSM"). `getAirspaces`
+  (CTR 1) returns the airspaces whose box meets the search circle and leaves the geometry to the caller.
+  `getAirspaceCopies` (TRI 2, 4 and 6) returns every copy the search holds: the map holds only what the latest search
+  circle found, so `airspacesAlongRoute` collects the copies of all its leg searches, groups them once with
+  `groupAirspaceAreas` and lists `AirspaceArea`s in the order the route first meets them. A Class B or C area is listed
+  once over all its sectors (#523), and any area once even when two leg searches hand out different copies of it
+  (#410). The three pages share the base `AirspaceListPage` (`pages/left/`). It shows the ESA as dashes with COMPUTING while the search runs (#547) and
+  lists the areas (`{name, type}`) once it is done. Only the page's latest search draws its result and keeps it; a new
+  waypoint, a clear or another plan number outdates a running one (#524). Each page keeps its last result in
+  `VolatileMemory.triAirspaces` together with a `routeKey` (the waypoints' ICAO and coordinates; TRI 6 adds the plan
+  number and every leg, TRI 2 only its waypoint). Entering the page with the same route shows the kept result at once
+  without a search, and any other route searches again. The kept results are forgotten at every power-on. The pages
+  break between whole areas, so an area never splits over two (5-4, trainer 2026-11-28, #526): the first page holds
+  the header, the ESA line and two areas, and every later page holds three areas over all six rows, without the header
+  and the ESA line. CRSR is consumed on the later pages, which have no field. `getNearestLowHighVor` gives
   NAV 2 its low or high altitude VOR within 200 NM through a `NearestVorSearch` (`data/navdata/NearestVorSearch.ts`);
   NAV 2 calls it when it opens and every 10 s while it is shown, never while another page is (#204). OTH 2 looks up
   the Center of the present position through `getAirspacesAt` when it opens and every 10 s while it is shown, one
-  lookup at a time (#251, 3-52).
+  lookup at a time (#251, 3-52). TRI 1 recomputes from the present position about once a second while it is shown
+  (every fourth display tick, #528). TRI 2 has no periodic refresh: it searches once for its waypoint, and when the
+  page has no fix it waits and starts the search in its display tick once the fix arrives (#528); a turn back while it
+  waits asks for the last page of that result too (#525).
 - `Database` (`data/navdata/Database.ts`): AIRAC expiry from `FacilityLoader.getDatabaseCycles().current`;
   `isAiracCurrent()`.
 - `FirMap.ts` (FIR code to 3-letter name) and `CountryMap.ts` (`STATEMAP`, `COUNTRYMAP`) are static lookup tables used
@@ -1529,7 +1571,7 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
 - `data/MessageHandler.ts`: `Message {seen, message: string[], isConditionValid()}`.
     - `OneTimeMessage` stays valid until it is seen. `AirspaceAlertMessage` and `InsideAirspaceMessage` do not
       extend it: they are valid while their area is among the warned or entered areas of `NavPageState` and the live
-      position is outside or inside the boundary (#412).
+      position is outside or inside the area, any of its sectors (#412, #523).
     - `MessageHandler` (a 1 Hz tickable) keeps `activeMessages`. Each tick it drops invalid messages, adds
       `persistentMessages` whose condition becomes true, and resets their `seen` flag when the condition goes false.
       `KLN90BCore` calls `clear()` at every power-off (also a loss of electricity): the active messages go and the
@@ -1676,7 +1718,7 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
 
 | class             | file                           | what                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 |-------------------|--------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `SixLineHalfPage` | `pages/FiveSegmentPage.tsx`    | One half-screen page (11 cols x 6 rows). Abstract `name`, `children`, `cursorController`, `render()`. Has `numPages`/`currentPage`/`setCurrentPage(n)` (clamped) for sub-pages, `scanLeft/scanRight()` (default false), `protected requiresRedraw` + `redraw()`, and `tick()` that calls `redraw()` once when flagged. **Almost every normal page extends this.**                                                                                                                                                                                                                                                                                               |
+| `SixLineHalfPage` | `pages/FiveSegmentPage.tsx`    | One half-screen page (11 cols x 6 rows). Abstract `name`, `children`, `cursorController`, `render()`. Has `numPages`/`currentPage`/`setCurrentPage(n)` (clamped) for sub-pages, `scanLeft/scanRight()` (default false), `protected requiresRedraw` + `redraw()`, and `tick()` that calls `redraw()` once when flagged. **Almost every normal page extends this.** `showLastPage()` shows the last sub-page; the tree calls it after a turn back, and a page that cannot tell its number of pages yet overrides it (#525).                                                                                                                                       |
 | `FiveSegmentPage` | same                           | A `Page` showing `lPage` + `rPage` (both `SixLineHalfPage`) + `StatusLine`. Has no page tree. Used for the self test.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `SixLinePage`     | `pages/FourSegmentPage.tsx`    | Full-width 6-line page with its own `lCursorController`/`rCursorController`, plus `msg()` and `enter(): boolean`. Used for `MessagePage`, `SuperNav1Page`, `Set0Page` and the startup pages.                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `FourSegmentPage` | same                           | A `Page` wrapping one `SixLinePage` + `StatusLine`. Its ENT order is left ctrl → right ctrl → `page.enter()`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -1715,7 +1757,8 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
   VOR, NDB, INT, SUP.
 - `movePage(dir)` = outer knob (wraps around). `moveSubpage(dir)` = inner knob. It first steps through the current
   page's own `numPages`, then moves to the next or previous class in the group. Going backwards lands on that page's
-  *last* sub-page.
+  *last* sub-page: the tree creates the page and calls its `showLastPage()` (#525). TRI 2, TRI 4 and TRI 6 do not know
+  their pages while the search runs, so they remember the request and open the result on its last page.
 - `subPageIndices` remembers the last sub-page per group.
 - `createPage(type)` = `new type(this.props)`. **Pages are recreated on every knob step.** Instance state is lost, so
   durable state lives in `props.memory` (`VolatileMemory`: `aptPage`, `vorPage`, `ndbPage`, `intPage`, `supPage`,

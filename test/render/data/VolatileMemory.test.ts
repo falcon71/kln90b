@@ -9,7 +9,7 @@ import {activeIdent, fplIdents} from '../../harness/readers';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {Screen} from '../../harness/render/screen';
 import {airport, intersection, ndb, vor} from '../../harness/navdata/builders';
-import {AirportFacility, EventBus, Facility, FacilitySearchType, FlightPlanner, FlightPlannerOptions, ICAO, IcaoValue, IntersectionFacility, UserFacility} from '@microsoft/msfs-sdk';
+import {AirportFacility, BoundaryType, EventBus, Facility, FacilitySearchType, FlightPlanner, FlightPlannerOptions, ICAO, IcaoValue, IntersectionFacility, UserFacility} from '@microsoft/msfs-sdk';
 import {isNearestWpt, unpackFacility} from '../../../kln90b/data/navdata/NearestList';
 import {Leg, runwayFix, star, withProcedures} from '../../harness/navdata/procedures';
 import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
@@ -21,7 +21,7 @@ import {CenterWaypoint} from '../../../kln90b/pages/right/Ctr1Page';
 import {FplPage} from '../../../kln90b/pages/left/FplPage';
 import {TurnPlan} from '../../../kln90b/data/flightplan/ActiveWaypoint';
 import {SavedWaypoint} from '../../../kln90b/data/SavedWaypoint';
-import type {Message} from '../../../kln90b/data/MessageHandler';
+import type {AirspaceAlertMessage, InsideAirspaceMessage} from '../../../kln90b/data/MessageHandler';
 
 /** hh:mm of the simulated UTC clock, read from the fake Date and not from the unit */
 const utcNow = () => new Date(Date.now()).toISOString().slice(11, 16);
@@ -400,6 +400,10 @@ describe('VolatileMemory over a power cycle', () => {
         m.ctrPage.lastFplPage = {} as unknown as FplPage; // Only its presence is read here
         m.ctrPage.waypoints = [{idx: 1} as unknown as CenterWaypoint]; // Only its presence is read here
         m.ctrPage.computedLegs = [];
+        const kept = {routeKey: 'A', esa: 5000, areas: [{name: 'R-ONE', type: BoundaryType.Restricted}]};
+        m.triAirspaces.tri2 = kept; // #547
+        m.triAirspaces.tri4 = kept;
+        m.triAirspaces.tri6 = kept;
         await vi.advanceTimersByTimeAsync(2000);
         expect(m.navPage.nav4VnavWpt).toBe(kbbb); // The precondition: the unit keeps the seeded VNAV waypoint
 
@@ -416,6 +420,7 @@ describe('VolatileMemory over a power cycle', () => {
         expect(m.navPage.altAlertArmedSel).toBe(0);
         expect(m.calPage).toMatchObject({cal6FromTimezone: null, cal6ToTimezone: null, cal7Wpt: null, cal7Date: null, cal7Timezone: null});
         expect(m.ctrPage).toEqual({state: CtrState.NO_FPL, lastFpl: null, lastFplPage: null, waypoints: [], computedLegs: null});
+        expect(m.triAirspaces).toEqual({tri2: null, tri4: null, tri6: null});
         expect(m.isReady).toBe(true);
     });
 
@@ -1448,7 +1453,7 @@ describe('the page states over a power-on (#192)', () => {
                 }
             }
         }
-        const message = {} as unknown as Message; // Only its presence is read here
+        const message = {} as unknown as AirspaceAlertMessage & InsideAirspaceMessage; // Only its presence is read here
         memory.navPage.airspaceWarned.set('area', message);
         memory.navPage.airspaceEntered.set('area', message);
 
