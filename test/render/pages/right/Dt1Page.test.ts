@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
 import {airport, intersection} from '../../../harness/navdata/builders';
 import {dtWorld} from '../../../harness/fixtures';
@@ -125,7 +125,28 @@ describe('D/T 1 page', () => {
 
         const rows = await show(unit, 'FPL 0');
         expect(rows[0]).toBe('DIS     ETE');
-        expect(rows.slice(1, 3).map(r => r.slice(0, 4))).toEqual(['----', '----']);
+        expect(rows[1]).toBe('           '); // KAAA, the first waypoint: blank (figure 4-56)
+        expect(rows[2].slice(0, 4)).toBe('----');
+        expect(rows[2].slice(6)).toBe('--:--');
+    });
+
+    // 4-16, figure 4-56: while the navigation is flagged (the GPS lost its solution) the rows before the active waypoint
+    // stay blank and the active row and the later ones show dashes in DIS and ETE
+    it('shows dashes in the active and later rows while the navigation is flagged (4-16, figure 4-56, #506)', async () => {
+        const unit = await bootOnDtWorld();
+        unit.props.sensors.in.gps.reset();
+        await vi.advanceTimersByTimeAsync(1500);
+        expect(unit.props.memory.navPage.distToActive).toBeNull(); // precondition: flagged, ABC still active
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(1);
+
+        expect(await show(unit, 'FPL 0')).toEqual([
+            'DIS     ETE',
+            '           ',
+            '----  --:--',
+            '----  --:--',
+            '----  --:--',
+            '           ',
+        ]);
     });
 
     // 4-11 (hours:minutes), 5-7 and the KLN 89 trainer (2026-10-07): a duration never shows 60 minutes. DEF is 119.2 NM
