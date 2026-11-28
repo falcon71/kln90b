@@ -51,6 +51,16 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
     /** Counts the searches and clears; a search result is applied only while its token is the latest (#524) */
     private searchToken = 0;
 
+    /**
+     * Set while the search runs and the page was entered by turning back: the result opens on its last page (#525).
+     * Every entry that starts a search or shows a kept list clears it; clearList needs no reset, as the next list is always
+     * preceded by one of those.
+     */
+    private lastPageRequested = false;
+
+    /** True from the start of a search until its result is shown (#525) */
+    private computing = false;
+
     protected redraw() {
         const later = this.currentPage > 0;
         const lines = this.pageLines[this.currentPage] ?? [];
@@ -65,6 +75,18 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
 
         for (let i = 0; i < 6; i++) {
             this.children.get(`line${i}` as any).text = lines[i] ?? "";
+        }
+    }
+
+    /**
+     * Turned back onto the page: the last page of the list, or, while the search runs, the last page of its result
+     * (#525)
+     */
+    public showLastPage(): void {
+        if (this.computing) {
+            this.lastPageRequested = true;
+        } else {
+            super.showLastPage();
         }
     }
 
@@ -90,6 +112,7 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
         const kept = this.props.memory.triAirspaces[this.resultSlot];
         if (kept !== null && kept.routeKey === key) {
             this.searchToken++; // A search that still runs belongs to another route
+            this.lastPageRequested = false; // An entry shows page 1; the tree asks for the last page after the constructor
             this.show(kept.esa, kept.areas);
         } else {
             this.startSearch(key, esa, route);
@@ -106,6 +129,8 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
      */
     private startSearch(key: string, esa: number | null, route: LatLonInterface[]): void {
         const token = ++this.searchToken;
+        this.computing = true;
+        this.lastPageRequested = false;
         this.pageLines = [["ESA -----ft", " COMPUTING"]];
         this.numPages = 1;
         this.currentPage = 0;
@@ -134,6 +159,11 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
         }
         this.numPages = this.pageLines.length;
         this.currentPage = 0;
+        this.computing = false;
+        if (this.lastPageRequested) {
+            this.lastPageRequested = false;
+            this.showLastPage();
+        }
         this.requiresRedraw = true;
     }
 
@@ -142,6 +172,7 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
      */
     protected clearList(): void {
         this.searchToken++;
+        this.computing = false;
         this.pageLines = [[]];
         this.numPages = 1;
         this.currentPage = 0;

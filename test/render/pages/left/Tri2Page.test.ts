@@ -209,3 +209,37 @@ describe('TRI 2 page (#547)', () => {
         expect(seen[0]).toEqual(list);
     });
 });
+
+describe('TRI 2 page (#525)', () => {
+    const FOUR = [areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 2.6), areaAtPosition('R-THREE', 2.7), areaAtPosition('R-FOUR', 2.8)];
+
+    it('lands on the last page when turned back from TRI 3 (#525)', async () => {
+        const unit = await tri2After1(FOUR);
+        await unit.panel.selectPage('L', 'TRI 3');
+        await unit.panel.inner('L', -1);
+        const rows = Screen.read().rows('L');
+        expect(Screen.read().status().left).toBe('TRI+2');
+        expect(rows[0]).toMatch(/^R-/);
+        expect(rows[1]).toBe(' REST      ');
+        expect(rows[2]).toMatch(/^R-/);
+        expect(rows.slice(4, 6)).toEqual(['           ', '           ']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('starts on page 1 after a new waypoint is entered (#525)', async () => {
+        // The search of KBBB still runs when the turn back asks for the last page; a new waypoint is a new search
+        const unit = await tri2After1(FOUR, 8000, 0);
+        await unit.panel.selectPage('L', 'TRI 3');
+        await unit.panel.inner('L', -1);
+        await unit.panel.cursor('L');
+        await unit.panel.clr();
+        await unit.panel.type('L', 'KAAA');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(120000);
+        const rows = Screen.read().rows('L');
+        expect(rows[0]).toBe('P.POS-KAAA ');
+        expect(rows[1]).toMatch(/^ESA/);
+        expect(unit.errors).toEqual([]);
+    });
+});

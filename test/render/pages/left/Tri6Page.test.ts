@@ -162,3 +162,31 @@ describe('TRI 6 page (#547)', () => {
         expect(Screen.read().rows('L')).toEqual(list);
     });
 });
+
+describe('TRI 6 page (#525)', () => {
+    it('lands on the last page when turned back from TRI 0 (#525)', async () => {
+        // The plan KAAA-KBBB-KCCC crosses an area on each leg; the first page holds two areas, the last the third
+        const kaaa = airport('KAAA', 47.0, 8.0);
+        const kbbb = airport('KBBB', 46.0, 8.0);
+        const kccc = airport('KCCC', 45.0, 8.0);
+        const half = (name: string, lat: number, d: number) =>
+            airspace(name, BoundaryType.Restricted, [[lat + d, 8 - d], [lat + d, 8 + d], [lat - d, 8 + d], [lat - d, 8 - d]]);
+        const unit = await bootUnit({
+            facilities: [kaaa, kbbb, kccc], storage: savedFlightplan(0, [kaaa, kbbb, kccc]),
+            airspaces: [half('R-ONE', 46.7, 0.05), half('R-TWO', 46.4, 0.06), half('R-THREE', 45.5, 0.07)],
+        });
+        await settle(unit);
+        await unit.panel.selectPage('L', 'TRI 6');
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(unit.props.memory.triAirspaces.tri6!.areas.length).toBe(3); // The precondition: three areas, two pages
+
+        await unit.panel.selectPage('L', 'TRI 0');
+        await unit.panel.inner('L', -1);
+        const rows = Screen.read().rows('L');
+        expect(Screen.read().status().left).toBe('TRI+6');
+        expect(rows[0]).toMatch(/^R-/);
+        expect(rows[1]).toBe(' REST      ');
+        expect(rows.slice(2, 6)).toEqual(['           ', '           ', '           ', '           ']);
+        expect(unit.errors).toEqual([]);
+    });
+});

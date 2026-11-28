@@ -222,3 +222,90 @@ describe('TRI 4 page (#547)', () => {
         expect(kept!.routeKey).not.toContain('KBBB');
     });
 });
+
+// #525: turned back onto the page from the page after it, the unit shows the last page of the list. Four areas give a
+// first page of two and a short last page of two
+describe('TRI 4 page (#525)', () => {
+    const half = (name: string, d: number): BoundaryFacility =>
+        airspace(name, BoundaryType.Restricted, [[46.5 + d, 8 - d], [46.5 + d, 8 + d], [46.5 - d, 8 + d], [46.5 - d, 8 - d]]);
+    const AREAS = [half('R-ONE', 0.05), half('R-TWO', 0.06), half('R-THREE', 0.07), half('R-FOUR', 0.08)];
+
+    async function bootRoute(delayMs: number): Promise<HeadlessUnit> {
+        const unit = await bootUnit({
+            facilities: [airport('KAAA', 47.0, 8.0), airport('KBBB', 46.0, 8.0), airport('KCCC', 48.0, 8.0)],
+            airspaces: AREAS, airspaceSearchDelayMs: delayMs,
+        });
+        await settle(unit);
+        await unit.panel.selectPage('L', 'TRI 3');
+        await unit.panel.cursor('L');
+        await unit.panel.type('L', 'KAAA');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await unit.panel.type('L', 'KBBB');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await unit.panel.cursor('L');
+        return unit;
+    }
+
+    function expectLastPage(): void {
+        expect(Screen.read().status().left).toBe('TRI+4');
+        const rows = Screen.read().rows('L');
+        expect(rows[0]).toMatch(/^R-/);
+        expect(rows[1]).toBe(' REST      ');
+        expect(rows[2]).toMatch(/^R-/);
+        expect(rows[3]).toBe(' REST      ');
+        expect(rows.slice(4, 6)).toEqual(['           ', '           ']);
+        expect(rows.some(r => r.includes('ESA'))).toBe(false);
+    }
+
+    it('lands on the last page when turned back from TRI 5 after the search (#525)', async () => {
+        const unit = await bootRoute(0);
+        await unit.panel.selectPage('L', 'TRI 4');
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(Screen.read().rows('L')[0]).toBe('KAAA -KBBB '); // The precondition: page 1 of the kept list
+
+        await unit.panel.selectPage('L', 'TRI 5');
+        await unit.panel.inner('L', -1);
+        expectLastPage();
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('lands on the last page when turned back while the search still runs (#525)', async () => {
+        const unit = await bootRoute(SLOW_MS);
+        await unit.panel.selectPage('L', 'TRI 5'); // No result is kept for this route
+        await unit.panel.inner('L', -1);
+        expect(Screen.read().rows('L').slice(1, 3)).toEqual(['ESA -----ft', ' COMPUTING ']);
+
+        await vi.advanceTimersByTimeAsync(120000);
+        expectLastPage();
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('starts on page 1 when a kept route is entered after a turn back asked for the last page (#525)', async () => {
+        const unit = await bootRoute(SLOW_MS);
+        await unit.panel.selectPage('L', 'TRI 4');
+        await vi.advanceTimersByTimeAsync(120000); // The list of KAAA-KBBB is kept
+        await unit.panel.inner('L', -1); // The page shows its last page, CRSR works on page 1 only
+        expect(Screen.read().rows('L')[0]).toBe('KAAA -KBBB '); // The precondition: page 1
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 1);
+        await unit.panel.type('L', 'KCCC');
+        await unit.panel.ent();
+        await unit.panel.ent(); // KAAA-KCCC, the search runs
+        await unit.panel.cursor('L');
+        await unit.panel.selectPage('L', 'TRI 5');
+        await unit.panel.inner('L', -1); // Turned back during the search: the last page is requested
+        expect(Screen.read().rows('L').slice(1, 3)).toEqual(['ESA -----ft', ' COMPUTING ']); // The precondition
+
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 1);
+        await unit.panel.type('L', 'KBBB');
+        await unit.panel.ent();
+        await unit.panel.ent(); // The kept list of KAAA-KBBB
+        await unit.panel.cursor('L');
+        expect(Screen.read().rows('L')[0]).toBe('KAAA -KBBB ');
+        expect(Screen.read().rows('L')[1]).toMatch(/^ESA/);
+        expect(unit.errors).toEqual([]);
+    });
+});
