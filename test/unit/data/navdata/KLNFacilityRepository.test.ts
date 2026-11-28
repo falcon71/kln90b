@@ -47,6 +47,19 @@ describe('KLNFacilityRepository capacity', () => {
         expect(repo.get(ICAO.value('U', 'XX', '', 'W250'))).toBeUndefined();
     });
 
+    // 2-8, C-2: the limit is on the number of waypoints. A waypoint of the same name replaces the stored one and adds
+    // none, so it must work in a full database (#512)
+    it('replaces a waypoint of the same ICAO in a full database (2-8, C-2, #512)', () => {
+        for (let i = 0; i < 250; i++) {
+            repo.add(sup(`W${i}`, 47, 8));
+        }
+
+        expect(() => repo.add(sup('W0', 48, 9))).not.toThrow();
+
+        expect(repo.size()).toBe(250);
+        expect(repo.get(ICAO.value('U', 'XX', '', 'W0'))!.lat).toBe(48);
+    });
+
     // 5-22, 5-26: Reference and Center waypoints are stored as supplemental waypoints and count as user waypoints.
     // In the code they are temporary waypoints (region XY), and the limit counts every region.
     it('counts temporary waypoints toward the 250 (5-22, 5-26)', () => {

@@ -4,8 +4,8 @@ import {FlightplanEvents} from '../../../kln90b/data/flightplan/Flightplan';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
 import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
 import {Screen} from '../../harness/render/screen';
-import {fplIdents} from '../../harness/readers';
-import {savedFlightplan} from '../../harness/storage';
+import {fplIdents, userWaypoints} from '../../harness/readers';
+import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
 import {intersection} from '../../harness/navdata/builders';
 import {courseDeg, distanceNm, pointFrom} from '../../harness/flight/geo';
 import {approachWorld, arcStarWorld, arcWorld} from '../../harness/fixtures';
@@ -585,6 +585,38 @@ describe('FlightplanList, MOVE ? on a DME arc entry (6-17, #134)', () => {
         expect(entry.arcData!.entryFacility).toBe(entry.wpt); // the arc's geometry moved with its entry
         expect(unit.panel.focused('L').text).toBe('D205Jà');
         expect(showsMove()).toBe(false);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // 6-17, 2-8: the entry is a terminal waypoint of the procedure and is never stored in the user database, neither the
+    // loaded one nor the moved one (#512, #542)
+    it('keeps the moved entry out of the user waypoints, old and new (#512, #542)', async () => {
+        const {unit} = await moveQuestion();
+
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(fplIdents(unit)).toEqual(['D205J', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC']);
+        expect(userWaypoints(unit)).toEqual([]);
+    });
+
+    // 2-8, C-2: with 250 user waypoints stored, the arc still loads, without an error and without the entry among them
+    it('loads the arc with a full user database, without an error and without storing the entry (#512, #542)', async () => {
+        const w = arcWorld();
+        const full = Array.from({length: 250}, (_, i) => ({kind: 'sup' as const, ident: `U${i}`, lat: 10 + i * 0.01, lon: 20}));
+        const unit = await bootUnit({
+            facilities: w.facilities, position: w.at(225, 10),
+            storage: {...savedFlightplan(0, [w.kprc]), ...savedUserWaypoints(full)},
+            panelXml: panelXml(APR_ARM_SWITCH),
+        });
+        await settle(unit);
+        expect(userWaypoints(unit)).toHaveLength(250); // Precondition: the database is full
+
+        await unit.panel.loadProcedure('APT 8');
+
+        expect(fplIdents(unit)[0]).toBe('D225J');
+        expect(userWaypoints(unit)).toHaveLength(250);
+        expect(userWaypoints(unit).map(f => f.icaoStruct.ident)).not.toContain('D225J');
         expect(unit.errors).toEqual([]);
     });
 
