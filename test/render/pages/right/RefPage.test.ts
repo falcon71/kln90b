@@ -4,11 +4,12 @@ import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {airport, intersection, vor} from '../../../harness/navdata/builders';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
-import {courseDeg, distanceNm} from '../../../harness/flight/geo';
+import {courseDeg, distanceNm, pointFrom} from '../../../harness/flight/geo';
 import {collectStatusMessages} from '../../../harness/statusLine';
 import {fplIdents, userWaypoints} from '../../../harness/readers';
 import {approach, Leg, star, withProcedures} from '../../../harness/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
+import {arcStarWorld} from '../../../harness/fixtures';
 import {KLNLegType} from '../../../../kln90b/data/flightplan/Flightplan';
 
 // The world of the REF tests: a leg KAAA to KBBB due north along 10 E, a VOR TXK 0.3 degree east of the middle of the
@@ -557,6 +558,30 @@ describe('REF page, the legs into a STAR waypoint of FPL 0 (characterization)', 
         expect(fplIdents(unit, 0)).toEqual(['KAAA', 'SAAAA', 'SBBBB', 'KDDD']); // Precondition
         return unit;
     }
+});
+
+describe('REF page, the legs of a STAR DME arc in FPL 0 (#511)', () => {
+    // The arc entry and its end fix stay together (the maintainer's ruling of 2026-11-28), so the reference waypoint
+    // never goes between them, as it never goes between two approach waypoints (#377). TXR lies inside the arc beside the
+    // chord from the entry D225J to the end fix ARCEN; the next leg its perpendicular meets is FAFAA to KPRC
+    it('puts no reference waypoint between the arc entry and its end fix (#511)', async () => {
+        const w = arcStarWorld();
+        const txr = vor('TXR', pointFrom(w.abc, 202.5, 8.5).lat, pointFrom(w.abc, 202.5, 8.5).lon);
+        const unit = await bootUnit({
+            facilities: [...w.facilities, txr], position: w.at(225, 10), storage: savedFlightplan(0, [w.kprc]),
+        });
+        await settle(unit);
+        await unit.panel.loadProcedure('APT 7');
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.selectPage('R', 'REF');
+        expect(fplIdents(unit, 0)).toEqual(['D225J', 'ARCEN', 'FAFAA', 'KPRC']); // Precondition
+
+        await enterReference(unit, 'TXR');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(fplIdents(unit, 0)).toEqual(['D225J', 'ARCEN', 'FAFAA', 'TXRA', 'KPRC']);
+    });
 });
 
 describe('REF page (characterization)', () => {

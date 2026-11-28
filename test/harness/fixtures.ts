@@ -178,6 +178,35 @@ export function variationNear(place: LatLon, degrees: number): (lat: number, lon
 }
 
 /**
+ * The DME arc of arcWorld in a STAR instead of an approach (#509, #511): KPRC carries the STAR ARCS1 with the transition
+ * ARCBG (ARCBG, the left arc of 10 NM around ABC to ARCEN, then FAFAA) and no approach. Store [kprc] in FPL 0 and load the
+ * STAR with unit.panel.loadProcedure('APT 7'). Fresh objects on every call.
+ */
+export function arcStarWorld() {
+    const abc = vor('ABC', 47.3, 8.3);
+    const at = (bearing: number, nm: number) => pointFrom(abc, bearing, nm);
+    const arcbg = intersection('ARCBG', at(270, 10).lat, at(270, 10).lon);
+    const arcen = intersection('ARCEN', at(180, 10).lat, at(180, 10).lon);
+    const fafaa = intersection('FAFAA', 47.1, 8.7);
+    const kprc = withProcedures(airport('KPRC', 47.0, 8.0), {
+        arrivals: [star('ARCS1', {
+            transitions: [{
+                name: 'ARCBG', legs: [
+                    Leg.IF(arcbg),
+                    Leg.AF(arcen, abc, {radiusNm: 10, fromRadial: 270, toRadial: 180, turn: LegTurnDirection.Left}),
+                    Leg.TF(fafaa),
+                ],
+            }],
+        })],
+    });
+    return {
+        abc, at, arcbg, arcen, fafaa, kprc,
+        /** Every facility the world needs, for bootUnit({facilities}) */
+        facilities: [kprc, abc, arcbg, arcen, fafaa],
+    };
+}
+
+/**
  * A DME arc world: the VOR ABC (47.3 N, 8.3 E, its own variation 0) with a left arc of 10 NM around it from the 270
  * to the 180 radial through the south-west, from ARCBG to ARCEN, then FAFAA (47.1, 8.7) and the MAP MAPAA (47.0, 8.7),
  * in an RNAV approach to runway 27 of KPRC (47.0, 8.0) with the transition ARCBG. `at(bearing, nm)` is the point nm NM

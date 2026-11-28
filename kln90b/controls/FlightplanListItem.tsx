@@ -29,6 +29,7 @@ export interface FlightplanListItemProps extends PageProps {
     onBeforeDelete: (idx: number) => StatusLineMessage | null,
     //#380: true when the addition that is about to open asks first to make room; `retry` repeats it on the rebuilt row
     askRoom: (idx: number, retry: () => void) => boolean,
+    arcEnd: boolean, //#511: the end fix of a DME arc, nothing is added in front of it
     parent: SixLineHalfPage,
     cursorController: CursorController,
 }
@@ -147,8 +148,7 @@ export class FlightplanListItem implements Field, ListItem {
 
     innerLeft(): boolean {
         this.isMoving = false; //the inner knob withdraws the MOVE ? question; the approach waypoint then refuses the add
-        if (this.type === KLNLegType.APP) {
-            this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "INVALID ADD");
+        if (this.refusesAdd()) {
             return true;
         }
 
@@ -168,8 +168,7 @@ export class FlightplanListItem implements Field, ListItem {
 
     innerRight(): boolean {
         this.isMoving = false;
-        if (this.type === KLNLegType.APP) {
-            this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "INVALID ADD");
+        if (this.refusesAdd()) {
             return true;
         }
 
@@ -208,9 +207,9 @@ export class FlightplanListItem implements Field, ListItem {
             this.isEntered = false;
             return EnterResult.Handled_Keep_Focus;
         } else {
-            if (this.type === KLNLegType.APP) {
-                //6-7, C-1: Approach waypoints can't be added. ENT would open an entry in front of this one, like the knobs do
-                this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "INVALID ADD");
+            //6-7, C-1: Approach waypoints can't be added. ENT would open an entry in front of this one, like the knobs do.
+            //In front of the end fix of an arc only an ENT that takes the waypoint of the right page adds one (#504)
+            if (this.refusesAdd(this.waypointEditor.offersRightPageWaypoint())) {
                 return EnterResult.Handled_Keep_Focus;
             }
             //#380: only an ENT that takes the waypoint of the right page adds one (3-15)
@@ -407,13 +406,14 @@ export class FlightplanListItem implements Field, ListItem {
             }
             return handled;
         }
+        //6-17: on the first waypoint of a DME arc in FPL 0, CLR asks MOVE ? and a second CLR withdraws it (4-5). Any arc
+        //entry asks it, of an approach or of a SID or STAR, as Super NAV 5 does (#509)
+        if (this.props.fplIdx === 0 && this.props.leg?.arcData !== undefined) {
+            this.isMoving = !this.isMoving;
+            this.isEntered = this.isMoving;
+            return true;
+        }
         if (this.type === KLNLegType.APP) {
-            //6-17: on the first waypoint of a DME arc in FPL 0, CLR asks MOVE ? and a second CLR withdraws it (4-5)
-            if (this.props.fplIdx === 0 && this.props.leg?.arcData !== undefined) {
-                this.isMoving = !this.isMoving;
-                this.isEntered = this.isMoving;
-                return true;
-            }
             this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "INVALID DEL");
             return true;
         }
@@ -432,6 +432,21 @@ export class FlightplanListItem implements Field, ListItem {
 
         this.isDeleting = true;
         this.isEntered = true;
+        return true;
+    }
+
+    /**
+     * 6-7, C-1: nothing is added in front of an approach waypoint, nor in front of the end fix of a DME arc, which stays
+     * with its entry (the maintainer's ruling of 2026-11-28, #511). Refused before the question for room (#380)
+     * @param adds false when the key adds nothing anyway (an ENT with no waypoint to take, #504): the end fix then lets
+     * it have no effect, while an approach waypoint refuses it as before
+     * @return true when the addition was refused with INVALID ADD
+     */
+    private refusesAdd(adds: boolean = true): boolean {
+        if (this.type !== KLNLegType.APP && !(this.props.arcEnd && adds)) {
+            return false;
+        }
+        this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "INVALID ADD");
         return true;
     }
 
@@ -473,7 +488,7 @@ export class FlightplanListItem implements Field, ListItem {
         if (this.waypointEditor.refusesKey(key)) {
             return false; //#374 a blank for the first cell: refused before a row is inserted or an edit is opened
         }
-        if (!this.isEntered && this.type !== KLNLegType.APP && this.askRoom(() => this.retryKeyboard(key))) {
+        if (!this.isEntered && this.type !== KLNLegType.APP && !this.props.arcEnd && this.askRoom(() => this.retryKeyboard(key))) {
             //#380: handled, so KeyboardService moves this page's cursor on under the question. That is harmless: ENT
             //puts the cursor back on the row the insert goes in front of, CLR turns it off
             return true;
@@ -481,8 +496,7 @@ export class FlightplanListItem implements Field, ListItem {
         this.leaveRefEntry(); //#291
         if (!this.isEntered) {
             //We need the normal logic to check if we can actually enter
-            if (this.type === KLNLegType.APP) {
-                this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "INVALID ADD");
+            if (this.refusesAdd()) {
                 return true;
             }
 
