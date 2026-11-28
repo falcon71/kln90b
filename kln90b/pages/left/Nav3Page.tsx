@@ -114,11 +114,12 @@ export class Nav3Page extends SixLineHalfPage {
 
     private calculateESA(): Feet | null {
         const activeWpt = this.props.memory.navPage.activeWaypoint.getActiveWpt();
-        if (activeWpt === null) {
+        const gps = this.props.sensors.in.gps;
+        if (activeWpt === null || !gps.isValid()) { //3-33: the ESA starts at the present position, #502
             return null;
         }
 
-        const esa = this.props.msa.getMSAFromTo(this.props.sensors.in.gps.coords, activeWpt);
+        const esa = this.props.msa.getMSAFromTo(gps.coords, activeWpt);
         const activeIdx = this.props.memory.navPage.activeWaypoint.getActiveFplIdx();
         if (activeIdx === -1 || esa === null || this.props.modeController.isObsModeActive()) {
             return esa;
