@@ -2,7 +2,7 @@ import {FSComponent, VNode} from '@microsoft/msfs-sdk';
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
-import {AirspaceListPage} from "./AirspaceListPage";
+import {AirspaceListPage, routeKey} from "./AirspaceListPage";
 import {SelectField} from "../../controls/selects/SelectField";
 
 
@@ -24,6 +24,8 @@ export class Tri6Page extends AirspaceListPage {
     readonly children: UIElementChildren<Tri6PageTypes>;
 
     readonly name: string = "TRI 6";
+
+    protected readonly resultSlot = 'tri6';
 
     constructor(props: PageProps) {
         super(props);
@@ -62,7 +64,8 @@ export class Tri6Page extends AirspaceListPage {
         } else {
             const route = fplLegs.map(l => l.wpt);
             //The user scrolled faster than we could load the airspaces
-            this.startSearch(this.props.msa.getMSAForRoute(route), route);
+            //The plan number and every waypoint are the route, so an edited plan is searched again (#547)
+            this.showOrSearch(routeKey(route, `${fpl}|`), this.props.msa.getMSAForRoute(route), route);
         }
     }
 

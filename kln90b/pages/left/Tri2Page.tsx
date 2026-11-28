@@ -3,7 +3,7 @@ import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {WaypointEditor} from "../../controls/editors/WaypointEditor";
-import {AirspaceListPage} from "./AirspaceListPage";
+import {AirspaceListPage, routeKey} from "./AirspaceListPage";
 
 
 type Tri2PageTypes = {
@@ -24,6 +24,8 @@ export class Tri2Page extends AirspaceListPage {
     readonly children: UIElementChildren<Tri2PageTypes>;
 
     readonly name: string = "TRI 2";
+
+    protected readonly resultSlot = 'tri2';
 
     constructor(props: PageProps) {
         super(props);
@@ -65,7 +67,8 @@ export class Tri2Page extends AirspaceListPage {
         } else {
             const esa = this.props.msa.getMSAFromTo(this.props.sensors.in.gps.coords, wpt);
             //A copy: the search reads the route again after its awaits, and gps.coords moves on in place (#402)
-            this.startSearch(esa, [new GeoPoint(0, 0).set(this.props.sensors.in.gps.coords), wpt]);
+            //The route is the waypoint: the position of the search is part of the result, so the list stays as the aircraft flies on
+            this.showOrSearch(routeKey([wpt]), esa, [new GeoPoint(0, 0).set(this.props.sensors.in.gps.coords), wpt]);
         }
     }
 

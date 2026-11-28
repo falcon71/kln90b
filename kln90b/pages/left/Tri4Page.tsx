@@ -3,7 +3,7 @@ import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {WaypointEditor} from "../../controls/editors/WaypointEditor";
-import {AirspaceListPage} from "./AirspaceListPage";
+import {AirspaceListPage, routeKey} from "./AirspaceListPage";
 
 
 type Tri4PageTypes = {
@@ -25,6 +25,8 @@ export class Tri4Page extends AirspaceListPage {
     readonly children: UIElementChildren<Tri4PageTypes>;
 
     readonly name: string = "TRI 4";
+
+    protected readonly resultSlot = 'tri4';
 
     constructor(props: PageProps) {
         super(props);
@@ -82,7 +84,7 @@ export class Tri4Page extends AirspaceListPage {
         if (from === null || to === null) {
             this.clearList();
         } else {
-            this.startSearch(this.props.msa.getMSAFromTo(from, to), [from, to]);
+            this.showOrSearch(routeKey([from, to]), this.props.msa.getMSAFromTo(from, to), [from, to]);
         }
     }
 

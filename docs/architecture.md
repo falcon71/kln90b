@@ -1323,7 +1323,13 @@ browsed afterwards. A flagged navigation (null time) posts nothing and does not 
   airspace row) searches at radius 0 and keeps only the airspaces that contain the point (`BoundaryUtils.isInside`),
   because the SDK seems to only check the bounding box ("CANADA RVSM"). `getAirspaces` (TRI 2, 4 and 6, CTR 1) returns
   the airspaces whose box meets the search circle and leaves the geometry to the caller; TRI 2, 4 and 6 list an area
-  once by its `airspaceAreaKey`, even when two leg searches hand out different copies of it. `getNearestLowHighVor` gives
+  once by its `airspaceAreaKey`, even when two leg searches hand out different copies of it. The three pages share the
+  base `AirspaceListPage` (`pages/left/`). It shows the ESA as dashes with COMPUTING while the search runs (#547) and
+  lists the areas (`{name, type}`) once it is done. Only the page's latest search draws its result and keeps it; a new
+  waypoint, a clear or another plan number outdates a running one (#524). Each page keeps its last result in
+  `VolatileMemory.triAirspaces` together with a `routeKey` (the waypoints' ICAO and coordinates; TRI 6 adds the plan
+  number and every leg, TRI 2 only its waypoint). Entering the page with the same route shows the kept result at once
+  without a search, and any other route searches again. The kept results are forgotten at every power-on. `getNearestLowHighVor` gives
   NAV 2 its low or high altitude VOR within 200 NM through a `NearestVorSearch` (`data/navdata/NearestVorSearch.ts`);
   NAV 2 calls it when it opens and every 10 s while it is shown, never while another page is (#204). OTH 2 looks up
   the Center of the present position through `getAirspacesAt` when it opens and every 10 s while it is shown, one

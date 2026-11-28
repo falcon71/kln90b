@@ -90,3 +90,104 @@ describe('TRI 4 page (#524)', () => {
         expect(Screen.read().rows('L').slice(0, 6)).toEqual(['KAAA -KCCC ', 'ESA 11400ft', '           ', '           ', '           ', '           ']);
     });
 });
+
+// #547: the delayed search keeps the list empty for a while. Panel actions advance the clock by whole seconds, so the
+// delay is several seconds
+const SLOW_MS = 8000;
+const COMPUTING_ROWS = ['ESA -----ft', ' COMPUTING ', '           ', '           ', '           '];
+
+/** Boots with KAAA, KBBB and KCCC, enters KAAA-KBBB on TRI 3 and returns before TRI 4 is selected */
+async function slowTri3(): Promise<HeadlessUnit> {
+    const unit = await bootUnit({
+        facilities: [airport('KAAA', 47.0, 8.0), airport('KBBB', 46.0, 8.0), airport('KCCC', 48.0, 8.0)],
+        airspaceSearchDelayMs: SLOW_MS,
+    });
+    await settle(unit);
+    await unit.panel.selectPage('L', 'TRI 3');
+    await unit.panel.cursor('L');
+    await unit.panel.type('L', 'KAAA');
+    await unit.panel.ent();
+    await unit.panel.ent();
+    await unit.panel.type('L', 'KBBB');
+    await unit.panel.ent();
+    await unit.panel.ent();
+    await unit.panel.cursor('L');
+    return unit;
+}
+
+describe('TRI 4 page (#547)', () => {
+    it('shows COMPUTING and a dashed ESA while the search runs (#547)', async () => {
+        const unit = await slowTri3();
+        await unit.panel.selectPage('L', 'TRI 4');
+        expect(Screen.read().rows('L').slice(1, 6)).toEqual(COMPUTING_ROWS);
+
+        await vi.advanceTimersByTimeAsync(60000);
+        const rows = Screen.read().rows('L');
+        expect(rows[1]).toMatch(/^ESA [ 0-9]{4}[0-9]ft$/);
+        expect(rows.filter(r => r.includes('COMPUTING'))).toEqual([]);
+    });
+
+    // The route is both waypoints: a new from waypoint with the same to waypoint is another route
+    it('searches again when only the from waypoint changed (#547)', async () => {
+        const unit = await slowTri3();
+        await unit.panel.selectPage('L', 'TRI 4');
+        await vi.advanceTimersByTimeAsync(60000);
+        expect(Screen.read().rows('L')[1]).toMatch(/^ESA [ 0-9]{4}[0-9]ft$/); // The precondition: a list is kept
+
+        await unit.panel.cursor('L');
+        await unit.panel.type('L', 'KCCC');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        expect(Screen.read().rows('L').slice(0, 3)).toEqual(['KCCC -KBBB ', 'ESA -----ft', ' COMPUTING ']);
+    });
+
+    it('shows the kept list at once when turned away and back with the same route (#547)', async () => {
+        const unit = await slowTri3();
+        await unit.panel.selectPage('L', 'TRI 4');
+        await vi.advanceTimersByTimeAsync(60000);
+        const list = Screen.read().rows('L');
+        expect(list[1]).toMatch(/^ESA [ 0-9]{4}[0-9]ft$/); // The precondition: the search is done
+
+        await unit.panel.selectPage('L', 'TRI 5');
+        await unit.panel.selectPage('L', 'TRI 4');
+        const seen: string[][] = [Screen.read().rows('L')];
+        for (let t = 0; t < 20000; t += 500) {
+            await vi.advanceTimersByTimeAsync(500);
+            seen.push(Screen.read().rows('L'));
+        }
+        expect(seen.filter(rows => rows.some(r => r.includes('COMPUTING')))).toEqual([]);
+        expect(seen[0]).toEqual(list);
+    });
+
+    // A user waypoint can be edited under the same identifier, so the coordinates are part of the route
+    it('searches again when a waypoint of the route moved under the same identifier (#547)', async () => {
+        const unit = await slowTri3();
+        await unit.panel.selectPage('L', 'TRI 4');
+        await vi.advanceTimersByTimeAsync(60000);
+        expect(Screen.read().rows('L')[1]).toMatch(/^ESA [ 0-9]{4}[0-9]ft$/); // The precondition: a list is kept
+
+        await unit.panel.selectPage('L', 'TRI 5');
+        const to = unit.props.memory.triPage.tri3To!;
+        unit.props.memory.triPage.tri3To = {...to, lat: to.lat + 0.5};
+        await unit.panel.selectPage('L', 'TRI 4');
+        expect(Screen.read().rows('L').slice(1, 3)).toEqual(['ESA -----ft', ' COMPUTING ']);
+    });
+
+    // The fake finishes searches in the order they started, so the stale search always lands first and this test holds
+    // only the end state. The token guard on the kept result is held by the TRI 2 test that clears the waypoint
+    it('keeps the route of the latest search after two searches (#547)', async () => {
+        const unit = await slowTri3();
+        await unit.panel.selectPage('L', 'TRI 4'); // The search of KAAA-KBBB starts
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 1);
+        await unit.panel.type('L', 'KCCC');
+        await unit.panel.ent();
+        await unit.panel.ent(); // KAAA-KCCC while the first search runs
+        await vi.advanceTimersByTimeAsync(120000);
+
+        const kept = unit.props.memory.triAirspaces.tri4;
+        expect(kept).not.toBeNull();
+        expect(kept!.routeKey).toContain('KCCC');
+        expect(kept!.routeKey).not.toContain('KBBB');
+    });
+});

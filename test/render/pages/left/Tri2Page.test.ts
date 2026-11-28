@@ -100,3 +100,55 @@ describe('TRI 2 page (#524)', () => {
         expect(Screen.read().rows('L').slice(1, 6).join('|')).not.toContain('R-ONE');
     });
 });
+
+// #547: the delay is several seconds, because panel actions advance the clock by whole seconds
+describe('TRI 2 page (#547)', () => {
+    it('shows COMPUTING and a dashed ESA while the search runs (#547)', async () => {
+        const unit = await tri2After1([areaAtPosition('R-ONE')], 8000, 0);
+        expect(Screen.read().rows('L').slice(0, 6)).toEqual(['P.POS-KBBB ', 'ESA -----ft', ' COMPUTING ', '           ', '           ', '           ']);
+
+        await vi.advanceTimersByTimeAsync(60000);
+        const rows = Screen.read().rows('L');
+        expect(rows[1]).toMatch(/^ESA [ 0-9]{4}[0-9]ft$/);
+        expect(rows.filter(r => r.includes('COMPUTING'))).toEqual([]);
+        expect(rows[2]).toBe('R-ONE      ');
+    });
+
+    // The kept list belongs to KBBB; another waypoint is another route
+    it('searches again when another waypoint is entered (#547)', async () => {
+        const unit = await tri2After1([areaAtPosition('R-ONE')], 8000, 60000);
+        expect(Screen.read().rows('L')[2]).toBe('R-ONE      '); // The precondition: the list of KBBB is kept
+
+        await unit.panel.cursor('L');
+        await unit.panel.clr();
+        await unit.panel.type('L', 'KAAA');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        expect(Screen.read().rows('L').slice(0, 3)).toEqual(['P.POS-KAAA ', 'ESA -----ft', ' COMPUTING ']);
+    });
+
+    it('keeps no result of a search that the cleared waypoint outdated (#547)', async () => {
+        const unit = await tri2After1([areaAtPosition('R-ONE')], 8000, 0);
+        await unit.panel.cursor('L');
+        await unit.panel.clr();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(60000);
+        expect(unit.props.memory.triAirspaces.tri2).toBeNull();
+    });
+
+    it('shows the kept list at once when turned away and back (#547)', async () => {
+        const unit = await tri2After1([areaAtPosition('R-ONE')], 8000, 60000);
+        const list = Screen.read().rows('L');
+        expect(list[2]).toBe('R-ONE      '); // The precondition: the search is done
+
+        await unit.panel.selectPage('L', 'TRI 3');
+        await unit.panel.selectPage('L', 'TRI 2');
+        const seen: string[][] = [Screen.read().rows('L')];
+        for (let t = 0; t < 20000; t += 500) {
+            await vi.advanceTimersByTimeAsync(500);
+            seen.push(Screen.read().rows('L'));
+        }
+        expect(seen.filter(rows => rows.some(r => r.includes('COMPUTING')))).toEqual([]);
+        expect(seen[0]).toEqual(list);
+    });
+});
