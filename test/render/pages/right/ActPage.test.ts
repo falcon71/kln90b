@@ -214,6 +214,29 @@ describe('ACT page, the first row (4-10)', () => {
         expect(Screen.read().rows('R')[0]).toBe('› 2 CF12  T');
     });
 
+    // 4-10: the ACT page shows the waypoint the unit navigates to and edits nothing. The KLN 89 trainer, 2026-11-28: on
+    // the ACT page of an intersection the cursor never lands on REF. Here IntPage.redraw leaves REF editable on every
+    // page it draws (#546). Passing sibling: 'shows I for a named terminal waypoint', same setup
+    it.fails('takes no cursor on REF of an intersection on the ACT page (the KLN 89 trainer, 2026-11-28, #546)', async () => {
+        const {kaaa} = dtWorld();
+        const base = intersection('TERMA', 47.5, 10.0);
+        const terma = {...base, icaoStruct: ICAO.value('W', base.region, 'KAAA', 'TERMA')} as typeof base;
+        const unit = await bootOnAct([kaaa, terma], [kaaa, terma]);
+
+        await unit.panel.cursor('R');
+        // focused() throws when no field has the cursor, which is the fixed state too: count that as no row
+        const rows: (number | null)[] = [];
+        for (let i = 0; i < 8; i++) {
+            try {
+                rows.push(unit.panel.focused('R').row);
+            } catch {
+                rows.push(null);
+            }
+            await unit.panel.outer('R', 1);
+        }
+        expect(rows).not.toContain(1);
+    });
+
     // 4-10: the number is the waypoint's position in the active flight plan; a Direct To waypoint outside FPL 0 has none.
     // A photo of a real unit (reference-photos-index.md, 2M2-appch-select.webp: ACT 8 during a Direct To) shows the arrow
     // and the ident with no number between them
