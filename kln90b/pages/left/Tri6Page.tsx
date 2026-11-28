@@ -13,6 +13,7 @@ type Tri6PageTypes = {
     line2: TextDisplay,
     line3: TextDisplay,
     line4: TextDisplay,
+    line5: TextDisplay,
 }
 
 /**
@@ -38,6 +39,7 @@ export class Tri6Page extends AirspaceListPage {
             line2: new TextDisplay(""),
             line3: new TextDisplay(""),
             line4: new TextDisplay(""),
+            line5: new TextDisplay(""),
         });
 
         this.cursorController = new CursorController(this.children);
@@ -47,12 +49,13 @@ export class Tri6Page extends AirspaceListPage {
 
     public render(): VNode {
         return (<pre>
-            FP{this.children.get("fpl").render()}<br/>
+            <span ref={this.headerRef}>FP{this.children.get("fpl").render()}<br/></span>
             {this.children.get("line0").render()}<br/>
             {this.children.get("line1").render()}<br/>
             {this.children.get("line2").render()}<br/>
             {this.children.get("line3").render()}<br/>
             {this.children.get("line4").render()}
+            <span ref={this.line5Ref} class="d-none"><br/>{this.children.get("line5").render()}</span>
             </pre>);
     }
 

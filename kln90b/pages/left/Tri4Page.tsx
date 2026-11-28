@@ -14,6 +14,7 @@ type Tri4PageTypes = {
     line2: TextDisplay,
     line3: TextDisplay,
     line4: TextDisplay,
+    line5: TextDisplay,
 }
 
 /**
@@ -49,6 +50,7 @@ export class Tri4Page extends AirspaceListPage {
             line2: new TextDisplay(""),
             line3: new TextDisplay(""),
             line4: new TextDisplay(""),
+            line5: new TextDisplay(""),
         });
 
         this.cursorController = new CursorController(this.children);
@@ -58,12 +60,13 @@ export class Tri4Page extends AirspaceListPage {
 
     public render(): VNode {
         return (<pre>
-            {this.children.get("from").render()}-{this.children.get("to").render()}<br/>
+            <span ref={this.headerRef}>{this.children.get("from").render()}-{this.children.get("to").render()}<br/></span>
             {this.children.get("line0").render()}<br/>
             {this.children.get("line1").render()}<br/>
             {this.children.get("line2").render()}<br/>
             {this.children.get("line3").render()}<br/>
             {this.children.get("line4").render()}
+            <span ref={this.line5Ref} class="d-none"><br/>{this.children.get("line5").render()}</span>
             </pre>);
     }
 

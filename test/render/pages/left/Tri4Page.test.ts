@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
-import {BoundaryType} from '@microsoft/msfs-sdk';
+import {BoundaryFacility, BoundaryType} from '@microsoft/msfs-sdk';
 import {airspace} from '../../../harness/navdata/airspaces';
 import {airport} from '../../../harness/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
@@ -88,6 +88,37 @@ describe('TRI 4 page (#524)', () => {
         expect(seen.filter(row => row.includes('R-ONE'))).toEqual([]);
         // The search of KCCC did land: its ESA is there and no area
         expect(Screen.read().rows('L').slice(0, 6)).toEqual(['KAAA -KCCC ', 'ESA 11400ft', '           ', '           ', '           ', '           ']);
+    });
+});
+
+describe('TRI 4 page (#526)', () => {
+    it('does not turn the cursor on with CRSR on page 2 (trainer 2026-11-28)', async () => {
+        const half = (name: string, d: number): BoundaryFacility =>
+            airspace(name, BoundaryType.Restricted, [[46.5 + d, 8 - d], [46.5 + d, 8 + d], [46.5 - d, 8 + d], [46.5 - d, 8 - d]]);
+        const unit = await bootUnit({
+            facilities: [airport('KAAA', 47.0, 8.0), airport('KBBB', 46.0, 8.0)],
+            airspaces: [half('R-ONE', 0.05), half('R-TWO', 0.06), half('R-THREE', 0.07)],
+        });
+        await settle(unit);
+        await unit.panel.selectPage('L', 'TRI 3');
+        await unit.panel.cursor('L');
+        await unit.panel.type('L', 'KAAA');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await unit.panel.type('L', 'KBBB');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await unit.panel.cursor('L');
+        await unit.panel.selectPage('L', 'TRI 4');
+        await vi.advanceTimersByTimeAsync(2000);
+        await unit.panel.inner('L', 1);
+        expect(Screen.read().status().left).toBe('TRI+4');
+        expect(Screen.read().rows('L')[0]).toMatch(/^R-/); // The precondition: page 2
+
+        await unit.panel.cursor('L');
+        expect(Screen.read().status().left).toBe('TRI+4');
+        expect(Screen.read().rows('L')[0]).toMatch(/^R-/);
+        expect(unit.errors).toEqual([]);
     });
 });
 

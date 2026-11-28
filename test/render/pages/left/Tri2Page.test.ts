@@ -67,10 +67,13 @@ describe('TRI 2 page (5-4)', () => {
         expect(rows.slice(2)).toEqual(['           ', '           ', '           ', '           ']);
     });
 
-    // 5-4, step 11: when the areas do not fit on one page there are several TRI 2 pages, shown as TRI+2. Three areas
-    // take six rows besides the ESA line, one more than the five rows of a page
-    it('spreads three areas over two pages named TRI+2, turned with the inner knob (5-4)', async () => {
-        const unit = await tri2After1([areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 2.6), areaAtPosition('R-THREE', 2.7)]);
+    // 5-4, step 11: when the areas do not fit on one page there are several TRI 2 pages, shown as TRI+2. The first page
+    // holds the header, the ESA and two areas; the later pages hold whole areas over all six rows (#526)
+    it('shows the ESA and two areas on page 1 and three areas over all six rows on page 2 (5-4, trainer 2026-11-28, #526)', async () => {
+        const unit = await tri2After1([
+            areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 2.6), areaAtPosition('R-THREE', 2.7),
+            areaAtPosition('R-FOUR', 2.8), areaAtPosition('R-FIVE', 2.9),
+        ]);
         const first = Screen.read();
         expect(first.status().left).toBe('TRI+2');
         const firstRows = first.rows('L');
@@ -80,12 +83,66 @@ describe('TRI 2 page (5-4)', () => {
         expect(second.status().left).toBe('TRI+2');
         const secondRows = second.rows('L');
 
-        expect(firstRows[1]).toMatch(/^ESA /);
-        // Name rows, then type rows; the order of areas at the same distance is not the subject
-        const names = [firstRows[2], firstRows[4], secondRows[1]].map(r => r.trim()).sort();
+        expect(firstRows[0]).toBe('P.POS-KBBB ');
+        expect(firstRows[1]).toMatch(/^ESA [ 0-9]{4}[0-9]ft$/);
+        expect(firstRows[3]).toBe(' REST      ');
+        expect(firstRows[5]).toBe(' REST      ');
+        expect([1, 3, 5].map(i => secondRows[i])).toEqual([' REST      ', ' REST      ', ' REST      ']);
+        expect(secondRows.some(r => r.includes('ESA') || r.includes('P.POS'))).toBe(false);
+        // Name rows; the order of areas at the same distance is not the subject
+        const names = [firstRows[2], firstRows[4], secondRows[0], secondRows[2], secondRows[4]].map(r => r.trim()).sort();
+        expect(names).toEqual(['R-FIVE', 'R-FOUR', 'R-ONE', 'R-THREE', 'R-TWO']);
+    });
+
+    it('shows page 1 again with its header and ESA after page 2 and back (#526)', async () => {
+        const unit = await tri2After1([
+            areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 2.6), areaAtPosition('R-THREE', 2.7),
+            areaAtPosition('R-FOUR', 2.8), areaAtPosition('R-FIVE', 2.9),
+        ]);
+        const first = Screen.read().rows('L');
+        await unit.panel.inner('L', 1);
+        await unit.panel.inner('L', -1);
+        const back = Screen.read();
+        expect(back.rows('L')).toEqual(first);
+        expect(back.rows('L')[0]).toBe('P.POS-KBBB ');
+        // The reader shows six rows at most, so a shown sixth line would not move a row: hold the class itself
+        const spans = document.querySelectorAll('.left-page pre > span');
+        expect(spans[0].classList.contains('d-none')).toBe(false);
+        expect(spans[spans.length - 1].classList.contains('d-none')).toBe(true);
+    });
+
+    it('leaves the rows after the last area blank on a short last page (trainer 2026-11-28, #526)', async () => {
+        const unit = await tri2After1([areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 2.6), areaAtPosition('R-THREE', 2.7)]);
+        const firstRows = Screen.read().rows('L');
+        await unit.panel.inner('L', 1);
+        const secondRows = Screen.read().rows('L');
+
+        expect(secondRows[1]).toBe(' REST      ');
+        expect(secondRows.slice(2, 6)).toEqual(['           ', '           ', '           ', '           ']);
+        const names = [firstRows[2], firstRows[4], secondRows[0]].map(r => r.trim()).sort();
         expect(names).toEqual(['R-ONE', 'R-THREE', 'R-TWO']);
-        expect([firstRows[3], firstRows[5], secondRows[2]]).toEqual([' REST      ', ' REST      ', ' REST      ']);
-        expect(secondRows.slice(3)).toEqual(['           ', '           ', '           ']);
+    });
+
+    it("keeps every area's name and type on one page (#526)", async () => {
+        const unit = await tri2After1([
+            areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 2.6), areaAtPosition('R-THREE', 2.7),
+            areaAtPosition('R-FOUR', 2.8), areaAtPosition('R-FIVE', 2.9), areaAtPosition('R-SIX', 3.0),
+        ]);
+        const pages: string[][] = [Screen.read().rows('L').slice(2, 6)];
+        await unit.panel.inner('L', 1);
+        pages.push(Screen.read().rows('L').slice(0, 6));
+        await unit.panel.inner('L', 1);
+        pages.push(Screen.read().rows('L').slice(0, 6));
+        for (const rows of pages) {
+            for (let i = 0; i < rows.length; i += 2) {
+                if (rows[i].trim() === '') {
+                    expect(rows[i + 1].trim()).toBe(''); // Past the last area
+                    continue;
+                }
+                expect(rows[i].trim()).toMatch(/^R-/);
+                expect(rows[i + 1]).toBe(' REST      ');
+            }
+        }
     });
 });
 

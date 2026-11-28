@@ -1,4 +1,4 @@
-import {BoundaryType, Facility, ICAO, LatLonInterface} from '@microsoft/msfs-sdk';
+import {BoundaryType, Facility, FSComponent, ICAO, LatLonInterface, NodeReference} from '@microsoft/msfs-sdk';
 import {SixLineHalfPage} from "../FiveSegmentPage";
 import {airspacesAlongRoute} from "../../services/AirspacesAlongRoute";
 import {formatAirspaceTypeName} from "../../data/navdata/AirspaceAlert";
@@ -28,31 +28,55 @@ export function routeKey(points: Facility[], prefix = ''): string {
 }
 
 /**
- * The common base of the TRI pages that list the airspaces along a route (TRI 2, TRI 4, TRI 6). The page has five
- * list lines below its header, line0 to line4, and pages through `lines` five at a time.
+ * The common base of the TRI pages that list the airspaces along a route (TRI 2, TRI 4, TRI 6). The pages break between
+ * whole areas, so an area never splits over two pages (5-4, trainer 2026-11-28, #526). The first page holds the header,
+ * the ESA line and two areas, in the list lines line0 to line4. Every later page has no header and no ESA and holds
+ * three areas over six list lines, line0 to line5. The page's render wraps the header row in a span with `headerRef`
+ * and the row of line5 in one with `line5Ref`, which starts hidden.
  */
 export abstract class AirspaceListPage extends SixLineHalfPage {
 
     /** Which entry of `VolatileMemory.triAirspaces` the page keeps its result in (#547) */
     protected abstract readonly resultSlot: 'tri2' | 'tri4' | 'tri6';
 
-    /** The text of the list lines below the header; `redraw` pages through them five at a time */
-    protected lines: string[] = [];
+    /** The text of the list lines of each page; `redraw` shows the one of the current page (#526) */
+    protected pageLines: string[][] = [[]];
+
+    /** The header row with its line break; hidden from the second page on (#526) */
+    protected readonly headerRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+
+    /** The line break and the sixth list line; shown from the second page on (#526) */
+    protected readonly line5Ref: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
 
     /** Counts the searches and clears; a search result is applied only while its token is the latest (#524) */
     private searchToken = 0;
 
     protected redraw() {
-        const startIndex = this.currentPage * 5;
+        const later = this.currentPage > 0;
+        const lines = this.pageLines[this.currentPage] ?? [];
 
-        for (let i = 0; i < 5; i++) {
-            if (i + startIndex < this.lines.length) {
-                this.children.get(`line${i}` as any).text = this.lines[i + startIndex];
-            } else {
-                this.children.get(`line${i}` as any).text = "";
-            }
-
+        if (later) {
+            this.headerRef.instance.classList.add("d-none");
+            this.line5Ref.instance.classList.remove("d-none");
+        } else {
+            this.headerRef.instance.classList.remove("d-none");
+            this.line5Ref.instance.classList.add("d-none");
         }
+
+        for (let i = 0; i < 6; i++) {
+            this.children.get(`line${i}` as any).text = lines[i] ?? "";
+        }
+    }
+
+    /**
+     * Pressing CRSR does nothing from the second page on: the trainer shows no cursor there and the page has no field
+     * (5-4, trainer 2026-11-28, #526)
+     */
+    public cursorPressed(): boolean {
+        if (this.currentPage > 0) {
+            return true;
+        }
+        return super.cursorPressed();
     }
 
     /**
@@ -82,7 +106,7 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
      */
     private startSearch(key: string, esa: number | null, route: LatLonInterface[]): void {
         const token = ++this.searchToken;
-        this.lines = ["ESA -----ft", " COMPUTING"];
+        this.pageLines = [["ESA -----ft", " COMPUTING"]];
         this.numPages = 1;
         this.currentPage = 0;
         this.requiresRedraw = true;
@@ -97,13 +121,18 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
         });
     }
 
-    /** Builds the lines from the areas: the ESA, then two lines for each area */
+    /** Builds the pages from the areas: the first holds the ESA and two areas, each later one three areas (#526) */
     private show(esa: number | null, areas: { name: string, type: BoundaryType }[]): void {
-        this.lines = ["ESA " + (esa?.toString().padStart(5, " ") ?? "-----") + "ft"];
-        for (const area of areas) {
-            this.lines.push(...formatAreaLines(area.name, area.type));
+        const areaLines = areas.map(a => formatAreaLines(a.name, a.type));
+        const first: string[] = ["ESA " + (esa?.toString().padStart(5, " ") ?? "-----") + "ft"];
+        for (const lines of areaLines.slice(0, 2)) {
+            first.push(...lines);
         }
-        this.numPages = Math.max(Math.ceil(this.lines.length / 5), 1);
+        this.pageLines = [first];
+        for (let i = 2; i < areaLines.length; i += 3) {
+            this.pageLines.push(([] as string[]).concat(...areaLines.slice(i, i + 3)));
+        }
+        this.numPages = this.pageLines.length;
         this.currentPage = 0;
         this.requiresRedraw = true;
     }
@@ -113,7 +142,7 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
      */
     protected clearList(): void {
         this.searchToken++;
-        this.lines = [];
+        this.pageLines = [[]];
         this.numPages = 1;
         this.currentPage = 0;
         this.requiresRedraw = true;

@@ -1329,7 +1329,10 @@ browsed afterwards. A flagged navigation (null time) posts nothing and does not 
   waypoint, a clear or another plan number outdates a running one (#524). Each page keeps its last result in
   `VolatileMemory.triAirspaces` together with a `routeKey` (the waypoints' ICAO and coordinates; TRI 6 adds the plan
   number and every leg, TRI 2 only its waypoint). Entering the page with the same route shows the kept result at once
-  without a search, and any other route searches again. The kept results are forgotten at every power-on. `getNearestLowHighVor` gives
+  without a search, and any other route searches again. The kept results are forgotten at every power-on. The pages
+  break between whole areas, so an area never splits over two (5-4, trainer 2026-11-28, #526): the first page holds
+  the header, the ESA line and two areas, and every later page holds three areas over all six rows, without the header
+  and the ESA line. CRSR is consumed on the later pages, which have no field. `getNearestLowHighVor` gives
   NAV 2 its low or high altitude VOR within 200 NM through a `NearestVorSearch` (`data/navdata/NearestVorSearch.ts`);
   NAV 2 calls it when it opens and every 10 s while it is shown, never while another page is (#204). OTH 2 looks up
   the Center of the present position through `getAirspacesAt` when it opens and every 10 s while it is shown, one
