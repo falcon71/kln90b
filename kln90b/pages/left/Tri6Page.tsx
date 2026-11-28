@@ -2,9 +2,7 @@ import {FSComponent, VNode} from '@microsoft/msfs-sdk';
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
-import {SixLineHalfPage} from "../FiveSegmentPage";
-import {airspacesAlongRoute} from "../../services/AirspacesAlongRoute";
-import {formatAirspaceTypeName} from "../../data/navdata/AirspaceAlert";
+import {AirspaceListPage} from "./AirspaceListPage";
 import {SelectField} from "../../controls/selects/SelectField";
 
 
@@ -20,13 +18,12 @@ type Tri6PageTypes = {
 /**
  * 5-5
  */
-export class Tri6Page extends SixLineHalfPage {
+export class Tri6Page extends AirspaceListPage {
 
     public readonly cursorController;
     readonly children: UIElementChildren<Tri6PageTypes>;
 
     readonly name: string = "TRI 6";
-    private lines: string[] = [];
 
     constructor(props: PageProps) {
         super(props);
@@ -57,54 +54,15 @@ export class Tri6Page extends SixLineHalfPage {
             </pre>);
     }
 
-    protected redraw() {
-        const startIndex = this.currentPage * 5;
-
-        for (let i = 0; i < 5; i++) {
-            if (i + startIndex < this.lines.length) {
-                this.children.get(`line${i}` as any).text = this.lines[i + startIndex];
-            } else {
-                this.children.get(`line${i}` as any).text = "";
-            }
-
-        }
-    }
-
     private setFpl(fpl: number) {
         this.props.userSettings.getSetting('tri5Fpl').set(fpl);
-        this.lines = [];
-        this.requiresRedraw = true;
         const fplLegs = this.props.memory.fplPage.flightplans[fpl].getLegs();
         if (fplLegs.length < 2) {
-            this.numPages = 1;
-            this.currentPage = 0;
+            this.clearList();
         } else {
             const route = fplLegs.map(l => l.wpt);
-
-            const esa = this.props.msa.getMSAForRoute(route);
-            const lines = ["ESA " + (esa?.toString().padStart(5, " ") ?? "-----") + "ft"];
-            airspacesAlongRoute(route, this.props.nearestUtils).then(airspaces => {
-                if (this.props.userSettings.getSetting('tri5Fpl').get() !== fpl) {
-                    return; //The user scrolled faster than we could load the airspaces
-                }
-                for (const airspace of airspaces) {
-                    console.log("found airspace", airspace);
-                    const name = airspace.facility.name;
-                    const type = formatAirspaceTypeName(airspace.facility.type);
-                    let line2 = ` ${type}`;
-                    if (name.length > 11) {
-                        line2 = ` ${name.substring(11, 21 - line2.length)}${line2}`;
-                    }
-                    lines.push(name.substring(0, 11));
-                    lines.push(line2);
-                }
-
-                this.lines = lines;
-
-                this.numPages = Math.max(Math.ceil(this.lines.length / 5), 1);
-                this.currentPage = 0;
-                this.requiresRedraw = true;
-            });
+            //The user scrolled faster than we could load the airspaces
+            this.startSearch(this.props.msa.getMSAForRoute(route), route, () => this.props.userSettings.getSetting('tri5Fpl').get() === fpl);
         }
     }
 

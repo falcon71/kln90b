@@ -3,9 +3,7 @@ import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {WaypointEditor} from "../../controls/editors/WaypointEditor";
-import {SixLineHalfPage} from "../FiveSegmentPage";
-import {airspacesAlongRoute} from "../../services/AirspacesAlongRoute";
-import {formatAirspaceTypeName} from "../../data/navdata/AirspaceAlert";
+import {AirspaceListPage} from "./AirspaceListPage";
 
 
 type Tri2PageTypes = {
@@ -20,13 +18,12 @@ type Tri2PageTypes = {
 /**
  * 5-4
  */
-export class Tri2Page extends SixLineHalfPage {
+export class Tri2Page extends AirspaceListPage {
 
     public readonly cursorController;
     readonly children: UIElementChildren<Tri2PageTypes>;
 
     readonly name: string = "TRI 2";
-    private lines: string[] = [];
 
     constructor(props: PageProps) {
         super(props);
@@ -61,49 +58,14 @@ export class Tri2Page extends SixLineHalfPage {
             </pre>);
     }
 
-    protected redraw() {
-        const startIndex = this.currentPage * 5;
-
-        for (let i = 0; i < 5; i++) {
-            if (i + startIndex < this.lines.length) {
-                this.children.get(`line${i}` as any).text = this.lines[i + startIndex];
-            } else {
-                this.children.get(`line${i}` as any).text = "";
-            }
-
-        }
-    }
-
     private setTo(wpt: Facility | null) {
-        this.lines = [];
         this.props.memory.triPage.tri1To = wpt;
-        this.requiresRedraw = true;
         if (wpt === null || !this.props.sensors.in.gps.isValid()) {
-            this.numPages = 1;
-            this.currentPage = 0;
+            this.clearList();
         } else {
             const esa = this.props.msa.getMSAFromTo(this.props.sensors.in.gps.coords, wpt);
-            const lines = ["ESA " + (esa?.toString().padStart(5, " ") ?? "-----") + "ft"];
             //A copy: the search reads the route again after its awaits, and gps.coords moves on in place (#402)
-            airspacesAlongRoute([new GeoPoint(0, 0).set(this.props.sensors.in.gps.coords), wpt], this.props.nearestUtils).then(airspaces => {
-                for (const airspace of airspaces) {
-                    console.log("found airspace", airspace);
-                    const name = airspace.facility.name;
-                    const type = formatAirspaceTypeName(airspace.facility.type);
-                    let line2 = ` ${type}`;
-                    if (name.length > 11) {
-                        line2 = ` ${name.substring(11, 21 - line2.length)}${line2}`;
-                    }
-                    lines.push(name.substring(0, 11));
-                    lines.push(line2);
-                }
-
-                this.lines = lines;
-
-                this.numPages = Math.max(Math.ceil(this.lines.length / 5), 1);
-                this.currentPage = 0;
-                this.requiresRedraw = true;
-            });
+            this.startSearch(esa, [new GeoPoint(0, 0).set(this.props.sensors.in.gps.coords), wpt]);
         }
     }
 
