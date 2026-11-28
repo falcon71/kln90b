@@ -1351,7 +1351,10 @@ browsed afterwards. A flagged navigation (null time) posts nothing and does not 
   NAV 2 its low or high altitude VOR within 200 NM through a `NearestVorSearch` (`data/navdata/NearestVorSearch.ts`);
   NAV 2 calls it when it opens and every 10 s while it is shown, never while another page is (#204). OTH 2 looks up
   the Center of the present position through `getAirspacesAt` when it opens and every 10 s while it is shown, one
-  lookup at a time (#251, 3-52).
+  lookup at a time (#251, 3-52). TRI 1 recomputes from the present position about once a second while it is shown
+  (every fourth display tick, #528). TRI 2 has no periodic refresh: it searches once for its waypoint, and when the
+  page has no fix it waits and starts the search in its display tick once the fix arrives (#528); a turn back while it
+  waits asks for the last page of that result too (#525).
 - `Database` (`data/navdata/Database.ts`): AIRAC expiry from `FacilityLoader.getDatabaseCycles().current`;
   `isAiracCurrent()`.
 - `FirMap.ts` (FIR code to 3-letter name) and `CountryMap.ts` (`STATEMAP`, `COUNTRYMAP`) are static lookup tables used

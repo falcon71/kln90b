@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {BoundaryFacility, BoundaryType} from '@microsoft/msfs-sdk';
-import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
+import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {pointFrom} from '../../../harness/flight/geo';
 import {airspace} from '../../../harness/navdata/airspaces';
 import {airport} from '../../../harness/navdata/builders';
@@ -240,6 +240,118 @@ describe('TRI 2 page (#525)', () => {
         const rows = Screen.read().rows('L');
         expect(rows[0]).toBe('P.POS-KAAA ');
         expect(rows[1]).toMatch(/^ESA/);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('TRI 2 page after the fix (#528)', () => {
+    it('searches once the fix arrives when selected before it (#528)', async () => {
+        const kbbbPos = pointFrom(POS, 0, 40);
+        const unit = await bootUnit({
+            facilities: [airport('KAAA', POS.lat, POS.lon), airport('KBBB', kbbbPos.lat, kbbbPos.lon)],
+            position: POS, altitudeFt: 0, airspaces: [areaAtPosition('R-ONE')], airspaceSearchDelayMs: 0, coldGps: true,
+        });
+        expect(unit.props.sensors.in.gps.isValid()).toBe(false);
+        await unit.panel.selectPage('L', 'TRI 1');
+        await unit.panel.cursor('L');
+        await unit.panel.type('L', 'KBBB');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await unit.panel.cursor('L');
+        await unit.panel.selectPage('L', 'TRI 2');
+        expect(Screen.read().rows('L').slice(0, 2)).toEqual(['P.POS-KBBB ', '           ']);
+        for (let i = 0; i < 120 && !unit.props.sensors.in.gps.isValid(); i++) {
+            await vi.advanceTimersByTimeAsync(1000);
+        }
+        await vi.advanceTimersByTimeAsync(2000);
+        const rows = Screen.read().rows('L');
+        expect(rows[1]).toMatch(/^ESA/);
+        expect(rows[2]).toBe('R-ONE      ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    // #525: turned back onto the page, the unit shows the last page of the list once it is computed, also when the
+    // search has to wait for the fix first. Four areas give a first page of two and a last page of two
+    it('lands on the last page when turned back before the fix, once the search is done (#525, #528)', async () => {
+        const kbbbPos = pointFrom(POS, 0, 40);
+        const unit = await bootUnit({
+            facilities: [airport('KAAA', POS.lat, POS.lon), airport('KBBB', kbbbPos.lat, kbbbPos.lon)],
+            position: POS, altitudeFt: 0, airspaceSearchDelayMs: 0, coldGps: true,
+            airspaces: [areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 2.6), areaAtPosition('R-THREE', 2.7), areaAtPosition('R-FOUR', 2.8)],
+        });
+        await unit.panel.selectPage('L', 'TRI 1');
+        await unit.panel.cursor('L');
+        await unit.panel.type('L', 'KBBB');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await unit.panel.cursor('L');
+        await unit.panel.selectPage('L', 'TRI 3');
+        await unit.panel.inner('L', -1);
+        expect(unit.props.sensors.in.gps.isValid()).toBe(false); // The precondition: turned back before the fix
+        expect(Screen.read().rows('L').slice(0, 2)).toEqual(['P.POS-KBBB ', '           ']);
+
+        for (let i = 0; i < 120 && !unit.props.sensors.in.gps.isValid(); i++) {
+            await vi.advanceTimersByTimeAsync(1000);
+        }
+        await vi.advanceTimersByTimeAsync(2000);
+        const rows = Screen.read().rows('L');
+        expect(Screen.read().status().left).toBe('TRI+2');
+        expect(rows[0]).toMatch(/^R-/);
+        expect(rows[1]).toBe(' REST      ');
+        expect(rows[2]).toMatch(/^R-/);
+        expect(rows.slice(4, 6)).toEqual(['           ', '           ']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // Trainer 2026-11-28: TRI 2 did not refresh while the aircraft flew on
+    it('keeps its list while the aircraft flies on (trainer 2026-11-28)', async () => {
+        const unit = await tri2After1([areaAtPosition('R-ONE')]);
+        expect(Screen.read().rows('L')[2]).toBe('R-ONE      ');
+        await moveAircraft(unit, pointFrom(POS, 0, 10), {groundspeedKt: 100});
+        await vi.advanceTimersByTimeAsync(15000);
+        expect(Screen.read().rows('L')[2]).toBe('R-ONE      ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    // A search that repeats (every tick, or after a fix loss) would show page 1 again and turn the page back. Selected
+    // before the fix, so that the page has waited for it
+    it('does not search again while shown, nor after the fix is lost and regained (#528)', async () => {
+        const kbbbPos = pointFrom(POS, 0, 40);
+        const unit = await bootUnit({
+            facilities: [airport('KAAA', POS.lat, POS.lon), airport('KBBB', kbbbPos.lat, kbbbPos.lon)],
+            position: POS, altitudeFt: 0, airspaceSearchDelayMs: 0, coldGps: true,
+            airspaces: [
+                areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 2.6), areaAtPosition('R-THREE', 2.7),
+                areaAtPosition('R-FOUR', 2.8), areaAtPosition('R-FIVE', 2.9),
+            ],
+        });
+        await unit.panel.selectPage('L', 'TRI 1');
+        await unit.panel.cursor('L');
+        await unit.panel.type('L', 'KBBB');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await unit.panel.cursor('L');
+        await unit.panel.selectPage('L', 'TRI 2');
+        for (let i = 0; i < 120 && !unit.props.sensors.in.gps.isValid(); i++) {
+            await vi.advanceTimersByTimeAsync(1000);
+        }
+        await vi.advanceTimersByTimeAsync(2000);
+        await unit.panel.inner('L', 1);
+        const page2 = Screen.read().rows('L');
+        expect(page2[0]).toMatch(/^R-/);
+        expect(Screen.read().status().left).toBe('TRI+2');
+
+        await moveAircraft(unit, pointFrom(POS, 0, 5), {groundspeedKt: 100});
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(Screen.read().rows('L')).toEqual(page2);
+
+        const valid = vi.spyOn(unit.props.sensors.in.gps, 'isValid').mockReturnValue(false);
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(unit.props.sensors.in.gps.isValid()).toBe(false); // The precondition: the fix is lost
+        valid.mockRestore();
+        expect(unit.props.sensors.in.gps.isValid()).toBe(true); // And regained
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(Screen.read().rows('L')).toEqual(page2);
         expect(unit.errors).toEqual([]);
     });
 });

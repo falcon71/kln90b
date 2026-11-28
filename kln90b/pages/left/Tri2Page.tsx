@@ -63,15 +63,35 @@ export class Tri2Page extends AirspaceListPage {
             </pre>);
     }
 
+    /** The search starts in the display tick once the fix is valid; a fix lost later keeps the list (#528) */
+    tick(blink: boolean): void {
+        if (this.waitingForSearch && this.props.sensors.in.gps.isValid()) {
+            this.search(this.props.memory.triPage.tri1To, true);
+        }
+        super.tick(blink);
+    }
+
     private setTo(wpt: Facility | null) {
         this.props.memory.triPage.tri1To = wpt;
+        this.search(wpt);
+    }
+
+    /**
+     * @param wpt
+     * @param afterWait The search starts because the fix arrived: a turn back while waiting still asks for the last
+     * page (#525)
+     */
+    private search(wpt: Facility | null, afterWait = false) {
         if (wpt === null || !this.props.sensors.in.gps.isValid()) {
             this.clearList();
+            //A waypoint is set but there is no fix to search from; the display tick starts the search once there is (#528)
+            this.waitingForSearch = wpt !== null;
         } else {
+            this.waitingForSearch = false;
             const esa = this.props.msa.getMSAFromTo(this.props.sensors.in.gps.coords, wpt);
             //A copy: the search reads the route again after its awaits, and gps.coords moves on in place (#402)
             //The route is the waypoint: the position of the search is part of the result, so the list stays as the aircraft flies on
-            this.showOrSearch(routeKey([wpt]), esa, [new GeoPoint(0, 0).set(this.props.sensors.in.gps.coords), wpt]);
+            this.showOrSearch(routeKey([wpt]), esa, [new GeoPoint(0, 0).set(this.props.sensors.in.gps.coords), wpt], afterWait);
         }
     }
 

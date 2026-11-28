@@ -26,6 +26,8 @@ type Tri1PageTypes = {
     fReq: TripFuelDisplay,
 }
 
+const RECOMPUTE_EVERY_TICKS = 4;
+
 /**
  * 5-3
  */
@@ -40,6 +42,9 @@ export class Tri1Page extends SixLineHalfPage {
     private dist: NauticalMiles | null = null;
     private bearingTrue: Degrees | null = null;
     private ete: Seconds | null = null;
+    /** Set by a groundspeed entered with the knobs, cleared by a new waypoint (#528) */
+    private gsByHand = false;
+    private ticks = 0;
 
     constructor(props: PageProps) {
         super(props);
@@ -76,26 +81,52 @@ export class Tri1Page extends SixLineHalfPage {
         </pre>);
     }
 
+    /** About once a second while shown: every fourth display tick (#528) */
+    tick(blink: boolean): void {
+        super.tick(blink);
+        this.ticks = (this.ticks + 1) % RECOMPUTE_EVERY_TICKS;
+        if (this.ticks === 0) {
+            this.recompute();
+        }
+    }
+
     private setTo(wpt: Facility | null) {
         this.props.memory.triPage.tri1To = wpt;
+        this.gsByHand = false; //A new waypoint takes the TAS and wind groundspeed again
+        this.recompute();
+    }
+
+    /**
+     * Distance, bearing, groundspeed, ETE and fuel from the present position to the waypoint. The trainer updates TRI 1
+     * about once a second while it is shown; a groundspeed entered by hand stays and the ETE follows the distance at it
+     * (#528, trainer 2026-11-28). A lost fix shows dashes, and the fix coming back fills the values in.
+     */
+    private recompute() {
+        const wpt = this.props.memory.triPage.tri1To;
         if (wpt === null || !this.props.sensors.in.gps.isValid()) {
             this.bearingTrue = null;
             this.dist = null;
-            this.gs = null;
             this.ete = null;
+            if (!this.gsByHand) {
+                this.gs = null;
+            }
         } else {
             //#432: on the waypoint there is no bearing to it, and without a course no ground speed along it
             const bearingTrue =
                 this.bearingTrue = bearingBetween(this.props.sensors.in.gps.coords, wpt);
             this.dist = UnitType.GA_RADIAN.convertTo(this.props.sensors.in.gps.coords.distance(wpt!), UnitType.NMILE);
-            this.gs = bearingTrue === null ? null : calculateGroundspeedAlongCourse(this.props.userSettings.getSetting('triTas').get(), bearingTrue, this.props.userSettings.getSetting('triWindSpeed').get(), this.props.userSettings.getSetting('triWindDirTrue').get());
+            if (!this.gsByHand) {
+                this.gs = bearingTrue === null ? null : calculateGroundspeedAlongCourse(this.props.userSettings.getSetting('triTas').get(), bearingTrue, this.props.userSettings.getSetting('triWindSpeed').get(), this.props.userSettings.getSetting('triWindDirTrue').get());
+            }
             this.ete = this.gs === null ? null : this.dist / this.gs * HOURS_TO_SECONDS;
         }
 
         this.children.get("bearing").bearing = this.props.magvar.trueToMag(this.bearingTrue);
         this.children.get("distance").distance = this.dist;
-        //no route keeps 000; a route the wind leaves no solution for shows dashes (#167)
-        this.children.get("gs").setSpeed(this.dist === null ? 0 : this.gs);
+        if (!this.gsByHand) {
+            //no route keeps 000; a route the wind leaves no solution for shows dashes (#167)
+            this.children.get("gs").setSpeed(this.dist === null ? 0 : this.gs);
+        }
         this.children.get("ete").time = this.ete;
 
         this.calcFuelRequired();
@@ -124,6 +155,7 @@ export class Tri1Page extends SixLineHalfPage {
 
     private setGS(speed: Knots) {
         this.gs = speed;
+        this.gsByHand = true;
 
         if (this.dist === null || !this.props.sensors.in.gps.isValid()) {
             this.ete = null;

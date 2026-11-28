@@ -52,14 +52,20 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
     private searchToken = 0;
 
     /**
-     * Set while the search runs and the page was entered by turning back: the result opens on its last page (#525).
-     * Every entry that starts a search or shows a kept list clears it; clearList needs no reset, as the next list is always
-     * preceded by one of those.
+     * Set while the search runs, or waits to start, and the page was entered by turning back: the result opens on its
+     * last page (#525). Every entry that starts a search or shows a kept list clears it, and so does clearList; only the
+     * search that a waiting page starts keeps it.
      */
     private lastPageRequested = false;
 
     /** True from the start of a search until its result is shown (#525) */
     private computing = false;
+
+    /**
+     * Set by a page whose search waits for something before it can start (TRI 2: the fix, #528). A turn back meanwhile
+     * asks for the last page of the result, as while the search runs (#525)
+     */
+    protected waitingForSearch = false;
 
     protected redraw() {
         const later = this.currentPage > 0;
@@ -83,7 +89,7 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
      * (#525)
      */
     public showLastPage(): void {
-        if (this.computing) {
+        if (this.computing || this.waitingForSearch) {
             this.lastPageRequested = true;
         } else {
             super.showLastPage();
@@ -107,15 +113,18 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
      * @param key The route, from `routeKey`
      * @param esa The ESA of the route, null shows dashes
      * @param route The points to search, see `startSearch`
+     * @param afterWait The search that a waiting page starts: a turn back meanwhile still asks for the last page (#525)
      */
-    protected showOrSearch(key: string, esa: number | null, route: LatLonInterface[]): void {
+    protected showOrSearch(key: string, esa: number | null, route: LatLonInterface[], afterWait = false): void {
         const kept = this.props.memory.triAirspaces[this.resultSlot];
         if (kept !== null && kept.routeKey === key) {
             this.searchToken++; // A search that still runs belongs to another route
-            this.lastPageRequested = false; // An entry shows page 1; the tree asks for the last page after the constructor
+            if (!afterWait) {
+                this.lastPageRequested = false; // An entry shows page 1; the tree asks for the last page after the constructor
+            }
             this.show(kept.esa, kept.areas);
         } else {
-            this.startSearch(key, esa, route);
+            this.startSearch(key, esa, route, afterWait);
         }
     }
 
@@ -126,11 +135,14 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
      * @param key The route the search is for
      * @param esa The ESA of the route, null shows dashes
      * @param route The search reads the route again after its awaits, so pass points that do not move in place (#402)
+     * @param afterWait See `showOrSearch`
      */
-    private startSearch(key: string, esa: number | null, route: LatLonInterface[]): void {
+    private startSearch(key: string, esa: number | null, route: LatLonInterface[], afterWait: boolean): void {
         const token = ++this.searchToken;
         this.computing = true;
-        this.lastPageRequested = false;
+        if (!afterWait) {
+            this.lastPageRequested = false;
+        }
         this.pageLines = [["ESA -----ft", " COMPUTING"]];
         this.numPages = 1;
         this.currentPage = 0;
@@ -173,6 +185,7 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
     protected clearList(): void {
         this.searchToken++;
         this.computing = false;
+        this.lastPageRequested = false;
         this.pageLines = [[]];
         this.numPages = 1;
         this.currentPage = 0;
