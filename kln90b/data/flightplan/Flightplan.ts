@@ -138,6 +138,17 @@ export class Flightplan {
         }
     }
 
+    /**
+     * #511: deletes the DME arc whose end fix is at `endIdx`: the end fix and the entry in front of it, in one edit with
+     * one publish (none inside a batch, as deleteLeg)
+     */
+    public deleteArc(endIdx: number) {
+        this.legs.splice(endIdx - 1, 2);
+        if (this.publishingEnabled) {
+            this.publisher.pub("flightplanChanged", this);
+        }
+    }
+
     public getLegs(): KLNFlightplanLeg[] {
         return this.legs;
     }

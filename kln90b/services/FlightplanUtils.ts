@@ -75,10 +75,20 @@ export function roomSteps(legs: KLNFlightplanLeg[], navState: NavPageState, enRo
 
 /**
  * #349, #377 6-7: whether a waypoint may be added on the leg to the plan index `toIdx`: not between two approach
- * waypoints. The leg into the IAF and the leg from the approach to the airport may take one
+ * waypoints, and not between the entry of a DME arc and its end fix (#511). The leg into the IAF and the leg from the
+ * approach to the airport may take one
  */
 export function mayAddWaypointBefore(legs: KLNFlightplanLeg[], toIdx: number): boolean {
-    return !(legs[toIdx - 1]?.type === KLNLegType.APP && legs[toIdx]?.type === KLNLegType.APP);
+    return !(legs[toIdx - 1]?.type === KLNLegType.APP && legs[toIdx]?.type === KLNLegType.APP) && !isArcEnd(legs, toIdx);
+}
+
+/**
+ * #511: whether the leg at `idx` is the end fix of a DME arc. A procedure load puts the end fix right after the entry,
+ * which holds the arc data (SidStar), and the two stay together (the maintainer's ruling of 2026-11-28): deleting the
+ * end fix deletes the entry with it (Flightplan.deleteArc), and nothing is added between them
+ */
+export function isArcEnd(legs: KLNFlightplanLeg[], idx: number): boolean {
+    return idx > 0 && legs[idx - 1]?.arcData !== undefined;
 }
 
 /**

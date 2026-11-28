@@ -17,7 +17,7 @@ import {NavPageState} from "../data/VolatileMemory";
 import {MainPage} from "../pages/MainPage";
 import {Apt8Page} from "../pages/right/Apt8Page";
 import {Apt7Page} from "../pages/right/Apt7Page";
-import {deleteFrontLegs, insertLegIntoFpl, moveArcEntry, roomSteps} from "../services/FlightplanUtils";
+import {deleteFrontLegs, insertLegIntoFpl, isArcEnd, moveArcEntry, roomSteps} from "../services/FlightplanUtils";
 import {FplInsertMakeRoomPage} from "../pages/left/FplInsertMakeRoomPage";
 
 export const enum FplWptEnterMode {
@@ -358,7 +358,13 @@ class EditableFlightplan {
     }
 
     public deleteLeg(idx: number) {
-        this.flightplan.deleteLeg(idx);
+        if (isArcEnd(this.flightplan.getLegs(), idx)) {
+            //#511: the end fix of a DME arc goes with its entry, and the cursor goes to the waypoint that followed it
+            this.flightplan.deleteArc(idx);
+            idx--;
+        } else {
+            this.flightplan.deleteLeg(idx);
+        }
         this.syncLegsFromFlightplan();
         this.legs[idx].focusMe = true;
         this.buildList();
@@ -606,6 +612,7 @@ class EditableFlightplan {
                 onDelete: this.deleteLeg.bind(this),
                 onMoveArc: this.moveArcEntry.bind(this),
                 onBeforeDelete: () => null,
+                arcEnd: leg.origIdx !== -1 && isArcEnd(this.flightplan.getLegs(), leg.origIdx),
                 askRoom: this.askRoom.bind(this),
                 cursorController: this.cursorController,
             });

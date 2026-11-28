@@ -1,5 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {Facility} from '@microsoft/msfs-sdk';
+import {FlightplanEvents} from '../../../kln90b/data/flightplan/Flightplan';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
 import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
 import {Screen} from '../../harness/render/screen';
@@ -695,5 +696,146 @@ describe('FlightplanList, MOVE ? on a SID/STAR DME arc entry (6-17, #509)', () =
         await unit.panel.clr();
 
         expect(unit.panel.focused('L').text).toBe('DEL FAFAA ?');
+    });
+});
+
+describe('FlightplanList, the DME arc entry and end fix stay together (#511)', () => {
+    /** FPL 0 with the STAR ARCS1 loaded, the aircraft on the arc at the 225 radial, the left cursor on the end fix ARCEN */
+    async function onArcEnd() {
+        const w = arcStarWorld();
+        const unit = await bootUnit({
+            facilities: w.facilities, position: w.at(225, 10), storage: savedFlightplan(0, [w.kprc]),
+        });
+        await settle(unit);
+        await unit.panel.loadProcedure('APT 7');
+        expect(fplIdents(unit)).toEqual(['D225J', 'ARCEN', 'FAFAA', 'KPRC']); // Precondition
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', 'ARCEN');
+        return {unit, w};
+    }
+    const fpl0Legs = (unit: HeadlessUnit) => unit.props.memory.fplPage.flightplans[0].getLegs();
+
+    // 4-5: the end fix asks the ordinary DEL question; the entry is computed and the end fix stands for the arc
+    it('asks DEL for the end fix of the arc (4-5, #511)', async () => {
+        const {unit} = await onArcEnd();
+
+        await unit.panel.clr();
+
+        expect(unit.panel.focused('L').text).toBe('DEL ARCEN ?');
+    });
+
+    // The maintainer's ruling of 2026-11-28: the arc entry and its end fix stay together, so deleting the end fix
+    // deletes the entry with it, and no circle is left on a leg whose end is not on it
+    it('deletes the arc entry with its end fix (#511)', async () => {
+        const {unit} = await onArcEnd();
+
+        await unit.panel.clr();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(fplIdents(unit)).toEqual(['FAFAA', 'KPRC']);
+        expect(fpl0Legs(unit).some(leg => leg.arcData !== undefined)).toBe(false);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // One edit, one publish, so that the flight planner mirror is rebuilt once (#419)
+    it('publishes the paired delete once (#511)', async () => {
+        const {unit} = await onArcEnd();
+        await unit.panel.clr();
+        let published = 0;
+        unit.props.bus.getSubscriber<FlightplanEvents>().on('flightplanChanged').handle(() => published++);
+        published = 0; // the bus replays the last publish to a new handler
+
+        await unit.panel.ent();
+
+        expect(published).toBe(1);
+    });
+
+    // As after any DEL, the cursor goes to the waypoint that took the deleted one's place
+    it('puts the cursor on the waypoint that followed the end fix (#511)', async () => {
+        const {unit} = await onArcEnd();
+
+        await unit.panel.clr();
+        await unit.panel.ent();
+
+        expect(unit.panel.focused('L').text.trim()).toBe('FAFAA');
+    });
+
+    // Nothing goes between the entry and the end fix: the inner knob on the end fix is refused as on an approach
+    // waypoint (6-7, C-1)
+    it('answers INVALID ADD to the inner knob on the end fix (C-1, #511)', async () => {
+        const {unit} = await onArcEnd();
+        const seen = collectStatusMessages(unit);
+
+        await unit.panel.inner('L', 1);
+        await unit.panel.inner('L', -1);
+
+        expect(seen).toEqual(['INVALID ADD', 'INVALID ADD']);
+        expect(fplIdents(unit)).toEqual(['D225J', 'ARCEN', 'FAFAA', 'KPRC']);
+        expect(unit.panel.focused('L').text.trim()).toBe('ARCEN');
+    });
+
+    it('answers INVALID ADD to a typed key on the end fix (#511)', async () => {
+        const {unit} = await onArcEnd();
+        const seen = collectStatusMessages(unit);
+
+        await unit.panel.type('L', 'A');
+
+        expect(seen).toEqual(['INVALID ADD']);
+        expect(fplIdents(unit)).toEqual(['D225J', 'ARCEN', 'FAFAA', 'KPRC']);
+    });
+
+    // 3-15: ENT on a filled row takes the waypoint of the waypoint page on the right, in front of the row. On the end
+    // fix it is refused as the inner knob is
+    it('answers INVALID ADD to ENT on the end fix while the right page offers a waypoint (3-15, #511)', async () => {
+        const {unit} = await onArcEnd();
+        await unit.panel.selectPage('R', 'APT 1');
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'KPRC');
+        await unit.panel.ent();
+        await unit.panel.cursor('R'); // off, APT 1 shows KPRC
+        await unit.panel.cursorTo('L', 'ARCEN');
+        const seen = collectStatusMessages(unit);
+
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(seen).toEqual(['INVALID ADD']);
+        expect(fplIdents(unit)).toEqual(['D225J', 'ARCEN', 'FAFAA', 'KPRC']);
+    });
+
+    // #504: with no waypoint to take, ENT on a filled row has no effect, on the end fix of an arc too
+    it('has no effect on ENT on the end fix while the right side shows no waypoint page (#504, #511)', async () => {
+        const {unit} = await onArcEnd();
+        await unit.panel.selectPage('R', 'NAV 2');
+        const seen = collectStatusMessages(unit);
+
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(seen).toEqual([]);
+        expect(fplIdents(unit)).toEqual(['D225J', 'ARCEN', 'FAFAA', 'KPRC']);
+        expect(unit.panel.focused('L').text.trim()).toBe('ARCEN');
+    });
+
+    // The arc is the active leg here (the entry the from waypoint, ARCEN active). With both gone, the unit takes the
+    // closest leg, as when the from waypoint is deleted (#440): here the only leg left, FAFAA to KPRC. No path stays on
+    // the circle
+    it('takes the closest leg when the active arc is deleted (#511)', async () => {
+        const {unit} = await onArcEnd();
+        const active = unit.props.memory.navPage.activeWaypoint;
+        expect(active.getActiveWpt()!.icaoStruct.ident).toBe('ARCEN'); // Precondition: the arc is the active leg
+        expect(active.getFromWpt()!.icaoStruct.ident).toBe('D225J');
+        const circle = fpl0Legs(unit)[0].arcData!.circle;
+
+        await unit.panel.clr();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(active.getActiveWpt()!.icaoStruct.ident).toBe('KPRC'); // the only leg left: FAFAA to KPRC
+        expect(active.getFromWpt()!.icaoStruct.ident).toBe('FAFAA');
+        expect(active.getFromLeg()!.path).not.toBe(circle);
+        expect(unit.errors).toEqual([]);
     });
 });
