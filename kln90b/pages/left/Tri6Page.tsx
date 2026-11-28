@@ -62,7 +62,7 @@ export class Tri6Page extends AirspaceListPage {
         } else {
             const route = fplLegs.map(l => l.wpt);
             //The user scrolled faster than we could load the airspaces
-            this.startSearch(this.props.msa.getMSAForRoute(route), route, () => this.props.userSettings.getSetting('tri5Fpl').get() === fpl);
+            this.startSearch(this.props.msa.getMSAForRoute(route), route);
         }
     }
 

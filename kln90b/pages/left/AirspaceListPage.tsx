@@ -24,6 +24,9 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
 
     protected lines: string[] = [];
 
+    /** Counts the searches and clears; a search result is applied only while its token is the latest (#524) */
+    private searchToken = 0;
+
     protected redraw() {
         const startIndex = this.currentPage * 5;
 
@@ -42,14 +45,15 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
      * The list stays empty until then.
      * @param esa The ESA of the route, null shows dashes
      * @param route The search reads the route again after its awaits, so pass points that do not move in place (#402)
-     * @param isCurrent Returns false when the result is no longer wanted, and the search then changes nothing
+     * A search that a later search or a clear has outdated changes nothing (#524).
      */
-    protected startSearch(esa: number | null, route: LatLonInterface[], isCurrent: () => boolean = () => true): void {
+    protected startSearch(esa: number | null, route: LatLonInterface[]): void {
+        const token = ++this.searchToken;
         this.lines = [];
         this.requiresRedraw = true;
         const lines = ["ESA " + (esa?.toString().padStart(5, " ") ?? "-----") + "ft"];
         airspacesAlongRoute(route, this.props.nearestUtils).then(airspaces => {
-            if (!isCurrent()) {
+            if (token !== this.searchToken) {
                 return;
             }
             for (const airspace of airspaces) {
@@ -68,6 +72,7 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
      * Shows an empty list on one page.
      */
     protected clearList(): void {
+        this.searchToken++;
         this.lines = [];
         this.numPages = 1;
         this.currentPage = 0;

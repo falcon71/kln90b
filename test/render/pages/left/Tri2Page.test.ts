@@ -23,11 +23,11 @@ function areaAtPosition(name: string, halfSizeNm = 2.5): BoundaryFacility {
 }
 
 /** Boots, enters KBBB on TRI 1 (cursor, ident, ENT, ENT, cursor off) and selects TRI 2 */
-async function tri2After1(areas: BoundaryFacility[]): Promise<HeadlessUnit> {
+async function tri2After1(areas: BoundaryFacility[], airspaceSearchDelayMs = 0, advanceMs = 2000): Promise<HeadlessUnit> {
     const kbbbPos = pointFrom(POS, 0, 40);
     const unit = await bootUnit({
         facilities: [airport('KAAA', POS.lat, POS.lon), airport('KBBB', kbbbPos.lat, kbbbPos.lon)],
-        position: POS, altitudeFt: 0, airspaces: areas,
+        position: POS, altitudeFt: 0, airspaces: areas, airspaceSearchDelayMs,
     });
     await settle(unit);
     await unit.panel.selectPage('L', 'TRI 1');
@@ -37,7 +37,7 @@ async function tri2After1(areas: BoundaryFacility[]): Promise<HeadlessUnit> {
     await unit.panel.ent();
     await unit.panel.cursor('L');
     await unit.panel.selectPage('L', 'TRI 2');
-    await vi.advanceTimersByTimeAsync(2000); // The airspace search is asynchronous
+    await vi.advanceTimersByTimeAsync(advanceMs); // The airspace search is asynchronous
     return unit;
 }
 
@@ -86,5 +86,17 @@ describe('TRI 2 page (5-4)', () => {
         expect(names).toEqual(['R-ONE', 'R-THREE', 'R-TWO']);
         expect([firstRows[3], firstRows[5], secondRows[2]]).toEqual([' REST      ', ' REST      ', ' REST      ']);
         expect(secondRows.slice(3)).toEqual(['           ', '           ', '           ']);
+    });
+});
+
+describe('TRI 2 page (#524)', () => {
+    it('does not show the list of a search started before the waypoint was cleared (#524)', async () => {
+        // Each boundary search takes 3 s; TRI 2 has started its search for KBBB and the waypoint is cleared meanwhile
+        const unit = await tri2After1([areaAtPosition('R-ONE')], 3000, 0);
+        await unit.panel.cursor('L');
+        await unit.panel.clr();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(20000);
+        expect(Screen.read().rows('L').slice(1, 6).join('|')).not.toContain('R-ONE');
     });
 });

@@ -223,6 +223,7 @@ LOD 0 is the exact ring instead of a simplified one, and `resetSingletons` clear
 keyed by the airspace id. `circularAirspace()` uses the sim's Origin and Circle vectors. `arcSectorAirspace()` builds a
 pie slice whose curved side is an `ArcCW`, or an `ArcCCW` with `counterClockwise`; `startOffsetNm` moves the arc's
 start off its circle, as real data sometimes has it (the SDK takes the radius from the arc's end).
+`BootOptions.airspaceSearchDelayMs` makes each boundary search take that long on the fake clock (default 0), so that a test can change the input while a search runs.
 `multiShapeAirspace()` puts a polygon and a circle into one boundary. A test of a message reads the MSG page with `Screen.read()` (see `test/render/harness/airspaces.test.ts`).
 A Center airspace (`BoundaryType.Center`) built with `frequencyMHz` carries the frequency that OTH 2 lists. OTH 2 also
 reads the frequency's name, and throws on every display tick without it, so the builder gives the airspace's own name
