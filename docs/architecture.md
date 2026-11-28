@@ -811,10 +811,12 @@ each documented with its pins. One `Interconnect` is built in `KLN90BCore.init()
       APT 7/8 load them; one that APT 7/8 would not have let the pilot load as the route names it (not in their list, or
       a runway, transition or IAF the flow would ask for and the route does not give) is skipped with its legs
       reported. `fitEfbRoute` takes each procedure whole or not at all, and `Flightplan.loadLegs` loads FPL 0 with them.
-      The temporary waypoints this import created for legs the fit cut, and the DME arc entries of procedures it cut or
-      skipped, are removed again. An import overtaken by a newer route neither loads FPL 0 nor reports anything;
-      temporary waypoints it already created stay until the power-on cleanup (5-22). While `Hardware.isDisabled` is
-      set the request goes unanswered (#353) and the synced route is dropped (#188).
+      The temporary waypoints this import created for legs the fit cut are removed again. A DME arc entry is no
+      temporary waypoint (it is a terminal intersection outside the repository, see `SidStar`), so the import neither
+      creates nor removes it; a procedure it skipped still reports its arc entry's ident as deleted. An import
+      overtaken by a newer route neither loads FPL 0 nor reports anything; temporary waypoints it already created stay
+      until the power-on cleanup (5-22). While `Hardware.isDisabled` is set the request goes unanswered (#353) and the
+      synced route is dropped (#188).
 - The ticks that write the L:KLN90B_* outputs stop with the power, so `SensorsOut.setPoweredOff()` writes their zero
   state once on a power-off: `L:KLN90B_RollCommand` 0, `L:KLN90B_HSI_TF_FLAGS` 0 (flagged) and the MSG, WPT and annunciator
   test lights false, `L:KLN90B_IntegrityWarn` 0, `L:KLN90B_GPS_WP_BEARING` 0 and `L:KLN90B_XTK` 0, whatever `writeGPSSimVars` says. It also discharges the D-bar filter, so `GPS WP CROSS TRK` starts from 0 after the next power-on. A unit that is only disabled for hot swapping keeps its values, but a power-off while disabled zeroes them too.
@@ -1215,9 +1217,13 @@ browsed afterwards. A flagged navigation (null time) posts nothing and does not 
   navaid and radius is dropped like a step-down, and the arc entry carries the IAF (#382, 6-16, 6-17).
 - The sim sets no MAHP flag, so the MAHP is derived: the hold (HA, HF or HM) that ends the missed approach gets the
   flag on the conversion's copy of the leg (#220). A missed approach that ends otherwise has none.
-- The arc entry point is created as a temporary user waypoint in `XY` and recalculated from the current position (
-  `recalculateArcEntryData`). MOVE ? on the entry (6-17, Super NAV 5 and FPL 0) goes through `moveArcEntry`
-  (`services/FlightplanUtils.ts`), which stores the new entry with `Flightplan.setArcEntry` so that the `kln90b`
+- The arc entry point is a terminal intersection (6-5): an `IntersectionFacility` of type `W` that carries the
+  procedure's airport in its ICAO. It is generated and held by the leg and the flight plan only, in no database and not
+  in `KLNFacilityRepository`, so no lookup finds it and `TemporaryWaypointDeleter` has nothing to delete. It is
+  recalculated from the current position (`recalculateArcEntryData`). `ArcData.entryTerminal` gives its ACT letter: the
+  entry takes the letter of the start fix or IAF it replaces (`T` after a coded terminal fix, `I` after an en-route one,
+  `T` when it replaces none), as the KLN 89 trainer shows (#542). MOVE ? on the entry (6-17, Super NAV 5 and FPL 0)
+  goes through `moveArcEntry` (`services/FlightplanUtils.ts`), which stores the new entry with `Flightplan.setArcEntry` so that the `kln90b`
   flight planner follows (#134, #419), and then tells `ActiveWaypoint.onArcEntryMoved` which leg moved.
 - `isProcedureRecognized` filters out RNAV procedures as the real unit does.
 - Approach names are formatted as `R/V/N + rwy + suffix + -IDENT`.
@@ -1268,6 +1274,13 @@ browsed afterwards. A flagged navigation (null time) posts nothing and does not 
     - Nearest search sessions for Airport/VOR/NDB merge repo results with Coherent results (
       `KLNCoherentNearestSearchSession`, `KLNNearestAirportFacilitySearchSession`, `KLNNearestVorSearchSession`; repo
       sessions use negative ids). `searchByIdentWithIcaoStructs` and `findNearestFacilitiesByIdent` are merged as well.
+    - `searchByIdentWithIcaoStructs` hides the coded terminal intersections (rule R2, #542: a terminal intersection,
+      type `W` with an airport in its ICAO, whose ident has a digit; `isCodedTerminalIntersection`), because the
+      real unit finds none of them by ident. The sim's answer is sorted by ident and a cut one keeps the first idents, so
+      the request is widened (up to a fixed limit) while the hidden ones leave fewer than `maxItems`. Terminal
+      intersections with an all-letter name stay: the trainer finds them as ordinary INTs. The scan list decides from the
+      raw length whether an answer was cut, so `searchByIdentWithIcaoStructsUnfiltered` serves `Scanlist` the sim's
+      answer plus the user waypoints, and `Scanlist` hides the coded ones itself.
 - `KLNFacilityRepository` (singleton, `getRepository(bus)`) is adapted from the SDK `FacilityRepository`.
     - The SDK version only supports USR facilities. **The KLN lets users create user waypoints of any type** (
       APT/VOR/NDB/INT/SUP); SUP corresponds to USR.
@@ -1276,12 +1289,18 @@ browsed afterwards. A flagged navigation (null time) posts nothing and does not 
       Add/Remove/Update/DumpRequest/DumpResponse. `UserWaypointPersistor` and `Scanlist` listen to it.
 - ICAO conventions (`data/navdata/IcaoBuilder.ts`):
     - User waypoints use region **`XX`** (`USER_WAYPOINT`).
-    - **Temporary** waypoints (EFB lat/lon legs, arc entry points) use region **`XY`** (`TEMPORARY_WAYPOINT`).
+    - **Temporary** waypoints (the EFB lat/lon, Reference and Center ones; not the DME arc entry, which is no
+      repository waypoint) use region **`XY`** (`TEMPORARY_WAYPOINT`).
       `isUserWaypoint(fac)` is true for both regions.
       `TemporaryWaypointDeleter` deletes unused `XY` waypoints on every power event (5-22); the `isTemporary` flag is
       not persisted. It spares the active waypoint (C-1, #193) and runs after `VolatileMemory.reset` at the power-on,
       which removes the procedures and drops the Direct To after a long power-off first (it is built later in
       `KLN90BCore.init`).
+    - `isTerminalIntersection` (type `W`, airport in the ICAO) and `isCodedTerminalIntersection` (additionally a digit
+      in the ident) classify terminal waypoints. The ACT page (`IntPage`) shows `T` for a coded terminal intersection and,
+      for a DME arc entry, the letter `ArcData.entryTerminal` gives; every other intersection shows `I`. A last active
+      waypoint that is a coded terminal intersection and cannot be loaded at boot posts no `WAYPOINT xxx DELETED`, since a
+      sim restart removes procedures anyway (6-5).
     - `buildIcao*` string variants are `@deprecated`; use `buildIcaoStruct*` (`IcaoValue`).
       `UniqueIdentGenerator.getUniqueIdent` appends letters or digits to avoid duplicates.
 - `Scanlists` / `FacilityLoaderScanlist` (`data/navdata/Scanlist.ts`, 3-21) implement alphabetical scanning with

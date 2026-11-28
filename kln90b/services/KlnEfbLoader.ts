@@ -84,7 +84,8 @@ export class KlnEfbLoader extends Flightplanloader {
 
     /**
      * Design §6: removes the waypoints this import created that no flight plan uses, the temporary waypoints of legs
-     * the fit cut and the DME arc entries of procedures it cut or skipped, so that OTH 3 does not list them. Nothing
+     * the fit cut, so that OTH 3 does not list them. A DME arc entry is no part of this: it is a terminal intersection
+     * outside the user database (#542). Nothing
      * else in the repository is touched: a waypoint that was there before, or that the pilot creates while the route
      * resolves, stays (the power-on cleanup, 5-22, takes the unused temporary ones)
      */

@@ -54,6 +54,7 @@ import {RemarksManager} from "./settings/RemarksManager";
 import {Nearestlists} from "./data/navdata/NearestList";
 import {NearestAirportFinder} from "./data/navdata/NearestAirportFinder";
 import {KLNFacilityLoader} from "./data/navdata/KLNFacilityLoader";
+import {isCodedTerminalIntersection} from "./data/navdata/IcaoBuilder";
 import {UserWaypointPersistor} from "./settings/UserWaypointPersistor";
 import {Scanlists} from "./data/navdata/Scanlist";
 import {
@@ -371,7 +372,10 @@ export class KLN90BCore {
                 console.error(`Last active waypoint not found: ${lastActiveIcao}`, e);
                 //B-4, #421: a waypoint that is no longer in the database is reported, which the active one is as well. Not
                 //when the user memory was lost meanwhile, which is all that is reported then (#461)
-                if (lastActiveValue !== null && this.memoryLossCount === lossesBefore) {
+                //Not for a coded terminal intersection (a digit in the ident): it lives only in a procedure, which a sim restart
+                //removes anyway (6-5), and a generated DME arc entry is in no database at all (#542). A named terminal
+                //fix is an ordinary INT, so B-4 applies to it
+                if (lastActiveValue !== null && this.memoryLossCount === lossesBefore && !isCodedTerminalIntersection(lastActiveValue)) {
                     this.messageHandler.addMessage(new OneTimeMessage([`WAYPOINT ${lastActiveValue.ident} DELETED`]));
                 }
             }
@@ -463,7 +467,7 @@ export class KLN90BCore {
             this.messageHandler.addMessage(new OneTimeMessage(["USER DATA LOST"]));
         }
 
-        const sidstar = new SidStar(facilityLoader, facilityRepository, sensors);
+        const sidstar = new SidStar(facilityLoader, sensors);
 
         const approachesInstalled = this.planeSettings.input.externalSwitches.appArmSwitchInstalled; //#479: APT 8 (3-49)
         this.platform.getRouteManager().then(manager => {

@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {Facility, FixTypeFlags, ICAO, VorType} from '@microsoft/msfs-sdk';
+import {Facility, FixTypeFlags, ICAO, LegTurnDirection, VorType} from '@microsoft/msfs-sdk';
 import {BootOptions, bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {insertLeg} from '../../../harness/flightplan';
 import {approachWorld, arcWorld, dtWorld, sidStarWorld} from '../../../harness/fixtures';
@@ -10,7 +10,7 @@ import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan, savedUserWaypoints} from '../../../harness/storage';
 import {collectStatusMessages} from '../../../harness/statusLine';
-import {fplIdents} from '../../../harness/readers';
+import {fplIdents, userWaypoints} from '../../../harness/readers';
 import {KLNLegType} from '../../../../kln90b/data/flightplan/Flightplan';
 
 describe('ACT page', () => {
@@ -194,14 +194,24 @@ describe('ACT page, the first row (4-10)', () => {
         expect(first.slice(9).trim()).toBe('S');
     });
 
-    // 4-10 and 6-5: T for a terminal waypoint (a waypoint that belongs to an airport)
-    it('shows T for a terminal waypoint', async () => {
+    // 4-10 and 6-5: T for a terminal waypoint. The KLN 89 trainer, 2026-11-28: PEENA, POBER and WAUKE, terminal-only here
+    // and ordinary INTs there, show I; only the coded points show T
+    it('shows I for a named terminal waypoint (the KLN 89 trainer, 2026-11-28, #542)', async () => {
         const {kaaa} = dtWorld();
         const base = intersection('TERMA', 47.5, 10.0);
         const terma = {...base, icaoStruct: ICAO.value('W', base.region, 'KAAA', 'TERMA')} as typeof base;
         await bootOnAct([kaaa, terma], [kaaa, terma]);
 
-        expect(Screen.read().rows('R')[0]).toBe('› 2 TERMA T');
+        expect(Screen.read().rows('R')[0]).toBe('› 2 TERMA I');
+    });
+
+    it('shows T for a coded terminal waypoint (CF12, 4-10, the KLN 89 trainer, #542)', async () => {
+        const {kaaa} = dtWorld();
+        const base = intersection('CF12', 47.5, 10.0);
+        const cf12 = {...base, icaoStruct: ICAO.value('W', base.region, 'KAAA', 'CF12')} as typeof base;
+        await bootOnAct([kaaa, cf12], [kaaa, cf12]);
+
+        expect(Screen.read().rows('R')[0]).toBe('› 2 CF12  T');
     });
 
     // 4-10: the number is the waypoint's position in the active flight plan; a Direct To waypoint outside FPL 0 has none.
@@ -606,7 +616,7 @@ describe('ACT 7 (characterization)', () => {
 // says its page shows them; the maintainer ruled that the unit treats it as any other waypoint, so its page shows the
 // nearest VOR (5-19 note). The KLN 89 trainer could not tell the two apart (2026-11-26: at its arc fixes the arc VOR was
 // also the nearest). NER lies 3 NM north of the entry D225J, which is 10 NM from the arc VOR ABC
-describe('ACT page of a DME arc entry (#490)', () => {
+describe('ACT page of a DME arc entry (#490, #542)', () => {
     it('characterization: shows the nearest VOR, not the arc VOR, for the arc entry waypoint (5-19, #490)', async () => {
         const w = arcWorld();
         const ner = pointFrom(w.at(225, 10), 0, 3);
@@ -626,5 +636,88 @@ describe('ACT page of a DME arc entry (#490)', () => {
 
         expect(Screen.read().rows('R')[0]).toContain('D225J'); // precondition: the arc entry
         expect(Screen.read().rows('R')[1]).toBe('REF:  NER  ');
+    });
+
+    // 4-10, the KLN 89 trainer, 2026-11-26: the intercept is a terminal waypoint, shown with T like TERMA above. Its page
+    // is that of a waypoint that is no user waypoint: the cursor finds no RAD, DIS, LAT and LON field on it
+    it('shows the DME arc entry as a terminal waypoint with no position field under the cursor, with the letter I of the en-route IAF it replaces (4-10, the KLN 89 trainer, 2026-11-26 and 2026-11-28, #542)', async () => {
+        const w = arcWorld();
+        const unit = await bootUnit({
+            facilities: w.facilities, position: w.at(225, 10),
+            storage: savedFlightplan(0, [w.kprc]), panelXml: panelXml(APR_ARM_SWITCH),
+        });
+        await settle(unit);
+        await unit.panel.loadProcedure('APT 8');
+        expect(fplIdents(unit)).toEqual(['D225J', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC']); // precondition
+
+        await unit.panel.selectPage('R', 'ACT  ');
+        await unit.panel.scan();
+        await unit.panel.inner('R', -1); // from the active ARCEN back to the entry
+        await unit.panel.scan();
+        await vi.advanceTimersByTimeAsync(9000);
+
+        expect(Screen.read().rows('R')[0]).toBe('  1 D225J I');
+
+        await unit.panel.cursor('R');
+        const rows: (number | null)[] = [];
+        for (let i = 0; i < 8; i++) {
+            try {
+                rows.push(unit.panel.focused('R').row);
+            } catch {
+                rows.push(null); // no field has the cursor
+            }
+            await unit.panel.outer('R', 1);
+        }
+        expect(rows.filter(r => r !== null && r >= 2 && r <= 5)).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // 4-10, 6-16, the KLN 89 trainer, 2026-11-28: the entry takes the letter of the fix it replaces; after the coded
+    // terminal IAF AR12J it is T (the trainer showed T for D028Ui after the IAF D104U)
+    it('shows T for the DME arc entry that replaces a coded terminal IAF (4-10, the KLN 89 trainer, 2026-11-28, #542)', async () => {
+        const w = arcWorld();
+        const coded = intersection('AR12J', w.arcbg.lat, w.arcbg.lon, {airport: 'KPRC'});
+        const kprc = withProcedures(airport('KPRC', 47.0, 8.0), {
+            approaches: [approach({
+                type: ApproachType.APPROACH_TYPE_RNAV, runway: '27',
+                transitions: [{
+                    name: 'AR12J', legs: [
+                        Leg.IF(coded, FixTypeFlags.IAF),
+                        Leg.AF(w.arcen, w.abc, {radiusNm: 10, fromRadial: 270, toRadial: 180, turn: LegTurnDirection.Left}),
+                        Leg.TF(w.fafaa, FixTypeFlags.FAF),
+                    ],
+                }],
+                final: [Leg.TF(w.mapaa, FixTypeFlags.MAP)],
+            })],
+        });
+        const unit = await bootUnit({
+            facilities: [kprc, w.abc, coded, w.arcen, w.fafaa, w.mapaa], position: w.at(225, 10),
+            storage: savedFlightplan(0, [kprc]), panelXml: panelXml(APR_ARM_SWITCH),
+        });
+        await settle(unit);
+        await unit.panel.loadProcedure('APT 8');
+        expect(fplIdents(unit)).toEqual(['D225J', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC']); // precondition
+
+        await unit.panel.selectPage('R', 'ACT  ');
+        await unit.panel.scan();
+        await unit.panel.inner('R', -1); // from the active ARCEN back to the entry
+        await unit.panel.scan();
+        await vi.advanceTimersByTimeAsync(9000);
+
+        expect(Screen.read().rows('R')[0]).toBe('  1 D225J T');
+    });
+
+    // 5-20: OTH 3 lists the user waypoints, and the entry is none of them
+    it('keeps the DME arc entry out of the user waypoints (OTH 3, 5-20, #542)', async () => {
+        const w = arcWorld();
+        const unit = await bootUnit({
+            facilities: w.facilities, position: w.at(225, 10),
+            storage: savedFlightplan(0, [w.kprc]), panelXml: panelXml(APR_ARM_SWITCH),
+        });
+        await settle(unit);
+        await unit.panel.loadProcedure('APT 8');
+        expect(fplIdents(unit)).toEqual(['D225J', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC']); // precondition
+
+        expect(userWaypoints(unit)).toEqual([]);
     });
 });

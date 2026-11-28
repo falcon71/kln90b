@@ -987,11 +987,10 @@ describe('SUP page, the reference after a change of the position (#490)', () => 
     });
 });
 
-// #510, 6-17: the KLN 89 trainer, 2026-11-26 (third check): no page lets the pilot edit the position, radial or
-// distance of a DME arc intercept; only MOVE? changes it. On the SUP page the entry of an arc in FPL 0 is read-only
-// like a database waypoint, so no edit can take it off the arc (the turn calculation threw on every tick)
-describe('SUP page of a DME arc entry (#510)', () => {
-    it('takes the cursor only on the ident and REF of the entry of an arc in FPL 0 (6-17, #510)', async () => {
+// #542, 6-17: the KLN 89 trainer, 2026-11-26 and 2026-11-28: the entry of a DME arc is a terminal waypoint, which no
+// ident lookup finds, so the SUP page never holds it and no edit can take it off the arc (#510). Only MOVE? changes it
+describe('SUP page and the DME arc entry (#542)', () => {
+    it('does not find the DME arc entry of FPL 0 by its ident (the KLN 89 trainer, 2026-11-26, #542)', async () => {
         const w = arcWorld();
         const unit = await bootUnit({facilities: w.facilities, position: w.at(225, 10), magvar: 0,
             panelXml: panelXml(APR_ARM_SWITCH), storage: savedFlightplan(0, [w.kprc]),
@@ -1000,20 +999,14 @@ describe('SUP page of a DME arc entry (#510)', () => {
         await unit.panel.loadProcedure('APT 8');
         const entry = unit.props.memory.fplPage.flightplans[0].getLegs().find(leg => leg.arcData !== undefined)!.arcData!.entryFacility;
         const ident = entry.icaoStruct.ident.trim();
+        expect(ident).toBe('D225J'); // precondition
         await unit.panel.selectPage('R', 'SUP  ');
         await unit.panel.cursor('R');
         await unit.panel.enterIdent('R', ident);
         await unit.panel.ent();
         await vi.advanceTimersByTimeAsync(REF_DELAY_MS);
-        expect(rightRows()[0].trim()).toBe(ident); // precondition: the entry is shown
 
-        const rows = new Set<number>();
-        for (let i = 0; i < 8; i++) {
-            rows.add(unit.panel.focused('R').row);
-            await unit.panel.outer('R', 1);
-        }
-
-        expect([...rows].sort()).toEqual([0, 1]); // the ident and REF, never RAD, DIS, LAT or LON (rows 2 to 5)
+        expect(rightRows()).toEqual([' D225J     ', '           ', 'CREATE NEW ', 'WPT AT:    ', 'USER POS?  ', 'PRES POS?  ']);
         expect(unit.errors).toEqual([]);
     });
 });

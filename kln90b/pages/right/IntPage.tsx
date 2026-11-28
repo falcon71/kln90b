@@ -27,7 +27,7 @@ import {DistanceEditor} from "../../controls/editors/DistanceEditor";
 import {Scanlist} from "../../data/navdata/Scanlist";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
-import {buildIcao, buildIcaoStruct, isUserWaypoint, USER_WAYPOINT} from "../../data/navdata/IcaoBuilder";
+import {buildIcao, buildIcaoStruct, isCodedTerminalIntersection, isUserWaypoint, USER_WAYPOINT} from "../../data/navdata/IcaoBuilder";
 import {KLNMagvar} from "../../data/navdata/KLNMagvar";
 
 
@@ -77,7 +77,9 @@ export class IntPage extends WaypointPage<IntersectionFacility | RunwayFacility>
             props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "NO INT WPTS");
         }
 
-        const isTerminalWpt = facility !== null && facility.icaoStruct.airport.trim() != "";
+        //4-10, 6-6, the KLN 89 trainer, 2026-11-28: T only for the coded terminal points (CF12, D104U), I for the named
+        //terminal fixes (PEENA). 6-16, 6-17: the arc entry takes the letter of the fix it replaces (#542)
+        const isTerminalWpt = facility !== null && this.hasTerminalLetter(facility);
 
         let wptType = "";
         if (this.activeIdx !== -1) {
@@ -136,6 +138,20 @@ export class IntPage extends WaypointPage<IntersectionFacility | RunwayFacility>
 
     public getScanlist(): Scanlist {
         return this.props.scanLists.intScanlist;
+    }
+
+    /**
+     * Whether the ACT page shows T for the facility. The entry of the DME arc at the shown FPL 0 leg takes the letter of the
+     * fix it replaces (6-17); its coded ident (D225J) is no measure of that. Any other facility takes T when it is a coded
+     * terminal intersection (4-10)
+     */
+    private hasTerminalLetter(facility: Facility): boolean {
+        const fplIdx = this.getActiveArrowFplIdx(); //the page's idx counts the Direct To as 0
+        const leg = fplIdx === null ? undefined : this.props.memory.fplPage.flightplans[0].getLegs()[fplIdx];
+        if (leg !== undefined && leg.arcData !== undefined && ICAO.valueEquals(leg.wpt.icaoStruct, facility.icaoStruct)) {
+            return leg.arcData.entryTerminal;
+        }
+        return isCodedTerminalIntersection(facility.icaoStruct);
     }
 
     protected changeFacility(fac: string | IntersectionFacility) {

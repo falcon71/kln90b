@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
-import {EventBus, Facility, FacilityClient, FacilitySearchType, ICAO, IcaoValue, UserFacilityType, VorType} from '@microsoft/msfs-sdk';
-import {FacilityLoaderScanlist, MAX_SCROLL_SPEED} from '../../../../kln90b/data/navdata/Scanlist';
+import {EventBus, Facility, FacilitySearchType, ICAO, IcaoValue, UserFacilityType, VorType} from '@microsoft/msfs-sdk';
+import {FacilityLoaderScanlist, MAX_SCROLL_SPEED, ScanlistFacilityClient} from '../../../../kln90b/data/navdata/Scanlist';
 import {ActualFacilityClient, KLNFacilityLoader} from '../../../../kln90b/data/navdata/KLNFacilityLoader';
 import {KLNFacilityRepository} from '../../../../kln90b/data/navdata/KLNFacilityRepository';
 import {MemoryFacilityClient} from '../../../harness/navdata/MemoryFacilityClient';
@@ -32,19 +32,19 @@ function setCacheWindow(list: FacilityLoaderScanlist, validFrom: string | null, 
  * A memory client whose search results are new objects on every call, as the sim's are (Coherent.call crosses the
  * bridge). A cache dedupes by object identity, so with such results a waypoint found twice is kept twice.
  */
-function copyingClient(facilities: Facility[]): FacilityClient {
+function copyingClient(facilities: Facility[]): ScanlistFacilityClient {
     const client = new MemoryFacilityClient(facilities);
     const search = client.searchByIdentWithIcaoStructs.bind(client);
     client.searchByIdentWithIcaoStructs = async (filter, ident, maxItems) =>
         (await search(filter, ident, maxItems)).map(icao => ICAO.value(icao.type, icao.region, icao.airport, icao.ident));
-    return client as unknown as FacilityClient;
+    return client as unknown as ScanlistFacilityClient;
 }
 
 const airports = () => new MemoryFacilityClient([airport('KAAA', 47, 8), airport('KAAB', 47.1, 8), airport('KAAC', 47.2, 8)]);
 
 /** Initializes the list and waits until its background job has filled the cache, as a user scanning later would find it. */
 async function airportScanlist(client: MemoryFacilityClient): Promise<FacilityLoaderScanlist> {
-    const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as FacilityClient, new EventBus());
+    const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as ScanlistFacilityClient, new EventBus());
     await list.init();
     await managerJob(list);
     return list;
@@ -82,7 +82,7 @@ describe('FacilityLoaderScanlist scanning (6a6c634)', () => {
     });
 
     it('has no start and finds nothing with an empty list, without an error in the background job', async () => {
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, new MemoryFacilityClient([]) as unknown as FacilityClient, new EventBus());
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, new MemoryFacilityClient([]) as unknown as ScanlistFacilityClient, new EventBus());
         await expect(list.init()).resolves.toBeNull();
         // An error in the private job is a rejection nobody awaits: awaiting it makes it a failure of this test
         await managerJob(list);
@@ -94,7 +94,7 @@ describe('FacilityLoaderScanlist scanning (6a6c634)', () => {
     // sets lastIcao while the first fill still runs (in the sim: a scan from an ident-only ICAO, a typed ident,
     // WaypointPage.tsx:156). Otherwise the stretch between the two positions is never searched, and KAAB is lost.
     it('keeps every waypoint when a scan starts during the first fill (#108)', async () => {
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, airports() as unknown as FacilityClient, new EventBus());
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, airports() as unknown as ScanlistFacilityClient, new EventBus());
         await list.init();
         await list.getNext(ICAO.value('A', '', '', 'KAAB'), 1);
         await managerJob(list);
@@ -104,7 +104,7 @@ describe('FacilityLoaderScanlist scanning (6a6c634)', () => {
     // The same with the scan from a waypoint further on, so that more than one waypoint lies between the two positions
     it('keeps every waypoint when a scan starts from a later waypoint during the first fill (#108)', async () => {
         const client = new MemoryFacilityClient([airport('KAAA', 47, 8), airport('KAAB', 47.1, 8), airport('KAAC', 47.2, 8), airport('KAAD', 47.3, 8)]);
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as FacilityClient, new EventBus());
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as ScanlistFacilityClient, new EventBus());
         await list.init();
         await list.getNext(ICAO.value('A', '', '', 'KAAC'), 1);
         await managerJob(list);
@@ -152,7 +152,7 @@ class GatedClient extends MemoryFacilityClient {
 // search. The scan list does not wait for a job when it starts the next one (a sync, a jump at the top speed).
 describe('FacilityLoaderScanlist background jobs', () => {
     async function filledList(client: GatedClient): Promise<FacilityLoaderScanlist> {
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as FacilityClient, new EventBus());
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as ScanlistFacilityClient, new EventBus());
         await list.init();
         await managerJob(list);
         return list;
@@ -253,7 +253,7 @@ describe('FacilityLoaderScanlist builds that fail or overlap (#416)', () => {
     // A fill of the cache that still runs from before the failed init would fill the list again
     it('a rejected init stops a fill of the cache that is still running', async () => {
         const client = new GatedClient([airport('KAAA', 47, 8), airport('KAAB', 47.1, 8), airport('KAAC', 47.2, 8)]);
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as FacilityClient, new EventBus());
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as ScanlistFacilityClient, new EventBus());
         await list.init();
         await managerJob(list);
         client.gateClosed = true;
@@ -280,7 +280,7 @@ describe('FacilityLoaderScanlist builds that fail or overlap (#416)', () => {
 
     it('a later init wins over an earlier build that finishes last', async () => {
         const client = new GatedClient([airport('KAAA', 47, 8), airport('KAAB', 47.1, 8)]);
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as FacilityClient, new EventBus());
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as ScanlistFacilityClient, new EventBus());
         client.gateClosed = true;
         const first = list.init();
         expect(client.waiting).toHaveLength(1); // Precondition: the first build waits for its first search
@@ -305,7 +305,7 @@ describe('FacilityLoaderScanlist builds that fail or overlap (#416)', () => {
     it('an init whose build is superseded by a waypoint sync answers from the sync\'s build', async () => {
         const client = new GatedClient([airport('KAAB', 47.1, 8), airport('KAAC', 47.2, 8)]);
         const bus = new EventBus();
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as FacilityClient, bus);
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as ScanlistFacilityClient, bus);
         await list.init();
         await managerJob(list);
         expect(list.start()?.ident).toBe('KAAB'); // Precondition: the index of an earlier build
@@ -338,7 +338,7 @@ describe('FacilityLoaderScanlist builds that fail or overlap (#416)', () => {
     it('an init superseded twice answers from the last build', async () => {
         const client = new GatedClient([airport('KAAB', 47.1, 8), airport('KAAC', 47.2, 8)]);
         const bus = new EventBus();
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as FacilityClient, bus);
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as ScanlistFacilityClient, bus);
         await list.init();
         await managerJob(list);
         const sync = () => bus.getPublisher<any>().pub(KLNFacilityRepository.SYNC_TOPIC, {}, false, false);
@@ -371,7 +371,7 @@ describe('FacilityLoaderScanlist builds that fail or overlap (#416)', () => {
     // The overtaken build fails while the newest one still waits, so the overtaken init has to wait for it
     it('an overtaken init whose own build fails answers from the newest build', async () => {
         const client = new GatedClient([airport('KAAA', 47, 8)]);
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as FacilityClient, new EventBus());
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as ScanlistFacilityClient, new EventBus());
         client.gateClosed = true;
         let answered = false;
         const first = list.init().then(icao => ({icao}), (e: unknown) => ({rejected: e})).finally(() => answered = true);
@@ -402,7 +402,7 @@ describe('FacilityLoaderScanlist builds that fail or overlap (#416)', () => {
     // failed init emptied it. Only the newest init rejects
     it('an overtaken init whose newest build fails answers with nothing', async () => {
         const client = new GatedClient([airport('KAAA', 47, 8)]);
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as FacilityClient, new EventBus());
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as ScanlistFacilityClient, new EventBus());
         client.gateClosed = true;
         const first = list.init().then(icao => ({icao}), (e: unknown) => ({rejected: e}));
         const second = list.init().then(icao => ({icao}), (e: unknown) => ({rejected: e}));
@@ -423,7 +423,7 @@ describe('FacilityLoaderScanlist builds that fail or overlap (#416)', () => {
     it('logs a build after a waypoint change that rejects', async () => {
         const client = airports();
         const bus = new EventBus();
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as FacilityClient, bus);
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as ScanlistFacilityClient, bus);
         await list.init();
         await managerJob(list);
         const failure = new Error('the search failed');
@@ -493,7 +493,7 @@ describe('FacilityLoaderScanlist with duplicate idents (d3228dd)', () => {
     ]);
 
     async function vorScanlist(): Promise<FacilityLoaderScanlist> {
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Vor, duplicates() as unknown as FacilityClient, new EventBus());
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Vor, duplicates() as unknown as ScanlistFacilityClient, new EventBus());
         await list.init();
         await managerJob(list);
         return list;
@@ -520,14 +520,14 @@ describe('FacilityLoaderScanlist with duplicate idents (d3228dd)', () => {
     // returns for equal idents is not known, which is why the index must not depend on it.
     it('starts at the first of two VORs with the same ident in list order (#105)', async () => {
         const client = new MemoryFacilityClient([vor('ABC', 40, -100, {region: 'K2'}), vor('ABC', 47, 8, {region: 'K1'})]);
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Vor, client as unknown as FacilityClient, new EventBus());
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Vor, client as unknown as ScanlistFacilityClient, new EventBus());
         const first = await list.init();
         expect([first?.ident, first?.region]).toEqual(['ABC', 'K1']);
     });
 });
 
 async function scanlist(type: FacilitySearchType, facilities: Facility[], bus = new EventBus()): Promise<FacilityLoaderScanlist> {
-    const list = new FacilityLoaderScanlist(type, new MemoryFacilityClient(facilities) as unknown as FacilityClient, bus);
+    const list = new FacilityLoaderScanlist(type, new MemoryFacilityClient(facilities) as unknown as ScanlistFacilityClient, bus);
     await list.init();
     await managerJob(list);
     return list;
@@ -562,12 +562,12 @@ describe('FacilityLoaderScanlist index (#105)', () => {
     function stubClient(answer: (ident: string, maxItems: number) => IcaoValue[]) {
         const indexSearches: string[] = [];
         const client = {
-            searchByIdentWithIcaoStructs: (_type: FacilitySearchType, ident: string, maxItems = 40): Promise<IcaoValue[]> => {
+            searchByIdentWithIcaoStructsUnfiltered: (_type: FacilitySearchType, ident: string, maxItems = 40): Promise<IcaoValue[]> => {
                 if (maxItems === 1000) indexSearches.push(ident);
                 return Promise.resolve(answer(ident, maxItems));
             },
         };
-        return {client: client as unknown as FacilityClient, indexSearches};
+        return {client: client as unknown as ScanlistFacilityClient, indexSearches};
     }
 
     it('holds the first and the last of two VORs with the same last ident in list order', async () => {
@@ -584,7 +584,7 @@ describe('FacilityLoaderScanlist index (#105)', () => {
         const client = new MemoryFacilityClient([intersection('ZAAAA', 47, 8), intersection('ZBBBB', 47.1, 8), intersection('ZZZZZ', 47.2, 8)]);
         const spy = vi.spyOn(client, 'searchByIdentWithIcaoStructs');
 
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Intersection, client as unknown as FacilityClient, new EventBus());
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Intersection, client as unknown as ScanlistFacilityClient, new EventBus());
         await list.init();
 
         const full = spy.mock.calls.filter(call => call[2] === 1000).map(call => call[1]);
@@ -602,7 +602,7 @@ describe('FacilityLoaderScanlist index (#105)', () => {
         const client = new MemoryFacilityClient(facilities);
         const spy = vi.spyOn(client, 'searchByIdentWithIcaoStructs');
 
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Intersection, client as unknown as FacilityClient, new EventBus());
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Intersection, client as unknown as ScanlistFacilityClient, new EventBus());
         await list.init();
 
         const full = spy.mock.calls.filter(call => call[2] === 1000).map(call => call[1]);
@@ -966,7 +966,7 @@ describe('FacilityLoaderScanlist searches (characterization, #201)', () => {
     // The whole list is cached once a fill has reached its end: a job for a cached waypoint searches nothing
     it('searches nothing for a cached waypoint once the whole list is cached', async () => {
         const client = new GatedClient([airport('KAAA', 47, 8), airport('KAAB', 47.1, 8), airport('KAAC', 47.2, 8)]);
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as FacilityClient, new EventBus());
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as ScanlistFacilityClient, new EventBus());
         await list.init();
         await managerJob(list);
         client.searched.length = 0;
@@ -987,7 +987,7 @@ describe('FacilityLoaderScanlist searches (characterization, #201)', () => {
         }
         facilities.push(intersection('AAAAB', 46, 8));
         const client = new GatedClient(facilities);
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Intersection, client as unknown as FacilityClient, new EventBus());
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Intersection, client as unknown as ScanlistFacilityClient, new EventBus());
         await list.init();
         await managerJob(list);
 
@@ -1125,7 +1125,7 @@ describe('FacilityLoaderScanlist while its cache refills (#428)', () => {
     // cancelled at its next search, while the second one still runs
     it('is not empty when a cancelled fill stops while the newer one still runs', async () => {
         const client = new GatedClient([airport('KAAA', 47, 8), airport('KAAB', 47.1, 8), airport('KAAC', 47.2, 8)]);
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as FacilityClient, new EventBus());
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, client as unknown as ScanlistFacilityClient, new EventBus());
         await list.init();
         await managerJob(list);
         setCacheWindow(list, 'KAAA', 'KAAB', [ICAO.value('A', '', '', 'KAAA')]); // A window that holds only KAAA
@@ -1191,8 +1191,8 @@ describe('FacilityLoaderScanlist while its cache refills (#428)', () => {
         ['failed', () => Promise.reject(new Error('the search failed'))],
     ])('is empty once the refill after deleting the last user waypoint found nothing, with the rebuild of the index %s', async (_, indexSearch) => {
         const {repo, usra, loader, list} = await oneUserWaypoint();
-        const search = loader.searchByIdentWithIcaoStructs.bind(loader);
-        loader.searchByIdentWithIcaoStructs = (filter, ident, maxItems) => maxItems === 1 ? indexSearch() : search(filter, ident, maxItems);
+        const search = loader.searchByIdentWithIcaoStructsUnfiltered.bind(loader);
+        loader.searchByIdentWithIcaoStructsUnfiltered = (filter, ident, maxItems) => maxItems === 1 ? indexSearch() : search(filter, ident, maxItems);
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         try {
             repo.remove(usra);
@@ -1262,7 +1262,7 @@ function localizers(prefix: string): Facility[] {
 describe('FacilityLoaderScanlist of the database only (#489)', () => {
 
     async function vorScanlist(facilities: Facility[]): Promise<FacilityLoaderScanlist> {
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Vor, new MemoryFacilityClient(facilities) as unknown as FacilityClient,
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Vor, new MemoryFacilityClient(facilities) as unknown as ScanlistFacilityClient,
             new EventBus(), true);
         await list.init();
         await managerJob(list);
@@ -1363,7 +1363,7 @@ class LoadGatedClient extends MemoryFacilityClient {
 // The job stops then and searches no further
 describe('FacilityLoaderScanlist of the database only, jobs overtaken while they load (#489)', () => {
     async function filledList(client: LoadGatedClient): Promise<FacilityLoaderScanlist> {
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Vor, client as unknown as FacilityClient, new EventBus(), true);
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Vor, client as unknown as ScanlistFacilityClient, new EventBus(), true);
         await list.init();
         await managerJob(list);
         return list;
@@ -1401,7 +1401,7 @@ describe('FacilityLoaderScanlist of the database only, builds overtaken (#489)',
     it('a build that a newer one overtook searches no further', async () => {
         const client = new GatedClient([vor('ABC', 47, 8), vor('KAA', 47, 8)]);
         const bus = new EventBus();
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Vor, client as unknown as FacilityClient, bus, true);
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Vor, client as unknown as ScanlistFacilityClient, bus, true);
         await list.init();
         await managerJob(list);
         const sync = () => bus.getPublisher<any>().pub(KLNFacilityRepository.SYNC_TOPIC, {}, false, false);
@@ -1422,5 +1422,111 @@ describe('FacilityLoaderScanlist of the database only, builds overtaken (#489)',
             await client.release();
         }
         expect(list.start()?.ident).toBe('ABC'); // The newest build makes the index
+    });
+});
+
+// 3-21, 3-50: the INT pages hold the named intersections. The KLN 89 trainer shows none of the coded approach fixes
+// (CF12, MA12, D104U: terminal fixes whose ident has a digit) on the INT page (checks of 2026-11-26 and 2026-11-28), but
+// the sim's search returns them. The scan list judges from the raw answer whether the sim cut it, and hides them after
+describe('FacilityLoaderScanlist, coded terminal intersections (#542)', () => {
+    const CH = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+    /**
+     * Refills the cache towards the beginning from the end of the list: a sync to an ident that is not cached throws the
+     * cache away. The list is small, so the fill of the build holds it all, and a scan back would search nothing
+     */
+    async function refillFrom(list: FacilityLoaderScanlist, ident: string): Promise<void> {
+        list.sync(ICAO.value('W', 'K1', '', ident));
+        await managerJob(list);
+    }
+
+    it('scans across a run of coded terminal intersections longer than one search between two visible ones (#542)', async () => {
+        const facilities: Facility[] = [intersection('FC', 47, 8), intersection('FE', 47.2, 8)];
+        for (let i = 0; i < 700; i++) {
+            // FD000 to FD0JG: more than one search of the cache returns
+            facilities.push(intersection('FD' + CH[Math.floor(i / 1296)] + CH[Math.floor(i / 36) % 36] + CH[i % 36], 47.1 + i * 0.0001, 8, {airport: 'KPRC'}));
+        }
+        const list = await scanlist(FacilitySearchType.Intersection, facilities);
+
+        const next = await step(list, ICAO.value('W', 'K1', '', 'FC'), 1);
+        expect(next?.ident).toBe('FE');
+        const back = await step(list, ICAO.value('W', 'K1', '', 'FE'), -1);
+        expect(back?.ident).toBe('FC');
+    });
+
+    // Review of #542: the sim's answer is cut before the coded ones are hidden, so a short visible part says nothing about
+    // whether the prefix is complete
+    it('scans to a visible intersection behind a run of coded terminal ones longer than one search in the same prefix (#542)', async () => {
+        const facilities: Facility[] = [
+            intersection('FC', 47, 8), intersection('FD0', 47.05, 9, {airport: 'KPRC'}), intersection('FDZZZ', 47.15, 9), intersection('FE', 47.2, 8),
+        ];
+        for (let i = 0; i < 700; i++) {
+            // FD000 to FD0JG
+            facilities.push(intersection('FD' + CH[Math.floor(i / 1296)] + CH[Math.floor(i / 36) % 36] + CH[i % 36], 47.1 + i * 0.0001, 8, {airport: 'KPRC'}));
+        }
+        const list = await scanlist(FacilitySearchType.Intersection, facilities);
+
+        expect(await scanToEnd(list, ICAO.value('W', 'K1', '', 'FC'), 1, 10)).toEqual(['FC', 'FDZZZ', 'FE']);
+        await refillFrom(list, 'FF');
+        expect(await scanToEnd(list, ICAO.value('W', 'K1', '', 'FE'), -1, 10)).toEqual(['FE', 'FDZZZ', 'FC']);
+    });
+
+    it('starts the index of a character at its first visible intersection behind more coded terminal ones than one index search returns (#542)', async () => {
+        const facilities: Facility[] = [intersection('AAAAA', 47, 8), intersection('FDZZZ', 47.2, 9)];
+        for (let i = 0; i < 1100; i++) {
+            // FD000 to FD0UJ
+            facilities.push(intersection('FD' + CH[Math.floor(i / 1296)] + CH[Math.floor(i / 36) % 36] + CH[i % 36], 47.1 + i * 0.0001, 8, {airport: 'KPRC'}));
+        }
+        const list = await scanlist(FacilitySearchType.Intersection, facilities);
+
+        // The top-speed jump goes to the first waypoint of the next character in the index
+        expect((await list.getNext(ICAO.value('W', 'K1', '', 'AAAAA'), MAX_SCROLL_SPEED))?.ident).toBe('FDZZZ');
+    });
+
+    it('starts the index of a character at its first visible intersection when coded terminal ones come first (#542)', async () => {
+        const list = await scanlist(FacilitySearchType.Intersection, [
+            intersection('AA1', 47, 8, {airport: 'KPRC'}), intersection('AA2', 47, 8, {airport: 'KPRC'}),
+            intersection('AAB', 47.1, 8), intersection('AAC', 47.2, 8),
+            intersection('ZZZ', 47.3, 8), intersection('ZZZ9', 47.4, 8, {airport: 'KPRC'}),
+        ]);
+
+        expect(list.start()?.ident).toBe('AAB');
+        // The top-speed jumps go to the entries of the index: the first of Z, and no last entry after it (ZZZ9 is hidden)
+        expect((await list.getNext(ICAO.value('W', 'K1', '', 'AAB'), MAX_SCROLL_SPEED))?.ident).toBe('ZZZ');
+        expect(await list.getNext(ICAO.value('W', 'K1', '', 'ZZZ'), MAX_SCROLL_SPEED)).toBeNull();
+    });
+
+    // The last entry of the index: the search of Z is cut at 1000 by the coded ZC fixes, of which it shows only ZB. The
+    // shown part is short, but the raw answer was full, so the longer prefixes are searched and ZZZZZ is found
+    it('ends the index at the last visible intersection behind more coded terminal ones than one index search returns (#542)', async () => {
+        const facilities: Facility[] = [intersection('AAAAA', 47, 8), intersection('ZB', 47.05, 9), intersection('ZZZZZ', 47.3, 9)];
+        for (let i = 0; i < 1100; i++) {
+            // ZC000 to ZC0UJ
+            facilities.push(intersection('ZC' + CH[Math.floor(i / 1296)] + CH[Math.floor(i / 36) % 36] + CH[i % 36], 47.1 + i * 0.0001, 8, {airport: 'KPRC'}));
+        }
+        const list = await scanlist(FacilitySearchType.Intersection, facilities);
+
+        // The top-speed jump from the first entry of Z goes to the last entry of the index
+        expect((await list.getNext(ICAO.value('W', 'K1', '', 'ZB'), MAX_SCROLL_SPEED))?.ident).toBe('ZZZZZ');
+    });
+
+    // #105: the index holds the first waypoint of an ident in list order; the coded terminal CF12 (region K0) sorts first
+    it('starts the index at the visible one of an ident a coded terminal intersection shares (#105, #542)', async () => {
+        const list = await scanlist(FacilitySearchType.Intersection, [
+            intersection('CF12', 47, 8), intersection('CF12', 47.1, 8, {region: 'K0', airport: 'KPRC'}),
+        ]);
+
+        expect([list.start()?.ident, list.start()?.region, list.start()?.airport]).toEqual(['CF12', 'K1', '']);
+    });
+
+    it('never shows a coded terminal intersection while scanning (#542)', async () => {
+        const list = await scanlist(FacilitySearchType.Intersection, [
+            intersection('CF10', 47, 8), intersection('CF12', 47.1, 8, {airport: 'KPRC'}), intersection('CF13', 47.2, 8),
+            intersection('CF14', 47.3, 8, {airport: 'KPRC'}), intersection('CF15', 47.4, 8),
+        ]);
+
+        expect(await scanToEnd(list, ICAO.value('W', 'K1', '', 'CF10'), 1, 10)).toEqual(['CF10', 'CF13', 'CF15']);
+        await refillFrom(list, 'CF16');
+        expect(await scanToEnd(list, ICAO.value('W', 'K1', '', 'CF15'), -1, 10)).toEqual(['CF15', 'CF13', 'CF10']);
     });
 });

@@ -329,7 +329,8 @@ pages accept.
   `{ident: 'KPRC'}`: the helper first enters that ident on APT 1. A test that needs another entry or a transition
   question does the sequence by hand (`selectPage`, `cursor`, `ent`). `test/render/harness/procedures.test.ts` does
   both.
-- A DME arc is converted to an entry waypoint `Dnnnx` and the arc's end fix. The entry is the point of the arc closest to
+- A DME arc is converted to an entry waypoint `Dnnnx` (a terminal intersection of the procedure's airport, held by the
+  leg only, in no repository) and the arc's end fix. The entry is the point of the arc closest to
   the GPS position at load time (the beginning of the arc when that point is outside it), so the position the unit boots
   at decides the entry. The arc's radials are true bearings: keep `magvar` at 0 or account for it. The arc must not be the
   first leg that survives the conversion, which replaces the leg before the arc with the entry.

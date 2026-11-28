@@ -335,3 +335,90 @@ describe('KLNFacilityLoader airways', () => {
         await expect(loader.tryGetAirway('Y200', 0, fixA.icaoStruct)).resolves.toBeNull();
     });
 });
+
+// The KLN 89 trainer finds none of the coded approach fixes (CF12, MA12, FF05, RW27, D104U, D159G: terminal fixes whose
+// ident has a digit) by its ident, but finds the named terminal fixes (PEENA, POBER, WAUKE) and the en-route D104G like
+// any intersection (checks of 2026-11-26 and 2026-11-28). The sim's search returns them all.
+describe('KLNFacilityLoader.searchByIdentWithIcaoStructs, coded terminal intersections (the KLN 89 trainer, 2026-11-28, #542)', () => {
+    it('hides a terminal intersection with a digit in its ident (CF12) from the intersection search and the search of all types', async () => {
+        const {loader} = setup([intersection('CF12', 47, 8, {airport: 'KPRC'}), intersection('CF13', 47.1, 8)]);
+        expect((await loader.searchByIdentWithIcaoStructs(FacilitySearchType.Intersection, 'CF1')).map(describeIcao)).toEqual(['CF13 W K1']);
+        expect((await loader.searchByIdentWithIcaoStructs(FacilitySearchType.All, 'CF1')).map(describeIcao)).toEqual(['CF13 W K1']);
+    });
+
+    it('finds a terminal intersection with an all-letter name (PEENA) like any intersection', async () => {
+        const {loader} = setup([intersection('PEENA', 47, 8, {airport: 'KOSH'})]);
+        expect((await loader.searchByIdentWithIcaoStructs(FacilitySearchType.Intersection, 'PEEN')).map(describeIcao)).toEqual(['PEENA W K1']);
+    });
+
+    it('finds an en-route intersection with digits (D104G)', async () => {
+        const {loader} = setup([intersection('D104G', 47, 8)]);
+        expect((await loader.searchByIdentWithIcaoStructs(FacilitySearchType.Intersection, 'D104')).map(describeIcao)).toEqual(['D104G W K1']);
+    });
+
+    // The sim gives terminal NDBs an airport too; only intersections are hidden
+    it('finds a terminal NDB with a digit in its ident', async () => {
+        const icaoStruct = ICAO.value('N', 'K1', 'KPRC', 'OM12');
+        const terminalNdb = {...ndb('OM12', 47, 8), icaoStruct, icao: ICAO.valueToStringV1(icaoStruct)} as Facility;
+        const {loader} = setup([terminalNdb]);
+        expect((await loader.searchByIdentWithIcaoStructs(FacilitySearchType.Ndb, 'OM1')).map(icao => `${icao.ident} ${icao.type} ${icao.airport}`))
+            .toEqual(['OM12 N KPRC']);
+    });
+
+    // The autofill of the ident entry asks for one result
+    it('finds the first visible intersection behind coded terminal ones when asked for one result', async () => {
+        const {loader} = setup([
+            intersection('AAA1', 47, 8, {airport: 'KPRC'}), intersection('AAA2', 47, 8, {airport: 'KPRC'}), intersection('AAA3', 47, 8),
+        ]);
+        expect((await loader.searchByIdentWithIcaoStructs(FacilitySearchType.Intersection, 'A', 1)).map(describeIcao)).toEqual(['AAA3 W K1']);
+    });
+
+    it('fills maxItems behind a run of coded terminal ones', async () => {
+        const {loader} = setup([
+            ...['BA1', 'BA2', 'BA3'].map(i => intersection(i, 47, 8, {airport: 'KPRC'})),
+            ...['BAD', 'BAE', 'BAF'].map(i => intersection(i, 47, 8)),
+        ]);
+        expect((await loader.searchByIdentWithIcaoStructs(FacilitySearchType.Intersection, 'B', 2)).map(icao => icao.ident)).toEqual(['BAD', 'BAE']);
+    });
+
+    // The longest run of coded terminal fixes between two visible idents in the navdata of AIRAC 2607 is about 1940
+    // (prefix FD); the sim's search starts with them too
+    it('finds the first visible intersection behind a run of 2000 coded terminal ones', async () => {
+        const CH = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        const facilities: Facility[] = [];
+        for (let i = 0; i < 2000; i++) {
+            facilities.push(intersection('FD' + CH[Math.floor(i / 1296)] + CH[Math.floor(i / 36) % 36] + CH[i % 36], 47 + i * 0.0001, 8, {airport: 'KPRC'}));
+        }
+        facilities.push(intersection('FDZZZ', 47, 8));
+        const {loader} = setup(facilities);
+        expect((await loader.searchByIdentWithIcaoStructs(FacilitySearchType.Intersection, 'FD', 1)).map(describeIcao)).toEqual(['FDZZZ W K1']);
+    });
+
+    // The widening runs only while the sim's answer was full, which a complete short answer is not
+    it('asks the sim once when the answer is complete and nothing is hidden', async () => {
+        const client = new MemoryFacilityClient([intersection('CAA', 47, 8), intersection('CAB', 47.1, 8)]);
+        let calls = 0;
+        const original = client.searchByIdentWithIcaoStructs.bind(client);
+        client.searchByIdentWithIcaoStructs = (...args: Parameters<typeof original>) => {
+            calls++;
+            return original(...args);
+        };
+        const repo = KLNFacilityRepository.getRepository(new EventBus());
+        const loader = new KLNFacilityLoader(client as unknown as ActualFacilityClient, repo);
+        expect((await loader.searchByIdentWithIcaoStructs(FacilitySearchType.Intersection, 'CA', 40)).map(describeIcao)).toEqual(['CAA W K1', 'CAB W K1']);
+        expect(calls).toBe(1);
+    });
+
+    it('lists only the en-route intersection of an ident a coded terminal fix shares (3-15)', async () => {
+        const {loader} = setup([intersection('CF12', 47, 8, {airport: 'KPRC'}), intersection('CF12', 47.5, 8)]);
+        const found = await loader.findNearestFacilitiesByIdent(FacilitySearchType.Intersection, 'CF12', 47, 8);
+        expect(found.map(f => f.lat)).toEqual([47.5]);
+    });
+
+    // The scan list asks for the raw answer: it decides from its length whether the sim cut it
+    it('leaves the unfiltered search raw', async () => {
+        const {loader} = setup([intersection('CF12', 47, 8, {airport: 'KPRC'}), intersection('CF13', 47.1, 8)]);
+        expect((await loader.searchByIdentWithIcaoStructsUnfiltered(FacilitySearchType.Intersection, 'CF1', 40)).map(describeIcao))
+            .toEqual(['CF12 W K1', 'CF13 W K1']);
+    });
+});

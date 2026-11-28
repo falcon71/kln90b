@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {EventBus, Facility, FacilityClient, FacilitySearchType, ICAO, IcaoValue} from '@microsoft/msfs-sdk';
-import {FacilityLoaderScanlist} from '../../../../kln90b/data/navdata/Scanlist';
+import {EventBus, Facility, FacilitySearchType, ICAO, IcaoValue} from '@microsoft/msfs-sdk';
+import {FacilityLoaderScanlist, ScanlistFacilityClient} from '../../../../kln90b/data/navdata/Scanlist';
 import {KLNFacilityRepository} from '../../../../kln90b/data/navdata/KLNFacilityRepository';
 import {MemoryFacilityClient} from '../../../harness/navdata/MemoryFacilityClient';
 import {intersection} from '../../../harness/navdata/builders';
@@ -84,7 +84,7 @@ describe.each([
         const icaos = facilities.map(f => f.icaoStruct).sort(listOrder);
         const sorted = icaos.map(key); // list order, each waypoint once: the expectation
         const bus = new EventBus();
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Intersection, makeClient(facilities) as unknown as FacilityClient, bus);
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Intersection, makeClient(facilities) as unknown as ScanlistFacilityClient, bus);
         await list.init();
         await managerJob(list);
 
@@ -114,7 +114,7 @@ describe('FacilityLoaderScanlist with more waypoints of one ident than half its 
         }
         facilities.push(intersection('AAAAB', 46, 8), intersection('AAAAC', 46.1, 8));
         const icaos = facilities.map(f => f.icaoStruct).sort(listOrder);
-        const list = new FacilityLoaderScanlist(FacilitySearchType.Intersection, new IgnoringMaxItemsClient(facilities) as unknown as FacilityClient, new EventBus());
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Intersection, new IgnoringMaxItemsClient(facilities) as unknown as ScanlistFacilityClient, new EventBus());
         await list.init();
         await managerJob(list);
 

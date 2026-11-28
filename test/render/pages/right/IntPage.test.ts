@@ -965,3 +965,26 @@ describe('stored user intersection, the reference after a change (#490)', () => 
         expect(Screen.read().status().right).toBe('CRSR'); // nothing waits for ENT
     });
 });
+
+// 3-50: the INT pages hold the named intersections. The KLN 89 trainer finds no coded approach fix (CF12, a terminal fix
+// with a digit in its ident) on the INT page, but finds a named terminal fix (PEENA) like any intersection
+describe('INT page terminal waypoints (#542)', () => {
+    it('does not find a coded terminal intersection by its ident (CF12, the KLN 89 trainer, 2026-11-26, #542)', async () => {
+        const unit = await bootUnit({facilities: [intersection('CF12', 47.5, 8.5, {airport: 'KPRC'})], position: {lat: 47, lon: 8}});
+        await unit.panel.selectPage('R', 'INT  ');
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'CF12');
+        expect(Screen.read().rows('R')).toEqual([' CF12      ', '           ', 'CREATE NEW ', 'WPT AT:    ', 'USER POS?  ', 'PRES POS?  ']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('finds a named terminal intersection by its ident (PEENA, the KLN 89 trainer, 2026-11-28, #542)', async () => {
+        const unit = await bootUnit({facilities: [intersection('PEENA', 47.5, 8.5, {airport: 'KOSH'})], position: {lat: 47, lon: 8}});
+        await unit.panel.selectPage('R', 'INT  ');
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'PEENA');
+        // The INT page of PEENA at N 47°30' E 8°30', with no VOR in the database for a reference
+        expect(Screen.read().rows('R')).toEqual([' PEENA     ', 'REF:  _____', 'RAD: ___._°', 'DIS:___._nm', "N 47°30.00'", "E  8°30.00'"]);
+        expect(unit.errors).toEqual([]);
+    });
+});
