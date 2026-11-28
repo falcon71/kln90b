@@ -3,6 +3,7 @@ import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {BoundaryFacility, BoundaryType} from '@microsoft/msfs-sdk';
 import {airspace} from '../../../harness/navdata/airspaces';
 import {airport} from '../../../harness/navdata/builders';
+import {seattleClassB} from '../../../harness/navdata/airspaceCopies';
 import {Screen} from '../../../harness/render/screen';
 
 /** Boots with KAAA and KBBB (60 NM due south), enters them on TRI 3 with the keyboard and selects TRI 4 */
@@ -97,7 +98,8 @@ describe('TRI 4 page (#526)', () => {
             airspace(name, BoundaryType.Restricted, [[46.5 + d, 8 - d], [46.5 + d, 8 + d], [46.5 - d, 8 + d], [46.5 - d, 8 - d]]);
         const unit = await bootUnit({
             facilities: [airport('KAAA', 47.0, 8.0), airport('KBBB', 46.0, 8.0)],
-            airspaces: [half('R-ONE', 0.05), half('R-TWO', 0.06), half('R-THREE', 0.07)],
+            // The boxes are 0.02 degrees apart, more than the 0.01 degrees within which boundaries are copies (#548)
+            airspaces: [half('R-ONE', 0.05), half('R-TWO', 0.07), half('R-THREE', 0.09)],
         });
         await settle(unit);
         await unit.panel.selectPage('L', 'TRI 3');
@@ -228,7 +230,8 @@ describe('TRI 4 page (#547)', () => {
 describe('TRI 4 page (#525)', () => {
     const half = (name: string, d: number): BoundaryFacility =>
         airspace(name, BoundaryType.Restricted, [[46.5 + d, 8 - d], [46.5 + d, 8 + d], [46.5 - d, 8 + d], [46.5 - d, 8 - d]]);
-    const AREAS = [half('R-ONE', 0.05), half('R-TWO', 0.06), half('R-THREE', 0.07), half('R-FOUR', 0.08)];
+    // The boxes are 0.02 degrees apart, more than the 0.01 degrees within which boundaries are copies (#548)
+    const AREAS = [half('R-ONE', 0.05), half('R-TWO', 0.07), half('R-THREE', 0.09), half('R-FOUR', 0.11)];
 
     async function bootRoute(delayMs: number): Promise<HeadlessUnit> {
         const unit = await bootUnit({
@@ -338,6 +341,34 @@ describe('TRI 4 page (#523)', () => {
         await vi.advanceTimersByTimeAsync(2000);
 
         expect(Screen.read().rows('L').slice(2, 6)).toEqual(['SEATTLE    ', ' CL B      ', 'R-ONE      ', ' REST      ']);
+        expect(Screen.read().status().left).toBe('TRI 4'); // One page: nothing more to list
+    });
+});
+
+// #548: in the MSFS 2024 navdata (sim check 2026-11-28) the copies of one sector differ slightly in their vectors, boxes
+// and limits. The route runs from KAAA south to KBBB through both sectors of the Seattle-like Class B of the fixture,
+// each held three times under other names
+describe('TRI 4 page (#548)', () => {
+    it('lists the Seattle Class B once as SEATTLE CL B for a route through its copies (#548)', async () => {
+        const unit = await bootUnit({
+            facilities: [airport('KAAA', 47.3, -122.3), airport('KBBB', 46.9, -122.3)],
+            airspaces: seattleClassB(),
+        });
+        await settle(unit);
+        await unit.panel.selectPage('L', 'TRI 3');
+        await unit.panel.cursor('L');
+        await unit.panel.type('L', 'KAAA');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await unit.panel.type('L', 'KBBB');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await unit.panel.cursor('L');
+        await unit.panel.selectPage('L', 'TRI 4');
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(unit.errors).toEqual([]);
+        expect(Screen.read().rows('L').slice(2, 6)).toEqual(['SEATTLE    ', ' CL B      ', '           ', '           ']);
         expect(Screen.read().status().left).toBe('TRI 4'); // One page: nothing more to list
     });
 });

@@ -1234,18 +1234,32 @@ browsed afterwards. A flagged navigation (null time) posts nothing and does not 
 - `AirspaceAlert` (3-39) uses `NearestLodBoundarySearchSession` every 10 s with `SPECIAL_USE_AIRSPACE_FILTER`. It is
   inhibited in ARM/APR modes and posts `AirspaceAlertMessage` / `InsideAirspaceMessage`. It warns when the 10-minute
   projection of the track meets the area or the area is within 2 NM (`ALERT_DISTANCE_NM`, 3-40, B-1, #189), with the
-  vertical check applied to both. The sim holds most areas two or three times, as boundaries with the same type, limits
-  and vectors but other names and ids (#410), and a Class B or C area as several sectors with the same name and type
-  (#523). The alert works on areas (`AirspaceAreas.groupedAreas()`, built by `groupAirspaceAreas`): a union-find over
-  every held copy joins boundaries with the same `airspaceAreaKey` and, for Class B and C only, sectors with the same
-  type and a non-empty name whose bounding boxes are within 10 NM of each other (`SECTOR_JOIN_DISTANCE_NM`: generic
-  names such as AIRSPACE CLASS C occur at unrelated airports, while an area's sectors touch). Only boundaries of the
-  same type and name are compared, so the cost stays near-linear. An `AirspaceArea` has a key, the shortest name over all its copies (ties by the lowest id),
-  its type and one representative copy per sector. The search session's per-id bookkeeping stays. The warned and
-  entered areas are remembered by the area's key, so a change of the shown copy posts no second message. Any other area
-  keeps its `airspaceAreaKey`; a Class B or C area is keyed by its type and its smallest name, so a sector entering or
-  leaving the alert's search keeps the area's messages. Two unrelated areas of that type and name in one search also
-  take the smallest copy key of their sectors. On every check the alert hands each open message the current area of
+  vertical check applied to both. The sim holds most areas two or three times, as boundaries with other names and ids
+  (#410), and a Class B or C area as several sectors with the same name and type (#523). In the MSFS 2024 navdata the
+  copies also differ slightly (#548, sim check 2026-11-28): other vector counts, boxes about 0.001 degrees apart and
+  limits a foot apart (a MOA with ceilings of 3999 and 4000 ft, one copy with another floor altitude type). So two
+  boundaries are copies (`areCopies`) when they have the same type, floors and ceilings each within 50 ft (the altitude
+  types ignored) and bounding boxes within 0.01 degrees on each edge. The alert works on areas
+  (`AirspaceAreas.groupedAreas()`, built by `groupAirspaceAreas`): a union-find over every held copy joins the copies
+  of each sector and, for Class B and C only, sectors with the same type and a non-empty name whose bounding boxes are
+  within 10 NM of each other (`SECTOR_JOIN_DISTANCE_NM`: generic names such as AIRSPACE CLASS C occur at unrelated
+  airports, while an area's sectors touch). The Seattle sectors, each held as `ANM WA B SEATTLE (N)`, `SEATTLE AREA N`
+  and `SEATTLE`, are joined through their copies named SEATTLE; Spokane and Fairchild AFB, adjacent Class C areas with
+  their own names, stay two. The union-find chains the copy relation, so distinct areas of one type with limits within
+  50 ft whose box edges step by 0.01 degrees or less from one to the next would merge; the real sectors of one area have
+  clearly different boxes. Copies are compared only within one type and a 0.01-degree bucket of the top edge, and
+  sectors only within one type and name, so the cost stays near-linear (about 0.1 ms in Node for 300 boundaries; the
+  `airspaceAreaKey` of a facility is built once, on first sight). An `AirspaceArea` has a key, the shortest name over
+  all its copies (ties by the lowest id), its type and one copy per sector: the one with the most vectors (ties by the
+  lowest id), whose outline and limits the checks use, because the shortest-named copy is often the coarsest outline
+  (SEATTLE 15 vectors against 35 and 37, #548). The search session's per-id
+  bookkeeping stays. The warned and entered areas are remembered by the area's key, so a change of the shown copy posts
+  no second message. Any other area is keyed by the smallest `airspaceAreaKey` over its copies: it stays while the same
+  copies are held, and changes (posting the message again) only when the copy with the smallest key leaves the search
+  alone or a copy with a smaller one enters; copies have nearly the same box, so the search finds and drops them
+  together. A Class B or C area is keyed by its type and its shortest name (ties by the smallest), so a sector entering
+  or leaving the alert's search keeps the area's messages; the longer names differ per sector (#548). Two unrelated
+  areas of that type and name in one search also take the smallest copy key of their copies. On every check the alert hands each open message the current area of
   its key, so a sector that joined the search since the message was posted counts. An area is inside, met by the track or
   within 2 NM when any of its sectors is (`isInsideArea`, `intersectsArea`, `distanceToAreaNm`). A Class B or C area is
   one cylinder below the highest ceiling of its sectors (3-40), which the message shows; any other area has one sector
@@ -1331,7 +1345,8 @@ browsed afterwards. A flagged navigation (null time) posts nothing and does not 
   `NearestLodBoundarySearchSession`, which reports a result as the difference from its previous search. So the class
   mirrors the session in one map (every added airspace in, every removed one out) and runs the searches one at a time
   in a FIFO queue; each queued run sets its own type mask first (#102). The map is an `AirspaceAreas`, so the lists of
-  `getAirspacesAt` and `getAirspaces` hold one boundary per group of identical copies, under the shortest name (#410).
+  `getAirspacesAt` and `getAirspaces` hold one boundary per group of copies, under the shortest name (#410); copies
+  match within 50 ft and 0.01 degrees (`areCopies`, #548, sim check 2026-11-28).
   `getAirspacesAt` (OTH 2, the APT 1 airspace row) searches at radius 0 and keeps only the airspaces that contain the
   point (`BoundaryUtils.isInside`), because the SDK seems to only check the bounding box ("CANADA RVSM"). `getAirspaces`
   (CTR 1) returns the airspaces whose box meets the search circle and leaves the geometry to the caller.

@@ -1,7 +1,8 @@
 import {describe, expect, it} from 'vitest';
 import {BoundaryAltitudeType, BoundaryFacility, BoundaryType, BoundaryVectorType, LodBoundary} from '@microsoft/msfs-sdk';
 import {airspace, AirspaceOptions, circularAirspace} from '../../../harness/navdata/airspaces';
-import {AirspaceAreas, airspaceAreaKey, groupAirspaceAreas} from '../../../../kln90b/data/navdata/AirspaceAreas';
+import {AirspaceAreas, airspaceAreaKey, groupAirspaceAreas, isInsideArea} from '../../../../kln90b/data/navdata/AirspaceAreas';
+import {boardmanLowMoa, boxCopy, r6714e, seattleClassB, spokaneFairchildClassC} from '../../../harness/navdata/airspaceCopies';
 
 // #410: the sim holds most airspaces more than once, as boundaries with the same type, limits and vectors but other
 // names and ids. These are the project's own rules for one area per group of copies; no manual page covers them. The
@@ -93,7 +94,7 @@ describe('AirspaceAreas (#410)', () => {
         areas.add(short);
 
         const grouped = areas.groupedAreas();
-        expect(grouped.map(a => ({key: a.key, name: a.name, sectors: a.sectors}))).toEqual([{key: airspaceAreaKey(long.facility), name: 'R-4711', sectors: [short]}]);
+        expect(grouped.map(a => ({key: a.key, name: a.name, sectors: a.sectors}))).toEqual([{key: airspaceAreaKey(long.facility), name: 'R-4711', sectors: [long]}]);
         expect(areas.copies()).toEqual([long, short]);
     });
 
@@ -169,7 +170,7 @@ describe('groupAirspaceAreas (#523)', () => {
         const aCopy = boundary('SEA', {}, west, BoundaryType.ClassB);
         const b = boundary('SEATTLE CLASS B', {maxFt: 7000}, east, BoundaryType.ClassB);
 
-        expect(groupAirspaceAreas([a, aCopy, b]).map(shape)).toEqual([{name: 'SEA', type: BoundaryType.ClassB, sectors: [aCopy, b]}]);
+        expect(groupAirspaceAreas([a, aCopy, b]).map(shape)).toEqual([{name: 'SEA', type: BoundaryType.ClassB, sectors: [a, b]}]);
     });
 
     // Generic names such as AIRSPACE CLASS C occur at unrelated airports, while the sectors of one area touch: boundaries
@@ -227,6 +228,161 @@ describe('groupAirspaceAreas (#523)', () => {
 
         const areas = groupAirspaceAreas([long, short]);
 
-        expect(areas.map(a => ({key: a.key, name: a.name, sectors: a.sectors}))).toEqual([{key: airspaceAreaKey(long.facility), name: 'R-4711', sectors: [short]}]);
+        expect(areas.map(a => ({key: a.key, name: a.name, sectors: a.sectors}))).toEqual([{key: airspaceAreaKey(long.facility), name: 'R-4711', sectors: [long]}]);
+    });
+});
+
+// #548: in the MSFS 2024 navdata (sim check 2026-11-28) the copies of one airspace differ slightly: other vector counts,
+// bounding boxes about 0.001 degrees apart and limits a foot apart. Two boundaries are copies when they have the same type,
+// limits within 50 ft (floor and ceiling apart, altitude types ignored) and boxes within 0.01 degrees on each edge. The
+// project's own rule, no manual page.
+describe('copies that differ slightly (#548)', () => {
+    const shape = (a: { name: string, type: BoundaryType, sectors: LodBoundary[] }) => ({name: a.name, type: a.type, sectors: a.sectors});
+    const lod = (facilities: BoundaryFacility[]) => facilities.map(f => new LodBoundary(f));
+
+    it('makes one area SEATTLE of two Class B sectors held three times each (#548)', () => {
+        const s = lod(seattleClassB());
+
+        expect(groupAirspaceAreas(s).map(shape)).toEqual([{name: 'SEATTLE', type: BoundaryType.ClassB, sectors: [s[1], s[4]]}]);
+    });
+
+    it('keeps Spokane and Fairchild AFB, adjacent Class C areas, apart (#548)', () => {
+        const s = lod(spokaneFairchildClassC());
+
+        expect(groupAirspaceAreas(s).map(shape)).toEqual([
+            {name: 'SPOKANE', type: BoundaryType.ClassC, sectors: [s[0]]},
+            {name: 'FAIRCHILD AFB', type: BoundaryType.ClassC, sectors: [s[4]]},
+        ]);
+    });
+
+    it('makes one area of a restricted area held twice with other vector counts (#548)', () => {
+        const r = lod(r6714e());
+
+        expect(groupAirspaceAreas(r).map(shape)).toEqual([{name: 'R-6714E', type: BoundaryType.Restricted, sectors: [r[0]]}]);
+    });
+
+    it('makes one area of a MOA whose copies have ceilings of 3999 and 4000 ft and another floor type (#548)', () => {
+        const m = lod(boardmanLowMoa());
+
+        expect(groupAirspaceAreas(m).map(shape)).toEqual([{name: 'BOARDMAN LOW MOA', type: BoundaryType.MOA, sectors: [m[1]]}]);
+    });
+
+    const box = {top: 46.75, left: -120.30, bottom: 46.55, right: -120.05};
+    // Outward and inward: the difference counts in either direction
+    it.each([
+        ['top', 'outward', {...box, top: box.top + 0.02}],
+        ['left', 'outward', {...box, left: box.left - 0.02}],
+        ['bottom', 'outward', {...box, bottom: box.bottom - 0.02}],
+        ['right', 'outward', {...box, right: box.right + 0.02}],
+        ['top', 'inward', {...box, top: box.top - 0.02}],
+        ['left', 'inward', {...box, left: box.left + 0.02}],
+        ['bottom', 'inward', {...box, bottom: box.bottom + 0.02}],
+        ['right', 'inward', {...box, right: box.right - 0.02}],
+    ])('keeps two boundaries apart whose %s edges are 0.02 degrees apart, %s (#548)', (_edge, _direction, other) => {
+        const a = new LodBoundary(boxCopy('R-ONE', BoundaryType.Restricted, box, 8));
+        const b = new LodBoundary(boxCopy('R-ONE COPY', BoundaryType.Restricted, other, 12));
+
+        expect(groupAirspaceAreas([a, b]).map(shape)).toEqual([
+            {name: 'R-ONE', type: BoundaryType.Restricted, sectors: [a]},
+            {name: 'R-ONE COPY', type: BoundaryType.Restricted, sectors: [b]},
+        ]);
+    });
+
+    // Top edges 0.015 degrees apart fall into neighboring buckets of 0.01 degrees, so the two are compared, and the top
+    // edges keep them apart, whichever comes first
+    it.each([
+        ['higher', false, 0.015],
+        ['lower', false, -0.015],
+        ['higher', true, 0.015],
+        ['lower', true, -0.015],
+    ])('keeps two boundaries apart whose top edges are 0.015 degrees apart, the second %s (reversed: %s) (#548)', (_what, reversed, shift) => {
+        const a = new LodBoundary(boxCopy('R-ONE', BoundaryType.Restricted, box, 8));
+        const b = new LodBoundary(boxCopy('R-ONE COPY', BoundaryType.Restricted, {...box, top: box.top + shift}, 12));
+
+        expect(groupAirspaceAreas(reversed ? [b, a] : [a, b])).toHaveLength(2);
+    });
+
+    // The top edges, 46.745 and 46.754, lie on both sides of 46.75: the copies are found across a multiple of 0.01 degrees,
+    // whichever comes first
+    it.each([false, true])('joins two boundaries whose edges are all 0.009 degrees apart (reversed: %s) (#548)', (reversed) => {
+        const low = {...box, top: 46.745};
+        const a = new LodBoundary(boxCopy('R-ONE', BoundaryType.Restricted, low, 8));
+        const b = new LodBoundary(boxCopy('R-ONE COPY', BoundaryType.Restricted,
+            {top: low.top + 0.009, left: low.left - 0.009, bottom: low.bottom + 0.009, right: low.right - 0.009}, 12));
+
+        expect(groupAirspaceAreas(reversed ? [b, a] : [a, b]).map(shape)).toEqual([{name: 'R-ONE', type: BoundaryType.Restricted, sectors: [b]}]);
+    });
+
+    // The copy with the shortest name is a coarse diamond inside the box; the detailed copy fills the box. A point near
+    // the north-east corner is inside the detailed outline only, so the area holds it, under the shortest name
+    it('uses the copy with the most vectors as the geometry of a sector, and the shortest name as the name (#548)', () => {
+        const midLat = (box.top + box.bottom) / 2;
+        const midLon = (box.left + box.right) / 2;
+        const coarse = new LodBoundary(airspace('R-ONE', BoundaryType.Restricted,
+            [[box.top, midLon], [midLat, box.right], [box.bottom, midLon], [midLat, box.left]]));
+        const detailed = new LodBoundary(boxCopy('R-ONE DETAILED', BoundaryType.Restricted, box, 12));
+
+        for (const input of [[coarse, detailed], [detailed, coarse]]) {
+            const areas = groupAirspaceAreas(input);
+            expect(areas.map(shape)).toEqual([{name: 'R-ONE', type: BoundaryType.Restricted, sectors: [detailed]}]);
+            expect(isInsideArea(areas[0], box.top - 0.01, box.right - 0.01)).toBe(true);
+        }
+    });
+
+    it.each([
+        ['floors 100 ft apart', 2, {minFt: 1100, maxFt: 5000}],
+        ['ceilings 100 ft apart', 2, {minFt: 1000, maxFt: 5100}],
+        ['floors and ceilings 49 ft apart', 1, {minFt: 1049, maxFt: 4951}],
+    ])('makes two boundaries with %s into %i area(s) (#548)', (_what, count, limits) => {
+        const a = new LodBoundary(boxCopy('R-ONE', BoundaryType.Restricted, box, 8, {minFt: 1000, maxFt: 5000}));
+        const b = new LodBoundary(boxCopy('R-ONE COPY', BoundaryType.Restricted, box, 12, limits));
+
+        expect(groupAirspaceAreas([a, b])).toHaveLength(count);
+    });
+
+    it('keeps a restricted area and a danger area with the same box and limits apart (#548)', () => {
+        const a = new LodBoundary(boxCopy('R-ONE', BoundaryType.Restricted, box, 8));
+        const b = new LodBoundary(boxCopy('R-ONE', BoundaryType.Danger, box, 8));
+
+        expect(groupAirspaceAreas([a, b])).toHaveLength(2);
+    });
+
+    // The alert remembers its messages by the key: the copies coming in another order, or a sector of the Class B leaving
+    // the search, must not re-key the area. The ANM names differ per sector, so the key takes the shortest name
+    it('keys the Seattle Class B the same with one or both sectors and in any order (#548)', () => {
+        const s = lod(seattleClassB());
+        const key = groupAirspaceAreas(s)[0].key;
+
+        expect(groupAirspaceAreas(s.slice(0, 3))[0].key).toBe(key);
+        expect(groupAirspaceAreas(s.slice(3))[0].key).toBe(key);
+        expect(groupAirspaceAreas([...s].reverse())[0].key).toBe(key);
+    });
+
+    it('keys a restricted area held twice the same whichever copy comes first (#548)', () => {
+        const r = lod(r6714e());
+
+        expect(groupAirspaceAreas([r[1], r[0]])[0].key).toBe(groupAirspaceAreas(r)[0].key);
+    });
+});
+
+describe('AirspaceAreas with copies that differ slightly (#548)', () => {
+    it('returns one boundary for a restricted area held twice with other vector counts, under the shortest name (#548)', () => {
+        const [yakima, plain] = r6714e().map(f => new LodBoundary(f));
+        const areas = new AirspaceAreas();
+        areas.add(yakima);
+        areas.add(plain);
+
+        expect(areas.areas()).toEqual([plain]);
+
+        areas.remove(plain.facility.id);
+        expect(areas.areas()).toEqual([yakima]);
+    });
+
+    it('returns one boundary per sector of the Seattle Class B (#548)', () => {
+        const s = seattleClassB().map(f => new LodBoundary(f));
+        const areas = new AirspaceAreas();
+        s.forEach(b => areas.add(b));
+
+        expect(areas.areas()).toEqual([s[2], s[5]]);
     });
 });

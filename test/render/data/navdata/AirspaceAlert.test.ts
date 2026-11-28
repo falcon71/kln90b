@@ -8,6 +8,7 @@ import {savedFlightplan} from '../../../harness/storage';
 import {pointFrom} from '../../../harness/flight/geo';
 import {APR_ARM_SWITCH, NO_ALTIMETER, panelXml} from '../../../harness/panelXml';
 import {messages} from '../../../harness/readers';
+import {boxCopy, r6714e, R6714E_BOX} from '../../../harness/navdata/airspaceCopies';
 import {NavMode} from '../../../../kln90b/data/VolatileMemory';
 
 /** REAL GPS acquisition: an engine-running boot with no stored position posts POSITION DIFFERS, which a FAST one no longer does (#468) */
@@ -1040,5 +1041,37 @@ describe('the sectors of a Class B (3-40, #523)', () => {
 
         expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE SEATTLE           CL B BELOW 10000ft']);
         expect(unit.props.messageHandler.getMessages().filter(m => m.message[0] === 'INSIDE SPC USE AIRSPACE').map(m => m.seen)).toEqual([true]);
+    });
+});
+
+// #548: in the MSFS 2024 navdata (sim check 2026-11-28) the copies of one area differ slightly in their vectors, boxes
+// and limits. The restricted area of the fixture is held twice, with 81 and 33 vectors, boxes 0.001 degrees and limits a
+// foot apart; the alert sees one area under the shortest name, with the limits of the copy with the most vectors, which
+// is the sector's geometry
+describe('copies of one area that differ slightly (#548)', () => {
+    it('gives one INSIDE SPC USE AIRSPACE for the two copies of a restricted area (#548)', async () => {
+        const unit = await bootUnit({position: {lat: 46.65, lon: -120.175}, altitudeFt: 1200, airspaces: r6714e()});
+        await settle(unit);
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+
+        expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE R-6714E           REST 0ft to 29000ft']);
+    });
+
+    // The copy with the shortest name is a coarse diamond inside the box, the other copy fills it. The aircraft near the
+    // north-east corner is inside the detailed outline only
+    it('tests the position against the copy with the most vectors (#548)', async () => {
+        const b = R6714E_BOX;
+        const midLat = (b.top + b.bottom) / 2;
+        const midLon = (b.left + b.right) / 2;
+        const unit = await bootUnit({
+            position: {lat: b.top - 0.01, lon: b.right - 0.01}, altitudeFt: 1200, airspaces: [
+                airspace('R-6714E', BoundaryType.Restricted, [[b.top, midLon], [midLat, b.right], [b.bottom, midLon], [midLat, b.left]], {minFt: 0, maxFt: 29000}),
+                boxCopy('R-6714E YAKIMA', BoundaryType.Restricted, b, 80, {minFt: 0, maxFt: 29000}),
+            ],
+        });
+        await settle(unit);
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+
+        expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE R-6714E           REST 0ft to 29000ft']);
     });
 });

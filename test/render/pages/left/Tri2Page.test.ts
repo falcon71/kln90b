@@ -11,8 +11,9 @@ import {Screen} from '../../../harness/render/screen';
 const POS = {lat: 47.0, lon: 8.0};
 
 /**
- * A restricted area of 5 NM by 5 NM around the present position. Areas of the same shape and limits are copies of one
- * area to the unit (#410), so a test of several areas gives each its own half size.
+ * A restricted area of 5 NM by 5 NM around the present position. Areas of the same type whose limits are within 50 ft and
+ * whose boxes are within 0.01 degrees (0.6 NM) on each edge are copies of one area to the unit (#410, #548), so a test of
+ * several areas gives each its own half size, 1 NM apart.
  */
 function areaAtPosition(name: string, halfSizeNm = 2.5): BoundaryFacility {
     const n = pointFrom(POS, 0, halfSizeNm).lat;
@@ -71,8 +72,8 @@ describe('TRI 2 page (5-4)', () => {
     // holds the header, the ESA and two areas; the later pages hold whole areas over all six rows (#526)
     it('shows the ESA and two areas on page 1 and three areas over all six rows on page 2 (5-4, trainer 2026-11-28, #526)', async () => {
         const unit = await tri2After1([
-            areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 2.6), areaAtPosition('R-THREE', 2.7),
-            areaAtPosition('R-FOUR', 2.8), areaAtPosition('R-FIVE', 2.9),
+            areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 3.5), areaAtPosition('R-THREE', 4.5),
+            areaAtPosition('R-FOUR', 5.5), areaAtPosition('R-FIVE', 6.5),
         ]);
         const first = Screen.read();
         expect(first.status().left).toBe('TRI+2');
@@ -96,8 +97,8 @@ describe('TRI 2 page (5-4)', () => {
 
     it('shows page 1 again with its header and ESA after page 2 and back (#526)', async () => {
         const unit = await tri2After1([
-            areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 2.6), areaAtPosition('R-THREE', 2.7),
-            areaAtPosition('R-FOUR', 2.8), areaAtPosition('R-FIVE', 2.9),
+            areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 3.5), areaAtPosition('R-THREE', 4.5),
+            areaAtPosition('R-FOUR', 5.5), areaAtPosition('R-FIVE', 6.5),
         ]);
         const first = Screen.read().rows('L');
         await unit.panel.inner('L', 1);
@@ -112,7 +113,7 @@ describe('TRI 2 page (5-4)', () => {
     });
 
     it('leaves the rows after the last area blank on a short last page (trainer 2026-11-28, #526)', async () => {
-        const unit = await tri2After1([areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 2.6), areaAtPosition('R-THREE', 2.7)]);
+        const unit = await tri2After1([areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 3.5), areaAtPosition('R-THREE', 4.5)]);
         const firstRows = Screen.read().rows('L');
         await unit.panel.inner('L', 1);
         const secondRows = Screen.read().rows('L');
@@ -125,8 +126,8 @@ describe('TRI 2 page (5-4)', () => {
 
     it("keeps every area's name and type on one page (#526)", async () => {
         const unit = await tri2After1([
-            areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 2.6), areaAtPosition('R-THREE', 2.7),
-            areaAtPosition('R-FOUR', 2.8), areaAtPosition('R-FIVE', 2.9), areaAtPosition('R-SIX', 3.0),
+            areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 3.5), areaAtPosition('R-THREE', 4.5),
+            areaAtPosition('R-FOUR', 5.5), areaAtPosition('R-FIVE', 6.5), areaAtPosition('R-SIX', 7.5),
         ]);
         const pages: string[][] = [Screen.read().rows('L').slice(2, 6)];
         await unit.panel.inner('L', 1);
@@ -211,7 +212,7 @@ describe('TRI 2 page (#547)', () => {
 });
 
 describe('TRI 2 page (#525)', () => {
-    const FOUR = [areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 2.6), areaAtPosition('R-THREE', 2.7), areaAtPosition('R-FOUR', 2.8)];
+    const FOUR = [areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 3.5), areaAtPosition('R-THREE', 4.5), areaAtPosition('R-FOUR', 5.5)];
 
     it('lands on the last page when turned back from TRI 3 (#525)', async () => {
         const unit = await tri2After1(FOUR);
@@ -277,7 +278,7 @@ describe('TRI 2 page after the fix (#528)', () => {
         const unit = await bootUnit({
             facilities: [airport('KAAA', POS.lat, POS.lon), airport('KBBB', kbbbPos.lat, kbbbPos.lon)],
             position: POS, altitudeFt: 0, airspaceSearchDelayMs: 0, coldGps: true,
-            airspaces: [areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 2.6), areaAtPosition('R-THREE', 2.7), areaAtPosition('R-FOUR', 2.8)],
+            airspaces: [areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 3.5), areaAtPosition('R-THREE', 4.5), areaAtPosition('R-FOUR', 5.5)],
         });
         await unit.panel.selectPage('L', 'TRI 1');
         await unit.panel.cursor('L');
@@ -321,8 +322,8 @@ describe('TRI 2 page after the fix (#528)', () => {
             facilities: [airport('KAAA', POS.lat, POS.lon), airport('KBBB', kbbbPos.lat, kbbbPos.lon)],
             position: POS, altitudeFt: 0, airspaceSearchDelayMs: 0, coldGps: true,
             airspaces: [
-                areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 2.6), areaAtPosition('R-THREE', 2.7),
-                areaAtPosition('R-FOUR', 2.8), areaAtPosition('R-FIVE', 2.9),
+                areaAtPosition('R-ONE'), areaAtPosition('R-TWO', 3.5), areaAtPosition('R-THREE', 4.5),
+                areaAtPosition('R-FOUR', 5.5), areaAtPosition('R-FIVE', 6.5),
             ],
         });
         await unit.panel.selectPage('L', 'TRI 1');
