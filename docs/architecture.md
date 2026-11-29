@@ -923,21 +923,31 @@ Flightplan really is dead simple".
   plane, as checked against the KLN 89 trainer), `sequenceToNextWaypoint`, `getFutureLegs`/`getDestination` (stop at the
   MAP, 6-20), `getFollowingLeg`, `recalculatePath`, `onArcEntryMoved`.
 - Emits **`activeWaypointChanged`** and persists the active waypoint ICAO to the `activeWaypoint` setting.
-- `assertToMatchesFplIdx()` runs on every getter and compares by **instance** (not ICAO). When the active leg is no
-  longer at `fplIdx`, the plan was edited:
-    - a Direct To follows its target to the new index. When the target was deleted it moves to the first remaining copy
-      of the same waypoint, with the same from point (#544), and becomes a random direct-to only when no copy remains (#67);
-    - an edit in front of the from waypoint (`legs[idx - 1]` is still `fromPlanLeg`) follows the active leg
-      (`followActiveLeg`, #440): the index changes, and the from waypoint, the plan and the waypoint's own started turn
-      stay. A turn left over from the waypoint just sequenced is dropped, except the run-out of an abeam turn. Then the
-      #408 check of the following leg runs. Checked in the KLN 89 trainer, 2026-10-28 (3a'', 3b, 3b', 3c, 3d);
-    - one waypoint inserted between the from waypoint and the active one (`legs[idx - 2]` is `fromPlanLeg`) becomes the
-      active waypoint from the same from waypoint, however far away it is (`activateInsertedLeg`, 3f). The leg changed,
-      so the plan and the whole turn stack are cleared, run-out included;
-    - otherwise (the active waypoint or the from waypoint deleted, 3e) `activateFpl0()` picks the closest leg.
-  An insert into a full FPL 0 deletes waypoints from the front first (#148), and the active leg follows both edits by
-  the same rule (the design's call, not flown in the trainer). The design is
-  docs/superpowers/specs/2026-10-29-turn-plan-decision-design.md, section 3.3.
+- `assertToMatchesFplIdx()` runs on every getter. It notices an edit of FPL 0 by `Flightplan.editCount` (#551), which
+  inserts, deletes, the pilot's procedure removal and loads raise, but not an arc entry moved in place (`setArcEntry`)
+  nor the procedure removal at a power-on after a long interruption (`removeProcedures`, #423). It compares the legs by
+  **instance** (not ICAO). In Leg mode with a plan leg active, every edit makes the leg nearest the aircraft active
+  (`activateFpl0()`, which clears the plan and the turn stack), unless no leg is strictly nearer than the active one
+  (`isClosestLeg`; a tie within `TIE_TOLERANCE_NM` keeps it, so an out-and-back plan is not turned around by float
+  noise). Checked in the KLN 89 trainer, 2026-11-29: an append, an insert or a delete anywhere in
+  the plan, TO or FROM flag, and also an edit far from the aircraft when an existing leg is nearer. Where the active leg
+  stays:
+    - unchanged at `fplIdx`: the #408 check of the following leg runs;
+    - moved by an edit in front of the from waypoint (`legs[idx - 1]` is still `fromPlanLeg`): `followActiveLeg` (#440)
+      sets the new index, and the from waypoint, the plan and the waypoint's own started turn stay. A turn left over from
+      the waypoint just sequenced is dropped, except the run-out of an abeam turn. Then the #408 check runs. Checked in
+      the KLN 89 trainer, 2026-10-28 (3a'', 3b, 3b', 3c, 3d), all with the aircraft on the active leg.
+  The active waypoint or the from waypoint deleted (3e), or a waypoint inserted between them (3f, whose leg was the
+  nearest in the trainer), always go to `activateFpl0()`. A Direct To (and OBS mode, a Direct To here) is never
+  re-oriented by an edit: it follows its target to the new index; when the target was deleted it moves to the first
+  remaining copy of the same waypoint, with the same from point (#544), and becomes a random direct-to only when no copy
+  remains (#67). `isClosestLeg` measures each leg to its nearer end where the foot of the perpendicular lies outside
+  it (`segmentDistanceToNearerEnd`), unlike `findClosestLegIdx`, which measures to the from end (#554): in the abeam
+  window, past the active waypoint's abeam line on the outside of the turn, the inbound and the next leg then tie at
+  the waypoint, and an edit keeps the active waypoint, as the KLN 89 trainer did (2026-11-29). An insert into a
+  full FPL 0 deletes waypoints from the front first (#148), and both edits go through the same rule (the design's call,
+  not flown in the trainer). The designs are docs/superpowers/specs/2026-10-29-turn-plan-decision-design.md, section
+  3.3, and docs/superpowers/specs/2026-11-29-edit-reorients-nearest-leg-design.md.
 - **Gotcha:** `CACHED_CIRCLE` is a module-level shared `GeoCircle` that is used as `from.path` for great-circle legs. It
   is mutated in place, so do not keep references expecting it to stay the same.
 

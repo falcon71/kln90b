@@ -1388,11 +1388,11 @@ describe('USE? without a Direct To (checked in the KLN 89 trainer, 2026-11-29, #
     });
 });
 
-// The KLN 89 trainer, 2026-11-29 (one run, seen while setting up the #538 check): appending a waypoint to the end of
-// FPL 0 re-oriented the active leg onto the new last leg, which was nearer the aircraft than the active one. An edit
-// further down the plan with the aircraft on the active leg changed nothing (2026-10-27, a7). The aircraft is 3 NM off
-// KAAA - ABC, 20 NM before ABC, so ABC is active; the appended XAPAA makes a leg KBBB - XAPAA through the aircraft, or one
-// far from it. The unit keeps the active leg in both cases (#551; the single trainer run needs a check of its own)
+// The KLN 89 trainer, 2026-11-29 (#551, case 1, two runs, and case 3): appending a waypoint to the end of FPL 0 made
+// the new last leg active when it was nearer the aircraft than the active one, and changed nothing when it was farther.
+// Any edit of FPL 0 does the same (cases 4 to 7, covered in test/unit/data/flightplan/ActiveWaypoint.test.ts); this
+// checks the wiring through the FPL 0 page. The aircraft is 3 NM off KAAA - ABC, 20 NM before ABC, so ABC is active; the
+// appended XAPAA makes a leg KBBB - XAPAA through the aircraft, or one far from it
 describe('appending a waypoint to the end of FPL 0', () => {
     const {kaaa, abc, kbbb} = standardRoute();
     const onLeg = pointBefore(kaaa, abc, 20);
@@ -1411,7 +1411,7 @@ describe('appending a waypoint to the end of FPL 0', () => {
         return unit;
     }
 
-    it('keeps the active leg when the new last leg is farther from the aircraft (2026-10-27, a7)', async () => {
+    it('keeps the active leg when the new last leg is farther from the aircraft (#551, case 3)', async () => {
         const far = pointFrom(kbbb, 45, 30);
         const unit = await appendAfterKbbb(intersection('XAPAA', far.lat, far.lon));
 
@@ -1419,7 +1419,7 @@ describe('appending a waypoint to the end of FPL 0', () => {
         expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(1);
     });
 
-    it.fails('activates the new last leg when it is nearer the aircraft than the active leg (#551)', async () => {
+    it('activates the new last leg when it is nearer the aircraft than the active leg (#551)', async () => {
         const beyond = pointFrom(position, courseDeg(kbbb, position), 30);
         const unit = await appendAfterKbbb(intersection('XAPAA', beyond.lat, beyond.lon));
 

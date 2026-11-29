@@ -1313,3 +1313,80 @@ KLN 90B trainer, which is unreliable; the VM was not started, stopped or reset b
 - Left behind: the 89 closed with FPL 0 GRB KMSN BAE ADAME OSH, the TRUDO1 STAR, the KMKE NDB 01L approach and KMKE,
   a Direct To KMSN active; the test user waypoint and the test remark deleted. AVsoftech terminated by Windows; the VM
   left at the Win98 desktop, possibly unstable.
+
+**2026-11-29 — FPL 0 edits and the active leg (#551)** (an agent check of about two hours: which FPL 0 edits re-orient
+the active leg; the KLN 89 trainer in take-home mode, OSHKOSH DEMO database, VOR waypoints whose trainer coordinates match
+current navdata, GS 0 except four fly-pasts at 119 kt, SET 4 turn anticipation off; every leg distance computed to the
+leg segment and confirmed by the unit's own Fly L/R to 0.1 NM; the VM was not started, stopped or reset by the agent; the
+AVsoftech trainer was not used; raw readings in [kln89-trainer-data/2026-11-29/report-551.md](kln89-trainer-data/2026-11-29/report-551.md))
+- Answer: in Leg mode with a plan leg active, every edit of FPL 0 (append, insert or delete, anywhere in the plan) makes
+  the leg of the new FPL 0 nearest the aircraft active, with the TO or the FROM flag alike, in the same screen update as
+  the edit, with no message or status text. Where the active leg is still the nearest, nothing changes.
+- Append at the end, the new leg nearer: re-oriented onto it, with the TO flag (2 runs) and with the FROM flag after
+  flying past the last waypoint (2 runs) (high). The new leg farther: no change (6 runs, high).
+- Insert behind the active waypoint (right after it, or between two later waypoints) and delete behind it, the new or
+  joining leg nearer: re-oriented (5 of 5, high). New legs farther: no change (1 run).
+- Edit in front of the FROM waypoint that makes a nearer leg (a delete and an insert with the TO flag, an insert with the
+  FROM flag): re-oriented (3 of 3, high). A front edit that made no nearer leg changed nothing (2 runs).
+- The edit is the trigger: with a flown-past last leg active (FROM flag) and an existing, unedited leg nearer, an edit far
+  from the aircraft (an insert at the start of the plan; an append whose leg tied the active one) made that existing leg
+  active (2 of 2, high).
+- A Direct To, to a waypoint of FPL 0 or outside it, was kept through an append through the aircraft and an insert
+  behind the target (4 edits in 2 setups, high). In OBS mode the waypoint and course were kept through an append near
+  the aircraft. OBS back to Leg: on the TO side `→ BAE` stayed without a FROM waypoint, although a leg 0.00 NM away
+  existed, and that state was kept through two more edits, one of which made a nearer leg, as a Direct To is; on the FROM
+  side the nearest leg became active (1 run per side). This repeats 2026-11-25 and 2026-11-27 (#497).
+- How the earlier records read now: the "nothing changes" of 2026-10-27 (a7, an edit further down the plan) and of
+  2026-10-28 (#440, an insert in front of the FROM) had the aircraft on the active leg, so the nearest leg was the active
+  one. In 2026-10-28 3f the inserted waypoint became active because its leg 8T - 8Q was the nearest (about 1.5 NM from the
+  aircraft, against about 26 NM for 8Q - 8S), not by a rule of its own. Deleting the FROM (3e) is the same rule.
+- Not ruled out: a stale leg could only be held as a flown-past last leg with the FROM flag (every edit and every
+  re-initialization re-orients, so a stale leg in the middle of the plan with the TO flag could not be set up). The
+  distance is not to the infinite great circle (an appended leg 0.3 to 0.7 NM away beat an active leg whose extended line
+  passed through the aircraft), but the end-point handling and ties are not pinned. Not tried: edits of a numbered plan,
+  of a waypoint's coordinates, or of procedures in FPL 0.
+- Side note, not investigated: in OBS mode the 89 showed the course and bearing about 7° lower than Leg mode's DTK and
+  bearing for the same geometry, as if another magnetic variation applied; possibly a trainer quirk.
+- Left behind: the 89 running, NAV 1, Leg mode, knob pushed; FPL 0 GRB OSH BAE OBK with BAE - OBK active; FPL 2 changed
+  to BAE OSH, FPL 4 BUU MSN OSH BAE and FPL 5 GRB OSH new, FPL 1 and FPL 3 unchanged; no user waypoints created or
+  deleted; SET 1 N43°01.63' W88°15.42', GS 0, HDG 172; SET 4 off.
+
+**2026-11-29 — FPL 0 edits in the abeam window (#551)** (an agent check of about 70 minutes, after the maintainer
+restarted the trainer: what an FPL 0 edit does between the active waypoint's abeam line and its sequencing on the abeam
+plan; the KLN 89 trainer, SET 4 turn anticipation on for the passes, FPL 0 BAE OSH FAH (BAE - OSH on 352, OSH - FAH on
+119, a right turn of about 126°), each pass a SET 1 jump to a user waypoint 1.5 NM before OSH and 4.5 NM left of the
+inbound leg at 119 kt, a 4 Hz screenshot recorder time-stamping the edit and every NAV 1 change; the VM was not started,
+stopped or reset by the agent; raw readings in
+[kln89-trainer-data/2026-11-29/report-551-abeam.md](kln89-trainer-data/2026-11-29/report-551-abeam.md))
+- The window: the zero-size turn (DTK to 119, line 2 the distance to OSH) came at the abeam line, and OSH was sequenced
+  about 2 minutes later at the bisector (bearing 145 to OSH).
+- A far edit in the window (C29 appended at the end twice, inserted at the start twice, 22 to 50 s into the window):
+  OSH stayed active in the frame of the edit and after it, DTK 119, line 2 the distance, the arrow flashing; the
+  sequencing came at the same bisector, 70 to 102 s after the edit (high, 4 runs).
+- An insert right after OSH in the window (new next leg OSH - AA on 083): OSH stayed active; the turn was recomputed at
+  once (DTK 119 to 083 in the first NAV 1 frame), stayed a turn of no size with the arrow flashing, and OSH was sequenced
+  at the new turn's bisector (bearing 127), 75.5 s and 10 s after the edit (high for keeping OSH, medium-high for the
+  sequencing, 2 runs). This is what the unit models for #408 (an abeam turn that had started starts again onto the new
+  next leg).
+- Controls before the abeam line (a far edit and an insert after OSH): OSH stayed (medium-high, 1 run each), as in a8 of
+  2026-10-27.
+- At every in-window edit the distance to the inbound leg segment and to the next leg segment were equal (2.35 to 3.5
+  NM): both nearest points are OSH, on the outside of the turn everywhere inside the window. The next leg's infinite
+  line was always nearer than the inbound's (0.38 to 1.57 against 1.81 to 3.48 NM), and the FROM waypoint BAE was 54 to
+  55 NM away. So the edit does not measure to the infinite line, nor to a leg's FROM end past its TO end, and it does not
+  sequence a waypoint already passed along track; it fits "the nearest leg, unless the active leg is still the nearest",
+  with a tie at the waypoint keeping the active leg.
+- In the controls the cross track stayed above 4.0 NM, and the unit sequenced exactly at the abeam line, where the same
+  two segment distances tie: that sequencing takes the next leg on a tie, while the edit kept the active one (medium-high;
+  one pass clean, one bounded by a recorder gap).
+- Side observation (2 runs, medium): `Use?` of a plan with the same waypoints, with the aircraft in the same tie before
+  the bisector, activated BAE - OSH, the leg into the waypoint (#554). Past the bisector the first frame after `Use?`
+  already showed FAH active (either rule followed by a sequencing).
+- Not settled: whether a tie keeps the active leg or the earlier leg in plan order (here the same leg); a delete in the
+  window was not tried; the inside of the turn has no window (it sequences at the inside bisector before the abeam line,
+  2026-10-29).
+- Every edit, in the window or not, snapped the take-home heading to about 355 and dipped the ground speed briefly (a
+  take-home artifact; it kept the controls' cross track above 4.0 NM).
+- Left behind: the 89 running, NAV 1, Leg mode, line 2 on `Fly`; FPL 0 C29 BAE OSH FAH with OSH - FAH active; new FPL 6
+  BAE OSH FAH; new user waypoints 9A, 9B and AA; SET 1 GS 0 near N43°56.90' W88°25.17', HDG 119; SET 4 off as found; an
+  old message pending.

@@ -6,7 +6,7 @@ import {ArcData} from '../../../../kln90b/data/navdata/SidStar';
 import {KLN90BUserSettings} from '../../../../kln90b/settings/KLN90BUserSettings';
 import {Sensors} from '../../../../kln90b/Sensors';
 import {airport, intersection, vor} from '../../../harness/navdata/builders';
-import {pointFrom} from '../../../harness/flight/geo';
+import {courseDeg, pointFrom} from '../../../harness/flight/geo';
 import {identsOf} from '../../../harness/readers';
 
 const NM = (nm: number) => UnitType.NMILE.convertTo(nm, UnitType.GA_RADIAN);
@@ -21,13 +21,17 @@ function activeWaypointOver(legs: KLNFlightplanLeg[], position: { lat: number; l
     return activeWaypointWith(legs, position).aw;
 }
 
-/** The same, with the settings, FPL 0 and the bus the ActiveWaypoint works on, for tests that read or edit them */
+/**
+ * The same, with the settings, FPL 0 and the bus the ActiveWaypoint works on, for tests that read or edit them, and the
+ * aircraft position, which coords.set moves without re-orienting anything
+ */
 function activeWaypointWith(legs: KLNFlightplanLeg[], position: { lat: number; lon: number }) {
     const bus = new EventBus();
     const settings = new KLN90BUserSettings(bus);
-    const sensors = {in: {gps: {coords: new GeoPoint(position.lat, position.lon)}}} as unknown as Sensors;
+    const coords = new GeoPoint(position.lat, position.lon);
+    const sensors = {in: {gps: {coords}}} as unknown as Sensors;
     const fpl = new Flightplan(0, legs, bus);
-    return {aw: new ActiveWaypoint(bus, settings, sensors, fpl, null), settings, fpl, bus};
+    return {aw: new ActiveWaypoint(bus, settings, sensors, fpl, null), settings, fpl, bus, coords};
 }
 
 // An open box of invented waypoints: B is 40 NM east of A, C 40 NM north of B, D 40 NM west of C
@@ -734,16 +738,16 @@ describe('ActiveWaypoint through an edit in front of the active waypoint (#440)'
         expect(aw.turnPlan).toBeNull();
     });
 
-    // 3f: the inserted waypoint became the active one from the FROM, although it was 138 NM away. XXX goes 100 NM east of
-    // B, between ABC and DEF: by position the closest leg is XXX - DEF (about 18 NM from the aircraft, against 20 NM for
-    // the legs through B and C), which would make DEF active from XXX. The old leg's index is the new leg's, so the turn
-    // state must be cleared although the index stays
-    it('makes a waypoint inserted between the FROM and the TO active, from the FROM, and clears the turn state (KLN 89 trainer, 3f)', () => {
+    // 3f: the inserted waypoint became the active one from the FROM, 138 NM away, because its leg was the nearest (8T - 8Q
+    // about 1.5 NM from the aircraft, 8Q - 8S about 26 NM; the nearest rule of 2026-11-29, #551). XXX goes 150 NM from B
+    // on bearing 007, between ABC and DEF: ABC - XXX is about 2.4 NM from the aircraft, XXX - DEF about 20 NM. The old
+    // leg's index is the new leg's, so the turn state must be cleared although the index stays
+    it('makes a waypoint inserted between the FROM and the TO active when its leg is the nearest (KLN 89 trainer, 3f)', () => {
         const {aw, fpl, settings, published} = activeOnBC();
         aw.turnStack.push(anyTurn());
         aw.startOwnTurn(anyTurn());
         aw.turnPlan = TurnPlan.AT_ABEAM;
-        const xPos = pointFrom(B, 90, 100);
+        const xPos = pointFrom(B, 7, 150);
 
         fpl.insertLeg(2, user(vor('XXX', xPos.lat, xPos.lon)));
 
@@ -751,14 +755,33 @@ describe('ActiveWaypoint through an edit in front of the active waypoint (#440)'
         expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('XXX');
         expect(aw.getFromWpt()!.icaoStruct.ident).toBe('ABC');
         expect(aw.isDctNavigation()).toBe(false);
-        // The path is the great circle ABC - XXX: a point 50 NM east of B lies on it
-        expect(Math.abs(aw.getFromLeg()!.path.distance(pointFrom(B, 90, 50)))).toBeLessThan(NM(0.01));
+        // The path is the great circle ABC - XXX: a point 50 NM along it lies on it
+        expect(Math.abs(aw.getFromLeg()!.path.distance(pointFrom(B, courseDeg(B, xPos), 50)))).toBeLessThan(NM(0.01));
         expect(aw.turnStack).toEqual([]);
         expect(aw.ownTurnStarted).toBe(false);
         expect(aw.turnPlan).toBeNull();
         expect(aw.getFollowingLeg()!.wpt.icaoStruct.ident).toBe('DEF');
         expect(settings.getSetting('activeWaypoint').get()).toBe('VK1        XXX     ');
         expect(published).toEqual([2]);
+    });
+
+    // #551: where the inserted waypoint's own leg is not the nearest, the nearest leg wins. XXX goes 100 NM east of B,
+    // between ABC and DEF: XXX - DEF is about 18 NM from the aircraft, ABC - XXX about 20 NM, so DEF becomes active from XXX
+    it('activates the nearest leg when the inserted waypoint\'s leg is not the nearest (#551)', () => {
+        const {aw, fpl} = activeOnBC();
+        aw.turnStack.push(anyTurn());
+        aw.startOwnTurn(anyTurn());
+        aw.turnPlan = TurnPlan.AT_ABEAM;
+        const xPos = pointFrom(B, 90, 100);
+
+        fpl.insertLeg(2, user(vor('XXX', xPos.lat, xPos.lon)));
+
+        expect(aw.getActiveFplIdx()).toBe(3);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('DEF');
+        expect(aw.getFromWpt()!.icaoStruct.ident).toBe('XXX');
+        expect(aw.turnStack).toEqual([]);
+        expect(aw.ownTurnStarted).toBe(false);
+        expect(aw.turnPlan).toBeNull();
     });
 
     // 3e: deleting the FROM activates the closest leg. Without ABC the legs are KAAA - DEF, about 14 NM from the
@@ -797,9 +820,9 @@ describe('ActiveWaypoint through an edit in front of the active waypoint (#440)'
         expect(aw.turnPlan).toBeNull();
     });
 
-    // Two waypoints inserted between the FROM and the TO in one batch are not the 3f case (one waypoint), and the closest
-    // leg is activated (the design, section 3.3). XXX and YYY go 10 and 30 NM north of B, on the active leg B - C: the
-    // aircraft, 20 NM north of B, is on XXX - YYY
+    // Two waypoints inserted between the FROM and the TO in one batch: the closest leg is activated, as for any edit
+    // (#551). XXX and YYY go 10 and 30 NM north of B, on the active leg B - C: the aircraft, 20 NM north of B, is on
+    // XXX - YYY
     it('activates the closest leg when two waypoints are inserted between the FROM and the TO in one batch', () => {
         const {aw, fpl} = activeOnBC();
         const xPos = pointFrom(B, 0, 10);
@@ -982,5 +1005,324 @@ describe('ActiveWaypoint when the active SID or STAR is replaced by one of the s
         expect(aw.getFromLeg()).toBe(from);
         expect(aw.turnStack).toEqual([leftover]);
         expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
+    });
+});
+
+// The KLN 89 trainer, 2026-11-29 (docs/kln89-trainer-record.md, #551): in Leg mode with a plan leg active, every edit of
+// FPL 0 made the leg nearest the aircraft active, wherever the edit was and with the TO or the FROM flag alike; the
+// edit is the trigger, not a new nearer leg (case 7). Where the active leg stayed the nearest nothing changed (case 3),
+// and a Direct To kept its waypoint (case 8). The aircraft is P, 3 NM west of the middle of the leg ABC - DEF of the
+// open box, so DEF is active from ABC (KAAA - ABC is about 20 NM away)
+describe('ActiveWaypoint after an FPL 0 edit with a plan leg active (KLN 89 trainer, 2026-11-29, #551)', () => {
+    const P = pointFrom(pointFrom(B, 0, 20), 270, 3);
+    /** A point 30 NM beyond P as seen from DEF: a leg DEF - XXX passes through the aircraft */
+    const xPos = pointFrom(P, courseDeg(C, P), 30);
+    const X = vor('XXX', xPos.lat, xPos.lon);
+
+    /** A turn entry of no particular geometry: the tests only follow the objects */
+    const anyTurn = () => {
+        const circle = GeoCircle.createGreatCircle(B, C);
+        return new TurnStackEntry(circle, new GeoPoint(C.lat, C.lon), circle);
+    };
+
+    function activeOver(wpts: Facility[], position: { lat: number; lon: number }, idx: number, ident: string) {
+        const setup = activeWaypointWith(wpts.map(user), position);
+        setup.aw.activateFpl0();
+        expect(setup.aw.getActiveFplIdx()).toBe(idx); // Precondition
+        expect(setup.aw.getActiveWpt()!.icaoStruct.ident).toBe(ident);
+        return setup;
+    }
+
+    // Case 1: KAAA ABC DEF, XXX appended: DEF - XXX is 0 NM from the aircraft, ABC - DEF 3 NM
+    it('activates a new last leg through the aircraft (case 1)', () => {
+        const {aw, fpl} = activeOver([A, B, C], P, 2, 'DEF');
+        aw.startOwnTurn(anyTurn());
+        aw.turnPlan = TurnPlan.AT_LEAD;
+
+        fpl.insertLeg(3, user(X));
+
+        expect(aw.getActiveFplIdx()).toBe(3);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('XXX');
+        expect(aw.getFromWpt()!.icaoStruct.ident).toBe('DEF');
+        expect(aw.isDctNavigation()).toBe(false);
+        expect(aw.turnStack).toEqual([]);
+        expect(aw.ownTurnStarted).toBe(false);
+        expect(aw.turnPlan).toBeNull();
+    });
+
+    // Case 3: KAAA ABC DEF GHI, JJJ appended 40 NM west of GHI: GHI - JJJ is about 40 NM from the aircraft, farther than
+    // the active leg (3 NM). The leg after DEF stays GHI, so the #408 handling of the next leg does not run either
+    it('keeps the active leg when the new last leg is farther (case 3)', () => {
+        const {aw, fpl} = activeOver([A, B, C, D], P, 2, 'DEF');
+        const turn = anyTurn();
+        aw.startOwnTurn(turn);
+        aw.turnPlan = TurnPlan.AT_LEAD;
+        const from = aw.getFromLeg();
+        const jPos = pointFrom(D, 270, 40);
+
+        fpl.insertLeg(4, user(vor('JJJ', jPos.lat, jPos.lon)));
+
+        expect(aw.getActiveFplIdx()).toBe(2);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('DEF');
+        expect(aw.getFromLeg()).toBe(from);
+        expect(aw.turnStack).toHaveLength(1);
+        expect(aw.turnStack[0]).toBe(turn);
+        expect(aw.ownTurnStarted).toBe(true);
+        expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
+    });
+
+    // Case 4: XXX inserted between DEF and GHI: DEF - XXX through the aircraft, XXX - GHI about 20 NM away
+    it('activates a leg inserted behind the active waypoint through the aircraft (case 4)', () => {
+        const {aw, fpl} = activeOver([A, B, C, D], P, 2, 'DEF');
+
+        fpl.insertLeg(3, user(X));
+
+        expect(aw.getActiveFplIdx()).toBe(3);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('XXX');
+        expect(aw.getFromWpt()!.icaoStruct.ident).toBe('DEF');
+    });
+
+    // Case 4: KAAA ABC DEF YYY XXX, YYY 60 NM east of DEF (DEF - YYY about 20 NM from the aircraft, YYY - XXX about
+    // 21 NM); deleting YYY joins DEF - XXX, through the aircraft
+    it('activates the joining leg when a waypoint behind the active one is deleted (case 4)', () => {
+        const yPos = pointFrom(C, 90, 60);
+        const {aw, fpl} = activeOver([A, B, C, vor('YYY', yPos.lat, yPos.lon), X], P, 2, 'DEF');
+
+        fpl.deleteLeg(3);
+
+        expect(aw.getActiveFplIdx()).toBe(3);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('XXX');
+        expect(aw.getFromWpt()!.icaoStruct.ident).toBe('DEF');
+    });
+
+    // Case 6: KKK lies 60 NM from ABC beyond the aircraft, so KKK - ABC passes through it; MMM lies 60 NM west of ABC.
+    // KKK - MMM is about 30 NM and MMM - ABC about 20 NM from the aircraft
+    const kPos = pointFrom(B, courseDeg(B, P), 60);
+    const K = vor('KKK', kPos.lat, kPos.lon);
+    const mPos = pointFrom(B, 270, 60);
+    const M = vor('MMM', mPos.lat, mPos.lon);
+
+    it('activates a nearer leg made by a delete in front of the FROM (case 6)', () => {
+        const {aw, fpl} = activeOver([K, M, B, C], P, 3, 'DEF');
+
+        fpl.deleteLeg(1);
+
+        expect(aw.getActiveFplIdx()).toBe(1);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('ABC');
+        expect(aw.getFromWpt()!.icaoStruct.ident).toBe('KKK');
+    });
+
+    it('activates a nearer leg made by an insert in front of the FROM (case 6)', () => {
+        const {aw, fpl} = activeOver([M, B, C], P, 2, 'DEF');
+
+        fpl.insertLeg(1, user(K));
+
+        expect(aw.getActiveFplIdx()).toBe(2);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('ABC');
+        expect(aw.getFromWpt()!.icaoStruct.ident).toBe('KKK');
+    });
+
+    // Case 7: ABC is active, and the aircraft moves to 1 NM south of the middle of DEF - GHI without an edit (nothing
+    // re-orients). EEE, 60 NM west of KAAA, inserted at the start makes a leg far from the aircraft, and the existing
+    // leg DEF - GHI, 1 NM away, becomes active
+    it('activates an existing nearer leg after an edit far from the aircraft (case 7)', () => {
+        const {aw, fpl, coords} = activeOver([A, B, C, D], pointFrom(A, 90, 20), 1, 'ABC');
+        const near = pointFrom(pointFrom(C, 270, 20), 180, 1);
+        coords.set(near.lat, near.lon);
+        expect(aw.getActiveFplIdx()).toBe(1); // No edit, no re-orientation
+        const ePos = pointFrom(A, 270, 60);
+
+        fpl.insertLeg(0, user(vor('EEE', ePos.lat, ePos.lon)));
+
+        expect(aw.getActiveFplIdx()).toBe(4);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('GHI');
+        expect(aw.getFromWpt()!.icaoStruct.ident).toBe('DEF');
+    });
+
+    // Case 7 again with an append: the active leg keeps its index and its neighbors, so only the edit count tells the edit.
+    // JJJ, 60 NM west of GHI, makes a leg about 20 NM from the aircraft (its nearest point is GHI)
+    it('activates an existing nearer leg after an append far from the aircraft (case 7)', () => {
+        const {aw, fpl, coords} = activeOver([A, B, C, D], pointFrom(A, 90, 20), 1, 'ABC');
+        const near = pointFrom(pointFrom(C, 270, 20), 180, 1);
+        coords.set(near.lat, near.lon);
+        expect(aw.getActiveFplIdx()).toBe(1); // No edit, no re-orientation
+        const jPos = pointFrom(D, 270, 60);
+
+        fpl.insertLeg(4, user(vor('JJJ', jPos.lat, jPos.lon)));
+
+        expect(aw.getActiveFplIdx()).toBe(3);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('GHI');
+        expect(aw.getFromWpt()!.icaoStruct.ident).toBe('DEF');
+    });
+
+    // A tie keeps the active leg (the design's call). On an out-and-back plan KAAA ABC KAAA the return leg lies on the
+    // outbound leg, at the same distance from the aircraft but for float noise: an edit far from the aircraft must not
+    // turn the active leg around. Sampled over positions on and beside the outbound leg; the leg runs on 037, since on a
+    // leg along a parallel the two distances happen to come out identical
+    it('keeps the outbound leg of an out-and-back plan through an append far from the aircraft', () => {
+        const outPos = pointFrom(A, 37, 40);
+        const out = vor('OUT', outPos.lat, outPos.lon);
+        const far = pointFrom(A, 217, 60);
+        const flipped: string[] = [];
+        for (let along = 1; along <= 39; along += 1) {
+            for (let beside = -1.5; beside <= 1.5; beside += 0.25) {
+                const {aw, fpl, coords} = activeOver([A, out, A], pointFrom(A, 37, 20), 1, 'OUT');
+                const pos = pointFrom(pointFrom(A, 37, along), 127, beside);
+                coords.set(pos.lat, pos.lon);
+
+                fpl.insertLeg(3, user(intersection('FAR', far.lat, far.lon)));
+
+                if (aw.getActiveFplIdx() !== 1) {
+                    flipped.push(`${along}/${beside}`);
+                }
+            }
+        }
+        expect(flipped).toEqual([]);
+    });
+
+    // deleteArc is an edit (#511): deleting the arc PPP - QQQ behind the active leg joins BBB - RRR, through the aircraft.
+    // AAA and BBB lie 80 and 50 NM out on the west radial of the arc's VOR; the aircraft moves onto the joining leg without
+    // an edit while AAA - BBB is active
+    it('activates the joining leg when an arc behind the active leg is deleted', () => {
+        const aPos = onRadial(270, 80);
+        const bPos = onRadial(270, 50);
+        const route = arcRoute([vor('AAA', aPos.lat, aPos.lon), vor('BBB', bPos.lat, bPos.lon)]);
+        const {aw, fpl, coords} = activeWaypointWith(route.legs, pointFrom(aPos, 90, 10));
+        aw.activateFpl0();
+        expect(aw.getActiveFplIdx()).toBe(1); // Precondition: BBB is active
+        const rLeg = route.legs[4].wpt;
+        const onJoin = pointFrom(bPos, courseDeg(bPos, rLeg), 20);
+        coords.set(onJoin.lat, onJoin.lon);
+        expect(aw.getActiveFplIdx()).toBe(1); // No edit, no re-orientation
+
+        fpl.deleteArc(3);
+
+        expect(identsOf(fpl.getLegs())).toEqual(['AAA', 'BBB', 'RRR']); // Precondition
+        expect(aw.getActiveFplIdx()).toBe(2);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('RRR');
+        expect(aw.getFromWpt()!.icaoStruct.ident).toBe('BBB');
+    });
+
+    // An edit during a Direct To is consumed there: after the sequencing at the target, the plan leg that follows is not
+    // re-oriented by that old edit. Direct To DEF; the appended YYY makes a leg GHI - YYY through the aircraft, nearer than
+    // DEF - GHI (about 20 NM), which becomes active at the sequencing
+    it('does not re-orient the leg after a Direct To target because of an edit made during the Direct To', () => {
+        const {aw, fpl} = activeOver([A, B, C, D], P, 2, 'DEF');
+        aw.directToFlightplanIndex(fromHere(pointFrom(B, 270, 30)), 2);
+        const yPos = pointFrom(P, courseDeg(D, P), 30);
+        fpl.insertLeg(4, user(vor('YYY', yPos.lat, yPos.lon))); // GHI - YYY passes through the aircraft
+        expect(aw.isDctNavigation()).toBe(true); // Kept through the edit
+        expect(aw.getActiveFplIdx()).toBe(2);
+
+        aw.sequenceToNextWaypoint();
+
+        expect(aw.getActiveFplIdx()).toBe(3);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('GHI');
+        expect(aw.isDctNavigation()).toBe(false);
+    });
+
+    // The abeam window (KLN 89 trainer, 2026-11-29, abeam check): on the abeam plan the aircraft passes the active waypoint
+    // well off the inbound leg, on the outside of the turn, and the waypoint stays active until the sequencing at the
+    // bisector. A far edit (4 runs) and an insert after the active waypoint (2 runs) in that window kept it: the distances
+    // to the inbound leg and to the next leg both run to the waypoint and tie, and a tie keeps the active leg. Here the
+    // left turn at ABC from KAAA - ABC (east) onto ABC - DEF (north); the aircraft is 1 NM past ABC and 3 NM south of the
+    // inbound line, about 3.2 NM from ABC, which is the nearest point of both legs. Measured to the from end past a leg,
+    // KAAA - ABC would be about 41 NM away and DEF would win
+    const pastAbc = pointFrom(pointFrom(B, 90, 1), 180, 3);
+
+    function activeInAbeamWindow(wpts: Facility[]) {
+        const setup = activeOver(wpts, pointFrom(A, 90, 20), 1, 'ABC');
+        setup.coords.set(pastAbc.lat, pastAbc.lon);
+        expect(setup.aw.getActiveFplIdx()).toBe(1); // No edit, no re-orientation
+        return setup;
+    }
+
+    it('keeps the active waypoint at a far edit past its abeam line (KLN 89 trainer, abeam window)', () => {
+        const {aw, fpl} = activeInAbeamWindow([A, B, C, D]);
+        const jPos = pointFrom(D, 270, 60);
+
+        fpl.insertLeg(4, user(vor('JJJ', jPos.lat, jPos.lon)));
+
+        expect(aw.getActiveFplIdx()).toBe(1);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('ABC');
+        expect(aw.getFromWpt()!.icaoStruct.ident).toBe('KAAA');
+    });
+
+    it('keeps the active waypoint when a waypoint is inserted after it past its abeam line (KLN 89 trainer, abeam window)', () => {
+        const {aw, fpl} = activeInAbeamWindow([A, B, C, D]);
+        const xPos = pointFrom(B, 45, 30);
+
+        fpl.insertLeg(2, user(vor('XXX', xPos.lat, xPos.lon)));
+
+        expect(aw.getActiveFplIdx()).toBe(1);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('ABC');
+        expect(aw.getFollowingLeg()!.wpt.icaoStruct.ident).toBe('XXX');
+    });
+
+    // Case 8: a Direct To keeps its waypoint through an edit that makes a leg through the aircraft
+    it('keeps a Direct To to an FPL 0 waypoint through an append through the aircraft (case 8)', () => {
+        const {aw, fpl} = activeOver([A, B, C], P, 2, 'DEF');
+        const origin = fromHere(P);
+        aw.directToFlightplanIndex(origin, 2);
+
+        fpl.insertLeg(3, user(X));
+
+        expect(aw.isDctNavigation()).toBe(true);
+        expect(aw.getActiveFplIdx()).toBe(2);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('DEF');
+        expect(aw.getFromWpt()).toBe(origin);
+    });
+
+    it('keeps a Direct To outside FPL 0 through an append through the aircraft (case 8)', () => {
+        const {aw, fpl} = activeOver([A, B, C], P, 2, 'DEF');
+        const outPos = pointFrom(C, 0, 50);
+        aw.directTo(fromHere(P), vor('OUT', outPos.lat, outPos.lon));
+
+        fpl.insertLeg(3, user(X));
+
+        expect(aw.isDctNavigation()).toBe(true);
+        expect(aw.getActiveFplIdx()).toBe(-1);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('OUT');
+    });
+
+    // #423: the power-on after a long interruption removes the procedures; that is not the pilot's edit, and the
+    // position is the one stored at the power-off, so it re-orients nothing. The approach lies far east of DEF; the
+    // aircraft moves to 1 NM east of the middle of ABC - DEF while KAAA - ABC is active
+    function activeBeforeApproach() {
+        const fafPos = pointFrom(C, 90, 80);
+        const mapPos = pointFrom(C, 90, 100);
+        const legs: KLNFlightplanLeg[] = [
+            user(A), user(B), user(C),
+            {wpt: vor('FAF', fafPos.lat, fafPos.lon), type: KLNLegType.APP, fixType: KLNFixType.FAF},
+            {wpt: vor('MAP', mapPos.lat, mapPos.lon), type: KLNLegType.APP, fixType: KLNFixType.MAP},
+        ];
+        const setup = activeWaypointWith(legs, pointFrom(A, 90, 20));
+        setup.aw.activateFpl0();
+        expect(setup.aw.getActiveFplIdx()).toBe(1); // Precondition: ABC is active
+        const near = pointFrom(pointFrom(B, 0, 20), 90, 1);
+        setup.coords.set(near.lat, near.lon);
+        expect(setup.aw.getActiveFplIdx()).toBe(1); // No edit, no re-orientation
+        return setup;
+    }
+
+    it('does not re-orient when the power-on removes the procedures (#423)', () => {
+        const {aw, fpl} = activeBeforeApproach();
+
+        fpl.removeProcedures();
+
+        expect(identsOf(fpl.getLegs())).toEqual(['KAAA', 'ABC', 'DEF']); // Precondition
+        expect(aw.getActiveFplIdx()).toBe(1);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('ABC');
+    });
+
+    it('activates the nearest leg when the pilot removes the approach', () => {
+        const {aw, fpl} = activeBeforeApproach();
+
+        fpl.removeProcedure(KLNLegType.APP);
+
+        expect(identsOf(fpl.getLegs())).toEqual(['KAAA', 'ABC', 'DEF']); // Precondition
+        expect(aw.getActiveFplIdx()).toBe(2);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('DEF');
+        expect(aw.getFromWpt()!.icaoStruct.ident).toBe('ABC');
     });
 });

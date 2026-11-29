@@ -303,10 +303,13 @@ describe('an edit of the leg after the active waypoint (#408)', () => {
 
     // The design, section 2.3: an abeam turn that had already started is the waypoint's own turn and is dropped with it.
     // It starts again in the same calculation onto the new next leg, because the plan is still the abeam plan and the
-    // aircraft is past the abeam line (the design's call; a8 and a16 edited before the abeam line). The pass of the test
-    // above without the early edit: SPB is inserted 2 s past the abeam line, before the aircraft (about 1.15 NM north of
-    // the leg, on 090) reaches the bisector of the 60° turn, the ray 030 about 0.7 NM past the abeam line
-    it("starts an abeam turn that had started again onto the new next leg (the design's call, not flown in the trainer)", async () => {
+    // aircraft is past the abeam line. The KLN 89 trainer did so (2026-11-29, abeam check, 2 runs): an insert after the
+    // active waypoint past its abeam line kept the waypoint, the DTK turned to the new next leg at once, and the waypoint
+    // was sequenced at the new turn's bisector. The edit keeps ABC because the leg KAAA - ABC and the new leg ABC - SPB
+    // are both as far as ABC, a tie (#551). The pass of the test above without the early edit: SPB is inserted 2 s past
+    // the abeam line, before the aircraft (about 1.15 NM north of the leg, on 090) reaches the bisector of the 60° turn,
+    // the ray 030 about 0.7 NM past the abeam line
+    it('starts an abeam turn that had started again onto the new next leg (KLN 89 trainer, 2026-11-29, abeam check)', async () => {
         const {flight, aw, spb} = await bootAbeamPass();
         await flight.flyUntil(() => turnStackLength(flight.unit) > 0 || flight.nav.activeIdent !== 'ABC', {timeout: 600, description: 'the abeam turn at ABC'});
         expect(flight.nav.activeIdent).toBe('ABC');
@@ -520,13 +523,13 @@ describe('an edit in front of the active waypoint (#440)', () => {
         expect(angleBetween(flight.nav.dtkTrue, courseDeg(pointFrom(ABC_POS, 270, 28), KBBB_POS))).toBeLessThan(1);
     });
 
-    // 3f: a waypoint inserted between the FROM and the TO became the active waypoint, from the FROM, although it was 138 NM
-    // away. Here SPX, 20 NM from ABC on 120, goes in between ABC and KBBB during ABC's leftover turn, 1 s after the
-    // sequencing. The aircraft is then just north-west of ABC: the leg KAAA to ABC passes it closer than the leg ABC to SPX,
-    // whose nearest point is ABC, so the closest leg would make ABC active again. A waypoint on the inside of the turn at
-    // ABC would not tell the rules apart: the aircraft would be past its bisector and the unit would sequence it at once
-    // (#443), onto the leg the closest-leg rule picks
-    it('makes an inserted waypoint between FROM and TO active and keeps the FROM (KLN 89 trainer, 2026-10-28, 3f)', async () => {
+    // #551: every edit of FPL 0 activates the leg nearest the aircraft (KLN 89 trainer, 2026-11-29; in 3f the inserted
+    // waypoint became active because its leg was the nearest). Here SPX, 20 NM from ABC on 120, goes in between ABC and
+    // KBBB during ABC's leftover turn, 1 s after the sequencing. The aircraft is then just north-west of ABC: the leg KAAA
+    // to ABC passes it closer than the leg ABC to SPX, whose nearest point is ABC, so ABC becomes active again, from KAAA.
+    // The unit then turns onto ABC - SPX and sequences ABC by its own rules: the edit does not loop. Before #551 SPX
+    // became active, by a 3f rule of its own (the design's call; 3f was not flown in a turn)
+    it('activates the leg into ABC again when it is the nearest after an insert in the turn, and sequences onto the new leg (#551)', async () => {
         const x0 = pointFrom(ABC_POS, 120, 20);
         const spx = airport('SPX', x0.lat, x0.lon);
         const {flight, aw} = await flyToSequencedInTurn([spx]);
@@ -537,21 +540,23 @@ describe('an edit in front of the active waypoint (#440)', () => {
         expect(distanceNm(pos, ABC_POS) - toKaaaAbc, 'precondition: the leg KAAA to ABC is the closest leg').toBeGreaterThan(0.03);
 
         insertLeg(flight.unit, 2, spx);
-        // Before the next calculation: the leg changed, so the plan is cleared as at any activation, and the turn left
-        // over from ABC was made onto the old leg and goes (the design's call; 3f was not flown in a turn)
-        expect(aw.getActiveFplIdx()).toBe(2);
-        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('SPX');
-        expect(aw.getFromWpt()!.icaoStruct.ident).toBe('ABC');
+        // Before the next calculation: the leg into ABC is active again, from KAAA, and the turn state is cleared, as at
+        // any activation
+        expect(aw.getActiveFplIdx()).toBe(1);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('ABC');
+        expect(aw.getFromWpt()!.icaoStruct.ident).toBe('KAAA');
         expect(aw.isDctNavigation()).toBe(false);
         expect(aw.turnPlan).toBeNull();
         expect(aw.ownTurnStarted).toBe(false);
         expect(turnStackLength(flight.unit)).toBe(0);
 
-        // The next calculation decides the plan: the turn plan, a few hundredths off the leg ABC to SPX (#438)
-        await flight.fly(1);
+        // The unit turns onto ABC - SPX, sequences ABC within a minute, and then guides along 120 with SPX active
+        await flight.flyUntil(() => flight.nav.activeIdent !== 'ABC', {timeout: 60, description: 'ABC sequenced again'});
         expect(flight.nav.activeIdent).toBe('SPX');
-        expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
-        expect(turnStackLength(flight.unit)).toBe(0);
+        expect(aw.getActiveFplIdx()).toBe(2);
+        expect(aw.getFromWpt()!.icaoStruct.ident).toBe('ABC');
+        await flight.fly(15);
+        expect(flight.nav.activeIdent).toBe('SPX');
         expect(angleBetween(flight.nav.dtkTrue, 120)).toBeLessThan(1);
         expect(flight.nav.waypointAlert).toBe(false);
     });
