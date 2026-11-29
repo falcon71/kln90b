@@ -106,6 +106,21 @@ describe('ActiveWaypoint.activateFpl0 with two waypoints always activates (#34)'
     });
 });
 
+// #554: the closest-leg search measures past a leg's end to its from waypoint. In the KLN 89 trainer (2026-11-29, the
+// abeam check, 2 runs) USE? with the aircraft past the waypoint's abeam line on the outside of the turn, before the
+// bisector, activated the leg into the waypoint: both legs are as far as the waypoint there, and the earlier one won.
+// Here the left turn at ABC of the open box; the aircraft is 1 NM past ABC and 3 NM south of the inbound line
+describe('ActiveWaypoint.activateFpl0 past the abeam line of a waypoint', () => {
+    it.fails('activates the leg into the waypoint when both legs are as far as the waypoint (#554)', () => {
+        const aw = activeWaypointOver([A, B, C, D].map(user), pointFrom(pointFrom(B, 90, 1), 180, 3));
+
+        aw.activateFpl0();
+
+        expect(aw.getActiveFplIdx()).toBe(1);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('ABC');
+    });
+});
+
 // #553: on an out-and-back plan KAAA OUT KAAA the return leg lies on the outbound leg, and the two distances differ only
 // by float noise. The aircraft is 2 NM along the outbound leg (on 037) and 0.75 NM to its right: the outbound leg should
 // be activated, but the noise picks the return leg here (one of 19 such positions in 507 sampled)
