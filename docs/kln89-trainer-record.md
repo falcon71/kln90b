@@ -1257,3 +1257,31 @@ the case in 6-4 step 7 and figure 6-7, and the 89 guide (5-5..5-7) is silent)
   or settings changed. The AVsoftech trainer closed (VM back at 1920x1200); it saves FPL 0 on exit, so its FPL 0 is now
   `KAPA ANW01 ALS DEN PHP01 KAPA PHP02 OAB00 BCE00 KLAX GCN00 ALS KCOS`, the KPAE GPS 16R approach and `KPAE` (before:
   the same plan without KCOS, the approach and KPAE). The Kln90b Explorer window was left restored at a small size.
+
+**2026-11-29 — USE? with a plan leg active (#538)** (an agent check: which leg `Use?` activates in Leg mode with a plan
+leg active and no Direct To; the KLN 89 trainer in take-home mode, OSHKOSH DEMO database; the VM was not started by the
+agent; the AVsoftech trainer was not used)
+- Answer: the leg of the new FPL 0 nearest the aircraft, every time. A numbered plan with exactly the same waypoints as
+  FPL 0 did not keep the active leg, whether it was made with `Copy FPL 0?` or entered by hand (high, 3 runs: copied
+  twice, by hand once; NAV 1 and FPL 0 read before and after each). No message and no status line text appeared; the
+  page went to FPL 0, and the take-home aircraft turned onto the new leg at once.
+- Setup: the 89 re-orients onto the nearest leg after almost every change, so the active leg was made to differ from
+  the nearest one by flying past the last waypoint, where the unit does not sequence and keeps the last leg active with
+  the FROM flag. FPL 0 = GRB KMSN BAE OSH; GRB-KMSN crosses the extension of BAE-OSH about 5.5 NM north of OSH. A SET 1
+  jump to 14 NM before OSH on BAE-OSH at GS 150, track 351; at about 5 NM past OSH NAV 1 still showed `BAE → OSH` with
+  the FROM flag, while GRB-KMSN was within about 0.5 NM. `Use?` on FPL 3 (copied) or FPL 2 (by hand), each
+  GRB KMSN BAE OSH, gave `GRB → KMSN` in all three runs.
+- Caveat: the stale active leg was a last leg flown past, not one in the middle of the plan; no other way to hold a stale
+  leg was found on the 89. Not checked: `Use? Inverted?`, and a plan with other waypoints that contains the active
+  waypoint.
+- Also seen while setting up (1 run each): appending a waypoint to FPL 0 re-oriented the active leg to the nearest leg
+  (FPL 0 BAE OSH GRB, BAE-OSH active, the aircraft near KMSN: adding KMSN as waypoint 4 made GRB-KMSN active at once);
+  canceling a Direct To (DTO, CLR, ENT) ended on the nearest leg; in OBS mode a SET 1 jump kept the active waypoint,
+  and going back to Leg mode re-oriented to the nearest leg. `Use?` of a plan without the active leg also took the
+  nearest leg.
+- At the start `*User Data Lost` was on the MSG page: the trainer's user data had been reset (numbered plans empty,
+  SET 1 at N0° E0°).
+- Left behind: the 89 running, NAV 1, Leg mode, knob pushed; FPL 0 GRB KMSN BAE OSH with GRB-KMSN active; FPL 1 BAE OSH
+  GRB and FPL 2 GRB KMSN BAE OSH (by hand), FPL 3 GRB KMSN BAE OSH (copied), the others empty; SET 1 about
+  N44°03.55' W88°35.85', GS 0, HDG 219. A lost click once started a user waypoint `AILAL`, backed out with CLR at
+  `User Pos L/L?`; the USR pages were not checked.

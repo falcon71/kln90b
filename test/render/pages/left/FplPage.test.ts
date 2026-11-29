@@ -1334,18 +1334,21 @@ describe('USE? during a Direct To (checked in the KLN 89 trainer, 2026-11-25, #5
     });
 });
 
-// #538: USE? without a Direct To leaves the new legs to the edit check of ActiveWaypoint, which compares legs by instance.
-// A numbered plan copied with LOAD FPL 0? shares its leg objects with FPL 0, so the active leg is kept, while the same
-// plan restored from storage gets the leg nearest the aircraft. The nearest leg is the expectation by analogy with USE?
-// during a Direct To (the KLN 89 trainer, 2026-11-25, #503); a plain plan leg was not checked. ABC is active 20 NM
-// before it, then the aircraft is moved to 5 NM before KBBB at GS 0, where nothing is sequenced
-describe('USE? without a Direct To (#538)', () => {
+// The KLN 89 trainer, 2026-11-29 (three runs, #538): in Leg mode with a plan leg active and no Direct To, USE? activates
+// the leg of the new FPL 0 nearest the aircraft, for a plan copied from FPL 0 and for one entered by hand alike, even
+// with the same waypoints (4-3 and 4-4 say nothing about it). A copied plan shares its leg objects with FPL 0, so the
+// edit check of ActiveWaypoint alone would keep the active leg. ABC is active 20 NM before it, then the aircraft is moved
+// to 5 NM before KBBB at GS 0, where nothing is sequenced; or KBBB is active and the aircraft is moved back onto
+// KAAA - ABC, so the nearest leg is neither the active, the next nor the last one
+describe('USE? without a Direct To (checked in the KLN 89 trainer, 2026-11-29, #538)', () => {
     const {kaaa, abc, kbbb} = standardRoute();
 
-    async function useAfterMove(storage: Record<string, unknown>, copyFpl0: boolean) {
-        const unit = await bootUnit({facilities: [kaaa, abc, kbbb], position: pointBefore(kaaa, abc, 20), storage});
+    async function useAfterMove(storage: Record<string, unknown>, copyFpl0: boolean, back = false) {
+        const start = back ? pointBefore(abc, kbbb, 5) : pointBefore(kaaa, abc, 20);
+        const activeBefore = back ? 'KBBB' : 'ABC';
+        const unit = await bootUnit({facilities: [kaaa, abc, kbbb], position: start, storage});
         await settle(unit);
-        expect(activeIdent(unit)).toBe('ABC'); // Precondition
+        expect(activeIdent(unit)).toBe(activeBefore); // Precondition
         await unit.panel.selectPage('L', 'FPL 1');
         if (copyFpl0) {
             await unit.panel.cursor('L');
@@ -1353,8 +1356,8 @@ describe('USE? without a Direct To (#538)', () => {
             await unit.panel.ent();
         }
         expect(fplIdents(unit, 1)).toEqual(['KAAA', 'ABC', 'KBBB']); // Precondition
-        await moveAircraft(unit, pointBefore(abc, kbbb, 5), {groundspeedKt: 0});
-        expect(activeIdent(unit)).toBe('ABC'); // Precondition: not sequenced
+        await moveAircraft(unit, back ? pointBefore(kaaa, abc, 20) : pointBefore(abc, kbbb, 5), {groundspeedKt: 0});
+        expect(activeIdent(unit)).toBe(activeBefore); // Precondition: not sequenced
         await unit.panel.selectPage('L', 'FPL 1');
         await unit.panel.cursor('L');
         expect(unit.panel.focused('L').text).toBe('USE?');
@@ -1370,10 +1373,17 @@ describe('USE? without a Direct To (#538)', () => {
         expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(2);
     });
 
-    it.fails('activates the nearest leg after USE? of a plan copied with LOAD FPL 0? (#538)', async () => {
+    it('activates the nearest leg after USE? of a plan copied with LOAD FPL 0? (#538)', async () => {
         const unit = await useAfterMove(savedFlightplan(0, [kaaa, abc, kbbb]), true);
 
         expect(activeIdent(unit)).toBe('KBBB');
         expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(2);
+    });
+
+    it('activates an earlier nearest leg after USE? of a plan copied with LOAD FPL 0? (#538)', async () => {
+        const unit = await useAfterMove(savedFlightplan(0, [kaaa, abc, kbbb]), true, true);
+
+        expect(activeIdent(unit)).toBe('ABC');
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(1);
     });
 });
