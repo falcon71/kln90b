@@ -411,8 +411,14 @@ prediction context of the main computer.
       ephemeris entry; the offset per block is in `GpsSignal.ts`. A satellite without a known block gets 0.
     - **The ephemeris is generated.** `gps_ephemeris.json` is no committed file: the build generates it from the RINEX
       navigation file and the IGS satellite metadata in `ephemeris/` (`tools/ephemeris/`, see `ephemeris/README.md`),
-      adds each PRN's block and writes its exact byte size into the package's `layout.json`. `FakeXhr` serves the same
-      generated JSON to the tests.
+      adds each PRN's block and writes its exact byte size into the package's `layout.json`. The build also checks the
+      RINEX file for unusual data (`checkEphemerisSources`, #550: health, missing PRNs, orbit shape, accuracy), because
+      the SDK ignores the health flag and whatever the file holds stays until the next update; it prints what it finds,
+      and `test/unit/ShippedEphemeris.test.ts` fails on it.
+    - **The tests fly a frozen ephemeris** (#550). `FakeXhr` serves JSON generated the same way from the 2022 sources in
+      `test/fixtures/ephemeris-2022/` (`TEST_EPHEMERIS_DIR`), which many behavior tests were built around, so an update
+      of `ephemeris/` touches none of them. A boot with `ephemeris: 'shipped'` loads the shipped data; only the tests of
+      that data use it (a fix with a sane HDOP, the known blocks, the check).
     - **Timings are the same in FAST and REAL** (#468; the earlier FAST timings of #46 are gone): a lost satellite stays in
       its channel, searched, and STA 1 reads `*xx  00`.
     - **STA 1** reads `signals.snr(prn)`; its state is the SDK's own channel state, and without a fix it shows `ACQ`

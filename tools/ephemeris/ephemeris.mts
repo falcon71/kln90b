@@ -1,4 +1,5 @@
-// Generates gps_ephemeris.json from a RINEX 2 navigation file and the IGS satellite metadata (#467).
+// Generates gps_ephemeris.json from a RINEX 2 navigation file and the IGS satellite metadata (#467), and checks the
+// RINEX file for unusual data (#550).
 // Loaded by rollup.config.mjs through Node's type stripping: erasable syntax only, no project imports.
 import fs from 'fs';
 import path from 'path';
@@ -204,12 +205,81 @@ export function serializeEphemeris(e: Record<string, EphemerisEntry>): string {
     return JSON.stringify(e, null, 2) + '\n';
 }
 
-export function generateEphemerisJson(sourceDir: string): string {
+// #550: what counts as unusual. The values of a healthy satellite in its slot are well inside these bounds
+/** The orbits are near-circular; 0.02 is the design limit, a few satellites drift a little above it */
+export const MAX_ECCENTRICITY = 0.03;
+/** The nominal inclination of the GPS planes, in degrees; the satellites stay within about 3° of it */
+export const NOMINAL_INCLINATION_DEG = 55;
+export const MAX_INCLINATION_OFFSET_DEG = 4;
+/** √A of the semi-synchronous orbit (about 26 560 km), in m½; a satellite being moved to another slot drifts off it */
+export const NOMINAL_SQRT_A = 5153.7;
+export const MAX_SQRT_A_OFFSET = 5;
+/** The URA a healthy satellite broadcasts is 2 to 4 m; 8 m and worse means a degraded signal */
+export const MAX_URA_M = 8;
+
+const GPS_PRNS = 32;
+
+/**
+ * The unusual records of a RINEX navigation file (#550): a health flag other than 0, an orbit off its nominal shape,
+ * a degraded accuracy, and a PRN of 1 to 32 without any record. Every record of the day counts, not only the first one
+ * the ephemeris keeps: a satellite that turns unhealthy later in the day was not normal that day. One line per PRN and
+ * kind of problem, in PRN order, with the value of the first offending record; [] for a normal day.
+ */
+export function findUnusualRecords(rinexText: string): string[] {
+    const byPrn = new Map<number, RinexRecord[]>();
+    for (const record of parseRinexNavigation(rinexText)) {
+        const list = byPrn.get(record.prn) ?? [];
+        list.push(record);
+        byPrn.set(record.prn, list);
+    }
+    const checks: { unusual: (e: RinexRecord['entry']) => string | undefined }[] = [
+        {unusual: e => e.svHealth !== 0 ? `health ${e.svHealth}` : undefined},
+        {unusual: e => e.eEccentricity > MAX_ECCENTRICITY ? `eccentricity ${e.eEccentricity}` : undefined},
+        {
+            unusual: e => {
+                const inclination = e.i0 * 180 / Math.PI;
+                return Math.abs(inclination - NOMINAL_INCLINATION_DEG) > MAX_INCLINATION_OFFSET_DEG
+                    ? `inclination ${inclination.toFixed(2)}°` : undefined;
+            },
+        },
+        {unusual: e => Math.abs(e.sqrtA - NOMINAL_SQRT_A) > MAX_SQRT_A_OFFSET ? `sqrtA ${e.sqrtA}` : undefined},
+        {unusual: e => e.svAccuracy >= MAX_URA_M ? `URA ${e.svAccuracy} m` : undefined},
+    ];
+
+    const lines: string[] = [];
+    const allPrns = new Set([...Array.from({length: GPS_PRNS}, (_, i) => i + 1), ...byPrn.keys()]);
+    for (const prn of Array.from(allPrns).sort((a, b) => a - b)) {
+        const records = byPrn.get(prn);
+        if (records === undefined) {
+            lines.push(`PRN ${prn}: no record`);
+            continue;
+        }
+        for (const check of checks) {
+            const offending = records.filter(r => check.unusual(r.entry) !== undefined);
+            if (offending.length > 0) {
+                lines.push(`PRN ${prn}: ${check.unusual(offending[0].entry)} in ${offending.length} of ${records.length} records, first at ${offending[0].epoch.toISOString()}`);
+            }
+        }
+    }
+    return lines;
+}
+
+/** The single RINEX navigation file of a source folder; throws unless there is exactly one */
+function readRinex(sourceDir: string): string {
     const rinexFiles = fs.readdirSync(sourceDir).filter(f => /\.\d\dn$/i.test(f));
     if (rinexFiles.length !== 1) {
         throw new Error(`Expected exactly one RINEX navigation file (*.??n) in ${sourceDir}, found ${rinexFiles.length}`);
     }
-    const rinex = fs.readFileSync(path.join(sourceDir, rinexFiles[0]), 'utf8');
+    return fs.readFileSync(path.join(sourceDir, rinexFiles[0]), 'utf8');
+}
+
+/** findUnusualRecords of the RINEX file of a source folder (#550); the build prints them, a unit test fails on them */
+export function checkEphemerisSources(sourceDir: string): string[] {
+    return findUnusualRecords(readRinex(sourceDir));
+}
+
+export function generateEphemerisJson(sourceDir: string): string {
+    const rinex = readRinex(sourceDir);
     const metadata = fs.readFileSync(path.join(sourceDir, 'igs_satellite_metadata.snx'), 'utf8');
     return serializeEphemeris(buildEphemeris(rinex, metadata));
 }

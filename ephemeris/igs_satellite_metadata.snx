@@ -1,8 +1,8 @@
-%=SNX 2.02 DLR 26:295:28054 DLR 78:053:00000 00:000:00000 P 00000 0
+%=SNX 2.02 DLR 26:329:39545 DLR 78:053:00000 00:000:00000 P 00000 0
 *-------------------------------------------------------------------------------
 *                                                                               
 +FILE/REFERENCE                                                                 
- DESCRIPTION        IGS satellite meta data of GNSS satellites, release 2441
+ DESCRIPTION        IGS satellite meta data of GNSS satellites, release 2446
  SOFTWARE           SNXmerge                                                    
  INPUT              INFO.snx                                                    
  INPUT              SATELLITE_COM.snx                                           
@@ -224,6 +224,8 @@
     19-Oct-2026  R813 TX power added, R809 added, J008 updated from SPI-QZS7,   
                  J007 mass and CoM history updated                              
     22-Oct-2026  R723/R809 switch added                                         
+    25-Nov-2026  R730/R743 switch added, I012 added, J002, J003, J007 mass and  
+                 CoM history updated                                            
                                                                                 
  ===============================================================================
   Center-of-mass information for GNSS satellites                                
@@ -565,7 +567,7 @@
                                                                                 
    Generated from daily GLONASS status files                                    
    provided at "ftp://ftp.glonass-iac.ru/MCC/STATUS/"                           
-   Last update: 2026-10-22  07:14:38                                            
+   Last update: 2026-11-25  05:37:02                                            
                                                                                 
  ===============================================================================
   Historic GLONASS frequency channel numbers before 2005                        
@@ -722,10 +724,10 @@
                        ohi-qzs1_210328.pdf                                      
            Last accessed: 2021/05/07                                            
    [MA25]  Cabinet Office; The history information of QZS-3 operation;          
-           OHI-QZS3, 29 Mar 2026.                                               
+           OHI-QZS3, 1 Nov 2026.                                                
            URL https://qzss.go.jp/en/technical/qzssinfo/khp0mf0000000wuf-att/   
                        ohi-qzs3.pdf                                             
-           Last accessed: 2026/04/08                                            
+           Last accessed: 2026/11/25                                            
    [MA26]  Cabinet Office; The history information of QZS-4 operation;          
            OHI-QZS4, 05 Oct 2025.                                               
            URL https://qzss.go.jp/en/technical/qzssinfo/khp0mf0000000wuf-att/   
@@ -738,10 +740,10 @@
                        -metadata                                                
            Last accessed 2025/02/06                                             
    [MA29]  Cabinet Office; The history information of QZS-2 operation;          
-           OHI-QZS2, 1 Dec 2025.                                                
+           OHI-QZS2, 1 Nov 2026.                                                
            URL https://qzss.go.jp/en/technical/qzssinfo/khp0mf0000000wuf-att/   
                        ohi-qzs2.pdf                                             
-           Last accessed: 2025/12/05                                            
+           Last accessed: 2026/11/25                                            
    [MA30]  Cameron A (2019) K2 will drive GLONASS under 1 m, GPS World,         
            URL https://www.gpsworld.com/k2-will-drive-glonass-under-1m/         
            Last accessed: 2023/08/09                                            
@@ -775,10 +777,10 @@
                        spi-qzs6.pdf                                             
            Last accessed: 2025/04/03                                            
    [MA38]  Cabinet Office; The history information of QZS-6 operation;          
-           OHI-QZS6, 27 Sep 2026.                                               
+           OHI-QZS6, 1 Nov 2026.                                                
            URL https://qzss.go.jp/en/technical/qzssinfo/khp0mf0000000wuf-att/   
                        ohi-qzs6.pdf                                             
-           Last accessed: 2026/10/19                                            
+           Last accessed: 2026/11/25                                            
    [MA39]  Cabinet Office; QZS-7 Satellite Information; SPI-QZS7; 19 Oct 2026.  
            URL https://qzss.go.jp/en/technical/qzssinfo/khp0mf0000000wuf-att/   
                        spi-qzs7.pdf                                             
@@ -848,7 +850,7 @@
                                                                                 
    [PL10]  GPS constellation, https://navcen.uscg.gov/gps-constellation         
                                                                                 
-   [PL11]  Obtained from estimated satellite orbit                              
+   [PL11]  Obtained from estimated satellite orbit or TLEs                      
                                                                                 
    [PL12]  European Commission (2026), Galileo Service Notice #22, Issue 1.1,   
            URL https://www.gsc-europa.eu/sites/default/files/sites/all/files/   
@@ -1273,6 +1275,7 @@
  I009 2018-035A  43286 IRS-1I          Launched 2018-04-11; IRNSS-1I
  I010 2023-076A  56759 IRS-2G          Launched 2023-05-29; NVS-01
  I011 2025-020A  62850 IRS-2I          Launched 2025-01-29; NVS-02; GTO
+ I012 2026-245A 101228 IRS-2I          Launched 2026-10-30; NVS-03
 *                                                                               
 -SATELLITE/IDENTIFIER                                                           
 *                                                                               
@@ -1541,6 +1544,7 @@
  I009 2018:101:00000 0000:000:00000 I 055E   [PL04]
  I010 2023:149:00000 0000:000:00000 G 130E   [PL04]
  I011 2025:029:00000 0000:000:00000 X GTO    [PL09]
+ I012 2026:303:00000 0000:000:00000 I 117E   [PL11]
 *                                                                               
 -SATELLITE/PLANE                                                                
 *                                                                               
@@ -1704,7 +1708,8 @@
  R727 2010:350:00000 2011:070:00000 R03 
  R728 2008:360:00000 2013:182:00000 R02 
  R729 2008:360:00000 2012:257:00000 R08 
- R730 2009:348:00000 0000:000:00000 R01 
+ R730 2009:348:00000 2026:327:79200 R01 end time from tracking data
+ R730 2026:327:81000 0000:000:00000 R26 NAGU 063-261124
  R731 2010:060:00000 2020:177:00000 R22 
  R732 2010:078:00000 2026:253:24300 R23 end time from tracking data
  R732 2026:265:00000 2026:288:00000 R28 status files, NAGU 049-261016
@@ -1726,7 +1731,8 @@
  R743 2012:261:00000 2012:292:00000 R08 
  R743 2012:357:00000 2013:006:00000 R08 
  R743 2013:054:00000 2026:268:23400 R08 end time from tracking data
- R743 2026:269:00000 0000:000:00000 R26 status files + 1d
+ R743 2026:269:00000 2026:327:80760 R26 status files + 1d
+ R743 2026:327:80790 0000:000:00000 R01 NAGU 066-261124
  R744 2011:335:00000 0000:000:00000 R03 
  R745 2011:349:00000 0000:000:00000 R07 
  R746 2011:354:00000 2015:103:00000 R17 
@@ -1953,6 +1959,7 @@
  I009 2018:101:00000 0000:000:00000 I09 
  I010 2023:149:00000 0000:000:00000 I10 
  I011 2025:029:00000 0000:000:00000 I11 GTO
+ I012 2026:303:00000 0000:000:00000 I12 
 *                                                                               
 -SATELLITE/PRN                                                                  
 *                                                                               
@@ -2011,7 +2018,8 @@
  R728 2008:361:00000 2009:256:86399   1 [Const_081226.glo]
  R728 2009:257:00000 2013:183:86399  -4 [Const_090914.glo]
  R729 2008:361:00000 2012:263:86399   6 [Const_081226.glo]
- R730 2009:349:00000 0000:000:00000   1 [Const_091215.glo]
+ R730 2009:349:00000 2026:327:79200   1 [Const_091215.glo]
+ R730 2026:327:81000 0000:000:00000  -6 NAGU 064-261124
  R731 2010:081:00000 2020:239:86399  -3 [Const_100322.glo]
  R732 2010:078:00000 2026:253:24300   3 [Const_100319.glo]
  R732 2026:265:00000 2026:288:00000   7 [FC12]
@@ -2029,7 +2037,8 @@
  R742 2011:286:00000 2019:360:86399   6 [Const_111013.glo]
  R743 2012:264:00000 2013:059:86399  -6 [Const_120920.glo]
  R743 2013:060:00000 2026:268:23400   6 [Const_130301.glo,FC11]
- R743 2026:269:00000 0000:000:00000  -6 [FC12]
+ R743 2026:269:00000 2026:327:80760  -6 [FC12]
+ R743 2026:327:80790 0000:000:00000   1 [Const_261123.glo]
  R744 2011:335:00000 0000:000:00000   5 [Const_111201.glo]
  R745 2011:349:00000 0000:000:00000   5 [Const_111215.glo]
  R746 2011:354:00000 2015:104:86399   4 [Const_111220.glo]
@@ -2457,7 +2466,9 @@
  J002 2024:121:77200 2024:302:32920  2226.000 QZS-2I; [MA29]
  J002 2024:302:32920 2025:117:76720  2219.000 QZS-2I; [MA29]
  J002 2025:117:76720 2025:298:31952  2212.000 QZS-2I; [MA29]
- J002 2025:298:31952 0000:000:00000  2205.000 QZS-2I; [MA29]
+ J002 2025:298:31952 2026:116:75104  2205.000 QZS-2I; [MA29]
+ J002 2026:116:75104 2026:290:31560  2199.000 QZS-2I; [MA29]
+ J002 2026:290:31560 0000:000:00000  2192.000 QZS-2I; [MA29]
  J003 2017:303:35554 2017:334:21266  2762.000 QZS-2G; [MA25]
  J003 2017:334:21266 2017:348:23818  2758.000 QZS-2G; [MA25]
  J003 2017:348:23818 2017:360:11929  2757.000 QZS-2G; [MA25]
@@ -2574,7 +2585,9 @@
  J003 2026:103:70245 2026:145:60204  2343.000 QZS-2G; [MA25]
  J003 2026:145:60204 2026:186:50404  2337.000 QZS-2G; [MA25]
  J003 2026:186:50404 2026:227:40683  2331.000 QZS-2G; [MA25]
- J003 2026:227:40683 0000:000:00000  2326.000 QZS-2G; [MA25]
+ J003 2026:227:40683 2026:272:30050  2326.000 QZS-2G; [MA25]
+ J003 2026:272:30050 2026:272:67186  2322.000 QZS-2G; [MA25]
+ J003 2026:272:67186 0000:000:00000  2321.000 QZS-2G; [MA25]
  J004 2017:282:00000 2018:009:38451  2360.000 QZS-2I; [MA18]; BOL
  J004 2018:009:38451 2018:050:29880  2355.000 QZS-2I; [MA26]
  J004 2018:050:29880 2018:200:78627  2353.000 QZS-2I; [MA26]
@@ -2619,7 +2632,8 @@
  J007 2026:174:16988 2026:196:41995  2658.000 QZS-3G; [MA38]
  J007 2026:196:41995 2026:217:06722  2657.000 QZS-3G; [MA38]
  J007 2026:217:06722 2026:257:85415  2652.000 QZS-3G; [MA38]
- J007 2026:257:85415 0000:000:00000  2647.000 QZS-3G; [MA38]
+ J007 2026:257:85415 2026:303:72589  2647.000 QZS-3G; [MA38]
+ J007 2026:303:72589 0000:000:00000  2641.000 QZS-3G; [MA38]
  J008 2026:222:00000 0000:000:00000  2736.200 QZS-3G; [MA39]; BOL
  I001 2013:182:00000 0000:000:00000   700.000 IRS-1I; [MA15]
  I002 2014:094:00000 0000:000:00000   700.000 IRS-1I; [MA15]
@@ -2631,6 +2645,7 @@
  I009 2018:101:00000 0000:000:00000   700.000 IRS-1I; [MA15]
  I010 2023:149:00000 0000:000:00000  1500.000 IRS-2G; [MA35]
  I011 2025:029:00000 0000:000:00000  2250.000 IRS-2I; [MA36]; launch mass
+ I012 2025:365:00000 0000:000:00000  1500.000 IRS-2I; [MA35]
 *                                                                               
 -SATELLITE/MASS                                                                 
 *                                                                               
@@ -3086,7 +3101,9 @@
  J003 2026:103:70245 2026:145:60204   -0.0002   -0.0012    1.8188 QZS-2G; [CM10] and mass history
  J003 2026:145:60204 2026:186:50404   -0.0002   -0.0012    1.8197 QZS-2G; [CM10] and mass history
  J003 2026:186:50404 2026:227:40683   -0.0002   -0.0012    1.8205 QZS-2G; [CM10] and mass history
- J003 2026:227:40683 0000:000:00000   -0.0002   -0.0012    1.8213 QZS-2G; [CM10] and mass history
+ J003 2026:227:40683 2026:272:30050   -0.0002   -0.0012    1.8213 QZS-2G; [CM10] and mass history
+ J003 2026:272:30050 2026:272:67186   -0.0002   -0.0012    1.8219 QZS-2G; [CM10] and mass history
+ J003 2026:272:67186 0000:000:00000   -0.0002   -0.0012    1.8220 QZS-2G; [CM10] and mass history
  J004 2017:282:00000 2018:009:38451   -0.0033    0.0014    1.7681 QZS-2I; [CM11] and mass history
  J004 2018:009:38451 2018:050:29880   -0.0033    0.0014    1.7687 QZS-2I; [CM11] and mass history
  J004 2018:050:29880 2018:200:78627   -0.0033    0.0014    1.7689 QZS-2I; [CM11] and mass history
@@ -3131,7 +3148,8 @@
  J007 2026:174:16988 2026:196:41995    0.0028   -0.0027    1.8482 QZS-3G; [CM14] and mass history
  J007 2026:196:41995 2026:217:06722    0.0028   -0.0027    1.8483 QZS-3G; [CM14] and mass history
  J007 2026:217:06722 2026:257:85415    0.0028   -0.0027    1.8488 QZS-3G; [CM14] and mass history
- J007 2026:257:85415 0000:000:00000    0.0028   -0.0027    1.8493 QZS-3G; [CM14] and mass history
+ J007 2026:257:85415 2026:303:72589    0.0028   -0.0027    1.8493 QZS-3G; [CM14] and mass history
+ J007 2026:303:72589 0000:000:00000    0.0028   -0.0027    1.8499 QZS-3G; [CM14] and mass history
  J008 2026:222:00000 0000:000:00000    0.0022   -0.0037    1.8383 QZS-3G; [CM15]; BoL
  I001 2013:182:00000 0000:000:00000    0.0000    0.0000    0.0000 IRS-1I; [CM02]
  I002 2014:094:00000 0000:000:00000    0.0000    0.0000    0.0000 IRS-1I; [CM02]
@@ -3143,6 +3161,7 @@
  I009 2018:101:00000 0000:000:00000    0.0000    0.0000    0.0000 IRS-1I; [CM02]
  I010 2023:149:00000 0000:000:00000    0.0000    0.0000    0.0000 IRS-2G; [CM02]
  I011 2025:029:00000 0000:000:00000    0.0000    0.0000    0.0000 IRS-2I; [CM02]
+ I012 2026:303:00000 0000:000:00000    0.0000    0.0000    0.0000 IRS-2I; [CM02]
 *                                                                               
 -SATELLITE/COM                                                                  
 *                                                                               
@@ -3592,6 +3611,7 @@
  I009 LRA_IRNSS_1          L   -0.4360    0.5280    1.1200 irnss1i [C,EL13]
  I010 IRNSS-2GEO           P    0.0000    0.0000    0.0000 IRS-2G; [EG02]
  I011 IRNSS-2IGSO          P    0.0000    0.0000    0.0000 IRS-2I; [EG02]
+ I012 IRNSS-2IGSO          P    0.0000    0.0000    0.0000 IRS-2I; [EG02]
 *                                                                               
 -SATELLITE/ECCENTRICITY                                                         
 *                                                                               
