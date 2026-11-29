@@ -506,6 +506,9 @@ describe('correcting the position or the time during a search (3-5, 3-17, #357)'
         await unit.panel.approveSelfTest();
         await unit.panel.selectPage('L', 'SET 1');
         await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', '0'); // the ground speed: with a fix CONFIRM? shows only after a change (#521)
+        await unit.panel.type('L', '005');
+        await unit.panel.ent();
         await unit.panel.cursorTo('L', 'CONFIRM?');
         await unit.panel.ent();
 

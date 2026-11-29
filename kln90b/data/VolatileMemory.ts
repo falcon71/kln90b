@@ -10,6 +10,7 @@ import {
     ICAO,
     IcaoValue,
     IntersectionFacility,
+    MagVar,
     NdbFacility,
     RunwayFacility,
     UserFacility,
@@ -19,7 +20,8 @@ import {Scanlist, Scanlists} from "./navdata/Scanlist";
 import {NearestWpt, unpackFacility} from "./navdata/NearestList";
 import {SavedWaypoint} from "./SavedWaypoint";
 import {KLN90BUserSettings} from "../settings/KLN90BUserSettings";
-import {Degrees, Feet, NauticalMiles, Seconds} from "./Units";
+import {Degrees, Feet, Knots, NauticalMiles, Seconds} from "./Units";
+import {isInMagvarCoverage} from "./navdata/MagvarCoverage";
 import {Flightplan, KLNFlightplanLeg} from "./flightplan/Flightplan";
 import {ActiveWaypoint} from "./flightplan/ActiveWaypoint";
 import {TimeStamp} from "./Time";
@@ -335,6 +337,16 @@ export class TriPageState {
     }
 }
 
+/**
+ * The ground speed and heading of SET 1 (#521). Values the pilot sets and nothing drives: the KLN 89 trainer kept them, the
+ * video of a real unit kept them when the fix arrived (https://www.youtube.com/watch?v=8esFTk7Noj8), and they never reach
+ * the GPS. The heading is the magnetic number as shown and entered, never converted again
+ */
+export interface Set1PageState {
+    groundspeed: Knots,
+    headingMag: Degrees,
+}
+
 export interface CalPageState {
 
 
@@ -432,6 +444,9 @@ export class VolatileMemory {
 
     };
 
+    /** Set at every power-on (reset) */
+    public readonly set1Page: Set1PageState = {groundspeed: 0, headingMag: 0};
+
     public readonly ctrPage: CtrPageState = {
         state: CtrState.NO_FPL,
         lastFpl: null,
@@ -470,7 +485,7 @@ export class VolatileMemory {
     /**
      * @param failures Read at every power-on for the parts the unit reads only then (#459)
      */
-    public constructor(bus: EventBus, userSettings: KLN90BUserSettings, private facilityLoader: FacilityClient, sensors: Sensors, private scanlists: Scanlists, flightplans: Flightplan[], lastactiveWaypoint: Facility | null, private readonly failures: Failures) {
+    public constructor(bus: EventBus, userSettings: KLN90BUserSettings, private facilityLoader: FacilityClient, private readonly sensors: Sensors, private scanlists: Scanlists, flightplans: Flightplan[], lastactiveWaypoint: Facility | null, private readonly failures: Failures) {
         this.aptPage = new WaypointPageState("0   ", new SavedWaypoint(userSettings.getSetting("aptPageWpt"), [FacilityType.Airport]));
         this.vorPage = new WaypointPageState("0  ", new SavedWaypoint(userSettings.getSetting("vorPageWpt"), [FacilityType.VOR]));
         this.ndbPage = new WaypointPageState("0  ", new SavedWaypoint(userSettings.getSetting("ndbPageWpt"), [FacilityType.NDB]));
@@ -603,6 +618,12 @@ export class VolatileMemory {
         if (longInterruption) {
             this.navPage.userMagvar = 0;
         }
+        //#521: the KLN 89 trainer starts SET 1 with 0 KT and 0° true shown as magnetic after a power cycle (2026-11-29). The
+        //variation is the one at the position the unit has at the power-on, its last position; KLNMagvar has not run yet
+        const coords = this.sensors.in.gps.coords;
+        const magvar = isInMagvarCoverage(coords.lat) ? MagVar.get(coords) : this.navPage.userMagvar;
+        this.set1Page.groundspeed = 0;
+        this.set1Page.headingMag = MagVar.trueToMagnetic(0, magvar);
         //#192: what a power-on forgets (spec 2026-10-24-power-cycle-design.md, 4.4). The KLN 89 trainer forgot the selected
         //altitude (2026-10-24). The OBS course is not offered again: the unit powers up in LEG (3-3). The Super NAV 5 range is
         //a cache of the automatic range (SuperNav5Page), not pilot state

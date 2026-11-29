@@ -482,7 +482,10 @@ export class FrontPanel {
         return this.screen().rows(side);
     }
 
-    /** SET 1: CONFIRM?, ENT, then SET 2 and back to SET 1, so that the page reads the GPS again */
+    /**
+     * SET 1: CONFIRM?, ENT, then SET 2 and back to SET 1, so that the page reads its values again. With a fix CONFIRM? shows
+     * only after a changed value (#521)
+     */
     public async confirmSet1AndReselect(): Promise<void> {
         await this.cursorTo('L', 'CONFIRM?');
         await this.ent();

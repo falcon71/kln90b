@@ -3,6 +3,7 @@ import {Degrees} from "../Units";
 import {CalcTickable} from "../../TickController";
 import {Sensors} from "../../Sensors";
 import {NavMode, NavPageState} from "../VolatileMemory";
+import {isInMagvarCoverage} from "./MagvarCoverage";
 
 export class KLNMagvar implements CalcTickable {
 
@@ -19,18 +20,14 @@ export class KLNMagvar implements CalcTickable {
      * (#190). The modes are compared directly; importing isObsMode would close an import cycle
      */
     public isMagvarValid() {
-        if (!KLNMagvar.isInCoverage(this.lat)) {
+        if (!isInMagvarCoverage(this.lat)) {
             return false;
         }
         if (this.navState.navmode === NavMode.ENR_OBS || this.navState.navmode === NavMode.ARM_OBS) {
             const active = this.navState.activeWaypoint.getActiveWpt();
-            return active === null || KLNMagvar.isInCoverage(active.lat);
+            return active === null || isInMagvarCoverage(active.lat);
         }
         return true;
-    }
-
-    private static isInCoverage(lat: number): boolean {
-        return lat <= 74 && lat >= -60;
     }
 
     public trueToMag(tru: Degrees, magvar?: number): Degrees;
