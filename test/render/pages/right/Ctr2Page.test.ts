@@ -206,7 +206,7 @@ describe('CTR 2 page (5-25, 5-26)', () => {
         await unit.panel.ent();
         await vi.advanceTimersByTimeAsync(3000);
 
-        expect(right()[0]).toBe(' 0 NEW WPTS');
+        expect(right().slice(2, 4)).toEqual(['NO NEW CTR ', 'WPTS FOUND ']); // #508: nothing is new
         await unit.panel.inner('R', 1);
         expect(right().slice(0, 3)).toEqual([' BGD00     ', 'FW -ABQ CTR', 'BGD    170°']);
         expect(unit.errors).toEqual([]);

@@ -378,6 +378,8 @@ export const enum CtrState {
     CALCULATED,
     DONE,
     FULL,
+    /** #508: computed, and no crossing is new */
+    NONE_NEW,
 }
 
 export interface CtrPageState {
