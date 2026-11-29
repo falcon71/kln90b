@@ -37,7 +37,9 @@ export class CoordOrNearestView implements UiElement {
                 private facility: Facility | NearestWpt<Facility> | null,
                 private readonly magvar: KLNMagvar,
                 setLatitude: (text: Latitude) => void,
-                setLongitude: (text: Latitude) => void) {
+                setLongitude: (text: Latitude) => void,
+                /** 4-10, the KLN 89 trainer, 2026-11-29 (#546): on an ACT page the position takes no cursor */
+                private readonly isActPage: () => boolean) {
         const unpacked = unpackFacility(facility);
 
         this.children = new UIElementChildren<CoordOrNearestViewTypes>({
@@ -81,8 +83,9 @@ export class CoordOrNearestView implements UiElement {
             this.children.get("lat").setValue(unpacked.lat);
             this.children.get("lon").setValue(unpacked.lon);
 
-            this.children.get("lat").isReadonly = !isUserWpt;
-            this.children.get("lon").isReadonly = !isUserWpt;
+            const readonly = this.isActPage() || !isUserWpt;
+            this.children.get("lat").isReadonly = readonly;
+            this.children.get("lon").isReadonly = readonly;
         }
     }
 

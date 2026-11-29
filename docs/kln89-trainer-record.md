@@ -1285,3 +1285,31 @@ agent; the AVsoftech trainer was not used)
   GRB and FPL 2 GRB KMSN BAE OSH (by hand), FPL 3 GRB KMSN BAE OSH (copied), the others empty; SET 1 about
   N44°03.55' W88°35.85', GS 0, HDG 219. A lost click once started a user waypoint `AILAL`, backed out with CLR at
   `User Pos L/L?`; the USR pages were not checked.
+
+**2026-11-29 — ACT page fields per waypoint type (#546)** (an agent check: which fields take the cursor on the ACT
+pages compared with each waypoint's own pages; the KLN 89 trainer at 0 kt near OSH, then the third-party AVsoftech
+KLN 90B trainer, which is unreliable; the VM was not started, stopped or reset by the agent)
+- On the 89 no field of the waypoint takes the cursor on ACT, for any type and state: an INT outside FPL 0 by Direct
+  To (020BK), an INT in FPL 0 inactive and active (ADAME), a runway fix (RW36m `T`), a VOR (BAE), a locator NDB (MSi),
+  airports (KMSN, KMKE) and a user waypoint by Direct To, in FPL 0 active and inactive (high). What remains is `Leg`,
+  the To/Fr bearing where the page has one (CRSR then lands on it, and CLR toggles To and Fr), and the pilot's own
+  data: remark lines (airport ACT 6, user waypoint ACT 3), the SID/STAR list on ACT 7 and the approach list on ACT 8.
+- ACT 2 of an INT, a terminal fix or a user waypoint shows Ref, Rad and Dis, but only `Leg` takes the cursor (high, all
+  waypoints checked). On INT 2 itself Ref takes the cursor: a typed VOR is approved on its VOR page and Rad and Dis are
+  recomputed, the position unchanged (twice, also for the active waypoint); ACT 2 afterwards still showed its own VOR.
+- From the ACT pages the pilot can still change the plan and the remarks: a remark was stored from KMSN ACT 6 (OTH 5
+  then listed KMSN), the KMKE STAR was loaded from ACT 7 (with `Add STAR And Airport to Fpl 0`), and two approaches
+  were loaded from ACT 8, one replacing the other (high).
+- The waypoint's own pages keep their fields: APT 1 ident, name and city, APT 2 ident and bearing, VOR and NDB pages
+  ident, name and bearing, never frequency, position or mag var; USR 1 ident, latitude, longitude and bearing; USR 2
+  ident, Ref, Rad and Dis. A user waypoint can be moved on its own pages while it is the active Direct To target (Dis
+  changed twice, the distance followed) and while it is in FPL 0 (latitude), with no refusal and no new message seen.
+- The 89 offered no creation page for an unknown airport ident (dashes, ENT did nothing), so its only user waypoint
+  type is USR (medium, inferred).
+- AVsoftech (low): on ACT of an INT reached by Direct To, REF took the cursor and a VOR reference was accepted (an NDB
+  gave `NO SUCH WPT`); on ACT of a VOR and an NDB, CRSR did not come on at all. The run ended when Windows reported a
+  fatal exception while the ACT pages of an airport were being stepped, and again at the relaunch, so its airport and
+  SUP ACT pages were not seen.
+- Left behind: the 89 closed with FPL 0 GRB KMSN BAE ADAME OSH, the TRUDO1 STAR, the KMKE NDB 01L approach and KMKE,
+  a Direct To KMSN active; the test user waypoint and the test remark deleted. AVsoftech terminated by Windows; the VM
+  left at the Win98 desktop, possibly unstable.

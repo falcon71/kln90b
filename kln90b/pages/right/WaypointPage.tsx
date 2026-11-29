@@ -251,6 +251,16 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
         return this.activeIdx > 0 ? this.activeIdx - 1 : null;
     }
 
+    /**
+     * 4-10, the KLN 89 trainer, 2026-11-29 (#546): the ACT pages are for viewing, so no field that belongs to the waypoint
+     * (position, frequency, magnetic variation, Ref, Rad, Dis, elevation, runway) takes the cursor there, for every
+     * waypoint type, also for a Direct To outside FPL 0. The remarks and the procedure lists of ACT 7 and ACT 8 stay usable.
+     * The waypoint's own pages keep all their fields.
+     */
+    protected isActPage(): boolean {
+        return this.activeIdx !== -1;
+    }
+
     protected getActiveIdxText(): string {
         if (this.activeIdx === -1) { //Not the act page
             return "";

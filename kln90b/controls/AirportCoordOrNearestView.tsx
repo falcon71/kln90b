@@ -75,7 +75,9 @@ export class AirportCoordOrNearestView implements UiElement {
                 private readonly magvar: KLNMagvar,
                 setLatitude: (text: Latitude) => void,
                 setLongitude: (text: Latitude) => void,
-                private readonly nearestUtils: NearestUtils) {
+                private readonly nearestUtils: NearestUtils,
+                /** 4-10, the KLN 89 trainer, 2026-11-29 (#546): on an ACT page the position takes no cursor */
+                private readonly isActPage: () => boolean) {
         const unpacked = unpackFacility(facility);
 
         let longestRunway = null;
@@ -155,8 +157,9 @@ export class AirportCoordOrNearestView implements UiElement {
                 this.children.get("longestRunwayLighting").text = getKLNLightingString(rwy);
             }
 
-            this.children.get("lat").isReadonly = !isUserWpt;
-            this.children.get("lon").isReadonly = !isUserWpt;
+            const readonly = this.isActPage() || !isUserWpt;
+            this.children.get("lat").isReadonly = readonly;
+            this.children.get("lon").isReadonly = readonly;
         }
 
         this.loadAirspace();

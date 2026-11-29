@@ -67,7 +67,7 @@ export class NdbPage extends WaypointPage<NdbFacility> {
             nearestSelector: new NearestSelector(this.facility),
             name: new TextDisplay(this.formatName(facility)),
             freq: new NdbFreqEditor(this.props.bus, this.formatFreq(facility), this.setNdbFrequency.bind(this)),
-            coordOrNearestView: new CoordOrNearestView(this.props.bus, this.facility, this.props.magvar, this.setLatitude.bind(this), this.setLongitude.bind(this)),
+            coordOrNearestView: new CoordOrNearestView(this.props.bus, this.facility, this.props.magvar, this.setLatitude.bind(this), this.setLongitude.bind(this), () => this.isActPage()),
         });
 
         if (this.activeIdx !== -1) {
@@ -120,7 +120,8 @@ export class NdbPage extends WaypointPage<NdbFacility> {
 
             const isUserWpt = isUserWaypoint(facility);
 
-            this.children.get("freq").isReadonly = !isUserWpt;
+            //4-10, the KLN 89 trainer, 2026-11-29 (#546): no field takes the cursor on ACT
+            this.children.get("freq").isReadonly = this.isActPage() || !isUserWpt;
         }
 
     }

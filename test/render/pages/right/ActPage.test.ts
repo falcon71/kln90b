@@ -8,7 +8,7 @@ import {airport, intersection, ndb, vor} from '../../../harness/navdata/builders
 import {approach, Leg, withProcedures} from '../../../harness/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {Screen} from '../../../harness/render/screen';
-import {savedFlightplan, savedUserWaypoints} from '../../../harness/storage';
+import {SavedUserWaypoint, savedFlightplan, savedUserWaypoints} from '../../../harness/storage';
 import {collectStatusMessages} from '../../../harness/statusLine';
 import {fplIdents, userWaypoints} from '../../../harness/readers';
 import {KLNLegType} from '../../../../kln90b/data/flightplan/Flightplan';
@@ -214,10 +214,10 @@ describe('ACT page, the first row (4-10)', () => {
         expect(Screen.read().rows('R')[0]).toBe('› 2 CF12  T');
     });
 
-    // 4-10: the ACT page shows the waypoint the unit navigates to and edits nothing. The KLN 89 trainer, 2026-11-28: on
-    // the ACT page of an intersection the cursor never lands on REF. Here IntPage.redraw leaves REF editable on every
-    // page it draws (#546). Passing sibling: 'shows I for a named terminal waypoint', same setup
-    it.fails('takes no cursor on REF of an intersection on the ACT page (the KLN 89 trainer, 2026-11-28, #546)', async () => {
+    // 4-10: the ACT page shows the waypoint the unit navigates to and edits nothing. The KLN 89 trainer, 2026-11-28 and
+    // 2026-11-29: on the ACT page of an intersection the cursor never lands on REF. IntPage locks it on ACT (#546).
+    // Passing sibling: 'shows I for a named terminal waypoint', same setup
+    it('takes no cursor on REF of an intersection on the ACT page (the KLN 89 trainer, 2026-11-28 and 2026-11-29, #546)', async () => {
         const {kaaa} = dtWorld();
         const base = intersection('TERMA', 47.5, 10.0);
         const terma = {...base, icaoStruct: ICAO.value('W', base.region, 'KAAA', 'TERMA')} as typeof base;
@@ -408,6 +408,133 @@ describe('ACT page after a delete in front of the active last waypoint (#545)', 
         await vi.advanceTimersByTimeAsync(3000);
 
         expect(Screen.read().rows('R')[0]).toBe('› 2 KBBB  A');
+    });
+});
+
+describe('ACT pages show the waypoint read-only (4-10, the KLN 89 trainer, 2026-11-29, #546)', () => {
+    /** CRSR on the right; with no field to take it the status line keeps the page name (as in the #492 test) */
+    async function expectNoCursor(unit: HeadlessUnit, pageName: string): Promise<void> {
+        await unit.panel.cursor('R');
+        expect(Screen.read().status().right).toBe(pageName);
+    }
+
+    /** A plan [KAAA, the user waypoint] with the user waypoint active on the ACT page */
+    async function bootOnUserWaypoint(type: string, ident: string, wpt: SavedUserWaypoint): Promise<HeadlessUnit> {
+        const {kaaa} = dtWorld();
+        const stub = {icaoStruct: ICAO.value(type, 'XX', '', ident)} as Facility;
+        const unit = await bootOnAct([kaaa, stub], [kaaa], {
+            storage: {
+                ...savedFlightplan(0, [kaaa, stub]),
+                ...savedUserWaypoints([wpt]),
+            },
+        });
+        expect(Screen.read().rows('R')[0].slice(0, 9)).toBe(`› 2 ${ident.padEnd(5)}`); // precondition: the waypoint is active
+        return unit;
+    }
+
+    it('takes no cursor on ACT of a supplemental waypoint', async () => {
+        const unit = await bootOnUserWaypoint('U', 'SUPA', {kind: 'sup', ident: 'SUPA', lat: 47.5, lon: 10.0});
+        await expectNoCursor(unit, 'ACT');
+    });
+
+    it('takes no cursor on ACT of a user intersection', async () => {
+        const unit = await bootOnUserWaypoint('W', 'QQI', {kind: 'int', ident: 'QQI', lat: 47.5, lon: 10.0});
+        await expectNoCursor(unit, 'ACT');
+    });
+
+    it('takes no cursor on ACT of a user VOR', async () => {
+        const unit = await bootOnUserWaypoint('V', 'QQV', {kind: 'vor', ident: 'QQV', lat: 47.5, lon: 10.0, freqMHz: 113.9, magvar: 12});
+        await expectNoCursor(unit, 'ACT');
+    });
+
+    it('takes no cursor on ACT of a user NDB', async () => {
+        const unit = await bootOnUserWaypoint('N', 'QQN', {kind: 'ndb', ident: 'QQN', lat: 47.5, lon: 10.0, freqKHz: 328.0});
+        await expectNoCursor(unit, 'ACT');
+    });
+
+    it('takes no cursor on ACT 1, ACT 2 and ACT 3 of a user airport', async () => {
+        const unit = await bootOnUserWaypoint('A', 'UAPT', {kind: 'apt', ident: 'UAPT', lat: 47.5, lon: 10.0, elevationFt: 1250, runwayLengthFt: 3000, surface: 'H'});
+        await expectNoCursor(unit, 'ACT 1');
+        await unit.panel.inner('R', 1);
+        await expectNoCursor(unit, 'ACT 2');
+        await unit.panel.inner('R', 1);
+        await expectNoCursor(unit, 'ACT 3');
+    });
+
+    it('takes no cursor on ACT of a supplemental waypoint reached by a Direct To outside FPL 0', async () => {
+        const {kaaa, abc} = dtWorld();
+        const unit = await bootOnAct([kaaa, abc], [kaaa, abc], {
+            storage: {...savedFlightplan(0, [kaaa, abc]), ...savedUserWaypoints([{kind: 'sup', ident: 'SUPA', lat: 47.5, lon: 10.2}])},
+        });
+        await unit.panel.directTo('SUPA', {waitMs: 2000});
+        await unit.panel.selectPage('R', 'ACT');
+
+        expect(Screen.read().rows('R')[0].slice(0, 9)).toBe('›   SUPA '); // precondition: no number
+        await expectNoCursor(unit, 'ACT');
+    });
+
+    // The remark lines stay usable on ACT 5 (4-10 calls ACT a page for viewing, the trainer stored a remark there)
+    it('takes the cursor on the remarks of ACT 5', async () => {
+        const {kaaa, kbbb} = dtWorld();
+        const unit = await bootOnAct([kaaa, kbbb], [kaaa, kbbb]);
+        await unit.panel.inner('R', 5);
+        expect(Screen.read().status().right).toBe('ACT 5');
+
+        await unit.panel.cursor('R');
+
+        expect(Screen.read().status().right).toBe('CRSR');
+        expect(unit.panel.focused('R').row).toBe(2);
+    });
+
+    // The lock is the ACT page's, not the waypoint's: the SUP page of the same active waypoint keeps its fields
+    it('keeps the fields of an active supplemental waypoint editable on its own SUP page', async () => {
+        const unit = await bootOnUserWaypoint('U', 'SUPA', {kind: 'sup', ident: 'SUPA', lat: 47.5, lon: 10.0});
+        await unit.panel.selectPage('R', 'SUP');
+        await unit.panel.cursor('R');
+
+        // The first five steps walk the five cells of the ident, the next ones the position fields
+        const rows: number[] = [];
+        for (let i = 0; i < 12; i++) {
+            rows.push(unit.panel.focused('R').row);
+            await unit.panel.outer('R', 1);
+        }
+        expect(rows).toContain(4); // the latitude
+    });
+
+    /** CRSR on the right, then the outer knob over every cell and field; the rows the cursor visited */
+    async function walkRows(unit: HeadlessUnit): Promise<number[]> {
+        await unit.panel.cursor('R');
+        const rows: number[] = [];
+        for (let i = 0; i < 12; i++) {
+            rows.push(unit.panel.focused('R').row);
+            await unit.panel.outer('R', 1);
+        }
+        return rows;
+    }
+
+    // The coordinate views are shared with the ACT pages: their lock must not reach the waypoint's own pages
+    it('keeps the position of a user VOR editable on its own VOR page', async () => {
+        const unit = await bootUnit({storage: savedUserWaypoints([{kind: 'vor', ident: 'QQV', lat: 47.5, lon: 10.0, freqMHz: 113.9, magvar: 12}])});
+        await unit.panel.selectPage('R', 'VOR  ');
+
+        expect(await walkRows(unit)).toContain(4); // the latitude
+    });
+
+    it('keeps the position of a user NDB editable on its own NDB page', async () => {
+        const unit = await bootUnit({storage: savedUserWaypoints([{kind: 'ndb', ident: 'QQN', lat: 47.5, lon: 10.0, freqKHz: 328.0}])});
+        await unit.panel.selectPage('R', 'NDB  ');
+
+        expect(await walkRows(unit)).toContain(4); // the latitude
+    });
+
+    it('keeps the position of a user airport editable on its own APT 1 page', async () => {
+        const unit = await bootUnit({storage: savedUserWaypoints([{kind: 'apt', ident: 'UAPT', lat: 47.5, lon: 10.0, elevationFt: 1250}])});
+        await unit.panel.selectPage('R', 'APT 1');
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'UAPT');
+        await unit.panel.cursor('R');
+
+        expect(await walkRows(unit)).toContain(4); // the latitude
     });
 });
 

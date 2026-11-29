@@ -82,7 +82,7 @@ export class VorPage extends WaypointPage<VorFacility> {
             class: new TextDisplay(this.formatClass(facility?.vorClass)),
             freq: new VorFreqEditor(this.props.bus, this.formatFreq(facility), this.setVorFrequency.bind(this)),
             magvar: new MagvarEditor(this.props.bus, facility ? -facility.magneticVariation : null, this.setMagvar.bind(this)),
-            coordOrNearestView: new CoordOrNearestView(this.props.bus, this.facility, this.props.magvar, this.setLatitude.bind(this), this.setLongitude.bind(this)),
+            coordOrNearestView: new CoordOrNearestView(this.props.bus, this.facility, this.props.magvar, this.setLatitude.bind(this), this.setLongitude.bind(this), () => this.isActPage()),
         });
 
 
@@ -146,8 +146,11 @@ export class VorPage extends WaypointPage<VorFacility> {
 
             const isUserWpt = isUserWaypoint(facility);
 
-            this.children.get("freq").isReadonly = !isUserWpt;
-            this.children.get("magvar").isReadonly = !isUserWpt;
+            //4-10, the KLN 89 trainer, 2026-11-29 (#546): no field takes the cursor on ACT
+            const isAct = this.isActPage();
+
+            this.children.get("freq").isReadonly = isAct || !isUserWpt;
+            this.children.get("magvar").isReadonly = isAct || !isUserWpt;
         }
     }
 
