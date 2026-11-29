@@ -88,6 +88,11 @@ export abstract class FplPage extends SixLineHalfPage {
         return this.children.get("wptList").insertRefWpt(wpt, idx);
     }
 
+    /** #507: true when the question to make room in a full FPL 0 is shown (FlightplanList.askRefRoom) */
+    public askRefRoom(idx: number, retry: () => void): boolean {
+        return this.children.get("wptList").askRefRoom(idx, retry);
+    }
+
     public refreshFpl() {
         this.children.get("wptList").refreshFpl();
     }

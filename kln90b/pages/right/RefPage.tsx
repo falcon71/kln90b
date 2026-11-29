@@ -18,6 +18,7 @@ import {WaypointEditor} from "../../controls/editors/WaypointEditor";
 import {Flightplan} from "../../data/flightplan/Flightplan";
 import {mayAddWaypointBefore} from "../../services/FlightplanUtils";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
+import {reportErrors} from "../../controls/ErrorPage";
 import {getUniqueIdent} from "../../data/navdata/UniqueIdentGenerator";
 import {buildIcao, buildIcaoStruct, TEMPORARY_WAYPOINT} from "../../data/navdata/IcaoBuilder";
 
@@ -113,6 +114,11 @@ export class RefPage extends SixLineHalfPage {
         const closest = this.findClosestPoint(fpl, wpt);
         if (closest === null) {
             this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "INVALID REF");
+            return;
+        }
+        //#507: a full FPL 0 asks before it deletes its first waypoint, as every addition does (#380), and before the
+        //reference waypoint is made, since the deletion can move it to another leg. ENT works it out again
+        if (page.askRefRoom(closest.legIdx, () => reportErrors(this.calcRef(wpt), this.props.bus))) {
             return;
         }
 

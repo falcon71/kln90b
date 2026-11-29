@@ -11,6 +11,8 @@ import {approach, Leg, star, withProcedures} from '../../../harness/navdata/proc
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {arcStarWorld} from '../../../harness/fixtures';
 import {KLNLegType} from '../../../../kln90b/data/flightplan/Flightplan';
+import {MainPage} from '../../../../kln90b/pages/MainPage';
+import {RefMakeRoomPage} from '../../../../kln90b/pages/left/RefMakeRoomPage';
 
 // The world of the REF tests: a leg KAAA to KBBB due north along 10 E, a VOR TXK 0.3 degree east of the middle of the
 // leg (a perpendicular to the leg exists, 5-21) and a VOR GRW beyond the end of the leg (only a perpendicular to the
@@ -683,4 +685,159 @@ describe('REF page (characterization)', () => {
         expect(fplIdents(unit, fpl === 'FPL 0' ? 0 : 2)).toEqual(['KAAA', 'KBBB']);
         expect(Screen.read().status().left).toBe(fpl);
     });
+});
+
+// #507: a reference waypoint added to a full plan. FPL 0 asks before it deletes the first waypoint, as every other
+// addition does since #380 (the question is a characterization: no 90B source shows it on REF); a full numbered plan
+// refuses it (4-4, C-1). The plan: 28 fillers south of the REF world,
+// then KAAA and KBBB, 30 waypoints. The aircraft is on the leg KAAA to KBBB, so the fillers may go
+describe('REF page, a full flight plan (#507)', () => {
+    const FILLERS = Array.from({length: 28}, (_, i) =>
+        intersection(`FL${String(i).padStart(2, '0')}`, 45.0 + i * 0.05, 10.0));
+    const FULL = [...FILLERS.map(f => f.icaoStruct.ident), 'KAAA', 'KBBB'];
+    const leftRows = () => Screen.read().half('L').split('\n').map(r => r.trimEnd());
+
+    async function bootFull(fpl: 'FPL 0' | 'FPL 2'): Promise<HeadlessUnit> {
+        const {kaaa, kbbb, txk} = refWorld();
+        const unit = await bootUnit({
+            facilities: [...FILLERS, kaaa, kbbb, txk], position: {lat: 47.1, lon: 10.0},
+            storage: savedFlightplan(fpl === 'FPL 0' ? 0 : 2, [...FILLERS, kaaa, kbbb]),
+        });
+        await settle(unit);
+        await unit.panel.selectPage('L', fpl);
+        await unit.panel.selectPage('R', 'REF');
+        return unit;
+    }
+
+    it('asks before it deletes the first waypoint of a full FPL 0 (characterization, #380, #507)', async () => {
+        const unit = await bootFull('FPL 0');
+
+        await enterReference(unit, 'TXK');
+
+        expect(leftRows()).toEqual(['DELETING', 'WPT   1', 'TO MAKE', 'ROOM IN', 'FLIGHTPLAN-', 'CONTINUE?']);
+        expect((unit.props.pageManager.getCurrentPage() as MainPage).getLeftPage()).toBeInstanceOf(RefMakeRoomPage);
+        expect(fplIdents(unit, 0)).toEqual(FULL);
+        expect(userWaypoints(unit).map(f => f.icaoStruct.ident)).not.toContain('TXKA'); // nothing made yet
+    });
+
+    it('deletes the first waypoint on ENT and inserts the reference waypoint after the approval (characterization, #380, #507)', async () => {
+        const unit = await bootFull('FPL 0');
+        await enterReference(unit, 'TXK');
+
+        await unit.panel.ent(); // CONTINUE?
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(fplIdents(unit, 0)).toEqual(FULL.slice(1)); // deleted, not yet inserted
+        expect(Screen.read().status().right).toBe('SUP');
+        expect(Screen.read().rows('R').slice(0, 2).map(r => r.trim())).toEqual(['TXKA', 'REF:  TXK']);
+
+        await unit.panel.ent(); // the approval
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(unit.errors).toEqual([]);
+        expect(fplIdents(unit, 0)).toEqual([...FULL.slice(1, 29), 'TXKA', 'KBBB']);
+        expect(Screen.read().status().left).toBe('FPL 0');
+    });
+
+    it('leaves FPL 0 as it is on CLR (characterization, #380, #507)', async () => {
+        const unit = await bootFull('FPL 0');
+        await enterReference(unit, 'TXK');
+
+        await unit.panel.clr();
+        await unit.panel.ent(); // the ENT that would have continued
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(unit.errors).toEqual([]);
+        expect(fplIdents(unit, 0)).toEqual(FULL);
+        expect(userWaypoints(unit).map(f => f.icaoStruct.ident)).not.toContain('TXKA');
+        expect(Screen.read().status().left).toBe('FPL 0'); // the left cursor stays off, as it was before the REF ENT
+    });
+
+    it('refuses the reference waypoint in a full numbered plan with FPL FULL (4-4, C-1, #507)', async () => {
+        const unit = await bootFull('FPL 2');
+        const seen = collectStatusMessages(unit);
+
+        await enterReference(unit, 'TXK');
+        await unit.panel.ent(); // an approval, if one were shown
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(unit.errors).toEqual([]);
+        expect(seen).toContain('FPL FULL');
+        expect(fplIdents(unit, 2)).toEqual(FULL);
+    });
+
+    // The leg type decides whether room is needed (#221): in front of the first approach waypoint the reference waypoint
+    // is en-route (#377) and needs a place among the 30; a STAR leg counts only against the 45 legs. The procedures lie
+    // north of KAAA (47.0 N), the reference VOR beside their first leg
+    it('asks in front of the first approach waypoint, where the reference waypoint is en-route (characterization, #377, #380, #507)', async () => {
+        const iafdd = intersection('IAFDD', 48.0, 10.0);
+        const fafdd = intersection('FAFDD', 49.0, 10.0);
+        const mapdd = intersection('MAPDD', 49.2, 10.0);
+        const kddd = withProcedures(airport('KDDD', 49.3, 10.0), {
+            approaches: [approach({
+                type: ApproachType.APPROACH_TYPE_RNAV, runway: '36',
+                transitions: [{name: 'IAFDD', legs: [Leg.IF(iafdd, FixTypeFlags.IAF)]}],
+                final: [Leg.IF(iafdd), Leg.TF(fafdd, FixTypeFlags.FAF), Leg.TF(mapdd, FixTypeFlags.MAP)],
+            })],
+        });
+        const unit = await bootFullWith([kddd, iafdd, fafdd, mapdd, vor('TXN', 47.5, 10.3)], kddd,
+            u => u.panel.loadProcedure('APT 8', {ident: 'KDDD'}), {panelXml: panelXml(APR_ARM_SWITCH)});
+        const before = [...FILLERS.map(f => f.icaoStruct.ident), 'KAAA', 'IAFDD', 'FAFDD', 'MAPDD', 'KDDD'];
+        expect(fplIdents(unit, 0)).toEqual(before); // Precondition: 30 en-route waypoints
+
+        await enterReference(unit, 'TXN');
+        expect(leftRows()[5]).toBe('CONTINUE?');
+        expect(fplIdents(unit, 0)).toEqual(before);
+        await unit.panel.ent(); // CONTINUE?
+        await vi.advanceTimersByTimeAsync(500);
+        await unit.panel.ent(); // the approval
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(unit.errors).toEqual([]);
+        const legs = unit.props.memory.fplPage.flightplans[0].getLegs();
+        expect(legs.slice(-6).map(l => [l.wpt.icaoStruct.ident, l.type])).toEqual([
+            ['KAAA', KLNLegType.USER], ['TXNA', KLNLegType.USER], ['IAFDD', KLNLegType.APP],
+            ['FAFDD', KLNLegType.APP], ['MAPDD', KLNLegType.APP], ['KDDD', KLNLegType.USER],
+        ]);
+        expect(legs[0].wpt.icaoStruct.ident).toBe('FL01');
+    });
+
+    it('does not ask for a STAR leg, which needs no en-route room (characterization, #221, #377, #507)', async () => {
+        const saaaa = intersection('SAAAA', 48.0, 10.0);
+        const sbbbb = intersection('SBBBB', 49.0, 10.0);
+        const kddd = withProcedures(airport('KDDD', 49.3, 10.0), {
+            arrivals: [star('ARR1', {common: [Leg.TF(saaaa), Leg.TF(sbbbb)]})],
+        });
+        const unit = await bootFullWith([kddd, saaaa, sbbbb, vor('TXS', 48.5, 10.3)], kddd,
+            u => u.panel.loadProcedure('APT 7', {ident: 'KDDD'}));
+        const before = [...FILLERS.map(f => f.icaoStruct.ident), 'KAAA', 'SAAAA', 'SBBBB', 'KDDD'];
+        expect(fplIdents(unit, 0)).toEqual(before); // Precondition
+
+        await enterReference(unit, 'TXS');
+        expect(Screen.read().status().right).toBe('SUP'); // no question: the approval shows at once
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(unit.errors).toEqual([]);
+        const legs = unit.props.memory.fplPage.flightplans[0].getLegs();
+        expect(legs[0].wpt.icaoStruct.ident).toBe('FL00'); // nothing deleted
+        expect(legs.slice(-4).map(l => [l.wpt.icaoStruct.ident, l.type])).toEqual([
+            ['SAAAA', KLNLegType.STAR], ['TXSA', KLNLegType.STAR], ['SBBBB', KLNLegType.STAR], ['KDDD', KLNLegType.USER],
+        ]);
+    });
+
+    /** The fillers, KAAA and `dest` in FPL 0, `load` run, then FPL 0 on the left and REF on the right */
+    async function bootFullWith(extra: Facility[], dest: Facility, load: (unit: HeadlessUnit) => Promise<unknown>,
+                                opts: { panelXml?: string } = {}): Promise<HeadlessUnit> {
+        const {kaaa} = refWorld();
+        const unit = await bootUnit({
+            facilities: [...FILLERS, kaaa, ...extra], position: {lat: 46.9, lon: 10.0},
+            storage: savedFlightplan(0, [...FILLERS, kaaa, dest]), ...opts,
+        });
+        await settle(unit);
+        await load(unit);
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.selectPage('R', 'REF');
+        return unit;
+    }
 });
