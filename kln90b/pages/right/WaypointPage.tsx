@@ -149,12 +149,20 @@ export abstract class WaypointPage<T extends Facility> extends SixLineHalfPage {
             if (idx > -1) {
                 const newFacility = nearestList[idx];
                 if (newFacility != this.facility) {
-                    this.changeFacility(newFacility);
+                    this.followNearest(newFacility);
                 }
             }
         } else {
             this.parkedRank = null;
         }
+    }
+
+    /**
+     * 3-24: the parked nearest rank is now held by another waypoint (#268). A nested page whose parent must know about
+     * the change overrides this (#535)
+     */
+    protected followNearest(fac: NearestWpt<T>): void {
+        this.changeFacility(fac);
     }
 
     scanLeft(): boolean {

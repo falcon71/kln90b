@@ -1648,24 +1648,106 @@ describe('APT 7 page on a change of airport', () => {
 describe('APT 7 page with the cursor on the nearest rank', () => {
     // 3-24: as long as the cursor stays parked on nr 1, the page shows the nearest airport as the flight goes on (#268
     // for APT 1). KBBB is nearest at the start, then the aircraft moves next to KCCC. The procedure page changes its own
-    // airport in its tick, so the identifier and the parent page are not told (#535).
-    it.fails('follows the nearest airport while the cursor is parked on nr 1 (3-24, #535)', async () => {
-        const sidLegs = {runways: [{runway: '27', legs: [Leg.CA(270), Leg.DF(depaa)]}], common: [Leg.TF(enraa)]};
-        const kbbb = withProcedures(airport('KBBB', 47.2, 8.0), {departures: [sid('BBB1', sidLegs)]});
-        const kccc = withProcedures(airport('KCCC', 47.6, 8.0), {departures: [sid('CCC1', sidLegs)]});
-        const unit = await bootUnit({facilities: [kbbb, kccc, depaa, enraa], position: {lat: 47.19, lon: 8.0}});
+    // airport in its tick and hands it to the parent page, which updates the identifier, the page count and the
+    // procedure type (#535).
+    const sidLegs = {runways: [{runway: '27', legs: [Leg.CA(270), Leg.DF(depaa)]}], common: [Leg.TF(enraa)]};
+    const starLegs = {common: [Leg.IF(enraa), Leg.TF(depaa)]};
+
+    /** Parks the right cursor on nr 1 of APT 7 with KBBB nearest; coming from APT 8, the inner knob lands on the last APT 7 page */
+    async function parkOnKbbb(kbbb: AirportFacility, kccc: AirportFacility, options: Partial<BootOptions> = {}): Promise<HeadlessUnit> {
+        const unit = await bootUnit({facilities: [kbbb, kccc, depaa, enraa], position: {lat: 47.19, lon: 8.0}, ...options});
         await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
         await unit.panel.msg();
         await unit.panel.ent();
         await unit.panel.selectPage('R', 'APT 7');
         await unit.panel.cursor('R');
         await unit.panel.cursorTo('R', 'nr 1');
-        expect(rows('R').slice(0, 3)).toEqual([' KBBB  nr 1', 'SELECT SID', ' 1 BBB1']);
+        return unit;
+    }
 
+    async function flyToKccc(unit: HeadlessUnit): Promise<void> {
         unit.env.sim.set('PLANE LATITUDE', 'degrees', 47.59);
         await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+    }
+
+    it('follows the nearest airport while the cursor is parked on nr 1 (3-24, #535)', async () => {
+        const kbbb = withProcedures(airport('KBBB', 47.2, 8.0), {departures: [sid('BBB1', sidLegs)]});
+        const kccc = withProcedures(airport('KCCC', 47.6, 8.0), {departures: [sid('CCC1', sidLegs)]});
+        const unit = await parkOnKbbb(kbbb, kccc);
+        expect(rows('R').slice(0, 3)).toEqual([' KBBB  nr 1', 'SELECT SID', ' 1 BBB1']);
+
+        await flyToKccc(unit);
 
         expect(rows('R').slice(0, 3)).toEqual([' KCCC  nr 1', 'SELECT SID', ' 1 CCC1']);
+        expect(unit.panel.focused('R').text).toBe('nr 1');
+    });
+
+    it('leaves the STAR page for a nearest airport with SIDs only, with one page and the SID list (3-24, #535)', async () => {
+        // KBBB has two pages and the cursor is parked on its STAR page. KCCC has SIDs only, so the parent page must drop
+        // to one page and the SID list.
+        const kbbb = withProcedures(airport('KBBB', 47.2, 8.0), {departures: [sid('BBB1', sidLegs)], arrivals: [star('BBB2', starLegs)]});
+        const kccc = withProcedures(airport('KCCC', 47.6, 8.0), {departures: [sid('CCC1', sidLegs)]});
+        const unit = await parkOnKbbb(kbbb, kccc);
+        expect(rows('R').slice(0, 3)).toEqual([' KBBB  nr 1', 'SELECT STAR', ' 1 BBB2']);
+
+        await flyToKccc(unit);
+
+        expect(rows('R').slice(0, 3)).toEqual([' KCCC  nr 1', 'SELECT SID', ' 1 CCC1']);
+        expect(unit.panel.focused('R').text).toBe('nr 1');
+        await unit.panel.cursor('R');
+        expect(Screen.read().status().right).toBe('APT 7');
+    });
+
+    it('turns from the SID list to the STAR list for a nearest airport with STARs only (3-24, #535)', async () => {
+        const kbbb = withProcedures(airport('KBBB', 47.2, 8.0), {departures: [sid('BBB1', sidLegs)]});
+        const kccc = withProcedures(airport('KCCC', 47.6, 8.0), {arrivals: [star('CCC2', starLegs)]});
+        const unit = await parkOnKbbb(kbbb, kccc);
+        expect(rows('R').slice(0, 3)).toEqual([' KBBB  nr 1', 'SELECT SID', ' 1 BBB1']);
+
+        await flyToKccc(unit);
+
+        expect(rows('R').slice(0, 3)).toEqual([' KCCC  nr 1', 'SELECT STAR', ' 1 CCC2']);
+        expect(unit.panel.focused('R').text).toBe('nr 1');
+    });
+
+    it('returns to the SID page when the new nearest airport has SIDs and STARs, as a scan does (3-24, #486, #535)', async () => {
+        // As after a scan or an identifier entry, a new airport starts on its first page, the SID list, whichever page the
+        // old one was on. 3-24 does not say; the real unit was not checked
+        const kbbb = withProcedures(airport('KBBB', 47.2, 8.0), {departures: [sid('BBB1', sidLegs)], arrivals: [star('BBB2', starLegs)]});
+        const kccc = withProcedures(airport('KCCC', 47.6, 8.0), {departures: [sid('CCC1', sidLegs)], arrivals: [star('CCC2', starLegs)]});
+        const unit = await parkOnKbbb(kbbb, kccc);
+        expect(rows('R').slice(0, 3)).toEqual([' KBBB  nr 1', 'SELECT STAR', ' 1 BBB2']);
+
+        await flyToKccc(unit);
+
+        expect(rows('R').slice(0, 3)).toEqual([' KCCC  nr 1', 'SELECT SID', ' 1 CCC1']);
+        await unit.panel.cursor('R');
+        expect(Screen.read().status().right).toBe('APT+7');
+    });
+
+    it('shows the empty-database text for a nearest airport without SIDs and STARs (3-24, #535)', async () => {
+        const kbbb = withProcedures(airport('KBBB', 47.2, 8.0), {departures: [sid('BBB1', sidLegs)]});
+        const kccc = airport('KCCC', 47.6, 8.0);
+        const unit = await parkOnKbbb(kbbb, kccc);
+
+        await flyToKccc(unit);
+
+        expect(rows('R').slice(0, 3)).toEqual([' KCCC  nr 1', 'NO SID/STAR', 'FOR THIS']);
+        expect(unit.panel.focused('R').text).toBe('nr 1');
+        await unit.panel.cursor('R');
+        expect(Screen.read().status().right).toBe('APT 7');
+    });
+
+    it('shows the arrow when the new nearest airport is the active waypoint (3-24, 3-49, #535)', async () => {
+        // FPL 0 KBBB to KCCC makes KCCC active
+        const kbbb = withProcedures(airport('KBBB', 47.2, 8.0), {departures: [sid('BBB1', sidLegs)]});
+        const kccc = withProcedures(airport('KCCC', 47.6, 8.0), {departures: [sid('CCC1', sidLegs)]});
+        const unit = await parkOnKbbb(kbbb, kccc, {storage: savedFlightplan(0, [kbbb, kccc])});
+        expect(rows('R')[0]).toBe(' KBBB  nr 1');
+
+        await flyToKccc(unit);
+
+        expect(rows('R').slice(0, 3)).toEqual(['›KCCC  nr 1', 'SELECT SID', ' 1 CCC1']);
     });
 });
 
