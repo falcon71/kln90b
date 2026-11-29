@@ -29,6 +29,9 @@ import {buildIcao, buildIcaoStruct, TEMPORARY_WAYPOINT} from "../../data/navdata
 import {getUniqueIdentWithNumbers} from "../../data/navdata/UniqueIdentGenerator";
 import {KLNMagvar} from "../../data/navdata/KLNMagvar";
 
+/** #508: a user waypoint of the plan this close to a crossing is that crossing's Center waypoint */
+const SAME_WAYPOINT_DISTANCE = UnitType.NMILE.convertTo(1, UnitType.GA_RADIAN);
+
 type Ctr1PageTypes = {
     newWpts: TextDisplay;
 }
@@ -64,6 +67,7 @@ export class Ctr1Page extends SixLineHalfPage {
     private readonly refCalulated: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
     private readonly refDone: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
     private readonly refFull: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
+    private readonly refNoneNew: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
     private readonly refOther: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
 
     constructor(props: PageProps) {
@@ -92,6 +96,7 @@ export class Ctr1Page extends SixLineHalfPage {
             case CtrState.NO_FPL:
             case CtrState.DONE:
             case CtrState.FULL:
+            case CtrState.NONE_NEW:
                 return Promise.resolve(EnterResult.Not_Handled);
             case CtrState.FPL:
                 return this.calculateCenterWaypoints().then(() => EnterResult.Handled_Keep_Focus);
@@ -136,6 +141,13 @@ export class Ctr1Page extends SixLineHalfPage {
                     ROOM<br/>
                     IN FPL
                 </pre>
+                {/* #508: the AVsoftech KLN 90B trainer (2026-11-29), in column 0 like the other texts */}
+                <pre ref={this.refNoneNew} className="d-none">
+                    <br/>
+                    <br/>
+                    NO NEW CTR<br/>
+                    WPTS FOUND
+                </pre>
                 <pre ref={this.refOther}>
                     <br/>
                     DISPLAY<br/>
@@ -150,47 +162,35 @@ export class Ctr1Page extends SixLineHalfPage {
     tick(blink: boolean) {
         const page = syncCtrState(this.props); //#301
         const pageState = this.props.memory.ctrPage;
-        if (page !== null) {
+        let shown: NodeReference<HTMLPreElement>;
+        if (page === null) {
+            shown = this.refOther;
+        } else {
             switch (pageState.state) {
                 case CtrState.FPL:
-                    this.refFpl.instance.classList.remove("d-none");
-                    this.refCalulated.instance.classList.add("d-none");
-                    this.refDone.instance.classList.add("d-none");
-                    this.refFull.instance.classList.add("d-none");
+                    shown = this.refFpl;
                     break;
                 case CtrState.CALCULATED:
-                    this.refFpl.instance.classList.add("d-none");
-                    this.refCalulated.instance.classList.remove("d-none");
-                    this.refDone.instance.classList.add("d-none");
-                    this.refFull.instance.classList.add("d-none");
+                    shown = this.refCalulated;
                     //5-27, figure 5-96: the singular for one new waypoint
                     const newCount = pageState.waypoints.filter(wpt => wpt.isNew).length;
                     this.children.get("newWpts").text = newCount.toString().padStart(2, " ") + (newCount === 1 ? " NEW WPT " : " NEW WPTS");
                     break;
                 case CtrState.DONE:
-                    this.refFpl.instance.classList.add("d-none");
-                    this.refCalulated.instance.classList.add("d-none");
-                    this.refDone.instance.classList.remove("d-none");
-                    this.refFull.instance.classList.add("d-none");
+                    shown = this.refDone;
                     break;
                 case CtrState.FULL:
-                    this.refFpl.instance.classList.add("d-none");
-                    this.refCalulated.instance.classList.add("d-none");
-                    this.refDone.instance.classList.add("d-none");
-                    this.refFull.instance.classList.remove("d-none");
+                    shown = this.refFull;
+                    break;
+                case CtrState.NONE_NEW:
+                    shown = this.refNoneNew;
                     break;
                 default:
                     throw new Error(`Unexpected state: ${pageState.state}`);
-
-
             }
-            this.refOther.instance.classList.add("d-none");
-        } else {
-            this.refFpl.instance.classList.add("d-none");
-            this.refCalulated.instance.classList.add("d-none");
-            this.refDone.instance.classList.add("d-none");
-            this.refFull.instance.classList.add("d-none");
-            this.refOther.instance.classList.remove("d-none");
+        }
+        for (const ref of [this.refFpl, this.refCalulated, this.refDone, this.refFull, this.refNoneNew, this.refOther]) {
+            ref.instance.classList.toggle("d-none", ref !== shown);
         }
     }
 
@@ -256,7 +256,8 @@ export class Ctr1Page extends SixLineHalfPage {
         }
 
         state.waypoints = waypoints;
-        state.state = CtrState.CALCULATED;
+        //#508: nothing to insert, NO NEW CTR WPTS FOUND (the AVsoftech KLN 90B trainer, 2026-11-29)
+        state.state = waypoints.some(wpt => wpt.isNew) ? CtrState.CALCULATED : CtrState.NONE_NEW;
     }
 
     private insertIntoFpl() {
@@ -275,12 +276,15 @@ export class Ctr1Page extends SixLineHalfPage {
 
         page.refreshFpl();
 
+        //#508: the insertion is no edit; an edit after it offers the computation again (syncCtrState)
+        this.props.memory.ctrPage.computedLegs = [...fpl.getLegs()];
         this.props.memory.ctrPage.state = CtrState.DONE;
     }
 
     /**
      * 5-27 If the waypoint already exists, then it won't be recreated.
-     * Let's assume, that the waypoint exists, when it is a user WPT, and it has the same coordinates.
+     * Let's assume, that the waypoint exists, when it is a user WPT of the plan within 1 NM of the crossing. #508: a
+     * recomputed crossing comes out a hair from the stored waypoint, never exactly on it.
      * @param intersection
      * @private
      */
@@ -288,7 +292,7 @@ export class Ctr1Page extends SixLineHalfPage {
         const legs = this.props.memory.ctrPage.lastFpl!.getLegs();
 
         for (const leg of legs) {
-            if (FacilityUtils.isFacilityType(leg.wpt, FacilityType.USR) && leg.wpt.lat === intersection.intersection.lat && leg.wpt.lon === intersection.intersection.lon) {
+            if (FacilityUtils.isFacilityType(leg.wpt, FacilityType.USR) && intersection.intersection.distance(leg.wpt) < SAME_WAYPOINT_DISTANCE) {
                 return {
                     isNew: false,
                     refMagvar: null, //Filled in from the reference VOR when the waypoints are collected

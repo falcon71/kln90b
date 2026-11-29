@@ -18,8 +18,9 @@ export function syncCtrState(props: PageProps): FplPage | null {
     }
     if (page !== state.lastFplPage) {
         resetCtrState(state, CtrState.FPL, page, props.memory.fplPage.flightplans[page.fplIdx]);
-    } else if ((state.state === CtrState.CALCULATED || state.state === CtrState.FULL) && legsChanged(state)) {
-        //#348: the computed indices belong to the plan as it was
+    } else if (state.state !== CtrState.FPL && legsChanged(state)) {
+        //#348: the computed indices belong to the plan as it was. #508: an edit after the insertion, or after NO NEW CTR
+        //WPTS FOUND, offers the computation again as well (the AVsoftech KLN 90B trainer, 2026-11-29)
         resetCtrState(state, CtrState.FPL, page, state.lastFpl);
     }
     return page;

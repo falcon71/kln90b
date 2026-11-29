@@ -1,9 +1,10 @@
 import {describe, expect, it, vi} from 'vitest';
-import {Facility, FacilityType, FixTypeFlags} from '@microsoft/msfs-sdk';
+import {BoundaryType, Facility, FacilityType, FixTypeFlags} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {centerWorld} from '../../../harness/fixtures';
 import {courseDeg} from '../../../harness/flight/geo';
 import {airport, intersection, vor} from '../../../harness/navdata/builders';
+import {airspace} from '../../../harness/navdata/airspaces';
 import {approach, Leg, withProcedures} from '../../../harness/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {KLNLegType} from '../../../../kln90b/data/flightplan/Flightplan';
@@ -36,31 +37,22 @@ async function ent(unit: HeadlessUnit) {
     await vi.advanceTimersByTimeAsync(3000);
 }
 
-describe('CTR 1 page (characterization)', () => {
-    // A plan that stays inside one Center, which the guide does not show: KAAA to FA00 (41 N) crosses no boundary. The
-    // right half only: the status line's ent keeps the flashing inverse of the msg before it, which is the status
-    // line's business
-    it('shows 0 NEW WPTS for a plan inside one Center (characterization)', async () => {
+describe('CTR 1 page, no new Center waypoint (#508)', () => {
+    // A plan that stays inside one Center: KAAA to FA00 (41 N) crosses no boundary. The guide shows no count of 0; the
+    // trainer shows NO NEW CTR WPTS FOUND, in column 0 like the other CTR texts, when nothing is new (the maintainer,
+    // AVsoftech KLN 90B trainer, 2026-11-29), and ENT then does nothing. The right half only: the status line's ent keeps
+    // the flashing inverse of the msg before it, which is the status line's business
+    it('shows NO NEW CTR WPTS FOUND for a plan inside one Center (#508)', async () => {
         const fa00 = intersection('FA00', 41.0, -100.0);
         const unit = await onCtr1(w => [w.kaaa, fa00], [fa00]);
         await ent(unit);
 
         const s = Screen.read();
-        expect([...s.rows('R'), '', ...s.maskRows('R')].join('\n')).toMatchInlineSnapshot(`
-          " 0 NEW WPTS
-                     
-          PRESS ENT  
-          TO INSERT  
-          INTO FPL   
-                     
-
-          ...........
-          ...........
-          ...........
-          ...........
-          ...........
-          ..........."
-        `);
+        expect(s.rows('R')).toEqual(NONE_NEW);
+        expect(s.maskRows('R')).toEqual(Array(6).fill('...........'));
+        await ent(unit);
+        expect(right()).toEqual(NONE_NEW);
+        expect(fplIdents(unit, 1)).toEqual(['KAAA', 'FA00']);
     });
 });
 
@@ -258,6 +250,128 @@ describe('CTR 1 page, a plan modified after the insertion (5-27)', () => {
     });
 });
 
+const COMPUTE = ['           ', '           ', 'PRESS ENT  ', 'TO COMPUTE ', 'CTR WPTS   ', '           '];
+const COMPLETE = ['           ', '           ', 'CTR WPT    ', 'INSERTION  ', 'COMPLETE   ', '           '];
+// #508, the AVsoftech KLN 90B trainer (2026-11-29): a computation without a new crossing
+const NONE_NEW = ['           ', '           ', 'NO NEW CTR ', 'WPTS FOUND ', '           ', '           '];
+
+/** Adds KCCC at the end of FPL 1 (KAAA, a Center waypoint, KBBB) with the knobs, up to the waypoint page */
+async function addKcccUpToWaypointPage(unit: HeadlessUnit) {
+    await unit.panel.cursor('L');
+    await unit.panel.outer('L', 5); // USE?, INVRT?, the three waypoints, then the blank entry after KBBB
+    expect(unit.panel.focused('L').text).toBe('     '); // Precondition: the cursor is on the blank entry
+    await unit.panel.enterIdent('L', 'KCCC');
+    await unit.panel.ent(); // the waypoint page
+}
+
+/**
+ * A world of slanted Center boundaries and slanted legs: KZFW (south of the line from a1 at 102 W to a2 at 98 W), KZAB,
+ * KZDV (north of the line from b1 to b2). A recomputed crossing comes out of the flat line math a hair from the stored
+ * waypoint, which the level boundaries of centerWorld never show (#508)
+ */
+async function onCtr1Slanted(a1: number, a2: number, b1: number, b2: number) {
+    const kaaa = airport('KAAA', 40.123, -101.37), kbbb = airport('KBBB', 45.071, -99.213), kccc = airport('KCCC', 50.317, -100.851);
+    const centers = [
+        airspace('KZFW TEST', BoundaryType.Center, [[a1, -102], [a2, -98], [38, -98], [38, -102]], {frequencyMHz: 120.0}),
+        airspace('KZAB TEST', BoundaryType.Center, [[b1, -102], [b2, -98], [a2, -98], [a1, -102]], {frequencyMHz: 121.0}),
+        airspace('KZDV TEST', BoundaryType.Center, [[52, -102], [52, -98], [b2, -98], [b1, -102]], {frequencyMHz: 122.0}),
+    ];
+    const unit = await bootUnit({
+        facilities: [kaaa, kbbb, kccc, vor('BGD', 43.25, -100.0), vor('GCK', 48.25, -100.0)],
+        position: {lat: 39.0, lon: -100.0}, magvar: 0, airspaces: centers,
+        storage: savedFlightplan(1, [kaaa, kbbb, kccc]),
+    });
+    await settle(unit);
+    await unit.panel.selectPage('L', 'FPL 1');
+    await unit.panel.selectPage('R', 'CTR 1');
+    return unit;
+}
+
+describe('CTR 1 page, a computation on a plan that holds its Center waypoints (5-27, #508)', () => {
+    // 5-27: the waypoints the plan holds are listed without new and not inserted again. The trainer shows NO NEW CTR
+    // WPTS FOUND for such a plan (the maintainer, AVsoftech KLN 90B trainer, 2026-11-29). The two geometries are ones
+    // in which the recomputation offered a second waypoint at the place of GCK00 (the first) or did not list GCK00 (the
+    // second)
+    it.each([
+        [42.233, 41.662, 47.773, 47.239],
+        [43.057, 43.318, 47.64, 47.072],
+    ])('finds both inserted Center waypoints again on slanted boundaries (%s %s %s %s)', async (a1, a2, b1, b2) => {
+        const unit = await onCtr1Slanted(a1, a2, b1, b2);
+        await ent(unit);
+        await ent(unit);
+        expect(fplIdents(unit, 1)).toEqual(['KAAA', 'BGD00', 'KBBB', 'GCK00', 'KCCC']); // Precondition
+        await unit.panel.selectPage('L', 'FPL 2');
+        await unit.panel.selectPage('L', 'FPL 1');
+        await ent(unit);
+
+        const waypoints = unit.props.memory.ctrPage.waypoints.map(w => [w.wpt.icaoStruct.ident, w.isNew, w.airspaceFrom.facility.name, w.airspaceTo.facility.name]);
+        expect(waypoints).toEqual([['BGD00', false, 'KZFW TEST', 'KZAB TEST'], ['GCK00', false, 'KZAB TEST', 'KZDV TEST']]);
+        expect(right()).toEqual(NONE_NEW);
+        await ent(unit);
+        expect(right()).toEqual(NONE_NEW);
+        expect(fplIdents(unit, 1)).toEqual(['KAAA', 'BGD00', 'KBBB', 'GCK00', 'KCCC']);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('CTR 1 page, the plan edited after the insertion (#508)', () => {
+    // The trainer (the maintainer, AVsoftech KLN 90B trainer, 2026-11-29): with CTR WPT INSERTION COMPLETE shown, adding
+    // or deleting a waypoint of the plan goes back to PRESS ENT TO COMPUTE; cancelling the waypoint page does not
+    it('goes back to the computation when a waypoint is added after the insertion (#508)', async () => {
+        const unit = await onCtr1(w => [w.kaaa, w.kbbb]);
+        await ent(unit);
+        await ent(unit);
+        expect(right()).toEqual(COMPLETE); // Precondition
+        await addKcccUpToWaypointPage(unit);
+        await unit.panel.ent();
+
+        expect(fplIdents(unit, 1)).toEqual(['KAAA', 'BGD00', 'KBBB', 'KCCC']);
+        expect(right()).toEqual(COMPUTE);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('goes back to the computation when a Center waypoint is deleted after the insertion (#508)', async () => {
+        const unit = await onCtr1(w => [w.kaaa, w.kbbb]);
+        await ent(unit);
+        await ent(unit);
+        expect(right()).toEqual(COMPLETE); // Precondition
+        unit.props.memory.fplPage.flightplans[1].deleteLeg(1);
+        await vi.advanceTimersByTimeAsync(250);
+
+        expect(fplIdents(unit, 1)).toEqual(['KAAA', 'KBBB']);
+        expect(right()).toEqual(COMPUTE);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('stays at INSERTION COMPLETE when the waypoint page of an added waypoint is cancelled (#508)', async () => {
+        const unit = await onCtr1(w => [w.kaaa, w.kbbb]);
+        await ent(unit);
+        await ent(unit);
+        await addKcccUpToWaypointPage(unit);
+        await unit.panel.clr();
+        await vi.advanceTimersByTimeAsync(250);
+
+        expect(fplIdents(unit, 1)).toEqual(['KAAA', 'BGD00', 'KBBB']);
+        expect(right()).toEqual(COMPLETE);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('goes back to the computation when the plan is edited while NO NEW CTR WPTS FOUND is shown (#508)', async () => {
+        const unit = await onCtr1(w => [w.kaaa, w.kbbb]);
+        await ent(unit);
+        await ent(unit);
+        await unit.panel.selectPage('L', 'FPL 2');
+        await unit.panel.selectPage('L', 'FPL 1');
+        await ent(unit);
+        expect(right()).toEqual(NONE_NEW); // Precondition
+        unit.props.memory.fplPage.flightplans[1].deleteLeg(1);
+        await vi.advanceTimersByTimeAsync(250);
+
+        expect(right()).toEqual(COMPUTE);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 // The FA cluster lies around 40 N, more than 75 NM from the next Center, so its short legs never return it; the long
 // legs FA26 to KBBB and KBBB to KCCC cross the two boundaries as in centerWorld()
 const cluster = (n: number) => Array.from({length: n}, (_, i) => intersection(`FA${String(i).padStart(2, '0')}`, 40.0 + i * 0.01, -100.0));
@@ -335,10 +449,10 @@ describe('CTR 1 page, the 30 waypoint limit (5-26)', () => {
         const isNew = unit.props.memory.ctrPage.waypoints.map(w => w.isNew);
         expect(isNew).toContain(false); // Precondition: the plan's own Center waypoint is found again
         expect(isNew).not.toContain(true);
-        // The guide shows no count of 0; the form of the first row is the one the characterization above holds
-        expect(right()).toEqual([' 0 NEW WPTS', '           ', 'PRESS ENT  ', 'TO INSERT  ', 'INTO FPL   ', '           ']);
+        // #508: nothing is new, so NO NEW CTR WPTS FOUND, and ENT does nothing
+        expect(right()).toEqual(NONE_NEW);
         await ent(unit);
-        expect(right()).toEqual(['           ', '           ', 'CTR WPT    ', 'INSERTION  ', 'COMPLETE   ', '           ']);
+        expect(right()).toEqual(NONE_NEW);
         expect(fplIdents(unit, 1).length).toBe(30);
         expect(unit.errors).toEqual([]);
     });
@@ -610,7 +724,7 @@ describe('CTR 1 page, a crossing inside an approach (6-7)', () => {
         await unit.panel.selectPage('R', 'CTR 1');
 
         await ent(unit);
-        expect(right()[0]).toBe(' 0 NEW WPTS');
+        expect(right().slice(2, 4)).toEqual(['NO NEW CTR ', 'WPTS FOUND ']); // #508
 
         await ent(unit);
         expect(fplIdents(unit, 0)).toEqual(['KAAA', 'IAFDD', 'FAFDD', 'MAPDD', 'KDDD']);

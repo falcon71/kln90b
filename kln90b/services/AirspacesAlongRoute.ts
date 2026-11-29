@@ -128,9 +128,11 @@ export async function airspacesAlongRoute(route: LatLonInterface[], utils: Neare
 
 interface HalfAirspaceIntersection {
     legIdx: number,
-    airspaceTo: LodBoundary,
     intersection: GeoPoint,
-    distFromIntersection: number,
+    /** The distance from the leg's start */
+    distFromIntersection: NauticalMiles,
+    /** #508: the distance from the route's start, along the legs */
+    alongRoute: NauticalMiles,
 }
 
 
@@ -141,8 +143,15 @@ export interface AirspaceIntersection {
     intersection: GeoPoint,
 }
 
+/** #508: crossings closer than this along the route are one crossing */
+const SAME_CROSSING_DISTANCE: NauticalMiles = 1;
+/** #508: the Centers of a crossing are those that hold the points this far before and after it along the route */
+const PROBE_DISTANCE: NauticalMiles = 0.5;
+/** #508: a hit this close to the route's start or end lies on the start or end waypoint */
+const ROUTE_END_DISTANCE: NauticalMiles = 0.01;
+
 /**
- * Returns detailed information on each airspace crossing on the route
+ * Returns detailed information on each airspace crossing on the route (CTR 1, 5-25 to 5-27)
  * @param route
  * @param utils
  * @param filter
@@ -164,17 +173,27 @@ export async function airspaceIntersectionsAlongRoute(route: LatLonInterface[], 
     console.log(route, airspaces);
     const foundIntersections: HalfAirspaceIntersection[] = [];
 
-
+    const legStarts = alongRouteOfWaypoints(route);
     for (let i = 1; i < route.length; i++) {
-        foundIntersections.push(...getAirspacesForLeg(i, route, airspaces));
+        foundIntersections.push(...getAirspacesForLeg(i, route, airspaces, legStarts[i - 1]));
     }
 
     console.log("all intersections", foundIntersections);
 
-    return cleanup(foundIntersections, route, airspaces);
+    return cleanup(foundIntersections, route, airspaces, legStarts);
 }
 
-function getAirspacesForLeg(i: number, route: LatLonInterface[], airspaces: LodBoundary[][]): HalfAirspaceIntersection[] {
+/** #508: the distance of each route waypoint from the route's start, along the legs */
+function alongRouteOfWaypoints(route: LatLonInterface[]): NauticalMiles[] {
+    const result: NauticalMiles[] = [0];
+    for (let i = 1; i < route.length; i++) {
+        CACHED_POINT.set(route[i - 1]);
+        result.push(result[i - 1] + UnitType.GA_RADIAN.convertTo(CACHED_POINT.distance(route[i]), UnitType.NMILE));
+    }
+    return result;
+}
+
+function getAirspacesForLeg(i: number, route: LatLonInterface[], airspaces: LodBoundary[][], legStart: NauticalMiles): HalfAirspaceIntersection[] {
     const from = route[i - 1];
     const to = route[i];
 
@@ -183,11 +202,12 @@ function getAirspacesForLeg(i: number, route: LatLonInterface[], airspaces: LodB
     for (const airspace of airspacesForLeg) {
         const intersections = BoundaryUtils.getIntersections(airspace, from.lat, from.lon, to.lat, to.lon);
         for (const intersection of intersections) {
+            const distFromIntersection = UnitType.GA_RADIAN.convertTo(intersection.distance(from), UnitType.NMILE);
             foundIntersections.push({
                 legIdx: i,
-                airspaceTo: airspace,
                 intersection: intersection,
-                distFromIntersection: UnitType.GA_RADIAN.convertTo(intersection.distance(from), UnitType.NMILE),
+                distFromIntersection: distFromIntersection,
+                alongRoute: legStart + distFromIntersection,
             });
         }
     }
@@ -195,39 +215,43 @@ function getAirspacesForLeg(i: number, route: LatLonInterface[], airspaces: LodB
     return foundIntersections.sort((a, b) => a.distFromIntersection - b.distFromIntersection);
 }
 
-function cleanup(intersections: HalfAirspaceIntersection[], route: LatLonInterface[], airspaces: LodBoundary[][]): AirspaceIntersection[] {
-    //We now have all intersection. We clea nup duplicate intersecntiond and set from/to correctly
-    const result: AirspaceIntersection[] = [];
+/**
+ * #508: groups the boundary hits into crossings and takes each crossing's Centers from position. A Center waypoint lies
+ * on the boundary at a leg end, where the hit is found on both legs, on one or on neither, depending on rounding. So the
+ * hits within 1 NM are one crossing, and a route waypoint where the Center changes is a crossing even when no leg hit
+ * it. The Centers are those that hold a point just before and just after the crossing, not the order of the hits.
+ */
+function cleanup(intersections: HalfAirspaceIntersection[], route: LatLonInterface[], airspaces: LodBoundary[][], legStarts: NauticalMiles[]): AirspaceIntersection[] {
+    const boundaries = uniqueBoundaries(airspaces);
+    //A route that starts or ends on a boundary crosses nothing there: it has no Center before its start or after its end
+    const end = legStarts[legStarts.length - 1];
+    const candidates = intersections.filter(i => i.alongRoute > ROUTE_END_DISTANCE && i.alongRoute < end - ROUTE_END_DISTANCE);
 
-
-    let fromAirspace: LodBoundary | null = null;
-    for (const airspace of airspaces[0]) {
-        if (BoundaryUtils.isInside(airspace, route[0].lat, route[0].lon)) {
-            fromAirspace = airspace;
-            break;
+    for (let k = 1; k < route.length - 1; k++) {
+        const alongRoute = legStarts[k];
+        if (intersections.some(i => Math.abs(i.alongRoute - alongRoute) < SAME_CROSSING_DISTANCE)) {
+            continue;
+        }
+        const before = centerAt(boundaries, probe(route, k, route[k], -PROBE_DISTANCE));
+        const after = centerAt(boundaries, probe(route, k, route[k], PROBE_DISTANCE));
+        if (before !== null && after !== null && !areAirspacesEqual(before, after)) {
+            candidates.push({legIdx: k, intersection: new GeoPoint(route[k].lat, route[k].lon), distFromIntersection: 0, alongRoute});
         }
     }
+    candidates.sort((a, b) => a.alongRoute - b.alongRoute);
 
-    console.assert(fromAirspace !== null, "starting airspace not found", route, airspaces);
-
-    for (let i = 0; i < intersections.length; i++) {
-        const intersection = intersections[i];
-        if (fromAirspace !== null && !areAirspacesEqual(fromAirspace, intersection.airspaceTo)) {
-            result.push({
-                legIdx: intersection.legIdx,
-                airspaceFrom: fromAirspace,
-                airspaceTo: intersection.airspaceTo,
-                intersection: intersection.intersection,
-            });
-            //For each crossing, we have at least two, sometimes more intersections: from and to. If the following intersections have about the same distance (1nm), then we must skip them
-            while (i + 1 < intersections.length &&
-            areIntersectionsEqual(intersection, intersections[i + 1])) {
-                i++;
-            }
-
+    const result: AirspaceIntersection[] = [];
+    for (let i = 0; i < candidates.length; i++) {
+        const first = candidates[i];
+        while (i + 1 < candidates.length && areIntersectionsEqual(first, candidates[i + 1])) {
+            i++;
         }
-
-        fromAirspace = intersection.airspaceTo;
+        const last = candidates[i];
+        const from = centerAt(boundaries, probe(route, first.legIdx, first.intersection, -PROBE_DISTANCE));
+        const to = centerAt(boundaries, probe(route, last.legIdx, last.intersection, PROBE_DISTANCE));
+        if (from !== null && to !== null && !areAirspacesEqual(from, to)) {
+            result.push({legIdx: first.legIdx, airspaceFrom: from, airspaceTo: to, intersection: first.intersection});
+        }
     }
 
     console.log("cleaned intersections", result);
@@ -235,8 +259,60 @@ function cleanup(intersections: HalfAirspaceIntersection[], route: LatLonInterfa
     return result;
 }
 
+function uniqueBoundaries(airspaces: LodBoundary[][]): LodBoundary[] {
+    const byId = new Map<number, LodBoundary>();
+    for (const list of airspaces) {
+        for (const airspace of list) {
+            if (!byId.has(airspace.facility.id)) {
+                byId.set(airspace.facility.id, airspace);
+            }
+        }
+    }
+    return [...byId.values()];
+}
+
+/** #508: the first boundary that holds the point, or null */
+function centerAt(boundaries: LodBoundary[], point: LatLonInterface): LodBoundary | null {
+    for (const boundary of boundaries) {
+        if (BoundaryUtils.isInside(boundary, point.lat, point.lon)) {
+            return boundary;
+        }
+    }
+    return null;
+}
+
+/**
+ * #508: the point `nm` along the route from `point`, which lies on the leg from route[legIdx - 1] to route[legIdx]
+ * (negative: back towards the route's start), in the flat lat/lon geometry of BoundaryUtils.getIntersections. A step
+ * past a leg end continues on the neighboring leg; it stops at the route's start and end.
+ */
+function probe(route: LatLonInterface[], legIdx: number, point: LatLonInterface, nm: NauticalMiles): LatLonInterface {
+    const forward = nm > 0;
+    let target = forward ? legIdx : legIdx - 1;
+    let lat = point.lat;
+    let lon = point.lon;
+    let remaining = Math.abs(nm);
+    while (true) {
+        const to = route[target];
+        const dLon = (((to.lon - lon) % 360) + 540) % 360 - 180;
+        const dx = dLon * 60 * Math.cos(lat * Math.PI / 180);
+        const dy = (to.lat - lat) * 60;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist > remaining) {
+            return {lat: lat + (to.lat - lat) * remaining / dist, lon: lon + dLon * remaining / dist};
+        }
+        remaining -= dist;
+        lat = to.lat;
+        lon = to.lon;
+        target += forward ? 1 : -1;
+        if (target < 0 || target >= route.length) {
+            return {lat, lon};
+        }
+    }
+}
+
 function areIntersectionsEqual(a: HalfAirspaceIntersection, b: HalfAirspaceIntersection) {
-    return a.intersection.equals(b.intersection, UnitType.NMILE.convertTo(1, UnitType.GA_RADIAN));
+    return b.alongRoute - a.alongRoute < SAME_CROSSING_DISTANCE;
 }
 
 /**
