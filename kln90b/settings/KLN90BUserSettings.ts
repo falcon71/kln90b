@@ -306,7 +306,11 @@ export class KLN90BUserSettings extends DefaultUserSettingManager<KLN90BUserSett
             },
             {
                 name: "cal12Barometer",
-                defaultValue: 0,  //https://youtu.be/gjmVrkHTdP0?t=27
+                // #527: A KLN 88 video shows 0 here (https://youtu.be/gjmVrkHTdP0?t=27), but that is a much older unit.
+                // A KLN 90B video shows 29.92, though with values entered, so factory settings are not known. The
+                // maintainer ruled 29.92: it is a sensible default, and 0 clamps to 700 MB on the SET 7 millibar display
+                // while the calculation uses 0. It only affects the display of the CAL pages, so nothing else corrects it.
+                defaultValue: 29.92,
             },
             {
                 name: "cal1SAT",

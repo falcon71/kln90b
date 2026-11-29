@@ -52,7 +52,7 @@ const DEFAULTS: Record<string, unknown> = {
     flightTimer: false,
     fastGpsAcquisition: true,
     cal12IndicatedAltitude: 0,
-    cal12Barometer: 0,
+    cal12Barometer: 29.92,
     cal1SAT: 0,
     cal2Cas: 0,
     cal2TAT: 0,
