@@ -863,7 +863,11 @@ Flightplan really is dead simple".
   cancels: the list is rebuilt with FPL 0 unchanged. The cursor stays on under the question and the rebuilt list keeps
   its index, so it stays on the waypoint, header or blank end where the insert was tried (checked in the KLN 89 trainer,
   2026-10-23, #385). When room cannot be made (C-1) nothing is asked: the entry opens and its ENT answers FPL FULL.
-  The REF and CTR inserts keep the silent deletion of `insertLegIntoFpl`.
+  The REF page asks the same before it makes its reference waypoint (#507): `FlightplanList.askRefRoom` calls `askRoom`
+  with the type the reference waypoint gets (en-route in front of the first approach waypoint, #377) and
+  `pages/left/RefMakeRoomPage` (another `MakeRoomPage` subclass) as the question; ENT deletes one step and the REF page works the
+  reference waypoint out again on the shorter plan, so it may land on another leg; CLR or CRSR leaves FPL 0 as stored
+  and makes no waypoint. CTR 1 needs no room made: it creates nothing when its waypoints do not fit (5-26).
 - Before `load` runs, `loadIfFplContainsApt` of APT 7 and APT 8 chooses the question (#274). A procedure of the type being
   loaded in FPL 0 (any approach for APT 8, a SID for a SID, a STAR for a STAR; also the same one) shows the replace page
   (`Apt8ReplacePage`, `Apt7ReplacePage`: `PRESS ENT TO REPLACE EXISTING APPROACH/SID/STAR`, a flashing `APPROVE?`). It

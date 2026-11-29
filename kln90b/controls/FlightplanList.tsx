@@ -19,6 +19,8 @@ import {Apt8Page} from "../pages/right/Apt8Page";
 import {Apt7Page} from "../pages/right/Apt7Page";
 import {deleteFrontLegs, insertLegIntoFpl, isArcEnd, moveArcEntry, roomSteps} from "../services/FlightplanUtils";
 import {FplInsertMakeRoomPage} from "../pages/left/FplInsertMakeRoomPage";
+import {MakeRoomPage} from "../pages/left/MakeRoomPage";
+import {RefMakeRoomPage} from "../pages/left/RefMakeRoomPage";
 
 export const enum FplWptEnterMode {
     ROTATE_LEFT, //Rotate inner cursor
@@ -484,14 +486,18 @@ class EditableFlightplan {
      * `retry`, which asks again while that is not enough, or opens the entry. CLR or CRSR cancels: the plan is shown as
      * stored and the cursor stays on, at the row where the insert was tried (checked in the KLN 89 trainer, 2026-10-23,
      * #385). When room cannot be made (C-1) nothing is asked: the entry opens and its ENT answers FPL FULL (insertLeg).
+     * @param type the type of the leg to add; by default, as createLeg, an insert in front of a SID or STAR waypoint is a
+     * leg of that procedure (#221)
+     * @param question the page that asks, one per context (maintainer)
      * @return true when the question is shown
      */
-    private askRoom(idx: number, retry: () => void): boolean {
+    private askRoom(idx: number, retry: () => void,
+                   type: KLNLegType = this.legs[idx]?.leg?.type ?? KLNLegType.USER,
+                   question: (deleteAndContinue: () => void, cancel: () => void) => MakeRoomPage =
+                       (deleteAndContinue, cancel) => new FplInsertMakeRoomPage(this.props, deleteAndContinue, cancel)): boolean {
         if (this.flightplan.idx !== 0) {
             return false;
         }
-        //As createLeg, an insert in front of a SID or STAR waypoint is a leg of that procedure (#221)
-        const type = this.legs[idx]?.leg?.type ?? KLNLegType.USER;
         const steps = this.roomSteps(type);
         if (steps === null || steps.length === 0) {
             return false;
@@ -539,8 +545,14 @@ class EditableFlightplan {
         };
 
         const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
-        mainPage.pushLeftPage(new FplInsertMakeRoomPage(this.props, deleteAndContinue, cancel), null);
+        mainPage.pushLeftPage(question(deleteAndContinue, cancel), null);
         return true;
+    }
+
+    /** #507: askRoom for the reference waypoint of the REF page (FlightplanList.askRefRoom) */
+    public askRefRoom(idx: number, retry: () => void, type: KLNLegType): boolean {
+        return this.askRoom(idx, retry, type, (deleteAndContinue, cancel) =>
+            new RefMakeRoomPage(this.props, deleteAndContinue, cancel));
     }
 
     private roomSteps(type: KLNLegType): number[] | null {
@@ -822,8 +834,24 @@ export class FlightplanList extends List {
         //#377: in front of the first waypoint of an approach the reference waypoint is an en-route leg, as an inner click on
         //the approach header makes it (6-7). An integer index would copy the approach type of that waypoint and answer
         //INVALID ADD. A SID or STAR waypoint keeps its copy (6-23)
-        const approachFirst = this.editPlan.legs[idx]?.leg?.type === KLNLegType.APP;
-        this.editPlan.createLeg(approachFirst ? idx - 0.5 : idx, FplWptEnterMode.CONFIRM, undefined, wpt);
+        this.editPlan.createLeg(this.isApproachFirst(idx) ? idx - 0.5 : idx, FplWptEnterMode.CONFIRM, undefined, wpt);
+    }
+
+    /**
+     * #507: the reference waypoint for the leg into `idx` asks before it deletes the first waypoint of a full FPL 0, as
+     * every other addition does (#380). ENT deletes one waypoint and calls `retry`, which works out the reference
+     * waypoint again on the shorter plan and asks again while there is not enough room. CLR or CRSR cancels: the plan
+     * stays as it is then. The left cursor stays off on the first question; a waypoint deleted by an earlier ENT stays
+     * deleted and the cursor stays on, as on the FPL page
+     * @return true when the question is shown
+     */
+    public askRefRoom(idx: number, retry: () => void): boolean {
+        const type = this.isApproachFirst(idx) ? KLNLegType.USER : this.editPlan.legs[idx]?.leg?.type ?? KLNLegType.USER;
+        return this.editPlan.askRefRoom(idx, retry, type);
+    }
+
+    private isApproachFirst(idx: number): boolean {
+        return this.editPlan.legs[idx]?.leg?.type === KLNLegType.APP;
     }
 
     public refreshFpl() {
