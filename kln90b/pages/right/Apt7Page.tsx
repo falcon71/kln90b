@@ -20,7 +20,7 @@ import {CreateWaypointMessage} from "../../controls/selects/CreateWaypointMessag
 import {Apt1Page} from "./Apt1Page";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
 import {Scanlist} from "../../data/navdata/Scanlist";
-import {AirportNearestList} from "../../data/navdata/NearestList";
+import {AirportNearestList, NearestWpt} from "../../data/navdata/NearestList";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 import {LastItemAlwaysVisibleList} from "../../controls/List";
 import {SimpleListItem} from "../../controls/ListItem";
@@ -110,7 +110,7 @@ export class Apt7Page extends WaypointPage<AirportFacility> {
         return this.props.scanLists.aptScanlist;
     }
 
-    public changeFacility(fac: string | AirportFacility) {
+    public changeFacility(fac: string | AirportFacility | NearestWpt<AirportFacility>) {
         super.changeFacility(fac);
         this.refreshPageInformation();
         if (this.currentApt7Page instanceof Apt7ProcedurePage) {
@@ -550,7 +550,7 @@ export class Apt7Page extends WaypointPage<AirportFacility> {
 interface Apt7ProcedurePageProps extends PageProps {
     selectProcedure: (proc: ArrivalProcedure | DepartureProcedure) => void,
     type: KLNLegType,
-    changeFacility: (fac: string | AirportFacility) => void,
+    changeFacility: (fac: string | AirportFacility | NearestWpt<AirportFacility>) => void,
     /** The procedure chosen on this list before, when CLR comes back to it: the cursor comes on there (#273) */
     selected?: Procedure | null,
 }
@@ -581,6 +581,7 @@ class Apt7ProcedurePage extends WaypointPage<AirportFacility> {
     protected readonly emptyRef: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
     protected readonly listRef: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
     private readonly selectProcedure: (proc: ArrivalProcedure | DepartureProcedure) => void;
+    private readonly changeParentFacility: (fac: string | AirportFacility | NearestWpt<AirportFacility>) => void;
     private procedureType: KLNLegType;
     private pendingSelected: Procedure | null;
     private suppressDbWarning: boolean = false;
@@ -588,6 +589,7 @@ class Apt7ProcedurePage extends WaypointPage<AirportFacility> {
     constructor(props: Apt7ProcedurePageProps) {
         super(props);
         this.selectProcedure = props.selectProcedure;
+        this.changeParentFacility = props.changeFacility;
         this.procedureType = props.type;
         this.pendingSelected = props.selected ?? null;
 
@@ -652,11 +654,19 @@ class Apt7ProcedurePage extends WaypointPage<AirportFacility> {
     /**
      * Shows another airport with the procedures of the given type, as a scan does (#486)
      */
-    public changeAirport(fac: string | AirportFacility, procedureType: KLNLegType) {
+    public changeAirport(fac: string | AirportFacility | NearestWpt<AirportFacility>, procedureType: KLNLegType) {
         this.changeFacility(fac);
         this.procedureType = procedureType;
         this.children.get("apt").setValue(this.ident);
         this.children.get("activeArrow").icao = unpackFacility(this.facility)?.icaoStruct ?? null;
+    }
+
+    /**
+     * 3-24: the parent page counts its SID and STAR pages for the new airport and calls changeAirport on this page, so the
+     * identifier, the active arrow and the procedure type follow too (#535)
+     */
+    protected followNearest(fac: NearestWpt<AirportFacility>): void {
+        this.changeParentFacility(fac);
     }
 
     protected getMemory(): WaypointPageState<AirportFacility> {

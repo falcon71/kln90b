@@ -1210,3 +1210,50 @@ unreliable; the KLN 89 trainer has no angle field, its VNAV is a vertical speed)
   SEL kept the programmed angle and its sign, although they no longer matched the altitudes.
 - The Pilot's Guide shows CAL 4 with a blank sign for a positive angle (5-12, figures 5-39 and 5-40) and has no NAV 4
   figure with a positive angle, so the simulation shows `+` on NAV 4 only.
+
+**2026-11-29 — APT 8 approach without its airport in FPL 0 (#536)** (an agent check: what APT 8 does with an approach to an airport that is not in FPL 0, #536; the KLN 89 trainer with the
+demo approaches KUGN NDB 23, KMKE NDB 01L and KMDZ NDB 33 and the KMKE STAR TRUDO1 with runway 01L, the aircraft not
+moving and about 5300 NM from the plan, an active leg set by a Direct To on an FPL 0 row; the 90B guide covers only
+the case in 6-4 step 7 and figure 6-7, and the 89 guide (5-5..5-7) is silent)
+- The 89 never adds the approach's airport and never asks about it. APT 8 shows the approach's waypoints with
+  `ADD TO FPL 0?`, and ENT appends the approach after the last FPL 0 waypoint with no further question: `KMKE BAE C29`
+  plus KUGN NDB 23 became `KMKE BAE C29`, header `NDB 23 KUGN`, `UGi UGf RW23m *NO WPT SEQ UGh`, and nothing after;
+  `KMKE BAE C29 KUGN` plus KMDZ NDB 33 did the same at the end without KMDZ. This repeats the #480 observation with
+  two more plans and two airports (high, 3 runs in all).
+- An empty FPL 0 takes an approach the same way: only the header and the approach rows, no airport, no question, and
+  the leg to the approach's second waypoint became active at once (high for the airport, 1 run).
+- Replacing an approach to an airport in the plan with one to an airport not in the plan asks only
+  `Replace Existing Approach APPROVE?`. After ENT the old approach is gone, its airport stays in the plan, the new
+  approach goes to the end, and its airport is not added: `KMKE BAE C29 KUGN` with KUGN NDB 23 in front of KUGN became
+  `KMKE BAE C29 KUGN`, header `NDB 33 KMDZ`, the KMDZ approach, and no KMDZ. The same with the KMKE approach in front of
+  the first-row KMKE (high, 2 runs).
+- With the airport only as the first waypoint the approach goes in front of it at the start, before the active leg:
+  `KMKE BAE C29 KUGN` plus KMKE NDB 01L became header, `MKi MKf RW01Lm *NO WPT SEQ BAEh`, `KMKE BAE C29 KUGN`, with
+  BAE still active and no question. Seen without anything else loaded, after a replace of the KUGN approach, and with
+  the STAR loaded, so "in front of the last occurrence" holds for a single occurrence at the start too (high, 3 runs).
+- The airport counts, not the STAR: with `KMKE BAE C29 KUGN` and TRUDO1 at the end (STAR for KMKE, no KMKE after it),
+  the KMKE approach went in front of the first-row KMKE, ahead of the STAR, which stayed at the end (medium, 1 run).
+- STAR without its airport: loading TRUDO1 into `BAE C29 KUGN` asked `Add STAR And Airport to Fpl 0 APPROVE?` and
+  appended the STAR and KMKE (as in #480). The unit then let the airport row be deleted with the STAR kept (`Del KMKE ?`,
+  ENT). Loading KMKE NDB 01L then appended the approach after the STAR with no question and without KMKE:
+  `BAE C29 KUGN`, `TRUDO1-STAR` 4-8, header `NDB 01L KMKE` 9-12, nothing after (medium, 1 run).
+- A full plan: with 20 en route waypoints (the next insert showed `Fpl Is Full` in the status column), KMDZ NDB 33
+  loaded with no question and no make-room prompt as rows 21-24, without KMDZ and without dropping waypoint 1
+  (medium, 1 run). The 89's 20-waypoint limit counts only the en route waypoints, so the approach never needs a free
+  en route row.
+- Outside the list: after an approach the 89 offers an empty en route row (`8:`) and accepted a waypoint there, which
+  then followed the approach as `8:BAE` (deleted again). The STAR waypoints are numbered with a dot (`4.TRUDO`), the
+  approach waypoints with a space, the en route waypoints with a colon. Deleting the approach of an otherwise empty
+  FPL 0 left its waypoint UGf as the active waypoint (1 run each).
+- The third-party AVsoftech KLN 90B trainer, which is unreliable, behaves as the 90B guide says (6-4 step 7, figure
+  6-7), one run each: with `KAPA ... KLAX GCN00 ALS` (no KCOS) the KCOS GPS 17L approach asked
+  `PRESS ENT TO ADD KCOS AND APPR TO FPL 0 APPROVE?` and appended the approach followed by `KCOS`; then the KPAE GPS
+  16R approach (KPAE not in the plan) asked only `PRESS ENT TO REPLACE EXISTING APPROACH APPROVE?` and gave
+  `... ALS KCOS`, the KPAE approach, `KPAE`: the old approach gone, KCOS kept as an en route waypoint, KPAE added
+  after the new approach.
+- The maintainer ruled that the 90B keeps adding the airport as its guide describes; the 89 is a different unit here.
+- Left behind: the 89 closed; its FPL 0 was the 20 en route waypoints `BAE C29 KUGN` followed by alternating
+  BAE/C29 and one ADAME (a stray insert), plus KMDZ NDB 33 (the relaunch may restore something else); no user waypoints
+  or settings changed. The AVsoftech trainer closed (VM back at 1920x1200); it saves FPL 0 on exit, so its FPL 0 is now
+  `KAPA ANW01 ALS DEN PHP01 KAPA PHP02 OAB00 BCE00 KLAX GCN00 ALS KCOS`, the KPAE GPS 16R approach and `KPAE` (before:
+  the same plan without KCOS, the approach and KPAE). The Kln90b Explorer window was left restored at a small size.
