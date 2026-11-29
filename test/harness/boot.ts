@@ -20,6 +20,7 @@ import {pointFrom} from './flight/geo';
 import {defaultNavdata} from './fixtures';
 import {SimulatedMeasurement} from '../../kln90b/GpsMeasurement';
 import {SimVarAntennaAttitude} from '../../kln90b/AntennaAttitude';
+import {EphemerisSource} from './sim/FakeXhr';
 
 /**
  * How long a test advances the clock for the nearest lists to search and show their result. The nearest lists
@@ -66,6 +67,12 @@ export interface BootOptions {
      * the 120 s cap of settle keeps a margin. Replaces the hand-written reset in tests of the invalid-GPS state.
      */
     coldGps?: boolean;
+    /**
+     * The ephemeris the receiver loads (#550). Default 'test': the frozen 2022 data of test/fixtures/ephemeris-2022, which
+     * the behavior tests were built around. 'shipped' serves ephemeris/, the data the package ships, for the tests of
+     * that data.
+     */
+    ephemeris?: EphemerisSource;
     /** Magnetic variation in degrees east; a number for the whole world. Default 0 */
     magvar?: number | ((lat: number, lon: number) => number);
     /** Attaches a fake EFB route manager, exposed as HeadlessUnit.efb. Without it the unit has no EFB (the manager never resolves) */
@@ -234,6 +241,7 @@ function prepareBoot(opts: BootOptions): PreparedBoot {
     const altitude = opts.altitudeFt ?? 0;
     const magvar = opts.magvar ?? 0;
     env.magvar = typeof magvar === 'function' ? magvar : () => magvar;
+    env.xhr.ephemerisSource = opts.ephemeris ?? 'test';
     env.sim.gameVars.set('FLIGHT NAVDATA DATE RANGE', DEFAULT_NAVDATA_RANGE);
     env.sim.set('ATC MODEL', 'string', model);
     env.sim.set('ENG COMBUSTION:1', 'bool', opts.engineRunning ?? true);

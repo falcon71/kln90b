@@ -113,7 +113,11 @@ The sim globals are installed once per test file by the setup files `test/harnes
 - **`FakeStorage`** implements `GetStoredData` and friends. **A missing key returns `""`, not `null`.** The sim does the
   same: `DataStore.get` fails to parse it and the setting keeps its default. Returning `null` would set every setting to
   null.
-- **`FakeXhr`** serves `coui://` URLs from `resources/` (MSA grid) and the generated ephemeris JSON.
+- **`FakeXhr`** serves `coui://` URLs from `resources/` (MSA grid) and the ephemeris JSON, generated as the build does
+  but from the frozen 2022 sources in `test/fixtures/ephemeris-2022/` (`TEST_EPHEMERIS_DIR`, #550). Many tests were built
+  around that sky (the satellites in view at a time, a bad geometry, a satellite setting through the mask), so an update
+  of the shipped data in `ephemeris/` touches none of them. `bootUnit({ephemeris: 'shipped'})` loads the shipped data
+  instead, for the tests of that data only.
 - **Magnetic variation:** `env.magvar(lat, lon)` answers `Facilities.getMagVar`. `bootUnit` sets it from the `magvar`
   option, a number for the whole world or a function.
 - **Static globals** (`sim/staticGlobals.ts`): `BaseInstrument`, `KeyCode`, `RunwayDesignator`, `Utils` and the like.

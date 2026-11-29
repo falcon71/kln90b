@@ -3,15 +3,34 @@ import resolve from '@rollup/plugin-node-resolve';
 import scss from "rollup-plugin-scss";
 import versionInjector from "rollup-plugin-version-injector";
 import fs from "fs";
-import {EPHEMERIS_SOURCE_DIR, generateEphemerisJson} from "./tools/ephemeris/ephemeris.mts";
+import {checkEphemerisSources, EPHEMERIS_SOURCE_DIR, generateEphemerisJson} from "./tools/ephemeris/ephemeris.mts";
 import {writePackagedEphemeris} from "./tools/ephemeris/layout.mts";
 
 const buildTargetDir = process.env.buildTargetDir ?? 'build';
 
 /**
+ * Prints the unusual records of the shipped ephemeris in a banner (#550). The build goes on; the unit test
+ * test/unit/ShippedEphemeris.test.ts fails on them.
+ * @param {string[]} warnings
+ */
+function warnUnusualEphemeris(warnings) {
+	if (warnings.length === 0) {
+		return;
+	}
+	const rule = '='.repeat(100);
+	console.warn([
+		rule,
+		'EPHEMERIS WARNING: the RINEX file in ephemeris/ has unusual data. It would stay in the unit until the next update;',
+		'take the file of another day (ephemeris/README.md).',
+		...warnings.map(w => `    ${w}`),
+		rule,
+	].join('\n'));
+}
+
+/**
  * Copies all resources to the build directory and inserts the version number from the package.json into the manifest.
- * It also generates the ephemeris file from the sources in ephemeris/ and enters its byte size into the packaged
- * layout.json.
+ * It also generates the ephemeris file from the sources in ephemeris/, enters its byte size into the packaged
+ * layout.json and warns about unusual data in it.
  * @param userConfig
  * @returns {{generateBundle(*, *): void}}
  */
@@ -27,6 +46,7 @@ function copyResourcesAndUpdateManifest(userConfig) {
 			fs.writeFileSync(`${userConfig.outputPath}/manifest.json`, content);
 
 			writePackagedEphemeris(userConfig.outputPath, generateEphemerisJson(EPHEMERIS_SOURCE_DIR));
+			warnUnusualEphemeris(checkEphemerisSources(EPHEMERIS_SOURCE_DIR));
 		}
 	}
 }
