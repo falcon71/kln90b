@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {BoundaryType, Facility, FacilityType, FixTypeFlags} from '@microsoft/msfs-sdk';
+import {BoundaryType, Facility, FacilityType, FixTypeFlags, ICAO, UserFacility, UserFacilityType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {centerWorld} from '../../../harness/fixtures';
 import {courseDeg} from '../../../harness/flight/geo';
@@ -12,6 +12,7 @@ import {CtrState} from '../../../../kln90b/data/VolatileMemory';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
 import {fplIdents, userWaypoints} from '../../../harness/readers';
+import {KLNFacilityRepository} from '../../../../kln90b/data/navdata/KLNFacilityRepository';
 
 type CenterWorld = ReturnType<typeof centerWorld>;
 
@@ -314,10 +315,27 @@ describe('CTR 1 page, a computation on a plan that holds its Center waypoints (5
     });
 });
 
+/** Adds the pilot's user waypoint `ident` at `lat` on the 100 W meridian of centerWorld and inserts it into FPL 1 at `idx` */
+async function insertUserWpt(unit: HeadlessUnit, idx: number, ident: string, lat: number) {
+    // noinspection JSDeprecatedSymbols
+    const wpt: UserFacility = {
+        icao: `UXX        ${ident.padEnd(8)}`,
+        icaoStruct: ICAO.value('U', 'XX', '', ident),
+        name: '', lat, lon: -100.0, region: 'XX', city: '', isTemporary: false,
+        userFacilityType: UserFacilityType.LAT_LONG,
+    };
+    KLNFacilityRepository.getRepository(unit.props.bus).add(wpt);
+    unit.props.memory.fplPage.flightplans[1].insertLeg(idx, {wpt, type: KLNLegType.USER});
+    await vi.advanceTimersByTimeAsync(250);
+}
+
+/** The ident and the new flag of each Center waypoint of the last computation */
+const matched = (unit: HeadlessUnit) => unit.props.memory.ctrPage.waypoints.map(w => [w.wpt.icaoStruct.ident, w.isNew]);
+
 describe('CTR 1 page, a plan that crosses one boundary point twice (#549)', () => {
     // 5-27: KAAA, KBBB, KAAA crosses the FW-ABQ boundary twice at the same point; the first computation makes BGD00 and
-    // BGD01 there. Computed again, each crossing must find its own waypoint. Pin: both find BGD00 (#549)
-    it.fails('lists each existing Center waypoint of an out-and-back plan once (#549)', async () => {
+    // BGD01 there. Computed again, each crossing finds its own waypoint at an end of its own leg (#549)
+    it('lists each existing Center waypoint of an out-and-back plan once (#549)', async () => {
         const unit = await onCtr1(w => [w.kaaa, w.kbbb, w.kaaa]);
         await ent(unit);
         await ent(unit);
@@ -328,6 +346,95 @@ describe('CTR 1 page, a plan that crosses one boundary point twice (#549)', () =
 
         const waypoints = unit.props.memory.ctrPage.waypoints.map(w => [w.wpt.icaoStruct.ident, w.isNew, w.airspaceFrom.facility.name, w.airspaceTo.facility.name]);
         expect(waypoints).toEqual([['BGD00', false, 'KZFW TEST', 'KZAB TEST'], ['BGD01', false, 'KZAB TEST', 'KZFW TEST']]);
+    });
+
+    // The match uses the plan as it is now, not the positions of an earlier computation: a waypoint added in front moves
+    // every index, and each Center waypoint is still an end of its crossing's leg. FA00 lies inside KZFW, so its leg
+    // crosses nothing (#549)
+    it('matches the Center waypoints again after a waypoint is added in front of the plan (#549)', async () => {
+        const fa00 = intersection('FA00', 39.0, -100.0);
+        const unit = await onCtr1(w => [w.kaaa, w.kbbb, w.kaaa], [fa00]);
+        await ent(unit);
+        await ent(unit);
+        expect(fplIdents(unit, 1)).toEqual(['KAAA', 'BGD00', 'KBBB', 'BGD01', 'KAAA']); // Precondition
+        unit.props.memory.fplPage.flightplans[1].insertLeg(0, {wpt: fa00, type: KLNLegType.USER});
+        await vi.advanceTimersByTimeAsync(250);
+        await ent(unit);
+
+        const waypoints = unit.props.memory.ctrPage.waypoints.map(w => [w.wpt.icaoStruct.ident, w.isNew, w.airspaceFrom.facility.name, w.airspaceTo.facility.name]);
+        expect(waypoints).toEqual([['BGD00', false, 'KZFW TEST', 'KZAB TEST'], ['BGD01', false, 'KZAB TEST', 'KZFW TEST']]);
+        expect(right()).toEqual(NONE_NEW);
+        expect(fplIdents(unit, 1)).toEqual(['FA00', 'KAAA', 'BGD00', 'KBBB', 'BGD01', 'KAAA']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // A pilot's user waypoint 0.3 NM from the crossing, but on no end of the crossing's leg KAAA-KBBB, is not that
+    // crossing's Center waypoint: the path does not pass it, so a new one is made (#549)
+    it('does not take a user waypoint off the crossing\'s leg for that crossing (#549)', async () => {
+        const unit = await onCtr1(w => [w.kaaa, w.kbbb]);
+        await insertUserWpt(unit, 2, 'NEAR', 42.755);
+        expect(fplIdents(unit, 1)).toEqual(['KAAA', 'KBBB', 'NEAR']); // Precondition
+        await ent(unit);
+
+        expect(matched(unit)).toEqual([['BGD00', true]]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // USTRT lies 0.8 NM south of the boundary, so the crossing is on the leg USTRT-KBBB that starts there:
+    // route[legIdx - 1] is the waypoint (#549)
+    it('matches a user waypoint at the start of the crossing\'s leg (#549)', async () => {
+        const unit = await onCtr1(w => [w.kaaa, w.kbbb]);
+        await insertUserWpt(unit, 1, 'USTRT', 42.75 - 0.8 / 60);
+        expect(fplIdents(unit, 1)).toEqual(['KAAA', 'USTRT', 'KBBB']); // Precondition
+        await ent(unit);
+
+        expect(matched(unit)).toEqual([['USTRT', false]]);
+        expect(right()).toEqual(NONE_NEW);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // Both ends of the leg U1-U2 lie within 1 NM of its crossing, U1 0.36 NM south and U2 0.12 NM north: the nearer
+    // one, U2, is the crossing's waypoint (#549)
+    it('takes the nearer end when both ends of the crossing\'s leg are near it (#549)', async () => {
+        const unit = await onCtr1(w => [w.kaaa, w.kbbb]);
+        await insertUserWpt(unit, 1, 'U1', 42.744);
+        await insertUserWpt(unit, 2, 'U2', 42.752);
+        expect(fplIdents(unit, 1)).toEqual(['KAAA', 'U1', 'U2', 'KBBB']); // Precondition
+        await ent(unit);
+
+        expect(matched(unit)).toEqual([['U2', false]]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // KAAA, UTURN, KAAA turns 0.8 NM north of the boundary: two crossings 1.6 NM apart along the route, both within
+    // 1 NM of UTURN. The first takes it, the second gets a new waypoint of its own (#549)
+    it('does not give one user waypoint to two crossings (#549)', async () => {
+        const unit = await onCtr1(w => [w.kaaa, w.kbbb]);
+        await insertUserWpt(unit, 1, 'UTURN', 42.75 + 0.8 / 60);
+        unit.props.memory.fplPage.flightplans[1].deleteLeg(2);
+        unit.props.memory.fplPage.flightplans[1].insertLeg(2, {wpt: unit.props.memory.fplPage.flightplans[1].getLegs()[0].wpt, type: KLNLegType.USER});
+        await vi.advanceTimersByTimeAsync(250);
+        expect(fplIdents(unit, 1)).toEqual(['KAAA', 'UTURN', 'KAAA']); // Precondition
+        await ent(unit);
+
+        expect(matched(unit)).toEqual([['UTURN', false], ['BGD00', true]]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The pilot's own boundary waypoint UBND used twice, out and back: each crossing has it at an end of its own leg, at
+    // its own place in the plan, so both match it and nothing is new, however the plan holds the two entries (#549)
+    it('matches a user waypoint that the plan holds twice to each of its crossings (#549)', async () => {
+        const unit = await onCtr1(w => [w.kaaa, w.kbbb, w.kaaa]);
+        await insertUserWpt(unit, 1, 'UBND', 42.75);
+        const fpl = unit.props.memory.fplPage.flightplans[1];
+        fpl.insertLeg(3, {wpt: fpl.getLegs()[1].wpt, type: KLNLegType.USER});
+        await vi.advanceTimersByTimeAsync(250);
+        expect(fplIdents(unit, 1)).toEqual(['KAAA', 'UBND', 'KBBB', 'UBND', 'KAAA']); // Precondition
+        await ent(unit);
+
+        expect(matched(unit)).toEqual([['UBND', false], ['UBND', false]]);
+        expect(right()).toEqual(NONE_NEW);
+        expect(unit.errors).toEqual([]);
     });
 });
 
