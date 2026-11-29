@@ -106,6 +106,22 @@ describe('ActiveWaypoint.activateFpl0 with two waypoints always activates (#34)'
     });
 });
 
+// #553: on an out-and-back plan KAAA OUT KAAA the return leg lies on the outbound leg, and the two distances differ only
+// by float noise. The aircraft is 2 NM along the outbound leg (on 037) and 0.75 NM to its right: the outbound leg should
+// be activated, but the noise picks the return leg here (one of 19 such positions in 507 sampled)
+describe('ActiveWaypoint.activateFpl0 on an out-and-back plan', () => {
+    it.fails('activates the outbound leg when the aircraft is on it, not the return leg on top of it (#553)', () => {
+        const outPos = pointFrom(A, 37, 40);
+        const out = vor('OUT', outPos.lat, outPos.lon);
+        const aw = activeWaypointOver([A, out, A].map(user), pointFrom(pointFrom(A, 37, 2), 127, 0.75));
+
+        aw.activateFpl0();
+
+        expect(aw.getActiveFplIdx()).toBe(1);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('OUT');
+    });
+});
+
 const ARC_STATION = vor('STN', 47.0, 8.0);
 
 /**
