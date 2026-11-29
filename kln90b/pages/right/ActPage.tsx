@@ -177,6 +177,7 @@ export class ActPagePage extends WaypointPage<Facility> {
         } else {
             if (this.facility === null //We now have a new active waypoint
                 || !ICAO.valueEquals(expectedWaypoint.icaoStruct, unpackFacility(this.facility)!.icaoStruct) //Or the current waypoint no longer matches the active waypoint
+                || this.isPastEndOfFpl0() //Or an edit left the page past the end of FPL 0 (#545)
             ) {
                 this.rebuildPage(this.props.memory.navPage.activeWaypoint.getActiveFplIdx());
             }
@@ -208,6 +209,9 @@ export class ActPagePage extends WaypointPage<Facility> {
      * A plan waypoint is compared with the leg at the page's own index, not with the active leg: over a sequence the page
      * keeps the waypoint it shows, with its number, and only loses the arrow, and a page scanned to another waypoint stays
      * there; the ACT page selected again shows the new active waypoint (checked in the KLN 89 trainer, 2026-11-27, #491)
+     * The fallback to the active waypoint below only matches the page's own waypoint when the page is past the end of FPL 0
+     * (an edit shortened the plan), so it could not detect that the page keeps a number FPL 0 no longer has: tick checks
+     * that case itself, {@link isPastEndOfFpl0} (#545)
      * @private
      */
     private getExpectedActiveWaypoint(): Facility | null {
@@ -222,6 +226,17 @@ export class ActPagePage extends WaypointPage<Facility> {
                 return this.props.memory.navPage.activeWaypoint.getActiveWpt();
             }
         }
+    }
+
+    /**
+     * True when FPL 0 has an active leg but no leg at the page's own index: a delete shortened the plan under the page.
+     * The number is the position in FPL 0 (4-10), so the page then follows the edit and shows the active waypoint, as at
+     * a page change (#545).
+     */
+    private isPastEndOfFpl0(): boolean {
+        return this.props.memory.navPage.activeWaypoint.getActiveFplIdx() !== -1
+            && this.activeIdx >= 0
+            && this.props.memory.fplPage.flightplans[0].getLegs()[this.activeIdx] === undefined;
     }
 
     private buildPage(facility: Facility | null, idx: number): WaypointPage<Facility> {
