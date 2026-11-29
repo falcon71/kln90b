@@ -1,6 +1,7 @@
 import {
     BitFlags,
     BoundaryType,
+    Facility,
     FacilityType,
     FacilityUtils,
     FSComponent,
@@ -224,7 +225,8 @@ export class Ctr1Page extends SixLineHalfPage {
         //5-26 Only the new waypoints count against the limit of 30. Nothing is created when they do not fit.
         //5-26, #221: only the en-route waypoints count against 30, every leg against 45
         //#348: the insertion needs no second check, because it is only offered for this unchanged plan
-        const existing = intersections.map(intersection => this.getWaypointIfExistsInFpl(intersection));
+        const claimed = new Set<number>();
+        const existing = intersections.map(intersection => this.getWaypointIfExistsInFpl(intersection, route, claimed));
         if (!fpl.fits(existing.filter(wpt => wpt === null).length, 0)) {
             state.state = CtrState.FULL;
             return;
@@ -283,30 +285,48 @@ export class Ctr1Page extends SixLineHalfPage {
 
     /**
      * 5-27 If the waypoint already exists, then it won't be recreated.
-     * Let's assume, that the waypoint exists, when it is a user WPT of the plan within 1 NM of the crossing. #508: a
-     * recomputed crossing comes out a hair from the stored waypoint, never exactly on it.
+     * Let's assume, that the waypoint exists, when it is a user WPT within 1 NM of the crossing. #508: a recomputed
+     * crossing comes out a hair from the stored waypoint, never exactly on it.
+     * #549: only an end of the crossing's own leg in the plan as it is now, route[legIdx - 1] or route[legIdx], counts.
+     * An inserted Center waypoint is a point of the route, so its crossing always lies on a leg that ends or starts there,
+     * whatever was added in front of it; a user waypoint elsewhere is not on the crossing's path. A plan entry claimed by
+     * an earlier crossing of the same computation is not taken again. The claim is the entry's place in the plan, not
+     * the waypoint, so a waypoint the plan holds twice serves a crossing at each of its places.
      * @param intersection
+     * @param route The waypoints of the plan the crossings were computed for
+     * @param claimed The indices into route already matched in this computation; a match is added
      * @private
      */
-    private getWaypointIfExistsInFpl(intersection: AirspaceIntersection): CenterWaypoint | null {
-        const legs = this.props.memory.ctrPage.lastFpl!.getLegs();
-
-        for (const leg of legs) {
-            if (FacilityUtils.isFacilityType(leg.wpt, FacilityType.USR) && intersection.intersection.distance(leg.wpt) < SAME_WAYPOINT_DISTANCE) {
-                return {
-                    isNew: false,
-                    refMagvar: null, //Filled in from the reference VOR when the waypoints are collected
-                    idx: -1, //Only relevant for inserting new waypoints
-                    airspaceFrom: intersection.airspaceFrom,
-                    airspaceTo: intersection.airspaceTo,
-                    wpt: leg.wpt as UserFacility,
-                    lat: leg.wpt.lat,
-                    lon: leg.wpt.lon,
-                }
+    private getWaypointIfExistsInFpl(intersection: AirspaceIntersection, route: Facility[], claimed: Set<number>): CenterWaypoint | null {
+        let matchIdx = -1;
+        let matchDistance = SAME_WAYPOINT_DISTANCE;
+        for (const idx of [intersection.legIdx - 1, intersection.legIdx]) {
+            const wpt = route[idx];
+            if (wpt === undefined || claimed.has(idx) || !FacilityUtils.isFacilityType(wpt, FacilityType.USR)) {
+                continue;
+            }
+            const distance = intersection.intersection.distance(wpt);
+            if (distance < matchDistance) {
+                matchIdx = idx;
+                matchDistance = distance;
             }
         }
 
-        return null;
+        if (matchIdx === -1) {
+            return null;
+        }
+        claimed.add(matchIdx);
+        const match = route[matchIdx];
+        return {
+            isNew: false,
+            refMagvar: null, //Filled in from the reference VOR when the waypoints are collected
+            idx: -1, //Only relevant for inserting new waypoints
+            airspaceFrom: intersection.airspaceFrom,
+            airspaceTo: intersection.airspaceTo,
+            wpt: match as UserFacility,
+            lat: match.lat,
+            lon: match.lon,
+        };
     }
 
     private async createWpt(intersection: AirspaceIntersection): Promise<CenterWaypoint | null> {
