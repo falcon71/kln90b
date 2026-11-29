@@ -538,6 +538,42 @@ describe('ACT pages show the waypoint read-only (4-10, the KLN 89 trainer, 2026-
     });
 });
 
+// #552: the ACT page left on a Direct To target keeps what it showed when it was built. These two turn red once #552 is
+// fixed; then drop the `.fails`
+describe('ACT page left on a Direct To target (4-10, #552)', () => {
+    it.fails('shows the number of the target after it enters FPL 0 (#552)', async () => {
+        const {kaaa, abc} = dtWorld();
+        const kccc = airport('KCCC', 47.1, 10.5);
+        const unit = await bootOnAct([kaaa, abc], [kaaa, abc, kccc]);
+        await unit.panel.directTo('KCCC', {waitMs: 2000});
+        await unit.panel.selectPage('R', 'ACT');
+        expect(Screen.read().rows('R')[0]).toBe('›   KCCC  A'); // precondition: outside FPL 0
+
+        // The panel's Direct To would leave the ACT page, so the second one goes to the model, as ModeController does
+        insertLeg(unit, 2, kccc);
+        unit.props.memory.navPage.activeWaypoint.directTo(kaaa, kccc);
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(2); // precondition: in FPL 0
+        expect(Screen.read().rows('R')[0]).toBe('› 3 KCCC  A');
+    });
+
+    it.fails('drops the number of the target after it leaves FPL 0 (#552)', async () => {
+        const {kaaa, abc} = dtWorld();
+        const kccc = airport('KCCC', 47.1, 10.5);
+        const unit = await bootOnAct([kaaa, abc, kccc], [kaaa, abc, kccc]);
+        await unit.panel.directTo('KCCC', {waitMs: 2000});
+        await unit.panel.selectPage('R', 'ACT');
+        expect(Screen.read().rows('R')[0]).toBe('› 3 KCCC  A'); // precondition: in FPL 0
+
+        unit.props.memory.fplPage.flightplans[0].deleteLeg(2);
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(-1); // precondition: outside FPL 0
+        expect(Screen.read().rows('R')[0]).toBe('›   KCCC  A');
+    });
+});
+
 describe('ACT page without an active waypoint', () => {
     async function bootWithoutPlan(): Promise<HeadlessUnit> {
         const unit = await bootUnit({facilities: [airport('KAAA', 47.0, 10.0)], position: {lat: 47.1, lon: 10.0}});
