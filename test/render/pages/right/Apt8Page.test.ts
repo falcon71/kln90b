@@ -319,7 +319,7 @@ describe('APT 8 putting an approach into FPL 0', () => {
     }
 
     // An approach to an airport that FPL 0 lacks asks only to replace, not to add the airport (checked in the KLN 89
-    // trainer, 2026-10-15); the trainer shows no more than that the replace question is the only one
+    // trainer, 2026-10-15 and 2026-11-29; the AVsoftech KLN 90B trainer asked the same, 2026-11-29, #536)
     it('asks only to replace for an approach to an airport that FPL 0 lacks (checked in the KLN 89 trainer, 2026-10-15, #274)', async () => {
         const unit = await loadApproachOfAirportNotInFpl0();
 
@@ -328,8 +328,10 @@ describe('APT 8 putting an approach into FPL 0', () => {
         expect(fpl0Legs(unit)).toEqual(RNAV_18_IN_FPL_0);
     });
 
-    // After ENT the old approach is gone and the airport is appended behind its approach (the load of Task 3)
-    it('replaces the approach and appends the airport that FPL 0 lacks on APPROVE? (characterization, #274)', async () => {
+    // After ENT the old approach is gone and the airport is added behind the new approach, as 6-4 step 7 and 6-5 step 8
+    // describe for a load without a replace, and as the AVsoftech KLN 90B trainer did on a replace (2026-11-29). The
+    // KLN 89 never adds the airport; the maintainer ruled that the 90B follows its own guide here (#536)
+    it('replaces the approach and appends the airport that FPL 0 lacks on APPROVE? (6-4, #274, #536)', async () => {
         const unit = await loadApproachOfAirportNotInFpl0();
         await unit.panel.ent(); // APPROVE?
         await vi.advanceTimersByTimeAsync(1000);
