@@ -10,7 +10,7 @@ import {savedFlightplan, savedUserWaypoints, storedSetting} from '../../../harne
 import {airport, intersection, vor} from '../../../harness/navdata/builders';
 import {approach, Leg, sid, withProcedures} from '../../../harness/navdata/procedures';
 import {approachWorld, standardRoute} from '../../../harness/fixtures';
-import {pointBefore, pointFrom} from '../../../harness/flight/geo';
+import {courseDeg, pointBefore, pointFrom} from '../../../harness/flight/geo';
 import {blinkCycle} from '../../../harness/render/blink';
 
 /** Seven waypoints north-east of KAAA. Idents sort before the default navdata (ZZXA, ZZV, ZZN, ZZXIN) */
@@ -1385,5 +1385,45 @@ describe('USE? without a Direct To (checked in the KLN 89 trainer, 2026-11-29, #
 
         expect(activeIdent(unit)).toBe('ABC');
         expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(1);
+    });
+});
+
+// The KLN 89 trainer, 2026-11-29 (one run, seen while setting up the #538 check): appending a waypoint to the end of
+// FPL 0 re-oriented the active leg onto the new last leg, which was nearer the aircraft than the active one. An edit
+// further down the plan with the aircraft on the active leg changed nothing (2026-10-27, a7). The aircraft is 3 NM off
+// KAAA - ABC, 20 NM before ABC, so ABC is active; the appended XAPAA makes a leg KBBB - XAPAA through the aircraft, or one
+// far from it. The unit keeps the active leg in both cases (#551; the single trainer run needs a check of its own)
+describe('appending a waypoint to the end of FPL 0', () => {
+    const {kaaa, abc, kbbb} = standardRoute();
+    const onLeg = pointBefore(kaaa, abc, 20);
+    const position = pointFrom(onLeg, courseDeg(kaaa, abc) + 90, 3);
+
+    async function appendAfterKbbb(xapaa: Facility) {
+        const unit = await bootUnit({
+            facilities: [kaaa, abc, kbbb, xapaa], position, storage: savedFlightplan(0, [kaaa, abc, kbbb]),
+        });
+        await settle(unit);
+        expect(activeIdent(unit)).toBe('ABC'); // Precondition
+        await moveAircraft(unit, position, {groundspeedKt: 0});
+        await unit.panel.appendToFpl0(['XAPAA']);
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(fplIdents(unit, 0)).toEqual(['KAAA', 'ABC', 'KBBB', 'XAPAA']); // Precondition
+        return unit;
+    }
+
+    it('keeps the active leg when the new last leg is farther from the aircraft (2026-10-27, a7)', async () => {
+        const far = pointFrom(kbbb, 45, 30);
+        const unit = await appendAfterKbbb(intersection('XAPAA', far.lat, far.lon));
+
+        expect(activeIdent(unit)).toBe('ABC');
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(1);
+    });
+
+    it.fails('activates the new last leg when it is nearer the aircraft than the active leg (#551)', async () => {
+        const beyond = pointFrom(position, courseDeg(kbbb, position), 30);
+        const unit = await appendAfterKbbb(intersection('XAPAA', beyond.lat, beyond.lon));
+
+        expect(activeIdent(unit)).toBe('XAPAA');
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(3);
     });
 });
