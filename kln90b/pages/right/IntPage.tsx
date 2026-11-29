@@ -209,11 +209,14 @@ export class IntPage extends WaypointPage<IntersectionFacility | RunwayFacility>
 
             const isUserWpt = isUserWaypoint(facility);
 
-            this.children.get("ref").isReadonly = false;
-            this.children.get("refBearing").isReadonly = !isUserWpt;
-            this.children.get("refDist").isReadonly = !isUserWpt;
-            this.children.get("lat").isReadonly = !isUserWpt;
-            this.children.get("lon").isReadonly = !isUserWpt;
+            //4-10, the KLN 89 trainer, 2026-11-29 (#546): no field takes the cursor on ACT
+            const isAct = this.isActPage();
+
+            this.children.get("ref").isReadonly = isAct;
+            this.children.get("refBearing").isReadonly = isAct || !isUserWpt;
+            this.children.get("refDist").isReadonly = isAct || !isUserWpt;
+            this.children.get("lat").isReadonly = isAct || !isUserWpt;
+            this.children.get("lon").isReadonly = isAct || !isUserWpt;
         }
     }
 

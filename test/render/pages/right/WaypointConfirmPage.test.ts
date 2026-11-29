@@ -4,15 +4,20 @@ import {insertLeg} from '../../../harness/flightplan';
 import {airport, intersection, ndb, vor} from '../../../harness/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {savedUserWaypoints} from '../../../harness/storage';
+import {MainPage} from '../../../../kln90b/pages/MainPage';
+import {WaypointConfirmPage} from '../../../../kln90b/pages/right/WaypointConfirmPage';
 
 describe('waypoint confirmation page', () => {
     // 3-14: the confirmation page shows the waypoint as the waypoint page does (the ACT page is the one with a position
-    // in the flight plan in front of the ident)
-    it('opened from the ACT page has the layout of the waypoint page (8045b29)', async () => {
+    // in the flight plan in front of the ident). Since #546 no field of an ACT page takes the cursor, so no editor opens
+    // the confirmation from there; the call is made directly with the position in the plan that the ACT page's props
+    // carry, which the page must not take as an ACT page
+    it('opened with the props of the ACT page has the layout of the waypoint page (8045b29)', async () => {
         const kaaa = airport('KAAA', 47.0, 7.9);
         const inta = intersection('INTA', 47.1, 8.0);
+        const xyz = vor('XYZ', 48.5, 8.0);
         const unit = await bootUnit({
-            facilities: [kaaa, inta, vor('ABC', 47.2, 8.0), vor('XYZ', 48.5, 8.0)],
+            facilities: [kaaa, inta, vor('ABC', 47.2, 8.0), xyz],
             position: {lat: 47.0, lon: 8.0},
         });
 
@@ -31,10 +36,10 @@ describe('waypoint confirmation page', () => {
         await vi.advanceTimersByTimeAsync(3000);
         // Only the start of the row; the column of the type letter is held by the test below (#290)
         expect(Screen.read().rows('R')[0].slice(0, 8)).toBe('› 2 INTA');
-        await unit.panel.cursor('R');
-        await vi.advanceTimersByTimeAsync(9000);
-        await unit.panel.enterIdent('R', 'XYZ');
-        await unit.panel.ent();
+
+        const mainPage = unit.props.pageManager.getCurrentPage() as MainPage;
+        WaypointConfirmPage.showWaypointconfirmation({...unit.props, facility: xyz, idx: 2, callingEditor: null} as any, mainPage.getRightPage());
+        await vi.advanceTimersByTimeAsync(1000);
 
         // The confirmation page is the VOR page of XYZ, without the position in the flight plan of the ACT page
         expect(Screen.read().rows('R')[0]).toBe(plainRow0);

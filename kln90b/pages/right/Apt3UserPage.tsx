@@ -76,8 +76,10 @@ export class Apt3UserPage extends WaypointPage<AirportFacility> {
     public setVisible(visible: boolean) {
         this.isVisible = visible;
 
-        this.children.get("length").isReadonly = !visible;
-        this.children.get("surface").isReadonly = !visible;
+        //4-10, the KLN 89 trainer, 2026-11-29 (#546): no field takes the cursor on ACT
+        const readonly = !visible || this.isActPage();
+        this.children.get("length").isReadonly = readonly;
+        this.children.get("surface").isReadonly = readonly;
     }
 
     protected redraw() {

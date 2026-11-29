@@ -97,7 +97,7 @@ export class Apt1Page extends WaypointPage<AirportFacility> {
             name1: new TextDisplay(this.multiline(name)[0]),
             name2: new TextDisplay(this.multiline(name)[1]),
             type: new TextDisplay(""),
-            coordOrNearestView: new AirportCoordOrNearestView(this.props.bus, this.facility, this.props.magvar, this.setLatitude.bind(this), this.setLongitude.bind(this), this.props.nearestUtils),
+            coordOrNearestView: new AirportCoordOrNearestView(this.props.bus, this.facility, this.props.magvar, this.setLatitude.bind(this), this.setLongitude.bind(this), this.props.nearestUtils, () => this.isActPage()),
             createWpt: new CreateWaypointMessage(() => Apt1Page.createAtUserPosition(props), () => Apt1Page.createAtPresentPosition(props)),
         });
 

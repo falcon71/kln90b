@@ -250,11 +250,14 @@ export class SupPage extends WaypointPage<UserFacility> {
             //found by no ident lookup, so this page never holds it and no edit can take it off the arc
             const editable = isUserWaypoint(facility);
 
-            this.children.get("ref").isReadonly = false;
-            this.children.get("refBearing").isReadonly = !editable;
-            this.children.get("refDist").isReadonly = !editable;
-            this.children.get("lat").isReadonly = !editable;
-            this.children.get("lon").isReadonly = !editable;
+            //4-10, the KLN 89 trainer, 2026-11-29 (#546): no field takes the cursor on ACT
+            const isAct = this.isActPage();
+
+            this.children.get("ref").isReadonly = isAct;
+            this.children.get("refBearing").isReadonly = isAct || !editable;
+            this.children.get("refDist").isReadonly = isAct || !editable;
+            this.children.get("lat").isReadonly = isAct || !editable;
+            this.children.get("lon").isReadonly = isAct || !editable;
         }
     }
 

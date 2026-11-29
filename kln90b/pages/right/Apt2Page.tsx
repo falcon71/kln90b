@@ -390,7 +390,8 @@ export class Apt2UserPage extends WaypointPage<AirportFacility> {
             this.children.get("elevation").isReadonly = true;
         } else {
             this.mainRef.instance.classList.remove("d-none");
-            this.children.get("elevation").isReadonly = false;
+            //4-10, the KLN 89 trainer, 2026-11-29 (#546): no field takes the cursor on ACT
+            this.children.get("elevation").isReadonly = this.isActPage();
             this.children.get("elevation").setValue(this.formatElevation(facility));
         }
     }
