@@ -74,7 +74,7 @@ export class Vnav implements CalcTickable {
      * The programmed angle, else the computed one; null for a computed angle while the distance is unknown (#514)
      */
     public getAngle(): Degrees | null {
-        const altFrom = this.sensors.in.airdata.getIndicatedAlt() ?? this.navState.nav4FromAlt;
+        const altFrom = this.fromAltitude();
 
         if (this.navState.nav4VnavAngle === null) {
             const vnavWpt = this.getVnavWaypoint();
@@ -111,10 +111,16 @@ export class Vnav implements CalcTickable {
 
     /**
      * 5-8 step 5: an angle entered on ANGLE starts VNAV again at that angle, also when the cursor had already started
-     * it at the displayed angle (#418)
+     * it at the displayed angle (#418).
+     * 5-7: VNAV programs an ascent or a descent. The pilot enters only the digits; the sign follows from the altitude
+     * difference: - when SEL is below IND (or FR), + when above (AVsoftech KLN 90B trainer, unreliable, the maintainer
+     * 2026-11-29, #515). Equal altitudes give +, our choice to match the trainer's +0.0. The sign is set here only: a
+     * programmed angle keeps it when the aircraft later crosses SEL (same trainer check).
+     * @param size the entered angle; its sign is ignored
      */
-    public setAngle(angle: Degrees): void {
-        this.navState.nav4VnavAngle = angle;
+    public setAngle(size: Degrees): void {
+        const magnitude = Math.abs(size);
+        this.navState.nav4VnavAngle = this.navState.nav4SelectedAltitude < this.fromAltitude() ? -magnitude : magnitude;
         this.state = VnavState.Inactive;
         this.armVnav();
     }
@@ -176,11 +182,19 @@ export class Vnav implements CalcTickable {
     }
 
     /**
+     * 5-7 NOTE: the indicated altitude, or the FR altitude entered on NAV 4 without an altitude input
+     * @private
+     */
+    private fromAltitude(): Feet {
+        return this.sensors.in.airdata.getIndicatedAlt() ?? this.navState.nav4FromAlt;
+    }
+
+    /**
      * Returns the distance, the descent needs with the required angle
      * @private
      */
     private calcDistWithAngle() {
-        const altFrom = this.sensors.in.airdata.getIndicatedAlt() ?? this.navState.nav4FromAlt;
+        const altFrom = this.fromAltitude();
         const distHeight: NauticalMiles = UnitType.FOOT.convertTo(this.navState.nav4SelectedAltitude - altFrom, UnitType.NMILE);
         return 1 / ((Math.tan(this.navState.nav4VnavAngle! * Avionics.Utils.DEG2RAD) / distHeight));
     }

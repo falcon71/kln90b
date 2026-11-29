@@ -74,6 +74,72 @@ describe('NAV 4 VNAV', () => {
         expect(Screen.read().rows('L')[0]).toBe('VNV INACTV ');
     });
 
+    // 5-7: VNAV programs an ascent too. The AVsoftech KLN 90B trainer (unreliable, the maintainer, 2026-11-29) shows a
+    // climb angle with +. SEL 9000 from 7500 over 62.8 NM: atan(1500 / (62.8 * 6076.12)) = +0.23 deg (#515)
+    it('shows a climb angle with a plus sign (trainer 2026-11-29, #515)', async () => {
+        const unit = await bootAt(64.8);
+        unit.props.memory.navPage.nav4SelectedAltitude = 9000;
+
+        expect((await unit.panel.show('L', 'NAV 4'))[5]).toBe('ANGLE:+0.2°');
+    });
+
+    // Same trainer check: an angle that rounds to 0.0 always shows +0.0. SEL 7400 from 7500 over 62.8 NM:
+    // atan(-100 / (62.8 * 6076.12)) = -0.015 deg (#515)
+    it('shows an angle that rounds to 0.0 as +0.0 (trainer 2026-11-29, #515)', async () => {
+        const unit = await bootAt(64.8);
+        unit.props.memory.navPage.nav4SelectedAltitude = 7400;
+
+        expect((await unit.panel.show('L', 'NAV 4'))[5]).toBe('ANGLE:+0.0°');
+    });
+
+    // The issue: bootAt(6) dashes a 12.98 deg descent. One inner step on the units digit types 1.0, which is a descent
+    // because SEL is below IND; it starts at once: 1900 + tan(1 deg) * 4 NM = 2324 ft, shown in hundreds (#515)
+    it('types a descent over a dashed angle as negative (#515)', async () => {
+        const unit = await bootAt(6);
+        await unit.panel.show('L', 'NAV 4');
+        await cursorToAngle(unit);
+
+        await unit.panel.inner('L', 1);
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(unit.props.memory.navPage.nav4VnavAngle).toBe(-1.0);
+        expect(Screen.read().rows('L')[5]).toBe('ANGLE:-1.0°');
+        expect(Screen.read().rows('L')[0]).toBe('VNV 2300ft ');
+    });
+
+    // 5-7: the climb twin. SEL 15000 from 7500 over 4 NM is a 17 deg climb, dashed. 3.0 typed is a climb that starts at
+    // once: 15000 - tan(3 deg) * 4 NM = 13726 ft, shown in hundreds (#515)
+    it('types a climb over a dashed angle as positive (5-7, #515)', async () => {
+        const unit = await bootAt(6);
+        unit.props.memory.navPage.nav4SelectedAltitude = 15000;
+        expect((await unit.panel.show('L', 'NAV 4'))[5]).toBe('ANGLE: -.-°');
+        await cursorToAngle(unit);
+
+        await unit.panel.inner('L', 3);
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(unit.props.memory.navPage.nav4VnavAngle).toBe(3.0);
+        expect(Screen.read().rows('L')[5]).toBe('ANGLE:+3.0°');
+        expect(Screen.read().rows('L')[0]).toBe('VNV13700ft ');
+    });
+
+    // +0.0 hides -0.015 deg: the typed 2.0 is signed from the altitudes, not from the hidden minus, and not taken as +
+    // from the shown +0.0 either: a descent of 100 ft that starts 62.8 - 0.47 NM ahead (#515)
+    it('types a descent over an angle that shows +0.0 as negative (#515)', async () => {
+        const unit = await bootAt(64.8);
+        unit.props.memory.navPage.nav4SelectedAltitude = 7400;
+        await unit.panel.show('L', 'NAV 4');
+        await cursorToAngle(unit);
+        expect(Screen.read().rows('L')[0]).toBe('VNV INACTV ');
+
+        await unit.panel.inner('L', 2);
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(unit.props.memory.navPage.nav4VnavAngle).toBe(-2.0);
+        expect(Screen.read().rows('L')[5]).toBe('ANGLE:-2.0°');
+        expect(Screen.read().rows('L')[0]).toBe('VNV ARMED  ');
+    });
+
     // 5-8 (figure 5-26): bringing the cursor over ANGLE starts VNAV at the displayed angle; the top line shows the
     // advisory altitude, which at the start is the present altitude
     it('starts VNAV at the displayed angle when the cursor is over ANGLE (5-8)', async () => {

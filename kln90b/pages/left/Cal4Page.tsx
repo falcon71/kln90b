@@ -4,14 +4,14 @@ import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {Knots} from "../../data/Units";
 import {SpeedFieldset} from "../../controls/selects/SpeedFieldset";
-import {VnavAngleFieldset} from "../../controls/selects/VnavFieldsets";
+import {Cal4AngleFieldset} from "../../controls/selects/VnavFieldsets";
 import {FpmFieldset} from "../../controls/selects/FpmFieldset";
 
 
 type Cal4PageTypes = {
     gs: SpeedFieldset,
     fpm: FpmFieldset,
-    angle: VnavAngleFieldset,
+    angle: Cal4AngleFieldset,
 }
 
 /**
@@ -30,7 +30,7 @@ export class Cal4Page extends SixLineHalfPage {
         this.children = new UIElementChildren<Cal4PageTypes>({
             gs: new SpeedFieldset(this.props.userSettings.getSetting('cal4GS').get(), this.setGS.bind(this)),
             fpm: new FpmFieldset(this.props.userSettings.getSetting('cal4Fpm').get(), this.setFpm.bind(this)),
-            angle: new VnavAngleFieldset(this.props.userSettings.getSetting('cal4Angle').get(), this.setAngle.bind(this)),
+            angle: new Cal4AngleFieldset(this.props.userSettings.getSetting('cal4Angle').get(), this.setAngle.bind(this)),
         });
 
         this.cursorController = new CursorController(this.children);
