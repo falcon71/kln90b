@@ -134,11 +134,11 @@ describe('FrontPanel.confirmSet1AndReselect (harness)', () => {
 
         await unit.panel.confirmSet1AndReselect();
 
-        // SET 1 is built anew by leaving it and coming back, which is what makes it read the GPS again
+        // SET 1 is built anew by leaving it and coming back, which is what makes it read its values again
         expect(select.mock.calls).toEqual([['L', 'SET 2'], ['L', 'SET 1']]);
         select.mockRestore();
         expect(unit.errors).toEqual([]);
-        expect(unit.props.sensors.in.gps.trackTrue).toBe(135);
+        expect(unit.props.memory.set1Page.headingMag).toBe(135);
         expect(Screen.read().status().left).toBe('SET 1');
         expect(Screen.read().rows('L')[4].slice(7)).toBe('135°');
     });

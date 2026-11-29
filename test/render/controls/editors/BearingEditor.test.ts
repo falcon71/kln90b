@@ -37,7 +37,7 @@ describe('BearingEditor on SET 1 (3-19)', () => {
         await unit.panel.confirmSet1AndReselect();
 
         expect(unit.errors).toEqual([]);
-        expect(unit.props.sensors.in.gps.trackTrue).toBe(135);
+        expect(unit.props.memory.set1Page.headingMag).toBe(135);
         expect(Screen.read().rows('L')[4].slice(7)).toBe('135°');
     });
 });
@@ -77,7 +77,7 @@ describe('BearingEditor on SET 1 (characterization)', () => {
         await unit.panel.confirmSet1AndReselect();
 
         expect(messages).toEqual([]);
-        expect(unit.props.sensors.in.gps.trackTrue).toBe(359);
+        expect(unit.props.memory.set1Page.headingMag).toBe(359);
     });
 
     // The hundreds cell offers 0 to 3 and wraps: three clicks after the opening 0 give 3, one more gives 0

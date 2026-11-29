@@ -28,7 +28,7 @@ async function select120(unit: HeadlessUnit): Promise<void> {
 }
 
 describe('SpeedEditor on SET 1 (3-18, 3-19)', () => {
-    // 3-19 (and 5-46): a ground speed may be entered on SET 1 (it moves the unit in the take-home mode). 120 kt with
+    // 3-19 (and 5-46): a ground speed may be entered on SET 1; it stays on the page and does not reach the GPS (#521). 120 kt with
     // the knobs, CONFIRM?, and the next SET 1 page shows it
     it('takes a ground speed selected with the knobs (3-19)', async () => {
         const unit = await onGroundspeed();
@@ -36,7 +36,7 @@ describe('SpeedEditor on SET 1 (3-18, 3-19)', () => {
         await unit.panel.confirmSet1AndReselect();
 
         expect(unit.errors).toEqual([]);
-        expect(unit.props.sensors.in.gps.groundspeed).toBe(120);
+        expect(unit.props.memory.set1Page.groundspeed).toBe(120);
         expect(Screen.read().rows('L')[4].slice(0, 6)).toBe('120 KT');
     });
 
@@ -67,7 +67,7 @@ describe('SpeedEditor on SET 1 (3-18, 3-19)', () => {
         await unit.panel.ent();
         await unit.panel.confirmSet1AndReselect();
 
-        expect(unit.props.sensors.in.gps.groundspeed).toBe(5);
+        expect(unit.props.memory.set1Page.groundspeed).toBe(5);
     });
 });
 

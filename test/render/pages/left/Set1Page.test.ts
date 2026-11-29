@@ -21,8 +21,7 @@ async function onSet1(): Promise<HeadlessUnit> {
 
 describe('SET 1 page (characterization)', () => {
     // Row 4 (ground speed and track) is left out: the ground speed format has its own tests (#245, below and in
-    // SpeedEditor.test.ts). The CONFIRM? row shows with the cursor off, which is the code's choice (a comment in
-    // Set1Page.tsx cites a video of a real unit)
+    // SpeedEditor.test.ts). With a fix and no changed value the CONFIRM? row is blank (#521, video 8esFTk7Noj8)
     it('shows the present position with the cursor off', async () => {
         const unit = await onSet1();
 
@@ -34,7 +33,7 @@ describe('SET 1 page (characterization)', () => {
             "WPT:       ",
             "N 47°30.00'",
             "E 11°15.00'",
-            "CONFIRM?   ",
+            "           ",
           ]
         `);
         expect(Screen.read().maskRows('L')).toMatchInlineSnapshot(`
@@ -111,17 +110,6 @@ describe('SET 1 editors (characterization)', () => {
 
         expect(unit.errors).toEqual([]);
         expect(Screen.read().rows('L')[3]).toBe("E 12°00.00'");
-    });
-
-    // The track field shows the magnetic track. The world's variation is 10 E (east positive, as in KLNMagvar.test.ts),
-    // so a true track of 090 is a magnetic track of 080, flown at 120 kt.
-    it('shows the track of a moving aircraft as a magnetic track', async () => {
-        const unit = await bootUnit({position: POSITION, magvar: 10});
-        await settle(unit);
-        await moveAircraft(unit, POSITION, {groundspeedKt: 120, trackTrue: 90});
-        await unit.panel.selectPage('L', 'SET 1');
-
-        expect(Screen.read().rows('L')[4]).toBe('120 KT 080°');
     });
 
     // A track entered with the knobs and confirmed is the track of the next SET 1 page. The world has no magnetic
@@ -238,6 +226,26 @@ describe('SET 1 CONFIRM? before the first fix (characterization)', () => {
         expect(unit.props.sensors.in.gps.isValid()).toBe(false); //Precondition: no fix has replaced it yet
         expect(unit.props.sensors.in.gps.coords.lat).toBeCloseTo(46, 9);
         expect(unit.props.sensors.in.gps.coords.lon).toBeCloseTo(POSITION.lon, 9);
+    });
+
+    // #521: GS and heading are page values; CONFIRM? hands only the position to the GPS (design 2026-11-29)
+    it('leaves the GPS ground speed and track alone at CONFIRM? (#521)', async () => {
+        const unit = await coldOnSet1();
+        const gps = unit.props.sensors.in.gps;
+        const before = {groundspeed: gps.groundspeed, trackTrue: gps.trackTrue};
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', '0'); // the ground speed
+        await unit.panel.type('L', '095');
+        await unit.panel.ent();
+        await enterHeading270(unit, '000');
+        await unit.panel.cursorTo('L', 'CONFIRM?');
+        await unit.panel.ent();
+
+        expect(unit.errors).toEqual([]);
+        expect(Screen.read().status().left).toBe('SET 1');
+        expect(gps.isValid()).toBe(false); // Precondition: no fix has written its own values
+        expect({groundspeed: gps.groundspeed, trackTrue: gps.trackTrue}).toEqual(before);
+        expect(before.groundspeed).not.toBe(95);
     });
 
     // KAAB lies at the aircraft's own position, so a confirmed KAAB leaves the first fix in agreement with it. A latitude
@@ -371,7 +379,10 @@ describe('SET 1 CLR while the waypoint awaits approval (characterization)', () =
 });
 
 describe('SET 1 heading with a magnetic variation', () => {
-    /** A world of 10° E; the aircraft moved on the true track 090 and parked, so SET 1 offers the magnetic 080 */
+    /**
+     * A world of 10° E; the aircraft moved on the true track 090 and parked. SET 1 offers the heading set at the power-on,
+     * 0° true, which is the magnetic 350 (#521)
+     */
     async function onSet1Moved(): Promise<HeadlessUnit> {
         const unit = await bootUnit({position: POSITION, magvar: 10});
         await settle(unit);
@@ -380,17 +391,20 @@ describe('SET 1 heading with a magnetic variation', () => {
         return unit;
     }
 
-    // 3-19: the heading field offers a heading, which the pilot may replace (5-46: the take-home mode flies it), and
-    // checked in the KLN 89 trainer, 2026-10-08: the confirmed heading comes back unchanged. Set1Page shows the GPS
-    // track converted to magnetic; until #309 it handed the shown number back to the GPS as a true track at CONFIRM?
-    // (Set1Page.confirmPosition), so CONFIRM? alone turned the track by the variation: 080 became 070
+    // 3-19: the heading field offers a heading, which the pilot may replace, and checked in the KLN 89 trainer,
+    // 2026-10-08: the confirmed heading comes back unchanged. Until #309 the page handed the shown magnetic number back as
+    // a true track at CONFIRM?, so CONFIRM? alone turned it by the variation. With a fix CONFIRM? shows only after a
+    // change (#521), so the offered number is entered again
     it('keeps the offered heading over CONFIRM? (3-19, checked in the KLN 89 trainer, 2026-10-08, #309)',
         async () => {
             const unit = await onSet1Moved();
             await unit.panel.cursor('L');
+            await unit.panel.cursorTo('L', '350'); // the heading
+            await unit.panel.type('L', '350');
+            await unit.panel.ent();
             await unit.panel.confirmSet1AndReselect();
 
-            expect(Screen.read().rows('L')[4].slice(7)).toBe('080°');
+            expect(Screen.read().rows('L')[4].slice(7)).toBe('350°');
         });
 
     // The same for an entered heading (checked in the KLN 89 trainer, 2026-10-08: the 270 entered there came back as
@@ -399,7 +413,7 @@ describe('SET 1 heading with a magnetic variation', () => {
         async () => {
             const unit = await onSet1Moved();
             await unit.panel.cursor('L');
-            await unit.panel.cursorTo('L', '080'); // the heading
+            await unit.panel.cursorTo('L', '350'); // the heading
             await unit.panel.type('L', '270');
             await unit.panel.ent();
             await unit.panel.confirmSet1AndReselect();
@@ -407,16 +421,248 @@ describe('SET 1 heading with a magnetic variation', () => {
             expect(Screen.read().rows('L')[4].slice(7)).toBe('270°');
         });
 
-    // Sibling of the #309 tests: SET 1 offers the magnetic 080 before the cursor goes on, and CONFIRM? turns the cursor off
-    // and SET 1 comes back with a heading row
+    // Sibling of the #309 tests: CONFIRM? turns the cursor off and SET 1 comes back with a heading row
     it('comes back with the cursor off after CONFIRM? (characterization)', async () => {
         const unit = await onSet1Moved();
-        expect(Screen.read().rows('L')[4].slice(7)).toBe('080°');
         await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', '350');
+        await unit.panel.type('L', '350');
+        await unit.panel.ent();
         await unit.panel.confirmSet1AndReselect();
 
         expect(unit.errors).toEqual([]);
         expect(Screen.read().status().left).toBe('SET 1');
         expect(Screen.read().rows('L')[4]).toMatch(/^.{3} KT \d{3}°$/);
+    });
+});
+
+/** Enters the heading 270 with the knobs, with the cursor on the heading field showing `from` */
+async function enterHeading270(unit: HeadlessUnit, from: string): Promise<void> {
+    await unit.panel.cursorTo('L', from);
+    await unit.panel.type('L', '270');
+    await unit.panel.ent();
+}
+
+// The KLN 89 trainer (2026-11-29): GS and heading are values the pilot sets, nothing drives them, and after a power cycle
+// they read 0 KT and 0° true shown as magnetic. The video of a real unit (https://www.youtube.com/watch?v=8esFTk7Noj8)
+// keeps them when the fix arrives. Both trainers run in take-home mode, whose steering of the heading is not simulated
+describe('SET 1 ground speed and heading (#521)', () => {
+    async function movedIn10E(): Promise<HeadlessUnit> {
+        const unit = await bootUnit({position: POSITION, magvar: 10});
+        await settle(unit);
+        await moveAircraft(unit, POSITION, {groundspeedKt: 120, trackTrue: 90});
+        return unit;
+    }
+
+    it('offers 0 KT and the heading 0° true as magnetic after a power-on (checked in the KLN 89 trainer, 2026-11-29, #521)', async () => {
+        const unit = await movedIn10E();
+        await unit.panel.selectPage('L', 'SET 1');
+
+        expect(unit.errors).toEqual([]);
+        expect(Screen.read().rows('L')[4]).toBe('  0 KT 350°');
+    });
+
+    it('keeps the power-on heading when the variation changes (#521)', async () => {
+        const unit = await movedIn10E();
+        unit.env.magvar = () => 20;
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(unit.props.magvar.trueToMag(0)).toBe(340); // Precondition: the unit uses the new variation
+        await unit.panel.selectPage('L', 'SET 1');
+
+        expect(Screen.read().rows('L')[4]).toBe('  0 KT 350°');
+    });
+
+    // 5-44: north of N 74 the database variation is not valid and the pilot's entered variation (SET 2) is used. The model
+    // gives 30° E here, the pilot entered 15° E: the power-on heading is 0° true at 15° E. A power-off of up to 5 minutes
+    // keeps the entered variation (6-5, RESET_TIME), a longer one resets it to 0
+    describe('outside the variation coverage (5-44, #521)', () => {
+        async function northOf74WithEnteredVariation(): Promise<HeadlessUnit> {
+            const unit = await bootUnit({position: {lat: 75, lon: POSITION.lon}, magvar: 30});
+            await settle(unit);
+            unit.props.memory.navPage.userMagvar = 15; // as SET 2 stores an entered variation (Set2Page)
+            return unit;
+        }
+
+        it('takes the entered variation after a short power-off (5-44, 6-5, #521)', async () => {
+            const unit = await northOf74WithEnteredVariation();
+            await unit.panel.powerCycle({offSeconds: 60});
+            await unit.panel.approveSelfTest();
+            await unit.panel.selectPage('L', 'SET 1');
+
+            expect(unit.errors).toEqual([]);
+            expect(Screen.read().rows('L')[4]).toBe('  0 KT 345°');
+        });
+
+        it('takes the reset variation 0 after a long power-off (5-44, 6-5, #521)', async () => {
+            const unit = await northOf74WithEnteredVariation();
+            await unit.panel.powerCycle({offSeconds: 400});
+            await unit.panel.approveSelfTest();
+            await unit.panel.selectPage('L', 'SET 1');
+
+            expect(unit.errors).toEqual([]);
+            expect(Screen.read().rows('L')[4]).toBe('  0 KT 000°');
+        });
+    });
+
+    it('keeps a confirmed ground speed and heading over a page change and forgets them at a power cycle (#521)', async () => {
+        const unit = await onSet1();
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', '0'); // the ground speed
+        await unit.panel.type('L', '095');
+        await unit.panel.ent();
+        await enterHeading270(unit, '000');
+        await unit.panel.confirmSet1AndReselect();
+        expect(Screen.read().rows('L')[4]).toBe(' 95 KT 270°');
+
+        await unit.panel.powerCycle({offSeconds: 1});
+        await unit.panel.approveSelfTest();
+        await unit.panel.selectPage('L', 'SET 1');
+
+        expect(unit.errors).toEqual([]);
+        expect(Screen.read().rows('L')[4]).toBe('  0 KT 000°');
+    });
+});
+
+/** A unit powered on cold and dark, on SET 1 before its first fix (as coldOnSet1, without the waypoints) */
+async function coldUnitOnSet1(): Promise<HeadlessUnit> {
+    const unit = await bootToSelfTest({
+        position: POSITION,
+        storage: {
+            fastGpsAcquisition: false, lastLatitude: POSITION.lat, lastLongitude: POSITION.lon,
+            lastAlmanacDownload: DEFAULT_START.getTime() - 24 * 60 * 60 * 1000,
+        },
+    });
+    await unit.panel.approveSelfTest();
+    await unit.panel.selectPage('L', 'SET 1');
+    expect(unit.props.sensors.in.gps.isValid()).toBe(false); // Precondition
+    return unit;
+}
+
+// #521: the KLN 89 trainer (2026-11-29) keeps the coordinates on the unit's position, also with the cursor on, until the
+// pilot enters an editor or changes a value; a changed value holds them until CONFIRM?, and a page change discards it.
+// The video of a real unit (https://www.youtube.com/watch?v=8esFTk7Noj8) shows the coordinates change to the fix's
+// position, and CONFIRM? only before the fix or after a change
+describe('SET 1 follows the position (#521)', () => {
+    async function moveTo(unit: HeadlessUnit, lat: number): Promise<void> {
+        await moveAircraft(unit, {lat, lon: POSITION.lon}, {groundspeedKt: 0});
+        await vi.advanceTimersByTimeAsync(1000);
+    }
+
+    it('follows the aircraft with the cursor off (#521)', async () => {
+        const unit = await onSet1();
+        await moveTo(unit, 47.6);
+
+        expect(unit.errors).toEqual([]);
+        expect(Screen.read().rows('L')[2]).toBe("N 47°36.00'");
+    });
+
+    it('follows the aircraft with the cursor on but no editor entered (checked in the KLN 89 trainer, 2026-11-29, #521)', async () => {
+        const unit = await onSet1();
+        await unit.panel.cursor('L');
+        await moveTo(unit, 47.6);
+
+        expect(Screen.read().rows('L')[2]).toBe("N 47°36.00'");
+    });
+
+    it('holds the position while an editor is entered (checked in the KLN 89 trainer, 2026-11-29, #521)', async () => {
+        const unit = await onSet1();
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', '0'); // the ground speed
+        await unit.panel.inner('L', 1); // enters the editor
+        await moveTo(unit, 47.6);
+
+        expect(Screen.read().rows('L')[2]).toBe("N 47°30.00'");
+    });
+
+    it('follows again after CLR out of an editor without a change (#521)', async () => {
+        const unit = await onSet1();
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', '0');
+        await unit.panel.inner('L', 1);
+        await moveTo(unit, 47.6);
+        await unit.panel.clr();
+        await moveTo(unit, 47.7);
+
+        expect(unit.errors).toEqual([]);
+        expect(Screen.read().rows('L')[2]).toBe("N 47°42.00'");
+    });
+
+    it('holds the position under a waypoint that awaits approval (#521)', async () => {
+        const unit = await onSet1();
+        await unit.panel.cursor('L');
+        await unit.panel.enterIdent('L', 'KAAA');
+        await unit.panel.ent();
+        expect(Screen.read().status().right).toBe('APT 1'); // Precondition: the approval is pending
+        await moveTo(unit, 47.6);
+
+        expect(Screen.read().rows('L')[2]).toBe("N 47°30.00'");
+    });
+
+    it('holds a changed position with the cursor off until CONFIRM?, and a page change discards it (checked in the KLN 89 trainer, 2026-11-29, #521)', async () => {
+        const unit = await onSet1();
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 1); // the latitude
+        await enterLatitude46N(unit);
+        await unit.panel.cursor('L'); // off
+        await moveTo(unit, 47.6);
+        expect(Screen.read().rows('L')[2]).toBe("N 46°00.00'");
+
+        await unit.panel.selectPage('L', 'SET 2');
+        await unit.panel.selectPage('L', 'SET 1');
+
+        expect(unit.errors).toEqual([]);
+        expect(Screen.read().rows('L')[2]).toBe("N 47°36.00'");
+    });
+
+    it('follows again after CONFIRM? of a changed ground speed, and the GPS keeps its own (#521)', async () => {
+        const unit = await onSet1();
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', '0');
+        await unit.panel.type('L', '005');
+        await unit.panel.ent();
+        await unit.panel.cursorTo('L', 'CONFIRM?');
+        await unit.panel.ent();
+        await moveTo(unit, 47.6);
+
+        expect(unit.errors).toEqual([]);
+        expect(Screen.read().rows('L')[2]).toBe("N 47°36.00'");
+        expect(unit.props.sensors.in.gps.groundspeed).not.toBe(5);
+    });
+
+    it('hides CONFIRM? with a fix until a value changes (video 8esFTk7Noj8, #521)', async () => {
+        const unit = await onSet1();
+        expect(Screen.read().rows('L')[5]).toBe('           ');
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', '0');
+        await unit.panel.type('L', '005');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(Screen.read().rows('L')[5]).toBe('CONFIRM?   ');
+
+        await unit.panel.cursorTo('L', 'CONFIRM?');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(unit.errors).toEqual([]);
+        expect(Screen.read().rows('L')[5]).toBe('           ');
+    });
+
+    it('shows CONFIRM? without a fix (video 8esFTk7Noj8, #521)', async () => {
+        await coldUnitOnSet1();
+
+        expect(Screen.read().rows('L')[5]).toBe('CONFIRM?   ');
+    });
+
+    it('moves the cursor to the WPT field when the fix hides a focused CONFIRM? (#521)', async () => {
+        const unit = await coldUnitOnSet1();
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', 'CONFIRM?');
+        await settle(unit);
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(unit.errors).toEqual([]);
+        expect(unit.props.sensors.in.gps.isValid()).toBe(true); // Precondition: the fix arrived
+        expect(Screen.read().rows('L')[5]).toBe('           ');
+        expect(unit.panel.focused('L').row).toBe(1);
     });
 });

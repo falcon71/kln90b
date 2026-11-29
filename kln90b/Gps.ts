@@ -614,9 +614,8 @@ export class GPS {
         }
 
         if (this.takeHomeMode) {
-            const distance = this.groundspeed / 60 / 60 / 1000 * TICK_TIME_CALC;
-
-            this.coords.offset(this.trackTrue, UnitType.NMILE.convertTo(distance, UnitType.GA_RADIAN)); //In place
+            //#521: take-home mode is not supported. It does not fly the SET 1 ground speed and heading, which stay on the
+            //page, so the position stays where it was initialized
 
             this.intSaveCount += TICK_TIME_CALC;
             if (this.intSaveCount >= SAVE_INTERVALL) {
