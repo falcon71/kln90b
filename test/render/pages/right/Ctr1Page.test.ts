@@ -314,6 +314,23 @@ describe('CTR 1 page, a computation on a plan that holds its Center waypoints (5
     });
 });
 
+describe('CTR 1 page, a plan that crosses one boundary point twice (#549)', () => {
+    // 5-27: KAAA, KBBB, KAAA crosses the FW-ABQ boundary twice at the same point; the first computation makes BGD00 and
+    // BGD01 there. Computed again, each crossing must find its own waypoint. Pin: both find BGD00 (#549)
+    it.fails('lists each existing Center waypoint of an out-and-back plan once (#549)', async () => {
+        const unit = await onCtr1(w => [w.kaaa, w.kbbb, w.kaaa]);
+        await ent(unit);
+        await ent(unit);
+        expect(fplIdents(unit, 1)).toEqual(['KAAA', 'BGD00', 'KBBB', 'BGD01', 'KAAA']); // Precondition
+        await unit.panel.selectPage('L', 'FPL 2');
+        await unit.panel.selectPage('L', 'FPL 1');
+        await ent(unit);
+
+        const waypoints = unit.props.memory.ctrPage.waypoints.map(w => [w.wpt.icaoStruct.ident, w.isNew, w.airspaceFrom.facility.name, w.airspaceTo.facility.name]);
+        expect(waypoints).toEqual([['BGD00', false, 'KZFW TEST', 'KZAB TEST'], ['BGD01', false, 'KZAB TEST', 'KZFW TEST']]);
+    });
+});
+
 describe('CTR 1 page, the plan edited after the insertion (#508)', () => {
     // The trainer (the maintainer, AVsoftech KLN 90B trainer, 2026-11-29): with CTR WPT INSERTION COMPLETE shown, adding
     // or deleting a waypoint of the plan goes back to PRESS ENT TO COMPUTE; cancelling the waypoint page does not
