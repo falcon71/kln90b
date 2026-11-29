@@ -7,23 +7,29 @@ describe('CAL 1 page persistence (characterization)', () => {
     it('stores an edited barometer setting and shows it again (#31)', async () => {
         const unit = await bootUnit();
         await unit.panel.selectPage('L', 'CAL 1');
-        expect(Screen.read().rows('L')[2]).toBe('BARO:00.00"');
-        expect(unit.props.userSettings.getSetting('cal12Barometer').get()).toBe(0);
+        expect(Screen.read().rows('L')[2]).toBe('BARO:29.92"');
 
-        // Edit 29.92 on the knobs: BARO is the second field
+        // Edit 30.81 on the knobs (integer part +1, tenths -1, hundredths -1): BARO is the second field
         await unit.panel.cursor('L');
         await unit.panel.outer('L', 3);
-        await unit.panel.inner('L', -2);
+        await unit.panel.inner('L', 1);
         await unit.panel.outer('L', 1);
         await unit.panel.inner('L', -1);
         await unit.panel.outer('L', 1);
-        await unit.panel.inner('L', 2);
+        await unit.panel.inner('L', -1);
         await unit.panel.cursor('L');
 
         expect(unit.errors).toEqual([]);
+        expect(unit.props.userSettings.getSetting('cal12Barometer').get()).toBe(30.81);
+        expect(storedSetting(unit, 'cal12Barometer')).toBe(30.81);
+        expect(Screen.read().rows('L')[2]).toBe('BARO:30.81"');
+    });
+
+    it('defaults the barometer setting to 29.92 and shows 1013 MB in millibars (#527)', async () => {
+        const unit = await bootUnit({storage: {barounit: false}});
         expect(unit.props.userSettings.getSetting('cal12Barometer').get()).toBe(29.92);
-        expect(storedSetting(unit, 'cal12Barometer')).toBe(29.92);
-        expect(Screen.read().rows('L')[2]).toBe('BARO:29.92"');
+        await unit.panel.selectPage('L', 'CAL 1');
+        expect(Screen.read().rows('L')[2]).toContain('1013');
     });
 
     it('restores the stored barometer setting at boot (#31)', async () => {
