@@ -123,12 +123,23 @@ export class ModeController implements CalcTickable {
      * Direct To is dropped and the leg of the new FPL 0 nearest the aircraft becomes active, whether or not the target is
      * in the new plan; in OBS mode the active waypoint, the course and the deviation stay (checked in the KLN 89 trainer,
      * 2026-11-25, three runs, #503; 4-3 and 4-4 say nothing about it). The EFB route counts as USE? (the maintainer,
-     * 2026-11-26). Without a Direct To the new legs are left to the edit check of ActiveWaypoint (assertToMatchesFplIdx),
-     * which keeps the active leg when the numbered plan shares its leg objects with FPL 0 (#538)
+     * 2026-11-26): every rule of USE? applies to it too, and a change to them belongs here, not in one caller. With a plan
+     * leg active and no Direct To the nearest leg becomes active as well, also when the new plan has the same waypoints,
+     * copied from FPL 0 or entered by hand (checked in the KLN 89 trainer, 2026-11-29, three runs, #538). It is activated
+     * explicitly: a plan copied with LOAD FPL 0? shares its leg objects with FPL 0, and the edit check of ActiveWaypoint
+     * (assertToMatchesFplIdx) would keep the active leg. Without an active leg nothing is activated here: the first
+     * calculation tick with a valid GPS activates the nearest leg (NavCalculator), not the position stored at the
+     * power-off, as for #422 and #423 (an EFB route can arrive before the power-on or the first fix)
      */
     public onFpl0Replaced(): void {
-        if (!this.isObsModeActive() && this.navState.activeWaypoint.isDctNavigation()) {
-            this.navState.activeWaypoint.cancelDirectTo();
+        if (this.isObsModeActive()) {
+            return;
+        }
+        const activeWaypoint = this.navState.activeWaypoint;
+        if (activeWaypoint.isDctNavigation()) {
+            activeWaypoint.cancelDirectTo();
+        } else if (activeWaypoint.getActiveFplIdx() !== -1) {
+            activeWaypoint.activateFpl0();
         }
     }
 

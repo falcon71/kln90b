@@ -3,7 +3,7 @@ import {
     LegTurnDirection, Procedure, UserFacilityType, VorFacility,
 } from '@microsoft/msfs-sdk';
 import {describe, expect, it, vi} from 'vitest';
-import {bootUnit, HeadlessUnit, settle} from '../../harness/boot';
+import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
 import {standardRoute} from '../../harness/fixtures';
 import {efbRoute, EfbRouteSpec} from '../../harness/platform';
 import {airport, intersection, vor} from '../../harness/navdata/builders';
@@ -1680,5 +1680,54 @@ describe('an EFB route during a Direct To (as USE?, the maintainer, 2026-11-26, 
         expect(fplIdents(unit)).toEqual([]);
         expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(true);
         expect(activeIdent(unit)).toBe('KAAA');
+    });
+});
+
+// A synced route always behaves as USE? of a numbered plan holding it (the maintainer, 2026-11-26 and 2026-11-29; the
+// design, docs/superpowers/specs/2026-11-29-use-nearest-leg-design.md). With a plan leg active and no Direct To, USE?
+// activates the nearest leg of the new FPL 0, even with the same waypoints (the KLN 89 trainer, 2026-11-29, #538). ABC is
+// active 20 NM before it, then the aircraft is moved to 5 NM before KBBB at GS 0, where nothing is sequenced, and the
+// same route is synced again
+describe('an EFB route without a Direct To (as USE?, #538)', () => {
+    const {kaaa, abc, kbbb} = standardRoute();
+
+    it('activates the nearest leg of the synced route (#538)', async () => {
+        const unit = await bootUnit({
+            facilities: [kaaa, abc, kbbb], position: pointBefore(kaaa, abc, 20), efb: true,
+            storage: savedFlightplan(0, [kaaa, abc, kbbb]),
+        });
+        await settle(unit);
+        expect(activeIdent(unit)).toBe('ABC'); // Precondition
+        await moveAircraft(unit, pointBefore(abc, kbbb, 5), {groundspeedKt: 0});
+        expect(activeIdent(unit)).toBe('ABC'); // Precondition: not sequenced
+
+        unit.efb!.sync(efbRoute({departure: kaaa, destination: kbbb, enroute: [abc]}));
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(fplIdents(unit)).toEqual(['KAAA', 'ABC', 'KBBB']); // Precondition: the route was loaded
+        expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(false);
+        expect(activeIdent(unit)).toBe('KBBB');
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(2);
+    });
+
+    // Without an active leg (no fix yet) a synced route activates nothing: the first calculation tick with a valid GPS
+    // activates the nearest leg from the real position, not from the stored one (#422, #423). The stored position is
+    // put 5 NM before KBBB while the aircraft is 20 NM before ABC
+    it('activates no leg from the stored position before the first fix (#538)', async () => {
+        const unit = await bootUnit({
+            facilities: [kaaa, abc, kbbb], position: pointBefore(kaaa, abc, 20), efb: true, coldGps: true,
+        });
+        const aw = unit.props.memory.navPage.activeWaypoint;
+        const stale = pointBefore(abc, kbbb, 5);
+        unit.props.sensors.in.gps.coords.set(stale.lat, stale.lon);
+        expect(aw.getActiveFplIdx()).toBe(-1); // Precondition: no fix, no active leg
+
+        unit.efb!.sync(efbRoute({departure: kaaa, destination: kbbb, enroute: [abc]}));
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(fplIdents(unit)).toEqual(['KAAA', 'ABC', 'KBBB']); // Precondition: the route was loaded
+        expect(aw.getActiveFplIdx()).toBe(-1);
+        await settle(unit);
+        expect(activeIdent(unit)).toBe('ABC');
     });
 });
