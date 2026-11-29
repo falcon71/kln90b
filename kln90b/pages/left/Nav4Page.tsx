@@ -6,7 +6,7 @@ import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {AltitudeFieldset} from "../../controls/selects/AltitudeFieldset";
 import {Degrees, Feet, NauticalMiles} from "../../data/Units";
 import {WaypointEditor} from "../../controls/editors/WaypointEditor";
-import {VnavAngleFieldset, VnavDistanceFieldset} from "../../controls/selects/VnavFieldsets";
+import {Nav4AngleFieldset, VnavDistanceFieldset} from "../../controls/selects/VnavFieldsets";
 import {VnavState} from "../../services/Vnav";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
 
@@ -19,7 +19,7 @@ type Nav4PageTypes = {
     selLabel: TextDisplay,
     vnavWpt: WaypointEditor,
     vnavDist: VnavDistanceFieldset,
-    vnavAngle: VnavAngleFieldset,
+    vnavAngle: Nav4AngleFieldset,
 }
 
 /**
@@ -56,7 +56,7 @@ abstract class Nav4Page extends SixLineHalfPage {
                 pageSite: this.getPageSide(),
             }),
             vnavDist: new VnavDistanceFieldset(this.props.memory.navPage.nav4VnavDist, this.setVnavDist.bind(this)),
-            vnavAngle: new VnavAngleFieldset(this.props.vnav.getAngle(), this.setVnavAngle.bind(this)),
+            vnavAngle: new Nav4AngleFieldset(this.props.vnav.getAngle(), this.setVnavAngle.bind(this)),
         });
 
         this.children.get("ind").setReadonly(indicatedAlt !== null);

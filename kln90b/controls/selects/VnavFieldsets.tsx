@@ -61,12 +61,19 @@ type VnavAngleFieldsetTypes = {
     angle01: SelectField;
 }
 
-export class VnavAngleFieldset implements UiElement {
+/**
+ * The ANGLE field of NAV 4 and CAL 4: a sign that is shown and not entered, a units digit and a tenths digit. The pages
+ * differ in the sign: see Nav4AngleFieldset and Cal4AngleFieldset.
+ */
+export abstract class VnavAngleFieldset implements UiElement {
 
 
     readonly children: UIElementChildren<VnavAngleFieldsetTypes>;
     /** null while the field shows dashes: it holds no angle, and an edit starts from 0.0 (#314) */
-    private angle: Degrees | null = null;
+    protected angle: Degrees | null = null;
+
+    /** The sign shown for a positive angle and for one that rounds to 0.0 */
+    protected abstract readonly positiveSign: string;
 
     constructor(angle: Degrees | null, private readonly callback: (angle: Degrees) => void) {
         this.children = new UIElementChildren<VnavAngleFieldsetTypes>({
@@ -74,7 +81,7 @@ export class VnavAngleFieldset implements UiElement {
             angle1: new SelectField(CHAR_SET, 0, this.saveAngle1.bind(this)),
             angle01: new SelectField(CHAR_SET, 0, this.saveAngle01.bind(this)),
         });
-        this.setValue(angle);
+        // The subclass fields are set after this constructor; the first setValue happens in the subclass constructor
     }
 
     render(): VNode {
@@ -86,7 +93,8 @@ export class VnavAngleFieldset implements UiElement {
     }
 
     /**
-     * #314: an angle that does not fit the cells (or none, or NaN) shows dashes
+     * #314: an angle that does not fit the cells (or none, or NaN) shows dashes.
+     * #515: an angle that rounds to 0.0 is never shown with a minus.
      */
     public setValue(angle: Degrees | null): void {
         const tenths = angle === null ? NaN : Math.round(Math.abs(angle) * 10);
@@ -98,13 +106,18 @@ export class VnavAngleFieldset implements UiElement {
         }
         this.angle = angle;
         const angleString = padFixed(tenths / 10, 1, 1);
-        this.children.get("sign").text = angle! >= 0 ? " " : "-";
+        this.children.get("sign").text = tenths >= 1 && angle! < 0 ? "-" : this.positiveSign;
         this.showDigits(angleString);
     }
 
     public isFocused(): boolean {
         return this.children.get("angle1").isFocused || this.children.get("angle01").isFocused;
     }
+
+    /**
+     * The angle an edit to the given size (whole tenths / 10, without a sign) reports
+     */
+    protected abstract signEdit(size: Degrees): Degrees;
 
     private showDigits(angleString: string | null): void {
         const angle1 = this.children.get("angle1");
@@ -130,16 +143,46 @@ export class VnavAngleFieldset implements UiElement {
         return Math.round(Math.abs(this.angle ?? 0) * 10);
     }
 
+    private saveDigits(units: number, tenths: number): void {
+        const angle = this.signEdit((units * 10 + tenths) / 10);
+        this.setValue(angle);
+        this.callback(angle);
+    }
+}
+
+/**
+ * NAV 4: the pilot enters only the digits, Vnav.setAngle signs them from SEL against IND or FR (5-7, 5-8, #515). A
+ * positive angle and 0.0 show + (AVsoftech KLN 90B trainer, unreliable, the maintainer 2026-11-29, #515). Until the
+ * page's next redraw shows the stored angle, the field holds the unsigned entry.
+ */
+export class Nav4AngleFieldset extends VnavAngleFieldset {
+    protected readonly positiveSign = "+";
+
+    constructor(angle: Degrees | null, callback: (angle: Degrees) => void) {
+        super(angle, callback);
+        this.setValue(angle);
+    }
+
+    protected signEdit(size: Degrees): Degrees {
+        return size;
+    }
+}
+
+/**
+ * CAL 4: a positive angle shows a blank sign (5-12, figures 5-39, 5-40)
+ */
+export class Cal4AngleFieldset extends VnavAngleFieldset {
+    protected readonly positiveSign = " ";
+
+    constructor(angle: Degrees | null, callback: (angle: Degrees) => void) {
+        super(angle, callback);
+        this.setValue(angle);
+    }
+
     /**
      * #448: the edited angle keeps the sign of the old one, also when that one shows 0.0 without being 0
      */
-    private saveDigits(units: number, tenths: number): void {
-        const sign = (this.angle ?? 0) < 0 ? -1 : 1;
-        this.save(sign * (units * 10 + tenths) / 10);
-    }
-
-    private save(angle: Degrees): void {
-        this.setValue(angle);
-        this.callback(angle);
+    protected signEdit(size: Degrees): Degrees {
+        return (this.angle ?? 0) < 0 ? -size : size;
     }
 }

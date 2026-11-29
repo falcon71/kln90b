@@ -528,6 +528,72 @@ describe('Vnav states', () => {
     });
 });
 
+// 5-7, 5-8: VNAV programs an ascent or a descent. The AVsoftech KLN 90B trainer (unreliable, the maintainer,
+// 2026-11-29): the sign of an entered angle follows from the altitude difference, + for a climb and - for a descent,
+// whatever the field showed before. The page hands the typed digits to setAngle (#515).
+describe('Vnav typed angle sign (#515)', () => {
+    it('signs a typed angle negative when SEL is below IND (#515)', () => {
+        const {vnav, nav} = dct({distToActive: 64.8, ind: 7500, offset: 2});
+        vnav.setAngle(1.8);
+        expect(nav.nav4VnavAngle).toBe(-1.8);
+        expect(vnav.state).toBe(VnavState.Armed);
+        expect(vnav.timeToVnav).toBeCloseTo(753.1, 0);
+    });
+
+    it('keeps a typed negative angle negative for a descent (#515)', () => {
+        const {vnav, nav} = dct({distToActive: 64.8, ind: 7500, offset: 2});
+        vnav.setAngle(-1.8);
+        expect(nav.nav4VnavAngle).toBe(-1.8);
+    });
+
+    // 6000 ft / tan(2 deg) = 28.2775 NM before the target; (64.8 - 28.2775) NM at 160 kt = 821.8 s
+    it('signs a typed angle positive when SEL is above IND (#515)', () => {
+        const {vnav, nav} = dct({distToActive: 64.8, ind: 3000, sel: 9000});
+        vnav.setAngle(-2.0);
+        expect(nav.nav4VnavAngle).toBe(2.0);
+        expect(vnav.state).toBe(VnavState.Armed);
+        expect(vnav.timeToVnav).toBeCloseTo(821.8, 0);
+    });
+
+    // Our choice: the trainer check covered climbs and descents, not equal altitudes; + matches its +0.0 for 0
+    it('signs a typed angle positive when SEL equals IND (#515)', () => {
+        const {vnav, nav} = dct({distToActive: 64.8, ind: 1900});
+        vnav.setAngle(-1.5);
+        expect(nav.nav4VnavAngle).toBe(1.5);
+    });
+
+    it('signs a typed angle from the FR altitude without an altitude input (5-7, #515)', () => {
+        const {vnav, nav} = dct({distToActive: 64.8, ind: null, fromAlt: 7500});
+        vnav.setAngle(1.8);
+        expect(nav.nav4VnavAngle).toBe(-1.8);
+    });
+
+    // The issue: 3 NM to go at 7500 ft, a computed angle of about -14 deg that the field dashes. 3.0 typed is a descent
+    // that starts at once: 1900 + tan(3 deg) * 3 NM = 2855.3 ft
+    it('starts a descent typed over a steep computed angle (#515)', () => {
+        const {vnav, nav} = dct({distToActive: 3, ind: 7500});
+        vnav.setAngle(3.0);
+        expect(nav.nav4VnavAngle).toBe(-3.0);
+        expect(vnav.state).toBe(VnavState.Active);
+        expect(vnav.advisoryAltitude).toBeCloseTo(2855.3, 0);
+    });
+
+    // AVsoftech KLN 90B trainer (unreliable, the maintainer, 2026-11-29): crossing SEL far from the start kept the
+    // programmed angle and its sign, although it no longer matched the altitudes
+    it('keeps the sign of a programmed angle when the aircraft crosses SEL (trainer 2026-11-29)', () => {
+        const {vnav, nav} = dct({distToActive: 64.8, ind: null, fromAlt: 7500, offset: 2});
+        vnav.setAngle(1.8);
+        expect(nav.nav4VnavAngle).toBe(-1.8);
+        expect(vnav.state).toBe(VnavState.Armed);
+
+        nav.nav4FromAlt = 1000;
+        vnav.tick();
+
+        expect(nav.nav4VnavAngle).toBe(-1.8);
+        expect(vnav.getAngle()).toBe(-1.8); // what NAV 4 shows
+    });
+});
+
 describe('Vnav and the NAV flag (#514)', () => {
     // The flag is distToActive null (a lost fix or the APR integrity flag). The KLN 89 trainer cannot lose its position;
     // it counted an active VNAV down to its original start again after a position jump back, so the path is stored and

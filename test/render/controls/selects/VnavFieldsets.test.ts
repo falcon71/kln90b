@@ -4,7 +4,7 @@ import {legWorld} from '../../../harness/fixtures';
 import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan, storedSetting} from '../../../harness/storage';
 import {mount} from '../../../harness/render/mount';
-import {VnavAngleFieldset} from '../../../../kln90b/controls/selects/VnavFieldsets';
+import {Cal4AngleFieldset} from '../../../../kln90b/controls/selects/VnavFieldsets';
 
 // VnavAngleFieldset: a sign that is shown and not entered, a units digit and a tenths digit around a fixed point.
 // VnavDistanceFieldset: the two digits of the VNAV offset in whole NM. The angle is hosted on CAL 4 (row 4, after
@@ -86,6 +86,30 @@ describe('VNAV angle fieldset', () => {
 
         expect(storedSetting(unit, 'cal4Angle')).toBe(0.3);
         expect(Screen.read().rows('L')[4]).toBe('ANGLE: 0.3°');
+    });
+
+    // #448 for a descent rate: CAL 4 has no sign to enter, so an edit keeps the minus of the old angle, also when it
+    // shows 0.0 (atan(-10 / 30380) = -0.019 degrees). 30380 * tan(-3 deg) = -1592, stored in hundreds
+    it('keeps the minus of an angle that shows 0.0 when the units digit is turned (#448, #515)', async () => {
+        const unit = await onAngle({cal4GS: 300, cal4Fpm: -10, cal4Angle: -0.019});
+        await unit.panel.inner('L', 3);
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(storedSetting(unit, 'cal4Angle')).toBe(-3);
+        expect(storedSetting(unit, 'cal4Fpm')).toBe(-1600);
+        expect(Screen.read().rows('L')[4]).toBe('ANGLE:-3.0°');
+    });
+
+    // #448: -2.86 shows -2.9; one click down on the units is -1.9. 16203 * tan(-1.9 deg) = -537, stored in hundreds
+    it('keeps the minus of -2.86 when the units digit is turned (#448, #515)', async () => {
+        const unit = await onAngle({cal4GS: 160, cal4Fpm: -800, cal4Angle: -2.86});
+        expect(Screen.read().rows('L')[4]).toBe('ANGLE:-2.9°');
+        await unit.panel.inner('L', -1);
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(storedSetting(unit, 'cal4Angle')).toBe(-1.9);
+        expect(storedSetting(unit, 'cal4Fpm')).toBe(-500);
+        expect(Screen.read().rows('L')[4]).toBe('ANGLE:-1.9°');
     });
 
     // #448: a computed angle is rarely an exact tenth. The edit starts from the digits the pilot sees: 2.86 shows 2.9,
@@ -253,18 +277,26 @@ describe('VNAV angle fieldset', () => {
         expect(Screen.read().rows('L')[4]).toBe('ANGLE: 0.0°');
     });
 
+    // A negative angle that rounds to 0.0 is not shown as -0.0; CAL 4 keeps its blank sign for it (5-12, #515)
+    it('shows a CAL 4 angle that rounds to 0.0 with a blank sign, not -0.0 (#515)', async () => {
+        const unit = await bootUnit({storage: {cal4GS: 300, cal4Fpm: -10, cal4Angle: -0.04}});
+        await unit.panel.selectPage('L', 'CAL 4');
+
+        expect(Screen.read().rows('L')[4]).toBe('ANGLE: 0.0°');
+    });
+
     // The field rendered on its own, before any display tick: an angle that does not fit, none and NaN (the angle to a
     // waypoint at the altitude of the aircraft, 0 / 0, on NAV 4) show dashes; 9.9 is the largest that fits
     it('renders an angle that does not fit, none and NaN as dashes (characterization, #314)', () => {
         const noop = () => undefined;
-        expect([10.26, -12, 100, null, NaN].map(a => mount(new VnavAngleFieldset(a, noop)).text()))
+        expect([10.26, -12, 100, null, NaN].map(a => mount(new Cal4AngleFieldset(a, noop)).text()))
             .toEqual([' -.-', ' -.-', ' -.-', ' -.-', ' -.-']);
-        expect(mount(new VnavAngleFieldset(9.94, noop)).text()).toBe(' 9.9');
+        expect(mount(new Cal4AngleFieldset(9.94, noop)).text()).toBe(' 9.9');
     });
 
     // The sign of a negative angle goes when the angle then does not fit
     it('blanks the sign when a negative angle becomes dashes (characterization, #314)', () => {
-        const field = new VnavAngleFieldset(-2.3, () => undefined);
+        const field = new Cal4AngleFieldset(-2.3, () => undefined);
         const shown = mount(field);
         const tickAll = () => (['sign', 'angle1', 'angle01'] as const).forEach(c => field.children.get(c).tick(false));
         tickAll();

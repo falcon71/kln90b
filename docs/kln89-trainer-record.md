@@ -1200,3 +1200,13 @@ started, stopped or reset; no screenshots are kept in the repo)
   `ESA -----FT` and ` COMPUTING`, the rest blank, status line CRSR. (2) TRI+2 page 2: `JUNIPER B`, `MOA`, `HART B`, `MOA`,
   `HART A`, `MOA` over all six rows, status line TRI+2. (3) D/T 3 beside FPL 0 (`KAPA ALS DEN KAPA`) after a Direct To to a
   waypoint not in the plan: only the header `DIS DTK`, every row blank.
+
+**2026-11-29 — NAV 4 angle sign (#515)** (the maintainer's check in the third-party AVsoftech KLN 90B trainer, which is
+unreliable; the KLN 89 trainer has no angle field, its VNAV is a vertical speed)
+- **The sign of an entered angle** follows from the altitude difference: `+` for a climb (SEL above IND) and `-` for a
+  descent, whatever the field showed before.
+- **0.0**: an angle that rounds to 0.0 always shows `+0.0`.
+- **Crossing SEL**: with the start of the path still far away, so that VNAV never became active, an aircraft that crossed
+  SEL kept the programmed angle and its sign, although they no longer matched the altitudes.
+- The Pilot's Guide shows CAL 4 with a blank sign for a positive angle (5-12, figures 5-39 and 5-40) and has no NAV 4
+  figure with a positive angle, so the simulation shows `+` on NAV 4 only.
