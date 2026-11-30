@@ -556,11 +556,16 @@ export class ActiveWaypoint {
      * Where the active leg is still the leg that activateFpl0 would pick (the nearest, the earlier leg on a tie, #553)
      * it stays, with the handling below, which the trainer checked for that geometry (#440, #408). The edit is noticed by the editCount of FPL 0, since an edit further down the plan changes
      * none of the legs compared here. A Direct To keeps its waypoint through any edit (case 8), and so does OBS mode,
-     * which is a Direct To here (case 9)
+     * which is a Direct To here (case 9). #555: a Direct To outside FPL 0, in Leg or OBS mode, is linked to the first
+     * copy of its target that an edit adds, with its from point and path kept (linkDirectToAddedTarget)
      */
     private assertToMatchesFplIdx(): void {
         const edited = this.fpl0.editCount !== this.seenEditCount;
         this.seenEditCount = this.fpl0.editCount;
+        if (this.fplIdx === -1 && edited && this.isDirectTo && this.to !== null) {
+            this.linkDirectToAddedTarget(this.to);
+            return;
+        }
         if (this.fplIdx === -1 || this.to === null) {
             return;
         }
@@ -618,6 +623,28 @@ export class ActiveWaypoint {
         //from waypoint, 138 NM away, because its leg 8T - 8Q was the nearest, about 1.5 NM from the aircraft against
         //about 26 NM for 8Q - 8S). activateFpl0 clears the plan and the whole turn stack, run-out included
         this.activateFpl0();
+    }
+
+    /**
+     * #555: FPL 0 was edited during a Direct To outside the plan. Where the plan now holds the target, the Direct To goes
+     * on to that copy, which takes the arrow and the number, and the plan resumes after it (4-10, 4-11). Checked in the
+     * KLN 89 trainer, 2026-11-30 (docs/kln89-trainer-record.md): a STAR load that added the airport, and hand inserts and
+     * appends of the target anywhere in the plan, in Leg and in OBS mode, the OBS course kept; an insert of another
+     * waypoint linked nothing. The 89 showed the link 3 to 9 s after the edit, which is not modeled. The design's calls,
+     * not flown: the first copy where one edit adds the target twice (as #544), the from point kept (the trainer at GS 0
+     * cannot tell), and the approach load that adds the airport (#536, the 89 adds none) and USE? in OBS mode (#503)
+     * linking by the same rule. Like the #544 branch it neither publishes nor saves the waypoint
+     * @param to the target of the Direct To
+     */
+    private linkDirectToAddedTarget(to: KLNFlightplanLeg): void {
+        const legs = this.fpl0.getLegs();
+        const idx = legs.findIndex(leg => ICAO.valueEquals(leg.wpt.icaoStruct, to.wpt.icaoStruct));
+        if (idx === -1) {
+            return;
+        }
+        this.fplIdx = idx;
+        this.to = legs[idx];
+        this.assertFollowingLegUnchanged(legs);
     }
 
     /**
