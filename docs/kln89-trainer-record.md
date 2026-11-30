@@ -1452,3 +1452,26 @@ set time after the sequencing; the VM was not started, stopped or reset by the a
   (a display lag; the status column was right).
 - Left behind: the 89 running, NAV 1, Leg mode, knob pushed, a message pending; FPL 0 BAE OSH FAH C29 with OSH - FAH
   active; no plans or user waypoints changed; SET 1 GS 0 near N43°58.47' W88°29.24', HDG 133; SET 4 off as found.
+
+**2026-11-30 — a kept ACT page over an FPL 0 edit (#552)** (an agent check of about 30 minutes: whether an ACT page left
+on screen renumbers when its Direct To target enters or leaves FPL 0; the KLN 89 trainer at GS 0, FPL 0 BAE OSH FAH C29
+and a Direct To KMKE, then the third-party AVsoftech KLN 90B trainer, which is unreliable; the VM was not started, stopped
+or reset by the agent; raw readings in
+[kln89-trainer-data/2026-11-30/report-552.md](kln89-trainer-data/2026-11-30/report-552.md))
+- The 89 never keeps an ACT page on screen over an FPL 0 edit: every STAR load from ACT 7 and every approach load from
+  ACT 8 ended on the FPL 0 page (8 loads, two with `Add STAR And Airport to Fpl 0`), a Direct To ends on NAV 1
+  (2026-11-27), every other edit is made on FPL 0, and the ACT group always reopens at ACT 1 of the active waypoint, also
+  when it was left on ACT 8 with no edit. So the 89 cannot show the kept page of #552 (high).
+- A freshly selected ACT page shows the active waypoint's current number, or none outside the plan: `10 KMKE` after the
+  STAR load added KMKE as waypoint 10, `14 KMKE` after an approach load put four waypoints in front of it, and no number
+  after the plan copy was deleted and the Direct To went on outside the plan (#544) (high).
+- The STAR load that added KMKE to FPL 0 moved the Direct To KMKE, made outside the plan, onto the new plan copy: NAV 1
+  kept the Direct To symbol, and FPL 0 showed the arrow at waypoint 10 (2 runs).
+- An approach load never added its airport to FPL 0 (#536, not planned: the 89 and the 90B may differ here).
+- AVsoftech (low): with FPL 0 on the left and ACT on the right, no stale number was seen, but its navigation state was
+  inconsistent (an insert dropped a Direct To outside the plan to `D->FARM`; a delete of the Direct To target left the
+  arrow on an empty FPL 0 row, and the right side jumped to the waypoint at the deleted index or to waypoint 1, without
+  the arrow).
+- Left behind: the 89 closed, last FPL 0 BAE OSH FAH C29, the TRUDO1 STAR and KMKE as waypoint 10, with a Direct To KMKE
+  to the plan copy; AVsoftech exited and saved FPL 0 KABR FARM KORD (its earlier 33-waypoint FPL 0 is gone); no user
+  waypoints created; the VM at the desktop at 1920x1200.
