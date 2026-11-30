@@ -1839,3 +1839,31 @@ describe('APT 7 loading a procedure for an airport that FPL 0 holds twice (#480)
         ]);
     });
 });
+
+// #555: in the KLN 89 trainer (2026-11-30, 2 runs) a STAR load that added the airport moved a Direct To to that airport,
+// made outside the plan, onto the new plan copy: the Direct To symbol stayed, and FPL 0 and a fresh ACT page showed its
+// number. Ours keeps the Direct To outside the plan. This turns red once #555 is fixed; then drop the `.fails`
+describe('APT 7 STAR load under a Direct To to its airport outside FPL 0 (6-23, #555)', () => {
+    it.fails('moves the Direct To onto the airport the load adds to FPL 0 (#555)', async () => {
+        const world = sidStarWorld({sids: [], stars: true});
+        const [, enraa, , , , , , , , sidac] = world.facilities;
+        const unit = await bootUnit({...world, storage: savedFlightplan(0, [enraa, sidac])});
+        await settle(unit);
+        await unit.panel.directTo('KPRC', {waitMs: 2000});
+        const activeWaypoint = unit.props.memory.navPage.activeWaypoint;
+        expect(activeWaypoint.getActiveFplIdx()).toBe(-1); // precondition: outside FPL 0
+        await unit.panel.selectPage('R', 'APT 6');
+        await unit.panel.inner('R', 1);
+        await unit.panel.cursor('R');
+        await unit.panel.ent(); // ARR1: the waypoints
+        await unit.panel.ent(); // LOAD IN FPL
+        expect(rows('R').slice(2, 4)).toEqual(['TO ADD KPRC', 'AND STAR TO']); // precondition: the question to add the airport
+
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(fplIdents(unit)).toEqual(['ENRAA', 'SIDAC', 'TRNAA', 'SIDAB', 'KPRC']); // precondition
+        expect(activeWaypoint.getActiveWpt()?.icaoStruct.ident).toBe('KPRC');
+        expect(activeWaypoint.getActiveFplIdx()).toBe(4);
+    });
+});
