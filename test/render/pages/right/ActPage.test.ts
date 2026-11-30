@@ -538,10 +538,11 @@ describe('ACT pages show the waypoint read-only (4-10, the KLN 89 trainer, 2026-
     });
 });
 
-// #552: the ACT page left on a Direct To target keeps what it showed when it was built. These two turn red once #552 is
-// fixed; then drop the `.fails`
+// #552: the ACT page left on a Direct To target follows FPL 0 when the target enters or leaves the plan. The number is the
+// position in FPL 0 (4-10), and a freshly selected ACT page shows the current number, or none outside the plan (the KLN 89
+// trainer, 2026-11-30; the 89 never keeps an ACT page on screen over an FPL 0 edit, so the kept page itself is unchecked)
 describe('ACT page left on a Direct To target (4-10, #552)', () => {
-    it.fails('shows the number of the target after it enters FPL 0 (#552)', async () => {
+    it('shows the number of the target after it enters FPL 0 (#552)', async () => {
         const {kaaa, abc} = dtWorld();
         const kccc = airport('KCCC', 47.1, 10.5);
         const unit = await bootOnAct([kaaa, abc], [kaaa, abc, kccc]);
@@ -558,7 +559,7 @@ describe('ACT page left on a Direct To target (4-10, #552)', () => {
         expect(Screen.read().rows('R')[0]).toBe('› 3 KCCC  A');
     });
 
-    it.fails('drops the number of the target after it leaves FPL 0 (#552)', async () => {
+    it('drops the number of the target after it leaves FPL 0 (#552)', async () => {
         const {kaaa, abc} = dtWorld();
         const kccc = airport('KCCC', 47.1, 10.5);
         const unit = await bootOnAct([kaaa, abc, kccc], [kaaa, abc, kccc]);
@@ -570,6 +571,57 @@ describe('ACT page left on a Direct To target (4-10, #552)', () => {
         await vi.advanceTimersByTimeAsync(3000);
 
         expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(-1); // precondition: outside FPL 0
+        expect(Screen.read().rows('R')[0]).toBe('›   KCCC  A');
+    });
+
+    it('drops the number of the target after it leaves FPL 0 with a waypoint after it (#552)', async () => {
+        const {kaaa, abc} = dtWorld();
+        const kccc = airport('KCCC', 47.1, 10.5);
+        const kddd = airport('KDDD', 47.3, 10.5);
+        const unit = await bootOnAct([kaaa, abc, kccc, kddd], [kaaa, abc, kccc, kddd]);
+        await unit.panel.directTo('KCCC', {waitMs: 2000});
+        await unit.panel.selectPage('R', 'ACT');
+        expect(Screen.read().rows('R')[0]).toBe('› 3 KCCC  A'); // precondition: in FPL 0
+
+        unit.props.memory.fplPage.flightplans[0].deleteLeg(2);
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(-1); // precondition: outside FPL 0
+        expect(fplIdents(unit)).toEqual(['KAAA', 'ABC', 'KDDD']); // precondition: FPL 0 still has a waypoint 3, KDDD
+        expect(Screen.read().rows('R')[0]).toBe('›   KCCC  A');
+    });
+
+    // A copy of the target inserted in front of it takes the page's index: the number still fits a KCCC, but no longer the
+    // copy the page showed, which moved to waypoint 4 (found in the final review of #552)
+    it('shows the new number of the target after a copy of it is inserted in front (#552)', async () => {
+        const {kaaa, abc} = dtWorld();
+        const kccc = airport('KCCC', 47.1, 10.5);
+        const unit = await bootOnAct([kaaa, abc, kccc], [kaaa, abc, kccc]);
+        await unit.panel.directTo('KCCC', {waitMs: 2000});
+        await unit.panel.selectPage('R', 'ACT');
+        expect(Screen.read().rows('R')[0]).toBe('› 3 KCCC  A'); // precondition: in FPL 0
+
+        insertLeg(unit, 2, kccc);
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(3); // precondition: the Direct To moved with its copy
+        expect(Screen.read().rows('R')[0]).toBe('› 4 KCCC  A');
+    });
+
+    // With the page and the unit both outside the plan the page's index fits, so the page must not rebuild, and fall back
+    // to ACT 1, on every tick
+    it('keeps its sub-page for a Direct To outside the plan (#552)', async () => {
+        const {kaaa, abc} = dtWorld();
+        const kccc = airport('KCCC', 47.1, 10.5);
+        const unit = await bootOnAct([kaaa, abc], [kaaa, abc, kccc]);
+        await unit.panel.directTo('KCCC', {waitMs: 2000});
+        await unit.panel.selectPage('R', 'ACT');
+        await unit.panel.inner('R', 1);
+        expect(Screen.read().status().right).toBe('ACT 2'); // precondition
+
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(Screen.read().status().right).toBe('ACT 2');
         expect(Screen.read().rows('R')[0]).toBe('›   KCCC  A');
     });
 });

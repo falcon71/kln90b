@@ -11,6 +11,7 @@ import {WaypointPageState} from "../../data/VolatileMemory";
 import {Scanlist} from "../../data/navdata/Scanlist";
 import {PageProps, UIElementChildren} from "../Page";
 import {PageTreeController, RIGHT_PAGE_TREE} from "../PageTreeController";
+import {KLNFlightplanLeg} from "../../data/flightplan/Flightplan";
 
 
 type ActPagePageTypes = {
@@ -31,6 +32,13 @@ export class ActPagePage extends WaypointPage<Facility> {
 
     private requiresRebuild = false;
 
+    /**
+     * #552: the FPL 0 leg the page shows, null for a Direct To outside the plan or no active waypoint. The legs keep their
+     * instance over FPL 0 edits, so this tells the copy the page showed from a copy of the same waypoint inserted at the
+     * page's index
+     */
+    private shownLeg: KLNFlightplanLeg | null = null;
+
     public pageTreeController: PageTreeController;
 
     private readonly noActiveRef: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
@@ -39,6 +47,7 @@ export class ActPagePage extends WaypointPage<Facility> {
 
     constructor(public props: PageProps) {
         super(ActPagePage.buildProps(props));
+        this.shownLeg = this.activeIdx === -1 ? null : props.memory.fplPage.flightplans[0].getLegs()[this.activeIdx];
 
         console.log(this.facility);
 
@@ -177,7 +186,7 @@ export class ActPagePage extends WaypointPage<Facility> {
         } else {
             if (this.facility === null //We now have a new active waypoint
                 || !ICAO.valueEquals(expectedWaypoint.icaoStruct, unpackFacility(this.facility)!.icaoStruct) //Or the current waypoint no longer matches the active waypoint
-                || this.isPastEndOfFpl0() //Or an edit left the page past the end of FPL 0 (#545)
+                || this.isPageIdxStale() //Or an edit left the page with a number FPL 0 no longer has for it (#545, #552)
             ) {
                 this.rebuildPage(this.props.memory.navPage.activeWaypoint.getActiveFplIdx());
             }
@@ -209,9 +218,9 @@ export class ActPagePage extends WaypointPage<Facility> {
      * A plan waypoint is compared with the leg at the page's own index, not with the active leg: over a sequence the page
      * keeps the waypoint it shows, with its number, and only loses the arrow, and a page scanned to another waypoint stays
      * there; the ACT page selected again shows the new active waypoint (checked in the KLN 89 trainer, 2026-11-27, #491)
-     * The fallback to the active waypoint below only matches the page's own waypoint when the page is past the end of FPL 0
-     * (an edit shortened the plan), so it could not detect that the page keeps a number FPL 0 no longer has: tick checks
-     * that case itself, {@link isPastEndOfFpl0} (#545)
+     * The waypoint alone cannot show that the page keeps a number FPL 0 no longer has for it, where the active waypoint is
+     * the shown one past the end of FPL 0 (#545) or by a Direct To that entered or left the plan (#552): tick checks the
+     * page's index itself, {@link isPageIdxStale}
      * @private
      */
     private getExpectedActiveWaypoint(): Facility | null {
@@ -229,14 +238,22 @@ export class ActPagePage extends WaypointPage<Facility> {
     }
 
     /**
-     * True when FPL 0 has an active leg but no leg at the page's own index: a delete shortened the plan under the page.
-     * The number is the position in FPL 0 (4-10), so the page then follows the edit and shows the active waypoint, as at
-     * a page change (#545).
+     * True when the page's own index no longer fits FPL 0 and the active waypoint: exactly one of the page and the unit is
+     * on a Direct To outside the plan, or the leg at the page's index is no longer the leg the page shows: none, another
+     * waypoint, or another copy of the same waypoint inserted in front of it ({@link shownLeg}). The number is the
+     * position in FPL 0 (4-10), so the page then follows the edit and shows the active waypoint, as a freshly selected ACT
+     * page does: with its current number, or none outside the plan (the KLN 89 trainer, 2026-11-30; the 89 never keeps an
+     * ACT page on screen over an FPL 0 edit). A delete in front of the active last waypoint (#545), a Direct To target
+     * that enters FPL 0, or one deleted from it (#552). #491 is untouched: over a sequence, and on a page scanned to another
+     * waypoint, both are in the plan and the leg at the page's index is still the shown waypoint.
      */
-    private isPastEndOfFpl0(): boolean {
-        return this.props.memory.navPage.activeWaypoint.getActiveFplIdx() !== -1
-            && this.activeIdx >= 0
-            && this.props.memory.fplPage.flightplans[0].getLegs()[this.activeIdx] === undefined;
+    private isPageIdxStale(): boolean {
+        const pageOutside = this.activeIdx === -1;
+        const unitOutside = this.props.memory.navPage.activeWaypoint.getActiveFplIdx() === -1;
+        if (pageOutside || unitOutside) {
+            return pageOutside !== unitOutside;
+        }
+        return this.props.memory.fplPage.flightplans[0].getLegs()[this.activeIdx] !== this.shownLeg;
     }
 
     private buildPage(facility: Facility | null, idx: number): WaypointPage<Facility> {
@@ -290,9 +307,11 @@ export class ActPagePage extends WaypointPage<Facility> {
                 this.facility = null;
                 this.ident = "";
             }
+            this.shownLeg = null;
         } else {
             const legs = this.props.memory.fplPage.flightplans[0].getLegs();
-            this.facility = legs[this.activeIdx].wpt;
+            this.shownLeg = legs[this.activeIdx];
+            this.facility = this.shownLeg.wpt;
             this.ident = this.facility.icaoStruct.ident;
         }
         this.requiresRedraw = true;

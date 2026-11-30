@@ -16,6 +16,8 @@ FPL 0. A Direct To slips through both:
   only another waypoint: the page shows `  3 KCCC` while waypoint 3 is KDDD (fresh: `›   KCCC`). The issue's suggested
   condition ("no leg at the page's index") misses it.
 - Clearing all of FPL 0 under a Direct To to a plan waypoint gives B.
+- D (found in the final review): a copy of the Direct To target inserted in front of it takes the page's index. The
+  number still fits a KCCC, but not the copy the page showed: the page shows `  3 KCCC` (fresh: `› 4 KCCC`).
 
 **Spec.** 4-10: the number is the waypoint's position in FPL 0. The KLN 89 trainer, 2026-11-30
 (`docs/kln89-trainer-record.md`): the 89 never keeps an ACT page over an FPL 0 edit (procedure loads end on FPL 0, a
@@ -25,8 +27,8 @@ trainer, 2026-11-27) stays: over a sequence a kept page keeps the passed waypoin
 and a page scanned to another waypoint stays there.
 
 **Goals.** A kept ACT page rebuilds on the active waypoint, as a fresh page, whenever its plan index no longer fits:
-exactly one of the page and the unit is outside the plan, or both are in the plan and FPL 0 has no leg at the page's
-index or another waypoint there. **Non-goals:** a rebuild returns to ACT 1, as every rebuild does today; the 89 always
+exactly one of the page and the unit is outside the plan, or both are in the plan and the leg at the page's index is not
+the leg the page shows (none, another waypoint, or another copy of the same waypoint). **Non-goals:** a rebuild returns to ACT 1, as every rebuild does today; the 89 always
 reopens ACT at ACT 1, and keeping the sub-page is not asked for. **Anti-goals:** breaking #491 or #294 (the arrow marks
 only the copy whose plan index is active); a page that rebuilds on every tick.
 
@@ -40,12 +42,15 @@ only the copy whose plan index is active); a page that rebuilds on every tick.
    and #294 (duplicate copies); rejected.
 
 **Design.**
-- `ActPagePage`: `isPastEndOfFpl0` becomes a check named for what it tests (the page's plan index no longer fits FPL 0
-  and the active waypoint), reusing `getShownFplIdx` for the "leg at the page's index is the shown waypoint" part. The
+- `ActPagePage`: `isPastEndOfFpl0` becomes `isPageIdxStale` (the page's plan index no longer fits FPL 0 and the active
+  waypoint). The page keeps the FPL 0 leg it shows (`shownLeg`, set at the build and in `rebuildPage`) and compares the
+  leg at its index by instance, as `ActiveWaypoint` follows its target: the legs keep their instance over FPL 0 edits,
+  so this tells the shown copy from one inserted at its index (case D), which a waypoint comparison cannot. The
   tick's third condition calls it; the doc comments of `getExpectedActiveWaypoint` and the new check cite 4-10, #545,
   #552 and the 2026-11-30 trainer check.
 - One commit `fixes #552` with the tests; the trainer record, its raw report and this design go in a `references #552`
   commit before it.
 
 **Tests** (render, `test/render/pages/right/ActPage.test.ts`): the two `it.fails` pins of #552 (A, B) become plain `it`;
-a new test for C (a Direct To target with a waypoint after it, deleted); the #545 and #491 tests keep passing unchanged.
+new tests for C (a Direct To target with a waypoint after it, deleted), for D (a copy inserted in front of the target)
+and for a Direct To outside the plan that keeps its sub-page (no rebuild on every tick); the #545 and #491 tests keep passing unchanged.
