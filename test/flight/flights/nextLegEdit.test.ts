@@ -306,7 +306,7 @@ describe('an edit of the leg after the active waypoint (#408)', () => {
     // aircraft is past the abeam line. The KLN 89 trainer did so (2026-11-29, abeam check, 2 runs): an insert after the
     // active waypoint past its abeam line kept the waypoint, the DTK turned to the new next leg at once, and the waypoint
     // was sequenced at the new turn's bisector. The edit keeps ABC because the leg KAAA - ABC and the new leg ABC - SPB
-    // are both as far as ABC, a tie (#551). The pass of the test above without the early edit: SPB is inserted 2 s past
+    // are both as far as ABC, a tie that the earlier leg, the active one, wins (#551, #553). The pass of the test above without the early edit: SPB is inserted 2 s past
     // the abeam line, before the aircraft (about 1.15 NM north of the leg, on 090) reaches the bisector of the 60° turn,
     // the ray 030 about 0.7 NM past the abeam line
     it('starts an abeam turn that had started again onto the new next leg (KLN 89 trainer, 2026-11-29, abeam check)', async () => {
@@ -342,6 +342,38 @@ describe('an edit of the leg after the active waypoint (#408)', () => {
         expect(turnStackLength(flight.unit)).toBe(1);
         expect(aw.turnStack[0].isRunOut).toBe(true);
         expect(angleBetween(flight.nav.dtkTrue, 210)).toBeLessThan(1);
+    });
+
+    // #553: past the bisector, on the outside of the turn, the leg KAAA - ABC and the leg ABC - KBBB are both as far as
+    // ABC until the aircraft crosses the line on 060 through ABC, where ABC - KBBB starts. That tie lies at the active
+    // leg's from waypoint, and an edit there keeps the active leg and the run-out of the abeam turn: the KLN 89 showed
+    // FAH active in every frame through the edit, the DTK unchanged, and line 2 going on with the run-out instead of
+    // jumping to the plain cross track (KLN 89 trainer, 2026-11-30, the edit after the bisector at OSH, 3 runs at 5.75,
+    // 10.75 and 40.5 s after the sequencing). Here 2 s after the sequencing
+    it('keeps the next leg and the run-out at an edit past the bisector (KLN 89 trainer, 2026-11-30, the edit after the bisector)', async () => {
+        const {flight, aw, kccc} = await bootAbeamPass();
+        await flight.flyUntil(() => flight.nav.activeIdent !== 'ABC', {timeout: 600, description: 'ABC sequenced'});
+        await flight.fly(2);
+        expect(flight.nav.activeIdent).toBe('KBBB');
+        const bearing = courseDeg(ABC_POS, flight.aircraft);
+        expect(bearing, 'precondition: past the bisector ray 030').toBeGreaterThan(30);
+        expect(bearing, 'precondition: before the line 060, where both legs are nearest at ABC').toBeLessThan(58);
+        const entries = [...aw.turnStack];
+        expect(entries.length, 'precondition: the run-out of the abeam turn').toBe(1);
+        expect(entries[0].isRunOut).toBe(true);
+        const xtkBefore = flight.nav.xtkNm!;
+
+        insertLeg(flight.unit, 3, kccc);
+        // The getter runs the edit check: the next leg stays active, with its turn
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('KBBB');
+        expect(aw.turnStack).toEqual(entries);
+        await flight.fly(1);
+
+        expect(flight.nav.activeIdent).toBe('KBBB');
+        expect(angleBetween(flight.nav.dtkTrue, 150)).toBeLessThan(1);
+        expect(aw.turnStack[0]).toBe(entries[0]);
+        // No jump of the cross track: one second of flight moves it by a few hundredths of a mile
+        expect(Math.abs(flight.nav.xtkNm! - xtkBefore)).toBeLessThan(0.1);
     });
 
     // The design, Review Focus 4: a Direct To to a waypoint of FPL 0 takes the same rule as the FPL 0 leg

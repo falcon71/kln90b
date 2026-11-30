@@ -109,7 +109,8 @@ describe('adding a waypoint to a full FPL 0', () => {
 
     // C-1 names only the refusal. That the first waypoint makes room otherwise is the unit's rule (FlightplanUtils.ts)
     it('drops the first leg to append once the first leg is no longer active (characterization)', async () => {
-        const unit = await bootFull(100);
+        // Between FA20 and FA21, not on FA20, where the legs into and out of it tie and the earlier one wins (#553)
+        const unit = await bootFull(102);
         expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(21); // Precondition
 
         await unit.panel.selectPage('L', 'FPL 0');

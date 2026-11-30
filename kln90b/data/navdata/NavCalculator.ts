@@ -652,8 +652,9 @@ export class NavCalculator implements CalcTickable {
      * (checked in the KLN 89 trainer, 2026-10-20, the runs E, F and R1 to R8; the design, sections 3.2 and 3.4). A turn
      * of its own that has started is dropped, so XTK and DTK fall back to the leg; a turn left over from the previous
      * waypoint runs to its end. The waypoint is sequenced as soon as the next leg's segment is at least as close as the
-     * active leg's (segmentDistance, the measure of ActiveWaypoint.findClosestLegIdx): on the outside of the turn at the
-     * abeam line, on the inside at the inside bisector, however far from the waypoint (11 NM in R7). Whether a tie
+     * active leg's (segmentDistance; the nearer-end measure of the leg search, #554, gives the same point): on the
+     * outside of the turn at the abeam line, on the inside at the inside bisector, however far from the waypoint (11 NM
+     * in R7). Whether a tie
      * sequences cannot be told at 1 Hz. The alert starts WPT_ALERT_OFF_LEG before the abeam line on the outside and stays
      * off on the inside (the trainer gave none in R7 and R8), and a leftover turn keeps it on (#156)
      * @param fromLeg the start of the active leg, for a Direct To where it was activated

@@ -927,9 +927,12 @@ Flightplan really is dead simple".
   inserts, deletes, the pilot's procedure removal and loads raise, but not an arc entry moved in place (`setArcEntry`)
   nor the procedure removal at a power-on after a long interruption (`removeProcedures`, #423). It compares the legs by
   **instance** (not ICAO). In Leg mode with a plan leg active, every edit makes the leg nearest the aircraft active
-  (`activateFpl0()`, which clears the plan and the turn stack), unless no leg is strictly nearer than the active one
-  (`isClosestLeg`; a tie within `TIE_TOLERANCE_NM` keeps it, so an out-and-back plan is not turned around by float
-  noise). Checked in the KLN 89 trainer, 2026-11-29: an append, an insert or a delete anywhere in
+  (`activateFpl0()`, which clears the plan and the turn stack), unless the active leg is the one it would pick or ties
+  with it at the active leg's own from waypoint (`isClosestLeg`). A tie within `TIE_TOLERANCE_NM` goes to the earlier
+  leg in plan order, at an activation and at an edit, whatever leg was active (#553, checked in the KLN 89 trainer,
+  2026-11-30): an out-and-back plan is not turned around by float noise, and with its return leg active an edit turns
+  it to the outbound leg, as the trainer did. Checked
+  in the KLN 89 trainer, 2026-11-29: an append, an insert or a delete anywhere in
   the plan, TO or FROM flag, and also an edit far from the aircraft when an existing leg is nearer. Where the active leg
   stays:
     - unchanged at `fplIdx`: the #408 check of the following leg runs;
@@ -941,10 +944,13 @@ Flightplan really is dead simple".
   nearest in the trainer), always go to `activateFpl0()`. A Direct To (and OBS mode, a Direct To here) is never
   re-oriented by an edit: it follows its target to the new index; when the target was deleted it moves to the first
   remaining copy of the same waypoint, with the same from point (#544), and becomes a random direct-to only when no copy
-  remains (#67). `isClosestLeg` measures each leg to its nearer end where the foot of the perpendicular lies outside
-  it (`segmentDistanceToNearerEnd`), unlike `findClosestLegIdx`, which measures to the from end (#554): in the abeam
+  remains (#67). `isClosestLeg`, like `findClosestLegIdx` (#554, checked in the KLN 89 trainer, 2026-11-30), measures
+  each leg to its nearer end where the foot of the perpendicular lies outside it (`segmentDistanceToNearerEnd`): in the abeam
   window, past the active waypoint's abeam line on the outside of the turn, the inbound and the next leg then tie at
-  the waypoint, and an edit keeps the active waypoint, as the KLN 89 trainer did (2026-11-29). An insert into a
+  the waypoint, and an edit keeps the active waypoint, the earlier leg, as the KLN 89 trainer did (2026-11-29). Past
+  the bisector, once the next leg is active, the two legs still tie at the waypoint just sequenced, the active leg's
+  from waypoint; such a tie keeps the active leg and its run-out (`isClosestLeg`; the KLN 89 trainer, 2026-11-30, 3
+  runs: the active waypoint, the DTK and line 2 went on unchanged). An insert into a
   full FPL 0 deletes waypoints from the front first (#148), and both edits go through the same rule (the design's call,
   not flown in the trainer). The designs are docs/superpowers/specs/2026-10-29-turn-plan-decision-design.md, section
   3.3, and docs/superpowers/specs/2026-11-29-edit-reorients-nearest-leg-design.md.
@@ -1003,7 +1009,8 @@ sim.
       waypoint's own that has started is dropped (`ActiveWaypoint.dropOwnTurn`, which keeps `turnPlan`, so the turn
       starts again by the plan once the aircraft is back on the leg), and a turn left over from the previous waypoint
       runs to its end. The waypoint is sequenced as soon as the next leg's segment is at least as close as the active
-      leg's (`segmentDistance`, the measure of `findClosestLegIdx`; for a Direct To the active leg starts where it was
+      leg's (`segmentDistance`, which measures past a leg's end to its from waypoint; the nearer-end measure of
+      `findClosestLegIdx` gives the same point here; for a Direct To the active leg starts where it was
       activated): on the outside of the turn at the abeam line, on the inside at the inside bisector, however far from
       the waypoint. Not at the MAP.
     - The turn plan (`ActiveWaypoint.turnPlan`, #157, #438, checked in the KLN 89 trainer, 2026-10-20 to 2026-10-29;
