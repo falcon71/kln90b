@@ -11,7 +11,7 @@ import {
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "./Flightplan";
 import {KLN90BUserSettings} from "../../settings/KLN90BUserSettings";
 import {Sensors} from "../../Sensors";
-import {segmentDistance} from "../navdata/SequencingGeometry";
+import {segmentDistance, segmentDistanceToNearerEnd} from "../navdata/SequencingGeometry";
 import {Degrees} from "../Units";
 
 
@@ -21,6 +21,11 @@ export interface FromLeg {
 }
 
 const CACHED_CIRCLE = new GeoCircle(new Float64Array(3), 0);
+/**
+ * #551: how much nearer another leg must be than the active one to take over at an edit of FPL 0. About 6 ft, far above
+ * float noise and far below any difference the pilot could see (the design's call)
+ */
+const TIE_TOLERANCE_NM = 0.001;
 
 export class TurnStackEntry {
     /**
@@ -127,6 +132,11 @@ export class ActiveWaypoint {
      * at a power-on: VolatileMemory.reset clears the turn state, so a difference found after it changes nothing
      */
     private followingLeg: KLNFlightplanLeg | null = null;
+    /**
+     * #551: the editCount of FPL 0 that assertToMatchesFplIdx last saw. A higher count means FPL 0 was edited since, and
+     * with a plan leg active the leg nearest the aircraft becomes active
+     */
+    private seenEditCount: number;
 
     public turnStack: TurnStackEntry[] = []; //This is a stack, because for each turn, we keep two entries: One before the start of the turn (to account for the bank angle change) and the turn itself up to the end of the turn
     /**
@@ -143,6 +153,7 @@ export class ActiveWaypoint {
 
     constructor(bus: EventBus, userSettings: KLN90BUserSettings, private readonly sensors: Sensors, public readonly fpl0: Flightplan, public lastactiveWaypoint: Facility | null) {
         this.setting = userSettings.getSetting("activeWaypoint");
+        this.seenEditCount = fpl0.editCount;
         this.publisher = bus.getPublisher<ActiveWaypointChangedEvents>();
     }
 
@@ -498,7 +509,41 @@ export class ActiveWaypoint {
         return closestIdx;
     }
 
+    /**
+     * Whether no leg of FPL 0 is nearer the aircraft than the leg into `idx` by more than TIE_TOLERANCE_NM, each leg
+     * measured to its nearer end where the foot of the perpendicular lies outside it (segmentDistanceToNearerEnd). A tie
+     * keeps that leg (#551): in the abeam window, past the active waypoint's abeam line on the outside of the turn, the
+     * inbound and the next leg both run to the waypoint and tie, and an edit kept the active waypoint (checked in the KLN
+     * 89 trainer, 2026-11-29, a far edit 4 runs, an insert after the waypoint 2 runs). The tolerance also matters on an
+     * out-and-back plan, where the return leg lies on the outbound one and float noise alone would decide which is
+     * nearer, turning the active leg around at an edit far from the aircraft
+     * @param legs the legs of FPL 0
+     * @param idx the index of the leg's TO waypoint
+     */
+    private isClosestLeg(legs: KLNFlightplanLeg[], idx: number): boolean {
+        const pos = this.sensors.in.gps.coords;
+        const own = segmentDistanceToNearerEnd(legs[idx - 1].wpt, legs[idx].wpt, legs[idx - 1].arcData?.circle, pos) - TIE_TOLERANCE_NM;
+        for (let i = 1; i < legs.length; i++) {
+            if (i !== idx && segmentDistanceToNearerEnd(legs[i - 1].wpt, legs[i].wpt, legs[i - 1].arcData?.circle, pos) < own) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Follows an edit of FPL 0. #551: in Leg mode with a plan leg active, every edit of FPL 0 makes the leg nearest the
+     * aircraft active: an append, an insert or a delete, behind the active waypoint, in front of the from waypoint or at
+     * the far start of the plan, with the TO or the FROM flag alike, and also when the edit made no nearer leg but an
+     * existing one is nearer (checked in the KLN 89 trainer, 2026-11-29, cases 1 to 7, docs/kln89-trainer-record.md).
+     * Where the active leg is still the nearest it stays, with the handling below, which the trainer checked for that
+     * geometry (#440, #408). The edit is noticed by the editCount of FPL 0, since an edit further down the plan changes
+     * none of the legs compared here. A Direct To keeps its waypoint through any edit (case 8), and so does OBS mode,
+     * which is a Direct To here (case 9)
+     */
     private assertToMatchesFplIdx(): void {
+        const edited = this.fpl0.editCount !== this.seenEditCount;
+        this.seenEditCount = this.fpl0.editCount;
         if (this.fplIdx === -1 || this.to === null) {
             return;
         }
@@ -511,6 +556,11 @@ export class ActiveWaypoint {
         //shows the edit. A Direct To never passes (fromPlanLeg is null) and goes to its branch below, which finds the
         //target where it was
         if (this.fplIdx < legs.length && this.to === legs[this.fplIdx] && legs[this.fplIdx - 1] === this.fromPlanLeg) {
+            if (edited && !this.isClosestLeg(legs, this.fplIdx)) {
+                //#551: an edit behind the active waypoint, or far from the aircraft, and another leg is nearer
+                this.activateFpl0();
+                return;
+            }
             this.assertFollowingLegUnchanged(legs);
             return;
         }
@@ -535,23 +585,20 @@ export class ActiveWaypoint {
         //waypoints from the front first (#148), and both edits go through the same rule, by analogy (the design's call, not
         //flown in the trainer); roomSteps never deletes the from waypoint
         const idx = legs.indexOf(this.to);
-        if (idx >= 1 && legs[idx - 1] === this.fromPlanLeg) {
-            //The from and the active waypoint are still neighbors: the edit was in front of them
+        if (idx >= 1 && legs[idx - 1] === this.fromPlanLeg && this.isClosestLeg(legs, idx)) {
+            //The from and the active waypoint are still neighbors, the edit was in front of them, and their leg is still
+            //the nearest: the leg is kept. The trainer runs of 2026-10-28 that saw this (3a'' to 3d, an insert in front of
+            //the FROM) all had the aircraft on the active leg; an edit in front that made a nearer leg activated it (#551,
+            //case 6)
             this.followActiveLeg(legs, idx);
             return;
         }
-        if (idx >= 2 && legs[idx - 2] === this.fromPlanLeg) {
-            //One waypoint inserted between the from and the active waypoint
-            this.activateInsertedLeg(legs, idx - 1);
-            return;
-        }
 
-        //The from waypoint is gone: 3e, deleting the from waypoint activates the closest leg (checked in the KLN 89 trainer,
-        //2026-10-28, before and during a turn). The active waypoint gone, or more than one leg inserted between the from and
-        //the active waypoint in one edit, take the closest leg too (the design's call, section 3.3). Through the pages a
-        //waypoint is inserted one at a time and each insert is seen on its own, so only a batch edit (a procedure load, the
-        //EFB loader) reaches the second case: a cliff between one inserted leg, which becomes active, and two or more, where
-        //the closest leg is what the unit did before #440 and usually the leg to the first inserted fix anyway
+        //Every other edit activates the nearest leg (#551). This covers 3e (deleting the from waypoint activated the
+        //closest leg, checked in the KLN 89 trainer, 2026-10-28, before and during a turn), the active waypoint deleted,
+        //and a waypoint inserted between the from and the active waypoint (3f: the inserted waypoint became active from the
+        //from waypoint, 138 NM away, because its leg 8T - 8Q was the nearest, about 1.5 NM from the aircraft against
+        //about 26 NM for 8Q - 8S). activateFpl0 clears the plan and the whole turn stack, run-out included
         this.activateFpl0();
     }
 
@@ -565,8 +612,9 @@ export class ActiveWaypoint {
      *   to the leg (3b, 3b'), so the DTK and XTK follow the active leg again;
      * - the run-out of an abeam turn (#406) stays, and its alert with it (3d, one pass, medium; there the alert ended
      *   later than without the edit, which one pass cannot explain and which is not modeled).
-     * The index is set directly, as in the Direct To branch: setActiveIdx would clear the plan and turn the stack into
-     * run-outs. The #408 check of the leg after the active waypoint follows, as there
+     * Only while the active leg is still the nearest (#551, assertToMatchesFplIdx). The index is set directly, as in the
+     * Direct To branch: setActiveIdx would clear the plan and turn the stack into run-outs. The #408 check of the leg
+     * after the active waypoint follows, as there
      * @param legs the legs of FPL 0
      * @param idx the new index of the active leg
      */
@@ -577,25 +625,6 @@ export class ActiveWaypoint {
         }
         this.publisher.pub("activeWaypointChanged", this.fplIdx);
         this.assertFollowingLegUnchanged(legs);
-    }
-
-    /**
-     * #440: a waypoint was inserted between the from waypoint and the active one. It becomes the active waypoint, from the
-     * same from waypoint, however far away it is (checked in the KLN 89 trainer, 2026-10-28, 3f: 138 NM away). The active
-     * leg changes, so the plan is cleared as at any activation. A turn left over from the previous waypoint was made onto
-     * the old leg and goes, the run-out of an abeam turn included (as for #442; the design's call, 3f was not flown in a
-     * turn). The old active index is normally the new one, so setActiveIdx alone would leave the turn state: clearTurnStack
-     * clears it
-     * @param legs the legs of FPL 0
-     * @param idx the index of the inserted leg
-     */
-    private activateInsertedLeg(legs: KLNFlightplanLeg[], idx: number): void {
-        this.setActiveIdx(idx);
-        this.clearTurnStack();
-        this.to = legs[idx];
-        this.from = this.fromLegOf(this.fromPlanLeg!, this.to);
-        this.saveLastActiveWaypoint();
-        this.publisher.pub("activeWaypointChanged", this.fplIdx);
     }
 
     /**
@@ -628,7 +657,9 @@ export class ActiveWaypoint {
      *   does nothing, and the alert, timed to the new turn point, pauses when that is more than 20 s away (a3, a4);
      * - a plan to turn at the abeam line is kept (a8, a16): there was no turn at the new lead with the aircraft inside it
      *   and only 1.0 to 1.7 NM off. An abeam turn that had started is dropped with the rest of the own turn and starts
-     *   again onto the new next leg, the plan being kept and the aircraft past the abeam line;
+     *   again onto the new next leg, the plan being kept and the aircraft past the abeam line. The KLN 89 trainer did so
+     *   (2026-11-29, abeam check, 2 runs): the DTK turned to the new next leg in the first frame, the turn stayed one of
+     *   no size with the alert flashing, and the waypoint was sequenced at the new turn's bisector;
      * - what is left on the stack of the previous waypoint's turn, such as the run-out of its abeam turn (#406), is not
      *   the active waypoint's and stays (the design's call, not flown in the trainer)
      */

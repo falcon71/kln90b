@@ -36,7 +36,7 @@ const identsOf = (plan: FlightPlan): string[] => [...plan.legs()].map(l => l.leg
 const NO_GPS_SIMVARS_XML = panelXml(NO_GPS_SIMVARS);
 
 describe('the "kln90b" flight planner on the standard route', () => {
-    const {kaaa, abc} = standardRoute();
+    const {kaaa, abc, kbbb} = standardRoute();
     const xray = intersection('XRAY', 47.2, 8.7);
     const position = pointBefore(kaaa, abc, 20);
 
@@ -239,6 +239,9 @@ describe('the "kln90b" flight planner on the standard route', () => {
         unit.env.sim.set('L:KLN90B_WriteGpsSimvars', 'bool', true);
         await vi.advanceTimersByTimeAsync(300);
         expect(plan.activeLateralLeg).toBe(2); // KBBB, mirrored at the switch, without another change
+        // Onto the leg ABC - KBBB, which the sequencing above made active without moving the aircraft: an edit activates
+        // the leg nearest the aircraft (#551), and this keeps it the active one
+        await moveAircraft(unit, pointBefore(abc, kbbb, 5), {groundspeedKt: 0});
         insertLeg(unit, 3, xray); // Behind the active KBBB
         await vi.advanceTimersByTimeAsync(1000);
         expect(identsOf(plan)).toEqual(['KAAA', 'ABC', 'KBBB', 'XRAY']);

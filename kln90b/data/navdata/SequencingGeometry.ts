@@ -118,6 +118,25 @@ export function bisectorSide(wpt: LatLonInterface, inboundDtk: Degrees, nextDtk:
  * @param pos
  */
 export function segmentDistance(from: LatLonInterface, to: LatLonInterface, arc: GeoCircle | undefined, pos: LatLonInterface): NauticalMiles {
+    return legDistance(from, to, arc, pos, false);
+}
+
+/**
+ * The distance from the position to the leg from to, as segmentDistance, but to the nearer end where the foot of the
+ * perpendicular lies outside the leg. #551: the edit check of ActiveWaypoint (isClosestLeg) measures so. On the abeam
+ * plan, past the active waypoint's abeam line on the outside of the turn, the inbound leg and the next leg are then both
+ * as far as the waypoint, a tie, and an edit of FPL 0 kept the active waypoint (checked in the KLN 89 trainer,
+ * 2026-11-29, 6 runs); measured to the from end, the inbound leg would be far away
+ * @param from
+ * @param to
+ * @param arc the circle of a DME arc leg, or undefined for a great circle leg
+ * @param pos
+ */
+export function segmentDistanceToNearerEnd(from: LatLonInterface, to: LatLonInterface, arc: GeoCircle | undefined, pos: LatLonInterface): NauticalMiles {
+    return legDistance(from, to, arc, pos, true);
+}
+
+function legDistance(from: LatLonInterface, to: LatLonInterface, arc: GeoCircle | undefined, pos: LatLonInterface, toNearerEnd: boolean): NauticalMiles {
     FROM_GEOPOINT_CACHE.set(from);
     let circle: GeoCircle;
     if (arc === undefined) {
@@ -131,8 +150,16 @@ export function segmentDistance(from: LatLonInterface, to: LatLonInterface, arc:
     const between = arc === undefined
         ? isPointOnCircleBetween(FROM_GEOPOINT_CACHE, to, PROJECTED_CACHE)
         : isPointOnArcBetween(circle, from, to, PROJECTED_CACHE);
-    //The closest point is not between from and to, so the distance between the position and from is used instead
-    const distance = between ? PROJECTED_CACHE.distance(pos) : FROM_GEOPOINT_CACHE.distance(pos);
+    //The closest point is not between from and to, so the distance between the position and from (or the nearer end) is
+    //used instead
+    let distance: number;
+    if (between) {
+        distance = PROJECTED_CACHE.distance(pos);
+    } else if (toNearerEnd) {
+        distance = Math.min(FROM_GEOPOINT_CACHE.distance(pos), PROJECTED_CACHE.set(to).distance(pos));
+    } else {
+        distance = FROM_GEOPOINT_CACHE.distance(pos);
+    }
     return UnitType.GA_RADIAN.convertTo(distance, UnitType.NMILE);
 }
 

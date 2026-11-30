@@ -77,7 +77,16 @@ export function legsFit(fplIdx: number, legs: KLNFlightplanLeg[], enRoute: numbe
 export class Flightplan {
     private readonly publisher: Publisher<FlightplanEvents>;
     private publishingEnabled = true;
-
+    /**
+     * #551: counts the structural edits of this plan: inserts and deletes of legs and arcs, the pilot's removal of a
+     * procedure, and loading new legs. ActiveWaypoint compares it with the count it last saw, since an edit further down
+     * FPL 0 changes none of the legs it compares by instance, and in Leg mode every edit makes the leg nearest the aircraft
+     * active (checked in the KLN 89 trainer, 2026-11-29). Not counted: an arc entry moved in place (setArcEntry, which
+     * ActiveWaypoint.onArcEntryMoved handles), and the procedure removal at a power-on after a long interruption
+     * (removeProcedures, #423), which is not the pilot's edit and comes before the GPS has a fix. Batches count too: the
+     * check runs lazily and sees one change either way
+     */
+    public editCount = 0;
 
     constructor(public readonly idx: number, private legs: KLNFlightplanLeg[], bus: EventBus) {
         this.publisher = bus.getPublisher<FlightplanEvents>();
@@ -99,6 +108,7 @@ export class Flightplan {
             throw new Error(`Cannot have more than ${MAX_LEGS} legs!`);
         }
         this.legs.splice(idx, 0, leg);
+        this.editCount++;
         if (this.publishingEnabled) {
             this.publisher.pub("flightplanChanged", this);
         }
@@ -133,6 +143,7 @@ export class Flightplan {
 
     public deleteLeg(idx: number) {
         this.legs.splice(idx, 1);
+        this.editCount++;
         if (this.publishingEnabled) {
             this.publisher.pub("flightplanChanged", this);
         }
@@ -144,6 +155,7 @@ export class Flightplan {
      */
     public deleteArc(endIdx: number) {
         this.legs.splice(endIdx - 1, 2);
+        this.editCount++;
         if (this.publishingEnabled) {
             this.publisher.pub("flightplanChanged", this);
         }
@@ -155,6 +167,7 @@ export class Flightplan {
 
     public delete(): void {
         this.legs = [];
+        this.editCount++;
         if (this.publishingEnabled) {
             this.publisher.pub("flightplanChanged", this);
         }
@@ -166,24 +179,28 @@ export class Flightplan {
      * filters the procedure legs itself
      */
     public removeProcedures(): void {
-        this.removeLegs(leg => leg.type !== KLNLegType.USER);
+        this.removeLegs(leg => leg.type !== KLNLegType.USER, false);
     }
 
     public removeProcedure(type: KLNLegType): void {
-        this.removeLegs(leg => leg.type === type);
+        this.removeLegs(leg => leg.type === type, true);
     }
 
     /**
      * #347: removes the legs and publishes, so that the flight planner mirror follows. Only when legs went: a publish at
      * every power-on would rebuild the SDK planner for nothing. Inside a batch (startBatchInsert, #222, the procedure
-     * loads of APT 7 and 8) it does not publish: finishBatchInsert publishes once for the whole batch
+     * loads of APT 7 and 8) it does not publish: finishBatchInsert publishes once for the whole batch. `countsAsEdit`:
+     * whether the removal is the pilot's edit, which raises editCount (#551)
      */
-    private removeLegs(predicate: (leg: KLNFlightplanLeg) => boolean): void {
+    private removeLegs(predicate: (leg: KLNFlightplanLeg) => boolean, countsAsEdit: boolean): void {
         const kept = this.legs.filter(leg => !predicate(leg));
         if (kept.length === this.legs.length) {
             return;
         }
         this.legs = kept;
+        if (countsAsEdit) {
+            this.editCount++;
+        }
         if (this.publishingEnabled) {
             this.publisher.pub("flightplanChanged", this);
         }
@@ -191,6 +208,7 @@ export class Flightplan {
 
     public load(fpl: Flightplan) {
         this.legs = fpl.legs.filter(leg => leg.type === KLNLegType.USER);
+        this.editCount++;
         this.publisher.pub("flightplanChanged", this);
     }
 
@@ -201,12 +219,14 @@ export class Flightplan {
      */
     public loadLegs(legs: KLNFlightplanLeg[]): void {
         this.legs = [...legs];
+        this.editCount++;
         this.publisher.pub("flightplanChanged", this);
     }
 
     public loadInverted(fpl: Flightplan) {
         this.legs = [...fpl.legs];
         this.legs.reverse();
+        this.editCount++;
         this.publisher.pub("flightplanChanged", this);
     }
 
