@@ -1,6 +1,6 @@
 import {
     ApproachProcedure, Facility, FacilityType, FixTypeFlags, FlightPlanLeg, FlightPlanRoute, FlightPlanRouteUtils, ICAO,
-    LegTurnDirection, Procedure, UserFacilityType, VorFacility,
+    LegTurnDirection, Procedure, UserFacilityType, VorFacility, VorType,
 } from '@microsoft/msfs-sdk';
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
@@ -109,17 +109,18 @@ describe('EFB route import (KlnEfbLoader)', () => {
     });
 
     // The rule of the design doc of #77 (the maintainer's ruling): legs from the EFB route sync are not asked EN ROUTE or
-    // SID/STAR, so a terminal fix that a STAR of its airport flies over loads as an ordinary en route fix
+    // SID/STAR, so a terminal fix that a STAR of its airport flies over loads as an ordinary en route fix. A named one: the
+    // import refuses a coded terminal fix (#556)
     it('loads a terminal fly-over fix of the route without the fly-over and without asking its type (characterization, #77)', async () => {
-        const df1 = intersection('DF1', 47.1, 8.1, {airport: 'KAAA'});
-        const kaaaWithStar = withProcedures(kaaa, {arrivals: [star('ARR1', {common: [Leg.TF(df1, 0, true)]})]});
-        const unit = await bootUnit({facilities: [kaaaWithStar, df1, kbbb], efb: true});
+        const dfena = intersection('DFENA', 47.1, 8.1, {airport: 'KAAA'});
+        const kaaaWithStar = withProcedures(kaaa, {arrivals: [star('ARR1', {common: [Leg.TF(dfena, 0, true)]})]});
+        const unit = await bootUnit({facilities: [kaaaWithStar, dfena, kbbb], efb: true});
         await settle(unit);
 
-        unit.efb!.sync(efbRoute({enroute: [df1, kbbb]}));
+        unit.efb!.sync(efbRoute({enroute: [dfena, kbbb]}));
         await vi.advanceTimersByTimeAsync(2000);
 
-        expect(fplIdents(unit)).toEqual(['DF1', 'KBBB']);
+        expect(fplIdents(unit)).toEqual(['DFENA', 'KBBB']);
         expect(unit.props.memory.fplPage.flightplans[0].getLegs().map(l => l.flyOver === true)).toEqual([false, false]);
         expect(Screen.read().rows('L')).not.toContain('  TYPE WPT ');
         expect(unit.errors).toEqual([]);
@@ -559,6 +560,106 @@ describe('EFB route import of airways (#195)', () => {
 
         expect(fplIdents(unit)).toEqual(['KAAA', ...fixes.slice(0, 28).map(f => f.icaoStruct.ident), 'KBBB']);
         expect(messages(unit)).toContain('WAYPOINT X28 DELETED');
+    });
+});
+
+// #556: the import may only load what a pilot could enter on the unit. Its database holds no localizer, VOT or
+// TACAN-only station (2-2, #489), and no ident search finds a coded terminal intersection (6-5, #542), so an EFB route
+// that names one en route, on an airway or as a reference reports it like a fix the database lacks
+describe('EFB route import of fixes outside the database (#556)', () => {
+    const abc = vor('ABC', 47.25, 8.1);
+
+    async function syncEnroute(fix: Facility): Promise<HeadlessUnit> {
+        const unit = await bootUnit({facilities: [kaaa, kbbb, abc, fix], efb: true});
+        await settle(unit);
+        unit.efb!.sync(efbRoute({departure: kaaa, destination: kbbb, enroute: [fix, abc]}));
+        await vi.advanceTimersByTimeAsync(2000);
+        return unit;
+    }
+
+    it.each([['localizer', VorType.ILS], ['VOT', VorType.VOT], ['TACAN', VorType.TACAN]])(
+        'reports a %s en route deleted and loads the rest (#556)', async (_name, type) => {
+            const unit = await syncEnroute(vor('IXX', 47.2, 8.1, {type}));
+
+            expect(fplIdents(unit)).toEqual(['KAAA', 'ABC', 'KBBB']);
+            expect(messages(unit)).toContain('WAYPOINT IXX DELETED');
+        });
+
+    it('reports a coded terminal intersection en route deleted (#556)', async () => {
+        const unit = await syncEnroute(intersection('CF12', 47.2, 8.1, {airport: 'KBBB'}));
+
+        expect(fplIdents(unit)).toEqual(['KAAA', 'ABC', 'KBBB']);
+        expect(messages(unit)).toContain('WAYPOINT CF12 DELETED');
+    });
+
+    // The unit finds a named terminal fix by its ident (KLN 89 trainer, 2026-11-28, #542)
+    it('loads a named terminal intersection en route (#556)', async () => {
+        const unit = await syncEnroute(intersection('PEENA', 47.2, 8.1, {airport: 'KBBB'}));
+
+        expect(fplIdents(unit)).toEqual(['KAAA', 'PEENA', 'ABC', 'KBBB']);
+        expect(messages(unit).filter(m => m.includes('DELETED'))).toEqual([]);
+    });
+
+    describe('on an airway', () => {
+        const kmia = airport('KMIA', 25.8, -80.3);
+        const kord = airport('KORD', 41.98, -87.9);
+        const kpasa = intersection('KPASA', 26.5, -80.5);
+        const f1 = intersection('F1', 27.0, -80.6);
+        const hevan = intersection('HEVAN', 28.0, -80.8);
+        const bonnt = intersection('BONNT', 30.0, -82.0);
+        const cf12 = intersection('CF12', 27.5, -80.7, {airport: 'KMIA'});
+
+        async function syncQ118(airway: Facility[], enroute: EfbRouteSpec['enroute'], facilities: Facility[] = []): Promise<HeadlessUnit> {
+            const unit = await bootUnit({facilities: [kmia, kord, kpasa, hevan, bonnt, ...facilities], efb: true});
+            await settle(unit);
+            unit.navdata.addAirway('Q118', airway);
+            unit.efb!.sync(efbRoute({departure: kmia, destination: kord, enroute}));
+            await vi.advanceTimersByTimeAsync(2000);
+            return unit;
+        }
+
+        it('reports a localizer on an airway deleted and loads the airway\'s other fixes (#556)', async () => {
+            const loc = vor('VVV', 27.5, -80.7, {type: VorType.ILS});
+            const locOnAirway = {...intersection('VVV', 27.5, -80.7), icaoStruct: loc.icaoStruct} as Facility;
+
+            const unit = await syncQ118([kpasa, f1, locOnAirway, hevan], [kpasa, {fix: hevan, via: 'Q118'}, bonnt], [loc]);
+
+            expect(fplIdents(unit)).toEqual(['KMIA', 'KPASA', 'F1', 'HEVAN', 'BONNT', 'KORD']);
+            expect(messages(unit)).toContain('WAYPOINT VVV DELETED');
+        });
+
+        it('reports a coded terminal intersection on an airway deleted (#556)', async () => {
+            const unit = await syncQ118([kpasa, f1, cf12, hevan], [kpasa, {fix: hevan, via: 'Q118'}, bonnt]);
+
+            expect(fplIdents(unit)).toEqual(['KMIA', 'KPASA', 'F1', 'HEVAN', 'BONNT', 'KORD']);
+            expect(messages(unit)).toContain('WAYPOINT CF12 DELETED');
+        });
+
+        // The refused fix is no entry: the fix before the airway is the airport, so the leg flies direct to its exit
+        it('flies direct to the exit of an airway whose entry is refused (#556)', async () => {
+            const unit = await syncQ118([cf12, f1, hevan], [cf12, {fix: hevan, via: 'Q118'}, bonnt], [cf12]);
+
+            expect(fplIdents(unit)).toEqual(['KMIA', 'HEVAN', 'BONNT', 'KORD']);
+            expect(messages(unit)).toContain('WAYPOINT CF12 DELETED');
+        });
+    });
+
+    // A pilot enters the reference of a user waypoint as an ident too
+    it('drops a point-bearing-distance leg whose reference is a coded terminal intersection (#556)', async () => {
+        const cf12 = intersection('CF12', 49.0, 10.0, {airport: 'KAAA'});
+        const wld = intersection('WLD', 48.5, 10.5);
+        const unit = await bootUnit({facilities: [kaaa, kbbb, wld, cf12], efb: true});
+        await settle(unit);
+
+        unit.efb!.sync(efbRoute({
+            departure: kaaa, destination: kbbb,
+            enroute: [{pbd: {reference: cf12, bearing: 180, distance: 15, name: 'CF12R'}}, wld],
+        }));
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(fplIdents(unit)).toEqual(['KAAA', 'WLD', 'KBBB']);
+        expect(messages(unit)).toContain('WAYPOINT CF12 DELETED');
+        expect(userWaypoints(unit)).toEqual([]);
     });
 });
 
