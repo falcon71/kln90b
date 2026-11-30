@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {FixTypeFlags, FlightPlanner, FlightPlannerOptions, LegTurnDirection} from '@microsoft/msfs-sdk';
-import {bootUnit, settle} from '../../../harness/boot';
-import {standardRoute} from '../../../harness/fixtures';
+import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
+import {approachWorld, standardRoute} from '../../../harness/fixtures';
 import {airport, intersection, vor} from '../../../harness/navdata/builders';
 import {approach, Leg, withProcedures} from '../../../harness/navdata/procedures';
 import {savedFlightplan} from '../../../harness/storage';
@@ -169,6 +169,184 @@ describe('ActiveWaypoint on FPL 0', () => {
         await deletedDirectToTarget();
 
         expect(Screen.read().rows('R')[0]).toBe('    d›KBBB ');
+    });
+});
+
+// #555: a Direct To to a waypoint outside FPL 0 is linked to the copy of its target that an FPL 0 edit adds, wherever the
+// edit puts it, in Leg and in OBS mode; an edit that adds another waypoint links nothing (checked in the KLN 89 trainer,
+// 2026-11-30: a STAR load, hand inserts and appends, docs/kln89-trainer-record.md). 4-10, 4-11: a Direct To to a
+// waypoint of FPL 0 resumes the plan after it
+describe('a Direct To outside FPL 0 whose target an edit adds to the plan (4-10, #555)', () => {
+    const xyz = vor('XYZ', 47.6, 8.6);
+    const qrs = vor('QRS', 47.3, 8.3);
+
+    /** FPL 0 KAAA, ABC, KBBB with ABC active, then a Direct To XYZ, which is in no plan */
+    async function directToXyzOutsidePlan(storage: Record<string, unknown> = {}) {
+        const unit = await bootOnStandardRoute({position: {lat: 47.1, lon: 8.0}, facilities: [xyz, qrs], storage});
+        const aw = unit.props.memory.navPage.activeWaypoint;
+        await unit.panel.directTo('XYZ');
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(aw.getActiveFplIdx()).toBe(-1); // Precondition: outside FPL 0
+        expect(aw.isDctNavigation()).toBe(true);
+        return {unit, aw};
+    }
+
+    /** Inserts `ident` on FPL 0 in front of the waypoint `before`, or appends it behind the last waypoint for null */
+    async function insertByHand(unit: HeadlessUnit, before: string | null, ident: string) {
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        if (before === null) {
+            await unit.panel.cursorTo('L', 'KBBB');
+            await unit.panel.outer('L', 1); // the blank row behind the last waypoint
+        } else {
+            await unit.panel.cursorTo('L', before);
+        }
+        await unit.panel.enterIdent('L', ident);
+        await unit.panel.ent(); // the waypoint page
+        await unit.panel.ent(); // approved
+        await unit.panel.cursor('L');
+        await vi.advanceTimersByTimeAsync(2000);
+    }
+
+    it('links to the copy inserted by hand in the middle of FPL 0 (#555)', async () => {
+        const {unit, aw} = await directToXyzOutsidePlan();
+        const from = aw.getFromWpt()!;
+        expect(from.lat).toBeCloseTo(47.1, 4); // Precondition: the Direct To starts at the boot position
+        expect(from.lon).toBeCloseTo(8.0, 4);
+        // The aircraft moves off the direct path before the edit, so that a path laid again from the present position
+        // would differ from the kept one
+        await moveAircraft(unit, {lat: 47.1, lon: 8.4}, {groundspeedKt: 120});
+        const nav = unit.props.memory.navPage;
+        const xtk = nav.xtkToActive!;
+        expect(Math.abs(xtk)).toBeGreaterThan(5); // Precondition: well off the direct path
+
+        await insertByHand(unit, 'KBBB', 'XYZ');
+
+        expect(unit.errors).toEqual([]);
+        expect(fplIdents(unit)).toEqual(['KAAA', 'ABC', 'XYZ', 'KBBB']); // Precondition
+        expect(aw.getActiveFplIdx()).toBe(2);
+        expect(aw.isDctNavigation()).toBe(true);
+        expect(activeIdent(unit)).toBe('XYZ');
+        expect(aw.getFromWpt()!.lat).toBeCloseTo(47.1, 4); // the from point is kept (the design's call)
+        expect(aw.getFromWpt()!.lon).toBeCloseTo(8.0, 4);
+        expect(nav.xtkToActive!).toBeCloseTo(xtk, 2); // and so is the path
+        const screen = Screen.read();
+        expect(screen.rows('R')[0]).toBe('    d›XYZ  '); // NAV 1 keeps the Direct To symbol
+        expect(screen.rows('L').slice(1, 5)).toEqual(['  1:KAAA   ', '  2:ABC    ', '› 3:XYZ    ', '  4:KBBB   ']);
+    });
+
+    it('links to the copy appended at the end of FPL 0 (#555)', async () => {
+        const {unit, aw} = await directToXyzOutsidePlan();
+
+        await insertByHand(unit, null, 'XYZ');
+
+        expect(unit.errors).toEqual([]);
+        expect(fplIdents(unit)).toEqual(['KAAA', 'ABC', 'KBBB', 'XYZ']); // Precondition
+        expect(aw.getActiveFplIdx()).toBe(3);
+        expect(aw.isDctNavigation()).toBe(true);
+    });
+
+    it('stays outside the plan when the edit adds another waypoint (#555, the trainer control run)', async () => {
+        const {unit, aw} = await directToXyzOutsidePlan();
+
+        await insertByHand(unit, 'KBBB', 'QRS');
+
+        expect(unit.errors).toEqual([]);
+        expect(fplIdents(unit)).toEqual(['KAAA', 'ABC', 'QRS', 'KBBB']); // Precondition
+        expect(aw.getActiveFplIdx()).toBe(-1);
+        expect(activeIdent(unit)).toBe('XYZ');
+        expect(aw.isDctNavigation()).toBe(true);
+    });
+
+    it('stays on its copy when a second copy is inserted in front of it (#555)', async () => {
+        const {unit, aw} = await directToXyzOutsidePlan();
+        await insertByHand(unit, 'KBBB', 'XYZ');
+        expect(aw.getActiveFplIdx()).toBe(2); // Precondition: linked
+
+        await insertByHand(unit, 'ABC', 'XYZ');
+
+        expect(unit.errors).toEqual([]);
+        expect(fplIdents(unit)).toEqual(['KAAA', 'XYZ', 'ABC', 'XYZ', 'KBBB']); // Precondition
+        expect(aw.getActiveFplIdx()).toBe(3); // the arrow follows its copy, not the new first copy
+        expect(aw.isDctNavigation()).toBe(true);
+    });
+
+    it('links the OBS waypoint and keeps the course, and Leg mode then goes on to the plan copy (#555, #495)', async () => {
+        const {unit, aw} = await directToXyzOutsidePlan();
+        await unit.panel.obsMode();
+        await vi.advanceTimersByTimeAsync(2000);
+        const nav = unit.props.memory.navPage;
+        expect(nav.navmode).toBe(NavMode.ENR_OBS); // Precondition
+        const obs = unit.props.modeController.getObsTrue();
+        // Off the course line before the edit, so that a course line laid again through the present position would show
+        await moveAircraft(unit, {lat: 47.1, lon: 8.4}, {groundspeedKt: 120});
+        const xtk = nav.xtkToActive!;
+        expect(Math.abs(xtk)).toBeGreaterThan(5); // Precondition
+
+        await insertByHand(unit, 'KBBB', 'XYZ');
+
+        expect(unit.errors).toEqual([]);
+        expect(aw.getActiveFplIdx()).toBe(2);
+        expect(unit.props.modeController.getObsTrue()).toBeCloseTo(obs, 3);
+        expect(nav.xtkToActive!).toBeCloseTo(xtk, 2); // the course line and the deviation are kept
+
+        // 5-36: back to Leg on MOD 1
+        await unit.panel.selectPage('L', 'MOD 1');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(unit.errors).toEqual([]);
+        expect(nav.navmode).toBe(NavMode.ENR_LEG);
+        expect(aw.getActiveFplIdx()).toBe(2);
+        expect(activeIdent(unit)).toBe('XYZ');
+        expect(Screen.read().rows('R')[0]).toBe('     ›XYZ  '); // #495: no Direct To symbol in front of the arrow
+    });
+
+    it('links the OBS waypoint when USE? brings it into FPL 0 (#555, #503)', async () => {
+        const {kaaa, kbbb} = standardRoute();
+        const {unit, aw} = await directToXyzOutsidePlan(savedFlightplan(1, [kaaa, xyz, kbbb]));
+        await unit.panel.obsMode();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(unit.props.memory.navPage.navmode).toBe(NavMode.ENR_OBS); // Precondition
+        const obs = unit.props.modeController.getObsTrue();
+
+        // FPL 1 USE? (4-4): FPL 0 is replaced, and in OBS mode the active waypoint stays (#503)
+        const fpls = unit.props.memory.fplPage.flightplans;
+        fpls[0].load(fpls[1]);
+        unit.props.modeController.onFpl0Replaced();
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(unit.errors).toEqual([]);
+        expect(fplIdents(unit)).toEqual(['KAAA', 'XYZ', 'KBBB']); // Precondition
+        expect(aw.getActiveFplIdx()).toBe(1);
+        expect(unit.props.modeController.getObsTrue()).toBeCloseTo(obs, 3);
+    });
+
+    it('links when an approach load adds the target airport (#555, #536)', async () => {
+        const w = approachWorld();
+        const unit = await bootUnit({
+            facilities: w.facilities, position: w.north(40), storage: savedFlightplan(0, [w.enraa]),
+            panelXml: panelXml(APR_ARM_SWITCH),
+        });
+        await settle(unit);
+        const aw = unit.props.memory.navPage.activeWaypoint;
+        await unit.panel.directTo('KPRC');
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(aw.getActiveFplIdx()).toBe(-1); // Precondition: outside FPL 0
+
+        await unit.panel.selectPage('R', 'APT 8'); // KPRC, the nearest airport
+        await unit.panel.cursor('R');
+        await unit.panel.ent(); // RNAV 18
+        await unit.panel.ent(); // LOAD IN FPL
+        expect(Screen.read().rows('R').slice(2, 4)).toEqual(['TO ADD KPRC', 'AND APPR TO']); // Precondition (6-4 step 7)
+        await unit.panel.ent(); // APPROVE?
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(unit.errors).toEqual([]);
+        const kprcIdx = fplIdents(unit).indexOf('KPRC');
+        expect(kprcIdx).toBeGreaterThan(0); // Precondition: the load added KPRC
+        expect(aw.getActiveFplIdx()).toBe(kprcIdx);
+        expect(aw.isDctNavigation()).toBe(true);
     });
 });
 

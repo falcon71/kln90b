@@ -1475,3 +1475,30 @@ or reset by the agent; raw readings in
 - Left behind: the 89 closed, last FPL 0 BAE OSH FAH C29, the TRUDO1 STAR and KMKE as waypoint 10, with a Direct To KMKE
   to the plan copy; AVsoftech exited and saved FPL 0 KABR FARM KORD (its earlier 33-waypoint FPL 0 is gone); no user
   waypoints created; the VM at the desktop at 1920x1200.
+
+**2026-11-30 — the Direct To target added to FPL 0 by hand (#555)** (an agent check of about 27 minutes: whether a
+Direct To outside FPL 0 is linked to its target when an edit adds the target to the plan; the KLN 89 trainer only, at
+GS 0 near KOSH, FPL 0 BAE OSH FAH C29, the targets the intersection GAMIE and the user waypoint AA, the control D104G;
+the VM was not started, stopped or reset by the agent; raw readings in
+[kln89-trainer-data/2026-11-30/report-555.md](kln89-trainer-data/2026-11-30/report-555.md))
+- Leg mode: a hand insert of the target, in the middle of the plan ahead of or behind the aircraft's leg, and an append
+  at the end, linked the Direct To to the new plan copy: the row got the arrow and its distance, NAV 1 kept the Direct
+  To symbol with the same DTK, and a fresh ACT page showed the number (5 of 5 runs, a 6th in a later run agrees, high).
+  The link showed about 3 to 9 s after the final ENT, mostly 3.8 to 4.4 s; until then the new row had no arrow and
+  dashed distances. At GS 0 this cannot show whether the original from point is kept.
+- OBS mode: the same insert or append linked the active waypoint to the new copy, the OBS course unchanged (2 of 2,
+  high; within 0.8 s once, after about 5 s once). OBS to Leg afterwards went on to the plan copy with its number on
+  FPL 0 and ACT, NAV 1 `→ GAMIE` with no Direct To symbol and no from waypoint, the DTK the old OBS course (2 runs,
+  medium), as for any active plan waypoint on the TO side (#495).
+- A second copy of the target inserted in front of the linked copy renumbered it, and the arrow followed; one inserted
+  after it left the arrow on the first copy (2 runs, high). Which copy is linked when the target is already in the plan
+  twice was not checked: a hand edit cannot make that state.
+- Deleting the linked copy while another remained moved the Direct To to the other copy, earlier or later, within about
+  1.5 to 2.2 s; deleting the only copy kept the Direct To outside the plan (2 runs, medium; as #544).
+- Control: inserting a different waypoint kept the Direct To outside the plan (1 run, as 2026-11-29).
+- After an edit that moved the active row, the 89 drew the arrow and its distance at the old row index for 0.8 to 4 s
+  before correcting it.
+- Not checked: a moving aircraft, VOR and airport targets, other edits that add the target (USE?, an approach or SID
+  load), the AVsoftech trainer (report-552 Case A already showed it dropping the Direct To).
+- Left behind: the 89 running on NAV 1, Leg mode, GS 0, FPL 0 BAE OSH FAH C29 with OSH - FAH active, the Direct To
+  cancelled; no user waypoints created; AVsoftech not started; the VM at 1920x1200.

@@ -1842,9 +1842,9 @@ describe('APT 7 loading a procedure for an airport that FPL 0 holds twice (#480)
 
 // #555: in the KLN 89 trainer (2026-11-30, 2 runs) a STAR load that added the airport moved a Direct To to that airport,
 // made outside the plan, onto the new plan copy: the Direct To symbol stayed, and FPL 0 and a fresh ACT page showed its
-// number. Ours keeps the Direct To outside the plan. This turns red once #555 is fixed; then drop the `.fails`
+// number. The same rule links any FPL 0 edit that adds the target (test/render/data/flightplan/ActiveWaypoint.test.ts)
 describe('APT 7 STAR load under a Direct To to its airport outside FPL 0 (6-23, #555)', () => {
-    it.fails('moves the Direct To onto the airport the load adds to FPL 0 (#555)', async () => {
+    it('moves the Direct To onto the airport the load adds to FPL 0 (#555)', async () => {
         const world = sidStarWorld({sids: [], stars: true});
         const [, enraa, , , , , , , , sidac] = world.facilities;
         const unit = await bootUnit({...world, storage: savedFlightplan(0, [enraa, sidac])});
