@@ -110,8 +110,10 @@ export function bisectorSide(wpt: LatLonInterface, inboundDtk: Degrees, nextDtk:
 
 /**
  * The distance from the position to the leg from to: the perpendicular distance while the foot of the perpendicular
- * lies between the ends, otherwise the distance to from. Otherwise-to-from and not to the nearer end is the rule
- * of the leg search in ActiveWaypoint.findClosestLegIdx (checked in the KLN 89 trainer, see the comment there).
+ * lies between the ends, otherwise the distance to from. The measure of the off-leg sequencing
+ * (NavCalculator.tickOffLeg), which compares the active and the next leg: there it gives the same sequencing point as
+ * segmentDistanceToNearerEnd, since past the abeam line both legs tie at the waypoint and that check sequences on a
+ * tie. The leg search measures to the nearer end instead (#554).
  * @param from
  * @param to
  * @param arc the circle of a DME arc leg, or undefined for a great circle leg
@@ -123,10 +125,12 @@ export function segmentDistance(from: LatLonInterface, to: LatLonInterface, arc:
 
 /**
  * The distance from the position to the leg from to, as segmentDistance, but to the nearer end where the foot of the
- * perpendicular lies outside the leg. #551: the edit check of ActiveWaypoint (isClosestLeg) measures so. On the abeam
- * plan, past the active waypoint's abeam line on the outside of the turn, the inbound leg and the next leg are then both
- * as far as the waypoint, a tie, and an edit of FPL 0 kept the active waypoint (checked in the KLN 89 trainer,
- * 2026-11-29, 6 runs); measured to the from end, the inbound leg would be far away
+ * perpendicular lies outside the leg. The leg search of ActiveWaypoint (findClosestLegIdx, #554) and its edit check
+ * (isClosestLeg, #551) measure so: past the last waypoint the KLN 89 activated the last leg, where the distance to its
+ * from waypoint would have picked another (checked in the KLN 89 trainer, 2026-11-30, 7 runs). On the abeam plan, past
+ * the active waypoint's abeam line on the outside of the turn, the inbound leg and the next leg are then both as far as
+ * the waypoint, a tie, and an edit of FPL 0 kept the active waypoint (checked in the KLN 89 trainer, 2026-11-29, 6
+ * runs); measured to the from end, the inbound leg would be far away
  * @param from
  * @param to
  * @param arc the circle of a DME arc leg, or undefined for a great circle leg

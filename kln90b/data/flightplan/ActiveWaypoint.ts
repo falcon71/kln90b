@@ -11,7 +11,7 @@ import {
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "./Flightplan";
 import {KLN90BUserSettings} from "../../settings/KLN90BUserSettings";
 import {Sensors} from "../../Sensors";
-import {segmentDistance, segmentDistanceToNearerEnd} from "../navdata/SequencingGeometry";
+import {segmentDistanceToNearerEnd} from "../navdata/SequencingGeometry";
 import {Degrees} from "../Units";
 
 
@@ -487,7 +487,11 @@ export class ActiveWaypoint {
     }
 
     /**
-     * Returns the leg, that is closest to the current plane location.
+     * Returns the leg, that is closest to the current plane location, each leg measured to its nearer end where the foot
+     * of the perpendicular lies outside it (segmentDistanceToNearerEnd). #554: past the last waypoint the unit activated
+     * the last leg with the FROM flag, where the distance to its from waypoint would have picked a middle leg 8 to 31 NM
+     * away, and in the abeam window at a waypoint it took the leg into the waypoint, the second leg of the plan, so not
+     * the first leg (checked in the KLN 89 trainer, 2026-11-30, 7 runs past the last waypoint, 2 in the window).
      * If the flightplan contains at least two waypoints, then a solution will always be found (checked in the KLN 89 trainer)
      * @param legs
      * @private
@@ -498,7 +502,7 @@ export class ActiveWaypoint {
         for (let i = 1; i < legs.length; i++) {
             const from = legs[i - 1];
             const to = legs[i].wpt;
-            const dist = segmentDistance(from.wpt, to, from.arcData?.circle, this.sensors.in.gps.coords);
+            const dist = segmentDistanceToNearerEnd(from.wpt, to, from.arcData?.circle, this.sensors.in.gps.coords);
 
             if (dist < distMin) {
                 distMin = dist;

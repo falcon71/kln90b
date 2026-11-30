@@ -336,7 +336,7 @@ describe('the active leg after loading an approach with a missed approach to its
         expect(unit.errors).toEqual([]);
         // By hand (flat earth): the aircraft is 0.13 NM west of the final course and 2.23 NM south of VVV, beyond it. Its
         // closest point on the circle of the legs VVV - MAPAA and MAPAA - VVV is not between their waypoints, so those
-        // legs count by the distance to their first waypoint (2.23 and 7.23 NM). The leg IFAAA - VVV passes 1.0 NM away,
+        // legs count by the distance to their nearer end, VVV for both (2.23 NM, #554). The leg IFAAA - VVV passes 1.0 NM away,
         // its closest point is between its waypoints, and it wins. Without the between check the legs on the final course
         // count 0.13 NM (index 3 wins); the old rule of 42099f3 gives index 4.
         expect(aw.getActiveFplIdx()).toBe(2);

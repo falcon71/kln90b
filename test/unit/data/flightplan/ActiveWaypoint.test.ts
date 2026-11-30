@@ -106,18 +106,37 @@ describe('ActiveWaypoint.activateFpl0 with two waypoints always activates (#34)'
     });
 });
 
-// #554: the closest-leg search measures past a leg's end to its from waypoint. In the KLN 89 trainer (2026-11-29, the
-// abeam check, 2 runs) USE? with the aircraft past the waypoint's abeam line on the outside of the turn, before the
-// bisector, activated the leg into the waypoint: both legs are as far as the waypoint there, and the earlier one won.
-// Here the left turn at ABC of the open box; the aircraft is 1 NM past ABC and 3 NM south of the inbound line
+// #554: the closest-leg search measures past a leg's end to its nearer end. In the KLN 89 trainer (2026-11-29, the abeam
+// check, 2 runs; 2026-11-30, 2 runs with the leg into the waypoint as the plan's second leg) USE? with the aircraft past
+// the waypoint's abeam line on the outside of the turn, before the bisector, activated the leg into the waypoint: both
+// legs are as far as the waypoint there, and the earlier one won. Here the left turn at ABC of the open box; the
+// aircraft is 1 NM past ABC and 3 NM south of the inbound line. Measured to its from end, KAAA - ABC would be about 41 NM
+// away and DEF would win
 describe('ActiveWaypoint.activateFpl0 past the abeam line of a waypoint', () => {
-    it.fails('activates the leg into the waypoint when both legs are as far as the waypoint (#554)', () => {
+    it('activates the leg into the waypoint when both legs are as far as the waypoint (#554)', () => {
         const aw = activeWaypointOver([A, B, C, D].map(user), pointFrom(pointFrom(B, 90, 1), 180, 3));
 
         aw.activateFpl0();
 
         expect(aw.getActiveFplIdx()).toBe(1);
         expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('ABC');
+    });
+});
+
+// #554, KLN 89 trainer 2026-11-30 (B2a, B2b, X1: Use? 4 runs, jump 3): 5 NM past the last waypoint on the extension of
+// the last leg, the last leg is active with the FROM flag. KAAA - ABC runs east 40 NM; XYZ is 30 NM from ABC on 300. The
+// aircraft, 5 NM past XYZ, is about 17.5 NM north of KAAA - ABC (the foot on the leg) and 35 NM from ABC: measured to
+// the from end, the first leg would win
+describe('ActiveWaypoint.activateFpl0 past the last waypoint', () => {
+    it('activates the last leg when the aircraft is past its end and an earlier leg is nearer than its from waypoint (#554)', () => {
+        const xPos = pointFrom(B, 300, 30);
+        const X = vor('XYZ', xPos.lat, xPos.lon);
+        const aw = activeWaypointOver([A, B, X].map(user), pointFrom(xPos, courseDeg(B, xPos), 5));
+
+        aw.activateFpl0();
+
+        expect(aw.getActiveFplIdx()).toBe(2);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('XYZ');
     });
 });
 
@@ -212,7 +231,8 @@ describe('ActiveWaypoint.activateFpl0 on a DME arc', () => {
     // The arc must reach the leg search as an arc. Treated as the great circle P to Q (the chord), this position inside
     // the circle, 3 NM out on the 040 radial, is about 6.8 NM from the chord with its foot inside the chord, against
     // about 7.7 NM from the leg Q to R, so the chord would win. On the arc it lies on the radial beyond the arc's end
-    // at Q, so its foot is outside the arc and the distance to P, about 12 NM, loses against Q to R (#121)
+    // at Q, so its foot is outside the arc and the arc counts its distance to the nearer end Q (#554), about 7.9 NM,
+    // which loses against Q to R (#121)
     it('activates the leg Q to R for an aircraft inside the DME circle beyond the end of the arc, at the 040 radial (#121)', () => {
         const {station, legs} = arcPlan();
         const aw = activeWaypointOver(legs, pointFrom(station, 40, 3));
