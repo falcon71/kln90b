@@ -1426,3 +1426,29 @@ started, stopped or reset by the agent; the AVsoftech trainer was not used; raw 
 - Left behind: the 89 running, NAV 1, Leg mode, knob pushed, a message pending; FPL 0 OSH GRB OSH with OSH - GRB active;
   new FPL 7 C29 BAE OSH FAH, FPL 8 OSH GRB OSH, FPL 9 C29 DLL HRK BAE, FPL 10 DLL GRB HRK BJB; no user waypoints changed;
   SET 1 GS 0 near N44°31.26' W88°12.53', HDG 223; SET 4 off as found.
+
+**2026-11-30 — an FPL 0 edit right after the bisector sequencing (#553)** (an agent check of about 48 minutes: what an
+edit does right after the waypoint of an abeam turn was sequenced at the bisector, while the inbound and the active leg
+are both nearest at that waypoint; the KLN 89 trainer, FPL 6 BAE OSH FAH, SET 4 turn anticipation on for the passes,
+each pass the 2026-11-29 jump to 9B at GS 120, a 4 Hz screenshot recorder and a script that committed a staged edit a
+set time after the sequencing; the VM was not started, stopped or reset by the agent; raw readings in
+[kln89-trainer-data/2026-11-30/report-edit-after-bisector.md](kln89-trainer-data/2026-11-30/report-edit-after-bisector.md))
+- No edit (2 passes): OSH was sequenced at the bisector (bearing 144-145 to OSH) about 170 s after the jump. Line 2
+  stayed the distance to OSH through the sequencing, with no step in line 2 or the DTK, and became the plain cross track
+  only when the aircraft crossed the perpendicular to OSH - FAH through OSH, about 55 s later, without a kink (high).
+- Edits in that tie region (C29 appended twice, inserted at the start once, 5.75, 10.75 and 40.5 s after the
+  sequencing): FAH stayed active in every 4 Hz frame, OSH never appeared; DTK stayed 119, the arrow kept flashing, and
+  line 2 went on with the run-out (1.8 and 1.7 NM against 1.6 to 1.7 without the edit), not the plain cross track of
+  about 0.9 NM (high, 3 runs; the third cannot separate the two readings).
+- Past the perpendicular (no tie) an edit kept OSH - FAH, and line 2 went on as the cross track (medium-high, 1 clean run
+  and a delete).
+- Indirect (medium): every edit snaps the take-home heading to the DTK of a leg. In the tie region it snapped to the
+  inbound DTK 352 although FAH stayed active; past the perpendicular to 119. That fits an edit that picks the earlier leg
+  on the tie and sequences again at once while keeping the turn state, but it rests on a take-home artifact. The
+  "about 355" of 2026-11-29 was that same snap to the active leg's DTK.
+- Not settled: a re-activation shorter than a quarter second; a delete inside the tie region; line 2 in the frame of the
+  edit itself (the 89 shows one page, so the first NAV 1 frame came 3.5 to 4 s after the commit).
+- After an insert at the start the FPL 0 leg bracket and distance column stayed drawn at the old rows for more than 3 s
+  (a display lag; the status column was right).
+- Left behind: the 89 running, NAV 1, Leg mode, knob pushed, a message pending; FPL 0 BAE OSH FAH C29 with OSH - FAH
+  active; no plans or user waypoints changed; SET 1 GS 0 near N43°58.47' W88°29.24', HDG 133; SET 4 off as found.

@@ -61,4 +61,12 @@ on the heading.
 - Flight stage: an edit on the outside of a turn, past the bisector, still as far from the waypoint on both legs, ends
   on the next leg within a calculation or two (approach 1's risk). If it does not, stop and report.
 
+**Amendment (2026-11-30, after a second trainer check).** Approach 1 as first built broke the #408 a8 flight test: an
+edit right after the bisector sequencing of an abeam turn, while the inbound and the active leg still tie at the
+waypoint just sequenced, re-activated the inbound leg, and the re-sequencing lost the run-out (XTK jumped about 1.9 NM).
+At the maintainer's request the KLN 89 was checked for exactly that (`docs/kln89-trainer-data/2026-11-30/report-edit-after-bisector.md`):
+the active waypoint, the DTK and the run-out on line 2 went on unchanged through such edits (high, 3 runs). So the edit
+check keeps the active leg also where it ties with the chosen leg at its own from waypoint (`isClosestLeg`); a tie
+along the leg, as on an out-and-back, still goes to the earlier leg. Activation is unchanged.
+
 **Left to the builder.** Comment wording; the exact positions of the new tests; where in the record the block goes.

@@ -141,17 +141,45 @@ describe('ActiveWaypoint.activateFpl0 past the last waypoint', () => {
 });
 
 // #553: on an out-and-back plan KAAA OUT KAAA the return leg lies on the outbound leg, and the two distances differ only
-// by float noise. The aircraft is 2 NM along the outbound leg (on 037) and 0.75 NM to its right: the outbound leg should
-// be activated, but the noise picks the return leg here (one of 19 such positions in 507 sampled)
+// by float noise. The KLN 89 activated the earlier leg, the outbound one, at every position on and beside the common
+// track, whatever the heading (KLN 89 trainer, 2026-11-30: OSH GRB OSH, 12 positions, Use? 10 runs, jump 8). The leg
+// runs on 037, since on a leg along a parallel the two distances happen to come out identical
 describe('ActiveWaypoint.activateFpl0 on an out-and-back plan', () => {
-    it.fails('activates the outbound leg when the aircraft is on it, not the return leg on top of it (#553)', () => {
-        const outPos = pointFrom(A, 37, 40);
-        const out = vor('OUT', outPos.lat, outPos.lon);
+    const outPos = pointFrom(A, 37, 40);
+    const out = vor('OUT', outPos.lat, outPos.lon);
+
+    // Before the fix the noise picked the return leg here, 2 NM along and 0.75 NM to the right (one of 19 positions in 507)
+    it('activates the outbound leg when the aircraft is on it, not the return leg on top of it (#553)', () => {
         const aw = activeWaypointOver([A, out, A].map(user), pointFrom(pointFrom(A, 37, 2), 127, 0.75));
 
         aw.activateFpl0();
 
         expect(aw.getActiveFplIdx()).toBe(1);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('OUT');
+    });
+
+    it('activates the outbound leg wherever the aircraft is on or beside the common track (#553)', () => {
+        const flipped: string[] = [];
+        for (let along = 1; along <= 39; along += 1) {
+            for (let beside = -1.5; beside <= 1.5; beside += 0.25) {
+                const aw = activeWaypointOver([A, out, A].map(user), pointFrom(pointFrom(A, 37, along), 127, beside));
+                aw.activateFpl0();
+                if (aw.getActiveFplIdx() !== 1) {
+                    flipped.push(`${along}/${beside}`);
+                }
+            }
+        }
+        expect(flipped).toEqual([]);
+    });
+
+    // Not flown in the trainer: the same tie inside a longer plan GHI KAAA OUT KAAA GHI. GHI lies 40 NM north of KAAA, so
+    // GHI - KAAA and KAAA - GHI pass about 1.8 NM from the aircraft, against 0.75 NM for the two legs of the tie
+    it('activates the outbound leg of an out-and-back in the middle of a plan (#553)', () => {
+        const aw = activeWaypointOver([D, A, out, A, D].map(user), pointFrom(pointFrom(A, 37, 2), 127, 0.75));
+
+        aw.activateFpl0();
+
+        expect(aw.getActiveFplIdx()).toBe(2);
         expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('OUT');
     });
 });
@@ -1206,10 +1234,10 @@ describe('ActiveWaypoint after an FPL 0 edit with a plan leg active (KLN 89 trai
         expect(aw.getFromWpt()!.icaoStruct.ident).toBe('DEF');
     });
 
-    // A tie keeps the active leg (the design's call). On an out-and-back plan KAAA ABC KAAA the return leg lies on the
-    // outbound leg, at the same distance from the aircraft but for float noise: an edit far from the aircraft must not
-    // turn the active leg around. Sampled over positions on and beside the outbound leg; the leg runs on 037, since on a
-    // leg along a parallel the two distances happen to come out identical
+    // A tie goes to the earlier leg, at an edit as at an activation (#553). On an out-and-back plan KAAA OUT KAAA the
+    // return leg lies on the outbound leg, at the same distance from the aircraft but for float noise: an edit far from
+    // the aircraft must not turn the outbound leg around. Sampled over positions on and beside the outbound leg; the leg
+    // runs on 037, since on a leg along a parallel the two distances happen to come out identical
     it('keeps the outbound leg of an out-and-back plan through an append far from the aircraft', () => {
         const outPos = pointFrom(A, 37, 40);
         const out = vor('OUT', outPos.lat, outPos.lon);
@@ -1229,6 +1257,97 @@ describe('ActiveWaypoint after an FPL 0 edit with a plan leg active (KLN 89 trai
             }
         }
         expect(flipped).toEqual([]);
+    });
+
+    // The other side of the tie (#553): with the return leg active, an append and a delete far from the aircraft turned
+    // the KLN 89 to the outbound leg, the earlier one (KLN 89 trainer, 2026-11-30, E1 and E2, OSH GRB OSH 2.1 to 2.6 NM
+    // before GRB). Here 6 NM before OUT, 0.3 NM to the right of the outbound leg
+    it('turns to the outbound leg at an append and at a delete when the return leg of an out-and-back plan is active (KLN 89 trainer, 2026-11-30)', () => {
+        const outPos = pointFrom(A, 37, 40);
+        const out = vor('OUT', outPos.lat, outPos.lon);
+        const far = pointFrom(A, 217, 60);
+        const {aw, fpl, coords} = activeOver([A, out, A], pointFrom(A, 37, 20), 1, 'OUT');
+        aw.sequenceToNextWaypoint();
+        const pos = pointFrom(pointFrom(A, 37, 34), 127, 0.3);
+        coords.set(pos.lat, pos.lon);
+        expect(aw.getActiveFplIdx()).toBe(2); // Precondition: the return leg is active, no edit yet
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('KAAA');
+
+        fpl.insertLeg(3, user(intersection('FAR', far.lat, far.lon)));
+
+        expect(aw.getActiveFplIdx()).toBe(1);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('OUT');
+        expect(aw.getFromWpt()!.icaoStruct.ident).toBe('KAAA');
+
+        aw.sequenceToNextWaypoint();
+        expect(aw.getActiveFplIdx()).toBe(2); // Precondition: the return leg is active again
+
+        fpl.deleteLeg(3);
+
+        expect(aw.getActiveFplIdx()).toBe(1);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('OUT');
+    });
+
+    // Past the bisector of a turn on its outside, after the waypoint was sequenced, the inbound and the next leg are both
+    // still as far as the waypoint. That tie lies at the active leg's from waypoint, and an edit kept the active leg and
+    // its turn: the KLN 89 showed FAH active in every frame and line 2 went on with the run-out of the abeam turn (KLN 89
+    // trainer, 2026-11-30, the edit after the bisector, 3 runs; #553). The left turn at ABC of the open box: on its
+    // outside, between the bearings 090 and 180 from ABC, both legs are nearest at ABC; the bisector's outside ray is 135,
+    // so 110 is past it
+    // The tie at the from waypoint keeps the active leg only while no leg is nearer (#551: an edit far from the aircraft
+    // activated an existing nearer leg, KLN 89 trainer, 2026-11-29). DEF is active, but the aircraft is 5 NM before ABC
+    // and 0.5 NM south of KAAA - ABC: ABC - DEF is nearest at ABC, its from waypoint, about 5 NM away, KAAA - ABC 0.5 NM
+    it('activates a nearer leg at an edit while the active leg is nearest at its from waypoint (#551, #553)', () => {
+        const {aw, fpl, coords} = activeOver([A, B, C, D], pointFrom(A, 90, 20), 1, 'ABC');
+        aw.sequenceToNextWaypoint();
+        const pos = pointFrom(pointFrom(B, 270, 5), 180, 0.5);
+        coords.set(pos.lat, pos.lon);
+        expect(aw.getActiveFplIdx()).toBe(2); // Precondition: DEF is active, no edit yet
+        const jPos = pointFrom(D, 270, 60);
+
+        fpl.insertLeg(4, user(vor('JJJ', jPos.lat, jPos.lon)));
+
+        expect(aw.getActiveFplIdx()).toBe(1);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('ABC');
+    });
+
+    // The same tie through the branch of an edit in front of the from waypoint (#440): the KLN 89 run E2 inserted C29 at
+    // the start of the plan 10.75 s after the bisector sequencing, and FAH stayed active with the run-out on line 2
+    // (KLN 89 trainer, 2026-11-30, the edit after the bisector). A real run-out, since followActiveLeg drops any other
+    // turn left over from the waypoint just sequenced (3b)
+    it('keeps the next leg and the run-out at an insert at the start past the bisector (KLN 89 trainer, 2026-11-30, E2)', () => {
+        const {aw, fpl, coords} = activeOver([A, B, C, D], pointFrom(A, 90, 20), 1, 'ABC');
+        aw.sequenceToNextWaypoint();
+        const runOut = TurnStackEntry.runOut(TurnStackEntry.abeamTurn(B, GeoCircle.createGreatCircle(B, C), 'left'));
+        aw.turnStack.push(runOut);
+        const pos = pointFrom(B, 110, 3);
+        coords.set(pos.lat, pos.lon);
+        expect(aw.getActiveFplIdx()).toBe(2); // Precondition: DEF is active, no edit yet
+        const jPos = pointFrom(A, 270, 60);
+
+        fpl.insertLeg(0, user(vor('JJJ', jPos.lat, jPos.lon)));
+
+        expect(aw.getActiveFplIdx()).toBe(3);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('DEF');
+        expect(aw.getFromWpt()!.icaoStruct.ident).toBe('ABC');
+        expect(aw.turnStack).toEqual([runOut]);
+    });
+
+    it('keeps the next leg and its turn at an edit past the bisector, where both legs are as far as the waypoint (KLN 89 trainer, 2026-11-30)', () => {
+        const {aw, fpl, coords} = activeOver([A, B, C, D], pointFrom(A, 90, 20), 1, 'ABC');
+        aw.sequenceToNextWaypoint();
+        const runOut = anyTurn();
+        aw.turnStack.push(runOut);
+        const pos = pointFrom(B, 110, 3);
+        coords.set(pos.lat, pos.lon);
+        expect(aw.getActiveFplIdx()).toBe(2); // Precondition: DEF is active, no edit yet
+        const jPos = pointFrom(D, 270, 60);
+
+        fpl.insertLeg(4, user(vor('JJJ', jPos.lat, jPos.lon)));
+
+        expect(aw.getActiveFplIdx()).toBe(2);
+        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('DEF');
+        expect(aw.turnStack).toEqual([runOut]);
     });
 
     // deleteArc is an edit (#511): deleting the arc PPP - QQQ behind the active leg joins BBB - RRR, through the aircraft.
@@ -1275,7 +1394,8 @@ describe('ActiveWaypoint after an FPL 0 edit with a plan leg active (KLN 89 trai
     // The abeam window (KLN 89 trainer, 2026-11-29, abeam check): on the abeam plan the aircraft passes the active waypoint
     // well off the inbound leg, on the outside of the turn, and the waypoint stays active until the sequencing at the
     // bisector. A far edit (4 runs) and an insert after the active waypoint (2 runs) in that window kept it: the distances
-    // to the inbound leg and to the next leg both run to the waypoint and tie, and a tie keeps the active leg. Here the
+    // to the inbound leg and to the next leg both run to the waypoint and tie, and a tie goes to the earlier leg, the
+    // active one here (#553; the 2026-11-30 check showed it is the earlier leg, not the active one, that wins). Here the
     // left turn at ABC from KAAA - ABC (east) onto ABC - DEF (north); the aircraft is 1 NM past ABC and 3 NM south of the
     // inbound line, about 3.2 NM from ABC, which is the nearest point of both legs. Measured to the from end past a leg,
     // KAAA - ABC would be about 41 NM away and DEF would win

@@ -65,11 +65,12 @@ describe('procedures through APT 8 (harness)', () => {
         // The CA leg and the repeated fixes are gone: each fix appears once
         expect(fplIdents(unit).sort()).toEqual(['FAFAA', 'IAFAA', 'IFAAA', 'KPRC', 'MAHAA', 'MAPAA']);
         // The load switched the left side to FPL 0. The page scrolls to the active leg (the MAP, where the unit sits) at
-        // the next calculation tick, which comes within one second; the screen right after ENT can still show the top
+        // the next calculation tick, which comes within one second; the screen right after ENT can still show the top.
+        // On the MAP the legs into and out of it tie, and the earlier one, FAFAA - MAPAA, is active (#553)
         await vi.advanceTimersByTimeAsync(1000);
         expect(Screen.read().leftName()).toBe('FPL 0');
         const left = rows('L');
-        expect(left).toContain('  3 FAFAAá');
+        expect(left).toContain('Á 3 FAFAAá');
         expect(left.some(r => r.endsWith('4 MAPAAã'))).toBe(true);
         expect(left.some(r => r.endsWith('5 MAHAAâ'))).toBe(true);
     });
@@ -175,8 +176,9 @@ describe('FrontPanel.loadProcedure (harness)', () => {
         expect(idents(unit, KLNLegType.APP)).toEqual(['IAFAA', 'IFAAA', 'FAFAA', 'MAPAA', 'MAHAA']);
         expect(Screen.read().status().right).not.toBe('CRSR');
         expect(Screen.read().leftName()).toBe('FPL 0');
-        // The unit sits at the MAP, so FPL 0 has scrolled to the active leg: the wait of the helper is what shows it
-        expect(rows('L')).toEqual(['  2 IFAAA', '  3 FAFAAá', 'Á 4 MAPAAã', '*NO WPT SEQ', 'À 5 MAHAAâ', '  6:KPRC']);
+        // The unit sits at the MAP, so FPL 0 has scrolled to the active leg: the wait of the helper is what shows it. On
+        // the MAP the legs into and out of it tie, and the earlier one, FAFAA - MAPAA, is active (#553)
+        expect(rows('L')).toEqual(['  2 IFAAA', 'Á 3 FAFAAá', 'À 4 MAPAAã', '*NO WPT SEQ', '  5 MAHAAâ', '  6:KPRC']);
     });
 
     it('selects the given airport when the world has two', async () => {

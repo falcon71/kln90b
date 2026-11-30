@@ -6,6 +6,7 @@ import {
     ICAO,
     LatLonInterface,
     Publisher,
+    UnitType,
     UserSetting,
 } from "@microsoft/msfs-sdk";
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "./Flightplan";
@@ -22,8 +23,9 @@ export interface FromLeg {
 
 const CACHED_CIRCLE = new GeoCircle(new Float64Array(3), 0);
 /**
- * #551: how much nearer another leg must be than the active one to take over at an edit of FPL 0. About 6 ft, far above
- * float noise and far below any difference the pilot could see (the design's call)
+ * #551, #553: how much nearer a later leg must be than an earlier one to win the search for the nearest leg; within it
+ * the two tie and the earlier leg wins. About 6 ft, far above float noise and far below any difference the pilot could
+ * see (the design's call)
  */
 const TIE_TOLERANCE_NM = 0.001;
 
@@ -492,6 +494,10 @@ export class ActiveWaypoint {
      * the last leg with the FROM flag, where the distance to its from waypoint would have picked a middle leg 8 to 31 NM
      * away, and in the abeam window at a waypoint it took the leg into the waypoint, the second leg of the plan, so not
      * the first leg (checked in the KLN 89 trainer, 2026-11-30, 7 runs past the last waypoint, 2 in the window).
+     * #553: a tie within TIE_TOLERANCE_NM goes to the earlier leg in plan order, whatever leg was active and whatever the
+     * heading. On an out-and-back plan the return leg lies on the outbound one, and the unit activated the outbound leg
+     * at every position on and beside the common track, also with the return leg active before (checked in the KLN 89
+     * trainer, 2026-11-30, 12 positions, Use? 10 runs, jump 8, edit 2); without the tolerance float noise decided.
      * If the flightplan contains at least two waypoints, then a solution will always be found (checked in the KLN 89 trainer)
      * @param legs
      * @private
@@ -504,7 +510,7 @@ export class ActiveWaypoint {
             const to = legs[i].wpt;
             const dist = segmentDistanceToNearerEnd(from.wpt, to, from.arcData?.circle, this.sensors.in.gps.coords);
 
-            if (dist < distMin) {
+            if (dist < distMin - TIE_TOLERANCE_NM) {
                 distMin = dist;
                 closestIdx = i;
             }
@@ -514,25 +520,32 @@ export class ActiveWaypoint {
     }
 
     /**
-     * Whether no leg of FPL 0 is nearer the aircraft than the leg into `idx` by more than TIE_TOLERANCE_NM, each leg
-     * measured to its nearer end where the foot of the perpendicular lies outside it (segmentDistanceToNearerEnd). A tie
-     * keeps that leg (#551): in the abeam window, past the active waypoint's abeam line on the outside of the turn, the
-     * inbound and the next leg both run to the waypoint and tie, and an edit kept the active waypoint (checked in the KLN
-     * 89 trainer, 2026-11-29, a far edit 4 runs, an insert after the waypoint 2 runs). The tolerance also matters on an
-     * out-and-back plan, where the return leg lies on the outbound one and float noise alone would decide which is
-     * nearer, turning the active leg around at an edit far from the aircraft
+     * Whether an edit of FPL 0 keeps the leg into `idx` (#551, #553): where it is the leg findClosestLegIdx picks (the
+     * nearest, measured to its nearer end outside the leg, the earlier leg on a tie), or where it ties with that leg at
+     * its own from waypoint.
+     * - A tie along the leg goes to the earlier leg: with the return leg of an out-and-back plan active, an append and a
+     *   delete turned the unit to the outbound leg (checked in the KLN 89 trainer, 2026-11-30, 2 runs).
+     * - A tie at the from waypoint keeps the active leg and its turn: right after the sequencing at the bisector of an
+     *   abeam turn, while the inbound and the active leg are both nearest at the waypoint just sequenced, edits left the
+     *   active waypoint, the DTK and the run-out on line 2 as they were (checked in the KLN 89 trainer, 2026-11-30, 3
+     *   runs).
+     * - In the abeam window, past the active waypoint's abeam line on the outside of the turn, the inbound and the next
+     *   leg tie at the waypoint, and the active leg, the earlier one, stays (checked in the KLN 89 trainer, 2026-11-29, a
+     *   far edit 4 runs, an insert after the waypoint 2 runs)
      * @param legs the legs of FPL 0
      * @param idx the index of the leg's TO waypoint
      */
     private isClosestLeg(legs: KLNFlightplanLeg[], idx: number): boolean {
-        const pos = this.sensors.in.gps.coords;
-        const own = segmentDistanceToNearerEnd(legs[idx - 1].wpt, legs[idx].wpt, legs[idx - 1].arcData?.circle, pos) - TIE_TOLERANCE_NM;
-        for (let i = 1; i < legs.length; i++) {
-            if (i !== idx && segmentDistanceToNearerEnd(legs[i - 1].wpt, legs[i].wpt, legs[i - 1].arcData?.circle, pos) < own) {
-                return false;
-            }
+        const closest = this.findClosestLegIdx(legs);
+        if (closest === idx) {
+            return true;
         }
-        return true;
+        const pos = this.sensors.in.gps.coords;
+        const from = legs[idx - 1];
+        const own = segmentDistanceToNearerEnd(from.wpt, legs[idx].wpt, from.arcData?.circle, pos);
+        const toFrom = UnitType.GA_RADIAN.convertTo(pos.distance(from.wpt), UnitType.NMILE);
+        const best = segmentDistanceToNearerEnd(legs[closest - 1].wpt, legs[closest].wpt, legs[closest - 1].arcData?.circle, pos);
+        return Math.abs(own - toFrom) <= TIE_TOLERANCE_NM && own - best <= TIE_TOLERANCE_NM;
     }
 
     /**
@@ -540,8 +553,8 @@ export class ActiveWaypoint {
      * aircraft active: an append, an insert or a delete, behind the active waypoint, in front of the from waypoint or at
      * the far start of the plan, with the TO or the FROM flag alike, and also when the edit made no nearer leg but an
      * existing one is nearer (checked in the KLN 89 trainer, 2026-11-29, cases 1 to 7, docs/kln89-trainer-record.md).
-     * Where the active leg is still the nearest it stays, with the handling below, which the trainer checked for that
-     * geometry (#440, #408). The edit is noticed by the editCount of FPL 0, since an edit further down the plan changes
+     * Where the active leg is still the leg that activateFpl0 would pick (the nearest, the earlier leg on a tie, #553)
+     * it stays, with the handling below, which the trainer checked for that geometry (#440, #408). The edit is noticed by the editCount of FPL 0, since an edit further down the plan changes
      * none of the legs compared here. A Direct To keeps its waypoint through any edit (case 8), and so does OBS mode,
      * which is a Direct To here (case 9)
      */
@@ -561,7 +574,8 @@ export class ActiveWaypoint {
         //target where it was
         if (this.fplIdx < legs.length && this.to === legs[this.fplIdx] && legs[this.fplIdx - 1] === this.fromPlanLeg) {
             if (edited && !this.isClosestLeg(legs, this.fplIdx)) {
-                //#551: an edit behind the active waypoint, or far from the aircraft, and another leg is nearer
+                //#551: an edit behind the active waypoint, or far from the aircraft, and another leg is nearer, or as near
+                //and earlier (#553)
                 this.activateFpl0();
                 return;
             }
