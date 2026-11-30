@@ -24,7 +24,8 @@ import {
 } from "@microsoft/msfs-sdk";
 import {KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
 import {getUniqueIdent} from "../data/navdata/UniqueIdentGenerator";
-import {buildIcao, buildIcaoStruct, TEMPORARY_WAYPOINT} from "../data/navdata/IcaoBuilder";
+import {buildIcao, buildIcaoStruct, isCodedTerminalIntersection, TEMPORARY_WAYPOINT} from "../data/navdata/IcaoBuilder";
+import {isInDatabase} from "../data/navdata/DatabaseVor";
 import {StatusLineMessageEvents} from "../controls/StatusLine";
 import {KLNFacilityRepository} from "../data/navdata/KLNFacilityRepository";
 import {EfbSegment, ResolvedEfbRoute} from "./EfbRouteFit";
@@ -66,6 +67,9 @@ interface Choice<T> {
  *   it, and an `invalid` one with the idents of its legs otherwise (design §4 "Invalid procedure"). One the airport
  *   does not have, or one without its airport, gives no segment. An installation without the approach arm switch has
  *   no APT 8 (3-49), so its approach is always `invalid` (#479); APT 7 is in every installation.
+ * - #556: every fix looked up here must be one the pilot could enter as an ident: a fix the unit's database does not
+ *   hold (inUnitDatabase) is missing, en route, on an airway and as the reference of a point-bearing-distance leg. The
+ *   fixes of a procedure come from SidStar and stay terminal points.
  */
 export class EfbRouteResolver {
 
@@ -338,7 +342,7 @@ export class EfbRouteResolver {
         for (let i = entryIndex + step; i !== exitIndex; i += step) {
             const waypoint = airway.waypoints[i];
             if (waypoint.icaoStruct.type === "W") {
-                fixes.push({facility: waypoint});
+                fixes.push(EfbRouteResolver.inUnitDatabase(waypoint) ? {facility: waypoint} : {missing: waypoint.icaoStruct.ident});
             } else {
                 const facility = await this.loadFacility(waypoint.icaoStruct);
                 fixes.push(facility === null ? {missing: waypoint.icaoStruct.ident} : {facility});
@@ -407,13 +411,30 @@ export class EfbRouteResolver {
         return held;
     }
 
+    /**
+     * The facility of the ICAO, or null when it cannot be loaded or the unit's database does not hold it (#556)
+     */
     private async loadFacility(icao: DeepReadonly<IcaoValue>): Promise<Facility | null> {
+        let facility: Facility;
         try {
-            return await this.facilityLoader.getFacility(ICAO.getFacilityTypeFromValue(icao), icao);
+            facility = await this.facilityLoader.getFacility(ICAO.getFacilityTypeFromValue(icao), icao);
         } catch (e) {
             console.error(`Error converting ${ICAO.tryValueToStringV2(icao)}`, e);
             return null;
         }
+        if (!EfbRouteResolver.inUnitDatabase(facility)) {
+            console.warn(`${ICAO.tryValueToStringV2(icao)} is not in the unit's database`);
+            return null;
+        }
+        return facility;
+    }
+
+    /**
+     * #556: whether a pilot could enter the fix as an ident. The database holds no localizer, VOT or TACAN-only
+     * station (2-2, #489), and no ident search finds a coded terminal intersection (3-50, 6-5, #542)
+     */
+    private static inUnitDatabase(facility: Facility): boolean {
+        return isInDatabase(facility) && !isCodedTerminalIntersection(facility.icaoStruct);
     }
 
     private static userLeg(facility: Facility): KLNFlightplanLeg {
