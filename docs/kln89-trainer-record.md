@@ -1390,3 +1390,39 @@ stopped or reset by the agent; raw readings in
 - Left behind: the 89 running, NAV 1, Leg mode, line 2 on `Fly`; FPL 0 C29 BAE OSH FAH with OSH - FAH active; new FPL 6
   BAE OSH FAH; new user waypoints 9A, 9B and AA; SET 1 GS 0 near N43°56.90' W88°25.17', HDG 119; SET 4 off as found; an
   old message pending.
+
+**2026-11-30 — the nearest leg: nearer end and ties (#553, #554)** (an agent check of about 85 minutes: how the leg
+nearest the aircraft is measured and which leg wins a tie, when `Use?`, a SET 1 jump in Leg mode or an FPL 0 edit
+activates it; the KLN 89 trainer in take-home mode, mostly at GS 0, every position read back on SET 1; the VM was not
+started, stopped or reset by the agent; the AVsoftech trainer was not used; raw readings in
+[kln89-trainer-data/2026-11-30/report-553-554.md](kln89-trainer-data/2026-11-30/report-553-554.md))
+- Out-and-back OSH GRB OSH (the return leg lies on the outbound one): the earlier leg OSH - GRB became active at all 12
+  positions on and beside the common track (4 to 36 NM along, up to 1.5 NM either side), by `Use?` (10 runs), a SET 1
+  jump (8) and an FPL 0 append and delete (2). It never flipped, so the tie is broken on purpose, not by float noise
+  (high, #553).
+- The active leg does not win that tie: with the return leg GRB - OSH active, `Use?` (1, in flight), a jump (1) and the
+  two edits all went to OSH - GRB (high for jump and edits together, medium for `Use?` alone). The heading plays no part:
+  HDG 119 and 204 at GS 0, and once while flying inbound (medium-high).
+- At an FPL 0 edit too, a tie goes to the earlier leg, not to the active one (medium, the two edits above). The
+  2026-11-29 window edits that kept BAE - OSH fit this as well: there the active leg was also the earlier one, so the
+  reading "a tie keeps the active leg" of that check is not what the data separates.
+- A leg is measured to its nearer end where the foot of the perpendicular lies outside it, not to its FROM waypoint:
+  with the aircraft 5 NM past the last waypoint on the last leg's extension, the unit activated the last leg with the
+  FROM flag, where measuring to the FROM waypoint picks a middle leg 8.4 to 9.8 NM away (C29 DLL HRK BAE past BAE, DLL
+  GRB HRK BJB past BJB), and in a third geometry one 31 NM away (high, #554; `Use?` 4 runs, jump 3, one jump with an
+  unrelated leg active before).
+- "`Use?` starts on the first leg" is ruled out: in the abeam window at OSH, `Use?` of C29 BAE OSH FAH activated
+  BAE - OSH, the second leg (high).
+- After choosing the leg the unit sequences at once where the aircraft is already past the sequencing point, even at
+  GS 0: with turn anticipation off the window position at OSH ended on OSH - FAH (3 runs), switching SET 4 to off with
+  BAE - OSH active advanced to OSH - FAH at once, and 3 NM past GRB the unit ended on GRB - OSH (4 observations)
+  (medium-high, inferred, not seen as two steps). The unit's own sequencing needs more than 2 kt, so on the ground it
+  stays on the chosen leg; not modeled.
+- With turn anticipation on, the window result at OSH depended on the leg active before: OSH - FAH before gave BAE - OSH
+  (2 runs), DLL - GRB of another plan before gave OSH - FAH (2 runs). What decides it was not found (low); not modeled.
+- Not settled: an out-and-back in the middle of a longer plan, cancelling a Direct To as the trigger, `Use?` on a
+  mid-leg tie with turn anticipation on, and whether a near-tie of about 0.001 NM also goes to the earlier leg. A SET 1
+  `Ok?` with a 0.2 NM move kept the return leg (small moves may not re-orient at all).
+- Left behind: the 89 running, NAV 1, Leg mode, knob pushed, a message pending; FPL 0 OSH GRB OSH with OSH - GRB active;
+  new FPL 7 C29 BAE OSH FAH, FPL 8 OSH GRB OSH, FPL 9 C29 DLL HRK BAE, FPL 10 DLL GRB HRK BJB; no user waypoints changed;
+  SET 1 GS 0 near N44°31.26' W88°12.53', HDG 223; SET 4 off as found.
