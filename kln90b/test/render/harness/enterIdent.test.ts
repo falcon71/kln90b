@@ -213,7 +213,7 @@ describe('FrontPanel.enterIdent (harness)', () => {
         it('searches on a page with a blank status field, the left one of the self-test page', async () => {
             const unit = await bootUnit({engineRunning: false, magvar: 0});
             await unit.panel.powerOn();
-            // The Turn-On page shows for 17 s (TEST_TIME in kln90b/pages/WelcomePage.tsx); the other two seconds are the margin
+            // The Turn-On page shows for 17 s (TEST_TIME in src/pages/WelcomePage.tsx); the other two seconds are the margin
             // for the self-test page to show, as in bootToSelfTest
             await vi.advanceTimersByTimeAsync(19_000);
             expect(Screen.read().status().left).toBe('');

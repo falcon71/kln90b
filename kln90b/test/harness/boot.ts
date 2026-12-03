@@ -85,7 +85,7 @@ export interface BootOptions {
      */
     simVars?: { name: string; unit: string; value: number | boolean | string }[];
     /**
-     * Navigates on the simulated receiver (kln90b/GpsMeasurement.ts, SimulatedMeasurement) instead of the exact sim
+     * Navigates on the simulated receiver (src/GpsMeasurement.ts, SimulatedMeasurement) instead of the exact sim
      * position (#402). Its errors draw from the seeded Math.random. A createGpsMeasurement in platform wins. Default false
      */
     simulatedGps?: boolean;
@@ -364,7 +364,7 @@ export async function bootUnit(opts: BootOptions = {}): Promise<HeadlessUnit> {
 export async function bootToSelfTest(opts: BootOptions = {}): Promise<HeadlessUnit> {
     const unit = await bootUnit({...opts, engineRunning: false});
     await unit.panel.powerOn();
-    // The Turn-On page shows for 17 s (TEST_TIME in kln90b/pages/WelcomePage.tsx; 3-3 for the page itself); the other
+    // The Turn-On page shows for 17 s (TEST_TIME in src/pages/WelcomePage.tsx; 3-3 for the page itself); the other
     // two seconds are the margin for the self-test page to show
     await vi.advanceTimersByTimeAsync(19_000);
     const screen = Screen.read();
@@ -404,7 +404,7 @@ function failedBoot({core, env, errors, consoleErrors, rejections}: PreparedBoot
  * platform overrides methods of FakePlatform, for example a facility client whose nearest session rejects.
  *
  * It waits up to 70 s: a call of the boot that never answers is reported by the self-test of the Turn-On page once it
- * has been pending for 60 s (HANG_TIME_MS in kln90b/services/PendingCalls.ts, #416), and the rest is the margin.
+ * has been pending for 60 s (HANG_TIME_MS in src/services/PendingCalls.ts, #416), and the rest is the margin.
  *
  * The boot stays marked incomplete, so the teardown tolerates singletons that were never created.
  * @throws Error if the unit came up (propsReady fired), or if no error came within 70 s

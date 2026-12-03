@@ -21,7 +21,7 @@ import {KLNLegType} from '../../../src/data/flightplan/Flightplan';
 const kaaa = airport('KAAA', 47.0, 8.0);
 const kbbb = airport('KBBB', 47.4, 8.0);
 
-// KlnEfbLoader (kln90b/services) imports the route the EFB syncs into FPL 0. The harness test efb.test.ts holds the
+// KlnEfbLoader (src/services) imports the route the EFB syncs into FPL 0. The harness test efb.test.ts holds the
 // first lat/lon leg (one CUST in region XY at the given position); this holds what it leaves out: a second lat/lon leg
 // (the ident made unique), the user facility itself, the repository entries and the OTH 3 list.
 describe('EFB route import of lat/lon legs (34a9cb0, #15)', () => {

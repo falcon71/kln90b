@@ -12,7 +12,7 @@ afterEach(() => vi.restoreAllMocks());
 // "Public contract with aircraft"): the adapter is how the sim delivers H events and the panel.xml document to the unit.
 // panel.cfg refers to the template file KLN90B.html, and the template id of the adapter must match the id of the script
 // element in that file (resources/html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B/KLN90B.html).
-// The harness's fake registerInstrument keeps the class that kln90b/KLN90B.tsx registers.
+// The harness's fake registerInstrument keeps the class that src/KLN90B.tsx registers.
 describe('KLN90B adapter (public contract)', () => {
     /** A new adapter around a real KLN90BCore on SIM_PLATFORM; nothing is initialized, so nothing is awaited */
     function adapter(): any {

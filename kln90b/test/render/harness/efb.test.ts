@@ -14,7 +14,7 @@ describe('fake EFB route manager (harness)', () => {
         expect(unit.efb).toBeUndefined();
     });
 
-    // KlnEfbLoader (kln90b/services): the route of the EFB replaces FPL 0, and a lat/lon point is imported as a
+    // KlnEfbLoader (src/services): the route of the EFB replaces FPL 0, and a lat/lon point is imported as a
     // temporary user waypoint (region XY). Source is the EFB route sync of the public contract, no manual page.
     it('puts a synced route into FPL 0 and shows it', async () => {
         const unit = await bootUnit({facilities: [kaaa, kbbb], efb: true});

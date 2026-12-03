@@ -1,6 +1,6 @@
 /**
  * #465, final review (2026-11-08): the antenna's gain toward a ground transmitter, computed here from the ruling and not
- * from kln90b/GpsTransmitter.ts, so that the tests derive their expectations independently. The ruling: above the antenna's
+ * from src/GpsTransmitter.ts, so that the tests derive their expectations independently. The ruling: above the antenna's
  * plane the satellite curve's gain, 12 log10(sin e) (GpsSignal: 50 + 12 log10 sin e, floored at 25, less the zenith's 50),
  * but at least -12 dB; at or below the plane -12 dB less 0.5 dB per degree of depression, but at least -25 dB
  */

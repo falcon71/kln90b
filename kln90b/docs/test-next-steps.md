@@ -85,7 +85,7 @@ several tests need it (section 5); a gap that serves one test is listed here ins
 - **A blink phase probe.** The #320 test finds the blink phase through `L:KLN90B_MsgLight`, which is dark on those ticks
   only while a message is unread; a `blinkPhase()` on the unit would not need a message.
 - **A `beforeInit(core)` boot option.** The test of H events before `init()` spies on `KLN90BCore.prototype.init`.
-- **The `Version` mock.** STA 3 shows the placeholder of `kln90b/Version.ts`, which `Screen` refuses, so the tests that
+- **The `Version` mock.** STA 3 shows the placeholder of `src/Version.ts`, which `Screen` refuses, so the tests that
   show or pass STA 3 mock the module: `selectPage.test.ts`, `Sta3Page.test.ts` and `Sta4Page.test.ts`. The harness
   could set the placeholder up.
 - **`airport()` options** for frequencies, runway lighting, the private type and radar coverage. The APT 1, APT 3 and
@@ -156,7 +156,7 @@ several tests need it (section 5); a gap that serves one test is listed here ins
 - **The `fields` array of the `CursorController` constructor is dead** (`CursorController.ts:62-63`, behind
   `@ts-ignore`): the field list is recomputed on every call. It looks like a cache, so do not rely on it.
 - **A blank Direct page:** ENT on the 89's Direct page with a blank field returns to the page before
-  ([the trainer record](kln89-trainer-record.md), 2026-10-09, T1), while the 90B code stays on the DIR page. The 90B
+  ([the trainer record](../../docs/kln89-trainer-record.md), 2026-10-09, T1), while the 90B code stays on the DIR page. The 90B
   guide was not checked for the case, and the #335 tests do not assert it.
 - **Left page leads** (seen and not confirmed or not filed):
     - FPL 0 shows an empty top row when the active waypoint is the first one; the guide's figures do not show the case
@@ -222,7 +222,7 @@ several tests need it (section 5); a gap that serves one test is listed here ins
       used only in its file; a negative OTH fuel clamps to 0; single-digit temperatures keep a zero (the trainer could
       not answer); the Super NAV 1 FLAG row draws 22 cells instead of 23.
     - The trainer brings the cursor back on the first field after it is turned off and on, and on the top visible entry
-      of a scrolled list ([the trainer record](kln89-trainer-record.md), 2026-10-08, T7 and T23; 2026-10-11). The code
+      of a scrolled list ([the trainer record](../../docs/kln89-trainer-record.md), 2026-10-08, T7 and T23; 2026-10-11). The code
       does the same (#355): a page's start field holds every time the cursor comes on, and the list pages start on the
       top visible entry while scrolled, which also explains why 4-3 sends a pilot back to USE? after building a long
       plan.
@@ -237,7 +237,7 @@ several tests need it (section 5); a gap that serves one test is listed here ins
           blank-waits-for-ENT path. Untested.
         - CLR on a duplicate-waypoint list above the creation page cancels the whole creation. Untested.
         - A second CLR on D-> after a canceled creation goes through the existing D-> CLR path, while the KLN 89 left
-          the D-> page there ([the trainer record](kln89-trainer-record.md), 2026-10-15): a lead for a trainer check.
+          the D-> page there ([the trainer record](../../docs/kln89-trainer-record.md), 2026-10-15): a lead for a trainer check.
     - #343: a character in a later cell of an all-blank ident gives an ident that starts with a blank, and a waypoint
       page can create a user waypoint of it; the V2 loader trims it on reload. The knob no longer dials a blank into the
       first cell (#374), but an empty ident still starts with one. A lead for a trainer check before an issue is filed.

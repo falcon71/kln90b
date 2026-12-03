@@ -4,7 +4,7 @@ import {Screen} from '../../harness/render/screen';
 import {userWaypoints} from '../../harness/readers';
 import {savedUserWaypoints, storedSetting} from '../../harness/storage';
 
-// WaypointDeleteListItem (kln90b/controls/WaypointDeleteListItem.tsx) is the row of OTH 3: CLR asks DEL <ident> ? and
+// WaypointDeleteListItem (src/controls/WaypointDeleteListItem.tsx) is the row of OTH 3: CLR asks DEL <ident> ? and
 // shows the waypoint's page on the right, ENT deletes the user waypoint, CLR again withdraws the question. The refusals
 // (USED IN FPL, ACTIVE WPT) are held by test/render/pages/left/Oth3Page.test.ts
 

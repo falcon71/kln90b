@@ -1,12 +1,12 @@
 # KLN 90B testing guide
 
-Companion to [CLAUDE.md](../CLAUDE.md) and [architecture.md](../docs/architecture.md). It explains how the automated
-tests are organized, how to write one and what they cannot tell you (section 6). All paths are relative to the repo
-root. The records kept beside it are in `docs/`:
+Companion to the KLN 90B's [CLAUDE.md](../CLAUDE.md) and [architecture.md](../docs/architecture.md). It explains how the automated
+tests are organized, how to write one and what they cannot tell you (section 6). All paths are relative to the
+project folder `kln90b/`, and the commands run in it (or from the repository root with `-w kln90b`). The records kept beside it are in `docs/`:
 
 - [test-coverage-record.md](../docs/test-coverage-record.md): what the tests covered when the baseline was complete;
 - [test-next-steps.md](../docs/test-next-steps.md): what is left to do;
-- [kln89-trainer-record.md](../docs/kln89-trainer-record.md): the dated checks on the KLN 89 trainer;
+- [kln89-trainer-record.md](../../docs/kln89-trainer-record.md): the dated checks on the KLN 89 trainer;
 - [sim-flight-record.md](../docs/sim-flight-record.md): the dated test flights in the sim, how they are prepared, and the
   measurements behind the aircraft profiles of `test/harness/flight/pilots.ts`.
 
@@ -28,7 +28,7 @@ on a page in a render test, and a leg that sequences too early in a flight test.
 runs every tick, so it is the most expensive to write and the hardest to read when it fails.
 
 Files are named `<Subject>.test.ts`, and the folders mirror the code under test (`test/unit/settings/` for
-`kln90b/settings/`). Tests of the harness itself live in `harness/` subfolders of each stage.
+`src/settings/`). Tests of the harness itself live in `harness/` subfolders of each stage.
 
 # 2. Running
 
@@ -39,14 +39,14 @@ npm run test:watch                         # Vitest watch mode
 npx vitest run test/render/pages/Nav2Page.test.ts   # one file
 npx vitest run --reporter=verbose          # also shows what passing tests print with console.warn
 KLN_TEST_LOG=1 npx vitest run --reporter=verbose   # also shows the instrument's console.log/info output
-npx tsc --noEmit                           # the type check; Vitest does not type-check
+npm run typecheck                          # the type check (tsc --noEmit); Vitest does not type-check
 npm run coverage                           # all tests with V8 coverage of kln90b/: table on stdout, HTML in coverage/
 ```
 
 - The instrument logs a great deal. By default `vitest.config.mts` drops all console output except stderr; set
   `KLN_TEST_LOG=1` when you need to see it. The default reporter also hides the output of passing tests.
-- `npx tsc --noEmit` and `npm run build` are separate checks. `vitest.config.mts` is excluded from `tsc`.
-- `tsconfig.json` lists what `tsc` compiles in `include`: `kln90b/`, `test/` and the declaration files of the
+- `npm run typecheck` and `npm run build` are separate checks. `vitest.config.mts` is excluded from `tsc`.
+- `tsconfig.json` lists what `tsc` compiles in `include`: `src/`, `test/`, `tools/` and the declaration files of the
   dependency `@microsoft/msfs-types` (the base MSFS types that declare globals such as `registerInstrument`). A fresh
   clone or a git worktree therefore needs only `npm install`. The gitignored `types/` directory that older checkouts
   carry is no longer read, and agent worktrees under `.claude/` are not compiled by the main checkout.
@@ -59,9 +59,9 @@ npm run coverage                           # all tests with V8 coverage of kln90
 
 ## The composition root
 
-`KLN90B` (`kln90b/KLN90B.tsx`) is a thin `BaseInstrument` adapter. Everything else is `KLN90BCore`
-(`kln90b/KLN90BCore.ts`), which the tests create directly. What the sim provides outside the global APIs comes
-through `KLN90BPlatform` (`kln90b/KLN90BPlatform.ts`): the navdata client, the facility repository and the EFB route
+`KLN90B` (`src/KLN90B.tsx`) is a thin `BaseInstrument` adapter. Everything else is `KLN90BCore`
+(`src/KLN90BCore.ts`), which the tests create directly. What the sim provides outside the global APIs comes
+through `KLN90BPlatform` (`src/KLN90BPlatform.ts`): the navdata client, the facility repository and the EFB route
 manager. The sim uses `SIM_PLATFORM`; tests use `FakePlatform` (`test/harness/platform.ts`).
 
 `bootUnit()` (`test/harness/boot.ts`) does the following:
@@ -85,7 +85,10 @@ nothing is written again after the ephemeris is erased. `settle` waits for it.
 ## The global fakes
 
 The sim globals are installed once per test file by the setup files `test/harness/setup/unit.ts` and `dom.ts`, through
-`installSimFakes()` (`test/harness/sim/install.ts`). `simEnv()` returns them.
+`installSimFakes()` (`test/harness/sim/install.ts`). `simEnv()` returns them. The fakes are the same for both units,
+so they are in the core (`klncore/testing/sim/`, imported as `@klncore/testing/sim/…`); `installSimFakes()` calls the
+core's `installCoreSimFakes()` and adds the one fake that is the KLN 90B's own, `FakeXhr`. The `sim/…` paths below
+are in the core's folder, except `sim/FakeXhr.ts` and `sim/install.ts`.
 
 - **`FakeSim`** (`sim/FakeSim.ts`) fakes SimVars at the *native* layer, not at `SimVar.GetSimVarValue`. The SDK replaces
   `SimVar.GetSimVarValue` and `SetSimVarValue` at import time with versions built on `SimVar.GetRegisteredId`,
@@ -639,7 +642,7 @@ expect(screen.half('L').split('\n')).toEqual([ 'PRESENT POS', /* ... */ ]);
   test reading another page. `superNav5OnLeg({westNm, rightNm?, groundspeedKt?, storage?, magvar?})` boots in
   `legWorld()` on the leg to KDDD and shows it, and `superNav5OnArc({storage?, magvar?})` boots on the arc of
   `arcWorld()` with the approach loaded and shows it.
-- **Pages that show the version** (STA 3) carry the placeholder of `kln90b/Version.ts` in tests, 18 cells wide, which
+- **Pages that show the version** (STA 3) carry the placeholder of `src/Version.ts` in tests, 18 cells wide, which
   `Screen` rightly refuses to read. Mock the module in the test file, as `selectPage.test.ts` does.
 
 ## Flight
@@ -807,7 +810,7 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
   statement of the real unit's behavior, and the page is the evidence.
 - **Which evidence decides.** The KLN 90B Pilot's Guide and its figures win. Where the guide is silent, a check on the
   KLN 89 trainer decides, cited as "checked in the KLN 89 trainer, *date*" and recorded in
-  [kln89-trainer-record.md](../docs/kln89-trainer-record.md). The 89 is a different unit: behavior that exists only
+  [kln89-trainer-record.md](../../docs/kln89-trainer-record.md). The 89 is a different unit: behavior that exists only
   there (its block layout of some fields, its own texts, what follows from its single knob pair) never becomes a pin,
   and a test takes from it a wrap, a stop or a padding, not a layout. A photo of a real unit or a video counts when the
   test names it; the third-party AVsoftech KLN 90B trainer does not count.
@@ -820,7 +823,7 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
   guess (the turn-start bounds above).
 - **Independent physical or published sources are valid spec sources** when the test names them in a comment, next to
   the manual page where one exists: the ICAO standard atmosphere computed by hand (`Conversions.test.ts`), the wind
-  triangle as a vector sum (`Wind.test.ts`), the USNO almanac with its URL (`Sun.test.ts`). The code's own source never
+  triangle as a vector sum (`Wind.test.ts`), the USNO almanac with its URL (`Sun.test.ts`, now in `klncore/test/`). The code's own source never
   is: `Conversions.ts` and `Wind.ts` follow avform, and an expectation computed from avform restates the code.
 - **Pin known bugs with `it.fails('... (#NN)')`.** The test states the correct behavior, fails today, and turns red when
   someone fixes the bug, which is the signal to remove `.fails`. Reference the GitHub issue. The suite may hold none at
@@ -884,7 +887,7 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
   own 16 Hz signal loop (the XTK output filter) also runs every 62 ms, which matters for any future test of filter
   timing.
 - **The XTK output follows the D-bar filter** (#158): `GPS WP CROSS TRK` is the deviation through an RC low-pass with
-  τ = 0.24 s (`kln90b/services/SignalOutputFilter.ts`), so after a step it needs about 1 s (4 τ) to get within 2 % and
+  τ = 0.24 s (`src/services/SignalOutputFilter.ts`), so after a step it needs about 1 s (4 τ) to get within 2 % and
   3 s to settle to 4 decimals. Read it once it has settled (the self-test test in `NavCalculator.test.ts` reads it 30 s
   in), read `L:KLN90B_XTK` or `navPage.xtkToActive`, which are not smoothed, or test the filter itself at the unit
   stage, as `test/unit/services/SignalOutputFilter.test.ts` does: only `Date` is faked
@@ -1010,7 +1013,7 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
   only because the sim overwrote one with the other (`0086363`; `FakeSim` keeps every SimVar apart); and the speed of
   scrolling through long lists (#40; the fake answers at once, while the rewritten cache window is tested). A change
   in any of them shows only in the sim.
-- **CI runs only once a commit reaches GitHub.** Run `npm test` and `npx tsc --noEmit` before committing.
+- **CI runs only once a commit reaches GitHub.** Run `npm test` and `npm run typecheck` before committing.
 
 Measured speed (a dated record): on 2026-10-03 the proof flight (`firstFlight.test.ts`) ran about 1466 simulated
 seconds in 1.0 to 1.2 s of wall time, roughly 1200 to 1450 times real time, with every tick running. The test prints a

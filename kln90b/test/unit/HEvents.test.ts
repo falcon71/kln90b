@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import * as H from '../../src/HEvents';
 
-// Contract test; the source is CLAUDE.md "Public contract with aircraft" ("H events in kln90b/HEvents.ts") and the wiki
+// Contract test; the source is CLAUDE.md "Public contract with aircraft" ("H events in src/HEvents.ts") and the wiki
 // page External Hardware, which lists these names with the `H:` prefix. Aircraft and hardware bind to the strings, so a
 // renamed value breaks every panel that uses it, and little else in the suite notices: the front panel of the harness
 // sends the constants, and an unknown event is ignored without a word (the sweep in test/render/HEvents.test.ts cannot

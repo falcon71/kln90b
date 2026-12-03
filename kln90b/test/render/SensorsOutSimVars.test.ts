@@ -122,7 +122,7 @@ describe('GPS SimVars written by SensorsOut', () => {
 });
 
 // Public contract: GPS WP TRUE BEARING and GPS WP BEARING are what an autopilot follows (CLAUDE.md, "Public contract with
-// aircraft", the GPS SimVars). L:KLN90B_GPS_WP_BEARING is the RMI bearing and differs from them (kln90b/LVars.ts,
+// aircraft", the GPS SimVars). L:KLN90B_GPS_WP_BEARING is the RMI bearing and differs from them (src/LVars.ts,
 // docs/architecture.md; Pilot's Guide appendix A). 1e1a8f5: on a DME arc the autopilot SimVars carry the desired track,
 // because the bearing to the arc's end fix would make the autopilot fly straight at it.
 describe('GPS WP TRUE BEARING on a DME arc (#21 1e1a8f5)', () => {

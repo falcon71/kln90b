@@ -8,7 +8,7 @@ import {savedUserWaypoints} from '../../harness/storage';
 import {approachWorld} from '../../harness/fixtures';
 import {approach, Leg, withProcedures} from '../../harness/navdata/procedures';
 
-// List (kln90b/controls/List.tsx) shows its items in a fixed number of rows and scrolls to keep the item under the
+// List (src/controls/List.tsx) shows its items in a fixed number of rows and scrolls to keep the item under the
 // cursor in view; SimpleListItem (ListItem.tsx) is the row of OTH 4 and DUPLICATE WAYPOINT. The hosts are OTH 4 (a
 // five-row list of airports with remarks) and OTH 3 (a five-row list of user waypoints, whose rows are
 // WaypointDeleteListItem, tested in WaypointDeleteListItem.test.ts)

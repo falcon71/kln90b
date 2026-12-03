@@ -12,7 +12,7 @@ import {approachWorld, arcStarWorld, arcWorld} from '../../harness/fixtures';
 import {blinkCycle} from '../../harness/render/blink';
 import {collectStatusMessages} from '../../harness/statusLine';
 
-// FlightplanList (kln90b/controls/FlightplanList.tsx) is the list of the FPL 0 to FPL 25 pages: a six-row List whose
+// FlightplanList (src/controls/FlightplanList.tsx) is the list of the FPL 0 to FPL 25 pages: a six-row List whose
 // bottom row keeps the last waypoint, a first line with USE? INVRT?, LOAD FPL 0? or DELETE FPL?, and a blank position
 // behind the last waypoint. The page tests (test/render/pages/left/FplPage.test.ts) hold the prompts, the insert and
 // delete flows and the active leg; this file holds the scrolling of the list with the cursor

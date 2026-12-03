@@ -45,10 +45,10 @@ for `async` and `facility` (default 10000).
   reads them; the screen and the unit's own page need the developer to close their inspector.
 - **The unit's code is not reachable.** Rollup bundles the SDK and the unit into one closure without globals. What a
   page shows you is the DOM, the global Coherent and SimVar APIs, and its view listeners. Read the unit's state through
-  the screen and the LVars (`kln90b/LVars.ts`).
-- **`screen` uses the test reader.** It transpiles `test/harness/render/screen.ts` with the project's TypeScript and runs
+  the screen and the LVars (`kln90b/src/LVars.ts`).
+- **`screen` uses the test reader.** It transpiles `kln90b/test/harness/render/screen.ts` with the project's TypeScript and runs
   it in the page, so the sim and the render tests read the screen the same way. Special symbols show as the code points
-  the font maps them to (docs/architecture.md). A reader error is the same rendering error a render test would report.
+  the font maps them to (kln90b/docs/architecture.md). A reader error is the same rendering error a render test would report.
 - **Facilities** are searched by ident first. Several matches end with the list of regions, so pick one with
   `--region`; airport idents are unique and need none. An airport with all its data is a few hundred KB of JSON: write
   it with `--out` into the scratchpad and read the parts you need instead of printing it. Names and cities of airports

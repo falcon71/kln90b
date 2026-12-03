@@ -22,7 +22,7 @@ are built too (#461, design
 The receiver error word with its combined `RCVR HARDWARE ERROR` code and the receiver failures `rcvrMemory`,
 `rcvrHardware`, `rcvrInit`, `rcvrEeprom` and `antennaGain` are built too (#471, design
 [superpowers/specs/2026-11-08-receiver-hardware-errors-design.md](superpowers/specs/2026-11-08-receiver-hardware-errors-design.md)).
-The source of truth for what the catalog holds is `kln90b/failures/FailureCatalog.ts`.
+The source of truth for what the catalog holds is `src/failures/FailureCatalog.ts`.
 
 Page numbers without a prefix are the KLN 90B Pilot's Guide (006-08773-0000). "IM" is the Installation Manual
 (006-10521-0005 Rev 5), "CMM" the Component Maintenance Manual (006-15521-0003 Rev 3) by its printed page numbers.

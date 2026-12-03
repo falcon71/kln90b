@@ -1,6 +1,6 @@
 /**
  * A PlaneHTMLConfig document for BootOptions.panelXml, built from the keys the parser reads
- * (kln90b/settings/KLN90BPlaneSettings.ts). A key is the parser's dotted path; the parser walks it tag by tag and
+ * (src/settings/KLN90BPlaneSettings.ts). A key is the parser's dotted path; the parser walks it tag by tag and
  * falls back to its default for a tag it does not find, so a misspelled key would test the default. The keys are
  * therefore a closed list, and test/unit/harness/panelXml.test.ts parses each one.
  */

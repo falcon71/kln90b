@@ -1,7 +1,8 @@
 # KLN 90B architecture reference
 
-Detailed companion to [CLAUDE.md](../CLAUDE.md). It covers the big-picture wiring that takes many files to see.
-All paths are relative to the repo root and the code lives under `kln90b/`. It describes the code as of v2.2.0
+Detailed companion to the KLN 90B's [CLAUDE.md](../CLAUDE.md). It covers the big-picture wiring that takes many files to see.
+All paths are relative to the project folder `kln90b/`, and the code lives under `src/`. What the unit shares with
+the KLN 89B is in the project `klncore/`, imported as `@klncore/…` (see the root [CLAUDE.md](../../CLAUDE.md)). It describes the code as of v2.2.0
 (commit `456356d`); check the code when this document and the code disagree, and update this document.
 Automated tests are described in [test/README.md](../test/README.md).
 
@@ -28,15 +29,15 @@ Comments such as `3-29` in the code are page numbers in the KLN 90B Pilot's Guid
 
 ## Core 1. Startup and lifecycle
 
-`KLN90B` (`kln90b/KLN90B.tsx`) is a thin adapter between the sim's `BaseInstrument` lifecycle and the instrument. It is
+`KLN90B` (`src/KLN90B.tsx`) is a thin adapter between the sim's `BaseInstrument` lifecycle and the instrument. It is
 registered with `registerInstrument('kln-90b', KLN90B)`, and it has `templateID` `'KLN90B'` and `isInteractive` true.
 It does the following: `Init()` calls `super.Init()` and then `core.init(xmlConfig)`; `onInteractionEvent` calls `super`
 and then `core.onInteractionEvent`; `onSoundEnd` forwards to the core; and the core's re-dispatch callback is the
 adapter's own `onInteractionEvent`.
 
-`KLN90BCore` (`kln90b/KLN90BCore.ts`) holds what used to be the instrument class: the bus, the services, the pages and
+`KLN90BCore` (`src/KLN90BCore.ts`) holds what used to be the instrument class: the bus, the services, the pages and
 the tick loops. Its constructor takes a `KLN90BPlatform` and the re-dispatch callback. `KLN90BPlatform`
-(`kln90b/KLN90BPlatform.ts`) is what the core needs from outside the sim's global APIs (`SimVar`, `Coherent` and
+(`src/KLN90BPlatform.ts`) is what the core needs from outside the sim's global APIs (`SimVar`, `Coherent` and
 `DataStore` stay global): `createFacilityClient(bus)`, `getFacilityRepository(bus)` and `getRouteManager()`. The sim
 passes `SIM_PLATFORM`, which wraps the SDK `FacilityLoader`, `KLNFacilityRepository` and `FlightPlanRouteManager`. The
 tests create `KLN90BCore` directly with a `FakePlatform` (test/README.md), which is the reason the split exists. The
@@ -199,7 +200,7 @@ disabled nothing claims it, since `SensorsOut.reset()` skips its claim on a powe
 - PC keyboard input is synthesised as `EVT_KEY + side + ":" + key`, for example `KLN90B_Internal_Key:LEFT:A`, and routed
   by `services/KeyboardService.routeKeyboardEvent`.
 
-## Core 2. Tick loops (`kln90b/TickController.ts`)
+## Core 2. Tick loops (`src/TickController.ts`)
 
 `TickController(bus, displayTickables, calcTickables, signalTickables)` runs three `window.setInterval` loops. **They
 only run while the unit is powered AND enabled.** `KLN90BCore` builds it with the display loop alone, before the unit is
@@ -237,7 +238,7 @@ Turn-On page ticks during the boot (#416).
 
 ## Core 3. Sensors and GPS simulation
 
-`Sensors` (`kln90b/Sensors.ts`) has `in: SensorsIn` (tick 1 Hz) and `out: SensorsOut` (writers). On `powerEvent` it
+`Sensors` (`src/Sensors.ts`) has `in: SensorsIn` (tick 1 Hz) and `out: SensorsOut` (writers). On `powerEvent` it
 calls `in.reset()` and `out.reset()`, and on a power-off also `out.setPoweredOff()`.
 
 `SensorsIn.tick()` reads:
@@ -282,7 +283,7 @@ entered stays a number.
 - `getIndicatedAlt()` = `pressureAlt2IndicatedAlt(pressureAltitude, barometer)`. The baro value persists in the user
   setting `barosetting`.
 
-`GPS` (`kln90b/Gps.ts`) **simulates acquisition, then navigates on a measured position once valid**: the true sim
+`GPS` (`src/Gps.ts`) **simulates acquisition, then navigates on a measured position once valid**: the true sim
 position plus the errors of a simulated receiver (the measurement, below), or the exact sim position where the platform
 asks for that. Whether there is a position comes from the unit's own solution (`GPS.solution`, below), not from the
 SDK's. STA 5 predicts the satellite geometry at the destination and ETA with `gps.raimPrediction`, a long-lived SDK
@@ -304,7 +305,7 @@ prediction context of the main computer.
   GPS units use the same topics: the Working Title GNS drives its display from `gps_system_state_changed_1`. The unit
   reads none of them, so `GPS` builds the receiver on a bus whose sync handler sends nothing and which asks for no
   resync. Nothing in the unit may subscribe to the receiver's topics on the unit's bus.
-- **The start model** (`kln90b/GpsSearch.ts`, #62): what the unit believes decides how it searches. `GPS.powerChanged`
+- **The start model** (`src/GpsSearch.ts`, #62): what the unit believes decides how it searches. `GPS.powerChanged`
   calls `search.start(coords)` at power-on; on the next tick, once its prediction context is ready, it picks a mode
   from the stored position, the almanac age and the unit's own clock (`internalTime`). `GPS.tick` calls `search.tick()`
   before every `onUpdate()`, so inhibits and timings apply before the channel assignment.
@@ -373,7 +374,7 @@ prediction context of the main computer.
   ephemeris download 30 s (one data frame) and expiry 2 h, acquisition with a current ephemeris 9 ± 3 s (a hot start
   has its fix before the 17 s self-test ends), almanac download 12.5 min, almanac expiry six months (3-17), timeout
   4 min. FAST uses the same timings; it is fast because the power-on start is hot (#468).
-- **Satellite signal** (`kln90b/GpsSignal.ts`, `AntennaAttitude.ts`, #467; design in
+- **Satellite signal** (`src/GpsSignal.ts`, `AntennaAttitude.ts`, #467; design in
   `docs/superpowers/specs/2026-11-06-satellite-signal-design.md`). `GPS.signals` (`SatelliteSignals`) holds one SNR per
   satellite and is ticked in `GPS.tick` after `GpsFailures.tick` and before the search and the SDK's update. The SNR is
   the sum of the antenna's gain toward the satellite (the SNR curve evaluated at the elevation above the antenna's plane,
@@ -411,7 +412,8 @@ prediction context of the main computer.
       ephemeris entry; the offset per block is in `GpsSignal.ts`. A satellite without a known block gets 0.
     - **The ephemeris is generated.** `gps_ephemeris.json` is no committed file: the build generates it from the RINEX
       navigation file and the IGS satellite metadata in `ephemeris/` (`tools/ephemeris/`, see `ephemeris/README.md`),
-      adds each PRN's block and writes its exact byte size into the package's `layout.json`. The build also checks the
+      adds each PRN's block. The package's `layout.json` is written afterwards from the files of the package
+      (`klncore/tools/packageLayout.mts`). The build also checks the
       RINEX file for unusual data (`checkEphemerisSources`, #550: health, missing PRNs, orbit shape, accuracy), because
       the SDK ignores the health flag and whatever the file holds stays until the next update; it prints what it finds,
       and `test/unit/ShippedEphemeris.test.ts` fails on it.
@@ -423,12 +425,12 @@ prediction context of the main computer.
       its channel, searched, and STA 1 reads `*xx  00`.
     - **STA 1** reads `signals.snr(prn)`; its state is the SDK's own channel state, and without a fix it shows `ACQ`
       while a lost satellite above the mask holds a channel.
-- **Receiver failures** (`kln90b/failures/GpsFailures.ts`, #460; specification in `docs/failures.md`). `GPS` builds
+- **Receiver failures** (`src/failures/GpsFailures.ts`, #460; specification in `docs/failures.md`). `GPS` builds
   `GpsFailures` from `Failures` (passed through `Sensors`) and ticks it first in `GPS.tick`, outside take-home mode. It
   owns the receiver failures and the faulty satellite's drawn PRN, bias and ramp, and holds no state `VolatileMemory`
   would reset: the persistent part is the failure's stored values (the ramp progress is saved at most every 10 s), the
   rest restarts at every power-on. Jamming and spoofing are not here: they come from the transmitters (below).
-    - **The receiver error word** (`kln90b/failures/ReceiverErrors.ts`, #471), owned by `GpsFailures`: the
+    - **The receiver error word** (`src/failures/ReceiverErrors.ts`, #471), owned by `GpsFailures`: the
       `RCVR HARDWARE ERROR` bits. `GPS.powerChanged` latches the power-on bits first at a power-on, before the search
       and FAST decide their start (the battery's `userMemoryLost` has run by then); the live bits and `antennaGain`'s
       loss are cached at every `failureChanged`, so the ticks read no setting text. `GPS` reads `hostBlocked` (0400),
@@ -456,7 +458,7 @@ prediction context of the main computer.
   `docs/superpowers/specs/2026-11-07-gps-jamming-spoofing-transmitters-design.md`; specification in
   `docs/failures.md`). Jamming and spoofing come from simulated ground transmitters; nothing in the receiver, the
   solution or STA 1 is keyed on them.
-    - **The physics** (`kln90b/GpsTransmitter.ts`) is a pure math module beside `GpsSignal.ts`: the radio horizon, the
+    - **The physics** (`src/GpsTransmitter.ts`) is a pure math module beside `GpsSignal.ts`: the radio horizon, the
       diffraction loss beyond it, the antenna's gain toward a transmitter (`transmitterGainDb`: the antenna curve of #467
       above the antenna's plane but at least `PLANE_GAIN_DB`, below it `PLANE_GAIN_DB` less `BELOW_PLANE_DB_PER_DEG` per
       degree of depression down to the curve's floor; `levelFlightGainDb` in level flight), a transmitter's level, the
@@ -464,21 +466,21 @@ prediction context of the main computer.
       `SPECTRAL_SEPARATION_DBHZ`), the powers drawn for a jammer and a spoofer (calibrated in level flight at
       `CALIBRATION_AGL_FT` with the gain at the transmitter's depression), the edges `jammerEdgeNm` and `spooferEdgeNm`
       (bisection, with the gain at each distance's depression), and the range to a satellite from its elevation.
-    - **`Transmitters`** (`kln90b/failures/Transmitters.ts`) holds at most one jammer and one spoofer, one per active
+    - **`Transmitters`** (`src/failures/Transmitters.ts`) holds at most one jammer and one spoofer, one per active
       failure. `GPS` fills its inputs once per calculation tick (the true position, the sim time, the antenna's attitude,
       and `PLANE ALT ABOVE GROUND` and the ground elevation under the aircraft only while a transmitter failure is in
       effect, `anyActive`, so that with failures off the tick reads the SimVars it read before #465) and ticks it after
       the antenna. It places, replaces and persists the sites (`Failures.values`/`setValues`) and gives their levels at
       the aircraft as power ratios (`jammerRatio`, `spooferRatio`) and the spoofer's slant range (`spooferSlantM`). A new
       spoofer resolves its false position through an `AirportFinder`; `KLN90BCore` sets `NearestAirportFinder`
-      (`kln90b/data/navdata/`), a nearest airport search of `KLNFacilityLoader`. A search that has not answered after
+      (`src/data/navdata/`), a nearest airport search of `KLNFacilityLoader`. A search that has not answered after
       `AIRPORT_SEARCH_TIMEOUT_S` of sim time is given up for the drawn point, and its late answer ignored. Before a
       forced acquisition `refresh` loads a stored site and computes the levels without counting time or drawing anything;
       with failures off that preparation reads no SimVar.
     - **The order in `GPS.tick`**: the failures, the antenna's attitude, the transmitters, the signals with the noise
       rise of both levels, the fake receiver, the search and its inhibits, the SDK's `onUpdate()`, then
       `FakeReceiver.freeHeld`, then the solution.
-    - **`FakeReceiver`** (`kln90b/failures/FakeReceiver.ts`) keeps the spoofer's fake satellites in the unit's channels.
+    - **`FakeReceiver`** (`src/failures/FakeReceiver.ts`) keeps the spoofer's fake satellites in the unit's channels.
       Two prediction contexts of the main computer give the fake sky (the false position and time) and the believed sky
       (`GPS.coords` and `GPS.timeZulu`), predicted at most every 5 s of sim time. A fake satellite takes a channel by
       claiming it; `claimsSdkPrn` is part of the reachability predicate `GPS` passes to `wrapReachability`, read from
@@ -487,7 +489,7 @@ prediction context of the main computer.
       to the SDK once the claim is gone (`forgetUnreachableSatellite`). `GPS.channelRows()` merges the claimed and the
       SDK's channels for STA 1 (`fillRows`). The state is in typed arrays by PRN and by channel: a tick allocates
       nothing.
-    - **`RangeErrors`** (`kln90b/failures/RangeErrors.ts`) is the mixed solution. `GPS.updateSolution` builds the rows:
+    - **`RangeErrors`** (`src/failures/RangeErrors.ts`) is the mixed solution. `GPS.updateSolution` builds the rows:
       the SDK's satellites in use, then the fake ones in use (`inUsePrns`), then the altitude input. The satellite
       rows vote for the reference state (`falseReferenceOf`), whose sky gives the lines of sight to `computeGeometry`,
       which also writes the matrices `solveErrors` needs (`createSolutionMatrices`). `RangeErrors.update` computes each
@@ -522,7 +524,7 @@ prediction context of the main computer.
       it out, so that the channels go to satellites in view. The fake receiver still sees a sky search (`searchAll`, its
       blind time). `gpsAcquired` calls `end()`, which also clears the give-up time of a lost fix and every inhibit of the
       search. `forgetUnreachable` uses public SDK API only (`resetState`, `setTracked`).
-- **The receiver model** (`kln90b/GpsSolution.ts`, #453, design in
+- **The receiver model** (`src/GpsSolution.ts`, #453, design in
   `docs/superpowers/specs/2026-11-01-gps-signal-loss-design.md` 5.1). `GPS.solution` is a `GpsGeometry` computed by
   `computeGeometry` from the line of sight (`position.get()`) of the satellites the SDK has in use (`InUse`,
   `InUseDiffApplied`, in PRN order, through the public `getSatellites()`) and from the altitude input, an extra measurement whenever
@@ -568,7 +570,7 @@ prediction context of the main computer.
   input being a measurement of the solution) or NAV;
   TRAN in the transition tick; ACQ during the start model's acquisition, even when nothing can be acquired; INIT during
   the almanac and sky searches and before the first channel assignment.
-- **The measurement** (`kln90b/GpsMeasurement.ts`, #402, design in
+- **The measurement** (`src/GpsMeasurement.ts`, #402, design in
   `docs/superpowers/specs/2026-11-01-fuzzy-gps-design.md`). When valid, `coords`, `groundspeed` and `trackTrue` come
   from a `GpsMeasurement`, a strategy that `GPS` calls once per calculation tick and at each acceptance (`GPS.measure`;
   `gpsAcquired` also runs outside the tick) with the sim position, the sim time and the cached solution.
@@ -583,7 +585,7 @@ prediction context of the main computer.
       ground-relative; not the `GPS GROUND` SimVars, which the unit writes itself), `PLANE ALTITUDE` (only with an
       altitude input) and the unit's own indicated altitude (`airdata.getIndicatedAlt()`, the value of the previous
       tick, since `Airdata` ticks after `GPS`). Each SimVar is read at most once per update.
-    - **The error model** (`kln90b/GpsErrorModel.ts`): every satellite in use, keyed by PRN, carries a slow ranging
+    - **The error model** (`src/GpsErrorModel.ts`): every satellite in use, keyed by PRN, carries a slow ranging
       error (a first-order Gauss-Markov process, `SIGMA_SLOW_M` 4.9 m, `TAU_SLOW_S` 300 s, stepped exactly for any
       `dt`), white receiver noise (`SIGMA_FAST_M`, 1 m) and white range-rate noise (`SIGMA_DOPPLER_MPS`, 0.05 m/s).
       With the fast noise the range error stays `SIGMA_UERE_M` (5 m), so STA 2's estimate stays honest. A satellite
@@ -599,7 +601,7 @@ prediction context of the main computer.
       `ALTITUDE_WEIGHT`. The frame is pinned by a test: the SDK's hour angle turns from north towards the west, so
       the east is `-y`. Three satellites plus the altitude therefore give a much larger error than eight, and a wrong
       altimeter setting matters most then.
-    - **The filter** (`kln90b/GpsPositionFilter.ts`): one Kalman filter per axis, north and east, with the state
+    - **The filter** (`src/GpsPositionFilter.ts`): one Kalman filter per axis, north and east, with the state
       position and velocity and a white-acceleration process noise (`PROCESS_NOISE`, (3 m/s²)²). The measured
       position and the Doppler velocity go in, with variances from the diagonal of the covariance. The velocity is
       measured so precisely that its estimate follows the truth within one tick, so a maneuver has no lag, while a
@@ -642,7 +644,7 @@ prediction context of the main computer.
 - `gpsAcquired()` can post `POSITION DIFFERS FROM LAST POSITION BY >2NM`. If the time error is over 10 minutes it posts
   `SYSTEM TIME UPDATED TO GPS TIME` and publishes **`timeUpdatedEvent`** (SET 2 publishes it too; nothing subscribes
   since #175). The AIRAC-expired message is the persistent `DatabaseOutOfDateMessage` alone (Core 9).
-- Internal clock `timeZulu` (`data/Time.ts TimeStamp`):
+- Internal clock `timeZulu` (`TimeStamp` in the core's `@klncore/data/Time`):
     - At construction it is set from `E:ABSOLUTE TIME` plus a random ±2.5 s plus the user setting `clockOffset` (#461),
       the clock's offset from the sim time that `GPS.saveClock` stores whenever the clock is set other than by running
       and at a power-off, so that a wrong era is kept across sessions. No hour is subtracted, and the hour
@@ -657,7 +659,7 @@ prediction context of the main computer.
 
 ## Core 4. Output to the sim and the public aircraft contract
 
-**`kln90b/HEvents.ts` and `kln90b/LVars.ts` are a public API for aircraft developers.** The README tells them to use
+**`src/HEvents.ts` and `src/LVars.ts` are a public API for aircraft developers.** The README tells them to use
 only these. Never rename or remove them, and keep their semantics stable. Branch `fs2020` and MSFS 2024 aircraft depend
 on them.
 
@@ -708,7 +710,7 @@ Writers live in `SensorsOut` and are called from `NavCalculator.setOutput()` eve
 `output.writeGPSSimVars`.
 
 **Interfaces (#451).** Every SimVar the unit reads or writes for an input or an output goes through a port of
-`Interconnect` (`kln90b/Interconnect.ts`): one object per P901 interface (the ARINC 429 transmitter and receivers,
+`Interconnect` (`src/Interconnect.ts`): one object per P901 interface (the ARINC 429 transmitter and receivers,
 RS-232 OUT and IN, the analog nav outputs, the OBI bus, each annunciator pin, the gray code, the discretes, the power),
 each documented with its pins. One `Interconnect` is built in `KLN90BCore.init()` and given to `Sensors` (exposed as
 `sensors.interconnect`), `SimVarSync`, `WTFlightplanSync` and `KlnEfbSaver`.
@@ -739,7 +741,7 @@ each documented with its pins. One `Interconnect` is built in `KLN90BCore.init()
   that builds one alone). A `SimVarOutput` built with a failure test reports `isTransmitting` false while a failure of
   the part is effective, and drops its writes; a `SimVarInput` reports `isReceiving` false and the readers treat the
   value as missing (Core 3). `Failures` answers `isOutputFailed(port)` and `isInputFailed(port)` from the failure
-  catalog (`kln90b/failures/FailureCatalog.ts`: each failure names the ports it takes and the installation it needs),
+  catalog (`src/failures/FailureCatalog.ts`: each failure names the ports it takes and the installation it needs),
   and evaluates the eligibility at every call, since `SimVarSync` can change the options at runtime. The analog nav
   port and `sim` take no failure; the annunciator pins never stop, the lamp ports (above) change the value they write, and the superflag port fails (#459,
   below).
@@ -751,7 +753,7 @@ each documented with its pins. One `Interconnect` is built in `KLN90BCore.init()
   then on a failed port writes nothing until the repair. `SensorsOut.writeNullState()` is the pass's write: the L:KLN90B
   outputs of `setPoweredOff` plus the GPS SimVars of `reset`, without any change of state.
 - `test/render/Interconnect.test.ts` holds the SimVar-to-port table and fails on a SimVar that bypasses the ports.
-- **The failure state** (`kln90b/failures/`). `Failures` is stateless: the state is the settings group of
+- **The failure state** (`src/failures/`). `Failures` is stateless: the state is the settings group of
   `KLN90BFailureSettings` (`failureMtbf`, and `failure_<key>` as `""` for working, `"{}"` for failed, with room for the
   values later parts draw), a manager of its own so that a later wipe of the user memory leaves it alone, saved per
   aircraft model with the other settings. `fail`/`repair` publish `failureChanged`. `FailureTrigger` (a calc tickable
@@ -1420,7 +1422,7 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
 - `KLN90BEepromSettings` (#459): the unit's EEPROM, which needs no battery: `eepromCrtCenterX/Y` and
   `eepromDbarCalPlus/Minus`, the shop calibration of the CRT centering (SET 10) and the D-bar (SET 11). The defaults are
   0, which no draw gives; `EepromCalibration.drawMissing` runs once in `KLN90BCore` after the load and gives each value
-  at 0 a drawn one, which the save manager stores. `EepromCalibration` (`kln90b/failures/`, in `PageProps`) answers only
+  at 0 a drawn one, which the save manager stores. `EepromCalibration` (`src/failures/`, in `PageProps`) answers only
   after a power-on whose read of the EEPROM failed: `PageContainer` shifts the whole screen by
   `screenShiftXPx`/`screenShiftYPx` in a display tick, and `SensorsOut.setFilteredOutputs` puts the deviation through
   `dbarDeviation` (gain and zero point of the two stored points) for `GPS WP CROSS TRK`. The unit reads the EEPROM at a
@@ -1492,7 +1494,7 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
       (`test/render/data/VolatileMemory.test.ts`) writes a sentinel into every field of every page state, runs a
       power-on and expects each field back at its initial value, so a new field that is neither reset nor a setting fails
       it. That is why every field of a page state needs an initializer, which the class comment explains. The evidence
-      for what the unit keeps is the trainer record of 2026-10-24 ([kln89-trainer-record.md](kln89-trainer-record.md)).
+      for what the unit keeps is the trainer record of 2026-10-24 ([kln89-trainer-record.md](../../docs/kln89-trainer-record.md)).
     - `reset()` runs on every power-on. It resets these fields, **removes procedures from FPL 0 when the unit was off
       for more than 5 minutes** (6-5; `timeSincePowerChange` of the power event), and restores each waypoint page's saved
       waypoint (the first scan-list entry when none is saved or it no longer resolves) and the TRI waypoints, setting
@@ -1679,7 +1681,7 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
     - `RemarksChangedEvent.changed` (`RemarksManager.ts`)
     - `KLNfacilityrepo_sync`
     - SDK topic: `hEvent`
-- **Units:** `data/Units.ts` has type aliases only (`Feet`, `NauticalMiles`, `Degrees`, `Knots`, `Seconds`, ...), for
+- **Units:** the core's `@klncore/data/Units` has type aliases only (`Feet`, `NauticalMiles`, `Degrees`, `Knots`, `Seconds`, ...), for
   documentation. Internals use NM, knots and degrees (true unless the name says Mag). `GeoPoint.distance` returns GA
   radians, so convert with `UnitType.GA_RADIAN.convertTo(x, UnitType.NMILE)`. SimVar writes convert to meters, radians
   and m/s through `UnitType`/`SimVarValueType`.
@@ -1700,7 +1702,7 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
 
 ## UI 0. Mount and startup chain
 
-- `kln90b/KLN90B.tsx` `class KLN90B extends BaseInstrument`. It imports `../KLN90B.scss`, which rollup compiles to
+- `src/KLN90B.tsx` `class KLN90B extends BaseInstrument`. It imports `../KLN90B.scss`, which rollup compiles to
   `KLN90B.css`.
 - `pageManager.Init(bus, userSettings)` (`pages/PageManager.ts`) builds a `controls/PageContainer.tsx` and renders it
   with `FSComponent.render` into `document.getElementById('InstrumentsContainer')`. That element comes from
@@ -1843,7 +1845,7 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
 ### Event flow
 
 1. MSFS H events → `KLN90B.onInteractionEvent(args)` → `KLN90BCore.onInteractionEvent(args)`. Event names are in
-   `kln90b/HEvents.ts`, for example:
+   `src/HEvents.ts`, for example:
     - `KLN90B_LeftLargeKnob_Left` = `EVT_L_OUTER_LEFT`
     - `..SmallKnob..` = INNER
     - `KLN90B_LeftCursor_Toggle` = `EVT_L_CURSOR`
@@ -1979,7 +1981,7 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
     - Half page: 11 cols x 6 rows. `.left-page` sits at x=0; `.right-page` sits at x=11.5 chars, with a 1px left border
       plus half-char padding.
     - Row 7 is the status line (`.statusline`, `top = 6*charHeight`, border-top).
-- Constants are mirrored in `kln90b/data/Constants.ts` (`ZOOM_FACTOR=4`, `CHAR_WIDTH=9`, `CHAR_HEIGHT=13`, `MARGIN_X=4`,
+- Constants are mirrored in `src/data/Constants.ts` (`ZOOM_FACTOR=4`, `CHAR_WIDTH=9`, `CHAR_HEIGHT=13`, `MARGIN_X=4`,
   `MARGIN_Y=3`, map font `CHAR_WIDTH_MAP=6`, `CHAR_HEIGHT_MAP=7`). **They must stay in sync with the SCSS.**
 - The font maps special KLN glyphs onto spare Latin-1/Greek/Cyrillic code points:
     - `›` active-waypoint arrow (`displays/ActiveArrow`); `"d›"` is the direct-to symbol
@@ -2233,7 +2235,7 @@ export class Set3Page extends SixLineHalfPage {
 
 ### Recipe: add a new page (as the existing code does it)
 
-1. Create `kln90b/pages/left|right/XxxNPage.tsx`. Extend `SixLineHalfPage`, or `WaypointPage<T>` for a waypoint page (
+1. Create `src/pages/left|right/XxxNPage.tsx`. Extend `SixLineHalfPage`, or `WaypointPage<T>` for a waypoint page (
    implement `getMemory`, `getScanlist`, `getNearestList`). Include:
     - a `type XxxNPageTypes`
     - `readonly name` (5 chars)
@@ -2246,7 +2248,7 @@ export class Set3Page extends SixLineHalfPage {
    `RIGHT_PAGE_TREE`. It must be a unique class, so subclass if the same page sits in two slots.
 3. If its presence depends on plane settings, add or fix the hard-coded `splice` indices in the `PageTreeController`
    constructor.
-4. Keep any state that must survive re-selection in `VolatileMemory` (`kln90b/data/VolatileMemory.ts`), because the
+4. Keep any state that must survive re-selection in `VolatileMemory` (`src/data/VolatileMemory.ts`), because the
    instance is recreated on every knob step, and reset it in `reset()`. State that the unit keeps over a power cycle is a
    user setting (`userSettings`) instead (#192).
 5. Temporary or modal pages are not put in the tree. They are pushed with
@@ -2298,7 +2300,7 @@ export class Set3Page extends SixLineHalfPage {
 - Formatting helpers: `padInt` (`007`), `padFixed` (`0.25`, `128.08`) and `withSign` (`+00`) from `data/NumberFormat.ts`
   (#447, they replace npm `numerable`) plus `padStart`/`padEnd`.
   The display classes own the formatting rules. `Utils.Clamp` and `Utils.Translate` are MSFS globals. Unit type aliases
-  come from `data/Units.ts` (`Feet`, `NauticalMiles`, `Degrees`). Magnetic conversion goes through
+  come from the core's `@klncore/data/Units` (`Feet`, `NauticalMiles`, `Degrees`). Magnetic conversion goes through
   `props.magvar.trueToMag/magToTrue`.
 - Pages often reach across to each other through MainPage: `Dt1Page` checks the left page type; `Nav5Page` draws an icon
   for the right waypoint page; `DirectToPage` reads `Fpl0Page.getSelectedWaypoint()`/

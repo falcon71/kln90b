@@ -5,7 +5,7 @@ import {blinkCycle} from '../../harness/render/blink';
 import {savedFlightplan} from '../../harness/storage';
 import {intersection} from '../../harness/navdata/builders';
 
-// Button (kln90b/controls/Button.tsx) is a one-field prompt: APPROVE?, ACKNOWLEDGE?, CONFIRM?, USE?, LOAD FPL 0?,
+// Button (src/controls/Button.tsx) is a one-field prompt: APPROVE?, ACKNOWLEDGE?, CONFIRM?, USE?, LOAD FPL 0?,
 // DELETE FPL?, USER POS?. ENT runs its action; a hidden button is no cursor stop. The actions themselves are held by
 // the page tests (FplPage.test.ts: USE?, USE? INVRT?, LOAD FPL 0?, DELETE FPL? and its CLR; Set1Page.test.ts: CONFIRM?)
 

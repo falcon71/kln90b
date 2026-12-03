@@ -213,8 +213,9 @@ of the source map.
   to GitHub issues, commit messages, one commit per issue, tick cost.
 
 **`kln90b/CLAUDE.md`**: today's content that is about the KLN 90B (public contract, architecture, conventions), with
-the paths updated, and the build-warning count corrected (a build on 2026-12-03 printed three cycles, all through
-`WaypointEditor.tsx`, where the file says about 18).
+the paths updated, and the build warning about circular dependencies pointing to #557. (Correction of 2026-12-03:
+the build prints 16 cycles. An earlier version of this design said three, because rollup lists three and then
+"...and 13 more".)
 
 **`kln89/CLAUDE.md`**:
 
@@ -246,7 +247,7 @@ until `kln89` is merged to `main`; updating the wiki is a task of that merge, no
 
 ## Follow-ups outside this session
 
-- An issue (no `bug` label, filed in this session once the maintainer says yes) for the three circular dependencies in `kln90b`. They do not get worse from the split,
+- An issue (no `bug` label, filed in this session once the maintainer says yes) for the circular dependencies in `kln90b` (#557). They do not get worse from the split,
   but a class inside a cycle cannot move to the core without its partners, so they are to be fixed before the first
   UI class moves.
 

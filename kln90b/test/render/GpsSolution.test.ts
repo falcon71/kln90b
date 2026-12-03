@@ -6,7 +6,7 @@ import {inhibitAllBut, liftInhibits} from '../harness/gps';
 import {pointFrom} from '../harness/flight/geo';
 import {SIGMA_UERE_M} from '../../src/GpsSolution';
 
-// #453 (design 5.1): the unit's validity comes from its own position solution (kln90b/GpsSolution.ts) over the
+// #453 (design 5.1): the unit's validity comes from its own position solution (src/GpsSolution.ts) over the
 // satellites the SDK has in use, with the altitude input as an extra measurement. 5-29: a position needs four
 // satellites, or three with an altitude input; the SDK alone needs four.
 describe('the GPS solution (5-29, #453)', () => {
