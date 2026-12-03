@@ -2,8 +2,7 @@ import {Facility} from '@microsoft/msfs-sdk';
 import {PageProps} from '../pages/Page';
 import {StatusLineMessageEvents} from "./StatusLine";
 import {ListItemProps, SimpleListItem} from "./ListItem";
-import {MainPage} from "../pages/MainPage";
-import {WaypointConfirmPage} from "../pages/right/WaypointConfirmPage";
+import type {MainPage} from "../pages/MainPage";
 import {SixLineHalfPage} from "../pages/FiveSegmentPage";
 import {EnterResult} from "../pages/CursorController";
 
@@ -50,12 +49,12 @@ export class WaypointDeleteListItem extends SimpleListItem<Facility> {
                 return true;
             }
         }
-        WaypointConfirmPage.showWaypointconfirmation({
+        const mainPage = this.getPageProps().pageManager.getCurrentPage() as MainPage;
+        mainPage.showWaypointConfirmation({
             ...this.getPageProps(),
             facility: this.props.value,
             callingEditor: null,
         }, this.parent); //We are the left page, that means we get priority and we will see the enter from the list
-        const mainPage = this.getPageProps().pageManager.getCurrentPage() as MainPage;
         this.pushedPage = mainPage.getRightPage();
 
         this.isEntered = true;

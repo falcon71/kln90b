@@ -2,13 +2,12 @@ import {Editor, Rawvalue} from "./Editor";
 import {Facility, FacilitySearchType, FSComponent, IcaoValue, VNode} from "@microsoft/msfs-sdk";
 import {AlphabetEditorField, EditorField, EditorFieldValue, FirstIdentEditorField} from "./EditorField";
 import {PageProps, PageSide} from "../../pages/Page";
-import {MainPage} from "../../pages/MainPage";
+import type {MainPage} from "../../pages/MainPage";
 import {EnterResult} from "../../pages/CursorController";
 import {DuplicateWaypointPage} from "../../pages/left/DuplicateWaypointPage";
-import {WaypointConfirmPage} from "../../pages/right/WaypointConfirmPage";
 import {isWapointPage, unpackFacility} from "../../pages/right/WaypointPage";
 import {SixLineHalfPage} from "../../pages/FiveSegmentPage";
-import {SupPage} from "../../pages/right/SupPage";
+import type {SupPage} from "../../pages/right/SupPage";
 import {reportErrors} from "../ErrorPage";
 import {filterInDatabase, firstInDatabase, isInDatabase} from "../../data/navdata/DatabaseVor";
 
@@ -170,7 +169,7 @@ export class WaypointEditor extends Editor<Facility | null> {
      */
     private isShowingWaypointPage(): boolean {
         const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
-        return mainPage.getRightPage() instanceof WaypointConfirmPage;
+        return mainPage.isWaypointConfirmationShown();
     }
 
     /**
@@ -434,11 +433,13 @@ export class WaypointEditor extends Editor<Facility | null> {
             return Promise.resolve();
         }
 
-        return WaypointConfirmPage.showWaypointconfirmation({
+        const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
+        mainPage.showWaypointConfirmation({
             ...this.propsForPushedPage(),
             facility: value,
             callingEditor: this,
         }, this.props.parent);
+        return Promise.resolve();
     }
 
     private cancelAwaitingConfirmation() {
@@ -458,12 +459,11 @@ export class WaypointEditor extends Editor<Facility | null> {
      * as the waypoint confirmation is
      */
     private showCreationPage(ident: string): void {
-        this.creationPage = SupPage.createWaypointPage(this.propsForPushedPage(), {
+        const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
+        this.creationPage = mainPage.showWaypointCreation(this.propsForPushedPage(), {
             ident: ident,
             onCreated: this.waypointCreated.bind(this),
-        });
-        const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
-        mainPage.pushRightPage(this.creationPage, this.props.parent);
+        }, this.props.parent);
     }
 
     /**

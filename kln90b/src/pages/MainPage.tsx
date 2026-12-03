@@ -1,4 +1,4 @@
-import {DisplayComponent, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
+import {AirportFacility, DisplayComponent, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {
     EVT_ALT,
     EVT_APPR_ARM,
@@ -21,7 +21,7 @@ import {
     EVT_R_SCAN_RIGHT,
 } from "../HEvents";
 import {FivePageProps, SixLineHalfPage} from "./FiveSegmentPage";
-import {NO_CHILDREN, Page, PageSide} from "./Page";
+import {NO_CHILDREN, Page, PageProps, PageSide} from "./Page";
 import {StatusLine} from "../controls/StatusLine";
 import {reportErrors} from "../controls/ErrorPage";
 import {EnterResult} from "./CursorController";
@@ -34,11 +34,17 @@ import {AltPage} from "./left/AltPage";
 import {Nav5Page} from "./left/Nav5Page";
 import {SuperNav5Page} from "./left/SuperNav5Page";
 import {SevenLinePage} from "./OneSegmentPage";
-import {isCustomPageTreeController, LEFT_PAGE_TREE, PageTreeController, RIGHT_PAGE_TREE} from "./PageTreeController";
+import {isCustomPageTreeController, PageTreeController} from "./PageTreeController";
+import {buildLeftPageTree, buildRightPageTree} from "./PageTrees";
 import {Nav4RightPage} from "./left/Nav4Page";
 import {Set0DummyPage, Set0Page} from "./left/Set0Page";
 import {KeyboardService} from "../services/KeyboardService";
 import {FlrPage} from "./left/Flr1Page";
+import {WaypointConfirmPage, WaypointConfirmProps} from "./right/WaypointConfirmPage";
+import {Apt7Page} from "./right/Apt7Page";
+import {Apt8Page} from "./right/Apt8Page";
+import {SupCreation, SupPage} from "./right/SupPage";
+import {KLNLegType} from "../data/flightplan/Flightplan";
 
 
 class PageStack {
@@ -171,7 +177,7 @@ const MSG_CLOSING_EVENTS = [
 /**
  * This is the primary page, that will be shown after all the startup screens. The outer and inner knobs
  * can be used to switch between indiviual pages, called SixLineHalfPage here.
- * The page trees are defined in PageTreeController.
+ * The page trees are defined in PageTrees.ts and walked by PageTreeController.
  */
 export class MainPage extends DisplayComponent<FivePageProps> implements Page {
 
@@ -194,8 +200,8 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
     constructor(props: FivePageProps) {
         super(props);
 
-        this.leftTreeController = new PageTreeController(LEFT_PAGE_TREE, this.props.lPage, this.props, this.setLeftPage.bind(this));
-        this.rightTreeController = new PageTreeController(RIGHT_PAGE_TREE, this.props.rPage, this.props, this.setRightPage.bind(this));
+        this.leftTreeController = new PageTreeController(buildLeftPageTree(this.props), this.props.lPage, this.props, this.setLeftPage.bind(this));
+        this.rightTreeController = new PageTreeController(buildRightPageTree(this.props), this.props.rPage, this.props, this.setRightPage.bind(this));
 
         this.leftPageStack.push(this.props.lPage, null);
         this.rightPageStack.push(this.props.rPage, null);
@@ -289,11 +295,67 @@ export class MainPage extends DisplayComponent<FivePageProps> implements Page {
     }
 
     /**
-     * The FLR pages over the left page, opened by the FAILURES button of SET 10 (#458). Built here and not in Set10Page,
-     * which is in LEFT_PAGE_TREE: FlrPage needs PageTreeController, and the import would close a cycle through the tree
+     * The FLR pages over the left page, opened by the FAILURES button of SET 10 (#458). Built here, as MainPage builds the
+     * other pages that controls and pages open over the trees, so that no page or control imports another page (#557)
      */
     public openFailurePages(): void {
         this.pushLeftPage(new FlrPage(this.props), null);
+    }
+
+    /**
+     * Pushes the waypoint page of the facility in props on the right, to approve it (3-14) or to ask before it is deleted
+     * (5-20). The editors and list items call this, so that no control imports the page (#557)
+     */
+    public showWaypointConfirmation(props: WaypointConfirmProps, parent: SixLineHalfPage): void {
+        if ("idx" in props) {
+            delete props.idx; //Just to make sure, this does not get interpreted as ActiveWaypointPageProps
+        }
+        this.pushRightPage(new WaypointConfirmPage(props, parent), parent);
+    }
+
+    /**
+     * #262: pushes the SUP page in its creation state on the right and returns it. WaypointEditor calls this, so that the
+     * control does not import the page (#557)
+     */
+    public showWaypointCreation(props: PageProps, creation: SupCreation, parent: SixLineHalfPage): SupPage {
+        const page = SupPage.createWaypointPage(props, creation);
+        this.pushRightPage(page, parent);
+        return page;
+    }
+
+    /**
+     * True while the right page is a waypoint page pushed by {@link showWaypointConfirmation}
+     */
+    public isWaypointConfirmationShown(): boolean {
+        return this.getRightPage() instanceof WaypointConfirmPage;
+    }
+
+    /**
+     * Shows APT 7 or APT 8 of the airport on the right, on the page of the procedure type, to change the procedure FPL 0
+     * holds (6-7, 6-21). FlightplanList calls this, so that the control imports no page (#557)
+     */
+    public openProcedurePage(facility: AirportFacility, type: KLNLegType): void {
+        let page;
+        //Should this be push?
+        this.props.memory.aptPage.facility = facility;
+        switch (type) {
+            case KLNLegType.SID:
+                page = new Apt7Page(this.props);
+                page.setCurrentPage(0);
+                this.setRightPage(page);
+                break;
+            case KLNLegType.STAR:
+                page = new Apt7Page(this.props);
+                page.setCurrentPage(1); //Will be clamped if too large
+                this.setRightPage(page);
+                break;
+            case KLNLegType.APP:
+                //Approach legs come only from APT 8 and ACT 8, so the unit has APT 8 in its tree here (3-49, #133)
+                this.setRightPage(new Apt8Page(this.props));
+                break;
+            default:
+                throw new Error(`Type ${type} not supported`)
+        }
     }
 
     /**

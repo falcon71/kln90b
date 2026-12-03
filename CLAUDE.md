@@ -84,8 +84,8 @@ npm test -w klncore         # one project (klncore | kln90b | kln89); the same w
     - A simple `if` is allowed, **but it never takes the unit type** (`if (type === "KLN90B")`). Its condition is the
       wanted behavior, passed in by the unit (an option that names what should happen), so that the core stays
       independent of which units exist.
-- A class that is part of an import cycle cannot move without its cycle partners. The KLN 90B has such cycles in its
-  UI (#557); they are to be removed before the first UI class moves.
+- A class that is part of an import cycle cannot move without its cycle partners. The KLN 90B's build fails on an
+  import cycle in its sources (#557), so its classes have none.
 - A move to the core is a commit of its own that changes no behavior: the tests move with the code, and the KLN 90B's
   tests pass unchanged.
 

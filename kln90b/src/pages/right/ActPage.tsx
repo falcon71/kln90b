@@ -10,7 +10,8 @@ import {ActiveWaypointPageProps, unpackFacility, WaypointPage} from "./WaypointP
 import {WaypointPageState} from "../../data/VolatileMemory";
 import {Scanlist} from "../../data/navdata/Scanlist";
 import {PageProps, UIElementChildren} from "../Page";
-import {PageTreeController, RIGHT_PAGE_TREE} from "../PageTreeController";
+import {PageTreeController} from "../PageTreeController";
+import {buildWaypointPageTree} from "../WaypointPageTree";
 import {KLNFlightplanLeg} from "../../data/flightplan/Flightplan";
 
 
@@ -55,7 +56,7 @@ export class ActPagePage extends WaypointPage<Facility> {
 
         const page = this.buildPage(facility, this.activeIdx);
 
-        this.pageTreeController = new PageTreeController(RIGHT_PAGE_TREE, page, page.props, this.pageChanged.bind(this));
+        this.pageTreeController = new PageTreeController(buildWaypointPageTree(page.props), page, page.props, this.pageChanged.bind(this));
         this.name = this.buildName(this.pageTreeController.currentPage.name);
 
         this.children = new UIElementChildren({

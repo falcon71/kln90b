@@ -14,9 +14,7 @@ import {TextDisplay} from "./displays/TextDisplay";
 import {TickController} from "../TickController";
 import {FlightplanArrow} from "./displays/FlightplanArrow";
 import {NavPageState} from "../data/VolatileMemory";
-import {MainPage} from "../pages/MainPage";
-import {Apt8Page} from "../pages/right/Apt8Page";
-import {Apt7Page} from "../pages/right/Apt7Page";
+import type {MainPage} from "../pages/MainPage";
 import {deleteFrontLegs, insertLegIntoFpl, isArcEnd, moveArcEntry, roomSteps} from "../services/FlightplanUtils";
 import {FplInsertMakeRoomPage} from "../pages/left/FplInsertMakeRoomPage";
 import {MakeRoomPage} from "../pages/left/MakeRoomPage";
@@ -714,28 +712,7 @@ class EditableFlightplan {
     private changeProcedure(facility: AirportFacility, type: KLNLegType): void {
         const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
         this.cursorController.setCursorActive(false);
-        let page;
-        //Should this be push?
-        this.props.memory.aptPage.facility = facility;
-        switch (type) {
-            case KLNLegType.SID:
-                page = new Apt7Page(this.props);
-                page.setCurrentPage(0);
-                mainPage.setRightPage(page);
-                break;
-            case KLNLegType.STAR:
-                page = new Apt7Page(this.props);
-                page.setCurrentPage(1); //Will be clamped if too large
-                mainPage.setRightPage(page);
-                break;
-            case KLNLegType.APP:
-                //Approach legs come only from APT 8 and ACT 8, so the unit has APT 8 in its tree here (3-49, #133)
-                mainPage.setRightPage(new Apt8Page(this.props));
-                break;
-            default:
-                throw new Error(`Type ${type} not supported`)
-        }
-
+        mainPage.openProcedurePage(facility, type);
     }
 
 }

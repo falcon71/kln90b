@@ -1,11 +1,11 @@
 import {describe, expect, it, vi} from 'vitest';
-import {bootUnit, HeadlessUnit} from '../../../harness/boot';
+import {BootOptions, bootUnit, HeadlessUnit} from '../../../harness/boot';
+import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {insertLeg} from '../../../harness/flightplan';
 import {airport, intersection, ndb, vor} from '../../../harness/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {savedUserWaypoints} from '../../../harness/storage';
 import {MainPage} from '../../../../src/pages/MainPage';
-import {WaypointConfirmPage} from '../../../../src/pages/right/WaypointConfirmPage';
 
 describe('waypoint confirmation page', () => {
     // 3-14: the confirmation page shows the waypoint as the waypoint page does (the ACT page is the one with a position
@@ -38,7 +38,7 @@ describe('waypoint confirmation page', () => {
         expect(Screen.read().rows('R')[0].slice(0, 8)).toBe('› 2 INTA');
 
         const mainPage = unit.props.pageManager.getCurrentPage() as MainPage;
-        WaypointConfirmPage.showWaypointconfirmation({...unit.props, facility: xyz, idx: 2, callingEditor: null} as any, mainPage.getRightPage());
+        mainPage.showWaypointConfirmation({...unit.props, facility: xyz, idx: 2, callingEditor: null} as any, mainPage.getRightPage());
         await vi.advanceTimersByTimeAsync(1000);
 
         // The confirmation page is the VOR page of XYZ, without the position in the flight plan of the ACT page
@@ -85,9 +85,9 @@ const world = () => ({
  * TRI 3 on the left with the cursor on its first waypoint and NAV 1 on the right, after the status line messages of the
  * page changes have gone (they show for about 5 s)
  */
-async function tri3WithNav1(storage: Record<string, unknown> = {}): Promise<HeadlessUnit> {
+async function tri3WithNav1(storage: Record<string, unknown> = {}, opts: Partial<BootOptions> = {}): Promise<HeadlessUnit> {
     const w = world();
-    const unit = await bootUnit({...w, storage: {...w.storage, ...storage}});
+    const unit = await bootUnit({...w, storage: {...w.storage, ...storage}, ...opts});
     await unit.panel.selectPage('R', 'NAV 1');
     await unit.panel.selectPage('L', 'TRI 3');
     await vi.advanceTimersByTimeAsync(6000);
@@ -196,5 +196,27 @@ describe('waypoint confirmation page, the right inner knob (characterization)', 
         await unit.panel.ent();
         expect(Screen.read().status().right).toBe('NAV 1');
         expect(Screen.read().rows('L')[0]).toBe('KAAA -     ');
+    });
+});
+
+// 3-49: without the approach arm switch the unit has no APT 8 (#133). The confirmation page browses the pages of the
+// waypoint with the right inner knob, so it follows the installation as APT and ACT do (characterization, #557)
+describe('waypoint confirmation page, APT 8 and the approach arm switch (3-49, #133)', () => {
+    /** Confirms KAAA from TRI 3 and turns the right inner knob back from APT 1, which wraps to the last APT page */
+    async function lastAptPageOfConfirmation(opts: Partial<BootOptions> = {}): Promise<string> {
+        const unit = await tri3WithNav1({}, opts);
+        await unit.panel.enterIdent('L', 'KAAA');
+        await unit.panel.ent();
+        expect(Screen.read().status().right).toBe('APT 1'); // Precondition
+        await unit.panel.inner('R', -1);
+        return Screen.read().status().right;
+    }
+
+    it('has no APT 8 for an airport being confirmed without the approach arm switch (3-49)', async () => {
+        expect(await lastAptPageOfConfirmation()).toBe('APT 7');
+    });
+
+    it('has APT 8 for an airport being confirmed with the approach arm switch (3-49)', async () => {
+        expect(await lastAptPageOfConfirmation({panelXml: panelXml(APR_ARM_SWITCH)})).toBe('APT 8');
     });
 });

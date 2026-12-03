@@ -6,9 +6,9 @@ import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
 import {Screen} from '../../harness/render/screen';
 import {fplIdents, userWaypoints} from '../../harness/readers';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
-import {intersection} from '../../harness/navdata/builders';
+import {airport, intersection} from '../../harness/navdata/builders';
 import {courseDeg, distanceNm, pointFrom} from '../../harness/flight/geo';
-import {approachWorld, arcStarWorld, arcWorld} from '../../harness/fixtures';
+import {approachWorld, arcStarWorld, arcWorld, sidStarWorld} from '../../harness/fixtures';
 import {blinkCycle} from '../../harness/render/blink';
 import {collectStatusMessages} from '../../harness/statusLine';
 
@@ -868,6 +868,83 @@ describe('FlightplanList, the DME arc entry and end fix stay together (#511)', (
         expect(active.getActiveWpt()!.icaoStruct.ident).toBe('KPRC'); // the only leg left: FAFAA to KPRC
         expect(active.getFromWpt()!.icaoStruct.ident).toBe('FAFAA');
         expect(active.getFromLeg()!.path).not.toBe(circle);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+// 6-21, 6-23: ENT on the header of a SID or STAR in FPL 0 opens APT 7 of its airport on the page of that procedure type.
+// KPRC has SIDs and STARs, so APT 7 has two pages (APT+7) and the page shown tells the two apart (characterization, #557)
+describe('FlightplanList, the SID and STAR headers (characterization)', () => {
+    /**
+     * sidStarWorld() with [ENRAA, KPRC] in FPL 0, so loading a procedure asks no question to add KPRC, and a second
+     * airport KOTH that the APT pages show when the header is pressed
+     */
+    async function bootWithKprc(): Promise<HeadlessUnit> {
+        const w = sidStarWorld({sids: ['DEP1'], stars: true});
+        const koth = airport('KOTH', w.position.lat + 0.5, w.position.lon);
+        const unit = await bootUnit({...w, facilities: [...w.facilities, koth], storage: savedFlightplan(0, [w.facilities[1], w.facilities[0]])});
+        await settle(unit);
+        return unit;
+    }
+
+    /** Shows the airport `ident` on the APT pages, chosen with the ident selector of APT 1 (3-42) */
+    async function showOnAptPages(unit: HeadlessUnit, ident: string): Promise<void> {
+        await unit.panel.selectPage('R', 'APT 1');
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', ident);
+        await unit.panel.cursor('R');
+        expect(Screen.read().rows('R')[0]).toContain(ident); // Precondition
+    }
+
+    /**
+     * Shows KOTH on the APT pages, then turns the left cursor on in FPL 0 and presses ENT on the procedure header
+     * `header`, which opens APT 7 of the procedure's airport, not of the airport the APT pages showed
+     */
+    async function entOnHeader(unit: HeadlessUnit, header: string): Promise<void> {
+        await showOnAptPages(unit, 'KOTH');
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', header);
+        await unit.panel.ent();
+    }
+
+    it('CHANGE SID? opens APT 7 on its SID page', async () => {
+        const unit = await bootWithKprc();
+        await showOnAptPages(unit, 'KPRC');
+        await unit.panel.selectPage('R', 'APT 6');
+        await unit.panel.inner('R', 1); // the SID page
+        await unit.panel.cursor('R');
+        await unit.panel.ent(); // DEP1: the runway
+        await unit.panel.ent(); // 09: the transition
+        await unit.panel.ent(); // TRNAA: the waypoints
+        await unit.panel.ent(); // LOAD IN FPL
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(fplIdents(unit, 0)).toContain('SIDAB'); // Precondition: the SID is loaded
+
+        await entOnHeader(unit, 'CHANGE SID?');
+
+        expect(Screen.read().status().right).toBe('APT+7');
+        expect(Screen.read().rows('R')[0]).toContain('KPRC');
+        expect(Screen.read().rows('R')[1].trimEnd()).toBe('SELECT SID');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CHANGE STAR? opens APT 7 on its STAR page', async () => {
+        const unit = await bootWithKprc();
+        await showOnAptPages(unit, 'KPRC');
+        await unit.panel.selectPage('R', 'APT 6');
+        await unit.panel.inner('R', 2); // the STAR page
+        await unit.panel.cursor('R');
+        await unit.panel.ent(); // ARR1: the waypoints
+        await unit.panel.ent(); // LOAD IN FPL
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(fplIdents(unit, 0)).toContain('TRNAA'); // Precondition: the STAR is loaded
+
+        await entOnHeader(unit, 'CHANGE Æ?'); // Æ is the font's STAR glyph (FlightplanList getTypeString)
+
+        expect(Screen.read().status().right).toBe('APT+7');
+        expect(Screen.read().rows('R')[0]).toContain('KPRC');
+        expect(Screen.read().rows('R')[1].trimEnd()).toBe('SELECT STAR');
         expect(unit.errors).toEqual([]);
     });
 });

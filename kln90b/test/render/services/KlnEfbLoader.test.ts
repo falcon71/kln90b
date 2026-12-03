@@ -1023,6 +1023,22 @@ describe('EFB route import over open pages (#395)', () => {
         expect(Screen.read().rows('R')).toEqual(NAV1_ROWS); // The right half is drawn again
     });
 
+    // The waypoint page that awaits the approval of a D-> ident is a child of the D-> page, as the creation page is (#557)
+    it('closes the waypoint confirmation of a D-> ident on the right (#395)', async () => {
+        const unit = await boot();
+        await unit.panel.selectPage('R', 'NAV 1');
+        await unit.panel.dct();
+        await unit.panel.enterIdent('L', 'KBBB');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(Screen.read().status().right).toBe('APT 1'); // Precondition: the waypoint page of KBBB awaits approval
+
+        await sync(unit);
+
+        expect(Screen.read().status()).toEqual({left: 'FPL 0', mode: 'enr-leg msg', right: 'NAV 1'});
+        expect(Screen.read().rows('R')).toEqual(NAV1_ROWS);
+    });
+
     it('closes the ALT page and the NAV 4 page it pushed on the right (#395)', async () => {
         const unit = await boot();
         await unit.panel.selectPage('R', 'NAV 1');

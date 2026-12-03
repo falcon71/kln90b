@@ -9,7 +9,7 @@ import {Screen} from '../render/screen';
 export type Side = 'L' | 'R';
 
 /**
- * Page groups in outer-knob order (PageTreeController LEFT_PAGE_TREE / RIGHT_PAGE_TREE), by the first three characters
+ * Page groups in outer-knob order (LEFT_PAGE_TREE / RIGHT_PAGE_TREE of PageTrees.ts), by the first three characters
  * of the status-line name. The harness test of selectPage walks the real trees and checks this list against them.
  */
 export const PAGE_GROUPS: Record<Side, string[]> = {

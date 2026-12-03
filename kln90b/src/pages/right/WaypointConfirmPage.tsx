@@ -6,15 +6,16 @@ import {NdbPage} from "./NdbPage";
 import {VorPage} from "./VorPage";
 import {IntPage} from "./IntPage";
 import {SupPage} from "./SupPage";
-import {MainPage} from "../MainPage";
+import type {MainPage} from "../MainPage";
 import {unpackFacility, WaypointPage, WaypointPageProps} from "./WaypointPage";
 import {WaypointPageState} from "../../data/VolatileMemory";
 import {Scanlist} from "../../data/navdata/Scanlist";
 import {UIElementChildren} from "../Page";
-import {PageTreeController, RIGHT_PAGE_TREE} from "../PageTreeController";
-import {WaypointEditor} from "../../controls/editors/WaypointEditor";
+import {PageTreeController} from "../PageTreeController";
+import {buildWaypointPageTree} from "../WaypointPageTree";
+import type {WaypointEditor} from "../../controls/editors/WaypointEditor";
 
-interface WaypointConfirmProps extends WaypointPageProps<any> {
+export interface WaypointConfirmProps extends WaypointPageProps<any> {
     callingEditor: WaypointEditor | null,
 }
 
@@ -34,7 +35,7 @@ export class WaypointConfirmPage extends WaypointPage<Facility> {
 
     private readonly ref: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
 
-    private constructor(props: WaypointConfirmProps, private readonly parent: SixLineHalfPage) {
+    public constructor(props: WaypointConfirmProps, private readonly parent: SixLineHalfPage) {
         super(props);
 
 
@@ -68,21 +69,12 @@ export class WaypointConfirmPage extends WaypointPage<Facility> {
                 throw new Error(`Unexpected facilityType: ${facility.icaoStruct}`);
         }
 
-        this.pageTreeController = new PageTreeController(RIGHT_PAGE_TREE, page, this.props, this.pageChanged.bind(this));
+        this.pageTreeController = new PageTreeController(buildWaypointPageTree(this.props), page, this.props, this.pageChanged.bind(this));
         this.name = this.pageTreeController.currentPage.name;
 
         this.children = new UIElementChildren({
             page: this.pageTreeController.currentPage,
         });
-    }
-
-    public static showWaypointconfirmation(props: WaypointConfirmProps, parent: SixLineHalfPage): void {
-        const mainPage = props.pageManager.getCurrentPage() as MainPage;
-        if ("idx" in props) {
-            delete props.idx; //Just to make sure, this does not get interpreted as ActiveWaypointPageProps
-        }
-
-        mainPage.pushRightPage(new WaypointConfirmPage(props, parent), parent);
     }
 
     public render(): VNode {

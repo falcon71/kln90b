@@ -57,8 +57,23 @@ function copyResourcesAndUpdateManifest(userConfig) {
 	}
 }
 
+/**
+ * Fails the build on an import cycle in the sources (#557). A class inside a cycle cannot move to klncore without its
+ * cycle partners, so the cycles of the UI were removed and a new one stops the build. Cycles inside node_modules are not
+ * ours and stay warnings, as does everything else.
+ * @param warning
+ * @param {function} warn
+ */
+function failOnImportCycle(warning, warn) {
+	if (warning.code === 'CIRCULAR_DEPENDENCY' && !warning.ids.some(id => id.includes('node_modules'))) {
+		throw new Error(`Import cycle (#557): ${warning.ids.join(' -> ')}`);
+	}
+	warn(warning);
+}
+
 export default {
 	input: 'src/KLN90B.tsx',
+	onwarn: failOnImportCycle,
 	output: {
 		sourcemap: true,
 		dir: `${buildTargetDir}/html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B`,

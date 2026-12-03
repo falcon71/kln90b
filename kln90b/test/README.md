@@ -958,7 +958,7 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
 - **The fuel computer reads `NUMBER OF ENGINES` once, while it is built.** A test without the `simVars` option
   (section 4) counts no real engine and sees every fuel flow and every fuel used as 0. The pages that show them exist
   only with the matching interfaces: OTH 5 to OTH 8 with the fuel computer and OTH 9 and OTH 10 with the air data
-  computer (`PageTreeController` removes them otherwise), so their tests boot with both the panel.xml and the SimVar.
+  computer (`buildLeftPageTree` in `PageTrees.ts` removes them otherwise), so their tests boot with both the panel.xml and the SimVar.
 - **A bus subscription added after boot is called at once with the last cached value.** A test that subscribes to a
   topic and expects to see only new events must skip that first call (or count from a reference taken after
   subscribing).

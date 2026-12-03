@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {bootUnit} from '../../harness/boot';
 import {AIRDATA, fuelComputer, panelXml} from '../../harness/panelXml';
 import {Screen} from '../../harness/render/screen';
-import {LEFT_PAGE_TREE, RIGHT_PAGE_TREE} from '../../../src/pages/PageTreeController';
+import {LEFT_PAGE_TREE, RIGHT_PAGE_TREE} from '../../../src/pages/PageTrees';
 
 const FUEL_COMPUTER_PANEL_XML = panelXml(fuelComputer());
 const AIRDATA_AND_FUEL_PANEL_XML = panelXml({...AIRDATA, ...fuelComputer()});

@@ -1593,7 +1593,8 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
   `ModeController`, `NavCalculator.setMode` (writeObs),
   `PersistentMessages` (obsTarget chooses between `AdjustCourse...` variants; `AltitudeFailMessage`),
   `BrightnessManager`, `AudioGenerator`, `AltAlert`, `HtAboveAirportAlert`, `MSA` and
-  `Gps` (basePath), and pages (`VFROnlyPage`, `SelfTestRightPage`, `PageTreeController`, `WelcomePage`).
+  `Gps` (basePath), and pages (`VFROnlyPage`, `SelfTestRightPage`, the tree builders of `PageTrees`/`WaypointPageTree`,
+  `WelcomePage`).
 
 ## Core 9. Messages, status line and annunciators
 
@@ -1778,8 +1779,12 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
 - Rerender: setting a page only flags `rerenderLeftPage/RightPage/OverlayPage`. The actual `innerHTML=""` +
   `FSComponent.render(page.render())` happens in `MainPage.tick`.
 
-### PageTreeController (`pages/PageTreeController.ts`)
+### PageTreeController (`pages/PageTreeController.ts`, `pages/PageTrees.ts`, `pages/WaypointPageTree.ts`)
 
+- `PageTreeController.ts` holds the controller, the `PageTree` type and `filterPageTree`, and imports no page. The trees
+  are in `PageTrees.ts` (`LEFT_PAGE_TREE`, `RIGHT_PAGE_TREE`) and `WaypointPageTree.ts` (`WAYPOINT_PAGE_TREE`: APT, VOR,
+  NDB, INT, SUP, the last groups of `RIGHT_PAGE_TREE`), so that a page that owns a controller closes no import cycle
+  through it (#557). The build fails on an import cycle in `src/` (`rollup.config.mjs`).
 - `LEFT_PAGE_TREE` (8 groups, outer knob): TRI(0-6), MOD(1-2), FPL(0-25), NAV(1-5, with `Nav4LeftPage`), CAL(1-7), STA(
   1-5), SET(1-10, then `Set0DummyPage`), OTH(1-10).
 - `RIGHT_PAGE_TREE` (10 groups): CTR(1-2), REF, ACT (`ActPagePage`), D/T(1-4), NAV(1-5, with `Nav4RightPage`), APT(1-8),
@@ -1796,16 +1801,17 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
 - The tree position is found with `instanceof` (`getPageIndices`). Every slot must therefore be a *distinct class*. That
   is why `Fpl0Page...Fpl25Page` are trivial subclasses of `FplPage({page:n})`, and why NAV 4 is split into
   `Nav4LeftPage`/`Nav4RightPage` (they differ in `getPageSide()`). Nav1/2/3/5 are the same classes in both trees.
-- Plane-setting pruning happens in the constructor (`buildTree`), which filters a copy of the tree by page class.
-  Without airdata it removes OTH 9/10; without a fuel computer it removes OTH 5-8. The module-level arrays are never
-  changed, because every power-on, ACT visit and waypoint confirmation builds a new controller over them (#90).
-  Without `Input.ExternalSwitches.AppArmSwitchInstalled` it removes APT 8 from the right tree, and so also ACT 8 (3-49,
-  #133).
+- Plane-setting pruning happens before the controller is built: `buildLeftPageTree`, `buildRightPageTree` and
+  `buildWaypointPageTree` filter a copy of their tree by page class (`filterPageTree`). Without airdata the left tree loses
+  OTH 9/10; without a fuel computer OTH 5-8. The module-level arrays are never changed, because every power-on, ACT visit
+  and waypoint confirmation builds a new controller over them (#90). Without `Input.ExternalSwitches.AppArmSwitchInstalled`
+  `removedWaypointPages` removes APT 8 from the right and the waypoint tree, and so also ACT 8 and APT 8 of a waypoint
+  confirmation (3-49, #133).
 - `FLR_PAGE_TREE` (one group: `Flr1Page`, `Flr2Page`, `Flr3Page`) is the tree of the fictional failure pages (#458). It is
   not part of `LEFT_PAGE_TREE`: only the `FAILURES` button of SET 10 opens it, through `MainPage.openFailurePages()`,
   which pushes `FlrPage` on the left (the button first turns the cursor off, so that the outer knob turns the pages again
-  after the close). `FlrPage`, `Flr1Page` and the tree are in `pages/left/Flr1Page.tsx`; `PageTreeController` imports
-  the tree as a type only and `Set10Page` does not import the file, so neither closes an import cycle. `FlrPage` is a
+  after the close). `FlrPage`, `Flr1Page` and the tree are in `pages/left/Flr1Page.tsx`; `Set10Page` does not import the
+  file. `FlrPage` is a
   custom page tree controller like the ACT page: the inner knob moves between FLR 1 to 3, and the outer knob is not
   handled, so the pushed page is popped and the event dispatched again (the KLN 89 trainer behavior above).
   FLR 1 holds the `MtbfEditor` (three digits and `H`, 0 or CLR is OFF), the battery's charge in percent (`Battery.displayPercent`)
@@ -1816,7 +1822,7 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
   `failures.inactiveList()`, sorted by FLR name, and rebuild in the next display tick after a `failureChanged` event,
   whoever caused it. The pages are recreated on every knob step like any other page; the state is the failure settings.
 - `CustomPageTreeController` / `isCustomPageTreeController(page)` (`"pageTreeController" in page`). `ActPagePage` and
-  `WaypointConfirmPage` own a private `PageTreeController(RIGHT_PAGE_TREE, innerPage, ...)`, so the right inner knob
+  `WaypointConfirmPage` own a private `PageTreeController(buildWaypointPageTree(props), innerPage, ...)`, so the right inner knob
   browses APT 1-8 (APT 1-7 without the approach arm switch) etc. *of that waypoint* instead of the main tree. They copy
   `name`/`numPages` from the inner page in `pageChanged`.
 
@@ -2167,8 +2173,9 @@ export class Set3Page extends SixLineHalfPage {
       that resolves when a row is ENTed.
 4. `confirmValue()` sets `isAwaitingConfirmation` (the editor chars flash through `EditorField.isParentBlink`, and the
    editor keeps `isEntered` to hold the cursor). It calls
-   `WaypointConfirmPage.showWaypointconfirmation({...props, facility, callingEditor: this}, parent)`, which pushes onto
-   the right stack.
+   `mainPage.showWaypointConfirmation({...props, facility, callingEditor: this}, parent)`, which pushes a
+   `WaypointConfirmPage` onto the right stack. `MainPage` builds the pages the controls open (the confirmation, the
+   creation page of step 9, APT 7/8 for `CHANGE SID?`/`STAR`/`APR`), so that no control imports a page (#557).
 5. `WaypointConfirmPage` picks `Apt1Page`/`NdbPage`/`VorPage`/`IntPage`/`SupPage` by facility type and wraps it in its
    own page tree (see section 1). It has no scan.
 6. The status line shows flashing `ent`. A second ENT → `currentValueConfirmed()` pops the confirm page and calls
@@ -2198,7 +2205,8 @@ export class Set3Page extends SixLineHalfPage {
 8. Alternate method (3-15): ENT on a non-entered editor while a waypoint page is shown on the right adopts that
    waypoint.
 9. Creation of an unknown ident (#262, 4-2, 5-16): with `offerCreation`, ENT on an ident in no database pushes
-   `SupPage.createWaypointPage(props, {ident, onCreated})` on the right, with the editor's `parent` as its parent. The
+   `SupPage.createWaypointPage(props, {ident, onCreated})` on the right through `mainPage.showWaypointCreation(...)`,
+   with the editor's `parent` as its parent. The
    ident and the callback are a constructor argument, not props, so they do not reach the pages the SUP page's REF
    editor pushes. That page is in its CREATE NEW WPT AT: state, with the right cursor over USER POS?, and leaves
    `memory.supPage` alone. The editor stays entered and keeps the typed ident. While its creation page is on the right
@@ -2244,10 +2252,12 @@ export class Set3Page extends SixLineHalfPage {
     - `render()` as a `<pre>` within 11 x 6 chars
     - `redraw()`, and a `tick()` override if the data is live
     - multi-sub-page pages set `numPages` and override `setCurrentPage`
-2. Import it in `pages/PageTreeController.ts` and insert the class into the right group of `LEFT_PAGE_TREE`/
-   `RIGHT_PAGE_TREE`. It must be a unique class, so subclass if the same page sits in two slots.
-3. If its presence depends on plane settings, add or fix the hard-coded `splice` indices in the `PageTreeController`
-   constructor.
+2. Import it in `pages/PageTrees.ts` (a waypoint page in `pages/WaypointPageTree.ts`) and insert the class into the right
+   group of `LEFT_PAGE_TREE`/`RIGHT_PAGE_TREE`. It must be a unique class, so subclass if the same page sits in two slots.
+   A control or a page that opens a page outside the trees asks `MainPage` to build it rather than importing the page,
+   or the build fails on the import cycle (#557).
+3. If its presence depends on plane settings, add the class to the removed list of `buildLeftPageTree` or
+   `removedWaypointPages`.
 4. Keep any state that must survive re-selection in `VolatileMemory` (`src/data/VolatileMemory.ts`), because the
    instance is recreated on every knob step, and reset it in `reset()`. State that the unit keeps over a power cycle is a
    user setting (`userSettings`) instead (#192).
@@ -2304,7 +2314,7 @@ export class Set3Page extends SixLineHalfPage {
   `props.magvar.trueToMag/magToTrue`.
 - Pages often reach across to each other through MainPage: `Dt1Page` checks the left page type; `Nav5Page` draws an icon
   for the right waypoint page; `DirectToPage` reads `Fpl0Page.getSelectedWaypoint()`/
-  `SuperNav5Page.getDirectToTarget()`; `FlightplanList.changeProcedure` opens `Apt7Page`/`Apt8Page` on the right. Expect
+  `SuperNav5Page.getDirectToTarget()`; `FlightplanList.changeProcedure` opens `Apt7Page`/`Apt8Page` on the right through `MainPage.openProcedurePage`. Expect
   `instanceof` checks against concrete page classes, so renaming or splitting classes has ripple effects.
 - Read-only toggling: hide sections with `classList d-none` in `redraw()` and set the matching fields
   `isReadonly = true` so the cursor skips them (`Apt2UserPage`). `Button.setVisible(false)` does both.

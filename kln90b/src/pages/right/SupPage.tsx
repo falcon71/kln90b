@@ -56,7 +56,7 @@ interface UserSupplementary {
 /**
  * #262: the SUP page that creates a user waypoint for an ident in no database, entered on a flight plan page or on D->
  */
-interface SupCreation {
+export interface SupCreation {
     ident: string,
     /** Called once the new waypoint is stored; not on USR DB FULL */
     onCreated: (facility: UserFacility) => void,

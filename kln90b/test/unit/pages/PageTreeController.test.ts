@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 // A static import: the trees import every page of the instrument, which takes seconds the first time (see KLN90B.test.ts)
-import {LEFT_PAGE_TREE, RIGHT_PAGE_TREE} from '../../../src/pages/PageTreeController';
+import {LEFT_PAGE_TREE, RIGHT_PAGE_TREE} from '../../../src/pages/PageTrees';
 
 /** The index of the SET group in the left tree */
 const SET_GROUP = 6;

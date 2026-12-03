@@ -194,7 +194,7 @@ export class Flr1Page extends SixLineHalfPage {
 
 /**
  * The failure pages (#458). Not part of LEFT_PAGE_TREE: only the FAILURES button of SET 10 opens them. The tree lives
- * here and not in PageTreeController, which imports only its type, so that the two modules form no import cycle
+ * here, beside FlrPage, the only page that walks it
  */
 export const FLR_PAGE_TREE = [
     [Flr1Page, Flr2Page, Flr3Page],
