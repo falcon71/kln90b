@@ -1,10 +1,10 @@
 import {beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {EventBus, Facility, ICAO, UserFacility, UserFacilityType} from '@microsoft/msfs-sdk';
-import {KLNFacilityRepository} from '../../../kln90b/data/navdata/KLNFacilityRepository';
-import {KLN90BUserWaypointsSettings} from '../../../kln90b/settings/KLN90BUserWaypoints';
-import {KLN90BUserSettings} from '../../../kln90b/settings/KLN90BUserSettings';
-import {KLN90BSettingSaveManager} from '../../../kln90b/settings/KLN90BUserSettingsSaverManager';
-import {UserWaypointPersistor} from '../../../kln90b/settings/UserWaypointPersistor';
+import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
+import {KLN90BUserWaypointsSettings} from '../../../src/settings/KLN90BUserWaypoints';
+import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
+import {KLN90BSettingSaveManager} from '../../../src/settings/KLN90BUserSettingsSaverManager';
+import {UserWaypointPersistor} from '../../../src/settings/UserWaypointPersistor';
 import {simEnv} from '../../harness/sim/install';
 
 const K = 'persistent-setting.KLN TEST.profile_1.';

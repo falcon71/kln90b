@@ -6,9 +6,9 @@ import {messages} from '../../harness/readers';
 import {storedSetting} from '../../harness/storage';
 import {Screen} from '../../harness/render/screen';
 import {inhibitAllBut} from '../../harness/gps';
-import {SearchMode} from '../../../kln90b/GpsSearch';
-import {WIPED_CLOCK_MS} from '../../../kln90b/Gps';
-import {TimeStamp} from '../../../kln90b/data/Time';
+import {SearchMode} from '../../../src/GpsSearch';
+import {WIPED_CLOCK_MS} from '../../../src/Gps';
+import {TimeStamp} from '../../../src/data/Time';
 
 // #471: rcvrInit (0400) and rcvrEeprom (0800), design docs/superpowers/specs/2026-11-08-receiver-hardware-errors-design.md.
 // IM C-4: with 0400 the receiver gets no initialization data from the host over the RS-232 link, for the whole power-on:

@@ -5,8 +5,8 @@ import {
     HANG_TIME_MS,
     PendingCalls,
     trackFacilityClient,
-} from '../../../kln90b/services/PendingCalls';
-import {ActualFacilityClient} from '../../../kln90b/data/navdata/KLNFacilityLoader';
+} from '../../../src/services/PendingCalls';
+import {ActualFacilityClient} from '../../../src/data/navdata/KLNFacilityLoader';
 
 function deferred<T>() {
     let resolve!: (value: T) => void;

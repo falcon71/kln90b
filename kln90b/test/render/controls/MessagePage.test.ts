@@ -3,8 +3,8 @@ import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS} from '../../harness/boot
 import {airport} from '../../harness/navdata/builders';
 import {blinkCycle} from '../../harness/render/blink';
 import {Screen} from '../../harness/render/screen';
-import {OneTimeMessage} from '../../../kln90b/data/MessageHandler';
-import {MessagePage} from '../../../kln90b/controls/MessagePage';
+import {OneTimeMessage} from '../../../src/data/MessageHandler';
+import {MessagePage} from '../../../src/controls/MessagePage';
 
 /** The six text rows of the MSG page, trimmed */
 const msgRows = () => Array.from({length: 6}, (_, r) => Screen.read().row(r).trimEnd());

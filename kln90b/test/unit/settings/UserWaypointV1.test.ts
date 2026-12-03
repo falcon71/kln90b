@@ -1,8 +1,8 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {AirportFacility, EventBus, Facility, ICAO, NdbFacility, NdbType, RunwaySurfaceType, UnitType, UserFacility, UserFacilityType, VorFacility} from '@microsoft/msfs-sdk';
-import {KLNFacilityRepository} from '../../../kln90b/data/navdata/KLNFacilityRepository';
-import {KLN90BUserWaypointsSettings} from '../../../kln90b/settings/KLN90BUserWaypoints';
-import {UserWaypointLoaderV1} from '../../../kln90b/settings/UserWaypointLoaderV1';
+import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
+import {KLN90BUserWaypointsSettings} from '../../../src/settings/KLN90BUserWaypoints';
+import {UserWaypointLoaderV1} from '../../../src/settings/UserWaypointLoaderV1';
 
 // The V1 format is what users of version 1 have on disk (userDataFormat 0), so no persistor is built here: the loader
 // alone restores the slots.

@@ -1,5 +1,5 @@
 import {expect, onTestFailed, vi} from 'vitest';
-import {NavMode} from '../../../kln90b/data/VolatileMemory';
+import {NavMode} from '../../../src/data/VolatileMemory';
 import {bootUnit, BootOptions, HeadlessUnit} from '../boot';
 import {Screen} from '../render/screen';
 import {HEADING_INPUT, panelXml} from '../panelXml';

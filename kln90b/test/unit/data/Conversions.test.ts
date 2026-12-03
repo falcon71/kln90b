@@ -5,7 +5,7 @@ import {
     mach2Tas,
     pressureAlt2DensityAlt,
     pressureAlt2IndicatedAlt,
-} from '../../../kln90b/data/Conversions';
+} from '../../../src/data/Conversions';
 
 // Source of the expected values (named again at each test): the ICAO standard atmosphere (troposphere), computed by
 // hand with T0 = 288.15 K, lapse 0.0065 K/m, g = 9.80665 m/s2, M = 0.0289644 kg/mol, R = 8.31446 J/(mol K),

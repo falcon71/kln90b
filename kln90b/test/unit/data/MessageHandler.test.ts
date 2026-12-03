@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {Message, MessageHandler, OneTimeMessage, ScratchpadMessage} from '../../../kln90b/data/MessageHandler';
+import {Message, MessageHandler, OneTimeMessage, ScratchpadMessage} from '../../../src/data/MessageHandler';
 
 /** A persistent message whose condition the test switches */
 class Condition implements Message {

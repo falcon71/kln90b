@@ -2,12 +2,12 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {EventBus, GPSSatellite, GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle, untilCalcTick} from '../harness/boot';
 import {Screen} from '../harness/render/screen';
-import {GPS} from '../../kln90b/Gps';
-import {ExactMeasurement} from '../../kln90b/GpsMeasurement';
-import {AntennaAttitudeSource, LEVEL_ANTENNA} from '../../kln90b/AntennaAttitude';
-import {AntennaAttitude, SatelliteSignals} from '../../kln90b/GpsSignal';
-import {PowerEvent} from '../../kln90b/PowerSupply';
-import {MessageHandler} from '../../kln90b/data/MessageHandler';
+import {GPS} from '../../src/Gps';
+import {ExactMeasurement} from '../../src/GpsMeasurement';
+import {AntennaAttitudeSource, LEVEL_ANTENNA} from '../../src/AntennaAttitude';
+import {AntennaAttitude, SatelliteSignals} from '../../src/GpsSignal';
+import {PowerEvent} from '../../src/PowerSupply';
+import {MessageHandler} from '../../src/data/MessageHandler';
 import {forceNoiseRise} from '../harness/gps';
 
 /**

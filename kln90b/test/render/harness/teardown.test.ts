@@ -1,7 +1,7 @@
 import {describe, expect, it, onTestFinished, vi} from 'vitest';
 import {UserSettingSaveManager} from '@microsoft/msfs-sdk';
 import {bootUnit, teardown} from '../../harness/boot';
-import {KLN90BCore} from '../../../kln90b/KLN90BCore';
+import {KLN90BCore} from '../../../src/KLN90BCore';
 import {simEnv} from '../../harness/sim/install';
 
 describe('teardown of a booted unit (harness)', () => {

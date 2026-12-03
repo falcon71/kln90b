@@ -13,10 +13,10 @@ import {savedFlightplan, storedSetting} from '../../../harness/storage';
 import {arcWorld, legWorld, standardRoute, variationNear} from '../../../harness/fixtures';
 import {courseDeg, pointFrom} from '../../../harness/flight/geo';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
-import {SuperNav5Page} from '../../../../kln90b/pages/left/SuperNav5Page';
-import {NavMode} from '../../../../kln90b/data/VolatileMemory';
-import {KLNFixType} from '../../../../kln90b/data/flightplan/Flightplan';
-import {SuperNav5Field2, SuperNav5Field3} from '../../../../kln90b/settings/KLN90BUserSettings';
+import {SuperNav5Page} from '../../../../src/pages/left/SuperNav5Page';
+import {NavMode} from '../../../../src/data/VolatileMemory';
+import {KLNFixType} from '../../../../src/data/flightplan/Flightplan';
+import {SuperNav5Field2, SuperNav5Field3} from '../../../../src/settings/KLN90BUserSettings';
 
 const HEADING_INPUT_XML = panelXml(HEADING_INPUT);
 

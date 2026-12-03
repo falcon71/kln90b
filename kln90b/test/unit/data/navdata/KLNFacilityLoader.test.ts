@@ -4,8 +4,8 @@ import {
     NearestIcaoSearchSessionDataType, NearestSearchSession, RunwaySurfaceType, UnitType, UserFacility,
     UserFacilityType,
 } from '@microsoft/msfs-sdk';
-import {ActualFacilityClient, KLNFacilityLoader} from '../../../../kln90b/data/navdata/KLNFacilityLoader';
-import {KLNFacilityRepository} from '../../../../kln90b/data/navdata/KLNFacilityRepository';
+import {ActualFacilityClient, KLNFacilityLoader} from '../../../../src/data/navdata/KLNFacilityLoader';
+import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
 import {MemoryFacilityClient} from '../../../harness/navdata/MemoryFacilityClient';
 import {airport, intersection, ndb, vor} from '../../../harness/navdata/builders';
 import {clearStatic} from '../../../harness/singletons';

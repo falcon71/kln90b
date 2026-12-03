@@ -3,7 +3,7 @@ import {FixTypeFlags, LegTurnDirection} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../harness/boot';
 import {angleBetween, courseDeg, distanceNm, norm360, pointBefore, pointFrom} from '../harness/flight/geo';
 import {standardRoute} from '../harness/fixtures';
-import {NavMode} from '../../kln90b/data/VolatileMemory';
+import {NavMode} from '../../src/data/VolatileMemory';
 import {airport, intersection, vor} from '../harness/navdata/builders';
 import {approach, Leg, withProcedures} from '../harness/navdata/procedures';
 import {savedFlightplan} from '../harness/storage';

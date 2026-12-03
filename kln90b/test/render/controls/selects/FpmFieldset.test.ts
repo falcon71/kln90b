@@ -3,7 +3,7 @@ import {bootUnit, HeadlessUnit} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
 import {storedSetting} from '../../../harness/storage';
 import {mount} from '../../../harness/render/mount';
-import {FpmFieldset} from '../../../../kln90b/controls/selects/FpmFieldset';
+import {FpmFieldset} from '../../../../src/controls/selects/FpmFieldset';
 
 // FpmFieldset: four digit cells for a rate in feet per minute, of which the cursor reaches the thousands and the
 // hundreds. Its only host is CAL 4: GS on row 2 (three cells), FPM on row 3, ANGLE on row 4; the values are

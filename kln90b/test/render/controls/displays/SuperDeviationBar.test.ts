@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {SuperDeviationBar} from '../../../../kln90b/controls/displays/SuperDeviationBar';
+import {SuperDeviationBar} from '../../../../src/controls/displays/SuperDeviationBar';
 import {mountedRead} from '../../../harness/render/mount';
 
 const TO = true;

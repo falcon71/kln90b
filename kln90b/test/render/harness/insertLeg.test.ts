@@ -3,7 +3,7 @@ import {bootUnit, settle} from '../../harness/boot';
 import {standardRoute} from '../../harness/fixtures';
 import {deleteLeg, insertLeg} from '../../harness/flightplan';
 import {fplIdents} from '../../harness/readers';
-import {KLNLegType} from '../../../kln90b/data/flightplan/Flightplan';
+import {KLNLegType} from '../../../src/data/flightplan/Flightplan';
 
 describe('insertLeg (harness)', () => {
     it('inserts USER legs into FPL 0 at the given index', async () => {

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus, Facility} from '@microsoft/msfs-sdk';
-import {Flightplan, FlightplanEvents, KLNFlightplanLeg, KLNLegType} from '../../../../kln90b/data/flightplan/Flightplan';
+import {Flightplan, FlightplanEvents, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
 import {airport, intersection, vor} from '../../../harness/navdata/builders';
 import {identsOf} from '../../../harness/readers';
 

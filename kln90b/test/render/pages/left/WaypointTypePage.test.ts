@@ -6,8 +6,8 @@ import {Leg, star, withProcedures} from '../../../harness/navdata/procedures';
 import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan, storedSetting} from '../../../harness/storage';
 import {fplIdents} from '../../../harness/readers';
-import {EVT_ALT, EVT_CLR, EVT_ENT, EVT_L_INNER_RIGHT, EVT_POWER_OFF} from '../../../../kln90b/HEvents';
-import {MainPage} from '../../../../kln90b/pages/MainPage';
+import {EVT_ALT, EVT_CLR, EVT_ENT, EVT_L_INNER_RIGHT, EVT_POWER_OFF} from '../../../../src/HEvents';
+import {MainPage} from '../../../../src/pages/MainPage';
 
 // 4-2..4-3, figure 4-7a: a SID/STAR waypoint that is flown over, entered into a flight plan, brings up the waypoint type
 // page after its approval: EN ROUTE keeps the turn anticipation, SID/STAR turns it off at that waypoint. Which entered

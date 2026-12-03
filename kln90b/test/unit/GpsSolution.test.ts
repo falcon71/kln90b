@@ -13,7 +13,7 @@ import {
     raimTestFails,
     raimThreshold,
     solveErrors,
-} from '../../kln90b/GpsSolution';
+} from '../../src/GpsSolution';
 import {RAIM_ENROUTE_NOT_APPROACH, stubSatellites} from '../harness/predictionStub';
 
 // #453: the receiver solution. Every expected value below is derived by hand, never by calling the module.

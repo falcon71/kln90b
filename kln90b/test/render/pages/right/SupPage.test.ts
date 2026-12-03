@@ -11,7 +11,7 @@ import {collectStatusMessages} from '../../../harness/statusLine';
 import {savedFlightplan, savedUserWaypoints} from '../../../harness/storage';
 import {activeIdent} from '../../../harness/readers';
 import {muteConsoleError} from '../../../harness/console';
-import {KLNFacilityRepository} from '../../../../kln90b/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
 
 // Invented facilities on the meridian 10.5 E (longitudes of 10 degrees or more keep the coordinate rows clear of #230).
 // ABC is the only VOR near the user waypoints, 0.2 degrees (12.0 NM) south of USUP and 0.3 degrees (18.0 NM) south of

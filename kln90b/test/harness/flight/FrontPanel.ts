@@ -3,7 +3,7 @@ import {
     EVT_ALT, EVT_CLR, EVT_DCT, EVT_ENT, EVT_L_CURSOR, EVT_L_INNER_LEFT, EVT_L_INNER_RIGHT, EVT_L_OUTER_LEFT,
     EVT_L_OUTER_RIGHT, EVT_MSG, EVT_POWER, EVT_POWER_OFF, EVT_POWER_ON, EVT_R_CURSOR, EVT_R_INNER_LEFT,
     EVT_R_INNER_RIGHT, EVT_R_OUTER_LEFT, EVT_R_OUTER_RIGHT, EVT_R_SCAN,
-} from '../../../kln90b/HEvents';
+} from '../../../src/HEvents';
 import {Screen} from '../render/screen';
 
 export type Side = 'L' | 'R';

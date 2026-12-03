@@ -6,7 +6,7 @@ import {panelXml} from '../harness/panelXml';
 import {activeIdent} from '../harness/readers';
 import {bootOnStandardRoute} from '../harness/worldBoot';
 import {courseDeg} from '../harness/flight/geo';
-import {PowerEvent} from '../../kln90b/PowerSupply';
+import {PowerEvent} from '../../src/PowerSupply';
 
 const BLANK_ROW = ' '.repeat(23);
 

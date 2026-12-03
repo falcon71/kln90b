@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {Facility} from '@microsoft/msfs-sdk';
-import {ActiveArrow} from '../../../../kln90b/controls/displays/ActiveArrow';
-import {NavPageState} from '../../../../kln90b/data/VolatileMemory';
+import {ActiveArrow} from '../../../../src/controls/displays/ActiveArrow';
+import {NavPageState} from '../../../../src/data/VolatileMemory';
 import {airport} from '../../../harness/navdata/builders';
 import {mountedCycle} from '../../../harness/render/blink';
 import {mount, mountedRead} from '../../../harness/render/mount';

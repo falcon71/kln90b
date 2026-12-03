@@ -6,7 +6,7 @@ import {Screen} from '../../harness/render/screen';
 import {AIRDATA, APR_ARM_SWITCH, fuelComputer, panelXml, VFR_ONLY} from '../../harness/panelXml';
 import {activeIdent} from '../../harness/readers';
 import {savedFlightplan} from '../../harness/storage';
-import {LEFT_PAGE_TREE, RIGHT_PAGE_TREE} from '../../../kln90b/pages/PageTreeController';
+import {LEFT_PAGE_TREE, RIGHT_PAGE_TREE} from '../../../src/pages/PageTreeController';
 
 const left = () => Screen.read().status().left;
 const right = () => Screen.read().status().right;

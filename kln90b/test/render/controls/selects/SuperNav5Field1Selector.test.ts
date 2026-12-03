@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {bootUnit} from '../../../harness/boot';
 import {showSuperNav5, superNav5OnLeg, SuperNav5} from '../../../harness/render/superNav5';
 import {storedSetting} from '../../../harness/storage';
-import {SuperNav5Field1} from '../../../../kln90b/settings/KLN90BUserSettings';
+import {SuperNav5Field1} from '../../../../src/settings/KLN90BUserSettings';
 
 // SuperNav5Field1Selector: the fifth line of the Super NAV 5 left column (left[4] of SuperNav5.read()): ETE, XTK or
 // VNAV, chosen with the left cursor and saved as the setting superNav5Field1. SuperNav5Page.test.ts holds the choices

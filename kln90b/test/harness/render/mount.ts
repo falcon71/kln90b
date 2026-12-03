@@ -1,5 +1,5 @@
 import {FSComponent} from '@microsoft/msfs-sdk';
-import {UiElement} from '../../../kln90b/pages/Page';
+import {UiElement} from '../../../src/pages/Page';
 import {readRows} from './screen';
 
 /** A control rendered on its own, outside a booted unit */

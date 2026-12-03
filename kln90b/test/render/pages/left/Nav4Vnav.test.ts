@@ -6,8 +6,8 @@ import {savedFlightplan} from '../../../harness/storage';
 import {pointFrom} from '../../../harness/flight/geo';
 import {messages} from '../../../harness/readers';
 import {NO_OBS, panelXml} from '../../../harness/panelXml';
-import {NavMode} from '../../../../kln90b/data/VolatileMemory';
-import {VnavState} from '../../../../kln90b/services/Vnav';
+import {NavMode} from '../../../../src/data/VolatileMemory';
+import {VnavState} from '../../../../src/services/Vnav';
 
 // 5-7 to 5-9: advisory VNAV on NAV 4, set up after the Pilot's Guide example (figures 5-21 to 5-28): 64.8 NM to the
 // destination at 7500 ft, SEL 1900 ft and an offset of 2 NM, so the VNAV target is 62.8 NM away and 5600 ft below.

@@ -3,8 +3,8 @@ import {bootToSelfTest, bootUnit, HeadlessUnit, settle} from '../../harness/boot
 import {airport} from '../../harness/navdata/builders';
 import {Screen} from '../../harness/render/screen';
 import {activeIdent} from '../../harness/readers';
-import {OneTimeMessage} from '../../../kln90b/data/MessageHandler';
-import {MessagePage} from '../../../kln90b/controls/MessagePage';
+import {OneTimeMessage} from '../../../src/data/MessageHandler';
+import {MessagePage} from '../../../src/controls/MessagePage';
 
 async function booted(opts: Parameters<typeof bootUnit>[0] = {}): Promise<HeadlessUnit> {
     const unit = await bootUnit(opts);

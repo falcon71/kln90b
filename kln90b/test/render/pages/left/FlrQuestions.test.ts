@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
 import {openFlr1, openFlr2, openFlr3, rows} from '../../../harness/render/flrPages';
-import {MainPage} from '../../../../kln90b/pages/MainPage';
+import {MainPage} from '../../../../src/pages/MainPage';
 
 // #483: the questions of the FLR pages (CONFIRM? on FLR 1, REPAIR ? on FLR 2, FAIL ? on FLR 3) are withdrawn like
 // every other question of the unit: when the cursor leaves the field (#317) or goes off (#385). A single ENT later

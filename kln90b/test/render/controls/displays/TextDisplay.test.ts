@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {TextDisplay} from '../../../../kln90b/controls/displays/TextDisplay';
+import {TextDisplay} from '../../../../src/controls/displays/TextDisplay';
 import {mount} from '../../../harness/render/mount';
 
 // TextDisplay has no format of its own: pages hand it finished text. What it holds is when the text reaches the screen.

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {Hardware} from '../../kln90b/Hardware';
+import {Hardware} from '../../src/Hardware';
 import {simEnv} from '../harness/sim/install';
 
 describe('Hardware', () => {

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {DurationDisplay, formatDuration} from '../../../../kln90b/controls/displays/DurationDisplay';
+import {DurationDisplay, formatDuration} from '../../../../src/controls/displays/DurationDisplay';
 import {bootUnit} from '../../../harness/boot';
 import {pointFrom} from '../../../harness/flight/geo';
 import {airport} from '../../../harness/navdata/builders';

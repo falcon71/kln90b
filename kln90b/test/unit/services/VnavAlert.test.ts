@@ -1,12 +1,12 @@
 import {describe, expect, it} from 'vitest';
-import {VnavAlert} from '../../../kln90b/services/VnavAlert';
-import {Vnav, VnavState} from '../../../kln90b/services/Vnav';
-import {MessageHandler} from '../../../kln90b/data/MessageHandler';
-import {MainPage} from '../../../kln90b/pages/MainPage';
-import {Nav4LeftPage, Nav4RightPage} from '../../../kln90b/pages/left/Nav4Page';
-import {Nav2Page} from '../../../kln90b/pages/left/Nav2Page';
-import {NavPageState} from '../../../kln90b/data/VolatileMemory';
-import {PageManager} from '../../../kln90b/pages/PageManager';
+import {VnavAlert} from '../../../src/services/VnavAlert';
+import {Vnav, VnavState} from '../../../src/services/Vnav';
+import {MessageHandler} from '../../../src/data/MessageHandler';
+import {MainPage} from '../../../src/pages/MainPage';
+import {Nav4LeftPage, Nav4RightPage} from '../../../src/pages/left/Nav4Page';
+import {Nav2Page} from '../../../src/pages/left/Nav2Page';
+import {NavPageState} from '../../../src/data/VolatileMemory';
+import {PageManager} from '../../../src/pages/PageManager';
 
 /** A page object that passes the instanceof checks without being rendered */
 const pageOf = <T extends object>(cls: { prototype: T }): T => Object.create(cls.prototype);

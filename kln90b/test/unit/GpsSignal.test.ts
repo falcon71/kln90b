@@ -7,7 +7,7 @@ import {
     fadeSigmaDb,
     jitterSigmaDb,
     LEVEL_ATTITUDE,
-} from '../../kln90b/GpsSignal';
+} from '../../src/GpsSignal';
 
 const sin = (deg: number): number => Math.sin(deg * Math.PI / 180);
 const DEG = Math.PI / 180;

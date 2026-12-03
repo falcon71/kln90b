@@ -18,7 +18,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Type check
-        run: npx tsc --noEmit
+        run: npm run typecheck
       - name: Test
         run: npm test
       # Only checks that the package builds; nothing is uploaded. Releases are made by hand.

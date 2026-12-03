@@ -3,15 +3,15 @@ import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
 import {approachWorld, standardRoute} from '../../harness/fixtures';
 import {courseDeg, finalCourseDeg, pointBefore} from '../../harness/flight/geo';
 import {messages, turnStackLength} from '../../harness/readers';
-import {TICK_TIME_DISPLAY} from '../../../kln90b/TickController';
-import {OneTimeMessage} from '../../../kln90b/data/MessageHandler';
+import {TICK_TIME_DISPLAY} from '../../../src/TickController';
+import {OneTimeMessage} from '../../../src/data/MessageHandler';
 import {blinkCycle} from '../../harness/render/blink';
 import {readRows} from '../../harness/render/screen';
 import {showSuperNav5, SuperNav5} from '../../harness/render/superNav5';
 import {savedFlightplan} from '../../harness/storage';
 import {APR_ARM_SWITCH, NO_OBS, panelXml, PanelOptions} from '../../harness/panelXml';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
-import {NavMode} from '../../../kln90b/data/VolatileMemory';
+import {NavMode} from '../../../src/data/VolatileMemory';
 
 /**
  * The mode glyphs of the KLN font (kln90b.ttf), read by drawing each code point: Ê is ENR, Ë is LEG, Í is ARM and Ì is

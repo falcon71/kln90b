@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import * as H from '../../kln90b/HEvents';
+import * as H from '../../src/HEvents';
 
 // Contract test; the source is CLAUDE.md "Public contract with aircraft" ("H events in kln90b/HEvents.ts") and the wiki
 // page External Hardware, which lists these names with the `H:` prefix. Aircraft and hardware bind to the strings, so a

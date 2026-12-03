@@ -2,12 +2,12 @@ import {describe, expect, it, onTestFinished, vi} from 'vitest';
 import {Facility, FacilityType, ICAO, IcaoValue} from '@microsoft/msfs-sdk';
 import {bootUnit, bootUnitExpectingError} from '../harness/boot';
 import {muteConsoleError} from '../harness/console';
-import {KLN90BCore} from '../../kln90b/KLN90BCore';
-import {EVT_ENT, EVT_POWER_OFF, EVT_POWER_ON} from '../../kln90b/HEvents';
+import {KLN90BCore} from '../../src/KLN90BCore';
+import {EVT_ENT, EVT_POWER_OFF, EVT_POWER_ON} from '../../src/HEvents';
 import {MemoryFacilityClient} from '../harness/navdata/MemoryFacilityClient';
 import {defaultNavdata} from '../harness/fixtures';
 import {Screen} from '../harness/render/screen';
-import {MSA} from '../../kln90b/services/MSA';
+import {MSA} from '../../src/services/MSA';
 
 // The source is the fix commit, not a manual page. The harness test bootFailure.test.ts holds the catch on the
 // propsReady chain (a facility client whose nearest search rejects, which fails after init() has returned). Here the

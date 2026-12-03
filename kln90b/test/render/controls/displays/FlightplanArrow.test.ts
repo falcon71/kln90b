@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
-import {FlightplanArrow} from '../../../../kln90b/controls/displays/FlightplanArrow';
-import {NavPageState} from '../../../../kln90b/data/VolatileMemory';
-import {CursorController} from '../../../../kln90b/pages/CursorController';
+import {FlightplanArrow} from '../../../../src/controls/displays/FlightplanArrow';
+import {NavPageState} from '../../../../src/data/VolatileMemory';
+import {CursorController} from '../../../../src/pages/CursorController';
 import {mountedCycle} from '../../../harness/render/blink';
 import {mount, mountedRead} from '../../../harness/render/mount';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {Facility} from '@microsoft/msfs-sdk';
-import {LVAR_ROLL_COMMAND} from '../../../kln90b/LVars';
+import {LVAR_ROLL_COMMAND} from '../../../src/LVars';
 import {Flight} from '../../harness/flight/Flight';
 import {ManualPilot} from '../../harness/flight/pilots';
 import {World} from '../../harness/flight/World';

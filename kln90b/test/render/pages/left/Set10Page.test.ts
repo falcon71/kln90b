@@ -4,8 +4,8 @@ import {bootToSelfTest, bootUnit, HeadlessUnit, settle, untilCalcTick} from '../
 import {DEFAULT_START} from '../../../harness/sim/clock';
 import {Screen} from '../../../harness/render/screen';
 import {secondsToFix} from '../../../harness/gps';
-import {SearchMode} from '../../../../kln90b/GpsSearch';
-import {TimeStamp} from '../../../../kln90b/data/Time';
+import {SearchMode} from '../../../../src/GpsSearch';
+import {TimeStamp} from '../../../../src/data/Time';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;

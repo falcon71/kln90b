@@ -1,11 +1,11 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {AirportFacility, EventBus, Facility, FacilitySearchType, FacilityType, ICAO, NdbFacility, RunwaySurfaceType, UnitType, UserFacility, UserFacilityType, VorFacility} from '@microsoft/msfs-sdk';
-import {ActualFacilityClient, KLNFacilityLoader} from '../../../kln90b/data/navdata/KLNFacilityLoader';
-import {KLNFacilityRepository} from '../../../kln90b/data/navdata/KLNFacilityRepository';
-import {KLN90BUserWaypointsSettings} from '../../../kln90b/settings/KLN90BUserWaypoints';
-import {KLN90BUserSettings} from '../../../kln90b/settings/KLN90BUserSettings';
-import {UserWaypointPersistor} from '../../../kln90b/settings/UserWaypointPersistor';
-import {UserWaypointLoaderV2} from '../../../kln90b/settings/UserWaypointLoaderV2';
+import {ActualFacilityClient, KLNFacilityLoader} from '../../../src/data/navdata/KLNFacilityLoader';
+import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
+import {KLN90BUserWaypointsSettings} from '../../../src/settings/KLN90BUserWaypoints';
+import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
+import {UserWaypointPersistor} from '../../../src/settings/UserWaypointPersistor';
+import {UserWaypointLoaderV2} from '../../../src/settings/UserWaypointLoaderV2';
 import {airport} from '../../harness/navdata/builders';
 import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
 

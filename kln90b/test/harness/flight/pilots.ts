@@ -1,4 +1,4 @@
-import {LVAR_ROLL_COMMAND} from '../../../kln90b/LVars';
+import {LVAR_ROLL_COMMAND} from '../../../src/LVars';
 import {FakeSim} from '../sim/FakeSim';
 import {Aircraft, AircraftOptions} from './Aircraft';
 import {courseDeg, distanceNm, LatLon} from './geo';

@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {AirportFacility, FacilityFrequency, FacilityFrequencyType, ICAO} from '@microsoft/msfs-sdk';
-import {fssNameLines, nearestFssContacts} from '../../../../kln90b/data/navdata/NearestFss';
-import {NearestWpt} from '../../../../kln90b/data/navdata/NearestList';
+import {fssNameLines, nearestFssContacts} from '../../../../src/data/navdata/NearestFss';
+import {NearestWpt} from '../../../../src/data/navdata/NearestList';
 import {airport} from '../../../harness/navdata/builders';
 
 // The facilities and station names below are invented. How the sim delivers the contacts (FSS-type frequencies, AFIS

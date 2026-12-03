@@ -2,8 +2,8 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {bootUnit, settle} from '../harness/boot';
 import {muteConsoleError} from '../harness/console';
 import {airport} from '../harness/navdata/builders';
-import {Set1Page} from '../../kln90b/pages/left/Set1Page';
-import {Set0Page} from '../../kln90b/pages/left/Set0Page';
+import {Set1Page} from '../../src/pages/left/Set1Page';
+import {Set0Page} from '../../src/pages/left/Set0Page';
 
 // #118: a throw inside an ENT handler reaches the error page (the `error` topic) like a throw on any other key, and
 // leaves no unhandled rejection behind. The handlers are made to throw with a spy, so these tests hold the routing of

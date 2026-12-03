@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {AirportNameFormatter} from '../../../kln90b/data/AirportNameFormatter';
+import {AirportNameFormatter} from '../../../src/data/AirportNameFormatter';
 
 const format = (name: string) => AirportNameFormatter.format(name);
 

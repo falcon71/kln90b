@@ -3,7 +3,7 @@ import {bootToSelfTest, bootUnit, HeadlessUnit, settle} from '../../harness/boot
 import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
 import {messages} from '../../harness/readers';
 import {Screen} from '../../harness/render/screen';
-import {OneTimeMessage} from '../../../kln90b/data/MessageHandler';
+import {OneTimeMessage} from '../../../src/data/MessageHandler';
 
 /**
  * #459: the remote lamps (docs/failures.md, "Annunciators"; the design

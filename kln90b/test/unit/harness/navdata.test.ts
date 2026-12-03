@@ -4,8 +4,8 @@ import {airport, intersection, ndb, vor} from '../../harness/navdata/builders';
 import {runwayFix} from '../../harness/navdata/procedures';
 import {angleDiff} from '../../harness/flight/geo';
 import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
-import {KLNFacilityLoader, ActualFacilityClient} from '../../../kln90b/data/navdata/KLNFacilityLoader';
-import {KLNFacilityRepository} from '../../../kln90b/data/navdata/KLNFacilityRepository';
+import {KLNFacilityLoader, ActualFacilityClient} from '../../../src/data/navdata/KLNFacilityLoader';
+import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
 
 const abc = vor('ABC', 47.5, 8.9);
 const abd = vor('ABD', 48.5, 8.9);

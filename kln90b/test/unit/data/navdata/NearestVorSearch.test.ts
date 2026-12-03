@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {FacilityClient, IcaoValue, NearestSearchResults, UnitType, VorFacility} from '@microsoft/msfs-sdk';
-import {NearestVorSearch, VorSearchSession} from '../../../../kln90b/data/navdata/NearestVorSearch';
+import {NearestVorSearch, VorSearchSession} from '../../../../src/data/navdata/NearestVorSearch';
 import {vor} from '../../../harness/navdata/builders';
 
 /** Lets every promise chain that can run without a timer run to its end */

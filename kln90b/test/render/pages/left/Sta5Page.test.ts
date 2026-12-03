@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {BootOptions, bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {NO_ALTIMETER, panelXml} from '../../../harness/panelXml';
 import {GPSSatelliteState} from '@microsoft/msfs-sdk';
-import {predictRaim} from '../../../../kln90b/GpsSolution';
+import {predictRaim} from '../../../../src/GpsSolution';
 import {RAIM_ENROUTE_NOT_APPROACH, stubSatellites} from '../../../harness/predictionStub';
 import {standardRoute} from '../../../harness/fixtures';
 import {intersection} from '../../../harness/navdata/builders';

@@ -8,7 +8,7 @@ import {
     LEAD_CAP_TIME,
     segmentDistance,
     turnLead,
-} from '../../../../kln90b/data/navdata/SequencingGeometry';
+} from '../../../../src/data/navdata/SequencingGeometry';
 import {courseDeg, distanceNm, pointFrom} from '../../../harness/flight/geo';
 
 // Positions are placed with the harness geometry (independent haversine and destination formula); the expectations

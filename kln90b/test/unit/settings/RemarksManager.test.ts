@@ -1,8 +1,8 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
-import {KLN90BUserSettings} from '../../../kln90b/settings/KLN90BUserSettings';
-import {KLN90BUserRemarkSettings} from '../../../kln90b/settings/KLN90BUserRemarkSettings';
-import {RemarksManager} from '../../../kln90b/settings/RemarksManager';
+import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
+import {KLN90BUserRemarkSettings} from '../../../src/settings/KLN90BUserRemarkSettings';
+import {RemarksManager} from '../../../src/settings/RemarksManager';
 
 // Persisted user data, docs/architecture.md Core 7: an airport's remarks are stored in the slots rmk0 to rmk99 as the
 // ident (4 characters) followed by three lines of 11 characters. The page behavior (three lines of 11, at most 100

@@ -4,7 +4,7 @@ import {bootUnit, settle} from '../../harness/boot';
 import {standardRoute} from '../../harness/fixtures';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
 import {activeIdent, fplIdents, messageLines, messages, turnStackLength, userWaypoints} from '../../harness/readers';
-import {OneTimeMessage} from '../../../kln90b/data/MessageHandler';
+import {OneTimeMessage} from '../../../src/data/MessageHandler';
 
 describe('readers (harness)', () => {
     it('userWaypoints lists the user waypoints of every type, and with a type only that type', async () => {

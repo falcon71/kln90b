@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import {beforeEach, describe, expect, it} from 'vitest';
-import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from '../../../kln90b/settings/KLN90BPlaneSettings';
+import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from '../../../src/settings/KLN90BPlaneSettings';
 import {
     AIRDATA, ALTITUDE_ALERT, APR_ARM_SWITCH, fuelComputer, HEADING_INPUT, LEG_OBS_SWITCH, NO_ALTIMETER, NO_GPS_SIMVARS, NO_OBS,
     PANEL_KEYS, PanelKey, panelXml, PanelOptions, VFR_ONLY,

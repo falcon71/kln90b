@@ -19,9 +19,9 @@ import {activeIdent, fplIdents} from '../../harness/readers';
 import {Screen} from '../../harness/render/screen';
 import {showSuperNav5, SuperNav5} from '../../harness/render/superNav5';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
-import {KLNLegType} from '../../../kln90b/data/flightplan/Flightplan';
-import {insertLegIntoFpl} from '../../../kln90b/services/FlightplanUtils';
-import {PowerEvent} from '../../../kln90b/PowerSupply';
+import {KLNLegType} from '../../../src/data/flightplan/Flightplan';
+import {insertLegIntoFpl} from '../../../src/services/FlightplanUtils';
+import {PowerEvent} from '../../../src/PowerSupply';
 
 // Public contract: the SDK FlightPlanner with the id "kln90b" mirrors FPL 0 (CLAUDE.md, "Public contract with aircraft";
 // the wiki page Accessing the Flight Plan; WTFlightplanSync). Plan 0 holds the legs of FPL 0, and a direct-to that leaves

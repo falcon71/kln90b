@@ -5,7 +5,7 @@ import {centerWorld} from '../../../harness/fixtures';
 import {intersection, vor} from '../../../harness/navdata/builders';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
-import {KLNFacilityRepository} from '../../../../kln90b/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
 
 /**
  * The world of centerWorld(): three Centers stacked along 100 W (FW, ABQ and DEN in FIRMAP, Appendix D) with their

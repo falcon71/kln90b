@@ -5,10 +5,10 @@ import {Screen} from '../../harness/render/screen';
 import {flyStraight, spooferAt} from '../../harness/gps';
 import {DEFAULT_START} from '../../harness/sim/clock';
 import {LatLon, pointFrom} from '../../harness/flight/geo';
-import {spooferPowerDb} from '../../../kln90b/GpsTransmitter';
-import {MASK_ZENITH_RAD} from '../../../kln90b/GpsSignal';
-import {SpooferSite} from '../../../kln90b/failures/Transmitters';
-import {SearchMode} from '../../../kln90b/GpsSearch';
+import {spooferPowerDb} from '../../../src/GpsTransmitter';
+import {MASK_ZENITH_RAD} from '../../../src/GpsSignal';
+import {SpooferSite} from '../../../src/failures/Transmitters';
+import {SearchMode} from '../../../src/GpsSearch';
 import {powerForLevelDb} from '../../harness/transmitterGain';
 
 /**

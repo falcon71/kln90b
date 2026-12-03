@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {FAILURE_CATALOG, FailureKey, failureSettingName} from '../../../kln90b/failures/FailureCatalog';
-import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../kln90b/settings/KLN90BPlaneSettings';
+import {FAILURE_CATALOG, FailureKey, failureSettingName} from '../../../src/failures/FailureCatalog';
+import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../src/settings/KLN90BPlaneSettings';
 
 /** The parser's defaults: ARINC 429 data, OBI RMI not installed, analog OBS from device 1, no air data, no fuel computer */
 function plane(change: (s: KLN90PlaneSettings) => void = () => undefined): KLN90PlaneSettings {

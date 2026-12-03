@@ -1,7 +1,7 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {DefaultUserSettingManager, EventBus} from '@microsoft/msfs-sdk';
-import {EepromCalibration} from '../../../kln90b/failures/EepromCalibration';
-import {KLN90BEepromSettings, KLN90BEepromTypes} from '../../../kln90b/settings/KLN90BEepromSettings';
+import {EepromCalibration} from '../../../src/failures/EepromCalibration';
+import {KLN90BEepromSettings, KLN90BEepromTypes} from '../../../src/settings/KLN90BEepromSettings';
 import {clearStatic} from '../../harness/singletons';
 import {countAllocations, noAllocations} from '../../harness/allocation';
 

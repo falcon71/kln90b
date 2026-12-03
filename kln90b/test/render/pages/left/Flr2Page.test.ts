@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
-import {FailureKey} from '../../../../kln90b/failures/FailureCatalog';
+import {FailureKey} from '../../../../src/failures/FailureCatalog';
 import {openFlr2, rows} from '../../../harness/render/flrPages';
 
 // #458: FLR 2, the active failures (docs/failures.md, "UI"). The page is fictional, as SET 10 is

@@ -1,5 +1,5 @@
 import {beforeEach, describe, expect, it} from 'vitest';
-import {TimezoneService} from '../../../kln90b/services/TimezoneService';
+import {TimezoneService} from '../../../src/services/TimezoneService';
 import {simEnv} from '../../harness/sim/install';
 
 // The sim's Coherent call GET_TIMEZONE_INFO(datum, lat, lon) answers {utcOffset (ms), dstActive}; APT 2 shows the

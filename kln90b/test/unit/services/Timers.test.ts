@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
-import {Timers} from '../../../kln90b/services/Timers';
-import {FLT_TIMER_GS30, FLT_TIMER_POWER, KLN90BUserSettings} from '../../../kln90b/settings/KLN90BUserSettings';
-import {TimeStamp} from '../../../kln90b/data/Time';
-import {DtPageState} from '../../../kln90b/data/VolatileMemory';
+import {Timers} from '../../../src/services/Timers';
+import {FLT_TIMER_GS30, FLT_TIMER_POWER, KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
+import {TimeStamp} from '../../../src/data/Time';
+import {DtPageState} from '../../../src/data/VolatileMemory';
 import {simEnv} from '../../harness/sim/install';
 
 // The settings manager is a singleton bound to the first bus (test/README.md, Unit), so one bus serves the file.

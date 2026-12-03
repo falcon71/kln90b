@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {Blink} from '../../../kln90b/controls/Blink';
+import {Blink} from '../../../src/controls/Blink';
 import {mountedCycle} from '../../harness/render/blink';
 import {mount} from '../../harness/render/mount';
 

@@ -1,9 +1,9 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
-import {Failures, FailureChangedEvents} from '../../../kln90b/failures/Failures';
-import {FAILURE_CATALOG, FailureKey, failureSettingName} from '../../../kln90b/failures/FailureCatalog';
-import {KLN90BFailureSettings} from '../../../kln90b/settings/KLN90BFailureSettings';
-import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../kln90b/settings/KLN90BPlaneSettings';
+import {Failures, FailureChangedEvents} from '../../../src/failures/Failures';
+import {FAILURE_CATALOG, FailureKey, failureSettingName} from '../../../src/failures/FailureCatalog';
+import {KLN90BFailureSettings} from '../../../src/settings/KLN90BFailureSettings';
+import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../src/settings/KLN90BPlaneSettings';
 import {clearStatic} from '../../harness/singletons';
 
 function plane(dataInterface: DataInterface): KLN90PlaneSettings {

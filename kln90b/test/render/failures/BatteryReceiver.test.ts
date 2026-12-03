@@ -6,7 +6,7 @@ import {savedUserWaypoints, storedSetting} from '../../harness/storage';
 import {messageLines, messages, userWaypoints} from '../../harness/readers';
 import {openFlr1, openFlr2} from '../../harness/render/flrPages';
 import {Screen} from '../../harness/render/screen';
-import {SearchMode} from '../../../kln90b/GpsSearch';
+import {SearchMode} from '../../../src/GpsSearch';
 
 // #461: the receiver's own battery-backed memory after a wipe. Characterizations of the design
 // (docs/superpowers/specs/2026-11-08-failures-battery-design.md, "The wipe", the GPS bullets and RCVR HARDWARE ERROR

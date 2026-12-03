@@ -7,8 +7,8 @@ import {
     isUserWaypoint,
     TEMPORARY_WAYPOINT,
     USER_WAYPOINT,
-} from '../../../../kln90b/data/navdata/IcaoBuilder';
-import {IcaoFixedLength} from '../../../../kln90b/data/navdata/IcaoFixedLength';
+} from '../../../../src/data/navdata/IcaoBuilder';
+import {IcaoFixedLength} from '../../../../src/data/navdata/IcaoFixedLength';
 import {intersection, vor} from '../../../harness/navdata/builders';
 
 // Contract. Source: CLAUDE.md "Navdata" (ICAO region XX = user, XY = temporary) and the persisted V1/V2 waypoint

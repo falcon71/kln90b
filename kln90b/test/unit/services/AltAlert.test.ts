@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
-import {AltAlert} from '../../../kln90b/services/AltAlert';
-import {AltAlertState, VolatileMemory} from '../../../kln90b/data/VolatileMemory';
-import {KLN90PlaneSettings} from '../../../kln90b/settings/KLN90BPlaneSettings';
-import {Sensors} from '../../../kln90b/Sensors';
-import {KLN90BUserSettings} from '../../../kln90b/settings/KLN90BUserSettings';
+import {AltAlert} from '../../../src/services/AltAlert';
+import {AltAlertState, VolatileMemory} from '../../../src/data/VolatileMemory';
+import {KLN90PlaneSettings} from '../../../src/settings/KLN90BPlaneSettings';
+import {Sensors} from '../../../src/Sensors';
+import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 
 // 3-55 to 3-57: altitude alerting. ALERT ON/OFF and WARN are set on the ALT page and kept in the user settings
 // altAlertEnabled and altAlertWarn (#259), SEL on NAV 4

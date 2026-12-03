@@ -3,12 +3,12 @@ import {EventBus, GPSSatellite, GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {bootToSelfTest, bootUnit, HeadlessUnit, settle} from '../harness/boot';
 import {Screen} from '../harness/render/screen';
 import {DEFAULT_START} from '../harness/sim/clock';
-import {GPS} from '../../kln90b/Gps';
-import {MASK_ZENITH_RAD} from '../../kln90b/GpsSignal';
-import {predictRaim} from '../../kln90b/GpsSolution';
-import {ExactMeasurement} from '../../kln90b/GpsMeasurement';
-import {LEVEL_ANTENNA} from '../../kln90b/AntennaAttitude';
-import {MessageHandler} from '../../kln90b/data/MessageHandler';
+import {GPS} from '../../src/Gps';
+import {MASK_ZENITH_RAD} from '../../src/GpsSignal';
+import {predictRaim} from '../../src/GpsSolution';
+import {ExactMeasurement} from '../../src/GpsMeasurement';
+import {LEVEL_ANTENNA} from '../../src/AntennaAttitude';
+import {MessageHandler} from '../../src/data/MessageHandler';
 
 /**
  * #477, 5-30: the receiver's 5° elevation mask acts on the SDK's line of sight (Gps.ts wrapElevationMask). The SDK alone

@@ -1,0 +1,16 @@
+{
+  "name": "kln90b",
+  "//": "6 chars maximum for the version!",
+  "version": "2.3B3",
+  "private": true,
+  "description": "Bendix/King KLN 90B for Microsoft Flight Simulator 2024",
+  "scripts": {
+    "build": "rollup -c",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage"
+  },
+  "author": "falcon71",
+  "license": "LGPL-3.0-or-later"
+}

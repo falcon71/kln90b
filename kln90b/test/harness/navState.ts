@@ -1,4 +1,4 @@
-import {NavPageState} from '../../kln90b/data/VolatileMemory';
+import {NavPageState} from '../../src/data/VolatileMemory';
 
 /**
  * Holds a NavPageState field at a value: the writes of the calculation ticks (and of anything else) are ignored, so a

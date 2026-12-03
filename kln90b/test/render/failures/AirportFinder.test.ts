@@ -4,9 +4,9 @@ import {bootUnit} from '../../harness/boot';
 import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
 import {airport} from '../../harness/navdata/builders';
 import {clearStatic} from '../../harness/singletons';
-import {ActualFacilityClient, KLNFacilityLoader} from '../../../kln90b/data/navdata/KLNFacilityLoader';
-import {KLNFacilityRepository} from '../../../kln90b/data/navdata/KLNFacilityRepository';
-import {NearestAirportFinder} from '../../../kln90b/data/navdata/NearestAirportFinder';
+import {ActualFacilityClient, KLNFacilityLoader} from '../../../src/data/navdata/KLNFacilityLoader';
+import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
+import {NearestAirportFinder} from '../../../src/data/navdata/NearestAirportFinder';
 
 /**
  * #465: the airport a spoofer's false position snaps to, the spec docs/superpowers/specs/2026-11-07-gps-jamming-spoofing-transmitters-design.md,

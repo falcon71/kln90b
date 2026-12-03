@@ -4,8 +4,8 @@ import {Screen} from '../../harness/render/screen';
 import {standardRoute} from '../../harness/fixtures';
 import {LEG_OBS_SWITCH, panelXml, VFR_ONLY} from '../../harness/panelXml';
 import {savedFlightplan} from '../../harness/storage';
-import {MainPage} from '../../../kln90b/pages/MainPage';
-import {NavMode} from '../../../kln90b/data/VolatileMemory';
+import {MainPage} from '../../../src/pages/MainPage';
+import {NavMode} from '../../../src/data/VolatileMemory';
 
 describe('FrontPanel power helpers (harness)', () => {
     // After boot every power-on runs the welcome page and the self-test, also with the engine already running (WelcomePage.tsx)

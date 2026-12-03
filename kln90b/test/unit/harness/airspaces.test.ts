@@ -3,7 +3,7 @@ import {BitFlags, BoundaryFacility, BoundaryType, DefaultLodBoundaryCache, Facil
 import {airspace, arcSectorAirspace, circularAirspace, distanceToBoxNm, multiShapeAirspace} from '../../harness/navdata/airspaces';
 import {distanceNm} from '../../harness/flight/geo';
 import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
-import {BoundaryUtils} from '../../../kln90b/data/navdata/BoundaryUtils';
+import {BoundaryUtils} from '../../../src/data/navdata/BoundaryUtils';
 import {resetSingletons} from '../../harness/singletons';
 
 const nm = (n: number) => UnitType.NMILE.convertTo(n, UnitType.METER);

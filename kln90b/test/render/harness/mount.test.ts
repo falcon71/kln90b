@@ -1,10 +1,10 @@
 import {describe, expect, it, vi} from 'vitest';
 import {FSComponent} from '@microsoft/msfs-sdk';
 import {mount, mountedRead, mountedText} from '../../harness/render/mount';
-import {NO_CHILDREN, UiElement} from '../../../kln90b/pages/Page';
-import {BearingDisplay} from '../../../kln90b/controls/displays/BearingDisplay';
-import {Blink} from '../../../kln90b/controls/Blink';
-import {TextDisplay} from '../../../kln90b/controls/displays/TextDisplay';
+import {NO_CHILDREN, UiElement} from '../../../src/pages/Page';
+import {BearingDisplay} from '../../../src/controls/displays/BearingDisplay';
+import {Blink} from '../../../src/controls/Blink';
+import {TextDisplay} from '../../../src/controls/displays/TextDisplay';
 
 describe('mount (harness)', () => {
     it('renders a display on its own and reads its text', () => {

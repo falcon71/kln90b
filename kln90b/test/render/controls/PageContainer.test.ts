@@ -5,7 +5,7 @@ import {showSuperNav5} from '../../harness/render/superNav5';
 import {fplIdents} from '../../harness/readers';
 import {savedFlightplan} from '../../harness/storage';
 import {airport} from '../../harness/navdata/builders';
-import {MainPage} from '../../../kln90b/pages/MainPage';
+import {MainPage} from '../../../src/pages/MainPage';
 
 describe('keyboard mode (characterization, #75)', () => {
     // The test calls the key handler on the input element. It does not test how Coherent delivers the key.

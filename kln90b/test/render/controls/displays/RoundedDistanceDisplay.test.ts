@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {Alignment, RoundedDistanceDisplay} from '../../../../kln90b/controls/displays/RoundedDistanceDisplay';
+import {Alignment, RoundedDistanceDisplay} from '../../../../src/controls/displays/RoundedDistanceDisplay';
 import {mount, mountedText} from '../../../harness/render/mount';
 
 /** The four cells of a whole-NM distance after a display tick */

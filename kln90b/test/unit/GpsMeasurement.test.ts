@@ -1,8 +1,8 @@
 import {beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
-import {GpsMeasurement, ExactMeasurement, MeasurementInputs, SimulatedMeasurement} from '../../kln90b/GpsMeasurement';
-import {GpsErrorModel, SIGMA_SLOW_M, TAU_SLOW_S} from '../../kln90b/GpsErrorModel';
-import {GpsPositionFilter} from '../../kln90b/GpsPositionFilter';
-import {ALTITUDE_WEIGHT, computeGeometry, MAX_ROWS} from '../../kln90b/GpsSolution';
+import {GpsMeasurement, ExactMeasurement, MeasurementInputs, SimulatedMeasurement} from '../../src/GpsMeasurement';
+import {GpsErrorModel, SIGMA_SLOW_M, TAU_SLOW_S} from '../../src/GpsErrorModel';
+import {GpsPositionFilter} from '../../src/GpsPositionFilter';
+import {ALTITUDE_WEIGHT, computeGeometry, MAX_ROWS} from '../../src/GpsSolution';
 import {simEnv} from '../harness/sim/install';
 import {mulberry32} from '../harness/sim/random';
 

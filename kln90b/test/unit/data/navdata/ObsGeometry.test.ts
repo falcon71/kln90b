@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {courseAtWaypoint} from '../../../../kln90b/data/navdata/ObsGeometry';
+import {courseAtWaypoint} from '../../../../src/data/navdata/ObsGeometry';
 import {courseDeg, finalCourseDeg, pointBefore, pointFrom} from '../../../harness/flight/geo';
 
 // Positions are placed with the harness geometry (independent haversine and destination formulas), so the expectations

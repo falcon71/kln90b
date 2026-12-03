@@ -1,10 +1,10 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
-import {EVT_ENT} from '../../../../kln90b/HEvents';
+import {EVT_ENT} from '../../../../src/HEvents';
 import {collectStatusMessages} from '../../../harness/statusLine';
-import {Flr2Page} from '../../../../kln90b/pages/left/Flr2Page';
-import {Flr3Page} from '../../../../kln90b/pages/left/Flr3Page';
+import {Flr2Page} from '../../../../src/pages/left/Flr2Page';
+import {Flr3Page} from '../../../../src/pages/left/Flr3Page';
 import {openFlr1, openFlr2, rows} from '../../../harness/render/flrPages';
 
 // #458: the FLR pages are fictional, as SET 10 is; the unit has no such pages. FLR 1 and the container FlrPage, which

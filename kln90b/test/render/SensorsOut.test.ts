@@ -6,11 +6,11 @@ import {savedFlightplan} from '../harness/storage';
 import {APR_ARM_SWITCH, HEADING_INPUT, NO_ALTIMETER, NO_GPS_SIMVARS, NO_OBS, panelXml} from '../harness/panelXml';
 import {activeIdent, turnStackLength} from '../harness/readers';
 import {bootOnStandardRoute} from '../harness/worldBoot';
-import {NavMode} from '../../kln90b/data/VolatileMemory';
+import {NavMode} from '../../src/data/VolatileMemory';
 import {courseDeg, finalCourseDeg, pointBefore, pointFrom} from '../harness/flight/geo';
 import {blinkCycle} from '../harness/render/blink';
 import {inhibitAllBut, liftInhibits} from '../harness/gps';
-import {GpsGeometry, Raim, raimStatus} from '../../kln90b/GpsSolution';
+import {GpsGeometry, Raim, raimStatus} from '../../src/GpsSolution';
 
 // Public contract: the LVar is documented in LVars.ts (ARINC label 261, bit 24, GPS integrity: 1 = fail, true when there is
 // no valid fix or RAIM is unavailable at the alert limit of the flight phase; #453). An unset LVar reads 0, so "written as

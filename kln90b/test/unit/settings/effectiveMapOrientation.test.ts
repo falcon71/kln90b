@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {effectiveMapOrientation, Nav5Orientation} from '../../../kln90b/settings/KLN90BUserSettings';
+import {effectiveMapOrientation, Nav5Orientation} from '../../../src/settings/KLN90BUserSettings';
 
 // #368: HDG up needs a heading input. Without one the map is drawn north up; the stored setting is the pilot's and is
 // not changed (characterization of the maintainer's ruling)

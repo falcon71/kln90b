@@ -4,7 +4,7 @@ import {
     bankeAngleForStandardTurn,
     distanceToAchieveBankAngleChange,
     intermediatePoint,
-} from '../../../kln90b/services/KLNNavmath';
+} from '../../../src/services/KLNNavmath';
 import {courseDeg, distanceNm, pointFrom} from '../../harness/flight/geo';
 
 const A = {lat: 50, lon: 8};

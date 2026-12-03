@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {shortYearToLongYear, TimeStamp, TIMEZONES, UTC} from '../../../kln90b/data/Time';
+import {shortYearToLongYear, TimeStamp, TIMEZONES, UTC} from '../../../src/data/Time';
 
 const zone = (code: string) => TIMEZONES.find(t => t.code === code)!;
 

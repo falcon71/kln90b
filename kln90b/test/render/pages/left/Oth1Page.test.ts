@@ -3,7 +3,7 @@ import {AirportFacility, FacilityFrequency, FacilityFrequencyType, ICAO, RunwayS
 import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS} from '../../../harness/boot';
 import {airport} from '../../../harness/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
-import {SURFACE_HRD} from '../../../../kln90b/settings/KLN90BUserSettings';
+import {SURFACE_HRD} from '../../../../src/settings/KLN90BUserSettings';
 
 // 3-52, figures 3-160 and 3-161: OTH 1 shows the two nearest points of contact with a flight service station (or an RDO
 // or INF service), one per page: the name and the service type on lines 1 and 2, one to four frequencies below. The

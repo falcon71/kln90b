@@ -7,8 +7,8 @@ import {fplIdents, messages, userWaypoints} from '../../harness/readers';
 import {efbRoute, FakePlatform} from '../../harness/platform';
 import {panelXml} from '../../harness/panelXml';
 import {Screen} from '../../harness/render/screen';
-import {KLN90BCore} from '../../../kln90b/KLN90BCore';
-import {EVT_POWER_ON} from '../../../kln90b/HEvents';
+import {KLN90BCore} from '../../../src/KLN90BCore';
+import {EVT_POWER_ON} from '../../../src/HEvents';
 
 const kaaa = airport('KAAA', 47.0, 8.0);
 const kbbb = airport('KBBB', 47.4, 8.0);

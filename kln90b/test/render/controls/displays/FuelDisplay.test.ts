@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {FuelFlowDisplay, OthFuelDisplay, TripFuelDisplay} from '../../../../kln90b/controls/displays/FuelDisplay';
+import {FuelFlowDisplay, OthFuelDisplay, TripFuelDisplay} from '../../../../src/controls/displays/FuelDisplay';
 import {mount, mountedText} from '../../../harness/render/mount';
 
 // F REQ on TRI 1, TRI 3 and TRI 5

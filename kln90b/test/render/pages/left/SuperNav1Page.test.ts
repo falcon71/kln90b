@@ -8,8 +8,8 @@ import {APR_ARM_SWITCH, NO_OBS, panelXml} from '../../../harness/panelXml';
 import {savedFlightplan} from '../../../harness/storage';
 import {pointFrom} from '../../../harness/flight/geo';
 import {approachWorld} from '../../../harness/fixtures';
-import {NavMode} from '../../../../kln90b/data/VolatileMemory';
-import {SuperNav1Page} from '../../../../kln90b/pages/left/SuperNav1Page';
+import {NavMode} from '../../../../src/data/VolatileMemory';
+import {SuperNav1Page} from '../../../../src/pages/left/SuperNav1Page';
 
 // The world of Nav1Page.test.ts: KDDD, with KAAA 200 NM west of it on the great circle that leaves KDDD on 270 true
 const KDDD = airport('KDDD', 47.0, 9.0);

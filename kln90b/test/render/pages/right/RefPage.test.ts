@@ -10,9 +10,9 @@ import {fplIdents, userWaypoints} from '../../../harness/readers';
 import {approach, Leg, star, withProcedures} from '../../../harness/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {arcStarWorld} from '../../../harness/fixtures';
-import {KLNLegType} from '../../../../kln90b/data/flightplan/Flightplan';
-import {MainPage} from '../../../../kln90b/pages/MainPage';
-import {RefMakeRoomPage} from '../../../../kln90b/pages/left/RefMakeRoomPage';
+import {KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {MainPage} from '../../../../src/pages/MainPage';
+import {RefMakeRoomPage} from '../../../../src/pages/left/RefMakeRoomPage';
 
 // The world of the REF tests: a leg KAAA to KBBB due north along 10 E, a VOR TXK 0.3 degree east of the middle of the
 // leg (a perpendicular to the leg exists, 5-21) and a VOR GRW beyond the end of the leg (only a perpendicular to the

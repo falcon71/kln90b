@@ -1,16 +1,16 @@
 import {describe, expect, it} from 'vitest';
 import {mount} from '../../../harness/render/mount';
-import {TimeDisplay} from '../../../../kln90b/controls/displays/TimeDisplay';
-import {FuelFlowDisplay, OthFuelDisplay, TripFuelDisplay} from '../../../../kln90b/controls/displays/FuelDisplay';
-import {AltitudeDisplay} from '../../../../kln90b/controls/displays/AltitudeDisplay';
-import {BearingDisplay} from '../../../../kln90b/controls/displays/BearingDisplay';
-import {DurationDisplay} from '../../../../kln90b/controls/displays/DurationDisplay';
-import {MachDisplay, SpeedDisplay} from '../../../../kln90b/controls/displays/SpeedDisplay';
-import {TemperatureDisplay} from '../../../../kln90b/controls/displays/TemperatureDisplay';
-import {LatitudeDisplay} from '../../../../kln90b/controls/displays/LatitudeDisplay';
-import {LongitudeDisplay} from '../../../../kln90b/controls/displays/LongitudeDisplay';
-import {Alignment, RoundedDistanceDisplay} from '../../../../kln90b/controls/displays/RoundedDistanceDisplay';
-import {DistanceDisplay} from '../../../../kln90b/controls/displays/DistanceDisplay';
+import {TimeDisplay} from '../../../../src/controls/displays/TimeDisplay';
+import {FuelFlowDisplay, OthFuelDisplay, TripFuelDisplay} from '../../../../src/controls/displays/FuelDisplay';
+import {AltitudeDisplay} from '../../../../src/controls/displays/AltitudeDisplay';
+import {BearingDisplay} from '../../../../src/controls/displays/BearingDisplay';
+import {DurationDisplay} from '../../../../src/controls/displays/DurationDisplay';
+import {MachDisplay, SpeedDisplay} from '../../../../src/controls/displays/SpeedDisplay';
+import {TemperatureDisplay} from '../../../../src/controls/displays/TemperatureDisplay';
+import {LatitudeDisplay} from '../../../../src/controls/displays/LatitudeDisplay';
+import {LongitudeDisplay} from '../../../../src/controls/displays/LongitudeDisplay';
+import {Alignment, RoundedDistanceDisplay} from '../../../../src/controls/displays/RoundedDistanceDisplay';
+import {DistanceDisplay} from '../../../../src/controls/displays/DistanceDisplay';
 
 // The rule lives in each display, not in Text.ts: a null value renders as dashes in the cells of the value
 // (CLAUDE.md, Conventions). The dash layouts are what the code draws today.

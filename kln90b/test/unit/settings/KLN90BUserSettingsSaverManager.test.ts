@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
-import {KLN90BUserSettings} from '../../../kln90b/settings/KLN90BUserSettings';
-import {KLN90BSettingSaveManager} from '../../../kln90b/settings/KLN90BUserSettingsSaverManager';
+import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
+import {KLN90BSettingSaveManager} from '../../../src/settings/KLN90BUserSettingsSaverManager';
 import {simEnv} from '../../harness/sim/install';
 
 // Persisted user data, CLAUDE.md "Public contract with aircraft" ("Persisted user data": setting keys are never

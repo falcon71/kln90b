@@ -3,8 +3,8 @@ import {GPSSatellite, GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {
     AntennaAttitude, antennaCurveSnr, antennaSinElevation, BACKLOBE_SNR, blockOffsetDb, fadeSigmaDb,
     LEVEL_ATTITUDE, MAX_SIGNAL_STEP_S, SatelliteSignals,
-} from '../../kln90b/GpsSignal';
-import {MAX_TRIGGER_STEP_S} from '../../kln90b/failures/FailureTrigger';
+} from '../../src/GpsSignal';
+import {MAX_TRIGGER_STEP_S} from '../../src/failures/FailureTrigger';
 import {mulberry32} from '../harness/sim/random';
 import {countAllocations} from '../harness/allocation';
 

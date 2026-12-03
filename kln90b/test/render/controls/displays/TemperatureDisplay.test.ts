@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {TemperatureDisplay} from '../../../../kln90b/controls/displays/TemperatureDisplay';
+import {TemperatureDisplay} from '../../../../src/controls/displays/TemperatureDisplay';
 import {mount, mountedText} from '../../../harness/render/mount';
 
 /** The five cells of a temperature in °C after a display tick */

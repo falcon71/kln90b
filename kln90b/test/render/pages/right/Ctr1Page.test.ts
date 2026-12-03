@@ -7,12 +7,12 @@ import {airport, intersection, vor} from '../../../harness/navdata/builders';
 import {airspace} from '../../../harness/navdata/airspaces';
 import {approach, Leg, withProcedures} from '../../../harness/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
-import {KLNLegType} from '../../../../kln90b/data/flightplan/Flightplan';
-import {CtrState} from '../../../../kln90b/data/VolatileMemory';
+import {KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {CtrState} from '../../../../src/data/VolatileMemory';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
 import {fplIdents, userWaypoints} from '../../../harness/readers';
-import {KLNFacilityRepository} from '../../../../kln90b/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
 
 type CenterWorld = ReturnType<typeof centerWorld>;
 

@@ -9,12 +9,12 @@ import {savedFlightplan} from '../../harness/storage';
 import {activeIdent, fplIdents, messageLines, messages} from '../../harness/readers';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {crossTrackNm, distanceNm, pointBefore, pointFrom} from '../../harness/flight/geo';
-import {KLNFixType} from '../../../kln90b/data/flightplan/Flightplan';
-import {NavMode} from '../../../kln90b/data/VolatileMemory';
+import {KLNFixType} from '../../../src/data/flightplan/Flightplan';
+import {NavMode} from '../../../src/data/VolatileMemory';
 import {inhibitAllBut, liftInhibits} from '../../harness/gps';
-import {GpsGeometry, predictRaim, Raim, raimStatus} from '../../../kln90b/GpsSolution';
+import {GpsGeometry, predictRaim, Raim, raimStatus} from '../../../src/GpsSolution';
 import {RAIM_ENROUTE_NOT_APPROACH, stubSatellites} from '../../harness/predictionStub';
-import {EVT_APPR_ARM} from '../../../kln90b/HEvents';
+import {EVT_APPR_ARM} from '../../../src/HEvents';
 
 // The standard world of the flight tests: the final course KAAA - ABC is about 51.0 degrees
 const {kaaa, abc} = standardRoute();

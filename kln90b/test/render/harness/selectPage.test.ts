@@ -7,7 +7,7 @@ import {savedFlightplan} from '../../harness/storage';
 import {standardRoute} from '../../harness/fixtures';
 
 // STA 3 shows the version, which the build injects into Version.ts; the source carries a placeholder 18 cells wide
-vi.mock('../../../kln90b/Version', () => ({VERSION: '2.2.0'}));
+vi.mock('../../../src/Version', () => ({VERSION: '2.2.0'}));
 
 /** Page names as the status line shows them: "FPL 9", "FPL10" */
 const range = (prefix: string, from: number, to: number): string[] =>

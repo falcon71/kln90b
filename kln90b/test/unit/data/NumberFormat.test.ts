@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {padFixed, padInt, withSign} from '../../../kln90b/data/NumberFormat';
+import {padFixed, padInt, withSign} from '../../../src/data/NumberFormat';
 
 // The fixed-width number forms of the display and the persisted user waypoints (#447). They replace numerable and
 // round the way it did, for the values the unit passes.

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
-import {NdbFreqEditor} from '../../../../kln90b/controls/editors/NdbFreqEditor';
+import {NdbFreqEditor} from '../../../../src/controls/editors/NdbFreqEditor';
 import {mountedText} from '../../../harness/render/mount';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';

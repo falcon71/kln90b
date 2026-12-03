@@ -8,8 +8,8 @@ import {NO_OBS, panelXml} from '../../../harness/panelXml';
 import {activeIdent} from '../../../harness/readers';
 import {hold} from '../../../harness/navState';
 import {variationNear} from '../../../harness/fixtures';
-import {NavMode} from '../../../../kln90b/data/VolatileMemory';
-import {Nav3Page} from '../../../../kln90b/pages/left/Nav3Page';
+import {NavMode} from '../../../../src/data/VolatileMemory';
+import {Nav3Page} from '../../../../src/pages/left/Nav3Page';
 
 describe('NAV 3 page', () => {
     // The same waypoint twice in a row (#19, #8) gives a route leg without length. The ESA is the highest MSA along the

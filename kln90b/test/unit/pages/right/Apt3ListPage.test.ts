@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {AirportRunway, RunwayLightingType, RunwaySurfaceType} from '@microsoft/msfs-sdk';
-import {getKLNLightingString, getKLNSurfaceString} from '../../../../kln90b/pages/right/Apt3ListPage';
+import {getKLNLightingString, getKLNSurfaceString} from '../../../../src/pages/right/Apt3ListPage';
 
 // Both functions read only the surface or the lighting of the runway
 const rwy = (o: Partial<AirportRunway>) => o as AirportRunway;

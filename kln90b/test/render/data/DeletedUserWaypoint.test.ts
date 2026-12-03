@@ -3,7 +3,7 @@ import {Facility, FacilityType, ICAO} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle} from '../../harness/boot';
 import {airport} from '../../harness/navdata/builders';
 import {Screen} from '../../harness/render/screen';
-import {unpackFacility} from '../../../kln90b/data/navdata/NearestList';
+import {unpackFacility} from '../../../src/data/navdata/NearestList';
 import {savedFlightplan, savedIcao, SavedUserWaypoint, savedUserWaypoints, storedSetting} from '../../harness/storage';
 
 // #487: a user waypoint removed from the repository leaves every page state that held it, which then shows its empty

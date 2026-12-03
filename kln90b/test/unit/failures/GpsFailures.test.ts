@@ -1,11 +1,11 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {EventBus, GPSSatellite, GPSSatelliteState} from '@microsoft/msfs-sdk';
-import {Failures} from '../../../kln90b/failures/Failures';
-import {ReceiverView, GpsFailures, FAULT_SWITCH_S} from '../../../kln90b/failures/GpsFailures';
-import {GpsGeometry} from '../../../kln90b/GpsSolution';
-import {FailureKey} from '../../../kln90b/failures/FailureCatalog';
-import {KLN90BFailureSettings} from '../../../kln90b/settings/KLN90BFailureSettings';
-import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../kln90b/settings/KLN90BPlaneSettings';
+import {Failures} from '../../../src/failures/Failures';
+import {ReceiverView, GpsFailures, FAULT_SWITCH_S} from '../../../src/failures/GpsFailures';
+import {GpsGeometry} from '../../../src/GpsSolution';
+import {FailureKey} from '../../../src/failures/FailureCatalog';
+import {KLN90BFailureSettings} from '../../../src/settings/KLN90BFailureSettings';
+import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../src/settings/KLN90BPlaneSettings';
 import {clearStatic} from '../../harness/singletons';
 
 function plane(takeHomeMode: boolean): KLN90PlaneSettings {

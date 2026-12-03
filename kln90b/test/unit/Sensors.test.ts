@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import {beforeEach, describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
-import {FuelComputer} from '../../kln90b/Sensors';
-import {Interconnect, NO_FAILURES, PortFailureSource} from '../../kln90b/Interconnect';
-import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from '../../kln90b/settings/KLN90BPlaneSettings';
-import {KLN90BUserSettings} from '../../kln90b/settings/KLN90BUserSettings';
+import {FuelComputer} from '../../src/Sensors';
+import {Interconnect, NO_FAILURES, PortFailureSource} from '../../src/Interconnect';
+import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from '../../src/settings/KLN90BPlaneSettings';
+import {KLN90BUserSettings} from '../../src/settings/KLN90BUserSettings';
 import {fuelComputer, panelXml} from '../harness/panelXml';
 import {simEnv} from '../harness/sim/install';
 

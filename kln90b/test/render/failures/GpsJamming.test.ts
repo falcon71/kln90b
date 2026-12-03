@@ -6,8 +6,8 @@ import {messages} from '../../harness/readers';
 import {panelXml} from '../../harness/panelXml';
 import {flyStraight, jammerAt, secondsToFix, spooferAt} from '../../harness/gps';
 import {courseDeg, distanceNm, LatLon, pointFrom} from '../../harness/flight/geo';
-import {GPS} from '../../../kln90b/Gps';
-import {Raim, raimStatus} from '../../../kln90b/GpsSolution';
+import {GPS} from '../../../src/Gps';
+import {Raim, raimStatus} from '../../../src/GpsSolution';
 import {
     ALMANAC_SEARCH_ACQUISITION,
     ALMANAC_SEARCH_ACQUISITION_RANGE,
@@ -18,9 +18,9 @@ import {
     IDLE_ACQUISITION,
     SearchMode,
     WARM_ACQUISITION_RANGE,
-} from '../../../kln90b/GpsSearch';
+} from '../../../src/GpsSearch';
 import {DEFAULT_START} from '../../harness/sim/clock';
-import {halForMode} from '../../../kln90b/services/ModeController';
+import {halForMode} from '../../../src/services/ModeController';
 import {
     dbToRatio,
     fakeSnr,
@@ -29,10 +29,10 @@ import {
     levelDb,
     noiseRiseDb,
     spooferPowerDb,
-} from '../../../kln90b/GpsTransmitter';
-import {MASK_ZENITH_RAD, MAX_SIGNAL_STEP_S} from '../../../kln90b/GpsSignal';
-import {TransmitterSite} from '../../../kln90b/failures/Transmitters';
-import {NearestAirportFinder} from '../../../kln90b/data/navdata/NearestAirportFinder';
+} from '../../../src/GpsTransmitter';
+import {MASK_ZENITH_RAD, MAX_SIGNAL_STEP_S} from '../../../src/GpsSignal';
+import {TransmitterSite} from '../../../src/failures/Transmitters';
+import {NearestAirportFinder} from '../../../src/data/navdata/NearestAirportFinder';
 import {abeamElevationDeg, gainAtElevationDb, levelGainDb, powerForLevelDb} from '../../harness/transmitterGain';
 
 /**

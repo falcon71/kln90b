@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus, Facility, GeoCircle, GeoPoint, UnitType} from '@microsoft/msfs-sdk';
-import {ActiveWaypoint, ActiveWaypointChangedEvents, TurnPlan, TurnStackEntry} from '../../../../kln90b/data/flightplan/ActiveWaypoint';
-import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../../kln90b/data/flightplan/Flightplan';
-import {ArcData} from '../../../../kln90b/data/navdata/SidStar';
-import {KLN90BUserSettings} from '../../../../kln90b/settings/KLN90BUserSettings';
-import {Sensors} from '../../../../kln90b/Sensors';
+import {ActiveWaypoint, ActiveWaypointChangedEvents, TurnPlan, TurnStackEntry} from '../../../../src/data/flightplan/ActiveWaypoint';
+import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {ArcData} from '../../../../src/data/navdata/SidStar';
+import {KLN90BUserSettings} from '../../../../src/settings/KLN90BUserSettings';
+import {Sensors} from '../../../../src/Sensors';
 import {airport, intersection, vor} from '../../../harness/navdata/builders';
 import {courseDeg, pointFrom} from '../../../harness/flight/geo';
 import {identsOf} from '../../../harness/readers';

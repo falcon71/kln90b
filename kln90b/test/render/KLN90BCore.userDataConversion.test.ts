@@ -1,6 +1,6 @@
 import {describe, expect, it, onTestFinished, vi} from 'vitest';
 import {FacilityType, ICAO} from '@microsoft/msfs-sdk';
-import {KLNFacilityRepository} from '../../kln90b/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '../../src/data/navdata/KLNFacilityRepository';
 import {bootUnit, HeadlessUnit, settle} from '../harness/boot';
 import {airport, intersection, ndb, vor} from '../harness/navdata/builders';
 import {Screen} from '../harness/render/screen';

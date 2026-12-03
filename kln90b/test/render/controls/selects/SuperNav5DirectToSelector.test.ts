@@ -9,7 +9,7 @@ import {fplIdents} from '../../../harness/readers';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {savedFlightplan} from '../../../harness/storage';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
-import {KLNFixType} from '../../../../kln90b/data/flightplan/Flightplan';
+import {KLNFixType} from '../../../../src/data/flightplan/Flightplan';
 
 // A left arc around ABC from the 270 to the 180 radial through the south-west, then FAFAA and the MAP; or a right arc
 // from the 180 to the 270 radial through the same quarter, then FAFAA north of its end (#104)

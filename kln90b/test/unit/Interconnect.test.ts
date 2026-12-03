@@ -2,9 +2,9 @@
 import {afterEach, beforeEach, describe, expect, it, MockInstance, vi} from 'vitest';
 import {
     ApproachLampGroup, CommandedSignals, Interconnect, LampOutput, NO_FAILURES, NULL_OUTPUT, NullStatePass, PortFailureSource, SimVarOutput,
-} from '../../kln90b/Interconnect';
-import {Lamp} from '../../kln90b/failures/FailureCatalog';
-import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from '../../kln90b/settings/KLN90BPlaneSettings';
+} from '../../src/Interconnect';
+import {Lamp} from '../../src/failures/FailureCatalog';
+import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from '../../src/settings/KLN90BPlaneSettings';
 import {panelXml, PanelOptions} from '../harness/panelXml';
 import {simEnv} from '../harness/sim/install';
 

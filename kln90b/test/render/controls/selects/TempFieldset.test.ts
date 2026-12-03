@@ -3,7 +3,7 @@ import {bootUnit, HeadlessUnit} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
 import {storedSetting} from '../../../harness/storage';
 import {mount} from '../../../harness/render/mount';
-import {TempFieldset} from '../../../../kln90b/controls/selects/TempFieldset';
+import {TempFieldset} from '../../../../src/controls/selects/TempFieldset';
 
 // TempFieldset: a sign cell and two digit cells, degrees C or F. Its host here is CAL 5, whose first field is the
 // Celsius temperature (row 1) and whose second is the Fahrenheit temperature (row 2); each value is saved as a setting

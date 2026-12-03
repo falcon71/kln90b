@@ -9,8 +9,8 @@ import {intersection, vor} from '../../../harness/navdata/builders';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
 import {courseDeg, crossTrackNm, finalCourseDeg, pointBefore, pointFrom} from '../../../harness/flight/geo';
-import {NavMode} from '../../../../kln90b/data/VolatileMemory';
-import {EVT_ENT} from '../../../../kln90b/HEvents';
+import {NavMode} from '../../../../src/data/VolatileMemory';
+import {EVT_ENT} from '../../../../src/HEvents';
 
 const {kaaa, abc, kbbb} = standardRoute();
 

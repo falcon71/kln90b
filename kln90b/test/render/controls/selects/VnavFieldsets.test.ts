@@ -4,7 +4,7 @@ import {legWorld} from '../../../harness/fixtures';
 import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan, storedSetting} from '../../../harness/storage';
 import {mount} from '../../../harness/render/mount';
-import {Cal4AngleFieldset} from '../../../../kln90b/controls/selects/VnavFieldsets';
+import {Cal4AngleFieldset} from '../../../../src/controls/selects/VnavFieldsets';
 
 // VnavAngleFieldset: a sign that is shown and not entered, a units digit and a tenths digit around a fixed point.
 // VnavDistanceFieldset: the two digits of the VNAV offset in whole NM. The angle is hosted on CAL 4 (row 4, after

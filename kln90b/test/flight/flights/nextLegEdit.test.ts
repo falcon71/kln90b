@@ -8,7 +8,7 @@ import {angleBetween, courseDeg, crossTrackNm, distanceNm, LatLon, pointFrom} fr
 import {turnStackLength} from '../../harness/readers';
 import {deleteLeg, insertLeg} from '../../harness/flightplan';
 import {Pilot} from '../../harness/flight/pilots';
-import {TurnPlan} from '../../../kln90b/data/flightplan/ActiveWaypoint';
+import {TurnPlan} from '../../../src/data/flightplan/ActiveWaypoint';
 
 const DEG = Math.PI / 180;
 

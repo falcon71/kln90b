@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
-import {BaroFieldsetFactory} from '../../../../kln90b/controls/selects/BaroFieldset';
-import {SelectField} from '../../../../kln90b/controls/selects/SelectField';
-import {BARO_UNIT_HPA, BARO_UNIT_INHG, KLN90BUserSettings} from '../../../../kln90b/settings/KLN90BUserSettings';
+import {BaroFieldsetFactory} from '../../../../src/controls/selects/BaroFieldset';
+import {SelectField} from '../../../../src/controls/selects/SelectField';
+import {BARO_UNIT_HPA, BARO_UNIT_INHG, KLN90BUserSettings} from '../../../../src/settings/KLN90BUserSettings';
 
 /** The fieldset only asks the settings for the barometer unit */
 function settingsWithUnit(unit: boolean): KLN90BUserSettings {

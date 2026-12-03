@@ -3,6 +3,6 @@ build
 coverage
 .rollup.cache
 node_modules
-types
-test/flight/__output__/
+/types
+kln90b/test/flight/__output__/
 .claude/settings.local.json

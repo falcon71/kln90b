@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {AltitudeDisplay, ElevationDisplay} from '../../../../kln90b/controls/displays/AltitudeDisplay';
+import {AltitudeDisplay, ElevationDisplay} from '../../../../src/controls/displays/AltitudeDisplay';
 import {mount, mountedText} from '../../../harness/render/mount';
 
 describe('AltitudeDisplay', () => {

@@ -1,9 +1,9 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
-import {ageBattery, Battery, BATTERY_LOW_PERCENT} from '../../../kln90b/failures/Battery';
-import {Failures} from '../../../kln90b/failures/Failures';
-import {KLN90BFailureSettings} from '../../../kln90b/settings/KLN90BFailureSettings';
-import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../kln90b/settings/KLN90BPlaneSettings';
+import {ageBattery, Battery, BATTERY_LOW_PERCENT} from '../../../src/failures/Battery';
+import {Failures} from '../../../src/failures/Failures';
+import {KLN90BFailureSettings} from '../../../src/settings/KLN90BFailureSettings';
+import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../src/settings/KLN90BPlaneSettings';
 import {clearStatic} from '../../harness/singletons';
 
 const YEAR_S = 365.25 * 86400;

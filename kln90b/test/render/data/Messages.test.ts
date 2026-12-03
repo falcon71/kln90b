@@ -4,7 +4,7 @@ import {fuelComputer, NO_ALTIMETER, panelXml} from '../../harness/panelXml';
 import {airport} from '../../harness/navdata/builders';
 import {messages} from '../../harness/readers';
 import {Screen} from '../../harness/render/screen';
-import {OneTimeMessage} from '../../../kln90b/data/MessageHandler';
+import {OneTimeMessage} from '../../../src/data/MessageHandler';
 
 /** REAL GPS acquisition: an engine-running boot with no stored position posts POSITION DIFFERS, which a FAST one no longer does (#468) */
 const REAL = {fastGpsAcquisition: false};

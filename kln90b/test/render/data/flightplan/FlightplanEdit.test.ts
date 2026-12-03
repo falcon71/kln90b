@@ -9,8 +9,8 @@ import {savedFlightplan, storedSetting} from '../../../harness/storage';
 import {activeIdent, fplIdents, messages} from '../../../harness/readers';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
 import {Leg, sid, star, withProcedures} from '../../../harness/navdata/procedures';
-import {KLNLegType} from '../../../../kln90b/data/flightplan/Flightplan';
-import {MainPage} from '../../../../kln90b/pages/MainPage';
+import {KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {MainPage} from '../../../../src/pages/MainPage';
 
 // Pilot's Guide 4-4 (adding a waypoint), 4-5 (deleting a waypoint and a plan), C-1 (FPL FULL)
 // A full FPL 0 of 30 legs along a line north from 47N 8E, FA00 at the start and 5 NM between the legs

@@ -8,7 +8,7 @@ import {approach, Leg, withProcedures} from '../../harness/navdata/procedures';
 import {APR_ARM_SWITCH, HEADING_INPUT, panelXml} from '../../harness/panelXml';
 import {savedFlightplan} from '../../harness/storage';
 import {fplIdents, turnStackLength} from '../../harness/readers';
-import {moveArcEntry} from '../../../kln90b/services/FlightplanUtils';
+import {moveArcEntry} from '../../../src/services/FlightplanUtils';
 import {angleBetween, angleDiff, courseDeg, crossTrackNm, distanceNm, EARTH_RADIUS_NM, pointFrom} from '../../harness/flight/geo';
 
 const RNAV = ApproachType.APPROACH_TYPE_RNAV;

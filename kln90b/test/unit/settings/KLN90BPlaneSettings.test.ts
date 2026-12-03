@@ -2,7 +2,7 @@
 /// <reference types="node" />
 import {readFileSync} from 'node:fs';
 import {beforeEach, describe, expect, it} from 'vitest';
-import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from '../../../kln90b/settings/KLN90BPlaneSettings';
+import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from '../../../src/settings/KLN90BPlaneSettings';
 import {simEnv} from '../../harness/sim/install';
 
 /**

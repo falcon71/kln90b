@@ -9,8 +9,8 @@ import {storedSetting} from '../../harness/storage';
 import {showSuperNav5, SuperNav5} from '../../harness/render/superNav5';
 import {courseDeg, pointBefore, pointFrom} from '../../harness/flight/geo';
 import {moveAircraft} from '../../harness/boot';
-import {NavMode} from '../../../kln90b/data/VolatileMemory';
-import {Canvas} from '../../../kln90b/controls/Canvas';
+import {NavMode} from '../../../src/data/VolatileMemory';
+import {Canvas} from '../../../src/controls/Canvas';
 
 /**
  * #458: a failed input port reports it is not receiving, and its readers treat the value as missing (docs/failures.md,

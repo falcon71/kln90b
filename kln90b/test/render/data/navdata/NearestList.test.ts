@@ -8,7 +8,7 @@ import {recordMap} from '../../../harness/render/mapRecorder';
 import {Screen} from '../../../harness/render/screen';
 import {showSuperNav5} from '../../../harness/render/superNav5';
 import {storedSetting} from '../../../harness/storage';
-import {KLNFacilityRepository} from '../../../../kln90b/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
 
 /**
  * REAL GPS acquisition: the unit's position stays the empty storage's 0/0 until the first fix, far from the NDB. FAST sets

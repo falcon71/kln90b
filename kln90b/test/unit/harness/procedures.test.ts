@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {FixTypeFlags, LegTurnDirection, LegType, RnavTypeFlags} from '@microsoft/msfs-sdk';
-import {SidStar} from '../../../kln90b/data/navdata/SidStar';
+import {SidStar} from '../../../src/data/navdata/SidStar';
 import {airport, intersection, vor} from '../../harness/navdata/builders';
 import {approach, Leg, runwayFix, sid, star, withProcedures} from '../../harness/navdata/procedures';
 import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';

@@ -1,11 +1,11 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
-import {Failures, FailureChangedEvents} from '../../../kln90b/failures/Failures';
-import {FailureKey} from '../../../kln90b/failures/FailureCatalog';
-import {FailureTrigger} from '../../../kln90b/failures/FailureTrigger';
-import {KLN90BFailureSettings} from '../../../kln90b/settings/KLN90BFailureSettings';
-import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../kln90b/settings/KLN90BPlaneSettings';
-import {PowerEvent} from '../../../kln90b/PowerSupply';
+import {Failures, FailureChangedEvents} from '../../../src/failures/Failures';
+import {FailureKey} from '../../../src/failures/FailureCatalog';
+import {FailureTrigger} from '../../../src/failures/FailureTrigger';
+import {KLN90BFailureSettings} from '../../../src/settings/KLN90BFailureSettings';
+import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../src/settings/KLN90BPlaneSettings';
+import {PowerEvent} from '../../../src/PowerSupply';
 import {clearStatic} from '../../harness/singletons';
 import {mulberry32} from '../../harness/sim/random';
 

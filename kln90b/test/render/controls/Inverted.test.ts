@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest';
 import {FSComponent, VNode} from '@microsoft/msfs-sdk';
-import {Inverted} from '../../../kln90b/controls/Inverted';
+import {Inverted} from '../../../src/controls/Inverted';
 import {mount} from '../../harness/render/mount';
-import {NO_CHILDREN, UiElement} from '../../../kln90b/pages/Page';
+import {NO_CHILDREN, UiElement} from '../../../src/pages/Page';
 
 /** Inverted is a component, not a control: this wraps it so that mount() can render it */
 class InvertedText implements UiElement {

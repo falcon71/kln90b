@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {bootUnit} from '../harness/boot';
-import {LEVEL_ANTENNA, SimVarAntennaAttitude} from '../../kln90b/AntennaAttitude';
-import {AntennaAttitude, LEVEL_ATTITUDE} from '../../kln90b/GpsSignal';
+import {LEVEL_ANTENNA, SimVarAntennaAttitude} from '../../src/AntennaAttitude';
+import {AntennaAttitude, LEVEL_ATTITUDE} from '../../src/GpsSignal';
 
 /**
  * #467: the antenna's attitude at the SimVar boundary. MSFS gives the pitch positive nose down and the bank positive left

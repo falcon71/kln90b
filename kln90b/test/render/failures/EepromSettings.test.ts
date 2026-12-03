@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit} from '../../harness/boot';
 import {storedSetting} from '../../harness/storage';
-import {KLN90BEepromSettings, KLN90BEepromTypes} from '../../../kln90b/settings/KLN90BEepromSettings';
+import {KLN90BEepromSettings, KLN90BEepromTypes} from '../../../src/settings/KLN90BEepromSettings';
 
 const KEYS: (keyof KLN90BEepromTypes)[] = ['eepromCrtCenterX', 'eepromCrtCenterY', 'eepromDbarCalPlus', 'eepromDbarCalMinus'];
 

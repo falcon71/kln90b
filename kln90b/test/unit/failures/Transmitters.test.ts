@@ -1,7 +1,7 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {EventBus, GeoPoint, UnitType} from '@microsoft/msfs-sdk';
-import {Failures} from '../../../kln90b/failures/Failures';
-import {AirportFinder, SpooferSite, TransmitterInputs, Transmitters} from '../../../kln90b/failures/Transmitters';
+import {Failures} from '../../../src/failures/Failures';
+import {AirportFinder, SpooferSite, TransmitterInputs, Transmitters} from '../../../src/failures/Transmitters';
 import {
     dbToRatio,
     fakeSnr,
@@ -11,16 +11,16 @@ import {
     noiseRiseDb,
     spooferEdgeNm,
     spooferPowerDb,
-} from '../../../kln90b/GpsTransmitter';
-import {KLN90BFailureSettings} from '../../../kln90b/settings/KLN90BFailureSettings';
-import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../kln90b/settings/KLN90BPlaneSettings';
+} from '../../../src/GpsTransmitter';
+import {KLN90BFailureSettings} from '../../../src/settings/KLN90BFailureSettings';
+import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../src/settings/KLN90BPlaneSettings';
 import {clearStatic} from '../../harness/singletons';
 import {mulberry32} from '../../harness/sim/random';
 import {abeamElevationDeg, gainAtElevationDb, levelGainDb} from '../../harness/transmitterGain';
 
 // The edge solves are counted (the tick cost rule of CLAUDE.md); they compute as they do unmocked
-vi.mock('../../../kln90b/GpsTransmitter', async importOriginal => {
-    const actual = await importOriginal<typeof import('../../../kln90b/GpsTransmitter')>();
+vi.mock('../../../src/GpsTransmitter', async importOriginal => {
+    const actual = await importOriginal<typeof import('../../../src/GpsTransmitter')>();
     return {...actual, jammerEdgeNm: vi.fn(actual.jammerEdgeNm), spooferEdgeNm: vi.fn(actual.spooferEdgeNm)};
 });
 

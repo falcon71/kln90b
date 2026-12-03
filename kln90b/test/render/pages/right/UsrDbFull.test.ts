@@ -5,7 +5,7 @@ import {Screen} from '../../../harness/render/screen';
 import {savedUserWaypoints} from '../../../harness/storage';
 import {muteConsoleError} from '../../../harness/console';
 import {collectStatusMessages} from '../../../harness/statusLine';
-import {KLNFacilityRepository} from '../../../../kln90b/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
 
 /** 250 user waypoints far away (the storage of createQqWithFullDatabase in SupPage.test.ts) */
 async function bootWithFullDatabase(): Promise<HeadlessUnit> {

@@ -6,7 +6,7 @@ import {NO_OBS, panelXml} from '../../../harness/panelXml';
 import {activeIdent, messages} from '../../../harness/readers';
 import {angleDiff, finalCourseDeg} from '../../../harness/flight/geo';
 import {Screen} from '../../../harness/render/screen';
-import {NavMode} from '../../../../kln90b/data/VolatileMemory';
+import {NavMode} from '../../../../src/data/VolatileMemory';
 
 /** REAL GPS acquisition: an engine-running boot with no stored position posts POSITION DIFFERS, which a FAST one no longer does (#468) */
 const REAL = {fastGpsAcquisition: false};

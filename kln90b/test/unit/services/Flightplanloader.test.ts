@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus, FacilityClient, ICAO, IcaoValue} from '@microsoft/msfs-sdk';
-import {KLNFacilityRepository} from '../../../kln90b/data/navdata/KLNFacilityRepository';
-import {ActualFacilityClient, KLNFacilityLoader} from '../../../kln90b/data/navdata/KLNFacilityLoader';
-import {MessageHandler} from '../../../kln90b/data/MessageHandler';
-import {Flightplan} from '../../../kln90b/data/flightplan/Flightplan';
-import {Flightplanloader} from '../../../kln90b/services/Flightplanloader';
+import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
+import {ActualFacilityClient, KLNFacilityLoader} from '../../../src/data/navdata/KLNFacilityLoader';
+import {MessageHandler} from '../../../src/data/MessageHandler';
+import {Flightplan} from '../../../src/data/flightplan/Flightplan';
+import {Flightplanloader} from '../../../src/services/Flightplanloader';
 import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
 import {vor} from '../../harness/navdata/builders';
 import {identsOf} from '../../harness/readers';

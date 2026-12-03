@@ -6,7 +6,7 @@ import {BASE, FIXED_OUTPUTS, NAV_DATA, routed, SIM_VARS} from '../../harness/int
 import {panelXml, PanelOptions} from '../../harness/panelXml';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {SimVarWrite} from '../../harness/sim/FakeSim';
-import {FailureKey} from '../../../kln90b/failures/FailureCatalog';
+import {FailureKey} from '../../../src/failures/FailureCatalog';
 
 /**
  * #458: a failed output port sends nothing. At the failure, at a power change and when the unit claims the GPS SimVars

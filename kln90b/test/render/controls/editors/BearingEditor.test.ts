@@ -1,6 +1,6 @@
 import {EventBus} from '@microsoft/msfs-sdk';
 import {describe, expect, it} from 'vitest';
-import {BearingEditor} from '../../../../kln90b/controls/editors/BearingEditor';
+import {BearingEditor} from '../../../../src/controls/editors/BearingEditor';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {mountedText} from '../../../harness/render/mount';
 import {Screen} from '../../../harness/render/screen';

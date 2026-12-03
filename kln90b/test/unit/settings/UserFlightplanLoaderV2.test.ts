@@ -1,14 +1,14 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {EventBus, ICAO, UserFacility, UserFacilityType} from '@microsoft/msfs-sdk';
-import {KLNFacilityRepository} from '../../../kln90b/data/navdata/KLNFacilityRepository';
-import {ActualFacilityClient, KLNFacilityLoader} from '../../../kln90b/data/navdata/KLNFacilityLoader';
-import {KLN90BUserFlightplansSettings} from '../../../kln90b/settings/KLN90BUserFlightplans';
-import {UserFlightplanLoaderV2} from '../../../kln90b/settings/UserFlightplanLoaderV2';
-import {MessageHandler} from '../../../kln90b/data/MessageHandler';
+import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
+import {ActualFacilityClient, KLNFacilityLoader} from '../../../src/data/navdata/KLNFacilityLoader';
+import {KLN90BUserFlightplansSettings} from '../../../src/settings/KLN90BUserFlightplans';
+import {UserFlightplanLoaderV2} from '../../../src/settings/UserFlightplanLoaderV2';
+import {MessageHandler} from '../../../src/data/MessageHandler';
 import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
 import {airport, intersection, ndb, vor} from '../../harness/navdata/builders';
 import {identsOf} from '../../harness/readers';
-import {Flightplan} from '../../../kln90b/data/flightplan/Flightplan';
+import {Flightplan} from '../../../src/data/flightplan/Flightplan';
 
 // Contract source: CLAUDE.md "Public contract with aircraft" (persisted user data: the V2 flight-plan strings) and
 // docs/architecture.md Core 7: `fpl{i}` stores FPL i for 0 to 25, including FPL 0, as concatenated 19 character ICAOs

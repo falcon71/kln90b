@@ -1,10 +1,10 @@
 import {describe, expect, it, vi} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
-import {LatitudeEditor} from '../../../../kln90b/controls/editors/LatitudeEditor';
-import {LongitudeEditor} from '../../../../kln90b/controls/editors/LongitudeEditor';
+import {LatitudeEditor} from '../../../../src/controls/editors/LatitudeEditor';
+import {LongitudeEditor} from '../../../../src/controls/editors/LongitudeEditor';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
 import {mount} from '../../../harness/render/mount';
-import {UiElement} from '../../../../kln90b/pages/Page';
+import {UiElement} from '../../../../src/pages/Page';
 import {Screen} from '../../../harness/render/screen';
 import {intersection} from '../../../harness/navdata/builders';
 

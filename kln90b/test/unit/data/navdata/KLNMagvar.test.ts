@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it} from 'vitest';
-import {KLNMagvar} from '../../../../kln90b/data/navdata/KLNMagvar';
+import {KLNMagvar} from '../../../../src/data/navdata/KLNMagvar';
 import {airport, intersection, ndb, vor} from '../../../harness/navdata/builders';
 import {simEnv} from '../../../harness/sim/install';
 

@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {FixTypeFlags} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
-import {SuperNav1Page} from '../../../../kln90b/pages/left/SuperNav1Page';
+import {SuperNav1Page} from '../../../../src/pages/left/SuperNav1Page';
 import {airport, intersection, vor} from '../../../harness/navdata/builders';
 import {approach, Leg, withProcedures} from '../../../harness/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
@@ -9,10 +9,10 @@ import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
 import {activeIdent, userWaypoints} from '../../../harness/readers';
 import {pointFrom} from '../../../harness/flight/geo';
-import {MainPage} from '../../../../kln90b/pages/MainPage';
+import {MainPage} from '../../../../src/pages/MainPage';
 import {blinkCycle} from '../../../harness/render/blink';
 import {collectStatusMessages} from '../../../harness/statusLine';
-import {EVT_ENT, EVT_POWER_OFF} from '../../../../kln90b/HEvents';
+import {EVT_ENT, EVT_POWER_OFF} from '../../../../src/HEvents';
 
 const kaaa = airport('KAAA', 47.0, 8.0);
 const abc = vor('ABC', 47.2, 8.0);

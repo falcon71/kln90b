@@ -2,7 +2,7 @@
 import {beforeAll, describe, expect, it} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {GeoCircle, GeoPoint} from '@microsoft/msfs-sdk';
-import {legLatitudeRange, MSA} from '../../../kln90b/services/MSA';
+import {legLatitudeRange, MSA} from '../../../src/services/MSA';
 import {distanceNm, pointFrom} from '../../harness/flight/geo';
 
 const BASE_PATH = 'html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B';

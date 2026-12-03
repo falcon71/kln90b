@@ -4,8 +4,8 @@ import {insertLeg} from '../../../harness/flightplan';
 import {airport, intersection, ndb, vor} from '../../../harness/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {savedUserWaypoints} from '../../../harness/storage';
-import {MainPage} from '../../../../kln90b/pages/MainPage';
-import {WaypointConfirmPage} from '../../../../kln90b/pages/right/WaypointConfirmPage';
+import {MainPage} from '../../../../src/pages/MainPage';
+import {WaypointConfirmPage} from '../../../../src/pages/right/WaypointConfirmPage';
 
 describe('waypoint confirmation page', () => {
     // 3-14: the confirmation page shows the waypoint as the waypoint page does (the ACT page is the one with a position

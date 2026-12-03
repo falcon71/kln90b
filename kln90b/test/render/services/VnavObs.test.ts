@@ -7,7 +7,7 @@ import {pointFrom} from '../../harness/flight/geo';
 import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
 import {savedFlightplan} from '../../harness/storage';
 import {activeIdent} from '../../harness/readers';
-import {NavMode} from '../../../kln90b/data/VolatileMemory';
+import {NavMode} from '../../../src/data/VolatileMemory';
 
 // C-1 (INVALID VNV): in the Leg mode the NAV 4 waypoint must be the active waypoint or one ahead in the active flight
 // plan; in the OBS mode it must be the active waypoint. FPL 0 KAAA, KBBB, KCCC with the leg to KBBB active, then OBS.

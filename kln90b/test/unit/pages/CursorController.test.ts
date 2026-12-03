@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {VNode} from '@microsoft/msfs-sdk';
-import {CursorController, EnterResult, Field} from '../../../kln90b/pages/CursorController';
-import {NO_CHILDREN, UiElement, UIElementChildren} from '../../../kln90b/pages/Page';
+import {CursorController, EnterResult, Field} from '../../../src/pages/CursorController';
+import {NO_CHILDREN, UiElement, UIElementChildren} from '../../../src/pages/Page';
 
 /** A field that records the knob events it gets; enter() answers with the given result */
 class FakeField implements Field {

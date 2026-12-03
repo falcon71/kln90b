@@ -10,12 +10,12 @@ import {standardRoute} from '../harness/fixtures';
 import {courseDeg, pointBefore, pointFrom} from '../harness/flight/geo';
 import {HEADING_INPUT, panelXml} from '../harness/panelXml';
 import {mount} from '../harness/render/mount';
-import {SensorsIn} from '../../kln90b/Sensors';
-import {Interconnect} from '../../kln90b/Interconnect';
-import {MessageHandler} from '../../kln90b/data/MessageHandler';
-import {LEVEL_ANTENNA} from '../../kln90b/AntennaAttitude';
-import {ExactMeasurement} from '../../kln90b/GpsMeasurement';
-import {Cal3Page} from '../../kln90b/pages/left/Cal3Page';
+import {SensorsIn} from '../../src/Sensors';
+import {Interconnect} from '../../src/Interconnect';
+import {MessageHandler} from '../../src/data/MessageHandler';
+import {LEVEL_ANTENNA} from '../../src/AntennaAttitude';
+import {ExactMeasurement} from '../../src/GpsMeasurement';
+import {Cal3Page} from '../../src/pages/left/Cal3Page';
 
 // Public contract (LVars.ts, the wiki page panel.xml customization): L:KLN90B_HeadingInput is the runtime override of
 // Input.HeadingInput, synced like L:KLN90B_ObsSource (SimVarSync.test.ts)

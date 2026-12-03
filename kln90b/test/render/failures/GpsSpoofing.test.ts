@@ -6,11 +6,11 @@ import {courseDeg, distanceNm, LatLon, pointFrom} from '../../harness/flight/geo
 import {messages} from '../../harness/readers';
 import {Screen} from '../../harness/render/screen';
 import {NO_ALTIMETER, panelXml} from '../../harness/panelXml';
-import {dbToRatio, fakeSnr, jammerPowerDb, levelDb, spooferEdgeNm, spooferPowerDb} from '../../../kln90b/GpsTransmitter';
-import {MASK_ZENITH_RAD} from '../../../kln90b/GpsSignal';
-import {DEFAULT_FAKE_COUNT, SpooferSite, TransmitterSite} from '../../../kln90b/failures/Transmitters';
-import {SearchMode} from '../../../kln90b/GpsSearch';
-import {GPSEvents, KLNGPSSatComputer} from '../../../kln90b/Gps';
+import {dbToRatio, fakeSnr, jammerPowerDb, levelDb, spooferEdgeNm, spooferPowerDb} from '../../../src/GpsTransmitter';
+import {MASK_ZENITH_RAD} from '../../../src/GpsSignal';
+import {DEFAULT_FAKE_COUNT, SpooferSite, TransmitterSite} from '../../../src/failures/Transmitters';
+import {SearchMode} from '../../../src/GpsSearch';
+import {GPSEvents, KLNGPSSatComputer} from '../../../src/Gps';
 import {levelGainDb, powerForLevelDb} from '../../harness/transmitterGain';
 
 /**

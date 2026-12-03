@@ -7,7 +7,7 @@ import {
     NumberEditorField,
     RemarkEditorField,
     RunwaySurfaceEditorField,
-} from '../../../../kln90b/controls/editors/EditorField';
+} from '../../../../src/controls/editors/EditorField';
 
 /** The entry a typed key selects, or null when the field refuses the key */
 function typed(field: { keyboard(key: string): boolean, value: number | null, charset: string[] }, key: string): string | null {

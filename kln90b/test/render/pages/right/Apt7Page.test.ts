@@ -9,11 +9,11 @@ import {airport, intersection, vor} from '../../../harness/navdata/builders';
 import {approach, Leg, sid, star, withProcedures} from '../../../harness/navdata/procedures';
 import {savedFlightplan} from '../../../harness/storage';
 import {fplIdents, messages} from '../../../harness/readers';
-import {KLNLegType} from '../../../../kln90b/data/flightplan/Flightplan';
+import {KLNLegType} from '../../../../src/data/flightplan/Flightplan';
 import {collectStatusMessages} from '../../../harness/statusLine';
-import {EVT_CLR} from '../../../../kln90b/HEvents';
-import {MainPage} from '../../../../kln90b/pages/MainPage';
-import {MakeRoomPage} from '../../../../kln90b/pages/left/MakeRoomPage';
+import {EVT_CLR} from '../../../../src/HEvents';
+import {MainPage} from '../../../../src/pages/MainPage';
+import {MakeRoomPage} from '../../../../src/pages/left/MakeRoomPage';
 import {blinkCycle} from '../../../harness/render/blink';
 
 const rows = (side: 'L' | 'R') => Screen.read().half(side).split('\n').map(r => r.trimEnd());

@@ -8,7 +8,7 @@ import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
 import {APR_ARM_SWITCH, LEG_OBS_SWITCH, NO_OBS, panelXml} from '../../../harness/panelXml';
 import {activeIdent} from '../../../harness/readers';
-import {NavMode} from '../../../../kln90b/data/VolatileMemory';
+import {NavMode} from '../../../../src/data/VolatileMemory';
 
 /** The unit cannot read the external indicator, so the OBS course is entered on the unit and OBS shows a colon (5-35) */
 const OBS_SOURCE_OFF = panelXml(NO_OBS);

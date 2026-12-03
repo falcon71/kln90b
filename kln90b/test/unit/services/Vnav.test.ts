@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {Facility, ICAO} from '@microsoft/msfs-sdk';
-import {Vnav, VnavState} from '../../../kln90b/services/Vnav';
-import {NavPageState} from '../../../kln90b/data/VolatileMemory';
-import {Sensors} from '../../../kln90b/Sensors';
-import {Flightplan} from '../../../kln90b/data/flightplan/Flightplan';
+import {Vnav, VnavState} from '../../../src/services/Vnav';
+import {NavPageState} from '../../../src/data/VolatileMemory';
+import {Sensors} from '../../../src/Sensors';
+import {Flightplan} from '../../../src/data/flightplan/Flightplan';
 import {airport, vor} from '../../harness/navdata/builders';
 import {distanceNm} from '../../harness/flight/geo';
 

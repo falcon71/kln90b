@@ -11,12 +11,12 @@ import {Screen} from '../../harness/render/screen';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
 import {APR_ARM_SWITCH, NO_GPS_SIMVARS, NO_OBS, panelXml, PanelOptions, VFR_ONLY} from '../../harness/panelXml';
 import {activeIdent, fplIdents, messages, userWaypoints} from '../../harness/readers';
-import {KLNFacilityRepository} from '../../../kln90b/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
 import {showSuperNav5} from '../../harness/render/superNav5';
-import {MessagePage} from '../../../kln90b/controls/MessagePage';
+import {MessagePage} from '../../../src/controls/MessagePage';
 import {approach, Leg, sid, star, withProcedures} from '../../harness/navdata/procedures';
 import {pointBefore, pointFrom} from '../../harness/flight/geo';
-import {KLNLegType} from '../../../kln90b/data/flightplan/Flightplan';
+import {KLNLegType} from '../../../src/data/flightplan/Flightplan';
 
 const kaaa = airport('KAAA', 47.0, 8.0);
 const kbbb = airport('KBBB', 47.4, 8.0);

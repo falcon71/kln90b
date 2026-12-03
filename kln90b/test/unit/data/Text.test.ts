@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {convertTextToKLNCharset} from '../../../kln90b/data/Text';
+import {convertTextToKLNCharset} from '../../../src/data/Text';
 
 describe('convertTextToKLNCharset', () => {
     it('upper-cases and keeps letters, digits, blanks and hyphens (3-47)', () => {

@@ -5,8 +5,8 @@ import {pointFrom} from '../../harness/flight/geo';
 import {messages} from '../../harness/readers';
 import {Screen} from '../../harness/render/screen';
 import {panelXml} from '../../harness/panelXml';
-import {jammerPowerDb, spooferPowerDb} from '../../../kln90b/GpsTransmitter';
-import {SpooferSite, TransmitterSite} from '../../../kln90b/failures/Transmitters';
+import {jammerPowerDb, spooferPowerDb} from '../../../src/GpsTransmitter';
+import {SpooferSite, TransmitterSite} from '../../../src/failures/Transmitters';
 
 // #471, antennaGain: the antenna's gain is low, so every satellite's SNR is lower by the drawn loss, 6 to 15 dB (IM C-7;
 // KLN 900 Pilot's Guide B-6). The loss lowers everything the antenna picks up: the satellites, a spoofer's fake

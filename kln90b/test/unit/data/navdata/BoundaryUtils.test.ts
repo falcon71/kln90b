@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {BoundaryType, GeoCircle, LodBoundary} from '@microsoft/msfs-sdk';
 import {airspace, arcSectorAirspace, circularAirspace, multiShapeAirspace} from '../../../harness/navdata/airspaces';
-import {BoundaryUtils} from '../../../../kln90b/data/navdata/BoundaryUtils';
+import {BoundaryUtils} from '../../../../src/data/navdata/BoundaryUtils';
 import {distanceNm, LatLon, pointFrom} from '../../../harness/flight/geo';
 
 // An airspace from 179E across the date line to 179W, 10N to 20N. The code detects a crossing from the bounding box

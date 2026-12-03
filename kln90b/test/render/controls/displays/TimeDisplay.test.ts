@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {TimeDisplay} from '../../../../kln90b/controls/displays/TimeDisplay';
-import {TimeStamp} from '../../../../kln90b/data/Time';
+import {TimeDisplay} from '../../../../src/controls/displays/TimeDisplay';
+import {TimeStamp} from '../../../../src/data/Time';
 import {mount, mountedText} from '../../../harness/render/mount';
 
 /** The five cells of a time of day after a display tick */

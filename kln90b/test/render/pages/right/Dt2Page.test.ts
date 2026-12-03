@@ -6,7 +6,7 @@ import {savedFlightplan, storedSetting} from '../../../harness/storage';
 import {bootOnDtWorld} from '../../../harness/worldBoot';
 import {Screen} from '../../../harness/render/screen';
 import {hold} from '../../../harness/navState';
-import {Dt2OtherPage} from '../../../../kln90b/pages/right/Dt2OtherPage';
+import {Dt2OtherPage} from '../../../../src/pages/right/Dt2OtherPage';
 
 // The world of the D/T tests is dtWorld() (see Dt1Page.test.ts): along 10 E, the aircraft 0.1 degree north of KAAA at 120
 // kt due north; ABC 24.04 NM (12.0 min), DEF 54.10 NM (27.1 min), KBBB 84.15 NM (42.1 min). The fake clock starts at

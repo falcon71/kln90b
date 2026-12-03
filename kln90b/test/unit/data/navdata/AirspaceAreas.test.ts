@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {BoundaryAltitudeType, BoundaryFacility, BoundaryType, BoundaryVectorType, LodBoundary} from '@microsoft/msfs-sdk';
 import {airspace, AirspaceOptions, circularAirspace} from '../../../harness/navdata/airspaces';
-import {AirspaceAreas, airspaceAreaKey, groupAirspaceAreas, isInsideArea} from '../../../../kln90b/data/navdata/AirspaceAreas';
+import {AirspaceAreas, airspaceAreaKey, groupAirspaceAreas, isInsideArea} from '../../../../src/data/navdata/AirspaceAreas';
 import {boardmanLowMoa, boxCopy, r6714e, seattleClassB, spokaneFairchildClassC} from '../../../harness/navdata/airspaceCopies';
 
 // #410: the sim holds most airspaces more than once, as boundaries with the same type, limits and vectors but other

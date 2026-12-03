@@ -6,7 +6,7 @@ import {savedFlightplan} from '../../../harness/storage';
 import {pointFrom} from '../../../harness/flight/geo';
 import {NO_ALTIMETER, panelXml} from '../../../harness/panelXml';
 import {activeIdent} from '../../../harness/readers';
-import {VnavState} from '../../../../kln90b/services/Vnav';
+import {VnavState} from '../../../../src/services/Vnav';
 
 // An invented world: KDDD, KAAA 100 NM west of it and KEEE 30 NM east of it. FPL 0 is KAAA, KDDD, KEEE, and the
 // aircraft is on the leg to KDDD, 40 NM west of it, at 7500 ft (IND is the SimVar PRESSURE ALTITUDE at the default baro).

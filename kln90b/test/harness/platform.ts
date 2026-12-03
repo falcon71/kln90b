@@ -11,12 +11,12 @@ import {
     SubEvent,
     Subject,
 } from '@microsoft/msfs-sdk';
-import {KLN90BPlatform} from '../../kln90b/KLN90BPlatform';
-import {ActualFacilityClient} from '../../kln90b/data/navdata/KLNFacilityLoader';
-import {KLNFacilityRepository} from '../../kln90b/data/navdata/KLNFacilityRepository';
+import {KLN90BPlatform} from '../../src/KLN90BPlatform';
+import {ActualFacilityClient} from '../../src/data/navdata/KLNFacilityLoader';
+import {KLNFacilityRepository} from '../../src/data/navdata/KLNFacilityRepository';
 import {MemoryFacilityClient} from './navdata/MemoryFacilityClient';
-import {ExactMeasurement, GpsMeasurement} from '../../kln90b/GpsMeasurement';
-import {AntennaAttitudeSource, LEVEL_ANTENNA} from '../../kln90b/AntennaAttitude';
+import {ExactMeasurement, GpsMeasurement} from '../../src/GpsMeasurement';
+import {AntennaAttitudeSource, LEVEL_ANTENNA} from '../../src/AntennaAttitude';
 import {mulberry32} from './sim/random';
 
 /**

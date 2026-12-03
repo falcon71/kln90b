@@ -1,10 +1,10 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 // A static import: the first import of the adapter takes seconds (it pulls in the whole instrument), and inside a test
 // that would run into the test timeout under load
-import '../../kln90b/KLN90B';
-import {SIM_PLATFORM} from '../../kln90b/KLN90BPlatform';
-import {SimulatedMeasurement} from '../../kln90b/GpsMeasurement';
-import {SimVarAntennaAttitude} from '../../kln90b/AntennaAttitude';
+import '../../src/KLN90B';
+import {SIM_PLATFORM} from '../../src/KLN90BPlatform';
+import {SimulatedMeasurement} from '../../src/GpsMeasurement';
+import {SimVarAntennaAttitude} from '../../src/AntennaAttitude';
 
 afterEach(() => vi.restoreAllMocks());
 

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {DeviationBar} from '../../../../kln90b/controls/displays/DeviationBar';
+import {DeviationBar} from '../../../../src/controls/displays/DeviationBar';
 import {mount, mountedRead} from '../../../harness/render/mount';
 
 const TO = true;

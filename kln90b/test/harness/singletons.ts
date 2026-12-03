@@ -1,10 +1,10 @@
 import {DefaultLodBoundaryCache, FlightPlanner} from '@microsoft/msfs-sdk';
-import {KLNFacilityRepository} from '../../kln90b/data/navdata/KLNFacilityRepository';
-import {KLN90BUserWaypointsSettings} from '../../kln90b/settings/KLN90BUserWaypoints';
-import {KLN90BUserFlightplansSettings} from '../../kln90b/settings/KLN90BUserFlightplans';
-import {KLN90BUserRemarkSettings} from '../../kln90b/settings/KLN90BUserRemarkSettings';
-import {KLN90BFailureSettings} from '../../kln90b/settings/KLN90BFailureSettings';
-import {KLN90BEepromSettings} from '../../kln90b/settings/KLN90BEepromSettings';
+import {KLNFacilityRepository} from '../../src/data/navdata/KLNFacilityRepository';
+import {KLN90BUserWaypointsSettings} from '../../src/settings/KLN90BUserWaypoints';
+import {KLN90BUserFlightplansSettings} from '../../src/settings/KLN90BUserFlightplans';
+import {KLN90BUserRemarkSettings} from '../../src/settings/KLN90BUserRemarkSettings';
+import {KLN90BFailureSettings} from '../../src/settings/KLN90BFailureSettings';
+import {KLN90BEepromSettings} from '../../src/settings/KLN90BEepromSettings';
 
 /**
  * Sets a private static singleton field back to undefined. A required field that does not exist throws, so a renamed

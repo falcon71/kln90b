@@ -8,9 +8,9 @@ import {messages} from '../../harness/readers';
 import {APR_ARM_SWITCH, NO_ALTIMETER, NO_OBS, panelXml} from '../../harness/panelXml';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {showSuperNav5, SuperNav5} from '../../harness/render/superNav5';
-import {EVT_APPR_ARM} from '../../../kln90b/HEvents';
-import {StatusLineMessageEvents} from '../../../kln90b/controls/StatusLine';
-import {NullPage} from '../../../kln90b/pages/NullPage';
+import {EVT_APPR_ARM} from '../../../src/HEvents';
+import {StatusLineMessageEvents} from '../../../src/controls/StatusLine';
+import {NullPage} from '../../../src/pages/NullPage';
 
 /** The values L:KLN90B_MsgLight takes over 8 display ticks (250 ms each), two seconds */
 async function msgLightOverTwoSeconds(unit: HeadlessUnit): Promise<Set<number>> {

@@ -1,8 +1,8 @@
 import {describe, expect, it, vi} from 'vitest';
-import {LVAR_ROLL_COMMAND} from '../../../kln90b/LVars';
-import {SimulatedMeasurement} from '../../../kln90b/GpsMeasurement';
-import {GpsPositionFilter} from '../../../kln90b/GpsPositionFilter';
-import {KLN90BPlatform} from '../../../kln90b/KLN90BPlatform';
+import {LVAR_ROLL_COMMAND} from '../../../src/LVars';
+import {SimulatedMeasurement} from '../../../src/GpsMeasurement';
+import {GpsPositionFilter} from '../../../src/GpsPositionFilter';
+import {KLN90BPlatform} from '../../../src/KLN90BPlatform';
 import {Flight} from '../../harness/flight/Flight';
 import {coupledAutopilot, ManualPilot, navModeAutopilot, Pilot} from '../../harness/flight/pilots';
 import {World} from '../../harness/flight/World';

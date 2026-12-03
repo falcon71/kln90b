@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {calculateSunrise, calculateSunset} from '../../../kln90b/data/Sun';
-import {TimeStamp, TIMEZONES, UTC} from '../../../kln90b/data/Time';
+import {calculateSunrise, calculateSunset} from '../../../src/data/Sun';
+import {TimeStamp, TIMEZONES, UTC} from '../../../src/data/Time';
 
 // Expected values from the U.S. Naval Observatory, Astronomical Applications Department, "Sun and Moon rise/set
 // for one day" (API 4.0.1, fetched 2026-10-06), https://aa.usno.navy.mil/api/rstt/oneday?date=<date>&coords=<lat>,<lon>&tz=0

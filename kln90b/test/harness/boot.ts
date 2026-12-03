@@ -1,13 +1,13 @@
 /// <reference types="node" />
 import {onTestFinished, vi} from 'vitest';
 import {BoundaryFacility, Facility} from '@microsoft/msfs-sdk';
-import {KLN90BCore, PropsReadyEvent} from '../../kln90b/KLN90BCore';
-import {KLN90BPlatform} from '../../kln90b/KLN90BPlatform';
-import {PageProps} from '../../kln90b/pages/Page';
-import {MainPage} from '../../kln90b/pages/MainPage';
-import {SixLinePage} from '../../kln90b/pages/FourSegmentPage';
-import {SevenLinePage} from '../../kln90b/pages/OneSegmentPage';
-import {ErrorEvent} from '../../kln90b/controls/ErrorPage';
+import {KLN90BCore, PropsReadyEvent} from '../../src/KLN90BCore';
+import {KLN90BPlatform} from '../../src/KLN90BPlatform';
+import {PageProps} from '../../src/pages/Page';
+import {MainPage} from '../../src/pages/MainPage';
+import {SixLinePage} from '../../src/pages/FourSegmentPage';
+import {SevenLinePage} from '../../src/pages/OneSegmentPage';
+import {ErrorEvent} from '../../src/controls/ErrorPage';
 import {simEnv, SimEnvironment} from './sim/install';
 import {DEFAULT_NAVDATA_RANGE, startFakeClock} from './sim/clock';
 import {mulberry32, seedRandom} from './sim/random';
@@ -18,8 +18,8 @@ import {Screen} from './render/screen';
 import {resetSingletons} from './singletons';
 import {pointFrom} from './flight/geo';
 import {defaultNavdata} from './fixtures';
-import {SimulatedMeasurement} from '../../kln90b/GpsMeasurement';
-import {SimVarAntennaAttitude} from '../../kln90b/AntennaAttitude';
+import {SimulatedMeasurement} from '../../src/GpsMeasurement';
+import {SimVarAntennaAttitude} from '../../src/AntennaAttitude';
 import {EphemerisSource} from './sim/FakeXhr';
 
 /**

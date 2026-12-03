@@ -1,8 +1,8 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {FacilityLoader} from '@microsoft/msfs-sdk';
-import {Database} from '../../../../kln90b/data/navdata/Database';
-import {TimeStamp} from '../../../../kln90b/data/Time';
-import {Sensors} from '../../../../kln90b/Sensors';
+import {Database} from '../../../../src/data/navdata/Database';
+import {TimeStamp} from '../../../../src/data/Time';
+import {Sensors} from '../../../../src/Sensors';
 import {simEnv} from '../../../harness/sim/install';
 import {clearStatic} from '../../../harness/singletons';
 

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {DistanceDisplay} from '../../../../kln90b/controls/displays/DistanceDisplay';
+import {DistanceDisplay} from '../../../../src/controls/displays/DistanceDisplay';
 import {mount, mountedText} from '../../../harness/render/mount';
 
 /** The cells of a distance display of `length` cells after a display tick */

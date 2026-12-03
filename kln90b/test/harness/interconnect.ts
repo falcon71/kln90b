@@ -1,5 +1,5 @@
 import {expect, vi} from 'vitest';
-import {ApproachLampGroup, SimVarInput, SimVarOutput} from '../../kln90b/Interconnect';
+import {ApproachLampGroup, SimVarInput, SimVarOutput} from '../../src/Interconnect';
 import {bootOnStandardRoute} from './worldBoot';
 import {AIRDATA, fuelComputer, HEADING_INPUT, panelXml, PanelOptions} from './panelXml';
 

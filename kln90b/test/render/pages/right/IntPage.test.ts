@@ -6,7 +6,7 @@ import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan, savedUserWaypoints} from '../../../harness/storage';
 import {userWaypoints} from '../../../harness/readers';
 import {distanceNm, pointFrom} from '../../../harness/flight/geo';
-import {KLNFacilityRepository} from '../../../../kln90b/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
 
 describe('INT page', () => {
     // 3-14 to 3-15: a reference waypoint is confirmed on its waypoint page, and the second ENT accepts it

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {KLNFlightplanLeg, KLNLegType} from '../../../kln90b/data/flightplan/Flightplan';
-import {EfbSegment, fitEfbRoute} from '../../../kln90b/services/EfbRouteFit';
+import {KLNFlightplanLeg, KLNLegType} from '../../../src/data/flightplan/Flightplan';
+import {EfbSegment, fitEfbRoute} from '../../../src/services/EfbRouteFit';
 import {intersection} from '../../harness/navdata/builders';
 import {identsOf} from '../../harness/readers';
 

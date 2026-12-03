@@ -3,8 +3,8 @@ import {bootUnit} from '../../harness/boot';
 import {blinkCycle, mountedCycle} from '../../harness/render/blink';
 import {mount} from '../../harness/render/mount';
 import {Screen} from '../../harness/render/screen';
-import {Blink} from '../../../kln90b/controls/Blink';
-import {BearingDisplay} from '../../../kln90b/controls/displays/BearingDisplay';
+import {Blink} from '../../../src/controls/Blink';
+import {BearingDisplay} from '../../../src/controls/displays/BearingDisplay';
 
 describe('blinkCycle (harness)', () => {
     /** SET 1 with the left cursor on and one inner click: the first cell of the field in row 1 flashes while edited */

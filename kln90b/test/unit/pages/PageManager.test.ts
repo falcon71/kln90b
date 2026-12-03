@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {PageManager} from '../../../kln90b/pages/PageManager';
-import {EVT_ENT} from '../../../kln90b/HEvents';
+import {PageManager} from '../../../src/pages/PageManager';
+import {EVT_ENT} from '../../../src/HEvents';
 
 afterEach(() => vi.restoreAllMocks());
 

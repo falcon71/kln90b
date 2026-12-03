@@ -9,7 +9,7 @@ import {pointFrom} from '../../../harness/flight/geo';
 import {APR_ARM_SWITCH, NO_ALTIMETER, panelXml} from '../../../harness/panelXml';
 import {messages} from '../../../harness/readers';
 import {boxCopy, r6714e, R6714E_BOX} from '../../../harness/navdata/airspaceCopies';
-import {NavMode} from '../../../../kln90b/data/VolatileMemory';
+import {NavMode} from '../../../../src/data/VolatileMemory';
 
 /** REAL GPS acquisition: an engine-running boot with no stored position posts POSITION DIFFERS, which a FAST one no longer does (#468) */
 const REAL = {fastGpsAcquisition: false};

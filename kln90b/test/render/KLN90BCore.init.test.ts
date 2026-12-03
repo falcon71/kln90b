@@ -1,21 +1,21 @@
-import {FailureTrigger} from '../../kln90b/failures/FailureTrigger';
-import {FailureDetector} from '../../kln90b/failures/FailureDetector';
+import {FailureTrigger} from '../../src/failures/FailureTrigger';
+import {FailureDetector} from '../../src/failures/FailureDetector';
 import {readFileSync} from 'node:fs';
 import {ICAO, IcaoValue} from '@microsoft/msfs-sdk';
 import {describe, expect, it, onTestFinished, vi} from 'vitest';
 import {bootUnit, MINIMAL_PANEL_XML, startUnit} from '../harness/boot';
 import {defaultNavdata} from '../harness/fixtures';
 import {MemoryFacilityClient} from '../harness/navdata/MemoryFacilityClient';
-import {PropsReadyEvent} from '../../kln90b/KLN90BCore';
-import {WelcomePage} from '../../kln90b/pages/WelcomePage';
-import {NavCalculator} from '../../kln90b/data/navdata/NavCalculator';
-import {AirspaceAlert} from '../../kln90b/data/navdata/AirspaceAlert';
-import {HtAboveAirportAlert} from '../../kln90b/services/HtAboveAirportAlert';
-import {AltAlert} from '../../kln90b/services/AltAlert';
-import {VnavAlert} from '../../kln90b/services/VnavAlert';
-import {Timers} from '../../kln90b/services/Timers';
-import {RollSteeringController} from '../../kln90b/services/RollSteeringController';
-import {SignalOutputFillterTick} from '../../kln90b/services/SignalOutputFillterTick';
+import {PropsReadyEvent} from '../../src/KLN90BCore';
+import {WelcomePage} from '../../src/pages/WelcomePage';
+import {NavCalculator} from '../../src/data/navdata/NavCalculator';
+import {AirspaceAlert} from '../../src/data/navdata/AirspaceAlert';
+import {HtAboveAirportAlert} from '../../src/services/HtAboveAirportAlert';
+import {AltAlert} from '../../src/services/AltAlert';
+import {VnavAlert} from '../../src/services/VnavAlert';
+import {Timers} from '../../src/services/Timers';
+import {RollSteeringController} from '../../src/services/RollSteeringController';
+import {SignalOutputFillterTick} from '../../src/services/SignalOutputFillterTick';
 
 const SAMPLE_PANEL_XML = readFileSync('cfg/panel.xml', 'utf8');
 

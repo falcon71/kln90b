@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {CommandedSignals} from '../../../kln90b/Interconnect';
+import {CommandedSignals} from '../../../src/Interconnect';
 
 describe('CommandedSignals (#459)', () => {
     it('take is false before any record', () => {

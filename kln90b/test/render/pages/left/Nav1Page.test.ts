@@ -2,14 +2,14 @@ import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {airport} from '../../../harness/navdata/builders';
 import {readRows, Screen} from '../../../harness/render/screen';
-import {MainPage} from '../../../../kln90b/pages/MainPage';
-import {Nav1Page} from '../../../../kln90b/pages/left/Nav1Page';
+import {MainPage} from '../../../../src/pages/MainPage';
+import {Nav1Page} from '../../../../src/pages/left/Nav1Page';
 import {savedFlightplan} from '../../../harness/storage';
 import {pointFrom} from '../../../harness/flight/geo';
 import {activeIdent} from '../../../harness/readers';
 import {NO_OBS, panelXml} from '../../../harness/panelXml';
 import {variationNear} from '../../../harness/fixtures';
-import {NavMode, TO} from '../../../../kln90b/data/VolatileMemory';
+import {NavMode, TO} from '../../../../src/data/VolatileMemory';
 
 // An invented world: KDDD, with KAAA 200 NM west of it on the great circle that leaves KDDD on 270 true, so every point
 // west(nm) lies on the leg KAAA to KDDD (no cross track). FPL 0 is KAAA, KDDD; KDDD is active.

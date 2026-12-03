@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {decodeFlyOverTrailer, encodeFlyOverTrailer} from '../../../kln90b/settings/FlyOverTrailer';
+import {decodeFlyOverTrailer, encodeFlyOverTrailer} from '../../../src/settings/FlyOverTrailer';
 
 // Our own storage format, not the unit's: docs/superpowers/specs/2026-11-01-flyover-waypoints-design.md, section
 // "Storage". The trailer is the leg count as two decimal digits, then one base64 character per six legs, least

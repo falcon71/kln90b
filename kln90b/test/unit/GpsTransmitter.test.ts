@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {LEVEL_ATTITUDE} from '../../kln90b/GpsSignal';
+import {LEVEL_ATTITUDE} from '../../src/GpsSignal';
 import {
     CALIBRATION_AGL_FT,
     dbToRatio,
@@ -16,7 +16,7 @@ import {
     transmitterGainDb,
     transmitterSinAntennaElevation,
     transmitterSinLocalElevation,
-} from '../../kln90b/GpsTransmitter';
+} from '../../src/GpsTransmitter';
 import {levelGainDb} from '../harness/transmitterGain';
 
 const DEG = Math.PI / 180;

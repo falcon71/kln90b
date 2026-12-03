@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {CanvasDrawContext} from '../../../kln90b/controls/Canvas';
-import {ZOOM_FACTOR} from '../../../kln90b/data/Constants';
+import {CanvasDrawContext} from '../../../src/controls/Canvas';
+import {ZOOM_FACTOR} from '../../../src/data/Constants';
 import {canvasToAscii, downsampled} from '../../harness/render/canvas';
 
 /** A map of width x height display pixels, with the context set up as Canvas.tsx sets it up */

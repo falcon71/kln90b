@@ -3,7 +3,7 @@ import {superNav5OnArc, superNav5OnLeg, SuperNav5} from '../../../harness/render
 import {storedSetting} from '../../../harness/storage';
 import {moveAircraft} from '../../../harness/boot';
 import {arcWorld} from '../../../harness/fixtures';
-import {SuperNav5Field3} from '../../../../kln90b/settings/KLN90BUserSettings';
+import {SuperNav5Field3} from '../../../../src/settings/KLN90BUserSettings';
 
 // SuperNav5Field3Selector: the bottom line of the Super NAV 5 left column (left[6]): the actual track, the bearing to
 // the active waypoint or the radial from it, saved as the setting superNav5Field3, and the arc radial near a DME arc.

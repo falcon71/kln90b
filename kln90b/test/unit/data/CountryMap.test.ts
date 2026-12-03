@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {getCountry, getRegionOrCountry} from '../../../kln90b/data/CountryMap';
-import {FIRMAP} from '../../../kln90b/data/FirMap';
+import {getCountry, getRegionOrCountry} from '../../../src/data/CountryMap';
+import {FIRMAP} from '../../../src/data/FirMap';
 import {airport, ndb, vor} from '../../harness/navdata/builders';
 
 // The abbreviations are those of Appendix D (D-1 states and provinces, D-1 to D-3 countries, D-3 to D-6 ARTCC/FIR).

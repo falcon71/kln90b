@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {superNav5OnArc, superNav5OnLeg, SuperNav5} from '../../../harness/render/superNav5';
 import {storedSetting} from '../../../harness/storage';
-import {SuperNav5Field2} from '../../../../kln90b/settings/KLN90BUserSettings';
+import {SuperNav5Field2} from '../../../../src/settings/KLN90BUserSettings';
 
 // SuperNav5Field2Selector: the sixth line of the Super NAV 5 left column (left[5]): the desired track (with the OBS
 // course element of ObsDtkElement), the bearing to the active waypoint or the radial from it, saved as the setting

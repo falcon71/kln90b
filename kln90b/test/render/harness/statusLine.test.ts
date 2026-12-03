@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit} from '../../harness/boot';
 import {collectStatusMessages} from '../../harness/statusLine';
-import {StatusLineMessageEvents} from '../../../kln90b/controls/StatusLine';
+import {StatusLineMessageEvents} from '../../../src/controls/StatusLine';
 
 describe('collectStatusMessages (harness)', () => {
     it('does not report the message that was published before it was called, though the bus replays it', async () => {

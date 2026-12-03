@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit} from '../../../harness/boot';
-import {SuperNav1Page} from '../../../../kln90b/pages/left/SuperNav1Page';
-import {SuperNav5Page} from '../../../../kln90b/pages/left/SuperNav5Page';
+import {SuperNav1Page} from '../../../../src/pages/left/SuperNav1Page';
+import {SuperNav5Page} from '../../../../src/pages/left/SuperNav5Page';
 
 describe('Super NAV pages', () => {
     // 3-32: NAV 1 on both sides makes Super NAV 1, 3-36: NAV 5 on both sides Super NAV 5

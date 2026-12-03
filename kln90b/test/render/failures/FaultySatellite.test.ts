@@ -7,9 +7,9 @@ import {APR_ARM_SWITCH, NO_ALTIMETER, NO_OBS, panelXml} from '../../harness/pane
 import {activeIdent, messages} from '../../harness/readers';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {inhibitAllBut} from '../../harness/gps';
-import {NavMode} from '../../../kln90b/data/VolatileMemory';
-import {EARTH_RADIUS_M} from '../../../kln90b/GpsMeasurement';
-import {SIGMA_UERE_M} from '../../../kln90b/GpsSolution';
+import {NavMode} from '../../../src/data/VolatileMemory';
+import {EARTH_RADIUS_M} from '../../../src/GpsMeasurement';
+import {SIGMA_UERE_M} from '../../../src/GpsSolution';
 
 /**
  * #460: the faulty satellite's message and what a detected fault does to the integrity (the design

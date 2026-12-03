@@ -1,4 +1,4 @@
-import {StatusLineMessageEvents} from '../../kln90b/controls/StatusLine';
+import {StatusLineMessageEvents} from '../../src/controls/StatusLine';
 import {HeadlessUnit} from './boot';
 
 /**

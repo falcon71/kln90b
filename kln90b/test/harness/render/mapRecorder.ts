@@ -1,6 +1,6 @@
 import {onTestFinished, vi} from 'vitest';
 import {LatLonInterface} from '@microsoft/msfs-sdk';
-import {CanvasDrawContext, CoordinateCanvasDrawContext} from '../../../kln90b/controls/Canvas';
+import {CanvasDrawContext, CoordinateCanvasDrawContext} from '../../../src/controls/Canvas';
 
 /**
  * Records what the maps (NAV 5, Super NAV 5, APT 3) draw, one frame per redraw, at the level of the drawing context:

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {MachDisplay, SpeedDisplay} from '../../../../kln90b/controls/displays/SpeedDisplay';
+import {MachDisplay, SpeedDisplay} from '../../../../src/controls/displays/SpeedDisplay';
 import {mount, mountedText} from '../../../harness/render/mount';
 
 describe('SpeedDisplay', () => {

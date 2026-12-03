@@ -6,8 +6,8 @@ import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
 import {APR_ARM_SWITCH, LEG_OBS_SWITCH, panelXml} from '../../../harness/panelXml';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
-import {NavMode, NavPageState} from '../../../../kln90b/data/VolatileMemory';
-import {CdiScaleField} from '../../../../kln90b/controls/selects/CdiScaleField';
+import {NavMode, NavPageState} from '../../../../src/data/VolatileMemory';
+import {CdiScaleField} from '../../../../src/controls/selects/CdiScaleField';
 import {mountedText} from '../../../harness/render/mount';
 
 /** Boots 40 NM north of KPRC with the approach loaded from APT 8, so the unit is in ENR at +-5 */

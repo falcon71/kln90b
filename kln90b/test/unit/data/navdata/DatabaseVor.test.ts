@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {FacilityClient, ICAO, VorType} from '@microsoft/msfs-sdk';
-import {filterInDatabase, firstInDatabase, isInDatabase, lastInDatabase} from '../../../../kln90b/data/navdata/DatabaseVor';
+import {filterInDatabase, firstInDatabase, isInDatabase, lastInDatabase} from '../../../../src/data/navdata/DatabaseVor';
 import {MemoryFacilityClient} from '../../../harness/navdata/MemoryFacilityClient';
 import {airport, ndb, vor} from '../../../harness/navdata/builders';
 

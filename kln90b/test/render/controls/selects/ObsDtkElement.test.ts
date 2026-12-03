@@ -5,7 +5,7 @@ import {legWorld} from '../../../harness/fixtures';
 import {NO_OBS, panelXml} from '../../../harness/panelXml';
 import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan} from '../../../harness/storage';
-import {NavMode} from '../../../../kln90b/data/VolatileMemory';
+import {NavMode} from '../../../../src/data/VolatileMemory';
 
 // ObsDtkElement: the DTK of NAV 3 (and of the sixth line of Super NAV 5), which becomes the OBS course in OBS mode and
 // can then be entered with the inner knob, one degree per click, when no external indicator supplies the course.

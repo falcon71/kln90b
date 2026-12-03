@@ -3,7 +3,7 @@ import {bootUnit, settle} from '../../../harness/boot';
 import {airport, vor} from '../../../harness/navdata/builders';
 import {savedFlightplan} from '../../../harness/storage';
 import {activeIdent} from '../../../harness/readers';
-import {NavMode} from '../../../../kln90b/data/VolatileMemory';
+import {NavMode} from '../../../../src/data/VolatileMemory';
 
 const kaaa = airport('KAAA', 47.0, 8.0);
 const abc = vor('ABC', 47.2, 8.0);

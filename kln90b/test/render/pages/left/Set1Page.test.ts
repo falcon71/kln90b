@@ -4,7 +4,7 @@ import {DEFAULT_START} from '../../../harness/sim/clock';
 import {messages} from '../../../harness/readers';
 import {Screen} from '../../../harness/render/screen';
 import {airport} from '../../../harness/navdata/builders';
-import {OneTimeMessage} from '../../../../kln90b/data/MessageHandler';
+import {OneTimeMessage} from '../../../../src/data/MessageHandler';
 import {blinkCycle} from '../../../harness/render/blink';
 
 /** An airport 0.4° south and 0.25° west of the aircraft, far enough that the two positions read differently */

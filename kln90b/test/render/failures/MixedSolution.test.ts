@@ -5,8 +5,8 @@ import {spooferAt} from '../../harness/gps';
 import {LatLon, pointFrom} from '../../harness/flight/geo';
 import {messages} from '../../harness/readers';
 import {NO_ALTIMETER, panelXml} from '../../harness/panelXml';
-import {spooferPowerDb} from '../../../kln90b/GpsTransmitter';
-import {SpooferSite} from '../../../kln90b/failures/Transmitters';
+import {spooferPowerDb} from '../../../src/GpsTransmitter';
+import {SpooferSite} from '../../../src/failures/Transmitters';
 import {powerForLevelDb} from '../../harness/transmitterGain';
 
 /**

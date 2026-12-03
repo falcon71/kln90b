@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {FacilityFrequency, FacilityFrequencyType, ICAO} from '@microsoft/msfs-sdk';
-import {formatFrequency, isAfis} from '../../../../kln90b/data/navdata/Frequencies';
+import {formatFrequency, isAfis} from '../../../../src/data/navdata/Frequencies';
 
 function freq(type: FacilityFrequencyType, freqMHz: number, name = ''): FacilityFrequency {
     return {name, icao: '', icaoStruct: ICAO.emptyValue(), freqMHz, freqBCD16: 0, type};

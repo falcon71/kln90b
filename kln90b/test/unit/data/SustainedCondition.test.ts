@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {SustainedCondition} from '../../../kln90b/data/SustainedCondition';
+import {SustainedCondition} from '../../../src/data/SustainedCondition';
 
 const T0 = Date.UTC(2026, 5, 1, 12);
 const SECOND = 1000;

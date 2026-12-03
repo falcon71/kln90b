@@ -4,7 +4,7 @@ import {arcWorld, legWorld} from '../fixtures';
 import {pointFrom} from '../flight/geo';
 import {APR_ARM_SWITCH, panelXml} from '../panelXml';
 import {savedFlightplan} from '../storage';
-import {SuperNav5Page} from '../../../kln90b/pages/left/SuperNav5Page';
+import {SuperNav5Page} from '../../../src/pages/left/SuperNav5Page';
 import {Cell, readRows, Screen} from './screen';
 
 export interface SuperNav5Text {

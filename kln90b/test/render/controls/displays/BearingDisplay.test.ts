@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {BearingDisplay} from '../../../../kln90b/controls/displays/BearingDisplay';
+import {BearingDisplay} from '../../../../src/controls/displays/BearingDisplay';
 import {mountedCycle} from '../../../harness/render/blink';
 import {mount, mountedText} from '../../../harness/render/mount';
 

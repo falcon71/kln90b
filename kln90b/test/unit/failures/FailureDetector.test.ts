@@ -1,10 +1,10 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
-import {Failures} from '../../../kln90b/failures/Failures';
-import {FailureDetectionState, FailureDetector} from '../../../kln90b/failures/FailureDetector';
-import {KLN90BFailureSettings} from '../../../kln90b/settings/KLN90BFailureSettings';
-import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../kln90b/settings/KLN90BPlaneSettings';
-import {CommandedSignals} from '../../../kln90b/Interconnect';
+import {Failures} from '../../../src/failures/Failures';
+import {FailureDetectionState, FailureDetector} from '../../../src/failures/FailureDetector';
+import {KLN90BFailureSettings} from '../../../src/settings/KLN90BFailureSettings';
+import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../src/settings/KLN90BPlaneSettings';
+import {CommandedSignals} from '../../../src/Interconnect';
 import {clearStatic} from '../../harness/singletons';
 import {countAllocations, noAllocations} from '../../harness/allocation';
 

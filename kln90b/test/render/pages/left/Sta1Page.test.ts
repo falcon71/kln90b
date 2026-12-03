@@ -7,9 +7,9 @@ import {inhibitAllBut} from '../../../harness/gps';
 import {APR_ARM_SWITCH, NO_ALTIMETER, panelXml} from '../../../harness/panelXml';
 import {approachWorld} from '../../../harness/fixtures';
 import {savedFlightplan} from '../../../harness/storage';
-import {GpsGeometry} from '../../../../kln90b/GpsSolution';
-import {NavMode} from '../../../../kln90b/data/VolatileMemory';
-import {SearchMode} from '../../../../kln90b/GpsSearch';
+import {GpsGeometry} from '../../../../src/GpsSolution';
+import {NavMode} from '../../../../src/data/VolatileMemory';
+import {SearchMode} from '../../../../src/GpsSearch';
 
 // The STA 1 snapshot of a unit with a fix is in GpsAcquisition.test.ts (describe 'STA 1 page with a fix'); the INIT
 // state of an almanac search is below. The decisions of #215: INIT covers the almanac and the sky searches (ORS 20 has

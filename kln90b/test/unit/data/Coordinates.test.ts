@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {roundBearing} from '../../../kln90b/data/Coordinates';
+import {roundBearing} from '../../../src/data/Coordinates';
 
 // Bearings run from 000 to 359: north shows 000, never 360 (checked in the KLN 89 trainer, 2026-10-07 for the OBS
 // course and 2026-10-08 for a bearing, #263). roundBearing rounds first and wraps after, so the format never sees 360

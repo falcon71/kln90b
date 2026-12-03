@@ -4,10 +4,10 @@ import {standardRoute} from '../../harness/fixtures';
 import {savedFlightplan} from '../../harness/storage';
 import {showSuperNav5, SuperNav5, superNav5OnArc, superNav5OnLeg} from '../../harness/render/superNav5';
 import {activeIdent} from '../../harness/readers';
-import {SuperNav5Field1} from '../../../kln90b/settings/KLN90BUserSettings';
+import {SuperNav5Field1} from '../../../src/settings/KLN90BUserSettings';
 import {Screen} from '../../harness/render/screen';
-import {SuperNav5Page} from '../../../kln90b/pages/left/SuperNav5Page';
-import {MessagePage} from '../../../kln90b/controls/MessagePage';
+import {SuperNav5Page} from '../../../src/pages/left/SuperNav5Page';
+import {MessagePage} from '../../../src/controls/MessagePage';
 
 /** REAL GPS acquisition: an engine-running boot with no stored position posts POSITION DIFFERS, which a FAST one no longer does (#468) */
 const REAL = {fastGpsAcquisition: false};

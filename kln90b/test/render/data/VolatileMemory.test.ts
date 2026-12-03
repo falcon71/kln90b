@@ -10,18 +10,18 @@ import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {Screen} from '../../harness/render/screen';
 import {airport, intersection, ndb, vor} from '../../harness/navdata/builders';
 import {AirportFacility, BoundaryType, EventBus, Facility, FacilitySearchType, FlightPlanner, FlightPlannerOptions, ICAO, IcaoValue, IntersectionFacility, UserFacility} from '@microsoft/msfs-sdk';
-import {isNearestWpt, unpackFacility} from '../../../kln90b/data/navdata/NearestList';
+import {isNearestWpt, unpackFacility} from '../../../src/data/navdata/NearestList';
 import {Leg, runwayFix, star, withProcedures} from '../../harness/navdata/procedures';
 import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
 import {pointFrom} from '../../harness/flight/geo';
-import {AltAlertState, CtrState, NavMode, TriPageState, VolatileMemory, WaypointPageState} from '../../../kln90b/data/VolatileMemory';
-import {PowerEvent} from '../../../kln90b/PowerSupply';
-import {TimeStamp} from '../../../kln90b/data/Time';
-import {CenterWaypoint} from '../../../kln90b/pages/right/Ctr1Page';
-import {FplPage} from '../../../kln90b/pages/left/FplPage';
-import {TurnPlan} from '../../../kln90b/data/flightplan/ActiveWaypoint';
-import {SavedWaypoint} from '../../../kln90b/data/SavedWaypoint';
-import type {AirspaceAlertMessage, InsideAirspaceMessage} from '../../../kln90b/data/MessageHandler';
+import {AltAlertState, CtrState, NavMode, TriPageState, VolatileMemory, WaypointPageState} from '../../../src/data/VolatileMemory';
+import {PowerEvent} from '../../../src/PowerSupply';
+import {TimeStamp} from '../../../src/data/Time';
+import {CenterWaypoint} from '../../../src/pages/right/Ctr1Page';
+import {FplPage} from '../../../src/pages/left/FplPage';
+import {TurnPlan} from '../../../src/data/flightplan/ActiveWaypoint';
+import {SavedWaypoint} from '../../../src/data/SavedWaypoint';
+import type {AirspaceAlertMessage, InsideAirspaceMessage} from '../../../src/data/MessageHandler';
 
 /** hh:mm of the simulated UTC clock, read from the fake Date and not from the unit */
 const utcNow = () => new Date(Date.now()).toISOString().slice(11, 16);

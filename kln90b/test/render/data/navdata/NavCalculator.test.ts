@@ -11,8 +11,8 @@ import {angleBetween, courseDeg, crossTrackNm, distanceNm, finalCourseDeg, point
 import {Screen} from '../../../harness/render/screen';
 import {blinkCycle} from '../../../harness/render/blink';
 import {approachWorld, arcWorld, standardRoute} from '../../../harness/fixtures';
-import {KLNFixType} from '../../../../kln90b/data/flightplan/Flightplan';
-import {TurnPlan} from '../../../../kln90b/data/flightplan/ActiveWaypoint';
+import {KLNFixType} from '../../../../src/data/flightplan/Flightplan';
+import {TurnPlan} from '../../../../src/data/flightplan/ActiveWaypoint';
 
 const fpl0 = (unit: HeadlessUnit) => unit.props.memory.fplPage.flightplans[0].getLegs();
 const activeWaypoint = (unit: HeadlessUnit) => unit.props.memory.navPage.activeWaypoint;

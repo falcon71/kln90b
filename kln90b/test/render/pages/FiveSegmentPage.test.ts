@@ -1,8 +1,8 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootToSelfTest} from '../../harness/boot';
 import {Screen} from '../../harness/render/screen';
-import {EnterResult} from '../../../kln90b/pages/CursorController';
-import {FiveSegmentPage} from '../../../kln90b/pages/FiveSegmentPage';
+import {EnterResult} from '../../../src/pages/CursorController';
+import {FiveSegmentPage} from '../../../src/pages/FiveSegmentPage';
 
 // FiveSegmentPage joins a left and a right half page under one status line; the Self Test page is one of two places the
 // unit shows it (the Take Home page is the other, TakeHomeMode). These tests drive it there. The code comments refer

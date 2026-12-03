@@ -1,10 +1,10 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {EventBus, FacilitySearchType, FacilityType, GeoPoint, RunwaySurfaceType} from '@microsoft/msfs-sdk';
-import {ActualFacilityClient, KLNFacilityLoader} from '../../../../kln90b/data/navdata/KLNFacilityLoader';
-import {KLNFacilityRepository} from '../../../../kln90b/data/navdata/KLNFacilityRepository';
-import {AirportNearestList} from '../../../../kln90b/data/navdata/NearestList';
-import {Sensors} from '../../../../kln90b/Sensors';
-import {KLN90BUserSettings, SURFACE_HRD, SURFACE_HRD_SFT} from '../../../../kln90b/settings/KLN90BUserSettings';
+import {ActualFacilityClient, KLNFacilityLoader} from '../../../../src/data/navdata/KLNFacilityLoader';
+import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {AirportNearestList} from '../../../../src/data/navdata/NearestList';
+import {Sensors} from '../../../../src/Sensors';
+import {KLN90BUserSettings, SURFACE_HRD, SURFACE_HRD_SFT} from '../../../../src/settings/KLN90BUserSettings';
 import {MemoryFacilityClient} from '../../../harness/navdata/MemoryFacilityClient';
 import {airport} from '../../../harness/navdata/builders';
 import {clearStatic} from '../../../harness/singletons';

@@ -1,12 +1,12 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus, UserSetting} from '@microsoft/msfs-sdk';
-import {KLN90BUserSettings} from '../../../kln90b/settings/KLN90BUserSettings';
-import {KLN90BUserWaypointsSettings} from '../../../kln90b/settings/KLN90BUserWaypoints';
-import {KLN90BUserFlightplansSettings} from '../../../kln90b/settings/KLN90BUserFlightplans';
-import {KLN90BUserRemarkSettings} from '../../../kln90b/settings/KLN90BUserRemarkSettings';
-import {KLN90BFailureSettings} from '../../../kln90b/settings/KLN90BFailureSettings';
-import {KLN90BEepromSettings} from '../../../kln90b/settings/KLN90BEepromSettings';
-import {KEPT_USER_SETTINGS, wipeStorage} from '../../../kln90b/settings/UserMemory';
+import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
+import {KLN90BUserWaypointsSettings} from '../../../src/settings/KLN90BUserWaypoints';
+import {KLN90BUserFlightplansSettings} from '../../../src/settings/KLN90BUserFlightplans';
+import {KLN90BUserRemarkSettings} from '../../../src/settings/KLN90BUserRemarkSettings';
+import {KLN90BFailureSettings} from '../../../src/settings/KLN90BFailureSettings';
+import {KLN90BEepromSettings} from '../../../src/settings/KLN90BEepromSettings';
+import {KEPT_USER_SETTINGS, wipeStorage} from '../../../src/settings/UserMemory';
 
 /** A value of the setting's type that differs from its default */
 function nonDefault(setting: UserSetting<any>): number | boolean | string {

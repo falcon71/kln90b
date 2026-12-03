@@ -6,10 +6,10 @@ import {savedFlightplan} from '../../harness/storage';
 import {AIRDATA, APR_ARM_SWITCH, NO_ALTIMETER, panelXml, VFR_ONLY} from '../../harness/panelXml';
 import {activeIdent, messages} from '../../harness/readers';
 import {Screen} from '../../harness/render/screen';
-import {NavMode} from '../../../kln90b/data/VolatileMemory';
+import {NavMode} from '../../../src/data/VolatileMemory';
 import {DEFAULT_START} from '../../harness/sim/clock';
 import {holdInhibits, inhibitAllBut, liftInhibits} from '../../harness/gps';
-import {GpsGeometry} from '../../../kln90b/GpsSolution';
+import {GpsGeometry} from '../../../src/GpsSolution';
 
 /** REAL GPS acquisition: an engine-running boot with no stored position posts POSITION DIFFERS, which a FAST one no longer does (#468) */
 const REAL = {fastGpsAcquisition: false};

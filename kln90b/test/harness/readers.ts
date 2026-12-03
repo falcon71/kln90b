@@ -1,6 +1,6 @@
 import {Facility, FacilityType} from '@microsoft/msfs-sdk';
 import {HeadlessUnit} from './boot';
-import {KLNFlightplanLeg} from '../../kln90b/data/flightplan/Flightplan';
+import {KLNFlightplanLeg} from '../../src/data/flightplan/Flightplan';
 
 /**
  * The user waypoints of the unit's facility repository (user airports, VORs, NDBs, intersections and supplementary

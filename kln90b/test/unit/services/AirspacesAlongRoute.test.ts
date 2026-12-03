@@ -3,8 +3,8 @@ import {BitFlags, BoundaryType, LodBoundary} from '@microsoft/msfs-sdk';
 
 const CENTER = BitFlags.createFlag(BoundaryType.Center);
 import {airspace} from '../../harness/navdata/airspaces';
-import {AirspaceIntersection, airspaceIntersectionsAlongRoute, airspacesAlongRoute} from '../../../kln90b/services/AirspacesAlongRoute';
-import {NearestUtils} from '../../../kln90b/data/navdata/NearestUtils';
+import {AirspaceIntersection, airspaceIntersectionsAlongRoute, airspacesAlongRoute} from '../../../src/services/AirspacesAlongRoute';
+import {NearestUtils} from '../../../src/data/navdata/NearestUtils';
 
 // #410: the sim holds most areas as several boundaries with the same type, limits and vectors but other names and ids,
 // and the airspace lists show such an area once. These are the project's own rules; no manual page covers them. The

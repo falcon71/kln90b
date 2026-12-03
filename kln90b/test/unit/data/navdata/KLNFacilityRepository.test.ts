@@ -2,7 +2,7 @@ import {beforeEach, describe, expect, it} from 'vitest';
 import {EventBus, Facility, FacilityType, ICAO, UnitType, UserFacility, UserFacilityType} from '@microsoft/msfs-sdk';
 import {
     FacilityRepositorySyncData, FacilityRepositorySyncType, KLNFacilityRepository,
-} from '../../../../kln90b/data/navdata/KLNFacilityRepository';
+} from '../../../../src/data/navdata/KLNFacilityRepository';
 import {vor} from '../../../harness/navdata/builders';
 import {clearStatic} from '../../../harness/singletons';
 

@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {SignalOutputFilter} from '../../../kln90b/services/SignalOutputFilter';
+import {SignalOutputFilter} from '../../../src/services/SignalOutputFilter';
 
 // The filter reads the time through Date. The unit stage installs no fake clock, so the test fakes Date alone.
 const START = new Date('2026-06-01T12:00:00Z').getTime();

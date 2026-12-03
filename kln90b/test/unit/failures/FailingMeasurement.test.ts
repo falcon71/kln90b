@@ -1,8 +1,8 @@
 import {beforeEach, describe, expect, it} from 'vitest';
-import {FailingMeasurement} from '../../../kln90b/failures/FailingMeasurement';
-import {GpsMeasurement, MeasurementInputs} from '../../../kln90b/GpsMeasurement';
-import {GpsGeometry} from '../../../kln90b/GpsSolution';
-import {RangeErrorView} from '../../../kln90b/failures/RangeErrors';
+import {FailingMeasurement} from '../../../src/failures/FailingMeasurement';
+import {GpsMeasurement, MeasurementInputs} from '../../../src/GpsMeasurement';
+import {GpsGeometry} from '../../../src/GpsSolution';
+import {RangeErrorView} from '../../../src/failures/RangeErrors';
 
 /**
  * The measurement with the errors of the mixed solution (#460, #465): the inner strategy's outputs moved by the view of the

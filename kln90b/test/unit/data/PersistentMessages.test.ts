@@ -1,12 +1,12 @@
 import {describe, expect, it} from 'vitest';
-import {buildPersistentMessages} from '../../../kln90b/data/PersistentMessages';
-import {MessageHandler} from '../../../kln90b/data/MessageHandler';
-import {NavMode} from '../../../kln90b/data/VolatileMemory';
-import {KLNFixType} from '../../../kln90b/data/flightplan/Flightplan';
-import {MainPage} from '../../../kln90b/pages/MainPage';
-import {AltPage} from '../../../kln90b/pages/left/AltPage';
-import {Nav2Page} from '../../../kln90b/pages/left/Nav2Page';
-import {PageProps} from '../../../kln90b/pages/Page';
+import {buildPersistentMessages} from '../../../src/data/PersistentMessages';
+import {MessageHandler} from '../../../src/data/MessageHandler';
+import {NavMode} from '../../../src/data/VolatileMemory';
+import {KLNFixType} from '../../../src/data/flightplan/Flightplan';
+import {MainPage} from '../../../src/pages/MainPage';
+import {AltPage} from '../../../src/pages/left/AltPage';
+import {Nav2Page} from '../../../src/pages/left/Nav2Page';
+import {PageProps} from '../../../src/pages/Page';
 
 /**
  * The state the persistent messages read, as plain values. Each message reads only a few of these; the rest stay at a

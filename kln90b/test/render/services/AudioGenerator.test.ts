@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
-import {AudioGenerator, LONG_BEEP_ID, SHORT_BEEP_ID} from '../../../kln90b/services/AudioGenerator';
-import {KLN90PlaneSettings} from '../../../kln90b/settings/KLN90BPlaneSettings';
-import {KLN90BUserSettings} from '../../../kln90b/settings/KLN90BUserSettings';
+import {AudioGenerator, LONG_BEEP_ID, SHORT_BEEP_ID} from '../../../src/services/AudioGenerator';
+import {KLN90PlaneSettings} from '../../../src/settings/KLN90BPlaneSettings';
+import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 
 // What the unit asks the sim to play. AudioGenerator asks the SDK sound server through the bus topic
 // 'sound_server_play_sound' (SoundServerController.playSound); the server turns each request into

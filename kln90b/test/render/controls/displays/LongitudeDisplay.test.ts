@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {LongitudeDisplay} from '../../../../kln90b/controls/displays/LongitudeDisplay';
+import {LongitudeDisplay} from '../../../../src/controls/displays/LongitudeDisplay';
 import {mount, mountedText} from '../../../harness/render/mount';
 
 /** The eleven cells of a longitude in degrees (west negative) after a display tick */

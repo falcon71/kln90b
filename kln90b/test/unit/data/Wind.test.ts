@@ -4,7 +4,7 @@ import {
     calculateHeadwind,
     calculateWindDirection,
     calculateWindspeed,
-} from '../../../kln90b/data/Wind';
+} from '../../../src/data/Wind';
 
 // Source of the expected values (named again at each test): the wind triangle as a vector sum, computed by hand with
 // vectors (east, north): the air vector along the true heading plus the wind vector, which blows toward the direction

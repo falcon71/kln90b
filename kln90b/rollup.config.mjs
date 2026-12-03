@@ -6,7 +6,8 @@ import fs from "fs";
 import {checkEphemerisSources, EPHEMERIS_SOURCE_DIR, generateEphemerisJson} from "./tools/ephemeris/ephemeris.mts";
 import {writePackagedEphemeris} from "./tools/ephemeris/layout.mts";
 
-const buildTargetDir = process.env.buildTargetDir ?? 'build';
+// communityDir is the sim's Community folder. Without it the package goes to build/ in the repository root.
+const buildTargetDir = `${process.env.communityDir ?? '../build'}/falcon71-kln90b`;
 
 /**
  * Prints the unusual records of the shipped ephemeris in a banner (#550). The build goes on; the unit test
@@ -52,7 +53,7 @@ function copyResourcesAndUpdateManifest(userConfig) {
 }
 
 export default {
-	input: 'kln90b/KLN90B.tsx',
+	input: 'src/KLN90B.tsx',
 	output: {
 		sourcemap: true,
 		dir: `${buildTargetDir}/html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B`,

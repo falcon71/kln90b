@@ -6,8 +6,8 @@ import {Screen} from '../harness/render/screen';
 import {storedSetting} from '../harness/storage';
 import {messages} from '../harness/readers';
 import {inhibitAllBut, liftInhibits, secondsToFix} from '../harness/gps';
-import {TimeStamp} from '../../kln90b/data/Time';
-import {GPS_ERA_DURATION, SearchMode} from '../../kln90b/GpsSearch';
+import {TimeStamp} from '../../src/data/Time';
+import {GPS_ERA_DURATION, SearchMode} from '../../src/GpsSearch';
 
 // #62: at every power-on the start model (kln90b/GpsSearch.ts) picks the search from the stored position, the almanac,
 // the ephemeris and the unit's own clock: hot, warm ACQ, ACQ that gives up and searches the sky, or an almanac search.

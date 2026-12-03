@@ -6,8 +6,8 @@ import {
     SIGMA_FAST_M,
     SIGMA_SLOW_M,
     TAU_SLOW_S,
-} from '../../kln90b/GpsErrorModel';
-import {ALTITUDE_WEIGHT, MAX_ROWS} from '../../kln90b/GpsSolution';
+} from '../../src/GpsErrorModel';
+import {ALTITUDE_WEIGHT, MAX_ROWS} from '../../src/GpsSolution';
 import {mulberry32} from '../harness/sim/random';
 
 // #402: the per-satellite error processes. The model's random source is injected, so every test draws from a small

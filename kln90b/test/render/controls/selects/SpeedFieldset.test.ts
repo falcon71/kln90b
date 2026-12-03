@@ -3,7 +3,7 @@ import {bootUnit, HeadlessUnit} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
 import {storedSetting} from '../../../harness/storage';
 import {mount} from '../../../harness/render/mount';
-import {SpeedFieldset} from '../../../../kln90b/controls/selects/SpeedFieldset';
+import {SpeedFieldset} from '../../../../src/controls/selects/SpeedFieldset';
 
 // SpeedFieldset: three digit cells, 000 to 999. Its host here is CAL 5, whose third field is the speed in knots
 // (row 4) and fourth the speed in miles per hour (row 5), saved as the settings cal5SpeedKt and cal5SpeedMph. CAL 2,

@@ -3,9 +3,9 @@ import {GeoPoint, GPSSatelliteState, UnitType} from '@microsoft/msfs-sdk';
 import {bootUnit, moveAircraft, settle} from '../harness/boot';
 import {messages} from '../harness/readers';
 import {inhibitAllBut, liftInhibits} from '../harness/gps';
-import {ExactMeasurement, MeasurementInputs} from '../../kln90b/GpsMeasurement';
-import {GPS} from '../../kln90b/Gps';
-import {computeGeometry, GpsGeometry, MAX_ROWS} from '../../kln90b/GpsSolution';
+import {ExactMeasurement, MeasurementInputs} from '../../src/GpsMeasurement';
+import {GPS} from '../../src/Gps';
+import {computeGeometry, GpsGeometry, MAX_ROWS} from '../../src/GpsSolution';
 
 // #402: the unit takes its position, ground speed and track from a measurement strategy (kln90b/GpsMeasurement.ts,
 // design 6.1). The harness boots with the exact one unless a test passes simulatedGps.

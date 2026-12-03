@@ -3,7 +3,7 @@ import {bootToSelfTest, bootUnit, HeadlessUnit, settle} from '../../harness/boot
 import {AIRDATA, fuelComputer, HEADING_INPUT, panelXml, VFR_ONLY} from '../../harness/panelXml';
 import {messageLines, messages} from '../../harness/readers';
 import {Screen} from '../../harness/render/screen';
-import {FailureKey} from '../../../kln90b/failures/FailureCatalog';
+import {FailureKey} from '../../../src/failures/FailureCatalog';
 
 /**
  * #458: the unit notices a failure and posts its message (docs/failures.md, "Detection, messages and TEST FAIL"; the

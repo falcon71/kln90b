@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {bootUnit} from '../../harness/boot';
 import {DEFAULT_START} from '../../harness/sim/clock';
 import {storedSetting} from '../../harness/storage';
-import {KLN90BUserRemarkSettings} from '../../../kln90b/settings/KLN90BUserRemarkSettings';
+import {KLN90BUserRemarkSettings} from '../../../src/settings/KLN90BUserRemarkSettings';
 
 const YEAR_S = 365.25 * 86400;
 // E:ABSOLUTE TIME counts from year 1; the harness clock starts at DEFAULT_START

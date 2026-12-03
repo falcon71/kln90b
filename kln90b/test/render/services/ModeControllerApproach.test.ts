@@ -5,7 +5,7 @@ import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
 import {savedFlightplan} from '../../harness/storage';
 import {Screen} from '../../harness/render/screen';
 import {activeIdent, fplIdents, messageLines} from '../../harness/readers';
-import {NavMode} from '../../../kln90b/data/VolatileMemory';
+import {NavMode} from '../../../src/data/VolatileMemory';
 
 // The world is approachWorld(): an RNAV approach to KPRC from the north with the FAF FAFAA 5 NM and a step-down fix
 // SDFAA 2.5 NM north of the MAP MAPAA (at the airport), the final course 180, and the plan ENRAA (60 NM north), KPRC.

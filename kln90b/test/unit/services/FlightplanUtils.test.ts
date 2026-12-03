@@ -1,11 +1,11 @@
 import {describe, expect, it} from 'vitest';
 import {AirportFacility, EventBus, Facility, GeoPoint} from '@microsoft/msfs-sdk';
-import {ActiveWaypoint} from '../../../kln90b/data/flightplan/ActiveWaypoint';
-import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../kln90b/data/flightplan/Flightplan';
-import {NavPageState} from '../../../kln90b/data/VolatileMemory';
-import {KLN90BUserSettings} from '../../../kln90b/settings/KLN90BUserSettings';
-import {Sensors} from '../../../kln90b/Sensors';
-import {calcDistToDestination, insertLegIntoFpl, mayAddWaypointBefore, roomSteps} from '../../../kln90b/services/FlightplanUtils';
+import {ActiveWaypoint} from '../../../src/data/flightplan/ActiveWaypoint';
+import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../src/data/flightplan/Flightplan';
+import {NavPageState} from '../../../src/data/VolatileMemory';
+import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
+import {Sensors} from '../../../src/Sensors';
+import {calcDistToDestination, insertLegIntoFpl, mayAddWaypointBefore, roomSteps} from '../../../src/services/FlightplanUtils';
 import {airport, intersection, vor} from '../../harness/navdata/builders';
 import {pointFrom} from '../../harness/flight/geo';
 import {identsOf} from '../../harness/readers';
