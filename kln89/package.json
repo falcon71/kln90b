@@ -1,0 +1,16 @@
+{
+  "name": "kln89",
+  "//": "The version is shown on the unit's screen; keep it short.",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Bendix/King KLN 89B (ORS 02) for Microsoft Flight Simulator 2024",
+  "scripts": {
+    "build": "rollup -c",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage"
+  },
+  "author": "falcon71",
+  "license": "LGPL-3.0-or-later"
+}

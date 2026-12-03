@@ -8,7 +8,8 @@
   },
   "workspaces": [
     "klncore",
-    "kln90b"
+    "kln90b",
+    "kln89"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
