@@ -5,7 +5,7 @@ import {Screen} from '../../../harness/render/screen';
 import {messages} from '../../../harness/readers';
 import {standardRoute} from '../../../harness/fixtures';
 import {savedFlightplan} from '../../../harness/storage';
-import {convertUnit} from '../../../harness/sim/units';
+import {convertUnit} from '@klncore/testing/sim/units';
 
 describe('self-test page', () => {
     it('outputs a course of 315° and an RMI bearing of 130° during the self-test (955b535)', async () => {

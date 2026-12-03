@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    /* The guard of the dependency direction: a file that imports from a unit is outside rootDir and fails the type check */
+    "rootDir": "."
+  },
+  "include": [
+    "src/**/*",
+    "testing/**/*",
+    "test/**/*",
+    "tools/**/*"
+  ],
+  "files": []
+}

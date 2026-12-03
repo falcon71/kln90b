@@ -13,8 +13,8 @@ import {
     SubscribableSet,
     UnitType,
 } from "@microsoft/msfs-sdk";
-import {Degrees, Feet, Knots} from "./data/Units";
-import {TimeStamp} from "./data/Time";
+import {Degrees, Feet, Knots} from "@klncore/data/Units";
+import {TimeStamp} from "@klncore/data/Time";
 import {KLN90BUserSettings} from "./settings/KLN90BUserSettings";
 import {KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
 import {MessageHandler, OneTimeMessage} from "./data/MessageHandler";

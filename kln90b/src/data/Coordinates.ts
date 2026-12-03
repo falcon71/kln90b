@@ -1,4 +1,4 @@
-import {Degrees} from "./Units";
+import {Degrees} from "@klncore/data/Units";
 
 /**
  * Rounds a bearing to the given decimals and wraps it into [0, 360): north is 000, never 360 (checked in the KLN 89

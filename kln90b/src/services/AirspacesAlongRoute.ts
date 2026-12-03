@@ -3,7 +3,7 @@ import {NearestUtils} from "../data/navdata/NearestUtils";
 import {SPECIAL_USE_AIRSPACE_FILTER} from "../data/navdata/AirspaceAlert";
 import {BoundaryUtils} from "../data/navdata/BoundaryUtils";
 import {AirspaceArea, groupAirspaceAreas, intersectsArea, isInsideArea} from "../data/navdata/AirspaceAreas";
-import {NauticalMiles} from "../data/Units";
+import {NauticalMiles} from "@klncore/data/Units";
 
 
 interface SplittedLeg {

@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {Aircraft} from '../../harness/flight/Aircraft';
 import {coupledAutopilot} from '../../harness/flight/pilots';
-import {FakeSim} from '../../harness/sim/FakeSim';
+import {FakeSim} from '@klncore/testing/sim/FakeSim';
 import {distanceNm} from '../../harness/flight/geo';
 
 function fly(aircraft: Aircraft, seconds: number, bank: number): void {

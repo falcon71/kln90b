@@ -1,4 +1,4 @@
-import {Degrees, Knots} from "./Units";
+import {Degrees, Knots} from "@klncore/data/Units";
 import {NavMath} from "@microsoft/msfs-sdk";
 
 /**

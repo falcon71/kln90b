@@ -4,7 +4,7 @@ import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {BaroFieldset, BaroFieldsetFactory} from "../../controls/selects/BaroFieldset";
 import {SelectField} from "../../controls/selects/SelectField";
-import {Inhg} from "../../data/Units";
+import {Inhg} from "@klncore/data/Units";
 import {isBaroTransmitted} from "../../settings/KLN90BPlaneSettings";
 
 

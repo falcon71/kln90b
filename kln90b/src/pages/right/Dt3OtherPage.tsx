@@ -5,7 +5,7 @@ import {CursorController} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 import {IcaoFixedLength} from "../../data/navdata/IcaoFixedLength";
-import {NauticalMiles} from "../../data/Units";
+import {NauticalMiles} from "@klncore/data/Units";
 import {Alignment, RoundedDistanceDisplay} from "../../controls/displays/RoundedDistanceDisplay";
 import {BearingDisplay} from "../../controls/displays/BearingDisplay";
 

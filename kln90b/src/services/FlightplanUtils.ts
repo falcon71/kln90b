@@ -1,4 +1,4 @@
-import {NauticalMiles} from "../data/Units";
+import {NauticalMiles} from "@klncore/data/Units";
 import {EventBus, Facility, GeoPoint, ICAO, UnitType} from "@microsoft/msfs-sdk";
 import {NavPageState} from "../data/VolatileMemory";
 import {Flightplan, KLNFlightplanLeg, KLNLegType, legsFit} from "../data/flightplan/Flightplan";

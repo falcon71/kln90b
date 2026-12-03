@@ -5,6 +5,7 @@ import versionInjector from "rollup-plugin-version-injector";
 import fs from "fs";
 import {checkEphemerisSources, EPHEMERIS_SOURCE_DIR, generateEphemerisJson} from "./tools/ephemeris/ephemeris.mts";
 import {writePackagedEphemeris} from "./tools/ephemeris/layout.mts";
+import {KLNCORE_FILTER_ROOT, klncoreAlias} from "../klncore/tools/rollupKlncore.mjs";
 
 // communityDir is the sim's Community folder. Without it the package goes to build/ in the repository root.
 const buildTargetDir = `${process.env.communityDir ?? '../build'}/falcon71-kln90b`;
@@ -61,6 +62,7 @@ export default {
 	},
 	plugins: [
 		scss({ fileName: 'KLN90B.css' }),
+		klncoreAlias(),
 		resolve(),
 		copyResourcesAndUpdateManifest({
 			outputPath: buildTargetDir,
@@ -68,6 +70,7 @@ export default {
 		versionInjector({
 			injectInComments: false,
 		}),
-		typescript(),
+		// The plugin compiles what lies under its filter root, by default this folder. The core lies beside it.
+		typescript({filterRoot: KLNCORE_FILTER_ROOT}),
 	]
 }

@@ -19,7 +19,7 @@ import {convertTextToKLNCharset} from "../../data/Text";
 import {ElevationDisplay} from "../../controls/displays/AltitudeDisplay";
 import {TimeZoneInfo, TimezoneService} from "../../services/TimezoneService";
 import {padInt, withSign} from "../../data/NumberFormat";
-import {TimeStamp} from "../../data/Time";
+import {TimeStamp} from "@klncore/data/Time";
 
 
 type Apt2PageTypes = {

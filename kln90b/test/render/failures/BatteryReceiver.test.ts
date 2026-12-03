@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {bootToSelfTest, bootUnit, HeadlessUnit, settle} from '../../harness/boot';
-import {DEFAULT_START} from '../../harness/sim/clock';
+import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {savedUserWaypoints, storedSetting} from '../../harness/storage';
 import {messageLines, messages, userWaypoints} from '../../harness/readers';
 import {openFlr1, openFlr2} from '../../harness/render/flrPages';

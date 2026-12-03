@@ -3,7 +3,7 @@ import {FacilitySearchType, IcaoValue} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit} from '../../harness/boot';
 import {Screen} from '../../harness/render/screen';
 import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
-import {DEFAULT_START} from '../../harness/sim/clock';
+import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {panelXml} from '../../harness/panelXml';
 
 const TOP_ROW = ' GPS             ORS 20';

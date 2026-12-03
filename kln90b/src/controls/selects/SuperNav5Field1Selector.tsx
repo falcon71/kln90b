@@ -5,7 +5,7 @@ import {TickController} from "../../TickController";
 import {padFixed, padInt} from "../../data/NumberFormat";
 import {SuperNav5Field1} from "../../settings/KLN90BUserSettings";
 import {Vnav, VnavState} from "../../services/Vnav";
-import {Feet} from "../../data/Units";
+import {Feet} from "@klncore/data/Units";
 
 
 export class SuperNav5Field1Selector extends SelectField {

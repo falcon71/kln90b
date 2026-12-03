@@ -10,7 +10,7 @@ import {MapOrientationSelector} from "../../controls/selects/MapOrientationSelec
 import {effectiveMapOrientation, Nav5Orientation} from "../../settings/KLN90BUserSettings";
 import {KLNFixType, KLNFlightplanLeg} from "../../data/flightplan/Flightplan";
 import {ActiveWaypoint} from "../../data/flightplan/ActiveWaypoint";
-import {NauticalMiles} from "../../data/Units";
+import {NauticalMiles} from "@klncore/data/Units";
 import {knownMapRange, MAP_RANGES} from "../../data/MapRanges";
 
 type Nav5PageTypes = {

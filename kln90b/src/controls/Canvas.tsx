@@ -13,7 +13,7 @@ import {
     UnitType,
     VNode,
 } from "@microsoft/msfs-sdk";
-import {Degrees, Latitude, Longitude, NauticalMiles} from "../data/Units";
+import {Degrees, Latitude, Longitude, NauticalMiles} from "@klncore/data/Units";
 
 
 const ARROWLENGTH = 5; //The length of the arms of the arrow in pixels

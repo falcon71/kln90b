@@ -7,7 +7,7 @@ import {KLN90BFailureSettings} from '../../../src/settings/KLN90BFailureSettings
 import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../src/settings/KLN90BPlaneSettings';
 import {PowerEvent} from '../../../src/PowerSupply';
 import {clearStatic} from '../../harness/singletons';
-import {mulberry32} from '../../harness/sim/random';
+import {mulberry32} from '@klncore/testing/sim/random';
 
 function plane(): KLN90PlaneSettings {
     return {

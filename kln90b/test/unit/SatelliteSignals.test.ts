@@ -5,7 +5,7 @@ import {
     LEVEL_ATTITUDE, MAX_SIGNAL_STEP_S, SatelliteSignals,
 } from '../../src/GpsSignal';
 import {MAX_TRIGGER_STEP_S} from '../../src/failures/FailureTrigger';
-import {mulberry32} from '../harness/sim/random';
+import {mulberry32} from '@klncore/testing/sim/random';
 import {countAllocations} from '../harness/allocation';
 
 const deg = (d: number) => d * Math.PI / 180;

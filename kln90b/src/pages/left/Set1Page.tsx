@@ -6,7 +6,7 @@ import {LatitudeEditor} from "../../controls/editors/LatitudeEditor";
 import {LongitudeEditor} from "../../controls/editors/LongitudeEditor";
 import {WaypointEditor} from "../../controls/editors/WaypointEditor";
 import {Button} from "../../controls/Button";
-import {Degrees, Knots, Latitude, Longitude} from "../../data/Units";
+import {Degrees, Knots, Latitude, Longitude} from "@klncore/data/Units";
 import {RadialEditor} from "../../controls/editors/RadialEditor";
 import {BearingEditor} from "../../controls/editors/BearingEditor";
 import {SpeedEditor} from "../../controls/editors/SpeedEditor";

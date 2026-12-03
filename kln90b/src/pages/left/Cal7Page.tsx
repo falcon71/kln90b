@@ -3,11 +3,11 @@ import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {SelectField} from "../../controls/selects/SelectField";
-import {TimeStamp, TIMEZONES} from "../../data/Time";
+import {TimeStamp, TIMEZONES} from "@klncore/data/Time";
 import {WaypointEditor} from "../../controls/editors/WaypointEditor";
 import {DateEditor} from "../../controls/editors/DateEditor";
 import {TimeDisplay} from "../../controls/displays/TimeDisplay";
-import {calculateSunrise, calculateSunset} from "../../data/Sun";
+import {calculateSunrise, calculateSunset} from "@klncore/data/Sun";
 
 
 type Cal7PageTypes = {

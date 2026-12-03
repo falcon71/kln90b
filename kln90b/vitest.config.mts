@@ -1,4 +1,5 @@
 import {defineConfig} from 'vitest/config';
+import {fileURLToPath} from 'node:url';
 
 const IGNORED_SCSS = '\0kln90b-ignored-scss';
 
@@ -13,8 +14,17 @@ const ignoreScss = {
     load: (id: string) => id === IGNORED_SCSS ? 'export default "";' : null,
 };
 
+/** The shared core, resolved inside this checkout. The same alias as `paths` in tsconfig.base.json. */
+const klncore = (dir: string) => fileURLToPath(new URL(`../klncore/${dir}/`, import.meta.url));
+
 export default defineConfig({
     plugins: [ignoreScss],
+    resolve: {
+        alias: [
+            {find: /^@klncore\/testing\//, replacement: klncore('testing')},
+            {find: /^@klncore\//, replacement: klncore('src')},
+        ],
+    },
     // Same JSX factory as tsconfig.json: FSComponent, not React
     oxc: {jsx: {runtime: 'classic', pragma: 'FSComponent.buildComponent', pragmaFrag: 'FSComponent.Fragment'}},
     test: {

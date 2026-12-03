@@ -27,7 +27,7 @@ import {ActiveWaypoint} from "../../data/flightplan/ActiveWaypoint";
 import {SuperNav5Right} from "../../controls/SuperNav5Right";
 import {NearestWpt} from '../../data/navdata/NearestList';
 import {SuperNav5DirectToSelector} from "../../controls/selects/SuperNav5DirectToSelector";
-import {NauticalMiles} from "../../data/Units";
+import {NauticalMiles} from "@klncore/data/Units";
 import {MAP_RANGES} from "../../data/MapRanges";
 import type {FlightPlanWaypint} from "../../controls/FlightplanList";
 

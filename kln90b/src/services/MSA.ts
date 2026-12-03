@@ -1,4 +1,4 @@
-import {Feet} from "../data/Units";
+import {Feet} from "@klncore/data/Units";
 import {GeoCircle, GeoPoint, LatLonInterface} from "@microsoft/msfs-sdk";
 
 /** Crossings closer than this to an end of a leg are the end itself, in great-arc radians (about 6 mm, #181) */

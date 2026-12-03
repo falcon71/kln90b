@@ -5,7 +5,7 @@ import {CursorController} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {TimeFieldset} from "../../controls/selects/TimeFieldset";
 import {SelectField} from "../../controls/selects/SelectField";
-import {TimeStamp, TIMEZONES, UTC} from "../../data/Time";
+import {TimeStamp, TIMEZONES, UTC} from "@klncore/data/Time";
 
 
 type Cal6PageTypes = {

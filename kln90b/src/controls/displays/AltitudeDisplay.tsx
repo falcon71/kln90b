@@ -1,7 +1,7 @@
 import {FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {NO_CHILDREN, UiElement} from "../../pages/Page";
 import {TickController} from "../../TickController";
-import {Feet} from "../../data/Units";
+import {Feet} from "@klncore/data/Units";
 
 /**
  * Displays a formatted Altiude

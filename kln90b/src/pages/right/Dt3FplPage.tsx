@@ -6,7 +6,7 @@ import {MainPage} from "../MainPage";
 import {FplPage} from "../left/FplPage";
 import {Alignment, RoundedDistanceDisplay} from "../../controls/displays/RoundedDistanceDisplay";
 import {Flightplan} from "../../data/flightplan/Flightplan";
-import {Degrees} from "../../data/Units";
+import {Degrees} from "@klncore/data/Units";
 import {BearingDisplay} from "../../controls/displays/BearingDisplay";
 
 

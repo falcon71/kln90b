@@ -12,7 +12,7 @@ import {
     VorFacility,
     VorType,
 } from "@microsoft/msfs-sdk";
-import {Latitude, Longitude} from "../Units";
+import {Latitude, Longitude} from "@klncore/data/Units";
 import {AirspaceAreas} from "./AirspaceAreas";
 import {BoundaryUtils} from "./BoundaryUtils";
 import {NearestVorSearch} from "./NearestVorSearch";

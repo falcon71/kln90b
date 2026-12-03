@@ -3,7 +3,7 @@ import {GeoPoint, GPSSatelliteState, GPSSystemState} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle, untilCalcTick} from '../../harness/boot';
 import {Screen} from '../../harness/render/screen';
 import {flyStraight, spooferAt} from '../../harness/gps';
-import {DEFAULT_START} from '../../harness/sim/clock';
+import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {LatLon, pointFrom} from '../../harness/flight/geo';
 import {spooferPowerDb} from '../../../src/GpsTransmitter';
 import {MASK_ZENITH_RAD} from '../../../src/GpsSignal';

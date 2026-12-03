@@ -17,7 +17,7 @@ import {KLNFacilityRepository} from '../../src/data/navdata/KLNFacilityRepositor
 import {MemoryFacilityClient} from './navdata/MemoryFacilityClient';
 import {ExactMeasurement, GpsMeasurement} from '../../src/GpsMeasurement';
 import {AntennaAttitudeSource, LEVEL_ANTENNA} from '../../src/AntennaAttitude';
-import {mulberry32} from './sim/random';
+import {mulberry32} from '@klncore/testing/sim/random';
 
 /**
  * The EFB side of FlightPlanRouteManager as the unit uses it (KlnEfbLoader, KlnEfbSaver): a synced route, and route

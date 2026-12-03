@@ -9,7 +9,7 @@ import {
     UnitType,
     VorFacility,
 } from "@microsoft/msfs-sdk";
-import {Latitude, Longitude} from "../Units";
+import {Latitude, Longitude} from "@klncore/data/Units";
 
 export type VorSearchSession = NearestSearchSessionTypeMap<NearestIcaoSearchSessionDataType.Struct>[FacilitySearchType.Vor];
 

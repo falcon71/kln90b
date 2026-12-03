@@ -1,12 +1,12 @@
 import {describe, expect, it, vi} from 'vitest';
 import {GPSSatComputer, GPSSatelliteState, GPSSystemState} from '@microsoft/msfs-sdk';
 import {bootToSelfTest, bootUnit, HeadlessUnit, settle} from '../harness/boot';
-import {DEFAULT_START} from '../harness/sim/clock';
+import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {Screen} from '../harness/render/screen';
 import {storedSetting} from '../harness/storage';
 import {messages} from '../harness/readers';
 import {inhibitAllBut, liftInhibits, secondsToFix} from '../harness/gps';
-import {TimeStamp} from '../../src/data/Time';
+import {TimeStamp} from '@klncore/data/Time';
 import {GPS_ERA_DURATION, SearchMode} from '../../src/GpsSearch';
 
 // #62: at every power-on the start model (kln90b/GpsSearch.ts) picks the search from the stored position, the almanac,

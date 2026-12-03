@@ -19,7 +19,7 @@ import {
     SearchMode,
     WARM_ACQUISITION_RANGE,
 } from '../../../src/GpsSearch';
-import {DEFAULT_START} from '../../harness/sim/clock';
+import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {halForMode} from '../../../src/services/ModeController';
 import {
     dbToRatio,

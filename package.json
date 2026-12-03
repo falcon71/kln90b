@@ -7,6 +7,7 @@
     "node": ">=22.18"
   },
   "workspaces": [
+    "klncore",
     "kln90b"
   ],
   "scripts": {

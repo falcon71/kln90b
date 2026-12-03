@@ -4,7 +4,7 @@ import {bootToSelfTest, bootUnit, HeadlessUnit, settle, untilCalcTick} from '../
 import {messages} from '../../harness/readers';
 import {Screen} from '../../harness/render/screen';
 import {openFlr3, rows} from '../../harness/render/flrPages';
-import {DEFAULT_START} from '../../harness/sim/clock';
+import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {GPS} from '../../../src/Gps';
 import {SearchMode} from '../../../src/GpsSearch';
 import {GpsGeometry} from '../../../src/GpsSolution';

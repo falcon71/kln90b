@@ -5,8 +5,8 @@ import {Screen} from '../harness/render/screen';
 import {messages} from '../harness/readers';
 import {secondsToFix} from '../harness/gps';
 import {panelXml} from '../harness/panelXml';
-import {DEFAULT_START} from '../harness/sim/clock';
-import {TimeStamp} from '../../src/data/Time';
+import {DEFAULT_START} from '@klncore/testing/sim/clock';
+import {TimeStamp} from '@klncore/data/Time';
 import {GPSEvents} from '../../src/Gps';
 import {SearchMode} from '../../src/GpsSearch';
 

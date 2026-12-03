@@ -8,7 +8,7 @@ import {
     TAU_SLOW_S,
 } from '../../src/GpsErrorModel';
 import {ALTITUDE_WEIGHT, MAX_ROWS} from '../../src/GpsSolution';
-import {mulberry32} from '../harness/sim/random';
+import {mulberry32} from '@klncore/testing/sim/random';
 
 // #402: the per-satellite error processes. The model's random source is injected, so every test draws from a small
 // seeded generator (the harness's mulberry32). The expected values are derived by hand from the design (6.3, 6.4):

@@ -5,7 +5,7 @@ import {standardRoute} from '../../harness/fixtures';
 import {BASE, FIXED_OUTPUTS, NAV_DATA, routed, SIM_VARS} from '../../harness/interconnect';
 import {panelXml, PanelOptions} from '../../harness/panelXml';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
-import {SimVarWrite} from '../../harness/sim/FakeSim';
+import {SimVarWrite} from '@klncore/testing/sim/FakeSim';
 import {FailureKey} from '../../../src/failures/FailureCatalog';
 
 /**

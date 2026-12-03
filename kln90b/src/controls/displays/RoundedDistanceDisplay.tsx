@@ -1,7 +1,7 @@
 import {FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {NO_CHILDREN, UiElement} from "../../pages/Page";
 import {TickController} from "../../TickController";
-import {NauticalMiles} from "../../data/Units";
+import {NauticalMiles} from "@klncore/data/Units";
 
 export const enum Alignment {
     left,

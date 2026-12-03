@@ -1,4 +1,4 @@
-import {TimeStamp} from "../Time";
+import {TimeStamp} from "@klncore/data/Time";
 import {AiracCycleFormatter, FacilityLoader} from "@microsoft/msfs-sdk";
 import {Sensors} from "../../Sensors";
 

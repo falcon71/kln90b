@@ -1,41 +1,24 @@
-import {installStaticGlobals} from './staticGlobals';
-import {FakeSim} from './FakeSim';
-import {FakeCoherent} from './FakeCoherent';
-import {FakeStorage} from './FakeStorage';
+import {CoreSimEnvironment, coreSimEnv, installCoreSimFakes} from '@klncore/testing/sim/install';
 import {FakeXhr} from './FakeXhr';
 
-export interface SimEnvironment {
-    sim: FakeSim;
-    coherent: FakeCoherent;
-    storage: FakeStorage;
+/** The core's sim fakes plus what only the KLN 90B needs: the XHR fake that serves its resources and ephemeris. */
+export interface SimEnvironment extends CoreSimEnvironment {
     xhr: FakeXhr;
-    /** Answers Facilities.getMagVar (degrees, east positive). Boots replace it with the world's magvar. */
-    magvar: (lat: number, lon: number) => number;
 }
-
-let current: SimEnvironment | undefined;
 
 /** Installs the sim fakes into the globals. Runs once per test file from the Vitest setup files. */
 export function installSimFakes(): SimEnvironment {
-    const g = globalThis as any;
-    installStaticGlobals(g);
-    const sim = new FakeSim();
-    sim.install(g);
-    const coherent = new FakeCoherent(sim);
-    coherent.install(g);
-    const storage = new FakeStorage();
-    storage.install(g);
+    const core = installCoreSimFakes();
     const xhr = new FakeXhr();
-    xhr.install(g);
-    const env: SimEnvironment = {sim, coherent, storage, xhr, magvar: () => 0};
-    g.Facilities = {getMagVar: (lat: number, lon: number) => env.magvar(lat, lon)};
-    current = env;
-    return env;
+    xhr.install(globalThis as any);
+    // The same object the core keeps, so that magvar set through either view is the one Facilities reads
+    return Object.assign(core, {xhr});
 }
 
 export function simEnv(): SimEnvironment {
-    if (current === undefined) {
+    const env = coreSimEnv() as SimEnvironment;
+    if (env.xhr === undefined) {
         throw new Error('installSimFakes() has not run; check setupFiles in vitest.config.mts');
     }
-    return current;
+    return env;
 }

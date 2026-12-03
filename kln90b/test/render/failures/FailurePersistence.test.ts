@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit} from '../../harness/boot';
-import {DEFAULT_START} from '../../harness/sim/clock';
+import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {storedSetting} from '../../harness/storage';
 import {KLN90BUserRemarkSettings} from '../../../src/settings/KLN90BUserRemarkSettings';
 

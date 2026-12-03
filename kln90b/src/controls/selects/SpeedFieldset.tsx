@@ -2,7 +2,7 @@ import {SelectField} from "./SelectField";
 import {FSComponent, VNode} from "@microsoft/msfs-sdk";
 import {UiElement, UIElementChildren} from "../../pages/Page";
 import {padInt} from "../../data/NumberFormat";
-import {Knots} from "../../data/Units";
+import {Knots} from "@klncore/data/Units";
 
 
 type SpeedFieldsetTypes = {

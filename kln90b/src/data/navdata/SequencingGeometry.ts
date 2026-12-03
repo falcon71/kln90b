@@ -1,5 +1,5 @@
 import {GeoCircle, GeoPoint, LatLonInterface, NavMath, UnitType} from "@microsoft/msfs-sdk";
-import {Degrees, Knots, NauticalMiles, Seconds} from "../Units";
+import {Degrees, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
 import {bankeAngleForStandardTurn} from "../../services/KLNNavmath";
 
 /**

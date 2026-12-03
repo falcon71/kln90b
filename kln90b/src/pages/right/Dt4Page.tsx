@@ -6,7 +6,7 @@ import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {TimeDisplay} from "../../controls/displays/TimeDisplay";
 import {IcaoFixedLength} from "../../data/navdata/IcaoFixedLength";
 import {SelectField} from "../../controls/selects/SelectField";
-import {TIMEZONES} from "../../data/Time";
+import {TIMEZONES} from "@klncore/data/Time";
 import {DurationDisplay} from "../../controls/displays/DurationDisplay";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 import {KLNFlightplanLeg} from "../../data/flightplan/Flightplan";

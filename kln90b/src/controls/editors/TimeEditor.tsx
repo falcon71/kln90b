@@ -1,7 +1,7 @@
 import {Editor, Rawvalue} from "./Editor";
 import {EventBus, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {NumberEditorField} from "./EditorField";
-import {TimeStamp} from "../../data/Time";
+import {TimeStamp} from "@klncore/data/Time";
 import {padInt} from "../../data/NumberFormat";
 import {TickController} from "../../TickController";
 

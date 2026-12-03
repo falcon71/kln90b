@@ -4,7 +4,7 @@ import {GpsErrorModel, SIGMA_SLOW_M, TAU_SLOW_S} from '../../src/GpsErrorModel';
 import {GpsPositionFilter} from '../../src/GpsPositionFilter';
 import {ALTITUDE_WEIGHT, computeGeometry, MAX_ROWS} from '../../src/GpsSolution';
 import {simEnv} from '../harness/sim/install';
-import {mulberry32} from '../harness/sim/random';
+import {mulberry32} from '@klncore/testing/sim/random';
 
 // #402: the measurement strategies. The satellite geometry is synthetic: a line of sight is [zenith, azimuth] in
 // degrees, and computeGeometry gives the coefficients of the error mapping. Expected values are derived by hand.

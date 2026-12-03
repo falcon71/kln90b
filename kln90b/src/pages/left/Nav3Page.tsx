@@ -8,7 +8,7 @@ import {DistanceDisplay} from "../../controls/displays/DistanceDisplay";
 import {BearingDisplay} from "../../controls/displays/BearingDisplay";
 import {AltitudeDisplay} from "../../controls/displays/AltitudeDisplay";
 import {IcaoFixedLength} from "../../data/navdata/IcaoFixedLength";
-import {Feet} from "../../data/Units";
+import {Feet} from "@klncore/data/Units";
 import {ObsDtkElement} from "../../controls/selects/ObsDtkElement";
 
 

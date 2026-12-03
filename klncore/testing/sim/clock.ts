@@ -1,5 +1,5 @@
 import {vi} from 'vitest';
-import {simEnv} from './install';
+import {coreSimEnv} from './install';
 
 export const DEFAULT_START = new Date('2026-06-01T12:00:00Z');
 /** Navdata cycle containing DEFAULT_START, in the format of the game var FLIGHT NAVDATA DATE RANGE */
@@ -9,5 +9,5 @@ export const DEFAULT_NAVDATA_RANGE = 'MAY15JUN12/26';
 export function startFakeClock(start: Date = DEFAULT_START): void {
     vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'requestAnimationFrame', 'cancelAnimationFrame']});
     vi.setSystemTime(start);
-    simEnv().sim.startClock();
+    coreSimEnv().sim.startClock();
 }

@@ -1,9 +1,9 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {DataStore, SimVarValueType} from '@microsoft/msfs-sdk';
 import {simEnv} from '../../harness/sim/install';
-import {FakeSim} from '../../harness/sim/FakeSim';
-import {DEFAULT_START, startFakeClock} from '../../harness/sim/clock';
-import {seedRandom} from '../../harness/sim/random';
+import {FakeSim} from '@klncore/testing/sim/FakeSim';
+import {DEFAULT_START, startFakeClock} from '@klncore/testing/sim/clock';
+import {seedRandom} from '@klncore/testing/sim/random';
 
 const {sim, storage, xhr} = simEnv();
 

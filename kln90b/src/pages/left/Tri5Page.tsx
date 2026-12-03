@@ -2,7 +2,7 @@ import {FSComponent, GeoPoint, UnitType, VNode} from '@microsoft/msfs-sdk';
 import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
-import {Degrees, Knots, NauticalMiles, Seconds} from "../../data/Units";
+import {Degrees, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
 import {SpeedFieldset} from "../../controls/selects/SpeedFieldset";
 import {TripFuelFieldset} from "../../controls/selects/FuelFieldset";
 import {Alignment, RoundedDistanceDisplay} from "../../controls/displays/RoundedDistanceDisplay";

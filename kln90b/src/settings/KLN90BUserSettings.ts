@@ -1,5 +1,5 @@
 import {DefaultUserSettingManager, EventBus} from '@microsoft/msfs-sdk';
-import {Celsius, Degrees, Fahrenheit, Feet, Inhg, Knots, Mph} from "../data/Units";
+import {Celsius, Degrees, Fahrenheit, Feet, Inhg, Knots, Mph} from "@klncore/data/Units";
 
 
 export const BARO_UNIT_INHG = true;

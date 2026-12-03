@@ -16,7 +16,7 @@ import {KLN90BUserSettings} from "../../settings/KLN90BUserSettings";
 import {Sensors} from "../../Sensors";
 import {AirspaceAlertMessage, InsideAirspaceMessage, MessageHandler} from "../MessageHandler";
 import {AirspaceArea, AirspaceAreas, distanceToAreaNm, intersectsArea, isInsideArea} from "./AirspaceAreas";
-import {Feet} from "../Units";
+import {Feet} from "@klncore/data/Units";
 import {NavMode, NavPageState} from "../VolatileMemory";
 
 const ALERT_TICK_TIME = 10000;

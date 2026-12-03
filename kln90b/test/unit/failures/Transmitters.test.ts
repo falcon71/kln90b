@@ -15,7 +15,7 @@ import {
 import {KLN90BFailureSettings} from '../../../src/settings/KLN90BFailureSettings';
 import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../src/settings/KLN90BPlaneSettings';
 import {clearStatic} from '../../harness/singletons';
-import {mulberry32} from '../../harness/sim/random';
+import {mulberry32} from '@klncore/testing/sim/random';
 import {abeamElevationDeg, gainAtElevationDb, levelGainDb} from '../../harness/transmitterGain';
 
 // The edge solves are counted (the tick cost rule of CLAUDE.md); they compute as they do unmocked

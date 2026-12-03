@@ -1,5 +1,5 @@
 import {GeoPoint, LatLonInterface} from "@microsoft/msfs-sdk";
-import {Degrees, Knots} from "../data/Units";
+import {Degrees, Knots} from "@klncore/data/Units";
 
 const GEOPOINTCACHE = new GeoPoint(0, 0);
 

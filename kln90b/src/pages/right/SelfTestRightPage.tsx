@@ -6,14 +6,14 @@ import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {DateEditor} from "../../controls/editors/DateEditor";
 import {TimeEditor} from "../../controls/editors/TimeEditor";
 import {SelectField} from "../../controls/selects/SelectField";
-import {TimeStamp, TIMEZONES, UTC} from "../../data/Time";
+import {TimeStamp, TIMEZONES, UTC} from "@klncore/data/Time";
 import {BaroFieldset, BaroFieldsetFactory} from "../../controls/selects/BaroFieldset";
 import {Button} from "../../controls/Button";
 import {FourSegmentPage} from "../FourSegmentPage";
 import {AiracPage} from "../AiracPage";
 import {VFROnlyPage} from "../VFROnlyPage";
 import {padInt} from "../../data/NumberFormat";
-import {Inhg} from "../../data/Units";
+import {Inhg} from "@klncore/data/Units";
 import {ObswarningPage} from "../ObsWarningPage";
 import {isBaroTransmitted} from "../../settings/KLN90BPlaneSettings";
 

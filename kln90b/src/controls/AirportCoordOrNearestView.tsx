@@ -19,7 +19,7 @@ import {DistanceDisplay} from "./displays/DistanceDisplay";
 import {NearestWpt} from "../data/navdata/NearestList";
 import {isNearestWpt, unpackFacility} from "../pages/right/WaypointPage";
 import {isUserWaypoint} from "../data/navdata/IcaoBuilder";
-import {Latitude} from "../data/Units";
+import {Latitude} from "@klncore/data/Units";
 import {TextDisplay} from "./displays/TextDisplay";
 import {NearestUtils} from "../data/navdata/NearestUtils";
 import {padInt} from "../data/NumberFormat";

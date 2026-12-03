@@ -2,7 +2,7 @@ import {FSComponent, NodeReference, VNode} from '@microsoft/msfs-sdk';
 import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
-import {Degrees, Knots} from "../../data/Units";
+import {Degrees, Knots} from "@klncore/data/Units";
 import {SpeedFieldset} from "../../controls/selects/SpeedFieldset";
 import {SpeedDisplay} from "../../controls/displays/SpeedDisplay";
 import {BearingFieldset} from "../../controls/selects/BearingFieldset";

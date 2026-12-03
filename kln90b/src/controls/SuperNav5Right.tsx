@@ -4,7 +4,7 @@ import {FSComponent, NodeReference, UserSetting, VNode} from "@microsoft/msfs-sd
 import {effectiveMapOrientation, Nav5Orientation, SuperNav5VOR} from "../settings/KLN90BUserSettings";
 import {KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {BearingDisplay} from "./displays/BearingDisplay";
-import {Degrees} from "../data/Units";
+import {Degrees} from "@klncore/data/Units";
 import {CursorController} from "../pages/CursorController";
 
 type SuperNav5RightTypes = {

@@ -7,7 +7,7 @@ import {AIRDATA, APR_ARM_SWITCH, NO_ALTIMETER, panelXml, VFR_ONLY} from '../../h
 import {activeIdent, messages} from '../../harness/readers';
 import {Screen} from '../../harness/render/screen';
 import {NavMode} from '../../../src/data/VolatileMemory';
-import {DEFAULT_START} from '../../harness/sim/clock';
+import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {holdInhibits, inhibitAllBut, liftInhibits} from '../../harness/gps';
 import {GpsGeometry} from '../../../src/GpsSolution';
 

@@ -1,11 +1,11 @@
 import {describe, expect, it, vi} from 'vitest';
 import {GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {bootToSelfTest, bootUnit, HeadlessUnit, settle, untilCalcTick} from '../../../harness/boot';
-import {DEFAULT_START} from '../../../harness/sim/clock';
+import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {Screen} from '../../../harness/render/screen';
 import {secondsToFix} from '../../../harness/gps';
 import {SearchMode} from '../../../../src/GpsSearch';
-import {TimeStamp} from '../../../../src/data/Time';
+import {TimeStamp} from '@klncore/data/Time';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;

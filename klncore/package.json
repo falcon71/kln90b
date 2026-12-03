@@ -1,0 +1,15 @@
+{
+  "name": "klncore",
+  "//": "Never released on its own: the units compile its sources into their bundles.",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Logic shared by the KLN 90B and the KLN 89B",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage"
+  },
+  "author": "falcon71",
+  "license": "LGPL-3.0-or-later"
+}

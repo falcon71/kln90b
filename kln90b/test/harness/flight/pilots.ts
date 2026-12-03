@@ -1,5 +1,5 @@
 import {LVAR_ROLL_COMMAND} from '../../../src/LVars';
-import {FakeSim} from '../sim/FakeSim';
+import {FakeSim} from '@klncore/testing/sim/FakeSim';
 import {Aircraft, AircraftOptions} from './Aircraft';
 import {courseDeg, distanceNm, LatLon} from './geo';
 

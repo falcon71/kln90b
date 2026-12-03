@@ -28,7 +28,7 @@ import {
     VorFacility,
 } from "@microsoft/msfs-sdk";
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType, ProcedureInformation} from "../flightplan/Flightplan";
-import {Degrees, NauticalMiles} from "../Units";
+import {Degrees, NauticalMiles} from "@klncore/data/Units";
 import {roundBearing} from "../Coordinates";
 import {KLNMagvar} from "./KLNMagvar";
 import {padInt} from "../NumberFormat";

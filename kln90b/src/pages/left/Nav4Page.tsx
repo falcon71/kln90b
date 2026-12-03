@@ -4,7 +4,7 @@ import {PageProps, PageSide, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {AltitudeFieldset} from "../../controls/selects/AltitudeFieldset";
-import {Degrees, Feet, NauticalMiles} from "../../data/Units";
+import {Degrees, Feet, NauticalMiles} from "@klncore/data/Units";
 import {WaypointEditor} from "../../controls/editors/WaypointEditor";
 import {Nav4AngleFieldset, VnavDistanceFieldset} from "../../controls/selects/VnavFieldsets";
 import {VnavState} from "../../services/Vnav";

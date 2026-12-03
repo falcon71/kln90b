@@ -1,5 +1,5 @@
 import {GeoPoint, UnitType} from '@microsoft/msfs-sdk';
-import {FakeSim} from '../sim/FakeSim';
+import {FakeSim} from '@klncore/testing/sim/FakeSim';
 import {norm360} from './geo';
 
 const G = 9.80665;

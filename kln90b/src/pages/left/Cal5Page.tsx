@@ -2,7 +2,7 @@ import {FSComponent, UnitType, VNode} from '@microsoft/msfs-sdk';
 import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
-import {Celsius, Knots, Mph} from "../../data/Units";
+import {Celsius, Knots, Mph} from "@klncore/data/Units";
 import {SpeedFieldset} from "../../controls/selects/SpeedFieldset";
 import {TempFieldset} from "../../controls/selects/TempFieldset";
 

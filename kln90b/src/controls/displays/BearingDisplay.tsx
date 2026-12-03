@@ -1,7 +1,7 @@
 import {FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {NO_CHILDREN, UiElement} from "../../pages/Page";
 import {TickController} from "../../TickController";
-import {Degrees} from "../../data/Units";
+import {Degrees} from "@klncore/data/Units";
 import {padInt} from "../../data/NumberFormat";
 import {roundBearing} from "../../data/Coordinates";
 

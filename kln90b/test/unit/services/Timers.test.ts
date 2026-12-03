@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
 import {Timers} from '../../../src/services/Timers';
 import {FLT_TIMER_GS30, FLT_TIMER_POWER, KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
-import {TimeStamp} from '../../../src/data/Time';
+import {TimeStamp} from '@klncore/data/Time';
 import {DtPageState} from '../../../src/data/VolatileMemory';
 import {simEnv} from '../../harness/sim/install';
 

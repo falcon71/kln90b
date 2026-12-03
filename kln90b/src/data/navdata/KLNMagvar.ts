@@ -1,5 +1,5 @@
 import {Facility, FacilityType, FacilityUtils, LatLonInterface, MagVar, VorFacility} from "@microsoft/msfs-sdk";
-import {Degrees} from "../Units";
+import {Degrees} from "@klncore/data/Units";
 import {CalcTickable} from "../../TickController";
 import {Sensors} from "../../Sensors";
 import {NavMode, NavPageState} from "../VolatileMemory";

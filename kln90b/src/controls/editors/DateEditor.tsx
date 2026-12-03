@@ -1,7 +1,7 @@
 import {Editor, Rawvalue} from "./Editor";
 import {EventBus, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {MonthEditorField, NumberEditorField} from "./EditorField";
-import {shortYearToLongYear, TimeStamp} from "../../data/Time";
+import {shortYearToLongYear, TimeStamp} from "@klncore/data/Time";
 import {TickController} from "../../TickController";
 
 export class DateEditor extends Editor<TimeStamp> {

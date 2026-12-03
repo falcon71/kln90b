@@ -3,7 +3,7 @@
 // autopilot/lnav/LNavComputer.ts of the MSFS avionics framework: Copyright (c) Microsoft Corporation, MIT License, with
 // the addendum that it is licensed only for usage in Microsoft Flight Simulator.
 import {FlightPathUtils, GeoCircle, LatLonInterface, MathUtils, NavMath, UnitType} from "@microsoft/msfs-sdk";
-import {Degrees, Knots, Seconds} from "../data/Units";
+import {Degrees, Knots, Seconds} from "@klncore/data/Units";
 import {HOURS_TO_SECONDS, MAX_BANK_ANGLE} from "./KLNNavmath";
 import {dtkAtClosest} from "../data/navdata/SequencingGeometry";
 

@@ -2,7 +2,7 @@ import {FSComponent, UnitType, VNode} from '@microsoft/msfs-sdk';
 import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
-import {Knots} from "../../data/Units";
+import {Knots} from "@klncore/data/Units";
 import {SpeedFieldset} from "../../controls/selects/SpeedFieldset";
 import {Cal4AngleFieldset} from "../../controls/selects/VnavFieldsets";
 import {FpmFieldset} from "../../controls/selects/FpmFieldset";

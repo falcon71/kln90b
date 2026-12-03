@@ -6,7 +6,7 @@ import {BASE, FIXED_OUTPUTS, routed, SIM_VARS} from '../../harness/interconnect'
 import {panelXml} from '../../harness/panelXml';
 import {messages} from '../../harness/readers';
 import {Screen} from '../../harness/render/screen';
-import {SimVarWrite} from '../../harness/sim/FakeSim';
+import {SimVarWrite} from '@klncore/testing/sim/FakeSim';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 
 /**

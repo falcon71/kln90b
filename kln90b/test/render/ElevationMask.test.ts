@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {EventBus, GPSSatellite, GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {bootToSelfTest, bootUnit, HeadlessUnit, settle} from '../harness/boot';
 import {Screen} from '../harness/render/screen';
-import {DEFAULT_START} from '../harness/sim/clock';
+import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {GPS} from '../../src/Gps';
 import {MASK_ZENITH_RAD} from '../../src/GpsSignal';
 import {predictRaim} from '../../src/GpsSolution';

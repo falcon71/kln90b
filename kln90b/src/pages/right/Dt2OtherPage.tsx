@@ -8,7 +8,7 @@ import {TimeDisplay} from "../../controls/displays/TimeDisplay";
 import {IcaoFixedLength} from "../../data/navdata/IcaoFixedLength";
 import {Alignment, RoundedDistanceDisplay} from "../../controls/displays/RoundedDistanceDisplay";
 import {SelectField} from "../../controls/selects/SelectField";
-import {TIMEZONES} from "../../data/Time";
+import {TIMEZONES} from "@klncore/data/Time";
 
 
 type Dt2OtherPageTypes = {

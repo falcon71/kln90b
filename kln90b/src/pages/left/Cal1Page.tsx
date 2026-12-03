@@ -6,7 +6,7 @@ import {AltitudeFieldset} from "../../controls/selects/AltitudeFieldset";
 import {BaroFieldset, BaroFieldsetFactory} from "../../controls/selects/BaroFieldset";
 import {TempFieldset} from "../../controls/selects/TempFieldset";
 import {AltitudeDisplay} from "../../controls/displays/AltitudeDisplay";
-import {Celsius, Feet, Inhg} from "../../data/Units";
+import {Celsius, Feet, Inhg} from "@klncore/data/Units";
 import {indicatedAlt2PressureAlt, pressureAlt2DensityAlt} from "../../data/Conversions";
 
 

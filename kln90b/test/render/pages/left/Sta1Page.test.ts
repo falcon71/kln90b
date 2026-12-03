@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {GPSSatellite, GPSSatelliteState, GPSSystemState} from '@microsoft/msfs-sdk';
 import {bootToSelfTest, bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
-import {DEFAULT_START} from '../../../harness/sim/clock';
+import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {inhibitAllBut} from '../../../harness/gps';
 import {APR_ARM_SWITCH, NO_ALTIMETER, panelXml} from '../../../harness/panelXml';
 import {approachWorld} from '../../../harness/fixtures';

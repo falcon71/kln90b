@@ -1,4 +1,4 @@
-import {Celsius, Feet, Inhg, Kelvin, Knots} from "./Units";
+import {Celsius, Feet, Inhg, Kelvin, Knots} from "@klncore/data/Units";
 import {UnitType} from "@microsoft/msfs-sdk";
 
 /**

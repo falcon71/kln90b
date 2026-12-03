@@ -1,7 +1,7 @@
 import {Editor, Rawvalue} from "./Editor";
 import {EventBus, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {LatitudeTensEditorField, NorthSouthEditorField, NumberEditorField} from "./EditorField";
-import {Latitude} from "../../data/Units";
+import {Latitude} from "@klncore/data/Units";
 import {padFixed, padInt} from "../../data/NumberFormat";
 import {splitDegreesMinutes} from "../../data/Coordinates";
 import {TickController} from "../../TickController";

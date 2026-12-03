@@ -1,14 +1,14 @@
 import {describe, expect, it, vi} from 'vitest';
 import {GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {bootToSelfTest, bootUnit, HeadlessUnit, settle} from '../../harness/boot';
-import {DEFAULT_START} from '../../harness/sim/clock';
+import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {messages} from '../../harness/readers';
 import {storedSetting} from '../../harness/storage';
 import {Screen} from '../../harness/render/screen';
 import {inhibitAllBut} from '../../harness/gps';
 import {SearchMode} from '../../../src/GpsSearch';
 import {WIPED_CLOCK_MS} from '../../../src/Gps';
-import {TimeStamp} from '../../../src/data/Time';
+import {TimeStamp} from '@klncore/data/Time';
 
 // #471: rcvrInit (0400) and rcvrEeprom (0800), design docs/superpowers/specs/2026-11-08-receiver-hardware-errors-design.md.
 // IM C-4: with 0400 the receiver gets no initialization data from the host over the RS-232 link, for the whole power-on:

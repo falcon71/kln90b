@@ -3,7 +3,7 @@ import {Sensors} from "../../Sensors";
 import {FROM, TO, VolatileMemory} from "../VolatileMemory";
 import {FlightPathUtils, GeoCircle, GeoPoint, NavMath, UnitType, UserSetting} from "@microsoft/msfs-sdk";
 import {KLN90BUserSettings} from "../../settings/KLN90BUserSettings";
-import {Degrees, Knots, NauticalMiles, Seconds} from "../Units";
+import {Degrees, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
 import {halForMode, ModeController} from "../../services/ModeController";
 import {Raim, raimStatus} from "../../GpsSolution";
 import {KLNFixType, KLNFlightplanLeg} from "../flightplan/Flightplan";
