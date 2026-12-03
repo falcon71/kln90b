@@ -20,7 +20,9 @@ tag.
 1. **List.** `git log --reverse --no-merges --format='%h %s' <base>..HEAD`. Group the commits by the issue number in
    their subject (`fixes #NN`, `references #NN`, `(#NN)`). A commit without a number is its own group.
 2. **Keep what ships.** A group stays only if one of its commits changes the behavior of the package the user installs
-   (`kln90b/`, `resources/`). Where the subject does not say, look at `git show --stat <hash>`. Out go: designs,
+   (`kln90b/src/`, `kln90b/resources/` and the parts of `klncore/src/` the KLN 90B uses; before the monorepo of
+   2026-12-03 these were `kln90b/` and `resources/` in the repository root). The KLN 89B (`kln89/`) is a different
+   package with its own changelog. Where the subject does not say, look at `git show --stat <hash>`. Out go: designs,
    plans, specs, records, docs and the README, tests and pins, CI and build, the version bump, and code moves that
    change no behavior. A pin (`references #NN pin …`) without a `fixes #NN` in the range is an open bug, not a change.
 3. **Check every bug fix against the base.** The entry stays only if the bug can happen in the base revision. Evidence

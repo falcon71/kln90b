@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.base.json",
+  "include": [
+    "src/**/*",
+    "test/**/*",
+    "../node_modules/@microsoft/msfs-types/js/**/*.d.ts",
+    "../node_modules/@microsoft/msfs-types/pages/**/*.d.ts",
+    "../node_modules/@microsoft/msfs-types/coherent/**/*.d.ts"
+  ]
+}

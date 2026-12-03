@@ -1,21 +1,24 @@
 {
-  "name": "kln90b",
-  "//": "6 chars maximum for the version!",
-  "version": "2.3B3",
-  "description": "",
+  "name": "kln-monorepo",
+  "//": "The root is never built or released and has no version. Each unit's version is in its own package.json.",
+  "private": true,
+  "description": "Bendix/King KLN 90B and KLN 89B for Microsoft Flight Simulator",
   "engines": {
     "node": ">=22.18"
   },
-  "main": "index.ts",
+  "workspaces": [
+    "klncore",
+    "kln90b",
+    "kln89"
+  ],
   "scripts": {
-    "build": "npx rollup -c",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "coverage": "vitest run --coverage"
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "coverage": "npm run coverage --workspaces --if-present"
   },
-  "keywords": [],
   "author": "falcon71",
-  "license": "GPL-3.0-or-later",
+  "license": "LGPL-3.0-or-later",
   "devDependencies": {
     "@napi-rs/canvas": "^1.1.0",
     "@rollup/plugin-node-resolve": "^16.0.3",

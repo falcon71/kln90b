@@ -1,52 +1,40 @@
-# KLN 90B
+# KLN 90B and KLN 89B
 
-This is a simulation of the Bendix/King KLN 90B GPS for the Microsoft Flight Simulator.
+Simulations of the Bendix/King KLN 90B and KLN 89B GPS units for Microsoft Flight Simulator 2024.
 
-## Pilots
+**Pilots:** downloads and documentation for the KLN 90B are on the [home page](https://falcon71.github.io/kln90b/).
+The KLN 89B is in early development and not released.
 
-Please see the [home page](https://falcon71.github.io/kln90b/) for downloads and documentation.
+## Projects
 
-You can join our Discord community here:
+| Project | What it is |
+|---|---|
+| [kln90b](kln90b/README.md) | The KLN 90B. Released; aircraft developers find their information here. |
+| [kln89](kln89/README.md) | The KLN 89B (ORS 02). In development. |
+| [klncore](klncore/README.md) | Code that both units share. |
 
-[![Discord](https://discordapp.com/api/guilds/1203664270282334248/widget.png?style=banner2)](https://discord.gg/ZdQ6htedtT)
+## Building
 
-## Aircraft developers
+You need Node 22.18 or newer.
 
-Include the following entry in your panel.cfg:
-
+```bash
+npm install          # once
+npm run build        # both units → build/falcon71-kln90b and build/falcon71-kln89
+npm test             # all tests
+npm run typecheck    # the TypeScript check
 ```
-[VcockpitXX]
-size_mm = 860,388
-pixel_size = 860,388
-texture=$KLN90B_Screen
-htmlgauge00=NavSystems/GPS/KLN90B/KLN90B.html, 0, 0, 860,388
-```
 
-It is also advisable to use a [panel.xml](https://github.com/falcon71/kln90b/wiki/panel.xml-customization) for
-configuration.
+Add `-w kln90b`, `-w kln89` or `-w klncore` to run a command for one project only, or run it inside the project's
+folder.
 
-Aircraft should only interact with the KLN 90B via H Events. The events are listed
-in [HEvents.ts](https://github.com/falcon71/kln90b/blob/main/kln90b/HEvents.ts). A
-few [LVars](https://github.com/falcon71/kln90b/blob/main/kln90b/LVars.ts) are available for animations.
+To build straight into the sim, set the environment variable `communityDir` to your Community folder and build
+**one unit** (`npm run build -w kln90b`). Install only one of the two units at a time for now: the KLN 89B still
+uses the file names of the KLN 90B, so building both into the Community folder makes them overwrite each other in
+the sim.
 
-The [Wiki](https://github.com/falcon71/kln90b/wiki)  contains further useful information, such
-as [Hot Swapping/Package detection
-](https://github.com/falcon71/kln90b/wiki/Hot-Swapping-and-Package-Detection) and [External Annunciators
-](https://github.com/falcon71/kln90b/wiki/External-Annunciators).
+## Contributing
 
-You are free to include the KLN 90B into your aircraft. If you do, write me a message. so I can include it in the list of aircraft that use the KLN 90B. If your aircraft is a payware aircraft, I would be happy to receive a copy.
-
-## Contributors
-
-Feel free to open issues or send pull requests.
-
-The entry class is [KLN90B.tsx](https://github.com/falcon71/kln90b/blob/main/kln90b/KLN90B.tsx). Other interesting
-classes are [MainPage.tsx](https://github.com/falcon71/kln90b/blob/main/kln90b/pages/MainPage.tsx)
-and [PageTreeController.tsx](https://github.com/falcon71/kln90b/blob/main/kln90b/pages/PageTreeController.ts).
-
-Numbers in the comments in the format 1-12 reference a page in
-the [manual](https://www.bendixking.com/content/dam/bendixking/en/documents/document-lists/downloads-and-manuals/006-08773-0000-KLN-90B-Pilots-Guide.pdf)
-that contains further information and reference.
+Feel free to open issues or send pull requests. KLN 89 work happens on the branch `kln89`.
 
 ## License
 
