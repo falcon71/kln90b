@@ -20,6 +20,7 @@
 
 import {eventLogLine, helloLines} from "./HelloWorld";
 import {VERSION} from "./Version";
+import {ELEMENT_NAME, TEMPLATE_ID} from "./BorrowedIdentity";
 
 /**
  * The KLN 89B (ORS 02). For now a hello world that proves the project structure: it shows a few lines of plain text
@@ -29,7 +30,7 @@ import {VERSION} from "./Version";
 class KLN89B extends BaseInstrument {
 
     get templateID(): string {
-        return 'KLN89B';
+        return TEMPLATE_ID;
     }
 
     get isInteractive(): boolean {
@@ -53,4 +54,4 @@ class KLN89B extends BaseInstrument {
     }
 }
 
-registerInstrument('kln-89b', KLN89B);
+registerInstrument(ELEMENT_NAME, KLN89B);

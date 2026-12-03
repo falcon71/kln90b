@@ -45,6 +45,10 @@ structure and proves that it works; it starts no KLN 89 development.
   and inside it the paths and file names of the KLN 90B package (`…/NavSystems/GPS/KLN90B/KLN90B.html`, `.js`,
   `.css`), so that an aircraft's `panel.cfg` loads it. It listens to the KLN 90B H event names. Only one of the two
   packages can be in the Community folder at a time.
+- **Correction after the sim test of 2026-12-03:** the custom element and the template id are borrowed too
+  (`kln-90b`, `KLN90B`), and the package ships an empty `Assets/gps_ephemeris.json` and `KLN90B.css`. Aircraft bring a
+  bridge page that detects the package by the ephemeris file, holds the template itself and expects the bundle to
+  register `kln-90b`. The Black Square Turbine Duke reported "package not found" without this.
 - **Own identity where the aircraft does not see it.** Whatever the aircraft does not reference is named for the
   KLN 89 from the start: the custom element (`kln-89b`), the template id, class names, and later every storage key.
   The KLN 89 never reads or writes a storage key of the KLN 90B.
