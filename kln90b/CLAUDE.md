@@ -2,7 +2,7 @@
 
 Read the root [CLAUDE.md](../CLAUDE.md) first: the monorepo rules, the commands, what goes into the shared core, the
 commit conventions, how bugs are reported and the copyright rule. This file holds what is specific to the KLN 90B.
-All paths in it are relative to this project folder, `kln90b/`.
+All paths in it are relative to this project folder, `kln90b/`. A source file named without a folder (`Gps.ts`) is in `src/`.
 
 ## What this is
 
@@ -53,7 +53,7 @@ change what they mean; add new ones instead:
   are private.
 - **LVars** in `src/LVars.ts`. Some are read-only outputs and some are writable runtime overrides of panel.xml
   options.
-- **panel.xml `PlaneHTMLConfig` keys**, parsed in `settings/KLN90BPlaneSettings.ts`. `cfg/panel.xml` is the documented
+- **panel.xml `PlaneHTMLConfig` keys**, parsed in `src/settings/KLN90BPlaneSettings.ts`. `cfg/panel.xml` is the documented
   sample.
 - **GPS SimVars** written when `Output.WriteGPSSimVars` is set (`SensorsOut` in `Sensors.ts`). The SDK `FlightPlanner`
   id `"kln90b"`
@@ -74,7 +74,7 @@ change what they mean; add new ones instead:
 - **Boot:** `KLN90B.tsx` (a thin `BaseInstrument`) creates `KLN90BCore`, whose `init()` builds everything;
   `KLN90BPlatform` supplies navdata, the facility repository and the EFB route manager (tests pass fakes). `init()`
   parses panel.xml, builds the sensors, navdata and persistence, then `VolatileMemory` and the services. It then
-  publishes `propsReady` with **`PageProps`** (`pages/Page.tsx`), the single services bag every page and control
+  publishes `propsReady` with **`PageProps`** (`src/pages/Page.tsx`), the single services bag every page and control
   receives. One `EventBus` is shared by everything, except the GPS receiver's private bus that syncs nothing (#463).
   User settings are saved per aircraft model under the key `"<ATC MODEL>.profile_1"`.
 - **Ticks** (`TickController.ts`): the display runs at 4 Hz (blink = every 4th tick), the calculations at 1 Hz through
@@ -97,17 +97,17 @@ change what they mean; add new ones instead:
   in. The unit has its own receiver solution (`GpsSolution.ts`): a fix needs four satellites, or three with the
   altitude input, and RAIM availability follows from the slope method against the alert limit of the flight phase.
   STA 1, STA 2, the messages and the approach gate use it, and STA 5 and the gate predict it through an SDK prediction
-  context. `GpsFailures` (`failures/`, #460) blocks satellites for the receiver failures and puts a bias
+  context. `GpsFailures` (`src/failures/`, #460) blocks satellites for the receiver failures and puts a bias
   on one satellite. Jamming and spoofing come from simulated ground transmitters (`GpsTransmitter.ts`,
-  `failures/Transmitters.ts`, #465) whose levels raise the noise floor, and a spoofer's fake satellites take the unit's
-  channels (`failures/FakeReceiver.ts`) and enter a mixed solution with a residual RAIM test (`failures/RangeErrors.ts`).
+  `src/failures/Transmitters.ts`, #465) whose levels raise the noise floor, and a spoofer's fake satellites take the unit's
+  channels (`src/failures/FakeReceiver.ts`) and enter a mixed solution with a residual RAIM test (`src/failures/RangeErrors.ts`).
   Each satellite has its own SNR (`GpsSignal.ts`, #467: antenna tilt, block, fade, jitter, minus the transmitters' noise
   rise), and one lock rule loses and reacquires satellites for every cause. The wrapper reaches into private SDK
   internals, so recheck it after SDK upgrades.
 - **Failures** (`src/failures/`, #458): a stateless service over saved settings, an MTBF trigger and a detector in
   the calculation ticks, and failing `Interconnect` ports. Read `docs/failures.md` before touching them.
 - **Navigation** uses the project's own model, deliberately *not* the SDK flight plan or LNAV.
-    - `data/flightplan/`: 26 flight plans (FPL 0 is active) of at most 30 en-route legs (FPL 0 up to 45 with
+    - `src/data/flightplan/`: 26 flight plans (FPL 0 is active) of at most 30 en-route legs (FPL 0 up to 45 with
       procedures), and `ActiveWaypoint` with its turn stack.
     - `NavCalculator.ts` (1 Hz): DTK/XTK, sequencing and turn anticipation, sim outputs.
     - `ModeController.ts`: ENR/ARM/APR and LEG/OBS modes. OBS is a direct-to from a synthetic waypoint 1000 NM away.
@@ -127,7 +127,7 @@ change what they mean; add new ones instead:
     - A tree slot is identified by `instanceof`, so every slot needs a distinct class (hence `Fpl0Page`…`Fpl25Page`).
 - **Rendering:** DOM text in `<pre>` using the custom font `kln90b.ttf`, on a **23×7 character grid** (each half page
   is 11×6, and row 7 is the status line). Each character cell is 9×13 px scaled ×4, which gives the 860×388 screen.
-    - Keep `data/Constants.ts` in sync with the variables in `KLN90B.scss`.
+    - Keep `src/data/Constants.ts` in sync with the variables in `KLN90B.scss`.
     - Special symbols are mapped onto spare Latin-1/Greek/Cyrillic code points.
     - `Canvas.tsx` draws the NAV 5/Super NAV 5/APT 3 maps with hand-drawn pixel lines.
 - **Input:** H event → `KLN90B.onInteractionEvent` → `PageManager` → `MainPage`.
@@ -145,14 +145,14 @@ change what they mean; add new ones instead:
   Dated KLN 89 trainer checks are recorded in [docs/kln89-trainer-record.md](../docs/kln89-trainer-record.md) of the repository root; a new check
   adds a block there. Test flights in the sim, how to prepare one, and the aircraft and autopilot behavior they measured
   are recorded in [docs/sim-flight-record.md](docs/sim-flight-record.md) the same way.
-- Display text is uppercase, with only `A-Z 0-9 space -` from the database (`data/Text.ts`). Lowercase letters are small
+- Display text is uppercase, with only `A-Z 0-9 space -` from the database (`src/data/Text.ts`). Lowercase letters are small
   glyphs in the font (`nm`, `ft`, `ent`, `enr-leg`), so use them only where the real unit shows small text.
     - Page `name`s are exactly 5 characters.
-    - Fixed-width output uses `padInt`/`padFixed`/`withSign` from `data/NumberFormat.ts` plus `padStart`/`padEnd`.
+    - Fixed-width output uses `padInt`/`padFixed`/`withSign` from `src/data/NumberFormat.ts` plus `padStart`/`padEnd`.
     - A null display value renders as dashes.
 - Angles are stored **true** unless the name says `Mag`. Convert with `props.magvar`.
 - Transient errors go to the status line: publish `statusLineMessage` with a `StatusLineMessage` from the union in
-  `controls/StatusLine.tsx`. MSG-page entries use `messageHandler.addMessage(new OneTimeMessage([...]))`, or a
-  condition-driven message in `data/PersistentMessages.ts`.
+  `src/controls/StatusLine.tsx`. MSG-page entries use `messageHandler.addMessage(new OneTimeMessage([...]))`, or a
+  condition-driven message in `src/data/PersistentMessages.ts`.
 - Exceptions in ticks or input are caught and shown on the on-screen `ErrorPage`. Async ticks are not caught.
 

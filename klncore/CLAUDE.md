@@ -9,7 +9,7 @@ The logic that the KLN 90B and the KLN 89B both use. It is not a package of its 
 sources into its bundle. It grows on demand, when the KLN 89 needs something the KLN 90B already has.
 
 - `src/` is what the units import as `@klncore/…`. It ships in both units.
-- `testing/` is test support for all three projects, imported as `@klncore/testing/…`: the fakes of the sim globals
+- `testing/` is test support for all projects, imported as `@klncore/testing/…`: the fakes of the sim globals
   (`testing/sim/`), without which the SDK does not even load in Node. It never ships: the rollup alias does not
   resolve it.
 - `tools/` is build tooling both units use: the rollup alias plugin and the generator of a package's `layout.json`.

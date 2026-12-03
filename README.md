@@ -25,9 +25,12 @@ npm run typecheck    # the TypeScript check
 ```
 
 Add `-w kln90b`, `-w kln89` or `-w klncore` to run a command for one project only, or run it inside the project's
-folder. Set the environment variable `communityDir` to your sim's Community folder to build straight into it.
+folder.
 
-Install only one of the two units at a time for now: the KLN 89B still uses the file names of the KLN 90B.
+To build straight into the sim, set the environment variable `communityDir` to your Community folder and build
+**one unit** (`npm run build -w kln90b`). Install only one of the two units at a time for now: the KLN 89B still
+uses the file names of the KLN 90B, so building both into the Community folder makes them overwrite each other in
+the sim.
 
 ## Contributing
 

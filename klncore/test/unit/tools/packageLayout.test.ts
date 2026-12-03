@@ -26,9 +26,9 @@ describe('fileTimeDigits', () => {
         expect(fileTimeDigits(0)).toBe('116444736000000000');
     });
 
-    it('keeps all 18 digits, more than a JavaScript number holds', () => {
+    it('has all 18 digits, down to the millisecond', () => {
         expect(fileTimeDigits(1700000000000)).toBe('133444736000000000');
-        // one millisecond is 10000 units of 100 ns: the last digits a double would round away
+        // one millisecond is 10000 units of 100 ns
         expect(fileTimeDigits(1700000000001)).toBe('133444736000010000');
     });
 

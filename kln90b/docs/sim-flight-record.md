@@ -8,9 +8,9 @@ autopilot. The KLN 89 trainer checks are in [kln89-trainer-record.md](../../docs
 
 ## How a flight is prepared
 
-- **A temporary setup module**, `kln90b/TestFlightSetup.ts`, called from `KLN90BCore` right after `propsReady`, with every
+- **A temporary setup module**, `src/TestFlightSetup.ts` (paths relative to the project folder `kln90b/`), called from `KLN90BCore` right after `propsReady`, with every
   touched line marked `// TEST FLIGHT`. It is never committed: each flight is a complete `git diff` kept outside the repo,
-  applied with `git apply`, built into the community folder (`buildTargetDir`) and reverted with `git apply -R` at once,
+  applied with `git apply`, built into the community folder (`communityDir`, with `npm run build -w kln90b`) and reverted with `git apply -R` at once,
   so that the tree is clean again before the flight. A headless run in the flight stage checks the build first.
 - **What it does:** it turns on fast acquisition and `L:KLN90B_WriteGpsSimvars`, approves the self-test and acknowledges
   the data base page, forces the acquisition, and at the first fix builds FPL 0 from temporary waypoints laid out from the

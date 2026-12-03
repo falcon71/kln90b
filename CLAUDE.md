@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A monorepo with simulations of two Bendix/King GPS units for **Microsoft Flight Simulator 2024**, written in
 TypeScript on the MSFS Avionics Framework (`@microsoft/msfs-sdk`, FSComponent JSX). Each unit runs as an HTML gauge in
-the Coherent GT browser and ships as its own community package. The repository has three projects:
+the Coherent GT browser and ships as its own community package. The repository has these projects:
 
 | Project | What it is | Rules |
 |---|---|---|
@@ -18,7 +18,7 @@ the Coherent GT browser and ships as its own community package. The repository h
 
 - Goal of both units: **faithful emulation of the real unit, including its quirks and limits.** "Improving" behavior
   beyond the real unit is usually wrong.
-- License is LGPL-3.0. The repository keeps the name `kln90b` until the KLN 89 is at an advanced stage.
+- License is LGPL-3.0-or-later. The repository keeps the name `kln90b` until the KLN 89 is at an advanced stage.
 - The KLN 90B and the KLN 89 are packaged by hand and released as two separate artifacts.
 
 ## Branches
@@ -31,7 +31,7 @@ the Coherent GT browser and ships as its own community package. The repository h
   experiments.
 - **Merging `master` into `kln89`:** git follows the renamed files. A version bump on `master` edits the root
   `package.json`, which has no version on `kln89`, so the merge conflicts on that line. That is wanted: move the new
-  version to `kln90b/package.json` by hand.
+  version to `kln90b/package.json` by hand. If `package-lock.json` conflicts too, regenerate it with `npm install`.
 - **When `kln89` is merged to `main` one day,** the links in the wiki and in `kln90b/README.md` that point to
   `blob/main/kln90b/HEvents.ts` and similar files need the new paths (`kln90b/src/…`).
 
@@ -52,6 +52,9 @@ npm test -w klncore         # one project (klncore | kln90b | kln89); the same w
 - Set the env var `communityDir` to the sim's Community folder to build straight into it
   (`<communityDir>/falcon71-kln90b`, `<communityDir>/falcon71-kln89`). Without it the packages go to `build/` in the
   repository root, which is gitignored.
+- **Build into the Community folder one unit at a time** (`npm run build -w kln89`), never with the root
+  `npm run build`. The KLN 89 still has the file names of the KLN 90B, so with both packages installed the sim loads
+  one unit's files over the other's. Remove the other unit's folder from the Community folder first.
 - The build needs Node 22.18 or newer (23.6+), because the rollup configs import `.mts` files through Node's default
   type stripping.
 - The root `package.json` is never built or released and has no version. It names the workspaces, holds **all**

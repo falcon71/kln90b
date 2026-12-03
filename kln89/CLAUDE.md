@@ -48,8 +48,8 @@ the output path in `rollup.config.mjs` change, and nothing else should have to. 
 - **Everything the aircraft does not refer to is the KLN 89's own from the start:** the custom element (`kln-89b`),
   the template id (`KLN89B`), class names, and every id the unit will register in the sim.
 - **Its own storage.** The KLN 89 never reads or writes a storage key, a setting or a saved flight plan of the
-  KLN 90B. Its keys get their own namespace before the first value is saved. Both units can be installed for the
-  same aircraft model, and a pilot's KLN 90B data must survive that.
+  KLN 90B. Every key the KLN 89 saves starts with `KLN89B.`; the KLN 90B's keys start with the aircraft's ATC model.
+  A pilot can swap one unit for the other in the same aircraft model, and the KLN 90B data must survive that.
 
 ## No public contract yet
 

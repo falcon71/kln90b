@@ -10,9 +10,9 @@ const UNLISTED = ['layout.json', 'manifest.json'];
 const FILE_TIME_EPOCH_MS = 11644473600000;
 
 /**
- * A modification time as a Windows file time (units of 100 ns since 1601), in decimal digits. The value has 18
- * digits, more than a JavaScript number holds, so it is built as text: the milliseconds are exact as a number, and a
- * millisecond is 10000 units.
+ * A modification time as a Windows file time (units of 100 ns since 1601), in decimal digits: the milliseconds since
+ * 1601, and a millisecond is 10000 units. The digits are handled as text from here on, because a parse and stringify
+ * of the layout is not guaranteed to keep 18 digits.
  * @param mtimeMs milliseconds since the Unix epoch, as fs.Stats.mtimeMs gives them
  */
 export function fileTimeDigits(mtimeMs: number): string {

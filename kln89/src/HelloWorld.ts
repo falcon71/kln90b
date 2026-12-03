@@ -15,8 +15,8 @@ function twoDigits(value: number): string {
  * @param version the version of the unit
  */
 export function helloLines(version: string): string[] {
-    // 2026-12-03 (months count from 0), rounded to the minute as an almanac prints it
-    const sunrise = calculateSunrise(TimeStamp.createDate(2026, 11, 3), HELLO_POSITION)!.addSeconds(30);
+    // 2026-12-03 (months count from 0)
+    const sunrise = calculateSunrise(TimeStamp.createDate(2026, 11, 3), HELLO_POSITION)!;
     return [
         'KLN 89B  ORS 02',
         'HELLO WORLD',
