@@ -121,7 +121,8 @@ kln89/
   set: `build/falcon71-kln90b` and `build/falcon71-kln89` in the repository root (gitignored). `buildTargetDir` is
   removed.
 - **CI.** One job as today: `npm ci`, type check, test and build, each for all projects.
-- **`layout.json` is generated** for both units by one build helper in the root `tools/`: after the bundle and the
+- **`layout.json` is generated** for both units by one build helper in `klncore/tools/` (not in a root
+  `tools/`, so that its test has a home in the core): after the bundle and the
   resources are written, it lists every file of the package with its size and date. The hand-kept
   `resources/layout.json` of the KLN 90B is deleted, and with it the rule to edit it by hand and the special step
   that enters the ephemeris size. The generated KLN 90B layout must list the same paths as the hand-kept one; sizes

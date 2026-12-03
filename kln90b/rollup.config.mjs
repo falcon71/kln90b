@@ -6,6 +6,7 @@ import fs from "fs";
 import {checkEphemerisSources, EPHEMERIS_SOURCE_DIR, generateEphemerisJson} from "./tools/ephemeris/ephemeris.mts";
 import {writePackagedEphemeris} from "./tools/ephemeris/layout.mts";
 import {KLNCORE_FILTER_ROOT, klncoreAlias} from "../klncore/tools/rollupKlncore.mjs";
+import {writePackageLayout} from "../klncore/tools/packageLayout.mts";
 
 // communityDir is the sim's Community folder. Without it the package goes to build/ in the repository root.
 const buildTargetDir = `${process.env.communityDir ?? '../build'}/falcon71-kln90b`;
@@ -31,10 +32,10 @@ function warnUnusualEphemeris(warnings) {
 
 /**
  * Copies all resources to the build directory and inserts the version number from the package.json into the manifest.
- * It also generates the ephemeris file from the sources in ephemeris/, enters its byte size into the packaged
- * layout.json and warns about unusual data in it.
+ * It also generates the ephemeris file from the sources in ephemeris/ and warns about unusual data in it. Once rollup
+ * has written the bundle, it writes the layout.json from the files of the package.
  * @param userConfig
- * @returns {{generateBundle(*, *): void}}
+ * @returns {{generateBundle(*, *): void, writeBundle(): void}}
  */
 function copyResourcesAndUpdateManifest(userConfig) {
 	return {
@@ -49,6 +50,9 @@ function copyResourcesAndUpdateManifest(userConfig) {
 
 			writePackagedEphemeris(userConfig.outputPath, generateEphemerisJson(EPHEMERIS_SOURCE_DIR));
 			warnUnusualEphemeris(checkEphemerisSources(EPHEMERIS_SOURCE_DIR));
+		},
+		writeBundle() {
+			writePackageLayout(userConfig.outputPath);
 		}
 	}
 }
