@@ -121,6 +121,15 @@ kln89/
   set: `build/falcon71-kln90b` and `build/falcon71-kln89` in the repository root (gitignored). `buildTargetDir` is
   removed.
 - **CI.** One job as today: `npm ci`, type check, test and build, each for all projects.
+- **`layout.json` is generated** for both units by one build helper in the root `tools/`: after the bundle and the
+  resources are written, it lists every file of the package with its size and date. The hand-kept
+  `resources/layout.json` of the KLN 90B is deleted, and with it the rule to edit it by hand and the special step
+  that enters the ephemeris size. The generated KLN 90B layout must list the same paths as the hand-kept one; sizes
+  and dates may differ. The dates are 18-digit file times, more than a JavaScript number holds, so they are written
+  as text and not through `JSON.stringify`.
+- **Root `package.json`.** It is `private`, has no `version` and is never built or released. It does three things:
+  it names the workspaces, it holds all dependencies (one lockfile, one `node_modules`, one version of each tool for
+  every project), and its scripts run the same script in each project.
 - **Versions and `master`.** The root `package.json` has no `version`; the KLN 90B's is in `kln90b/package.json`. A
   version bump on `master` edits the root file, so merging `master` into `kln89` conflicts on that line. That is
   wanted: the conflict is resolved by hand by moving the new version to `kln90b/package.json`. The root `CLAUDE.md`
@@ -182,8 +191,8 @@ of the source map.
 - **Console.** Every recognized event is logged with its KLN 89 name and its event string. An event that is not
   recognized is logged as ignored, so the maintainer sees in the sim what the aircraft sends.
 - **Package.** `kln89/resources/` holds the HTML file (named `KLN90B.html`, with the KLN 89's template id), a
-  `manifest.json` titled "KLN 89B" and `ContentInfo/falcon71-kln89/`. The build writes `layout.json` from the files
-  it produced, with their sizes; the KLN 89 has no hand-kept layout file.
+  `manifest.json` titled "KLN 89B" and `ContentInfo/falcon71-kln89/`. `layout.json` is generated (see
+  "Tooling").
 - **Tests.** A unit test of the event mapping (the two remapped buttons by literal string, an unmapped KLN 90B event,
   an unknown event) and one of the sunrise line, which proves the alias and the core's sim fakes work from `kln89`.
 - **Version.** Starts at `0.0.1`, injected into `Version.ts` and the manifest like the KLN 90B's.
