@@ -131,6 +131,11 @@ Every time you spot a bug, whether in code you read, in a test or during a revie
   (see [kln90b/test/README.md](kln90b/test/README.md)), so the pin turns red once the bug is fixed.
 - Cite manual pages in issues; never copy manual text into them (see below).
 
+**The KLN 89 is the exception while it is being built.** Until its roadmap is done, a bug of the KLN 89 gets no
+issue: it is fixed on the side when that is cheap, and otherwise entered in the roadmap
+([kln89/CLAUDE.md](kln89/CLAUDE.md), "Bugs while the roadmap is open"). A bug in the KLN 90B, also one in core code
+that the KLN 90B runs, is handled as this section says.
+
 ## Reference material (copyrighted — never commit)
 
 The maintainer has the Pilot's Guides of both units, the Installation Manual, the Component Maintenance Manual and
