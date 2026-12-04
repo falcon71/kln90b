@@ -5,7 +5,7 @@ import {NO_CURSOR_CONTROLLER} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {padFixed} from "../../data/NumberFormat";
 import {TICK_TIME_DISPLAY} from "../../TickController";
-import {ErrorEvent} from "../../controls/ErrorPage";
+import {ErrorEvent} from "../../ErrorEvent";
 
 
 type Oth2PageTypes = {

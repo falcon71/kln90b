@@ -2,7 +2,7 @@ import {EventBus, SimVarValueType} from "@microsoft/msfs-sdk";
 import {LVAR_ARINC429_OUTPUT_TRANSMITTED, LVAR_RS232_OUTPUT_TRANSMITTED} from "../LVars";
 import type {Interconnect} from "../Interconnect";
 import type {FailureChangedEvents, Failures} from "../failures/Failures";
-import type {PowerEvent} from "../PowerSupply";
+import type {PowerEvent} from "../PowerEvent";
 
 export interface TransmittersStartedEvents {
     /** The boot is over: the Self Test page shows, or the main page at an engine-running start */

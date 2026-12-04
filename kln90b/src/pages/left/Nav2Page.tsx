@@ -9,7 +9,7 @@ import {LatitudeDisplay} from "../../controls/displays/LatitudeDisplay";
 import {LongitudeDisplay} from "../../controls/displays/LongitudeDisplay";
 import {SidStar} from "../../data/navdata/SidStar";
 import {TICK_TIME_DISPLAY} from "../../TickController";
-import {ErrorEvent} from "../../controls/ErrorPage";
+import {ErrorEvent} from "../../ErrorEvent";
 import {bearingBetween} from "../../data/navdata/Bearing";
 
 //#204: the 90B guide does not say how often NAV 2 picks its VOR again. The KLN 89 trainer switched to a new nearer VOR

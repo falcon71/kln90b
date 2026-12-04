@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../../harness/boot';
 import {muteConsoleError} from '../../harness/console';
-import {ErrorEvent} from '../../../src/controls/ErrorPage';
+import {ErrorEvent} from '../../../src/ErrorEvent';
 
 function errorWithStack(message: string): Error {
     const e = new Error(message);

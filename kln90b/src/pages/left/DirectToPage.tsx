@@ -9,7 +9,7 @@ import {Nav1Page} from "./Nav1Page";
 import {Fpl0Page} from "./FplPage";
 import {SuperNav5Page} from "./SuperNav5Page";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
-import {reportErrors} from "../../controls/ErrorPage";
+import {reportErrors} from "../../ErrorEvent";
 import {padInt} from "../../data/NumberFormat";
 import {roundBearing} from "../../data/Coordinates";
 import {TextDisplay} from "../../controls/displays/TextDisplay";

@@ -9,7 +9,7 @@ import {ListItem} from "./ListItem";
 import {SixLineHalfPage} from "../pages/FiveSegmentPage";
 import {ActiveWaypoint} from "../data/flightplan/ActiveWaypoint";
 import {StatusLineMessageEvents} from "./StatusLine";
-import {reportErrors} from "./ErrorPage";
+import {reportErrors} from "../ErrorEvent";
 import {TextDisplay} from "./displays/TextDisplay";
 import {TickController} from "../TickController";
 import {FlightplanArrow} from "./displays/FlightplanArrow";

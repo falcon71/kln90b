@@ -1,6 +1,6 @@
 import {EventBus} from '@microsoft/msfs-sdk';
 import {CalcTickable} from "../TickController";
-import {PowerEvent} from "../PowerSupply";
+import {PowerEvent} from "../PowerEvent";
 import {Failures} from "./Failures";
 
 /** A larger step of the sim clock is a jump (a date set ahead, a long pause) and counts nothing, as in SustainedCondition */

@@ -12,7 +12,7 @@ import {SixLineHalfPage} from "../pages/FiveSegmentPage";
 import {FplWptEnterMode} from "./FlightplanList";
 import {KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
 import {SidStar} from "../data/navdata/SidStar";
-import {reportErrors} from "./ErrorPage";
+import {reportErrors} from "../ErrorEvent";
 import {isSidStarFlyOver} from "../services/FlyOverWaypoints";
 import {WaypointTypePage} from "../pages/left/WaypointTypePage";
 

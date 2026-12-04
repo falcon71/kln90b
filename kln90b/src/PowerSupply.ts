@@ -8,6 +8,7 @@ import {PageProps} from "./pages/Page";
 import {PropsReadyEvent} from "./KLN90BCore";
 import {LVAR_POWER} from "./LVars";
 import {HOURS_TO_SECONDS} from "./services/KLNNavmath";
+import {PowerEvent, UserMemoryLostEvent} from "./PowerEvent";
 
 /**
  * How long the unit's battery module carries a loss of the aircraft power, in milliseconds. The maintenance manual
@@ -15,27 +16,6 @@ import {HOURS_TO_SECONDS} from "./services/KLNNavmath";
  * 1.5 s (PDF 79). That value is nominal, so it is taken as it is: no tolerance, no randomness.
  */
 export const RIDE_THROUGH_TIME = 1500;
-
-export interface PowerEventData {
-    isPowered: boolean,
-    timeSincePowerChange: number, //milliseconds
-    /** True only on the power-on that found the battery failed and lost the user memory (#461) */
-    memoryLost?: boolean,
-}
-
-/**
- * #461: published at a power-on with the battery failed, before the power cycle is counted and before the powerEvent,
- * so that every holder of user memory has cleared itself when the power-on handlers run. Not cached: a holder built
- * later reads the wiped storage instead
- */
-export interface UserMemoryLostEvent {
-    userMemoryLost: void;
-}
-
-
-export interface PowerEvent {
-    powerEvent: PowerEventData;
-}
 
 /**
  * Models the unit's power path: the BRT/PUSH ON knob (ON/OFF and the brightness events it carries), the aircraft power

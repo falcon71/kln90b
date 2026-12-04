@@ -1,8 +1,8 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
 import {CalcTickable, DisplayTickable, TickController} from '../../src/TickController';
-import {PowerEvent} from '../../src/PowerSupply';
-import {ErrorEvent} from '../../src/controls/ErrorPage';
+import {PowerEvent} from '../../src/PowerEvent';
+import {ErrorEvent} from '../../src/ErrorEvent';
 
 /** What the tickables of one controller recorded */
 interface Recorder {

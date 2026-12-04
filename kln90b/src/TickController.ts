@@ -1,6 +1,6 @@
 import {EventBus, NodeReference} from "@microsoft/msfs-sdk";
-import {PowerEvent, PowerEventData} from "./PowerSupply";
-import {ErrorEvent} from "./controls/ErrorPage";
+import {PowerEvent, PowerEventData} from "./PowerEvent";
+import {ErrorEvent} from "./ErrorEvent";
 
 export const TICK_TIME_DISPLAY = 250;
 export const TICK_TIME_CALC = 1000;

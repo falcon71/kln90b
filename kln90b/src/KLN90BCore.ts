@@ -31,7 +31,8 @@ import {
 } from '@microsoft/msfs-sdk';
 
 import {KLN90BPlatform} from "./KLN90BPlatform";
-import {PowerSupply, PowerEvent, UserMemoryLostEvent} from "./PowerSupply";
+import {PowerSupply} from "./PowerSupply";
+import {PowerEvent, UserMemoryLostEvent} from "./PowerEvent";
 import {KLN90BSettingSaveManager} from "./settings/KLN90BUserSettingsSaverManager";
 import {PageProps} from "./pages/Page";
 import {PageManager} from "./pages/PageManager";
@@ -101,7 +102,7 @@ import {SidStar} from "./data/navdata/SidStar";
 import {SimVarSync} from "./SimVarSync";
 import {KeyboardEvent, KeyboardEventData} from "./controls/StatusLine";
 import {KeyboardSide} from "./controls/PageContainer";
-import {ErrorEvent} from "./controls/ErrorPage";
+import {ErrorEvent} from "./ErrorEvent";
 import {PanelXmlErrorEvent} from "./controls/PanelXmlErrorPage";
 import {SignalOutputFillterTick} from "./services/SignalOutputFillterTick";
 import {RollSteeringController} from "./services/RollSteeringController";
