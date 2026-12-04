@@ -11,7 +11,7 @@ the Coherent GT browser and ships as its own community package. The repository h
 | Project | What it is | Rules |
 |---|---|---|
 | `kln90b/` | The **KLN 90B**, released and used by many third-party aircraft | [kln90b/CLAUDE.md](kln90b/CLAUDE.md) |
-| `kln89/` | The **KLN 89B with ORS 02**, in development; for now a hello world | [kln89/CLAUDE.md](kln89/CLAUDE.md) |
+| `kln89/` | The **KLN 89B with ORS 02**, in development; for now the frame of its screen over placeholder pages | [kln89/CLAUDE.md](kln89/CLAUDE.md) |
 | `klncore/` | Logic that both units use | [klncore/CLAUDE.md](klncore/CLAUDE.md) |
 
 **Read the project's `CLAUDE.md` before you work in a project.** This file holds only what is true for all of them.
@@ -94,7 +94,9 @@ npm test -w klncore         # one project (klncore | kln90b | kln89); the same w
 - **Manual references are the spec.** Comments like `3-29` are page numbers in the Pilot's Guide of the unit the code
   belongs to; each project's `CLAUDE.md` names its guide. Comments may also cite the install or maintenance manual, a
   YouTube timestamp, or the KLN 89 trainer. Keep these references and add one when you implement or change behavior.
-  In the core, say which guide a page number is from when it is not obvious.
+- **In the core a comment may cite both guides, and names the guide of every page number** (`KLN 90B 3-29`,
+  `KLN 89 3-33`). Where both guides describe a behavior, cite both, so that a difference between the units is easy to
+  look up later. [klncore/CLAUDE.md](klncore/CLAUDE.md) has the rule.
 - Dated KLN 89 trainer checks are recorded in [docs/kln89-trainer-record.md](docs/kln89-trainer-record.md); a new
   check adds a block there. The trainer is evidence for both units: it is the unit itself for the KLN 89, and the
   closest running relative for the KLN 90B.

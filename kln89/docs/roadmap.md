@@ -84,8 +84,8 @@ The chosen order has four deliberate departures from the guide's page order:
 
   The same holds for the wiring: one services bag for every page and control, a page stack with an overlay stack for
   full-screen pages, a page tree the knobs walk, a cursor controller that finds the fields, state that survives a
-  page change in the volatile memory, and DOM changes only in display ticks. Session 1 decides the details and
-  writes them into CLAUDE.md and `docs/architecture.md`.
+  page change in the volatile memory, and DOM changes only in display ticks. Session 1 decided the details and wrote
+  them into CLAUDE.md and `docs/architecture.md`.
 - **Engine code moves to `klncore` when a session needs it,** never before, and by the rules of the root CLAUDE.md:
   a move is a commit of its own that changes no behavior, the tests move with the code, and the KLN 90B's tests pass
   unchanged. A session does its moves first and builds on them. "Starts from" in each block names the KLN 90B files
@@ -105,16 +105,24 @@ The chosen order has four deliberate departures from the guide's page order:
 
   Expect sessions 2, 3 and 8 to carry most of the moves. That is still on demand: nothing moves before a KLN 89
   page needs it.
-- **Session 1 designs the two cuts every later move depends on,** on its own first cases:
+- **The two cuts every later move depends on** (session 1; `klncore/CLAUDE.md` has both patterns):
     - *Settings.* Many engine files read the KLN 90B's user settings and plane settings. The KLN 89 has its own
-      settings with its own keys, so the core must read settings through something each unit supplies.
+      settings with its own keys. The core declares the settings it reads as a type,
+      `klncore/src/settings/CoreUserSettings.ts`, and a core class takes the SDK's `UserSettingManager` of that type;
+      each unit defines the settings in its own class and keeps its own storage. A move adds the settings of its class
+      to the type. The power supply is the first case. The panel.xml reader is in the core as well
+      (`klncore/src/settings/PanelXmlReader.ts`); each unit's parser holds its keys.
     - *Volatile memory.* Many engine files keep state in the KLN 90B's `VolatileMemory`, which also holds the state
-      of its pages. Engine state and page state must come apart, so that the engine's part can be shared.
+      of its pages. The pattern is written down: an engine class declares its state as a type with its rule for a
+      power-on and takes the state object in its constructor, and the unit's memory holds and resets these objects.
+      It is applied by the session that moves the first engine file that keeps such state. The KLN 90B's
+      `VolatileMemory` is untouched until then.
 - **Where the units differ, the difference stays in the units:** a subclass, a strategy passed in, or a copy that is
   changed. The KLN 89's pages and controls are its own from the start: its screen, its cursor, its cyclic fields and
   its scratchpad differ too much to share them.
 - **Engine files that import UI files cannot move as they are.** On 2026-12-04 these were: `PowerSupply.ts` and
-  `TickController.ts` (session 1), `VolatileMemory.ts` (session 1, see above), `KeyboardService.ts` (session 4),
+  `TickController.ts` (cut and moved to the core in session 1), `VolatileMemory.ts` (by the pattern above, when the
+  first engine file that keeps state moves), `KeyboardService.ts` (session 4),
   `PersistentMessages.ts` (sessions 8 and 17), `FlightplanUtils.ts` and `ModeController.ts` (session 8, which the
   navigation calculation imports), `SimVarSync.ts` (session 9), `AudioGenerator.ts` (session 2, which `Sensors.ts`
   imports, or session 14), `VnavAlert.ts` (session 14), `KlnEfbLoader.ts` and `EfbRouteResolver.ts` (session 21).
@@ -122,11 +130,12 @@ The chosen order has four deliberate departures from the guide's page order:
   the text and where it shows it (the KLN 89 has a scratchpad of two short lines, 3-11, appendix C).
 - **Failure hooks.** Engine code that asks the failure system (the receiver, the sensors, the power supply, the
   outputs) moves to the core with its hooks: the unit passes in what can fail, and the KLN 89 passes a source in
-  which nothing fails. No session removes a hook, and none builds failure pages or failure settings. How this looks
-  in code is the call of session 1, which meets the first hook in the power supply; sessions 2 and 3 meet the next
-  in the inputs and the receiver.
+  which nothing fails. No session removes a hook, and none builds failure pages or failure settings. Session 1 set the
+  form on the power supply: the core class takes what can fail as a function or an object the unit passes in
+  (`batteryFailed`), and the KLN 89 passes `() => false`. Sessions 2 and 3 meet the next hooks in the inputs and the
+  receiver.
 - **Aircraft configuration.** The real unit takes from its configuration module (1-2) what it is approved for and
-  which interfaces exist; in the sim that is the aircraft's `panel.xml`. Session 1 builds the parser, session 2 the
+  which interfaces exist; in the sim that is the aircraft's `panel.xml`. Session 1 built the parser, session 2 the
   approval level (VFR, en route and terminal only, or approaches), and every session adds the keys of its own
   function and honors the approval level on its pages.
 - **Units from the first display.** SET 8 switches the barometer, altitudes and distances between unit systems
@@ -165,12 +174,45 @@ The chosen order has four deliberate departures from the guide's page order:
 5. **Build:** the moves to the core first, then the KLN 89's code with its tests.
 6. **Close:** mark the block done in the table below with the date, enter into "Left for later" what was left and
    the bugs that were not fixed, correct this roadmap where the session learned better, bring CLAUDE.md,
-   `docs/architecture.md` and the README up to date, and merge into `kln89` once the maintainer approves. What a
-   later reader must know after this roadmap is retired goes into those documents, not only here.
+   `docs/architecture.md` and the README up to date. What a later reader must know after this roadmap is retired
+   goes into those documents, not only here.
+7. **Squash and merge,** once the maintainer approves: bring the branch down to about a dozen commits as "The
+   commits of a session" says, then merge it into `kln89`.
 
 **No session waits for a check in the sim.** The tests decide whether the unit behaves as designed. The maintainer
 looks at the work in an aircraft from time to time, independently of the sessions; what is found there comes back
 as a bug or as a correction of a design.
+
+### The commits of a session
+
+A session builds in many small commits, one per step and per round of review fixes. That is right while it runs
+and too many for the history, so the branch is rewritten before the merge (the maintainer, 2026-12-04, after session
+1 arrived with 44 commits). What stays and what is squashed:
+
+- **Every cut and every move stays a commit of its own,** in its order, with its message: a commit in `kln90b` that
+  cuts an import, and a commit that moves a file to `klncore`. They are the commits that must be reviewable and
+  revertible alone (the root CLAUDE.md), and git finds a moved file's history by how similar the file is before and
+  after one commit: a move squashed together with the changes around it can fall below that and lose its history.
+- **Everything else is squashed by what it is,** each group one commit: the design and the plan; the core's new
+  tests; the KLN 89's code with its tests, in one commit or in a few when the session built separate things; the
+  documents. A fix from a review goes into the commit of what it fixed. A session ends with about a dozen commits.
+
+How it is done, so that it is safe:
+
+1. Note the tip of the session branch, and run the type check, the tests and the builds on it.
+2. Start a new branch at `kln89`. Commit the design and the plan, cherry-pick the cuts and the moves in their order,
+   then commit each remaining group by taking its paths from the old tip
+   (`git restore --source=<old tip> --staged --worktree -- <paths>`, which also removes what the old tip no longer
+   has).
+3. **The tree of the new tip must be the tree of the old tip:** `git diff <old tip> <new tip>` prints nothing. That
+   is the proof that the rewrite changed the history and not the work. Run the type check, the tests and the builds
+   once more, and check with `git diff -M --name-status kln89..<new tip>` that every moved file still shows as a
+   rename.
+4. Move the session branch to the new tip, merge it into `kln89` with a merge commit, and delete the branch. Nothing
+   was pushed, so nothing else has to follow the rewrite; the old commits stay in the reflog for a while.
+
+Code that a cut or a move needs to stay green is part of that commit, not of a later group: a moved file's import
+lines in the unit, a moved test. A session that plans its commits this way from the start has little to rewrite.
 
 A session that turns out too large is split: the parts keep the number with a letter (`10a`, `10b`), and the table
 gets a row for each.
@@ -196,7 +238,7 @@ design says that it is one.
 
 | # | Session | Status |
 |---|---|---|
-| 1 | The frame | open |
+| 1 | The frame | done, 2026-12-04 |
 | 2 | Turn-on pages | open |
 | 3 | GPS receiver and present position | open |
 | 4 | Data entry, the VOR, NDB and INT pages, keyboard input | open |
@@ -222,6 +264,10 @@ design says that it is one.
 
 ### 1. The frame
 
+**Done 2026-12-04** on the branch `kln89-session1-frame`. The design is
+[docs/superpowers/specs/2026-12-04-session-1-frame-design.md](superpowers/specs/2026-12-04-session-1-frame-design.md),
+and [docs/architecture.md](architecture.md) describes what was built.
+
 **Goal:** a unit that powers on, shows the frame of its screen and lets the knobs walk through empty pages. Nothing
 it shows is real yet, but every later session only adds pages and services to it.
 
@@ -236,9 +282,9 @@ it shows is real yet, but every later session only adds pages and services to it
     - The cursor: the CRSR button, the underlined flashing field, the cursor marker in the page id, the outer knob
       between fields.
     - The field model, with what every later page needs: readonly fields, cyclic fields stepped with CLR, the ENT
-      prompt, the slot of the message prompt, and the scratchpad that replaces the page id for a few seconds.
+      prompt, the slot of the message prompt, and the scratchpad that takes rows 3 and 4 of the status column for 5 s.
     - Page selection: the outer knob through the page types, the inner knob through the pages, the last page of a
-      type remembered; a placeholder page per type.
+      type remembered; a placeholder page per page of a type, each a class of its own.
     - The test harness: boot the unit headless, a reader of the 23 by 4 screen, the front panel for tests.
     - `docs/architecture.md` of this project, and the KLN 89's conventions in CLAUDE.md, among them the rules of
       "What holds in every session" that outlive this roadmap.
@@ -422,7 +468,8 @@ keyboard.
   signals with their output filter; the output to an RMI; the waypoint and message annunciators and the NAV/GPS
   switch with its annunciator; the LVars an aircraft reads and writes, behind constants; the aircraft configuration
   keys that concern outputs; the fixed self-test values; **the hot-swap switch** that takes the unit out without a
-  power-off.
+  power-off; **the aircraft's power**: the supply read from the SimVar that `Input.ElectricitySimVar` names, as the
+  KLN 90B's `SimVarSync` does, into the core's `PowerSupply`. Until then the unit follows only its knob.
 - **Starts from:** `Sensors.ts` (`SensorsOut`), `SimVarSync.ts`, `Interconnect.ts`, `LVars.ts`,
   `SignalOutputFilter.ts`, `SignalOutputFillterTick.ts`, `RollSteeringController.ts`, `RollSteeringLaw.ts`,
   `KLN90BPlaneSettings.ts`, the wiki pages on the CDI/HSI, the autopilot, the annunciators and hot swapping.
@@ -678,7 +725,7 @@ It checks:
 - **The tests themselves:** mutation checks on a sample from every session, the open `it.fails` pins and the open
   issues of the KLN 89.
 - **Tick cost** of the whole unit in its worst tick.
-- **What should be gone:** the hello world, every "temporary" in code and documents, and every borrowed name,
+- **What should be gone:** every placeholder page, every "temporary" in code and documents, and every borrowed name,
   unless the maintainer decided on a first test version with the KLN 90B's identity.
 - **What must outlive the roadmap:** every rule and decision of this document that is still needed is in CLAUDE.md
   or in a document of `docs/`.
@@ -703,7 +750,31 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-*Nothing yet.*
+**Session 2:**
+
+- The first `panel.xml` key brings the tests of which instrument is read: the keys of an instrument named `KLN90B`
+  are not read, and those of the instrument named `KLN89B` are (the comment in
+  `kln89/test/unit/settings/KLN89BPlaneSettings.test.ts`).
+- The first full-screen pages (the start-up pages) are the first users of the full-screen cursor look, in which the
+  underline goes dark with the field. Only test pages have shown it so far.
+
+**Session 8:**
+
+- Replace the message prompt event of session 1 (`MessagePromptEvents` in `src/controls/StatusColumn.tsx`, a state
+  kept in the bus cache) by the status column asking the message handler through a function, as the KLN 90B's status
+  line reads its message handler in the tick and as the column already asks for the page shown. Until then the
+  cached event is a trap: whoever publishes it must publish `off` at a power-off, or the prompt shows again after the
+  next power-on. With the pull no publisher has that duty (the final review of session 1, 2026-12-04).
+- A page pushed over a base page whose cursor is on: the outer knob pops the pushed page, is dispatched again, and
+  then moves the base page's cursor instead of changing the page type (seen in a throwaway test of the final review
+  of session 1). Decide with the Direct-To page, the first page pushed, what the unit does: whether a page may be
+  pushed while the cursor is on, and what the knob does then. The trainer can show it.
+- Check in the trainer the two working assumptions of the status column: the message prompt wins the prompt cells
+  over the ENT prompt, and a scratchpad message of one line stands centered on row 4 with row 3 blank.
+
+**No session: the maintainer's look at the sim.** The cursor, the underline-only font, the reverse font and the
+positions of the frame have been seen in Chromium only. A screenshot of the popped-out panel with the cursor on, a
+scratchpad message and the message prompt settles them (docs/font.md, "Open").
 
 ### Known bugs of the KLN 89
 
@@ -760,3 +831,9 @@ work in that area next, if one will.
   for later" while the roadmap is open; no take-home mode; fast GPS acquisition with a page of fictitious settings
   is in the first release; the identity change is not tied to block 22; no session waits for a check in the sim; the
   review step is not listed, because the session workflow has it; the roadmap is retired after session 23.
+- **2026-12-04,** the close of session 1: block 1 done. Against the plan: the `panel.xml` instrument name is the
+  unit's own, `KLN89B`, not a borrowed one; the aircraft's power went to session 9; the pulled inner knob never pops a
+  pushed page, as on the KLN 90B; the volatile memory cut is a written pattern, applied when the first engine file
+  with such state moves.
+- **2026-12-04,** the maintainer after session 1: a session's branch is squashed before the merge to about a dozen
+  commits, and every cut and move stays a commit of its own ("The commits of a session").

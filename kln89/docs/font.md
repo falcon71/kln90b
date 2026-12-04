@@ -61,14 +61,14 @@ in the tables, because it was not fitted to a lattice.
 
 | File | What it is |
 |---|---|
-| `font/matrix.glyphs` | Every glyph of the display's cells as a picture of `#` and `.`. The only source of the three fonts of the cells |
+| `font/matrix.glyphs` | Every glyph of the display's cells as a picture of `#` and `.`. The only source of the four fonts of the cells |
 | `font/map.glyphs` | The small labels and the symbols of the NAV 4 map. The source of the map font |
 | `tools/font/glyphs.mts` | Reads a glyph table and draws text with it as dots |
 | `tools/font/truetype.mts` | Writes a TrueType file |
 | `tools/font/font.mts` | Makes the font files: an ellipse for every lit dot |
 | `tools/font/sheet.mts` | Draws `docs/font-glyphs.svg`, the picture above |
 | `KLN89B.scss` | The stylesheet: the grid on the panel, the fonts, the glow |
-| `src/Screen.ts` | Builds the display's elements |
+| `src/Screen.ts` | The grid in cells, the page types, the dot column of the page bar and the page id. The components build the display's elements (docs/architecture.md, UI 5) |
 
 The build writes the font files into `Assets/` of the package; none is committed.
 
@@ -77,9 +77,10 @@ The build writes the font files into `Assets/` of the package; none is committed
 | `kln89b.ttf` | `KLN89B` | The glyphs | (the default of a row) |
 | `kln89b-reverse.ttf` | `KLN89BReverse` | Every dot of the cell except the glyph's: reverse video | `inverted` |
 | `kln89b-underline.ttf` | `KLN89BUnderline` | The glyph and the bottom dot row of its cell: the cursor | `underlined` |
+| `kln89b-underline-only.ttf` | `KLN89BUnderlineOnly` | The bottom dot row of the cell and nothing else: the cursor's dark phase | `underline-only` |
 | `kln89b-map.ttf` | `KLN89BMap` | The glyphs of the map, each as wide as its picture | `map` |
 
-The three fonts of the cells have the same characters, so a class changes how a field looks and its text stays the
+The four fonts of the cells have the same characters, so a class changes how a field looks and its text stays the
 same.
 
 ### How a font file is made
@@ -153,14 +154,20 @@ and an airport is its `+`:
 
 ## What the trainer shows of the cursor, reverse video and the deviation indicator
 
-Nothing draws these yet. The readings of 2026-12-04 are in
+The cursor is drawn by the fields (`src/controls/FieldLook.ts`), the message prompt and the scratchpad in reverse
+video by the status column (`src/controls/StatusColumn.tsx`); nothing draws the deviation indicator yet. None of it
+has been seen in the sim yet ("Open"). The readings of 2026-12-04 are in
 [the trainer record](../../docs/kln89-trainer-record.md) and, with every detail, in
 [the report](../../docs/kln89-trainer-data/2026-12-04/report-display-font.md). What the fonts are built for:
 
 - **The cursor** is the bottom dot row of the cell, lit over all seven columns of every cell of the field, so it runs
-  unbroken under the field: the underline font. The field's characters flash and the underline stays lit.
+  unbroken under the field: the underline font. The field's characters flash and the underline stays lit: in the dark
+  phase the field changes to the underline-only font, which has the underline alone, and its text stays the same.
+  On a full-screen page the whole field goes dark in the dark phase, underline included (spec of session 1, section 6);
+  the page class chooses the look and passes it to its fields.
 - **Reverse video** is a fully lit cell with a dark glyph: the reverse font. The trainer uses it for a pending entry,
-  for the character that is being edited, for the message prompt and for a scratchpad message.
+  for the character that is being edited, for the message prompt and for a scratchpad message. The unit uses it so far
+  for the message prompt and the scratchpad; the pending entry and the editors come with sessions 2 and 4.
 - **The course deviation indicator** is drawn on the dot grid, not in cells. The scale has five dots on each side,
   one cell apart; the dots of the left side are one dot column further left in their cell than those of the right
   side, and the center of the scale lies between two dot columns. The triangle is two to ten dots wide on five dot
@@ -205,5 +212,6 @@ of the popped-out panel.
   font of the same size, but they were not compared dot by dot.
 - The trainer's demo data base has no special use airspace, so the arrows of the nearest SUA page other than the up
   arrow, and that page itself, were not seen.
-- Only the font of the cells has been seen in the sim. The hello world uses neither the reverse font, whose glyphs
-  have the most dots, nor the underline font, nor the map font.
+- Only the font of the cells has been seen in the sim (2026-12-04). The cursor with the underline font and the
+  underline-only font, the reverse font of the message prompt and the scratchpad, whose glyphs have the most dots, and
+  the positions of the frame have been seen in Chromium only. The map font is not used yet.

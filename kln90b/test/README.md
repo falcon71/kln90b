@@ -935,7 +935,7 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
   `include` of the root `tsconfig.json` compiles `kln90b/` and `test/` together; it does not keep Node APIs out of the
   code in `kln90b/`, so `tsc` will not catch an accidental Node call there.
 - **Errors thrown on the ENT path reach the error page.** The ENT paths hand their promise to `reportErrors`
-  (`controls/ErrorPage.tsx`), so an error there reaches the `error` topic like any input error (#118). The harness
+  (`@klncore/ErrorEvent`), so an error there reaches the `error` topic like any input error (#118). The harness
   still collects unhandled rejections and fails a test that leaves one untaken (section 3). Deeper drops remain: an
   async `enterCallback` that `Editor.enter` and `WaypointEditor.currentValueConfirmed` do not await (such as
   `RefPage.calcRef`), `onCharChanged`, and the async selections of APT 7 and APT 8. A throw there is still an unhandled

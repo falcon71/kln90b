@@ -64,7 +64,7 @@ topic and rendered by `controls/ErrorPage` as a full-screen error page with a Gi
    unit skips the welcome and self-test pages.
 3. `pageManager.Init(bus, userSettings)` creates the `PageContainer` and shows the `NullPage`. If the parser recorded
    invalid panel.xml values, they are published now as `panelXmlErrors`, because the page that shows them did not
-   exist before. It then constructs `BrightnessManager` and `PowerSupply`.
+   exist before. It then constructs `BrightnessManager` and `PowerSupply` (from the core, `@klncore/PowerSupply`).
    From here on, the WelcomePage can be shown while everything else initialises.
 4. Constructs `AudioGenerator`, then `Sensors` (which builds `GPS` and the `KLNGPSSatComputer`), then the
    `TickController` with the display loop only (the Turn-On page ticks during the boot, #416), then calls
@@ -98,11 +98,16 @@ and contains:
 `ref, bus, userSettings, planeSettings, sensors, pageManager, messageHandler, hardware, memory (VolatileMemory), facilityLoader,
 facilityRepository, nearestLists, nearestUtils, remarksManager, scanLists, msa, vnav, modeController, database, magvar, sidstar,
 pendingCalls`. The failure simulation adds `failures`, `battery`, `failureDetector` and `eepromCalibration` (after `planeSettings`).
-`PowerSupply` and `WelcomePage` start with a reduced `WelcomePageProps` and swap in the full props when `propsReady`
-arrives.
+The power-on callback that `KLN90BCore` passes to `PowerSupply` shows `WelcomePage` with a reduced `WelcomePageProps`
+until `propsReady` arrives; `KLN90BCore` then swaps in the full props for the next power-on.
 
-**Power** (`PowerSupply.ts`):
+**Power** (`PowerSupply` in `klncore/src/PowerSupply.ts`, the event types in `klncore/src/PowerEvent.ts`):
 
+- The class is in the core and knows no unit. `KLN90BCore` passes it the bus, the user settings (as the SDK's
+  `UserSettingManager` of the core's `CoreUserSettingsTypes`, for `powercycles`), the three power H events, the LVar
+  `L:KLN90B_Power`, the failure hook `batteryFailed` and two callbacks, `onPowerOn` and `onPowerOff`, which run before
+  the power event and get its data. The KLN 90B's callbacks show `WelcomePage` and the `NullPage`. Its tests that need
+  no unit are in `klncore/test/unit/PowerSupply.test.ts`; `test/render/PowerSupply.test.ts` boots the whole unit.
 - State is `powerSwitchOn` (the knob, mirrored to `L:KLN90B_Power`) AND `electricityAvailable`. `SimVarSync` sets
   `electricityAvailable` every 100 ms from `Input.ElectricitySimVar`; if that option is empty, power is always
   available.
@@ -115,13 +120,13 @@ arrives.
 - On a power-on edge, `PowerSupply` first asks whether the battery has failed (`batteryFailed`, the `battery` failure,
   #461). If so it publishes the bus event **`userMemoryLost`** (not cached), synchronously, so that every holder of user
   memory has reset itself before anything else of the power-on runs. It then increments the `powercycles` setting, calls
-  `pageManager.setCurrentPage(WelcomePage, props)` and publishes
+  `onPowerOn` (which shows `WelcomePage`) and publishes
   **`powerEvent {isPowered, timeSincePowerChange, memoryLost}`**, where `memoryLost` says that the event preceded it.
   Only a real power-on does this: the ride-through and the hot-swap resume publish neither. The subscribers of
   `userMemoryLost` are `KLN90BCore` (right after the settings load: `wipeStorage` in `settings/UserMemory.ts`, the loss
   counter that `asyncInit` compares across its awaits, and `USER DATA LOST`), `UserWaypointPersistor`, `VolatileMemory`
   (the flight plans, `ActiveWaypoint.forgetAll`), `RemarksManager`, `Timers` and `GPS` (`forgetMemory`).
-- On a power-off edge, it shows the `NullPage` and publishes the same event.
+- On a power-off edge, it calls `onPowerOff` (which shows the `NullPage`) and publishes the same event.
 - `lastPowerChangeTime` starts one hour in the past, so the unit is assumed to have been off for one hour.
 - Subscribers to `powerEvent`:
     - `TickController` starts and stops its loops.
@@ -194,16 +199,17 @@ disabled nothing claims it, since `SensorsOut.reset()` skips its claim on a powe
   mirrored to `L:KLN90B_RightScan`).
   While SCAN is pulled, it remaps right-inner turns to the internal `EVT_R_SCAN_LEFT/RIGHT`.
 - It then calls `hEventPublisher.dispatchHEvent([evt])`, which puts the event on the bus `hEvent` topic. `PowerSupply`
-  listens there for power and brightness events.
+  listens there for the power events and `BrightnessManager` for the brightness events.
 - It also calls `pageManager.onInteractionEvent(evt)`, which handles everything else in pages and controls.
   `EVT_MSG/DCT/ALT/APPR_ARM` are handled in `pages/MainPage.tsx`.
 - PC keyboard input is synthesised as `EVT_KEY + side + ":" + key`, for example `KLN90B_Internal_Key:LEFT:A`, and routed
   by `services/KeyboardService.routeKeyboardEvent`.
 
-## Core 2. Tick loops (`src/TickController.ts`)
+## Core 2. Tick loops (`klncore/src/TickController.ts`)
 
-`TickController(bus, displayTickables, calcTickables, signalTickables)` runs three `window.setInterval` loops. **They
-only run while the unit is powered AND enabled.** `KLN90BCore` builds it with the display loop alone, before the unit is
+`TickController` is in the core, imported as `@klncore/TickController`, and so are its tests
+(`klncore/test/unit/TickController.test.ts`). `TickController(bus, displayTickables, calcTickables, signalTickables)`
+runs three `window.setInterval` loops. **They only run while the unit is powered AND enabled.** `KLN90BCore` builds it with the display loop alone, before the unit is
 powered, and appends the calculation and signal tickables with `addCalculations` once their services exist, so the
 Turn-On page ticks during the boot (#416).
 
@@ -1544,8 +1550,10 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
 
 `settings/KLN90BPlaneSettings.ts`, `KLN90BPlaneSettingsParser.parsePlaneSettings(xmlConfig)`:
 
-- It finds the `<Instrument>` whose `<Name>` is `KLN90B` and reads dotted paths with `getBoolean`, `getChoice` or
-  `getString(tag, "Input.Airdata.IsInterfaced", default)`. A boolean must be exactly `true` or `false`, and a choice key
+- It reads through the core's `PanelXmlReader` (`klncore/src/settings/PanelXmlReader.ts`), which finds the
+  `<Instrument>` whose `<Name>` is `KLN90B`, reads dotted paths with `getBoolean`, `getChoice` or
+  `getString("Input.ElectricitySimVar", default)`, and collects the problem lines. The parser keeps the keys, the heading
+  reader, the strap rules and the LVar writes. A boolean must be exactly `true` or `false`, and a choice key
   (`ObsSource`, `ObsTarget`, `BaroSource`, `Unit`, `Type`, the `*Interface` keys) one of its documented values, both
   after trimming the whitespace around them. `BasePath` and `ElectricitySimVar` are free text. `Input.HeadingInput` (`getHeadingSimVar`)
   is `true`, `false` or a SimVar name (#405): a name starts with a letter, has a space or a colon and does not end in a
@@ -1671,12 +1679,12 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
   failures (#366), CTA/TMA in the SUA filter (TODO), and the third line of the SUA
   messages (the APT 4 reference for Class B/C and the controlling agency, #210: the sim's data has neither).
 - **Event bus topics** are typed by interfaces declared next to their owner. There is no central file:
-    - `PowerEvent.powerEvent` (`PowerSupply.ts`)
+    - `PowerEvent.powerEvent` (`@klncore/PowerEvent`, published by `PowerSupply`)
     - `PropsReadyEvent.propsReady` (`KLN90BCore.ts`)
     - `FlightplanEvents.flightplanChanged` (`Flightplan.ts`)
     - `ActiveWaypointChangedEvents.activeWaypointChanged` (`ActiveWaypoint.ts`)
     - `GPSEvents.timeUpdatedEvent` (`Gps.ts`)
-    - `ErrorEvent.error` (`controls/ErrorPage.tsx`)
+    - `ErrorEvent.error` (`@klncore/ErrorEvent`, with `reportErrors`; shown by `controls/ErrorPage.tsx`)
     - `PanelXmlErrorEvent.panelXmlErrors` (`controls/PanelXmlErrorPage.tsx`)
     - `StatusLineMessageEvents.statusLineMessage` and `KeyboardEvent.keyboardevent` (`controls/StatusLine.tsx`)
     - `RemarksChangedEvent.changed` (`RemarksManager.ts`)
@@ -1715,7 +1723,7 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
 - `PageManager.setCurrentPage(Type, props)` → `PageContainer.setCurrentPage`. This destroys the old Page, runs
   `FSComponent.buildComponent`, then `rerenderCurrentPage()` sets `innerHTML=""` and renders again.
 - Startup sequence. Each step is a full Page:
-    1. `PowerSupply.ts` → `WelcomePage`, or `NullPage` when powered off.
+    1. The power supply's callbacks (`KLN90BCore`) → `WelcomePage`, or `NullPage` when powered off.
     2. `WelcomePage.tick` waits about 15 s and for the `propsReady` bus event. It then goes to
        `FiveSegmentPage{SelfTestLeftPage, SelfTestRightPage}`, or to `FourSegmentPage{TakehomePage}` when
        `planeSettings.takeHomeMode` is set.
@@ -2011,7 +2019,7 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
 
 ### Tick / redraw discipline (important)
 
-- `TickController.ts`: display tick 4 Hz (`TICK_TIME_DISPLAY=250`), calc tick 1 Hz, signals at 16 Hz.
+- `TickController` (`@klncore/TickController`): display tick 4 Hz (`TICK_TIME_DISPLAY=250`), calc tick 1 Hz, signals at 16 Hz.
 - **The rule: DOM changes happen only inside `tick`/`redraw`, never in input handlers.** This emulates the slow CRT.
   Handlers mutate fields such as `textDisplay.text = ...`, `requiresRedraw = true` or `rerenderXxx = true`, and the next
   tick writes the DOM.

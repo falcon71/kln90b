@@ -255,7 +255,7 @@ several tests need it (section 5); a gap that serves one test is listed here ins
     - `TickController.setupLoops` starts new intervals without clearing the old ones. Only the dedup upstream
       (`PowerSupply` publishes a power event on a change only, `SimVarSync` dedups its enable and disable) keeps a second
       power-on event from doubling every loop, the symptom of #24. That early return of `PowerSupply.refreshPowerState`
-      (`PowerSupply.ts:184-186`) is not run by any test.
+      (`klncore/src/PowerSupply.ts:178-180`) is not run by any test.
     - H events sent before `KLN90BCore.init()` are dropped (`7b4465d`), an early power-on included: `KLN90B_Power_On`
       before `init()` leaves a cold-and-dark unit off. The `hEvent` topic is also dropped until
       `hEventPublisher.startPublish()`. Whether an aircraft's early power-on should be kept is open.
@@ -266,6 +266,15 @@ several tests need it (section 5); a gap that serves one test is listed here ins
       manual's numbering; in V3 the figure is printed page 55 (Figure 10). Its pages 186 and 189 were not confirmed.
     - `platform.getRouteManager().then(...)` in `KLN90BCore` has no catch; a rejection is an unhandled rejection
       (`bootFailure.test.ts` takes it), not an error-page error.
+- **Surviving mutations in the power and tick paths** (found by the reviews of the KLN 89B's roadmap session 1,
+  2026-12-04; gaps in the tests, not bugs):
+    - `TICK_TIME_CALC` at 999 ms survives `klncore/test/unit/TickController.test.ts`: its tests advance the clock by
+      exactly 1000 ms, so a calculation interval a little shorter gives the same count. A case that advances by a
+      shorter time, or one that counts the ticks over a longer stretch, would hold the rate.
+    - No test holds that the brightness events are handled while the unit is off: a power gate put on the handler of
+      `BrightnessManager` survives the whole suite. The handler is subscribed in every power state, as `PowerSupply`'s
+      was before the cut to the core; a test would send a brightness event with the unit off and read
+      `L:KLN90B_Brightness`.
 - **Leads** (seen and not confirmed or not filed):
     - Start-up pages: `docs/architecture.md` (UI 0) says the Turn-On page waits about 15 s, the code 17 s (the tests hold 14 to
       19 s), and the code comment "page 84" is the V2 maintenance manual's numbering of the printed page 1011;
