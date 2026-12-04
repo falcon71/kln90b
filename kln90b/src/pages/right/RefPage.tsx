@@ -18,7 +18,7 @@ import {WaypointEditor} from "../../controls/editors/WaypointEditor";
 import {Flightplan} from "../../data/flightplan/Flightplan";
 import {mayAddWaypointBefore} from "../../services/FlightplanUtils";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
-import {reportErrors} from "../../ErrorEvent";
+import {reportErrors} from "@klncore/ErrorEvent";
 import {getUniqueIdent} from "../../data/navdata/UniqueIdentGenerator";
 import {buildIcao, buildIcaoStruct, TEMPORARY_WAYPOINT} from "../../data/navdata/IcaoBuilder";
 

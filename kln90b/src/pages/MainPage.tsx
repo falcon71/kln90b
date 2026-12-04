@@ -23,7 +23,7 @@ import {
 import {FivePageProps, SixLineHalfPage} from "./FiveSegmentPage";
 import {NO_CHILDREN, Page, PageProps, PageSide} from "./Page";
 import {StatusLine} from "../controls/StatusLine";
-import {reportErrors} from "../ErrorEvent";
+import {reportErrors} from "@klncore/ErrorEvent";
 import {EnterResult} from "./CursorController";
 import {MessagePage} from "../controls/MessagePage";
 import {DirectToPage} from "./left/DirectToPage";

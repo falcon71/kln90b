@@ -8,7 +8,7 @@ import {PageProps} from "./pages/Page";
 import {PropsReadyEvent} from "./KLN90BCore";
 import {LVAR_POWER} from "./LVars";
 import {HOURS_TO_SECONDS} from "./services/KLNNavmath";
-import {PowerEvent, UserMemoryLostEvent} from "./PowerEvent";
+import {PowerEvent, UserMemoryLostEvent} from "@klncore/PowerEvent";
 
 /**
  * How long the unit's battery module carries a loss of the aircraft power, in milliseconds. The maintenance manual

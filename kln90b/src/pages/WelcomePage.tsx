@@ -8,7 +8,7 @@ import {FourSegmentPage} from "./FourSegmentPage";
 import {FiveSegmentPage} from "./FiveSegmentPage";
 import {SelfTestLeftPage} from "./left/SelfTestLeftPage";
 import {FreetextEditor} from "../controls/editors/FreetextEditor";
-import {ErrorEvent, reportErrors} from "../ErrorEvent";
+import {ErrorEvent, reportErrors} from "@klncore/ErrorEvent";
 import {SelfTestRightPage} from "./right/SelfTestRightPage";
 import {startTransmitters} from "../services/TransmitterStatus";
 import {

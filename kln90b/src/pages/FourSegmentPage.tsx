@@ -14,7 +14,7 @@ import {
     EVT_R_OUTER_RIGHT,
 } from "../HEvents";
 import {StatusLine} from "../controls/StatusLine";
-import {reportErrors} from "../ErrorEvent";
+import {reportErrors} from "@klncore/ErrorEvent";
 import {CursorController, EnterResult} from "./CursorController";
 import {Page, PageProps, UiElement, UIElementChildren} from "./Page";
 import {KeyboardService} from "../services/KeyboardService";

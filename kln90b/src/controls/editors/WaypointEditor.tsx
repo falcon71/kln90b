@@ -8,7 +8,7 @@ import {DuplicateWaypointPage} from "../../pages/left/DuplicateWaypointPage";
 import {isWapointPage, unpackFacility} from "../../pages/right/WaypointPage";
 import {SixLineHalfPage} from "../../pages/FiveSegmentPage";
 import type {SupPage} from "../../pages/right/SupPage";
-import {reportErrors} from "../../ErrorEvent";
+import {reportErrors} from "@klncore/ErrorEvent";
 import {filterInDatabase, firstInDatabase, isInDatabase} from "../../data/navdata/DatabaseVor";
 
 interface WaypointEditorProps extends PageProps {

@@ -15,7 +15,7 @@ import {Leg, runwayFix, star, withProcedures} from '../../harness/navdata/proced
 import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
 import {pointFrom} from '../../harness/flight/geo';
 import {AltAlertState, CtrState, NavMode, TriPageState, VolatileMemory, WaypointPageState} from '../../../src/data/VolatileMemory';
-import {PowerEvent} from '../../../src/PowerEvent';
+import {PowerEvent} from '@klncore/PowerEvent';
 import {TimeStamp} from '@klncore/data/Time';
 import {CenterWaypoint} from '../../../src/pages/right/Ctr1Page';
 import {FplPage} from '../../../src/pages/left/FplPage';

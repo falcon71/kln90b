@@ -23,7 +23,7 @@ import {padFixed, padInt, withSign} from "../data/NumberFormat";
 import {UserWaypointLoaderV2} from "./UserWaypointLoaderV2";
 import {KLN90BUserSettings} from "./KLN90BUserSettings";
 import {UserWaypointLoaderV1} from "./UserWaypointLoaderV1";
-import {UserMemoryLostEvent} from "../PowerEvent";
+import {UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {USER_WAYPOINT} from "../data/navdata/IcaoBuilder";
 
 export interface UserWaypointLoader {

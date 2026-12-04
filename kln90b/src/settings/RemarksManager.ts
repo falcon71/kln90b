@@ -2,7 +2,7 @@ import {DefaultUserSettingManager, EventBus} from '@microsoft/msfs-sdk';
 import {KLN90BUserSettings} from "./KLN90BUserSettings";
 import { KLN90BUserFlightplansTypes} from "./KLN90BUserFlightplans";
 import {KLN90BUserRemarkSettings, NUM_REMARKS} from "./KLN90BUserRemarkSettings";
-import {UserMemoryLostEvent} from "../PowerEvent";
+import {UserMemoryLostEvent} from "@klncore/PowerEvent";
 
 export interface RemarksChangedEvent {
     changed: string;

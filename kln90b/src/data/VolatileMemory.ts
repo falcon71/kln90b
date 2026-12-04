@@ -28,7 +28,7 @@ import {TimeStamp} from "@klncore/data/Time";
 import {CenterWaypoint} from "../pages/right/Ctr1Page";
 import type {FplPage} from "../pages/left/FplPage";
 import type {AirspaceAlertMessage, InsideAirspaceMessage} from "./MessageHandler";
-import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "../PowerEvent";
+import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {Sensors} from "../Sensors";
 import {SustainedCondition} from "./SustainedCondition";
 import type {FailureDetectionState} from "../failures/FailureDetector";

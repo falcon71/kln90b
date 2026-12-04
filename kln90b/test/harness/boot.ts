@@ -7,7 +7,7 @@ import {PageProps} from '../../src/pages/Page';
 import {MainPage} from '../../src/pages/MainPage';
 import {SixLinePage} from '../../src/pages/FourSegmentPage';
 import {SevenLinePage} from '../../src/pages/OneSegmentPage';
-import {ErrorEvent} from '../../src/ErrorEvent';
+import {ErrorEvent} from '@klncore/ErrorEvent';
 import {simEnv, SimEnvironment} from './sim/install';
 import {DEFAULT_NAVDATA_RANGE, startFakeClock} from '@klncore/testing/sim/clock';
 import {mulberry32, seedRandom} from '@klncore/testing/sim/random';

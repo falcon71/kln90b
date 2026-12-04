@@ -1,6 +1,6 @@
 import {ComponentProps, DisplayComponent, EventBus, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {VERSION} from "../Version";
-import {ErrorEvent} from "../ErrorEvent";
+import {ErrorEvent} from "@klncore/ErrorEvent";
 
 
 export interface ErrorPageProps extends ComponentProps {
