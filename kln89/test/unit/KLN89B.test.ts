@@ -4,6 +4,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import fs from 'fs';
 import '../../src/KLN89B';
 import {ELEMENT_NAME, TEMPLATE_ID} from '../../src/BorrowedIdentity';
+import {BUNDLE_FILE, INSTRUMENT_DIR, STYLESHEET_FILE} from '../../tools/packageFiles.mjs';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -16,7 +17,7 @@ afterEach(() => {
 // - looks for Assets/gps_ephemeris.json of the package and shows "package not found" without it,
 // - then loads KLN90B.js, which has to register the element kln-90b,
 // - holds the template itself, under the id KLN90B,
-// - and links KLN90B.css.
+// - and links KLN90B.css, which is the unit's stylesheet under that name.
 const PACKAGE = 'resources/html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B';
 
 /** A new instrument of the class that KLN89B.tsx registers (the core's fake registerInstrument keeps it) */
@@ -42,11 +43,20 @@ describe('KLN89B instrument', () => {
         expect(JSON.parse(fs.readFileSync(`${PACKAGE}/Assets/gps_ephemeris.json`, 'utf8'))).toEqual({});
     });
 
-    it('ships the stylesheet the bridge page links, with no rule in it', () => {
-        expect(fs.readFileSync(`${PACKAGE}/KLN90B.css`, 'utf8')).not.toContain('{');
+    it('builds into the folder of the KLN 90B, where an aircraft looks for the instrument', () => {
+        expect(`resources/${INSTRUMENT_DIR}`).toBe(PACKAGE);
+    });
+
+    it('builds its stylesheet under the name the bridge page links, and its own template file links it too', () => {
+        expect(STYLESHEET_FILE).toBe('KLN90B.css');
+        const html = fs.readFileSync(`${PACKAGE}/KLN90B.html`, 'utf8');
+        expect(html).toContain('<link href="KLN90B.css" rel="stylesheet"/>');
+        // The build writes the stylesheet. A file of that name in the resources would be copied into the package too
+        expect(fs.existsSync(`${PACKAGE}/KLN90B.css`)).toBe(false);
     });
 
     it('loads its bundle from the path the build writes it to', () => {
+        expect(BUNDLE_FILE).toBe('KLN90B.js');
         const html = fs.readFileSync(`${PACKAGE}/KLN90B.html`, 'utf8');
         expect(html).toContain('import-script="/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B/KLN90B.js"');
     });
@@ -55,16 +65,30 @@ describe('KLN89B instrument', () => {
         expect(instrument().isInteractive).toBe(true);
     });
 
-    it('shows the hello world lines in the instrument container', () => {
+    it('shows the SET 3 screen of the reference photo in the instrument container', () => {
+        vi.spyOn(console, 'log').mockImplementation(() => {});
         document.body.innerHTML = '<div id="InstrumentsContainer"></div>';
         instrument().connectedCallback();
-        const lines = document.getElementById('InstrumentsContainer')!.textContent!.split('\n');
-        expect(lines).toHaveLength(4);
-        expect(lines[0]).toBe('KLN 89B  ORS 02');
-        expect(lines[1]).toBe('HELLO WORLD');
+        const container = document.getElementById('InstrumentsContainer')!;
+        expect(container.children).toHaveLength(1);
+        expect(container.children[0].className).toBe('kln89b');
+        expect([...container.querySelectorAll('pre.row')].map(row => row.textContent)).toEqual([
+            '--.-nm| Update DB on   ',
+            '------| ground only    ',
+            '   Leg|Key   DEADBABE  ',
+            'SET 3 |Update pub DB?  ',
+        ]);
+        // The page bar over SET: dot column 136, at 5 pixels per dot
+        expect([...container.querySelectorAll<HTMLElement>('pre.page-bar')].map(bar => [bar.textContent, bar.style.left]))
+            .toEqual([['', '680px']]);
+    });
+
+    it('prints the hello line to the console once when it starts', () => {
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+        document.body.innerHTML = '<div id="InstrumentsContainer"></div>';
+        instrument().connectedCallback();
         // The build injects the version; the source holds the placeholder
-        expect(lines[2]).toBe('VERSION [VI]{version}[/VI]');
-        expect(lines[3]).toBe('SUNRISE KOJC 2026-12-03 13:20 UTC');
+        expect(log.mock.calls).toEqual([['KLN 89B [VI]{version}[/VI] hello world, sunrise KOJC 2026-12-03 13:20 UTC']]);
     });
 
     it('prints a recognized H event and an ignored one to the console, and nothing else happens', () => {

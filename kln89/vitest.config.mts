@@ -1,10 +1,24 @@
 import {defineConfig} from 'vitest/config';
 import {fileURLToPath} from 'node:url';
 
+const IGNORED_SCSS = '\0kln89-ignored-scss';
+
+/**
+ * KLN89B.tsx imports KLN89B.scss for rollup. The instrument's tests need no styles, so every .scss import resolves to
+ * an empty module. The test of the stylesheet compiles it with sass itself.
+ */
+const ignoreScss = {
+    name: 'kln89-ignore-scss',
+    enforce: 'pre' as const,
+    resolveId: (id: string) => id.endsWith('.scss') ? IGNORED_SCSS : null,
+    load: (id: string) => id === IGNORED_SCSS ? 'export default "";' : null,
+};
+
 /** The shared core, resolved inside this checkout. The same alias as `paths` in tsconfig.base.json. */
 const klncore = (dir: string) => fileURLToPath(new URL(`../klncore/${dir}/`, import.meta.url));
 
 export default defineConfig({
+    plugins: [ignoreScss],
     resolve: {
         alias: [
             {find: /^@klncore\/testing\//, replacement: klncore('testing')},

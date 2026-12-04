@@ -18,14 +18,16 @@
  */
 // noinspection JSUnusedGlobalSymbols
 
-import {eventLogLine, helloLines} from "./HelloWorld";
+import '../KLN89B.scss';
+import {eventLogLine, helloLogLine, SET3_PAGE_BAR_COLUMN, SET3_ROWS} from "./HelloWorld";
+import {buildScreen} from "./Screen";
 import {VERSION} from "./Version";
 import {ELEMENT_NAME, TEMPLATE_ID} from "./BorrowedIdentity";
 
 /**
- * The KLN 89B (ORS 02). For now a hello world that proves the project structure: it shows a few lines of plain text
- * and prints every H event it receives to the console. Numbers like 3-12 will reference a page of the KLN 89/89B
- * Pilot's Guide (006-08786-0000).
+ * The KLN 89B (ORS 02). For now a hello world that proves the project structure and the look of the display: it
+ * shows one static screen in the unit's dot matrix font and prints every H event it receives to the console. Numbers
+ * like 3-12 reference a page of the KLN 89/89B Pilot's Guide (006-08786-0000).
  */
 class KLN89B extends BaseInstrument {
 
@@ -40,12 +42,9 @@ class KLN89B extends BaseInstrument {
     connectedCallback(): void {
         super.connectedCallback();
 
-        //Plain text without a stylesheet: the screen of the real unit is not researched yet
-        const screen = document.createElement('pre');
-        screen.style.cssText = 'margin: 0; padding: 20px; width: 100%; height: 100%; box-sizing: border-box; '
-            + 'background-color: black; color: white; font-family: monospace; font-size: 40px;';
-        screen.textContent = helloLines(VERSION).join('\n');
-        document.getElementById('InstrumentsContainer')!.appendChild(screen);
+        const container = document.getElementById('InstrumentsContainer')!;
+        container.appendChild(buildScreen(document, SET3_ROWS, SET3_PAGE_BAR_COLUMN));
+        console.log(helloLogLine(VERSION));
     }
 
     onInteractionEvent(args: Array<string>): void {
