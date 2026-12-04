@@ -213,7 +213,7 @@ describe('the reference photo of a real unit', () => {
     // 89 pics/kln89b_dbid.jpg in the maintainer's reference library: a KLN 89B with ORS 02 on its SET 3 page. Every lit
     // dot of the photo was located and fitted to a lattice (2026-12-04); the fixture holds the result, 161 dot
     // columns by 39 dot rows, with one glare speck removed. It does not come from the glyph table.
-    const photo = fs.readFileSync('test/fixtures/set3-photo-dots.txt', 'utf8').trimEnd().split('\n');
+    const photo = fs.readFileSync('test/fixtures/set3-photo-dots.txt', 'utf8').trimEnd().split(/\r?\n/);
     const rows = [
         '--.-nm| Update DB on   ',
         '------| ground only    ',
