@@ -1,6 +1,5 @@
 import {calculateSunrise} from "@klncore/data/Sun";
 import {TimeStamp} from "@klncore/data/Time";
-import {eventName} from "./HEvents";
 import type {PageType} from "./Screen";
 
 /** KOJC, Johnson County Executive: the home airport of the KLN 89 Pilot's Guide */
@@ -35,14 +34,4 @@ export function helloLogLine(version: string): string {
     // 2026-12-03 (months count from 0)
     const sunrise = calculateSunrise(TimeStamp.createDate(2026, 11, 3), HELLO_POSITION)!;
     return `KLN 89B ${version} hello world, sunrise KOJC 2026-12-03 ${twoDigits(sunrise.getHours())}:${twoDigits(sunrise.getMinutes())} UTC`;
-}
-
-/**
- * The console line for an incoming H event: a recognized event with the name of its constant in HEvents.ts, any other
- * as ignored, so that the console shows everything the aircraft sends.
- * @param event the event as the sim delivers it
- */
-export function eventLogLine(event: string): string {
-    const name = eventName(event);
-    return name === null ? `KLN 89B H event ignored: ${event}` : `KLN 89B H event: ${name} (${event})`;
 }

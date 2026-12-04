@@ -95,14 +95,9 @@ describe('KLN89B instrument', () => {
         expect(log.mock.calls).toEqual([['KLN 89B [VI]{version}[/VI] hello world, sunrise KOJC 2026-12-03 13:20 UTC']]);
     });
 
-    it('prints a recognized H event and an ignored one to the console, and nothing else happens', () => {
+    it.each(['KLN90B_LeftLargeKnob_Right', 'KLN90B_Brt_Inc'])('logs the H event %s as its string, and nothing else happens', event => {
         const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-        const inst = instrument();
-        inst.onInteractionEvent(['KLN90B_LeftLargeKnob_Right']);
-        inst.onInteractionEvent(['KLN90B_Brt_Inc']);
-        expect(log.mock.calls).toEqual([
-            ['KLN 89B H event: EVT_NRST (KLN90B_LeftLargeKnob_Right)'],
-            ['KLN 89B H event ignored: KLN90B_Brt_Inc'],
-        ]);
+        instrument().onInteractionEvent([event]);
+        expect(log.mock.calls).toEqual([[event]]);
     });
 });

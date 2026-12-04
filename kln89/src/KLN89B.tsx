@@ -19,7 +19,7 @@
 // noinspection JSUnusedGlobalSymbols
 
 import '../KLN89B.scss';
-import {eventLogLine, helloLogLine, SET3_PAGE_TYPE, SET3_ROWS} from "./HelloWorld";
+import {helloLogLine, SET3_PAGE_TYPE, SET3_ROWS} from "./HelloWorld";
 import {buildScreen, pageBarColumn} from "./Screen";
 import {VERSION} from "./Version";
 import {ELEMENT_NAME, TEMPLATE_ID} from "./BorrowedIdentity";
@@ -49,7 +49,7 @@ class KLN89B extends BaseInstrument {
 
     onInteractionEvent(args: Array<string>): void {
         super.onInteractionEvent(args);
-        console.log(eventLogLine(args[0]));
+        console.log(args[0]);
     }
 }
 

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {eventLogLine, helloLogLine, SET3_PAGE_TYPE, SET3_ROWS} from '../../src/HelloWorld';
+import {helloLogLine, SET3_PAGE_TYPE, SET3_ROWS} from '../../src/HelloWorld';
 
 describe('the hello world screen', () => {
     it('is the SET 3 page of the reference photo, cell for cell', () => {
@@ -28,17 +28,5 @@ describe('helloLogLine', () => {
 
     it('names the version it is given', () => {
         expect(helloLogLine('1.2B4')).toBe('KLN 89B 1.2B4 hello world, sunrise KOJC 2026-12-03 13:20 UTC');
-    });
-});
-
-describe('eventLogLine', () => {
-    it('names a recognized event by its KLN 89B constant and the string the aircraft sent', () => {
-        expect(eventLogLine('KLN90B_LeftLargeKnob_Left')).toBe('KLN 89B H event: EVT_OBS (KLN90B_LeftLargeKnob_Left)');
-        expect(eventLogLine('KLN90B_ENT_Push')).toBe('KLN 89B H event: EVT_ENT (KLN90B_ENT_Push)');
-    });
-
-    it('reports any other event as ignored', () => {
-        expect(eventLogLine('KLN90B_Brt_Inc')).toBe('KLN 89B H event ignored: KLN90B_Brt_Inc');
-        expect(eventLogLine('')).toBe('KLN 89B H event ignored: ');
     });
 });
