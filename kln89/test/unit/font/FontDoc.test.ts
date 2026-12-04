@@ -50,7 +50,8 @@ describe('docs/font.md', () => {
     });
 
     it('names the ASCII characters the unit has no glyph for', () => {
-        const doc = fs.readFileSync('docs/font.md', 'utf8');
+        // Git may check the file out with other line ends
+        const doc = fs.readFileSync('docs/font.md', 'utf8').replace(/\r\n/g, '\n');
         const sentence = /The unit has no glyph for ([^\n]*\n[^\n]*?)\.\n/.exec(doc)![1];
         const named = [...sentence.matchAll(/`` (`) ``|`([^`])`/g)].map(match => match[1] ?? match[2]);
         const without = [];

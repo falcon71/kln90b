@@ -3,7 +3,7 @@
 import {describe, expect, it} from 'vitest';
 import fs from 'fs';
 import * as sass from 'sass';
-import {buildScreen, COLUMNS, DOT_HEIGHT_PX, DOT_WIDTH_PX, PAGE_BAR, ROWS} from '../../src/Screen';
+import {buildScreen, COLUMNS, DOT_HEIGHT_PX, DOT_WIDTH_PX, PAGE_BAR, PAGE_TYPES, pageBarColumn, ROWS} from '../../src/Screen';
 import {DOT_HEIGHT_PX as FONT_DOT_HEIGHT_PX, DOT_WIDTH_PX as FONT_DOT_WIDTH_PX, fontFiles} from '../../tools/font/font.mjs';
 import {readGlyphs} from '../../tools/font/glyphs.mjs';
 import {ASSETS_DIR} from '../../tools/packageFiles.mjs';
@@ -14,6 +14,24 @@ const ROWS_OF_TEXT = [
     '                       ',
     'abcdefghijklmnopqrstuvw',
 ];
+
+describe('pageBarColumn', () => {
+    it('has the page types in the order of their names on the bezel', () => {
+        expect(PAGE_TYPES).toEqual(['APT', 'VOR', 'NDB', 'INT', 'USR', 'ACT', 'NAV', 'FPL', 'CAL', 'SET', 'OTH']);
+    });
+
+    it('puts the bar of each page type where the KLN 89 trainer has it: 15 dot columns apart, from dot column 1', () => {
+        // Read from the trainer's screen for every page type on 2026-12-04 (docs/kln89-trainer-record.md)
+        expect(PAGE_TYPES.map(pageBarColumn)).toEqual([1, 16, 31, 46, 61, 76, 91, 106, 121, 136, 151]);
+    });
+
+    it('puts the bar of SET where the reference photo of a real unit has it', () => {
+        // The fixture of the photo's dots: seven lit dots from dot column 136 on dot rows 37 and 38
+        const photo = fs.readFileSync('test/fixtures/set3-photo-dots.txt', 'utf8').trimEnd().split(/\r?\n/);
+        expect(photo[37].indexOf('#')).toBe(pageBarColumn('SET'));
+        expect(photo[37].lastIndexOf('#')).toBe(pageBarColumn('SET') + 6);
+    });
+});
 
 describe('buildScreen', () => {
     it('builds the text rows as <pre> elements inside the glow layer of the display', () => {
@@ -75,7 +93,8 @@ function rule(css: string, selector: string): Record<string, string> {
 }
 
 describe('the stylesheet', () => {
-    const source = fs.readFileSync('KLN89B.scss', 'utf8');
+    // Git may check the file out with other line ends
+    const source = fs.readFileSync('KLN89B.scss', 'utf8').replace(/\r\n/g, '\n');
     const css = sass.compile('KLN89B.scss').css;
 
     it('has the dot of the font tool and of the screen: 5 by 6 pixels', () => {

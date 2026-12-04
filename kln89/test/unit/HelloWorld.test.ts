@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {eventLogLine, helloLogLine, SET3_PAGE_BAR_COLUMN, SET3_ROWS} from '../../src/HelloWorld';
+import {eventLogLine, helloLogLine, SET3_PAGE_TYPE, SET3_ROWS} from '../../src/HelloWorld';
 
 describe('the hello world screen', () => {
     it('is the SET 3 page of the reference photo, cell for cell', () => {
@@ -13,8 +13,8 @@ describe('the hello world screen', () => {
         ]);
     });
 
-    it('has the page bar where the photo has it: from dot column 136, over SET on the bezel', () => {
-        expect(SET3_PAGE_BAR_COLUMN).toBe(136);
+    it('has the page bar where the photo has it: over SET on the bezel', () => {
+        expect(SET3_PAGE_TYPE).toBe('SET');
     });
 });
 

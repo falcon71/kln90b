@@ -1,6 +1,7 @@
 import {calculateSunrise} from "@klncore/data/Sun";
 import {TimeStamp} from "@klncore/data/Time";
 import {eventName} from "./HEvents";
+import type {PageType} from "./Screen";
 
 /** KOJC, Johnson County Executive: the home airport of the KLN 89 Pilot's Guide */
 export const HELLO_POSITION = {lat: 38.8476, lon: -94.7376};
@@ -18,8 +19,8 @@ export const SET3_ROWS: readonly string[] = [
     'SET 3 |Update pub DB?  ',
 ];
 
-/** The dot column where the page bar starts in the photo: over SET on the bezel */
-export const SET3_PAGE_BAR_COLUMN = 136;
+/** The page type of the hello world screen: the photo has the page bar over SET on the bezel */
+export const SET3_PAGE_TYPE: PageType = 'SET';
 
 function twoDigits(value: number): string {
     return String(value).padStart(2, '0');

@@ -147,7 +147,7 @@ describe('the glyph tables', () => {
 
     it('has the page bar as a glyph: the two dot rows below the top row of its cell', () => {
         expect(glyphNamed(matrix, 'page-bar')).toEqual({
-            codePoint: 0xE000, name: 'page-bar', evidence: ['photo'],
+            codePoint: 0xE000, name: 'page-bar', evidence: ['photo', 'trainer'],
             rows: [BLANK, '#######', '#######', BLANK, BLANK, BLANK, BLANK, BLANK, BLANK],
         });
     });
@@ -164,8 +164,8 @@ describe('the glyph tables', () => {
     it('has the two cells of the ENT prompt beside each other', () => {
         expect(glyphNamed(matrix, 'ent-prompt.1').codePoint).toBe(0xE010);
         expect(glyphNamed(matrix, 'ent-prompt.2').codePoint).toBe(0xE011);
+        // As the KLN 89 trainer shows it (2026-12-04); the figures of the guide draw the letters two rows lower
         expect(dotsOfText([''], matrix)).toEqual([
-            '..............',
             '..............',
             '..............',
             '.###..........',
@@ -174,7 +174,68 @@ describe('the glyph tables', () => {
             '.#...#.##..#..',
             '.###.#..#..#..',
             '..............',
+            '..............',
         ]);
+    });
+
+    // Read dot by dot from the KLN 89 trainer on 2026-12-04 (docs/kln89-trainer-record.md). The figures of the
+    // Pilot's Guide draw these glyphs differently, so the trainer is their only evidence besides a photo
+    it.each([
+        ['W', ['.#...#.', '.#...#.', '.#...#.', '.#.#.#.', '.#.#.#.', '.#.#.#.', '..#.#..']],
+        ['w', ['.......', '.......', '.#...#.', '.#...#.', '.#...#.', '.#.#.#.', '..#.#..']],
+        ['2', ['..###..', '.#...#.', '.....#.', '....#..', '...#...', '..#....', '.#####.']],
+        ['5', ['.#####.', '.#.....', '.####..', '.....#.', '.....#.', '.#...#.', '..###..']],
+        ['6', ['...##..', '..#....', '.#.....', '.####..', '.#...#.', '.#...#.', '..###..']],
+        ['7', ['.#####.', '.....#.', '....#..', '...#...', '..#....', '..#....', '..#....']],
+        ['9', ['..###..', '.#...#.', '.#...#.', '..####.', '.....#.', '....#..', '..##...']],
+        ['[', ['.####..', '.#.....', '.#.....', '.#.....', '.#.....', '.#.....', '.####..']],
+        [']', ['.####..', '....#..', '....#..', '....#..', '....#..', '....#..', '.####..']],
+        ['active-arrow', ['.......', '...#...', '...##..', '######.', '...##..', '...#...', '.......']],
+        ['cdi-dot-left', ['.......', '.......', '..#....', '.###...', '..#....', '.......', '.......']],
+    ])('draws %s as the trainer does', (name, glyphRows) => {
+        const glyph = glyphNamed(matrix, name);
+        expect(glyph.rows).toEqual([BLANK, ...glyphRows, BLANK]);
+        expect(glyph.evidence).toContain('trainer');
+        expect(glyph.evidence).not.toContain('guide');
+    });
+
+    it('draws the large 3 and the large 4 as the trainer does', () => {
+        expect(glyphNamed(matrix, 'large-3').rows).toEqual(
+            ['#####..', '######.', '....##.', '.#####.', '.####..', '....##.', '######.', '#####..', BLANK]);
+        expect(glyphNamed(matrix, 'large-4').rows).toEqual(
+            ['...##..', '..###..', '.#.##..', '#..##..', '######.', '######.', '...##..', '...##..', BLANK]);
+    });
+
+    it('has the message prompt as the trainer shows it, to be used in reverse video', () => {
+        expect(dotsOfText([''], matrix)).toEqual([
+            '..............',
+            '..###....###..',
+            '..####..####..',
+            '..##.####.##..',
+            '..##..##..##..',
+            '..##......##..',
+            '..##......##..',
+            '..##......##..',
+            '..............',
+        ]);
+    });
+
+    it('has the triangles and the bar of the course deviation indicator as glyphs of two cells', () => {
+        // KLN 89 trainer, NAV 1 (2026-12-04): the triangle is 2 to 10 dots wide on five dot rows, the bar 2 dots wide
+        expect(dotsOfText([''], matrix)).toEqual([
+            '..............',
+            '..............',
+            '......##......',
+            '.....####.....',
+            '....######....',
+            '...########...',
+            '..##########..',
+            '..............',
+            '..............',
+        ]);
+        expect(dotsOfText([''], matrix).slice(2, 7)).toEqual(
+            ['..##########..', '...########...', '....######....', '.....####.....', '......##......']);
+        expect(dotsOfText([''], matrix)).toEqual(new Array(9).fill('......##......'));
     });
 });
 

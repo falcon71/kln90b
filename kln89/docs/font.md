@@ -9,33 +9,49 @@ from, how the font files are made and how a character maps to a glyph.
 ## The grid
 
 Measured on 2026-12-04 from a photo of a real KLN 89B with ORS 02 on its SET 3 page (`89 pics/kln89b_dbid.jpg` in
-the maintainer's reference library): every lit dot of the photo was located and fitted to a lattice.
+the maintainer's reference library), in which every lit dot was located and fitted to a lattice, and on the same day
+from the KLN 89 trainer, which shows the same grid.
 
-- The display has **23 cells by 4 text rows**. The status column on the left is 6 cells, the divider is the glyph of
-  the next cell, and the page has the 16 cells right of it.
-- **A cell is 7 dot columns by 9 dot rows.** A normal glyph uses columns 1 to 5 and rows 1 to 7 of its cell, counted
-  from 0, so glyphs are 5 by 7 dots with two dark columns and two dark rows between them. Lowercase letters have no
-  descender below row 7: `g`, `p` and `y` are drawn inside the seven rows. The large distance digits are 6 columns by
-  8 rows from the top left of the cell.
-- The text rows are 161 dot columns by 36 dot rows. **The page bar**, which marks the page type over its name on the
-  bezel (3-12), is 7 dots wide and lies on dot rows 37 and 38, with one dark row between it and the text. The
-  display is taken as 161 by 40 dots; where the matrix of the real unit ends cannot be seen in the photo.
+- The display is one matrix of **161 by 40 dots**. It has **23 cells by 4 text rows**: the status column on the left
+  is 6 cells, the divider is the glyph of the next cell, and the page has the 16 cells right of it.
+- **A cell is 7 dot columns by 9 dot rows**, and the cells touch. A normal glyph uses columns 1 to 5 and rows 1 to 7
+  of its cell, counted from 0, so glyphs are 5 by 7 dots with two dark columns and two dark rows between them.
+  Lowercase letters have no descender below row 7: `g`, `p` and `y` are drawn inside the seven rows. The large
+  distance digits are 6 columns by 8 rows from the top left of the cell.
+- The text rows take dot rows 0 to 35. Dot row 36 stays dark, **the page bar** is on dot rows 37 and 38, and dot row
+  39 is dark on every page but the NAV 4 map, which uses all 40 rows.
 - **The dot pitch is not square.** A dot row is about 1.13 times as high as a dot column is wide in the photo, and
-  1.155 times in the KLN 89 trainer. 8:7 lies between the two.
+  1.13 to 1.155 times in the trainer. 8:7 lies between them.
+
+### The page bar
+
+The bar marks the page type over its name on the bezel (3-12). It is 7 dots wide and 2 dot rows high, and it starts
+at dot column `1 + 15 × n` for the page type number `n` in the order of the bezel: APT 1, VOR 16, NDB 31, INT 46,
+USR 61, ACT 76, NAV 91, FPL 106, CAL 121, SET 136, OTH 151 (`pageBarColumn` in `src/Screen.ts`). The bars are 15 dot
+columns apart, so they do not lie on the cells. The trainer shows these columns, and the photo has the bar of SET at
+the same place.
+
+Every page of a type has the same bar, and the cursor does not change it. The trainer shows no bar on the start-up
+pages, the Direct-To page, ALT 1 and ALT 2, the NRST menu, the nearest FSS and Center pages, and the NAV 4 map.
 
 ## Where the glyphs come from
 
-Three sources, best first. The header of each glyph in the glyph tables says which ones show it.
+Three sources, best first. The header of each glyph in the glyph tables names every source that shows its picture.
 
 | Evidence | What it is | How exact |
 |---|---|---|
 | `photo` | A photo of a real unit | The truth, for the glyphs it shows |
-| `trainer` | The KLN 89 trainer. It draws a dot as a block of 3 by 3.5 pixels without a gap, so a screenshot can be read dot by dot | Dot exact; it agrees with the photo where both show a glyph |
-| `guide` | The figure fonts embedded in the Pilot's Guide, in which every dot is a contour of its own | Close, not exact: against the photo `A` and `L` differ, and the figures draw an invalid distance as a checkerboard where the real unit shows hyphens |
+| `trainer` | The KLN 89 trainer. It draws a dot as a block of about 3 by 3.5 pixels without a gap, so a screenshot can be read dot by dot | Dot exact; it agrees with the photo in every glyph both show |
+| `guide` | The figure fonts embedded in the Pilot's Guide, in which every dot is a contour of its own | Close, not exact |
 
 A glyph is taken from the best source that shows it. `guide` alone means that neither a photo nor the trainer has
-confirmed the picture yet. The guide's fonts are copyrighted: their dot patterns were read, the fonts themselves are
-not in the repository.
+confirmed the picture. The guide's fonts are copyrighted: their dot patterns were read, the fonts themselves are not
+in the repository.
+
+Where the guide's figures are wrong, by the photo and the trainer (2026-12-04):
+`A`, `L`, `W`, `w`, the digits `2`, `5`, `6`, `7` and `9`, the brackets, the large `3` and `4`, the arrow before the
+active waypoint, and the message prompt. The figures also draw an invalid distance as a checkerboard where the real
+unit shows hyphens, and the ENT prompt two dot rows lower than the trainer shows it.
 
 ## The files
 
@@ -92,14 +108,14 @@ The special glyphs of the cells (a test holds this table against `font/matrix.gl
 | `degree` | U+00B0 `°` | The degree sign |
 | `plus-minus` | U+00B1 `±` | SET 7 and SET 9 |
 | `copyright` | U+00A9 `©` | The power-on page |
-| `arrow-left`, `arrow-up`, `arrow-right`, `arrow-down` | U+2190 to U+2193 `←↑→↓` | The relative bearing on the nearest SUA page, and the map orientation |
+| `arrow-left`, `arrow-up`, `arrow-right`, `arrow-down` | U+2190 to U+2193 `←↑→↓` | The relative bearing on the nearest SUA page; the up arrow is also north up in the map's menu |
 | `direct-to` | U+0110 `Đ` | The left cell of the Direct-To symbol; `active-arrow` is its right cell |
 | `active-arrow` | U+25B6 `▶` | The arrow before the active waypoint |
 | `leg-from`, `leg-bar`, `leg-to` | U+250C `┌`, U+2502 `│`, U+2514 `└` | The active leg on FPL 0 |
 | `large-0` to `large-9` | U+FF10 to U+FF19 `０` to `９` | The distance in the status column |
 | `ent-prompt` | U+E010, U+E011 | The prompt to press ENT in the status column |
-| `ent-prompt-middle` | U+E012, U+E013 | The same letters two rows higher |
-| `message-prompt` | U+E014, U+E015 | The large M that announces a message |
+| `ent-prompt-low` | U+E012, U+E013 | The same letters two rows lower, as the guide's figures draw them |
+| `message-prompt` | U+E014, U+E015 | The large M that announces a message; the unit shows it in reverse video |
 | `label-dtk` | U+E016, U+E017 | The desired track on the NAV 4 page |
 | `label-arc` | U+E018, U+E019 | Before the radial of a DME arc |
 | `label-degree-dt`, `label-degree-tk` | U+E01A to U+E01D | Use not known |
@@ -107,10 +123,10 @@ The special glyphs of the cells (a test holds this table against `font/matrix.gl
 | `small-h`, `small-k`, `small-m`, `small-n` | U+029C `ʜ`, U+1D0B `ᴋ`, U+1D0D `ᴍ`, U+0274 `ɴ` | Use not known |
 | `t-dot`, `r-dot` | U+E020, U+E021 | Use not known |
 | `short-dash` | U+2013 `–` | Use not known |
-| `cdi-dot` | U+2022 `•` | A dot of the course deviation scale |
-| `cdi-needle` | U+2503 `┃` | The deviation bar |
-| `cdi-to`, `cdi-from` | U+25B2 `▲`, U+25BC `▼` | The TO and the FROM triangle |
-| `cdi-needle-to`, `cdi-needle-from` | U+E030, U+E031 | The deviation bar with its triangle |
+| `cdi-dot-left`, `cdi-dot-right` | U+E030, U+E031 | A dot of the course deviation scale, left and right of its center |
+| `cdi-to` | U+E032, U+E033 | The TO triangle of the scale |
+| `cdi-from` | U+E034, U+E035 | The FROM triangle |
+| `cdi-needle` | U+E036, U+E037 | The deviation bar |
 | `aircraft` | U+2708 `✈` | The aircraft symbol |
 | `full-cell` | U+2588 `█` | Every dot of the cell |
 | `block` | U+25AE `▮` | Every dot of a glyph's five columns and seven rows |
@@ -118,35 +134,54 @@ The special glyphs of the cells (a test holds this table against `font/matrix.gl
 | `checkerboard` | U+2592 `▒` | The guide's figures draw invalid data with it; the real unit shows hyphens |
 | `pattern-columns`, `pattern-rows`, `pattern-frames`, `pattern-notches`, `pattern-ladder` | U+E040 to U+E044 | Use not known |
 
+## What the trainer shows of the cursor, reverse video and the deviation indicator
+
+Nothing draws these yet. The readings of 2026-12-04 are in
+[the trainer record](../../docs/kln89-trainer-record.md) and, with every detail, in
+[the report](../../docs/kln89-trainer-data/2026-12-04/report-display-font.md). What the fonts are built for:
+
+- **The cursor** is the bottom dot row of the cell, lit over all seven columns of every cell of the field, so it runs
+  unbroken under the field: the underline font. The field's characters flash and the underline stays lit.
+- **Reverse video** is a fully lit cell with a dark glyph: the reverse font. The trainer uses it for a pending entry,
+  for the character that is being edited, for the message prompt and for a scratchpad message.
+- **The course deviation indicator** is drawn on the dot grid, not in cells. The scale has five dots on each side,
+  one cell apart; the dots of the left side are one dot column further left in their cell than those of the right
+  side, and the center of the scale lies between two dot columns. The triangle is two to ten dots wide on five dot
+  rows. The bar is two dots wide and as high as the text row, and it moves dot by dot: 35 dots for the full scale.
+  The triangle and the bar are glyphs of two cells, to be placed over the scale at their dot column.
+
 ## Changing a glyph
 
 1. Change its picture in the glyph table, and write the evidence that shows the new picture into its header. A
    picture changes only on better evidence than it had.
 2. `npm run font:sheet` draws `docs/font-glyphs.svg` again.
-3. `npm test`. A glyph the reference photo shows is held dot for dot by `test/unit/font/Glyphs.test.ts`.
+3. `npm test`. A glyph the reference photo shows is held dot for dot by `test/unit/font/Glyphs.test.ts`, and so are
+   the glyphs that the trainer draws differently from the guide.
 4. `npm run build` writes the font files.
 
 A new glyph needs a free code point by the rule above and, when it is special, a row in the table of this page.
 
 ## The look
 
-`KLN89B.scss` holds the look in a few variables: the size of a dot, the color of a lit dot, the three layers of the
-glow (a rim and two shadows over a slight blur) and the unlit display, a very dark red on which the dot columns show
-faintly. The values were tuned against the reference photo in Chromium.
+`KLN89B.scss` holds the look in a few variables: the size of a dot, the color of a lit dot, the layers of the glow
+and the unlit display, a very dark red on which the dot columns show faintly. The values were tuned against the
+reference photo.
 
 On the borrowed panel of the KLN 90B (860 by 388 pixels) a dot is 5 by 6 pixels and the display 805 by 240 pixels, in
 the middle of the panel. Only this size keeps the dots on whole pixels there; it is a little higher than the measured
 dot. A panel of the unit's own would take 7 by 8 pixels per dot. The dot size is in `KLN89B.scss`, `src/Screen.ts`
 and `tools/font/font.mts`, and a test holds the three together.
 
-**Chromium is not the sim.** How Coherent GT rasterizes dots of four to five pixels and how it draws the filter is
-only seen in the sim. If it smears the dots, the fallback is a canvas that draws every dot from the same glyph table
-(`dotsOfText` in `tools/font/glyphs.mts` already gives the dots of a text).
+**Chromium is not the sim.** The maintainer checked the display in the sim on 2026-12-04, in the cockpit and as a
+popped-out panel: Coherent GT draws the dots of the font separately and draws the glow. It is softer than Chromium:
+at the same scale, neighboring dots of a row run into each other more. So a change of the stylesheet or of the dot
+outline is judged in the sim, on a screenshot of the popped-out panel.
 
 ## Open
 
-- The glyphs whose evidence is only `guide`, and those whose use is not known.
-- The course deviation indicator. The guide's figures put a triangle that is wider than a cell over the scale, and
-  their composition does not fit a lattice of 7 dot columns per cell, so where the bar and the triangle lie is not
-  known from them.
-- The dot column of the page bar for the page types other than SET.
+- The glyphs whose evidence is only `guide`, and those whose use is not known. Of the letters, only `j` was never
+  seen on the trainer.
+- The glyphs of the map font have only the guide as evidence. The trainer's map shows the same symbols and a label
+  font of the same size, but they were not compared dot by dot.
+- The trainer's demo data base has no special use airspace, so the arrows of the nearest SUA page other than the up
+  arrow, and that page itself, were not seen.

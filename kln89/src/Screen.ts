@@ -16,6 +16,20 @@ export const ROWS = 4;
  */
 export const PAGE_BAR = '';
 
+/** The page types, in the order of their names on the bezel below the display (3-12) */
+export const PAGE_TYPES = ['APT', 'VOR', 'NDB', 'INT', 'USR', 'ACT', 'NAV', 'FPL', 'CAL', 'SET', 'OTH'] as const;
+export type PageType = typeof PAGE_TYPES[number];
+
+/**
+ * The dot column where the page bar of a page type starts, counted from the left edge of the display. The bars are 15
+ * dot columns apart and so do not lie on the cells (KLN 89 trainer, 2026-12-04; the bar over SET is the same in the
+ * reference photo of a real unit).
+ * @param pageType the page type whose name the bar marks
+ */
+export function pageBarColumn(pageType: PageType): number {
+    return 1 + 15 * PAGE_TYPES.indexOf(pageType);
+}
+
 /**
  * The display as an element: the text rows and the page bar, in the classes that KLN89B.scss styles.
  * @param doc the document to create the elements in

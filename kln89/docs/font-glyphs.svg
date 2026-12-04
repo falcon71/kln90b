@@ -14,7 +14,7 @@ text { font-family: Consolas, Menlo, monospace; text-anchor: middle; fill: #d8d8
 <rect x="41" y="42" width="42" height="54" class="cell"/>
 <text x="62" y="108" class="code">U+0020</text>
 <text x="62" y="119" class="name">space</text>
-<text x="62" y="130" class="evidence">photo</text>
+<text x="62" y="130" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0021">
 <rect x="141" y="42" width="42" height="54" class="cell"/>
@@ -28,7 +28,7 @@ text { font-family: Consolas, Menlo, monospace; text-anchor: middle; fill: #d8d8
 <path d="M250 51h0M256 51h0M268 51h0M274 51h0M256 57h0M274 57h0M250 63h0M268 63h0" class="lit"/>
 <text x="262" y="108" class="code">U+0022</text>
 <text x="262" y="119" class="name">"</text>
-<text x="262" y="130" class="evidence">guide</text>
+<text x="262" y="130" class="evidence">trainer guide</text>
 </g>
 <g id="U+0025">
 <rect x="341" y="42" width="42" height="54" class="cell"/>
@@ -42,140 +42,140 @@ text { font-family: Consolas, Menlo, monospace; text-anchor: middle; fill: #d8d8
 <path d="M462 51h0M468 51h0M468 57h0M462 63h0" class="lit"/>
 <text x="462" y="108" class="code">U+0027</text>
 <text x="462" y="119" class="name">'</text>
-<text x="462" y="130" class="evidence">guide</text>
+<text x="462" y="130" class="evidence">trainer guide</text>
 </g>
 <g id="U+0028">
 <rect x="541" y="42" width="42" height="54" class="cell"/>
 <path d="M562 51h0M556 57h0M550 63h0M550 69h0M550 75h0M556 81h0M562 87h0" class="lit"/>
 <text x="562" y="108" class="code">U+0028</text>
 <text x="562" y="119" class="name">(</text>
-<text x="562" y="130" class="evidence">guide</text>
+<text x="562" y="130" class="evidence">trainer guide</text>
 </g>
 <g id="U+0029">
 <rect x="641" y="42" width="42" height="54" class="cell"/>
 <path d="M656 51h0M662 57h0M668 63h0M668 69h0M668 75h0M662 81h0M656 87h0" class="lit"/>
 <text x="662" y="108" class="code">U+0029</text>
 <text x="662" y="119" class="name">)</text>
-<text x="662" y="130" class="evidence">guide</text>
+<text x="662" y="130" class="evidence">trainer guide</text>
 </g>
 <g id="U+002A">
 <rect x="741" y="42" width="42" height="54" class="cell"/>
 <path d="M756 57h0M768 57h0M762 63h0M750 69h0M756 69h0M762 69h0M768 69h0M774 69h0M762 75h0M756 81h0M768 81h0" class="lit"/>
 <text x="762" y="108" class="code">U+002A</text>
 <text x="762" y="119" class="name">*</text>
-<text x="762" y="130" class="evidence">guide</text>
+<text x="762" y="130" class="evidence">trainer guide</text>
 </g>
 <g id="U+002B">
 <rect x="841" y="42" width="42" height="54" class="cell"/>
 <path d="M862 57h0M862 63h0M850 69h0M856 69h0M862 69h0M868 69h0M874 69h0M862 75h0M862 81h0" class="lit"/>
 <text x="862" y="108" class="code">U+002B</text>
 <text x="862" y="119" class="name">+</text>
-<text x="862" y="130" class="evidence">guide</text>
+<text x="862" y="130" class="evidence">trainer guide</text>
 </g>
 <g id="U+002C">
 <rect x="941" y="42" width="42" height="54" class="cell"/>
 <path d="M962 75h0M968 75h0M968 81h0M962 87h0" class="lit"/>
 <text x="962" y="108" class="code">U+002C</text>
 <text x="962" y="119" class="name">,</text>
-<text x="962" y="130" class="evidence">guide</text>
+<text x="962" y="130" class="evidence">trainer guide</text>
 </g>
 <g id="U+002D">
 <rect x="41" y="140" width="42" height="54" class="cell"/>
 <path d="M50 167h0M56 167h0M62 167h0M68 167h0M74 167h0" class="lit"/>
 <text x="62" y="206" class="code">U+002D</text>
 <text x="62" y="217" class="name">-</text>
-<text x="62" y="228" class="evidence">photo</text>
+<text x="62" y="228" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+002E">
 <rect x="141" y="140" width="42" height="54" class="cell"/>
 <path d="M156 179h0M162 179h0M156 185h0M162 185h0" class="lit"/>
 <text x="162" y="206" class="code">U+002E</text>
 <text x="162" y="217" class="name">.</text>
-<text x="162" y="228" class="evidence">photo</text>
+<text x="162" y="228" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+002F">
 <rect x="241" y="140" width="42" height="54" class="cell"/>
 <path d="M274 155h0M268 161h0M262 167h0M256 173h0M250 179h0" class="lit"/>
 <text x="262" y="206" class="code">U+002F</text>
 <text x="262" y="217" class="name">/</text>
-<text x="262" y="228" class="evidence">guide</text>
+<text x="262" y="228" class="evidence">trainer guide</text>
 </g>
 <g id="U+0030">
 <rect x="341" y="140" width="42" height="54" class="cell"/>
 <path d="M356 149h0M362 149h0M368 149h0M350 155h0M374 155h0M350 161h0M368 161h0M374 161h0M350 167h0M362 167h0M374 167h0M350 173h0M356 173h0M374 173h0M350 179h0M374 179h0M356 185h0M362 185h0M368 185h0" class="lit"/>
 <text x="362" y="206" class="code">U+0030</text>
 <text x="362" y="217" class="name">0</text>
-<text x="362" y="228" class="evidence">guide</text>
+<text x="362" y="228" class="evidence">trainer guide</text>
 </g>
 <g id="U+0031">
 <rect x="441" y="140" width="42" height="54" class="cell"/>
 <path d="M462 149h0M456 155h0M462 155h0M462 161h0M462 167h0M462 173h0M462 179h0M456 185h0M462 185h0M468 185h0" class="lit"/>
 <text x="462" y="206" class="code">U+0031</text>
 <text x="462" y="217" class="name">1</text>
-<text x="462" y="228" class="evidence">guide</text>
+<text x="462" y="228" class="evidence">trainer guide</text>
 </g>
 <g id="U+0032">
 <rect x="541" y="140" width="42" height="54" class="cell"/>
-<path d="M556 149h0M562 149h0M568 149h0M550 155h0M574 155h0M574 161h0M556 167h0M562 167h0M568 167h0M550 173h0M550 179h0M550 185h0M556 185h0M562 185h0M568 185h0M574 185h0" class="lit"/>
+<path d="M556 149h0M562 149h0M568 149h0M550 155h0M574 155h0M574 161h0M568 167h0M562 173h0M556 179h0M550 185h0M556 185h0M562 185h0M568 185h0M574 185h0" class="lit"/>
 <text x="562" y="206" class="code">U+0032</text>
 <text x="562" y="217" class="name">2</text>
-<text x="562" y="228" class="evidence">guide</text>
+<text x="562" y="228" class="evidence">trainer</text>
 </g>
 <g id="U+0033">
 <rect x="641" y="140" width="42" height="54" class="cell"/>
 <path d="M656 149h0M662 149h0M668 149h0M650 155h0M674 155h0M674 161h0M656 167h0M662 167h0M668 167h0M674 173h0M650 179h0M674 179h0M656 185h0M662 185h0M668 185h0" class="lit"/>
 <text x="662" y="206" class="code">U+0033</text>
 <text x="662" y="217" class="name">3</text>
-<text x="662" y="228" class="evidence">photo</text>
+<text x="662" y="228" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0034">
 <rect x="741" y="140" width="42" height="54" class="cell"/>
 <path d="M768 149h0M762 155h0M768 155h0M756 161h0M768 161h0M750 167h0M768 167h0M750 173h0M756 173h0M762 173h0M768 173h0M774 173h0M768 179h0M768 185h0" class="lit"/>
 <text x="762" y="206" class="code">U+0034</text>
 <text x="762" y="217" class="name">4</text>
-<text x="762" y="228" class="evidence">guide</text>
+<text x="762" y="228" class="evidence">trainer guide</text>
 </g>
 <g id="U+0035">
 <rect x="841" y="140" width="42" height="54" class="cell"/>
-<path d="M850 149h0M856 149h0M862 149h0M868 149h0M874 149h0M850 155h0M850 161h0M856 167h0M862 167h0M868 167h0M874 173h0M850 179h0M874 179h0M856 185h0M862 185h0M868 185h0" class="lit"/>
+<path d="M850 149h0M856 149h0M862 149h0M868 149h0M874 149h0M850 155h0M850 161h0M856 161h0M862 161h0M868 161h0M874 167h0M874 173h0M850 179h0M874 179h0M856 185h0M862 185h0M868 185h0" class="lit"/>
 <text x="862" y="206" class="code">U+0035</text>
 <text x="862" y="217" class="name">5</text>
-<text x="862" y="228" class="evidence">guide</text>
+<text x="862" y="228" class="evidence">trainer</text>
 </g>
 <g id="U+0036">
 <rect x="941" y="140" width="42" height="54" class="cell"/>
-<path d="M956 149h0M962 149h0M968 149h0M950 155h0M974 155h0M950 161h0M950 167h0M956 167h0M962 167h0M968 167h0M950 173h0M974 173h0M950 179h0M974 179h0M956 185h0M962 185h0M968 185h0" class="lit"/>
+<path d="M962 149h0M968 149h0M956 155h0M950 161h0M950 167h0M956 167h0M962 167h0M968 167h0M950 173h0M974 173h0M950 179h0M974 179h0M956 185h0M962 185h0M968 185h0" class="lit"/>
 <text x="962" y="206" class="code">U+0036</text>
 <text x="962" y="217" class="name">6</text>
-<text x="962" y="228" class="evidence">guide</text>
+<text x="962" y="228" class="evidence">trainer</text>
 </g>
 <g id="U+0037">
 <rect x="41" y="238" width="42" height="54" class="cell"/>
-<path d="M50 247h0M56 247h0M62 247h0M68 247h0M74 247h0M74 253h0M74 259h0M68 265h0M62 271h0M56 277h0M56 283h0" class="lit"/>
+<path d="M50 247h0M56 247h0M62 247h0M68 247h0M74 247h0M74 253h0M68 259h0M62 265h0M56 271h0M56 277h0M56 283h0" class="lit"/>
 <text x="62" y="304" class="code">U+0037</text>
 <text x="62" y="315" class="name">7</text>
-<text x="62" y="326" class="evidence">guide</text>
+<text x="62" y="326" class="evidence">trainer</text>
 </g>
 <g id="U+0038">
 <rect x="141" y="238" width="42" height="54" class="cell"/>
 <path d="M156 247h0M162 247h0M168 247h0M150 253h0M174 253h0M150 259h0M174 259h0M156 265h0M162 265h0M168 265h0M150 271h0M174 271h0M150 277h0M174 277h0M156 283h0M162 283h0M168 283h0" class="lit"/>
 <text x="162" y="304" class="code">U+0038</text>
 <text x="162" y="315" class="name">8</text>
-<text x="162" y="326" class="evidence">guide</text>
+<text x="162" y="326" class="evidence">trainer guide</text>
 </g>
 <g id="U+0039">
 <rect x="241" y="238" width="42" height="54" class="cell"/>
-<path d="M256 247h0M262 247h0M268 247h0M250 253h0M274 253h0M250 259h0M274 259h0M256 265h0M262 265h0M268 265h0M274 265h0M274 271h0M250 277h0M274 277h0M256 283h0M262 283h0M268 283h0" class="lit"/>
+<path d="M256 247h0M262 247h0M268 247h0M250 253h0M274 253h0M250 259h0M274 259h0M256 265h0M262 265h0M268 265h0M274 265h0M274 271h0M268 277h0M256 283h0M262 283h0" class="lit"/>
 <text x="262" y="304" class="code">U+0039</text>
 <text x="262" y="315" class="name">9</text>
-<text x="262" y="326" class="evidence">guide</text>
+<text x="262" y="326" class="evidence">trainer</text>
 </g>
 <g id="U+003A">
 <rect x="341" y="238" width="42" height="54" class="cell"/>
 <path d="M356 253h0M362 253h0M356 259h0M362 259h0M356 277h0M362 277h0M356 283h0M362 283h0" class="lit"/>
 <text x="362" y="304" class="code">U+003A</text>
 <text x="362" y="315" class="name">:</text>
-<text x="362" y="326" class="evidence">guide</text>
+<text x="362" y="326" class="evidence">trainer guide</text>
 </g>
 <g id="U+003B">
 <rect x="441" y="238" width="42" height="54" class="cell"/>
@@ -196,217 +196,217 @@ text { font-family: Consolas, Menlo, monospace; text-anchor: middle; fill: #d8d8
 <path d="M650 247h0M656 253h0M662 259h0M668 265h0M662 271h0M656 277h0M650 283h0" class="lit"/>
 <text x="662" y="304" class="code">U+003E</text>
 <text x="662" y="315" class="name">&gt;</text>
-<text x="662" y="326" class="evidence">guide</text>
+<text x="662" y="326" class="evidence">trainer guide</text>
 </g>
 <g id="U+003F">
 <rect x="741" y="238" width="42" height="54" class="cell"/>
 <path d="M756 247h0M762 247h0M768 247h0M750 253h0M774 253h0M774 259h0M768 265h0M762 271h0M762 283h0" class="lit"/>
 <text x="762" y="304" class="code">U+003F</text>
 <text x="762" y="315" class="name">?</text>
-<text x="762" y="326" class="evidence">photo</text>
+<text x="762" y="326" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0040">
 <rect x="841" y="238" width="42" height="54" class="cell"/>
 <path d="M850 247h0M856 247h0M862 247h0M844 253h0M868 253h0M844 259h0M856 259h0M862 259h0M868 259h0M844 265h0M856 265h0M868 265h0M844 271h0M856 271h0M862 271h0M868 271h0M844 277h0M850 283h0M856 283h0M862 283h0M868 283h0" class="lit"/>
 <text x="862" y="304" class="code">U+0040</text>
 <text x="862" y="315" class="name">@</text>
-<text x="862" y="326" class="evidence">guide</text>
+<text x="862" y="326" class="evidence">trainer guide</text>
 </g>
 <g id="U+0041">
 <rect x="941" y="238" width="42" height="54" class="cell"/>
 <path d="M956 247h0M962 247h0M968 247h0M950 253h0M974 253h0M950 259h0M974 259h0M950 265h0M956 265h0M962 265h0M968 265h0M974 265h0M950 271h0M974 271h0M950 277h0M974 277h0M950 283h0M974 283h0" class="lit"/>
 <text x="962" y="304" class="code">U+0041</text>
 <text x="962" y="315" class="name">A</text>
-<text x="962" y="326" class="evidence">photo</text>
+<text x="962" y="326" class="evidence">photo trainer</text>
 </g>
 <g id="U+0042">
 <rect x="41" y="336" width="42" height="54" class="cell"/>
 <path d="M50 345h0M56 345h0M62 345h0M68 345h0M50 351h0M74 351h0M50 357h0M74 357h0M50 363h0M56 363h0M62 363h0M68 363h0M50 369h0M74 369h0M50 375h0M74 375h0M50 381h0M56 381h0M62 381h0M68 381h0" class="lit"/>
 <text x="62" y="402" class="code">U+0042</text>
 <text x="62" y="413" class="name">B</text>
-<text x="62" y="424" class="evidence">photo</text>
+<text x="62" y="424" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0043">
 <rect x="141" y="336" width="42" height="54" class="cell"/>
 <path d="M156 345h0M162 345h0M168 345h0M150 351h0M174 351h0M150 357h0M150 363h0M150 369h0M150 375h0M174 375h0M156 381h0M162 381h0M168 381h0" class="lit"/>
 <text x="162" y="402" class="code">U+0043</text>
 <text x="162" y="413" class="name">C</text>
-<text x="162" y="424" class="evidence">guide</text>
+<text x="162" y="424" class="evidence">trainer guide</text>
 </g>
 <g id="U+0044">
 <rect x="241" y="336" width="42" height="54" class="cell"/>
 <path d="M250 345h0M256 345h0M262 345h0M250 351h0M268 351h0M250 357h0M274 357h0M250 363h0M274 363h0M250 369h0M274 369h0M250 375h0M268 375h0M250 381h0M256 381h0M262 381h0" class="lit"/>
 <text x="262" y="402" class="code">U+0044</text>
 <text x="262" y="413" class="name">D</text>
-<text x="262" y="424" class="evidence">photo</text>
+<text x="262" y="424" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0045">
 <rect x="341" y="336" width="42" height="54" class="cell"/>
 <path d="M350 345h0M356 345h0M362 345h0M368 345h0M374 345h0M350 351h0M350 357h0M350 363h0M356 363h0M362 363h0M368 363h0M350 369h0M350 375h0M350 381h0M356 381h0M362 381h0M368 381h0M374 381h0" class="lit"/>
 <text x="362" y="402" class="code">U+0045</text>
 <text x="362" y="413" class="name">E</text>
-<text x="362" y="424" class="evidence">photo</text>
+<text x="362" y="424" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0046">
 <rect x="441" y="336" width="42" height="54" class="cell"/>
 <path d="M450 345h0M456 345h0M462 345h0M468 345h0M474 345h0M450 351h0M450 357h0M450 363h0M456 363h0M462 363h0M468 363h0M450 369h0M450 375h0M450 381h0" class="lit"/>
 <text x="462" y="402" class="code">U+0046</text>
 <text x="462" y="413" class="name">F</text>
-<text x="462" y="424" class="evidence">guide</text>
+<text x="462" y="424" class="evidence">trainer guide</text>
 </g>
 <g id="U+0047">
 <rect x="541" y="336" width="42" height="54" class="cell"/>
 <path d="M556 345h0M562 345h0M568 345h0M550 351h0M574 351h0M550 357h0M550 363h0M550 369h0M562 369h0M568 369h0M574 369h0M550 375h0M574 375h0M556 381h0M562 381h0M568 381h0" class="lit"/>
 <text x="562" y="402" class="code">U+0047</text>
 <text x="562" y="413" class="name">G</text>
-<text x="562" y="424" class="evidence">guide</text>
+<text x="562" y="424" class="evidence">trainer guide</text>
 </g>
 <g id="U+0048">
 <rect x="641" y="336" width="42" height="54" class="cell"/>
 <path d="M650 345h0M674 345h0M650 351h0M674 351h0M650 357h0M674 357h0M650 363h0M656 363h0M662 363h0M668 363h0M674 363h0M650 369h0M674 369h0M650 375h0M674 375h0M650 381h0M674 381h0" class="lit"/>
 <text x="662" y="402" class="code">U+0048</text>
 <text x="662" y="413" class="name">H</text>
-<text x="662" y="424" class="evidence">guide</text>
+<text x="662" y="424" class="evidence">trainer guide</text>
 </g>
 <g id="U+0049">
 <rect x="741" y="336" width="42" height="54" class="cell"/>
 <path d="M756 345h0M762 345h0M768 345h0M762 351h0M762 357h0M762 363h0M762 369h0M762 375h0M756 381h0M762 381h0M768 381h0" class="lit"/>
 <text x="762" y="402" class="code">U+0049</text>
 <text x="762" y="413" class="name">I</text>
-<text x="762" y="424" class="evidence">guide</text>
+<text x="762" y="424" class="evidence">trainer guide</text>
 </g>
 <g id="U+004A">
 <rect x="841" y="336" width="42" height="54" class="cell"/>
 <path d="M862 345h0M868 345h0M874 345h0M868 351h0M868 357h0M868 363h0M868 369h0M850 375h0M868 375h0M856 381h0M862 381h0" class="lit"/>
 <text x="862" y="402" class="code">U+004A</text>
 <text x="862" y="413" class="name">J</text>
-<text x="862" y="424" class="evidence">guide</text>
+<text x="862" y="424" class="evidence">trainer guide</text>
 </g>
 <g id="U+004B">
 <rect x="941" y="336" width="42" height="54" class="cell"/>
 <path d="M950 345h0M974 345h0M950 351h0M968 351h0M950 357h0M962 357h0M950 363h0M956 363h0M950 369h0M962 369h0M950 375h0M968 375h0M950 381h0M974 381h0" class="lit"/>
 <text x="962" y="402" class="code">U+004B</text>
 <text x="962" y="413" class="name">K</text>
-<text x="962" y="424" class="evidence">photo</text>
+<text x="962" y="424" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+004C">
 <rect x="41" y="434" width="42" height="54" class="cell"/>
 <path d="M50 443h0M50 449h0M50 455h0M50 461h0M50 467h0M50 473h0M50 479h0M56 479h0M62 479h0M68 479h0M74 479h0" class="lit"/>
 <text x="62" y="500" class="code">U+004C</text>
 <text x="62" y="511" class="name">L</text>
-<text x="62" y="522" class="evidence">photo</text>
+<text x="62" y="522" class="evidence">photo trainer</text>
 </g>
 <g id="U+004D">
 <rect x="141" y="434" width="42" height="54" class="cell"/>
 <path d="M150 443h0M174 443h0M150 449h0M156 449h0M168 449h0M174 449h0M150 455h0M162 455h0M174 455h0M150 461h0M162 461h0M174 461h0M150 467h0M174 467h0M150 473h0M174 473h0M150 479h0M174 479h0" class="lit"/>
 <text x="162" y="500" class="code">U+004D</text>
 <text x="162" y="511" class="name">M</text>
-<text x="162" y="522" class="evidence">guide</text>
+<text x="162" y="522" class="evidence">trainer guide</text>
 </g>
 <g id="U+004E">
 <rect x="241" y="434" width="42" height="54" class="cell"/>
 <path d="M250 443h0M274 443h0M250 449h0M274 449h0M250 455h0M256 455h0M274 455h0M250 461h0M262 461h0M274 461h0M250 467h0M268 467h0M274 467h0M250 473h0M274 473h0M250 479h0M274 479h0" class="lit"/>
 <text x="262" y="500" class="code">U+004E</text>
 <text x="262" y="511" class="name">N</text>
-<text x="262" y="522" class="evidence">guide</text>
+<text x="262" y="522" class="evidence">trainer guide</text>
 </g>
 <g id="U+004F">
 <rect x="341" y="434" width="42" height="54" class="cell"/>
 <path d="M356 443h0M362 443h0M368 443h0M350 449h0M374 449h0M350 455h0M374 455h0M350 461h0M374 461h0M350 467h0M374 467h0M350 473h0M374 473h0M356 479h0M362 479h0M368 479h0" class="lit"/>
 <text x="362" y="500" class="code">U+004F</text>
 <text x="362" y="511" class="name">O</text>
-<text x="362" y="522" class="evidence">guide</text>
+<text x="362" y="522" class="evidence">trainer guide</text>
 </g>
 <g id="U+0050">
 <rect x="441" y="434" width="42" height="54" class="cell"/>
 <path d="M450 443h0M456 443h0M462 443h0M468 443h0M450 449h0M474 449h0M450 455h0M474 455h0M450 461h0M456 461h0M462 461h0M468 461h0M450 467h0M450 473h0M450 479h0" class="lit"/>
 <text x="462" y="500" class="code">U+0050</text>
 <text x="462" y="511" class="name">P</text>
-<text x="462" y="522" class="evidence">guide</text>
+<text x="462" y="522" class="evidence">trainer guide</text>
 </g>
 <g id="U+0051">
 <rect x="541" y="434" width="42" height="54" class="cell"/>
 <path d="M556 443h0M562 443h0M568 443h0M550 449h0M574 449h0M550 455h0M574 455h0M550 461h0M574 461h0M550 467h0M562 467h0M574 467h0M550 473h0M568 473h0M556 479h0M562 479h0M574 479h0" class="lit"/>
 <text x="562" y="500" class="code">U+0051</text>
 <text x="562" y="511" class="name">Q</text>
-<text x="562" y="522" class="evidence">guide</text>
+<text x="562" y="522" class="evidence">trainer guide</text>
 </g>
 <g id="U+0052">
 <rect x="641" y="434" width="42" height="54" class="cell"/>
 <path d="M650 443h0M656 443h0M662 443h0M668 443h0M650 449h0M674 449h0M650 455h0M674 455h0M650 461h0M656 461h0M662 461h0M668 461h0M650 467h0M662 467h0M650 473h0M668 473h0M650 479h0M674 479h0" class="lit"/>
 <text x="662" y="500" class="code">U+0052</text>
 <text x="662" y="511" class="name">R</text>
-<text x="662" y="522" class="evidence">guide</text>
+<text x="662" y="522" class="evidence">trainer guide</text>
 </g>
 <g id="U+0053">
 <rect x="741" y="434" width="42" height="54" class="cell"/>
 <path d="M756 443h0M762 443h0M768 443h0M774 443h0M750 449h0M750 455h0M756 461h0M762 461h0M768 461h0M774 467h0M774 473h0M750 479h0M756 479h0M762 479h0M768 479h0" class="lit"/>
 <text x="762" y="500" class="code">U+0053</text>
 <text x="762" y="511" class="name">S</text>
-<text x="762" y="522" class="evidence">photo</text>
+<text x="762" y="522" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0054">
 <rect x="841" y="434" width="42" height="54" class="cell"/>
 <path d="M850 443h0M856 443h0M862 443h0M868 443h0M874 443h0M862 449h0M862 455h0M862 461h0M862 467h0M862 473h0M862 479h0" class="lit"/>
 <text x="862" y="500" class="code">U+0054</text>
 <text x="862" y="511" class="name">T</text>
-<text x="862" y="522" class="evidence">photo</text>
+<text x="862" y="522" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0055">
 <rect x="941" y="434" width="42" height="54" class="cell"/>
 <path d="M950 443h0M974 443h0M950 449h0M974 449h0M950 455h0M974 455h0M950 461h0M974 461h0M950 467h0M974 467h0M950 473h0M974 473h0M956 479h0M962 479h0M968 479h0" class="lit"/>
 <text x="962" y="500" class="code">U+0055</text>
 <text x="962" y="511" class="name">U</text>
-<text x="962" y="522" class="evidence">photo</text>
+<text x="962" y="522" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0056">
 <rect x="41" y="532" width="42" height="54" class="cell"/>
 <path d="M50 541h0M74 541h0M50 547h0M74 547h0M50 553h0M74 553h0M50 559h0M74 559h0M50 565h0M74 565h0M56 571h0M68 571h0M62 577h0" class="lit"/>
 <text x="62" y="598" class="code">U+0056</text>
 <text x="62" y="609" class="name">V</text>
-<text x="62" y="620" class="evidence">guide</text>
+<text x="62" y="620" class="evidence">trainer guide</text>
 </g>
 <g id="U+0057">
 <rect x="141" y="532" width="42" height="54" class="cell"/>
-<path d="M150 541h0M174 541h0M150 547h0M174 547h0M150 553h0M174 553h0M150 559h0M174 559h0M150 565h0M162 565h0M174 565h0M150 571h0M162 571h0M174 571h0M156 577h0M168 577h0" class="lit"/>
+<path d="M150 541h0M174 541h0M150 547h0M174 547h0M150 553h0M174 553h0M150 559h0M162 559h0M174 559h0M150 565h0M162 565h0M174 565h0M150 571h0M162 571h0M174 571h0M156 577h0M168 577h0" class="lit"/>
 <text x="162" y="598" class="code">U+0057</text>
 <text x="162" y="609" class="name">W</text>
-<text x="162" y="620" class="evidence">guide</text>
+<text x="162" y="620" class="evidence">trainer</text>
 </g>
 <g id="U+0058">
 <rect x="241" y="532" width="42" height="54" class="cell"/>
 <path d="M250 541h0M274 541h0M250 547h0M274 547h0M256 553h0M268 553h0M262 559h0M256 565h0M268 565h0M250 571h0M274 571h0M250 577h0M274 577h0" class="lit"/>
 <text x="262" y="598" class="code">U+0058</text>
 <text x="262" y="609" class="name">X</text>
-<text x="262" y="620" class="evidence">guide</text>
+<text x="262" y="620" class="evidence">trainer guide</text>
 </g>
 <g id="U+0059">
 <rect x="341" y="532" width="42" height="54" class="cell"/>
 <path d="M350 541h0M374 541h0M350 547h0M374 547h0M350 553h0M374 553h0M356 559h0M368 559h0M362 565h0M362 571h0M362 577h0" class="lit"/>
 <text x="362" y="598" class="code">U+0059</text>
 <text x="362" y="609" class="name">Y</text>
-<text x="362" y="620" class="evidence">guide</text>
+<text x="362" y="620" class="evidence">trainer guide</text>
 </g>
 <g id="U+005A">
 <rect x="441" y="532" width="42" height="54" class="cell"/>
 <path d="M450 541h0M456 541h0M462 541h0M468 541h0M474 541h0M474 547h0M468 553h0M462 559h0M456 565h0M450 571h0M450 577h0M456 577h0M462 577h0M468 577h0M474 577h0" class="lit"/>
 <text x="462" y="598" class="code">U+005A</text>
 <text x="462" y="609" class="name">Z</text>
-<text x="462" y="620" class="evidence">guide</text>
+<text x="462" y="620" class="evidence">trainer guide</text>
 </g>
 <g id="U+005B">
 <rect x="541" y="532" width="42" height="54" class="cell"/>
-<path d="M556 541h0M562 541h0M568 541h0M556 547h0M556 553h0M556 559h0M556 565h0M556 571h0M556 577h0M562 577h0M568 577h0" class="lit"/>
+<path d="M550 541h0M556 541h0M562 541h0M568 541h0M550 547h0M550 553h0M550 559h0M550 565h0M550 571h0M550 577h0M556 577h0M562 577h0M568 577h0" class="lit"/>
 <text x="562" y="598" class="code">U+005B</text>
 <text x="562" y="609" class="name">[</text>
-<text x="562" y="620" class="evidence">guide</text>
+<text x="562" y="620" class="evidence">trainer</text>
 </g>
 <g id="U+005D">
 <rect x="641" y="532" width="42" height="54" class="cell"/>
-<path d="M656 541h0M662 541h0M668 541h0M668 547h0M668 553h0M668 559h0M668 565h0M668 571h0M656 577h0M662 577h0M668 577h0" class="lit"/>
+<path d="M650 541h0M656 541h0M662 541h0M668 541h0M668 547h0M668 553h0M668 559h0M668 565h0M668 571h0M650 577h0M656 577h0M662 577h0M668 577h0" class="lit"/>
 <text x="662" y="598" class="code">U+005D</text>
 <text x="662" y="609" class="name">]</text>
-<text x="662" y="620" class="evidence">guide</text>
+<text x="662" y="620" class="evidence">trainer</text>
 </g>
 <g id="U+005E">
 <rect x="741" y="532" width="42" height="54" class="cell"/>
@@ -420,70 +420,70 @@ text { font-family: Consolas, Menlo, monospace; text-anchor: middle; fill: #d8d8
 <path d="M850 577h0M856 577h0M862 577h0M868 577h0M874 577h0" class="lit"/>
 <text x="862" y="598" class="code">U+005F</text>
 <text x="862" y="609" class="name">_</text>
-<text x="862" y="620" class="evidence">guide</text>
+<text x="862" y="620" class="evidence">trainer guide</text>
 </g>
 <g id="U+0061">
 <rect x="941" y="532" width="42" height="54" class="cell"/>
 <path d="M956 553h0M962 553h0M968 553h0M974 559h0M956 565h0M962 565h0M968 565h0M974 565h0M950 571h0M974 571h0M956 577h0M962 577h0M968 577h0M974 577h0" class="lit"/>
 <text x="962" y="598" class="code">U+0061</text>
 <text x="962" y="609" class="name">a</text>
-<text x="962" y="620" class="evidence">photo</text>
+<text x="962" y="620" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0062">
 <rect x="41" y="630" width="42" height="54" class="cell"/>
 <path d="M50 639h0M50 645h0M50 651h0M50 657h0M62 657h0M68 657h0M50 663h0M56 663h0M74 663h0M50 669h0M74 669h0M50 675h0M56 675h0M62 675h0M68 675h0" class="lit"/>
 <text x="62" y="696" class="code">U+0062</text>
 <text x="62" y="707" class="name">b</text>
-<text x="62" y="718" class="evidence">photo</text>
+<text x="62" y="718" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0063">
 <rect x="141" y="630" width="42" height="54" class="cell"/>
 <path d="M156 651h0M162 651h0M168 651h0M150 657h0M150 663h0M150 669h0M156 675h0M162 675h0M168 675h0" class="lit"/>
 <text x="162" y="696" class="code">U+0063</text>
 <text x="162" y="707" class="name">c</text>
-<text x="162" y="718" class="evidence">guide</text>
+<text x="162" y="718" class="evidence">trainer guide</text>
 </g>
 <g id="U+0064">
 <rect x="241" y="630" width="42" height="54" class="cell"/>
 <path d="M274 639h0M274 645h0M274 651h0M256 657h0M262 657h0M274 657h0M250 663h0M268 663h0M274 663h0M250 669h0M274 669h0M256 675h0M262 675h0M268 675h0M274 675h0" class="lit"/>
 <text x="262" y="696" class="code">U+0064</text>
 <text x="262" y="707" class="name">d</text>
-<text x="262" y="718" class="evidence">photo</text>
+<text x="262" y="718" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0065">
 <rect x="341" y="630" width="42" height="54" class="cell"/>
 <path d="M356 651h0M362 651h0M368 651h0M350 657h0M374 657h0M350 663h0M356 663h0M362 663h0M368 663h0M374 663h0M350 669h0M356 675h0M362 675h0M368 675h0" class="lit"/>
 <text x="362" y="696" class="code">U+0065</text>
 <text x="362" y="707" class="name">e</text>
-<text x="362" y="718" class="evidence">photo</text>
+<text x="362" y="718" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0066">
 <rect x="441" y="630" width="42" height="54" class="cell"/>
 <path d="M462 639h0M468 639h0M456 645h0M474 645h0M456 651h0M450 657h0M456 657h0M462 657h0M456 663h0M456 669h0M456 675h0" class="lit"/>
 <text x="462" y="696" class="code">U+0066</text>
 <text x="462" y="707" class="name">f</text>
-<text x="462" y="718" class="evidence">guide</text>
+<text x="462" y="718" class="evidence">trainer guide</text>
 </g>
 <g id="U+0067">
 <rect x="541" y="630" width="42" height="54" class="cell"/>
 <path d="M556 645h0M562 645h0M568 645h0M550 651h0M574 651h0M550 657h0M574 657h0M556 663h0M562 663h0M568 663h0M574 663h0M574 669h0M556 675h0M562 675h0M568 675h0" class="lit"/>
 <text x="562" y="696" class="code">U+0067</text>
 <text x="562" y="707" class="name">g</text>
-<text x="562" y="718" class="evidence">photo</text>
+<text x="562" y="718" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0068">
 <rect x="641" y="630" width="42" height="54" class="cell"/>
 <path d="M650 639h0M650 645h0M650 651h0M662 651h0M668 651h0M650 657h0M656 657h0M674 657h0M650 663h0M674 663h0M650 669h0M674 669h0M650 675h0M674 675h0" class="lit"/>
 <text x="662" y="696" class="code">U+0068</text>
 <text x="662" y="707" class="name">h</text>
-<text x="662" y="718" class="evidence">guide</text>
+<text x="662" y="718" class="evidence">trainer guide</text>
 </g>
 <g id="U+0069">
 <rect x="741" y="630" width="42" height="54" class="cell"/>
 <path d="M762 639h0M756 651h0M762 651h0M762 657h0M762 663h0M762 669h0M756 675h0M762 675h0M768 675h0" class="lit"/>
 <text x="762" y="696" class="code">U+0069</text>
 <text x="762" y="707" class="name">i</text>
-<text x="762" y="718" class="evidence">guide</text>
+<text x="762" y="718" class="evidence">trainer guide</text>
 </g>
 <g id="U+006A">
 <rect x="841" y="630" width="42" height="54" class="cell"/>
@@ -497,147 +497,147 @@ text { font-family: Consolas, Menlo, monospace; text-anchor: middle; fill: #d8d8
 <path d="M950 639h0M950 645h0M950 651h0M968 651h0M950 657h0M962 657h0M950 663h0M956 663h0M950 669h0M962 669h0M950 675h0M968 675h0" class="lit"/>
 <text x="962" y="696" class="code">U+006B</text>
 <text x="962" y="707" class="name">k</text>
-<text x="962" y="718" class="evidence">guide</text>
+<text x="962" y="718" class="evidence">trainer guide</text>
 </g>
 <g id="U+006C">
 <rect x="41" y="728" width="42" height="54" class="cell"/>
 <path d="M56 737h0M62 737h0M62 743h0M62 749h0M62 755h0M62 761h0M62 767h0M56 773h0M62 773h0M68 773h0" class="lit"/>
 <text x="62" y="794" class="code">U+006C</text>
 <text x="62" y="805" class="name">l</text>
-<text x="62" y="816" class="evidence">photo</text>
+<text x="62" y="816" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+006D">
 <rect x="141" y="728" width="42" height="54" class="cell"/>
 <path d="M150 749h0M156 749h0M168 749h0M150 755h0M162 755h0M174 755h0M150 761h0M174 761h0M150 767h0M174 767h0M150 773h0M174 773h0" class="lit"/>
 <text x="162" y="794" class="code">U+006D</text>
 <text x="162" y="805" class="name">m</text>
-<text x="162" y="816" class="evidence">photo</text>
+<text x="162" y="816" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+006E">
 <rect x="241" y="728" width="42" height="54" class="cell"/>
 <path d="M250 749h0M262 749h0M268 749h0M250 755h0M256 755h0M274 755h0M250 761h0M274 761h0M250 767h0M274 767h0M250 773h0M274 773h0" class="lit"/>
 <text x="262" y="794" class="code">U+006E</text>
 <text x="262" y="805" class="name">n</text>
-<text x="262" y="816" class="evidence">photo</text>
+<text x="262" y="816" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+006F">
 <rect x="341" y="728" width="42" height="54" class="cell"/>
 <path d="M356 749h0M362 749h0M368 749h0M350 755h0M374 755h0M350 761h0M374 761h0M350 767h0M374 767h0M356 773h0M362 773h0M368 773h0" class="lit"/>
 <text x="362" y="794" class="code">U+006F</text>
 <text x="362" y="805" class="name">o</text>
-<text x="362" y="816" class="evidence">photo</text>
+<text x="362" y="816" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0070">
 <rect x="441" y="728" width="42" height="54" class="cell"/>
 <path d="M450 749h0M456 749h0M462 749h0M468 749h0M450 755h0M474 755h0M450 761h0M456 761h0M462 761h0M468 761h0M450 767h0M450 773h0" class="lit"/>
 <text x="462" y="794" class="code">U+0070</text>
 <text x="462" y="805" class="name">p</text>
-<text x="462" y="816" class="evidence">photo</text>
+<text x="462" y="816" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0071">
 <rect x="541" y="728" width="42" height="54" class="cell"/>
 <path d="M556 749h0M562 749h0M568 749h0M574 749h0M550 755h0M574 755h0M556 761h0M562 761h0M568 761h0M574 761h0M574 767h0M574 773h0" class="lit"/>
 <text x="562" y="794" class="code">U+0071</text>
 <text x="562" y="805" class="name">q</text>
-<text x="562" y="816" class="evidence">guide</text>
+<text x="562" y="816" class="evidence">trainer guide</text>
 </g>
 <g id="U+0072">
 <rect x="641" y="728" width="42" height="54" class="cell"/>
 <path d="M650 749h0M662 749h0M668 749h0M650 755h0M656 755h0M674 755h0M650 761h0M650 767h0M650 773h0" class="lit"/>
 <text x="662" y="794" class="code">U+0072</text>
 <text x="662" y="805" class="name">r</text>
-<text x="662" y="816" class="evidence">photo</text>
+<text x="662" y="816" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0073">
 <rect x="741" y="728" width="42" height="54" class="cell"/>
 <path d="M756 749h0M762 749h0M768 749h0M750 755h0M756 761h0M762 761h0M768 761h0M774 767h0M756 773h0M762 773h0M768 773h0" class="lit"/>
 <text x="762" y="794" class="code">U+0073</text>
 <text x="762" y="805" class="name">s</text>
-<text x="762" y="816" class="evidence">guide</text>
+<text x="762" y="816" class="evidence">trainer guide</text>
 </g>
 <g id="U+0074">
 <rect x="841" y="728" width="42" height="54" class="cell"/>
 <path d="M856 737h0M856 743h0M850 749h0M856 749h0M862 749h0M856 755h0M856 761h0M856 767h0M874 767h0M862 773h0M868 773h0" class="lit"/>
 <text x="862" y="794" class="code">U+0074</text>
 <text x="862" y="805" class="name">t</text>
-<text x="862" y="816" class="evidence">photo</text>
+<text x="862" y="816" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0075">
 <rect x="941" y="728" width="42" height="54" class="cell"/>
 <path d="M950 749h0M974 749h0M950 755h0M974 755h0M950 761h0M974 761h0M950 767h0M968 767h0M974 767h0M956 773h0M962 773h0M974 773h0" class="lit"/>
 <text x="962" y="794" class="code">U+0075</text>
 <text x="962" y="805" class="name">u</text>
-<text x="962" y="816" class="evidence">photo</text>
+<text x="962" y="816" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+0076">
 <rect x="41" y="826" width="42" height="54" class="cell"/>
 <path d="M50 847h0M74 847h0M50 853h0M74 853h0M50 859h0M74 859h0M56 865h0M68 865h0M62 871h0" class="lit"/>
 <text x="62" y="892" class="code">U+0076</text>
 <text x="62" y="903" class="name">v</text>
-<text x="62" y="914" class="evidence">guide</text>
+<text x="62" y="914" class="evidence">trainer guide</text>
 </g>
 <g id="U+0077">
 <rect x="141" y="826" width="42" height="54" class="cell"/>
-<path d="M150 847h0M174 847h0M150 853h0M174 853h0M150 859h0M162 859h0M174 859h0M150 865h0M162 865h0M174 865h0M156 871h0M168 871h0" class="lit"/>
+<path d="M150 847h0M174 847h0M150 853h0M174 853h0M150 859h0M174 859h0M150 865h0M162 865h0M174 865h0M156 871h0M168 871h0" class="lit"/>
 <text x="162" y="892" class="code">U+0077</text>
 <text x="162" y="903" class="name">w</text>
-<text x="162" y="914" class="evidence">guide</text>
+<text x="162" y="914" class="evidence">trainer</text>
 </g>
 <g id="U+0078">
 <rect x="241" y="826" width="42" height="54" class="cell"/>
 <path d="M250 847h0M274 847h0M256 853h0M268 853h0M262 859h0M256 865h0M268 865h0M250 871h0M274 871h0" class="lit"/>
 <text x="262" y="892" class="code">U+0078</text>
 <text x="262" y="903" class="name">x</text>
-<text x="262" y="914" class="evidence">guide</text>
+<text x="262" y="914" class="evidence">trainer guide</text>
 </g>
 <g id="U+0079">
 <rect x="341" y="826" width="42" height="54" class="cell"/>
 <path d="M350 847h0M374 847h0M350 853h0M374 853h0M356 859h0M362 859h0M368 859h0M374 859h0M374 865h0M356 871h0M362 871h0M368 871h0" class="lit"/>
 <text x="362" y="892" class="code">U+0079</text>
 <text x="362" y="903" class="name">y</text>
-<text x="362" y="914" class="evidence">photo</text>
+<text x="362" y="914" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+007A">
 <rect x="441" y="826" width="42" height="54" class="cell"/>
 <path d="M450 847h0M456 847h0M462 847h0M468 847h0M474 847h0M468 853h0M462 859h0M456 865h0M450 871h0M456 871h0M462 871h0M468 871h0M474 871h0" class="lit"/>
 <text x="462" y="892" class="code">U+007A</text>
 <text x="462" y="903" class="name">z</text>
-<text x="462" y="914" class="evidence">guide</text>
+<text x="462" y="914" class="evidence">trainer guide</text>
 </g>
 <g id="U+007C">
 <rect x="541" y="826" width="42" height="54" class="cell"/>
 <path d="M562 829h0M562 835h0M562 841h0M562 847h0M562 853h0M562 859h0M562 865h0M562 871h0M562 877h0" class="lit"/>
 <text x="562" y="892" class="code">U+007C</text>
 <text x="562" y="903" class="name">|</text>
-<text x="562" y="914" class="evidence">photo</text>
+<text x="562" y="914" class="evidence">photo trainer guide</text>
 </g>
 <g id="U+E000">
 <rect x="641" y="826" width="42" height="54" class="cell"/>
 <path d="M644 835h0M650 835h0M656 835h0M662 835h0M668 835h0M674 835h0M680 835h0M644 841h0M650 841h0M656 841h0M662 841h0M668 841h0M674 841h0M680 841h0" class="lit"/>
 <text x="662" y="892" class="code">U+E000</text>
 <text x="662" y="903" class="name">page-bar</text>
-<text x="662" y="914" class="evidence">photo</text>
+<text x="662" y="914" class="evidence">photo trainer</text>
 </g>
 <g id="U+00B0">
 <rect x="741" y="826" width="42" height="54" class="cell"/>
 <path d="M762 835h0M756 841h0M768 841h0M762 847h0" class="lit"/>
 <text x="762" y="892" class="code">U+00B0</text>
 <text x="762" y="903" class="name">degree</text>
-<text x="762" y="914" class="evidence">guide</text>
+<text x="762" y="914" class="evidence">trainer guide</text>
 </g>
 <g id="U+00B1">
 <rect x="841" y="826" width="42" height="54" class="cell"/>
 <path d="M862 835h0M862 841h0M850 847h0M856 847h0M862 847h0M868 847h0M874 847h0M862 853h0M862 859h0M850 871h0M856 871h0M862 871h0M868 871h0M874 871h0" class="lit"/>
 <text x="862" y="892" class="code">U+00B1</text>
 <text x="862" y="903" class="name">plus-minus</text>
-<text x="862" y="914" class="evidence">guide</text>
+<text x="862" y="914" class="evidence">trainer guide</text>
 </g>
 <g id="U+00A9">
 <rect x="941" y="826" width="42" height="54" class="cell"/>
 <path d="M956 835h0M962 835h0M950 841h0M968 841h0M944 847h0M956 847h0M962 847h0M974 847h0M944 853h0M956 853h0M974 853h0M944 859h0M956 859h0M974 859h0M944 865h0M956 865h0M962 865h0M974 865h0M950 871h0M968 871h0M956 877h0M962 877h0" class="lit"/>
 <text x="962" y="892" class="code">U+00A9</text>
 <text x="962" y="903" class="name">copyright</text>
-<text x="962" y="914" class="evidence">guide</text>
+<text x="962" y="914" class="evidence">trainer guide</text>
 </g>
 <g id="U+2190">
 <rect x="41" y="924" width="42" height="54" class="cell"/>
@@ -651,7 +651,7 @@ text { font-family: Consolas, Menlo, monospace; text-anchor: middle; fill: #d8d8
 <path d="M162 933h0M156 939h0M162 939h0M168 939h0M150 945h0M162 945h0M174 945h0M162 951h0M162 957h0M162 963h0M162 969h0" class="lit"/>
 <text x="162" y="990" class="code">U+2191</text>
 <text x="162" y="1001" class="name">arrow-up</text>
-<text x="162" y="1012" class="evidence">guide</text>
+<text x="162" y="1012" class="evidence">trainer guide</text>
 </g>
 <g id="U+2192">
 <rect x="241" y="924" width="42" height="54" class="cell"/>
@@ -672,21 +672,21 @@ text { font-family: Consolas, Menlo, monospace; text-anchor: middle; fill: #d8d8
 <path d="M450 933h0M456 933h0M462 933h0M468 933h0M450 939h0M474 939h0M450 945h0M474 945h0M444 951h0M450 951h0M456 951h0M462 951h0M468 951h0M474 951h0M480 951h0M450 957h0M474 957h0M450 963h0M474 963h0M450 969h0M456 969h0M462 969h0M468 969h0" class="lit"/>
 <text x="462" y="990" class="code">U+0110</text>
 <text x="462" y="1001" class="name">direct-to</text>
-<text x="462" y="1012" class="evidence">guide</text>
+<text x="462" y="1012" class="evidence">trainer guide</text>
 </g>
 <g id="U+25B6">
 <rect x="541" y="924" width="42" height="54" class="cell"/>
-<path d="M556 939h0M556 945h0M562 945h0M544 951h0M550 951h0M556 951h0M562 951h0M568 951h0M556 957h0M562 957h0M556 963h0" class="lit"/>
+<path d="M562 939h0M562 945h0M568 945h0M544 951h0M550 951h0M556 951h0M562 951h0M568 951h0M574 951h0M562 957h0M568 957h0M562 963h0" class="lit"/>
 <text x="562" y="990" class="code">U+25B6</text>
 <text x="562" y="1001" class="name">active-arrow</text>
-<text x="562" y="1012" class="evidence">guide</text>
+<text x="562" y="1012" class="evidence">trainer</text>
 </g>
 <g id="U+250C">
 <rect x="641" y="924" width="42" height="54" class="cell"/>
 <path d="M650 951h0M656 951h0M662 951h0M668 951h0M674 951h0M650 957h0M650 963h0M650 969h0M650 975h0" class="lit"/>
 <text x="662" y="990" class="code">U+250C</text>
 <text x="662" y="1001" class="name">leg-from</text>
-<text x="662" y="1012" class="evidence">guide</text>
+<text x="662" y="1012" class="evidence">trainer guide</text>
 </g>
 <g id="U+2502">
 <rect x="741" y="924" width="42" height="54" class="cell"/>
@@ -700,119 +700,119 @@ text { font-family: Consolas, Menlo, monospace; text-anchor: middle; fill: #d8d8
 <path d="M850 927h0M850 933h0M850 939h0M862 939h0M850 945h0M862 945h0M868 945h0M850 951h0M856 951h0M862 951h0M868 951h0M874 951h0M862 957h0M868 957h0M862 963h0" class="lit"/>
 <text x="862" y="990" class="code">U+2514</text>
 <text x="862" y="1001" class="name">leg-to</text>
-<text x="862" y="1012" class="evidence">guide</text>
+<text x="862" y="1012" class="evidence">trainer guide</text>
 </g>
 <g id="U+FF10">
 <rect x="941" y="924" width="42" height="54" class="cell"/>
 <path d="M950 927h0M956 927h0M962 927h0M968 927h0M944 933h0M950 933h0M956 933h0M962 933h0M968 933h0M974 933h0M944 939h0M950 939h0M968 939h0M974 939h0M944 945h0M950 945h0M968 945h0M974 945h0M944 951h0M950 951h0M968 951h0M974 951h0M944 957h0M950 957h0M968 957h0M974 957h0M944 963h0M950 963h0M956 963h0M962 963h0M968 963h0M974 963h0M950 969h0M956 969h0M962 969h0M968 969h0" class="lit"/>
 <text x="962" y="990" class="code">U+FF10</text>
 <text x="962" y="1001" class="name">large-0</text>
-<text x="962" y="1012" class="evidence">guide</text>
+<text x="962" y="1012" class="evidence">trainer guide</text>
 </g>
 <g id="U+FF11">
 <rect x="41" y="1022" width="42" height="54" class="cell"/>
 <path d="M56 1025h0M62 1025h0M50 1031h0M56 1031h0M62 1031h0M50 1037h0M56 1037h0M62 1037h0M56 1043h0M62 1043h0M56 1049h0M62 1049h0M56 1055h0M62 1055h0M50 1061h0M56 1061h0M62 1061h0M68 1061h0M50 1067h0M56 1067h0M62 1067h0M68 1067h0" class="lit"/>
 <text x="62" y="1088" class="code">U+FF11</text>
 <text x="62" y="1099" class="name">large-1</text>
-<text x="62" y="1110" class="evidence">guide</text>
+<text x="62" y="1110" class="evidence">trainer guide</text>
 </g>
 <g id="U+FF12">
 <rect x="141" y="1022" width="42" height="54" class="cell"/>
 <path d="M150 1025h0M156 1025h0M162 1025h0M168 1025h0M144 1031h0M150 1031h0M156 1031h0M162 1031h0M168 1031h0M174 1031h0M144 1037h0M150 1037h0M168 1037h0M174 1037h0M168 1043h0M174 1043h0M162 1049h0M168 1049h0M150 1055h0M156 1055h0M162 1055h0M144 1061h0M150 1061h0M156 1061h0M162 1061h0M168 1061h0M174 1061h0M144 1067h0M150 1067h0M156 1067h0M162 1067h0M168 1067h0M174 1067h0" class="lit"/>
 <text x="162" y="1088" class="code">U+FF12</text>
 <text x="162" y="1099" class="name">large-2</text>
-<text x="162" y="1110" class="evidence">guide</text>
+<text x="162" y="1110" class="evidence">trainer guide</text>
 </g>
 <g id="U+FF13">
 <rect x="241" y="1022" width="42" height="54" class="cell"/>
-<path d="M244 1025h0M250 1025h0M256 1025h0M262 1025h0M268 1025h0M244 1031h0M250 1031h0M256 1031h0M262 1031h0M268 1031h0M274 1031h0M268 1037h0M274 1037h0M244 1043h0M250 1043h0M256 1043h0M262 1043h0M268 1043h0M274 1043h0M244 1049h0M250 1049h0M256 1049h0M262 1049h0M268 1049h0M268 1055h0M274 1055h0M244 1061h0M250 1061h0M256 1061h0M262 1061h0M268 1061h0M274 1061h0M244 1067h0M250 1067h0M256 1067h0M262 1067h0M268 1067h0" class="lit"/>
+<path d="M244 1025h0M250 1025h0M256 1025h0M262 1025h0M268 1025h0M244 1031h0M250 1031h0M256 1031h0M262 1031h0M268 1031h0M274 1031h0M268 1037h0M274 1037h0M250 1043h0M256 1043h0M262 1043h0M268 1043h0M274 1043h0M250 1049h0M256 1049h0M262 1049h0M268 1049h0M268 1055h0M274 1055h0M244 1061h0M250 1061h0M256 1061h0M262 1061h0M268 1061h0M274 1061h0M244 1067h0M250 1067h0M256 1067h0M262 1067h0M268 1067h0" class="lit"/>
 <text x="262" y="1088" class="code">U+FF13</text>
 <text x="262" y="1099" class="name">large-3</text>
-<text x="262" y="1110" class="evidence">guide</text>
+<text x="262" y="1110" class="evidence">trainer</text>
 </g>
 <g id="U+FF14">
 <rect x="341" y="1022" width="42" height="54" class="cell"/>
-<path d="M362 1025h0M368 1025h0M356 1031h0M362 1031h0M368 1031h0M350 1037h0M356 1037h0M362 1037h0M368 1037h0M344 1043h0M350 1043h0M362 1043h0M368 1043h0M344 1049h0M350 1049h0M356 1049h0M362 1049h0M368 1049h0M374 1049h0M344 1055h0M350 1055h0M356 1055h0M362 1055h0M368 1055h0M374 1055h0M362 1061h0M368 1061h0M362 1067h0M368 1067h0" class="lit"/>
+<path d="M362 1025h0M368 1025h0M356 1031h0M362 1031h0M368 1031h0M350 1037h0M362 1037h0M368 1037h0M344 1043h0M362 1043h0M368 1043h0M344 1049h0M350 1049h0M356 1049h0M362 1049h0M368 1049h0M374 1049h0M344 1055h0M350 1055h0M356 1055h0M362 1055h0M368 1055h0M374 1055h0M362 1061h0M368 1061h0M362 1067h0M368 1067h0" class="lit"/>
 <text x="362" y="1088" class="code">U+FF14</text>
 <text x="362" y="1099" class="name">large-4</text>
-<text x="362" y="1110" class="evidence">guide</text>
+<text x="362" y="1110" class="evidence">trainer</text>
 </g>
 <g id="U+FF15">
 <rect x="441" y="1022" width="42" height="54" class="cell"/>
 <path d="M444 1025h0M450 1025h0M456 1025h0M462 1025h0M468 1025h0M474 1025h0M444 1031h0M450 1031h0M456 1031h0M462 1031h0M468 1031h0M474 1031h0M444 1037h0M450 1037h0M444 1043h0M450 1043h0M456 1043h0M462 1043h0M468 1043h0M444 1049h0M450 1049h0M456 1049h0M462 1049h0M468 1049h0M474 1049h0M468 1055h0M474 1055h0M444 1061h0M450 1061h0M456 1061h0M462 1061h0M468 1061h0M474 1061h0M444 1067h0M450 1067h0M456 1067h0M462 1067h0M468 1067h0" class="lit"/>
 <text x="462" y="1088" class="code">U+FF15</text>
 <text x="462" y="1099" class="name">large-5</text>
-<text x="462" y="1110" class="evidence">guide</text>
+<text x="462" y="1110" class="evidence">trainer guide</text>
 </g>
 <g id="U+FF16">
 <rect x="541" y="1022" width="42" height="54" class="cell"/>
 <path d="M556 1025h0M562 1025h0M568 1025h0M550 1031h0M556 1031h0M562 1031h0M568 1031h0M544 1037h0M550 1037h0M544 1043h0M550 1043h0M556 1043h0M562 1043h0M568 1043h0M544 1049h0M550 1049h0M556 1049h0M562 1049h0M568 1049h0M574 1049h0M544 1055h0M550 1055h0M568 1055h0M574 1055h0M544 1061h0M550 1061h0M556 1061h0M562 1061h0M568 1061h0M574 1061h0M550 1067h0M556 1067h0M562 1067h0M568 1067h0" class="lit"/>
 <text x="562" y="1088" class="code">U+FF16</text>
 <text x="562" y="1099" class="name">large-6</text>
-<text x="562" y="1110" class="evidence">guide</text>
+<text x="562" y="1110" class="evidence">trainer guide</text>
 </g>
 <g id="U+FF17">
 <rect x="641" y="1022" width="42" height="54" class="cell"/>
 <path d="M644 1025h0M650 1025h0M656 1025h0M662 1025h0M668 1025h0M674 1025h0M644 1031h0M650 1031h0M656 1031h0M662 1031h0M668 1031h0M674 1031h0M668 1037h0M674 1037h0M662 1043h0M668 1043h0M656 1049h0M662 1049h0M650 1055h0M656 1055h0M650 1061h0M656 1061h0M650 1067h0M656 1067h0" class="lit"/>
 <text x="662" y="1088" class="code">U+FF17</text>
 <text x="662" y="1099" class="name">large-7</text>
-<text x="662" y="1110" class="evidence">guide</text>
+<text x="662" y="1110" class="evidence">trainer guide</text>
 </g>
 <g id="U+FF18">
 <rect x="741" y="1022" width="42" height="54" class="cell"/>
 <path d="M750 1025h0M756 1025h0M762 1025h0M768 1025h0M744 1031h0M750 1031h0M756 1031h0M762 1031h0M768 1031h0M774 1031h0M744 1037h0M750 1037h0M768 1037h0M774 1037h0M744 1043h0M750 1043h0M756 1043h0M762 1043h0M768 1043h0M774 1043h0M750 1049h0M756 1049h0M762 1049h0M768 1049h0M744 1055h0M750 1055h0M768 1055h0M774 1055h0M744 1061h0M750 1061h0M756 1061h0M762 1061h0M768 1061h0M774 1061h0M750 1067h0M756 1067h0M762 1067h0M768 1067h0" class="lit"/>
 <text x="762" y="1088" class="code">U+FF18</text>
 <text x="762" y="1099" class="name">large-8</text>
-<text x="762" y="1110" class="evidence">guide</text>
+<text x="762" y="1110" class="evidence">trainer guide</text>
 </g>
 <g id="U+FF19">
 <rect x="841" y="1022" width="42" height="54" class="cell"/>
 <path d="M850 1025h0M856 1025h0M862 1025h0M868 1025h0M844 1031h0M850 1031h0M856 1031h0M862 1031h0M868 1031h0M874 1031h0M844 1037h0M850 1037h0M868 1037h0M874 1037h0M844 1043h0M850 1043h0M856 1043h0M862 1043h0M868 1043h0M874 1043h0M850 1049h0M856 1049h0M862 1049h0M868 1049h0M874 1049h0M868 1055h0M874 1055h0M850 1061h0M856 1061h0M862 1061h0M868 1061h0M850 1067h0M856 1067h0M862 1067h0" class="lit"/>
 <text x="862" y="1088" class="code">U+FF19</text>
 <text x="862" y="1099" class="name">large-9</text>
-<text x="862" y="1110" class="evidence">guide</text>
+<text x="862" y="1110" class="evidence">trainer guide</text>
 </g>
 <g id="U+E010">
 <rect x="941" y="1022" width="42" height="54" class="cell"/>
-<path d="M950 1043h0M956 1043h0M962 1043h0M950 1049h0M974 1049h0M950 1055h0M956 1055h0M974 1055h0M980 1055h0M950 1061h0M974 1061h0M950 1067h0M956 1067h0M962 1067h0M974 1067h0" class="lit"/>
+<path d="M950 1037h0M956 1037h0M962 1037h0M950 1043h0M974 1043h0M950 1049h0M956 1049h0M974 1049h0M980 1049h0M950 1055h0M974 1055h0M950 1061h0M956 1061h0M962 1061h0M974 1061h0" class="lit"/>
 <text x="962" y="1088" class="code">U+E010</text>
 <text x="962" y="1099" class="name">ent-prompt.1</text>
-<text x="962" y="1110" class="evidence">guide</text>
+<text x="962" y="1110" class="evidence">trainer guide</text>
 </g>
 <g id="U+E011">
 <rect x="41" y="1120" width="42" height="54" class="cell"/>
-<path d="M50 1147h0M62 1147h0M68 1147h0M74 1147h0M50 1153h0M68 1153h0M44 1159h0M50 1159h0M68 1159h0M50 1165h0M68 1165h0" class="lit"/>
+<path d="M50 1141h0M62 1141h0M68 1141h0M74 1141h0M50 1147h0M68 1147h0M44 1153h0M50 1153h0M68 1153h0M50 1159h0M68 1159h0" class="lit"/>
 <text x="62" y="1186" class="code">U+E011</text>
 <text x="62" y="1197" class="name">ent-prompt.2</text>
-<text x="62" y="1208" class="evidence">guide</text>
+<text x="62" y="1208" class="evidence">trainer guide</text>
 </g>
 <g id="U+E012">
 <rect x="141" y="1120" width="42" height="54" class="cell"/>
-<path d="M150 1135h0M156 1135h0M162 1135h0M150 1141h0M174 1141h0M150 1147h0M156 1147h0M174 1147h0M180 1147h0M150 1153h0M174 1153h0M150 1159h0M156 1159h0M162 1159h0M174 1159h0" class="lit"/>
+<path d="M150 1141h0M156 1141h0M162 1141h0M150 1147h0M174 1147h0M150 1153h0M156 1153h0M174 1153h0M180 1153h0M150 1159h0M174 1159h0M150 1165h0M156 1165h0M162 1165h0M174 1165h0" class="lit"/>
 <text x="162" y="1186" class="code">U+E012</text>
-<text x="162" y="1197" class="name">ent-prompt-middle.1</text>
+<text x="162" y="1197" class="name">ent-prompt-low.1</text>
 <text x="162" y="1208" class="evidence">guide</text>
 </g>
 <g id="U+E013">
 <rect x="241" y="1120" width="42" height="54" class="cell"/>
-<path d="M250 1141h0M262 1141h0M268 1141h0M274 1141h0M250 1147h0M268 1147h0M244 1153h0M250 1153h0M268 1153h0M250 1159h0M268 1159h0" class="lit"/>
+<path d="M250 1147h0M262 1147h0M268 1147h0M274 1147h0M250 1153h0M268 1153h0M244 1159h0M250 1159h0M268 1159h0M250 1165h0M268 1165h0" class="lit"/>
 <text x="262" y="1186" class="code">U+E013</text>
-<text x="262" y="1197" class="name">ent-prompt-middle.2</text>
+<text x="262" y="1197" class="name">ent-prompt-low.2</text>
 <text x="262" y="1208" class="evidence">guide</text>
 </g>
 <g id="U+E014">
 <rect x="341" y="1120" width="42" height="54" class="cell"/>
-<path d="M350 1129h0M356 1129h0M362 1129h0M350 1135h0M356 1135h0M362 1135h0M368 1135h0M350 1141h0M356 1141h0M368 1141h0M374 1141h0M380 1141h0M350 1147h0M356 1147h0M374 1147h0M380 1147h0M350 1153h0M356 1153h0M350 1159h0M356 1159h0M350 1165h0M356 1165h0" class="lit"/>
+<path d="M356 1129h0M362 1129h0M368 1129h0M356 1135h0M362 1135h0M368 1135h0M374 1135h0M356 1141h0M362 1141h0M374 1141h0M380 1141h0M356 1147h0M362 1147h0M380 1147h0M356 1153h0M362 1153h0M356 1159h0M362 1159h0M356 1165h0M362 1165h0" class="lit"/>
 <text x="362" y="1186" class="code">U+E014</text>
 <text x="362" y="1197" class="name">message-prompt.1</text>
-<text x="362" y="1208" class="evidence">guide</text>
+<text x="362" y="1208" class="evidence">trainer</text>
 </g>
 <g id="U+E015">
 <rect x="441" y="1120" width="42" height="54" class="cell"/>
-<path d="M450 1129h0M456 1129h0M462 1129h0M444 1135h0M450 1135h0M456 1135h0M462 1135h0M444 1141h0M456 1141h0M462 1141h0M456 1147h0M462 1147h0M456 1153h0M462 1153h0M456 1159h0M462 1159h0M456 1165h0M462 1165h0" class="lit"/>
+<path d="M456 1129h0M462 1129h0M468 1129h0M450 1135h0M456 1135h0M462 1135h0M468 1135h0M444 1141h0M450 1141h0M462 1141h0M468 1141h0M444 1147h0M462 1147h0M468 1147h0M462 1153h0M468 1153h0M462 1159h0M468 1159h0M462 1165h0M468 1165h0" class="lit"/>
 <text x="462" y="1186" class="code">U+E015</text>
 <text x="462" y="1197" class="name">message-prompt.2</text>
-<text x="462" y="1208" class="evidence">guide</text>
+<text x="462" y="1208" class="evidence">trainer</text>
 </g>
 <g id="U+E016">
 <rect x="541" y="1120" width="42" height="54" class="cell"/>
@@ -926,117 +926,131 @@ text { font-family: Consolas, Menlo, monospace; text-anchor: middle; fill: #d8d8
 <text x="62" y="1393" class="name">short-dash</text>
 <text x="62" y="1404" class="evidence">guide</text>
 </g>
-<g id="U+2022">
-<rect x="141" y="1316" width="42" height="54" class="cell"/>
-<path d="M162 1337h0M156 1343h0M162 1343h0M168 1343h0M162 1349h0" class="lit"/>
-<text x="162" y="1382" class="code">U+2022</text>
-<text x="162" y="1393" class="name">cdi-dot</text>
-<text x="162" y="1404" class="evidence">guide</text>
-</g>
-<g id="U+2503">
-<rect x="241" y="1316" width="42" height="54" class="cell"/>
-<path d="M262 1331h0M268 1331h0M262 1337h0M268 1337h0M262 1343h0M268 1343h0M262 1349h0M268 1349h0M262 1355h0M268 1355h0M262 1361h0M268 1361h0M262 1367h0M268 1367h0" class="lit"/>
-<text x="262" y="1382" class="code">U+2503</text>
-<text x="262" y="1393" class="name">cdi-needle</text>
-<text x="262" y="1404" class="evidence">guide</text>
-</g>
-<g id="U+25B2">
-<rect x="341" y="1316" width="42" height="54" class="cell"/>
-<path d="M356 1331h0M362 1331h0M350 1337h0M356 1337h0M362 1337h0M368 1337h0M344 1343h0M350 1343h0M356 1343h0M362 1343h0M368 1343h0M374 1343h0M344 1349h0M350 1349h0M356 1349h0M362 1349h0M368 1349h0M374 1349h0M344 1355h0M350 1355h0M356 1355h0M362 1355h0M368 1355h0M374 1355h0" class="lit"/>
-<text x="362" y="1382" class="code">U+25B2</text>
-<text x="362" y="1393" class="name">cdi-to</text>
-<text x="362" y="1404" class="evidence">guide</text>
-</g>
-<g id="U+25BC">
-<rect x="441" y="1316" width="42" height="54" class="cell"/>
-<path d="M444 1331h0M450 1331h0M456 1331h0M462 1331h0M468 1331h0M474 1331h0M444 1337h0M450 1337h0M456 1337h0M462 1337h0M468 1337h0M474 1337h0M444 1343h0M450 1343h0M456 1343h0M462 1343h0M468 1343h0M474 1343h0M450 1349h0M456 1349h0M462 1349h0M468 1349h0M456 1355h0M462 1355h0" class="lit"/>
-<text x="462" y="1382" class="code">U+25BC</text>
-<text x="462" y="1393" class="name">cdi-from</text>
-<text x="462" y="1404" class="evidence">guide</text>
-</g>
 <g id="U+E030">
-<rect x="541" y="1316" width="42" height="54" class="cell"/>
-<path d="M556 1319h0M562 1319h0M556 1331h0M562 1331h0M550 1337h0M556 1337h0M562 1337h0M568 1337h0M544 1343h0M550 1343h0M556 1343h0M562 1343h0M568 1343h0M574 1343h0M544 1349h0M550 1349h0M556 1349h0M562 1349h0M568 1349h0M574 1349h0M544 1355h0M550 1355h0M556 1355h0M562 1355h0M568 1355h0M574 1355h0M556 1361h0M562 1361h0M556 1367h0M562 1367h0" class="lit"/>
-<text x="562" y="1382" class="code">U+E030</text>
-<text x="562" y="1393" class="name">cdi-needle-to</text>
-<text x="562" y="1404" class="evidence">guide</text>
+<rect x="141" y="1316" width="42" height="54" class="cell"/>
+<path d="M156 1337h0M150 1343h0M156 1343h0M162 1343h0M156 1349h0" class="lit"/>
+<text x="162" y="1382" class="code">U+E030</text>
+<text x="162" y="1393" class="name">cdi-dot-left</text>
+<text x="162" y="1404" class="evidence">trainer</text>
 </g>
 <g id="U+E031">
+<rect x="241" y="1316" width="42" height="54" class="cell"/>
+<path d="M262 1337h0M256 1343h0M262 1343h0M268 1343h0M262 1349h0" class="lit"/>
+<text x="262" y="1382" class="code">U+E031</text>
+<text x="262" y="1393" class="name">cdi-dot-right</text>
+<text x="262" y="1404" class="evidence">trainer guide</text>
+</g>
+<g id="U+E032">
+<rect x="341" y="1316" width="42" height="54" class="cell"/>
+<path d="M380 1331h0M374 1337h0M380 1337h0M368 1343h0M374 1343h0M380 1343h0M362 1349h0M368 1349h0M374 1349h0M380 1349h0M356 1355h0M362 1355h0M368 1355h0M374 1355h0M380 1355h0" class="lit"/>
+<text x="362" y="1382" class="code">U+E032</text>
+<text x="362" y="1393" class="name">cdi-to.1</text>
+<text x="362" y="1404" class="evidence">trainer</text>
+</g>
+<g id="U+E033">
+<rect x="441" y="1316" width="42" height="54" class="cell"/>
+<path d="M444 1331h0M444 1337h0M450 1337h0M444 1343h0M450 1343h0M456 1343h0M444 1349h0M450 1349h0M456 1349h0M462 1349h0M444 1355h0M450 1355h0M456 1355h0M462 1355h0M468 1355h0" class="lit"/>
+<text x="462" y="1382" class="code">U+E033</text>
+<text x="462" y="1393" class="name">cdi-to.2</text>
+<text x="462" y="1404" class="evidence">trainer</text>
+</g>
+<g id="U+E034">
+<rect x="541" y="1316" width="42" height="54" class="cell"/>
+<path d="M556 1331h0M562 1331h0M568 1331h0M574 1331h0M580 1331h0M562 1337h0M568 1337h0M574 1337h0M580 1337h0M568 1343h0M574 1343h0M580 1343h0M574 1349h0M580 1349h0M580 1355h0" class="lit"/>
+<text x="562" y="1382" class="code">U+E034</text>
+<text x="562" y="1393" class="name">cdi-from.1</text>
+<text x="562" y="1404" class="evidence">trainer</text>
+</g>
+<g id="U+E035">
 <rect x="641" y="1316" width="42" height="54" class="cell"/>
-<path d="M656 1319h0M662 1319h0M656 1325h0M662 1325h0M644 1331h0M650 1331h0M656 1331h0M662 1331h0M668 1331h0M674 1331h0M644 1337h0M650 1337h0M656 1337h0M662 1337h0M668 1337h0M674 1337h0M644 1343h0M650 1343h0M656 1343h0M662 1343h0M668 1343h0M674 1343h0M650 1349h0M656 1349h0M662 1349h0M668 1349h0M656 1355h0M662 1355h0M656 1367h0M662 1367h0" class="lit"/>
-<text x="662" y="1382" class="code">U+E031</text>
-<text x="662" y="1393" class="name">cdi-needle-from</text>
-<text x="662" y="1404" class="evidence">guide</text>
+<path d="M644 1331h0M650 1331h0M656 1331h0M662 1331h0M668 1331h0M644 1337h0M650 1337h0M656 1337h0M662 1337h0M644 1343h0M650 1343h0M656 1343h0M644 1349h0M650 1349h0M644 1355h0" class="lit"/>
+<text x="662" y="1382" class="code">U+E035</text>
+<text x="662" y="1393" class="name">cdi-from.2</text>
+<text x="662" y="1404" class="evidence">trainer</text>
+</g>
+<g id="U+E036">
+<rect x="741" y="1316" width="42" height="54" class="cell"/>
+<path d="M780 1319h0M780 1325h0M780 1331h0M780 1337h0M780 1343h0M780 1349h0M780 1355h0M780 1361h0M780 1367h0" class="lit"/>
+<text x="762" y="1382" class="code">U+E036</text>
+<text x="762" y="1393" class="name">cdi-needle.1</text>
+<text x="762" y="1404" class="evidence">trainer</text>
+</g>
+<g id="U+E037">
+<rect x="841" y="1316" width="42" height="54" class="cell"/>
+<path d="M844 1319h0M844 1325h0M844 1331h0M844 1337h0M844 1343h0M844 1349h0M844 1355h0M844 1361h0M844 1367h0" class="lit"/>
+<text x="862" y="1382" class="code">U+E037</text>
+<text x="862" y="1393" class="name">cdi-needle.2</text>
+<text x="862" y="1404" class="evidence">trainer</text>
 </g>
 <g id="U+2708">
-<rect x="741" y="1316" width="42" height="54" class="cell"/>
-<path d="M762 1325h0M762 1331h0M750 1337h0M756 1337h0M762 1337h0M768 1337h0M774 1337h0M762 1343h0M762 1349h0M756 1355h0M762 1355h0M768 1355h0M762 1361h0" class="lit"/>
-<text x="762" y="1382" class="code">U+2708</text>
-<text x="762" y="1393" class="name">aircraft</text>
-<text x="762" y="1404" class="evidence">guide</text>
-</g>
-<g id="U+2588">
-<rect x="841" y="1316" width="42" height="54" class="cell"/>
-<path d="M844 1319h0M850 1319h0M856 1319h0M862 1319h0M868 1319h0M874 1319h0M880 1319h0M844 1325h0M850 1325h0M856 1325h0M862 1325h0M868 1325h0M874 1325h0M880 1325h0M844 1331h0M850 1331h0M856 1331h0M862 1331h0M868 1331h0M874 1331h0M880 1331h0M844 1337h0M850 1337h0M856 1337h0M862 1337h0M868 1337h0M874 1337h0M880 1337h0M844 1343h0M850 1343h0M856 1343h0M862 1343h0M868 1343h0M874 1343h0M880 1343h0M844 1349h0M850 1349h0M856 1349h0M862 1349h0M868 1349h0M874 1349h0M880 1349h0M844 1355h0M850 1355h0M856 1355h0M862 1355h0M868 1355h0M874 1355h0M880 1355h0M844 1361h0M850 1361h0M856 1361h0M862 1361h0M868 1361h0M874 1361h0M880 1361h0M844 1367h0M850 1367h0M856 1367h0M862 1367h0M868 1367h0M874 1367h0M880 1367h0" class="lit"/>
-<text x="862" y="1382" class="code">U+2588</text>
-<text x="862" y="1393" class="name">full-cell</text>
-<text x="862" y="1404" class="evidence">guide</text>
-</g>
-<g id="U+25AE">
 <rect x="941" y="1316" width="42" height="54" class="cell"/>
-<path d="M950 1325h0M956 1325h0M962 1325h0M968 1325h0M974 1325h0M950 1331h0M956 1331h0M962 1331h0M968 1331h0M974 1331h0M950 1337h0M956 1337h0M962 1337h0M968 1337h0M974 1337h0M950 1343h0M956 1343h0M962 1343h0M968 1343h0M974 1343h0M950 1349h0M956 1349h0M962 1349h0M968 1349h0M974 1349h0M950 1355h0M956 1355h0M962 1355h0M968 1355h0M974 1355h0M950 1361h0M956 1361h0M962 1361h0M968 1361h0M974 1361h0" class="lit"/>
-<text x="962" y="1382" class="code">U+25AE</text>
-<text x="962" y="1393" class="name">block</text>
+<path d="M962 1325h0M962 1331h0M950 1337h0M956 1337h0M962 1337h0M968 1337h0M974 1337h0M962 1343h0M962 1349h0M956 1355h0M962 1355h0M968 1355h0M962 1361h0" class="lit"/>
+<text x="962" y="1382" class="code">U+2708</text>
+<text x="962" y="1393" class="name">aircraft</text>
 <text x="962" y="1404" class="evidence">guide</text>
 </g>
-<g id="U+25AF">
+<g id="U+2588">
 <rect x="41" y="1414" width="42" height="54" class="cell"/>
-<path d="M50 1423h0M56 1423h0M62 1423h0M68 1423h0M74 1423h0M50 1429h0M74 1429h0M50 1435h0M74 1435h0M50 1441h0M74 1441h0M50 1447h0M74 1447h0M50 1453h0M74 1453h0M50 1459h0M56 1459h0M62 1459h0M68 1459h0M74 1459h0" class="lit"/>
-<text x="62" y="1480" class="code">U+25AF</text>
-<text x="62" y="1491" class="name">box</text>
+<path d="M44 1417h0M50 1417h0M56 1417h0M62 1417h0M68 1417h0M74 1417h0M80 1417h0M44 1423h0M50 1423h0M56 1423h0M62 1423h0M68 1423h0M74 1423h0M80 1423h0M44 1429h0M50 1429h0M56 1429h0M62 1429h0M68 1429h0M74 1429h0M80 1429h0M44 1435h0M50 1435h0M56 1435h0M62 1435h0M68 1435h0M74 1435h0M80 1435h0M44 1441h0M50 1441h0M56 1441h0M62 1441h0M68 1441h0M74 1441h0M80 1441h0M44 1447h0M50 1447h0M56 1447h0M62 1447h0M68 1447h0M74 1447h0M80 1447h0M44 1453h0M50 1453h0M56 1453h0M62 1453h0M68 1453h0M74 1453h0M80 1453h0M44 1459h0M50 1459h0M56 1459h0M62 1459h0M68 1459h0M74 1459h0M80 1459h0M44 1465h0M50 1465h0M56 1465h0M62 1465h0M68 1465h0M74 1465h0M80 1465h0" class="lit"/>
+<text x="62" y="1480" class="code">U+2588</text>
+<text x="62" y="1491" class="name">full-cell</text>
 <text x="62" y="1502" class="evidence">guide</text>
 </g>
-<g id="U+2592">
+<g id="U+25AE">
 <rect x="141" y="1414" width="42" height="54" class="cell"/>
-<path d="M156 1423h0M168 1423h0M150 1429h0M162 1429h0M174 1429h0M156 1435h0M168 1435h0M150 1441h0M162 1441h0M174 1441h0M156 1447h0M168 1447h0M150 1453h0M162 1453h0M174 1453h0M156 1459h0M168 1459h0" class="lit"/>
-<text x="162" y="1480" class="code">U+2592</text>
-<text x="162" y="1491" class="name">checkerboard</text>
+<path d="M150 1423h0M156 1423h0M162 1423h0M168 1423h0M174 1423h0M150 1429h0M156 1429h0M162 1429h0M168 1429h0M174 1429h0M150 1435h0M156 1435h0M162 1435h0M168 1435h0M174 1435h0M150 1441h0M156 1441h0M162 1441h0M168 1441h0M174 1441h0M150 1447h0M156 1447h0M162 1447h0M168 1447h0M174 1447h0M150 1453h0M156 1453h0M162 1453h0M168 1453h0M174 1453h0M150 1459h0M156 1459h0M162 1459h0M168 1459h0M174 1459h0" class="lit"/>
+<text x="162" y="1480" class="code">U+25AE</text>
+<text x="162" y="1491" class="name">block</text>
 <text x="162" y="1502" class="evidence">guide</text>
 </g>
-<g id="U+E040">
+<g id="U+25AF">
 <rect x="241" y="1414" width="42" height="54" class="cell"/>
-<path d="M250 1423h0M262 1423h0M274 1423h0M250 1429h0M262 1429h0M274 1429h0M250 1435h0M262 1435h0M274 1435h0M250 1441h0M262 1441h0M274 1441h0M250 1447h0M262 1447h0M274 1447h0M250 1453h0M262 1453h0M274 1453h0M250 1459h0M262 1459h0M274 1459h0" class="lit"/>
-<text x="262" y="1480" class="code">U+E040</text>
-<text x="262" y="1491" class="name">pattern-columns</text>
+<path d="M250 1423h0M256 1423h0M262 1423h0M268 1423h0M274 1423h0M250 1429h0M274 1429h0M250 1435h0M274 1435h0M250 1441h0M274 1441h0M250 1447h0M274 1447h0M250 1453h0M274 1453h0M250 1459h0M256 1459h0M262 1459h0M268 1459h0M274 1459h0" class="lit"/>
+<text x="262" y="1480" class="code">U+25AF</text>
+<text x="262" y="1491" class="name">box</text>
 <text x="262" y="1502" class="evidence">guide</text>
 </g>
-<g id="U+E041">
+<g id="U+2592">
 <rect x="341" y="1414" width="42" height="54" class="cell"/>
-<path d="M350 1423h0M356 1423h0M362 1423h0M368 1423h0M374 1423h0M350 1435h0M356 1435h0M362 1435h0M368 1435h0M374 1435h0M350 1447h0M356 1447h0M362 1447h0M368 1447h0M374 1447h0M350 1459h0M356 1459h0M362 1459h0M368 1459h0M374 1459h0" class="lit"/>
-<text x="362" y="1480" class="code">U+E041</text>
-<text x="362" y="1491" class="name">pattern-rows</text>
+<path d="M356 1423h0M368 1423h0M350 1429h0M362 1429h0M374 1429h0M356 1435h0M368 1435h0M350 1441h0M362 1441h0M374 1441h0M356 1447h0M368 1447h0M350 1453h0M362 1453h0M374 1453h0M356 1459h0M368 1459h0" class="lit"/>
+<text x="362" y="1480" class="code">U+2592</text>
+<text x="362" y="1491" class="name">checkerboard</text>
 <text x="362" y="1502" class="evidence">guide</text>
 </g>
-<g id="U+E042">
+<g id="U+E040">
 <rect x="441" y="1414" width="42" height="54" class="cell"/>
-<path d="M450 1423h0M456 1423h0M462 1423h0M468 1423h0M474 1423h0M450 1429h0M456 1429h0M468 1429h0M474 1429h0M450 1435h0M462 1435h0M474 1435h0M450 1441h0M462 1441h0M474 1441h0M450 1447h0M462 1447h0M474 1447h0M450 1453h0M456 1453h0M468 1453h0M474 1453h0M450 1459h0M456 1459h0M462 1459h0M468 1459h0M474 1459h0" class="lit"/>
-<text x="462" y="1480" class="code">U+E042</text>
-<text x="462" y="1491" class="name">pattern-frames</text>
+<path d="M450 1423h0M462 1423h0M474 1423h0M450 1429h0M462 1429h0M474 1429h0M450 1435h0M462 1435h0M474 1435h0M450 1441h0M462 1441h0M474 1441h0M450 1447h0M462 1447h0M474 1447h0M450 1453h0M462 1453h0M474 1453h0M450 1459h0M462 1459h0M474 1459h0" class="lit"/>
+<text x="462" y="1480" class="code">U+E040</text>
+<text x="462" y="1491" class="name">pattern-columns</text>
 <text x="462" y="1502" class="evidence">guide</text>
 </g>
-<g id="U+E043">
+<g id="U+E041">
 <rect x="541" y="1414" width="42" height="54" class="cell"/>
-<path d="M550 1423h0M556 1423h0M562 1423h0M574 1423h0M550 1429h0M562 1429h0M568 1429h0M574 1429h0M550 1435h0M556 1435h0M568 1435h0M574 1435h0M550 1441h0M556 1441h0M568 1441h0M574 1441h0M550 1447h0M556 1447h0M568 1447h0M574 1447h0M550 1453h0M556 1453h0M562 1453h0M574 1453h0M550 1459h0M562 1459h0M568 1459h0M574 1459h0" class="lit"/>
-<text x="562" y="1480" class="code">U+E043</text>
-<text x="562" y="1491" class="name">pattern-notches</text>
+<path d="M550 1423h0M556 1423h0M562 1423h0M568 1423h0M574 1423h0M550 1435h0M556 1435h0M562 1435h0M568 1435h0M574 1435h0M550 1447h0M556 1447h0M562 1447h0M568 1447h0M574 1447h0M550 1459h0M556 1459h0M562 1459h0M568 1459h0M574 1459h0" class="lit"/>
+<text x="562" y="1480" class="code">U+E041</text>
+<text x="562" y="1491" class="name">pattern-rows</text>
 <text x="562" y="1502" class="evidence">guide</text>
 </g>
-<g id="U+E044">
+<g id="U+E042">
 <rect x="641" y="1414" width="42" height="54" class="cell"/>
-<path d="M650 1423h0M656 1423h0M662 1423h0M668 1423h0M674 1423h0M650 1429h0M674 1429h0M650 1435h0M656 1435h0M662 1435h0M668 1435h0M674 1435h0M650 1441h0M674 1441h0M650 1447h0M656 1447h0M662 1447h0M668 1447h0M674 1447h0M650 1453h0M674 1453h0M650 1459h0M656 1459h0M662 1459h0M668 1459h0M674 1459h0" class="lit"/>
-<text x="662" y="1480" class="code">U+E044</text>
-<text x="662" y="1491" class="name">pattern-ladder</text>
+<path d="M650 1423h0M656 1423h0M662 1423h0M668 1423h0M674 1423h0M650 1429h0M656 1429h0M668 1429h0M674 1429h0M650 1435h0M662 1435h0M674 1435h0M650 1441h0M662 1441h0M674 1441h0M650 1447h0M662 1447h0M674 1447h0M650 1453h0M656 1453h0M668 1453h0M674 1453h0M650 1459h0M656 1459h0M662 1459h0M668 1459h0M674 1459h0" class="lit"/>
+<text x="662" y="1480" class="code">U+E042</text>
+<text x="662" y="1491" class="name">pattern-frames</text>
 <text x="662" y="1502" class="evidence">guide</text>
+</g>
+<g id="U+E043">
+<rect x="741" y="1414" width="42" height="54" class="cell"/>
+<path d="M750 1423h0M756 1423h0M762 1423h0M774 1423h0M750 1429h0M762 1429h0M768 1429h0M774 1429h0M750 1435h0M756 1435h0M768 1435h0M774 1435h0M750 1441h0M756 1441h0M768 1441h0M774 1441h0M750 1447h0M756 1447h0M768 1447h0M774 1447h0M750 1453h0M756 1453h0M762 1453h0M774 1453h0M750 1459h0M762 1459h0M768 1459h0M774 1459h0" class="lit"/>
+<text x="762" y="1480" class="code">U+E043</text>
+<text x="762" y="1491" class="name">pattern-notches</text>
+<text x="762" y="1502" class="evidence">guide</text>
+</g>
+<g id="U+E044">
+<rect x="841" y="1414" width="42" height="54" class="cell"/>
+<path d="M850 1423h0M856 1423h0M862 1423h0M868 1423h0M874 1423h0M850 1429h0M874 1429h0M850 1435h0M856 1435h0M862 1435h0M868 1435h0M874 1435h0M850 1441h0M874 1441h0M850 1447h0M856 1447h0M862 1447h0M868 1447h0M874 1447h0M850 1453h0M874 1453h0M850 1459h0M856 1459h0M862 1459h0M868 1459h0M874 1459h0" class="lit"/>
+<text x="862" y="1480" class="code">U+E044</text>
+<text x="862" y="1491" class="name">pattern-ladder</text>
+<text x="862" y="1502" class="evidence">guide</text>
 </g>
 <text x="12" y="1542" class="heading">The labels and symbols of the NAV 4 map (font/map.glyphs)</text>
 <g id="U+0030">
