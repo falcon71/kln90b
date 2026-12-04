@@ -1,4 +1,4 @@
-import {DefaultLodBoundaryCache, FlightPlanner} from '@microsoft/msfs-sdk';
+import {clearStatic, clearStaticCaches} from '@klncore/testing/sim/staticCaches';
 import {KLNFacilityRepository} from '../../src/data/navdata/KLNFacilityRepository';
 import {KLN90BUserWaypointsSettings} from '../../src/settings/KLN90BUserWaypoints';
 import {KLN90BUserFlightplansSettings} from '../../src/settings/KLN90BUserFlightplans';
@@ -6,22 +6,11 @@ import {KLN90BUserRemarkSettings} from '../../src/settings/KLN90BUserRemarkSetti
 import {KLN90BFailureSettings} from '../../src/settings/KLN90BFailureSettings';
 import {KLN90BEepromSettings} from '../../src/settings/KLN90BEepromSettings';
 
-/**
- * Sets a private static singleton field back to undefined. A required field that does not exist throws, so a renamed
- * singleton fails here instead of leaking into the next unit. With TypeScript's class fields for es2017 a declared but
- * never assigned static does not exist, so a boot that failed early passes required = false.
- */
-export function clearStatic(owner: Function, field: string, required: boolean): void {
-    if (!Object.prototype.hasOwnProperty.call(owner, field)) {
-        if (!required) return;
-        throw new Error(`resetSingletons: ${owner.name}.${field} does not exist. Was it renamed? Update test/harness/singletons.ts`);
-    }
-    (owner as any)[field] = undefined;
-}
+export {clearStatic};
 
 /**
- * Clears the singletons a booted unit creates, so the next bootUnit builds fresh ones on its own bus. FlightPlanner keeps
- * its planners by id; without this the next unit would get the "kln90b" planner bound to the old bus.
+ * Clears the singletons a booted unit creates, so the next bootUnit builds fresh ones on its own bus. The SDK's own caches
+ * are cleared by clearStaticCaches.
  */
 export function resetSingletons(required: boolean): void {
     clearStatic(KLNFacilityRepository, 'INSTANCE', required);
@@ -30,11 +19,5 @@ export function resetSingletons(required: boolean): void {
     clearStatic(KLN90BUserRemarkSettings, 'INSTANCE', required);
     clearStatic(KLN90BFailureSettings, 'INSTANCE', required);
     clearStatic(KLN90BEepromSettings, 'INSTANCE', required);
-    // Keyed by airspace id: the next unit would get the old boundary for a reused id. Created on the first airspace search
-    clearStatic(DefaultLodBoundaryCache, 'INSTANCE', false);
-    const planners = (FlightPlanner as any).instances;
-    if (!(planners instanceof Map)) {
-        throw new Error('resetSingletons: FlightPlanner.instances is not a Map. Did the SDK change? Update test/harness/singletons.ts');
-    }
-    planners.clear();
+    clearStaticCaches();
 }
