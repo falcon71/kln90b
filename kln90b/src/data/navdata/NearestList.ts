@@ -20,7 +20,7 @@ import {
 } from "@microsoft/msfs-sdk";
 import {Sensors} from "../../Sensors";
 import {KLN90BUserSettings, SURFACE_HRD, SURFACE_HRD_SFT} from "../../settings/KLN90BUserSettings";
-import {CalcTickable, TICK_TIME_CALC} from "../../TickController";
+import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
 import {bearingBetween} from "./Bearing";
 
 const NEAREST_TICK_TIME = 10000;

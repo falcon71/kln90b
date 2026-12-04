@@ -1,0 +1,114 @@
+import {DisplayComponent, VNode} from "@microsoft/msfs-sdk";
+import {PageProps, UiElement, UIElementChildren} from "./Page";
+import {PageType} from "../Screen";
+import {CursorController, EnterResult} from "./CursorController";
+import {CursorLook} from "../controls/FieldLook";
+
+/**
+ * A page of the page area: 16 cells by 4 rows, right of the status column (3-8). SixLineHalfPage on the KLN 90B, whose
+ * screen has two half pages where the KLN 89B has one page area.
+ *
+ * MainPage places the page; a page renders only its own cells, from the top left cell of the page area.
+ */
+export abstract class FourLinePage extends DisplayComponent<PageProps> implements UiElement {
+    /** The page type on the bezel; null for a page outside the page types */
+    abstract readonly pageType: PageType | null;
+    /** The number in the page id; null for a type with one page (ACT) */
+    abstract readonly pageNumber: number | null;
+    abstract readonly children: UIElementChildren<any>;
+    /** The cursor over the page's fields; NO_CURSOR_CONTROLLER for a page without one */
+    abstract readonly cursorController: CursorController;
+    /** The screens of this page; with more than one the page id shows a "+" (3-11) */
+    numPages = 1;
+    currentPage = 0;
+    /** The look of the cursor on this page's fields, which the page passes to each of them (spec of session 1, section 6) */
+    public readonly cursorLook = CursorLook.UnderlineStaysLit;
+    protected requiresRedraw: boolean = true;
+
+    /** A <pre> of four rows of 16 cells */
+    abstract render(): VNode;
+
+    tick(blink: boolean): void {
+        if (this.requiresRedraw) {
+            this.redraw();
+            this.requiresRedraw = false;
+        }
+    }
+
+    /** CRSR: turns the cursor on or off. Returns false on a page without a field, where nothing happens */
+    public cursorPressed(): boolean {
+        return this.cursorController.toggleCursor();
+    }
+
+    /** CLR, to the field under the cursor. Returns whether it was handled; with the cursor off nothing handles it yet */
+    public clear(): boolean {
+        return this.cursorController.clear();
+    }
+
+    /** ENT, to the field under the cursor */
+    public enter(): Promise<EnterResult> {
+        return this.cursorController.enter();
+    }
+
+    /** Whether the field under the cursor takes ENT: the status column then flashes the ENT prompt */
+    public isEnterAccepted(): boolean {
+        return this.cursorController.isEnterAccepted();
+    }
+
+    public isCursorActive(): boolean {
+        return this.cursorController.cursorActive;
+    }
+
+    public setCurrentPage(page: number): void {
+        this.currentPage = Math.min(Math.max(page, 0), this.numPages - 1);
+        this.requiresRedraw = true;
+    }
+
+    /**
+     * Shows the last screen, when the page is entered from the page after it by turning the knob back. A page that
+     * cannot tell its number of screens yet overrides it.
+     */
+    public showLastPage(): void {
+        this.setCurrentPage(this.numPages - 1);
+    }
+
+    /**
+     * The inner knob with the cursor off, on a page pushed over the page tree. Returns whether the page handled it; a
+     * pushed page that does not is popped, and the knob acts on the page beneath (MainPage.onInteractionEvent). The
+     * default does nothing. A base page never gets it: there the knob selects the page
+     */
+    public innerLeft(): boolean {
+        return false;
+    }
+
+    public innerRight(): boolean {
+        return false;
+    }
+
+    /** The inner knob turned while it is pulled out (scan). Returns whether the page handled it; the default does nothing */
+    public scanLeft(): boolean {
+        return false;
+    }
+
+    public scanRight(): boolean {
+        return false;
+    }
+
+    /** Whether MainPage shows the page bar over the page type. The pages without one are listed in docs/font.md */
+    public hasPageBar(): boolean {
+        return this.pageType !== null;
+    }
+
+    /** Six cells that stand in the bottom row of the status column in place of the page id and *CRSR*; null for none */
+    public statusRow(): string | null {
+        return null;
+    }
+
+    /**
+     * The unit refreshes slowly. The DOM changes only here, in a display tick, never when the state changes or the pilot
+     * interacts with the unit.
+     */
+    protected redraw(): void {
+    }
+
+}

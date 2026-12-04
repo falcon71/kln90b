@@ -1,5 +1,5 @@
 import {vi} from 'vitest';
-import {TICK_TIME_DISPLAY} from '../../../src/TickController';
+import {TICK_TIME_DISPLAY} from '@klncore/TickController';
 import {Mounted} from './mount';
 
 /**

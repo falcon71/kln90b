@@ -4,9 +4,12 @@ Read the root [CLAUDE.md](../CLAUDE.md) first: the monorepo rules, the commands 
 
 ## What this is
 
-A simulation of the Bendix/King **KLN 89B with ORS 02** for Microsoft Flight Simulator 2024. It is at its very
-beginning: a hello world that shows one static screen in the unit's dot matrix font and prints the H events it
-receives to the console. It exists to prove the project structure and the look of the display.
+A simulation of the Bendix/King **KLN 89B with ORS 02** for Microsoft Flight Simulator 2024. It is at its beginning:
+the unit powers on with its knob and shows the frame of its screen, the status column with fixed values, the page bar
+and the page id. The knobs walk the page types and their pages, every page is a placeholder that names the roadmap
+session that builds it, and the cursor and the field model are in place. Nothing it shows is real yet.
+
+For the wiring that takes several files to see, read **[docs/architecture.md](docs/architecture.md)**.
 
 **[docs/roadmap.md](docs/roadmap.md) is the plan from here to the first release:** the sessions, their order, what
 each one builds, and what the first release holds. Read the block of your session before you start, and bring the
@@ -20,7 +23,8 @@ document of `docs/`, not only in the roadmap.
   ORS 02 differently, ORS 02 holds; where it describes the KLN 89 and the KLN 89B differently, the KLN 89B holds.
 - The spec is the *KLN 89/89B Pilot's Guide* (006-08786-0000) and the KLN 89 trainer, whose dated checks are in
   [docs/kln89-trainer-record.md](../docs/kln89-trainer-record.md). Page numbers in comments (`3-12`) refer to this
-  guide. The trainer has known limits, recorded with the checks; its VNAV is not reliable.
+  guide; in `klncore` every page number names its guide and both guides may be cited (`klncore/CLAUDE.md`).
+  The trainer has known limits, recorded with the checks; its VNAV is not reliable.
 - The goal is faithful emulation, as for the KLN 90B. **The KLN 90B is not the spec for the KLN 89:** the units share
   much, but an assumption carried over from the KLN 90B needs its own evidence in the KLN 89 guide or the trainer.
 - **No take-home mode** (4-48), neither its warning page nor the speed and heading fields of SET 1. The KLN 90B
@@ -51,8 +55,72 @@ document of `docs/`, not only in the roadmap.
   works, so an agent can be sent for a quick check at any time. Agents have the maintainer's standing permission to
   start, use and stop the KLN 89 trainer at will. They never start or stop the virtual machine. A check adds a dated
   block to [docs/kln89-trainer-record.md](../docs/kln89-trainer-record.md).
-- The KLN 89 has no test harness of its own yet. The KLN 90B's harness (`kln90b/test/harness/`) moves to
-  `klncore/testing/` piece by piece as the KLN 89 needs it; the sim fakes are already there.
+- **Tests** run with Vitest in the stages `unit` (Node, `test/unit/`) and `render` (happy-dom, `test/render/`, reads
+  the 23 by 4 screen); the flight stage comes with session 8. The harness in `test/harness/` boots the unit headless
+  (`boot.ts`), reads the screen by position as text and as a mask of the cell looks (`render/screen.ts`), operates the
+  front panel (`FrontPanel.ts`) and has test pages outside the page tree (`pages.ts`); docs/architecture.md, part 3,
+  has the details. Test support both units need moves from `kln90b/test/harness/` to `klncore/testing/` piece by
+  piece; the sim fakes are there already. A behavior gets its test at the cheapest stage that can see it.
+
+## Architecture in brief
+
+- **Boot:** `KLN89B.tsx` (a thin `BaseInstrument`) creates `KLN89BCore`, whose `init()` parses the aircraft
+  configuration, builds the page manager, the volatile memory, the core's `PowerSupply` and `TickController`, and
+  publishes `propsReady` with **`PageProps`** (`src/pages/Page.tsx`), the one services bag every page and control
+  receives. `KLN89BPlatform` will supply what comes from outside the sim's globals; it has no member yet.
+- **Power:** the power supply calls back before its power event: at a power-on the memory is reset first and then the
+  page manager starts the main page; at a power-off it shows the `NullPage`. The unit follows only its knob until
+  session 9 reads the aircraft's power.
+- **Ticks:** the core's `TickController` runs the display at 250 ms; every fourth tick is the dark phase of every
+  flash. The loops run only while the unit is powered.
+- **Input:** H event → `KLN89B.onInteractionEvent` → `KLN89BCore` (the scan rewrite while the inner knob is pulled,
+  the log of every event, the bus) → `PageManager` → `MainPage`. Exceptions go to the error page; ENT runs async and
+  hands its promise to `reportErrors`.
+- **UI:**
+    - `MainPage.tsx` shows the status column, the divider, the page area and the page bar. It keeps a page stack for
+      the page area, whose base page is the page of the tree, and an overlay stack for full-screen pages. A pushed page
+      that does not handle a knob is popped and the knob dispatched again (the KLN 89 trainer).
+    - `PageTrees.ts` has the one tree of the page types in the order of the bezel, which `PageTreeController.ts`
+      walks: the outer knob the types, the inner knob the pages. A slot is found by `instanceof`, so every slot is a
+      class of its own; until a session builds a page, its slot is a placeholder class from `placeholderPage`.
+    - `FourLinePage` (the page area, 16 by 4) and `FullScreenPage` (23 by 4) are the page base classes.
+      `CursorController` finds the fields; the fields so far are `TextDisplay`, `CyclicField` and `Button`.
+    - `StatusColumn.tsx` holds the status column: the prompts, the mode, the page id or `*CRSR*`, a page's own row 4,
+      and the scratchpad.
+- **Settings:** the user settings are saved per aircraft model under `KLN89B.<ATC MODEL>.profile_1`. The aircraft
+  configuration is read from the `panel.xml` instrument named `KLN89B` through the core's `PanelXmlReader`; it has no
+  key yet.
+
+## Conventions
+
+These hold beyond the roadmap.
+
+- **DOM changes happen only inside display ticks** (`tick(blink)`, `redraw()`); input handlers only change state, and
+  the next tick draws it. The two exceptions: `PageContainer` swaps the full page (`NullPage`, `MainPage`) at once,
+  because a power-off stops the ticks; and the two error pages show at once.
+- **State that survives a page change lives in the volatile memory** (`props.memory`, `data/VolatileMemory.ts`), which
+  a power-on resets in place. State the unit keeps over a power cycle is a user setting. Engine state that moves to
+  the core follows the pattern in docs/architecture.md (Core 6) and `klncore/CLAUDE.md`.
+- **Storage:** every key the unit reads or writes starts with `KLN89B.`, and the saved formats are its own.
+  `test/render/Storage.test.ts` holds that the KLN 90B's data of the same aircraft stays untouched; each session that
+  saves something adds its case.
+- **Settings:** code in the core reads the settings of the core's type, `CoreUserSettingsTypes`
+  (`klncore/src/settings/CoreUserSettings.ts`). `KLN89BUserSettingsTypes` includes it, and `KLN89BUserSettings`
+  defines the settings with their defaults. The unit passes its settings to a core class through a variable typed as
+  the SDK's `UserSettingManager<KLN89BUserSettingsTypes>`, because a direct assignment of the class fails on
+  `tryGetSetting`.
+- **Failure hooks:** a core class takes what can fail from the unit; the KLN 89 passes a source in which nothing
+  fails (`batteryFailed: () => false`) until its failure system comes after the first release.
+- **The screen:** every piece of text stands in an element with `data-row` and `data-column` of its first cell.
+  Nothing covers: two visible elements never share a cell, and whoever shows something else in a cell hides what is
+  there. Hiding is by `d-none` only. An element carries at most one font class (`inverted`, `underlined`,
+  `underline-only`, `map`), and flashing changes classes on the dark tick, never the text. The screen reader of the
+  tests throws on a break of these rules.
+- **Special glyph characters are written as `\u` escapes** in source and tests. An edit tool may turn an escape into
+  the character itself; do not trust it, and check after an edit with a search for non-ASCII characters.
+- **Text and units:** the unit's text is its own: mixed case, its own abbreviations, prompts and number formats. A
+  text carried over from the KLN 90B needs its evidence in the KLN 89 guide or the trainer. Every display and editor
+  of a value with a unit takes the unit from SET 8 (3-58, ORS 02) from the day it is written.
 
 ## Bugs while the roadmap is open
 
@@ -72,8 +140,8 @@ KLN 90B, also one in core code that the KLN 90B runs, goes to a GitHub issue and
 Read **[docs/font.md](docs/font.md)** before you touch the screen, a glyph or the stylesheet. In brief:
 
 - The display is a dot matrix: 23 cells by 4 text rows, a cell is 7 dot columns by 9 dot rows, and the page bar lies
-  below the text rows. The screen is DOM text in `<pre>` rows (`src/Screen.ts`); **a lit dot is an ellipse of its own
-  in the font**, and `KLN89B.scss` makes the dots glow.
+  below the text rows. The screen is DOM text in `<pre>` rows, built by the components (`src/Screen.ts` has the
+  grid); **a lit dot is an ellipse of its own in the font**, and `KLN89B.scss` makes the dots glow.
 - **`font/matrix.glyphs` and `font/map.glyphs` are the only source of the glyphs.** The build writes the font files
   from them (`tools/font/`); no font file is committed.
 - **A glyph's picture changes only on evidence, and the evidence is written in its header:** a photo of a real unit
@@ -99,7 +167,10 @@ for the KLN 90B, the unit borrows what such an aircraft refers to:
   the Community folder at a time.
 - **The H events.** `src/HEvents.ts` has one constant per control of the KLN 89B, named for the KLN 89B, and each
   holds a KLN 90B event string. The single knob pair and the CRSR button are the KLN 90B's right ones. OBS is on
-  `KLN90B_LeftLargeKnob_Left` and NRST on `KLN90B_LeftLargeKnob_Right`.
+  `KLN90B_LeftLargeKnob_Left` and NRST on `KLN90B_LeftLargeKnob_Right`. The two internal scan events of the pulled
+  inner knob are the unit's own strings, because no aircraft sends them.
+- **The LVars** (`src/LVars.ts`): the aircraft animates the power knob and the pulled inner knob from
+  `L:KLN90B_Power` and `L:KLN90B_RightScan`, so the unit writes these two under the KLN 90B's names.
 - **The names in the sim** (`src/BorrowedIdentity.ts`): the custom element `kln-90b` and the template id `KLN90B`.
   Many aircraft do not load the unit's template file but bring a bridge page of their own (the KLN 90B wiki, "Hot
   Swapping and Package Detection"). It holds the template itself, loads only `KLN90B.js` and expects that script to
@@ -112,12 +183,16 @@ for the KLN 90B, the unit borrows what such an aircraft refers to:
   has another shape, so it sits in the middle of the panel at 5 by 6 pixels per dot and is not stretched: a
   stretched dot is an oval. The panel size and the dot size are variables of `KLN89B.scss`.
 
-Once there is a KLN 89 aircraft, the event strings in `HEvents.ts`, the names in `BorrowedIdentity.ts` and
-`tools/packageFiles.mts`, the folder and file names in `resources/`, and the panel size and the dot size change, the
-ephemeris file goes, and nothing else should have to. So:
+**Not borrowed:** the instrument name in the aircraft's `panel.xml` is the unit's own, `KLN89B`
+(`src/settings/KLN89BPlaneSettings.ts`). `panel.xml` is a text file the maintainer edits for the aircraft that carries
+the unit.
+
+Once there is a KLN 89 aircraft, the event strings in `HEvents.ts`, the LVar names in `LVars.ts`, the names in
+`BorrowedIdentity.ts` and `tools/packageFiles.mts`, the folder and file names in `resources/`, and the panel size and
+the dot size change, the ephemeris file goes, and nothing else should have to. So:
 
 - **Code uses the constants of `HEvents.ts`, never an event string.**
-- **Code uses the constants of `BorrowedIdentity.ts`, never the names.**
+- **Code uses the constants of `BorrowedIdentity.ts` and `LVars.ts`, never the names.**
 - **Everything the aircraft does not refer to is the KLN 89's own from the start:** class names, console output, and
   every id the unit will register in the sim (a flight planner id, LVars of its own).
 - **Its own storage.** The KLN 89 never reads or writes a storage key, a setting or a saved flight plan of the

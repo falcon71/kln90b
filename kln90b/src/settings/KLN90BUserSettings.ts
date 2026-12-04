@@ -1,5 +1,6 @@
 import {DefaultUserSettingManager, EventBus} from '@microsoft/msfs-sdk';
 import {Celsius, Degrees, Fahrenheit, Feet, Inhg, Knots, Mph} from "@klncore/data/Units";
+import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
 
 
 export const BARO_UNIT_INHG = true;
@@ -59,12 +60,12 @@ export const enum SuperNav5VOR {
     TLH = 3,
 }
 
-export type KLN90BUserSettingsTypes = {
+/** The settings of the core (CoreUserSettingsTypes) and those of the KLN 90B alone */
+export type KLN90BUserSettingsTypes = CoreUserSettingsTypes & {
     welcome1: string;
     welcome2: string;
     welcome3: string;
     welcome4: string;
-    powercycles: number;
     totalTime: number;
     timezone: number;
     barounit: boolean;

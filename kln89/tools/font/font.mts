@@ -25,11 +25,14 @@ export const UNITS_PER_EM = CELL_ROWS * UNITS_PER_DOT_Y;
  */
 const DOT_DIAMETER = 0.8;
 
-/** normal: the glyph. reverse: every dot of the cell except the glyph's. underline: the glyph and the bottom dot row */
-export type Variant = 'normal' | 'reverse' | 'underline';
+/**
+ * normal: the glyph. reverse: every dot of the cell except the glyph's. underline: the glyph and the bottom dot row.
+ * underline-only: the bottom dot row and nothing else, the dark phase of the cursor's flash
+ */
+export type Variant = 'normal' | 'reverse' | 'underline' | 'underline-only';
 
 /**
- * The picture of a cell in reverse video or with the cursor's underline.
+ * The picture of a cell in reverse video, with the cursor's underline or with the underline alone.
  * @param rows the picture of the glyph
  * @param variant which picture to make of it
  */
@@ -41,6 +44,8 @@ export function variantRows(rows: readonly string[], variant: Variant): string[]
             return rows.map(row => Array.from(row).map(dot => dot === '#' ? '.' : '#').join(''));
         case 'underline':
             return rows.map((row, index) => index === rows.length - 1 ? '#'.repeat(row.length) : row);
+        case 'underline-only':
+            return rows.map((row, index) => (index === rows.length - 1 ? '#' : '.').repeat(row.length));
     }
 }
 
@@ -109,7 +114,7 @@ export interface FontFile {
 }
 
 /**
- * The font files of the unit, made from the glyph tables in font/: the cells of the display in three variants with the
+ * The font files of the unit, made from the glyph tables in font/: the cells of the display in four variants with the
  * same characters, and the labels and symbols of the NAV 4 map.
  */
 export function fontFiles(): FontFile[] {
@@ -118,6 +123,7 @@ export function fontFiles(): FontFile[] {
         {fileName: 'kln89b.ttf', familyName: 'KLN89B', data: trueTypeOf('KLN89B', matrix, 'normal')},
         {fileName: 'kln89b-reverse.ttf', familyName: 'KLN89BReverse', data: trueTypeOf('KLN89BReverse', matrix, 'reverse')},
         {fileName: 'kln89b-underline.ttf', familyName: 'KLN89BUnderline', data: trueTypeOf('KLN89BUnderline', matrix, 'underline')},
+        {fileName: 'kln89b-underline-only.ttf', familyName: 'KLN89BUnderlineOnly', data: trueTypeOf('KLN89BUnderlineOnly', matrix, 'underline-only')},
         {fileName: 'kln89b-map.ttf', familyName: 'KLN89BMap', data: trueTypeOf('KLN89BMap', readGlyphs('map'), 'normal')},
     ];
 }

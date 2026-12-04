@@ -13,7 +13,7 @@ import {
 import {Interconnect} from "../Interconnect";
 import {ActiveWaypoint, ActiveWaypointChangedEvents} from "../data/flightplan/ActiveWaypoint";
 import {Hardware} from "../Hardware";
-import {PowerEvent} from "../PowerSupply";
+import {PowerEvent} from "@klncore/PowerEvent";
 
 
 const FLIGHTPLANNER_ID = "kln90b";

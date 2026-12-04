@@ -1,4 +1,4 @@
-import {CalcTickable, TICK_TIME_CALC} from "../../TickController";
+import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
 import {Sensors} from "../../Sensors";
 import {FROM, TO, VolatileMemory} from "../VolatileMemory";
 import {FlightPathUtils, GeoCircle, GeoPoint, NavMath, UnitType, UserSetting} from "@microsoft/msfs-sdk";

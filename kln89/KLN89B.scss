@@ -16,6 +16,7 @@ $panel-height: 388px;
 $cell-columns: 7;
 $cell-rows: 9;
 $columns: 23;
+$rows: 4;
 $screen-dot-columns: $columns * $cell-columns;
 $screen-dot-rows: 40;
 $page-bar-dot-row: 36;
@@ -39,7 +40,7 @@ $haze: rgba(255, 50, 10, 0.16);
 // runs the neighboring dots of a row together (the maintainer's comparison in the sim, 2026-12-04)
 $glow: drop-shadow(0 0 1px $glow-rim) drop-shadow(0 0 3px $glow-near) drop-shadow(0 0 12px $glow-far);
 
-// A lit dot is an ellipse of its own in these fonts. The three fonts of the cells have the same characters
+// A lit dot is an ellipse of its own in these fonts. The four fonts of the cells have the same characters
 @font-face {
   font-family: "KLN89B";
   src: url("./Assets/kln89b.ttf") format("truetype");
@@ -59,6 +60,15 @@ $glow: drop-shadow(0 0 1px $glow-rim) drop-shadow(0 0 3px $glow-near) drop-shado
 @font-face {
   font-family: "KLN89BUnderline";
   src: url("./Assets/kln89b-underline.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+
+// The dark phase of the cursor's flash on a page of the page area: the bottom dot row of the cell alone, so the
+// characters go dark and the underline stays lit
+@font-face {
+  font-family: "KLN89BUnderlineOnly";
+  src: url("./Assets/kln89b-underline-only.ttf") format("truetype");
   font-weight: normal;
   font-style: normal;
 }
@@ -106,11 +116,11 @@ $glow: drop-shadow(0 0 1px $glow-rim) drop-shadow(0 0 3px $glow-near) drop-shado
   filter: $glow;
 }
 
-// A text row of 23 cells. The font size is the height of a cell, so one em is nine dot rows
-.row, .page-bar {
+// Text on the screen, and the page bar. The font size is the height of a cell, so one em is nine dot rows
+[data-row], .page-bar {
+  position: absolute;
   margin: 0;
   padding: 0;
-  height: $row-height;
   font-family: KLN89B, monospace;
   font-size: $row-height;
   line-height: $row-height;
@@ -118,10 +128,91 @@ $glow: drop-shadow(0 0 1px $glow-rim) drop-shadow(0 0 3px $glow-near) drop-shado
   color: $lit;
 }
 
+// Text inside a placed element flows on from its cell: a <pre> inside it has no margin of the browser's and keeps the
+// font, which a browser does not pass on to a <pre>. The classes below come later and win over it
+[data-row] * {
+  margin: 0;
+  padding: 0;
+  font-family: inherit;
+}
+
+// Every piece of text stands in an element that names the row and the column of its first cell. The screen reader of
+// the tests reads the same two attributes (test/harness/render/screen.ts), so position and reading cannot drift apart.
+// Two visible elements never share a cell: text has no background, so both glyphs would light up in it. Whoever wants
+// to show something else in a cell hides what is there (d-none); nothing covers
+@for $row from 0 to $rows {
+  [data-row="#{$row}"] {
+    top: $row * $row-height;
+  }
+}
+
+@for $column from 0 to $columns {
+  [data-column="#{$column}"] {
+    left: $column * $cell-columns * $dot-width;
+  }
+}
+
 // The bar over the name of the page type on the bezel. The screen sets its dot column as the left edge
 .page-bar {
-  position: absolute;
   top: $page-bar-dot-row * $dot-height;
+  height: $row-height;
+}
+
+// The two error pages: plain HTML over the whole panel, not the dot matrix (spec of session 1, section 11). They speak to
+// the aircraft developer, so they use a plain font. The KLN 90B's styles in the colors of this display, with classes
+// only. Before .d-none, which must win over their display
+.errorpage, .panelxmlerrorpage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 5px;
+
+  display: flex;
+  flex-direction: column;
+
+  background-color: black;
+  color: $lit;
+  font-family: monospace;
+  font-size: 20px;
+  line-height: 21px;
+}
+
+.error-header {
+  font-size: 22px;
+}
+
+.error-message {
+  flex-grow: 1;
+  border: 1px solid $lit;
+  border-radius: 5px;
+  padding: 5px;
+
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow: auto;
+}
+
+.error-buttons {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+}
+
+.error-button {
+  border: 0;
+  background-color: $lit;
+  color: black;
+  padding: 5px;
+  margin: 5px;
+  min-width: 100px;
+  height: 100%;
+}
+
+.d-none {
+  display: none;
 }
 
 .inverted {
@@ -130,6 +221,10 @@ $glow: drop-shadow(0 0 1px $glow-rim) drop-shadow(0 0 3px $glow-near) drop-shado
 
 .underlined {
   font-family: KLN89BUnderline, monospace;
+}
+
+.underline-only {
+  font-family: KLN89BUnderlineOnly, monospace;
 }
 
 .map {

@@ -1,9 +1,9 @@
-import {CalcTickable, TICK_TIME_CALC} from "../TickController";
+import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
 import {Sensors} from "../Sensors";
 import {FLT_TIMER_POWER, KLN90BUserSettings} from "../settings/KLN90BUserSettings";
 import {DtPageState} from "../data/VolatileMemory";
 import {EventBus, UserSetting} from "@microsoft/msfs-sdk";
-import {UserMemoryLostEvent} from "../PowerSupply";
+import {UserMemoryLostEvent} from "@klncore/PowerEvent";
 
 const SAVE_INTERVALL = 60000;
 

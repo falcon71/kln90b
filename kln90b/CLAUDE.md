@@ -77,9 +77,9 @@ change what they mean; add new ones instead:
   publishes `propsReady` with **`PageProps`** (`src/pages/Page.tsx`), the single services bag every page and control
   receives. One `EventBus` is shared by everything, except the GPS receiver's private bus that syncs nothing (#463).
   User settings are saved per aircraft model under the key `"<ATC MODEL>.profile_1"`.
-- **Ticks** (`TickController.ts`): the display runs at 4 Hz (blink = every 4th tick), the calculations at 1 Hz through
-  an ordered list of tickables, and the XTK output filter at 16 Hz. They run only while powered and not
-  hot-swap-disabled.
+- **Ticks** (`TickController`, in the core as `@klncore/TickController`): the display runs at 4 Hz (blink = every 4th
+  tick), the calculations at 1 Hz through an ordered list of tickables, and the XTK output filter at 16 Hz. They run
+  only while powered and not hot-swap-disabled.
   **DOM changes happen only inside display ticks** (`tick(blink)`/`redraw()`); input handlers only change state. This
   emulates the slow CRT.
 - **Tick cost is the sim's frame time.** The sim stalls while instrument JS runs, so a long 1 Hz calculation tick is a
@@ -140,7 +140,8 @@ change what they mean; add new ones instead:
 
 - **Manual references are the spec.** Comments like `3-29` or `5-36` are page numbers in the *KLN 90B Pilot's Guide*
   (006-08773-0000, a free download linked in the README). Code that moved to `klncore` keeps its references to this
-  guide. Comments may also cite the install or maintenance manual, a
+  guide; there every page number names its guide, and a comment may cite the KLN 89's guide beside it
+  (`klncore/CLAUDE.md`). Comments may also cite the install or maintenance manual, a
   YouTube timestamp, or the KLN 89 trainer. Keep these references and add one when you implement or change behaviour.
   Dated KLN 89 trainer checks are recorded in [docs/kln89-trainer-record.md](../docs/kln89-trainer-record.md) of the repository root; a new check
   adds a block there. Test flights in the sim, how to prepare one, and the aircraft and autopilot behavior they measured
@@ -154,5 +155,6 @@ change what they mean; add new ones instead:
 - Transient errors go to the status line: publish `statusLineMessage` with a `StatusLineMessage` from the union in
   `src/controls/StatusLine.tsx`. MSG-page entries use `messageHandler.addMessage(new OneTimeMessage([...]))`, or a
   condition-driven message in `src/data/PersistentMessages.ts`.
-- Exceptions in ticks or input are caught and shown on the on-screen `ErrorPage`. Async ticks are not caught.
+- Exceptions in ticks or input are caught and shown on the on-screen `ErrorPage`. An async calculation tick is
+  caught too: `TickController.tickCalc` publishes the error of its rejected promise (#95).
 

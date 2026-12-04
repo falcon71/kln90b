@@ -28,14 +28,19 @@ import {
     NodeReference,
     SimVarValueType,
     Subscription,
+    UserSettingManager,
 } from '@microsoft/msfs-sdk';
 
 import {KLN90BPlatform} from "./KLN90BPlatform";
-import {PowerSupply, PowerEvent, UserMemoryLostEvent} from "./PowerSupply";
+import {PowerSupply} from "@klncore/PowerSupply";
+import {PowerEvent, UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {KLN90BSettingSaveManager} from "./settings/KLN90BUserSettingsSaverManager";
 import {PageProps} from "./pages/Page";
 import {PageManager} from "./pages/PageManager";
-import {TickController} from "./TickController";
+import {WelcomePage, WelcomePageProps} from "./pages/WelcomePage";
+import {NullPage} from "./pages/NullPage";
+import {LVAR_POWER} from "./LVars";
+import {TickController} from "@klncore/TickController";
 import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
 import {Sensors} from "./Sensors";
 import {Interconnect} from "./Interconnect";
@@ -67,6 +72,9 @@ import {
     EVT_L_INNER_RIGHT,
     EVT_L_OUTER_LEFT,
     EVT_L_OUTER_RIGHT,
+    EVT_POWER,
+    EVT_POWER_OFF,
+    EVT_POWER_ON,
     EVT_R_CURSOR,
     EVT_R_INNER_LEFT,
     EVT_R_INNER_RIGHT,
@@ -82,7 +90,7 @@ import {NavCalculator} from "./data/navdata/NavCalculator";
 import {AirspaceAlert} from "./data/navdata/AirspaceAlert";
 import {AudioGenerator} from "./services/AudioGenerator";
 import {HtAboveAirportAlert} from "./services/HtAboveAirportAlert";
-import {KLN90BUserSettings} from "./settings/KLN90BUserSettings";
+import {KLN90BUserSettings, KLN90BUserSettingsTypes} from "./settings/KLN90BUserSettings";
 import {wipeStorage} from "./settings/UserMemory";
 import {AltAlert} from "./services/AltAlert";
 import {UserFlightplanPersistor} from "./settings/UserFlightplanPersistor";
@@ -101,7 +109,7 @@ import {SidStar} from "./data/navdata/SidStar";
 import {SimVarSync} from "./SimVarSync";
 import {KeyboardEvent, KeyboardEventData} from "./controls/StatusLine";
 import {KeyboardSide} from "./controls/PageContainer";
-import {ErrorEvent} from "./controls/ErrorPage";
+import {ErrorEvent} from "@klncore/ErrorEvent";
 import {PanelXmlErrorEvent} from "./controls/PanelXmlErrorPage";
 import {SignalOutputFillterTick} from "./services/SignalOutputFillterTick";
 import {RollSteeringController} from "./services/RollSteeringController";
@@ -299,14 +307,29 @@ export class KLN90BCore {
         }
 
         const brightnessManager = new BrightnessManager(this.bus, this.planeSettings);
-        this.powerSupply = new PowerSupply({
+        //The props of the Turn-On page: reduced until propsReady brings the full ones
+        let welcomePageProps: WelcomePageProps | PageProps = {
             bus: this.bus,
             userSettings: this.userSettings,
             planeSettings: this.planeSettings,
             pageManager: this.pageManager,
             forceReadyToUse: forceReadyToUse,
             pendingCalls: this.pendingCalls,
-        }, brightnessManager, () => failures.isActive('battery'));
+        };
+        //Through the interface: its type parameter is covariant, the class's is not, so only the interface widens to the core's settings
+        const userSettingManager: UserSettingManager<KLN90BUserSettingsTypes> = this.userSettings;
+        this.powerSupply = new PowerSupply({
+            bus: this.bus,
+            userSettings: userSettingManager,
+            events: {toggle: EVT_POWER, on: EVT_POWER_ON, off: EVT_POWER_OFF},
+            //Real unit: fictional as a signal. L:KLN90B_Power is the position of the front-panel power knob, which has no
+            //connector pin. The supply itself is P901 pin 40 (Input.ElectricitySimVar, SimVarSync)
+            powerLVar: LVAR_POWER,
+            batteryFailed: () => failures.isActive('battery'),
+            onPowerOn: () => this.pageManager.setCurrentPage(WelcomePage, welcomePageProps),
+            onPowerOff: () => this.pageManager.setCurrentPage(NullPage, {}),
+        });
+        this.bus.getSubscriber<PropsReadyEvent>().on("propsReady").handle(props => welcomePageProps = props);
 
 
         //From now on, the welcome page may be shown. This gives us time to initialize everything here.

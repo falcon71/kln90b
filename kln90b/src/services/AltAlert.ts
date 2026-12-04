@@ -1,4 +1,4 @@
-import {CalcTickable} from "../TickController";
+import {CalcTickable} from "@klncore/TickController";
 import {AltAlertState, VolatileMemory} from "../data/VolatileMemory";
 import {KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {Sensors} from "../Sensors";

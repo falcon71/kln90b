@@ -1,6 +1,6 @@
 import {EventBus, NodeReference} from "@microsoft/msfs-sdk";
-import {PowerEvent, PowerEventData} from "./PowerSupply";
-import {ErrorEvent} from "./controls/ErrorPage";
+import {PowerEvent, PowerEventData} from "./PowerEvent";
+import {ErrorEvent} from "./ErrorEvent";
 
 export const TICK_TIME_DISPLAY = 250;
 export const TICK_TIME_CALC = 1000;
@@ -21,6 +21,9 @@ export interface CalcTickable {
 }
 
 /**
+ * The CRT timing and the video named below are evidence of the KLN 90B. The KLN 89 uses the same rates as an
+ * assumption (nothing says it differs).
+ *
  * The KLN 90B is an old and slow device. The display lags visibly and calculations are slow. This class drives
  * the internal tick.
  * In the real unit, the display is a CRT screen and line by line would be refreshed. We however simply redraw it at a

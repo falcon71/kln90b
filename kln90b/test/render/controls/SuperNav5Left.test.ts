@@ -3,7 +3,7 @@ import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
 import {approachWorld, standardRoute} from '../../harness/fixtures';
 import {courseDeg, finalCourseDeg, pointBefore} from '../../harness/flight/geo';
 import {messages, turnStackLength} from '../../harness/readers';
-import {TICK_TIME_DISPLAY} from '../../../src/TickController';
+import {TICK_TIME_DISPLAY} from '@klncore/TickController';
 import {OneTimeMessage} from '../../../src/data/MessageHandler';
 import {blinkCycle} from '../../harness/render/blink';
 import {readRows} from '../../harness/render/screen';

@@ -1,4 +1,4 @@
-import {CalcTickable} from "../TickController";
+import {CalcTickable} from "@klncore/TickController";
 import {NavPageState} from "../data/VolatileMemory";
 import {KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {Facility, FacilityType, FacilityUtils, UnitType} from "@microsoft/msfs-sdk";

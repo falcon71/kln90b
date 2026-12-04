@@ -6,7 +6,7 @@ import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {padInt} from "../../data/NumberFormat";
 import {KLN90PlaneSettings} from "../../settings/KLN90BPlaneSettings";
 import {Sensors} from "../../Sensors";
-import {TickController} from "../../TickController";
+import {TickController} from "@klncore/TickController";
 import {OthFuelDisplay} from "../../controls/displays/FuelDisplay";
 import {OthFuelFieldset, TripFuelFieldset} from "../../controls/selects/FuelFieldset";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";

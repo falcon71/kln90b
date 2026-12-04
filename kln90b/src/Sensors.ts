@@ -14,9 +14,9 @@ import {
 } from "@microsoft/msfs-sdk";
 import {pressureAlt2IndicatedAlt} from "./data/Conversions";
 import {Celsius, Degrees, Feet, Inhg, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
-import {PowerEvent, PowerEventData} from "./PowerSupply";
+import {PowerEvent, PowerEventData} from "@klncore/PowerEvent";
 import {KLN90BUserSettings} from "./settings/KLN90BUserSettings";
-import {CalcTickable} from "./TickController";
+import {CalcTickable} from "@klncore/TickController";
 import {AudioGenerator} from "./services/AudioGenerator";
 import {MessageHandler} from "./data/MessageHandler";
 import {NavMode, TO} from "./data/VolatileMemory";

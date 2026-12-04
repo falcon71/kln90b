@@ -8,6 +8,8 @@ import {readGlyphs} from '../../../tools/font/glyphs.mjs';
 import {type ReadFont, type ReadPoint, readTrueType} from './readTrueType';
 
 const files = fontFiles();
+/** The fonts of the cells, which have the same characters */
+const CELL_FONTS = ['kln89b.ttf', 'kln89b-reverse.ttf', 'kln89b-underline.ttf', 'kln89b-underline-only.ttf'];
 const fonts = new Map<string, ReadFont>(files.map(file => [file.fileName, readTrueType(file.data)]));
 const font = (fileName: string): ReadFont => fonts.get(fileName)!;
 
@@ -36,6 +38,9 @@ function center(contour: ReadPoint[]): [number, number] {
     return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
 }
 
+/** The centers of the seven dots of the bottom dot row of a cell, dot row 8 */
+const UNDERLINE = [[50, 60], [150, 60], [250, 60], [350, 60], [450, 60], [550, 60], [650, 60]];
+
 const HYPHEN = ['.......', '.......', '.......', '.......', '.#####.', '.......', '.......', '.......', '.......'];
 
 describe('variantRows', () => {
@@ -52,17 +57,24 @@ describe('variantRows', () => {
         expect(variantRows(HYPHEN, 'underline')).toEqual(
             ['.......', '.......', '.......', '.......', '.#####.', '.......', '.......', '.......', '#######']);
     });
+
+    it('lights only the bottom dot row of the cell for the dark phase of the cursor', () => {
+        expect(variantRows(HYPHEN, 'underline-only')).toEqual(
+            ['.......', '.......', '.......', '.......', '.......', '.......', '.......', '.......', '#######']);
+    });
 });
 
 describe('the font files', () => {
-    it('are the cells of the display in three variants and the map font', () => {
+    it('are the cells of the display in four variants and the map font', () => {
         expect(files.map(file => [file.fileName, file.familyName])).toEqual([
             ['kln89b.ttf', 'KLN89B'],
             ['kln89b-reverse.ttf', 'KLN89BReverse'],
             ['kln89b-underline.ttf', 'KLN89BUnderline'],
+            ['kln89b-underline-only.ttf', 'KLN89BUnderlineOnly'],
             ['kln89b-map.ttf', 'KLN89BMap'],
         ]);
-        expect(files.map(file => readTrueType(file.data).familyName)).toEqual(['KLN89B', 'KLN89BReverse', 'KLN89BUnderline', 'KLN89BMap']);
+        expect(files.map(file => readTrueType(file.data).familyName))
+            .toEqual(['KLN89B', 'KLN89BReverse', 'KLN89BUnderline', 'KLN89BUnderlineOnly', 'KLN89BMap']);
     });
 
     it('are valid font files', () => {
@@ -97,8 +109,12 @@ describe('the font files', () => {
             [150, 180], [250, 180], [350, 180], [450, 180], [550, 180],
         ]);
         // The underline of the cursor is the bottom dot row of the cell
-        expect(contoursOf('kln89b-underline.ttf', ' ').map(center)).toEqual(
-            [[50, 60], [150, 60], [250, 60], [350, 60], [450, 60], [550, 60], [650, 60]]);
+        expect(contoursOf('kln89b-underline.ttf', ' ').map(center)).toEqual(UNDERLINE);
+    });
+
+    it('have the underline alone for the dark phase of the cursor: the A and the space are the seven dots of dot row 8', () => {
+        expect(contoursOf('kln89b-underline-only.ttf', 'A').map(center)).toEqual(UNDERLINE);
+        expect(contoursOf('kln89b-underline-only.ttf', ' ').map(center)).toEqual(UNDERLINE);
     });
 
     it('place every glyph where its outline is: its left side bearing and its box are those of its points', () => {
@@ -143,7 +159,7 @@ describe('the font files', () => {
     });
 
     it('give every cell the same advance: seven dot columns', () => {
-        for (const fileName of ['kln89b.ttf', 'kln89b-reverse.ttf', 'kln89b-underline.ttf']) {
+        for (const fileName of CELL_FONTS) {
             const read = font(fileName);
             expect(read.isFixedPitch, fileName).toBe(true);
             for (let index = 0; index < read.numGlyphs; index++) {
@@ -164,7 +180,7 @@ describe('the font files', () => {
         expect(contoursOf('kln89b-underline.ttf', ' ')).toHaveLength(7);
     });
 
-    it('hold every glyph of the table under its character in all three variants', () => {
+    it('hold every glyph of the table under its character in all four variants', () => {
         const glyphs = readGlyphs('matrix');
         for (const [fileName] of fonts) {
             if (fileName !== 'kln89b-map.ttf') {
@@ -174,9 +190,9 @@ describe('the font files', () => {
         for (const glyph of glyphs) {
             const lit = glyph.rows.join('').split('#').length - 1;
             const litInBottomRow = glyph.rows[8].split('#').length - 1;
-            const counts = ['kln89b.ttf', 'kln89b-reverse.ttf', 'kln89b-underline.ttf']
+            const counts = CELL_FONTS
                 .map(fileName => font(fileName).contours(font(fileName).glyphIndex(glyph.codePoint)).length);
-            expect(counts, glyph.name).toEqual([lit, 63 - lit, lit + 7 - litInBottomRow]);
+            expect(counts, glyph.name).toEqual([lit, 63 - lit, lit + 7 - litInBottomRow, 7]);
         }
     });
 
@@ -210,7 +226,8 @@ describe('writeFonts', () => {
         const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'kln89-fonts-')), 'Instrument', 'Assets');
         try {
             writeFonts(dir);
-            expect(fs.readdirSync(dir).sort()).toEqual(['kln89b-map.ttf', 'kln89b-reverse.ttf', 'kln89b-underline.ttf', 'kln89b.ttf']);
+            expect(fs.readdirSync(dir).sort())
+                .toEqual(['kln89b-map.ttf', 'kln89b-reverse.ttf', 'kln89b-underline-only.ttf', 'kln89b-underline.ttf', 'kln89b.ttf']);
             for (const file of files) {
                 expect(new Uint8Array(fs.readFileSync(path.join(dir, file.fileName))), file.fileName).toEqual(file.data);
             }

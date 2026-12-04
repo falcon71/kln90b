@@ -1,7 +1,7 @@
 import {FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {UiElement, UIElementChildren} from "../../pages/Page";
 import {Button} from "../Button";
-import {TickController} from "../../TickController";
+import {TickController} from "@klncore/TickController";
 
 
 type CreateWaypointMessageTypes = {

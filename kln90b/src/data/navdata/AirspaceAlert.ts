@@ -1,4 +1,4 @@
-import {CalcTickable, TICK_TIME_CALC} from "../../TickController";
+import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
 import {
     BitFlags,
     BoundaryAltitudeType,

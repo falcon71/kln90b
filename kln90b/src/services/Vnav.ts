@@ -1,6 +1,6 @@
 import {isObsMode, NavPageState} from "../data/VolatileMemory";
 import {Sensors} from "../Sensors";
-import {CalcTickable} from "../TickController";
+import {CalcTickable} from "@klncore/TickController";
 import {Flightplan} from "../data/flightplan/Flightplan";
 import {Degrees, Feet, NauticalMiles, Seconds} from "@klncore/data/Units";
 import {Facility, GeoPoint, ICAO, UnitType} from "@microsoft/msfs-sdk";

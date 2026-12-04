@@ -18,8 +18,8 @@ import {TimeStamp} from "@klncore/data/Time";
 import {KLN90BUserSettings} from "./settings/KLN90BUserSettings";
 import {KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
 import {MessageHandler, OneTimeMessage} from "./data/MessageHandler";
-import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "./PowerSupply";
-import {TICK_TIME_CALC} from "./TickController";
+import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
+import {TICK_TIME_CALC} from "@klncore/TickController";
 import {
     ACQUIRED_STATES,
     CLOCK_TOLERANCE,

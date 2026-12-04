@@ -15,6 +15,22 @@ sources into its bundle. It grows on demand, when the KLN 89 needs something the
 - `tools/` is build tooling both units use: the rollup alias plugin and the generator of a package's `layout.json`.
 - `test/` holds the core's own tests, one Vitest project in Node.
 
+What is in `src/` now:
+
+- `TickController.ts`: the display, calculation and signal loops, which run while the unit is powered and enabled.
+  Its rates are the KLN 90B's; the KLN 89 takes them as an assumption.
+- `PowerSupply.ts`: the power knob, the aircraft power with the ride-through of the battery module, the power cycle
+  count and the memory loss. It knows no unit: the unit passes in its bus, its settings, its three power H events,
+  the LVar of the knob, the failure hook of the battery and two callbacks, `onPowerOn` and `onPowerOff`, which run
+  before the power event and get its data, so that a unit can reset its memory and choose its page first.
+- `PowerEvent.ts` (the power event, its data and the memory loss event) and `ErrorEvent.ts` (the error event and
+  `reportErrors` for the promise of an async input handler). Each unit shows the error on an error page of its own.
+- `settings/CoreUserSettings.ts`: the settings type of the core (below).
+- `settings/PanelXmlReader.ts`: finds a unit's `<Instrument>` in the aircraft's `panel.xml` by the name the unit
+  passes in, reads a dotted key as text, boolean or choice, and collects a problem line for each rejected value. Each
+  unit's parser holds its keys and uses the reader.
+- `data/`: the sunrise and sunset, the time helpers and the type aliases of the units.
+
 ## Rules
 
 - **The core knows no unit.** No import from `kln90b` or `kln89`; `rootDir` in `tsconfig.json` makes the type check
@@ -26,5 +42,30 @@ sources into its bundle. It grows on demand, when the KLN 89 needs something the
 - Both units are bound to their real counterparts, so a change of behavior in the core changes two units. Check it
   against both Pilot's Guides, and when the units differ, the difference goes to the units (subclass, strategy or
   copy), not into a branch here.
+- **Manual references name their guide, and both guides may be cited.** Core code serves two units with two Pilot's
+  Guides, so a page number here always says whose it is: `KLN 90B 3-29` for the *KLN 90B Pilot's Guide*
+  (006-08773-0000), `KLN 89 3-33` for the *KLN 89/89B Pilot's Guide* (006-08786-0000). When you write or change a
+  behavior that both guides describe, cite the page of each, also when they agree: whoever asks later whether the
+  units differ there finds both places at once. The same holds for the other sources (the KLN 90B's installation and
+  maintenance manuals, a video, the KLN 89 trainer): say which unit the evidence is from. A page number without a
+  guide in code that moved in from the KLN 90B is a page of the KLN 90B's guide; give it its name when you touch the
+  comment. Naming a unit's manual in a comment is not the unit knowledge the first rule forbids: that rule is about
+  what the code does.
+- **Settings.** `settings/CoreUserSettings.ts` declares `CoreUserSettingsTypes`: the user settings that code in the
+  core reads, with their value types. A core class takes the SDK's `UserSettingManager` of that type. Each unit
+  defines the settings (name, default) in its own settings class, whose type includes the core's, and keeps its own
+  storage and save key; a unit whose name for a setting differs maps it with the SDK's aliasing. A class that moves
+  here adds the settings it reads to the type, and nothing else. A unit passes its manager through a variable typed
+  as the SDK's `UserSettingManager` of the unit's settings types: that interface widens to the core's type, while
+  the unit's class does not (a direct assignment fails on `tryGetSetting`).
+- **Engine state.** An engine class (one that does a unit's calculations) keeps no state that a power-on forgets in
+  itself. It declares that state as a type of its own, together with its rule for a power-on, and takes the state
+  object in its constructor. The unit's `VolatileMemory` holds these objects beside the state of its pages and
+  resets all of them at a power-on, so no engine class imports a unit's memory. No class here has such state yet;
+  the session that moves the first engine file that keeps it applies the pattern. The KLN 90B's `VolatileMemory`
+  stays as it is until then.
+- **Failure hooks.** What can fail is passed in by the unit, as a function or an object: `PowerSupply` takes
+  `batteryFailed`. The KLN 90B passes its failure system; the KLN 89 passes a source in which nothing fails, until
+  its failure system comes after its first release. No move removes a hook.
 - The tools in `tools/` are loaded by the rollup configs through Node's type stripping: erasable TypeScript syntax
   only, and no imports from `src/`.

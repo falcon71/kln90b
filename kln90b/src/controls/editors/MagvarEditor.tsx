@@ -2,7 +2,7 @@ import {Editor, Rawvalue} from "./Editor";
 import {EventBus, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {EastWestEditorField, NumberEditorField} from "./EditorField";
 import {padInt} from "../../data/NumberFormat";
-import {TickController} from "../../TickController";
+import {TickController} from "@klncore/TickController";
 
 export class MagvarEditor extends Editor<number> {
 

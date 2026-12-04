@@ -3,7 +3,7 @@ import {EventBus, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {NumberEditorField} from "./EditorField";
 import {TimeStamp} from "@klncore/data/Time";
 import {padInt} from "../../data/NumberFormat";
-import {TickController} from "../../TickController";
+import {TickController} from "@klncore/TickController";
 
 export class TimeEditor extends Editor<TimeStamp> {
 

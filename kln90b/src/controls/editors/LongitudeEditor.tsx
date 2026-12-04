@@ -4,7 +4,7 @@ import {EastWestEditorField, NumberEditorField} from "./EditorField";
 import {Longitude} from "@klncore/data/Units";
 import {padFixed, padInt} from "../../data/NumberFormat";
 import {splitDegreesMinutes} from "../../data/Coordinates";
-import {TickController} from "../../TickController";
+import {TickController} from "@klncore/TickController";
 
 
 export class LongitudeEditor extends Editor<Longitude> {

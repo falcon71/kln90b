@@ -9,7 +9,7 @@ import {roundBearing} from "../../data/Coordinates";
 import {KLN90PlaneSettings} from "../../settings/KLN90BPlaneSettings";
 import {Sensors} from "../../Sensors";
 import {ModeController} from "../../services/ModeController";
-import {TickController} from "../../TickController";
+import {TickController} from "@klncore/TickController";
 
 
 type Mod2PageTypes = {

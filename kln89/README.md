@@ -2,9 +2,12 @@
 
 A simulation of the Bendix/King KLN 89B GPS (software ORS 02) for Microsoft Flight Simulator 2024.
 
-**It is in early development and not usable yet.** At the moment it shows one static screen in the unit's dot matrix
-font and prints the button and knob events it receives to the console. [docs/font.md](docs/font.md) describes the
-display and its font, and [docs/roadmap.md](docs/roadmap.md) is the plan from here to the first release.
+**It is in early development and not usable yet.** At the moment it powers on with its power knob and shows the frame
+of its screen: the status column with fixed values, the page bar and the page id. The knobs walk through the page
+types and their pages, and every page is a placeholder that names the roadmap session that builds it; CRSR puts the
+cursor on its one field, and CLR steps that field. [docs/architecture.md](docs/architecture.md) describes the code,
+[docs/font.md](docs/font.md) the display and its font, and [docs/roadmap.md](docs/roadmap.md) is the plan from here
+to the first release.
 
 ## Building and testing
 

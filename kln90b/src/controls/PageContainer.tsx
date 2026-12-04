@@ -8,11 +8,11 @@ import {
     Publisher,
     VNode,
 } from "@microsoft/msfs-sdk";
-import {DisplayTickable, TickController} from "../TickController";
+import {DisplayTickable, TickController} from "@klncore/TickController";
 import {Page, PageProps} from "../pages/Page";
 import {CHAR_HEIGHT, CHAR_WIDTH, MARGIN_X, MARGIN_Y, ZOOM_FACTOR} from "../data/Constants";
 import {KeyboardEvent, KeyboardEventData} from "./StatusLine";
-import {PowerEvent} from "../PowerSupply";
+import {PowerEvent} from "@klncore/PowerEvent";
 import {KLN90BUserSettings} from "../settings/KLN90BUserSettings";
 import {ErrorPage} from "./ErrorPage";
 import {PanelXmlErrorPage} from "./PanelXmlErrorPage";

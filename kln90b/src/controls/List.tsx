@@ -1,6 +1,6 @@
 import {FSComponent, NodeReference, VNode} from '@microsoft/msfs-sdk';
 import {UiElement, UIElementChildren} from '../pages/Page';
-import {TickController} from "../TickController";
+import {TickController} from "@klncore/TickController";
 import {isListItem} from "./ListItem";
 import {Field, isField} from "../pages/CursorController";
 

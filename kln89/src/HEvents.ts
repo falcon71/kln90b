@@ -1,8 +1,9 @@
 /**
  * The H events of the KLN 89B: one constant per control of the unit, holding the event string the aircraft sends.
  *
- * TEMPORARY: there is no KLN 89 aircraft yet, so the strings are those of the KLN 90B, and an aircraft built for the
- * KLN 90B operates the unit. The KLN 89B has one knob pair and one cursor button, which are the KLN 90B's right ones.
+ * TEMPORARY: there is no KLN 89 aircraft yet, so the strings of the controls are those of the KLN 90B, and an aircraft
+ * built for the KLN 90B operates the unit. The two internal scan events at the end are the unit's own strings: no
+ * aircraft sends them. The KLN 89B has one knob pair and one cursor button, which are the KLN 90B's right ones.
  * Its OBS and NRST buttons have no KLN 90B counterpart and sit on the KLN 90B's left outer knob. Once there is a
  * KLN 89 aircraft, only the strings in this file change.
  */
@@ -32,20 +33,6 @@ export const EVT_SCAN = "KLN90B_RightScan_Toggle";
 //External Devices (the GPS APR switch of the KLN 89B)
 export const EVT_APPR_ARM = "KLN90B_ApprArm_Push";
 
-/** Every constant above by its name. A new constant is added here too. */
-const EVENTS: Record<string, string> = {
-    EVT_POWER, EVT_POWER_ON, EVT_POWER_OFF,
-    EVT_MSG, EVT_OBS, EVT_ALT, EVT_NRST, EVT_DCT, EVT_CLR, EVT_ENT,
-    EVT_CURSOR, EVT_OUTER_LEFT, EVT_OUTER_RIGHT, EVT_INNER_LEFT, EVT_INNER_RIGHT, EVT_SCAN,
-    EVT_APPR_ARM,
-};
-
-const NAMES = new Map(Object.entries(EVENTS).map(([name, event]) => [event, name] as const));
-
-/**
- * The name of the constant an event string belongs to ("EVT_OBS"), or null if the KLN 89B does not use the event.
- * @param event the event as the sim delivers it, without the "H:" prefix
- */
-export function eventName(event: string): string | null {
-    return NAMES.get(event) ?? null;
-}
+//INTERNAL (the turned inner knob while it is pulled out). The unit's own strings, because no aircraft sends them
+export const EVT_SCAN_LEFT = "KLN89B_Internal_Scan_Left";
+export const EVT_SCAN_RIGHT = "KLN89B_Internal_Scan_Right";

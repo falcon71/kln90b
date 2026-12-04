@@ -1,0 +1,103 @@
+/**
+ * Reads the keys of one <Instrument> of a PlaneHTMLConfig document and collects what it rejects
+ */
+export class PanelXmlReader {
+
+    /**
+     * One line per rejected value, for the aircraft developer. A rejected value is never used; the key gets its default
+     * instead.
+     */
+    public readonly problems: string[] = [];
+
+    private readonly instrument: Element | null;
+
+    /**
+     * @param xmlConfig null when the aircraft has no panel.xml
+     * @param instrumentName the text of <Name>
+     */
+    constructor(xmlConfig: Document | null, instrumentName: string) {
+        this.instrument = xmlConfig === null ? null : PanelXmlReader.findInstrument(xmlConfig, instrumentName);
+    }
+
+    private static findInstrument(xmlConfig: Document, instrumentName: string): Element | null {
+        const instrumentConfigs = xmlConfig.getElementsByTagName('Instrument');
+        for (let i = 0; i < instrumentConfigs.length; i++) {
+            const el = instrumentConfigs.item(i);
+
+            if (el !== null) {
+                const nameEl = el.getElementsByTagName('Name');
+                if (nameEl.length > 0 && nameEl[0].textContent === instrumentName) {
+                    return el;
+                }
+            }
+        }
+        return null;
+    }
+
+    public getString(key: string, defaultValue: string): string {
+        return this.getText(key) ?? defaultValue;
+    }
+
+    /**
+     * Only true or false. Anything else, like True or 1, is rejected
+     */
+    public getBoolean(key: string, defaultValue: boolean): boolean {
+        const text = this.getText(key)?.trim();
+        if (text === undefined) {
+            return defaultValue;
+        }
+        switch (text) {
+            case "true":
+                return true;
+            case "false":
+                return false;
+            default:
+                return this.reject(key, text, "true or false", defaultValue);
+        }
+    }
+
+    /**
+     * One of the documented values, written exactly as listed
+     */
+    public getChoice<T extends string | number>(key: string, choices: readonly T[], defaultValue: T): T {
+        const text = this.getText(key)?.trim();
+        if (text === undefined) {
+            return defaultValue;
+        }
+        const choice = choices.find(c => String(c) === text);
+        if (choice === undefined) {
+            return this.reject(key, text, `one of ${choices.join(", ")}`, defaultValue);
+        }
+        return choice;
+    }
+
+    /**
+     * Records a problem line and returns the default
+     */
+    public reject<T>(key: string, text: string, expected: string, defaultValue: T): T {
+        this.problems.push(`${key}: "${text}" is not ${expected}. The default ${defaultValue} is used.`);
+        return defaultValue;
+    }
+
+    /**
+     * The text of the element at the dotted path, or undefined if the key or the instrument is missing
+     */
+    public getText(key: string): string | undefined {
+        let element = this.instrument;
+        if (element === null) {
+            return undefined;
+        }
+
+        const keys = key.split(".");
+        for (const subkey of keys) {
+            const elements: HTMLCollectionOf<Element> = element!.getElementsByTagName(subkey);
+            if (elements.length == 0 || elements[0] === null) {
+                return undefined;
+            }
+            element = elements[0];
+        }
+
+        return element!.textContent ?? undefined;
+    }
+
+}

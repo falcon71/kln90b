@@ -1,4 +1,4 @@
-import {CalcTickable} from "../TickController";
+import {CalcTickable} from "@klncore/TickController";
 import {Sensors} from "../Sensors";
 
 export class SignalOutputFillterTick implements CalcTickable {

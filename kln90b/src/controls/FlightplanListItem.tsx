@@ -1,7 +1,7 @@
 import {Facility, FSComponent, NodeReference, VNode} from '@microsoft/msfs-sdk';
 import {CursorController, EnterResult, Field} from "../pages/CursorController";
 import {PageProps, UIElementChildren} from '../pages/Page';
-import {TickController} from "../TickController";
+import {TickController} from "@klncore/TickController";
 import {StatusLineMessage, StatusLineMessageEvents} from "./StatusLine";
 import {WaypointEditor} from "./editors/WaypointEditor";
 import {ListItem} from "./ListItem";
@@ -12,7 +12,7 @@ import {SixLineHalfPage} from "../pages/FiveSegmentPage";
 import {FplWptEnterMode} from "./FlightplanList";
 import {KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
 import {SidStar} from "../data/navdata/SidStar";
-import {reportErrors} from "./ErrorPage";
+import {reportErrors} from "@klncore/ErrorEvent";
 import {isSidStarFlyOver} from "../services/FlyOverWaypoints";
 import {WaypointTypePage} from "../pages/left/WaypointTypePage";
 

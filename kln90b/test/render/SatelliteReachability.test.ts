@@ -6,7 +6,7 @@ import {GPS} from '../../src/Gps';
 import {ExactMeasurement} from '../../src/GpsMeasurement';
 import {AntennaAttitudeSource, LEVEL_ANTENNA} from '../../src/AntennaAttitude';
 import {AntennaAttitude, SatelliteSignals} from '../../src/GpsSignal';
-import {PowerEvent} from '../../src/PowerSupply';
+import {PowerEvent} from '@klncore/PowerEvent';
 import {MessageHandler} from '../../src/data/MessageHandler';
 import {forceNoiseRise} from '../harness/gps';
 
