@@ -1,7 +1,7 @@
 import {Facility, FSComponent, NodeReference, VNode} from '@microsoft/msfs-sdk';
 import {EnterResult, Field} from "../../pages/CursorController";
 import {NO_CHILDREN} from '../../pages/Page';
-import {TickController} from "../../TickController";
+import {TickController} from "@klncore/TickController";
 import {NearestWpt} from "../../data/navdata/NearestList";
 import {isNearestWpt} from "../../pages/right/WaypointPage";
 

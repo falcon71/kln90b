@@ -1,5 +1,5 @@
 import {EventBus} from '@microsoft/msfs-sdk';
-import {CalcTickable} from "../TickController";
+import {CalcTickable} from "@klncore/TickController";
 import {PowerEvent} from "@klncore/PowerEvent";
 import {Failures} from "./Failures";
 

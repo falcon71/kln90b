@@ -1,4 +1,4 @@
-import {CalcTickable} from "../TickController";
+import {CalcTickable} from "@klncore/TickController";
 import {Sensors} from "../Sensors";
 import {AirspaceArea, isInsideArea} from "./navdata/AirspaceAreas";
 import {NavPageState} from "./VolatileMemory";

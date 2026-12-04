@@ -1,4 +1,4 @@
-import {CalcTickable} from "../TickController";
+import {CalcTickable} from "@klncore/TickController";
 import {Sensors} from "../Sensors";
 import {VolatileMemory} from "../data/VolatileMemory";
 import {GeoCircle} from "@microsoft/msfs-sdk";

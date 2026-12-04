@@ -1,5 +1,5 @@
 import {DisplayComponent, FSComponent, NodeReference, Subscription, VNode} from "@microsoft/msfs-sdk";
-import {TICK_TIME_DISPLAY, TickController} from "../TickController";
+import {TICK_TIME_DISPLAY, TickController} from "@klncore/TickController";
 import {NO_CHILDREN, Page, PageProps, UiElement} from "../pages/Page";
 import {NavMode} from "../data/VolatileMemory";
 import {padInt} from "../data/NumberFormat";

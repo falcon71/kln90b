@@ -1,6 +1,6 @@
 import {NO_CHILDREN, UiElement} from "../../pages/Page";
 import {FSComponent, ICAO, IcaoValue, NodeReference, VNode} from "@microsoft/msfs-sdk";
-import {TickController} from "../../TickController";
+import {TickController} from "@klncore/TickController";
 import {NavPageState} from "../../data/VolatileMemory";
 
 /**

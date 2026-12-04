@@ -3,7 +3,7 @@ import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController, NO_CURSOR_CONTROLLER} from "../CursorController";
 import {SelectField} from "../../controls/selects/SelectField";
-import {TickController} from "../../TickController";
+import {TickController} from "@klncore/TickController";
 
 
 type Set5PageTypes = {

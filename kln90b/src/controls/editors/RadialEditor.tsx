@@ -3,7 +3,7 @@ import {EventBus, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {NumberEditorField} from "./EditorField";
 import {padFixed} from "../../data/NumberFormat";
 import {roundBearing} from "../../data/Coordinates";
-import {TickController} from "../../TickController";
+import {TickController} from "@klncore/TickController";
 
 export class RadialEditor extends Editor<number> {
 

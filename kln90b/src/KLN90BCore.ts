@@ -36,7 +36,7 @@ import {PowerEvent, UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {KLN90BSettingSaveManager} from "./settings/KLN90BUserSettingsSaverManager";
 import {PageProps} from "./pages/Page";
 import {PageManager} from "./pages/PageManager";
-import {TickController} from "./TickController";
+import {TickController} from "@klncore/TickController";
 import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
 import {Sensors} from "./Sensors";
 import {Interconnect} from "./Interconnect";

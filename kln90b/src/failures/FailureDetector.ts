@@ -1,4 +1,4 @@
-import {CalcTickable} from "../TickController";
+import {CalcTickable} from "@klncore/TickController";
 import {CommandedSignals} from "../Interconnect";
 import {Failures} from "./Failures";
 import {Detection, FAILURE_CATALOG, FailureKey} from "./FailureCatalog";

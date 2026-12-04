@@ -1,4 +1,4 @@
-import {CalcTickable, TICK_TIME_CALC} from "../TickController";
+import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
 import {Sensors} from "../Sensors";
 import {FLT_TIMER_POWER, KLN90BUserSettings} from "../settings/KLN90BUserSettings";
 import {DtPageState} from "../data/VolatileMemory";

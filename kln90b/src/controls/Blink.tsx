@@ -1,5 +1,5 @@
 import {FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
-import {TickController} from "../TickController";
+import {TickController} from "@klncore/TickController";
 import {NO_CHILDREN, UiElement} from "../pages/Page";
 
 

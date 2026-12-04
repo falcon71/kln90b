@@ -3,7 +3,7 @@ import {NO_CHILDREN} from "../../pages/Page";
 import {EnterResult, Field} from "../../pages/CursorController";
 import {padInt} from "../../data/NumberFormat";
 import {roundBearing} from "../../data/Coordinates";
-import {TickController} from "../../TickController";
+import {TickController} from "@klncore/TickController";
 import {KLN90PlaneSettings} from "../../settings/KLN90BPlaneSettings";
 import {Sensors} from "../../Sensors";
 import {ModeController} from "../../services/ModeController";

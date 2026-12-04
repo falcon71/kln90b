@@ -5,7 +5,7 @@ import {PageProps, UIElementChildren} from "../Page";
 import {CustomPageTreeController, PageTreeController} from "../PageTreeController";
 import {Button} from "../../controls/Button";
 import {MtbfEditor} from "../../controls/editors/MtbfEditor";
-import {TickController} from "../../TickController";
+import {TickController} from "@klncore/TickController";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
 import {Flr2Page} from "./Flr2Page";
 import {Flr3Page} from "./Flr3Page";

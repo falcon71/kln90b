@@ -1,6 +1,6 @@
 import {NO_CHILDREN, UiElement} from "../../pages/Page";
 import {FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
-import {TickController} from "../../TickController";
+import {TickController} from "@klncore/TickController";
 
 export type EditorFieldValue = number | null;
 

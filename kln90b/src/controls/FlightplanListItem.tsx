@@ -1,7 +1,7 @@
 import {Facility, FSComponent, NodeReference, VNode} from '@microsoft/msfs-sdk';
 import {CursorController, EnterResult, Field} from "../pages/CursorController";
 import {PageProps, UIElementChildren} from '../pages/Page';
-import {TickController} from "../TickController";
+import {TickController} from "@klncore/TickController";
 import {StatusLineMessage, StatusLineMessageEvents} from "./StatusLine";
 import {WaypointEditor} from "./editors/WaypointEditor";
 import {ListItem} from "./ListItem";

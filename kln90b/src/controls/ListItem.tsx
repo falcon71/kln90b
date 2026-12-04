@@ -1,7 +1,7 @@
 import {EventBus, FSComponent, NodeReference, VNode} from '@microsoft/msfs-sdk';
 import {EnterResult, Field} from "../pages/CursorController";
 import {NO_CHILDREN, UiElement} from '../pages/Page';
-import {TickController} from "../TickController";
+import {TickController} from "@klncore/TickController";
 import {StatusLineMessage, StatusLineMessageEvents} from "./StatusLine";
 
 export interface ListItemProps<T> {

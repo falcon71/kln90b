@@ -3,7 +3,7 @@ import {EnterResult, Field} from "../../pages/CursorController";
 import {UIElementChildren} from '../../pages/Page';
 import {EditorField, EditorFieldValue} from "./EditorField";
 import {StatusLineMessageEvents} from "../StatusLine";
-import {TickController} from "../../TickController";
+import {TickController} from "@klncore/TickController";
 
 
 export type Rawvalue = number[];

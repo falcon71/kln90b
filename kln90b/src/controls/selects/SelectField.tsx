@@ -1,7 +1,7 @@
 import {FSComponent, NodeReference, VNode} from '@microsoft/msfs-sdk';
 import {EnterResult, Field} from "../../pages/CursorController";
 import {NO_CHILDREN} from '../../pages/Page';
-import {TickController} from "../../TickController";
+import {TickController} from "@klncore/TickController";
 
 
 export class SelectField implements Field {

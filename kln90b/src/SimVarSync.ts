@@ -10,7 +10,7 @@ import {
     LVAR_OBS_SOURCE,
     LVAR_OBS_TARGET,
 } from "./LVars";
-import {TickController} from "./TickController";
+import {TickController} from "@klncore/TickController";
 import {ModeController} from "./services/ModeController";
 import {PageManager} from "./pages/PageManager";
 import {BrightnessManager} from "./BrightnessManager";
