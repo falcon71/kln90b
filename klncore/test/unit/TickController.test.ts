@@ -4,6 +4,9 @@ import {CalcTickable, DisplayTickable, TickController} from '../../src/TickContr
 import {PowerEvent} from '../../src/PowerEvent';
 import {ErrorEvent} from '../../src/ErrorEvent';
 
+// This test moved here from the KLN 90B. The documents its comments cite (docs/architecture.md, test/README.md) are the
+// KLN 90B's, in kln90b/, and so are the classes and the LVar they name (SimVarSync, KLN90BCore, L:KLN90B_Disabled).
+
 /** What the tickables of one controller recorded */
 interface Recorder {
     bus: EventBus;

@@ -1,6 +1,6 @@
 import {EventBus, HEvent, Publisher, SimVarValueType, UserSetting, UserSettingManager} from "@microsoft/msfs-sdk";
-import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
-import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
+import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "./PowerEvent";
+import {CoreUserSettingsTypes} from "./settings/CoreUserSettings";
 
 export interface PowerSupplyOptions {
     bus: EventBus;
@@ -10,12 +10,12 @@ export interface PowerSupplyOptions {
     events: { toggle: string; on: string; off: string };
     /** The LVar that holds the position of the power knob */
     powerLVar: string;
-    /** Whether the battery has failed, asked at every power-on */
+    /** Whether the battery has failed, asked at every power-on. The failure hook of the battery (#461) */
     batteryFailed: () => boolean;
     /** Called at a power-on, after the memory loss event and the power cycle count, before the power event */
-    onPowerOn: (evt: PowerEventData) => void;
+    onPowerOn: (evt: Readonly<PowerEventData>) => void;
     /** Called at a power-off, before the power event */
-    onPowerOff: (evt: PowerEventData) => void;
+    onPowerOff: (evt: Readonly<PowerEventData>) => void;
 }
 
 /**
@@ -43,9 +43,6 @@ export class PowerSupply {
     private lastPowerChangeTime: number = Date.now() - 3600 * 1000;
 
 
-    /**
-     * @param options The batteryFailed of the options is the failure hook of the battery (#461)
-     */
     constructor(private readonly options: PowerSupplyOptions) {
 
         const hEvent = this.options.bus.getSubscriber<HEvent>();
