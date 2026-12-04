@@ -822,7 +822,7 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
   agree while the formulas stay independent. Prefer literals, and derive bounds from physics where a literal would be a
   guess (the turn-start bounds above).
 - **Independent physical or published sources are valid spec sources** when the test names them in a comment, next to
-  the manual page where one exists: the ICAO standard atmosphere computed by hand (`Conversions.test.ts`), the wind
+  the manual page where one exists: the ICAO standard atmosphere computed by hand (`Conversions.test.ts`, now in `klncore/test/`), the wind
   triangle as a vector sum (`Wind.test.ts`), the USNO almanac with its URL (`Sun.test.ts`, now in `klncore/test/`). The code's own source never
   is: `Conversions.ts` and `Wind.ts` follow avform, and an expectation computed from avform restates the code.
 - **Pin known bugs with `it.fails('... (#NN)')`.** The test states the correct behavior, fails today, and turns red when

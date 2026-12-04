@@ -6,7 +6,7 @@ import {AltitudeFieldset} from "../../controls/selects/AltitudeFieldset";
 import {BaroFieldset, BaroFieldsetFactory} from "../../controls/selects/BaroFieldset";
 import {TempFieldset} from "../../controls/selects/TempFieldset";
 import {Celsius, Feet, Inhg, Knots} from "@klncore/data/Units";
-import {cas2Mach, indicatedAlt2PressureAlt, mach2Tas} from "../../data/Conversions";
+import {cas2Mach, indicatedAlt2PressureAlt, mach2Tas} from "@klncore/data/Conversions";
 import {SpeedFieldset} from "../../controls/selects/SpeedFieldset";
 import {SpeedDisplay} from "../../controls/displays/SpeedDisplay";
 

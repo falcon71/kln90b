@@ -12,7 +12,7 @@ import {
     UnitType,
     UserSetting,
 } from "@microsoft/msfs-sdk";
-import {pressureAlt2IndicatedAlt} from "./data/Conversions";
+import {pressureAlt2IndicatedAlt} from "@klncore/data/Conversions";
 import {Celsius, Degrees, Feet, Inhg, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
 import {PowerEvent, PowerEventData} from "@klncore/PowerEvent";
 import {KLN90BUserSettings} from "./settings/KLN90BUserSettings";
