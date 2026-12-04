@@ -4,7 +4,7 @@ A simulation of the Bendix/King KLN 89B GPS (software ORS 02) for Microsoft Flig
 
 **It is in early development and not usable yet.** At the moment it shows one static screen in the unit's dot matrix
 font and prints the button and knob events it receives to the console. [docs/font.md](docs/font.md) describes the
-display and its font.
+display and its font, and [docs/roadmap.md](docs/roadmap.md) is the plan from here to the first release.
 
 ## Building and testing
 

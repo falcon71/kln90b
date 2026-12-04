@@ -8,6 +8,10 @@ A simulation of the Bendix/King **KLN 89B with ORS 02** for Microsoft Flight Sim
 beginning: a hello world that shows one static screen in the unit's dot matrix font and prints the H events it
 receives to the console. It exists to prove the project structure and the look of the display.
 
+**[docs/roadmap.md](docs/roadmap.md) is the plan from here to the first release:** the sessions, their order, what
+each one builds, and what the first release holds. Read the block of your session before you start, and bring the
+roadmap up to date when you close.
+
 ## The target
 
 - **The KLN 89B, ORS 02.** Not the VFR-only KLN 89, and not ORS 01. Where the Pilot's Guide describes ORS 01 and
@@ -21,9 +25,24 @@ receives to the console. It exists to prove the project structure and the look o
 ## How it is developed
 
 - Work forks from the branch `kln89` and merges back into it.
+- **The work follows [docs/roadmap.md](docs/roadmap.md),** one session per block. Its section "How a session runs"
+  has the steps of a session, from the reading to the close.
+- **The KLN 89's code roughly follows the code structure of the KLN 90B:** the same folders, the same kinds of
+  classes with matching names (`KLN89BCore`, `MainPage`, `PageTreeController`, `CursorController`, `Nav1Page`), and
+  the same wiring between them. This is for development speed and for maintenance: whoever knows one unit finds
+  their way in the other, and a fix in one is easy to carry to the other. Leave the KLN 90B's structure only where
+  the units are truly different in an area, so that its structure would not fit (one page area instead of two half
+  pages, for example), and say in the design why.
 - Take from the KLN 90B what the KLN 89 needs, when it needs it, by the rules of the root file: move it to `klncore`
   when it is the same or nearly the same in both units, otherwise subclass, pass a strategy, or copy the class here
   and change it.
+- **A session brainstorms its design with the maintainer first,** and may check the KLN 89 trainer at its start.
+  **Check the trainer only when there is a need:** when the Pilot's Guide and the trainer record leave open what the
+  unit does, not to confirm what they already say. The roadmap lists what the trainer cannot show.
+- **The trainer during a session.** The maintainer keeps the virtual machine and the trainer open while a session
+  works, so an agent can be sent for a quick check at any time. Agents have the maintainer's standing permission to
+  start, use and stop the KLN 89 trainer at will. They never start or stop the virtual machine. A check adds a dated
+  block to [docs/kln89-trainer-record.md](../docs/kln89-trainer-record.md).
 - The KLN 89 has no test harness of its own yet. The KLN 90B's harness (`kln90b/test/harness/`) moves to
   `klncore/testing/` piece by piece as the KLN 89 needs it; the sim fakes are already there.
 

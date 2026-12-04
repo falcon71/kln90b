@@ -1,0 +1,728 @@
+# KLN 89B roadmap
+
+The plan that takes the KLN 89B from its hello world to the first release. It names the sessions, their order, what
+each one builds and what it needs from the sessions before it. It is a living document: a session marks its block as
+done, writes down what it left for a later block, and corrects the plan where it turned out wrong.
+
+Written on 2026-12-04 on the branch `kln89-roadmap`. The scope of the first release and the final review session are
+the maintainer's decisions of that day; the order follows the order in which the maintainer built the KLN 90B.
+
+Read [CLAUDE.md](../CLAUDE.md) of this project first. Page numbers like `3-12` are pages of the *KLN 89/89B Pilot's
+Guide* (006-08786-0000). A file named without a project (`NavCalculator.ts`) is a file of the KLN 90B in
+`kln90b/src/`.
+
+## The first release
+
+**In the first release:**
+
+- Everything the Pilot's Guide describes for the KLN 89B with ORS 02, as far as a sim can offer it: the operation of
+  chapters 3 to 5, the messages of appendices B and C, the database contents of chapter 2 with the abbreviations of
+  appendix D, and what the configuration module of 1-2 permits or disables.
+- Four things the KLN 90B has and the guide does not describe: **keyboard input**, the **EFB import and export** of
+  the route, the **mirror of FPL 0 in the sim's flight planner**, and **hot swapping**.
+- The outputs an aircraft needs to fly with the unit: the GPS SimVars, the deviation and course signals, the
+  autopilot steering and the annunciators.
+- What a sim needs and a real unit does not: a unit that is ready at once when the flight starts with the engine
+  running (sessions 2 and 3).
+
+**Not in the first release:**
+
+- **The failure system** of the KLN 90B (failures by MTBF, jamming and spoofing, the FLR pages). It follows after the
+  first release. "Failure hooks" below says what this means for code that moves to the core.
+
+**Not planned at all:** the VFR-only KLN 89 and ORS 01 (see CLAUDE.md).
+
+A session that finds a part of the guide a sim cannot offer (the data loader of SET 3, for example) decides with the
+maintainer how far the unit shows it, and writes the decision into its design.
+
+## Why this order
+
+Three orders were possible:
+
+1. **The order of the Pilot's Guide,** as the KLN 90B was built: turn-on, waypoint pages, navigation and Direct To,
+   flight plans, the auxiliary pages, then approaches and procedures. Every session ends with pages the maintainer
+   can operate, and the guide is read once from front to back. **Chosen** by the maintainer.
+2. *The engine first:* move GPS, navigation, flight plans and navdata to the core in a few large sessions, then build
+   all pages. Rejected: it moves code in advance, which the root CLAUDE.md forbids, and for weeks nothing can be seen
+   or checked in the sim.
+3. *A thin slice to a flyable unit first* (Direct To and NAV 1 with outputs), then everything else. Rejected: the
+   slice would need a throwaway frame, data entry and waypoint confirmation, and all three would be built twice.
+
+The chosen order has four deliberate departures from the guide's page order:
+
+- **A frame session comes first.** No turn-on page can be built before the boot, the ticks, the screen frame, the
+  input path and a test harness for the screen exist.
+- **The GPS receiver comes right after turn-on,** with OTH 1 and OTH 2, although these are auxiliary pages. Every
+  waypoint page shows a bearing and a distance from the present position, so the position is needed early, and the
+  two pages are how the receiver is seen.
+- **The NAV 4 map comes after the flight plans.** It draws FPL 0, so before the flight plans it could only be built
+  half.
+- **A SET page is built with the function it configures** (SET 6 with the nearest lists, SET 9 with the altitude
+  alert). "Where each page is built" at the end has the full list.
+
+## What holds in every session
+
+- **The code follows the structure of the KLN 90B** (CLAUDE.md, "How it is developed"). The expected layout:
+
+  ```
+  kln89/src/
+    KLN89B.tsx  KLN89BCore.ts  KLN89BPlatform.ts  HEvents.ts  LVars.ts  BorrowedIdentity.ts
+    controls/   displays/  editors/  selects/
+    data/       services/  settings/
+    pages/      one page area, so no left/ and right/ folders
+  ```
+
+  The same holds for the wiring: one services bag for every page and control, a page stack with an overlay stack for
+  full-screen pages, a page tree the knobs walk, a cursor controller that finds the fields, state that survives a
+  page change in the volatile memory, and DOM changes only in display ticks. Session 1 decides the details and
+  writes them into CLAUDE.md and `docs/architecture.md`.
+- **Engine code moves to `klncore` when a session needs it,** never before, and by the rules of the root CLAUDE.md:
+  a move is a commit of its own that changes no behavior, the tests move with the code, and the KLN 90B's tests pass
+  unchanged. A session does its moves first and builds on them. "Starts from" in each block names the KLN 90B files
+  a session will probably meet; it is a hint for the reading, not a list of what to move.
+- **A block says what a session builds for the pilot. Which files reach the core in which session follows from the
+  imports** and is not planned here, because the engine is tightly connected: `Sensors.ts` imports the receiver, the
+  message handler, the audio and the output filter; `NavCalculator.ts` imports the flight plan, the mode controller
+  and the sequencing geometry; `Flightplan.ts` imports `SidStar.ts`. A session that needs a file has two ways, and
+  chooses per import:
+    - **Move what it imports too,** when that is engine code that is the same in both units. The flight plan model,
+      the mode controller and the sequencing geometry will then reach the core in session 8 with the navigation
+      calculation, although their pages and their operation come in sessions 10, 11 and 13. Such a block then builds
+      the KLN 89's use of code that is already in the core.
+    - **Cut the import,** when it leads to something that belongs to a unit: its settings, its volatile memory, its
+      pages, its message texts. The core declares what it needs (an interface, an event without a text), and each
+      unit supplies it. A cut is a commit in `kln90b` that changes no behavior, made before the move.
+
+  Expect sessions 2, 3 and 8 to carry most of the moves. That is still on demand: nothing moves before a KLN 89
+  page needs it.
+- **Session 1 designs the two cuts every later move depends on,** on its own first cases:
+    - *Settings.* Many engine files read the KLN 90B's user settings and plane settings. The KLN 89 has its own
+      settings with its own keys, so the core must read settings through something each unit supplies.
+    - *Volatile memory.* Many engine files keep state in the KLN 90B's `VolatileMemory`, which also holds the state
+      of its pages. Engine state and page state must come apart, so that the engine's part can be shared.
+- **Where the units differ, the difference stays in the units:** a subclass, a strategy passed in, or a copy that is
+  changed. The KLN 89's pages and controls are its own from the start: its screen, its cursor, its cyclic fields and
+  its scratchpad differ too much to share them.
+- **Engine files that import UI files cannot move as they are.** On 2026-12-04 these were: `PowerSupply.ts` and
+  `TickController.ts` (session 1), `VolatileMemory.ts` (session 1, see above), `KeyboardService.ts` (session 4),
+  `PersistentMessages.ts` (sessions 8 and 17), `FlightplanUtils.ts` and `ModeController.ts` (session 8, which the
+  navigation calculation imports), `SimVarSync.ts` (session 9), `AudioGenerator.ts` (session 2, which `Sensors.ts`
+  imports, or session 14), `VnavAlert.ts` (session 14), `KlnEfbLoader.ts` and `EfbRouteResolver.ts` (session 21).
+  Most of them import the status line's message type: the engine must report *what* happened, and the unit chooses
+  the text and where it shows it (the KLN 89 has a scratchpad of two short lines, 3-11, appendix C).
+- **Failure hooks.** Engine code that asks the failure system (the receiver, the sensors, the power supply, the
+  outputs) moves to the core with its hooks: the unit passes in what can fail, and the KLN 89 passes a source in
+  which nothing fails. No session removes a hook, and none builds failure pages or failure settings. How this looks
+  in code is the call of session 1, which meets the first hook in the power supply; sessions 2 and 3 meet the next
+  in the inputs and the receiver.
+- **Aircraft configuration.** The real unit takes from its configuration module (1-2) what it is approved for and
+  which interfaces exist; in the sim that is the aircraft's `panel.xml`. Session 1 builds the parser, session 2 the
+  approval level (VFR, en route and terminal only, or approaches), and every session adds the keys of its own
+  function and honors the approval level on its pages.
+- **Units from the first display.** SET 8 switches the barometer, altitudes and distances between unit systems
+  (3-58, ORS 02), on the display only. Every display and editor of a value with a unit takes the setting from the
+  day it is written.
+- **The KLN 89's text is its own.** Mixed case, its own abbreviations and prompts, its own number formats. A text
+  carried over from the KLN 90B needs its evidence in the KLN 89 guide or the trainer.
+- **Storage.** Every key starts with `KLN89B.`, and the saved formats are the KLN 89's own (CLAUDE.md). Each session
+  that saves something adds a test that a KLN 90B key is neither read nor written.
+- **Borrowed names stay behind constants** (`HEvents.ts`, `BorrowedIdentity.ts`, and from session 9 on the LVars and
+  SimVars an aircraft reads). Session 22 replaces them in one place.
+- **Tests** have the three stages of the KLN 90B: unit, render (reads the 23 by 4 screen) and flight. The KLN 90B's
+  harness moves to `klncore/testing/` piece by piece. A behavior gets its test at the cheapest stage that can see it.
+- **Tick cost** is measured where a block says so, by the rule of the root CLAUDE.md.
+- **A bug found in the KLN 90B** on the way goes to a GitHub issue and is not fixed on the side. A KLN 89 bug that
+  the session does not fix gets an issue too, with the unit named.
+
+## How a session runs
+
+1. **Fork** a development branch from `kln89`.
+2. **Read:** the three CLAUDE.md files, this roadmap (the block, and "Left for later" for items addressed to it),
+   the guide pages the block names, the entries of [the trainer record](../../docs/kln89-trainer-record.md) for the
+   area (it was written for the KLN 90B, but every check in it was made on a KLN 89), and the KLN 90B code the block
+   starts from with its section of `kln90b/docs/architecture.md`.
+3. **Brainstorm** with the maintainer and write the design to `docs/superpowers/specs/` and the plan to
+   `docs/superpowers/plans/` of this project (the root `docs/superpowers/` when the core is concerned as much as the
+   unit).
+4. **Check the trainer only when there is a need:** when the guide and the trainer record leave open what the unit
+   does. Not to confirm what they already say. The maintainer keeps the virtual machine and the trainer open during
+   a session, so an agent can be sent for a check at any time. Agents may start, use and stop the trainer; they
+   never start or stop the virtual machine. Every check adds a dated block to the trainer record.
+5. **Build:** the moves to the core first, then the KLN 89's code with its tests.
+6. **Review,** with mutation checks of the tests.
+7. **Sim check** where the block names one: the maintainer builds the unit into the Community folder and looks, or
+   flies. The look of the screen can only be judged there (CLAUDE.md).
+8. **Close:** mark the block done in the table below with the date, enter what was left into "Left for later"
+   under the session that will take it, correct this roadmap where the session learned better, bring CLAUDE.md,
+   `docs/architecture.md` and the README up to date, and merge into `kln89` once the maintainer approves.
+
+A session that turns out too large is split: the parts keep the number with a letter (`10a`, `10b`), and the table
+gets a row for each.
+
+## What the trainer cannot show
+
+The trainer record has the details and the dates. In brief, so that no session sends an agent for nothing:
+
+- **Special use airspace:** the demo database holds none, and the trainer has no altitude input.
+- **The approach modes:** ARM and ACTV are external annunciators the trainer does not draw, and its demo approaches
+  never armed.
+- **VNAV:** the trainer recomputes it only when a knob changes a value. The maintainer ruled its VNAV unreliable; the
+  guide decides.
+- **The database** covers the region around Chicago only and has no SID.
+- **Flying:** the aircraft moves only in the take-home mode of SET 1 and always intercepts the route, so a pass
+  abeam or a deliberate offset cannot be flown.
+- **Kept data:** what the trainer keeps over a restart may come from its own files and not from the unit.
+
+Where the trainer cannot decide and the guide is silent, the KLN 90B's behavior is the working assumption, and the
+design says that it is one.
+
+## The sessions
+
+| # | Session | Status |
+|---|---|---|
+| 1 | The frame | open |
+| 2 | Turn-on pages | open |
+| 3 | GPS receiver and present position | open |
+| 4 | Data entry, the VOR, NDB and INT pages, keyboard input | open |
+| 5 | Airport pages | open |
+| 6 | User waypoints | open |
+| 7 | Nearest | open |
+| 8 | Direct To, NAV 1 to 3 and the message page | open |
+| 9 | Outputs to the aircraft | open |
+| 10 | Flight plan pages | open |
+| 11 | Flying the flight plan | open |
+| 12 | The NAV 4 map | open |
+| 13 | Leg and OBS mode, CDI scale, magnetic variation | open |
+| 14 | Altitude pages, altitude alerting and VNAV | open |
+| 15 | Calculator pages | open |
+| 16 | The remaining SET and OTH pages | open |
+| 17 | Airspace alerting and the message audit | open |
+| 18 | Loading approaches | open |
+| 19 | Flying approaches | open |
+| 20 | SID and STAR | open |
+| 21 | Flight plan mirror and EFB route | open |
+| 22 | The unit's own identity and release preparation | open |
+| 23 | Final review | open |
+
+### 1. The frame
+
+**Goal:** a unit that powers on, shows the frame of its screen and lets the knobs walk through empty pages. Nothing
+it shows is real yet, but every later session only adds pages and services to it.
+
+- **Guide:** 3-8 to 3-13 (display format, status column, prompts, page id, cursor, page selection), 3-17 (cyclic
+  fields).
+- **Builds:**
+    - The boot (`KLN89BCore`, `KLN89BPlatform`), the tick loops, the power knob, the volatile memory, the user
+      settings with their `KLN89B.` keys and how they are saved, the parser of the aircraft configuration with its
+      error page, the error page for exceptions.
+    - The screen frame: the status column with placeholders, the divider, the 16-column page area, full-screen pages
+      without the divider, the page bar, the page id.
+    - The cursor: the CRSR button, the underlined flashing field, the cursor marker in the page id, the outer knob
+      between fields.
+    - The field model, with what every later page needs: readonly fields, cyclic fields stepped with CLR, the ENT
+      prompt, the slot of the message prompt, and the scratchpad that replaces the page id for a few seconds.
+    - Page selection: the outer knob through the page types, the inner knob through the pages, the last page of a
+      type remembered; a placeholder page per type.
+    - The test harness: boot the unit headless, a reader of the 23 by 4 screen, the front panel for tests.
+    - `docs/architecture.md` of this project, and the KLN 89's conventions in CLAUDE.md.
+- **Starts from:** `KLN90B.tsx`, `KLN90BCore.ts`, `KLN90BPlatform.ts`, `TickController.ts`, `PowerSupply.ts`,
+  `Hardware.ts`, `settings/KLN90BUserSettings.ts` with its saver manager, `settings/KLN90BPlaneSettings.ts`,
+  `data/VolatileMemory.ts`, `pages/` (`MainPage`, `PageManager`, `PageTreeController`, `PageTrees`,
+  `CursorController`, `Page`), `controls/` (`PageContainer`, `StatusLine`, `Blink`, `ErrorPage`,
+  `PanelXmlErrorPage`, `editors/Editor`, `selects/SelectField`), `test/harness/` (`boot.ts`, `render/`,
+  `flight/FrontPanel.ts`).
+- **Watch:** this session sets the patterns all later ones follow: the two cuts and the failure hooks of "What
+  holds in every session"; the flash rate and what exactly flashes (font.md has what the trainer shows of the
+  cursor); the brightness is automatic with a minimum on SET 11, so the KLN 90B's brightness knob has no
+  counterpart; the hello world screen goes, and its SET 3 page returns in session 16.
+- **Sim check:** the cursor's underline font and the reverse font have not been seen in Coherent GT yet (font.md).
+- **Done when:** the maintainer turns the unit on in an aircraft, walks the page types with the page bar following,
+  and turns the cursor on and off on a placeholder field.
+
+### 2. Turn-on pages
+
+**Goal:** the unit starts as the real one does and arrives at its first normal page.
+
+- **Guide:** 3-1 to 3-8 (turn-on, self test, initialization, VFR page, data base page), 3-60 to 3-61 (SET 2), 3-58
+  (SET 8), 1-2 (configuration module), 4-48 (take-home).
+- **Builds:** the Power-On page, the Self Test page with the sensor values it shows, the Initialization page (date,
+  time, time zone, position by latitude and longitude, the reference airport), the VFR page for a unit configured
+  that way, the Data Base page with the cycle's dates and its line for a unit without approaches, the step to the
+  first normal page; SET 2 (date and time) and SET 8 (units); the date, time, zone and coordinate editors; the clock
+  and the time zones; the approval level of the aircraft configuration; **the inputs from the aircraft as values:**
+  the barometer setting, the altitude, the heading, the selected course, and the fuel and air data as far as they
+  come with the input side of the sensors. The pages that show or change them come later (ALT 1 in session 14, the
+  fuel and air data pages in session 16), and so do their configuration keys. A start with the engine running skips
+  the start-up pages.
+- **Starts from:** `Sensors.ts` (the inputs), `Interconnect.ts` (the input ports), `pages/WelcomePage`,
+  `pages/left/SelfTestLeftPage`, `pages/right/SelfTestRightPage`, `pages/AiracPage`, `VFROnlyPage`, `TakehomePage`,
+  `pages/left/Set2Page`, `Set7Page`, `services/TimezoneService.ts`, `services/PendingCalls.ts` (a navdata call that
+  hangs at turn-on, #416), `data/navdata/Database.ts`, `KLNFacilityLoader.ts` and the nearest airport search,
+  `settings/KLN90BPlaneSettings.ts`, the start with the engine running in `KLN90BCore.ts`, the navdata fakes of the
+  harness.
+- **Watch:** the KLN 89 has a separate Initialization page where the KLN 90B enters date and time on the self test;
+  the local time zone with its own offset; the fixed values the self test puts on the outputs wait for session 9;
+  the Fuel on Board page waits for session 16; the ident field of the Initialization page waits for session 4; the
+  first normal page is the last active waypoint's page (APT 5 for an airport), a placeholder until session 8, which
+  has the active waypoint; `Sensors.ts` is one class for inputs and outputs and imports the receiver, the messages
+  and the audio, so this session is the first that has to choose between moving and cutting.
+- **To decide with the maintainer:** take-home mode. It is not supported on the KLN 90B (#455), which still has the
+  warning page and a configuration key.
+- **Done when:** a power-on runs through every start-up page with ENT, and date, time, zone, position and units can
+  be set and are kept over a power cycle.
+
+### 3. GPS receiver and present position
+
+**Goal:** the unit knows where it is, as the real receiver would: after an acquisition time, with a state and
+satellites it can show.
+
+- **Guide:** 3-8 (NAV ready), 3-18 to 3-20 (initialization and time to first fix, SET 1), 3-62 to 3-64 (OTH 1,
+  OTH 2), appendix F.
+- **Builds:** the receiver in the core (search, signal, solution, measurement, position filter), the ephemeris data
+  in the KLN 89's package in place of the empty file, OTH 1 (state, GPS altitude, position error), OTH 2 (the
+  satellites, with the pilot's deselection), SET 1 (the position by coordinates; the ident follows in session 4);
+  the clock that follows the receiver's time, and SET 2 locked while it does (3-60); the receiver that is ready at
+  once when the flight starts with the engine running.
+- **Starts from:** `Gps.ts`, `GpsSearch.ts`, `GpsSolution.ts`, `GpsMeasurement.ts`, `GpsErrorModel.ts`,
+  `GpsPositionFilter.ts`, `GpsSignal.ts`, `GpsTransmitter.ts`, `AntennaAttitude.ts`, `failures/GpsFailures.ts` and
+  its partners (for the hooks), `pages/left/Sta1Page`, `Sta2Page`, `Set1Page`, the `ephemeris/` folder and its build
+  step, `test/harness/gps.ts`.
+- **Watch:** this is the largest move to the core, and the receiver has more failure hooks than any other part; the
+  KLN 89 shows signal as a digit and a health code per satellite and lets the pilot deselect one, which the KLN 90B
+  does not; the receiver wrapper reaches into private SDK internals (`kln90b/CLAUDE.md`).
+- **To decide with the maintainer:** fast GPS acquisition. The KLN 90B has a setting for it on a page of fictitious
+  settings (its SET 10). It is not on the list of the first release, and every SET page of the KLN 89 is a real one,
+  so the setting would need a home.
+- **Done when:** after a power-on OTH 1 goes through the receiver states to navigation in a believable time, OTH 2
+  lists the satellites, and a test gives the booted unit a position.
+
+### 4. Data entry, the VOR, NDB and INT pages, keyboard input
+
+**Goal:** the pilot can call up any VOR, NDB or intersection by ident, by scanning or by name, and type with the PC
+keyboard.
+
+- **Guide:** 3-13 to 3-16 (data entry, SET 5, duplicate waypoints), 3-21 to 3-26 (selecting waypoints by ident, by
+  scanning, by name), 3-53 to 3-55 (VOR, NDB and INT pages), 2-1 to 2-4 (what the database holds).
+- **Builds:** the navdata access with the scan lists; the waypoint ident editor with its fill-in of the first
+  matching ident; the two-step confirmation with ENT; the Duplicate Waypoint page; scanning with the pulled knob,
+  with and without a prefix; the search by name; SET 5; VOR 1 and 2, NDB 1 and 2, INT 1 and 2 with the cyclic
+  bearing line and the reference VOR of INT 2; the bearing, distance and coordinate displays; magnetic bearings;
+  the ident fields of the Initialization page and SET 1. **Keyboard input:** how it is switched on and off, and
+  `keyboard(key)` on every field, which every editor of a later session implements too.
+- **Starts from:** `KLNFacilityLoader.ts`, `KLNFacilityRepository.ts`, `Scanlist.ts`, `KLNMagvar.ts`,
+  `NearestVorSearch.ts`, `DatabaseVor.ts`, `data/Text.ts`, `controls/editors/WaypointEditor`,
+  `controls/selects/WaypointSelector` and the selectors per type, `pages/right/WaypointPage`,
+  `WaypointConfirmPage`, `VorPage`, `NdbPage`, `IntPage`, `pages/left/DuplicateWaypointPage`,
+  `services/KeyboardService.ts`, `PageContainer` (keyboard mode).
+- **Watch:** an unknown ident starts the creation of a user waypoint, which waits for session 6; the confirmation
+  shows the waypoint's page, so it is complete for airports only after session 5; the KLN 89 has one cursor, so one
+  keyboard mode; the trainer record has many checks of ident entry and scanning.
+- **Done when:** every VOR, NDB and intersection of the database can be reached in each of the three ways, by knob
+  and by keyboard.
+
+### 5. Airport pages
+
+**Goal:** APT 1 to 6 show an airport as the unit does.
+
+- **Guide:** 3-45 to 3-51, 3-24 to 3-26 (search by name and city), 2-2 to 2-3 (what the database holds of an
+  airport), appendix D (states, countries and other abbreviations).
+- **Builds:** APT 1 to APT 6: ident, elevation, name, city, position, airspace and services, the runways, the
+  frequencies with their sectors, the remarks with their editor and storage; pages with more than one screen; the
+  search by airport name and city.
+- **Starts from:** `pages/right/Apt1Page` to `Apt6Page`, `AirportNameFormatter.ts`, `Frequencies.ts`,
+  `CountryMap.ts`, `settings/RemarksManager.ts` and the remark settings, `controls/selects/AirportSelector`.
+- **Watch:** the KLN 89 orders the airport pages differently from the KLN 90B and has no runway diagram and no
+  services page; what the sim's database lacks against the real one (fuel, approach types) is decided in the
+  design; remarks are longer than the KLN 90B's and also exist for user waypoints (session 6); APT 7 and APT 8
+  come in sessions 20 and 18.
+- **Done when:** the six pages of several airports match what the guide's figures show for the same kind of data.
+
+### 6. User waypoints
+
+**Goal:** the pilot creates, uses and deletes user waypoints, and they are kept.
+
+- **Guide:** 3-56 to 3-57 (USR 0 to 3), 4-30 to 4-35 (creation), 3-65 to 3-66 (OTH 4, OTH 5).
+- **Builds:** USR 0 to USR 3; the creation by coordinates, by radial and distance from a reference and at the
+  present position; the creation that starts from an unknown ident; the storage of the user waypoints in the
+  KLN 89's own format; remarks for user waypoints; OTH 4 (the list of user waypoints, with deletion) and OTH 5 (the
+  list of waypoints with remarks, with deletion).
+- **Starts from:** `pages/right/SupPage`, `controls/selects/CreateWaypointMessage`, `SupplementarySelector`,
+  `settings/KLN90BUserWaypoints.ts`, `UserWaypointPersistor.ts`, `UserWaypointLoaderV2.ts`, `SavedWaypoint.ts`,
+  `UniqueIdentGenerator.ts`, `pages/left/Oth3Page`, `Oth4Page`, `controls/WaypointDeleteListItem`.
+- **Watch:** on the KLN 89 a user waypoint is a position only and has a page type of its own, where the KLN 90B
+  types user waypoints as airport, VOR and so on; more user waypoints than the KLN 90B; saving the present position
+  from NAV 2, the arrow at the active waypoint in OTH 4 and the refusal to delete the active waypoint wait for
+  session 8; the refusal to delete a waypoint used in a flight plan waits for session 10.
+- **Done when:** a user waypoint made in each of the three ways survives a power cycle and a sim restart, and no
+  KLN 90B key is touched.
+
+### 7. Nearest
+
+**Goal:** the NRST button and everything behind it.
+
+- **Guide:** 3-26 to 3-32, 3-28 (SET 6), appendix D (the Center codes).
+- **Builds:** the NRST menu; the nearest lists of airports, VORs, NDBs, intersections and user waypoints in front
+  of the waypoint pages, with the rank, the nearest-page layouts and the continuous nearest; SET 6; the nearest
+  special use airspaces (SUA 1, SUA 2) with the jump from SUA 2 to the airport's frequencies; the nearest flight
+  service stations (the FSS pages); the center frequencies (the CTR page).
+- **Starts from:** `NearestList.ts`, `NearestUtils.ts`, `NearestAirportFinder.ts`, `NearestFss.ts`,
+  `AirspaceAreas.ts`, `BoundaryUtils.ts`, `FirMap.ts`, `controls/selects/NearestSelector`,
+  `controls/*CoordOrNearestView`, `pages/left/Set3Page`, `Oth1Page` (flight service stations), `Oth2Page` (center
+  frequencies).
+- **Watch:** the KLN 89 also has nearest intersections, user waypoints and airspaces, which the KLN 90B lacks;
+  nearest airspace cannot be checked in the trainer; SUA 1 says whether the aircraft is above or below, from the
+  altitude and barometer values of session 2.
+- **Tick cost:** measure the nearest searches with the larger lists.
+- **Done when:** NRST and ENT show the nearest airport, and every entry of the menu leads to its list.
+
+### 8. Direct To, NAV 1 to 3 and the message page
+
+**Goal:** the unit navigates to a waypoint and shows it.
+
+- **Guide:** 3-32 to 3-35 (Direct To, waypoint alerting), 3-36 to 3-40 (NAV 1 to 3), 3-9 to 3-10 (status column),
+  3-17 to 3-18 (message page), 4-31 (user waypoint at the present position).
+- **Builds:** the active waypoint and the navigation calculation in the core; the Direct To page with the rules for
+  its default ident, the cancel and the recentering; the waypoint alert before a Direct To waypoint; the live status
+  column (distance, ident or ground speed, mode); NAV 1 with the deviation indicator and its cyclic lines; NAV 2
+  with the reference waypoint and the saving of the present position; NAV 3 with the departure and flight times; the
+  message handler, the message prompt and the message page; the first messages; the active waypoint kept over a
+  power cycle, and its page as the first page after start-up (3-7); in OTH 4 the arrow at the active waypoint and
+  the refusal to delete it; the flight stage of the tests, with the navigation outputs its pilots steer by.
+- **Starts from:** `ActiveWaypoint.ts`, `NavCalculator.ts`, `KLNNavmath.ts`, `WaypointAlert.ts`,
+  `MessageHandler.ts`, `PersistentMessages.ts`, `pages/left/DirectToPage`, `Nav1Page`, `Nav2Page`, `Nav3Page`,
+  `pages/right/Dt4Page` (the times), `controls/MessagePage`, `controls/displays/DeviationBar`, `test/harness/flight/`.
+- **Watch:** the Direct To rules that name FPL 0 and NAV 4 wait for sessions 11 and 12; the VNAV line of NAV 1
+  waits for session 14 and the CDI scale line for session 13; the active waypoint must not be tied to the KLN 90B's
+  flight plan size. `NavCalculator.ts` brings the flight plan model, the mode controller and the sequencing geometry
+  with it ("What holds in every session"), and it writes the outputs the harness's pilots fly by (the steering
+  command, the GPS SimVars). Those come with it here; session 9 owns every other output and the check in the sim.
+- **Done when:** a flight test flies a Direct To with the status column, NAV 1 and the alert as the guide says.
+
+### 9. Outputs to the aircraft
+
+**Goal:** the aircraft follows the unit. From here on the maintainer can fly every later session's work.
+
+- **Guide:** 3-66 to 3-67 (remote annunciators), 3-3 (what the self test puts on the outputs), 1-1 (interfaces).
+- **Builds:** what session 8 left of the GPS SimVars and the autopilot steering; the deviation, flag and course
+  signals with their output filter; the output to an RMI; the waypoint and message annunciators and the NAV/GPS
+  switch with its annunciator; the LVars an aircraft reads and writes, behind constants; the aircraft configuration
+  keys that concern outputs; the fixed self-test values; **the hot-swap switch** that takes the unit out without a
+  power-off.
+- **Starts from:** `Sensors.ts` (`SensorsOut`), `SimVarSync.ts`, `Interconnect.ts`, `LVars.ts`,
+  `SignalOutputFilter.ts`, `SignalOutputFillterTick.ts`, `RollSteeringController.ts`, `RollSteeringLaw.ts`,
+  `KLN90BPlaneSettings.ts`, the wiki pages on the CDI/HSI, the autopilot, the annunciators and hot swapping.
+- **Watch:** the aircraft is still one built for the KLN 90B, so every name it reads is borrowed and sits behind a
+  constant; the borrowed LVars must not make the KLN 89 read a KLN 90B *setting*; the KLN 89 reads the selected
+  course of the indicator and shows it on the self test; the approach annunciators and the GPS APR switch wait for
+  session 19.
+- **Sim check:** the first test flight, prepared as `kln90b/docs/sim-flight-record.md` describes: a Direct To flown
+  by the autopilot, with the HSI and the annunciators.
+- **Done when:** that flight was flown and recorded.
+
+### 10. Flight plan pages
+
+**Goal:** the pilot creates, edits, stores and activates flight plans.
+
+- **Guide:** 4-1 to 4-9 (flight plans, FPL 0), 4-11 (ACT pages), 4-13 to 4-14 (the cyclic column of FPL 0).
+- **Builds:** the flight plan model with the KLN 89's sizes passed in (it is in the core since session 8); the
+  storage of the plans in the KLN 89's own format, and their reload against a changed database with its messages;
+  the numbered flight plan pages with their header commands and the distance or course column; FPL 0 with its row
+  rules, the leg symbol and the cyclic column; creating a plan, inserting and deleting waypoints, deleting, copying
+  and activating a plan, also inverted; the page that asks whether a waypoint is flown as an en route or a
+  procedure waypoint (4-3); the ACT pages; the refusal to delete a user waypoint that a plan uses.
+- **Starts from:** `Flightplan.ts`, `FlightplanUtils.ts`, `settings/KLN90BUserFlightplans.ts`,
+  `UserFlightplanPersistor.ts`, `UserFlightplanLoaderV2.ts`, `services/Flightplanloader.ts`, `FlyOverTrailer.ts`,
+  `services/FlyOverWaypoints.ts`, `pages/left/FplPage`, `FplInsertMakeRoomPage`, `MakeRoomPage`, `WaypointTypePage`,
+  `controls/FlightplanList*`, `pages/right/ActPage`, `Dt1*` to `Dt3*` (the column values),
+  `test/harness/flightplan.ts`.
+- **Watch:** the KLN 89's plans are shorter, and FPL 0 grows with procedures; the prompts and the delete gestures
+  differ from the KLN 90B's; the column values the KLN 90B shows on its D/T pages are a cyclic column here; the
+  trainer record has many FPL checks, among them that an edit of FPL 0 activates the nearest leg (#551).
+- **Done when:** a plan can be built, stored, copied, activated in both directions and edited, by knob and by
+  keyboard, and is kept over a power cycle.
+
+### 11. Flying the flight plan
+
+**Goal:** the unit flies FPL 0: it sequences, anticipates turns and alerts.
+
+- **Guide:** 4-8 to 4-10 (active flight plan, turn anticipation, waypoint alerting, SET 4), 4-12 (Direct To with a
+  flight plan), 3-40 (the ETA of NAV 3).
+- **Builds:** sequencing and turn anticipation with their geometry; the waypoint alert before a turn; SET 4; the
+  course messages at a turn; Direct To a waypoint of the plan and the return to the plan; the Direct To default
+  from the cursor on FPL 0; the live values of the FPL 0 column and of NAV 3; the scrolling of FPL 0 with the
+  active leg.
+- **Starts from:** `NavCalculator.ts`, `SequencingGeometry.ts`, `WaypointAlert.ts`, `ActiveWaypoint.ts` (the turn
+  stack), all in the core since session 8; `pages/left/Set6Page`; the flight tests of the KLN 90B for sequencing and
+  turns.
+- **Watch:** the navigation logic is the same in both units as far as the guides tell, and the trainer record's
+  turn anticipation checks were all made on a KLN 89; the limits of the lead and the deliberate roll-in are
+  recorded there and in the KLN 90B's flight record.
+- **Sim check:** a test flight along a plan with turns, flown by the autopilot.
+- **Done when:** that flight was flown and recorded, and the flight tests cover sequencing, the alert and a Direct To
+  inside the plan.
+
+### 12. The NAV 4 map
+
+**Goal:** the moving map.
+
+- **Guide:** 3-40 to 3-45.
+- **Builds:** the map in the dot grid of the page area: the route, the waypoints with their labels, the aircraft
+  symbol, the orientations, the range with its automatic setting, the menu, nearby VORs and airports, airspaces,
+  the declutter; the status column of NAV 4 with its cyclic row; the scan through FPL 0 and its Direct To default.
+- **Starts from:** `controls/Canvas.tsx`, `pages/left/Nav5Page`, `SuperNav5Page`, `data/MapRanges.ts`,
+  `controls/selects/SuperNav5*`, `MapOrientationSelector`, `test/harness/render/canvas.ts`, `mapRecorder.ts`; the
+  map font of `font/map.glyphs`.
+- **Watch:** a map dot must be a dot of the display, so the drawing technique is the first decision (font.md); a
+  canvas cannot be read back in the sim, so the look needs screenshots from the maintainer; prototype the picture
+  beside a reference before building; the approach behavior of the map waits for session 19.
+- **Tick cost:** measure a redraw with a full plan, airspaces and the nearest lists.
+- **Sim check:** the look of the map, popped out.
+- **Done when:** the maintainer accepts the map's look in the sim, and the render tests hold its content.
+
+### 13. Leg and OBS mode, CDI scale, magnetic variation
+
+**Goal:** the OBS button and everything that depends on the mode.
+
+- **Guide:** 4-35 to 4-41 (Leg and OBS, the OBS course, Direct To in OBS, ACTIVATE, CDI scale), 4-46 to 4-47
+  (magnetic variation).
+- **Builds:** the KLN 89's operation of the mode controller (in the core since session 8), still without the
+  approach modes; the OBS button; the OBS course in the mode field, read from the indicator or entered, with the
+  cursor going there by itself (ORS 02); the changes between the modes; the ACTIVATE form of the Direct To page; the
+  CDI scale line of NAV 1; the OBS column of FPL 0; the manual magnetic variation on SET 2 with its messages and its
+  loss after a longer power-off.
+- **Starts from:** `services/ModeController.ts`, `ObsGeometry.ts`, `pages/left/Mod1Page`, `Mod2Page`,
+  `pages/ObsWarningPage`, `controls/selects/ObsDtkElement`, `CdiScaleField`, `KLNMagvar.ts`, `MagvarCoverage.ts`,
+  `controls/editors/MagvarEditor`.
+- **Watch:** the KLN 90B selects the mode on pages, the KLN 89 with a button; ORS 02 allows a manual variation
+  anywhere; the trainer record has OBS model checks (2026-10-25).
+- **Done when:** flight tests cover both mode changes on both sides of a waypoint, and a sim flight in OBS mode
+  shows the course of the HSI in the mode field.
+
+### 14. Altitude pages, altitude alerting and VNAV
+
+**Goal:** the ALT button.
+
+- **Guide:** 3-58 to 3-60 (ALT 1, minimum safe altitudes), 4-14 to 4-21 (altitude alerting, SET 9, VNAV).
+- **Builds:** the ALT button with its cycle; ALT 1 with the barometer and the two safe altitudes; ALT 2 with VNAV
+  by ground speed and vertical speed; the VNAV line of NAV 1 and the VNAV alert; SET 9; the altitude alert with its
+  tones.
+- **Starts from:** `pages/left/AltPage`, `Nav4Page`, `services/MSA.ts`, `Vnav.ts`, `VnavAlert.ts`, `AltAlert.ts`,
+  `AudioGenerator.ts`, `pages/left/Set9Page`, `controls/selects/VnavFieldsets`, `BaroFieldset`, `AltitudeFieldset`.
+- **Watch:** the KLN 89 defines the descent by speed and vertical speed, the KLN 90B by an angle, so the VNAV
+  service is where the units differ most in the engine; the trainer's VNAV is unreliable, the guide decides; SET 9
+  has a form for a unit whose configuration disables the altitude alert.
+- **Done when:** a flight test flies a VNAV descent with the states the guide names, and the tones are heard in
+  the sim.
+
+### 15. Calculator pages
+
+**Goal:** CAL 1 to 8.
+
+- **Guide:** 4-21 to 4-30.
+- **Builds:** trip and fuel planning between waypoints and along a plan, the alarm with its message, pressure and
+  density altitude, true airspeed, wind, sunrise and sunset; the values carried from one page to the next.
+- **Starts from:** `pages/left/Tri*Page`, `Cal1Page` to `Cal7Page`, `services/Timers.ts`, `data/Wind.ts`,
+  `data/Conversions.ts`; `Sun.ts` is in the core already.
+- **Watch:** the KLN 89 puts trip planning on CAL 1 and 2 and has an alarm the KLN 90B lacks; the pages never
+  change navigation.
+- **Done when:** each page computes the examples of the guide.
+
+### 16. The remaining SET and OTH pages
+
+**Goal:** every SET and OTH page that no earlier session built.
+
+- **Guide:** 2-5 to 2-8 (SET 3), 3-67 to 3-68 (SET 10), 3-9 (SET 11), 3-66 (OTH 6), 3-7 (Fuel on Board page), 4-41
+  to 4-46 (fuel and air data pages).
+- **Builds:** SET 3 as far as the design decides; SET 10 with the bus voltage message; SET 11 and the brightness of
+  the display; OTH 6; the fuel pages and the Fuel on Board page of the start-up; the air data pages; the
+  configuration keys for the fuel and air data interfaces.
+- **Starts from:** `pages/left/Set0Page`, `Sta3Page`, `Oth5Page` to `Oth10Page`, `BrightnessManager.ts`,
+  `PowerSupply.ts`, `controls/displays/FuelDisplay`, `controls/selects/FuelFieldset`.
+- **Watch:** the page numbers of OTH depend on which interfaces the aircraft has; the brightness follows a
+  photocell on the real unit, and what stands for it in the sim is a design decision; the heading input (session 2)
+  feeds the wind of the air data pages.
+- **Done when:** every page number of SET and OTH shows its page, in each configuration of the interfaces.
+
+### 17. Airspace alerting and the message audit
+
+**Goal:** the airspace alert, and every message of the guide accounted for.
+
+- **Guide:** 3-68 to 3-71, appendix B, appendix C.
+- **Builds:** the alert before and inside special use airspace, with its buffer and the altitude rules; SET 7; the
+  jump from the message to the airport's frequencies. **The audit:** a table in the design with every message of
+  appendix B and every scratchpad text of appendix C, each marked as built (where), not possible in a sim (why),
+  waiting for the failure system (a message only a failure can raise), or waiting for sessions 18 to 20; the
+  messages still missing are built here.
+- **Starts from:** `AirspaceAlert.ts`, `AirspacesAlongRoute.ts`, `AirspaceAreas.ts`, `SustainedCondition.ts`,
+  `PersistentMessages.ts`, `pages/left/Set8Page`, `AirspaceListPage`.
+- **Watch:** the trainer cannot show airspace alerts at all; the sim's airspace data differs from the real
+  database's (#523 and the KLN 90B's notes on it).
+- **Tick cost:** measure the alert search.
+- **Done when:** a flight test flies into an airspace with the alert and the inside message, and the audit table
+  has no open row outside sessions 18 to 20 and the failure system.
+
+### 18. Loading approaches
+
+**Goal:** an approach can be selected and is part of FPL 0.
+
+- **Guide:** 5-1, 5-5 to 5-10 (selecting, terminal waypoints, changing and deleting), 3-52 (APT 8).
+- **Builds:** APT 8 and the same page among the ACT pages; the steps of the selection down to the question that
+  adds the approach; the approach in FPL 0 with its header, its fixed waypoints, their suffixes and the fence after
+  the missed approach point; changing and deleting the approach; the conversion of the sim's procedures and the
+  filter for those the unit cannot fly; the loss of procedures after a longer power-off; the messages of loading.
+- **Starts from:** `SidStar.ts`, `pages/right/Apt8Page`, `Flightplan.ts` (procedure legs),
+  `pages/left/ProcedureMakeRoomPage`, `test/harness/navdata/procedures.ts`.
+- **Watch:** APT 8, its ACT page and the approach steps exist only on a unit approved for approaches (session 2);
+  a procedure with transitions needs one, and an approach starts at an initial approach fix (the maintainer's ruling
+  for the KLN 90B); the KLN 89 does not add the airport when an approach is loaded (#536); when FPL 0 overflows, the
+  KLN 89 deletes waypoints from its start.
+- **Done when:** approaches of several kinds load into FPL 0, can be changed and deleted, and render tests hold the
+  lists.
+
+### 19. Flying approaches
+
+**Goal:** the approach modes, with their integrity checks.
+
+- **Guide:** 5-2 to 5-4 (the modes, the scale, the GPS APR switch), 5-10 to 5-29 (the examples, DME arcs, problems,
+  RAIM prediction), 3-66 (annunciators).
+- **Builds:** arming and activation with their conditions; the scale changes; the GPS APR switch and the ARM and
+  ACTV annunciators; no sequencing at the missed approach point and the Direct To default after it; the page that
+  asks which use of an approach waypoint is meant when its ident is entered for a Direct To; the reminder
+  messages; DME arcs with their intercept and its recomputation; the map's approach behavior; RAIM for the approach
+  gate and OTH 3; the integrity messages; the magnetic variation of a published approach.
+- **Starts from:** `ModeController.ts` (the approach modes), `GpsSolution.ts` (the prediction),
+  `pages/left/Sta5Page`, the KLN 90B's approach flight tests, `test/harness/predictionStub.ts`.
+- **Watch:** the trainer shows neither mode; the KLN 89 shows the modes only on the annunciators.
+- **Tick cost:** measure the RAIM prediction.
+- **Sim check:** a full approach with a missed approach, flown by the autopilot.
+- **Done when:** that flight was flown and recorded, and flight tests cover arming, activation, the cancel cases
+  and an arc.
+
+### 20. SID and STAR
+
+**Goal:** departures and arrivals.
+
+- **Guide:** 5-29 to 5-38, 3-51 (APT 7).
+- **Builds:** APT 7; the selection of a SID with its runway and transition, and of a STAR; the procedure in FPL 0
+  with its header and its editable waypoints; changing and deleting it; the offer to add the airport; the handling
+  of waypoints that would appear twice.
+- **Starts from:** `SidStar.ts`, `pages/right/Apt7Page`, `FlyOverWaypoints.ts`, `FlyOverTrailer.ts`.
+- **Watch:** the trainer's database has no SID; the fly-over question stays limited to terminal fixes (the
+  maintainer's ruling on #77).
+- **Done when:** a SID and a STAR load, can be edited and deleted, and a flight test flies a plan with a SID, a
+  STAR and an approach from end to end.
+
+### 21. Flight plan mirror and EFB route
+
+**Goal:** the sim sees FPL 0, and the EFB's route reaches the unit.
+
+- **Guide:** none; the KLN 90B's contract and wiki are the model.
+- **Builds:** the mirror of FPL 0 in a flight planner of the SDK with an id of the KLN 89's own; the import of the
+  EFB's route into FPL 0 with its procedures where the unit can take them; the answer to the EFB's route request.
+- **Starts from:** `WTFlightplanSync.ts`, `KlnEfbLoader.ts`, `KlnEfbSaver.ts`, `EfbRouteFit.ts`,
+  `EfbRouteResolver.ts`, the wiki's page on accessing the flight plan.
+- **Watch:** a route longer than the KLN 89's plan needs the fitting rule decided; both are tied to the data output
+  as on the KLN 90B.
+- **Sim check:** a route sent from the EFB, and FPL 0 read back by the EFB.
+- **Done when:** both directions work in the sim.
+
+### 22. The unit's own identity and release preparation
+
+**Goal:** the KLN 89B is a package of its own that an aircraft can refer to, beside the KLN 90B.
+
+- **Builds:** the unit's own package paths, file names, custom element, H events, LVars and configuration keys in
+  place of every borrowed one (CLAUDE.md, "Temporary"); hot swapping checked with both packages installed; a sample
+  `panel.xml` and `panel.cfg`; the documentation for aircraft developers and for pilots; the public contract
+  written into CLAUDE.md, which from the release on may not break.
+- **To decide with the maintainer, at the latest here:** how an aircraft gets the unit once it no longer answers to
+  the KLN 90B's names, and which panel the display is laid out for. If the first release should still load in
+  aircraft built for the KLN 90B, this session changes shape, and hot swapping between the two units is not
+  possible in that form.
+- **Sim check:** the unit loads under its own names, and a hot swap in both directions.
+- **Done when:** no borrowed name is left, and the wiki drafts are ready for the maintainer.
+
+### 23. Final review
+
+**Goal:** proof that the unit is complete, works as a whole as designed, and that nothing was forgotten. The
+failure system is outside this review. The session finds and records; what it finds is fixed in follow-up sessions
+before the release.
+
+It checks:
+
+- **Against the guide,** page by page through chapters 3 to 5: every page of every type, every prompt, every step
+  list, the How-To index and both message appendices; from chapters 1 and 2 the configuration module, each
+  interface and the database contents. Each item is built, deliberately absent with its reason written down, or a
+  finding. The messages that wait for the failure system are listed, not findings.
+- **Against the KLN 90B:** every H event, LVar, configuration key, SimVar and saved item of the KLN 90B has a
+  counterpart, or a reason why the KLN 89 has none. The four features of the first release that are not in the
+  guide work.
+- **Against this roadmap:** every block is done, "Left for later" is empty, and every decision a block left to its
+  session is written down.
+- **As a whole:** flight tests and a sim flight that cross the sessions' seams in one run: power-on, a plan from
+  the EFB, departure with a SID, en route with a Direct To and a return to the plan, OBS, VNAV, arrival, approach,
+  missed approach, power-off and power-on with the data kept. The guide's sample trip (3-71 to 3-73) is flown as
+  written.
+- **The swap:** the KLN 89 and the KLN 90B in the same aircraft model, one after the other, each with its data
+  intact.
+- **The tests themselves:** mutation checks on a sample from every session, the open `it.fails` pins and the open
+  issues of the KLN 89.
+- **Tick cost** of the whole unit in its worst tick.
+- **What should be gone:** the hello world, every borrowed name, every "temporary" in code and documents.
+- **The documents:** CLAUDE.md, `docs/architecture.md`, the README and the font document say what the code does.
+
+**Done when:** the review is written as a dated record in `docs/`, every finding is a GitHub issue, and the
+maintainer has decided which findings block the release.
+
+## After the first release
+
+- **The failure system:** the failure settings and pages, the MTBF trigger, the receiver failures, jamming and
+  spoofing. The hooks reach the core with the code that has them, from session 1 on.
+
+## Left for later
+
+A session enters here what it could not finish, under the session that will take it. The final review expects this
+section to be empty.
+
+*Nothing yet.*
+
+## Where each page is built
+
+| Page or function | Session |
+|---|---|
+| Screen frame, status column frame, cursor, cyclic fields, scratchpad, page selection | 1 |
+| Power-On, Self Test, Initialization, VFR and Data Base pages; the take-home warning as session 2 decides | 2 |
+| Start with the engine running | 2, 3 |
+| Aircraft configuration: the parser / the approval level / the keys of a function | 1 / 2 / with the function |
+| Inputs from the aircraft (barometer, altitude, heading, selected course) | 2 |
+| First page after start-up | 8 |
+| Fuel on Board page | 16 |
+| APT 1 to 6 | 5 |
+| APT 7 / APT 8 | 20 / 18 |
+| VOR, NDB, INT pages | 4 |
+| USR 0 to 3 | 6 |
+| ACT pages; the page that asks how a flight plan waypoint is flown | 10 |
+| NAV 1 to 3 | 8 |
+| NAV 4 | 12 |
+| FPL 0 to 25 | 10, flown in 11 |
+| CAL 1 to 8 | 15 |
+| SET 1 / 2 / 3 / 4 / 5 / 6 | 3 / 2 (magnetic variation: 13) / 16 / 11 / 4 / 7 |
+| SET 7 / 8 / 9 / 10 / 11 | 17 / 2 / 14 / 16 / 16 |
+| OTH 1, 2 / 3 / 4, 5 / 6 | 3 / 19 / 6 / 16 |
+| Fuel and air data pages of OTH | 16 |
+| ALT 1, ALT 2 | 14 |
+| NRST menu and its lists; the SUA, FSS and CTR pages | 7 |
+| Direct To page / its ACTIVATE form | 8 / 13 |
+| Duplicate Waypoint page | 4 |
+| Message page | 8 |
+| Messages of appendices B and C | with their function; audit in 17 |
+| Keyboard input | 4 |
+| Navigation outputs the tests fly by / every other output, the RMI, the NAV/GPS switch, the hot-swap switch | 8 / 9 |
+| Waypoint and message annunciators / approach annunciators and the GPS APR switch | 9 / 19 |
+| Approach modes, RAIM, DME arcs / SID and STAR | 19 / 20 |
+| Flight plan mirror, EFB route | 21 |
+
+## Changes to this roadmap
+
+- **2026-12-04:** written. A fresh reader then checked it against the guide index and the KLN 90B's sources. The
+  rule for moves along the imports, the two cuts of session 1, the owners of the configuration and of the inputs,
+  and several pages and files no block had named came from that check.
