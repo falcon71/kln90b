@@ -26,21 +26,21 @@ describe('Database validity', () => {
     // 2-3: the unit uses a database up to the effective date of the next one. 3-7: the Database page shows EXPIRES
     // while it is current and EXPIRED after.
     it('is current from the effective date through the last day of the cycle (2-3)', () => {
-        const db = new Database(sensors);
+        const db = new Database(() => sensors.in.gps.timeZulu);
 
         expect(db.isAiracCurrent(at('2026-05-14T00:01:00Z'))).toBe(true);
         expect(db.isAiracCurrent(at('2026-06-10T23:59:00Z'))).toBe(true);
     });
 
     it('is out of date from the effective date of the next cycle (2-3)', () => {
-        const db = new Database(sensors);
+        const db = new Database(() => sensors.in.gps.timeZulu);
 
         expect(db.isAiracCurrent(at('2026-06-11T00:01:00Z'))).toBe(false);
         expect(db.isAiracCurrent(at('2027-01-01T00:00:00Z'))).toBe(false);
     });
 
     it('judges the GPS time when no time is given (characterization)', () => {
-        const db = new Database(sensors);
+        const db = new Database(() => sensors.in.gps.timeZulu);
         expect(db.isAiracCurrent()).toBe(true);
 
         sensors.in.gps.timeZulu = at('2026-06-11T00:01:00Z');
@@ -54,14 +54,14 @@ describe('Database expiration date', () => {
     // (10 JUN for a cycle whose successor is effective 11 JUN; that reading is our own, the guide gives no example
     // for it). 3-7 and figure 2-4 on 2-5 show this field on the Database page as EXPIRES, then EXPIRED once it has passed.
     it('is the last day of the cycle (2-3, 3-7)', () => {
-        const db = new Database(sensors);
+        const db = new Database(() => sensors.in.gps.timeZulu);
 
         expect(db.expirationDateString.substring(0, 6)).toBe('10 JUN');
     });
 
     // Figure 2-4 (on 2-5) and figures 3-24 and 3-25 (3-7) show a two-digit year. The test above holds the day and month.
     it('shows the expiry with a two-digit year (2-5, 3-7, #199)', () => {
-        const db = new Database(sensors);
+        const db = new Database(() => sensors.in.gps.timeZulu);
 
         expect(db.expirationDateString).toBe('10 JUN 26');
     });
@@ -71,13 +71,13 @@ describe('Database expiration date', () => {
         clearStatic(FacilityLoader, 'databaseCycleCache', false);
         simEnv().sim.gameVars.set('FLIGHT NAVDATA DATE RANGE', 'DEC24JAN21/26');
 
-        expect(new Database(sensors).expirationDateString).toBe('20 JAN 26');
+        expect(new Database(() => sensors.in.gps.timeZulu).expirationDateString).toBe('20 JAN 26');
     });
 
     it('pads the year to two digits (characterization)', () => {
         clearStatic(FacilityLoader, 'databaseCycleCache', false);
         simEnv().sim.gameVars.set('FLIGHT NAVDATA DATE RANGE', 'MAY14JUN11/09');
 
-        expect(new Database(sensors).expirationDateString).toBe('10 JUN 09');
+        expect(new Database(() => sensors.in.gps.timeZulu).expirationDateString).toBe('10 JUN 09');
     });
 });

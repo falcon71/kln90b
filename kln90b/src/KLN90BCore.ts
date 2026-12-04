@@ -522,7 +522,7 @@ export class KLN90BCore {
                 msa: msa,
                 vnav: vnav,
                 modeController: modeController,
-                database: new Database(sensors),
+                database: new Database(() => sensors.in.gps.timeZulu),
                 magvar: magvar,
                 sidstar: sidstar,
                 pendingCalls: this.pendingCalls,
