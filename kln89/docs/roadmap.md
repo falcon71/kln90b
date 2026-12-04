@@ -4,6 +4,10 @@ The plan that takes the KLN 89B from its hello world to the first release. It na
 each one builds and what it needs from the sessions before it. It is a living document: a session marks its block as
 done, writes down what it left for a later block, and corrects the plan where it turned out wrong.
 
+**It lives until the final review (session 23) is done.** Then it is moved to `docs/superpowers/plans/` as a dated
+document and never updated again, and GitHub issues take over. So nothing that must still be known after that may
+live only here: it goes to CLAUDE.md or to a document in `docs/`.
+
 Written on 2026-12-04 on the branch `kln89-roadmap`. The scope of the first release and the final review session are
 the maintainer's decisions of that day; the order follows the order in which the maintainer built the KLN 90B.
 
@@ -18,8 +22,9 @@ Guide* (006-08786-0000). A file named without a project (`NavCalculator.ts`) is 
 - Everything the Pilot's Guide describes for the KLN 89B with ORS 02, as far as a sim can offer it: the operation of
   chapters 3 to 5, the messages of appendices B and C, the database contents of chapter 2 with the abbreviations of
   appendix D, and what the configuration module of 1-2 permits or disables.
-- Four things the KLN 90B has and the guide does not describe: **keyboard input**, the **EFB import and export** of
-  the route, the **mirror of FPL 0 in the sim's flight planner**, and **hot swapping**.
+- What the KLN 90B has and the guide does not describe: **keyboard input**, the **EFB import and export** of the
+  route, the **mirror of FPL 0 in the sim's flight planner**, **hot swapping**, and **fast GPS acquisition** on a page
+  of fictitious settings like the KLN 90B's.
 - The outputs an aircraft needs to fly with the unit: the GPS SimVars, the deviation and course signals, the
   autopilot steering and the annunciators.
 - What a sim needs and a real unit does not: a unit that is ready at once when the flight starts with the engine
@@ -30,7 +35,12 @@ Guide* (006-08786-0000). A file named without a project (`NavCalculator.ts`) is 
 - **The failure system** of the KLN 90B (failures by MTBF, jamming and spoofing, the FLR pages). It follows after the
   first release. "Failure hooks" below says what this means for code that moves to the core.
 
-**Not planned at all:** the VFR-only KLN 89 and ORS 01 (see CLAUDE.md).
+**Not planned at all:**
+
+- The VFR-only KLN 89 and ORS 01 (see CLAUDE.md).
+- **Take-home mode** (4-48): neither its warning page nor the speed and heading fields of SET 1. The KLN 90B needed
+  it only while there was no aircraft to fly it in; the KLN 89 has the test suite and an aircraft with the KLN 90B's
+  bezel (the maintainer, 2026-12-04).
 
 A session that finds a part of the guide a sim cannot offer (the data loader of SET 3, for example) decides with the
 maintainer how far the unit shows it, and writes the decision into its design.
@@ -127,17 +137,21 @@ The chosen order has four deliberate departures from the guide's page order:
 - **Storage.** Every key starts with `KLN89B.`, and the saved formats are the KLN 89's own (CLAUDE.md). Each session
   that saves something adds a test that a KLN 90B key is neither read nor written.
 - **Borrowed names stay behind constants** (`HEvents.ts`, `BorrowedIdentity.ts`, and from session 9 on the LVars and
-  SimVars an aircraft reads). Session 22 replaces them in one place.
+  SimVars an aircraft reads). The identity change replaces them in one place, whenever it comes (block 22).
 - **Tests** have the three stages of the KLN 90B: unit, render (reads the 23 by 4 screen) and flight. The KLN 90B's
   harness moves to `klncore/testing/` piece by piece. A behavior gets its test at the cheapest stage that can see it.
 - **Tick cost** is measured where a block says so, by the rule of the root CLAUDE.md.
-- **A bug found in the KLN 90B** on the way goes to a GitHub issue and is not fixed on the side. A KLN 89 bug that
-  the session does not fix gets an issue too, with the unit named.
+- **Bugs.** A bug in the **KLN 90B**, also one in core code that the KLN 90B runs, goes to a GitHub issue and is not
+  fixed on the side, as the root CLAUDE.md says. For the **KLN 89** other rules hold while this roadmap is open
+  (CLAUDE.md, "Bugs while the roadmap is open"), and no GitHub issue is created:
+    - A bug that is cheap to fix is fixed on the side, in the session that finds it.
+    - Any other real bug is entered into "Left for later".
+    - A wrong word in a document or a nitpick is not a bug: fix it on the side.
 
 ## How a session runs
 
 1. **Fork** a development branch from `kln89`.
-2. **Read:** the three CLAUDE.md files, this roadmap (the block, and "Left for later" for items addressed to it),
+2. **Read:** the three CLAUDE.md files, this roadmap (the block, and "Left for later" for work and bugs in its area),
    the guide pages the block names, the entries of [the trainer record](../../docs/kln89-trainer-record.md) for the
    area (it was written for the KLN 90B, but every check in it was made on a KLN 89), and the KLN 90B code the block
    starts from with its section of `kln90b/docs/architecture.md`.
@@ -149,12 +163,14 @@ The chosen order has four deliberate departures from the guide's page order:
    a session, so an agent can be sent for a check at any time. Agents may start, use and stop the trainer; they
    never start or stop the virtual machine. Every check adds a dated block to the trainer record.
 5. **Build:** the moves to the core first, then the KLN 89's code with its tests.
-6. **Review,** with mutation checks of the tests.
-7. **Sim check** where the block names one: the maintainer builds the unit into the Community folder and looks, or
-   flies. The look of the screen can only be judged there (CLAUDE.md).
-8. **Close:** mark the block done in the table below with the date, enter what was left into "Left for later"
-   under the session that will take it, correct this roadmap where the session learned better, bring CLAUDE.md,
-   `docs/architecture.md` and the README up to date, and merge into `kln89` once the maintainer approves.
+6. **Close:** mark the block done in the table below with the date, enter into "Left for later" what was left and
+   the bugs that were not fixed, correct this roadmap where the session learned better, bring CLAUDE.md,
+   `docs/architecture.md` and the README up to date, and merge into `kln89` once the maintainer approves. What a
+   later reader must know after this roadmap is retired goes into those documents, not only here.
+
+**No session waits for a check in the sim.** The tests decide whether the unit behaves as designed. The maintainer
+looks at the work in an aircraft from time to time, independently of the sessions; what is found there comes back
+as a bug or as a correction of a design.
 
 A session that turns out too large is split: the parts keep the number with a letter (`10a`, `10b`), and the table
 gets a row for each.
@@ -224,7 +240,8 @@ it shows is real yet, but every later session only adds pages and services to it
     - Page selection: the outer knob through the page types, the inner knob through the pages, the last page of a
       type remembered; a placeholder page per type.
     - The test harness: boot the unit headless, a reader of the 23 by 4 screen, the front panel for tests.
-    - `docs/architecture.md` of this project, and the KLN 89's conventions in CLAUDE.md.
+    - `docs/architecture.md` of this project, and the KLN 89's conventions in CLAUDE.md, among them the rules of
+      "What holds in every session" that outlive this roadmap.
 - **Starts from:** `KLN90B.tsx`, `KLN90BCore.ts`, `KLN90BPlatform.ts`, `TickController.ts`, `PowerSupply.ts`,
   `Hardware.ts`, `settings/KLN90BUserSettings.ts` with its saver manager, `settings/KLN90BPlaneSettings.ts`,
   `data/VolatileMemory.ts`, `pages/` (`MainPage`, `PageManager`, `PageTreeController`, `PageTrees`,
@@ -235,16 +252,15 @@ it shows is real yet, but every later session only adds pages and services to it
   holds in every session"; the flash rate and what exactly flashes (font.md has what the trainer shows of the
   cursor); the brightness is automatic with a minimum on SET 11, so the KLN 90B's brightness knob has no
   counterpart; the hello world screen goes, and its SET 3 page returns in session 16.
-- **Sim check:** the cursor's underline font and the reverse font have not been seen in Coherent GT yet (font.md).
-- **Done when:** the maintainer turns the unit on in an aircraft, walks the page types with the page bar following,
-  and turns the cursor on and off on a placeholder field.
+- **Done when:** render tests turn the unit on, walk the page types with the page bar following, and turn the
+  cursor on and off on a placeholder field.
 
 ### 2. Turn-on pages
 
 **Goal:** the unit starts as the real one does and arrives at its first normal page.
 
 - **Guide:** 3-1 to 3-8 (turn-on, self test, initialization, VFR page, data base page), 3-60 to 3-61 (SET 2), 3-58
-  (SET 8), 1-2 (configuration module), 4-48 (take-home).
+  (SET 8), 1-2 (configuration module).
 - **Builds:** the Power-On page, the Self Test page with the sensor values it shows, the Initialization page (date,
   time, time zone, position by latitude and longitude, the reference airport), the VFR page for a unit configured
   that way, the Data Base page with the cycle's dates and its line for a unit without approaches, the step to the
@@ -255,7 +271,7 @@ it shows is real yet, but every later session only adds pages and services to it
   fuel and air data pages in session 16), and so do their configuration keys. A start with the engine running skips
   the start-up pages.
 - **Starts from:** `Sensors.ts` (the inputs), `Interconnect.ts` (the input ports), `pages/WelcomePage`,
-  `pages/left/SelfTestLeftPage`, `pages/right/SelfTestRightPage`, `pages/AiracPage`, `VFROnlyPage`, `TakehomePage`,
+  `pages/left/SelfTestLeftPage`, `pages/right/SelfTestRightPage`, `pages/AiracPage`, `VFROnlyPage`,
   `pages/left/Set2Page`, `Set7Page`, `services/TimezoneService.ts`, `services/PendingCalls.ts` (a navdata call that
   hangs at turn-on, #416), `data/navdata/Database.ts`, `KLNFacilityLoader.ts` and the nearest airport search,
   `settings/KLN90BPlaneSettings.ts`, the start with the engine running in `KLN90BCore.ts`, the navdata fakes of the
@@ -265,9 +281,8 @@ it shows is real yet, but every later session only adds pages and services to it
   the Fuel on Board page waits for session 16; the ident field of the Initialization page waits for session 4; the
   first normal page is the last active waypoint's page (APT 5 for an airport), a placeholder until session 8, which
   has the active waypoint; `Sensors.ts` is one class for inputs and outputs and imports the receiver, the messages
-  and the audio, so this session is the first that has to choose between moving and cutting.
-- **To decide with the maintainer:** take-home mode. It is not supported on the KLN 90B (#455), which still has the
-  warning page and a configuration key.
+  and the audio, so this session is the first that has to choose between moving and cutting; there is no take-home
+  mode, so no warning page ("The first release").
 - **Done when:** a power-on runs through every start-up page with ENT, and date, time, zone, position and units can
   be set and are kept over a power cycle.
 
@@ -282,17 +297,17 @@ satellites it can show.
   in the KLN 89's package in place of the empty file, OTH 1 (state, GPS altitude, position error), OTH 2 (the
   satellites, with the pilot's deselection), SET 1 (the position by coordinates; the ident follows in session 4);
   the clock that follows the receiver's time, and SET 2 locked while it does (3-60); the receiver that is ready at
-  once when the flight starts with the engine running.
+  once when the flight starts with the engine running; **fast GPS acquisition** as a setting, and the page of
+  fictitious settings that holds it, as on the KLN 90B.
 - **Starts from:** `Gps.ts`, `GpsSearch.ts`, `GpsSolution.ts`, `GpsMeasurement.ts`, `GpsErrorModel.ts`,
   `GpsPositionFilter.ts`, `GpsSignal.ts`, `GpsTransmitter.ts`, `AntennaAttitude.ts`, `failures/GpsFailures.ts` and
-  its partners (for the hooks), `pages/left/Sta1Page`, `Sta2Page`, `Set1Page`, the `ephemeris/` folder and its build
-  step, `test/harness/gps.ts`.
+  its partners (for the hooks), `pages/left/Sta1Page`, `Sta2Page`, `Set1Page`, `Set10Page` (the fictitious
+  settings), the `ephemeris/` folder and its build step, `test/harness/gps.ts`.
 - **Watch:** this is the largest move to the core, and the receiver has more failure hooks than any other part; the
   KLN 89 shows signal as a digit and a health code per satellite and lets the pilot deselect one, which the KLN 90B
-  does not; the receiver wrapper reaches into private SDK internals (`kln90b/CLAUDE.md`).
-- **To decide with the maintainer:** fast GPS acquisition. The KLN 90B has a setting for it on a page of fictitious
-  settings (its SET 10). It is not on the list of the first release, and every SET page of the KLN 89 is a real one,
-  so the setting would need a home.
+  does not; the receiver wrapper reaches into private SDK internals (`kln90b/CLAUDE.md`); SET 1 has no take-home
+  fields; every SET page of the real KLN 89 is taken, so where the page of fictitious settings sits among them is a
+  decision of the design.
 - **Done when:** after a power-on OTH 1 goes through the receiver states to navigation in a believable time, OTH 2
   lists the satellites, and a test gives the booted unit a position.
 
@@ -395,7 +410,7 @@ keyboard.
   waits for session 14 and the CDI scale line for session 13; the active waypoint must not be tied to the KLN 90B's
   flight plan size. `NavCalculator.ts` brings the flight plan model, the mode controller and the sequencing geometry
   with it ("What holds in every session"), and it writes the outputs the harness's pilots fly by (the steering
-  command, the GPS SimVars). Those come with it here; session 9 owns every other output and the check in the sim.
+  command, the GPS SimVars). Those come with it here; session 9 owns every other output.
 - **Done when:** a flight test flies a Direct To with the status column, NAV 1 and the alert as the guide says.
 
 ### 9. Outputs to the aircraft
@@ -415,9 +430,8 @@ keyboard.
   constant; the borrowed LVars must not make the KLN 89 read a KLN 90B *setting*; the KLN 89 reads the selected
   course of the indicator and shows it on the self test; the approach annunciators and the GPS APR switch wait for
   session 19.
-- **Sim check:** the first test flight, prepared as `kln90b/docs/sim-flight-record.md` describes: a Direct To flown
-  by the autopilot, with the HSI and the annunciators.
-- **Done when:** that flight was flown and recorded.
+- **Done when:** a flight test flies a Direct To by the unit's steering, and tests hold every output, the
+  annunciators and the hot-swap switch.
 
 ### 10. Flight plan pages
 
@@ -457,9 +471,7 @@ keyboard.
 - **Watch:** the navigation logic is the same in both units as far as the guides tell, and the trainer record's
   turn anticipation checks were all made on a KLN 89; the limits of the lead and the deliberate roll-in are
   recorded there and in the KLN 90B's flight record.
-- **Sim check:** a test flight along a plan with turns, flown by the autopilot.
-- **Done when:** that flight was flown and recorded, and the flight tests cover sequencing, the alert and a Direct To
-  inside the plan.
+- **Done when:** the flight tests cover sequencing, turn anticipation, the alert and a Direct To inside the plan.
 
 ### 12. The NAV 4 map
 
@@ -472,12 +484,10 @@ keyboard.
 - **Starts from:** `controls/Canvas.tsx`, `pages/left/Nav5Page`, `SuperNav5Page`, `data/MapRanges.ts`,
   `controls/selects/SuperNav5*`, `MapOrientationSelector`, `test/harness/render/canvas.ts`, `mapRecorder.ts`; the
   map font of `font/map.glyphs`.
-- **Watch:** a map dot must be a dot of the display, so the drawing technique is the first decision (font.md); a
-  canvas cannot be read back in the sim, so the look needs screenshots from the maintainer; prototype the picture
-  beside a reference before building; the approach behavior of the map waits for session 19.
+- **Watch:** a map dot must be a dot of the display, so the drawing technique is the first decision (font.md);
+  prototype the picture beside a reference before building; the approach behavior of the map waits for session 19.
 - **Tick cost:** measure a redraw with a full plan, airspaces and the nearest lists.
-- **Sim check:** the look of the map, popped out.
-- **Done when:** the maintainer accepts the map's look in the sim, and the render tests hold its content.
+- **Done when:** the render tests hold what the map draws, dot by dot.
 
 ### 13. Leg and OBS mode, CDI scale, magnetic variation
 
@@ -495,8 +505,8 @@ keyboard.
   `controls/editors/MagvarEditor`.
 - **Watch:** the KLN 90B selects the mode on pages, the KLN 89 with a button; ORS 02 allows a manual variation
   anywhere; the trainer record has OBS model checks (2026-10-25).
-- **Done when:** flight tests cover both mode changes on both sides of a waypoint, and a sim flight in OBS mode
-  shows the course of the HSI in the mode field.
+- **Done when:** flight tests cover both mode changes on both sides of a waypoint, and the course read from the
+  indicator in the mode field.
 
 ### 14. Altitude pages, altitude alerting and VNAV
 
@@ -511,8 +521,8 @@ keyboard.
 - **Watch:** the KLN 89 defines the descent by speed and vertical speed, the KLN 90B by an angle, so the VNAV
   service is where the units differ most in the engine; the trainer's VNAV is unreliable, the guide decides; SET 9
   has a form for a unit whose configuration disables the altitude alert.
-- **Done when:** a flight test flies a VNAV descent with the states the guide names, and the tones are heard in
-  the sim.
+- **Done when:** a flight test flies a VNAV descent with the states the guide names, and tests hold each tone of
+  the altitude alert.
 
 ### 15. Calculator pages
 
@@ -594,8 +604,7 @@ keyboard.
   `pages/left/Sta5Page`, the KLN 90B's approach flight tests, `test/harness/predictionStub.ts`.
 - **Watch:** the trainer shows neither mode; the KLN 89 shows the modes only on the annunciators.
 - **Tick cost:** measure the RAIM prediction.
-- **Sim check:** a full approach with a missed approach, flown by the autopilot.
-- **Done when:** that flight was flown and recorded, and flight tests cover arming, activation, the cancel cases
+- **Done when:** flight tests cover a full approach with a missed approach, arming, activation, the cancel cases
   and an arc.
 
 ### 20. SID and STAR
@@ -623,23 +632,25 @@ keyboard.
   `EfbRouteResolver.ts`, the wiki's page on accessing the flight plan.
 - **Watch:** a route longer than the KLN 89's plan needs the fitting rule decided; both are tied to the data output
   as on the KLN 90B.
-- **Sim check:** a route sent from the EFB, and FPL 0 read back by the EFB.
-- **Done when:** both directions work in the sim.
+- **Done when:** tests cover a route sent from the EFB and FPL 0 read back by it.
 
 ### 22. The unit's own identity and release preparation
 
-**Goal:** the KLN 89B is a package of its own that an aircraft can refer to, beside the KLN 90B.
+**Goal:** the KLN 89B can be released: under its own names, or as a first test version under the KLN 90B's.
 
-- **Builds:** the unit's own package paths, file names, custom element, H events, LVars and configuration keys in
-  place of every borrowed one (CLAUDE.md, "Temporary"); hot swapping checked with both packages installed; a sample
-  `panel.xml` and `panel.cfg`; the documentation for aircraft developers and for pilots; the public contract
-  written into CLAUDE.md, which from the release on may not break.
-- **To decide with the maintainer, at the latest here:** how an aircraft gets the unit once it no longer answers to
-  the KLN 90B's names, and which panel the display is laid out for. If the first release should still load in
-  aircraft built for the KLN 90B, this session changes shape, and hot swapping between the two units is not
-  possible in that form.
-- **Sim check:** the unit loads under its own names, and a hot swap in both directions.
-- **Done when:** no borrowed name is left, and the wiki drafts are ready for the maintainer.
+**This block has two parts that can be done apart, and its place in the order is not fixed.** The maintainer will
+approach aircraft developers in the later stages of this roadmap, once the unit has something to show. How quickly
+they answer decides whether the identity changes before this session, in it, or only after a first test version
+that still has the KLN 90B's identity. Ask the maintainer where this stands before planning the block.
+
+- **The identity change:** the unit's own package paths, file names, custom element, H events, LVars and
+  configuration keys in place of every borrowed one (CLAUDE.md, "Temporary"), and the panel the display is laid out
+  for. It can come at any time after session 9, because every borrowed name sits behind a constant. Only with its
+  own identity can the unit be installed beside the KLN 90B, so only then can an aircraft swap between the two.
+- **Release preparation:** a sample `panel.xml` and `panel.cfg`; the documentation for aircraft developers and for
+  pilots; the public contract written into CLAUDE.md, which from the release on may not break.
+- **Done when:** the unit has the identity the maintainer decided for the first release, tests hold every name an
+  aircraft refers to, and the drafts of the documentation are ready for the maintainer.
 
 ### 23. Final review
 
@@ -654,24 +665,29 @@ It checks:
   interface and the database contents. Each item is built, deliberately absent with its reason written down, or a
   finding. The messages that wait for the failure system are listed, not findings.
 - **Against the KLN 90B:** every H event, LVar, configuration key, SimVar and saved item of the KLN 90B has a
-  counterpart, or a reason why the KLN 89 has none. The four features of the first release that are not in the
-  guide work.
-- **Against this roadmap:** every block is done, "Left for later" is empty, and every decision a block left to its
-  session is written down.
-- **As a whole:** flight tests and a sim flight that cross the sessions' seams in one run: power-on, a plan from
+  counterpart, or a reason why the KLN 89 has none. The features of the first release that are not in the guide
+  work.
+- **Against this roadmap:** every block is done, every decision a block left to its session is written down, and
+  every entry still in "Left for later" is read: done after all, or to become an issue.
+- **As a whole:** flight tests that cross the sessions' seams in one run: power-on, a plan from
   the EFB, departure with a SID, en route with a Direct To and a return to the plan, OBS, VNAV, arrival, approach,
   missed approach, power-off and power-on with the data kept. The guide's sample trip (3-71 to 3-73) is flown as
   written.
-- **The swap:** the KLN 89 and the KLN 90B in the same aircraft model, one after the other, each with its data
-  intact.
+- **The swap:** tests hold that the KLN 89 and the KLN 90B, used one after the other in the same aircraft model,
+  each keep their data.
 - **The tests themselves:** mutation checks on a sample from every session, the open `it.fails` pins and the open
   issues of the KLN 89.
 - **Tick cost** of the whole unit in its worst tick.
-- **What should be gone:** the hello world, every borrowed name, every "temporary" in code and documents.
+- **What should be gone:** the hello world, every "temporary" in code and documents, and every borrowed name,
+  unless the maintainer decided on a first test version with the KLN 90B's identity.
+- **What must outlive the roadmap:** every rule and decision of this document that is still needed is in CLAUDE.md
+  or in a document of `docs/`.
 - **The documents:** CLAUDE.md, `docs/architecture.md`, the README and the font document say what the code does.
 
-**Done when:** the review is written as a dated record in `docs/`, every finding is a GitHub issue, and the
-maintainer has decided which findings block the release.
+**Done when:** the review is written as a dated record in `docs/`, every finding and every entry still in "Left
+for later" is a GitHub issue, and the maintainer has decided which of them block the release. **Then the roadmap is
+retired:** it is moved to `docs/superpowers/plans/` under its date and not updated again, and CLAUDE.md loses its
+rules for the open roadmap, so that KLN 89 bugs go to GitHub issues as the KLN 90B's do.
 
 ## After the first release
 
@@ -680,8 +696,20 @@ maintainer has decided which findings block the release.
 
 ## Left for later
 
-A session enters here what it could not finish, under the session that will take it. The final review expects this
-section to be empty.
+Two lists. A session removes an entry when it has done it. What is still here at the final review becomes a GitHub
+issue.
+
+### Unfinished work
+
+What a session could not finish, under the session that will take it.
+
+*Nothing yet.*
+
+### Known bugs of the KLN 89
+
+Real bugs that were not cheap to fix in the session that found them ("What holds in every session"). An entry says
+what is wrong, how to see it (input, observed and expected), where in the code, the date, and the session that will
+work in that area next, if one will.
 
 *Nothing yet.*
 
@@ -690,7 +718,8 @@ section to be empty.
 | Page or function | Session |
 |---|---|
 | Screen frame, status column frame, cursor, cyclic fields, scratchpad, page selection | 1 |
-| Power-On, Self Test, Initialization, VFR and Data Base pages; the take-home warning as session 2 decides | 2 |
+| Power-On, Self Test, Initialization, VFR and Data Base pages | 2 |
+| Fast GPS acquisition and the page of fictitious settings | 3 |
 | Start with the engine running | 2, 3 |
 | Aircraft configuration: the parser / the approval level / the keys of a function | 1 / 2 / with the function |
 | Inputs from the aircraft (barometer, altitude, heading, selected course) | 2 |
@@ -720,9 +749,14 @@ section to be empty.
 | Waypoint and message annunciators / approach annunciators and the GPS APR switch | 9 / 19 |
 | Approach modes, RAIM, DME arcs / SID and STAR | 19 / 20 |
 | Flight plan mirror, EFB route | 21 |
+| The unit's own names | 22, or earlier (see the block) |
 
 ## Changes to this roadmap
 
 - **2026-12-04:** written. A fresh reader then checked it against the guide index and the KLN 90B's sources. The
   rule for moves along the imports, the two cuts of session 1, the owners of the configuration and of the inputs,
   and several pages and files no block had named came from that check.
+- **2026-12-04,** the maintainer's decisions after reading it: KLN 89 bugs are fixed on the side or entered in "Left
+  for later" while the roadmap is open; no take-home mode; fast GPS acquisition with a page of fictitious settings
+  is in the first release; the identity change is not tied to block 22; no session waits for a check in the sim; the
+  review step is not listed, because the session workflow has it; the roadmap is retired after session 23.

@@ -10,7 +10,9 @@ receives to the console. It exists to prove the project structure and the look o
 
 **[docs/roadmap.md](docs/roadmap.md) is the plan from here to the first release:** the sessions, their order, what
 each one builds, and what the first release holds. Read the block of your session before you start, and bring the
-roadmap up to date when you close.
+roadmap up to date when you close. It is a living document until its last session, the final review, is done; then
+it is filed as a dated plan and no longer updated. What must be known beyond that belongs in this file or in a
+document of `docs/`, not only in the roadmap.
 
 ## The target
 
@@ -21,6 +23,12 @@ roadmap up to date when you close.
   guide. The trainer has known limits, recorded with the checks; its VNAV is not reliable.
 - The goal is faithful emulation, as for the KLN 90B. **The KLN 90B is not the spec for the KLN 89:** the units share
   much, but an assumption carried over from the KLN 90B needs its own evidence in the KLN 89 guide or the trainer.
+- **No take-home mode** (4-48), neither its warning page nor the speed and heading fields of SET 1. The KLN 90B
+  needed it only while there was no aircraft to fly it in.
+- **From the KLN 90B, beyond the guide:** keyboard input, the EFB import and export of the route, the mirror of FPL 0
+  in the sim's flight planner, hot swapping, and fast GPS acquisition on a page of fictitious settings.
+- **The failure system of the KLN 90B comes after the first release.** Engine code in the core keeps its failure
+  hooks; until then the KLN 89 passes in a source in which nothing fails.
 
 ## How it is developed
 
@@ -45,6 +53,19 @@ roadmap up to date when you close.
   block to [docs/kln89-trainer-record.md](../docs/kln89-trainer-record.md).
 - The KLN 89 has no test harness of its own yet. The KLN 90B's harness (`kln90b/test/harness/`) moves to
   `klncore/testing/` piece by piece as the KLN 89 needs it; the sim fakes are already there.
+
+## Bugs while the roadmap is open
+
+Much of the KLN 89 is new at any time during its development, so its bugs are not handled as the root file says.
+**No GitHub issue is created for a KLN 89 bug while [docs/roadmap.md](docs/roadmap.md) is open:**
+
+- **A bug that is cheap to fix is fixed on the side,** in the session that finds it.
+- **Any other real bug is entered in the roadmap,** in "Left for later" under "Known bugs of the KLN 89".
+- **A minor correction of a document or a nitpick is not a bug.** Fix it on the side, and do not list it.
+
+These rules hold only for the KLN 89, and only until the roadmap is done. From then on its bugs go to GitHub issues,
+as the root file says, and this section is removed. **The rules for the KLN 90B are unchanged:** a bug found in the
+KLN 90B, also one in core code that the KLN 90B runs, goes to a GitHub issue and is not fixed on the side.
 
 ## The display and its font
 
