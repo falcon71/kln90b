@@ -2,8 +2,9 @@
 
 A simulation of the Bendix/King KLN 89B GPS (software ORS 02) for Microsoft Flight Simulator 2024.
 
-**It is in early development and not usable yet.** At the moment it shows a hello world screen and prints the
-button and knob events it receives to the console.
+**It is in early development and not usable yet.** At the moment it shows one static screen in the unit's dot matrix
+font and prints the button and knob events it receives to the console. [docs/font.md](docs/font.md) describes the
+display and its font.
 
 ## Building and testing
 
@@ -22,7 +23,8 @@ in any aircraft that has the [KLN 90B](../kln90b/README.md):
 
 1. Remove `falcon71-kln90b` from your Community folder. The two units cannot be installed together for now.
 2. Build with `communityDir` set to your Community folder.
-3. Load an aircraft with the KLN 90B. The screen is stretched, because the panel has the shape of the KLN 90B.
+3. Load an aircraft with the KLN 90B. The KLN 89B's display is wider and lower than the KLN 90B's screen, so it
+   shows in the middle of that screen with black above and below.
 
 The OBS button is on the KLN 90B's left outer knob turned left, and the NRST button on the same knob turned right.
 The KLN 90B's right knobs and right cursor button are the KLN 89B's knobs and CRSR button.
