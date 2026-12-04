@@ -1,5 +1,5 @@
 import {SimVarValueType} from "@microsoft/msfs-sdk";
-import {PowerSupply} from "./PowerSupply";
+import {PowerSupply} from "@klncore/PowerSupply";
 import {ELECTRICITY_INDEX, KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
 import {
     LVAR_BRIGHTNESS,

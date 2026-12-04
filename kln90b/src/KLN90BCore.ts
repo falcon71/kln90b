@@ -32,7 +32,7 @@ import {
 } from '@microsoft/msfs-sdk';
 
 import {KLN90BPlatform} from "./KLN90BPlatform";
-import {PowerSupply} from "./PowerSupply";
+import {PowerSupply} from "@klncore/PowerSupply";
 import {PowerEvent, UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {KLN90BSettingSaveManager} from "./settings/KLN90BUserSettingsSaverManager";
 import {PageProps} from "./pages/Page";
