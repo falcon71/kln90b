@@ -1,5 +1,6 @@
 import {SimVarValueType} from "@microsoft/msfs-sdk";
 import {LVAR_ELECTRICITY_INDEX, LVAR_GPS_SIMVARS, LVAR_HEADING_INPUT, LVAR_OBS_SOURCE, LVAR_OBS_TARGET} from "../LVars";
+import {PanelXmlReader} from "./PanelXmlReader";
 
 /**
  * The index of Input.ElectricitySimVar is only a trailing colon and digits ("CIRCUIT ON:1"). Any other colon belongs to the
@@ -120,11 +121,13 @@ export class KLN90BPlaneSettingsParser {
      */
     public problems: string[] = [];
 
-    public parsePlaneSettings(xmlConfig: Document): KLN90PlaneSettings {
-        this.problems = [];
+    private reader: PanelXmlReader = new PanelXmlReader(null, "KLN90B");
 
-        const instrumentsTag = this.getKLNInstrumentsTag(xmlConfig);
-        const headingSimVar = this.getHeadingSimVar(instrumentsTag, "Input.HeadingInput");
+    public parsePlaneSettings(xmlConfig: Document): KLN90PlaneSettings {
+        const reader = new PanelXmlReader(xmlConfig, "KLN90B");
+        this.reader = reader;
+        this.problems = reader.problems;
+        const headingSimVar = this.getHeadingSimVar("Input.HeadingInput");
 
         //The panel.xml keys stand for how the unit is wired and strapped at the P901 connector, which the real unit reads at
         //power-up. "Real unit:" comments name the interface: P901 pins and RS-232 items from the Installation manual
@@ -132,12 +135,12 @@ export class KLN90BPlaneSettingsParser {
         const options: KLN90PlaneSettings = {
             //Real unit: P901 pin 2 TAKE HOME. Grounded = take-home mode, which acts as if the GPS had a fix at the last or
             //the entered position; always open in an aircraft (Installation manual 1-6, 2-4)
-            takeHomeMode: this.getBoolean(instrumentsTag, "TakeHomeMode", false),
+            takeHomeMode: reader.getBoolean("TakeHomeMode", false),
             //Real unit: fictional, where the gauge's files are in the sim package
-            basePath: this.getString(instrumentsTag, "BasePath", 'html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B'),
+            basePath: reader.getString("BasePath", 'html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B'),
             //Real unit: P901 pin 30 APPROACH ARM SELECT strapped to pin 16 APPROACH ACTIVE, sampled at power-up. Interconnect
             //drawing, figure 2-17 sheet 8 (Installation manual 2-57), "VFR ONLY"
-            vfrOnly: this.getBoolean(instrumentsTag, "VFROnly", false),
+            vfrOnly: reader.getBoolean("VFROnly", false),
             input: {
                 //Real unit: an altitude source, any of
                 //- Gray code from an encoding altimeter: P901 pins 41-50 = D4, A1, A2, A4, B1, B2, B4, C1, C2, C4 (no D1/D2
@@ -147,7 +150,7 @@ export class KLN90BPlaneSettingsParser {
                 //  Input.Airdata.IsInterfaced)
                 //The key only switches the gray code: Airdata.tick reads the altitude itself when an air data computer is
                 //interfaced
-                altimeterInterfaced: this.getBoolean(instrumentsTag, "Input.AltimeterInterfaced", true),
+                altimeterInterfaced: reader.getBoolean("Input.AltimeterInterfaced", true),
                 //Real unit: where the selected course comes from, read by SensorsIn.tick
                 //- 1, 2: the OBS resolver of a CDI/HSI, P901 pin 26 sine in, pin 37 cosine in, excited by the 450 Hz of
                 //  pin 31 OBS RESOLVER OUT, read only while pin 1 GPS DISPLAYED is open (Installation manual 1-6, 1-7,
@@ -155,7 +158,7 @@ export class KLN90BPlaneSettingsParser {
                 //- 1, 2: or ARINC 429 EFIS receiver, P901 pins 4/5, label 100 selected course, from an EFIS or a KA 90
                 //  that reads the indicator's resolver or XYZ course (Installation manual 1-2, 2-4; KA 90 manual 1-1)
                 //- 0: none of these, pin 1 grounded. The course is set on MOD 2 only
-                obsSource: this.getChoice(instrumentsTag, "Input.ObsSource", OBS_DEVICES, 1),
+                obsSource: reader.getChoice("Input.ObsSource", OBS_DEVICES, 1),
                 //Real unit: a heading source (Installation manual 2-69), any of
                 //- ARINC 429 EFIS receiver, P901 pins 4/5, label 314 true heading or label 320 magnetic heading (Installation
                 //  manual 1-2), from an EFIS 40/50 or a KA 90 that converts 3-wire heading
@@ -165,7 +168,7 @@ export class KLN90BPlaneSettingsParser {
                 //Real unit: fictional, the SimVar that stands for the heading source above
                 headingSimVar: headingSimVar ?? DEFAULT_HEADING_SIMVAR,
                 //Real unit: P901 pin 40 A/C POWER, 11 to 33 VDC, with pin 27 A/C GROUND (Installation manual 1-5, 2-6, 2-7)
-                electricitySimVar: this.getString(instrumentsTag, "Input.ElectricitySimVar", "").trim(), //A pretty-printed element ends in whitespace, which would hide the index
+                electricitySimVar: reader.getString("Input.ElectricitySimVar", "").trim(), //A pretty-printed element ends in whitespace, which would hide the index
                 airdata: {
                     //Real unit: an air data computer on either
                     //- ARINC 429 air data receiver, P901 pins 8/9, labels 203 pressure altitude, 204 baro-corrected altitude,
@@ -173,50 +176,50 @@ export class KLN90BPlaneSettingsParser {
                     //  429 transmitter pins 23/24, otherwise AIR DATA FAIL is shown
                     //- RS-232 IN, P901 pin 36, fuel/air data format C or D (Installation manual A-11 to A-13). The 429 value
                     //  wins when both send an item
-                    isInterfaced: this.getBoolean(instrumentsTag, "Input.Airdata.IsInterfaced", false),
+                    isInterfaced: reader.getBoolean("Input.Airdata.IsInterfaced", false),
                     //Real unit: only RS-232 IN, P901 pin 36, format D, bytes 108-112 barometric setting (Installation manual
                     //A-13). The 429 air data receiver takes no baro setting label; it gets label 204 baro-corrected
                     //altitude instead (Installation manual 1-2, 2-68). Without either, the pilot enters the baro
-                    baroSource: this.getChoice(instrumentsTag, "Input.Airdata.BaroSource", BARO_SOURCES, 0),
+                    baroSource: reader.getChoice("Input.Airdata.BaroSource", BARO_SOURCES, 0),
                     //Real unit: which of the two the air data computer above is wired to (#451). RS232 = RS-232 IN, P901
                     //pin 36, the common GA source: a Shadin, or an Aspen EFD1000 sending format C (Aspen install manual
                     //900-00041-001 Rev F, figure 9-27). ARINC429 = the air data receiver, pins 8/9. The baro of BaroSource
                     //comes over RS-232 in either case
-                    interface: this.getChoice(instrumentsTag, "Input.Airdata.Interface", AIRDATA_INTERFACES, DataInterface.RS232),
+                    interface: reader.getChoice("Input.Airdata.Interface", AIRDATA_INTERFACES, DataInterface.RS232),
                 },
                 //Real unit: where the selected course of Input.ObsSource comes from (#451). Analog = the OBS resolver of
                 //the CDI/HSI, P901 pins 26, 37 and 31. ARINC429 = the EFIS receiver, pins 4/5, label 100, from an EFIS or
                 //a KA 90 (Installation manual 1-2, 1-6, 1-7)
-                obsInterface: this.getChoice(instrumentsTag, "Input.ObsInterface", OBS_INTERFACES, ObsInterface.ANALOG),
+                obsInterface: reader.getChoice("Input.ObsInterface", OBS_INTERFACES, ObsInterface.ANALOG),
                 //Real unit: where the heading of Input.HeadingInput comes from (#451). ARINC429 = the EFIS receiver, pins
                 //4/5, label 320 or 314, from an EFIS or a KA 90. RS232 = RS-232 IN, pin 36, format C or D (Installation
                 //manual 1-2, 2-69, A-13)
-                headingInterface: this.getChoice(instrumentsTag, "Input.HeadingInterface", HEADING_INTERFACES, DataInterface.ARINC429),
+                headingInterface: reader.getChoice("Input.HeadingInterface", HEADING_INTERFACES, DataInterface.ARINC429),
                 fuelComputer: {
                     //Real unit: RS-232 IN, P901 pin 36, fuel/air data format A, B, C or D, sent every 1.6 s (Installation
                     //manual 2-7, A-10 to A-13). false = pin 36 looped to pin 13 RS-232 OUT, otherwise NO RS-232 DATA is
                     //shown. There is no fuel input on ARINC 429
-                    isInterfaced: this.getBoolean(instrumentsTag, "Input.FuelComputer.IsInterfaced", false),
+                    isInterfaced: reader.getBoolean("Input.FuelComputer.IsInterfaced", false),
                     //Real unit: RS-232 fuel/air data byte 2, units of measure: G, I, L, K or B (Installation manual A-10)
-                    unit: this.getChoice(instrumentsTag, "Input.FuelComputer.Unit", FUEL_UNITS, FuelUnit.GAL),
+                    unit: reader.getChoice("Input.FuelComputer.Unit", FUEL_UNITS, FuelUnit.GAL),
                     //Real unit: fictional. The fuel computer sends volume or mass; the type only converts the sim's pounds
-                    type: this.getChoice(instrumentsTag, "Input.FuelComputer.Type", FUEL_TYPES, FuelType.AVGAS),
+                    type: reader.getChoice("Input.FuelComputer.Type", FUEL_TYPES, FuelType.AVGAS),
                     //Real unit: false = format D with asterisks in bytes 3-9 total fuel remaining, so the pilot enters
                     //the fuel on board (Installation manual A-13)
-                    fobTransmitted: this.getBoolean(instrumentsTag, "Input.FuelComputer.FOBTransmitted", true),
+                    fobTransmitted: reader.getBoolean("Input.FuelComputer.FOBTransmitted", true),
                     //Real unit: false = format A, which has no fuel used. Formats B, C and D carry it in bytes 31-51
                     //(Installation manual A-10, A-11)
-                    fuelUsedTransmitted: this.getBoolean(instrumentsTag, "Input.FuelComputer.FuelUsedTransmitted", true),
+                    fuelUsedTransmitted: reader.getBoolean("Input.FuelComputer.FuelUsedTransmitted", true),
                 },
                 externalSwitches: {
                     //Real unit: P901 pin 33 LEG/OBS CONTROL, sampled at power-up. true = the latching GPS CRS switch,
                     //which holds pin 33 grounded in OBS and open in LEG, and the MOD page selection is disabled. false =
                     //pin 33 strapped to pin 21 +TO (Installation manual 2-6, figure 2-17 sheet 8 on 2-57)
-                    legObsSwitchInstalled: this.getBoolean(instrumentsTag, "Input.ExternalSwitches.LegObsSwitchInstalled", false),
+                    legObsSwitchInstalled: reader.getBoolean("Input.ExternalSwitches.LegObsSwitchInstalled", false),
                     //Real unit: P901 pin 30 APPROACH ARM SELECT, sampled at power-up. true = the GPS APR switch, each momentary
                     //ground arms or disarms the approach (H:KLN90B_ApprArm_Push). false without VFROnly = pin 30 strapped
                     //to pin 17 APPROACH ARM, "IFR ENROUTE ONLY" (Installation manual 2-6, figure 2-17 sheet 8 on 2-57)
-                    appArmSwitchInstalled: this.getBoolean(instrumentsTag, "Input.ExternalSwitches.AppArmSwitchInstalled", false),
+                    appArmSwitchInstalled: reader.getBoolean("Input.ExternalSwitches.AppArmSwitchInstalled", false),
                 },
             },
             output: {
@@ -224,40 +227,40 @@ export class KLN90BPlaneSettingsParser {
                 //selected course: an EFIS directly, or a mechanical HSI through a KA 90 -0201/-0202, which can also drive
                 //the pointer from label 114 desired track (Installation manual 1-3, 2-67; KA 90 manual 1-2). The KLN has
                 //no analog course output of its own
-                obsTarget: this.getChoice(instrumentsTag, "Output.ObsTarget", OBS_DEVICES, 0),
+                obsTarget: reader.getChoice("Output.ObsTarget", OBS_DEVICES, 0),
                 //Real unit: P901 pin 38 ALT ALERT, sampled at power-up. Open or driving a Sonalert/lamp = output, and the
                 //pilot can use the altitude alert. Grounded = input, and the alert functions are disabled (Installation
                 //manual 1-6, 2-7)
-                altitudeAlertEnabled: this.getBoolean(instrumentsTag, "Output.AltitudeAlertEnabled", false),
+                altitudeAlertEnabled: reader.getBoolean("Output.AltitudeAlertEnabled", false),
                 //Real unit: fictional. It switches the sim's GPS SimVars and the Working Title flight plan, which stand for
                 //the unit's analog nav outputs, its ARINC 429 transmitter and its RS-232 OUT together (see SensorsOut)
-                writeGPSSimVars: this.getBoolean(instrumentsTag, "Output.WriteGPSSimVars", true),
+                writeGPSSimVars: reader.getBoolean("Output.WriteGPSSimVars", true),
                 //Real unit: how the RMI gets the bearing to the active waypoint (#451). OBI = the OBI bus, P901 pins 10,
                 //11 and 12 (Installation manual 1-7, 2-4). ARINC429 = the transmitter, pins 23/24, label 115, through a
                 //KA 90 -0201/-0202 (KA 90 manual 1-2)
-                rmiInterface: this.getChoice(instrumentsTag, "Output.RmiInterface", RMI_INTERFACES, RmiInterface.OBI),
+                rmiInterface: reader.getChoice("Output.RmiInterface", RMI_INTERFACES, RmiInterface.OBI),
                 //Real unit: whether an RMI is wired to the bearing output. Only an installed RMI can fail in the failure
                 //simulation (#458); the bearing LVar is written either way
-                rmiInstalled: this.getBoolean(instrumentsTag, "Output.RmiInstalled", false),
+                rmiInstalled: reader.getBoolean("Output.RmiInstalled", false),
                 //Real unit: the interface of the digital navigation data an EFIS, a distance indicator or a moving map
                 //shows: position, ground speed, track, distance, waypoints, flight plan (#451). ARINC429 = the transmitter,
                 //pins 23/24, which both the Aspen EFD1000 (install manual 900-00041-001 Rev F, 5.4.2, figure 9-13) and
                 //the G5 through a GAD 29 (install manual 190-01112-10 Rev 11, 1.6.2.3) prefer, and which feeds a distance
                 //indicator (Installation manual 2-69). RS232 = RS-232 OUT, pin 13 (Installation manual appendix A). A
                 //display takes one navigator on one of the two, never on both
-                dataInterface: this.getChoice(instrumentsTag, "Output.DataInterface", DATA_INTERFACES, DataInterface.ARINC429),
+                dataInterface: reader.getChoice("Output.DataInterface", DATA_INTERFACES, DataInterface.ARINC429),
                 //Real unit: the remote lamps wired to the annunciator outputs, each pulled low to light its lamp
                 //(Installation manual 1-7, 2-5). false = no lamp on the pin. The lamp LVars and GPS APPROACH MODE are
                 //written either way; a lamp only fails (#366) when it is installed (#451)
                 externalAnnunciators: {
                     //Real unit: P901 pin 15 MSG
-                    msgInstalled: this.getBoolean(instrumentsTag, "Output.ExternalAnnunciators.MsgInstalled", false),
+                    msgInstalled: reader.getBoolean("Output.ExternalAnnunciators.MsgInstalled", false),
                     //Real unit: P901 pin 14 WPT ALERT
-                    wptInstalled: this.getBoolean(instrumentsTag, "Output.ExternalAnnunciators.WptInstalled", false),
+                    wptInstalled: reader.getBoolean("Output.ExternalAnnunciators.WptInstalled", false),
                     //Real unit: P901 pin 17 APPROACH ARM, the ARM lamp of the GPS APR switch-annunciator
-                    armInstalled: this.getBoolean(instrumentsTag, "Output.ExternalAnnunciators.ArmInstalled", false),
+                    armInstalled: reader.getBoolean("Output.ExternalAnnunciators.ArmInstalled", false),
                     //Real unit: P901 pin 16 APPROACH ACTIVE, the ACTV lamp of the GPS APR switch-annunciator
-                    actvInstalled: this.getBoolean(instrumentsTag, "Output.ExternalAnnunciators.ActvInstalled", false),
+                    actvInstalled: reader.getBoolean("Output.ExternalAnnunciators.ActvInstalled", false),
                 },
             },
             debugMode: false,
@@ -310,51 +313,14 @@ export class KLN90BPlaneSettingsParser {
         return options;
     }
 
-    private getKLNInstrumentsTag(xmlConfig: Document): Element | null {
-        const instrumentConfigs = xmlConfig.getElementsByTagName('Instrument');
-        for (let i = 0; i < instrumentConfigs.length; i++) {
-            const el = instrumentConfigs.item(i);
-
-            if (el !== null) {
-                const nameEl = el.getElementsByTagName('Name');
-                if (nameEl.length > 0 && nameEl[0].textContent === "KLN90B") {
-                    return el;
-                }
-            }
-        }
-        return null;
-    }
-
-    private getString(element: Element | null, key: string, defaultvalue: string): string {
-        return this.getText(element, key) ?? defaultvalue;
-    }
-
-    /**
-     * Only true or false. Anything else, like True or 1, is rejected
-     */
-    private getBoolean(element: Element | null, key: string, defaultvalue: boolean): boolean {
-        const text = this.getText(element, key)?.trim();
-        if (text === undefined) {
-            return defaultvalue;
-        }
-        switch (text) {
-            case "true":
-                return true;
-            case "false":
-                return false;
-            default:
-                return this.reject(key, text, "true or false", defaultvalue);
-        }
-    }
-
     /**
      * true for the default heading SimVar, false for none, or the name of a SimVar (#405). A name starts with a letter
      * and has a space (HEADING INDICATOR) or a prefix (L:MY_HEADING), so a misspelled boolean like True, flase or 1 is
      * still rejected instead of switching the input on. A name may not end in a colon (L:)
      * @returns The SimVar, or null without a heading input
      */
-    private getHeadingSimVar(element: Element | null, key: string): string | null {
-        const text = this.getText(element, key)?.trim();
+    private getHeadingSimVar(key: string): string | null {
+        const text = this.reader.getText(key)?.trim();
         if (text === undefined) {
             return null;
         }
@@ -365,50 +331,10 @@ export class KLN90BPlaneSettingsParser {
                 return null;
         }
         if (!/^[A-Za-z]/.test(text) || !/[ :]/.test(text) || text.endsWith(":")) {
-            this.reject(key, text, "true, false or a SimVar", false);
+            this.reader.reject(key, text, "true, false or a SimVar", false);
             return null;
         }
         return text;
-    }
-
-    /**
-     * One of the documented values, written exactly as listed
-     */
-    private getChoice<T extends string | number>(element: Element | null, key: string, choices: readonly T[], defaultvalue: T): T {
-        const text = this.getText(element, key)?.trim();
-        if (text === undefined) {
-            return defaultvalue;
-        }
-        const choice = choices.find(c => String(c) === text);
-        if (choice === undefined) {
-            return this.reject(key, text, `one of ${choices.join(", ")}`, defaultvalue);
-        }
-        return choice;
-    }
-
-    private reject<T>(key: string, text: string, expected: string, defaultvalue: T): T {
-        this.problems.push(`${key}: "${text}" is not ${expected}. The default ${defaultvalue} is used.`);
-        return defaultvalue;
-    }
-
-    /**
-     * The text of the element at the dotted path, or undefined if the key is missing
-     */
-    private getText(element: Element | null, key: string): string | undefined {
-        if (element === null) {
-            return undefined;
-        }
-
-        const keys = key.split(".");
-        for (const subkey of keys) {
-            const elements: HTMLCollectionOf<Element> = element!.getElementsByTagName(subkey);
-            if (elements.length == 0 || elements[0] === null) {
-                return undefined;
-            }
-            element = elements[0];
-        }
-
-        return element.textContent ?? undefined;
     }
 
 }
