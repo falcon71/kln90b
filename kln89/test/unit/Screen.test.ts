@@ -121,8 +121,12 @@ describe('the stylesheet', () => {
         expect(rule(css, '.page-bar')).toEqual({position: 'absolute', top: '216px'});
     });
 
-    it('glows: the lit layer has the filter', () => {
-        expect(rule(css, '.glow').filter).toMatch(/^blur\(0\.\d+px\)( drop-shadow\(0 0 \d+px [^)]+\)?\)){3}$/);
+    it('glows: the lit layer has three shadows around every dot, and no blur', () => {
+        // In Coherent GT a blur runs the neighboring dots of a row together: the maintainer compared four variants in
+        // the sim on 2026-12-04 and chose the shadows without the blur
+        const filter = rule(css, '.glow').filter;
+        expect(filter).toMatch(/^drop-shadow\(0 0 1px [^)]+\) drop-shadow\(0 0 3px [^)]+\) drop-shadow\(0 0 12px rgba\([^)]+\)\)$/);
+        expect(css).not.toContain('blur(');
     });
 
     it('switches a field to reverse video, to the cursor underline and to the map font by a class', () => {

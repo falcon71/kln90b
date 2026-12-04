@@ -45,8 +45,9 @@ Read **[docs/font.md](docs/font.md)** before you touch the screen, a glyph or th
 - The size of a dot in pixels is in three places, `KLN89B.scss`, `src/Screen.ts` and `tools/font/font.mts`, and a
   test holds them together. Keep the dots on whole pixels: a dot that falls between pixels blurs.
 - **The look can only be judged in the sim.** Coherent GT draws the dots of the font and the glow (the maintainer's
-  check of 2026-12-04), but softer than Chromium. After a change of the stylesheet or the dot outline, ask the
-  maintainer for a screenshot of the popped-out panel.
+  check of 2026-12-04), but softer than Chromium: a blur in the filter ran the dots together there, so the glow has
+  none. After a change of the stylesheet or the dot outline, ask the maintainer for a screenshot of the popped-out
+  panel.
 
 ## Temporary: borrowed from the KLN 90B
 

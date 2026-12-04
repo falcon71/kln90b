@@ -173,9 +173,12 @@ dot. A panel of the unit's own would take 7 by 8 pixels per dot. The dot size is
 and `tools/font/font.mts`, and a test holds the three together.
 
 **Chromium is not the sim.** The maintainer checked the display in the sim on 2026-12-04, in the cockpit and as a
-popped-out panel: Coherent GT draws the dots of the font separately and draws the glow. It is softer than Chromium:
-at the same scale, neighboring dots of a row run into each other more. So a change of the stylesheet or of the dot
-outline is judged in the sim, on a screenshot of the popped-out panel.
+popped-out panel: Coherent GT draws the dots of the font separately and draws the glow. It is softer than Chromium,
+though. The first version had a blur of 0.35 pixels in the filter, as the KLN 90B has one, and in the sim the
+neighboring dots of a row ran together. A test build with one variant per text row settled it: the blur was the
+cause, and the maintainer chose the three shadows without it over the bare glyphs and over smaller, lighter dots. So
+**the glow has no blur**, and a change of the stylesheet or of the dot outline is judged in the sim, on a screenshot
+of the popped-out panel.
 
 ## Open
 

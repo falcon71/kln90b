@@ -34,9 +34,10 @@ $unlit: #220906;
 $unlit-column: rgba(170, 50, 20, 0.1);
 $haze: rgba(255, 50, 10, 0.16);
 
-// The blur softens the edge of the dots, the first shadow is the rim, the other two the glow that fills the gaps
-// between the dots and spreads over the dark around a glyph
-$glow: blur(0.35px) drop-shadow(0 0 1px $glow-rim) drop-shadow(0 0 3px $glow-near) drop-shadow(0 0 12px $glow-far);
+// The first shadow is the rim of a dot, the other two the glow that fills the gaps between the dots and spreads over
+// the dark around a glyph. There is no blur, unlike on the KLN 90B: in Coherent GT even a blur of a third of a pixel
+// runs the neighboring dots of a row together (the maintainer's comparison in the sim, 2026-12-04)
+$glow: drop-shadow(0 0 1px $glow-rim) drop-shadow(0 0 3px $glow-near) drop-shadow(0 0 12px $glow-far);
 
 // A lit dot is an ellipse of its own in these fonts. The three fonts of the cells have the same characters
 @font-face {
