@@ -53,6 +53,10 @@ Where the guide's figures are wrong, by the photo and the trainer (2026-12-04):
 active waypoint, and the message prompt. The figures also draw an invalid distance as a checkerboard where the real
 unit shows hyphens, and the ENT prompt two dot rows lower than the trainer shows it.
 
+A second photo of a real unit, on its power-on page (`89 pics/20180418_165316.jpg`), has only about 4 pixels per
+dot. Read by eye, it agrees with the trainer's `2`, `9` and `w` against the guide's. It is not counted as evidence
+in the tables, because it was not fitted to a lattice.
+
 ## The files
 
 | File | What it is |
@@ -84,7 +88,8 @@ A font has 1080 units per em and a cell of nine dot rows is one em high, so **th
 row**. A dot row is 120 units, and a dot column is `120 × dot width / dot height` units: 100 for the dot of 5 by 6
 pixels. A lit dot is an ellipse around the center of its place in the lattice with a diameter of 0.8 of the pitch,
 so the cores of neighboring dots do not touch, as in the photo; the glow fills the gap. The outlines are plain
-TrueType without hinting.
+TrueType. No glyph has hinting instructions, and a short control program in the font keeps FreeType from hinting
+the glyphs on its own: its auto-hinter moves the dots by parts of a pixel, and they come out uneven.
 
 **Dots must fall on whole pixels.** With a font size of 54 pixels a dot is exactly 5 by 6 pixels and every dot is
 rasterized the same way. A size or a position between pixels makes the dots uneven.
@@ -98,7 +103,8 @@ rasterized the same way. A size or a position between pixels makes the dots unev
 - A special glyph is on the Unicode character that looks like it, when the Basic Multilingual Plane has one, so that
   a test's output stays readable. The others are in the Private Use Area from U+E000.
 - A glyph of two cells is drawn as one picture of 14 columns in the table and has two characters, one for each half.
-- A character without a glyph shows as a frame.
+- A character without a glyph must not reach the screen: a browser takes it from another font, in another shape
+  and width. The frame that the fonts have for a missing character shows only where no other font has it.
 
 The special glyphs of the cells (a test holds this table against `font/matrix.glyphs`):
 
@@ -133,6 +139,17 @@ The special glyphs of the cells (a test holds this table against `font/matrix.gl
 | `box` | U+25AF `▯` | Use not known |
 | `checkerboard` | U+2592 `▒` | The guide's figures draw invalid data with it; the real unit shows hyphens |
 | `pattern-columns`, `pattern-rows`, `pattern-frames`, `pattern-notches`, `pattern-ladder` | U+E040 to U+E044 | Use not known |
+
+The special glyphs of the map font; its digits, its letters, `:`, `?`, `_` and the space are on their ASCII codes,
+and an airport is its `+`:
+
+| Name | Character | What it is |
+|---|---|---|
+| `diamond` | U+25C6 `◆` | The aircraft when north or the desired track is up |
+| `aircraft` | U+2708 `✈` | The aircraft when the track or the heading is up |
+| `vor` | U+25A1 `□` | A VOR |
+| `waypoint` | U+25A0 `■` | A waypoint of the flight plan |
+| `block-3`, `block-4`, `block-5` | U+E050 to U+E052 | Use not known |
 
 ## What the trainer shows of the cursor, reverse video and the deviation indicator
 
@@ -188,3 +205,5 @@ of the popped-out panel.
   font of the same size, but they were not compared dot by dot.
 - The trainer's demo data base has no special use airspace, so the arrows of the nearest SUA page other than the up
   arrow, and that page itself, were not seen.
+- Only the font of the cells has been seen in the sim. The hello world uses neither the reverse font, whose glyphs
+  have the most dots, nor the underline font, nor the map font.

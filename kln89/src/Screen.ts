@@ -14,7 +14,7 @@ export const ROWS = 4;
  * The glyph of the page bar, which marks the page type over its name on the bezel (3-12). The glyph has the bar in the
  * upper part of its cell; the stylesheet puts the cell below the text rows.
  */
-export const PAGE_BAR = '';
+export const PAGE_BAR = '\uE000';
 
 /** The page types, in the order of their names on the bezel below the display (3-12) */
 export const PAGE_TYPES = ['APT', 'VOR', 'NDB', 'INT', 'USR', 'ACT', 'NAV', 'FPL', 'CAL', 'SET', 'OTH'] as const;

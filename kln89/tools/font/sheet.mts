@@ -18,7 +18,7 @@ function codePointLabel(codePoint: number): string {
 }
 
 /** One glyph: its cell with the lit dots, and below it the code point, the name and the evidence */
-function tile(glyph: Glyph, x: number, y: number): string {
+function tile(table: string, glyph: Glyph, x: number, y: number): string {
     const width = glyph.rows[0].length * DOT;
     const height = glyph.rows.length * DOT;
     const left = x + (TILE_WIDTH - width) / 2;
@@ -34,7 +34,7 @@ function tile(glyph: Glyph, x: number, y: number): string {
     const text = (line: number, content: string, cssClass: string): string =>
         `<text x="${x + TILE_WIDTH / 2}" y="${y + height + 12 + line * 11}" class="${cssClass}">${escapeXml(content)}</text>`;
     return [
-        `<g id="${codePointLabel(glyph.codePoint)}">`,
+        `<g id="${table}-${codePointLabel(glyph.codePoint)}">`,
         `<rect x="${left}" y="${y}" width="${width}" height="${height}" class="cell"/>`,
         ...(dots === '' ? [] : [`<path d="${dots}" class="lit"/>`]),
         text(0, codePointLabel(glyph.codePoint), 'code'),
@@ -49,18 +49,19 @@ function tile(glyph: Glyph, x: number, y: number): string {
  * committed as docs/font-glyphs.svg, and a test holds the committed file to what this function draws.
  */
 export function glyphSheetSvg(): string {
-    const sections: [string, Glyph[]][] = [
-        ['The cells of the display (font/matrix.glyphs)', readGlyphs('matrix')],
-        ['The labels and symbols of the NAV 4 map (font/map.glyphs)', readGlyphs('map')],
+    const sections: [string, 'matrix' | 'map'][] = [
+        ['The cells of the display (font/matrix.glyphs)', 'matrix'],
+        ['The labels and symbols of the NAV 4 map (font/map.glyphs)', 'map'],
     ];
     const width = 2 * MARGIN + TILES_PER_ROW * TILE_WIDTH;
     const parts: string[] = [];
     let y = MARGIN;
-    for (const [heading, glyphs] of sections) {
+    for (const [heading, table] of sections) {
+        const glyphs = readGlyphs(table);
         parts.push(`<text x="${MARGIN}" y="${y + 18}" class="heading">${escapeXml(heading)}</text>`);
         y += HEADING_HEIGHT;
         glyphs.forEach((glyph, index) => {
-            parts.push(tile(glyph, MARGIN + (index % TILES_PER_ROW) * TILE_WIDTH, y + Math.floor(index / TILES_PER_ROW) * TILE_HEIGHT));
+            parts.push(tile(table, glyph, MARGIN + (index % TILES_PER_ROW) * TILE_WIDTH, y + Math.floor(index / TILES_PER_ROW) * TILE_HEIGHT));
         });
         y += Math.ceil(glyphs.length / TILES_PER_ROW) * TILE_HEIGHT + MARGIN;
     }

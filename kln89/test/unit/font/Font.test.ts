@@ -29,6 +29,13 @@ function signedArea(contour: ReadPoint[]): number {
     return sum / 2;
 }
 
+/** The middle of a dot: of the box of its points on the curve */
+function center(contour: ReadPoint[]): [number, number] {
+    const xs = contour.filter(p => p.onCurve).map(p => p.x);
+    const ys = contour.filter(p => p.onCurve).map(p => p.y);
+    return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+}
+
 const HYPHEN = ['.......', '.......', '.......', '.......', '.#####.', '.......', '.......', '.......', '.......'];
 
 describe('variantRows', () => {
@@ -79,12 +86,44 @@ describe('the font files', () => {
     it('are made for a dot of 5 by 6 pixels: 100 by 120 font units', () => {
         expect([DOT_WIDTH_PX, DOT_HEIGHT_PX]).toEqual([5, 6]);
         // The hyphen: five dots on dot row 4, in dot columns 1 to 5
-        const centers = contoursOf('kln89b.ttf', '-').map(contour => {
-            const xs = contour.filter(p => p.onCurve).map(p => p.x);
-            const ys = contour.filter(p => p.onCurve).map(p => p.y);
-            return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
-        });
-        expect(centers).toEqual([[150, 540], [250, 540], [350, 540], [450, 540], [550, 540]]);
+        expect(contoursOf('kln89b.ttf', '-').map(center)).toEqual([[150, 540], [250, 540], [350, 540], [450, 540], [550, 540]]);
+    });
+
+    it('draw a glyph the right way up and the right way round: the L has its stem on the left and its foot at the bottom', () => {
+        // The stem in dot column 1 on dot rows 1 to 7, counted from the top of the cell, and the foot on dot row 7.
+        // The font's y points up from the bottom of the cell
+        expect(contoursOf('kln89b.ttf', 'L').map(center)).toEqual([
+            [150, 900], [150, 780], [150, 660], [150, 540], [150, 420], [150, 300],
+            [150, 180], [250, 180], [350, 180], [450, 180], [550, 180],
+        ]);
+        // The underline of the cursor is the bottom dot row of the cell
+        expect(contoursOf('kln89b-underline.ttf', ' ').map(center)).toEqual(
+            [[50, 60], [150, 60], [250, 60], [350, 60], [450, 60], [550, 60], [650, 60]]);
+    });
+
+    it('place every glyph where its outline is: its left side bearing and its box are those of its points', () => {
+        for (const [fileName, read] of fonts) {
+            for (let index = 0; index < read.numGlyphs; index++) {
+                const points = read.contours(index).reduce((all, contour) => all.concat(contour), [] as ReadPoint[]);
+                if (points.length === 0) {
+                    expect(read.bounds(index), `${fileName} glyph ${index}`).toBeNull();
+                    expect(read.leftSideBearing(index), `${fileName} glyph ${index}`).toBe(0);
+                } else {
+                    const box = {
+                        xMin: Math.min(...points.map(p => p.x)), yMin: Math.min(...points.map(p => p.y)),
+                        xMax: Math.max(...points.map(p => p.x)), yMax: Math.max(...points.map(p => p.y)),
+                    };
+                    expect(read.bounds(index), `${fileName} glyph ${index}`).toEqual(box);
+                    expect(read.leftSideBearing(index), `${fileName} glyph ${index}`).toBe(box.xMin);
+                }
+            }
+        }
+    });
+
+    it('have the control program that keeps FreeType from hinting the dots on its own', () => {
+        for (const [fileName, read] of fonts) {
+            expect(read.prep.length, fileName).toBe(13);
+        }
     });
 
     it('draw a lit dot as an ellipse of 0.8 of the dot pitch, clockwise, with a bending point between two on the curve', () => {
@@ -141,9 +180,18 @@ describe('the font files', () => {
         }
     });
 
-    it('show a character without a glyph as a frame', () => {
+    it('have a frame as the glyph for a missing character', () => {
         expect(font('kln89b.ttf').glyphIndex('<'.codePointAt(0)!)).toBe(0);
-        expect(font('kln89b.ttf').contours(0)).toHaveLength(20);
+        // The edge of a glyph's five columns and seven rows
+        const frame: [number, number][] = [];
+        for (const y of [900, 780, 660, 540, 420, 300, 180]) {
+            for (const x of [150, 250, 350, 450, 550]) {
+                if (y === 900 || y === 180 || x === 150 || x === 550) {
+                    frame.push([x, y]);
+                }
+            }
+        }
+        expect(font('kln89b.ttf').contours(0).map(center)).toEqual(frame);
         expect(font('kln89b-reverse.ttf').contours(0)).toHaveLength(43);
     });
 

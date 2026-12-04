@@ -1,7 +1,8 @@
 // Loaded by the unit's rollup config through Node's type stripping: erasable syntax only, no project imports.
 
 /**
- * A minimal TrueType writer: simple glyphs, a Unicode character map for the Basic Multilingual Plane, no hinting.
+ * A minimal TrueType writer: simple glyphs, a Unicode character map for the Basic Multilingual Plane, and no hinting
+ * beyond a control program that keeps a font engine from hinting on its own.
  * It writes what the KLN 89B's dot fonts need and nothing else. The tables and their fields follow the OpenType
  * specification (https://learn.microsoft.com/typography/opentype/spec/), which names every field written here.
  */
@@ -132,6 +133,9 @@ function encodeStep(step: number, shortFlag: number, sameOrPositiveFlag: number,
         coordinates.u8(Math.abs(step));
         return shortFlag | (step > 0 ? sameOrPositiveFlag : 0);
     }
+    if (Math.abs(step) > 0x7FFF) {
+        throw new Error(`Two points that follow each other are ${Math.abs(step)} units apart, more than a glyph can store`);
+    }
     coordinates.i16(step);
     return 0;
 }
@@ -151,7 +155,7 @@ function glyphRecord(glyph: TrueTypeGlyph): Bytes {
         lastPoint += contour.length;
         record.u16(lastPoint);
     }
-    record.u16(0); // No instructions: the font is not hinted
+    record.u16(0); // No instructions: nothing moves the points of a glyph
 
     const flags = new Bytes();
     const xs = new Bytes();
@@ -230,6 +234,23 @@ function requireInteger(value: number, min: number, max: number, what: string): 
     }
 }
 
+/**
+ * The control program of the font. It turns on dropout control and does nothing else; the two pushes that are popped
+ * again only make it longer. FreeType takes a font whose control program has seven bytes or fewer as a font without
+ * hinting and runs its auto-hinter on it, which moves the outlines by parts of a pixel: the dots of the KLN 89B's
+ * fonts then come out uneven. With a longer program the outlines are drawn where they are.
+ */
+const CONTROL_PROGRAM = [
+    0xB8, 0x01, 0xFF,   // PUSHW 511
+    0x85,               // SCANCTRL: dropout control at every size
+    0xB0, 0x04,         // PUSHB 4
+    0x8D,               // SCANTYPE: the smart dropout rule
+    0xB0, 0x00, 0x21,   // PUSHB 0, POP
+    0xB0, 0x00, 0x21,   // PUSHB 0, POP
+];
+/** The control program never has more than this many values on its stack */
+const CONTROL_PROGRAM_STACK = 1;
+
 /** Seconds from 1904-01-01, where a font's dates start, to 2026-12-04: a fixed date, so that a build is repeatable */
 const FONT_DATE = (Date.UTC(2026, 11, 4) - Date.UTC(1904, 0, 1)) / 1000;
 
@@ -272,12 +293,16 @@ export function buildTrueType(font: TrueTypeFont): Uint8Array {
     const glyphPoints = glyphs.map(glyph => glyph.contours.reduce((all, contour) => all.concat(contour), [] as Point[]));
     const glyphBounds = glyphPoints.map(boundsOf);
     const inked = glyphBounds.filter((_, index) => glyphPoints[index].length > 0);
-    const fontBounds = {
-        xMin: Math.min(0, ...inked.map(b => b.xMin)),
-        yMin: Math.min(0, ...inked.map(b => b.yMin)),
-        xMax: Math.max(0, ...inked.map(b => b.xMax)),
-        yMax: Math.max(0, ...inked.map(b => b.yMax)),
+    // Of the glyphs that have contours; a font of empty glyphs has a box of zeros
+    const fontBounds = inked.length === 0 ? boundsOf([]) : {
+        xMin: Math.min(...inked.map(b => b.xMin)),
+        yMin: Math.min(...inked.map(b => b.yMin)),
+        xMax: Math.max(...inked.map(b => b.xMax)),
+        yMax: Math.max(...inked.map(b => b.yMax)),
     };
+    const rightSideBearings = glyphs
+        .map((glyph, index) => glyph.advanceWidth - glyphBounds[index].xMax)
+        .filter((_, index) => glyphPoints[index].length > 0);
     const advances = glyphs.map(glyph => glyph.advanceWidth);
     const maxAdvance = Math.max(...advances);
     const codePoints = [...glyphOfCodePoint.keys()];
@@ -311,9 +336,9 @@ export function buildTrueType(font: TrueTypeFont): Uint8Array {
         .u32(0x00010000)
         .i16(font.ascent).i16(-font.descent).i16(0)
         .u16(maxAdvance)
-        .i16(Math.min(0, ...inked.map(b => b.xMin)))                                                 // smallest left side bearing
-        .i16(Math.min(...glyphs.map((glyph, i) => glyphPoints[i].length > 0 ? glyph.advanceWidth - glyphBounds[i].xMax : glyph.advanceWidth)))
-        .i16(fontBounds.xMax)                                                                        // largest extent
+        .i16(fontBounds.xMin)                                                   // smallest left side bearing
+        .i16(rightSideBearings.length === 0 ? 0 : Math.min(...rightSideBearings)) // smallest right side bearing
+        .i16(fontBounds.xMax)                                                   // largest extent
         .i16(1).i16(0).i16(0)                                                                        // upright caret
         .i16(0).i16(0).i16(0).i16(0)
         .i16(0)
@@ -325,7 +350,11 @@ export function buildTrueType(font: TrueTypeFont): Uint8Array {
         .u16(Math.max(...glyphPoints.map(points => points.length)))
         .u16(Math.max(...glyphs.map(glyph => glyph.contours.length)))
         .u16(0).u16(0)                      // no composite glyphs
-        .u16(2).u16(0).u16(0).u16(0).u16(0).u16(0).u16(0).u16(0).u16(0);
+        .u16(2).u16(0).u16(0)               // two zones, no twilight points, no storage
+        .u16(0).u16(0)                      // no functions
+        .u16(CONTROL_PROGRAM_STACK)
+        .u16(0)                             // no glyph has instructions
+        .u16(0).u16(0);
 
     const hmtx = new Bytes();
     glyphs.forEach((glyph, index) => hmtx.u16(glyph.advanceWidth).i16(glyphBounds[index].xMin));
@@ -344,7 +373,10 @@ export function buildTrueType(font: TrueTypeFont): Uint8Array {
     for (let i = 0; i < 10; i++) {
         os2.u8(0);                          // no PANOSE classification
     }
-    os2.u32(0x00000001).u32(0x10000000).u32(0).u32(0) // Basic Latin and the Private Use Area
+    // The Unicode ranges are a hint for font pickers; two are named: Basic Latin and the Private Use Area
+    os2.u32(codePoints.some(codePoint => codePoint <= 0x7F) ? 0x00000001 : 0)
+        .u32(codePoints.some(codePoint => codePoint >= 0xE000 && codePoint <= 0xF8FF) ? 0x10000000 : 0)
+        .u32(0).u32(0)
         .text('NONE')
         .u16(0x00C0)                        // regular, and line spacing from the typographic metrics
         .u16(Math.min(...codePoints, 0xFFFF)).u16(Math.max(...codePoints, 0))
@@ -352,7 +384,7 @@ export function buildTrueType(font: TrueTypeFont): Uint8Array {
         .u16(font.ascent).u16(font.descent)
         .u32(0x00000001).u32(0)             // code page Latin 1
         .i16(half).i16(font.ascent)         // x height and cap height
-        .u16(0).u16(0x20).u16(0);
+        .u16(0).u16(glyphOfCodePoint.has(0x20) ? 0x20 : 0).u16(0); // the break character is the space, if there is one
 
     const post = new Bytes()
         .u32(0x00030000)                    // version 3: no glyph names
@@ -361,10 +393,14 @@ export function buildTrueType(font: TrueTypeFont): Uint8Array {
         .u32(advances.every(advance => advance === advances[0]) ? 1 : 0)
         .u32(0).u32(0).u32(0).u32(0);
 
+    const prep = new Bytes();
+    CONTROL_PROGRAM.forEach(byte => prep.u8(byte));
+
     // In the order of their tags, as the table directory lists them
     const tables: [string, Bytes][] = [
         ['OS/2', os2], ['cmap', characterMap(glyphOfCodePoint)], ['glyf', glyf], ['head', head], ['hhea', hhea],
         ['hmtx', hmtx], ['loca', loca], ['maxp', maxp], ['name', nameTable(font.familyName)], ['post', post],
+        ['prep', prep],
     ];
 
     const entrySelector = Math.floor(Math.log2(tables.length));

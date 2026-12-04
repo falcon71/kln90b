@@ -49,8 +49,12 @@ describe('KLN89B instrument', () => {
 
     it('builds its stylesheet under the name the bridge page links, and its own template file links it too', () => {
         expect(STYLESHEET_FILE).toBe('KLN90B.css');
-        const html = fs.readFileSync(`${PACKAGE}/KLN90B.html`, 'utf8');
-        expect(html).toContain('<link href="KLN90B.css" rel="stylesheet"/>');
+        // The link as a parser sees it: not one inside a comment
+        const template = new DOMParser().parseFromString(fs.readFileSync(`${PACKAGE}/KLN90B.html`, 'utf8'), 'text/html');
+        expect([...template.querySelectorAll('link[rel="stylesheet"]')].map(link => link.getAttribute('href'))).toEqual(['KLN90B.css']);
+        // The build writes the stylesheet only because the instrument imports its source
+        expect(fs.readFileSync('src/KLN89B.tsx', 'utf8')).toMatch(/^import '\.\.\/KLN89B\.scss';\r?$/m);
+        expect(fs.readFileSync('rollup.config.mjs', 'utf8')).toContain('scss({ fileName: STYLESHEET_FILE })');
         // The build writes the stylesheet. A file of that name in the resources would be copied into the package too
         expect(fs.existsSync(`${PACKAGE}/KLN90B.css`)).toBe(false);
     });
@@ -80,7 +84,7 @@ describe('KLN89B instrument', () => {
         ]);
         // The page bar over SET: dot column 136, at 5 pixels per dot
         expect([...container.querySelectorAll<HTMLElement>('pre.page-bar')].map(bar => [bar.textContent, bar.style.left]))
-            .toEqual([['', '680px']]);
+            .toEqual([['\uE000', '680px']]);
     });
 
     it('prints the hello line to the console once when it starts', () => {

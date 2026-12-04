@@ -55,6 +55,15 @@ describe('parseGlyphs', () => {
         ]);
     });
 
+    it('reads a table with the line ends of Windows as one with the line ends of Unix', () => {
+        const picture = [BLANK, '.#####.', '...#...', '...#...', '...#...', '...#...', '...#...', '...#...', BLANK];
+        const text = ['; a comment', '', 'U+0054 T photo', '; a note', ...picture, '', 'U+002D - guide', ...picture, ''].join('\r\n');
+        expect(parseGlyphs(text, 7)).toEqual([
+            {codePoint: 0x54, name: 'T', evidence: ['photo'], rows: picture},
+            {codePoint: 0x2D, name: '-', evidence: ['guide'], rows: picture},
+        ]);
+    });
+
     it('keeps a picture of the map font whole, whatever its width', () => {
         const picture = ['....', '....', '....', '.###', '.#.#', '.#.#', '.#.#', '.###', '....'];
         expect(parseGlyphs(table('U+0030 0 guide', picture), null)).toEqual([
@@ -165,7 +174,7 @@ describe('the glyph tables', () => {
         expect(glyphNamed(matrix, 'ent-prompt.1').codePoint).toBe(0xE010);
         expect(glyphNamed(matrix, 'ent-prompt.2').codePoint).toBe(0xE011);
         // As the KLN 89 trainer shows it (2026-12-04); the figures of the guide draw the letters two rows lower
-        expect(dotsOfText([''], matrix)).toEqual([
+        expect(dotsOfText(['\uE010\uE011'], matrix)).toEqual([
             '..............',
             '..............',
             '.###..........',
@@ -207,7 +216,7 @@ describe('the glyph tables', () => {
     });
 
     it('has the message prompt as the trainer shows it, to be used in reverse video', () => {
-        expect(dotsOfText([''], matrix)).toEqual([
+        expect(dotsOfText(['\uE014\uE015'], matrix)).toEqual([
             '..............',
             '..###....###..',
             '..####..####..',
@@ -222,7 +231,7 @@ describe('the glyph tables', () => {
 
     it('has the triangles and the bar of the course deviation indicator as glyphs of two cells', () => {
         // KLN 89 trainer, NAV 1 (2026-12-04): the triangle is 2 to 10 dots wide on five dot rows, the bar 2 dots wide
-        expect(dotsOfText([''], matrix)).toEqual([
+        expect(dotsOfText(['\uE032\uE033'], matrix)).toEqual([
             '..............',
             '..............',
             '......##......',
@@ -233,9 +242,9 @@ describe('the glyph tables', () => {
             '..............',
             '..............',
         ]);
-        expect(dotsOfText([''], matrix).slice(2, 7)).toEqual(
+        expect(dotsOfText(['\uE034\uE035'], matrix).slice(2, 7)).toEqual(
             ['..##########..', '...########...', '....######....', '.....####.....', '......##......']);
-        expect(dotsOfText([''], matrix)).toEqual(new Array(9).fill('......##......'));
+        expect(dotsOfText(['\uE036\uE037'], matrix)).toEqual(new Array(9).fill('......##......'));
     });
 });
 
@@ -265,6 +274,11 @@ describe('dotsOfText', () => {
         ]);
     });
 
+    it('draws nine dot rows without a dot for a row without a character', () => {
+        expect(dotsOfText(['', '-'], matrix)).toEqual(
+            ['', '', '', '', '', '', '', '', '', BLANK, BLANK, BLANK, BLANK, '.#####.', BLANK, BLANK, BLANK, BLANK]);
+    });
+
     it('refuses a character without a glyph, so that a typo is not a blank cell', () => {
         expect(() => dotsOfText(['Leg<'], matrix)).toThrow(new Error('No glyph for "<" (U+003C)'));
     });
@@ -290,11 +304,19 @@ describe('the reference photo of a real unit', () => {
         expect(dotsOfText(rows, readGlyphs('matrix'))).toEqual(photo.slice(0, 36));
     });
 
+    it('is the photo evidence of exactly the glyphs it shows: its characters and the page bar', () => {
+        const shown = new Set(Array.from(rows.join('')).map(character => character.codePointAt(0)));
+        shown.add(0xE000);
+        const withPhoto = readGlyphs('matrix').filter(glyph => glyph.evidence.includes('photo')).map(glyph => glyph.codePoint);
+        expect(withPhoto.sort((a, b) => a - b)).toEqual([...shown].sort((a, b) => a! - b!));
+        expect(readGlyphs('map').filter(glyph => glyph.evidence.includes('photo'))).toEqual([]);
+    });
+
     it('shows the page bar under SET: seven dots from dot column 136, on dot rows 37 and 38', () => {
         const bar = '.'.repeat(136) + '#######' + '.'.repeat(18);
         expect(photo.slice(36)).toEqual(['.'.repeat(161), bar, bar]);
         // The glyph's cell on dot row 36, at dot column 136
-        const cell = dotsOfText([''], readGlyphs('matrix'));
+        const cell = dotsOfText(['\uE000'], readGlyphs('matrix'));
         expect(cell.slice(0, 3).map(row => '.'.repeat(136) + row + '.'.repeat(18))).toEqual(photo.slice(36));
     });
 });

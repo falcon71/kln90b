@@ -48,7 +48,7 @@ describe('buildScreen', () => {
         const glow = buildScreen(document, ROWS_OF_TEXT, 136).querySelector('.glow')!;
         expect([...glow.children].map(child => child.className)).toEqual(['row', 'row', 'row', 'row', 'page-bar']);
         const bar = glow.querySelector<HTMLElement>('pre.page-bar')!;
-        expect(bar.textContent).toBe('');
+        expect(bar.textContent).toBe('\uE000');
         expect(bar.style.left).toBe('680px');
         expect(buildScreen(document, ROWS_OF_TEXT, 0).querySelector<HTMLElement>('pre.page-bar')!.style.left).toBe('0px');
         expect(buildScreen(document, ROWS_OF_TEXT, 1).querySelector<HTMLElement>('pre.page-bar')!.style.left).toBe('5px');

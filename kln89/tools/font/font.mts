@@ -2,7 +2,7 @@
 // Loaded by the unit's rollup config through Node's type stripping: erasable syntax only, no project imports.
 import {mkdirSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
-import {CELL_COLUMNS, CELL_ROWS, type Glyph, readGlyphs} from "./glyphs.mts";
+import {CELL_ROWS, type Glyph, readGlyphs} from "./glyphs.mts";
 import {buildTrueType, type Point, type TrueTypeGlyph} from "./truetype.mts";
 
 /**
@@ -114,11 +114,6 @@ export interface FontFile {
  */
 export function fontFiles(): FontFile[] {
     const matrix = readGlyphs('matrix');
-    for (const glyph of matrix) {
-        if (glyph.rows[0].length !== CELL_COLUMNS) {
-            throw new Error(`Glyph "${glyph.name}" is not one cell wide`);
-        }
-    }
     return [
         {fileName: 'kln89b.ttf', familyName: 'KLN89B', data: trueTypeOf('KLN89B', matrix, 'normal')},
         {fileName: 'kln89b-reverse.ttf', familyName: 'KLN89BReverse', data: trueTypeOf('KLN89BReverse', matrix, 'reverse')},
