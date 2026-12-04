@@ -1,6 +1,6 @@
 import {SimVarValueType} from "@microsoft/msfs-sdk";
 import {LVAR_ELECTRICITY_INDEX, LVAR_GPS_SIMVARS, LVAR_HEADING_INPUT, LVAR_OBS_SOURCE, LVAR_OBS_TARGET} from "../LVars";
-import {PanelXmlReader} from "./PanelXmlReader";
+import {PanelXmlReader} from "@klncore/settings/PanelXmlReader";
 
 /**
  * The index of Input.ElectricitySimVar is only a trailing colon and digits ("CIRCUIT ON:1"). Any other colon belongs to the
