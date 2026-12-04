@@ -1,7 +1,6 @@
 import {HEvent, Publisher, SimVarValueType, UserSetting} from "@microsoft/msfs-sdk";
 import {KLN90BUserSettingsTypes} from "./settings/KLN90BUserSettings";
-import {EVT_BRT_DEC, EVT_BRT_INC, EVT_POWER, EVT_POWER_OFF, EVT_POWER_ON} from "./HEvents";
-import {BrightnessManager} from "./BrightnessManager";
+import {EVT_POWER, EVT_POWER_OFF, EVT_POWER_ON} from "./HEvents";
 import {WelcomePage, WelcomePageProps} from "./pages/WelcomePage";
 import {NullPage} from "./pages/NullPage";
 import {PageProps} from "./pages/Page";
@@ -18,8 +17,8 @@ import {PowerEvent, UserMemoryLostEvent} from "@klncore/PowerEvent";
 export const RIDE_THROUGH_TIME = 1500;
 
 /**
- * Models the unit's power path: the BRT/PUSH ON knob (ON/OFF and the brightness events it carries), the aircraft power
- * and the battery module (maintenance manual PDF 53, 54).
+ * Models the unit's power path: the ON/OFF of the BRT/PUSH ON knob, the aircraft power and the battery module
+ * (maintenance manual PDF 53, 54). The knob's brightness turns are handled by the unit itself.
  */
 export class PowerSupply {
 
@@ -38,17 +37,11 @@ export class PowerSupply {
     /**
      * @param batteryFailed Whether the battery has failed, asked at every power-on (#461)
      */
-    constructor(private props: WelcomePageProps | PageProps, private readonly brightnessManager: BrightnessManager, private readonly batteryFailed: () => boolean) {
+    constructor(private props: WelcomePageProps | PageProps, private readonly batteryFailed: () => boolean) {
 
         const hEvent = this.props.bus.getSubscriber<HEvent>();
         hEvent.on('hEvent').handle((e: string) => {
             switch (e) {
-                case EVT_BRT_INC:
-                    this.brightnessManager.incBrightness();
-                    break;
-                case EVT_BRT_DEC:
-                    this.brightnessManager.decBrightness();
-                    break;
                 case EVT_POWER:
                     this.togglePowerSwitch();
                     break;

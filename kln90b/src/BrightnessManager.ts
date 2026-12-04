@@ -1,7 +1,8 @@
-import {EventBus, MathUtils, SimVarValueType, Wait} from "@microsoft/msfs-sdk";
+import {EventBus, HEvent, MathUtils, SimVarValueType, Wait} from "@microsoft/msfs-sdk";
 import {PowerEvent, PowerEventData} from "@klncore/PowerEvent";
 import {KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
 import {LVAR_BRIGHTNESS} from "./LVars";
+import {EVT_BRT_DEC, EVT_BRT_INC} from "./HEvents";
 
 const BRIGHTNESS_STEP = 0.05;
 const TIME_UNTIL_COLD = 10 * 60 * 1000; //The device is considered "cold" after this time
@@ -21,6 +22,17 @@ export class BrightnessManager {
     constructor(bus: EventBus, private readonly planeSetting: KLN90PlaneSettings) {
         this.container = document.getElementById('InstrumentsContainer')!;
         bus.getSubscriber<PowerEvent>().on("powerEvent").handle(this.powerChanged.bind(this));
+        //The brightness turns of the BRT/PUSH ON knob, in every power state
+        bus.getSubscriber<HEvent>().on('hEvent').handle((e: string) => {
+            switch (e) {
+                case EVT_BRT_INC:
+                    this.incBrightness();
+                    break;
+                case EVT_BRT_DEC:
+                    this.decBrightness();
+                    break;
+            }
+        });
 
         //Real unit: fictional as a signal. L:KLN90B_Brightness is the position of the front-panel brightness knob, which
         //has no connector pin. P901 pins 28, 29 and 32 dim only the panel lighting (Installation manual 2-6)

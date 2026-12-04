@@ -307,7 +307,7 @@ export class KLN90BCore {
             pageManager: this.pageManager,
             forceReadyToUse: forceReadyToUse,
             pendingCalls: this.pendingCalls,
-        }, brightnessManager, () => failures.isActive('battery'));
+        }, () => failures.isActive('battery'));
 
 
         //From now on, the welcome page may be shown. This gives us time to initialize everything here.
