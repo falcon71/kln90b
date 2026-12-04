@@ -1,5 +1,5 @@
 ; The glyphs of the KLN 89B's dot matrix display, one cell each. This file is the source of the font files
-; kln89b.ttf, kln89b-reverse.ttf and kln89b-underline.ttf (tools/font/); docs/font.md explains it.
+; of the cells (tools/font/font.mts, fontFiles); docs/font.md explains it.
 ;
 ; A glyph is a header line, optional lines that start with a semicolon, and its picture. The header has the code
 ; points, the name and the evidence, that is every source that shows this picture: photo (a photo of a real unit),

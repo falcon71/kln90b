@@ -28,11 +28,20 @@ export default defineConfig({
     // Same JSX factory as tsconfig.base.json: FSComponent, not React
     oxc: {jsx: {runtime: 'classic', pragma: 'FSComponent.buildComponent', pragmaFrag: 'FSComponent.Fragment'}},
     test: {
-        environment: 'node',
-        include: ['test/**/*.test.ts'],
-        setupFiles: ['test/setup.ts'],
         // Set KLN_TEST_LOG=1 to see console.log/info output; stderr is always shown.
         onConsoleLog: (_log, type) => process.env.KLN_TEST_LOG === '1' || type === 'stderr' ? undefined : false,
         coverage: {provider: 'v8', include: ['src/**'], reporter: ['text', 'html']},
+        // The stylesheet test parses a template with a <link>; a disabled CSS load counts as loaded instead of printing a trace
+        environmentOptions: {happyDOM: {settings: {handleDisabledFileLoadingAsSuccess: true}}},
+        projects: [
+            {
+                extends: true,
+                test: {name: 'unit', environment: 'node', include: ['test/unit/**/*.test.ts'], setupFiles: ['test/setup.ts']},
+            },
+            {
+                extends: true,
+                test: {name: 'render', environment: 'happy-dom', include: ['test/render/**/*.test.{ts,tsx}'], setupFiles: ['test/setup.ts']},
+            },
+        ],
     },
 });

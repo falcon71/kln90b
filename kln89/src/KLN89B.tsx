@@ -19,17 +19,16 @@
 // noinspection JSUnusedGlobalSymbols
 
 import '../KLN89B.scss';
-import {helloLogLine, SET3_PAGE_TYPE, SET3_ROWS} from "./HelloWorld";
-import {buildScreen, pageBarColumn} from "./Screen";
-import {VERSION} from "./Version";
+import {KLN89BCore} from "./KLN89BCore";
+import {SIM_PLATFORM} from "./KLN89BPlatform";
 import {ELEMENT_NAME, TEMPLATE_ID} from "./BorrowedIdentity";
 
 /**
- * The KLN 89B (ORS 02). For now a hello world that proves the project structure and the look of the display: it
- * shows one static screen in the unit's dot matrix font and prints every H event it receives to the console. Numbers
- * like 3-12 reference a page of the KLN 89/89B Pilot's Guide (006-08786-0000).
+ * The KLN 89B (ORS 02). This class connects the instrument to the sim's BaseInstrument lifecycle, and KLN89BCore builds
+ * everything else. Numbers like 3-12 reference a page of the KLN 89/89B Pilot's Guide (006-08786-0000).
  */
 class KLN89B extends BaseInstrument {
+    private readonly core = new KLN89BCore(SIM_PLATFORM);
 
     get templateID(): string {
         return TEMPLATE_ID;
@@ -39,17 +38,16 @@ class KLN89B extends BaseInstrument {
         return true;
     }
 
-    connectedCallback(): void {
-        super.connectedCallback();
+    Init(): void {
+        super.Init();
 
-        const container = document.getElementById('InstrumentsContainer')!;
-        container.appendChild(buildScreen(document, SET3_ROWS, pageBarColumn(SET3_PAGE_TYPE)));
-        console.log(helloLogLine(VERSION));
+        // noinspection JSIgnoredPromiseFromCall
+        this.core.init(this.xmlConfig);
     }
 
     onInteractionEvent(args: Array<string>): void {
         super.onInteractionEvent(args);
-        console.log(args[0]);
+        this.core.onInteractionEvent(args);
     }
 }
 

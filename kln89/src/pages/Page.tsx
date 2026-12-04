@@ -1,0 +1,103 @@
+import {ComponentProps, EventBus, VNode} from "@microsoft/msfs-sdk";
+import type {PageManager} from "./PageManager";
+import {KLN89BUserSettings} from "../settings/KLN89BUserSettings";
+import {KLN89BPlaneSettings} from "../settings/KLN89BPlaneSettings";
+import {Hardware} from "../Hardware";
+import {VolatileMemory} from "../data/VolatileMemory";
+
+/**
+ * State and services available to all pages: the one services bag, as on the KLN 90B. Every session adds to it.
+ */
+export interface PageProps extends ComponentProps {
+    bus: EventBus;
+    userSettings: KLN89BUserSettings;
+    planeSettings: KLN89BPlaneSettings;
+    pageManager: PageManager;
+    hardware: Hardware;
+    memory: VolatileMemory;
+}
+
+/**
+ * A full screen: NullPage or MainPage
+ */
+export interface Page extends UiElement {
+    onInteractionEvent(evt: string): boolean;
+}
+
+export declare type UiElementRecord = Record<any, UiElement>;
+
+export type ChildMap = {
+    [id: string]: UiElement;
+}
+
+/**
+ * Children of an element. Allow accessing children using the get method.
+ */
+export class UIElementChildren<T extends UiElementRecord> {
+    private readonly children: ChildMap = {};
+
+
+    constructor(children: ChildMap) {
+        this.children = children;
+    }
+
+    /**
+     * Converts a list of elements
+     * @param list
+     */
+    static forList(list: UiElement[]): UIElementChildren<any> {
+        const listMap = list.reduce((acc: { [key: string]: UiElement }, curr, idx) => (acc["i" + idx] = curr, acc), {});
+        return new UIElementChildren<any>(listMap);
+    }
+
+    public get<K extends keyof T & string>(key: K): T[K] {
+
+        // @ts-ignore
+        return this.children[key];
+    }
+
+    public set<K extends keyof T & string>(key: K, child: T[K]) {
+        this.children[key] = child;
+    }
+
+    public walk(fn: (el: UiElement) => void) {
+        for (const name in this.children) {
+            const child = this.children[name];
+            fn(child);
+            child.children.walk(fn);
+        }
+    }
+
+    public getallFlat(): UiElement[] {
+        const flatChildren = [];
+        for (const name in this.children) {
+            const child = this.children[name];
+            flatChildren.push(child, ...child.children.getallFlat());
+        }
+        return flatChildren;
+    }
+
+    public getall(): UiElement[] {
+        const children = [];
+        for (const name in this.children) {
+            const child = this.children[name];
+            children.push(child);
+        }
+        return children;
+    }
+
+}
+
+export const NO_CHILDREN = new UIElementChildren({});
+
+/**
+ * An element that can be rendered. Interactive elements implement the interface Field
+ */
+export interface UiElement {
+
+    readonly children: UIElementChildren<any>;
+
+    tick(blink: boolean): void;
+
+    render(): VNode | null;
+}

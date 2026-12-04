@@ -10,6 +10,13 @@ export const COLUMNS = 23;
 /** The text rows of the display */
 export const ROWS = 4;
 
+/** The cells of the status column on the left (3-8). The divider is the glyph of the next cell */
+export const STATUS_COLUMNS = 6;
+/** The cells of the page area, right of the divider */
+export const PAGE_COLUMNS = 16;
+/** The first cell of the page area */
+export const PAGE_AREA_COLUMN = STATUS_COLUMNS + 1;
+
 /**
  * The glyph of the page bar, which marks the page type over its name on the bezel (3-12). The glyph has the bar in the
  * upper part of its cell; the stylesheet puts the cell below the text rows.
@@ -31,42 +38,32 @@ export function pageBarColumn(pageType: PageType): number {
 }
 
 /**
- * The display as an element: the text rows and the page bar, in the classes that KLN89B.scss styles.
- * @param doc the document to create the elements in
- * @param rows the text rows, one character per cell
- * @param pageBarColumn the dot column where the page bar starts, counted from the left edge of the display, or null
- *        for a page without a bar
+ * The page id in the bottom row of the status column, six cells: the type, a blank or "+", the number, left aligned
+ * ("NAV 1 ", "SET 11", "APT+4 ", "ACT   "). The "+" stands when the page has more than one screen (3-11).
+ * @param type the page type
+ * @param number the page number, or null for a type with one page (ACT)
+ * @param hasMoreScreens whether the page has more than one screen
  */
-export function buildScreen(doc: Document, rows: readonly string[], pageBarColumn: number | null): HTMLElement {
-    if (rows.length !== ROWS) {
-        throw new Error(`The display has ${ROWS} text rows, not ${rows.length}`);
+export function pageId(type: PageType, number: number | null, hasMoreScreens: boolean): string {
+    const id = `${type}${hasMoreScreens ? '+' : ' '}${number === null ? '' : number}`;
+    if (id.length > STATUS_COLUMNS) {
+        throw new Error(`The page id "${id}" is longer than ${STATUS_COLUMNS} cells`);
     }
+    return id.padEnd(STATUS_COLUMNS, ' ');
+}
 
-    const glow = doc.createElement('div');
-    glow.className = 'glow';
-    for (const text of rows) {
-        // By code points: a character of the font can be one that JavaScript stores in two units
-        if (Array.from(text).length !== COLUMNS) {
-            throw new Error(`A text row has ${COLUMNS} cells: "${text}"`);
-        }
-        const row = doc.createElement('pre');
-        row.className = 'row';
-        row.textContent = text;
-        glow.appendChild(row);
-    }
-    if (pageBarColumn !== null) {
-        const bar = doc.createElement('pre');
-        bar.className = 'page-bar';
-        bar.textContent = PAGE_BAR;
-        bar.style.left = `${pageBarColumn * DOT_WIDTH_PX}px`;
-        glow.appendChild(bar);
-    }
+/**
+ * The printable ASCII characters the unit has no glyph for (docs/font.md, "One character is one cell"); a test holds the
+ * list against font/matrix.glyphs
+ */
+export const ASCII_WITHOUT_GLYPH = '#$&<\\`{}~';
 
-    const screen = doc.createElement('div');
-    screen.className = 'screen';
-    screen.appendChild(glow);
-    const root = doc.createElement('div');
-    root.className = 'kln89b';
-    root.appendChild(screen);
-    return root;
+/**
+ * Whether a character is plain text the font draws: printable ASCII with a glyph. The special glyphs of the Private Use
+ * Area and the other Unicode characters of docs/font.md are not plain text.
+ * @param ch one character
+ */
+export function isTextCharacter(ch: string): boolean {
+    const code = ch.charCodeAt(0);
+    return ch.length === 1 && code >= 0x20 && code < 0x7F && !ASCII_WITHOUT_GLYPH.includes(ch);
 }

@@ -1,0 +1,70 @@
+import {DisplayComponent, VNode} from "@microsoft/msfs-sdk";
+import {PageProps, UiElement, UIElementChildren} from "./Page";
+import {CursorController, EnterResult} from "./CursorController";
+import {CursorLook} from "../controls/FieldLook";
+
+/**
+ * A page over the whole screen, 23 cells by 4 rows: while it shows, MainPage hides the status column, the divider, the
+ * page area and the page bar (spec of session 1, section 6). SixLinePage on the KLN 90B. MainPage keeps these pages on
+ * its overlay stack (MainPage.pushOverlayPage).
+ *
+ * The page renders its cells from the top left cell of the screen.
+ */
+export abstract class FullScreenPage extends DisplayComponent<PageProps> implements UiElement {
+    abstract readonly children: UIElementChildren<any>;
+    /** The cursor over the page's fields; NO_CURSOR_CONTROLLER for a page without one */
+    abstract readonly cursorController: CursorController;
+    /**
+     * The look of the cursor on this page's fields: on a full-screen page the whole field goes dark on the dark tick,
+     * the underline too (spec of session 1, section 6, from the trainer's start-up pages)
+     */
+    public readonly cursorLook = CursorLook.AllDark;
+    protected requiresRedraw: boolean = true;
+
+    /** A <pre> of four rows of 23 cells */
+    abstract render(): VNode;
+
+    tick(blink: boolean): void {
+        if (this.requiresRedraw) {
+            this.redraw();
+            this.requiresRedraw = false;
+        }
+    }
+
+    /** CRSR: turns the cursor on or off. Returns false on a page without a field, where nothing happens */
+    public cursorPressed(): boolean {
+        return this.cursorController.toggleCursor();
+    }
+
+    /** CLR, to the field under the cursor */
+    public clear(): boolean {
+        return this.cursorController.clear();
+    }
+
+    /** ENT, to the field under the cursor */
+    public enter(): Promise<EnterResult> {
+        return this.cursorController.enter();
+    }
+
+    /** Whether the field under the cursor takes ENT */
+    public isEnterAccepted(): boolean {
+        return this.cursorController.isEnterAccepted();
+    }
+
+    public isCursorActive(): boolean {
+        return this.cursorController.cursorActive;
+    }
+
+    /** The inner knob turned while it is pulled out (scan), with the cursor off. The default does nothing */
+    public scanLeft(): boolean {
+        return false;
+    }
+
+    public scanRight(): boolean {
+        return false;
+    }
+
+    /** The DOM changes only here, in a display tick */
+    protected redraw(): void {
+    }
+}

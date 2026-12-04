@@ -3,6 +3,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import fs from 'fs';
 import '../../src/KLN89B';
+import {KLN89BCore} from '../../src/KLN89BCore';
 import {ELEMENT_NAME, TEMPLATE_ID} from '../../src/BorrowedIdentity';
 import {BUNDLE_FILE, INSTRUMENT_DIR, STYLESHEET_FILE} from '../../tools/packageFiles.mjs';
 
@@ -69,35 +70,21 @@ describe('KLN89B instrument', () => {
         expect(instrument().isInteractive).toBe(true);
     });
 
-    it('shows the SET 3 screen of the reference photo in the instrument container', () => {
-        vi.spyOn(console, 'log').mockImplementation(() => {});
-        document.body.innerHTML = '<div id="InstrumentsContainer"></div>';
-        instrument().connectedCallback();
-        const container = document.getElementById('InstrumentsContainer')!;
-        expect(container.children).toHaveLength(1);
-        expect(container.children[0].className).toBe('kln89b');
-        expect([...container.querySelectorAll('pre.row')].map(row => row.textContent)).toEqual([
-            '--.-nm| Update DB on   ',
-            '------| ground only    ',
-            '   Leg|Key   DEADBABE  ',
-            'SET 3 |Update pub DB?  ',
-        ]);
-        // The page bar over SET: dot column 136, at 5 pixels per dot
-        expect([...container.querySelectorAll<HTMLElement>('pre.page-bar')].map(bar => [bar.textContent, bar.style.left]))
-            .toEqual([['\uE000', '680px']]);
+    it('hands its aircraft configuration to the core at Init', () => {
+        const init = vi.spyOn(KLN89BCore.prototype, 'init').mockResolvedValue(undefined);
+        const unit = instrument();
+        const xmlConfig = new DOMParser().parseFromString('<PlaneHTMLConfig></PlaneHTMLConfig>', 'text/xml');
+        unit.xmlConfig = xmlConfig;
+        unit.Init();
+        expect(init.mock.calls).toEqual([[xmlConfig]]);
+        expect(init.mock.contexts[0]).toBe(unit.core);
     });
 
-    it('prints the hello line to the console once when it starts', () => {
-        const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-        document.body.innerHTML = '<div id="InstrumentsContainer"></div>';
-        instrument().connectedCallback();
-        // The build injects the version; the source holds the placeholder
-        expect(log.mock.calls).toEqual([['KLN 89B [VI]{version}[/VI] hello world, sunrise KOJC 2026-12-03 13:20 UTC']]);
-    });
-
-    it.each(['KLN90B_LeftLargeKnob_Right', 'KLN90B_Brt_Inc'])('logs the H event %s as its string, and nothing else happens', event => {
-        const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-        instrument().onInteractionEvent([event]);
-        expect(log.mock.calls).toEqual([[event]]);
+    it('hands every H event to the core', () => {
+        const onInteractionEvent = vi.spyOn(KLN89BCore.prototype, 'onInteractionEvent').mockImplementation(() => undefined);
+        const unit = instrument();
+        unit.onInteractionEvent(['KLN90B_Brt_Inc']);
+        expect(onInteractionEvent.mock.calls).toEqual([[['KLN90B_Brt_Inc']]]);
+        expect(onInteractionEvent.mock.contexts[0]).toBe(unit.core);
     });
 });

@@ -1,8 +1,9 @@
 /**
  * The H events of the KLN 89B: one constant per control of the unit, holding the event string the aircraft sends.
  *
- * TEMPORARY: there is no KLN 89 aircraft yet, so the strings are those of the KLN 90B, and an aircraft built for the
- * KLN 90B operates the unit. The KLN 89B has one knob pair and one cursor button, which are the KLN 90B's right ones.
+ * TEMPORARY: there is no KLN 89 aircraft yet, so the strings of the controls are those of the KLN 90B, and an aircraft
+ * built for the KLN 90B operates the unit. The two internal scan events at the end are the unit's own strings: no
+ * aircraft sends them. The KLN 89B has one knob pair and one cursor button, which are the KLN 90B's right ones.
  * Its OBS and NRST buttons have no KLN 90B counterpart and sit on the KLN 90B's left outer knob. Once there is a
  * KLN 89 aircraft, only the strings in this file change.
  */

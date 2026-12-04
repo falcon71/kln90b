@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import {describe, expect, it} from 'vitest';
 import fs from 'fs';
+import {ASCII_WITHOUT_GLYPH} from '../../../src/Screen';
 import {CELL_COLUMNS, CELL_ROWS, dotsOfText, EVIDENCE, type Glyph, parseGlyphs, readGlyphs} from '../../../tools/font/glyphs.mjs';
 
 /** A glyph table of one glyph with this header and this picture */
@@ -126,8 +127,9 @@ describe('the glyph tables', () => {
     });
 
     it('has every printable ASCII character the unit shows on its own code', () => {
-        // The guide's fonts have no glyph of their own for these; the status column prompts are on # and { there
-        const without = '#$&<\\`{}~';
+        // The guide's fonts have no glyph of their own for these; the status column prompts are on # and { there. The list
+        // is the one the code checks text against (src/Screen.ts)
+        const without = ASCII_WITHOUT_GLYPH;
         for (let code = 0x20; code < 0x7F; code++) {
             const glyph = matrix.find(g => g.codePoint === code);
             if (without.includes(String.fromCharCode(code))) {

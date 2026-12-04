@@ -1,0 +1,489 @@
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {HeadlessUnit} from '../harness/boot';
+import {
+    FieldsTestPage,
+    mainPage,
+    NoFieldTestPage,
+    poweredUnit,
+    ScanTestPage,
+    ScreensTestPage,
+    showTestPage,
+} from '../harness/pages';
+import {PAGE_TREE} from '../../src/pages/PageTrees';
+import {PAGE_TYPES} from '../../src/Screen';
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
+const ENT_PROMPT = '\uE010\uE011';
+const ALL_NORMAL = Array(4).fill('.'.repeat(23));
+
+/** Row 3 of a placeholder: the marker normal, the thirteen cells of its text underlined, and in the dark phase their underline alone */
+const PLACEHOLDER_LIT = '........UUUUUUUUUUUUU..';
+const PLACEHOLDER_DARK = '........uuuuuuuuuuuuu..';
+
+/** A powered unit on SET 3, a placeholder page */
+async function onSet3(): Promise<HeadlessUnit> {
+    const {unit} = await poweredUnit();
+    unit.panel.outer(3);
+    unit.panel.inner(2);
+    await unit.ticks();
+    expect(unit.screen.text()[3]).toBe('SET 3 |                ');
+    return unit;
+}
+
+/** The screen after each of four display ticks: one cycle of the flash */
+async function flashCycle(unit: HeadlessUnit): Promise<{ text: string[], mask: string[] }[]> {
+    const reads = [];
+    for (let i = 0; i < 4; i++) {
+        await unit.ticks();
+        reads.push({text: unit.screen.text(), mask: unit.screen.mask()});
+    }
+    return reads;
+}
+
+/** The field of the page area in row 3 of a placeholder: the marker and its text */
+function placeholderField(unit: HeadlessUnit): string {
+    return unit.screen.text()[2].substring(7, 21);
+}
+
+/** The rows of the screen that show the cursor: underlined cells, lit or in the dark phase */
+function cursorRows(unit: HeadlessUnit): number[] {
+    return unit.screen.mask().map((row, index) => /[Uu]/.test(row) ? index : -1).filter(index => index !== -1);
+}
+
+describe('the cursor on a placeholder page', () => {
+    it('underlines the field and shows *CRSR*; the text flashes dark on one tick in four, the underline stays', async () => {
+        const unit = await onSet3();
+        unit.panel.crsr();
+        const reads = await flashCycle(unit);
+        for (const read of reads) {
+            expect(read.text).toEqual(reads[0].text);
+            expect(read.mask[3]).toBe('.'.repeat(23));
+        }
+        expect(reads[0].text).toEqual([
+            '--.-nm|                ',
+            '------|                ',
+            '   Leg|>Not built yet  ',
+            '*CRSR*|                ',
+        ]);
+        expect(reads.map(read => read.mask[2]).sort())
+            .toEqual([PLACEHOLDER_LIT, PLACEHOLDER_LIT, PLACEHOLDER_LIT, PLACEHOLDER_DARK].sort());
+        expect(reads.filter(read => read.mask[2] === PLACEHOLDER_DARK)).toHaveLength(1);
+        expect(unit.screen.pageBarColumn()).toBe(136);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('goes off with CRSR again: the page id is back and no cell is underlined', async () => {
+        const unit = await onSet3();
+        unit.panel.crsr();
+        await unit.ticks();
+        unit.panel.crsr();
+        for (const read of await flashCycle(unit)) {
+            expect(read.text[3]).toBe('SET 3 |                ');
+            expect(read.mask).toEqual(ALL_NORMAL);
+        }
+    });
+
+    it('steps the field with CLR and keeps the choice over a page change, until a power cycle', async () => {
+        const unit = await onSet3();
+        unit.panel.crsr();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(placeholderField(unit)).toBe('>Session 16   ');
+        unit.panel.clr();
+        await unit.ticks();
+        expect(placeholderField(unit)).toBe('>Not built yet');
+        unit.panel.clr();
+        await unit.ticks();
+        expect(placeholderField(unit)).toBe('>Session 16   ');
+
+        unit.panel.crsr();
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(unit.screen.text()[3]).toBe('SET 4 |                ');
+        expect(placeholderField(unit)).toBe('>Not built yet');
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(unit.screen.text()[3]).toBe('SET 3 |                ');
+        expect(placeholderField(unit)).toBe('>Session 16   ');
+
+        unit.panel.power();
+        unit.panel.power();
+        unit.panel.outer(3);
+        unit.panel.inner(2);
+        await unit.ticks();
+        expect(unit.screen.text()[3]).toBe('SET 3 |                ');
+        expect(placeholderField(unit)).toBe('>Not built yet');
+    });
+
+    it('takes CLR only with the cursor on', async () => {
+        const unit = await onSet3();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(placeholderField(unit)).toBe('>Not built yet');
+    });
+
+    it('leaves the field and the page alone when the inner knob turns with the cursor on', async () => {
+        const unit = await onSet3();
+        unit.panel.crsr();
+        await unit.ticks();
+        const before = unit.screen.text();
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.inner(-2);
+        await unit.ticks();
+        expect(unit.screen.text()).toEqual(before);
+        expect(cursorRows(unit)).toEqual([2]);
+    });
+
+    it('stays on the one field when the outer knob turns with the cursor on, and the page stays', async () => {
+        const unit = await onSet3();
+        unit.panel.crsr();
+        await unit.ticks();
+        const before = unit.screen.text();
+        unit.panel.outer(1);
+        await unit.ticks();
+        unit.panel.outer(-1);
+        await unit.ticks();
+        expect(unit.screen.text()).toEqual(before);
+        expect(cursorRows(unit)).toEqual([2]);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(unit.screen.text()[3]).toBe('SET 3 |                ');
+    });
+
+    it('forgets the choice of NAV 1 at a power cycle before the first frame is drawn', async () => {
+        // The memory is reset before the main page is built: a reset after it would leave the new NAV 1 on the old choice
+        const {unit} = await poweredUnit();
+        unit.panel.crsr();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(unit.screen.text()[2]).toBe('   Leg|>Session 8      ');
+        unit.panel.power();
+        unit.panel.power();
+        expect(unit.screen.text()[2]).toBe('   Leg|>Not built yet  ');
+    });
+
+    it('is off after a power cycle with the cursor on (Review Focus 3)', async () => {
+        const unit = await onSet3();
+        unit.panel.crsr();
+        await unit.ticks();
+        unit.panel.power();
+        unit.panel.power();
+        for (const read of await flashCycle(unit)) {
+            expect(read.text[3]).toBe('NAV 1 |                ');
+            expect(read.mask).toEqual(ALL_NORMAL);
+        }
+    });
+
+    it('changes nothing on the screen before the next display tick after CRSR and CLR', async () => {
+        const unit = await onSet3();
+        let text = unit.screen.text();
+        let mask = unit.screen.mask();
+        unit.panel.crsr();
+        expect(unit.screen.text()).toEqual(text);
+        expect(unit.screen.mask()).toEqual(mask);
+        await unit.ticks();
+        expect(unit.screen.text()).not.toEqual(text);
+
+        text = unit.screen.text();
+        mask = unit.screen.mask();
+        unit.panel.clr();
+        expect(unit.screen.text()).toEqual(text);
+        expect(unit.screen.mask()).toEqual(mask);
+        await unit.ticks();
+        expect(placeholderField(unit)).toBe('>Session 16   ');
+    });
+});
+
+describe('the cursor on a page of several fields', () => {
+    it('starts on the first field, skips the text and the readonly button and stops at both ends', async () => {
+        const {unit, props} = await poweredUnit();
+        await showTestPage(unit, new FieldsTestPage(props));
+        expect(unit.screen.text()[1]).toBe('------|Text Locked     ');
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorRows(unit)).toEqual([0]);
+        // The marker of the cyclic field is not underlined
+        expect(unit.screen.mask()[0].substring(7, 11)).toMatch(/^\.[Uu]{3}$/);
+
+        const rows = [];
+        for (const clicks of [1, 1, 1, -1, -1, -1]) {
+            unit.panel.outer(clicks);
+            await unit.ticks();
+            rows.push(cursorRows(unit));
+        }
+        expect(rows).toEqual([[2], [3], [3], [2], [0], [0]]);
+    });
+
+    it('starts on the first field each time it is turned on (the KLN 89 trainer, T7)', async () => {
+        const {unit, props} = await poweredUnit();
+        await showTestPage(unit, new FieldsTestPage(props));
+        unit.panel.crsr();
+        unit.panel.outer(2);
+        await unit.ticks();
+        expect(cursorRows(unit)).toEqual([3]);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorRows(unit)).toEqual([]);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorRows(unit)).toEqual([0]);
+    });
+
+    it('flashes the ENT prompt in row 3 while the cursor is on a button, dark on one tick in four', async () => {
+        const {unit, props} = await poweredUnit();
+        await showTestPage(unit, new FieldsTestPage(props));
+        expect(unit.screen.text()[2].substring(0, 6)).toBe('   Leg');
+        unit.panel.crsr();
+        for (const read of await flashCycle(unit)) {
+            expect(read.text[2].substring(0, 6)).toBe('   Leg');
+        }
+
+        unit.panel.outer(1);
+        const reads = await flashCycle(unit);
+        for (const read of reads) {
+            expect(read.text[2].substring(0, 6)).toBe(`${ENT_PROMPT} Leg`);
+        }
+        expect(reads.map(read => read.mask[2].substring(0, 6)).sort()).toEqual(['......', '......', '......', 'BB....']);
+    });
+
+    it('leaves the cursor on the cyclic field at ENT, which the field does not take (#354 of the KLN 90B)', async () => {
+        const {unit, props} = await poweredUnit();
+        await showTestPage(unit, new FieldsTestPage(props));
+        unit.panel.crsr();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(cursorRows(unit)).toEqual([0]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('gives the pulled inner knob to the field with the cursor on, and to the scan of the page with the cursor off', async () => {
+        // The table of MainPage's dispatch in the spec of session 1, section 9: with the cursor on, as the pushed knob
+        const {unit, props} = await poweredUnit();
+        const page = new ScanTestPage(props);
+        await showTestPage(unit, page);
+        unit.panel.crsr();
+        unit.panel.pullScan();
+        unit.panel.inner(1);
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(page.scans).toEqual([]);
+        expect(page.children.get('field').turns).toEqual([1, -1]);
+        expect(unit.screen.text()[3]).toBe('*CRSR*|                ');
+
+        unit.panel.crsr();
+        unit.panel.inner(1);
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(page.scans).toEqual([1, -1]);
+        expect(page.children.get('field').turns).toEqual([1, -1]);
+        expect(unit.screen.text()[3]).toBe('VOR+1 |                ');
+    });
+
+    it('calls the button with ENT once and moves on to the next button', async () => {
+        const {unit, props} = await poweredUnit();
+        const page = new FieldsTestPage(props);
+        const entered: number[] = [];
+        page.onEnter = button => entered.push(button);
+        await showTestPage(unit, page);
+        unit.panel.crsr();
+        unit.panel.outer(1);
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(entered).toEqual([1]);
+        expect(cursorRows(unit)).toEqual([3]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows an error of ENT on the error page', async () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const {unit, props} = await poweredUnit();
+        const page = new FieldsTestPage(props);
+        const failure = new Error('the button failed');
+        page.onEnter = () => {
+            throw failure;
+        };
+        await showTestPage(unit, page);
+        unit.panel.crsr();
+        unit.panel.outer(1);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(unit.errors).toEqual([failure]);
+        expect(consoleError.mock.calls).toEqual([[failure]]);
+    });
+
+    it('steps the cyclic field with CLR, and CLR does nothing on a button', async () => {
+        const {unit, props} = await poweredUnit();
+        const page = new FieldsTestPage(props);
+        await showTestPage(unit, page);
+        unit.panel.crsr();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(unit.screen.text()[0]).toBe('--.-nm|>Two            ');
+        expect(page.choice).toBe(1);
+        unit.panel.outer(1);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(unit.screen.text()[0]).toBe('--.-nm|>Two            ');
+        expect(unit.screen.text()[2]).toBe(`${ENT_PROMPT} Leg|Button 1        `);
+    });
+});
+
+describe('a field that turns readonly while the cursor is on (#217 of the KLN 90B)', () => {
+    /** A unit with the fields test page and the cursor on the field of this row; the page records the buttons ENT calls */
+    async function cursorOnRow(row: number): Promise<{ unit: HeadlessUnit, page: FieldsTestPage, entered: number[] }> {
+        const {unit, props} = await poweredUnit();
+        const page = new FieldsTestPage(props);
+        const entered: number[] = [];
+        page.onEnter = button => entered.push(button);
+        await showTestPage(unit, page);
+        unit.panel.crsr();
+        unit.panel.outer({0: 0, 2: 1, 3: 2}[row]!);
+        await unit.ticks();
+        expect(cursorRows(unit)).toEqual([row]);
+        return {unit, page, entered};
+    }
+
+    it('keeps the cursor on its field when a field before it turns readonly', async () => {
+        const {unit, page, entered} = await cursorOnRow(2);
+        page.children.get('cyclic').isReadonly = true;
+        await unit.ticks();
+        expect(cursorRows(unit)).toEqual([2]);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(entered).toEqual([1]);
+    });
+
+    it('moves the cursor to the field at its position when the field under it turns readonly, which loses the cursor', async () => {
+        const {unit, page, entered} = await cursorOnRow(2);
+        page.children.get('button1').isReadonly = true;
+        await unit.ticks();
+        expect(cursorRows(unit)).toEqual([3]);
+        expect(page.children.get('button1').isFocused).toBe(false);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(entered).toEqual([2]);
+    });
+
+    it('moves the cursor to the last field left when the last field turns readonly', async () => {
+        const {unit, page, entered} = await cursorOnRow(3);
+        page.children.get('button2').isReadonly = true;
+        await unit.ticks();
+        expect(cursorRows(unit)).toEqual([2]);
+        expect(page.children.get('button2').isFocused).toBe(false);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(entered).toEqual([1]);
+    });
+
+    it('turns the cursor off when no field is left', async () => {
+        const {unit, page} = await cursorOnRow(0);
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('*CRSR*');
+        for (const field of ['cyclic', 'button1', 'button2'] as const) {
+            page.children.get(field).isReadonly = true;
+        }
+        await unit.ticks();
+        expect(cursorRows(unit)).toEqual([]);
+        expect(page.cursorController.cursorActive).toBe(false);
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('OTH 1 ');
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('a page without a field', () => {
+    it('takes no cursor', async () => {
+        const {unit, props} = await poweredUnit();
+        await showTestPage(unit, new NoFieldTestPage(props));
+        const text = unit.screen.text();
+        expect(text[3]).toBe('CAL 1 |                ');
+        unit.panel.crsr();
+        for (const read of await flashCycle(unit)) {
+            expect(read.text).toEqual(text);
+            expect(read.mask).toEqual(ALL_NORMAL);
+        }
+    });
+});
+
+describe('the page stack', () => {
+    it('shows a pushed page with its id and bar from the next tick, and the base page again when it is popped', async () => {
+        const {unit, props} = await poweredUnit();
+        const main = mainPage(unit);
+        const nav1 = unit.screen.text();
+        main.pushPage(new ScreensTestPage(props));
+        expect(unit.screen.text()).toEqual(nav1);
+        await unit.ticks();
+        expect(unit.screen.text()).toEqual([
+            '--.-nm|Screens         ',
+            '------|                ',
+            '   Leg|                ',
+            'APT+4 |                ',
+        ]);
+        expect(unit.screen.pageBarColumn()).toBe(1);
+
+        main.popPage();
+        expect(unit.screen.text()[3]).toBe('APT+4 |                ');
+        await unit.ticks();
+        expect(unit.screen.text()).toEqual(nav1);
+        expect(unit.screen.pageBarColumn()).toBe(91);
+    });
+
+    it('destroys a popped page', async () => {
+        const {unit, props} = await poweredUnit();
+        const page = new ScreensTestPage(props);
+        const destroy = vi.spyOn(page, 'destroy');
+        await showTestPage(unit, page);
+        mainPage(unit).popPage();
+        expect(destroy).toHaveBeenCalledOnce();
+    });
+
+    it('destroys the base page that a knob replaces, as the KLN 90B does (#96)', async () => {
+        const {unit} = await poweredUnit();
+        const nav1 = mainPage(unit).getPage();
+        const nav1Destroy = vi.spyOn(nav1, 'destroy');
+        unit.panel.outer(1);
+        await unit.ticks();
+        expect(unit.screen.text()[3]).toBe('FPL 0 |                ');
+        expect(nav1Destroy).toHaveBeenCalledOnce();
+
+        const fpl0 = mainPage(unit).getPage();
+        const fpl0Destroy = vi.spyOn(fpl0, 'destroy');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(unit.screen.text()[3]).toBe('FPL 1 |                ');
+        expect(fpl0Destroy).toHaveBeenCalledOnce();
+    });
+
+    it('closes the pushed pages when the base page is set, and the knobs step the tree from the new base page', async () => {
+        const {unit, props} = await poweredUnit();
+        const pushed = [new ScreensTestPage(props), new NoFieldTestPage(props)];
+        const destroys = pushed.map(page => vi.spyOn(page, 'destroy'));
+        await showTestPage(unit, pushed[0]);
+        await showTestPage(unit, pushed[1]);
+        mainPage(unit).setPage(new (PAGE_TREE[PAGE_TYPES.indexOf('OTH')][1])(props));
+        await unit.ticks();
+        expect(unit.screen.text()[3]).toBe('OTH 2 |                ');
+        expect(unit.screen.pageBarColumn()).toBe(151);
+        for (const destroy of destroys) {
+            expect(destroy).toHaveBeenCalledOnce();
+        }
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(unit.screen.text()[3]).toBe('OTH 3 |                ');
+    });
+
+    it('destroys the pushed pages and the base page at a power-off', async () => {
+        const {unit, props} = await poweredUnit();
+        const base = mainPage(unit).getPage();
+        const pushed = new ScreensTestPage(props);
+        const destroys = [vi.spyOn(base, 'destroy'), vi.spyOn(pushed, 'destroy')];
+        await showTestPage(unit, pushed);
+        unit.panel.power();
+        for (const destroy of destroys) {
+            expect(destroy).toHaveBeenCalledOnce();
+        }
+    });
+});

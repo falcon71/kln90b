@@ -3,17 +3,14 @@
 import {describe, expect, it} from 'vitest';
 import fs from 'fs';
 import * as sass from 'sass';
-import {buildScreen, COLUMNS, DOT_HEIGHT_PX, DOT_WIDTH_PX, PAGE_BAR, PAGE_TYPES, pageBarColumn, ROWS} from '../../src/Screen';
+import {
+    COLUMNS, DOT_HEIGHT_PX, DOT_WIDTH_PX, PAGE_AREA_COLUMN, PAGE_BAR, PAGE_COLUMNS, PAGE_TYPES, pageBarColumn, pageId, ROWS,
+    STATUS_COLUMNS,
+} from '../../src/Screen';
+import {DOT_WIDTH_PX as READER_DOT_WIDTH_PX} from '../harness/render/screen';
 import {DOT_HEIGHT_PX as FONT_DOT_HEIGHT_PX, DOT_WIDTH_PX as FONT_DOT_WIDTH_PX, fontFiles} from '../../tools/font/font.mjs';
 import {readGlyphs} from '../../tools/font/glyphs.mjs';
 import {ASSETS_DIR} from '../../tools/packageFiles.mjs';
-
-const ROWS_OF_TEXT = [
-    'ABCDEFGHIJKLMNOPQRSTUVW',
-    '0123456789 0123456789 0',
-    '                       ',
-    'abcdefghijklmnopqrstuvw',
-];
 
 describe('pageBarColumn', () => {
     it('has the page types in the order of their names on the bezel', () => {
@@ -33,47 +30,29 @@ describe('pageBarColumn', () => {
     });
 });
 
-describe('buildScreen', () => {
-    it('builds the text rows as <pre> elements inside the glow layer of the display', () => {
-        const root = buildScreen(document, ROWS_OF_TEXT, null);
-        expect(root.outerHTML).toBe('<div class="kln89b"><div class="screen"><div class="glow">'
-            + '<pre class="row">ABCDEFGHIJKLMNOPQRSTUVW</pre>'
-            + '<pre class="row">0123456789 0123456789 0</pre>'
-            + '<pre class="row">                       </pre>'
-            + '<pre class="row">abcdefghijklmnopqrstuvw</pre>'
-            + '</div></div></div>');
-    });
-
-    it('puts the page bar at its dot column, after the rows', () => {
-        const glow = buildScreen(document, ROWS_OF_TEXT, 136).querySelector('.glow')!;
-        expect([...glow.children].map(child => child.className)).toEqual(['row', 'row', 'row', 'row', 'page-bar']);
-        const bar = glow.querySelector<HTMLElement>('pre.page-bar')!;
-        expect(bar.textContent).toBe('\uE000');
-        expect(bar.style.left).toBe('680px');
-        expect(buildScreen(document, ROWS_OF_TEXT, 0).querySelector<HTMLElement>('pre.page-bar')!.style.left).toBe('0px');
-        expect(buildScreen(document, ROWS_OF_TEXT, 1).querySelector<HTMLElement>('pre.page-bar')!.style.left).toBe('5px');
-    });
-
-    it('has the display of the unit: 4 text rows of 23 cells', () => {
+describe('the grid', () => {
+    it('has the display of the unit: 4 text rows of 23 cells, the status column, the divider and the page area', () => {
         expect([ROWS, COLUMNS]).toEqual([4, 23]);
-    });
-
-    it('refuses a row that does not fill its 23 cells, and any number of rows but 4', () => {
-        expect(() => buildScreen(document, ['short', ...ROWS_OF_TEXT.slice(1)], null)).toThrow(new Error('A text row has 23 cells: "short"'));
-        expect(() => buildScreen(document, [ROWS_OF_TEXT[0] + 'X', ...ROWS_OF_TEXT.slice(1)], null))
-            .toThrow(new Error('A text row has 23 cells: "ABCDEFGHIJKLMNOPQRSTUVWX"'));
-        expect(() => buildScreen(document, ROWS_OF_TEXT.slice(0, 3), null)).toThrow(new Error('The display has 4 text rows, not 3'));
-        expect(() => buildScreen(document, [...ROWS_OF_TEXT, ROWS_OF_TEXT[0]], null)).toThrow(new Error('The display has 4 text rows, not 5'));
-    });
-
-    it('counts a cell per character, also for a character outside the Basic Multilingual Plane', () => {
-        const row = '\u{1F600}'.repeat(23);
-        expect(row.length).toBe(46);
-        expect(buildScreen(document, [row, ...ROWS_OF_TEXT.slice(1)], null).querySelector('pre.row')!.textContent).toBe(row);
+        expect([STATUS_COLUMNS, PAGE_AREA_COLUMN, PAGE_COLUMNS]).toEqual([6, 7, 16]);
+        expect(PAGE_AREA_COLUMN + PAGE_COLUMNS).toBe(COLUMNS);
     });
 
     it('has the glyph of the page bar in the font', () => {
         expect(readGlyphs('matrix').find(glyph => glyph.name === 'page-bar')!.codePoint).toBe(PAGE_BAR.codePointAt(0));
+    });
+});
+
+describe('pageId', () => {
+    it('writes the type, a blank or "+", and the number in six cells, left aligned (3-11)', () => {
+        expect(pageId('NAV', 1, false)).toBe('NAV 1 ');
+        expect(pageId('SET', 11, false)).toBe('SET 11');
+        expect(pageId('APT', 4, true)).toBe('APT+4 ');
+        expect(pageId('FPL', 25, true)).toBe('FPL+25');
+        expect(pageId('ACT', null, false)).toBe('ACT   ');
+    });
+
+    it('refuses an id longer than the status column', () => {
+        expect(() => pageId('FPL', 100, false)).toThrow(new Error('The page id "FPL 100" is longer than 6 cells'));
     });
 });
 
@@ -102,6 +81,8 @@ describe('the stylesheet', () => {
         expect([variable('dot-width'), variable('dot-height')]).toEqual([5, 6]);
         expect([DOT_WIDTH_PX, DOT_HEIGHT_PX]).toEqual([5, 6]);
         expect([FONT_DOT_WIDTH_PX, FONT_DOT_HEIGHT_PX]).toEqual([5, 6]);
+        // The screen reader of the tests turns the page bar's left edge into a dot column with it
+        expect(READER_DOT_WIDTH_PX).toBe(5);
     });
 
     it('makes the display 161 by 40 dots and puts it in the middle of the borrowed panel, on whole pixels', () => {
@@ -111,14 +92,40 @@ describe('the stylesheet', () => {
     });
 
     it('makes a text row nine dot rows high, with the font size as the height of the cell', () => {
-        expect(rule(css, '.row, .page-bar')).toMatchObject({
-            'margin': '0', 'padding': '0', 'height': '54px', 'font-size': '54px', 'line-height': '54px',
-            'white-space': 'pre', 'font-family': 'KLN89B, monospace',
+        expect(rule(css, '[data-row], .page-bar')).toEqual({
+            'position': 'absolute', 'margin': '0', 'padding': '0', 'font-size': '54px', 'line-height': '54px',
+            'white-space': 'pre', 'font-family': 'KLN89B, monospace', 'color': '#ffe45e',
         });
     });
 
+    it('places an element at the row and the column of its first cell, on whole cells', () => {
+        for (let row = 0; row < ROWS; row++) {
+            expect(rule(css, `[data-row="${row}"]`)).toEqual({top: `${row * 54}px`});
+        }
+        for (let column = 0; column < COLUMNS; column++) {
+            expect(rule(css, `[data-column="${column}"]`)).toEqual({left: `${column * 35}px`});
+        }
+        expect(css).not.toContain('[data-row="4"]');
+        expect(css).not.toContain('[data-column="23"]');
+    });
+
+    it('lets text inside a placed element flow on from its cell, in the font of the cells', () => {
+        expect(rule(css, '[data-row] *')).toEqual({margin: '0', padding: '0', 'font-family': 'inherit'});
+        // The classes of the fonts come later, so that they win over the inherited font
+        expect(css.indexOf('[data-row] *')).toBeLessThan(css.indexOf('.inverted'));
+    });
+
     it('puts the cell of the page bar on dot row 36, below the four text rows', () => {
-        expect(rule(css, '.page-bar')).toEqual({position: 'absolute', top: '216px'});
+        expect(rule(css, '.page-bar')).toEqual({top: '216px', height: '54px'});
+    });
+
+    it('hides a d-none element', () => {
+        expect(rule(css, '.d-none')).toEqual({display: 'none'});
+    });
+
+    it('hides an error page by d-none: the rule of d-none comes after the display of the error pages, and wins', () => {
+        expect(rule(css, '.errorpage, .panelxmlerrorpage').display).toBe('flex');
+        expect(css.indexOf('.d-none {')).toBeGreaterThan(css.indexOf('.errorpage, .panelxmlerrorpage {'));
     });
 
     it('glows: the lit layer has three shadows around every dot, and no blur', () => {
@@ -129,9 +136,10 @@ describe('the stylesheet', () => {
         expect(css).not.toContain('blur(');
     });
 
-    it('switches a field to reverse video, to the cursor underline and to the map font by a class', () => {
+    it('switches a field to reverse video, to the cursor underline, to the underline alone and to the map font by a class', () => {
         expect(rule(css, '.inverted')).toEqual({'font-family': 'KLN89BReverse, monospace'});
         expect(rule(css, '.underlined')).toEqual({'font-family': 'KLN89BUnderline, monospace'});
+        expect(rule(css, '.underline-only')).toEqual({'font-family': 'KLN89BUnderlineOnly, monospace'});
         expect(rule(css, '.map')).toEqual({'font-family': 'KLN89BMap, monospace'});
         expect(rule(css, '.blink')).toEqual({color: 'transparent'});
     });
@@ -143,14 +151,15 @@ describe('the stylesheet', () => {
             return [family, url];
         });
         expect(faces).toEqual(fontFiles().map(file => [file.familyName, `./${ASSETS_DIR}/${file.fileName}`]));
-        expect(faces).toHaveLength(4);
+        expect(faces).toHaveLength(5);
     });
 
-    it('names no custom element, because the element name is borrowed', () => {
+    it('names no element, because the element name is borrowed: only classes and the two attributes of a cell', () => {
         const selectors = [...css.matchAll(/(?:^|\})\s*([^{}@]+)\{/gm)].map(match => match[1].trim());
         expect(selectors.length).toBeGreaterThan(5);
+        const simple = /(\.[a-z0-9-]+|\[data-(row|column)(="\d+")?\]( \*)?)/.source;
         for (const selector of selectors) {
-            expect(selector, selector).toMatch(/^(\.[a-z0-9-]+)(, \.[a-z0-9-]+)*$/);
+            expect(selector, selector).toMatch(new RegExp(`^${simple}(, ${simple})*$`));
         }
     });
 });
