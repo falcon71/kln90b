@@ -1,5 +1,9 @@
 {
   "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    /* The build tools import each other with the .mts extension, which Node needs to load them */
+    "rewriteRelativeImportExtensions": true
+  },
   "include": [
     "src/**/*",
     "test/**/*",

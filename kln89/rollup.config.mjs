@@ -4,13 +4,16 @@ import versionInjector from "rollup-plugin-version-injector";
 import fs from "fs";
 import {KLNCORE_FILTER_ROOT, klncoreAlias} from "../klncore/tools/rollupKlncore.mjs";
 import {writePackageLayout} from "../klncore/tools/packageLayout.mts";
+import {writeFonts} from "./tools/font/font.mts";
+import {ASSETS_DIR, BUNDLE_FILE, INSTRUMENT_DIR} from "./tools/packageFiles.mts";
 
 // communityDir is the sim's Community folder. Without it the package goes to build/ in the repository root.
 const buildTargetDir = `${process.env.communityDir ?? '../build'}/falcon71-kln89`;
 
 /**
  * Copies all resources to the build directory and inserts the version number from the package.json into the manifest.
- * Once rollup has written the bundle, it writes the layout.json from the files of the package.
+ * It also writes the font files from the glyph tables in font/. Once rollup has written the bundle, it writes the
+ * layout.json from the files of the package.
  * @param userConfig
  * @returns {{generateBundle(): void, writeBundle(): void}}
  */
@@ -22,6 +25,8 @@ function copyResourcesAndUpdateManifest(userConfig) {
 			fs.cpSync('resources', userConfig.outputPath, {recursive: true});
 			const content = fs.readFileSync('resources/manifest.json', 'utf8').replace('[VI]{version}[/VI]', version);
 			fs.writeFileSync(`${userConfig.outputPath}/manifest.json`, content);
+
+			writeFonts(`${userConfig.outputPath}/${INSTRUMENT_DIR}/${ASSETS_DIR}`);
 		},
 		writeBundle() {
 			writePackageLayout(userConfig.outputPath);
@@ -34,8 +39,8 @@ export default {
 	output: {
 		sourcemap: true,
 		// TEMPORARY: the path and file names of the KLN 90B, so that an aircraft built for the KLN 90B loads the unit
-		dir: `${buildTargetDir}/html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B`,
-		entryFileNames: 'KLN90B.js',
+		dir: `${buildTargetDir}/${INSTRUMENT_DIR}`,
+		entryFileNames: BUNDLE_FILE,
 		format: 'es'
 	},
 	plugins: [
