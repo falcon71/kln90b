@@ -1,13 +1,15 @@
-import {EventBus, HEvent, Publisher, SimVarValueType, UserSetting} from "@microsoft/msfs-sdk";
-import {KLN90BUserSettings, KLN90BUserSettingsTypes} from "./settings/KLN90BUserSettings";
-import {EVT_POWER, EVT_POWER_OFF, EVT_POWER_ON} from "./HEvents";
-import {LVAR_POWER} from "./LVars";
-import {HOURS_TO_SECONDS} from "./services/KLNNavmath";
+import {EventBus, HEvent, Publisher, SimVarValueType, UserSetting, UserSettingManager} from "@microsoft/msfs-sdk";
 import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
+import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
 
 export interface PowerSupplyOptions {
     bus: EventBus;
-    userSettings: KLN90BUserSettings;
+    /** The settings manager of the unit; the core reads the settings of CoreUserSettingsTypes */
+    userSettings: UserSettingManager<CoreUserSettingsTypes>;
+    /** The H events of the power knob, without the "H:" prefix */
+    events: { toggle: string; on: string; off: string };
+    /** The LVar that holds the position of the power knob */
+    powerLVar: string;
     /** Whether the battery has failed, asked at every power-on */
     batteryFailed: () => boolean;
     /** Called at a power-on, after the memory loss event and the power cycle count, before the power event */
@@ -18,14 +20,14 @@ export interface PowerSupplyOptions {
 
 /**
  * How long the unit's battery module carries a loss of the aircraft power, in milliseconds. The maintenance manual
- * guarantees about 1 s of carry (PDF 53, 54, 107) and describes the switch-over circuit that gives up after about
- * 1.5 s (PDF 79). That value is nominal, so it is taken as it is: no tolerance, no randomness.
+ * of the KLN 90B guarantees about 1 s of carry (PDF 53, 54, 107) and describes the switch-over circuit that gives up
+ * after about 1.5 s (PDF 79). That value is nominal, so it is taken as it is: no tolerance, no randomness.
  */
 export const RIDE_THROUGH_TIME = 1500;
 
 /**
  * Models the unit's power path: the ON/OFF of the BRT/PUSH ON knob, the aircraft power and the battery module
- * (maintenance manual PDF 53, 54). The knob's brightness turns are handled by the unit itself.
+ * (maintenance manual of the KLN 90B, PDF 53, 54). The knob's brightness turns are handled by the unit itself.
  */
 export class PowerSupply {
 
@@ -37,8 +39,8 @@ export class PowerSupply {
     private isPowered: boolean = false; //If the device is actually on or off
 
     private readonly isPoweredPublisher: Publisher<PowerEvent>;
-    private readonly powerCyclesSettings: UserSetting<NonNullable<KLN90BUserSettingsTypes["powercycles"]>>;
-    private lastPowerChangeTime: number = Date.now() - HOURS_TO_SECONDS * 1000;
+    private readonly powerCyclesSettings: UserSetting<NonNullable<CoreUserSettingsTypes["powercycles"]>>;
+    private lastPowerChangeTime: number = Date.now() - 3600 * 1000;
 
 
     /**
@@ -49,13 +51,13 @@ export class PowerSupply {
         const hEvent = this.options.bus.getSubscriber<HEvent>();
         hEvent.on('hEvent').handle((e: string) => {
             switch (e) {
-                case EVT_POWER:
+                case this.options.events.toggle:
                     this.togglePowerSwitch();
                     break;
-                case EVT_POWER_ON:
+                case this.options.events.on:
                     this.setPowerOn();
                     break;
-                case EVT_POWER_OFF:
+                case this.options.events.off:
                     this.setPowerOff();
                     break;
             }
@@ -65,13 +67,12 @@ export class PowerSupply {
 
         this.powerCyclesSettings = this.options.userSettings.getSetting("powercycles");
 
-        //Real unit: fictional as a signal. L:KLN90B_Power is the position of the front-panel power knob, which has no
-        //connector pin. The supply itself is P901 pin 40 (Input.ElectricitySimVar, SimVarSync)
-        SimVar.SetSimVarValue(LVAR_POWER, SimVarValueType.Bool, this.powerSwitchOn);
+        //The position of the power knob, for the aircraft (the unit's powerLVar says what it is on the real unit)
+        SimVar.SetSimVarValue(this.options.powerLVar, SimVarValueType.Bool, this.powerSwitchOn);
     }
 
     /**
-     * Takes the reading of the aircraft power (the ElectricitySimVar of panel.xml).
+     * Takes the reading of the aircraft power (the unit's supply input, from the aircraft configuration).
      *
      * A loss while the unit is running is carried by the battery module for RIDE_THROUGH_TIME (maintenance manual PDF
      * 53, 54, 79, 107): the unit goes on running, with no page change, no power event and no power cycle. Power coming
@@ -170,8 +171,8 @@ export class PowerSupply {
             this.electricityAvailable = false;
         }
 
-        //Real unit: fictional, the power knob's position (see the constructor)
-        SimVar.SetSimVarValue(LVAR_POWER, SimVarValueType.Bool, powerSwitchOn);
+        //The power knob's position (see the constructor)
+        SimVar.SetSimVarValue(this.options.powerLVar, SimVarValueType.Bool, powerSwitchOn);
         this.refreshPowerState();
     }
 

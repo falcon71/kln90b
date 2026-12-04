@@ -28,6 +28,7 @@ import {
     NodeReference,
     SimVarValueType,
     Subscription,
+    UserSettingManager,
 } from '@microsoft/msfs-sdk';
 
 import {KLN90BPlatform} from "./KLN90BPlatform";
@@ -38,6 +39,7 @@ import {PageProps} from "./pages/Page";
 import {PageManager} from "./pages/PageManager";
 import {WelcomePage, WelcomePageProps} from "./pages/WelcomePage";
 import {NullPage} from "./pages/NullPage";
+import {LVAR_POWER} from "./LVars";
 import {TickController} from "@klncore/TickController";
 import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
 import {Sensors} from "./Sensors";
@@ -70,6 +72,9 @@ import {
     EVT_L_INNER_RIGHT,
     EVT_L_OUTER_LEFT,
     EVT_L_OUTER_RIGHT,
+    EVT_POWER,
+    EVT_POWER_OFF,
+    EVT_POWER_ON,
     EVT_R_CURSOR,
     EVT_R_INNER_LEFT,
     EVT_R_INNER_RIGHT,
@@ -85,7 +90,7 @@ import {NavCalculator} from "./data/navdata/NavCalculator";
 import {AirspaceAlert} from "./data/navdata/AirspaceAlert";
 import {AudioGenerator} from "./services/AudioGenerator";
 import {HtAboveAirportAlert} from "./services/HtAboveAirportAlert";
-import {KLN90BUserSettings} from "./settings/KLN90BUserSettings";
+import {KLN90BUserSettings, KLN90BUserSettingsTypes} from "./settings/KLN90BUserSettings";
 import {wipeStorage} from "./settings/UserMemory";
 import {AltAlert} from "./services/AltAlert";
 import {UserFlightplanPersistor} from "./settings/UserFlightplanPersistor";
@@ -311,9 +316,15 @@ export class KLN90BCore {
             forceReadyToUse: forceReadyToUse,
             pendingCalls: this.pendingCalls,
         };
+        //Through the interface: its type parameter is covariant, the class's is not, so only the interface widens to the core's settings
+        const userSettingManager: UserSettingManager<KLN90BUserSettingsTypes> = this.userSettings;
         this.powerSupply = new PowerSupply({
             bus: this.bus,
-            userSettings: this.userSettings,
+            userSettings: userSettingManager,
+            events: {toggle: EVT_POWER, on: EVT_POWER_ON, off: EVT_POWER_OFF},
+            //Real unit: fictional as a signal. L:KLN90B_Power is the position of the front-panel power knob, which has no
+            //connector pin. The supply itself is P901 pin 40 (Input.ElectricitySimVar, SimVarSync)
+            powerLVar: LVAR_POWER,
             batteryFailed: () => failures.isActive('battery'),
             onPowerOn: () => this.pageManager.setCurrentPage(WelcomePage, welcomePageProps),
             onPowerOff: () => this.pageManager.setCurrentPage(NullPage, {}),
