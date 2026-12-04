@@ -36,6 +36,8 @@ import {PowerEvent, UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {KLN90BSettingSaveManager} from "./settings/KLN90BUserSettingsSaverManager";
 import {PageProps} from "./pages/Page";
 import {PageManager} from "./pages/PageManager";
+import {WelcomePage, WelcomePageProps} from "./pages/WelcomePage";
+import {NullPage} from "./pages/NullPage";
 import {TickController} from "@klncore/TickController";
 import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
 import {Sensors} from "./Sensors";
@@ -300,14 +302,23 @@ export class KLN90BCore {
         }
 
         const brightnessManager = new BrightnessManager(this.bus, this.planeSettings);
-        this.powerSupply = new PowerSupply({
+        //The props of the Turn-On page: reduced until propsReady brings the full ones
+        let welcomePageProps: WelcomePageProps | PageProps = {
             bus: this.bus,
             userSettings: this.userSettings,
             planeSettings: this.planeSettings,
             pageManager: this.pageManager,
             forceReadyToUse: forceReadyToUse,
             pendingCalls: this.pendingCalls,
-        }, () => failures.isActive('battery'));
+        };
+        this.powerSupply = new PowerSupply({
+            bus: this.bus,
+            userSettings: this.userSettings,
+            batteryFailed: () => failures.isActive('battery'),
+            onPowerOn: () => this.pageManager.setCurrentPage(WelcomePage, welcomePageProps),
+            onPowerOff: () => this.pageManager.setCurrentPage(NullPage, {}),
+        });
+        this.bus.getSubscriber<PropsReadyEvent>().on("propsReady").handle(props => welcomePageProps = props);
 
 
         //From now on, the welcome page may be shown. This gives us time to initialize everything here.
