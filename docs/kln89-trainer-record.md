@@ -1502,3 +1502,48 @@ the VM was not started, stopped or reset by the agent; raw readings in
   load), the AVsoftech trainer (report-552 Case A already showed it dropping the Direct To).
 - Left behind: the 89 running on NAV 1, Leg mode, GS 0, FPL 0 BAE OSH FAH C29 with OSH - FAH active, the Direct To
   cancelled; no user waypoints created; AVsoftech not started; the VM at 1920x1200.
+
+**2026-12-04** (the dot matrix display, its glyphs and the page bar, for the KLN 89B's font; the KLN 89 trainer only,
+read dot by dot from lossless screenshots, because the trainer draws every dot of the display as a block of about 3 by
+3.5 pixels; about 110 minutes; the VM was not started, stopped or reset by the agent, the trainer was relaunched once;
+all readings in [kln89-trainer-data/2026-12-04/report-display-font.md](kln89-trainer-data/2026-12-04/report-display-font.md))
+- The display is one matrix of 161 by 40 dots: 23 cells by 4 text rows, a cell 7 dot columns by 9 dot rows, a normal
+  glyph on columns 1 to 5 and rows 1 to 7 of its cell. The text rows are dot rows 0 to 35; row 36 stays dark. The
+  same grid was measured in a photo of a real unit the same day (high).
+- The page bar is 7 dots wide on dot rows 37 and 38 and starts at dot column 1 + 15 n for the page types in the order
+  of the bezel (APT 1 ... SET 136, OTH 151), the same for every page of a type and with the cursor on. The photo has
+  the bar of SET at dot column 136 too (high). No bar: the start-up pages, the Direct-To page, ALT 1 and ALT 2, the
+  NRST menu, the nearest FSS and Center pages, the NAV 4 map, and the MSG page without a message. A MSG page with a
+  message kept the bar of the page below it (2 cases; it may be the trainer not erasing the bar rows).
+- Glyphs: every letter but `j`, every digit and the punctuation of the pages were seen. They are the glyphs of the
+  figure fonts in the Pilot's Guide except `A`, `L`, `W`, `w`, `2`, `5`, `6`, `7`, `9`, the brackets, the large `3`
+  and `4` and the arrow before the active waypoint; `A` and `L` are in the photo and agree with the trainer. The zero
+  has a slash. The large distance digits are 6 by 8 dots from the top left of the cell; the distance is `30.3nm` with
+  a normal point and normal `nm`, and has a blank first cell below 10 NM.
+- The ENT prompt is two cells wide, on dot rows 2 to 6 of the third text row. The message prompt is a large `M` in
+  reverse video over the same two cells. Both, and the arrow of the waypoint alert, flash on one clock.
+- The Direct-To symbol is a `D` with a bar through it and, as its right cell, the arrow that also stands before the
+  active waypoint.
+- The cursor is the bottom dot row of the cell, lit over all seven columns of every cell of the field. It flashes with
+  a period of about 1.1 s, about 0.85 s on and 0.25 s off: on a page only the characters go dark and the underline
+  stays, on the full-screen start-up pages the underline goes dark too. `*CRSR*` replaces the page id.
+- Reverse video (the whole cell lit, the glyph dark) marks a pending entry and the character under the cursor of an
+  ident entry; the other cells of that field are underlined. A scratchpad message (`No Nrst`) is a reverse block over
+  the six cells of the third and fourth text row of the status column.
+- The course deviation indicator of NAV 1 is drawn on the dot grid, not in cells: five scale dots on each side, each
+  a plus of 3 by 3 dots, 7 dot columns apart, the center of the scale between two dot columns; the triangle 2 to 10
+  dots wide on five dot rows, upside down for FROM; the bar 2 dots wide and 9 dot rows high, offset by
+  round(35 x deviation / scale) dots and pegged at 38. The triangle hides the bar and keeps one dark dot beside its
+  slope. The self test page draws the same indicator 7 dot columns further right.
+- The NAV 4 map uses all 40 dot rows, has no page bar and no page id, and its own text is on text rows that lie 4 dot
+  rows lower. A plan waypoint is a filled square of 3 by 3 dots, the aircraft with north up a diamond of 5 by 5, an
+  airport a plus of 3 by 3, a VOR a hollow square of 3 by 3; the labels are a small font 5 dots high. The up arrow of
+  the menu's north-up item is the up arrow of the guide's font.
+- The power-on page reads `KLN 89B   GPS    ORS 02`, a flashing `Self-Test in Progress` and a copyright line of 1996,
+  after an animation of two curtains; it was still up 10.5 s after the launch.
+- Not seen: lowercase `j`, the arrows of the nearest SUA page (the demo data base has no special use airspace), the
+  separator of a true-heading runway, the middle piece of the leg bracket, the `FLAG` of the deviation indicator, a
+  distance of three digits, the bar deflected to the left in a still frame.
+- Left behind: the 89 running maximized on NAV 1, Leg mode, cursor off, knob pushed; FPL 0 unchanged (BAE OSH FAH
+  C29, FAH - C29 active); the position moved to N 42 56.92 W 89 55.09 at GS 0, heading 249; SET 4, SET 7, SET 9, the
+  CDI scale and the map menu changed and restored; no user waypoint, plan or remark touched.

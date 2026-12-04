@@ -6,6 +6,7 @@
   "description": "Bendix/King KLN 89B (ORS 02) for Microsoft Flight Simulator 2024",
   "scripts": {
     "build": "rollup -c",
+    "font:sheet": "node tools/font/writeSheet.mts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

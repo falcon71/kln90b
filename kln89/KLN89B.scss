@@ -1,0 +1,141 @@
+@use "sass:math";
+
+// The KLN 89B's dot matrix gas plasma display. docs/font.md explains the grid and the fonts.
+
+// The size of a dot on the panel. The font files are made for this size (tools/font/font.mts) and the screen places
+// the page bar by it (src/Screen.ts); a test holds the three together. The real dot pitch is about 8:7.
+$dot-width: 5px;
+$dot-height: 6px;
+
+// TEMPORARY: the panel of an aircraft built for the KLN 90B, which the unit borrows (kln89/CLAUDE.md)
+$panel-width: 860px;
+$panel-height: 388px;
+
+// A cell is 7 dot columns by 9 dot rows, and the display is 23 cells by 4 text rows. The page bar is below the text
+// rows on dot rows 37 and 38, which makes 40 dot rows
+$cell-columns: 7;
+$cell-rows: 9;
+$columns: 23;
+$screen-dot-columns: $columns * $cell-columns;
+$screen-dot-rows: 40;
+$page-bar-dot-row: 36;
+
+$screen-width: $screen-dot-columns * $dot-width;
+$screen-height: $screen-dot-rows * $dot-height;
+$row-height: $cell-rows * $dot-height;
+
+// The colors of the reference photo of a real unit: a yellow core, an orange rim and a red glow around every dot
+$lit: #ffe45e;
+$glow-rim: #ff4a00;
+$glow-near: #ff2200;
+$glow-far: rgba(255, 30, 0, 0.6);
+// The unlit display is not black: its dot columns show faintly
+$unlit: #220906;
+$unlit-column: rgba(170, 50, 20, 0.1);
+$haze: rgba(255, 50, 10, 0.16);
+
+// The first shadow is the rim of a dot, the other two the glow that fills the gaps between the dots and spreads over
+// the dark around a glyph. There is no blur, unlike on the KLN 90B: in Coherent GT even a blur of a third of a pixel
+// runs the neighboring dots of a row together (the maintainer's comparison in the sim, 2026-12-04)
+$glow: drop-shadow(0 0 1px $glow-rim) drop-shadow(0 0 3px $glow-near) drop-shadow(0 0 12px $glow-far);
+
+// A lit dot is an ellipse of its own in these fonts. The three fonts of the cells have the same characters
+@font-face {
+  font-family: "KLN89B";
+  src: url("./Assets/kln89b.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+
+// Reverse video: every dot of the cell is lit except the glyph's
+@font-face {
+  font-family: "KLN89BReverse";
+  src: url("./Assets/kln89b-reverse.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+
+// The cursor: the glyph and the bottom dot row of its cell
+@font-face {
+  font-family: "KLN89BUnderline";
+  src: url("./Assets/kln89b-underline.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+
+// The small labels and the symbols of the NAV 4 map
+@font-face {
+  font-family: "KLN89BMap";
+  src: url("./Assets/kln89b-map.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+
+// The unit's own root element. No rule names the custom element, whose name is borrowed (src/BorrowedIdentity.ts)
+.kln89b {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: $panel-width;
+  height: $panel-height;
+  background-color: black;
+  overflow: hidden;
+}
+
+// The display, in the middle of the panel and on whole pixels. It is not stretched to the panel: a dot keeps its shape
+.screen {
+  position: absolute;
+  left: math.floor(($panel-width - $screen-width) * 0.5);
+  top: math.floor(($panel-height - $screen-height) * 0.5);
+  width: $screen-width;
+  height: $screen-height;
+  overflow: hidden;
+  background-color: $unlit;
+  background-image: radial-gradient(ellipse at center, $haze, transparent 85%),
+    linear-gradient(90deg, $unlit-column 0, $unlit-column ($dot-width * 0.6), transparent ($dot-width * 0.6));
+  background-size: 100% 100%, $dot-width $dot-height;
+}
+
+// Everything that is lit is inside this layer
+.glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  filter: $glow;
+}
+
+// A text row of 23 cells. The font size is the height of a cell, so one em is nine dot rows
+.row, .page-bar {
+  margin: 0;
+  padding: 0;
+  height: $row-height;
+  font-family: KLN89B, monospace;
+  font-size: $row-height;
+  line-height: $row-height;
+  white-space: pre;
+  color: $lit;
+}
+
+// The bar over the name of the page type on the bezel. The screen sets its dot column as the left edge
+.page-bar {
+  position: absolute;
+  top: $page-bar-dot-row * $dot-height;
+}
+
+.inverted {
+  font-family: KLN89BReverse, monospace;
+}
+
+.underlined {
+  font-family: KLN89BUnderline, monospace;
+}
+
+.map {
+  font-family: KLN89BMap, monospace;
+}
+
+.blink {
+  color: transparent;
+}

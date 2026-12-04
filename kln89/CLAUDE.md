@@ -5,8 +5,8 @@ Read the root [CLAUDE.md](../CLAUDE.md) first: the monorepo rules, the commands 
 ## What this is
 
 A simulation of the Bendix/King **KLN 89B with ORS 02** for Microsoft Flight Simulator 2024. It is at its very
-beginning: a hello world that shows a few lines of plain text and prints the H events it receives to the console. It
-exists to prove the project structure.
+beginning: a hello world that shows one static screen in the unit's dot matrix font and prints the H events it
+receives to the console. It exists to prove the project structure and the look of the display.
 
 ## The target
 
@@ -26,7 +26,28 @@ exists to prove the project structure.
   and change it.
 - The KLN 89 has no test harness of its own yet. The KLN 90B's harness (`kln90b/test/harness/`) moves to
   `klncore/testing/` piece by piece as the KLN 89 needs it; the sim fakes are already there.
-- The screen is not researched yet (grid, font, aspect ratio). The hello world is plain text without a stylesheet.
+
+## The display and its font
+
+Read **[docs/font.md](docs/font.md)** before you touch the screen, a glyph or the stylesheet. In brief:
+
+- The display is a dot matrix: 23 cells by 4 text rows, a cell is 7 dot columns by 9 dot rows, and the page bar lies
+  below the text rows. The screen is DOM text in `<pre>` rows (`src/Screen.ts`); **a lit dot is an ellipse of its own
+  in the font**, and `KLN89B.scss` makes the dots glow.
+- **`font/matrix.glyphs` and `font/map.glyphs` are the only source of the glyphs.** The build writes the font files
+  from them (`tools/font/`); no font file is committed.
+- **A glyph's picture changes only on evidence, and the evidence is written in its header:** a photo of a real unit
+  beats the KLN 89 trainer, which beats the figures of the Pilot's Guide. The guide's figures are not exact.
+- After a change of a glyph, run `npm run font:sheet`: it draws `docs/font-glyphs.svg` again, and a test fails until
+  it is run.
+- One character is one cell. A glyph of two cells has two characters, and special glyphs have named code points
+  (docs/font.md lists them).
+- The size of a dot in pixels is in three places, `KLN89B.scss`, `src/Screen.ts` and `tools/font/font.mts`, and a
+  test holds them together. Keep the dots on whole pixels: a dot that falls between pixels blurs.
+- **The look can only be judged in the sim.** Coherent GT draws the dots of the font and the glow (the maintainer's
+  check of 2026-12-04), but softer than Chromium: a blur in the filter ran the dots together there, so the glow has
+  none. After a change of the stylesheet or the dot outline, ask the maintainer for a screenshot of the popped-out
+  panel.
 
 ## Temporary: borrowed from the KLN 90B
 
@@ -43,14 +64,17 @@ for the KLN 90B, the unit borrows what such an aircraft refers to:
   Many aircraft do not load the unit's template file but bring a bridge page of their own (the KLN 90B wiki, "Hot
   Swapping and Package Detection"). It holds the template itself, loads only `KLN90B.js` and expects that script to
   register `kln-90b`.
-- **Two files for that bridge page:** `Assets/gps_ephemeris.json`, an empty object, because the bridge page takes this
-  file as the sign that the package is installed and shows "package not found" without it; and an empty
-  `KLN90B.css`, which the bridge page links.
-- The screen is stretched, because the aircraft's panel has the KLN 90B's aspect ratio.
+- **For that bridge page:** `Assets/gps_ephemeris.json`, an empty object, because the bridge page takes this file as
+  the sign that the package is installed and shows "package not found" without it; and the unit's stylesheet is built
+  as `KLN90B.css`, the name the bridge page links (`tools/packageFiles.mts` has the borrowed folder and file names of
+  the build).
+- **The panel.** The aircraft's panel has the size of the KLN 90B's screen, 860 by 388 pixels. The KLN 89B's display
+  has another shape, so it sits in the middle of the panel at 5 by 6 pixels per dot and is not stretched: a
+  stretched dot is an oval. The panel size and the dot size are variables of `KLN89B.scss`.
 
-Once there is a KLN 89 aircraft, the event strings in `HEvents.ts`, the names in `BorrowedIdentity.ts`, the folder
-and file names in `resources/` and the output path in `rollup.config.mjs` change, the two bridge files go, and
-nothing else should have to. So:
+Once there is a KLN 89 aircraft, the event strings in `HEvents.ts`, the names in `BorrowedIdentity.ts` and
+`tools/packageFiles.mts`, the folder and file names in `resources/`, and the panel size and the dot size change, the
+ephemeris file goes, and nothing else should have to. So:
 
 - **Code uses the constants of `HEvents.ts`, never an event string.**
 - **Code uses the constants of `BorrowedIdentity.ts`, never the names.**

@@ -1,8 +1,13 @@
 {
   "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    /* The build tools import each other with the .mts extension, which Node needs to load them */
+    "rewriteRelativeImportExtensions": true
+  },
   "include": [
     "src/**/*",
     "test/**/*",
+    "tools/**/*",
     "../node_modules/@microsoft/msfs-types/js/**/*.d.ts",
     "../node_modules/@microsoft/msfs-types/pages/**/*.d.ts",
     "../node_modules/@microsoft/msfs-types/coherent/**/*.d.ts"
