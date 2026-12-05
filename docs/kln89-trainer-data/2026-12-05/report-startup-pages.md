@@ -14,8 +14,8 @@ test page (T8); data base page is a full screen (T10); the cursor flash 0.85 s o
 geometry, "the self test page draws the same indicator 7 dot columns further right" (2026-12-04).
 
 Notes of the maintainer on videos of real units (outside the repository) are cited by the video and its timestamp:
-the Self Test video (a take-home unit, 6:52), the SET Chapter video (a take-home unit, 15:24) and the "KLN-89B Approach
-programming" video (an installed 89B on the ground at KVGT).
+the Self Test video (a take-home unit, 6:52 long), the SET Chapter video (a take-home unit, 15:24 long) and the
+"KLN-89B Approach programming" video (an installed 89B on the ground at KVGT).
 
 Legend of certainty: **measured** = read from the trainer in this session; **inferred** = my conclusion from it.
 

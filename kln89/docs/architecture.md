@@ -3,8 +3,8 @@
 Companion to the KLN 89B's [CLAUDE.md](../CLAUDE.md). It covers the wiring that takes several files to see. All paths
 are relative to the project folder `kln89/`, and the code lives under `src/`. What the unit shares with the KLN 90B is
 in the project `klncore/`, imported as `@klncore/…` (see the root [CLAUDE.md](../../CLAUDE.md) and
-[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 1
-(2026-12-04); check the code when this document and the code disagree, and update this document.
+[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 2
+(2026-12-05); check the code when this document and the code disagree, and update this document.
 
 The KLN 89B's code follows the structure of the KLN 90B's
 ([kln90b/docs/architecture.md](../../kln90b/docs/architecture.md)): the same kinds of classes with matching names and
@@ -12,9 +12,10 @@ the same wiring. This document says where the KLN 89B differs and
 what exists of it so far. Comments such as `3-12` in the code are page numbers in the *KLN 89/89B Pilot's Guide*
 (006-08786-0000).
 
-- Part 1, **Core**: boot, ticks, input, settings and storage, aircraft configuration, volatile memory, failure hooks.
+- Part 1, **Core**: boot, ticks, input, settings and storage, aircraft configuration, volatile memory, failure hooks,
+  the aircraft inputs, the clock and the zones, the units, the navdata.
 - Part 2, **UI**: the page model, page selection, the cursor and the fields, the status column, the screen, the error
-  pages.
+  pages, the start-up, the editors and the selects, the built pages of the page tree.
 - Part 3, **Tests**: the harness and its stages.
 - **Working assumptions**: what neither the guide nor the trainer settles.
 
@@ -30,8 +31,9 @@ registers the custom element `ELEMENT_NAME` with the template id `TEMPLATE_ID` (
 
 `KLN89BCore` (`src/KLN89BCore.ts`) is the instrument without the sim's lifecycle: the bus, the services, the pages and
 the ticks. The adapter and the tests create it. Its constructor takes a `KLN89BPlatform` (`src/KLN89BPlatform.ts`):
-what the core needs from outside the sim's global APIs (`SimVar`, `Coherent` and `DataStore` stay global). The
-platform has no member yet; the first comes with the navdata in session 2. The sim passes `SIM_PLATFORM`.
+what the core needs from outside the sim's global APIs (`SimVar`, `Coherent` and `DataStore` stay global). Its one
+member so far is `facilityClient(bus)`, the navdata source behind the facility loader (Core 11): the sim passes
+`SIM_PLATFORM`, whose client is the SDK's `FacilityLoader`, and the tests pass the core's `MemoryFacilityClient`.
 
 **The constructor** (before the aircraft configuration is available):
 
@@ -48,12 +50,18 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
 1. Parses the aircraft configuration with `KLN89BPlaneSettingsParser` (Core 5).
 2. `pageManager.Init(bus)` builds the `PageContainer` and shows the `NullPage`. The problem lines of the parser are
    published as `panelXmlErrors` only now, because the page that shows them did not exist before.
-3. Creates the `VolatileMemory` and the **`PageProps`** (`src/pages/Page.tsx`): the one services bag every page and
-   control receives, as on the KLN 90B. It holds the bus, the user settings, the plane settings, the page manager,
-   the hardware and the memory. Every session adds to it.
+3. Creates the `VolatileMemory`, the unit's `Interconnect` and the two input classes of the core, `Airdata` and
+   `IndicatorInputs` (Core 8), the `BatteryClock` (Core 9), and the navdata access (Core 11): the repository of user
+   waypoints, the facility loader over the platform's client, and the watcher of hung calls. Then it builds the
+   **`PageProps`** (`src/pages/Page.tsx`): the one services bag every page and control receives, as on the KLN 90B.
+   It holds the bus, the user settings, the plane settings, the page manager, the hardware and the memory, and the
+   services `unitFormat` (Core 10), `clock` and `timezones` (Core 9), `airdata` and `indicator` (Core 8),
+   `database`, `facilityLoader` and `referenceAirport` (Core 11). Every session adds to it.
 4. Creates the `PowerSupply` of the core (below).
-5. Creates the `TickController` of the core with the page manager as its only display tickable and no calculations.
-6. Starts the `HEventPublisher` and publishes **`propsReady`** (`PropsReadyEvent`) with the props.
+5. Creates the `TickController` of the core with the page manager as its only display tickable and `InputsTick` as
+   its only calculation (Core 2).
+6. Starts the `HEventPublisher`. With the engine running it powers the unit on at once (below).
+7. Publishes **`propsReady`** (`PropsReadyEvent`) with the props.
 
 **Power.** `PowerSupply` (`klncore/src/PowerSupply.ts`) is the KLN 90B's power model, shared: the knob, the aircraft
 power with its ride-through, the power cycle count, the memory loss and the power event. `KLN89BCore` passes it:
@@ -63,34 +71,53 @@ power with its ride-through, the power cycle count, the memory loss and the powe
 - the three power events of `src/HEvents.ts` and the knob LVar `LVAR_POWER` (`src/LVars.ts`);
 - the failure hook `batteryFailed: () => false` (Core 7);
 - the two callbacks, which run before the power event and get its data:
-    - **`onPowerOn`:** first `memory.reset(evt)`, then `pageManager.startMainPage(props)`. The memory is reset here
-      and not on the power event, because the callback runs first and the first page must not be built on what the
-      last power-on left.
+    - **`onPowerOn`:** first `memory.reset(evt)`, then `pageManager.startPowerOn(props)`, the start-up (UI 7), or
+      `pageManager.startMainPage(props)` for the power-on of a start with the engine running. The memory is reset
+      here and not on the power event, because the callback runs first and the first page must not be built on what
+      the last power-on left.
     - **`onPowerOff`:** `pageManager.setCurrentPage(NullPage, {})`.
     - Both publish their exceptions as `error` themselves (UI 6).
 
 The power event then starts or stops the ticks. The unit follows only its knob: nothing calls
 `setElectricityAvailable` yet, so the aircraft's power is assumed present. Reading it from `Input.ElectricitySimVar`,
-as the KLN 90B's `SimVarSync` does, is session 9's (the roadmap). There is no start with the engine running and no
-start-up page yet (sessions 2 and 3): a power-on goes straight to the main page.
+as the KLN 90B's `SimVarSync` does, is session 9's (the roadmap).
+
+**The start with the engine running** (spec of session 2, section 4), as the KLN 90B's `KLN90BCore` does: when
+`ENG COMBUSTION:1` is true at the init, after the `TickController` exists, `KLN89BCore` calls the power supply's
+`forceReadyToUse()`, which switches the knob on and reaches the same `onPowerOn` callback as the knob. The power
+event carries no mark of it, so the core sets a flag of its own around the call (`forcingReadyToUse`), and the
+callback then starts the main page with the frame at once, without the Power-On page and without any start-up page.
+The SimVar is read once; a later power-on by the knob runs the whole start-up.
 
 `PageManager` (`src/pages/PageManager.ts`) owns the `PageContainer` and decides which full page it shows: `NullPage`
-while the unit is off, `MainPage` while it runs. `startMainPage` builds `MainPage` with NAV 1, the first slot of the
-NAV type in the page tree, until session 8 has the active waypoint.
+while the unit is off, `PowerOnPage` during the start-up, `MainPage` while it runs.
+
+- `startPowerOn(props)` shows the `PowerOnPage` (UI 7), and gives it the callback that, when its time has run out,
+  calls `startMainPage` with the Self Test page as the first overlay.
+- `startMainPage(props, firstOverlay?)` builds `MainPage` with NAV 1, the first slot of the NAV type in the page tree,
+  until session 8 has the active waypoint. `firstOverlay` builds the full-screen page that shows over the frame from
+  the first render; without it the frame shows at once.
 
 ## Core 2. Ticks (`@klncore/TickController`)
 
-The core's `TickController` runs the display loop at 250 ms (`TICK_TIME_DISPLAY`); the calculation and signal loops
-have no tickables yet. The loops run only while the unit is powered. The display tick passes `blink`, true on every
+The core's `TickController` runs the display loop at 250 ms (`TICK_TIME_DISPLAY`) and the calculation loop at 1 s;
+the signal loop has no tickable yet. The one calculation is `InputsTick` (`src/InputsTick.ts`), which reads the
+indicator, then the heading, then the air data (Core 8): the order of the KLN 90B's `SensorsIn`, without the receiver
+and the fuel computer. The loops run only while the unit is powered. The display tick passes `blink`, true on every
 fourth tick: the dark phase of every flash (UI 5). Each tickable is wrapped in a try/catch that publishes the error.
 
-**The DOM changes only in a display tick.** An input handler changes state, and the next tick draws it. The two
-exceptions, both as on the KLN 90B:
+**The DOM changes only in a display tick.** An input handler changes state, and the next tick draws it. The three
+exceptions, the first two as on the KLN 90B:
 
-- `PageContainer.setCurrentPage` swaps the full page (`NullPage`, `MainPage`) at once at a power-on and a power-off,
-  because the power-off stops the ticks and no later tick could draw the dark screen.
+- `PageContainer.setCurrentPage` swaps the full page (`NullPage`, `PowerOnPage`, `MainPage`) at once at a power-on,
+  at the end of the start-up and at a power-off, because the power-off stops the ticks and no later tick could draw
+  the dark screen.
 - The two error pages show at once (UI 6), because they are not the unit's screen and an error may have stopped the
   ticks.
+- The start-up (spec of session 2, section 4). The `PowerOnPage` draws its states from a timer of its own, because
+  its steps of 410 ms do not fit the display tick of 250 ms (UI 7). And `MainPage` renders its first overlay, the
+  Self Test page, at once with the frame hidden: the start-up ends at 24340 ms, off the display tick's grid, and a
+  pushed overlay would show only from the next tick, after a frame of NAV 1.
 
 Every control guards its DOM access with `TickController.checkRef`, because a reference is null while its element is
 not rendered.
@@ -122,15 +149,26 @@ them yet.
 
 - `settings/KLN89BUserSettings.ts`: `KLN89BUserSettings`, a `DefaultUserSettingManager` of
   `KLN89BUserSettingsTypes`, which is the core's `CoreUserSettingsTypes` (`klncore/src/settings/CoreUserSettings.ts`)
-  so far. Its only setting is `powercycles`. A session that gives the unit a setting adds its key to the type and its
-  definition to the class.
+  and the unit's own settings. A session that gives the unit a setting adds its key to the type and its definition
+  to the class. The settings so far, with their defaults:
+
+  | Setting | Default | What it is |
+  |---|---|---|
+  | `powercycles` (core) | 0 | The count of power-ons (`PowerSupply`) |
+  | `barosetting` (core) | 29.92 | The barometer setting in inHg that `Airdata` keeps without an air data computer (Core 8) |
+  | `clockOffset` | 0 | The unit's time minus the sim's time in ms (`BatteryClock`, Core 9) |
+  | `timezone` | 0 (UTC) | The zone, an index into the zone list (Core 9) |
+  | `localTimeOffset` | 0 | The offset of LCL in minutes, kept while another zone is selected (Core 9) |
+  | `lastLatitude`, `lastLongitude` | 0, 0 | The last position in degrees, north and east positive (UI 7), the names the KLN 90B's receiver uses |
+  | `baroUnit`, `altitudeUnit`, `distanceUnit` | `inHg`, `ft`, `nm` | The units of SET 8 (Core 10) |
 - `settings/KLN89BUserSettingsSaverManager.ts`: `KLN89BSettingSaveManager`, the SDK's `UserSettingSaveManager` over
   all settings.
 - **The save key** is `saveKey(atcModel)`: `KLN89B.<ATC MODEL>.profile_1`, per aircraft model like the KLN 90B's, with
   the prefix that keeps the two units apart. The KLN 90B's keys start with the ATC model itself, so the KLN 89B never
   reads or writes one of them. `test/render/Storage.test.ts` boots the unit over KLN 90B data, powers it on and off,
   and holds that every key the unit wrote starts with `KLN89B.`, that the KLN 90B's values are unchanged, and that
-  the count started from the unit's own default.
+  the count started from the unit's own default. It also holds that the settings of this session are written under
+  `KLN89B.` keys after a power cycle and that the storage of session 1, which has none of them, gives the defaults.
 - **How a core class gets the settings.** A core class takes the SDK's `UserSettingManager` of the core's settings
   type. The unit passes its manager through a variable typed as `UserSettingManager<KLN89BUserSettingsTypes>`: the
   interface widens to the core's type, the class `KLN89BUserSettings` does not, and a direct assignment fails on
@@ -146,8 +184,20 @@ value, which then gets its default.
 - **The instrument name is the unit's own, `KLN89B`, and not borrowed:** `panel.xml` is a text file the maintainer
   edits for the aircraft that carries the unit. An aircraft's `panel.xml` without such an instrument gives every key
   its default, as on the KLN 90B.
-- **There is no key yet.** `KLN89BPlaneSettings` is an empty interface; every key comes with its function, the first
-  in session 2, and with it the tests of which instrument is read.
+- **The keys** come with their function, named as the KLN 90B's where the meaning is the same:
+
+  | Key | Values | Default | Meaning |
+  |---|---|---|---|
+  | `Approval` | `VFR`, `EnRoute`, `Approach` | `Approach` | What the unit is approved for (1-2): `approval` of the enum `Approval`. The real unit's factory setting is VFR; the default gives an aircraft without the key the full unit |
+  | `Input.AltimeterInterfaced` | boolean | true | Whether an encoding altimeter is connected |
+  | `Input.ObsSource` | 0, 1, 2 | 1 | Which indicator's selected course the unit reads; 0 is none |
+
+  `KLN89BPlaneSettings` extends the core's `InputSettings` (Core 8). Its air data computer and its heading input are
+  constants until they get keys with their first use (session 16): no air data computer (baro source 0), no heading
+  input, and the heading SimVar `PLANE HEADING DEGREES GYRO`, the KLN 90B's default. The approval is honored by the
+  Initialization page, which shows the VFR page only with `VFR`, and by the Data Base page (UI 7).
+- `test/unit/settings/KLN89BPlaneSettings.test.ts` holds each key, and that the keys of an instrument named `KLN90B`
+  are not read and those of `KLN89B` are.
 - The problem lines go to the `PanelXmlErrorPage` (UI 6) as the `panelXmlErrors` event of
   `controls/PanelXmlErrorPage.tsx`.
 
@@ -173,8 +223,92 @@ yet; the KLN 90B's `VolatileMemory` stays as it is until then):
 ## Core 7. Failure hooks
 
 The failure system of the KLN 90B comes to the KLN 89B after the first release. A class in the core takes what can
-fail as a function or an object the unit passes in; `PowerSupply` takes `batteryFailed`. The KLN 89B passes a source
-in which nothing fails: `() => false` for the battery. No session removes a hook.
+fail as a function or an object the unit passes in; `PowerSupply` takes `batteryFailed`, and the core's `SimVarInput`
+takes a function that says whether its part has failed. The KLN 89B passes a source in which nothing fails:
+`() => false` for the battery, and no failure function for its input ports, whose default never fails (Core 8). No
+session removes a hook.
+
+## Core 8. The aircraft inputs
+
+The inputs come from the core (`klncore/src/inputs/`), moved from the KLN 90B's `Sensors.ts` and `Interconnect.ts`:
+
+- **`Airdata`**: the pressure altitude, the barometer setting (`barometer`, in inHg) and, with an air data computer,
+  the true airspeed, Mach and the temperatures. `getIndicatedAlt()` is the indicated altitude from the pressure
+  altitude and the barometer, or null while the altitude is missing. With `Input.AltimeterInterfaced` and no air data
+  computer it reads the gray code altitude in steps of 100 ft. The barometer is the user setting `barosetting`, which
+  it writes back each tick; without an air data computer nothing else sets it, so it stays 29.92 inHg until the pilot
+  can enter one on ALT 1 (session 14).
+- **`IndicatorInputs`**: whether the GPS is displayed on the indicator (`gpsIsNavSource`), the selected course
+  (`obsMag`, read by `Input.ObsSource` and only while the GPS is displayed, null otherwise) and the heading
+  (`headingGyro`, null without a heading input).
+- Both read the plane settings through the core's `InputSettings` type, which `KLN89BPlaneSettings` extends, and the
+  SimVars through the ports of the core's `AircraftInputPorts` (`InputPort.ts`).
+
+**The ports.** `src/Interconnect.ts` is the KLN 89's own `Interconnect`, the wiring of its connector, which implements
+`AircraftInputPorts`. It has the gray code, the serial input (RS-232) and the OBS resolver as `SimVarInput`s, and the
+displayed GPS. The KLN 89 has no ARINC 429 input (Installation Manual, figure 2-1), so the air data and the heading
+are the serial input's getters, and the selected course is the OBS resolver. No port ever fails (Core 7).
+
+`InputsTick` ticks both classes once a second (Core 2); the pages read their values through `props.airdata` and
+`props.indicator` and draw them in a display tick.
+
+## Core 9. The clock and the zones
+
+**The clock** (the maintainer's decision, 2026-12-05). Pages read and set the time through one interface in the
+services bag, `Clock` (`data/Clock.ts`): `now()`, the present time in UTC as the core's `TimeStamp`, and `set(utc)`.
+Until session 3 it is `BatteryClock` (`data/BatteryClock.ts`): the sim's time (`E:ABSOLUTE TIME`) plus the offset in
+the user setting `clockOffset`. It runs on while the unit is off, because the sim's time does, as the real unit's
+battery clock (3-3); setting the time changes the offset. Session 3 puts the receiver behind `Clock` and deletes
+`BatteryClock`.
+
+**The zones** (`data/Timezones.ts`). `ZONES` is the KLN 89's own list in the knob's order, from `UTC` through the
+standard and daylight zones from Greenland to Samoa to `LCL`, each with its offset and the name line of SET 2 (16 cells;
+the trainer). `Timezones` is the service over the user settings `timezone` (an index into the list) and
+`localTimeOffset` (LCL's offset in minutes, clamped to -12:00 to +12:00 and kept while another zone is selected):
+
+- `current()` the zone with its code, name line and offset; `index()`/`setIndex()`; `localOffsetMinutes()`/
+  `setLocalOffsetMinutes()`; `lclNameLine()`, `Local=UTC+hh:mm `.
+- `toZone(utc)` and `fromZone(local)` convert between UTC and the zone, through the core's `Timezone` and
+  `TimeStamp`.
+- `withZoneDate(utc, year, month, day)` and `withZoneTime(utc, hours, minutes)` give the UTC time after the pilot
+  entered a date or a time in the zone: a date keeps the zone's time of day, a time keeps the zone's date and starts
+  at the full minute (3-5; the trainer).
+- A stored value outside the list reads as UTC, a stored offset out of range is clamped on read; neither is written
+  back. `formatOffset(minutes)` gives `+05:30`.
+
+## Core 10. The units
+
+`UnitFormat` (`data/UnitFormat.ts`, `props.unitFormat`) formats a value in the units of SET 8 (3-58): `distance(nm)`
+and `distanceUnit()` (`nm`, `km`), `speedUnit()` (`kt`, or the glyph `k/h` of two cells, which follows the distance
+unit), `altitude(ft)` and `altitudeUnit()` (`ft`, `m`), and `baro(inHg)`, six cells (`29.92"`, `1013mB`, `1013hP`).
+The numeric functions convert and leave the rounding to the display. A stored unit outside the lists reads as the
+default and is not written back. Every display and editor of a value with a unit takes the unit from here: the
+distance and the row of the barometer and the altitude on the Self Test page, the reference distance of the
+Initialization page, and the invalid distance of the status column (UI 4).
+
+## Core 11. The navdata
+
+The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/src/services/PendingCalls.ts`):
+
+- **The repository of user waypoints:** `KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS)`, a singleton
+  of the core. The KLN 89 passes its own limit, 500 (`settings/KLN89BUserWaypoints.ts`, 2-3, 2-8); a later call with
+  another limit throws. It syncs over the bus topic `KLNfacilityrepo_sync`, which two units in one aircraft would
+  share (the roadmap, session 22).
+- **The facility loader:** `KLNFacilityLoader` over the platform's client, which `trackFacilityClient` wraps, so that
+  `PendingCalls` lists every call until it settles.
+- **The hang watcher.** The boot does not wait for the facility database to initialize: the facility calls wait for
+  it themselves, and a page that needs one stays blank. `KLN89BCore.watchPendingCalls` looks at the pending calls
+  once a second on an interval of its own, because the calculation tick runs only while the unit is powered and the
+  initialization can hang with the unit off. A call pending for longer than `HANG_TIME_MS` (60 s) is logged once. The
+  KLN 89 shows no text for it, because no source has one (spec of session 2, section 11).
+- **The data base:** the core's `Database`, which takes a function that gives the time; the KLN 89 passes its clock.
+  `expiration` is the moment the next cycle takes effect, and `isAiracCurrent()` compares it with the clock. The
+  Data Base page formats the date itself (UI 7).
+- **The reference airport** (`data/navdata/ReferenceAirport.ts`, `props.referenceAirport`): `find(lat, lon)` is the
+  nearest airport of any kind within `REACH_NM` (200 NM, the KLN 90B's nearest reach, an assumption), with the
+  magnetic radial from it, by the SDK's magnetic model at the airport until session 4 brings the unit's magnetic
+  bearings, and the distance in NM. It is null without an airport in reach; the radial is null at the airport itself.
+  One search session per search, and the repository's user waypoints are skipped.
 
 # Part 2: UI
 
@@ -186,7 +320,7 @@ in which nothing fails: `() => false` for the battery. No session removes a hook
 ```
 div.kln89b                   the panel
   div.screen                 the display: everything the screen reader reads
-    div.glow                 the current full page: NullPage, or MainPage
+    div.glow                 the current full page: NullPage, PowerOnPage or MainPage
   PanelXmlErrorPage          plain HTML beside the display
   ErrorPage
 ```
@@ -207,7 +341,8 @@ While the overlay shows, the status column, the divider, the page area and the p
 ## UI 1. Page model
 
 - **`pages/Page.tsx`** has `UiElement` (`children`, `tick(blink)`, `render()`), `UIElementChildren` (named children,
-  `walk`, `getallFlat`, `forList`), `NO_CHILDREN`, `Page` (a full screen: `NullPage` or `MainPage`) and `PageProps`, in
+  `walk`, `getallFlat`, `forList`), `NO_CHILDREN`, `Page` (a full screen: `NullPage`, `PowerOnPage` or `MainPage`)
+  and `PageProps`, in
   the KLN 90B's shape without its left and right pairs: one cursor, one page area.
 - **`pages/FourLinePage.tsx`:** a page of the page area, 16 cells by 4 rows, rendered from the top left cell of the
   page area (`SixLineHalfPage` on the KLN 90B). It names its `pageType` and `pageNumber` (null for a page outside the
@@ -217,13 +352,16 @@ While the overlay shows, the status column, the divider, the page area and the p
   `hasPageBar` (docs/font.md lists the pages without a bar) and `statusRow` (UI 4). `redraw()` is where a page
   changes its DOM, in a tick.
 - **`pages/FullScreenPage.tsx`:** a page over the whole screen, 23 cells by 4 rows (`SixLinePage` on the KLN 90B).
-  No full-screen page exists yet; the tests use test pages.
+  The start-up pages are the full-screen pages so far (UI 7).
 - **`pages/MainPage.tsx`:** the screen of the running unit. It keeps:
     - a **page stack** (`PageStack`) of `FourLinePage`s. Element 0 is the base page, the page of the page tree the
       knobs select. `pushPage` shows a page outside the tree over it until `popPage`.
     - an **overlay stack** (`OverlayStack`) of `FullScreenPage`s, with `pushOverlayPage`, `popOverlayPage` and
       `getOverlayPage`. While a full-screen page shows, the status column, the divider, the page area and the page bar
-      are hidden, not covered.
+      are hidden, not covered. A pushed or popped overlay shows from the next tick.
+    - **the first overlay** (`MainPageProps.firstOverlay`): a full-screen page on the overlay stack from the
+      construction, rendered with the first render and the frame hidden (Core 2, the third exception). The page
+      manager passes the Self Test page at the end of the start-up.
     - **The pop rule.** A pushed page that does not handle a knob with the cursor off is popped, and the knob acts on
       the page beneath (the KLN 89 trainer, as the KLN 90B's MainPage notes). The pulled inner knob goes only to the
       page's scan handler and never pops a page (a working assumption). A knob never pops a full-screen page.
@@ -243,12 +381,13 @@ Each group remembers the page it was left on until the power-off, when `MainPage
 found by `instanceof`, so every slot is a class of its own.
 
 `pages/PageTrees.ts` has the one tree, `PAGE_TREE`, which `buildPageTree(props)` returns; later sessions take out the
-pages the aircraft does not have. Its table `SLOTS` names every page of every type and the roadmap session that
-builds it. **Every slot is a placeholder so far:** `placeholderPage(type, number, session)` in
+pages the aircraft does not have. Its table `SLOTS` has every page of every type: the class of a page that is built,
+or the number of a page and the roadmap session that builds it. The built pages so far are SET 2 (`Set2Page`) and
+SET 8 (`Set8Page`), UI 9. For every other slot `placeholderPage(type, number, session)` in
 `pages/PlaceholderPage.tsx` is the factory that returns a class per slot. A placeholder shows one cyclic field in row 3
 of the page area, `>Not built yet` and `>Session NN`, and keeps its choice in `memory.placeholderChoice`. **A session
-that builds a page replaces the placeholder in `SLOTS`/`PAGE_TREE` with its page class;** the factory and
-`PlaceholderPage.tsx` go with the last placeholder.
+that builds a page puts its page class in its slot of `SLOTS`;** the factory and `PlaceholderPage.tsx` go with the
+last placeholder.
 
 **`MainPage.onInteractionEvent`** while the frame shows:
 
@@ -273,30 +412,38 @@ nothing but the pulled knob's scan handler, and CRSR, CLR and ENT go to it.
   their comments: the cursor starts on the first field every time, the outer knob stops at the first and the last
   field, ENT moves on only when a field handled it, and a field that turns readonly under the cursor loses it. It finds
   the fields in the order the children are declared; `isField` is duck typing (`"isReadonly" in el`). A page without
-  a field has `NO_CURSOR_CONTROLLER`, and CRSR does nothing there.
+  a field has `NO_CURSOR_CONTROLLER`, and CRSR does nothing there. A page that appears with the cursor on calls
+  `setCursorActive(true)`, and `focusIndex(index)` for another field than the first (the Initialization page).
 - **`Field`** (in `CursorController.ts`) is a `UiElement` with the knob, ENT, CLR and `keyboard(key)` handlers, the
   states `isFocused`, `isEntered` and `isReadonly`, and `isEnterAccepted`/`isClearAccepted`. Knob and CLR handlers
   return whether they handled the event; ENT returns an `EnterResult`. `keyboard` returns false everywhere until
   session 4.
-- **The fields so far:**
+- **The controls so far:** the fields are `CyclicField`, `Button`, the editors and the selects; `TextDisplay` is
+  readonly text, not a field.
     - `controls/displays/TextDisplay.tsx`: readonly text. A change of `text` shows in the next tick.
     - `controls/selects/CyclicField.tsx`: texts of one width with the marker `>` in the cell before them (3-17). With
       the cursor on it, CLR steps to the next text and wraps. The marker is outside the underlined element (the
       trainer, NAV 1). The page passes the index and a callback, so the choice lives where the page keeps it.
-    - `controls/Button.tsx`: a prompt that accepts ENT, so that the ENT prompt flashes while the cursor is on it. Only
-      the tests use it so far.
-- **The cursor's look** (`controls/FieldLook.ts`). A field draws the cursor on the element that holds its text, by
-  classes only, so that its text never changes (`showFieldLook`). With the cursor the field is `underlined`. On the
-  dark tick its page's `CursorLook` decides: `UnderlineStaysLit` on a `FourLinePage`, where the characters go dark and
-  the underline stays (the class `underline-only`), and `AllDark` on a `FullScreenPage`, where the underline goes dark
-  too (`underlined` with `blink`). The page class has `cursorLook`, and each page passes it to its fields.
+    - `controls/Button.tsx`: a prompt that accepts ENT, so that the ENT prompt flashes while the cursor is on it: the
+      `Ok?` and `Acknowledge?` of the start-up pages.
+    - The editors and the selects of UI 8.
+- **The cursor's look** (`controls/FieldLook.ts`) depends on the kind of field, not on the page (spec of session 2,
+  section 5; the trainer). A field draws the cursor on the element that holds its text, by classes only, so that its
+  text never changes (`showFieldLook`). With the cursor the field is `underlined`. On the dark tick the field's
+  `CursorLook` decides: `AllDark` for a prompt (`Button`), where the underline goes dark too (`underlined` with
+  `blink`), and `UnderlineStaysLit` for every data field (the editors, the selects, the cyclic field), where the
+  characters go dark and the underline stays (the class `underline-only`), on a page of the page area as on a
+  full-screen page. A field that is focused before its first render renders `underlined` at once. Whether a prompt in
+  the page area also goes dark as a whole is not checked (the roadmap, session 10).
 
 ## UI 4. The status column (`controls/StatusColumn.tsx`)
 
-Six cells by four rows left of the divider (3-8). `MainPage` builds it with the page shown in the page area; it ticks
-under a full-screen page too, hidden, so that a scratchpad message runs out.
+Six cells by four rows left of the divider (3-8). `MainPage` builds it with the page shown in the page area and the
+unit format; it ticks under a full-screen page too, hidden, so that a scratchpad message runs out. Under a first
+overlay it is hidden from the first render.
 
-- **Rows 1 and 2:** the invalid distance and the invalid ident, fixed until session 8.
+- **Rows 1 and 2:** the invalid distance, `--.-` with the distance unit of SET 8 (Core 10), and the invalid ident,
+  fixed until session 8.
 - **Row 3:** two cells for a prompt, then the mode, ` Leg` until session 13. The prompt is chosen in this order:
     1. the **message prompt**, in reverse video, while `messagePrompt` (`MessagePromptEvents`) is `flashing` or
        `steady`. It is a state kept in the bus cache, so the column takes the last one published, also one published
@@ -326,8 +473,8 @@ constants (`COLUMNS`, `ROWS`, `STATUS_COLUMNS`, `PAGE_COLUMNS`, `PAGE_AREA_COLUM
   up. Whoever shows something else in a cell hides what is there.
 - **Hiding is by the class `d-none` only,** never by an inline style or the `hidden` attribute.
 - **One font class per element.** The four fonts of the cells have the same characters, and a class picks one:
-  none for the glyphs, `inverted` for reverse video, `underlined` for the cursor, `underline-only` for the cursor's
-  dark phase on the page area. The map font (`map`) is for the NAV 4 map of session 12. An element carries at most one
+  none for the glyphs, `inverted` for reverse video, `underlined` for the cursor, `underline-only` for the dark phase
+  of a data field's cursor. The map font (`map`) is for the NAV 4 map of session 12. An element carries at most one
   of these classes.
 - **Flashing** is by class on the dark tick (`blink` is true): the class `blink` makes an element's text dark, and a
   field changes its font class (UI 3). The cursor, the ENT prompt and the message prompt flash on this one clock. The
@@ -335,7 +482,9 @@ constants (`COLUMNS`, `ROWS`, `STATUS_COLUMNS`, `PAGE_COLUMNS`, `PAGE_AREA_COLUM
 - **The page bar** is a glyph (`PAGE_BAR`) in an element of the class `page-bar` below the text rows; `MainPage` sets
   its left edge to the dot column of the page type and hides it for a page without a bar.
 - **Characters.** One character is one cell. Special glyphs are written as `\u` escapes in source and tests
-  (docs/font.md lists them).
+  (docs/font.md lists them). `src/Screen.ts` names the special glyphs of this session: `LOGO_AIRPLANE_TOP` and
+  `LOGO_AIRPLANE` (the logo's airplane), `SELF_TEST_CDI` (the Self Test page's fixed deviation indicator, 11 cells)
+  and `UNIT_KPH` (`k/h`, two cells).
 
 ## UI 6. The error pages
 
@@ -352,25 +501,151 @@ aircraft developer, and the screen reader never reads them. They show at once wh
 - `PanelXmlErrorPage` shows the problem lines of the aircraft configuration (Core 5). The unit runs on with the
   defaults, so OK only closes it.
 
+## UI 7. The start-up
+
+The spec of session 2 (`docs/superpowers/specs/2026-12-05-session-2-turn-on-design.md`, sections 3 to 7 and 12) has
+every layout with its cells and the sources; the trainer's readings are in
+[the trainer record](../../docs/kln89-trainer-record.md) and in `docs/kln89-trainer-data/2026-12-05/` of the
+repository root.
+
+```
+power-on  -->  PowerOnPage: dark, animation, logo, Power-On page  -->  MainPage with the Self Test page
+Self Test  --ENT-->  Initialization  --ENT-->  VFR page (Approval VFR only)  --ENT-->  Data Base  --ENT-->  frame
+```
+
+**The `PowerOnPage`** (`pages/PowerOnPage.tsx`) is a `Page` of the page container, like the KLN 90B's `WelcomePage`,
+for the whole stretch from the power-on to the Self Test page. It has no field and handles no event. Its times and
+contents are in `pages/StartupTiming.ts`:
+
+- The constants, in ms, from the KLN 89B videos (the maintainer's decision of 2026-12-05: fixed, no randomization):
+  `DARK_TIME = 2600` (the dark screen), `STEP_TIME = 410` (one step of the animation), `LOGO_TIME = 12100` (the logo
+  alone) and `POWER_ON_PAGE_TIME = 3900` (the Power-On page). The steps with bars are `BAR_STEPS`; the step after
+  them is the logo alone, from 8340 ms. The Power-On page shows from 20440 ms, the Self Test page from 24340 ms.
+- `startupState(elapsedMs)` is the state at a time (`dark`, `animation` with its step, `logo`, `powerOn`, `done`),
+  and `nextStartupChange(elapsedMs)` the time of the next change.
+- `animationRows(step)` gives, per text row, the runs of cells of one look. Two bars of three cells start in the
+  middle cell 11 and move outward one cell per step; cell *c* is covered at step *s* when
+  `s - 3 <= |c - 11| <= s - 1`. A bar is a blank in reverse video in each of the four rows, so it lights dot rows 0 to
+  35 and nothing below. The cells the bars have passed show the logo page, the cells they have not reached are dark.
+- `LOGO_ROWS` is the logo page with the airplane glyphs, `POWER_ON_ROWS` the text of the Power-On page (`KLN 89B`,
+  `ORS 02`, the year 1998).
+
+The page notes the time of its construction and sets a timer to the next change; each callback draws the state that
+belongs to the time elapsed, so a late timer skips a step instead of running behind, and a state already shown is not
+drawn again. The callback publishes its own errors. Row 1 of the Power-On page flashes on the display tick, the unit's
+flash clock. When the state is `done`, the page calls its `onDone`, and the page manager starts `MainPage` with the
+Self Test page as its first overlay (UI 1). A power-off destroys the page, which clears the timer, so a later power-on
+starts from the dark screen again.
+
+**The start-up pages** (`pages/startup/`) are `FullScreenPage`s on the overlay stack of `MainPage`. Common to them:
+no page bar, no status column; the cursor is on the prompt when the page appears; ENT approves only with the cursor
+on the prompt; MSG and the other buttons do nothing. **A page hands over to the next** in its prompt's ENT callback:
+`main.popOverlayPage(); main.pushOverlayPage(new Next(props))`, both taking effect at the next display tick. The Data
+Base page only pops itself, and the frame shows.
+
+- **`SelfTestPage`** (3-2, 3-3, figure 3-4): the distance `34.5 nm` in the unit of SET 8, the fixed deviation
+  indicator glyph `SELF_TEST_CDI`, the barometer and the indicated altitude in the units of SET 8 (or
+  `No Altitude Input` without `Input.AltimeterInterfaced`; the altitude is dashes while it is missing or does not fit
+  its seven cells), `RMI 130` with the degree sign, the selected course as three digits or `---`, `ANNUN ON`,
+  `Pass` and `Ok?`, its one field. The inputs are drawn each display tick. CRSR turns the cursor off and on; it
+  comes back on `Ok?`.
+- **`InitializationPage`** (3-3 to 3-6): the date, the time and the zone (UI 8) in the selected zone, running; the
+  label `WPT:` with a blank field until session 4; the latitude and the longitude of the user settings `lastLatitude`
+  and `lastLongitude`, saved at once when accepted; `Ok?`; and the reference airport (Core 11) as its ident, the
+  radial with `Fr` and the distance in the unit of SET 8. The search runs when the page appears and after each
+  accepted latitude or longitude; the reference is blank while it runs and without an airport in reach. A counter
+  drops the result of an older search and of a search that ends after the page was left. The cursor starts on `Ok?`;
+  turned off and on again it is on the date. `Ok?` goes on to the VFR page with `Approval` `VFR`, else to the Data
+  Base page.
+- **`VfrPage`** (3-6; the Self Test video): `GPS For VFR Use Only`, `GPS Approaches Disabled` and `Acknowledge?` on
+  rows 1 to 3. CRSR does nothing.
+- **`DataBasePage`** (3-6, 3-7): `INTERNATIONAL Data Base`, the one place where the unit leaves the real one on
+  purpose (CLAUDE.md, "The target"); `Expires`, or `Expired` while `database.isAiracCurrent()` is false, with the last
+  valid day of the navdata cycle, the day before `database.expiration`, and a year of four digits;
+  `GPS Approaches Disabled` only with `Approval` `EnRoute`; `Acknowledge?`. CRSR does nothing.
+
+## UI 8. The editors and the selects
+
+**The editors** (`controls/editors/`) are the KLN 89's own, on the base class `Editor<T>` (`Editor.tsx`), which
+started as a copy of the KLN 90B's and was changed to the KLN 89's rules. The rules are the trainer's of 2026-12-05
+(the report `docs/kln89-trainer-data/2026-12-05/report-startup-pages.md` of the repository root) and of earlier
+dated checks in the trainer record; the class comment names them.
+
+- **The model.** An editor is one `Field`. Its constructor takes a layout and an enter callback. The layout is a list
+  of parts (`EditorPart`: the texts of its values, all of one width, in the knob's order, and an optional
+  `openingValue` for the hemisphere and the sign) and fixed texts between them. A subclass gives `closedText()`, the
+  text of the closed field, read each display tick, so a date or a time from the clock runs; and `partsToValue()`,
+  the value of a complete entry, or null when it is none. `onInvalid` is called for an entry that is none. The
+  KLN 90B's editors hold child fields with elements of their own; here the parts are values of the base class, and an
+  entry shows as at most three elements: the cells before the active part, the active part, the cells after it.
+- **The rules.** Closed with the cursor: the whole field underlined. The first inner click opens the entry on the
+  first part with its lowest value clockwise or its highest counter-clockwise (or its opening value), never from the
+  old value; the other parts show underscores. Open, the active part is in reverse video and the rest underlined; on
+  the dark tick the reverse cells go dark and the others keep their underline. The outer knob moves between the parts
+  and stops at both ends. Every part wraps. ENT accepts, an untouched part taking its lowest value, and the cursor
+  moves on; an entry that is no value closes with the old value and keeps the cursor. CLR closes with the old value.
+  CRSR during an entry turns the cursor off with the old value. On a page of the page area the ENT prompt flashes
+  while an entry is open, because the editor accepts ENT only then.
+- **The editors:** `DateEditor` (`04 DEC 26`: the day 01 to 31 as one value, the month, the two year digits; checked
+  only at ENT; a two-digit year is 1988 to 2087), `TimeEditor` (`2252`: the hours as one value, the tens of the
+  minutes, the minutes), `LatitudeEditor` and `LongitudeEditor` (the hemisphere, which opens on `N` or `W`, the
+  degrees, then the minutes digit by digit; `DegreesMinutes.ts` has what both share), and `OffsetEditor` (LCL's offset
+  on SET 2: the sign, which opens on `+`, the hours 00 to 12, the minutes 00 or 30).
+
+**The selects** (`controls/selects/`) change their value with the inner knob at once, without ENT, and wrap in both
+directions; ENT and CLR do nothing on them, and their look is the data field's:
+
+- `ZoneSelect`: the zone of `Timezones` (Core 9), three cells.
+- `UnitSelect(texts, index, setIndex)`: one unit of SET 8; the texts have one width, so `"` and `m` are padded to two
+  cells and the underline covers both.
+
+## UI 9. The built pages of the page tree
+
+- **`Set2Page`** (3-60, 3-61, 4-47; Rev 3's figures, the trainer, the SET video): `DATE` with the date, `TIME` with
+  the time, its seconds as a display and the zone, the zone's name line, and `Mag Var: >Auto` as fixed text. The
+  fields are the date, the time, the zone and, with LCL, the offset inside the name line, which is readonly with
+  every other zone (a subscription to the setting `timezone` sets it; the page ends it when it is destroyed). CRSR
+  lands on the date; the outer knob stops at the date, because the mode field of the status column, where the trainer
+  goes on, comes with session 13. **The freeze:** while the cursor is on the date or the time, the page's tick keeps
+  the time of the first such tick (`frozen`) and both fields and the seconds show it; it ends when the cursor goes on
+  or off, and starts over after an accepted date or time. While a time entry is open the seconds read `00`. ENT on a
+  date that does not exist shows `Invald` / ` Ent  ` in the scratchpad. The page is not locked until session 3 has
+  the receiver.
+- **`Set8Page`** (3-58; the trainer, the SET video): `SET UNITS:` and three `UnitSelect`s for `baroUnit`,
+  `altitudeUnit` and `distanceUnit`. `km-k/h` uses the glyph `UNIT_KPH`. The outer knob stops at the first field, as
+  on SET 2.
+
 # Part 3: Tests
 
 The tests run with Vitest in two stages, projects of `vitest.config.mts`; `test/setup.ts` installs the core's fakes
 of the sim's globals (`@klncore/testing/sim/`) for both:
 
 - **unit** (Node): `test/unit/`. The identity of the instrument, the H events, the hardware, the grid, the
-  stylesheet, the fonts and their document, the settings, the page tree, the cyclic field and the volatile memory.
-- **render** (happy-dom): `test/render/`. A booted unit on the fake clock, its screen read by position.
+  stylesheet, the fonts and their document, the settings, the page tree, the cyclic field, the volatile memory, the
+  start-up's timing, the clock and the zones, the unit formats and the reference airport search over the memory
+  navdata.
+- **render** (happy-dom): `test/render/`. A booted unit on the fake clock, its screen read by position: among them
+  the start-up step by step (`PowerOn.test.ts`), each start-up page, the editors (`editors/`), SET 2 and SET 8, the
+  services in the props and the storage.
 
 The flight stage comes with session 8. A behavior gets its test at the cheapest stage that sees it. The core's own
 classes are tested in `klncore`.
 
 **The harness** (`test/harness/`):
 
-- **`boot.ts`:** `bootUnit(options)` boots a `KLN89BCore` that is off, on the fake clock, with options for the
-  `panel.xml` (default `MINIMAL_PANEL_XML`, the unit's instrument without a key), the storage as an earlier session
-  left it, the ATC model (default `TEST`) and a hook before `init`. It throws when the boot published an error. It
-  returns a `HeadlessUnit`: the core, the front panel, the screen, `ticks(count)` to advance by display ticks,
-  `storage()` and the published `errors`. The unit is torn down when the test ends.
+- **`boot.ts`:** `bootUnit(options)` boots a `KLN89BCore` on the fake clock. Its options (`BootOptions`):
+  `panelXml` (default `MINIMAL_PANEL_XML`, the unit's instrument without a key), `storage` as an earlier session left
+  it, `atcModel` (default `TEST`), `facilities`, the navdata the unit sees through the core's `MemoryFacilityClient`
+  (default none), `facilityClient`, a client in its place for one that hangs or fails, `navdataRange`, the cycle of
+  the navdata (default the core's `DEFAULT_NAVDATA_RANGE`), `beforeInit`, a hook before `init`, and `engineRunning`
+  (default false: the unit boots off; true powers it on at once, without the start-up). It throws when the boot
+  published an error. It returns a `HeadlessUnit`: the core, the front panel, the screen, `ticks(count)` to advance
+  by display ticks, `advance(ms)` to advance by milliseconds (for the start-up's timer, whose times are not on the
+  display ticks), `storage()` and the published `errors`. The unit is torn down when the test ends, with the
+  repository's singleton and the SDK's static caches (`clearStatic`, `clearStaticCaches` of
+  `@klncore/testing/sim/staticCaches`).
+- **The navdata fakes** are the core's (`@klncore/testing/navdata/`): `MemoryFacilityClient` and the builders
+  `airport()`, `vor()`, `ndb()` and `intersection()`, as for the KLN 90B (kln90b/test/README.md).
 - **`render/screen.ts`:** `Screen` reads the display (`.kln89b > .screen`) by position. `text()` gives the four rows
   of 23 characters; `mask()` the same shape with `.` normal, `U` underlined, `u` the underline alone, `I` reverse
   video, `M` the map font and `B` dark; `pageBarColumn()` the dot column of the page bar, or null. It throws on what
@@ -380,26 +655,55 @@ classes are tested in `klncore`.
   It is plain DOM code without imports, so that the sim debugger can run it in the sim one day.
 - **`FrontPanel.ts`:** the power knob, the seven buttons, CRSR, the GPS APR switch, the two knobs by clicks, and
   pulling and pushing the inner knob, each sending the event of `src/HEvents.ts`. It advances no time.
-- **`pages.ts`:** `poweredUnit()` boots and powers on a unit and returns it with the props, `mainPage(unit)`,
-  `showTestPage` and `showOverlayTestPage`, and test pages outside the tree (`FieldsTestPage`, `ScanTestPage`,
-  `NoFieldTestPage`, `ScreensTestPage`, `StatusRowTestPage`, `NoBarTestPage`, `InnerKnobTestPage`,
-  `FullScreenTestPage`, `FullScreenFieldsTestPage`).
+- **`pages.ts`:**
+    - `poweredUnit(options)` boots a unit with the engine running, so that it shows the frame at NAV 1 without the
+      start-up, waits one display tick and returns it with the props. The tests of the frame use it.
+    - `startedUnit(options)` boots a unit that is off, powers it on by the knob and advances `START_UP_MS` (24340), the
+      end of the start-up: the unit shows the Self Test page.
+    - `powerCycleToFrame(unit)` turns a powered unit off and on by the knob, runs the start-up and closes the start-up
+      pages with one ENT each (Self Test, Initialization, Data Base, for an approval other than VFR), for the tests of
+      what is kept over a power cycle.
+    - `mainPage(unit)`, `showTestPage` and `showOverlayTestPage`; `flashLooks(unit)`, one flash cycle of four display
+      ticks with the masks of the lit ticks and the dark tick; `editorsUnit()`, a powered unit with the
+      `EditorsTestPage` and the cursor on its date.
+    - Test pages outside the tree: `FieldsTestPage`, `ScanTestPage`, `NoFieldTestPage`, `ScreensTestPage`,
+      `StatusRowTestPage`, `NoBarTestPage`, `InnerKnobTestPage`, `FullScreenTestPage`, `FullScreenFieldsTestPage`,
+      `CursorOnCyclicTestPage` (a cyclic field with the cursor before the first render) and `EditorsTestPage` (every
+      editor and the zone select on one full-screen page, wired as the Initialization page wires its date and time).
 
 # Working assumptions
 
-Neither the guide nor the trainer settles these. Each is taken from the KLN 90B or chosen, and marked as an
-assumption in the code:
+No source settles these: neither the guide nor the trainer nor a video of a real unit. Each is taken from the
+KLN 90B, read from a figure where nothing better shows it, or chosen, and marked as an assumption in the code:
 
 - The ride-through of a power loss for 1.5 s, from the KLN 90B's maintenance manual. It comes with the shared
   `PowerSupply`; no source says the KLN 89B has it.
 - The display tick of 250 ms and the calculation tick of 1 s, the KLN 90B's.
-- The flash: lit for three display ticks and dark for one (0.75 s and 0.25 s), against the trainer's 0.85 s and
-  0.25 s.
+- The cells of the Self Test page's row 1 with an altitude input, read from figure 3-4 (`SelfTestPage.tsx`), and
+  dashes for an altitude that is missing, which the figure does not show.
+- The selected course of the Self Test page shows north as `360`, as the KLN 90B shows courses.
+- The Initialization page's reference: the reach of 200 NM, the KLN 90B's nearest reach (`ReferenceAirport.ts`);
+  blank without an airport in reach; and without a reference the degree sign, `Fr` and the distance unit blank too.
+- The hemisphere of an open latitude or longitude entry starts on `N` or `W` whatever the old value: the trainer was
+  seen from N and W only.
+- An offset of LCL entered beyond 12:00 (`+12:30`) is clamped to 12:00: what the unit does was not seen
+  (`OffsetEditor.tsx`).
+- The VFR page: that a KLN 89B configured for VFR shows the KLN 89's page of the Self Test video, and that CRSR does
+  nothing on it, as on the Data Base page.
+- The Data Base page's date is a calendar date in UTC, independent of the selected zone.
+- A prompt (`Button`) in the page area goes dark as a whole on the dark tick, as the start-up pages' prompts do: only
+  the full-screen prompts were seen.
 - A scratchpad message of one line: centered on row 4 with row 3 blank. The trainer has shown only messages of two
   lines.
 - The message prompt wins the prompt cells over the ENT prompt. Session 8 checks both in the trainer when it has
   messages.
 - NAV 1 is the first page after a power-on, until session 8 has the active waypoint.
 - The choice of a cyclic field survives a page change. The guide does not say; NAV 1 would be awkward otherwise.
+- SET 2's time with the cursor on it: the guide says on 3-61 that hours and minutes appear in inverse video. The
+  trainer shows them underlined, with only the active part of an open entry in reverse video. The guide's sentence is
+  taken for loose wording (`Set2Page.tsx`).
+- An invalid date on the Initialization page closes the entry with the old date and shows no message, because that
+  page has no scratchpad. The trainer was not checked for this case there; on SET 2 it shows `Invald` / ` Ent  `
+  (`Editor.tsx`, `InitializationPage.tsx`).
 - The pulled inner knob never pops a pushed page: the trainer evidence of the pop rule covers the outer and the inner
   knob only.

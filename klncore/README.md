@@ -5,9 +5,12 @@ its own: each unit compiles these sources into its own bundle.
 
 - `src/`: the shared code. The units import it as `@klncore/…`. It holds the tick loops (`TickController`), the
   power supply (`PowerSupply`) with the power event, the error event, the settings type the core reads
-  (`settings/CoreUserSettings`), the reader of a unit's `panel.xml` instrument (`settings/PanelXmlReader`), and
-  helpers for time, the sun and units (`data/`).
-- `testing/`: test support for all projects (fakes of the simulator's globals). It is never shipped.
+  (`settings/CoreUserSettings`), the reader of a unit's `panel.xml` instrument (`settings/PanelXmlReader`), the
+  aircraft inputs and their ports (`inputs/`), the access to the navdata with the user waypoint repository and the
+  data base cycle (`data/navdata/`), the list of pending facility calls (`services/PendingCalls`), and helpers for
+  time, the sun, units and the air data conversions (`data/`).
+- `testing/`: test support for all projects: fakes of the simulator's globals, and navdata fakes (a facility client
+  in memory and builders of facilities). It is never shipped.
 - `tools/`: build helpers both units use.
 - `test/`: the tests of the shared code.
 

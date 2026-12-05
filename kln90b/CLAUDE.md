@@ -113,7 +113,11 @@ change what they mean; add new ones instead:
     - `ModeController.ts`: ENR/ARM/APR and LEG/OBS modes. OBS is a direct-to from a synthetic waypoint 1000 NM away.
     - `SidStar.ts`: converts SDK procedures to KLN legs and filters out procedures with RF legs or RNP AR.
 - **Navdata:** always go through `KLNFacilityLoader`. It merges `KLNFacilityRepository` (user waypoints of *any* type;
-  ICAO region `XX` = user, `XY` = temporary) with the sim database.
+  ICAO region `XX` = user, `XY` = temporary) with the sim database. Both, with `IcaoBuilder`, `Database` and
+  `PendingCalls`, are in the core (`@klncore/data/navdata/…`, `@klncore/services/PendingCalls`); the tests' navdata
+  fakes (`MemoryFacilityClient`, the builders) are in `klncore/testing/navdata/`.
+- **Inputs:** `SensorsIn` holds the core's `Airdata` and `IndicatorInputs` (`@klncore/inputs/…`), which read through
+  the core's input ports; `Interconnect` implements the core's `AircraftInputPorts`.
 - **UI:**
     - `MainPage.tsx` keeps a page stack for each side plus an overlay stack for full-screen pages
       (MSG, Super NAV 1/5, SET 0).

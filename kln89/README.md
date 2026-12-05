@@ -2,10 +2,14 @@
 
 A simulation of the Bendix/King KLN 89B GPS (software ORS 02) for Microsoft Flight Simulator 2024.
 
-**It is in early development and not usable yet.** At the moment it powers on with its power knob and shows the frame
-of its screen: the status column with fixed values, the page bar and the page id. The knobs walk through the page
-types and their pages, and every page is a placeholder that names the roadmap session that builds it; CRSR puts the
-cursor on its one field, and CLR steps that field. [docs/architecture.md](docs/architecture.md) describes the code,
+**It is in early development and not usable yet.** At the moment it starts as the real unit does: after the power
+knob, the dark screen, the animation that uncovers the logo, the Power-On page, then the Self Test, Initialization,
+VFR (for a unit approved for VFR only) and Data Base pages, each approved with ENT. A flight that starts with the
+engine running skips the start-up. The Initialization page and SET 2 set the date, the time and the time zone, the
+Initialization page the position with the nearest airport as its reference, and SET 8 the units; the unit keeps them
+over a power cycle. After the start-up it shows the frame of its screen: the status column with fixed values, the
+page bar and the page id. The knobs walk through the page types and their pages; every page but SET 2 and SET 8 is a
+placeholder that names the roadmap session that builds it. [docs/architecture.md](docs/architecture.md) describes the code,
 [docs/font.md](docs/font.md) the display and its font, and [docs/roadmap.md](docs/roadmap.md) is the plan from here
 to the first release.
 
