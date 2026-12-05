@@ -56,6 +56,7 @@ import {EepromCalibration} from "./failures/EepromCalibration";
 import {NavMode, VolatileMemory} from "./data/VolatileMemory";
 import {NearestUtils} from "./data/navdata/NearestUtils";
 import {RemarksManager} from "./settings/RemarksManager";
+import {KLN90BUserRemarkSettings, NUM_REMARKS} from "./settings/KLN90BUserRemarkSettings";
 import {Nearestlists} from "./data/navdata/NearestList";
 import {NearestAirportFinder} from "./data/navdata/NearestAirportFinder";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
@@ -438,7 +439,7 @@ export class KLN90BCore {
         }
 
         //#562: after the restore of the user waypoints, so that the remarks of earlier versions find the user airports
-        const remarksManager = new RemarksManager(this.bus, this.userSettings);
+        const remarksManager = new RemarksManager(this.bus, KLN90BUserRemarkSettings.getManager(this.bus), {slotCount: NUM_REMARKS, lineLength: 11});
         reportErrors(remarksManager.migrate(facilityLoader), this.bus);
 
 

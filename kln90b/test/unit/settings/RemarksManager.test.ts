@@ -1,7 +1,6 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {AirportFacility, EventBus, Facility, FacilitySearchType, ICAO, IcaoValue} from '@microsoft/msfs-sdk';
-import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
-import {KLN90BUserRemarkSettings} from '../../../src/settings/KLN90BUserRemarkSettings';
+import {KLN90BUserRemarkSettings, NUM_REMARKS} from '../../../src/settings/KLN90BUserRemarkSettings';
 import {RemarksChangedEvent, RemarksManager} from '../../../src/settings/RemarksManager';
 import {UserMemoryLostEvent} from '@klncore/PowerEvent';
 import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
@@ -16,7 +15,6 @@ import {airport} from '@klncore/testing/navdata/builders';
 // three lines. The page behavior (three lines of 11, at most 100 airports) is 3-47. Users keep their remarks across
 // versions, so the format is a contract (CLAUDE.md "Public contract with aircraft", persisted user data).
 const bus = new EventBus();
-const userSettings = new KLN90BUserSettings(bus);
 const remarkSettings = KLN90BUserRemarkSettings.getManager(bus);
 const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
 const formatSetting = remarkSettings.getSetting('remarkFormat');
@@ -35,7 +33,7 @@ function loaderWith(...facilities: Facility[]): KLNFacilityLoader {
 /** A manager over slots of format 0, converted with a loader that finds none of the idents: each keeps its ident under a database airport's ICAO */
 async function migratedManager(): Promise<RemarksManager> {
     formatSetting.set(0);
-    const manager = new RemarksManager(bus, userSettings);
+    const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
     await manager.migrate(loaderWith());
     return manager;
 }
@@ -77,7 +75,7 @@ describe('remarks storage format', () => {
         setSlot(0, 'A          KBBB    LINE ONE   LINE TWO   LINE THREE ');
         setSlot(1, 'AXX        KAAA    A          B          C          ');
 
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 
         expect(manager.getRemarks(apt('KBBB'))).toEqual(['LINE ONE   ', 'LINE TWO   ', 'LINE THREE ']);
         expect(manager.getRemarks(ICAO.value('A', 'XX', '', 'KAAA'))).toEqual(['A          ', 'B          ', 'C          ']);
@@ -88,17 +86,17 @@ describe('remarks storage format', () => {
     it('returns three blank lines for an airport without remarks', () => {
         setSlot(0, 'A          KBBB    LINE ONE   LINE TWO   LINE THREE ');
 
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 
         expect(manager.getRemarks(apt('KCCC'))).toEqual(EMPTY_LINES);
     });
 
     it('round-trips four-character airports through a new manager', () => {
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
         manager.saveRemarks(apt('KBBB'), ['LINE ONE   ', 'LINE TWO   ', 'LINE THREE ']);
         manager.saveRemarks(apt('KAAA'), ['FUEL 100LL ', '           ', '           ']);
 
-        const reloaded = new RemarksManager(bus, userSettings);
+        const reloaded = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 
         expect(idents(reloaded)).toEqual(['KAAA', 'KBBB']);
         expect(reloaded.getRemarks(apt('KBBB'))).toEqual(['LINE ONE   ', 'LINE TWO   ', 'LINE THREE ']);
@@ -106,7 +104,7 @@ describe('remarks storage format', () => {
     });
 
     it('publishes the V2 string of the waypoint whose remarks changed', () => {
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
         const published: string[] = [];
         const sub = bus.getSubscriber<RemarksChangedEvent>().on('changed').handle(v => published.push(v));
         published.length = 0; // The handler is called at once with the cached value of an earlier test
@@ -121,12 +119,12 @@ describe('remarks storage format', () => {
 // #562: a user airport and a database airport of one ident are two waypoints, and each keeps its own remarks
 describe('remarks of two airports of one ident (#562)', () => {
     it('keeps the remarks of a user airport and of the database airport of the same ident apart', () => {
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
         const user = ICAO.value('A', 'XX', '', 'KAAA');
 
         manager.saveRemarks(apt('KAAA'), ['DATABASE   ', '           ', '           ']);
         manager.saveRemarks(user, ['USER       ', '           ', '           ']);
-        const reloaded = new RemarksManager(bus, userSettings);
+        const reloaded = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 
         expect(reloaded.getRemarks(apt('KAAA'))).toEqual(['DATABASE   ', '           ', '           ']);
         expect(reloaded.getRemarks(user)).toEqual(['USER       ', '           ', '           ']);
@@ -146,7 +144,7 @@ describe('the conversion of the remarks of earlier versions (#562)', () => {
         setSlot(1, 'ABC LINE1      LINE2      LINE3      '); // #140: a three-character ident
         const kaaa = airport('KAAA', 47, 8);
         const abc = airport('ABC', 47, 9);
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 
         await manager.migrate(loaderWith(kaaa, abc));
 
@@ -156,7 +154,7 @@ describe('the conversion of the remarks of earlier versions (#562)', () => {
         expect(slot(1)).toBe(ICAO.valueToStringV2(abc.icaoStruct) + 'LINE1      LINE2      LINE3      ');
         expect(slot(2)).toBe('');
         expect(formatSetting.get()).toBe(2);
-        expect(idents(new RemarksManager(bus, userSettings))).toEqual(['ABC', 'KAAA']);
+        expect(idents(new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11}))).toEqual(['ABC', 'KAAA']);
     });
 
     it('migrates a user airport\'s remark to the user airport', async () => {
@@ -164,7 +162,7 @@ describe('the conversion of the remarks of earlier versions (#562)', () => {
         setSlot(0, 'UAPTLINE1      LINE2      LINE3      ');
         const user = {...airport('UAPT', 47, 8, {region: 'XX'}), icaoStruct: ICAO.value('A', 'XX', '', 'UAPT')} as AirportFacility;
         repo.add(user);
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 
         await manager.migrate(loaderWith(airport('KAAA', 47, 8)));
 
@@ -176,7 +174,7 @@ describe('the conversion of the remarks of earlier versions (#562)', () => {
     it('keeps a remark whose ident finds no airport, under the database airport\'s ICAO', async () => {
         formatSetting.set(0);
         setSlot(0, 'GONELINE1      LINE2      LINE3      ');
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 
         await manager.migrate(loaderWith(airport('KAAA', 47, 8)));
 
@@ -188,7 +186,7 @@ describe('the conversion of the remarks of earlier versions (#562)', () => {
         // Read as format 0, this slot would be the ident "AXX" with lines shifted by 15 characters
         const stored = 'AXX        KAAA    LINE1      LINE2      LINE3      ';
         setSlot(0, stored);
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 
         await manager.migrate(loaderWith(airport('KAAA', 47, 8)));
 
@@ -200,7 +198,7 @@ describe('the conversion of the remarks of earlier versions (#562)', () => {
     it('shows the remarks of format-0 slots only once migrate has run', async () => {
         formatSetting.set(0);
         setSlot(0, 'KAAALINE1      LINE2      LINE3      ');
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
         expect(manager.getWaypointsWithRemarks()).toEqual([]);
         expect(formatSetting.get()).toBe(0);
 
@@ -212,7 +210,7 @@ describe('the conversion of the remarks of earlier versions (#562)', () => {
     it('writes no slot while the format-0 slots wait for migrate, and keeps a remark saved meanwhile', async () => {
         formatSetting.set(0);
         setSlot(0, 'KAAALINE1      LINE2      LINE3      ');
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 
         manager.saveRemarks(apt('KBBB'), ['NEW        ', '           ', '           ']);
         expect(slot(0)).toBe('KAAALINE1      LINE2      LINE3      ');
@@ -221,7 +219,7 @@ describe('the conversion of the remarks of earlier versions (#562)', () => {
 
         await manager.migrate(loaderWith());
 
-        const reloaded = new RemarksManager(bus, userSettings);
+        const reloaded = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
         expect(idents(reloaded)).toEqual(['KAAA', 'KBBB']);
         expect(reloaded.getRemarks(apt('KBBB'))).toEqual(['NEW        ', '           ', '           ']);
     });
@@ -230,7 +228,7 @@ describe('the conversion of the remarks of earlier versions (#562)', () => {
     it('takes only an airport of the exact ident, not one the prefix search finds', async () => {
         formatSetting.set(0);
         setSlot(0, 'ABC LINE1      LINE2      LINE3      ');
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 
         await manager.migrate(loaderWith(airport('ABCD', 47, 8)));
 
@@ -250,7 +248,7 @@ describe('the conversion of the remarks of earlier versions (#562)', () => {
         const loader = loaderWith(airport('KAAA', 47, 8));
         expect((await loader.searchByIdentWithIcaoStructs(FacilitySearchType.Airport, 'KAAA')).map(i => ICAO.valueToStringV2(i)))
             .toEqual(['AXX        KAAA    ', 'A          KAAA    ']); // Precondition: the order of the answer
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 
         await manager.migrate(loader);
 
@@ -262,7 +260,7 @@ describe('the conversion of the remarks of earlier versions (#562)', () => {
     it('keeps a remark saved while migrate waits over the stored remark of the same airport', async () => {
         formatSetting.set(0);
         setSlot(0, 'KAAAOLD1       OLD2       OLD3       ');
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 
         manager.saveRemarks(apt('KAAA'), ['NEW1       ', 'NEW2       ', 'NEW3       ']);
         await manager.migrate(loaderWith(airport('KAAA', 47, 8)));
@@ -276,7 +274,7 @@ describe('the conversion of the remarks of earlier versions (#562)', () => {
         formatSetting.set(0);
         setSlot(0, 'KBBBLINE1      LINE2      LINE3      ');
         setSlot(1, 'KAAALINE1      LINE2      LINE3      ');
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
         const published: string[] = [];
         const sub = bus.getSubscriber<RemarksChangedEvent>().on('changed').handle(v => published.push(v));
         published.length = 0; // The handler is called at once with the cached value of an earlier test
@@ -291,7 +289,7 @@ describe('the conversion of the remarks of earlier versions (#562)', () => {
     it('drops the format-0 remarks when the user memory is lost while migrate runs (#461)', async () => {
         formatSetting.set(0);
         setSlot(0, 'KAAALINE1      LINE2      LINE3      ');
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 
         const migration = manager.migrate(loaderWith());
         setSlot(0, '');
@@ -307,7 +305,7 @@ describe('the conversion of the remarks of earlier versions (#562)', () => {
 describe('remarks of a deleted airport and of many airports (#92)', () => {
     // 3-47: deleting an airport's remarks removes them. This sibling holds the live manager and passes today.
     it('removes a deleted airport from the manager that deleted it', () => {
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
         manager.saveRemarks(apt('KAAA'), ['A          ', '           ', '           ']);
 
         manager.deleteRemarks(apt('KAAA'));
@@ -317,32 +315,32 @@ describe('remarks of a deleted airport and of many airports (#92)', () => {
     });
 
     it('does not bring a deleted remark back after a reload (#92)', () => {
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
         manager.saveRemarks(apt('KAAA'), ['A          ', '           ', '           ']);
         manager.deleteRemarks(apt('KAAA'));
 
-        expect(new RemarksManager(bus, userSettings).getWaypointsWithRemarks()).toEqual([]);
+        expect(new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11}).getWaypointsWithRemarks()).toEqual([]);
     });
 
     // Ten airports were all the slots there were before #92
     it('keeps the remarks of ten airports after a reload', () => {
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
         for (let i = 0; i < 10; i++) {
             manager.saveRemarks(apt(`K${String.fromCharCode(65 + i)}AA`), ['X          ', '           ', '           ']);
         }
 
-        expect(idents(new RemarksManager(bus, userSettings))).toEqual(
+        expect(idents(new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11}))).toEqual(
             ['KAAA', 'KBAA', 'KCAA', 'KDAA', 'KEAA', 'KFAA', 'KGAA', 'KHAA', 'KIAA', 'KJAA']);
     });
 
     // 3-47: the unit holds the remarks of up to 100 airports
     it('keeps the remarks of an 11th airport after a reload (#92)', () => {
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
         for (let i = 0; i < 11; i++) {
             manager.saveRemarks(apt(`K${String.fromCharCode(65 + i)}AA`), ['X          ', '           ', '           ']);
         }
 
-        expect(new RemarksManager(bus, userSettings).getWaypointsWithRemarks()).toHaveLength(11);
+        expect(new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11}).getWaypointsWithRemarks()).toHaveLength(11);
     });
 });
 
@@ -351,10 +349,10 @@ describe('remarks of an airport with a three-character ident (#140)', () => {
     // in a 4-cell field (docs/architecture.md Core 7), and real airport databases carry 3-character idents, so a shorter
     // ident has to survive the save and the load.
     it('restores the remarks of an airport with a three-character ident after a reload (#140)', () => {
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
         manager.saveRemarks(apt('ABC'), ['LINE ONE   ', 'LINE TWO   ', 'LINE THREE ']);
 
-        const reloaded = new RemarksManager(bus, userSettings);
+        const reloaded = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 
         expect(idents(reloaded)).toEqual(['ABC']);
         expect(reloaded.getRemarks(apt('ABC'))).toEqual(['LINE ONE   ', 'LINE TWO   ', 'LINE THREE ']);
@@ -367,7 +365,7 @@ describe('remarks of an airport with a three-character ident (#140)', () => {
         ['A', 'A          A       '],
         ['ABCD', 'A          ABCD    '],
     ])('stores the ident %s as %j in front of the three lines (#140, #562)', (ident, stored) => {
-        new RemarksManager(bus, userSettings).saveRemarks(apt(ident), ['LINE ONE   ', 'LINE TWO   ', 'LINE THREE ']);
+        new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11}).saveRemarks(apt(ident), ['LINE ONE   ', 'LINE TWO   ', 'LINE THREE ']);
 
         expect(slot(0)).toBe(`${stored}LINE ONE   LINE TWO   LINE THREE `);
     });
@@ -388,7 +386,7 @@ describe('remarks of an airport with a three-character ident (#140)', () => {
 
     // The live manager keeps the three-character airport, whatever the slots hold, so a failure of the reload tests above is not about this
     it('keeps the remarks of a three-character airport in the manager that saved them', () => {
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 
         manager.saveRemarks(apt('ABC'), ['LINE ONE   ', 'LINE TWO   ', 'LINE THREE ']);
 
@@ -402,7 +400,7 @@ function managerWith100Airports(): RemarksManager {
     for (let i = 0; i < 100; i++) {
         setSlot(i, `${v2(`K${String(i).padStart(3, '0')}`)}X          ${' '.repeat(22)}`);
     }
-    return new RemarksManager(bus, userSettings);
+    return new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 }
 
 describe('remarks of a 101st airport (3-47, C-2)', () => {
@@ -430,7 +428,7 @@ describe('remarks of a 101st airport (3-47, C-2)', () => {
         for (let i = 0; i < 100; i++) {
             setSlot(i, `K${String(i).padStart(3, '0')}X          ${' '.repeat(22)}`);
         }
-        const manager = new RemarksManager(bus, userSettings);
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 
         expect(() => manager.saveRemarks(apt('KZZA'), ['X          ', '           ', '           '])).toThrow('RMKS FULL');
     });
@@ -444,7 +442,7 @@ describe('remarks of an airport in a full list (#92)', () => {
 
         manager.saveRemarks(apt('K050'), ['CHANGED    ', '           ', '           ']);
 
-        expect(new RemarksManager(bus, userSettings).getRemarks(apt('K050'))).toEqual(['CHANGED    ', '           ', '           ']);
+        expect(new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11}).getRemarks(apt('K050'))).toEqual(['CHANGED    ', '           ', '           ']);
     });
 
     it('deletes the remarks of an airport in a full list, which makes room for another (#92)', () => {
@@ -453,7 +451,7 @@ describe('remarks of an airport in a full list (#92)', () => {
         manager.deleteRemarks(apt('K050'));
         manager.saveRemarks(apt('KZZA'), ['X          ', '           ', '           ']);
 
-        const reloaded = idents(new RemarksManager(bus, userSettings));
+        const reloaded = idents(new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11}));
         expect(reloaded).toHaveLength(100);
         expect(reloaded).not.toContain('K050');
         expect(reloaded).toContain('KZZA');
@@ -467,7 +465,7 @@ describe('remarks of an airport in a full list (#92)', () => {
         manager.deleteRemarks(apt('K099'));
 
         expect(slot(99)).toBe('');
-        const reloaded = idents(new RemarksManager(bus, userSettings));
+        const reloaded = idents(new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11}));
         expect(reloaded).toHaveLength(99);
         expect(reloaded).not.toContain('K099');
     });

@@ -1,6 +1,4 @@
-import {DefaultUserSettingManager, EventBus, FacilitySearchType, ICAO, IcaoValue} from '@microsoft/msfs-sdk';
-import {KLN90BUserSettings} from "./KLN90BUserSettings";
-import {KLN90BUserRemarkSettings, KLN90BUserRemarkTypes, NUM_REMARKS} from "./KLN90BUserRemarkSettings";
+import {EventBus, FacilitySearchType, ICAO, IcaoValue, UserSettingManager} from '@microsoft/msfs-sdk';
 import {UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
 
@@ -19,6 +17,22 @@ const FORMAT_0_IDENT_LENGTH = 4;
 type RemarkLines = [string, string, string];
 
 /**
+ * The settings of the slots a unit passes in: the slots rmk0 to rmk<slotCount - 1> and the format of the slots (#562).
+ * A slot holds the waypoint's V2 ICAO string followed by the three lines, or in format 0 the ident padded to 4 characters.
+ */
+export type RemarkSettingsTypes = {
+    [slot: `rmk${number}`]: string;
+    remarkFormat: number;
+};
+
+export interface RemarksOptions {
+    /** The number of slots, which is the number of airports that can have remarks */
+    slotCount: number;
+    /** The characters of one line of a remark */
+    lineLength: number;
+}
+
+/**
  * This class holds the remarks entered for airports on the apt 5 page (3-47).
  * A remark is keyed by the waypoint's ICAO (#562): a user airport and a database airport may share an ident.
  * The slots of earlier versions hold the ident; they are read by the constructor and keyed by migrate.
@@ -32,10 +46,12 @@ export class RemarksManager {
     /** The remarks of format-0 slots that wait for migrate, null once the slots are of format 2 */
     private pending: { ident: string, lines: RemarkLines }[] | null = null;
 
-    private manager: DefaultUserSettingManager<KLN90BUserRemarkTypes>;
+    private readonly slotCount: number;
+    private readonly lineLength: number;
 
-    constructor(private readonly bus: EventBus, readonly userSettings: KLN90BUserSettings) {
-        this.manager = KLN90BUserRemarkSettings.getManager(bus);
+    constructor(private readonly bus: EventBus, private readonly manager: UserSettingManager<RemarkSettingsTypes>, options: RemarksOptions) {
+        this.slotCount = options.slotCount;
+        this.lineLength = options.lineLength;
         this.loadRemarks();
         console.log("Loaded remarks", this.remarks, this.pending);
         //#461: the remarks are part of the user memory a failed battery loses at the power-on; the slots are already empty
@@ -52,7 +68,7 @@ export class RemarksManager {
         const hasRemarks = remarks[0] || remarks[1] || remarks[2];
         //3-47, C-2: the remarks of up to 100 airports. Only a new airport can overflow the list; a change or a delete of
         //an airport in a full list always fits (#92)
-        if (hasRemarks && !this.remarks.hasOwnProperty(key) && this.count() >= NUM_REMARKS) {
+        if (hasRemarks && !this.remarks.hasOwnProperty(key) && this.count() >= this.slotCount) {
             throw new Error("RMKS FULL");
         }
         if (hasRemarks) {
@@ -77,7 +93,8 @@ export class RemarksManager {
         if (this.remarks.hasOwnProperty(key)) {
             return this.remarks[key];
         }
-        return ["           ", "           ", "           "];
+        const empty = " ".repeat(this.lineLength);
+        return [empty, empty, empty];
     }
 
     /**
@@ -133,22 +150,25 @@ export class RemarksManager {
         if (!isV2) {
             this.pending = [];
         }
-        for (let i = 0; i < NUM_REMARKS; i++) {
+        for (let i = 0; i < this.slotCount; i++) {
             const rmk = this.manager.getSetting(`rmk${i}`).get();
             if (rmk !== "") {
                 if (isV2) {
-                    this.remarks[rmk.substring(0, ICAO_V2_LENGTH)] = RemarksManager.splitLines(rmk.substring(ICAO_V2_LENGTH));
+                    this.remarks[rmk.substring(0, ICAO_V2_LENGTH)] = this.splitLines(rmk.substring(ICAO_V2_LENGTH));
                 } else {
                     const ident = rmk.substring(0, FORMAT_0_IDENT_LENGTH).trim(); //The ident is padded with blanks to 4 characters (#140)
-                    this.pending!.push({ident, lines: RemarksManager.splitLines(rmk.substring(FORMAT_0_IDENT_LENGTH))});
+                    this.pending!.push({ident, lines: this.splitLines(rmk.substring(FORMAT_0_IDENT_LENGTH))});
                 }
             }
         }
     }
 
-    private static splitLines(text: string): RemarkLines {
-        const lines = text.match(/.{1,11}/g) ?? [];
-        return [0, 1, 2].map(i => (lines[i] ?? "").padEnd(11, " ")) as RemarkLines;
+    private splitLines(text: string): RemarkLines {
+        const lines: string[] = [];
+        for (let i = 0; i < 3; i++) {
+            lines.push(text.substring(i * this.lineLength, (i + 1) * this.lineLength).padEnd(this.lineLength, " "));
+        }
+        return lines as RemarkLines;
     }
 
     private saveAllRemarks() {
@@ -162,7 +182,7 @@ export class RemarksManager {
             i++;
         }
         //#92: the slots after the last airport are emptied, or a deleted airport's remarks come back at the next load
-        for (; i < NUM_REMARKS; i++) {
+        for (; i < this.slotCount; i++) {
             this.manager.getSetting(`rmk${i}`).set("");
         }
     }
