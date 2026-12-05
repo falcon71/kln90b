@@ -3,7 +3,7 @@ import {AirportFacility, AirportPrivateType, BoundaryType, RunwayLightingType} f
 import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS, settle} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
-import {airspace} from '../../../harness/navdata/airspaces';
+import {airspace} from '@klncore/testing/navdata/airspaces';
 import {savedFlightplan, storedSetting} from '../../../harness/storage';
 
 describe('APT 1 page', () => {

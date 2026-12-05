@@ -3,7 +3,7 @@ import {BoundaryFacility, BoundaryType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit} from '../../harness/boot';
 import {Screen} from '../../harness/render/screen';
 import {airport} from '@klncore/testing/navdata/builders';
-import {airspace, circularAirspace} from '../../harness/navdata/airspaces';
+import {airspace, circularAirspace} from '@klncore/testing/navdata/airspaces';
 
 const POS = {lat: 47.0, lon: 12.0};
 

@@ -12,10 +12,10 @@ import {
     VorFacility,
     VorType,
 } from "@microsoft/msfs-sdk";
-import {Latitude, Longitude} from "@klncore/data/Units";
+import {Latitude, Longitude} from "../Units";
 import {AirspaceAreas} from "./AirspaceAreas";
 import {BoundaryUtils} from "./BoundaryUtils";
-import {NearestVorSearch} from "@klncore/data/navdata/NearestVorSearch";
+import {NearestVorSearch} from "./NearestVorSearch";
 
 //#207: the KLN 89 trainer shows the closest VOR as the reference up to 1000 NM (2026-10-16)
 const REFERENCE_VOR_RADIUS_NM = 1000;
@@ -45,14 +45,14 @@ export class NearestUtils {
 
     public async init() {
         this.vorSession = await this.facilityLoader.startNearestSearchSessionWithIcaoStructs(FacilitySearchType.Vor);
-        //3-50: the closest VOR, of any class (a user VOR has the class Unknown, #206)
+        //KLN 90B 3-50: the closest VOR, of any class (a user VOR has the class Unknown, #206)
         this.vorSession!.setVorFilter(
             BitFlags.union(BitFlags.createFlag(VorClass.HighAlt), BitFlags.createFlag(VorClass.LowAlt), BitFlags.createFlag(VorClass.Terminal), BitFlags.createFlag(VorClass.Unknown)),
             BitFlags.union(BitFlags.createFlag(VorType.VOR), BitFlags.createFlag(VorType.VORDME), BitFlags.createFlag(VorType.VORTAC)),
         );
         this.vorSearch = new NearestVorSearch(this.facilityLoader, this.vorSession!, REFERENCE_VOR_RADIUS_NM);
 
-        //3-8, 3-32: NAV 2 shows the nearest low or high altitude VOR, never a terminal one (#204)
+        //KLN 90B 3-8, 3-32: NAV 2 shows the nearest low or high altitude VOR, never a terminal one (#204)
         const lowHighVorSession = await this.facilityLoader.startNearestSearchSessionWithIcaoStructs(FacilitySearchType.Vor);
         lowHighVorSession.setVorFilter(
             BitFlags.union(BitFlags.createFlag(VorClass.HighAlt), BitFlags.createFlag(VorClass.LowAlt)),
@@ -77,7 +77,7 @@ export class NearestUtils {
     }
 
     /**
-     * Returns the nearest low or high altitude VOR to the given location, for NAV 2 (3-8, 3-32).
+     * Returns the nearest low or high altitude VOR to the given location, for NAV 2 (KLN 90B 3-8, 3-32).
      *
      * @param lat
      * @param lon

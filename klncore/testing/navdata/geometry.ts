@@ -22,6 +22,17 @@ export function distanceNm(a: LatLon, b: LatLon): number {
     return 2 * EARTH_RADIUS_NM * Math.asin(Math.sqrt(h));
 }
 
+/** The point nm from p on the initial course bearingTrue (textbook destination formula on the same sphere) */
+export function pointFrom(p: LatLon, bearingTrue: number, nm: number): LatLon {
+    const d = nm / EARTH_RADIUS_NM;
+    const b = bearingTrue * RAD;
+    const lat1 = p.lat * RAD;
+    const lon1 = p.lon * RAD;
+    const lat2 = Math.asin(Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(b));
+    const lon2 = lon1 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(lat1), Math.cos(d) - Math.sin(lat1) * Math.sin(lat2));
+    return {lat: lat2 / RAD, lon: ((lon2 / RAD + 540) % 360) - 180};
+}
+
 /**
  * Distance in NM from a point to the airspace's bounding box: the great-circle distance to the point of the box nearest
  * in latitude and longitude, 0 inside. The sim's boundary search is inferred to select by bounding box (see

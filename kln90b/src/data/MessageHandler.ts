@@ -1,6 +1,6 @@
 import {CalcTickable} from "@klncore/TickController";
 import {Sensors} from "../Sensors";
-import {AirspaceArea, isInsideArea} from "./navdata/AirspaceAreas";
+import {AirspaceArea, isInsideArea} from "@klncore/data/navdata/AirspaceAreas";
 import {NavPageState} from "./VolatileMemory";
 
 export interface Message {

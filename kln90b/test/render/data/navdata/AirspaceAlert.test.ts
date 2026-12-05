@@ -1,14 +1,14 @@
 import {describe, expect, it, vi} from 'vitest';
 import {BoundaryAltitudeType, BoundaryType} from '@microsoft/msfs-sdk';
 import {BootOptions, bootUnit, HeadlessUnit, moveAircraft, NEAREST_SEARCH_WAIT_MS, settle} from '../../../harness/boot';
-import {airspace, AirspaceOptions, circularAirspace} from '../../../harness/navdata/airspaces';
+import {airspace, AirspaceOptions, circularAirspace} from '@klncore/testing/navdata/airspaces';
 import {Screen} from '../../../harness/render/screen';
 import {approachWorld} from '../../../harness/fixtures';
 import {savedFlightplan} from '../../../harness/storage';
 import {pointFrom} from '../../../harness/flight/geo';
 import {APR_ARM_SWITCH, NO_ALTIMETER, panelXml} from '../../../harness/panelXml';
 import {messages} from '../../../harness/readers';
-import {boxCopy, r6714e, R6714E_BOX} from '../../../harness/navdata/airspaceCopies';
+import {boxCopy, r6714e, R6714E_BOX} from '@klncore/testing/navdata/airspaceCopies';
 import {NavMode} from '../../../../src/data/VolatileMemory';
 
 /** REAL GPS acquisition: an engine-running boot with no stored position posts POSITION DIFFERS, which a FAST one no longer does (#468) */

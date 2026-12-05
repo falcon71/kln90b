@@ -1,9 +1,9 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {BoundaryFacility, BoundaryType} from '@microsoft/msfs-sdk';
-import {airspace} from '../../../harness/navdata/airspaces';
+import {airspace} from '@klncore/testing/navdata/airspaces';
 import {airport} from '@klncore/testing/navdata/builders';
-import {seattleClassB} from '../../../harness/navdata/airspaceCopies';
+import {seattleClassB} from '@klncore/testing/navdata/airspaceCopies';
 import {Screen} from '../../../harness/render/screen';
 
 /** Boots with KAAA and KBBB (60 NM due south), enters them on TRI 3 with the keyboard and selects TRI 4 */

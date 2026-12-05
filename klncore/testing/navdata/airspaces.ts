@@ -1,6 +1,5 @@
 import {BoundaryAltitudeType, BoundaryFacility, BoundaryType, BoundaryVectorType, UnitType} from '@microsoft/msfs-sdk';
-import {EARTH_RADIUS_NM, pointFrom} from '../flight/geo';
-import {distanceToBoxNm} from '@klncore/testing/navdata/geometry';
+import {distanceToBoxNm, EARTH_RADIUS_NM, pointFrom} from './geometry';
 
 export {distanceToBoxNm};
 

@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {BoundaryType} from '@microsoft/msfs-sdk';
 import {bootUnit, moveAircraft, settle} from '../../../harness/boot';
-import {airspace} from '../../../harness/navdata/airspaces';
+import {airspace} from '@klncore/testing/navdata/airspaces';
 import {Screen} from '../../../harness/render/screen';
 
 /** A square of 2 d degrees around a point, as [lat, lon] corners */

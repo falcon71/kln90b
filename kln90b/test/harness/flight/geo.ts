@@ -1,6 +1,6 @@
-import {distanceNm, EARTH_RADIUS_NM, LatLon} from '@klncore/testing/navdata/geometry';
+import {distanceNm, EARTH_RADIUS_NM, LatLon, pointFrom} from '@klncore/testing/navdata/geometry';
 
-export {distanceNm, EARTH_RADIUS_NM};
+export {distanceNm, EARTH_RADIUS_NM, pointFrom};
 export type {LatLon};
 
 const RAD = Math.PI / 180;
@@ -31,17 +31,6 @@ export function angleDiff(a: number, b: number): number {
 /** |a - b| in degrees, 0 to 180; a null course (no DTK) counts as 180, the farthest it can be */
 export function angleBetween(a: number | null, b: number): number {
     return a === null ? 180 : Math.abs(angleDiff(a, b));
-}
-
-/** The point nm from p on the initial course bearingTrue (textbook destination formula on the same sphere) */
-export function pointFrom(p: LatLon, bearingTrue: number, nm: number): LatLon {
-    const d = nm / EARTH_RADIUS_NM;
-    const b = bearingTrue * RAD;
-    const lat1 = p.lat * RAD;
-    const lon1 = p.lon * RAD;
-    const lat2 = Math.asin(Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(b));
-    const lon2 = lon1 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(lat1), Math.cos(d) - Math.sin(lat1) * Math.sin(lat2));
-    return {lat: lat2 / RAD, lon: ((lon2 / RAD + 540) % 360) - 180};
 }
 
 /** The point nm before `to` on the great circle from `from` */

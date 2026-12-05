@@ -1,8 +1,8 @@
 import {describe, expect, it, vi} from 'vitest';
 import {BoundaryType, GeoCircle, LodBoundary} from '@microsoft/msfs-sdk';
-import {airspace, arcSectorAirspace, circularAirspace, multiShapeAirspace} from '../../../harness/navdata/airspaces';
+import {airspace, arcSectorAirspace, circularAirspace, multiShapeAirspace} from '../../../../testing/navdata/airspaces';
 import {BoundaryUtils} from '../../../../src/data/navdata/BoundaryUtils';
-import {distanceNm, LatLon, pointFrom} from '../../../harness/flight/geo';
+import {distanceNm, LatLon, pointFrom} from '../../../../testing/navdata/geometry';
 
 // An airspace from 179E across the date line to 179W, 10N to 20N. The code detects a crossing from the bounding box
 // (bottomRight.long - topLeft.long > 180), which is its own assumption about the sim's boundary data and has not been

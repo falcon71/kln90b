@@ -1,12 +1,12 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {EventBus, FacilityType, VorClass, VorType} from '@microsoft/msfs-sdk';
-import {ActualFacilityClient, KLNFacilityLoader} from '@klncore/data/navdata/KLNFacilityLoader';
-import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
+import {ActualFacilityClient, KLNFacilityLoader} from '../../../../src/data/navdata/KLNFacilityLoader';
+import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
 import {NearestUtils} from '../../../../src/data/navdata/NearestUtils';
-import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {vor} from '@klncore/testing/navdata/builders';
-import {clearStatic} from '../../../harness/singletons';
-import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
+import {MemoryFacilityClient} from '../../../../testing/navdata/MemoryFacilityClient';
+import {vor} from '../../../../testing/navdata/builders';
+import {clearStatic} from '../../../../testing/sim/staticCaches';
+const MAX_USER_WAYPOINTS = 250;
 
 beforeEach(() => clearStatic(KLNFacilityRepository, 'INSTANCE', false));
 
@@ -15,7 +15,7 @@ async function flush(): Promise<void> {
     for (let i = 0; i < 50; i++) await Promise.resolve();
 }
 
-// 3-8, 3-32: NAV 2 shows the nearest low or high altitude VOR. The session merges the nearest database VOR with the
+// KLN 90B 3-8, 3-32: NAV 2 shows the nearest low or high altitude VOR. The session merges the nearest database VOR with the
 // nearest repository VOR that its masks take (#128). That is a VOR of low altitude class and VOR type in region XX here;
 // no loader creates one, because a real user VOR has the class Unknown and never reaches NAV 2. The answer is the nearer
 // of the two, not the one the session reported last (code contract, characterization, #204)
