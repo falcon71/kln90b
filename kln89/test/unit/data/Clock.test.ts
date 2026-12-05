@@ -144,6 +144,15 @@ describe('Timezones', () => {
         expect(tz.index()).toBe(0);
     });
 
+    it('clamps a stored local offset on read, which the setter did not write', () => {
+        const {zones: tz, settings} = zones();
+        settings.getSetting('localTimeOffset').set(900);
+        tz.setIndex(LCL_INDEX);
+        expect(tz.localOffsetMinutes()).toBe(720);
+        expect(tz.current().name).toBe('Local=UTC+12:00 ');
+        expect(settings.getSetting('localTimeOffset').get()).toBe(900);
+    });
+
     it('refuses to select a zone outside the list', () => {
         const {zones: tz} = zones();
         expect(() => tz.setIndex(20)).toThrow(RangeError);

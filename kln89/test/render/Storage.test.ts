@@ -1,5 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {bootUnit} from '../harness/boot';
+import {BootOptions, bootUnit, HeadlessUnit} from '../harness/boot';
+import {PropsReadyEvent} from '../../src/KLN89BCore';
+import {KLN89BUserSettings} from '../../src/settings/KLN89BUserSettings';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -10,6 +12,16 @@ const KLN90B_STORAGE = {
     'TEST.profile_1.powercycles': 41,
     'TEST.profile_1.activeWaypoint': 'A      KXYZ ',
 };
+
+/** Boots a unit and returns it with the user settings it published in its props */
+async function bootWithSettings(options: BootOptions): Promise<{ unit: HeadlessUnit, settings: KLN89BUserSettings }> {
+    let settings: KLN89BUserSettings | undefined;
+    const unit = await bootUnit({
+        ...options,
+        beforeInit: core => core.bus.getSubscriber<PropsReadyEvent>().on('propsReady').handle(props => settings = props.userSettings),
+    });
+    return {unit, settings: settings!};
+}
 
 describe('the storage of the KLN 89B', () => {
     it('keeps its own power cycle count under KLN89B. and leaves the KLN 90B data of the aircraft alone', async () => {
@@ -49,8 +61,7 @@ describe('the storage of the KLN 89B', () => {
     });
 
     it('starts with the defaults over the saved settings of the first session, which have none of the new keys', async () => {
-        const unit = await bootUnit({storage: {'KLN89B.TEST.profile_1.powercycles': 3}});
-        const settings = unit.core.userSettings;
+        const {settings} = await bootWithSettings({storage: {'KLN89B.TEST.profile_1.powercycles': 3}});
         expect(settings.getSetting('powercycles').get()).toBe(3);
         expect(settings.getSetting('clockOffset').get()).toBe(0);
         expect(settings.getSetting('timezone').get()).toBe(0);
@@ -63,8 +74,7 @@ describe('the storage of the KLN 89B', () => {
     });
 
     it('writes changed settings under KLN89B. and leaves the KLN 90B values alone after a power cycle', async () => {
-        const unit = await bootUnit({storage: KLN90B_STORAGE});
-        const settings = unit.core.userSettings;
+        const {unit, settings} = await bootWithSettings({storage: KLN90B_STORAGE});
         settings.getSetting('timezone').set(5);
         settings.getSetting('baroUnit').set('hP');
         settings.getSetting('distanceUnit').set('km');

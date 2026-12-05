@@ -4,7 +4,7 @@ import {EventBus} from '@microsoft/msfs-sdk';
 import {UnitFormat} from '../../../src/data/UnitFormat';
 import {KLN89BUserSettings} from '../../../src/settings/KLN89BUserSettings';
 
-const UNIT_KPH = '';
+const UNIT_KPH = '\uE072\uE073';
 
 function formatOver(): { format: UnitFormat, settings: KLN89BUserSettings } {
     const settings = new KLN89BUserSettings(new EventBus());

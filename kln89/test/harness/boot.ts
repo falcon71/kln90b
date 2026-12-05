@@ -1,11 +1,16 @@
 /// <reference types="node" />
 import {onTestFinished, vi} from 'vitest';
+import {EventBus, Facility} from '@microsoft/msfs-sdk';
 import {ErrorEvent} from '@klncore/ErrorEvent';
 import {TICK_TIME_DISPLAY} from '@klncore/TickController';
-import {startFakeClock} from '@klncore/testing/sim/clock';
+import {DEFAULT_NAVDATA_RANGE, startFakeClock} from '@klncore/testing/sim/clock';
+import {clearStatic, clearStaticCaches} from '@klncore/testing/sim/staticCaches';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
+import {ActualFacilityClient} from '@klncore/data/navdata/KLNFacilityLoader';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {KLN89BCore} from '../../src/KLN89BCore';
-import {SIM_PLATFORM} from '../../src/KLN89BPlatform';
+import {KLN89BPlatform} from '../../src/KLN89BPlatform';
 import {LVAR_SCAN} from '../../src/LVars';
 import {FrontPanel} from './FrontPanel';
 import {Screen} from './render/screen';
@@ -26,6 +31,15 @@ export interface BootOptions {
     storage?: Record<string, unknown>;
     /** The ATC MODEL of the aircraft, part of the key the settings are saved under. Default "TEST" */
     atcModel?: string;
+    /** The facilities of the navdata the unit sees. Default none */
+    facilities?: Facility[];
+    /**
+     * The facility client the unit gets in place of the memory client over `facilities`, for a client that hangs or fails.
+     * Default none
+     */
+    facilityClient?: ActualFacilityClient;
+    /** The game var FLIGHT NAVDATA DATE RANGE, which names the cycle of the navdata. Default DEFAULT_NAVDATA_RANGE */
+    navdataRange?: string;
     /** Runs after the core is built and before its init, for input that arrives while the instrument starts */
     beforeInit?: (core: KLN89BCore) => void;
 }
@@ -46,7 +60,7 @@ let live = false;
 
 /**
  * Ends the unit of the test: stops its clock and empties the sim fakes and the DOM, so that nothing reaches the next
- * test. The KLN 89B keeps no SDK singleton yet; kln90b/test/harness/singletons.ts shows how to clear one.
+ * test. The singletons the unit creates are cleared: the repository of user waypoints, and the SDK's caches.
  */
 function teardown(): void {
     const env = coreSimEnv();
@@ -56,6 +70,8 @@ function teardown(): void {
     env.storage.reset();
     env.coherent.reset();
     document.body.innerHTML = '';
+    clearStatic(KLNFacilityRepository, 'INSTANCE', false);
+    clearStaticCaches();
     live = false;
 }
 
@@ -78,12 +94,16 @@ export async function bootUnit(options: BootOptions = {}): Promise<HeadlessUnit>
     const env = coreSimEnv();
     startFakeClock();
     env.sim.set('ATC MODEL', 'string', options.atcModel ?? 'TEST');
+    env.sim.gameVars.set('FLIGHT NAVDATA DATE RANGE', options.navdataRange ?? DEFAULT_NAVDATA_RANGE);
     for (const [key, value] of Object.entries(options.storage ?? {})) {
         env.storage.data.set(SETTING_PREFIX + key, JSON.stringify(value));
     }
     document.body.innerHTML = '<div id="InstrumentsContainer"></div>';
 
-    const core = new KLN89BCore(SIM_PLATFORM);
+    const navdata = new MemoryFacilityClient(options.facilities ?? []);
+    //MemoryFacilityClient implements these methods at runtime; the SDK's generic overload types are not worth reproducing in a test double
+    const platform: KLN89BPlatform = {facilityClient: (_bus: EventBus) => options.facilityClient ?? navdata as unknown as ActualFacilityClient};
+    const core = new KLN89BCore(platform);
     const errors: Error[] = [];
     core.bus.getSubscriber<ErrorEvent>().on('error').handle(e => errors.push(e));
     options.beforeInit?.(core);

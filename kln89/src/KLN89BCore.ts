@@ -13,6 +13,18 @@ import {NullPage} from "./pages/NullPage";
 import {Hardware} from "./Hardware";
 import {VolatileMemory} from "./data/VolatileMemory";
 import {UnitFormat} from "./data/UnitFormat";
+import {BatteryClock} from "./data/BatteryClock";
+import {Timezones} from "./data/Timezones";
+import {ReferenceAirportSearch} from "./data/navdata/ReferenceAirport";
+import {Interconnect} from "./Interconnect";
+import {InputsTick} from "./InputsTick";
+import {MAX_USER_WAYPOINTS} from "./settings/KLN89BUserWaypoints";
+import {Airdata} from "@klncore/inputs/Airdata";
+import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
+import {Database} from "@klncore/data/navdata/Database";
+import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
+import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
+import {FACILITY_INITIALIZATION, HANG_TIME_MS, PendingCall, PendingCalls, trackFacilityClient} from "@klncore/services/PendingCalls";
 import {LVAR_POWER} from "./LVars";
 import {VERSION} from "./Version";
 import {
@@ -26,6 +38,9 @@ import {
     EVT_SCAN_RIGHT,
 } from "./HEvents";
 
+/** How often the pending facility calls are looked at, in ms */
+const PENDING_CHECK_MS = 1000;
+
 export interface PropsReadyEvent {
     propsReady: PageProps;
 }
@@ -38,12 +53,14 @@ export class KLN89BCore {
     public readonly bus = new EventBus();
     public readonly pageManager: PageManager;
 
-    public readonly userSettings: KLN89BUserSettings;
+    private readonly userSettings: KLN89BUserSettings;
     private readonly settingSaveManager: KLN89BSettingSaveManager;
     private readonly hEventPublisher: HEventPublisher;
     private readonly hardware: Hardware = new Hardware();
     private powerSupply: PowerSupply | undefined;
     private tickController: TickController | undefined;
+    /** The facility calls the boot starts, so that a call that hangs can be named (#416) */
+    private readonly pendingCalls = new PendingCalls();
 
     /**
      * @param platform What the unit needs from outside the sim's globals
@@ -111,6 +128,28 @@ export class KLN89BCore {
         }
     }
 
+    /**
+     * The sim's facility database can leave a call pending forever, its initialization or a later search. The boot does
+     * not wait for the initialization: the facility calls wait for it themselves, and a page that needs one stays
+     * blank. A call pending for more than HANG_TIME_MS is logged once, because the KLN 89 shows no text for it (no
+     * source has one, spec of session 2, section 11). A timer of its own looks, since the calculation tick runs only
+     * while the unit is powered and the initialization can hang with the unit off.
+     */
+    private watchPendingCalls(): void {
+        const logged = new Set<PendingCall>();
+        setInterval(() => {
+            const now = Date.now();
+            for (const call of this.pendingCalls.pending()) {
+                if (now - call.started > HANG_TIME_MS && !logged.has(call)) {
+                    logged.add(call);
+                    console.error(call.description === FACILITY_INITIALIZATION ?
+                        `The facility database does not initialize; pending for more than ${HANG_TIME_MS / 1000} s` :
+                        `The call ${call.description} does not return; pending for more than ${HANG_TIME_MS / 1000} s`);
+                }
+            }
+        }, PENDING_CHECK_MS);
+    }
+
     private async asyncInit(xmlConfig: Document | null): Promise<void> {
         const planeSettingsParser = new KLN89BPlaneSettingsParser();
         const planeSettings = planeSettingsParser.parsePlaneSettings(xmlConfig);
@@ -124,6 +163,18 @@ export class KLN89BCore {
         const memory = new VolatileMemory();
         //Through the interface: its type parameter is covariant, the class's is not, so only the interface widens to the core's settings
         const userSettingManager: UserSettingManager<KLN89BUserSettingsTypes> = this.userSettings;
+        const interconnect = new Interconnect();
+        const airdata = new Airdata(userSettingManager, planeSettings, interconnect);
+        const indicator = new IndicatorInputs(planeSettings, interconnect);
+
+        const clock = new BatteryClock(this.userSettings.getSetting('clockOffset'));
+        const facilityRepository = KLNFacilityRepository.getRepository(this.bus, MAX_USER_WAYPOINTS);
+        const facilityLoader = new KLNFacilityLoader(
+            trackFacilityClient(this.platform.facilityClient(this.bus), this.pendingCalls),
+            facilityRepository,
+        );
+        this.watchPendingCalls();
+
         const props: PageProps = {
             bus: this.bus,
             userSettings: this.userSettings,
@@ -132,6 +183,13 @@ export class KLN89BCore {
             hardware: this.hardware,
             memory: memory,
             unitFormat: new UnitFormat(userSettingManager),
+            clock: clock,
+            timezones: new Timezones(userSettingManager),
+            airdata: airdata,
+            indicator: indicator,
+            database: new Database(() => clock.now()),
+            facilityLoader: facilityLoader,
+            referenceAirport: new ReferenceAirportSearch(facilityLoader),
         };
 
         this.powerSupply = new PowerSupply({
@@ -163,7 +221,7 @@ export class KLN89BCore {
         });
 
         //The display tick of 250 ms is the KLN 90B's; the KLN 89B is assumed to have the same (TickController.ts)
-        this.tickController = new TickController(this.bus, [this.pageManager], [], []);
+        this.tickController = new TickController(this.bus, [this.pageManager], [new InputsTick(indicator, airdata)], []);
 
         this.hEventPublisher.startPublish();
         console.log(`KLN 89B ${VERSION} ready`);
