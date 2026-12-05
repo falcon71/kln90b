@@ -134,7 +134,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     constructor(props: MainPageProps) {
         super(props);
         this.pageStack = new PageStack(props.page);
-        this.statusColumn = new StatusColumn(props.bus, () => this.getPage());
+        this.statusColumn = new StatusColumn(props.bus, () => this.getPage(), props.unitFormat);
         this.pageTreeController = new PageTreeController(buildPageTree(props), props.page, props, page => this.showPage(page));
 
         //The page lives in this class from here on, so that an old page can be freed

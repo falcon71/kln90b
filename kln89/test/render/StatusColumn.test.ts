@@ -256,3 +256,18 @@ describe("a page's own row 4", () => {
         expect(unit.screen.mask()[0]).toMatch(/^\.{7}[Uu]{6}/);
     });
 });
+
+describe('the invalid distance', () => {
+    it('reads --.-nm with the default unit and --.-km after SET 8 chose km', async () => {
+        const {unit} = await poweredUnit();
+        await unit.ticks();
+        expect(status(unit)[0]).toBe('--.-nm');
+        unit.core.userSettings.getSetting('distanceUnit').set('km');
+        await unit.ticks();
+        expect(status(unit)[0]).toBe('--.-km');
+        expect(status(unit)[1]).toBe('------');
+        unit.core.userSettings.getSetting('distanceUnit').set('nm');
+        await unit.ticks();
+        expect(status(unit)[0]).toBe('--.-nm');
+    });
+});

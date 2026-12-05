@@ -12,6 +12,7 @@ import {PageManager} from "./pages/PageManager";
 import {NullPage} from "./pages/NullPage";
 import {Hardware} from "./Hardware";
 import {VolatileMemory} from "./data/VolatileMemory";
+import {UnitFormat} from "./data/UnitFormat";
 import {LVAR_POWER} from "./LVars";
 import {VERSION} from "./Version";
 import {
@@ -37,7 +38,7 @@ export class KLN89BCore {
     public readonly bus = new EventBus();
     public readonly pageManager: PageManager;
 
-    private readonly userSettings: KLN89BUserSettings;
+    public readonly userSettings: KLN89BUserSettings;
     private readonly settingSaveManager: KLN89BSettingSaveManager;
     private readonly hEventPublisher: HEventPublisher;
     private readonly hardware: Hardware = new Hardware();
@@ -121,6 +122,8 @@ export class KLN89BCore {
         }
 
         const memory = new VolatileMemory();
+        //Through the interface: its type parameter is covariant, the class's is not, so only the interface widens to the core's settings
+        const userSettingManager: UserSettingManager<KLN89BUserSettingsTypes> = this.userSettings;
         const props: PageProps = {
             bus: this.bus,
             userSettings: this.userSettings,
@@ -128,10 +131,9 @@ export class KLN89BCore {
             pageManager: this.pageManager,
             hardware: this.hardware,
             memory: memory,
+            unitFormat: new UnitFormat(userSettingManager),
         };
 
-        //Through the interface: its type parameter is covariant, the class's is not, so only the interface widens to the core's settings
-        const userSettingManager: UserSettingManager<KLN89BUserSettingsTypes> = this.userSettings;
         this.powerSupply = new PowerSupply({
             bus: this.bus,
             userSettings: userSettingManager,

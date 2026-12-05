@@ -47,4 +47,40 @@ describe('the storage of the KLN 89B', () => {
         expect(second.storage()['KLN89B.TEST.profile_1.powercycles']).toBe(2);
         expect(second.storage()['TEST.profile_1.powercycles']).toBe(41);
     });
+
+    it('starts with the defaults over the saved settings of the first session, which have none of the new keys', async () => {
+        const unit = await bootUnit({storage: {'KLN89B.TEST.profile_1.powercycles': 3}});
+        const settings = unit.core.userSettings;
+        expect(settings.getSetting('powercycles').get()).toBe(3);
+        expect(settings.getSetting('clockOffset').get()).toBe(0);
+        expect(settings.getSetting('timezone').get()).toBe(0);
+        expect(settings.getSetting('localTimeOffset').get()).toBe(0);
+        expect(settings.getSetting('lastLatitude').get()).toBe(0);
+        expect(settings.getSetting('lastLongitude').get()).toBe(0);
+        expect(settings.getSetting('baroUnit').get()).toBe('inHg');
+        expect(settings.getSetting('altitudeUnit').get()).toBe('ft');
+        expect(settings.getSetting('distanceUnit').get()).toBe('nm');
+    });
+
+    it('writes changed settings under KLN89B. and leaves the KLN 90B values alone after a power cycle', async () => {
+        const unit = await bootUnit({storage: KLN90B_STORAGE});
+        const settings = unit.core.userSettings;
+        settings.getSetting('timezone').set(5);
+        settings.getSetting('baroUnit').set('hP');
+        settings.getSetting('distanceUnit').set('km');
+        unit.panel.power();
+        await unit.ticks(4);
+        unit.panel.power();
+        await unit.ticks(4);
+
+        const storage = unit.storage();
+        expect(storage['KLN89B.TEST.profile_1.timezone']).toBe(5);
+        expect(storage['KLN89B.TEST.profile_1.baroUnit']).toBe('hP');
+        expect(storage['KLN89B.TEST.profile_1.distanceUnit']).toBe('km');
+        for (const key of Object.keys(storage).filter(key => !(key in KLN90B_STORAGE))) {
+            expect(key).toMatch(/^KLN89B\./);
+        }
+        expect(storage['TEST.profile_1.powercycles']).toBe(41);
+        expect(storage['TEST.profile_1.activeWaypoint']).toBe('A      KXYZ ');
+    });
 });

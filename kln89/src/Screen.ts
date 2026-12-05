@@ -23,6 +23,18 @@ export const PAGE_AREA_COLUMN = STATUS_COLUMNS + 1;
  */
 export const PAGE_BAR = '\uE000';
 
+/** The upper part of the airplane of the start-up logo: cells 3 and 4 of text row 1 (2 characters; KLN 89 trainer, 2026-12-05) */
+export const LOGO_AIRPLANE_TOP = '\uE060\uE061';
+/** The lower part of the airplane of the start-up logo: cells 3 to 7 of text row 2 (5 characters) */
+export const LOGO_AIRPLANE = '\uE062\uE063\uE064\uE065\uE066';
+/**
+ * The fixed deviation indicator of the Self Test page (3-2, figure 3-4): 11 cells from dot column 77 of text row 0
+ * (KLN 89 trainer, 2026-12-05). Session 8 replaces it with the real indicator.
+ */
+export const SELF_TEST_CDI = '\uE067\uE068\uE069\uE06A\uE06B\uE06C\uE06D\uE06E\uE06F\uE070\uE071';
+/** The unit k/h of the speed with kilometers (SET 8, 3-58): two cells (KLN 89 trainer, 2026-12-05) */
+export const UNIT_KPH = '\uE072\uE073';
+
 /** The page types, in the order of their names on the bezel below the display (3-12) */
 export const PAGE_TYPES = ['APT', 'VOR', 'NDB', 'INT', 'USR', 'ACT', 'NAV', 'FPL', 'CAL', 'SET', 'OTH'] as const;
 export type PageType = typeof PAGE_TYPES[number];

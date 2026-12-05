@@ -4,6 +4,7 @@ import {KLN89BUserSettings} from "../settings/KLN89BUserSettings";
 import {KLN89BPlaneSettings} from "../settings/KLN89BPlaneSettings";
 import {Hardware} from "../Hardware";
 import {VolatileMemory} from "../data/VolatileMemory";
+import {UnitFormat} from "../data/UnitFormat";
 
 /**
  * State and services available to all pages: the one services bag, as on the KLN 90B. Every session adds to it.
@@ -15,6 +16,7 @@ export interface PageProps extends ComponentProps {
     pageManager: PageManager;
     hardware: Hardware;
     memory: VolatileMemory;
+    unitFormat: UnitFormat;
 }
 
 /**

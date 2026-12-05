@@ -140,6 +140,10 @@ The special glyphs of the cells (a test holds this table against `font/matrix.gl
 | `box` | U+25AF `▯` | Use not known |
 | `checkerboard` | U+2592 `▒` | The guide's figures draw invalid data with it; the real unit shows hyphens |
 | `pattern-columns`, `pattern-rows`, `pattern-frames`, `pattern-notches`, `pattern-ladder` | U+E040 to U+E044 | Use not known |
+| `logo-airplane-top` | U+E060, U+E061 | The upper part of the airplane of the start-up logo |
+| `logo-airplane` | U+E062 to U+E066 | The lower part of the airplane of the start-up logo |
+| `self-test-cdi` | U+E067 to U+E071 | The fixed deviation indicator of the Self Test page, 11 cells from dot column 77 |
+| `unit-kph` | U+E072, U+E073 | The unit k/h, two cells |
 
 The special glyphs of the map font; its digits, its letters, `:`, `?`, `_` and the space are on their ASCII codes,
 and an airport is its `+`:
