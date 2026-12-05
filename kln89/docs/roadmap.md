@@ -1015,8 +1015,9 @@ What a session could not finish, under the session that will take it.
 - Whether the GPS altitude follows a spoofer's false reference: it does not move with it now.
 
 **No source: a searching receiver on OTH 2.** Whether a searching KLN 89 lists the satellites it searches on OTH 2 is
-not known from any source (see "Against the plan" of block 3). The list the unit shows looked right to the maintainer
-in the sim (2026-12-05).
+not known from any source (see "Against the plan" of block 3). The list of a unit with a fix looked right to the maintainer
+in the sim (2026-12-05); a searching one cannot be seen there, because the unit gets its fix quickly, and the tests
+hold what it shows.
 
 **No session: a test.** No test of the core pins the `syncLastKnownPosition` call of `GPS.initializePosition`; the
 KLN 90B's `ReceiverInit.test.ts` holds it.
