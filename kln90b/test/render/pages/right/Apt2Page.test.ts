@@ -17,6 +17,15 @@ describe('APT 2 page', () => {
 
         expect(rows[3]).toBe('ELV  1230ft');
     });
+
+    // 3-43: rounded to 10 ft, so 815 ft are 820. The meters of the database convert back to 814.9999 ft, which the page
+    // rounds down (#565)
+    it.fails('shows an airport elevation of 815 ft as 820 (#565)', async () => {
+        const unit = await bootUnit({facilities: [airport('KAAA', 47.1, 8.0, {elevationFt: 815})]});
+        await unit.panel.selectPage('R', 'APT 2');
+
+        expect(Screen.read().rows('R')[3]).toBe('ELV   820ft');
+    });
 });
 
 // The 0-based UTC months in which a northern and a southern zone observes daylight saving time; the clock of the tests
