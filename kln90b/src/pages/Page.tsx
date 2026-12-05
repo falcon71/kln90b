@@ -13,7 +13,7 @@ import {Hardware} from "../Hardware";
 import {MSA} from "../services/MSA";
 import {Vnav} from "../services/Vnav";
 import {ModeController} from "../services/ModeController";
-import {Database} from "../data/navdata/Database";
+import {Database} from "@klncore/data/navdata/Database";
 import {KLNMagvar} from "../data/navdata/KLNMagvar";
 import {SidStar} from "../data/navdata/SidStar";
 import {KLNFacilityRepository} from "../data/navdata/KLNFacilityRepository";
