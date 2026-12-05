@@ -10,7 +10,7 @@ import {airport} from '../../../testing/navdata/builders';
 // Persisted user data, docs/architecture.md Core 7: an airport's remarks are stored in the slots rmk0 to rmk99. The
 // setting remarkFormat names the slots' format (#562): 0, the versions before, is the ident (padded to 4 characters)
 // followed by three lines of 11 characters; 2 is the waypoint's ICAO as a V2 string (19 characters) followed by the
-// three lines. The page behavior (three lines of 11, at most 100 airports) is 3-47. Users keep their remarks across
+// three lines. The page behavior (three lines of 11, at most 100 airports) is KLN 90B 3-47 (KLN 89 3-50, 3-51: lines of 14 characters, up to 100 waypoints). Users keep their remarks across
 // versions, so the format is a contract (CLAUDE.md "Public contract with aircraft", persisted user data).
 const bus = new EventBus();
 const NUM_REMARKS = 100;
@@ -314,7 +314,7 @@ describe('the conversion of the remarks of earlier versions (#562)', () => {
 });
 
 describe('remarks of a deleted airport and of many airports (#92)', () => {
-    // 3-47: deleting an airport's remarks removes them. This sibling holds the live manager and passes today.
+    // KLN 90B 3-47: deleting an airport's remarks removes them. This sibling holds the live manager and passes today.
     it('removes a deleted airport from the manager that deleted it', () => {
         const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
         manager.saveRemarks(apt('KAAA'), ['A          ', '           ', '           ']);
@@ -344,7 +344,7 @@ describe('remarks of a deleted airport and of many airports (#92)', () => {
             ['KAAA', 'KBAA', 'KCAA', 'KDAA', 'KEAA', 'KFAA', 'KGAA', 'KHAA', 'KIAA', 'KJAA']);
     });
 
-    // 3-47: the unit holds the remarks of up to 100 airports
+    // KLN 90B 3-47: the unit holds the remarks of up to 100 airports
     it('keeps the remarks of an 11th airport after a reload (#92)', () => {
         const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
         for (let i = 0; i < 11; i++) {
@@ -356,7 +356,7 @@ describe('remarks of a deleted airport and of many airports (#92)', () => {
 });
 
 describe('remarks of an airport with a three-character ident (#140)', () => {
-    // 3-47: remarks belong to an airport. The ident-length premise is not from 3-47: the format-0 slots hold the ident
+    // KLN 90B 3-47: remarks belong to an airport. The ident-length premise is not from KLN 90B 3-47: the format-0 slots hold the ident
     // in a 4-cell field (docs/architecture.md Core 7), and real airport databases carry 3-character idents, so a shorter
     // ident has to survive the save and the load.
     it('restores the remarks of an airport with a three-character ident after a reload (#140)', () => {
@@ -414,18 +414,18 @@ function managerWith100Airports(): RemarksManager {
     return new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
 }
 
-describe('remarks of a 101st airport (3-47, C-2)', () => {
-    // 3-47: the unit holds the remarks of up to 100 airports. This is the sibling of the pin below: the same manager
-    it('holds the remarks of 100 airports (3-47)', () => {
+describe('remarks of a 101st airport (KLN 90B 3-47, C-2)', () => {
+    // KLN 90B 3-47: the unit holds the remarks of up to 100 airports. This is the sibling of the pin below: the same manager
+    it('holds the remarks of 100 airports (KLN 90B 3-47)', () => {
         const manager = managerWith100Airports();
 
         expect(manager.getWaypointsWithRemarks()).toHaveLength(100);
         expect(manager.getRemarks(apt('K099'))).toEqual(['X          ', '           ', '           ']);
     });
 
-    // C-2: the message RMKS FULL says that the remarks of another airport do not fit. Before #92 the guard read the
+    // KLN 90B C-2: the message RMKS FULL says that the remarks of another airport do not fit. Before #92 the guard read the
     // length of an object that has none, so it never fired and the save went on to a slot that did not exist
-    it('refuses the remarks of a 101st airport with RMKS FULL (3-47, C-2, #92)', () => {
+    it('refuses the remarks of a 101st airport with RMKS FULL (KLN 90B 3-47, C-2, #92)', () => {
         const manager = managerWith100Airports();
 
         expect(() => manager.saveRemarks(apt('KZZA'), ['X          ', '           ', '           '])).toThrow('RMKS FULL');
@@ -445,7 +445,7 @@ describe('remarks of a 101st airport (3-47, C-2)', () => {
     });
 });
 
-// 3-47 gives room for the remarks of 100 airports and C-2 names RMKS FULL for one more. A change or a delete of an
+// KLN 90B 3-47 gives room for the remarks of 100 airports and KLN 90B C-2 names RMKS FULL for one more. A change or a delete of an
 // airport that is listed adds no airport, so it fits a full list (the note on #92)
 describe('remarks of an airport in a full list (#92)', () => {
     it('changes the remarks of an airport in a full list, and keeps the change after a reload (#92)', () => {
@@ -506,5 +506,18 @@ describe('a unit with longer lines', () => {
         const reloaded = new RemarksManager(ownBus, slots, {slotCount: 100, lineLength: 14});
         expect(reloaded.getRemarks(kaaa.icaoStruct)).toEqual(lines);
         expect(reloaded.getRemarks(apt('KBBB'))).toEqual([' '.repeat(14), ' '.repeat(14), ' '.repeat(14)]);
+    });
+
+    it('pads the lines of a slot that is shorter than three lines to 14 cells', () => {
+        const ownBus = new EventBus();
+        const slots = buildSlots(ownBus, 100);
+        slots.getSetting('remarkFormat').set(2);
+        slots.getSetting('rmk0').set('A          KAAA    AB            ' + ' '.repeat(14) + 'XYZ');
+        slots.getSetting('rmk1').set('A          KBBB    ONLY');
+
+        const manager = new RemarksManager(ownBus, slots, {slotCount: 100, lineLength: 14});
+
+        expect(manager.getRemarks(apt('KAAA'))).toEqual(['AB            ', '              ', 'XYZ           ']);
+        expect(manager.getRemarks(apt('KBBB'))).toEqual(['ONLY          ', '              ', '              ']);
     });
 });

@@ -33,7 +33,7 @@ export interface RemarksOptions {
 }
 
 /**
- * This class holds the remarks entered for airports on the apt 5 page (3-47).
+ * This class holds the remarks entered for airports on the apt 5 page (KLN 90B 3-47; KLN 89 3-50, 3-51: three lines of 14 characters).
  * A remark is keyed by the waypoint's ICAO (#562): a user airport and a database airport may share an ident.
  * The slots of earlier versions hold the ident; they are read by the constructor and keyed by migrate.
  */
@@ -66,7 +66,7 @@ export class RemarksManager {
     public saveRemarks(icao: IcaoValue, remarks: RemarkLines) {
         const key = ICAO.valueToStringV2(icao);
         const hasRemarks = remarks[0] || remarks[1] || remarks[2];
-        //3-47, C-2: the remarks of up to 100 airports. Only a new airport can overflow the list; a change or a delete of
+        //KLN 90B 3-47, C-2; KLN 89 3-50: the remarks of up to 100 airports. Only a new airport can overflow the list; a change or a delete of
         //an airport in a full list always fits (#92)
         if (hasRemarks && !this.remarks.hasOwnProperty(key) && this.count() >= this.slotCount) {
             throw new Error("RMKS FULL");
@@ -98,7 +98,7 @@ export class RemarksManager {
     }
 
     /**
-     * The waypoints with remarks, sorted by ident (3-47), and those of one ident by the V2 string
+     * The waypoints with remarks, sorted by ident (KLN 90B 3-47), and those of one ident by the V2 string
      */
     public getWaypointsWithRemarks(): IcaoValue[] {
         return Object.keys(this.remarks)
