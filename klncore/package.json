@@ -5,7 +5,7 @@
   "private": true,
   "description": "Logic shared by the KLN 90B and the KLN 89B",
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.src.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage"

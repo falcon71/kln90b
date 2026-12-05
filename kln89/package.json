@@ -7,7 +7,7 @@
   "scripts": {
     "build": "rollup -c",
     "font:sheet": "node tools/font/writeSheet.mts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.src.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage"

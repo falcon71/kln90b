@@ -6,7 +6,7 @@
   "description": "Bendix/King KLN 90B for Microsoft Flight Simulator 2024",
   "scripts": {
     "build": "rollup -c",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.src.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage"
