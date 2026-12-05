@@ -7,12 +7,17 @@ import {PAGE_TYPES} from '../../../src/Screen';
 import {EventBus} from '@microsoft/msfs-sdk';
 import {KLN89BUserSettings} from '../../../src/settings/KLN89BUserSettings';
 import {Timezones} from '../../../src/data/Timezones';
+import {UnitFormat} from '../../../src/data/UnitFormat';
 import {Set2Page} from '../../../src/pages/Set2Page';
 import {Set8Page} from '../../../src/pages/Set8Page';
+import {Set5Page} from '../../../src/pages/Set5Page';
 import {Oth1Page} from '../../../src/pages/Oth1Page';
 import {Oth2Page} from '../../../src/pages/Oth2Page';
 import {Set1Page} from '../../../src/pages/Set1Page';
 import {Set12Page} from '../../../src/pages/Set12Page';
+import {Vor1Page, Vor2Page} from '../../../src/pages/VorPage';
+import {Ndb1Page, Ndb2Page} from '../../../src/pages/NdbPage';
+import {Int1Page, Int2Page} from '../../../src/pages/IntPage';
 import {TimeStamp} from '@klncore/data/Time';
 
 function range(first: number, last: number): number[] {
@@ -32,21 +37,27 @@ const NUMBERS: Record<string, (number | null)[]> = {
 const BUILT: Record<string, unknown> = {
     'SET 1': Set1Page,
     'SET 2': Set2Page,
+    'SET 5': Set5Page,
     'OTH 1': Oth1Page,
     'OTH 2': Oth2Page,
     'SET 8': Set8Page,
     'SET 12': Set12Page,
+    'VOR 1': Vor1Page,
+    'VOR 2': Vor2Page,
+    'NDB 1': Ndb1Page,
+    'NDB 2': Ndb2Page,
+    'INT 1': Int1Page,
+    'INT 2': Int2Page,
 };
 
 /** The session that builds each slot that is still a placeholder, by the page id without padding */
 const SESSIONS: Record<string, number> = {
     'APT 1': 5, 'APT 2': 5, 'APT 3': 5, 'APT 4': 5, 'APT 5': 5, 'APT 6': 5,
-    'VOR 1': 4, 'VOR 2': 4, 'NDB 1': 4, 'NDB 2': 4, 'INT 1': 4, 'INT 2': 4,
     'USR 0': 6, 'USR 1': 6, 'USR 2': 6, 'USR 3': 6,
     'ACT': 10,
     'NAV 1': 8, 'NAV 2': 8, 'NAV 3': 8, 'NAV 4': 12,
     'CAL 1': 15, 'CAL 2': 15, 'CAL 3': 15, 'CAL 4': 15, 'CAL 5': 15, 'CAL 6': 15, 'CAL 7': 15, 'CAL 8': 15,
-    'SET 3': 16, 'SET 4': 11, 'SET 5': 4, 'SET 6': 7, 'SET 7': 17, 'SET 9': 14,
+    'SET 3': 16, 'SET 4': 11, 'SET 6': 7, 'SET 7': 17, 'SET 9': 14,
     'SET 10': 16, 'SET 11': 16,
     'OTH 3': 19, 'OTH 4': 6, 'OTH 5': 6, 'OTH 6': 16,
     ...Object.fromEntries(range(0, 25).map(n => ['FPL ' + n, 10])),
@@ -58,6 +69,7 @@ const PROPS = {
     memory: new VolatileMemory(),
     userSettings: SETTINGS,
     timezones: new Timezones(SETTINGS),
+    unitFormat: new UnitFormat(SETTINGS),
     clock: {now: () => TimeStamp.create(0), set: () => undefined},
     //OTH 2 reads the receiver's rows when it is built, to count its sub-pages: a failed receiver has none
     gps: {failures: {receiverFailed: true}},

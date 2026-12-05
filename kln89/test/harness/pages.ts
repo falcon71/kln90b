@@ -215,13 +215,20 @@ export class ScanTestPage extends FourLinePage {
         this.cursorController = new CursorController(this.children);
     }
 
+    /** Scans with the cursor off; with the cursor on it refuses, as a page without a scan of its own there */
     public scanLeft(): boolean {
-        this.scans.push(-1);
-        return true;
+        return this.scan(-1);
     }
 
     public scanRight(): boolean {
-        this.scans.push(1);
+        return this.scan(1);
+    }
+
+    private scan(direction: number): boolean {
+        if (this.isCursorActive()) {
+            return false;
+        }
+        this.scans.push(direction);
         return true;
     }
 

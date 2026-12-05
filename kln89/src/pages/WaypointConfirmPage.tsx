@@ -1,0 +1,237 @@
+import {
+    Facility,
+    FSComponent,
+    IntersectionFacility,
+    NdbFacility,
+    NodeReference,
+    VNode,
+    VorFacility,
+} from "@microsoft/msfs-sdk";
+import {TickController} from "@klncore/TickController";
+import {PageProps, UIElementChildren} from "./Page";
+import {FourLinePage} from "./FourLinePage";
+import {EnterResult, NO_CURSOR_CONTROLLER} from "./CursorController";
+import {Vor1Page, Vor2Page} from "./VorPage";
+import {Ndb1Page, Ndb2Page} from "./NdbPage";
+import {Int1Page, Int2Page} from "./IntPage";
+import {WaypointPage} from "./WaypointPage";
+import {placeholderClass} from "./PageTrees";
+import {PageType} from "../Screen";
+import {waypointTypeOfIcao} from "../data/navdata/WaypointTypes";
+import type {MainPage} from "./MainPage";
+
+/** The entry whose waypoint the approval shows: the outer knob and CRSR close it (WaypointEditor is one) */
+export interface ApprovalEntry {
+    /** Closes the entry with its old value */
+    cancel(): void;
+}
+
+/** What the approval tells the field whose entry it shows */
+export interface ApprovalResult {
+    /** ENT: the pilot approved the waypoint */
+    approved(): void;
+
+    /** CLR: the pilot dropped it */
+    cleared(): void;
+}
+
+/** Builds one page of the waypoint's type, showing the waypoint outside the type's state */
+type View = (props: PageProps) => FourLinePage;
+
+/** The cells of an airport's ident field (the KLN 89 trainer, 2026-12-05) */
+const AIRPORT_IDENT_CELLS = 4;
+/** The cells of a user waypoint's ident field (the KLN 89 trainer, 2026-12-05) */
+const USER_IDENT_CELLS = 5;
+
+/**
+ * The pages of the waypoint's type, page 1 first; none for a facility the unit has no page type for. An airport and a
+ * user waypoint have no page yet: the tree's placeholder of APT 1 or USR 1 stands for it, with the ident in its ident
+ * position (sessions 5 and 6 replace this). A user waypoint made as a VOR is a user waypoint (WaypointTypes)
+ */
+function viewsOf(facility: Facility): readonly View[] {
+    const ident = facility.icaoStruct.ident;
+    switch (waypointTypeOfIcao(facility.icaoStruct)) {
+        case 'VOR':
+            return [props => new Vor1Page(props, facility as VorFacility), props => new Vor2Page(props, facility as VorFacility)];
+        case 'NDB':
+            return [props => new Ndb1Page(props, facility as NdbFacility), props => new Ndb2Page(props, facility as NdbFacility)];
+        case 'INT':
+            return [props => new Int1Page(props, facility as IntersectionFacility), props => new Int2Page(props, facility as IntersectionFacility)];
+        case 'APT':
+            return [props => new (placeholderClass('APT', 1))(props, ident.padEnd(AIRPORT_IDENT_CELLS, ' '))];
+        case 'USR':
+            return [props => new (placeholderClass('USR', 1))(props, ident.padEnd(USER_IDENT_CELLS, ' '))];
+        default:
+            return [];
+    }
+}
+
+/**
+ * The approval of a waypoint that an untyped ident field found (SET 1, `Ref` of INT 2; 3-19; spec of session 4, section
+ * 7; the KLN 89 trainer, 2026-12-05). Pushed on the page stack, it shows page 1 of the waypoint's type for that
+ * waypoint, whatever page the type was last on, and leaves the type's own waypoint alone: the type's page keeps what it
+ * showed (a call, spec section 11). The page shown is the page of the type built with the waypoint
+ * (WaypointPage's approval), so the page id is that page's own and the page bar stands under its type; its ident is in
+ * reverse video over the type's whole ident field and flashes as a block, and the Ent prompt flashes. The cursor is off.
+ *
+ * - ENT approves: the page pops, and the field gets the waypoint.
+ * - CLR pops; the field closes with its old value and keeps the cursor.
+ * - The inner knob turns to the type's other page; the approval stays.
+ * - The outer knob ends the approval and the entry, and shows the next page type counted from the approval's type, with
+ *   the cursor off. CRSR ends both and leaves the unit on the page shown, now as the page of the tree, with the cursor
+ *   on its ident. Both make the waypoint its type's current one.
+ * - The pulled inner knob does nothing.
+ *
+ * For an airport or a user waypoint the placeholder has no other page and no ident field: the inner knob does nothing,
+ * and CRSR leaves the unit on the placeholder with the cursor off.
+ */
+export class WaypointConfirmPage extends FourLinePage {
+    readonly cursorController = NO_CURSOR_CONTROLLER;
+    private readonly views: readonly View[];
+    private viewIndex = 0;
+    private view: FourLinePage;
+    /** Whether the next display tick draws a page of the type that the inner knob chose */
+    private rerender = false;
+    private readonly containerRef: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
+
+    /** Whether the unit has a page that can show the facility for its approval */
+    public static canShow(facility: Facility): boolean {
+        return viewsOf(facility).length > 0;
+    }
+
+    /**
+     * @param props the services
+     * @param mainPage the page that shows this one
+     * @param facility the waypoint to approve
+     * @param editor the entry, which the outer knob and CRSR close
+     * @param result told when ENT approves the waypoint or CLR drops it, after the page has popped itself
+     * @throws Error for a facility the unit has no page for (canShow)
+     */
+    constructor(props: PageProps,
+                private readonly mainPage: MainPage,
+                facility: Facility,
+                private readonly editor: ApprovalEntry,
+                private readonly result: ApprovalResult) {
+        super(props);
+        this.views = viewsOf(facility);
+        if (this.views.length === 0) {
+            throw new Error('WaypointConfirmPage: no page shows the facility');
+        }
+        this.view = this.views[0](props);
+    }
+
+    /** The type of the page shown, for the page id and the page bar */
+    get pageType(): PageType | null {
+        return this.view.pageType;
+    }
+
+    get pageNumber(): number | null {
+        return this.view.pageNumber;
+    }
+
+    /** The elements of the page shown, which MainPage ticks */
+    get children(): UIElementChildren<any> {
+        return this.view.children;
+    }
+
+    render(): VNode {
+        return (<div ref={this.containerRef}>{this.view.render()}</div>);
+    }
+
+    tick(blink: boolean): void {
+        if (this.rerender && TickController.checkRef(this.containerRef)) {
+            this.containerRef.instance.innerHTML = '';
+            FSComponent.render(this.view.render(), this.containerRef.instance);
+            this.rerender = false;
+        }
+        this.view.tick(blink);
+    }
+
+    /** The entry of the field waits for the approval: keyboard mode stays on, and its Enter approves */
+    public continuesEntry(): boolean {
+        return true;
+    }
+
+    /** The Ent prompt flashes while the approval shows */
+    public isEnterAccepted(): boolean {
+        return true;
+    }
+
+    public enter(): Promise<EnterResult> {
+        this.mainPage.popPage();
+        this.result.approved();
+        return Promise.resolve(EnterResult.Handled_Keep_Focus);
+    }
+
+    public clear(): boolean {
+        this.mainPage.popPage();
+        this.result.cleared();
+        return true;
+    }
+
+    public innerLeft(): boolean {
+        return this.turn(-1);
+    }
+
+    public innerRight(): boolean {
+        return this.turn(1);
+    }
+
+    /** The type's other page, from the next display tick */
+    private turn(direction: -1 | 1): boolean {
+        if (this.views.length > 1) {
+            this.view.destroy();
+            this.viewIndex = (this.viewIndex + direction + this.views.length) % this.views.length;
+            this.view = this.views[this.viewIndex](this.props);
+            this.rerender = true;
+        }
+        return true;
+    }
+
+    public outerLeft(): boolean {
+        return this.leaveType(-1);
+    }
+
+    public outerRight(): boolean {
+        return this.leaveType(1);
+    }
+
+    private leaveType(direction: -1 | 1): boolean {
+        this.end();
+        //Closes this page, and the page it was pushed over
+        this.mainPage.movePageTypeFrom(this.view, direction);
+        return true;
+    }
+
+    public cursorPressed(): boolean {
+        this.end();
+        const page = new (this.view.constructor as new (props: PageProps) => FourLinePage)(this.props);
+        //Closes this page, and the page it was pushed over
+        this.mainPage.setPage(page);
+        if (page instanceof WaypointPage) {
+            page.cursorController.setCursorActive(true);
+        }
+        return true;
+    }
+
+    /** Ends the approval and the entry, and makes the waypoint its type's current one */
+    private end(): void {
+        this.editor.cancel();
+        if (this.view instanceof WaypointPage) {
+            this.view.makeCurrent();
+        }
+    }
+
+    public scanLeft(): boolean {
+        return true;
+    }
+
+    public scanRight(): boolean {
+        return true;
+    }
+
+    public destroy(): void {
+        this.view.destroy();
+        super.destroy();
+    }
+}

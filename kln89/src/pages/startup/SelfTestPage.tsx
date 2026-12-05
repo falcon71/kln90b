@@ -6,8 +6,8 @@ import {Button} from "../../controls/Button";
 import {SELF_TEST_CDI} from "../../Screen";
 import {InitializationPage} from "./InitializationPage";
 import {TickController} from "@klncore/TickController";
+import {DEGREE} from "../../data/Format";
 
-const DEGREE = '\u00B0';
 /** The distance the page shows, in nm (KLN 89 3-2, figure 3-4; the trainer) */
 const SELF_TEST_DISTANCE_NM = 34.5;
 const BLANKS = (n: number) => ' '.repeat(n);

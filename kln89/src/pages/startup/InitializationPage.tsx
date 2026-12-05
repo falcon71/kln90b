@@ -1,4 +1,5 @@
-import {FSComponent, VNode} from "@microsoft/msfs-sdk";
+import {Facility, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
+import {TickController} from "@klncore/TickController";
 import {PageProps, UIElementChildren} from "../Page";
 import {FullScreenPage} from "../FullScreenPage";
 import {CursorController} from "../CursorController";
@@ -8,26 +9,34 @@ import {DateEditor} from "../../controls/editors/DateEditor";
 import {TimeEditor} from "../../controls/editors/TimeEditor";
 import {LatitudeEditor} from "../../controls/editors/LatitudeEditor";
 import {LongitudeEditor} from "../../controls/editors/LongitudeEditor";
+import {WaypointEditor} from "../../controls/editors/WaypointEditor";
 import {ZoneSelect} from "../../controls/selects/ZoneSelect";
 import {Reference} from "../../data/navdata/ReferenceAirport";
 import {Approval} from "../../settings/KLN89BPlaneSettings";
 import {VfrPage} from "./VfrPage";
 import {DataBasePage} from "./DataBasePage";
 import {lockWhileFix} from "../ClockLock";
+import {StartupDuplicateWaypointPage} from "./StartupDuplicateWaypointPage";
+import {DEGREE} from "../../data/Format";
 
-const DEGREE = '\u00B0';
 const BLANKS = (n: number) => ' '.repeat(n);
 /** The cells of the ident, from cell 18 to the end of the row */
 const IDENT_CELLS = 5;
 /** The cells of the radial with its degree sign and `Fr` (16-21), and of the distance with its unit (16-21) */
 const REFERENCE_CELLS = 6;
 /** The index of `Ok?` among the fields */
-const OK_FIELD = 5;
+const OK_FIELD = 6;
+/** The message for an ident without a waypoint, over the latitude and the longitude (the KLN 89 trainer, 2026-12-05) */
+const NO_SUCH = 'NoSuch';
+const WPT = ' Wpt  ';
+/** The cells of a row the message's part hides: the blank before the latitude or the longitude, and the coordinate */
+const COORDINATE_CELLS = 12;
 
 type InitializationChildren = {
     date: DateEditor,
     time: TimeEditor,
     zone: ZoneSelect,
+    waypoint: WaypointEditor,
     latitude: LatitudeEditor,
     longitude: LongitudeEditor,
     ok: Button,
@@ -46,16 +55,27 @@ type InitializationChildren = {
  *         0000000000111111111122
  *         01234567890123456789012
  * row 0  | 04 DEC 26   2252 UTC  |   date 1-9, time 13-16, zone 18-20
- * row 1  | WPT:         Ref KMRJ |   `WPT:` 1-4, its field 6-10, `Ref` 14-16, the ident from 18
+ * row 1  | WPT: KLO     Ref KMRJ |   `WPT:` 1-4, its field 6-10, `Ref` 14-16, the ident from 18
  * row 2  | N 42<deg>56.92'     78<deg>Fr |   latitude 1-11; the radial right aligned in 16-18, the degree sign 19, `Fr` 20-21
  * row 3  | W 89<deg>55.09' Ok?  14nm |   longitude 1-11; `Ok?` 13-15; the distance right aligned to cell 19, its unit 20-21
  * ```
  *
- * - The fields in order: date, time, zone, latitude, longitude, `Ok?`. The cursor is on `Ok?` when the page appears;
- *   turned off and on again it is on the date. The outer knob stops at both ends.
+ * - The fields in order: date, time, zone, `WPT:`, latitude, longitude, `Ok?`. The cursor is on `Ok?` when the page
+ *   appears; turned off and on again it is on the date. The outer knob stops at both ends.
  * - The date and the time are the clock's in the selected zone, and run; the time shows hours and minutes only.
- * - The WPT field, whose entry fills in the position of a waypoint (3-6), comes with session 4: until then its cells
- *   are blank and the cursor does not stop there.
+ * - `WPT:` takes the position of a waypoint (3-6; spec of session 4, section 8; the trainer, 2026-12-05): an untyped ident
+ *   field (WaypointEditor) whose waypoint is taken with one ENT, without approval. The waypoint's position goes to the
+ *   receiver as an entered coordinate does, the reference is searched again, the field keeps the ident and the cursor
+ *   goes to `Ok?`. The field is blank at every start.
+ *     - Of several waypoints with the ident the pilot chooses one on a full-screen Duplicate Waypoint page
+ *       (StartupDuplicateWaypointPage), pushed over this page, which keeps its state under it; ENT there takes the row's
+ *       waypoint at once, CLR returns with the old ident.
+ *     - An ident without a waypoint: the page has no scratchpad, so it shows `NoSuch` over ` Wpt` itself, in reverse
+ *       video in cells 0 to 5 of the latitude's and the longitude's rows, the two coordinates hidden; the rest of both
+ *       rows stays. The message stays until the next input of any of the unit's controls but the power knob
+ *       (beforeControl: a knob, the pull of the inner knob, CRSR or any button; an event of another instrument does not
+ *       end it), not by time; that input ends the entry, the field showing the last waypoint taken, and then acts as it
+ *       would without the message (the trainer: the message went when the cursor moved).
  * - The position is the receiver's (`props.gps.coords`): the last position before its fix, where the aircraft is
  *   with it. An accepted latitude or longitude goes to the receiver with the other half shown, and its search starts
  *   again from there (spec of session 3, section 7); the receiver saves the position as it always does.
@@ -81,6 +101,14 @@ export class InitializationPage extends FullScreenPage {
      * too, so that a search that ends later changes nothing
      */
     private searchCount = 0;
+    /** The waypoint `WPT:` took last; null until one is taken */
+    private waypoint: Facility | null = null;
+    /** Whether `NoSuch` / ` Wpt` shows */
+    private noSuchWaypoint = false;
+    private readonly latitudeRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    private readonly longitudeRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    private readonly noSuchRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    private readonly wptRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
 
     constructor(props: PageProps) {
         super(props);
@@ -93,6 +121,21 @@ export class InitializationPage extends FullScreenPage {
             date: new DateEditor(zoneNow, date => props.clock.set(props.timezones.withZoneDate(props.clock.now(), date.year, date.month, date.day))),
             time: new TimeEditor(zoneNow, (hours, minutes) => props.clock.set(props.timezones.withZoneTime(props.clock.now(), hours, minutes))),
             zone: new ZoneSelect(props.timezones),
+            waypoint: new WaypointEditor(props, {
+                value: () => this.waypoint,
+                entered: facility => {
+                    this.waypoint = facility;
+                    props.gps.initializePosition(facility.lat, facility.lon);
+                    this.search();
+                    this.cursorController.focusField(this.children.get('ok'));
+                },
+                approval: false,
+                unknown: () => this.noSuchWaypoint = true,
+                duplicates: (ident, facilities) => new Promise<Facility | null>(resolve => {
+                    const main = props.pageManager.getMainPage()!;
+                    main.pushOverlayPage(new StartupDuplicateWaypointPage(props, main, ident, facilities, resolve));
+                }),
+            }),
             latitude: new LatitudeEditor(() => coords.lat, value => {
                 props.gps.initializePosition(value, coords.lon);
                 this.search();
@@ -162,9 +205,13 @@ export class InitializationPage extends FullScreenPage {
         return (
             <pre>
                 {' '}{c.get('date').render()}{BLANKS(3)}{c.get('time').render()}{' '}{c.get('zone').render()}{`${BLANKS(2)}\n`}
-                {` WPT:${BLANKS(6)}${BLANKS(3)}Ref `}{c.get('ident').render()}{'\n'}
-                {' '}{c.get('latitude').render()}{BLANKS(4)}{c.get('radial').render()}{' \n'}
-                {' '}{c.get('longitude').render()}{' '}{c.get('ok').render()}{c.get('distance').render()}{' '}
+                {' WPT: '}{c.get('waypoint').render()}{`${BLANKS(3)}Ref `}{c.get('ident').render()}{'\n'}
+                <span ref={this.latitudeRef}>{' '}{c.get('latitude').render()}</span>
+                <span ref={this.noSuchRef} class="d-none"><span class="inverted">{NO_SUCH}</span>{BLANKS(COORDINATE_CELLS - NO_SUCH.length)}</span>
+                {BLANKS(4)}{c.get('radial').render()}{' \n'}
+                <span ref={this.longitudeRef}>{' '}{c.get('longitude').render()}</span>
+                <span ref={this.wptRef} class="d-none"><span class="inverted">{WPT}</span>{BLANKS(COORDINATE_CELLS - WPT.length)}</span>
+                {' '}{c.get('ok').render()}{c.get('distance').render()}{' '}
             </pre>
         );
     }
@@ -176,10 +223,27 @@ export class InitializationPage extends FullScreenPage {
         this.children.get('ident').text = this.identText();
         this.children.get('radial').text = this.radialText();
         this.children.get('distance').text = this.distanceText();
+        if (TickController.checkRef(this.latitudeRef, this.longitudeRef, this.noSuchRef, this.wptRef)) {
+            //The message hides the coordinates: nothing covers
+            const message = this.noSuchWaypoint;
+            this.latitudeRef.instance.classList.toggle('d-none', message);
+            this.longitudeRef.instance.classList.toggle('d-none', message);
+            this.noSuchRef.instance.classList.toggle('d-none', !message);
+            this.wptRef.instance.classList.toggle('d-none', !message);
+        }
+    }
+
+    /** The next input of a control ends the message and the entry of `WPT:`, and then acts as it would without them */
+    public beforeControl(): void {
+        if (this.noSuchWaypoint) {
+            this.noSuchWaypoint = false;
+            this.children.get('waypoint').cancel();
+        }
     }
 
     public destroy(): void {
         this.searchCount++;
+        this.children.get('waypoint').cancel();
         super.destroy();
     }
 }

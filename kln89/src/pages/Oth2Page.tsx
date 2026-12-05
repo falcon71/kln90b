@@ -109,8 +109,12 @@ class SatelliteField implements Field {
         return false;
     }
 
+    /**
+     * A digit of the PC keyboard acts as one step of the inner knob: it toggles the satellite (spec of session 4, section
+     * 7: the field takes the keys of its value, the digits). The number itself is the row's and cannot be typed
+     */
     public keyboard(key: string): boolean {
-        return false;
+        return /^[0-9]$/.test(key) && this.toggle();
     }
 }
 

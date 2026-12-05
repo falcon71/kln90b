@@ -153,4 +153,36 @@ describe('SET 8', () => {
         const {unit} = await set8Unit({[KEY + 'baroUnit']: 'mmHg', [KEY + 'altitudeUnit']: 'yd', [KEY + 'distanceUnit']: 'mi'});
         expect(page(unit).slice(1)).toEqual(['Baro    : "     ', 'Alt-APT : ft    ', 'Dist-Vel: nm-kt ']);
     });
+
+    it('chooses a unit by the key of its first character, at once, and the cursor stays (keyboard)', async () => {
+        const {unit, props} = await set8Unit();
+        unit.panel.crsr();
+        await unit.ticks();
+        const cursor = mainPage(unit).getPage().cursorController;
+        expect(cursor.keyboard('H')).toBe(true);
+        await unit.ticks();
+        expect(page(unit)[1]).toBe('Baro    : hP    ');
+        expect(props.userSettings.getSetting('baroUnit').get()).toBe('hP');
+        expect(cursor.keyboard('M')).toBe(true);
+        await unit.ticks();
+        expect(page(unit)[1]).toBe('Baro    : mB    ');
+        expect(await cursorCells(unit)).toEqual(['r1 17-18']);
+        unit.panel.outer(2);
+        expect(cursor.keyboard('K')).toBe(true);
+        await unit.ticks();
+        expect(page(unit)[3]).toBe(`Dist-Vel: km-${KPH} `);
+        expect(props.userSettings.getSetting('distanceUnit').get()).toBe('km');
+    });
+
+    it('refuses a key no unit starts with: the unit stays (keyboard)', async () => {
+        const {unit, props} = await set8Unit();
+        unit.panel.crsr();
+        const cursor = mainPage(unit).getPage().cursorController;
+        expect(cursor.keyboard('X')).toBe(false);
+        expect(cursor.keyboard('1')).toBe(false);
+        await unit.ticks();
+        expect(page(unit)[1]).toBe('Baro    : "     ');
+        expect(props.userSettings.getSetting('baroUnit').get()).toBe('inHg');
+        expect(await cursorCells(unit)).toEqual(['r1 17-18']);
+    });
 });

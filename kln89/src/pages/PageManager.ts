@@ -30,7 +30,11 @@ export class PageManager implements DisplayTickable {
     /** Builds the page container in the instrument's container and shows the NullPage */
     Init(bus: EventBus): void {
         console.log("PageManager ready");
-        this.setupContainer(PageContainer, {bus});
+        this.setupContainer(PageContainer, {
+            bus,
+            keyboardStartable: () => this.getMainPage()?.canStartKeyboard() ?? false,
+            keyboardAvailable: () => this.getMainPage()?.isKeyboardAvailable() ?? false,
+        });
         this.setCurrentPage(NullPage, {});
     }
 
@@ -68,6 +72,19 @@ export class PageManager implements DisplayTickable {
     public getMainPage(): MainPage | null {
         const page = this.getCurrentPage();
         return page instanceof MainPage ? page : null;
+    }
+
+    /** Whether keyboard mode is on (PageContainer) */
+    public isKeyboardActive(): boolean {
+        return this.container?.isKeyboardActive ?? false;
+    }
+
+    /**
+     * Ends keyboard mode when it is on, and otherwise starts it where it is available. KLN89BCore turns the cursor on
+     * before (PageContainer.toggleKeyboard)
+     */
+    public toggleKeyboard(): void {
+        this.container!.toggleKeyboard();
     }
 
     tick(blink: boolean): void {

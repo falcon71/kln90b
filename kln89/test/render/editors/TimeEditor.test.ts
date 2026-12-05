@@ -111,4 +111,66 @@ describe('the time editor', () => {
         expect(await row0(unit)).toEqual([DATE + '1200 UTC     ', '..........UUUU.........', '..........uuuu.........']);
         expect(props.clock.now().getHours()).toBe(12);
     });
+
+    it('takes digit keys part by part: 1, 4, 3, 0 and ENT set 14:30', async () => {
+        const {unit, props, page} = await onTime();
+        for (const key of '143') {
+            expect(page.cursorController.keyboard(key)).toBe(true);
+        }
+        await unit.ticks();
+        expect(time(unit)).toBe('143_');
+        expect(page.cursorController.keyboard('0')).toBe(true);
+        // The last part keeps the cursor
+        expect((await row0(unit))[1]).toBe('..........UUUI.........');
+        unit.panel.ent();
+        await unit.ticks();
+        const now = props.clock.now();
+        expect([now.getHours(), now.getMinutes()]).toEqual([14, 30]);
+    });
+
+    it('refuses a letter and a key no hour starts with: nothing changes, the field stays closed', async () => {
+        const {unit, page} = await onTime();
+        expect(page.cursorController.keyboard('A')).toBe(false);
+        expect(page.cursorController.keyboard('3')).toBe(false);
+        expect(await row0(unit)).toEqual([DATE + '1200 UTC     ', '..........UUUU.........', '..........uuuu.........']);
+        expect(page.cursorController.keyboard('2')).toBe(true);
+        expect(page.cursorController.keyboard('X')).toBe(false);
+        await unit.ticks();
+        expect(time(unit)).toBe('20__');
+    });
+
+    it('opens again by a key on the first part, every other part not entered, after an entry closed with CLR', async () => {
+        const {unit, page} = await onTime();
+        unit.panel.inner(1);
+        unit.panel.outer(1);
+        unit.panel.inner(3);
+        await unit.ticks();
+        expect(time(unit)).toBe('002_');
+        unit.panel.clr();
+        expect(page.cursorController.keyboard('1')).toBe(true);
+        expect(await row0(unit)).toEqual([DATE + '10__ UTC     ', '..........IIUU.........', '..........BBuu.........']);
+    });
+
+    it('gives the first hour a digit starts, not the next one after the hour the knob set: 15, then 1 gives 10', async () => {
+        const {unit, page} = await onTime();
+        unit.panel.inner(16);
+        await unit.ticks();
+        expect(time(unit)).toBe('15__');
+        expect(page.cursorController.keyboard('1')).toBe(true);
+        await unit.ticks();
+        expect(time(unit)).toBe('10__');
+    });
+
+    it('types the last digit of the minutes again: 1430 then 5 gives 14:35', async () => {
+        const {unit, props, page} = await onTime();
+        for (const key of '14305') {
+            expect(page.cursorController.keyboard(key)).toBe(true);
+        }
+        await unit.ticks();
+        expect(time(unit)).toBe('1435');
+        unit.panel.ent();
+        await unit.ticks();
+        const now = props.clock.now();
+        expect([now.getHours(), now.getMinutes()]).toEqual([14, 35]);
+    });
 });

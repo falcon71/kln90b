@@ -1,4 +1,4 @@
-import {DisplayComponent, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
+import {DisplayComponent, Facility, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {reportErrors} from "@klncore/ErrorEvent";
 import {NO_CHILDREN, Page, PageProps} from "./Page";
 import {FourLinePage} from "./FourLinePage";
@@ -7,17 +7,26 @@ import {StatusColumn} from "../controls/StatusColumn";
 import {PageTreeController} from "./PageTreeController";
 import {buildPageTree} from "./PageTrees";
 import {
+    EVT_ALT,
     EVT_CLR,
     EVT_CURSOR,
+    EVT_DCT,
     EVT_ENT,
     EVT_INNER_LEFT,
     EVT_INNER_RIGHT,
+    EVT_MSG,
+    EVT_NRST,
+    EVT_OBS,
     EVT_OUTER_LEFT,
     EVT_OUTER_RIGHT,
+    EVT_SCAN,
     EVT_SCAN_LEFT,
     EVT_SCAN_RIGHT,
 } from "../HEvents";
 import {DOT_WIDTH_PX, PAGE_AREA_COLUMN, PAGE_BAR, pageBarColumn, ROWS, STATUS_COLUMNS} from "../Screen";
+import {ApprovalEntry, ApprovalResult, WaypointConfirmPage} from "./WaypointConfirmPage";
+import {DuplicateWaypointPage} from "./DuplicateWaypointPage";
+import {routeKeyboardEvent} from "../services/KeyboardService";
 
 export interface MainPageProps extends PageProps {
     /** The page the unit shows first */
@@ -28,6 +37,17 @@ export interface MainPageProps extends PageProps {
      */
     firstOverlay?: FullScreenPage;
 }
+
+/**
+ * The events of the unit's own controls that a full-screen page hears of before it acts on them (beforeControl): the
+ * buttons, the knobs, CRSR, the pull of the inner knob and its turns while pulled. Not the power knob, not the toggle of
+ * keyboard mode and its keys, which are no control of the real unit, not the external GPS APR switch, and no event of
+ * another instrument
+ */
+const CONTROL_EVENTS = [
+    EVT_MSG, EVT_OBS, EVT_ALT, EVT_NRST, EVT_DCT, EVT_CLR, EVT_ENT,
+    EVT_CURSOR, EVT_OUTER_LEFT, EVT_OUTER_RIGHT, EVT_INNER_LEFT, EVT_INNER_RIGHT, EVT_SCAN, EVT_SCAN_LEFT, EVT_SCAN_RIGHT,
+];
 
 /** The divider between the status column and the page area, in the cell after the status column on every row */
 const DIVIDER = Array(ROWS).fill('|').join('\n');
@@ -140,7 +160,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     constructor(props: MainPageProps) {
         super(props);
         this.pageStack = new PageStack(props.page);
-        this.statusColumn = new StatusColumn(props.bus, () => this.getPage(), props.unitFormat);
+        this.statusColumn = new StatusColumn(props.bus, () => this.getPage(), props.unitFormat, () => props.pageManager.isKeyboardActive());
         this.pageTreeController = new PageTreeController(buildPageTree(props), props.page, props, page => this.showPage(page));
         if (props.firstOverlay !== undefined) {
             this.overlayStack.push(props.firstOverlay);
@@ -214,6 +234,44 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         this.rerenderPage = true;
     }
 
+    /**
+     * Shows page 1 of the waypoint's type for the approval of an entry (WaypointConfirmPage), pushed over the page shown,
+     * from the next display tick
+     * @param facility the waypoint the entry found
+     * @param editor the entry, which the outer knob and CRSR close (a WaypointEditor so far)
+     * @param result told when ENT approves the waypoint or CLR drops it; the page has popped itself by then
+     * @returns false, and nothing shows, for a facility the unit has no page for (a runway, a visual point)
+     */
+    public showWaypointConfirmation(facility: Facility, editor: ApprovalEntry, result: ApprovalResult): boolean {
+        if (!WaypointConfirmPage.canShow(facility)) {
+            return false;
+        }
+        this.pushPage(new WaypointConfirmPage(this.props, this, facility, editor, result));
+        return true;
+    }
+
+    /**
+     * Shows the Duplicate Waypoint page (DuplicateWaypointPage), pushed over the page shown, from the next display tick
+     * @param ident the ident the waypoints have
+     * @param facilities the waypoints, nearest to the present position first
+     * @returns the waypoint the pilot chose, or null at CLR or when the page is destroyed (a power-off); its
+     *          continuations run after the page has popped itself
+     */
+    public selectDuplicateWaypoint(ident: string, facilities: Facility[]): Promise<Facility | null> {
+        return new Promise<Facility | null>(resolve => this.pushPage(new DuplicateWaypointPage(this.props, this, ident, facilities, resolve)));
+    }
+
+    /**
+     * Shows the page type next to the type of the given page as the base page, from the next display tick; the pages
+     * pushed over the old base page close. For a pushed page that stands for a type of the tree without being its page
+     * (WaypointConfirmPage), whose outer knob counts from its own type
+     * @param page a page whose class is a slot of the tree
+     * @param direction 1 clockwise, -1 counter-clockwise
+     */
+    public movePageTypeFrom(page: FourLinePage, direction: -1 | 1): void {
+        this.pageTreeController.movePageFrom(page, direction);
+    }
+
     /** Shows a full-screen page over the frame from the next display tick, until it is popped */
     public pushOverlayPage(page: FullScreenPage): void {
         this.overlayStack.push(page);
@@ -231,6 +289,27 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         return this.overlayStack.getCurrentPage();
     }
 
+    /**
+     * Whether keyboard mode can start: the frame shows, and its page has the cursor on (spec of session 4, section 9: it
+     * needs a page with a cursor). Not on a full-screen page, which has no status column to show `*KYBD*` or to click
+     * on, as the KLN 90B has it
+     */
+    public canStartKeyboard(): boolean {
+        return this.getOverlayPage() === null && this.getPage().isCursorActive();
+    }
+
+    /**
+     * Whether keyboard mode that is on stays on: the frame shows, and its page has the cursor on or continues an entry
+     * (the approval of a waypoint, which has no cursor of its own and where the mode cannot start)
+     */
+    public isKeyboardAvailable(): boolean {
+        if (this.getOverlayPage() !== null) {
+            return false;
+        }
+        const page = this.getPage();
+        return page.isCursorActive() || page.continuesEntry();
+    }
+
     /** The tree controller's callback: swaps the base page */
     private showPage(page: FourLinePage): void {
         this.pageStack.setBasePage(page);
@@ -239,10 +318,12 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
 
     /**
      * With the cursor off, the outer knob selects the page type and the inner one the page (3-11, 3-12). With the cursor
-     * on, both knobs go to the cursor controller, the pulled inner knob as the pushed one. CRSR, CLR and ENT go to the
+     * on, both knobs go to the cursor controller, the pulled inner knob as the pushed one, unless the page takes the
+     * pulled knob itself (a waypoint page with the cursor on its ident scans within a prefix). CRSR, CLR and ENT go to the
      * page, which passes CLR and ENT to the field under the cursor. A full-screen page takes every event while it shows.
      *
-     * A page pushed over the page tree that does not handle a knob with the cursor off is popped, and the knob acts on
+     * A page pushed over the page tree that does not handle a knob with the cursor off (FourLinePage.innerLeft and
+     * outerLeft and their pairs; the approval of a waypoint handles both) is popped, and the knob acts on
      * the page beneath, until a page handles it: the KLN 89 trainer does so, as the KLN 90B's MainPage notes
      * (kln90b/docs/architecture.md, "MainPage dispatch rules"). The pulled inner knob goes only to the page's scan handler
      * and never pops a page, as on the KLN 90B: the trainer evidence covers the outer and the inner knob only, so this is
@@ -255,6 +336,11 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         }
         const page = this.getPage();
         const cursor = page.cursorController;
+        //A key of keyboard mode goes to the field under the cursor, and to nothing else: a key the field does not take
+        //changes nothing, it never pops a pushed page
+        if (routeKeyboardEvent(evt, cursor)) {
+            return true;
+        }
         // noinspection FallThroughInSwitchStatementJS
         switch (evt) {
             case EVT_CURSOR:
@@ -269,7 +355,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
                     this.pageTreeController.movePage(1);
                     return true;
                 }
-                return this.popAndDispatch(evt);
+                return page.outerRight() || this.popAndDispatch(evt);
             case EVT_OUTER_LEFT:
                 if (cursor.cursorActive) {
                     cursor.outerLeft();
@@ -278,10 +364,12 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
                     this.pageTreeController.movePage(-1);
                     return true;
                 }
-                return this.popAndDispatch(evt);
+                return page.outerLeft() || this.popAndDispatch(evt);
             case EVT_SCAN_RIGHT:
                 if (!cursor.cursorActive) {
                     return page.scanRight();
+                } else if (page.scanRight()) {
+                    return true; //The scan within a prefix on a waypoint page's ident (3-23, 3-24)
                 }
             //Falltrough! Based on the KLN 89 trainer it behaves like EVT_INNER_RIGHT when the cursor is active
             case EVT_INNER_RIGHT:
@@ -296,6 +384,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             case EVT_SCAN_LEFT:
                 if (!cursor.cursorActive) {
                     return page.scanLeft();
+                } else if (page.scanLeft()) {
+                    return true;
                 }
             //Falltrough! Based on the KLN 89 trainer it behaves like EVT_INNER_LEFT when the cursor is active
             case EVT_INNER_LEFT:
@@ -321,10 +411,21 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
 
     /**
      * The events while a full-screen page shows. Its cursor takes the knobs; with its cursor off they do nothing, and a
-     * knob never pops it, as with the KLN 90B's overlays (kln90b/docs/architecture.md, "MainPage dispatch rules")
+     * knob never pops it, as with the KLN 90B's overlays (kln90b/docs/architecture.md, "MainPage dispatch rules"). The
+     * page hears first of every input of the unit's own controls but the power knob (FullScreenPage.beforeControl,
+     * CONTROL_EVENTS): the knobs, the pull and push of the inner knob, CRSR and every button, also those that then do
+     * nothing on the page. An event of another instrument or an unknown one is no input of the unit
      */
     private onOverlayEvent(overlay: FullScreenPage, evt: string): boolean {
+        if (CONTROL_EVENTS.indexOf(evt) !== -1) {
+            overlay.beforeControl();
+        }
         const cursor = overlay.cursorController;
+        //Keyboard mode is never on over a full-screen page (isKeyboardAvailable), so no key comes from the keyboard. A
+        //key event that comes all the same goes to the field under the cursor, as on the page area
+        if (routeKeyboardEvent(evt, cursor)) {
+            return true;
+        }
         // noinspection FallThroughInSwitchStatementJS
         switch (evt) {
             case EVT_CURSOR:

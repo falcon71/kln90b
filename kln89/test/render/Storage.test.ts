@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {BootOptions, bootUnit, HeadlessUnit} from '../harness/boot';
-import {GPSSatelliteState} from '@microsoft/msfs-sdk';
+import {GPSSatelliteState, ICAO} from '@microsoft/msfs-sdk';
 import {PropsReadyEvent} from '../../src/KLN89BCore';
 import {PageProps} from '../../src/pages/Page';
 import {KLN89BUserSettings} from '../../src/settings/KLN89BUserSettings';
@@ -14,6 +14,9 @@ const KLN90B_STORAGE = {
     'TEST.profile_1.powercycles': 41,
     'TEST.profile_1.activeWaypoint': 'A      KXYZ ',
 };
+
+/** A waypoint in the saved format V2, as the last waypoints are kept */
+const v2 = (type: string, region: string, ident: string) => ICAO.valueToStringV2(ICAO.value(type, region, '', ident));
 
 /** Boots a unit and returns it with the user settings it published in its props */
 async function bootWithSettings(options: BootOptions): Promise<{ unit: HeadlessUnit, settings: KLN89BUserSettings }> {
@@ -94,6 +97,51 @@ describe('the storage of the KLN 89B', () => {
         }
         expect(storage['TEST.profile_1.powercycles']).toBe(41);
         expect(storage['TEST.profile_1.activeWaypoint']).toBe('A      KXYZ ');
+    });
+
+    it('keeps the first character and the last waypoints under KLN89B. and leaves the KLN 90B ones alone', async () => {
+        const kln90bWaypoints = {
+            ...KLN90B_STORAGE,
+            'TEST.profile_1.vorPageWpt': v2('V', 'LS', 'TRA'),
+            'TEST.profile_1.ndbPageWpt': v2('N', 'LS', 'BZ'),
+            'TEST.profile_1.intPageWpt': v2('W', 'LS', 'ADAME'),
+        };
+        const read = vi.spyOn(globalThis as any, 'GetStoredData');
+        const {unit, settings} = await bootWithSettings({storage: kln90bWaypoints});
+        expect(settings.getSetting('defaultFirstCharacter').get()).toBe('A');
+        expect(settings.getSetting('lastVor').get()).toBe('');
+        expect(settings.getSetting('lastNdb').get()).toBe('');
+        expect(settings.getSetting('lastInt').get()).toBe('');
+        const klo = v2('V', 'LS', 'KLO');
+        settings.getSetting('defaultFirstCharacter').set('K');
+        settings.getSetting('lastVor').set(klo);
+        settings.getSetting('lastNdb').set(v2('N', 'K1', 'AIG'));
+        settings.getSetting('lastInt').set(v2('W', 'LS', 'BADAN'));
+        unit.panel.power();
+        await unit.ticks(4);
+        unit.panel.power();
+        await unit.ticks(4);
+
+        const storage = unit.storage();
+        expect(storage['KLN89B.TEST.profile_1.defaultFirstCharacter']).toBe('K');
+        expect(storage['KLN89B.TEST.profile_1.lastVor']).toBe(klo);
+        expect(storage['KLN89B.TEST.profile_1.lastNdb']).toBe(v2('N', 'K1', 'AIG'));
+        expect(storage['KLN89B.TEST.profile_1.lastInt']).toBe(v2('W', 'LS', 'BADAN'));
+        for (const key of Object.keys(storage).filter(key => !(key in kln90bWaypoints))) {
+            expect(key).toMatch(/^KLN89B\./);
+        }
+        for (const [key, value] of Object.entries(kln90bWaypoints)) {
+            expect(storage[key]).toEqual(value);
+        }
+        for (const [key] of read.mock.calls) {
+            expect(key).toMatch(/^persistent-setting\.KLN89B\./);
+        }
+
+        // The next start reads them back
+        const {settings: second} = await bootWithSettings({storage});
+        expect(second.getSetting('defaultFirstCharacter').get()).toBe('K');
+        expect(second.getSetting('lastVor').get()).toBe(klo);
+        expect(second.getSetting('lastInt').get()).toBe(v2('W', 'LS', 'BADAN'));
     });
 
     it('keeps the memory of the receiver under KLN89B. and neither reads nor writes the KLN 90B memory', async () => {

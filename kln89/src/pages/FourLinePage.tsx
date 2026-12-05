@@ -60,6 +60,15 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
         return this.cursorController.cursorActive;
     }
 
+    /**
+     * Whether the page continues an entry of the page beneath it while its own cursor is off, as the approval of a
+     * waypoint does (WaypointConfirmPage): keyboard mode that is on stays on over it, so that ENT by the keyboard can
+     * approve. The mode cannot start there: the page has no cursor
+     */
+    public continuesEntry(): boolean {
+        return false;
+    }
+
     public setCurrentPage(page: number): void {
         this.currentPage = Math.min(Math.max(page, 0), this.numPages - 1);
         this.requiresRedraw = true;
@@ -86,7 +95,23 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
         return false;
     }
 
-    /** The inner knob turned while it is pulled out (scan). Returns whether the page handled it; the default does nothing */
+    /**
+     * The outer knob with the cursor off, on a page pushed over the page tree, as innerLeft. The default does nothing, and
+     * the page is popped (MainPage.onInteractionEvent)
+     */
+    public outerLeft(): boolean {
+        return false;
+    }
+
+    public outerRight(): boolean {
+        return false;
+    }
+
+    /**
+     * The inner knob turned while it is pulled out (scan), with the cursor off or on. Returns whether the page handled
+     * it; the default does nothing. With the cursor on, a page that returns false gets the turn as the pushed inner knob
+     * (MainPage)
+     */
     public scanLeft(): boolean {
         return false;
     }

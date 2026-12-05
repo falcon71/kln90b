@@ -58,6 +58,15 @@ export abstract class FullScreenPage extends DisplayComponent<PageProps> impleme
         return false;
     }
 
+    /**
+     * Called by MainPage before it gives the page the input of any of the unit's own controls but the power knob: a knob,
+     * the pull or push of the inner knob, CRSR or any button, also one that then does nothing on the page; not an event
+     * of another instrument, nor keyboard mode's (MainPage, CONTROL_EVENTS). The default does nothing; the
+     * Initialization page ends its message there
+     */
+    public beforeControl(): void {
+    }
+
     /** The DOM changes only here, in a display tick */
     protected redraw(): void {
     }

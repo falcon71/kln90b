@@ -475,4 +475,25 @@ describe('OTH 2', () => {
             expect(pageId(unit)).toBe('*CRSR*');
         });
     });
+
+    it('toggles the satellite under the cursor with a digit key, as an inner step does, and refuses a letter', async () => {
+        const {unit, props} = await oth2Unit(SEVEN);
+        unit.panel.crsr();
+        unit.panel.outer(1);
+        await unit.ticks();
+        const cursor = mainPage(unit).getPage().cursorController;
+        expect(cursor.keyboard('A')).toBe(false);
+        expect(cursor.keyboard(' ')).toBe(false);
+        await unit.ticks();
+        expect(page(unit)[2]).toBe('08  Gd  9 76 282');
+        expect(cursor.keyboard('8')).toBe(true);
+        await unit.ticks();
+        expect(page(unit)[2]).toBe('08  Ds  9 76 282');
+        expect(props.gps.isDeselected(8)).toBe(true);
+        expect(cursorRow(unit)).toBe(2);
+        expect(cursor.keyboard('3')).toBe(true);
+        await unit.ticks();
+        expect(page(unit)[2]).toBe('08  Gd  9 76 282');
+        expect(unit.errors).toEqual([]);
+    });
 });

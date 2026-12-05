@@ -50,6 +50,18 @@ export class PageTreeController {
     }
 
     /**
+     * Selects the page type next to the type of the given page, which need not be the page shown: a waypoint page shown
+     * for its approval over another page (WaypointConfirmPage). The page given is not shown, and the page its type was
+     * left on stays the one the type remembers
+     * @param page a page of the type to count from; its class must be a slot of the tree
+     * @param direction forward or backwards
+     */
+    public movePageFrom(page: FourLinePage, direction: number): void {
+        [this.pageIndex] = this.getPageIndices(page);
+        this.movePage(direction);
+    }
+
+    /**
      * Selects the next subpage in the right pagetree. The screens of the page shown are read at each step, so a page
      * whose number of screens changes while it shows (OTH 2) is walked by the number it has now (FourLinePage.numPages)
      * @param direction forward or backwards

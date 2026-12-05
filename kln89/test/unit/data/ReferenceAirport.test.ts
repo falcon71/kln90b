@@ -7,6 +7,7 @@ import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClien
 import {airport} from '@klncore/testing/navdata/builders';
 import {clearStatic} from '@klncore/testing/sim/staticCaches';
 import {coreSimEnv} from '@klncore/testing/sim/install';
+import {KLNMagvar} from '@klncore/data/navdata/KLNMagvar';
 import {ReferenceAirportSearch} from '../../../src/data/navdata/ReferenceAirport';
 import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN89BUserWaypoints';
 
@@ -18,7 +19,9 @@ beforeEach(() => {
 function searchOver(database: Facility[], user: Facility[] = []): ReferenceAirportSearch {
     const repo = KLNFacilityRepository.getRepository(new EventBus(), MAX_USER_WAYPOINTS);
     user.forEach(f => repo.add(f));
-    return new ReferenceAirportSearch(new KLNFacilityLoader(new MemoryFacilityClient(database) as unknown as ActualFacilityClient, repo));
+    //The unit's model, never ticked: its own variation is 0, so only the variation at the airport turns the radial
+    const magvar = new KLNMagvar(() => ({lat: 0, lon: 0}), {userMagvar: 0, obsWaypoint: () => null});
+    return new ReferenceAirportSearch(new KLNFacilityLoader(new MemoryFacilityClient(database) as unknown as ActualFacilityClient, repo), magvar);
 }
 
 // The airports lie on the equator, where a degree of longitude is 60.107 NM (the SDK's earth radius, 6378100 m) and the bearing between two of them is 90 or 270.

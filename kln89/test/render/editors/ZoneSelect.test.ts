@@ -54,4 +54,25 @@ describe('the zone select', () => {
         expect(looks.text[0]).toBe('01 JUN 26 0800 ATS     ');
         expect(looks.lit[0]).toBe('...............UUU.....');
     });
+
+    it('takes a key a zone starts with: C chooses the first zone with C after the current one, and the cursor stays', async () => {
+        const {unit, page, props} = await onZone();
+        expect(page.cursorController.keyboard('C')).toBe(true);
+        expect(await row0(unit)).toBe('01 JUN 26 0600 CST     ');
+        expect(page.cursorController.keyboard('C')).toBe(true);
+        expect((await row0(unit)).substring(15, 18)).toBe('CDT');
+        expect(page.cursorController.keyboard('C')).toBe(true);
+        expect((await row0(unit)).substring(15, 18)).toBe('CST');
+        expect(page.cursorController.keyboard('U')).toBe(true);
+        expect((await row0(unit)).substring(15, 18)).toBe('UTC');
+        expect(props.timezones.current().code).toBe('UTC');
+        expect(unit.screen.mask()[0].substring(15, 18)).toMatch(/^[Uu]{3}$/);
+    });
+
+    it('refuses a key no zone starts with, and a digit', async () => {
+        const {unit, page} = await onZone();
+        expect(page.cursorController.keyboard('B')).toBe(false);
+        expect(page.cursorController.keyboard('1')).toBe(false);
+        expect(await row0(unit)).toBe('01 JUN 26 1200 UTC     ');
+    });
 });
