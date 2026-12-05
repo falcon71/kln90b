@@ -4,7 +4,7 @@ import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {List} from "../../controls/List";
 import {SimpleListItem} from "../../controls/ListItem";
-import {RemarksChangedEvent} from "../../settings/RemarksManager";
+import {RemarksChangedEvent} from "@klncore/settings/RemarksManager";
 
 
 type Oth4PageTypes = {

@@ -4,7 +4,7 @@ import {KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {Sensors} from "../Sensors";
 import {VolatileMemory} from "../data/VolatileMemory";
 import {NearestUtils} from "../data/navdata/NearestUtils";
-import {RemarksManager} from "../settings/RemarksManager";
+import {RemarksManager} from "@klncore/settings/RemarksManager";
 import {Nearestlists} from "../data/navdata/NearestList";
 import {Scanlists} from "@klncore/data/navdata/Scanlist";
 import {MessageHandler} from "../data/MessageHandler";

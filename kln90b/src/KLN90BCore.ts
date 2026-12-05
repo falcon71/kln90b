@@ -55,7 +55,7 @@ import {KLN90BEepromSettings} from "./settings/KLN90BEepromSettings";
 import {EepromCalibration} from "./failures/EepromCalibration";
 import {NavMode, VolatileMemory} from "./data/VolatileMemory";
 import {NearestUtils} from "./data/navdata/NearestUtils";
-import {RemarksManager} from "./settings/RemarksManager";
+import {RemarksManager} from "@klncore/settings/RemarksManager";
 import {KLN90BUserRemarkSettings, NUM_REMARKS} from "./settings/KLN90BUserRemarkSettings";
 import {Nearestlists} from "./data/navdata/NearestList";
 import {NearestAirportFinder} from "./data/navdata/NearestAirportFinder";

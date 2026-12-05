@@ -1,6 +1,6 @@
 import {EventBus, FacilitySearchType, ICAO, IcaoValue, UserSettingManager} from '@microsoft/msfs-sdk';
-import {UserMemoryLostEvent} from "@klncore/PowerEvent";
-import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
+import {UserMemoryLostEvent} from "../PowerEvent";
+import {KLNFacilityLoader} from "../data/navdata/KLNFacilityLoader";
 
 export interface RemarksChangedEvent {
     /** The V2 ICAO string of the waypoint whose remarks changed */

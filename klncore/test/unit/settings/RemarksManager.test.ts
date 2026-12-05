@@ -1,13 +1,11 @@
 import {beforeEach, describe, expect, it} from 'vitest';
-import {AirportFacility, EventBus, Facility, FacilitySearchType, ICAO, IcaoValue} from '@microsoft/msfs-sdk';
-import {KLN90BUserRemarkSettings, NUM_REMARKS} from '../../../src/settings/KLN90BUserRemarkSettings';
-import {RemarksChangedEvent, RemarksManager} from '../../../src/settings/RemarksManager';
-import {UserMemoryLostEvent} from '@klncore/PowerEvent';
-import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
-import {ActualFacilityClient, KLNFacilityLoader} from '@klncore/data/navdata/KLNFacilityLoader';
-import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
-import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {airport} from '@klncore/testing/navdata/builders';
+import {AirportFacility, DefaultUserSettingManager, EventBus, Facility, FacilitySearchType, ICAO, IcaoValue, UserSettingDefinition} from '@microsoft/msfs-sdk';
+import {RemarkSettingsTypes, RemarksChangedEvent, RemarksManager} from '../../../src/settings/RemarksManager';
+import {UserMemoryLostEvent} from '../../../src/PowerEvent';
+import {ActualFacilityClient, KLNFacilityLoader} from '../../../src/data/navdata/KLNFacilityLoader';
+import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
+import {MemoryFacilityClient} from '../../../testing/navdata/MemoryFacilityClient';
+import {airport} from '../../../testing/navdata/builders';
 
 // Persisted user data, docs/architecture.md Core 7: an airport's remarks are stored in the slots rmk0 to rmk99. The
 // setting remarkFormat names the slots' format (#562): 0, the versions before, is the ident (padded to 4 characters)
@@ -15,7 +13,20 @@ import {airport} from '@klncore/testing/navdata/builders';
 // three lines. The page behavior (three lines of 11, at most 100 airports) is 3-47. Users keep their remarks across
 // versions, so the format is a contract (CLAUDE.md "Public contract with aircraft", persisted user data).
 const bus = new EventBus();
-const remarkSettings = KLN90BUserRemarkSettings.getManager(bus);
+const NUM_REMARKS = 100;
+const MAX_USER_WAYPOINTS = 250;
+
+/** The slots a unit passes in: rmk0 to rmk<count - 1> and the format of the slots, of an earlier version's default */
+function buildSlots(slotBus: EventBus, count: number): DefaultUserSettingManager<RemarkSettingsTypes> {
+    const defs: UserSettingDefinition<string | number>[] = [];
+    for (let i = 0; i < count; i++) {
+        defs.push({name: `rmk${i}`, defaultValue: ''});
+    }
+    defs.push({name: 'remarkFormat', defaultValue: 0});
+    return new DefaultUserSettingManager(slotBus, defs) as unknown as DefaultUserSettingManager<RemarkSettingsTypes>;
+}
+
+const remarkSettings = buildSlots(bus, NUM_REMARKS);
 const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
 const formatSetting = remarkSettings.getSetting('remarkFormat');
 
@@ -477,5 +488,23 @@ describe('remarks of an airport in a full list (#92)', () => {
 
         expect(() => manager.deleteRemarks(apt('KZZA'))).not.toThrow();
         expect(manager.getWaypointsWithRemarks()).toHaveLength(100);
+    });
+});
+
+describe('a unit with longer lines', () => {
+    it('stores and reloads three lines of 14 characters, and an unknown waypoint has blank lines of 14', () => {
+        const ownBus = new EventBus();
+        const slots = buildSlots(ownBus, 100);
+        const kaaa = airport('KAAA', 47, 8);
+        const lines: [string, string, string] = ['ABCDEFGHIJKLMN', '01234567890123', 'abcdefghijklmn'];
+        slots.getSetting('remarkFormat').set(2);
+        const manager = new RemarksManager(ownBus, slots, {slotCount: 100, lineLength: 14});
+
+        manager.saveRemarks(kaaa.icaoStruct, lines);
+
+        expect(slots.getSetting('rmk0').get()).toBe('A          KAAA    ABCDEFGHIJKLMN01234567890123abcdefghijklmn');
+        const reloaded = new RemarksManager(ownBus, slots, {slotCount: 100, lineLength: 14});
+        expect(reloaded.getRemarks(kaaa.icaoStruct)).toEqual(lines);
+        expect(reloaded.getRemarks(apt('KBBB'))).toEqual([' '.repeat(14), ' '.repeat(14), ' '.repeat(14)]);
     });
 });
