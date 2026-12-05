@@ -1,6 +1,6 @@
 import {EventBus, FacilityClient, FacilitySearchType, VorFacility} from "@microsoft/msfs-sdk";
 import {WaypointSelector} from "./WaypointSelector";
-import {isInDatabase} from "../../data/navdata/DatabaseVor";
+import {isInDatabase} from "@klncore/data/navdata/DatabaseVor";
 
 
 export class VorSelector extends WaypointSelector<VorFacility> {

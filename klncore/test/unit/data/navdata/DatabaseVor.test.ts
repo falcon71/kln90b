@@ -1,12 +1,12 @@
 import {describe, expect, it, vi} from 'vitest';
 import {FacilityClient, ICAO, VorType} from '@microsoft/msfs-sdk';
 import {filterInDatabase, firstInDatabase, isInDatabase, lastInDatabase} from '../../../../src/data/navdata/DatabaseVor';
-import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {airport, ndb, vor} from '@klncore/testing/navdata/builders';
+import {MemoryFacilityClient} from '../../../../testing/navdata/MemoryFacilityClient';
+import {airport, ndb, vor} from '../../../../testing/navdata/builders';
 
-// 2-2: the database holds VORs with their DME indicator. The sim lists localizers, VOTs and TACAN-only stations as VOR
+// KLN 90B 2-2: the database holds VORs with their DME indicator. The sim lists localizers, VOTs and TACAN-only stations as VOR
 // facilities too; the unit's database has none of them (#489)
-describe('isInDatabase (2-2, #489)', () => {
+describe('isInDatabase (KLN 90B 2-2, #489)', () => {
     it.each([
         ['VOR', VorType.VOR, true], ['VOR-DME', VorType.VORDME, true], ['VORTAC', VorType.VORTAC, true],
         ['DME', VorType.DME, true], ['user VOR', VorType.Unknown, true],
