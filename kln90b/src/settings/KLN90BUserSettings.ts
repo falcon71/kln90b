@@ -69,7 +69,6 @@ export type KLN90BUserSettingsTypes = CoreUserSettingsTypes & {
     totalTime: number;
     timezone: number;
     barounit: boolean;
-    barosetting: number;
     lastLatitude: number;
     lastLongitude: number;
     lastAlmanacDownload: number;

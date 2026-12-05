@@ -12,6 +12,10 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
                 name: "powercycles",
                 defaultValue: 0,
             },
+            {
+                name: "barosetting",
+                defaultValue: 29.92,
+            },
         ]);
     }
 
