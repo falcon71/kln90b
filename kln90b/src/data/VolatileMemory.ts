@@ -21,7 +21,7 @@ import {NearestWpt, unpackFacility} from "./navdata/NearestList";
 import {SavedWaypoint} from "./SavedWaypoint";
 import {KLN90BUserSettings} from "../settings/KLN90BUserSettings";
 import {Degrees, Feet, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
-import {isInMagvarCoverage} from "./navdata/MagvarCoverage";
+import {isInMagvarCoverage} from "@klncore/data/navdata/MagvarCoverage";
 import {Flightplan, KLNFlightplanLeg} from "./flightplan/Flightplan";
 import {ActiveWaypoint} from "./flightplan/ActiveWaypoint";
 import {TimeStamp} from "@klncore/data/Time";

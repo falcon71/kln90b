@@ -30,7 +30,7 @@ import {
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType, ProcedureInformation} from "../flightplan/Flightplan";
 import {Degrees, NauticalMiles} from "@klncore/data/Units";
 import {roundBearing} from "../Coordinates";
-import {KLNMagvar} from "./KLNMagvar";
+import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {padInt} from "../NumberFormat";
 import {Sensors} from "../../Sensors";
 import {NavPageState} from "../VolatileMemory";

@@ -16,7 +16,7 @@ import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "../data/flig
 import {Degrees} from "@klncore/data/Units";
 import {StatusLineMessageEvents} from "../controls/StatusLine";
 import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
-import {KLNMagvar} from "../data/navdata/KLNMagvar";
+import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {roundBearing} from "../data/Coordinates";
 import {predictRaim, Raim, raimStatus} from "@klncore/gps/GpsSolution";
 import {HOURS_TO_SECONDS} from "./KLNNavmath";

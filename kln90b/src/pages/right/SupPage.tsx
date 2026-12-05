@@ -27,7 +27,7 @@ import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {TickController} from "@klncore/TickController";
 import {buildIcao, buildIcaoStruct, isUserWaypoint, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
-import {KLNMagvar} from "../../data/navdata/KLNMagvar";
+import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import type {MainPage} from "../MainPage";
 
 

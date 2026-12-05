@@ -24,7 +24,7 @@ import {TextDisplay} from "./displays/TextDisplay";
 import {NearestUtils} from "../data/navdata/NearestUtils";
 import {padInt} from "../data/NumberFormat";
 import {getKLNLightingString, getKLNSurfaceString} from "../pages/right/Apt3ListPage";
-import {KLNMagvar} from "../data/navdata/KLNMagvar";
+import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 
 
 type AirportCoordOrNearestViewTypes = {

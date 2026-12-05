@@ -14,7 +14,7 @@ import {MSA} from "../services/MSA";
 import {Vnav} from "../services/Vnav";
 import {ModeController} from "../services/ModeController";
 import {Database} from "@klncore/data/navdata/Database";
-import {KLNMagvar} from "../data/navdata/KLNMagvar";
+import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {SidStar} from "../data/navdata/SidStar";
 import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {PendingCalls} from "@klncore/services/PendingCalls";

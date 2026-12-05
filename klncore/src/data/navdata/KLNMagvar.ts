@@ -1,6 +1,6 @@
 import {Facility, FacilityType, FacilityUtils, LatLonInterface, MagVar, VorFacility} from "@microsoft/msfs-sdk";
-import {Degrees} from "@klncore/data/Units";
-import {CalcTickable} from "@klncore/TickController";
+import {Degrees} from "../Units";
+import {CalcTickable} from "../../TickController";
 import {isInMagvarCoverage} from "./MagvarCoverage";
 
 /**
@@ -25,7 +25,7 @@ export class KLNMagvar implements CalcTickable {
 
 
     /**
-     * 5-44: the variation is valid inside N 74 / S 60, and in OBS mode only while the active waypoint lies inside too
+     * KLN 90B 5-44: the variation is valid inside N 74 / S 60, and in OBS mode only while the active waypoint lies inside too
      * (#190)
      */
     public isMagvarValid() {

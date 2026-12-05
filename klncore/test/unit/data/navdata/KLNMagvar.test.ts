@@ -1,20 +1,20 @@
 import {afterEach, describe, expect, it} from 'vitest';
 import {KLNMagvar} from '../../../../src/data/navdata/KLNMagvar';
-import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
-import {simEnv} from '../../../harness/sim/install';
+import {airport, intersection, ndb, vor} from '../../../../testing/navdata/builders';
+import {coreSimEnv} from '../../../../testing/sim/install';
 
 // getReferenceMagvar (#280): the variation that turns a true radial from a reference into the magnetic one, east
 // positive. The sim stores a VOR's variation with west positive (builders.ts, Nav2Page), so a VOR stored as -10 is 10 E.
 // The model of the world here is 15 E north of 47.4 N and 4 E south of it.
 describe('KLNMagvar.getReferenceMagvar (characterization)', () => {
     afterEach(() => {
-        simEnv().magvar = () => 0;
+        coreSimEnv().magvar = () => 0;
     });
 
     const north = 47.5;
     const south = 46.0;
     const useModel = () => {
-        simEnv().magvar = (lat: number) => lat > 47.4 ? 15 : 4;
+        coreSimEnv().magvar = (lat: number) => lat > 47.4 ? 15 : 4;
     };
 
     it('characterization: uses the own variation of a database VOR, negated (#280)', () => {
