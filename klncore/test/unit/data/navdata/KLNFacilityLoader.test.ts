@@ -194,6 +194,17 @@ describe('KLNFacilityLoader.getFacility', () => {
         await expect(loader.getFacility(FacilityType.VOR, ICAO.value('V', 'K1', '', 'NONE'))).rejects.toThrow();
     });
 
+    // #564: the loader finds a facility by the ident and the type in the repository first, so a user airport of the
+    // ident answers for the database airport's ICAO as well
+    it.fails('loads the database airport by its ICAO while a user airport of the same ident exists (#564)', async () => {
+        const database = airport('KAAA', 47, 8);
+        const {loader} = setup([database], [userAirport('KAAA', 10, 8)]);
+
+        const loaded = await loader.getFacility(FacilityType.Airport, database.icaoStruct);
+
+        expect(loaded.lat).toBe(47);
+    });
+
     // The FacilityClient interface the SDK's FlightPathCalculator calls (WTFlightplanSync) promises null for a facility
     // that cannot be retrieved, and getFacilities a null in its place, so that one unknown fix does not fail the whole
     // batch. The siblings above answer known facilities.
