@@ -4,7 +4,8 @@ import {KLN90BUserSettingsTypes} from '../../src/settings/KLN90BUserSettings';
 import {bootToSelfTest, bootUnit, HeadlessUnit, settle} from '../harness/boot';
 import {Screen} from '../harness/render/screen';
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
-import {GPS} from '../../src/Gps';
+import {GPS, GpsOptions} from '../../src/Gps';
+import {KLN90PlaneSettings} from '../../src/settings/KLN90BPlaneSettings';
 import {MASK_ZENITH_RAD} from '../../src/GpsSignal';
 import {predictRaim} from '../../src/GpsSolution';
 import {ExactMeasurement} from '../../src/GpsMeasurement';
@@ -68,6 +69,15 @@ async function sample(seconds: number, stepS: number, step: (t: number) => Promi
         await step(t);
         await vi.advanceTimersByTimeAsync(stepS * 1000);
     }
+}
+
+/** What Sensors passes the receiver: the URLs of the unit's package and the take-home mode */
+function gpsOptions(planeSettings: KLN90PlaneSettings): GpsOptions {
+    return {
+        ephemerisUrl: `coui://${planeSettings.basePath}/Assets/gps_ephemeris.json`,
+        sbasUrl: `coui://${planeSettings.basePath}/Assets/gps_sbas.json`,
+        takeHomeMode: planeSettings.takeHomeMode,
+    };
 }
 
 describe('the 5° elevation mask acts on the receiver (#477, 5-30)', () => {
@@ -288,7 +298,7 @@ describe('the 5° elevation mask acts on the receiver (#477, 5-30)', () => {
         const p = unit.props;
         //Through the interface, as Sensors does: the class does not widen to the core's settings
         const settings: UserSettingManager<KLN90BUserSettingsTypes> = p.userSettings;
-        const gps = new GPS(new EventBus(), settings, p.planeSettings, new MessageHandler(), () => null, new ExactMeasurement(),
+        const gps = new GPS(new EventBus(), settings, gpsOptions(p.planeSettings), new MessageHandler(), () => null, new ExactMeasurement(),
             LEVEL_ANTENNA, () => 0.5, p.failures);
         expect(gps.gpsSatComputer.getSatellites()).toEqual([]); // Precondition: not loaded yet
 

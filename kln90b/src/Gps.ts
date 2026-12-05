@@ -17,7 +17,6 @@ import {
 import {Degrees, Feet, Knots} from "@klncore/data/Units";
 import {TimeStamp} from "@klncore/data/Time";
 import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
-import {KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
 import {MessageHandler, OneTimeMessage} from "./data/MessageHandler";
 import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {TICK_TIME_CALC} from "@klncore/TickController";
@@ -350,6 +349,16 @@ export class KLNGPSSatComputer extends GPSSatComputer {
 }
 
 
+/** What a unit decides about its receiver; the unit builds it from its plane settings and its package */
+export interface GpsOptions {
+    /** The URL of gps_ephemeris.json in the unit's package */
+    readonly ephemerisUrl: string;
+    /** The URL of the emptied gps_sbas.json in the unit's package */
+    readonly sbasUrl: string;
+    /** The unit acts as if it had a fix and tracks no satellites (KLN 90B install manual 1-6) */
+    readonly takeHomeMode: boolean;
+}
+
 export class GPS {
     /** One object for the life of the unit, updated in place (#402): no reader keeps it */
     public readonly coords: GeoPoint;
@@ -452,7 +461,7 @@ export class GPS {
      * @param signalRandom the random source of the signals' fades and estimate noise (#467)
      * @param failures the failure service; the receiver failures, jamming and the faulty satellite act here (#460)
      */
-    constructor(private bus: EventBus, private userSettings: UserSettingManager<CoreUserSettingsTypes>, options: KLN90PlaneSettings, private readonly messageHandler: MessageHandler,
+    constructor(private bus: EventBus, private userSettings: UserSettingManager<CoreUserSettingsTypes>, options: GpsOptions, private readonly messageHandler: MessageHandler,
                 private readonly indicatedAltitude: () => Feet | null, measurement: GpsMeasurement, antenna: AntennaAttitudeSource,
                 signalRandom: () => number, failures: Failures) {
         this.takeHomeMode = options.takeHomeMode;
@@ -503,8 +512,8 @@ export class GPS {
         this.gpsSatComputer = new KLNGPSSatComputer(
             1,
             receiverBus,
-            `coui://${options.basePath}/Assets/gps_ephemeris.json`,
-            `coui://${options.basePath}/Assets/gps_sbas.json`,
+            options.ephemerisUrl,
+            options.sbasUrl,
             5000,
             [],
             'none',

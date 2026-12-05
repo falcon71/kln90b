@@ -3,7 +3,8 @@ import {EventBus, GPSSatellite, GPSSatelliteState, UserSettingManager} from '@mi
 import {KLN90BUserSettingsTypes} from '../../src/settings/KLN90BUserSettings';
 import {bootUnit, HeadlessUnit, settle, untilCalcTick} from '../harness/boot';
 import {Screen} from '../harness/render/screen';
-import {GPS} from '../../src/Gps';
+import {GPS, GpsOptions} from '../../src/Gps';
+import {KLN90PlaneSettings} from '../../src/settings/KLN90BPlaneSettings';
 import {ExactMeasurement} from '../../src/GpsMeasurement';
 import {AntennaAttitudeSource, LEVEL_ANTENNA} from '../../src/AntennaAttitude';
 import {AntennaAttitude, SatelliteSignals} from '../../src/GpsSignal';
@@ -51,6 +52,15 @@ async function satelliteRows(unit: HeadlessUnit): Promise<string[]> {
     const second = Screen.read().rows('L').slice(1).filter(r => r.trim() !== '');
     await unit.panel.inner('L', -1);
     return [...first, ...second];
+}
+
+/** What Sensors passes the receiver: the URLs of the unit's package and the take-home mode */
+function gpsOptions(planeSettings: KLN90PlaneSettings): GpsOptions {
+    return {
+        ephemerisUrl: `coui://${planeSettings.basePath}/Assets/gps_ephemeris.json`,
+        sbasUrl: `coui://${planeSettings.basePath}/Assets/gps_sbas.json`,
+        takeHomeMode: planeSettings.takeHomeMode,
+    };
 }
 
 describe('a lost satellite reaches the SDK through its reachability (#467, characterization)', () => {
@@ -287,7 +297,7 @@ describe('the refresh of the forced acquisition (#467, characterization)', () =>
         const bus = new EventBus();
         //Through the interface, as Sensors does: the class does not widen to the core's settings
         const settings: UserSettingManager<KLN90BUserSettingsTypes> = p.userSettings;
-        const gps = new GPS(bus, settings, p.planeSettings, new MessageHandler(), () => null, new ExactMeasurement(),
+        const gps = new GPS(bus, settings, gpsOptions(p.planeSettings), new MessageHandler(), () => null, new ExactMeasurement(),
             LEVEL_ANTENNA, () => 0.5, p.failures);
         expect(gps.gpsSatComputer.getSatellites()).toEqual([]); // Precondition: not loaded yet
         gps.gpsSatComputer.acquireAndUseSatellites();
@@ -345,7 +355,7 @@ describe('wrapReachability (#467, characterization)', () => {
         const p = unit.props;
         //Through the interface, as Sensors does: the class does not widen to the core's settings
         const settings: UserSettingManager<KLN90BUserSettingsTypes> = p.userSettings;
-        const gps = new GPS(new EventBus(), settings, p.planeSettings, new MessageHandler(), () => null, new ExactMeasurement(),
+        const gps = new GPS(new EventBus(), settings, gpsOptions(p.planeSettings), new MessageHandler(), () => null, new ExactMeasurement(),
             LEVEL_ANTENNA, () => 0.5, p.failures);
         vi.spyOn(gps.signals, 'isLost').mockReturnValue(true);
         expect(gps.gpsSatComputer.getSatellites()).toEqual([]); // Precondition: not loaded yet
