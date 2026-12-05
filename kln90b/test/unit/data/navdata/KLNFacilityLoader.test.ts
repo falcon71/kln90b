@@ -6,8 +6,8 @@ import {
 } from '@microsoft/msfs-sdk';
 import {ActualFacilityClient, KLNFacilityLoader} from '../../../../src/data/navdata/KLNFacilityLoader';
 import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
-import {MemoryFacilityClient} from '../../../harness/navdata/MemoryFacilityClient';
-import {airport, intersection, ndb, vor} from '../../../harness/navdata/builders';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
+import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {clearStatic} from '../../../harness/singletons';
 import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 

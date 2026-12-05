@@ -2,7 +2,7 @@ import {
     AirportFacility, AirwayData, BoundaryFacility, Facility, FacilitySearchType, FacilityType, GeoKdTree, GeoPoint, ICAO, IcaoValue,
     IntersectionFacility, LegType, NearestSearchResults, UnitType, VorFacility,
 } from '@microsoft/msfs-sdk';
-import {distanceToBoxNm} from './airspaces';
+import {distanceToBoxNm} from './geometry';
 
 const SEARCH_TYPES: Partial<Record<FacilitySearchType, FacilityType[]>> = {
     [FacilitySearchType.Airport]: [FacilityType.Airport],

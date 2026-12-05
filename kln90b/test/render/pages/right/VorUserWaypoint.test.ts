@@ -3,7 +3,7 @@ import {FacilityType, ICAO} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
 import {savedUserWaypoints, storedSetting} from '../../../harness/storage';
-import {vor} from '../../../harness/navdata/builders';
+import {vor} from '@klncore/testing/navdata/builders';
 import {collectStatusMessages} from '../../../harness/statusLine';
 import {activeIdent, userWaypoints} from '../../../harness/readers';
 

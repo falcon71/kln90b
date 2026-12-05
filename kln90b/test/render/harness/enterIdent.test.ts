@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit} from '../../harness/boot';
 import {Screen} from '../../harness/render/screen';
-import {airport, intersection, ndb, vor} from '../../harness/navdata/builders';
+import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 
 describe('FrontPanel.enterIdent (harness)', () => {

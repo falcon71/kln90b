@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {BoundaryFacility, BoundaryType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit} from '../../harness/boot';
 import {Screen} from '../../harness/render/screen';
-import {airport} from '../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {airspace, circularAirspace} from '../../harness/navdata/airspaces';
 
 const POS = {lat: 47.0, lon: 12.0};

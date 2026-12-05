@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {AirportFacility, FacilityFrequency, FacilityFrequencyType, ICAO} from '@microsoft/msfs-sdk';
 import {fssNameLines, nearestFssContacts} from '../../../../src/data/navdata/NearestFss';
 import {NearestWpt} from '../../../../src/data/navdata/NearestList';
-import {airport} from '../../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 
 // The facilities and station names below are invented. How the sim delivers the contacts (FSS-type frequencies, AFIS
 // as Unicom named ... INFORMATION) is in docs/superpowers/specs/2026-11-27-oth1-nearest-fss-design.md.

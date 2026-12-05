@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
-import {airport, intersection} from '../../../harness/navdata/builders';
+import {airport, intersection} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 
 // The intersection selector of the INT page: five cells, intersections only. INTAB is the first intersection, so the

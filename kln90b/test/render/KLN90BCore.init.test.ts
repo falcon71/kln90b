@@ -5,7 +5,7 @@ import {ICAO, IcaoValue} from '@microsoft/msfs-sdk';
 import {describe, expect, it, onTestFinished, vi} from 'vitest';
 import {bootUnit, MINIMAL_PANEL_XML, startUnit} from '../harness/boot';
 import {defaultNavdata} from '../harness/fixtures';
-import {MemoryFacilityClient} from '../harness/navdata/MemoryFacilityClient';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {PropsReadyEvent} from '../../src/KLN90BCore';
 import {WelcomePage} from '../../src/pages/WelcomePage';
 import {NavCalculator} from '../../src/data/navdata/NavCalculator';

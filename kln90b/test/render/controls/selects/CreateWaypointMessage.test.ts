@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
-import {airport} from '../../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 
 // The CREATE NEW WPT AT: block of the waypoint pages, on APT 1. BAAA is the only airport besides the default one, so

@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {BitFlags, BoundaryFacility, BoundaryType, DefaultLodBoundaryCache, FacilitySearchType, LodBoundary, UnitType} from '@microsoft/msfs-sdk';
 import {airspace, arcSectorAirspace, circularAirspace, distanceToBoxNm, multiShapeAirspace} from '../../harness/navdata/airspaces';
 import {distanceNm} from '../../harness/flight/geo';
-import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {BoundaryUtils} from '../../../src/data/navdata/BoundaryUtils';
 import {resetSingletons} from '../../harness/singletons';
 

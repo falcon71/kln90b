@@ -6,8 +6,8 @@ import {KLN90BUserWaypointsSettings} from '../../../src/settings/KLN90BUserWaypo
 import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 import {UserWaypointPersistor} from '../../../src/settings/UserWaypointPersistor';
 import {UserWaypointLoaderV2} from '../../../src/settings/UserWaypointLoaderV2';
-import {airport} from '../../harness/navdata/builders';
-import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
+import {airport} from '@klncore/testing/navdata/builders';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 
 const bus = new EventBus();

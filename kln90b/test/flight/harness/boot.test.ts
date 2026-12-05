@@ -1,6 +1,6 @@
 import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {bootUnit} from '../../harness/boot';
-import {vor} from '../../harness/navdata/builders';
+import {vor} from '@klncore/testing/navdata/builders';
 
 describe('headless boot outside a test', () => {
     let outcome: unknown;

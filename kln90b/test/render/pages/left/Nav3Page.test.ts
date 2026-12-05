@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, MINIMAL_PANEL_XML, moveAircraft, settle} from '../../../harness/boot';
-import {airport, vor} from '../../../harness/navdata/builders';
+import {airport, vor} from '@klncore/testing/navdata/builders';
 import {readRows, Screen} from '../../../harness/render/screen';
 import {savedFlightplan} from '../../../harness/storage';
 import {pointFrom} from '../../../harness/flight/geo';

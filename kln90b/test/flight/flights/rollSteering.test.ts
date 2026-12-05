@@ -4,7 +4,7 @@ import {LVAR_ROLL_COMMAND} from '../../../src/LVars';
 import {Flight} from '../../harness/flight/Flight';
 import {ManualPilot} from '../../harness/flight/pilots';
 import {World} from '../../harness/flight/World';
-import {airport, vor} from '../../harness/navdata/builders';
+import {airport, vor} from '@klncore/testing/navdata/builders';
 import {standardRoute} from '../../harness/fixtures';
 import {savedFlightplan} from '../../harness/storage';
 import {angleBetween, courseDeg, crossTrackNm, distanceNm, EARTH_RADIUS_NM, finalCourseDeg, LatLon, norm360, pointBefore, pointFrom} from '../../harness/flight/geo';

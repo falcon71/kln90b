@@ -5,7 +5,7 @@ import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../../
 import {ArcData} from '../../../../src/data/navdata/SidStar';
 import {KLN90BUserSettings} from '../../../../src/settings/KLN90BUserSettings';
 import {Sensors} from '../../../../src/Sensors';
-import {airport, intersection, vor} from '../../../harness/navdata/builders';
+import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {courseDeg, pointFrom} from '../../../harness/flight/geo';
 import {identsOf} from '../../../harness/readers';
 

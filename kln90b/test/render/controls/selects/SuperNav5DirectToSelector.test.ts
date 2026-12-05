@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {FixTypeFlags, LegTurnDirection} from '@microsoft/msfs-sdk';
 import {bootUnit, moveAircraft, settle} from '../../../harness/boot';
 import {distanceNm, courseDeg, pointFrom} from '../../../harness/flight/geo';
-import {airport, intersection, vor} from '../../../harness/navdata/builders';
+import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '../../../harness/navdata/procedures';
 import {showSuperNav5, SuperNav5} from '../../../harness/render/superNav5';
 import {fplIdents} from '../../../harness/readers';

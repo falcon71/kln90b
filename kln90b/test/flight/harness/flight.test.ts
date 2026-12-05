@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {Flight, minutes} from '../../harness/flight/Flight';
 import {World} from '../../harness/flight/World';
 import {ManualPilot} from '../../harness/flight/pilots';
-import {vor} from '../../harness/navdata/builders';
+import {vor} from '@klncore/testing/navdata/builders';
 import {distanceNm, pointFrom} from '../../harness/flight/geo';
 
 describe('Flight', () => {

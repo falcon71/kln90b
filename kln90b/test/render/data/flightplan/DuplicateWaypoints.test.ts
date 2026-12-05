@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, settle} from '../../../harness/boot';
-import {airport, vor} from '../../../harness/navdata/builders';
+import {airport, vor} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../../harness/storage';
 import {activeIdent} from '../../../harness/readers';
 import {NavMode} from '../../../../src/data/VolatileMemory';

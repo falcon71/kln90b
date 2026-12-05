@@ -3,7 +3,7 @@ import {BoundaryType, Facility, FacilityType, FixTypeFlags, ICAO, UserFacility, 
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {centerWorld} from '../../../harness/fixtures';
 import {courseDeg} from '../../../harness/flight/geo';
-import {airport, intersection, vor} from '../../../harness/navdata/builders';
+import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {airspace} from '../../../harness/navdata/airspaces';
 import {approach, Leg, withProcedures} from '../../../harness/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';

@@ -11,7 +11,7 @@ import {ErrorEvent} from '@klncore/ErrorEvent';
 import {simEnv, SimEnvironment} from './sim/install';
 import {DEFAULT_NAVDATA_RANGE, startFakeClock} from '@klncore/testing/sim/clock';
 import {mulberry32, seedRandom} from '@klncore/testing/sim/random';
-import {MemoryFacilityClient} from './navdata/MemoryFacilityClient';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {FakePlatform, FakeRouteManager} from './platform';
 import {FrontPanel} from './flight/FrontPanel';
 import {Screen} from './render/screen';

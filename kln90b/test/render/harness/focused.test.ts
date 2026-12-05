@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../../harness/boot';
-import {intersection, vor} from '../../harness/navdata/builders';
+import {intersection, vor} from '@klncore/testing/navdata/builders';
 import {FrontPanel} from '../../harness/flight/FrontPanel';
 import {Screen} from '../../harness/render/screen';
 

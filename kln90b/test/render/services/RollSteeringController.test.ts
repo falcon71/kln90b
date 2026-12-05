@@ -8,7 +8,7 @@ import {RollSteeringController} from '../../../src/services/RollSteeringControll
 import {TurnStackEntry} from '../../../src/data/flightplan/ActiveWaypoint';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {savedFlightplan} from '../../harness/storage';
-import {airport, vor} from '../../harness/navdata/builders';
+import {airport, vor} from '@klncore/testing/navdata/builders';
 import {angleDiff, courseDeg, pointBefore, pointFrom} from '../../harness/flight/geo';
 
 const HEADING_INPUT_XML = panelXml(HEADING_INPUT);

@@ -5,8 +5,8 @@ import {ActualFacilityClient, KLNFacilityLoader} from '../../../src/data/navdata
 import {MessageHandler} from '../../../src/data/MessageHandler';
 import {Flightplan} from '../../../src/data/flightplan/Flightplan';
 import {Flightplanloader} from '../../../src/services/Flightplanloader';
-import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
-import {vor} from '../../harness/navdata/builders';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
+import {vor} from '@klncore/testing/navdata/builders';
 import {identsOf} from '../../harness/readers';
 import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 

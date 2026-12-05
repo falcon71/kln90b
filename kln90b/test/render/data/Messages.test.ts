@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, settle} from '../../harness/boot';
 import {fuelComputer, NO_ALTIMETER, panelXml} from '../../harness/panelXml';
-import {airport} from '../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {messages} from '../../harness/readers';
 import {Screen} from '../../harness/render/screen';
 import {OneTimeMessage} from '../../../src/data/MessageHandler';

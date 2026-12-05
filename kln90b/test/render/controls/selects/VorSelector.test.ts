@@ -1,7 +1,7 @@
 import {VorType} from '@microsoft/msfs-sdk';
 import {describe, expect, it} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
-import {airport, ndb, vor} from '../../../harness/navdata/builders';
+import {airport, ndb, vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 
 // The VOR selector of the VOR page: three cells, VORs only. ABC is the first VOR, so the page opens on it; K00 is an

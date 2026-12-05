@@ -1,5 +1,8 @@
 import {BoundaryAltitudeType, BoundaryFacility, BoundaryType, BoundaryVectorType, UnitType} from '@microsoft/msfs-sdk';
-import {distanceNm, EARTH_RADIUS_NM, LatLon, pointFrom} from '../flight/geo';
+import {EARTH_RADIUS_NM, pointFrom} from '../flight/geo';
+import {distanceToBoxNm} from '@klncore/testing/navdata/geometry';
+
+export {distanceToBoxNm};
 
 /** Ids are unique per file: the SDK's LodBoundary cache is keyed by id (singletons.ts clears it between tests). */
 let nextId = 1;
@@ -113,17 +116,4 @@ export function multiShapeAirspace(name: string, type: BoundaryType, polygon: [n
     return facility(name, type, vectors, {
         top: Math.max(box.top, ...lats), left: Math.min(box.left, ...lons), bottom: Math.min(box.bottom, ...lats), right: Math.max(box.right, ...lons),
     }, o);
-}
-
-/**
- * Distance in NM from a point to the airspace's bounding box: the great-circle distance to the point of the box nearest
- * in latitude and longitude, 0 inside. The sim's boundary search is inferred to select by bounding box (see
- * MemoryFacilityClient).
- */
-export function distanceToBoxNm(lat: number, lon: number, a: BoundaryFacility): number {
-    const nearest: LatLon = {
-        lat: Math.min(Math.max(lat, a.bottomRight.lat), a.topLeft.lat),
-        lon: Math.min(Math.max(lon, a.topLeft.long), a.bottomRight.long),
-    };
-    return distanceNm({lat, lon}, nearest);
 }

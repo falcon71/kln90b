@@ -6,7 +6,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
 import {standardRoute} from '../../harness/fixtures';
 import {efbRoute, EfbRouteSpec} from '../../harness/platform';
-import {airport, intersection, vor} from '../../harness/navdata/builders';
+import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../harness/render/screen';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
 import {APR_ARM_SWITCH, NO_GPS_SIMVARS, NO_OBS, panelXml, PanelOptions, VFR_ONLY} from '../../harness/panelXml';

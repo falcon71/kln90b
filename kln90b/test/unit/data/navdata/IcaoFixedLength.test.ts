@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {IcaoFixedLength} from '../../../../src/data/navdata/IcaoFixedLength';
-import {vor} from '../../../harness/navdata/builders';
+import {vor} from '@klncore/testing/navdata/builders';
 
 describe('IcaoFixedLength.getIdentFromFacility', () => {
     it('pads the ident to five cells, and gives five blanks for no facility (characterization)', () => {

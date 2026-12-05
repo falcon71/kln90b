@@ -3,8 +3,8 @@ import {EventBus, FacilityType, VorClass, VorType} from '@microsoft/msfs-sdk';
 import {ActualFacilityClient, KLNFacilityLoader} from '../../../../src/data/navdata/KLNFacilityLoader';
 import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
 import {NearestUtils} from '../../../../src/data/navdata/NearestUtils';
-import {MemoryFacilityClient} from '../../../harness/navdata/MemoryFacilityClient';
-import {vor} from '../../../harness/navdata/builders';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
+import {vor} from '@klncore/testing/navdata/builders';
 import {clearStatic} from '../../../harness/singletons';
 import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 

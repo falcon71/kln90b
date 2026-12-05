@@ -4,7 +4,7 @@ import {bootUnit, bootUnitExpectingError} from '../harness/boot';
 import {muteConsoleError} from '../harness/console';
 import {KLN90BCore} from '../../src/KLN90BCore';
 import {EVT_ENT, EVT_POWER_OFF, EVT_POWER_ON} from '../../src/HEvents';
-import {MemoryFacilityClient} from '../harness/navdata/MemoryFacilityClient';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {defaultNavdata} from '../harness/fixtures';
 import {Screen} from '../harness/render/screen';
 import {MSA} from '../../src/services/MSA';

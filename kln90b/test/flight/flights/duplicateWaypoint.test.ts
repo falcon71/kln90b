@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {Facility, GeoPoint} from '@microsoft/msfs-sdk';
 import {Flight} from '../../harness/flight/Flight';
 import {World} from '../../harness/flight/World';
-import {vor} from '../../harness/navdata/builders';
+import {vor} from '@klncore/testing/navdata/builders';
 import {standardRoute} from '../../harness/fixtures';
 import {savedFlightplan} from '../../harness/storage';
 import {angleBetween, courseDeg, crossTrackNm, distanceNm, finalCourseDeg, pointBefore, pointFrom} from '../../harness/flight/geo';

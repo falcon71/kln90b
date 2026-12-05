@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {AirportFacility, GpsBoolean} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
-import {airport} from '../../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {approach} from '../../../harness/navdata/procedures';
 import {Screen} from '../../../harness/render/screen';
 import {savedUserWaypoints, storedSetting} from '../../../harness/storage';

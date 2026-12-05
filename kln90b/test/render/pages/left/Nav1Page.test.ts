@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
-import {airport} from '../../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {readRows, Screen} from '../../../harness/render/screen';
 import {MainPage} from '../../../../src/pages/MainPage';
 import {Nav1Page} from '../../../../src/pages/left/Nav1Page';

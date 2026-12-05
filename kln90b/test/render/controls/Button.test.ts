@@ -3,7 +3,7 @@ import {bootUnit, settle} from '../../harness/boot';
 import {Screen} from '../../harness/render/screen';
 import {blinkCycle} from '../../harness/render/blink';
 import {savedFlightplan} from '../../harness/storage';
-import {intersection} from '../../harness/navdata/builders';
+import {intersection} from '@klncore/testing/navdata/builders';
 
 // Button (src/controls/Button.tsx) is a one-field prompt: APPROVE?, ACKNOWLEDGE?, CONFIRM?, USE?, LOAD FPL 0?,
 // DELETE FPL?, USER POS?. ENT runs its action; a hidden button is no cursor stop. The actions themselves are held by

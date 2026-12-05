@@ -5,8 +5,8 @@ import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRep
 import {AirportNearestList} from '../../../../src/data/navdata/NearestList';
 import {Sensors} from '../../../../src/Sensors';
 import {KLN90BUserSettings, SURFACE_HRD, SURFACE_HRD_SFT} from '../../../../src/settings/KLN90BUserSettings';
-import {MemoryFacilityClient} from '../../../harness/navdata/MemoryFacilityClient';
-import {airport} from '../../../harness/navdata/builders';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
+import {airport} from '@klncore/testing/navdata/builders';
 import {clearStatic} from '../../../harness/singletons';
 import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 

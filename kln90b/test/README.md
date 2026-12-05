@@ -186,8 +186,8 @@ boot stays marked incomplete in the same way.
 
 ## Navdata
 
-`MemoryFacilityClient` (`navdata/MemoryFacilityClient.ts`) is the navdata the unit sees: a set of facilities built
-with `airport()`, `vor()`, `ndb()` and `intersection()` (`navdata/builders.ts`). The builders fill every field the
+`MemoryFacilityClient` (`klncore/testing/navdata/MemoryFacilityClient.ts`) is the navdata the unit sees: a set of facilities built
+with `airport()`, `vor()`, `ndb()` and `intersection()` (`klncore/testing/navdata/builders.ts`). The builders fill every field the
 instrument reads and nothing else. The data is synthetic; see the limitations in section 6.
 
 **Default navdata.** `bootUnit`, `bootUnitExpectingError` and `Flight.start` add one airport, VOR, NDB and intersection

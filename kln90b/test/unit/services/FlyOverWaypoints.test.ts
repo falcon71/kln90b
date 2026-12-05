@@ -3,8 +3,8 @@ import {EventBus, Facility, FacilityClient, ICAO} from '@microsoft/msfs-sdk';
 import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
 import {ActualFacilityClient, KLNFacilityLoader} from '../../../src/data/navdata/KLNFacilityLoader';
 import {isSidStarFlyOver} from '../../../src/services/FlyOverWaypoints';
-import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
-import {airport, intersection, ndb, vor} from '../../harness/navdata/builders';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
+import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {Leg, sid, star, withProcedures} from '../../harness/navdata/procedures';
 import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 

@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
 import {EventBus} from '@microsoft/msfs-sdk';
 import {DistanceEditor} from '../../../../src/controls/editors/DistanceEditor';
-import {vor} from '../../../harness/navdata/builders';
+import {vor} from '@klncore/testing/navdata/builders';
 import {mount, mountedText} from '../../../harness/render/mount';
 import {Screen} from '../../../harness/render/screen';
 import {userWaypoints} from '../../../harness/readers';

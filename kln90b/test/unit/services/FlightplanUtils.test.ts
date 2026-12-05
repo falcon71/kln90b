@@ -6,7 +6,7 @@ import {NavPageState} from '../../../src/data/VolatileMemory';
 import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 import {Sensors} from '../../../src/Sensors';
 import {calcDistToDestination, insertLegIntoFpl, mayAddWaypointBefore, roomSteps} from '../../../src/services/FlightplanUtils';
-import {airport, intersection, vor} from '../../harness/navdata/builders';
+import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {pointFrom} from '../../harness/flight/geo';
 import {identsOf} from '../../harness/readers';
 

@@ -5,7 +5,7 @@ import {arcWorld} from '../../../harness/fixtures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {insertLeg} from '../../../harness/flightplan';
 import {courseDeg, pointFrom} from '../../../harness/flight/geo';
-import {ndb, vor} from '../../../harness/navdata/builders';
+import {ndb, vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {collectStatusMessages} from '../../../harness/statusLine';
 import {savedFlightplan, savedUserWaypoints} from '../../../harness/storage';

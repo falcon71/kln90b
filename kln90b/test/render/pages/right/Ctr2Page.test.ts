@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {ICAO} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {centerWorld} from '../../../harness/fixtures';
-import {intersection, vor} from '../../../harness/navdata/builders';
+import {intersection, vor} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
 import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';

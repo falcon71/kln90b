@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {Flight} from '../../harness/flight/Flight';
 import {World} from '../../harness/flight/World';
-import {airport} from '../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../harness/storage';
 import {courseDeg, crossTrackNm, distanceNm, finalCourseDeg, LatLon, pointFrom} from '../../harness/flight/geo';
 import {scriptedPath} from '../../harness/flight/pilots';

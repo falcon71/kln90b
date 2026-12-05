@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it} from 'vitest';
 import {KLNMagvar} from '../../../../src/data/navdata/KLNMagvar';
-import {airport, intersection, ndb, vor} from '../../../harness/navdata/builders';
+import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {simEnv} from '../../../harness/sim/install';
 
 // getReferenceMagvar (#280): the variation that turns a true radial from a reference into the magnetic one, east

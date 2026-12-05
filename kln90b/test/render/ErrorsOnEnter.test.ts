@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {bootUnit, settle} from '../harness/boot';
 import {muteConsoleError} from '../harness/console';
-import {airport} from '../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {Set1Page} from '../../src/pages/left/Set1Page';
 import {Set0Page} from '../../src/pages/left/Set0Page';
 

@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
-import {airport, intersection} from '../../../harness/navdata/builders';
+import {airport, intersection} from '@klncore/testing/navdata/builders';
 import {dtWorld} from '../../../harness/fixtures';
 import {savedFlightplan} from '../../../harness/storage';
 import {bootOnDtWorld} from '../../../harness/worldBoot';

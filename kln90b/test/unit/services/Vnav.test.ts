@@ -4,7 +4,7 @@ import {Vnav, VnavState} from '../../../src/services/Vnav';
 import {NavPageState} from '../../../src/data/VolatileMemory';
 import {Sensors} from '../../../src/Sensors';
 import {Flightplan} from '../../../src/data/flightplan/Flightplan';
-import {airport, vor} from '../../harness/navdata/builders';
+import {airport, vor} from '@klncore/testing/navdata/builders';
 import {distanceNm} from '../../harness/flight/geo';
 
 const KAAA = airport('KAAA', 46, 7);

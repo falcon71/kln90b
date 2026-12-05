@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {bootUnit, settle} from '../../harness/boot';
-import {airport} from '../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../harness/storage';
 
 const kaaa = airport('KAAA', 47.0, 8.0);

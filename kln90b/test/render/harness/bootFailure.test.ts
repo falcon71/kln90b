@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {bootUnit, bootUnitExpectingError} from '../../harness/boot';
 import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
-import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {muteConsoleError} from '../../harness/console';
 
 /** A facility client that works, except that its nearest search sessions cannot be started */

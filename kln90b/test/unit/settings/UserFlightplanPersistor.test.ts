@@ -7,8 +7,8 @@ import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 import {UserFlightplanPersistor} from '../../../src/settings/UserFlightplanPersistor';
 import {MessageHandler} from '../../../src/data/MessageHandler';
 import {Flightplan, KLNLegType} from '../../../src/data/flightplan/Flightplan';
-import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
-import {airport, intersection, ndb, vor} from '../../harness/navdata/builders';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
+import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {identsOf} from '../../harness/readers';
 import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 

@@ -1,8 +1,8 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {AirportClass, EventBus, Facility, ICAO, RunwaySurfaceType} from '@microsoft/msfs-sdk';
 import {bootUnit} from '../../harness/boot';
-import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
-import {airport} from '../../harness/navdata/builders';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
+import {airport} from '@klncore/testing/navdata/builders';
 import {clearStatic} from '../../harness/singletons';
 import {ActualFacilityClient, KLNFacilityLoader} from '../../../src/data/navdata/KLNFacilityLoader';
 import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';

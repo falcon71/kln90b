@@ -3,7 +3,7 @@ import {EventBus, Facility, FacilityType, ICAO, UnitType, UserFacility, UserFaci
 import {
     FacilityRepositorySyncData, FacilityRepositorySyncType, KLNFacilityRepository,
 } from '../../../../src/data/navdata/KLNFacilityRepository';
-import {vor} from '../../../harness/navdata/builders';
+import {vor} from '@klncore/testing/navdata/builders';
 import {clearStatic} from '../../../harness/singletons';
 import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 
