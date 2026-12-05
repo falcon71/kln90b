@@ -63,29 +63,34 @@ export class RemarksManager {
         });
     }
 
+    /**
+     * Stores the three lines of the airport. A remark whose lines are all blank stays, listed and counted, until
+     * deleteRemarks removes it (KLN 89 trainer, 2026-12-05; KLN 90B 3-47, KLN 89 3-50, 3-51 describe no other way out of the list).
+     */
     public saveRemarks(icao: IcaoValue, remarks: RemarkLines) {
         const key = ICAO.valueToStringV2(icao);
-        const hasRemarks = remarks[0] || remarks[1] || remarks[2];
         //KLN 90B 3-47, C-2; KLN 89 3-50: the remarks of up to 100 airports. Only a new airport can overflow the list; a change or a delete of
         //an airport in a full list always fits (#92)
-        if (hasRemarks && !this.remarks.hasOwnProperty(key) && this.count() >= this.slotCount) {
+        if (!this.remarks.hasOwnProperty(key) && this.count() >= this.slotCount) {
             throw new Error("RMKS FULL");
         }
-        if (hasRemarks) {
-            this.remarks[key] = remarks;
-        } else {
-            delete this.remarks[key];
-        }
-        console.log("Remarks", this.remarks);
+        this.remarks[key] = remarks.map(line => line.padEnd(this.lineLength, " ")) as RemarkLines;
+        this.storeAndPublish(key);
+    }
 
+    /** Removes the airport's remarks from the list (KLN 90B 3-47: OTH 4; KLN 89 3-50, 3-51) */
+    public deleteRemarks(icao: IcaoValue): void {
+        const key = ICAO.valueToStringV2(icao);
+        delete this.remarks[key];
+        this.storeAndPublish(key);
+    }
+
+    private storeAndPublish(key: string): void {
+        console.log("Remarks", this.remarks);
 
         this.saveAllRemarks();
 
         this.bus.getPublisher<RemarksChangedEvent>().pub("changed", key);
-    }
-
-    public deleteRemarks(icao: IcaoValue): void {
-        this.saveRemarks(icao, ["", "", ""]);
     }
 
     public getRemarks(icao: IcaoValue): RemarkLines {

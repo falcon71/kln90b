@@ -521,3 +521,45 @@ describe('a unit with longer lines', () => {
         expect(manager.getRemarks(apt('KBBB'))).toEqual(['ONLY          ', '              ', '              ']);
     });
 });
+
+// KLN 89 trainer, 2026-12-05 (docs/kln89-trainer-record.md): a remark whose three lines were cleared to blanks stays on the
+// remarks list, with blank lines, until it is deleted there (#567)
+describe('a remark cleared to blank lines (#567)', () => {
+    it('stays listed with blank lines until deleteRemarks removes it', () => {
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
+        manager.saveRemarks(apt('KAAA'), ['A          ', '           ', '           ']);
+
+        manager.saveRemarks(apt('KAAA'), ['           ', '           ', '           ']);
+
+        expect(manager.getWaypointsWithRemarks()).toEqual([apt('KAAA')]);
+        expect(manager.getRemarks(apt('KAAA'))).toEqual(EMPTY_LINES);
+        manager.deleteRemarks(apt('KAAA'));
+        expect(manager.getWaypointsWithRemarks()).toEqual([]);
+    });
+
+    it('keeps its slot over a reload', () => {
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
+        manager.saveRemarks(apt('KBBB'), ['           ', '           ', '           ']);
+
+        expect(slot(0)).toBe(v2('KBBB') + ' '.repeat(33));
+        const reloaded = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
+        expect(idents(reloaded)).toEqual(['KBBB']);
+    });
+
+    it('stores lines of no characters as blank lines of the unit\'s length', () => {
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
+
+        manager.saveRemarks(apt('KCCC'), ['', '', '']);
+
+        expect(idents(manager)).toEqual(['KCCC']);
+        expect(manager.getRemarks(apt('KCCC'))).toEqual(EMPTY_LINES);
+    });
+
+    it('counts for RMKS FULL', () => {
+        const manager = managerWith100Airports();
+        manager.saveRemarks(apt('K050'), ['           ', '           ', '           ']);
+
+        expect(manager.getWaypointsWithRemarks()).toHaveLength(100);
+        expect(() => manager.saveRemarks(apt('KZZA'), ['           ', '           ', '           '])).toThrow('RMKS FULL');
+    });
+});

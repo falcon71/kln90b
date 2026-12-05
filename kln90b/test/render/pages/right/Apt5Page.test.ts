@@ -233,6 +233,41 @@ describe('APT 5 remarks of two airports of one ident (#562)', () => {
     });
 });
 
+// KLN 89 trainer, 2026-12-05 (docs/kln89-trainer-record.md): a remark cleared to blank lines stays on the list until it is
+// deleted there (#567)
+describe('APT 5 remark cleared to blank lines (#567)', () => {
+    it('keeps the airport on the remarks list with blank lines on APT 5 until OTH 4 deletes it', async () => {
+        const unit = await bootUnit({facilities: [KAAA()], position: {lat: 47, lon: 8}});
+        await unit.panel.selectPage('R', 'APT 5');
+        await unit.panel.cursor('R');
+        for (let i = 0; i < 10 && unit.panel.focused('R').row !== 2; i++) {
+            await unit.panel.outer('R', 1);
+        }
+        await unit.panel.type('R', 'FUEL');
+        await unit.panel.ent();
+        for (let i = 0; i < 10 && unit.panel.focused('R').row !== 2; i++) {
+            await unit.panel.outer('R', -1);
+        }
+        expect(unit.panel.focused('R').row).toBe(2);
+        await unit.panel.inner('R', 1); // The click that starts an entry on a line with text clears it to an A
+        await unit.panel.inner('R', -1); // The A turns back to a blank
+        await unit.panel.ent();
+        await unit.panel.cursor('R');
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(unit.errors).toEqual([]);
+        expect(storedSetting(unit, 'rmk0')).toBe(KAAA_V2 + ' '.repeat(33));
+        expect(unit.props.remarksManager.getWaypointsWithRemarks().map(icao => icao.ident)).toEqual(['KAAA']);
+        expect(Screen.read().rows('R').slice(2, 5)).toEqual(['           ', '           ', '           ']);
+
+        await unit.panel.selectPage('L', 'OTH 4');
+        await unit.panel.cursor('L');
+        await unit.panel.clr();
+        await unit.panel.ent();
+        expect(unit.props.remarksManager.getWaypointsWithRemarks()).toEqual([]);
+    });
+});
+
 describe('APT 5 page (characterization)', () => {
     it('shows an airport without remarks as three empty lines under REMARKS:', async () => {
         const unit = await bootUnit({facilities: [KAAA()], position: {lat: 47, lon: 8}});
