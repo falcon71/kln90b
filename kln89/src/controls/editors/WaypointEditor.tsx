@@ -44,8 +44,9 @@ export interface WaypointEditorOptions {
  *
  * - **Closed** it shows the owner's value, or five blanks; with the cursor it is underlined as a whole, and on the dark
  *   tick the characters go dark and the underline stays (a data field, FieldLook).
- * - **Open** the cell under the cursor is in reverse video and the other four underlined; on the dark tick all but the
- *   cursor cell go dark, their underline staying lit (the trainer, 2026-12-04).
+ * - **Open** the cell under the cursor is in reverse video and the other four underlined; on the dark tick the
+ *   cursor cell goes dark as a whole and the other four characters go dark with their underline lit, all on one clock
+ *   (the trainer, 2026-12-05; the maintainer's look at it on the Initialization page and SET 1, 2026-12-05).
  * - **The first inner click** of every entry starts at the SET 5 character, clockwise the character and counter-clockwise
  *   the one before it, also when the field shows an ident: that ident is dropped (the trainer, 2026-12-05). Every click
  *   after it steps the cell under the cursor (IdentCells.ts). A page ident has another rule (WaypointSelector).
@@ -121,8 +122,9 @@ export class WaypointEditor implements Field {
 
         showFieldLook(this.beforeRef.instance, this.isFocused, blink, CursorLook.UnderlineStaysLit);
         showFieldLook(this.afterRef.instance, this.open, blink, CursorLook.UnderlineStaysLit);
-        //The cursor cell stays lit while the others go dark (the trainer, 2026-12-04)
+        //The reverse cell goes dark as a whole on the dark tick, together with the other cells' characters (the trainer)
         this.activeRef.instance.classList.toggle('inverted', this.open);
+        this.activeRef.instance.classList.toggle('blink', this.open && blink);
     }
 
     private static show(element: HTMLElement, text: string): void {

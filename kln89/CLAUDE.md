@@ -143,7 +143,7 @@ document of `docs/`, not only in the roadmap.
 - **Keyboard mode** (one mode, as the KLN 90B's): `EVT_KEYBOARD` or a left click on the `*CRSR*` cells turns the cursor
   on and the mode on, where the page has a cursor; `*KYBD*` then replaces `*CRSR*`. `PageContainer` owns a hidden
   input over the panel and publishes its keys; `KLN89BCore` turns them into the unit's events (Enter ENT, Delete CLR,
-  Page Up and Page Down the inner knob, Home, End and Backspace the outer knob, a letter or a digit
+  Page Up and Page Down the inner knob, Home, End and Backspace the outer knob, a letter, a digit, plus or minus
   `EVT_KEY:<key>`), and `services/KeyboardService.ts`
   gives a key to the field under the cursor, whose `keyboard(key)` decides and moves the cursor itself. Every field
   implements `keyboard(key)`. Not on the start-up pages; it continues over the approval of a waypoint.

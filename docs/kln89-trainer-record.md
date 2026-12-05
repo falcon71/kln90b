@@ -1626,6 +1626,12 @@ started, stopped, reset or paused; all readings in
 - Left behind: the trainer running maximized on APT 5 of C29, Leg mode, cursor off, knob pushed in; zone UTC, LCL
   offset +00:00, units inches / ft / nm-kt and the position as found; FPL 0, user waypoints and Mag Var not changed.
 
+**2026-12-05, the maintainer's own look** (the trainer beside the unit in the sim):
+
+- An open ident entry of the Initialization page (`WPT:`) and of SET 1 flashes as one: the reverse video cell under
+  the cursor goes dark together with the characters of the other four cells. The cursor cell does not stay lit.
+- The `Acknowledge?` prompt stands where the Self Test video of a real unit has it: cells 6 to 17.
+
 **2026-12-05, session 4 of the KLN 89: ident entry, scanning, the Duplicate Waypoint page, SET 5 and the VOR, NDB and
 INT pages** (an agent check of about two and a quarter hours on the KLN 89 trainer; every screen read dot by dot, each
 state from two or three screenshots because the cursor flashes; the trainer was relaunched once; the VM was not

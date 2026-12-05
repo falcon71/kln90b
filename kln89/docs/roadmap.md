@@ -197,7 +197,11 @@ The chosen order has four deliberate departures from the guide's page order:
 
 **No session waits for a check in the sim.** The tests decide whether the unit behaves as designed. The maintainer
 looks at the work in an aircraft from time to time, independently of the sessions; what is found there comes back
-as a bug or as a correction of a design.
+as a bug or as a correction of a design. **There is no standing "look at everything" entry:** what the maintainer saw
+in the sim on 2026-12-05 matched the tests' screen well, and a difference is pointed out when it is seen. "Left for
+later" asks for a look in the sim only where the test environment cannot show the answer (the look that Coherent GT
+draws, the PC keyboard and the mouse, the sim's own navdata and timing); a navdata question is answered with the sim
+debugger.
 
 ### The commits of a session
 
@@ -338,8 +342,8 @@ and [docs/architecture.md](architecture.md) describes what was built. Against th
   power before session 9 ("Left for later").
 - The fuel computer stayed in the KLN 90B: the Fuel on Board page and the fuel and air data keys are session 16's.
 - The `Acknowledge?` prompt has the trainer's cells 6 to 17 on the VFR and Data Base pages. Two frame readings of the
-  Self Test video put it in cells 7 to 18 on a real KLN 89; the maintainer decided on 2026-12-05 to keep the
-  trainer's, which was read dot by dot where the frames are 480p.
+  Self Test video seemed to put it in cells 7 to 18 on a real KLN 89. That reading was wrong: the maintainer compared
+  the video, the trainer and the unit in the sim on 2026-12-05, and the three agree on cells 6 to 17.
 
 **Goal:** the unit starts as the real one does and arrives at its first normal page.
 
@@ -1010,54 +1014,31 @@ What a session could not finish, under the session that will take it.
   for fake rows, because a fake PRN is also a real PRN.
 - Whether the GPS altitude follows a spoofer's false reference: it does not move with it now.
 
-**No session: the maintainer's look at the sim.** The cursor, the underline-only font, the reverse font and the
-positions of the frame have been seen in Chromium only, and so have the bars of the start-up animation and the
-airplane of the logo. A screenshot of the popped-out panel with the cursor on, a scratchpad message, the message
-prompt and the start-up settles them (docs/font.md, "Open").
-
-**No session: the maintainer's look.** OTH 1, OTH 2, SET 1 and SET 12 have been seen in the tests' screen reader
-only, and so have the pages of session 4: VOR, NDB and INT 1 and 2, SET 5, the approval of a waypoint, both Duplicate
-Waypoint pages, `WPT:` with its `NoSuch Wpt` message, and `*KYBD*`. The `Ok?` of SET 1 in the page area has `Button`'s all-dark look on the dark tick, which session 10's entry
-above leaves open.
-
-**No session: the maintainer's look.** Whether a searching KLN 89 lists the satellites it searches on OTH 2 is not known
-from any source (see "Against the plan" of block 3).
+**No source: a searching receiver on OTH 2.** Whether a searching KLN 89 lists the satellites it searches on OTH 2 is
+not known from any source (see "Against the plan" of block 3). The list of a unit with a fix looked right to the maintainer
+in the sim (2026-12-05); a searching one cannot be seen there, because the unit gets its fix quickly, and the tests
+hold what it shows.
 
 **No session: a test.** No test of the core pins the `syncLastKnownPosition` call of `GPS.initializePosition`; the
 KLN 90B's `ReceiverInit.test.ts` holds it.
 
-**No session: the maintainer's look.** The start-up runs on `Date.now()` like the ticks, so it keeps running while the
-sim is paused.
+**Accepted as it is (the maintainer, 2026-12-05):** the start-up runs on `Date.now()` like the ticks, so it keeps
+running while the sim is paused. And pressure altitude 0 at the default barometer setting of 29.92 inHg shows -1 ft on
+the Self Test page, because the core's conversion uses the exact standard pressure 29.92126; that is the KLN 90B's
+code and the same there, and it gets no issue.
 
-**No session: the maintainer's look.** Pressure altitude 0 at the default barometer setting of 29.92 inHg shows -1 ft
-on the Self Test page, because the core's conversion uses the exact standard pressure 29.92126. That is the KLN 90B's
-code and the same there: the maintainer decides whether that is an issue of the KLN 90B.
+**Known limit: a VOR behind the localizers.** The VOR page ident loads its candidates one by one, up to the 100
+answers (`WaypointSelector.tsx`), so after a click to `I` on VOR 1 a real VOR behind the first 100 answers that
+start with `I` (the localizers) appears only when more cells are typed, as on the KLN 90B.
 
-**No session: the maintainer's look.** Keyboard mode puts a transparent input (`.keyboard` in `KLN89B.scss`) over the
-whole panel, and a left click on cells 0 to 5 of row 3, where `*CRSR*` stands, starts the mode. The click is placed
-by `SCREEN_LEFT_PX` and `SCREEN_TOP_PX` of `src/Screen.ts` and the event's `screenX`/`screenY`, as on the KLN 90B.
-Only the sim shows whether the input stays invisible, whether it takes the clicks of the panel, and whether the click
-lands on the right cells: a screenshot and a click check after this stylesheet change (CLAUDE.md, "The display and
-its font").
-
-**No session: a sim check.** The fill-in of the untyped ident field and of the page ident read the first 100 answers
-of the sim's ident search and sort them, digits first. Whether the sim returns digits before letters when it cuts a
-long answer decides whether a digit ident can be missed. The untyped field searches all types: whether that search
-returns facility types the unit has no page for (visual points, runways) is not known; the unit skips them
-(`WaypointTypes.ts`). The VOR page ident loads its candidates one by one, up to the 100 answers
-(`WaypointSelector.tsx`), so after a click to `I` on VOR 1 a real VOR behind the first 100 answers that start with
-`I` (the localizers) appears only when more cells are typed, as on the KLN 90B.
-
-**No session: the maintainer's look.** The calls of session 4 that no source settled (design, section 11): `Dup
+**No source: the calls of session 4** (design, section 11). They stay as built until a source says otherwise: `Dup
 Ident` at an entry and not at a scan step, the nearer waypoint first and the other by the scan in the list's order;
 the Duplicate page's scrolling with more than three waypoints and its count staying on the first visible row; the
-Duplicate page as a full-screen page during the start-up; the bearing line without a fix (`>---°To ----nm`); an
-approved waypoint does not become its type's current one except by the outer knob and CRSR; what a waypoint page
-shows before its scan list answered; `NoSuch Wpt` staying until the next input; no keyboard mode on the start-up
-pages; the look-ups without a fix from the last known position; any digit toggling OTH 2's deselection.
-
-**No session: the maintainer's look.** The sign of `OffsetEditor` (LCL's offset on SET 2) cannot be typed: the
-keyboard sends no `+` or `-`. The knob sets it.
+bearing line without a fix (`>---°To ----nm`); an approved waypoint does not become its type's current one except by
+the outer knob and CRSR; what a waypoint page shows before its scan list answered; `NoSuch Wpt` staying until the
+next input; no keyboard mode on the start-up pages; the look-ups without a fix from the last known position; any
+digit toggling OTH 2's deselection. **The Duplicate page as a full-screen page during the start-up** looks odd and
+has no source either: GitHub issue #561 tracks it, for a pilot with a real unit to look at.
 
 **No session: a test.**
 

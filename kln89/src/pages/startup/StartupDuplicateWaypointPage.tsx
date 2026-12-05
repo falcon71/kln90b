@@ -24,7 +24,7 @@ type StartupDuplicateWaypointPageChildren = {
  *
  * - The trainer draws its normal frame here, with the divider and `*CRSR*`; this unit has no frame during the start-up,
  *   so the cells of the status column are blank (a call, spec section 8). No Ent prompt shows: there is no status
- *   column.
+ *   column. No source shows the real unit here: GitHub issue #561 asks for a look at one.
  * - The cursor is on the list from the start. The outer knob moves it over the rows; the inner knob, the pulled inner
  *   knob and CRSR do nothing.
  * - ENT pops the page and gives the row's waypoint to the field, which takes it at once (no approval). CLR pops the page

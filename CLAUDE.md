@@ -27,6 +27,10 @@ the Coherent GT browser and ships as its own community package. The repository h
   the layout before the monorepo**. Until the KLN 89 work is done they get only version bumps and critical fixes.
 - **`kln89` is the integration branch of the monorepo and of all KLN 89 work.** A session forks its development branch
   from `kln89` and merges back into `kln89`, never into `master`/`main`.
+- **"Merge to master" is questioned, not carried out.** While the KLN 89 roadmap is open, the maintainer who says
+  "merge back to master" or "to main" usually means `kln89` (the maintainer, 2026-12-05). Ask which branch is meant
+  before any merge into `master`/`main`, also when the instruction is explicit; the only work that belongs there is a
+  version bump or a critical fix of the released KLN 90B.
 - `fs2020` holds the 1.x MSFS 2020 line. `switch-to-wt-flightplan`, `fuzzy-gps` and `analog-xtk-filter` are abandoned
   experiments.
 - **Merging `master` into `kln89`:** git follows the renamed files. A version bump on `master` edits the root
