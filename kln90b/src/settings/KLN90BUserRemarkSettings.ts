@@ -1,9 +1,13 @@
 import {DefaultUserSettingManager, EventBus, UserSettingDefinition} from '@microsoft/msfs-sdk';
-import {KLN90BUserWaypointsTypes} from "./KLN90BUserWaypoints";
 
 
 export type KLN90BUserRemarkTypes = {
-    [key: string]: string;
+    [key: `rmk${number}`]: string;
+    /**
+     * The format of the rmk slots (#562): 0, the format of the versions before, is the airport's ident padded to 4
+     * characters; 2 is the waypoint's ICAO as a V2 string. Both are followed by the three lines of 11 characters
+     */
+    remarkFormat: number;
 };
 
 //3-47: the remarks of up to 100 airports, one slot each. rmk10 to rmk99 were added for #92 and default to ""
@@ -17,8 +21,8 @@ type Def = UserSettingDefinition<KLN90BUserRemarkTypes[keyof KLN90BUserRemarkTyp
 export class KLN90BUserRemarkSettings {
     private static INSTANCE: DefaultUserSettingManager<KLN90BUserRemarkTypes> | undefined;
 
-    public static getManager(bus: EventBus): DefaultUserSettingManager<KLN90BUserWaypointsTypes> {
-        return KLN90BUserRemarkSettings.INSTANCE ??= new DefaultUserSettingManager(bus, this.buildSettingsDefs());
+    public static getManager(bus: EventBus): DefaultUserSettingManager<KLN90BUserRemarkTypes> {
+        return KLN90BUserRemarkSettings.INSTANCE ??= new DefaultUserSettingManager(bus, this.buildSettingsDefs()) as DefaultUserSettingManager<KLN90BUserRemarkTypes>;
     }
 
     private static buildSettingsDefs(): Def[] {
@@ -29,6 +33,10 @@ export class KLN90BUserRemarkSettings {
                 defaultValue: "",
             })
         }
+        defs.push({
+            name: "remarkFormat",
+            defaultValue: 0,
+        });
         return defs;
     }
 }

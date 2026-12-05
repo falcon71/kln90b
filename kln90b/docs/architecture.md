@@ -1469,6 +1469,8 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
 - `KLN90BUserFlightplansSettings`: `fpl0..fpl25` (`NUM_FLIGHTPLANS=25`, inclusive loop).
 - `KLN90BUserRemarkSettings`: `rmk0..rmk99` (`NUM_REMARKS=100`, the 100 airports of 3-47; `rmk10` and up since #92).
   `RemarksManager` writes the airports into the first slots on every save and empties the rest.
+  `remarkFormat` names the slots' format (#562): 0, the default and the versions before, or 2. A wipe keeps it, as
+  it keeps `userDataFormat`.
 - **Which memory each category stands for** (the header comment of each class says so):
     - the battery-backed nonvolatile memory, which the battery's failure wipes (#461): `KLN90BUserSettings` (not
       `userDataFormat`, which describes the storage, nor `fastGpsAcquisition`, the fictional SET 10 page), the user
@@ -1518,8 +1520,12 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
   EFB import shares.
 - Persist triggers: waypoints persist on any `KLNfacilityrepo_sync` Add/Remove/Update (all 250 slots are rewritten);
   flight plans persist on `flightplanChanged`.
-- Remarks (`settings/RemarksManager.ts`): stored as `ident(blank-padded to 4 chars) + 3×11 chars`, keyed by airport ident; publishes
-  `changed` (`RemarksChangedEvent`).
+- Remarks (`settings/RemarksManager.ts`): keyed by the waypoint's ICAO (#562), stored as `V2 ICAO string (19 chars) + 3×11
+  chars` (`remarkFormat` 2). The slots of earlier versions (`remarkFormat` 0) are `ident(blank-padded to 4 chars) + 3×11
+  chars`: the constructor reads them, and `migrate`, which `KLN90BCore` calls after the restore of the user waypoints,
+  keys each by the first airport the facility loader finds for the ident (a user or a database airport; none: the
+  database airport's ICAO, no region), then writes all slots as format 2. Until then a save writes no slot. Publishes
+  `changed` (`RemarksChangedEvent`) with the V2 string.
 - **`VolatileMemory`** (`data/VolatileMemory.ts`) is not persisted. It holds RAM state for each page group:
   `aptPage/vorPage/ndbPage/intPage/supPage` (`WaypointPageState`), `dtPage`, `fplPage {flightplans}`, *
   *`navPage: NavPageState`** (the hub for nav results, mode, `activeWaypoint`, `isSelfTestActive`, NAV 4 VNAV inputs,

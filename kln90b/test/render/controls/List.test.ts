@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {FixTypeFlags} from '@microsoft/msfs-sdk';
+import {FixTypeFlags, ICAO} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle} from '../../harness/boot';
 import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
 import {Screen} from '../../harness/render/screen';
@@ -19,7 +19,7 @@ const REMARK: [string, string, string] = ['FUEL 24H   ', '           ', '       
 async function oth4(idents: string[]): Promise<HeadlessUnit> {
     const unit = await bootUnit();
     for (const ident of idents) {
-        unit.props.remarksManager.saveRemarks(ident, REMARK);
+        unit.props.remarksManager.saveRemarks(ICAO.value('A', '', '', ident), REMARK);
     }
     await unit.panel.selectPage('L', 'OTH 4');
     return unit;
@@ -155,10 +155,10 @@ describe('SimpleListItem on OTH 4 (3-47)', () => {
             await unit.panel.outer('L', 1); // KBBB
 
             await unit.panel.clr();
-            expect(unit.props.remarksManager.getAirportsWithRemarks()).toEqual(['KAAA', 'KBBB', 'KCCC']);
+            expect(unit.props.remarksManager.getWaypointsWithRemarks().map(icao => icao.ident)).toEqual(['KAAA', 'KBBB', 'KCCC']);
 
             await unit.panel.ent();
-            expect(unit.props.remarksManager.getAirportsWithRemarks()).toEqual(['KAAA', 'KCCC']);
+            expect(unit.props.remarksManager.getWaypointsWithRemarks().map(icao => icao.ident)).toEqual(['KAAA', 'KCCC']);
         });
 });
 
@@ -216,7 +216,7 @@ describe('SimpleListItem on OTH 4 (characterization)', () => {
         expect(listRows()[1]).toBe('KBBB');
         expect(unit.panel.focused('L').text).toBe('KBBB');
         await unit.panel.ent(); // ENT no longer deletes
-        expect(unit.props.remarksManager.getAirportsWithRemarks()).toEqual(['KAAA', 'KBBB']);
+        expect(unit.props.remarksManager.getWaypointsWithRemarks().map(icao => icao.ident)).toEqual(['KAAA', 'KBBB']);
     });
 
     // The row under the cursor is steady inverse; the DEL question flashes: normal for one display tick in four

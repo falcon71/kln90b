@@ -1,4 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
+import {ICAO} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
 
@@ -8,7 +9,7 @@ const REMARK: [string, string, string] = ['FUEL 24H   ', '           ', '       
 async function withRemarks(idents: string[]): Promise<HeadlessUnit> {
     const unit = await bootUnit();
     for (const ident of idents) {
-        unit.props.remarksManager.saveRemarks(ident, REMARK);
+        unit.props.remarksManager.saveRemarks(ICAO.value('A', '', '', ident), REMARK);
     }
     await unit.panel.selectPage('L', 'OTH 4');
     return unit;
@@ -102,9 +103,30 @@ describe('OTH 4 page, deleting remarks (3-47)', () => {
         await unit.panel.clr();
         await unit.panel.ent();
 
-        expect(unit.props.remarksManager.getAirportsWithRemarks()).toEqual(['KAAA', 'KCCC']);
+        expect(unit.props.remarksManager.getWaypointsWithRemarks().map(icao => icao.ident)).toEqual(['KAAA', 'KCCC']);
         await unit.panel.cursor('L');
         expect(listed()).toEqual(['KAAA', 'KCCC']);
+    });
+
+    // #562: the remarks are keyed by the ICAO. A user airport and the database airport of one ident are two rows, listed
+    // by ident (3-47) and those of one ident by the V2 string (the database airport first); delete removes the row's own
+    it('lists two airports of one ident sorted by ident and deletes the remarks of the row\'s ICAO (#562)', async () => {
+        const unit = await bootUnit();
+        const user = ICAO.value('A', 'XX', '', 'KAAA');
+        unit.props.remarksManager.saveRemarks(ICAO.value('A', '', '', 'KBBB'), REMARK);
+        unit.props.remarksManager.saveRemarks(user, REMARK);
+        unit.props.remarksManager.saveRemarks(ICAO.value('A', '', '', 'KAAA'), REMARK);
+        await unit.panel.selectPage('L', 'OTH 4');
+        expect(listed()).toEqual(['KAAA', 'KAAA', 'KBBB']);
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 1); // The second KAAA, the user airport
+
+        await unit.panel.clr();
+        await unit.panel.ent();
+
+        expect(unit.props.remarksManager.getWaypointsWithRemarks()).toEqual([ICAO.value('A', '', '', 'KAAA'), ICAO.value('A', '', '', 'KBBB')]);
+        await unit.panel.cursor('L');
+        expect(listed()).toEqual(['KAAA', 'KBBB']);
     });
 
     // 3-47: the list is that of the airports with remarks. The page listens for changes while it is shown: a remark
@@ -117,7 +139,7 @@ describe('OTH 4 page, deleting remarks (3-47)', () => {
         await unit.panel.cursor('L');
         expect(listed()).toEqual(['KBBB']);
 
-        unit.props.remarksManager.saveRemarks('KCCC', REMARK);
+        unit.props.remarksManager.saveRemarks(ICAO.value('A', '', '', 'KCCC'), REMARK);
         await vi.advanceTimersByTimeAsync(500);
 
         expect(listed()).toEqual(['KBBB', 'KCCC']);
@@ -131,7 +153,7 @@ describe('OTH 4 page, deleting remarks (3-47)', () => {
         await unit.panel.ent(); // KAAA deleted
         await unit.panel.cursor('L');
 
-        unit.props.remarksManager.saveRemarks('KAAA', REMARK);
+        unit.props.remarksManager.saveRemarks(ICAO.value('A', '', '', 'KAAA'), REMARK);
         await vi.advanceTimersByTimeAsync(500);
 
         expect(listed()).toEqual(['KAAA', 'KBBB']);
@@ -143,23 +165,23 @@ describe('OTH 4 page, deleting remarks (3-47)', () => {
         const unit = await withRemarks(['KBBB']);
         expect(listed()).toEqual(['KBBB']);
 
-        unit.props.remarksManager.saveRemarks('KAAA', REMARK);
+        unit.props.remarksManager.saveRemarks(ICAO.value('A', '', '', 'KAAA'), REMARK);
         await vi.advanceTimersByTimeAsync(500);
         expect(listed()).toEqual(['KAAA', 'KBBB']);
 
-        unit.props.remarksManager.deleteRemarks('KAAA');
+        unit.props.remarksManager.deleteRemarks(ICAO.value('A', '', '', 'KAAA'));
         await vi.advanceTimersByTimeAsync(500);
         expect(listed()).toEqual(['KBBB']);
 
-        unit.props.remarksManager.saveRemarks('KAAA', REMARK);
+        unit.props.remarksManager.saveRemarks(ICAO.value('A', '', '', 'KAAA'), REMARK);
         await vi.advanceTimersByTimeAsync(500);
         expect(listed()).toEqual(['KAAA', 'KBBB']);
 
-        unit.props.remarksManager.saveRemarks('KCCC', REMARK);
+        unit.props.remarksManager.saveRemarks(ICAO.value('A', '', '', 'KCCC'), REMARK);
         await vi.advanceTimersByTimeAsync(500);
         expect(listed()).toEqual(['KAAA', 'KBBB', 'KCCC']);
 
-        unit.props.remarksManager.deleteRemarks('KAAA');
+        unit.props.remarksManager.deleteRemarks(ICAO.value('A', '', '', 'KAAA'));
         await vi.advanceTimersByTimeAsync(500);
         expect(listed()).toEqual(['KBBB', 'KCCC']);
     });
@@ -174,7 +196,7 @@ describe('OTH 4 page, deleting remarks (3-47)', () => {
         await unit.panel.clr();
         await unit.panel.ent();
 
-        expect(unit.props.remarksManager.getAirportsWithRemarks()).toEqual(['KAAA', 'KBBB']);
+        expect(unit.props.remarksManager.getWaypointsWithRemarks().map(icao => icao.ident)).toEqual(['KAAA', 'KBBB']);
         await unit.panel.cursor('L');
         expect(listed()).toEqual(['KAAA', 'KBBB']);
     });

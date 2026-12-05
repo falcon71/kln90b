@@ -211,7 +211,7 @@ describe('free text editor on APT 5 (3-47)', () => {
         await vi.advanceTimersByTimeAsync(1000);
 
         expect(unit.errors).toEqual([]);
-        expect(storedSetting(unit, 'rmk0')).toBe('KAAA' + 'A-1        ' + ' '.repeat(22));
+        expect(storedSetting(unit, 'rmk0')).toBe('A          KAAA    ' + 'A-1        ' + ' '.repeat(22)); // #562: the V2 ICAO of KAAA, then the lines
         await unit.panel.cursor('R'); // turns the cursor off
         await unit.panel.selectPage('R', 'APT 1');
         await unit.panel.selectPage('R', 'APT 5');

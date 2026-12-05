@@ -103,6 +103,8 @@ describe('persisted user setting keys', () => {
         for (let i = 0; i < 250; i++) expected[`${PREFIX}wpt${i}`] = '""';
         for (let i = 0; i <= 25; i++) expected[`${PREFIX}fpl${i}`] = '""';
         for (let i = 0; i < 100; i++) expected[`${PREFIX}rmk${i}`] = '""';
+        // #562: the format of the remark slots, 0 = the ident format of the versions before
+        expected[`${PREFIX}remarkFormat`] = '0';
         // The failure simulation (#458): the MTBF in hours, off, and one text for each failure, empty = working
         expected[`${PREFIX}failureMtbf`] = '0';
         // The internal battery (#461): its charge in percent and the sim date of the last session, 0 = never run
