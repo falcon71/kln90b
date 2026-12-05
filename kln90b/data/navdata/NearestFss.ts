@@ -80,7 +80,7 @@ export function fssNameLines(contact: FssContact): [string, string] {
     }
 
     const wordsOnLine1 = lines[0].split(" ").length;
-    const rest = stationWords.slice(wordsOnLine1).join(" ").substring(0, LINE_LENGTH - 1 - contact.service.length).trimEnd();
+    const rest = stationWords.slice(wordsOnLine1).join(" ").substring(0, LINE_LENGTH - 1 - contact.service.length).replace(/\s+$/, ""); //Coherent GT has no trimEnd (#560)
     return [lines[0], `${rest} ${contact.service}`];
 }
 
