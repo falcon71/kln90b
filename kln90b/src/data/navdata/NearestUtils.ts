@@ -15,7 +15,7 @@ import {
 import {Latitude, Longitude} from "@klncore/data/Units";
 import {AirspaceAreas} from "./AirspaceAreas";
 import {BoundaryUtils} from "./BoundaryUtils";
-import {NearestVorSearch} from "./NearestVorSearch";
+import {NearestVorSearch} from "@klncore/data/navdata/NearestVorSearch";
 
 //#207: the KLN 89 trainer shows the closest VOR as the reference up to 1000 NM (2026-10-16)
 const REFERENCE_VOR_RADIUS_NM = 1000;
