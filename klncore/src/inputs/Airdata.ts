@@ -1,9 +1,9 @@
 import {SimVarValueType, UserSetting, UserSettingManager} from "@microsoft/msfs-sdk";
-import {pressureAlt2IndicatedAlt} from "@klncore/data/Conversions";
-import {Celsius, Feet, Inhg, Knots} from "@klncore/data/Units";
-import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
-import {CalcTickable} from "@klncore/TickController";
-import {AircraftInputPorts} from "@klncore/inputs/InputPort";
+import {pressureAlt2IndicatedAlt} from "../data/Conversions";
+import {Celsius, Feet, Inhg, Knots} from "../data/Units";
+import {CoreUserSettingsTypes} from "../settings/CoreUserSettings";
+import {CalcTickable} from "../TickController";
+import {AircraftInputPorts} from "./InputPort";
 import {InputSettings} from "./InputSettings";
 
 export class Airdata implements CalcTickable {

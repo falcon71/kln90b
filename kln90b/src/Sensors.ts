@@ -15,8 +15,8 @@ import {
 import {Degrees, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
 import {PowerEvent, PowerEventData} from "@klncore/PowerEvent";
 import {KLN90BUserSettings, KLN90BUserSettingsTypes} from "./settings/KLN90BUserSettings";
-import {Airdata} from "./Airdata";
-import {IndicatorInputs} from "./IndicatorInputs";
+import {Airdata} from "@klncore/inputs/Airdata";
+import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
 import {CalcTickable} from "@klncore/TickController";
 import {AudioGenerator} from "./services/AudioGenerator";
 import {MessageHandler} from "./data/MessageHandler";

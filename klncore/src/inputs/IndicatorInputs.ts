@@ -1,6 +1,6 @@
 import {SimVarValueType} from "@microsoft/msfs-sdk";
-import {Degrees} from "@klncore/data/Units";
-import {AircraftInputPorts} from "@klncore/inputs/InputPort";
+import {Degrees} from "../data/Units";
+import {AircraftInputPorts} from "./InputPort";
 import {InputSettings} from "./InputSettings";
 
 /**
