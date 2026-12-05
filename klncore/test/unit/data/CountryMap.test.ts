@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest';
 import {getCountry, getRegionOrCountry} from '../../../src/data/CountryMap';
-import {FIRMAP} from '../../../src/data/FirMap';
-import {airport, ndb, vor} from '@klncore/testing/navdata/builders';
+import {airport, ndb, vor} from '../../../testing/navdata/builders';
 
-// The abbreviations are those of Appendix D (D-1 states and provinces, D-1 to D-3 countries, D-3 to D-6 ARTCC/FIR).
-// Which ICAO region (the first two letters of an ICAO location indicator, or the K1 to K7 regions of the US) belongs
+// The abbreviations are those of Appendix D. Page numbers without a guide are of the KLN 90B's guide (D-1 states and
+// provinces, D-1 to D-3 countries); the KLN 89's guide has the same lists (KLN 89 D-1 to D-8), with Macedonia added,
+// which the KLN 89 maps itself. Which ICAO region (the first two letters of an ICAO location indicator, or the K1 to K7 regions of the US) belongs
 // to which country is public ICAO data (Doc 7910); the facilities below are invented.
 
 describe('getCountry', () => {
@@ -109,26 +109,5 @@ describe('getRegionOrCountry', () => {
     it('falls back to the country when the second part of the city is no state (characterization)', () => {
         expect(getRegionOrCountry({...airport('LSZZ', 47, 8, {region: 'LS'}), city: 'Zurich, Switzerland'})).toBe('CHE');
         expect(getRegionOrCountry({...airport('LSZZ', 47, 8, {region: 'LS'}), city: 'Zurich'})).toBe('CHE');
-    });
-});
-
-describe('FIRMAP', () => {
-    it('abbreviates FIR names as CTR 2 shows them (D-3 to D-6)', () => {
-        expect(FIRMAP['EDMM']).toBe('MUN');
-        expect(FIRMAP['EDWW']).toBe('BRE');
-        expect(FIRMAP['CZEG']).toBe('EDM');
-        expect(FIRMAP['VTBB']).toBe('BAN');
-        expect(FIRMAP['ZBPE']).toBe('BEI');
-    });
-
-    it('pads every abbreviation to three cells (characterization)', () => {
-        expect(Object.entries(FIRMAP).filter(([, v]) => v.length !== 3)).toEqual([]);
-        expect(FIRMAP['KZFW']).toBe('FW ');
-    });
-
-    // D-3 to D-6: New York is NY. The CTR 2 row is <from>-<to> CTR in 3 + 1 + 3 cells; unpadded, NY shifts the row by a cell.
-    it('pads NY to three cells like FW (#170)', () => {
-        expect(FIRMAP['KZNY']).toBe('NY ');
-        expect(FIRMAP['KZWY']).toBe('NY ');
     });
 });

@@ -1,5 +1,13 @@
 import {Facility} from "@microsoft/msfs-sdk";
 
+/*
+ * The abbreviations of the states, provinces and countries that the units show (KLN 90B appendix D, D-1 to D-3; KLN 89
+ * appendix D, D-1 to D-8). The two guides have the same list of countries but for one entry: the KLN 89's adds
+ * Macedonia (KLN 89 D-5), which the KLN 89 maps itself. Which ICAO region belongs to which country is public ICAO data
+ * (Doc 7910).
+ */
+
+/** The states of the USA and the provinces of Canada (KLN 90B D-1; KLN 89 D-1, D-2) */
 export const STATEMAP: { [key: string]: string } = {
     Alaska: "AK",
     Alabama: "AL",
@@ -67,6 +75,7 @@ export const STATEMAP: { [key: string]: string } = {
     Yukon: "YK",
 };
 
+/** The country of each ICAO region (KLN 90B D-1 to D-3; KLN 89 D-2 to D-8) */
 export const COUNTRYMAP: { [key: string]: string } = {
     'AG': 'SLB',
     'AN': 'NRU',
@@ -334,7 +343,8 @@ export function getRegionOrCountry(facility: Facility) {
 }
 
 export function getCountry(facility: Facility) {
-    //3-15 shows the country of each entry. #342: the sim fills the region of every facility, an airport too (93F: K4,
-    //ETAR: ED), so the region decides. An empty region (KIG) and a user airport (XX) name no country
+    //KLN 90B 3-15 and KLN 89 3-15, 3-16 show the country of each entry. #342: the sim fills the region of every
+    //facility, an airport too (93F: K4, ETAR: ED), so the region decides. An empty region (KIG) and a user airport (XX)
+    //name no country
     return COUNTRYMAP.hasOwnProperty(facility.region) ? COUNTRYMAP[facility.region] : "   ";
 }

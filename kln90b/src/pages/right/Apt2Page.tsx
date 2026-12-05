@@ -3,7 +3,7 @@ import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {AirportSelector} from "../../controls/selects/AirportSelector";
-import {getRegionOrCountry} from "../../data/CountryMap";
+import {getRegionOrCountry} from "@klncore/data/CountryMap";
 import {unpackFacility, WaypointPage} from "./WaypointPage";
 import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {WaypointPageState} from "../../data/VolatileMemory";

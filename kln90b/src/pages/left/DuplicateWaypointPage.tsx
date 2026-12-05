@@ -5,7 +5,7 @@ import {CursorController} from "../CursorController";
 import {List} from "../../controls/List";
 import {SimpleListItem} from "../../controls/ListItem";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
-import {getCountry} from "../../data/CountryMap";
+import {getCountry} from "@klncore/data/CountryMap";
 import {MainPage} from "../MainPage";
 
 interface DuplicateWaypointPageProps extends PageProps {
