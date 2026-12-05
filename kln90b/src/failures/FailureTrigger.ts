@@ -2,7 +2,7 @@ import {EventBus} from '@microsoft/msfs-sdk';
 import {CalcTickable} from "@klncore/TickController";
 import {PowerEvent} from "@klncore/PowerEvent";
 import {Failures} from "./Failures";
-import {MAX_TRIGGER_STEP_S} from "./ReceiverFailureSource";
+import {MAX_TRIGGER_STEP_S} from "@klncore/gps/failures/ReceiverFailureSource";
 
 /**
  * Fails a random component now and then (#458). In each counted tick a failure happens with probability

@@ -1,5 +1,5 @@
 import {EventBus} from '@microsoft/msfs-sdk';
-import {ReceiverFailureChangedEvents, ReceiverFailureKey, ReceiverFailureSource} from '../../src/failures/ReceiverFailureSource';
+import {ReceiverFailureChangedEvents, ReceiverFailureKey, ReceiverFailureSource} from '../../src/gps/failures/ReceiverFailureSource';
 
 /**
  * A failure source for tests: the stored text per key, as the KLN 90B's failure settings hold it. A key is active while

@@ -1,7 +1,7 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {EventBus, GeoPoint, UnitType} from '@microsoft/msfs-sdk';
-import {MemoryReceiverFailures} from '../../harness/MemoryReceiverFailures';
-import {AirportFinder, SpooferSite, TransmitterInputs, Transmitters} from '../../../src/failures/Transmitters';
+import {MemoryReceiverFailures} from '../../../../testing/gps/MemoryReceiverFailures';
+import {AirportFinder, SpooferSite, TransmitterInputs, Transmitters} from '../../../../src/gps/failures/Transmitters';
 import {
     dbToRatio,
     fakeSnr,
@@ -11,13 +11,13 @@ import {
     noiseRiseDb,
     spooferEdgeNm,
     spooferPowerDb,
-} from '@klncore/gps/GpsTransmitter';
-import {mulberry32} from '@klncore/testing/sim/random';
-import {abeamElevationDeg, gainAtElevationDb, levelGainDb} from '@klncore/testing/gps/transmitterGain';
+} from '../../../../src/gps/GpsTransmitter';
+import {mulberry32} from '../../../../testing/sim/random';
+import {abeamElevationDeg, gainAtElevationDb, levelGainDb} from '../../../../testing/gps/transmitterGain';
 
 // The edge solves are counted (the tick cost rule of CLAUDE.md); they compute as they do unmocked
-vi.mock('@klncore/gps/GpsTransmitter', async importOriginal => {
-    const actual = await importOriginal<typeof import('@klncore/gps/GpsTransmitter')>();
+vi.mock('../../../../src/gps/GpsTransmitter', async importOriginal => {
+    const actual = await importOriginal<typeof import('../../../../src/gps/GpsTransmitter')>();
     return {...actual, jammerEdgeNm: vi.fn(actual.jammerEdgeNm), spooferEdgeNm: vi.fn(actual.spooferEdgeNm)};
 });
 

@@ -11,7 +11,7 @@ import {
     WARM_ACQUISITION_RANGE,
 } from '../GpsSearch';
 import {fakeSnr} from '@klncore/gps/GpsTransmitter';
-import type {SpooferSite} from './Transmitters';
+import type {SpooferSite} from '@klncore/gps/failures/Transmitters';
 
 /** The time to collect a satellite's ephemeris after its acquisition, one data frame: the SDK's ephemerisDownloadTime in Gps.ts */
 export const EPHEMERIS_DOWNLOAD_MS = 30_000;

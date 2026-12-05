@@ -6,7 +6,7 @@ import {LatLon, pointFrom} from '../../harness/flight/geo';
 import {messages} from '../../harness/readers';
 import {NO_ALTIMETER, panelXml} from '../../harness/panelXml';
 import {spooferPowerDb} from '@klncore/gps/GpsTransmitter';
-import {SpooferSite} from '../../../src/failures/Transmitters';
+import {SpooferSite} from '@klncore/gps/failures/Transmitters';
 import {powerForLevelDb} from '@klncore/testing/gps/transmitterGain';
 
 /**

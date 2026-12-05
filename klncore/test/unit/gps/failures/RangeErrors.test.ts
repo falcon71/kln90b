@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
-import {ALTITUDE_WEIGHT, computeGeometry, createSolutionMatrices, raimTestFails, SolutionMatrices} from '@klncore/gps/GpsSolution';
-import {falseReferenceOf, RangeErrorRows, RangeErrors} from '../../../src/failures/RangeErrors';
-import {SpooferSite} from '../../../src/failures/Transmitters';
+import {ALTITUDE_WEIGHT, computeGeometry, createSolutionMatrices, raimTestFails, SolutionMatrices} from '../../../../src/gps/GpsSolution';
+import {falseReferenceOf, RangeErrorRows, RangeErrors} from '../../../../src/gps/failures/RangeErrors';
+import {SpooferSite} from '../../../../src/gps/failures/Transmitters';
 
 /**
  * #465: the range errors of the mixed solution (design docs/superpowers/specs/2026-11-07-gps-jamming-spoofing-transmitters-

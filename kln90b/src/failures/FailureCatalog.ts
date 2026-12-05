@@ -1,4 +1,4 @@
-import {ReceiverFailureKey} from "./ReceiverFailureSource";
+import {ReceiverFailureKey} from "@klncore/gps/failures/ReceiverFailureSource";
 import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from "../settings/KLN90BPlaneSettings";
 
 /**

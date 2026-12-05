@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {NO_RECEIVER_FAILURES, ReceiverFailureKey} from '../../../src/failures/ReceiverFailureSource';
+import {NO_RECEIVER_FAILURES, ReceiverFailureKey} from '../../../../src/gps/failures/ReceiverFailureSource';
 
 const KEYS: ReceiverFailureKey[] = ['gpsAntenna', 'gpsReceiver', 'gpsJamming', 'gpsSpoofing', 'faultySatellite',
     'rcvrMemory', 'rcvrHardware', 'rcvrInit', 'rcvrEeprom', 'antennaGain'];

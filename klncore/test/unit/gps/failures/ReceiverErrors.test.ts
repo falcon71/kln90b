@@ -1,7 +1,7 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
-import {MemoryReceiverFailures} from '../../harness/MemoryReceiverFailures';
-import {formatReceiverCode, ReceiverErrors} from '../../../src/failures/ReceiverErrors';
+import {MemoryReceiverFailures} from '../../../../testing/gps/MemoryReceiverFailures';
+import {formatReceiverCode, ReceiverErrors} from '../../../../src/gps/failures/ReceiverErrors';
 
 let bus: EventBus;
 let failures: MemoryReceiverFailures;

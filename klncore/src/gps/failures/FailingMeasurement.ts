@@ -1,4 +1,4 @@
-import {EARTH_RADIUS_M, GpsMeasurement, MeasurementInputs, MIN_COS_LAT} from "@klncore/gps/GpsMeasurement";
+import {EARTH_RADIUS_M, GpsMeasurement, MeasurementInputs, MIN_COS_LAT} from "../GpsMeasurement";
 import {RangeErrorView} from "./RangeErrors";
 
 const RAD_TO_DEG = 180 / Math.PI;

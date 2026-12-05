@@ -31,7 +31,7 @@ import {
     spooferPowerDb,
 } from '@klncore/gps/GpsTransmitter';
 import {MASK_ZENITH_RAD, MAX_SIGNAL_STEP_S} from '@klncore/gps/GpsSignal';
-import {TransmitterSite} from '../../../src/failures/Transmitters';
+import {TransmitterSite} from '@klncore/gps/failures/Transmitters';
 import {NearestAirportFinder} from '../../../src/data/navdata/NearestAirportFinder';
 import {abeamElevationDeg, gainAtElevationDb, levelGainDb, powerForLevelDb} from '@klncore/testing/gps/transmitterGain';
 

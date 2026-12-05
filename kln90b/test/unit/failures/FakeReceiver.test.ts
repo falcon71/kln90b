@@ -1,7 +1,7 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {GPSSatellite, GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {ChannelRow, FakeReceiver, FakeReceiverInputs} from '../../../src/failures/FakeReceiver';
-import {SpooferSite} from '../../../src/failures/Transmitters';
+import {SpooferSite} from '@klncore/gps/failures/Transmitters';
 import {StubSkyContext, stubSkyContext, StubSkySatellite} from '@klncore/testing/gps/predictionStub';
 
 /**

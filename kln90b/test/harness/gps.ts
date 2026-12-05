@@ -3,7 +3,7 @@ import {GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {HeadlessUnit} from './boot';
 import {LatLon, pointFrom} from './flight/geo';
 import {AntennaAttitude, SatelliteSignals} from '@klncore/gps/GpsSignal';
-import {SpooferSite, TransmitterSite} from '../../src/failures/Transmitters';
+import {SpooferSite, TransmitterSite} from '@klncore/gps/failures/Transmitters';
 
 /**
  * Leaves the receiver only the first n satellites the SDK has in use (in PRN order), as a loss of satellites would:

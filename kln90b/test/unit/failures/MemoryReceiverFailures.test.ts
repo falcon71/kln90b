@@ -1,11 +1,11 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
 import {Failures} from '../../../src/failures/Failures';
-import {ReceiverFailureChangedEvents, ReceiverFailureKey} from '../../../src/failures/ReceiverFailureSource';
+import {ReceiverFailureChangedEvents, ReceiverFailureKey} from '@klncore/gps/failures/ReceiverFailureSource';
 import {KLN90BFailureSettings} from '../../../src/settings/KLN90BFailureSettings';
 import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../src/settings/KLN90BPlaneSettings';
 import {clearStatic} from '../../harness/singletons';
-import {MemoryReceiverFailures} from '../../harness/MemoryReceiverFailures';
+import {MemoryReceiverFailures} from '@klncore/testing/gps/MemoryReceiverFailures';
 
 const KEYS: ReceiverFailureKey[] = ['gpsAntenna', 'gpsReceiver', 'gpsJamming', 'gpsSpoofing', 'faultySatellite',
     'rcvrMemory', 'rcvrHardware', 'rcvrInit', 'rcvrEeprom', 'antennaGain'];

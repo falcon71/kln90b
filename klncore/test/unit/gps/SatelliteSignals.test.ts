@@ -3,10 +3,10 @@ import {GPSSatellite, GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {
     AntennaAttitude, antennaCurveSnr, antennaSinElevation, BACKLOBE_SNR, blockOffsetDb, fadeSigmaDb,
     LEVEL_ATTITUDE, MAX_SIGNAL_STEP_S, SatelliteSignals,
-} from '@klncore/gps/GpsSignal';
-import {MAX_TRIGGER_STEP_S} from '../../src/failures/ReceiverFailureSource';
-import {mulberry32} from '@klncore/testing/sim/random';
-import {countAllocations} from '@klncore/testing/gps/allocation';
+} from '../../../src/gps/GpsSignal';
+import {MAX_TRIGGER_STEP_S} from '../../../src/gps/failures/ReceiverFailureSource';
+import {mulberry32} from '../../../testing/sim/random';
+import {countAllocations} from '../../../testing/gps/allocation';
 
 const deg = (d: number) => d * Math.PI / 180;
 

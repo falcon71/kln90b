@@ -20,7 +20,7 @@ import {GPS} from "../Gps";
 import {FailureDetector} from "../failures/FailureDetector";
 import {FAILURE_CATALOG, FailedInputPort, FailureKey} from "../failures/FailureCatalog";
 import {DataInterface} from "../settings/KLN90BPlaneSettings";
-import {formatReceiverCode, ReceiverErrors} from "../failures/ReceiverErrors";
+import {formatReceiverCode, ReceiverErrors} from "@klncore/gps/failures/ReceiverErrors";
 
 /**
  * How long the course must be off before a course message that waits shows: the KA 90 Installation Manual pp. 3-43 and
