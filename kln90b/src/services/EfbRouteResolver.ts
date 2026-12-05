@@ -24,7 +24,7 @@ import {
 } from "@microsoft/msfs-sdk";
 import {KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
 import {getUniqueIdent} from "../data/navdata/UniqueIdentGenerator";
-import {buildIcao, buildIcaoStruct, isCodedTerminalIntersection, TEMPORARY_WAYPOINT} from "../data/navdata/IcaoBuilder";
+import {buildIcao, buildIcaoStruct, isCodedTerminalIntersection, TEMPORARY_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 import {isInDatabase} from "../data/navdata/DatabaseVor";
 import {StatusLineMessageEvents} from "../controls/StatusLine";
 import {KLNFacilityRepository} from "../data/navdata/KLNFacilityRepository";

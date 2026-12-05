@@ -20,7 +20,7 @@ import {mayAddWaypointBefore} from "../../services/FlightplanUtils";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
 import {reportErrors} from "@klncore/ErrorEvent";
 import {getUniqueIdent} from "../../data/navdata/UniqueIdentGenerator";
-import {buildIcao, buildIcaoStruct, TEMPORARY_WAYPOINT} from "../../data/navdata/IcaoBuilder";
+import {buildIcao, buildIcaoStruct, TEMPORARY_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 
 type RefPageTypes = {
     wpt: WaypointEditor;

@@ -34,7 +34,7 @@ import {
     VorType,
 } from "@microsoft/msfs-sdk";
 import {KLNFacilityRepository, KLNRepoSearchableFacilityTypes} from "./KLNFacilityRepository";
-import {isCodedTerminalIntersection} from "./IcaoBuilder";
+import {isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
 
 /**
  * #542: the most results asked of the sim's ident search while looking past coded terminal intersections. The longest

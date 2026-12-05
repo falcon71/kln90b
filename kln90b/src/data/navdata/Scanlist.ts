@@ -2,7 +2,7 @@ import {EventBus, FacilityClient, FacilitySearchType, ICAO, IcaoValue} from "@mi
 import {KLNFacilityRepository} from "./KLNFacilityRepository";
 import {filterInDatabase, firstInDatabase, lastInDatabase} from "./DatabaseVor";
 import type {KLNFacilityLoader} from "./KLNFacilityLoader";
-import {isCodedTerminalIntersection} from "./IcaoBuilder";
+import {isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
 
 const TARGET_CACHE_SIZE = 1000;
 const MAXIMUM_CACHE_SIZE = TARGET_CACHE_SIZE * 1.5;

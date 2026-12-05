@@ -10,7 +10,7 @@ import {
     ICAO,
     IcaoValue,
 } from "@microsoft/msfs-sdk";
-import {isUserWaypoint} from "./IcaoBuilder";
+import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 
 /** Facility types for which {@link KLNFacilityRepository} supports spatial searches. */
 export declare type KLNRepoSearchableFacilityTypes =

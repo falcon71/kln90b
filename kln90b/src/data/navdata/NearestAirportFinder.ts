@@ -9,7 +9,7 @@ import {
 import {AirportFinder} from "../../failures/Transmitters";
 import {KLNFacilityLoader, KLNNearestAirportFacilitySearchSession} from "./KLNFacilityLoader";
 import {HARD_SURFACE_MASK} from "./NearestList";
-import {TEMPORARY_WAYPOINT, USER_WAYPOINT} from "./IcaoBuilder";
+import {TEMPORARY_WAYPOINT, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 
 /** The shortest runway of a snapped airport in meters: the spoofer's false position is an airport an airliner could use (maintainer, 2026-11-07) */
 export const MIN_RUNWAY_LENGTH_M = 1500;

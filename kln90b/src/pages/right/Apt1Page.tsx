@@ -26,7 +26,7 @@ import {AirportNearestList} from "../../data/navdata/NearestList";
 import {AirportCoordOrNearestView} from "../../controls/AirportCoordOrNearestView";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 import {AirportNameFormatter} from "../../data/AirportNameFormatter";
-import {buildIcao, buildIcaoStruct, USER_WAYPOINT} from "../../data/navdata/IcaoBuilder";
+import {buildIcao, buildIcaoStruct, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 
 
 type Apt1PageTypes = {

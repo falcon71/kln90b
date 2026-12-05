@@ -41,7 +41,7 @@ export function buildIcaoStructWithAirport(type: 'A' | 'W' | 'V' | 'N' | 'U' | '
 }
 
 /**
- * A terminal intersection (6-5): a fix tied to one airport, which the sim keeps in the airport field of its ICAO
+ * A terminal intersection (KLN 90B 6-5): a fix tied to one airport, which the sim keeps in the airport field of its ICAO
  */
 export function isTerminalIntersection(icao: IcaoValue): boolean {
     return icao.type === 'W' && icao.airport.trim() !== '';
@@ -52,7 +52,7 @@ const DIGIT = /[0-9]/;
 /**
  * A terminal intersection with a coded ident, one with a digit in it (CF12, MA12, D104U). The KLN 89 trainer finds none
  * of them by its ident, but finds the named terminal fixes (PEENA) and the en-route D104G (checks of 2026-11-26 and
- * 2026-11-28, #542). 3-50 has the INT pages hold the named intersections, and 6-5 describes terminal waypoints as
+ * 2026-11-28, #542). KLN 90B 3-50 has the INT pages hold the named intersections, and KLN 90B 6-5 describes terminal waypoints as
  * points without a normal name
  */
 export function isCodedTerminalIntersection(icao: IcaoValue): boolean {

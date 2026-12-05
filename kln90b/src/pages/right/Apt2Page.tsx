@@ -5,7 +5,7 @@ import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {AirportSelector} from "../../controls/selects/AirportSelector";
 import {getRegionOrCountry} from "../../data/CountryMap";
 import {unpackFacility, WaypointPage} from "./WaypointPage";
-import {isUserWaypoint} from "../../data/navdata/IcaoBuilder";
+import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {WaypointPageState} from "../../data/VolatileMemory";
 import {CreateWaypointMessage} from "../../controls/selects/CreateWaypointMessage";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";

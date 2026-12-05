@@ -8,7 +8,7 @@ import {
     TEMPORARY_WAYPOINT,
     USER_WAYPOINT,
 } from '../../../../src/data/navdata/IcaoBuilder';
-import {intersection} from '@klncore/testing/navdata/builders';
+import {intersection} from '../../../../testing/navdata/builders';
 
 // Contract. Source: CLAUDE.md "Navdata" (ICAO region XX = user, XY = temporary) and the persisted V1/V2 waypoint
 // strings (docs/architecture.md Core 7), which carry the region; a stored user waypoint keeps it across versions.
