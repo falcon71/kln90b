@@ -45,8 +45,9 @@ import {
     SIGMA_UERE_M,
 } from "./GpsSolution";
 import {GpsMeasurement, MeasurementInputs} from "./GpsMeasurement";
-import {Failures} from "./failures/Failures";
+
 import {GpsFailures, ReceiverView} from "./failures/GpsFailures";
+import {ReceiverFailureSource} from "./failures/ReceiverFailureSource";
 import {FailingMeasurement} from "./failures/FailingMeasurement";
 import {TransmitterInputs, Transmitters} from "./failures/Transmitters";
 import {dbToRatio, METERS_PER_MS, noiseRiseDb} from "./GpsTransmitter";
@@ -470,7 +471,7 @@ export class GPS {
      */
     constructor(private bus: EventBus, private userSettings: UserSettingManager<CoreUserSettingsTypes>, options: GpsOptions, private readonly listener: GpsListener,
                 private readonly indicatedAltitude: () => Feet | null, measurement: GpsMeasurement, antenna: AntennaAttitudeSource,
-                signalRandom: () => number, failures: Failures) {
+                signalRandom: () => number, failures: ReceiverFailureSource) {
         this.takeHomeMode = options.takeHomeMode;
         this.antenna = antenna;
         //Before the receiver and the search, which read it from their callbacks: the search's blocks, the signals and the

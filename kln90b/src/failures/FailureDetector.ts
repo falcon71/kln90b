@@ -2,7 +2,7 @@ import {CalcTickable} from "@klncore/TickController";
 import {CommandedSignals} from "../Interconnect";
 import {Failures} from "./Failures";
 import {Detection, FAILURE_CATALOG, FailureKey} from "./FailureCatalog";
-import {MAX_TRIGGER_STEP_S} from "./FailureTrigger";
+import {MAX_TRIGGER_STEP_S} from "./ReceiverFailureSource";
 
 /**
  * How long after the main page the ARINC 429 failures of the power-on show. The bench video shows the unit finding the

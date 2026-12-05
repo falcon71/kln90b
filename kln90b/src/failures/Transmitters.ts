@@ -1,6 +1,5 @@
 import {EventBus, GeoPoint, UnitType} from '@microsoft/msfs-sdk';
-import {FailureChangedEvents, Failures} from "./Failures";
-import {FailureKey} from "./FailureCatalog";
+import {ReceiverFailureChangedEvents, ReceiverFailureKey, ReceiverFailureSource} from "./ReceiverFailureSource";
 import {AntennaAttitude, LOCK_LOSS_SNR, MAX_SIGNAL_STEP_S} from "../GpsSignal";
 import {
     dbToRatio,
@@ -149,7 +148,7 @@ class Slot<T extends TransmitterSite> {
     public drawnElevationFt = 0;
 
     /** @param keys The stored values, which are the site's fields */
-    constructor(public readonly key: FailureKey, public readonly site: T, public readonly keys: readonly string[]) {
+    constructor(public readonly key: ReceiverFailureKey, public readonly site: T, public readonly keys: readonly string[]) {
     }
 
     public clear(): void {
@@ -189,8 +188,8 @@ export class Transmitters {
     private readonly origin = new GeoPoint(0, 0);
     private readonly scratch = new GeoPoint(0, 0);
 
-    constructor(bus: EventBus, private readonly failures: Failures, private readonly takeHomeMode: boolean, private readonly random: () => number = Math.random) {
-        bus.getSubscriber<FailureChangedEvents>().on("failureChanged").handle(e => {
+    constructor(bus: EventBus, private readonly failures: ReceiverFailureSource, private readonly takeHomeMode: boolean, private readonly random: () => number = Math.random) {
+        bus.getSubscriber<ReceiverFailureChangedEvents>().on("failureChanged").handle(e => {
             //Active: the generation needs the inputs, so it waits for the next tick, which finds the stored text empty
             if (e.key === 'gpsJamming') {
                 this.jam.clear();

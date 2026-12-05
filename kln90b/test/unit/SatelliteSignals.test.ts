@@ -4,7 +4,7 @@ import {
     AntennaAttitude, antennaCurveSnr, antennaSinElevation, BACKLOBE_SNR, blockOffsetDb, fadeSigmaDb,
     LEVEL_ATTITUDE, MAX_SIGNAL_STEP_S, SatelliteSignals,
 } from '../../src/GpsSignal';
-import {MAX_TRIGGER_STEP_S} from '../../src/failures/FailureTrigger';
+import {MAX_TRIGGER_STEP_S} from '../../src/failures/ReceiverFailureSource';
 import {mulberry32} from '@klncore/testing/sim/random';
 import {countAllocations} from '../harness/allocation';
 

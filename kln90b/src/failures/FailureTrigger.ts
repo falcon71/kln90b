@@ -2,9 +2,7 @@ import {EventBus} from '@microsoft/msfs-sdk';
 import {CalcTickable} from "@klncore/TickController";
 import {PowerEvent} from "@klncore/PowerEvent";
 import {Failures} from "./Failures";
-
-/** A larger step of the sim clock is a jump (a date set ahead, a long pause) and counts nothing, as in SustainedCondition */
-export const MAX_TRIGGER_STEP_S = 60;
+import {MAX_TRIGGER_STEP_S} from "./ReceiverFailureSource";
 
 /**
  * Fails a random component now and then (#458). In each counted tick a failure happens with probability

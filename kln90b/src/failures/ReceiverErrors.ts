@@ -1,6 +1,5 @@
 import {EventBus} from '@microsoft/msfs-sdk';
-import {Failures, FailureChangedEvents} from "./Failures";
-import {FailureKey} from "./FailureCatalog";
+import {ReceiverFailureChangedEvents, ReceiverFailureKey, ReceiverFailureSource} from "./ReceiverFailureSource";
 
 //The bits of the receiver error word (#471). The unit shows them as four hex digits (IM C-3, C-4; KLN 900 Pilot's Guide B-6)
 export const RCVR_ROM = 0x0002;
@@ -25,7 +24,7 @@ const LOSS_DB_SPAN = 9;
 const FACTOR_MIN = 2;
 const FACTOR_SPAN = 2;
 
-const KEYS: readonly FailureKey[] = ['gpsAntenna', 'rcvrMemory', 'rcvrHardware', 'rcvrInit', 'rcvrEeprom', 'antennaGain'];
+const KEYS: readonly ReceiverFailureKey[] = ['gpsAntenna', 'rcvrMemory', 'rcvrHardware', 'rcvrInit', 'rcvrEeprom', 'antennaGain'];
 
 /** Four uppercase hex digits, as the unit shows the word */
 export function formatReceiverCode(code: number): string {
@@ -62,13 +61,15 @@ export class ReceiverErrors {
     private blocked = false;
     private factor = 1;
 
-    constructor(bus: EventBus, private readonly failures: Failures, private readonly takeHomeMode: boolean, public random: () => number = Math.random) {
+    constructor(bus: EventBus, private readonly failures: ReceiverFailureSource, private readonly takeHomeMode: boolean, public random: () => number = Math.random) {
         for (const key of KEYS) {
             this.refresh(key);
         }
-        bus.getSubscriber<FailureChangedEvents>().on("failureChanged").handle(e => {
-            if (KEYS.includes(e.key)) {
-                this.refresh(e.key);
+        bus.getSubscriber<ReceiverFailureChangedEvents>().on("failureChanged").handle(e => {
+            //The event names any failure of the unit; this class cares for its own keys
+            const key = e.key as ReceiverFailureKey;
+            if (KEYS.includes(key)) {
+                this.refresh(key);
             }
         });
     }
@@ -90,7 +91,7 @@ export class ReceiverErrors {
         if (batteryWipe) {
             this.latchedBits |= RCVR_MEMORY;
         }
-        const repairs: FailureKey[] = [];
+        const repairs: ReceiverFailureKey[] = [];
         if (this.memoryFailed) {
             this.latchedBits |= RCVR_MEMORY;
             this.memoryLost = true;
@@ -170,7 +171,7 @@ export class ReceiverErrors {
         return this.failures.isEffective('gpsReceiver');
     }
 
-    private refresh(key: FailureKey): void {
+    private refresh(key: ReceiverFailureKey): void {
         if (this.takeHomeMode) {
             return;
         }
@@ -211,7 +212,7 @@ export class ReceiverErrors {
         return v.short === 1;
     }
 
-    private loadTransient(key: FailureKey): boolean {
+    private loadTransient(key: ReceiverFailureKey): boolean {
         const v = this.failures.values(key);
         if (!isBit(v, 'transient')) {
             v.transient = this.random() < 0.5 ? 1 : 0;

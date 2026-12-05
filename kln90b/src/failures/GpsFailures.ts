@@ -1,6 +1,5 @@
 import {EventBus, GPSSatellite} from '@microsoft/msfs-sdk';
-import {Failures, FailureChangedEvents} from "./Failures";
-import {MAX_TRIGGER_STEP_S} from "./FailureTrigger";
+import {MAX_TRIGGER_STEP_S, ReceiverFailureChangedEvents, ReceiverFailureSource} from "./ReceiverFailureSource";
 import {MASK_ZENITH_RAD} from "../GpsSignal";
 import {GpsGeometry} from "../GpsSolution";
 import {ReceiverErrors} from "./ReceiverErrors";
@@ -87,9 +86,9 @@ export class GpsFailures {
     /** #471: the receiver's error word, latched by GPS at every power-on */
     public readonly receiverErrors: ReceiverErrors;
 
-    constructor(bus: EventBus, private readonly failures: Failures, private readonly receiver: ReceiverView, private readonly takeHomeMode: boolean, public random: () => number = Math.random) {
+    constructor(bus: EventBus, private readonly failures: ReceiverFailureSource, private readonly receiver: ReceiverView, private readonly takeHomeMode: boolean, public random: () => number = Math.random) {
         this.receiverErrors = new ReceiverErrors(bus, failures, takeHomeMode, random);
-        bus.getSubscriber<FailureChangedEvents>().on("failureChanged").handle(e => {
+        bus.getSubscriber<ReceiverFailureChangedEvents>().on("failureChanged").handle(e => {
             if (e.key === 'faultySatellite') {
                 if (e.active) {
                     if (!this.takeHomeMode) {
