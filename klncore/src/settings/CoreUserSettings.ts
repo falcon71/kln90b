@@ -11,4 +11,16 @@ export type CoreUserSettingsTypes = {
     powercycles: number;
     /** The barometer setting in inHg that the unit keeps while no air data computer gives one (Airdata) */
     barosetting: number;
+    /** The latitude of the last position the unit knew, in degrees (GPS) */
+    lastLatitude: number;
+    /** The longitude of the last position the unit knew, in degrees (GPS) */
+    lastLongitude: number;
+    /** The sim time in ms of the last almanac download, 0 for none (GPS) */
+    lastAlmanacDownload: number;
+    /** The ephemeris in the receiver's memory as "prn:time,prn:time", by satellite (GPS) */
+    lastEphemeris: string;
+    /** The battery-backed clock as its offset from the sim time in ms (GPS) */
+    clockOffset: number;
+    /** The fictional setting that sets the receiver's memory to the true state at power-on (GPS) */
+    fastGpsAcquisition: boolean;
 }

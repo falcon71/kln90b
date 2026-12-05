@@ -1,5 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {EventBus, GPSSatellite, GPSSatelliteState} from '@microsoft/msfs-sdk';
+import {EventBus, GPSSatellite, GPSSatelliteState, UserSettingManager} from '@microsoft/msfs-sdk';
+import {KLN90BUserSettingsTypes} from '../../src/settings/KLN90BUserSettings';
 import {bootUnit, HeadlessUnit, settle, untilCalcTick} from '../harness/boot';
 import {Screen} from '../harness/render/screen';
 import {GPS} from '../../src/Gps';
@@ -284,7 +285,9 @@ describe('the refresh of the forced acquisition (#467, characterization)', () =>
         const unit = await bootUnit({storage: HOME});
         const p = unit.props;
         const bus = new EventBus();
-        const gps = new GPS(bus, p.userSettings, p.planeSettings, new MessageHandler(), () => null, new ExactMeasurement(),
+        //Through the interface, as Sensors does: the class does not widen to the core's settings
+        const settings: UserSettingManager<KLN90BUserSettingsTypes> = p.userSettings;
+        const gps = new GPS(bus, settings, p.planeSettings, new MessageHandler(), () => null, new ExactMeasurement(),
             LEVEL_ANTENNA, () => 0.5, p.failures);
         expect(gps.gpsSatComputer.getSatellites()).toEqual([]); // Precondition: not loaded yet
         gps.gpsSatComputer.acquireAndUseSatellites();
@@ -340,7 +343,9 @@ describe('wrapReachability (#467, characterization)', () => {
     it('a forced acquisition asked before the satellites are loaded runs with the reachability wrapped', async () => {
         const unit = await bootUnit({storage: HOME});
         const p = unit.props;
-        const gps = new GPS(new EventBus(), p.userSettings, p.planeSettings, new MessageHandler(), () => null, new ExactMeasurement(),
+        //Through the interface, as Sensors does: the class does not widen to the core's settings
+        const settings: UserSettingManager<KLN90BUserSettingsTypes> = p.userSettings;
+        const gps = new GPS(new EventBus(), settings, p.planeSettings, new MessageHandler(), () => null, new ExactMeasurement(),
             LEVEL_ANTENNA, () => 0.5, p.failures);
         vi.spyOn(gps.signals, 'isLost').mockReturnValue(true);
         expect(gps.gpsSatComputer.getSatellites()).toEqual([]); // Precondition: not loaded yet

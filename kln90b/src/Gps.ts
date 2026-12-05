@@ -12,10 +12,11 @@ import {
     SimVarValueType,
     SubscribableSet,
     UnitType,
+    UserSettingManager,
 } from "@microsoft/msfs-sdk";
 import {Degrees, Feet, Knots} from "@klncore/data/Units";
 import {TimeStamp} from "@klncore/data/Time";
-import {KLN90BUserSettings} from "./settings/KLN90BUserSettings";
+import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
 import {KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
 import {MessageHandler, OneTimeMessage} from "./data/MessageHandler";
 import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
@@ -451,7 +452,7 @@ export class GPS {
      * @param signalRandom the random source of the signals' fades and estimate noise (#467)
      * @param failures the failure service; the receiver failures, jamming and the faulty satellite act here (#460)
      */
-    constructor(private bus: EventBus, private userSettings: KLN90BUserSettings, options: KLN90PlaneSettings, private readonly messageHandler: MessageHandler,
+    constructor(private bus: EventBus, private userSettings: UserSettingManager<CoreUserSettingsTypes>, options: KLN90PlaneSettings, private readonly messageHandler: MessageHandler,
                 private readonly indicatedAltitude: () => Feet | null, measurement: GpsMeasurement, antenna: AntennaAttitudeSource,
                 signalRandom: () => number, failures: Failures) {
         this.takeHomeMode = options.takeHomeMode;

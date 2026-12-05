@@ -322,7 +322,7 @@ export class SensorsIn implements CalcTickable {
         const userSettingManager: UserSettingManager<KLN90BUserSettingsTypes> = userSettings;
         this.airdata = new Airdata(userSettingManager, options, interconnect);
         //5-29: the altitude input is a measurement of the GPS solution. Airdata reports none until its first tick
-        this.gps = new GPS(bus, userSettings, options, messageHandler, () => this.airdata.getIndicatedAlt(), gpsMeasurement, antenna, signalRandom, failures);
+        this.gps = new GPS(bus, userSettingManager, options, messageHandler, () => this.airdata.getIndicatedAlt(), gpsMeasurement, antenna, signalRandom, failures);
         this.fuelComputer = new FuelComputer(options, interconnect, userSettings);
         //Pages and selectors built before the first tick (a force-ready start) see the heading input already (#458)
         this.indicator = new IndicatorInputs(options, interconnect);

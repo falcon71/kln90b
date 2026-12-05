@@ -1,5 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {EventBus, GPSSatellite, GPSSatelliteState} from '@microsoft/msfs-sdk';
+import {EventBus, GPSSatellite, GPSSatelliteState, UserSettingManager} from '@microsoft/msfs-sdk';
+import {KLN90BUserSettingsTypes} from '../../src/settings/KLN90BUserSettings';
 import {bootToSelfTest, bootUnit, HeadlessUnit, settle} from '../harness/boot';
 import {Screen} from '../harness/render/screen';
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
@@ -285,7 +286,9 @@ describe('the 5° elevation mask acts on the receiver (#477, 5-30)', () => {
     it('a forced acquisition asked before the satellites are loaded tracks no satellite below 5° at FL350', async () => {
         const unit = await bootUnit({storage: HOME, altitudeFt: FL350_FT, start: FIFTEEN_MINUTES_IN});
         const p = unit.props;
-        const gps = new GPS(new EventBus(), p.userSettings, p.planeSettings, new MessageHandler(), () => null, new ExactMeasurement(),
+        //Through the interface, as Sensors does: the class does not widen to the core's settings
+        const settings: UserSettingManager<KLN90BUserSettingsTypes> = p.userSettings;
+        const gps = new GPS(new EventBus(), settings, p.planeSettings, new MessageHandler(), () => null, new ExactMeasurement(),
             LEVEL_ANTENNA, () => 0.5, p.failures);
         expect(gps.gpsSatComputer.getSatellites()).toEqual([]); // Precondition: not loaded yet
 
