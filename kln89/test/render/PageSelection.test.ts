@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {bootUnit, HeadlessUnit} from '../harness/boot';
+import {HeadlessUnit} from '../harness/boot';
+import {powerCycleToFrame, poweredUnit} from '../harness/pages';
 import {EVT_SCAN_LEFT, EVT_SCAN_RIGHT} from '../../src/HEvents';
 
 const FIELD = '>Not built yet  ';
@@ -10,10 +11,7 @@ function shown(unit: HeadlessUnit): [string, number | null] {
 }
 
 async function powered(): Promise<HeadlessUnit> {
-    const unit = await bootUnit();
-    unit.panel.power();
-    await unit.ticks();
-    return unit;
+    return (await poweredUnit()).unit;
 }
 
 describe('the outer knob', () => {
@@ -106,9 +104,7 @@ describe('the pages of a type', () => {
         await unit.ticks();
         expect(shown(unit)[0]).toBe('FPL 1 ');
 
-        unit.panel.power();
-        unit.panel.power();
-        await unit.ticks();
+        await powerCycleToFrame(unit);
         expect(shown(unit)[0]).toBe('NAV 1 ');
         unit.panel.outer(1);
         await unit.ticks();

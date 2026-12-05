@@ -2,7 +2,6 @@ import {DisplayComponent, VNode} from "@microsoft/msfs-sdk";
 import {PageProps, UiElement, UIElementChildren} from "./Page";
 import {PageType} from "../Screen";
 import {CursorController, EnterResult} from "./CursorController";
-import {CursorLook} from "../controls/FieldLook";
 
 /**
  * A page of the page area: 16 cells by 4 rows, right of the status column (3-8). SixLineHalfPage on the KLN 90B, whose
@@ -21,8 +20,6 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
     /** The screens of this page; with more than one the page id shows a "+" (3-11) */
     numPages = 1;
     currentPage = 0;
-    /** The look of the cursor on this page's fields, which the page passes to each of them (spec of session 1, section 6) */
-    public readonly cursorLook = CursorLook.UnderlineStaysLit;
     protected requiresRedraw: boolean = true;
 
     /** A <pre> of four rows of 16 cells */

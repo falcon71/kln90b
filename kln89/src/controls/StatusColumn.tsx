@@ -113,7 +113,7 @@ export class StatusColumn implements UiElement {
 
     render(): VNode {
         return (
-            <pre ref={this.containerRef} data-row="0" data-column="0">
+            <pre ref={this.containerRef} class={this.isVisible ? '' : 'd-none'} data-row="0" data-column="0">
                 <span ref={this.distanceRef}>{INVALID_DISTANCE + this.unitFormat.distanceUnit()}</span>
                 {`\n${INVALID_IDENT}\n`}
                 <span ref={this.rowsRef}>

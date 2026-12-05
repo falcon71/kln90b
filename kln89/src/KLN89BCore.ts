@@ -192,6 +192,9 @@ export class KLN89BCore {
             referenceAirport: new ReferenceAirportSearch(facilityLoader),
         };
 
+        //Set only around the power supply's forced power-on of a start with the engine running, so that this one power-on
+        //skips the start-up; a later power-on by the knob runs it
+        let forcingReadyToUse = false;
         this.powerSupply = new PowerSupply({
             bus: this.bus,
             userSettings: userSettingManager,
@@ -206,7 +209,13 @@ export class KLN89BCore {
             onPowerOn: evt => {
                 try {
                     memory.reset(evt);
-                    this.pageManager.startMainPage(props);
+                    if (forcingReadyToUse) {
+                        //The start with the engine running: the frame at once, no start-up page (spec of session 2,
+                        //section 4, as the KLN 90B's KLN90BCore does)
+                        this.pageManager.startMainPage(props);
+                    } else {
+                        this.pageManager.startPowerOn(props);
+                    }
                 } catch (e) {
                     this.reportError(e);
                 }
@@ -225,6 +234,17 @@ export class KLN89BCore {
 
         this.hEventPublisher.startPublish();
         console.log(`KLN 89B ${VERSION} ready`);
+
+        //A flight that is not loaded cold and dark starts with the unit on and its start-up done, as the KLN 90B does
+        //(KLN90BCore.isForceReadyToUse): read once, at the instrument's init (spec of session 2, section 4)
+        if (SimVar.GetSimVarValue("ENG COMBUSTION:1", SimVarValueType.Bool)) {
+            forcingReadyToUse = true;
+            try {
+                this.powerSupply.forceReadyToUse();
+            } finally {
+                forcingReadyToUse = false;
+            }
+        }
 
         this.bus.getPublisher<PropsReadyEvent>().pub("propsReady", props);
     }

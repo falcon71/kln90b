@@ -6,10 +6,13 @@ import {MainPage} from "./MainPage";
 import {PageContainer} from "../controls/PageContainer";
 import {buildPageTree} from "./PageTrees";
 import {PAGE_TYPES} from "../Screen";
+import {PowerOnPage} from "./PowerOnPage";
+import {FullScreenPage} from "./FullScreenPage";
+import {SelfTestPage} from "./startup/SelfTestPage";
 
 /**
- * Owns the page container and decides which full page it shows: the NullPage while the unit is off, MainPage while it
- * runs
+ * Owns the page container and decides which full page it shows: the NullPage while the unit is off, the PowerOnPage
+ * during the start-up, MainPage while it runs
  */
 export class PageManager implements DisplayTickable {
 
@@ -35,11 +38,24 @@ export class PageManager implements DisplayTickable {
         this.container!.setCurrentPage(type, props);
     }
 
-    /** The main page after a power-on, with NAV 1 */
-    public startMainPage(props: PageProps): void {
+    /**
+     * The start-up after a power-on by the knob: the Power-On page, and when its time has run out the main page with
+     * the Self Test page over it (spec of session 2, sections 4 and 5)
+     */
+    public startPowerOn(props: PageProps): void {
+        this.setCurrentPage(PowerOnPage, {...props, onDone: () => this.startMainPage(props, p => new SelfTestPage(p))});
+    }
+
+    /**
+     * The main page with NAV 1, which is the first page after a power-on until session 8 has the active waypoint
+     * @param props the services
+     * @param firstOverlay builds the full-screen page that shows over the frame from the first moment: the first
+     * start-up page. Without it the frame shows at once, as after a start with the engine running
+     */
+    public startMainPage(props: PageProps, firstOverlay?: (props: PageProps) => FullScreenPage): void {
         const Nav1 = buildPageTree(props)[PAGE_TYPES.indexOf('NAV')][0];
         const firstPage = new Nav1(props);
-        this.setCurrentPage(MainPage, {...props, page: firstPage});
+        this.setCurrentPage(MainPage, {...props, page: firstPage, firstOverlay: firstOverlay?.(props)});
     }
 
     public getCurrentPage(): Page {

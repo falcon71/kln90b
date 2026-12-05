@@ -6,6 +6,7 @@ import {airport} from '@klncore/testing/navdata/builders';
 import {PropsReadyEvent} from '../../src/KLN89BCore';
 import {PageProps} from '../../src/pages/Page';
 import {bootUnit} from '../harness/boot';
+import {START_UP_MS} from '../harness/pages';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -73,10 +74,10 @@ describe('a facility database that hangs', () => {
         const {props, unit} = await bootProps(undefined, clientWith({awaitInitialization: NEVER}));
         expect(props).toBeDefined();
         unit.panel.power();
-        await unit.ticks();
+        await unit.advance(START_UP_MS);
         expect(unit.core.pageManager.getMainPage()).not.toBeNull();
 
-        await vi.advanceTimersByTimeAsync(59000);
+        await vi.advanceTimersByTimeAsync(59000 - START_UP_MS);
         expect(error).not.toHaveBeenCalled();
         await vi.advanceTimersByTimeAsync(2000);
         expect(error).toHaveBeenCalledTimes(1);

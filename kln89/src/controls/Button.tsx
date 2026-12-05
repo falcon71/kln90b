@@ -7,6 +7,11 @@ import {CursorLook, showFieldLook} from "./FieldLook";
 /**
  * A prompt text that accepts ENT: the ENT prompt flashes in the status column while the cursor is on it (spec of
  * session 1, section 7). A copy of the KLN 90B's Button with the KLN 89B's cursor look.
+ *
+ * The cursor's look is the prompt's: on the dark tick the whole prompt goes dark, its underline too (spec of session 2,
+ * section 5; the trainer's full-screen start-up pages). Unchecked for a prompt in the page area (Use? of a flight plan):
+ * there it is an assumption that it goes dark the same way, until a session that builds such a prompt checks it in the
+ * trainer.
  */
 export class Button implements Field {
     readonly children = NO_CHILDREN;
@@ -18,13 +23,13 @@ export class Button implements Field {
     /**
      * @param text the prompt
      * @param enterCallback called when ENT is pressed with the cursor on the button
-     * @param look the cursor's look of the button's page
      */
-    public constructor(public readonly text: string, private readonly enterCallback: () => void, private readonly look: CursorLook) {
+    public constructor(public readonly text: string, private readonly enterCallback: () => void) {
     }
 
     public render(): VNode {
-        return (<span ref={this.ref}>{this.text}</span>);
+        //A page that appears with the cursor on the button shows it underlined from its first render (spec of session 2, section 5)
+        return (<span ref={this.ref} class={this.isFocused ? 'underlined' : ''}>{this.text}</span>);
     }
 
     public setFocused(focused: boolean): void {
@@ -35,7 +40,7 @@ export class Button implements Field {
         if (!TickController.checkRef(this.ref)) {
             return;
         }
-        showFieldLook(this.ref.instance, this.isFocused, blink, this.look);
+        showFieldLook(this.ref.instance, this.isFocused, blink, CursorLook.AllDark);
     }
 
     outerLeft(): boolean {

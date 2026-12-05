@@ -1,13 +1,13 @@
 import {describe, expect, it} from 'vitest';
 import {FSComponent, VNode} from '@microsoft/msfs-sdk';
-import {bootUnit, HeadlessUnit} from '../harness/boot';
+import {HeadlessUnit} from '../harness/boot';
+import {poweredUnit} from '../harness/pages';
 import {FourLinePage} from '../../src/pages/FourLinePage';
 import {PAGE_TREE} from '../../src/pages/PageTrees';
 import {PAGE_TYPES} from '../../src/Screen';
 import {NO_CHILDREN, PageProps} from '../../src/pages/Page';
 import {MainPage} from '../../src/pages/MainPage';
 import {NO_CURSOR_CONTROLLER} from '../../src/pages/CursorController';
-import {KLN89BCore, PropsReadyEvent} from '../../src/KLN89BCore';
 
 /** A class of the page tree: the main page takes only pages of the tree */
 function treeClass(type: typeof PAGE_TYPES[number], index: number): new (props: PageProps) => FourLinePage {
@@ -39,20 +39,15 @@ class NoTypeTestPage extends treeClass('NAV', 0) {
     }
 }
 
-/** Boots and powers on a unit, and returns it with the props the core published */
-async function poweredUnit(): Promise<{ unit: HeadlessUnit, props: PageProps, main: MainPage }> {
-    let props: PageProps | undefined;
-    const unit = await bootUnit({
-        beforeInit: (core: KLN89BCore) => core.bus.getSubscriber<PropsReadyEvent>().on('propsReady').handle(p => props = p),
-    });
-    unit.panel.power();
-    await unit.ticks();
-    return {unit, props: props!, main: unit.core.pageManager.getMainPage()!};
+/** Boots a powered unit on the frame, and returns it with the props the core published and its main page */
+async function poweredMainPage(): Promise<{ unit: HeadlessUnit, props: PageProps, main: MainPage }> {
+    const {unit, props} = await poweredUnit();
+    return {unit, props, main: unit.core.pageManager.getMainPage()!};
 }
 
 describe('MainPage', () => {
     it('shows another page, its id and its bar only from the next display tick', async () => {
-        const {unit, props, main} = await poweredUnit();
+        const {unit, props, main} = await poweredMainPage();
         const before = unit.screen.text();
         main.setPage(new TwoScreensTestPage(props));
         expect(unit.screen.text()).toEqual(before);
@@ -70,7 +65,7 @@ describe('MainPage', () => {
     });
 
     it('shows no bar and no page id for a page outside the page types', async () => {
-        const {unit, props, main} = await poweredUnit();
+        const {unit, props, main} = await poweredMainPage();
         main.setPage(new NoTypeTestPage(props));
         await unit.ticks();
         expect(unit.screen.text()[0]).toBe('--.-nm|no type         ');
@@ -79,7 +74,7 @@ describe('MainPage', () => {
     });
 
     it('starts the knobs from the page that was set', async () => {
-        const {unit, props, main} = await poweredUnit();
+        const {unit, props, main} = await poweredMainPage();
         main.setPage(new (treeClass('OTH', 1))(props));
         await unit.ticks();
         expect(unit.screen.text()[3]).toBe('OTH 2 |                ');

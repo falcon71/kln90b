@@ -42,6 +42,11 @@ export interface BootOptions {
     navdataRange?: string;
     /** Runs after the core is built and before its init, for input that arrives while the instrument starts */
     beforeInit?: (core: KLN89BCore) => void;
+    /**
+     * ENG COMBUSTION:1 at the init: a flight with the engine running, which powers the unit on at once and shows the frame
+     * without the start-up (KLN89BCore). Default false: the unit boots off
+     */
+    engineRunning?: boolean;
 }
 
 export interface HeadlessUnit {
@@ -50,6 +55,8 @@ export interface HeadlessUnit {
     screen: Screen;
     /** Advances the fake clock by display ticks (250 ms each); default 1 */
     ticks(count?: number): Promise<void>;
+    /** Advances the fake clock by milliseconds, for the timer of the start-up, whose times are not on the display ticks */
+    advance(ms: number): Promise<void>;
     /** Every DataStore key with its value, as the unit left it; the keys of the user settings without their prefix */
     storage(): Record<string, unknown>;
     /** The errors published on the bus; the sim would show them on the error page */
@@ -76,8 +83,9 @@ function teardown(): void {
 }
 
 /**
- * Boots a unit that is off, on the fake clock. Default ATC model "TEST". The unit is torn down when the test ends. A
- * second boot in the same test tears the first unit down first; pass it the first unit's storage to start over it.
+ * Boots a unit that is off, on the fake clock, or on with engineRunning. Default ATC model "TEST". The unit is torn down
+ * when the test ends. A second boot in the same test tears the first unit down first; pass it the first unit's storage
+ * to start over it.
  * @throws Error if the boot published an error
  */
 export async function bootUnit(options: BootOptions = {}): Promise<HeadlessUnit> {
@@ -95,6 +103,7 @@ export async function bootUnit(options: BootOptions = {}): Promise<HeadlessUnit>
     startFakeClock();
     env.sim.set('ATC MODEL', 'string', options.atcModel ?? 'TEST');
     env.sim.gameVars.set('FLIGHT NAVDATA DATE RANGE', options.navdataRange ?? DEFAULT_NAVDATA_RANGE);
+    env.sim.set('ENG COMBUSTION:1', 'bool', options.engineRunning ?? false);
     for (const [key, value] of Object.entries(options.storage ?? {})) {
         env.storage.data.set(SETTING_PREFIX + key, JSON.stringify(value));
     }
@@ -123,6 +132,7 @@ export async function bootUnit(options: BootOptions = {}): Promise<HeadlessUnit>
         panel: new FrontPanel(evt => core.onInteractionEvent([evt]), () => Boolean(env.sim.get(LVAR_SCAN, 'bool'))),
         screen: new Screen(screenRoot),
         ticks: count => vi.advanceTimersByTimeAsync((count ?? 1) * TICK_TIME_DISPLAY).then(() => undefined),
+        advance: ms => vi.advanceTimersByTimeAsync(ms).then(() => undefined),
         storage: () => {
             const storage: Record<string, unknown> = {};
             env.storage.data.forEach((value, key) => {

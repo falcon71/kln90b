@@ -10,7 +10,8 @@ const MARKER = '>';
 /**
  * A field marked ">" whose text CLR steps (3-17). All texts have the same length, so that the field never changes its
  * width. A change shows in the next display tick, as with the KLN 90B's SelectField. The cursor underlines the text and
- * not the marker (the KLN 89 trainer, NAV 1), so the marker is a cell outside the element that holds the text.
+ * not the marker (the KLN 89 trainer, NAV 1), so the marker is a cell outside the element that holds the text. Its
+ * underline stays lit on the dark tick, as every data field's (spec of session 2, section 5, the trainer).
  */
 export class CyclicField implements Field {
     readonly children = NO_CHILDREN;
@@ -23,10 +24,8 @@ export class CyclicField implements Field {
      * @param texts the texts in the order CLR steps through them
      * @param index the index of the text shown
      * @param changed called with the new index when CLR steps the field
-     * @param look the cursor's look of the field's page
      */
-    public constructor(private readonly texts: readonly string[], private index: number, private readonly changed: (index: number) => void,
-                       private readonly look: CursorLook) {
+    public constructor(private readonly texts: readonly string[], private index: number, private readonly changed: (index: number) => void) {
         if (texts.some(text => text.length !== texts[0].length)) {
             throw new Error(`The texts of a cyclic field have different lengths: ${texts.join('|')}`);
         }
@@ -38,7 +37,7 @@ export class CyclicField implements Field {
     }
 
     public render(): VNode {
-        return (<span>{MARKER}<span ref={this.ref}>{this.texts[this.index]}</span></span>);
+        return (<span>{MARKER}<span ref={this.ref} class={this.isFocused ? 'underlined' : ''}>{this.texts[this.index]}</span></span>);
     }
 
     public tick(blink: boolean): void {
@@ -49,7 +48,7 @@ export class CyclicField implements Field {
         if (this.ref.instance.textContent !== text) {
             this.ref.instance.textContent = text;
         }
-        showFieldLook(this.ref.instance, this.isFocused, blink, this.look);
+        showFieldLook(this.ref.instance, this.isFocused, blink, CursorLook.UnderlineStaysLit);
     }
 
     public setFocused(focused: boolean): void {

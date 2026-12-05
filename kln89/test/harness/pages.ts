@@ -9,20 +9,61 @@ import {FullScreenPage} from '../../src/pages/FullScreenPage';
 import {KLN89BCore, PropsReadyEvent} from '../../src/KLN89BCore';
 import {MainPage} from '../../src/pages/MainPage';
 import {COLUMNS, PAGE_COLUMNS} from '../../src/Screen';
-import {bootUnit, HeadlessUnit} from './boot';
+import {BootOptions, bootUnit, HeadlessUnit} from './boot';
 
 // Pages for the tests of the page area, outside the page tree. A file of .ts without JSX: the pages build their
 // elements with FSComponent.buildComponent, as the JSX of the units compiles to
 
-/** Boots and powers on a unit, and returns it with the props the core published, from which a test builds its pages */
-export async function poweredUnit(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+/** The time from a power-on by the knob to the Self Test page, in ms: the end of the start-up (StartupTiming.ts) */
+export const START_UP_MS = 24340;
+
+/** Boots a unit and returns it with the props the core published, from which a test builds its pages */
+async function bootWithProps(options: BootOptions): Promise<{ unit: HeadlessUnit, props: PageProps }> {
     let props: PageProps | undefined;
     const unit = await bootUnit({
-        beforeInit: (core: KLN89BCore) => core.bus.getSubscriber<PropsReadyEvent>().on('propsReady').handle(p => props = p),
+        ...options,
+        beforeInit: (core: KLN89BCore) => {
+            core.bus.getSubscriber<PropsReadyEvent>().on('propsReady').handle(p => props = p);
+            options.beforeInit?.(core);
+        },
     });
-    unit.panel.power();
-    await unit.ticks();
     return {unit, props: props!};
+}
+
+/**
+ * Boots a unit with the engine running, which powers it on with the frame at NAV 1 and no start-up, waits one display
+ * tick, and returns it with the props the core published
+ */
+export async function poweredUnit(options: BootOptions = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+    const booted = await bootWithProps({...options, engineRunning: true});
+    await booted.unit.ticks();
+    return booted;
+}
+
+/**
+ * Boots a unit that is off, powers it on by the knob and runs the start-up to its end: the unit shows the Self Test
+ * page over the hidden frame
+ */
+export async function startedUnit(options: BootOptions = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+    const booted = await bootWithProps({...options, engineRunning: false});
+    booted.unit.panel.power();
+    await booted.unit.advance(START_UP_MS);
+    return booted;
+}
+
+/**
+ * Turns a powered unit off and on by the knob, runs the start-up and closes the start-up pages with ENT, then waits one
+ * display tick: the unit shows the frame at NAV 1, as after a power-on
+ */
+export async function powerCycleToFrame(unit: HeadlessUnit): Promise<void> {
+    unit.panel.power();
+    unit.panel.power();
+    await unit.advance(START_UP_MS);
+    // One ENT per start-up page: Self Test, then Initialization
+    unit.panel.ent();
+    await unit.ticks();
+    unit.panel.ent();
+    await unit.ticks();
 }
 
 /** The main page of a powered unit */
@@ -76,11 +117,11 @@ export class FieldsTestPage extends FourLinePage {
     constructor(props: PageProps) {
         super(props);
         this.children = new UIElementChildren({
-            cyclic: new CyclicField(['One', 'Two'], 0, index => this.choice = index, this.cursorLook),
+            cyclic: new CyclicField(['One', 'Two'], 0, index => this.choice = index),
             text: new TextDisplay('Text'),
-            locked: new Button('Locked', () => this.onEnter(0), this.cursorLook),
-            button1: new Button('Button 1', () => this.onEnter(1), this.cursorLook),
-            button2: new Button('Button 2', () => this.onEnter(2), this.cursorLook),
+            locked: new Button('Locked', () => this.onEnter(0)),
+            button1: new Button('Button 1', () => this.onEnter(1)),
+            button2: new Button('Button 2', () => this.onEnter(2)),
         });
         this.children.get('locked').isReadonly = true;
         this.cursorController = new CursorController(this.children);
@@ -124,7 +165,7 @@ export class ScanTestPage extends FourLinePage {
 
     constructor(props: PageProps) {
         super(props);
-        this.children = new UIElementChildren({field: new InnerKnobButton('Field', () => undefined, this.cursorLook)});
+        this.children = new UIElementChildren({field: new InnerKnobButton('Field', () => undefined)});
         this.cursorController = new CursorController(this.children);
     }
 
@@ -177,7 +218,7 @@ export class StatusRowTestPage extends FourLinePage {
 
     constructor(props: PageProps) {
         super(props);
-        this.children = new UIElementChildren({button: new Button('Button', () => undefined, this.cursorLook)});
+        this.children = new UIElementChildren({button: new Button('Button', () => undefined)});
         this.cursorController = new CursorController(this.children);
     }
 
@@ -245,7 +286,7 @@ export class FullScreenTestPage extends FullScreenPage {
 
     constructor(props: PageProps) {
         super(props);
-        this.children = new UIElementChildren({button: new Button('Button', () => undefined, this.cursorLook)});
+        this.children = new UIElementChildren({button: new Button('Button', () => undefined)});
         this.cursorController = new CursorController(this.children);
     }
 
@@ -276,9 +317,9 @@ export class FullScreenFieldsTestPage extends FullScreenPage {
     constructor(props: PageProps) {
         super(props);
         this.children = new UIElementChildren({
-            cyclic: new CyclicField(['One', 'Two'], 0, () => undefined, this.cursorLook),
-            button1: new Button('Button 1', () => this.entered.push(1), this.cursorLook),
-            button2: new Button('Button 2', () => this.entered.push(2), this.cursorLook),
+            cyclic: new CyclicField(['One', 'Two'], 0, () => undefined),
+            button1: new Button('Button 1', () => this.entered.push(1)),
+            button2: new Button('Button 2', () => this.entered.push(2)),
         });
         this.cursorController = new CursorController(this.children);
     }
@@ -301,5 +342,22 @@ export class FullScreenFieldsTestPage extends FullScreenPage {
             this.children.get('button2').render(), `${rest(8)}\n`,
             rest(0),
         );
+    }
+}
+
+/** A page over the whole screen with a cyclic field in row 0 that has the cursor from the start, before any render */
+export class CursorOnCyclicTestPage extends FullScreenPage {
+    readonly children: UIElementChildren<{ cyclic: CyclicField }>;
+    readonly cursorController: CursorController;
+
+    constructor(props: PageProps) {
+        super(props);
+        this.children = new UIElementChildren({cyclic: new CyclicField(['One', 'Two'], 0, () => undefined)});
+        this.cursorController = new CursorController(this.children);
+        this.cursorController.setCursorActive(true);
+    }
+
+    render(): VNode {
+        return pre(this.children.get('cyclic').render(), ' '.repeat(COLUMNS - 4));
     }
 }

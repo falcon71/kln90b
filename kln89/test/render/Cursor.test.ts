@@ -1,16 +1,20 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {HeadlessUnit} from '../harness/boot';
 import {
+    CursorOnCyclicTestPage,
     FieldsTestPage,
+    FullScreenFieldsTestPage,
     mainPage,
     NoFieldTestPage,
+    powerCycleToFrame,
     poweredUnit,
     ScanTestPage,
     ScreensTestPage,
+    showOverlayTestPage,
     showTestPage,
 } from '../harness/pages';
 import {PAGE_TREE} from '../../src/pages/PageTrees';
-import {PAGE_TYPES} from '../../src/Screen';
+import {PAGE_AREA_COLUMN, PAGE_TYPES} from '../../src/Screen';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -48,9 +52,13 @@ function placeholderField(unit: HeadlessUnit): string {
     return unit.screen.text()[2].substring(7, 21);
 }
 
-/** The rows of the screen that show the cursor: underlined cells, lit or in the dark phase */
+/**
+ * The rows of the page area that show the cursor: underlined cells, lit or in the dark phase, in which a data field
+ * keeps its underline and a button goes dark as a whole. The status column is left out: its ENT prompt goes dark too
+ */
 function cursorRows(unit: HeadlessUnit): number[] {
-    return unit.screen.mask().map((row, index) => /[Uu]/.test(row) ? index : -1).filter(index => index !== -1);
+    return unit.screen.mask().map((row, index) => /[UuB]/.test(row.substring(PAGE_AREA_COLUMN)) ? index : -1)
+        .filter(index => index !== -1);
 }
 
 describe('the cursor on a placeholder page', () => {
@@ -109,8 +117,7 @@ describe('the cursor on a placeholder page', () => {
         expect(unit.screen.text()[3]).toBe('SET 3 |                ');
         expect(placeholderField(unit)).toBe('>Session 16   ');
 
-        unit.panel.power();
-        unit.panel.power();
+        await powerCycleToFrame(unit);
         unit.panel.outer(3);
         unit.panel.inner(2);
         await unit.ticks();
@@ -161,8 +168,7 @@ describe('the cursor on a placeholder page', () => {
         unit.panel.clr();
         await unit.ticks();
         expect(unit.screen.text()[2]).toBe('   Leg|>Session 8      ');
-        unit.panel.power();
-        unit.panel.power();
+        await powerCycleToFrame(unit);
         expect(unit.screen.text()[2]).toBe('   Leg|>Not built yet  ');
     });
 
@@ -170,8 +176,7 @@ describe('the cursor on a placeholder page', () => {
         const unit = await onSet3();
         unit.panel.crsr();
         await unit.ticks();
-        unit.panel.power();
-        unit.panel.power();
+        await powerCycleToFrame(unit);
         for (const read of await flashCycle(unit)) {
             expect(read.text[3]).toBe('NAV 1 |                ');
             expect(read.mask).toEqual(ALL_NORMAL);
@@ -330,6 +335,42 @@ describe('the cursor on a page of several fields', () => {
         await unit.ticks();
         expect(unit.screen.text()[0]).toBe('--.-nm|>Two            ');
         expect(unit.screen.text()[2]).toBe(`${ENT_PROMPT} Leg|Button 1        `);
+    });
+});
+
+describe('the cursor\'s look by the kind of field (spec 5, the trainer)', () => {
+    it('darkens a button as a whole on the page area: the underline goes dark too', async () => {
+        const {unit, props} = await poweredUnit();
+        await showTestPage(unit, new FieldsTestPage(props));
+        unit.panel.crsr();
+        unit.panel.outer(1);
+        const reads = await flashCycle(unit);
+        expect(reads.map(read => read.mask[2]).sort()).toEqual([
+            '.......UUUUUUUU........', '.......UUUUUUUU........', '.......UUUUUUUU........', 'BB.....BBBBBBBB........',
+        ].sort());
+    });
+
+    it('keeps the underline of a data field lit on a full-screen page, and darkens a button there as a whole', async () => {
+        const {unit, props} = await poweredUnit();
+        await showOverlayTestPage(unit, new FullScreenFieldsTestPage(props));
+        unit.panel.crsr();
+        const onCyclic = await flashCycle(unit);
+        expect(onCyclic.map(read => read.mask[0]).sort()).toEqual([
+            '.UUU...................', '.UUU...................', '.UUU...................', '.uuu...................',
+        ]);
+        unit.panel.outer(1);
+        const onButton = await flashCycle(unit);
+        expect(onButton.map(read => read.mask[1]).sort()).toEqual([
+            'BBBBBBBB...............', 'UUUUUUUU...............', 'UUUUUUUU...............', 'UUUUUUUU...............',
+        ]);
+    });
+
+    it('underlines a cyclic field that has the cursor when its page is first rendered, before any display tick', async () => {
+        // The first overlay of the main page renders at once, outside a tick (spec of session 2, section 4)
+        const {unit, props} = await poweredUnit();
+        unit.core.pageManager.startMainPage(props, p => new CursorOnCyclicTestPage(p));
+        expect(unit.screen.text()[0]).toBe('>One' + ' '.repeat(19));
+        expect(unit.screen.mask()[0]).toBe('.UUU' + '.'.repeat(19));
     });
 });
 
