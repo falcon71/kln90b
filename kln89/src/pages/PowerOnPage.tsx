@@ -121,7 +121,8 @@ export class PowerOnPage extends DisplayComponent<PowerOnPageProps> implements P
     private content(state: StartupState): VNode[] {
         switch (state.phase) {
             case 'animation':
-                return animationRows(state.step).flatMap((runs, row) => {
+                //Coherent GT has no flatMap
+                return ([] as VNode[]).concat(...animationRows(state.step).map((runs, row) => {
                     let column = 0;
                     return runs.map(run => {
                         const at = column;
@@ -132,7 +133,7 @@ export class PowerOnPage extends DisplayComponent<PowerOnPageProps> implements P
                             <pre class="inverted" data-row={String(row)} data-column={String(at)}>{run.text}</pre> :
                             <pre data-row={String(row)} data-column={String(at)}>{run.text}</pre>;
                     });
-                });
+                }));
             case 'logo':
                 return [<pre data-row="0" data-column="0">{LOGO_ROWS.join('\n')}</pre>];
             case 'powerOn':

@@ -255,7 +255,7 @@ export class WaypointEditor implements Field {
         }
         //A fill-in still to come no longer changes the ident looked up
         const count = ++this.searchCount;
-        const ident = this.cells.trimEnd();
+        const ident = this.cells.replace(/\s+$/, ''); //Coherent GT has no trimEnd
         const facilities = await this.lookUp(ident);
         if (count !== this.searchCount) {
             return EnterResult.Not_Handled;
