@@ -8,6 +8,7 @@ import {ActualFacilityClient} from '@klncore/data/navdata/KLNFacilityLoader';
 import {TimeStamp} from '@klncore/data/Time';
 import {HOME, mainPage, powerCycleToFrame, poweredUnit, poweredUnitWithoutFix} from '../../harness/pages';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
+import {airport} from '@klncore/testing/navdata/builders';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
 import {icaoV2} from '../../harness/GatedFacilityClient';
@@ -130,6 +131,19 @@ describe('APT 1', () => {
         unit.panel.inner(-9); //K to B: no airport
         await unit.ticks();
         expect(pageRows(unit)[0]).toBe(' B        -----m');
+    });
+
+    // The sim gives -1 for an airport without an elevation; the KLN 90B shows dashes for it (Apt2Page)
+    it.each<['ft' | 'm', string]>([['ft', ' KUNK    -----ft'], ['m', ' KUNK     -----m']])('shows the dashes of the elevation for an airport of unknown elevation, in %s', async (altitudeUnit, row) => {
+        const unknown = {...airport('KUNK', 41, -88), altitude: -1};
+        const {unit, props} = await aptUnit(null, 1, {
+            facilities: [...testDatabase(), unknown],
+            storage: {[LAST_APT]: icaoV2(unknown)},
+        });
+        props.userSettings.getSetting('altitudeUnit').set(altitudeUnit);
+        await showPage(unit, 'APT', 2);
+        await showPage(unit, 'APT', 1);
+        expect(pageRows(unit)[0]).toBe(row);
     });
 
     it('shortens a long name by the rules of 3-26 and cuts it to fourteen cells', async () => {
