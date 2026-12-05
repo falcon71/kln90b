@@ -67,7 +67,8 @@ export class Airdata implements CalcTickable {
         //- ARINC 429 air data receiver, label 204 baro-corrected altitude instead: BNR, bits 12-28 feet with 1 ft LSB, bit
         //  29 = 1 below sea level (GAMA 11 page 15). The ALT page then needs no baro (KLN 90B Installation manual 2-68)
         //- RS-232 IN, format C or D, bytes 64-69 pressure altitude in feet with a sign (KLN 90B Installation manual A-12), or
-        //  format D bytes 114-119 baro-corrected altitude (A-13). The 429 value wins when both send it (A-11)
+        //  format D bytes 114-119 baro-corrected altitude (KLN 90B Installation manual A-13). The 429 value wins when both send it
+        //  (KLN 90B Installation manual A-11)
         //- without an air data computer: the gray code above
         this.pressureAltitude = this.ports.airdata.read('PRESSURE ALTITUDE', SimVarValueType.Feet);
 

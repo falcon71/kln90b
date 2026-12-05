@@ -43,7 +43,7 @@ export class IndicatorInputs {
                 case 2:
                     this.obsMag = obsReceiving ? this.ports.obs.read('Nav OBS:2', SimVarValueType.Degree) : null;
                     break;
-                default: //0 ignores the external course, also after L:KLN90B_ObsSource switched to it at runtime
+                default: //0 ignores the external course, also after a unit's runtime override of the course source switched to it
                     this.obsMag = null;
                     break;
             }

@@ -15,8 +15,9 @@ export interface PendingCall {
 /**
  * Lists the asynchronous calls that have been started and have not settled yet.
  *
- * The sim's facility database can leave a call pending forever. The unit would then wait silently on the Turn-On
- * page, so the page asks this list which call has hung and names it in the error it shows (#416, design 4.4).
+ * The sim's facility database can leave a call pending forever. The unit would then wait silently, so the KLN 90B's
+ * Turn-On page asks this list which call has hung and names it in the error it shows (#416, design 4.4). The KLN 89
+ * logs hung calls from a timer instead (`kln89/src/KLN89BCore.ts`, `watchPendingCalls`).
  * It only observes: a tracked promise settles exactly as the original does.
  */
 export class PendingCalls {
@@ -50,7 +51,7 @@ export class PendingCalls {
      * The initialization is a one-time call that every later call depends on, so it is named first.
      */
     public findHung(now: number, since: number): PendingCall | null {
-        //Iterates the Map itself: this runs at 4 Hz on the Turn-On page and allocates nothing
+        //Iterates the Map itself: this runs at 4 Hz, polled by the KLN 90B's Turn-On page, and allocates nothing
         let oldest: PendingCall | null = null;
         for (const call of this.calls.values()) {
             if (now - call.started <= HANG_TIME_MS) {

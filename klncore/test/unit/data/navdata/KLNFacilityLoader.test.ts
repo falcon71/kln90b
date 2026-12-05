@@ -58,7 +58,7 @@ describe('KLNFacilityLoader.searchByIdentWithIcaoStructs', () => {
 
     // KLN 90B 3-21: numbers are lower in order than letters, so K98 comes before KAAF. The merged list keeps that order
     // across both sources.
-    it('puts numbers before letters across user and database waypoints (3-21)', async () => {
+    it('puts numbers before letters across user and database waypoints (KLN 90B 3-21)', async () => {
         const {loader} = setup(
             [airport('KAAB', 47, 8), airport('K99', 47, 8)],
             [userAirport('KAAF', 47, 8), userAirport('K98', 47, 8)],
@@ -88,7 +88,7 @@ describe('KLNFacilityLoader.searchByIdentWithIcaoStructs', () => {
             ['Intersection', FacilitySearchType.Intersection, ['ABI']],
             ['User', FacilitySearchType.User, ['ABS']],
             ['All', FacilitySearchType.All, ['ABA', 'ABI', 'ABN', 'ABS', 'ABV']],
-        ])('is found only by the search of its type: %s (3-21, 3-14)', async (_name, type, idents) => {
+        ])('is found only by the search of its type: %s (KLN 90B 3-21, 3-14)', async (_name, type, idents) => {
             const {loader} = setup([], user());
 
             const results = await loader.searchByIdentWithIcaoStructs(type, 'AB', 100);
@@ -98,7 +98,7 @@ describe('KLNFacilityLoader.searchByIdentWithIcaoStructs', () => {
     });
 
     // KLN 90B 3-14, KLN 90B 3-21: the search offers the waypoints that begin with the characters entered so far
-    it('finds a user waypoint by the start of its ident, not by a match inside it (3-14)', async () => {
+    it('finds a user waypoint by the start of its ident, not by a match inside it (KLN 90B 3-14)', async () => {
         const {loader} = setup([], [sup('XAB', 47, 8), sup('AB', 47, 8), sup('ABC', 47, 8), sup('A', 47, 8)]);
 
         const results = await loader.searchByIdentWithIcaoStructs(FacilitySearchType.User, 'AB', 100);
@@ -121,7 +121,7 @@ describe('KLNFacilityLoader.findNearestFacilitiesByIdent', () => {
     // KLN 90B 3-15: the Duplicate Waypoint page lists every waypoint with the entered identifier, the one closest to the
     // aircraft first. A user waypoint with the identifier of a database waypoint of another type is one of them.
     // Distances from N47 E8 along the meridian: the user VOR 6 NM, the NDB 30 NM, the intersection 120 NM.
-    it('lists every waypoint with exactly that ident from both sources, nearest first (3-15)', async () => {
+    it('lists every waypoint with exactly that ident from both sources, nearest first (KLN 90B 3-15)', async () => {
         const {loader} = setup(
             [ndb('D', 47.5, 8), intersection('D', 49, 8), vor('DA', 47.01, 8)],
             [vor('D', 47.1, 8, {region: 'XX'})],
@@ -136,7 +136,7 @@ describe('KLNFacilityLoader.findNearestFacilitiesByIdent', () => {
     // with one waypoint south of the aircraft, so that the answer is the distance from the aircraft and not the
     // latitude or the distance from 0/0. Distances from N47 E8: the database intersection 12 NM north, the database VOR
     // 60 NM south, the user NDB 120 NM north.
-    it('orders waypoints with the same ident by their distance from the aircraft, north or south (3-15)', async () => {
+    it('orders waypoints with the same ident by their distance from the aircraft, north or south (KLN 90B 3-15)', async () => {
         const {loader} = setup(
             [vor('D', 46, 8), intersection('D', 47.2, 8)],
             [ndb('D', 49, 8, {region: 'XX'})],
@@ -147,7 +147,7 @@ describe('KLNFacilityLoader.findNearestFacilitiesByIdent', () => {
         expect(found.map(f => describeIcao(f.icaoStruct))).toEqual(['D W K1', 'D V K1', 'D N XX']);
     });
 
-    it('finds nothing for an ident that only begins another ident (3-15)', async () => {
+    it('finds nothing for an ident that only begins another ident (KLN 90B 3-15)', async () => {
         const {loader} = setup([vor('DA', 47.01, 8)], [sup('DB', 47, 8)]);
 
         expect(await loader.findNearestFacilitiesByIdent(FacilitySearchType.All, 'D', 47, 8, 99)).toEqual([]);
@@ -238,7 +238,7 @@ describe('KLNFacilityLoader nearest search sessions', () => {
 
     // KLN 90B 5-45: the nearest functions work with user-defined waypoints (the page says so for a unit without a database
     // cartridge), so a user VOR belongs in the nearest VOR list next to the database VORs.
-    it('merges user waypoints into the nearest VOR list (5-45)', async () => {
+    it('merges user waypoints into the nearest VOR list (KLN 90B 5-45)', async () => {
         const {loader} = setup([vor('DBV', 47.1, 8)], [vor('USV', 47.2, 8, {region: 'XX'})]);
         const session = await loader.startNearestSearchSessionWithIcaoStructs(FacilitySearchType.Vor);
 
@@ -284,15 +284,15 @@ describe('KLNFacilityLoader nearest search sessions', () => {
             return (await search(session as unknown as NearestSearchSession<IcaoValue, IcaoValue>)).added;
         }
 
-        it('HRD 2000 ft keeps only the hard runway of 3000 ft (3-23)', async () => {
+        it('HRD 2000 ft keeps only the hard runway of 3000 ft (KLN 90B 3-23)', async () => {
             expect(await airportsFound(hardMask, 2000)).toEqual(['UHRD']);
         });
 
-        it('HRD SFT 2000 ft adds the soft runway of 3000 ft (3-23)', async () => {
+        it('HRD SFT 2000 ft adds the soft runway of 3000 ft (KLN 90B 3-23)', async () => {
             expect(await airportsFound(hardSoftMask, 2000)).toEqual(['UHRD', 'USFT']);
         });
 
-        it('HRD 1800 ft adds the hard runway of 1900 ft (3-22)', async () => {
+        it('HRD 1800 ft adds the hard runway of 1900 ft (KLN 90B 3-22)', async () => {
             expect(await airportsFound(hardMask, 1800)).toEqual(['UHRD', 'USHT']);
         });
 
@@ -412,7 +412,7 @@ describe('KLNFacilityLoader.searchByIdentWithIcaoStructs, coded terminal interse
         expect(calls).toBe(1);
     });
 
-    it('lists only the en-route intersection of an ident a coded terminal fix shares (3-15)', async () => {
+    it('lists only the en-route intersection of an ident a coded terminal fix shares (KLN 90B 3-15)', async () => {
         const {loader} = setup([intersection('CF12', 47, 8, {airport: 'KPRC'}), intersection('CF12', 47.5, 8)]);
         const found = await loader.findNearestFacilitiesByIdent(FacilitySearchType.Intersection, 'CF12', 47, 8);
         expect(found.map(f => f.lat)).toEqual([47.5]);

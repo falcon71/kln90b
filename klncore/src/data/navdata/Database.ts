@@ -6,7 +6,8 @@ export class Database {
 
 
     public readonly expirationDateString: string;
-    private readonly expirationTimestamp: TimeStamp;
+    /** The moment the next cycle takes effect: the data base is current up to it */
+    public readonly expiration: TimeStamp;
 
     /**
      * DATA BASE OUT OF DATE is the persistent DatabaseOutOfDateMessage alone; the data base posts no copy of its own on
@@ -15,14 +16,14 @@ export class Database {
     constructor(private now: () => TimeStamp) {
         const airac = FacilityLoader.getDatabaseCycles().current;
 
-        this.expirationTimestamp = TimeStamp.create(airac.expirationTimestamp);
+        this.expiration = TimeStamp.create(airac.expirationTimestamp);
         this.expirationDateString = AiracCycleFormatter.create('{expMinus({dd} {MON} {YY})}')(airac);
 
-        console.log("airac", airac, this.expirationTimestamp);
+        console.log("airac", airac, this.expiration);
     }
 
     public isAiracCurrent(time: TimeStamp = this.now()): boolean {
-        return time.getTimestamp() <= this.expirationTimestamp.getTimestamp();
+        return time.getTimestamp() <= this.expiration.getTimestamp();
     }
 
 

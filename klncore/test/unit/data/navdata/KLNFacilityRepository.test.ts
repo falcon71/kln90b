@@ -51,7 +51,7 @@ describe('KLNFacilityRepository capacity', () => {
 
     // KLN 90B 2-2, 2-8, 5-16: up to 250 user-defined waypoints. KLN 90B C-2: USR DB FULL when 250 exist. The pages turn the error into
     // the status line message (Apt1Page, SupPage and others catch it).
-    it('holds 250 user waypoints and refuses the 251st (2-8, C-2)', () => {
+    it('holds 250 user waypoints and refuses the 251st (KLN 90B 2-8, C-2)', () => {
         // The 250 cover the other waypoint types as well (KLN 90B 5-16): the last one is a user VOR
         for (let i = 0; i < 249; i++) {
             repo.add(sup(`W${i}`, 47, 8));
@@ -66,7 +66,7 @@ describe('KLNFacilityRepository capacity', () => {
 
     // KLN 90B 2-8, C-2: the limit is on the number of waypoints. A waypoint of the same name replaces the stored one and adds
     // none, so it must work in a full database (#512)
-    it('replaces a waypoint of the same ICAO in a full database (2-8, C-2, #512)', () => {
+    it('replaces a waypoint of the same ICAO in a full database (KLN 90B 2-8, C-2, #512)', () => {
         for (let i = 0; i < 250; i++) {
             repo.add(sup(`W${i}`, 47, 8));
         }
@@ -79,7 +79,7 @@ describe('KLNFacilityRepository capacity', () => {
 
     // KLN 90B 5-22, 5-26: Reference and Center waypoints are stored as supplemental waypoints and count as user waypoints.
     // In the code they are temporary waypoints (region XY), and the limit counts every region.
-    it('counts temporary waypoints toward the 250 (5-22, 5-26)', () => {
+    it('counts temporary waypoints toward the 250 (KLN 90B 5-22, 5-26)', () => {
         for (let i = 0; i < 249; i++) {
             repo.add(sup(`W${i}`, 47, 8));
         }

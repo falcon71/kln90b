@@ -2,6 +2,7 @@ import {beforeEach, describe, expect, it} from 'vitest';
 import {FacilityLoader} from '@microsoft/msfs-sdk';
 import {Database} from '../../../../src/data/navdata/Database';
 import {TimeStamp} from '../../../../src/data/Time';
+import {DEFAULT_NAVDATA_RANGE} from '../../../../testing/sim/clock';
 import {coreSimEnv} from '../../../../testing/sim/install';
 import {clearStatic} from '../../../../testing/sim/staticCaches';
 
@@ -22,16 +23,16 @@ beforeEach(() => {
 });
 
 describe('Database validity', () => {
-    // 2-3: the unit uses a database up to the effective date of the next one. 3-7: the Database page shows EXPIRES
+    // KLN 90B 2-3: the unit uses a database up to the effective date of the next one. KLN 90B 3-7: the Database page shows EXPIRES
     // while it is current and EXPIRED after.
-    it('is current from the effective date through the last day of the cycle (2-3)', () => {
+    it('is current from the effective date through the last day of the cycle (KLN 90B 2-3)', () => {
         const db = new Database(() => now);
 
         expect(db.isAiracCurrent(at('2026-05-14T00:01:00Z'))).toBe(true);
         expect(db.isAiracCurrent(at('2026-06-10T23:59:00Z'))).toBe(true);
     });
 
-    it('is out of date from the effective date of the next cycle (2-3)', () => {
+    it('is out of date from the effective date of the next cycle (KLN 90B 2-3)', () => {
         const db = new Database(() => now);
 
         expect(db.isAiracCurrent(at('2026-06-11T00:01:00Z'))).toBe(false);
@@ -49,17 +50,17 @@ describe('Database validity', () => {
 });
 
 describe('Database expiration date', () => {
-    // 2-3: the old data are used up to the effective date of the next cycle, so the last valid day is the day before it
+    // KLN 90B 2-3: the old data are used up to the effective date of the next cycle, so the last valid day is the day before it
     // (10 JUN for a cycle whose successor is effective 11 JUN; that reading is our own, the guide gives no example
-    // for it). 3-7 and figure 2-4 on 2-5 show this field on the Database page as EXPIRES, then EXPIRED once it has passed.
-    it('is the last day of the cycle (2-3, 3-7)', () => {
+    // for it). KLN 90B 3-7 and figure 2-4 on 2-5 show this field on the Database page as EXPIRES, then EXPIRED once it has passed.
+    it('is the last day of the cycle (KLN 90B 2-3, 3-7)', () => {
         const db = new Database(() => now);
 
         expect(db.expirationDateString.substring(0, 6)).toBe('10 JUN');
     });
 
-    // Figure 2-4 (on 2-5) and figures 3-24 and 3-25 (3-7) show a two-digit year. The test above holds the day and month.
-    it('shows the expiry with a two-digit year (2-5, 3-7, #199)', () => {
+    // KLN 90B figure 2-4 (on 2-5) and figures 3-24 and 3-25 (3-7) show a two-digit year. The test above holds the day and month.
+    it('shows the expiry with a two-digit year (KLN 90B 2-5, 3-7, #199)', () => {
         const db = new Database(() => now);
 
         expect(db.expirationDateString).toBe('10 JUN 26');
@@ -78,5 +79,21 @@ describe('Database expiration date', () => {
         coreSimEnv().sim.gameVars.set('FLIGHT NAVDATA DATE RANGE', 'MAY14JUN11/09');
 
         expect(new Database(() => now).expirationDateString).toBe('10 JUN 09');
+    });
+});
+
+describe('Database expiration', () => {
+    // DEFAULT_NAVDATA_RANGE is MAY15JUN12/26: the cycle effective 15 MAY 2026 whose successor is effective 12 JUN 2026.
+    // The data base expires when the successor takes effect (KLN 90B 2-3), so the expiration is 2026-06-12T00:00:00Z. By hand:
+    // 20454 days from 1970-01-01 to 2026-01-01 (56 years of 365 days plus 14 leap days), plus 162 days to 12 JUN (151
+    // days of January to May, plus 11), makes day 20616, and 20616 * 86400 s * 1000 is the literal below.
+    it('is the effective date of the next cycle, as a TimeStamp (KLN 90B 2-3)', () => {
+        expect(DEFAULT_NAVDATA_RANGE).toBe('MAY15JUN12/26');
+        coreSimEnv().sim.gameVars.set('FLIGHT NAVDATA DATE RANGE', DEFAULT_NAVDATA_RANGE);
+
+        const expiration = new Database(() => now).expiration;
+
+        expect(expiration).toBeInstanceOf(TimeStamp);
+        expect(expiration.getTimestamp()).toBe(1781222400000);
     });
 });
