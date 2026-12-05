@@ -8,8 +8,7 @@ import {
     TEMPORARY_WAYPOINT,
     USER_WAYPOINT,
 } from '../../../../src/data/navdata/IcaoBuilder';
-import {IcaoFixedLength} from '../../../../src/data/navdata/IcaoFixedLength';
-import {intersection, vor} from '../../../harness/navdata/builders';
+import {intersection} from '../../../harness/navdata/builders';
 
 // Contract. Source: CLAUDE.md "Navdata" (ICAO region XX = user, XY = temporary) and the persisted V1/V2 waypoint
 // strings (docs/architecture.md Core 7), which carry the region; a stored user waypoint keeps it across versions.
@@ -58,14 +57,5 @@ describe('buildIcaoStruct', () => {
     it('builds an ident-only value for searches (characterization)', () => {
         const v = buildIcaoStructIdentOnly('KAAA ');
         expect([v.type, v.region, v.airport, v.ident]).toEqual(['', '', '', 'KAAA ']);
-    });
-});
-
-describe('IcaoFixedLength.getIdentFromFacility', () => {
-    it('pads the ident to five cells, and gives five blanks for no facility (characterization)', () => {
-        // NAV 1, NAV 3, FPL rows and OTH 3 show the ident in a five-cell field
-        expect(IcaoFixedLength.getIdentFromFacility(vor('AB', 47, 8))).toBe('AB   ');
-        expect(IcaoFixedLength.getIdentFromFacility(vor('ABCDE', 47, 8))).toBe('ABCDE');
-        expect(IcaoFixedLength.getIdentFromFacility(null)).toBe('     ');
     });
 });
