@@ -7,9 +7,13 @@ knob, the dark screen, the animation that uncovers the logo, the Power-On page, 
 VFR (for a unit approved for VFR only) and Data Base pages, each approved with ENT. A flight that starts with the
 engine running skips the start-up. The Initialization page and SET 2 set the date, the time and the time zone, the
 Initialization page the position with the nearest airport as its reference, and SET 8 the units; the unit keeps them
-over a power cycle. After the start-up it shows the frame of its screen: the status column with fixed values, the
-page bar and the page id. The knobs walk through the page types and their pages; every page but SET 2 and SET 8 is a
-placeholder that names the roadmap session that builds it. [docs/architecture.md](docs/architecture.md) describes the code,
+over a power cycle. The unit runs a simulated GPS receiver: it searches from the power-on, reaches a fix after a
+believable time, and its clock then follows the satellites. OTH 1 shows the receiver's state, GPS altitude and error,
+OTH 2 the satellites, which the pilot can deselect, SET 1 takes a position by coordinates, and SET 12 holds the
+fictitious setting of fast GPS acquisition. After the start-up it shows the frame of its screen: the status column
+with fixed values, the page bar and the page id. The knobs walk through the page types and their pages; every page
+that is not named here is a placeholder that names the roadmap session that builds it.
+[docs/architecture.md](docs/architecture.md) describes the code,
 [docs/font.md](docs/font.md) the display and its font, and [docs/roadmap.md](docs/roadmap.md) is the plan from here
 to the first release.
 

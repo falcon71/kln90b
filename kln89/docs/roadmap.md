@@ -113,12 +113,18 @@ The chosen order has four deliberate departures from the guide's page order:
       to the type. The power supply was the first case (`powercycles`); session 2 added `barosetting` with `Airdata`.
       The plane settings a core class reads are declared the same way, as a type the unit's settings satisfy: session
       2's `InputSettings` (`klncore/src/inputs/InputSettings.ts`) for the inputs. The panel.xml reader is in the core
-      as well (`klncore/src/settings/PanelXmlReader.ts`); each unit's parser holds its keys.
+      as well (`klncore/src/settings/PanelXmlReader.ts`); each unit's parser holds its keys. **The GPS receiver is
+      exempt from the input ports** (the maintainer, 2026-12-05): it reads the sim's time, position, velocity, altitude
+      and attitude directly, as the truth its simulated measurement starts from, and not as inputs of the unit's
+      connector. Session 3 added the settings the receiver reads to the core's type: `lastAlmanacDownload`,
+      `lastEphemeris`, `fastGpsAcquisition`, and under the receiver's names `clockOffset`, `lastLatitude` and
+      `lastLongitude`.
     - *Volatile memory.* Many engine files keep state in the KLN 90B's `VolatileMemory`, which also holds the state
       of its pages. The pattern is written down: an engine class declares its state as a type with its rule for a
       power-on and takes the state object in its constructor, and the unit's memory holds and resets these objects.
       It is applied by the session that moves the first engine file that keeps such state. The KLN 90B's
-      `VolatileMemory` is untouched until then.
+      `VolatileMemory` is untouched until then. **The GPS receiver is exempt** (the maintainer, 2026-12-05): it keeps
+      and resets the state of the receiver module itself on the power event, so it is not the first case.
 - **Where the units differ, the difference stays in the units:** a subclass, a strategy passed in, or a copy that is
   changed. The KLN 89's pages and controls are its own from the start: its screen, its cursor, its cyclic fields and
   its scratchpad differ too much to share them.
@@ -140,7 +146,8 @@ The chosen order has four deliberate departures from the guide's page order:
   form on the power supply: the core class takes what can fail as a function or an object the unit passes in
   (`batteryFailed`), and the KLN 89 passes `() => false`. Session 2 met the next hooks in the input ports: the core's
   `SimVarInput` takes a function for its failure, and the KLN 89's ports take none, so they never fail. Session 3
-  meets the receiver's.
+  moved the receiver's: its failure partners ask a `ReceiverFailureSource` (`klncore/src/gps/failures/`). The KLN 90B
+  implements it with its failure service, and the KLN 89 passes `NO_RECEIVER_FAILURES`.
 - **Aircraft configuration.** The real unit takes from its configuration module (1-2) what it is approved for and
   which interfaces exist; in the sim that is the aircraft's `panel.xml`. Session 1 built the parser, session 2 the
   approval level (`Approval`: VFR, en route and terminal only, or approaches) and the first keys of the inputs
@@ -248,7 +255,7 @@ design says that it is one.
 |---|---|---|
 | 1 | The frame | done, 2026-12-04 |
 | 2 | Turn-on pages | done, 2026-12-05 |
-| 3 | GPS receiver and present position | open |
+| 3 | GPS receiver and present position | done, 2026-12-05 |
 | 4 | Data entry, the VOR, NDB and INT pages, keyboard input | open |
 | 5 | Airport pages | open |
 | 6 | User waypoints | open |
@@ -363,6 +370,66 @@ and [docs/architecture.md](architecture.md) describes what was built. Against th
   be set and are kept over a power cycle.
 
 ### 3. GPS receiver and present position
+
+**Done 2026-12-05** on the branch `kln89-session3-receiver`. The design is
+[docs/superpowers/specs/2026-12-05-session-3-receiver-design.md](superpowers/specs/2026-12-05-session-3-receiver-design.md),
+the plan [docs/superpowers/plans/2026-12-05-session-3-receiver.md](superpowers/plans/2026-12-05-session-3-receiver.md),
+and [docs/architecture.md](architecture.md) describes what was built. The receiver lives in `klncore/src/gps/` and
+`klncore/src/gps/failures/`; the KLN 90B's failure service stays in `kln90b` behind the `ReceiverFailureSource`, and the
+KLN 89 passes `NO_RECEIVER_FAILURES`. Both units' builds generate `gps_ephemeris.json` from `klncore/ephemeris/`.
+Against the plan:
+
+- `MemoryReceiverFailures`, the test double of the failure source, moved to the core with the failure partners
+  (task 9), not with the test support: it imports the source's types, which a core file cannot import while they are
+  in `kln90b`. Its own test stays in `kln90b`, because it builds the real failure service to compare against.
+- The plan listed a `klncore/testing/gps/helpers.ts` for the helpers of `kln90b/test/harness/gps.ts`. It was not
+  created: `inhibitAllBut`, `liftInhibits`, `holdInhibits` and `secondsToFix` take a booted KLN 90B, and giving them
+  a receiver signature would have touched many KLN 90B tests. Only `forceNoiseRise`, which needs no unit, moved
+  (`klncore/testing/gps/noiseRise.ts`).
+- The fake XHR in the core (`klncore/testing/sim/FakeXhr.ts`) names the sources of its ephemeris `'frozen'` and
+  `'shipped'` in its `ephemeris` option (the KLN 90B's boot called the frozen one `'test'`), and `installFakeXhr`
+  returns the fake, because the KLN 90B's environment keeps its requests. The plan had it return nothing.
+- `tsconfig.base.json` went from `module: es2015` to `es2020`, because the ephemeris tool and the fake find their own
+  folders with `import.meta` and the type check refused it. The type check no longer flags `import.meta` in shipped
+  code, so a test of the core (`test/unit/tools/shippedSource.test.ts`) fails on it, and on a dynamic `import()`, in
+  the sources of the three projects.
+- The core's `bootReceiver` takes a `measurement` option (the plan's task 13 needed the simulated measurement in
+  it), and its `failures` option may be a function of the boot's bus, because the double needs the bus.
+- The KLN 90B's tests changed beyond their import paths in these places, which the maintainer is told of: the
+  constructor calls of `GPS` in `ElevationMask.test.ts` and `SatelliteReachability.test.ts`, the setup of the three
+  failure tests that now run on the double (they moved to the core), the boot option `'test'` to `'frozen'`, the
+  path in `ephemerisSource.test.ts`, the fake's install in `test/harness/sim/install.ts`, and, in the last task,
+  the import of `forceNoiseRise` and two comments that name the allocation counter's new path. New KLN 90B tests:
+  `ReceiverStatus`, `MemoryReceiverFailures` and `SpooferRows`.
+- The page model needed no change for OTH 2's changing number of sub-pages: `PageTreeController` already reads
+  `numPages` and `currentPage` at every step, so the page owns the count and sets it in its display tick. Only two
+  doc comments were added.
+- `UnitSelect` was renamed `KnobSelect` (`controls/selects/`), because SET 12 uses it for a choice that is no unit.
+- `clockOffset` stays as the receiver's setting, and is not deleted with `BatteryClock` as "Left for later" said:
+  the receiver keeps its clock across power cycles as that offset from the sim's time (#461), and the stored values
+  carry over. `BatteryClock` and its test were deleted. `Clock.test.ts` also held the tests of the zones, so it was
+  renamed `Timezones.test.ts` and keeps those.
+- The lock of the date and the time on SET 2 and the Initialization page comes at the fix, not at the first satellite
+  as 3-60 says, because this receiver sets its clock at the fix (`pages/ClockLock.ts`). A field the cursor is on keeps
+  its entry until the cursor leaves it.
+- Calls of the design without a source: the state texts of OTH 1 right-aligned in columns 11 to 15, as the KLN 90B
+  does; `m` and `km` as the units there; values clamped to their five cells; the health code is the satellite's
+  transmitted health (the maintainer's decision), so only `Gd` and `Ds` show; the signal digit is one per 3 dB, with
+  the lock threshold of 30 reading 4; the `*` means "not tracked now"; a deselected satellite keeps its channel and
+  leaves the solution, and a power-off forgets the deselection; SET 12 as the page of fictitious settings; `DEGRD`
+  judged against the en route limit of 2 NM.
+- OTH 2 on default settings. The plan's review focus expected three dashed rows without numbers and the id `OTH 2`
+  while the receiver searches blind. The unit lists the channels it searches, `01* --  - -- ---` and on, with the
+  id `OTH+2` (eight channels, three sub-pages; `Oth2Page.test.ts` pins it). It stays so: the receiver lists the
+  satellites in its channels also while it searches blind, as the KLN 90B's STA 1 does, and the design's call for a
+  satellite not tracked since the power-on (its number with the `*`, dashes for health and signal) covers them. The
+  only real-unit footage, a docked unit without an antenna in take-home mode, is weak evidence for a searching
+  receiver. The maintainer may overturn it: then rows never tracked would not be listed outside an acquisition.
+- During an acquisition with more than eight predicted satellites OTH 2 shows the first eight the receiver gives, then
+  sorts them (a test pins it).
+- A unit on default settings (position 0/0, no almanac) starts with an almanac search of many minutes, inherited from
+  the KLN 90B. The harness hides that: `poweredUnit()` has a fix, `poweredUnitWithoutFix()` has none, and
+  `startedUnit()` seeds a position and an almanac.
 
 **Goal:** the unit knows where it is, as the real receiver would: after an acquisition time, with a state and
 satellites it can show.
@@ -678,7 +745,7 @@ keyboard.
   messages; DME arcs with their intercept and its recomputation; the map's approach behavior; RAIM for the approach
   gate and OTH 3; the integrity messages; the magnetic variation of a published approach.
 - **Starts from:** `ModeController.ts` (the approach modes), `GpsSolution.ts` (the prediction),
-  `pages/left/Sta5Page`, the KLN 90B's approach flight tests, `test/harness/predictionStub.ts`.
+  `pages/left/Sta5Page`, the KLN 90B's approach flight tests, `klncore/testing/gps/predictionStub.ts`.
 - **Watch:** the trainer shows neither mode; the KLN 89 shows the modes only on the annunciators.
 - **Tick cost:** measure the RAIM prediction.
 - **Done when:** flight tests cover a full approach with a missed approach, arming, activation, the cancel cases
@@ -780,21 +847,15 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-**Session 3:**
-
-- Replace `BatteryClock` (`kln89/src/data/BatteryClock.ts`) with the receiver behind the interface `Clock`, and
-  delete it with its user setting `clockOffset`. `BatteryClock` reads `E:ABSOLUTE TIME` on every `now()`, several
-  times per display tick on the Initialization page and SET 2; whatever replaces it reads the sim once per tick
-  (SimVar reads are expensive).
-- Lock SET 2 while the receiver has the time (3-60).
-
 **Session 4:**
 
+- The ident field of SET 1 (3-19): its label shows, its cells are blank and the cursor skips it, as on the
+  Initialization page (`kln89/src/pages/Set1Page.tsx`).
 - The field `WPT:` of the Initialization page (3-6): its label shows, its cells are blank and the cursor skips it.
 - The radial of the Initialization page's reference by the unit's own magnetic bearings; it uses the SDK's magnetic
   model at the airport until then (`kln89/src/data/navdata/ReferenceAirport.ts`).
 - The editors and selects session 2 built (`DateEditor`, `TimeEditor`, `LatitudeEditor`, `LongitudeEditor`,
-  `OffsetEditor`, `ZoneSelect`, `UnitSelect`) return false from `keyboard(key)` and get their keyboard input there.
+  `OffsetEditor`, `ZoneSelect`, `KnobSelect`) return false from `keyboard(key)` and get their keyboard input there.
 
 **Session 6:**
 
@@ -826,12 +887,15 @@ What a session could not finish, under the session that will take it.
 - The fixed values the self test puts on the outputs and the annunciators it lights (3-3).
 - The aircraft's power, and with it a test that a short power loss rides through the start-up: it needs the power
   input, which the KLN 89 does not have before this session.
+- `InputsTick.onTicksStopped` passes the stop of the ticks on to the receiver, and no test can observe that call: the
+  KLN 89 stops its ticks only at a power-off, where the receiver's own power handler makes the call do nothing. Check
+  it with a test when the hot swap exists.
 
 **Session 10:**
 
 - Check in the trainer whether a prompt in the page area (`Use?` of a flight plan) loses its underline on the dark
   tick, as the prompts of the start-up pages do. `Button` does so everywhere until then
-  (`kln89/src/controls/Button.tsx`).
+  (`kln89/src/controls/Button.tsx`). The `Ok?` of SET 1 is the first such prompt in the page area.
 
 **Session 13:**
 
@@ -851,16 +915,39 @@ What a session could not finish, under the session that will take it.
 - The `panel.xml` keys of the air data computer and of the heading input; `KLN89BPlaneSettings` holds them as
   constants until then (none of either).
 
+**Session 19:**
+
+- `DEGRD` on OTH 1 is judged against the en route limit of 2 NM (`EN_ROUTE_HAL_NM` in `Oth1Page.tsx`). Judge it
+  by the alert limit of the flight phase when the approach modes have phases.
+
 **Session 22:**
 
 - The bus topic `KLNfacilityrepo_sync` of the core's `KLNFacilityRepository`: two units in one aircraft would share
   it and see each other's user waypoints. Decide with the unit's own identity whether the KLN 89 gets a topic of its
   own.
 
+**After the first release, with the failure system:**
+
+- The health codes `Wk`, `Bd` and `Fd` of OTH 2 and the state `FAILR` of OTH 1. Nothing can make a satellite
+  unhealthy or the receiver fail until then, so the pages produce `Gd`, `Ds` and no `FAILR` (the comments say so).
+- Whether a spoofer's fake satellite counts as tracked since the power-on on OTH 2: `trackedSincePowerOn` is false
+  for fake rows, because a fake PRN is also a real PRN.
+- Whether the GPS altitude follows a spoofer's false reference: it does not move with it now.
+
 **No session: the maintainer's look at the sim.** The cursor, the underline-only font, the reverse font and the
 positions of the frame have been seen in Chromium only, and so have the bars of the start-up animation and the
 airplane of the logo. A screenshot of the popped-out panel with the cursor on, a scratchpad message, the message
 prompt and the start-up settles them (docs/font.md, "Open").
+
+**No session: the maintainer's look.** OTH 1, OTH 2, SET 1 and SET 12 have been seen in the tests' screen reader
+only. The `Ok?` of SET 1 in the page area has `Button`'s all-dark look on the dark tick, which session 10's entry
+above leaves open.
+
+**No session: the maintainer's look.** Whether a searching KLN 89 lists the satellites it searches on OTH 2 is not known
+from any source (see "Against the plan" of block 3).
+
+**No session: a test.** No test of the core pins the `syncLastKnownPosition` call of `GPS.initializePosition`; the
+KLN 90B's `ReceiverInit.test.ts` holds it.
 
 **No session: the maintainer's look.** The start-up runs on `Date.now()` like the ticks, so it keeps running while the
 sim is paused.
@@ -883,7 +970,7 @@ work in that area next, if one will.
 |---|---|
 | Screen frame, status column frame, cursor, cyclic fields, scratchpad, page selection | 1 |
 | Power-On, Self Test, Initialization, VFR and Data Base pages | 2 |
-| Fast GPS acquisition and the page of fictitious settings | 3 |
+| Fast GPS acquisition and the page of fictitious settings (SET 12) | 3 |
 | Start with the engine running | 2, 3 |
 | Aircraft configuration: the parser / the approval level / the keys of a function | 1 / 2 / with the function |
 | Inputs from the aircraft (barometer, altitude, heading, selected course) | 2 |
@@ -899,7 +986,7 @@ work in that area next, if one will.
 | FPL 0 to 25 | 10, flown in 11 |
 | CAL 1 to 8 | 15 |
 | SET 1 / 2 / 3 / 4 / 5 / 6 | 3 / 2 (magnetic variation: 13) / 16 / 11 / 4 / 7 |
-| SET 7 / 8 / 9 / 10 / 11 | 17 / 2 / 14 / 16 / 16 |
+| SET 7 / 8 / 9 / 10 / 11 / 12 | 17 / 2 / 14 / 16 / 16 / 3 (the fictitious settings) |
 | OTH 1, 2 / 3 / 4, 5 / 6 | 3 / 19 / 6 / 16 |
 | Fuel and air data pages of OTH | 16 |
 | ALT 1, ALT 2 | 14 |
@@ -939,3 +1026,14 @@ work in that area next, if one will.
     - The reviewers' mutations that survived had one pattern: a behavior tested only with the default input. A
       behavior needs a test with an input other than the default (a unit other than the default, a zone other than
       UTC, a source other than the default), or a mutation that hard-codes the default survives.
+- **2026-12-05,** the close of session 3: block 3 done. Learned:
+    - The receiver was the largest move, and the KLN 90B's behavior did not change: its suite stayed green but for
+      the places "Against the plan" lists. The receiver is exempt from the core's rules on input ports and engine
+      state (the maintainer's decision), and "What holds in every session" says so.
+    - `clockOffset` stays: the entry of "Left for later" that said it would be deleted with `BatteryClock` was wrong.
+    - The reviewers' mutations that survived were again tests that held the neighbor and not the branch: an option
+      passed always instead of by its condition, a flag that no row of the acquisition path was ever checked for,
+      an altitude the first update never set. A test needs an input that reaches each branch of the behavior.
+    - A bound taken from one seeded run can sit in the low tail of the quantity: the vertical error of the GPS
+      altitude read 3.4 m over 600 ticks against a long-run 7.2 m, and a lower bound of 3 m passed by luck. Run the
+      quantity long enough to reach its long-run value before bounding it.
