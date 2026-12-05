@@ -122,15 +122,16 @@ The chosen order has four deliberate departures from the guide's page order:
     - *Volatile memory.* Many engine files keep state in the KLN 90B's `VolatileMemory`, which also holds the state
       of its pages. The pattern is written down: an engine class declares its state as a type with its rule for a
       power-on and takes the state object in its constructor, and the unit's memory holds and resets these objects.
-      It is applied by the session that moves the first engine file that keeps such state. The KLN 90B's
-      `VolatileMemory` is untouched until then. **The GPS receiver is exempt** (the maintainer, 2026-12-05): it keeps
+      Session 4 applied it first: `KLNMagvar` declares `MagvarState` (the pilot's variation and the waypoint of an OBS
+      mode), the KLN 89's memory holds it, and the KLN 90B passes an adapter over its `memory.navPage`, whose
+      `VolatileMemory` is otherwise untouched. **The GPS receiver is exempt** (the maintainer, 2026-12-05): it keeps
       and resets the state of the receiver module itself on the power event, so it is not the first case.
 - **Where the units differ, the difference stays in the units:** a subclass, a strategy passed in, or a copy that is
   changed. The KLN 89's pages and controls are its own from the start: its screen, its cursor, its cyclic fields and
   its scratchpad differ too much to share them.
 - **Engine files that import UI files cannot move as they are.** On 2026-12-04 these were: `PowerSupply.ts` and
   `TickController.ts` (cut and moved to the core in session 1), `VolatileMemory.ts` (by the pattern above, when the
-  first engine file that keeps state moves), `KeyboardService.ts` (session 4),
+  first engine file that keeps state moves), `KeyboardService.ts` (session 4, which wrote the KLN 89's own),
   `PersistentMessages.ts` (sessions 8 and 17), `FlightplanUtils.ts` and `ModeController.ts` (session 8, which the
   navigation calculation imports), `SimVarSync.ts` (session 9), `AudioGenerator.ts` (session 14), `VnavAlert.ts`
   (session 14), `KlnEfbLoader.ts` and `EfbRouteResolver.ts` (session 21). `AudioGenerator.ts` no longer comes with
@@ -256,7 +257,7 @@ design says that it is one.
 | 1 | The frame | done, 2026-12-04 |
 | 2 | Turn-on pages | done, 2026-12-05 |
 | 3 | GPS receiver and present position | done, 2026-12-05 |
-| 4 | Data entry, the VOR, NDB and INT pages, keyboard input | open |
+| 4 | Data entry, the VOR, NDB and INT pages, keyboard input | done, 2026-12-05 |
 | 5 | Airport pages | open |
 | 6 | User waypoints | open |
 | 7 | Nearest | open |
@@ -456,6 +457,61 @@ satellites it can show.
 
 ### 4. Data entry, the VOR, NDB and INT pages, keyboard input
 
+**Done 2026-12-05** on the branch `kln89-session4-waypoints`. The design is
+[docs/superpowers/specs/2026-12-05-session-4-waypoints-design.md](superpowers/specs/2026-12-05-session-4-waypoints-design.md),
+the plan [docs/superpowers/plans/2026-12-05-session-4-waypoints.md](superpowers/plans/2026-12-05-session-4-waypoints.md),
+and [docs/architecture.md](architecture.md) describes what was built. `Text.ts`, `DatabaseVor.ts`, `Scanlist.ts`,
+`NearestVorSearch.ts`, `KLNMagvar.ts` (after a cut in `kln90b`) and `MagvarCoverage.ts` moved to the core as planned;
+`Scanlists` gained the choice of the lists it builds and `getNextWithPrefix`, which the KLN 90B does not use.
+`KLNMagvar` is the first engine class that keeps its state in the unit's memory (`MagvarState`). Against the plan:
+
+- **The search by name** (3-24 to 3-26) was not built, by the maintainer's decision of 2026-12-05: the sim has no
+  search by name, a cache of every facility is impractical, and the KLN 90B has the same limit. The names of VOR 1
+  and NDB 1 are text the cursor skips. CLAUDE.md names it as a deliberate departure, and block 5 lost the search by
+  airport name and city.
+- **Two moves that were not planned.** `SavedWaypoint.ts` moved to the core, so that the waypoint pages save their
+  last waypoint with the KLN 90B's class instead of a copy of it; it had no test, so the core got one
+  (`SavedWaypoint.test.ts`). `CountryMap.ts` moved after a comparison of appendix D of both guides: the same list,
+  but the KLN 89's guide has Macedonia (`MCD`, D-5), which the KLN 90B's map names `MKD` for the region `LW`. The
+  KLN 89 maps that one region itself (`kln89/src/data/Countries.ts`); the comparison was made on Rev 4 of the KLN 89
+  guide only.
+- **One class per slot.** `Vor1Page` and `Vor2Page` (and the pairs of NDB and INT) are classes of their own over an
+  abstract `VorPage`, `NdbPage` and `IntPage`, because the tree finds a slot by its class.
+- **The selector's callback** gives the page the waypoint and the ident (`(facility, ident)`); the selector never
+  writes the state, the page does it in one place (`WaypointPage.changeFacility`).
+- **The scan takes every event** where the KLN 90B drops one while a step runs: a step starts where the one before it
+  arrives, and only the latest one's waypoint shows.
+- **Hooks of the page model** that no plan named: `FullScreenPage.beforeControl` (the Initialization page ends its
+  `NoSuch Wpt` message there), `FourLinePage.outerLeft`/`outerRight` (the approval handles the outer knob before
+  MainPage pops it), `FourLinePage.continuesEntry` (keyboard mode stays on over the approval) and
+  `MainPage.canStartKeyboard` beside `isKeyboardAvailable`.
+- **The frequency column, re-read on the trainer:** the VOR frequency stands in cells 16 to 21, the NDB frequency
+  right aligned to cell 21, and an NDB without a match shows `----.-` in cells 16 to 21. The design and the trainer
+  record were corrected.
+- **The KLN 90B's tests changed beyond their import paths** in these places, which the maintainer is told of: the
+  moved tests' titles and comments name the KLN 90B's guide at their page numbers (`Text.test.ts`,
+  `ScanlistStress.test.ts` and others); `Scanlist.test.ts` takes the KLN 90B's limit of 250 user waypoints as a constant
+  of its own instead of the unit's setting, and gained the tests of the list choice and the prefix step;
+  `KLNMagvar.test.ts` sets the variation through the core's `coreSimEnv()` instead of the unit's `simEnv()`; the FIR
+  block of `CountryMap.test.ts` stayed in the KLN 90B as `kln90b/test/unit/data/FirMap.test.ts`, because `FirMap.ts`
+  did not move; the header comment of the moved `CountryMap.test.ts` was reworded, and every page number in it names
+  the KLN 90B's guide. The final review added to the KLN 90B's tests a case of `KLNMagvar.test.ts` in `ARM_OBS` (the
+  half of the `MagvarState` adapter that no test held) and the optional center of `approachWorld()` in
+  `kln90b/test/harness/fixtures.ts` that it needs. In the KLN 90B's source, `KLN90BCore` builds the `MagvarState`
+  over `memory.navPage`.
+- **The tick cost** of the scan lists, measured on 2026-12-05 with a throwaway benchmark over a memory database of
+  5 000 VORs, 10 000 NDBs and 250 000 intersections: the unit's longest synchronous stretch was 0.44 ms (the
+  intersection list after a jump to its middle), 4.4 ms at ten times slower, against the bar of 33 ms. The memory
+  client's own searches took up to 9 ms a call, which is the fake's cost: in the sim the search runs in native code and
+  answers asynchronously. The sim's latency was not measured.
+- **Rulings of the session:** `Dup Ident` shows at an entry by the knob or a key, not at a scan step; the other waypoint
+  of a duplicated ident is reached in the list's order; ENT waits for a fill-in that has not answered; the fill-in and
+  the look-up take only the types the unit has pages for; `NoSuch Wpt` ends with any input of the unit's own controls
+  but the power knob, and an event of another instrument does not end it; a left click while keyboard mode is on does
+  not end it, as on the KLN 90B; keyboard mode cannot start on the approval but continues there; `CyclicField` takes no
+  key; an editor refuses a digit that does not continue the digits typed; any digit toggles OTH 2's deselection. The
+  design's sections 7 to 9 and 11 say so where they were corrected.
+
 **Goal:** the pilot can call up any VOR, NDB or intersection by ident, by scanning or by name, and type with the PC
 keyboard.
 
@@ -482,13 +538,15 @@ keyboard.
 
 **Goal:** APT 1 to 6 show an airport as the unit does.
 
-- **Guide:** 3-45 to 3-51, 3-24 to 3-26 (search by name and city), 2-2 to 2-3 (what the database holds of an
-  airport), appendix D (states, countries and other abbreviations).
+- **Guide:** 3-45 to 3-51, 2-2 to 2-3 (what the database holds of an airport), appendix D (states, countries and
+  other abbreviations).
 - **Builds:** APT 1 to APT 6: ident, elevation, name, city, position, airspace and services, the runways, the
   frequencies with their sectors, the remarks with their editor and storage; pages with more than one screen; the
-  search by airport name and city.
+  airport's scan list and its page in the approval of a waypoint. No search by airport name and city (3-24 to 3-26):
+  the sim has none, as session 4 found (CLAUDE.md, "The target").
 - **Starts from:** `pages/right/Apt1Page` to `Apt6Page`, `AirportNameFormatter.ts`, `Frequencies.ts`,
-  `CountryMap.ts`, `settings/RemarksManager.ts` and the remark settings, `controls/selects/AirportSelector`.
+  `settings/RemarksManager.ts` and the remark settings, `controls/selects/AirportSelector`; the KLN 89's
+  `WaypointPage`, `WaypointSelector` and `Countries.ts` (`CountryMap.ts` is in the core since session 4).
 - **Watch:** the KLN 89 orders the airport pages differently from the KLN 90B and has no runway diagram and no
   services page; what the sim's database lacks against the real one (fuel, approach types) is decided in the
   design; remarks are longer than the KLN 90B's and also exist for user waypoints (session 6); APT 7 and APT 8
@@ -505,8 +563,8 @@ keyboard.
   KLN 89's own format; remarks for user waypoints; OTH 4 (the list of user waypoints, with deletion) and OTH 5 (the
   list of waypoints with remarks, with deletion).
 - **Starts from:** `pages/right/SupPage`, `controls/selects/CreateWaypointMessage`, `SupplementarySelector`,
-  `settings/KLN90BUserWaypoints.ts`, `UserWaypointPersistor.ts`, `UserWaypointLoaderV2.ts`, `SavedWaypoint.ts`,
-  `UniqueIdentGenerator.ts`, `pages/left/Oth3Page`, `Oth4Page`, `controls/WaypointDeleteListItem`.
+  `settings/KLN90BUserWaypoints.ts`, `UserWaypointPersistor.ts`, `UserWaypointLoaderV2.ts`, the core's
+  `SavedWaypoint.ts`, `UniqueIdentGenerator.ts`, `pages/left/Oth3Page`, `Oth4Page`, `controls/WaypointDeleteListItem`.
 - **Watch:** on the KLN 89 a user waypoint is a position only and has a page type of its own, where the KLN 90B
   types user waypoints as airport, VOR and so on; more user waypoints than the KLN 90B; saving the present position
   from NAV 2, the arrow at the active waypoint in OTH 4 and the refusal to delete the active waypoint wait for
@@ -645,8 +703,9 @@ keyboard.
   CDI scale line of NAV 1; the OBS column of FPL 0; the manual magnetic variation on SET 2 with its messages and its
   loss after a longer power-off.
 - **Starts from:** `services/ModeController.ts`, `ObsGeometry.ts`, `pages/left/Mod1Page`, `Mod2Page`,
-  `pages/ObsWarningPage`, `controls/selects/ObsDtkElement`, `CdiScaleField`, `KLNMagvar.ts`, `MagvarCoverage.ts`,
-  `controls/editors/MagvarEditor`.
+  `pages/ObsWarningPage`, `controls/selects/ObsDtkElement`, `CdiScaleField`, `controls/editors/MagvarEditor`; the
+  core's `KLNMagvar.ts` and `MagvarCoverage.ts` (since session 4), whose `MagvarState` the KLN 89's memory fills
+  with no variation of the pilot's and no OBS waypoint until then.
 - **Watch:** the KLN 90B selects the mode on pages, the KLN 89 with a button; ORS 02 allows a manual variation
   anywhere; the trainer record has OBS model checks (2026-10-25).
 - **Done when:** flight tests cover both mode changes on both sides of a waypoint, and the course read from the
@@ -847,28 +906,42 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-**Session 4:**
+**Session 5:**
 
-- The ident field of SET 1 (3-19): its label shows, its cells are blank and the cursor skips it, as on the
-  Initialization page (`kln89/src/pages/Set1Page.tsx`).
-- The field `WPT:` of the Initialization page (3-6): its label shows, its cells are blank and the cursor skips it.
-- The radial of the Initialization page's reference by the unit's own magnetic bearings; it uses the SDK's magnetic
-  model at the airport until then (`kln89/src/data/navdata/ReferenceAirport.ts`).
-- The editors and selects session 2 built (`DateEditor`, `TimeEditor`, `LatitudeEditor`, `LongitudeEditor`,
-  `OffsetEditor`, `ZoneSelect`, `KnobSelect`) return false from `keyboard(key)` and get their keyboard input there.
+- The approval of an airport (SET 1, `Ref` of INT 2) shows the placeholder of APT 1 with the ident in reverse video
+  (`WaypointConfirmPage.viewsOf`); the inner knob and CRSR do little there. `placeholderClass('APT', 1)` throws once
+  the slot holds a built page, so building APT 1 must change the approval to the airport's pages.
+- The airport's scan list: `SCANLIST_TYPES` in `KLN89BCore.ts` builds only the VOR, NDB and INT lists.
+- `WaypointConfirmPage.cursorPressed` builds the page of the tree again through the shown view's constructor with the
+  props alone, so every view class keeps a constructor `(props, approval = null)`: the airport pages must have one.
 
 **Session 6:**
 
+- The creation of a user waypoint from an ident without a waypoint, on SET 1 and on `Ref` of INT 2: ENT on such an
+  ident does nothing until then and the entry stays open (`WaypointEditorOptions.unknown` `'creation'`).
+- The approval of a user waypoint shows the placeholder of USR 1 (`WaypointConfirmPage.viewsOf`), as the airport's
+  does; the user waypoints' scan list is not built either (`SCANLIST_TYPES`).
+- The area of a user waypoint on the Duplicate Waypoint page is blank, by the trainer (`DuplicateList.tsx`); a user
+  waypoint is told by `isUserWaypoint` (`data/navdata/WaypointTypes.ts`), so check both against the KLN 89's own user
+  waypoints.
 - `ReferenceAirportSearch` asks the nearest search for a fixed small number of candidates and skips user waypoints, so
   several user airports nearer than the nearest data base airport would leave the reference blank: raise the number or
   filter in the search when user waypoints exist.
 - Pin the repository's limit of user waypoints by a behavior test (storing one more than the limit).
+- The user waypoint pages need the constructor `(props, approval = null)` for `WaypointConfirmPage.cursorPressed`, as
+  the airport pages do (session 5).
+
+**Session 7:**
+
+- The nearest lists in front of the scan lists (3-23): the scan with the cursor off stops at the first waypoint of
+  the list until then (`WaypointPage`).
 
 **Session 8:**
 
 - Replace the glyph `self-test-cdi` of the Self Test page with the deviation indicator of this session.
 - The first normal page after the start-up by the last active waypoint (3-7); it is NAV 1 until then
   (`PageManager.startMainPage`).
+- The arrow of the active waypoint in cell 7 of the VOR, NDB and INT pages; the cell is kept blank until then.
 
 - Replace the message prompt event of session 1 (`MessagePromptEvents` in `src/controls/StatusColumn.tsx`, a state
   kept in the bus cache) by the status column asking the message handler through a function, as the KLN 90B's status
@@ -902,6 +975,9 @@ What a session could not finish, under the session that will take it.
 - The mode field as the cursor's stop counter-clockwise from the first field of SET 2 and SET 8 (the trainer); the
   outer knob stops at the first field until then.
 - The line `Mag Var:` of SET 2 as a field, with the manual variation; it is fixed text until then.
+- The manual variation and the OBS waypoint in the `MagvarState` of the KLN 89's memory (`VolatileMemory.magvar`):
+  it passes no variation of the pilot's (`userMagvar` 0) and no OBS waypoint until then, so outside the coverage of
+  the variation model (N 74 / S 60) the bearings are true.
 
 **Session 14:**
 
@@ -940,7 +1016,8 @@ airplane of the logo. A screenshot of the popped-out panel with the cursor on, a
 prompt and the start-up settles them (docs/font.md, "Open").
 
 **No session: the maintainer's look.** OTH 1, OTH 2, SET 1 and SET 12 have been seen in the tests' screen reader
-only. The `Ok?` of SET 1 in the page area has `Button`'s all-dark look on the dark tick, which session 10's entry
+only, and so have the pages of session 4: VOR, NDB and INT 1 and 2, SET 5, the approval of a waypoint, both Duplicate
+Waypoint pages, `WPT:` with its `NoSuch Wpt` message, and `*KYBD*`. The `Ok?` of SET 1 in the page area has `Button`'s all-dark look on the dark tick, which session 10's entry
 above leaves open.
 
 **No session: the maintainer's look.** Whether a searching KLN 89 lists the satellites it searches on OTH 2 is not known
@@ -955,6 +1032,47 @@ sim is paused.
 **No session: the maintainer's look.** Pressure altitude 0 at the default barometer setting of 29.92 inHg shows -1 ft
 on the Self Test page, because the core's conversion uses the exact standard pressure 29.92126. That is the KLN 90B's
 code and the same there: the maintainer decides whether that is an issue of the KLN 90B.
+
+**No session: the maintainer's look.** Keyboard mode puts a transparent input (`.keyboard` in `KLN89B.scss`) over the
+whole panel, and a left click on cells 0 to 5 of row 3, where `*CRSR*` stands, starts the mode. The click is placed
+by `SCREEN_LEFT_PX` and `SCREEN_TOP_PX` of `src/Screen.ts` and the event's `screenX`/`screenY`, as on the KLN 90B.
+Only the sim shows whether the input stays invisible, whether it takes the clicks of the panel, and whether the click
+lands on the right cells: a screenshot and a click check after this stylesheet change (CLAUDE.md, "The display and
+its font").
+
+**No session: a sim check.** The fill-in of the untyped ident field and of the page ident read the first 100 answers
+of the sim's ident search and sort them, digits first. Whether the sim returns digits before letters when it cuts a
+long answer decides whether a digit ident can be missed. The untyped field searches all types: whether that search
+returns facility types the unit has no page for (visual points, runways) is not known; the unit skips them
+(`WaypointTypes.ts`). The VOR page ident loads its candidates one by one, up to the 100 answers
+(`WaypointSelector.tsx`), so after a click to `I` on VOR 1 a real VOR behind the first 100 answers that start with
+`I` (the localizers) appears only when more cells are typed, as on the KLN 90B.
+
+**No session: the maintainer's look.** The calls of session 4 that no source settled (design, section 11): `Dup
+Ident` at an entry and not at a scan step, the nearer waypoint first and the other by the scan in the list's order;
+the Duplicate page's scrolling with more than three waypoints and its count staying on the first visible row; the
+Duplicate page as a full-screen page during the start-up; the bearing line without a fix (`>---°To ----nm`); an
+approved waypoint does not become its type's current one except by the outer knob and CRSR; what a waypoint page
+shows before its scan list answered; `NoSuch Wpt` staying until the next input; no keyboard mode on the start-up
+pages; the look-ups without a fix from the last known position; any digit toggling OTH 2's deselection.
+
+**No session: the maintainer's look.** The sign of `OffsetEditor` (LCL's offset on SET 2) cannot be typed: the
+keyboard sends no `+` or `-`. The knob sets it.
+
+**No session: a test.**
+
+- No core test holds `KLNMagvar.isMagvarValid` and `getCurrentMagvar` against a `MagvarState` of its own (an OBS
+  waypoint outside the coverage, the pilot's variation reset when the coverage is reached again); the KLN 90B's
+  render test holds them through its unit.
+- No test runs a scan step whose scan list rejects. By the code the error reaches the error page and the next step
+  starts where the failed one started, which is the waypoint shown unless a click came, and a click starts afresh
+  (`WaypointPage.scanStep`).
+- The test of a rejecting nearest-VOR search on INT 2 does not tell "the former reference kept" from "the reference
+  reset".
+- CRSR and a click during ENT's wait for a fill-in have no test of their own; they share the guard of the tested CLR
+  (`WaypointEditor.enter`).
+- The type filter of the exact look-up at ENT is a second layer behind the approval's own refusal, and no test holds
+  it alone (`WaypointEditor.lookUp`).
 
 ### Known bugs of the KLN 89
 
@@ -993,6 +1111,8 @@ work in that area next, if one will.
 | NRST menu and its lists; the SUA, FSS and CTR pages | 7 |
 | Direct To page / its ACTIVATE form | 8 / 13 |
 | Duplicate Waypoint page | 4 |
+| The approval of a waypoint: VOR, NDB and INT / airport / user waypoint | 4 / 5 / 6 |
+| Ident fields of SET 1, `WPT:` of the Initialization page, `Ref` of INT 2 | 4 |
 | Message page | 8 |
 | Messages of appendices B and C | with their function; audit in 17 |
 | Keyboard input | 4 |
@@ -1037,3 +1157,15 @@ work in that area next, if one will.
     - A bound taken from one seeded run can sit in the low tail of the quantity: the vertical error of the GPS
       altitude read 3.4 m over 600 ticks against a long-run 7.2 m, and a lower bound of 3 m passed by luck. Run the
       quantity long enough to reach its long-run value before bounding it.
+- **2026-12-05,** the close of session 4: block 4 done. The search by name is not built, a deliberate departure
+  (CLAUDE.md, "The target"), and block 5 lost the search by airport name and city. A KLN 90B test,
+  `SuperNav5Page.test.ts`, failed once in a full run during the session and passed alone and in every later run; it is
+  #559, filed at the maintainer's request. Learned:
+    - The volatile memory pattern for engine state has its first case, `KLNMagvar`'s `MagvarState`, and the KLN 90B
+      passes an adapter over its own memory instead of changing it.
+    - The reviewers' mutations that survived had a pattern again: a second input while an answer is pending. A late
+      answer, a click or CLR during a search, a power-off with a look-up pending, an exit of the approval that must
+      leave the type's page alone: the first tests held one input and its result, and the guard against the other
+      survived until a test held the answer back (`GatedFacilityClient`). A behavior with an asynchronous answer needs a
+      test in which another input comes before the answer. The other survivors were second layers of a guard that no
+      test can tell apart from the first, kept on purpose.

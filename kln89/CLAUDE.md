@@ -10,12 +10,18 @@ logo, the Power-On page, and then the Self Test, Initialization, VFR and Data Ba
 the frame of its screen shows; a flight that starts with the engine running shows the frame at once. The frame has
 the status column with fixed values, the page bar and the page id. The knobs walk the page types and their pages.
 OTH 1 (receiver state, GPS altitude, position error), OTH 2 (the satellites, with the pilot's deselection), SET 1
-(the position by coordinates), SET 2 (date, time, zone), SET 8 (units) and SET 12 (the page of fictitious settings,
-with fast GPS acquisition) are built, every other page is a placeholder that names the roadmap session that builds it.
-The unit runs the GPS receiver of the core: after an acquisition time it has a fix, its clock follows the satellites,
-and SET 2 and the Initialization page lock the date and the time while it has one. The date, the time offset, the
-zone, the last position and the units are kept over a power cycle. The unit reads the aircraft's barometer setting,
-altitude, selected course and heading as values, and the navdata through the core.
+(the position by coordinates or by a waypoint's ident), SET 2 (date, time, zone), SET 5 (the first character of an
+ident entry), SET 8 (units), SET 12 (the page of fictitious settings, with fast GPS acquisition) and VOR, NDB and INT
+1 and 2 are built, every other page is a placeholder that names the roadmap session that builds it. A waypoint is
+called up by its ident, with the fill-in of the first matching ident, or by scanning with the pulled inner knob,
+within a typed prefix with the cursor on; an ident entered in an untyped field (SET 1, `WPT:` of the Initialization
+page, `Ref` of INT 2) is approved on the waypoint's page, and several waypoints of one ident are told apart on the
+Duplicate Waypoint page. In keyboard mode the PC keyboard types into every field. The unit runs the GPS receiver of
+the core: after an acquisition time it has a fix, its clock follows the satellites, and SET 2 and the Initialization
+page lock the date and the time while it has one. Bearings are magnetic by the unit's own model. The date, the time
+offset, the zone, the last position, the units, the SET 5 character and the last waypoint of each waypoint page are
+kept over a power cycle. The unit reads the aircraft's barometer setting, altitude, selected course and heading as
+values, and the navdata through the core.
 
 For the wiring that takes several files to see, read **[docs/architecture.md](docs/architecture.md)**.
 
@@ -41,9 +47,13 @@ document of `docs/`, not only in the roadmap.
   Rev 3 there. Decide from the guide's notes on ORS 01 and ORS 02, the trainer and the videos, and build ORS 02. Where
   a real unit or the trainer differs from both revisions, the figure is inexact and the unit wins. The design of
   session 2 (`docs/superpowers/specs/2026-12-05-session-2-turn-on-design.md`, section 3) has the cases found so far.
-- **One deliberate departure from the real unit:** the Data Base page names the data base `INTERNATIONAL`, as the
+- **A deliberate departure from the real unit:** the Data Base page names the data base `INTERNATIONAL`, as the
   KLN 90B does, where the real unit names the region of its card (2-2, 3-6). The sim's navdata covers the world, and
   the unit does not claim a region it is not limited to (the maintainer, 2026-12-05; `DataBasePage.tsx` says so).
+- **A second deliberate departure: no search by name** (3-24 to 3-26), neither of a VOR or an NDB by its name nor of
+  an airport by its name or city. The sim has no search by name, a cache of every facility is impractical, and the
+  KLN 90B has the same limit (the maintainer, 2026-12-05). The names on VOR 1 and NDB 1 are text the cursor skips,
+  although the real cursor stops on every character of a name.
 - **No take-home mode** (4-48), neither its warning page nor the speed and heading fields of SET 1. The KLN 90B
   needed it only while there was no aircraft to fly it in.
 - **From the KLN 90B, beyond the guide:** keyboard input, the EFB import and export of the route, the mirror of FPL 0
@@ -82,7 +92,10 @@ document of `docs/`, not only in the roadmap.
   without a fix, and `loseFix(props)` takes the fix away; `startedUnit()` powers one on by the knob, with a position
   and an almanac stored, and runs the start-up to the Self Test page, where the receiver searches;
   `powerCycleToFrame(unit)` turns a unit off and on and closes the start-up pages with ENT. A test of a page that sets
-  the clock or the position uses the unit without a fix: a fix replaces both at the next tick.
+  the clock or the position uses the unit without a fix: a fix replaces both at the next tick. The tests of waypoints
+  use the test database of `navdata.ts` (`testDatabase()`, and `duplicateWaypoints()` for the longer lists of the
+  Duplicate Waypoint page) and add to it rather than build facilities of their own;
+  `GatedFacilityClient` holds a facility call back until the test releases it, for the late answers.
   docs/architecture.md, part 3, has the details. Test support both units need moves from `kln90b/test/harness/` to
   `klncore/testing/` piece by piece; the sim fakes, the navdata fakes and the receiver's boot are there already. A
   behavior gets its test at the cheapest stage that can see it.
@@ -94,7 +107,9 @@ document of `docs/`, not only in the roadmap.
   the core's `PowerSupply` and `TickController`, and publishes `propsReady` with **`PageProps`**
   (`src/pages/Page.tsx`), the one services bag every page and control receives. Beside the bus, the settings, the page
   manager, the hardware and the memory, the bag holds `gps` (the core's receiver), `unitFormat`, `clock`, `timezones`,
-  `airdata`, `indicator`, `database`, `facilityLoader` and `referenceAirport`. `KLN89BPlatform` supplies what comes
+  `airdata`, `indicator`, `database`, `facilityLoader`, `referenceAirport`, `scanlists` (the core's `Scanlists`, of
+  which the unit builds the VOR, NDB and INT lists), `magvar` (the core's `KLNMagvar`) and `nearestVor` (the nearest
+  VOR of the database, for `Ref` of INT 2). `KLN89BPlatform` supplies what comes
   from outside the sim's globals: the facility client, which tests replace with the memory client, and the receiver's
   measurement strategy, antenna attitude and signal random. The boot does not wait for the facility database to
   initialize; a timer of its own logs a facility call that has not answered after 60 s.
@@ -105,11 +120,12 @@ document of `docs/`, not only in the roadmap.
   each replaces itself with the next on ENT, and the Data Base page pops itself, so the frame shows. When
   `ENG COMBUSTION:1` is true at the init, the unit is powered on at once and `MainPage` starts without any start-up
   page; the receiver is then forced to a fix (`acquireAndUseSatellites()`, called after `forceReadyToUse()` has
-  returned, because that power-on's power event resets the receiver). At a power-off the page manager shows the
-  `NullPage`. The unit follows only its knob until session 9 reads the aircraft's power.
+  returned, because that power-on's power event resets the receiver). Every power-on also builds the scan lists in
+  the background; no page waits for them, and a waypoint page shows a blank ident and dashes until its list has
+  answered. At a power-off the page manager shows the `NullPage`. The unit follows only its knob until session 9 reads the aircraft's power.
 - **Ticks:** the core's `TickController` runs the display at 250 ms; every fourth tick is the dark phase of every
   flash. The calculation tick of 1 s runs `InputsTick`, in the KLN 90B's order: the core's `IndicatorInputs` (the
-  indicator, then the heading), the receiver, then `Airdata`. The inputs read through the unit's `Interconnect`
+  indicator, then the heading), the receiver, then `Airdata`, and then `KLNMagvar` at the receiver's new position. The inputs read through the unit's `Interconnect`
   (`src/Interconnect.ts`, the ports of the KLN 89's connector, none of which fails). The loops run only while the
   unit is powered, and so also while the start-up pages show: the receiver searches from the power-on.
 - **Receiver:** the core's `GPS` (`klncore/src/gps/`), built by `KLN89BCore` with the platform's measurement strategy,
@@ -124,25 +140,41 @@ document of `docs/`, not only in the roadmap.
 - **Input:** H event → `KLN89B.onInteractionEvent` → `KLN89BCore` (the scan rewrite while the inner knob is pulled,
   the log of every event, the bus) → `PageManager` → `MainPage`. Exceptions go to the error page; ENT runs async and
   hands its promise to `reportErrors`.
+- **Keyboard mode** (one mode, as the KLN 90B's): `EVT_KEYBOARD` or a left click on the `*CRSR*` cells turns the cursor
+  on and the mode on, where the page has a cursor; `*KYBD*` then replaces `*CRSR*`. `PageContainer` owns a hidden
+  input over the panel and publishes its keys; `KLN89BCore` turns them into the unit's events (Enter ENT, Delete CLR,
+  Page Up and Page Down the inner knob, Home, End and Backspace the outer knob, a letter or a digit
+  `EVT_KEY:<key>`), and `services/KeyboardService.ts`
+  gives a key to the field under the cursor, whose `keyboard(key)` decides and moves the cursor itself. Every field
+  implements `keyboard(key)`. Not on the start-up pages; it continues over the approval of a waypoint.
 - **UI:**
     - `MainPage.tsx` shows the status column, the divider, the page area and the page bar. It keeps a page stack for
       the page area, whose base page is the page of the tree, and an overlay stack for full-screen pages. A pushed page
-      that does not handle a knob is popped and the knob dispatched again (the KLN 89 trainer).
+      that does not handle a knob is popped and the knob dispatched again (the KLN 89 trainer). The approval of a
+      waypoint (`WaypointConfirmPage`) and the Duplicate Waypoint page are pushed on the page stack; during the
+      start-up the Duplicate list is a full-screen page on the overlay stack (`StartupDuplicateWaypointPage`).
+    - The waypoint pages (`WaypointPage` and its VOR, NDB and INT classes, one per slot) keep what they show in the
+      volatile memory, per type. Two ident controls share the rules of a cell (`controls/IdentCells.ts`): the page
+      ident `WaypointSelector`, one cursor stop per cell, which searches its type and gives every click's result to
+      the page at once, and the untyped field `WaypointEditor`, one stop of five cells, which fills in over all types
+      and waits for ENT and, as its owner chooses, the approval.
     - `PageTrees.ts` has the one tree of the page types in the order of the bezel, which `PageTreeController.ts`
       walks: the outer knob the types, the inner knob the pages. A slot is found by `instanceof`, so every slot is a
       class of its own; until a session builds a page, its slot is a placeholder class from `placeholderPage`.
     - `FourLinePage` (the page area, 16 by 4) and `FullScreenPage` (23 by 4) are the page base classes.
       `CursorController` finds the fields; the fields so far are `CyclicField`, `Button`, the editors of
-      `controls/editors/` (date, time, latitude, longitude and the local time offset, on `Editor`), the selects
-      `ZoneSelect` and `KnobSelect`, and the satellite number of OTH 2, a field of that page. `TextDisplay` is
-      readonly text, not a field. A page may change its number of sub-pages while it shows (OTH 2 does) by setting
+      `controls/editors/` (date, time, latitude, longitude and the local time offset, on `Editor`; and
+      `WaypointEditor`), the selects `ZoneSelect` and `KnobSelect`, the cells of `WaypointSelector`, `BearingField`
+      (the bearing line, `To` and `Fr` by CLR), `DuplicateList`, and the satellite number of OTH 2, a field of that
+      page. `TextDisplay` is readonly text, not a field. A page may change its number of sub-pages while it shows (OTH 2 does) by setting
       `numPages` in its display tick.
-    - `StatusColumn.tsx` holds the status column: the prompts, the mode, the page id or `*CRSR*`, a page's own row 4,
-      and the scratchpad.
+    - `StatusColumn.tsx` holds the status column: the prompts, the mode, the page id, `*CRSR*` or `*KYBD*`, a page's
+      own row 4, and the scratchpad.
 - **Settings:** the user settings are saved per aircraft model under `KLN89B.<ATC MODEL>.profile_1`: so far the
   power cycles, the barometer setting, the receiver's clock offset, the zone and the offset of LCL, the last position,
-  the receiver's almanac and ephemeris records, fast GPS acquisition, and the three units of SET 8
-  (`settings/KLN89BUserSettings.ts`). The aircraft configuration is read from the `panel.xml`
+  the receiver's almanac and ephemeris records, fast GPS acquisition, the three units of SET 8, the character of SET 5
+  (`defaultFirstCharacter`) and the last waypoint of each waypoint page (`lastVor`, `lastNdb`, `lastInt`, a V2 ICAO
+  saved by the core's `SavedWaypoint`) (`settings/KLN89BUserSettings.ts`). The aircraft configuration is read from the `panel.xml`
   instrument named `KLN89B` through the core's `PanelXmlReader`. Its keys so far are `Approval` (`VFR`, `EnRoute`,
   `Approach`; default `Approach`), `Input.AltimeterInterfaced` (default true) and `Input.ObsSource` (0, 1, 2; default
   1); the air data and heading inputs are constants (none) until session 16 gives them keys.
@@ -235,8 +267,9 @@ for the KLN 90B, the unit borrows what such an aircraft refers to:
   the Community folder at a time.
 - **The H events.** `src/HEvents.ts` has one constant per control of the KLN 89B, named for the KLN 89B, and each
   holds a KLN 90B event string. The single knob pair and the CRSR button are the KLN 90B's right ones. OBS is on
-  `KLN90B_LeftLargeKnob_Left` and NRST on `KLN90B_LeftLargeKnob_Right`. The two internal scan events of the pulled
-  inner knob are the unit's own strings, because no aircraft sends them.
+  `KLN90B_LeftLargeKnob_Left` and NRST on `KLN90B_LeftLargeKnob_Right`. `EVT_KEYBOARD`, the toggle of keyboard
+  mode, is the KLN 90B's right one, `KLN90B_RightKeyboard_Toggle`. The two internal scan events of the pulled inner
+  knob and the key event of keyboard mode are the unit's own strings, because no aircraft sends them.
 - **The LVars** (`src/LVars.ts`): the aircraft animates the power knob and the pulled inner knob from
   `L:KLN90B_Power` and `L:KLN90B_RightScan`, so the unit writes these two under the KLN 90B's names.
 - **The names in the sim** (`src/BorrowedIdentity.ts`): the custom element `kln-90b` and the template id `KLN90B`.

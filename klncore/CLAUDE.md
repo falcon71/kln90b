@@ -42,12 +42,20 @@ What is in `src/` now:
   passes in, reads a dotted key as text, boolean or choice, and collects a problem line for each rejected value. Each
   unit's parser holds its keys and uses the reader.
 - `data/`: the sunrise and sunset, the time helpers, the type aliases of the units, the conversions of the air
-  data (`Conversions.ts`), and `SavedWaypoint.ts`, a waypoint kept over a power cycle in a user setting as its V2 ICAO
-  string (#192).
+  data (`Conversions.ts`), `SavedWaypoint.ts`, a waypoint kept over a power cycle in a user setting as its V2 ICAO
+  string (#192), `Text.ts`, which reduces a database text to the characters of the display, and `CountryMap.ts`, the
+  states and countries of appendix D by region (`getCountry`). The KLN 89's guide adds Macedonia to appendix D, which
+  the KLN 89 maps itself (`kln89/src/data/Countries.ts`).
 - `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with
   `KLNFacilityRepository`, the user waypoints of the unit, and `IcaoBuilder` has the ICAO conventions of the user and
   temporary waypoints. `Database` gives the cycle of the navdata: whether it is current, its expiration as a
-  `TimeStamp`, and the KLN 90B's text of the expiry date.
+  `TimeStamp`, and the KLN 90B's text of the expiry date. `DatabaseVor.ts` says which VORs are part of the database
+  (`isInDatabase`, `firstInDatabase`: no localizer, VOT or TACAN). `Scanlist.ts` holds the scan lists of the waypoint
+  pages: `Scanlists` builds the lists of the types the unit passes (all five by default, as the KLN 90B uses it; a
+  type not built is an empty list that never searches), and `getNextWithPrefix` steps within the idents of a prefix
+  (the KLN 89's scan with the cursor on). `NearestVorSearch.ts` finds the nearest VOR over a search session.
+  `KLNMagvar.ts` is the unit's magnetic model at a position the unit passes, with the variation of a reference
+  (`getReferenceMagvar`); `MagvarCoverage.ts` has the latitudes where the model is valid.
 - `services/PendingCalls.ts`: the list of the facility calls that have not answered yet, and the wrapper of a
   facility client that fills it, so that a unit can name a call that hangs (#416).
 - `inputs/`: the aircraft inputs as values. `Airdata` (the pressure and indicated altitude, the barometer setting, the
@@ -96,9 +104,10 @@ What is in `src/` now:
 - **Engine state.** An engine class (one that does a unit's calculations) keeps no state that a power-on forgets in
   itself. It declares that state as a type of its own, together with its rule for a power-on, and takes the state
   object in its constructor. The unit's `VolatileMemory` holds these objects beside the state of its pages and
-  resets all of them at a power-on, so no engine class imports a unit's memory. No class here has such state yet;
-  the session that moves the first engine file that keeps it applies the pattern. The KLN 90B's `VolatileMemory`
-  stays as it is until then. **Exempt: the GPS receiver (`src/gps/`).** It keeps and resets the state of the receiver
+  resets all of them at a power-on, so no engine class imports a unit's memory. The first case is `KLNMagvar`: it
+  declares `MagvarState` (the pilot's variation, which its tick reads and resets, and the waypoint of an OBS mode),
+  the KLN 89's memory holds one, and the KLN 90B passes an adapter over its `memory.navPage`, so that its
+  `VolatileMemory` did not change. **Exempt: the GPS receiver (`src/gps/`).** It keeps and resets the state of the receiver
   module itself, on the power event (maintainer's decision, 2026-12-05).
 - **Input ports.** A class here that reads the aircraft reads through an `InputPort` (`inputs/InputPort.ts`), never
   `SimVar` directly, and asks the ports by an interface that names them, `AircraftInputPorts`. Each unit's

@@ -173,8 +173,9 @@ picture of the Self Test page, the glyph `self-test-cdi`, until session 8. None 
   trainer).
 - **Reverse video** is a fully lit cell with a dark glyph: the reverse font. The trainer uses it for a pending entry,
   for the character that is being edited, for the message prompt and for a scratchpad message. The unit uses it so far
-  for the message prompt, the scratchpad and the active part of an open entry in an editor; the waypoint entry comes
-  with session 4. **The bars of the start-up animation** are blanks in the reverse font: a blank in reverse video
+  for the message prompt, the scratchpad, the active part of an open entry in an editor, the cursor cell of an open
+  waypoint entry, the ident of a waypoint shown for its approval and the `NoSuch Wpt` message of the Initialization
+  page. **The bars of the start-up animation** are blanks in the reverse font: a blank in reverse video
   lights every dot of its cell, and the text rows touch, so a bar of reverse blanks in all four rows is lit from dot
   row 0 to dot row 35 and dark below, as the trainer draws it (`animationRows` in `src/pages/StartupTiming.ts`).
 - **The course deviation indicator** is drawn on the dot grid, not in cells. The scale has five dots on each side,

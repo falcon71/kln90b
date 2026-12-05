@@ -20,7 +20,7 @@ Comments such as `3-29` in the code are page numbers in the KLN 90B Pilot's Guid
 - Debug hooks:
     - `KLN90PlaneSettings.debugMode` is hard-coded to `false` in `KLN90BPlaneSettingsParser`; set it to true by hand. It
       skips the test pages, gives instant brightness and makes `AudioGenerator` show `BEEP: n` on the status line.
-    - A `loggingEnabled = false` flag exists in `Scanlist.ts`.
+    - A `loggingEnabled = false` flag exists in `klncore/src/data/navdata/Scanlist.ts`.
     - There is a commented-out `this.bus.onAll(console.log)` in `KLN90BCore.ts`.
     - There is a lot of `console.log`.
     - The user setting `fastGpsAcquisition` (SET 10 page) **defaults to true** (`GPS_ACQUISITION_FAST`). FAST is a hot start
@@ -1239,7 +1239,10 @@ message when `Vnav` is `Armed` and the time to the start is 90 s or less (5-8, B
 NAV 4 is on screen at that moment nothing is posted; otherwise the message stays until it is read, whatever pages are
 browsed afterwards. A flagged navigation (null time) posts nothing and does not use up the arming (#514).
 
-**`KLNMagvar`** (`data/navdata/KLNMagvar.ts`):
+**`KLNMagvar`** (`klncore/src/data/navdata/KLNMagvar.ts`, with `MagvarCoverage.ts`, in the core since the KLN 89's
+session 4): it takes a function that gives the position and a `MagvarState`, the pilot's variation and the waypoint of
+an OBS mode. `KLN90BCore` builds both over the sensors' GPS position and `memory.navPage` (`userMagvar`, and the
+active waypoint while `navmode` is an OBS mode).
 
 - Uses `MagVar.get(coords)` between 74°N and 60°S (5-44). Outside that band it uses the pilot-entered
   `navPage.userMagvar`, which resets to 0 when re-entering coverage. In OBS mode the active waypoint must lie inside
@@ -1388,7 +1391,8 @@ browsed afterwards. A flagged navigation (null time) posts nothing and does not 
       sim restart removes procedures anyway (6-5).
     - `buildIcao*` string variants are `@deprecated`; use `buildIcaoStruct*` (`IcaoValue`).
       `UniqueIdentGenerator.getUniqueIdent` appends letters or digits to avoid duplicates.
-- `Scanlists` / `FacilityLoaderScanlist` (`data/navdata/Scanlist.ts`, 3-21) implement alphabetical scanning with
+- `Scanlists` / `FacilityLoaderScanlist` (`klncore/src/data/navdata/Scanlist.ts`, in the core since the KLN 89's
+  session 4, 3-21; the KLN 90B builds all five lists and does not use the core's `getNextWithPrefix`) implement alphabetical scanning with
   outer-knob scrolling. Instead of holding all ICAOs, they keep a moving window cache filled by `searchByIdent`, plus an
   index of the first ident per letter. Async jobs are cancelled by a job id. `sync(icao)` re-centres the window.
   The index is built aside and replaces the list's index only while its build is the newest one (`buildGeneration`,
@@ -1422,7 +1426,7 @@ browsed afterwards. A flagged navigation (null time) posts nothing and does not 
   break between whole areas, so an area never splits over two (5-4, trainer 2026-11-28, #526): the first page holds
   the header, the ESA line and two areas, and every later page holds three areas over all six rows, without the header
   and the ESA line. CRSR is consumed on the later pages, which have no field. `getNearestLowHighVor` gives
-  NAV 2 its low or high altitude VOR within 200 NM through a `NearestVorSearch` (`data/navdata/NearestVorSearch.ts`);
+  NAV 2 its low or high altitude VOR within 200 NM through a `NearestVorSearch` (`klncore/src/data/navdata/NearestVorSearch.ts`);
   NAV 2 calls it when it opens and every 10 s while it is shown, never while another page is (#204). OTH 2 looks up
   the Center of the present position through `getAirspacesAt` when it opens and every 10 s while it is shown, one
   lookup at a time (#251, 3-52). TRI 1 recomputes from the present position about once a second while it is shown
@@ -1431,9 +1435,11 @@ browsed afterwards. A flagged navigation (null time) posts nothing and does not 
   waits asks for the last page of that result too (#525).
 - `Database` (`klncore/src/data/navdata/Database.ts`): AIRAC expiry from `FacilityLoader.getDatabaseCycles().current`;
   `isAiracCurrent()`. Its constructor takes a function that gives the time; the KLN 90B passes the GPS time.
-- `FirMap.ts` (FIR code to 3-letter name) and `CountryMap.ts` (`STATEMAP`, `COUNTRYMAP`) are static lookup tables used
-  by APT/WPT pages and the REF/CTR/TRI pages.
-- `data/Text.ts convertTextToKLNCharset`: the display only supports `A-Z 0-9 space -`, and unknown characters are
+- `FirMap.ts` (FIR code to 3-letter name) and the core's `CountryMap.ts` (`klncore/src/data/CountryMap.ts`, `STATEMAP`,
+  `COUNTRYMAP`) are static lookup tables used by APT/WPT pages and the REF/CTR/TRI pages.
+- `DatabaseVor.ts` (`klncore/src/data/navdata/`): `isInDatabase` and `firstInDatabase` leave out the VORs that are no
+  part of the database (localizers, VOT, TACAN; #489).
+- `klncore/src/data/Text.ts convertTextToKLNCharset`: the display only supports `A-Z 0-9 space -`, and unknown characters are
   stripped.
 
 ## Core 7. Persistence
@@ -2032,7 +2038,7 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
     - `Ó Ô Õ Ö Ø Ù Ð ‹` used in `SuperNav5*` selectors
     - Lowercase a-t and w exist as small glyphs and are used for units and status text (`nm`, `ft`, `fr`, `ent`, `msg`,
       `enr-leg`). Always write display text in uppercase except for these deliberate small letters.
-- `data/Text.ts` `convertTextToKLNCharset()` strips everything except `A-Z 0-9 space -`. Use it for database strings
+- `klncore/src/data/Text.ts` `convertTextToKLNCharset()` strips everything except `A-Z 0-9 space -`. Use it for database strings
   such as city names.
 - Inverse video: CSS class `inverted` (green background, black text). `Inverted` (`controls/Inverted.tsx`) is a JSX
   wrapper for static inverse text.

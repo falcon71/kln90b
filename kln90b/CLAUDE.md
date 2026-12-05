@@ -161,7 +161,7 @@ change what they mean; add new ones instead:
   Dated KLN 89 trainer checks are recorded in [docs/kln89-trainer-record.md](../docs/kln89-trainer-record.md) of the repository root; a new check
   adds a block there. Test flights in the sim, how to prepare one, and the aircraft and autopilot behavior they measured
   are recorded in [docs/sim-flight-record.md](docs/sim-flight-record.md) the same way.
-- Display text is uppercase, with only `A-Z 0-9 space -` from the database (`src/data/Text.ts`). Lowercase letters are small
+- Display text is uppercase, with only `A-Z 0-9 space -` from the database (the core's `klncore/src/data/Text.ts`). Lowercase letters are small
   glyphs in the font (`nm`, `ft`, `ent`, `enr-leg`), so use them only where the real unit shows small text.
     - Page `name`s are exactly 5 characters.
     - Fixed-width output uses `padInt`/`padFixed`/`withSign` from `src/data/NumberFormat.ts` plus `padStart`/`padEnd`.
