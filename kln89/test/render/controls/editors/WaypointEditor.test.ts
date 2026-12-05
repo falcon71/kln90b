@@ -67,7 +67,7 @@ describe('the untyped ident field on SET 1', () => {
         unit.panel.inner(1);
         await unit.ticks();
         //ADAME (an intersection) before AIG (an NDB)
-        expect(await fieldLooks(unit)).toEqual({text: 'ADAME', lit: 'IUUUU', dark: 'Iuuuu', ent: true});
+        expect(await fieldLooks(unit)).toEqual({text: 'ADAME', lit: 'IUUUU', dark: 'Buuuu', ent: true});
         unit.panel.inner(1);
         await unit.ticks();
         //BADAN (an intersection) before the VOR BAE: alphanumeric, not the trainer's own order
@@ -158,7 +158,7 @@ describe('the untyped ident field on SET 1', () => {
         }
         expect(lits).toEqual(['UIUUU', 'UUIUU', 'UUUIU', 'UUUUI', 'UUUUI']);
         unit.panel.outer(-5);
-        expect(await fieldLooks(unit)).toEqual({text: 'ADAME', lit: 'IUUUU', dark: 'Iuuuu', ent: true});
+        expect(await fieldLooks(unit)).toEqual({text: 'ADAME', lit: 'IUUUU', dark: 'Buuuu', ent: true});
     });
 
     it('steps a later cell and fills the cells after it; a blank cell searches nothing', async () => {
@@ -216,7 +216,7 @@ describe('the untyped ident field on SET 1', () => {
         await unit.ticks();
         unit.panel.ent();
         await unit.ticks();
-        expect(await fieldLooks(unit)).toEqual({text: 'J    ', lit: 'IUUUU', dark: 'Iuuuu', ent: true});
+        expect(await fieldLooks(unit)).toEqual({text: 'J    ', lit: 'IUUUU', dark: 'Buuuu', ent: true});
         expect([unit.screen.text()[2].substring(2, 6), unit.screen.text()[3].substring(0, 6)]).toEqual([' Leg', '*CRSR*']);
         expect(unit.screen.mask().map(row => row.substring(0, 6))).not.toContain('IIIIII');
         expect(mainPage(unit).getPage()).toBeInstanceOf(Set1Page);
