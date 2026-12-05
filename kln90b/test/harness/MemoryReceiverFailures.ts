@@ -4,6 +4,7 @@ import {ReceiverFailureChangedEvents, ReceiverFailureKey, ReceiverFailureSource}
 /**
  * A failure source for tests: the stored text per key, as the KLN 90B's failure settings hold it. A key is active while
  * its text is not "". It imports nothing of a unit but the source's types, so that a second unit can use it.
+ * `isEffective` equals `isActive` because every receiver failure is always eligible in the KLN 90B's catalog.
  */
 export class MemoryReceiverFailures implements ReceiverFailureSource {
     private readonly texts = new Map<ReceiverFailureKey, string>();
@@ -38,6 +39,7 @@ export class MemoryReceiverFailures implements ReceiverFailureSource {
         this.texts.set(key, text);
     }
 
+    /** For tests that assert activity; not part of ReceiverFailureSource */
     public isActive(key: ReceiverFailureKey): boolean {
         return this.text(key) !== "";
     }

@@ -45,7 +45,6 @@ import {
     SIGMA_UERE_M,
 } from "./GpsSolution";
 import {GpsMeasurement, MeasurementInputs} from "./GpsMeasurement";
-
 import {GpsFailures, ReceiverView} from "./failures/GpsFailures";
 import {ReceiverFailureSource} from "./failures/ReceiverFailureSource";
 import {FailingMeasurement} from "./failures/FailingMeasurement";
@@ -1044,6 +1043,24 @@ export class GPS {
         this.updateSolution(SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds)); //The receiver has no satellites in use now
 
         //we still keep all old values
+    }
+
+    /** The pilot set the date or the time: the clock takes it and a search without a fix starts again from it */
+    public setClock(utc: TimeStamp): void {
+        this.timeZulu = utc;
+        this.reinitializeSearch();
+    }
+
+    /**
+     * The pilot gave the position (3-17..3-19, SET 1): the unit's position, the receiver's last known position and the
+     * search from them
+     */
+    public initializePosition(lat: number, lon: number): void {
+        this.coords.set(lat, lon);
+        if (!this.failures.receiverErrors.hostBlocked) {
+            this.gpsSatComputer.syncLastKnownPosition(this.coords); //#471: with 0400 the position reaches only the unit (IM C-4)
+        }
+        this.reinitializeSearch(); //3-17..3-19: the position corrected during a search speeds it up (#357)
     }
 
     /**

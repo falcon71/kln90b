@@ -153,15 +153,11 @@ export class Set1Page extends SixLineHalfPage {
 
     private confirmPosition(): void {
         const gps = this.props.sensors.in.gps;
-        gps.coords.set(this.lat, this.lon);
+        gps.initializePosition(this.lat, this.lon);
         //#521: GS and heading stay on the page and never reach the GPS. The heading is kept as the magnetic number shown
         //and entered (3-19, #309)
         this.props.memory.set1Page.groundspeed = this.groundspeed;
         this.props.memory.set1Page.headingMag = this.track;
-        if (!gps.failures.receiverErrors.hostBlocked) {
-            gps.gpsSatComputer.syncLastKnownPosition(gps.coords); //#471: with 0400 the position reaches only the unit (IM C-4)
-        }
-        gps.reinitializeSearch(); //3-17..3-19: the position corrected during a search speeds it up (#357)
         this.changed = false;
         this.cursorController.setCursorActive(false);
     }

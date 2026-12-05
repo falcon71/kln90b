@@ -128,8 +128,7 @@ export class Set2Page extends SixLineHalfPage {
         const oldDate = this.props.sensors.in.gps.timeZulu.atTimezone(TIMEZONES[timezone]);
         const newDate = oldDate.withDate(date.getYear(), date.getMonth(), date.getDate());
 
-        this.props.sensors.in.gps.timeZulu = newDate.atTimezone(UTC);
-        this.props.sensors.in.gps.reinitializeSearch(); //3-17, 3-53: the date corrected during a search speeds it up (#357)
+        this.props.sensors.in.gps.setClock(newDate.atTimezone(UTC)); //3-17, 3-53: the date corrected during a search speeds it up (#357)
         const dbValidAfter = this.props.database.isAiracCurrent();
         if (dbValdiBefore !== dbValidAfter) {
             this.props.messageHandler.addMessage(new OneTimeMessage(["RECYCLE POWER TO USE", "CORRECT DATA BASE DATA"]))
@@ -146,8 +145,7 @@ export class Set2Page extends SixLineHalfPage {
         const oldDate = this.props.sensors.in.gps.timeZulu.atTimezone(TIMEZONES[timezone]);
         const newDate = oldDate.withEnteredTime(date.getHours(), date.getMinutes()); //the seconds start at 00 (checked in the KLN 89 trainer, 2026-10-18; #397)
 
-        this.props.sensors.in.gps.timeZulu = newDate.atTimezone(UTC);
-        this.props.sensors.in.gps.reinitializeSearch(); //3-17, 3-53: the time corrected during a search speeds it up (#357)
+        this.props.sensors.in.gps.setClock(newDate.atTimezone(UTC)); //3-17, 3-53: the time corrected during a search speeds it up (#357)
         const dbValidAfter = this.props.database.isAiracCurrent();
         if (dbValdiBefore !== dbValidAfter) {
             this.props.messageHandler.addMessage(new OneTimeMessage(["RECYCLE POWER TO USE", "CORRECT DATA BASE DATA"]))
