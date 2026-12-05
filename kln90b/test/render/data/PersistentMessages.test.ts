@@ -9,7 +9,7 @@ import {Screen} from '../../harness/render/screen';
 import {NavMode} from '../../../src/data/VolatileMemory';
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {holdInhibits, inhibitAllBut, liftInhibits} from '../../harness/gps';
-import {GpsGeometry} from '../../../src/GpsSolution';
+import {GpsGeometry} from '@klncore/gps/GpsSolution';
 
 /** REAL GPS acquisition: an engine-running boot with no stored position posts POSITION DIFFERS, which a FAST one no longer does (#468) */
 const REAL = {fastGpsAcquisition: false};

@@ -11,6 +11,7 @@ import {showScratchpad} from "../controls/StatusColumn";
 import {LCL_INDEX} from "../data/Timezones";
 import {TimeStamp} from "@klncore/data/Time";
 import {TickController} from "@klncore/TickController";
+import {lockWhileFix} from "./ClockLock";
 
 /** The cells of LCL's name line before its offset: `Local=UTC` (the trainer) */
 const LCL_PREFIX = 'Local=UTC';
@@ -63,7 +64,11 @@ type Set2Children = {
  *   `Invald` / ` Ent  ` (the trainer).
  * - The zone is a select (spec, section 8); the name line follows it at once. The offset of LCL is kept while another
  *   zone is selected (the trainer).
- * - The page is not locked: the receiver that locks it comes with session 3.
+ * - While the receiver has a fix, the date and the time are read-only and the cursor skips them; the zone and the offset
+ *   of LCL stay fields (3-60; spec of session 3, section 8). The guide locks them from the first satellite received;
+ *   this receiver sets the clock at the fix, so an earlier lock would refuse an entry that still helps the search. No
+ *   source shows a locked page: it looks as it does unlocked, as the KLN 90B's SET 2 does. The lock is read in each
+ *   display tick and does not take a field from under the cursor (ClockLock.ts).
  * - An assumption: the Pilot's Guide says on 3-61 that hours and minutes appear in inverse video when the cursor is on
  *   the time. The trainer shows them underlined, with only the active part of an open entry in reverse video (the
  *   Editor's look). The guide's sentence is taken for loose wording.
@@ -140,6 +145,7 @@ export class Set2Page extends FourLinePage {
     }
 
     tick(blink: boolean): void {
+        lockWhileFix(this.props, this.children.get('date'), this.children.get('time'));
         super.tick(blink);
         //Decided before the children tick, which read the time shown after this
         const c = this.children;

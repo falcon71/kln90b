@@ -13,8 +13,18 @@ sources into its bundle. It grows on demand, when the KLN 89 needs something the
   (`testing/sim/`), without which the SDK does not even load in Node, with `staticCaches.ts`, which clears the SDK's
   static caches and a singleton by name between two booted units; and the navdata fakes (`testing/navdata/`):
   `MemoryFacilityClient`, the facility client over a list of facilities, the builders `airport()`, `vor()`, `ndb()`
-  and `intersection()`, and the distance helpers they need. It never ships: the rollup alias does not resolve it.
-- `tools/` is build tooling both units use: the rollup alias plugin and the generator of a package's `layout.json`.
+  and `intersection()`, and the distance helpers they need. `testing/sim/FakeXhr.ts` serves a unit's `coui://` files
+  from the resources folder the unit passes in, and the ephemeris. `testing/gps/` has the receiver's test support: the
+  stub prediction satellites, the antenna gain of a transmitter, the allocation counter, `forceNoiseRise` (a noise rise on
+  every satellite's signal), `MemoryReceiverFailures`, the test double of the failure source, and `bootReceiver`
+  (`receiverBoot.ts`), which boots the receiver without a unit: the bus, the settings, the sim's time and position and
+  the fake XHR, with a power-on, a tick and a move for a test to drive it.
+  `testing/fixtures/ephemeris-2022/` is the frozen ephemeris the tests fly on.
+  It never ships: the rollup alias does not resolve it.
+- `tools/` is build tooling both units use: the rollup alias plugin, the generator of a package's `layout.json` and
+  the generator and checker of the ephemeris file (`ephemeris.mts`), which reads the sources in `ephemeris/`. Both
+  units ship that data; their builds write it into their packages. `ephemeris/` holds the sources, and its README says
+  how to update them.
 - `test/` holds the core's own tests, one Vitest project in Node.
 
 What is in `src/` now:
@@ -43,6 +53,17 @@ What is in `src/` now:
   air data) and `IndicatorInputs` (the selected course, the heading, whether the GPS is displayed) tick on the
   calculation tick of the unit. They read through the ports of `InputPort.ts` and the settings of `InputSettings.ts`
   (below).
+- `gps/`: the GPS receiver. `Gps.ts` is the receiver module with its events and its search (`GpsSearch.ts`); the
+  signal model (`GpsSignal.ts`, `GpsTransmitter.ts`, `AntennaAttitude.ts`), the solution and its RAIM
+  (`GpsSolution.ts`), the simulated measurement with its error model and position filter (`GpsMeasurement.ts`,
+  `GpsErrorModel.ts`, `GpsPositionFilter.ts`) and the rows and the state of the status page (`ReceiverStatus.ts`:
+  `receiverRows` and `receiverState`, which each unit maps to its own texts). Two additions are for the KLN 89 and cost
+  the KLN 90B nothing: the pilot's deselection of a satellite (`GPS.deselect`, `reselect` and `isDeselected`, which the
+  KLN 90B never calls) and a GPS altitude (the option `gpsAltitude`, which makes the geometry write the vertical
+  coefficients and the measurement give an altitude; the KLN 90B passes no option). `gps/failures/`
+  holds what the receiver asks of the failure system and the failures it acts on: the failure source
+  (`ReceiverFailureSource.ts`), the receiver errors, the ground transmitters, the fake receiver, the range errors and
+  the measurement that fails. The units keep their failure systems; the receiver asks them through the source.
 
 ## Rules
 
@@ -76,12 +97,15 @@ What is in `src/` now:
   object in its constructor. The unit's `VolatileMemory` holds these objects beside the state of its pages and
   resets all of them at a power-on, so no engine class imports a unit's memory. No class here has such state yet;
   the session that moves the first engine file that keeps it applies the pattern. The KLN 90B's `VolatileMemory`
-  stays as it is until then.
+  stays as it is until then. **Exempt: the GPS receiver (`src/gps/`).** It keeps and resets the state of the receiver
+  module itself, on the power event (maintainer's decision, 2026-12-05).
 - **Input ports.** A class here that reads the aircraft reads through an `InputPort` (`inputs/InputPort.ts`), never
   `SimVar` directly, and asks the ports by an interface that names them, `AircraftInputPorts`. Each unit's
   `Interconnect`, the wiring of its own connector, implements that interface and decides which physical input carries
   what. The plane settings such a class reads are declared as a type here too, `InputSettings`, which each unit's
-  plane settings satisfy structurally.
+  plane settings satisfy structurally. **Exempt: the GPS receiver (`src/gps/`).** It reads the sim's time, position,
+  velocity, altitude and attitude directly, as the truth its simulated measurement starts from, and not as an input of
+  the unit's connector (maintainer's decision, 2026-12-05).
 - **Unit limits are parameters.** A class here takes a unit's limit from the unit, never a constant of the KLN 90B:
   `KLNFacilityRepository.getRepository(bus, maxUserWaypoints)` takes the limit of the user waypoints. The repository
   is a singleton, so the first call's limit holds, and a later call with another limit throws.
@@ -93,3 +117,7 @@ What is in `src/` now:
   first release. No move removes a hook.
 - The tools in `tools/` are loaded by the rollup configs through Node's type stripping: erasable TypeScript syntax
   only, and no imports from `src/`.
+  `tsconfig.base.json` sets `module: es2020`, so that the tools and the test support may use `import.meta`; the type
+  check therefore no longer flags it in shipped code, which Coherent GT (es2017) cannot run. A test
+  (`test/unit/tools/shippedSource.test.ts`) fails on `import.meta` and on a dynamic `import()` outside comments in any
+  source file of `klncore/src`, `kln90b/src` and `kln89/src`.

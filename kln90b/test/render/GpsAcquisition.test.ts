@@ -7,9 +7,9 @@ import {storedSetting} from '../harness/storage';
 import {messages} from '../harness/readers';
 import {inhibitAllBut, liftInhibits, secondsToFix} from '../harness/gps';
 import {TimeStamp} from '@klncore/data/Time';
-import {GPS_ERA_DURATION, SearchMode} from '../../src/GpsSearch';
+import {GPS_ERA_DURATION, SearchMode} from '@klncore/gps/GpsSearch';
 
-// #62: at every power-on the start model (src/GpsSearch.ts) picks the search from the stored position, the almanac,
+// #62: at every power-on the start model (klncore/src/gps/GpsSearch.ts) picks the search from the stored position, the almanac,
 // the ephemeris and the unit's own clock: hot, warm ACQ, ACQ that gives up and searches the sky, or an almanac search.
 // The KLN almanac check (KLNGPSSatComputer.isAlmanacValid) reports its decision. The receiver's clock (internalTime) is
 // set in powerChanged after the off time is added to timeZulu (#211), as the model reads it on the first tick.

@@ -14,13 +14,13 @@ import {AltPage} from "../pages/left/AltPage";
 import {Message} from "./MessageHandler";
 import {isBaroTransmitted, KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {SustainedCondition} from "./SustainedCondition";
-import {Raim, raimStatus} from "../GpsSolution";
+import {Raim, raimStatus} from "@klncore/gps/GpsSolution";
 import {halForMode} from "../services/ModeController";
-import {GPS} from "../Gps";
+import {GPS} from "@klncore/gps/Gps";
 import {FailureDetector} from "../failures/FailureDetector";
 import {FAILURE_CATALOG, FailedInputPort, FailureKey} from "../failures/FailureCatalog";
 import {DataInterface} from "../settings/KLN90BPlaneSettings";
-import {formatReceiverCode, ReceiverErrors} from "../failures/ReceiverErrors";
+import {formatReceiverCode, ReceiverErrors} from "@klncore/gps/failures/ReceiverErrors";
 
 /**
  * How long the course must be off before a course message that waits shows: the KA 90 Installation Manual pp. 3-43 and

@@ -9,10 +9,13 @@ The unit starts as the real one does: a power-on by the knob runs the dark scree
 logo, the Power-On page, and then the Self Test, Initialization, VFR and Data Base pages, each closed with ENT, before
 the frame of its screen shows; a flight that starts with the engine running shows the frame at once. The frame has
 the status column with fixed values, the page bar and the page id. The knobs walk the page types and their pages.
-SET 2 (date, time, zone) and SET 8 (units) are built, every other page is a placeholder that names the roadmap
-session that builds it. The date, the time, the zone, the last position and the units are kept over a power cycle.
-The unit reads the aircraft's barometer setting, altitude, selected course and heading as values, and the navdata
-through the core; it has no receiver yet.
+OTH 1 (receiver state, GPS altitude, position error), OTH 2 (the satellites, with the pilot's deselection), SET 1
+(the position by coordinates), SET 2 (date, time, zone), SET 8 (units) and SET 12 (the page of fictitious settings,
+with fast GPS acquisition) are built, every other page is a placeholder that names the roadmap session that builds it.
+The unit runs the GPS receiver of the core: after an acquisition time it has a fix, its clock follows the satellites,
+and SET 2 and the Initialization page lock the date and the time while it has one. The date, the time offset, the
+zone, the last position and the units are kept over a power cycle. The unit reads the aircraft's barometer setting,
+altitude, selected course and heading as values, and the navdata through the core.
 
 For the wiring that takes several files to see, read **[docs/architecture.md](docs/architecture.md)**.
 
@@ -71,39 +74,52 @@ document of `docs/`, not only in the roadmap.
   block to [docs/kln89-trainer-record.md](../docs/kln89-trainer-record.md).
 - **Tests** run with Vitest in the stages `unit` (Node, `test/unit/`) and `render` (happy-dom, `test/render/`, reads
   the 23 by 4 screen); the flight stage comes with session 8. The harness in `test/harness/` boots the unit headless
-  (`boot.ts`, over the core's navdata fakes, `MemoryFacilityClient` with the facilities a test gives), reads the
-  screen by position as text and as a mask of the cell looks (`render/screen.ts`), operates the front panel
-  (`FrontPanel.ts`) and has test pages outside the page tree (`pages.ts`). `poweredUnit()` boots a unit with the
-  engine running, so that it shows the frame at NAV 1 without the start-up; `startedUnit()` powers one on by the knob
-  and runs the start-up to the Self Test page; `powerCycleToFrame(unit)` turns a unit off and on and closes the
-  start-up pages with ENT. docs/architecture.md, part 3, has the details. Test support both units need moves from
-  `kln90b/test/harness/` to `klncore/testing/` piece by piece; the sim fakes and the navdata fakes are there already.
-  A behavior gets its test at the cheapest stage that can see it.
+  (`boot.ts`, over the core's navdata fakes, `MemoryFacilityClient` with the facilities a test gives, and the core's
+  fake XHR that serves the receiver's files), reads the screen by position as text and as a mask of the cell looks
+  (`render/screen.ts`), operates the front panel (`FrontPanel.ts`) and has test pages outside the page tree
+  (`pages.ts`). `poweredUnit()` boots a unit with the engine running, so that it shows the frame at NAV 1 without the
+  start-up, **with the receiver's fix** (position `HOME`, an almanac stored); `poweredUnitWithoutFix()` is the same
+  without a fix, and `loseFix(props)` takes the fix away; `startedUnit()` powers one on by the knob, with a position
+  and an almanac stored, and runs the start-up to the Self Test page, where the receiver searches;
+  `powerCycleToFrame(unit)` turns a unit off and on and closes the start-up pages with ENT. A test of a page that sets
+  the clock or the position uses the unit without a fix: a fix replaces both at the next tick.
+  docs/architecture.md, part 3, has the details. Test support both units need moves from `kln90b/test/harness/` to
+  `klncore/testing/` piece by piece; the sim fakes, the navdata fakes and the receiver's boot are there already. A
+  behavior gets its test at the cheapest stage that can see it.
 
 ## Architecture in brief
 
 - **Boot:** `KLN89B.tsx` (a thin `BaseInstrument`) creates `KLN89BCore`, whose `init()` parses the aircraft
-  configuration, builds the page manager, the volatile memory, the inputs, the clock, the navdata access, the core's
-  `PowerSupply` and `TickController`, and publishes `propsReady` with **`PageProps`** (`src/pages/Page.tsx`), the one
-  services bag every page and control receives. Beside the bus, the settings, the page manager, the hardware and the
-  memory, the bag holds `unitFormat`, `clock`, `timezones`, `airdata`, `indicator`, `database`, `facilityLoader` and
-  `referenceAirport`. `KLN89BPlatform` supplies what comes from outside the sim's globals: the facility client, which
-  tests replace with the memory client. The boot does not wait for the facility database to initialize; a timer of
-  its own logs a facility call that has not answered after 60 s.
+  configuration, builds the page manager, the volatile memory, the inputs, the receiver, the clock, the navdata access,
+  the core's `PowerSupply` and `TickController`, and publishes `propsReady` with **`PageProps`**
+  (`src/pages/Page.tsx`), the one services bag every page and control receives. Beside the bus, the settings, the page
+  manager, the hardware and the memory, the bag holds `gps` (the core's receiver), `unitFormat`, `clock`, `timezones`,
+  `airdata`, `indicator`, `database`, `facilityLoader` and `referenceAirport`. `KLN89BPlatform` supplies what comes
+  from outside the sim's globals: the facility client, which tests replace with the memory client, and the receiver's
+  measurement strategy, antenna attitude and signal random. The boot does not wait for the facility database to
+  initialize; a timer of its own logs a facility call that has not answered after 60 s.
 - **Power and start-up:** the power supply calls back before its power event: at a power-on the memory is reset first
   and then the page manager starts the `PowerOnPage`, which runs the dark screen, the animation, the logo and the
   Power-On page by its own timer (`pages/StartupTiming.ts` has the times) and then starts `MainPage` with the Self
   Test page as its first overlay. The start-up pages (`pages/startup/`) are full-screen pages on the overlay stack;
   each replaces itself with the next on ENT, and the Data Base page pops itself, so the frame shows. When
   `ENG COMBUSTION:1` is true at the init, the unit is powered on at once and `MainPage` starts without any start-up
-  page. At a power-off the page manager shows the `NullPage`. The unit follows only its knob until session 9 reads the
-  aircraft's power.
+  page; the receiver is then forced to a fix (`acquireAndUseSatellites()`, called after `forceReadyToUse()` has
+  returned, because that power-on's power event resets the receiver). At a power-off the page manager shows the
+  `NullPage`. The unit follows only its knob until session 9 reads the aircraft's power.
 - **Ticks:** the core's `TickController` runs the display at 250 ms; every fourth tick is the dark phase of every
-  flash. The calculation tick of 1 s runs `InputsTick`: the core's `IndicatorInputs` and `Airdata`, which read
-  through the unit's `Interconnect` (`src/Interconnect.ts`, the ports of the KLN 89's connector, none of which fails).
-  The loops run only while the unit is powered.
-- **Clock:** pages read and set the time through the interface `Clock` (`data/Clock.ts`). Until session 3 it is
-  `BatteryClock`, the sim's time plus the offset the pilot's entries set; session 3 puts the receiver behind it.
+  flash. The calculation tick of 1 s runs `InputsTick`, in the KLN 90B's order: the core's `IndicatorInputs` (the
+  indicator, then the heading), the receiver, then `Airdata`. The inputs read through the unit's `Interconnect`
+  (`src/Interconnect.ts`, the ports of the KLN 89's connector, none of which fails). The loops run only while the
+  unit is powered, and so also while the start-up pages show: the receiver searches from the power-on.
+- **Receiver:** the core's `GPS` (`klncore/src/gps/`), built by `KLN89BCore` with the platform's measurement strategy,
+  antenna attitude and signal random, the option `gpsAltitude`, no take-home mode and `NO_RECEIVER_FAILURES` until the
+  failure system comes. The receiver resets itself on the power event, from a subscriber built after it. The
+  assets it loads (`gps_ephemeris.json`, `gps_sbas.json`) come from the instrument's `Assets` folder.
+- **Clock:** pages read and set the time through the interface `Clock` (`data/Clock.ts`), which is `ReceiverClock`:
+  `now()` is the receiver's time, a copy, and `set()` calls `GPS.setClock`. Without a fix it steps once per
+  calculation tick from the offset in the setting `clockOffset`, which the receiver keeps; with a fix it is the
+  satellites' time. `pages/ClockLock.ts` makes the date and the time read-only while the unit has a fix.
   `Timezones` has the unit's own zone list with LCL, and `UnitFormat` formats a value in the units of SET 8.
 - **Input:** H event → `KLN89B.onInteractionEvent` → `KLN89BCore` (the scan rewrite while the inner knob is pulled,
   the log of every event, the bus) → `PageManager` → `MainPage`. Exceptions go to the error page; ENT runs async and
@@ -117,13 +133,16 @@ document of `docs/`, not only in the roadmap.
       class of its own; until a session builds a page, its slot is a placeholder class from `placeholderPage`.
     - `FourLinePage` (the page area, 16 by 4) and `FullScreenPage` (23 by 4) are the page base classes.
       `CursorController` finds the fields; the fields so far are `CyclicField`, `Button`, the editors of
-      `controls/editors/` (date, time, latitude, longitude and the local time offset, on `Editor`) and the selects
-      `ZoneSelect` and `UnitSelect`. `TextDisplay` is readonly text, not a field.
+      `controls/editors/` (date, time, latitude, longitude and the local time offset, on `Editor`), the selects
+      `ZoneSelect` and `KnobSelect`, and the satellite number of OTH 2, a field of that page. `TextDisplay` is
+      readonly text, not a field. A page may change its number of sub-pages while it shows (OTH 2 does) by setting
+      `numPages` in its display tick.
     - `StatusColumn.tsx` holds the status column: the prompts, the mode, the page id or `*CRSR*`, a page's own row 4,
       and the scratchpad.
 - **Settings:** the user settings are saved per aircraft model under `KLN89B.<ATC MODEL>.profile_1`: so far the
-  power cycles, the barometer setting, the clock's offset, the zone and the offset of LCL, the last position, and the
-  three units of SET 8 (`settings/KLN89BUserSettings.ts`). The aircraft configuration is read from the `panel.xml`
+  power cycles, the barometer setting, the receiver's clock offset, the zone and the offset of LCL, the last position,
+  the receiver's almanac and ephemeris records, fast GPS acquisition, and the three units of SET 8
+  (`settings/KLN89BUserSettings.ts`). The aircraft configuration is read from the `panel.xml`
   instrument named `KLN89B` through the core's `PanelXmlReader`. Its keys so far are `Approval` (`VFR`, `EnRoute`,
   `Approach`; default `Approach`), `Input.AltimeterInterfaced` (default true) and `Input.ObsSource` (0, 1, 2; default
   1); the air data and heading inputs are constants (none) until session 16 gives them keys.
@@ -150,7 +169,8 @@ These hold beyond the roadmap.
   the SDK's `UserSettingManager<KLN89BUserSettingsTypes>`, because a direct assignment of the class fails on
   `tryGetSetting`.
 - **Failure hooks:** a core class takes what can fail from the unit; the KLN 89 passes a source in which nothing
-  fails (`batteryFailed: () => false`) until its failure system comes after the first release.
+  fails (`batteryFailed: () => false`, `NO_RECEIVER_FAILURES` for the receiver) until its failure system comes after
+  the first release.
 - **The screen:** every piece of text stands in an element with `data-row` and `data-column` of its first cell.
   Nothing covers: two visible elements never share a cell, and whoever shows something else in a cell hides what is
   there. Hiding is by `d-none` only. An element carries at most one font class (`inverted`, `underlined`,
@@ -223,10 +243,12 @@ for the KLN 90B, the unit borrows what such an aircraft refers to:
   Many aircraft do not load the unit's template file but bring a bridge page of their own (the KLN 90B wiki, "Hot
   Swapping and Package Detection"). It holds the template itself, loads only `KLN90B.js` and expects that script to
   register `kln-90b`.
-- **For that bridge page:** `Assets/gps_ephemeris.json`, an empty object, because the bridge page takes this file as
-  the sign that the package is installed and shows "package not found" without it; and the unit's stylesheet is built
-  as `KLN90B.css`, the name the bridge page links (`tools/packageFiles.mts` has the borrowed folder and file names of
-  the build).
+- **For that bridge page:** `Assets/gps_ephemeris.json`, because the bridge page takes this file as the sign that the
+  package is installed and shows "package not found" without it. It is the receiver's real ephemeris now, generated by
+  the build from `klncore/ephemeris/` (no file of the resources); it keeps its name and its place in the instrument's
+  `Assets` folder for the bridge page. The unit also ships the emptied `gps_sbas.json` of the KLN 90B, so that the
+  receiver adds no WAAS satellite. The unit's stylesheet is built as `KLN90B.css`, the name the bridge page links
+  (`tools/packageFiles.mts` has the borrowed folder and file names of the build).
 - **The panel.** The aircraft's panel has the size of the KLN 90B's screen, 860 by 388 pixels. The KLN 89B's display
   has another shape, so it sits in the middle of the panel at 5 by 6 pixels per dot and is not stretched: a
   stretched dot is an oval. The panel size and the dot size are variables of `KLN89B.scss`.
@@ -237,7 +259,8 @@ the unit.
 
 Once there is a KLN 89 aircraft, the event strings in `HEvents.ts`, the LVar names in `LVars.ts`, the names in
 `BorrowedIdentity.ts` and `tools/packageFiles.mts`, the folder and file names in `resources/`, and the panel size and
-the dot size change, the ephemeris file goes, and nothing else should have to. So:
+the dot size change, and nothing else should have to. The ephemeris file does not go: it is the receiver's data, and
+the build writes it below `INSTRUMENT_DIR`, so it moves with the folder. So:
 
 - **Code uses the constants of `HEvents.ts`, never an event string.**
 - **Code uses the constants of `BorrowedIdentity.ts` and `LVars.ts`, never the names.**

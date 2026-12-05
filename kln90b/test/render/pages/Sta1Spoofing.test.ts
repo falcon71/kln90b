@@ -5,11 +5,11 @@ import {Screen} from '../../harness/render/screen';
 import {flyStraight, spooferAt} from '../../harness/gps';
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {LatLon, pointFrom} from '../../harness/flight/geo';
-import {spooferPowerDb} from '../../../src/GpsTransmitter';
-import {MASK_ZENITH_RAD} from '../../../src/GpsSignal';
-import {SpooferSite} from '../../../src/failures/Transmitters';
-import {SearchMode} from '../../../src/GpsSearch';
-import {powerForLevelDb} from '../../harness/transmitterGain';
+import {spooferPowerDb} from '@klncore/gps/GpsTransmitter';
+import {MASK_ZENITH_RAD} from '@klncore/gps/GpsSignal';
+import {SpooferSite} from '@klncore/gps/failures/Transmitters';
+import {SearchMode} from '@klncore/gps/GpsSearch';
+import {powerForLevelDb} from '@klncore/testing/gps/transmitterGain';
 
 /**
  * #465: what STA 1 shows of a spoofer's fake satellites (design docs/superpowers/specs/2026-11-07-gps-jamming-spoofing-

@@ -1,14 +1,14 @@
+import {ReceiverFailureKey} from "@klncore/gps/failures/ReceiverFailureSource";
 import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from "../settings/KLN90BPlaneSettings";
 
 /**
  * The failures the pilot or the random trigger can cause (#458). Each one takes away what the real part carries: its
  * outputs and its inputs, the Interconnect ports named below.
  */
-export type FailureKey = 'arinc429Out' | 'rs232Out' | 'rmiOutput' | 'obsResolver' | 'rs232In' | 'rs232Data' | 'airdata429' | 'altitude' | 'eeprom'
+export type FailureKey = ReceiverFailureKey | 'arinc429Out' | 'rs232Out' | 'rmiOutput' | 'obsResolver' | 'rs232In' | 'rs232Data' | 'airdata429' | 'altitude' | 'eeprom'
     | 'msgBulb' | 'wptBulb' | 'armBulb' | 'actvBulb' | 'msgWiring' | 'wptWiring' | 'armWiring' | 'actvWiring'
     | 'msgDriver' | 'wptDriver' | 'armDriver' | 'actvDriver' | 'superflag'
-    | 'gpsAntenna' | 'gpsReceiver' | 'gpsJamming' | 'gpsSpoofing' | 'faultySatellite' | 'battery'
-    | 'rcvrMemory' | 'rcvrHardware' | 'rcvrInit' | 'rcvrEeprom' | 'antennaGain';
+    | 'battery';
 
 /** Interconnect property names of the output ports */
 export type FailedOutputPort = 'arinc429Tx' | 'rs232Out' | 'obiBus' | 'superflag';

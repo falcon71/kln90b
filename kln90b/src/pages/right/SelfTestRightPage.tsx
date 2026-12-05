@@ -126,8 +126,7 @@ export class SelfTestRightPage extends SixLineHalfPage {
         const oldDate = this.props.sensors.in.gps.timeZulu.atTimezone(TIMEZONES[timezone]);
         const newDate = oldDate.withDate(date.getYear(), date.getMonth(), date.getDate());
 
-        this.props.sensors.in.gps.timeZulu = newDate.atTimezone(UTC);
-        this.props.sensors.in.gps.reinitializeSearch(); //3-5, 3-17: the date entered during a search speeds it up (#357)
+        this.props.sensors.in.gps.setClock(newDate.atTimezone(UTC)); //3-5, 3-17: the date entered during a search speeds it up (#357)
     }
 
     private saveTime(date: TimeStamp): void {
@@ -138,8 +137,7 @@ export class SelfTestRightPage extends SixLineHalfPage {
         const oldDate = this.props.sensors.in.gps.timeZulu.atTimezone(TIMEZONES[timezone]);
         const newDate = oldDate.withEnteredTime(date.getHours(), date.getMinutes()); //3-6: the pilot enters hours and minutes; the seconds start at 00 (checked in the KLN 89 trainer, 2026-10-09, T11; #331)
 
-        this.props.sensors.in.gps.timeZulu = newDate.atTimezone(UTC);
-        this.props.sensors.in.gps.reinitializeSearch(); //3-5, 3-17: the time entered during a search speeds it up (#357)
+        this.props.sensors.in.gps.setClock(newDate.atTimezone(UTC)); //3-5, 3-17: the time entered during a search speeds it up (#357)
     }
 
     private approve(): void {

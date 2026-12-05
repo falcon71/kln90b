@@ -3,18 +3,27 @@ import resolve from '@rollup/plugin-node-resolve';
 import scss from "rollup-plugin-scss";
 import versionInjector from "rollup-plugin-version-injector";
 import fs from "fs";
+import {
+	checkEphemerisSources,
+	EPHEMERIS_SOURCE_DIR,
+	generateEphemerisJson,
+	warnUnusualEphemeris,
+	writePackagedEphemeris
+} from "../klncore/tools/ephemeris.mts";
 import {KLNCORE_FILTER_ROOT, klncoreAlias} from "../klncore/tools/rollupKlncore.mjs";
 import {writePackageLayout} from "../klncore/tools/packageLayout.mts";
 import {writeFonts} from "./tools/font/font.mts";
-import {ASSETS_DIR, BUNDLE_FILE, INSTRUMENT_DIR, STYLESHEET_FILE} from "./tools/packageFiles.mts";
+import {ASSETS_DIR, BUNDLE_FILE, EPHEMERIS_ASSETS_DIR, INSTRUMENT_DIR, STYLESHEET_FILE} from "./tools/packageFiles.mts";
 
 // communityDir is the sim's Community folder. Without it the package goes to build/ in the repository root.
 const buildTargetDir = `${process.env.communityDir ?? '../build'}/falcon71-kln89`;
 
 /**
  * Copies all resources to the build directory and inserts the version number from the package.json into the manifest.
- * It also writes the font files from the glyph tables in font/. Once rollup has written the bundle, it writes the
- * layout.json from the files of the package.
+ * It also writes the font files from the glyph tables in font/, and generates the receiver's ephemeris file from the
+ * sources in klncore/ephemeris/ and warns about unusual data in it, as the KLN 90B's build does. The ephemeris file is
+ * also the one the bridge page of an aircraft probes for (kln89/CLAUDE.md). Once rollup has written the bundle, it writes
+ * the layout.json from the files of the package.
  * @param userConfig
  * @returns {{generateBundle(): void, writeBundle(): void}}
  */
@@ -28,6 +37,8 @@ function copyResourcesAndUpdateManifest(userConfig) {
 			fs.writeFileSync(`${userConfig.outputPath}/manifest.json`, content);
 
 			writeFonts(`${userConfig.outputPath}/${INSTRUMENT_DIR}/${ASSETS_DIR}`);
+			writePackagedEphemeris(userConfig.outputPath, EPHEMERIS_ASSETS_DIR, generateEphemerisJson(EPHEMERIS_SOURCE_DIR));
+			warnUnusualEphemeris(checkEphemerisSources(EPHEMERIS_SOURCE_DIR));
 		},
 		writeBundle() {
 			writePackageLayout(userConfig.outputPath);

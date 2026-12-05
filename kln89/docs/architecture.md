@@ -3,7 +3,7 @@
 Companion to the KLN 89B's [CLAUDE.md](../CLAUDE.md). It covers the wiring that takes several files to see. All paths
 are relative to the project folder `kln89/`, and the code lives under `src/`. What the unit shares with the KLN 90B is
 in the project `klncore/`, imported as `@klncore/…` (see the root [CLAUDE.md](../../CLAUDE.md) and
-[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 2
+[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 3
 (2026-12-05); check the code when this document and the code disagree, and update this document.
 
 The KLN 89B's code follows the structure of the KLN 90B's
@@ -13,7 +13,7 @@ what exists of it so far. Comments such as `3-12` in the code are page numbers i
 (006-08786-0000).
 
 - Part 1, **Core**: boot, ticks, input, settings and storage, aircraft configuration, volatile memory, failure hooks,
-  the aircraft inputs, the clock and the zones, the units, the navdata.
+  the aircraft inputs, the clock and the zones, the units, the navdata, the receiver.
 - Part 2, **UI**: the page model, page selection, the cursor and the fields, the status column, the screen, the error
   pages, the start-up, the editors and the selects, the built pages of the page tree.
 - Part 3, **Tests**: the harness and its stages.
@@ -31,9 +31,11 @@ registers the custom element `ELEMENT_NAME` with the template id `TEMPLATE_ID` (
 
 `KLN89BCore` (`src/KLN89BCore.ts`) is the instrument without the sim's lifecycle: the bus, the services, the pages and
 the ticks. The adapter and the tests create it. Its constructor takes a `KLN89BPlatform` (`src/KLN89BPlatform.ts`):
-what the core needs from outside the sim's global APIs (`SimVar`, `Coherent` and `DataStore` stay global). Its one
-member so far is `facilityClient(bus)`, the navdata source behind the facility loader (Core 11): the sim passes
-`SIM_PLATFORM`, whose client is the SDK's `FacilityLoader`, and the tests pass the core's `MemoryFacilityClient`.
+what the core needs from outside the sim's global APIs (`SimVar`, `Coherent` and `DataStore` stay global). Its members:
+`facilityClient(bus)`, the navdata source behind the facility loader (Core 11), and the receiver's three
+(`createGpsMeasurement`, `createAntennaAttitude`, `createSignalRandom`, Core 12). The sim passes `SIM_PLATFORM`: the
+SDK's `FacilityLoader` as the client, the simulated measurement, the antenna attitude from the sim's SimVars and
+`Math.random`. The tests pass the core's `MemoryFacilityClient`, and the exact measurement unless a boot opts in.
 
 **The constructor** (before the aircraft configuration is available):
 
@@ -51,12 +53,12 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
 2. `pageManager.Init(bus)` builds the `PageContainer` and shows the `NullPage`. The problem lines of the parser are
    published as `panelXmlErrors` only now, because the page that shows them did not exist before.
 3. Creates the `VolatileMemory`, the unit's `Interconnect` and the two input classes of the core, `Airdata` and
-   `IndicatorInputs` (Core 8), the `BatteryClock` (Core 9), and the navdata access (Core 11): the repository of user
-   waypoints, the facility loader over the platform's client, and the watcher of hung calls. Then it builds the
-   **`PageProps`** (`src/pages/Page.tsx`): the one services bag every page and control receives, as on the KLN 90B.
-   It holds the bus, the user settings, the plane settings, the page manager, the hardware and the memory, and the
-   services `unitFormat` (Core 10), `clock` and `timezones` (Core 9), `airdata` and `indicator` (Core 8),
-   `database`, `facilityLoader` and `referenceAirport` (Core 11). Every session adds to it.
+   `IndicatorInputs` (Core 8), the receiver (Core 12), the `ReceiverClock` (Core 9), and the navdata access (Core 11):
+   the repository of user waypoints, the facility loader over the platform's client, and the watcher of hung calls.
+   Then it builds the **`PageProps`** (`src/pages/Page.tsx`): the one services bag every page and control receives, as
+   on the KLN 90B. It holds the bus, the user settings, the plane settings, the page manager, the hardware and the
+   memory, and the services `unitFormat` (Core 10), `clock` and `timezones` (Core 9), `airdata` and `indicator`
+   (Core 8), `gps` (Core 12), `database`, `facilityLoader` and `referenceAirport` (Core 11). Every session adds to it.
 4. Creates the `PowerSupply` of the core (below).
 5. Creates the `TickController` of the core with the page manager as its only display tickable and `InputsTick` as
    its only calculation (Core 2).
@@ -87,7 +89,8 @@ as the KLN 90B's `SimVarSync` does, is session 9's (the roadmap).
 `forceReadyToUse()`, which switches the knob on and reaches the same `onPowerOn` callback as the knob. The power
 event carries no mark of it, so the core sets a flag of its own around the call (`forcingReadyToUse`), and the
 callback then starts the main page with the frame at once, without the Power-On page and without any start-up page.
-The SimVar is read once; a later power-on by the knob runs the whole start-up.
+The SimVar is read once; a later power-on by the knob runs the whole start-up. The receiver is forced to a fix on this
+path too (Core 12).
 
 `PageManager` (`src/pages/PageManager.ts`) owns the `PageContainer` and decides which full page it shows: `NullPage`
 while the unit is off, `PowerOnPage` during the start-up, `MainPage` while it runs.
@@ -102,8 +105,10 @@ while the unit is off, `PowerOnPage` during the start-up, `MainPage` while it ru
 
 The core's `TickController` runs the display loop at 250 ms (`TICK_TIME_DISPLAY`) and the calculation loop at 1 s;
 the signal loop has no tickable yet. The one calculation is `InputsTick` (`src/InputsTick.ts`), which reads the
-indicator, then the heading, then the air data (Core 8): the order of the KLN 90B's `SensorsIn`, without the receiver
-and the fuel computer. The loops run only while the unit is powered. The display tick passes `blink`, true on every
+indicator, then the heading, then ticks the receiver (Core 12), then the air data (Core 8): the order of the KLN 90B's
+`SensorsIn`, without the fuel computer. The receiver's measurement reads the altitude of the tick before, by design.
+`onTicksStopped` is passed on to the receiver. The loops run only while the unit is powered, so also while the
+start-up pages show. The display tick passes `blink`, true on every
 fourth tick: the dark phase of every flash (UI 5). Each tickable is wrapped in a try/catch that publishes the error.
 
 **The DOM changes only in a display tick.** An input handler changes state, and the next tick draws it. The three
@@ -156,10 +161,13 @@ them yet.
   |---|---|---|
   | `powercycles` (core) | 0 | The count of power-ons (`PowerSupply`) |
   | `barosetting` (core) | 29.92 | The barometer setting in inHg that `Airdata` keeps without an air data computer (Core 8) |
-  | `clockOffset` | 0 | The unit's time minus the sim's time in ms (`BatteryClock`, Core 9) |
+  | `clockOffset` (core) | 0 | The receiver's clock minus the sim's time in ms, kept over a power cycle (Core 9, Core 12) |
   | `timezone` | 0 (UTC) | The zone, an index into the zone list (Core 9) |
   | `localTimeOffset` | 0 | The offset of LCL in minutes, kept while another zone is selected (Core 9) |
-  | `lastLatitude`, `lastLongitude` | 0, 0 | The last position in degrees, north and east positive (UI 7), the names the KLN 90B's receiver uses |
+  | `lastLatitude`, `lastLongitude` (core) | 0, 0 | The last position in degrees, north and east positive, the receiver's starting position (Core 12) |
+  | `lastAlmanacDownload` (core) | 0 | The time of the receiver's last almanac, 0 for none (Core 12) |
+  | `lastEphemeris` (core) | `""` | The receiver's stored ephemeris record (Core 12) |
+  | `fastGpsAcquisition` (core) | false | The fictitious setting of SET 12: the receiver starts from the true state (Core 12) |
   | `baroUnit`, `altitudeUnit`, `distanceUnit` | `inHg`, `ft`, `nm` | The units of SET 8 (Core 10) |
 - `settings/KLN89BUserSettingsSaverManager.ts`: `KLN89BSettingSaveManager`, the SDK's `UserSettingSaveManager` over
   all settings.
@@ -211,7 +219,8 @@ placeholder page's cyclic field, by its page id. State the unit keeps over a pow
 the power supply's `onPowerOn` callback, before the first page is built (Core 1).
 
 **The pattern for engine state**, for the session that moves the first engine file that keeps such state (none has
-yet; the KLN 90B's `VolatileMemory` stays as it is until then):
+yet; the KLN 90B's `VolatileMemory` stays as it is until then). **The GPS receiver is exempt** (the maintainer,
+2026-12-05): it keeps and resets the state of the receiver module itself on the power event, and is not that case:
 
 - An engine class in the core declares the state it keeps as a type of its own, with its rule for a power-on, and
   takes the state object in its constructor. It keeps no such state itself.
@@ -225,8 +234,8 @@ yet; the KLN 90B's `VolatileMemory` stays as it is until then):
 The failure system of the KLN 90B comes to the KLN 89B after the first release. A class in the core takes what can
 fail as a function or an object the unit passes in; `PowerSupply` takes `batteryFailed`, and the core's `SimVarInput`
 takes a function that says whether its part has failed. The KLN 89B passes a source in which nothing fails:
-`() => false` for the battery, and no failure function for its input ports, whose default never fails (Core 8). No
-session removes a hook.
+`() => false` for the battery, `NO_RECEIVER_FAILURES` for the receiver (Core 12), and no failure function for its
+input ports, whose default never fails (Core 8). No session removes a hook.
 
 ## Core 8. The aircraft inputs
 
@@ -256,10 +265,22 @@ are the serial input's getters, and the selected course is the OBS resolver. No 
 
 **The clock** (the maintainer's decision, 2026-12-05). Pages read and set the time through one interface in the
 services bag, `Clock` (`data/Clock.ts`): `now()`, the present time in UTC as the core's `TimeStamp`, and `set(utc)`.
-Until session 3 it is `BatteryClock` (`data/BatteryClock.ts`): the sim's time (`E:ABSOLUTE TIME`) plus the offset in
-the user setting `clockOffset`. It runs on while the unit is off, because the sim's time does, as the real unit's
-battery clock (3-3); setting the time changes the offset. Session 3 puts the receiver behind `Clock` and deletes
-`BatteryClock`.
+It is `ReceiverClock` (`data/ReceiverClock.ts`) over the receiver (Core 12):
+
+- `now()` is a copy of `gps.timeZulu`, because the receiver steps that time object in place and a page that keeps a
+  time it read (SET 2's freeze) must not see it run. `set(utc)` passes a copy to `GPS.setClock`, which starts the
+  receiver's clock from it and a search without a fix again from the time set.
+- Without a fix the time steps once per calculation tick, from the sim's time plus the offset of the user setting
+  `clockOffset` and a small random offset at construction (the receiver's assumption that its clock kept the time).
+  It stands while the unit is off, and the receiver counts the time off at the next power-on, as the real unit's
+  battery clock ran on (3-3). With a fix it is the satellites' time. The sim's time is read once per tick, not on
+  every `now()`.
+- **The lock.** `pages/ClockLock.ts`, `lockWhileFix(props, date, time)`, called at the start of each display tick of
+  SET 2 and the Initialization page, makes the date and the time read-only while `gps.isValid()` (3-60), so that the
+  cursor skips them; the zone and the offset of LCL stay fields. It is read in the tick, so it comes and goes while
+  the page shows. A field the cursor is on keeps its entry until the cursor leaves it, and an entry finished after the
+  fix came is accepted and replaced by the satellites' time at the next tick. The lock comes at the fix, not at the
+  first satellite as 3-60 has it, because this receiver sets its clock at the fix.
 
 **The zones** (`data/Timezones.ts`). `ZONES` is the KLN 89's own list in the knob's order, from `UTC` through the
 standard and daylight zones from Greenland to Samoa to `LCL`, each with its offset and the name line of SET 2 (16 cells;
@@ -310,6 +331,47 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   bearings, and the distance in NM. It is null without an airport in reach; the radial is null at the airport itself.
   One search session per search, and the repository's user waypoints are skipped.
 
+## Core 12. The receiver
+
+The GPS receiver is the core's (`klncore/src/gps/`, `klncore/src/gps/failures/`), moved from the KLN 90B in session 3.
+[kln90b/docs/architecture.md](../../kln90b/docs/architecture.md), Core 3, describes how it models acquisition, signal,
+solution and measurement; this section says how the KLN 89B uses it.
+
+- **The wiring** (`KLN89BCore.asyncInit`). The `GPS` is built before the power supply, with:
+    - the URLs of `gps_ephemeris.json` and `gps_sbas.json` in the instrument's `Assets` folder, from
+      `INSTRUMENT_PATH` of `BorrowedIdentity.ts` (a unit test holds it equal to `INSTRUMENT_DIR` of
+      `tools/packageFiles.mts`), `takeHomeMode: false` and `gpsAltitude: true`;
+    - a listener of two empty methods: the KLN 89 has neither of the KLN 90B's two messages that the receiver's events
+      raise;
+    - `() => airdata.getIndicatedAlt()` as the altitude input, which is null until the air data's first tick and
+      without a pressure altitude;
+    - the platform's measurement, antenna attitude and signal random, and `NO_RECEIVER_FAILURES`.
+
+  It goes into the services bag as `props.gps`. A subscriber of the power event built after the `GPS` calls
+  `gps.reset()`, as the KLN 90B's `Sensors` does, so that the receiver's own handler has run first.
+- **The tick.** The receiver ticks in `InputsTick` (Core 2). The start-up pages do not stop it: the search starts at
+  the power-on, as the KLN 90B's does, and not after the pages are approved.
+- **With the engine running** the unit is powered on at once and the receiver forced to a fix:
+  `gps.gpsSatComputer.acquireAndUseSatellites()` runs after `forceReadyToUse()` has returned, because the power event of
+  that power-on resets the receiver and would cancel an acquisition asked before. The forced acquisition is accepted
+  without the transition state, and the SDK delays it until the ephemeris is loaded. The KLN 90B calls it from its
+  welcome page, which the KLN 89 does not show on this path.
+- **A unit on default settings** has the position 0/0 and no almanac, so its first power-on is an almanac search of many
+  minutes, as on the KLN 90B.
+- **Fast GPS acquisition** is the setting `fastGpsAcquisition`, switched on SET 12 (UI 9): at a power-on the receiver
+  starts from the true state, and a switch to Fast without a fix does so at once (`GPS.startFast`).
+- **What the KLN 89 asks of the receiver beyond the KLN 90B:** the pilot's deselection of a satellite (`deselect`,
+  `reselect`, `isDeselected`: the satellite keeps its channel and its signal and leaves the solution at the next tick,
+  and a power-off forgets it), and a GPS altitude (`gpsAltitudeFt`, with the option `gpsAltitude`: the sim's altitude
+  plus a vertical error from the same draws as the horizontal one, held without a fix). Both cost the KLN 90B nothing.
+- **The rows** of OTH 1 and OTH 2 come from `receiverState` and `receiverRows` (`klncore/src/gps/ReceiverStatus.ts`):
+  the state, and per satellite its PRN, state, SNR, elevation, azimuth (true), whether it has been tracked since the
+  power-on and whether the pilot deselected it.
+- **The package.** Both units' builds generate `gps_ephemeris.json` from `klncore/ephemeris/` with
+  `klncore/tools/ephemeris.mts` and write it to `EPHEMERIS_ASSETS_DIR` of `tools/packageFiles.mts` (`INSTRUMENT_DIR`
+  and `Assets`), where the aircraft's bridge page also probes for it. No file of that name is in `resources/`. The
+  unit ships the KLN 90B's emptied `gps_sbas.json` (`[]`), so that the receiver adds no WAAS satellite.
+
 # Part 2: UI
 
 ## UI 0. Mount
@@ -347,7 +409,8 @@ While the overlay shows, the status column, the divider, the page area and the p
 - **`pages/FourLinePage.tsx`:** a page of the page area, 16 cells by 4 rows, rendered from the top left cell of the
   page area (`SixLineHalfPage` on the KLN 90B). It names its `pageType` and `pageNumber` (null for a page outside the
   page types and for ACT), its `children` and its `cursorController`, and has `numPages` and `currentPage` for a page
-  of several screens. The base class passes CRSR, CLR and ENT to the cursor controller. A page overrides
+  of several screens. A page may change its `numPages` while it shows, in its display tick (OTH 2 does): the tree
+  controller reads the count at every step, and the status column's page id reads it each tick. The base class passes CRSR, CLR and ENT to the cursor controller. A page overrides
   `innerLeft`/`innerRight` (the knob with the cursor off, on a pushed page), `scanLeft`/`scanRight` (the pulled knob),
   `hasPageBar` (docs/font.md lists the pages without a bar) and `statusRow` (UI 4). `redraw()` is where a page
   changes its DOM, in a tick.
@@ -382,8 +445,8 @@ found by `instanceof`, so every slot is a class of its own.
 
 `pages/PageTrees.ts` has the one tree, `PAGE_TREE`, which `buildPageTree(props)` returns; later sessions take out the
 pages the aircraft does not have. Its table `SLOTS` has every page of every type: the class of a page that is built,
-or the number of a page and the roadmap session that builds it. The built pages so far are SET 2 (`Set2Page`) and
-SET 8 (`Set8Page`), UI 9. For every other slot `placeholderPage(type, number, session)` in
+or the number of a page and the roadmap session that builds it. The built pages so far are OTH 1 (`Oth1Page`), OTH 2
+(`Oth2Page`), SET 1 (`Set1Page`), SET 2 (`Set2Page`), SET 8 (`Set8Page`) and SET 12 (`Set12Page`), UI 9. For every other slot `placeholderPage(type, number, session)` in
 `pages/PlaceholderPage.tsx` is the factory that returns a class per slot. A placeholder shows one cyclic field in row 3
 of the page area, `>Not built yet` and `>Session NN`, and keeps its choice in `memory.placeholderChoice`. **A session
 that builds a page puts its page class in its slot of `SLOTS`;** the factory and `PlaceholderPage.tsx` go with the
@@ -549,9 +612,10 @@ Base page only pops itself, and the frame shows.
   its seven cells), `RMI 130` with the degree sign, the selected course as three digits or `---`, `ANNUN ON`,
   `Pass` and `Ok?`, its one field. The inputs are drawn each display tick. CRSR turns the cursor off and on; it
   comes back on `Ok?`.
-- **`InitializationPage`** (3-3 to 3-6): the date, the time and the zone (UI 8) in the selected zone, running; the
-  label `WPT:` with a blank field until session 4; the latitude and the longitude of the user settings `lastLatitude`
-  and `lastLongitude`, saved at once when accepted; `Ok?`; and the reference airport (Core 11) as its ident, the
+- **`InitializationPage`** (3-3 to 3-6): the date, the time and the zone (UI 8) in the selected zone, running, and locked
+  while the receiver has a fix (Core 9); the label `WPT:` with a blank field until session 4; the latitude and the
+  longitude of the receiver (`gps.coords`), which an accepted entry gives to `GPS.initializePosition` with the pair shown
+  and which the receiver stores; `Ok?`; and the reference airport (Core 11) as its ident, the
   radial with `Fr` and the distance in the unit of SET 8. The search runs when the page appears and after each
   accepted latitude or longitude; the reference is blank while it runs and without an airport in reach. A counter
   drops the result of an older search and of a search that ends after the page was left. The cursor starts on `Ok?`;
@@ -596,8 +660,8 @@ dated checks in the trainer record; the class comment names them.
 directions; ENT and CLR do nothing on them, and their look is the data field's:
 
 - `ZoneSelect`: the zone of `Timezones` (Core 9), three cells.
-- `UnitSelect(texts, index, setIndex)`: one unit of SET 8; the texts have one width, so `"` and `m` are padded to two
-  cells and the underline covers both.
+- `KnobSelect(texts, index, setIndex)`: a choice of texts of one width, in the knob's order: one unit of SET 8 (`"` and `m`
+  are padded to two cells and the underline covers both) or the acquisition of SET 12.
 
 ## UI 9. The built pages of the page tree
 
@@ -609,11 +673,41 @@ directions; ENT and CLR do nothing on them, and their look is the data field's:
   goes on, comes with session 13. **The freeze:** while the cursor is on the date or the time, the page's tick keeps
   the time of the first such tick (`frozen`) and both fields and the seconds show it; it ends when the cursor goes on
   or off, and starts over after an accepted date or time. While a time entry is open the seconds read `00`. ENT on a
-  date that does not exist shows `Invald` / ` Ent  ` in the scratchpad. The page is not locked until session 3 has
-  the receiver.
-- **`Set8Page`** (3-58; the trainer, the SET video): `SET UNITS:` and three `UnitSelect`s for `baroUnit`,
+  date that does not exist shows `Invald` / ` Ent  ` in the scratchpad. **The lock:** while the receiver has a fix the date
+  and the time are read-only and the cursor skips them (Core 9).
+- **`Oth1Page`** (3-62, 3-63): `State`, `GPS Alt` and `Estimated Posn` / `Error`, as text displays and no field, so
+  no cursor. The state is `receiverState(gps, EN_ROUTE_HAL_NM)` (the en route limit of 2 NM, until the unit has
+  phases of flight), as one of `INIT`, `ACQ`, `TRAN`, `NAV`, `NAV A`, `NAV D`, `DEGRD` and `FAILR`, right-aligned in the
+  cells 11 to 15; `FAILR` cannot show before the failure system. The altitude in the unit of SET 8 (`ft`, or `m`
+  padded to two cells) and the error `solution.epeNm` (`nm` or `km`, two decimals) show dashes without a fix. Values are
+  rounded and clamped to their five cells (`99999`, `-9999`, `99.99`): a call.
+- **`Oth2Page`** (3-63, 3-64): the header `SV Hlt Sg El  Az` and the rows of the receiver's first eight satellites,
+  sorted by PRN, three to a sub-page. The number of sub-pages follows the rows (at least one); the page id has the
+  `+` only with more than one. Entered from OTH 3 backwards it shows the last sub-page, else the first; when the rows
+  become fewer than the sub-page shown needs, it falls back to the last one that has rows. A row has the SV number
+  with a leading zero, a `*` in cell 3 for a satellite that is not tracked now (never tracked since the power-on, not
+  acquired, or lost), the health, the signal digit, the elevation (blank-padded, `--` unknown) and the true azimuth
+  (`---` unknown). An empty row of the first sub-page is `* --  - -- ---` and of a later one blank. The health is
+  the satellite's transmitted health, so only `Gd` and, for a satellite the pilot deselected, `Ds` show; `Wk`, `Bd`
+  and `Fd` wait for the failure system. A satellite not tracked since the power-on shows dashes for the health and
+  the signal. The signal digit (`data/SignalDigit.ts`) is one digit per 3 dB of SNR, the lock threshold of 30 reading
+  4. **The deselection:** with the cursor on, the SV number of each row of the sub-page is a field (a private class of
+  the page, with the data field's look, readonly for a row without a satellite); the outer knob moves between them and
+  an inner step in either direction deselects or reselects the satellite at once, without ENT (3-64). While the cursor
+  is on, the rows keep their order: a satellite that leaves drops out and the rows below move up, a new one is
+  appended. The tick that lays out the rows also lets the cursor controller drop a field that has gone.
+- **`Set1Page`** (3-19, 3-20): `INIT POS:` with the ident cells blank until session 4, a `LatitudeEditor` and a
+  `LongitudeEditor` showing the pair entered, else the receiver's coordinates, and `Ok?` in the cells 12 to 14 only
+  while the cursor is on. ENT on `Ok?` gives the pair shown to `GPS.initializePosition` and turns the cursor off. An
+  entry left by CRSR without `Ok?` is forgotten. With a fix the receiver's next tick puts the measured position back.
+  No take-home fields.
+- **`Set8Page`** (3-58; the trainer, the SET video): `SET UNITS:` and three `KnobSelect`s for `baroUnit`,
   `altitudeUnit` and `distanceUnit`. `km-k/h` uses the glyph `UNIT_KPH`. The outer knob stops at the first field, as
   on SET 2.
+- **`Set12Page`**, the page of fictitious settings, which the real unit does not have: its eleven SET pages are taken,
+  so it stands after SET 11, as the KLN 90B puts its page after its last real one. `SIM SETTINGS` and `GPS Acq:` with a
+  `KnobSelect` of `Real` and `Fast` over `fastGpsAcquisition`; a change to Fast calls `GPS.startFast()` after saving
+  (Core 12).
 
 # Part 3: Tests
 
@@ -622,11 +716,11 @@ of the sim's globals (`@klncore/testing/sim/`) for both:
 
 - **unit** (Node): `test/unit/`. The identity of the instrument, the H events, the hardware, the grid, the
   stylesheet, the fonts and their document, the settings, the page tree, the cyclic field, the volatile memory, the
-  start-up's timing, the clock and the zones, the unit formats and the reference airport search over the memory
-  navdata.
+  start-up's timing, the clock and the zones, the receiver's clock, the signal digit, the unit formats and the reference airport search over
+  the memory navdata.
 - **render** (happy-dom): `test/render/`. A booted unit on the fake clock, its screen read by position: among them
-  the start-up step by step (`PowerOn.test.ts`), each start-up page, the editors (`editors/`), SET 2 and SET 8, the
-  services in the props and the storage.
+  the start-up step by step (`PowerOn.test.ts`), each start-up page, the editors (`editors/`), OTH 1, OTH 2, SET 1,
+  SET 2, SET 8 and SET 12, the receiver (`Receiver.test.ts`), the services in the props and the storage.
 
 The flight stage comes with session 8. A behavior gets its test at the cheapest stage that sees it. The core's own
 classes are tested in `klncore`.
@@ -638,12 +732,19 @@ classes are tested in `klncore`.
   it, `atcModel` (default `TEST`), `facilities`, the navdata the unit sees through the core's `MemoryFacilityClient`
   (default none), `facilityClient`, a client in its place for one that hangs or fails, `navdataRange`, the cycle of
   the navdata (default the core's `DEFAULT_NAVDATA_RANGE`), `beforeInit`, a hook before `init`, and `engineRunning`
-  (default false: the unit boots off; true powers it on at once, without the start-up). It throws when the boot
-  published an error. It returns a `HeadlessUnit`: the core, the front panel, the screen, `ticks(count)` to advance
+  (default false: the unit boots off; true powers it on at once, without the start-up), and the receiver's: `position`,
+  the sim's position and the stored last position (default none, 0/0), `almanac`, whether a current almanac is stored
+  (default false), `fastGps`, the stored `fastGpsAcquisition`, `simulatedGps`, which opts in to the simulated
+  measurement instead of the exact one, and `seed`, the seed of `Math.random` (default 1). The platform of the boot gives a level
+  antenna and `mulberry32(7)` for the signals, and `test/setup.ts` installs the core's fake XHR over `kln89/resources`,
+  serving the ephemeris generated from the frozen sources. It throws when the boot published an error. It returns a `HeadlessUnit`: the core, the front panel, the screen, `ticks(count)` to advance
   by display ticks, `advance(ms)` to advance by milliseconds (for the start-up's timer, whose times are not on the
   display ticks), `storage()` and the published `errors`. The unit is torn down when the test ends, with the
   repository's singleton and the SDK's static caches (`clearStatic`, `clearStaticCaches` of
   `@klncore/testing/sim/staticCaches`).
+- **`satellites.ts`:** `keepSatellites`, `removeSatellite` and `restoreSatellite` take satellites away from a unit with a
+  fix and give them back (the SDK's inhibit; the rows change after `RELEASE_MS`, 5 s), and `fixSnrs` sets the SNRs the rows
+  read. The tests of OTH 2 use them.
 - **The navdata fakes** are the core's (`@klncore/testing/navdata/`): `MemoryFacilityClient` and the builders
   `airport()`, `vor()`, `ndb()` and `intersection()`, as for the KLN 90B (kln90b/test/README.md).
 - **`render/screen.ts`:** `Screen` reads the display (`.kln89b > .screen`) by position. `text()` gives the four rows
@@ -657,9 +758,16 @@ classes are tested in `klncore`.
   pulling and pushing the inner knob, each sending the event of `src/HEvents.ts`. It advances no time.
 - **`pages.ts`:**
     - `poweredUnit(options)` boots a unit with the engine running, so that it shows the frame at NAV 1 without the
-      start-up, waits one display tick and returns it with the props. The tests of the frame use it.
+      start-up, waits one display tick and returns it with the props. **The receiver has its fix:** the forced acquisition
+      of the engine-running start runs within that tick, before any calculation tick. By default the aircraft is at
+      `HOME` (47 N, 8 E) with a stored position there and a current almanac. The tests of the frame use it.
+    - `poweredUnitWithoutFix(options)` is a powered unit whose receiver then loses its fix and its memory: the almanac
+      and the ephemeris are erased and the search starts again, an almanac search of many minutes. It throws if the fix
+      remains. A test of a page that sets the clock or the position uses it, because a fix replaces both at the next
+      calculation tick. `loseFix(props)` takes the fix away from a unit that has one.
     - `startedUnit(options)` boots a unit that is off, powers it on by the knob and advances `START_UP_MS` (24340), the
-      end of the start-up: the unit shows the Self Test page.
+      end of the start-up: the unit shows the Self Test page. A position and an almanac are stored by default, so the
+      receiver searches warm and has no fix yet.
     - `powerCycleToFrame(unit)` turns a powered unit off and on by the knob, runs the start-up and closes the start-up
       pages with one ENT each (Self Test, Initialization, Data Base, for an approval other than VFR), for the tests of
       what is kept over a power cycle.

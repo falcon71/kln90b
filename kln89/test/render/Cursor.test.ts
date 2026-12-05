@@ -504,16 +504,16 @@ describe('the page stack', () => {
         const destroys = pushed.map(page => vi.spyOn(page, 'destroy'));
         await showTestPage(unit, pushed[0]);
         await showTestPage(unit, pushed[1]);
-        mainPage(unit).setPage(new (PAGE_TREE[PAGE_TYPES.indexOf('OTH')][1])(props));
+        mainPage(unit).setPage(new (PAGE_TREE[PAGE_TYPES.indexOf('OTH')][3])(props));
         await unit.ticks();
-        expect(unit.screen.text()[3]).toBe('OTH 2 |                ');
+        expect(unit.screen.text()[3]).toBe('OTH 4 |                ');
         expect(unit.screen.pageBarColumn()).toBe(151);
         for (const destroy of destroys) {
             expect(destroy).toHaveBeenCalledOnce();
         }
         unit.panel.inner(1);
         await unit.ticks();
-        expect(unit.screen.text()[3]).toBe('OTH 3 |                ');
+        expect(unit.screen.text()[3]).toBe('OTH 5 |                ');
     });
 
     it('destroys the pushed pages and the base page at a power-off', async () => {

@@ -1,0 +1,235 @@
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {GpsGeometry} from '@klncore/gps/GpsSolution';
+import * as status from '@klncore/gps/ReceiverStatus';
+import {ReceiverState} from '@klncore/gps/ReceiverStatus';
+import {coreSimEnv} from '@klncore/testing/sim/install';
+import {mainPage, poweredUnit, poweredUnitWithoutFix, startedUnit} from '../harness/pages';
+import {BootOptions, HeadlessUnit} from '../harness/boot';
+import {PageProps} from '../../src/pages/Page';
+import {Oth1Page} from '../../src/pages/Oth1Page';
+
+const KEY = 'KLN89B.TEST.profile_1.';
+const DOTS = '.'.repeat(23);
+/** The dot column of the page bar over OTH */
+const OTH_BAR = 151;
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
+/** From the frame at NAV 1 to OTH 1: the outer knob four types on */
+async function toOth1(unit: HeadlessUnit): Promise<void> {
+    unit.panel.outer(4);
+    await unit.ticks();
+}
+
+async function oth1Unit(options: BootOptions = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+    const booted = await poweredUnit(options);
+    await toOth1(booted.unit);
+    return booted;
+}
+
+/** The page area's rows: 16 cells each, right of the status column and the divider */
+function page(unit: HeadlessUnit): string[] {
+    return unit.screen.text().map(row => row.substring(7));
+}
+
+/** Gives the receiver's solution an error; the real solution is recomputed by every calculation tick */
+function fakeError(props: PageProps, epeNm: number): void {
+    const real = props.gps.solution;
+    vi.spyOn(props.gps, 'solution', 'get').mockReturnValue({...real, epeNm} as GpsGeometry);
+}
+
+/** The aircraft's altitude in the sim; the receiver's measurement takes it at the next calculation tick */
+async function flyAt(unit: HeadlessUnit, feet: number): Promise<void> {
+    coreSimEnv().sim.set('PLANE ALTITUDE', 'feet', feet);
+    await unit.advance(1000);
+}
+
+describe('OTH 1', () => {
+    it('shows the state, the GPS altitude and the position error in their cells', async () => {
+        const {unit, props} = await oth1Unit();
+        await flyAt(unit, 1450);
+        fakeError(props, 0.02);
+        vi.spyOn(status, 'receiverState').mockReturnValue(ReceiverState.NavData);
+        await unit.ticks();
+        expect(page(unit)).toEqual([
+            'State     NAV D ',
+            'GPS Alt  1450ft ',
+            'Estimated Posn  ',
+            ' Error  0.02nm  ',
+        ]);
+        expect(unit.screen.text()[3]).toBe('OTH 1 | Error  0.02nm  ');
+        expect(unit.screen.mask()).toEqual([DOTS, DOTS, DOTS, DOTS]);
+        expect(unit.screen.pageBarColumn()).toBe(OTH_BAR);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Oth1Page);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows dashes for the altitude and the error without a fix', async () => {
+        const {unit} = await poweredUnitWithoutFix();
+        await toOth1(unit);
+        expect(page(unit)[0]).toMatch(/^State {6}(ACQ|INIT) *$/);
+        expect(page(unit)[2]).toBe('Estimated Posn  ');
+        expect(page(unit)[1]).toBe('GPS Alt -----ft ');
+        expect(page(unit)[3]).toBe(' Error -----nm  ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows dashes for the error without a fix even when the solution holds a finite value', async () => {
+        const {unit, props} = await poweredUnitWithoutFix();
+        await toOth1(unit);
+        fakeError(props, 0.02);
+        await unit.ticks();
+        expect(props.gps.isValid()).toBe(false);
+        expect(page(unit)[3]).toBe(' Error -----nm  ');
+    });
+
+    it('keeps the units of SET 8 on the dashes without a fix', async () => {
+        const {unit, props} = await poweredUnitWithoutFix({storage: {[KEY + 'altitudeUnit']: 'm', [KEY + 'distanceUnit']: 'km'}});
+        await toOth1(unit);
+        fakeError(props, 0.02);
+        await unit.ticks();
+        expect(page(unit)[1]).toBe('GPS Alt -----m  ');
+        expect(page(unit)[3]).toBe(' Error -----km  ');
+    });
+
+    it('reads INIT and dashes in a unit on default settings', async () => {
+        const {unit, props} = await startedUnit({position: undefined, almanac: false});
+        expect(props.gps.isValid()).toBe(false);
+        mainPage(unit).popOverlayPage();
+        unit.panel.outer(4);
+        await unit.ticks();
+        expect(page(unit)).toEqual([
+            'State      INIT ',
+            'GPS Alt -----ft ',
+            'Estimated Posn  ',
+            ' Error -----nm  ',
+        ]);
+    });
+
+    it('shows each state right-aligned in columns 11 to 15', async () => {
+        const {unit} = await oth1Unit();
+        const texts: [ReceiverState, string][] = [
+            [ReceiverState.Failed, 'State     FAILR '],
+            [ReceiverState.Degraded, 'State     DEGRD '],
+            [ReceiverState.NavData, 'State     NAV D '],
+            [ReceiverState.NavAltitude, 'State     NAV A '],
+            [ReceiverState.Nav, 'State       NAV '],
+            [ReceiverState.Transition, 'State      TRAN '],
+            [ReceiverState.Acquisition, 'State       ACQ '],
+            [ReceiverState.Init, 'State      INIT '],
+        ];
+        const shown: string[] = [];
+        for (const [state] of texts) {
+            vi.spyOn(status, 'receiverState').mockReturnValue(state);
+            await unit.ticks();
+            shown.push(page(unit)[0]);
+        }
+        expect(shown).toEqual(texts.map(([, text]) => text));
+    });
+
+    it('asks for the state with the en route alert limit of 2 NM', async () => {
+        const {unit, props} = await oth1Unit();
+        const spy = vi.spyOn(status, 'receiverState');
+        await unit.ticks();
+        expect(spy).toHaveBeenCalledWith(props.gps, 2);
+    });
+
+    it('shows the state of the receiver as it goes from the search to the fix', async () => {
+        const {unit, props} = await startedUnit();
+        mainPage(unit).popOverlayPage();
+        unit.panel.outer(4);
+        const seen = new Set<string>();
+        for (let s = 0; s < 300 && !props.gps.isValid(); s++) {
+            await unit.advance(1000);
+            seen.add(page(unit)[0]);
+        }
+        expect(props.gps.isValid()).toBe(true);
+        await unit.advance(2000);
+        expect(page(unit)[0]).toMatch(/^State {5,6}(NAV D|NAV A| NAV)\s*$/);
+        expect(page(unit)[1]).not.toContain('-');
+        expect([...seen].some(row => row.includes('ACQ'))).toBe(true);
+    });
+
+    it('shows the error of the real solution, two decimals', async () => {
+        const {unit, props} = await oth1Unit();
+        await unit.advance(2000);
+        const epe = props.gps.solution.epeNm;
+        // 0.00501 NM, the error of the solution at the exact measurement's geometry
+        expect(epe).toBeCloseTo(0.005, 3);
+        expect(page(unit)[3]).toBe(' Error  0.01nm  ');
+    });
+
+    it('shows the altitude and the error in meters and kilometers by SET 8', async () => {
+        const {unit, props} = await oth1Unit({storage: {[KEY + 'altitudeUnit']: 'm', [KEY + 'distanceUnit']: 'km'}});
+        await flyAt(unit, 1450);
+        fakeError(props, 0.02);
+        await unit.ticks();
+        // 1450 ft are 442 m; 0.02 NM are 0.04 km
+        expect(page(unit).slice(1)).toEqual([
+            'GPS Alt   442m  ',
+            'Estimated Posn  ',
+            ' Error  0.04km  ',
+        ]);
+    });
+
+    it('follows a change of the units while the page shows', async () => {
+        const {unit, props} = await oth1Unit();
+        await flyAt(unit, 1450);
+        fakeError(props, 0.02);
+        await unit.ticks();
+        expect(page(unit)[1]).toBe('GPS Alt  1450ft ');
+        props.userSettings.getSetting('altitudeUnit').set('m');
+        props.userSettings.getSetting('distanceUnit').set('km');
+        await unit.ticks();
+        expect(page(unit)[1]).toBe('GPS Alt   442m  ');
+        expect(page(unit)[3]).toBe(' Error  0.04km  ');
+    });
+
+    it('keeps values that are big, small or negative in their cells', async () => {
+        const {unit, props} = await oth1Unit();
+        const altitudes: [number, string][] = [
+            [-150, 'GPS Alt  -150ft '],
+            [12500, 'GPS Alt 12500ft '],
+            [123456, 'GPS Alt 99999ft '],
+            [-12345, 'GPS Alt -9999ft '],
+        ];
+        const shown: string[] = [];
+        for (const [feet] of altitudes) {
+            await flyAt(unit, feet);
+            shown.push(page(unit)[1]);
+        }
+        expect(shown).toEqual(altitudes.map(([, text]) => text));
+        const errors: [number, string][] = [
+            [12.3, ' Error 12.30nm  '],
+            [250, ' Error 99.99nm  '],
+            [99.994, ' Error 99.99nm  '],
+            [0, ' Error  0.00nm  '],
+        ];
+        const errorTexts: string[] = [];
+        for (const [epe] of errors) {
+            fakeError(props, epe);
+            await unit.ticks();
+            errorTexts.push(page(unit)[3]);
+        }
+        expect(errorTexts).toEqual(errors.map(([, text]) => text));
+        expect(unit.screen.mask()).toEqual([DOTS, DOTS, DOTS, DOTS]);
+    });
+
+    it('keeps meters in their cells too', async () => {
+        const {unit} = await oth1Unit({storage: {[KEY + 'altitudeUnit']: 'm'}});
+        await flyAt(unit, 123456);
+        expect(page(unit)[1]).toBe('GPS Alt 37629m  ');
+        await flyAt(unit, 999999);
+        expect(page(unit)[1]).toBe('GPS Alt 99999m  ');
+    });
+
+    it('has no field: CRSR does nothing', async () => {
+        const {unit} = await oth1Unit();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('OTH 1 ');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Oth1Page);
+    });
+});

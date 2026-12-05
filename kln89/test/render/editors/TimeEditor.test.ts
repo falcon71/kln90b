@@ -97,9 +97,10 @@ describe('the time editor', () => {
         unit.panel.outer(1);
         unit.panel.inner(2);
         unit.panel.ent();
+        // Read before the display tick, which comes with the first calculation tick here and steps the clock a second on
+        const now = props.clock.now();
         await unit.ticks();
         expect(unit.screen.text()[0]).toBe('01 JUN 26 2310 EST     ');
-        const now = props.clock.now();
         expect([now.getDate(), now.getHours(), now.getMinutes(), now.getSeconds()]).toEqual([2, 4, 10, 0]);
     });
 

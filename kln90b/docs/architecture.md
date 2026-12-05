@@ -2,7 +2,8 @@
 
 Detailed companion to the KLN 90B's [CLAUDE.md](../CLAUDE.md). It covers the big-picture wiring that takes many files to see.
 All paths are relative to the project folder `kln90b/`, and the code lives under `src/`. What the unit shares with
-the KLN 89B is in the project `klncore/`, imported as `@klncore/…` (see the root [CLAUDE.md](../../CLAUDE.md)). It describes the code as of v2.2.0
+the KLN 89B is in the project `klncore/`, imported as `@klncore/…` (see the root [CLAUDE.md](../../CLAUDE.md)); that
+includes the GPS receiver (Core 3). It describes the code as of v2.2.0
 (commit `456356d`); check the code when this document and the code disagree, and update this document.
 Automated tests are described in [test/README.md](../test/README.md).
 
@@ -293,7 +294,20 @@ entered stays a number.
 - `getIndicatedAlt()` = `pressureAlt2IndicatedAlt(pressureAltitude, barometer)`. The baro value persists in the user
   setting `barosetting`.
 
-`GPS` (`src/Gps.ts`) **simulates acquisition, then navigates on a measured position once valid**: the true sim
+**The receiver is core code**, shared with the KLN 89B: `GPS` and everything of it below are in `klncore/src/gps/`
+(imported as `@klncore/gps/…`), its failure partners in `klncore/src/gps/failures/`, and its tests in `klncore/test/unit/gps/`
+unless a test needs a booted KLN 90B. `Sensors` builds it and passes in what is the unit's: the user settings through
+the core's settings type, its options (`ephemerisUrl`, `sbasUrl`, `takeHomeMode`), a listener for the two events
+whose messages are the KLN 90B's (`onSystemTimeUpdated`, `onPositionDiffers`), the measurement, the antenna attitude and
+the signal random of the platform, and `Failures` as the `ReceiverFailureSource`
+(`klncore/src/gps/failures/ReceiverFailureSource.ts`). The failure system stays here (under Core 4); the KLN 89B passes
+`NO_RECEIVER_FAILURES`. The rows and the state STA 1 shows are `receiverRows` and `receiverState`
+(`klncore/src/gps/ReceiverStatus.ts`); the page maps them to its texts. The KLN 89B added the pilot's deselection of a
+satellite and a GPS altitude, both off for the KLN 90B (no new draw, no new SimVar read in its tick). The receiver is
+exempt from the core's rules on input ports and engine state (`klncore/CLAUDE.md`): it reads the sim directly and keeps
+and resets its own state on the power event.
+
+`GPS` (`klncore/src/gps/Gps.ts`) **simulates acquisition, then navigates on a measured position once valid**: the true sim
 position plus the errors of a simulated receiver (the measurement, below), or the exact sim position where the platform
 asks for that. Whether there is a position comes from the unit's own solution (`GPS.solution`, below), not from the
 SDK's. STA 5 predicts the satellite geometry at the destination and ETA with `gps.raimPrediction`, a long-lived SDK
@@ -315,7 +329,7 @@ prediction context of the main computer.
   GPS units use the same topics: the Working Title GNS drives its display from `gps_system_state_changed_1`. The unit
   reads none of them, so `GPS` builds the receiver on a bus whose sync handler sends nothing and which asks for no
   resync. Nothing in the unit may subscribe to the receiver's topics on the unit's bus.
-- **The start model** (`src/GpsSearch.ts`, #62): what the unit believes decides how it searches. `GPS.powerChanged`
+- **The start model** (`klncore/src/gps/GpsSearch.ts`, #62): what the unit believes decides how it searches. `GPS.powerChanged`
   calls `search.start(coords)` at power-on; on the next tick, once its prediction context is ready, it picks a mode
   from the stored position, the almanac age and the unit's own clock (`internalTime`). `GPS.tick` calls `search.tick()`
   before every `onUpdate()`, so inhibits and timings apply before the channel assignment.
@@ -384,7 +398,7 @@ prediction context of the main computer.
   ephemeris download 30 s (one data frame) and expiry 2 h, acquisition with a current ephemeris 9 ± 3 s (a hot start
   has its fix before the 17 s self-test ends), almanac download 12.5 min, almanac expiry six months (3-17), timeout
   4 min. FAST uses the same timings; it is fast because the power-on start is hot (#468).
-- **Satellite signal** (`src/GpsSignal.ts`, `AntennaAttitude.ts`, #467; design in
+- **Satellite signal** (`klncore/src/gps/GpsSignal.ts`, `AntennaAttitude.ts`, #467; design in
   `docs/superpowers/specs/2026-11-06-satellite-signal-design.md`). `GPS.signals` (`SatelliteSignals`) holds one SNR per
   satellite and is ticked in `GPS.tick` after `GpsFailures.tick` and before the search and the SDK's update. The SNR is
   the sum of the antenna's gain toward the satellite (the SNR curve evaluated at the elevation above the antenna's plane,
@@ -421,26 +435,28 @@ prediction context of the main computer.
     - **The block** of each PRN comes from `block` in `gps_ephemeris.json`, read from the SDK satellite's private
       ephemeris entry; the offset per block is in `GpsSignal.ts`. A satellite without a known block gets 0.
     - **The ephemeris is generated.** `gps_ephemeris.json` is no committed file: the build generates it from the RINEX
-      navigation file and the IGS satellite metadata in `ephemeris/` (`tools/ephemeris/`, see `ephemeris/README.md`),
-      adds each PRN's block. The package's `layout.json` is written afterwards from the files of the package
+      navigation file and the IGS satellite metadata in `klncore/ephemeris/` (`klncore/tools/ephemeris.mts`, see
+      `klncore/ephemeris/README.md`), adds each PRN's block. Both units' builds do so; the KLN 90B's package path of the
+      file is `EPHEMERIS_ASSETS_DIR` in `tools/packageFiles.mts`. The package's `layout.json` is written afterwards from the files of the package
       (`klncore/tools/packageLayout.mts`). The build also checks the
       RINEX file for unusual data (`checkEphemerisSources`, #550: health, missing PRNs, orbit shape, accuracy), because
       the SDK ignores the health flag and whatever the file holds stays until the next update; it prints what it finds,
-      and `test/unit/ShippedEphemeris.test.ts` fails on it.
-    - **The tests fly a frozen ephemeris** (#550). `FakeXhr` serves JSON generated the same way from the 2022 sources in
-      `test/fixtures/ephemeris-2022/` (`TEST_EPHEMERIS_DIR`), which many behavior tests were built around, so an update
-      of `ephemeris/` touches none of them. A boot with `ephemeris: 'shipped'` loads the shipped data; only the tests of
+      and `klncore/test/unit/ShippedEphemeris.test.ts` fails on it.
+    - **The tests fly a frozen ephemeris** (#550). `FakeXhr` (`klncore/testing/sim/FakeXhr.ts`) serves JSON generated the same way from the 2022 sources
+      in `klncore/testing/fixtures/ephemeris-2022/` (`TEST_EPHEMERIS_DIR`), which many behavior tests were built around,
+      so an update of `klncore/ephemeris/` touches none of them. A boot with `ephemeris: 'shipped'` loads the shipped data; only the tests of
       that data use it (a fix with a sane HDOP, the known blocks, the check).
     - **Timings are the same in FAST and REAL** (#468; the earlier FAST timings of #46 are gone): a lost satellite stays in
       its channel, searched, and STA 1 reads `*xx  00`.
     - **STA 1** reads `signals.snr(prn)`; its state is the SDK's own channel state, and without a fix it shows `ACQ`
       while a lost satellite above the mask holds a channel.
-- **Receiver failures** (`src/failures/GpsFailures.ts`, #460; specification in `docs/failures.md`). `GPS` builds
-  `GpsFailures` from `Failures` (passed through `Sensors`) and ticks it first in `GPS.tick`, outside take-home mode. It
+- **Receiver failures** (`klncore/src/gps/failures/GpsFailures.ts`, #460; specification in `docs/failures.md`). `GPS` builds
+  `GpsFailures` from the `ReceiverFailureSource` it is given, which `Failures` implements (passed through `Sensors`),
+  and ticks it first in `GPS.tick`, outside take-home mode. It
   owns the receiver failures and the faulty satellite's drawn PRN, bias and ramp, and holds no state `VolatileMemory`
   would reset: the persistent part is the failure's stored values (the ramp progress is saved at most every 10 s), the
   rest restarts at every power-on. Jamming and spoofing are not here: they come from the transmitters (below).
-    - **The receiver error word** (`src/failures/ReceiverErrors.ts`, #471), owned by `GpsFailures`: the
+    - **The receiver error word** (`klncore/src/gps/failures/ReceiverErrors.ts`, #471), owned by `GpsFailures`: the
       `RCVR HARDWARE ERROR` bits. `GPS.powerChanged` latches the power-on bits first at a power-on, before the search
       and FAST decide their start (the battery's `userMemoryLost` has run by then); the live bits and `antennaGain`'s
       loss are cached at every `failureChanged`, so the ticks read no setting text. `GPS` reads `hostBlocked` (0400),
@@ -468,7 +484,7 @@ prediction context of the main computer.
   `docs/superpowers/specs/2026-11-07-gps-jamming-spoofing-transmitters-design.md`; specification in
   `docs/failures.md`). Jamming and spoofing come from simulated ground transmitters; nothing in the receiver, the
   solution or STA 1 is keyed on them.
-    - **The physics** (`src/GpsTransmitter.ts`) is a pure math module beside `GpsSignal.ts`: the radio horizon, the
+    - **The physics** (`klncore/src/gps/GpsTransmitter.ts`) is a pure math module beside `GpsSignal.ts`: the radio horizon, the
       diffraction loss beyond it, the antenna's gain toward a transmitter (`transmitterGainDb`: the antenna curve of #467
       above the antenna's plane but at least `PLANE_GAIN_DB`, below it `PLANE_GAIN_DB` less `BELOW_PLANE_DB_PER_DEG` per
       degree of depression down to the curve's floor; `levelFlightGainDb` in level flight), a transmitter's level, the
@@ -476,7 +492,7 @@ prediction context of the main computer.
       `SPECTRAL_SEPARATION_DBHZ`), the powers drawn for a jammer and a spoofer (calibrated in level flight at
       `CALIBRATION_AGL_FT` with the gain at the transmitter's depression), the edges `jammerEdgeNm` and `spooferEdgeNm`
       (bisection, with the gain at each distance's depression), and the range to a satellite from its elevation.
-    - **`Transmitters`** (`src/failures/Transmitters.ts`) holds at most one jammer and one spoofer, one per active
+    - **`Transmitters`** (`klncore/src/gps/failures/Transmitters.ts`) holds at most one jammer and one spoofer, one per active
       failure. `GPS` fills its inputs once per calculation tick (the true position, the sim time, the antenna's attitude,
       and `PLANE ALT ABOVE GROUND` and the ground elevation under the aircraft only while a transmitter failure is in
       effect, `anyActive`, so that with failures off the tick reads the SimVars it read before #465) and ticks it after
@@ -490,7 +506,7 @@ prediction context of the main computer.
     - **The order in `GPS.tick`**: the failures, the antenna's attitude, the transmitters, the signals with the noise
       rise of both levels, the fake receiver, the search and its inhibits, the SDK's `onUpdate()`, then
       `FakeReceiver.freeHeld`, then the solution.
-    - **`FakeReceiver`** (`src/failures/FakeReceiver.ts`) keeps the spoofer's fake satellites in the unit's channels.
+    - **`FakeReceiver`** (`klncore/src/gps/failures/FakeReceiver.ts`) keeps the spoofer's fake satellites in the unit's channels.
       Two prediction contexts of the main computer give the fake sky (the false position and time) and the believed sky
       (`GPS.coords` and `GPS.timeZulu`), predicted at most every 5 s of sim time. A fake satellite takes a channel by
       claiming it; `claimsSdkPrn` is part of the reachability predicate `GPS` passes to `wrapReachability`, read from
@@ -499,7 +515,7 @@ prediction context of the main computer.
       to the SDK once the claim is gone (`forgetUnreachableSatellite`). `GPS.channelRows()` merges the claimed and the
       SDK's channels for STA 1 (`fillRows`). The state is in typed arrays by PRN and by channel: a tick allocates
       nothing.
-    - **`RangeErrors`** (`src/failures/RangeErrors.ts`) is the mixed solution. `GPS.updateSolution` builds the rows:
+    - **`RangeErrors`** (`klncore/src/gps/failures/RangeErrors.ts`) is the mixed solution. `GPS.updateSolution` builds the rows:
       the SDK's satellites in use, then the fake ones in use (`inUsePrns`), then the altitude input. The satellite
       rows vote for the reference state (`falseReferenceOf`), whose sky gives the lines of sight to `computeGeometry`,
       which also writes the matrices `solveErrors` needs (`createSolutionMatrices`). `RangeErrors.update` computes each
@@ -534,7 +550,7 @@ prediction context of the main computer.
       it out, so that the channels go to satellites in view. The fake receiver still sees a sky search (`searchAll`, its
       blind time). `gpsAcquired` calls `end()`, which also clears the give-up time of a lost fix and every inhibit of the
       search. `forgetUnreachable` uses public SDK API only (`resetState`, `setTracked`).
-- **The receiver model** (`src/GpsSolution.ts`, #453, design in
+- **The receiver model** (`klncore/src/gps/GpsSolution.ts`, #453, design in
   `docs/superpowers/specs/2026-11-01-gps-signal-loss-design.md` 5.1). `GPS.solution` is a `GpsGeometry` computed by
   `computeGeometry` from the line of sight (`position.get()`) of the satellites the SDK has in use (`InUse`,
   `InUseDiffApplied`, in PRN order, through the public `getSatellites()`) and from the altitude input, an extra measurement whenever
@@ -580,7 +596,7 @@ prediction context of the main computer.
   input being a measurement of the solution) or NAV;
   TRAN in the transition tick; ACQ during the start model's acquisition, even when nothing can be acquired; INIT during
   the almanac and sky searches and before the first channel assignment.
-- **The measurement** (`src/GpsMeasurement.ts`, #402, design in
+- **The measurement** (`klncore/src/gps/GpsMeasurement.ts`, #402, design in
   `docs/superpowers/specs/2026-11-01-fuzzy-gps-design.md`). When valid, `coords`, `groundspeed` and `trackTrue` come
   from a `GpsMeasurement`, a strategy that `GPS` calls once per calculation tick and at each acceptance (`GPS.measure`;
   `gpsAcquired` also runs outside the tick) with the sim position, the sim time and the cached solution.
@@ -595,7 +611,7 @@ prediction context of the main computer.
       ground-relative; not the `GPS GROUND` SimVars, which the unit writes itself), `PLANE ALTITUDE` (only with an
       altitude input) and the unit's own indicated altitude (`airdata.getIndicatedAlt()`, the value of the previous
       tick, since `Airdata` ticks after `GPS`). Each SimVar is read at most once per update.
-    - **The error model** (`src/GpsErrorModel.ts`): every satellite in use, keyed by PRN, carries a slow ranging
+    - **The error model** (`klncore/src/gps/GpsErrorModel.ts`): every satellite in use, keyed by PRN, carries a slow ranging
       error (a first-order Gauss-Markov process, `SIGMA_SLOW_M` 4.9 m, `TAU_SLOW_S` 300 s, stepped exactly for any
       `dt`), white receiver noise (`SIGMA_FAST_M`, 1 m) and white range-rate noise (`SIGMA_DOPPLER_MPS`, 0.05 m/s).
       With the fast noise the range error stays `SIGMA_UERE_M` (5 m), so STA 2's estimate stays honest. A satellite
@@ -611,7 +627,7 @@ prediction context of the main computer.
       `ALTITUDE_WEIGHT`. The frame is pinned by a test: the SDK's hour angle turns from north towards the west, so
       the east is `-y`. Three satellites plus the altitude therefore give a much larger error than eight, and a wrong
       altimeter setting matters most then.
-    - **The filter** (`src/GpsPositionFilter.ts`): one Kalman filter per axis, north and east, with the state
+    - **The filter** (`klncore/src/gps/GpsPositionFilter.ts`): one Kalman filter per axis, north and east, with the state
       position and velocity and a white-acceleration process noise (`PROCESS_NOISE`, (3 m/s²)²). The measured
       position and the Doppler velocity go in, with variances from the diagonal of the covariance. The velocity is
       measured so precisely that its estimate follows the truth within one tick, so a maneuver has no lag, while a
@@ -1691,7 +1707,7 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
     - `PropsReadyEvent.propsReady` (`KLN90BCore.ts`)
     - `FlightplanEvents.flightplanChanged` (`Flightplan.ts`)
     - `ActiveWaypointChangedEvents.activeWaypointChanged` (`ActiveWaypoint.ts`)
-    - `GPSEvents.timeUpdatedEvent` (`Gps.ts`)
+    - `GPSEvents.timeUpdatedEvent` (`klncore/src/gps/Gps.ts`)
     - `ErrorEvent.error` (`@klncore/ErrorEvent`, with `reportErrors`; shown by `controls/ErrorPage.tsx`)
     - `PanelXmlErrorEvent.panelXmlErrors` (`controls/PanelXmlErrorPage.tsx`)
     - `StatusLineMessageEvents.statusLineMessage` and `KeyboardEvent.keyboardevent` (`controls/StatusLine.tsx`)

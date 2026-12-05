@@ -7,8 +7,8 @@ import {secondsToFix} from '../harness/gps';
 import {panelXml} from '../harness/panelXml';
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {TimeStamp} from '@klncore/data/Time';
-import {GPSEvents} from '../../src/Gps';
-import {SearchMode} from '../../src/GpsSearch';
+import {GPSEvents} from '@klncore/gps/Gps';
+import {SearchMode} from '@klncore/gps/GpsSearch';
 
 // The channels of the satellite computer stay null until the first onUpdate(), so "all non-null" means that acquisition
 // runs. Not asserted: Acquiring, or isValid(), whose timing comes from the seeded random (and isValid() sits next to the

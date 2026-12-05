@@ -6,8 +6,8 @@ import {messages} from '../../harness/readers';
 import {storedSetting} from '../../harness/storage';
 import {Screen} from '../../harness/render/screen';
 import {inhibitAllBut} from '../../harness/gps';
-import {SearchMode} from '../../../src/GpsSearch';
-import {WIPED_CLOCK_MS} from '../../../src/Gps';
+import {SearchMode} from '@klncore/gps/GpsSearch';
+import {WIPED_CLOCK_MS} from '@klncore/gps/Gps';
 import {TimeStamp} from '@klncore/data/Time';
 
 // #471: rcvrInit (0400) and rcvrEeprom (0800), design docs/superpowers/specs/2026-11-08-receiver-hardware-errors-design.md.

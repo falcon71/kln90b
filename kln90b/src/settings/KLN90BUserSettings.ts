@@ -69,11 +69,6 @@ export type KLN90BUserSettingsTypes = CoreUserSettingsTypes & {
     totalTime: number;
     timezone: number;
     barounit: boolean;
-    lastLatitude: number;
-    lastLongitude: number;
-    lastAlmanacDownload: number;
-    lastEphemeris: string;
-    clockOffset: number;
     nearestAptSurface: boolean;
     nearestAptMinRunwayLength: number;
     activeWaypoint: string;
@@ -115,8 +110,6 @@ export type KLN90BUserSettingsTypes = CoreUserSettingsTypes & {
     cal5TempF: Fahrenheit,
     cal5SpeedKt: Knots,
     cal5SpeedMph: Mph,
-
-    fastGpsAcquisition: boolean,
 
     triTas: Knots,
     triWindDirTrue: Degrees,

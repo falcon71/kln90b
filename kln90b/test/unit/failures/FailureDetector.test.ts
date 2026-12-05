@@ -6,7 +6,7 @@ import {KLN90BFailureSettings} from '../../../src/settings/KLN90BFailureSettings
 import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../src/settings/KLN90BPlaneSettings';
 import {CommandedSignals} from '../../../src/Interconnect';
 import {clearStatic} from '../../harness/singletons';
-import {countAllocations, noAllocations} from '../../harness/allocation';
+import {countAllocations, noAllocations} from '@klncore/testing/gps/allocation';
 
 /** Air data over ARINC 429 and a fuel computer (RS-232 in), RS-232 output: every kind of detection is eligible */
 function plane(headingRs232 = false): KLN90PlaneSettings {
@@ -403,7 +403,7 @@ describe('FailureDetector and a part read at power-on (#459)', () => {
 
     // The calibration asks actsOnUnit('eeprom') on every 16 Hz D-bar write (EepromCalibration), so it allocates nothing:
     // no array method that builds an array or takes a closure, and no iterator of an array, set or map
-    // (test/harness/allocation.ts)
+    // (klncore/testing/gps/allocation.ts)
     describe('the 16 Hz path', () => {
         it('actsOnUnit calls no allocating built-in', () => {
             state.failedAtPowerOn.add('eeprom');

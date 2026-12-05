@@ -2,17 +2,16 @@ import {DefaultUserSettingManager, EventBus} from "@microsoft/msfs-sdk";
 import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
 import {AltitudeUnit, BaroUnit, DistanceUnit} from "../data/UnitFormat";
 
-/** The settings of the core, and the unit's own; every session that gives the unit a setting adds its key here */
+/**
+ * The settings of the core, and the unit's own; every session that gives the unit a setting adds its key here. The
+ * receiver's settings (the clock, the last position, the almanac, the ephemeris, the fast acquisition) are the core's
+ * and are declared there; the class below defines them with their defaults
+ */
 export type KLN89BUserSettingsTypes = CoreUserSettingsTypes & {
-    /** The battery clock: the time of the unit minus the sim's time, in milliseconds (BatteryClock) */
-    clockOffset: number;
     /** The zone of SET 2, an index into the zone list (Timezones) */
     timezone: number;
     /** The offset of the zone LCL in minutes, kept while another zone is selected (Timezones) */
     localTimeOffset: number;
-    /** The last position of the unit in degrees, north and east positive (the Initialization page) */
-    lastLatitude: number;
-    lastLongitude: number;
     /** The units of SET 8 (UnitFormat) */
     baroUnit: BaroUnit;
     altitudeUnit: AltitudeUnit;
@@ -32,7 +31,7 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
                 defaultValue: 29.92,
             },
             {
-                name: "clockOffset",
+                name: "clockOffset", //The receiver's battery-backed clock as its offset from the sim's time in ms (GPS, ReceiverClock)
                 defaultValue: 0,
             },
             {
@@ -44,12 +43,24 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
                 defaultValue: 0,
             },
             {
-                name: "lastLatitude",
+                name: "lastLatitude", //The last position in degrees, north and east positive (GPS, the Initialization page)
                 defaultValue: 0,
             },
             {
                 name: "lastLongitude",
                 defaultValue: 0,
+            },
+            {
+                name: "lastAlmanacDownload", //The receiver's almanac: the sim time in ms of its download, 0 for none (GPS)
+                defaultValue: 0,
+            },
+            {
+                name: "lastEphemeris", //"prn:time,prn:time": the ephemeris in the receiver's memory, by satellite (GPS)
+                defaultValue: "",
+            },
+            {
+                name: "fastGpsAcquisition", //The fictitious setting that sets the receiver's memory to the true state at power-on (GPS)
+                defaultValue: false,
             },
             {
                 name: "baroUnit",

@@ -8,8 +8,8 @@ import {activeIdent, messages} from '../../harness/readers';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {inhibitAllBut} from '../../harness/gps';
 import {NavMode} from '../../../src/data/VolatileMemory';
-import {EARTH_RADIUS_M} from '../../../src/GpsMeasurement';
-import {SIGMA_UERE_M} from '../../../src/GpsSolution';
+import {EARTH_RADIUS_M} from '@klncore/gps/GpsMeasurement';
+import {SIGMA_UERE_M} from '@klncore/gps/GpsSolution';
 
 /**
  * #460: the faulty satellite's message and what a detected fault does to the integrity (the design

@@ -3,7 +3,7 @@ import {DefaultUserSettingManager, EventBus} from '@microsoft/msfs-sdk';
 import {EepromCalibration} from '../../../src/failures/EepromCalibration';
 import {KLN90BEepromSettings, KLN90BEepromTypes} from '../../../src/settings/KLN90BEepromSettings';
 import {clearStatic} from '../../harness/singletons';
-import {countAllocations, noAllocations} from '../../harness/allocation';
+import {countAllocations, noAllocations} from '@klncore/testing/gps/allocation';
 
 let settings: DefaultUserSettingManager<KLN90BEepromTypes>;
 /** The result of the power-on read the calibration is built with (VolatileMemory, #459) */
@@ -146,7 +146,7 @@ describe('EepromCalibration', () => {
 
     // The D-bar write runs at 16 Hz (SensorsOut.setFilteredOutputs), and port writes allocate nothing (#459, the Task 1
     // review): no array method that builds an array or takes a closure, and no iterator of an array, set or map
-    // (test/harness/allocation.ts). The read result comes through FailureDetector.actsOnUnit in the unit, whose own test
+    // (klncore/testing/gps/allocation.ts). The read result comes through FailureDetector.actsOnUnit in the unit, whose own test
     // holds the same
     describe('the 16 Hz path', () => {
         it('dbarDeviation calls no allocating built-in while failed', () => {

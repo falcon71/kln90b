@@ -3,11 +3,11 @@ import {GeoPoint, GPSSatelliteState, UnitType} from '@microsoft/msfs-sdk';
 import {bootUnit, moveAircraft, settle} from '../harness/boot';
 import {messages} from '../harness/readers';
 import {inhibitAllBut, liftInhibits} from '../harness/gps';
-import {ExactMeasurement, MeasurementInputs} from '../../src/GpsMeasurement';
-import {GPS} from '../../src/Gps';
-import {computeGeometry, GpsGeometry, MAX_ROWS} from '../../src/GpsSolution';
+import {ExactMeasurement, MeasurementInputs} from '@klncore/gps/GpsMeasurement';
+import {GPS} from '@klncore/gps/Gps';
+import {computeGeometry, GpsGeometry, MAX_ROWS} from '@klncore/gps/GpsSolution';
 
-// #402: the unit takes its position, ground speed and track from a measurement strategy (src/GpsMeasurement.ts,
+// #402: the unit takes its position, ground speed and track from a measurement strategy (klncore/src/gps/GpsMeasurement.ts,
 // design 6.1). The harness boots with the exact one unless a test passes simulatedGps.
 
 const POSITION_DIFFERS = 'POSITION DIFFERS FROM LAST POSITION BY > 2NM';

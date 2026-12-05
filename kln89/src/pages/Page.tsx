@@ -12,6 +12,7 @@ import {Airdata} from "@klncore/inputs/Airdata";
 import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
+import {GPS} from "@klncore/gps/Gps";
 
 /**
  * State and services available to all pages: the one services bag, as on the KLN 90B. Every session adds to it.
@@ -31,6 +32,8 @@ export interface PageProps extends ComponentProps {
     database: Database;
     facilityLoader: KLNFacilityLoader;
     referenceAirport: ReferenceAirportSearch;
+    /** The receiver of the core: the position, the clock behind `clock`, the satellites */
+    readonly gps: GPS;
 }
 
 /**

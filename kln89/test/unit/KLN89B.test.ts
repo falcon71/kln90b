@@ -4,8 +4,8 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import fs from 'fs';
 import '../../src/KLN89B';
 import {KLN89BCore} from '../../src/KLN89BCore';
-import {ELEMENT_NAME, TEMPLATE_ID} from '../../src/BorrowedIdentity';
-import {BUNDLE_FILE, INSTRUMENT_DIR, STYLESHEET_FILE} from '../../tools/packageFiles.mjs';
+import {ELEMENT_NAME, INSTRUMENT_PATH, TEMPLATE_ID} from '../../src/BorrowedIdentity';
+import {ASSETS_DIR, BUNDLE_FILE, EPHEMERIS_ASSETS_DIR, INSTRUMENT_DIR, STYLESHEET_FILE} from '../../tools/packageFiles.mjs';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -15,7 +15,8 @@ afterEach(() => {
 // TEMPORARY, all of it: what an aircraft built for the KLN 90B refers to (kln89/CLAUDE.md).
 // An aircraft either names our template file in its panel.cfg, or it brings a bridge page of its own (the wiki's
 // "Hot Swapping and Package Detection"; seen in the Black Square Turbine Duke, 2026-12-03). The bridge page
-// - looks for Assets/gps_ephemeris.json of the package and shows "package not found" without it,
+// - looks for Assets/gps_ephemeris.json of the package and shows "package not found" without it (the build generates
+//   the file, the receiver's ephemeris),
 // - then loads KLN90B.js, which has to register the element kln-90b,
 // - holds the template itself, under the id KLN90B,
 // - and links KLN90B.css, which is the unit's stylesheet under that name.
@@ -40,8 +41,23 @@ describe('KLN89B instrument', () => {
         expect(instrument().templateID).toBe('KLN90B');
     });
 
-    it('ships the file the package detection of an aircraft looks for', () => {
-        expect(JSON.parse(fs.readFileSync(`${PACKAGE}/Assets/gps_ephemeris.json`, 'utf8'))).toEqual({});
+    it('generates the file the package detection of an aircraft looks for into the Assets folder of the instrument', () => {
+        expect(ASSETS_DIR).toBe('Assets');
+        // The path the build writes it to, as a literal: a change of the instrument folder moves it with it, on purpose
+        expect(EPHEMERIS_ASSETS_DIR).toBe('html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B/Assets');
+        expect(EPHEMERIS_ASSETS_DIR).toBe(`${INSTRUMENT_DIR}/${ASSETS_DIR}`);
+        expect(fs.readFileSync('rollup.config.mjs', 'utf8')).toContain(
+            'writePackagedEphemeris(userConfig.outputPath, EPHEMERIS_ASSETS_DIR, generateEphemerisJson(EPHEMERIS_SOURCE_DIR))');
+        // The build writes it. A file of that name in the resources would be copied into the package too
+        expect(fs.existsSync(`${PACKAGE}/Assets/gps_ephemeris.json`)).toBe(false);
+    });
+
+    it('ships the emptied gps_sbas.json of the KLN 90B, so that the receiver adds no WAAS satellite', () => {
+        expect(JSON.parse(fs.readFileSync(`${PACKAGE}/Assets/gps_sbas.json`, 'utf8'))).toEqual([]);
+    });
+
+    it('loads the receiver files from the folder the build writes the instrument to', () => {
+        expect(INSTRUMENT_PATH).toBe(INSTRUMENT_DIR);
     });
 
     it('builds into the folder of the KLN 90B, where an aircraft looks for the instrument', () => {

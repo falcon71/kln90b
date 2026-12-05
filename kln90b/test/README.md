@@ -87,8 +87,8 @@ nothing is written again after the ephemeris is erased. `settle` waits for it.
 The sim globals are installed once per test file by the setup files `test/harness/setup/unit.ts` and `dom.ts`, through
 `installSimFakes()` (`test/harness/sim/install.ts`). `simEnv()` returns them. The fakes are the same for both units,
 so they are in the core (`klncore/testing/sim/`, imported as `@klncore/testing/sim/…`); `installSimFakes()` calls the
-core's `installCoreSimFakes()` and adds the one fake that is the KLN 90B's own, `FakeXhr`. The `sim/…` paths below
-are in the core's folder, except `sim/FakeXhr.ts` and `sim/install.ts`.
+core's `installCoreSimFakes()` and installs the core's `FakeXhr` over this unit's `resources/`. The `sim/…` paths below
+are in the core's folder, except `sim/install.ts`.
 
 - **`FakeSim`** (`sim/FakeSim.ts`) fakes SimVars at the *native* layer, not at `SimVar.GetSimVarValue`. The SDK replaces
   `SimVar.GetSimVarValue` and `SetSimVarValue` at import time with versions built on `SimVar.GetRegisteredId`,
@@ -116,10 +116,11 @@ are in the core's folder, except `sim/FakeXhr.ts` and `sim/install.ts`.
 - **`FakeStorage`** implements `GetStoredData` and friends. **A missing key returns `""`, not `null`.** The sim does the
   same: `DataStore.get` fails to parse it and the setting keeps its default. Returning `null` would set every setting to
   null.
-- **`FakeXhr`** serves `coui://` URLs from `resources/` (MSA grid) and the ephemeris JSON, generated as the build does
-  but from the frozen 2022 sources in `test/fixtures/ephemeris-2022/` (`TEST_EPHEMERIS_DIR`, #550). Many tests were built
-  around that sky (the satellites in view at a time, a bad geometry, a satellite setting through the mask), so an update
-  of the shipped data in `ephemeris/` touches none of them. `bootUnit({ephemeris: 'shipped'})` loads the shipped data
+- **`FakeXhr`** (`klncore/testing/sim/FakeXhr.ts`) serves `coui://` URLs from the resources folder the unit passes in
+  (`installFakeXhr({resourcesDir, ephemeris})`; here `resources/`, the MSA grid) and the ephemeris JSON, generated as
+  the build does but from the frozen 2022 sources in `klncore/testing/fixtures/ephemeris-2022/` (`TEST_EPHEMERIS_DIR`,
+  #550). Many tests were built around that sky (the satellites in view at a time, a bad geometry, a satellite setting
+  through the mask), so an update of the shipped data in `klncore/ephemeris/` touches none of them. `bootUnit({ephemeris: 'shipped'})` loads the shipped data
   instead, for the tests of that data only.
 - **Magnetic variation:** `env.magvar(lat, lon)` answers `Facilities.getMagVar`. `bootUnit` sets it from the `magvar`
   option, a number for the whole world or a function.
@@ -410,13 +411,13 @@ manager and the repository are singletons bound to the first bus that reaches th
 one `EventBus` for all its tests (`UserWaypointPersistor.test.ts`).
 
 **A path that must allocate nothing** (the 16 Hz D-bar write, #459) is held with `countAllocations(fn)`
-(`test/harness/allocation.ts`). It runs `fn` and returns `{result, counts}`: the calls of the built-ins that build an
+(`klncore/testing/gps/allocation.ts`). It runs `fn` and returns `{result, counts}`: the calls of the built-ins that build an
 array, take a closure or iterate (`Array.prototype` `find`, `filter`, `map`, `slice`, `concat`, `some`, `forEach`,
 `Array.from`, and the iterators of arrays, sets and maps, so a spread or a `for…of` counts too). Assert
 `expect(counts).toEqual(noAllocations())`, every count 0, after the call, as `EepromCalibration.test.ts` and
 `FailureDetector.test.ts` do. The counters are plain wrappers, not `vi.spyOn`, which uses these built-ins itself; they
 count none of their own calls, and the originals are put back in a `finally`, also when `fn` throws.
-`test/unit/harness/allocation.test.ts` holds this.
+`klncore/test/unit/testing/allocation.test.ts` holds this.
 
 ## Render
 
@@ -489,7 +490,7 @@ expect(screen.half('L').split('\n')).toEqual([ 'PRESENT POS', /* ... */ ]);
   the computer's inhibits once more. Three satellites with the default altimeter input are a valid unit solution with no
   SDK solution (`GpsSolution.test.ts`). `test/render/harness/gps.test.ts` holds both helpers.
   `holdInhibits(unit, kept)` keeps those inhibits through a power cycle's start model, which would otherwise lift them.
-- **A predicted geometry.** `stubSatellites(skyDeg)` (`predictionStub.ts`) builds stub prediction satellites in use at
+- **A predicted geometry.** `stubSatellites(skyDeg)` (`klncore/testing/gps/predictionStub.ts`) builds stub prediction satellites in use at
   fixed [zenith, azimuth] degrees, for `vi.spyOn(gps.raimPrediction, 'getSatellites').mockReturnValue(...)`.
   `RAIM_ENROUTE_NOT_APPROACH` is a geometry whose RAIM passes the 2 NM and 1 NM alert limits but not the 0.3 NM of the
   approach, on a unit without an altitude input (`NO_ALTIMETER`); its slope was computed outside the project's code.

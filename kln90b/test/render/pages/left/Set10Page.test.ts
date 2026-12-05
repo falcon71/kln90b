@@ -4,7 +4,7 @@ import {bootToSelfTest, bootUnit, HeadlessUnit, settle, untilCalcTick} from '../
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {Screen} from '../../../harness/render/screen';
 import {secondsToFix} from '../../../harness/gps';
-import {SearchMode} from '../../../../src/GpsSearch';
+import {SearchMode} from '@klncore/gps/GpsSearch';
 import {TimeStamp} from '@klncore/data/Time';
 
 const HOUR = 60 * 60 * 1000;

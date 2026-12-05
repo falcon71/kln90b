@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {bootUnit, settle} from '../harness/boot';
 import {NO_ALTIMETER, panelXml} from '../harness/panelXml';
 
-// #550: the behavior tests fly the frozen 2022 sky (test/fixtures/ephemeris-2022); this one boots on the data the
+// #550: the behavior tests fly the frozen 2022 sky (klncore/testing/fixtures/ephemeris-2022); this one boots on the data the
 // package ships, so a new ephemeris that loads but gives no usable sky fails here
 describe('the shipped ephemeris (#550)', () => {
     it('gives a fix with a sane geometry', async () => {

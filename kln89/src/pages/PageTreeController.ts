@@ -50,7 +50,8 @@ export class PageTreeController {
     }
 
     /**
-     * Selects the next subpage in the right pagetree
+     * Selects the next subpage in the right pagetree. The screens of the page shown are read at each step, so a page
+     * whose number of screens changes while it shows (OTH 2) is walked by the number it has now (FourLinePage.numPages)
      * @param direction forward or backwards
      */
     public moveSubpage(direction: number): void {

@@ -12,8 +12,8 @@ import {crossTrackNm, distanceNm, pointBefore, pointFrom} from '../../harness/fl
 import {KLNFixType} from '../../../src/data/flightplan/Flightplan';
 import {NavMode} from '../../../src/data/VolatileMemory';
 import {inhibitAllBut, liftInhibits} from '../../harness/gps';
-import {GpsGeometry, predictRaim, Raim, raimStatus} from '../../../src/GpsSolution';
-import {RAIM_ENROUTE_NOT_APPROACH, stubSatellites} from '../../harness/predictionStub';
+import {GpsGeometry, predictRaim, Raim, raimStatus} from '@klncore/gps/GpsSolution';
+import {RAIM_ENROUTE_NOT_APPROACH, stubSatellites} from '@klncore/testing/gps/predictionStub';
 import {EVT_APPR_ARM} from '../../../src/HEvents';
 
 // The standard world of the flight tests: the final course KAAA - ABC is about 51.0 degrees

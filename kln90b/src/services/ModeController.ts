@@ -18,7 +18,7 @@ import {StatusLineMessageEvents} from "../controls/StatusLine";
 import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
 import {KLNMagvar} from "../data/navdata/KLNMagvar";
 import {roundBearing} from "../data/Coordinates";
-import {predictRaim, Raim, raimStatus} from "../GpsSolution";
+import {predictRaim, Raim, raimStatus} from "@klncore/gps/GpsSolution";
 import {HOURS_TO_SECONDS} from "./KLNNavmath";
 
 const VEC3_CACHE = new Float64Array(3);

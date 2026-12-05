@@ -32,7 +32,9 @@ describe('the services in the props', () => {
 
     it('has the services, which work on the fake sim and the memory navdata', async () => {
         const props = (await bootProps()).props!;
-        expect(props.clock.now().getTimestamp()).toBe(Date.UTC(2026, 5, 1, 12, 0, 0));
+        // The receiver's clock: the sim's time with its random offset of up to 2.5 s at the construction (Gps.ts). With
+        // the harness's seed 1 the receiver takes the second draw after the settings are built, -2486.3 ms
+        expect(props.clock.now().getTimestamp()).toBe(Date.UTC(2026, 5, 1, 12, 0, 0) - 2487);
         expect(props.timezones.current().code).toBe('UTC');
         expect(props.unitFormat.altitudeUnit()).toBe('ft');
         expect(props.airdata.barometer).toBe(29.92);

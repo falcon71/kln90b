@@ -6,8 +6,8 @@ import {messages} from '../../harness/readers';
 import {panelXml} from '../../harness/panelXml';
 import {flyStraight, jammerAt, secondsToFix, spooferAt} from '../../harness/gps';
 import {courseDeg, distanceNm, LatLon, pointFrom} from '../../harness/flight/geo';
-import {GPS} from '../../../src/Gps';
-import {Raim, raimStatus} from '../../../src/GpsSolution';
+import {GPS} from '@klncore/gps/Gps';
+import {Raim, raimStatus} from '@klncore/gps/GpsSolution';
 import {
     ALMANAC_SEARCH_ACQUISITION,
     ALMANAC_SEARCH_ACQUISITION_RANGE,
@@ -18,7 +18,7 @@ import {
     IDLE_ACQUISITION,
     SearchMode,
     WARM_ACQUISITION_RANGE,
-} from '../../../src/GpsSearch';
+} from '@klncore/gps/GpsSearch';
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {halForMode} from '../../../src/services/ModeController';
 import {
@@ -29,11 +29,11 @@ import {
     levelDb,
     noiseRiseDb,
     spooferPowerDb,
-} from '../../../src/GpsTransmitter';
-import {MASK_ZENITH_RAD, MAX_SIGNAL_STEP_S} from '../../../src/GpsSignal';
-import {TransmitterSite} from '../../../src/failures/Transmitters';
+} from '@klncore/gps/GpsTransmitter';
+import {MASK_ZENITH_RAD, MAX_SIGNAL_STEP_S} from '@klncore/gps/GpsSignal';
+import {TransmitterSite} from '@klncore/gps/failures/Transmitters';
 import {NearestAirportFinder} from '../../../src/data/navdata/NearestAirportFinder';
-import {abeamElevationDeg, gainAtElevationDb, levelGainDb, powerForLevelDb} from '../../harness/transmitterGain';
+import {abeamElevationDeg, gainAtElevationDb, levelGainDb, powerForLevelDb} from '@klncore/testing/gps/transmitterGain';
 
 /**
  * #465: jamming from a ground transmitter and what STA 1 shows of it (the design

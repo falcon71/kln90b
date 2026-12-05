@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {airport} from '@klncore/testing/navdata/builders';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
-import {flashLooks, startedUnit} from '../harness/pages';
+import {flashLooks, loseFix, startedUnit} from '../harness/pages';
 import {BootOptions, HeadlessUnit} from '../harness/boot';
 import {PageProps} from '../../src/pages/Page';
 import {InitializationPage} from '../../src/pages/startup/InitializationPage';
@@ -102,7 +102,7 @@ describe('the Initialization page', () => {
             ' N  0\u00B000.00\'           ',
             ' W 89\u00B055.09\' Ok?       ',
         ]);
-        expect(deferred!.calls).toEqual([[0, LONGITUDE]]);
+        expect(deferred!.calls).toEqual([[0, expect.closeTo(LONGITUDE, 9)]]);
         deferred!.searches[0].resolve({ident: 'KXYZ', radialMag: 5, distanceNm: 153.4});
         await unit.ticks();
         expect(unit.screen.text().slice(1)).toEqual([
@@ -133,7 +133,8 @@ describe('the Initialization page', () => {
     });
 
     it('leaves the reference blank at the default position 0\u00B0 0\u00B0, far from the airport', async () => {
-        const {unit} = await initializationUnit({storage: {[KEY + 'clockOffset']: CLOCK_OFFSET}});
+        // Default settings: no stored position and no almanac
+        const {unit} = await initializationUnit({position: undefined, almanac: false, storage: {[KEY + 'clockOffset']: CLOCK_OFFSET}});
         await unit.ticks(2);
         expect(unit.screen.text().slice(1)).toEqual([
             ' WPT:         Ref      ',
@@ -232,7 +233,7 @@ describe('the Initialization page', () => {
         expect(unit.screen.text()[0]).toBe(' 05 DEC 26   1052 LCL  ');
     });
 
-    it('saves an accepted latitude, moves the cursor to the longitude and searches the reference again', async () => {
+    it('gives an accepted latitude to the receiver, moves the cursor to the longitude and searches the reference again', async () => {
         let deferred: ReturnType<typeof deferSearches> | undefined;
         const {unit, props} = await initializationUnit({}, p => deferred = deferSearches(p));
         deferred!.searches[0].resolve({ident: 'KMRJ', radialMag: 78, distanceNm: 13.93});
@@ -253,9 +254,9 @@ describe('the Initialization page', () => {
             ' N  0\u00B006.00\'           ',
             ' W 89\u00B055.09\' Ok?       ',
         ]);
-        expect(props.userSettings.getSetting('lastLatitude').get()).toBe(0.1);
-        expect(unit.storage()[KEY + 'lastLatitude']).toBe(0.1);
-        expect(deferred!.calls).toEqual([[0, LONGITUDE], [0.1, LONGITUDE]]);
+        // The receiver takes the position shown, and searches from it
+        expect([props.gps.coords.lat, props.gps.coords.lon]).toEqual([expect.closeTo(0.1, 9), expect.closeTo(LONGITUDE, 9)]);
+        expect(deferred!.calls).toEqual([[0, expect.closeTo(LONGITUDE, 9)], [expect.closeTo(0.1, 9), expect.closeTo(LONGITUDE, 9)]]);
         expect(await cursorCells(unit)).toEqual(['r3 1-11']);
         deferred!.searches[1].resolve({ident: 'KNEW', radialMag: 67, distanceNm: 15.2});
         await unit.ticks();
@@ -266,7 +267,7 @@ describe('the Initialization page', () => {
         ]);
     });
 
-    it('saves an accepted longitude, moves the cursor to Ok? and searches the reference of the new position', async () => {
+    it('gives an accepted longitude to the receiver, moves the cursor to Ok? and searches the reference of the new position', async () => {
         const {unit, props} = await initializationUnit();
         // W 090\u00B009.00': the airport
         unit.panel.outer(-1);
@@ -282,8 +283,7 @@ describe('the Initialization page', () => {
             ' N  0\u00B000.00\'    ---\u00B0Fr ',
             ' W 90\u00B009.00\' Ok?   0nm ',
         ]);
-        expect(props.userSettings.getSetting('lastLongitude').get()).toBe(-90.15);
-        expect(unit.storage()[KEY + 'lastLongitude']).toBe(-90.15);
+        expect([props.gps.coords.lat, props.gps.coords.lon]).toEqual([expect.closeTo(0, 9), expect.closeTo(-90.15, 9)]);
         expect(await cursorCells(unit)).toEqual(['r3 13-15']);
     });
 
@@ -349,7 +349,7 @@ describe('the Initialization page', () => {
         await unit.ticks(2);
         expect(overlayPage(unit)).toBeInstanceOf(DataBasePage);
         expect(unit.screen.text()[0]).toBe('INTERNATIONAL Data Base');
-        expect(deferred!.calls).toEqual([[0, LONGITUDE]]);
+        expect(deferred!.calls).toEqual([[0, expect.closeTo(LONGITUDE, 9)]]);
         expect(unit.storage()).toEqual(storage);
         expect(consoleError).not.toHaveBeenCalled();
         expect(unit.errors).toEqual([]);
@@ -382,5 +382,117 @@ describe('the Initialization page', () => {
         unit.panel.clr();
         await unit.ticks();
         expect(unit.screen.text()[0]).toBe(' 04 DEC 26   2253 UTC  ');
+    });
+});
+
+describe('the Initialization page, the lock of the date and the time while the receiver has a fix (3-60)', () => {
+    it('skips the date and the time with a fix, and turned on again the cursor starts on the zone', async () => {
+        const {unit, props} = await initializationUnit();
+        props.gps.gpsSatComputer.acquireAndUseSatellites();
+        expect(props.gps.isValid()).toBe(true);
+        expect(await cursorCells(unit)).toEqual(['r3 13-15']);
+        const counterclockwise: string[][] = [];
+        for (let i = 0; i < 4; i++) {
+            unit.panel.outer(-1);
+            counterclockwise.push(await cursorCells(unit));
+        }
+        expect(counterclockwise).toEqual([['r3 1-11'], ['r2 1-11'], ['r0 18-20'], ['r0 18-20']]);
+        unit.panel.crsr();
+        unit.panel.crsr();
+        expect(await cursorCells(unit)).toEqual(['r0 18-20']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('lets the pilot finish a date entry under the cursor when the fix comes, and locks the date once the cursor left it, the time at once', async () => {
+        const {unit, props} = await initializationUnit();
+        unit.panel.crsr();
+        unit.panel.crsr();
+        expect(await cursorCells(unit)).toEqual(['r0 1-9']);
+        props.gps.gpsSatComputer.acquireAndUseSatellites();
+        expect(props.gps.isValid()).toBe(true);
+        expect(await cursorCells(unit)).toEqual(['r0 1-9']);
+        const setClock = vi.spyOn(props.gps, 'setClock');
+        // 07 JAN 26
+        unit.panel.inner(7);
+        unit.panel.outer(1);
+        unit.panel.inner(1);
+        unit.panel.outer(1);
+        unit.panel.inner(3);
+        unit.panel.outer(1);
+        unit.panel.inner(7);
+        unit.panel.ent();
+        expect(setClock).toHaveBeenCalledTimes(1);
+        const set = setClock.mock.calls[0][0];
+        expect([set.getYear(), set.getMonth(), set.getDate()]).toEqual([2026, 0, 7]);
+        // The time was locked while the cursor was on the date, so ENT moves the cursor on to the zone, and the date is
+        // locked behind it. The next calculation tick replaces the entered date by the satellites' time
+        await unit.advance(1000);
+        expect(unit.screen.text()[0]).toBe(' 01 JUN 26   1200 UTC  ');
+        expect(await cursorCells(unit)).toEqual(['r0 18-20']);
+        unit.panel.outer(-1);
+        expect(await cursorCells(unit)).toEqual(['r0 18-20']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('unlocks the date and the time when the fix is lost while the page shows', async () => {
+        const {unit, props} = await initializationUnit();
+        props.gps.gpsSatComputer.acquireAndUseSatellites();
+        await unit.ticks();
+        unit.panel.crsr();
+        unit.panel.crsr();
+        expect(await cursorCells(unit)).toEqual(['r0 18-20']);
+        loseFix(props);
+        await unit.ticks();
+        unit.panel.crsr();
+        unit.panel.crsr();
+        expect(await cursorCells(unit)).toEqual(['r0 1-9']);
+        unit.panel.outer(1);
+        expect(await cursorCells(unit)).toEqual(['r0 13-16']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows the position of the receiver: after the fix, where the aircraft is', async () => {
+        const {unit, props} = await initializationUnit();
+        props.gps.gpsSatComputer.acquireAndUseSatellites();
+        await unit.ticks();
+        expect(unit.screen.text().slice(2).map(row => row.substring(0, 12))).toEqual([' N 47\u00B000.00\'', ' E  8\u00B000.00\'']);
+    });
+});
+
+describe('the Initialization page gives the receiver the position shown', () => {
+    it('takes the longitude shown with an accepted latitude, not the stored one', async () => {
+        const {unit, props} = await initializationUnit();
+        // The receiver's position, shown, differs from the stored one: W 89\u00B030.00'
+        props.gps.initializePosition(0, -89.5);
+        await unit.ticks();
+        expect(unit.screen.text()[3].substring(0, 12)).toBe(' W 89\u00B030.00\'');
+        const initialize = vi.spyOn(props.gps, 'initializePosition');
+        // N 00\u00B006.00'
+        unit.panel.outer(-2);
+        unit.panel.inner(1);
+        unit.panel.outer(3);
+        unit.panel.inner(1);
+        unit.panel.outer(1);
+        unit.panel.inner(7);
+        unit.panel.ent();
+        expect(initialize.mock.calls).toEqual([[expect.closeTo(0.1, 9), expect.closeTo(-89.5, 9)]]);
+    });
+
+    it('takes the latitude shown with an accepted longitude, not the stored one', async () => {
+        const {unit, props} = await initializationUnit();
+        // The receiver's position, shown, differs from the stored one: N 0\u00B030.00'
+        props.gps.initializePosition(0.5, LONGITUDE);
+        await unit.ticks();
+        expect(unit.screen.text()[2].substring(0, 12)).toBe(' N  0\u00B030.00\'');
+        const initialize = vi.spyOn(props.gps, 'initializePosition');
+        // W 090\u00B009.00'
+        unit.panel.outer(-1);
+        unit.panel.inner(1);
+        unit.panel.outer(1);
+        unit.panel.inner(10);
+        unit.panel.outer(3);
+        unit.panel.inner(10);
+        unit.panel.ent();
+        expect(initialize.mock.calls).toEqual([[expect.closeTo(0.5, 9), expect.closeTo(-90.15, 9)]]);
     });
 });

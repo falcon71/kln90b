@@ -6,12 +6,12 @@ import {courseDeg, distanceNm, LatLon, pointFrom} from '../../harness/flight/geo
 import {messages} from '../../harness/readers';
 import {Screen} from '../../harness/render/screen';
 import {NO_ALTIMETER, panelXml} from '../../harness/panelXml';
-import {dbToRatio, fakeSnr, jammerPowerDb, levelDb, spooferEdgeNm, spooferPowerDb} from '../../../src/GpsTransmitter';
-import {MASK_ZENITH_RAD} from '../../../src/GpsSignal';
-import {DEFAULT_FAKE_COUNT, SpooferSite, TransmitterSite} from '../../../src/failures/Transmitters';
-import {SearchMode} from '../../../src/GpsSearch';
-import {GPSEvents, KLNGPSSatComputer} from '../../../src/Gps';
-import {levelGainDb, powerForLevelDb} from '../../harness/transmitterGain';
+import {dbToRatio, fakeSnr, jammerPowerDb, levelDb, spooferEdgeNm, spooferPowerDb} from '@klncore/gps/GpsTransmitter';
+import {MASK_ZENITH_RAD} from '@klncore/gps/GpsSignal';
+import {DEFAULT_FAKE_COUNT, SpooferSite, TransmitterSite} from '@klncore/gps/failures/Transmitters';
+import {SearchMode} from '@klncore/gps/GpsSearch';
+import {GPSEvents, KLNGPSSatComputer} from '@klncore/gps/Gps';
+import {levelGainDb, powerForLevelDb} from '@klncore/testing/gps/transmitterGain';
 
 /**
  * #465: flights into and out of a spoofer's range (design docs/superpowers/specs/2026-11-07-gps-jamming-spoofing-

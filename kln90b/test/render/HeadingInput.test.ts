@@ -13,8 +13,8 @@ import {mount} from '../harness/render/mount';
 import {SensorsIn} from '../../src/Sensors';
 import {Interconnect} from '../../src/Interconnect';
 import {MessageHandler} from '../../src/data/MessageHandler';
-import {LEVEL_ANTENNA} from '../../src/AntennaAttitude';
-import {ExactMeasurement} from '../../src/GpsMeasurement';
+import {LEVEL_ANTENNA} from '@klncore/gps/AntennaAttitude';
+import {ExactMeasurement} from '@klncore/gps/GpsMeasurement';
 import {Cal3Page} from '../../src/pages/left/Cal3Page';
 
 // Public contract (LVars.ts, the wiki page panel.xml customization): L:KLN90B_HeadingInput is the runtime override of

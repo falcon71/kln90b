@@ -13,7 +13,7 @@ import {NullPage} from "./pages/NullPage";
 import {Hardware} from "./Hardware";
 import {VolatileMemory} from "./data/VolatileMemory";
 import {UnitFormat} from "./data/UnitFormat";
-import {BatteryClock} from "./data/BatteryClock";
+import {ReceiverClock} from "./data/ReceiverClock";
 import {Timezones} from "./data/Timezones";
 import {ReferenceAirportSearch} from "./data/navdata/ReferenceAirport";
 import {Interconnect} from "./Interconnect";
@@ -25,6 +25,10 @@ import {Database} from "@klncore/data/navdata/Database";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
 import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {FACILITY_INITIALIZATION, HANG_TIME_MS, PendingCall, PendingCalls, trackFacilityClient} from "@klncore/services/PendingCalls";
+import {GPS} from "@klncore/gps/Gps";
+import {NO_RECEIVER_FAILURES} from "@klncore/gps/failures/ReceiverFailureSource";
+import {PowerEvent} from "@klncore/PowerEvent";
+import {INSTRUMENT_PATH} from "./BorrowedIdentity";
 import {LVAR_POWER} from "./LVars";
 import {VERSION} from "./Version";
 import {
@@ -167,7 +171,30 @@ export class KLN89BCore {
         const airdata = new Airdata(userSettingManager, planeSettings, interconnect);
         const indicator = new IndicatorInputs(planeSettings, interconnect);
 
-        const clock = new BatteryClock(this.userSettings.getSetting('clockOffset'));
+        //The receiver, as the KLN 90B's SensorsIn builds it. Before the power supply, which publishes no power event
+        //before it exists, so that the receiver's own handler of the power event always finds it built
+        const gps = new GPS(this.bus, userSettingManager, {
+            ephemerisUrl: `coui://${INSTRUMENT_PATH}/Assets/gps_ephemeris.json`,
+            sbasUrl: `coui://${INSTRUMENT_PATH}/Assets/gps_sbas.json`,
+            takeHomeMode: false, //No take-home mode (4-48; kln89/CLAUDE.md)
+            gpsAltitude: true, //OTH 1 shows the GPS altitude (3-62, 3-63)
+        }, {
+            //The KLN 89 has neither of the two messages of the KLN 90B (its appendix B has no counterpart of KLN 90B B-3
+            //and B-4), so the receiver's events tell the pilot nothing
+            onSystemTimeUpdated: () => undefined,
+            onPositionDiffers: () => undefined,
+        },
+        //The altitude input is a measurement of the GPS solution (KLN 90B 5-29). Airdata reports none, null, until its
+        //first tick and without a pressure altitude, as on the KLN 90B
+        () => airdata.getIndicatedAlt(),
+        this.platform.createGpsMeasurement(), this.platform.createAntennaAttitude(), this.platform.createSignalRandom(),
+        //Nothing fails before the failure system comes, after the first release (kln89/CLAUDE.md)
+        NO_RECEIVER_FAILURES);
+        //After the receiver's own handler, as the KLN 90B's Sensors does: the receiver has carried its clock over the time
+        //off first, and its reset saves the clock and the position
+        this.bus.getSubscriber<PowerEvent>().on("powerEvent").handle(() => gps.reset());
+
+        const clock = new ReceiverClock(gps);
         const facilityRepository = KLNFacilityRepository.getRepository(this.bus, MAX_USER_WAYPOINTS);
         const facilityLoader = new KLNFacilityLoader(
             trackFacilityClient(this.platform.facilityClient(this.bus), this.pendingCalls),
@@ -190,6 +217,7 @@ export class KLN89BCore {
             database: new Database(() => clock.now()),
             facilityLoader: facilityLoader,
             referenceAirport: new ReferenceAirportSearch(facilityLoader),
+            gps: gps,
         };
 
         //Set only around the power supply's forced power-on of a start with the engine running, so that this one power-on
@@ -230,7 +258,7 @@ export class KLN89BCore {
         });
 
         //The display tick of 250 ms is the KLN 90B's; the KLN 89B is assumed to have the same (TickController.ts)
-        this.tickController = new TickController(this.bus, [this.pageManager], [new InputsTick(indicator, airdata)], []);
+        this.tickController = new TickController(this.bus, [this.pageManager], [new InputsTick(indicator, gps, airdata)], []);
 
         this.hEventPublisher.startPublish();
         console.log(`KLN 89B ${VERSION} ready`);
@@ -244,6 +272,10 @@ export class KLN89BCore {
             } finally {
                 forcingReadyToUse = false;
             }
+            //The receiver is forced to a fix, as the KLN 90B's welcome page forces it, and accepts it without the
+            //transition. Only after the power-on has returned: its power event resets the receiver and cancels a
+            //forced acquisition asked before. The SDK delays it until the satellites are loaded
+            gps.gpsSatComputer.acquireAndUseSatellites();
         }
 
         this.bus.getPublisher<PropsReadyEvent>().pub("propsReady", props);
