@@ -842,7 +842,10 @@ type shares.
 `0` to `9`, a later cell also a blank; `openingChar` gives the SET 5 character clockwise and the one before it
 counter-clockwise; a click searches the cells up to the cursor and the first match fills the cells after it; a prefix
 with a blank searches nothing; `compareIdents` orders the answers by ident, digits first, and equal idents by their
-ICAO. Both read the first 100 answers of the sim's search and sort them. They differ in when an entry starts at SET 5
+ICAO. Both read the first 100 answers of the sim's search and sort them. The sim's answer is itself in that order and
+is cut at its end (read with the sim debugger, 2026-12-05: a search of all types for `K`, `A`, `I`, `KA`, `0`, `1`,
+`R` and `Z` answered sorted by ident, digits before letters, the 100 answers being the first 100 of a longer one, and
+only airports, VORs, NDBs and intersections), so the cut misses no ident that sorts before the ones it keeps. They differ in when an entry starts at SET 5
 and in what they search, so they are two classes:
 
 - **`controls/selects/WaypointSelector.tsx`, the page ident** (`VorSelector`, `NdbSelector`,
@@ -857,7 +860,8 @@ and in what they search, so they are two classes:
   (`approval` set by the page) the cells are in reverse video and flash as a block.
 - **`controls/editors/WaypointEditor.tsx`, the untyped field** (SET 1, `WPT:`, `Ref`): one cursor stop of five cells.
   Closed it shows the owner's value or `empty` (five blanks, or INT 2's underscores); open, the cursor cell is in
-  reverse video and the others underlined. Every first click of an entry starts at SET 5 and drops the ident shown.
+  reverse video and the others underlined, and on the dark tick the cursor cell goes dark with the other cells'
+  characters (the trainer). Every first click of an entry starts at SET 5 and drops the ident shown.
   The fill-in searches all types, keeps only those the unit has pages for (`waypointTypeOfIcao`) and skips the VORs
   that are not in the database (`firstInDatabase`, #489 of the KLN 90B); the search is a prefix search, so the answers
   are not filtered by the prefix again. ENT waits for a fill-in that has not answered, then looks the ident up exactly,
@@ -911,7 +915,8 @@ The KLN 90B's keyboard mode with one mode for the one page area (spec of session
   keys into left clicks.
 - **The keys.** `KLN89BCore` turns a key code into an event: Enter ENT, Delete CLR, Page Up and Page Down the inner
   knob right and left, Home the outer knob right, End and Backspace the outer knob left, a letter or a digit of the
-  number row or the numpad `EVT_KEY:<key>` in capitals; nothing else, the space bar neither. `MainPage` gives a key event
+  number row or the numpad `EVT_KEY:<key>` in capitals; the plus and the minus key of the main block and of the numpad
+  `EVT_KEY:+` and `EVT_KEY:-` (the sign of `OffsetEditor`); nothing else, the space bar neither. `MainPage` gives a key event
   to `routeKeyboardEvent` (`services/KeyboardService.ts`) before anything else, which hands the key to the field under
   the cursor and adds no cursor step: an ident cell (`IdentCell.keyboard`) sets its character as a click would and moves
   the cursor to the next cell, `WaypointEditor.keyboard` opens an entry with the key itself (not at SET 5) and moves its

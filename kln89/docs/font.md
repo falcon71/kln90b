@@ -160,8 +160,8 @@ and an airport is its `+`:
 
 The cursor is drawn by the fields (`src/controls/FieldLook.ts`), the message prompt and the scratchpad in reverse
 video by the status column (`src/controls/StatusColumn.tsx`); the deviation indicator is drawn only as the fixed
-picture of the Self Test page, the glyph `self-test-cdi`, until session 8. None of it has been seen in the sim yet
-("Open"). The readings of 2026-12-04 are in
+picture of the Self Test page, the glyph `self-test-cdi`, until session 8. The maintainer saw all of it in the sim on
+2026-12-05, and it looks right. The readings of 2026-12-04 are in
 [the trainer record](../../docs/kln89-trainer-record.md) and, with every detail, in
 [the report](../../docs/kln89-trainer-data/2026-12-04/report-display-font.md). What the fonts are built for:
 
@@ -174,7 +174,7 @@ picture of the Self Test page, the glyph `self-test-cdi`, until session 8. None 
 - **Reverse video** is a fully lit cell with a dark glyph: the reverse font. The trainer uses it for a pending entry,
   for the character that is being edited, for the message prompt and for a scratchpad message. The unit uses it so far
   for the message prompt, the scratchpad, the active part of an open entry in an editor, the cursor cell of an open
-  waypoint entry, the ident of a waypoint shown for its approval and the `NoSuch Wpt` message of the Initialization
+  waypoint entry (both go dark as a whole in the dark phase, on the one clock of the other cells' characters), the ident of a waypoint shown for its approval and the `NoSuch Wpt` message of the Initialization
   page. **The bars of the start-up animation** are blanks in the reverse font: a blank in reverse video
   lights every dot of its cell, and the text rows touch, so a bar of reverse blanks in all four rows is lit from dot
   row 0 to dot row 35 and dark below, as the trainer draws it (`animationRows` in `src/pages/StartupTiming.ts`).
@@ -222,7 +222,5 @@ of the popped-out panel.
   font of the same size, but they were not compared dot by dot.
 - The trainer's demo data base has no special use airspace, so the arrows of the nearest SUA page other than the up
   arrow, and that page itself, were not seen.
-- Only the font of the cells has been seen in the sim (2026-12-04). The cursor with the underline font and the
-  underline-only font, the reverse font of the message prompt and the scratchpad, whose glyphs have the most dots, and
-  the positions of the frame have been seen in Chromium only, and so have the bars of the start-up animation and the
-  airplane of the logo. The map font is not used yet.
+- Every font but the map font, the frame, the start-up animation and the logo have been seen in the sim (the
+  maintainer, 2026-12-04 and 2026-12-05). The map font is not used yet.
