@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {AirportFacility, EventBus, Facility, FacilitySearchType, FacilityType, ICAO, NdbFacility, RunwaySurfaceType, UnitType, UserFacility, UserFacilityType, VorFacility} from '@microsoft/msfs-sdk';
-import {ActualFacilityClient, KLNFacilityLoader} from '../../../src/data/navdata/KLNFacilityLoader';
+import {ActualFacilityClient, KLNFacilityLoader} from '@klncore/data/navdata/KLNFacilityLoader';
 import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {KLN90BUserWaypointsSettings} from '../../../src/settings/KLN90BUserWaypoints';
 import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';

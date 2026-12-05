@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {EventBus, FacilityType, VorClass, VorType} from '@microsoft/msfs-sdk';
-import {ActualFacilityClient, KLNFacilityLoader} from '../../../../src/data/navdata/KLNFacilityLoader';
+import {ActualFacilityClient, KLNFacilityLoader} from '@klncore/data/navdata/KLNFacilityLoader';
 import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {NearestUtils} from '../../../../src/data/navdata/NearestUtils';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';

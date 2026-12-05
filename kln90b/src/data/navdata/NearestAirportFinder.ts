@@ -7,7 +7,7 @@ import {
     UnitType,
 } from "@microsoft/msfs-sdk";
 import {AirportFinder} from "../../failures/Transmitters";
-import {KLNFacilityLoader, KLNNearestAirportFacilitySearchSession} from "./KLNFacilityLoader";
+import {KLNFacilityLoader, KLNNearestAirportFacilitySearchSession} from "@klncore/data/navdata/KLNFacilityLoader";
 import {HARD_SURFACE_MASK} from "./NearestList";
 import {TEMPORARY_WAYPOINT, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 

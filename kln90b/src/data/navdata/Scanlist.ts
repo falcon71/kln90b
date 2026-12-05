@@ -1,7 +1,7 @@
 import {EventBus, FacilityClient, FacilitySearchType, ICAO, IcaoValue} from "@microsoft/msfs-sdk";
 import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {filterInDatabase, firstInDatabase, lastInDatabase} from "./DatabaseVor";
-import type {KLNFacilityLoader} from "./KLNFacilityLoader";
+import type {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
 import {isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
 
 const TARGET_CACHE_SIZE = 1000;

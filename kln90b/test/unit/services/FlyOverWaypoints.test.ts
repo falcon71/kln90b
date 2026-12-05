@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus, Facility, FacilityClient, ICAO} from '@microsoft/msfs-sdk';
 import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
-import {ActualFacilityClient, KLNFacilityLoader} from '../../../src/data/navdata/KLNFacilityLoader';
+import {ActualFacilityClient, KLNFacilityLoader} from '@klncore/data/navdata/KLNFacilityLoader';
 import {isSidStarFlyOver} from '../../../src/services/FlyOverWaypoints';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';

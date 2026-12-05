@@ -58,7 +58,7 @@ import {NearestUtils} from "./data/navdata/NearestUtils";
 import {RemarksManager} from "./settings/RemarksManager";
 import {Nearestlists} from "./data/navdata/NearestList";
 import {NearestAirportFinder} from "./data/navdata/NearestAirportFinder";
-import {KLNFacilityLoader} from "./data/navdata/KLNFacilityLoader";
+import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
 import {isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
 import {UserWaypointPersistor} from "./settings/UserWaypointPersistor";
 import {Scanlists} from "./data/navdata/Scanlist";

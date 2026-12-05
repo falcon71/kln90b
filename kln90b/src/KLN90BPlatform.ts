@@ -1,6 +1,6 @@
 import {EventBus, FacilityLoader, FacilityRepository, FlightPlanRouteManager} from "@microsoft/msfs-sdk";
 import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
-import {ActualFacilityClient} from "./data/navdata/KLNFacilityLoader";
+import {ActualFacilityClient} from "@klncore/data/navdata/KLNFacilityLoader";
 import {GpsMeasurement, SimulatedMeasurement} from "./GpsMeasurement";
 import {AntennaAttitudeSource, SimVarAntennaAttitude} from "./AntennaAttitude";
 import {MAX_USER_WAYPOINTS} from "./settings/KLN90BUserWaypoints";

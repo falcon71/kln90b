@@ -5,11 +5,13 @@ import {
     UserFacilityType,
 } from '@microsoft/msfs-sdk';
 import {ActualFacilityClient, KLNFacilityLoader} from '../../../../src/data/navdata/KLNFacilityLoader';
-import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
-import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
-import {clearStatic} from '../../../harness/singletons';
-import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
+import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {MemoryFacilityClient} from '../../../../testing/navdata/MemoryFacilityClient';
+import {airport, intersection, ndb, vor} from '../../../../testing/navdata/builders';
+import {clearStatic} from '../../../../testing/sim/staticCaches';
+
+/** The limit of user waypoints these tests pass to the repository */
+const MAX_USER_WAYPOINTS = 250;
 
 beforeEach(() => clearStatic(KLNFacilityRepository, 'INSTANCE', false));
 
@@ -38,7 +40,7 @@ const sup = (ident: string, lat: number, lon: number): UserFacility => ({
 const describeIcao = (icao: IcaoValue) => `${icao.ident} ${icao.type} ${icao.region}`.trim();
 
 describe('KLNFacilityLoader.searchByIdentWithIcaoStructs', () => {
-    // 3-21: scanning visits the waypoints in alphanumeric order, and the scan list is built from these search results.
+    // KLN 90B 3-21: scanning visits the waypoints in alphanumeric order, and the scan list is built from these search results.
     // The user waypoints (region XX) come from the repository and the others from the sim database; the two lists
     // have to be merged into one sorted list. The unit's searches always use a prefix of at least one character
     // (the scan list starts with the characters 0 to Z).
@@ -54,7 +56,7 @@ describe('KLNFacilityLoader.searchByIdentWithIcaoStructs', () => {
         expect(results.map(icao => icao.region)).toEqual(['XX', 'K1', 'XX']);
     });
 
-    // 3-21: numbers are lower in order than letters, so K98 comes before KAAF. The merged list keeps that order
+    // KLN 90B 3-21: numbers are lower in order than letters, so K98 comes before KAAF. The merged list keeps that order
     // across both sources.
     it('puts numbers before letters across user and database waypoints (3-21)', async () => {
         const {loader} = setup(
@@ -67,9 +69,9 @@ describe('KLNFacilityLoader.searchByIdentWithIcaoStructs', () => {
         expect(results.map(describeIcao)).toEqual(['K98 A XX', 'K99 A', 'KAAB A', 'KAAF A XX']);
     });
 
-    // 3-21: each waypoint type page scans its own type (step 1 selects APT, VOR, NDB, INT or SUP). The user waypoints
+    // KLN 90B 3-21: each waypoint type page scans its own type (step 1 selects APT, VOR, NDB, INT or SUP). The user waypoints
     // of the other types stay out of a type's list. FacilitySearchType.All is the search of the waypoint entry, which
-    // takes an identifier of any type (3-14).
+    // takes an identifier of any type (KLN 90B 3-14).
     describe('a user waypoint of each type', () => {
         const user = () => [
             userAirport('ABA', 47, 8),
@@ -95,7 +97,7 @@ describe('KLNFacilityLoader.searchByIdentWithIcaoStructs', () => {
         });
     });
 
-    // 3-14, 3-21: the search offers the waypoints that begin with the characters entered so far
+    // KLN 90B 3-14, KLN 90B 3-21: the search offers the waypoints that begin with the characters entered so far
     it('finds a user waypoint by the start of its ident, not by a match inside it (3-14)', async () => {
         const {loader} = setup([], [sup('XAB', 47, 8), sup('AB', 47, 8), sup('ABC', 47, 8), sup('A', 47, 8)]);
 
@@ -116,7 +118,7 @@ describe('KLNFacilityLoader.searchByIdentWithIcaoStructs', () => {
 });
 
 describe('KLNFacilityLoader.findNearestFacilitiesByIdent', () => {
-    // 3-15: the Duplicate Waypoint page lists every waypoint with the entered identifier, the one closest to the
+    // KLN 90B 3-15: the Duplicate Waypoint page lists every waypoint with the entered identifier, the one closest to the
     // aircraft first. A user waypoint with the identifier of a database waypoint of another type is one of them.
     // Distances from N47 E8 along the meridian: the user VOR 6 NM, the NDB 30 NM, the intersection 120 NM.
     it('lists every waypoint with exactly that ident from both sources, nearest first (3-15)', async () => {
@@ -234,7 +236,7 @@ describe('KLNFacilityLoader nearest search sessions', () => {
         return {added: r.added.map(i => i.ident).sort(), removed: r.removed.map(i => i.ident).sort()};
     }
 
-    // 5-45: the nearest functions work with user-defined waypoints (the page says so for a unit without a database
+    // KLN 90B 5-45: the nearest functions work with user-defined waypoints (the page says so for a unit without a database
     // cartridge), so a user VOR belongs in the nearest VOR list next to the database VORs.
     it('merges user waypoints into the nearest VOR list (5-45)', async () => {
         const {loader} = setup([vor('DBV', 47.1, 8)], [vor('USV', 47.2, 8, {region: 'XX'})]);
@@ -254,7 +256,7 @@ describe('KLNFacilityLoader nearest search sessions', () => {
         expect(await search(session)).toEqual({added: [], removed: ['USV']});
     });
 
-    // 3-22, 3-23: only airports with a runway of at least the SET 3 length qualify, and with HRD only hard runways.
+    // KLN 90B 3-22, KLN 90B 3-23: only airports with a runway of at least the SET 3 length qualify, and with HRD only hard runways.
     // A user airport created on APT 1 has an unknown runway (Apt1Page stores a length of -10 m). The pages do not say
     // what the nearest list does with it; the last test below records what the code does.
     // setExtendedAirportFilters takes the length in meters (the SET 3 value converted by NearestList).

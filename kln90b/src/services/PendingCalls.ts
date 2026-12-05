@@ -1,5 +1,5 @@
 import {ICAO, IcaoValue} from '@microsoft/msfs-sdk';
-import {ActualFacilityClient} from '../data/navdata/KLNFacilityLoader';
+import {ActualFacilityClient} from '@klncore/data/navdata/KLNFacilityLoader';
 
 /** A facility call pending for longer than this is reported as hung (#416) */
 export const HANG_TIME_MS = 60_000;

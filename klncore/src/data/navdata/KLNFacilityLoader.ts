@@ -33,8 +33,8 @@ import {
     VorFacility,
     VorType,
 } from "@microsoft/msfs-sdk";
-import {KLNFacilityRepository, KLNRepoSearchableFacilityTypes} from "@klncore/data/navdata/KLNFacilityRepository";
-import {isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
+import {KLNFacilityRepository, KLNRepoSearchableFacilityTypes} from "./KLNFacilityRepository";
+import {isCodedTerminalIntersection} from "./IcaoBuilder";
 
 /**
  * #542: the most results asked of the sim's ident search while looking past coded terminal intersections. The longest
@@ -181,7 +181,7 @@ export class KLNNearestVorSearchSession extends KLNCoherentNearestSearchSession<
      */
     public setVorFilter(classMask: number, typeMask: number): void {
         //#128: the masks are flags (1 << value), as for the sim's session. #206: a user VOR has the type Unknown (the
-        //user waypoint loaders, the VOR page); it takes part anyway (5-45). Its class Unknown is filtered by the class mask
+        //user waypoint loaders, the VOR page); it takes part anyway (KLN 90B 5-45). Its class Unknown is filtered by the class mask
         this.repoSearchSession.seFacilityFilter(f => BitFlags.isAny(BitFlags.createFlag(f.vorClass), classMask)
             && (f.type === VorType.Unknown || BitFlags.isAny(BitFlags.createFlag(f.type), typeMask)));
         this.coherentSearchSession.setVorFilter(classMask, typeMask);
@@ -275,7 +275,7 @@ export class KLNFacilityLoader implements FacilityClient {
     }
 
     /**
-     * The ident search of the lookups: autofill and ENT of an ident entry, the duplicate page (3-15) and the free idents.
+     * The ident search of the lookups: autofill and ENT of an ident entry, the duplicate page (KLN 90B 3-15) and the free idents.
      * The KLN 89 trainer finds no coded terminal intersection by its ident (2026-11-26 and 2026-11-28, #542), but the
      * sim's search returns them. The sim's answer is sorted by ident and a cut one keeps the first idents (sim check of
      * 2026-11-28), so the request is widened while the coded ones leave fewer than maxItems of a full answer
@@ -293,7 +293,7 @@ export class KLNFacilityLoader implements FacilityClient {
     }
 
     /**
-     * The sim's answer as it is, with the user waypoints added. #542: the scan list (3-21) decides from the length of
+     * The sim's answer as it is, with the user waypoints added. #542: the scan list (KLN 90B 3-21) decides from the length of
      * the sim's answer whether it was cut, and hides the coded terminal intersections itself
      */
     public async searchByIdentWithIcaoStructsUnfiltered(filter: FacilitySearchType, ident: string, maxItems = 40): Promise<IcaoValue[]> {

@@ -1,7 +1,9 @@
 import {describe, expect, it} from 'vitest';
-import {FacilitySearchType, FacilityType, ICAO, RunwayUtils, UnitType} from '@microsoft/msfs-sdk';
+import {EventBus, FacilitySearchType, FacilityType, ICAO, RunwayUtils, UnitType} from '@microsoft/msfs-sdk';
 import {airport, intersection, ndb, vor} from '../../../testing/navdata/builders';
 import {MemoryFacilityClient} from '../../../testing/navdata/MemoryFacilityClient';
+import {ActualFacilityClient, KLNFacilityLoader} from '../../../src/data/navdata/KLNFacilityLoader';
+import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
 
 const abc = vor('ABC', 47.5, 8.9);
 const abd = vor('ABD', 48.5, 8.9);
@@ -89,6 +91,13 @@ describe('MemoryFacilityClient', () => {
         });
     });
 
+    it('serves KLNFacilityLoader', async () => {
+        const loader = new KLNFacilityLoader(client as unknown as ActualFacilityClient, KLNFacilityRepository.getRepository(new EventBus(), 250));
+        await expect(loader.getFacility(FacilityType.VOR, abc.icaoStruct)).resolves.toBe(abc);
+        const session = await loader.startNearestSearchSessionWithIcaoStructs(FacilitySearchType.Vor);
+        const result = await session.searchNearest(47.3, 8.9, nm(20), 10);
+        expect(result.added.map(i => i.ident)).toEqual(['ABC']);
+    });
 });
 
 describe('builders', () => {
