@@ -1,30 +1,9 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {EventBus, GPSSatellite, GPSSatelliteState} from '@microsoft/msfs-sdk';
-import {Failures} from '../../../src/failures/Failures';
 import {ReceiverView, GpsFailures, FAULT_SWITCH_S} from '../../../src/failures/GpsFailures';
 import {GpsGeometry} from '../../../src/GpsSolution';
-import {FailureKey} from '../../../src/failures/FailureCatalog';
-import {KLN90BFailureSettings} from '../../../src/settings/KLN90BFailureSettings';
-import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../src/settings/KLN90BPlaneSettings';
-import {clearStatic} from '../../harness/singletons';
-
-function plane(takeHomeMode: boolean): KLN90PlaneSettings {
-    return {
-        takeHomeMode, basePath: '', debugMode: false, vfrOnly: false,
-        input: {
-            altimeterInterfaced: true, obsSource: 1, headingInput: false, headingSimVar: '', electricitySimVar: '',
-            airdata: {isInterfaced: false, baroSource: 0, interface: DataInterface.RS232},
-            obsInterface: ObsInterface.ANALOG, headingInterface: DataInterface.ARINC429,
-            fuelComputer: {isInterfaced: false} as KLN90PlaneSettings['input']['fuelComputer'],
-            externalSwitches: {legObsSwitchInstalled: false, appArmSwitchInstalled: false},
-        },
-        output: {
-            obsTarget: 0, altitudeAlertEnabled: false, writeGPSSimVars: true, rmiInterface: RmiInterface.OBI, rmiInstalled: false,
-            dataInterface: DataInterface.ARINC429,
-            externalAnnunciators: {msgInstalled: false, wptInstalled: false, armInstalled: false, actvInstalled: false},
-        },
-    };
-}
+import {ReceiverFailureKey} from '../../../src/failures/ReceiverFailureSource';
+import {MemoryReceiverFailures} from '../../harness/MemoryReceiverFailures';
 
 const deg = (d: number) => d * Math.PI / 180;
 
@@ -38,19 +17,16 @@ let sats: GPSSatellite[];
 let solutionPrns: number[];
 let solution: GpsGeometry;
 let valid: boolean;
-let settings: ReturnType<typeof KLN90BFailureSettings.getManager>;
-let failures: Failures;
+let failures: MemoryReceiverFailures;
 let gf: GpsFailures;
 
 /** @param stored failure settings saved before the construction, as from an earlier session */
-function build(takeHome = false, random: () => number = () => 0.5, stored: Partial<Record<`failure_${FailureKey}`, string>> = {}) {
-    clearStatic(KLN90BFailureSettings, 'INSTANCE', false);
+function build(takeHome = false, random: () => number = () => 0.5, stored: Partial<Record<`failure_${ReceiverFailureKey}`, string>> = {}) {
     const bus = new EventBus();
-    settings = KLN90BFailureSettings.getManager(bus);
+    failures = new MemoryReceiverFailures(bus);
     for (const name of Object.keys(stored) as (keyof typeof stored)[]) {
-        settings.getSetting(name).set(stored[name]!);
+        failures.setText(name.slice('failure_'.length) as ReceiverFailureKey, stored[name]!);
     }
-    failures = new Failures(bus, settings, plane(takeHome));
     const receiver: ReceiverView = {
         satellites: () => sats,
         solutionPrns: () => solutionPrns,
@@ -133,11 +109,11 @@ describe('GpsFailures receiver failures', () => {
 
 describe('GpsFailures faulty satellite', () => {
     function storedFault(): { prn: number, biasM: number, rampS: number, elapsedS: number } {
-        return JSON.parse(settings.getSetting('failure_faultySatellite').get());
+        return JSON.parse(failures.text('faultySatellite'));
     }
 
     function storeFault(text: string) {
-        settings.getSetting('failure_faultySatellite').set(text);
+        failures.setText('faultySatellite', text);
     }
 
     function good(measurements = 6, maxSlope = 1): GpsGeometry {
@@ -341,7 +317,7 @@ describe('GpsFailures faulty satellite', () => {
         solutionPrns = [2];
         failures.fail('faultySatellite');
         run(0, 10);
-        settings.getSetting('failure_faultySatellite').set('');
+        failures.setText('faultySatellite', '');
         gf.tick(11);
         expect(gf.faultyPrn).toBeNull();
         expect(gf.faultyBiasM).toBe(0);
@@ -372,7 +348,7 @@ describe('GpsFailures faulty satellite', () => {
         gf.tick(0);
         expect(gf.faultyPrn).toBe(2);
         expect(gf.faultyBiasM).toBe(1000);
-        settings.getSetting('failure_faultySatellite').set('');
+        failures.setText('faultySatellite', '');
         expect(gf.faultyPrn).toBeNull();
         expect(gf.faultyBiasM).toBe(0);
     });

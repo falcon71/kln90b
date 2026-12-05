@@ -1,41 +1,17 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
-import {Failures} from '../../../src/failures/Failures';
+import {MemoryReceiverFailures} from '../../harness/MemoryReceiverFailures';
 import {formatReceiverCode, ReceiverErrors} from '../../../src/failures/ReceiverErrors';
-import {KLN90BFailureSettings} from '../../../src/settings/KLN90BFailureSettings';
-import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../src/settings/KLN90BPlaneSettings';
-import {clearStatic} from '../../harness/singletons';
-
-function plane(takeHomeMode: boolean): KLN90PlaneSettings {
-    return {
-        takeHomeMode, basePath: '', debugMode: false, vfrOnly: false,
-        input: {
-            altimeterInterfaced: true, obsSource: 1, headingInput: false, headingSimVar: '', electricitySimVar: '',
-            airdata: {isInterfaced: false, baroSource: 0, interface: DataInterface.RS232},
-            obsInterface: ObsInterface.ANALOG, headingInterface: DataInterface.ARINC429,
-            fuelComputer: {isInterfaced: false} as KLN90PlaneSettings['input']['fuelComputer'],
-            externalSwitches: {legObsSwitchInstalled: false, appArmSwitchInstalled: false},
-        },
-        output: {
-            obsTarget: 0, altitudeAlertEnabled: false, writeGPSSimVars: true, rmiInterface: RmiInterface.OBI, rmiInstalled: false,
-            dataInterface: DataInterface.ARINC429,
-            externalAnnunciators: {msgInstalled: false, wptInstalled: false, armInstalled: false, actvInstalled: false},
-        },
-    };
-}
 
 let bus: EventBus;
-let settings: ReturnType<typeof KLN90BFailureSettings.getManager>;
-let failures: Failures;
+let failures: MemoryReceiverFailures;
 let re: ReceiverErrors;
 let rnd: number;
 let randomSpy: ReturnType<typeof vi.fn<() => number>>;
 
 function build(takeHome = false) {
-    clearStatic(KLN90BFailureSettings, 'INSTANCE', false);
     bus = new EventBus();
-    settings = KLN90BFailureSettings.getManager(bus);
-    failures = new Failures(bus, settings, plane(takeHome));
+    failures = new MemoryReceiverFailures(bus);
     make(takeHome);
 }
 
@@ -46,7 +22,7 @@ function make(takeHome = false) {
 }
 
 function values(key: 'gpsAntenna' | 'rcvrMemory' | 'rcvrHardware' | 'rcvrInit' | 'rcvrEeprom' | 'antennaGain') {
-    return JSON.parse(settings.getSetting(`failure_${key}`).get());
+    return JSON.parse(failures.text(key));
 }
 
 beforeEach(() => {
@@ -98,7 +74,7 @@ describe('gpsAntenna', () => {
     });
 
     it('draws missing values once and saves them', () => {
-        settings.getSetting('failure_gpsAntenna').set('{}');
+        failures.setText('gpsAntenna', '{}');
         rnd = 0.2;
         make();
         expect(re.code).toBe(0x110);
@@ -110,7 +86,7 @@ describe('gpsAntenna', () => {
     });
 
     it('draws anew when the values are unusable', () => {
-        settings.getSetting('failure_gpsAntenna').set('{"short":7}');
+        failures.setText('gpsAntenna', '{"short":7}');
         rnd = 0.7;
         make();
         expect(re.code).toBe(0x10);
@@ -341,7 +317,7 @@ describe('antennaGain', () => {
     });
 
     it('draws anew when the stored loss is out of range', () => {
-        settings.getSetting('failure_antennaGain').set('{"lossDb":99}');
+        failures.setText('antennaGain', '{"lossDb":99}');
         rnd = 0;
         make();
         expect(re.antennaLossDb).toBe(6);
@@ -350,7 +326,7 @@ describe('antennaGain', () => {
 
 describe('junk stored values', () => {
     it('a hardware code that is no code is drawn anew', () => {
-        settings.getSetting('failure_rcvrHardware').set('{"code":8}');
+        failures.setText('rcvrHardware', '{"code":8}');
         rnd = 0.2;
         make();
         failures.fail('rcvrHardware');
@@ -362,7 +338,7 @@ describe('junk stored values', () => {
     });
 
     it('a transient value that is no bit is drawn anew', () => {
-        settings.getSetting('failure_rcvrInit').set('{"transient":7}');
+        failures.setText('rcvrInit', '{"transient":7}');
         rnd = 0.1;
         make();
         failures.fail('rcvrInit');
@@ -372,7 +348,7 @@ describe('junk stored values', () => {
     });
 
     it('a loss below the range is drawn anew', () => {
-        settings.getSetting('failure_antennaGain').set('{"lossDb":2}');
+        failures.setText('antennaGain', '{"lossDb":2}');
         rnd = 0;
         make();
         failures.fail('antennaGain');

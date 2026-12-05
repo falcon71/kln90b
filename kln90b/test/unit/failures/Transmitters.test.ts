@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {EventBus, GeoPoint, UnitType} from '@microsoft/msfs-sdk';
-import {Failures} from '../../../src/failures/Failures';
+import {MemoryReceiverFailures} from '../../harness/MemoryReceiverFailures';
 import {AirportFinder, SpooferSite, TransmitterInputs, Transmitters} from '../../../src/failures/Transmitters';
 import {
     dbToRatio,
@@ -12,9 +12,6 @@ import {
     spooferEdgeNm,
     spooferPowerDb,
 } from '../../../src/GpsTransmitter';
-import {KLN90BFailureSettings} from '../../../src/settings/KLN90BFailureSettings';
-import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../src/settings/KLN90BPlaneSettings';
-import {clearStatic} from '../../harness/singletons';
 import {mulberry32} from '@klncore/testing/sim/random';
 import {abeamElevationDeg, gainAtElevationDb, levelGainDb} from '../../harness/transmitterGain';
 
@@ -29,24 +26,6 @@ vi.mock('../../../src/GpsTransmitter', async importOriginal => {
  * "Transmitters", "Power", "The fake signals", "Placement" and "Persistence". The expected distances are measured here with
  * the SDK's GeoPoint and the edges with the physics of GpsTransmitter.ts, never read back from the service.
  */
-
-function plane(takeHomeMode: boolean): KLN90PlaneSettings {
-    return {
-        takeHomeMode, basePath: '', debugMode: false, vfrOnly: false,
-        input: {
-            altimeterInterfaced: true, obsSource: 1, headingInput: false, headingSimVar: '', electricitySimVar: '',
-            airdata: {isInterfaced: false, baroSource: 0, interface: DataInterface.RS232},
-            obsInterface: ObsInterface.ANALOG, headingInterface: DataInterface.ARINC429,
-            fuelComputer: {isInterfaced: false} as KLN90PlaneSettings['input']['fuelComputer'],
-            externalSwitches: {legObsSwitchInstalled: false, appArmSwitchInstalled: false},
-        },
-        output: {
-            obsTarget: 0, altitudeAlertEnabled: false, writeGPSSimVars: true, rmiInterface: RmiInterface.OBI, rmiInstalled: false,
-            dataInterface: DataInterface.ARINC429,
-            externalAnnunciators: {msgInstalled: false, wptInstalled: false, armInstalled: false, actvInstalled: false},
-        },
-    };
-}
 
 interface LatLon {
     lat: number;
@@ -110,16 +89,19 @@ function inputs(at: LatLon, aglFt: number, simTimeS: number, onGround = false, g
     };
 }
 
-let settings: ReturnType<typeof KLN90BFailureSettings.getManager>;
-let failures: Failures;
+let failures: MemoryReceiverFailures;
+/** The stored text of the two transmitter failures, as the assertions read it */
+const settings = {
+    getSetting: (name: 'failure_gpsJamming' | 'failure_gpsSpoofing') => ({
+        get: () => failures.text(name.slice('failure_'.length) as 'gpsJamming' | 'gpsSpoofing'),
+    }),
+};
 let tx: Transmitters;
 let draws: number;
 
 function build(takeHome = false, random: () => number = mulberry32(1)) {
-    clearStatic(KLN90BFailureSettings, 'INSTANCE', false);
     const bus = new EventBus();
-    settings = KLN90BFailureSettings.getManager(bus);
-    failures = new Failures(bus, settings, plane(takeHome));
+    failures = new MemoryReceiverFailures(bus);
     draws = 0;
     tx = new Transmitters(bus, failures, takeHome, () => {
         draws++;
@@ -128,7 +110,7 @@ function build(takeHome = false, random: () => number = mulberry32(1)) {
 }
 
 function stored(key: 'gpsJamming' | 'gpsSpoofing'): Record<string, number> {
-    return JSON.parse(settings.getSetting(`failure_${key}`).get());
+    return JSON.parse(failures.text(key));
 }
 
 function countWrites(): { count: number } {
@@ -459,7 +441,7 @@ describe('Transmitters: leaving and the reference altitude (#465)', () => {
 
     it('the leave edge is solved again as the reference grows: a site beyond the edge at 10,000 ft is kept after a climb to 35,000 ft', () => {
         const values = {...offset(HOME, 90, 200), powerDb: jammerPowerDb(150), refAglFt: 10000};
-        settings.getSetting('failure_gpsJamming').set(JSON.stringify(values));
+        failures.setText('gpsJamming', JSON.stringify(values));
         expect(jammerEdgeNm(values.powerDb, 10000)).toBeLessThan(200); // Preconditions
         expect(jammerEdgeNm(values.powerDb, 35000)).toBeGreaterThan(200);
         // 100 NM from the site: the edge at 10,000 ft is solved and the site kept
@@ -499,7 +481,7 @@ describe('Transmitters: leaving and the reference altitude (#465)', () => {
             ...offset(HOME, 90, 50), powerDb, refAglFt: 10000,
             falseLat: 46, falseLon: 7, falseAltFt: 1400, shiftMs: -3.6e7, clockM: 1000,
         };
-        settings.getSetting('failure_gpsSpoofing').set(JSON.stringify(values));
+        failures.setText('gpsSpoofing', JSON.stringify(values));
         tx.tick(inputs(HOME, 10000, 1000));
         expect(tx.spoofer).toEqual(values); // Precondition: loaded
         const site = {lat: values.lat, lon: values.lon};
@@ -524,7 +506,7 @@ describe('Transmitters: leaving and the reference altitude (#465)', () => {
             ...offset(HOME, 90, (edge8 + edge30) / 2), powerDb, refAglFt: 10000,
             falseLat: 46, falseLon: 7, falseAltFt: 1400, shiftMs: -3.6e7, clockM: 1000,
         };
-        settings.getSetting('failure_gpsSpoofing').set(JSON.stringify(values));
+        failures.setText('gpsSpoofing', JSON.stringify(values));
         tx.tick(inputs(HOME, 10000, 1000));
         expect(tx.spoofer).toEqual(values);
         tx.setFakeCount(30);
@@ -542,7 +524,7 @@ describe('Transmitters: leaving and the reference altitude (#465)', () => {
             ...offset(HOME, 90, (edge1 + edge8) / 2), powerDb, refAglFt: 10000,
             falseLat: 46, falseLon: 7, falseAltFt: 1400, shiftMs: -3.6e7, clockM: 1000,
         };
-        settings.getSetting('failure_gpsSpoofing').set(JSON.stringify(values));
+        failures.setText('gpsSpoofing', JSON.stringify(values));
         tx.setFakeCount(1);
         tx.tick(inputs(HOME, 10000, 1000));
         expect(tx.spoofer).toEqual(values);
@@ -591,7 +573,7 @@ describe('Transmitters: persistence (#465)', () => {
     function storeJammer(at: LatLon, bearing: number, nm: number, refAglFt = 10000): Record<string, number> {
         const p = offset(at, bearing, nm);
         const values = {lat: p.lat, lon: p.lon, powerDb: jammerPowerDb(150), refAglFt};
-        settings.getSetting('failure_gpsJamming').set(JSON.stringify(values));
+        failures.setText('gpsJamming', JSON.stringify(values));
         return values;
     }
 
@@ -640,7 +622,7 @@ describe('Transmitters: persistence (#465)', () => {
         '{"lat":47,"lon":8,"powerDb":null,"refAglFt":10000}',
         '{"lon":8,"powerDb":70,"refAglFt":10000}',
     ])('values that do not parse are generated anew: %s', text => {
-        settings.getSetting('failure_gpsJamming').set(text);
+        failures.setText('gpsJamming', text);
         expect(() => tx.tick(inputs(HOME, 10000, 1000))).not.toThrow();
         const v = stored('gpsJamming');
         expect(Object.keys(v).sort()).toEqual(['lat', 'lon', 'powerDb', 'refAglFt']);
@@ -652,7 +634,7 @@ describe('Transmitters: persistence (#465)', () => {
     it('a stored spoofer without its spoofer values is generated anew', () => {
         const finder = new FakeFinder(null);
         tx.setAirportFinder(finder);
-        settings.getSetting('failure_gpsSpoofing').set('{"lat":47,"lon":8.5,"powerDb":120,"refAglFt":10000}');
+        failures.setText('gpsSpoofing', '{"lat":47,"lon":8.5,"powerDb":120,"refAglFt":10000}');
         tx.tick(inputs(HOME, 10000, 1000));
         expect(finder.calls).toHaveLength(1);
     });
@@ -661,7 +643,7 @@ describe('Transmitters: persistence (#465)', () => {
         const finder = new FakeFinder(null);
         tx.setAirportFinder(finder);
         const values = {lat: 47, lon: 8.5, powerDb: 100, refAglFt: 12000, falseLat: 46, falseLon: 7, falseAltFt: 1400, shiftMs: -3.6e7, clockM: 1000};
-        settings.getSetting('failure_gpsSpoofing').set(JSON.stringify(values));
+        failures.setText('gpsSpoofing', JSON.stringify(values));
         tx.tick(inputs(HOME, 10000, 1000));
         await flush();
         expect(tx.spoofer).toEqual(values);
@@ -682,7 +664,7 @@ describe('Transmitters: persistence (#465)', () => {
     });
 
     it('refresh with values that do not parse draws, saves and places nothing', () => {
-        settings.getSetting('failure_gpsJamming').set('{}');
+        failures.setText('gpsJamming', '{}');
         tx.refresh(inputs(HOME, 10000, 1000));
         expect(draws).toBe(0);
         expect(settings.getSetting('failure_gpsJamming').get()).toBe('{}');
@@ -891,7 +873,7 @@ describe('Transmitters: the spoofer (#465)', () => {
     it('a stored text cleared without an event is not readable and gives no level at the next tick', () => {
         failures.fail('gpsJamming');
         tx.tick(inputs(HOME, 0, 1000, true));
-        settings.getSetting('failure_gpsJamming').set('');
+        failures.setText('gpsJamming', '');
         expect(tx.jammer).toBeNull();
         tx.tick(inputs(HOME, 0, 1001, true));
         expect(tx.jammerRatio).toBe(0);
@@ -901,7 +883,7 @@ describe('Transmitters: the spoofer (#465)', () => {
         failures.fail('gpsJamming');
         tx.tick(inputs(HOME, 0, 1000, true));
         const first = {...tx.jammer!};
-        settings.getSetting('failure_gpsJamming').set('');
+        failures.setText('gpsJamming', '');
         failures.fail('gpsJamming');
         expect(tx.jammer).toBeNull(); // Nothing until the generation of the next tick
         tx.tick(inputs(HOME, 0, 1001, true));
@@ -938,7 +920,7 @@ describe('Transmitters: the levels (#465)', () => {
     // Final review (2026-11-08): the fake signals travel the spoofer's slant range on top of the range they claim (RangeErrors)
     it("the spoofer's slant range over the horizontal distance and the height above the mast, 0 without a level", () => {
         const values = {...offset(HOME, 90, 50), powerDb: spooferPowerDb(400), refAglFt: 10000, falseLat: 46, falseLon: 7, falseAltFt: 1400, shiftMs: -3.6e7, clockM: 1000};
-        settings.getSetting('failure_gpsSpoofing').set(JSON.stringify(values));
+        failures.setText('gpsSpoofing', JSON.stringify(values));
         expect(tx.spooferSlantM).toBe(0);
         tx.tick(inputs(HOME, 10000, 1000));
         expect(tx.spooferRatio).toBeGreaterThan(0); // Precondition
@@ -969,7 +951,7 @@ describe('Transmitters: the levels (#465)', () => {
     // under the horizon: level -13.09 dB, banked 20 degrees toward it -6.17 (+6.9 dB), 20 degrees away -23.09 (-10 dB)
     it('banking toward the jammer raises its level, banking away lowers it', () => {
         const values = {...offset(HOME, 90, 50), powerDb: jammerPowerDb(150), refAglFt: 10000};
-        settings.getSetting('failure_gpsJamming').set(JSON.stringify(values));
+        failures.setText('gpsJamming', JSON.stringify(values));
         const level = inputs(HOME, 10000, 1000);
         tx.tick(level);
         const flat = tx.jammerRatio;
@@ -984,7 +966,7 @@ describe('Transmitters: the levels (#465)', () => {
 
     it('the level falls with the slant range, 6 dB from 20 to 40 NM in line of sight, less the gain the steeper depression loses', () => {
         const values = {...offset(HOME, 90, 20), powerDb: jammerPowerDb(150), refAglFt: 10000};
-        settings.getSetting('failure_gpsJamming').set(JSON.stringify(values));
+        failures.setText('gpsJamming', JSON.stringify(values));
         tx.tick(inputs(HOME, 10000, 1000));
         const near = tx.jammerRatio;
         tx.tick(inputs(offset(values, 270, 40), 10000, 1001));
