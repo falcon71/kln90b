@@ -41,8 +41,9 @@ What is in `src/` now:
 - `settings/PanelXmlReader.ts`: finds a unit's `<Instrument>` in the aircraft's `panel.xml` by the name the unit
   passes in, reads a dotted key as text, boolean or choice, and collects a problem line for each rejected value. Each
   unit's parser holds its keys and uses the reader.
-- `data/`: the sunrise and sunset, the time helpers, the type aliases of the units and the conversions of the air
-  data (`Conversions.ts`).
+- `data/`: the sunrise and sunset, the time helpers, the type aliases of the units, the conversions of the air
+  data (`Conversions.ts`), and `SavedWaypoint.ts`, a waypoint kept over a power cycle in a user setting as its V2 ICAO
+  string (#192).
 - `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with
   `KLNFacilityRepository`, the user waypoints of the unit, and `IcaoBuilder` has the ICAO conventions of the user and
   temporary waypoints. `Database` gives the cycle of the navdata: whether it is current, its expiration as a
