@@ -42,11 +42,11 @@ export function standardRoute() {
  * an enroute fix ENRAA 60 NM north of KPRC. Unlike the IAF = FAF worlds of ModeController.test.ts and HEvents.test.ts
  * (#129), the FAF is a fix of its own here, and the step-down fix lets a test check that APR does not come back past the
  * FAF. Store [enraa, kprc] in FPL 0 and load the approach with unit.panel.loadProcedure('APT 8'). Fresh objects on
- * every call.
+ * every call. `center` moves KPRC and the whole world with it.
  */
-export function approachWorld() {
-    const kprcBase = airport('KPRC', 47.0, 8.0);
-    const mapaa = intersection('MAPAA', 47.0, 8.0);
+export function approachWorld(center: LatLon = {lat: 47.0, lon: 8.0}) {
+    const kprcBase = airport('KPRC', center.lat, center.lon);
+    const mapaa = intersection('MAPAA', center.lat, center.lon);
     const at = (nmNorthOfMap: number) => pointFrom(mapaa, 0, nmNorthOfMap);
     const fafaa = intersection('FAFAA', at(5).lat, at(5).lon);
     const sdfaa = intersection('SDFAA', at(2.5).lat, at(2.5).lon);
