@@ -53,7 +53,7 @@ import {TransmitterStatus} from "./services/TransmitterStatus";
 import {KLN90BFailureSettings} from "./settings/KLN90BFailureSettings";
 import {KLN90BEepromSettings} from "./settings/KLN90BEepromSettings";
 import {EepromCalibration} from "./failures/EepromCalibration";
-import {VolatileMemory} from "./data/VolatileMemory";
+import {NavMode, VolatileMemory} from "./data/VolatileMemory";
 import {NearestUtils} from "./data/navdata/NearestUtils";
 import {RemarksManager} from "./settings/RemarksManager";
 import {Nearestlists} from "./data/navdata/NearestList";
@@ -447,7 +447,16 @@ export class KLN90BCore {
         const airspaceAlert = new AirspaceAlert(this.userSettings, sensors, this.messageHandler, facilityLoader, memory.navPage);
         const vnav = new Vnav(memory.navPage, sensors, flightplans[0]);
 
-        const magvar = new KLNMagvar(sensors, memory.navPage);
+        const navPage = memory.navPage;
+        const magvar = new KLNMagvar(() => sensors.in.gps.coords, {
+            get userMagvar(): number {
+                return navPage.userMagvar;
+            },
+            set userMagvar(value: number) {
+                navPage.userMagvar = value;
+            },
+            obsWaypoint: () => navPage.navmode === NavMode.ENR_OBS || navPage.navmode === NavMode.ARM_OBS ? navPage.activeWaypoint.getActiveWpt() : null,
+        });
 
         const modeController = new ModeController(this.bus, memory.navPage, flightplans[0], this.planeSettings, sensors, magvar);
 
