@@ -17,7 +17,6 @@ import {
 import {Degrees, Feet, Knots} from "@klncore/data/Units";
 import {TimeStamp} from "@klncore/data/Time";
 import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
-import {MessageHandler, OneTimeMessage} from "./data/MessageHandler";
 import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {TICK_TIME_CALC} from "@klncore/TickController";
 import {
@@ -359,6 +358,14 @@ export interface GpsOptions {
     readonly takeHomeMode: boolean;
 }
 
+/** What the unit does when the receiver reports an event; the unit decides how the pilot is told */
+export interface GpsListener {
+    /** The satellites moved the unit's clock by more than 10 minutes (KLN 90B B-4) */
+    onSystemTimeUpdated(): void;
+    /** The first fix after a power-on is more than 2 NM from the stored position (KLN 90B B-3) */
+    onPositionDiffers(): void;
+}
+
 export class GPS {
     /** One object for the life of the unit, updated in place (#402): no reader keeps it */
     public readonly coords: GeoPoint;
@@ -461,7 +468,7 @@ export class GPS {
      * @param signalRandom the random source of the signals' fades and estimate noise (#467)
      * @param failures the failure service; the receiver failures, jamming and the faulty satellite act here (#460)
      */
-    constructor(private bus: EventBus, private userSettings: UserSettingManager<CoreUserSettingsTypes>, options: GpsOptions, private readonly messageHandler: MessageHandler,
+    constructor(private bus: EventBus, private userSettings: UserSettingManager<CoreUserSettingsTypes>, options: GpsOptions, private readonly listener: GpsListener,
                 private readonly indicatedAltitude: () => Feet | null, measurement: GpsMeasurement, antenna: AntennaAttitudeSource,
                 signalRandom: () => number, failures: Failures) {
         this.takeHomeMode = options.takeHomeMode;
@@ -1204,7 +1211,7 @@ export class GPS {
 
     /** B-4: SYSTEM TIME UPDATED TO GPS TIME, and the time for the pages that show it */
     private timeUpdated(time: TimeStamp): void {
-        this.messageHandler.addMessage(new OneTimeMessage(["SYSTEM TIME UPDATED", "TO GPS TIME"]));
+        this.listener.onSystemTimeUpdated();
         this.bus.getPublisher<GPSEvents>().pub("timeUpdatedEvent", time);
         this.saveClock();
     }
@@ -1229,7 +1236,7 @@ export class GPS {
         //would compare with the position where the fix was lost (#454). Before coords takes the new position. #461: after
         //a wipe there is no stored position to compare with
         if (firstFix && !this.noStoredPosition && UnitType.GA_RADIAN.convertTo(this.coords.distance(pos), UnitType.NMILE) > 2) {
-            this.messageHandler.addMessage(new OneTimeMessage(["POSITION DIFFERS FROM", "LAST POSITION BY > 2NM"]));
+            this.listener.onPositionDiffers();
         }
         this.noStoredPosition = false;
 

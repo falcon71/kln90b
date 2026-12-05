@@ -19,7 +19,7 @@ import {Airdata} from "@klncore/inputs/Airdata";
 import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
 import {CalcTickable} from "@klncore/TickController";
 import {AudioGenerator} from "./services/AudioGenerator";
-import {MessageHandler} from "./data/MessageHandler";
+import {MessageHandler, OneTimeMessage} from "./data/MessageHandler";
 import {NavMode, TO} from "./data/VolatileMemory";
 import {
     LVAR_ANNUN_TEST,
@@ -326,7 +326,10 @@ export class SensorsIn implements CalcTickable {
             ephemerisUrl: `coui://${options.basePath}/Assets/gps_ephemeris.json`,
             sbasUrl: `coui://${options.basePath}/Assets/gps_sbas.json`,
             takeHomeMode: options.takeHomeMode,
-        }, messageHandler, () => this.airdata.getIndicatedAlt(), gpsMeasurement, antenna, signalRandom, failures);
+        }, {
+            onSystemTimeUpdated: () => messageHandler.addMessage(new OneTimeMessage(["SYSTEM TIME UPDATED", "TO GPS TIME"])),
+            onPositionDiffers: () => messageHandler.addMessage(new OneTimeMessage(["POSITION DIFFERS FROM", "LAST POSITION BY > 2NM"])),
+        }, () => this.airdata.getIndicatedAlt(), gpsMeasurement, antenna, signalRandom, failures);
         this.fuelComputer = new FuelComputer(options, interconnect, userSettings);
         //Pages and selectors built before the first tick (a force-ready start) see the heading input already (#458)
         this.indicator = new IndicatorInputs(options, interconnect);
