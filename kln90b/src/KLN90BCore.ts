@@ -117,7 +117,7 @@ import {KlnEfbSaver} from "./services/KlnEfbSaver";
 import {KlnEfbLoader} from "./services/KlnEfbLoader";
 import {WTFlightplanSync} from "./services/WTFlightplanSync";
 import {BrightnessManager} from "./BrightnessManager";
-import {PendingCalls, trackFacilityClient} from "./services/PendingCalls";
+import {PendingCalls, trackFacilityClient} from "@klncore/services/PendingCalls";
 import KEY_ENTER = KeyCode.KEY_ENTER;
 import KEY_PAGE_UP = KeyCode.KEY_PAGE_UP;
 import KEY_PAGE_DOWN = KeyCode.KEY_PAGE_DOWN;

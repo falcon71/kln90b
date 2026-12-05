@@ -6,7 +6,7 @@ import {
     PendingCalls,
     trackFacilityClient,
 } from '../../../src/services/PendingCalls';
-import {ActualFacilityClient} from '@klncore/data/navdata/KLNFacilityLoader';
+import {ActualFacilityClient} from '../../../src/data/navdata/KLNFacilityLoader';
 
 function deferred<T>() {
     let resolve!: (value: T) => void;

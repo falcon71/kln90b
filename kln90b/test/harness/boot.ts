@@ -404,7 +404,7 @@ function failedBoot({core, env, errors, consoleErrors, rejections}: PreparedBoot
  * platform overrides methods of FakePlatform, for example a facility client whose nearest session rejects.
  *
  * It waits up to 70 s: a call of the boot that never answers is reported by the self-test of the Turn-On page once it
- * has been pending for 60 s (HANG_TIME_MS in src/services/PendingCalls.ts, #416), and the rest is the margin.
+ * has been pending for 60 s (HANG_TIME_MS in klncore/src/services/PendingCalls.ts, #416), and the rest is the margin.
  *
  * The boot stays marked incomplete, so the teardown tolerates singletons that were never created.
  * @throws Error if the unit came up (propsReady fired), or if no error came within 70 s
