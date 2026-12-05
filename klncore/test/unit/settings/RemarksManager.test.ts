@@ -235,6 +235,29 @@ describe('the conversion of the remarks of earlier versions (#562)', () => {
         expect(reloaded.getRemarks(apt('KBBB'))).toEqual(['NEW        ', '           ', '           ']);
     });
 
+    // #562: until migrate has resolved, the old remark is the airport's remark: the page shows it and a save carries it along
+    it('returns the old lines of an airport whose format-0 remark waits for migrate', () => {
+        formatSetting.set(0);
+        setSlot(0, 'KAAALINE1      LINE2      LINE3      ');
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
+
+        expect(manager.getRemarks(apt('KAAA'))).toEqual(['LINE1      ', 'LINE2      ', 'LINE3      ']);
+        expect(manager.getRemarks(apt('KBBB'))).toEqual(EMPTY_LINES);
+    });
+
+    it('keeps the other two old lines when one line is saved while the remark waits for migrate', async () => {
+        formatSetting.set(0);
+        setSlot(0, 'KAAALINE1      LINE2      LINE3      ');
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
+
+        const [, line2, line3] = manager.getRemarks(apt('KAAA'));
+        manager.saveRemarks(apt('KAAA'), ['CHANGED    ', line2, line3]);
+        await manager.migrate(loaderWith());
+
+        expect(manager.getRemarks(apt('KAAA'))).toEqual(['CHANGED    ', 'LINE2      ', 'LINE3      ']);
+        expect(idents(manager)).toEqual(['KAAA']);
+    });
+
     // The sim's ident search is a prefix search: ABCD answers the search for ABC, but it is not the airport ABC
     it('takes only an airport of the exact ident, not one the prefix search finds', async () => {
         formatSetting.set(0);

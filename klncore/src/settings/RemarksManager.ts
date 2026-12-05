@@ -98,6 +98,15 @@ export class RemarksManager {
         if (this.remarks.hasOwnProperty(key)) {
             return this.remarks[key];
         }
+        //#562: a format-0 remark that waits for migrate is keyed by ident, and the old format had only airports. Until
+        //migrate has found its airport it is the remark of the airport of that ident, so that the page shows it and a save
+        //carries its lines along
+        if (this.pending !== null && icao.type === 'A') {
+            const old = this.pending.find(p => p.ident === icao.ident);
+            if (old !== undefined) {
+                return old.lines;
+            }
+        }
         const empty = " ".repeat(this.lineLength);
         return [empty, empty, empty];
     }
