@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {FacilityType, ICAO} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS} from '../../../harness/boot';
-import {ndb} from '../../../harness/navdata/builders';
+import {ndb} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {userWaypoints} from '../../../harness/readers';
 

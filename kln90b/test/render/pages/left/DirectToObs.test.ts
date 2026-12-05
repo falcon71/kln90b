@@ -5,7 +5,7 @@ import {standardRoute} from '../../../harness/fixtures';
 import {NO_OBS, panelXml} from '../../../harness/panelXml';
 import {activeIdent, fplIdents} from '../../../harness/readers';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
-import {intersection, vor} from '../../../harness/navdata/builders';
+import {intersection, vor} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
 import {courseDeg, crossTrackNm, finalCourseDeg, pointBefore, pointFrom} from '../../../harness/flight/geo';

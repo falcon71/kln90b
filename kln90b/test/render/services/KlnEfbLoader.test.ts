@@ -6,17 +6,18 @@ import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
 import {standardRoute} from '../../harness/fixtures';
 import {efbRoute, EfbRouteSpec} from '../../harness/platform';
-import {airport, intersection, vor} from '../../harness/navdata/builders';
+import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../harness/render/screen';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
 import {APR_ARM_SWITCH, NO_GPS_SIMVARS, NO_OBS, panelXml, PanelOptions, VFR_ONLY} from '../../harness/panelXml';
 import {activeIdent, fplIdents, messages, userWaypoints} from '../../harness/readers';
-import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {showSuperNav5} from '../../harness/render/superNav5';
 import {MessagePage} from '../../../src/controls/MessagePage';
 import {approach, Leg, sid, star, withProcedures} from '../../harness/navdata/procedures';
 import {pointBefore, pointFrom} from '../../harness/flight/geo';
 import {KLNLegType} from '../../../src/data/flightplan/Flightplan';
+import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 
 const kaaa = airport('KAAA', 47.0, 8.0);
 const kbbb = airport('KBBB', 47.4, 8.0);
@@ -55,7 +56,7 @@ describe('EFB route import of lat/lon legs (34a9cb0, #15)', () => {
     // waypoints of the route are in the facility repository, where the waypoint lookup finds them.
     it('registers both temporary waypoints in the facility repository, in region XY (#15)', async () => {
         const unit = await bootWithTwoLatLonLegs();
-        const repository = KLNFacilityRepository.getRepository(unit.props.bus);
+        const repository = KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS);
 
         const entries = userWaypoints(unit, FacilityType.USR).map(fac => [fac.icaoStruct.ident, fac.icaoStruct.region, fac.lat, fac.lon]);
 

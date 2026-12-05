@@ -1,5 +1,6 @@
 import {SimVarValueType} from "@microsoft/msfs-sdk";
 import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from "./settings/KLN90BPlaneSettings";
+import {AircraftInputPorts, InputPort, SimVarInput} from "@klncore/inputs/InputPort";
 import {CommandedSignal, FailedInputPort, FailedOutputPort, Lamp} from "./failures/FailureCatalog";
 
 //The physical interfaces of the unit, one object each, after the interconnect drawing (Installation manual 006-10521-0005
@@ -20,20 +21,6 @@ export interface OutputPort {
     readonly isTransmitting: boolean;
 
     write(simVar: string, unit: SimVarValueType | string, value: number | boolean | string): void;
-}
-
-/**
- * One physical input of the unit
- */
-export interface InputPort {
-    readonly name: string;
-    /**
-     * False while nothing arrives on this interface: a failure of the part is effective (#458). Readers check it once
-     * per tick, not per SimVar
-     */
-    readonly isReceiving: boolean;
-
-    read(simVar: string, unit: SimVarValueType | string): any;
 }
 
 /**
@@ -172,27 +159,6 @@ export class LampOutput extends SimVarOutput {
     }
 }
 
-export class SimVarInput implements InputPort {
-    /**
-     * @param name The name of the interface
-     * @param isFailed Whether a failure of the part is effective; never, for a port no failure takes
-     */
-    constructor(public readonly name: string, private readonly isFailed: () => boolean = () => false) {
-    }
-
-    /**
-     * False while a failure of the part is effective (#458). read() does not look: the readers ask once per tick and
-     * treat the value as missing
-     */
-    public get isReceiving(): boolean {
-        return !this.isFailed();
-    }
-
-    public read(simVar: string, unit: SimVarValueType | string): any {
-        return SimVar.GetSimVarValue(simVar, unit);
-    }
-}
-
 /**
  * Where a write goes that must not reach the sim: the GPS SimVars without Output.WriteGPSSimVars. It drops every write,
  * in a null-state pass too
@@ -266,7 +232,7 @@ export class ApproachLampGroup implements OutputPort {
  * at runtime takes effect at the next write. That holds only while no consumer stores what a getter returned: keep the
  * Interconnect and ask it at the moment of the access
  */
-export class Interconnect {
+export class Interconnect implements AircraftInputPorts {
 
     private readonly pass = new NullStatePass();
 

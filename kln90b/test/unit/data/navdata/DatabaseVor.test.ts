@@ -1,8 +1,8 @@
 import {describe, expect, it, vi} from 'vitest';
 import {FacilityClient, ICAO, VorType} from '@microsoft/msfs-sdk';
 import {filterInDatabase, firstInDatabase, isInDatabase, lastInDatabase} from '../../../../src/data/navdata/DatabaseVor';
-import {MemoryFacilityClient} from '../../../harness/navdata/MemoryFacilityClient';
-import {airport, ndb, vor} from '../../../harness/navdata/builders';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
+import {airport, ndb, vor} from '@klncore/testing/navdata/builders';
 
 // 2-2: the database holds VORs with their DME indicator. The sim lists localizers, VOTs and TACAN-only stations as VOR
 // facilities too; the unit's database has none of them (#489)

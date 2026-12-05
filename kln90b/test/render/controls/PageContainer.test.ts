@@ -4,7 +4,7 @@ import {Screen} from '../../harness/render/screen';
 import {showSuperNav5} from '../../harness/render/superNav5';
 import {fplIdents} from '../../harness/readers';
 import {savedFlightplan} from '../../harness/storage';
-import {airport} from '../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {MainPage} from '../../../src/pages/MainPage';
 
 describe('keyboard mode (characterization, #75)', () => {

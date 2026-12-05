@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {KLNFlightplanLeg, KLNLegType} from '../../../src/data/flightplan/Flightplan';
 import {EfbSegment, fitEfbRoute} from '../../../src/services/EfbRouteFit';
-import {intersection} from '../../harness/navdata/builders';
+import {intersection} from '@klncore/testing/navdata/builders';
 import {identsOf} from '../../harness/readers';
 
 const leg = (ident: string, type: KLNLegType): KLNFlightplanLeg => ({wpt: intersection(ident, 47, 8), type});

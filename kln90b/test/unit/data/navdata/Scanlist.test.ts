@@ -1,11 +1,12 @@
 import {describe, expect, it, vi} from 'vitest';
 import {EventBus, Facility, FacilitySearchType, ICAO, IcaoValue, UserFacilityType, VorType} from '@microsoft/msfs-sdk';
 import {FacilityLoaderScanlist, MAX_SCROLL_SPEED, ScanlistFacilityClient} from '../../../../src/data/navdata/Scanlist';
-import {ActualFacilityClient, KLNFacilityLoader} from '../../../../src/data/navdata/KLNFacilityLoader';
-import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
-import {MemoryFacilityClient} from '../../../harness/navdata/MemoryFacilityClient';
-import {airport, intersection, ndb, vor} from '../../../harness/navdata/builders';
+import {ActualFacilityClient, KLNFacilityLoader} from '@klncore/data/navdata/KLNFacilityLoader';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
+import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {clearStatic} from '../../../harness/singletons';
+import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 
 /**
  * The scan list's private job: the cache is filled in the background and an error there is only a rejection.
@@ -450,7 +451,7 @@ describe('FacilityLoaderScanlist with no user waypoints (characterization, #42 0
     function userScanlist(userWaypoints: Facility[]): FacilityLoaderScanlist {
         clearStatic(KLNFacilityRepository, 'INSTANCE', false);
         const bus = new EventBus();
-        const repo = KLNFacilityRepository.getRepository(bus);
+        const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
         userWaypoints.forEach(f => repo.add(f));
         const loader = new KLNFacilityLoader(new MemoryFacilityClient([]) as unknown as ActualFacilityClient, repo);
         return new FacilityLoaderScanlist(FacilitySearchType.User, loader, bus);
@@ -1159,7 +1160,7 @@ describe('FacilityLoaderScanlist while its cache refills (#428)', () => {
     async function oneUserWaypoint() {
         clearStatic(KLNFacilityRepository, 'INSTANCE', false);
         const bus = new EventBus();
-        const repo = KLNFacilityRepository.getRepository(bus);
+        const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
         const usra = {
             icao: '', icaoStruct: ICAO.value('U', 'XX', '', 'USRA'), name: '', lat: 47, lon: 8, region: 'XX', city: '',
             isTemporary: false, userFacilityType: UserFacilityType.LAT_LONG,
@@ -1219,7 +1220,7 @@ describe('FacilityLoaderScanlist of the user waypoints', () => {
     it('scans to a user waypoint added after the list was built', async () => {
         clearStatic(KLNFacilityRepository, 'INSTANCE', false);
         const bus = new EventBus();
-        const repo = KLNFacilityRepository.getRepository(bus);
+        const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
         repo.add(user('USRA', 47));
         const loader = new KLNFacilityLoader(new MemoryFacilityClient([]) as unknown as ActualFacilityClient, repo);
         const list = new FacilityLoaderScanlist(FacilitySearchType.User, loader, bus);

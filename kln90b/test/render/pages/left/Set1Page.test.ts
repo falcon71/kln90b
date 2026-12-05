@@ -3,7 +3,7 @@ import {bootToSelfTest, bootUnit, HeadlessUnit, moveAircraft, settle} from '../.
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {messages} from '../../../harness/readers';
 import {Screen} from '../../../harness/render/screen';
-import {airport} from '../../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {OneTimeMessage} from '../../../../src/data/MessageHandler';
 import {blinkCycle} from '../../../harness/render/blink';
 

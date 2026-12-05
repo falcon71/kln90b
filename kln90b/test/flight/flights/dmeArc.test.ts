@@ -3,7 +3,7 @@ import {FixTypeFlags, GeoCircle, LegTurnDirection} from '@microsoft/msfs-sdk';
 import {Flight} from '../../harness/flight/Flight';
 import {ManualPilot} from '../../harness/flight/pilots';
 import {World} from '../../harness/flight/World';
-import {airport, intersection, vor} from '../../harness/navdata/builders';
+import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '../../harness/navdata/procedures';
 import {APR_ARM_SWITCH, HEADING_INPUT, panelXml} from '../../harness/panelXml';
 import {savedFlightplan} from '../../harness/storage';

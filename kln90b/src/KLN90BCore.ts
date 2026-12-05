@@ -58,8 +58,8 @@ import {NearestUtils} from "./data/navdata/NearestUtils";
 import {RemarksManager} from "./settings/RemarksManager";
 import {Nearestlists} from "./data/navdata/NearestList";
 import {NearestAirportFinder} from "./data/navdata/NearestAirportFinder";
-import {KLNFacilityLoader} from "./data/navdata/KLNFacilityLoader";
-import {isCodedTerminalIntersection} from "./data/navdata/IcaoBuilder";
+import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
+import {isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
 import {UserWaypointPersistor} from "./settings/UserWaypointPersistor";
 import {Scanlists} from "./data/navdata/Scanlist";
 import {
@@ -101,7 +101,7 @@ import {Vnav} from "./services/Vnav";
 import {VnavAlert} from "./services/VnavAlert";
 import {TemporaryWaypointDeleter} from "./services/TemporaryWaypointDeleter";
 import {ModeController} from "./services/ModeController";
-import {Database} from "./data/navdata/Database";
+import {Database} from "@klncore/data/navdata/Database";
 import {KLNMagvar} from "./data/navdata/KLNMagvar";
 import {buildPersistentMessages} from "./data/PersistentMessages";
 import {Flightplan} from "./data/flightplan/Flightplan";
@@ -117,7 +117,7 @@ import {KlnEfbSaver} from "./services/KlnEfbSaver";
 import {KlnEfbLoader} from "./services/KlnEfbLoader";
 import {WTFlightplanSync} from "./services/WTFlightplanSync";
 import {BrightnessManager} from "./BrightnessManager";
-import {PendingCalls, trackFacilityClient} from "./services/PendingCalls";
+import {PendingCalls, trackFacilityClient} from "@klncore/services/PendingCalls";
 import KEY_ENTER = KeyCode.KEY_ENTER;
 import KEY_PAGE_UP = KeyCode.KEY_PAGE_UP;
 import KEY_PAGE_DOWN = KeyCode.KEY_PAGE_DOWN;
@@ -522,7 +522,7 @@ export class KLN90BCore {
                 msa: msa,
                 vnav: vnav,
                 modeController: modeController,
-                database: new Database(sensors),
+                database: new Database(() => sensors.in.gps.timeZulu),
                 magvar: magvar,
                 sidstar: sidstar,
                 pendingCalls: this.pendingCalls,

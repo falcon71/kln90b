@@ -6,7 +6,7 @@ import {bootUnit, HeadlessUnit} from '../../../harness/boot';
 import {mount} from '../../../harness/render/mount';
 import {UiElement} from '../../../../src/pages/Page';
 import {Screen} from '../../../harness/render/screen';
-import {intersection} from '../../../harness/navdata/builders';
+import {intersection} from '@klncore/testing/navdata/builders';
 
 const text = (editor: UiElement): string => mount(editor).text();
 

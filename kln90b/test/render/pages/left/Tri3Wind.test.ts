@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {bootUnit} from '../../../harness/boot';
-import {airport} from '../../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {setTriFigures} from '../../../harness/triSettings';
 

@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {Flight, nmBefore} from '../../harness/flight/Flight';
 import {World} from '../../harness/flight/World';
 import {standardRoute} from '../../harness/fixtures';
-import {airport} from '../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../harness/storage';
 import {angleBetween, courseDeg, finalCourseDeg, pointBefore, pointFrom} from '../../harness/flight/geo';
 import {turnStackLength} from '../../harness/readers';

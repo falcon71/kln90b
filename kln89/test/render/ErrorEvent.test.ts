@@ -1,5 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {bootUnit} from '../harness/boot';
+import {START_UP_MS} from '../harness/pages';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -19,6 +20,14 @@ describe('the error event', () => {
         expect(consoleError.mock.calls).toEqual([[failure]]);
 
         unit.panel.power();
+        await unit.advance(START_UP_MS);
+        // One ENT per start-up page: Self Test, Initialization, Data Base
+        unit.panel.ent();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
         expect(unit.screen.text()[3]).toBe('NAV 1 |                ');
         expect(unit.errors).toEqual([failure]);
     });

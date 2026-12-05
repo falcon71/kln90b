@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {AirportFacility, AirportPrivateType, BoundaryType, RunwayLightingType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS, settle} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
-import {airport, intersection, ndb, vor} from '../../../harness/navdata/builders';
+import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {airspace} from '../../../harness/navdata/airspaces';
 import {savedFlightplan, storedSetting} from '../../../harness/storage';
 

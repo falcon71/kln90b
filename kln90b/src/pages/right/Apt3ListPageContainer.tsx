@@ -3,7 +3,7 @@ import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {AirportSelector} from "../../controls/selects/AirportSelector";
 import {unpackFacility, WaypointPage} from "./WaypointPage";
-import {isUserWaypoint} from "../../data/navdata/IcaoBuilder";
+import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {WaypointPageState} from "../../data/VolatileMemory";
 import {CreateWaypointMessage} from "../../controls/selects/CreateWaypointMessage";
 import {Apt1Page} from "./Apt1Page";

@@ -6,9 +6,9 @@ import {
 import {RunwayChoice, SidStar} from '../../../../src/data/navdata/SidStar';
 import {KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
 import {Sensors} from '../../../../src/Sensors';
-import {airport, intersection, vor} from '../../../harness/navdata/builders';
+import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, sid, star} from '../../../harness/navdata/procedures';
-import {MemoryFacilityClient} from '../../../harness/navdata/MemoryFacilityClient';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {EARTH_RADIUS_NM, pointFrom} from '../../../harness/flight/geo';
 import {identsOf} from '../../../harness/readers';
 

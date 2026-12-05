@@ -10,8 +10,10 @@ sources into its bundle. It grows on demand, when the KLN 89 needs something the
 
 - `src/` is what the units import as `@klncore/…`. It ships in both units.
 - `testing/` is test support for all projects, imported as `@klncore/testing/…`: the fakes of the sim globals
-  (`testing/sim/`), without which the SDK does not even load in Node. It never ships: the rollup alias does not
-  resolve it.
+  (`testing/sim/`), without which the SDK does not even load in Node, with `staticCaches.ts`, which clears the SDK's
+  static caches and a singleton by name between two booted units; and the navdata fakes (`testing/navdata/`):
+  `MemoryFacilityClient`, the facility client over a list of facilities, the builders `airport()`, `vor()`, `ndb()`
+  and `intersection()`, and the distance helpers they need. It never ships: the rollup alias does not resolve it.
 - `tools/` is build tooling both units use: the rollup alias plugin and the generator of a package's `layout.json`.
 - `test/` holds the core's own tests, one Vitest project in Node.
 
@@ -29,7 +31,18 @@ What is in `src/` now:
 - `settings/PanelXmlReader.ts`: finds a unit's `<Instrument>` in the aircraft's `panel.xml` by the name the unit
   passes in, reads a dotted key as text, boolean or choice, and collects a problem line for each rejected value. Each
   unit's parser holds its keys and uses the reader.
-- `data/`: the sunrise and sunset, the time helpers and the type aliases of the units.
+- `data/`: the sunrise and sunset, the time helpers, the type aliases of the units and the conversions of the air
+  data (`Conversions.ts`).
+- `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with
+  `KLNFacilityRepository`, the user waypoints of the unit, and `IcaoBuilder` has the ICAO conventions of the user and
+  temporary waypoints. `Database` gives the cycle of the navdata: whether it is current, its expiration as a
+  `TimeStamp`, and the KLN 90B's text of the expiry date.
+- `services/PendingCalls.ts`: the list of the facility calls that have not answered yet, and the wrapper of a
+  facility client that fills it, so that a unit can name a call that hangs (#416).
+- `inputs/`: the aircraft inputs as values. `Airdata` (the pressure and indicated altitude, the barometer setting, the
+  air data) and `IndicatorInputs` (the selected course, the heading, whether the GPS is displayed) tick on the
+  calculation tick of the unit. They read through the ports of `InputPort.ts` and the settings of `InputSettings.ts`
+  (below).
 
 ## Rules
 
@@ -64,8 +77,19 @@ What is in `src/` now:
   resets all of them at a power-on, so no engine class imports a unit's memory. No class here has such state yet;
   the session that moves the first engine file that keeps it applies the pattern. The KLN 90B's `VolatileMemory`
   stays as it is until then.
+- **Input ports.** A class here that reads the aircraft reads through an `InputPort` (`inputs/InputPort.ts`), never
+  `SimVar` directly, and asks the ports by an interface that names them, `AircraftInputPorts`. Each unit's
+  `Interconnect`, the wiring of its own connector, implements that interface and decides which physical input carries
+  what. The plane settings such a class reads are declared as a type here too, `InputSettings`, which each unit's
+  plane settings satisfy structurally.
+- **Unit limits are parameters.** A class here takes a unit's limit from the unit, never a constant of the KLN 90B:
+  `KLNFacilityRepository.getRepository(bus, maxUserWaypoints)` takes the limit of the user waypoints. The repository
+  is a singleton, so the first call's limit holds, and a later call with another limit throws.
+- **The time from the unit.** A class here that needs the present time takes a function that gives it, as
+  `Database` does: the KLN 90B passes its GPS time, the KLN 89 its clock.
 - **Failure hooks.** What can fail is passed in by the unit, as a function or an object: `PowerSupply` takes
-  `batteryFailed`. The KLN 90B passes its failure system; the KLN 89 passes a source in which nothing fails, until
-  its failure system comes after its first release. No move removes a hook.
+  `batteryFailed`, and a `SimVarInput` takes the function that says whether its part has failed. The KLN 90B passes
+  its failure system; the KLN 89 passes a source in which nothing fails, until its failure system comes after its
+  first release. No move removes a hook.
 - The tools in `tools/` are loaded by the rollup configs through Node's type stripping: erasable TypeScript syntax
   only, and no imports from `src/`.

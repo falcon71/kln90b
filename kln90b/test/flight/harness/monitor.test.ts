@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {Flight} from '../../harness/flight/Flight';
 import {World} from '../../harness/flight/World';
-import {vor} from '../../harness/navdata/builders';
+import {vor} from '@klncore/testing/navdata/builders';
 
 describe('monitors', () => {
     it('fail the flight with the monitor name and the sim time', async () => {

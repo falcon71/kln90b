@@ -41,7 +41,7 @@ export function placeholderPage(type: PageType, number: number | null, session: 
         constructor(props: PageProps) {
             super(props);
             this.field = new CyclicField(texts, props.memory.placeholderChoice.get(id) ?? 0,
-                index => props.memory.placeholderChoice.set(id, index), this.cursorLook);
+                index => props.memory.placeholderChoice.set(id, index));
             this.children = UIElementChildren.forList([this.field]);
             this.cursorController = new CursorController(this.children);
         }

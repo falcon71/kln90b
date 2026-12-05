@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {bootUnit, HeadlessUnit, settle} from '../../harness/boot';
 import {standardRoute} from '../../harness/fixtures';
-import {airport, vor} from '../../harness/navdata/builders';
+import {airport, vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../harness/render/screen';
 import {AIRDATA, APR_ARM_SWITCH, fuelComputer, panelXml, VFR_ONLY} from '../../harness/panelXml';
 import {activeIdent} from '../../harness/readers';

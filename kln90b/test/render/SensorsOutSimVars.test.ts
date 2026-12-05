@@ -4,7 +4,7 @@ import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../harness/boot';
 import {angleBetween, courseDeg, distanceNm, norm360, pointBefore, pointFrom} from '../harness/flight/geo';
 import {standardRoute} from '../harness/fixtures';
 import {NavMode} from '../../src/data/VolatileMemory';
-import {airport, intersection, vor} from '../harness/navdata/builders';
+import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '../harness/navdata/procedures';
 import {savedFlightplan} from '../harness/storage';
 import {APR_ARM_SWITCH, LEG_OBS_SWITCH, NO_GPS_SIMVARS, panelXml, PanelOptions} from '../harness/panelXml';

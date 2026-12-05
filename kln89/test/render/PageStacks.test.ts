@@ -101,7 +101,7 @@ describe('the overlay stack', () => {
     });
 
     it('takes the cursor: CRSR turns it on on the overlay, and the button goes dark as a whole on the dark tick', async () => {
-        // Spec section 6: on a full-screen page the underline goes dark too (the trainer's start-up pages)
+        // A prompt goes dark as a whole, its underline too (spec of session 2, section 5; the trainer's start-up pages)
         const {unit, props} = await poweredUnit();
         await showOverlayTestPage(unit, new FullScreenTestPage(props));
         unit.panel.crsr();

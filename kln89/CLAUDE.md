@@ -4,10 +4,15 @@ Read the root [CLAUDE.md](../CLAUDE.md) first: the monorepo rules, the commands 
 
 ## What this is
 
-A simulation of the Bendix/King **KLN 89B with ORS 02** for Microsoft Flight Simulator 2024. It is at its beginning:
-the unit powers on with its knob and shows the frame of its screen, the status column with fixed values, the page bar
-and the page id. The knobs walk the page types and their pages, every page is a placeholder that names the roadmap
-session that builds it, and the cursor and the field model are in place. Nothing it shows is real yet.
+A simulation of the Bendix/King **KLN 89B with ORS 02** for Microsoft Flight Simulator 2024. It is at its beginning.
+The unit starts as the real one does: a power-on by the knob runs the dark screen, the animation that uncovers the
+logo, the Power-On page, and then the Self Test, Initialization, VFR and Data Base pages, each closed with ENT, before
+the frame of its screen shows; a flight that starts with the engine running shows the frame at once. The frame has
+the status column with fixed values, the page bar and the page id. The knobs walk the page types and their pages.
+SET 2 (date, time, zone) and SET 8 (units) are built, every other page is a placeholder that names the roadmap
+session that builds it. The date, the time, the zone, the last position and the units are kept over a power cycle.
+The unit reads the aircraft's barometer setting, altitude, selected course and heading as values, and the navdata
+through the core; it has no receiver yet.
 
 For the wiring that takes several files to see, read **[docs/architecture.md](docs/architecture.md)**.
 
@@ -27,6 +32,15 @@ document of `docs/`, not only in the roadmap.
   The trainer has known limits, recorded with the checks; its VNAV is not reliable.
 - The goal is faithful emulation, as for the KLN 90B. **The KLN 90B is not the spec for the KLN 89:** the units share
   much, but an assumption carried over from the KLN 90B needs its own evidence in the KLN 89 guide or the trainer.
+- **Where the two revisions of the guide differ, find out which software each figure shows.** Rev 3 (1996) and
+  Rev 4 (1998) have the same page numbers, but some of Rev 4's new figures show ORS 01 (its SET 2 and SET 8 figures,
+  by its own notes on 3-58, 3-61 and 4-47), while the trainer and the videos of real units show ORS 02 and agree with
+  Rev 3 there. Decide from the guide's notes on ORS 01 and ORS 02, the trainer and the videos, and build ORS 02. Where
+  a real unit or the trainer differs from both revisions, the figure is inexact and the unit wins. The design of
+  session 2 (`docs/superpowers/specs/2026-12-05-session-2-turn-on-design.md`, section 3) has the cases found so far.
+- **One deliberate departure from the real unit:** the Data Base page names the data base `INTERNATIONAL`, as the
+  KLN 90B does, where the real unit names the region of its card (2-2, 3-6). The sim's navdata covers the world, and
+  the unit does not claim a region it is not limited to (the maintainer, 2026-12-05; `DataBasePage.tsx` says so).
 - **No take-home mode** (4-48), neither its warning page nor the speed and heading fields of SET 1. The KLN 90B
   needed it only while there was no aircraft to fly it in.
 - **From the KLN 90B, beyond the guide:** keyboard input, the EFB import and export of the route, the mirror of FPL 0
@@ -57,22 +71,40 @@ document of `docs/`, not only in the roadmap.
   block to [docs/kln89-trainer-record.md](../docs/kln89-trainer-record.md).
 - **Tests** run with Vitest in the stages `unit` (Node, `test/unit/`) and `render` (happy-dom, `test/render/`, reads
   the 23 by 4 screen); the flight stage comes with session 8. The harness in `test/harness/` boots the unit headless
-  (`boot.ts`), reads the screen by position as text and as a mask of the cell looks (`render/screen.ts`), operates the
-  front panel (`FrontPanel.ts`) and has test pages outside the page tree (`pages.ts`); docs/architecture.md, part 3,
-  has the details. Test support both units need moves from `kln90b/test/harness/` to `klncore/testing/` piece by
-  piece; the sim fakes are there already. A behavior gets its test at the cheapest stage that can see it.
+  (`boot.ts`, over the core's navdata fakes, `MemoryFacilityClient` with the facilities a test gives), reads the
+  screen by position as text and as a mask of the cell looks (`render/screen.ts`), operates the front panel
+  (`FrontPanel.ts`) and has test pages outside the page tree (`pages.ts`). `poweredUnit()` boots a unit with the
+  engine running, so that it shows the frame at NAV 1 without the start-up; `startedUnit()` powers one on by the knob
+  and runs the start-up to the Self Test page; `powerCycleToFrame(unit)` turns a unit off and on and closes the
+  start-up pages with ENT. docs/architecture.md, part 3, has the details. Test support both units need moves from
+  `kln90b/test/harness/` to `klncore/testing/` piece by piece; the sim fakes and the navdata fakes are there already.
+  A behavior gets its test at the cheapest stage that can see it.
 
 ## Architecture in brief
 
 - **Boot:** `KLN89B.tsx` (a thin `BaseInstrument`) creates `KLN89BCore`, whose `init()` parses the aircraft
-  configuration, builds the page manager, the volatile memory, the core's `PowerSupply` and `TickController`, and
-  publishes `propsReady` with **`PageProps`** (`src/pages/Page.tsx`), the one services bag every page and control
-  receives. `KLN89BPlatform` will supply what comes from outside the sim's globals; it has no member yet.
-- **Power:** the power supply calls back before its power event: at a power-on the memory is reset first and then the
-  page manager starts the main page; at a power-off it shows the `NullPage`. The unit follows only its knob until
-  session 9 reads the aircraft's power.
+  configuration, builds the page manager, the volatile memory, the inputs, the clock, the navdata access, the core's
+  `PowerSupply` and `TickController`, and publishes `propsReady` with **`PageProps`** (`src/pages/Page.tsx`), the one
+  services bag every page and control receives. Beside the bus, the settings, the page manager, the hardware and the
+  memory, the bag holds `unitFormat`, `clock`, `timezones`, `airdata`, `indicator`, `database`, `facilityLoader` and
+  `referenceAirport`. `KLN89BPlatform` supplies what comes from outside the sim's globals: the facility client, which
+  tests replace with the memory client. The boot does not wait for the facility database to initialize; a timer of
+  its own logs a facility call that has not answered after 60 s.
+- **Power and start-up:** the power supply calls back before its power event: at a power-on the memory is reset first
+  and then the page manager starts the `PowerOnPage`, which runs the dark screen, the animation, the logo and the
+  Power-On page by its own timer (`pages/StartupTiming.ts` has the times) and then starts `MainPage` with the Self
+  Test page as its first overlay. The start-up pages (`pages/startup/`) are full-screen pages on the overlay stack;
+  each replaces itself with the next on ENT, and the Data Base page pops itself, so the frame shows. When
+  `ENG COMBUSTION:1` is true at the init, the unit is powered on at once and `MainPage` starts without any start-up
+  page. At a power-off the page manager shows the `NullPage`. The unit follows only its knob until session 9 reads the
+  aircraft's power.
 - **Ticks:** the core's `TickController` runs the display at 250 ms; every fourth tick is the dark phase of every
-  flash. The loops run only while the unit is powered.
+  flash. The calculation tick of 1 s runs `InputsTick`: the core's `IndicatorInputs` and `Airdata`, which read
+  through the unit's `Interconnect` (`src/Interconnect.ts`, the ports of the KLN 89's connector, none of which fails).
+  The loops run only while the unit is powered.
+- **Clock:** pages read and set the time through the interface `Clock` (`data/Clock.ts`). Until session 3 it is
+  `BatteryClock`, the sim's time plus the offset the pilot's entries set; session 3 puts the receiver behind it.
+  `Timezones` has the unit's own zone list with LCL, and `UnitFormat` formats a value in the units of SET 8.
 - **Input:** H event → `KLN89B.onInteractionEvent` → `KLN89BCore` (the scan rewrite while the inner knob is pulled,
   the log of every event, the bus) → `PageManager` → `MainPage`. Exceptions go to the error page; ENT runs async and
   hands its promise to `reportErrors`.
@@ -84,20 +116,28 @@ document of `docs/`, not only in the roadmap.
       walks: the outer knob the types, the inner knob the pages. A slot is found by `instanceof`, so every slot is a
       class of its own; until a session builds a page, its slot is a placeholder class from `placeholderPage`.
     - `FourLinePage` (the page area, 16 by 4) and `FullScreenPage` (23 by 4) are the page base classes.
-      `CursorController` finds the fields; the fields so far are `TextDisplay`, `CyclicField` and `Button`.
+      `CursorController` finds the fields; the fields so far are `CyclicField`, `Button`, the editors of
+      `controls/editors/` (date, time, latitude, longitude and the local time offset, on `Editor`) and the selects
+      `ZoneSelect` and `UnitSelect`. `TextDisplay` is readonly text, not a field.
     - `StatusColumn.tsx` holds the status column: the prompts, the mode, the page id or `*CRSR*`, a page's own row 4,
       and the scratchpad.
-- **Settings:** the user settings are saved per aircraft model under `KLN89B.<ATC MODEL>.profile_1`. The aircraft
-  configuration is read from the `panel.xml` instrument named `KLN89B` through the core's `PanelXmlReader`; it has no
-  key yet.
+- **Settings:** the user settings are saved per aircraft model under `KLN89B.<ATC MODEL>.profile_1`: so far the
+  power cycles, the barometer setting, the clock's offset, the zone and the offset of LCL, the last position, and the
+  three units of SET 8 (`settings/KLN89BUserSettings.ts`). The aircraft configuration is read from the `panel.xml`
+  instrument named `KLN89B` through the core's `PanelXmlReader`. Its keys so far are `Approval` (`VFR`, `EnRoute`,
+  `Approach`; default `Approach`), `Input.AltimeterInterfaced` (default true) and `Input.ObsSource` (0, 1, 2; default
+  1); the air data and heading inputs are constants (none) until session 16 gives them keys.
 
 ## Conventions
 
 These hold beyond the roadmap.
 
 - **DOM changes happen only inside display ticks** (`tick(blink)`, `redraw()`); input handlers only change state, and
-  the next tick draws it. The two exceptions: `PageContainer` swaps the full page (`NullPage`, `MainPage`) at once,
-  because a power-off stops the ticks; and the two error pages show at once.
+  the next tick draws it. The three exceptions: `PageContainer` swaps the full page (`NullPage`, `PowerOnPage`,
+  `MainPage`) at once, because a power-off stops the ticks; the two error pages show at once; and the start-up: the
+  Power-On page draws its steps from a timer of its own, because its times of 410 ms do not fit the display tick, and
+  `MainPage` renders its first overlay, the Self Test page, at once with the frame hidden, so that no frame shows
+  before it.
 - **State that survives a page change lives in the volatile memory** (`props.memory`, `data/VolatileMemory.ts`), which
   a power-on resets in place. State the unit keeps over a power cycle is a user setting. Engine state that moves to
   the core follows the pattern in docs/architecture.md (Core 6) and `klncore/CLAUDE.md`.
@@ -117,10 +157,18 @@ These hold beyond the roadmap.
   `underline-only`, `map`), and flashing changes classes on the dark tick, never the text. The screen reader of the
   tests throws on a break of these rules.
 - **Special glyph characters are written as `\u` escapes** in source and tests. An edit tool may turn an escape into
-  the character itself; do not trust it, and check after an edit with a search for non-ASCII characters.
+  the character itself (an edit helper in Python does, unless the backslash is doubled); do not trust it, and check
+  after an edit with a search for non-ASCII characters. `grep -P` fails in Git Bash's locale on this machine and finds
+  nothing, so search with Node: a few lines that walk `src/` and `test/` and print every line of a `.ts` or `.tsx`
+  file with a character above U+007F.
+- **The cursor's look depends on the kind of field, not on the page** (`controls/FieldLook.ts`, the trainer): a prompt
+  (`Button`) goes dark as a whole on the dark tick, its underline too; a data field (an editor, a select, a cyclic
+  field) keeps its underline lit while its characters go dark, on a page of the page area as on a full-screen page.
+  Whether a prompt in the page area does the same is not checked yet (the roadmap, session 10).
 - **Text and units:** the unit's text is its own: mixed case, its own abbreviations, prompts and number formats. A
   text carried over from the KLN 90B needs its evidence in the KLN 89 guide or the trainer. Every display and editor
-  of a value with a unit takes the unit from SET 8 (3-58, ORS 02) from the day it is written.
+  of a value with a unit takes the unit from SET 8 (3-58, ORS 02) from the day it is written, through
+  `props.unitFormat` (`data/UnitFormat.ts`), never from a setting read on its own.
 
 ## Bugs while the roadmap is open
 

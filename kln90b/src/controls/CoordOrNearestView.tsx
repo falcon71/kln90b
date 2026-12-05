@@ -6,7 +6,7 @@ import {BearingDisplay} from "./displays/BearingDisplay";
 import {DistanceDisplay} from "./displays/DistanceDisplay";
 import {NearestWpt} from "../data/navdata/NearestList";
 import {isNearestWpt, unpackFacility} from "../pages/right/WaypointPage";
-import {isUserWaypoint} from "../data/navdata/IcaoBuilder";
+import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {Latitude} from "@klncore/data/Units";
 import {KLNMagvar} from "../data/navdata/KLNMagvar";
 

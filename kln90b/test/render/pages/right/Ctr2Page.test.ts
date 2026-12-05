@@ -2,10 +2,11 @@ import {describe, expect, it, vi} from 'vitest';
 import {ICAO} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {centerWorld} from '../../../harness/fixtures';
-import {intersection, vor} from '../../../harness/navdata/builders';
+import {intersection, vor} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
-import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
+import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 
 /**
  * The world of centerWorld(): three Centers stacked along 100 W (FW, ABQ and DEN in FIRMAP, Appendix D) with their
@@ -147,7 +148,7 @@ describe('CTR 2 page (5-25, 5-26)', () => {
     // SupPage.setLatitude does: KLNFacilityRepository.update with a new latitude
     it('shows the position of the computation after the waypoint is moved (#541)', async () => {
         const unit = await computed();
-        const repo = KLNFacilityRepository.getRepository(unit.props.bus);
+        const repo = KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS);
         const bgd00 = repo.get(ICAO.value('U', 'XY', '', 'BGD00'))!;
         expect(bgd00).toBeDefined(); // precondition: CTR 1 stored the waypoint
         repo.update(bgd00, fac => {

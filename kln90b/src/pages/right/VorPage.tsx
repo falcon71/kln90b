@@ -14,7 +14,7 @@ import {NearestSelector} from "../../controls/selects/NearestSelector";
 import {CoordOrNearestView} from "../../controls/CoordOrNearestView";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 import {convertTextToKLNCharset} from "../../data/Text";
-import {buildIcao, buildIcaoStruct, isUserWaypoint, USER_WAYPOINT} from "../../data/navdata/IcaoBuilder";
+import {buildIcao, buildIcaoStruct, isUserWaypoint, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 
 
 type VorPageTypes = {

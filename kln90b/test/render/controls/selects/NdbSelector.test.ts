@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
-import {airport, ndb} from '../../../harness/navdata/builders';
+import {airport, ndb} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 
 // The NDB selector of the NDB page: three cells, NDBs only. KNA is the first NDB, so the page opens on it; KN0 is an

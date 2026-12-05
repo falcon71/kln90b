@@ -1,7 +1,7 @@
 import {describe, expect, it, onTestFinished, vi} from 'vitest';
 import {ICAO} from '@microsoft/msfs-sdk';
 import {bootUnit} from '../../harness/boot';
-import {airport} from '../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 
 const original = console.error;
 

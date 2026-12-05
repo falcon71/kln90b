@@ -1,7 +1,7 @@
 import {describe, expect, it, onTestFinished, vi} from 'vitest';
 import {ICAO} from '@microsoft/msfs-sdk';
 import {bootToSelfTest, bootUnit, HeadlessUnit, settle} from '../../harness/boot';
-import {airport, intersection} from '../../harness/navdata/builders';
+import {airport, intersection} from '@klncore/testing/navdata/builders';
 import {savedFlightplan, savedUserWaypoints, storedSetting} from '../../harness/storage';
 import {fplIdents, messages, userWaypoints} from '../../harness/readers';
 import {efbRoute, FakePlatform} from '../../harness/platform';

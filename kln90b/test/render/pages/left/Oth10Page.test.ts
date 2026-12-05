@@ -53,7 +53,7 @@ describe('OTH 10 page, air data (5-43)', () => {
 
     // 5-43: the density altitude to the nearest 100 ft. 5-10 (the CAL 1 figures) gives the density altitude for a
     // pressure altitude of 9000 ft at 5 °C as 9900 ft; the ICAO standard atmosphere computed by hand gives 9912 ft
-    // (Conversions.test.ts), which rounds to the same 9900
+    // (klncore/test/unit/data/Conversions.test.ts), which rounds to the same 9900
     it('shows the density altitude to the nearest 100 ft (5-43, 5-10)', async () => {
         await oth10({satC: 5, tatC: 9, pressureAltFt: 9000});
 

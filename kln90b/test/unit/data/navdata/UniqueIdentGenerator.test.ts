@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {Facility, FacilityClient} from '@microsoft/msfs-sdk';
 import {getUniqueIdent, getUniqueIdentWithNumbers} from '../../../../src/data/navdata/UniqueIdentGenerator';
-import {MemoryFacilityClient} from '../../../harness/navdata/MemoryFacilityClient';
-import {buildIcaoStruct, TEMPORARY_WAYPOINT} from '../../../../src/data/navdata/IcaoBuilder';
-import {airport, intersection, ndb, vor} from '../../../harness/navdata/builders';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
+import {buildIcaoStruct, TEMPORARY_WAYPOINT} from '@klncore/data/navdata/IcaoBuilder';
+import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 
 // The callers pass the KLNFacilityLoader, which merges the user waypoints; the memory client stands in for it.
 const memory = (facilities: Facility[]) => new MemoryFacilityClient(facilities) as unknown as FacilityClient;

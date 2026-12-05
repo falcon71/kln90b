@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {FlightPlanner, FlightPlannerOptions, ICAO} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit} from '../../harness/boot';
 import {simEnv} from '../../harness/sim/install';
-import {airport, intersection} from '../../harness/navdata/builders';
+import {airport, intersection} from '@klncore/testing/navdata/builders';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
 import {fplIdents, userWaypoints} from '../../harness/readers';
 

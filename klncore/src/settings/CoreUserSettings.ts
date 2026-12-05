@@ -9,4 +9,6 @@
 export type CoreUserSettingsTypes = {
     /** The number of power-ons of the unit (PowerSupply) */
     powercycles: number;
+    /** The barometer setting in inHg that the unit keeps while no air data computer gives one (Airdata) */
+    barosetting: number;
 }

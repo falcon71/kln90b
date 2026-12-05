@@ -2,6 +2,8 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {HEvent} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {bootUnit} from '../harness/boot';
+import {poweredUnit, START_UP_MS} from '../harness/pages';
+import {PowerOnPage} from '../../src/pages/PowerOnPage';
 import {LVAR_POWER, LVAR_SCAN} from '../../src/LVars';
 import {EVT_INNER_RIGHT, EVT_OUTER_RIGHT, EVT_POWER, EVT_SCAN_RIGHT} from '../../src/HEvents';
 
@@ -35,13 +37,23 @@ describe('the power knob', () => {
         expect(lvar(LVAR_POWER)).toBe(false);
     });
 
-    it('shows the frame at NAV 1 at once when it is turned on', async () => {
+    it('starts the start-up when it is turned on: the screen stays dark, and the frame at NAV 1 follows the start-up pages', async () => {
+        // The start-up itself is held in PowerOn.test.ts
         const unit = await bootUnit();
         unit.panel.power();
-        expect(unit.screen.text()).toEqual(NAV1_FRAME);
-        expect(unit.screen.pageBarColumn()).toBe(NAV_BAR);
+        expect(unit.screen.text()).toEqual([BLANK, BLANK, BLANK, BLANK]);
+        expect(unit.screen.pageBarColumn()).toBeNull();
         expect(lvar(LVAR_POWER)).toBe(true);
         await unit.ticks(4);
+        expect(unit.screen.text()).toEqual([BLANK, BLANK, BLANK, BLANK]);
+        await unit.advance(START_UP_MS - 1000);
+        // One ENT per start-up page: Self Test, Initialization, Data Base
+        unit.panel.ent();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
         expect(unit.screen.text()).toEqual(NAV1_FRAME);
         expect(unit.screen.pageBarColumn()).toBe(NAV_BAR);
         expect(unit.errors).toEqual([]);
@@ -69,7 +81,9 @@ describe('the power knob', () => {
         unit.panel.power();
         await unit.ticks(4);
         expect(tick).toHaveBeenCalledTimes(4);
-        expect(unit.screen.text()).toEqual(NAV1_FRAME);
+        expect(unit.core.pageManager.getCurrentPage()).toBeInstanceOf(PowerOnPage);
+        // 1 s into the start-up: the dark screen
+        expect(unit.screen.text()).toEqual([BLANK, BLANK, BLANK, BLANK]);
     });
 });
 
@@ -100,9 +114,7 @@ describe('input the unit does not take', () => {
 
     it.each(['KLN90B_Brt_Inc', 'KLN90B_LeftSmallKnob_Left', 'KLN90B_LeftCursor_Toggle', 'KLN90B_LeftKeyboard_Toggle'])(
         'ignores the KLN 90B event %s, which no control of the KLN 89B sends, while powered (Review Focus 2)', async event => {
-            const unit = await bootUnit();
-            unit.panel.power();
-            await unit.ticks();
+            const {unit} = await poweredUnit();
             unit.panel.send(event);
             await unit.ticks();
             expect(unit.screen.text()).toEqual(NAV1_FRAME);

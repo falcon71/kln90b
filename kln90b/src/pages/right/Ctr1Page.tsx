@@ -26,7 +26,7 @@ import {CtrState} from "../../data/VolatileMemory";
 import {KLNLegType} from "../../data/flightplan/Flightplan";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
 import {insertLegIntoFpl, mayAddWaypointBefore} from "../../services/FlightplanUtils";
-import {buildIcao, buildIcaoStruct, TEMPORARY_WAYPOINT} from "../../data/navdata/IcaoBuilder";
+import {buildIcao, buildIcaoStruct, TEMPORARY_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 import {getUniqueIdentWithNumbers} from "../../data/navdata/UniqueIdentGenerator";
 import {KLNMagvar} from "../../data/navdata/KLNMagvar";
 

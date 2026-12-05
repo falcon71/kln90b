@@ -5,7 +5,7 @@ import {GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {predictRaim} from '../../../../src/GpsSolution';
 import {RAIM_ENROUTE_NOT_APPROACH, stubSatellites} from '../../../harness/predictionStub';
 import {standardRoute} from '../../../harness/fixtures';
-import {intersection} from '../../../harness/navdata/builders';
+import {intersection} from '@klncore/testing/navdata/builders';
 import {distanceNm} from '../../../harness/flight/geo';
 import {Screen} from '../../../harness/render/screen';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';

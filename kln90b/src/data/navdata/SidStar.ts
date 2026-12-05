@@ -34,7 +34,7 @@ import {KLNMagvar} from "./KLNMagvar";
 import {padInt} from "../NumberFormat";
 import {Sensors} from "../../Sensors";
 import {NavPageState} from "../VolatileMemory";
-import {buildIcaoWithAirport, isCodedTerminalIntersection} from "./IcaoBuilder";
+import {buildIcaoWithAirport, isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
 
 export interface ArcData {
     beginRadial: Degrees, //The published beginning radial, true (#365)

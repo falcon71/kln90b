@@ -1,7 +1,8 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../../harness/boot';
 import {Screen} from '../../harness/render/screen';
-import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
+import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 
 /** A key as the sim's keyboard sends it (KLN90BCore), followed by one display tick. Raw on purpose: the key event is the subject. */
 async function type(unit: HeadlessUnit, key: string): Promise<void> {
@@ -38,7 +39,7 @@ describe('keyboard input for editors (characterization, sim-only feature, #25)',
  */
 function storedLongitudes(unit: HeadlessUnit): number[] {
     const lons: number[] = [];
-    KLNFacilityRepository.getRepository(unit.props.bus).forEach(fac => {
+    KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).forEach(fac => {
         if (fac.icaoStruct.region === 'XX') lons.push(fac.lon);
     });
     return lons;

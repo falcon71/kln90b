@@ -10,7 +10,7 @@ import {
 import {PageProps, UIElementChildren} from "../Page";
 import {NO_CURSOR_CONTROLLER} from "../CursorController";
 import {unpackFacility, WaypointPage} from "./WaypointPage";
-import {isUserWaypoint} from "../../data/navdata/IcaoBuilder";
+import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {WaypointPageState} from "../../data/VolatileMemory";
 import {RunwayLengthEditor} from "../../controls/editors/ElevationEditor";
 import {RunwaySurfaceEditor} from "../../controls/editors/RunwaySurfaceEditor";

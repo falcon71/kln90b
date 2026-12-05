@@ -1,21 +1,22 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {EventBus, ICAO, UserFacility, UserFacilityType} from '@microsoft/msfs-sdk';
-import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
-import {ActualFacilityClient, KLNFacilityLoader} from '../../../src/data/navdata/KLNFacilityLoader';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
+import {ActualFacilityClient, KLNFacilityLoader} from '@klncore/data/navdata/KLNFacilityLoader';
 import {KLN90BUserFlightplansSettings} from '../../../src/settings/KLN90BUserFlightplans';
 import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 import {UserFlightplanPersistor} from '../../../src/settings/UserFlightplanPersistor';
 import {MessageHandler} from '../../../src/data/MessageHandler';
 import {Flightplan, KLNLegType} from '../../../src/data/flightplan/Flightplan';
-import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
-import {airport, intersection, ndb, vor} from '../../harness/navdata/builders';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
+import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {identsOf} from '../../harness/readers';
+import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 
 // Contract source: CLAUDE.md "Public contract with aircraft" (persisted user data: the V2 flight-plan strings) and
 // docs/architecture.md Core 7: `fpl{i}` stores FPL i for 0 to 25, including FPL 0, as concatenated 19 character ICAOs
 // (type, region (2), airport (8), ident (8)), and only the legs of the kind USER are stored.
 const bus = new EventBus();
-const repo = KLNFacilityRepository.getRepository(bus);
+const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
 const settings = KLN90BUserFlightplansSettings.getManager(bus);
 const kaaa = airport('KAAA', 47, 8);
 const abc = vor('ABC', 47.2, 8, {region: 'K1'});

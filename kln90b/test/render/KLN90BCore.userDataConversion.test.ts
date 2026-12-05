@@ -1,11 +1,12 @@
 import {describe, expect, it, onTestFinished, vi} from 'vitest';
 import {FacilityType, ICAO} from '@microsoft/msfs-sdk';
-import {KLNFacilityRepository} from '../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {bootUnit, HeadlessUnit, settle} from '../harness/boot';
-import {airport, intersection, ndb, vor} from '../harness/navdata/builders';
+import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../harness/render/screen';
 import {fplIdents, messages, userWaypoints} from '../harness/readers';
 import {savedFlightplan, storedSetting} from '../harness/storage';
+import {MAX_USER_WAYPOINTS} from '../../src/settings/KLN90BUserWaypoints';
 
 /** Boots with a file written by version 1: no userDataFormat, FPL 1 in fpl0 and 12 character ICAOs */
 function bootVersion1File(): Promise<HeadlessUnit> {
@@ -228,7 +229,7 @@ describe('a failed V2 restore of the user data', () => {
 
         expect(Screen.read().text().split('\n').map(row => row.trimEnd())).not.toContain('USER DATA LOST');
         // The restore ran: the waypoint is in the repository and FPL 1 holds its leg
-        const good = KLNFacilityRepository.getRepository(unit.props.bus).get(ICAO.value('W', 'XX', '', 'GOOD'));
+        const good = KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).get(ICAO.value('W', 'XX', '', 'GOOD'));
         expect(good?.icaoStruct.ident).toBe('GOOD');
         expect(fplIdents(unit, 1)).toEqual(['KAAA']);
         expect(storedSetting(unit, 'fpl1')).toBe('A          KAAA    ');

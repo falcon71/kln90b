@@ -1,12 +1,13 @@
 import {describe, expect, it, vi} from 'vitest';
 import {Facility, FacilityType, ICAO, VorClass, VorType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
-import {intersection, vor} from '../../../harness/navdata/builders';
+import {intersection, vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan, savedUserWaypoints} from '../../../harness/storage';
 import {userWaypoints} from '../../../harness/readers';
 import {distanceNm, pointFrom} from '../../../harness/flight/geo';
-import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
+import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 
 describe('INT page', () => {
     // 3-14 to 3-15: a reference waypoint is confirmed on its waypoint page, and the second ENT accepts it
@@ -67,7 +68,7 @@ describe('INT page reference VOR (3-50)', () => {
     // IntPage.tsx:221 computes the REF itself because the database field "does not respect user VORs".
     it('takes a closer user VOR (#206)', async () => {
         const unit = await bootUnit({facilities: [inta(), far()], position: {lat: 47.0, lon: 8.0}});
-        KLNFacilityRepository.getRepository(unit.props.bus).add(vor('QQV', 47.12, 8.0, {region: 'XX', vorClass: VorClass.Unknown, type: VorType.Unknown}));
+        KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).add(vor('QQV', 47.12, 8.0, {region: 'XX', vorClass: VorClass.Unknown, type: VorType.Unknown}));
 
         expect(await refRow(unit)).toBe('REF:  QQV  ');
     });
@@ -78,7 +79,7 @@ describe('INT page reference VOR (3-50)', () => {
     it('takes a nearer database VOR over a user VOR added later (#206)', async () => {
         const unit = await bootUnit({facilities: [inta(), vor('NER', 47.15, 8.0)], position: {lat: 47.0, lon: 8.0}});
         expect(await refRow(unit)).toBe('REF:  NER  '); // precondition: the database VOR is found first
-        KLNFacilityRepository.getRepository(unit.props.bus).add(vor('QQV', 47.25, 8.0, {region: 'XX', vorClass: VorClass.Unknown, type: VorType.Unknown}));
+        KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).add(vor('QQV', 47.25, 8.0, {region: 'XX', vorClass: VorClass.Unknown, type: VorType.Unknown}));
         await unit.panel.selectPage('R', 'VOR  ');
 
         expect(await refRow(unit)).toBe('REF:  NER  ');
@@ -88,7 +89,7 @@ describe('INT page reference VOR (3-50)', () => {
     it('takes a nearer user VOR over a database VOR found earlier (#206)', async () => {
         const unit = await bootUnit({facilities: [inta(), vor('NER', 47.25, 8.0)], position: {lat: 47.0, lon: 8.0}});
         expect(await refRow(unit)).toBe('REF:  NER  '); // precondition
-        KLNFacilityRepository.getRepository(unit.props.bus).add(vor('QQV', 47.15, 8.0, {region: 'XX', vorClass: VorClass.Unknown, type: VorType.Unknown}));
+        KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).add(vor('QQV', 47.15, 8.0, {region: 'XX', vorClass: VorClass.Unknown, type: VorType.Unknown}));
         await unit.panel.selectPage('R', 'VOR  ');
 
         expect(await refRow(unit)).toBe('REF:  QQV  ');

@@ -4,7 +4,7 @@ import {PageProps, UIElementChildren} from "../Page";
 import {NO_CURSOR_CONTROLLER} from "../CursorController";
 import {TemperatureDisplay} from "../../controls/displays/TemperatureDisplay";
 import {AltitudeDisplay} from "../../controls/displays/AltitudeDisplay";
-import {pressureAlt2DensityAlt} from "../../data/Conversions";
+import {pressureAlt2DensityAlt} from "@klncore/data/Conversions";
 
 
 type Oth10PageTypes = {

@@ -2,7 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {bootUnit} from '../../harness/boot';
 import {Screen} from '../../harness/render/screen';
 import {FrontPanel} from '../../harness/flight/FrontPanel';
-import {airport} from '../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 
 describe('FrontPanel.type (harness)', () => {
     it('types an ident into a waypoint selector on the right side', async () => {

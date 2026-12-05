@@ -1,0 +1,91 @@
+import {FSComponent, NodeReference, VNode} from '@microsoft/msfs-sdk';
+import {EnterResult, Field} from "../../pages/CursorController";
+import {NO_CHILDREN} from '../../pages/Page';
+import {TickController} from "@klncore/TickController";
+import {CursorLook, showFieldLook} from "../FieldLook";
+
+/**
+ * A unit of SET 8 (3-58; the KLN 89 trainer, 2026-12-05): the inner knob selects the next or the previous text at once,
+ * without ENT, and wraps in both directions. ENT and CLR do nothing on it; the cursor stays. The texts have one width,
+ * so that the underline covers the whole field also for a shorter unit: `"` and `m` are padded with a blank (the
+ * trainer underlines two cells for them). Its look with the cursor is the data field's: the characters flash and the
+ * underline stays lit (the trainer).
+ */
+export class UnitSelect implements Field {
+    readonly children = NO_CHILDREN;
+    public readonly isEntered = false;
+    public isFocused = false;
+    public isReadonly = false;
+    private readonly ref: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+
+    /**
+     * @param texts the texts in the order of the knob, all of one width
+     * @param index the index of the text shown, read each display tick
+     * @param setIndex called with the new index when the knob turns
+     */
+    constructor(private readonly texts: readonly string[], private readonly index: () => number, private readonly setIndex: (index: number) => void) {
+        if (texts.some(text => text.length !== texts[0].length)) {
+            throw new Error(`The texts of a unit select have different widths: ${texts.join('|')}`);
+        }
+    }
+
+    public render(): VNode {
+        return (<span ref={this.ref} class={this.isFocused ? 'underlined' : ''}>{this.texts[this.index()]}</span>);
+    }
+
+    public tick(blink: boolean): void {
+        if (!TickController.checkRef(this.ref)) {
+            return;
+        }
+        const text = this.texts[this.index()];
+        if (this.ref.instance.textContent !== text) {
+            this.ref.instance.textContent = text;
+        }
+        showFieldLook(this.ref.instance, this.isFocused, blink, CursorLook.UnderlineStaysLit);
+    }
+
+    public setFocused(focused: boolean): void {
+        this.isFocused = focused;
+    }
+
+    private step(step: number): boolean {
+        this.setIndex((this.index() + step + this.texts.length) % this.texts.length);
+        return true;
+    }
+
+    innerLeft(): boolean {
+        return this.step(-1);
+    }
+
+    innerRight(): boolean {
+        return this.step(1);
+    }
+
+    outerLeft(): boolean {
+        return false;
+    }
+
+    outerRight(): boolean {
+        return false;
+    }
+
+    isEnterAccepted(): boolean {
+        return false;
+    }
+
+    enter(): Promise<EnterResult> {
+        return Promise.resolve(EnterResult.Not_Handled);
+    }
+
+    clear(): boolean {
+        return false;
+    }
+
+    isClearAccepted(): boolean {
+        return false;
+    }
+
+    public keyboard(key: string): boolean {
+        return false;
+    }
+}

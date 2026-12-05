@@ -1,0 +1,25 @@
+// @vitest-environment happy-dom
+import {describe, expect, it} from 'vitest';
+import {EventBus} from '@microsoft/msfs-sdk';
+import {KLN89BUserSettings} from '../../../src/settings/KLN89BUserSettings';
+
+describe('KLN89BUserSettings', () => {
+    it('has the default of every setting', () => {
+        const settings = new KLN89BUserSettings(new EventBus());
+        expect(settings.getSetting('powercycles').get()).toBe(0);
+        expect(settings.getSetting('barosetting').get()).toBe(29.92);
+        expect(settings.getSetting('clockOffset').get()).toBe(0);
+        expect(settings.getSetting('timezone').get()).toBe(0);
+        expect(settings.getSetting('localTimeOffset').get()).toBe(0);
+        expect(settings.getSetting('lastLatitude').get()).toBe(0);
+        expect(settings.getSetting('lastLongitude').get()).toBe(0);
+        expect(settings.getSetting('baroUnit').get()).toBe('inHg');
+        expect(settings.getSetting('altitudeUnit').get()).toBe('ft');
+        expect(settings.getSetting('distanceUnit').get()).toBe('nm');
+    });
+
+    it('declares exactly these settings', () => {
+        const names = new KLN89BUserSettings(new EventBus()).getAllSettings().map(s => s.definition.name).sort();
+        expect(names).toEqual(['altitudeUnit', 'baroUnit', 'barosetting', 'clockOffset', 'distanceUnit', 'lastLatitude', 'lastLongitude', 'localTimeOffset', 'powercycles', 'timezone']);
+    });
+});

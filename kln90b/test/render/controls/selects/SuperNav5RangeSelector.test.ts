@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
-import {intersection} from '../../../harness/navdata/builders';
+import {intersection} from '@klncore/testing/navdata/builders';
 import {showSuperNav5, SuperNav5} from '../../../harness/render/superNav5';
 import {savedFlightplan, storedSetting} from '../../../harness/storage';
 import {pointFrom} from '../../../harness/flight/geo';

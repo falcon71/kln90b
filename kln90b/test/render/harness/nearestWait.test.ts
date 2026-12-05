@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, NEAREST_SEARCH_WAIT_MS} from '../../harness/boot';
-import {airport} from '../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 
 describe('NEAREST_SEARCH_WAIT_MS (harness)', () => {
     // The nearest lists search every 10 s (NearestList.ts), so the wait must leave one search and its result

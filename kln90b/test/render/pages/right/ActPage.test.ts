@@ -4,7 +4,7 @@ import {BootOptions, bootUnit, HeadlessUnit, moveAircraft, settle} from '../../.
 import {insertLeg} from '../../../harness/flightplan';
 import {approachWorld, arcWorld, dtWorld, sidStarWorld} from '../../../harness/fixtures';
 import {pointFrom} from '../../../harness/flight/geo';
-import {airport, intersection, ndb, vor} from '../../../harness/navdata/builders';
+import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '../../../harness/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {Screen} from '../../../harness/render/screen';

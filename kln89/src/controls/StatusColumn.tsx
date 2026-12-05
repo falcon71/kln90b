@@ -4,6 +4,7 @@ import {TextDisplay} from "./displays/TextDisplay";
 import {FourLinePage} from "../pages/FourLinePage";
 import {isTextCharacter, pageId, STATUS_COLUMNS} from "../Screen";
 import {TickController} from "@klncore/TickController";
+import {UnitFormat} from "../data/UnitFormat";
 
 /** One or two lines of at most six cells; the status column centers them */
 export type ScratchpadMessage = readonly [string] | readonly [string, string];
@@ -47,8 +48,8 @@ type StatusColumnChildTypes = {
     pageId: TextDisplay;
 }
 
-/** The distance to the active waypoint, invalid: there is no active waypoint before session 8 */
-const INVALID_DISTANCE = '--.-nm';
+/** The distance to the active waypoint, invalid: there is no active waypoint before session 8; its unit follows SET 8 */
+const INVALID_DISTANCE = '--.-';
 /** The ident of the active waypoint, invalid */
 const INVALID_IDENT = '------';
 /** The ENT prompt, a glyph of two cells (docs/font.md) */
@@ -80,6 +81,7 @@ export class StatusColumn implements UiElement {
     /** Whether the column shows; MainPage hides it under a full-screen page */
     public isVisible = true;
     private readonly containerRef: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
+    private readonly distanceRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly promptRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     /** Rows 3 and 4 without a scratchpad message: the prompts, the mode and the page id */
     private readonly rowsRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
@@ -94,8 +96,9 @@ export class StatusColumn implements UiElement {
     /**
      * @param bus the bus that brings the scratchpad messages and the message prompt
      * @param shownPage the page in the page area, whose id the column shows
+     * @param unitFormat gives the unit of the distance (SET 8)
      */
-    constructor(bus: EventBus, private readonly shownPage: () => FourLinePage) {
+    constructor(bus: EventBus, private readonly shownPage: () => FourLinePage, private readonly unitFormat: UnitFormat) {
         this.children.get('pageId').text = this.row4();
         const subscriber = bus.getSubscriber<ScratchpadEvents & MessagePromptEvents>();
         this.subscriptions = [
@@ -110,8 +113,9 @@ export class StatusColumn implements UiElement {
 
     render(): VNode {
         return (
-            <pre ref={this.containerRef} data-row="0" data-column="0">
-                {`${INVALID_DISTANCE}\n${INVALID_IDENT}\n`}
+            <pre ref={this.containerRef} class={this.isVisible ? '' : 'd-none'} data-row="0" data-column="0">
+                <span ref={this.distanceRef}>{INVALID_DISTANCE + this.unitFormat.distanceUnit()}</span>
+                {`\n${INVALID_IDENT}\n`}
                 <span ref={this.rowsRef}>
                     <span ref={this.promptRef} class={this.prompt(false).inverted ? 'inverted' : ''}>{this.prompt(false).text}</span>
                     {`${MODE}\n`}
@@ -123,10 +127,14 @@ export class StatusColumn implements UiElement {
     }
 
     tick(blink: boolean): void {
-        if (!TickController.checkRef(this.containerRef, this.promptRef, this.rowsRef, this.scratchpadRef)) {
+        if (!TickController.checkRef(this.containerRef, this.distanceRef, this.promptRef, this.rowsRef, this.scratchpadRef)) {
             return;
         }
         this.containerRef.instance.classList.toggle('d-none', !this.isVisible);
+        const distance = INVALID_DISTANCE + this.unitFormat.distanceUnit();
+        if (this.distanceRef.instance.textContent !== distance) {
+            this.distanceRef.instance.textContent = distance;
+        }
 
         //The scratchpad shows from the first tick after its event for SCRATCHPAD_TICKS ticks; a new message starts over
         const showScratchpad = this.scratchpadTicks > 0;

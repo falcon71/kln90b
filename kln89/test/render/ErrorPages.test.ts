@@ -128,14 +128,14 @@ describe('the error page', () => {
         // The bus catches what a handler throws and only logs it, so the core's callback must publish the error itself
         const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const unit = await bootUnit();
-        const failure = new Error('the main page failed');
-        vi.spyOn(unit.core.pageManager, 'startMainPage').mockImplementationOnce(() => {
+        const failure = new Error('the power-on page failed');
+        vi.spyOn(unit.core.pageManager, 'startPowerOn').mockImplementationOnce(() => {
             throw failure;
         });
         unit.panel.power();
         expect(unit.errors).toEqual([failure]);
         expect(isShown('.errorpage')).toBe(true);
-        expect(message('.errorpage')).toContain('Error: the main page failed');
+        expect(message('.errorpage')).toContain('Error: the power-on page failed');
         expect(consoleError.mock.calls).toEqual([[failure]]);
     });
 
@@ -152,6 +152,20 @@ describe('the error page', () => {
         expect(unit.errors).toEqual([failure]);
         expect(isShown('.errorpage')).toBe(true);
         expect(message('.errorpage')).toContain('Error: the null page failed');
+        expect(consoleError.mock.calls).toEqual([[failure]]);
+    });
+
+    it('shows an error of the power-on of a start with the engine running, which fails the boot of the harness', async () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const failure = new Error('the main page failed');
+        await expect(bootUnit({
+            engineRunning: true,
+            beforeInit: core => vi.spyOn(core.pageManager, 'startMainPage').mockImplementationOnce(() => {
+                throw failure;
+            }),
+        })).rejects.toThrow('bootUnit: the boot failed: Error: the main page failed');
+        expect(isShown('.errorpage')).toBe(true);
+        expect(message('.errorpage')).toContain('Error: the main page failed');
         expect(consoleError.mock.calls).toEqual([[failure]]);
     });
 

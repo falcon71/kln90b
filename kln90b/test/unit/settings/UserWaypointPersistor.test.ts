@@ -1,11 +1,12 @@
 import {beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {EventBus, Facility, ICAO, UserFacility, UserFacilityType} from '@microsoft/msfs-sdk';
-import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {KLN90BUserWaypointsSettings} from '../../../src/settings/KLN90BUserWaypoints';
 import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 import {KLN90BSettingSaveManager} from '../../../src/settings/KLN90BUserSettingsSaverManager';
 import {UserWaypointPersistor} from '../../../src/settings/UserWaypointPersistor';
 import {simEnv} from '../../harness/sim/install';
+import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 
 const K = 'persistent-setting.KLN TEST.profile_1.';
 
@@ -13,7 +14,7 @@ const K = 'persistent-setting.KLN TEST.profile_1.';
 const bus = new EventBus();
 
 describe('user waypoint persistor restore', () => {
-    const repo = KLNFacilityRepository.getRepository(bus);
+    const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
     // One persistor for the describe: it stays subscribed to the repository for the rest of the file, so a second one
     // built by the second test would be a persistor that does not ignore the sync
     let setup: { saveManager: KLN90BSettingSaveManager, persistor: UserWaypointPersistor } | undefined;
@@ -127,7 +128,7 @@ describe('user waypoint persistor slots', () => {
         icao: '', icaoStruct: ICAO.value('U', 'XX', '', ident), name: '', lat, lon, region: 'XX', city: '',
         isTemporary: false, userFacilityType: UserFacilityType.LAT_LONG,
     } as unknown as UserFacility);
-    const repo = KLNFacilityRepository.getRepository(bus);
+    const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
 
     beforeAll(() => {
         const userSettings = new KLN90BUserSettings(bus);

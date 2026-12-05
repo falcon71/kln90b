@@ -4,6 +4,12 @@ import {PlaceholderPageClass} from '../../../src/pages/PlaceholderPage';
 import {PageProps} from '../../../src/pages/Page';
 import {VolatileMemory} from '../../../src/data/VolatileMemory';
 import {PAGE_TYPES} from '../../../src/Screen';
+import {EventBus} from '@microsoft/msfs-sdk';
+import {KLN89BUserSettings} from '../../../src/settings/KLN89BUserSettings';
+import {Timezones} from '../../../src/data/Timezones';
+import {Set2Page} from '../../../src/pages/Set2Page';
+import {Set8Page} from '../../../src/pages/Set8Page';
+import {TimeStamp} from '@klncore/data/Time';
 
 function range(first: number, last: number): number[] {
     const numbers: number[] = [];
@@ -18,7 +24,13 @@ const NUMBERS: Record<string, (number | null)[]> = {
     NAV: [1, 2, 3, 4], FPL: range(0, 25), CAL: range(1, 8), SET: range(1, 11), OTH: range(1, 6),
 };
 
-/** The session that builds each slot, by the page id without padding */
+/** The pages that are built, by the page id without padding */
+const BUILT: Record<string, unknown> = {
+    'SET 2': Set2Page,
+    'SET 8': Set8Page,
+};
+
+/** The session that builds each slot that is still a placeholder, by the page id without padding */
 const SESSIONS: Record<string, number> = {
     'APT 1': 5, 'APT 2': 5, 'APT 3': 5, 'APT 4': 5, 'APT 5': 5, 'APT 6': 5,
     'VOR 1': 4, 'VOR 2': 4, 'NDB 1': 4, 'NDB 2': 4, 'INT 1': 4, 'INT 2': 4,
@@ -26,13 +38,20 @@ const SESSIONS: Record<string, number> = {
     'ACT': 10,
     'NAV 1': 8, 'NAV 2': 8, 'NAV 3': 8, 'NAV 4': 12,
     'CAL 1': 15, 'CAL 2': 15, 'CAL 3': 15, 'CAL 4': 15, 'CAL 5': 15, 'CAL 6': 15, 'CAL 7': 15, 'CAL 8': 15,
-    'SET 1': 3, 'SET 2': 2, 'SET 3': 16, 'SET 4': 11, 'SET 5': 4, 'SET 6': 7, 'SET 7': 17, 'SET 8': 2, 'SET 9': 14,
+    'SET 1': 3, 'SET 3': 16, 'SET 4': 11, 'SET 5': 4, 'SET 6': 7, 'SET 7': 17, 'SET 9': 14,
     'SET 10': 16, 'SET 11': 16,
     'OTH 1': 3, 'OTH 2': 3, 'OTH 3': 19, 'OTH 4': 6, 'OTH 5': 6, 'OTH 6': 16,
     ...Object.fromEntries(range(0, 25).map(n => ['FPL ' + n, 10])),
 };
 
-const PROPS = {memory: new VolatileMemory()} as unknown as PageProps;
+const SETTINGS = new KLN89BUserSettings(new EventBus());
+/** What the pages of the tree read when they are built */
+const PROPS = {
+    memory: new VolatileMemory(),
+    userSettings: SETTINGS,
+    timezones: new Timezones(SETTINGS),
+    clock: {now: () => TimeStamp.create(0), set: () => undefined},
+} as unknown as PageProps;
 
 describe('PAGE_TREE', () => {
     it('has the page types in bezel order with their slot numbers', () => {
@@ -49,12 +68,19 @@ describe('PAGE_TREE', () => {
         expect(new Set(all).size).toBe(all.length);
     });
 
-    it('names the session that builds every slot', () => {
-        const actual: Record<string, number> = {};
+    it('has the built pages in their slots, and names the session that builds every other slot', () => {
+        const sessions: Record<string, number> = {};
+        const built: Record<string, unknown> = {};
         for (const cls of PAGE_TREE.flat()) {
             const page = new cls(PROPS);
-            actual[page.pageType + (page.pageNumber === null ? '' : ' ' + page.pageNumber)] = (cls as PlaceholderPageClass).session;
+            const id = page.pageType + (page.pageNumber === null ? '' : ' ' + page.pageNumber);
+            if ('session' in cls) {
+                sessions[id] = (cls as PlaceholderPageClass).session;
+            } else {
+                built[id] = cls;
+            }
         }
-        expect(actual).toEqual(SESSIONS);
+        expect(built).toEqual(BUILT);
+        expect(sessions).toEqual(SESSIONS);
     });
 });

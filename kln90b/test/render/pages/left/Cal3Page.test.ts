@@ -113,7 +113,7 @@ describe('CAL 3 page with a TAS that does not fit its field (characterization, #
     // CAL 2 writes the TAS it calculates to CAL 3 whenever it is shown (#33), and the way to CAL 3 passes it, so the TAS of
     // CAL 3 here comes from the CAL 2 inputs. At 40000 ft, 29.92" and 0 C, CAS 999 kt gives 1063.5 kt, CAS 840 kt gives
     // 999.9 kt (rounded 1000, does not fit) and CAS 839 kt gives 999.4 kt (rounded 999, fits). Source: the CAS to Mach to
-    // TAS conversion of data/Conversions.ts, evaluated in a throwaway test run (not by hand)
+    // TAS conversion of klncore/src/data/Conversions.ts, evaluated in a throwaway test run (not by hand)
     const CAL2 = {cal12IndicatedAltitude: 40000, cal12Barometer: 29.92, cal2TAT: 0, cal3HeadingMag: 0};
 
     /** Boots with CAL 2 inputs that calculate the TAS from the CAS, flies 120 kt on track 000 and shows CAL 3 */

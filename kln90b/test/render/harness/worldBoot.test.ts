@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {standardRoute} from '../../harness/fixtures';
-import {intersection} from '../../harness/navdata/builders';
+import {intersection} from '@klncore/testing/navdata/builders';
 import {fplIdents} from '../../harness/readers';
 import {savedFlightplan} from '../../harness/storage';
 import {bootOnDtWorld, bootOnStandardRoute} from '../../harness/worldBoot';

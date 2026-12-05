@@ -70,10 +70,12 @@ topic and rendered by `controls/ErrorPage` as a full-screen error page with a Gi
    `TickController` with the display loop only (the Turn-On page ticks during the boot, #416), then calls
    `hEventPublisher.startPublish()`.
    If `forceReadyToUse` is set, it calls `powerSupply.forceReadyToUse()`.
-5. Navdata: it asks the platform for the facility repository (`KLNFacilityRepository.getRepository(bus)`, a singleton)
-   and the facility client (in the sim `new FacilityLoader(FacilityRepository.getRepository(bus))`, wrapped by
-   `trackFacilityClient` so that the calls it has pending are listed in `PendingCalls`), builds
-   `KLNFacilityLoader(client, klnRepo)` from them, then `Scanlists`.
+5. Navdata: it asks the platform for the facility repository (`KLNFacilityRepository.getRepository(bus,
+   MAX_USER_WAYPOINTS)`, a singleton of the core) and the facility client (in the sim
+   `new FacilityLoader(FacilityRepository.getRepository(bus))`, wrapped by `trackFacilityClient` so that the calls it
+   has pending are listed in `PendingCalls`), builds `KLNFacilityLoader(client, klnRepo)` from them, then `Scanlists`.
+   The repository, the loader, `PendingCalls` and `IcaoBuilder` are the core's (`klncore/src/data/navdata/`,
+   `klncore/src/services/`).
 6. Persistence:
     - `UserWaypointPersistor.restoreWaypoints()`.
     - `UserFlightplanPersistor.restoreAllFlightplan()`, which returns 26 `Flightplan`s (index 0 to 25). On failure it
@@ -155,10 +157,10 @@ until `propsReady` arrives; `KLN90BCore` then swaps in the full props for the ne
   answers. It runs once per power-on and ends at the first failure, which is one of these:
     - `VolatileMemory.selfTestFailure`: a scan list whose index cannot be built (Core 7). It is read once the props are
       there.
-    - A call that `PendingCalls` (`services/PendingCalls.ts`) has listed for longer than `HANG_TIME_MS` (60 s),
-      found by `findHung`. `trackFacilityClient` wraps the facility client and lists each call it makes from the moment
-      it is made until it settles, with the one-time initialization first; `KLN90BCore` lists the `msa.json` load the
-      same way. The wrapper only observes, and a tracked promise settles exactly as the original does. The
+    - A call that `PendingCalls` (the core's `services/PendingCalls.ts`) has listed for longer than `HANG_TIME_MS`
+      (60 s), found by `findHung`. `trackFacilityClient` wraps the facility client and lists each call it makes from
+      the moment it is made until it settles, with the one-time initialization first; `KLN90BCore` lists the
+      `msa.json` load the same way. The wrapper only observes, and a tracked promise settles exactly as the original does. The
       initialization is named first, whenever it started, because every later call depends on it. Otherwise the oldest
       call started since the page was shown counts, so a call an earlier power-on left pending does not fail this one.
       Before the props are there the boot itself waits on every call, so then every pending call counts. The check
@@ -247,7 +249,9 @@ Turn-On page ticks during the boot (#416).
 `Sensors` (`src/Sensors.ts`) has `in: SensorsIn` (tick 1 Hz) and `out: SensorsOut` (writers). On `powerEvent` it
 calls `in.reset()` and `out.reset()`, and on a power-off also `out.setPoweredOff()`.
 
-`SensorsIn.tick()` reads:
+`SensorsIn` holds an `IndicatorInputs` and an `Airdata`, both of the core (`klncore/src/inputs/`), which read through
+the core's `AircraftInputPorts` (`klncore/src/inputs/InputPort.ts`), implemented by the KLN 90B's `Interconnect`, and
+the core's `InputSettings` type, which `KLN90PlaneSettings` satisfies. `SensorsIn.tick()` reads:
 
 - `GPS DRIVES NAV1`. When it is true, it reads `Nav OBS:{1|2}` according to `Input.ObsSource`. When it is false,
   `obsMag = null` ("the manual implies" OBS can only be read when the GPS is the nav source).
@@ -280,7 +284,7 @@ without a heading, and CAL 3 hides or shows its HDG line and makes the field rea
 engine keeps `fuelFlow2` at 0 over a failure, so `getTotalFuelFlow()` returns with the repair. A fuel quantity the pilot
 entered stays a number.
 
-`Airdata`:
+`Airdata` (`klncore/src/inputs/Airdata.ts`):
 
 - Without an air-data computer but with `AltimeterInterfaced`, it reads `PRESSURE ALTITUDE` rounded to 100 ft ("Gray
   Code").
@@ -719,7 +723,9 @@ Writers live in `SensorsOut` and are called from `NavCalculator.setOutput()` eve
 `Interconnect` (`src/Interconnect.ts`): one object per P901 interface (the ARINC 429 transmitter and receivers,
 RS-232 OUT and IN, the analog nav outputs, the OBI bus, each annunciator pin, the gray code, the discretes, the power),
 each documented with its pins. One `Interconnect` is built in `KLN90BCore.init()` and given to `Sensors` (exposed as
-`sensors.interconnect`), `SimVarSync`, `WTFlightplanSync` and `KlnEfbSaver`.
+`sensors.interconnect`), `SimVarSync`, `WTFlightplanSync` and `KlnEfbSaver`. The input port types `InputPort` and
+`SimVarInput` are the core's (`klncore/src/inputs/InputPort.ts`), and `Interconnect` implements the core's
+`AircraftInputPorts`, the ports that `Airdata` and `IndicatorInputs` read (Core 3).
 - Devices the real unit takes on either of two interfaces are routed by panel.xml keys, through the getters `navData`,
   `rmi`, `airdata`, `obs` and `heading`. The getters read the settings on every access, so a runtime override that
   `SimVarSync` writes into `planeSettings` takes effect at the next write. **No consumer stores what a getter returns**;
@@ -1329,8 +1335,8 @@ browsed afterwards. A flagged navigation (null time) posts nothing and does not 
 
 ## Core 6. Navdata access
 
-- **Always go through `KLNFacilityLoader`** (`data/navdata/KLNFacilityLoader.ts`, implements `FacilityClient`), not the
-  SDK `FacilityLoader`.
+- **Always go through `KLNFacilityLoader`** (`klncore/src/data/navdata/KLNFacilityLoader.ts`, implements
+  `FacilityClient`), not the SDK `FacilityLoader`.
     - `getFacility` checks `KLNFacilityRepository` first, then the real loader (`_tryGetFacility`).
     - Nearest search sessions for Airport/VOR/NDB merge repo results with Coherent results (
       `KLNCoherentNearestSearchSession`, `KLNNearestAirportFacilitySearchSession`, `KLNNearestVorSearchSession`; repo
@@ -1342,13 +1348,15 @@ browsed afterwards. A flagged navigation (null time) posts nothing and does not 
       intersections with an all-letter name stay: the trainer finds them as ordinary INTs. The scan list decides from the
       raw length whether an answer was cut, so `searchByIdentWithIcaoStructsUnfiltered` serves `Scanlist` the sim's
       answer plus the user waypoints, and `Scanlist` hides the coded ones itself.
-- `KLNFacilityRepository` (singleton, `getRepository(bus)`) is adapted from the SDK `FacilityRepository`.
+- `KLNFacilityRepository` (`klncore/src/data/navdata/KLNFacilityRepository.ts`; singleton, `getRepository(bus,
+  maxUserWaypoints)`: the first call's limit holds, a later call with another limit throws) is adapted from the SDK
+  `FacilityRepository`.
     - The SDK version only supports USR facilities. **The KLN lets users create user waypoints of any type** (
       APT/VOR/NDB/INT/SUP); SUP corresponds to USR.
     - It keeps a `GeoKdTree` per type and supports `add`, `update(fac, mutator)`, `remove` and `forEach`.
     - It syncs across instruments on the bus topic **`KLNfacilityrepo_sync`** (`SYNC_TOPIC`), with
       Add/Remove/Update/DumpRequest/DumpResponse. `UserWaypointPersistor` and `Scanlist` listen to it.
-- ICAO conventions (`data/navdata/IcaoBuilder.ts`):
+- ICAO conventions (`klncore/src/data/navdata/IcaoBuilder.ts`):
     - User waypoints use region **`XX`** (`USER_WAYPOINT`).
     - **Temporary** waypoints (the EFB lat/lon, Reference and Center ones; not the DME arc entry, which is no
       repository waypoint) use region **`XY`** (`TEMPORARY_WAYPOINT`).
@@ -1405,8 +1413,8 @@ browsed afterwards. A flagged navigation (null time) posts nothing and does not 
   (every fourth display tick, #528). TRI 2 has no periodic refresh: it searches once for its waypoint, and when the
   page has no fix it waits and starts the search in its display tick once the fix arrives (#528); a turn back while it
   waits asks for the last page of that result too (#525).
-- `Database` (`data/navdata/Database.ts`): AIRAC expiry from `FacilityLoader.getDatabaseCycles().current`;
-  `isAiracCurrent()`.
+- `Database` (`klncore/src/data/navdata/Database.ts`): AIRAC expiry from `FacilityLoader.getDatabaseCycles().current`;
+  `isAiracCurrent()`. Its constructor takes a function that gives the time; the KLN 90B passes the GPS time.
 - `FirMap.ts` (FIR code to 3-letter name) and `CountryMap.ts` (`STATEMAP`, `COUNTRYMAP`) are static lookup tables used
   by APT/WPT pages and the REF/CTR/TRI pages.
 - `data/Text.ts convertTextToKLNCharset`: the display only supports `A-Z 0-9 space -`, and unknown characters are

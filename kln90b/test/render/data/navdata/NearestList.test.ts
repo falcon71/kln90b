@@ -2,13 +2,14 @@ import {describe, expect, it, onTestFinished, vi} from 'vitest';
 import {Facility, FacilitySearchType, FacilityType, RunwaySurfaceType, VorClass, VorType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS, startUnit} from '../../../harness/boot';
 import {muteConsoleError} from '../../../harness/console';
-import {MemoryFacilityClient} from '../../../harness/navdata/MemoryFacilityClient';
-import {airport, ndb, vor} from '../../../harness/navdata/builders';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
+import {airport, ndb, vor} from '@klncore/testing/navdata/builders';
 import {recordMap} from '../../../harness/render/mapRecorder';
 import {Screen} from '../../../harness/render/screen';
 import {showSuperNav5} from '../../../harness/render/superNav5';
 import {storedSetting} from '../../../harness/storage';
-import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
+import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 
 /**
  * REAL GPS acquisition: the unit's position stays the empty storage's 0/0 until the first fix, far from the NDB. FAST sets
@@ -269,7 +270,7 @@ describe('the nearest NDB list with a user NDB (3-22, 5-45)', () => {
     it('holds nine NDBs, the user NDB first', async () => {
         const database = Array.from({length: 9}, (_, i) => ndb(`NA${i}`, 47.05 + i * 0.05, 8.0));
         const unit = await bootUnit({facilities: database, position: POSITION});
-        KLNFacilityRepository.getRepository(unit.props.bus).add(ndb('QQ', 47.01, 8.0, {region: 'XX'}));
+        KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).add(ndb('QQ', 47.01, 8.0, {region: 'XX'}));
         await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
         await unit.panel.selectPage('R', 'NDB  ');
 
@@ -343,7 +344,7 @@ describe('VOR classes in the nearest VOR list', () => {
     // and type the user waypoint loaders give it (Unknown, Unknown); its page shows no D.
     it('lists a user VOR (#206)', async () => {
         const unit = await bootUnit({facilities: [hig()], position: POSITION});
-        KLNFacilityRepository.getRepository(unit.props.bus).add(vor('QQV', 47.02, 8.0, {region: 'XX', vorClass: VorClass.Unknown, type: VorType.Unknown}));
+        KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).add(vor('QQV', 47.02, 8.0, {region: 'XX', vorClass: VorClass.Unknown, type: VorType.Unknown}));
         await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
         await unit.panel.selectPage('R', 'VOR  ');
 
@@ -354,7 +355,7 @@ describe('VOR classes in the nearest VOR list', () => {
     // NAV 2 VOR, however near it is. The user VOR is 1.2 NM, HIG 18.0 NM from the aircraft.
     it('shows HIG on NAV 2 although a user VOR is nearer (3-8, 3-32; maintainer ruling, #206)', async () => {
         const unit = await bootUnit({facilities: [hig()], position: POSITION});
-        KLNFacilityRepository.getRepository(unit.props.bus).add(vor('QQV', 47.02, 8.0, {region: 'XX', vorClass: VorClass.Unknown, type: VorType.Unknown}));
+        KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).add(vor('QQV', 47.02, 8.0, {region: 'XX', vorClass: VorClass.Unknown, type: VorType.Unknown}));
         await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
         await unit.panel.selectPage('L', 'NAV 2');
 
@@ -386,7 +387,7 @@ describe('VOR classes in the nearest VOR list', () => {
     // with the masks of the VOR page (#128). The VOR type shows no D.
     it('lists a user VOR of low altitude class and VOR type (#128)', async () => {
         const unit = await bootUnit({facilities: [hig()], position: POSITION});
-        KLNFacilityRepository.getRepository(unit.props.bus).add(vor('QQV', 47.02, 8.0, {region: 'XX', vorClass: VorClass.LowAlt, type: VorType.VOR}));
+        KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).add(vor('QQV', 47.02, 8.0, {region: 'XX', vorClass: VorClass.LowAlt, type: VorType.VOR}));
         await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
         await unit.panel.selectPage('R', 'VOR  ');
 
@@ -398,7 +399,7 @@ describe('VOR classes in the nearest VOR list', () => {
     // of 2-2, so no page pins it. The terminal and undefined classes are held by the #204 and #206 tests.
     it('leaves out a user VOR whose type is outside the type mask (#128)', async () => {
         const unit = await bootUnit({facilities: [hig()], position: POSITION});
-        KLNFacilityRepository.getRepository(unit.props.bus).add(vor('QQT', 47.02, 8.0, {region: 'XX', vorClass: VorClass.HighAlt, type: VorType.TACAN}));
+        KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).add(vor('QQT', 47.02, 8.0, {region: 'XX', vorClass: VorClass.HighAlt, type: VorType.TACAN}));
         await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
         await unit.panel.selectPage('R', 'VOR  ');
 
@@ -407,7 +408,7 @@ describe('VOR classes in the nearest VOR list', () => {
 
     it('leaves out a user VOR whose class is outside the class mask (#128)', async () => {
         const unit = await bootUnit({facilities: [hig()], position: POSITION});
-        KLNFacilityRepository.getRepository(unit.props.bus).add(vor('QQO', 47.02, 8.0, {region: 'XX', vorClass: VorClass.VOT, type: VorType.VOR}));
+        KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).add(vor('QQO', 47.02, 8.0, {region: 'XX', vorClass: VorClass.VOT, type: VorType.VOR}));
         await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
         await unit.panel.selectPage('R', 'VOR  ');
 

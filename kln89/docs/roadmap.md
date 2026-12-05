@@ -110,8 +110,10 @@ The chosen order has four deliberate departures from the guide's page order:
       settings with its own keys. The core declares the settings it reads as a type,
       `klncore/src/settings/CoreUserSettings.ts`, and a core class takes the SDK's `UserSettingManager` of that type;
       each unit defines the settings in its own class and keeps its own storage. A move adds the settings of its class
-      to the type. The power supply is the first case. The panel.xml reader is in the core as well
-      (`klncore/src/settings/PanelXmlReader.ts`); each unit's parser holds its keys.
+      to the type. The power supply was the first case (`powercycles`); session 2 added `barosetting` with `Airdata`.
+      The plane settings a core class reads are declared the same way, as a type the unit's settings satisfy: session
+      2's `InputSettings` (`klncore/src/inputs/InputSettings.ts`) for the inputs. The panel.xml reader is in the core
+      as well (`klncore/src/settings/PanelXmlReader.ts`); each unit's parser holds its keys.
     - *Volatile memory.* Many engine files keep state in the KLN 90B's `VolatileMemory`, which also holds the state
       of its pages. The pattern is written down: an engine class declares its state as a type with its rule for a
       power-on and takes the state object in its constructor, and the unit's memory holds and resets these objects.
@@ -124,20 +126,26 @@ The chosen order has four deliberate departures from the guide's page order:
   `TickController.ts` (cut and moved to the core in session 1), `VolatileMemory.ts` (by the pattern above, when the
   first engine file that keeps state moves), `KeyboardService.ts` (session 4),
   `PersistentMessages.ts` (sessions 8 and 17), `FlightplanUtils.ts` and `ModeController.ts` (session 8, which the
-  navigation calculation imports), `SimVarSync.ts` (session 9), `AudioGenerator.ts` (session 2, which `Sensors.ts`
-  imports, or session 14), `VnavAlert.ts` (session 14), `KlnEfbLoader.ts` and `EfbRouteResolver.ts` (session 21).
+  navigation calculation imports), `SimVarSync.ts` (session 9), `AudioGenerator.ts` (session 14), `VnavAlert.ts`
+  (session 14), `KlnEfbLoader.ts` and `EfbRouteResolver.ts` (session 21). `AudioGenerator.ts` no longer comes with
+  session 2: `Sensors.ts`, which imports it, stayed in the KLN 90B, and session 2 cut `Airdata` and the indicator
+  inputs out of it instead and moved them, with the input ports cut out of `Interconnect.ts`. Session 2 also moved
+  `Conversions.ts`, `Database.ts` (cut to take a function for the time), `KLNFacilityLoader.ts`,
+  `KLNFacilityRepository.ts` (cut to take the limit of the user waypoints), `IcaoBuilder.ts` and `PendingCalls.ts`.
   Most of them import the status line's message type: the engine must report *what* happened, and the unit chooses
   the text and where it shows it (the KLN 89 has a scratchpad of two short lines, 3-11, appendix C).
 - **Failure hooks.** Engine code that asks the failure system (the receiver, the sensors, the power supply, the
   outputs) moves to the core with its hooks: the unit passes in what can fail, and the KLN 89 passes a source in
   which nothing fails. No session removes a hook, and none builds failure pages or failure settings. Session 1 set the
   form on the power supply: the core class takes what can fail as a function or an object the unit passes in
-  (`batteryFailed`), and the KLN 89 passes `() => false`. Sessions 2 and 3 meet the next hooks in the inputs and the
-  receiver.
+  (`batteryFailed`), and the KLN 89 passes `() => false`. Session 2 met the next hooks in the input ports: the core's
+  `SimVarInput` takes a function for its failure, and the KLN 89's ports take none, so they never fail. Session 3
+  meets the receiver's.
 - **Aircraft configuration.** The real unit takes from its configuration module (1-2) what it is approved for and
   which interfaces exist; in the sim that is the aircraft's `panel.xml`. Session 1 built the parser, session 2 the
-  approval level (VFR, en route and terminal only, or approaches), and every session adds the keys of its own
-  function and honors the approval level on its pages.
+  approval level (`Approval`: VFR, en route and terminal only, or approaches) and the first keys of the inputs
+  (`Input.AltimeterInterfaced`, `Input.ObsSource`), and every session adds the keys of its own function and honors
+  the approval level on its pages.
 - **Units from the first display.** SET 8 switches the barometer, altitudes and distances between unit systems
   (3-58, ORS 02), on the display only. Every display and editor of a value with a unit takes the setting from the
   day it is written.
@@ -239,7 +247,7 @@ design says that it is one.
 | # | Session | Status |
 |---|---|---|
 | 1 | The frame | done, 2026-12-04 |
-| 2 | Turn-on pages | open |
+| 2 | Turn-on pages | done, 2026-12-05 |
 | 3 | GPS receiver and present position | open |
 | 4 | Data entry, the VOR, NDB and INT pages, keyboard input | open |
 | 5 | Airport pages | open |
@@ -302,6 +310,27 @@ it shows is real yet, but every later session only adds pages and services to it
   cursor on and off on a placeholder field.
 
 ### 2. Turn-on pages
+
+**Done 2026-12-05** on the branch `kln89-session2-turn-on`. The design is
+[docs/superpowers/specs/2026-12-05-session-2-turn-on-design.md](superpowers/specs/2026-12-05-session-2-turn-on-design.md),
+the plan [docs/superpowers/plans/2026-12-05-session-2-turn-on.md](superpowers/plans/2026-12-05-session-2-turn-on.md),
+and [docs/architecture.md](architecture.md) describes what was built. Against the plan:
+
+- The boot does not wait for the facility database to initialize, as the plan had it: the facility calls wait for it
+  themselves, a page that needs one stays blank, and a timer of `KLN89BCore` logs a call that has hung for 60 s,
+  also with the unit off. The KLN 90B does the same.
+- `KLNFacilityRepository.getRepository` takes the limit of the user waypoints as a required parameter, so the KLN 90B's
+  tests that create the repository pass its limit: a change beyond their import paths, which the maintainer is told
+  of. The cut of `Database` changed the constructor calls of its own test, which moved with it.
+- The services bag names the unit formats `unitFormat`, not `units`. `Editor<T>` is generic over its value; its
+  subclasses give `closedText()` and `partsToValue()`.
+- SET 2 freezes the date and the time shown on both fields, as the SET video of a real unit shows, where the trainer
+  freezes on the date only.
+- The ride-through of a short power loss during the start-up has no test: the KLN 89 has no input for the aircraft's
+  power before session 9 ("Left for later").
+- The fuel computer stayed in the KLN 90B: the Fuel on Board page and the fuel and air data keys are session 16's.
+- The `Acknowledge?` prompt keeps the trainer's cells 6 to 17 on the VFR and Data Base pages; a real unit's video
+  seems to set it one cell further right, which waits for the maintainer ("Left for later").
 
 **Goal:** the unit starts as the real one does and arrives at its first normal page.
 
@@ -750,15 +779,34 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-**Session 2:**
+**Session 3:**
 
-- The first `panel.xml` key brings the tests of which instrument is read: the keys of an instrument named `KLN90B`
-  are not read, and those of the instrument named `KLN89B` are (the comment in
-  `kln89/test/unit/settings/KLN89BPlaneSettings.test.ts`).
-- The first full-screen pages (the start-up pages) are the first users of the full-screen cursor look, in which the
-  underline goes dark with the field. Only test pages have shown it so far.
+- Replace `BatteryClock` (`kln89/src/data/BatteryClock.ts`) with the receiver behind the interface `Clock`, and
+  delete it with its user setting `clockOffset`. `BatteryClock` reads `E:ABSOLUTE TIME` on every `now()`, several
+  times per display tick on the Initialization page and SET 2; whatever replaces it reads the sim once per tick
+  (SimVar reads are expensive).
+- Lock SET 2 while the receiver has the time (3-60).
+
+**Session 4:**
+
+- The field `WPT:` of the Initialization page (3-6): its label shows, its cells are blank and the cursor skips it.
+- The radial of the Initialization page's reference by the unit's own magnetic bearings; it uses the SDK's magnetic
+  model at the airport until then (`kln89/src/data/navdata/ReferenceAirport.ts`).
+- The editors and selects session 2 built (`DateEditor`, `TimeEditor`, `LatitudeEditor`, `LongitudeEditor`,
+  `OffsetEditor`, `ZoneSelect`, `UnitSelect`) return false from `keyboard(key)` and get their keyboard input there.
+
+**Session 6:**
+
+- `ReferenceAirportSearch` asks the nearest search for a fixed small number of candidates and skips user waypoints, so
+  several user airports nearer than the nearest data base airport would leave the reference blank: raise the number or
+  filter in the search when user waypoints exist.
+- Pin the repository's limit of user waypoints by a behavior test (storing one more than the limit).
 
 **Session 8:**
+
+- Replace the glyph `self-test-cdi` of the Self Test page with the deviation indicator of this session.
+- The first normal page after the start-up by the last active waypoint (3-7); it is NAV 1 until then
+  (`PageManager.startMainPage`).
 
 - Replace the message prompt event of session 1 (`MessagePromptEvents` in `src/controls/StatusColumn.tsx`, a state
   kept in the bus cache) by the status column asking the message handler through a function, as the KLN 90B's status
@@ -772,9 +820,57 @@ What a session could not finish, under the session that will take it.
 - Check in the trainer the two working assumptions of the status column: the message prompt wins the prompt cells
   over the ENT prompt, and a scratchpad message of one line stands centered on row 4 with row 3 blank.
 
+**Session 9:**
+
+- The fixed values the self test puts on the outputs and the annunciators it lights (3-3).
+- The aircraft's power, and with it a test that a short power loss rides through the start-up: it needs the power
+  input, which the KLN 89 does not have before this session.
+
+**Session 10:**
+
+- Check in the trainer whether a prompt in the page area (`Use?` of a flight plan) loses its underline on the dark
+  tick, as the prompts of the start-up pages do. `Button` does so everywhere until then
+  (`kln89/src/controls/Button.tsx`).
+
+**Session 13:**
+
+- The mode field as the cursor's stop counter-clockwise from the first field of SET 2 and SET 8 (the trainer); the
+  outer knob stops at the first field until then.
+- The line `Mag Var:` of SET 2 as a field, with the manual variation; it is fixed text until then.
+
+**Session 14:**
+
+- The barometer of the Self Test page as a field, with the barometer editor of ALT 1: the guide's step 4 on 3-3 hints
+  that the page has another field than `Ok?`.
+- The beeps at the approval of the self test, with the altitude alert's tones.
+
+**Session 16:**
+
+- The Fuel on Board page of the start-up (3-7).
+- The `panel.xml` keys of the air data computer and of the heading input; `KLN89BPlaneSettings` holds them as
+  constants until then (none of either).
+
+**Session 22:**
+
+- The bus topic `KLNfacilityrepo_sync` of the core's `KLNFacilityRepository`: two units in one aircraft would share
+  it and see each other's user waypoints. Decide with the unit's own identity whether the KLN 89 gets a topic of its
+  own.
+
 **No session: the maintainer's look at the sim.** The cursor, the underline-only font, the reverse font and the
-positions of the frame have been seen in Chromium only. A screenshot of the popped-out panel with the cursor on, a
-scratchpad message and the message prompt settles them (docs/font.md, "Open").
+positions of the frame have been seen in Chromium only, and so have the bars of the start-up animation and the
+airplane of the logo. A screenshot of the popped-out panel with the cursor on, a scratchpad message, the message
+prompt and the start-up settles them (docs/font.md, "Open").
+
+**No session: the maintainer's look.** The start-up runs on `Date.now()` like the ticks, so it keeps running while the
+sim is paused.
+
+**No session: the maintainer's look.** Pressure altitude 0 at the default barometer setting of 29.92 inHg shows -1 ft
+on the Self Test page, because the core's conversion uses the exact standard pressure 29.92126. That is the KLN 90B's
+code and the same there: the maintainer decides whether that is an issue of the KLN 90B.
+
+**No session: the maintainer's decision on `Acknowledge?`.** Two independent frame readings of the Self Test video put
+the prompt in cells 7 to 18 on a real KLN 89; the trainer has it in cells 6 to 17, and the code has the trainer's
+(`VfrPage.tsx`, `DataBasePage.tsx`). The project ranks a real unit over the trainer, but the frames are 480p.
 
 ### Known bugs of the KLN 89
 
@@ -837,3 +933,12 @@ work in that area next, if one will.
   with such state moves.
 - **2026-12-04,** the maintainer after session 1: a session's branch is squashed before the merge to about a dozen
   commits, and every cut and move stays a commit of its own ("The commits of a session").
+- **2026-12-05,** the close of session 2: block 2 done. Learned:
+    - The two revisions of the guide show different software in some figures: Rev 4's new SET 2 and SET 8 figures
+      show ORS 01. The rule for deciding is in CLAUDE.md ("The target").
+    - The guide shows neither the logo page nor the animation that uncovers it; the trainer and the videos of real
+      units do, and they are built from them.
+    - The facility initialization need not be awaited at the boot: the facility calls wait for it themselves.
+    - The reviewers' mutations that survived had one pattern: a behavior tested only with the default input. A
+      behavior needs a test with an input other than the default (a unit other than the default, a zone other than
+      UTC, a source other than the default), or a mutation that hard-codes the default survives.

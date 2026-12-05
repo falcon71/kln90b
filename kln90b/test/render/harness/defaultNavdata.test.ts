@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {Facility} from '@microsoft/msfs-sdk';
 import {bootUnit, NEAREST_SEARCH_WAIT_MS} from '../../harness/boot';
 import {Screen} from '../../harness/render/screen';
-import {airport, intersection, ndb, vor} from '../../harness/navdata/builders';
+import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {defaultNavdata} from '../../harness/fixtures';
 import {distanceNm} from '../../harness/flight/geo';
 

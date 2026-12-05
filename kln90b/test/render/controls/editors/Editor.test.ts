@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
-import {vor} from '../../../harness/navdata/builders';
+import {vor} from '@klncore/testing/navdata/builders';
 import {savedFlightplan, savedUserWaypoints} from '../../../harness/storage';
 import {blinkCycle} from '../../../harness/render/blink';
 import {Screen} from '../../../harness/render/screen';

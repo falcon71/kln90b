@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {Facility} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
-import {airport} from '../../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {dtWorld} from '../../../harness/fixtures';
 import {savedFlightplan} from '../../../harness/storage';
 import {bootOnDtWorld} from '../../../harness/worldBoot';

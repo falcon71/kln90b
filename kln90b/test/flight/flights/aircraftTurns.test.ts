@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {Flight} from '../../harness/flight/Flight';
 import {AircraftProfile, TURBINE_DUKE} from '../../harness/flight/pilots';
 import {World} from '../../harness/flight/World';
-import {intersection} from '../../harness/navdata/builders';
+import {intersection} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../harness/storage';
 import {angleBetween, angleDiff, courseDeg, crossTrackNm, LatLon, pointFrom} from '../../harness/flight/geo';
 

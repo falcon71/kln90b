@@ -1,6 +1,16 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../harness/boot';
-import {FieldsTestPage, FullScreenTestPage, mainPage, poweredUnit, showOverlayTestPage, showTestPage, StatusRowTestPage} from '../harness/pages';
+import {
+    FieldsTestPage,
+    FullScreenTestPage,
+    mainPage,
+    powerCycleToFrame,
+    poweredUnit,
+    showOverlayTestPage,
+    showTestPage,
+    START_UP_MS,
+    StatusRowTestPage,
+} from '../harness/pages';
 import {MessagePromptEvents, SCRATCHPAD_TICKS, showScratchpad} from '../../src/controls/StatusColumn';
 
 afterEach(() => {
@@ -133,8 +143,7 @@ describe('the scratchpad', () => {
         showScratchpad(unit.core.bus, ['No', 'Nrst']);
         await unit.ticks();
         expect(status(unit)[3]).toBe(' Nrst ');
-        unit.panel.power();
-        unit.panel.power();
+        await powerCycleToFrame(unit);
         for (const read of await flashCycle(unit)) {
             expect(read.text.slice(2)).toEqual(['   Leg', 'NAV 1 ']);
             expect(read.mask).toEqual([STATUS_NORMAL, STATUS_NORMAL, STATUS_NORMAL, STATUS_NORMAL]);
@@ -151,8 +160,7 @@ describe('the subscriptions of the status column', () => {
         ];
         expect(listeners()).toEqual([1, 1]);
         for (let cycle = 0; cycle < 3; cycle++) {
-            unit.panel.power();
-            unit.panel.power();
+            await powerCycleToFrame(unit);
         }
         expect(listeners()).toEqual([1, 1]);
         unit.panel.power();
@@ -212,6 +220,14 @@ describe('the message prompt', () => {
         const unit = await bootUnit();
         publishMessagePrompt(unit, 'steady');
         unit.panel.power();
+        await unit.advance(START_UP_MS);
+        // One ENT per start-up page: Self Test, Initialization, Data Base
+        unit.panel.ent();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
         expect(status(unit)[2]).toBe(`${MESSAGE_PROMPT} Leg`);
         expect(statusMask(unit)[2]).toBe('II....');
     });
@@ -220,8 +236,7 @@ describe('the message prompt', () => {
         const {unit} = await poweredUnit();
         publishMessagePrompt(unit, 'flashing');
         await unit.ticks();
-        unit.panel.power();
-        unit.panel.power();
+        await powerCycleToFrame(unit);
         const reads = await flashCycle(unit);
         for (const read of reads) {
             expect(read.text[2]).toBe(`${MESSAGE_PROMPT} Leg`);
@@ -254,5 +269,20 @@ describe("a page's own row 4", () => {
         }
         // The cursor is on: the button is underlined
         expect(unit.screen.mask()[0]).toMatch(/^\.{7}[Uu]{6}/);
+    });
+});
+
+describe('the invalid distance', () => {
+    it('reads --.-nm with the default unit and --.-km after SET 8 chose km', async () => {
+        const {unit, props} = await poweredUnit();
+        await unit.ticks();
+        expect(status(unit)[0]).toBe('--.-nm');
+        props.userSettings.getSetting('distanceUnit').set('km');
+        await unit.ticks();
+        expect(status(unit)[0]).toBe('--.-km');
+        expect(status(unit)[1]).toBe('------');
+        props.userSettings.getSetting('distanceUnit').set('nm');
+        await unit.ticks();
+        expect(status(unit)[0]).toBe('--.-nm');
     });
 });

@@ -134,7 +134,8 @@ are in the core's folder, except `sim/FakeXhr.ts` and `sim/install.ts`.
   `bootUnit`, and a file may hold several such tests. The unit is torn down when the test ends:
     - its timers stop;
     - the sim fakes are reset in place (`FakeSim` keeps its registration ids, because SDK objects cache them);
-    - the singletons listed in `test/harness/singletons.ts` are cleared;
+    - the singletons listed in `test/harness/singletons.ts` are cleared, the SDK's caches by the core's
+      `clearStaticCaches` (`klncore/testing/sim/staticCaches.ts`);
     - the DOM is emptied.
 
   The teardown (`runAll` in `boot.ts`) runs every step even when one throws, then rethrows the first error, so one
@@ -186,8 +187,8 @@ boot stays marked incomplete in the same way.
 
 ## Navdata
 
-`MemoryFacilityClient` (`navdata/MemoryFacilityClient.ts`) is the navdata the unit sees: a set of facilities built
-with `airport()`, `vor()`, `ndb()` and `intersection()` (`navdata/builders.ts`). The builders fill every field the
+`MemoryFacilityClient` (`klncore/testing/navdata/MemoryFacilityClient.ts`) is the navdata the unit sees: a set of facilities built
+with `airport()`, `vor()`, `ndb()` and `intersection()` (`klncore/testing/navdata/builders.ts`). The builders fill every field the
 instrument reads and nothing else. The data is synthetic; see the limitations in section 6.
 
 **Default navdata.** `bootUnit`, `bootUnitExpectingError` and `Flight.start` add one airport, VOR, NDB and intersection
@@ -822,9 +823,10 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
   agree while the formulas stay independent. Prefer literals, and derive bounds from physics where a literal would be a
   guess (the turn-start bounds above).
 - **Independent physical or published sources are valid spec sources** when the test names them in a comment, next to
-  the manual page where one exists: the ICAO standard atmosphere computed by hand (`Conversions.test.ts`), the wind
-  triangle as a vector sum (`Wind.test.ts`), the USNO almanac with its URL (`Sun.test.ts`, now in `klncore/test/`). The code's own source never
-  is: `Conversions.ts` and `Wind.ts` follow avform, and an expectation computed from avform restates the code.
+  the manual page where one exists: the ICAO standard atmosphere computed by hand (`Conversions.test.ts`, now in
+  `klncore/test/`), the wind triangle as a vector sum (`Wind.test.ts`), the USNO almanac with its URL (`Sun.test.ts`,
+  now in `klncore/test/`). The code's own source never is: `Conversions.ts` (now in `klncore/src/data/`) and `Wind.ts`
+  follow avform, and an expectation computed from avform restates the code.
 - **Pin known bugs with `it.fails('... (#NN)')`.** The test states the correct behavior, fails today, and turns red when
   someone fixes the bug, which is the signal to remove `.fails`. Reference the GitHub issue. The suite may hold none at
   a given time. Two examples from the history, each removed with its fix: the #445 pin (commit `a2ea5616`, in
@@ -920,8 +922,9 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
     - the boundary search: `NearestLodBoundarySearchSession` builds its `LodBoundary` objects in a throttled queue on
       `requestAnimationFrame` (the airspace tests advance the fake clock for it), and a facility with `lods: []` makes
       LOD 0 the exact ring (`navdata/airspaces.ts`);
-    - the singletons `resetSingletons` clears by name (`singletons.ts`): `DefaultLodBoundaryCache.INSTANCE` and the
-      private `FlightPlanner.instances` map, which it checks is a `Map`;
+    - the SDK singletons `resetSingletons` (`singletons.ts`) clears by name through `clearStaticCaches` of
+      `klncore/testing/sim/staticCaches.ts`: `DefaultLodBoundaryCache.INSTANCE`, the cycle cache of `FacilityLoader`
+      and the private `FlightPlanner.instances` map, which it checks is a `Map`;
     - the EFB route: `FakeRouteManager` copies the members of `FlightPlanRouteManager` that `KlnEfbLoader` and
       `KlnEfbSaver` use (`syncedAvionicsRoute`, `avionicsRouteRequested`, `replyToAvionicsRouteRequest`), and `efbRoute`
       builds routes with `FlightPlanRouteUtils.emptyRoute()` and `emptyEnrouteLeg()`.

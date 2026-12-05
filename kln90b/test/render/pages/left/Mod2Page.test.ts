@@ -3,7 +3,7 @@ import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boo
 import {approachWorld, standardRoute} from '../../../harness/fixtures';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
 import {angleDiff, finalCourseDeg, pointBefore} from '../../../harness/flight/geo';
-import {airport, vor} from '../../../harness/navdata/builders';
+import {airport, vor} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
 import {APR_ARM_SWITCH, LEG_OBS_SWITCH, NO_OBS, panelXml} from '../../../harness/panelXml';

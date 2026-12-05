@@ -42,7 +42,7 @@ describe.each([
 ])('the special glyphs of %s in docs/font.md', (_what, nth, table) => {
     const glyphs = readGlyphs(table);
     /** The name of a glyph without the number of its cell */
-    const baseName = (codePoint: number): string | undefined => glyphs.find(g => g.codePoint === codePoint)?.name.replace(/\.\d$/, '');
+    const baseName = (codePoint: number): string | undefined => glyphs.find(g => g.codePoint === codePoint)?.name.replace(/\.\d+$/, '');
 
     it('are all listed with their code points, and no other', () => {
         const listed = specialGlyphRows(nth).reduce((all, row) => all.concat(row.codePoints), [] as number[]);

@@ -140,6 +140,10 @@ The special glyphs of the cells (a test holds this table against `font/matrix.gl
 | `box` | U+25AF `▯` | Use not known |
 | `checkerboard` | U+2592 `▒` | The guide's figures draw invalid data with it; the real unit shows hyphens |
 | `pattern-columns`, `pattern-rows`, `pattern-frames`, `pattern-notches`, `pattern-ladder` | U+E040 to U+E044 | Use not known |
+| `logo-airplane-top` | U+E060, U+E061 | The upper part of the airplane of the start-up logo |
+| `logo-airplane` | U+E062 to U+E066 | The lower part of the airplane of the start-up logo |
+| `self-test-cdi` | U+E067 to U+E071 | The fixed deviation indicator of the Self Test page, 11 cells from dot column 77 |
+| `unit-kph` | U+E072, U+E073 | The unit k/h, two cells |
 
 The special glyphs of the map font; its digits, its letters, `:`, `?`, `_` and the space are on their ASCII codes,
 and an airport is its `+`:
@@ -155,19 +159,24 @@ and an airport is its `+`:
 ## What the trainer shows of the cursor, reverse video and the deviation indicator
 
 The cursor is drawn by the fields (`src/controls/FieldLook.ts`), the message prompt and the scratchpad in reverse
-video by the status column (`src/controls/StatusColumn.tsx`); nothing draws the deviation indicator yet. None of it
-has been seen in the sim yet ("Open"). The readings of 2026-12-04 are in
+video by the status column (`src/controls/StatusColumn.tsx`); the deviation indicator is drawn only as the fixed
+picture of the Self Test page, the glyph `self-test-cdi`, until session 8. None of it has been seen in the sim yet
+("Open"). The readings of 2026-12-04 are in
 [the trainer record](../../docs/kln89-trainer-record.md) and, with every detail, in
 [the report](../../docs/kln89-trainer-data/2026-12-04/report-display-font.md). What the fonts are built for:
 
 - **The cursor** is the bottom dot row of the cell, lit over all seven columns of every cell of the field, so it runs
   unbroken under the field: the underline font. The field's characters flash and the underline stays lit: in the dark
   phase the field changes to the underline-only font, which has the underline alone, and its text stays the same.
-  On a full-screen page the whole field goes dark in the dark phase, underline included (spec of session 1, section 6);
-  the page class chooses the look and passes it to its fields.
+  That is the look of a data field. A prompt (`Ok?`, `Acknowledge?`) goes dark as a whole in the dark phase,
+  underline included. The kind of field chooses the look, not its page (spec of session 2, section 5, from the
+  trainer).
 - **Reverse video** is a fully lit cell with a dark glyph: the reverse font. The trainer uses it for a pending entry,
   for the character that is being edited, for the message prompt and for a scratchpad message. The unit uses it so far
-  for the message prompt and the scratchpad; the pending entry and the editors come with sessions 2 and 4.
+  for the message prompt, the scratchpad and the active part of an open entry in an editor; the waypoint entry comes
+  with session 4. **The bars of the start-up animation** are blanks in the reverse font: a blank in reverse video
+  lights every dot of its cell, and the text rows touch, so a bar of reverse blanks in all four rows is lit from dot
+  row 0 to dot row 35 and dark below, as the trainer draws it (`animationRows` in `src/pages/StartupTiming.ts`).
 - **The course deviation indicator** is drawn on the dot grid, not in cells. The scale has five dots on each side,
   one cell apart; the dots of the left side are one dot column further left in their cell than those of the right
   side, and the center of the scale lies between two dot columns. The triangle is two to ten dots wide on five dot
@@ -214,4 +223,5 @@ of the popped-out panel.
   arrow, and that page itself, were not seen.
 - Only the font of the cells has been seen in the sim (2026-12-04). The cursor with the underline font and the
   underline-only font, the reverse font of the message prompt and the scratchpad, whose glyphs have the most dots, and
-  the positions of the frame have been seen in Chromium only. The map font is not used yet.
+  the positions of the frame have been seen in Chromium only, and so have the bars of the start-up animation and the
+  airplane of the logo. The map font is not used yet.

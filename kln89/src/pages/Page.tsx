@@ -4,6 +4,14 @@ import {KLN89BUserSettings} from "../settings/KLN89BUserSettings";
 import {KLN89BPlaneSettings} from "../settings/KLN89BPlaneSettings";
 import {Hardware} from "../Hardware";
 import {VolatileMemory} from "../data/VolatileMemory";
+import {UnitFormat} from "../data/UnitFormat";
+import {Clock} from "../data/Clock";
+import {Timezones} from "../data/Timezones";
+import {ReferenceAirportSearch} from "../data/navdata/ReferenceAirport";
+import {Airdata} from "@klncore/inputs/Airdata";
+import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
+import {Database} from "@klncore/data/navdata/Database";
+import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
 
 /**
  * State and services available to all pages: the one services bag, as on the KLN 90B. Every session adds to it.
@@ -15,6 +23,14 @@ export interface PageProps extends ComponentProps {
     pageManager: PageManager;
     hardware: Hardware;
     memory: VolatileMemory;
+    unitFormat: UnitFormat;
+    clock: Clock;
+    timezones: Timezones;
+    airdata: Airdata;
+    indicator: IndicatorInputs;
+    database: Database;
+    facilityLoader: KLNFacilityLoader;
+    referenceAirport: ReferenceAirportSearch;
 }
 
 /**

@@ -5,7 +5,7 @@ import {Flightplanloader} from "./Flightplanloader";
 import {MainPage} from "../pages/MainPage";
 import {Fpl0Page} from "../pages/left/FplPage";
 import {PageManager} from "../pages/PageManager";
-import {KLNFacilityRepository} from "../data/navdata/KLNFacilityRepository";
+import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {Interconnect} from "../Interconnect";
 import {Hardware} from "../Hardware";
 import {EfbRouteResolver} from "./EfbRouteResolver";

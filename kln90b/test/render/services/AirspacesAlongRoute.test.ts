@@ -3,7 +3,7 @@ import {BoundaryFacility, BoundaryType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle} from '../../harness/boot';
 import {pointFrom} from '../../harness/flight/geo';
 import {airspace} from '../../harness/navdata/airspaces';
-import {airport} from '../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../harness/render/screen';
 import {savedFlightplan} from '../../harness/storage';
 

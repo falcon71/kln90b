@@ -22,6 +22,11 @@ import {DOT_WIDTH_PX, PAGE_AREA_COLUMN, PAGE_BAR, pageBarColumn, ROWS, STATUS_CO
 export interface MainPageProps extends PageProps {
     /** The page the unit shows first */
     page: FourLinePage;
+    /**
+     * A full-screen page that shows over the frame from the first render, with the frame hidden: the first start-up
+     * page, which must show in the moment the Power-On page ends, with no frame before it (spec of session 2, section 4)
+     */
+    firstOverlay?: FullScreenPage;
 }
 
 /** The divider between the status column and the page area, in the cell after the status column on every row */
@@ -112,7 +117,8 @@ class OverlayStack {
  * the frame: the frame is hidden while it shows, so that no cell is drawn twice (KLN89B.scss).
  *
  * The DOM changes only in a display tick: a handler changes the state, and the next tick draws it. The first render
- * shows the whole frame, because the page container renders a new page at once.
+ * shows the whole frame, or the first overlay over the hidden frame, because the page container renders a new page at
+ * once.
  *
  * The dispatch of the knobs and keys follows the KLN 90B's MainPage (kln90b/docs/architecture.md, "MainPage dispatch
  * rules") for its one page area.
@@ -134,24 +140,38 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     constructor(props: MainPageProps) {
         super(props);
         this.pageStack = new PageStack(props.page);
-        this.statusColumn = new StatusColumn(props.bus, () => this.getPage());
+        this.statusColumn = new StatusColumn(props.bus, () => this.getPage(), props.unitFormat);
         this.pageTreeController = new PageTreeController(buildPageTree(props), props.page, props, page => this.showPage(page));
+        if (props.firstOverlay !== undefined) {
+            this.overlayStack.push(props.firstOverlay);
+            this.statusColumn.isVisible = false;
+        }
 
-        //The page lives in this class from here on, so that an old page can be freed
+        //The pages live in this class from here on, so that an old page can be freed
         // @ts-ignore
         this.props.page = null;
+        this.props.firstOverlay = undefined;
     }
 
+    /**
+     * The whole frame, or the first overlay with the frame hidden. Rendered at once by the page container, outside a
+     * display tick: for the first overlay that is part of the Power-On page's exception (spec of session 2, section 4),
+     * so that the frame never shows before it. Later overlays show from the next tick
+     */
     render(): VNode {
+        const overlay = this.getOverlayPage();
+        const frameClass = (cls: string) => overlay === null ? cls : `${cls} d-none`.trim();
         return (
             <div>
                 {this.statusColumn.render()}
-                <pre ref={this.dividerRef} data-row="0" data-column={String(STATUS_COLUMNS)}>{DIVIDER}</pre>
-                <div ref={this.pageRef} data-row="0" data-column={String(PAGE_AREA_COLUMN)}>
+                <pre ref={this.dividerRef} class={frameClass('')} data-row="0" data-column={String(STATUS_COLUMNS)}>{DIVIDER}</pre>
+                <div ref={this.pageRef} class={frameClass('')} data-row="0" data-column={String(PAGE_AREA_COLUMN)}>
                     {this.getPage().render()}
                 </div>
-                <div ref={this.overlayRef} class="d-none" data-row="0" data-column="0"></div>
-                <pre ref={this.pageBarRef} class={this.getPage().hasPageBar() ? 'page-bar' : 'page-bar d-none'}
+                <div ref={this.overlayRef} class={overlay === null ? 'd-none' : ''} data-row="0" data-column="0">
+                    {overlay === null ? null : overlay.render()}
+                </div>
+                <pre ref={this.pageBarRef} class={this.getPage().hasPageBar() ? frameClass('page-bar') : 'page-bar d-none'}
                      style={`left: ${this.pageBarLeft()}`}>{PAGE_BAR}</pre>
             </div>
         );

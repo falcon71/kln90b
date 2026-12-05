@@ -12,12 +12,13 @@ import {
     Subject,
 } from '@microsoft/msfs-sdk';
 import {KLN90BPlatform} from '../../src/KLN90BPlatform';
-import {ActualFacilityClient} from '../../src/data/navdata/KLNFacilityLoader';
-import {KLNFacilityRepository} from '../../src/data/navdata/KLNFacilityRepository';
-import {MemoryFacilityClient} from './navdata/MemoryFacilityClient';
+import {ActualFacilityClient} from '@klncore/data/navdata/KLNFacilityLoader';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {ExactMeasurement, GpsMeasurement} from '../../src/GpsMeasurement';
 import {AntennaAttitudeSource, LEVEL_ANTENNA} from '../../src/AntennaAttitude';
 import {mulberry32} from '@klncore/testing/sim/random';
+import {MAX_USER_WAYPOINTS} from '../../src/settings/KLN90BUserWaypoints';
 
 /**
  * The EFB side of FlightPlanRouteManager as the unit uses it (KlnEfbLoader, KlnEfbSaver): a synced route, and route
@@ -159,7 +160,7 @@ export class FakePlatform implements KLN90BPlatform {
     }
 
     public getFacilityRepository(bus: EventBus): KLNFacilityRepository {
-        return KLNFacilityRepository.getRepository(bus);
+        return KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
     }
 
     public getRouteManager(): Promise<FlightPlanRouteManager> {

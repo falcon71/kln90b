@@ -11,7 +11,7 @@ import {
 } from "@microsoft/msfs-sdk";
 import {Flightplan, KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
 import {Interconnect} from "../Interconnect";
-import {isUserWaypoint} from "../data/navdata/IcaoBuilder";
+import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {Hardware} from "../Hardware";
 
 /**

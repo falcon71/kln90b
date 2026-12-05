@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {VorClass, VorType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS} from '../../harness/boot';
 import {pointFrom} from '../../harness/flight/geo';
-import {vor} from '../../harness/navdata/builders';
+import {vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../harness/render/screen';
 
 /** REAL GPS acquisition: an engine-running boot with no stored position posts POSITION DIFFERS, which a FAST one no longer does (#468) */

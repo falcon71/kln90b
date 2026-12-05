@@ -3,7 +3,7 @@ import {BoundaryFacility, BoundaryType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {pointFrom} from '../../../harness/flight/geo';
 import {airspace} from '../../../harness/navdata/airspaces';
-import {airport} from '../../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 
 // The aircraft is at KAAA; KBBB lies 40 NM due north. The areas below all hold the present position, the first search

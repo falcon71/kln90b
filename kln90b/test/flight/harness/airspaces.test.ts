@@ -4,7 +4,7 @@ import {Flight} from '../../harness/flight/Flight';
 import {World} from '../../harness/flight/World';
 import {ManualPilot} from '../../harness/flight/pilots';
 import {airspace} from '../../harness/navdata/airspaces';
-import {vor} from '../../harness/navdata/builders';
+import {vor} from '@klncore/testing/navdata/builders';
 
 describe('World airspaces', () => {
     it('serves the airspaces of the world to the flown unit', async () => {

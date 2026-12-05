@@ -3,7 +3,7 @@ import {BoundaryType, Facility, FacilityType, FixTypeFlags, ICAO, UserFacility, 
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {centerWorld} from '../../../harness/fixtures';
 import {courseDeg} from '../../../harness/flight/geo';
-import {airport, intersection, vor} from '../../../harness/navdata/builders';
+import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {airspace} from '../../../harness/navdata/airspaces';
 import {approach, Leg, withProcedures} from '../../../harness/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
@@ -12,7 +12,8 @@ import {CtrState} from '../../../../src/data/VolatileMemory';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
 import {fplIdents, userWaypoints} from '../../../harness/readers';
-import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
+import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 
 type CenterWorld = ReturnType<typeof centerWorld>;
 
@@ -324,7 +325,7 @@ async function insertUserWpt(unit: HeadlessUnit, idx: number, ident: string, lat
         name: '', lat, lon: -100.0, region: 'XX', city: '', isTemporary: false,
         userFacilityType: UserFacilityType.LAT_LONG,
     };
-    KLNFacilityRepository.getRepository(unit.props.bus).add(wpt);
+    KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).add(wpt);
     unit.props.memory.fplPage.flightplans[1].insertLeg(idx, {wpt, type: KLNLegType.USER});
     await vi.advanceTimersByTimeAsync(250);
 }

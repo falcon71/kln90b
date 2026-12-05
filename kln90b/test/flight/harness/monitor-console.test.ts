@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {Flight} from '../../harness/flight/Flight';
 import {World} from '../../harness/flight/World';
-import {vor} from '../../harness/navdata/builders';
+import {vor} from '@klncore/testing/navdata/builders';
 
 describe('built-in monitor: no console.error', () => {
     it('fails the flight when something logs an error', async () => {

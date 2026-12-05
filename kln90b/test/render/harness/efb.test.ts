@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, settle} from '../../harness/boot';
 import {efbRoute} from '../../harness/platform';
-import {airport} from '../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../harness/render/screen';
 import {fplIdents} from '../../harness/readers';
 

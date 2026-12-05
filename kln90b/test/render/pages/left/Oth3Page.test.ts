@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {Facility, ICAO} from '@microsoft/msfs-sdk';
-import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {standardRoute} from '../../../harness/fixtures';
-import {airport} from '../../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {activeIdent} from '../../../harness/readers';
 import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan, SavedUserWaypoint, savedUserWaypoints} from '../../../harness/storage';

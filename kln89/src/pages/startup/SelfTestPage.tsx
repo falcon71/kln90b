@@ -1,0 +1,124 @@
+import {FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
+import {PageProps, UIElementChildren} from "../Page";
+import {FullScreenPage} from "../FullScreenPage";
+import {CursorController} from "../CursorController";
+import {Button} from "../../controls/Button";
+import {SELF_TEST_CDI} from "../../Screen";
+import {InitializationPage} from "./InitializationPage";
+import {TickController} from "@klncore/TickController";
+
+const DEGREE = '\u00B0';
+/** The distance the page shows, in nm (KLN 89 3-2, figure 3-4; the trainer) */
+const SELF_TEST_DISTANCE_NM = 34.5;
+const BLANKS = (n: number) => ' '.repeat(n);
+
+/**
+ * The Self Test page, the first page after the Power-On page (KLN 89 3-2, 3-3, figure 3-4; spec of session 2, section 6;
+ * the trainer, 2026-12-05). It shows what the unit sends to the instruments, for the pilot to compare. Its one field is
+ * `Ok?`, with the cursor on it from the start; ENT replaces the page with the Initialization page.
+ *
+ * ```
+ *         0000000000111111111122
+ *         01234567890123456789012
+ * row 0  |34.5 nm    <CDI glyph> |   number 0-3, unit 5-6 (trainer), the indicator picture in 11-21
+ * row 1  |Baro:30.12"  Alt  1600ft|   with an altitude input; else `No Altitude Input` in 3-19 (videos, trainer)
+ * row 2  |RMI 130<deg>     OBS 210<deg>  |   0-2, 4-7, 13-15, 17-20 (trainer)
+ * row 3  |ANNUN ON     Pass  Ok? |   0-7, 13-16, 19-21 (trainer)
+ * ```
+ *
+ * Row 1 with an altitude input is an assumption from figure 3-4 (printed page 3-2), the one source of it: no video and
+ * not the trainer shows it. The figure's text is proportional, its columns are not cells, so the row is derived from the
+ * figure's four lines taken against each other. The figure's `Baro:` stands above `RMI` and `ANNUN`, so the barometer
+ * block starts at cell 0: `Baro:` in 0-4 and its six-cell value in 5-10 (the format of ALT 1, UnitFormat.baro). The
+ * figure's `Alt` stands above `OBS`, which the trainer puts in cell 13, so the altitude block starts at cell 13: `Alt` in
+ * 13-15. The figure's altitude, digits and unit, runs to the end of the line; cell 22 is the last cell of the screen, so
+ * the unit ends there: `ft` in 21-22, `m` in 22, the digits right-aligned before it in cells 16-22 as a whole, which
+ * puts four digits of feet in cells 17-20 and leaves room for a fifth in cell 16.
+ *
+ * The altitude is the indicated one, in whole feet or meters of SET 8; four dashes in the digits while the input
+ * reports none (an assumption: the figure shows no such case).
+ */
+export class SelfTestPage extends FullScreenPage {
+    readonly children: UIElementChildren<{ ok: Button }>;
+    readonly cursorController: CursorController;
+    private readonly row1Ref: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    private readonly obsRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+
+    constructor(props: PageProps) {
+        super(props);
+        this.children = new UIElementChildren({
+            ok: new Button('Ok?', () => {
+                //Replaces itself with the next start-up page; both take effect at the next display tick
+                const main = props.pageManager.getMainPage()!;
+                main.popOverlayPage();
+                main.pushOverlayPage(new InitializationPage(props));
+            }),
+        });
+        this.cursorController = new CursorController(this.children);
+        //The cursor is on the prompt when the page appears (spec of session 2, section 5; the trainer)
+        this.cursorController.setCursorActive(true);
+    }
+
+    /** `34.5 nm` or `63.9 km`: the unit of SET 8 (3-3; the trainer) */
+    private distanceText(): string {
+        const unitFormat = this.props.unitFormat;
+        return `${unitFormat.distance(SELF_TEST_DISTANCE_NM).toFixed(1).padStart(4, ' ')} ${unitFormat.distanceUnit()}`;
+    }
+
+    /** Row 1, 23 cells: see the class comment */
+    private row1Text(): string {
+        if (!this.props.planeSettings.input.altimeterInterfaced) {
+            return `${BLANKS(3)}No Altitude Input${BLANKS(3)}`;
+        }
+        const unitFormat = this.props.unitFormat;
+        const alt = this.props.airdata.getIndicatedAlt();
+        const value = alt === null ? '' : String(Math.round(unitFormat.altitude(alt)));
+        //The field is seven cells: five digits with ft fit, as do four with m and a sign. A value that does not fit (an
+        //altitude the unit cannot have) shows the dashes, so that the row never passes cell 22
+        const digits = value === '' || value.length + unitFormat.altitudeUnit().length > 7 ? '----' : value;
+        const altitude = (digits + unitFormat.altitudeUnit()).padStart(7, ' ');
+        return `Baro:${unitFormat.baro(this.props.airdata.barometer)}${BLANKS(2)}Alt${altitude}`;
+    }
+
+    /**
+     * The selected course, three digits, or dashes without one (3-3; the 89B videos show dashes with the NAV/GPS switch
+     * on NAV). North is 360, as the KLN 90B shows courses: that convention is an assumption here, not seen on the 89B.
+     */
+    private obsText(): string {
+        const obs = this.props.indicator.obsMag;
+        if (obs === null) {
+            return `---${DEGREE}`;
+        }
+        const course = ((Math.round(obs) % 360) + 360) % 360;
+        return `${String(course === 0 ? 360 : course).padStart(3, '0')}${DEGREE}`;
+    }
+
+    render(): VNode {
+        return (
+            <pre>
+                {this.distanceText()}
+                {`${BLANKS(4)}${SELF_TEST_CDI}${BLANKS(1)}\n`}
+                <span ref={this.row1Ref}>{this.row1Text()}</span>
+                {`\nRMI 130${DEGREE}${BLANKS(5)}OBS `}
+                <span ref={this.obsRef}>{this.obsText()}</span>
+                {`${BLANKS(2)}\nANNUN ON${BLANKS(5)}Pass${BLANKS(2)}`}
+                {this.children.get('ok').render()}
+                {' '}
+            </pre>
+        );
+    }
+
+    tick(blink: boolean): void {
+        super.tick(blink);
+        //The inputs change once a second on the calculation tick; the DOM changes here. The distance is drawn once: the
+        //unit of SET 8 cannot change while this page shows
+        SelfTestPage.show(this.row1Ref, this.row1Text());
+        SelfTestPage.show(this.obsRef, this.obsText());
+    }
+
+    private static show(ref: NodeReference<HTMLSpanElement>, text: string): void {
+        if (TickController.checkRef(ref) && ref.instance.textContent !== text) {
+            ref.instance.textContent = text;
+        }
+    }
+}

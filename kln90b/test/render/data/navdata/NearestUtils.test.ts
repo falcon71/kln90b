@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {BitFlags, BoundaryType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {airspace} from '../../../harness/navdata/airspaces';
-import {airport} from '../../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 
 // A right triangle whose bounding box (46.8 to 47.2 N, 7.8 to 8.2 E) holds a point the triangle does not. The

@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {AirportFacility, RunwayLightingType, RunwaySurfaceType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
-import {airport, RunwayOptions} from '../../../harness/navdata/builders';
+import {airport, RunwayOptions} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {recordMap} from '../../../harness/render/mapRecorder';
 import {canvasToAscii, downsampled} from '../../../harness/render/canvas';

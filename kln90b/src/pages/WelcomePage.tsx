@@ -23,7 +23,7 @@ import {PropsReadyEvent} from "../KLN90BCore";
 import {KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {PageManager} from "./PageManager";
 import {KeyboardService} from "../services/KeyboardService";
-import {FACILITY_INITIALIZATION, PendingCall, PendingCalls} from "../services/PendingCalls";
+import {FACILITY_INITIALIZATION, PendingCall, PendingCalls} from "@klncore/services/PendingCalls";
 import {OneTimeMessage} from "../data/MessageHandler";
 
 

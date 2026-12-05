@@ -1,11 +1,12 @@
 import {describe, expect, it} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../../../harness/boot';
-import {vor} from '../../../harness/navdata/builders';
+import {vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {savedUserWaypoints} from '../../../harness/storage';
 import {muteConsoleError} from '../../../harness/console';
 import {collectStatusMessages} from '../../../harness/statusLine';
-import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
+import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 
 /** 250 user waypoints far away (the storage of createQqWithFullDatabase in SupPage.test.ts) */
 async function bootWithFullDatabase(): Promise<HeadlessUnit> {
@@ -14,7 +15,7 @@ async function bootWithFullDatabase(): Promise<HeadlessUnit> {
         kind: 'sup' as const, ident: `S${String(i).padStart(3, '0')}`, lat: 40 + i * 0.01, lon: 20,
     })));
     const unit = await bootUnit({facilities: [vor('ABC', 47.2, 8.0)], position: {lat: 47.0, lon: 8.0}, storage: full});
-    expect(KLNFacilityRepository.getRepository(unit.props.bus).size()).toBe(250); // precondition
+    expect(KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).size()).toBe(250); // precondition
     return unit;
 }
 
@@ -108,7 +109,7 @@ describe('a user waypoint beyond the 250th (C-2)', () => {
         const unit = await refused(r);
 
         expect(Screen.read().status().mode).toBe('USR DB FULL');
-        expect(KLNFacilityRepository.getRepository(unit.props.bus).size()).toBe(250);
+        expect(KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).size()).toBe(250);
         expect(unit.props.memory[r.memory].facility).toBeNull();
     });
 });
@@ -129,7 +130,7 @@ describe('the waypoint pages after a refused creation (characterization, #289)',
         expect(messages).toEqual(['USR DB FULL']);
         expect(Screen.read().rows('R')).toEqual(r.rows);
         expect(Screen.read().status().right).toBe('CRSR');
-        expect(KLNFacilityRepository.getRepository(unit.props.bus).size()).toBe(250);
+        expect(KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).size()).toBe(250);
         expect(unit.props.memory[r.memory].facility).toBeNull();
     });
 });

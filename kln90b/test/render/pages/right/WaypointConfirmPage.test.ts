@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {BootOptions, bootUnit, HeadlessUnit} from '../../../harness/boot';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {insertLeg} from '../../../harness/flightplan';
-import {airport, intersection, ndb, vor} from '../../../harness/navdata/builders';
+import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {savedUserWaypoints} from '../../../harness/storage';
 import {MainPage} from '../../../../src/pages/MainPage';

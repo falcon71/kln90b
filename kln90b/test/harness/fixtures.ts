@@ -1,7 +1,7 @@
 import {BoundaryType, Facility, FixTypeFlags, LegTurnDirection} from '@microsoft/msfs-sdk';
 import {distanceNm, LatLon, pointFrom} from './flight/geo';
 import {airspace} from './navdata/airspaces';
-import {airport, intersection, ndb, vor} from './navdata/builders';
+import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, sid, star, withProcedures} from './navdata/procedures';
 
 /** Where the default navdata lies: the South Pacific, far beyond the 200 NM nearest search and the 1000 NM reference VOR search of every test position */

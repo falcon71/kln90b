@@ -17,14 +17,14 @@ import {
     FacilityRepositorySyncData,
     FacilityRepositorySyncType,
     KLNFacilityRepository,
-} from "../data/navdata/KLNFacilityRepository";
+} from "@klncore/data/navdata/KLNFacilityRepository";
 import {KLN90BUserWaypointsSettings, KLN90BUserWaypointsTypes, MAX_USER_WAYPOINTS} from "./KLN90BUserWaypoints";
 import {padFixed, padInt, withSign} from "../data/NumberFormat";
 import {UserWaypointLoaderV2} from "./UserWaypointLoaderV2";
 import {KLN90BUserSettings} from "./KLN90BUserSettings";
 import {UserWaypointLoaderV1} from "./UserWaypointLoaderV1";
 import {UserMemoryLostEvent} from "@klncore/PowerEvent";
-import {USER_WAYPOINT} from "../data/navdata/IcaoBuilder";
+import {USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 
 export interface UserWaypointLoader {
     restoreWaypoints(): void;

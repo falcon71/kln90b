@@ -1,7 +1,6 @@
 import {DisplayComponent, VNode} from "@microsoft/msfs-sdk";
 import {PageProps, UiElement, UIElementChildren} from "./Page";
 import {CursorController, EnterResult} from "./CursorController";
-import {CursorLook} from "../controls/FieldLook";
 
 /**
  * A page over the whole screen, 23 cells by 4 rows: while it shows, MainPage hides the status column, the divider, the
@@ -14,11 +13,6 @@ export abstract class FullScreenPage extends DisplayComponent<PageProps> impleme
     abstract readonly children: UIElementChildren<any>;
     /** The cursor over the page's fields; NO_CURSOR_CONTROLLER for a page without one */
     abstract readonly cursorController: CursorController;
-    /**
-     * The look of the cursor on this page's fields: on a full-screen page the whole field goes dark on the dark tick,
-     * the underline too (spec of session 1, section 6, from the trainer's start-up pages)
-     */
-    public readonly cursorLook = CursorLook.AllDark;
     protected requiresRedraw: boolean = true;
 
     /** A <pre> of four rows of 23 cells */

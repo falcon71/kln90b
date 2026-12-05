@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {AirportClassMask, BitFlags, FacilitySearchType, RunwaySurfaceType, UnitType, VorClass, VorType} from '@microsoft/msfs-sdk';
-import {airport, vor} from '../../harness/navdata/builders';
-import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
+import {airport, vor} from '@klncore/testing/navdata/builders';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 
 const nm = (n: number) => UnitType.NMILE.convertTo(n, UnitType.METER);
 const ft = (n: number) => UnitType.FOOT.convertTo(n, UnitType.METER);

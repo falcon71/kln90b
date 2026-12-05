@@ -1,13 +1,13 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS} from '../../harness/boot';
 import {Screen} from '../../harness/render/screen';
-import {airport} from '../../harness/navdata/builders';
+import {airport} from '@klncore/testing/navdata/builders';
 import {MainPage} from '../../../src/pages/MainPage';
 import {MessagePage} from '../../../src/controls/MessagePage';
 import {SuperNav1Page} from '../../../src/pages/left/SuperNav1Page';
 import {SuperNav5Page} from '../../../src/pages/left/SuperNav5Page';
 import {Fpl0Page} from '../../../src/pages/left/FplPage';
-import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {showSuperNav5} from '../../harness/render/superNav5';
 
 /** The left half page's row n (11 characters) */

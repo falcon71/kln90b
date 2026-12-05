@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {ICAO, VorClass, VorType} from '@microsoft/msfs-sdk';
 import {bootUnit, NEAREST_SEARCH_WAIT_MS} from '../../../harness/boot';
-import {vor} from '../../../harness/navdata/builders';
+import {vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {blinkCycle} from '../../../harness/render/blink';
 

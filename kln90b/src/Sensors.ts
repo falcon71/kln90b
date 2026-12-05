@@ -10,12 +10,13 @@ import {
     Unit,
     UnitFamily,
     UnitType,
-    UserSetting,
+    UserSettingManager,
 } from "@microsoft/msfs-sdk";
-import {pressureAlt2IndicatedAlt} from "./data/Conversions";
-import {Celsius, Degrees, Feet, Inhg, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
+import {Degrees, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
 import {PowerEvent, PowerEventData} from "@klncore/PowerEvent";
-import {KLN90BUserSettings} from "./settings/KLN90BUserSettings";
+import {KLN90BUserSettings, KLN90BUserSettingsTypes} from "./settings/KLN90BUserSettings";
+import {Airdata} from "@klncore/inputs/Airdata";
+import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
 import {CalcTickable} from "@klncore/TickController";
 import {AudioGenerator} from "./services/AudioGenerator";
 import {MessageHandler} from "./data/MessageHandler";
@@ -306,187 +307,54 @@ export class FuelComputer implements CalcTickable {
 }
 
 
-export class Airdata implements CalcTickable {
-    public barometer: Inhg = 29.92;
-    //Null while a failed input leaves the value missing (#458)
-    public tas: Knots | null = 0;
-    public mach: number | null = 0;
-    public sat: Celsius | null = 0;
-    public tat: Celsius | null = 0;
-    public pressureAltitude: Feet | null = null;
-
-    private barometersetting: UserSetting<number>;
-
-    constructor(private readonly userSettings: KLN90BUserSettings, private readonly options: KLN90PlaneSettings, private readonly interconnect: Interconnect) {
-        this.barometersetting = userSettings.getSetting("barosetting");
-        this.barometer = this.barometersetting.get();
-
-    }
-
-    public tick(): void {
-        this.barometersetting.set(this.barometer); //Not expensive, when the value doesn't change
-
-        if (!this.options.input.airdata.isInterfaced) {
-            if (this.options.input.altimeterInterfaced) {
-                //Gray Code. Not very precise
-                //Real unit: gray code pressure altitude in 100 ft steps on P901 pins 41-50 = D4, A1, A2, A4, B1, B2, B4,
-                //C1, C2, C4 (Installation manual 1-6, 2-7, figure 2-17 sheet 3 on 2-47)
-                //A failed encoder leaves the altitude missing, and the receiver without its aiding (#458)
-                this.pressureAltitude = this.interconnect.grayCode.isReceiving ?
-                    Math.round(this.interconnect.grayCode.read('PRESSURE ALTITUDE', SimVarValueType.Feet) / 100) * 100 : null;
-            }
-            return;
-        }
-        //Real unit: RS-232 IN, format D, bytes 108-112 barometric setting in hundredths of inHg (Installation manual A-13).
-        //No ARINC 429 input: the air data receiver takes no baro label (Installation manual 1-2), and GAMA 11 defines none
-        //A failed RS-232 input is as if no baro were transmitted: the barometer keeps its value (#458)
-        if (this.interconnect.rs232In.isReceiving) {
-            switch (this.options.input.airdata.baroSource) {
-                case 1:
-                    this.barometer = this.interconnect.rs232In.read('KOHLSMAN SETTING HG:1', SimVarValueType.InHG);
-                    break;
-                case 2:
-                    this.barometer = this.interconnect.rs232In.read('KOHLSMAN SETTING HG:2', SimVarValueType.InHG);
-                    break;
-            }
-        }
-
-        //A failed air data input leaves every value missing (#458)
-        if (!this.interconnect.airdata.isReceiving) {
-            this.pressureAltitude = null;
-            this.tas = null;
-            this.mach = null;
-            this.sat = null;
-            this.tat = null;
-            return;
-        }
-
-
-        //Real unit: pressure altitude, one of
-        //- ARINC 429 air data receiver, label 203 altitude (1013.25 mb) (Installation manual 1-2). GAMA 11 gives no
-        //  layout for 203; it only lists the label and refers to ARINC 429 itself for it (GAMA 11 page 4-2)
-        //- ARINC 429 air data receiver, label 204 baro-corrected altitude instead: BNR, bits 12-28 feet with 1 ft LSB, bit
-        //  29 = 1 below sea level (GAMA 11 page 15). The ALT page then needs no baro (Installation manual 2-68)
-        //- RS-232 IN, format C or D, bytes 64-69 pressure altitude in feet with a sign (Installation manual A-12), or
-        //  format D bytes 114-119 baro-corrected altitude (A-13). The 429 value wins when both send it (A-11)
-        //- without an air data computer: the gray code above
-        this.pressureAltitude = this.interconnect.airdata.read('PRESSURE ALTITUDE', SimVarValueType.Feet);
-
-        //Real unit: true airspeed, either
-        //- ARINC 429 air data receiver, label 210: BNR, bits 14-28 knots with a 0.0625 kt LSB, bit 29 always 0 (GAMA 11
-        //  page 16)
-        //- RS-232 IN, format C or D, bytes 56-58 TAS in knots (Installation manual A-12)
-        this.tas = this.interconnect.airdata.read('AIRSPEED TRUE', SimVarValueType.Knots);
-        //Real unit: Mach, either
-        //- ARINC 429 air data receiver, label 205 (Installation manual 1-2). GAMA 11 gives no layout for 205 and refers to
-        //  ARINC 429 itself for it (GAMA 11 page 4-2)
-        //- RS-232 IN, format C or D, bytes 60-62 Mach in thousandths (Installation manual A-12)
-        this.mach = this.interconnect.airdata.read('AIRSPEED MACH', SimVarValueType.Mach);
-        //Real unit: static air temperature, either
-        //- ARINC 429 air data receiver, label 213: BNR, bits 18-28 deg C with a 0.25 deg LSB, bit 29 = 1 below zero (GAMA
-        //  11 page 16)
-        //- RS-232 IN, format C or D, bytes 104-106 SAT in deg C with a sign (Installation manual A-13)
-        this.sat = this.interconnect.airdata.read('AMBIENT TEMPERATURE', SimVarValueType.Celsius);
-        //Real unit: total air temperature, either
-        //- ARINC 429 air data receiver, label 211 (Installation manual 1-2). GAMA 11 gives no layout for 211 and refers to
-        //  ARINC 429 itself for it (GAMA 11 page 4-2)
-        //- RS-232 IN, format C or D, bytes 78-80 TAT in deg C with a sign (Installation manual A-12)
-        this.tat = this.interconnect.airdata.read('TOTAL AIR TEMPERATURE', SimVarValueType.Celsius);
-    }
-
-    public getIndicatedAlt(): Feet | null {
-        if (this.pressureAltitude === null) {
-            return null;
-        }
-
-        return pressureAlt2IndicatedAlt(this.pressureAltitude, this.barometer);
-    }
-}
-
 export class SensorsIn implements CalcTickable {
 
-    public obsMag: number | null = null;
     public readonly gps: GPS;
-    private headingAvailable: boolean;
-    public headingGyro: Degrees | null = null; //Depends on how the user sets the gyro, but likely magnetic
-    public gpsIsNavSource: boolean = false;
     public fuelComputer: FuelComputer;
     public airdata: Airdata;
+    private readonly indicator: IndicatorInputs;
 
 
     constructor(bus: EventBus, userSettings: KLN90BUserSettings, private readonly options: KLN90PlaneSettings, private readonly interconnect: Interconnect,
                 messageHandler: MessageHandler, gpsMeasurement: GpsMeasurement, antenna: AntennaAttitudeSource, signalRandom: () => number,
                 failures: Failures) {
-        this.airdata = new Airdata(userSettings, options, interconnect);
+        //Through the interface: its type parameter is covariant, the class's is not, so only the interface widens to the core's settings
+        const userSettingManager: UserSettingManager<KLN90BUserSettingsTypes> = userSettings;
+        this.airdata = new Airdata(userSettingManager, options, interconnect);
         //5-29: the altitude input is a measurement of the GPS solution. Airdata reports none until its first tick
         this.gps = new GPS(bus, userSettings, options, messageHandler, () => this.airdata.getIndicatedAlt(), gpsMeasurement, antenna, signalRandom, failures);
         this.fuelComputer = new FuelComputer(options, interconnect, userSettings);
         //Pages and selectors built before the first tick (a force-ready start) see the heading input already (#458)
-        this.headingAvailable = this.readHeading();
+        this.indicator = new IndicatorInputs(options, interconnect);
     }
 
     tick() {
-        //Real unit: P901 pin 1 GPS DISPLAYED. Open = an indicator's resolver is connected to the KLN, grounded = not
-        //displayed. The NAV/GPS relay grounds it in the NAV position (Installation manual 1-6, 2-4, figure 2-17 sheets 4
-        //to 6 on 2-49 to 2-53)
-        this.gpsIsNavSource = this.interconnect.gpsDisplayed.read('GPS DRIVES NAV1', SimVarValueType.Bool);
-
-        //Real unit: the selected course, either
-        //- the OBS resolver of the CDI/HSI: P901 pin 26 sine in and pin 37 cosine in, excited by the 450 Hz of pin 31 OBS
-        //  RESOLVER OUT (Installation manual 1-6, 1-7, 2-6)
-        //- ARINC 429 EFIS receiver, label 100 selected course, from an EFIS or a KA 90 (Installation manual 1-2): BNR,
-        //  bits 17-28 with a 180/4096 deg LSB, bit 29 = 1 for 180-360 deg (GAMA 11 page 10)
-        //A failed resolver leaves the course missing: it is set on the unit, as with ObsSource 0 (#458)
-        if (this.gpsIsNavSource) {
-            const obsReceiving = this.interconnect.obs.isReceiving;
-            switch (this.options.input.obsSource) {
-                case 1:
-                    this.obsMag = obsReceiving ? this.interconnect.obs.read('Nav OBS:1', SimVarValueType.Degree) : null;
-                    break;
-                case 2:
-                    this.obsMag = obsReceiving ? this.interconnect.obs.read('Nav OBS:2', SimVarValueType.Degree) : null;
-                    break;
-                default: //0 ignores the external course, also after L:KLN90B_ObsSource switched to it at runtime
-                    this.obsMag = null;
-                    break;
-            }
-        } else {
-            //The manual implies, that this can only be read, when the GPS is the nav source
-            this.obsMag = null;
-        }
-
-        //Real unit: the heading (Installation manual 2-69), either
-        //- ARINC 429 EFIS receiver, label 320 magnetic heading or label 314 true heading (Installation manual 1-2), from
-        //  an EFIS 40/50 or a KA 90: BNR, bits 14-28 with a 180/32768 deg LSB, bit 29 = 1 for 180-360 deg (GAMA 11 pages 23,
-        //  24)
-        //- RS-232 IN, format C or D, bytes 100-102 magnetic heading (Installation manual A-13)
-        //A failed RS-232 input leaves the heading missing, as without a heading input (#458)
-        this.headingAvailable = this.readHeading();
+        //Order of the reads: the indicator, the heading, the receiver, the fuel computer, the air data
+        this.indicator.readIndicator();
+        this.indicator.readHeading();
 
         this.gps.tick();
         this.fuelComputer.tick();
         this.airdata.tick();
     }
 
-    /**
-     * Reads the heading into headingGyro, null without one, and returns whether one arrives
-     */
-    private readHeading(): boolean {
-        if (this.options.input.headingInput && this.interconnect.heading.isReceiving) {
-            this.headingGyro = this.interconnect.heading.read(this.options.input.headingSimVar, SimVarValueType.Degree); //PLANE HEADING DEGREES GYRO unless the aircraft names its own (#405)
-            return true;
-        }
-        this.headingGyro = null; //The input can be switched off at runtime (#368)
-        return false;
+    public get obsMag(): number | null {
+        return this.indicator.obsMag;
+    }
+
+    public get headingGyro(): Degrees | null {
+        return this.indicator.headingGyro;
+    }
+
+    public get gpsIsNavSource(): boolean {
+        return this.indicator.gpsIsNavSource;
     }
 
     /**
-     * Whether a heading arrives: the input is installed and its port receives, as of the last tick (or of the construction
-     * before the first one). A failed RS-232 heading (#458) behaves as without a heading input (docs/failures.md, "RS-232
-     * input"), so every consumer that keys on the presence of the heading asks this, not Input.HeadingInput
+     * Whether a heading arrives, as of the last tick (or of the construction before the first one), see IndicatorInputs
      */
     public isHeadingAvailable(): boolean {
-        return this.headingAvailable;
+        return this.indicator.isHeadingAvailable();
     }
 
     public reset(evt: PowerEventData) {

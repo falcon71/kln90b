@@ -7,7 +7,7 @@ import {BaroFieldset, BaroFieldsetFactory} from "../../controls/selects/BaroFiel
 import {TempFieldset} from "../../controls/selects/TempFieldset";
 import {AltitudeDisplay} from "../../controls/displays/AltitudeDisplay";
 import {Celsius, Feet, Inhg} from "@klncore/data/Units";
-import {indicatedAlt2PressureAlt, pressureAlt2DensityAlt} from "../../data/Conversions";
+import {indicatedAlt2PressureAlt, pressureAlt2DensityAlt} from "@klncore/data/Conversions";
 
 
 type Cal1PageTypes = {
