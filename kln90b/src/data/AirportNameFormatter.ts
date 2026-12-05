@@ -1,7 +1,5 @@
 import {convertTextToKLNCharset} from "@klncore/data/Text";
 
-/** APT 1 shows a name in two rows of eleven (figure 3-85) */
-const NAME_LENGTH = 22;
 /** 3-26: the first word is usually kept unless it is longer than this */
 const FIRST_WORD_KEPT_LENGTH = 8;
 
@@ -17,13 +15,14 @@ const SHORT_FORMS: [string, string][] = [
 const DELETED_WORDS = ["CITY OF", "GREATER", "THE"];
 
 /**
- * The airport name as APT 1 shows it (3-26). The person's-initials rule of 3-26 is not implemented: a person's name
+ * The airport name as APT 1 shows it (3-26), shortened to `length` characters. APT 1 shows a name in two rows of eleven
+ * (figure 3-85), so the KLN 90B passes 22. The person's-initials rule of 3-26 is not implemented: a person's name
  * cannot be told from other words.
  */
 export class AirportNameFormatter {
-    public static format(rawName: string): string {
+    public static format(rawName: string, length: number): string {
         const name = AirportNameFormatter.collapse(convertTextToKLNCharset(rawName));
-        if (name.length <= NAME_LENGTH) {
+        if (name.length <= length) {
             return name;
         }
 

@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {AirportNameFormatter} from '../../../src/data/AirportNameFormatter';
 
-const format = (name: string) => AirportNameFormatter.format(name);
+const format = (name: string) => AirportNameFormatter.format(name, 22);
 
 // 3-26: names too long for the display are shortened: the compass words, Point, Port, Fort, Saint and General get short
 // forms, City of, Greater and The are deleted, punctuation goes, International and Regional are shortened; the first
