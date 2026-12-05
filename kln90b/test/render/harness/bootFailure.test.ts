@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {bootUnit, bootUnitExpectingError} from '../../harness/boot';
-import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {muteConsoleError} from '../../harness/console';
 

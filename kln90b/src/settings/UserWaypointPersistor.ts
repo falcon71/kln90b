@@ -17,7 +17,7 @@ import {
     FacilityRepositorySyncData,
     FacilityRepositorySyncType,
     KLNFacilityRepository,
-} from "../data/navdata/KLNFacilityRepository";
+} from "@klncore/data/navdata/KLNFacilityRepository";
 import {KLN90BUserWaypointsSettings, KLN90BUserWaypointsTypes, MAX_USER_WAYPOINTS} from "./KLN90BUserWaypoints";
 import {padFixed, padInt, withSign} from "../data/NumberFormat";
 import {UserWaypointLoaderV2} from "./UserWaypointLoaderV2";

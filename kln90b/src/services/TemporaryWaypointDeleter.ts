@@ -1,4 +1,4 @@
-import {KLNFacilityRepository} from "../data/navdata/KLNFacilityRepository";
+import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {EventBus, FacilityType, ICAO, IcaoValue, UserFacility} from "@microsoft/msfs-sdk";
 import {PowerEvent} from "@klncore/PowerEvent";
 import {Flightplan} from "../data/flightplan/Flightplan";

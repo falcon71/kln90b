@@ -8,7 +8,7 @@ import {recordMap} from '../../../harness/render/mapRecorder';
 import {Screen} from '../../../harness/render/screen';
 import {showSuperNav5} from '../../../harness/render/superNav5';
 import {storedSetting} from '../../../harness/storage';
-import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 
 /**

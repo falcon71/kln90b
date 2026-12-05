@@ -3,7 +3,7 @@ import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {List} from "../../controls/List";
-import {KLNFacilityRepository} from "../../data/navdata/KLNFacilityRepository";
+import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {StatusLineMessage} from "../../controls/StatusLine";
 import {WaypointDeleteListItem} from "../../controls/WaypointDeleteListItem";
 import {IcaoFixedLength} from "../../data/navdata/IcaoFixedLength";

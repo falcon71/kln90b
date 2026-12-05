@@ -5,7 +5,7 @@ import {centerWorld} from '../../../harness/fixtures';
 import {intersection, vor} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
-import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 
 /**

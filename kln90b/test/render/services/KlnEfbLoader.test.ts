@@ -11,7 +11,7 @@ import {Screen} from '../../harness/render/screen';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
 import {APR_ARM_SWITCH, NO_GPS_SIMVARS, NO_OBS, panelXml, PanelOptions, VFR_ONLY} from '../../harness/panelXml';
 import {activeIdent, fplIdents, messages, userWaypoints} from '../../harness/readers';
-import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {showSuperNav5} from '../../harness/render/superNav5';
 import {MessagePage} from '../../../src/controls/MessagePage';
 import {approach, Leg, sid, star, withProcedures} from '../../harness/navdata/procedures';

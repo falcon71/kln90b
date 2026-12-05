@@ -10,7 +10,7 @@ import {
     ICAO,
     IcaoValue,
 } from "@microsoft/msfs-sdk";
-import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
+import {isUserWaypoint} from "./IcaoBuilder";
 
 /** Facility types for which {@link KLNFacilityRepository} supports spatial searches. */
 export declare type KLNRepoSearchableFacilityTypes =
@@ -347,7 +347,7 @@ export class KLNFacilityRepository {
 
         const existing = repo.get(uid);
 
-        // 2-8, C-2 (USR DB FULL): the limit counts waypoints. One of the same name replaces the stored one and adds none,
+        // KLN 90B 2-8, C-2 (USR DB FULL): the limit counts waypoints. One of the same name replaces the stored one and adds none,
         // so only a new name is refused in a full database (#512)
         if (existing === undefined && this.size() >= this.maxUserWaypoints) {
             throw new Error("Repository is full");

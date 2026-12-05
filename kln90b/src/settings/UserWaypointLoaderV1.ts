@@ -24,7 +24,7 @@ import {
     VorType,
 } from "@microsoft/msfs-sdk";
 import {KLN90BUserWaypointsSettings, KLN90BUserWaypointsTypes, MAX_USER_WAYPOINTS} from "./KLN90BUserWaypoints";
-import {KLNFacilityRepository} from "../data/navdata/KLNFacilityRepository";
+import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {UserWaypointLoader} from "./UserWaypointPersistor";
 
 export class UserWaypointLoaderV1 implements UserWaypointLoader {

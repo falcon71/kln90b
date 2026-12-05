@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {EventBus, Facility, FacilitySearchType, ICAO, IcaoValue, UserFacilityType, VorType} from '@microsoft/msfs-sdk';
 import {FacilityLoaderScanlist, MAX_SCROLL_SPEED, ScanlistFacilityClient} from '../../../../src/data/navdata/Scanlist';
 import {ActualFacilityClient, KLNFacilityLoader} from '../../../../src/data/navdata/KLNFacilityLoader';
-import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {clearStatic} from '../../../harness/singletons';

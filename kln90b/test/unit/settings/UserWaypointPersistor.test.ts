@@ -1,6 +1,6 @@
 import {beforeAll, beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
 import {EventBus, Facility, ICAO, UserFacility, UserFacilityType} from '@microsoft/msfs-sdk';
-import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {KLN90BUserWaypointsSettings} from '../../../src/settings/KLN90BUserWaypoints';
 import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 import {KLN90BSettingSaveManager} from '../../../src/settings/KLN90BUserSettingsSaverManager';

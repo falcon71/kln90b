@@ -13,7 +13,7 @@ import {
 } from '@microsoft/msfs-sdk';
 import {KLN90BPlatform} from '../../src/KLN90BPlatform';
 import {ActualFacilityClient} from '../../src/data/navdata/KLNFacilityLoader';
-import {KLNFacilityRepository} from '../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {ExactMeasurement, GpsMeasurement} from '../../src/GpsMeasurement';
 import {AntennaAttitudeSource, LEVEL_ANTENNA} from '../../src/AntennaAttitude';

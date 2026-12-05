@@ -5,7 +5,7 @@ import {Screen} from '../../../harness/render/screen';
 import {savedUserWaypoints} from '../../../harness/storage';
 import {muteConsoleError} from '../../../harness/console';
 import {collectStatusMessages} from '../../../harness/statusLine';
-import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 
 /** 250 user waypoints far away (the storage of createQqWithFullDatabase in SupPage.test.ts) */

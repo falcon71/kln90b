@@ -5,7 +5,7 @@ import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClien
 import {airport} from '@klncore/testing/navdata/builders';
 import {clearStatic} from '../../harness/singletons';
 import {ActualFacilityClient, KLNFacilityLoader} from '../../../src/data/navdata/KLNFacilityLoader';
-import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {NearestAirportFinder} from '../../../src/data/navdata/NearestAirportFinder';
 import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 

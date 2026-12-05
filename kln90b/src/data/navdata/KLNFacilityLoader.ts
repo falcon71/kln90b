@@ -33,7 +33,7 @@ import {
     VorFacility,
     VorType,
 } from "@microsoft/msfs-sdk";
-import {KLNFacilityRepository, KLNRepoSearchableFacilityTypes} from "./KLNFacilityRepository";
+import {KLNFacilityRepository, KLNRepoSearchableFacilityTypes} from "@klncore/data/navdata/KLNFacilityRepository";
 import {isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
 
 /**

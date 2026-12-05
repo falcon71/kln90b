@@ -1,5 +1,5 @@
 import {clearStatic, clearStaticCaches} from '@klncore/testing/sim/staticCaches';
-import {KLNFacilityRepository} from '../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {KLN90BUserWaypointsSettings} from '../../src/settings/KLN90BUserWaypoints';
 import {KLN90BUserFlightplansSettings} from '../../src/settings/KLN90BUserFlightplans';
 import {KLN90BUserRemarkSettings} from '../../src/settings/KLN90BUserRemarkSettings';

@@ -12,7 +12,7 @@ import {CtrState} from '../../../../src/data/VolatileMemory';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
 import {fplIdents, userWaypoints} from '../../../harness/readers';
-import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 
 type CenterWorld = ReturnType<typeof centerWorld>;

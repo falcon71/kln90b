@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus, Facility, FacilitySearchType, ICAO, IcaoValue} from '@microsoft/msfs-sdk';
 import {FacilityLoaderScanlist, ScanlistFacilityClient} from '../../../../src/data/navdata/Scanlist';
-import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {intersection} from '@klncore/testing/navdata/builders';
 

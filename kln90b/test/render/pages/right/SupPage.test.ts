@@ -11,7 +11,7 @@ import {collectStatusMessages} from '../../../harness/statusLine';
 import {savedFlightplan, savedUserWaypoints} from '../../../harness/storage';
 import {activeIdent} from '../../../harness/readers';
 import {muteConsoleError} from '../../../harness/console';
-import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 
 // Invented facilities on the meridian 10.5 E (longitudes of 10 degrees or more keep the coordinate rows clear of #230).
