@@ -5,7 +5,7 @@ import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {Screen} from '../../harness/render/screen';
 import {standardRoute} from '../../harness/fixtures';
 import {savedFlightplan} from '../../harness/storage';
-import {forceNoiseRise} from '../../harness/gps';
+import {forceNoiseRise} from '@klncore/testing/gps/noiseRise';
 import {SearchMode} from '@klncore/gps/GpsSearch';
 
 /**

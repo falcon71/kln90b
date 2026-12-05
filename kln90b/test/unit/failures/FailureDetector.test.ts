@@ -403,7 +403,7 @@ describe('FailureDetector and a part read at power-on (#459)', () => {
 
     // The calibration asks actsOnUnit('eeprom') on every 16 Hz D-bar write (EepromCalibration), so it allocates nothing:
     // no array method that builds an array or takes a closure, and no iterator of an array, set or map
-    // (test/harness/allocation.ts)
+    // (klncore/testing/gps/allocation.ts)
     describe('the 16 Hz path', () => {
         it('actsOnUnit calls no allocating built-in', () => {
             state.failedAtPowerOn.add('eeprom');

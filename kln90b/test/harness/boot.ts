@@ -85,7 +85,7 @@ export interface BootOptions {
      */
     simVars?: { name: string; unit: string; value: number | boolean | string }[];
     /**
-     * Navigates on the simulated receiver (src/GpsMeasurement.ts, SimulatedMeasurement) instead of the exact sim
+     * Navigates on the simulated receiver (klncore/src/gps/GpsMeasurement.ts, SimulatedMeasurement) instead of the exact sim
      * position (#402). Its errors draw from the seeded Math.random. A createGpsMeasurement in platform wins. Default false
      */
     simulatedGps?: boolean;

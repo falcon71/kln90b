@@ -15,7 +15,7 @@ function shippedYear(): number {
     return parseInt(files[0].slice(-3, -1), 10);
 }
 
-// #550: the tests fly the frozen 2022 data of test/fixtures/ephemeris-2022, so an update of the shipped data touches no
+// #550: the tests fly the frozen 2022 data of klncore/testing/fixtures/ephemeris-2022, so an update of the shipped data touches no
 // behavior test. A test opts in to the shipped data, and only for itself
 describe('the ephemeris a boot serves (#550)', () => {
     it('is the frozen 2022 data by default', async () => {

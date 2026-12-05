@@ -9,7 +9,7 @@ import {ExactMeasurement} from '@klncore/gps/GpsMeasurement';
 import {AntennaAttitudeSource, LEVEL_ANTENNA} from '@klncore/gps/AntennaAttitude';
 import {AntennaAttitude, SatelliteSignals} from '@klncore/gps/GpsSignal';
 import {PowerEvent} from '@klncore/PowerEvent';
-import {forceNoiseRise} from '../harness/gps';
+import {forceNoiseRise} from '@klncore/testing/gps/noiseRise';
 
 /**
  * #467: a satellite whose signal the receiver lost acts on the SDK through its reachability (Gps.ts wrapReachability),

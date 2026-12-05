@@ -146,7 +146,7 @@ describe('EepromCalibration', () => {
 
     // The D-bar write runs at 16 Hz (SensorsOut.setFilteredOutputs), and port writes allocate nothing (#459, the Task 1
     // review): no array method that builds an array or takes a closure, and no iterator of an array, set or map
-    // (test/harness/allocation.ts). The read result comes through FailureDetector.actsOnUnit in the unit, whose own test
+    // (klncore/testing/gps/allocation.ts). The read result comes through FailureDetector.actsOnUnit in the unit, whose own test
     // holds the same
     describe('the 16 Hz path', () => {
         it('dbarDeviation calls no allocating built-in while failed', () => {
