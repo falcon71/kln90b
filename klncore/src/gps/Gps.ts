@@ -356,6 +356,11 @@ export interface GpsOptions {
     readonly sbasUrl: string;
     /** The unit acts as if it had a fix and tracks no satellites (KLN 90B install manual 1-6) */
     readonly takeHomeMode: boolean;
+    /**
+     * The unit shows a GPS altitude (KLN 89 3-63): the receiver then writes the vertical error coefficients and asks its
+     * measurement for `gpsAltitudeFt`. Default false, and the KLN 90B passes nothing: its tick computes and reads nothing more
+     */
+    readonly gpsAltitude?: boolean;
 }
 
 /** What the unit does when the receiver reports an event; the unit decides how the pilot is told */
@@ -419,6 +424,21 @@ export class GPS {
     private _hadFixSincePowerOn = false;
     /** Per PRN: 1 once the SDK's channels held the satellite in an acquired state since the power-on (ReceiverStatus). Typed, so a tick allocates nothing */
     private readonly trackedSincePowerOn = new Uint8Array(PRN_SLOTS);
+    /**
+     * KLN 89 3-64: per PRN, 1 for a satellite the pilot deselected. A deselected satellite keeps its channel and is
+     * tracked on, but updateSolution skips it as it does a lost one; no SDK inhibit is set (the search owns those). Typed,
+     * so a tick allocates nothing; the count makes the check of a tick without a deselection one comparison
+     */
+    private readonly deselectedPrns = new Uint8Array(PRN_SLOTS);
+    private deselectedCount = 0;
+    /**
+     * KLN 89 3-63: the altitude of the last measurement in feet, updated where `coords` is (with a fix) and held without
+     * one, as the position is. Pages ask isValid(). Stays 0 unless the option gpsAltitude is on
+     */
+    public gpsAltitudeFt = 0;
+    private readonly gpsAltitude: boolean;
+    /** The vertical error coefficients of the cached solution, written by computeGeometry only with the option gpsAltitude */
+    private readonly solutionVertical = new Float64Array(MAX_ROWS);
     /** The unit's own position solution (#453, GpsSolution.ts), recomputed by updateSolution */
     private _solution: GpsGeometry;
     //The inputs of the last computation, kept in reused arrays: the SDK changes a satellite's position array in place
@@ -474,6 +494,7 @@ export class GPS {
                 private readonly indicatedAltitude: () => Feet | null, measurement: GpsMeasurement, antenna: AntennaAttitudeSource,
                 signalRandom: () => number, failures: ReceiverFailureSource) {
         this.takeHomeMode = options.takeHomeMode;
+        this.gpsAltitude = options.gpsAltitude === true;
         this.antenna = antenna;
         //Before the receiver and the search, which read it from their callbacks: the search's blocks, the signals and the
         //solution (updateSolution, also from acceptForcedSolution after a forced acquisition)
@@ -496,7 +517,10 @@ export class GPS {
         for (let dof = 1; dof <= MAX_ROWS - 4; dof++) {
             raimThreshold(dof);
         }
-        this.measurementInputs = {geometry: this._solution, prns: this.solutionPrns, coefficients: this.solutionCoefficients, indicatedAltitudeFt: null};
+        this.measurementInputs = {
+            geometry: this._solution, prns: this.solutionPrns, coefficients: this.solutionCoefficients, indicatedAltitudeFt: null,
+            verticalCoefficients: this.gpsAltitude ? this.solutionVertical : undefined,
+        };
         //#468: FAST and REAL are the same receiver with the same timings. FAST only sets the unit's memory to the true state
         //at power-on (initializeFromTruth)
         const gpsOptions: GPSSatComputerOptions = {
@@ -892,6 +916,9 @@ export class GPS {
                 //channel a fake satellite claims. That filter is a guard and is not reached today: a claim never takes a
                 //channel whose satellite is tracked and not lost (FakeReceiver.channelFor), and the reachability wrapper
                 //holds a claimed SDK satellite lost, so the SDK never has one in use
+                if (this.deselectedCount > 0 && sat.prn < PRN_SLOTS && this.deselectedPrns[sat.prn] === 1) {
+                    continue; //KLN 89 3-64: the pilot deselected it; it leaves the solution at this tick
+                }
                 if (this.signals.isLost(sat.prn) || this.fakeReceiver.claimsSdkPrn(sat.prn)) {
                     continue;
                 }
@@ -960,13 +987,36 @@ export class GPS {
         if (changed) {
             this.solutionAltitude = altitude;
             this.solutionMatrices.n = 0; //An invalid solution leaves it so: no range errors without a solution
-            this._solution = computeGeometry(this.solutionInputs, altitude, this.solutionCoefficients, this.solutionMatrices);
+            this._solution = computeGeometry(this.solutionInputs, altitude, this.solutionCoefficients, this.solutionMatrices,
+                this.gpsAltitude ? this.solutionVertical : undefined);
         }
         const rows = this.solutionRows;
         rows.altitudeRow = altitude;
         this.rangeErrors.update(rows, this.solutionMatrices, simTimeS, this.trueSinElevation, this.falseSinElevation,
             this.transmitters.spoofer, this.transmitters.spooferSlantM, altitudeFt === null ? null : altitudeFt * METERS_PER_FOOT,
             this.failures.faultyPrn, this.failures.faultyBiasM);
+    }
+
+    /** KLN 89 3-64: the pilot deselects a satellite. The solution drops it at the next tick; a PRN in no channel is remembered all the same */
+    public deselect(prn: number): void {
+        if (!(prn >= 0 && prn < PRN_SLOTS) || this.deselectedPrns[prn] === 1) {
+            return;
+        }
+        this.deselectedPrns[prn] = 1;
+        this.deselectedCount++;
+    }
+
+    /** KLN 89 3-64: the satellite takes part in the solution again from the next tick */
+    public reselect(prn: number): void {
+        if (!(prn >= 0 && prn < PRN_SLOTS) || this.deselectedPrns[prn] === 0) {
+            return;
+        }
+        this.deselectedPrns[prn] = 0;
+        this.deselectedCount--;
+    }
+
+    public isDeselected(prn: number): boolean {
+        return prn >= 0 && prn < PRN_SLOTS && this.deselectedPrns[prn] === 1;
     }
 
     /** The SDK's satellite of a PRN, null for none. The lookup is rebuilt when the SDK has loaded its satellites */
@@ -1022,6 +1072,9 @@ export class GPS {
         inputs.geometry = this._solution;
         inputs.indicatedAltitudeFt = this.receiverAltitude();
         this.measurement.update(simTime, lat, lon, inputs);
+        if (this.gpsAltitude) {
+            this.gpsAltitudeFt = this.measurement.altitudeFt; //KLN 89 3-63: with the position, only while there is a fix (measure runs only with one)
+        }
     }
 
     /** 5-29: enough satellites are tracked, but the unit has not accepted the position yet */
@@ -1056,7 +1109,7 @@ export class GPS {
     }
 
     /**
-     * The pilot gave the position (3-17..3-19, SET 1): the unit's position, the receiver's last known position and the
+     * The pilot gave the position (KLN 90B 3-17..3-19, SET 1): the unit's position, the receiver's last known position and the
      * search from them
      */
     public initializePosition(lat: number, lon: number): void {
@@ -1064,11 +1117,11 @@ export class GPS {
         if (!this.failures.receiverErrors.hostBlocked) {
             this.gpsSatComputer.syncLastKnownPosition(this.coords); //#471: with 0400 the position reaches only the unit (IM C-4)
         }
-        this.reinitializeSearch(); //3-17..3-19: the position corrected during a search speeds it up (#357)
+        this.reinitializeSearch(); //KLN 90B 3-17..3-19: the position corrected during a search speeds it up (#357)
     }
 
     /**
-     * 3-5, 3-17..3-19: the pilot entered the date, the time or the position while the unit searches. The receiver starts
+     * KLN 90B 3-5, 3-17..3-19: the pilot entered the date, the time or the position while the unit searches. The receiver starts
      * its search again from the corrected values (#357). With a fix the satellites supply both, and nothing changes.
      * #471: with 0400 the host's values do not reach the receiver (IM C-4): only the unit's own clock is set and saved
      */
@@ -1306,6 +1359,8 @@ export class GPS {
             this.timeZulu.setTimestamp(this.timeZulu.getTimestamp() + (SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds) - this.ticksStoppedAt) * 1000);
         }
         this.trackedSincePowerOn.fill(0); //Both at the power-on and at the power-off
+        this.deselectedPrns.fill(0); //KLN 89 3-64 is silent; the receiver forgets its other choices at a power cycle
+        this.deselectedCount = 0;
         this.ticksStoppedAt = null; //The power-on counts the off time from lastPowerOffTime
         this.failures.reset(); //#460: the faulty satellite's count restarts; the stored failures stay
         this.signals.reset(); //#467: the lost set and the fades restart

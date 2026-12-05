@@ -20,6 +20,7 @@ class FakeInner implements GpsMeasurement {
     public lon = 8.25;
     public groundspeedKt = 123;
     public trackTrue: number | null = 77;
+    public altitudeFt = 0;
     public calls: [number, number, number, MeasurementInputs][] = [];
     public restarts = 0;
 

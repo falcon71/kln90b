@@ -13,6 +13,11 @@ export interface MeasurementInputs {
     coefficients: Float64Array;
     /** The altitude input of the unit in feet, or null when it has none */
     indicatedAltitudeFt: number | null;
+    /**
+     * From computeGeometry, the up row of the error mapping for the same rows as prns, plus the altitude row last. Present only
+     * for a unit that shows a GPS altitude (KLN 89 3-63); without it the strategy computes and reads nothing for `altitudeFt`
+     */
+    verticalCoefficients?: Float64Array;
 }
 
 /**
@@ -40,6 +45,11 @@ export interface GpsMeasurement {
     readonly groundspeedKt: number;
     /** True track in degrees [0, 360). Null when the last update gives no track */
     readonly trackTrue: number | null;
+    /**
+     * The GPS altitude in feet (KLN 89 3-63), updated with the position and held as it is. Only set when the inputs carry
+     * verticalCoefficients: the KLN 90B never asks, and nothing is read or computed for it
+     */
+    readonly altitudeFt: number;
 }
 
 /** The earth radius of the SDK's geo classes, in meters */
@@ -49,6 +59,7 @@ const RAD_TO_DEG = 180 / Math.PI;
 export const MIN_COS_LAT = 1e-4;
 const MPS_PER_KNOT = 1852 / 3600;
 const METERS_PER_FOOT = 0.3048;
+const FEET_PER_METER = 1 / METERS_PER_FOOT;
 /** A gap in the sim time beyond this restarts the filter, but not the error processes (design 6.7) */
 const MAX_UPDATE_GAP_S = 30;
 /**
@@ -81,12 +92,13 @@ export class ExactMeasurement implements GpsMeasurement {
     public lon = 0;
     public groundspeedKt = 0;
     public trackTrue: number | null = null;
+    public altitudeFt = 0;
 
     private previous = new GeoPoint(0, 0);
     private current = new GeoPoint(0, 0);
     private hasPrevious = false;
 
-    public update(_simTimeS: number, truthLat: number, truthLon: number, _inputs: MeasurementInputs): void {
+    public update(_simTimeS: number, truthLat: number, truthLon: number, inputs: MeasurementInputs): void {
         // Swap, so that nothing is allocated
         const swap = this.previous;
         this.previous = this.current;
@@ -96,6 +108,9 @@ export class ExactMeasurement implements GpsMeasurement {
         this.lat = truthLat;
         this.lon = truthLon;
         this.groundspeedKt = SimVar.GetSimVarValue('GROUND VELOCITY', SimVarValueType.Knots);
+        if (inputs.verticalCoefficients !== undefined) {
+            this.altitudeFt = SimVar.GetSimVarValue('PLANE ALTITUDE', SimVarValueType.Feet);
+        }
 
         //3-34 The track is the bearing of the move. It is held while the position does not change (the sim is paused)
         if (this.hasPrevious && !this.previous.equals(this.current)) {
@@ -123,14 +138,15 @@ export class SimulatedMeasurement implements GpsMeasurement {
     public lon = 0;
     public groundspeedKt = 0;
     public trackTrue: number | null = null;
+    public altitudeFt = 0;
 
     private lastTimeS = 0;
     /** Whether there was a successful update since the construction or the last restart */
     private hasReference = false;
     private lastTruthLat = 0;
     private lastTruthLon = 0;
-    /** Position error north and east (m), velocity error north and east (m/s) */
-    private readonly errors = new Float64Array(4);
+    /** Position error north and east (m), velocity error north and east (m/s), position error up (m) */
+    private readonly errors = new Float64Array(5);
 
     constructor(random: () => number = Math.random,
                 private readonly errorModel: GpsErrorModel = new GpsErrorModel(random),
@@ -156,7 +172,7 @@ export class SimulatedMeasurement implements GpsMeasurement {
         const velocityNorth = SimVar.GetSimVarValue('VELOCITY WORLD Z', SimVarValueType.MetersPerSecond);
         const velocityEast = SimVar.GetSimVarValue('VELOCITY WORLD X', SimVarValueType.MetersPerSecond);
         if (!Number.isFinite(velocityNorth) || !Number.isFinite(velocityEast)) {
-            this.truthWithoutReference(truthLat, truthLon);
+            this.truthWithoutReference(truthLat, truthLon, inputs);
             return;
         }
 
@@ -202,19 +218,25 @@ export class SimulatedMeasurement implements GpsMeasurement {
             }
         }
 
+        // One read in all: the altitude input and the GPS altitude (KLN 89 3-63) share it, and a unit that has neither reads nothing
+        const vertical = inputs.verticalCoefficients;
+        let trueAltitudeFt = 0;
         let altitudeErrorM: number | null = null;
+        if (inputs.indicatedAltitudeFt !== null || vertical !== undefined) {
+            trueAltitudeFt = SimVar.GetSimVarValue('PLANE ALTITUDE', SimVarValueType.Feet);
+        }
         if (inputs.indicatedAltitudeFt !== null) {
-            const trueAltitudeFt = SimVar.GetSimVarValue('PLANE ALTITUDE', SimVarValueType.Feet);
             altitudeErrorM = (inputs.indicatedAltitudeFt - trueAltitudeFt) * METERS_PER_FOOT;
         }
-        this.errorModel.update(dt, inputs.prns, inputs.coefficients, altitudeErrorM, this.errors);
+        this.errorModel.update(dt, inputs.prns, inputs.coefficients, altitudeErrorM, this.errors, vertical);
         const errorNorth = this.errors[0];
         const errorEast = this.errors[1];
         const velocityErrorNorth = this.errors[2];
         const velocityErrorEast = this.errors[3];
         if (!Number.isFinite(errorNorth) || !Number.isFinite(errorEast)
-            || !Number.isFinite(velocityErrorNorth) || !Number.isFinite(velocityErrorEast)) {
-            this.truthWithoutReference(truthLat, truthLon);
+            || !Number.isFinite(velocityErrorNorth) || !Number.isFinite(velocityErrorEast)
+            || (vertical !== undefined && !Number.isFinite(this.errors[4]))) {
+            this.truthWithoutReference(truthLat, truthLon, inputs, trueAltitudeFt);
             return;
         }
 
@@ -233,6 +255,10 @@ export class SimulatedMeasurement implements GpsMeasurement {
 
         this.lat = this.filter.lat;
         this.lon = this.filter.lon;
+        if (vertical !== undefined) {
+            // The vertical error is the sum of the row errors, unfiltered: the receiver's altitude has no filter of its own here
+            this.altitudeFt = trueAltitudeFt + this.errors[4] * FEET_PER_METER;
+        }
         const speed = Math.hypot(this.filter.vNorth, this.filter.vEast);
         this.groundspeedKt = speed / MPS_PER_KNOT;
         // The sum with 360 keeps a tiny negative angle from rounding to 360
@@ -244,9 +270,12 @@ export class SimulatedMeasurement implements GpsMeasurement {
      * construction or a restart, where GPS takes the position of a new fix), so the outputs become the truth, at rest.
      * The reference stays unset: the next good update starts from its measurement
      */
-    private truthWithoutReference(truthLat: number, truthLon: number): void {
+    private truthWithoutReference(truthLat: number, truthLon: number, inputs: MeasurementInputs, knownAltitudeFt?: number): void {
         if (this.hasReference) {
             return;
+        }
+        if (inputs.verticalCoefficients !== undefined) {
+            this.altitudeFt = knownAltitudeFt ?? SimVar.GetSimVarValue('PLANE ALTITUDE', SimVarValueType.Feet);
         }
         this.lat = truthLat;
         this.lon = truthLon;

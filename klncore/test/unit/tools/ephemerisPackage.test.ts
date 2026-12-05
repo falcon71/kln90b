@@ -4,12 +4,12 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {writePackagedEphemeris} from '../../../tools/ephemeris.mjs';
 
-const ASSETS_DIR = 'html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B/Assets';
+const ASSETS_DIR = 'html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/Unit/Assets';
 
 describe('writePackagedEphemeris', () => {
     it('writes the file at the package path, creating the folders, and nothing else', () => {
         const json = '{"text":"äö and some more characters"}';
-        const dir = mkdtempSync(join(tmpdir(), 'kln90b-layout-'));
+        const dir = mkdtempSync(join(tmpdir(), 'ephemeris-package-'));
         try {
             writePackagedEphemeris(dir, ASSETS_DIR, json);
             expect(readFileSync(join(dir, ASSETS_DIR, 'gps_ephemeris.json'), 'utf8')).toBe(json);

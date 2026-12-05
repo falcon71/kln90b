@@ -896,3 +896,28 @@ describe('SimulatedMeasurement altitude', () => {
         expect(high.lon).toBe(low.lon);
     });
 });
+
+describe('SimulatedMeasurement GPS altitude without a reference', () => {
+    const withVertical = (inputs: MeasurementInputs): MeasurementInputs => ({...inputs, verticalCoefficients: new Float64Array(MAX_ROWS)});
+
+    // The first update after a restart cannot measure when the velocity is not a number: the outputs become the truth, and
+    // with a GPS altitude that includes the altitude (KLN 89 3-63)
+    it('a first update with a bad velocity gives the true altitude, not zero', () => {
+        coreSimEnv().sim.set('PLANE ALTITUDE', 'feet', 4321);
+        coreSimEnv().sim.set('VELOCITY WORLD Z', 'meters per second', NaN);
+        const sim = new SimulatedMeasurement(CONSTANT, new GpsErrorModel(CONSTANT));
+        sim.update(0, 50, 8, withVertical(makeInputs(FIVE_SATELLITES, false, null)));
+
+        expect(sim.altitudeFt).toBe(4321);
+        expect([sim.lat, sim.lon, sim.groundspeedKt, sim.trackTrue]).toEqual([50, 8, 0, null]);
+    });
+
+    it('without the vertical coefficients the same update leaves the altitude alone', () => {
+        coreSimEnv().sim.set('PLANE ALTITUDE', 'feet', 4321);
+        coreSimEnv().sim.set('VELOCITY WORLD Z', 'meters per second', NaN);
+        const sim = new SimulatedMeasurement(CONSTANT, new GpsErrorModel(CONSTANT));
+        sim.update(0, 50, 8, makeInputs(FIVE_SATELLITES, false, null));
+
+        expect(sim.altitudeFt).toBe(0);
+    });
+});

@@ -109,8 +109,12 @@ export function hasFiniteAngles(position: ReadonlyFloat64Array): boolean {
  * coefficient of a satellite row has the sign of its line of sight (+u toward the satellite), see the header, the one
  * of the altitude row is physical. At least 2 * MAX_ROWS long.
  * @param matrices Written like the coefficients: G, H and the row count, for `solveErrors`
+ * @param verticalCoefficients Written like the coefficients, only when passed: the up row of the same mapping (KLN 89
+ * 3-63, the GPS altitude), the up position error in meters per meter of whitened error of row i at [i], with the sign
+ * convention of the north and east entries. At least MAX_ROWS long. A caller that does not pass it (the KLN 90B) pays nothing
  */
-export function computeGeometry(satellites: readonly ReadonlyFloat64Array[], altitudeAided: boolean, coefficients?: Float64Array, matrices?: SolutionMatrices): GpsGeometry {
+export function computeGeometry(satellites: readonly ReadonlyFloat64Array[], altitudeAided: boolean, coefficients?: Float64Array, matrices?: SolutionMatrices,
+                                verticalCoefficients?: Float64Array): GpsGeometry {
     const satelliteCount = Math.min(satellites.length, altitudeAided ? MAX_ROWS - 1 : MAX_ROWS);
     for (let i = 0; i < satelliteCount; i++) {
         const sat = satellites[i];
@@ -220,6 +224,9 @@ export function computeGeometry(satellites: readonly ReadonlyFloat64Array[], alt
         if (coefficients !== undefined) {
             coefficients[2 * i] = h0;
             coefficients[2 * i + 1] = -h1; // y points west
+        }
+        if (verticalCoefficients !== undefined) {
+            verticalCoefficients[i] = hColumn[2];
         }
         if (matrices !== undefined) {
             for (let c = 0; c < 4; c++) {

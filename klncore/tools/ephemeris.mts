@@ -299,3 +299,22 @@ export function writePackagedEphemeris(outputPath: string, assetsDir: string, js
     fs.mkdirSync(path.dirname(file), {recursive: true});
     fs.writeFileSync(file, json);
 }
+
+/**
+ * Prints the unusual records of the shipped ephemeris in a banner (#550), for the units' builds. The build goes on; the
+ * unit test klncore/test/unit/ShippedEphemeris.test.ts fails on them.
+ * @param warnings what checkEphemerisSources found; nothing is printed without any
+ */
+export function warnUnusualEphemeris(warnings: string[]): void {
+    if (warnings.length === 0) {
+        return;
+    }
+    const rule = '='.repeat(100);
+    console.warn([
+        rule,
+        'EPHEMERIS WARNING: the RINEX file in klncore/ephemeris/ has unusual data. It would stay in the unit until the next update;',
+        'take the file of another day (klncore/ephemeris/README.md).',
+        ...warnings.map(w => `    ${w}`),
+        rule,
+    ].join('\n'));
+}

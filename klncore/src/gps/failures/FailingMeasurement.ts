@@ -24,6 +24,11 @@ export class FailingMeasurement implements GpsMeasurement {
     constructor(private readonly inner: GpsMeasurement, private readonly errors: RangeErrorView) {
     }
 
+    /** The inner strategy's: a failure moves the horizontal position and the velocity, not the GPS altitude */
+    public get altitudeFt(): number {
+        return this.inner.altitudeFt;
+    }
+
     public update(simTimeS: number, truthLat: number, truthLon: number, inputs: MeasurementInputs): void {
         this.inner.update(simTimeS, truthLat, truthLon, inputs);
         const e = this.errors;

@@ -60,15 +60,19 @@ export class GpsErrorModel {
      * whitened error of row i. Only the rows in use are read
      * @param altitudeErrorM The error of the unit's altitude in meters (indicated minus true), or null without an
      * altitude input. When present, its row is row prns.length
-     * @param out Position error north and east (m), then velocity error north and east (m/s)
+     * @param out Position error north and east (m), then velocity error north and east (m/s); out[4] is the position
+     * error up (m), written only with verticalCoefficients
+     * @param verticalCoefficients From computeGeometry, the up row beside the north and east ones, row by row. Only for
+     * a unit that shows a GPS altitude (KLN 89 3-63): the sum runs through the errors drawn above, so it draws nothing more
      */
-    public update(dtS: number, prns: readonly number[], coefficients: Float64Array, altitudeErrorM: number | null, out: Float64Array): void {
+    public update(dtS: number, prns: readonly number[], coefficients: Float64Array, altitudeErrorM: number | null, out: Float64Array,
+                  verticalCoefficients?: Float64Array): void {
         const a = dtS > 0 ? Math.exp(-dtS / TAU_SLOW_S) : 1;
         const stepSigma = SIGMA_SLOW_M * Math.sqrt(1 - a * a);
 
         this.generation++;
 
-        let posN = 0, posE = 0, velN = 0, velE = 0;
+        let posN = 0, posE = 0, velN = 0, velE = 0, posU = 0;
         for (let i = 0; i < prns.length; i++) {
             const prn = prns[i];
             if (this.known[prn] === 1) {
@@ -86,6 +90,9 @@ export class GpsErrorModel {
             posE += coefficients[2 * i + 1] * rangeError;
             velN += coefficients[2 * i] * rateError;
             velE += coefficients[2 * i + 1] * rateError;
+            if (verticalCoefficients !== undefined) {
+                posU += verticalCoefficients[i] * rangeError;
+            }
         }
 
         // A satellite that is not in the rows loses its state
@@ -108,12 +115,18 @@ export class GpsErrorModel {
             posE += coefficients[2 * row + 1] * altitudeErrorM * ALTITUDE_WEIGHT;
             velN += coefficients[2 * row] * rateError;
             velE += coefficients[2 * row + 1] * rateError;
+            if (verticalCoefficients !== undefined) {
+                posU += verticalCoefficients[row] * altitudeErrorM * ALTITUDE_WEIGHT;
+            }
         }
 
         out[0] = posN;
         out[1] = posE;
         out[2] = velN;
         out[3] = velE;
+        if (verticalCoefficients !== undefined) {
+            out[4] = posU;
+        }
     }
 
     /** Box-Muller. The second value of each pair is kept for the next call */
