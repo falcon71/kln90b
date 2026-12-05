@@ -6,6 +6,9 @@ import {PanelXmlErrorEvent} from "./controls/PanelXmlErrorPage";
 import {KLN89BPlatform} from "./KLN89BPlatform";
 import {KLN89BUserSettings, KLN89BUserSettingsTypes, saveKey} from "./settings/KLN89BUserSettings";
 import {KLN89BSettingSaveManager} from "./settings/KLN89BUserSettingsSaverManager";
+import {KLN89BUserRemarkSettings, REMARK_LINE_LENGTH, REMARK_SLOT_COUNT} from "./settings/KLN89BUserRemarkSettings";
+import {RemarksManager, RemarkSettingsTypes} from "@klncore/settings/RemarksManager";
+import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
 import {KLN89BPlaneSettingsParser} from "./settings/KLN89BPlaneSettings";
 import {PageProps} from "./pages/Page";
 import {PageManager} from "./pages/PageManager";
@@ -63,8 +66,8 @@ const KEY_MAIN_MINUS = 189;
 /** How often the pending facility calls are looked at, in ms */
 const PENDING_CHECK_MS = 1000;
 
-/** The scan lists of the waypoint pages built so far; the APT and USR pages come with sessions 5 and 6 */
-const SCANLIST_TYPES: readonly ScanlistType[] = ['vor', 'ndb', 'int'];
+/** The scan lists of the waypoint pages built so far; the USR pages come with session 6 */
+const SCANLIST_TYPES: readonly ScanlistType[] = ['apt', 'vor', 'ndb', 'int'];
 
 export interface PropsReadyEvent {
     propsReady: PageProps;
@@ -79,6 +82,7 @@ export class KLN89BCore {
     public readonly pageManager: PageManager;
 
     private readonly userSettings: KLN89BUserSettings;
+    private readonly remarkSettings: UserSettingManager<RemarkSettingsTypes>;
     private readonly settingSaveManager: KLN89BSettingSaveManager;
     private readonly hEventPublisher: HEventPublisher;
     private readonly hardware: Hardware = new Hardware();
@@ -92,7 +96,8 @@ export class KLN89BCore {
      */
     constructor(private readonly platform: KLN89BPlatform) {
         this.userSettings = new KLN89BUserSettings(this.bus);
-        this.settingSaveManager = new KLN89BSettingSaveManager(this.bus, this.userSettings);
+        this.remarkSettings = KLN89BUserRemarkSettings.create(this.bus);
+        this.settingSaveManager = new KLN89BSettingSaveManager(this.bus, this.userSettings, this.remarkSettings);
         const key = saveKey(SimVar.GetSimVarValue('ATC MODEL', SimVarValueType.String));
         console.log(key);
         this.settingSaveManager.load(key);
@@ -177,7 +182,8 @@ export class KLN89BCore {
      * Enter is ENT, Delete CLR, Page Up and Page Down the inner knob right and left, Home the outer knob right, End and
      * Backspace the outer knob left, and a letter, a digit of the number row or of the numpad the key event
      * `${EVT_KEY}:${key}` with the key in capitals. The plus and the minus key, of the main block and of the numpad, are
-     * the keys `+` and `-`, for the sign of an offset (OffsetEditor). Every other key does nothing. The event goes the way of an H event,
+     * the keys `+` and `-`, for the sign of an offset (OffsetEditor), and the space bar the key ` `, the blank of a remark
+     * line (RemarkEditor). Every other key does nothing. The event goes the way of an H event,
      * logged
      */
     private onKeyboardKey(keyCode: number): void {
@@ -214,6 +220,10 @@ export class KLN89BCore {
         }
         if (keyCode === KeyCode.KEY_SUBTRACT || keyCode === KEY_MAIN_MINUS) {
             return `${EVT_KEY}:-`;
+        }
+        if (keyCode === KeyCode.KEY_SPACE) {
+            //The blank of a remark line (a call, spec of session 5, section 11); a field without the blank refuses it
+            return `${EVT_KEY}: `;
         }
         return null;
     }
@@ -302,6 +312,13 @@ export class KLN89BCore {
         //The variation at the receiver's position. The KLN 89 has no variation of the pilot's and no OBS mode yet
         const magvar = new KLNMagvar(() => gps.coords, memory.magvar);
 
+        //The airport remarks, loaded with the other settings; the format is 2 from the start, so nothing is migrated (3-50)
+        const remarks = new RemarksManager(this.bus, this.remarkSettings, {slotCount: REMARK_SLOT_COUNT, lineLength: REMARK_LINE_LENGTH});
+        //Its searches open sessions at the facility database, which the boot does not wait for: a call that waits or fails
+        //reports its error and blocks nothing
+        const nearestUtils = new NearestUtils(facilityLoader);
+        reportErrors(nearestUtils.init(), this.bus);
+
         const props: PageProps = {
             bus: this.bus,
             userSettings: this.userSettings,
@@ -321,6 +338,8 @@ export class KLN89BCore {
             scanlists: scanlists,
             magvar: magvar,
             nearestVor: new NearestVor(facilityLoader),
+            remarks: remarks,
+            nearestUtils: nearestUtils,
         };
 
         //Set only around the power supply's forced power-on of a start with the engine running, so that this one power-on

@@ -9,10 +9,12 @@ import {PageProps} from '../../../src/pages/Page';
 import {Set1Page} from '../../../src/pages/Set1Page';
 import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
 import {Vor1Page} from '../../../src/pages/VorPage';
+import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page} from '../../../src/pages/AptPage';
 
 const D = '\u00B0';
 const ENT_PROMPT = '\uE010\uE011';
 const LAST_VOR = 'KLN89B.TEST.profile_1.lastVor';
+const LAST_APT = 'KLN89B.TEST.profile_1.lastApt';
 /** The dot column of the page bar over VOR */
 const VOR_BAR = 16;
 /** SET 1's ident field: row 0, cells 16 to 20 */
@@ -207,6 +209,23 @@ describe('the approval of a waypoint', () => {
         expect(unit.errors).toEqual([]);
     });
 
+    it('leaves the unit on APT 1 at CRSR during the approval of an airport, the airport current', async () => {
+        const {unit} = await set1Unit();
+        await enterIdent(unit, 'KLIT');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        unit.panel.crsr();
+        await unit.ticks();
+        const page = mainPage(unit).getPage();
+        expect(page).toBeInstanceOf(Apt1Page);
+        expect((page as Apt1Page).isApproval()).toBe(false);
+        expect(pageRows(unit)[0]).toBe(' KLIT      260ft');
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('*CRSR*');
+        const looks = await flashLooks(unit);
+        expect(looks.lit[0].substring(7, 13)).toBe('.U....');
+        expect(unit.storage()[LAST_APT]).toBe(icaoV2(testFacility('KLIT', 'A')));
+        expect(unit.errors).toEqual([]);
+    });
+
     it('leaves the unit on VOR 2 at CRSR when the inner knob turned the approval there', async () => {
         const {unit} = await set1Unit();
         await enterIdent(unit, 'BAE');
@@ -257,18 +276,19 @@ describe('the approval of a waypoint', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('approves an airport on the placeholder of APT 1, its ident in the four cells of the field', async () => {
+    it('approves an airport on APT 1, its ident in the four cells of the field, and turns to APT 2', async () => {
         const {unit} = await set1Unit();
         await enterIdent(unit, 'KAIG');
         const looks = await flashLooks(unit);
-        expect(looks.text[0].substring(7)).toBe(' KAIG           ');
+        expect(looks.text[0].substring(7)).toBe(' KAIG        0ft');
         expect(looks.text[3].substring(0, 6)).toBe('APT 1 ');
         expect(looks.lit[0].substring(7, 13)).toBe('.IIII.');
         expect(looks.dark[0].substring(7, 13)).toBe('.BBBB.');
         expect(looks.text[2].substring(0, 2)).toBe(ENT_PROMPT);
-        unit.panel.inner(1); //no other page
+        unit.panel.inner(1);
         await unit.ticks();
-        expect(pageId(unit)).toBe('APT 1 ');
+        expect(pageId(unit)).toBe('APT 2 ');
+        expect(pageRows(unit)[0]).toBe(' KAIG           ');
         unit.panel.ent();
         await unit.ticks();
         expect(pageRows(unit).slice(0, 3)).toEqual(['INIT POS:KAIG   ', `   N 45${D}09.00'  `, `   W 89${D}06.60'  `]);
@@ -331,5 +351,147 @@ describe('the approval of a waypoint', () => {
             expect(pageId(unit)).toBe('VOR 2 ');
             expect(pageRows(unit)[0]).toBe(' KLO            ');
         }
+    });
+});
+
+describe('the approval of an airport shows its APT pages', () => {
+    const PAGES = [Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page];
+    const ZBAA_RUNWAYS = [' ZBAA    18L/36R', '13000ft  HRD LPC', '         18 /36 ', '12467ft  HRD L  '];
+    const ZBAA_FREQUENCIES = [' ZBAA           ', 'ATIS   127.60   ', 'AFIS   122.80   ', 'GRND   121.70   '];
+
+    it('approves an airport typed on SET 1 on APT 1 with its ident in reverse video', async () => {
+        const {unit} = await set1Unit();
+        await enterIdent(unit, 'ZBAA');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        const looks = await flashLooks(unit);
+        expect(looks.text[0].substring(7, 13)).toBe(' ZBAA ');
+        expect(looks.text[3].substring(0, 6)).toBe('APT 1 ');
+        expect(looks.lit[0].substring(7, 13)).toBe('.IIII.');
+        expect(looks.dark[0].substring(7, 13)).toBe('.BBBB.');
+        expect(looks.text[2].substring(0, 2)).toBe(ENT_PROMPT);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('walks APT 1 to 6 and back to APT 1 with the inner knob, each page showing the approved airport', async () => {
+        const {unit} = await set1Unit();
+        await enterIdent(unit, 'ZBAA');
+        const ids: string[] = [];
+        for (let i = 0; i < 6; i++) {
+            ids.push(pageId(unit));
+            expect(pageRows(unit)[0].substring(1, 5)).toBe('ZBAA');
+            expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+            unit.panel.inner(1);
+            await unit.ticks();
+        }
+        expect(ids).toEqual(['APT 1 ', 'APT 2 ', 'APT 3 ', 'APT+4 ', 'APT+5 ', 'APT 6 ']);
+        expect(pageId(unit)).toBe('APT 1 ');
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(pageId(unit)).toBe('APT 6 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows the first sub-page of APT 4 and APT 5 and does not step through the others', async () => {
+        const {unit} = await set1Unit();
+        await enterIdent(unit, 'ZBAA');
+        for (let i = 0; i < 3; i++) {
+            unit.panel.inner(1);
+            await unit.ticks();
+        }
+        expect(pageId(unit)).toBe('APT+4 ');
+        expect(pageRows(unit)).toEqual(ZBAA_RUNWAYS);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(pageId(unit)).toBe('APT+5 ');
+        expect(pageRows(unit)).toEqual(ZBAA_FREQUENCIES);
+        //Backwards from APT 6 it is the first sub-page again, not the last
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(pageRows(unit)).toEqual(ZBAA_FREQUENCIES);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows an airport with one sub-page on APT 4 without +', async () => {
+        const {unit} = await set1Unit();
+        await enterIdent(unit, 'ZSSS');
+        for (let i = 0; i < 3; i++) {
+            unit.panel.inner(1);
+            await unit.ticks();
+        }
+        expect(pageId(unit)).toBe('APT 4 ');
+        expect(pageRows(unit)[0]).toBe(' ZSSS    14 /32 ');
+    });
+
+    it.each([4, 5, 6])('leaves the unit on the APT %i of the tree, first sub-page, with the airport current at CRSR', async number => {
+        const {unit} = await set1Unit();
+        await enterIdent(unit, 'ZBAA');
+        for (let i = 1; i < number; i++) {
+            unit.panel.inner(1);
+            await unit.ticks();
+        }
+        unit.panel.crsr();
+        await unit.ticks();
+        const page = mainPage(unit).getPage();
+        expect(page).toBeInstanceOf(PAGES[number - 1]);
+        expect(page).not.toBeInstanceOf(WaypointConfirmPage);
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('*CRSR*');
+        expect(pageRows(unit)[0].substring(1, 5)).toBe('ZBAA');
+        if (number === 4) {
+            expect(pageRows(unit)).toEqual(ZBAA_RUNWAYS);
+        } else if (number === 5) {
+            expect(pageRows(unit)).toEqual(ZBAA_FREQUENCIES);
+        }
+        expect((await flashLooks(unit)).lit[0].substring(7, 13)).toBe('.U....');
+        expect(unit.storage()[LAST_APT]).toBe(icaoV2(testFacility('ZBAA', 'A')));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('takes no input on a remark line of APT 6 in the approval: the cursor is off, and CRSR ends the approval with the cursor on the ident', async () => {
+        const {unit} = await set1Unit();
+        await enterIdent(unit, 'ZBAA');
+        for (let i = 1; i < 6; i++) {
+            unit.panel.inner(1);
+            await unit.ticks();
+        }
+        expect(pageId(unit)).toBe('APT 6 ');
+        const before = pageRows(unit);
+        unit.panel.keyboard();
+        unit.panel.type('no fuel');
+        await unit.ticks();
+        expect(pageRows(unit)).toEqual(before);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        expect(Object.keys(unit.storage()).filter(key => /remark/i.test(key))).toEqual([]);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Apt6Page);
+        expect(pageRows(unit)[0].substring(1, 5)).toBe('ZBAA');
+        expect(pageRows(unit).slice(1)).toEqual(before.slice(1));
+        expect((await flashLooks(unit)).lit[0].substring(7, 13)).toBe('.U....');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('gives ZSSS to SET 1 at ENT from APT 5, and CLR from APT 3 drops it', async () => {
+        const {unit} = await set1Unit();
+        await enterIdent(unit, 'ZSSS');
+        for (let i = 0; i < 4; i++) {
+            unit.panel.inner(1);
+            await unit.ticks();
+        }
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Set1Page);
+        expect(pageRows(unit)[0]).toBe('INIT POS:ZSSS   ');
+        const second = await set1Unit();
+        await enterIdent(second.unit, 'ZBAA');
+        second.unit.panel.inner(2);
+        await second.unit.ticks();
+        second.unit.panel.clr();
+        await second.unit.ticks();
+        expect(mainPage(second.unit).getPage()).toBeInstanceOf(Set1Page);
+        expect(pageRows(second.unit)[0]).toBe('INIT POS:       ');
+        expect(second.unit.errors).toEqual([]);
+        expect(unit.errors).toEqual([]);
     });
 });

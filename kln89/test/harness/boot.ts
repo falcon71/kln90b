@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import {onTestFinished, vi} from 'vitest';
-import {EventBus, Facility} from '@microsoft/msfs-sdk';
+import {BoundaryFacility, EventBus, Facility} from '@microsoft/msfs-sdk';
 import {ErrorEvent} from '@klncore/ErrorEvent';
 import {TICK_TIME_DISPLAY} from '@klncore/TickController';
 import {DEFAULT_NAVDATA_RANGE, startFakeClock} from '@klncore/testing/sim/clock';
@@ -37,6 +37,10 @@ export interface BootOptions {
     atcModel?: string;
     /** The facilities of the navdata the unit sees. Default none */
     facilities?: Facility[];
+    /** The airspaces of the navdata (the core's airspace builders). Default none */
+    airspaces?: BoundaryFacility[];
+    /** How long each boundary search takes on the fake clock; a test changes the input while a search runs. Default 0 */
+    airspaceSearchDelayMs?: number;
     /**
      * The facility client the unit gets in place of the memory client over `facilities`, for a client that hangs or fails.
      * Default none
@@ -164,7 +168,7 @@ export async function bootUnit(options: BootOptions = {}): Promise<HeadlessUnit>
     }
     document.body.innerHTML = '<div id="InstrumentsContainer"></div>';
 
-    const navdata = new MemoryFacilityClient(options.facilities ?? []);
+    const navdata = new MemoryFacilityClient(options.facilities ?? [], options.airspaces ?? [], options.airspaceSearchDelayMs ?? 0);
     //MemoryFacilityClient implements these methods at runtime; the SDK's generic overload types are not worth reproducing in a test double
     //The signals' own generator, apart from the seeded Math.random, as in the KLN 90B's fake platform
     const signalRandom = mulberry32(7);

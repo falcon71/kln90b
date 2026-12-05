@@ -1,4 +1,5 @@
 import {
+    AirportFacility,
     Facility,
     FSComponent,
     IntersectionFacility,
@@ -14,6 +15,7 @@ import {EnterResult, NO_CURSOR_CONTROLLER} from "./CursorController";
 import {Vor1Page, Vor2Page} from "./VorPage";
 import {Ndb1Page, Ndb2Page} from "./NdbPage";
 import {Int1Page, Int2Page} from "./IntPage";
+import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page} from "./AptPage";
 import {WaypointPage} from "./WaypointPage";
 import {placeholderClass} from "./PageTrees";
 import {PageType} from "../Screen";
@@ -38,15 +40,14 @@ export interface ApprovalResult {
 /** Builds one page of the waypoint's type, showing the waypoint outside the type's state */
 type View = (props: PageProps) => FourLinePage;
 
-/** The cells of an airport's ident field (the KLN 89 trainer, 2026-12-05) */
-const AIRPORT_IDENT_CELLS = 4;
 /** The cells of a user waypoint's ident field (the KLN 89 trainer, 2026-12-05) */
 const USER_IDENT_CELLS = 5;
 
 /**
- * The pages of the waypoint's type, page 1 first; none for a facility the unit has no page type for. An airport and a
- * user waypoint have no page yet: the tree's placeholder of APT 1 or USR 1 stands for it, with the ident in its ident
- * position (sessions 5 and 6 replace this). A user waypoint made as a VOR is a user waypoint (WaypointTypes)
+ * The pages of the waypoint's type, page 1 first; none for a facility the unit has no page type for. An airport shows
+ * the six APT pages; APT 4 and APT 5 start on their first sub-page. A user waypoint has no page yet: the tree's
+ * placeholder of USR 1 stands for it, with the ident in its ident position (session 6 replaces this). A user waypoint
+ * made as a VOR is a user waypoint (WaypointTypes)
  */
 function viewsOf(facility: Facility): readonly View[] {
     const ident = facility.icaoStruct.ident;
@@ -58,7 +59,8 @@ function viewsOf(facility: Facility): readonly View[] {
         case 'INT':
             return [props => new Int1Page(props, facility as IntersectionFacility), props => new Int2Page(props, facility as IntersectionFacility)];
         case 'APT':
-            return [props => new (placeholderClass('APT', 1))(props, ident.padEnd(AIRPORT_IDENT_CELLS, ' '))];
+            return [Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page]
+                .map(type => (props: PageProps) => new type(props, facility as AirportFacility));
         case 'USR':
             return [props => new (placeholderClass('USR', 1))(props, ident.padEnd(USER_IDENT_CELLS, ' '))];
         default:
@@ -82,8 +84,8 @@ function viewsOf(facility: Facility): readonly View[] {
  *   on its ident. Both make the waypoint its type's current one.
  * - The pulled inner knob does nothing.
  *
- * For an airport or a user waypoint the placeholder has no other page and no ident field: the inner knob does nothing,
- * and CRSR leaves the unit on the placeholder with the cursor off.
+ * For a user waypoint the placeholder has no other page and no ident field: the inner knob does nothing, and CRSR leaves
+ * the unit on the placeholder with the cursor off.
  */
 export class WaypointConfirmPage extends FourLinePage {
     readonly cursorController = NO_CURSOR_CONTROLLER;
@@ -118,6 +120,8 @@ export class WaypointConfirmPage extends FourLinePage {
             throw new Error('WaypointConfirmPage: no page shows the facility');
         }
         this.view = this.views[0](props);
+        //The page id shows the + of a page with several sub-pages (APT 4, APT 5), which the inner knob does not step through
+        Object.defineProperty(this, 'numPages', {get: () => this.view.numPages, set: () => undefined});
     }
 
     /** The type of the page shown, for the page id and the page bar */

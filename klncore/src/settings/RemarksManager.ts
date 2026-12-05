@@ -103,6 +103,14 @@ export class RemarksManager {
     }
 
     /**
+     * Whether the waypoint has a remark in the list, also one whose lines are all blank (KLN 89 3-50: APT 6 shows
+     * `[Remarks]` for an airport without one, and three blank lines for a blank one, the KLN 89 trainer 2026-12-05)
+     */
+    public hasRemarks(icao: IcaoValue): boolean {
+        return this.remarks.hasOwnProperty(ICAO.valueToStringV2(icao));
+    }
+
+    /**
      * The waypoints with remarks, sorted by ident (KLN 90B 3-47), and those of one ident by the V2 string
      */
     public getWaypointsWithRemarks(): IcaoValue[] {

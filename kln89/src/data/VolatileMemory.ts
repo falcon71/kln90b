@@ -17,6 +17,7 @@ export interface BearingChoices {
     vor: boolean;
     ndb: boolean;
     int: boolean;
+    apt: boolean;
 }
 
 /**
@@ -38,8 +39,9 @@ export class VolatileMemory {
     public readonly vorPage: WaypointPageState = freshWaypointPage();
     public readonly ndbPage: WaypointPageState = freshWaypointPage();
     public readonly intPage: WaypointPageState = freshWaypointPage();
+    public readonly aptPage: WaypointPageState = freshWaypointPage();
 
-    public readonly bearingTo: BearingChoices = {vor: true, ndb: true, int: true};
+    public readonly bearingTo: BearingChoices = {vor: true, ndb: true, int: true, apt: true};
 
     /**
      * The state of KLNMagvar. The KLN 89 has no variation of the pilot's and no OBS mode yet, so nothing in it changes:
@@ -53,9 +55,11 @@ export class VolatileMemory {
         Object.assign(this.vorPage, freshWaypointPage());
         Object.assign(this.ndbPage, freshWaypointPage());
         Object.assign(this.intPage, freshWaypointPage());
+        Object.assign(this.aptPage, freshWaypointPage());
         this.bearingTo.vor = true;
         this.bearingTo.ndb = true;
         this.bearingTo.int = true;
+        this.bearingTo.apt = true;
         this.magvar.userMagvar = 0;
     }
 

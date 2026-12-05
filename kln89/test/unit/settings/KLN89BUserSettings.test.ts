@@ -23,12 +23,13 @@ describe('KLN89BUserSettings', () => {
         expect(settings.getSetting('lastVor').get()).toBe('');
         expect(settings.getSetting('lastNdb').get()).toBe('');
         expect(settings.getSetting('lastInt').get()).toBe('');
+        expect(settings.getSetting('lastApt').get()).toBe('');
     });
 
     it('declares exactly these settings', () => {
         const names = new KLN89BUserSettings(new EventBus()).getAllSettings().map(s => s.definition.name).sort();
         expect(names).toEqual(['altitudeUnit', 'baroUnit', 'barosetting', 'clockOffset', 'defaultFirstCharacter', 'distanceUnit',
-            'fastGpsAcquisition', 'lastAlmanacDownload', 'lastEphemeris', 'lastInt', 'lastLatitude', 'lastLongitude', 'lastNdb',
+            'fastGpsAcquisition', 'lastAlmanacDownload', 'lastApt', 'lastEphemeris', 'lastInt', 'lastLatitude', 'lastLongitude', 'lastNdb',
             'lastVor', 'localTimeOffset', 'powercycles', 'timezone']);
     });
 });

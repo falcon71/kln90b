@@ -537,6 +537,18 @@ describe('a remark cleared to blank lines (#567)', () => {
         expect(manager.getWaypointsWithRemarks()).toEqual([]);
     });
 
+    it('has a remark by hasRemarks, which an airport without one and a deleted one have not', () => {
+        const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
+        manager.saveRemarks(apt('KAAA'), ['           ', '           ', '           ']);
+        manager.saveRemarks(apt('KDDD'), ['TEXT       ', '           ', '           ']);
+
+        expect([manager.hasRemarks(apt('KAAA')), manager.hasRemarks(apt('KDDD')), manager.hasRemarks(apt('KBBB'))]).toEqual([true, true, false]);
+        //A user airport of the same ident is another waypoint (#562)
+        expect(manager.hasRemarks(ICAO.value('A', 'XX', '', 'KAAA'))).toBe(false);
+        manager.deleteRemarks(apt('KAAA'));
+        expect(manager.hasRemarks(apt('KAAA'))).toBe(false);
+    });
+
     it('keeps its slot over a reload', () => {
         const manager = new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
         manager.saveRemarks(apt('KBBB'), ['           ', '           ', '           ']);

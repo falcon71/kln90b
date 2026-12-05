@@ -100,7 +100,7 @@ function isFresh(state: WaypointPageState): boolean {
 }
 
 /**
- * The base of the pages of one waypoint type, VOR, NDB and INT 1 and 2 (3-53 to 3-55, the ident 3-13 and 3-21, the scan
+ * The base of the pages of one waypoint type, APT, VOR, NDB and INT (3-45 to 3-55, the ident 3-13 and 3-21, the scan
  * 3-23; spec of session 4, section 8): the waypoint or the typed ident from the volatile memory, the page ident
  * (WaypointSelector), the scan over the type's scan list, and the last waypoint, kept over a power cycle.
  *
@@ -169,7 +169,7 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
     }
 
     /** The setting that keeps the type's last waypoint over a power cycle, as a V2 ICAO string */
-    protected abstract lastSetting(): 'lastVor' | 'lastNdb' | 'lastInt';
+    protected abstract lastSetting(): 'lastApt' | 'lastVor' | 'lastNdb' | 'lastInt';
 
     /** The page ident */
     protected abstract selector(): WaypointSelector<T>;
@@ -374,6 +374,11 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
     tick(blink: boolean): void {
         this.restoreIfFresh();
         const state = this.state();
+        //The page is built before the page left gives its waypoint back for an ident without a match (destroy), so the
+        //constructor may see no waypoint where the page then shows one: what the page shows is what it gives back
+        if (state.facility !== null) {
+            this.lastReal = state.facility as T;
+        }
         if (state.facility !== this.drawnFacility || state.ident !== this.drawnIdent) {
             this.drawnFacility = state.facility;
             this.drawnIdent = state.ident;

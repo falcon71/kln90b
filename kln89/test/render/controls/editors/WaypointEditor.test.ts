@@ -167,9 +167,9 @@ describe('the untyped ident field on SET 1', () => {
         unit.panel.inner(1);
         await unit.ticks();
         unit.panel.outer(1);
-        unit.panel.inner(11); // KL
+        unit.panel.inner(11); // KL: the airport KLIT sorts before the VOR KLO
         await unit.ticks();
-        expect(field(unit)).toBe('KLO  ');
+        expect(field(unit)).toBe('KLIT ');
         unit.panel.inner(-11); // KA
         await unit.ticks();
         expect(field(unit)).toBe('KAIG ');

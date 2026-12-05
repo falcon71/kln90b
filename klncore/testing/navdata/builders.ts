@@ -1,5 +1,5 @@
 import {
-    AirportClass, AirportFacility, AirportFacilityDataFlags, AirportPrivateType, AirportRunway, FacilityFrequencyType,
+    AirportClass, AirportFacility, AirportFacilityDataFlags, AirportPrivateType, AirportRunway, ApproachProcedure, FacilityFrequency, FacilityFrequencyType,
     GpsBoolean, ICAO, IntersectionFacility, IntersectionType, LandingSystemCategory, NdbFacility, NdbType,
     RunwayLightingType, RunwaySurfaceCategory, RunwaySurfaceType, RunwayUtils, UnitType, VorClass, VorFacility, VorType,
 } from '@microsoft/msfs-sdk';
@@ -57,6 +57,12 @@ export interface AirportOptions {
     runways?: RunwayOptions[];
     /** Default false */
     towered?: boolean;
+    /** The airport's frequencies. Default none */
+    frequencies?: FacilityFrequency[];
+    /** The airport's approaches; the name and the approachType are enough for a reader of the list. Default none */
+    approaches?: ApproachProcedure[];
+    /** Default Public */
+    privateType?: AirportPrivateType;
     /** Default: HeliportOnly without runways, HardSurface with a hard runway, otherwise SoftSurface */
     airportClass?: AirportClass;
 }
@@ -89,10 +95,10 @@ export function airport(ident: string, lat: number, lon: number, opts: AirportOp
     // noinspection JSDeprecatedSymbols
     return {
         icao: ICAO.valueToStringV1(icaoStruct), icaoStruct, name: opts.name ?? `${ident} AIRPORT`, lat, lon,
-        region: opts.region ?? DEFAULT_REGION, city: opts.city ?? '', magvar: 0, airportPrivateType: AirportPrivateType.Public,
+        region: opts.region ?? DEFAULT_REGION, city: opts.city ?? '', magvar: 0, airportPrivateType: opts.privateType ?? AirportPrivateType.Public,
         fuel1: '', fuel2: '', bestApproach: '', radarCoverage: GpsBoolean.Unknown, airspaceType: 0,
         airportClass: opts.airportClass ?? derivedClass(runways),
-        towered: opts.towered ?? false, frequencies: [], runways, departures: [], approaches: [], arrivals: [],
+        towered: opts.towered ?? false, frequencies: opts.frequencies ?? [], runways, departures: [], approaches: opts.approaches ?? [], arrivals: [],
         altitude: UnitType.FOOT.convertTo(elevationFt, UnitType.METER),
         loadedDataFlags: AirportFacilityDataFlags.All, holdingPatterns: [], transitionAlt: 0, transitionLevel: 0, iata: '',
     } as unknown as AirportFacility;

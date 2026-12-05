@@ -183,9 +183,9 @@ describe('the keys of keyboard mode', () => {
         expect(cursorCell(unit)).toBe(9);
     });
 
-    it('ignores a key that is neither a letter, a digit nor a key of the knobs, and every key with the mode off', async () => {
+    it('ignores a key that is neither a letter, a digit nor a key of the knobs, a blank where the field has none, and every key with the mode off', async () => {
         const unit = await vorInKeyboardMode();
-        unit.panel.type(' ');
+        unit.panel.type(' '); // the space bar: the first ident cell offers no blank
         unit.panel.keyCode(190); // the period
         unit.panel.keyCode(32); // the space bar
         unit.panel.keyCode(112); // F1
@@ -197,6 +197,24 @@ describe('the keys of keyboard mode', () => {
         unit.panel.key('Home');
         await unit.ticks();
         expect([pageRows(unit)[0], cursorCell(unit), row3(unit)]).toEqual([' BAE     116.40 ', 8, '*CRSR*']);
+    });
+
+    it('types a blank with the space bar where the field offers one: a later cell of the ident, not the date of SET 2', async () => {
+        const unit = await vorInKeyboardMode();
+        unit.panel.type('KL ');
+        await unit.ticks();
+        // The blank on the last cell, 10, in place of the O of KLO's fill-in
+        expect([pageRows(unit)[0].substring(0, 5), cursorCell(unit)]).toEqual([' KL  ', 10]);
+        expect(unit.errors).toEqual([]);
+        const set2 = (await poweredUnitWithoutFix()).unit;
+        await showPage(set2, 'SET', 2);
+        set2.panel.keyboard();
+        await set2.ticks();
+        const before = set2.screen.text();
+        set2.panel.type(' ');
+        await set2.ticks(4);
+        expect(set2.screen.text()).toEqual(before);
+        expect(set2.errors).toEqual([]);
     });
 
     it('sets the position to BAE by keys alone: SET 1, BAE, Enter, Enter, Enter; the mode ends with the cursor', async () => {
