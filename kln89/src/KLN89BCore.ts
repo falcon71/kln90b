@@ -53,6 +53,13 @@ import {
 } from "./HEvents";
 import {KeyboardEvents} from "./controls/PageContainer";
 
+/**
+ * The key codes of the plus and the minus key of the main block, which the sim's KeyCode does not name. They are the
+ * keys' Windows codes whatever the layout and whether Shift is held: on a US keyboard the plus key is the one of `=`
+ */
+const KEY_MAIN_PLUS = 187;
+const KEY_MAIN_MINUS = 189;
+
 /** How often the pending facility calls are looked at, in ms */
 const PENDING_CHECK_MS = 1000;
 
@@ -169,7 +176,8 @@ export class KLN89BCore {
      * A key pressed in keyboard mode, as the unit's event (the KLN 90B's KLN90BCore.handleKeyboardEvent with one mode):
      * Enter is ENT, Delete CLR, Page Up and Page Down the inner knob right and left, Home the outer knob right, End and
      * Backspace the outer knob left, and a letter, a digit of the number row or of the numpad the key event
-     * `${EVT_KEY}:${key}` with the key in capitals. Every other key does nothing. The event goes the way of an H event,
+     * `${EVT_KEY}:${key}` with the key in capitals. The plus and the minus key, of the main block and of the numpad, are
+     * the keys `+` and `-`, for the sign of an offset (OffsetEditor). Every other key does nothing. The event goes the way of an H event,
      * logged
      */
     private onKeyboardKey(keyCode: number): void {
@@ -200,6 +208,12 @@ export class KLN89BCore {
         }
         if (keyCode >= KeyCode.KEY_NUMPAD0 && keyCode <= KeyCode.KEY_NUMPAD9) {
             return `${EVT_KEY}:${keyCode - KeyCode.KEY_NUMPAD0}`;
+        }
+        if (keyCode === KeyCode.KEY_ADD || keyCode === KEY_MAIN_PLUS) {
+            return `${EVT_KEY}:+`;
+        }
+        if (keyCode === KeyCode.KEY_SUBTRACT || keyCode === KEY_MAIN_MINUS) {
+            return `${EVT_KEY}:-`;
         }
         return null;
     }

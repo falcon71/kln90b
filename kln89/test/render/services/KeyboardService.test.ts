@@ -110,6 +110,30 @@ describe('the keys of keyboard mode', () => {
         expect(cursorCell(unit)).toBe(9);
     });
 
+    it('types the sign of the LCL offset with the plus and minus keys of the main block and of the numpad', async () => {
+        const {unit, props} = await poweredUnitWithoutFix({storage: {['KLN89B.TEST.profile_1.timezone']: 19}});
+        await showPage(unit, 'SET', 2);
+        unit.panel.keyboard();
+        unit.panel.key('Home');
+        unit.panel.key('Home');
+        unit.panel.key('Home'); // date, time, zone, offset
+        const offset = () => unit.screen.text()[2].substring(16, 22);
+        const entered = async (sign: number, digits: string) => {
+            unit.panel.keyCode(sign);
+            unit.panel.type(digits);
+            await unit.ticks();
+            const shown = offset();
+            unit.panel.key('Enter');
+            await unit.ticks();
+            return [shown, offset(), props.timezones.localOffsetMinutes()];
+        };
+        expect(await entered(189, '0530')).toEqual(['-05:30', '-05:30', -330]); // the minus key of the main block
+        expect(await entered(187, '0100')).toEqual(['+01:00', '+01:00', 60]); // the plus key of the main block
+        expect(await entered(109, '1030')).toEqual(['-10:30', '-10:30', -630]); // the numpad's minus
+        expect(await entered(107, '0200')).toEqual(['+02:00', '+02:00', 120]); // the numpad's plus
+        expect(unit.errors).toEqual([]);
+    });
+
     it('presses CLR with Delete and ENT with Enter', async () => {
         const unit = await set1InKeyboardMode();
         unit.panel.type('T');

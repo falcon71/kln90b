@@ -41,5 +41,5 @@ export const EVT_KEYBOARD = "KLN90B_RightKeyboard_Toggle";
 //strings, because no aircraft sends them
 export const EVT_SCAN_LEFT = "KLN89B_Internal_Scan_Left";
 export const EVT_SCAN_RIGHT = "KLN89B_Internal_Scan_Right";
-/** A letter or a digit typed in keyboard mode, sent as `${EVT_KEY}:${key}` (KLN89BCore, services/KeyboardService.ts) */
+/** A letter, a digit, `+` or `-` typed in keyboard mode, sent as `${EVT_KEY}:${key}` (KLN89BCore, services/KeyboardService.ts) */
 export const EVT_KEY = "KLN89B_Internal_Key";

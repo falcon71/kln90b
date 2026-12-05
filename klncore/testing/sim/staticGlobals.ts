@@ -40,7 +40,7 @@ export function installStaticGlobals(g: any): void {
     };
     g.KeyCode = {
         KEY_BACK_SPACE: 8, KEY_ENTER: 13, KEY_ESCAPE: 27, KEY_PAGE_UP: 33, KEY_PAGE_DOWN: 34, KEY_END: 35, KEY_HOME: 36,
-        KEY_DELETE: 46, KEY_0: 48, KEY_9: 57, KEY_A: 65, KEY_Z: 90, KEY_NUMPAD0: 96, KEY_NUMPAD9: 105,
+        KEY_DELETE: 46, KEY_0: 48, KEY_9: 57, KEY_A: 65, KEY_Z: 90, KEY_NUMPAD0: 96, KEY_NUMPAD9: 105, KEY_ADD: 107, KEY_SUBTRACT: 109,
     };
     g.GameState = {mainmenu: 0, loading: 1, briefing: 2, ingame: 3};
     g.LatLongAlt = class {
