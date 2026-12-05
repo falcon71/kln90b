@@ -5,7 +5,7 @@ import {airport} from '@klncore/testing/navdata/builders';
 import {approach} from '../../../harness/navdata/procedures';
 import {Screen} from '../../../harness/render/screen';
 import {savedUserWaypoints, storedSetting} from '../../../harness/storage';
-import {answerTimezone} from '../../../harness/timezone';
+import {answerTimezone} from '@klncore/testing/sim/timezone';
 
 describe('APT 2 page', () => {
     // 3-43: the elevation is shown in feet, rounded to 10 ft. The database holds meters (1234 ft are 376.2 m)

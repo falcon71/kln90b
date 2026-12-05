@@ -1,14 +1,14 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {TimezoneService} from '../../../src/services/TimezoneService';
-import {simEnv} from '../../harness/sim/install';
+import {coreSimEnv} from '../../../testing/sim/install';
 
 // The sim's Coherent call GET_TIMEZONE_INFO(datum, lat, lon) answers {utcOffset (ms), dstActive}; APT 2 shows the
 // zone it reports. The fake records the call and answers with a configured reply.
 describe('TimezoneService (characterization of the sim call)', () => {
-    beforeEach(() => simEnv().coherent.reset());
+    beforeEach(() => coreSimEnv().coherent.reset());
 
     it('asks the sim for the zone at a time and position', async () => {
-        const {coherent} = simEnv();
+        const {coherent} = coreSimEnv();
         coherent.replies.set('GET_TIMEZONE_INFO', () => ({utcOffset: 0, dstActive: false}));
 
         await TimezoneService.getTimezoneInfo(Date.UTC(2026, 0, 15), 37.1, -76.5);
@@ -17,7 +17,7 @@ describe('TimezoneService (characterization of the sim call)', () => {
     });
 
     it('passes the answer of the sim through, whatever it is', async () => {
-        const {coherent} = simEnv();
+        const {coherent} = coreSimEnv();
         let reply = {utcOffset: 19800000, dstActive: true};
         coherent.replies.set('GET_TIMEZONE_INFO', () => reply);
 

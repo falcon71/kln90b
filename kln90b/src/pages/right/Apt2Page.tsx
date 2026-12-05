@@ -17,7 +17,7 @@ import {AirportNearestList, NearestWpt} from "../../data/navdata/NearestList";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 import {convertTextToKLNCharset} from "@klncore/data/Text";
 import {ElevationDisplay} from "../../controls/displays/AltitudeDisplay";
-import {TimeZoneInfo, TimezoneService} from "../../services/TimezoneService";
+import {TimeZoneInfo, TimezoneService} from "@klncore/services/TimezoneService";
 import {padInt, withSign} from "../../data/NumberFormat";
 import {TimeStamp} from "@klncore/data/Time";
 

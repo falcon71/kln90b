@@ -1,4 +1,4 @@
-import {simEnv} from './sim/install';
+import {coreSimEnv} from './install';
 
 const HOUR = 3600 * 1000;
 
@@ -9,7 +9,7 @@ const HOUR = 3600 * 1000;
  * asynchronously, so advance the clock by a display tick after selecting the page. The teardown clears it.
  */
 export function answerTimezone(standardHours: number, dstMonths: number[] = []): void {
-    simEnv().coherent.replies.set('GET_TIMEZONE_INFO', (datum: unknown) => {
+    coreSimEnv().coherent.replies.set('GET_TIMEZONE_INFO', (datum: unknown) => {
         const dst = dstMonths.includes(new Date(datum as number).getUTCMonth());
         return {utcOffset: (standardHours + (dst ? 1 : 0)) * HOUR, dstActive: dst};
     });
