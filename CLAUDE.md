@@ -129,6 +129,10 @@ Every time you spot a bug, whether in code you read, in a test or during a revie
 - **If it is not known, create a new issue with the `bug` label.** State which unit it concerns, what is wrong, a
   concrete reproduction (input and observed vs. expected values), the file and line, the impact on the user, and a
   suggested fix. If it continues a closed issue, reference that issue instead of reopening it.
+- **Every issue names its unit, by a label and in its text.** The labels are `KLN 90B` and `KLN 89`; an issue that
+  concerns both units, as a bug in core code both run does, gets both. This holds for every issue, not only for
+  bugs, and from now on, although the KLN 89's bugs are still handled locally (below): a list of issues can then be
+  read per unit. An issue without a unit label is incomplete.
 - **Do not fix it on the side** of unrelated work. Pin it with an `it.fails('… (#NN)')` test where a test can observe it
   (see [kln90b/test/README.md](kln90b/test/README.md)), so the pin turns red once the bug is fixed.
 - Cite manual pages in issues; never copy manual text into them (see below).

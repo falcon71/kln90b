@@ -235,6 +235,10 @@ These rules hold only for the KLN 89, and only until the roadmap is done. From t
 as the root file says, and this section is removed. **The rules for the KLN 90B are unchanged:** a bug found in the
 KLN 90B, also one in core code that the KLN 90B runs, goes to a GitHub issue and is not fixed on the side.
 
+**Every GitHub issue names its unit** by the label `KLN 89` or `KLN 90B`, or both for core code both units run (the
+root file, "Bugs go to GitHub issues"). That holds already now for any issue that concerns the KLN 89, whatever its
+kind, so that the issues are in order when the KLN 89's bugs go there.
+
 ## The display and its font
 
 Read **[docs/font.md](docs/font.md)** before you touch the screen, a glyph or the stylesheet. In brief:
