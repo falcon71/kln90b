@@ -7,7 +7,7 @@ import {
     VNode,
 } from '@microsoft/msfs-sdk';
 import {PageProps, UIElementChildren} from "../Page";
-import {getKLNLightingString, getKLNSurfaceString} from "../../data/navdata/RunwayTexts";
+import {getKLNLightingString, getKLNSurfaceString} from "@klncore/data/navdata/RunwayTexts";
 import {NO_CURSOR_CONTROLLER} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {unpackFacility, WaypointPage} from "./WaypointPage";
