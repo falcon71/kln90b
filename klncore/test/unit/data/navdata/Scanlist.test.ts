@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {EventBus, Facility, FacilitySearchType, ICAO, IcaoValue, UserFacilityType, VorType} from '@microsoft/msfs-sdk';
-import {FacilityLoaderScanlist, MAX_SCROLL_SPEED, ScanlistFacilityClient} from '../../../../src/data/navdata/Scanlist';
+import {FacilityLoaderScanlist, MAX_SCROLL_SPEED, ScanlistFacilityClient, Scanlists} from '../../../../src/data/navdata/Scanlist';
 import {ActualFacilityClient, KLNFacilityLoader} from '../../../../src/data/navdata/KLNFacilityLoader';
 import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
 import {MemoryFacilityClient} from '../../../../testing/navdata/MemoryFacilityClient';
@@ -1531,5 +1531,104 @@ describe('FacilityLoaderScanlist, coded terminal intersections (#542)', () => {
         expect(await scanToEnd(list, ICAO.value('W', 'K1', '', 'CF10'), 1, 10)).toEqual(['CF10', 'CF13', 'CF15']);
         await refillFrom(list, 'CF16');
         expect(await scanToEnd(list, ICAO.value('W', 'K1', '', 'CF15'), -1, 10)).toEqual(['CF15', 'CF13', 'CF10']);
+    });
+});
+
+// The KLN 89's waypoint pages step within the idents that start with what the pilot typed (KLN 89 3-23): the step ends
+// at the border of the prefix's group
+describe('FacilityLoaderScanlist within a prefix', () => {
+    const groups = () => [intersection('BADAN', 47, 8), intersection('BURNT', 47.1, 8), intersection('BV1', 47.2, 8), intersection('CANNE', 47.3, 8)];
+    const at = (ident: string) => ICAO.value('W', 'K1', '', ident);
+
+    it('steps to the next ident of the prefix and stops at both borders of its group', async () => {
+        const list = await scanlist(FacilitySearchType.Intersection, groups());
+
+        expect((await list.getNextWithPrefix(at('BADAN'), 1, 'B'))?.ident).toBe('BURNT');
+        expect((await list.getNextWithPrefix(at('BURNT'), 1, 'B'))?.ident).toBe('BV1');
+        expect((await list.getNextWithPrefix(at('BV1'), -1, 'B'))?.ident).toBe('BURNT');
+        // CANNE follows, but it does not start with B
+        expect(await list.getNextWithPrefix(at('BV1'), 1, 'B')).toBeNull();
+        expect(await list.getNextWithPrefix(at('BADAN'), -1, 'B')).toBeNull();
+    });
+
+    it('stops in both directions in a group of one', async () => {
+        const list = await scanlist(FacilitySearchType.Intersection, groups());
+
+        expect(await list.getNextWithPrefix(at('BURNT'), 1, 'BU')).toBeNull();
+        expect(await list.getNextWithPrefix(at('BURNT'), -1, 'BU')).toBeNull();
+    });
+
+    it('lands on the first or last entry of the group from an ident that is not in the list', async () => {
+        const list = await scanlist(FacilitySearchType.Intersection, groups());
+
+        expect((await list.getNextWithPrefix(at('BZZ'), -1, 'B'))?.ident).toBe('BV1');
+        expect(await list.getNextWithPrefix(at('BZZ'), 1, 'B')).toBeNull();
+        expect((await list.getNextWithPrefix(at('B'), 1, 'B'))?.ident).toBe('BADAN');
+    });
+
+    // The neighbors outside the group hold the prefix after their first character: only an ident that starts with it
+    // belongs to the group
+    it('stops at a neighbor that holds the prefix later in its ident', async () => {
+        const list = await scanlist(FacilitySearchType.Intersection, [
+            intersection('ABU', 47, 8), intersection('BUNNY', 47.1, 8), intersection('BURNT', 47.2, 8), intersection('CBU', 47.3, 8),
+        ]);
+
+        expect((await list.getNextWithPrefix(at('BUNNY'), 1, 'BU'))?.ident).toBe('BURNT');
+        expect(await list.getNextWithPrefix(at('BURNT'), 1, 'BU')).toBeNull();
+        expect(await list.getNextWithPrefix(at('BUNNY'), -1, 'BU')).toBeNull();
+    });
+
+    it('steps as getNext with the empty prefix', async () => {
+        const list = await scanlist(FacilitySearchType.Intersection, groups());
+
+        for (const ident of ['BADAN', 'BURNT', 'BV1', 'CANNE']) {
+            for (const direction of [-1, 1] as const) {
+                expect((await list.getNextWithPrefix(at(ident), direction, ''))?.ident).toBe((await list.getNext(at(ident), direction))?.ident);
+            }
+        }
+        expect((await list.getNextWithPrefix(at('BV1'), 1, ''))?.ident).toBe('CANNE');
+        expect(await list.getNextWithPrefix(at('CANNE'), 1, '')).toBeNull();
+    });
+});
+
+// The KLN 89 builds the VOR, NDB and INT lists only, until its sessions 5 and 6 add the other two
+describe('Scanlists with a choice of types', () => {
+    const facilities = () => [vor('KLO', 47.457, 8.5455), ndb('AIG', 45.1, -89.1), intersection('BADAN', 47, 8), airport('KAAA', 47, 8)];
+
+    it('builds every list without a choice, the user waypoints included', async () => {
+        const userWaypoint = {
+            icao: '', icaoStruct: ICAO.value('U', 'XX', '', 'USRA'), name: '', lat: 47, lon: 8, region: 'XX', city: '',
+            isTemporary: false, userFacilityType: UserFacilityType.LAT_LONG,
+        } as unknown as Facility;
+        const lists = new Scanlists(new MemoryFacilityClient([...facilities(), userWaypoint]) as unknown as ScanlistFacilityClient, new EventBus());
+
+        expect((await lists.aptScanlist.init())?.ident).toBe('KAAA');
+        expect((await lists.vorScanlist.init())?.ident).toBe('KLO');
+        expect((await lists.ndbScanlist.init())?.ident).toBe('AIG');
+        expect((await lists.intScanlist.init())?.ident).toBe('BADAN');
+        expect((await lists.supScanlist.init())?.ident).toBe('USRA');
+    });
+
+    it('leaves a list it does not build empty, and never searches its type', async () => {
+        const client = new MemoryFacilityClient(facilities());
+        const search = vi.spyOn(client, 'searchByIdentWithIcaoStructs');
+        const bus = new EventBus();
+        const lists = new Scanlists(client as unknown as ScanlistFacilityClient, bus, ['vor']);
+
+        expect((await lists.vorScanlist.init())?.ident).toBe('KLO');
+        expect(await lists.ndbScanlist.init()).toBeNull();
+        expect(await lists.aptScanlist.init()).toBeNull();
+        // A change of the user waypoints rebuilds only the lists that are built; a rebuild starts its first search at once
+        const before = search.mock.calls.length;
+        bus.getPublisher<any>().pub(KLNFacilityRepository.SYNC_TOPIC, undefined);
+        expect(search.mock.calls.length).toBeGreaterThan(before);
+        await lists.vorScanlist.init();
+
+        expect(lists.ndbScanlist.isEmpty()).toBe(true);
+        expect(lists.ndbScanlist.start()).toBeNull();
+        expect(await lists.ndbScanlist.getNext(ICAO.value('N', 'K1', '', 'AIG'), 1)).toBeNull();
+        expect(await lists.ndbScanlist.getNextWithPrefix(ICAO.value('N', 'K1', '', 'AIG'), 1, '')).toBeNull();
+        const filters = new Set(search.mock.calls.map(call => call[0]));
+        expect([...filters]).toEqual([FacilitySearchType.Vor]);
     });
 });
