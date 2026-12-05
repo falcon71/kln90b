@@ -23,7 +23,7 @@ import {Latitude} from "@klncore/data/Units";
 import {TextDisplay} from "./displays/TextDisplay";
 import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
 import {padInt} from "@klncore/data/NumberFormat";
-import {getKLNLightingString, getKLNSurfaceString} from "../pages/right/Apt3ListPage";
+import {getKLNLightingString, getKLNSurfaceString} from "../data/navdata/RunwayTexts";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 
 
