@@ -6,7 +6,7 @@ function freq(type: FacilityFrequencyType, freqMHz: number, name = ''): Facility
     return {name, icao: '', icaoStruct: ICAO.emptyValue(), freqMHz, freqBCD16: 0, type};
 }
 
-describe('formatFrequency (3-45, 3-52)', () => {
+describe('formatFrequency (KLN 90B 3-45, 3-52)', () => {
     it('shows a VHF frequency in MHz with two decimals', () => {
         expect(formatFrequency(122.6)).toBe('122.60');
         expect(formatFrequency(122.19999694824219)).toBe('122.20');
