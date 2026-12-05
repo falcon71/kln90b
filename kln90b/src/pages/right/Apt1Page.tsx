@@ -25,7 +25,7 @@ import {NearestSelector} from "../../controls/selects/NearestSelector";
 import {AirportNearestList} from "../../data/navdata/NearestList";
 import {AirportCoordOrNearestView} from "../../controls/AirportCoordOrNearestView";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
-import {AirportNameFormatter} from "../../data/AirportNameFormatter";
+import {AirportNameFormatter} from "@klncore/data/AirportNameFormatter";
 import {buildIcao, buildIcaoStruct, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 
 

@@ -1,9 +1,9 @@
-import {convertTextToKLNCharset} from "@klncore/data/Text";
+import {convertTextToKLNCharset} from "./Text";
 
-/** 3-26: the first word is usually kept unless it is longer than this */
+/** KLN 90B 3-26, KLN 89 3-26: the first word is usually kept unless it is longer than this */
 const FIRST_WORD_KEPT_LENGTH = 8;
 
-/** 3-26: the words that get a short form, each matched as a whole word */
+/** KLN 90B 3-26, KLN 89 3-26: the words that get a short form, each matched as a whole word */
 const SHORT_FORMS: [string, string][] = [
     ["NORTHWEST", "NW"], ["NORTHEAST", "NE"], ["SOUTHWEST", "SW"], ["SOUTHEAST", "SE"],
     ["NORTHERN", "N"], ["NORTH", "N"], ["EASTERN", "E"], ["EAST", "E"],
@@ -11,12 +11,12 @@ const SHORT_FORMS: [string, string][] = [
     ["POINT", "PT"], ["PORT", "PT"], ["FORT", "FT"], ["SAINT", "ST"], ["GENERAL", "GEN"],
     ["INTERNATIONAL", "INT"], ["REGIONAL", "REG"],
 ];
-/** 3-26: deleted words */
+/** KLN 90B 3-26, KLN 89 3-26: deleted words */
 const DELETED_WORDS = ["CITY OF", "GREATER", "THE"];
 
 /**
- * The airport name as APT 1 shows it (3-26), shortened to `length` characters. APT 1 shows a name in two rows of eleven
- * (figure 3-85), so the KLN 90B passes 22. The person's-initials rule of 3-26 is not implemented: a person's name
+ * The airport name as APT 1 shows it (KLN 90B 3-26, KLN 89 3-26), shortened to `length` characters. APT 1 shows a name in two rows of eleven
+ * (KLN 90B figure 3-85), so the KLN 90B passes 22. The person's-initials rule of KLN 90B 3-26 is not implemented: a person's name
  * cannot be told from other words.
  */
 export class AirportNameFormatter {

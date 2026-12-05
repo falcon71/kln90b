@@ -3,10 +3,10 @@ import {AirportNameFormatter} from '../../../src/data/AirportNameFormatter';
 
 const format = (name: string) => AirportNameFormatter.format(name, 22);
 
-// 3-26: names too long for the display are shortened: the compass words, Point, Port, Fort, Saint and General get short
+// KLN 90B 3-26, KLN 89 3-26: names too long for the display are shortened: the compass words, Point, Port, Fort, Saint and General get short
 // forms, City of, Greater and The are deleted, punctuation goes, International and Regional are shortened; the first
 // word stays unless it is longer than eight characters
-describe('AirportNameFormatter (3-26)', () => {
+describe('AirportNameFormatter (KLN 90B 3-26, KLN 89 3-26)', () => {
     // Every word of the short-form table, in a position that is not the first, in a name too long for the display
     it.each([
         ['NORTHWEST', 'NW'], ['NORTHEAST', 'NE'], ['SOUTHWEST', 'SW'], ['SOUTHEAST', 'SE'],
@@ -45,8 +45,8 @@ describe('AirportNameFormatter (3-26)', () => {
 });
 
 // Maintainer ruling, #265: a listed word is shortened only as a whole word, and every occurrence of it is shortened.
-// Figures 3-71 (WESTCHESTER) and 3-84 (NEWPORT MUN) support the first part: they show names that fit and keep a word
-// that contains WEST or PORT whole. The text of 3-26 says neither.
+// KLN 90B figures 3-71 (WESTCHESTER) and 3-84 (NEWPORT MUN) support the first part: they show names that fit and keep a word
+// that contains WEST or PORT whole. The text of KLN 90B 3-26 says neither.
 describe('AirportNameFormatter whole words and every occurrence (maintainer ruling, #265)', () => {
     it('keeps WEST inside WESTCHESTER', () => {
         expect(format('WESTCHESTER COUNTY INTERNATIONAL AIRPORT')).toBe('WESTCHESTER COUNTY INT AIRPORT');
@@ -65,7 +65,7 @@ describe('AirportNameFormatter whole words and every occurrence (maintainer ruli
     });
 });
 
-// Where 3-26 is silent: a name is too long when it does not fit APT 1's two name rows of eleven (figure 3-85), and
+// Where KLN 90B 3-26 is silent: a name is too long when it does not fit APT 1's two name rows of eleven (KLN 90B figure 3-85), and
 // then every rule applies, in the order of the formatter (delete words, then judge the first word, then shorten).
 // The AVsoftech 90B trainer (an unreliable third-party trainer) showed WESTCHESTER / CO for KHPN on 2026-10-16; it is a
 // characterization source only, no test asserts it.
@@ -89,5 +89,13 @@ describe('AirportNameFormatter thresholds and order of the rules (characterizati
     it('judges the first word that is left after deleting THE, and leaves no blank in the middle', () => {
         expect(format('THE NORTHERN COLORADO REGIONAL AIRPORT')).toBe('NORTHERN COLORADO REG AIRPORT');
         expect(format('ALPHA THE BRAVO REGIONAL AIRPORT FIELD')).toBe('ALPHA BRAVO REG AIRPORT FIELD');
+    });
+});
+
+// KLN 89 3-26: the same rules apply when the unit's screen has room for sixteen cells
+describe('AirportNameFormatter with another length', () => {
+    it('shortens a name to 16 cells by the same rules (KLN 89 3-26)', () => {
+        expect(AirportNameFormatter.format('ALPHA NORTH REGIONAL', 22)).toBe('ALPHA NORTH REGIONAL');
+        expect(AirportNameFormatter.format('ALPHA NORTH REGIONAL', 16)).toBe('ALPHA N REG');
     });
 });
