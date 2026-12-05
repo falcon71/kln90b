@@ -120,7 +120,9 @@ export class WaypointConfirmPage extends FourLinePage {
             throw new Error('WaypointConfirmPage: no page shows the facility');
         }
         this.view = this.views[0](props);
-        //The page id shows the + of a page with several sub-pages (APT 4, APT 5), which the inner knob does not step through
+        //The page id shows the + of a page with several sub-pages (APT 4, APT 5), which the inner knob does not step through.
+        //Forwarded on the instance: FourLinePage declares numPages as a field, which the base's constructor sets as an own
+        //property, so a getter of this class would be shadowed by it (and TypeScript refuses an accessor over a property)
         Object.defineProperty(this, 'numPages', {get: () => this.view.numPages, set: () => undefined});
     }
 

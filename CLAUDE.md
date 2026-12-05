@@ -11,7 +11,7 @@ the Coherent GT browser and ships as its own community package. The repository h
 | Project | What it is | Rules |
 |---|---|---|
 | `kln90b/` | The **KLN 90B**, released and used by many third-party aircraft | [kln90b/CLAUDE.md](kln90b/CLAUDE.md) |
-| `kln89/` | The **KLN 89B with ORS 02**, in development; for now the start-up, the GPS receiver with OTH 1, OTH 2, SET 1 and SET 12, SET 2, SET 8, the VOR, NDB and INT pages with ident entry, scanning, SET 5 and keyboard input, and the frame of its screen over placeholder pages | [kln89/CLAUDE.md](kln89/CLAUDE.md) |
+| `kln89/` | The **KLN 89B with ORS 02**, in development; for now the start-up, the GPS receiver with OTH 1, OTH 2, SET 1 and SET 12, SET 2, SET 8, the VOR, NDB and INT pages with ident entry, scanning, SET 5 and keyboard input, the airport pages APT 1 to 6 with their remarks, and the frame of its screen over placeholder pages | [kln89/CLAUDE.md](kln89/CLAUDE.md) |
 | `klncore/` | Logic that both units use | [klncore/CLAUDE.md](klncore/CLAUDE.md) |
 
 **Read the project's `CLAUDE.md` before you work in a project.** This file holds only what is true for all of them.

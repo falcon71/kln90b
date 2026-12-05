@@ -262,7 +262,7 @@ design says that it is one.
 | 2 | Turn-on pages | done, 2026-12-05 |
 | 3 | GPS receiver and present position | done, 2026-12-05 |
 | 4 | Data entry, the VOR, NDB and INT pages, keyboard input | done, 2026-12-05 |
-| 5 | Airport pages | open |
+| 5 | Airport pages | done, 2026-12-05 |
 | 6 | User waypoints | open |
 | 7 | Nearest | open |
 | 8 | Direct To, NAV 1 to 3 and the message page | open |
@@ -540,6 +540,58 @@ keyboard.
 
 ### 5. Airport pages
 
+**Done 2026-12-05** on the branch `kln89-session5-airports`. The design is
+[docs/superpowers/specs/2026-12-05-session-5-airports-design.md](superpowers/specs/2026-12-05-session-5-airports-design.md),
+the plan [docs/superpowers/plans/2026-12-05-session-5-airports.md](superpowers/plans/2026-12-05-session-5-airports.md),
+and [docs/architecture.md](architecture.md) describes what was built. Moved to the core, each in a commit of its own:
+`RemarksManager.ts` (after #562 and a cut that passes in the slots, their number and the line length),
+`NearestUtils.ts` with `AirspaceAreas.ts` and `BoundaryUtils.ts` (and the airspace builders of the tests,
+`airspaceCopies.ts` and `pointFrom`), `TimezoneService.ts` (and `answerTimezone`), `AirportNameFormatter.ts` (after
+a cut that passes in the name's length), `NumberFormat.ts` (which `Frequencies.ts` needs), `Frequencies.ts`, and
+the runway texts as `RunwayTexts.ts` (after a cut out of `Apt3ListPage.tsx`), which gained `isTrueHeadingRunway`.
+Against the plan:
+
+- **The airspace search came forward from session 7** (the maintainer, 2026-12-05), so that APT 3 shows its
+  environment from the start. The KLN 89 uses only `getAirspacesAt`; a call before the boot's `init()` has answered
+  rejects, and APT 3 then asks again at its next airport or visit.
+- **#562 changed the KLN 90B**, as planned: its remarks are keyed by the waypoint's ICAO, the new setting
+  `remarkFormat` names the slots' format, and the slots of earlier versions are converted once, each to the first
+  airport of its ident. What becomes of a remark whose waypoint no longer exists is #563, left open; the behavior is
+  unchanged.
+- **The trainer over the guide** (the maintainer, 2026-12-05, after the trainer check of the session): remark lines of
+  16 cells, not the 14 of 3-50; every runway on APT 4, not up to five, and the KLN 90B's APT 3 the same (#566); a
+  remark cleared to blank lines kept until the list deletes it, in the core for both units (#567; the KLN 90B's
+  editor saves blank-padded lines, which it kept already, so its change is small). The KLN 90B's lines stay 11.
+- **Runways numbered by true heading** (3-48, #568): the sim has no flag, so the maintainer chose a derived rule
+  (the number fits the true direction within 10 degrees and not the magnetic one), for the KLN 89 only; #568 is not
+  planned for the KLN 90B, whose guide says nothing of it.
+- **What the sim lacks stays blank** (the maintainer, 2026-12-05): the fuel row and the `(R)` of APT 3, the sectors and
+  part-time marks of APT 5. `TRSA` never shows, because the SDK has no such airspace type.
+- **Heliports are airports like any other** on the KLN 89 (design, section 6a), where the KLN 90B filters them from
+  its nearest lists. Session 7 decides for the nearest airports. CLAUDE.md names the difference.
+- **Two KLN 90B bugs found and pinned, not fixed:** #564, a user airport hides the database airport of the same ident
+  (`KLNFacilityRepository` keys airports without the region; an `it.fails` pin in `klncore`); #565, an elevation
+  ending in 5 ft rounds by float noise on the KLN 90B's APT 2 (pinned in `kln90b`). The KLN 89 rounds to the whole
+  unit first and has no such bug.
+- **Two KLN 89 bugs fixed on the side:** a waypoint page entered after a page turn, while the other page of its type
+  showed an ident without a match, did not bring back its waypoint when it was left on an ident without a match
+  (`WaypointPage`, all waypoint pages); and APT 4 entered backwards from APT 5 on an ident without a match showed its
+  first sub-page instead of its last.
+- **The approval of an airport** walks APT 1 to APT 6, not the sub-pages of APT 4 and 5; it forwards the shown page's
+  `numPages`, so the page id has their `+`. The space bar became a key of keyboard mode, the blank of a remark line.
+  `Editor` gained a part's `restValue` and an enter callback that may refuse the value.
+- **The KLN 90B's tests changed beyond their import paths** in these places, which the maintainer is told of: the
+  tests of #562 (`RemarksManager.test.ts` before its move, `Oth4Page.test.ts`, `UserMemory.test.ts`,
+  `KLN90BUserSettingsSaverManager.test.ts`), of #566 (`Apt3Page.test.ts`) and of #567 (`Apt5Page.test.ts`), the pin of
+  #565 (`Apt2Page.test.ts`), and the moved tests, whose page numbers name the KLN 90B's guide. `Apt3ListPage.test.ts`
+  became the core's `RunwayTexts.test.ts`.
+- **The tick cost** of the airport scan list, measured on 2026-12-05 with a throwaway benchmark: the unit's longest
+  synchronous stretch was 0.37 ms while the lists were built (3.7 ms at ten times slower) and 0.62 ms after a jump to
+  the middle of the airport list (6.2 ms), against the bar of 33 ms. The memory client's own search took up to 16 ms a
+  call, which is the fake's cost; the sim searches in native code.
+- **The trainer check of 2026-12-05** (the trainer record) gave the cells of every page and corrected the design.
+  The calls of the build are in the design's section 11.
+
 **Goal:** APT 1 to 6 show an airport as the unit does.
 
 - **Guide:** 3-45 to 3-51, 2-2 to 2-3 (what the database holds of an airport), appendix D (states, countries and
@@ -566,7 +618,8 @@ keyboard.
   present position; the creation that starts from an unknown ident; the storage of the user waypoints in the
   KLN 89's own format; remarks for user waypoints; OTH 4 (the list of user waypoints, with deletion) and OTH 5 (the
   list of waypoints with remarks, with deletion).
-- **Starts from:** `pages/right/SupPage`, `controls/selects/CreateWaypointMessage`, `SupplementarySelector`,
+- **Starts from:** `pages/right/SupPage`, `controls/selects/CreateWaypointMessage`, `SupplementarySelector`, the core's
+  `RemarksManager` and APT 6 of the KLN 89 (`RemarkEditor`),
   `settings/KLN90BUserWaypoints.ts`, `UserWaypointPersistor.ts`, `UserWaypointLoaderV2.ts`, the core's
   `SavedWaypoint.ts`, `UniqueIdentGenerator.ts`, `pages/left/Oth3Page`, `Oth4Page`, `controls/WaypointDeleteListItem`.
 - **Watch:** on the KLN 89 a user waypoint is a position only and has a page type of its own, where the KLN 90B
@@ -585,8 +638,8 @@ keyboard.
   of the waypoint pages, with the rank, the nearest-page layouts and the continuous nearest; SET 6; the nearest
   special use airspaces (SUA 1, SUA 2) with the jump from SUA 2 to the airport's frequencies; the nearest flight
   service stations (the FSS pages); the center frequencies (the CTR page).
-- **Starts from:** `NearestList.ts`, `NearestUtils.ts`, `NearestAirportFinder.ts`, `NearestFss.ts`,
-  `AirspaceAreas.ts`, `BoundaryUtils.ts`, `FirMap.ts`, `controls/selects/NearestSelector`,
+- **Starts from:** `NearestList.ts`, the core's `NearestUtils.ts`, `AirspaceAreas.ts` and `BoundaryUtils.ts` (moved
+  in session 5), `NearestAirportFinder.ts`, `NearestFss.ts`, `FirMap.ts`, `controls/selects/NearestSelector`,
   `controls/*CoordOrNearestView`, `pages/left/Set3Page`, `Oth1Page` (flight service stations), `Oth2Page` (center
   frequencies).
 - **Watch:** the KLN 89 also has nearest intersections, user waypoints and airspaces, which the KLN 90B lacks;
@@ -770,7 +823,7 @@ keyboard.
   appendix B and every scratchpad text of appendix C, each marked as built (where), not possible in a sim (why),
   waiting for the failure system (a message only a failure can raise), or waiting for sessions 18 to 20; the
   messages still missing are built here.
-- **Starts from:** `AirspaceAlert.ts`, `AirspacesAlongRoute.ts`, `AirspaceAreas.ts`, `SustainedCondition.ts`,
+- **Starts from:** `AirspaceAlert.ts`, `AirspacesAlongRoute.ts`, the core's `AirspaceAreas.ts`, `SustainedCondition.ts`,
   `PersistentMessages.ts`, `pages/left/Set8Page`, `AirspaceListPage`.
 - **Watch:** the trainer cannot show airspace alerts at all; the sim's airspace data differs from the real
   database's (#523 and the KLN 90B's notes on it).
@@ -910,15 +963,6 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-**Session 5:**
-
-- The approval of an airport (SET 1, `Ref` of INT 2) shows the placeholder of APT 1 with the ident in reverse video
-  (`WaypointConfirmPage.viewsOf`); the inner knob and CRSR do little there. `placeholderClass('APT', 1)` throws once
-  the slot holds a built page, so building APT 1 must change the approval to the airport's pages.
-- The airport's scan list: `SCANLIST_TYPES` in `KLN89BCore.ts` builds only the VOR, NDB and INT lists.
-- `WaypointConfirmPage.cursorPressed` builds the page of the tree again through the shown view's constructor with the
-  props alone, so every view class keeps a constructor `(props, approval = null)`: the airport pages must have one.
-
 **Session 6:**
 
 - The creation of a user waypoint from an ident without a waypoint, on SET 1 and on `Ref` of INT 2: ENT on such an
@@ -934,14 +978,28 @@ What a session could not finish, under the session that will take it.
 - Pin the repository's limit of user waypoints by a behavior test (storing one more than the limit).
 - The user waypoint pages need the constructor `(props, approval = null)` for `WaypointConfirmPage.cursorPressed`, as
   the airport pages do (session 5).
+- The OTH 5 list of the waypoints with remarks, with its deletion: the core's store keeps a remark cleared to blank
+  lines (#567), and only the list's deletion (`RemarksManager.deleteRemarks`) removes it, so until OTH 5 exists a
+  remark once entered cannot be removed.
+- The remarks of user waypoints on USR 3, through the core's store (`props.remarks`), which is keyed by the ICAO and
+  counts them among the 100.
 
 **Session 7:**
 
 - The nearest lists in front of the scan lists (3-23): the scan with the cursor off stops at the first waypoint of
   the list until then (`WaypointPage`).
+- Whether the nearest airports (3-28, SET 6) include heliports: the KLN 90B filters them out by the airport class,
+  the KLN 89's data base holds them, and its airport scan list and APT pages show them (design of session 5,
+  section 6a; CLAUDE.md). Decide from the guide and the trainer instead of copying the KLN 90B's filter.
+- `NearestUtils` is in the core with the KLN 90B's VOR searches, whose sessions the KLN 89 opens at the boot and
+  never uses, because it has `NearestVor` (`data/navdata/NearestVor.ts`). Unify the two, or narrow what the KLN 89
+  builds.
 
 **Session 8:**
 
+- The message `All Wpt Remarks Used, Delete on OTH 4 Page` of appendix B, when a new remark is refused: the
+  scratchpad shows `Remrks` / `Full` until then (APT 6). The guide's text says OTH 4; the list of remarks is OTH 5
+  (3-65, 3-66), so check the text in the trainer.
 - Replace the glyph `self-test-cdi` of the Self Test page with the deviation indicator of this session.
 - The first normal page after the start-up by the last active waypoint (3-7); it is NAV 1 until then
   (`PageManager.startMainPage`).
@@ -1039,6 +1097,16 @@ the outer knob and CRSR; what a waypoint page shows before its scan list answere
 next input; no keyboard mode on the start-up pages; the look-ups without a fix from the last known position; any
 digit toggling OTH 2's deselection. **The Duplicate page as a full-screen page during the start-up** looks odd and
 has no source either: GitHub issue #561 tracks it, for a pilot with a real unit to look at.
+
+**No source: the calls of session 5** (design, section 11). They stay as built until a source says otherwise:
+HELIPORT before MILITARY before PRIVATE; a half-hour zone cut to the whole hour; `GPS` for GPS and RNAV approaches,
+LOC, LDA and SDF as non-precision, visual and unknown approach types as none; a TMA or CTA by its name before its
+class; a zone never answered leaving row 1 of APT 3 blank; `*No Runway Data` in row 1; the sim's order of the
+frequencies, an HF frequency from cell 14 and an unknown frequency type blank; `-----m` in meters; `No Matching` on
+APT 4 to 6 also before the list answered; the space bar typing a blank; the approval walking the six pages, not the
+sub-pages; the cursor staying on a remark line after `Full`; a late answer dropping an open remark line; ENT on an
+untouched blank line of an airport without a remark storing a blank remark; the rule of a runway numbered by true
+heading.
 
 **No session: a test.**
 
@@ -1150,3 +1218,16 @@ work in that area next, if one will.
       survived until a test held the answer back (`GatedFacilityClient`). A behavior with an asynchronous answer needs a
       test in which another input comes before the answer. The other survivors were second layers of a guard that no
       test can tell apart from the first, kept on purpose.
+- **2026-12-05,** the close of session 5: block 5 done. The airspace search came forward from session 7. The
+  maintainer's decisions of the session: the trainer wins over the guide for the remark line, the runways and the
+  blank remark, and the KLN 90B follows it for the runways and the blank remark (#566, #567); runways numbered by
+  true heading by a derived rule, on the KLN 89 only (#568); what the sim lacks stays blank; heliports are airports
+  like any other until session 7 decides for the nearest airports. Learned:
+    - The trainer check before the pages paid off: it settled the cells of every page and found three places where
+      the trainer and the guide disagree, which the maintainer decided before the pages were built.
+    - The reviewers' mutations that survived had the patterns of the sessions before: a second input while an answer
+      is pending (an airport change while APT 3's answers are on their way, a page left before its answer), and a
+      behavior tested with one input (the sign of the variation and the magnetic bound of the true-heading rule).
+      Two bugs of the waypoint pages showed only after a page turn while the other page of the type showed an ident
+      without a match: the page tree builds the next page before the page left gives its waypoint back. A page that
+      reads the type's state in its constructor needs a test entered that way.

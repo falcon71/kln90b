@@ -11,16 +11,17 @@ the frame of its screen shows; a flight that starts with the engine running show
 the status column with fixed values, the page bar and the page id. The knobs walk the page types and their pages.
 OTH 1 (receiver state, GPS altitude, position error), OTH 2 (the satellites, with the pilot's deselection), SET 1
 (the position by coordinates or by a waypoint's ident), SET 2 (date, time, zone), SET 5 (the first character of an
-ident entry), SET 8 (units), SET 12 (the page of fictitious settings, with fast GPS acquisition) and VOR, NDB and INT
-1 and 2 are built, every other page is a placeholder that names the roadmap session that builds it. A waypoint is
+ident entry), SET 8 (units), SET 12 (the page of fictitious settings, with fast GPS acquisition), APT 1 to 6 (the airport, its
+runways, frequencies and remarks) and VOR, NDB and INT 1 and 2 are built, every other page is a placeholder that
+names the roadmap session that builds it. A waypoint is
 called up by its ident, with the fill-in of the first matching ident, or by scanning with the pulled inner knob,
 within a typed prefix with the cursor on; an ident entered in an untyped field (SET 1, `WPT:` of the Initialization
 page, `Ref` of INT 2) is approved on the waypoint's page, and several waypoints of one ident are told apart on the
 Duplicate Waypoint page. In keyboard mode the PC keyboard types into every field. The unit runs the GPS receiver of
 the core: after an acquisition time it has a fix, its clock follows the satellites, and SET 2 and the Initialization
 page lock the date and the time while it has one. Bearings are magnetic by the unit's own model. The date, the time
-offset, the zone, the last position, the units, the SET 5 character and the last waypoint of each waypoint page are
-kept over a power cycle. The unit reads the aircraft's barometer setting, altitude, selected course and heading as
+offset, the zone, the last position, the units, the SET 5 character, the last waypoint of each waypoint page and the airport
+remarks are kept over a power cycle. The unit reads the aircraft's barometer setting, altitude, selected course and heading as
 values, and the navdata through the core.
 
 For the wiring that takes several files to see, read **[docs/architecture.md](docs/architecture.md)**.
@@ -54,6 +55,21 @@ document of `docs/`, not only in the roadmap.
   an airport by its name or city. The sim has no search by name, a cache of every facility is impractical, and the
   KLN 90B has the same limit (the maintainer, 2026-12-05). The names on VOR 1 and NDB 1 are text the cursor skips,
   although the real cursor stops on every character of a name.
+- **What the sim's navdata lacks stays blank, never filled with a text of our own:** the fuel row of APT 3 and its
+  `(R)` of radar coverage (the sim has neither), the sectors, limits and part-time `*` of APT 5's frequencies, and the
+  `TRSA` environment, which the SDK has no type for (the maintainer, 2026-12-05; design of session 5, section 4).
+- **A runway numbered by true heading is derived** (3-48, the small `t` between its ends on APT 4): the sim has no
+  flag, so a runway counts as true when the number of its first end fits its true direction within 10 degrees and
+  not its magnetic one (the core's `isTrueHeadingRunway`; the maintainer, 2026-12-05). The KLN 90B does not use the
+  rule, because its guide says nothing of it (#568).
+- **Where the trainer and the guide disagree, the trainer wins** (the maintainer, 2026-12-05, session 5): a remark
+  line has 16 cells, not the 14 of 3-50 (`REMARK_LINE_LENGTH`); APT 4 lists every runway, not up to five (3-48); a
+  remark cleared to blank lines is kept until the list of OTH 5 deletes it. The KLN 90B followed the last two
+  (#566, #567); its remark lines stay 11 characters, its screen's.
+- **Heliports are airports like any other,** where the KLN 90B leaves them out of the airports it chooses by itself
+  (its nearest lists filter by the airport class): the KLN 89's data base holds them and APT 1 names them `HELIPORT`
+  (3-45). They are in the airport scan list and on the APT pages; whether the nearest airports include them is
+  decided with the nearest pages (the roadmap, session 7; design of session 5, section 6a).
 - **No take-home mode** (4-48), neither its warning page nor the speed and heading fields of SET 1. The KLN 90B
   needed it only while there was no aircraft to fly it in.
 - **From the KLN 90B, beyond the guide:** keyboard input, the EFB import and export of the route, the mirror of FPL 0
@@ -108,8 +124,11 @@ document of `docs/`, not only in the roadmap.
   (`src/pages/Page.tsx`), the one services bag every page and control receives. Beside the bus, the settings, the page
   manager, the hardware and the memory, the bag holds `gps` (the core's receiver), `unitFormat`, `clock`, `timezones`,
   `airdata`, `indicator`, `database`, `facilityLoader`, `referenceAirport`, `scanlists` (the core's `Scanlists`, of
-  which the unit builds the VOR, NDB and INT lists), `magvar` (the core's `KLNMagvar`) and `nearestVor` (the nearest
-  VOR of the database, for `Ref` of INT 2). `KLN89BPlatform` supplies what comes
+  which the unit builds the APT, VOR, NDB and INT lists), `magvar` (the core's `KLNMagvar`), `nearestVor` (the nearest
+  VOR of the database, for `Ref` of INT 2), `remarks` (the core's `RemarksManager` over 100 slots of
+  `KLN89BUserRemarkSettings`, whose `REMARK_LINE_LENGTH` is the one place that names the line length) and `nearestUtils`
+  (the core's; the boot opens its sessions in the background, the airport pages use only `getAirspacesAt`, and a call
+  before its init has answered fails). `KLN89BPlatform` supplies what comes
   from outside the sim's globals: the facility client, which tests replace with the memory client, and the receiver's
   measurement strategy, antenna attitude and signal random. The boot does not wait for the facility database to
   initialize; a timer of its own logs a facility call that has not answered after 60 s.
@@ -143,8 +162,8 @@ document of `docs/`, not only in the roadmap.
 - **Keyboard mode** (one mode, as the KLN 90B's): `EVT_KEYBOARD` or a left click on the `*CRSR*` cells turns the cursor
   on and the mode on, where the page has a cursor; `*KYBD*` then replaces `*CRSR*`. `PageContainer` owns a hidden
   input over the panel and publishes its keys; `KLN89BCore` turns them into the unit's events (Enter ENT, Delete CLR,
-  Page Up and Page Down the inner knob, Home, End and Backspace the outer knob, a letter, a digit, plus or minus
-  `EVT_KEY:<key>`), and `services/KeyboardService.ts`
+  Page Up and Page Down the inner knob, Home, End and Backspace the outer knob, a letter, a digit, plus, minus or
+  the space bar `EVT_KEY:<key>`), and `services/KeyboardService.ts`
   gives a key to the field under the cursor, whose `keyboard(key)` decides and moves the cursor itself. Every field
   implements `keyboard(key)`. Not on the start-up pages; it continues over the approval of a waypoint.
 - **UI:**
@@ -153,7 +172,7 @@ document of `docs/`, not only in the roadmap.
       that does not handle a knob is popped and the knob dispatched again (the KLN 89 trainer). The approval of a
       waypoint (`WaypointConfirmPage`) and the Duplicate Waypoint page are pushed on the page stack; during the
       start-up the Duplicate list is a full-screen page on the overlay stack (`StartupDuplicateWaypointPage`).
-    - The waypoint pages (`WaypointPage` and its VOR, NDB and INT classes, one per slot) keep what they show in the
+    - The waypoint pages (`WaypointPage` and its APT, VOR, NDB and INT classes, one per slot) keep what they show in the
       volatile memory, per type. Two ident controls share the rules of a cell (`controls/IdentCells.ts`): the page
       ident `WaypointSelector`, one cursor stop per cell, which searches its type and gives every click's result to
       the page at once, and the untyped field `WaypointEditor`, one stop of five cells, which fills in over all types
@@ -163,7 +182,7 @@ document of `docs/`, not only in the roadmap.
       class of its own; until a session builds a page, its slot is a placeholder class from `placeholderPage`.
     - `FourLinePage` (the page area, 16 by 4) and `FullScreenPage` (23 by 4) are the page base classes.
       `CursorController` finds the fields; the fields so far are `CyclicField`, `Button`, the editors of
-      `controls/editors/` (date, time, latitude, longitude and the local time offset, on `Editor`; and
+      `controls/editors/` (date, time, latitude, longitude, the local time offset and the remark line of APT 6, on `Editor`; and
       `WaypointEditor`), the selects `ZoneSelect` and `KnobSelect`, the cells of `WaypointSelector`, `BearingField`
       (the bearing line, `To` and `Fr` by CLR), `DuplicateList`, and the satellite number of OTH 2, a field of that
       page. `TextDisplay` is readonly text, not a field. A page may change its number of sub-pages while it shows (OTH 2 does) by setting
@@ -173,9 +192,12 @@ document of `docs/`, not only in the roadmap.
 - **Settings:** the user settings are saved per aircraft model under `KLN89B.<ATC MODEL>.profile_1`: so far the
   power cycles, the barometer setting, the receiver's clock offset, the zone and the offset of LCL, the last position,
   the receiver's almanac and ephemeris records, fast GPS acquisition, the three units of SET 8, the character of SET 5
-  (`defaultFirstCharacter`) and the last waypoint of each waypoint page (`lastVor`, `lastNdb`, `lastInt`, a V2 ICAO
-  saved by the core's `SavedWaypoint`) (`settings/KLN89BUserSettings.ts`). The aircraft configuration is read from the `panel.xml`
-  instrument named `KLN89B` through the core's `PanelXmlReader`. Its keys so far are `Approval` (`VFR`, `EnRoute`,
+  (`defaultFirstCharacter`) and the last waypoint of each waypoint page (`lastApt`, `lastVor`, `lastNdb`, `lastInt`, a V2 ICAO
+  saved by the core's `SavedWaypoint`) (`settings/KLN89BUserSettings.ts`). The airport remarks are settings of their own
+  under the same key prefix (`settings/KLN89BUserRemarkSettings.ts`): the slots `rmk0` to `rmk99`, each the
+  waypoint's V2 ICAO followed by three lines, and `remarkFormat`, 2 from the start, so the core's conversion of the
+  KLN 90B's old slots never runs here. `REMARK_LINE_LENGTH` there is the only place that names the line length.
+  The aircraft configuration is read from the `panel.xml` instrument named `KLN89B` through the core's `PanelXmlReader`. Its keys so far are `Approval` (`VFR`, `EnRoute`,
   `Approach`; default `Approach`), `Input.AltimeterInterfaced` (default true) and `Input.ObsSource` (0, 1, 2; default
   1); the air data and heading inputs are constants (none) until session 16 gives them keys.
 

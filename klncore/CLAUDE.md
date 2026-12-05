@@ -12,8 +12,10 @@ sources into its bundle. It grows on demand, when the KLN 89 needs something the
 - `testing/` is test support for all projects, imported as `@klncore/testing/…`: the fakes of the sim globals
   (`testing/sim/`), without which the SDK does not even load in Node, with `staticCaches.ts`, which clears the SDK's
   static caches and a singleton by name between two booted units; and the navdata fakes (`testing/navdata/`):
-  `MemoryFacilityClient`, the facility client over a list of facilities, the builders `airport()`, `vor()`, `ndb()`
-  and `intersection()`, and the distance helpers they need. `testing/sim/FakeXhr.ts` serves a unit's `coui://` files
+  `MemoryFacilityClient`, the facility client over a list of facilities and airspaces, the builders `airport()`, `vor()`,
+  `ndb()` and `intersection()`, the airspace builders (`airspaces.ts`) with copies of real areas (`airspaceCopies.ts`),
+  and the distance helpers they need (`geometry.ts`, with `pointFrom`). `testing/sim/timezone.ts` has `answerTimezone`,
+  the answer to the sim's time zone call. `testing/sim/FakeXhr.ts` serves a unit's `coui://` files
   from the resources folder the unit passes in, and the ephemeris. `testing/gps/` has the receiver's test support: the
   stub prediction satellites, the antenna gain of a transmitter, the allocation counter, `forceNoiseRise` (a noise rise on
   every satellite's signal), `MemoryReceiverFailures`, the test double of the failure source, and `bootReceiver`
@@ -43,7 +45,9 @@ What is in `src/` now:
   unit's parser holds its keys and uses the reader.
 - `data/`: the sunrise and sunset, the time helpers, the type aliases of the units, the conversions of the air
   data (`Conversions.ts`), `SavedWaypoint.ts`, a waypoint kept over a power cycle in a user setting as its V2 ICAO
-  string (#192), `Text.ts`, which reduces a database text to the characters of the display, and `CountryMap.ts`, the
+  string (#192), `Text.ts`, which reduces a database text to the characters of the display, `NumberFormat.ts` (`padInt`,
+  `padFixed`, `withSign`), `AirportNameFormatter.ts`, the airport name shortened to the length the unit passes (KLN 90B
+  3-26, KLN 89 3-26), and `CountryMap.ts`, the
   states and countries of appendix D by region (`getCountry`). The KLN 89's guide adds Macedonia to appendix D, which
   the KLN 89 maps itself (`kln89/src/data/Countries.ts`).
 - `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with
@@ -55,9 +59,21 @@ What is in `src/` now:
   type not built is an empty list that never searches), and `getNextWithPrefix` steps within the idents of a prefix
   (the KLN 89's scan with the cursor on). `NearestVorSearch.ts` finds the nearest VOR over a search session.
   `KLNMagvar.ts` is the unit's magnetic model at a position the unit passes, with the variation of a reference
-  (`getReferenceMagvar`); `MagvarCoverage.ts` has the latitudes where the model is valid.
+  (`getReferenceMagvar`); `MagvarCoverage.ts` has the latitudes where the model is valid. `NearestUtils.ts` has the
+  nearest searches of the KLN 90B and the airspace searches, over `AirspaceAreas.ts` (the copies of one area grouped)
+  and `BoundaryUtils.ts` (point in airspace, crossings, distance); the KLN 89 uses only `getAirspacesAt`, and its VOR
+  searches open sessions the KLN 89 never uses (it has a nearest VOR of its own). `Frequencies.ts` formats a
+  frequency and tells an AFIS (#481). `RunwayTexts.ts` has the surface and lighting texts of a runway and
+  `isTrueHeadingRunway`, a rule only the KLN 89 uses (KLN 89 3-48: a runway whose number fits its true direction
+  within 10 degrees and not its magnetic one; the KLN 90B's guide says nothing of it, #568).
 - `services/PendingCalls.ts`: the list of the facility calls that have not answered yet, and the wrapper of a
-  facility client that fills it, so that a unit can name a call that hangs (#416).
+  facility client that fills it, so that a unit can name a call that hangs (#416). `services/TimezoneService.ts` asks
+  the sim for the time zone at a position (`GET_TIMEZONE_INFO`).
+- `settings/RemarksManager.ts`: the airport remarks, keyed by the waypoint's ICAO (#562). The unit passes the settings
+  of its slots, their number and the line length (KLN 90B 3-47: 100 airports, lines of 11; the KLN 89 keeps 100
+  waypoints with lines of 16, its trainer over the 14 of KLN 89 3-50). `migrate` converts the ident-keyed slots of
+  the KLN 90B's earlier versions (`remarkFormat` 0) once; the KLN 89 starts in format 2. A remark cleared to blank
+  lines stays until `deleteRemarks` removes it (#567).
 - `inputs/`: the aircraft inputs as values. `Airdata` (the pressure and indicated altitude, the barometer setting, the
   air data) and `IndicatorInputs` (the selected course, the heading, whether the GPS is displayed) tick on the
   calculation tick of the unit. They read through the ports of `InputPort.ts` and the settings of `InputSettings.ts`
