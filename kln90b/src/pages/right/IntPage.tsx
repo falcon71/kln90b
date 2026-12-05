@@ -24,7 +24,7 @@ import {WaypointPageState} from "../../data/VolatileMemory";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
 import {RadialEditor} from "../../controls/editors/RadialEditor";
 import {DistanceEditor} from "../../controls/editors/DistanceEditor";
-import {Scanlist} from "../../data/navdata/Scanlist";
+import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {buildIcao, buildIcaoStruct, isCodedTerminalIntersection, isUserWaypoint, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";

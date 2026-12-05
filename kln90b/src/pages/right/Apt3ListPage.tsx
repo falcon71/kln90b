@@ -14,7 +14,7 @@ import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {unpackFacility, WaypointPage} from "./WaypointPage";
 import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {WaypointPageState} from "../../data/VolatileMemory";
-import {Scanlist} from "../../data/navdata/Scanlist";
+import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {AirportNearestList} from "../../data/navdata/NearestList";
 
 

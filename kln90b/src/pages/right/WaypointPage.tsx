@@ -2,7 +2,7 @@ import {Facility, FacilityClient, ICAO, IcaoValue} from "@microsoft/msfs-sdk";
 import {PageProps} from "../Page";
 import {SixLineHalfPage} from "../FiveSegmentPage";
 import {WaypointPageState} from "../../data/VolatileMemory";
-import {MAX_SCROLL_SPEED, Scanlist} from "../../data/navdata/Scanlist";
+import {MAX_SCROLL_SPEED, Scanlist} from "@klncore/data/navdata/Scanlist";
 import {AirportNearestList, isNearestWpt, NdbNearestList, NearestWpt, unpackFacility, VorNearestList} from "../../data/navdata/NearestList";
 export {isNearestWpt, unpackFacility} from "../../data/navdata/NearestList";
 import {NearestSelector} from "../../controls/selects/NearestSelector";

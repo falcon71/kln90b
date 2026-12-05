@@ -6,7 +6,7 @@ import {VolatileMemory} from "../data/VolatileMemory";
 import {NearestUtils} from "../data/navdata/NearestUtils";
 import {RemarksManager} from "../settings/RemarksManager";
 import {Nearestlists} from "../data/navdata/NearestList";
-import {Scanlists} from "../data/navdata/Scanlist";
+import {Scanlists} from "@klncore/data/navdata/Scanlist";
 import {MessageHandler} from "../data/MessageHandler";
 import {KLN90BUserSettings} from "../settings/KLN90BUserSettings";
 import {Hardware} from "../Hardware";

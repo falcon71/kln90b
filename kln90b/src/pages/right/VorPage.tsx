@@ -8,7 +8,7 @@ import {VorFreqEditor} from "../../controls/editors/VorFreqEditor";
 import {MagvarEditor} from "../../controls/editors/MagvarEditor";
 import {WaypointPageState} from '../../data/VolatileMemory';
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
-import {Scanlist} from "../../data/navdata/Scanlist";
+import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {NearestWpt, VorNearestList} from "../../data/navdata/NearestList";
 import {NearestSelector} from "../../controls/selects/NearestSelector";
 import {CoordOrNearestView} from "../../controls/CoordOrNearestView";

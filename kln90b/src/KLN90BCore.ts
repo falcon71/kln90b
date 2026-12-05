@@ -61,7 +61,7 @@ import {NearestAirportFinder} from "./data/navdata/NearestAirportFinder";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
 import {isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
 import {UserWaypointPersistor} from "./settings/UserWaypointPersistor";
-import {Scanlists} from "./data/navdata/Scanlist";
+import {Scanlists} from "@klncore/data/navdata/Scanlist";
 import {
     EVT_CLR,
     EVT_ENT,

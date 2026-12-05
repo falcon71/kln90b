@@ -16,7 +16,7 @@ import {
     UserFacility,
     VorFacility,
 } from "@microsoft/msfs-sdk";
-import {Scanlist, Scanlists} from "./navdata/Scanlist";
+import {Scanlist, Scanlists} from "@klncore/data/navdata/Scanlist";
 import {NearestWpt, unpackFacility} from "./navdata/NearestList";
 import {SavedWaypoint} from "./SavedWaypoint";
 import {KLN90BUserSettings} from "../settings/KLN90BUserSettings";

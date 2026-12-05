@@ -11,7 +11,7 @@ import {CreateWaypointMessage} from "../../controls/selects/CreateWaypointMessag
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
 import {Apt1Page} from "./Apt1Page";
 import {ElevationEditor} from "../../controls/editors/ElevationEditor";
-import {Scanlist} from "../../data/navdata/Scanlist";
+import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {NearestSelector} from "../../controls/selects/NearestSelector";
 import {AirportNearestList, NearestWpt} from "../../data/navdata/NearestList";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";

@@ -1,8 +1,8 @@
 import {EventBus, FacilityClient, FacilitySearchType, ICAO, IcaoValue} from "@microsoft/msfs-sdk";
-import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
-import {filterInDatabase, firstInDatabase, lastInDatabase} from "@klncore/data/navdata/DatabaseVor";
-import type {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
-import {isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
+import {KLNFacilityRepository} from "./KLNFacilityRepository";
+import {filterInDatabase, firstInDatabase, lastInDatabase} from "./DatabaseVor";
+import type {KLNFacilityLoader} from "./KLNFacilityLoader";
+import {isCodedTerminalIntersection} from "./IcaoBuilder";
 
 const TARGET_CACHE_SIZE = 1000;
 const MAXIMUM_CACHE_SIZE = TARGET_CACHE_SIZE * 1.5;
@@ -75,7 +75,7 @@ export interface Scanlist {
 }
 
 /**
- * 3-21
+ * KLN 90B 3-21
  * THE KLN can select a waypoint by scanning. Normalliy, this would be simple, since you could just keep an array of
  * ICAOs and an Index
  *
@@ -459,7 +459,7 @@ export class FacilityLoaderScanlist implements Scanlist {
     /**
      * Happens, when the user has selected an ident, that does not exist. Returns the position in the cache from which a
      * step in the given direction reaches the next closest entry: clockwise the first entry after the ident,
-     * counterclockwise the last one before it (3-21, #202)
+     * counterclockwise the last one before it (KLN 90B 3-21, #202)
      * @param icao
      * @param direction
      * @private
@@ -723,7 +723,7 @@ export class FacilityLoaderScanlist implements Scanlist {
 
     /**
      * #542: the waypoints the list shows, in their order. The KLN 89 trainer shows no coded terminal intersection on the
-     * INT page (checks of 2026-11-26 and 2026-11-28); 3-50 has the INT pages hold the named intersections
+     * INT page (checks of 2026-11-26 and 2026-11-28); KLN 90B 3-50 has the INT pages hold the named intersections
      */
     private shown(icaos: readonly IcaoValue[]): IcaoValue[] {
         return icaos.filter(icao => !isCodedTerminalIntersection(icao));
