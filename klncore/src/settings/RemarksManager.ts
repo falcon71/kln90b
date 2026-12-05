@@ -33,7 +33,7 @@ export interface RemarksOptions {
 }
 
 /**
- * This class holds the remarks entered for airports on the apt 5 page (KLN 90B 3-47; KLN 89 3-50, 3-51: three lines of 14 characters).
+ * This class holds the remarks entered for airports on the remark page (KLN 90B APT 5, 3-47: three lines of 11 characters; KLN 89 APT 6, 3-50, 3-51: the guide says 14 characters, the unit passes 16 from its trainer, 2026-12-05).
  * A remark is keyed by the waypoint's ICAO (#562): a user airport and a database airport may share an ident.
  * The slots of earlier versions hold the ident; they are read by the constructor and keyed by migrate.
  */

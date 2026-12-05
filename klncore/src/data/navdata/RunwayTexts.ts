@@ -1,5 +1,6 @@
 import {AirportRunway, RunwayLightingType, RunwaySurfaceType} from "@microsoft/msfs-sdk";
 
+/** The runway surface as the unit prints it (KLN 90B 3-44: the runway codes of APT 3; KLN 89 3-48, 3-49: the surface on APT 4) */
 export function getKLNSurfaceString(runway: AirportRunway): string {
     switch (runway.surface) {
         case RunwaySurfaceType.Concrete:
@@ -34,6 +35,7 @@ export function getKLNSurfaceString(runway: AirportRunway): string {
     }
 }
 
+/** The runway lighting as the unit prints it (KLN 90B 3-44: the runway codes of APT 3; KLN 89 3-48, 3-49: the lighting on APT 4) */
 export function getKLNLightingString(runway: AirportRunway): string {
     switch (runway.lighting) {
         case RunwayLightingType.FullTime:

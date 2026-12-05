@@ -10,7 +10,7 @@ import {airport} from '../../../testing/navdata/builders';
 // Persisted user data, docs/architecture.md Core 7: an airport's remarks are stored in the slots rmk0 to rmk99. The
 // setting remarkFormat names the slots' format (#562): 0, the versions before, is the ident (padded to 4 characters)
 // followed by three lines of 11 characters; 2 is the waypoint's ICAO as a V2 string (19 characters) followed by the
-// three lines. The page behavior (three lines of 11, at most 100 airports) is KLN 90B 3-47 (KLN 89 3-50, 3-51: lines of 14 characters, up to 100 waypoints). Users keep their remarks across
+// three lines. The page behavior (three lines of 11, at most 100 airports) is KLN 90B 3-47 (KLN 89 APT 6, 3-50, 3-51: up to 100 waypoints; the guide says lines of 14 characters, the unit passes 16 from its trainer, 2026-12-05). Users keep their remarks across
 // versions, so the format is a contract (CLAUDE.md "Public contract with aircraft", persisted user data).
 const bus = new EventBus();
 const NUM_REMARKS = 100;
