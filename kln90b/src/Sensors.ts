@@ -16,6 +16,7 @@ import {Degrees, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
 import {PowerEvent, PowerEventData} from "@klncore/PowerEvent";
 import {KLN90BUserSettings, KLN90BUserSettingsTypes} from "./settings/KLN90BUserSettings";
 import {Airdata} from "./Airdata";
+import {IndicatorInputs} from "./IndicatorInputs";
 import {CalcTickable} from "@klncore/TickController";
 import {AudioGenerator} from "./services/AudioGenerator";
 import {MessageHandler} from "./data/MessageHandler";
@@ -308,13 +309,10 @@ export class FuelComputer implements CalcTickable {
 
 export class SensorsIn implements CalcTickable {
 
-    public obsMag: number | null = null;
     public readonly gps: GPS;
-    private headingAvailable: boolean;
-    public headingGyro: Degrees | null = null; //Depends on how the user sets the gyro, but likely magnetic
-    public gpsIsNavSource: boolean = false;
     public fuelComputer: FuelComputer;
     public airdata: Airdata;
+    private readonly indicator: IndicatorInputs;
 
 
     constructor(bus: EventBus, userSettings: KLN90BUserSettings, private readonly options: KLN90PlaneSettings, private readonly interconnect: Interconnect,
@@ -327,71 +325,36 @@ export class SensorsIn implements CalcTickable {
         this.gps = new GPS(bus, userSettings, options, messageHandler, () => this.airdata.getIndicatedAlt(), gpsMeasurement, antenna, signalRandom, failures);
         this.fuelComputer = new FuelComputer(options, interconnect, userSettings);
         //Pages and selectors built before the first tick (a force-ready start) see the heading input already (#458)
-        this.headingAvailable = this.readHeading();
+        this.indicator = new IndicatorInputs(options, interconnect);
     }
 
     tick() {
-        //Real unit: P901 pin 1 GPS DISPLAYED. Open = an indicator's resolver is connected to the KLN, grounded = not
-        //displayed. The NAV/GPS relay grounds it in the NAV position (Installation manual 1-6, 2-4, figure 2-17 sheets 4
-        //to 6 on 2-49 to 2-53)
-        this.gpsIsNavSource = this.interconnect.gpsDisplayed.read('GPS DRIVES NAV1', SimVarValueType.Bool);
-
-        //Real unit: the selected course, either
-        //- the OBS resolver of the CDI/HSI: P901 pin 26 sine in and pin 37 cosine in, excited by the 450 Hz of pin 31 OBS
-        //  RESOLVER OUT (Installation manual 1-6, 1-7, 2-6)
-        //- ARINC 429 EFIS receiver, label 100 selected course, from an EFIS or a KA 90 (Installation manual 1-2): BNR,
-        //  bits 17-28 with a 180/4096 deg LSB, bit 29 = 1 for 180-360 deg (GAMA 11 page 10)
-        //A failed resolver leaves the course missing: it is set on the unit, as with ObsSource 0 (#458)
-        if (this.gpsIsNavSource) {
-            const obsReceiving = this.interconnect.obs.isReceiving;
-            switch (this.options.input.obsSource) {
-                case 1:
-                    this.obsMag = obsReceiving ? this.interconnect.obs.read('Nav OBS:1', SimVarValueType.Degree) : null;
-                    break;
-                case 2:
-                    this.obsMag = obsReceiving ? this.interconnect.obs.read('Nav OBS:2', SimVarValueType.Degree) : null;
-                    break;
-                default: //0 ignores the external course, also after L:KLN90B_ObsSource switched to it at runtime
-                    this.obsMag = null;
-                    break;
-            }
-        } else {
-            //The manual implies, that this can only be read, when the GPS is the nav source
-            this.obsMag = null;
-        }
-
-        //Real unit: the heading (Installation manual 2-69), either
-        //- ARINC 429 EFIS receiver, label 320 magnetic heading or label 314 true heading (Installation manual 1-2), from
-        //  an EFIS 40/50 or a KA 90: BNR, bits 14-28 with a 180/32768 deg LSB, bit 29 = 1 for 180-360 deg (GAMA 11 pages 23,
-        //  24)
-        //- RS-232 IN, format C or D, bytes 100-102 magnetic heading (Installation manual A-13)
-        //A failed RS-232 input leaves the heading missing, as without a heading input (#458)
-        this.headingAvailable = this.readHeading();
+        //Order of the reads: the indicator, the heading, the receiver, the fuel computer, the air data
+        this.indicator.readIndicator();
+        this.indicator.readHeading();
 
         this.gps.tick();
         this.fuelComputer.tick();
         this.airdata.tick();
     }
 
-    /**
-     * Reads the heading into headingGyro, null without one, and returns whether one arrives
-     */
-    private readHeading(): boolean {
-        if (this.options.input.headingInput && this.interconnect.heading.isReceiving) {
-            this.headingGyro = this.interconnect.heading.read(this.options.input.headingSimVar, SimVarValueType.Degree); //PLANE HEADING DEGREES GYRO unless the aircraft names its own (#405)
-            return true;
-        }
-        this.headingGyro = null; //The input can be switched off at runtime (#368)
-        return false;
+    public get obsMag(): number | null {
+        return this.indicator.obsMag;
+    }
+
+    public get headingGyro(): Degrees | null {
+        return this.indicator.headingGyro;
+    }
+
+    public get gpsIsNavSource(): boolean {
+        return this.indicator.gpsIsNavSource;
     }
 
     /**
-     * Whether a heading arrives: the input is installed and its port receives, as of the last tick (or of the construction
-     * before the first one). A failed RS-232 heading (#458) behaves as without a heading input (docs/failures.md, "RS-232
-     * input"), so every consumer that keys on the presence of the heading asks this, not Input.HeadingInput
+     * Whether a heading arrives, as of the last tick (or of the construction before the first one), see IndicatorInputs
      */
     public isHeadingAvailable(): boolean {
-        return this.headingAvailable;
+        return this.indicator.isHeadingAvailable();
     }
 
     public reset(evt: PowerEventData) {
