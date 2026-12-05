@@ -2,7 +2,7 @@ import {Editor, Rawvalue} from "./Editor";
 import {EventBus, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {EastWestEditorField, NumberEditorField} from "./EditorField";
 import {Longitude} from "@klncore/data/Units";
-import {padFixed, padInt} from "../../data/NumberFormat";
+import {padFixed, padInt} from "@klncore/data/NumberFormat";
 import {splitDegreesMinutes} from "../../data/Coordinates";
 import {TickController} from "@klncore/TickController";
 

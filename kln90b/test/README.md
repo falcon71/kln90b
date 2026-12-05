@@ -220,7 +220,7 @@ heading of that end as its `direction`, so `runwayHeading: 270` gives the design
 and `runwayFix(apt, '27')` and `runwayFix(apt, '09')` both resolve, 27 with a course of 270.
 
 **Airspaces.** `airspace()`, `circularAirspace()`, `arcSectorAirspace()` and `multiShapeAirspace()`
-(`navdata/airspaces.ts`) build `BoundaryFacility` objects. Pass
+(the core's `klncore/testing/navdata/airspaces.ts`, with the copies of real areas in `airspaceCopies.ts` beside it) build `BoundaryFacility` objects. Pass
 them as `BootOptions.airspaces`, add them to a flight with `World.addAirspace()`, or call
 `MemoryFacilityClient.addAirspace()`; `removeAirspace(id)` takes one out again, and the next search reports it as
 removed. The boundary session filters by the type mask (`1 << BoundaryType`), selects the
@@ -598,7 +598,7 @@ expect(screen.half('L').split('\n')).toEqual([ 'PRESENT POS', /* ... */ ]);
   `console.error` with a silent spy and restores it with an `onTestFinished` registered before the boot, which runs
   after the teardown. Two things log with `console.error` that a test may provoke: the error page, which logs every
   error it shows, and the SDK, which logs its own errors (a failed facility search) the same way.
-- **`answerTimezone(standardHours, dstMonths)`** (`timezone.ts`) answers the sim's time zone call for APT 2: a zone
+- **`answerTimezone(standardHours, dstMonths)`** (the core's `klncore/testing/sim/timezone.ts`) answers the sim's time zone call for APT 2: a zone
   of `standardHours` from UTC that observes one hour of daylight saving time in the 0-based UTC months `dstMonths`, or
   none. Without it the call never resolves, like a sim with nothing attached, and APT 2 shows no time zone row. The
   answer arrives asynchronously, so advance the clock by a display tick after selecting the page.
@@ -922,7 +922,7 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
   internals, and after an upgrade a change in one of them shows up as a confusing harness error, not as a named check:
     - the boundary search: `NearestLodBoundarySearchSession` builds its `LodBoundary` objects in a throttled queue on
       `requestAnimationFrame` (the airspace tests advance the fake clock for it), and a facility with `lods: []` makes
-      LOD 0 the exact ring (`navdata/airspaces.ts`);
+      LOD 0 the exact ring (`klncore/testing/navdata/airspaces.ts`);
     - the SDK singletons `resetSingletons` (`singletons.ts`) clears by name through `clearStaticCaches` of
       `klncore/testing/sim/staticCaches.ts`: `DefaultLodBoundaryCache.INSTANCE`, the cycle cache of `FacilityLoader`
       and the private `FlightPlanner.instances` map, which it checks is a `Map`;

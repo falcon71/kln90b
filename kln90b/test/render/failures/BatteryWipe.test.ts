@@ -17,7 +17,7 @@ const usrb = intersection('USRB', 47.3, 8.3, {region: 'XX'});
 /** An airport that is not in the navdata: a restore of a plan that holds it posts WAYPOINT KZZZ DELETED (B-4, #421) */
 const KZZZ = airport('KZZZ', 47.6, 8.0);
 const WELCOME1 = 'BATTERY TEST UNIT      ';
-const RMK0 = 'KAAALINE ONE   LINE TWO   LINE THREE ';
+const RMK0 = 'A          KAAA    LINE ONE   LINE TWO   LINE THREE '; // #562: the V2 ICAO of KAAA, then the three lines
 const EEPROM = {eepromCrtCenterX: 2, eepromCrtCenterY: -1, eepromDbarCalPlus: 301.5, eepromDbarCalMinus: -298.5};
 
 /** The user memory of an earlier session, with the EEPROM calibration that no wipe reaches */
@@ -26,6 +26,7 @@ const STORED: Record<string, unknown> = {
     ...savedUserWaypoints([{kind: 'int', ident: 'USRA', lat: 47.2, lon: 8.2}, {kind: 'apt', ident: 'UAPT', lat: 47.25, lon: 8.25}]),
     ...savedFlightplan(1, [kaaa, kbbb]),
     rmk0: RMK0,
+    remarkFormat: 2, // #562: the slots of a store written since
     welcome1: WELCOME1,
     powercycles: 41,
     totalTime: 7200,
@@ -43,7 +44,7 @@ const emptySlot = (value: unknown) => value === '' || value === undefined;
 function expectDataInMemory(unit: HeadlessUnit): void {
     expect(userIdents(unit)).toEqual(['UAPT', 'USRA']);
     expect(fplIdents(unit, 1)).toEqual(['KAAA', 'KBBB']);
-    expect(unit.props.remarksManager.getAirportsWithRemarks()).toEqual(['KAAA']);
+    expect(unit.props.remarksManager.getWaypointsWithRemarks().map(icao => icao.ident)).toEqual(['KAAA']);
     expect(unit.props.userSettings.getSetting('welcome1').get()).toBe(WELCOME1);
 }
 
@@ -57,7 +58,7 @@ function expectDataStored(unit: HeadlessUnit): void {
 function expectDataGone(unit: HeadlessUnit): void {
     expect(userIdents(unit)).toEqual([]);
     expect(fplIdents(unit, 1)).toEqual([]);
-    expect(unit.props.remarksManager.getAirportsWithRemarks()).toEqual([]);
+    expect(unit.props.remarksManager.getWaypointsWithRemarks().map(icao => icao.ident)).toEqual([]);
     expect(unit.props.userSettings.getSetting('welcome1').get()).toBe(' '.repeat(23));
 }
 

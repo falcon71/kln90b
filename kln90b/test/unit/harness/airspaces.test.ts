@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {BitFlags, BoundaryFacility, BoundaryType, DefaultLodBoundaryCache, FacilitySearchType, LodBoundary, UnitType} from '@microsoft/msfs-sdk';
-import {airspace, arcSectorAirspace, circularAirspace, distanceToBoxNm, multiShapeAirspace} from '../../harness/navdata/airspaces';
+import {airspace, arcSectorAirspace, circularAirspace, distanceToBoxNm, multiShapeAirspace} from '@klncore/testing/navdata/airspaces';
 import {distanceNm} from '../../harness/flight/geo';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {BoundaryUtils} from '../../../src/data/navdata/BoundaryUtils';
+import {BoundaryUtils} from '@klncore/data/navdata/BoundaryUtils';
 import {resetSingletons} from '../../harness/singletons';
 
 const nm = (n: number) => UnitType.NMILE.convertTo(n, UnitType.METER);

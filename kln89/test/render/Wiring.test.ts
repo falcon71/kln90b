@@ -49,11 +49,11 @@ describe('the nearest VOR of the KLN 89B', () => {
         const start = vi.spyOn(client, 'startNearestSearchSessionWithIcaoStructs');
         const {props} = await poweredUnit({facilityClient: client as unknown as ActualFacilityClient});
         const vorSessions = () => start.mock.calls.filter(([type]) => type === FacilitySearchType.Vor).length;
-        expect(vorSessions()).toBe(0);
+        const atTheBoot = vorSessions(); //The boot's NearestUtils opens its own, for the airport pages' search
 
         expect((await props.nearestVor.find(HOME.lat, HOME.lon))?.icaoStruct.ident).toBe('KLO');
         expect((await props.nearestVor.find(47.72, 8.40))?.icaoStruct.ident).toBe('TRA');
-        expect(vorSessions()).toBe(1);
+        expect(vorSessions()).toBe(atTheBoot + 1);
     });
 });
 
@@ -84,14 +84,14 @@ describe('the magnetic model of the KLN 89B', () => {
 });
 
 describe('the scan lists of the KLN 89B', () => {
-    it('builds the VOR, NDB and INT lists at the power-on, and no airport list', async () => {
+    it('builds the airport, VOR, NDB and INT lists at the power-on, and no user list', async () => {
         const {unit, props} = await poweredUnit({facilities: testDatabase()});
         await unit.ticks(4);
 
         expect(props.scanlists.vorScanlist.start()?.ident).toBe('BAE');
         expect(props.scanlists.ndbScanlist.start()?.ident).toBe('9A');
         expect(props.scanlists.intScanlist.start()?.ident).toBe('02OBK');
-        expect(props.scanlists.aptScanlist.isEmpty()).toBe(true);
+        expect(props.scanlists.aptScanlist.start()?.ident).toBe('KAIG');
         expect(props.scanlists.supScanlist.isEmpty()).toBe(true);
     });
 
@@ -103,7 +103,6 @@ describe('the scan lists of the KLN 89B', () => {
         const ndbSearches = () => search.mock.calls.filter(([type]) => type === FacilitySearchType.Ndb).length;
         const first = ndbSearches();
         expect(first).toBeGreaterThan(0);
-        expect(search.mock.calls.some(([type]) => type === FacilitySearchType.Airport)).toBe(false);
 
         await powerCycleToFrame(unit);
         expect(ndbSearches()).toBeGreaterThan(first);
@@ -161,9 +160,11 @@ describe('the memory of the waypoint pages', () => {
         memory.vorPage.lastMatch = klo.icaoStruct;
         memory.ndbPage.ident = 'AIG';
         memory.intPage.ident = 'BADAN';
+        memory.aptPage.ident = 'KAIG';
         memory.bearingTo.vor = false;
         memory.bearingTo.ndb = false;
         memory.bearingTo.int = false;
+        memory.bearingTo.apt = false;
 
         await powerCycleToFrame(unit);
 
@@ -171,14 +172,15 @@ describe('the memory of the waypoint pages', () => {
         expect(memory.vorPage).toEqual({facility: null, ident: '', lastMatch: null});
         expect(memory.ndbPage).toEqual({facility: null, ident: '', lastMatch: null});
         expect(memory.intPage).toEqual({facility: null, ident: '', lastMatch: null});
-        expect(memory.bearingTo).toEqual({vor: true, ndb: true, int: true});
+        expect(memory.aptPage).toEqual({facility: null, ident: '', lastMatch: null});
+        expect(memory.bearingTo).toEqual({vor: true, ndb: true, int: true, apt: true});
     });
 
     it('starts with fresh pages and the bearing To', async () => {
         const {props} = await poweredUnit();
 
         expect(props.memory.vorPage).toEqual({facility: null, ident: '', lastMatch: null});
-        expect(props.memory.bearingTo).toEqual({vor: true, ndb: true, int: true});
+        expect(props.memory.bearingTo).toEqual({vor: true, ndb: true, int: true, apt: true});
     });
 });
 

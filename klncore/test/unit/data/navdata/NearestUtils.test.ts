@@ -1,12 +1,14 @@
-import {beforeEach, describe, expect, it} from 'vitest';
-import {EventBus, FacilityType, VorClass, VorType} from '@microsoft/msfs-sdk';
-import {ActualFacilityClient, KLNFacilityLoader} from '@klncore/data/navdata/KLNFacilityLoader';
-import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {BitFlags, BoundaryType, EventBus, FacilityType, VorClass, VorType} from '@microsoft/msfs-sdk';
+import {ActualFacilityClient, KLNFacilityLoader} from '../../../../src/data/navdata/KLNFacilityLoader';
+import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
 import {NearestUtils} from '../../../../src/data/navdata/NearestUtils';
-import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {vor} from '@klncore/testing/navdata/builders';
-import {clearStatic} from '../../../harness/singletons';
-import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
+import {MemoryFacilityClient} from '../../../../testing/navdata/MemoryFacilityClient';
+import {vor} from '../../../../testing/navdata/builders';
+import {airspace, circularAirspace} from '../../../../testing/navdata/airspaces';
+import {startFakeClock} from '../../../../testing/sim/clock';
+import {clearStatic} from '../../../../testing/sim/staticCaches';
+const MAX_USER_WAYPOINTS = 250;
 
 beforeEach(() => clearStatic(KLNFacilityRepository, 'INSTANCE', false));
 
@@ -15,7 +17,7 @@ async function flush(): Promise<void> {
     for (let i = 0; i < 50; i++) await Promise.resolve();
 }
 
-// 3-8, 3-32: NAV 2 shows the nearest low or high altitude VOR. The session merges the nearest database VOR with the
+// KLN 90B 3-8, 3-32: NAV 2 shows the nearest low or high altitude VOR. The session merges the nearest database VOR with the
 // nearest repository VOR that its masks take (#128). That is a VOR of low altitude class and VOR type in region XX here;
 // no loader creates one, because a real user VOR has the class Unknown and never reaches NAV 2. The answer is the nearer
 // of the two, not the one the session reported last (code contract, characterization, #204)
@@ -115,5 +117,41 @@ describe('NearestUtils.getNearestVor with concurrent calls (characterization, #2
 
         await expect(utils.getNearestVor(47.0, 8.0)).rejects.toThrow('nearest search failed');
         expect((await utils.getNearestVor(47.0, 8.0))?.icaoStruct.ident).toBe('DBV');
+    });
+});
+
+// The search returns every airspace whose bounding box meets the point, and getAirspacesAt keeps those whose shape holds it
+describe('NearestUtils.getAirspacesAt tests the shape, not the bounding box', () => {
+    // An L: the box is 46 to 48 N, 7 to 9 E, the upper right quarter is not part of it
+    const L_SHAPE: [number, number][] = [[46, 7], [48, 7], [48, 8], [47, 8], [47, 9], [46, 9]];
+    const FLAGS = BitFlags.union(BitFlags.createFlag(BoundaryType.ClassB), BitFlags.createFlag(BoundaryType.Center));
+
+    async function search(lat: number, lon: number): Promise<string[]> {
+        startFakeClock(); //The boundaries are built in a queue on requestAnimationFrame
+        const repo = KLNFacilityRepository.getRepository(new EventBus(), MAX_USER_WAYPOINTS);
+        const client = new MemoryFacilityClient([], [
+            airspace('L', BoundaryType.ClassB, L_SHAPE),
+            circularAirspace('ROUND', BoundaryType.Center, [47, 8], 20),
+        ]);
+        const utils = new NearestUtils(new KLNFacilityLoader(client as unknown as ActualFacilityClient, repo));
+        await utils.init();
+        const found = utils.getAirspacesAt(lat, lon, 10, FLAGS);
+        await vi.advanceTimersByTimeAsync(2000);
+        return (await found).map(a => a.facility.name).sort();
+    }
+
+    it('returns the airspaces that hold the point', async () => {
+        expect(await search(46.5, 8.5)).toEqual(['L']); // in the lower arm of the L, 30 NM from the circle's center
+        expect(await search(47.0, 8.0)).toEqual(['L', 'ROUND']); // inside both
+    });
+
+    it('leaves out an L-shaped airspace whose box holds the point but whose shape does not', async () => {
+        expect(await search(47.5, 8.5)).toEqual([]); // in the box of the L, in the notch, and 36 NM from the circle's center
+    });
+
+    it('leaves out a circular airspace whose box holds the point but whose circle does not', async () => {
+        // The circle of 20 NM around 47 N 8 E has the box 46.67 to 47.33 N, 7.51 to 8.49 E. The point is in the corner of
+        // that box, 25 NM from the center, and in the arm of the L
+        expect(await search(46.7, 8.45)).toEqual(['L']);
     });
 });

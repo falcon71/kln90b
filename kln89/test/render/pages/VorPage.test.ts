@@ -344,6 +344,29 @@ describe('the scan after a change of the waypoint from elsewhere', () => {
     });
 });
 
+describe('leaving on an ident without a match after a page turn', () => {
+    it('brings back the VOR the page showed, though the page was built while the other page showed no match', async () => {
+        const unit = await vorUnit('BAE', 1);
+        unit.panel.crsr();
+        unit.panel.inner(1); //B to C: no VOR
+        await unit.ticks();
+        expect(ident(unit)).toBe('C  ');
+        unit.panel.crsr();
+        unit.panel.inner(1); //VOR 2, built before VOR 1 gives BAE back
+        await unit.ticks();
+        expect([pageId(unit), ident(unit)]).toEqual(['VOR 2 ', 'BAE']);
+        unit.panel.crsr();
+        unit.panel.inner(1); //B to C: no VOR
+        await unit.ticks();
+        unit.panel.crsr();
+        unit.panel.inner(-1); //back to VOR 1: VOR 2 gives back the VOR it showed
+        await unit.ticks();
+        expect([pageId(unit), ident(unit)]).toEqual(['VOR 1 ', 'BAE']);
+        expect(pageRows(unit)[1]).toBe('BADGER          ');
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 describe('a click on a later cell of an empty ident', () => {
     it('steps that cell from its blank, shows it with the dashes and searches nothing', async () => {
         const {unit, props} = await poweredUnit({facilities: testDatabase().filter(f => f.icaoStruct.type !== 'V')});

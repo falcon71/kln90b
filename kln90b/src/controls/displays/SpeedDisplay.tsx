@@ -2,7 +2,7 @@ import {FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {NO_CHILDREN, UiElement} from "../../pages/Page";
 import {TickController} from "@klncore/TickController";
 import {Knots} from "@klncore/data/Units";
-import {padFixed} from "../../data/NumberFormat";
+import {padFixed} from "@klncore/data/NumberFormat";
 
 /**
  * Displays a formatted speed

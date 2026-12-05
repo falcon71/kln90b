@@ -1,7 +1,7 @@
 import {Editor, Rawvalue} from "./Editor";
 import {EventBus, FSComponent, VNode} from "@microsoft/msfs-sdk";
 import {NumberEditorField} from "./EditorField";
-import {padInt} from "../../data/NumberFormat";
+import {padInt} from "@klncore/data/NumberFormat";
 
 /**
  * The mean time between failures in hours, 0 to 999 (#458). Fictional, the real unit has no such field. Closed it shows

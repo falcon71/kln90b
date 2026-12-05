@@ -1,7 +1,7 @@
 import {FSComponent, NavMath, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {NO_CHILDREN} from "../../pages/Page";
 import {EnterResult, Field} from "../../pages/CursorController";
-import {padInt} from "../../data/NumberFormat";
+import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "../../data/Coordinates";
 import {TickController} from "@klncore/TickController";
 import {KLN90PlaneSettings} from "../../settings/KLN90BPlaneSettings";

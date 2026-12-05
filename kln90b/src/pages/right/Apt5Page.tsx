@@ -48,7 +48,7 @@ export class Apt5Page extends WaypointPage<AirportFacility> {
             props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "NO APT WPTS");
         }
 
-        this.remarks = this.props.remarksManager.getRemarks(this.ident);
+        this.remarks = this.getRemarks(facility);
 
         this.children = new UIElementChildren<Apt5PageTypes>({
             activeArrow: new ActiveArrow(facility?.icaoStruct ?? null, this.props.memory.navPage, this.getActiveArrowFplIdx()),
@@ -101,7 +101,7 @@ export class Apt5Page extends WaypointPage<AirportFacility> {
         } else {
             this.mainRef.instance.classList.remove("d-none");
             this.children.get("createWpt").setVisible(false);
-            this.remarks = this.props.remarksManager.getRemarks(facility.icaoStruct.ident);
+            this.remarks = this.getRemarks(facility);
             this.children.get("rmk0").setValue(this.remarks[0]);
             this.children.get("rmk1").setValue(this.remarks[1]);
             this.children.get("rmk2").setValue(this.remarks[2]);
@@ -127,10 +127,19 @@ export class Apt5Page extends WaypointPage<AirportFacility> {
         return this.props.nearestLists.aptNearestList;
     }
 
+    /** The airport's remarks (#562: by its ICAO), three blank lines without an airport */
+    private getRemarks(facility: AirportFacility | null): [string, string, string] {
+        return facility === null ? ["           ", "           ", "           "] : this.props.remarksManager.getRemarks(facility.icaoStruct);
+    }
+
     private saveRmk(rmk: string, idx: number): void {
         this.remarks[idx] = rmk;
+        const facility = unpackFacility(this.facility);
+        if (facility === null) {
+            return; //The lines are read only without an airport
+        }
         try {
-            this.props.remarksManager.saveRemarks(this.ident, this.remarks);
+            this.props.remarksManager.saveRemarks(facility.icaoStruct, this.remarks); //#562: by the ICAO
         } catch (e) {
             this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "RMKS FULL");
         }

@@ -2,7 +2,7 @@ import {AirportFacility, FacilityFrequency, FacilityFrequencyType, FSComponent, 
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
-import {formatFrequency, isAfis} from "../../data/navdata/Frequencies";
+import {formatFrequency, isAfis} from "@klncore/data/navdata/Frequencies";
 import {AirportSelector} from "../../controls/selects/AirportSelector";
 import {unpackFacility, WaypointPage} from "./WaypointPage";
 import {WaypointPageState} from "../../data/VolatileMemory";

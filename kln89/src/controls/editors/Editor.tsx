@@ -19,6 +19,12 @@ export interface EditorPart {
      * gives the lowest value clockwise and the highest counterclockwise.
      */
     readonly openingValue?: number;
+    /**
+     * The value of a part the entry has not reached, in place of the underscores: shown, stepped from by the inner knob
+     * and taken by ENT. The remark line's blank: its first click steps from the blank, to `A` clockwise and to `-`
+     * counter-clockwise (the KLN 89 trainer, 2026-12-05). Without it a part not reached shows underscores.
+     */
+    readonly restValue?: number;
 }
 
 /** The cells of an editor, in order: its parts and the fixed texts between them (a blank, `\u00B0`, `.`, `:`) */
@@ -66,8 +72,8 @@ export function digits(to: number): string[] {
  * - Open: the active part in reverse video, every other cell underlined. On the dark tick the reverse cells go
  *   completely dark and the other cells' characters go dark with their underline lit.
  * - Open, the outer knob moves between the parts and stops at both ends: it cannot leave the field (also 2026-10-08, T1).
- * - ENT accepts, a part never touched taking its lowest value (also 2026-10-08, T5), and the cursor moves on. CLR
- *   closes with the old value and the cursor stays (also 2026-10-08, T2). Closed, the editor takes neither.
+ * - ENT accepts, a part never touched taking its lowest value, or its rest value (also 2026-10-08, T5), and the cursor
+ *   moves on. CLR closes with the old value and the cursor stays (also 2026-10-08, T2). Closed, the editor takes neither.
  * - CRSR during an entry turns the cursor off with the old value back (2026-10-08, T3).
  */
 export abstract class Editor<T> implements Field {
@@ -92,9 +98,10 @@ export abstract class Editor<T> implements Field {
 
     /**
      * @param layout the parts and the fixed texts of the field
-     * @param enterCallback called with the entered value when ENT accepts it
+     * @param enterCallback called with the entered value when ENT accepts it. It may refuse the value by returning false:
+     * the field then shows its old value and keeps the cursor
      */
-    protected constructor(private readonly layout: EditorLayout, private readonly enterCallback: (value: T) => void) {
+    protected constructor(private readonly layout: EditorLayout, private readonly enterCallback: (value: T) => boolean | void) {
         this.parts = layout.filter((item): item is EditorPart => typeof item !== 'string');
         for (const part of this.parts) {
             if (part.values.some(value => value.length !== part.values[0].length)) {
@@ -183,18 +190,28 @@ export abstract class Editor<T> implements Field {
         this.typed = '';
     }
 
-    /** The value a part gets from its first inner click */
+    /** The value a part gets from its first inner click: one step from its rest value, else the lowest or the highest */
     private firstValue(partIndex: number, step: number): number {
         const part = this.parts[partIndex];
-        return step > 0 ? 0 : part.values.length - 1;
+        const count = part.values.length;
+        if (part.restValue !== undefined) {
+            return (part.restValue + step + count) % count;
+        }
+        return step > 0 ? 0 : count - 1;
+    }
+
+    /** A new entry: every part at its rest value, or not entered */
+    private startEntry(): void {
+        this.open = true;
+        this.active = 0;
+        this.typed = '';
+        this.parts.forEach((part, i) => this.entry[i] = part.restValue ?? null);
     }
 
     private turn(step: number): boolean {
         this.typed = '';
         if (!this.open) {
-            this.open = true;
-            this.active = 0;
-            this.entry.fill(null);
+            this.startEntry();
             this.entry[0] = this.parts[0].openingValue ?? this.firstValue(0, step);
             return true;
         }
@@ -249,7 +266,9 @@ export abstract class Editor<T> implements Field {
             this.onInvalid?.();
             return Promise.resolve(EnterResult.Handled_Keep_Focus);
         }
-        this.enterCallback(value);
+        if (this.enterCallback(value) === false) {
+            return Promise.resolve(EnterResult.Handled_Keep_Focus);
+        }
         return Promise.resolve(EnterResult.Handled_Move_Focus);
     }
 
@@ -287,10 +306,7 @@ export abstract class Editor<T> implements Field {
             if (first === null) {
                 return false;
             }
-            this.open = true;
-            this.active = 0;
-            this.entry.fill(null);
-            this.typed = '';
+            this.startEntry();
         }
         //The last part keeps the cursor when it is complete: the next key types it again from its first cell
         const typed = this.typed.length === this.parts[this.active].values[0].length ? '' : this.typed;

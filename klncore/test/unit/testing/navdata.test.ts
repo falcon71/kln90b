@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {EventBus, FacilitySearchType, FacilityType, ICAO, RunwayUtils, UnitType} from '@microsoft/msfs-sdk';
+import {AirportPrivateType, ApproachProcedure, EventBus, FacilityFrequency, FacilityFrequencyType, FacilitySearchType, FacilityType, ICAO, RunwayUtils, UnitType} from '@microsoft/msfs-sdk';
 import {airport, intersection, ndb, vor} from '../../../testing/navdata/builders';
 import {MemoryFacilityClient} from '../../../testing/navdata/MemoryFacilityClient';
 import {ActualFacilityClient, KLNFacilityLoader} from '../../../src/data/navdata/KLNFacilityLoader';
@@ -101,6 +101,19 @@ describe('MemoryFacilityClient', () => {
 });
 
 describe('builders', () => {
+    it('give an airport the frequencies, approaches and private type of its options, and none by default', () => {
+        const tower = {name: 'TEST TOWER', icao: '', icaoStruct: ICAO.emptyValue(), freqMHz: 118.3, freqBCD16: 0, type: FacilityFrequencyType.Tower} as FacilityFrequency;
+        const ils = {name: 'ILS 09', approachType: 4} as unknown as ApproachProcedure;
+        const full = airport('KFULL', 47, 8, {frequencies: [tower], approaches: [ils], privateType: AirportPrivateType.Private});
+        expect(full.frequencies).toEqual([tower]);
+        expect(full.approaches).toEqual([ils]);
+        expect(full.airportPrivateType).toBe(AirportPrivateType.Private);
+        const plain = airport('KPLAIN', 47, 8);
+        expect(plain.frequencies).toEqual([]);
+        expect(plain.approaches).toEqual([]);
+        expect(plain.airportPrivateType).toBe(AirportPrivateType.Public);
+    });
+
     it('never use the regions the instrument reserves for user and temporary waypoints', () => {
         for (const fac of [airport('KBBB', 1, 2), vor('BBB', 1, 2), ndb('BBB', 1, 2), intersection('BBBBB', 1, 2)]) {
             expect(['XX', 'XY']).not.toContain(fac.region);

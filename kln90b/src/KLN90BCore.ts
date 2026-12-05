@@ -54,8 +54,9 @@ import {KLN90BFailureSettings} from "./settings/KLN90BFailureSettings";
 import {KLN90BEepromSettings} from "./settings/KLN90BEepromSettings";
 import {EepromCalibration} from "./failures/EepromCalibration";
 import {NavMode, VolatileMemory} from "./data/VolatileMemory";
-import {NearestUtils} from "./data/navdata/NearestUtils";
-import {RemarksManager} from "./settings/RemarksManager";
+import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
+import {RemarksManager} from "@klncore/settings/RemarksManager";
+import {KLN90BUserRemarkSettings, NUM_REMARKS} from "./settings/KLN90BUserRemarkSettings";
 import {Nearestlists} from "./data/navdata/NearestList";
 import {NearestAirportFinder} from "./data/navdata/NearestAirportFinder";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
@@ -109,7 +110,7 @@ import {SidStar} from "./data/navdata/SidStar";
 import {SimVarSync} from "./SimVarSync";
 import {KeyboardEvent, KeyboardEventData} from "./controls/StatusLine";
 import {KeyboardSide} from "./controls/PageContainer";
-import {ErrorEvent} from "@klncore/ErrorEvent";
+import {ErrorEvent, reportErrors} from "@klncore/ErrorEvent";
 import {PanelXmlErrorEvent} from "./controls/PanelXmlErrorPage";
 import {SignalOutputFillterTick} from "./services/SignalOutputFillterTick";
 import {RollSteeringController} from "./services/RollSteeringController";
@@ -437,6 +438,10 @@ export class KLN90BCore {
             userDataFormat.set(2);
         }
 
+        //#562: after the restore of the user waypoints, so that the remarks of earlier versions find the user airports
+        const remarksManager = new RemarksManager(this.bus, KLN90BUserRemarkSettings.getManager(this.bus), {slotCount: NUM_REMARKS, lineLength: 11});
+        reportErrors(remarksManager.migrate(facilityLoader), this.bus);
+
 
         const memory = new VolatileMemory(this.bus, this.userSettings, facilityLoader, sensors, scanlists, flightplans, lastActiveWaypoint, failures);
 
@@ -526,7 +531,7 @@ export class KLN90BCore {
                 facilityRepository: facilityRepository,
                 nearestLists: nearestLists,
                 nearestUtils: nearestUtils,
-                remarksManager: new RemarksManager(this.bus, this.userSettings),
+                remarksManager: remarksManager,
                 scanLists: scanlists,
                 msa: msa,
                 vnav: vnav,

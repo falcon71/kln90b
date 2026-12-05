@@ -3,7 +3,7 @@
 Companion to the KLN 89B's [CLAUDE.md](../CLAUDE.md). It covers the wiring that takes several files to see. All paths
 are relative to the project folder `kln89/`, and the code lives under `src/`. What the unit shares with the KLN 90B is
 in the project `klncore/`, imported as `@klncore/…` (see the root [CLAUDE.md](../../CLAUDE.md) and
-[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 4
+[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 5
 (2026-12-05); check the code when this document and the code disagree, and update this document.
 
 The KLN 89B's code follows the structure of the KLN 90B's
@@ -180,9 +180,15 @@ them yet.
   | `fastGpsAcquisition` (core) | false | The fictitious setting of SET 12: the receiver starts from the true state (Core 12) |
   | `baroUnit`, `altitudeUnit`, `distanceUnit` | `inHg`, `ft`, `nm` | The units of SET 8 (Core 10) |
   | `defaultFirstCharacter` | `A` | The character of SET 5, where an ident entry starts (UI 10) |
-  | `lastVor`, `lastNdb`, `lastInt` | `""` | The last waypoint each waypoint type showed, a V2 ICAO, saved by the core's `SavedWaypoint` (UI 10) |
+  | `lastApt`, `lastVor`, `lastNdb`, `lastInt` | `""` | The last waypoint each waypoint type showed, a V2 ICAO, saved by the core's `SavedWaypoint` (UI 10) |
+- `settings/KLN89BUserRemarkSettings.ts`: the airport remarks, a `DefaultUserSettingManager` of the core's
+  `RemarkSettingsTypes` of their own, which `KLN89BSettingSaveManager` saves with the other settings under the same key.
+  The slots `rmk0` up to `REMARK_SLOT_COUNT` (100, 3-50), each empty or the waypoint's V2 ICAO and three lines of
+  `REMARK_LINE_LENGTH` (16: the trainer, over the guide's 14; the only place that names the number), and
+  `remarkFormat`, 2 from the start: the KLN 89 never had the ident-keyed slots the core's `migrate` converts for the
+  KLN 90B. The core's `RemarksManager` over them is `props.remarks` (Core 11).
 - `settings/KLN89BUserSettingsSaverManager.ts`: `KLN89BSettingSaveManager`, the SDK's `UserSettingSaveManager` over
-  all settings.
+  all settings, the remark slots included.
 - **The save key** is `saveKey(atcModel)`: `KLN89B.<ATC MODEL>.profile_1`, per aircraft model like the KLN 90B's, with
   the prefix that keeps the two units apart. The KLN 90B's keys start with the ATC model itself, so the KLN 89B never
   reads or writes one of them. `test/render/Storage.test.ts` boots the unit over KLN 90B data, powers it on and off,
@@ -348,8 +354,8 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   in NM. It is null without an airport in reach; the radial is null at the airport itself. One search session per
   search, and the repository's user waypoints are skipped.
 - **The scan lists** (`props.scanlists`): the core's `Scanlists`, built by `KLN89BCore` with the types of
-  `SCANLIST_TYPES`, the VOR, NDB and INT lists; the airport and user waypoint lists are the core's empty list, which
-  never searches, until sessions 5 and 6. Each list's `init()` runs at every power-on in the background (Core 1): the
+  `SCANLIST_TYPES`, the APT, VOR, NDB and INT lists; the user waypoint list is the core's empty list, which never
+  searches, until session 6. The airport list has no class filter, so it holds the heliports. Each list's `init()` runs at every power-on in the background (Core 1): the
   KLN 90B holds its Turn-On page until the lists are ready, the KLN 89 has no such gate, so a waypoint page shows a
   blank ident and dashes until its list has answered (UI 10). A rejected `init()` goes to the error page.
   `getNextWithPrefix` of the core steps within the idents of a prefix.
@@ -362,6 +368,14 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   `NearestVorSearch` within 1000 NM over a VOR session that it starts at the first call (the boot does not wait for
   the facility database) and starts again after a failure. Its filter is the KLN 90B's of `NearestUtils`: VOR,
   VOR-DME and VORTAC, so no DME-only station becomes a reference. INT 2 uses it (UI 10).
+- **The airspace search** (`props.nearestUtils`): the core's `NearestUtils`, of which the unit uses only
+  `getAirspacesAt`, for the environment of APT 3 (UI 10). The boot starts its `init()` in the background, which opens
+  its sessions at the facility database; a call before that has answered rejects, and APT 3 asks again later. Its
+  VOR searches open sessions the KLN 89 never uses: it has `NearestVor` (the roadmap, session 7).
+- **The time zone of a position:** the core's `TimezoneService`, the sim's `GET_TIMEZONE_INFO`, for APT 3.
+- **The remarks** (`props.remarks`): the core's `RemarksManager` over the unit's remark slots (Core 4), keyed by the
+  waypoint's ICAO. It refuses a new waypoint's remark when 100 are stored (`RMKS FULL`) and keeps a remark cleared to
+  blank lines, counted, until `deleteRemarks` (OTH 5, session 6).
 - **The types of the waypoints** (`data/navdata/WaypointTypes.ts`): `waypointTypeOfIcao` gives `APT`, `VOR`, `NDB`,
   `INT` or `USR` (a user waypoint by `isUserWaypoint`, whatever its facility type), and null for a facility the unit
   has no page for (a runway, a visual point); `waypointType` throws for those. The untyped ident field and the
@@ -726,12 +740,21 @@ dated checks in the trainer record; the class comment names them.
   the first value that starts with it (`1` on the hours: 10). A part whose cells are all typed passes the cursor to
   the next part; the last part keeps it, and a further key types it again from its first cell. The typed keys are
   forgotten at a turn of the knob, a change of part and the end of the entry. Matching ignores case. The sign of
-  `OffsetEditor` cannot be typed: the keyboard sends no `+` or `-`.
+  `OffsetEditor` is typed with the plus and the minus key.
 - **The editors:** `DateEditor` (`04 DEC 26`: the day 01 to 31 as one value, the month, the two year digits; checked
   only at ENT; a two-digit year is 1988 to 2087), `TimeEditor` (`2252`: the hours as one value, the tens of the
   minutes, the minutes), `LatitudeEditor` and `LongitudeEditor` (the hemisphere, which opens on `N` or `W`, the
   degrees, then the minutes digit by digit; `DegreesMinutes.ts` has what both share), and `OffsetEditor` (LCL's offset
-  on SET 2: the sign, which opens on `+`, the hours 00 to 12, the minutes 00 or 30).
+  on SET 2: the sign, which opens on `+`, the hours 00 to 12, the minutes 00 or 30), and `RemarkEditor`, a line of an
+  airport remark on APT 6 (below).
+- **Two additions for the remark line** (session 5). A part may have a `restValue`: the value of a part the entry has
+  not reached, shown in place of the underscores, stepped from by the first click and taken by ENT. And the enter
+  callback may refuse the value by returning false: the field then shows its old value and keeps the cursor.
+- **`RemarkEditor`** (3-51; the trainer 2026-10-08 T12 and 2026-12-05): one field of `REMARK_LINE_LENGTH` cells, one
+  part per cell over `A` to `Z`, `0` to `9`, `-` and the blank, wrapping. Every part rests on the blank, so the first
+  click clears the whole line, also one with text: `A` and blanks clockwise, `-` and blanks counter-clockwise. In
+  keyboard mode a letter, a digit, the minus key and the space bar type into the cell and move to the next. Its
+  callback refuses a line when the store is full.
 
 **The selects** (`controls/selects/`) change their value with the inner knob at once, without ENT, and wrap in both
 directions; ENT and CLR do nothing on them, and their look is the data field's:
@@ -801,7 +824,8 @@ the one shown, wrapping; the cursor stays.
 The design of session 4 (`docs/superpowers/specs/2026-12-05-session-4-waypoints-design.md`, sections 7 and 8) has
 every layout with its cells; the trainer's readings are in [the trainer record](../../docs/kln89-trainer-record.md).
 
-**The pages.** `pages/WaypointPage.tsx` is the base of VOR, NDB and INT 1 and 2 (3-53 to 3-55), like the KLN 90B's.
+**The pages.** `pages/WaypointPage.tsx` is the base of APT 1 to 6 and of VOR, NDB and INT 1 and 2 (3-45 to 3-55),
+like the KLN 90B's.
 `VorPage`, `NdbPage` and `IntPage` are abstract classes of a type (its scan list, its state, its last-waypoint
 setting, its selector), and each slot is a class of its own over them (`Vor1Page`, `Vor2Page` and so on), because the
 tree finds a slot by its class (UI 2). `pages/WaypointRows.ts` has the name and the position rows that page 1 of each
@@ -812,7 +836,9 @@ type shares.
   state's, the scan list's position (`sync`) and the type's last waypoint, saved as a V2 ICAO by the core's
   `SavedWaypoint` (`lastVor`, `lastNdb`, `lastInt`); a typed ident without a match keeps the waypoint before it as
   `lastMatch`, where the scan starts (#202). Leaving the page with an ident without a match brings back the last
-  waypoint the page showed (the trainer).
+  waypoint the page showed (the trainer), also when the page left was entered after a page turn: the page takes
+  what it shows as that waypoint at every display tick, because the page tree builds the next page before the page
+  left gives its waypoint back (a bug of session 4, fixed in session 5).
 - **Before the list answered.** The scan lists are built at every power-on in the background (Core 11). Until the
   type's list has its first entry, the page shows a blank ident and the dashes, and the scan does nothing; then the
   page's display tick loads the saved last waypoint, or the list's first entry when none is saved or the saved one no
@@ -838,6 +864,32 @@ type shares.
   intersection, of the sub-page or of the page type forgets it. `Rad` is the magnetic radial by the reference's
   variation, `Dis` the distance; both are dashes while the entry is open.
 
+**The airport pages** (`pages/AptPage.tsx`, 3-45 to 3-51; the design of session 5,
+`docs/superpowers/specs/2026-12-05-session-5-airports-design.md`, section 6, has every layout with its cells):
+
+- `AptPage` is the abstract base over `WaypointPage` (the state `memory.aptPage`, `bearingTo.apt`, the setting
+  `lastApt`, the airport scan list), with one class per slot, `Apt1Page` to `Apt6Page`. The page ident is
+  `controls/selects/AirportSelector.tsx`: four cells, the airports of the database only. `pages/AirportRows.ts` has
+  the rows that need no page: the environment, the zone, the approaches, the runways and the frequencies.
+- APT 1: the elevation (to 10 ft, or 1 m, rounded to the whole unit first, because the sim gives meters), the name
+  shortened by the core's `AirportNameFormatter` (3-26), the city, the state or country (`countryOf`) and
+  `HELIPORT`, `MILITARY` or `PRIVATE`. APT 2: the position and the bearing line (`BearingField`). APT 3: the
+  environment from `getAirspacesAt` at the airport (`CL B`, `CL C`, `TMA`, `CTA`; a TMA or CTA told by its name
+  before its class), the zone from two `TimezoneService` calls (now and the longest day of the hemisphere), a blank
+  fuel row, and the approach row; a counter drops the answers of an airport no longer shown.
+- `AptListPage`, the base of APT 4 and APT 5, fills sub-pages from the airport's list: it sets `numPages` in its
+  display tick, as OTH 2 does, and a new airport starts at the first sub-page; entered backwards from the page
+  after it, it shows the last sub-page, also when the airport arrives only at the next draw (`lastForNextAirport`).
+  APT 4: every runway, longest first, two to a sub-page, the small `t` for a runway numbered by true heading by the
+  core's `isTrueHeadingRunway` with the model's variation at the runway, `*No Runway Data` without one. APT 5: the
+  comm frequencies in the sim's order, three to a sub-page, the ILS frequencies left out.
+- APT 6: `[Remarks]` without a remark, else the three lines; with the cursor each line is a `RemarkEditor`. ENT
+  stores the line at once through `props.remarks` and moves to the next line (line 3 keeps the cursor); a full store
+  refuses a new airport's line with `Remrks` / `Full` in the scratchpad; an open line is dropped unsaved when the
+  airport changes under it.
+- Without an airport (a typed ident without a match, or before the list answered) APT 1 to 3 show dashes and APT 4
+  to 6 `No Matching` / `Waypoint` on one sub-page, whose page id has no `+`.
+
 **The two ident controls** share the rules of a cell (`controls/IdentCells.ts`): the first cell offers `A` to `Z` and
 `0` to `9`, a later cell also a blank; `openingChar` gives the SET 5 character clockwise and the one before it
 counter-clockwise; a click searches the cells up to the cursor and the first match fills the cells after it; a prefix
@@ -857,7 +909,8 @@ and in what they search, so they are two classes:
   it looks them up (`findNearestFacilitiesByIdent` at the receiver's position, the last known one without a fix), shows
   the nearest and publishes `Dup` / `Ident` once; a scan step that lands on such an ident shows no message (a call).
   With the knob pulled, the cells from the cursor to the end flash together as one block. In an approval
-  (`approval` set by the page) the cells are in reverse video and flash as a block.
+  (`approval` set by the page) the cells are in reverse video and flash as a block. `AirportSelector` is the airports'
+  (four cells, no user waypoint).
 - **`controls/editors/WaypointEditor.tsx`, the untyped field** (SET 1, `WPT:`, `Ref`): one cursor stop of five cells.
   Closed it shows the owner's value or `empty` (five blanks, or INT 2's underscores); open, the cursor cell is in
   reverse video and the others underlined, and on the dark tick the cursor cell goes dark with the other cells'
@@ -873,8 +926,10 @@ and in what they search, so they are two classes:
 **The approval** (`pages/WaypointConfirmPage.tsx`, 3-19) is pushed on the page stack by
 `MainPage.showWaypointConfirmation`, which takes the entry as an `ApprovalEntry` (`{cancel(): void}`, so that a field
 that is not a `WaypointEditor` can use it too). It shows page 1 of the waypoint's type, built with the waypoint as its
-`approval`: the page then holds a detached state, so the type's own waypoint stays (a call). An airport or a user
-waypoint shows the placeholder of APT 1 or USR 1 with its ident (UI 2) until sessions 5 and 6. The page id and the page
+`approval`: the page then holds a detached state, so the type's own waypoint stays (a call). An airport shows APT 1
+to APT 6; APT 4 and APT 5 show their first sub-page, and the inner knob steps to the next page, not through the
+sub-pages (a call), while the page id shows their `+`: the approval forwards `numPages` of the page shown. A user
+waypoint shows the placeholder of USR 1 with its ident (UI 2) until session 6. The page id and the page
 bar are the shown page's; it has no cursor, and `Ent` flashes. ENT pops it and the field gets the waypoint; CLR pops it
 and the field closes with its old value. The inner knob shows the type's other page and the approval stays. The outer
 knob ends the approval and the entry and shows the next page type counted from the approval's type (`movePageTypeFrom`);
@@ -916,7 +971,8 @@ The KLN 90B's keyboard mode with one mode for the one page area (spec of session
 - **The keys.** `KLN89BCore` turns a key code into an event: Enter ENT, Delete CLR, Page Up and Page Down the inner
   knob right and left, Home the outer knob right, End and Backspace the outer knob left, a letter or a digit of the
   number row or the numpad `EVT_KEY:<key>` in capitals; the plus and the minus key of the main block and of the numpad
-  `EVT_KEY:+` and `EVT_KEY:-` (the sign of `OffsetEditor`); nothing else, the space bar neither. `MainPage` gives a key event
+  `EVT_KEY:+` and `EVT_KEY:-` (the sign of `OffsetEditor`); the space bar `EVT_KEY: ` (the blank of a remark line,
+  `RemarkEditor`; a field without the blank refuses it); nothing else. `MainPage` gives a key event
   to `routeKeyboardEvent` (`services/KeyboardService.ts`) before anything else, which hands the key to the field under
   the cursor and adds no cursor step: an ident cell (`IdentCell.keyboard`) sets its character as a click would and moves
   the cursor to the next cell, `WaypointEditor.keyboard` opens an entry with the key itself (not at SET 5) and moves its
@@ -932,10 +988,11 @@ of the sim's globals (`@klncore/testing/sim/`) for both:
 - **unit** (Node): `test/unit/`. The identity of the instrument, the H events, the hardware, the grid, the
   stylesheet, the fonts and their document, the settings, the page tree, the cyclic field, the volatile memory, the
   start-up's timing, the clock and the zones, the receiver's clock, the signal digit, the unit formats, the reference airport search over
-  the memory navdata, the cell rules of the ident controls and the formats of a position.
+  the memory navdata, the cell rules of the ident controls, the formats of a position and the airport rows
+  (`AirportRows.test.ts`).
 - **render** (happy-dom): `test/render/`. A booted unit on the fake clock, its screen read by position: among them
   the start-up step by step (`PowerOn.test.ts`), each start-up page, the editors (`editors/`), OTH 1, OTH 2, SET 1,
-  SET 2, SET 5, SET 8 and SET 12, the waypoint pages, the approval and the Duplicate Waypoint page (`pages/`), the
+  SET 2, SET 5, SET 8 and SET 12, the waypoint pages, the airport pages (`AptPage.test.ts`, `Apt6Page.test.ts`), the approval and the Duplicate Waypoint page (`pages/`), the
   ident controls and the bearing line (`controls/`), keyboard mode (`controls/PageContainer.test.ts`,
   `services/KeyboardService.test.ts`), the receiver (`Receiver.test.ts`), the services in the props
   (`Wiring.test.ts`: the scan lists, the nearest VOR, the magnetic model) and the storage.
@@ -948,7 +1005,8 @@ classes are tested in `klncore`.
 - **`boot.ts`:** `bootUnit(options)` boots a `KLN89BCore` on the fake clock. Its options (`BootOptions`):
   `panelXml` (default `MINIMAL_PANEL_XML`, the unit's instrument without a key), `storage` as an earlier session left
   it, `atcModel` (default `TEST`), `facilities`, the navdata the unit sees through the core's `MemoryFacilityClient`
-  (default none), `facilityClient`, a client in its place for one that hangs or fails, `navdataRange`, the cycle of
+  (default none), `airspaces`, its airspaces (the core's airspace builders; default none), `airspaceSearchDelayMs`, how
+  long each boundary search takes on the fake clock (default 0), `facilityClient`, a client in its place for one that hangs or fails, `navdataRange`, the cycle of
   the navdata (default the core's `DEFAULT_NAVDATA_RANGE`), `beforeInit`, a hook before `init`, and `engineRunning`
   (default false: the unit boots off; true powers it on at once, without the start-up), and the receiver's: `position`,
   the sim's position and the stored last position (default none, 0/0), `almanac`, whether a current almanac is stored
@@ -979,7 +1037,8 @@ classes are tested in `klncore`.
   `keyCode(code)` a raw key code, `numpad(digit)`, `clickCell(row, column, button)` a click on a cell, and
   `blurKeyboard()`.
 - **`navdata.ts`:** `testDatabase()`, the facilities the waypoint tests share (VORs, two of them not in the database,
-  NDBs, intersections and an airport, some with the same ident), and `duplicateWaypoints()`, the longer lists of the
+  NDBs, intersections and airports, some with the same ident; the airports with runways, frequencies and approaches of
+  each kind the airport pages show, heliports, a military and a private field, as its comment lists them), and `duplicateWaypoints()`, the longer lists of the
   Duplicate Waypoint page. A test adds to it rather than building facilities of its own.
 - **`GatedFacilityClient.ts`:** a facility client over the memory client that holds the searches and loads back while
   it is closed, until the test releases one by its description (`search <prefix>`, `get <ident>`) or all; nearest
@@ -1054,3 +1113,11 @@ KLN 90B, read from a figure where nothing better shows it, or chosen, and marked
   except by the approval's outer knob and CRSR; `'creation'` doing nothing until session 6; a waypoint page before its
   list answered; `NoSuch Wpt` staying until the next input; no keyboard mode on the start-up pages; ENT waiting for a
   fill-in that has not answered; any digit toggling OTH 2's deselection; `*KYBD*` steady, as `*CRSR*` is.
+- The calls of session 5 (its design, section 11): HELIPORT before MILITARY before PRIVATE; a half-hour zone cut to
+  the whole hour; `GPS` for GPS and RNAV approaches, LOC, LDA and SDF as non-precision, visual and unknown types as
+  none; a TMA or CTA by its name before its class; a zone never answered leaving row 1 of APT 3 blank;
+  `*No Runway Data` in row 1; the sim's order of the frequencies, HF from cell 14 and an unknown type blank; `-----m`
+  in meters; `No Matching` on APT 4 to 6 also before the list answered; the space bar typing a blank; the approval
+  walking the six pages and not the sub-pages; the cursor staying on a remark line after `Full`; a late answer
+  dropping an open remark line; ENT on an untouched blank line storing a blank remark; the rule of a runway
+  numbered by true heading.

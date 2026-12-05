@@ -1,14 +1,13 @@
 import {
-    AirportFacility, AirportRunway,
+    AirportFacility,
     FSComponent,
     NodeReference,
-    RunwayLightingType,
-    RunwaySurfaceType,
     RunwayUtils,
     UnitType,
     VNode,
 } from '@microsoft/msfs-sdk';
 import {PageProps, UIElementChildren} from "../Page";
+import {getKLNLightingString, getKLNSurfaceString} from "@klncore/data/navdata/RunwayTexts";
 import {NO_CURSOR_CONTROLLER} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {unpackFacility, WaypointPage} from "./WaypointPage";
@@ -124,7 +123,7 @@ export class Apt3ListPage extends WaypointPage<AirportFacility> {
     private buildRunwayList() {
         const facility = unpackFacility(this.facility);
         this.runways = [];
-        facility?.runways.sort((a, b) => b.length - a.length).slice(0, 5).forEach((rwy, idx) => {
+        facility?.runways.sort((a, b) => b.length - a.length).forEach((rwy, idx) => {
             const oneWayRunways = RunwayUtils.getOneWayRunways(rwy, idx);
             const name = oneWayRunways.map(r => r.designation.padEnd(3, " ")).join("/").padEnd(8);
 
@@ -136,52 +135,5 @@ export class Apt3ListPage extends WaypointPage<AirportFacility> {
 
         this.numPages = Math.max(Math.ceil(this.runways.length / 4), 1);
         this.currentPage = 0;
-    }
-}
-
-export function getKLNSurfaceString(runway: AirportRunway): string {
-    switch (runway.surface) {
-        case RunwaySurfaceType.Concrete:
-        case RunwaySurfaceType.Asphalt:
-        case RunwaySurfaceType.Bituminous:
-        case RunwaySurfaceType.Brick:
-        case RunwaySurfaceType.Tarmac:
-        case RunwaySurfaceType.Macadam: //#270: the maintainer ruled macadam a hard surface, as the SDK classes it
-            return "HRD";
-        case RunwaySurfaceType.Grass:
-        case RunwaySurfaceType.GrassBumpy:
-        case RunwaySurfaceType.ShortGrass:
-        case RunwaySurfaceType.LongGrass:
-        case RunwaySurfaceType.HardTurf:
-            return "TRF";
-        case RunwaySurfaceType.Snow:
-            return "SNW";
-        case RunwaySurfaceType.Ice:
-            return "ICE";
-        case RunwaySurfaceType.Dirt:
-            return "DRT";
-        case RunwaySurfaceType.Gravel:
-            return "GRV";
-        case RunwaySurfaceType.SteelMats:
-            return "MAT";
-        case RunwaySurfaceType.Sand:
-            return "SND";
-        case RunwaySurfaceType.Shale:
-            return "SHL";
-        default:
-            return "";
-    }
-}
-
-export function getKLNLightingString(runway: AirportRunway): string {
-    switch (runway.lighting) {
-        case RunwayLightingType.FullTime:
-            return "L  ";
-        case RunwayLightingType.Frequency:
-            return "LPC";
-        case RunwayLightingType.PartTime:
-            return "LPT";
-        default:
-            return "   ";
     }
 }

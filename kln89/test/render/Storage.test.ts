@@ -4,6 +4,7 @@ import {GPSSatelliteState, ICAO} from '@microsoft/msfs-sdk';
 import {PropsReadyEvent} from '../../src/KLN89BCore';
 import {PageProps} from '../../src/pages/Page';
 import {KLN89BUserSettings} from '../../src/settings/KLN89BUserSettings';
+import {REMARK_LINE_LENGTH} from '../../src/settings/KLN89BUserRemarkSettings';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -14,6 +15,9 @@ const KLN90B_STORAGE = {
     'TEST.profile_1.powercycles': 41,
     'TEST.profile_1.activeWaypoint': 'A      KXYZ ',
 };
+
+/** A remark line as the store keeps it, padded to the unit's line length */
+const pad = (text: string) => text.padEnd(REMARK_LINE_LENGTH);
 
 /** A waypoint in the saved format V2, as the last waypoints are kept */
 const v2 = (type: string, region: string, ident: string) => ICAO.valueToStringV2(ICAO.value(type, region, '', ident));
@@ -142,6 +146,65 @@ describe('the storage of the KLN 89B', () => {
         expect(second.getSetting('defaultFirstCharacter').get()).toBe('K');
         expect(second.getSetting('lastVor').get()).toBe(klo);
         expect(second.getSetting('lastInt').get()).toBe(v2('W', 'LS', 'BADAN'));
+    });
+
+    it("keeps lastApt and the remark slots under KLN89B keys and leaves the KLN 90B's rmk slots alone", async () => {
+        const kln90bRemarks = {
+            ...KLN90B_STORAGE,
+            'TEST.profile_1.rmk0': 'A      KXYZ LINE 1     ',
+            'TEST.profile_1.rmk7': 'A      KABC ',
+            'TEST.profile_1.remarkFormat': 0,
+            'TEST.profile_1.aptPageWpt': v2('A', 'K1', 'KXYZ'),
+        };
+        const read = vi.spyOn(globalThis as any, 'GetStoredData');
+        let props: PageProps | undefined;
+        const unit = await bootUnit({
+            storage: kln90bRemarks,
+            beforeInit: core => core.bus.getSubscriber<PropsReadyEvent>().on('propsReady').handle(p => props = p),
+        });
+        const settings = props!.userSettings;
+        // The defaults: no last airport, empty slots, the format of the V2 ICAO from the start
+        expect(settings.getSetting('lastApt').get()).toBe('');
+        const remarkSettings = (props!.remarks as any).manager;
+        expect(remarkSettings.getSetting('rmk0').get()).toBe('');
+        expect(remarkSettings.getSetting('rmk99').get()).toBe('');
+        expect(remarkSettings.getSetting('remarkFormat').get()).toBe(2);
+        expect(remarkSettings.getAllSettings().length).toBe(101);
+
+        const kaig = v2('A', 'K1', 'KAIG');
+        settings.getSetting('lastApt').set(kaig);
+        props!.remarks.saveRemarks(ICAO.value('A', 'K1', '', 'KAIG'), [pad('HELLO'), pad(''), pad('LAST')]);
+        unit.panel.power();
+        await unit.ticks(4);
+        unit.panel.power();
+        await unit.ticks(4);
+
+        const storage = unit.storage();
+        expect(storage['KLN89B.TEST.profile_1.lastApt']).toBe(kaig);
+        // Only a changed setting is saved: the format is 2 by its default and never migrates, so it is never written
+        expect(storage['KLN89B.TEST.profile_1.remarkFormat']).toBeUndefined();
+        const slots = Object.entries(storage).filter(([key, value]) => key.startsWith('KLN89B.TEST.profile_1.rmk') && value !== '');
+        expect(slots.length).toBe(1);
+        expect(String(slots[0][1])).toContain('KAIG');
+        for (const key of Object.keys(storage).filter(key => !(key in kln90bRemarks))) {
+            expect(key).toMatch(/^KLN89B\./);
+        }
+        for (const [key, value] of Object.entries(kln90bRemarks)) {
+            expect(storage[key]).toEqual(value);
+        }
+        for (const [key] of read.mock.calls) {
+            expect(key).toMatch(/^persistent-setting\.KLN89B\./);
+        }
+
+        // The next start reads them back, into the remark manager
+        let second: PageProps | undefined;
+        await bootUnit({
+            storage,
+            beforeInit: core => core.bus.getSubscriber<PropsReadyEvent>().on('propsReady').handle(p => second = p),
+        });
+        expect(second!.userSettings.getSetting('lastApt').get()).toBe(kaig);
+        expect(second!.remarks.getRemarks(ICAO.value('A', 'K1', '', 'KAIG'))).toEqual([pad('HELLO'), pad(''), pad('LAST')]);
+        expect(second!.remarks.getRemarks(ICAO.value('A', 'K1', '', 'KXYZ'))).toEqual([pad(''), pad(''), pad('')]);
     });
 
     it('keeps the memory of the receiver under KLN89B. and neither reads nor writes the KLN 90B memory', async () => {

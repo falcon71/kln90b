@@ -1334,7 +1334,7 @@ active waypoint while `navmode` is an OBS mode).
   leaves (inside), before the next check. A message whose condition has failed stays invalid, so a check that finds the
   condition true again posts a new message (which flashes MSG), even when the aircraft was back across the edge before
   that check.
-- `BoundaryUtils` (`isInside`, `intersects`, `getIntersections`, `distanceToBoundaryNm`) works on a polyline per
+- `BoundaryUtils` (`klncore/src/data/navdata/BoundaryUtils.ts`; `isInside`, `intersects`, `getIntersections`, `distanceToBoundaryNm`) works on a polyline per
   boundary, built once on first use and cached per `LodBoundary`, over every shape of LOD 0. Lines stay single segments;
   arcs and circles are cut into chords at most `ARC_CHORD_TOLERANCE_NM` off the curve (#209). The point-in-polygon and
   the segment crossings are hand-written in the flat lat/lon plane, with date-line handling (#9, #106). The edge
@@ -1404,7 +1404,8 @@ active waypoint while `navmode` is an OBS mode).
   the VOR list holds every VOR class (#204). The search runs every 10 s and bearing and distance update every 1 Hz. The
   airport filter comes from the `nearestAptSurface` and `nearestAptMinRunwayLength` settings, with `updateFilters()`
   called from pages.
-- `NearestUtils`: nearest helpers for pages and airspaces. Every airspace search goes through one
+- `NearestUtils` (`klncore/src/data/navdata/NearestUtils.ts`, with `AirspaceAreas.ts` and `BoundaryUtils.ts` in the core
+  since the KLN 89's session 5, which uses `getAirspacesAt` on its APT 3): nearest helpers for pages and airspaces. Every airspace search goes through one
   `NearestLodBoundarySearchSession`, which reports a result as the difference from its previous search. So the class
   mirrors the session in one map (every added airspace in, every removed one out) and runs the searches one at a time
   in a FIFO queue; each queued run sets its own type mask first (#102). The map is an `AirspaceAreas`, so the lists of
@@ -1469,6 +1470,8 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
 - `KLN90BUserFlightplansSettings`: `fpl0..fpl25` (`NUM_FLIGHTPLANS=25`, inclusive loop).
 - `KLN90BUserRemarkSettings`: `rmk0..rmk99` (`NUM_REMARKS=100`, the 100 airports of 3-47; `rmk10` and up since #92).
   `RemarksManager` writes the airports into the first slots on every save and empties the rest.
+  `remarkFormat` names the slots' format (#562): 0, the default and the versions before, or 2. A wipe keeps it, as
+  it keeps `userDataFormat`.
 - **Which memory each category stands for** (the header comment of each class says so):
     - the battery-backed nonvolatile memory, which the battery's failure wipes (#461): `KLN90BUserSettings` (not
       `userDataFormat`, which describes the storage, nor `fastGpsAcquisition`, the fictional SET 10 page), the user
@@ -1518,8 +1521,14 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
   EFB import shares.
 - Persist triggers: waypoints persist on any `KLNfacilityrepo_sync` Add/Remove/Update (all 250 slots are rewritten);
   flight plans persist on `flightplanChanged`.
-- Remarks (`settings/RemarksManager.ts`): stored as `ident(blank-padded to 4 chars) + 3×11 chars`, keyed by airport ident; publishes
-  `changed` (`RemarksChangedEvent`).
+- Remarks (`klncore/src/settings/RemarksManager.ts`, in the core since the KLN 89's session 5; the unit passes its
+  slots, `NUM_REMARKS` and the line length of 11): keyed by the waypoint's ICAO (#562), stored as `V2 ICAO string (19 chars) + 3×11
+  chars` (`remarkFormat` 2). The slots of earlier versions (`remarkFormat` 0) are `ident(blank-padded to 4 chars) + 3×11
+  chars`: the constructor reads them, and `migrate`, which `KLN90BCore` calls after the restore of the user waypoints,
+  keys each by the first airport the facility loader finds for the ident (a user or a database airport; none: the
+  database airport's ICAO, no region), then writes all slots as format 2. Until then a save writes no slot. Publishes
+  `changed` (`RemarksChangedEvent`) with the V2 string. A remark whose lines are all blank stays, listed and counted
+  for RMKS FULL, until `deleteRemarks` (OTH 4) removes it (#567).
 - **`VolatileMemory`** (`data/VolatileMemory.ts`) is not persisted. It holds RAM state for each page group:
   `aptPage/vorPage/ndbPage/intPage/supPage` (`WaypointPageState`), `dtPage`, `fplPage {flightplans}`, *
   *`navPage: NavPageState`** (the hub for nav results, mode, `activeWaypoint`, `isSelfTestActive`, NAV 4 VNAV inputs,
@@ -1874,6 +1883,11 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
     - `Apt2DBPage`/`Apt2UserPage` (database vs user waypoint; both are children of `Apt2Page`, toggled with `d-none` +
       `isReadonly`).
     - `Apt3MapPage` + `Apt3ListPageContainer`/`Apt3ListPage`/`Apt3UserPage` (`Apt3Page` sums their `numPages`).
+      `Apt3ListPage` lists every runway of the airport, longest first (#566: the KLN 89 trainer lists all, where KLN 90B
+      3-44 says up to five), with the surface and lighting texts of the core's `klncore/src/data/navdata/RunwayTexts.ts`.
+      Other airport pages use core code too: APT 1 the core's `AirportNameFormatter` (`klncore/src/data/`, which takes
+      the name's length), APT 2 the core's `TimezoneService` (`klncore/src/services/`), APT 4 `formatFrequency` and
+      `isAfis` of the core's `klncore/src/data/navdata/Frequencies.ts` (#481), and APT 5 the core's `RemarksManager` (Core 7).
 - Full-screen companions are prefixed `Super` (`SuperNav1Page`, `SuperNav5Page`, with controls `SuperNav5Left/Right`,
   `selects/SuperNav5*`).
 - Startup: `WelcomePage`, `SelfTestLeftPage`/`SelfTestRightPage`, `TakehomePage`, `VFROnlyPage`, `ObsWarningPage`,
@@ -2345,8 +2359,8 @@ export class Set3Page extends SixLineHalfPage {
       (`data/MapRanges.ts`), where 3-35 gives only the end points, 1 and 1000 NM, and the steps between are those of
       the AVsoftech KLN 90B trainer (unreliable), which the maintainer adopted (#236). A saved range that is not in the
       list loads as 40 NM (`knownMapRange`, the default of both settings).
-- Formatting helpers: `padInt` (`007`), `padFixed` (`0.25`, `128.08`) and `withSign` (`+00`) from `data/NumberFormat.ts`
-  (#447, they replace npm `numerable`) plus `padStart`/`padEnd`.
+- Formatting helpers: `padInt` (`007`), `padFixed` (`0.25`, `128.08`) and `withSign` (`+00`) from the core's
+  `klncore/src/data/NumberFormat.ts` (#447, they replace npm `numerable`) plus `padStart`/`padEnd`.
   The display classes own the formatting rules. `Utils.Clamp` and `Utils.Translate` are MSFS globals. Unit type aliases
   come from the core's `@klncore/data/Units` (`Feet`, `NauticalMiles`, `Degrees`). Magnetic conversion goes through
   `props.magvar.trueToMag/magToTrue`.

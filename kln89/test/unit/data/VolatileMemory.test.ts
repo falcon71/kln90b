@@ -1,3 +1,4 @@
+import {ICAO} from '@microsoft/msfs-sdk';
 import {describe, expect, it} from 'vitest';
 import {VolatileMemory} from '../../../src/data/VolatileMemory';
 
@@ -12,5 +13,22 @@ describe('VolatileMemory', () => {
 
         expect(memory.placeholderChoice).toBe(choices);
         expect(choices.size).toBe(0);
+    });
+
+    it('resets aptPage and bearingTo.apt at a power-on', () => {
+        const memory = new VolatileMemory();
+        const page = memory.aptPage;
+        expect(memory.bearingTo.apt).toBe(true);
+        expect(page).toEqual({facility: null, ident: '', lastMatch: null});
+        page.ident = 'KAIG';
+        page.lastMatch = ICAO.value('A', 'K1', '', 'KAIG');
+        memory.bearingTo.apt = false;
+        memory.bearingTo.vor = false;
+
+        memory.reset({isPowered: true, timeSincePowerChange: 0});
+
+        expect(memory.aptPage).toBe(page);
+        expect(page).toEqual({facility: null, ident: '', lastMatch: null});
+        expect(memory.bearingTo).toEqual({vor: true, ndb: true, int: true, apt: true});
     });
 });

@@ -2,7 +2,7 @@ import {UserSetting} from "@microsoft/msfs-sdk";
 import {SelectField} from "./SelectField";
 import {NavPageState} from "../../data/VolatileMemory";
 import {TickController} from "@klncore/TickController";
-import {padFixed, padInt} from "../../data/NumberFormat";
+import {padFixed, padInt} from "@klncore/data/NumberFormat";
 import {SuperNav5Field1} from "../../settings/KLN90BUserSettings";
 import {Vnav, VnavState} from "../../services/Vnav";
 import {Feet} from "@klncore/data/Units";

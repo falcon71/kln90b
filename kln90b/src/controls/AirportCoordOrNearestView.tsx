@@ -21,9 +21,9 @@ import {isNearestWpt, unpackFacility} from "../pages/right/WaypointPage";
 import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {Latitude} from "@klncore/data/Units";
 import {TextDisplay} from "./displays/TextDisplay";
-import {NearestUtils} from "../data/navdata/NearestUtils";
-import {padInt} from "../data/NumberFormat";
-import {getKLNLightingString, getKLNSurfaceString} from "../pages/right/Apt3ListPage";
+import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
+import {padInt} from "@klncore/data/NumberFormat";
+import {getKLNLightingString, getKLNSurfaceString} from "@klncore/data/navdata/RunwayTexts";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 
 

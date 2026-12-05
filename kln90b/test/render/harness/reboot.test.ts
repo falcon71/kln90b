@@ -28,7 +28,7 @@ describe('one unit per test (harness)', () => {
         // Nothing in the instrument calls Coherent yet, so the test makes the call a reset has to clear
         first.env.coherent.replies.set('REBOOT_TEST_PING', () => 'pong');
         void Coherent.call('REBOOT_TEST_PING');
-        first.props.remarksManager.saveRemarks('KAAA', ['REMARK ONE ', '           ', '           ']);
+        first.props.remarksManager.saveRemarks(ICAO.value('A', '', '', 'KAAA'), ['REMARK ONE ', '           ', '           ']);
         firstPlanner = plannerOf(first); // #458: a power-off empties the planner and the power-on syncs it again; design "The planner at a failure and a power-off"
 
         // The boot fetched the ephemeris; the second test checks that the teardown forgot it
@@ -36,7 +36,7 @@ describe('one unit per test (harness)', () => {
 
         expect(first.props.facilityRepository.get(ICAO.value('W', 'XX', '', 'USRA'))!.icaoStruct.ident).toBe('USRA');
         expect(fplIdents(first)).toEqual(['KAAA', 'USRA']);
-        expect(first.props.remarksManager.getAirportsWithRemarks()).toEqual(['KAAA']);
+        expect(first.props.remarksManager.getWaypointsWithRemarks().map(icao => icao.ident)).toEqual(['KAAA']);
     });
 
     it('gives the next test a unit that sees nothing of the first', async () => {
@@ -62,7 +62,7 @@ describe('one unit per test (harness)', () => {
         expect(userWaypoints(second)).toEqual([]);
         expect(second.props.facilityRepository).not.toBe(first.props.facilityRepository);
         expect(second.props.memory.fplPage.flightplans[0].getLegs()).toEqual([]);
-        expect(second.props.remarksManager.getAirportsWithRemarks()).toEqual([]);
+        expect(second.props.remarksManager.getWaypointsWithRemarks().map(icao => icao.ident)).toEqual([]);
         expect(plannerOf(second)).not.toBe(firstPlanner);
         expect(second.errors).toEqual([]);
     });

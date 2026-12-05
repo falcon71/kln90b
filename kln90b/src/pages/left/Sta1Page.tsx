@@ -9,7 +9,7 @@ import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {NO_CURSOR_CONTROLLER} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
-import {padInt} from "../../data/NumberFormat";
+import {padInt} from "@klncore/data/NumberFormat";
 import {halForMode} from "../../services/ModeController";
 import {ReceiverState, receiverRows, receiverState, SatelliteRow} from "@klncore/gps/ReceiverStatus";
 

@@ -10,6 +10,7 @@ import {Oth1Page} from "./Oth1Page";
 import {Set1Page} from "./Set1Page";
 import {Set12Page} from "./Set12Page";
 import {Oth2Page} from "./Oth2Page";
+import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page} from "./AptPage";
 import {Vor1Page, Vor2Page} from "./VorPage";
 import {Ndb1Page, Ndb2Page} from "./NdbPage";
 import {Int1Page, Int2Page} from "./IntPage";
@@ -37,7 +38,7 @@ function range(first: number, last: number, session: number): Slots {
  * Placeholders until then
  */
 const SLOTS: Record<PageType, Slots> = {
-    APT: range(1, 6, 5),
+    APT: [Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page],
     VOR: [Vor1Page, Vor2Page],
     NDB: [Ndb1Page, Ndb2Page],
     INT: [Int1Page, Int2Page],

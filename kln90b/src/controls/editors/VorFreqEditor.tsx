@@ -1,7 +1,7 @@
 import {Editor, Rawvalue} from "./Editor";
 import {EventBus, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {NumberEditorField} from "./EditorField";
-import {padFixed} from "../../data/NumberFormat";
+import {padFixed} from "@klncore/data/NumberFormat";
 import {TickController} from "@klncore/TickController";
 
 export class VorFreqEditor extends Editor<number> {

@@ -5,7 +5,7 @@ import {airport} from '@klncore/testing/navdata/builders';
 import {approach} from '../../../harness/navdata/procedures';
 import {Screen} from '../../../harness/render/screen';
 import {savedUserWaypoints, storedSetting} from '../../../harness/storage';
-import {answerTimezone} from '../../../harness/timezone';
+import {answerTimezone} from '@klncore/testing/sim/timezone';
 
 describe('APT 2 page', () => {
     // 3-43: the elevation is shown in feet, rounded to 10 ft. The database holds meters (1234 ft are 376.2 m)
@@ -16,6 +16,15 @@ describe('APT 2 page', () => {
         const rows = Screen.read().rows('R');
 
         expect(rows[3]).toBe('ELV  1230ft');
+    });
+
+    // 3-43: rounded to 10 ft, so 815 ft are 820. The meters of the database convert back to 814.9999 ft, which the page
+    // rounds down (#565)
+    it.fails('shows an airport elevation of 815 ft as 820 (#565)', async () => {
+        const unit = await bootUnit({facilities: [airport('KAAA', 47.1, 8.0, {elevationFt: 815})]});
+        await unit.panel.selectPage('R', 'APT 2');
+
+        expect(Screen.read().rows('R')[3]).toBe('ELV   820ft');
     });
 });
 

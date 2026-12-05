@@ -1817,3 +1817,96 @@ results are observed unless marked.)
 - Left behind: the trainer running maximized on NAV 1, Leg mode, cursor off, knob pushed in; SET 5 back at `A`; the
   test user waypoints `BAE`, `BABBB` and `KAB` deleted (`9A`, `9B` and `AA` were there before); FPL 0 not touched; the
   position moved to the VOR BAE (N 43 07.01 W 88 17.06, it was N 42 56.92 W 89 55.09), GS 0.
+
+**2026-12-05, session 5 of the KLN 89: the airport pages APT 1 to 6** (an agent check of about 75 minutes on the KLN 89
+trainer; every screen read dot by dot from two screenshots; the VM was not started, stopped or reset, the trainer was
+not relaunched. Cells are counted 0 to 22 across the screen; the page area is cells 7 to 22. Airports: KMSN, KORD,
+KVOK, C29, KIMT, KISW and a few small fields. All results are observed unless marked.)
+- **Layouts** (the page area, cells 7 to 22):
+
+  ```
+  APT 1   | KMSN      860ft|      ident 8-11, elevation right aligned to 22 (1180ft at KIMT: 17-22)
+          |DANE CO-TRUAX   |      name 7-20, 14 cells
+          |MADISON         |      city 7-20, 14 cells
+          |WI    MILITARY  |      state 7-8 (dashes 7-9), use word 13-20 (KVOK)
+  APT 2   | KMSN           |
+          |   N 43°08.37'  |      as VOR 1, 10-20
+          |   W 89°20.23'  |
+          |>277°To 46.3nm  |      as VOR 2
+  APT 3   | KMSN       CL C|      environment 19-22
+          |UTC-06(-05DT)   |      7-19
+          |JET 100L        |      fuel from 7
+          |ILS      GPS (R)|      approaches 7-13 (dashes 7 cells), GPS 16-18, (R) 20-22
+  APT 4   | KORD    14R/32L|      designation 16-22, each end three cells (18 /36)
+          |13000ft  HRD L  |      length right aligned to 11, ft 12-13; surface 16-18; lighting 20-22
+          |         09R/27L|
+          |10141ft  HRD L  |      ( 9005ft at KMSN: blank in 7)
+  APT 5   | KMSN           |
+          |ATIS*  124.65   |      type 7-10, part-time * in 11, frequency 14-19
+          |PTAX*  121.62   |
+          |GRND*  121.90   |
+  APT 6   | KMSN           |
+          |  [Remarks]     |      [Remarks] 9-17
+          |                |
+          |                |
+  ```
+
+  The name and the city are cut to 14 cells: `CHICAGO-O HARE`, `IRON MT-KINGSF`, `WISCONSIN RAPD`, `MENOMONEE FALL`,
+  `MAUSTON-N LISB`. The apostrophe of O'Hare shows as a blank.
+- **APT 4.** Two runways per sub-page, longest first; `APT+4` with more than one sub-page, `APT 4` with one (KVOK,
+  one runway: rows 2 and 3 blank). KORD lists all seven runways on four sub-pages (the last with one runway and blank
+  rows 2 and 3), although the guide (3-48) says up to five. The lighting cell is blank without lighting (`HRD    `).
+  The inner knob walks the sub-pages, then goes on to APT 5.
+- **APT 5.** Three rows per sub-page. A frequency with a sector or a use text takes two rows: the frequency row, then
+  the text on the next row (` EAST`, ` INBOUND`, from cell 8; a sector `360°-179°` at 14-22; or `Text of Freq Use` /
+  `Not Displayed` over rows 2 and 3, 7-22). Such a pair never splits over two sub-pages: a sub-page then has a blank
+  third row. KMSN has seven sub-pages, KORD thirteen. `*` in cell 11 marks part-time; UNIC at KMSN and every
+  frequency of C29's first sub-page have none. `APT 5` without `+` when the frequencies fit one sub-page (Y78).
+- **APT 3 without GPS:** KVOK shows `NP APR       (R)`: the GPS cells 16-18 stay blank and `(R)` keeps 20-22.
+- **An ident without a match** (`CZ`, typed on each page; the page id loses its `+`):
+
+  ```
+  APT 1   | CZ      -----ft|      dashes 16-20
+          |--------------  |      7-20
+          |--------------  |      7-20
+          |---   --------  |      7-9, 13-20
+  APT 2   | CZ             |
+          |   - --°--.--'  |      cell 10 dash, 11 blank, 12-13, degree 14, 15-16, point 17, 18-19, minute 20
+          |   ----°--.--'  |      10-13, degree 14, ...
+          |>---°To ----nm  |      bearing 8-10, distance 15-18
+  APT 3   | CZ         ----|      19-22
+          |UTC---(---DT)   |
+          |----------------|      7-22
+          |-------  --- ---|      7-13, 16-18, 20-22
+  APT 4-6 | CZ             |
+          |  No Matching   |      9-19
+          |   Waypoint     |      10-17
+          |                |
+  ```
+
+  With such an ident, a turn of the inner knob to another page shows the airport the page had before (C29).
+- **No airport without runways, no heliport and no private airport was found:** a scan with the pulled knob from
+  60C to the end of the list (Y78), `WI01` to `WI47` included, showed `MILITARY` only at KVOK and nothing on row 3
+  elsewhere (idents before 60C were not scanned). So `*No Runway Data`, `HELIPORT`, `PRIVATE` and an airport
+  without frequencies could not be seen.
+- **Cursor stops.** APT 1: the ident cells, then each character of the name and the city (the search by name). APT 2:
+  the ident cells, then the bearing field 8-13. APT 6: CRSR lands on ident cell 8, also with a remark stored; the
+  outer knob goes from cell 11 to remark line 1, 2, 3 and stops at line 3; the three lines are stops also while
+  `[Remarks]` shows. A line under the cursor is underlined over 7-22 and its text flashes dark while the underline
+  stays.
+- **The remark editor** (KMSN; the remark was deleted again):
+  - A line is 16 cells, 7 to 22: the open edit's outer knob stops at cell 7 and at cell 22, and cell 22 takes a
+    character (`A`). The guide (3-50) says 14 characters.
+  - The first clockwise click on an empty line and on a line with text (`CA`) clears the line to `A` in cell 7 and
+    blanks; the first counterclockwise click clears it to `-` and blanks (empty line and line `A`). The cell under the
+    cursor is in reverse, the other cells underlined, and the `Ent` prompt shows.
+  - While a line is open, the outer knob at cell 7 stays in the line: the ident cannot be reached.
+  - ENT on line 1 moves the cursor to line 2; ENT on line 3 leaves it on line 3. CLR restores the old line, cursor on
+    the whole line.
+  - Text starts in cell 7. Entering three blank lines does NOT delete the remark: APT 6 then shows three blank lines
+    without `[Remarks]`, also after the page was left, and OTH 5 still listed `KMSN  A`. Deleting it on OTH 5 (CRSR,
+    CLR gives `Del  KMSN  A?`, ENT) brought `[Remarks]` back.
+- Left behind: the trainer running maximized on NAV 1, Leg, cursor off, knob pushed in; the start-up had been left at
+  the Initialization page with `NoSuch` / ` Wpt` over `WPT: BBA` by an earlier check, closed here with the position
+  N 43°07.01' W 88°17.06' (BAE) unchanged and ENT on the following pages; no remark stored (OTH 5 empty); the APT
+  page group now shows WI01 on APT 5 (it showed KMWC on APT 1); FPL 0 and user waypoints not touched.

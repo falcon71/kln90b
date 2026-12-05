@@ -2,7 +2,7 @@ import {FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {NO_CHILDREN, UiElement} from "../../pages/Page";
 import {TickController} from "@klncore/TickController";
 import {Seconds} from "@klncore/data/Units";
-import {padInt} from "../../data/NumberFormat";
+import {padInt} from "@klncore/data/NumberFormat";
 
 /**
  * Displays a duration in the format HH:MM. Below an hour the hours are left blank (":MM"), except in the trip form of the

@@ -25,7 +25,7 @@ import {NearestSelector} from "../../controls/selects/NearestSelector";
 import {AirportNearestList} from "../../data/navdata/NearestList";
 import {AirportCoordOrNearestView} from "../../controls/AirportCoordOrNearestView";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
-import {AirportNameFormatter} from "../../data/AirportNameFormatter";
+import {AirportNameFormatter} from "@klncore/data/AirportNameFormatter";
 import {buildIcao, buildIcaoStruct, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 
 
@@ -85,7 +85,7 @@ export class Apt1Page extends WaypointPage<AirportFacility> {
         const facility = unpackFacility(this.facility);
 
         if (facility) {
-            name = AirportNameFormatter.format(Utils.Translate(facility.name));
+            name = AirportNameFormatter.format(Utils.Translate(facility.name), 22);
         }
 
         this.children = new UIElementChildren<Apt1PageTypes>({
@@ -182,7 +182,7 @@ export class Apt1Page extends WaypointPage<AirportFacility> {
             this.mainRef.instance.classList.remove("d-none");
             this.children.get("createWpt").setVisible(false);
 
-            const name = AirportNameFormatter.format(Utils.Translate(facility.name));
+            const name = AirportNameFormatter.format(Utils.Translate(facility.name), 22);
             this.children.get("name1").text = this.multiline(name)[0];
             this.children.get("name2").text = this.multiline(name)[1];
         }

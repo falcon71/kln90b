@@ -1,10 +1,32 @@
-import {Facility, ICAO, VorType} from '@microsoft/msfs-sdk';
+import {
+    AirportFacility, AirportPrivateType, AirportRunway, ApproachProcedure, Facility, FacilityFrequency, FacilityFrequencyType, ICAO,
+    RunwayLightingType, RunwaySurfaceType, VorType,
+} from '@microsoft/msfs-sdk';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 
 /** Degrees and minutes as decimal degrees: dm(43, 7.01) is N 43 07.01' (negate for south and west) */
 function dm(degrees: number, minutes: number): number {
     return degrees + minutes / 60;
 }
+
+/** Approaches of the types given, as a reader of the airport's list sees them: a name and the type */
+function approaches(...types: number[]): ApproachProcedure[] {
+    return types.map(approachType => ({name: 'APPROACH', approachType}) as unknown as ApproachProcedure);
+}
+
+/** A frequency of an airport as the sim gives it: the type, the frequency in MHz and the name */
+function frequency(type: FacilityFrequencyType, freqMHz: number, name: string = ''): FacilityFrequency {
+    return {icao: '', icaoStruct: ICAO.emptyValue(), name, freqMHz, freqBCD16: 0, type} as FacilityFrequency;
+}
+
+/** The airport with what the builder does not set changed on its runways, one change for each runway in its order */
+function withRunways(facility: AirportFacility, changes: Partial<AirportRunway>[]): AirportFacility {
+    const runways = facility.runways.map((runway, i) => ({...runway, ...changes[i]}) as AirportRunway);
+    return {...facility, runways} as AirportFacility;
+}
+
+const LEFT = RunwayDesignator.RUNWAY_DESIGNATOR_LEFT;
+const RIGHT = RunwayDesignator.RUNWAY_DESIGNATOR_RIGHT;
 
 /**
  * The test database of the waypoint pages: the names the tests of the KLN 89's waypoint pages use. HOME (pages.ts) is
@@ -18,6 +40,17 @@ function dm(degrees: number, minutes: number): number {
  *   entry of the intersection list.
  * - The variation of a VOR is given as the sim stores it, west positive (VorOptions.magneticVariation).
  * - The NDB KLO, far from HOME in region LW (the KLN 89's own abbreviation MCD), shares its ident with the VOR.
+ * - The airports in their scan order: KAIG, KFWA, KHEL, KHML, KHPV, KLIT, KPRV, LWSK, YSRI. KLIT is the trainer's
+ *   example of APT 1 (ADAMS FIELD, LITTLE ROCK, Arkansas, 263 ft); KFWA's name is shortened by the rules of 3-26; YSRI
+ *   (south and east, Australia) is military, KPRV private; KHEL, KHML and KHPV are heliports (no runway, the SDK's class
+ *   HeliportOnly, as the sim marks one), KHML military and KHPV private too; LWSK in region LW is in Macedonia (MCD).
+ *   Every one sorts after KAIG, so the fill-in of K stays KAIG; that of KL is KLIT. KLIT has an ILS and an RNAV
+ *   approach, YSRI a VOR approach, the others none (APT 3).
+ * - After YSRI, so that the scans and fill-ins above stay: ZBAA, ZSSS, ZYTL (APT 4 and APT 5). ZBAA has seven runways,
+ *   given in no order, with each surface word, lighting and designators, and seven comm frequencies (one HF, an AFIS,
+ *   an FSS) with an ILS frequency (type 0) among them; ZSSS one runway 14-32 of 3300 ft at a heading of 144 true, and
+ *   three frequencies; ZYTL two runways and only an ILS frequency. KLIT and the other airports have one runway of
+ *   5000 ft and no frequency.
  * - duplicateWaypoints() adds the five DUP of the Duplicate Waypoint page's scrolling; they are kept apart, because a
  *   VOR and an intersection more would change the scans and the matches the tests of the waypoint pages rely on.
  */
@@ -46,6 +79,58 @@ export function testDatabase(): Facility[] {
         intersection('CANNE', 43.55, 7.0, {region: 'LF'}),
 
         airport('KAIG', 45.15, -89.11, {name: 'LANGLADE CO', city: 'ANTIGO'}),
+        airport('KFWA', 40.98, -85.19, {name: 'FORT WAYNE INTERNATIONAL', city: 'FORT WAYNE, Indiana', region: 'K5', elevationFt: 815}),
+        airport('KHEL', 44.36, -89.84, {name: 'RIVERVIEW HELIPORT', city: 'WISCONSIN RAPIDS, Wisconsin', region: 'K5', elevationFt: 1015, runways: []}),
+        airport('KHML', 31.28, -85.71, {name: 'ARMY HELIPAD', city: 'FORT RUCKER, Alabama', region: 'K7', elevationFt: 301, runways: [], privateType: AirportPrivateType.Military}),
+        airport('KHPV', 39.74, -104.99, {name: 'HOSPITAL HELIPAD', city: 'DENVER, Colorado', region: 'K2', elevationFt: 5280, runways: [], privateType: AirportPrivateType.Private}),
+        airport('KLIT', dm(34, 43.74), -dm(92, 13.47), {
+            name: 'ADAMS FIELD', city: 'LITTLE ROCK, Arkansas', region: 'K7', elevationFt: 263,
+            approaches: approaches(ApproachType.APPROACH_TYPE_ILS, ApproachType.APPROACH_TYPE_RNAV),
+        }),
+        airport('KPRV', 30.5, -97.5, {name: 'BIG NORTH FIELD', city: 'ANYTOWN, Texas', region: 'K4', elevationFt: 704, privateType: AirportPrivateType.Private}),
+        airport('LWSK', dm(41, 57.67), dm(21, 37.27), {name: 'SKOPJE', city: 'SKOPJE', region: 'LW', elevationFt: 781}),
+        airport('YSRI', -dm(33, 36.0), dm(150, 46.83), {name: 'RAAF BASE RICHMOND', city: 'RICHMOND, New South Wales', region: 'YM', elevationFt: 67, privateType: AirportPrivateType.Military, approaches: approaches(ApproachType.APPROACH_TYPE_VOR)}),
+        withRunways(airport('ZBAA', 40.08, 116.58, {
+            name: 'CAPITAL', city: 'BEIJING', region: 'ZB', elevationFt: 116,
+            runways: [
+                {heading: 180, lengthFt: 12467, surface: RunwaySurfaceType.Concrete},
+                {heading: 40, lengthFt: 8000, surface: RunwaySurfaceType.Grass},
+                {heading: 180, lengthFt: 13000},
+                {heading: 90, lengthFt: 10141},
+                {heading: 140, lengthFt: 7500, surface: RunwaySurfaceType.Gravel},
+                {heading: 100, lengthFt: 2500, surface: RunwaySurfaceType.WaterFSX},
+                {heading: 120, lengthFt: 600, surface: RunwaySurfaceType.Dirt},
+            ],
+            frequencies: [
+                frequency(FacilityFrequencyType.ATIS, 127.6, 'ATIS'),
+                frequency(FacilityFrequencyType.None, 110.3, 'ILS 36R'),
+                frequency(FacilityFrequencyType.Unicom, 122.8, 'BEIJING INFORMATION'),
+                frequency(FacilityFrequencyType.Ground, 121.7, 'GROUND'),
+                frequency(FacilityFrequencyType.Tower, 118.5, 'TOWER'),
+                frequency(FacilityFrequencyType.Clearance, 121.95, 'DELIVERY'),
+                frequency(FacilityFrequencyType.Approach, 120.3, 'APPROACH'),
+                frequency(FacilityFrequencyType.FSS, 8.867, 'BEIJING RADIO'),
+            ],
+        }), [
+            {lighting: RunwayLightingType.FullTime},
+            {},
+            {lighting: RunwayLightingType.Frequency, designatorCharPrimary: LEFT, designatorCharSecondary: RIGHT},
+            {lighting: RunwayLightingType.PartTime, designatorCharPrimary: RIGHT, designatorCharSecondary: LEFT},
+            {lighting: RunwayLightingType.FullTime},
+        ]),
+        airport('ZSSS', 31.2, 121.33, {
+            name: 'HONGQIAO', city: 'SHANGHAI', region: 'ZS', elevationFt: 10, runways: [{heading: 144, lengthFt: 3300}],
+            frequencies: [
+                frequency(FacilityFrequencyType.ATIS, 132.25),
+                frequency(FacilityFrequencyType.Ground, 121.65),
+                frequency(FacilityFrequencyType.Tower, 118.1),
+            ],
+        }),
+        airport('ZYTL', 38.97, 121.54, {
+            name: 'ZHOUSHUIZI', city: 'DALIAN', region: 'ZY', elevationFt: 107,
+            runways: [{heading: 100, lengthFt: 3000}, {heading: 280, lengthFt: 10827}],
+            frequencies: [frequency(FacilityFrequencyType.None, 109.5, 'ILS 10')],
+        }),
     ];
 }
 

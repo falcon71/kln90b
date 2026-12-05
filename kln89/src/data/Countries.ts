@@ -1,5 +1,5 @@
 import {Facility} from "@microsoft/msfs-sdk";
-import {getCountry} from "@klncore/data/CountryMap";
+import {getCountry, getRegionOrCountry} from "@klncore/data/CountryMap";
 
 /**
  * The regions whose country the KLN 89 abbreviates otherwise than the core's map (klncore's CountryMap, the list of the
@@ -19,4 +19,14 @@ export function countryOf(facility: Facility): string {
         return KLN89_COUNTRIES[facility.region];
     }
     return getCountry(facility);
+}
+
+/**
+ * The state, province or country of an airport on row 3 of APT 1 (3-45; appendix D): the core's getRegionOrCountry, the
+ * state or province from the sim's city, and otherwise the country of the region with the KLN 89's own abbreviations,
+ * as countryOf gives it
+ */
+export function regionOrCountryOf(facility: Facility): string {
+    const regionOrCountry = getRegionOrCountry(facility);
+    return regionOrCountry === getCountry(facility) ? countryOf(facility) : regionOrCountry;
 }

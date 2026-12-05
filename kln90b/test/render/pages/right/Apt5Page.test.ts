@@ -1,13 +1,17 @@
 import {describe, expect, it, vi} from 'vitest';
-import {bootUnit, HeadlessUnit} from '../../../harness/boot';
+import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {airport} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
-import {storedSetting} from '../../../harness/storage';
+import {savedIcao, savedUserWaypoints, storedSetting} from '../../../harness/storage';
 import {collectStatusMessages} from '../../../harness/statusLine';
 
 // 3-47: APT 5 holds three lines of 11 characters of remarks per airport, OTH 4 lists the airports that have remarks.
-// The stored slot (rmk0: ident of 4 characters plus the three lines) is persisted user data, docs/architecture.md Core 7.
+// The stored slot is persisted user data, docs/architecture.md Core 7: since #562 (remarkFormat 2) the V2 ICAO of the
+// airport plus the three lines; the slots of earlier versions (remarkFormat 0, the ident of 4 characters plus the
+// three lines) are converted at the boot. The hand-written slots below are of format 0, so they take that way.
 const KAAA = () => airport('KAAA', 47, 8);
+/** The V2 ICAO string of the database airport KAAA, in front of the lines of a slot of format 2 */
+const KAAA_V2 = 'A          KAAA    ';
 
 describe('APT 5 remarks', () => {
     it('stores a remark line entered on APT 5 under rmk0', async () => {
@@ -25,7 +29,7 @@ describe('APT 5 remarks', () => {
         await vi.advanceTimersByTimeAsync(1000);
 
         expect(unit.errors).toEqual([]);
-        expect(storedSetting(unit, 'rmk0')).toBe('KAAAFUEL       ' + ' '.repeat(22));
+        expect(storedSetting(unit, 'rmk0')).toBe(KAAA_V2 + 'FUEL       ' + ' '.repeat(22));
         expect(Screen.read().rows('R')[2]).toBe('FUEL       ');
     });
 
@@ -46,7 +50,7 @@ describe('APT 5 remarks', () => {
         await vi.advanceTimersByTimeAsync(1000);
 
         expect(unit.errors).toEqual([]);
-        expect(storedSetting(unit, 'rmk0')).toBe('KAAA' + ' '.repeat(11) + 'CTAF       ' + 'EXTRA      ');
+        expect(storedSetting(unit, 'rmk0')).toBe(KAAA_V2 + ' '.repeat(11) + 'CTAF       ' + 'EXTRA      ');
         expect(Screen.read().rows('R').slice(2, 5)).toEqual(['           ', 'CTAF       ', 'EXTRA      ']);
     });
 
@@ -145,7 +149,7 @@ describe('APT 5 remarks of an 11th airport (#92)', () => {
 
         expect(await enterRemark(unit)).toEqual([]);
         await vi.advanceTimersByTimeAsync(1000);
-        expect(storedSetting(unit, 'rmk9')).toBe('KAAAMOTEL      ' + ' '.repeat(22));
+        expect(storedSetting(unit, 'rmk9')).toBe(KAAA_V2 + 'MOTEL      ' + ' '.repeat(22));
     });
 
     // 3-47, C-2: RMKS FULL is for the 101st airport; with ten airports stored the 11th must be accepted
@@ -178,7 +182,7 @@ describe('APT 5 remarks in a full list (3-47, C-2)', () => {
         const unit = await bootUnit({facilities: [KAAA()], position: {lat: 47, lon: 8}, storage: fullList('K099')});
 
         expect(await enterMotel(unit)).toEqual(['RMKS FULL']);
-        expect(unit.props.remarksManager.getAirportsWithRemarks()).not.toContain('KAAA');
+        expect(unit.props.remarksManager.getWaypointsWithRemarks().map(icao => icao.ident)).not.toContain('KAAA');
     });
 });
 
@@ -188,7 +192,79 @@ describe('APT 5 remarks of an airport in a full list (#92)', () => {
         const unit = await bootUnit({facilities: [KAAA()], position: {lat: 47, lon: 8}, storage: fullList('KAAA')});
 
         expect(await enterMotel(unit)).toEqual([]);
-        expect(storedSetting(unit, 'rmk99')).toBe('KAAAMOTEL      ' + ' '.repeat(22));
+        expect(storedSetting(unit, 'rmk99')).toBe(KAAA_V2 + 'MOTEL      ' + ' '.repeat(22));
+    });
+});
+
+// #562: a user airport and a database airport may share an ident; the remarks are keyed by the ICAO, so each keeps its own
+describe('APT 5 remarks of two airports of one ident (#562)', () => {
+    it('a user airport and the database airport of one ident keep their own remarks', async () => {
+        const unit = await bootUnit({
+            facilities: [KAAA()], position: {lat: 47, lon: 8},
+            storage: {
+                ...savedUserWaypoints([{kind: 'apt', ident: 'KAAA', lat: 47.1, lon: 8.1}]),
+                aptPageWpt: savedIcao('A', 'XX', 'KAAA'),
+                remarkFormat: 2,
+                rmk0: KAAA_V2 + 'DATABASE   ' + ' '.repeat(22),
+            },
+        });
+        await settle(unit);
+        await unit.panel.selectPage('R', 'APT 5');
+        expect(rowsR().slice(2, 5)).toEqual(['', '', '']); // The user airport has none of the database airport's remarks
+
+        await unit.panel.cursor('R');
+        await cursorToRow(unit, 2);
+        await unit.panel.type('R', 'USER');
+        await unit.panel.ent();
+        await unit.panel.cursor('R');
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(unit.errors).toEqual([]);
+        expect(storedSetting(unit, 'rmk0')).toBe(KAAA_V2 + 'DATABASE   ' + ' '.repeat(22));
+        expect(storedSetting(unit, 'rmk1')).toBe('AXX        KAAA    ' + 'USER       ' + ' '.repeat(22));
+
+        // The database airport itself: the loader's repository answers an airport's ICAO by its uid, which has no region, so
+        // it would give the user airport
+        unit.props.memory.aptPage.facility = KAAA();
+        await unit.panel.selectPage('R', 'APT 4');
+        await unit.panel.selectPage('R', 'APT 5');
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(rowsR().slice(2, 5)).toEqual(['DATABASE', '', '']);
+    });
+});
+
+// KLN 89 trainer, 2026-12-05 (docs/kln89-trainer-record.md): a remark cleared to blank lines stays on the list until it is
+// deleted there (#567)
+describe('APT 5 remark cleared to blank lines (#567)', () => {
+    it('keeps the airport on the remarks list with blank lines on APT 5 until OTH 4 deletes it', async () => {
+        const unit = await bootUnit({facilities: [KAAA()], position: {lat: 47, lon: 8}});
+        await unit.panel.selectPage('R', 'APT 5');
+        await unit.panel.cursor('R');
+        for (let i = 0; i < 10 && unit.panel.focused('R').row !== 2; i++) {
+            await unit.panel.outer('R', 1);
+        }
+        await unit.panel.type('R', 'FUEL');
+        await unit.panel.ent();
+        for (let i = 0; i < 10 && unit.panel.focused('R').row !== 2; i++) {
+            await unit.panel.outer('R', -1);
+        }
+        expect(unit.panel.focused('R').row).toBe(2);
+        await unit.panel.inner('R', 1); // The click that starts an entry on a line with text clears it to an A
+        await unit.panel.inner('R', -1); // The A turns back to a blank
+        await unit.panel.ent();
+        await unit.panel.cursor('R');
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(unit.errors).toEqual([]);
+        expect(storedSetting(unit, 'rmk0')).toBe(KAAA_V2 + ' '.repeat(33));
+        expect(unit.props.remarksManager.getWaypointsWithRemarks().map(icao => icao.ident)).toEqual(['KAAA']);
+        expect(Screen.read().rows('R').slice(2, 5)).toEqual(['           ', '           ', '           ']);
+
+        await unit.panel.selectPage('L', 'OTH 4');
+        await unit.panel.cursor('L');
+        await unit.panel.clr();
+        await unit.panel.ent();
+        expect(unit.props.remarksManager.getWaypointsWithRemarks()).toEqual([]);
     });
 });
 

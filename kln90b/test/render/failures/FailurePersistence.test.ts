@@ -63,10 +63,10 @@ describe('failure persistence', () => {
     });
 
     it('the existing settings keep their values', async () => {
-        const unit = await bootUnit({storage: {failure_arinc429Out: '{}', fastGpsAcquisition: false, rmk0: 'TEST REMARK'}});
+        const unit = await bootUnit({storage: {failure_arinc429Out: '{}', fastGpsAcquisition: false, remarkFormat: 2, rmk0: 'A          TEST    REMARK'}});
 
         expect(unit.props.userSettings.getSetting('fastGpsAcquisition').get()).toBe(false);
-        expect(KLN90BUserRemarkSettings.getManager(unit.props.bus).getSetting('rmk0').get()).toBe('TEST REMARK');
+        expect(KLN90BUserRemarkSettings.getManager(unit.props.bus).getSetting('rmk0').get()).toBe('A          TEST    REMARK'); // #562: a remark slot of format 2, which no conversion touches
         expect(unit.props.failures.isActive('arinc429Out')).toBe(true);
     });
 });

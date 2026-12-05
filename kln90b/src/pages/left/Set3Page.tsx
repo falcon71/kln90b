@@ -4,7 +4,7 @@ import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {SelectField} from "../../controls/selects/SelectField";
 import {SURFACE_HRD, SURFACE_HRD_SFT} from "../../settings/KLN90BUserSettings";
-import {padInt} from "../../data/NumberFormat";
+import {padInt} from "@klncore/data/NumberFormat";
 
 
 type Set3PageTypes = {

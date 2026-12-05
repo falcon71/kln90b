@@ -15,6 +15,7 @@ import {Oth1Page} from '../../../src/pages/Oth1Page';
 import {Oth2Page} from '../../../src/pages/Oth2Page';
 import {Set1Page} from '../../../src/pages/Set1Page';
 import {Set12Page} from '../../../src/pages/Set12Page';
+import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page} from '../../../src/pages/AptPage';
 import {Vor1Page, Vor2Page} from '../../../src/pages/VorPage';
 import {Ndb1Page, Ndb2Page} from '../../../src/pages/NdbPage';
 import {Int1Page, Int2Page} from '../../../src/pages/IntPage';
@@ -42,6 +43,12 @@ const BUILT: Record<string, unknown> = {
     'OTH 2': Oth2Page,
     'SET 8': Set8Page,
     'SET 12': Set12Page,
+    'APT 1': Apt1Page,
+    'APT 2': Apt2Page,
+    'APT 3': Apt3Page,
+    'APT 4': Apt4Page,
+    'APT 5': Apt5Page,
+    'APT 6': Apt6Page,
     'VOR 1': Vor1Page,
     'VOR 2': Vor2Page,
     'NDB 1': Ndb1Page,
@@ -52,7 +59,6 @@ const BUILT: Record<string, unknown> = {
 
 /** The session that builds each slot that is still a placeholder, by the page id without padding */
 const SESSIONS: Record<string, number> = {
-    'APT 1': 5, 'APT 2': 5, 'APT 3': 5, 'APT 4': 5, 'APT 5': 5, 'APT 6': 5,
     'USR 0': 6, 'USR 1': 6, 'USR 2': 6, 'USR 3': 6,
     'ACT': 10,
     'NAV 1': 8, 'NAV 2': 8, 'NAV 3': 8, 'NAV 4': 12,

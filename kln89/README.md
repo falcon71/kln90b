@@ -11,7 +11,9 @@ over a power cycle. The unit runs a simulated GPS receiver: it searches from the
 believable time, and its clock then follows the satellites. OTH 1 shows the receiver's state, GPS altitude and error,
 OTH 2 the satellites, which the pilot can deselect, SET 1 takes a position by coordinates or by a waypoint's ident,
 and SET 12 holds the fictitious setting of fast GPS acquisition. VOR, NDB and INT 1 and 2 show any VOR, NDB or
-intersection of the sim's database, called up by its ident or by scanning; SET 5 sets the first character of an ident
+intersection of the sim's database, called up by its ident or by scanning, and APT 1 to 6 any airport: its elevation,
+name, city and position, its airspace, time zone and approaches, its runways, its frequencies and the pilot's own
+remarks, which the unit keeps; SET 5 sets the first character of an ident
 entry, and an entered ident is approved on the waypoint's page or chosen among duplicates. In keyboard mode the PC
 keyboard types into the unit, as on the KLN 90B. Unlike the real unit, it has no search by name. After the start-up it shows the frame of its screen: the status column
 with fixed values, the page bar and the page id. The knobs walk through the page types and their pages; every page

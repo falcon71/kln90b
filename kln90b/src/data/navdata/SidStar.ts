@@ -31,7 +31,7 @@ import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType, ProcedureInformati
 import {Degrees, NauticalMiles} from "@klncore/data/Units";
 import {roundBearing} from "../Coordinates";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
-import {padInt} from "../NumberFormat";
+import {padInt} from "@klncore/data/NumberFormat";
 import {Sensors} from "../../Sensors";
 import {NavPageState} from "../VolatileMemory";
 import {buildIcaoWithAirport, isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";

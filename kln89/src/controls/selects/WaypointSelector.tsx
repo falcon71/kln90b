@@ -147,7 +147,7 @@ function facilityTypeOf(searchType: FacilitySearchType): FacilityType {
 }
 
 /**
- * The ident of a waypoint page, VOR, NDB and INT 1 and 2 (3-13, 3-14, 3-21; spec of session 4, section 7): one cell per
+ * The ident of a waypoint page, APT, VOR, NDB and INT (3-13, 3-14, 3-21; spec of session 4, section 7): one cell per
  * character, each a cursor stop. The inner knob on a cell steps its character (IdentCells.ts) and searches the first
  * waypoint of the page's type whose ident starts with the cells up to the cursor; the waypoint fills the cells after
  * the cursor. Without a match the cells after the cursor are blank. Every result goes to the page at once, without
@@ -193,13 +193,13 @@ export abstract class WaypointSelector<T extends Facility> implements UiElement 
 
     /**
      * @param props the services: the facility loader, SET 5, the bus for errors
-     * @param length the cells of the ident: 3 for a VOR or an NDB, 5 for an intersection
+     * @param length the cells of the ident: 3 for a VOR or an NDB, 4 for an airport, 5 for an intersection
      * @param searchType the type the page shows
      * @param state the page's state, whose ident the cells show
      * @param changed called with the waypoint a click found and its ident, or with null and the typed ident
      */
     protected constructor(protected readonly props: PageProps,
-                          public readonly length: 3 | 5,
+                          public readonly length: 3 | 4 | 5,
                           private readonly searchType: FacilitySearchType,
                           private readonly state: WaypointPageState,
                           private readonly changed: (facility: T | null, ident: string) => void) {

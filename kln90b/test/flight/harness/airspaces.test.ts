@@ -3,7 +3,7 @@ import {BoundaryType, FacilitySearchType, UnitType} from '@microsoft/msfs-sdk';
 import {Flight} from '../../harness/flight/Flight';
 import {World} from '../../harness/flight/World';
 import {ManualPilot} from '../../harness/flight/pilots';
-import {airspace} from '../../harness/navdata/airspaces';
+import {airspace} from '@klncore/testing/navdata/airspaces';
 import {vor} from '@klncore/testing/navdata/builders';
 
 describe('World airspaces', () => {

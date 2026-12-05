@@ -1,10 +1,10 @@
-import {FSComponent, Subscription, VNode} from '@microsoft/msfs-sdk';
+import {FSComponent, IcaoValue, Subscription, VNode} from '@microsoft/msfs-sdk';
 import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {List} from "../../controls/List";
 import {SimpleListItem} from "../../controls/ListItem";
-import {RemarksChangedEvent} from "../../settings/RemarksManager";
+import {RemarksChangedEvent} from "@klncore/settings/RemarksManager";
 
 
 type Oth4PageTypes = {
@@ -22,12 +22,7 @@ export class Oth4Page extends SixLineHalfPage {
     constructor(props: PageProps) {
         super(props);
 
-        const list = this.props.remarksManager.getAirportsWithRemarks().map(ident => new SimpleListItem({
-            bus: this.props.bus,
-            value: ident,
-            fulltext: ident,
-            onDelete: this.deleteRemark.bind(this),
-        }));
+        const list = this.buildList();
 
         this.children = new UIElementChildren<Oth4PageTypes>({
             rmksList: new List(UIElementChildren.forList(list)),
@@ -51,12 +46,7 @@ export class Oth4Page extends SixLineHalfPage {
     }
 
     private refreshList() {
-        const list = this.props.remarksManager.getAirportsWithRemarks().map(ident => new SimpleListItem({
-            bus: this.props.bus,
-            value: ident,
-            fulltext: ident,
-            onDelete: this.deleteRemark.bind(this),
-        }));
+        const list = this.buildList();
 
         this.children.get("rmksList").refresh(UIElementChildren.forList(list));
 
@@ -64,8 +54,18 @@ export class Oth4Page extends SixLineHalfPage {
 
     }
 
-    private deleteRemark(ident: string) {
-        this.props.remarksManager.deleteRemarks(ident);
+    /** 3-47: the airports with remarks, listed by ident; a row stands for its airport's ICAO (#562) */
+    private buildList(): SimpleListItem<IcaoValue>[] {
+        return this.props.remarksManager.getWaypointsWithRemarks().map(icao => new SimpleListItem({
+            bus: this.props.bus,
+            value: icao,
+            fulltext: icao.ident,
+            onDelete: this.deleteRemark.bind(this),
+        }));
+    }
+
+    private deleteRemark(icao: IcaoValue) {
+        this.props.remarksManager.deleteRemarks(icao);
     }
 
 

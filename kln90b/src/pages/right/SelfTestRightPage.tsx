@@ -12,7 +12,7 @@ import {Button} from "../../controls/Button";
 import {FourSegmentPage} from "../FourSegmentPage";
 import {AiracPage} from "../AiracPage";
 import {VFROnlyPage} from "../VFROnlyPage";
-import {padInt} from "../../data/NumberFormat";
+import {padInt} from "@klncore/data/NumberFormat";
 import {Inhg} from "@klncore/data/Units";
 import {ObswarningPage} from "../ObsWarningPage";
 import {isBaroTransmitted} from "../../settings/KLN90BPlaneSettings";
