@@ -52,6 +52,16 @@ const MAX_LOCAL_OFFSET_MINUTES = 720;
 
 const MINUTE_MS = 60000;
 
+/**
+ * An offset to UTC, six cells: the sign, always shown, hours and minutes, `+05:30`, `-03:30`, `+00:00` (the KLN 89
+ * trainer, SET 2)
+ * @param minutes the offset in minutes, east of UTC positive
+ */
+export function formatOffset(minutes: number): string {
+    const abs = Math.abs(minutes);
+    return `${minutes < 0 ? '-' : '+'}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`;
+}
+
 /** The zone of SET 2 and the conversion between UTC and the zone, over the user settings `timezone` and `localTimeOffset` */
 export class Timezones {
 
@@ -96,11 +106,7 @@ export class Timezones {
 
     /** The name line of LCL, 16 cells: `Local=UTC+hh:mm `, with the sign always shown */
     public lclNameLine(): string {
-        const minutes = this.localOffsetMinutes();
-        const abs = Math.abs(minutes);
-        const hh = String(Math.floor(abs / 60)).padStart(2, '0');
-        const mm = String(abs % 60).padStart(2, '0');
-        return `Local=UTC${minutes < 0 ? '-' : '+'}${hh}:${mm} `;
+        return `Local=UTC${formatOffset(this.localOffsetMinutes())} `;
     }
 
     /** UTC to the current zone */
@@ -111,6 +117,25 @@ export class Timezones {
     /** The current zone to UTC, for a date or a time the pilot entered in the zone */
     public fromZone(local: TimeStamp): TimeStamp {
         return TimeStamp.create(local.getTimestamp(), this.timezone()).atTimezone(UTC);
+    }
+
+    /**
+     * The time after the pilot entered a date in the current zone: the zone shows the entered date, and its time of day
+     * is unchanged (the KLN 89 trainer, 2026-12-05: a date typed in is taken in the selected zone)
+     * @param utc the time before the entry
+     * @param month 0 for January
+     */
+    public withZoneDate(utc: TimeStamp, year: number, month: number, day: number): TimeStamp {
+        return this.fromZone(this.toZone(utc).withDate(year, month, day));
+    }
+
+    /**
+     * The time after the pilot entered a time of day in the current zone: the zone's date is unchanged, and the clock
+     * starts at the entered hour and minute with the seconds at zero (3-5; the KLN 89 trainer)
+     * @param utc the time before the entry
+     */
+    public withZoneTime(utc: TimeStamp, hours: number, minutes: number): TimeStamp {
+        return this.fromZone(this.toZone(utc).withEnteredTime(hours, minutes));
     }
 
     /** The core's zone type for the current zone; its offset is in hours */

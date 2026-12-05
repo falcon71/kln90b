@@ -214,11 +214,14 @@ describe('the start-up after a power-on by the knob', () => {
         expect(unit.screen.text()).toEqual(SELF_TEST);
     });
 
-    it('shows the frame at NAV 1 after ENT on the Self Test page and on the Initialization page', async () => {
+    it('shows the frame at NAV 1 after ENT on the Self Test, the Initialization and the Data Base page', async () => {
         const {unit} = await startedUnit();
         unit.panel.ent();
         await unit.ticks();
-        expect(unit.screen.text()[0]).toBe('Initialization         ');
+        expect(unit.screen.text()[0]).toBe(' 01 JUN 26   1200 UTC  ');
+        unit.panel.ent();
+        await unit.ticks();
+        expect(unit.screen.text()[0]).toBe('INTERNATIONAL Data Base');
         unit.panel.ent();
         await unit.ticks();
         expect(unit.screen.text()).toEqual(NAV1_FRAME);

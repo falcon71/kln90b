@@ -1,0 +1,29 @@
+import {digits, Editor} from "./Editor";
+import {DEGREE, minutesText, MINUTES_LAYOUT, splitDegreesMinutes, toDegrees} from "./DegreesMinutes";
+
+/**
+ * The latitude, eleven cells: `N 42\u00B056.92'` (3-6; the KLN 89 trainer, 2026-12-05). The parts: the hemisphere, the
+ * tens of the degrees, 0 to 8, so that 90\u00B0 cannot be entered (also 2026-10-08, T9), the degrees, then the minutes digit
+ * by digit. The first click of an entry gives `N` in either direction; the trainer showed it from a value in the north
+ * only, so that it does not depend on the old value is an assumption. Closed, a degree below 10 shows a blank for the
+ * tens (`N  5\u00B0`), open its zero (the trainer, 2026-10-07).
+ */
+export class LatitudeEditor extends Editor<number> {
+
+    /**
+     * @param value the latitude in degrees, north positive
+     * @param onEnter called with the entered latitude in degrees, north positive
+     */
+    constructor(private readonly value: () => number, onEnter: (degrees: number) => void) {
+        super([{values: ['N', 'S'], openingValue: 0}, ' ', {values: digits(8)}, {values: digits(9)}, DEGREE, ...MINUTES_LAYOUT], onEnter);
+    }
+
+    protected closedText(): string {
+        const {negative, degrees, hundredths} = splitDegreesMinutes(this.value());
+        return `${negative ? 'S' : 'N'} ${String(degrees).padStart(2, ' ')}${DEGREE}${minutesText(hundredths)}`;
+    }
+
+    protected partsToValue([hemisphere, tens, ones, ...minutes]: number[]): number {
+        return toDegrees(hemisphere === 1, tens * 10 + ones, minutes);
+    }
+}

@@ -1,0 +1,262 @@
+import {FSComponent, NodeReference, VNode} from '@microsoft/msfs-sdk';
+import {EnterResult, Field} from "../../pages/CursorController";
+import {NO_CHILDREN} from '../../pages/Page';
+import {TickController} from "@klncore/TickController";
+import {CursorLook, showFieldLook} from "../FieldLook";
+
+/** The glyph of a cell that is not entered yet: the trainer's underscore, a line on dot row 7 of the cell */
+const NOT_ENTERED = '_';
+
+/**
+ * One part of an entry, which the inner knob steps through and the outer knob selects: a day, a month, a digit, the
+ * hours as one value. Its values are texts of one width, in the order of the knob, the lowest first.
+ */
+export interface EditorPart {
+    readonly values: readonly string[];
+    /**
+     * The value the first inner click of an entry gives this part, in either direction: the hemisphere and the sign
+     * (the KLN 89 trainer, 2026-12-05). Only the first part of an entry is set by that click. Without it the first click
+     * gives the lowest value clockwise and the highest counterclockwise.
+     */
+    readonly openingValue?: number;
+}
+
+/** The cells of an editor, in order: its parts and the fixed texts between them (a blank, `\u00B0`, `.`, `:`) */
+export type EditorLayout = readonly (EditorPart | string)[];
+
+/** The texts 00 to the given number, two digits each */
+export function twoDigits(from: number, to: number): string[] {
+    const texts = [];
+    for (let i = from; i <= to; i++) {
+        texts.push(String(i).padStart(2, '0'));
+    }
+    return texts;
+}
+
+/** The digits 0 to the given one */
+export function digits(to: number): string[] {
+    const texts = [];
+    for (let i = 0; i <= to; i++) {
+        texts.push(String(i));
+    }
+    return texts;
+}
+
+/**
+ * A field whose value the pilot enters part by part (spec of session 2, section 8; the KLN 89 trainer, 2026-12-05).
+ * The KLN 90B's controls/editors/Editor.tsx was the start. What differs:
+ * - The parts are values of the base class (EditorPart), not child fields with elements of their own. An entry shows as
+ *   at most three elements: the cells before the active part, the active part, the cells after it. The screen contract
+ *   allows one font class per element, and the active part is in reverse video while the rest is underlined.
+ * - The first inner click opens the entry on the first part with its first value in the direction turned (the lowest
+ *   clockwise, the highest counterclockwise), or with the part's opening value; every other part shows underscores
+ *   until the inner knob gives it a value. The old value is never the start.
+ * - Closed, the field shows the text of its subclass, which reads the value each display tick; the KLN 90B's editors
+ *   hold the value. So a date or a time shown from the clock runs, and stands still only while an entry is open.
+ * - An invalid entry closes with the old value and keeps the cursor; the subclass's onInvalid is told, and no message
+ *   is published (the Initialization page has no scratchpad; SET 2 gives its own message).
+ * - The cursor's look is the data field's: underlined, and on the dark tick the characters go dark while the underline
+ *   stays (CursorLook.UnderlineStaysLit). No keyboard input yet (session 4).
+ *
+ * The rules, all from the trainer of 2026-12-05 (docs/kln89-trainer-data/2026-12-05/report-startup-pages.md):
+ * - Closed with the cursor: the whole field underlined, the blanks inside too.
+ * - Open: the active part in reverse video, every other cell underlined. On the dark tick the reverse cells go
+ *   completely dark and the other cells' characters go dark with their underline lit.
+ * - Open, the outer knob moves between the parts and stops at both ends: it cannot leave the field (also 2026-10-08, T1).
+ * - ENT accepts, a part never touched taking its lowest value (also 2026-10-08, T5), and the cursor moves on. CLR
+ *   closes with the old value and the cursor stays (also 2026-10-08, T2). Closed, the editor takes neither.
+ * - CRSR during an entry turns the cursor off with the old value back (2026-10-08, T3).
+ */
+export abstract class Editor<T> implements Field {
+    readonly children = NO_CHILDREN;
+    public isFocused = false;
+    public isReadonly = false;
+    /** Called when ENT finds an entry that is no value, a date that does not exist */
+    public onInvalid?: () => void;
+
+    private readonly parts: EditorPart[];
+    /** The index of each part's value in the open entry; null for a part not entered yet */
+    private readonly entry: (number | null)[];
+    private open = false;
+    /** The index of the active part of the open entry */
+    private active = 0;
+
+    private readonly beforeRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    private readonly activeRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    private readonly afterRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+
+    /**
+     * @param layout the parts and the fixed texts of the field
+     * @param enterCallback called with the entered value when ENT accepts it
+     */
+    protected constructor(private readonly layout: EditorLayout, private readonly enterCallback: (value: T) => void) {
+        this.parts = layout.filter((item): item is EditorPart => typeof item !== 'string');
+        for (const part of this.parts) {
+            if (part.values.some(value => value.length !== part.values[0].length)) {
+                throw new Error(`The values of an editor part have different widths: ${part.values.join('|')}`);
+            }
+        }
+        this.entry = this.parts.map(() => null);
+    }
+
+    /** The text of the closed field, as wide as the field. It is read each display tick */
+    protected abstract closedText(): string;
+
+    /**
+     * The value of a complete entry, or null when it is none (a date that does not exist)
+     * @param values the index of each part's value, in the order of the parts
+     */
+    protected abstract partsToValue(values: number[]): T | null;
+
+    public get isEntered(): boolean {
+        return this.open;
+    }
+
+    public render(): VNode {
+        //A page that appears with the cursor on the editor shows it underlined from its first render, as Button does
+        return (<span>
+            <span ref={this.beforeRef} class={this.isFocused ? 'underlined' : ''}>{this.closedText()}</span>
+            <span ref={this.activeRef}></span>
+            <span ref={this.afterRef}></span>
+        </span>);
+    }
+
+    public tick(blink: boolean): void {
+        if (!TickController.checkRef(this.beforeRef, this.activeRef, this.afterRef)) {
+            return;
+        }
+        const [before, active, after] = this.open ? this.openTexts() : [this.closedText(), '', ''];
+        Editor.show(this.beforeRef.instance, before);
+        Editor.show(this.activeRef.instance, active);
+        Editor.show(this.afterRef.instance, after);
+
+        showFieldLook(this.beforeRef.instance, this.isFocused, blink, CursorLook.UnderlineStaysLit);
+        showFieldLook(this.afterRef.instance, this.open, blink, CursorLook.UnderlineStaysLit);
+        //The reverse cells go dark as a whole on the dark tick (the trainer)
+        this.activeRef.instance.classList.toggle('inverted', this.open);
+        this.activeRef.instance.classList.toggle('blink', this.open && blink);
+    }
+
+    private static show(element: HTMLElement, text: string): void {
+        if (element.textContent !== text) {
+            element.textContent = text;
+        }
+    }
+
+    /** The cells before the active part, the active part and the cells after it */
+    private openTexts(): [string, string, string] {
+        const texts: [string, string, string] = ['', '', ''];
+        let partIndex = 0;
+        let section = 0;
+        for (const item of this.layout) {
+            if (typeof item === 'string') {
+                texts[section] += item;
+                continue;
+            }
+            const value = this.entry[partIndex];
+            const text = value === null ? NOT_ENTERED.repeat(item.values[0].length) : item.values[value];
+            if (partIndex === this.active) {
+                texts[1] = text;
+                section = 2;
+            } else {
+                texts[section] += text;
+            }
+            partIndex++;
+        }
+        return texts;
+    }
+
+    public setFocused(focused: boolean): void {
+        if (!focused) {
+            this.close();
+        }
+        this.isFocused = focused;
+    }
+
+    private close(): void {
+        this.open = false;
+    }
+
+    /** The value a part gets from its first inner click */
+    private firstValue(partIndex: number, step: number): number {
+        const part = this.parts[partIndex];
+        return step > 0 ? 0 : part.values.length - 1;
+    }
+
+    private turn(step: number): boolean {
+        if (!this.open) {
+            this.open = true;
+            this.active = 0;
+            this.entry.fill(null);
+            this.entry[0] = this.parts[0].openingValue ?? this.firstValue(0, step);
+            return true;
+        }
+        const count = this.parts[this.active].values.length;
+        const value = this.entry[this.active];
+        //Every part wraps in both directions (the trainer, 2026-10-08, T4, and 2026-12-05)
+        this.entry[this.active] = value === null ? this.firstValue(this.active, step) : (value + step + count) % count;
+        return true;
+    }
+
+    innerLeft(): boolean {
+        return this.turn(-1);
+    }
+
+    innerRight(): boolean {
+        return this.turn(1);
+    }
+
+    /** Open, the knob stops at the first part and the entry stays open. Closed, the cursor moves on */
+    outerLeft(): boolean {
+        if (!this.open) {
+            return false;
+        }
+        this.active = Math.max(0, this.active - 1);
+        return true;
+    }
+
+    /** Open, the knob stops at the last part and the entry stays open. Closed, the cursor moves on */
+    outerRight(): boolean {
+        if (!this.open) {
+            return false;
+        }
+        this.active = Math.min(this.parts.length - 1, this.active + 1);
+        return true;
+    }
+
+    isEnterAccepted(): boolean {
+        return this.open;
+    }
+
+    enter(): Promise<EnterResult> {
+        if (!this.open) {
+            return Promise.resolve(EnterResult.Not_Handled);
+        }
+        //A part never touched takes its lowest value: `05 ___ __` gives `05 JAN 00` (the trainer)
+        const value = this.partsToValue(this.entry.map(v => v ?? 0));
+        this.close();
+        if (value === null) {
+            //The old value comes back and the cursor stays on the closed field (the trainer, SET 2)
+            this.onInvalid?.();
+            return Promise.resolve(EnterResult.Handled_Keep_Focus);
+        }
+        this.enterCallback(value);
+        return Promise.resolve(EnterResult.Handled_Move_Focus);
+    }
+
+    clear(): boolean {
+        if (!this.open) {
+            return false;
+        }
+        this.close();
+        return true;
+    }
+
+    isClearAccepted(): boolean {
+        return this.open;
+    }
+
+    public keyboard(key: string): boolean {
+        return false;
+    }
+}

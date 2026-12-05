@@ -10,6 +10,12 @@ import {KLN89BCore, PropsReadyEvent} from '../../src/KLN89BCore';
 import {MainPage} from '../../src/pages/MainPage';
 import {COLUMNS, PAGE_COLUMNS} from '../../src/Screen';
 import {BootOptions, bootUnit, HeadlessUnit} from './boot';
+import {CalendarDate, DateEditor} from '../../src/controls/editors/DateEditor';
+import {TimeEditor} from '../../src/controls/editors/TimeEditor';
+import {LatitudeEditor} from '../../src/controls/editors/LatitudeEditor';
+import {LongitudeEditor} from '../../src/controls/editors/LongitudeEditor';
+import {OffsetEditor} from '../../src/controls/editors/OffsetEditor';
+import {ZoneSelect} from '../../src/controls/selects/ZoneSelect';
 
 // Pages for the tests of the page area, outside the page tree. A file of .ts without JSX: the pages build their
 // elements with FSComponent.buildComponent, as the JSX of the units compiles to
@@ -59,11 +65,11 @@ export async function powerCycleToFrame(unit: HeadlessUnit): Promise<void> {
     unit.panel.power();
     unit.panel.power();
     await unit.advance(START_UP_MS);
-    // One ENT per start-up page: Self Test, then Initialization
-    unit.panel.ent();
-    await unit.ticks();
-    unit.panel.ent();
-    await unit.ticks();
+    // One ENT per start-up page: Self Test, Initialization, then Data Base (the approval of the panel.xml is not VFR)
+    for (let page = 0; page < 3; page++) {
+        unit.panel.ent();
+        await unit.ticks();
+    }
 }
 
 /** The main page of a powered unit */
@@ -360,4 +366,98 @@ export class CursorOnCyclicTestPage extends FullScreenPage {
     render(): VNode {
         return pre(this.children.get('cyclic').render(), ' '.repeat(COLUMNS - 4));
     }
+}
+
+/**
+ * A page over the whole screen with one editor of each kind and the zone select, wired as the Initialization page
+ * wires them: the date and the time are the clock's in the zone, and an entry sets the clock.
+ *
+ * ```
+ * row 0  |04 DEC 26 2252 UTC     |   date 0-8, time 10-13, zone 15-17
+ * row 1  |N 42<deg>56.92'            |   latitude 0-10
+ * row 2  |W 89<deg>55.09'            |   longitude 0-10
+ * row 3  |+00:00                 |   offset 0-5
+ * ```
+ *
+ * The cursor is off when the page appears; CRSR puts it on the date.
+ */
+export class EditorsTestPage extends FullScreenPage {
+    readonly children: UIElementChildren<{
+        date: DateEditor, time: TimeEditor, zone: ZoneSelect, latitude: LatitudeEditor, longitude: LongitudeEditor,
+        offset: OffsetEditor
+    }>;
+    readonly cursorController: CursorController;
+    /** The values of the coordinates and the offset, which their editors show and set */
+    public latitude = 42 + 56.92 / 60;
+    public longitude = -(89 + 55.09 / 60);
+    public offset = 0;
+    /** Every date the date editor passed on, and how often it found an invalid date */
+    public readonly dates: CalendarDate[] = [];
+    public invalidDates = 0;
+
+    constructor(props: PageProps) {
+        super(props);
+        const zoneNow = () => props.timezones.toZone(props.clock.now());
+        this.children = new UIElementChildren({
+            date: new DateEditor(zoneNow, date => {
+                this.dates.push(date);
+                props.clock.set(props.timezones.withZoneDate(props.clock.now(), date.year, date.month, date.day));
+            }),
+            time: new TimeEditor(zoneNow, (hours, minutes) => props.clock.set(props.timezones.withZoneTime(props.clock.now(), hours, minutes))),
+            zone: new ZoneSelect(props.timezones),
+            latitude: new LatitudeEditor(() => this.latitude, value => this.latitude = value),
+            longitude: new LongitudeEditor(() => this.longitude, value => this.longitude = value),
+            offset: new OffsetEditor(() => this.offset, value => this.offset = value),
+        });
+        this.children.get('date').onInvalid = () => this.invalidDates++;
+        this.cursorController = new CursorController(this.children);
+    }
+
+    render(): VNode {
+        const c = this.children;
+        return pre(
+            c.get('date').render(), ' ', c.get('time').render(), ' ', c.get('zone').render(), `${' '.repeat(5)}\n`,
+            c.get('latitude').render(), `${' '.repeat(12)}\n`,
+            c.get('longitude').render(), `${' '.repeat(12)}\n`,
+            c.get('offset').render(), ' '.repeat(17),
+        );
+    }
+}
+
+/** The screen of one flash cycle: the text, the masks of the lit ticks and the mask of the dark tick */
+export interface FlashLooks {
+    text: string[];
+    lit: string[];
+    dark: string[];
+}
+
+/**
+ * Runs four display ticks, one cycle of the flash, and returns the screen. The text must be the same at every tick and
+ * the three lit ticks must look the same; the dark tick is the one whose mask has a dark cell or a lone underline, or a
+ * lit tick when nothing flashes
+ */
+export async function flashLooks(unit: HeadlessUnit): Promise<FlashLooks> {
+    const reads: { text: string[], mask: string[] }[] = [];
+    for (let i = 0; i < 4; i++) {
+        await unit.ticks();
+        reads.push({text: unit.screen.text(), mask: unit.screen.mask()});
+    }
+    const isDark = (mask: string[]) => mask.some(row => /[Bu]/.test(row));
+    const dark = reads.filter(read => isDark(read.mask));
+    const lit = reads.filter(read => !isDark(read.mask));
+    if (dark.length > 1 || lit.some(read => read.mask.join('|') !== lit[0].mask.join('|'))
+        || reads.some(read => read.text.join('|') !== reads[0].text.join('|'))) {
+        throw new Error(`flashLooks: not one flash cycle: ${JSON.stringify(reads)}`);
+    }
+    return {text: reads[0].text, lit: lit[0].mask, dark: (dark[0] ?? lit[0]).mask};
+}
+
+/** Boots a powered unit, shows the editors' test page and turns the cursor on, which puts it on the date */
+export async function editorsUnit(options: BootOptions = {}): Promise<{ unit: HeadlessUnit, props: PageProps, page: EditorsTestPage }> {
+    const {unit, props} = await poweredUnit(options);
+    const page = new EditorsTestPage(props);
+    await showOverlayTestPage(unit, page);
+    unit.panel.crsr();
+    await unit.ticks();
+    return {unit, props, page};
 }

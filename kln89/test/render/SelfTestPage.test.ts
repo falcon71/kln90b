@@ -161,7 +161,7 @@ describe('Self Test page', () => {
         unit.panel.ent();
         await unit.ticks();
         expect(unit.core.pageManager.getMainPage()!.getOverlayPage()).toBeInstanceOf(InitializationPage);
-        expect(unit.screen.text()[0]).toBe('Initialization         ');
+        expect(unit.screen.text()[0]).toBe(' 01 JUN 26   1200 UTC  ');
         expect(unit.errors).toEqual([]);
     });
 });

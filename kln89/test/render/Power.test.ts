@@ -47,6 +47,9 @@ describe('the power knob', () => {
         await unit.ticks(4);
         expect(unit.screen.text()).toEqual([BLANK, BLANK, BLANK, BLANK]);
         await unit.advance(START_UP_MS - 1000);
+        // One ENT per start-up page: Self Test, Initialization, Data Base
+        unit.panel.ent();
+        await unit.ticks();
         unit.panel.ent();
         await unit.ticks();
         unit.panel.ent();

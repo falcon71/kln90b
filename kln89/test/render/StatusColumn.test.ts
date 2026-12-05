@@ -221,6 +221,9 @@ describe('the message prompt', () => {
         publishMessagePrompt(unit, 'steady');
         unit.panel.power();
         await unit.advance(START_UP_MS);
+        // One ENT per start-up page: Self Test, Initialization, Data Base
+        unit.panel.ent();
+        await unit.ticks();
         unit.panel.ent();
         await unit.ticks();
         unit.panel.ent();

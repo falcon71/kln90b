@@ -98,6 +98,23 @@ describe('Timezones', () => {
         expect(tz.fromZone(local).getTimestamp()).toBe(Date.UTC(2000, 1, 29, 22, 55));
     });
 
+    it('takes an entered date in the zone and keeps the zone time of day, at LCL +12:00 on the UTC day before', () => {
+        const {zones: tz} = zones();
+        tz.setLocalOffsetMinutes(720);
+        tz.setIndex(LCL_INDEX);
+        // 2026-06-01 22:55 UTC is 02 JUN 10:55 in the zone
+        const after = tz.withZoneDate(TimeStamp.create(Date.UTC(2026, 5, 1, 22, 55, 17)), 2026, 5, 5);
+        expect(after.getTimestamp()).toBe(Date.UTC(2026, 5, 4, 22, 55, 17));
+    });
+
+    it('takes an entered time in the zone, keeps the zone date and starts at the full minute', () => {
+        const {zones: tz} = zones();
+        tz.setIndex(5);
+        // 2026-06-02 02:30:41 UTC is 01 JUN 21:30 EST: the zone's date is the day before
+        const after = tz.withZoneTime(TimeStamp.create(Date.UTC(2026, 5, 2, 2, 30, 41, 500)), 23, 10);
+        expect(after.getTimestamp()).toBe(Date.UTC(2026, 5, 2, 4, 10, 0));
+    });
+
     it('converts a half-hour offset', () => {
         const {zones: tz} = zones();
         tz.setLocalOffsetMinutes(-210);
