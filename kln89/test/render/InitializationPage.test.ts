@@ -338,7 +338,7 @@ describe('the Initialization page', () => {
         expect(unit.screen.text()[3]).toBe('NAV 1 |                ');
     });
 
-    it('ignores a search that ends after the page was left', async () => {
+    it('publishes no error, logs nothing and writes nothing when a search ends after the page was left', async () => {
         const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         let deferred: ReturnType<typeof deferSearches> | undefined;
         const {unit} = await initializationUnit({}, p => deferred = deferSearches(p));

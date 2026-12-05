@@ -1,4 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {ActualFacilityClient} from '@klncore/data/navdata/KLNFacilityLoader';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {coreSimEnv} from '@klncore/testing/sim/install';
@@ -23,6 +24,12 @@ async function bootProps(facilities = [airport('KAAA', 0, 10)], facilityClient?:
 }
 
 describe('the services in the props', () => {
+    it('creates the facility repository with the limit of user waypoints of the unit', async () => {
+        const {unit} = await bootProps();
+        expect(KLNFacilityRepository.getRepository(unit.core.bus, 500)).toBeDefined();
+        expect(() => KLNFacilityRepository.getRepository(unit.core.bus, 250)).toThrow('limit 500');
+    });
+
     it('has the services, which work on the fake sim and the memory navdata', async () => {
         const props = (await bootProps()).props!;
         expect(props.clock.now().getTimestamp()).toBe(Date.UTC(2026, 5, 1, 12, 0, 0));

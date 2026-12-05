@@ -83,6 +83,8 @@ export class InitializationPage extends FullScreenPage {
         const longitude = props.userSettings.getSetting('lastLongitude');
         this.children = new UIElementChildren<InitializationChildren>({
             //A date and a time entered are taken in the selected zone (the trainer)
+            //An assumption: an invalid date closes the entry with the old date and shows no message, because this page has
+            //no scratchpad. The trainer was not checked for this case on this page (on SET 2 it shows Invald / Ent).
             date: new DateEditor(zoneNow, date => props.clock.set(props.timezones.withZoneDate(props.clock.now(), date.year, date.month, date.day))),
             time: new TimeEditor(zoneNow, (hours, minutes) => props.clock.set(props.timezones.withZoneTime(props.clock.now(), hours, minutes))),
             zone: new ZoneSelect(props.timezones),

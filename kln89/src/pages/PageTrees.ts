@@ -2,9 +2,18 @@ import {PAGE_TYPES, PageType} from "../Screen";
 import {PageProps} from "./Page";
 import {PageTree} from "./PageTreeController";
 import {placeholderPage} from "./PlaceholderPage";
+import {FourLinePage} from "./FourLinePage";
+import {Set2Page} from "./Set2Page";
+import {Set8Page} from "./Set8Page";
 
-/** The numbers of a page type and the session that builds each, in the order the inner knob walks them */
-type Slots = readonly (readonly [number | null, number])[];
+/** A page that is built: its class, which names its type and number */
+type BuiltPage = new (props: PageProps) => FourLinePage;
+
+/**
+ * The slots of a page type in the order the inner knob walks them: a page that is built, or the number of a page and the
+ * session that builds it
+ */
+type Slots = readonly (BuiltPage | readonly [number | null, number])[];
 
 /** The numbers of `first` to `last`, all built by one session */
 function range(first: number, last: number, session: number): Slots {
@@ -16,7 +25,8 @@ function range(first: number, last: number, session: number): Slots {
 }
 
 /**
- * The pages of every page type and the roadmap session that builds them. Placeholders until then
+ * The pages of every page type: the pages that are built, and for every other one the roadmap session that builds it.
+ * Placeholders until then
  */
 const SLOTS: Record<PageType, Slots> = {
     APT: range(1, 6, 5),
@@ -28,13 +38,13 @@ const SLOTS: Record<PageType, Slots> = {
     NAV: [[1, 8], [2, 8], [3, 8], [4, 12]],
     FPL: range(0, 25, 10),
     CAL: range(1, 8, 15),
-    SET: [[1, 3], [2, 2], [3, 16], [4, 11], [5, 4], [6, 7], [7, 17], [8, 2], [9, 14], [10, 16], [11, 16]],
+    SET: [[1, 3], Set2Page, [3, 16], [4, 11], [5, 4], [6, 7], [7, 17], Set8Page, [9, 14], [10, 16], [11, 16]],
     OTH: [[1, 3], [2, 3], [3, 19], [4, 6], [5, 6], [6, 16]],
 };
 
 /** The page types in the order of PAGE_TYPES, the order of their names on the bezel */
 export const PAGE_TREE: PageTree = PAGE_TYPES.map(type =>
-    SLOTS[type].map(([number, session]) => placeholderPage(type, number, session)));
+    SLOTS[type].map(slot => typeof slot === 'function' ? slot : placeholderPage(type, slot[0], slot[1])));
 
 /**
  * The tree for a unit that is running. Later sessions take out the pages the aircraft does not have

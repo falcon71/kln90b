@@ -53,9 +53,10 @@ describe('the Data Base page', () => {
     });
 
     it('reads Expires before the moment the next cycle takes effect and Expired after it', async () => {
-        // The clock runs on while the page is drawn: one second either side of the moment is far from the boundary of the core's test
-        const atEnd = await dataBaseUnit({}, EXPIRATION - 1000);
-        expect(atEnd.unit.screen.text()[1]).toBe('   Expires 11 JUN 2026 ');
+        // The clock runs on while the page is drawn, so the page is tested one second before and one second after the
+        // expiry; the instant itself is held by the core's Database test
+        const beforeEnd = await dataBaseUnit({}, EXPIRATION - 1000);
+        expect(beforeEnd.unit.screen.text()[1]).toBe('   Expires 11 JUN 2026 ');
         const past = await dataBaseUnit({}, EXPIRATION + 1000);
         expect(past.unit.screen.text()[1]).toBe('   Expired 11 JUN 2026 ');
     });

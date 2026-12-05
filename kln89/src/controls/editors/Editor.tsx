@@ -54,7 +54,8 @@ export function digits(to: number): string[] {
  * - Closed, the field shows the text of its subclass, which reads the value each display tick; the KLN 90B's editors
  *   hold the value. So a date or a time shown from the clock runs, and stands still only while an entry is open.
  * - An invalid entry closes with the old value and keeps the cursor; the subclass's onInvalid is told, and no message
- *   is published (the Initialization page has no scratchpad; SET 2 gives its own message).
+ *   is published (the Initialization page has no scratchpad; SET 2 gives its own message). An assumption for the
+ *   Initialization page: the trainer was not checked for an invalid date there.
  * - The cursor's look is the data field's: underlined, and on the dark tick the characters go dark while the underline
  *   stays (CursorLook.UnderlineStaysLit). No keyboard input yet (session 4).
  *
