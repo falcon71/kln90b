@@ -15,7 +15,7 @@ import {Scanlist} from "../../data/navdata/Scanlist";
 import {NearestSelector} from "../../controls/selects/NearestSelector";
 import {AirportNearestList, NearestWpt} from "../../data/navdata/NearestList";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
-import {convertTextToKLNCharset} from "../../data/Text";
+import {convertTextToKLNCharset} from "@klncore/data/Text";
 import {ElevationDisplay} from "../../controls/displays/AltitudeDisplay";
 import {TimeZoneInfo, TimezoneService} from "../../services/TimezoneService";
 import {padInt, withSign} from "../../data/NumberFormat";

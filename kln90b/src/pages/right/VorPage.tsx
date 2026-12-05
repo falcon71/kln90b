@@ -13,7 +13,7 @@ import {NearestWpt, VorNearestList} from "../../data/navdata/NearestList";
 import {NearestSelector} from "../../controls/selects/NearestSelector";
 import {CoordOrNearestView} from "../../controls/CoordOrNearestView";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
-import {convertTextToKLNCharset} from "../../data/Text";
+import {convertTextToKLNCharset} from "@klncore/data/Text";
 import {buildIcao, buildIcaoStruct, isUserWaypoint, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 
 
