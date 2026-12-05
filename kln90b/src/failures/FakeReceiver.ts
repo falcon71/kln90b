@@ -115,6 +115,7 @@ export class FakeReceiver {
     private readonly fakeZenithRad = new Float64Array(PRN_SLOTS).fill(Math.PI);
     private readonly fakeHourAngleRad = new Float64Array(PRN_SLOTS);
     private readonly believedZenithRad = new Float64Array(PRN_SLOTS).fill(Math.PI);
+    private readonly believedHourAngleRad = new Float64Array(PRN_SLOTS);
     /** The fake PRNs above the mask, ascending */
     private readonly fakePrns: number[] = [];
     private fakeCount = 0;
@@ -137,6 +138,14 @@ export class FakeReceiver {
     private spare = 0;
 
     constructor(private readonly fakeSky: GPSPredictionContext, private readonly believedSky: GPSPredictionContext, private readonly random: () => number) {
+    }
+
+    /**
+     * The SDK's hour angle that belongs to the zenith angle a fake satellite's channel row shows (fillRows): the fake
+     * sky's while the unit believes the false state, else the believed sky's
+     */
+    public rowHourAngle(prn: number): number {
+        return this.believedFalse ? this.fakeHourAngleRad[prn] : this.believedHourAngleRad[prn];
     }
 
     /** The fake PRNs above the 5 degree mask at the false position, 0 without a spoofer */
@@ -260,6 +269,7 @@ export class FakeReceiver {
         this.fakeZenithRad.fill(Math.PI);
         this.fakeHourAngleRad.fill(0);
         this.believedZenithRad.fill(Math.PI);
+        this.believedHourAngleRad.fill(0);
         this.fakePrns.length = 0;
         this.fakeCount = 0;
         this.lastPredictMs = NaN;
@@ -393,8 +403,10 @@ export class FakeReceiver {
             if (sat.prn >= PRN_SLOTS) {
                 continue;
             }
-            const zenith = sat.position.get()[0];
+            const position = sat.position.get();
+            const zenith = position[0];
             this.believedZenithRad[sat.prn] = zenith;
+            this.believedHourAngleRad[sat.prn] = position[1];
             if (zenith < MASK_ZENITH_RAD) {
                 this.inBelievedSky[sat.prn] = 1;
             }

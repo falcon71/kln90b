@@ -2,9 +2,7 @@ import {
     FSComponent,
     GPSSatellite,
     GPSSatelliteState,
-    GPSSystemState,
     NodeReference,
-    UnitType,
     VNode,
 } from '@microsoft/msfs-sdk';
 import {SixLineHalfPage} from "../FiveSegmentPage";
@@ -12,10 +10,8 @@ import {PageProps, UIElementChildren} from "../Page";
 import {NO_CURSOR_CONTROLLER} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {padInt} from "../../data/NumberFormat";
-import {SearchMode} from "../../GpsSearch";
-import {Raim, raimStatus} from "../../GpsSolution";
 import {halForMode} from "../../services/ModeController";
-import {MASK_ZENITH_RAD} from "../../GpsSignal";
+import {ReceiverState, receiverRows, receiverState, SatelliteRow} from "../../ReceiverStatus";
 
 
 type Sta1PageTypes = {
@@ -26,23 +22,6 @@ type Sta1PageTypes = {
     line4: TextDisplay,
     line5: TextDisplay,
 }
-
-type SatRow = {
-    prn: number,
-    state: GPSSatelliteState,
-    /** The SNR of the last calculation tick (GpsSignal.ts, #464, #467), shown while the satellite is in use */
-    snr: number,
-    /** Degrees above the horizon, or null when the receiver does not know where the satellite stands */
-    ele: number | null,
-};
-
-/** The rows of both pages: four each (5-29) */
-const MAX_ROWS = 8;
-
-const toElevation = (zenith: number): number | null => {
-    const ele = 90 - UnitType.RADIAN.convertTo(zenith, UnitType.DEGREE);
-    return ele >= 0 ? ele : null;
-};
 
 /**
  * 5-29
@@ -97,7 +76,7 @@ export class Sta1Page extends SixLineHalfPage {
         const rows = this.getRows();
 
         if(this.currentPage === 0){
-            this.children.get("line0").text = `STATE ${this.stateText(rows)}`;
+            this.children.get("line0").text = `STATE ${this.stateText()}`;
             this.children.get("line1").text = " SV SNR ELE";
             this.children.get("line2").text = this.drawSat(rows[0]);
             this.children.get("line3").text = this.drawSat(rows[1]);
@@ -123,109 +102,32 @@ export class Sta1Page extends SixLineHalfPage {
         }
     }
 
-    private stateText(rows: SatRow[]): string {
-        const gps = this.props.sensors.in.gps;
-        //#460: a dead antenna or receiver (Installation Manual C-7), before every other state
-        if (gps.failures.receiverFailed) {
-            return "FAILR";
-        }
-        if (gps.isValid()) {
-            const solution = gps.solution;
-            //5-29: DEGRD is shown when the satellite geometry is too poor for RAIM. The condition is the spec's
-            //low-confidence call (design of #453, 5.3): RAIM available in principle (enough measurements) but the
-            //protection level of the geometry exceeds the alert limit of the flight phase. With too few measurements
-            //there is no RAIM to degrade, and the state stays NAV
-            if (raimStatus(solution, halForMode(this.props.memory.navPage.navmode)) === Raim.Geometry) {
+    private stateText(): string {
+        switch (receiverState(this.props.sensors.in.gps, halForMode(this.props.memory.navPage.navmode))) {
+            case ReceiverState.Failed:
+                return "FAILR";
+            case ReceiverState.Degraded:
                 return "DEGRD";
-            }
-            if (rows.some(r => r.state === GPSSatelliteState.Acquired)) {
+            case ReceiverState.NavData:
                 return "NAV D";
-            }
-            //5-29: NAV A is a solution that uses the altitude input as a measurement (three satellites plus altitude, or
-            //four and more with it)
-            return solution.altitudeAided ? "NAV A" : "  NAV";
-        }
-        if (gps.isTransition()) {
-            return " TRAN";
-        }
-        switch (gps.search.mode) {
-            case SearchMode.Acquisition:
+            case ReceiverState.NavAltitude:
+                return "NAV A";
+            case ReceiverState.Nav:
+                return "  NAV";
+            case ReceiverState.Transition:
+                return " TRAN";
+            case ReceiverState.Acquisition:
                 return "  ACQ";
-            case SearchMode.AlmanacSearch:
-            case SearchMode.SkySearch:
-                return " INIT"; //ORS 20 has no state of its own for a search of the sky (ORS 01 had SRCH)
+            case ReceiverState.Init:
+                return " INIT";
         }
-        if (this.searchesLostSatellite()) {
-            //#467: the receiver lost the signal of a satellite it has in a channel, whatever the cause (jamming, the
-            //antenna's tilt, a fade). It still knows the time, the almanac and roughly where it is, and searches it
-            return "  ACQ";
-        }
-        return gps.gpsSatComputer.state === GPSSystemState.Acquiring ? "  ACQ" : " INIT";
     }
 
-    /**
-     * A satellite in a channel whose signal the receiver lost, above the 5 degree mask (5-30), or a channel searching a
-     * spoofer's fake satellite (#465)
-     */
-    private searchesLostSatellite(): boolean {
-        const gps = this.props.sensors.in.gps;
-        const rows = gps.channelRows();
-        for (let i = 0; i < rows.length; i++) {
-            const row = rows[i];
-            if (row.fake ? row.state === GPSSatelliteState.None
-                : gps.signals.isLost(row.prn) && row.zenithRad !== null && row.zenithRad < MASK_ZENITH_RAD) {
-                return true;
-            }
-        }
-        return false;
+    private getRows(): SatelliteRow[] {
+        return receiverRows(this.props.sensors.in.gps).slice().sort((a, b) => a.prn - b.prn);
     }
 
-    private getRows(): SatRow[] {
-        const gps = this.props.sensors.in.gps;
-        const byPrn = (a: SatRow, b: SatRow) => a.prn - b.prn;
-
-        if (gps.failures.receiverFailed) {
-            return []; //#460: the receiver tracks nothing
-        }
-        //#467: a satellite whose signal the receiver lost stays in its channel and is searched, not found: the SDK's own
-        //None state, which reads *xx 00 (5-30)
-
-        const channels = gps.channelRows();
-        if (gps.search.mode === SearchMode.Acquisition && !gps.isValid()) {
-            //A real-unit video: during ACQ the page lists the satellites predicted for the stored position and the unit's
-            //clock, with the predicted elevation (#213)
-            return gps.search.predictedSatellites().map(p => {
-                //#465: a channel locked on the PRN's fake signal shows that signal
-                const fake = channels.find(r => r.fake && r.prn === p.prn);
-                const sat = gps.gpsSatComputer.getSatellites().find(s => s.prn === p.prn);
-                return {
-                    prn: p.prn,
-                    state: fake !== undefined ? fake.state : sat === undefined ? GPSSatelliteState.None : sat.state.get(),
-                    //The signal comes from where the satellite really stands, not from where the unit predicts it
-                    snr: fake !== undefined ? fake.snr : sat === undefined ? 0 : gps.signals.snr(sat.prn),
-                    ele: toElevation(p.position.get()[0]),
-                };
-            }).sort(byPrn);
-        }
-
-        //#465: the unit's channels, a fake satellite in the channel it claims (FakeReceiver)
-        const rows: SatRow[] = channels.slice(0, MAX_ROWS).map(row => ({
-            prn: row.prn,
-            state: row.state,
-            snr: row.snr,
-            ele: row.zenithRad === null || !(row.fake || gps.isValid() || this.hasOrbitData(row.prn)) ? null : toElevation(row.zenithRad),
-        }));
-        return rows.sort(byPrn);
-    }
-
-    /** A satellite searched blindly has no known position until its orbit data is in (#213) */
-    private hasOrbitData(prn: number): boolean {
-        const gps = this.props.sensors.in.gps;
-        const sat = gps.gpsSatComputer.getSatellites().find(s => s.prn === prn);
-        return sat !== undefined && sat.isCachedEphemerisValid(gps.simTimeUnix);
-    }
-
-    private drawSat(row: SatRow | undefined): string{
+    private drawSat(row: SatelliteRow | undefined): string{
         if(row === undefined){
             return " ";
         }
@@ -234,7 +136,7 @@ export class Sta1Page extends SixLineHalfPage {
         let used: string;
         let health: string;
         let snr: number;
-        const ele = row.ele === null ? "--" : padInt(row.ele, 2);
+        const ele = row.elevationDeg === null ? "--" : padInt(row.elevationDeg, 2);
         switch (state) {
             case GPSSatelliteState.InUse:
             case GPSSatelliteState.InUseDiffApplied:

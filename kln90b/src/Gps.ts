@@ -417,6 +417,8 @@ export class GPS {
     private solutionAccepted = false; //5-29: the unit accepts the receiver's solution one calculation tick after it appears (TRAN)
     private inTransition = false;
     private _hadFixSincePowerOn = false;
+    /** Per PRN: 1 once the SDK's channels held the satellite in an acquired state since the power-on (ReceiverStatus). Typed, so a tick allocates nothing */
+    private readonly trackedSincePowerOn = new Uint8Array(PRN_SLOTS);
     /** The unit's own position solution (#453, GpsSolution.ts), recomputed by updateSolution */
     private _solution: GpsGeometry;
     //The inputs of the last computation, kept in reused arrays: the SDK changes a satellite's position array in place
@@ -662,6 +664,7 @@ export class GPS {
             this.search.tick(actualUnixTime, {lat, lon}, this.gpsSatComputer.internalTime);
             this.search.applyInhibits();
             this.gpsSatComputer.onUpdate();
+            this.markTracked();
             //#471: 0008 leaves the word in the first tick that tracks a satellite (IM C-3). The bit first: no channel scan without it
             if (this.failures.receiverErrors.memoryBitSet && this.tracksSatellite) {
                 this.failures.receiverErrors.satelliteTracked();
@@ -1028,6 +1031,7 @@ export class GPS {
 
     /** The forced acquisition of an engine-running start is accepted at once, without TRAN */
     public acceptForcedSolution(): void {
+        this.markTracked(); //The forced acquisition has put its satellites in acquired states
         this.updateSolution(SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds)); //No tick has seen the satellites of the forced acquisition yet
         if (this._solution.valid && !this.solutionAccepted) {
             this.solutionAccepted = true;
@@ -1176,6 +1180,22 @@ export class GPS {
         return false;
     }
 
+    /** Whether the receiver has had the satellite in an acquired state in its channels since the power-on, however briefly (ReceiverStatus) */
+    public hasBeenTracked(prn: number): boolean {
+        return prn >= 0 && prn < PRN_SLOTS && this.trackedSincePowerOn[prn] === 1;
+    }
+
+    /** Remembers the satellites the SDK's channels hold in an acquired state. Allocates nothing, draws nothing, reads no SimVar */
+    private markTracked(): void {
+        const channels = this.gpsSatComputer.getChannels();
+        for (let i = 0; i < channels.length; i++) {
+            const sat = channels[i];
+            if (sat !== null && sat.prn < PRN_SLOTS && ACQUIRED_STATES.has(sat.state.get())) {
+                this.trackedSincePowerOn[sat.prn] = 1;
+            }
+        }
+    }
+
     /** #461: stores the clock as its offset from the sim time, the battery-backed memory of the unit's clock */
     public saveClock(): void {
         this.userSettings.getSetting("clockOffset").set(this.timeZulu.getTimestamp() - this.currentSimUnixTime());
@@ -1285,6 +1305,7 @@ export class GPS {
             //ran over the disable (3-53), which no tick has counted; the off time is counted from lastPowerOffTime below
             this.timeZulu.setTimestamp(this.timeZulu.getTimestamp() + (SimVar.GetSimVarValue('E:ABSOLUTE TIME', SimVarValueType.Seconds) - this.ticksStoppedAt) * 1000);
         }
+        this.trackedSincePowerOn.fill(0); //Both at the power-on and at the power-off
         this.ticksStoppedAt = null; //The power-on counts the off time from lastPowerOffTime
         this.failures.reset(); //#460: the faulty satellite's count restarts; the stored failures stay
         this.signals.reset(); //#467: the lost set and the fades restart
