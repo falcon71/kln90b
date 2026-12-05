@@ -183,4 +183,40 @@ describe('the latitude editor', () => {
         await unit.ticks();
         expect(latitude(unit)).toBe('N  0\u00B000.00\'');
     });
+
+    it('takes S and digits by keys: S 4 7 1 2 3 4 enters S 47 degrees 12.34 minutes', async () => {
+        const {unit, page} = await onLatitude();
+        for (const key of 'S471234') {
+            expect(page.cursorController.keyboard(key)).toBe(true);
+        }
+        await unit.ticks();
+        expect(latitude(unit)).toBe('S 47\u00B012.34\'');
+        unit.panel.ent();
+        await unit.ticks();
+        expect(page.latitude).toBeCloseTo(-(47 + 12.34 / 60), 9);
+    });
+
+    it('refuses a 9 for the tens of the degrees and a 6 for the tens of the minutes', async () => {
+        const {unit, page} = await onLatitude();
+        expect(page.cursorController.keyboard('9')).toBe(false); // the hemisphere takes N and S only
+        expect(page.cursorController.keyboard('N')).toBe(true);
+        expect(page.cursorController.keyboard('9')).toBe(false);
+        expect(page.cursorController.keyboard('8')).toBe(true);
+        expect(page.cursorController.keyboard('9')).toBe(true);
+        expect(page.cursorController.keyboard('6')).toBe(false);
+        await unit.ticks();
+        expect(latitude(unit)).toBe('N 89\u00B0__.__\'');
+    });
+
+    it('types the last decimal again: S 4 7 1 2 3 4 then 9 enters S 47 degrees 12.39 minutes', async () => {
+        const {unit, page} = await onLatitude();
+        for (const key of 'S4712349') {
+            expect(page.cursorController.keyboard(key)).toBe(true);
+        }
+        await unit.ticks();
+        expect(latitude(unit)).toBe('S 47\u00B012.39\'');
+        unit.panel.ent();
+        await unit.ticks();
+        expect(page.latitude).toBeCloseTo(-(47 + 12.39 / 60), 9);
+    });
 });

@@ -8,7 +8,7 @@ import {NearestWpt} from "../data/navdata/NearestList";
 import {isNearestWpt, unpackFacility} from "../pages/right/WaypointPage";
 import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {Latitude} from "@klncore/data/Units";
-import {KLNMagvar} from "../data/navdata/KLNMagvar";
+import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 
 
 type CoordOrNearestViewTypes = {

@@ -4,6 +4,7 @@ import {NO_CHILDREN} from '../../pages/Page';
 import {TickController} from "@klncore/TickController";
 import {CursorLook, showFieldLook} from "../FieldLook";
 import {Timezones, ZONES} from "../../data/Timezones";
+import {nextStartingWith} from "./KnobSelect";
 
 /**
  * The time zone, three cells: `UTC` (3-4, 3-5, figure 3-13; the KLN 89 trainer, 2026-12-05). Not an editor: the inner
@@ -79,7 +80,16 @@ export class ZoneSelect implements Field {
         return false;
     }
 
+    /**
+     * A key of the PC keyboard chooses the first zone after the current one whose code starts with it, wrapping, at once;
+     * the cursor stays, so the key again chooses the next one (`C`: CST, CDT, CST)
+     */
     public keyboard(key: string): boolean {
-        return false;
+        const index = nextStartingWith(ZONES.map(zone => zone.code), this.timezones.index(), key);
+        if (index === null) {
+            return false;
+        }
+        this.timezones.setIndex(index);
+        return true;
     }
 }

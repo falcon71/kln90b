@@ -7,7 +7,7 @@ import {NavMath} from "@microsoft/msfs-sdk";
 import {NavMode, NavPageState, VolatileMemory} from "./VolatileMemory";
 import {Battery} from "../failures/Battery";
 import {Database} from "@klncore/data/navdata/Database";
-import {KLNMagvar} from "./navdata/KLNMagvar";
+import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {PageManager} from "../pages/PageManager";
 import {MainPage} from "../pages/MainPage";
 import {AltPage} from "../pages/left/AltPage";

@@ -20,7 +20,7 @@ import {TimeStamp} from '@klncore/data/Time';
 import {CenterWaypoint} from '../../../src/pages/right/Ctr1Page';
 import {FplPage} from '../../../src/pages/left/FplPage';
 import {TurnPlan} from '../../../src/data/flightplan/ActiveWaypoint';
-import {SavedWaypoint} from '../../../src/data/SavedWaypoint';
+import {SavedWaypoint} from '@klncore/data/SavedWaypoint';
 import type {AirspaceAlertMessage, InsideAirspaceMessage} from '../../../src/data/MessageHandler';
 
 /** hh:mm of the simulated UTC clock, read from the fake Date and not from the unit */

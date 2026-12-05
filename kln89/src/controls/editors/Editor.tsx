@@ -57,7 +57,9 @@ export function digits(to: number): string[] {
  *   is published (the Initialization page has no scratchpad; SET 2 gives its own message). An assumption for the
  *   Initialization page: the trainer was not checked for an invalid date there.
  * - The cursor's look is the data field's: underlined, and on the dark tick the characters go dark while the underline
- *   stays (CursorLook.UnderlineStaysLit). No keyboard input yet (session 4).
+ *   stays (CursorLook.UnderlineStaysLit).
+ * - The keyboard (keyboard(), the PC keyboard of keyboard mode, a feature of the KLN 90B the real unit does not have):
+ *   the KLN 90B's rule (its Editor.keyboard and EditorField.keyboard) on the parts. See keyboard().
  *
  * The rules, all from the trainer of 2026-12-05 (docs/kln89-trainer-data/2026-12-05/report-startup-pages.md):
  * - Closed with the cursor: the whole field underlined, the blanks inside too.
@@ -81,6 +83,8 @@ export abstract class Editor<T> implements Field {
     private open = false;
     /** The index of the active part of the open entry */
     private active = 0;
+    /** The keys typed into the active part since it became active or was turned; a part of longer values takes several */
+    private typed = '';
 
     private readonly beforeRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly activeRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
@@ -176,6 +180,7 @@ export abstract class Editor<T> implements Field {
 
     private close(): void {
         this.open = false;
+        this.typed = '';
     }
 
     /** The value a part gets from its first inner click */
@@ -185,6 +190,7 @@ export abstract class Editor<T> implements Field {
     }
 
     private turn(step: number): boolean {
+        this.typed = '';
         if (!this.open) {
             this.open = true;
             this.active = 0;
@@ -213,6 +219,7 @@ export abstract class Editor<T> implements Field {
             return false;
         }
         this.active = Math.max(0, this.active - 1);
+        this.typed = '';
         return true;
     }
 
@@ -222,6 +229,7 @@ export abstract class Editor<T> implements Field {
             return false;
         }
         this.active = Math.min(this.parts.length - 1, this.active + 1);
+        this.typed = '';
         return true;
     }
 
@@ -257,7 +265,78 @@ export abstract class Editor<T> implements Field {
         return this.open;
     }
 
+    /**
+     * A key of the PC keyboard, the KLN 90B's rule (its Editor.keyboard and EditorField.keyboard) carried over to the
+     * parts. A closed editor opens on the first part with the key, or stays closed and unchanged when the first part does
+     * not take it (#485 of the KLN 90B). The active part takes the key:
+     * - A part of one-cell values (a digit, the hemisphere) when one of its values is the key.
+     * - A part of longer values (the hours, the day, the month) when a value starts with the keys typed into it so far and
+     *   this key (`1` then `4` gives 14, `J` `U` `L` gives JUL), keeping its value while that still matches. Otherwise a
+     *   letter starts again: the first value after the one shown that starts with it, wrapping (`M` gives MAR, `M` again
+     *   MAY). A digit that does not continue the digits typed is refused (`3` `3` on the day: 30, and the second `3`
+     *   changes nothing), and a first digit gives the first value that starts with it (`1` on the hours: 10).
+     *
+     * A part whose value is complete by the keys (all its cells typed) passes the cursor to the next part. The last part
+     * keeps the cursor, and the next key types it again from its first cell (`1430` then `5` gives 14:35). A part that
+     * took only some of its cells keeps the cursor too, so that the key can be pressed again or the value typed on; a
+     * digit that does not continue it is refused (`3` `3` on the day). A key the part does not take changes nothing.
+     */
     public keyboard(key: string): boolean {
-        return false;
+        if (!this.open) {
+            const first = this.match(0, null, '', key);
+            if (first === null) {
+                return false;
+            }
+            this.open = true;
+            this.active = 0;
+            this.entry.fill(null);
+            this.typed = '';
+        }
+        //The last part keeps the cursor when it is complete: the next key types it again from its first cell
+        const typed = this.typed.length === this.parts[this.active].values[0].length ? '' : this.typed;
+        const match = this.match(this.active, this.entry[this.active], typed, key);
+        if (match === null) {
+            return false;
+        }
+        this.entry[this.active] = match.value;
+        this.typed = match.typed;
+        if (match.typed.length === this.parts[this.active].values[0].length && this.active < this.parts.length - 1) {
+            this.active++;
+            this.typed = '';
+        }
+        return true;
+    }
+
+    /**
+     * The value a part takes for a key, and the keys typed into it then; null when the part does not take the key
+     * @param partIndex the part
+     * @param current the index of the part's value, or null
+     * @param typed the keys typed into the part before
+     * @param key the key
+     */
+    private match(partIndex: number, current: number | null, typed: string, key: string): { value: number, typed: string } | null {
+        const values = this.parts[partIndex].values;
+        const starts = (prefix: string) => (value: string) => value.toUpperCase().startsWith(prefix.toUpperCase());
+        const extended = typed + key;
+        if (typed !== '' && values.some(starts(extended))) {
+            //The value shown is kept while it still matches the keys
+            const value = current !== null && starts(extended)(values[current]) ? current : values.findIndex(starts(extended));
+            return {value, typed: extended};
+        }
+        const isDigit = /^[0-9]$/.test(key);
+        if (typed !== '' && isDigit) {
+            //A digit that does not continue the digits typed is refused: it does not start another value
+            return null;
+        }
+        const count = values.length;
+        //A letter steps through the values it starts (M: MAR, then MAY); a digit is the first digit of its value
+        const from = current === null || isDigit ? 0 : current + 1;
+        for (let i = 0; i < count; i++) {
+            const index = (from + i) % count;
+            if (starts(key)(values[index])) {
+                return {value: index, typed: key};
+            }
+        }
+        return null;
     }
 }

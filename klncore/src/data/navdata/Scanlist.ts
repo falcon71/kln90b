@@ -1,8 +1,8 @@
 import {EventBus, FacilityClient, FacilitySearchType, ICAO, IcaoValue} from "@microsoft/msfs-sdk";
-import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
+import {KLNFacilityRepository} from "./KLNFacilityRepository";
 import {filterInDatabase, firstInDatabase, lastInDatabase} from "./DatabaseVor";
-import type {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
-import {isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
+import type {KLNFacilityLoader} from "./KLNFacilityLoader";
+import {isCodedTerminalIntersection} from "./IcaoBuilder";
 
 const TARGET_CACHE_SIZE = 1000;
 const MAXIMUM_CACHE_SIZE = TARGET_CACHE_SIZE * 1.5;
@@ -25,6 +25,11 @@ const SEARCH_SIZE = TARGET_CACHE_SIZE / 2 + 100;
  */
 export type ScanlistFacilityClient = FacilityClient & Pick<KLNFacilityLoader, 'searchByIdentWithIcaoStructsUnfiltered'>;
 
+/** The waypoint types that have a scan list: airports, VORs, NDBs, intersections and user waypoints */
+export type ScanlistType = 'apt' | 'vor' | 'ndb' | 'int' | 'sup';
+
+const ALL_SCANLIST_TYPES: readonly ScanlistType[] = ['apt', 'vor', 'ndb', 'int', 'sup'];
+
 export class Scanlists {
     public readonly aptScanlist: Scanlist;
     public readonly vorScanlist: Scanlist;
@@ -33,13 +38,18 @@ export class Scanlists {
     public readonly supScanlist: Scanlist;
 
 
-    constructor(facilityLoader: ScanlistFacilityClient, bus: EventBus) {
-        this.aptScanlist = new FacilityLoaderScanlist(FacilitySearchType.Airport, facilityLoader, bus);
+    /**
+     * @param types The lists to build, default all. A list not built is empty and never searches, for a unit that has
+     * no page of its type yet
+     */
+    constructor(facilityLoader: ScanlistFacilityClient, bus: EventBus, types: readonly ScanlistType[] = ALL_SCANLIST_TYPES) {
+        const build = (type: ScanlistType, create: () => Scanlist): Scanlist => types.includes(type) ? create() : EMPTY_SCANLIST;
+        this.aptScanlist = build('apt', () => new FacilityLoaderScanlist(FacilitySearchType.Airport, facilityLoader, bus));
         //#489: the VOR search of the sim finds localizers, VOTs and TACANs too
-        this.vorScanlist = new FacilityLoaderScanlist(FacilitySearchType.Vor, facilityLoader, bus, true);
-        this.ndbScanlist = new FacilityLoaderScanlist(FacilitySearchType.Ndb, facilityLoader, bus);
-        this.intScanlist = new FacilityLoaderScanlist(FacilitySearchType.Intersection, facilityLoader, bus);
-        this.supScanlist = new FacilityLoaderScanlist(FacilitySearchType.User, facilityLoader, bus);
+        this.vorScanlist = build('vor', () => new FacilityLoaderScanlist(FacilitySearchType.Vor, facilityLoader, bus, true));
+        this.ndbScanlist = build('ndb', () => new FacilityLoaderScanlist(FacilitySearchType.Ndb, facilityLoader, bus));
+        this.intScanlist = build('int', () => new FacilityLoaderScanlist(FacilitySearchType.Intersection, facilityLoader, bus));
+        this.supScanlist = build('sup', () => new FacilityLoaderScanlist(FacilitySearchType.User, facilityLoader, bus));
     }
 
 }
@@ -68,6 +78,16 @@ export interface Scanlist {
     getNext(icao: IcaoValue, direction: number): Promise<IcaoValue | null>;
 
     /**
+     * The next ident in the direction that starts with the prefix, or null at the end of the prefix's group. A step of
+     * one never leaves the group: at its border it gives the group's first or last entry when the start lies outside
+     * the list, and null otherwise (the prefix scan with the cursor on, KLN 89 3-23 and 3-24)
+     * @param icao Where the step starts; it need not be in the list (a typed ident without a match)
+     * @param direction -1 or 1
+     * @param prefix The empty prefix steps as getNext does
+     */
+    getNextWithPrefix(icao: IcaoValue, direction: -1 | 1, prefix: string): Promise<IcaoValue | null>;
+
+    /**
      * Makes sure that the backing cache is up to date for this icao
      * @param icao
      */
@@ -75,7 +95,19 @@ export interface Scanlist {
 }
 
 /**
- * 3-21
+ * The list of a type the unit does not build: it has no waypoint and searches nothing
+ */
+const EMPTY_SCANLIST: Scanlist = {
+    isEmpty: () => true,
+    init: () => Promise.resolve(null),
+    start: () => null,
+    getNext: () => Promise.resolve(null),
+    getNextWithPrefix: () => Promise.resolve(null),
+    sync: () => undefined,
+};
+
+/**
+ * KLN 90B 3-21
  * THE KLN can select a waypoint by scanning. Normalliy, this would be simple, since you could just keep an array of
  * ICAOs and an Index
  *
@@ -228,6 +260,16 @@ export class FacilityLoaderScanlist implements Scanlist {
         this.lastIcao = this.icaoListCache[nextIndex];
         this.listManangerJob = this.startListManager();
         return this.lastIcao;
+    }
+
+    /**
+     * A step of one, which never takes the index jump of the top scroll speed: the step from inside the group reaches
+     * at most its neighbor, so the group's border is where the neighbor no longer starts with the prefix
+     */
+    public async getNextWithPrefix(icao: IcaoValue, direction: -1 | 1, prefix: string): Promise<IcaoValue | null> {
+        const next = await this.getNext(icao, direction);
+        //A step that lands outside the group has already moved the list's position there; the next call sets it again
+        return next !== null && next.ident.startsWith(prefix) ? next : null;
     }
 
     /**
@@ -459,7 +501,7 @@ export class FacilityLoaderScanlist implements Scanlist {
     /**
      * Happens, when the user has selected an ident, that does not exist. Returns the position in the cache from which a
      * step in the given direction reaches the next closest entry: clockwise the first entry after the ident,
-     * counterclockwise the last one before it (3-21, #202)
+     * counterclockwise the last one before it (KLN 90B 3-21, #202)
      * @param icao
      * @param direction
      * @private
@@ -723,7 +765,7 @@ export class FacilityLoaderScanlist implements Scanlist {
 
     /**
      * #542: the waypoints the list shows, in their order. The KLN 89 trainer shows no coded terminal intersection on the
-     * INT page (checks of 2026-11-26 and 2026-11-28); 3-50 has the INT pages hold the named intersections
+     * INT page (checks of 2026-11-26 and 2026-11-28); KLN 90B 3-50 has the INT pages hold the named intersections
      */
     private shown(icaos: readonly IcaoValue[]): IcaoValue[] {
         return icaos.filter(icao => !isCodedTerminalIntersection(icao));

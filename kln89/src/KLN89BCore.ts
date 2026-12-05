@@ -1,7 +1,7 @@
 import {EventBus, HEventPublisher, SimVarValueType, UserSettingManager} from "@microsoft/msfs-sdk";
 import {PowerSupply} from "@klncore/PowerSupply";
 import {TickController} from "@klncore/TickController";
-import {ErrorEvent} from "@klncore/ErrorEvent";
+import {ErrorEvent, reportErrors} from "@klncore/ErrorEvent";
 import {PanelXmlErrorEvent} from "./controls/PanelXmlErrorPage";
 import {KLN89BPlatform} from "./KLN89BPlatform";
 import {KLN89BUserSettings, KLN89BUserSettingsTypes, saveKey} from "./settings/KLN89BUserSettings";
@@ -16,6 +16,7 @@ import {UnitFormat} from "./data/UnitFormat";
 import {ReceiverClock} from "./data/ReceiverClock";
 import {Timezones} from "./data/Timezones";
 import {ReferenceAirportSearch} from "./data/navdata/ReferenceAirport";
+import {NearestVor} from "./data/navdata/NearestVor";
 import {Interconnect} from "./Interconnect";
 import {InputsTick} from "./InputsTick";
 import {MAX_USER_WAYPOINTS} from "./settings/KLN89BUserWaypoints";
@@ -24,6 +25,8 @@ import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
 import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
+import {Scanlists, ScanlistType} from "@klncore/data/navdata/Scanlist";
+import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {FACILITY_INITIALIZATION, HANG_TIME_MS, PendingCall, PendingCalls, trackFacilityClient} from "@klncore/services/PendingCalls";
 import {GPS} from "@klncore/gps/Gps";
 import {NO_RECEIVER_FAILURES} from "@klncore/gps/failures/ReceiverFailureSource";
@@ -32,8 +35,15 @@ import {INSTRUMENT_PATH} from "./BorrowedIdentity";
 import {LVAR_POWER} from "./LVars";
 import {VERSION} from "./Version";
 import {
+    EVT_CLR,
+    EVT_CURSOR,
+    EVT_ENT,
     EVT_INNER_LEFT,
     EVT_INNER_RIGHT,
+    EVT_KEY,
+    EVT_KEYBOARD,
+    EVT_OUTER_LEFT,
+    EVT_OUTER_RIGHT,
     EVT_POWER,
     EVT_POWER_OFF,
     EVT_POWER_ON,
@@ -41,9 +51,13 @@ import {
     EVT_SCAN_LEFT,
     EVT_SCAN_RIGHT,
 } from "./HEvents";
+import {KeyboardEvents} from "./controls/PageContainer";
 
 /** How often the pending facility calls are looked at, in ms */
 const PENDING_CHECK_MS = 1000;
+
+/** The scan lists of the waypoint pages built so far; the APT and USR pages come with sessions 5 and 6 */
+const SCANLIST_TYPES: readonly ScanlistType[] = ['vor', 'ndb', 'int'];
 
 export interface PropsReadyEvent {
     propsReady: PageProps;
@@ -80,6 +94,10 @@ export class KLN89BCore {
         this.hEventPublisher = new HEventPublisher(this.bus);
 
         this.pageManager = new PageManager();
+
+        const keyboard = this.bus.getSubscriber<KeyboardEvents>();
+        keyboard.on('keyboardKey').handle(keyCode => this.onKeyboardKey(keyCode));
+        keyboard.on('keyboardClick').handle(() => this.onInteractionEvent([EVT_KEYBOARD]));
     }
 
     /**
@@ -116,10 +134,74 @@ export class KLN89BCore {
             console.log(args[0], evt);
 
             this.hEventPublisher.dispatchHEvent([evt]);
+            if (evt === EVT_KEYBOARD) {
+                this.toggleKeyboard();
+                return;
+            }
             this.pageManager.onInteractionEvent(evt);
         } catch (e) {
             this.reportError(e);
         }
+    }
+
+    /**
+     * The H event EVT_KEYBOARD and the left click on `*CRSR*` (spec of session 4, section 9; the KLN 90B's
+     * KLN90BCore.toggleKeyboard with one mode). Keyboard mode on ends. Off, a cursor that is off is turned on first, as
+     * CRSR would, and the mode then starts where the page has the cursor (MainPage.canStartKeyboard). On a full-screen
+     * page, while the unit is off or starts, and on a page that continues an entry without a cursor (the approval of a
+     * waypoint, where CRSR would end the approval) nothing happens: no CRSR, and the page hears nothing of it
+     */
+    private toggleKeyboard(): void {
+        const mainPage = this.pageManager.getMainPage();
+        if (mainPage === null || mainPage.getOverlayPage() !== null) {
+            return;
+        }
+        if (!this.pageManager.isKeyboardActive() && !mainPage.canStartKeyboard()) {
+            if (mainPage.getPage().continuesEntry()) {
+                return;
+            }
+            this.pageManager.onInteractionEvent(EVT_CURSOR);
+        }
+        this.pageManager.toggleKeyboard();
+    }
+
+    /**
+     * A key pressed in keyboard mode, as the unit's event (the KLN 90B's KLN90BCore.handleKeyboardEvent with one mode):
+     * Enter is ENT, Delete CLR, Page Up and Page Down the inner knob right and left, Home the outer knob right, End and
+     * Backspace the outer knob left, and a letter, a digit of the number row or of the numpad the key event
+     * `${EVT_KEY}:${key}` with the key in capitals. Every other key does nothing. The event goes the way of an H event,
+     * logged
+     */
+    private onKeyboardKey(keyCode: number): void {
+        const evt = KLN89BCore.keyboardEvent(keyCode);
+        if (evt !== null) {
+            this.onInteractionEvent([evt]);
+        }
+    }
+
+    private static keyboardEvent(keyCode: number): string | null {
+        switch (keyCode) {
+            case KeyCode.KEY_ENTER:
+                return EVT_ENT;
+            case KeyCode.KEY_DELETE:
+                return EVT_CLR;
+            case KeyCode.KEY_PAGE_UP:
+                return EVT_INNER_RIGHT;
+            case KeyCode.KEY_PAGE_DOWN:
+                return EVT_INNER_LEFT;
+            case KeyCode.KEY_HOME:
+                return EVT_OUTER_RIGHT;
+            case KeyCode.KEY_END:
+            case KeyCode.KEY_BACK_SPACE:
+                return EVT_OUTER_LEFT;
+        }
+        if (keyCode >= KeyCode.KEY_0 && keyCode <= KeyCode.KEY_9 || keyCode >= KeyCode.KEY_A && keyCode <= KeyCode.KEY_Z) {
+            return `${EVT_KEY}:${String.fromCharCode(keyCode).toUpperCase()}`;
+        }
+        if (keyCode >= KeyCode.KEY_NUMPAD0 && keyCode <= KeyCode.KEY_NUMPAD9) {
+            return `${EVT_KEY}:${keyCode - KeyCode.KEY_NUMPAD0}`;
+        }
+        return null;
     }
 
     /**
@@ -202,6 +284,10 @@ export class KLN89BCore {
         );
         this.watchPendingCalls();
 
+        const scanlists = new Scanlists(facilityLoader, this.bus, SCANLIST_TYPES);
+        //The variation at the receiver's position. The KLN 89 has no variation of the pilot's and no OBS mode yet
+        const magvar = new KLNMagvar(() => gps.coords, memory.magvar);
+
         const props: PageProps = {
             bus: this.bus,
             userSettings: this.userSettings,
@@ -216,8 +302,11 @@ export class KLN89BCore {
             indicator: indicator,
             database: new Database(() => clock.now()),
             facilityLoader: facilityLoader,
-            referenceAirport: new ReferenceAirportSearch(facilityLoader),
+            referenceAirport: new ReferenceAirportSearch(facilityLoader, magvar),
             gps: gps,
+            scanlists: scanlists,
+            magvar: magvar,
+            nearestVor: new NearestVor(facilityLoader),
         };
 
         //Set only around the power supply's forced power-on of a start with the engine running, so that this one power-on
@@ -237,6 +326,11 @@ export class KLN89BCore {
             onPowerOn: evt => {
                 try {
                     memory.reset(evt);
+                    //Each list is built again at every power-on, in the background: no page waits for it, as the
+                    //KLN 90B's Turn-On page does (spec of session 4, section 5). A list not built answers at once
+                    for (const list of [scanlists.aptScanlist, scanlists.vorScanlist, scanlists.ndbScanlist, scanlists.intScanlist, scanlists.supScanlist]) {
+                        reportErrors(list.init(), this.bus);
+                    }
                     if (forcingReadyToUse) {
                         //The start with the engine running: the frame at once, no start-up page (spec of session 2,
                         //section 4, as the KLN 90B's KLN90BCore does)
@@ -258,7 +352,7 @@ export class KLN89BCore {
         });
 
         //The display tick of 250 ms is the KLN 90B's; the KLN 89B is assumed to have the same (TickController.ts)
-        this.tickController = new TickController(this.bus, [this.pageManager], [new InputsTick(indicator, gps, airdata)], []);
+        this.tickController = new TickController(this.bus, [this.pageManager], [new InputsTick(indicator, gps, airdata, magvar)], []);
 
         this.hEventPublisher.startPublish();
         console.log(`KLN 89B ${VERSION} ready`);

@@ -1,8 +1,8 @@
 import {AirportFacility, FacilityFrequencyType} from "@microsoft/msfs-sdk";
 import {NearestWpt} from "./NearestList";
 import {formatFrequency, isAfis} from "./Frequencies";
-import {getCountry} from "../CountryMap";
-import {convertTextToKLNCharset} from "../Text";
+import {getCountry} from "@klncore/data/CountryMap";
+import {convertTextToKLNCharset} from "@klncore/data/Text";
 
 export type FssService = "FSS" | "RDO" | "INF";
 

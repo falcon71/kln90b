@@ -16,6 +16,12 @@ export type KLN89BUserSettingsTypes = CoreUserSettingsTypes & {
     baroUnit: BaroUnit;
     altitudeUnit: AltitudeUnit;
     distanceUnit: DistanceUnit;
+    /** The character a click on an empty ident cell starts from (SET 5) */
+    defaultFirstCharacter: string;
+    /** The last waypoint each waypoint page showed, an ICAO in the format V2; empty for none (WaypointTypes) */
+    lastVor: string;
+    lastNdb: string;
+    lastInt: string;
 }
 
 export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSettingsTypes> {
@@ -73,6 +79,22 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
             {
                 name: "distanceUnit",
                 defaultValue: 'nm' as DistanceUnit,
+            },
+            {
+                name: "defaultFirstCharacter",
+                defaultValue: 'A',
+            },
+            {
+                name: "lastVor",
+                defaultValue: '',
+            },
+            {
+                name: "lastNdb",
+                defaultValue: '',
+            },
+            {
+                name: "lastInt",
+                defaultValue: '',
             },
         ]);
     }

@@ -22,12 +22,12 @@ import {WaypointPageState} from "../../data/VolatileMemory";
 import {RadialEditor} from "../../controls/editors/RadialEditor";
 import {DistanceEditor} from "../../controls/editors/DistanceEditor";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
-import {Scanlist} from "../../data/navdata/Scanlist";
+import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {TickController} from "@klncore/TickController";
 import {buildIcao, buildIcaoStruct, isUserWaypoint, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
-import {KLNMagvar} from "../../data/navdata/KLNMagvar";
+import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import type {MainPage} from "../MainPage";
 
 

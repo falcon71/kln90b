@@ -4,8 +4,8 @@ import {describe, expect, it} from 'vitest';
 import fs from 'fs';
 import * as sass from 'sass';
 import {
-    COLUMNS, DOT_HEIGHT_PX, DOT_WIDTH_PX, PAGE_AREA_COLUMN, PAGE_BAR, PAGE_COLUMNS, PAGE_TYPES, pageBarColumn, pageId, ROWS,
-    STATUS_COLUMNS,
+    CELL_HEIGHT_PX, CELL_WIDTH_PX, COLUMNS, DOT_HEIGHT_PX, DOT_WIDTH_PX, PAGE_AREA_COLUMN, PAGE_BAR, PAGE_COLUMNS,
+    PAGE_TYPES, pageBarColumn, pageId, ROWS, SCREEN_LEFT_PX, SCREEN_TOP_PX, STATUS_COLUMNS,
 } from '../../src/Screen';
 import {DOT_WIDTH_PX as READER_DOT_WIDTH_PX} from '../harness/render/screen';
 import {DOT_HEIGHT_PX as FONT_DOT_HEIGHT_PX, DOT_WIDTH_PX as FONT_DOT_WIDTH_PX, fontFiles} from '../../tools/font/font.mjs';
@@ -89,6 +89,18 @@ describe('the stylesheet', () => {
         expect(rule(css, '.kln89b')).toMatchObject({position: 'absolute', left: '0', top: '0', width: '860px', height: '388px'});
         // 805 by 240 pixels; 55 and 148 pixels are left over, and the halves are rounded down
         expect(rule(css, '.screen')).toMatchObject({position: 'absolute', left: '27px', top: '74px', width: '805px', height: '240px'});
+        // Keyboard mode finds the cell of a click on the panel by the same corner and cell size
+        expect(rule(css, '.screen')).toMatchObject({left: `${SCREEN_LEFT_PX}px`, top: `${SCREEN_TOP_PX}px`});
+        expect(rule(css, '[data-row], .page-bar')['font-size']).toBe(`${CELL_HEIGHT_PX}px`);
+        expect([SCREEN_LEFT_PX, SCREEN_TOP_PX, CELL_WIDTH_PX, CELL_HEIGHT_PX]).toEqual([27, 74, 35, 54]);
+    });
+
+    it('lays the hidden input of keyboard mode over the whole panel, invisible', () => {
+        expect(rule(css, '.keyboard')).toMatchObject({
+            'position': 'absolute', 'left': '0', 'top': '0', 'width': '100%', 'height': '100%', 'color': 'transparent',
+            'background-color': 'transparent', 'border': 'none',
+        });
+        expect(rule(css, '.keyboard::selection')).toEqual({background: 'transparent'});
     });
 
     it('makes a text row nine dot rows high, with the font size as the height of the cell', () => {
@@ -157,7 +169,8 @@ describe('the stylesheet', () => {
     it('names no element, because the element name is borrowed: only classes and the two attributes of a cell', () => {
         const selectors = [...css.matchAll(/(?:^|\})\s*([^{}@]+)\{/gm)].map(match => match[1].trim());
         expect(selectors.length).toBeGreaterThan(5);
-        const simple = /(\.[a-z0-9-]+|\[data-(row|column)(="\d+")?\]( \*)?)/.source;
+        // A class may carry ::selection (the hidden input of keyboard mode)
+        const simple = /(\.[a-z0-9-]+(::selection)?|\[data-(row|column)(="\d+")?\]( \*)?)/.source;
         for (const selector of selectors) {
             expect(selector, selector).toMatch(new RegExp(`^${simple}(, ${simple})*$`));
         }

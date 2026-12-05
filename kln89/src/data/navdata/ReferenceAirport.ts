@@ -1,6 +1,7 @@
-import {FacilitySearchType, FacilityType, GeoPoint, MagVar, UnitType} from "@microsoft/msfs-sdk";
+import {AirportFacility, FacilitySearchType, FacilityType, GeoPoint, UnitType} from "@microsoft/msfs-sdk";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
 import {TEMPORARY_WAYPOINT, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
+import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 
 /** How far the nearest airport may be, in NM: the KLN 90B's nearest reach. An assumption for the KLN 89 (spec of session 2, section 7) */
 export const REACH_NM = 200;
@@ -20,11 +21,11 @@ export interface Reference {
 
 /**
  * The reference of the Initialization page: the nearest airport of any kind (no filter on runway or surface) within
- * REACH_NM, with the radial from it and the distance (3-6). The radial uses the SDK's magnetic model at the airport,
- * until the unit's own magnetic bearings come (session 4, spec of session 2, section 7).
+ * REACH_NM, with the radial from it and the distance (3-6). The radial is magnetic by the unit's model, with the
+ * variation of a reference: the variation at the airport (KLNMagvar.getReferenceMagvar).
  */
 export class ReferenceAirportSearch {
-    constructor(private readonly loader: KLNFacilityLoader) {
+    constructor(private readonly loader: KLNFacilityLoader, private readonly magvar: KLNMagvar) {
     }
 
     /** @returns null when no airport lies within REACH_NM */
@@ -34,7 +35,7 @@ export class ReferenceAirportSearch {
         const result = await session.searchNearest(lat, lon, UnitType.NMILE.convertTo(REACH_NM, UnitType.METER), MAX_ITEMS);
 
         const position = new GeoPoint(lat, lon);
-        let best: { ident: string, lat: number, lon: number, distanceNm: number } | null = null;
+        let best: { airport: AirportFacility, distanceNm: number } | null = null;
         for (const icao of result.added) {
             //The user waypoints of the repository are no part of the data base
             if (icao.region === USER_WAYPOINT || icao.region === TEMPORARY_WAYPOINT) {
@@ -46,19 +47,19 @@ export class ReferenceAirportSearch {
             }
             const distanceNm = UnitType.GA_RADIAN.convertTo(position.distance(facility.lat, facility.lon), UnitType.NMILE);
             if (distanceNm <= REACH_NM && (best === null || distanceNm < best.distanceNm)) {
-                best = {ident: icao.ident.trim(), lat: facility.lat, lon: facility.lon, distanceNm};
+                best = {airport: facility, distanceNm};
             }
         }
         if (best === null) {
             return null;
         }
+        const ident = best.airport.icaoStruct.ident.trim();
         if (best.distanceNm === 0) {
-            return {ident: best.ident, radialMag: null, distanceNm: 0};
+            return {ident, radialMag: null, distanceNm: 0};
         }
 
-        //The SDK's variation is east positive: magnetic = true - variation, read at the airport
-        const radialTrue = new GeoPoint(best.lat, best.lon).bearingTo(lat, lon);
-        const radial = Math.round(MagVar.trueToMagnetic(radialTrue, best.lat, best.lon));
-        return {ident: best.ident, radialMag: radial % 360 === 0 ? 360 : radial, distanceNm: best.distanceNm};
+        const radialTrue = new GeoPoint(best.airport.lat, best.airport.lon).bearingTo(lat, lon);
+        const radial = Math.round(this.magvar.trueToMag(radialTrue, KLNMagvar.getReferenceMagvar(best.airport)));
+        return {ident, radialMag: radial % 360 === 0 ? 360 : radial, distanceNm: best.distanceNm};
     }
 }

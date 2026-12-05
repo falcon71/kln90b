@@ -12,9 +12,9 @@ function chunkSize(chunk: number): number {
 }
 
 /**
- * 2-2: the database holds VORs with their DME indicator. The sim lists localizers, VOTs and TACAN-only stations as VOR
+ * KLN 90B 2-2: the database holds VORs with their DME indicator. The sim lists localizers, VOTs and TACAN-only stations as VOR
  * facilities too; the unit's database has none of them. No page of the guide shows a TACAN, which needs military
- * equipment to use. A VORTAC is a VOR (figures 3-151 and 3-152). A user VOR has the type Unknown (#489)
+ * equipment to use. A VORTAC is a VOR (KLN 90B figures 3-151 and 3-152). A user VOR has the type Unknown (#489)
  */
 export function isInDatabase(facility: Facility): boolean {
     if (!FacilityUtils.isFacilityType(facility, FacilityType.VOR)) {

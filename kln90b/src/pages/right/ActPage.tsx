@@ -8,7 +8,7 @@ import {IntPage} from "./IntPage";
 import {SupPage} from "./SupPage";
 import {ActiveWaypointPageProps, unpackFacility, WaypointPage} from "./WaypointPage";
 import {WaypointPageState} from "../../data/VolatileMemory";
-import {Scanlist} from "../../data/navdata/Scanlist";
+import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {PageProps, UIElementChildren} from "../Page";
 import {PageTreeController} from "../PageTreeController";
 import {buildWaypointPageTree} from "../WaypointPageTree";

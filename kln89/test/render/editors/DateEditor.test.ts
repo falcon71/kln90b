@@ -207,4 +207,85 @@ describe('the date editor', () => {
         const now = props.clock.now();
         expect([now.getYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes()]).toEqual([2026, 5, 4, 22, 55]);
     });
+
+    it('takes a key on the month that a month starts with: M gives MAR, M again MAY, and the part stays', async () => {
+        const {unit, page} = await editorsUnit();
+        expect(page.cursorController.keyboard('0')).toBe(true);
+        expect(page.cursorController.keyboard('5')).toBe(true);
+        expect(page.cursorController.keyboard('M')).toBe(true);
+        expect(await row0(unit)).toEqual(['05 MAR __ 1200 UTC     ', 'UUUIIIUUU' + REST, 'uuuBBBuuu' + REST]);
+        expect(page.cursorController.keyboard('M')).toBe(true);
+        expect(await row0(unit)).toEqual(['05 MAY __ 1200 UTC     ', 'UUUIIIUUU' + REST, 'uuuBBBuuu' + REST]);
+        expect(page.cursorController.keyboard('Q')).toBe(false);
+        expect(page.cursorController.keyboard('7')).toBe(false);
+        await unit.ticks();
+        expect(unit.screen.text()[0].substring(0, 9)).toBe('05 MAY __');
+        // Typed on, the month shown stays while it matches (MA is MAY, not MAR), and Y completes it: the year is next
+        expect(page.cursorController.keyboard('A')).toBe(true);
+        expect(await row0(unit)).toEqual(['05 MAY __ 1200 UTC     ', 'UUUIIIUUU' + REST, 'uuuBBBuuu' + REST]);
+        expect(page.cursorController.keyboard('Y')).toBe(true);
+        expect(await row0(unit)).toEqual(['05 MAY __ 1200 UTC     ', 'UUUUUUUIU' + REST, 'uuuuuuuBu' + REST]);
+    });
+
+    it('takes a month typed out, J U L, and moves on to the year, whose digits end the entry with ENT', async () => {
+        const {unit, page} = await editorsUnit();
+        for (const key of '12JUL98') {
+            expect(page.cursorController.keyboard(key)).toBe(true);
+        }
+        await unit.ticks();
+        expect(unit.screen.text()[0].substring(0, 9)).toBe('12 JUL 98');
+        unit.panel.ent();
+        await unit.ticks();
+        expect(page.dates).toEqual([{year: 1998, month: 6, day: 12}]);
+    });
+
+    it('refuses a digit that does not continue the day typed: 3 3 stays 30, 0 0 stays 01', async () => {
+        const {unit, page} = await editorsUnit();
+        expect(page.cursorController.keyboard('3')).toBe(true);
+        expect(page.cursorController.keyboard('3')).toBe(false);
+        expect(page.cursorController.keyboard('J')).toBe(false);
+        expect(await row0(unit)).toEqual(['30 ___ __ 1200 UTC     ', 'IIUUUUUUU' + REST, 'BBuuuuuuu' + REST]);
+        for (const key of '0JUN98') {
+            expect(page.cursorController.keyboard(key)).toBe(true);
+        }
+        await unit.ticks();
+        expect(unit.screen.text()[0].substring(0, 9)).toBe('30 JUN 98');
+        unit.panel.clr();
+        expect(page.cursorController.keyboard('0')).toBe(true);
+        expect(page.cursorController.keyboard('0')).toBe(false);
+        expect(await row0(unit)).toEqual(['01 ___ __ 1200 UTC     ', 'IIUUUUUUU' + REST, 'BBuuuuuuu' + REST]);
+    });
+
+    it('takes a whole date typed as the unit shows it: 07 JUL 98', async () => {
+        const {unit, page} = await editorsUnit();
+        for (const key of '07JUL98') {
+            expect(page.cursorController.keyboard(key)).toBe(true);
+        }
+        unit.panel.ent();
+        await unit.ticks();
+        expect(page.dates).toEqual([{year: 1998, month: 6, day: 7}]);
+    });
+
+    it('forgets the letters typed into the month when the knob turns it: J, the knob to FEB, then U is refused', async () => {
+        const {unit, page} = await editorsUnit();
+        for (const key of '05J') {
+            expect(page.cursorController.keyboard(key)).toBe(true);
+        }
+        unit.panel.inner(1);
+        expect(page.cursorController.keyboard('U')).toBe(false);
+        await unit.ticks();
+        expect(unit.screen.text()[0].substring(0, 9)).toBe('05 FEB __');
+    });
+
+    it('types the last digit of the year again, and still refuses a second 3 on the day', async () => {
+        const {unit, page} = await editorsUnit();
+        expect(page.cursorController.keyboard('3')).toBe(true);
+        expect(page.cursorController.keyboard('3')).toBe(false);
+        for (const key of '0JUN984') {
+            expect(page.cursorController.keyboard(key)).toBe(true);
+        }
+        unit.panel.ent();
+        await unit.ticks();
+        expect(page.dates).toEqual([{year: 1994, month: 5, day: 30}]);
+    });
 });

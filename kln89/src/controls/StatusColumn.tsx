@@ -62,6 +62,11 @@ const NO_PROMPT = '  ';
 const MODE = ' Leg';
 /** Row 4 while the cursor is on, in place of the page id */
 const CURSOR_ON = '*CRSR*';
+/**
+ * Row 4 in keyboard mode, in place of `*CRSR*` (spec of session 4, section 9). Steady as `*CRSR*` is; the KLN 90B's
+ * `KYBD` flashes, but its `CRSR` does not flash either, and the KLN 89's `*CRSR*` is steady, so nothing asks for a flash
+ */
+const KEYBOARD_ON = '*KYBD*';
 
 /** A line centered in the six cells, the odd blank on the right (the trainer: "  No  ", " Nrst ") */
 function center(line: string): string {
@@ -97,8 +102,10 @@ export class StatusColumn implements UiElement {
      * @param bus the bus that brings the scratchpad messages and the message prompt
      * @param shownPage the page in the page area, whose id the column shows
      * @param unitFormat gives the unit of the distance (SET 8)
+     * @param keyboardActive whether keyboard mode is on (PageContainer)
      */
-    constructor(bus: EventBus, private readonly shownPage: () => FourLinePage, private readonly unitFormat: UnitFormat) {
+    constructor(bus: EventBus, private readonly shownPage: () => FourLinePage, private readonly unitFormat: UnitFormat,
+                private readonly keyboardActive: () => boolean) {
         this.children.get('pageId').text = this.row4();
         const subscriber = bus.getSubscriber<ScratchpadEvents & MessagePromptEvents>();
         this.subscriptions = [
@@ -177,12 +184,18 @@ export class StatusColumn implements UiElement {
         return {text: NO_PROMPT, inverted: false, dark: false};
     }
 
-    /** The page's own row, *CRSR* while the cursor is on, or the page id */
+    /**
+     * The page's own row, *KYBD* in keyboard mode, *CRSR* while the cursor is on, or the page id. Keyboard mode shows also
+     * over a page that continues an entry with its own cursor off (the approval of a waypoint)
+     */
     private row4(): string {
         const page = this.shownPage();
         const own = page.statusRow();
         if (own !== null) {
             return own;
+        }
+        if (this.keyboardActive() && (page.isCursorActive() || page.continuesEntry())) {
+            return KEYBOARD_ON;
         }
         if (page.isCursorActive()) {
             return CURSOR_ON;

@@ -1,4 +1,23 @@
+import {Facility, IcaoValue} from "@microsoft/msfs-sdk";
 import {PowerEventData} from "@klncore/PowerEvent";
+import {MagvarState} from "@klncore/data/navdata/KLNMagvar";
+
+/** What a waypoint page (VOR, NDB, INT) shows, kept over a page change */
+export interface WaypointPageState {
+    /** null: no match, or nothing loaded yet */
+    facility: Facility | null;
+    /** What the ident cells show */
+    ident: string;
+    /** The scan's start when facility is null (#202) */
+    lastMatch: IcaoValue | null;
+}
+
+/** The bearing line's choice of each page that has one: true for To, false for Fr */
+export interface BearingChoices {
+    vor: boolean;
+    ndb: boolean;
+    int: boolean;
+}
 
 /**
  * State that survives a page change but not a power cycle. Pages are recreated on every knob step, so what must
@@ -16,9 +35,32 @@ export class VolatileMemory {
     /** The choice of each placeholder page's cyclic field, by its page id */
     public readonly placeholderChoice: Map<string, number> = new Map();
 
+    public readonly vorPage: WaypointPageState = freshWaypointPage();
+    public readonly ndbPage: WaypointPageState = freshWaypointPage();
+    public readonly intPage: WaypointPageState = freshWaypointPage();
+
+    public readonly bearingTo: BearingChoices = {vor: true, ndb: true, int: true};
+
+    /**
+     * The state of KLNMagvar. The KLN 89 has no variation of the pilot's and no OBS mode yet, so nothing in it changes:
+     * the variation is the model's wherever it is valid, and true north elsewhere
+     */
+    public readonly magvar: MagvarState = {userMagvar: 0, obsWaypoint: () => null};
+
     /** Forgets everything, in place */
     public reset(_evt: PowerEventData): void {
         this.placeholderChoice.clear();
+        Object.assign(this.vorPage, freshWaypointPage());
+        Object.assign(this.ndbPage, freshWaypointPage());
+        Object.assign(this.intPage, freshWaypointPage());
+        this.bearingTo.vor = true;
+        this.bearingTo.ndb = true;
+        this.bearingTo.int = true;
+        this.magvar.userMagvar = 0;
     }
 
+}
+
+function freshWaypointPage(): WaypointPageState {
+    return {facility: null, ident: '', lastMatch: null};
 }

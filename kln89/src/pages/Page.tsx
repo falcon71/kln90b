@@ -13,6 +13,9 @@ import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
 import {GPS} from "@klncore/gps/Gps";
+import {Scanlists} from "@klncore/data/navdata/Scanlist";
+import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
+import {NearestVor} from "../data/navdata/NearestVor";
 
 /**
  * State and services available to all pages: the one services bag, as on the KLN 90B. Every session adds to it.
@@ -34,6 +37,11 @@ export interface PageProps extends ComponentProps {
     referenceAirport: ReferenceAirportSearch;
     /** The receiver of the core: the position, the clock behind `clock`, the satellites */
     readonly gps: GPS;
+    /** The scan lists of the VORs, NDBs and intersections; the others stay empty until their pages come */
+    scanlists: Scanlists;
+    /** The unit's magnetic model at the receiver's position */
+    magvar: KLNMagvar;
+    nearestVor: NearestVor;
 }
 
 /**

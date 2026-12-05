@@ -6,7 +6,7 @@ import {padInt} from "../../data/NumberFormat";
 import {roundBearing} from "../../data/Coordinates";
 import {Sensors} from "../../Sensors";
 import {SuperNav5Field3} from "../../settings/KLN90BUserSettings";
-import {KLNMagvar} from "../../data/navdata/KLNMagvar";
+import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {SidStar} from "../../data/navdata/SidStar";
 import {Flightplan} from "../../data/flightplan/Flightplan";
 import {ModeController} from "../../services/ModeController";

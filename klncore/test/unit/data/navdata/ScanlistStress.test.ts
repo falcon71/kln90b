@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus, Facility, FacilitySearchType, ICAO, IcaoValue} from '@microsoft/msfs-sdk';
 import {FacilityLoaderScanlist, ScanlistFacilityClient} from '../../../../src/data/navdata/Scanlist';
-import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
-import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {intersection} from '@klncore/testing/navdata/builders';
+import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {MemoryFacilityClient} from '../../../../testing/navdata/MemoryFacilityClient';
+import {intersection} from '../../../../testing/navdata/builders';
 
 /** The scan list's private background job (misspelled in Scanlist.ts); see Scanlist.test.ts managerJob */
 const managerJob = (list: FacilityLoaderScanlist) => (list as unknown as { listManangerJob: Promise<void> | null }).listManangerJob;
@@ -72,13 +72,13 @@ async function scan(list: FacilityLoaderScanlist, from: IcaoValue, direction: nu
     return shown;
 }
 
-// 3-21: turning the knob slowly steps through the waypoints one at a time, in alphabetical order. The list is longer
+// KLN 90B 3-21: turning the knob slowly steps through the waypoints one at a time, in alphabetical order. The list is longer
 // than the scan list's cache window, and the sim may or may not honor maxItems (#201)
 describe.each([
     ['honors maxItems', (f: Facility[]) => new MemoryFacilityClient(f)],
     ['ignores maxItems', (f: Facility[]) => new IgnoringMaxItemsClient(f)],
     ['returns fresh ICAO objects', (f: Facility[]) => new FreshCopyClient(f)],
-])('FacilityLoaderScanlist over a long list, the sim %s (3-21, #201)', (_name, makeClient) => {
+])('FacilityLoaderScanlist over a long list, the sim %s (KLN 90B 3-21, #201)', (_name, makeClient) => {
     it('shows every waypoint once in list order, both ways and after a user waypoint change', async () => {
         const facilities = world(3000, 1);
         const icaos = facilities.map(f => f.icaoStruct).sort(listOrder);

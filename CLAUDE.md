@@ -11,7 +11,7 @@ the Coherent GT browser and ships as its own community package. The repository h
 | Project | What it is | Rules |
 |---|---|---|
 | `kln90b/` | The **KLN 90B**, released and used by many third-party aircraft | [kln90b/CLAUDE.md](kln90b/CLAUDE.md) |
-| `kln89/` | The **KLN 89B with ORS 02**, in development; for now the start-up, the GPS receiver with OTH 1, OTH 2, SET 1 and SET 12, SET 2, SET 8 and the frame of its screen over placeholder pages | [kln89/CLAUDE.md](kln89/CLAUDE.md) |
+| `kln89/` | The **KLN 89B with ORS 02**, in development; for now the start-up, the GPS receiver with OTH 1, OTH 2, SET 1 and SET 12, SET 2, SET 8, the VOR, NDB and INT pages with ident entry, scanning, SET 5 and keyboard input, and the frame of its screen over placeholder pages | [kln89/CLAUDE.md](kln89/CLAUDE.md) |
 | `klncore/` | Logic that both units use | [klncore/CLAUDE.md](klncore/CLAUDE.md) |
 
 **Read the project's `CLAUDE.md` before you work in a project.** This file holds only what is true for all of them.
@@ -129,6 +129,10 @@ Every time you spot a bug, whether in code you read, in a test or during a revie
 - **If it is not known, create a new issue with the `bug` label.** State which unit it concerns, what is wrong, a
   concrete reproduction (input and observed vs. expected values), the file and line, the impact on the user, and a
   suggested fix. If it continues a closed issue, reference that issue instead of reopening it.
+- **Every issue names its unit, by a label and in its text.** The labels are `KLN 90B` and `KLN 89`; an issue that
+  concerns both units, as a bug in core code both run does, gets both. This holds for every issue, not only for
+  bugs, and from now on, although the KLN 89's bugs are still handled locally (below): a list of issues can then be
+  read per unit. An issue without a unit label is incomplete.
 - **Do not fix it on the side** of unrelated work. Pin it with an `it.fails('… (#NN)')` test where a test can observe it
   (see [kln90b/test/README.md](kln90b/test/README.md)), so the pin turns red once the bug is fixed.
 - Cite manual pages in issues; never copy manual text into them (see below).

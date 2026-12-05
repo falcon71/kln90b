@@ -1625,3 +1625,189 @@ started, stopped, reset or paused; all readings in
   unknown.
 - Left behind: the trainer running maximized on APT 5 of C29, Leg mode, cursor off, knob pushed in; zone UTC, LCL
   offset +00:00, units inches / ft / nm-kt and the position as found; FPL 0, user waypoints and Mag Var not changed.
+
+**2026-12-05, session 4 of the KLN 89: ident entry, scanning, the Duplicate Waypoint page, SET 5 and the VOR, NDB and
+INT pages** (an agent check of about two and a quarter hours on the KLN 89 trainer; every screen read dot by dot, each
+state from two or three screenshots because the cursor flashes; the trainer was relaunched once; the VM was not
+started, stopped or reset. Cells are counted 0 to 22 across the screen; the divider is cell 6 and the page area is
+cells 7 to 22. The rightmost dot column of cell 22 is hidden by the window frame; no page below uses cell 22. All
+results are observed unless marked.)
+- **Layouts.** The position was the VOR BAE, or PACKR for the nearest pages. The lines are the page area, cells 7 to
+  22.
+
+  ```
+  VOR 1   | BAE     116.40 |      ident 8-10, frequency 16-21 (re-read 2026-12-05)
+          |BADGER          |      name from 7
+          |   N 43°07.01'  |      latitude 10-20
+          |   W 88°17.06'  |      longitude 10-20
+  VOR 2   | BAE            |
+          |Mag Var  E  2°  |      E or W 16, value right aligned to 19, degree sign 20
+          |                |
+          |>315°To 25.0nm  |      > 7, bearing 8-10, degree sign 11, To 12-13, distance 15-18, nm 19-20
+  NDB 1   | AIG        347 |      frequency right aligned to 21, whole kHz (re-read 2026-12-05)
+          |ANTIGO          |
+          |   N 45°09.52'  |
+          |   W 89°06.83'  |
+  NDB 2   | AIG            |
+          |                |
+          |                |
+          |>344°To  149nm  |
+  INT 1   | ADAME          |      ident 8-12
+          |   N 41°58.15'  |
+          |   W 87°39.62'  |
+          |>177°To 53.7nm  |
+  INT 2   | ADAME          |
+          | Ref:    ORD    |      label 8-11, ident field 16-20
+          | Rad:    93.7°  |      radial right aligned to 19, degree sign 20
+          | Dis:   11.0nm  |      distance right aligned to 18, nm 19-20
+  ```
+
+  The bearing and distance line is the last row of VOR 2, NDB 2 and INT 1; VOR 1 and NDB 1 have none. The bearing is
+  three cells, right aligned and padded with blanks, never with zeros; the distance is four cells, right aligned, with
+  one decimal below 100 and none from 100 on; `nm` always ends in cell 20:
+
+  ```
+  >315°To 25.0nm      >  8°To 86.4nm      >172°To  5.7nm
+  > 26°To 19.6nm      > 23°To  165nm      >  0°To  0.0nm
+  ```
+
+  INT 2 pads the same way: `Rad:   156.0°`, `Rad:    93.7°`, `Rad:     2.4°`, `Dis:   74.2nm`, `Dis:    9.6nm`,
+  `Dis:    0.9nm`; a radial of 100 or more and a distance of 10 or more both start in cell 15. The active waypoint
+  has the arrow in cell 7, before its ident.
+- **An ident that is not in the database** (typed on the page; the dashes stay after CRSR turns the cursor off):
+
+  ```
+  VOR 1   | B9      ---.-- |      3 dashes, point, 2 dashes in 15-20
+          |--------------  |      14 dashes, 7-20
+          |   - --°--.--'  |      10-20
+          |   ----°--.--'  |      10-20
+  VOR 2   | B9A            |
+          |Mag Var  ----°  |      4 dashes 16-19
+          |                |
+          |>---°To ----nm  |      3 dashes 8-10, 4 dashes 15-18
+  INT 2   | BV             |
+          | Ref:    _____  |      five underscore glyphs 16-20, not dashes
+          | Rad:   ---.-°  |      15-19
+          | Dis:  -----nm  |      five dashes 14-18, no point
+  ```
+
+  NDB 1, NDB 2 and INT 1 with an unknown ident were not read.
+- **Cursor fields.** CRSR lands on the first character of the ident on every one of the six pages, page 2 included.
+  On a waypoint page the cursor on an ident is the underline of one cell, with no reverse video and no `Ent` prompt;
+  only that character flashes. The outer knob walks, clockwise: VOR 1 and NDB 1: the ident characters (cells 8, 9, 10;
+  three stops for a VOR and an NDB), then every character of the name, cells 7 to 20 (fourteen stops), and stops at
+  cell 20. VOR 2 and NDB 2: the ident characters, then the bearing field (cells 8 to 13, the number, the degree sign
+  and `To`, one field), and stops. INT 1: the five ident characters (8 to 12), then the bearing field, and stops. INT 2:
+  the five ident characters, then `Ref` (cells 16 to 20, one field), and stops; Rad and Dis take no cursor.
+  Counter-clockwise from the first ident character the cursor goes to the mode field `Leg` in the status column and
+  stops there. So the name is a stop on VOR 1 and NDB 1 (name entry was not explored).
+- **Ident entry on a waypoint page** stays inside the page's type and steps from the character that is there: on VOR
+  `BAE` one click clockwise gave `C` with the rest blank and the page dashed (no VOR starts with C), one click back
+  gave `BAE` again, the next `AUW`. SET 5 has no effect here. Every character is offered, not only those that lead to
+  a waypoint. With no match the page shows the typed characters and the dashes above; CRSR off leaves exactly that on
+  the page under the normal page id. A turn of the inner knob to the other page of the type, or leaving to another
+  page type and coming back, shows the last waypoint the page really held (`BAE`), and the typed ident is gone. An
+  unknown ident on the USR page shows the creation choices at once.
+- **`Dup Ident` could not be produced.** The whole VOR, NDB and INT lists of the demo database were scanned with the
+  knob pulled, and no ident occurs twice within a type or across these types. A user waypoint can take the ident of a
+  VOR (`BAE` was created with no message), which gives a duplicate across types only.
+- **Scanning, knob pulled, cursor off.** The lists are sorted by ident with digits before letters: the INT list starts
+  `02OBK`, `ADAME`, and inside the D group `D104G`, `D271G`, `DAANE`; the user waypoint list of OTH 4 has `9A`, `9B`
+  before `AA`. Clockwise at the last waypoint (`STE`, `UNU`, `YOUNT`) nothing happens: no wrap. Counter-clockwise at
+  the first waypoint of the list goes on into the nearest list, at its far end: rank 9, then 8, down to 1, where it
+  stops; clockwise from rank 9 comes the first waypoint of the list again. A nearest page has the rank in cell 14,
+  flashing. The VOR pages were on page 1 and showed the bearing line in place of the position; the INT pages were on
+  page 2 and stayed there:
+
+  ```
+  | HRK   1 117.70 |        | BAYZE 8        |
+  |HORLICK         |        | Ref:    LJT    |
+  |                |        | Rad:   138.1°  |
+  |>172°To  5.7nm  |        | Dis:    9.6nm  |
+  ```
+
+  Whether a short ident sorts before a longer one with the same start could not be seen inside one type: these lists
+  hold no such pair.
+- **Scanning with a prefix, cursor on.** With the cursor on a character after the first and the knob pulled, the
+  underline grows to cover every cell from the cursor to the end of the ident field (INT, cursor on cell 9: cells 9 to
+  12), these cells flash together and the prefix stands still. The scan starts on the waypoint shown and runs only
+  through the waypoints that start with the prefix: with `B` from `BADAN` to `BURNT`. It stops at both ends of the
+  group, with no wrap and no step into the next group. Pushing the knob in leaves the scanned waypoint on the page and
+  the cursor on its old cell as a one-cell cursor; the next click of the pushed knob edits that character (`BURNN` to
+  `BV`, no match). CRSR then turns the cursor off and the page keeps the waypoint. With the knob pulled and the cursor
+  on the first character the whole ident field is underlined and the scan runs over the whole list, as with the cursor
+  off; turning the cursor off with the knob pulled changes nothing else.
+- **SET 5** reads `Default First` / ` Character of` / `Wpt Identifier` / `   Entry: A`, the character in cell 17
+  under a one-cell cursor (CRSR lands on it; its only other stop is `Leg`). The inner knob runs A to Z, 0 to 9 and
+  wraps both ways, with no blank. The value is set at once: ENT does nothing, and it was still `K` after the page was
+  left and after the trainer was closed and started again. With `K` set, the first clockwise click on the empty SET 1
+  ident and on the empty `WPT:` field gave `K` with its autofill (`KAIG`), and the first counter-clockwise click on
+  the empty SET 1 ident gave `J` (`JAMBO`), one before the default. A SET 1 ident that already shows an ident does
+  the same: the first click drops it and starts at `K` or `J`. With `A` set, the first click on the `WPT:` field,
+  empty or filled, gave `A` clockwise and `9` counter-clockwise.
+- **SET 1 ident.** The field is cells 16 to 20 after `INIT POS:`; during entry the character under the cursor is in
+  reverse video, the other four cells are underlined, and the `Ent` prompt flashes in cells 0 and 1 of the third row.
+  All waypoint types are taken. ENT on a known ident shows page 1 of its type for approval, also when the type's pages
+  were last on page 2: `VOR 1`, `NDB 1`, `INT 1`, `APT 1`, `USR 1`. On the approval page the page id is the page's own
+  (not `*CRSR*`), the page bar is under the type of the page shown, the ident is in reverse video over the whole
+  ident field of the type (three cells for a VOR or an NDB, four for an airport, five for an INT or a user waypoint)
+  and flashes as a block, and the `Ent` prompt flashes. The inner knob turns to the other pages of the waypoint and
+  the approval stays. ENT approves: SET 1 comes back with the ident shown, the waypoint's position and the cursor on
+  `Ok?`. CLR drops the approval: SET 1 comes back with the ident it had before and the cursor on the ident field. The
+  outer knob ends the approval and the entry and shows the next page type counted from the approval page (from the
+  VOR approval the NDB page), with the cursor off. CRSR ends the approval too and leaves the unit on the approval page
+  as a normal page, with a normal cursor on its ident. After `Ok?` and ENT the ident field is blank again. (The
+  approval, CLR and CRSR were run with the VOR; the NDB, INT and airport approvals were only looked at and cleared.)
+- **SET 1, unknown ident.** ENT opens the user waypoint creation page for it (`BAC   USR at:` / `User Pos L/L?` /
+  `User Pos R/D?` / `Present Pos?`, the cursor on the first choice); CLR there returns to SET 1 with the old ident. An
+  unknown ident in the Ref field of INT 2 does the same.
+- **The Duplicate Waypoint page** (SET 1, `BAE` as a VOR and a user waypoint; the page area, cells 7 to 22):
+
+  ```
+  |BAE   Typ Area  |      ident from 7, Typ 13-15, Area 17-20
+  | 2  1 USR    ?  |      count in cell 8, row number 11, type 13-15, area 17-19, ? 20
+  |    2 VOR USA?  |
+  |                |
+  ```
+
+  The status column keeps its content, with `*CRSR*` as the page id. The count stands only on the first row (one
+  digit in cell 8; where a second digit goes was not seen). The cursor covers cells 10 to 20 of a row and flashes like
+  a prompt, the underline going dark with the text; the `Ent` prompt flashes; there is no page bar. The rows are
+  ordered by distance from the present position, nearest first: with the aircraft on the user waypoint the user
+  waypoint was row 1, and after the position was moved onto the VOR the VOR was row 1. The outer knob moves the cursor
+  from row to row and stops at the first and the last row; the inner knob and CRSR do nothing. CLR returns to SET 1
+  with the old ident. ENT on a row shows that waypoint's page 1 for approval exactly as above; ENT there completes
+  the entry, and CLR there returns to SET 1, not to the Duplicate Waypoint page. More than two rows, and with them the
+  scrolling, could not be produced: the demo database has no natural duplicate.
+- **The Initialization page's `WPT:` field** (cells 6 to 10). One ENT takes the waypoint, with no approval page: the
+  reference, the position and the radial and distance change at once, the field keeps the ident, and the cursor goes
+  to `Ok?`. A VOR, an NDB, an INT and a user waypoint were taken. The field is blank at every start. An unknown ident
+  is refused with the scratchpad message `NoSuch` / ` Wpt` in reverse video over cells 0 to 5 of the third and fourth
+  row, on top of the latitude and longitude lines; the cursor stays on the field with the typed ident, and no
+  creation page is offered. The message was still there after 20 s and went when the cursor moved, and the field then
+  showed the last ident it had taken; the cells beside the message were blanked too, which looks like the trainer's
+  drawing. A duplicated ident opens the Duplicate Waypoint page inside the normal frame (divider, `*CRSR*`, an
+  otherwise empty status column, no `Ent` prompt); ENT on a row takes the waypoint at once, again with no approval
+  page, and CLR returns to the Initialization page. On this page the user waypoint was row 1 both times although the
+  position shown was the VOR's: the order before `Ok?` is not by the position shown (cause unknown; the trainer may
+  have no position of its own yet).
+- **INT 2.** `Ref` was the nearest VOR of the database for all four intersections worked out by hand from the page
+  coordinates (ADAME ORD 11.0, BUKKI HRK 5.3, JAMBO IMT 22.3 with ESC at 22.7, DUPRE ORD 60.2 with OBK at 61.8). The
+  first click on `Ref` starts at the default character with the cross-type autofill, in reverse video with the `Ent`
+  prompt, and Rad and Dis turn to `---.-` and `-----` while the entry is open. ENT shows the VOR's page 1 for
+  approval; ENT there returns to INT 2 with the new Ref, Rad and Dis and the cursor still on `Ref`; CLR there returns
+  with the old Ref. The outer knob and CRSR act on the approval as on SET 1 (the outer knob left for the NDB page,
+  CRSR left the unit on the VOR page). The edited Ref lasts only while the page stays: CRSR off keeps it, one turn to
+  INT 1 and back shows the nearest VOR again.
+- **The autofill of an entry that is not tied to a type** (SET 1, `WPT:`, `Ref`) is not plain alphabetical. `B` gave
+  `BAE` (VOR) although `BADAN` (INT) and a user waypoint `BABBB` existed; `K` gave `KAIG` (airport) although `KABBE`
+  (INT) and a user waypoint `KAB` existed; but `L` gave `LAIKE` (INT) with the VORs `LJT` and `LNR` present, `A` gave
+  the user waypoint `AA` with the VOR `AUW` present, `F` gave `FAH` (VOR) before `FAHEY`, `R` gave `RA` (NDB) before
+  `RABEE`, `C` gave `C29`, `W` gave `W19`. Every case fits "the lowest first two characters, digits first, and among
+  idents that share them the airport or the VOR or NDB before the intersection and the user waypoint" (inferred; it
+  may be how the trainer's own lookup is indexed).
+- **Not possible in the trainer:** a state without a position. It simulates no satellites and always has the SET 1
+  position, so the bearing line without a fix cannot be seen.
+- Left behind: the trainer running maximized on NAV 1, Leg mode, cursor off, knob pushed in; SET 5 back at `A`; the
+  test user waypoints `BAE`, `BABBB` and `KAB` deleted (`9A`, `9B` and `AA` were there before); FPL 0 not touched; the
+  position moved to the VOR BAE (N 43 07.01 W 88 17.06, it was N 42 56.92 W 89 55.09), GS 0.

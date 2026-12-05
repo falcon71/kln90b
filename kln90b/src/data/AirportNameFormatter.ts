@@ -1,4 +1,4 @@
-import {convertTextToKLNCharset} from "./Text";
+import {convertTextToKLNCharset} from "@klncore/data/Text";
 
 /** APT 1 shows a name in two rows of eleven (figure 3-85) */
 const NAME_LENGTH = 22;

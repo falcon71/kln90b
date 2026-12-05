@@ -28,7 +28,7 @@ import {StatusLineMessageEvents} from "../../controls/StatusLine";
 import {insertLegIntoFpl, mayAddWaypointBefore} from "../../services/FlightplanUtils";
 import {buildIcao, buildIcaoStruct, TEMPORARY_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 import {getUniqueIdentWithNumbers} from "../../data/navdata/UniqueIdentGenerator";
-import {KLNMagvar} from "../../data/navdata/KLNMagvar";
+import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 
 /** #508: a user waypoint of the plan this close to a crossing is that crossing's Center waypoint */
 const SAME_WAYPOINT_DISTANCE = UnitType.NMILE.convertTo(1, UnitType.GA_RADIAN);

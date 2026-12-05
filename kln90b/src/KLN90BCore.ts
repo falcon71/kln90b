@@ -53,7 +53,7 @@ import {TransmitterStatus} from "./services/TransmitterStatus";
 import {KLN90BFailureSettings} from "./settings/KLN90BFailureSettings";
 import {KLN90BEepromSettings} from "./settings/KLN90BEepromSettings";
 import {EepromCalibration} from "./failures/EepromCalibration";
-import {VolatileMemory} from "./data/VolatileMemory";
+import {NavMode, VolatileMemory} from "./data/VolatileMemory";
 import {NearestUtils} from "./data/navdata/NearestUtils";
 import {RemarksManager} from "./settings/RemarksManager";
 import {Nearestlists} from "./data/navdata/NearestList";
@@ -61,7 +61,7 @@ import {NearestAirportFinder} from "./data/navdata/NearestAirportFinder";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
 import {isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
 import {UserWaypointPersistor} from "./settings/UserWaypointPersistor";
-import {Scanlists} from "./data/navdata/Scanlist";
+import {Scanlists} from "@klncore/data/navdata/Scanlist";
 import {
     EVT_CLR,
     EVT_ENT,
@@ -102,7 +102,7 @@ import {VnavAlert} from "./services/VnavAlert";
 import {TemporaryWaypointDeleter} from "./services/TemporaryWaypointDeleter";
 import {ModeController} from "./services/ModeController";
 import {Database} from "@klncore/data/navdata/Database";
-import {KLNMagvar} from "./data/navdata/KLNMagvar";
+import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {buildPersistentMessages} from "./data/PersistentMessages";
 import {Flightplan} from "./data/flightplan/Flightplan";
 import {SidStar} from "./data/navdata/SidStar";
@@ -447,7 +447,16 @@ export class KLN90BCore {
         const airspaceAlert = new AirspaceAlert(this.userSettings, sensors, this.messageHandler, facilityLoader, memory.navPage);
         const vnav = new Vnav(memory.navPage, sensors, flightplans[0]);
 
-        const magvar = new KLNMagvar(sensors, memory.navPage);
+        const navPage = memory.navPage;
+        const magvar = new KLNMagvar(() => sensors.in.gps.coords, {
+            get userMagvar(): number {
+                return navPage.userMagvar;
+            },
+            set userMagvar(value: number) {
+                navPage.userMagvar = value;
+            },
+            obsWaypoint: () => navPage.navmode === NavMode.ENR_OBS || navPage.navmode === NavMode.ARM_OBS ? navPage.activeWaypoint.getActiveWpt() : null,
+        });
 
         const modeController = new ModeController(this.bus, memory.navPage, flightplans[0], this.planeSettings, sensors, magvar);
 

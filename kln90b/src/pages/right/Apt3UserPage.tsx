@@ -14,7 +14,7 @@ import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {WaypointPageState} from "../../data/VolatileMemory";
 import {RunwayLengthEditor} from "../../controls/editors/ElevationEditor";
 import {RunwaySurfaceEditor} from "../../controls/editors/RunwaySurfaceEditor";
-import {Scanlist} from "../../data/navdata/Scanlist";
+import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {AirportNearestList} from "../../data/navdata/NearestList";
 
 

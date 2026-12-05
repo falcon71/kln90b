@@ -106,6 +106,28 @@ $glow: drop-shadow(0 0 1px $glow-rim) drop-shadow(0 0 3px $glow-near) drop-shado
   background-size: 100% 100%, $dot-width $dot-height;
 }
 
+// Keyboard mode (src/controls/PageContainer.tsx): an input over the whole panel that takes the clicks and, while it has
+// the focus, the keys of the PC keyboard. Nothing of it shows. Before the error pages in the DOM, which lie over it
+.keyboard {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  color: transparent;
+  background-color: transparent;
+  border: none;
+  outline: none;
+  caret-color: transparent;
+}
+
+// No selection shows in the input, as on the KLN 90B: a double click or a drag would otherwise mark its text
+.keyboard::selection {
+  background: transparent;
+}
+
 // Everything that is lit is inside this layer
 .glow {
   position: absolute;

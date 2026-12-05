@@ -1,12 +1,14 @@
 import {describe, expect, it, vi} from 'vitest';
 import {EventBus, Facility, FacilitySearchType, ICAO, IcaoValue, UserFacilityType, VorType} from '@microsoft/msfs-sdk';
-import {FacilityLoaderScanlist, MAX_SCROLL_SPEED, ScanlistFacilityClient} from '../../../../src/data/navdata/Scanlist';
-import {ActualFacilityClient, KLNFacilityLoader} from '@klncore/data/navdata/KLNFacilityLoader';
-import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
-import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
-import {clearStatic} from '../../../harness/singletons';
-import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
+import {FacilityLoaderScanlist, MAX_SCROLL_SPEED, ScanlistFacilityClient, Scanlists} from '../../../../src/data/navdata/Scanlist';
+import {ActualFacilityClient, KLNFacilityLoader} from '../../../../src/data/navdata/KLNFacilityLoader';
+import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {MemoryFacilityClient} from '../../../../testing/navdata/MemoryFacilityClient';
+import {airport, intersection, ndb, vor} from '../../../../testing/navdata/builders';
+import {clearStatic} from '../../../../testing/sim/staticCaches';
+
+// The user waypoint limit of the KLN 90B (250), the unit this test data and these expectations were written for
+const MAX_USER_WAYPOINTS = 250;
 
 /**
  * The scan list's private job: the cache is filled in the background and an error there is only a rejection.
@@ -51,7 +53,7 @@ async function airportScanlist(client: MemoryFacilityClient): Promise<FacilityLo
     return list;
 }
 
-// 3-21: the scan knob steps through the waypoints of a type in alphanumeric order.
+// KLN 90B 3-21: the scan knob steps through the waypoints of a type in alphanumeric order.
 describe('FacilityLoaderScanlist scanning (6a6c634)', () => {
     it('scans forward and backward from an ICAO that is a structural copy, not the cached object', async () => {
         const list = await airportScanlist(airports());
@@ -484,7 +486,7 @@ describe('FacilityLoaderScanlist with no user waypoints (characterization, #42 0
     });
 });
 
-// 3-21: scanning visits every waypoint of the type. Two VORs can share an ident in different regions, and neither may be
+// KLN 90B 3-21: scanning visits every waypoint of the type. Two VORs can share an ident in different regions, and neither may be
 // skipped. The order among them (region K1 before K2) is the code's own: the list sorts by ident, then by full ICAO.
 describe('FacilityLoaderScanlist with duplicate idents (d3228dd)', () => {
     const duplicates = () => new MemoryFacilityClient([
@@ -702,9 +704,9 @@ function idents(letter: string, n: number): string[] {
     return Array.from({length: n}, (_, i) => letter + LETTERS[Math.floor(i / 676) % 26] + LETTERS[Math.floor(i / 26) % 26] + LETTERS[i % 26] + 'A');
 }
 
-// 3-21: clockwise scanning goes through the waypoints in alphabetical order, and numbers come before letters; the
+// KLN 90B 3-21: clockwise scanning goes through the waypoints in alphabetical order, and numbers come before letters; the
 // guide's own example is the airport K98 before KAAF.
-describe('FacilityLoaderScanlist order (3-21)', () => {
+describe('FacilityLoaderScanlist order (KLN 90B 3-21)', () => {
     it('scans from K98 to KAAF and back: numbers are lower than letters', async () => {
         const list = await scanlist(FacilitySearchType.Airport, [airport('KAAF', 47.1, 8), airport('K98', 47, 8), airport('KBBB', 47.2, 8)]);
 
@@ -717,9 +719,9 @@ describe('FacilityLoaderScanlist order (3-21)', () => {
     });
 });
 
-// 3-21: scanning is alphabetical. A scan from an ident that is not in the list goes on from where the ident would be
+// KLN 90B 3-21: scanning is alphabetical. A scan from an ident that is not in the list goes on from where the ident would be
 // (#202): clockwise to the first waypoint after it, counterclockwise to the last one before it
-describe('FacilityLoaderScanlist from an ident that is not in the list (3-21, #202)', () => {
+describe('FacilityLoaderScanlist from an ident that is not in the list (KLN 90B 3-21, #202)', () => {
     const intersections = () => [intersection('AAA', 47, 8), intersection('BBB', 47.1, 8), intersection('CCC', 47.2, 8)];
 
     it('scans clockwise from BBC to CCC', async () => {
@@ -750,7 +752,7 @@ describe('FacilityLoaderScanlist from an ident that is not in the list (3-21, #2
     });
 });
 
-// 3-21: scanning slowly steps through the waypoints one at a time. The list keeps a window of about 1000 ICAOs and
+// KLN 90B 3-21: scanning slowly steps through the waypoints one at a time. The list keeps a window of about 1000 ICAOs and
 // refills it with ident searches as the pilot scans (#40, 8abd5f7); these lists are longer than one refill.
 describe('FacilityLoaderScanlist across the edge of its cache window (#40 8abd5f7)', () => {
     // 650 intersections AAAAA to AAYZA, then 10 BAAAA to BAAJA: 660 in all, in this order
@@ -789,7 +791,7 @@ describe('FacilityLoaderScanlist across the edge of its cache window (#40 8abd5f
 
 // In the sim an airport found by the scan list's search carries no region, while the same airport loaded as a facility
 // does (KTTS: region "" from SEARCH_BY_IDENT_WITH_STRUCT, "K7" in its icaoStruct, checked in the sim 2026-10-25). The
-// SDK takes both as the same airport. A page that shows the nearest airport (3-23) syncs the list to the loaded one.
+// SDK takes both as the same airport. A page that shows the nearest airport (KLN 90B 3-23) syncs the list to the loaded one.
 describe('FacilityLoaderScanlist synced to an airport loaded with its region (#430)', () => {
     // 3000 airports KAAAA to KELJA, in this order
     const world = () => idents('K', 3000);
@@ -824,9 +826,9 @@ describe('FacilityLoaderScanlist synced to an airport loaded with its region (#4
     });
 });
 
-// 3-21: scanning slowly shows the waypoints one at a time in alphabetical order. Here more idents start with AB than
+// KLN 90B 3-21: scanning slowly shows the waypoints one at a time in alphabetical order. Here more idents start with AB than
 // one search of the scan list asks for, so the search for the prefix AB may have been cut (whether the sim honors
-// maxItems is not known; the test database honors it and keeps the first idents). The list is the 3-21 order; the cut
+// maxItems is not known; the test database honors it and keeps the first idents). The list is the KLN 90B 3-21 order; the cut
 // is a characterization of the database (#201).
 describe('FacilityLoaderScanlist with a prefix whose search may be cut (#201)', () => {
     const CH = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -869,7 +871,7 @@ describe('FacilityLoaderScanlist with a prefix whose search may be cut (#201)', 
     });
 });
 
-// 3-21: every waypoint is shown, two waypoints with the same ident included (d3228dd). The cache drops the waypoints
+// KLN 90B 3-21: every waypoint is shown, two waypoints with the same ident included (d3228dd). The cache drops the waypoints
 // furthest away from the one shown, half the cache (750) away; the cut must not part two waypoints with one ident. The
 // two here have the short ident AB (or AC) ahead of 760 longer idents AB000 to AB0L3: the refill searches AB (or AC) as
 // one of its steps, and a bound that says AB is cached would keep the dropped one away. The scans stop right after the
@@ -908,7 +910,7 @@ describe('FacilityLoaderScanlist dropping a part of its cache (#201)', () => {
 
     // The cache dropped its end inside the longer idents of the waypoint shown, AB: AB10 to AB13 are gone, and the bound
     // says every ident below AB10 is cached. The refill towards the end starts with the prefix AB itself. The state is
-    // the one the drop leaves, set by hand (characterization); the list shows every waypoint (3-21).
+    // the one the drop leaves, set by hand (characterization); the list shows every waypoint (KLN 90B 3-21).
     it('shows the longer idents of the waypoint shown that the cache dropped', async () => {
         const all = ['AA', 'AB', ...Array.from({length: 40}, (_, i) => 'AB' + CH[Math.floor(i / 36)] + CH[i % 36]), 'AC'];
         const list = await scanlist(FacilitySearchType.Intersection, facilities(all));
@@ -918,7 +920,7 @@ describe('FacilityLoaderScanlist dropping a part of its cache (#201)', () => {
     });
 });
 
-// 3-21: scanning slowly shows the next waypoint in alphabetical order. One job of the cache may both extend it towards the
+// KLN 90B 3-21: scanning slowly shows the next waypoint in alphabetical order. One job of the cache may both extend it towards the
 // beginning (or drop waypoints there) and drop waypoints towards the end, half the cache (750) after the waypoint shown.
 // Both changes towards the beginning move the waypoint shown in the cache, and the drop towards the end must count from
 // where it is then. The sizes in the comments are what the test database gives (characterization); the tests assert the
@@ -998,7 +1000,7 @@ describe('FacilityLoaderScanlist searches (characterization, #201)', () => {
     });
 });
 
-// 3-21: scanning visits every waypoint. When a user waypoint is added or deleted, the list throws its cache away and
+// KLN 90B 3-21: scanning visits every waypoint. When a user waypoint is added or deleted, the list throws its cache away and
 // refills it around the waypoint shown (waypointsChanged). NDB idents of different length share prefixes (AB, ABC).
 describe('FacilityLoaderScanlist after a user waypoint change', () => {
     // #203: the refill going towards the beginning must search the shorter ident AB itself. It sorts before ABA, ABB and
@@ -1033,7 +1035,7 @@ describe('FacilityLoaderScanlist after a user waypoint change', () => {
 
     // #203, with the copies: the sim returns a new object for every search result (Coherent.call crosses the bridge), so
     // the cache dedupes nothing by object. The exact search for AB must not bring ABC and ABD back a second time. The
-    // copies are a characterization of the sim; the list shows each waypoint once (3-21).
+    // copies are a characterization of the sim; the list shows each waypoint once (KLN 90B 3-21).
     it('shows each waypoint once scanning counterclockwise from ABD after a user waypoint change (#203)', async () => {
         const bus = new EventBus();
         const list = new FacilityLoaderScanlist(FacilitySearchType.Ndb, copyingClient([ndb('AA', 47, 8), ndb('AB', 47, 8.1), ndb('ABC', 47, 8.2), ndb('ABD', 47, 8.3)]), bus);
@@ -1052,7 +1054,7 @@ describe('FacilityLoaderScanlist after a user waypoint change', () => {
     // canceled right after its search for AB0 (valid from AB0 and below ABE, the search after ABD, with AB0, ABC and
     // ABD cached). The refill then passes
     // ABC and AB0 on its way down, and reaches the exact AB. The search for AB must not bring ABC, ABD and AB0 back a
-    // second time. The state is set by hand (characterization); the list shows each waypoint once (3-21).
+    // second time. The state is set by hand (characterization); the list shows each waypoint once (KLN 90B 3-21).
     it('shows each waypoint once when the refill from AB0 reaches the shorter ident AB (#203)', async () => {
         const bus = new EventBus();
         const list = new FacilityLoaderScanlist(FacilitySearchType.Ndb, copyingClient([ndb('AA', 47, 8), ndb('AB', 47, 8.1), ndb('AB0', 47, 8.2), ndb('ABC', 47, 8.3), ndb('ABD', 47, 8.4)]), bus);
@@ -1090,7 +1092,7 @@ describe('FacilityLoaderScanlist after a user waypoint change', () => {
     });
 });
 
-// 3-21: scanning visits every waypoint, also those with idents from ZZZZ on. After a user waypoint change the list
+// KLN 90B 3-21: scanning visits every waypoint, also those with idents from ZZZZ on. After a user waypoint change the list
 // throws its cache away and refills it around the waypoint shown; the emptied cache must not claim any ident as
 // cached (#201: the old "ZZZZ" sentinel did, and the refill skipped every ident from ZZZZ on).
 describe('FacilityLoaderScanlist idents after ZZZZ (#201)', () => {
@@ -1210,7 +1212,7 @@ describe('FacilityLoaderScanlist while its cache refills (#428)', () => {
     });
 });
 
-// 3-21 (SUP is one of the scanned types): a user waypoint made after the start is in the SUP scan list
+// KLN 90B 3-21 (SUP is one of the scanned types): a user waypoint made after the start is in the SUP scan list
 describe('FacilityLoaderScanlist of the user waypoints', () => {
     const user = (ident: string, lat: number) => ({
         icao: '', icaoStruct: ICAO.value('U', 'XX', '', ident), name: '', lat, lon: 8, region: 'XX', city: '',
@@ -1252,7 +1254,7 @@ describe('FacilityLoaderScanlist at the top scan speed (characterization)', () =
     });
 });
 
-// 2-2: the database holds VORs; the sim's VOR search finds localizers, VOTs and TACAN-only stations too, which the unit's
+// KLN 90B 2-2: the database holds VORs; the sim's VOR search finds localizers, VOTs and TACAN-only stations too, which the unit's
 // database has none of. The VOR scan list is built with databaseOnly (Scanlists), and holds only the VORs (#489)
 /** The localizers <prefix>000 to <prefix>0RS: more than one search returns (#489) */
 function localizers(prefix: string): Facility[] {
@@ -1426,7 +1428,7 @@ describe('FacilityLoaderScanlist of the database only, builds overtaken (#489)',
     });
 });
 
-// 3-21, 3-50: the INT pages hold the named intersections. The KLN 89 trainer shows none of the coded approach fixes
+// KLN 90B 3-21 and 3-50: the INT pages hold the named intersections. The KLN 89 trainer shows none of the coded approach fixes
 // (CF12, MA12, D104U: terminal fixes whose ident has a digit) on the INT page (checks of 2026-11-26 and 2026-11-28), but
 // the sim's search returns them. The scan list judges from the raw answer whether the sim cut it, and hides them after
 describe('FacilityLoaderScanlist, coded terminal intersections (#542)', () => {
@@ -1529,5 +1531,104 @@ describe('FacilityLoaderScanlist, coded terminal intersections (#542)', () => {
         expect(await scanToEnd(list, ICAO.value('W', 'K1', '', 'CF10'), 1, 10)).toEqual(['CF10', 'CF13', 'CF15']);
         await refillFrom(list, 'CF16');
         expect(await scanToEnd(list, ICAO.value('W', 'K1', '', 'CF15'), -1, 10)).toEqual(['CF15', 'CF13', 'CF10']);
+    });
+});
+
+// The KLN 89's waypoint pages step within the idents that start with what the pilot typed (KLN 89 3-23): the step ends
+// at the border of the prefix's group
+describe('FacilityLoaderScanlist within a prefix', () => {
+    const groups = () => [intersection('BADAN', 47, 8), intersection('BURNT', 47.1, 8), intersection('BV1', 47.2, 8), intersection('CANNE', 47.3, 8)];
+    const at = (ident: string) => ICAO.value('W', 'K1', '', ident);
+
+    it('steps to the next ident of the prefix and stops at both borders of its group', async () => {
+        const list = await scanlist(FacilitySearchType.Intersection, groups());
+
+        expect((await list.getNextWithPrefix(at('BADAN'), 1, 'B'))?.ident).toBe('BURNT');
+        expect((await list.getNextWithPrefix(at('BURNT'), 1, 'B'))?.ident).toBe('BV1');
+        expect((await list.getNextWithPrefix(at('BV1'), -1, 'B'))?.ident).toBe('BURNT');
+        // CANNE follows, but it does not start with B
+        expect(await list.getNextWithPrefix(at('BV1'), 1, 'B')).toBeNull();
+        expect(await list.getNextWithPrefix(at('BADAN'), -1, 'B')).toBeNull();
+    });
+
+    it('stops in both directions in a group of one', async () => {
+        const list = await scanlist(FacilitySearchType.Intersection, groups());
+
+        expect(await list.getNextWithPrefix(at('BURNT'), 1, 'BU')).toBeNull();
+        expect(await list.getNextWithPrefix(at('BURNT'), -1, 'BU')).toBeNull();
+    });
+
+    it('lands on the first or last entry of the group from an ident that is not in the list', async () => {
+        const list = await scanlist(FacilitySearchType.Intersection, groups());
+
+        expect((await list.getNextWithPrefix(at('BZZ'), -1, 'B'))?.ident).toBe('BV1');
+        expect(await list.getNextWithPrefix(at('BZZ'), 1, 'B')).toBeNull();
+        expect((await list.getNextWithPrefix(at('B'), 1, 'B'))?.ident).toBe('BADAN');
+    });
+
+    // The neighbors outside the group hold the prefix after their first character: only an ident that starts with it
+    // belongs to the group
+    it('stops at a neighbor that holds the prefix later in its ident', async () => {
+        const list = await scanlist(FacilitySearchType.Intersection, [
+            intersection('ABU', 47, 8), intersection('BUNNY', 47.1, 8), intersection('BURNT', 47.2, 8), intersection('CBU', 47.3, 8),
+        ]);
+
+        expect((await list.getNextWithPrefix(at('BUNNY'), 1, 'BU'))?.ident).toBe('BURNT');
+        expect(await list.getNextWithPrefix(at('BURNT'), 1, 'BU')).toBeNull();
+        expect(await list.getNextWithPrefix(at('BUNNY'), -1, 'BU')).toBeNull();
+    });
+
+    it('steps as getNext with the empty prefix', async () => {
+        const list = await scanlist(FacilitySearchType.Intersection, groups());
+
+        for (const ident of ['BADAN', 'BURNT', 'BV1', 'CANNE']) {
+            for (const direction of [-1, 1] as const) {
+                expect((await list.getNextWithPrefix(at(ident), direction, ''))?.ident).toBe((await list.getNext(at(ident), direction))?.ident);
+            }
+        }
+        expect((await list.getNextWithPrefix(at('BV1'), 1, ''))?.ident).toBe('CANNE');
+        expect(await list.getNextWithPrefix(at('CANNE'), 1, '')).toBeNull();
+    });
+});
+
+// The KLN 89 builds the VOR, NDB and INT lists only, until its sessions 5 and 6 add the other two
+describe('Scanlists with a choice of types', () => {
+    const facilities = () => [vor('KLO', 47.457, 8.5455), ndb('AIG', 45.1, -89.1), intersection('BADAN', 47, 8), airport('KAAA', 47, 8)];
+
+    it('builds every list without a choice, the user waypoints included', async () => {
+        const userWaypoint = {
+            icao: '', icaoStruct: ICAO.value('U', 'XX', '', 'USRA'), name: '', lat: 47, lon: 8, region: 'XX', city: '',
+            isTemporary: false, userFacilityType: UserFacilityType.LAT_LONG,
+        } as unknown as Facility;
+        const lists = new Scanlists(new MemoryFacilityClient([...facilities(), userWaypoint]) as unknown as ScanlistFacilityClient, new EventBus());
+
+        expect((await lists.aptScanlist.init())?.ident).toBe('KAAA');
+        expect((await lists.vorScanlist.init())?.ident).toBe('KLO');
+        expect((await lists.ndbScanlist.init())?.ident).toBe('AIG');
+        expect((await lists.intScanlist.init())?.ident).toBe('BADAN');
+        expect((await lists.supScanlist.init())?.ident).toBe('USRA');
+    });
+
+    it('leaves a list it does not build empty, and never searches its type', async () => {
+        const client = new MemoryFacilityClient(facilities());
+        const search = vi.spyOn(client, 'searchByIdentWithIcaoStructs');
+        const bus = new EventBus();
+        const lists = new Scanlists(client as unknown as ScanlistFacilityClient, bus, ['vor']);
+
+        expect((await lists.vorScanlist.init())?.ident).toBe('KLO');
+        expect(await lists.ndbScanlist.init()).toBeNull();
+        expect(await lists.aptScanlist.init()).toBeNull();
+        // A change of the user waypoints rebuilds only the lists that are built; a rebuild starts its first search at once
+        const before = search.mock.calls.length;
+        bus.getPublisher<any>().pub(KLNFacilityRepository.SYNC_TOPIC, undefined);
+        expect(search.mock.calls.length).toBeGreaterThan(before);
+        await lists.vorScanlist.init();
+
+        expect(lists.ndbScanlist.isEmpty()).toBe(true);
+        expect(lists.ndbScanlist.start()).toBeNull();
+        expect(await lists.ndbScanlist.getNext(ICAO.value('N', 'K1', '', 'AIG'), 1)).toBeNull();
+        expect(await lists.ndbScanlist.getNextWithPrefix(ICAO.value('N', 'K1', '', 'AIG'), 1, '')).toBeNull();
+        const filters = new Set(search.mock.calls.map(call => call[0]));
+        expect([...filters]).toEqual([FacilitySearchType.Vor]);
     });
 });

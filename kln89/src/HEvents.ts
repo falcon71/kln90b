@@ -2,8 +2,8 @@
  * The H events of the KLN 89B: one constant per control of the unit, holding the event string the aircraft sends.
  *
  * TEMPORARY: there is no KLN 89 aircraft yet, so the strings of the controls are those of the KLN 90B, and an aircraft
- * built for the KLN 90B operates the unit. The two internal scan events at the end are the unit's own strings: no
- * aircraft sends them. The KLN 89B has one knob pair and one cursor button, which are the KLN 90B's right ones.
+ * built for the KLN 90B operates the unit. The internal events at the end are the unit's own strings: no aircraft sends
+ * them. The KLN 89B has one knob pair and one cursor button, which are the KLN 90B's right ones.
  * Its OBS and NRST buttons have no KLN 90B counterpart and sit on the KLN 90B's left outer knob. Once there is a
  * KLN 89 aircraft, only the strings in this file change.
  */
@@ -33,6 +33,13 @@ export const EVT_SCAN = "KLN90B_RightScan_Toggle";
 //External Devices (the GPS APR switch of the KLN 89B)
 export const EVT_APPR_ARM = "KLN90B_ApprArm_Push";
 
-//INTERNAL (the turned inner knob while it is pulled out). The unit's own strings, because no aircraft sends them
+//KEYBOARD (keyboard mode: the PC keyboard types into the unit, a feature of the KLN 90B the real unit does not have).
+//The toggle is the KLN 90B's right one, which an aircraft built for the KLN 90B may send
+export const EVT_KEYBOARD = "KLN90B_RightKeyboard_Toggle";
+
+//INTERNAL (the turned inner knob while it is pulled out, and a key of the PC keyboard in keyboard mode). The unit's own
+//strings, because no aircraft sends them
 export const EVT_SCAN_LEFT = "KLN89B_Internal_Scan_Left";
 export const EVT_SCAN_RIGHT = "KLN89B_Internal_Scan_Right";
+/** A letter or a digit typed in keyboard mode, sent as `${EVT_KEY}:${key}` (KLN89BCore, services/KeyboardService.ts) */
+export const EVT_KEY = "KLN89B_Internal_Key";

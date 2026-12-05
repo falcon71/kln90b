@@ -86,7 +86,34 @@ export class KnobSelect implements Field {
         return false;
     }
 
+    /**
+     * A key of the PC keyboard chooses the first text after the one shown that starts with it, wrapping, at once; the
+     * cursor stays, so the key pressed again chooses the next such text (spec of session 4, section 7). Case does not
+     * matter: the keys are capitals, `M` chooses `mB`
+     */
     public keyboard(key: string): boolean {
-        return false;
+        const index = nextStartingWith(this.texts, this.index(), key);
+        if (index === null) {
+            return false;
+        }
+        this.setIndex(index);
+        return true;
     }
+}
+
+/**
+ * The index of the first text after the given one that starts with the key, wrapping, the given one last; null when no
+ * text starts with it. Case does not matter
+ * @param texts the texts in the order of the knob
+ * @param current the index of the text shown
+ * @param key the key
+ */
+export function nextStartingWith(texts: readonly string[], current: number, key: string): number | null {
+    for (let i = 1; i <= texts.length; i++) {
+        const index = (current + i) % texts.length;
+        if (texts[index].charAt(0).toUpperCase() === key.toUpperCase()) {
+            return index;
+        }
+    }
+    return null;
 }

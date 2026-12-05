@@ -1,8 +1,5 @@
 import {digits} from "./Editor";
 
-/** The degree sign */
-export const DEGREE = '\u00B0';
-
 /** A coordinate in whole degrees and hundredths of a minute */
 export interface DegreesMinutes {
     /** True for south and west; a value that rounds to 0 is north or east */

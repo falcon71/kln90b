@@ -45,6 +45,12 @@ async function cursorCells(unit: HeadlessUnit): Promise<string[]> {
     return runs;
 }
 
+/** Turns the cursor on, which puts it on the ident, and moves it to the latitude */
+function cursorToLatitude(unit: HeadlessUnit): void {
+    unit.panel.crsr();
+    unit.panel.outer(1);
+}
+
 /** With the cursor on the latitude: enters N 51 degrees 12.00' and ENT; the cursor is on the longitude */
 async function enterLatitude(unit: HeadlessUnit): Promise<void> {
     unit.panel.inner(1); // N
@@ -94,7 +100,7 @@ describe('SET 1', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('shows Ok? with the cursor on and puts the cursor on the latitude', async () => {
+    it('shows Ok? with the cursor on and puts the cursor on the blank ident', async () => {
         const {unit} = await set1Unit();
         unit.panel.crsr();
         const looks = await flashLooks(unit);
@@ -105,27 +111,29 @@ describe('SET 1', () => {
             '           Ok?  ',
         ]);
         expect(looks.text[3].substring(0, 6)).toBe('*CRSR*');
-        expect(await cursorCells(unit)).toEqual(['r1 10-20']);
+        expect(await cursorCells(unit)).toEqual(['r0 16-20']);
+        expect(looks.dark[0].substring(16, 21)).toBe('uuuuu');
         unit.panel.crsr();
         await unit.ticks();
         expect(page(unit)[3]).toBe('                ');
     });
 
-    it('walks latitude, longitude and Ok? with the outer knob and stops at both ends', async () => {
+    it('walks the ident, latitude, longitude and Ok? with the outer knob and stops at both ends', async () => {
         const {unit} = await set1Unit();
         unit.panel.crsr();
         const cells: string[][] = [];
-        for (const direction of [1, 1, 1, -1, -1, -1]) {
+        for (const direction of [1, 1, 1, 1, -1, -1, -1, -1]) {
             unit.panel.outer(direction);
             cells.push(await cursorCells(unit));
         }
-        expect(cells).toEqual([['r2 10-20'], ['r3 18-20'], ['r3 18-20'], ['r2 10-20'], ['r1 10-20'], ['r1 10-20']]);
+        expect(cells).toEqual([['r1 10-20'], ['r2 10-20'], ['r3 18-20'], ['r3 18-20'], ['r2 10-20'], ['r1 10-20'],
+            ['r0 16-20'], ['r0 16-20']]);
     });
 
     it('shows the entered pair, longitude degrees below 100 blank-padded, and gives nothing to the receiver before Ok?', async () => {
         const {unit, props} = await set1Unit();
         const initialize = vi.spyOn(props.gps, 'initializePosition');
-        unit.panel.crsr();
+        cursorToLatitude(unit);
         await enterLatitude(unit);
         await unit.ticks();
         expect(page(unit).slice(1, 3)).toEqual([ENTERED_ROWS[0], HOME_ROWS[1]]);
@@ -138,7 +146,7 @@ describe('SET 1', () => {
 
     it('shows a longitude below 100 degrees with a blank for the hundreds', async () => {
         const {unit} = await set1Unit();
-        unit.panel.crsr();
+        cursorToLatitude(unit);
         unit.panel.outer(1);
         unit.panel.inner(1); // W
         unit.panel.outer(1);
@@ -153,7 +161,7 @@ describe('SET 1', () => {
     it('gives the pair shown to the receiver at ENT on Ok?, turns the cursor off and hides Ok?', async () => {
         const {unit, props} = await set1Unit();
         const initialize = vi.spyOn(props.gps, 'initializePosition');
-        unit.panel.crsr();
+        cursorToLatitude(unit);
         await enterLatitude(unit);
         await enterLongitude(unit);
         unit.panel.ent();
@@ -170,7 +178,7 @@ describe('SET 1', () => {
     it('gives the receiver\'s longitude with an entered latitude', async () => {
         const {unit, props} = await set1Unit();
         const initialize = vi.spyOn(props.gps, 'initializePosition');
-        unit.panel.crsr();
+        cursorToLatitude(unit);
         await enterLatitude(unit);
         unit.panel.outer(1);
         unit.panel.ent();
@@ -180,7 +188,7 @@ describe('SET 1', () => {
     it('forgets an entry that CRSR leaves without Ok?', async () => {
         const {unit, props} = await set1Unit();
         const initialize = vi.spyOn(props.gps, 'initializePosition');
-        unit.panel.crsr();
+        cursorToLatitude(unit);
         await enterLatitude(unit);
         await enterLongitude(unit);
         await unit.ticks();
@@ -197,7 +205,7 @@ describe('SET 1', () => {
         props.gps.initializePosition(HOME.lat, HOME.lon);
         const restart = vi.spyOn(props.gps.search, 'start');
         expect([ReceiverState.Acquisition, ReceiverState.Init]).toContain(receiverState(props.gps, 2));
-        unit.panel.crsr();
+        cursorToLatitude(unit);
         await enterLatitude(unit);
         await enterLongitude(unit);
         unit.panel.ent();
@@ -220,7 +228,7 @@ describe('SET 1', () => {
 
     it('shows the measured position again at the next calculation tick when there is a fix', async () => {
         const {unit, props} = await set1Unit();
-        unit.panel.crsr();
+        cursorToLatitude(unit);
         await enterLatitude(unit);
         await enterLongitude(unit);
         unit.panel.ent();

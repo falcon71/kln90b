@@ -2,7 +2,8 @@ import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {airport, vor} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../../harness/storage';
-import {NO_OBS, panelXml} from '../../../harness/panelXml';
+import {APR_ARM_SWITCH, NO_OBS, panelXml} from '../../../harness/panelXml';
+import {approachWorld} from '../../../harness/fixtures';
 import {activeIdent, messages} from '../../../harness/readers';
 import {angleDiff, finalCourseDeg} from '../../../harness/flight/geo';
 import {Screen} from '../../../harness/render/screen';
@@ -128,6 +129,28 @@ describe('OBS mode with the active waypoint outside the coverage area', () => {
         await unit.panel.obsMode();
         await vi.advanceTimersByTimeAsync(2000);
 
+        expect(messages(unit)).toContain(MAGVAR_INVALID);
+    });
+
+    // The same holds with the approach armed in OBS mode: KLN90BCore passes the active waypoint as the OBS waypoint of
+    // the variation in ARM_OBS as in ENR_OBS. The approach world of SensorsOut.test.ts moved north: KPRC at N 74.2 and
+    // every fix of FPL 0 north of it, outside the area; the aircraft 18 NM south of KPRC at N 73.9, inside it and within
+    // the 30 NM that arm the approach (6-1)
+    it('shows MAGNETIC VAR INVALID with the approach armed in OBS mode (5-44, 6-1, #190)', async () => {
+        const w = approachWorld({lat: 74.2, lon: 8.0});
+        const unit = await bootUnit({
+            facilities: w.facilities, position: {lat: 73.9, lon: 8.0}, magvar: 10,
+            panelXml: panelXml({...NO_OBS, ...APR_ARM_SWITCH}),
+            storage: {...savedFlightplan(0, [w.enraa, w.kprc]), turnAnticipation: false},
+        });
+        await settle(unit);
+        await unit.panel.loadProcedure('APT 8');
+        await vi.advanceTimersByTimeAsync(31_000);
+        await unit.panel.obsMode();
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(unit.props.memory.navPage.navmode).toBe(NavMode.ARM_OBS); // Preconditions: armed, the aircraft inside
+        expect(unit.props.memory.navPage.activeWaypoint.getActiveWpt()!.lat).toBeGreaterThan(74);
         expect(messages(unit)).toContain(MAGVAR_INVALID);
     });
 

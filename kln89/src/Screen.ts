@@ -5,6 +5,18 @@
 export const DOT_WIDTH_PX = 5;
 export const DOT_HEIGHT_PX = 6;
 
+/** The size of a cell on the panel in pixels: 7 dot columns by 9 dot rows (docs/font.md) */
+export const CELL_WIDTH_PX = 7 * DOT_WIDTH_PX;
+export const CELL_HEIGHT_PX = 9 * DOT_HEIGHT_PX;
+
+/**
+ * The top left corner of the display on the panel in pixels. KLN89B.scss centers the display on the borrowed panel and
+ * rounds down to whole pixels; a test holds the two together. Keyboard mode finds the cell of a click by it
+ * (PageContainer)
+ */
+export const SCREEN_LEFT_PX = 27;
+export const SCREEN_TOP_PX = 74;
+
 /** The cells of a text row. A cell is 7 dot columns wide (3-8 of the Pilot's Guide: the display) */
 export const COLUMNS = 23;
 /** The text rows of the display */

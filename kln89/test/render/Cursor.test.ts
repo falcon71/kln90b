@@ -528,3 +528,29 @@ describe('the page stack', () => {
         }
     });
 });
+
+describe('the keyboard on a cyclic field and on a button', () => {
+    it('takes no key on either: nothing changes and the cursor stays', async () => {
+        const {unit, props} = await poweredUnit();
+        const page = new FieldsTestPage(props);
+        const entered: number[] = [];
+        page.onEnter = button => entered.push(button);
+        await showTestPage(unit, page);
+        unit.panel.crsr();
+        await unit.ticks();
+        const keys = ['O', 'T', 'A', 'B', '1', '2', ' '];
+        for (const row of [0, 2]) {
+            const text = unit.screen.text();
+            for (const key of keys) {
+                expect(page.cursorController.keyboard(key)).toBe(false);
+            }
+            await unit.ticks();
+            expect(unit.screen.text()).toEqual(text);
+            expect(cursorRows(unit)).toEqual([row]);
+            unit.panel.outer(1);
+            await unit.ticks();
+        }
+        expect(page.choice).toBe(0);
+        expect(entered).toEqual([]);
+    });
+});

@@ -2,13 +2,20 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {airport} from '@klncore/testing/navdata/builders';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
-import {flashLooks, loseFix, startedUnit} from '../harness/pages';
+import {flashLooks, loseFix, mainPage, START_UP_MS, startedUnit} from '../harness/pages';
 import {BootOptions, HeadlessUnit} from '../harness/boot';
 import {PageProps} from '../../src/pages/Page';
 import {InitializationPage} from '../../src/pages/startup/InitializationPage';
 import {VfrPage} from '../../src/pages/startup/VfrPage';
 import {DataBasePage} from '../../src/pages/startup/DataBasePage';
 import {Reference} from '../../src/data/navdata/ReferenceAirport';
+import {StartupDuplicateWaypointPage} from '../../src/pages/startup/StartupDuplicateWaypointPage';
+import {WaypointConfirmPage} from '../../src/pages/WaypointConfirmPage';
+import {testDatabase} from '../harness/navdata';
+import {SET5_KEY, typeIdent} from '../harness/identEntry';
+import {GatedFacilityClient} from '../harness/GatedFacilityClient';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
+import {SelfTestPage} from '../../src/pages/startup/SelfTestPage';
 
 const KEY = 'KLN89B.TEST.profile_1.';
 /** W 89\u00B055.09' */
@@ -24,6 +31,7 @@ const CLOCK_OFFSET = Date.UTC(2026, 11, 4, 22, 52, 0) - DEFAULT_START.getTime();
 const STORAGE = {[KEY + 'clockOffset']: CLOCK_OFFSET, [KEY + 'lastLatitude']: 0, [KEY + 'lastLongitude']: LONGITUDE};
 const VFR_PANEL = '<PlaneHTMLConfig><Instrument><Name>KLN89B</Name><Approval>VFR</Approval></Instrument></PlaneHTMLConfig>';
 const DOTS = '.'.repeat(23);
+const D = '\u00B0';
 
 afterEach(() => {
     coreSimEnv().magvar = () => 0;
@@ -161,20 +169,20 @@ describe('the Initialization page', () => {
         ]);
     });
 
-    it('walks the fields by the outer knob in both directions, without a stop at WPT, and stops at the ends', async () => {
+    it('walks the fields by the outer knob in both directions, WPT between the zone and the latitude, and stops at the ends', async () => {
         const {unit} = await initializationUnit();
         const counterclockwise: string[][] = [];
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 7; i++) {
             unit.panel.outer(-1);
             counterclockwise.push(await cursorCells(unit));
         }
-        expect(counterclockwise).toEqual([['r3 1-11'], ['r2 1-11'], ['r0 18-20'], ['r0 13-16'], ['r0 1-9'], ['r0 1-9']]);
+        expect(counterclockwise).toEqual([['r3 1-11'], ['r2 1-11'], ['r1 6-10'], ['r0 18-20'], ['r0 13-16'], ['r0 1-9'], ['r0 1-9']]);
         const clockwise: string[][] = [];
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 7; i++) {
             unit.panel.outer(1);
             clockwise.push(await cursorCells(unit));
         }
-        expect(clockwise).toEqual([['r0 13-16'], ['r0 18-20'], ['r2 1-11'], ['r3 1-11'], ['r3 13-15'], ['r3 13-15']]);
+        expect(clockwise).toEqual([['r0 13-16'], ['r0 18-20'], ['r1 6-10'], ['r2 1-11'], ['r3 1-11'], ['r3 13-15'], ['r3 13-15']]);
         expect(overlayPage(unit)).toBeInstanceOf(InitializationPage);
     });
 
@@ -192,7 +200,7 @@ describe('the Initialization page', () => {
     it('sets the clock to an entered time in the zone with the seconds at zero, and shows it', async () => {
         const {unit, props} = await initializationUnit({storage: {...STORAGE, [KEY + 'timezone']: 5}});
         expect(unit.screen.text()[0]).toBe(' 04 DEC 26   1752 EST  ');
-        unit.panel.outer(-4);
+        unit.panel.outer(-5);
         unit.panel.inner(15);
         unit.panel.outer(1);
         unit.panel.inner(4);
@@ -206,7 +214,7 @@ describe('the Initialization page', () => {
 
     it('sets the date in the zone', async () => {
         const {unit, props} = await initializationUnit();
-        unit.panel.outer(-5);
+        unit.panel.outer(-6);
         unit.panel.inner(7);
         unit.panel.outer(1);
         unit.panel.inner(1);
@@ -223,7 +231,7 @@ describe('the Initialization page', () => {
 
     it('changes the hour and the date shown at once with the zone', async () => {
         const {unit, props} = await initializationUnit();
-        unit.panel.outer(-3);
+        unit.panel.outer(-4);
         unit.panel.inner(1);
         await unit.ticks();
         expect(unit.screen.text()[0]).toBe(' 04 DEC 26   1952 GST  ');
@@ -373,7 +381,7 @@ describe('the Initialization page', () => {
 
     it('holds an open time entry while the clock runs, and shows the running time again after CLR', async () => {
         const {unit} = await initializationUnit();
-        unit.panel.outer(-4);
+        unit.panel.outer(-5);
         unit.panel.inner(1);
         await unit.ticks();
         expect(unit.screen.text()[0]).toBe(' 04 DEC 26   00__ UTC  ');
@@ -392,11 +400,11 @@ describe('the Initialization page, the lock of the date and the time while the r
         expect(props.gps.isValid()).toBe(true);
         expect(await cursorCells(unit)).toEqual(['r3 13-15']);
         const counterclockwise: string[][] = [];
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < 5; i++) {
             unit.panel.outer(-1);
             counterclockwise.push(await cursorCells(unit));
         }
-        expect(counterclockwise).toEqual([['r3 1-11'], ['r2 1-11'], ['r0 18-20'], ['r0 18-20']]);
+        expect(counterclockwise).toEqual([['r3 1-11'], ['r2 1-11'], ['r1 6-10'], ['r0 18-20'], ['r0 18-20']]);
         unit.panel.crsr();
         unit.panel.crsr();
         expect(await cursorCells(unit)).toEqual(['r0 18-20']);
@@ -494,5 +502,320 @@ describe('the Initialization page gives the receiver the position shown', () => 
         unit.panel.inner(10);
         unit.panel.ent();
         expect(initialize.mock.calls).toEqual([[expect.closeTo(0.5, 9), expect.closeTo(-90.15, 9)]]);
+    });
+});
+
+/** The WPT field: row 1, cells 6 to 10 */
+const WPT_ROW = 1;
+const WPT_COLUMN = 6;
+
+describe('the WPT field of the Initialization page', () => {
+    /** The Initialization page over the test database and KMRJ; SET 5 at the character given */
+    async function wptUnit(set5 = 'A', beforeEnt: (props: PageProps) => void = () => undefined, options: BootOptions = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const booted = await initializationUnit({facilities: [KMRJ, ...testDatabase()], storage: {...STORAGE, [SET5_KEY]: set5}, ...options}, beforeEnt);
+        await booted.unit.ticks();
+        return booted;
+    }
+
+    /** Moves the cursor from Ok? to WPT, types the ident and presses ENT */
+    async function enterWpt(unit: HeadlessUnit, ident: string, fromOk = true): Promise<void> {
+        if (fromOk) {
+            unit.panel.outer(-3);
+            await unit.ticks();
+        }
+        await typeIdent(unit, ident, WPT_ROW, WPT_COLUMN);
+        unit.panel.ent();
+        await unit.ticks(2);
+    }
+
+    /** No approval, no Duplicate Waypoint page: the Initialization page shows */
+    function onInitializationPage(unit: HeadlessUnit): void {
+        expect(overlayPage(unit)).toBeInstanceOf(InitializationPage);
+        expect(mainPage(unit).getPage()).not.toBeInstanceOf(WaypointConfirmPage);
+    }
+
+    it('takes the VOR TRA with one ENT: its position, the ident kept, the reference searched again, the cursor on Ok?', async () => {
+        let deferred: ReturnType<typeof deferSearches> | undefined;
+        const {unit, props} = await wptUnit('A', p => deferred = deferSearches(p));
+        deferred!.searches[0].resolve({ident: 'KMRJ', radialMag: 78, distanceNm: 13.93});
+        await unit.ticks();
+        await enterWpt(unit, 'TRA');
+        onInitializationPage(unit);
+        expect(unit.screen.text()).toEqual([
+            ' 04 DEC 26   2252 UTC  ',
+            ' WPT: TRA     Ref      ',
+            ` N 47${D}41.37'           `,
+            ` E  8${D}26.22' Ok?       `,
+        ]);
+        expect([props.gps.coords.lat, props.gps.coords.lon]).toEqual([expect.closeTo(47 + 41.37 / 60, 9), expect.closeTo(8 + 26.22 / 60, 9)]);
+        expect(deferred!.calls).toEqual([[0, expect.closeTo(LONGITUDE, 9)], [expect.closeTo(47 + 41.37 / 60, 9), expect.closeTo(8 + 26.22 / 60, 9)]]);
+        expect(await cursorCells(unit)).toEqual(['r3 13-15']);
+        deferred!.searches[1].resolve({ident: 'LSZH', radialMag: 190, distanceNm: 8.2});
+        await unit.ticks();
+        expect(unit.screen.text()[1]).toBe(' WPT: TRA     Ref LSZH ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('takes the NDB AIG and shows its airport as the reference', async () => {
+        const {unit, props} = await wptUnit();
+        await enterWpt(unit, 'AIG');
+        await unit.ticks();
+        onInitializationPage(unit);
+        expect(unit.screen.text().slice(1)).toEqual([
+            ' WPT: AIG     Ref KAIG ',
+            ` N 45${D}09.00'    ---${D}Fr `,
+            ` W 89${D}06.60' Ok?   0nm `,
+        ]);
+        expect([props.gps.coords.lat, props.gps.coords.lon]).toEqual([expect.closeTo(45.15, 9), expect.closeTo(-89.11, 9)]);
+        expect(await cursorCells(unit)).toEqual(['r3 13-15']);
+    });
+
+    it('takes the intersection ADAME', async () => {
+        const {unit} = await wptUnit();
+        await enterWpt(unit, 'ADAME');
+        onInitializationPage(unit);
+        expect(unit.screen.text().slice(1).map(row => row.substring(0, 12))).toEqual([' WPT: ADAME ', ` N 47${D}43.20'`, ` E  8${D}24.00'`]);
+        expect(await cursorCells(unit)).toEqual(['r3 13-15']);
+    });
+
+    it('starts every first click at the SET 5 character, also on an ident taken before', async () => {
+        const {unit} = await wptUnit('K');
+        unit.panel.outer(-3);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(unit.screen.text()[1].substring(0, 12)).toBe(' WPT: KAIG  ');
+        expect((await flashLooks(unit)).lit[1].substring(6, 11)).toBe('IUUUU');
+        unit.panel.ent();
+        await unit.ticks(2);
+        expect(unit.screen.text()[1]).toBe(' WPT: KAIG    Ref KAIG ');
+        expect(await cursorCells(unit)).toEqual(['r3 13-15']);
+        unit.panel.outer(-3);
+        unit.panel.inner(-1); //J, one before K: no waypoint starts with J
+        await unit.ticks();
+        expect(unit.screen.text()[1].substring(0, 12)).toBe(' WPT: J     ');
+    });
+
+    it('shows NoSuch / Wpt for an unknown ident over the latitude and the longitude until the next input', async () => {
+        const {unit} = await wptUnit();
+        await enterWpt(unit, 'AIG');
+        await unit.ticks();
+        const before = unit.screen.text();
+        await enterWpt(unit, 'Q');
+        const looks = await flashLooks(unit);
+        expect(looks.text).toEqual([
+            before[0],
+            ' WPT: Q       Ref KAIG ',
+            'NoSuch      ' + before[2].substring(12),
+            ' Wpt        ' + before[3].substring(12),
+        ]);
+        expect(looks.lit.slice(2)).toEqual(['IIIIII' + '.'.repeat(17), 'IIIIII' + '.'.repeat(17)]);
+        expect(looks.lit[1].substring(6, 11)).toBe('IUUUU');
+        onInitializationPage(unit);
+        await unit.advance(30000);
+        expect(unit.screen.text().slice(2)).toEqual(['NoSuch      ' + before[2].substring(12), ' Wpt        ' + before[3].substring(12)]);
+        //The next knob: the message goes, the entry closes with the ident taken last, and the cursor moves on
+        unit.panel.outer(1);
+        await unit.ticks();
+        expect(unit.screen.text()).toEqual(before.map((row, index) => index === 1 ? ' WPT: AIG     Ref KAIG ' : row));
+        expect(await cursorCells(unit)).toEqual(['r2 1-11']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('removes the message with CLR, which closes the entry, the field blank without an ident taken', async () => {
+        const {unit} = await wptUnit();
+        await enterWpt(unit, 'Q');
+        expect(unit.screen.text()[2].substring(0, 6)).toBe('NoSuch');
+        unit.panel.clr();
+        await unit.ticks();
+        expect(unit.screen.text().slice(1)).toEqual([
+            ' WPT:         Ref KMRJ ',
+            ` N  0${D}00.00'     78${D}Fr `,
+            ` W 89${D}55.09' Ok?  14nm `,
+        ]);
+        expect(await cursorCells(unit)).toEqual(['r1 6-10']);
+    });
+
+    it('removes the message with the inner knob, whose click then opens a new entry', async () => {
+        const {unit} = await wptUnit('B');
+        await enterWpt(unit, 'Q');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(unit.screen.text()[1].substring(0, 12)).toBe(' WPT: BADAN ');
+        expect(unit.screen.text()[2]).toBe(` N  0${D}00.00'     78${D}Fr `);
+    });
+
+    it('lists a duplicated ident on a full-screen page and takes the row ENT chooses, without approval', async () => {
+        const {unit, props} = await wptUnit();
+        await enterWpt(unit, 'KLO');
+        expect(overlayPage(unit)).toBeInstanceOf(StartupDuplicateWaypointPage);
+        const looks = await flashLooks(unit);
+        expect(looks.text).toEqual([
+            '       KLO   Typ Area  ',
+            '        2  1 VOR CHE?  ',
+            '           2 NDB MCD?  ',
+            ' '.repeat(23),
+        ]);
+        expect(looks.lit).toEqual([DOTS, '..........' + 'U'.repeat(11) + '..', DOTS, DOTS]);
+        expect(looks.dark).toEqual([DOTS, '..........' + 'B'.repeat(11) + '..', DOTS, DOTS]);
+        unit.panel.outer(1);
+        unit.panel.ent();
+        await unit.ticks(2);
+        onInitializationPage(unit);
+        expect(unit.screen.text().slice(1).map(row => row.substring(0, 12))).toEqual([' WPT: KLO   ', ` N 41${D}57.00'`, ` E 21${D}36.00'`]);
+        expect([props.gps.coords.lat, props.gps.coords.lon]).toEqual([expect.closeTo(41.95, 9), expect.closeTo(21.6, 9)]);
+        expect(await cursorCells(unit)).toEqual(['r3 13-15']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('returns with the old ident and position at CLR on the duplicate list', async () => {
+        const {unit, props} = await wptUnit();
+        await enterWpt(unit, 'TRA');
+        await enterWpt(unit, 'KLO');
+        expect(overlayPage(unit)).toBeInstanceOf(StartupDuplicateWaypointPage);
+        unit.panel.clr();
+        await unit.ticks(2);
+        onInitializationPage(unit);
+        expect(unit.screen.text().slice(1).map(row => row.substring(0, 12))).toEqual([' WPT: TRA   ', ` N 47${D}41.37'`, ` E  8${D}26.22'`]);
+        expect(props.gps.coords.lat).toBeCloseTo(47 + 41.37 / 60, 9);
+        expect(await cursorCells(unit)).toEqual(['r1 6-10']);
+        //The page keeps its state: the cursor walks on as before
+        unit.panel.outer(3);
+        expect(await cursorCells(unit)).toEqual(['r3 13-15']);
+    });
+
+    it('removes the message with ENT, which does nothing else', async () => {
+        const {unit} = await wptUnit();
+        await enterWpt(unit, 'Q');
+        unit.panel.ent();
+        await unit.ticks(2);
+        onInitializationPage(unit);
+        expect(unit.screen.text().slice(1)).toEqual([
+            ' WPT:         Ref KMRJ ',
+            ` N  0${D}00.00'     78${D}Fr `,
+            ` W 89${D}55.09' Ok?  14nm `,
+        ]);
+        expect(await cursorCells(unit)).toEqual(['r1 6-10']);
+    });
+
+    it('does nothing with the inner knob, the pulled knob and CRSR on the duplicate list', async () => {
+        const {unit} = await wptUnit();
+        await enterWpt(unit, 'KLO');
+        unit.panel.inner(1);
+        unit.panel.crsr();
+        unit.panel.pullScan();
+        unit.panel.inner(-1);
+        unit.panel.pushScan();
+        const looks = await flashLooks(unit);
+        expect(overlayPage(unit)).toBeInstanceOf(StartupDuplicateWaypointPage);
+        expect(looks.text[1]).toBe('        2  1 VOR CHE?  ');
+        expect(looks.lit[1]).toBe('..........' + 'U'.repeat(11) + '..');
+        unit.panel.ent();
+        await unit.ticks(2);
+        expect(unit.screen.text()[2].substring(0, 12)).toBe(` N 47${D}27.42'`);
+    });
+
+    it('drops a look-up at ENT that answers after a power cycle, and shows no list over the new start-up', async () => {
+        const gate = new GatedFacilityClient(new MemoryFacilityClient([KMRJ, ...testDatabase()]));
+        const {unit, props} = await wptUnit('A', () => undefined, {facilityClient: gate.asClient()});
+        unit.panel.outer(-3);
+        await unit.ticks();
+        await typeIdent(unit, 'KLO', WPT_ROW, WPT_COLUMN);
+        gate.close();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(gate.descriptions()).toEqual(['search KLO']);
+        unit.panel.power();
+        unit.panel.power();
+        gate.open();
+        await unit.advance(START_UP_MS);
+        await unit.ticks(2);
+        expect(overlayPage(unit)).toBeInstanceOf(SelfTestPage);
+        expect(props.gps.coords.lat).toBeCloseTo(0, 9);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('the end of the NoSuch / Wpt message by any control of the unit but the power knob', () => {
+    /** The rows of the Initialization page after the message ended, with the field blank */
+    function rowsWithoutMessage(): string[] {
+        return [
+            ' WPT:         Ref KMRJ ',
+            ` N  0${D}00.00'     78${D}Fr `,
+            ` W 89${D}55.09' Ok?  14nm `,
+        ];
+    }
+
+    /**
+     * The Initialization page with the message for the unknown ident Q
+     * @param pulled whether the inner knob is pulled out before ENT, so that the message shows with the knob pulled
+     */
+    async function withMessage(pulled = false): Promise<HeadlessUnit> {
+        const {unit} = await initializationUnit({facilities: [KMRJ, ...testDatabase()], storage: {...STORAGE, [SET5_KEY]: 'A'}});
+        await unit.ticks();
+        unit.panel.outer(-3);
+        await unit.ticks();
+        await typeIdent(unit, 'Q', 1, 6);
+        if (pulled) {
+            unit.panel.pullScan();
+        }
+        unit.panel.ent();
+        await unit.ticks(2);
+        expect(unit.screen.text().slice(2).map(row => row.substring(0, 6))).toEqual(['NoSuch', ' Wpt  ']);
+        return unit;
+    }
+
+    it('ends with CRSR, which turns the cursor off', async () => {
+        const unit = await withMessage();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(unit.screen.text().slice(1)).toEqual(rowsWithoutMessage());
+        expect(await cursorCells(unit)).toEqual([]);
+        expect(overlayPage(unit)).toBeInstanceOf(InitializationPage);
+    });
+
+    it('ends with a turn of the pulled inner knob', async () => {
+        //The real sequence: the knob is pulled before the message shows, and the turn, which the core sends as the
+        //internal scan event, ends it
+        const unit = await withMessage(true);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(unit.screen.text()[2]).toBe(rowsWithoutMessage()[1]);
+        //The turn acts as the inner knob on the field: a new entry at SET 5
+        expect(unit.screen.text()[1].substring(0, 12)).toBe(' WPT: ADAME ');
+    });
+
+    it('stays with an event the unit does not know', async () => {
+        const unit = await withMessage();
+        unit.panel.send('NOT_AN_EVENT');
+        await unit.ticks();
+        expect(unit.screen.text().slice(2).map(row => row.substring(0, 6))).toEqual(['NoSuch', ' Wpt  ']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('stays with an event of another instrument', async () => {
+        const unit = await withMessage();
+        //The ENT button of a G1000's PFD, which every instrument of the panel hears
+        unit.panel.send('AS1000_PFD_ENT_Push');
+        await unit.ticks();
+        expect(unit.screen.text().slice(2).map(row => row.substring(0, 6))).toEqual(['NoSuch', ' Wpt  ']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ends with the pull of the inner knob', async () => {
+        const unit = await withMessage();
+        unit.panel.pullScan();
+        await unit.ticks();
+        expect(unit.screen.text().slice(1)).toEqual(rowsWithoutMessage());
+        expect(await cursorCells(unit)).toEqual(['r1 6-10']);
+    });
+
+    it('ends with MSG, which does nothing else on the start-up page', async () => {
+        const unit = await withMessage();
+        unit.panel.msg();
+        await unit.ticks();
+        expect(unit.screen.text().slice(1)).toEqual(rowsWithoutMessage());
+        expect(await cursorCells(unit)).toEqual(['r1 6-10']);
+        expect(overlayPage(unit)).toBeInstanceOf(InitializationPage);
+        expect(unit.errors).toEqual([]);
     });
 });

@@ -1,5 +1,6 @@
 import {digits, Editor} from "./Editor";
-import {DEGREE, minutesText, MINUTES_LAYOUT, splitDegreesMinutes, toDegrees} from "./DegreesMinutes";
+import {minutesText, MINUTES_LAYOUT, splitDegreesMinutes, toDegrees} from "./DegreesMinutes";
+import {DEGREE} from "../../data/Format";
 
 /**
  * The latitude, eleven cells: `N 42\u00B056.92'` (3-6; the KLN 89 trainer, 2026-12-05). The parts: the hemisphere, the

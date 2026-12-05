@@ -1,5 +1,6 @@
 import {digits, Editor, twoDigits} from "./Editor";
-import {DEGREE, minutesText, MINUTES_LAYOUT, splitDegreesMinutes, toDegrees} from "./DegreesMinutes";
+import {minutesText, MINUTES_LAYOUT, splitDegreesMinutes, toDegrees} from "./DegreesMinutes";
+import {DEGREE} from "../../data/Format";
 
 /**
  * The longitude, eleven cells: `W 89\u00B055.09'` (3-6; the KLN 89 trainer, 2026-12-05). The parts: the hemisphere, the

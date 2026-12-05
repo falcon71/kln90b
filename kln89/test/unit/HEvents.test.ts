@@ -22,16 +22,20 @@ describe('HEvents', () => {
         ['EVT_CLR', 'KLN90B_CLR_Push'],
         ['EVT_ENT', 'KLN90B_ENT_Push'],
         ['EVT_APPR_ARM', 'KLN90B_ApprArm_Push'],
+        // Keyboard mode, the KLN 90B's right toggle
+        ['EVT_KEYBOARD', 'KLN90B_RightKeyboard_Toggle'],
         // The unit's own: the turned inner knob while it is pulled out. No aircraft sends them
         ['EVT_SCAN_LEFT', 'KLN89B_Internal_Scan_Left'],
         ['EVT_SCAN_RIGHT', 'KLN89B_Internal_Scan_Right'],
+        // The unit's own: a key typed in keyboard mode
+        ['EVT_KEY', 'KLN89B_Internal_Key'],
     ])('%s is %s', (name, event) => {
         expect((HEvents as Record<string, unknown>)[name]).toBe(event);
     });
 
     it('no two constants hold the same event string', () => {
         const strings = Object.entries(HEvents).filter(([name]) => name.startsWith('EVT_')).map(([, value]) => value);
-        expect(strings).toHaveLength(19);
+        expect(strings).toHaveLength(21);
         expect(new Set(strings).size).toBe(strings.length);
     });
 });

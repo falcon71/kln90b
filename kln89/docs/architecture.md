@@ -3,7 +3,7 @@
 Companion to the KLN 89B's [CLAUDE.md](../CLAUDE.md). It covers the wiring that takes several files to see. All paths
 are relative to the project folder `kln89/`, and the code lives under `src/`. What the unit shares with the KLN 90B is
 in the project `klncore/`, imported as `@klncore/…` (see the root [CLAUDE.md](../../CLAUDE.md) and
-[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 3
+[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 4
 (2026-12-05); check the code when this document and the code disagree, and update this document.
 
 The KLN 89B's code follows the structure of the KLN 90B's
@@ -15,7 +15,8 @@ what exists of it so far. Comments such as `3-12` in the code are page numbers i
 - Part 1, **Core**: boot, ticks, input, settings and storage, aircraft configuration, volatile memory, failure hooks,
   the aircraft inputs, the clock and the zones, the units, the navdata, the receiver.
 - Part 2, **UI**: the page model, page selection, the cursor and the fields, the status column, the screen, the error
-  pages, the start-up, the editors and the selects, the built pages of the page tree.
+  pages, the start-up, the editors and the selects, the built pages of the page tree, the waypoint pages and ident
+  entry, keyboard mode.
 - Part 3, **Tests**: the harness and its stages.
 - **Working assumptions**: what neither the guide nor the trainer settles.
 
@@ -58,7 +59,8 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
    Then it builds the **`PageProps`** (`src/pages/Page.tsx`): the one services bag every page and control receives, as
    on the KLN 90B. It holds the bus, the user settings, the plane settings, the page manager, the hardware and the
    memory, and the services `unitFormat` (Core 10), `clock` and `timezones` (Core 9), `airdata` and `indicator`
-   (Core 8), `gps` (Core 12), `database`, `facilityLoader` and `referenceAirport` (Core 11). Every session adds to it.
+   (Core 8), `gps` (Core 12), `database`, `facilityLoader`, `referenceAirport`, `scanlists`, `magvar` and
+   `nearestVor` (Core 11). Every session adds to it.
 4. Creates the `PowerSupply` of the core (below).
 5. Creates the `TickController` of the core with the page manager as its only display tickable and `InputsTick` as
    its only calculation (Core 2).
@@ -73,7 +75,8 @@ power with its ride-through, the power cycle count, the memory loss and the powe
 - the three power events of `src/HEvents.ts` and the knob LVar `LVAR_POWER` (`src/LVars.ts`);
 - the failure hook `batteryFailed: () => false` (Core 7);
 - the two callbacks, which run before the power event and get its data:
-    - **`onPowerOn`:** first `memory.reset(evt)`, then `pageManager.startPowerOn(props)`, the start-up (UI 7), or
+    - **`onPowerOn`:** first `memory.reset(evt)`, then the `init()` of every scan list, not awaited, its error to
+      `reportErrors` (Core 11), then `pageManager.startPowerOn(props)`, the start-up (UI 7), or
       `pageManager.startMainPage(props)` for the power-on of a start with the engine running. The memory is reset
       here and not on the power event, because the callback runs first and the first page must not be built on what
       the last power-on left.
@@ -106,7 +109,8 @@ while the unit is off, `PowerOnPage` during the start-up, `MainPage` while it ru
 The core's `TickController` runs the display loop at 250 ms (`TICK_TIME_DISPLAY`) and the calculation loop at 1 s;
 the signal loop has no tickable yet. The one calculation is `InputsTick` (`src/InputsTick.ts`), which reads the
 indicator, then the heading, then ticks the receiver (Core 12), then the air data (Core 8): the order of the KLN 90B's
-`SensorsIn`, without the fuel computer. The receiver's measurement reads the altitude of the tick before, by design.
+`SensorsIn`, without the fuel computer. Last it ticks `KLNMagvar` (Core 11) at the receiver's new position, as the
+KLN 90B ticks its model right after its sensors. The receiver's measurement reads the altitude of the tick before, by design.
 `onTicksStopped` is passed on to the receiver. The loops run only while the unit is powered, so also while the
 start-up pages show. The display tick passes `blink`, true on every
 fourth tick: the dark phase of every flash (UI 5). Each tickable is wrapped in a try/catch that publishes the error.
@@ -139,15 +143,21 @@ The sim delivers an H event as `BaseInstrument.onInteractionEvent(args)`; `KLN89
 2. **The event log.** Every event is logged unfiltered: the event as it came and the event after the rewrite.
 3. `hEventPublisher.dispatchHEvent([evt])` puts the event on the bus `hEvent` topic, where `PowerSupply` listens for
    the power events.
-4. `pageManager.onInteractionEvent(evt)` hands it to the page shown; before `init` there is none, and the event is
+4. `EVT_KEYBOARD` stops here and toggles keyboard mode (UI 11).
+5. `pageManager.onInteractionEvent(evt)` hands it to the page shown; before `init` there is none, and the event is
    logged as ignored. `NullPage` takes every event and does nothing. `MainPage` dispatches it (UI 2).
 
 An exception anywhere in this path is published as `error`. ENT runs async, so `MainPage` hands its promise to
 `reportErrors` (`@klncore/ErrorEvent`).
 
+The keys of keyboard mode take the same path: `KLN89BCore` subscribes to the hidden input's `keyboardKey` and
+`keyboardClick` (UI 11) and sends what they become through `onInteractionEvent`, so that they are logged as every H
+event is.
+
 `src/HEvents.ts` is a plain list of constants, one per control of the KLN 89B. The strings of the controls are
-borrowed from the KLN 90B (CLAUDE.md, "Temporary"); the two internal scan events are the unit's own strings, because
-no aircraft sends them. MSG, OBS, ALT, NRST, Direct-To and the GPS APR switch reach `MainPage`, which does not handle
+borrowed from the KLN 90B (CLAUDE.md, "Temporary"), `EVT_KEYBOARD` among them (`KLN90B_RightKeyboard_Toggle`); the two
+internal scan events and the key event `EVT_KEY` (sent as `KLN89B_Internal_Key:<key>`) are the unit's own strings,
+because no aircraft sends them. MSG, OBS, ALT, NRST, Direct-To and the GPS APR switch reach `MainPage`, which does not handle
 them yet.
 
 ## Core 4. Settings and storage
@@ -169,6 +179,8 @@ them yet.
   | `lastEphemeris` (core) | `""` | The receiver's stored ephemeris record (Core 12) |
   | `fastGpsAcquisition` (core) | false | The fictitious setting of SET 12: the receiver starts from the true state (Core 12) |
   | `baroUnit`, `altitudeUnit`, `distanceUnit` | `inHg`, `ft`, `nm` | The units of SET 8 (Core 10) |
+  | `defaultFirstCharacter` | `A` | The character of SET 5, where an ident entry starts (UI 10) |
+  | `lastVor`, `lastNdb`, `lastInt` | `""` | The last waypoint each waypoint type showed, a V2 ICAO, saved by the core's `SavedWaypoint` (UI 10) |
 - `settings/KLN89BUserSettingsSaverManager.ts`: `KLN89BSettingSaveManager`, the SDK's `UserSettingSaveManager` over
   all settings.
 - **The save key** is `saveKey(atcModel)`: `KLN89B.<ATC MODEL>.profile_1`, per aircraft model like the KLN 90B's, with
@@ -212,15 +224,19 @@ value, which then gets its default.
 ## Core 6. Volatile memory and engine state
 
 `data/VolatileMemory.ts` holds the state that survives a page change but not a power cycle. Pages are recreated on
-every knob step, so what must outlive a page lives here. So far it holds `placeholderChoice`: the choice of each
-placeholder page's cyclic field, by its page id. State the unit keeps over a power cycle is a user setting instead.
+every knob step, so what must outlive a page lives here. So far it holds `placeholderChoice`, the choice of each
+placeholder page's cyclic field, by its page id; `vorPage`, `ndbPage` and `intPage`, the `WaypointPageState` of each
+waypoint type (the waypoint shown, the ident the cells show, and the last match as the scan's start, UI 10);
+`bearingTo`, the choice of `To` or `Fr` of each type's bearing line; and `magvar`, the `MagvarState` of the core's
+`KLNMagvar`. State the unit keeps over a power cycle is a user setting instead.
 
 `reset` forgets everything, in place, so that every holder of a reference to the memory sees the reset; it runs in
 the power supply's `onPowerOn` callback, before the first page is built (Core 1).
 
-**The pattern for engine state**, for the session that moves the first engine file that keeps such state (none has
-yet; the KLN 90B's `VolatileMemory` stays as it is until then). **The GPS receiver is exempt** (the maintainer,
-2026-12-05): it keeps and resets the state of the receiver module itself on the power event, and is not that case:
+**The pattern for engine state.** Its first case is `KLNMagvar` (session 4): it declares `MagvarState`, the
+pilot's variation and the waypoint of an OBS mode, and the KLN 89's memory holds one with no variation of the pilot's
+and no OBS waypoint until session 13; the KLN 90B passes an adapter over its own memory. **The GPS receiver is exempt**
+(the maintainer, 2026-12-05): it keeps and resets the state of the receiver module itself on the power event:
 
 - An engine class in the core declares the state it keeps as a type of its own, with its rule for a power-on, and
   takes the state object in its constructor. It keeps no such state itself.
@@ -305,7 +321,8 @@ unit), `altitude(ft)` and `altitudeUnit()` (`ft`, `m`), and `baro(inHg)`, six ce
 The numeric functions convert and leave the rounding to the display. A stored unit outside the lists reads as the
 default and is not written back. Every display and editor of a value with a unit takes the unit from here: the
 distance and the row of the barometer and the altitude on the Self Test page, the reference distance of the
-Initialization page, and the invalid distance of the status column (UI 4).
+Initialization page, the invalid distance of the status column (UI 4), the distance of the bearing line and the `Dis`
+of INT 2 (UI 10).
 
 ## Core 11. The navdata
 
@@ -327,9 +344,31 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   Data Base page formats the date itself (UI 7).
 - **The reference airport** (`data/navdata/ReferenceAirport.ts`, `props.referenceAirport`): `find(lat, lon)` is the
   nearest airport of any kind within `REACH_NM` (200 NM, the KLN 90B's nearest reach, an assumption), with the
-  magnetic radial from it, by the SDK's magnetic model at the airport until session 4 brings the unit's magnetic
-  bearings, and the distance in NM. It is null without an airport in reach; the radial is null at the airport itself.
-  One search session per search, and the repository's user waypoints are skipped.
+  magnetic radial from it, by `KLNMagvar` with the variation at the airport (`getReferenceMagvar`), and the distance
+  in NM. It is null without an airport in reach; the radial is null at the airport itself. One search session per
+  search, and the repository's user waypoints are skipped.
+- **The scan lists** (`props.scanlists`): the core's `Scanlists`, built by `KLN89BCore` with the types of
+  `SCANLIST_TYPES`, the VOR, NDB and INT lists; the airport and user waypoint lists are the core's empty list, which
+  never searches, until sessions 5 and 6. Each list's `init()` runs at every power-on in the background (Core 1): the
+  KLN 90B holds its Turn-On page until the lists are ready, the KLN 89 has no such gate, so a waypoint page shows a
+  blank ident and dashes until its list has answered (UI 10). A rejected `init()` goes to the error page.
+  `getNextWithPrefix` of the core steps within the idents of a prefix.
+- **The magnetic model** (`props.magvar`): the core's `KLNMagvar` over the receiver's position (`gps.coords`) and
+  `memory.magvar` (Core 6). It ticks in `InputsTick` (Core 2). `trueToMag` with the variation at the present position
+  gives the bearings, and `KLNMagvar.getReferenceMagvar` the variation of a reference: a VOR's own, the model's at the
+  position of any other waypoint. Outside the model's coverage (N 74 / S 60) the bearings are true, because the
+  KLN 89 has no variation of the pilot's yet.
+- **The nearest VOR** (`data/navdata/NearestVor.ts`, `props.nearestVor`): `find(lat, lon)` runs the core's
+  `NearestVorSearch` within 1000 NM over a VOR session that it starts at the first call (the boot does not wait for
+  the facility database) and starts again after a failure. Its filter is the KLN 90B's of `NearestUtils`: VOR,
+  VOR-DME and VORTAC, so no DME-only station becomes a reference. INT 2 uses it (UI 10).
+- **The types of the waypoints** (`data/navdata/WaypointTypes.ts`): `waypointTypeOfIcao` gives `APT`, `VOR`, `NDB`,
+  `INT` or `USR` (a user waypoint by `isUserWaypoint`, whatever its facility type), and null for a facility the unit
+  has no page for (a runway, a visual point); `waypointType` throws for those. The untyped ident field and the
+  approval filter by it (UI 10). `data/Countries.ts`, `countryOf`, gives the area of the Duplicate Waypoint page: the
+  core's `getCountry` with one region of the KLN 89's own, `LW` as `MCD` (D-5).
+- **The displays of a position** (`data/Format.ts`): the latitude and the longitude in the cells of the waypoint pages
+  (`N 43°07.01'`), the distance in four cells (one decimal below 100), and the bearing in three cells.
 
 ## Core 12. The receiver
 
@@ -411,11 +450,17 @@ While the overlay shows, the status column, the divider, the page area and the p
   page types and for ACT), its `children` and its `cursorController`, and has `numPages` and `currentPage` for a page
   of several screens. A page may change its `numPages` while it shows, in its display tick (OTH 2 does): the tree
   controller reads the count at every step, and the status column's page id reads it each tick. The base class passes CRSR, CLR and ENT to the cursor controller. A page overrides
-  `innerLeft`/`innerRight` (the knob with the cursor off, on a pushed page), `scanLeft`/`scanRight` (the pulled knob),
-  `hasPageBar` (docs/font.md lists the pages without a bar) and `statusRow` (UI 4). `redraw()` is where a page
-  changes its DOM, in a tick.
+  `innerLeft`/`innerRight` and `outerLeft`/`outerRight` (the knobs with the cursor off, on a pushed page),
+  `scanLeft`/`scanRight` (the pulled knob, with the cursor off or on: with the cursor on, false lets the turn act as
+  the pushed knob), `continuesEntry` (a page that continues an entry of the page beneath without a cursor of its own,
+  the approval: keyboard mode stays on over it, UI 11), `hasPageBar` (docs/font.md lists the pages without a bar) and
+  `statusRow` (UI 4). `redraw()` is where a page changes its DOM, in a tick.
 - **`pages/FullScreenPage.tsx`:** a page over the whole screen, 23 cells by 4 rows (`SixLinePage` on the KLN 90B).
-  The start-up pages are the full-screen pages so far (UI 7).
+  The start-up pages are the full-screen pages so far (UI 7), and the Duplicate Waypoint page of the start-up (UI 10).
+  `beforeControl()` is called by `MainPage` before it gives the page an event of one of the unit's own controls but
+  the power knob (`CONTROL_EVENTS` of `MainPage.tsx`: the buttons, the knobs, CRSR, the pull of the inner knob and its
+  turns while pulled; not the toggle and the keys of keyboard mode, not the GPS APR switch, and no event of another
+  instrument or one the unit does not know): the Initialization page ends its `NoSuch Wpt` message there.
 - **`pages/MainPage.tsx`:** the screen of the running unit. It keeps:
     - a **page stack** (`PageStack`) of `FourLinePage`s. Element 0 is the base page, the page of the page tree the
       knobs select. `pushPage` shows a page outside the tree over it until `popPage`.
@@ -431,6 +476,15 @@ While the overlay shows, the status column, the divider, the page area and the p
     - **`setPage(page)`** makes a page of the tree the base page from the next tick: the pages pushed over the old
       one are popped and destroyed, and the tree controller takes the new page, so that the knobs step the tree from
       it. A page outside the tree throws.
+    - **The pushed pages of an entry** (UI 10): `showWaypointConfirmation` pushes the approval of a waypoint and
+      returns false, pushing nothing, for a facility the unit has no page for; `selectDuplicateWaypoint` pushes the
+      Duplicate Waypoint page and returns the promise of the pilot's choice; `movePageTypeFrom(page, direction)` shows
+      the page type next to the given page's type, for the approval's outer knob (`PageTreeController.movePageFrom`,
+      which leaves that type's remembered page alone). A pop destroys only the top page, so the page beneath comes back
+      as the same instance with its state (INT 2's entered `Ref`, the Initialization page's `WPT:` under its
+      full-screen Duplicate page).
+    - **Keyboard mode** (UI 11): `canStartKeyboard()` (no overlay, the page's cursor on) and `isKeyboardAvailable()`
+      (also a page that `continuesEntry`).
     - A popped page is destroyed, and so is every page of both stacks at a power-off.
 - **`pages/NullPage.tsx`:** the dark screen of a unit that is off.
 
@@ -446,9 +500,14 @@ found by `instanceof`, so every slot is a class of its own.
 `pages/PageTrees.ts` has the one tree, `PAGE_TREE`, which `buildPageTree(props)` returns; later sessions take out the
 pages the aircraft does not have. Its table `SLOTS` has every page of every type: the class of a page that is built,
 or the number of a page and the roadmap session that builds it. The built pages so far are OTH 1 (`Oth1Page`), OTH 2
-(`Oth2Page`), SET 1 (`Set1Page`), SET 2 (`Set2Page`), SET 8 (`Set8Page`) and SET 12 (`Set12Page`), UI 9. For every other slot `placeholderPage(type, number, session)` in
+(`Oth2Page`), SET 1 (`Set1Page`), SET 2 (`Set2Page`), SET 5 (`Set5Page`), SET 8 (`Set8Page`) and SET 12
+(`Set12Page`), UI 9, and VOR 1 and 2 (`Vor1Page`, `Vor2Page`), NDB 1 and 2 (`Ndb1Page`, `Ndb2Page`) and INT 1 and 2
+(`Int1Page`, `Int2Page`), UI 10. For every other slot `placeholderPage(type, number, session)` in
 `pages/PlaceholderPage.tsx` is the factory that returns a class per slot. A placeholder shows one cyclic field in row 3
-of the page area, `>Not built yet` and `>Session NN`, and keeps its choice in `memory.placeholderChoice`. **A session
+of the page area, `>Not built yet` and `>Session NN`, and keeps its choice in `memory.placeholderChoice`. Built with
+the ident of a waypoint, the placeholder of APT 1 or USR 1 stands for that page in the approval of an airport or a
+user waypoint (UI 10); `placeholderClass(type, number)` of `PageTrees.ts` finds its class, and throws once the slot is
+built. **A session
 that builds a page puts its page class in its slot of `SLOTS`;** the factory and `PlaceholderPage.tsx` go with the
 last placeholder.
 
@@ -457,17 +516,19 @@ last placeholder.
 | Event | Cursor off | Cursor on |
 |---|---|---|
 | CRSR | `page.cursorPressed()`: the cursor goes on, if the page has a field | the cursor goes off |
-| Outer knob | Base page: the next or previous page type. Pushed page: popped, and the knob dispatched again | The next or previous field |
+| Outer knob | Base page: the next or previous page type. Pushed page: its `outerLeft`/`outerRight`, or popped and dispatched again | The next or previous field |
 | Inner knob | Base page: the next or previous page of the type. Pushed page: its `innerLeft`/`innerRight`, or popped and dispatched again | To the field |
-| Inner knob, pulled | The page's `scanLeft`/`scanRight`; nothing handles it yet | As the pushed knob |
+| Inner knob, pulled | The page's `scanLeft`/`scanRight`: the scan of a waypoint page | The page's `scanLeft`/`scanRight` (the scan within a prefix on a waypoint page's ident), else as the pushed knob |
 | CLR | `page.clear()`: nothing handles it | To the field |
-| ENT | `page.enter()`: nothing handles it | To the field |
+| ENT | `page.enter()`: the approval handles it | To the field |
+| A key of keyboard mode (`EVT_KEY`) | The mode ends with the cursor; over the approval, which has no field, a key does nothing | To the field's `keyboard(key)`; a key nobody takes changes nothing and never pops a page |
 | MSG, OBS, ALT, NRST, Direct-To, the GPS APR switch | Not handled | Not handled |
 
 ENT runs async: its promise goes to `reportErrors`, so that an error of it reaches the error page.
 
-While a full-screen page shows, it takes every event: its cursor takes the knobs, with its cursor off the knobs do
-nothing but the pulled knob's scan handler, and CRSR, CLR and ENT go to it.
+While a full-screen page shows, it takes every event: its `beforeControl()` hears first of every event of the unit's own
+controls but the power knob (`CONTROL_EVENTS`), its cursor takes the knobs, with its cursor off the knobs do nothing but
+the pulled knob's scan handler, and CRSR, CLR and ENT go to it.
 
 ## UI 3. The cursor and the fields
 
@@ -479,10 +540,12 @@ nothing but the pulled knob's scan handler, and CRSR, CLR and ENT go to it.
   `setCursorActive(true)`, and `focusIndex(index)` for another field than the first (the Initialization page).
 - **`Field`** (in `CursorController.ts`) is a `UiElement` with the knob, ENT, CLR and `keyboard(key)` handlers, the
   states `isFocused`, `isEntered` and `isReadonly`, and `isEnterAccepted`/`isClearAccepted`. Knob and CLR handlers
-  return whether they handled the event; ENT returns an `EnterResult`. `keyboard` returns false everywhere until
-  session 4.
-- **The controls so far:** the fields are `CyclicField`, `Button`, the editors and the selects; `TextDisplay` is
-  readonly text, not a field.
+  return whether they handled the event; ENT returns an `EnterResult`. `keyboard(key)` takes a key of keyboard mode
+  (UI 11) and returns whether the field took it; a field that takes none returns false, and every field of a later
+  session implements it.
+- **The controls so far:** the fields are `CyclicField`, `Button`, the editors and the selects, the ident controls
+  and `BearingField` of the waypoint pages, and `DuplicateList` (UI 10); `TextDisplay` is readonly text, not a field.
+  `CyclicField`, `Button`, `BearingField` and `DuplicateList` take no key.
     - `controls/displays/TextDisplay.tsx`: readonly text. A change of `text` shows in the next tick.
     - `controls/selects/CyclicField.tsx`: texts of one width with the marker `>` in the cell before them (3-17). With
       the cursor on it, CLR steps to the next text and wraps. The marker is outside the underlined element (the
@@ -515,13 +578,15 @@ overlay it is hidden from the first render.
     2. the **ENT prompt**, flashing, while the field under the cursor accepts ENT.
     3. two blanks.
 - **Row 4:** the page's own row (`FourLinePage.statusRow`) when it gives one, which NAV 4 will need; otherwise
-  `*CRSR*` while the cursor is on; otherwise the page id, `pageId(type, number, numPages > 1)` of `src/Screen.ts`:
+  `*KYBD*`, steady, while keyboard mode is on (UI 11), also over the approval; otherwise `*CRSR*` while the cursor is
+  on; otherwise the page id, `pageId(type, number, numPages > 1)` of `src/Screen.ts`:
   the type, a blank or `+`, the number, left aligned in six cells (3-11). A page without a type shows a blank row.
 - **The scratchpad.** `showScratchpad(bus, message)` publishes a message of one or two lines of at most six cells;
   it throws on a longer line or on a character the font lacks as text. The column shows it from the next tick for
   `SCRATCHPAD_TICKS` display ticks (5 s, 3-11) in reverse video over rows 3 and 4, each line centered with the odd
   blank on the right. A message of one line stands on row 4 with row 3 blank (a working assumption). The event is not
-  cached, so a column built after a power cycle never shows an old message. Nothing publishes one yet.
+  cached, so a column built after a power cycle never shows an old message. The page ident publishes `Dup` / `Ident`
+  (UI 10), SET 2 `Invald` / ` Ent  `.
 
 ## UI 5. The screen
 
@@ -612,15 +677,19 @@ Base page only pops itself, and the frame shows.
   its seven cells), `RMI 130` with the degree sign, the selected course as three digits or `---`, `ANNUN ON`,
   `Pass` and `Ok?`, its one field. The inputs are drawn each display tick. CRSR turns the cursor off and on; it
   comes back on `Ok?`.
-- **`InitializationPage`** (3-3 to 3-6): the date, the time and the zone (UI 8) in the selected zone, running, and locked
-  while the receiver has a fix (Core 9); the label `WPT:` with a blank field until session 4; the latitude and the
-  longitude of the receiver (`gps.coords`), which an accepted entry gives to `GPS.initializePosition` with the pair shown
-  and which the receiver stores; `Ok?`; and the reference airport (Core 11) as its ident, the
-  radial with `Fr` and the distance in the unit of SET 8. The search runs when the page appears and after each
-  accepted latitude or longitude; the reference is blank while it runs and without an airport in reach. A counter
-  drops the result of an older search and of a search that ends after the page was left. The cursor starts on `Ok?`;
-  turned off and on again it is on the date. `Ok?` goes on to the VFR page with `Approval` `VFR`, else to the Data
-  Base page.
+- **`InitializationPage`** (3-3 to 3-6): the date, the time and the zone (UI 8) in the selected zone, running, and
+  locked while the receiver has a fix (Core 9); `WPT:`, an untyped ident field without approval in cells 6 to 10 (UI 10:
+  the waypoint's position goes to the receiver as an entered coordinate does, the reference is searched again, the field
+  keeps the ident and the cursor goes to `Ok?`; several waypoints open the full-screen `StartupDuplicateWaypointPage`
+  over the page; an ident without a waypoint shows `NoSuch` / ` Wpt  ` in reverse video in cells 0 to 5 of rows 2 and 3,
+  the coordinates hidden, until the next input of any of the unit's controls but the power knob ends it through
+  `beforeControl` (an event of another instrument does not), closes the entry and then acts as usual); the latitude and
+  the longitude of the receiver (`gps.coords`), which an accepted entry gives to `GPS.initializePosition` with the pair
+  shown and which the receiver stores; `Ok?`; and the reference airport (Core 11) as its ident, the radial with `Fr` and
+  the distance in the unit of SET 8. The search runs when the page appears and after each accepted latitude or
+  longitude; the reference is blank while it runs and without an airport in reach. A counter drops the result of an
+  older search and of a search that ends after the page was left. The cursor starts on `Ok?`; turned off and on again it
+  is on the date. `Ok?` goes on to the VFR page with `Approval` `VFR`, else to the Data Base page.
 - **`VfrPage`** (3-6; the Self Test video): `GPS For VFR Use Only`, `GPS Approaches Disabled` and `Acknowledge?` on
   rows 1 to 3. CRSR does nothing.
 - **`DataBasePage`** (3-6, 3-7): `INTERNATIONAL Data Base`, the one place where the unit leaves the real one on
@@ -650,6 +719,14 @@ dated checks in the trainer record; the class comment names them.
   moves on; an entry that is no value closes with the old value and keeps the cursor. CLR closes with the old value.
   CRSR during an entry turns the cursor off with the old value. On a page of the page area the ENT prompt flashes
   while an entry is open, because the editor accepts ENT only then.
+- **The keyboard** (`Editor.keyboard`, the KLN 90B's rule on the parts; UI 11). A closed editor opens on part 0 only
+  when part 0 takes the key. The active part keeps the keys typed into it: a key that continues them to the start of
+  a value takes that value (the value shown while it still matches); a letter that does not gives the next value after
+  the one shown that starts with it (`M`, `M`: MAR, MAY); a digit that does not is refused, and a first digit gives
+  the first value that starts with it (`1` on the hours: 10). A part whose cells are all typed passes the cursor to
+  the next part; the last part keeps it, and a further key types it again from its first cell. The typed keys are
+  forgotten at a turn of the knob, a change of part and the end of the entry. Matching ignores case. The sign of
+  `OffsetEditor` cannot be typed: the keyboard sends no `+` or `-`.
 - **The editors:** `DateEditor` (`04 DEC 26`: the day 01 to 31 as one value, the month, the two year digits; checked
   only at ENT; a two-digit year is 1988 to 2087), `TimeEditor` (`2252`: the hours as one value, the tens of the
   minutes, the minutes), `LatitudeEditor` and `LongitudeEditor` (the hemisphere, which opens on `N` or `W`, the
@@ -661,7 +738,10 @@ directions; ENT and CLR do nothing on them, and their look is the data field's:
 
 - `ZoneSelect`: the zone of `Timezones` (Core 9), three cells.
 - `KnobSelect(texts, index, setIndex)`: a choice of texts of one width, in the knob's order: one unit of SET 8 (`"` and `m`
-  are padded to two cells and the underline covers both) or the acquisition of SET 12.
+  are padded to two cells and the underline covers both), the acquisition of SET 12 or the character of SET 5.
+
+Both take a key that is the first character of one of their texts, case ignored, and choose the next such text after
+the one shown, wrapping; the cursor stays.
 
 ## UI 9. The built pages of the page tree
 
@@ -695,12 +775,19 @@ directions; ENT and CLR do nothing on them, and their look is the data field's:
   the page, with the data field's look, readonly for a row without a satellite); the outer knob moves between them and
   an inner step in either direction deselects or reselects the satellite at once, without ENT (3-64). While the cursor
   is on, the rows keep their order: a satellite that leaves drops out and the rows below move up, a new one is
-  appended. The tick that lays out the rows also lets the cursor controller drop a field that has gone.
-- **`Set1Page`** (3-19, 3-20): `INIT POS:` with the ident cells blank until session 4, a `LatitudeEditor` and a
+  appended. The tick that lays out the rows also lets the cursor controller drop a field that has gone. A digit of
+  the keyboard toggles the deselection as an inner step does (a call); the number cannot be typed.
+- **`Set1Page`** (3-19, 3-20): `INIT POS:` with the ident field in cells 16 to 20, a `LatitudeEditor` and a
   `LongitudeEditor` showing the pair entered, else the receiver's coordinates, and `Ok?` in the cells 12 to 14 only
-  while the cursor is on. ENT on `Ok?` gives the pair shown to `GPS.initializePosition` and turns the cursor off. An
-  entry left by CRSR without `Ok?` is forgotten. With a fix the receiver's next tick puts the measured position back.
-  No take-home fields.
+  while the cursor is on. The ident field is a `WaypointEditor` with the approval and `'creation'` (UI 10) and the
+  first cursor stop: the approved waypoint's position fills the latitude and the longitude, its ident stays shown and
+  the cursor goes to `Ok?`; several waypoints go through the Duplicate Waypoint page first. ENT on `Ok?` gives the pair
+  shown to `GPS.initializePosition` and turns the cursor off; the ident is blank again after `Ok?` and whenever the
+  cursor goes off. An entry left by CRSR without `Ok?` is forgotten. With a fix the receiver's next tick puts the
+  measured position back. No take-home fields.
+- **`Set5Page`** (3-15): `Default First`, ` Character of`, `Wpt Identifier` and `Entry:` with one `KnobSelect` in cell
+  17 over `A` to `Z` and `0` to `9`, wrapping, no blank, on the setting `defaultFirstCharacter`, set at once without
+  ENT. A stored value outside the list shows as `A`.
 - **`Set8Page`** (3-58; the trainer, the SET video): `SET UNITS:` and three `KnobSelect`s for `baroUnit`,
   `altitudeUnit` and `distanceUnit`. `km-k/h` uses the glyph `UNIT_KPH`. The outer knob stops at the first field, as
   on SET 2.
@@ -709,6 +796,129 @@ directions; ENT and CLR do nothing on them, and their look is the data field's:
   `KnobSelect` of `Real` and `Fast` over `fastGpsAcquisition`; a change to Fast calls `GPS.startFast()` after saving
   (Core 12).
 
+## UI 10. The waypoint pages and ident entry
+
+The design of session 4 (`docs/superpowers/specs/2026-12-05-session-4-waypoints-design.md`, sections 7 and 8) has
+every layout with its cells; the trainer's readings are in [the trainer record](../../docs/kln89-trainer-record.md).
+
+**The pages.** `pages/WaypointPage.tsx` is the base of VOR, NDB and INT 1 and 2 (3-53 to 3-55), like the KLN 90B's.
+`VorPage`, `NdbPage` and `IntPage` are abstract classes of a type (its scan list, its state, its last-waypoint
+setting, its selector), and each slot is a class of its own over them (`Vor1Page`, `Vor2Page` and so on), because the
+tree finds a slot by its class (UI 2). `pages/WaypointRows.ts` has the name and the position rows that page 1 of each
+type shares.
+
+- **The state** is the type's `WaypointPageState` in the volatile memory (Core 6), so both pages of a type and a later
+  visit show the same waypoint. A page changes it only through `changeFacility(facility, ident)`: a waypoint becomes the
+  state's, the scan list's position (`sync`) and the type's last waypoint, saved as a V2 ICAO by the core's
+  `SavedWaypoint` (`lastVor`, `lastNdb`, `lastInt`); a typed ident without a match keeps the waypoint before it as
+  `lastMatch`, where the scan starts (#202). Leaving the page with an ident without a match brings back the last
+  waypoint the page showed (the trainer).
+- **Before the list answered.** The scan lists are built at every power-on in the background (Core 11). Until the
+  type's list has its first entry, the page shows a blank ident and the dashes, and the scan does nothing; then the
+  page's display tick loads the saved last waypoint, or the list's first entry when none is saved or the saved one no
+  longer loads, once per page instance. An empty list leaves the dashes.
+- **The scan** with the cursor off (`scanLeft`/`scanRight`) steps the list from the waypoint shown, or from
+  `lastMatch`, and stops at both ends. It has the KLN 90B's `ScanHandler` with its speed-up, but takes every event: a
+  step starts where the one before it arrives, and only the latest step's waypoint shows. With the cursor on an ident
+  cell the pulled knob scans within the idents that share the cells before the cursor (`getNextWithPrefix`, step by
+  step at the speed-up's count, stopping at the group's end); on the first cell that is the whole list. With the
+  cursor on another field the page returns false and the turn acts as the pushed knob (UI 2).
+- **Late answers.** A click, a scan step and the load of the first waypoint each count their requests, so that an
+  answer a later input or leaving the page has made stale changes nothing; `destroy()` cancels them all, also at a
+  power-off.
+- **The bearing line** (`controls/BearingField.tsx`, VOR 2, NDB 2, INT 1): `>`, the bearing, the degree sign and `To`
+  or `Fr` as one cursor stop, CLR toggling them (3-17), and the distance in the unit of SET 8 outside it. `To` is the
+  magnetic bearing by the variation at the present position, `Fr` the magnetic radial from the waypoint by its
+  reference variation (Core 11). The choice is the type's in `memory.bearingTo`. Without a fix or a waypoint the line
+  is dashes.
+- **INT 2's reference** is the nearest VOR to the intersection (`props.nearestVor`), searched whenever the intersection
+  changes, whoever changed it; dashes until it answers or without a VOR. `Ref` is also an untyped ident field (below)
+  with the approval: an approved waypoint of any type replaces the automatic reference while the page instance lives
+  (an approval pushed over it keeps it), and a late answer of the nearest VOR does not overwrite it. A change of the
+  intersection, of the sub-page or of the page type forgets it. `Rad` is the magnetic radial by the reference's
+  variation, `Dis` the distance; both are dashes while the entry is open.
+
+**The two ident controls** share the rules of a cell (`controls/IdentCells.ts`): the first cell offers `A` to `Z` and
+`0` to `9`, a later cell also a blank; `openingChar` gives the SET 5 character clockwise and the one before it
+counter-clockwise; a click searches the cells up to the cursor and the first match fills the cells after it; a prefix
+with a blank searches nothing; `compareIdents` orders the answers by ident, digits first, and equal idents by their
+ICAO. Both read the first 100 answers of the sim's search and sort them. They differ in when an entry starts at SET 5
+and in what they search, so they are two classes:
+
+- **`controls/selects/WaypointSelector.tsx`, the page ident** (`VorSelector`, `NdbSelector`,
+  `IntersectionSelector`): one `IdentCell` per character, each a cursor stop with a one-cell underline of which only
+  the character flashes. Only a blank first cell opens at SET 5; on an ident shown a click steps the character shown.
+  It searches only its type (the VOR selector only the VORs of the database, `isInDatabase`) and gives every result to
+  the page at once through its callback `(facility, ident)`, without ENT, which does nothing (#354). While a search runs
+  the cells show the prefix and the page keeps its waypoint. When several waypoints of the type have the ident found,
+  it looks them up (`findNearestFacilitiesByIdent` at the receiver's position, the last known one without a fix), shows
+  the nearest and publishes `Dup` / `Ident` once; a scan step that lands on such an ident shows no message (a call).
+  With the knob pulled, the cells from the cursor to the end flash together as one block. In an approval
+  (`approval` set by the page) the cells are in reverse video and flash as a block.
+- **`controls/editors/WaypointEditor.tsx`, the untyped field** (SET 1, `WPT:`, `Ref`): one cursor stop of five cells.
+  Closed it shows the owner's value or `empty` (five blanks, or INT 2's underscores); open, the cursor cell is in
+  reverse video and the others underlined. Every first click of an entry starts at SET 5 and drops the ident shown.
+  The fill-in searches all types, keeps only those the unit has pages for (`waypointTypeOfIcao`) and skips the VORs
+  that are not in the database (`firstInDatabase`, #489 of the KLN 90B); the search is a prefix search, so the answers
+  are not filtered by the prefix again. ENT waits for a fill-in that has not answered, then looks the ident up exactly,
+  nearest to the present position first, filtered the same way: none calls the owner's `unknown` (`'creation'` does
+  nothing until session 6 and the entry stays open), several go through the owner's `duplicates`, and one or the chosen
+  one goes to the approval (`approval: true`) or to the owner's `entered` at once. The owner moves the cursor. CLR
+  closes with the old value, CRSR too with the cursor off; a counter drops every answer an input after it made stale.
+
+**The approval** (`pages/WaypointConfirmPage.tsx`, 3-19) is pushed on the page stack by
+`MainPage.showWaypointConfirmation`, which takes the entry as an `ApprovalEntry` (`{cancel(): void}`, so that a field
+that is not a `WaypointEditor` can use it too). It shows page 1 of the waypoint's type, built with the waypoint as its
+`approval`: the page then holds a detached state, so the type's own waypoint stays (a call). An airport or a user
+waypoint shows the placeholder of APT 1 or USR 1 with its ident (UI 2) until sessions 5 and 6. The page id and the page
+bar are the shown page's; it has no cursor, and `Ent` flashes. ENT pops it and the field gets the waypoint; CLR pops it
+and the field closes with its old value. The inner knob shows the type's other page and the approval stays. The outer
+knob ends the approval and the entry and shows the next page type counted from the approval's type (`movePageTypeFrom`);
+CRSR ends both and makes the page shown the page of the tree with the cursor on its ident: it builds that page again
+through the shown view's constructor with the props alone, so every class of a view keeps a constructor
+`(props, approval = null)`. Both make the waypoint the type's current one (`makeCurrent`). The pulled knob does nothing.
+
+**The Duplicate Waypoint pages** (3-15, 3-16) share the list `controls/DuplicateList.tsx`, a `Field` that is always
+entered, so the cursor controller gives it the outer knob: rows 1 to 3, nearest first, with the count on the first
+visible row, the row number, the type and the area (`countryOf`; none for a user waypoint) and a `?`. The cursor covers
+the row number to the `?` and flashes as a prompt does; the outer knob moves it, stops at both ends and scrolls a list
+of more than three rows. ENT gives the row's waypoint; `duplicateHeader` draws the header row.
+
+- `pages/DuplicateWaypointPage.tsx`, pushed on the page stack by `MainPage.selectDuplicateWaypoint`, with `*CRSR*`, no
+  page bar and `Ent` flashing. ENT and CLR answer first and then pop; CLR answers null and the editor closes with its
+  old value. A power-off destroys it, which answers null.
+- `pages/startup/StartupDuplicateWaypointPage.tsx` is the same list as a full-screen page on the overlay stack, over the
+  Initialization page, which keeps its state beneath: the rows in cells 7 to 22, cells 0 to 6 blank, no `Ent`.
+
+## UI 11. Keyboard mode
+
+The KLN 90B's keyboard mode with one mode for the one page area (spec of session 4, section 9):
+
+- **The input.** `PageContainer` holds `<input class="keyboard">` over the whole panel (`KLN89B.scss`: transparent, no
+  caret, no selection). While the mode is on it has the focus, and its keydown and keypress publish `keyboardKey` on the
+  bus (Enter and Escape by keypress only, so that they never come twice). A left click on cells 0 to 5 of row 3 while
+  the mode is off publishes `keyboardClick`; the cell is found from `SCREEN_LEFT_PX`, `SCREEN_TOP_PX` and the cell size
+  of `src/Screen.ts`, which a test holds to the stylesheet. Its id is fixed (`INPT-KLN89B-KEYBOARD`), not random as on
+  the KLN 90B, so that the tests' seeded `Math.random` is untouched.
+- **On.** `EVT_KEYBOARD`, or the click, reaches `KLN89BCore.toggleKeyboard`. With an overlay, or before the frame, it
+  does nothing. With the mode off on a page whose cursor is off, the core sends CRSR first, except on a page that
+  continues an entry (the approval, where CRSR would end it), where nothing happens. Then `PageContainer.toggleKeyboard`
+  starts the mode where `MainPage.canStartKeyboard()` allows it.
+- **Off.** The event again, Escape (after 100 ms, so that the sim shows no pause menu), a right click, any blur of the
+  input, and every display tick in which `MainPage.isKeyboardAvailable()` is false: the cursor goes off (CRSR, `Ok?`
+  of SET 1, the approval's exits), the page changes or an overlay shows. A new full page (a power-off or a power-on)
+  ends it too. A left click while the mode is on does nothing, as on the KLN 90B, because the sim turns repeated Enter
+  keys into left clicks.
+- **The keys.** `KLN89BCore` turns a key code into an event: Enter ENT, Delete CLR, Page Up and Page Down the inner
+  knob right and left, Home the outer knob right, End and Backspace the outer knob left, a letter or a digit of the
+  number row or the numpad `EVT_KEY:<key>` in capitals; nothing else, the space bar neither. `MainPage` gives a key event
+  to `routeKeyboardEvent` (`services/KeyboardService.ts`) before anything else, which hands the key to the field under
+  the cursor and adds no cursor step: an ident cell (`IdentCell.keyboard`) sets its character as a click would and moves
+  the cursor to the next cell, `WaypointEditor.keyboard` opens an entry with the key itself (not at SET 5) and moves its
+  own cursor cell, the editors and selects follow UI 8. A key nobody takes changes nothing and never pops a page.
+- **Shown.** `*KYBD*` replaces `*CRSR*` in the status column (UI 4), steady, and stays over the approval, so that
+  Enter, Enter, Enter can enter an ident, look it up and approve it.
+
 # Part 3: Tests
 
 The tests run with Vitest in two stages, projects of `vitest.config.mts`; `test/setup.ts` installs the core's fakes
@@ -716,11 +926,14 @@ of the sim's globals (`@klncore/testing/sim/`) for both:
 
 - **unit** (Node): `test/unit/`. The identity of the instrument, the H events, the hardware, the grid, the
   stylesheet, the fonts and their document, the settings, the page tree, the cyclic field, the volatile memory, the
-  start-up's timing, the clock and the zones, the receiver's clock, the signal digit, the unit formats and the reference airport search over
-  the memory navdata.
+  start-up's timing, the clock and the zones, the receiver's clock, the signal digit, the unit formats, the reference airport search over
+  the memory navdata, the cell rules of the ident controls and the formats of a position.
 - **render** (happy-dom): `test/render/`. A booted unit on the fake clock, its screen read by position: among them
   the start-up step by step (`PowerOn.test.ts`), each start-up page, the editors (`editors/`), OTH 1, OTH 2, SET 1,
-  SET 2, SET 8 and SET 12, the receiver (`Receiver.test.ts`), the services in the props and the storage.
+  SET 2, SET 5, SET 8 and SET 12, the waypoint pages, the approval and the Duplicate Waypoint page (`pages/`), the
+  ident controls and the bearing line (`controls/`), keyboard mode (`controls/PageContainer.test.ts`,
+  `services/KeyboardService.test.ts`), the receiver (`Receiver.test.ts`), the services in the props
+  (`Wiring.test.ts`: the scan lists, the nearest VOR, the magnetic model) and the storage.
 
 The flight stage comes with session 8. A behavior gets its test at the cheapest stage that sees it. The core's own
 classes are tested in `klncore`.
@@ -755,7 +968,20 @@ classes are tested in `klncore`.
   text past the last row or column, text outside a positioned element, and text hidden by other means than `d-none`.
   It is plain DOM code without imports, so that the sim debugger can run it in the sim one day.
 - **`FrontPanel.ts`:** the power knob, the seven buttons, CRSR, the GPS APR switch, the two knobs by clicks, and
-  pulling and pushing the inner knob, each sending the event of `src/HEvents.ts`. It advances no time.
+  pulling and pushing the inner knob, each sending the event of `src/HEvents.ts`. It advances no time. Keyboard mode
+  goes through the hidden input's DOM events: `keyboard()` sends `EVT_KEYBOARD`, `type(text)` types letters, digits
+  and blanks (it throws on anything else), `key(name)` a named key (Enter, Delete, Escape and the knob keys),
+  `keyCode(code)` a raw key code, `numpad(digit)`, `clickCell(row, column, button)` a click on a cell, and
+  `blurKeyboard()`.
+- **`navdata.ts`:** `testDatabase()`, the facilities the waypoint tests share (VORs, two of them not in the database,
+  NDBs, intersections and an airport, some with the same ident), and `duplicateWaypoints()`, the longer lists of the
+  Duplicate Waypoint page. A test adds to it rather than building facilities of its own.
+- **`GatedFacilityClient.ts`:** a facility client over the memory client that holds the searches and loads back while
+  it is closed, until the test releases one by its description (`search <prefix>`, `get <ident>`) or all; nearest
+  sessions pass through. The tests of late answers use it.
+- **`waypointPages.ts`:** `showPage(unit, type, number)`, the page area's rows and mask (`pageRows`, `pageMask`) and
+  `testFacility`. **`identEntry.ts`:** `SET5_KEY`, the storage key of SET 5, and `typeIdent`, an ident entered in an
+  untyped field by the knobs.
 - **`pages.ts`:**
     - `poweredUnit(options)` boots a unit with the engine running, so that it shows the frame at NAV 1 without the
       start-up, waits one display tick and returns it with the props. **The receiver has its fix:** the forced acquisition
@@ -815,3 +1041,11 @@ KLN 90B, read from a figure where nothing better shows it, or chosen, and marked
   (`Editor.tsx`, `InitializationPage.tsx`).
 - The pulled inner knob never pops a pushed page: the trainer evidence of the pop rule covers the outer and the inner
   knob only.
+- The calls of session 4 (its design, section 11): the fill-in in alphanumeric order with digits first, across the
+  types, where the trainer's own order differs; `Dup Ident` at an entry and not at a scan step, the nearest waypoint
+  first and the other by the scan in the list's order; the look-ups without a fix from the last known position; the
+  Duplicate page's scrolling and its count on the first visible row; the Duplicate page as a full-screen page during
+  the start-up; the bearing line without a fix as dashes; an approved waypoint does not become its type's current one,
+  except by the approval's outer knob and CRSR; `'creation'` doing nothing until session 6; a waypoint page before its
+  list answered; `NoSuch Wpt` staying until the next input; no keyboard mode on the start-up pages; ENT waiting for a
+  fill-in that has not answered; any digit toggling OTH 2's deselection; `*KYBD*` steady, as `*CRSR*` is.
