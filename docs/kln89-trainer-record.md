@@ -1547,3 +1547,81 @@ all readings in [kln89-trainer-data/2026-12-04/report-display-font.md](kln89-tra
 - Left behind: the 89 running maximized on NAV 1, Leg mode, cursor off, knob pushed; FPL 0 unchanged (BAE OSH FAH
   C29, FAH - C29 active); the position moved to N 42 56.92 W 89 55.09 at GS 0, heading 249; SET 4, SET 7, SET 9, the
   CDI scale and the map menu changed and restored; no user waypoint, plan or remark touched.
+
+**2026-12-04** (the start-up animation of the KLN 89 trainer, recorded at about 40 frames a second from the VM's screen
+and decoded dot by dot; five launches, nothing pressed; the VM was not started, stopped or reset by the agent, the
+trainer was relaunched five times; all readings in
+[kln89-trainer-data/2026-12-05/report-startup-animation.md](kln89-trainer-data/2026-12-05/report-startup-animation.md),
+the frames in [kln89-trainer-data/2026-12-05/startup/](kln89-trainer-data/2026-12-05/startup/))
+- The sequence of 20 distinct frames was the same in all five launches, dot for dot (certain for the trainer): a dark
+  display, the curtains, the logo alone, the text power-on page, the take-home WARNING page.
+- The curtains move in whole cells of 7 dot columns. Two bars of 3 cells start on top of each other on the middle cell
+  (the block grows 1, 3, 5 cells wide), split at step 4 and travel outward one cell per step; at the edges they shrink to
+  2 cells and 1 cell and are gone at step 15. What they leave behind is the logo page. The rule fits all 15 states
+  (high). Column 160 cannot be seen in the trainer; that the right bar covers it is inferred by symmetry (likely).
+- The bars light all 36 dot rows of the text area, the spaces between the text rows included, and never the zone below
+  (dot rows 36 to 39 stay dark through the whole start-up). Outside the bars the display is dark: no other dot is lit
+  except the logo. Two colors only, no brightness levels.
+- The logo page is on the normal cell lattice with the normal glyphs: `BENDIX/KING` in cells 8 to 18 of row 1, `KLN 89B`
+  in cells 10 to 16 of row 2, `GPS` in cells 12 to 14 of row 3 (the trainer says `KLN 89B`). The airplane is free
+  graphics of 112 dots on dot rows 16 to 26 and dot columns 22 to 54, that is cells 3 to 7 of text row 2 and the two
+  lowest dot rows of cells 3 and 4 of text row 1 (rows counted from 0).
+- The text power-on page is `KLN 89B   GPS    ORS 02`, the flashing `Self-Test in Progress`, a copyright line of 1996
+  and `Avionics, Inc.`; every cell matches a glyph, the copyright sign included. No underline, reverse video or page
+  bar. Line 2 flashes about 0.80 s shown and 0.25 s blank, the same rhythm as the `Ok?` of the WARNING page after it.
+- The trainer's own timing, which is not the unit's: the step times are multiples of a tick of about 205 ms (nominally
+  two ticks, about 0.41 s; some steps one or three ticks, at the same places every launch), the whole animation takes
+  5.34 s from the first lit dot to the logo alone, the logo alone shows only 0.2 s (the 12 s of the real unit are not in
+  the trainer), and the text page shows 5.14 s before the WARNING page. Certain as trainer behavior, low as unit
+  behavior: it is a PC program that may simplify, and its clock is said to run slow.
+- The window with its bezel and a completely dark display shows for about 0.2 s before the first lit dot.
+- No blank frame anywhere between the bars, the logo, the text page and the WARNING page.
+- Left behind: the trainer running maximized, started up, on APT 5 of C29, Leg mode, cursor off, knob pushed in.
+
+**2026-12-05** (the start-up pages after the WARNING page, SET 2 and SET 8 of the KLN 89 trainer; read dot by dot,
+driven by the mouse only, with 40 frames a second recordings around the ENT clicks; two relaunches; the VM was not
+started, stopped, reset or paused; all readings in
+[kln89-trainer-data/2026-12-05/report-startup-pages.md](kln89-trainer-data/2026-12-05/report-startup-pages.md))
+- Self Test page: complete in one frame 0.31 s after ENT. Row 0 is the distance, in the unit of SET 8 (`34.5 nm` or
+  `63.9 km`), and a CDI graphic on the dot grid (five plus signs on each side, a triangle, a bar of 2 by 9 dots at
+  half scale); row 1 `No Altitude Input`, row 2 the RMI and OBS readouts, row 3 `ANNUN ON`, `Pass` and `Ok?` (certain).
+  Only `Ok?` flashes, with its underline. The cursor starts on `Ok?`; CRSR turns it off, and with it off ENT does
+  nothing; the knobs, CLR and MSG do nothing.
+- Initialization page: date, UTC time without seconds, the zone, the WPT field, the reference with radial and distance
+  (the reference fills at once, not late as on the installed unit), latitude, longitude and `Ok?`. The cursor starts on
+  `Ok?`; with CRSR off and on again it lands on the date. The outer knob walks date, time, zone, WPT, latitude,
+  longitude, `Ok?` and stops at both ends; ENT with the cursor off does nothing. No name line and no offset field (all
+  measured, certain). `Ok?` and ENT lead to the Data Base page.
+- Editing, the same on this page and on SET 2 (measured, 1 to 3 runs each): the first inner click opens a field at its
+  lowest value (clockwise) or its highest (counter-clockwise), not at the old value. Date: the day is one value
+  01 to 31 whatever the month, the month JAN to DEC, the year two single digits; only the active sub-field is in reverse
+  video, the rest of the field is underlined; the outer knob stops at the day and at the last digit while the entry is
+  open; ENT accepts and moves the cursor on, untouched parts become the lowest value; an invalid date (`30 FEB`,
+  `31 APR`, `29 FEB 01`) is refused at ENT, the old date returns, and SET 2 shows `Invald` over ` Ent  ` in the status
+  column for about 4 s (not tried on the Initialization page); CLR gives the old value back. Time: hours one value
+  00 to 23, then tens of minutes, then minutes. Latitude: hemisphere, degree tens 0 to 8, degree ones, minutes
+  digits; longitude: degrees as a value 00 to 17 plus a digit; blanks count as 0; each ENT recomputes the reference,
+  radial and distance at once.
+- The Data Base page is a full screen with `Expired` (past tense) and the flashing prompt `Acknowledge?`; CRSR does
+  nothing there. The Fuel on Board page has `Enter Total FOB`, the number, `Full?` and `Ok?` alone on the last row;
+  CRSR turns the cursor off, then lands on the number. `Ok?` and ENT lead to APT 5 of C29 both times, the airport the
+  APT pages already held and not the nearest one (inferred; which rule picks it is not settled).
+- SET 2 is `DATE`, `TIME`, the zone name line and `Mag Var:` in cells 7 to 22 (the page id `SET 2`, the date as
+  `04 DEC 26`, the time with seconds and the zone). CRSR lands on the date; clockwise the cursor goes to time, zone,
+  the LCL offset (only with LCL) and Mag Var, counter-clockwise from the date to the mode field. Zones from UTC to
+  SDT and LCL are set at once without ENT, the name line follows, and the date shown is the zone's date. The LCL offset
+  starts at `+`, hours 00 to 12, minutes only 00 and 30. With the cursor on the date the time display is frozen (certain
+  for the trainer; the real unit froze on date and time). During a time entry the seconds read `:00`.
+- SET 8 is `SET UNITS:` with `Baro`, `Alt-APT` and `Dist-Vel`, set at once without ENT: inches / `mB` / `hP`,
+  `ft` / `m`, `nm-kt` / `km-k/h`. The unit shows on the other pages at once. `k/h` is a two-cell ligature that is not in
+  the font table; its dots are in the report.
+- The cursor's look by kind of field: the underline goes dark with the text only on prompts (`Ok?`, `Acknowledge?`);
+  a data field keeps its underline and only its characters flash, and a reverse video cell goes dark as a whole. The
+  underline covers every cell of the field, the blanks between the parts of the date included, and two cells for
+  Baro and Alt-APT even for a one-character value.
+- Not checked: the Initialization page with an invalid date, its cursor order with LCL selected, the first hemisphere
+  click from S or E, ident entry in the WPT field, Mag Var beyond its text, the Fuel page beyond its text, ALT 2
+  beyond one reading. After the first relaunch Dist-Vel came up in km although it had been set back to nm; the cause is
+  unknown.
+- Left behind: the trainer running maximized on APT 5 of C29, Leg mode, cursor off, knob pushed in; zone UTC, LCL
+  offset +00:00, units inches / ft / nm-kt and the position as found; FPL 0, user waypoints and Mag Var not changed.
