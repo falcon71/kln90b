@@ -2,7 +2,7 @@ import {FSComponent, VNode} from "@microsoft/msfs-sdk";
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController} from "./CursorController";
-import {UnitSelect} from "../controls/selects/UnitSelect";
+import {KnobSelect} from "../controls/selects/KnobSelect";
 import {AltitudeUnit, BaroUnit, DistanceUnit} from "../data/UnitFormat";
 import {UNIT_KPH} from "../Screen";
 
@@ -17,9 +17,9 @@ const ALTITUDE_UNITS: Choices<AltitudeUnit> = [['ft', 'ft'], ['m', 'm ']];
 const DISTANCE_UNITS: Choices<DistanceUnit> = [['nm', 'nm-kt'], ['km', `km-${UNIT_KPH}`]];
 
 type Set8Children = {
-    baro: UnitSelect,
-    altitude: UnitSelect,
-    distance: UnitSelect,
+    baro: KnobSelect,
+    altitude: KnobSelect,
+    distance: KnobSelect,
 };
 
 /**
@@ -36,7 +36,7 @@ type Set8Children = {
  * row 3  |Dist-Vel: nm-kt |   `:` 8, the field 10-14
  * ```
  *
- * - Three selects (UnitSelect): the inner knob changes the unit at once, without ENT, and every display of the unit
+ * - Three selects (KnobSelect): the inner knob changes the unit at once, without ENT, and every display of the unit
  *   follows from the next tick (UnitFormat). ENT and CLR do nothing.
  * - CRSR puts the cursor on Baro. The outer knob stops at Baro: the trainer goes on to the mode field of the status
  *   column, which comes with session 13. It stops at Dist-Vel.
@@ -61,8 +61,8 @@ export class Set8Page extends FourLinePage {
     }
 
     /** A select over the choices of one setting */
-    private static select<T>(choices: Choices<T>, get: () => T, set: (value: T) => void): UnitSelect {
-        return new UnitSelect(
+    private static select<T>(choices: Choices<T>, get: () => T, set: (value: T) => void): KnobSelect {
+        return new KnobSelect(
             choices.map(([, text]) => text),
             () => Math.max(0, choices.findIndex(([value]) => value === get())),
             index => set(choices[index][0]),

@@ -14,3 +14,9 @@ export const STYLESHEET_FILE = 'KLN90B.css';
 
 /** The folder of the font files, below the folder of the instrument */
 export const ASSETS_DIR = 'Assets';
+
+/**
+ * Where the build writes the generated ephemeris file (gps_ephemeris.json) inside the package: the Assets folder of the
+ * instrument, which the bridge page of an aircraft probes (a test pins the literal).
+ */
+export const EPHEMERIS_ASSETS_DIR = `${INSTRUMENT_DIR}/${ASSETS_DIR}`;

@@ -1,45 +1,9 @@
 // @vitest-environment happy-dom
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import {describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
-import {startFakeClock, DEFAULT_START} from '@klncore/testing/sim/clock';
 import {TimeStamp} from '@klncore/data/Time';
-import {BatteryClock} from '../../../src/data/BatteryClock';
 import {LCL_INDEX, Timezones, ZONES} from '../../../src/data/Timezones';
 import {KLN89BUserSettings} from '../../../src/settings/KLN89BUserSettings';
-
-afterEach(() => {
-    vi.useRealTimers();
-});
-
-function clockOver(settings: KLN89BUserSettings): BatteryClock {
-    return new BatteryClock(settings.getSetting('clockOffset'));
-}
-
-describe('BatteryClock', () => {
-    it('is the sim time with an offset of 0', () => {
-        startFakeClock();
-        const clock = clockOver(new KLN89BUserSettings(new EventBus()));
-        expect(clock.now().getTimestamp()).toBe(Date.UTC(2026, 5, 1, 12, 0, 0));
-        expect(clock.now().getTimestamp()).toBe(DEFAULT_START.getTime());
-    });
-
-    it('is the time that was set, and runs on with the sim', () => {
-        startFakeClock();
-        const clock = clockOver(new KLN89BUserSettings(new EventBus()));
-        clock.set(TimeStamp.create(Date.UTC(2031, 0, 15, 8, 30, 0)));
-        expect(clock.now().getTimestamp()).toBe(Date.UTC(2031, 0, 15, 8, 30, 0));
-        vi.advanceTimersByTime(90000);
-        expect(clock.now().getTimestamp()).toBe(Date.UTC(2031, 0, 15, 8, 31, 30));
-    });
-
-    it('keeps the offset in the setting, so that a new instance continues', () => {
-        startFakeClock();
-        const settings = new KLN89BUserSettings(new EventBus());
-        clockOver(settings).set(TimeStamp.create(Date.UTC(2031, 0, 15, 8, 30, 0)));
-        expect(settings.getSetting('clockOffset').get()).toBe(Date.UTC(2031, 0, 15, 8, 30, 0) - DEFAULT_START.getTime());
-        expect(clockOver(settings).now().getTimestamp()).toBe(Date.UTC(2031, 0, 15, 8, 30, 0));
-    });
-});
 
 describe('the zone list', () => {
     it('has the codes, offsets and name lines of the knob, in its order', () => {

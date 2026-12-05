@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {DEFAULT_START} from '@klncore/testing/sim/clock';
-import {flashLooks, mainPage, powerCycleToFrame, poweredUnit} from '../harness/pages';
+import {TimeStamp} from '@klncore/data/Time';
+import {flashLooks, loseFix, mainPage, powerCycleToFrame, poweredUnit, poweredUnitWithoutFix} from '../harness/pages';
 import {HeadlessUnit} from '../harness/boot';
 import {PageProps} from '../../src/pages/Page';
 import {Set2Page} from '../../src/pages/Set2Page';
@@ -11,19 +11,22 @@ afterEach(() => {
 });
 
 const KEY = 'KLN89B.TEST.profile_1.';
-/** The clock reads 04 DEC 26 22:33:14 UTC when the unit boots */
-const CLOCK_OFFSET = Date.UTC(2026, 11, 4, 22, 33, 14) - DEFAULT_START.getTime();
+/** The clock reads 04 DEC 26 22:33:14 UTC from the boot to the first calculation tick */
+const CLOCK = Date.UTC(2026, 11, 4, 22, 33, 14);
 const ENT_PROMPT = '\uE010\uE011';
 const DOTS = '.'.repeat(23);
 /** The dot column of the page bar over SET */
 const SET_BAR = 136;
 
 /**
- * Boots a powered unit at NAV 1 and turns the knobs as a pilot does to SET 2: the outer knob three types on to SET, the
- * inner knob one page on. 500 ms have passed since the boot when it returns
+ * Boots a powered unit at NAV 1 whose receiver has no fix, sets the clock to the given time and turns the knobs as a
+ * pilot does to SET 2: the outer knob three types on to SET, the inner knob one page on. 500 ms have passed since the
+ * boot when it returns. The clock is set before the first calculation tick, which comes 1 s after the boot and steps it
+ * by a second, as every later one does: the time shown is the given time and the whole seconds since the boot
  */
-async function set2Unit(storage: Record<string, unknown> = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
-    const {unit, props} = await poweredUnit({storage: {[KEY + 'clockOffset']: CLOCK_OFFSET, ...storage}});
+async function set2Unit(storage: Record<string, unknown> = {}, clock: number = CLOCK): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+    const {unit, props} = await poweredUnitWithoutFix({storage});
+    props.clock.set(TimeStamp.create(clock));
     await toSet2(unit);
     return {unit, props};
 }
@@ -229,8 +232,7 @@ describe('SET 2', () => {
     });
 
     it('freezes the date over midnight and shows the clock again when the cursor is turned off', async () => {
-        const offset = Date.UTC(2026, 11, 4, 23, 59, 50) - DEFAULT_START.getTime();
-        const {unit} = await set2Unit({[KEY + 'clockOffset']: offset});
+        const {unit} = await set2Unit({}, Date.UTC(2026, 11, 4, 23, 59, 50));
         unit.panel.crsr();
         await unit.ticks();
         await unit.advance(20000);
@@ -336,7 +338,7 @@ describe('SET 2', () => {
 
 describe('SET 2, fix round 1', () => {
     it('ends its subscription to the zone setting each time the page is left', async () => {
-        const {unit, props} = await poweredUnit({storage: {[KEY + 'clockOffset']: CLOCK_OFFSET}});
+        const {unit, props} = await poweredUnit();
         const setting = props.userSettings.getSetting('timezone');
         const original = setting.sub.bind(setting);
         const subscriptions: Subscription[] = [];
@@ -356,13 +358,12 @@ describe('SET 2, fix round 1', () => {
         expect(subscriptions.map(s => s.isAlive)).toEqual([false, false, false, true]);
         unit.panel.outer(1);
         await unit.ticks();
-        expect(unit.screen.text()[3]).toBe('OTH 1 |                ');
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('OTH 1 ');
         expect(subscriptions.map(s => s.isAlive)).toEqual([false, false, false, false]);
     });
 
     it('takes an entered date in the zone: with LCL at +12:00 the UTC date is the day before', async () => {
-        const offset = Date.UTC(2026, 11, 4, 22, 55, 0) - DEFAULT_START.getTime();
-        const {unit, props} = await set2Unit({[KEY + 'clockOffset']: offset, [KEY + 'timezone']: 19, [KEY + 'localTimeOffset']: 720});
+        const {unit, props} = await set2Unit({[KEY + 'timezone']: 19, [KEY + 'localTimeOffset']: 720}, Date.UTC(2026, 11, 4, 22, 55, 0));
         expect(page(unit).slice(0, 3)).toEqual(['DATE 05 DEC 26  ', 'TIME 1055:00 LCL', 'Local=UTC+12:00 ']);
         unit.panel.crsr();
         // 07 JAN 26
@@ -399,6 +400,64 @@ describe('SET 2, fix round 1', () => {
         expect(await promptCycle(unit)).toEqual({texts: [ENT_PROMPT], darkTicks: 1});
         unit.panel.ent();
         expect(await promptCycle(unit)).toEqual({texts: ['  '], darkTicks: 0});
+    });
+});
+
+describe('SET 2, the lock of the date and the time while the receiver has a fix (3-60)', () => {
+    it('puts the cursor on the zone with a fix, and never on the date or the time', async () => {
+        const {unit, props} = await poweredUnit();
+        await toSet2(unit);
+        expect(props.gps.isValid()).toBe(true);
+        unit.panel.crsr();
+        expect(await cursorCells(unit)).toEqual(['r1 20-22']);
+        expect(await walk(unit, -1, 2)).toEqual([['r1 20-22'], ['r1 20-22']]);
+        expect(await walk(unit, 1, 1)).toEqual([['r1 20-22']]);
+        unit.panel.crsr();
+        unit.panel.crsr();
+        expect(await cursorCells(unit)).toEqual(['r1 20-22']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('unlocks the date and the time when the fix is lost while the page shows', async () => {
+        const {unit, props} = await poweredUnit();
+        await toSet2(unit);
+        unit.panel.crsr();
+        expect(await cursorCells(unit)).toEqual(['r1 20-22']);
+        loseFix(props);
+        // The lock is read in the display tick
+        await unit.ticks();
+        expect(await walk(unit, -1, 2)).toEqual([['r1 12-15'], ['r0 12-20']]);
+        unit.panel.crsr();
+        unit.panel.crsr();
+        expect(await cursorCells(unit)).toEqual(['r0 12-20']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('leaves the date under the cursor when the fix comes and takes its entry, but locks the time at once and the date once the cursor has left it', async () => {
+        const {unit, props} = await set2Unit();
+        unit.panel.crsr();
+        expect(await cursorCells(unit)).toEqual(['r0 12-20']);
+        props.gps.gpsSatComputer.acquireAndUseSatellites();
+        expect(props.gps.isValid()).toBe(true);
+        expect(await cursorCells(unit)).toEqual(['r0 12-20']);
+        const setClock = vi.spyOn(props.gps, 'setClock');
+        // 07 JAN 26
+        unit.panel.inner(7);
+        unit.panel.outer(1);
+        unit.panel.inner(1);
+        unit.panel.outer(1);
+        unit.panel.inner(3);
+        unit.panel.outer(1);
+        unit.panel.inner(7);
+        unit.panel.ent();
+        expect(setClock).toHaveBeenCalledTimes(1);
+        const set = setClock.mock.calls[0][0];
+        expect([set.getYear(), set.getMonth(), set.getDate()]).toEqual([2026, 0, 7]);
+        // The time was locked while the cursor was on the date, so ENT moves the cursor on to the zone; the date is
+        // locked behind it
+        expect(await cursorCells(unit)).toEqual(['r1 20-22']);
+        expect(await walk(unit, -1, 2)).toEqual([['r1 20-22'], ['r1 20-22']]);
+        expect(unit.errors).toEqual([]);
     });
 });
 

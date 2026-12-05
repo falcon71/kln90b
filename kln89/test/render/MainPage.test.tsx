@@ -75,12 +75,12 @@ describe('MainPage', () => {
 
     it('starts the knobs from the page that was set', async () => {
         const {unit, props, main} = await poweredMainPage();
-        main.setPage(new (treeClass('OTH', 1))(props));
+        main.setPage(new (treeClass('OTH', 3))(props));
         await unit.ticks();
-        expect(unit.screen.text()[3]).toBe('OTH 2 |                ');
+        expect(unit.screen.text()[3]).toBe('OTH 4 |                ');
         unit.panel.inner(1);
         await unit.ticks();
-        expect(unit.screen.text()[3]).toBe('OTH 3 |                ');
+        expect(unit.screen.text()[3]).toBe('OTH 5 |                ');
         expect(unit.screen.pageBarColumn()).toBe(151);
     });
 });

@@ -37,21 +37,61 @@ async function bootWithProps(options: BootOptions): Promise<{ unit: HeadlessUnit
 }
 
 /**
+ * Where poweredUnit and startedUnit put the aircraft, and the last position they store: any place works on the frozen
+ * sky of the tests, this is the KLN 90B harness's
+ */
+export const HOME = {lat: 47, lon: 8};
+
+/** The receiver's memory of a warm start: the aircraft at HOME, stored there, and a current almanac */
+const WARM: BootOptions = {position: HOME, almanac: true};
+
+/**
  * Boots a unit with the engine running, which powers it on with the frame at NAV 1 and no start-up, waits one display
- * tick, and returns it with the props the core published
+ * tick, and returns it with the props the core published. The receiver has its fix: the forced acquisition of the
+ * engine-running start runs once the ephemeris is loaded, within that tick, and before any calculation tick. By default
+ * the aircraft is at HOME with a stored position there and a current almanac
  */
 export async function poweredUnit(options: BootOptions = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
-    const booted = await bootWithProps({...options, engineRunning: true});
+    const booted = await bootWithProps({...WARM, ...options, engineRunning: true});
     await booted.unit.ticks();
     return booted;
 }
 
 /**
+ * A powered unit as poweredUnit gives it, whose receiver then loses its fix and its memory: the almanac and the ephemeris
+ * are erased and the search starts again from the stored position, an almanac search of many minutes, as on default
+ * settings. For the tests of what a unit without a fix does at the frame. The clock is the receiver's as the fix left
+ * it, the sim's time: a test that needs another time sets it. Returns before the first calculation tick
+ */
+export async function poweredUnitWithoutFix(options: BootOptions = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+    const booted = await poweredUnit(options);
+    loseFix(booted.props);
+    return booted;
+}
+
+/**
+ * Takes the receiver's fix away at once: the receiver is reset, its almanac and ephemeris are erased and its search
+ * starts again from the stored position, an almanac search of many minutes
+ * @throws Error if the receiver still has its fix
+ */
+export function loseFix(props: PageProps): void {
+    const gps = props.gps;
+    gps.reset();
+    gps.gpsSatComputer.eraseAlamanac();
+    gps.gpsSatComputer.eraseCachedEphemeris();
+    gps.search.start(gps.coords);
+    if (gps.isValid()) {
+        throw new Error('loseFix: the receiver still has its fix');
+    }
+}
+
+/**
  * Boots a unit that is off, powers it on by the knob and runs the start-up to its end: the unit shows the Self Test
- * page over the hidden frame
+ * page over the hidden frame. By default the aircraft is at HOME with a stored position there and a current almanac:
+ * the receiver searches warm and has no fix yet
  */
 export async function startedUnit(options: BootOptions = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
-    const booted = await bootWithProps({...options, engineRunning: false});
+    const booted = await bootWithProps({...WARM, ...options, engineRunning: false});
     booted.unit.panel.power();
     await booted.unit.advance(START_UP_MS);
     return booted;
@@ -454,7 +494,8 @@ export async function flashLooks(unit: HeadlessUnit): Promise<FlashLooks> {
 
 /** Boots a powered unit, shows the editors' test page and turns the cursor on, which puts it on the date */
 export async function editorsUnit(options: BootOptions = {}): Promise<{ unit: HeadlessUnit, props: PageProps, page: EditorsTestPage }> {
-    const {unit, props} = await poweredUnit(options);
+    //Without a fix, which would replace the time an entry sets by the satellites' at the next calculation tick
+    const {unit, props} = await poweredUnitWithoutFix(options);
     const page = new EditorsTestPage(props);
     await showOverlayTestPage(unit, page);
     unit.panel.crsr();

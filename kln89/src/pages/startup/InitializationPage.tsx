@@ -13,6 +13,7 @@ import {Reference} from "../../data/navdata/ReferenceAirport";
 import {Approval} from "../../settings/KLN89BPlaneSettings";
 import {VfrPage} from "./VfrPage";
 import {DataBasePage} from "./DataBasePage";
+import {lockWhileFix} from "../ClockLock";
 
 const DEGREE = '\u00B0';
 const BLANKS = (n: number) => ' '.repeat(n);
@@ -55,8 +56,13 @@ type InitializationChildren = {
  * - The date and the time are the clock's in the selected zone, and run; the time shows hours and minutes only.
  * - The WPT field, whose entry fills in the position of a waypoint (3-6), comes with session 4: until then its cells
  *   are blank and the cursor does not stop there.
- * - The position is the unit's last position, the user settings lastLatitude and lastLongitude; an accepted latitude
- *   or longitude is saved at once.
+ * - The position is the receiver's (`props.gps.coords`): the last position before its fix, where the aircraft is
+ *   with it. An accepted latitude or longitude goes to the receiver with the other half shown, and its search starts
+ *   again from there (spec of session 3, section 7); the receiver saves the position as it always does.
+ * - While the receiver has a fix, the date and the time are read-only and the cursor skips them; the zone stays a field
+ *   (3-60; spec of session 3, section 8). The lock is read in each display tick. It does not take a field from under
+ *   the cursor: it reaches the field once the cursor has left it, and an entry finished after the fix came is accepted
+ *   and replaced by the satellites' time at the next calculation tick.
  * - The reference is the nearest airport (3-6; ReferenceAirportSearch). The search runs when the page appears and after
  *   each accepted latitude or longitude (the trainer). While it runs, the ident, the radial and the distance are blank:
  *   the 89B videos show them appear 0.7 to 2 s after the page (the trainer fills them at once). Without an airport in
@@ -79,8 +85,7 @@ export class InitializationPage extends FullScreenPage {
     constructor(props: PageProps) {
         super(props);
         const zoneNow = () => props.timezones.toZone(props.clock.now());
-        const latitude = props.userSettings.getSetting('lastLatitude');
-        const longitude = props.userSettings.getSetting('lastLongitude');
+        const coords = props.gps.coords;
         this.children = new UIElementChildren<InitializationChildren>({
             //A date and a time entered are taken in the selected zone (the trainer)
             //An assumption: an invalid date closes the entry with the old date and shows no message, because this page has
@@ -88,12 +93,12 @@ export class InitializationPage extends FullScreenPage {
             date: new DateEditor(zoneNow, date => props.clock.set(props.timezones.withZoneDate(props.clock.now(), date.year, date.month, date.day))),
             time: new TimeEditor(zoneNow, (hours, minutes) => props.clock.set(props.timezones.withZoneTime(props.clock.now(), hours, minutes))),
             zone: new ZoneSelect(props.timezones),
-            latitude: new LatitudeEditor(() => latitude.get(), value => {
-                latitude.set(value);
+            latitude: new LatitudeEditor(() => coords.lat, value => {
+                props.gps.initializePosition(value, coords.lon);
                 this.search();
             }),
-            longitude: new LongitudeEditor(() => longitude.get(), value => {
-                longitude.set(value);
+            longitude: new LongitudeEditor(() => coords.lon, value => {
+                props.gps.initializePosition(coords.lat, value);
                 this.search();
             }),
             ok: new Button('Ok?', () => {
@@ -118,8 +123,8 @@ export class InitializationPage extends FullScreenPage {
     private search(): void {
         const count = ++this.searchCount;
         this.reference = null;
-        const settings = this.props.userSettings;
-        this.props.referenceAirport.find(settings.getSetting('lastLatitude').get(), settings.getSetting('lastLongitude').get()).then(
+        const coords = this.props.gps.coords;
+        this.props.referenceAirport.find(coords.lat, coords.lon).then(
             reference => {
                 if (count === this.searchCount) {
                     this.reference = reference;
@@ -165,6 +170,7 @@ export class InitializationPage extends FullScreenPage {
     }
 
     tick(blink: boolean): void {
+        lockWhileFix(this.props, this.children.get('date'), this.children.get('time'));
         super.tick(blink);
         //The displays draw their text in their own tick, which follows this one
         this.children.get('ident').text = this.identText();

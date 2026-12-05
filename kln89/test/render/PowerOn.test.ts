@@ -68,6 +68,9 @@ const NAV1_FRAME = [
 /** A unit that is off, and a clock in ms since the power-on that the test then gives by the knob */
 async function offUnit(): Promise<{ unit: HeadlessUnit, to: (ms: number) => Promise<void> }> {
     const unit = await bootUnit();
+    // The receiver's files arrive first, on the timers of the XHR fake, so that no timer of the boot is left. The times
+    // of the tests count from here
+    await unit.advance(10);
     let now = 0;
     const to = async (ms: number) => {
         await unit.advance(ms - now);

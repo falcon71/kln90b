@@ -9,6 +9,9 @@ import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClien
 import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {ActualFacilityClient} from '@klncore/data/navdata/KLNFacilityLoader';
 import {coreSimEnv} from '@klncore/testing/sim/install';
+import {mulberry32, seedRandom} from '@klncore/testing/sim/random';
+import {ExactMeasurement, SimulatedMeasurement} from '@klncore/gps/GpsMeasurement';
+import {LEVEL_ANTENNA} from '@klncore/gps/AntennaAttitude';
 import {KLN89BCore} from '../../src/KLN89BCore';
 import {KLN89BPlatform} from '../../src/KLN89BPlatform';
 import {LVAR_SCAN} from '../../src/LVars';
@@ -20,6 +23,7 @@ export const MINIMAL_PANEL_XML = '<PlaneHTMLConfig><Instrument><Name>KLN89B</Nam
 
 /** The prefix of the SDK's save manager in front of every key of a user setting (UserSettingSaveManager.getDataStoreKey) */
 const SETTING_PREFIX = 'persistent-setting.';
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface BootOptions {
     /** A PlaneHTMLConfig document. Default MINIMAL_PANEL_XML */
@@ -44,9 +48,32 @@ export interface BootOptions {
     beforeInit?: (core: KLN89BCore) => void;
     /**
      * ENG COMBUSTION:1 at the init: a flight with the engine running, which powers the unit on at once and shows the frame
-     * without the start-up (KLN89BCore). Default false: the unit boots off
+     * without the start-up (KLN89BCore), and forces the receiver to a fix. Default false: the unit boots off
      */
     engineRunning?: boolean;
+    /**
+     * The aircraft's position in the sim, and the unit's stored last position (lastLatitude, lastLongitude), unless the
+     * storage holds one. Default none: the sim's position 0/0 and the settings' default 0/0
+     */
+    position?: { lat: number; lon: number };
+    /**
+     * A current almanac is stored (lastAlmanacDownload a day before the boot), unless the storage holds one. With a stored
+     * position the receiver starts warm. Default false: no almanac, an almanac search of many minutes, as on default
+     * settings
+     */
+    almanac?: boolean;
+    /** The stored fictitious setting fastGpsAcquisition, unless the storage holds one. Default false */
+    fastGps?: boolean;
+    /**
+     * Navigates on the simulated receiver (SimulatedMeasurement) instead of the exact sim position. Its errors draw from
+     * the seeded Math.random. Default false
+     */
+    simulatedGps?: boolean;
+    /**
+     * The seed of Math.random (@klncore/testing/sim/random): the receiver's clock offset at its construction and its
+     * acquisition times. The sequence starts again from it once the user settings are built. Default 1
+     */
+    seed?: number;
 }
 
 export interface HeadlessUnit {
@@ -64,6 +91,8 @@ export interface HeadlessUnit {
 }
 
 let live = false;
+/** Puts Math.random back after the seeded generator of the unit that is live */
+let restoreRandom: () => void = () => undefined;
 
 /**
  * Ends the unit of the test: stops its clock and empties the sim fakes and the DOM, so that nothing reaches the next
@@ -71,6 +100,8 @@ let live = false;
  */
 function teardown(): void {
     const env = coreSimEnv();
+    restoreRandom();
+    restoreRandom = () => undefined;
     vi.clearAllTimers();
     vi.useRealTimers();
     env.sim.reset();
@@ -101,18 +132,55 @@ export async function bootUnit(options: BootOptions = {}): Promise<HeadlessUnit>
 
     const env = coreSimEnv();
     startFakeClock();
-    env.sim.set('ATC MODEL', 'string', options.atcModel ?? 'TEST');
+    const seed = options.seed ?? 1;
+    const randomSpy = seedRandom(seed);
+    restoreRandom = () => randomSpy.mockRestore();
+    const atcModel = options.atcModel ?? 'TEST';
+    env.sim.set('ATC MODEL', 'string', atcModel);
     env.sim.gameVars.set('FLIGHT NAVDATA DATE RANGE', options.navdataRange ?? DEFAULT_NAVDATA_RANGE);
     env.sim.set('ENG COMBUSTION:1', 'bool', options.engineRunning ?? false);
-    for (const [key, value] of Object.entries(options.storage ?? {})) {
+    const position = options.position ?? {lat: 0, lon: 0};
+    env.sim.set('PLANE LATITUDE', 'degrees', position.lat);
+    env.sim.set('PLANE LONGITUDE', 'degrees', position.lon);
+    env.sim.set('PLANE ALTITUDE', 'feet', 0);
+    env.sim.set('GROUND VELOCITY', 'knots', 0);
+    env.sim.set('VELOCITY WORLD Z', 'meters per second', 0); //North, for SimulatedMeasurement
+    env.sim.set('VELOCITY WORLD X', 'meters per second', 0); //East
+    //The receiver's memory as an earlier session left it; the storage the test gives wins
+    const prefix = `KLN89B.${atcModel}.profile_1.`;
+    const seeded: Record<string, unknown> = {};
+    if (options.position !== undefined) {
+        seeded[prefix + 'lastLatitude'] = options.position.lat;
+        seeded[prefix + 'lastLongitude'] = options.position.lon;
+    }
+    if (options.almanac) {
+        seeded[prefix + 'lastAlmanacDownload'] = Date.now() - DAY_MS;
+    }
+    if (options.fastGps !== undefined) {
+        seeded[prefix + 'fastGpsAcquisition'] = options.fastGps;
+    }
+    for (const [key, value] of Object.entries({...seeded, ...options.storage})) {
         env.storage.data.set(SETTING_PREFIX + key, JSON.stringify(value));
     }
     document.body.innerHTML = '<div id="InstrumentsContainer"></div>';
 
     const navdata = new MemoryFacilityClient(options.facilities ?? []);
     //MemoryFacilityClient implements these methods at runtime; the SDK's generic overload types are not worth reproducing in a test double
-    const platform: KLN89BPlatform = {facilityClient: (_bus: EventBus) => options.facilityClient ?? navdata as unknown as ActualFacilityClient};
+    //The signals' own generator, apart from the seeded Math.random, as in the KLN 90B's fake platform
+    const signalRandom = mulberry32(7);
+    const platform: KLN89BPlatform = {
+        facilityClient: (_bus: EventBus) => options.facilityClient ?? navdata as unknown as ActualFacilityClient,
+        //The exact sim position, so that the tests read exact values, unless the boot asks for the simulated receiver
+        createGpsMeasurement: () => options.simulatedGps ? new SimulatedMeasurement() : new ExactMeasurement(),
+        //A level antenna whatever the SimVars say, so that no satellite's signal depends on the attitude
+        createAntennaAttitude: () => LEVEL_ANTENNA,
+        createSignalRandom: () => signalRandom,
+    };
     const core = new KLN89BCore(platform);
+    //The constructor built the user settings, and the SDK's UserSetting draws Math.random once per setting. Starting the
+    //sequence again here keeps every later draw (the receiver's clock offset, its acquisition times) independent of the
+    //number of settings
+    randomSpy.mockImplementation(mulberry32(seed));
     const errors: Error[] = [];
     core.bus.getSubscriber<ErrorEvent>().on('error').handle(e => errors.push(e));
     options.beforeInit?.(core);

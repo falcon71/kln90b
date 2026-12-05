@@ -17,7 +17,11 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
     abstract readonly children: UIElementChildren<any>;
     /** The cursor over the page's fields; NO_CURSOR_CONTROLLER for a page without one */
     abstract readonly cursorController: CursorController;
-    /** The screens of this page; with more than one the page id shows a "+" (3-11) */
+    /**
+     * The screens of this page; with more than one the page id shows a "+" (3-11). A page may change it while it shows,
+     * in its display tick (OTH 2, whose screens follow the satellites): the page tree controller and the status column
+     * read it anew at every step, and a page that changes it keeps `currentPage` below it
+     */
     numPages = 1;
     currentPage = 0;
     protected requiresRedraw: boolean = true;

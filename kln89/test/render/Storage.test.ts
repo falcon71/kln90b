@@ -1,6 +1,8 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {BootOptions, bootUnit, HeadlessUnit} from '../harness/boot';
+import {GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {PropsReadyEvent} from '../../src/KLN89BCore';
+import {PageProps} from '../../src/pages/Page';
 import {KLN89BUserSettings} from '../../src/settings/KLN89BUserSettings';
 
 afterEach(() => {
@@ -92,5 +94,57 @@ describe('the storage of the KLN 89B', () => {
         }
         expect(storage['TEST.profile_1.powercycles']).toBe(41);
         expect(storage['TEST.profile_1.activeWaypoint']).toBe('A      KXYZ ');
+    });
+
+    it('keeps the memory of the receiver under KLN89B. and neither reads nor writes the KLN 90B memory', async () => {
+        const kln90bReceiver = {
+            ...KLN90B_STORAGE,
+            'TEST.profile_1.lastAlmanacDownload': 1700000000000,
+            'TEST.profile_1.lastEphemeris': '3:1700000000000',
+            'TEST.profile_1.fastGpsAcquisition': true,
+            'TEST.profile_1.clockOffset': 12345,
+            'TEST.profile_1.lastLatitude': 10,
+            'TEST.profile_1.lastLongitude': 20,
+        };
+        const read = vi.spyOn(globalThis as any, 'GetStoredData');
+        let props: PageProps | undefined;
+        // The aircraft at 47/8, the stored position elsewhere: the engine-running start forces the fix at once
+        const unit = await bootUnit({
+            storage: {...kln90bReceiver, 'KLN89B.TEST.profile_1.lastLatitude': 46.5, 'KLN89B.TEST.profile_1.lastLongitude': 7.5},
+            position: {lat: 47, lon: 8}, almanac: true, engineRunning: true,
+            beforeInit: core => core.bus.getSubscriber<PropsReadyEvent>().on('propsReady').handle(p => props = p),
+        });
+        await unit.ticks();
+        const gps = props!.gps;
+        expect(gps.isValid()).toBe(true);
+        expect(props!.userSettings.getSetting('fastGpsAcquisition').get()).toBe(false);
+        props!.userSettings.getSetting('fastGpsAcquisition').set(true);
+        const inUse = gps.gpsSatComputer.getSatellites()
+            .filter(sat => sat.state.get() === GPSSatelliteState.InUse || sat.state.get() === GPSSatelliteState.InUseDiffApplied)
+            .map(sat => sat.prn);
+        expect(inUse.length).toBeGreaterThanOrEqual(4);
+        unit.panel.power();
+        await unit.ticks(4);
+
+        // What the receiver wrote at the power-off: the position of its fix and the ephemeris of its satellites
+        const storage = unit.storage();
+        expect(storage['KLN89B.TEST.profile_1.lastLatitude']).toBeCloseTo(47, 6);
+        expect(storage['KLN89B.TEST.profile_1.lastLongitude']).toBeCloseTo(8, 6);
+        const ephemerisPrns = (storage['KLN89B.TEST.profile_1.lastEphemeris'] as string).split(',').map(entry => {
+            const [prn, time] = entry.split(':').map(Number);
+            expect(Number.isFinite(time)).toBe(true);
+            return prn;
+        });
+        expect(ephemerisPrns).toEqual(expect.arrayContaining(inUse));
+        expect(storage['KLN89B.TEST.profile_1.fastGpsAcquisition']).toBe(true);
+        for (const key of Object.keys(storage).filter(key => !(key in kln90bReceiver))) {
+            expect(key).toMatch(/^KLN89B\./);
+        }
+        for (const [key, value] of Object.entries(kln90bReceiver)) {
+            expect(storage[key]).toEqual(value);
+        }
+        for (const [key] of read.mock.calls) {
+            expect(key).toMatch(/^persistent-setting\.KLN89B\./);
+        }
     });
 });

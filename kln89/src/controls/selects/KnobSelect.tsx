@@ -5,13 +5,14 @@ import {TickController} from "@klncore/TickController";
 import {CursorLook, showFieldLook} from "../FieldLook";
 
 /**
- * A unit of SET 8 (3-58; the KLN 89 trainer, 2026-12-05): the inner knob selects the next or the previous text at once,
+ * A select whose inner knob steps the choice at once, used by the three units of SET 8 and by SET 12's Real and Fast.
+ * From SET 8 (3-58; the KLN 89 trainer, 2026-12-05): the inner knob selects the next or the previous text at once,
  * without ENT, and wraps in both directions. ENT and CLR do nothing on it; the cursor stays. The texts have one width,
  * so that the underline covers the whole field also for a shorter unit: `"` and `m` are padded with a blank (the
  * trainer underlines two cells for them). Its look with the cursor is the data field's: the characters flash and the
  * underline stays lit (the trainer).
  */
-export class UnitSelect implements Field {
+export class KnobSelect implements Field {
     readonly children = NO_CHILDREN;
     public readonly isEntered = false;
     public isFocused = false;

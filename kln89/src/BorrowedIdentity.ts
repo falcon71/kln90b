@@ -13,3 +13,10 @@ export const ELEMENT_NAME = 'kln-90b';
 
 /** The id of the template script, in resources/…/KLN90B.html and in the bridge page of an aircraft */
 export const TEMPLATE_ID = 'KLN90B';
+
+/**
+ * The folder of the instrument in the package, which coui:// URLs name: the receiver loads its ephemeris and the emptied
+ * gps_sbas.json from its Assets folder. The KLN 90B's folder, as tools/packageFiles.mts builds it (INSTRUMENT_DIR); a
+ * test holds the two equal
+ */
+export const INSTRUMENT_PATH = 'html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B';
