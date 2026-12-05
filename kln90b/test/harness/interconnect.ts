@@ -1,6 +1,6 @@
 import {expect, vi} from 'vitest';
 import {ApproachLampGroup, SimVarOutput} from '../../src/Interconnect';
-import {SimVarInput} from '../../src/InputPort';
+import {SimVarInput} from '@klncore/inputs/InputPort';
 import {bootOnStandardRoute} from './worldBoot';
 import {AIRDATA, fuelComputer, HEADING_INPUT, panelXml, PanelOptions} from './panelXml';
 

@@ -1,6 +1,6 @@
 import {SimVarValueType} from "@microsoft/msfs-sdk";
 import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from "./settings/KLN90BPlaneSettings";
-import {AircraftInputPorts, InputPort, SimVarInput} from "./InputPort";
+import {AircraftInputPorts, InputPort, SimVarInput} from "@klncore/inputs/InputPort";
 import {CommandedSignal, FailedInputPort, FailedOutputPort, Lamp} from "./failures/FailureCatalog";
 
 //The physical interfaces of the unit, one object each, after the interconnect drawing (Installation manual 006-10521-0005
