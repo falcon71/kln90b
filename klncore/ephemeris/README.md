@@ -1,7 +1,7 @@
 # Ephemeris sources
 
-The build generates the unit's `gps_ephemeris.json` from the two files in this folder
-(`tools/ephemeris/ephemeris.mts`). Nothing else here is read.
+The build of each unit generates its `gps_ephemeris.json` from the two files in this folder
+(`klncore/tools/ephemeris.mts`). Nothing else here is read.
 
 - `brdc3330.26n` is the daily GPS broadcast ephemeris (RINEX 2 navigation file) of 2026-11-29, day 333, downloaded
   from the CDDIS archive on 2026-11-29. We acknowledge CDDIS (NASA's Crustal Dynamics Data Information System) as its
@@ -24,11 +24,11 @@ naming the PRN whose satellite is missing. The next build regenerates the JSON.
 
 Whatever the file holds stays in the unit until the next update, and the receiver model ignores the health flag: a
 satellite marked unhealthy that day would be used as a healthy one for good. So the file is checked for unusual data
-(`checkEphemerisSources` in `tools/ephemeris/ephemeris.mts`, #550): a health flag other than 0, a missing PRN, an orbit
+(`checkEphemerisSources` in `klncore/tools/ephemeris.mts`, #550): a health flag other than 0, a missing PRN, an orbit
 off its nominal shape (a satellite being moved) and a degraded accuracy, in every record of the day. The build prints
-what it finds in a banner, and `test/unit/ShippedEphemeris.test.ts` fails. Then take the file of another, normal day.
+what it finds in a banner, and `klncore/test/unit/ShippedEphemeris.test.ts` fails. Then take the file of another, normal day.
 
-The behavior tests do not read this folder: they fly the frozen 2022 data in `test/fixtures/ephemeris-2022/`, so an
+The behavior tests do not read this folder: they fly the frozen 2022 data in `klncore/testing/fixtures/ephemeris-2022/`, so an
 update touches none of them. Only the tests of the shipped data read it: the check above, the known-block guard
-(`test/unit/GpsSignalBlocks.test.ts`) and a boot that must get a fix (`test/render/ShippedEphemeris.test.ts`). Run
+(`kln90b/test/unit/GpsSignalBlocks.test.ts`) and a boot that must get a fix (`kln90b/test/render/ShippedEphemeris.test.ts`). Run
 `npm test` after an update.

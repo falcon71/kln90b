@@ -1,9 +1,9 @@
 # Test ephemeris (2022)
 
 The tests fly on the ephemeris generated from the two files in this folder (`TEST_EPHEMERIS_DIR` in
-`test/harness/sim/FakeXhr.ts`), not on the shipped data in `ephemeris/` (#550). Many behavior tests were built around
+`klncore/testing/sim/FakeXhr.ts`), not on the shipped data in `klncore/ephemeris/` (#550). Many behavior tests were built around
 the sky of these files: the satellites in view at a given time, a bad geometry, a satellite setting through the mask.
-**These files never change.** An update of the shipped data goes to `ephemeris/` only, and touches no behavior test.
+**These files never change.** An update of the shipped data goes to `klncore/ephemeris/` only, and touches no behavior test.
 
 - `brdc1820.22n` is the daily GPS broadcast ephemeris (RINEX 2 navigation file) of 2022-07-01, day 182, which the unit
   shipped until #550. We acknowledge CDDIS (NASA's Crustal Dynamics Data Information System) as its source.
@@ -14,7 +14,7 @@ the sky of these files: the satellites in view at a given time, a bad geometry, 
   corrects the history.
 
 PRN 28 is marked unhealthy all day in this file. The SDK ignores the health flag, so the tests fly it as a healthy
-satellite; the check of the shipped data (`checkEphemerisSources` in `tools/ephemeris/ephemeris.mts`) would reject this
+satellite; the check of the shipped data (`checkEphemerisSources` in `klncore/tools/ephemeris.mts`) would reject this
 file.
 
 Both files are committed byte for byte (`.gitattributes` turns line-ending conversion off for them).

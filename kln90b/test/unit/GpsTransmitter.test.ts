@@ -17,7 +17,7 @@ import {
     transmitterSinAntennaElevation,
     transmitterSinLocalElevation,
 } from '../../src/GpsTransmitter';
-import {levelGainDb} from '../harness/transmitterGain';
+import {levelGainDb} from '@klncore/testing/gps/transmitterGain';
 
 const DEG = Math.PI / 180;
 

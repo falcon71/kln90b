@@ -3,17 +3,24 @@ import resolve from '@rollup/plugin-node-resolve';
 import scss from "rollup-plugin-scss";
 import versionInjector from "rollup-plugin-version-injector";
 import fs from "fs";
-import {checkEphemerisSources, EPHEMERIS_SOURCE_DIR, generateEphemerisJson} from "./tools/ephemeris/ephemeris.mts";
-import {writePackagedEphemeris} from "./tools/ephemeris/layout.mts";
+import {
+	checkEphemerisSources,
+	EPHEMERIS_SOURCE_DIR,
+	generateEphemerisJson,
+	writePackagedEphemeris
+} from "../klncore/tools/ephemeris.mts";
 import {KLNCORE_FILTER_ROOT, klncoreAlias} from "../klncore/tools/rollupKlncore.mjs";
 import {writePackageLayout} from "../klncore/tools/packageLayout.mts";
 
 // communityDir is the sim's Community folder. Without it the package goes to build/ in the repository root.
 const buildTargetDir = `${process.env.communityDir ?? '../build'}/falcon71-kln90b`;
 
+/** Where the generated ephemeris file lies in the packaged community folder. */
+const ASSETS_DIR = 'html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B/Assets';
+
 /**
  * Prints the unusual records of the shipped ephemeris in a banner (#550). The build goes on; the unit test
- * test/unit/ShippedEphemeris.test.ts fails on them.
+ * klncore/test/unit/ShippedEphemeris.test.ts fails on them.
  * @param {string[]} warnings
  */
 function warnUnusualEphemeris(warnings) {
@@ -23,8 +30,8 @@ function warnUnusualEphemeris(warnings) {
 	const rule = '='.repeat(100);
 	console.warn([
 		rule,
-		'EPHEMERIS WARNING: the RINEX file in ephemeris/ has unusual data. It would stay in the unit until the next update;',
-		'take the file of another day (ephemeris/README.md).',
+		'EPHEMERIS WARNING: the RINEX file in klncore/ephemeris/ has unusual data. It would stay in the unit until the next update;',
+		'take the file of another day (klncore/ephemeris/README.md).',
 		...warnings.map(w => `    ${w}`),
 		rule,
 	].join('\n'));
@@ -32,7 +39,7 @@ function warnUnusualEphemeris(warnings) {
 
 /**
  * Copies all resources to the build directory and inserts the version number from the package.json into the manifest.
- * It also generates the ephemeris file from the sources in ephemeris/ and warns about unusual data in it. Once rollup
+ * It also generates the ephemeris file from the sources in klncore/ephemeris/ and warns about unusual data in it. Once rollup
  * has written the bundle, it writes the layout.json from the files of the package.
  * @param userConfig
  * @returns {{generateBundle(*, *): void, writeBundle(): void}}
@@ -48,7 +55,7 @@ function copyResourcesAndUpdateManifest(userConfig) {
 			content = content.replace('[VI]{version}[/VI]', version);
 			fs.writeFileSync(`${userConfig.outputPath}/manifest.json`, content);
 
-			writePackagedEphemeris(userConfig.outputPath, generateEphemerisJson(EPHEMERIS_SOURCE_DIR));
+			writePackagedEphemeris(userConfig.outputPath, ASSETS_DIR, generateEphemerisJson(EPHEMERIS_SOURCE_DIR));
 			warnUnusualEphemeris(checkEphemerisSources(EPHEMERIS_SOURCE_DIR));
 		},
 		writeBundle() {

@@ -33,7 +33,7 @@ import {
 import {MASK_ZENITH_RAD, MAX_SIGNAL_STEP_S} from '../../../src/GpsSignal';
 import {TransmitterSite} from '../../../src/failures/Transmitters';
 import {NearestAirportFinder} from '../../../src/data/navdata/NearestAirportFinder';
-import {abeamElevationDeg, gainAtElevationDb, levelGainDb, powerForLevelDb} from '../../harness/transmitterGain';
+import {abeamElevationDeg, gainAtElevationDb, levelGainDb, powerForLevelDb} from '@klncore/testing/gps/transmitterGain';
 
 /**
  * #465: jamming from a ground transmitter and what STA 1 shows of it (the design

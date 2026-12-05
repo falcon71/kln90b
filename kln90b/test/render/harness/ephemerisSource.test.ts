@@ -1,8 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import fs from 'fs';
-import path from 'path';
 import {bootUnit, HeadlessUnit} from '../../harness/boot';
-import {EPHEMERIS_SOURCE_DIR} from '../../../tools/ephemeris/ephemeris.mjs';
+import {EPHEMERIS_SOURCE_DIR} from '../../../../klncore/tools/ephemeris.mjs';
 
 /** The epoch year (two digits) of the ephemeris the unit loaded, read where GpsSignal.ts reads the block */
 function loadedEpochYear(unit: HeadlessUnit): number {
@@ -11,7 +10,7 @@ function loadedEpochYear(unit: HeadlessUnit): number {
 
 /** The YY of the single brdcDDD0.YYn in ephemeris/, from the file name: no literal to update with the data */
 function shippedYear(): number {
-    const files = fs.readdirSync(path.resolve(process.cwd(), EPHEMERIS_SOURCE_DIR)).filter(f => /\.\d\dn$/i.test(f));
+    const files = fs.readdirSync(EPHEMERIS_SOURCE_DIR).filter(f => /\.\d\dn$/i.test(f));
     expect(files).toHaveLength(1);
     return parseInt(files[0].slice(-3, -1), 10);
 }

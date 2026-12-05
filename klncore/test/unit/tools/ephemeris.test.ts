@@ -10,8 +10,8 @@ import {
     parseRinexNavigation,
     parseSatelliteMetadata,
     serializeEphemeris,
-} from '../../../tools/ephemeris/ephemeris.mjs';
-import {TEST_EPHEMERIS_DIR} from '../../harness/sim/FakeXhr';
+} from '../../../tools/ephemeris.mjs';
+import {TEST_EPHEMERIS_DIR} from '../../../testing/sim/FakeXhr';
 
 const RINEX_HEADER = [
     '     2              NAVIGATION DATA                         RINEX VERSION / TYPE',
@@ -128,7 +128,7 @@ describe('parseSatelliteMetadata', () => {
     });
 });
 
-const SOURCES = path.resolve(__dirname, '../../..', TEST_EPHEMERIS_DIR);
+const SOURCES = TEST_EPHEMERIS_DIR;
 const RINEX = fs.readFileSync(path.join(SOURCES, 'brdc1820.22n'), 'utf8');
 const SNX_FILE = fs.readFileSync(path.join(SOURCES, 'igs_satellite_metadata.snx'), 'utf8');
 

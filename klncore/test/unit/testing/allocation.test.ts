@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {countAllocations, noAllocations} from '../../harness/allocation';
+import {countAllocations, noAllocations} from '../../../testing/gps/allocation';
 
 // The counters of the allocation check (#459) must count nothing of their own, see every kind they claim to see, and
 // leave the built-ins as they were, also after a throw

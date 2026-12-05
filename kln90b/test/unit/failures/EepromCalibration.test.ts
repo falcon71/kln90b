@@ -3,7 +3,7 @@ import {DefaultUserSettingManager, EventBus} from '@microsoft/msfs-sdk';
 import {EepromCalibration} from '../../../src/failures/EepromCalibration';
 import {KLN90BEepromSettings, KLN90BEepromTypes} from '../../../src/settings/KLN90BEepromSettings';
 import {clearStatic} from '../../harness/singletons';
-import {countAllocations, noAllocations} from '../../harness/allocation';
+import {countAllocations, noAllocations} from '@klncore/testing/gps/allocation';
 
 let settings: DefaultUserSettingManager<KLN90BEepromTypes>;
 /** The result of the power-on read the calibration is built with (VolatileMemory, #459) */

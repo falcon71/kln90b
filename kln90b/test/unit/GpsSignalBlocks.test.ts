@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {EPHEMERIS_SOURCE_DIR, generateEphemerisJson} from '../../tools/ephemeris/ephemeris.mjs';
+import {EPHEMERIS_SOURCE_DIR, generateEphemerisJson} from '../../../klncore/tools/ephemeris.mjs';
 import {KNOWN_BLOCKS} from '../../src/GpsSignal';
 
 // #467: a regenerated ephemeris can bring a block the signal model has no offset for. This fails then, so the list is

@@ -11,7 +11,7 @@ import {MASK_ZENITH_RAD} from '../../../src/GpsSignal';
 import {DEFAULT_FAKE_COUNT, SpooferSite, TransmitterSite} from '../../../src/failures/Transmitters';
 import {SearchMode} from '../../../src/GpsSearch';
 import {GPSEvents, KLNGPSSatComputer} from '../../../src/Gps';
-import {levelGainDb, powerForLevelDb} from '../../harness/transmitterGain';
+import {levelGainDb, powerForLevelDb} from '@klncore/testing/gps/transmitterGain';
 
 /**
  * #465: flights into and out of a spoofer's range (design docs/superpowers/specs/2026-11-07-gps-jamming-spoofing-

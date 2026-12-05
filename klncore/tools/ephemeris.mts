@@ -1,10 +1,13 @@
 // Generates gps_ephemeris.json from a RINEX 2 navigation file and the IGS satellite metadata (#467), and checks the
 // RINEX file for unusual data (#550).
-// Loaded by rollup.config.mjs through Node's type stripping: erasable syntax only, no project imports.
+// Loaded by the units' rollup configs through Node's type stripping: erasable syntax only, no project imports.
 import fs from 'fs';
 import path from 'path';
+import {fileURLToPath} from 'node:url';
 
-export const EPHEMERIS_SOURCE_DIR = 'ephemeris';
+/** The shipped sources: klncore/ephemeris, found from this file, so the folder does not depend on the working directory. (No URL global: a DOM test
+ * environment replaces it with a class fileURLToPath rejects.) */
+export const EPHEMERIS_SOURCE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../ephemeris');
 
 export interface EphemerisEntry {
     epoch: { year: number, month: number, day: number, hour: number, minute: number, second: number };
@@ -282,4 +285,17 @@ export function generateEphemerisJson(sourceDir: string): string {
     const rinex = readRinex(sourceDir);
     const metadata = fs.readFileSync(path.join(sourceDir, 'igs_satellite_metadata.snx'), 'utf8');
     return serializeEphemeris(buildEphemeris(rinex, metadata));
+}
+
+/**
+ * Writes the generated ephemeris file into a package: <outputPath>/<assetsDir>/gps_ephemeris.json. The layout.json is
+ * written afterwards from the files of the package (packageLayout.mts), so the file needs no entry made here.
+ * @param outputPath the packaged community folder
+ * @param assetsDir the unit's assets folder inside it, with forward slashes, for example html_ui/.../Assets
+ * @param json the text of the ephemeris file
+ */
+export function writePackagedEphemeris(outputPath: string, assetsDir: string, json: string): void {
+    const file = `${outputPath}/${assetsDir}/gps_ephemeris.json`;
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, json);
 }

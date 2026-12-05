@@ -13,7 +13,7 @@ import {
     spooferPowerDb,
 } from '../../../src/GpsTransmitter';
 import {mulberry32} from '@klncore/testing/sim/random';
-import {abeamElevationDeg, gainAtElevationDb, levelGainDb} from '../../harness/transmitterGain';
+import {abeamElevationDeg, gainAtElevationDb, levelGainDb} from '@klncore/testing/gps/transmitterGain';
 
 // The edge solves are counted (the tick cost rule of CLAUDE.md); they compute as they do unmocked
 vi.mock('../../../src/GpsTransmitter', async importOriginal => {

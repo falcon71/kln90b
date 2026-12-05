@@ -20,7 +20,7 @@ import {pointFrom} from './flight/geo';
 import {defaultNavdata} from './fixtures';
 import {SimulatedMeasurement} from '../../src/GpsMeasurement';
 import {SimVarAntennaAttitude} from '../../src/AntennaAttitude';
-import {EphemerisSource} from './sim/FakeXhr';
+import {EphemerisSource} from '@klncore/testing/sim/FakeXhr';
 
 /**
  * How long a test advances the clock for the nearest lists to search and show their result. The nearest lists
@@ -68,8 +68,8 @@ export interface BootOptions {
      */
     coldGps?: boolean;
     /**
-     * The ephemeris the receiver loads (#550). Default 'test': the frozen 2022 data of test/fixtures/ephemeris-2022, which
-     * the behavior tests were built around. 'shipped' serves ephemeris/, the data the package ships, for the tests of
+     * The ephemeris the receiver loads (#550). Default 'frozen': the frozen 2022 data of klncore/testing/fixtures/ephemeris-2022, which
+     * the behavior tests were built around. 'shipped' serves klncore/ephemeris, the data the packages ship, for the tests of
      * that data.
      */
     ephemeris?: EphemerisSource;
@@ -241,7 +241,7 @@ function prepareBoot(opts: BootOptions): PreparedBoot {
     const altitude = opts.altitudeFt ?? 0;
     const magvar = opts.magvar ?? 0;
     env.magvar = typeof magvar === 'function' ? magvar : () => magvar;
-    env.xhr.ephemerisSource = opts.ephemeris ?? 'test';
+    env.xhr.ephemerisSource = opts.ephemeris ?? 'frozen';
     env.sim.gameVars.set('FLIGHT NAVDATA DATE RANGE', DEFAULT_NAVDATA_RANGE);
     env.sim.set('ATC MODEL', 'string', model);
     env.sim.set('ENG COMBUSTION:1', 'bool', opts.engineRunning ?? true);

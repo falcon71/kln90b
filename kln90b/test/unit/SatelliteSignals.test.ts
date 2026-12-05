@@ -6,7 +6,7 @@ import {
 } from '../../src/GpsSignal';
 import {MAX_TRIGGER_STEP_S} from '../../src/failures/ReceiverFailureSource';
 import {mulberry32} from '@klncore/testing/sim/random';
-import {countAllocations} from '../harness/allocation';
+import {countAllocations} from '@klncore/testing/gps/allocation';
 
 const deg = (d: number) => d * Math.PI / 180;
 

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import fs from 'fs';
-import {checkEphemerisSources, EPHEMERIS_SOURCE_DIR, generateEphemerisJson} from '../../tools/ephemeris/ephemeris.mjs';
+import {checkEphemerisSources, EPHEMERIS_SOURCE_DIR, generateEphemerisJson} from '../../tools/ephemeris.mjs';
 
 // #550: whatever the shipped RINEX file holds stays in the unit until the next update; the SDK ignores the health flag,
 // so an unhealthy satellite would be used forever. Unusual data fails here: take the file of another, normal day
