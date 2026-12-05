@@ -7,7 +7,7 @@ import {storedSetting} from '../harness/storage';
 import {messages} from '../harness/readers';
 import {inhibitAllBut, liftInhibits, secondsToFix} from '../harness/gps';
 import {TimeStamp} from '@klncore/data/Time';
-import {GPS_ERA_DURATION, SearchMode} from '../../src/GpsSearch';
+import {GPS_ERA_DURATION, SearchMode} from '@klncore/gps/GpsSearch';
 
 // #62: at every power-on the start model (src/GpsSearch.ts) picks the search from the stored position, the almanac,
 // the ephemeris and the unit's own clock: hot, warm ACQ, ACQ that gives up and searches the sky, or an almanac search.

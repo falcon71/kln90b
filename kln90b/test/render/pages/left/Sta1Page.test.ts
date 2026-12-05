@@ -9,7 +9,7 @@ import {approachWorld} from '../../../harness/fixtures';
 import {savedFlightplan} from '../../../harness/storage';
 import {GpsGeometry} from '@klncore/gps/GpsSolution';
 import {NavMode} from '../../../../src/data/VolatileMemory';
-import {SearchMode} from '../../../../src/GpsSearch';
+import {SearchMode} from '@klncore/gps/GpsSearch';
 
 // The STA 1 snapshot of a unit with a fix is in GpsAcquisition.test.ts (describe 'STA 1 page with a fix'); the INIT
 // state of an almanac search is below. The decisions of #215: INIT covers the almanac and the sky searches (ORS 20 has

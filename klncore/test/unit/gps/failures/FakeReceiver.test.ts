@@ -1,8 +1,8 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {GPSSatellite, GPSSatelliteState} from '@microsoft/msfs-sdk';
-import {ChannelRow, FakeReceiver, FakeReceiverInputs} from '../../../src/failures/FakeReceiver';
-import {SpooferSite} from '@klncore/gps/failures/Transmitters';
-import {StubSkyContext, stubSkyContext, StubSkySatellite} from '@klncore/testing/gps/predictionStub';
+import {ChannelRow, FakeReceiver, FakeReceiverInputs} from '../../../../src/gps/failures/FakeReceiver';
+import {SpooferSite} from '../../../../src/gps/failures/Transmitters';
+import {StubSkyContext, stubSkyContext, StubSkySatellite} from '../../../../testing/gps/predictionStub';
 
 /**
  * #465: the fake receiver (design docs/superpowers/specs/2026-11-07-gps-jamming-spoofing-transmitters-design.md, "The fake

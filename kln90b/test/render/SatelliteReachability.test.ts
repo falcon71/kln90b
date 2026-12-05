@@ -3,7 +3,7 @@ import {EventBus, GPSSatellite, GPSSatelliteState, UserSettingManager} from '@mi
 import {KLN90BUserSettingsTypes} from '../../src/settings/KLN90BUserSettings';
 import {bootUnit, HeadlessUnit, settle, untilCalcTick} from '../harness/boot';
 import {Screen} from '../harness/render/screen';
-import {GPS, GpsListener, GpsOptions} from '../../src/Gps';
+import {GPS, GpsListener, GpsOptions} from '@klncore/gps/Gps';
 import {KLN90PlaneSettings} from '../../src/settings/KLN90BPlaneSettings';
 import {ExactMeasurement} from '@klncore/gps/GpsMeasurement';
 import {AntennaAttitudeSource, LEVEL_ANTENNA} from '@klncore/gps/AntennaAttitude';

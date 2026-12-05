@@ -8,7 +8,7 @@ import {LatLon, pointFrom} from '../../harness/flight/geo';
 import {spooferPowerDb} from '@klncore/gps/GpsTransmitter';
 import {MASK_ZENITH_RAD} from '@klncore/gps/GpsSignal';
 import {SpooferSite} from '@klncore/gps/failures/Transmitters';
-import {SearchMode} from '../../../src/GpsSearch';
+import {SearchMode} from '@klncore/gps/GpsSearch';
 import {powerForLevelDb} from '@klncore/testing/gps/transmitterGain';
 
 /**

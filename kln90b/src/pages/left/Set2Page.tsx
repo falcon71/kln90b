@@ -11,7 +11,7 @@ import {padInt} from "../../data/NumberFormat";
 import {MagvarEditor} from "../../controls/editors/MagvarEditor";
 import {OneTimeMessage} from "../../data/MessageHandler";
 
-import {GPSEvents} from "../../Gps";
+import {GPSEvents} from "@klncore/gps/Gps";
 
 
 type Set2PageTypes = {

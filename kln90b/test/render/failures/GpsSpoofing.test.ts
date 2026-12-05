@@ -9,8 +9,8 @@ import {NO_ALTIMETER, panelXml} from '../../harness/panelXml';
 import {dbToRatio, fakeSnr, jammerPowerDb, levelDb, spooferEdgeNm, spooferPowerDb} from '@klncore/gps/GpsTransmitter';
 import {MASK_ZENITH_RAD} from '@klncore/gps/GpsSignal';
 import {DEFAULT_FAKE_COUNT, SpooferSite, TransmitterSite} from '@klncore/gps/failures/Transmitters';
-import {SearchMode} from '../../../src/GpsSearch';
-import {GPSEvents, KLNGPSSatComputer} from '../../../src/Gps';
+import {SearchMode} from '@klncore/gps/GpsSearch';
+import {GPSEvents, KLNGPSSatComputer} from '@klncore/gps/Gps';
 import {levelGainDb, powerForLevelDb} from '@klncore/testing/gps/transmitterGain';
 
 /**

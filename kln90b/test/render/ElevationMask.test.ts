@@ -4,7 +4,7 @@ import {KLN90BUserSettingsTypes} from '../../src/settings/KLN90BUserSettings';
 import {bootToSelfTest, bootUnit, HeadlessUnit, settle} from '../harness/boot';
 import {Screen} from '../harness/render/screen';
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
-import {GPS, GpsListener, GpsOptions} from '../../src/Gps';
+import {GPS, GpsListener, GpsOptions} from '@klncore/gps/Gps';
 import {KLN90PlaneSettings} from '../../src/settings/KLN90BPlaneSettings';
 import {MASK_ZENITH_RAD} from '@klncore/gps/GpsSignal';
 import {predictRaim} from '@klncore/gps/GpsSolution';

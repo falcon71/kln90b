@@ -4,7 +4,7 @@ import {bootUnit, moveAircraft, settle} from '../harness/boot';
 import {messages} from '../harness/readers';
 import {inhibitAllBut, liftInhibits} from '../harness/gps';
 import {ExactMeasurement, MeasurementInputs} from '@klncore/gps/GpsMeasurement';
-import {GPS} from '../../src/Gps';
+import {GPS} from '@klncore/gps/Gps';
 import {computeGeometry, GpsGeometry, MAX_ROWS} from '@klncore/gps/GpsSolution';
 
 // #402: the unit takes its position, ground speed and track from a measurement strategy (src/GpsMeasurement.ts,

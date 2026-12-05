@@ -14,11 +14,11 @@ import {
     UnitType,
     UserSettingManager,
 } from "@microsoft/msfs-sdk";
-import {Degrees, Feet, Knots} from "@klncore/data/Units";
-import {TimeStamp} from "@klncore/data/Time";
-import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
-import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
-import {TICK_TIME_CALC} from "@klncore/TickController";
+import {Degrees, Feet, Knots} from "../data/Units";
+import {TimeStamp} from "../data/Time";
+import {CoreUserSettingsTypes} from "../settings/CoreUserSettings";
+import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "../PowerEvent";
+import {TICK_TIME_CALC} from "../TickController";
 import {
     ACQUIRED_STATES,
     CLOCK_TOLERANCE,
@@ -43,17 +43,17 @@ import {
     raimTestFails,
     raimThreshold,
     SIGMA_UERE_M,
-} from "@klncore/gps/GpsSolution";
-import {GpsMeasurement, MeasurementInputs} from "@klncore/gps/GpsMeasurement";
-import {GpsFailures, ReceiverView} from "@klncore/gps/failures/GpsFailures";
-import {ReceiverFailureSource} from "@klncore/gps/failures/ReceiverFailureSource";
-import {FailingMeasurement} from "@klncore/gps/failures/FailingMeasurement";
-import {TransmitterInputs, Transmitters} from "@klncore/gps/failures/Transmitters";
-import {dbToRatio, METERS_PER_MS, noiseRiseDb} from "@klncore/gps/GpsTransmitter";
-import {AntennaAttitude, LEVEL_ATTITUDE, MASK_ZENITH_RAD, SatelliteSignals} from "@klncore/gps/GpsSignal";
-import {AntennaAttitudeSource} from "@klncore/gps/AntennaAttitude";
+} from "./GpsSolution";
+import {GpsMeasurement, MeasurementInputs} from "./GpsMeasurement";
+import {GpsFailures, ReceiverView} from "./failures/GpsFailures";
+import {ReceiverFailureSource} from "./failures/ReceiverFailureSource";
+import {FailingMeasurement} from "./failures/FailingMeasurement";
+import {TransmitterInputs, Transmitters} from "./failures/Transmitters";
+import {dbToRatio, METERS_PER_MS, noiseRiseDb} from "./GpsTransmitter";
+import {AntennaAttitude, LEVEL_ATTITUDE, MASK_ZENITH_RAD, SatelliteSignals} from "./GpsSignal";
+import {AntennaAttitudeSource} from "./AntennaAttitude";
 import {ChannelRow, FakeReceiver, FakeReceiverInputs} from "./failures/FakeReceiver";
-import {falseReferenceOf, RangeErrors} from "@klncore/gps/failures/RangeErrors";
+import {falseReferenceOf, RangeErrors} from "./failures/RangeErrors";
 
 const SAVE_INTERVALL = 60000;
 const MIN_GROUND_SPEED_FOR_TRACK = 2; //3-35

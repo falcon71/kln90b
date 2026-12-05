@@ -6,7 +6,7 @@ import {Screen} from '../../harness/render/screen';
 import {standardRoute} from '../../harness/fixtures';
 import {savedFlightplan} from '../../harness/storage';
 import {forceNoiseRise} from '../../harness/gps';
-import {SearchMode} from '../../../src/GpsSearch';
+import {SearchMode} from '@klncore/gps/GpsSearch';
 
 /**
  * What STA 1 and the receiver show under a raised noise floor, whatever raises it (#460, #467): the start model's states

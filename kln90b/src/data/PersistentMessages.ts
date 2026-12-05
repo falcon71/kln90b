@@ -16,7 +16,7 @@ import {isBaroTransmitted, KLN90PlaneSettings} from "../settings/KLN90BPlaneSett
 import {SustainedCondition} from "./SustainedCondition";
 import {Raim, raimStatus} from "@klncore/gps/GpsSolution";
 import {halForMode} from "../services/ModeController";
-import {GPS} from "../Gps";
+import {GPS} from "@klncore/gps/Gps";
 import {FailureDetector} from "../failures/FailureDetector";
 import {FAILURE_CATALOG, FailedInputPort, FailureKey} from "../failures/FailureCatalog";
 import {DataInterface} from "../settings/KLN90BPlaneSettings";

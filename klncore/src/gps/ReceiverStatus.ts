@@ -1,8 +1,8 @@
 import {GPSSatelliteState, GPSSystemState, UnitType} from "@microsoft/msfs-sdk";
 import {GPS} from "./Gps";
 import {SearchMode} from "./GpsSearch";
-import {Raim, raimStatus} from "@klncore/gps/GpsSolution";
-import {MASK_ZENITH_RAD} from "@klncore/gps/GpsSignal";
+import {Raim, raimStatus} from "./GpsSolution";
+import {MASK_ZENITH_RAD} from "./GpsSignal";
 
 /**
  * What the receiver reports of itself and of its satellites, for the pages that show it (STA 1 and OTH 1). The decisions

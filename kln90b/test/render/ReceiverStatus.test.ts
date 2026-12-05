@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit} from '../harness/boot';
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
-import {receiverRows} from '../../src/ReceiverStatus';
+import {receiverRows} from '@klncore/gps/ReceiverStatus';
 
 /**
  * The satellite rows the receiver offers its pages (ReceiverStatus.ts), on a unit that starts warm at the boot position

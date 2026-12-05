@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {GPSSatelliteState} from '@microsoft/msfs-sdk';
-import {GPS_ERA_DURATION, GpsSearch, receiverTimeDifference, SearchMode} from '../../src/GpsSearch';
-import type {KLNGPSSatComputer} from '../../src/Gps';
+import {GPS_ERA_DURATION, GpsSearch, receiverTimeDifference, SearchMode} from '../../../src/gps/GpsSearch';
+import type {KLNGPSSatComputer} from '../../../src/gps/Gps';
 
 // #62, #63: the receiver keeps GPS time as the week modulo 1024 and the time of week, so a difference of its clocks is
 // wrapped into half an era either way. The expectations are literals, not derived from the constant under test

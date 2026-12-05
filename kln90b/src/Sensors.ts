@@ -31,7 +31,7 @@ import {
     LVAR_WPT_LIGHT,
     LVAR_XTK,
 } from "./LVars";
-import {GPS} from "./Gps";
+import {GPS} from "@klncore/gps/Gps";
 import {GpsMeasurement} from "@klncore/gps/GpsMeasurement";
 import {AntennaAttitudeSource} from "@klncore/gps/AntennaAttitude";
 import {Failures} from "./failures/Failures";

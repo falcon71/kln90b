@@ -5,7 +5,7 @@ import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {savedUserWaypoints, storedSetting} from '../../harness/storage';
 import {messages, userWaypoints} from '../../harness/readers';
 import {Screen} from '../../harness/render/screen';
-import {SearchMode} from '../../../src/GpsSearch';
+import {SearchMode} from '@klncore/gps/GpsSearch';
 
 // #471: rcvrMemory clears the receiver module's battery-backed memory at a power-on (design
 // docs/superpowers/specs/2026-11-08-receiver-hardware-errors-design.md, "rcvrMemory"): the almanac and the ephemeris

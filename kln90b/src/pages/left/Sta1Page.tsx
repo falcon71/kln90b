@@ -11,7 +11,7 @@ import {NO_CURSOR_CONTROLLER} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {padInt} from "../../data/NumberFormat";
 import {halForMode} from "../../services/ModeController";
-import {ReceiverState, receiverRows, receiverState, SatelliteRow} from "../../ReceiverStatus";
+import {ReceiverState, receiverRows, receiverState, SatelliteRow} from "@klncore/gps/ReceiverStatus";
 
 
 type Sta1PageTypes = {

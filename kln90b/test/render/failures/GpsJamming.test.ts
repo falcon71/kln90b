@@ -6,7 +6,7 @@ import {messages} from '../../harness/readers';
 import {panelXml} from '../../harness/panelXml';
 import {flyStraight, jammerAt, secondsToFix, spooferAt} from '../../harness/gps';
 import {courseDeg, distanceNm, LatLon, pointFrom} from '../../harness/flight/geo';
-import {GPS} from '../../../src/Gps';
+import {GPS} from '@klncore/gps/Gps';
 import {Raim, raimStatus} from '@klncore/gps/GpsSolution';
 import {
     ALMANAC_SEARCH_ACQUISITION,
@@ -18,7 +18,7 @@ import {
     IDLE_ACQUISITION,
     SearchMode,
     WARM_ACQUISITION_RANGE,
-} from '../../../src/GpsSearch';
+} from '@klncore/gps/GpsSearch';
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {halForMode} from '../../../src/services/ModeController';
 import {
