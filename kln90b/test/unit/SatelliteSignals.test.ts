@@ -3,7 +3,7 @@ import {GPSSatellite, GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {
     AntennaAttitude, antennaCurveSnr, antennaSinElevation, BACKLOBE_SNR, blockOffsetDb, fadeSigmaDb,
     LEVEL_ATTITUDE, MAX_SIGNAL_STEP_S, SatelliteSignals,
-} from '../../src/GpsSignal';
+} from '@klncore/gps/GpsSignal';
 import {MAX_TRIGGER_STEP_S} from '../../src/failures/ReceiverFailureSource';
 import {mulberry32} from '@klncore/testing/sim/random';
 import {countAllocations} from '@klncore/testing/gps/allocation';

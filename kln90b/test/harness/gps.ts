@@ -2,7 +2,7 @@ import {vi} from 'vitest';
 import {GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {HeadlessUnit} from './boot';
 import {LatLon, pointFrom} from './flight/geo';
-import {AntennaAttitude, SatelliteSignals} from '../../src/GpsSignal';
+import {AntennaAttitude, SatelliteSignals} from '@klncore/gps/GpsSignal';
 import {SpooferSite, TransmitterSite} from '../../src/failures/Transmitters';
 
 /**

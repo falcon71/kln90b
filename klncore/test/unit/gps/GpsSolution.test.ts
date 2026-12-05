@@ -13,8 +13,8 @@ import {
     raimTestFails,
     raimThreshold,
     solveErrors,
-} from '../../src/GpsSolution';
-import {RAIM_ENROUTE_NOT_APPROACH, stubSatellites} from '@klncore/testing/gps/predictionStub';
+} from '../../../src/gps/GpsSolution';
+import {RAIM_ENROUTE_NOT_APPROACH, stubSatellites} from '../../../testing/gps/predictionStub';
 
 // #453: the receiver solution. Every expected value below is derived by hand, never by calling the module.
 // A line of sight is [zenith, azimuth] in radians. The measurement row of a satellite is

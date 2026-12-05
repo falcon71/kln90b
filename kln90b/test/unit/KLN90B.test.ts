@@ -3,8 +3,8 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 // that would run into the test timeout under load
 import '../../src/KLN90B';
 import {SIM_PLATFORM} from '../../src/KLN90BPlatform';
-import {SimulatedMeasurement} from '../../src/GpsMeasurement';
-import {SimVarAntennaAttitude} from '../../src/AntennaAttitude';
+import {SimulatedMeasurement} from '@klncore/gps/GpsMeasurement';
+import {SimVarAntennaAttitude} from '@klncore/gps/AntennaAttitude';
 
 afterEach(() => vi.restoreAllMocks());
 

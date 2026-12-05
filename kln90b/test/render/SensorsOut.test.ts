@@ -10,7 +10,7 @@ import {NavMode} from '../../src/data/VolatileMemory';
 import {courseDeg, finalCourseDeg, pointBefore, pointFrom} from '../harness/flight/geo';
 import {blinkCycle} from '../harness/render/blink';
 import {inhibitAllBut, liftInhibits} from '../harness/gps';
-import {GpsGeometry, Raim, raimStatus} from '../../src/GpsSolution';
+import {GpsGeometry, Raim, raimStatus} from '@klncore/gps/GpsSolution';
 
 // Public contract: the LVar is documented in LVars.ts (ARINC label 261, bit 24, GPS integrity: 1 = fail, true when there is
 // no valid fix or RAIM is unavailable at the alert limit of the flight phase; #453). An unset LVar reads 0, so "written as

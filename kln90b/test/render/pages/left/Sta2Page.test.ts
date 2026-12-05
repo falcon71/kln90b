@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, settle} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
 import {inhibitAllBut} from '../../../harness/gps';
-import {GpsGeometry} from '../../../../src/GpsSolution';
+import {GpsGeometry} from '@klncore/gps/GpsSolution';
 import {formatEpe} from '../../../../src/pages/left/Sta2Page';
 
 describe('STA 2 page', () => {

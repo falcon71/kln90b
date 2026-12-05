@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {GpsPositionFilter, PROCESS_NOISE} from '../../src/GpsPositionFilter';
+import {GpsPositionFilter, PROCESS_NOISE} from '../../../src/gps/GpsPositionFilter';
 
 // #402: the Doppler-aided position filter (design 6.5, 6.7). The expectations are physical: meters of position error
 // against a truth that is moved with a flat-earth step, written out in this file and not taken from the filter.

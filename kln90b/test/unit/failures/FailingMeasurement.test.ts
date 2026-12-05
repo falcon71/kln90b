@@ -1,7 +1,7 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {FailingMeasurement} from '../../../src/failures/FailingMeasurement';
-import {GpsMeasurement, MeasurementInputs} from '../../../src/GpsMeasurement';
-import {GpsGeometry} from '../../../src/GpsSolution';
+import {GpsMeasurement, MeasurementInputs} from '@klncore/gps/GpsMeasurement';
+import {GpsGeometry} from '@klncore/gps/GpsSolution';
 import {RangeErrorView} from '../../../src/failures/RangeErrors';
 
 /**

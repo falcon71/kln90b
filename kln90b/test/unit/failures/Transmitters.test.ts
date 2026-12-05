@@ -11,13 +11,13 @@ import {
     noiseRiseDb,
     spooferEdgeNm,
     spooferPowerDb,
-} from '../../../src/GpsTransmitter';
+} from '@klncore/gps/GpsTransmitter';
 import {mulberry32} from '@klncore/testing/sim/random';
 import {abeamElevationDeg, gainAtElevationDb, levelGainDb} from '@klncore/testing/gps/transmitterGain';
 
 // The edge solves are counted (the tick cost rule of CLAUDE.md); they compute as they do unmocked
-vi.mock('../../../src/GpsTransmitter', async importOriginal => {
-    const actual = await importOriginal<typeof import('../../../src/GpsTransmitter')>();
+vi.mock('@klncore/gps/GpsTransmitter', async importOriginal => {
+    const actual = await importOriginal<typeof import('@klncore/gps/GpsTransmitter')>();
     return {...actual, jammerEdgeNm: vi.fn(actual.jammerEdgeNm), spooferEdgeNm: vi.fn(actual.spooferEdgeNm)};
 });
 

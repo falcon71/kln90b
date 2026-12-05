@@ -1,7 +1,7 @@
 import {EventBus, GPSSatellite} from '@microsoft/msfs-sdk';
 import {MAX_TRIGGER_STEP_S, ReceiverFailureChangedEvents, ReceiverFailureSource} from "./ReceiverFailureSource";
-import {MASK_ZENITH_RAD} from "../GpsSignal";
-import {GpsGeometry} from "../GpsSolution";
+import {MASK_ZENITH_RAD} from "@klncore/gps/GpsSignal";
+import {GpsGeometry} from "@klncore/gps/GpsSolution";
 import {ReceiverErrors} from "./ReceiverErrors";
 
 /** The ramp progress is saved at most this often, in seconds of progress */

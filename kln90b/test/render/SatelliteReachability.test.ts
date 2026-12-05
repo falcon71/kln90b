@@ -5,9 +5,9 @@ import {bootUnit, HeadlessUnit, settle, untilCalcTick} from '../harness/boot';
 import {Screen} from '../harness/render/screen';
 import {GPS, GpsListener, GpsOptions} from '../../src/Gps';
 import {KLN90PlaneSettings} from '../../src/settings/KLN90BPlaneSettings';
-import {ExactMeasurement} from '../../src/GpsMeasurement';
-import {AntennaAttitudeSource, LEVEL_ANTENNA} from '../../src/AntennaAttitude';
-import {AntennaAttitude, SatelliteSignals} from '../../src/GpsSignal';
+import {ExactMeasurement} from '@klncore/gps/GpsMeasurement';
+import {AntennaAttitudeSource, LEVEL_ANTENNA} from '@klncore/gps/AntennaAttitude';
+import {AntennaAttitude, SatelliteSignals} from '@klncore/gps/GpsSignal';
 import {PowerEvent} from '@klncore/PowerEvent';
 import {forceNoiseRise} from '../harness/gps';
 

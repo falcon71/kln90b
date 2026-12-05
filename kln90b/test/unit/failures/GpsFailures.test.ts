@@ -1,7 +1,7 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {EventBus, GPSSatellite, GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {ReceiverView, GpsFailures, FAULT_SWITCH_S} from '../../../src/failures/GpsFailures';
-import {GpsGeometry} from '../../../src/GpsSolution';
+import {GpsGeometry} from '@klncore/gps/GpsSolution';
 import {ReceiverFailureKey} from '../../../src/failures/ReceiverFailureSource';
 import {MemoryReceiverFailures} from '../../harness/MemoryReceiverFailures';
 

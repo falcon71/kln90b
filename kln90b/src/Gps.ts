@@ -43,15 +43,15 @@ import {
     raimTestFails,
     raimThreshold,
     SIGMA_UERE_M,
-} from "./GpsSolution";
-import {GpsMeasurement, MeasurementInputs} from "./GpsMeasurement";
+} from "@klncore/gps/GpsSolution";
+import {GpsMeasurement, MeasurementInputs} from "@klncore/gps/GpsMeasurement";
 import {GpsFailures, ReceiverView} from "./failures/GpsFailures";
 import {ReceiverFailureSource} from "./failures/ReceiverFailureSource";
 import {FailingMeasurement} from "./failures/FailingMeasurement";
 import {TransmitterInputs, Transmitters} from "./failures/Transmitters";
-import {dbToRatio, METERS_PER_MS, noiseRiseDb} from "./GpsTransmitter";
-import {AntennaAttitude, LEVEL_ATTITUDE, MASK_ZENITH_RAD, SatelliteSignals} from "./GpsSignal";
-import {AntennaAttitudeSource} from "./AntennaAttitude";
+import {dbToRatio, METERS_PER_MS, noiseRiseDb} from "@klncore/gps/GpsTransmitter";
+import {AntennaAttitude, LEVEL_ATTITUDE, MASK_ZENITH_RAD, SatelliteSignals} from "@klncore/gps/GpsSignal";
+import {AntennaAttitudeSource} from "@klncore/gps/AntennaAttitude";
 import {ChannelRow, FakeReceiver, FakeReceiverInputs} from "./failures/FakeReceiver";
 import {falseReferenceOf, RangeErrors} from "./failures/RangeErrors";
 

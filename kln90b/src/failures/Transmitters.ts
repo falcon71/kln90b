@@ -1,6 +1,6 @@
 import {EventBus, GeoPoint, UnitType} from '@microsoft/msfs-sdk';
 import {ReceiverFailureChangedEvents, ReceiverFailureKey, ReceiverFailureSource} from "./ReceiverFailureSource";
-import {AntennaAttitude, LOCK_LOSS_SNR, MAX_SIGNAL_STEP_S} from "../GpsSignal";
+import {AntennaAttitude, LOCK_LOSS_SNR, MAX_SIGNAL_STEP_S} from "@klncore/gps/GpsSignal";
 import {
     dbToRatio,
     jammerEdgeNm,
@@ -14,7 +14,7 @@ import {
     transmitterSinAntennaElevation,
     transmitterGainDb,
     transmitterSinLocalElevation,
-} from "../GpsTransmitter";
+} from "@klncore/gps/GpsTransmitter";
 
 /** The closest a transmitter is placed on the ground */
 export const GROUND_DISTANCE_MIN_NM = 2; //guess

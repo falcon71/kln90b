@@ -7,7 +7,7 @@ import {panelXml} from '../../harness/panelXml';
 import {flyStraight, jammerAt, secondsToFix, spooferAt} from '../../harness/gps';
 import {courseDeg, distanceNm, LatLon, pointFrom} from '../../harness/flight/geo';
 import {GPS} from '../../../src/Gps';
-import {Raim, raimStatus} from '../../../src/GpsSolution';
+import {Raim, raimStatus} from '@klncore/gps/GpsSolution';
 import {
     ALMANAC_SEARCH_ACQUISITION,
     ALMANAC_SEARCH_ACQUISITION_RANGE,
@@ -29,8 +29,8 @@ import {
     levelDb,
     noiseRiseDb,
     spooferPowerDb,
-} from '../../../src/GpsTransmitter';
-import {MASK_ZENITH_RAD, MAX_SIGNAL_STEP_S} from '../../../src/GpsSignal';
+} from '@klncore/gps/GpsTransmitter';
+import {MASK_ZENITH_RAD, MAX_SIGNAL_STEP_S} from '@klncore/gps/GpsSignal';
 import {TransmitterSite} from '../../../src/failures/Transmitters';
 import {NearestAirportFinder} from '../../../src/data/navdata/NearestAirportFinder';
 import {abeamElevationDeg, gainAtElevationDb, levelGainDb, powerForLevelDb} from '@klncore/testing/gps/transmitterGain';

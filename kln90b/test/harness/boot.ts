@@ -18,8 +18,8 @@ import {Screen} from './render/screen';
 import {resetSingletons} from './singletons';
 import {pointFrom} from './flight/geo';
 import {defaultNavdata} from './fixtures';
-import {SimulatedMeasurement} from '../../src/GpsMeasurement';
-import {SimVarAntennaAttitude} from '../../src/AntennaAttitude';
+import {SimulatedMeasurement} from '@klncore/gps/GpsMeasurement';
+import {SimVarAntennaAttitude} from '@klncore/gps/AntennaAttitude';
 import {EphemerisSource} from '@klncore/testing/sim/FakeXhr';
 
 /**

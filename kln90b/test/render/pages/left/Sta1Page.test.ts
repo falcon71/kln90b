@@ -7,7 +7,7 @@ import {inhibitAllBut} from '../../../harness/gps';
 import {APR_ARM_SWITCH, NO_ALTIMETER, panelXml} from '../../../harness/panelXml';
 import {approachWorld} from '../../../harness/fixtures';
 import {savedFlightplan} from '../../../harness/storage';
-import {GpsGeometry} from '../../../../src/GpsSolution';
+import {GpsGeometry} from '@klncore/gps/GpsSolution';
 import {NavMode} from '../../../../src/data/VolatileMemory';
 import {SearchMode} from '../../../../src/GpsSearch';
 

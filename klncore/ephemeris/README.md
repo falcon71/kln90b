@@ -30,5 +30,5 @@ what it finds in a banner, and `klncore/test/unit/ShippedEphemeris.test.ts` fail
 
 The behavior tests do not read this folder: they fly the frozen 2022 data in `klncore/testing/fixtures/ephemeris-2022/`, so an
 update touches none of them. Only the tests of the shipped data read it: the check above, the known-block guard
-(`kln90b/test/unit/GpsSignalBlocks.test.ts`) and a boot that must get a fix (`kln90b/test/render/ShippedEphemeris.test.ts`). Run
+(`klncore/test/unit/gps/GpsSignalBlocks.test.ts`) and a boot that must get a fix (`kln90b/test/render/ShippedEphemeris.test.ts`). Run
 `npm test` after an update.

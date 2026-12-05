@@ -7,7 +7,7 @@ import {openFlr3, rows} from '../../harness/render/flrPages';
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {GPS} from '../../../src/Gps';
 import {SearchMode} from '../../../src/GpsSearch';
-import {GpsGeometry} from '../../../src/GpsSolution';
+import {GpsGeometry} from '@klncore/gps/GpsSolution';
 import {FailureKey} from '../../../src/failures/FailureCatalog';
 import {panelXml} from '../../harness/panelXml';
 import {inhibitAllBut} from '../../harness/gps';

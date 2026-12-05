@@ -14,7 +14,7 @@ import {AltPage} from "../pages/left/AltPage";
 import {Message} from "./MessageHandler";
 import {isBaroTransmitted, KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {SustainedCondition} from "./SustainedCondition";
-import {Raim, raimStatus} from "../GpsSolution";
+import {Raim, raimStatus} from "@klncore/gps/GpsSolution";
 import {halForMode} from "../services/ModeController";
 import {GPS} from "../Gps";
 import {FailureDetector} from "../failures/FailureDetector";

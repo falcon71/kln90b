@@ -15,8 +15,8 @@ import {KLN90BPlatform} from '../../src/KLN90BPlatform';
 import {ActualFacilityClient} from '@klncore/data/navdata/KLNFacilityLoader';
 import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {ExactMeasurement, GpsMeasurement} from '../../src/GpsMeasurement';
-import {AntennaAttitudeSource, LEVEL_ANTENNA} from '../../src/AntennaAttitude';
+import {ExactMeasurement, GpsMeasurement} from '@klncore/gps/GpsMeasurement';
+import {AntennaAttitudeSource, LEVEL_ANTENNA} from '@klncore/gps/AntennaAttitude';
 import {mulberry32} from '@klncore/testing/sim/random';
 import {MAX_USER_WAYPOINTS} from '../../src/settings/KLN90BUserWaypoints';
 

@@ -1,5 +1,5 @@
-import {ALTITUDE_WEIGHT, MAX_ROWS, SolutionMatrices, solveErrors} from '../GpsSolution';
-import {METERS_PER_MS, rangeFromSinElevationM} from '../GpsTransmitter';
+import {ALTITUDE_WEIGHT, MAX_ROWS, SolutionMatrices, solveErrors} from '@klncore/gps/GpsSolution';
+import {METERS_PER_MS, rangeFromSinElevationM} from '@klncore/gps/GpsTransmitter';
 import type {SpooferSite} from './Transmitters';
 
 /**

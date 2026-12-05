@@ -32,8 +32,8 @@ import {
     LVAR_XTK,
 } from "./LVars";
 import {GPS} from "./Gps";
-import {GpsMeasurement} from "./GpsMeasurement";
-import {AntennaAttitudeSource} from "./AntennaAttitude";
+import {GpsMeasurement} from "@klncore/gps/GpsMeasurement";
+import {AntennaAttitudeSource} from "@klncore/gps/AntennaAttitude";
 import {Failures} from "./failures/Failures";
 import {Hardware} from "./Hardware";
 import {SignalOutputFilter} from "./services/SignalOutputFilter";

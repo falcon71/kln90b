@@ -6,10 +6,10 @@ import {Screen} from '../harness/render/screen';
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
 import {GPS, GpsListener, GpsOptions} from '../../src/Gps';
 import {KLN90PlaneSettings} from '../../src/settings/KLN90BPlaneSettings';
-import {MASK_ZENITH_RAD} from '../../src/GpsSignal';
-import {predictRaim} from '../../src/GpsSolution';
-import {ExactMeasurement} from '../../src/GpsMeasurement';
-import {LEVEL_ANTENNA} from '../../src/AntennaAttitude';
+import {MASK_ZENITH_RAD} from '@klncore/gps/GpsSignal';
+import {predictRaim} from '@klncore/gps/GpsSolution';
+import {ExactMeasurement} from '@klncore/gps/GpsMeasurement';
+import {LEVEL_ANTENNA} from '@klncore/gps/AntennaAttitude';
 
 /**
  * #477, 5-30: the receiver's 5° elevation mask acts on the SDK's line of sight (Gps.ts wrapElevationMask). The SDK alone

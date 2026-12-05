@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {ALTITUDE_WEIGHT, computeGeometry, createSolutionMatrices, raimTestFails, SolutionMatrices} from '../../../src/GpsSolution';
+import {ALTITUDE_WEIGHT, computeGeometry, createSolutionMatrices, raimTestFails, SolutionMatrices} from '@klncore/gps/GpsSolution';
 import {falseReferenceOf, RangeErrorRows, RangeErrors} from '../../../src/failures/RangeErrors';
 import {SpooferSite} from '../../../src/failures/Transmitters';
 

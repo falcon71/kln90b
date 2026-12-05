@@ -1,10 +1,10 @@
 import {beforeEach, describe, expect, it, onTestFinished, vi} from 'vitest';
-import {GpsMeasurement, ExactMeasurement, MeasurementInputs, SimulatedMeasurement} from '../../src/GpsMeasurement';
-import {GpsErrorModel, SIGMA_SLOW_M, TAU_SLOW_S} from '../../src/GpsErrorModel';
-import {GpsPositionFilter} from '../../src/GpsPositionFilter';
-import {ALTITUDE_WEIGHT, computeGeometry, MAX_ROWS} from '../../src/GpsSolution';
-import {simEnv} from '../harness/sim/install';
-import {mulberry32} from '@klncore/testing/sim/random';
+import {GpsMeasurement, ExactMeasurement, MeasurementInputs, SimulatedMeasurement} from '../../../src/gps/GpsMeasurement';
+import {GpsErrorModel, SIGMA_SLOW_M, TAU_SLOW_S} from '../../../src/gps/GpsErrorModel';
+import {GpsPositionFilter} from '../../../src/gps/GpsPositionFilter';
+import {ALTITUDE_WEIGHT, computeGeometry, MAX_ROWS} from '../../../src/gps/GpsSolution';
+import {coreSimEnv} from '../../../testing/sim/install';
+import {mulberry32} from '../../../testing/sim/random';
 
 // #402: the measurement strategies. The satellite geometry is synthetic: a line of sight is [zenith, azimuth] in
 // degrees, and computeGeometry gives the coefficients of the error mapping. Expected values are derived by hand.
@@ -45,8 +45,8 @@ function metersBetween(lat1: number, lon1: number, lat2: number, lon2: number): 
 const metersToLat = (m: number): number => m / EARTH_RADIUS_M / DEG;
 
 function setVelocity(northMps: number, eastMps: number): void {
-    simEnv().sim.set('VELOCITY WORLD Z', 'meters per second', northMps);
-    simEnv().sim.set('VELOCITY WORLD X', 'meters per second', eastMps);
+    coreSimEnv().sim.set('VELOCITY WORLD Z', 'meters per second', northMps);
+    coreSimEnv().sim.set('VELOCITY WORLD X', 'meters per second', eastMps);
 }
 
 /** Counts the SimVar reads per name while the callback runs. The FakeSim answers; the spy only counts. */
@@ -63,9 +63,9 @@ function countReads(body: () => void): Map<string, number> {
 }
 
 beforeEach(() => {
-    simEnv().sim.reset();
+    coreSimEnv().sim.reset();
     setVelocity(0, 0);
-    simEnv().sim.set('PLANE ALTITUDE', 'feet', 3000);
+    coreSimEnv().sim.set('PLANE ALTITUDE', 'feet', 3000);
 });
 
 describe('ExactMeasurement', () => {
@@ -73,7 +73,7 @@ describe('ExactMeasurement', () => {
 
     // 3-34: the track is the bearing of the move. The expected bearing is the flat one, for a move of 100 m
     it('returns the truth and the bearing of the move', () => {
-        simEnv().sim.set('GROUND VELOCITY', 'knots', 120);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 120);
         const exact = new ExactMeasurement();
 
         exact.update(0, 50, 8, inputs);
@@ -95,9 +95,9 @@ describe('ExactMeasurement', () => {
 
     it('reads the ground speed of the sim at every update', () => {
         const exact = new ExactMeasurement();
-        simEnv().sim.set('GROUND VELOCITY', 'knots', 90);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 90);
         exact.update(0, 50, 8, inputs);
-        simEnv().sim.set('GROUND VELOCITY', 'knots', 95);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 95);
         exact.update(1, 50, 8, inputs);
 
         expect(exact.groundspeedKt).toBe(95);
@@ -198,7 +198,7 @@ describe('SimulatedMeasurement measurement', () => {
     it('hands the satellites, the coefficients and the altitude error to the error model', () => {
         const model = new GpsErrorModel(CONSTANT);
         const update = vi.spyOn(model, 'update');
-        simEnv().sim.set('PLANE ALTITUDE', 'feet', 3000);
+        coreSimEnv().sim.set('PLANE ALTITUDE', 'feet', 3000);
         const aided = makeInputs(THREE_SATELLITES, true, 3100);
         const sim = new SimulatedMeasurement(CONSTANT, model);
 
@@ -759,11 +759,11 @@ describe('SimulatedMeasurement bad input', () => {
         ['latitude', i => [1, NaN, 8, i]],
         ['longitude', i => [1, 50, NaN, i]],
         ['north velocity', i => {
-            simEnv().sim.set('VELOCITY WORLD Z', 'meters per second', NaN);
+            coreSimEnv().sim.set('VELOCITY WORLD Z', 'meters per second', NaN);
             return [1, 50, 8, i];
         }],
         ['east velocity', i => {
-            simEnv().sim.set('VELOCITY WORLD X', 'meters per second', NaN);
+            coreSimEnv().sim.set('VELOCITY WORLD X', 'meters per second', NaN);
             return [1, 50, 8, i];
         }],
         ['coefficients', i => {
@@ -817,7 +817,7 @@ describe('SimulatedMeasurement bad input', () => {
         expect(sim.groundspeedKt).toBeGreaterThan(40); //Precondition: outputs that are not the truth at rest
 
         sim.restart();
-        simEnv().sim.set('VELOCITY WORLD Z', 'meters per second', NaN);
+        coreSimEnv().sim.set('VELOCITY WORLD Z', 'meters per second', NaN);
         sim.update(2, 50.0002, 8.0006, base);
 
         expect([sim.lat, sim.lon, sim.groundspeedKt, sim.trackTrue]).toEqual([50.0002, 8.0006, 0, null]);
@@ -869,10 +869,10 @@ describe('SimulatedMeasurement altitude', () => {
 
     it('the true altitude is the one of the sim', () => {
         const inputs = makeInputs(THREE_SATELLITES, true, 4000);
-        simEnv().sim.set('PLANE ALTITUDE', 'feet', 3000);
+        coreSimEnv().sim.set('PLANE ALTITUDE', 'feet', 3000);
         const low = new SimulatedMeasurement(mulberry32(11));
         low.update(0, 50, 8, inputs);
-        simEnv().sim.set('PLANE ALTITUDE', 'feet', 4000);
+        coreSimEnv().sim.set('PLANE ALTITUDE', 'feet', 4000);
         const same = new SimulatedMeasurement(mulberry32(11));
         same.update(0, 50, 8, inputs);
 
@@ -883,7 +883,7 @@ describe('SimulatedMeasurement altitude', () => {
     it('without an altitude input the true altitude of the sim does not matter', () => {
         const inputs = makeInputs(FIVE_SATELLITES, false, null);
         const run = (altitudeFt: number): GpsMeasurement => {
-            simEnv().sim.set('PLANE ALTITUDE', 'feet', altitudeFt);
+            coreSimEnv().sim.set('PLANE ALTITUDE', 'feet', altitudeFt);
             const sim = new SimulatedMeasurement(mulberry32(11));
             sim.update(0, 50, 8, inputs);
             return sim;

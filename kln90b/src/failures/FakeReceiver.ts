@@ -1,5 +1,5 @@
 import {GeoPoint, GPSPredictionContext, GPSSatellite, GPSSatelliteState, UnitType} from '@microsoft/msfs-sdk';
-import {ACQUIRE_SNR, jitterSigmaDb, LOCK_LOSS_SNR, MASK_ZENITH_RAD} from '../GpsSignal';
+import {ACQUIRE_SNR, jitterSigmaDb, LOCK_LOSS_SNR, MASK_ZENITH_RAD} from '@klncore/gps/GpsSignal';
 import {
     ALMANAC_SEARCH_ACQUISITION,
     ALMANAC_SEARCH_ACQUISITION_RANGE,
@@ -10,7 +10,7 @@ import {
     IDLE_ACQUISITION,
     WARM_ACQUISITION_RANGE,
 } from '../GpsSearch';
-import {fakeSnr} from '../GpsTransmitter';
+import {fakeSnr} from '@klncore/gps/GpsTransmitter';
 import type {SpooferSite} from './Transmitters';
 
 /** The time to collect a satellite's ephemeris after its acquisition, one data frame: the SDK's ephemerisDownloadTime in Gps.ts */
