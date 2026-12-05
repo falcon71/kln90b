@@ -329,8 +329,9 @@ and [docs/architecture.md](architecture.md) describes what was built. Against th
 - The ride-through of a short power loss during the start-up has no test: the KLN 89 has no input for the aircraft's
   power before session 9 ("Left for later").
 - The fuel computer stayed in the KLN 90B: the Fuel on Board page and the fuel and air data keys are session 16's.
-- The `Acknowledge?` prompt keeps the trainer's cells 6 to 17 on the VFR and Data Base pages; a real unit's video
-  seems to set it one cell further right, which waits for the maintainer ("Left for later").
+- The `Acknowledge?` prompt has the trainer's cells 6 to 17 on the VFR and Data Base pages. Two frame readings of the
+  Self Test video put it in cells 7 to 18 on a real KLN 89; the maintainer decided on 2026-12-05 to keep the
+  trainer's, which was read dot by dot where the frames are 480p.
 
 **Goal:** the unit starts as the real one does and arrives at its first normal page.
 
@@ -867,10 +868,6 @@ sim is paused.
 **No session: the maintainer's look.** Pressure altitude 0 at the default barometer setting of 29.92 inHg shows -1 ft
 on the Self Test page, because the core's conversion uses the exact standard pressure 29.92126. That is the KLN 90B's
 code and the same there: the maintainer decides whether that is an issue of the KLN 90B.
-
-**No session: the maintainer's decision on `Acknowledge?`.** Two independent frame readings of the Self Test video put
-the prompt in cells 7 to 18 on a real KLN 89; the trainer has it in cells 6 to 17, and the code has the trainer's
-(`VfrPage.tsx`, `DataBasePage.tsx`). The project ranks a real unit over the trainer, but the frames are 480p.
 
 ### Known bugs of the KLN 89
 

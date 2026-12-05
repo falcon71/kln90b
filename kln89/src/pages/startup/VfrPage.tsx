@@ -22,7 +22,7 @@ import {DataBasePage} from "./DataBasePage";
  * Row 0 is blank, the three lines stand on rows 1 to 3 as on the Data Base page. The first cell of row 1 is measured
  * against the first cell of row 2, which starts with the same letters: two cells in, give or take a third of a cell. The
  * prompt is placed as on the Data Base page (the trainer), although the video's unit seems to set it one cell further
- * right on both pages. That a KLN 89B configured for VFR shows the page of the KLN 89 is an assumption (spec, section
+ * right on both pages: the maintainer decided on 2026-12-05 to keep the trainer's cells. That a KLN 89B configured for VFR shows the page of the KLN 89 is an assumption (spec, section
  * 12).
  *
  * The cursor is on the prompt when the page appears. CRSR does nothing, as on the Data Base page: an assumption for this
