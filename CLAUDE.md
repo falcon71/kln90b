@@ -65,7 +65,11 @@ npm test -w klncore         # one project (klncore | kln90b | kln89); the same w
   file that was removed from a project stays there, and in the layout, until the folder is deleted.
 - There is no linter. The type check, the tests and the build are separate checks; the GitHub Actions workflow
   `.github/workflows/ci.yml` runs all three for all projects on every push and pull request.
-- `target: es2017` is chosen for Coherent GT; don't rely on newer runtime features.
+- `target: es2017` is chosen for Coherent GT; don't rely on newer runtime features. Coherent GT has no built-in newer
+  than ES2017 (`flatMap`, `trimEnd`, `Object.fromEntries`, `Promise.prototype.finally`; read in the sim, #560), and
+  Node has them all, so no test sees such a call. The type check does: each project's `typecheck` also compiles
+  `tsconfig.src.json`, the shipped sources alone against the es2017 lib and without the Node types, which would
+  declare the newer methods for every file. It cannot see a DOM API that Coherent GT lacks.
 
 ## What belongs in which project
 

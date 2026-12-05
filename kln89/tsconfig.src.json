@@ -1,0 +1,17 @@
+{
+  /* The type check of the sources that ship, against the built-ins Coherent GT has. The project's main tsconfig
+     also holds tests and tools, whose Node types reference newer libs and so declare ES2019+ methods (flatMap,
+     trimEnd) for every file. Here only src is in the program, with the es2017 lib and no type packages, so a call
+     to a built-in the sim lacks is a compile error (#560). */
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2017", "dom"],
+    "types": []
+  },
+  "include": [
+    "src/**/*",
+    "../node_modules/@microsoft/msfs-types/js/**/*.d.ts",
+    "../node_modules/@microsoft/msfs-types/pages/**/*.d.ts",
+    "../node_modules/@microsoft/msfs-types/coherent/**/*.d.ts"
+  ]
+}
