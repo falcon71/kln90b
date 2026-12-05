@@ -8,6 +8,7 @@ import {Flightplanloader} from '../../../src/services/Flightplanloader';
 import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
 import {vor} from '../../harness/navdata/builders';
 import {identsOf} from '../../harness/readers';
+import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 
 // Appendix B (B-4: WAYPOINT ______ DELETED; B-3: OTHER WAYPOINTS DELETED when that message would be effective for more
 // than ten waypoints). The flight plans of the unit are cut at 30 legs (4-1), and the legs that no longer exist in
@@ -15,7 +16,7 @@ import {identsOf} from '../../harness/readers';
 // limit (addDeletedMessages, #195); the V2 loader is the one the unit uses to restore (UserFlightplanLoaderV2.test.ts
 // covers its format).
 const bus = new EventBus();
-const repo = KLNFacilityRepository.getRepository(bus);
+const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
 const KNOWN = Array.from({length: 40}, (_, i) => vor(`K${String(i).padStart(2, '0')}`, 47 + i / 100, 8, {region: 'K1'}));
 const client = new KLNFacilityLoader(new MemoryFacilityClient(KNOWN) as unknown as ActualFacilityClient, repo);
 

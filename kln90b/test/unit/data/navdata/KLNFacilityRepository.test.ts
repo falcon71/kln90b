@@ -5,6 +5,7 @@ import {
 } from '../../../../src/data/navdata/KLNFacilityRepository';
 import {vor} from '../../../harness/navdata/builders';
 import {clearStatic} from '../../../harness/singletons';
+import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 
 /** A supplemental waypoint in the user region XX, or in the temporary region XY (REF, CTR and lat/lon imports) */
 const sup = (ident: string, lat: number, lon: number, region: 'XX' | 'XY' = 'XX'): UserFacility => ({
@@ -20,7 +21,7 @@ let syncs: FacilityRepositorySyncData[];
 beforeEach(() => {
     clearStatic(KLNFacilityRepository, 'INSTANCE', false);
     bus = new EventBus();
-    repo = KLNFacilityRepository.getRepository(bus);
+    repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
     syncs = [];
     bus.getSubscriber<any>().on(KLNFacilityRepository.SYNC_TOPIC).handle((d: FacilityRepositorySyncData) => syncs.push(d));
 });
@@ -32,6 +33,20 @@ function supsNear(lat: number, lon: number): string[] {
 }
 
 describe('KLNFacilityRepository capacity', () => {
+    // The limit is the unit's: the first call of getRepository sets it, and a second call must not silently change it
+    it('takes the limit of the first call and refuses another limit on a later call', () => {
+        clearStatic(KLNFacilityRepository, 'INSTANCE', false);
+        const small = KLNFacilityRepository.getRepository(new EventBus(), 3);
+        for (let i = 0; i < 3; i++) {
+            small.add(sup(`W${i}`, 47, 8));
+        }
+
+        expect(() => small.add(sup('W3', 47, 8))).toThrow('Repository is full');
+        expect(KLNFacilityRepository.getRepository(new EventBus(), 3)).toBe(small);
+        expect(() => KLNFacilityRepository.getRepository(new EventBus(), 4))
+            .toThrow('KLNFacilityRepository exists with the limit 3, not 4');
+    });
+
     // 2-2, 2-8, 5-16: up to 250 user-defined waypoints. C-2: USR DB FULL when 250 exist. The pages turn the error into
     // the status line message (Apt1Page, SupPage and others catch it).
     it('holds 250 user waypoints and refuses the 251st (2-8, C-2)', () => {

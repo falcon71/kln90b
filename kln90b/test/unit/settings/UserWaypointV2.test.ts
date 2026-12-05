@@ -8,11 +8,12 @@ import {UserWaypointPersistor} from '../../../src/settings/UserWaypointPersistor
 import {UserWaypointLoaderV2} from '../../../src/settings/UserWaypointLoaderV2';
 import {airport} from '../../harness/navdata/builders';
 import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
+import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 
 const bus = new EventBus();
 const userSettings = new KLN90BUserSettings(bus);
 userSettings.getSetting('userDataFormat').set(2);
-const repo = KLNFacilityRepository.getRepository(bus);
+const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
 // Persists every repository change into the wpt0..wpt249 settings, as in the instrument
 const persistor = new UserWaypointPersistor(bus, repo, userSettings);
 const wptSettings = KLN90BUserWaypointsSettings.getManager(bus);

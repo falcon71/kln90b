@@ -8,6 +8,7 @@ import {KLN90BUserSettings, SURFACE_HRD, SURFACE_HRD_SFT} from '../../../../src/
 import {MemoryFacilityClient} from '../../../harness/navdata/MemoryFacilityClient';
 import {airport} from '../../../harness/navdata/builders';
 import {clearStatic} from '../../../harness/singletons';
+import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 
 beforeEach(() => clearStatic(KLNFacilityRepository, 'INSTANCE', false));
 
@@ -19,7 +20,7 @@ async function nearestAirports(facilities: ReturnType<typeof airport>[], surface
     const sensors = {in: {gps: {coords: new GeoPoint(47.0, 8.0)}}} as unknown as Sensors;
     const settings = {nearestAptSurface: surface, nearestAptMinRunwayLength: minLengthFt} as Record<string, unknown>;
     const userSettings = {getSetting: (name: string) => ({get: () => settings[name]})} as unknown as KLN90BUserSettings;
-    const list = new AirportNearestList(new KLNFacilityLoader(new MemoryFacilityClient(facilities) as unknown as ActualFacilityClient, KLNFacilityRepository.getRepository(new EventBus())), sensors, FacilitySearchType.Airport, FacilityType.Airport, userSettings);
+    const list = new AirportNearestList(new KLNFacilityLoader(new MemoryFacilityClient(facilities) as unknown as ActualFacilityClient, KLNFacilityRepository.getRepository(new EventBus(), MAX_USER_WAYPOINTS)), sensors, FacilitySearchType.Airport, FacilityType.Airport, userSettings);
     await list.init();
     for (let i = 0; i < 10; i++) await list.tick();
     return list.getNearestList().map(w => w.facility.icaoStruct.ident);

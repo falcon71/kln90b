@@ -9,12 +9,13 @@ import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
 import {airport, intersection, ndb, vor} from '../../harness/navdata/builders';
 import {identsOf} from '../../harness/readers';
 import {Flightplan} from '../../../src/data/flightplan/Flightplan';
+import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 
 // Contract source: CLAUDE.md "Public contract with aircraft" (persisted user data: the V2 flight-plan strings) and
 // docs/architecture.md Core 7: `fpl{i}` stores FPL i for 0 to 25, including FPL 0, as concatenated 19 character ICAOs
 // (type, region (2), airport (8), ident (8)).
 const bus = new EventBus();
-const repo = KLNFacilityRepository.getRepository(bus);
+const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
 const settings = KLN90BUserFlightplansSettings.getManager(bus);
 const loader = new KLNFacilityLoader(
     new MemoryFacilityClient([

@@ -6,6 +6,7 @@ import {angleDiff} from '../../harness/flight/geo';
 import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
 import {KLNFacilityLoader, ActualFacilityClient} from '../../../src/data/navdata/KLNFacilityLoader';
 import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
+import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 
 const abc = vor('ABC', 47.5, 8.9);
 const abd = vor('ABD', 48.5, 8.9);
@@ -94,7 +95,7 @@ describe('MemoryFacilityClient', () => {
     });
 
     it('serves KLNFacilityLoader', async () => {
-        const loader = new KLNFacilityLoader(client as unknown as ActualFacilityClient, KLNFacilityRepository.getRepository(new EventBus()));
+        const loader = new KLNFacilityLoader(client as unknown as ActualFacilityClient, KLNFacilityRepository.getRepository(new EventBus(), MAX_USER_WAYPOINTS));
         await expect(loader.getFacility(FacilityType.VOR, abc.icaoStruct)).resolves.toBe(abc);
         const session = await loader.startNearestSearchSessionWithIcaoStructs(FacilitySearchType.Vor);
         const result = await session.searchNearest(47.3, 8.9, nm(20), 10);

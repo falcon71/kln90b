@@ -7,6 +7,7 @@ import {clearStatic} from '../../harness/singletons';
 import {ActualFacilityClient, KLNFacilityLoader} from '../../../src/data/navdata/KLNFacilityLoader';
 import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
 import {NearestAirportFinder} from '../../../src/data/navdata/NearestAirportFinder';
+import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 
 /**
  * #465: the airport a spoofer's false position snaps to, the spec docs/superpowers/specs/2026-11-07-gps-jamming-spoofing-transmitters-design.md,
@@ -21,7 +22,7 @@ beforeEach(() => clearStatic(KLNFacilityRepository, 'INSTANCE', false));
 afterEach(() => vi.restoreAllMocks());
 
 function finderOver(database: Facility[], user: Facility[] = []): NearestAirportFinder {
-    const repo = KLNFacilityRepository.getRepository(new EventBus());
+    const repo = KLNFacilityRepository.getRepository(new EventBus(), MAX_USER_WAYPOINTS);
     user.forEach(f => repo.add(f));
     return new NearestAirportFinder(new KLNFacilityLoader(new MemoryFacilityClient(database) as unknown as ActualFacilityClient, repo));
 }

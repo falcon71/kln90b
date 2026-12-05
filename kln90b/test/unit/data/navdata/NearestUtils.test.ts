@@ -6,6 +6,7 @@ import {NearestUtils} from '../../../../src/data/navdata/NearestUtils';
 import {MemoryFacilityClient} from '../../../harness/navdata/MemoryFacilityClient';
 import {vor} from '../../../harness/navdata/builders';
 import {clearStatic} from '../../../harness/singletons';
+import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 
 beforeEach(() => clearStatic(KLNFacilityRepository, 'INSTANCE', false));
 
@@ -20,7 +21,7 @@ async function flush(): Promise<void> {
 // of the two, not the one the session reported last (code contract, characterization, #204)
 describe('NearestUtils.getNearestLowHighVor, the nearer of a database and a repository VOR (characterization, #204)', () => {
     async function setup(dbvLat: number) {
-        const repo = KLNFacilityRepository.getRepository(new EventBus());
+        const repo = KLNFacilityRepository.getRepository(new EventBus(), MAX_USER_WAYPOINTS);
         const loader = new KLNFacilityLoader(new MemoryFacilityClient([vor('DBV', dbvLat, 8.0)]) as unknown as ActualFacilityClient, repo);
         const utils = new NearestUtils(loader);
         await utils.init();
@@ -56,7 +57,7 @@ describe('NearestUtils.getNearestVor with concurrent calls (characterization, #2
     const qqv = () => vor('QQV', 47.1, 8.0, {region: 'XX', vorClass: VorClass.Unknown, type: VorType.Unknown});
 
     async function setup() {
-        const repo = KLNFacilityRepository.getRepository(new EventBus());
+        const repo = KLNFacilityRepository.getRepository(new EventBus(), MAX_USER_WAYPOINTS);
         const loader = new KLNFacilityLoader(new MemoryFacilityClient([vor('DBV', 57.0, 8.0)]) as unknown as ActualFacilityClient, repo);
 
         // The load of QQV is read at once, but its answer waits for the gate: the sim database answers when it likes

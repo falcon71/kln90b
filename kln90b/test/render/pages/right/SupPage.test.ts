@@ -12,6 +12,7 @@ import {savedFlightplan, savedUserWaypoints} from '../../../harness/storage';
 import {activeIdent} from '../../../harness/readers';
 import {muteConsoleError} from '../../../harness/console';
 import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 
 // Invented facilities on the meridian 10.5 E (longitudes of 10 degrees or more keep the coordinate rows clear of #230).
 // ABC is the only VOR near the user waypoints, 0.2 degrees (12.0 NM) south of USUP and 0.3 degrees (18.0 NM) south of
@@ -85,7 +86,7 @@ async function qqWithApprovedRefAbc(o: { magvar?: number, vorVariation?: number,
 }
 
 const userWaypoint = (unit: HeadlessUnit, ident: string) =>
-    KLNFacilityRepository.getRepository(unit.props.bus).get(ICAO.value('U', 'XX', '', ident));
+    KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).get(ICAO.value('U', 'XX', '', ident));
 
 // The DIS row (row 3) is left out: the DIS format has its own tests (#282).
 // With no magnetic variation the RAD row shows the same value either way (#280).
@@ -604,7 +605,7 @@ describe('SUP page', () => {
             kind: 'sup' as const, ident: `S${String(i).padStart(3, '0')}`, lat: 40 + i * 0.01, lon: 20,
         })));
         const unit = await bootUnit({facilities: [abc()], position: POSITION, storage: full});
-        expect(KLNFacilityRepository.getRepository(unit.props.bus).size()).toBe(250); // precondition
+        expect(KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).size()).toBe(250); // precondition
         await unit.panel.selectPage('R', 'SUP  ');
         await unit.panel.cursor('R');
         await unit.panel.enterIdent('R', 'QQ');
@@ -623,7 +624,7 @@ describe('SUP page', () => {
         const unit = await createQqWithFullDatabase();
 
         expect(Screen.read().status().mode).toBe('USR DB FULL');
-        expect(KLNFacilityRepository.getRepository(unit.props.bus).size()).toBe(250);
+        expect(KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).size()).toBe(250);
         expect(userWaypoint(unit, 'QQ')).toBeUndefined();
     });
 
@@ -651,7 +652,7 @@ describe('SUP page', () => {
         await unit.panel.ent();
 
         expect(Screen.read().status().mode).toBe('USR DB FULL');
-        expect(KLNFacilityRepository.getRepository(unit.props.bus).size()).toBe(250);
+        expect(KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).size()).toBe(250);
         expect(userWaypoint(unit, 'QQ')).toBeUndefined();
         expect(unit.props.memory.supPage.facility).toBeNull();
     });
@@ -906,7 +907,7 @@ describe('SUP page, the reference after a change of the position (#490)', () => 
             reference1Radial: 180,
             reference1Distance: 18,
         };
-        KLNFacilityRepository.getRepository(unit.props.bus).add(usup);
+        KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS).add(usup);
 
         await unit.panel.selectPage('R', 'SUP  ');
         await unit.panel.cursor('R');

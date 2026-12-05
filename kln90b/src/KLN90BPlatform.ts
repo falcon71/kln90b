@@ -3,6 +3,7 @@ import {KLNFacilityRepository} from "./data/navdata/KLNFacilityRepository";
 import {ActualFacilityClient} from "./data/navdata/KLNFacilityLoader";
 import {GpsMeasurement, SimulatedMeasurement} from "./GpsMeasurement";
 import {AntennaAttitudeSource, SimVarAntennaAttitude} from "./AntennaAttitude";
+import {MAX_USER_WAYPOINTS} from "./settings/KLN90BUserWaypoints";
 
 /**
  * What KLN90BCore needs from its environment that is not reached through the sim's global APIs (SimVar, Coherent,
@@ -44,7 +45,7 @@ export interface KLN90BPlatform {
 
 export const SIM_PLATFORM: KLN90BPlatform = {
     createFacilityClient: (bus: EventBus) => new FacilityLoader(FacilityRepository.getRepository(bus)),
-    getFacilityRepository: (bus: EventBus) => KLNFacilityRepository.getRepository(bus),
+    getFacilityRepository: (bus: EventBus) => KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS),
     getRouteManager: () => FlightPlanRouteManager.getManager(),
     createGpsMeasurement: () => new SimulatedMeasurement(),
     createAntennaAttitude: () => new SimVarAntennaAttitude(),

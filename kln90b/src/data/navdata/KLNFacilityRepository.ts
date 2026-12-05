@@ -11,7 +11,6 @@ import {
     IcaoValue,
 } from "@microsoft/msfs-sdk";
 import {isUserWaypoint} from "./IcaoBuilder";
-import {MAX_USER_WAYPOINTS} from "../../settings/KLN90BUserWaypoints";
 
 /** Facility types for which {@link KLNFacilityRepository} supports spatial searches. */
 export declare type KLNRepoSearchableFacilityTypes =
@@ -138,8 +137,9 @@ export class KLNFacilityRepository {
     /**
      * Constructor.
      * @param bus The event bus.
+     * @param maxUserWaypoints The most waypoints this repository stores.
      */
-    private constructor(private readonly bus: EventBus) {
+    private constructor(private readonly bus: EventBus, private readonly maxUserWaypoints: number) {
         bus.getSubscriber<any>().on(KLNFacilityRepository.SYNC_TOPIC).handle(this.onSyncEvent.bind(this));
 
         // Request a dump from any existing instances on other instruments to initialize the repository.
@@ -175,12 +175,20 @@ export class KLNFacilityRepository {
     }
 
     /**
-     * Gets an instance of FacilityRepository.
+     * Gets the instance of the repository, which the first call creates. The first caller's limit holds: a later call
+     * passes the same limit, and one with another limit throws, because the instance exists with the first one and
+     * ignoring the difference would hide a unit that disagrees with itself.
      * @param bus The event bus.
-     * @returns an instance of FacilityRepository.
+     * @param maxUserWaypoints The most waypoints the repository stores; the unit's limit of its user waypoint database.
+     * @returns the instance of the repository.
+     * @throws Error if the instance exists with another limit.
      */
-    public static getRepository(bus: EventBus): KLNFacilityRepository {
-        return KLNFacilityRepository.INSTANCE ??= new KLNFacilityRepository(bus);
+    public static getRepository(bus: EventBus, maxUserWaypoints: number): KLNFacilityRepository {
+        const instance = KLNFacilityRepository.INSTANCE ??= new KLNFacilityRepository(bus, maxUserWaypoints);
+        if (instance.maxUserWaypoints !== maxUserWaypoints) {
+            throw new Error(`KLNFacilityRepository exists with the limit ${instance.maxUserWaypoints}, not ${maxUserWaypoints}`);
+        }
+        return instance;
     }
 
     /**
@@ -341,7 +349,7 @@ export class KLNFacilityRepository {
 
         // 2-8, C-2 (USR DB FULL): the limit counts waypoints. One of the same name replaces the stored one and adds none,
         // so only a new name is refused in a full database (#512)
-        if (existing === undefined && this.size() >= MAX_USER_WAYPOINTS) {
+        if (existing === undefined && this.size() >= this.maxUserWaypoints) {
             throw new Error("Repository is full");
         }
 

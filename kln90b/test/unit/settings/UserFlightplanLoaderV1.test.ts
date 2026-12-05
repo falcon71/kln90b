@@ -10,6 +10,7 @@ import {MessageHandler} from '../../../src/data/MessageHandler';
 import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
 import {airport, intersection, ndb, vor} from '../../harness/navdata/builders';
 import {identsOf} from '../../harness/readers';
+import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 
 // The version 1 file stored FPL 1 to 25 in fpl0 to fpl24 as 12 character ICAOs (type, region(2), airport(4), ident
 // padded to 5) and did not store FPL 0. Version 2 stores FPL n in fpln as 19 character ICAOs.
@@ -17,7 +18,7 @@ const V1_FPL1 = 'A      KAAA VK1    ABC  ';
 
 // The settings manager and the repository are singletons that every test of the file shares
 const bus = new EventBus();
-const repo = KLNFacilityRepository.getRepository(bus);
+const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
 const settings = KLN90BUserFlightplansSettings.getManager(bus);
 const loader = new KLNFacilityLoader(
     new MemoryFacilityClient([

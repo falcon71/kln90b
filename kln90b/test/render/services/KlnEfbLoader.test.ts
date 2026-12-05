@@ -17,6 +17,7 @@ import {MessagePage} from '../../../src/controls/MessagePage';
 import {approach, Leg, sid, star, withProcedures} from '../../harness/navdata/procedures';
 import {pointBefore, pointFrom} from '../../harness/flight/geo';
 import {KLNLegType} from '../../../src/data/flightplan/Flightplan';
+import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 
 const kaaa = airport('KAAA', 47.0, 8.0);
 const kbbb = airport('KBBB', 47.4, 8.0);
@@ -55,7 +56,7 @@ describe('EFB route import of lat/lon legs (34a9cb0, #15)', () => {
     // waypoints of the route are in the facility repository, where the waypoint lookup finds them.
     it('registers both temporary waypoints in the facility repository, in region XY (#15)', async () => {
         const unit = await bootWithTwoLatLonLegs();
-        const repository = KLNFacilityRepository.getRepository(unit.props.bus);
+        const repository = KLNFacilityRepository.getRepository(unit.props.bus, MAX_USER_WAYPOINTS);
 
         const entries = userWaypoints(unit, FacilityType.USR).map(fac => [fac.icaoStruct.ident, fac.icaoStruct.region, fac.lat, fac.lon]);
 

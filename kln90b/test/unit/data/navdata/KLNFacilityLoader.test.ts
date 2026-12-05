@@ -9,12 +9,13 @@ import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRep
 import {MemoryFacilityClient} from '../../../harness/navdata/MemoryFacilityClient';
 import {airport, intersection, ndb, vor} from '../../../harness/navdata/builders';
 import {clearStatic} from '../../../harness/singletons';
+import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 
 beforeEach(() => clearStatic(KLNFacilityRepository, 'INSTANCE', false));
 
 /** A fresh repository on its own bus, and a loader over it and the given database facilities */
 function setup(database: Facility[], user: Facility[] = []): { repo: KLNFacilityRepository, loader: KLNFacilityLoader } {
-    const repo = KLNFacilityRepository.getRepository(new EventBus());
+    const repo = KLNFacilityRepository.getRepository(new EventBus(), MAX_USER_WAYPOINTS);
     user.forEach(f => repo.add(f));
     const loader = new KLNFacilityLoader(new MemoryFacilityClient(database) as unknown as ActualFacilityClient, repo);
     return {repo, loader};
@@ -42,7 +43,7 @@ describe('KLNFacilityLoader.searchByIdentWithIcaoStructs', () => {
     // have to be merged into one sorted list. The unit's searches always use a prefix of at least one character
     // (the scan list starts with the characters 0 to Z).
     it('merges user waypoints and database facilities in ident order (e1e75d0)', async () => {
-        const repo = KLNFacilityRepository.getRepository(new EventBus());
+        const repo = KLNFacilityRepository.getRepository(new EventBus(), MAX_USER_WAYPOINTS);
         repo.add(vor('AAA', 47, 8, {region: 'XX'}));
         repo.add(vor('AAC', 47.1, 8, {region: 'XX'}));
         const loader = new KLNFacilityLoader(new MemoryFacilityClient([vor('AAB', 47.2, 8)]) as unknown as ActualFacilityClient, repo);
@@ -308,7 +309,7 @@ describe('KLNFacilityLoader airways', () => {
     function airwayLoader(): KLNFacilityLoader {
         const client = new MemoryFacilityClient([fixA, fixB, fixC]);
         client.addAirway('Y100', [fixA, fixB, fixC]);
-        return new KLNFacilityLoader(client as unknown as ActualFacilityClient, KLNFacilityRepository.getRepository(new EventBus()));
+        return new KLNFacilityLoader(client as unknown as ActualFacilityClient, KLNFacilityRepository.getRepository(new EventBus(), MAX_USER_WAYPOINTS));
     }
 
     it("getAirway asks the sim's facility loader", async () => {
@@ -403,7 +404,7 @@ describe('KLNFacilityLoader.searchByIdentWithIcaoStructs, coded terminal interse
             calls++;
             return original(...args);
         };
-        const repo = KLNFacilityRepository.getRepository(new EventBus());
+        const repo = KLNFacilityRepository.getRepository(new EventBus(), MAX_USER_WAYPOINTS);
         const loader = new KLNFacilityLoader(client as unknown as ActualFacilityClient, repo);
         expect((await loader.searchByIdentWithIcaoStructs(FacilitySearchType.Intersection, 'CA', 40)).map(describeIcao)).toEqual(['CAA W K1', 'CAB W K1']);
         expect(calls).toBe(1);

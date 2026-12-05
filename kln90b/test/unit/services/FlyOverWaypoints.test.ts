@@ -6,6 +6,7 @@ import {isSidStarFlyOver} from '../../../src/services/FlyOverWaypoints';
 import {MemoryFacilityClient} from '../../harness/navdata/MemoryFacilityClient';
 import {airport, intersection, ndb, vor} from '../../harness/navdata/builders';
 import {Leg, sid, star, withProcedures} from '../../harness/navdata/procedures';
+import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 
 // 4-2..4-3: a SID or STAR waypoint that is flown over is asked about when it is entered into a flight plan (EN ROUTE
 // or SID/STAR). The guide says nothing about which entered fix counts as that waypoint; the selection (an intersection
@@ -48,7 +49,7 @@ const kaaaWithProcedures = withProcedures(kaaa, {
 
 // KZZZ is not in the database, though DF9 is: the airport load fails
 const memory = new MemoryFacilityClient([kaaaWithProcedures, kdddWithProcedures, df1, df2, df3, df4, df1x, enr1, df9]);
-const loader = new KLNFacilityLoader(memory as unknown as ActualFacilityClient, KLNFacilityRepository.getRepository(new EventBus())) as unknown as FacilityClient;
+const loader = new KLNFacilityLoader(memory as unknown as ActualFacilityClient, KLNFacilityRepository.getRepository(new EventBus(), MAX_USER_WAYPOINTS)) as unknown as FacilityClient;
 
 const isFlyOver = (fix: Facility) => isSidStarFlyOver(fix, loader);
 

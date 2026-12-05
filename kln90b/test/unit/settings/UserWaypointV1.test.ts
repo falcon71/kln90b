@@ -3,6 +3,7 @@ import {AirportFacility, EventBus, Facility, ICAO, NdbFacility, NdbType, RunwayS
 import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
 import {KLN90BUserWaypointsSettings} from '../../../src/settings/KLN90BUserWaypoints';
 import {UserWaypointLoaderV1} from '../../../src/settings/UserWaypointLoaderV1';
+import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 
 // The V1 format is what users of version 1 have on disk (userDataFormat 0), so no persistor is built here: the loader
 // alone restores the slots.
@@ -10,7 +11,7 @@ import {UserWaypointLoaderV1} from '../../../src/settings/UserWaypointLoaderV1';
 // ident padded to 5), the latitude +-DDMM.mm at 12-19 and the longitude +-DDDMM.mm at 20-28. Then, per type:
 //   airport: altitude 29-34, runway length 35-40, surface 41; VOR: frequency 29-35 and magvar 36-38; NDB: frequency 29-35.
 const bus = new EventBus();
-const repo = KLNFacilityRepository.getRepository(bus);
+const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
 const wptSettings = KLN90BUserWaypointsSettings.getManager(bus);
 
 function restoreV1(...serialized: string[]): void {
