@@ -123,7 +123,7 @@ export class Apt3ListPage extends WaypointPage<AirportFacility> {
     private buildRunwayList() {
         const facility = unpackFacility(this.facility);
         this.runways = [];
-        facility?.runways.sort((a, b) => b.length - a.length).slice(0, 5).forEach((rwy, idx) => {
+        facility?.runways.sort((a, b) => b.length - a.length).forEach((rwy, idx) => {
             const oneWayRunways = RunwayUtils.getOneWayRunways(rwy, idx);
             const name = oneWayRunways.map(r => r.designation.padEnd(3, " ")).join("/").padEnd(8);
 

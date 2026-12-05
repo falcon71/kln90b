@@ -75,6 +75,33 @@ describe('APT 3 page, runway diagram and list (characterization)', () => {
         `);
     });
 
+    // KLN 89 trainer, 2026-12-05 (docs/kln89-trainer-record.md): the unit lists all seven runways of KORD on four pages,
+    // although the guide says up to five (KLN 90B 3-44); the KLN 90B follows the trainer (#566)
+    it('lists every runway of an airport, longest first, over the pages it needs (#566)', async () => {
+        const headings = [10, 40, 70, 100, 130, 160, 80];
+        const lengths = [4000, 9000, 5000, 12000, 7000, 3000, 8000];
+        const unit = await bootUnit({
+            facilities: [withRunways('KAAA', headings.map((heading, i) => ({heading, lengthFt: lengths[i]})))],
+            position: {lat: 47.0, lon: 12.0},
+        });
+        await unit.panel.selectPage('R', 'APT 3');
+
+        const pages: string[][] = [];
+        for (let i = 0; i < 4; i++) {
+            pages.push(await listPage(unit, 1));
+        }
+
+        expect(pages.map(p => [p[3], p[5]])).toEqual([
+            [" 12000' HRD", "  9000' HRD"],
+            ["  8000' HRD", "  7000' HRD"],
+            ["  5000' HRD", "  4000' HRD"],
+            ["  3000' HRD", "           "],
+        ]);
+        expect(pages.map(p => [p[2].slice(0, 3), p[4].slice(0, 3)])).toEqual([
+            ['10 ', '04 '], ['08 ', '13 '], ['07 ', '01 '], ['16 ', '   '],
+        ]);
+    });
+
     // The maintainer ruled macadam a hard surface (#270), so its surface cell shows HRD
     it('shows HRD for a macadam runway (maintainer ruling, #270)', async () => {
         const unit = await bootUnit({facilities: [withRunways('KAAA', [{surface: RunwaySurfaceType.Macadam}])], position: {lat: 47.0, lon: 12.0}});
@@ -158,8 +185,8 @@ describe('APT 3 page, runway list', () => {
         expect(Screen.read().status().right).toBe('APT 4');
     });
 
-    // 3-44: up to five runways are listed; a sixth, the shortest, is not
-    it('lists five runways of six (3-44)', async () => {
+    // 3-44 says up to five runways; the trainer lists all of them, and so does the unit (#566)
+    it('lists all six runways of six (3-44, #566)', async () => {
         const runways = [9000, 8000, 7000, 6000, 5000, 4000].map((lengthFt, i) => ({heading: 10 + i * 30, lengthFt}));
         const unit = await bootUnit({facilities: [withRunways('KAAA', runways)], position: {lat: 47.0, lon: 12.0}});
         await unit.panel.selectPage('R', 'APT 3');
@@ -170,7 +197,7 @@ describe('APT 3 page, runway list', () => {
             lengths.push(rows[3].trim(), rows[5].trim());
         }
 
-        expect(lengths).toEqual(['9000\' HRD', '8000\' HRD', '7000\' HRD', '6000\' HRD', '5000\' HRD', '']);
+        expect(lengths).toEqual(["9000' HRD", "8000' HRD", "7000' HRD", "6000' HRD", "5000' HRD", "4000' HRD"]);
         await unit.panel.inner('R', 1);
         expect(Screen.read().status().right).toBe('APT 4');
     });
