@@ -2,7 +2,7 @@ import {DisplayComponent, FSComponent, NodeReference, Subscription, VNode} from 
 import {TICK_TIME_DISPLAY, TickController} from "@klncore/TickController";
 import {NO_CHILDREN, Page, PageProps, UiElement} from "../pages/Page";
 import {NavMode} from "../data/VolatileMemory";
-import {padInt} from "../data/NumberFormat";
+import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "../data/Coordinates";
 import {ScratchpadMessage} from "../data/MessageHandler";
 import {isWptLightOn} from "../data/navdata/WaypointAlert";

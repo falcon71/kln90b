@@ -4,7 +4,7 @@ import {NO_CHILDREN, PageProps, UIElementChildren} from "../Page";
 import {CursorController, EnterResult, Field} from "../CursorController";
 import {CdiScaleField} from "../../controls/selects/CdiScaleField";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
-import {padInt} from "../../data/NumberFormat";
+import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "../../data/Coordinates";
 import {KLN90PlaneSettings} from "../../settings/KLN90BPlaneSettings";
 import {Sensors} from "../../Sensors";

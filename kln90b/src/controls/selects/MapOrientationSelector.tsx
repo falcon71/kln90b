@@ -2,7 +2,7 @@ import {FSComponent, UserSetting} from "@microsoft/msfs-sdk";
 import {SelectField} from "./SelectField";
 import {KLN90PlaneSettings} from "../../settings/KLN90BPlaneSettings";
 import {TickController} from "@klncore/TickController";
-import {padInt} from "../../data/NumberFormat";
+import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "../../data/Coordinates";
 import {Sensors} from "../../Sensors";
 import {effectiveMapOrientation, Nav5Orientation} from "../../settings/KLN90BUserSettings";

@@ -3,7 +3,7 @@ import {SixLineHalfPage} from "../FiveSegmentPage";
 import {NO_CHILDREN, PageProps, UIElementChildren} from "../Page";
 import {CursorController, EnterResult, Field} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
-import {padInt} from "../../data/NumberFormat";
+import {padInt} from "@klncore/data/NumberFormat";
 import {KLN90PlaneSettings} from "../../settings/KLN90BPlaneSettings";
 import {Sensors} from "../../Sensors";
 import {TickController} from "@klncore/TickController";

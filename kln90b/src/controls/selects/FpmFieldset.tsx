@@ -1,7 +1,7 @@
 import {SelectField} from "./SelectField";
 import {FSComponent, VNode} from "@microsoft/msfs-sdk";
 import {UiElement, UIElementChildren} from "../../pages/Page";
-import {padInt} from "../../data/NumberFormat";
+import {padInt} from "@klncore/data/NumberFormat";
 
 
 type FpmFieldsetTypes = {

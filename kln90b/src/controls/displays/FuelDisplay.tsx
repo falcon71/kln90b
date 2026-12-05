@@ -1,7 +1,7 @@
 import {FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {NO_CHILDREN, UiElement} from "../../pages/Page";
 import {TickController} from "@klncore/TickController";
-import {padFixed, padInt} from "../../data/NumberFormat";
+import {padFixed, padInt} from "@klncore/data/NumberFormat";
 
 /**
  * Displays fuel on the TRIP page

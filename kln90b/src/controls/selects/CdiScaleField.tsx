@@ -1,4 +1,4 @@
-import {padFixed} from "../../data/NumberFormat";
+import {padFixed} from "@klncore/data/NumberFormat";
 import {SelectField} from "./SelectField";
 import {NavMode, NavPageState} from "../../data/VolatileMemory";
 

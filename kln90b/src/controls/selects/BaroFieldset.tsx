@@ -1,7 +1,7 @@
 import {SelectField} from "./SelectField";
 import {FSComponent, UnitType, VNode} from "@microsoft/msfs-sdk";
 import {UiElement, UIElementChildren} from "../../pages/Page";
-import {padFixed, padInt} from "../../data/NumberFormat";
+import {padFixed, padInt} from "@klncore/data/NumberFormat";
 import {BARO_UNIT_INHG, KLN90BUserSettings} from "../../settings/KLN90BUserSettings";
 import {Feet, Inhg} from "@klncore/data/Units";
 

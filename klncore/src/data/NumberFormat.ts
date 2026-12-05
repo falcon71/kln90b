@@ -1,6 +1,6 @@
 /**
  * Nudges a scaled value up by two units in the last place before it is rounded. A decimal half that binary cannot hold
- * exactly, like the 25 kHz and 8.33 kHz comm channels of APT 4 (3-45, 128.075 * 100 = 12807.499999999998), then rounds
+ * exactly, like the 25 kHz and 8.33 kHz comm channels of APT 4 (KLN 90B 3-45, 128.075 * 100 = 12807.499999999998), then rounds
  * up as the decimal number does.
  */
 const HALF_NUDGE = 1 + 2 * Number.EPSILON;

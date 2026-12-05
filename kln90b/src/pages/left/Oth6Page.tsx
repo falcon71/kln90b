@@ -3,7 +3,7 @@ import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
-import {padFixed, padInt} from "../../data/NumberFormat";
+import {padFixed, padInt} from "@klncore/data/NumberFormat";
 import {OthFuelFieldset, TripFuelFieldset} from "../../controls/selects/FuelFieldset";
 import {DurationDisplay} from "../../controls/displays/DurationDisplay";
 import {DistanceDisplay} from "../../controls/displays/DistanceDisplay";

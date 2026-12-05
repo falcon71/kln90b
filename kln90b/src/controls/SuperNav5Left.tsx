@@ -8,7 +8,7 @@ import {SuperNav5Field2Selector} from "./selects/SuperNav5Field2Selector";
 import {SuperNav5Field3Selector} from "./selects/SuperNav5Field3Selector";
 import {SuperNav5RangeSelector} from "./selects/SuperNav5RangeSelector";
 import {NavMode} from "../data/VolatileMemory";
-import {padInt} from "../data/NumberFormat";
+import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "../data/Coordinates";
 import {SidStar} from "../data/navdata/SidStar";
 import {isWaypointAlertSteady} from "../data/navdata/WaypointAlert";

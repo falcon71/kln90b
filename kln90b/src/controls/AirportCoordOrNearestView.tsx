@@ -22,7 +22,7 @@ import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {Latitude} from "@klncore/data/Units";
 import {TextDisplay} from "./displays/TextDisplay";
 import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
-import {padInt} from "../data/NumberFormat";
+import {padInt} from "@klncore/data/NumberFormat";
 import {getKLNLightingString, getKLNSurfaceString} from "../pages/right/Apt3ListPage";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 

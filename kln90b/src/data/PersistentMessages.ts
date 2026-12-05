@@ -1,7 +1,7 @@
 import {PageProps} from "../pages/Page";
 import {Sensors} from "../Sensors";
 import {ModeController} from "../services/ModeController";
-import {padInt} from "./NumberFormat";
+import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "./Coordinates";
 import {NavMath} from "@microsoft/msfs-sdk";
 import {NavMode, NavPageState, VolatileMemory} from "./VolatileMemory";

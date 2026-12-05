@@ -1,5 +1,5 @@
 import {FacilityFrequency, FacilityFrequencyType} from "@microsoft/msfs-sdk";
-import {padFixed} from "../NumberFormat";
+import {padFixed} from "@klncore/data/NumberFormat";
 
 /**
  * 3-45, 3-52: HF frequencies (2000 to 30000 kHz) are shown in kHz without a decimal point, VHF frequencies in MHz

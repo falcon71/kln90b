@@ -5,7 +5,7 @@ import {Flightplan} from "../data/flightplan/Flightplan";
 import {Degrees, Feet, NauticalMiles, Seconds} from "@klncore/data/Units";
 import {Facility, GeoPoint, ICAO, UnitType} from "@microsoft/msfs-sdk";
 import {HOURS_TO_SECONDS} from "./KLNNavmath";
-import {padInt} from "../data/NumberFormat";
+import {padInt} from "@klncore/data/NumberFormat";
 
 export const enum VnavState {
     Inactive,

@@ -42,9 +42,9 @@ describe('padFixed', () => {
         expect(padFixed(-1.25, 1, 1)).toBe('-1.3');
     });
 
-    // 3-45: the comm frequencies of APT 4 on 25 kHz and 8.33 kHz channels sit on a half of the shown hundredths that
+    // KLN 90B 3-45: the comm frequencies of APT 4 on 25 kHz and 8.33 kHz channels sit on a half of the shown hundredths that
     // binary cannot hold exactly (128.075 * 100 = 12807.499999999998)
-    it('rounds a decimal half up although binary holds it a hair below (3-45)', () => {
+    it('rounds a decimal half up although binary holds it a hair below (KLN 90B 3-45)', () => {
         expect(padFixed(128.075, 3, 2)).toBe('128.08');
         expect(padFixed(128.015, 3, 2)).toBe('128.02');
         expect(padFixed(1.005, 1, 2)).toBe('1.01');

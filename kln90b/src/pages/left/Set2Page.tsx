@@ -7,7 +7,7 @@ import {DateEditor} from "../../controls/editors/DateEditor";
 import {TimeEditor} from "../../controls/editors/TimeEditor";
 import {SelectField} from "../../controls/selects/SelectField";
 import {TimeStamp, TIMEZONES, UTC} from "@klncore/data/Time";
-import {padInt} from "../../data/NumberFormat";
+import {padInt} from "@klncore/data/NumberFormat";
 import {MagvarEditor} from "../../controls/editors/MagvarEditor";
 import {OneTimeMessage} from "../../data/MessageHandler";
 

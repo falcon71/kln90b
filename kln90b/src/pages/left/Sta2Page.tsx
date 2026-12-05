@@ -3,7 +3,7 @@ import {SixLineHalfPage} from "../FiveSegmentPage";
 import {UIElementChildren} from "../Page";
 import {NO_CURSOR_CONTROLLER} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
-import {padFixed} from "../../data/NumberFormat";
+import {padFixed} from "@klncore/data/NumberFormat";
 
 
 type Sta2PageTypes = {
