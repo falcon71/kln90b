@@ -30,6 +30,7 @@ import type {FplPage} from "../pages/left/FplPage";
 import type {AirspaceAlertMessage, InsideAirspaceMessage} from "./MessageHandler";
 import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {Sensors} from "../Sensors";
+import {NavSensors} from "@klncore/data/navdata/NavSensors";
 import {SustainedCondition} from "./SustainedCondition";
 import type {FailureDetectionState} from "../failures/FailureDetector";
 import type {Failures} from "../failures/Failures";
@@ -247,7 +248,7 @@ export class NavPageState {
     public readonly airspaceWarned = new Map<string, AirspaceAlertMessage>();
     public readonly airspaceEntered = new Map<string, InsideAirspaceMessage>();
 
-    constructor(bus: EventBus, userSettings: KLN90BUserSettings, sensors: Sensors, fpl0: Flightplan, lastactiveWaypoint: Facility | null) {
+    constructor(bus: EventBus, userSettings: KLN90BUserSettings, sensors: NavSensors, fpl0: Flightplan, lastactiveWaypoint: Facility | null) {
         this.activeWaypoint = new ActiveWaypoint(bus, userSettings, sensors, fpl0, lastactiveWaypoint);
         this.startPageWaypoint = lastactiveWaypoint;
     }

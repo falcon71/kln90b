@@ -1,5 +1,5 @@
 import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
-import {Sensors} from "../../Sensors";
+import {NavSensors} from "@klncore/data/navdata/NavSensors";
 import {FROM, TO, VolatileMemory} from "../VolatileMemory";
 import {FlightPathUtils, GeoCircle, GeoPoint, NavMath, UnitType, UserSetting} from "@microsoft/msfs-sdk";
 import {KLN90BUserSettings} from "../../settings/KLN90BUserSettings";
@@ -139,7 +139,7 @@ export class NavCalculator implements CalcTickable {
     private legChange = false;
 
 
-    constructor(private readonly sensors: Sensors, private readonly memory: VolatileMemory, private readonly magvar: KLNMagvar, userSettings: KLN90BUserSettings, private readonly modeController: ModeController, private readonly planeSettings: KLN90PlaneSettings) {
+    constructor(private readonly sensors: NavSensors, private readonly memory: VolatileMemory, private readonly magvar: KLNMagvar, userSettings: KLN90BUserSettings, private readonly modeController: ModeController, private readonly planeSettings: KLN90PlaneSettings) {
         this.turnAnticipation = userSettings.getSetting("turnAnticipation");
     }
 

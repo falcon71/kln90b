@@ -11,7 +11,7 @@ import {
     UserFacilityUtils,
 } from "@microsoft/msfs-sdk";
 import {KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
-import {Sensors} from "../Sensors";
+import {NavSensors} from "@klncore/data/navdata/NavSensors";
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
 import {Degrees} from "@klncore/data/Units";
 import {StatusLineMessageEvents} from "../controls/StatusLine";
@@ -64,7 +64,7 @@ const APR_INTEGRITY_RETRY = 10_000;
 export class ModeController implements CalcTickable {
 
 
-    constructor(private readonly bus: EventBus, private readonly navState: NavPageState, private readonly fpl0: Flightplan, private readonly planeSettings: KLN90PlaneSettings, private readonly sensors: Sensors, private readonly magvar: KLNMagvar) {
+    constructor(private readonly bus: EventBus, private readonly navState: NavPageState, private readonly fpl0: Flightplan, private readonly planeSettings: KLN90PlaneSettings, private readonly sensors: NavSensors, private readonly magvar: KLNMagvar) {
     }
 
 
