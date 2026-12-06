@@ -2,6 +2,7 @@ import {Facility, GeoPoint, GPSPredictionContext, LatLonInterface} from "@micros
 import {Degrees, Feet, Knots, NauticalMiles, Seconds} from "../Units";
 import {TimeStamp} from "../Time";
 import {GpsGeometry} from "../../gps/GpsSolution";
+import type {NavMode} from "../NavState";
 
 /**
  * What the navigation engine (the calculation, the mode controller and the active waypoint) reads of the GPS receiver.
@@ -73,7 +74,7 @@ export interface NavOutputs {
 
     setPrevWpt(wpt: Facility | null): void;
 
-    setMode(mode: number, isSelfTestActive: boolean, writeObs: boolean): void;
+    setMode(mode: NavMode, isSelfTestActive: boolean, writeObs: boolean): void;
 
     setAnnunTest(lightOn: boolean): void;
 }
