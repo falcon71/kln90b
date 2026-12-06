@@ -3,8 +3,8 @@
 Companion to the KLN 89B's [CLAUDE.md](../CLAUDE.md). It covers the wiring that takes several files to see. All paths
 are relative to the project folder `kln89/`, and the code lives under `src/`. What the unit shares with the KLN 90B is
 in the project `klncore/`, imported as `@klncore/…` (see the root [CLAUDE.md](../../CLAUDE.md) and
-[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 5
-(2026-12-05); check the code when this document and the code disagree, and update this document.
+[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 6
+(2026-12-06); check the code when this document and the code disagree, and update this document.
 
 The KLN 89B's code follows the structure of the KLN 90B's
 ([kln90b/docs/architecture.md](../../kln90b/docs/architecture.md)): the same kinds of classes with matching names and
@@ -41,8 +41,8 @@ SDK's `FacilityLoader` as the client, the simulated measurement, the antenna att
 **The constructor** (before the aircraft configuration is available):
 
 - Creates the one `EventBus`.
-- Creates `KLN89BUserSettings` and `KLN89BSettingSaveManager`, then calls `load` and `startAutoSave` with the save key
-  of Core 4.
+- Creates `KLN89BUserSettings`, the remark slots, the user waypoint slots and `KLN89BSettingSaveManager` over all
+  three, then calls `load` and `startAutoSave` with the save key of Core 4.
 - Creates the `HEventPublisher` and the `PageManager`.
 
 **`init(xmlConfig)`** runs `asyncInit` and publishes an exception on the `error` topic (`@klncore/ErrorEvent`), so
@@ -56,11 +56,14 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
 3. Creates the `VolatileMemory`, the unit's `Interconnect` and the two input classes of the core, `Airdata` and
    `IndicatorInputs` (Core 8), the receiver (Core 12), the `ReceiverClock` (Core 9), and the navdata access (Core 11):
    the repository of user waypoints, the facility loader over the platform's client, and the watcher of hung calls.
-   Then it builds the **`PageProps`** (`src/pages/Page.tsx`): the one services bag every page and control receives, as
+   It restores the user waypoints into the repository (`UserWaypointPersistor`, Core 11) before anything reads it,
+   builds the scan lists, and builds the remark store, whose `dropMissing` then runs in the background (#563,
+   Core 11): after the restore, or the remarks of the user waypoints would be dropped as missing. Then it builds the
+   **`PageProps`** (`src/pages/Page.tsx`): the one services bag every page and control receives, as
    on the KLN 90B. It holds the bus, the user settings, the plane settings, the page manager, the hardware and the
    memory, and the services `unitFormat` (Core 10), `clock` and `timezones` (Core 9), `airdata` and `indicator`
-   (Core 8), `gps` (Core 12), `database`, `facilityLoader`, `referenceAirport`, `scanlists`, `magvar` and
-   `nearestVor` (Core 11). Every session adds to it.
+   (Core 8), `gps` (Core 12), `database`, `facilityLoader`, `facilityRepository`, `referenceAirport`, `scanlists`,
+   `magvar`, `nearestVor`, `remarks` and `nearestUtils` (Core 11). Every session adds to it.
 4. Creates the `PowerSupply` of the core (below).
 5. Creates the `TickController` of the core with the page manager as its only display tickable and `InputsTick` as
    its only calculation (Core 2).
@@ -180,21 +183,29 @@ them yet.
   | `fastGpsAcquisition` (core) | false | The fictitious setting of SET 12: the receiver starts from the true state (Core 12) |
   | `baroUnit`, `altitudeUnit`, `distanceUnit` | `inHg`, `ft`, `nm` | The units of SET 8 (Core 10) |
   | `defaultFirstCharacter` | `A` | The character of SET 5, where an ident entry starts (UI 10) |
-  | `lastApt`, `lastVor`, `lastNdb`, `lastInt` | `""` | The last waypoint each waypoint type showed, a V2 ICAO, saved by the core's `SavedWaypoint` (UI 10) |
+  | `lastApt`, `lastVor`, `lastNdb`, `lastInt`, `lastUsr` | `""` | The last waypoint each waypoint type showed, a V2 ICAO, saved by the core's `SavedWaypoint` (UI 10) |
 - `settings/KLN89BUserRemarkSettings.ts`: the airport remarks, a `DefaultUserSettingManager` of the core's
   `RemarkSettingsTypes` of their own, which `KLN89BSettingSaveManager` saves with the other settings under the same key.
   The slots `rmk0` up to `REMARK_SLOT_COUNT` (100, 3-50), each empty or the waypoint's V2 ICAO and three lines of
   `REMARK_LINE_LENGTH` (16: the trainer, over the guide's 14; the only place that names the number), and
   `remarkFormat`, 2 from the start: the KLN 89 never had the ident-keyed slots the core's `migrate` converts for the
-  KLN 90B. The core's `RemarksManager` over them is `props.remarks` (Core 11).
+  KLN 90B. The core's `RemarksManager` over them is `props.remarks` (Core 11). Airports and user waypoints share them.
+- `settings/KLN89BUserWaypoints.ts`: the user waypoints, a `DefaultUserSettingManager` of
+  `KLN89BUserWaypointSettingsTypes` of their own, one per unit (`getManager`). The slots `usr0` up to
+  `MAX_USER_WAYPOINTS` (500, 2-3, 2-8; the only place that names the number), each empty or one waypoint in the
+  format 1: `<V2 ICAO>;<latitude>;<longitude>`, in degrees with seven decimals, north and east positive. And
+  `userWaypointFormat`, 1, so that a later change of the format can tell the old slots. `UserWaypointPersistor`
+  keeps them (Core 11).
 - `settings/KLN89BUserSettingsSaverManager.ts`: `KLN89BSettingSaveManager`, the SDK's `UserSettingSaveManager` over
-  all settings, the remark slots included.
+  all settings, the remark slots and the user waypoint slots included.
 - **The save key** is `saveKey(atcModel)`: `KLN89B.<ATC MODEL>.profile_1`, per aircraft model like the KLN 90B's, with
   the prefix that keeps the two units apart. The KLN 90B's keys start with the ATC model itself, so the KLN 89B never
   reads or writes one of them. `test/render/Storage.test.ts` boots the unit over KLN 90B data, powers it on and off,
   and holds that every key the unit wrote starts with `KLN89B.`, that the KLN 90B's values are unchanged, and that
   the count started from the unit's own default. It also holds that the settings of this session are written under
   `KLN89B.` keys after a power cycle and that the storage of session 1, which has none of them, gives the defaults.
+  Session 6 added the user waypoints and `lastUsr`: written under `KLN89B.` keys, the KLN 90B's waypoint slots of the
+  same aircraft neither read nor written, and back in a new boot over the saved storage, with their remarks (#563).
 - **How a core class gets the settings.** A core class takes the SDK's `UserSettingManager` of the core's settings
   type. The unit passes its manager through a variable typed as `UserSettingManager<KLN89BUserSettingsTypes>`: the
   interface widens to the core's type, the class `KLN89BUserSettings` does not, and a direct assignment fails on
@@ -231,9 +242,11 @@ value, which then gets its default.
 
 `data/VolatileMemory.ts` holds the state that survives a page change but not a power cycle. Pages are recreated on
 every knob step, so what must outlive a page lives here. So far it holds `placeholderChoice`, the choice of each
-placeholder page's cyclic field, by its page id; `vorPage`, `ndbPage` and `intPage`, the `WaypointPageState` of each
-waypoint type (the waypoint shown, the ident the cells show, and the last match as the scan's start, UI 10);
-`bearingTo`, the choice of `To` or `Fr` of each type's bearing line; and `magvar`, the `MagvarState` of the core's
+placeholder page's cyclic field, by its page id; `aptPage`, `vorPage`, `ndbPage` and `intPage`, the
+`WaypointPageState` of each waypoint type (the waypoint shown, the ident the cells show, and the last match as the
+scan's start, UI 10); `usrPage`, the USR type's `UsrPageState`, which adds the creation in progress (`creation`, the
+values of the L/L template and the R/D form entered so far, null while none runs); `bearingTo`, the choice of `To` or
+`Fr` of each type's bearing line; and `magvar`, the `MagvarState` of the core's
 `KLNMagvar`. State the unit keeps over a power cycle is a user setting instead.
 
 `reset` forgets everything, in place, so that every holder of a reference to the memory sees the reset; it runs in
@@ -335,9 +348,17 @@ of INT 2 (UI 10).
 The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/src/services/PendingCalls.ts`):
 
 - **The repository of user waypoints:** `KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS)`, a singleton
-  of the core. The KLN 89 passes its own limit, 500 (`settings/KLN89BUserWaypoints.ts`, 2-3, 2-8); a later call with
-  another limit throws. It syncs over the bus topic `KLNfacilityrepo_sync`, which two units in one aircraft would
-  share (the roadmap, session 22).
+  of the core, also in the props as `facilityRepository`. The KLN 89 passes its own limit, 500
+  (`settings/KLN89BUserWaypoints.ts`, 2-3, 2-8); a later call with another limit throws, and an add beyond the limit
+  throws `Repository is full`, which the USR pages turn into `USR DB` / `Full` (UI 10). It syncs over the bus topic
+  `KLNfacilityrepo_sync`, which two units in one aircraft would share (the roadmap, session 22). The KLN 89's user
+  waypoints are positions only (`UserFacilityType.LAT_LONG`, the region of `USER_WAYPOINT`).
+- **The persistor** (`settings/UserWaypointPersistor.ts`, the KLN 89's own): `restore()` at the boot reads every slot
+  into the repository, before the scan lists and the remark check read it; its own adds are not written back, and a
+  slot that does not parse is skipped with a warning and stays until a waypoint takes it. Then it follows the sync
+  topic and writes only the slot of the user waypoint added, moved or removed, where the KLN 90B's persistor rewrites
+  all of its slots: a waypoint keeps its slot, a new one takes the first free one, and a removed one's slot is
+  emptied. Temporary waypoints and the sim's facilities are not kept. The restore's cost is in the roadmap's block 6.
 - **The facility loader:** `KLNFacilityLoader` over the platform's client, which `trackFacilityClient` wraps, so that
   `PendingCalls` lists every call until it settles.
 - **The hang watcher.** The boot does not wait for the facility database to initialize: the facility calls wait for
@@ -354,11 +375,13 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   in NM. It is null without an airport in reach; the radial is null at the airport itself. One search session per
   search, and the repository's user waypoints are skipped.
 - **The scan lists** (`props.scanlists`): the core's `Scanlists`, built by `KLN89BCore` with the types of
-  `SCANLIST_TYPES`, the APT, VOR, NDB and INT lists; the user waypoint list is the core's empty list, which never
-  searches, until session 6. The airport list has no class filter, so it holds the heliports. Each list's `init()` runs at every power-on in the background (Core 1): the
-  KLN 90B holds its Turn-On page until the lists are ready, the KLN 89 has no such gate, so a waypoint page shows a
-  blank ident and dashes until its list has answered (UI 10). A rejected `init()` goes to the error page.
-  `getNextWithPrefix` of the core steps within the idents of a prefix.
+  `SCANLIST_TYPES`, the APT, VOR, NDB, INT and user waypoint lists (`sup`, the core's name). The user waypoint list
+  searches the repository through the facility loader and rebuilds itself on the repository's sync topic, so a
+  creation, a move and a deletion reach it. The airport list has no class filter, so it holds the heliports. Each
+  list's `init()` runs at every power-on in the background (Core 1): the KLN 90B holds its Turn-On page until the
+  lists are ready, the KLN 89 has no such gate, so a waypoint page shows a blank ident and dashes until its list has
+  answered (UI 10). A rejected `init()` goes to the error page. `getNextWithPrefix` of the core steps within the
+  idents of a prefix.
 - **The magnetic model** (`props.magvar`): the core's `KLNMagvar` over the receiver's position (`gps.coords`) and
   `memory.magvar` (Core 6). It ticks in `InputsTick` (Core 2). `trueToMag` with the variation at the present position
   gives the bearings, and `KLNMagvar.getReferenceMagvar` the variation of a reference: a VOR's own, the model's at the
@@ -374,15 +397,22 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   VOR searches open sessions the KLN 89 never uses: it has `NearestVor` (the roadmap, session 7).
 - **The time zone of a position:** the core's `TimezoneService`, the sim's `GET_TIMEZONE_INFO`, for APT 3.
 - **The remarks** (`props.remarks`): the core's `RemarksManager` over the unit's remark slots (Core 4), keyed by the
-  waypoint's ICAO. It refuses a new waypoint's remark when 100 are stored (`RMKS FULL`) and keeps a remark cleared to
-  blank lines, counted, until `deleteRemarks` (OTH 5, session 6).
+  waypoint's ICAO, of airports (APT 6) and user waypoints (USR 3). It refuses a new waypoint's remark when 100 are
+  stored (`RMKS FULL`) and keeps a remark cleared to blank lines, counted, until `deleteRemarks` (OTH 5, UI 9). A
+  remark goes with its waypoint (#563; 3-57, 3-66; the trainer, 2026-12-05): the manager deletes the remark of every
+  user waypoint the repository's sync topic reports removed, and `dropMissing(loader, repository)`, which the boot
+  runs once after the restore of the user waypoints, drops the remark of a user waypoint the repository lacks and of
+  a data base waypoint its ident search no longer finds. A search that fails keeps the remark, and so does a remark
+  changed while the searches run. Its error goes to `reportErrors`.
 - **The types of the waypoints** (`data/navdata/WaypointTypes.ts`): `waypointTypeOfIcao` gives `APT`, `VOR`, `NDB`,
   `INT` or `USR` (a user waypoint by `isUserWaypoint`, whatever its facility type), and null for a facility the unit
   has no page for (a runway, a visual point); `waypointType` throws for those. The untyped ident field and the
   approval filter by it (UI 10). `data/Countries.ts`, `countryOf`, gives the area of the Duplicate Waypoint page: the
   core's `getCountry` with one region of the KLN 89's own, `LW` as `MCD` (D-5).
 - **The displays of a position** (`data/Format.ts`): the latitude and the longitude in the cells of the waypoint pages
-  (`N 43°07.01'`), the distance in four cells (one decimal below 100), and the bearing in three cells.
+  (`N 43°07.01'`), the distance in four cells (one decimal below 100), the bearing in three cells, and the radial
+  of INT 2 and USR 2 in six (`formatRadial`, `313.3°`, rounded to the tenth first; `---.-°` for a radial
+  that is not a number, that of a waypoint on its reference: the trainer, 2026-12-05).
 
 ## Core 12. The receiver
 
@@ -468,7 +498,9 @@ While the overlay shows, the status column, the divider, the page area and the p
   `scanLeft`/`scanRight` (the pulled knob, with the cursor off or on: with the cursor on, false lets the turn act as
   the pushed knob), `continuesEntry` (a page that continues an entry of the page beneath without a cursor of its own,
   the approval: keyboard mode stays on over it, UI 11), `hasPageBar` (docs/font.md lists the pages without a bar) and
-  `statusRow` (UI 4). `redraw()` is where a page changes its DOM, in a tick.
+  `statusRow` (UI 4). `redraw()` is where a page changes its DOM, in a tick. Three hooks of session 6 serve the tree
+  (UI 2): `slotClass()`, the slot the page stands in, its own class by default; `standIn()`, the page the tree shows
+  when it selects this one, the page itself by default; and `innerKnobWalksPages()`, true by default, false on USR 0.
 - **`pages/FullScreenPage.tsx`:** a page over the whole screen, 23 cells by 4 rows (`SixLinePage` on the KLN 90B).
   The start-up pages are the full-screen pages so far (UI 7), and the Duplicate Waypoint page of the start-up (UI 10).
   `beforeControl()` is called by `MainPage` before it gives the page an event of one of the unit's own controls but
@@ -492,7 +524,8 @@ While the overlay shows, the status column, the divider, the page area and the p
       it. A page outside the tree throws.
     - **The pushed pages of an entry** (UI 10): `showWaypointConfirmation` pushes the approval of a waypoint and
       returns false, pushing nothing, for a facility the unit has no page for; `selectDuplicateWaypoint` pushes the
-      Duplicate Waypoint page and returns the promise of the pilot's choice; `movePageTypeFrom(page, direction)` shows
+      Duplicate Waypoint page and returns the promise of the pilot's choice; `startUserWaypointCreation` pushes the
+      creation of a user waypoint for an ident no waypoint has; `movePageTypeFrom(page, direction)` shows
       the page type next to the given page's type, for the approval's outer knob (`PageTreeController.movePageFrom`,
       which leaves that type's remembered page alone). A pop destroys only the top page, so the page beneath comes back
       as the same instance with its state (INT 2's entered `Ref`, the Initialization page's `WPT:` under its
@@ -509,19 +542,24 @@ groups, the page types in the order of the bezel (`PAGE_TYPES` in `src/Screen.ts
 `movePage` steps the outer knob through the groups and wraps between OTH and APT (3-12); `moveSubpage` steps the inner
 knob through the pages of a group, and through the screens of a page of several screens, and wraps inside the group.
 Each group remembers the page it was left on until the power-off, when `MainPage` and its controller go. A slot is
-found by `instanceof`, so every slot is a class of its own.
+found by the page's `slotClass()`, its own class unless it says otherwise: the slot that is that class or a class it
+extends. So every slot is a class of its own, and a page outside the tree that stands in for a slot names the slot's
+class (`Usr0Page` names the USR page it replaced, so the type keeps that page number). The tree shows a new page's
+`standIn()`, the page itself unless its state asks for another one at once (USR 1 to USR 3 return USR 0 while the type's
+ident has no match, the ident `0` of an empty store included), so that no tick shows the page first.
 
 `pages/PageTrees.ts` has the one tree, `PAGE_TREE`, which `buildPageTree(props)` returns; later sessions take out the
 pages the aircraft does not have. Its table `SLOTS` has every page of every type: the class of a page that is built,
 or the number of a page and the roadmap session that builds it. The built pages so far are OTH 1 (`Oth1Page`), OTH 2
-(`Oth2Page`), SET 1 (`Set1Page`), SET 2 (`Set2Page`), SET 5 (`Set5Page`), SET 8 (`Set8Page`) and SET 12
-(`Set12Page`), UI 9, and VOR 1 and 2 (`Vor1Page`, `Vor2Page`), NDB 1 and 2 (`Ndb1Page`, `Ndb2Page`) and INT 1 and 2
-(`Int1Page`, `Int2Page`), UI 10. For every other slot `placeholderPage(type, number, session)` in
-`pages/PlaceholderPage.tsx` is the factory that returns a class per slot. A placeholder shows one cyclic field in row 3
-of the page area, `>Not built yet` and `>Session NN`, and keeps its choice in `memory.placeholderChoice`. Built with
-the ident of a waypoint, the placeholder of APT 1 or USR 1 stands for that page in the approval of an airport or a
-user waypoint (UI 10); `placeholderClass(type, number)` of `PageTrees.ts` finds its class, and throws once the slot is
-built. **A session
+(`Oth2Page`), OTH 4 (`Oth4Page`), OTH 5 (`Oth5Page`), SET 1 (`Set1Page`), SET 2 (`Set2Page`), SET 5 (`Set5Page`),
+SET 8 (`Set8Page`) and SET 12 (`Set12Page`), UI 9, and APT 1 to 6 (`Apt1Page` to `Apt6Page`), VOR 1 and 2
+(`Vor1Page`, `Vor2Page`), NDB 1 and 2 (`Ndb1Page`, `Ndb2Page`), INT 1 and 2 (`Int1Page`, `Int2Page`) and USR 1 to 3
+(`Usr1Page` to `Usr3Page`), UI 10. USR 0 (`Usr0Page`) has no slot: it stands in the slot of the USR page it replaced.
+For every other slot `placeholderPage(type, number, session)` in `pages/PlaceholderPage.tsx` is the factory that
+returns a class per slot. A placeholder shows one cyclic field in row 3 of the page area, `>Not built yet` and
+`>Session NN`, and keeps its choice in `memory.placeholderChoice`. Every waypoint type now has its pages, so no
+placeholder stands for a page in an approval any more; the placeholder still takes the ident of an approval, which
+no caller passes. **A session
 that builds a page puts its page class in its slot of `SLOTS`;** the factory and `PlaceholderPage.tsx` go with the
 last placeholder.
 
@@ -531,7 +569,7 @@ last placeholder.
 |---|---|---|
 | CRSR | `page.cursorPressed()`: the cursor goes on, if the page has a field | the cursor goes off |
 | Outer knob | Base page: the next or previous page type. Pushed page: its `outerLeft`/`outerRight`, or popped and dispatched again | The next or previous field |
-| Inner knob | Base page: the next or previous page of the type. Pushed page: its `innerLeft`/`innerRight`, or popped and dispatched again | To the field |
+| Inner knob | Base page: the next or previous page of the type, unless `innerKnobWalksPages()` says no (USR 0: nothing). Pushed page: its `innerLeft`/`innerRight`, or popped and dispatched again | To the field |
 | Inner knob, pulled | The page's `scanLeft`/`scanRight`: the scan of a waypoint page | The page's `scanLeft`/`scanRight` (the scan within a prefix on a waypoint page's ident), else as the pushed knob |
 | CLR | `page.clear()`: nothing handles it | To the field |
 | ENT | `page.enter()`: the approval handles it | To the field |
@@ -558,14 +596,15 @@ the pulled knob's scan handler, and CRSR, CLR and ENT go to it.
   (UI 11) and returns whether the field took it; a field that takes none returns false, and every field of a later
   session implements it.
 - **The controls so far:** the fields are `CyclicField`, `Button`, the editors and the selects, the ident controls
-  and `BearingField` of the waypoint pages, and `DuplicateList` (UI 10); `TextDisplay` is readonly text, not a field.
-  `CyclicField`, `Button`, `BearingField` and `DuplicateList` take no key.
+  and `BearingField` of the waypoint pages, `DuplicateList` (UI 10) and the rows of OTH 4 and OTH 5 (UI 9);
+  `TextDisplay` is readonly text, not a field. `CyclicField`, `Button`, `BearingField`, `DuplicateList` and the list
+  rows take no key.
     - `controls/displays/TextDisplay.tsx`: readonly text. A change of `text` shows in the next tick.
     - `controls/selects/CyclicField.tsx`: texts of one width with the marker `>` in the cell before them (3-17). With
       the cursor on it, CLR steps to the next text and wraps. The marker is outside the underlined element (the
       trainer, NAV 1). The page passes the index and a callback, so the choice lives where the page keeps it.
     - `controls/Button.tsx`: a prompt that accepts ENT, so that the ENT prompt flashes while the cursor is on it: the
-      `Ok?` and `Acknowledge?` of the start-up pages.
+      `Ok?` and `Acknowledge?` of the start-up pages, `Ok?` of SET 1 and the three prompts of USR 0.
     - The editors and the selects of UI 8.
 - **The cursor's look** (`controls/FieldLook.ts`) depends on the kind of field, not on the page (spec of session 2,
   section 5; the trainer). A field draws the cursor on the element that holds its text, by classes only, so that its
@@ -745,8 +784,10 @@ dated checks in the trainer record; the class comment names them.
   only at ENT; a two-digit year is 1988 to 2087), `TimeEditor` (`2252`: the hours as one value, the tens of the
   minutes, the minutes), `LatitudeEditor` and `LongitudeEditor` (the hemisphere, which opens on `N` or `W`, the
   degrees, then the minutes digit by digit; `DegreesMinutes.ts` has what both share), and `OffsetEditor` (LCL's offset
-  on SET 2: the sign, which opens on `+`, the hours 00 to 12, the minutes 00 or 30), and `RemarkEditor`, a line of an
-  airport remark on APT 6 (below).
+  on SET 2: the sign, which opens on `+`, the hours 00 to 12, the minutes 00 or 30), `RemarkEditor`, a line of an
+  airport remark on APT 6 (below), and the radial and the distance of USR 2 (session 6): `RadialEditor` (`313.3°`,
+  the hundreds 0 to 3, an entry of 360.0 or more invalid) and `DistanceEditor` (`  3.7nm`, 0.0 to 999.9 of the unit of
+  SET 8, handed on in NM). Without a value both show underscores, or dashes when their owner says so.
 - **Two additions for the remark line** (session 5). A part may have a `restValue`: the value of a part the entry has
   not reached, shown in place of the underscores, stepped from by the first click and taken by ENT. And the enter
   callback may refuse the value by returning false: the field then shows its old value and keeps the cursor.
@@ -818,15 +859,33 @@ the one shown, wrapping; the cursor stays.
   so it stands after SET 11, as the KLN 90B puts its page after its last real one. `SIM SETTINGS` and `GPS Acq:` with a
   `KnobSelect` of `Real` and `Fast` over `fastGpsAcquisition`; a change to Fast calls `GPS.startFast()` after saving
   (Core 12).
+- **`WaypointListPage`** (`pages/WaypointListPage.tsx`; 3-65, 3-66; the trainer, 2026-12-05, T22 to T25), the base of
+  OTH 4 and OTH 5: a header in row 0 and three rows of entries, sorted by ident as the scan list (`byIdent`), read anew
+  whenever the subclass's store changes (`subscribe`). The three rows are cursor stops with or without an entry; CRSR
+  lands on the top visible row, and the outer knob moves down to row 3 and then scrolls one entry per click
+  (`ListCursorController`), and back up to the top. CLR on an entry opens the delete question (`Del`, the ident, `?`,
+  underlined over cells 8 to 20 and flashing as a prompt), a second CLR or any move of the cursor drops it, and ENT on
+  it deletes the entry; the entries below move up and the cursor stays. ENT, CLR and the inner knob do nothing on a
+  blank row, and the inner knob nothing on an entry. Without an entry the header stands alone. The trainer's next stop
+  above the list, the `Leg` mode field, and the plan number and the arrow of the active waypoint wait for sessions 13,
+  10 and 8.
+- **`Oth4Page`** (3-65): `User Waypoints`, the user waypoints of the repository, following its sync topic. ENT on the
+  question removes the waypoint from the repository, which the persistor, the scan list and the remark store follow;
+  a USR type that showed it goes to the ident `0` with no creation, so that it shows USR 0.
+- **`Oth5Page`** (3-66): `Wpts w/Remarks`, every waypoint of the remark store, a remark cleared to blank lines included,
+  with `A` for an airport or `U` for a user waypoint in cell 19, following the store's `changed` event. ENT on the
+  question deletes the remark (`deleteRemarks`); the waypoint stays and its APT 6 or USR 3 shows `[Remarks]` again
+  (the trainer).
 
 ## UI 10. The waypoint pages and ident entry
 
 The design of session 4 (`docs/superpowers/specs/2026-12-05-session-4-waypoints-design.md`, sections 7 and 8) has
 every layout with its cells; the trainer's readings are in [the trainer record](../../docs/kln89-trainer-record.md).
 
-**The pages.** `pages/WaypointPage.tsx` is the base of APT 1 to 6 and of VOR, NDB and INT 1 and 2 (3-45 to 3-55),
-like the KLN 90B's.
-`VorPage`, `NdbPage` and `IntPage` are abstract classes of a type (its scan list, its state, its last-waypoint
+**The pages.** `pages/WaypointPage.tsx` is the base of APT 1 to 6, of VOR, NDB and INT 1 and 2 and of USR 0 to 3
+(3-45 to 3-57), like the KLN 90B's. A page can be built over a state of its own (`own`) in place of the type's, as the
+pushed creation does (below).
+`VorPage`, `NdbPage`, `IntPage` and `UsrPage` are abstract classes of a type (its scan list, its state, its last-waypoint
 setting, its selector), and each slot is a class of its own over them (`Vor1Page`, `Vor2Page` and so on), because the
 tree finds a slot by its class (UI 2). `pages/WaypointRows.ts` has the name and the position rows that page 1 of each
 type shares.
@@ -856,13 +915,17 @@ type shares.
   or `Fr` as one cursor stop, CLR toggling them (3-17), and the distance in the unit of SET 8 outside it. `To` is the
   magnetic bearing by the variation at the present position, `Fr` the magnetic radial from the waypoint by its
   reference variation (Core 11). The choice is the type's in `memory.bearingTo`. Without a fix or a waypoint the line
-  is dashes.
+  is dashes. A waypoint at the present position shows the bearing 0 (`>  0°To  0.0nm`; the trainer, 2026-12-05,
+  after `Present Pos?`), on every waypoint page.
 - **INT 2's reference** is the nearest VOR to the intersection (`props.nearestVor`), searched whenever the intersection
   changes, whoever changed it; dashes until it answers or without a VOR. `Ref` is also an untyped ident field (below)
   with the approval: an approved waypoint of any type replaces the automatic reference while the page instance lives
   (an approval pushed over it keeps it), and a late answer of the nearest VOR does not overwrite it. A change of the
   intersection, of the sub-page or of the page type forgets it. `Rad` is the magnetic radial by the reference's
-  variation, `Dis` the distance; both are dashes while the entry is open.
+  variation, `Dis` the distance; both are dashes while the entry is open. An intersection on its reference has no
+  radial, which shows `---.-°` (`formatRadial`). An intersection given back by INT 1 left on an ident without a match
+  changes the state without `changeFacility`; the page's tick searches its reference then (`searchedFacility`). An
+  ident no waypoint has opens the creation of a user waypoint (below).
 
 **The airport pages** (`pages/AptPage.tsx`, 3-45 to 3-51; the design of session 5,
 `docs/superpowers/specs/2026-12-05-session-5-airports-design.md`, section 6, has every layout with its cells):
@@ -889,6 +952,44 @@ type shares.
   airport changes under it.
 - Without an airport (a typed ident without a match, or before the list answered) APT 1 to 3 show dashes and APT 4
   to 6 `No Matching` / `Waypoint` on one sub-page, whose page id has no `+`.
+
+**The user waypoint pages** (`pages/UsrPage.tsx`, 3-56, 3-57, 4-30 to 4-35; the design of session 6,
+`docs/superpowers/specs/2026-12-05-session-6-user-waypoints-design.md`, section 6, has every layout with its cells):
+
+- `UsrPage` is the abstract base over `WaypointPage` (the state `memory.usrPage`, `bearingTo.usr`, the setting
+  `lastUsr`, the user waypoint scan list), with `Usr1Page` to `Usr3Page` in the slots and `Usr0Page` outside them. The
+  page ident is `controls/selects/UserSelector.tsx`: five cells, the user waypoints only.
+- **The swap** (design, sections 6.1 and 6.6). An ident without a match while no creation runs shows USR 0 in place of
+  USR 1, 2 or 3, and USR 0 gives way to the page it replaced once the ident matches again. The page whose state changed
+  swaps itself (`follow`, `replaceBy`) by `MainPage.setPage`, or through its host on the pushed creation; the tree
+  asks a new page first (`standIn`), so that no tick shows the page USR 0 replaces. USR 0 names the replaced page's
+  class as its `slotClass()`, so the type keeps that page number, and its `innerKnobWalksPages()` is false: the inner
+  knob does nothing there. A fresh state while no user waypoint is stored takes the ident `0`, so the type shows USR
+  0 with the choices (the maintainer, 2026-12-05). A module-level map of the newest page over each state
+  (`newestPage`) tells a page that another USR page replaced from one the pilot left: only leaving the type forgets
+  the typed ident and the creation.
+- **USR 0**: the ident and `USR at:`, and the prompts `User Pos L/L?`, `User Pos R/D?` and `Present Pos?`. ENT on the
+  first shows USR 1 with the L/L template and the cursor on the latitude, on the second USR 2 with the R/D form and
+  the cursor on `Ref`; both set the state's `creation`. ENT on `Present Pos?` creates the waypoint at the receiver's
+  position (without a fix its last one) and shows it on USR 1 with the cursor off.
+- **The creation** is the state's `creation` (`UserWaypointCreation`: the latitude, the longitude, the reference, the
+  radial and the distance entered so far). Both forms belong to one creation, so either completes it, whichever prompt
+  started it (the trainer, 2026-12-05): the ENT that completes both coordinates on USR 1, or the ENT that fills the
+  last of `Ref`, `Rad` and `Dis` on USR 2. The waypoint created, a click on the ident, any waypoint shown and leaving
+  the type end it.
+  `createWaypoint` adds the waypoint to the repository, which publishes it; a full repository refuses it with
+  `USR DB` / `Full`, and the page and the cursor stay.
+- **USR 1**: the latitude and the longitude (the editors of SET 1, which show the template without a value) and the
+  bearing line. ENT on a changed coordinate moves the stored waypoint (`repository.update`).
+- **USR 2**: `Ref`, the untyped field with the approval and `'creation'`, `Rad` (`RadialEditor`) and `Dis`
+  (`DistanceEditor`). The reference is the nearest VOR, searched when the page is built and when the waypoint moves
+  or changes; a typed `Ref` keeps the position and recomputes `Rad` and `Dis`; a typed `Rad` or `Dis` moves the
+  waypoint on the great circle from the reference, the radial turned true by the reference's variation. Without a
+  reference a typed value is taken without a move (#286), and so is a typed `Dis` while the radial is undefined (a
+  waypoint on its reference). The values entered stay while the page stays.
+- **USR 3**: the remark lines of APT 6 (`pages/RemarkRows.ts`, which both pages share), keyed by the user waypoint's
+  ICAO; `No Matching` / `Waypoint` without a waypoint, also during a creation.
+- Row 0 keeps cell 7 blank for the arrow of the active waypoint (session 8).
 
 **The two ident controls** share the rules of a cell (`controls/IdentCells.ts`): the first cell offers `A` to `Z` and
 `0` to `9`, a later cell also a blank; `openingChar` gives the SET 5 character clockwise and the one before it
@@ -918,8 +1019,9 @@ and in what they search, so they are two classes:
   The fill-in searches all types, keeps only those the unit has pages for (`waypointTypeOfIcao`) and skips the VORs
   that are not in the database (`firstInDatabase`, #489 of the KLN 90B); the search is a prefix search, so the answers
   are not filtered by the prefix again. ENT waits for a fill-in that has not answered, then looks the ident up exactly,
-  nearest to the present position first, filtered the same way: none calls the owner's `unknown` (`'creation'` does
-  nothing until session 6 and the entry stays open), several go through the owner's `duplicates`, and one or the chosen
+  nearest to the present position first, filtered the same way: none calls the owner's `unknown` (`'creation'` pushes
+  the creation of a user waypoint, below, and the entry waits for it as for an approval), several go through the
+  owner's `duplicates`, and one or the chosen
   one goes to the approval (`approval: true`) or to the owner's `entered` at once. The owner moves the cursor. CLR
   closes with the old value, CRSR too with the cursor off; a counter drops every answer an input after it made stale.
 
@@ -929,13 +1031,29 @@ that is not a `WaypointEditor` can use it too). It shows page 1 of the waypoint'
 `approval`: the page then holds a detached state, so the type's own waypoint stays (a call). An airport shows APT 1
 to APT 6; APT 4 and APT 5 show their first sub-page, and the inner knob steps to the next page, not through the
 sub-pages (a call), while the page id shows their `+`: the approval forwards `numPages` of the page shown. A user
-waypoint shows the placeholder of USR 1 with its ident (UI 2) until session 6. The page id and the page
+waypoint shows USR 1 to USR 3, never USR 0, and ENT on any of them approves it (the trainer, 2026-12-05). The page id
+and the page
 bar are the shown page's; it has no cursor, and `Ent` flashes. ENT pops it and the field gets the waypoint; CLR pops it
 and the field closes with its old value. The inner knob shows the type's other page and the approval stays. The outer
 knob ends the approval and the entry and shows the next page type counted from the approval's type (`movePageTypeFrom`);
 CRSR ends both and makes the page shown the page of the tree with the cursor on its ident: it builds that page again
 through the shown view's constructor with the props alone, so every class of a view keeps a constructor
 `(props, approval = null)`. Both make the waypoint the type's current one (`makeCurrent`). The pulled knob does nothing.
+
+**The creation of a user waypoint from an untyped field** (`pages/UserWaypointCreationPage.tsx`; design of session 6,
+section 7) is pushed on the page stack by `MainPage.startUserWaypointCreation` when a `WaypointEditor` with `'creation'`
+finds no waypoint at ENT (SET 1, `Ref` of INT 2 and of USR 2; `WPT:` of the Initialization page has its own
+`unknown`). Like the approval it hosts views: `Usr0Page` with the ident and the cursor on `User Pos L/L?`, then
+`Usr1Page` to `Usr3Page`, all built over a `UsrPageState` of the page's own (their `own` parameter), so the USR type's
+state stays as it was. A hosted page has the creation page as its `host` (`UsrPageHost`): its `replaceBy` swaps the view
+through the host instead of `MainPage.setPage`, and its `changeFacility` gives a waypoint to the host instead of
+showing it, whether created (`Present Pos?`, a completed form) or found by the ident cells or a scan. The host then
+pops itself and the editor goes on to the approval with that waypoint. The page id is the view's, the page bar stands
+under USR, and the cursor and the children are the view's, so MainPage gives the knobs to the view while the cursor is
+on. CLR on USR 0 pops it and closes the entry with its old value; with the cursor off the inner knob walks the forms
+(never USR 0) and the outer knob closes the entry and shows the next type counted from USR (`slotClass()` `Usr1Page`).
+A typed ident a user waypoint already has goes to that waypoint's approval (a call). `Ref` of USR 2 opens a creation
+too, also on a USR 2 that a creation page shows, which then pushes a second creation page over the first.
 
 **The Duplicate Waypoint pages** (3-15, 3-16) share the list `controls/DuplicateList.tsx`, a `Field` that is always
 entered, so the cursor controller gives it the outer knob: rows 1 to 3, nearest first, with the count on the first
@@ -989,10 +1107,14 @@ of the sim's globals (`@klncore/testing/sim/`) for both:
   stylesheet, the fonts and their document, the settings, the page tree, the cyclic field, the volatile memory, the
   start-up's timing, the clock and the zones, the receiver's clock, the signal digit, the unit formats, the reference airport search over
   the memory navdata, the cell rules of the ident controls, the formats of a position and the airport rows
-  (`AirportRows.test.ts`).
+  (`AirportRows.test.ts`), the user waypoint slots and their persistor (`UserWaypointPersistor.test.ts`, which also
+  holds the repository's limit by behavior: the 501st add is refused and stored nowhere), and the page tree's slot
+  lookup (`PageTreeController.test.ts`).
 - **render** (happy-dom): `test/render/`. A booted unit on the fake clock, its screen read by position: among them
   the start-up step by step (`PowerOn.test.ts`), each start-up page, the editors (`editors/`), OTH 1, OTH 2, SET 1,
-  SET 2, SET 5, SET 8 and SET 12, the waypoint pages, the airport pages (`AptPage.test.ts`, `Apt6Page.test.ts`), the approval and the Duplicate Waypoint page (`pages/`), the
+  SET 2, SET 5, SET 8 and SET 12, the waypoint pages, the airport pages (`AptPage.test.ts`, `Apt6Page.test.ts`), the
+  USR pages (`Usr0Page.test.ts`, `UsrPage.test.ts`), the pushed creation (`UserWaypointCreationPage.test.ts`), OTH 4
+  and OTH 5, the approval and the Duplicate Waypoint page (`pages/`), the
   ident controls and the bearing line (`controls/`), keyboard mode (`controls/PageContainer.test.ts`,
   `services/KeyboardService.test.ts`), the receiver (`Receiver.test.ts`), the services in the props
   (`Wiring.test.ts`: the scan lists, the nearest VOR, the magnetic model) and the storage.
@@ -1043,6 +1165,12 @@ classes are tested in `klncore`.
 - **`GatedFacilityClient.ts`:** a facility client over the memory client that holds the searches and loads back while
   it is closed, until the test releases one by its description (`search <prefix>`, `get <ident>`) or all; nearest
   sessions pass through. The tests of late answers use it.
+- **`userWaypoints.ts`:** `addUserWaypoint(props, ident, lat, lon)` adds a user waypoint to the unit's repository as a
+  creation does, so the persistor writes its slot and the scan list takes it.
+- **`geo.ts`:** the expected values of INT 2 and USR 2, computed independently of the unit's code: `fromTo` (the great
+  circle bearing and distance), `destination` (the point at a bearing and distance, on the sim's earth by default),
+  `expectedRows` (rows 2 to 4 for a waypoint seen from a reference), and `heldReferenceSearches`, which replaces the
+  unit's nearest VOR search by one whose answers the test gives.
 - **`waypointPages.ts`:** `showPage(unit, type, number)`, the page area's rows and mask (`pageRows`, `pageMask`) and
   `testFacility`. **`identEntry.ts`:** `SET5_KEY`, the storage key of SET 5, and `typeIdent`, an ident entered in an
   untyped field by the knobs.
@@ -1063,7 +1191,9 @@ classes are tested in `klncore`.
       what is kept over a power cycle.
     - `mainPage(unit)`, `showTestPage` and `showOverlayTestPage`; `flashLooks(unit)`, one flash cycle of four display
       ticks with the masks of the lit ticks and the dark tick; `editorsUnit()`, a powered unit with the
-      `EditorsTestPage` and the cursor on its date.
+      `EditorsTestPage` and the cursor on its date; `measureEditorsUnit()`, the same with the `MeasureEditorsTestPage`
+      of the radial and the distance editor; `enterDigits(unit, digits)`, digits typed part by part into the editor
+      that has the cursor.
     - Test pages outside the tree: `FieldsTestPage`, `ScanTestPage`, `NoFieldTestPage`, `ScreensTestPage`,
       `StatusRowTestPage`, `NoBarTestPage`, `InnerKnobTestPage`, `FullScreenTestPage`, `FullScreenFieldsTestPage`,
       `CursorOnCyclicTestPage` (a cyclic field with the cursor before the first render) and `EditorsTestPage` (every
@@ -1110,9 +1240,9 @@ KLN 90B, read from a figure where nothing better shows it, or chosen, and marked
   first and the other by the scan in the list's order; the look-ups without a fix from the last known position; the
   Duplicate page's scrolling and its count on the first visible row; the Duplicate page as a full-screen page during
   the start-up; the bearing line without a fix as dashes; an approved waypoint does not become its type's current one,
-  except by the approval's outer knob and CRSR; `'creation'` doing nothing until session 6; a waypoint page before its
-  list answered; `NoSuch Wpt` staying until the next input; no keyboard mode on the start-up pages; ENT waiting for a
-  fill-in that has not answered; any digit toggling OTH 2's deselection; `*KYBD*` steady, as `*CRSR*` is.
+  except by the approval's outer knob and CRSR; a waypoint page before its list answered; `NoSuch Wpt` staying until
+  the next input; no keyboard mode on the start-up pages; ENT waiting for a fill-in that has not answered; any digit
+  toggling OTH 2's deselection; `*KYBD*` steady, as `*CRSR*` is.
 - The calls of session 5 (its design, section 11): HELIPORT before MILITARY before PRIVATE; a half-hour zone cut to
   the whole hour; `GPS` for GPS and RNAV approaches, LOC, LDA and SDF as non-precision, visual and unknown types as
   none; a TMA or CTA by its name before its class; a zone never answered leaving row 1 of APT 3 blank;
@@ -1121,3 +1251,12 @@ KLN 90B, read from a figure where nothing better shows it, or chosen, and marked
   walking the six pages and not the sub-pages; the cursor staying on a remark line after `Full`; a late answer
   dropping an open remark line; ENT on an untouched blank line storing a blank remark; the rule of a runway
   numbered by true heading.
+- The calls of session 6 (its design, section 11, and the build): the L/L template entered longitude first creates at
+  the ENT that completes both; on the pushed creation page a typed ident a user waypoint has goes to its approval, the
+  pulled knob with the cursor off does nothing, and CRSR back on starts on ident cell 0; the outer knob's cancel of an
+  open entry on the pushed creation page, which no test can observe, kept for parity with the approval; after a `Rad`
+  or `Dis` edit USR 2 keeps the reference shown, and the nearest VOR comes back with a new page; a `Dis` entry with an
+  undefined radial taken without a move; the bearing line at the waypoint's own position showing 0 on every waypoint
+  page; on OTH 4 and OTH 5 a row under the cursor with the prompt look, ENT and the inner knob doing nothing on a row
+  without the question, the outer knob clockwise dropping the question and moving down, and a list that shrinks below
+  its scroll showing its last entries.

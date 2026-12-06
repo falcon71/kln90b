@@ -1910,3 +1910,66 @@ KVOK, C29, KIMT, KISW and a few small fields. All results are observed unless ma
   the Initialization page with `NoSuch` / ` Wpt` over `WPT: BBA` by an earlier check, closed here with the position
   N 43°07.01' W 88°17.06' (BAE) unchanged and ENT on the following pages; no remark stored (OTH 5 empty); the APT
   page group now shows WI01 on APT 5 (it showed KMWC on APT 1); FPL 0 and user waypoints not touched.
+
+**2026-12-05** (session 6 of the KLN 89: the user waypoint pages, an agent check of about two hours; cells 0 to 22 of
+the whole screen, the page area 7 to 22; user waypoints 9A, 9B and AA existed and were left alone; test waypoints ZQA
+to ZQF and their remarks were deleted afterwards)
+- **USR 0** appears on the very click that leaves the typed ident without a user waypoint match, from USR 1, 2 or 3,
+  at the first character as at the second (high). Only user waypoints are searched: `O` and `OSH` give USR 0. With the
+  cursor off the page id is `USR 0` at once. Rows: ` 9C    USR at:  ` (ident 8-12, `USR at:` 14-20),
+  ` User Pos L/L?  `, ` User Pos R/D?  `, ` Present Pos?   ` (8-20, 8-20, 8-19). A click there blanks the cells after
+  it, with no fill-in; a click that matches shows the waypoint on the page number USR 0 replaced. The inner knob does
+  nothing on USR 0. The outer knob away and back shows USR 1 of the last stored waypoint shown, a fill-in while typing
+  included (the rule medium).
+- **The cursor on USR 0** (high): the ident cells 8-12, then the three prompts; `Present Pos?` is the end. A prompt
+  under the cursor is underlined over 8-20 and flashes as a whole, with the `Ent` prompt flashing in the status column.
+- **L/L creation** (high unless noted): ENT on `User Pos L/L?` shows the template `   _ __°__.__'  `,
+  `   ____°__.__'  `, `>---°To ----nm  ` with the cursor on the latitude (10-20); the page id is `USR 1` (medium).
+  The cursor stops on the ident cells, the latitude and the longitude (medium). ENT after the degrees alone takes
+  `N 44°00.00'` and moves the cursor to the longitude. Nothing is created after the latitude alone (twice). CLR without
+  an open entry does nothing; during one it brings back the template (medium). After the longitude's ENT: USR 1 of the
+  new waypoint, cursor off. During the template USR 2 shows the blank R/D form and USR 3 `  No Matching   ` /
+  `   Waypoint     `; a latitude and a longitude entered on USR 1 after `User Pos R/D?` also create the waypoint.
+- **Present Pos?** (high): USR 1 of the new waypoint at the present position, cursor off, `>  0°To  0.0nm`.
+- **The R/D form:** page id `USR 2` (medium). With the cursor on Ref the inner knob opens the Ref entry; with it off
+  it walks USR 3 and USR 1 (medium).
+- **USR 1 of a stored waypoint:** CRSR lands on ident cell 8; the stops are the ident cells, the latitude (10-20), the
+  longitude and the bearing (8-13), the last (high). Opening the latitude clears it; ENT on a changed latitude moves the
+  cursor to the longitude, on a changed longitude to the bearing, the cursor staying on (medium).
+- **USR 3:** `[Remarks]` in row 2, 9-17 (high); a remark line is 16 cells, 7-22, as on APT 6; the stops are the ident
+  cells and lines 1 to 3 (medium). **Trainer defect (high, twice):** after ENT on a remark line the display freezes, and
+  USR 3 of a waypoint with a remark never shows, also after a relaunch; the remark is stored (OTH 5 lists it).
+- **OTH 4** (high): header `User Waypoints` 7-20; each row only the ident, 13-17 (no waypoint was in a plan). CRSR
+  lands on the top visible entry; the outer knob moves down to row 4, then scrolls one entry per click and stops at
+  the last; up, it scrolls up and then goes to the `Leg` field of the status column (medium). CLR shows
+  ` Del  ZQD    ?  ` (`Del` 8-10, ident 13-17, `?` 20), underlined 8-20 and flashing, with `Ent`. ENT: the entries
+  below move up into the row and the cursor stays; deleting the last entry leaves a blank row with the cursor, still a
+  stop. Deleting a waypoint with a remark also removed the remark from OTH 5 (medium). After a relaunch the USR type
+  showed the first waypoint, its saved waypoint deleted (medium). The maintainer: OTH 4 without user waypoints shows
+  its header alone, and the USR type then shows USR 0 for the ident `0` with the creation choices.
+- **OTH 5:** header `Wpts w/Remarks` 7-20; the ident 13-17, `U` in 19 (high). Without a remark the header alone (high).
+  The delete question ` Del  ZQC   U?  ` (`U` 19, `?` 20); after ENT the waypoint stayed on OTH 4 and its USR 3
+  showed `[Remarks]` again (medium).
+- **The creation from SET 1 and INT 2 `Ref`** (medium): ENT on an ident no waypoint has shows the creation choices
+  with the cursor on `User Pos L/L?`; the outer knob back reaches the ident cells. `Present Pos?` or an L/L creation
+  shows the approval: USR 1 of the new waypoint, the ident reversed and flashing, `Ent` flashing, page id `USR 1`. Its
+  ENT gives SET 1 the waypoint with its position and the cursor on `Ok?`, and INT 2 the waypoint as Ref with the cursor
+  on Ref. CLR on the creation choices returns to the field with its old value and creates nothing. The first inner
+  click in these ident fields gave `B` (`BAE`): the trainer's SET 5 character.
+- **The approval of a user waypoint** (high): the inner knob walks USR 1, 2, 3 and around, never USR 0, the ident
+  flashing on each; ENT on USR 3 approves too. Its USR 2 showed the nearest VOR (`BJB 287.2° 17.0nm`); for a waypoint
+  at the BAE VOR's own position `Rad: ---.-°` and `Dis:  0.0nm`.
+- **The scan** with the pulled knob (high): alphabetical with digits first, stopping at the last waypoint; past the
+  first it goes on into the nearest user waypoints from the farthest (the rank flashing in 14) and stops at rank 1.
+- Left behind: the trainer running maximized on OTH 5, cursor off, knob pushed in; relaunched once because of the
+  freeze (FPL 0 BAE OSH FAH C29 with OSH active came back unchanged); SET 1 unchanged; 9A, 9B and AA untouched.
+
+**2026-12-05** (the maintainer's checks for session 6 of the KLN 89, after the agent check above)
+- OTH 4 without user waypoints shows its header `User Waypoints` alone (screenshot); the USR type then shows USR 0
+  for the ident `0` with the creation choices. On an empty OTH 4 or OTH 5 CRSR puts the cursor on row 2; ENT, CLR and
+  the inner knob do nothing there, and the outer knob moves the cursor to rows 3 and 4.
+- The creation choices opened from SET 1 move the page bar to USR. With the cursor turned off, the outer knob goes to
+  INT counterclockwise and to ACT clockwise, the normal page order. A creation left half finished that way is lost:
+  back on USR the page shows the type's old waypoint, not the ident entered on SET 1.
+- A change of the ident on the USR page cancels a creation in progress; changing the ident back brings nothing of the
+  entered data back.

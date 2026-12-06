@@ -263,7 +263,7 @@ design says that it is one.
 | 3 | GPS receiver and present position | done, 2026-12-05 |
 | 4 | Data entry, the VOR, NDB and INT pages, keyboard input | done, 2026-12-05 |
 | 5 | Airport pages | done, 2026-12-05 |
-| 6 | User waypoints | open |
+| 6 | User waypoints | done, 2026-12-06 |
 | 7 | Nearest | open |
 | 8 | Direct To, NAV 1 to 3 and the message page | open |
 | 9 | Outputs to the aircraft | open |
@@ -610,6 +610,57 @@ Against the plan:
 - **Done when:** the six pages of several airports match what the guide's figures show for the same kind of data.
 
 ### 6. User waypoints
+
+**Done 2026-12-06** on the branch `kln89-session6-user-waypoints`. The design is
+[docs/superpowers/specs/2026-12-05-session-6-user-waypoints-design.md](superpowers/specs/2026-12-05-session-6-user-waypoints-design.md),
+the plan [docs/superpowers/plans/2026-12-05-session-6-user-waypoints.md](superpowers/plans/2026-12-05-session-6-user-waypoints.md),
+and [docs/architecture.md](architecture.md) describes what was built. Nothing moved to the core; the core gained
+`isUserWaypointIcao` and the remark rule of #563. Against the plan:
+
+- **#563 was taken into the session** (the maintainer, 2026-12-05), for both units: a remark goes with its waypoint.
+  The repository's removal of a user waypoint deletes its remark, and once after each boot `RemarksManager.dropMissing`
+  drops a remark whose waypoint no longer exists (a user waypoint by the repository, any other by an ident search; a
+  search that fails keeps the remark). The maintainer first chose to keep such remarks, and took #563 in once the
+  trainer check showed that the trainer deletes them. The KLN 89's boot restores the user waypoints before the check.
+- **The KLN 90B changed beyond its import paths** in these places, which the maintainer is told of: `KLN90BCore` runs
+  `dropMissing` after `migrate`; tests that stored remarks for airports missing from their test data gained those
+  airports (`Apt5Page.test.ts`, `FailurePersistence.test.ts`, and the KLN 89's `Apt6Page.test.ts` likewise); new tests
+  in `Oth4Page.test.ts` (#563) and `SupPage.test.ts` (the pins of #569).
+- **#569 filed for the KLN 90B, pinned, not fixed:** SUP and INT give a waypoint on its reference VOR a radial that
+  is not a number, and a DIS entry then stores a position that is not a number. Two `it.fails` tests pin it.
+- **Two KLN 89 bugs fixed on the side:** INT 2 searched no reference for the intersection INT 1 gives back when it is
+  left on an ident without a match; and INT 2 showed a radial that is not a number for an intersection on its
+  reference, now dashes.
+- **`facilityRepository` joined the props:** the facility loader keeps its repository private, and the USR pages and
+  OTH 4 change it. `FourLinePage` gained `slotClass()` and `standIn()` for the tree controller and
+  `innerKnobWalksPages()` for `MainPage`, all for USR 0, which stands in the slot of the page it replaced.
+- **The bearing line shows a bearing of 0, not dashes,** for a waypoint at the present position, on every waypoint
+  page: the trainer showed it on USR 1 after `Present Pos?`.
+- **USR 2's own `Ref` also starts a creation** for an ident no waypoint has (the note on 4-30), nested in a pushed
+  creation too. A `Dis` entry with an undefined radial (a waypoint on its reference) is taken without a move, as
+  #286 has it without a reference (a call).
+- **The entry "`ReferenceAirportSearch` and user airports" of "Left for later" was closed without a change:** it does
+  not apply to the KLN 89, whose user waypoints are positions only, never airports (design, section 10). The KLN 90B's
+  own search is not touched.
+- **The repository's limit is pinned by behavior:** a test stores 500 user waypoints and is refused the 501st, which
+  is stored nowhere (`UserWaypointPersistor.test.ts`); the USR pages' `USR DB` / `Full` has its tests on USR 0.
+- **The trainer checks of 2026-12-05** (an agent's of about two hours, and the maintainer's) are in the trainer
+  record. They found a trainer defect: USR 3 of a waypoint with a remark freezes the trainer's display, so USR 3's
+  lines are built as APT 6's.
+- **The tick cost,** measured on 2026-12-06 with a throwaway benchmark in Node over 500 stored slots, repeated, the
+  first and cold run left out:
+    - The restore of the slots at the boot (`UserWaypointPersistor.restore`, one synchronous stretch), first built in
+      the order of the slots: 1.0 to 1.4 ms with the waypoints scattered, but 5.6 to 6.9 ms when the slots lie in the
+      order of their latitude (the cold first run took up to 10 ms), which is the order of waypoints created along a
+      north-south line. The cause is the SDK's k-d tree of the repository, which rebuilds itself again and again when
+      its points come sorted (the final review). The restore now reads the slots in bit-reversed order: re-measured
+      the same day over all slots, 0.7 to 0.9 ms in latitude order (7 to 9 ms at ten times slower) and 0.8 to 1.3 ms
+      scattered (8 to 13 ms), with a single outlier of 4 ms, likely a garbage collection; the cold first run took about
+      1 ms. It runs once, while the flight loads, not in a tick.
+    - The user scan list's build and its rebuild after a change: the longest synchronous stretch, a search of the
+      repository with the list's handling of its answer, 1.2 ms (12 ms at ten times slower). An add or a remove with
+      its sync handlers took 0.4 ms.
+- **The calls of the session** are in "Left for later" ("No source: the calls of session 6").
 
 **Goal:** the pilot creates, uses and deletes user waypoints, and they are kept.
 
@@ -963,31 +1014,12 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-**Session 6:**
-
-- The creation of a user waypoint from an ident without a waypoint, on SET 1 and on `Ref` of INT 2: ENT on such an
-  ident does nothing until then and the entry stays open (`WaypointEditorOptions.unknown` `'creation'`).
-- The approval of a user waypoint shows the placeholder of USR 1 (`WaypointConfirmPage.viewsOf`), as the airport's
-  does; the user waypoints' scan list is not built either (`SCANLIST_TYPES`).
-- The area of a user waypoint on the Duplicate Waypoint page is blank, by the trainer (`DuplicateList.tsx`); a user
-  waypoint is told by `isUserWaypoint` (`data/navdata/WaypointTypes.ts`), so check both against the KLN 89's own user
-  waypoints.
-- `ReferenceAirportSearch` asks the nearest search for a fixed small number of candidates and skips user waypoints, so
-  several user airports nearer than the nearest data base airport would leave the reference blank: raise the number or
-  filter in the search when user waypoints exist.
-- Pin the repository's limit of user waypoints by a behavior test (storing one more than the limit).
-- The user waypoint pages need the constructor `(props, approval = null)` for `WaypointConfirmPage.cursorPressed`, as
-  the airport pages do (session 5).
-- The OTH 5 list of the waypoints with remarks, with its deletion: the core's store keeps a remark cleared to blank
-  lines (#567), and only the list's deletion (`RemarksManager.deleteRemarks`) removes it, so until OTH 5 exists a
-  remark once entered cannot be removed.
-- The remarks of user waypoints on USR 3, through the core's store (`props.remarks`), which is keyed by the ICAO and
-  counts them among the 100.
-
 **Session 7:**
 
 - The nearest lists in front of the scan lists (3-23): the scan with the cursor off stops at the first waypoint of
-  the list until then (`WaypointPage`).
+  the list until then (`WaypointPage`). The user waypoints have theirs too: past the first user waypoint the trainer's
+  scan goes on into the nearest user waypoints from the farthest, the rank flashing in cell 14, and stops at rank 1
+  (the trainer, 2026-12-05).
 - Whether the nearest airports (3-28, SET 6) include heliports: the KLN 90B filters them out by the airport class,
   the KLN 89's data base holds them, and its airport scan list and APT pages show them (design of session 5,
   section 6a; CLAUDE.md). Decide from the guide and the trainer instead of copying the KLN 90B's filter.
@@ -1003,7 +1035,18 @@ What a session could not finish, under the session that will take it.
 - Replace the glyph `self-test-cdi` of the Self Test page with the deviation indicator of this session.
 - The first normal page after the start-up by the last active waypoint (3-7); it is NAV 1 until then
   (`PageManager.startMainPage`).
-- The arrow of the active waypoint in cell 7 of the VOR, NDB and INT pages; the cell is kept blank until then.
+- The arrow of the active waypoint in cell 7 of the VOR, NDB, INT and USR pages and on the rows of OTH 4; the cells
+  are kept blank until then.
+- The refusal to delete the active waypoint on OTH 4, `Active` / `Wpt` (appendix C); OTH 4 deletes any user waypoint
+  until then (`Oth4Page.delete`).
+- `Save WPT at` of NAV 2, which stores the present position as a user waypoint named `USR##` (4-31), through the USR
+  pages' creation (`UsrPage.createWaypoint`).
+- Filter the user waypoints by the region `USER_WAYPOINT` once temporary waypoints (region `XY`) reach the
+  repository: `Oth4Page.entries` and `UsrPage.takeEmptyIdent` count every `FacilityType.USR`, a temporary waypoint
+  included, so it would be listed on OTH 4 and keep a fresh USR type from the ident `0`.
+- The `icao` field of a user waypoint restored by `UserWaypointPersistor` or created on the USR pages holds the V2
+  string, not the V1 string the SDK's facilities carry there. Check every reader of the field before the flight
+  planner's mirror (session 21) uses it, or fill it with the V1 string.
 
 - Replace the message prompt event of session 1 (`MessagePromptEvents` in `src/controls/StatusColumn.tsx`, a state
   kept in the bus cache) by the status column asking the message handler through a function, as the KLN 90B's status
@@ -1031,10 +1074,16 @@ What a session could not finish, under the session that will take it.
 - Check in the trainer whether a prompt in the page area (`Use?` of a flight plan) loses its underline on the dark
   tick, as the prompts of the start-up pages do. `Button` does so everywhere until then
   (`kln89/src/controls/Button.tsx`). The `Ok?` of SET 1 is the first such prompt in the page area.
+- The number of the flight plan that holds a user waypoint, on its row of OTH 4, and the refusal to delete it,
+  `Used` / `In Fpl` (3-65, appendix C). Neither has a cell yet (`WaypointListPage.tsx`): the trainer check had no
+  waypoint in a plan.
+- The same filter by the region `USER_WAYPOINT` as under session 8, if the flight plans' temporary waypoints come with
+  this session: `Oth4Page.entries` and `UsrPage.takeEmptyIdent` count every `FacilityType.USR`.
 
 **Session 13:**
 
-- The mode field as the cursor's stop counter-clockwise from the first field of SET 2 and SET 8 (the trainer); the
+- The mode field as the cursor's stop counter-clockwise from the first field of SET 2 and SET 8, and above the top
+  row of the lists of OTH 4 and OTH 5, where the trainer shows `Leg` (the trainer; 2026-12-05 for the lists); the
   outer knob stops at the first field until then.
 - The line `Mag Var:` of SET 2 as a field, with the manual variation; it is fixed text until then.
 - The manual variation and the OBS waypoint in the `MagvarState` of the KLN 89's memory (`VolatileMemory.magvar`):
@@ -1060,6 +1109,9 @@ What a session could not finish, under the session that will take it.
 
 **Session 22:**
 
+- A bulk `KLNFacilityRepository.addAll` for both units' restores: one insert into the k-d tree (`insertAll`) and one
+  sync event for all the waypoints, instead of one of each per waypoint. The KLN 89's restore reads its slots in
+  bit-reversed order to keep the tree from rebuilding, which a bulk insert makes unnecessary.
 - The bus topic `KLNfacilityrepo_sync` of the core's `KLNFacilityRepository`: two units in one aircraft would share
   it and see each other's user waypoints. Decide with the unit's own identity whether the KLN 89 gets a topic of its
   own.
@@ -1108,6 +1160,17 @@ sub-pages; the cursor staying on a remark line after `Full`; a late answer dropp
 untouched blank line of an airport without a remark storing a blank remark; the rule of a runway numbered by true
 heading.
 
+**No source: the calls of session 6** (design, section 11, and the build). They stay as built until a source says
+otherwise: the L/L template entered longitude first creates at the ENT that completes both; on the creation page
+pushed from SET 1 or INT 2 a typed ident a user waypoint already has goes to its approval, the pulled knob with the
+cursor off does nothing, and CRSR back on starts on ident cell 0; the outer knob's cancel of the field's entry on the
+pushed creation page cannot be observed and is kept for parity with the approval; after a `Rad` or `Dis` edit USR 2
+keeps the reference shown, and the nearest VOR comes back with a new page; a `Dis` entry with an undefined radial is
+taken without a move; the bearing line at the waypoint's own position shows 0 on every waypoint page; on OTH 4 and
+OTH 5 a row under the cursor has the prompt look, ENT and the inner knob on a row without the question do nothing,
+the outer knob clockwise drops the question and moves down, and a list that shrinks below its scroll shows its last
+entries.
+
 **No session: a test.**
 
 - No core test holds `KLNMagvar.isMagvarValid` and `getCurrentMagvar` against a `MagvarState` of its own (an OBS
@@ -1129,7 +1192,14 @@ Real bugs that were not cheap to fix in the session that found them ("What holds
 what is wrong, how to see it (input, observed and expected), where in the code, the date, and the session that will
 work in that area next, if one will.
 
-*Nothing yet.*
+- **USR 2's R/D creation shows entered values that do not match the stored waypoint** (2026-12-06, the final review
+  of session 6). On the USR type, start the R/D form for an ident (9C), type the same ident into `Ref`, which pushes
+  its creation; choose `Present Pos?` and approve, so Ref holds the new 9C; then enter Rad and Dis. The ENT that fills
+  the last of the three finds 9C stored, and `UsrPage.createWaypoint` returns it without replacing it, but
+  `Usr2Page.createIfComplete` keeps the entered Rad and Dis as the page's values: USR 2 shows `Rad: 164.0`, `Dis:
+  13.0nm` for a waypoint at its reference, until the page changes. Nothing is stored wrong. Expected: the entered values
+  kept only when the waypoint was really added, otherwise the nearest VOR as for any waypoint shown. The next session
+  in the area: none planned; fix it on the side when one touches USR 2.
 
 ## Where each page is built
 
@@ -1231,3 +1301,11 @@ work in that area next, if one will.
       Two bugs of the waypoint pages showed only after a page turn while the other page of the type showed an ident
       without a match: the page tree builds the next page before the page left gives its waypoint back. A page that
       reads the type's state in its constructor needs a test entered that way.
+- **2026-12-06,** the close of session 6: block 6 done. #563 came into the session for both units, and #569 was filed
+  for the KLN 90B and pinned. The entry on `ReferenceAirportSearch` and user airports was closed: it does not apply to
+  the KLN 89. New entries of "Left for later" under sessions 7, 8, 10 and 13, and the calls of the session. Learned:
+    - A trainer check reversed a decision taken without one: the maintainer chose to keep the remark of a deleted
+      waypoint and took #563 in once the trainer showed that it deletes the remark. What becomes of the data that
+      hangs on a deleted thing is worth a trainer check before the design decides it.
+    - The tick cost of a list depends on its order as well as on its length: the restore of 500 slots in the order of
+      their latitude cost five times what scattered slots cost. A benchmark needs the unfavorable order too.
