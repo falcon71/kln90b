@@ -498,7 +498,7 @@ export class KLN90BCore {
                 this.messageHandler,
                 new RollSteeringController(sensors, memory, this.planeSettings),
             ], [
-                new SignalOutputFillterTick(sensors),
+                new SignalOutputFillterTick(sensors.out),
             ]);
 
         this.simvarSync = new SimVarSync(this.powerSupply, this.planeSettings, interconnect, this.tickManager, modeController, this.pageManager, brightnessManager, this.wtFlightplanSync, this.hardware, failureOutputs);

@@ -1,14 +1,18 @@
 import {CalcTickable} from "@klncore/TickController";
-import {Sensors} from "../Sensors";
+
+/** What the tick drives: the outputs of the unit that analog circuitry filters */
+export interface FilteredOutputs {
+    setFilteredOutputs(): void;
+}
 
 export class SignalOutputFillterTick implements CalcTickable {
 
 
-    constructor(private readonly sensors: Sensors) {
+    constructor(private readonly outputs: FilteredOutputs) {
     }
 
     public tick(): void {
-        this.sensors.out.setFilteredOutputs();
+        this.outputs.setFilteredOutputs();
 
     }
 
