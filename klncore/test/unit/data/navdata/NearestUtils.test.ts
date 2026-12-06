@@ -1,5 +1,5 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {BitFlags, BoundaryType, EventBus, FacilityType, VorClass, VorType} from '@microsoft/msfs-sdk';
+import {BitFlags, BoundaryType, EventBus, FacilitySearchType, FacilityType, VorClass, VorType} from '@microsoft/msfs-sdk';
 import {ActualFacilityClient, KLNFacilityLoader} from '../../../../src/data/navdata/KLNFacilityLoader';
 import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
 import {NearestUtils} from '../../../../src/data/navdata/NearestUtils';
@@ -48,6 +48,43 @@ describe('NearestUtils.getNearestLowHighVor, the nearer of a database and a repo
         repo.add(qqv());
 
         expect((await utils.getNearestLowHighVor(47.0, 8.0))?.icaoStruct.ident).toBe('QQV');
+    });
+});
+
+describe('NearestUtils without VOR searches', () => {
+    async function setup() {
+        const repo = KLNFacilityRepository.getRepository(new EventBus(), MAX_USER_WAYPOINTS);
+        const client = new MemoryFacilityClient([vor('DBV', 47.1, 8.0)]);
+        const opened: unknown[] = [];
+        const start = client.startNearestSearchSessionWithIcaoStructs.bind(client);
+        client.startNearestSearchSessionWithIcaoStructs = ((type: unknown) => {
+            opened.push(type);
+            return start(type as never);
+        }) as typeof client.startNearestSearchSessionWithIcaoStructs;
+        const loader = new KLNFacilityLoader(client as unknown as ActualFacilityClient, repo);
+        return {loader, opened};
+    }
+
+    it('opens no VOR session without VOR searches', async () => {
+        const {loader, opened} = await setup();
+        const utils = new NearestUtils(loader, {vorSearches: false});
+        await utils.init();
+
+        expect(opened).toEqual([FacilitySearchType.Boundary]);
+        //A Promise-returning call rejects, never throws at the call
+        let vor: Promise<unknown> | undefined;
+        let lowHighVor: Promise<unknown> | undefined;
+        expect(() => vor = utils.getNearestVor(47, 8)).not.toThrow();
+        expect(() => lowHighVor = utils.getNearestLowHighVor(47, 8)).not.toThrow();
+        await expect(vor).rejects.toThrow('NearestUtils: VOR searches are off');
+        await expect(lowHighVor).rejects.toThrow('NearestUtils: VOR searches are off');
+    });
+
+    it('opens both VOR sessions by default', async () => {
+        const {loader, opened} = await setup();
+        await new NearestUtils(loader).init();
+
+        expect(opened).toEqual([FacilitySearchType.Vor, FacilitySearchType.Vor, FacilitySearchType.Boundary]);
     });
 });
 

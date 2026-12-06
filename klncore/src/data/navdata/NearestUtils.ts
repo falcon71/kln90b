@@ -40,10 +40,24 @@ export class NearestUtils {
     private readonly airspaceMap = new AirspaceAreas();
     private airspaceQueue: Promise<unknown> = Promise.resolve();
 
-    public constructor(private readonly facilityLoader: FacilityClient) {
+    /**
+     * @param facilityLoader
+     * @param options vorSearches: whether init opens the two VOR sessions. A unit with a nearest VOR of its own turns
+     * them off, and getNearestVor and getNearestLowHighVor then reject
+     */
+    public constructor(private readonly facilityLoader: FacilityClient, private readonly options: { vorSearches: boolean } = {vorSearches: true}) {
     }
 
     public async init() {
+        if (this.options.vorSearches) {
+            await this.initVorSearches();
+        }
+
+        const session = await this.facilityLoader.startNearestSearchSessionWithIcaoStructs(FacilitySearchType.Boundary) as NearestBoundarySearchSession;
+        this.airspaceSession = new NearestLodBoundarySearchSession(DefaultLodBoundaryCache.getCache(), session, 0.5);
+    }
+
+    private async initVorSearches() {
         this.vorSession = await this.facilityLoader.startNearestSearchSessionWithIcaoStructs(FacilitySearchType.Vor);
         //KLN 90B 3-50: the closest VOR, of any class (a user VOR has the class Unknown, #206)
         this.vorSession!.setVorFilter(
@@ -59,10 +73,6 @@ export class NearestUtils {
             BitFlags.union(BitFlags.createFlag(VorType.VOR), BitFlags.createFlag(VorType.VORDME), BitFlags.createFlag(VorType.VORTAC)),
         );
         this.lowHighVorSearch = new NearestVorSearch(this.facilityLoader, lowHighVorSession, LOW_HIGH_VOR_RADIUS_NM);
-
-        const session = await this.facilityLoader.startNearestSearchSessionWithIcaoStructs(FacilitySearchType.Boundary) as NearestBoundarySearchSession;
-        this.airspaceSession = new NearestLodBoundarySearchSession(DefaultLodBoundaryCache.getCache(), session, 0.5);
-
     }
 
     /**
@@ -73,6 +83,9 @@ export class NearestUtils {
      */
     public getNearestVor(lat: Latitude, lon: Longitude): Promise<VorFacility | null> {
         //#206: one search at a time, and the nearer one of the database VOR and the user VOR is the reference
+        if (!this.options.vorSearches) {
+            return NearestUtils.vorSearchesOff();
+        }
         return this.vorSearch!.search(lat, lon);
     }
 
@@ -83,7 +96,15 @@ export class NearestUtils {
      * @param lon
      */
     public getNearestLowHighVor(lat: Latitude, lon: Longitude): Promise<VorFacility | null> {
+        if (!this.options.vorSearches) {
+            return NearestUtils.vorSearchesOff();
+        }
         return this.lowHighVorSearch!.search(lat, lon);
+    }
+
+    /** A VOR search of a unit that turned them off: the call rejects, as a Promise-returning call should, never throws */
+    private static vorSearchesOff(): Promise<never> {
+        return Promise.reject(new Error('NearestUtils: VOR searches are off'));
     }
 
     /**

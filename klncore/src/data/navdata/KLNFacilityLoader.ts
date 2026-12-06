@@ -14,6 +14,7 @@ import {
     GeoPoint,
     ICAO,
     IcaoValue,
+    IntersectionFacility,
     Metar,
     NdbFacility,
     NearestAirportFilteredSearchSession,
@@ -485,11 +486,21 @@ export class KLNFacilityLoader implements FacilityClient {
             case FacilitySearchType.Vor:
                 typ = FacilityType.VOR;
                 break;
+            case FacilitySearchType.Intersection:
+                typ = FacilityType.Intersection;
+                break;
+            case FacilitySearchType.User:
+                typ = FacilityType.USR;
+                break;
             default:
                 throw new Error(`Unsupported searchtype: ${type}`);
         }
 
         const repoSession = new KLNNearestRepoFacilitySearchSession<any>(this.facilityRepo, repoSessionId, typ);
+        if (type === FacilitySearchType.User) {
+            //The user waypoints live in the repository alone; the sim has none of the unit's
+            return repoSession as any as NearestSearchSessionTypeMap<NearestIcaoSearchSessionDataType.Struct>[T];
+        }
         const coherentSession: any = await this.actualFacilityLoader.startNearestSearchSessionWithIcaoStructs(type);
 
 
@@ -498,6 +509,8 @@ export class KLNFacilityLoader implements FacilityClient {
                 return new KLNNearestAirportFacilitySearchSession(repoSession, coherentSession) as any as NearestSearchSessionTypeMap<NearestIcaoSearchSessionDataType.Struct>[T];
             case FacilitySearchType.Vor:
                 return new KLNNearestVorSearchSession(repoSession, coherentSession) as any as NearestSearchSessionTypeMap<NearestIcaoSearchSessionDataType.Struct>[T];
+            case FacilitySearchType.Intersection:
+                return new KLNCoherentNearestSearchSession<IntersectionFacility, NearestSearchSession<IcaoValue, IcaoValue>>(repoSession, coherentSession) as any as NearestSearchSessionTypeMap<NearestIcaoSearchSessionDataType.Struct>[T];
             case FacilitySearchType.Ndb:
                 return new KLNCoherentNearestSearchSession<NdbFacility, NearestSearchSession<IcaoValue, IcaoValue>>(repoSession, coherentSession) as any as NearestSearchSessionTypeMap<NearestIcaoSearchSessionDataType.Struct>[T];
             default:
