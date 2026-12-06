@@ -1,0 +1,356 @@
+# KLN 89 trainer, 2026-12-06, session 8a: screen text read dot by dot from COM screenshots every 0.4-0.5 s
+# Only frames whose text changed are listed. Glyph names: D = Direct To symbol (cell 14), A = active-waypoint arrow (cell 15),
+# + = CDI dot, ??? = CDI center (needle and TO triangle), S?S = FROM triangle, o = degree, Mm = message prompt (cells 0-1).
+# Columns: time (HHMMSS.fff, host clock) then the four rows, each as status column (cells 0-5) | page area (cells 7-22).
+
+## Run 1: Direct To KHXF, 179 kt, turn anticipation disabled, NAV 1 shown
+    155915.352  2.1nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :43
+    155916.353  2.1nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :42
+    155918.380  2.0nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :40
+    155920.398  1.9nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :38
+    155922.914  1.8nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :35
+    155923.930  1.7nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :34
+    155925.431  1.7nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :34
+    155925.932  1.7nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :33
+    155926.432  1.7nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :33
+    155926.944  1.6nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :31
+    155927.460  1.6nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :31
+    155927.961  1.6nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :31
+    155928.462  1.5nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :30
+    155930.493  1.5nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :29
+    155931.493  1.4nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :27
+    155931.993  1.4nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :27
+    155932.505  1.4nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :27
+    155933.006  1.4nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :27
+    155933.507  1.3nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :26
+    155935.006  1.2nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :24
+    155936.008  1.2nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :23
+    155936.508  1.2nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :23
+    155937.009  1.1nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :22
+    155937.509  1.1nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :22
+    155938.024  1.1nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :21
+    155938.525  1.1nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :21
+    155939.036  1.1nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :21
+    155940.038  1.0nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :19
+    155942.053  1.0nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :19
+    155942.555  0.9nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :18
+    155943.056  0.9nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :18
+    155943.556  0.9nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :17
+    155944.057  0.9nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :17
+    155944.557  0.8nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :16
+    155945.558  0.8nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :15
+    155946.583  0.7nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :14
+    155948.100  0.7nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :13
+    155948.600  0.7nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :13
+    155949.101  0.6nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :12
+    155949.601  0.6nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :12
+    155950.102  0.6nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :11
+    155951.114  0.5nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :10
+    155952.117  0.5nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :09
+    155953.132  0.4nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :08
+    155954.133  0.4nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :07
+    155954.633  0.4nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :07
+    155955.134  0.3nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :06
+    155955.635  0.3nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :06
+    155956.638  0.3nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>347oTo      :05
+    155957.647  0.2nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>348oTo      :04
+    155958.662  0.2nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>348oTo      :03
+    155959.664  0.1nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>348oTo      :02
+    160000.165  0.1nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>348oTo      :02
+    160000.665  0.1nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>349oTo      :01
+    160001.166  0.1nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>349oTo      :01
+    160001.667  0.1nm|       D  KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>349oTo      :01
+    160002.178  0.0nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>352oTo      :00
+    160002.678  0.0nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>352oTo      :00
+    160003.179  0.0nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>  5oTo      :00
+    160004.195  0.1nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>163oTo      :01
+    160005.210  0.1nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>165oTo      :02
+    160006.211  0.2nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>166oTo      :03
+    160007.225  0.2nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>166oTo      :04
+    160008.226  0.3nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>166oTo      :05
+    160009.227  0.3nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>166oTo      :06
+    160010.729  0.4nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>166oTo      :07
+    160011.740  0.5nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>166oTo      :09
+    160013.755  0.6nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>166oTo      :11
+    160016.259  0.7nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>166oTo      :13
+    160018.271  0.8nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :15
+    160020.774  0.8nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :16
+    160021.288  0.9nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :18
+    160023.803  1.0nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :19
+    160024.804  1.1nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :21
+    160026.318  1.1nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :22
+    160028.335  1.2nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :23
+    160029.335  1.3nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :25
+    160030.336  1.3nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :26
+    160032.338  1.4nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :27
+    160033.339  1.4nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :28
+    160034.840  1.5nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :29
+    160035.843  1.5nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :30
+    160036.844  1.6nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :32
+    160038.851  1.7nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :34
+    160040.854  1.8nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :35
+    160041.856  1.8nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :36
+    160043.364  1.9nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :37
+    160044.366  2.0nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :39
+    160046.369  2.0nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :40
+    160047.381  2.1nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :42
+    160049.398  2.2nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :43
+    160050.913  2.2nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :44
+    160051.914  2.3nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :45
+    160052.915  2.3nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :46
+    160053.916  2.4nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :48
+    160055.930  2.5nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :49
+    160057.430  2.5nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :50
+    160058.431  2.6nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :52
+    160100.442  2.7nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :53
+    160101.443  2.7nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :54
+    160102.443  2.8nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :55
+    160103.960  2.8nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :56
+    160104.962  2.9nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :58
+    160106.974  3.0nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo      :59
+    160107.975  3.0nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo     0:01
+    160109.477  3.1nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo     0:01
+    160111.493  3.2nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo     0:01
+    160113.506  3.3nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo     0:01
+    160116.040  3.4nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo     0:01
+    160118.056  3.5nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo     0:01
+    160120.070  3.6nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo     0:01
+    160122.615  3.7nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo     0:01
+    160124.647  3.8nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo     0:01
+    160126.664  3.9nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo     0:01
+    160129.178  4.0nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo     0:01
+    160131.182  4.1nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo     0:01
+    160131.682  4.1nm|  1:_____   >Dis | KHXF  |                 |    Leg|                 | FPL 0 |                
+    160132.694  4.1nm|>Wpt  Fr>_____   | KHXF  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    160133.194  4.2nm|>Wpt  Fr>_____   | KHXF  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    160135.710  4.3nm|>Wpt  Fr>_____   | KHXF  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    160136.211  4.3nm|  DIRECT TO:     | KHXF  |                 | EE Leg|    KHXF         | *CRSR*|                
+    160136.711  4.3nm|  DIRECT TO:     | KHXF  |                 |    Leg|                 | *CRSR*|                
+    160137.211  4.4nm|  DIRECT TO:     | KHXF  |                 | EE Leg|    KHXF         | *CRSR*|                
+    160139.713  4.5nm|  DIRECT TO:     | KHXF  |                 | EE Leg|    ADAME        | *CRSR*|                
+    160140.213  4.5nm|  DIRECT TO:     | KHXF  |                 |    Leg|                 | *CRSR*|                
+    160140.714  4.5nm|  DIRECT TO:     | KHXF  |                 | EE Leg|    ADAME        | *CRSR*|                
+    160141.224  4.5nm|  DIRECT TO:     | KHXF  |                 |    Leg|                 | *CRSR*|                
+    160141.725  4.6nm|  DIRECT TO:     | KHXF  |                 | EE Leg|    ADAME        | *CRSR*|                
+    160144.242  4.7nm|  DIRECT TO:     | KHXF  |                 | EE Leg|    ADAME        | *CRSR*|                
+    160145.772  4.7nm|  DIRECT TO:     | KHXF  |                 |    Leg|                 | *CRSR*|                
+    160146.273  4.8nm|  DIRECT TO:     | KHXF  |                 | EE Leg|    ADAME        | *CRSR*|                
+    160146.774  4.8nm|  DIRECT TO:     | KHXF  |                 |    Leg|                 | *CRSR*|                
+    160147.274  4.8nm| ADAME           | KHXF  |   N 41o58.15'   | EE Leg|   W 87o39.62'   | INT 1 |>164oTo 93.7nm  
+    160147.786  4.8nm|                 | KHXF  |   N 41o58.15'   |    Leg|   W 87o39.62'   | INT 1 |>164oTo 93.7nm  
+    160148.287  4.9nm| ADAME           | KHXF  |   N 41o58.15'   | EE Leg|   W 87o39.62'   | INT 1 |>164oTo 93.7nm  
+    160149.789  4.9nm| ADAME           | KHXF  |   N 41o58.15'   | EE Leg|   W 87o39.62'   | INT 1 |>164oTo 93.8nm  
+    160150.789  5.0nm| ADAME           | KHXF  |   N 41o58.15'   | EE Leg|   W 87o39.62'   | INT 1 |>164oTo 93.8nm  
+    160151.302  5.0nm|                 | KHXF  |   N 41o58.15'   |    Leg|   W 87o39.62'   | INT 1 |>164oTo 93.8nm  
+    160151.803  5.0nm| ADAME           | KHXF  |   N 41o58.15'   | EE Leg|   W 87o39.62'   | INT 1 |>164oTo 93.9nm  
+    160152.303  5.0nm|                 | KHXF  |   N 41o58.15'   |    Leg|   W 87o39.62'   | INT 1 |>164oTo 93.9nm  
+    160152.803  5.1nm| ADAME           | KHXF  |   N 41o58.15'   | EE Leg|   W 87o39.62'   | INT 1 |>164oTo 93.9nm  
+    160153.305  5.1nm|       DA KHXF   |  179kt|>  ++++S?S++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo     0:01
+    160153.805  5.1nm|       DA KHXF   |  179kt|>  ++++???++++   |    Leg|DTK 347o TK 347o | NAV 1 |>167oTo     0:01
+    160154.318 94.0nm|       DA ADAME  |  179kt|>  ++++???++++   | Mm Leg|DTK 164o TK 347o | NAV 1 |>164oTo     0:31
+    160154.818 94.0nm|       DA ADAME  |  167kt|>  ++++???++++   | Mm Leg|DTK 164o TK 347o | NAV 1 |>164oTo     0:33
+    160156.320 93.9nm|       DA ADAME  |  149kt|>  ++++???++++   | Mm Leg|DTK 164o TK 348o | NAV 1 |>164oTo     0:37
+    160157.335 93.9nm|       DA ADAME  |  127kt|>  ++++???++++   | Mm Leg|DTK 164o TK 348o | NAV 1 |>164oTo     0:44
+    160157.849 93.9nm|       DA ADAME  |  127kt|>  ++++???++++   |    Leg|DTK 164o TK 348o | NAV 1 |>164oTo     0:44
+    160158.349 93.8nm|       DA ADAME  |  144kt|>  ++++???++++   | Mm Leg|DTK 164o TK 164o | NAV 1 |>164oTo     0:38
+    160158.850 93.8nm|       DA ADAME  |  144kt|>  ++++???++++   |    Leg|DTK 164o TK 164o | NAV 1 |>164oTo     0:38
+    160159.351 93.8nm|       DA ADAME  |  156kt|>  ++++???++++   | Mm Leg|DTK 164o TK 164o | NAV 1 |>164oTo     0:36
+    160159.865 93.8nm|       DA ADAME  |  156kt|>  ++++???++++   |    Leg|DTK 164o TK 164o | NAV 1 |>164oTo     0:36
+    160200.365 93.7nm|       DA ADAME  |  164kt|>  ++++???++++   | Mm Leg|DTK 164o TK 164o | NAV 1 |>164oTo     0:34
+    160200.866 93.7nm|  DIRECT TO:     | ADAME |                 | Mm Leg|    ADAME        | *CRSR*|                
+    160202.381 93.6nm|  DIRECT TO:     | ADAME |                 | Mm Leg|    ADAME        | *CRSR*|                
+    160203.383 93.6nm|  DIRECT TO:     | ADAME |                 |    Leg|                 | *CRSR*|                
+    160203.884 93.6nm|  DIRECT TO:     | ADAME |                 | Mm Leg|    ADAME        | *CRSR*|                
+    160204.385 93.6nm|  DIRECT TO:     | ADAME |                 |    Leg|                 | *CRSR*|                
+    160204.885 *GPS Course is 164o     |                         |                         |                        
+    160206.888 93.4nm|       DA ADAME  |  176kt|>  ++++???++++   |    Leg|DTK 164o TK 164o | NAV 1 |>164oTo     0:31
+    160207.904 93.4nm|       DA ADAME  |  177kt|>  ++++???++++   |    Leg|DTK 164o TK 164o | NAV 1 |>164oTo     0:31
+    160208.913 93.3nm|       DA ADAME  |  177kt|>  ++++???++++   |    Leg|DTK 164o TK 164o | NAV 1 |>164oTo     0:31
+    160211.431 93.2nm|       DA ADAME  |  178kt|>  ++++???++++   |    Leg|DTK 164o TK 164o | NAV 1 |>164oTo     0:31
+    160213.458 93.1nm|       DA ADAME  |  178kt|>  ++++???++++   |    Leg|DTK 164o TK 164o | NAV 1 |>164oTo     0:31
+    160214.460 93.1nm|       DA ADAME  |  179kt|>  ++++???++++   |    Leg|DTK 164o TK 164o | NAV 1 |>164oTo     0:31
+    160214.975 93.1nm|       DA ADAME  |  179kt|>  ++++???++++   |    Leg|DT? 164o TK 164o | NAV 1 |>1?4oTo     0:31
+    160215.491 93.0nm|       DA ADAME  |  179kt|>  ++++???++++   |    Leg|DTK 1?4o TK 164o | NAV 1 |>164o?o     0:31
+    160215.992 93.0nm|       DA ADAME  |  179kt|>  ++++???++++   |    Leg|DTK 164o TK 164o | NAV 1 |>164oTo     0:31
+    160217.005 93.0nm|       DA ADAME  |  179kt|>  ++++???++++   |    Leg|DTK 164o TK 164o | NAV 1 |>164oTo     0:?1
+    160217.506 93.0nm|       DA ADAME  |  179kt|>  ++++???++++   |    Leg|DTK 164o TK 164o | NAV 1 |>164oTo     0:31
+    160218.006 92.9nm|       DA ADAME  |  179kt|>  ++++???++++   |    Leg|DTK 164o TK 164o | NAV 1 |>164oTo     0:31
+    160218.521 92.9nm|  1:_____   >Dis | ADAME |                 |    Leg|                 | FPL 0 |                
+    160219.022 92.9nm|>Wpt  Fr>_____   | ADAME |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    160220.022 92.8nm|INIT POS:        | ADAME |   N 43o24.75'   |    Leg|   W 88o25.12'   | SET 1 |180kt 164o      
+    160221.038 92.8nm|INIT POS:        | ADAME |   N 43o24.70'   |    Leg|   W 88o25.10'   | SET 1 |180kt 164o      
+    160222.052 92.7nm|INIT POS:        | ADAME |   N 43o24.65'   |    Leg|   W 88o25.07'   | SET 1 |180kt 164o      
+    160223.554 92.7nm|INIT POS:        | ADAME |   N 43o24.61'   |    Leg|   W 88o25.05'   | SET 1 |180kt 164o      
+    160224.556 92.6nm|INIT POS:        | ADAME |   N 43o24.56'   |    Leg|   W 88o25.02'   | SET 1 |180kt 164o      
+    160225.557 92.6nm|INIT POS:        | ADAME |   N 43o24.51'   |    Leg|   W 88o25.00'   | SET 1 |180kt 164o      
+    160226.560 92.5nm|INIT POS:        | ADAME |   N 43o24.47'   |    Leg|   W 88o24.97'   | SET 1 |180kt 164o      
+    160227.585 92.5nm|INIT POS:        | ADAME |   N 43o24.42'   |    Leg|   W 88o24.95'   | SET 1 |180kt 164o      
+    160228.586 92.4nm|INIT POS:        | ADAME |   N 43o24.38'   |    Leg|   W 88o24.92'   | *CRSR*|180kt 164o      
+    160230.099 92.4nm|INIT POS:        | ADAME |   N 43o24.33'   |    Leg|   W 88o24.90'   | *CRSR*|180kt 164o      
+    160230.600 92.3nm|INIT POS:        | ADAME |   N 43o24.28'   |    Leg|   W 88o24.87'   | *CRSR*|180kt 164o      
+    160231.100 92.3nm|INIT POS:        | ADAME |                 |    Leg|   W 88o24.87'   | *CRSR*|180kt 164o      
+    160231.601 92.3nm|INIT POS:        | ADAME |   N 43o24.28'   |    Leg|   W 88o24.87'   | *CRSR*|180kt 164o      
+    160232.102 92.3nm|INIT POS:        | ADAME |   N 43o24.24'   |    Leg|                 | *CRSR*|180kt 164o      
+    160232.616 92.3nm|INIT POS:        | ADAME |   N 43o24.24'   |    Leg|   W 88o24.85'   | *CRSR*|180kt 164o      
+    160233.116 92.2nm|INIT POS:        | ADAME |   N 43o24.19'   |    Leg|                 | *CRSR*|180kt 164o      
+    160233.617 92.2nm|INIT POS:        | ADAME |   N 43o24.19'   | EE Leg|   W___o__.__'   | *CRSR*|180kt 164o      
+    160235.631 92.1nm|INIT POS:        | ADAME |   N 43o24.19'   | EE Leg|   W___o__.__'   | *CRSR*|180kt 164o      
+    160236.632 92.1nm|INIT POS:        | ADAME |   N 43o24.19'   |    Leg|                 | *CRSR*|180kt 164o      
+    160237.133 92.1nm|INIT POS:        | ADAME |   N 43o24.19'   | EE Leg|   W___o__.__'   | *CRSR*|180kt 164o      
+    160237.633 92.0nm|INIT POS:        | ADAME |   N 43o24.19'   |    Leg|                 | *CRSR*|180kt 164o      
+    160238.133 92.0nm|INIT POS:        | ADAME |   N 43o24.19'   | EE Leg|   W___o__.__'   | *CRSR*|180kt 164o      
+
+## Run 2: Direct To KETB, 179 kt, turn anticipation enabled, CAL 2 then NAV 1 from 16:14:41
+    161430.396  1.4nm|>Wpt  Fr>_____   | KETB  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161432.415  1.3nm|>Wpt  Fr>_____   | KETB  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161434.430  1.2nm|>Wpt  Fr>_____   | KETB  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161436.444  1.1nm|>Wpt  Fr>_____   | KETB  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161438.460  1.0nm|>Wpt  Fr>_____   | KETB  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161440.990  0.9nm|  1:_____   >Dis | KETB  |                 |    Leg|                 | FPL 0 |                
+    161441.491  0.9nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :18
+    161441.992  0.9nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :17
+    161443.007  0.8nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :16
+    161444.022  0.8nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :15
+    161445.022  0.7nm|       D  KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :14
+    161445.537  0.7nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :14
+    161446.052  0.7nm|       D  KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :13
+    161446.552  0.7nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :13
+    161447.553  0.6nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :12
+    161448.554  0.6nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :11
+    161449.055  0.5nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :10
+    161449.556  0.5nm|       D  KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :10
+    161450.057  0.5nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :09
+    161450.567  0.5nm|       D  KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :09
+    161451.069  0.5nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :09
+    161451.569  0.4nm|       D  KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :08
+    161452.084  0.4nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :08
+    161452.584  0.4nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>288oTo      :07
+    161453.585  0.3nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>289oTo      :06
+    161455.099  0.3nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>289oTo      :05
+    161455.599  0.2nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>289oTo      :04
+    161456.099  0.2nm|       D  KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>289oTo      :04
+    161456.599  0.2nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>289oTo      :04
+    161457.099  0.2nm|       D  KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>289oTo      :03
+    161457.615  0.2nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>289oTo      :03
+    161458.130  0.1nm|       D  KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>290oTo      :02
+    161458.646  0.1nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>290oTo      :02
+    161459.147  0.1nm|       DA KETB   |  179kt|> Fly R  0.01nm  |    Leg|DTK 287o TK 288o | NAV 1 |>292oTo      :01
+
+## Run 3: Direct To WI08, 179 kt, turn anticipation enabled, CAL 2 shown, a message pending
+    161725.230  1.0nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161725.630  0.9nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161726.039  0.9nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161726.450  0.9nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161727.261  0.9nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161727.661  0.9nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161728.062  0.8nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161729.292  0.8nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161729.692  0.8nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161730.092  0.7nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161730.493  0.7nm|>Wpt  Fr>_____   |       |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161730.904  0.7nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161731.715  0.7nm|>Wpt  Fr>_____   |       |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161732.115  0.6nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161733.743  0.6nm|>Wpt  Fr>_____   |       |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161734.154  0.5nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161734.958  0.5nm|>Wpt  Fr>_____   |       |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161735.359  0.5nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161736.570  0.4nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161736.978  0.4nm|>Wpt  Fr>_____   |       |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161737.385  0.4nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161738.198  0.4nm|>Wpt  Fr>_____   |       |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161738.599  0.3nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161740.634  0.2nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161741.446  0.2nm|>Wpt  Fr>_____   |       |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161741.853  0.2nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161742.666  0.2nm|>Wpt  Fr>_____   |       |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161743.075  0.2nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161744.287  0.1nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161744.696  0.1nm|>Wpt  Fr>_____   |       |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161745.101  0.0nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161745.911  0.0nm|>Wpt  Fr>_____   |       |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161746.312  0.0nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161747.125  0.0nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161747.526  0.1nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161749.139  0.1nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161749.540  0.2nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161750.350  0.2nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161750.761  0.2nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161751.563  0.2nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161751.964  0.3nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161753.567  0.3nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161753.963  0.3nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161754.775  0.3nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161755.177  0.4nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161755.996  0.4nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161756.396  0.5nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161758.026  0.5nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161758.437  0.5nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161759.245  0.6nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161759.646  0.6nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161801.266  0.6nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161801.667  0.7nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161802.477  0.7nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161802.885  0.7nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161803.687  0.8nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161804.088  0.8nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161804.489  0.9nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161805.708  0.9nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161806.109  0.9nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161806.920  0.9nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161807.322  0.9nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161808.135  1.0nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161808.947  1.1nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161809.357  1.1nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161810.169  1.1nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161810.571  1.1nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161811.387  1.1nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161811.787  1.1nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161812.188  1.2nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161814.217  1.3nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161814.618  1.3nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161815.029  1.3nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161815.839  1.3nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161816.239  1.3nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161816.640  1.4nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161817.852  1.4nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161818.263  1.4nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161818.664  1.5nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161819.074  1.5nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161819.475  1.5nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161820.692  1.6nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161821.102  1.6nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161821.505  1.6nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161822.322  1.6nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161822.731  1.6nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161823.133  1.7nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161823.545  1.7nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161823.947  1.7nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161825.169  1.8nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161825.570  1.8nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161825.981  1.8nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161826.796  1.8nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161827.196  1.9nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161828.007  1.9nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161828.416  1.9nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161829.228  2.0nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161830.042  2.0nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161830.443  2.0nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161831.245  2.0nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161831.647  2.1nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161832.465  2.1nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161832.867  2.2nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161834.490  2.3nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161834.899  2.3nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161835.709  2.3nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161836.122  2.3nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161836.932  2.4nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161837.744  2.4nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161838.153  2.4nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161838.966  2.4nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161839.366  2.4nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161840.178  2.4nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161840.587  2.5nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161842.215  2.5nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161842.616  2.6nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   | Mm Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  
+    161843.428  2.7nm|>Wpt  Fr>_____   | WI08  |000kt To>_____   |    Leg|FF:000 Res:000   | CAL 2 |Fuel Req  ----  

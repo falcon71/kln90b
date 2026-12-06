@@ -2060,3 +2060,52 @@ unless marked.)
 - Left behind: the start-up finished (init at BAE), position BAE, GS 0, HDG 319 (278 before the flight), Leg, FPL 0
   empty, the CAL group on CAL 2, the trainer maximized on NAV 1 with the cursor off and the knob pushed in; the second
   trainer instance untouched on the taskbar.
+
+**2026-12-06, session 8a of the KLN 89: Direct To, the status column, NAV 1 and the waypoint alert** (an agent check of
+about 40 minutes on the KLN 89 trainer; every screen read dot by dot from two or more screenshots, the three alert
+flights from COM screenshots every 0.4 to 0.5 s; the VM was not started, stopped or reset and the trainer was not
+relaunched. Cells are counted 0 to 22, the page area is cells 7 to 22. All readings, with the cell maps, are in
+[kln89-trainer-data/2026-12-06/report-direct-to.md](kln89-trainer-data/2026-12-06/report-direct-to.md), the alert
+frames in [direct-to-alert-frames.txt](kln89-trainer-data/2026-12-06/direct-to-alert-frames.txt); the screenshots are
+in the maintainer's local library of trainer screenshots, `2026-12-06/direct-to/`, outside the repository. Observed
+unless marked.)
+- **The Direct To page:** `DIRECT TO:` in cells 9 to 18 of row 0, the ident field in cells 11 to 15 of row 2,
+  `*CRSR*` as page id, the cursor on the field. A default ident shows in reverse video with the Ent prompt in status
+  cells 0 and 1; a blank field shows underlines and no Ent prompt. The default was the page's ident on VOR 1 (cursor
+  on its ident or off) and on a nearest APT 1, the active waypoint on CAL 2 and NAV 1, blank on NAV 1 and on SET 2 with
+  nothing active.
+- **Leaving without a Direct To** restores the page beneath as it was: VOR 1 came back with its cursor on the ident,
+  SET 2 with its cursor on the time zone, a page with the cursor off with the cursor off. CLR on a default blanks the
+  field, a second CLR leaves; a blank field leaves on one CLR.
+- **Knobs:** the first inner click gives `A` to the right and `9` to the left, with autofill. The outer knob moves only
+  between the five characters of an open entry and stops at both ends; on an untouched default or a blank field it does
+  nothing. It never left the page, never reached `Leg` and never changed the page type.
+- **NRST and MSG on the Direct To page** drop the Direct To page: CLR on the NEAREST menu, or the second MSG (after
+  `No Message` or a message), returned to the page beneath it.
+- **Executing:** D->, ENT from a waypoint page or with the active waypoint as default goes straight to NAV 1, with no
+  approval page; from NAV 1 it recenters (DTK 165 became 183 after a 26 NM sideways jump). A typed ident first shows its
+  waypoint page as the approval (INT 1, ident reverse, page id `INT 1`), the second ENT goes to NAV 1. Every executed
+  Direct To ended on NAV 1, from VOR 1, APT 1, CAL 2 and NAV 1, and raised the message `*GPS Course is` with the new
+  DTK.
+- **Cancel** (D->, CLR, ENT, FPL 0 empty) returns to the page it was pressed on (NAV 1; CAL 2) with nothing active:
+  `--.-nm`, `------` (groundspeed on NAV 1), `Leg`; no message.
+- **Status column:** distance `| 118nm|` at 100 NM or more (cells 1 to 3, no decimal), `|14.7nm|` from 10 to 99.9 NM,
+  `| 9.9nm|` below 10 NM, `--.-nm` with nothing active. Row 1 holds the ident left aligned from cell 0 on every page
+  but these, which show the groundspeed right aligned (`| 177kt|`): NAV 1 (also with nothing active), and VOR 1, VOR 2
+  and a nearest APT 1 of the active waypoint (which also mark the ident with the active arrow in cell 7). NAV 2 and
+  NAV 3 show the ident; NAV 4 the ident and `>  0kt` in row 3.
+- **NAV 1:** line 1 is the Direct To symbol in cell 14, the active arrow in cell 15, the ident from cell 17. Line 2
+  cycles CDI graphic, `Fly L/R`, `CDI Scale:5.0nm` with CLR and keeps the choice; `FLAG` over the dots and
+  `Fly -  --.-nm` with nothing active; `Fly L  0.00nm` and `0.01` with two decimals, `26.2` with one; the letter stays at
+  zero. Line 3 `DTK 347° TK 331°`, TK dashed at GS 0 and also in flight with nothing active. Line 4 cycles `To`
+  bearing, `Fr` radial, `Vnv Off`; the ETE is h:mm with the minutes truncated, then `:59` to `:00` below a minute,
+  `--:--` at GS 0. CRSR lands on line 2; the outer knob visits `Leg`, line 2 and line 4 only, without a wrap.
+- **Waypoint alert** (179 kt, off-plan Direct Tos with nothing after them): on NAV 1 the active arrow flashes, on CAL 2
+  the ident in status row 1; nothing else in the status column flashes. Onset about 36 s before with turn
+  anticipation disabled (37 s by the host clock, ETE `:34`) and about 15 s with it enabled (two runs), as on 2026-10-14
+  (#372). The flashing stops at 0.0 NM. Past the waypoint the Direct To stays, the distance and ETE count up, the
+  bearing turns to the reciprocal (still labeled `To`), the CDI shows FROM, no message.
+- Not seen: a fix loss (no satellites simulated), `Fly` values between 0.01 and 10 NM, the alert on the active
+  waypoint's own page, ACTIVATE, D-> from FPL 0 or NAV 4.
+- Left behind: the trainer maximized on NAV 1, Leg, cursor off, knob pushed in, no active waypoint, FPL 0 empty,
+  SET 1 near KETB (about N 43°32.8' W 88°24.3'), GS 0, HDG 331, SET 4 disabled as found.
