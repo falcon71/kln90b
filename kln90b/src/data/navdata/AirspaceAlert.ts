@@ -16,6 +16,7 @@ import {KLN90BUserSettings} from "../../settings/KLN90BUserSettings";
 import {Sensors} from "../../Sensors";
 import {AirspaceAlertMessage, InsideAirspaceMessage, MessageHandler} from "../MessageHandler";
 import {AirspaceArea, AirspaceAreas, distanceToAreaNm, intersectsArea, isInsideArea} from "@klncore/data/navdata/AirspaceAreas";
+import {isEnRouteBlock} from "@klncore/data/navdata/TerminalAirspace";
 import {Feet} from "@klncore/data/Units";
 import {NavMode, NavPageState} from "../VolatileMemory";
 
@@ -95,6 +96,9 @@ export class AirspaceAlert implements CalcTickable {
         this.isSearching = true;
         const airspaces = await this.airspaceSession!.searchNearest(this.sensors.in.gps.coords.lat, this.sensors.in.gps.coords.lon, UnitType.METER.convertFrom(100, UnitType.NMILE), 100);
         for (const airspace of airspaces.added) {
+            if (isEnRouteBlock(airspace.facility)) { //#571: Europe's en-route Class C blocks are no special use airspace (3-39)
+                continue;
+            }
             this.nearAirspaces.add(airspace);
         }
         for (const id of airspaces.removed) {

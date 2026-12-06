@@ -1291,7 +1291,9 @@ active waypoint while `navmode` is an OBS mode).
 
 **Alerts:**
 
-- `AirspaceAlert` (3-39) uses `NearestLodBoundarySearchSession` every 10 s with `SPECIAL_USE_AIRSPACE_FILTER`. It is
+- `AirspaceAlert` (3-39) uses `NearestLodBoundarySearchSession` every 10 s with `SPECIAL_USE_AIRSPACE_FILTER`. A Class B
+  or C with an unlimited ceiling or one stored MSL above FL195 (Europe's en-route blocks, `isEnRouteBlock`, #571) is
+  skipped, here and in `AirspacesAlongRoute`; a ceiling stored above ground or of an unknown type stays. It is
   inhibited in ARM/APR modes and posts `AirspaceAlertMessage` / `InsideAirspaceMessage`. It warns when the 10-minute
   projection of the track meets the area or the area is within 2 NM (`ALERT_DISTANCE_NM`, 3-40, B-1, #189), with the
   vertical check applied to both. The sim holds most areas two or three times, as boundaries with other names and ids

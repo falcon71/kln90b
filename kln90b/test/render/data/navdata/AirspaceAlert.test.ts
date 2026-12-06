@@ -1075,3 +1075,27 @@ describe('copies of one area that differ slightly (#548)', () => {
         expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE R-6714E           REST 0ft to 29000ft']);
     });
 });
+
+// #571: Europe's en-route Class C blocks (FL100 to FL660) are not special use airspace. A Class B or C is dropped with an
+// unlimited ceiling or one stored MSL above FL195; a ceiling stored above ground or of an unknown type stays (KLN 90B
+// 3-39, KLN 89 3-29; the maintainer, 2026-12-06)
+describe('Europe\'s en-route Class C (#571)', () => {
+    const classCInside = async (altitudeFt: number, minFt: number, maxFt: number): Promise<string> => {
+        const unit = await bootUnit({
+            position: {lat: 47.0, lon: 8.0}, altitudeFt,
+            airspaces: [airspace('AIRSPACE CLASS C', BoundaryType.ClassC, square, {minFt, maxFt})],
+        });
+        await settle(unit);
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+        await unit.panel.msg();
+        return Screen.read().text();
+    };
+
+    it('does not show INSIDE SPC USE AIRSPACE in a Class C of FL100 to FL660 at 12000 ft (#571)', async () => {
+        expect(await classCInside(12000, 10000, 66000)).not.toContain('SPC USE AIRSPACE');
+    });
+
+    it('still shows INSIDE SPC USE AIRSPACE in a Class C of 0 to 4000 ft at 2000 ft (#571)', async () => {
+        expect(await classCInside(2000, 0, 4000)).toContain('INSIDE SPC USE AIRSPACE');
+    });
+});

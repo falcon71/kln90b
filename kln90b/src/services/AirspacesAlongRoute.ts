@@ -3,6 +3,7 @@ import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
 import {SPECIAL_USE_AIRSPACE_FILTER} from "../data/navdata/AirspaceAlert";
 import {BoundaryUtils} from "@klncore/data/navdata/BoundaryUtils";
 import {AirspaceArea, groupAirspaceAreas, intersectsArea, isInsideArea} from "@klncore/data/navdata/AirspaceAreas";
+import {isEnRouteBlock} from "@klncore/data/navdata/TerminalAirspace";
 import {NauticalMiles} from "@klncore/data/Units";
 
 
@@ -86,6 +87,9 @@ export async function airspacesAlongRoute(route: LatLonInterface[], utils: Neare
     for (const leg of legs) {
         const found = await utils.getAirspaceCopies(leg.coord.lat, leg.coord.lon, UnitType.METER.convertFrom(leg.searchRadius, UnitType.NMILE), 200, SPECIAL_USE_AIRSPACE_FILTER);
         for (const copy of found) {
+            if (isEnRouteBlock(copy.facility)) { //#571
+                continue;
+            }
             copiesPerLeg[leg.fromIdx].push(copy);
             if (!copies.has(copy.facility.id)) {
                 copies.set(copy.facility.id, copy);
@@ -167,7 +171,8 @@ export async function airspaceIntersectionsAlongRoute(route: LatLonInterface[], 
     }
     const airspaces: LodBoundary[][] = Array.from({length: route.length - 1}, (): LodBoundary[] => []);
     for (const leg of legs) {
-        airspaces[leg.fromIdx].push(...await utils.getAirspaces(leg.coord.lat, leg.coord.lon, UnitType.METER.convertFrom(leg.searchRadius, UnitType.NMILE), 200, filter));
+        const found = await utils.getAirspaces(leg.coord.lat, leg.coord.lon, UnitType.METER.convertFrom(leg.searchRadius, UnitType.NMILE), 200, filter);
+        airspaces[leg.fromIdx].push(...found.filter(b => !isEnRouteBlock(b.facility))); //#571
     }
 
     console.log(route, airspaces);

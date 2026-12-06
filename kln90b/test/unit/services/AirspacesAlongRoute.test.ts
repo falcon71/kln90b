@@ -105,3 +105,46 @@ describe('Center crossings along the route (#508)', () => {
         expect(summary(found)).toEqual([{legIdx: 1, from: 'KZFW TEST', to: 'KZDV TEST', lat: 43, lon: -100}]);
     });
 });
+
+// #571: Europe's en-route Class C blocks are not special use airspace (KLN 90B 3-39, KLN 89 3-29). The area is invented.
+describe('airspaces along the route, en-route Class C blocks (#571)', () => {
+    const route = [{lat: 47.0, lon: 8.0}, {lat: 47.4, lon: 8.0}];
+    const corners: [number, number][] = [[47.3, 7.9], [47.3, 8.1], [47.1, 8.1], [47.1, 7.9]];
+
+    // The fake gives the boundaries whatever the filter, as the sim's session would for a filter that lets Class C through
+    const utilsOf = (boundary: LodBoundary) => ({
+        getAirspaceCopies: async () => [boundary],
+        getAirspaces: async () => [boundary],
+    } as unknown as NearestUtils);
+
+    it('lists no crossing of a Class C of FL100 to FL660 (#571)', async () => {
+        const block = new LodBoundary(airspace('AIRSPACE CLASS C', BoundaryType.ClassC, corners, {minFt: 10000, maxFt: 66000}));
+
+        expect(await airspacesAlongRoute(route, utilsOf(block))).toEqual([]);
+    });
+
+    it('lists the crossing of a Class C of 0 to 4000 ft (#571)', async () => {
+        const terminal = new LodBoundary(airspace('AIRSPACE CLASS C', BoundaryType.ClassC, corners, {minFt: 0, maxFt: 4000}));
+
+        expect((await airspacesAlongRoute(route, utilsOf(terminal))).map(a => a.name)).toEqual(['AIRSPACE CLASS C']);
+    });
+
+    // A crossing needs an area on both sides of the point. Two boxes side by side, the route crossing from the south one
+    // into the north one at 47.2 N; the fake gives both whatever the filter
+    const south: [number, number][] = [[47.2, 7.9], [47.2, 8.1], [47.0, 8.1], [47.0, 7.9]];
+    const north: [number, number][] = [[47.4, 7.9], [47.4, 8.1], [47.2, 8.1], [47.2, 7.9]];
+    const pair = (southMaxFt: number, northMaxFt: number) => ({
+        getAirspaces: async () => [
+            new LodBoundary(airspace('SOUTH', BoundaryType.ClassC, south, {minFt: 0, maxFt: southMaxFt})),
+            new LodBoundary(airspace('NORTH', BoundaryType.ClassC, north, {minFt: 0, maxFt: northMaxFt})),
+        ],
+    } as unknown as NearestUtils);
+
+    it('lists one crossing between two terminal Class C areas (#571)', async () => {
+        expect(await airspaceIntersectionsAlongRoute(route, pair(4000, 4000), CENTER)).toHaveLength(1);
+    });
+
+    it('lists no crossing into an en-route Class C block (#571)', async () => {
+        expect(await airspaceIntersectionsAlongRoute(route, pair(4000, 66000), CENTER)).toEqual([]);
+    });
+});
