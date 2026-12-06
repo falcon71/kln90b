@@ -2,30 +2,33 @@
 
 A simulation of the Bendix/King KLN 89B GPS (software ORS 02) for Microsoft Flight Simulator 2024.
 
-**It is in early development and not usable yet.** At the moment it starts as the real unit does: after the power
-knob, the dark screen, the animation that uncovers the logo, the Power-On page, then the Self Test, Initialization,
-VFR (for a unit approved for VFR only) and Data Base pages, each approved with ENT. A flight that starts with the
-engine running skips the start-up. The Initialization page and SET 2 set the date, the time and the time zone, the
-Initialization page the position with the nearest airport as its reference, and SET 8 the units; the unit keeps them
-over a power cycle. The unit runs a simulated GPS receiver: it searches from the power-on, reaches a fix after a
-believable time, and its clock then follows the satellites. OTH 1 shows the receiver's state, GPS altitude and error,
-OTH 2 the satellites, which the pilot can deselect, SET 1 takes a position by coordinates or by a waypoint's ident,
-and SET 12 holds the fictitious setting of fast GPS acquisition. VOR, NDB and INT 1 and 2 show any VOR, NDB or
-intersection of the sim's database, called up by its ident or by scanning, and APT 1 to 6 any airport: its elevation,
-name, city and position, its airspace, time zone and approaches, its runways, its frequencies and the pilot's own
-remarks, which the unit keeps. The pilot creates user waypoints on USR 0 to 3, by coordinates, by a radial and a
-distance from a reference or at the present position, also from an ident no waypoint has, entered on SET 1 or as a
-reference; gives them remarks; and deletes them on OTH 4 and the remarks on OTH 5. The unit keeps them. SET 5 sets the
-first character of an ident entry, and an entered ident is approved on the waypoint's page or chosen among duplicates.
-The NRST button shows the nearest airports, VORs, NDBs, intersections and user waypoints, nine of each within
-200 NM, with the nearest airport in two key presses; the cursor parked on its rank follows the nearest airport, and
-SET 6 sets the shortest runway and the surface of the nearest airports.
-In keyboard mode the PC keyboard types into the unit, as on the KLN 90B. Unlike the real unit, it has no search by
-name. After the start-up it shows the frame of its screen: the status column with fixed values, the page bar and the
-page id. The knobs walk through the page types and their pages; every page that is not named here is a placeholder
-that names the roadmap session that builds it. [docs/architecture.md](docs/architecture.md) describes the code,
-[docs/font.md](docs/font.md) the display and its font, and [docs/roadmap.md](docs/roadmap.md) is the plan from here to
-the first release.
+**It is in early development and not usable yet.** At the moment it starts as the real unit does: after the power knob,
+the dark screen, the animation that uncovers the logo, the Power-On page, then the Self Test, Initialization, VFR (for a
+unit approved for VFR only) and Data Base pages, each approved with ENT. A flight that starts with the engine running
+skips the start-up. The Initialization page and SET 2 set the date, the time and the time zone, the Initialization page
+the position with the nearest airport as its reference, and SET 8 the units; the unit keeps them over a power cycle. The
+unit runs a simulated GPS receiver: it searches from the power-on, reaches a fix after a believable time, and its clock
+then follows the satellites. OTH 1 shows the receiver's state, GPS altitude and error, OTH 2 the satellites, which the
+pilot can deselect, SET 1 takes a position by coordinates or by a waypoint's ident, and SET 12 holds the fictitious
+setting of fast GPS acquisition. VOR, NDB and INT 1 and 2 show any VOR, NDB or intersection of the sim's database,
+called up by its ident or by scanning, and APT 1 to 6 any airport: its elevation, name, city and position, its airspace,
+time zone and approaches, its runways, its frequencies and the pilot's own remarks, which the unit keeps. The pilot
+creates user waypoints on USR 0 to 3, by coordinates, by a radial and a distance from a reference or at the present
+position, also from an ident no waypoint has, entered on SET 1 or as a reference; gives them remarks; and deletes them
+on OTH 4 and the remarks on OTH 5. The unit keeps them. SET 5 sets the first character of an ident entry, and an entered
+ident is approved on the waypoint's page or chosen among duplicates. The NRST button shows the nearest airports, VORs,
+NDBs, intersections and user waypoints, nine of each within 200 NM, with the nearest airport in two key presses; the
+cursor parked on its rank follows the nearest airport, and SET 6 sets the shortest runway and the surface of the nearest
+airports. The NRST menu also leads to the nearest special use airspaces, flight service stations and Center frequencies.
+The unit navigates: D-> and ENT fly a Direct To to the waypoint shown or to any waypoint typed in, NAV 1 shows the
+deviation indicator, the cross track, the desired track and the track, the bearing and the time en route, and the status
+column the distance and the waypoint, with the waypoint alert before it. The unit writes the sim's GPS SimVars, so an
+autopilot in GPS mode follows the Direct To. In keyboard mode the PC keyboard types into the unit, as on the KLN 90B.
+Unlike the real unit, it has no search by name. After the start-up it shows the frame of its screen: the status column,
+the page bar and the page id. The knobs walk through the page types and their pages; every page that is not named here
+is a placeholder that names the roadmap session that builds it. [docs/architecture.md](docs/architecture.md) describes
+the code, [docs/font.md](docs/font.md) the display and its font, and [docs/roadmap.md](docs/roadmap.md) is the plan from
+here to the first release.
 
 ## Building and testing
 

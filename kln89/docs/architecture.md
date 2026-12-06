@@ -53,21 +53,23 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
 1. Parses the aircraft configuration with `KLN89BPlaneSettingsParser` (Core 5).
 2. `pageManager.Init(bus)` builds the `PageContainer` and shows the `NullPage`. The problem lines of the parser are
    published as `panelXmlErrors` only now, because the page that shows them did not exist before.
-3. Creates the `VolatileMemory`, the unit's `Interconnect` and the two input classes of the core, `Airdata` and
-   `IndicatorInputs` (Core 8), the receiver (Core 12), the `ReceiverClock` (Core 9), and the navdata access (Core 11):
-   the repository of user waypoints, the facility loader over the platform's client, and the watcher of hung calls.
-   It restores the user waypoints into the repository (`UserWaypointPersistor`, Core 11) before anything reads it,
-   builds the scan lists, and builds the remark store, whose `dropMissing` then runs in the background (#563,
-   Core 11): after the restore, or the remarks of the user waypoints would be dropped as missing. It builds the
-   nearest lists and starts their `init()` in the background (Core 11). Then it builds the
-   **`PageProps`** (`src/pages/Page.tsx`): the one services bag every page and control receives, as
-   on the KLN 90B. It holds the bus, the user settings, the plane settings, the page manager, the hardware and the
-   memory, and the services `unitFormat` (Core 10), `clock` and `timezones` (Core 9), `airdata` and `indicator`
-   (Core 8), `gps` (Core 12), `database`, `facilityLoader`, `facilityRepository`, `referenceAirport`, `scanlists`,
-   `magvar`, `nearestVor`, `remarks`, `nearestUtils` and `nearestLists` (Core 11). Every session adds to it.
+3. Creates the unit's `Interconnect` and the two input classes of the core, `Airdata` and `IndicatorInputs` (Core 8),
+   the receiver (Core 12), the sensors of the navigation engine, an empty FPL 0 and the `VolatileMemory` over the
+   engine's `NavState` (Core 13), the `ReceiverClock` (Core 9), and the navdata access (Core 11): the repository of user
+   waypoints, the facility loader over the platform's client, and the watcher of hung calls. It restores the user
+   waypoints into the repository (`UserWaypointPersistor`, Core 11) before anything reads it, builds the scan lists, and
+   builds the remark store, whose `dropMissing` then runs in the background (#563, Core 11): after the restore, or the
+   remarks of the user waypoints would be dropped as missing. It builds the nearest lists and starts their `init()` in
+   the background (Core 11). Then it builds the **`PageProps`** (`src/pages/Page.tsx`): the one services bag every page
+   and control receives, as on the KLN 90B. It holds the bus, the user settings, the plane settings, the page manager,
+   the hardware and the memory, and the services `unitFormat` (Core 10), `clock` and `timezones` (Core 9), `airdata` and
+   `indicator` (Core 8), `gps` (Core 12), `database`, `facilityLoader`, `facilityRepository`, `referenceAirport`,
+   `scanlists`, `magvar`, `nearestVor`, `remarks`, `nearestUtils` and `nearestLists` (Core 11), and `modeController`
+   (Core 13). Every session adds to it.
 4. Creates the `PowerSupply` of the core (below).
 5. Creates the `TickController` of the core with the page manager as its only display tickable and, as its
-   calculations, `InputsTick`, the five nearest lists and `NearestStateTick` (Core 2).
+   calculations, `InputsTick`, the five nearest lists, `NearestStateTick`, `ModeController` and `NavCalculator`, and
+   as its signal tickable the 16 Hz tick of the D-bar output (Core 2, Core 13).
 6. Starts the `HEventPublisher`. With the engine running it powers the unit on at once (below).
 7. Publishes **`propsReady`** (`PropsReadyEvent`) with the props.
 
@@ -106,19 +108,21 @@ while the unit is off, `PowerOnPage` during the start-up, `MainPage` while it ru
 - `startPowerOn(props)` shows the `PowerOnPage` (UI 7), and gives it the callback that, when its time has run out,
   calls `startMainPage` with the Self Test page as the first overlay.
 - `startMainPage(props, firstOverlay?)` builds `MainPage` with NAV 1, the first slot of the NAV type in the page tree,
-  until session 8 has the active waypoint. `firstOverlay` builds the full-screen page that shows over the frame from
-  the first render; without it the frame shows at once.
+  until session 8b has the active waypoint's page. `firstOverlay` builds the full-screen page that shows over the frame
+  from the first render; without it the frame shows at once.
 
 ## Core 2. Ticks (`@klncore/TickController`)
 
 The core's `TickController` runs the display loop at 250 ms (`TICK_TIME_DISPLAY`) and the calculation loop at 1 s;
-the signal loop has no tickable yet. The first calculation is `InputsTick` (`src/InputsTick.ts`), which reads the
+the signal loop at 16 Hz. The first calculation is `InputsTick` (`src/InputsTick.ts`), which reads the
 indicator, then the heading, then ticks the receiver (Core 12), then the air data (Core 8): the order of the KLN 90B's
 `SensorsIn`, without the fuel computer. Last it ticks `KLNMagvar` (Core 11) at the receiver's new position, as the
 KLN 90B ticks its model right after its sensors. The receiver's measurement reads the altitude of the tick before, by design.
 `onTicksStopped` is passed on to the receiver. After it the five nearest lists tick, each a calculation tickable of
 its own at the receiver's new position (Core 11), then the SUA list (Core 11), and last `NearestStateTick`, which
-clears the nearest state of a type whose waypoint left its list (Core 6). The loops run only while the unit is powered,
+clears the nearest state of a type whose waypoint left its list (Core 6). Then the navigation engine runs,
+`ModeController` and then `NavCalculator`, in the KLN 90B's order (Core 13). The signal loop runs the core's
+`SignalOutputFillterTick`, which writes the D-bar output (Core 13). The loops run only while the unit is powered,
 so also while the
 start-up pages show. The display tick passes `blink`, true on every
 fourth tick: the dark phase of every flash (UI 5). Each tickable is wrapped in a try/catch that publishes the error.
@@ -190,6 +194,8 @@ Direct-To and the GPS APR switch reach it too, and it does not handle them yet.
   | `defaultFirstCharacter` | `A` | The character of SET 5, where an ident entry starts (UI 10) |
   | `lastApt`, `lastVor`, `lastNdb`, `lastInt`, `lastUsr` | `""` | The last waypoint each waypoint type showed, a V2 ICAO, saved by the core's `SavedWaypoint` (UI 10) |
   | `nearestAptMinRunwayLength` (core) | 1000 | SET 6: the shortest runway of a nearest airport in feet (UI 12) |
+  | `activeWaypoint` (core) | `""` | The active waypoint, a V2 ICAO, saved by the core's `ActiveWaypoint` (Core 13); restored from session 8b on |
+  | `turnAnticipation` (core) | true | Whether the navigation engine anticipates turns (Core 13) |
   | `nearestAptSurface` (core) | `SURFACE_HRD_SFT` | SET 6: `ANY`, hard and soft, or `SURFACE_HRD`, `HRD` (UI 12); the trainer was found in ANY, the factory value is not known |
 - `settings/KLN89BUserRemarkSettings.ts`: the airport remarks, a `DefaultUserSettingManager` of the core's
   `RemarkSettingsTypes` of their own, which `KLN89BSettingSaveManager` saves with the other settings under the same key.
@@ -213,7 +219,8 @@ Direct-To and the GPS APR switch reach it too, and it does not handle them yet.
   `KLN89B.` keys after a power cycle and that the storage of session 1, which has none of them, gives the defaults.
   Session 6 added the user waypoints and `lastUsr`: written under `KLN89B.` keys, the KLN 90B's waypoint slots of the
   same aircraft neither read nor written, and back in a new boot over the saved storage, with their remarks (#563).
-  Session 7a added SET 6: a change writes only `KLN89B.` keys.
+  Session 7a added SET 6: a change writes only `KLN89B.` keys. Session 8a added the active waypoint
+  (`activeWaypoint`, Core 13): saved under its `KLN89B.` key, the KLN 90B's neither read nor written.
 - **How a core class gets the settings.** A core class takes the SDK's `UserSettingManager` of the core's settings
   type. The unit passes its manager through a variable typed as `UserSettingManager<KLN89BUserSettingsTypes>`: the
   interface widens to the core's type, the class `KLN89BUserSettings` does not, and a direct assignment fails on
@@ -236,11 +243,14 @@ value, which then gets its default.
   | `Approval` | `VFR`, `EnRoute`, `Approach` | `Approach` | What the unit is approved for (1-2): `approval` of the enum `Approval`. The real unit's factory setting is VFR; the default gives an aircraft without the key the full unit |
   | `Input.AltimeterInterfaced` | boolean | true | Whether an encoding altimeter is connected |
   | `Input.ObsSource` | 0, 1, 2 | 1 | Which indicator's selected course the unit reads; 0 is none |
+  | `Output.WriteGPSSimVars` | boolean | true | Whether the unit writes the sim's GPS SimVars (Core 13); fictional, as on the KLN 90B |
 
-  `KLN89BPlaneSettings` extends the core's `InputSettings` (Core 8). Its air data computer and its heading input are
-  constants until they get keys with their first use (session 16): no air data computer (baro source 0), no heading
-  input, and the heading SimVar `PLANE HEADING DEGREES GYRO`, the KLN 90B's default. The approval is honored by the
-  Initialization page, which shows the VFR page only with `VFR`, and by the Data Base page (UI 7).
+  `KLN89BPlaneSettings` extends the core's `InputSettings` (Core 8) and `NavPlaneSettings` (Core 13), whose two values
+  are constants, inert while the mode is always Leg: `output.obsTarget` 0 and
+  `input.externalSwitches.legObsSwitchInstalled` false; session 13 revisits them. Its air data computer and its heading
+  input are constants until they get keys with their first use (session 16): no air data computer (baro source 0), no
+  heading input, and the heading SimVar `PLANE HEADING DEGREES GYRO`, the KLN 90B's default. The approval is honored by
+  the Initialization page, which shows the VFR page only with `VFR`, and by the Data Base page (UI 7).
 - `test/unit/settings/KLN89BPlaneSettings.test.ts` holds each key, and that the keys of an instrument named `KLN90B`
   are not read and those of `KLN89B` are.
 - The problem lines go to the `PanelXmlErrorPage` (UI 6) as the `panelXmlErrors` event of
@@ -248,20 +258,22 @@ value, which then gets its default.
 
 ## Core 6. Volatile memory and engine state
 
-`data/VolatileMemory.ts` holds the state that survives a page change but not a power cycle. Pages are recreated on
-every knob step, so what must outlive a page lives here. So far it holds `placeholderChoice`, the choice of each
-placeholder page's cyclic field, by its page id; `aptPage`, `vorPage`, `ndbPage` and `intPage`, the
-`WaypointPageState` of each waypoint type (the waypoint shown, the ident the cells show, and the last match as the
-scan's start, UI 10); `usrPage`, the USR type's `UsrPageState`, which adds the creation in progress (`creation`, the
-values of the L/L template and the R/D form entered so far, null while none runs); `bearingTo`, the choice of `To` or
-`Fr` of each type's bearing line; and `magvar`, the `MagvarState` of the core's
-`KLNMagvar`. A `WaypointPageState` also has the flag `nearest`, true while the waypoint was reached through the type's
-nearest list (UI 12): `NearestStateTick` (`data/navdata/NearestStates.ts`) clears it at every calculation tick for a
-type whose waypoint the list no longer holds, whatever page shows, and the reset clears it, so that a power cycle
-brings the type back plain on the same waypoint. State the unit keeps over a power cycle is a user setting instead.
+`data/VolatileMemory.ts` holds the state that survives a page change but not a power cycle. Pages are recreated on every
+knob step, so what must outlive a page lives here. So far it holds `placeholderChoice`, the choice of each placeholder
+page's cyclic field, by its page id; `aptPage`, `vorPage`, `ndbPage` and `intPage`, the `WaypointPageState` of each
+waypoint type (the waypoint shown, the ident the cells show, and the last match as the scan's start, UI 10); `usrPage`,
+the USR type's `UsrPageState`, which adds the creation in progress (`creation`, the values of the L/L template and the
+R/D form entered so far, null while none runs); `bearingTo`, the choice of `To` or `Fr` of each type's bearing line;
+`magvar`, the `MagvarState` of the core's `KLNMagvar`; and `nav`, the core's `NavState` of the navigation engine (Core
+13), created once by the boot. A `WaypointPageState` also has the flag `nearest`, true while the waypoint was reached
+through the type's nearest list (UI 12): `NearestStateTick` (`data/navdata/NearestStates.ts`) clears it at every
+calculation tick for a type whose waypoint the list no longer holds, whatever page shows, and the reset clears it, so
+that a power cycle brings the type back plain on the same waypoint. State the unit keeps over a power cycle is a user
+setting instead.
 
 `reset` forgets everything, in place, so that every holder of a reference to the memory sees the reset; it runs in
-the power supply's `onPowerOn` callback, before the first page is built (Core 1).
+the power supply's `onPowerOn` callback, before the first page is built (Core 1). It drops the Direct To and then calls
+`nav.resetForPowerOn()`; whether a short power-off keeps the Direct To is session 8b's.
 
 **The pattern for engine state.** Its first case is `KLNMagvar` (session 4): it declares `MagvarState`, the
 pilot's variation and the waypoint of an OBS mode, and the KLN 89's memory holds one with no variation of the pilot's
@@ -530,6 +542,31 @@ solution and measurement; this section says how the KLN 89B uses it.
   and `Assets`), where the aircraft's bridge page also probes for it. No file of that name is in `resources/`. The
   unit ships the KLN 90B's emptied `gps_sbas.json` (`[]`), so that the receiver adds no WAAS satellite.
 
+## Core 13. The navigation engine
+
+The core's navigation engine (`klncore/src/`: `NavState`, `ActiveWaypoint`, `Flightplan`, `ModeController`,
+`NavCalculator`, the output filter) runs in the KLN 89B from session 8a on (spec of session 8a, section 7.1):
+
+- **The state** is `memory.nav`, a `NavState` over an empty FPL 0 of the KLN 89B's sizes
+  (`data/flightplan/KLN89BFlightplanSizes.ts`: 20 en-route waypoints, 35 legs in all) and no last active waypoint,
+  created once by the boot and reset in place at every power-on (Core 6). The active waypoint saves its user setting
+  `activeWaypoint` (Core 4).
+- **The sensors** (`NavSensors`) are built by `KLN89BCore`: the receiver, the indicator's course (`indicator.obsMag`)
+  and the air data in, and `KLN89BNavOutputs` (`data/NavOutputs.ts`) out. The outputs write the sim's GPS SimVars with
+  the KLN 90B's names, units and value rules (its `SensorsOut`): `GPS OVERRIDDEN`, the CDI scale and the active flags of
+  `setXTK` with the vertical constants, the desired track and track angle error, the bearing, the distance, the ETEs and
+  ETAs, the position, ground speed and track with the variation, the flight plan index and count, and the next and
+  previous waypoint. `GPS WP CROSS TRK` comes from the core's `SignalOutputFilter`, written by the 16 Hz signal tick
+  with the exact D-bar output. A power change claims the GPS and writes the null state of these, and nothing without
+  `Output.WriteGPSSimVars`, as the KLN 90B's `reset()`. Every other setter
+  (TO/FROM, the OBS course, the mode, the annunciators) writes nothing until session 9.
+- **The port.** Every write goes through `interconnect.gps`, a `SimVarOutput`, or the `NULL_OUTPUT` that drops it
+  without `Output.WriteGPSSimVars` (Core 5), as the KLN 90B's `Interconnect.gps()`.
+- **The messages.** The engine's `navMessage` events (`NavEvents`) have no subscriber: the mode is always Leg, which
+  raises neither; session 13 maps them to the scratchpad texts.
+- `test/render/Navigation.test.ts` flies a Direct To on the booted unit and holds the SimVars, the 16 Hz cross track,
+  the null state, the switch and the reset in place.
+
 # Part 2: UI
 
 ## UI 0. Mount
@@ -632,20 +669,18 @@ NRST menu shows the nearest waypoint there, so that USR 1 stands in USR 0 only w
 gives the base page; it throws when the type's first slot is not a page of the type.
 
 `pages/PageTrees.ts` has the one tree, `PAGE_TREE`, which `buildPageTree(props)` returns; later sessions take out the
-pages the aircraft does not have. Its table `SLOTS` has every page of every type: the class of a page that is built,
-or the number of a page and the roadmap session that builds it. The built pages so far are OTH 1 (`Oth1Page`), OTH 2
-(`Oth2Page`), OTH 4 (`Oth4Page`), OTH 5 (`Oth5Page`), SET 1 (`Set1Page`), SET 2 (`Set2Page`), SET 5 (`Set5Page`),
-SET 6 (`Set6Page`), SET 8 (`Set8Page`) and SET 12 (`Set12Page`), UI 9, and APT 1 to 6 (`Apt1Page` to
-`Apt6Page`), VOR 1 and 2
-(`Vor1Page`, `Vor2Page`), NDB 1 and 2 (`Ndb1Page`, `Ndb2Page`), INT 1 and 2 (`Int1Page`, `Int2Page`) and USR 1 to 3
-(`Usr1Page` to `Usr3Page`), UI 10. USR 0 (`Usr0Page`) has no slot: it stands in the slot of the USR page it replaced.
-For every other slot `placeholderPage(type, number, session)` in `pages/PlaceholderPage.tsx` is the factory that
-returns a class per slot. A placeholder shows one cyclic field in row 3 of the page area, `>Not built yet` and
-`>Session NN`, and keeps its choice in `memory.placeholderChoice`. Every waypoint type now has its pages, so no
-placeholder stands for a page in an approval any more; the placeholder still takes the ident of an approval, which
-no caller passes. **A session
-that builds a page puts its page class in its slot of `SLOTS`;** the factory and `PlaceholderPage.tsx` go with the
-last placeholder.
+pages the aircraft does not have. Its table `SLOTS` has every page of every type: the class of a page that is built, or
+the number of a page and the roadmap session that builds it. The built pages so far are NAV 1 (`Nav1Page`), OTH 1
+(`Oth1Page`), OTH 2 (`Oth2Page`), OTH 4 (`Oth4Page`), OTH 5 (`Oth5Page`), SET 1 (`Set1Page`), SET 2 (`Set2Page`), SET 5
+(`Set5Page`), SET 6 (`Set6Page`), SET 8 (`Set8Page`) and SET 12 (`Set12Page`), UI 9, and APT 1 to 6 (`Apt1Page` to
+`Apt6Page`), VOR 1 and 2 (`Vor1Page`, `Vor2Page`), NDB 1 and 2 (`Ndb1Page`, `Ndb2Page`), INT 1 and 2 (`Int1Page`,
+`Int2Page`) and USR 1 to 3 (`Usr1Page` to `Usr3Page`), UI 10. USR 0 (`Usr0Page`) has no slot: it stands in the slot of
+the USR page it replaced. For every other slot `placeholderPage(type, number, session)` in `pages/PlaceholderPage.tsx`
+is the factory that returns a class per slot. A placeholder shows one cyclic field in row 3 of the page area, `>Not
+built yet` and `>Session NN`, and keeps its choice in `memory.placeholderChoice`. Every waypoint type now has its pages,
+so no placeholder stands for a page in an approval any more; the placeholder still takes the ident of an approval, which
+no caller passes. **A session that builds a page puts its page class in its slot of `SLOTS`;** the factory and
+`PlaceholderPage.tsx` go with the last placeholder.
 
 **`MainPage.onInteractionEvent`** while the frame shows:
 
@@ -659,7 +694,8 @@ last placeholder.
 | ENT | `page.enter()`: the approval handles it | To the field |
 | A key of keyboard mode (`EVT_KEY`) | The mode ends with the cursor; over the approval, which has no field, a key does nothing | To the field's `keyboard(key)`; a key nobody takes changes nothing and never pops a page |
 | NRST | The NRST menu pushed over the page (UI 12) | The page's cursor off as by CRSR, then the menu pushed; over the menu, whose cursor is always on, the menu popped |
-| MSG, OBS, ALT, Direct-To, the GPS APR switch | Not handled | Not handled |
+| D-> (`EVT_DCT`) | The Direct To page pushed over the page (UI 9) | An open entry of the field closed, the cursor kept, then the Direct To page pushed; on the Direct To page nothing |
+| MSG, OBS, ALT, the GPS APR switch | Not handled | Not handled |
 
 ENT runs async: its promise goes to `reportErrors`, so that an error of it reaches the error page.
 
@@ -690,6 +726,9 @@ start-up pages.
   `RankField` and the length `LengthSelect` of SET 6 (UI 12); `TextDisplay` is readonly text, not a field.
   `CyclicField`, `Button`, `BearingField`, `DuplicateList`, the list rows, `RankField` and `LengthSelect` take no key.
     - `controls/displays/TextDisplay.tsx`: readonly text. A change of `text` shows in the next tick.
+    - `controls/displays/DeviationIndicator.tsx`: the course deviation indicator, eleven cells; `deviation`,
+      `toFrom` and `fullScale` are public, and a change shows in the next tick. `deviationText` maps them to the
+      characters of the glyphs composed by `tools/font/deviation.mts`; a null deviation shows `FLAG`.
     - `controls/selects/CyclicField.tsx`: texts of one width with the marker `>` in the cell before them (3-17). With
       the cursor on it, CLR steps to the next text and wraps. The marker is outside the underlined element (the
       trainer, NAV 1). The page passes the index and a callback, so the choice lives where the page keeps it.
@@ -711,23 +750,34 @@ Six cells by four rows left of the divider (3-8). `MainPage` builds it with the 
 unit format; it ticks under a full-screen page too, hidden, so that a scratchpad message runs out. Under a first
 overlay it is hidden from the first render.
 
-- **Rows 1 and 2:** the invalid distance, `--.-` with the distance unit of SET 8 (Core 10), and the invalid ident,
-  fixed until session 8.
-- **Row 3:** two cells for a prompt, then the mode, ` Leg` until session 13. The prompt is chosen in this order:
+The column reads the engine's state (`memory.nav`, Core 13), the receiver and the units of SET 8 from `PageProps`
+(design of session 8a, section 7.3; the trainer, 2026-12-06).
+
+- **Row 0:** the distance to the active waypoint (`distToActive`) in the large digits, with the distance unit of SET 8
+  (Core 10) in cells 4 and 5: tenths below 100 (` 9.9`, `14.7`), whole numbers from a value that rounds to 100.0
+  (` 118`), the threshold of 100 in the unit shown, the value rounded, not truncated, and clamped at 9999; `--.-` with
+  nothing active or without a fix, where the engine clears the distance.
+- **Row 1:** the active ident from cell 0, `------` with none; or, while the page in the page area shows the active
+  waypoint's ident (`FourLinePage.showsActiveWaypoint()`: NAV 1 always, a waypoint page whose shown waypoint is the
+  active one), the groundspeed right-aligned in four cells with its unit of SET 8 (`kt` or `k/h`), `  --` without a
+  fix. **The waypoint alert:** while `waypointAlert` is on and a waypoint is active, the ident gets the class `blink` on
+  the dark tick, its text unchanged; the groundspeed does not flash, because the page area shows the alert then (the
+  arrow of NAV 1 or of the waypoint page).
+- **Row 2:** two cells for a prompt, then the mode, ` Leg` until session 13. The prompt is chosen in this order:
     1. the **message prompt**, in reverse video, while `messagePrompt` (`MessagePromptEvents`) is `flashing` or
        `steady`. It is a state kept in the bus cache, so the column takes the last one published, also one published
-       before the main page existed. Nothing publishes it yet; whoever does (the message handler of session 8) must
+       before the main page existed. Nothing publishes it yet; whoever does (the message handler of session 8b) must
        publish `off` at a power-off. That it wins over the ENT prompt is a working assumption.
     2. the **ENT prompt**, flashing, while the field under the cursor accepts ENT.
     3. two blanks.
-- **Row 4:** the page's own row (`FourLinePage.statusRow`) when it gives one, which NAV 4 will need; otherwise
+- **Row 3:** the page's own row (`FourLinePage.statusRow`) when it gives one, which NAV 4 will need; otherwise
   `*KYBD*`, steady, while keyboard mode is on (UI 11), also over the approval; otherwise `*CRSR*` while the cursor is
   on; otherwise the page id, `pageId(type, number, numPages > 1)` of `src/Screen.ts`:
   the type, a blank or `+`, the number, left aligned in six cells (3-11). A page without a type shows a blank row.
 - **The scratchpad.** `showScratchpad(bus, message)` publishes a message of one or two lines of at most six cells;
   it throws on a longer line or on a character the font lacks as text. The column shows it from the next tick for
-  `SCRATCHPAD_TICKS` display ticks (5 s, 3-11) in reverse video over rows 3 and 4, each line centered with the odd
-  blank on the right. A message of one line stands on row 4 with row 3 blank (a working assumption). The event is not
+  `SCRATCHPAD_TICKS` display ticks (5 s, 3-11) in reverse video over rows 2 and 3, each line centered with the odd
+  blank on the right. A message of one line stands on row 3 with row 2 blank (a working assumption). The event is not
   cached, so a column built after a power cycle never shows an old message. The page ident publishes `Dup` / `Ident`
   (UI 10), SET 2 `Invald` / ` Ent  `.
 
@@ -754,8 +804,9 @@ constants (`COLUMNS`, `ROWS`, `STATUS_COLUMNS`, `PAGE_COLUMNS`, `PAGE_AREA_COLUM
   its left edge to the dot column of the page type and hides it for a page without a bar.
 - **Characters.** One character is one cell. Special glyphs are written as `\u` escapes in source and tests
   (docs/font.md lists them). `src/Screen.ts` names the special glyphs of this session: `LOGO_AIRPLANE_TOP` and
-  `LOGO_AIRPLANE` (the logo's airplane), `SELF_TEST_CDI` (the Self Test page's fixed deviation indicator, 11 cells)
-  and `UNIT_KPH` (`k/h`, two cells).
+  `LOGO_AIRPLANE` (the logo's airplane) and `UNIT_KPH` (`k/h`, two cells). The deviation indicator's characters are
+  chosen by `deviationText` (`controls/displays/DeviationIndicator.tsx`) from glyphs the font tool composes
+  (docs/font.md).
 
 ## UI 6. The error pages
 
@@ -814,12 +865,12 @@ on the prompt; MSG and the other buttons do nothing. **A page hands over to the 
 `main.popOverlayPage(); main.pushOverlayPage(new Next(props))`, both taking effect at the next display tick. The Data
 Base page only pops itself, and the frame shows.
 
-- **`SelfTestPage`** (3-2, 3-3, figure 3-4): the distance `34.5 nm` in the unit of SET 8, the fixed deviation
-  indicator glyph `SELF_TEST_CDI`, the barometer and the indicated altitude in the units of SET 8 (or
-  `No Altitude Input` without `Input.AltimeterInterfaced`; the altitude is dashes while it is missing or does not fit
-  its seven cells), `RMI 130` with the degree sign, the selected course as three digits or `---`, `ANNUN ON`,
-  `Pass` and `Ok?`, its one field. The inputs are drawn each display tick. CRSR turns the cursor off and on; it
-  comes back on `Ok?`.
+- **`SelfTestPage`** (3-2, 3-3, figure 3-4): the distance `34.5 nm` in the unit of SET 8, the deviation indicator
+  (`DeviationIndicator`) with the fixed values FROM and half the scale left of course, the barometer and the indicated
+  altitude in the units of SET 8 (or `No Altitude Input` without `Input.AltimeterInterfaced`; the altitude is dashes
+  while it is missing or does not fit its seven cells), `RMI 130` with the degree sign, the selected course as three
+  digits or `---`, `ANNUN ON`, `Pass` and `Ok?`, its one field. The inputs are drawn each display tick. CRSR turns the
+  cursor off and on; it comes back on `Ok?`.
 - **`InitializationPage`** (3-3 to 3-6): the date, the time and the zone (UI 8) in the selected zone, running, and
   locked while the receiver has a fix (Core 9); `WPT:`, an untyped ident field without approval in cells 6 to 10 (UI 10:
   the waypoint's position goes to the receiver as an entered coordinate does, the reference is searched again, the field
@@ -899,6 +950,33 @@ the one shown, wrapping; the cursor stays.
 
 ## UI 9. The built pages of the page tree
 
+- **`Nav1Page`** (3-36 to 3-38; the trainer, 2026-12-06; design of session 8a, section 7.4), the navigation to the
+  active waypoint. Line 1: the Direct To symbol and the active arrow (page-area cells 7 and 8) and the ident from cell
+  10, blank with nothing active. Line 2, a `CyclicField` whose texts are functions read at each tick: the deviation
+  indicator (`DeviationIndicator`, cells 3 to 13, the bar on the side to fly toward, by `xtkToActive` and
+  `xtkScale`, `FLAG` with no deviation), `Fly L` or `R` with the cross track in the unit of SET 8 (`formatFly`: two
+  decimals below 10, one below 100, whole numbers from 100, clamped at 9999, the thresholds on the rounded value), and
+  `CDI Scale:5.0nm`, a fixed text until session 13. Line 3: `DTK` and `TK`, magnetic by `props.magvar`, blank-padded
+  below 100, TK dashed at GS 0 and with nothing active. Line 4, a cyclic field: the bearing `To`, the radial `Fr`
+  (the reciprocal of the course at the waypoint, turned magnetic by the waypoint's own variation, as `BearingField`
+  measures `Fr`) and `Vnv Off`, a fixed text until session 14; the ETE right-aligned (`formatEte`: h:mm with the
+  minutes truncated, `:ss` below a minute, `--:--` at GS 0, with nothing active and from 100 hours). The choices of
+  both lines live in `memory.nav1Line2` and `memory.nav1Line4`, which a power-on resets. CRSR lands on line 2, the
+  outer knob moves to line 4 and stops at both ends; CLR steps the line under the cursor, and line 2 with the cursor
+  off. During the alert the arrow flashes. `showsActiveWaypoint()` is true, so the status column shows the
+  groundspeed.
+- **`DirectToPage`** (3-32 to 3-35; the trainer, 2026-12-06; design of session 8a, section 7.2), not a page of the
+  tree: D-> pushes it on the page stack over any page of the frame (UI 2). `DIRECT TO:` in row 0 and the ident field in
+  page-area cells 4 to 8 of row 2, a `WaypointEditor` over all types with the approval and `'creation'`, and the page
+  id `*CRSR*`. **The default ident** (3-33): the waypoint the page beneath shows (`FourLinePage.shownWaypoint()`, which
+  `WaypointPage` gives, nearest included), else the active waypoint, else blank; a default shows in reverse video with
+  the Ent prompt (the editor's option `presented`), and an entry opened over it drops it (`opened`). CLR blanks a
+  default or an open entry and pops the page from a blank field, so that the page beneath shows as it was. ENT on a
+  default flies it at once (the recentering, when it is the active waypoint, 3-34); ENT on a typed ident goes through
+  its approval or the creation of a user waypoint; ENT on a blank field cancels the Direct To (3-35) and pops the page.
+  Flying is `ActiveWaypoint.directTo` from a temporary waypoint at the present position, then every pushed page closes
+  and NAV 1 shows (`MainPage.showFirstPage('NAV')`). The page consumes both knobs and CRSR, and NRST pops it before it
+  pushes the menu (`closesForNearestMenu`). The OBS branches of the KLN 90B's page wait for session 13, MSG for 8b.
 - **`Set2Page`** (3-60, 3-61, 4-47; Rev 3's figures, the trainer, the SET video): `DATE` with the date, `TIME` with
   the time, its seconds as a display and the zone, the zone's name line, and `Mag Var: >Auto` as fixed text. The
   fields are the date, the time, the zone and, with LCL, the offset inside the name line, which is readonly with
@@ -967,7 +1045,7 @@ the one shown, wrapping; the cursor stays.
   it deletes the entry; the entries below move up and the cursor stays. ENT, CLR and the inner knob do nothing on a
   blank row, and the inner knob nothing on an entry. Without an entry the header stands alone. The trainer's next stop
   above the list, the `Leg` mode field, and the plan number and the arrow of the active waypoint wait for sessions 13,
-  10 and 8.
+  10 and 8b.
 - **`Oth4Page`** (3-65): `User Waypoints`, the user waypoints of the repository, following its sync topic. ENT on the
   question removes the waypoint from the repository, which the persistor, the scan list and the remark store follow;
   a USR type that showed it goes to the ident `0` with no creation, so that it shows USR 0.
@@ -1089,7 +1167,11 @@ type shares.
   waypoint on its reference). The values entered stay while the page stays.
 - **USR 3**: the remark lines of APT 6 (`pages/RemarkRows.ts`, which both pages share), keyed by the user waypoint's
   ICAO; `No Matching` / `Waypoint` without a waypoint, also during a creation.
-- Row 0 keeps cell 7 blank for the arrow of the active waypoint (session 8).
+- **The arrow of the active waypoint** (session 8a; the trainer, 2026-12-06, VOR 1, VOR 2 and a nearest APT 1, the
+  other pages by analogy): row 0 of every waypoint page has `WaypointPage.arrowCell()` in cell 7 of the screen, the
+  arrow while the shown waypoint is the active waypoint (the same ICAO), blank otherwise; during the waypoint alert it
+  goes dark on the dark tick (a call). Such a page's `showsActiveWaypoint()` is true, so the status column shows the
+  groundspeed, and its `shownWaypoint()` is the default of the Direct To page.
 
 **The two ident controls** share the rules of a cell (`controls/IdentCells.ts`): the first cell offers `A` to `Z` and
 `0` to `9`, a later cell also a blank; `openingChar` gives the SET 5 character clockwise and the one before it
@@ -1225,7 +1307,7 @@ of 2026-12-06. The lists themselves are in Core 11.
   number and its cursor off; the pushed inner knob walks the page's screens and wraps (one screen on CTR); the pulled
   knob, CLR and CRSR do nothing and are taken, and ENT does nothing (CRSR goes to the mode field `Leg` in the trainer,
   which comes with
-  session 13). Its `statusRow()` puts the page id (`pageId()`) in row 4 of the status column. A subclass gives its
+  session 13). Its `statusRow()` puts the page id (`pageId()`) in row 3 of the status column. A subclass gives its
   four rows by `rows()`, and the page redraws when they change, in the display tick. **NRST over such a page:**
   `closesForNearestMenu()` (false on `FourLinePage`, true here) makes `MainPage.nearestPressed` pop the page before it
   pushes the menu, so that CLR on the menu returns to the page before the first NRST (the trainer). Every opening
@@ -1296,8 +1378,8 @@ of 2026-12-06. The lists themselves are in Core 11.
 
 # Part 3: Tests
 
-The tests run with Vitest in two stages, projects of `vitest.config.mts`; `test/setup.ts` installs the core's fakes
-of the sim's globals (`@klncore/testing/sim/`) for both:
+The tests run with Vitest in three stages, projects of `vitest.config.mts`; `test/setup.ts` installs the core's fakes
+of the sim's globals (`@klncore/testing/sim/`) for all of them:
 
 - **unit** (Node): `test/unit/`. The identity of the instrument, the H events, the hardware, the grid, the
   stylesheet, the fonts and their document, the settings, the page tree, the cyclic field, the volatile memory, the
@@ -1306,7 +1388,9 @@ of the sim's globals (`@klncore/testing/sim/`) for both:
   (`AirportRows.test.ts`), the user waypoint slots and their persistor (`UserWaypointPersistor.test.ts`, which also
   holds the repository's limit by behavior: the 501st add is refused and stored nowhere), and the page tree's slot
   lookup (`PageTreeController.test.ts`), the rules of SET 6's length (`NearestCriteria.test.ts`), the SUA rules
-  (`data/SuaRules.test.ts`).
+  (`data/SuaRules.test.ts`), the composed glyphs of the deviation indicator (`font/DeviationGlyphs.test.ts`), its
+  text and the harness's decoder (`controls/DeviationIndicator.test.ts`), and the formats of NAV 1
+  (`pages/Nav1Format.test.ts`).
 - **render** (happy-dom): `test/render/`. A booted unit on the fake clock, its screen read by position: among them
   the start-up step by step (`PowerOn.test.ts`), each start-up page, the editors (`editors/`), OTH 1, OTH 2, SET 1,
   SET 2, SET 5, SET 8 and SET 12, the waypoint pages, the airport pages (`AptPage.test.ts`, `Apt6Page.test.ts`), the
@@ -1318,10 +1402,25 @@ of the sim's globals (`@klncore/testing/sim/`) for both:
   nearest lists over the memory navdata (`NearestLists.test.ts`), the NRST menu (`pages/NearestMenuPage.test.ts`), the
   rank, the layouts, the continuous nearest and the scan through the nearest list (`pages/NearestPages.test.ts`),
   SET 6 (`pages/Set6Page.test.ts`), the SUA list over the memory navdata (`NearestSuaList.test.ts`), the pages of the
-  menu (`pages/NearestSuaPage.test.ts`, `NearestFssPage.test.ts`, `NearestCtrPage.test.ts`) and the order of the
-  calculation tickables (`Wiring.test.ts`).
+  menu (`pages/NearestSuaPage.test.ts`, `NearestFssPage.test.ts`, `NearestCtrPage.test.ts`), the order of the
+  calculation tickables (`Wiring.test.ts`), the engine's GPS SimVars (`Navigation.test.ts`), the live status column
+  (`StatusColumn.test.ts`), the deviation indicator (`controls/DeviationIndicator.test.ts`), NAV 1
+  (`pages/Nav1Page.test.ts`), the Direct To page (`pages/DirectToPage.test.ts`) and the arrow of the active waypoint
+  on the waypoint pages (`pages/ActiveArrow.test.ts`).
 
-The flight stage comes with session 8. A behavior gets its test at the cheapest stage that sees it. The core's own
+- **flight** (happy-dom): `test/flight/`. Behavior over minutes of simulated time: a powered unit with its fix, an
+  aircraft and a pilot over the core's `klncore/testing/flight/` (`Aircraft`, `World`, `geo`, `pilots`, the
+  recorder). `test/harness/flight/Flight.ts` is the KLN 90B's `Flight` without what the KLN 89 lacks yet (the roll
+  steering output, the modes beyond ENR LEG, the heading input, the jump): `Flight.start({world, aircraft, pilot})`
+  boots through `poweredUnit` at the aircraft's position over the world's facilities, flies the pilot at 16 Hz
+  (default `navModeAutopilot`, which flies on `GPS WP CROSS TRK` and `GPS WP TRACK ANGLE ERROR`), and offers `fly`,
+  `flyUntil` (with a `stepSeconds` for a finer poll), `teleport`, `nav` (a `NavView` of the engine), `monitor` and the
+  built-in monitors (no error, no SimVar unit error, no `console.error`, finite GPS outputs). A failed flight writes
+  its recording to `test/flight/__output__/` (gitignored). `test/harness/flight/FrontPanel.ts` has the pilot's
+  operations: `directTo(ident)` (D->, the ident typed, ENT, ENT) and `recenter()` (D->, ENT). `DirectTo.test.ts` flies
+  the Direct To, its alert with turn anticipation on and off, past the waypoint, the recentering and a fix lost.
+
+A behavior gets its test at the cheapest stage that sees it. The core's own
 classes are tested in `klncore`.
 
 **The harness** (`test/harness/`):
@@ -1378,6 +1477,11 @@ classes are tested in `klncore`.
 - **`nearest.ts`:** `showNearest(unit, type, rank)` shows page 1 of the type with the waypoint of any rank of its
   nearest list as a nearest waypoint, as the menu does for rank 1; `moveAircraft(lat, lon)` moves the aircraft in the
   sim, which the receiver follows at the next calculation tick; `CALC_TICK` and `NM`.
+- **`navigation.ts`:** `temporary(at)`, the temporary waypoint a Direct To flies from, `waypointAt(ident, at)`, a user
+  waypoint outside the database where a test needs it, and `directTo(props, from, to)`, a Direct To set on the
+  engine's active waypoint without the page. **`render/deviation.ts`:** `decodeDeviation(text)` reads the deviation
+  indicator's cells through the dots of the glyphs (the bar's dot column from the center, the triangle TO, FROM or
+  none, `FLAG`), independently of `deviationText`, and throws on a picture that is none of them.
 - **`waypointPages.ts`:** `showPage(unit, type, number)`, the page area's rows and mask (`pageRows`, `pageMask`) and
   `testFacility`. **`identEntry.ts`:** `SET5_KEY`, the storage key of SET 5, and `typeIdent`, an ident entered in an
   untyped field by the knobs.
@@ -1400,11 +1504,13 @@ classes are tested in `klncore`.
       ticks with the masks of the lit ticks and the dark tick; `editorsUnit()`, a powered unit with the
       `EditorsTestPage` and the cursor on its date; `measureEditorsUnit()`, the same with the `MeasureEditorsTestPage`
       of the radial and the distance editor; `enterDigits(unit, digits)`, digits typed part by part into the editor
-      that has the cursor.
+      that has the cursor. `NAV1_EMPTY`, the page area of NAV 1 with nothing active, which every power-on shows first,
+      and `nav1Frame(groundspeed)`, the whole screen of it.
     - Test pages outside the tree: `FieldsTestPage`, `ScanTestPage`, `NoFieldTestPage`, `ScreensTestPage`,
-      `StatusRowTestPage`, `NoBarTestPage`, `InnerKnobTestPage`, `FullScreenTestPage`, `FullScreenFieldsTestPage`,
-      `CursorOnCyclicTestPage` (a cyclic field with the cursor before the first render) and `EditorsTestPage` (every
-      editor and the zone select on one full-screen page, wired as the Initialization page wires its date and time).
+      `StatusRowTestPage`, `ActiveWaypointTestPage` (a page that shows the active waypoint, as NAV 1), `NoBarTestPage`,
+      `InnerKnobTestPage`, `FullScreenTestPage`, `FullScreenFieldsTestPage`, `CursorOnCyclicTestPage` (a cyclic field
+      with the cursor before the first render) and `EditorsTestPage` (every editor and the zone select on one
+      full-screen page, wired as the Initialization page wires its date and time).
 
 # Working assumptions
 
@@ -1428,11 +1534,11 @@ KLN 90B, read from a figure where nothing better shows it, or chosen, and marked
 - The Data Base page's date is a calendar date in UTC, independent of the selected zone.
 - A prompt (`Button`) in the page area goes dark as a whole on the dark tick, as the start-up pages' prompts do: only
   the full-screen prompts were seen.
-- A scratchpad message of one line: centered on row 4 with row 3 blank. The trainer has shown only messages of two
-  lines.
-- The message prompt wins the prompt cells over the ENT prompt. Session 8 checks both in the trainer when it has
+- A scratchpad message of one line: centered on row 3 of the status column with row 2 blank. The trainer has shown
+  only messages of two lines.
+- The message prompt wins the prompt cells over the ENT prompt. Session 8b checks both in the trainer when it has
   messages.
-- NAV 1 is the first page after a power-on, until session 8 has the active waypoint.
+- NAV 1 is the first page after a power-on, until session 8b restores the active waypoint and shows its page.
 - The choice of a cyclic field survives a page change. The guide does not say; NAV 1 would be awkward otherwise.
 - SET 2's time with the cursor on it: the guide says on 3-61 that hours and minutes appear in inverse video. The
   trainer shows them underlined, with only the active part of an open entry in reverse video. The guide's sentence is

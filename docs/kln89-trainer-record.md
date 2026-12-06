@@ -2109,3 +2109,9 @@ unless marked.)
   waypoint's own page, ACTIVATE, D-> from FPL 0 or NAV 4.
 - Left behind: the trainer maximized on NAV 1, Leg, cursor off, knob pushed in, no active waypoint, FPL 0 empty,
   SET 1 near KETB (about N 43°32.8' W 88°24.3'), GS 0, HDG 331, SET 4 disabled as found.
+- **The FLAG look on NAV 1, read during the build** (2026-12-06, session 8a; a dot-by-dot reading of three
+  screenshots of this check in the maintainer's library, `q5-noact-clr2-2.png`, `q2-nav1-noact-clr-1.png` and
+  `q3-cancel-1.png`, made while the deviation indicator was built, not a new trainer run): with nothing active the
+  letters F, L, A and G stand plain, not reversed, in cells 2, 4, 6 and 8 of the indicator's eleven cells (NAV 1
+  cells 12, 14, 16 and 18), the scale dots stay in the other cells but the middle one, cell 5, which is blank, and
+  neither the triangle nor the bar shows.

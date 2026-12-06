@@ -1,8 +1,8 @@
 # Sim flight record
 
 A dated record of the test flights in MSFS 2024: how the unit's outputs are flown by real aircraft and their autopilots.
-It is the evidence behind the aircraft profiles in `test/harness/flight/pilots.ts` (`AIRCRAFT_PROFILES`) and the bands of
-`test/flight/flights/aircraftTurns.test.ts`. Each block is true on its date: a new flight adds a block, and an old block is
+It is the evidence behind the aircraft profiles in `klncore/testing/flight/pilots.ts` (`AIRCRAFT_PROFILES`) and the
+bands of `test/flight/flights/aircraftTurns.test.ts`. Each block is true on its date: a new flight adds a block, and an old block is
 not edited. The maintainer flies; the flights are prepared in code so that the pilot only takes off and engages the
 autopilot. The KLN 89 trainer checks are in [kln89-trainer-record.md](../../docs/kln89-trainer-record.md).
 

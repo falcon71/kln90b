@@ -75,7 +75,7 @@ describe('bankeAngleForStandardTurn', () => {
         expect(bankeAngleForStandardTurn(0)).toBe(0);
     });
 
-    // MAX_BANK_ANGLE is 25° (NavCalculator.ts). The standard-rate bank reaches it at about 169 kt (tan 25° * 362.1)
+    // MAX_BANK_ANGLE is 25° (KLNNavmath.ts). The standard-rate bank reaches it at about 169 kt (tan 25° * 362.1)
     it('stays below the limit up to 160 kt and is limited to 25° from 170 kt on (characterization)', () => {
         expect(bankeAngleForStandardTurn(160)).toBeLessThan(25);
         expect(bankeAngleForStandardTurn(160)).toBeGreaterThan(23);

@@ -49,63 +49,73 @@ What is in `src/` now:
 - `settings/PanelXmlReader.ts`: finds a unit's `<Instrument>` in the aircraft's `panel.xml` by the name the unit
   passes in, reads a dotted key as text, boolean or choice, and collects a problem line for each rejected value. Each
   unit's parser holds its keys and uses the reader.
-- `data/`: the sunrise and sunset, the time helpers, the type aliases of the units, the conversions of the air
-  data (`Conversions.ts`), `SavedWaypoint.ts`, a waypoint kept over a power cycle in a user setting as its V2 ICAO
-  string (#192), `Text.ts`, which reduces a database text to the characters of the display, `NumberFormat.ts` (`padInt`,
+- `settings/NavPlaneSettings.ts`: the plane settings the navigation engine reads (the OBS target, whether a LEG/OBS
+  switch is installed), which each unit's plane settings meet.
+- `data/`: the sunrise and sunset, the time helpers, the type aliases of the units, the conversions of the air data
+  (`Conversions.ts`), `SavedWaypoint.ts`, a waypoint kept over a power cycle in a user setting as its V2 ICAO string
+  (#192), `Text.ts`, which reduces a database text to the characters of the display, `NumberFormat.ts` (`padInt`,
   `padFixed`, `withSign`), `AirportNameFormatter.ts`, the airport name shortened to the length the unit passes (KLN 90B
-  3-26, KLN 89 3-26), `SustainedCondition.ts` (a condition that has held without a break for a duration, on the time the caller passes in), and `CountryMap.ts`, the
-  states and countries of appendix D by region (`getCountry`). The KLN 89's guide adds Macedonia to appendix D, which
-  the KLN 89 maps itself (`kln89/src/data/Countries.ts`).
+  3-26, KLN 89 3-26), `SustainedCondition.ts` (a condition that has held without a break for a duration, on the time the
+  caller passes in), and `CountryMap.ts`, the states and countries of appendix D by region (`getCountry`). The KLN 89's
+  guide adds Macedonia to appendix D, which the KLN 89 maps itself (`kln89/src/data/Countries.ts`).
 - `data/NavState.ts`: the state of the navigation engine (the mode, `NavMode`, the deviation, the distances, the
   approach and integrity state, the waypoint alert), with its rule for a power-on (`resetForPowerOn`); it holds the
   `ActiveWaypoint`. The KLN 90B's `NavPageState` extends it with the state only its pages read.
 - `data/flightplan/`: `ArcData.ts`, the type of a procedure's DME arc that the leg of its entry holds (the KLN 90B
-  builds it in its `SidStar.ts`). `Flightplan.ts` is the flight plan: its legs and their types, the sizes the unit passes (`FlightplanSizes`, `legsFit`) and the events it publishes. `ActiveWaypoint.ts` holds the active leg of FPL 0 or a Direct To, the turn plan with its stack, and the sequencing of the plan; it keeps the active waypoint in the setting `activeWaypoint`. `DestinationDistance.ts` has the distance to the
-  destination along the future legs (`calcDistToDestination`).
+  builds it in its `SidStar.ts`). `Flightplan.ts` is the flight plan: its legs and their types, the sizes the unit
+  passes (`FlightplanSizes`, `legsFit`) and the events it publishes. `ActiveWaypoint.ts` holds the active leg of FPL 0
+  or a Direct To, the turn plan with its stack, and the sequencing of the plan; it keeps the active waypoint in the
+  setting `activeWaypoint`. `DestinationDistance.ts` has the distance to the destination along the future legs
+  (`calcDistToDestination`).
 - `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with
   `KLNFacilityRepository`, the user waypoints of the unit, and `IcaoBuilder` has the ICAO conventions of the user and
   temporary waypoints. `Database` gives the cycle of the navdata: whether it is current, its expiration as a
   `TimeStamp`, and the KLN 90B's text of the expiry date. `DatabaseVor.ts` says which VORs are part of the database
   (`isInDatabase`, `firstInDatabase`: no localizer, VOT or TACAN). `Scanlist.ts` holds the scan lists of the waypoint
-  pages: `Scanlists` builds the lists of the types the unit passes (all five by default, as the KLN 90B uses it; a
-  type not built is an empty list that never searches), and `getNextWithPrefix` steps within the idents of a prefix
-  (the KLN 89's scan with the cursor on). `NearestVorSearch.ts` finds the nearest VOR over a search session.
-  `KLNMagvar.ts` is the unit's magnetic model at a position the unit passes, with the variation of a reference
-  (`getReferenceMagvar`); `MagvarCoverage.ts` has the latitudes where the model is valid. `NearestUtils.ts` has the
-  nearest searches of the KLN 90B and the airspace searches, over `AirspaceAreas.ts` (the copies of one area grouped,
-  its sectors joined by a `SectorKey` the caller may pass; the nearest border point of an area) and `BoundaryUtils.ts`
-  (point in airspace, crossings, distance, the nearest border point); the KLN 89 uses only `getAirspacesAt` of it
-  and builds it with `{vorSearches: false}`, so that it opens none of the VOR sessions (it has a nearest VOR of its
-  own), and its nearest special use airspaces use `AirspaceAreas` directly. `TerminalAirspace.ts` has the rule that
-  leaves out the en-route blocks (`hasTerminalCeiling`, `isEnRouteBlock`: a Class B or C with an unlimited ceiling or
-  one stored MSL above FL195, #571). `NearestFss.ts` has the points of contact with a flight service station from the
-  nearest airports (#534), `CenterFrequencies.ts` the frequencies of Center sectors, once each and sorted (#251).
-  `Frequencies.ts` formats a frequency and tells an AFIS (#481). `RunwayTexts.ts` has the surface and lighting
-  texts of a runway and
-  `isTrueHeadingRunway`, a rule only the KLN 89 uses (KLN 89 3-48: a runway whose number fits its true direction
-  within 10 degrees and not its magnetic one; the KLN 90B's guide says nothing of it, #568). `NearestList.ts` holds the
-  nearest lists, a calculation tickable each: the abstract `NearestList` over a nearest search session of the facility
-  loader, with its airport, VOR and NDB lists, `NearestWpt`, `unpackFacility` and `HARD_SURFACE_MASK`. A list takes
-  the position as a function and the settings of the core's type, and the unit passes its options:
-  `DEFAULT_NEAREST_OPTIONS` is the KLN 90B's (a search every 10 s, the list re-sorted at every tick); the KLN 89 passes
-  a period of 16 s and `resortEachTick` false, so that its order changes only with a search (KLN 89 3-29, its trainer).
-  `requestSearch()` makes the next tick search; a subclass may change the search size (`searchSize`) and drop a
-  result before it is loaded (`keeps`), and an airport list the length its filter uses (`minRunwayLengthFt`). The
-  airport filter's class mask keeps heliports
-  out (#57), in both units. `NearestSurfaces.ts` has the values of `nearestAptSurface`, `SURFACE_HRD` and
-  `SURFACE_HRD_SFT`; `Bearing.ts` the bearing between two points and `roundBearing`, a bearing rounded and wrapped to 000-359. `ObsGeometry.ts` has `courseAtWaypoint`, the course of the great circle at the waypoint (KLN 90B 5-37). `SequencingGeometry.ts` has the geometry of waypoint sequencing: the turn lead, the distance along a leg and from the bisector of a turn, and the distance to a leg. `WaypointAlert.ts` says whether the waypoint alert is steady and whether the WPT light is on.
-  `NavCalculator.ts` is the navigation calculation of the calculation tick: the DTK, the XTK and its scale, the
-  sequencing and turn anticipation, the waypoint alert and the outputs it writes through `NavSensors`. The facility loader opens nearest sessions of
-  airports, VORs, NDBs and intersections merged with the repository, and of user waypoints over the repository
-  alone.
-- `services/PendingCalls.ts`: the list of the facility calls that have not answered yet, and the wrapper of a
-  facility client that fills it, so that a unit can name a call that hangs (#416). `services/TimezoneService.ts` asks
-  the sim for the time zone at a position (`GET_TIMEZONE_INFO`).
-  `services/SignalOutputFilter.ts` is the analog filter of the deviation bar signal (KLN 90B maintenance manual 34-50-14) and `SignalOutputFillterTick.ts` the signal tick that drives a unit's filtered outputs.
-  `services/ModeController.ts` switches the navigation modes (ENR, ARM and APR, LEG and OBS) with the approach gate and
-  its integrity checks, and keeps the OBS course; `halForMode` gives the RAIM alert limit of a mode. It reads the plane
-  settings of `NavPlaneSettings` and reports a refusal as the `navMessage` event, which each unit maps to its own text.
-  `services/KLNNavmath.ts` has the navigation math: the point part of the way between two points, the bank angle of a standard turn and the distance to achieve a change of bank angle.
+  pages: `Scanlists` builds the lists of the types the unit passes (all five by default, as the KLN 90B uses it; a type
+  not built is an empty list that never searches), and `getNextWithPrefix` steps within the idents of a prefix (the KLN
+  89's scan with the cursor on). `NearestVorSearch.ts` finds the nearest VOR over a search session. `KLNMagvar.ts` is
+  the unit's magnetic model at a position the unit passes, with the variation of a reference (`getReferenceMagvar`);
+  `MagvarCoverage.ts` has the latitudes where the model is valid. `NearestUtils.ts` has the nearest searches of the KLN
+  90B and the airspace searches, over `AirspaceAreas.ts` (the copies of one area grouped, its sectors joined by a
+  `SectorKey` the caller may pass; the nearest border point of an area) and `BoundaryUtils.ts` (point in airspace,
+  crossings, distance, the nearest border point); the KLN 89 uses only `getAirspacesAt` of it and builds it with
+  `{vorSearches: false}`, so that it opens none of the VOR sessions (it has a nearest VOR of its own), and its nearest
+  special use airspaces use `AirspaceAreas` directly. `TerminalAirspace.ts` has the rule that leaves out the en-route
+  blocks (`hasTerminalCeiling`, `isEnRouteBlock`: a Class B or C with an unlimited ceiling or one stored MSL above
+  FL195, #571). `NearestFss.ts` has the points of contact with a flight service station from the nearest airports
+  (#534), `CenterFrequencies.ts` the frequencies of Center sectors, once each and sorted (#251). `Frequencies.ts`
+  formats a frequency and tells an AFIS (#481). `RunwayTexts.ts` has the surface and lighting texts of a runway and
+  `isTrueHeadingRunway`, a rule only the KLN 89 uses (KLN 89 3-48: a runway whose number fits its true direction within
+  10 degrees and not its magnetic one; the KLN 90B's guide says nothing of it, #568). `NearestList.ts` holds the nearest
+  lists, a calculation tickable each: the abstract `NearestList` over a nearest search session of the facility loader,
+  with its airport, VOR and NDB lists, `NearestWpt`, `unpackFacility` and `HARD_SURFACE_MASK`. A list takes the position
+  as a function and the settings of the core's type, and the unit passes its options: `DEFAULT_NEAREST_OPTIONS` is the
+  KLN 90B's (a search every 10 s, the list re-sorted at every tick); the KLN 89 passes a period of 16 s and
+  `resortEachTick` false, so that its order changes only with a search (KLN 89 3-29, its trainer). `requestSearch()`
+  makes the next tick search; a subclass may change the search size (`searchSize`) and drop a result before it is loaded
+  (`keeps`), and an airport list the length its filter uses (`minRunwayLengthFt`). The airport filter's class mask keeps
+  heliports out (#57), in both units. `NearestSurfaces.ts` has the values of `nearestAptSurface`, `SURFACE_HRD` and
+  `SURFACE_HRD_SFT`; `Bearing.ts` the bearing between two points and `roundBearing`, a bearing rounded and wrapped to
+  000-359. `ObsGeometry.ts` has `courseAtWaypoint`, the course of the great circle at the waypoint (KLN 90B 5-37).
+  `SequencingGeometry.ts` has the geometry of waypoint sequencing: the turn lead, the distance along a leg and from the
+  bisector of a turn, and the distance to a leg. `WaypointAlert.ts` says whether the waypoint alert is steady and
+  whether the WPT light is on. `NavCalculator.ts` is the navigation calculation of the calculation tick: the DTK, the
+  XTK and its scale, the sequencing and turn anticipation, the waypoint alert and the outputs it writes. `NavSensors.ts`
+  declares what the engine reads and writes, `NavInputs` (the receiver as `NavGps`, the indicator's course, the air
+  data) and `NavOutputs`, which each unit implements (the KLN 90B's `Sensors` as it is, the KLN 89's
+  `KLN89BNavOutputs`); `NavEvents.ts` has the `navMessage` event by which `ModeController` reports what the KLN 90B
+  showed on its status line. The facility loader opens nearest sessions of airports, VORs, NDBs and intersections merged
+  with the repository, and of user waypoints over the repository alone.
+- `services/PendingCalls.ts`: the list of the facility calls that have not answered yet, and the wrapper of a facility
+  client that fills it, so that a unit can name a call that hangs (#416). `services/TimezoneService.ts` asks the sim for
+  the time zone at a position (`GET_TIMEZONE_INFO`). `services/SignalOutputFilter.ts` is the analog filter of the
+  deviation bar signal (KLN 90B maintenance manual 34-50-14) and `SignalOutputFillterTick.ts` the signal tick that
+  drives a unit's filtered outputs. `services/ModeController.ts` switches the navigation modes (ENR, ARM and APR, LEG
+  and OBS) with the approach gate and its integrity checks, and keeps the OBS course; `halForMode` gives the RAIM alert
+  limit of a mode. It reads the plane settings of `NavPlaneSettings` and reports a refusal as the `navMessage` event,
+  which each unit maps to its own text. `services/KLNNavmath.ts` has the navigation math: the point part of the way
+  between two points, the bank angle of a standard turn and the distance to achieve a change of bank angle.
 - `settings/RemarksManager.ts`: the airport remarks, keyed by the waypoint's ICAO (#562). The unit passes the settings
   of its slots, their number and the line length (KLN 90B 3-47: 100 airports, lines of 11; the KLN 89 keeps 100
   waypoints with lines of 16, its trainer over the 14 of KLN 89 3-50). `migrate` converts the ident-keyed slots of

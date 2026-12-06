@@ -10,7 +10,7 @@ export function isWaypointAlertSteady(nav: NavState): boolean {
 }
 
 /**
- * The external WPT light (L:KLN90B_WptLight, KLN 90B 3-29, 4-8, #437): on while the waypoint alert is on, flashing with the
+ * The unit's external WPT annunciator (KLN 90B 3-29, 4-8, #437): on while the waypoint alert is on, flashing with the
  * display tick before a turn and steady during it. `blink` is the display tick's, the light is on in the phases where the
  * MSG light is on while it flashes.
  */
