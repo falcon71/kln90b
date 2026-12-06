@@ -24,7 +24,9 @@ sources into its bundle. It grows on demand, when the KLN 89 needs something the
   `testing/flight/` is the unit-independent part of the flight tests: the point-mass `Aircraft`, the `World` of
   facilities and airspaces, the pilots (`pilots.ts`; the coupled autopilot reads the roll-command LVar the unit names),
   the `FlightRecorder` and the textbook geometry for expectations (`geo.ts`). A unit's `Flight` boots the unit and
-  flies them.
+  flies them. `testing/nav/fakeNav.ts` runs the navigation engine (`NavCalculator` and `ModeController` over a
+  `NavState`) without a unit: a stub GPS (`StubGps`) the test moves, the recorded outputs (`RecordingNavOutputs`) and an
+  empty FPL 0, ticked by the test.
   `testing/fixtures/ephemeris-2022/` is the frozen ephemeris the tests fly on.
   It never ships: the rollup alias does not resolve it.
 - `tools/` is build tooling both units use: the rollup alias plugin, the generator of a package's `layout.json` and
