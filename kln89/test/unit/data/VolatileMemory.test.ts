@@ -19,8 +19,9 @@ describe('VolatileMemory', () => {
         const memory = new VolatileMemory();
         const page = memory.aptPage;
         expect(memory.bearingTo.apt).toBe(true);
-        expect(page).toEqual({facility: null, ident: '', lastMatch: null});
+        expect(page).toEqual({facility: null, ident: '', lastMatch: null, nearest: false});
         page.ident = 'KAIG';
+        page.nearest = true;
         page.lastMatch = ICAO.value('A', 'K1', '', 'KAIG');
         memory.bearingTo.apt = false;
         memory.bearingTo.vor = false;
@@ -28,7 +29,7 @@ describe('VolatileMemory', () => {
         memory.reset({isPowered: true, timeSincePowerChange: 0});
 
         expect(memory.aptPage).toBe(page);
-        expect(page).toEqual({facility: null, ident: '', lastMatch: null});
+        expect(page).toEqual({facility: null, ident: '', lastMatch: null, nearest: false});
         expect(memory.bearingTo).toEqual({vor: true, ndb: true, int: true, apt: true, usr: true});
     });
 
@@ -36,8 +37,9 @@ describe('VolatileMemory', () => {
         const memory = new VolatileMemory();
         const page = memory.usrPage;
         expect(memory.bearingTo.usr).toBe(true);
-        expect(page).toEqual({facility: null, ident: '', lastMatch: null, creation: null});
+        expect(page).toEqual({facility: null, ident: '', lastMatch: null, nearest: false, creation: null});
         page.ident = 'ZQA';
+        page.nearest = true;
         page.lastMatch = ICAO.value('U', 'XX', '', 'ZQA');
         page.creation = {latitude: 44, longitude: null, reference: null, radial: null, distance: null};
         memory.bearingTo.usr = false;
@@ -45,7 +47,7 @@ describe('VolatileMemory', () => {
         memory.reset({isPowered: true, timeSincePowerChange: 0});
 
         expect(memory.usrPage).toBe(page);
-        expect(page).toEqual({facility: null, ident: '', lastMatch: null, creation: null});
+        expect(page).toEqual({facility: null, ident: '', lastMatch: null, nearest: false, creation: null});
         expect(memory.bearingTo.usr).toBe(true);
     });
 });

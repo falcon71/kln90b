@@ -236,6 +236,7 @@ describe('the untyped ident field on SET 1', () => {
     it('drops a fill-in that answers after a newer click (review focus 1)', async () => {
         const gate = new GatedFacilityClient(new MemoryFacilityClient(testDatabase()));
         const {unit} = await set1Unit('A', {facilityClient: gate.asClient()});
+        await unit.ticks(4); //The nearest lists make their first search and load their facilities, before the gate closes
         unit.panel.crsr();
         gate.close();
         unit.panel.inner(1); // A
@@ -256,6 +257,7 @@ describe('the untyped ident field on SET 1', () => {
     it('drops a fill-in whose VOR loads answer after a newer click, and loads nothing for an older one', async () => {
         const gate = new GatedFacilityClient(new MemoryFacilityClient(testDatabase()));
         const {unit} = await set1Unit('T', {facilityClient: gate.asClient()});
+        await unit.ticks(4); //The nearest lists make their first search and load their facilities, before the gate closes
         unit.panel.crsr();
         gate.close();
         unit.panel.inner(1); // T: the TACAN TAC first, which is loaded and skipped, then TRA

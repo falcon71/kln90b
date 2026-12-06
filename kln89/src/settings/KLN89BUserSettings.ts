@@ -1,5 +1,6 @@
 import {DefaultUserSettingManager, EventBus} from "@microsoft/msfs-sdk";
 import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
+import {SURFACE_HRD_SFT} from "@klncore/data/navdata/NearestSurfaces";
 import {AltitudeUnit, BaroUnit, DistanceUnit} from "../data/UnitFormat";
 
 /**
@@ -107,6 +108,14 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
             {
                 name: "lastUsr",
                 defaultValue: '',
+            },
+            {
+                name: "nearestAptMinRunwayLength", //SET 6: the shortest runway of a nearest airport in feet (3-28)
+                defaultValue: 1000,
+            },
+            {
+                name: "nearestAptSurface", //SET 6: HRD or ANY (3-28); the trainer was found in ANY, the factory value is not known
+                defaultValue: SURFACE_HRD_SFT,
             },
         ]);
     }

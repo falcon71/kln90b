@@ -251,7 +251,9 @@ describe('USR 3', () => {
 });
 
 describe('the user waypoint scan', () => {
-    it('the scan steps the user waypoints in alphanumeric order, digits first, and stops at both ends', async () => {
+    // Counter-clockwise from 9A, the first, the scan goes on into the nearest user waypoints at their last rank (KLN 89
+    // 3-27, NearestPages.test.ts): both lie within 200 NM, ZQA the nearer, so 9A is rank 2
+    it('the scan steps the user waypoints in alphanumeric order, digits first, stops at the last and goes on into the nearest list at the first', async () => {
         const {unit} = await usrUnit();
         expect(pageRows(unit)[0]).toBe(' 9A             ');
         unit.panel.pullScan();
@@ -266,7 +268,7 @@ describe('the user waypoint scan', () => {
         expect(pageRows(unit)[0]).toBe(' 9A             ');
         unit.panel.inner(-1);
         await unit.ticks(2);
-        expect(pageRows(unit)[0]).toBe(' 9A             ');
+        expect(pageRows(unit)[0]).toBe(' 9A    2        ');
         expect(unit.errors).toEqual([]);
     });
 

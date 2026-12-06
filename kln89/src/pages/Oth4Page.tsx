@@ -52,7 +52,7 @@ export class Oth4Page extends WaypointListPage {
         if (usr.facility !== null && ICAO.valueEquals(usr.facility.icaoStruct, icao)) {
             const zeroIcao = buildIcaoStruct('U', USER_WAYPOINT, '0');
             const zero = ICAO.valueEquals(zeroIcao, icao) ? undefined : this.props.facilityRepository.get(zeroIcao);
-            Object.assign(usr, {facility: zero ?? null, ident: '0', lastMatch: null, creation: null});
+            Object.assign(usr, {facility: zero ?? null, ident: '0', lastMatch: null, nearest: false, creation: null});
         }
         this.props.facilityRepository.remove(icao);
     }

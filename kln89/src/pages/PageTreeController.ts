@@ -1,5 +1,6 @@
 import {FourLinePage} from "./FourLinePage";
 import {PageProps} from "./Page";
+import {PAGE_TYPES, PageType} from "../Screen";
 
 /**
  * A page tree: the groups the outer knob selects (the page types on the bezel), each with the page classes the inner
@@ -99,6 +100,34 @@ export class PageTreeController {
                 }
             }
         }
+    }
+
+    /**
+     * Shows page 1 of the type as the base page, whatever page of the type was shown last; the pages pushed over the old
+     * base page close. The NRST menu's ENT (KLN 89 3-26; the KLN 89 trainer, 2026-12-06)
+     * @param type the page type, one of the groups in the order of PAGE_TYPES
+     * @param prepare called with the new page before the page that stands in for it is chosen (FourLinePage.standIn),
+     *                so that a waypoint shown on it at once decides that: USR 1 stands in USR 0 only without one
+     * @returns the page shown
+     * @throws Error if the type's first slot is not a page of the type
+     */
+    public showFirstPage(type: PageType, prepare: (page: FourLinePage) => void = () => {
+    }): FourLinePage {
+        const pageIndex = PAGE_TYPES.indexOf(type);
+        const page = new this.tree[pageIndex][0](this.props);
+        if (page.pageType !== type) {
+            page.destroy();
+            throw new Error(`showFirstPage: the first slot of group ${pageIndex} is not a page of ${type}`);
+        }
+        try {
+            prepare(page);
+        } catch (e) {
+            page.destroy();
+            throw e;
+        }
+        const shown = page.standIn();
+        this.setPage(shown);
+        return shown;
     }
 
     /** A new page of the slot, or the page that stands in for it (FourLinePage.standIn) */

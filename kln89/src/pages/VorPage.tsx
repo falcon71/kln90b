@@ -3,12 +3,15 @@ import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {PageProps, UIElementChildren} from "./Page";
 import {CursorController} from "./CursorController";
 import {WaypointPage} from "./WaypointPage";
+import {RankField} from "../controls/RankField";
+import {NearestType} from "../data/navdata/NearestLists";
 import {WaypointPageState} from "../data/VolatileMemory";
 import {VorSelector} from "../controls/selects/VorSelector";
 import {TextDisplay} from "../controls/displays/TextDisplay";
 import {BearingField} from "../controls/BearingField";
 import {DEGREE} from "../data/Format";
-import {formatName, showPosition} from "./WaypointRows";
+import {BLANK_ROW, formatName, showPosition} from "./WaypointRows";
+import {NearestLayout} from "./NearestLayout";
 
 /**
  * The base of VOR 1 and VOR 2 (3-53; spec of session 4, section 8). Two classes and not one with two sub-pages:
@@ -35,14 +38,20 @@ export abstract class VorPage extends WaypointPage<VorFacility> {
     protected lastSetting(): 'lastVor' {
         return 'lastVor';
     }
+
+    public nearestType(): NearestType {
+        return 'VOR';
+    }
 }
 
 type Vor1Children = {
     ident: VorSelector,
+    rank: RankField,
     frequency: TextDisplay,
     name: TextDisplay,
     latitude: TextDisplay,
     longitude: TextDisplay,
+    bearing: BearingField,
 };
 
 /**
@@ -58,11 +67,16 @@ type Vor1Children = {
  * Without a waypoint: `---.--`, 14 dashes, `- --<deg>--.--'` and `----<deg>--.--'`. The cursor stops on the ident's cells only:
  * the real unit stops on every character of the name too, for its search by name, which this unit does not have (spec
  * of session 4, section 2).
+ *
+ * **Nearest** (3-49; the KLN 89 trainer, 2026-12-06; spec of session 7a, section 8.4), while the VOR shows with its rank
+ * in cell 14: row 2 blank and the bearing line (BearingField, CLR toggles To and Fr) on row 3, in place of the
+ * position. The cursor stops on the ident's cells and then on the bearing field (section 8.5).
  */
 export class Vor1Page extends VorPage {
     readonly pageNumber = 1;
     readonly children: UIElementChildren<Vor1Children>;
     readonly cursorController: CursorController;
+    private readonly layout = new NearestLayout(() => this.isNearestShown());
 
     /**
      * @param props the services
@@ -70,14 +84,19 @@ export class Vor1Page extends VorPage {
      */
     constructor(props: PageProps, approval: VorFacility | null = null) {
         super(props, approval);
+        const bearingTo = props.memory.bearingTo;
         this.children = new UIElementChildren<Vor1Children>({
             ident: this.newSelector(),
+            rank: this.newRankField(),
             frequency: new TextDisplay(''),
             name: new TextDisplay(''),
             latitude: new TextDisplay(''),
             longitude: new TextDisplay(''),
+            bearing: new BearingField(props, {get: () => bearingTo.vor, set: to => bearingTo.vor = to}, () => this.facility,
+                () => this.isNearestShown()),
         });
         this.cursorController = new CursorController(this.children);
+        this.sendVanishedCursorToIdent();
         this.redraw();
     }
 
@@ -87,17 +106,21 @@ export class Vor1Page extends VorPage {
 
     render(): VNode {
         const c = this.children;
+        const l = this.layout;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{'     '}{c.get('frequency').render()}{' \n'}
-                {c.get('name').render()}{'  \n   '}
-                {c.get('latitude').render()}{'  \n   '}
-                {c.get('longitude').render()}{'  '}
+                {' '}{c.get('ident').render()}{'   '}{c.get('rank').render()}{' '}{c.get('frequency').render()}{' \n'}
+                {c.get('name').render()}{'  \n'}
+                {l.plain('latitude', ['   ', c.get('latitude').render(), '  '])}
+                {l.nearestPart('blank', BLANK_ROW)}{'\n'}
+                {l.plain('longitude', ['   ', c.get('longitude').render(), '  '])}
+                {l.nearestPart('bearing', [c.get('bearing').render(), '  '])}
             </pre>
         );
     }
 
     protected redraw(): void {
+        this.layout.show();
         const facility = this.facility;
         const c = this.children;
         c.get('frequency').text = facility === null ? '---.--' : facility.freqMHz.toFixed(2).padStart(6, ' ');
@@ -108,6 +131,7 @@ export class Vor1Page extends VorPage {
 
 type Vor2Children = {
     ident: VorSelector,
+    rank: RankField,
     magvar: TextDisplay,
     bearing: BearingField,
 };
@@ -139,6 +163,7 @@ export class Vor2Page extends VorPage {
         const bearingTo = props.memory.bearingTo;
         this.children = new UIElementChildren<Vor2Children>({
             ident: this.newSelector(),
+            rank: this.newRankField(),
             magvar: new TextDisplay(''),
             bearing: new BearingField(props, {get: () => bearingTo.vor, set: to => bearingTo.vor = to}, () => this.facility),
         });
@@ -154,7 +179,7 @@ export class Vor2Page extends VorPage {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{' '.repeat(12)}{'\nMag Var  '}{c.get('magvar').render()}{'  \n'}
+                {' '}{c.get('ident').render()}{'   '}{c.get('rank').render()}{' '.repeat(8)}{'\nMag Var  '}{c.get('magvar').render()}{'  \n'}
                 {' '.repeat(16)}{'\n'}
                 {c.get('bearing').render()}{'  '}
             </pre>

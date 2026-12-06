@@ -237,8 +237,10 @@ describe('the scan of the VOR pages', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('stops counter-clockwise at the first VOR', async () => {
-        const unit = await vorUnit();
+    // Counter-clockwise at the first VOR the scan goes on into the nearest list (NearestPages.test.ts, KLN 89 3-27): far
+    // from every VOR that list is empty, and the scan stops
+    it('stops counter-clockwise at the first VOR with no VOR within 200 NM', async () => {
+        const unit = await vorUnit(null, 1, {position: {lat: 0, lon: 0}});
         unit.panel.pullScan();
         await slowClicks(unit, -1);
         expect(ident(unit)).toBe('BAE');

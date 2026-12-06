@@ -1,0 +1,475 @@
+import {describe, expect, it} from 'vitest';
+import {ICAO} from '@microsoft/msfs-sdk';
+import {USER_WAYPOINT} from '@klncore/data/navdata/IcaoBuilder';
+import {airport, vor} from '@klncore/testing/navdata/builders';
+import {flashLooks, HOME, mainPage, poweredUnit, poweredUnitWithoutFix, startedUnit} from '../../harness/pages';
+import {SET5_KEY, typeIdent} from '../../harness/identEntry';
+import {PageProps} from '../../../src/pages/Page';
+import {DuplicateWaypointPage} from '../../../src/pages/DuplicateWaypointPage';
+import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
+import {UserWaypointCreationPage} from '../../../src/pages/UserWaypointCreationPage';
+import {Set1Page} from '../../../src/pages/Set1Page';
+import {HeadlessUnit} from '../../harness/boot';
+import {testDatabase} from '../../harness/navdata';
+import {pageRows, showPage} from '../../harness/waypointPages';
+import {CALC_TICK, NM} from '../../harness/nearest';
+import {NearestMenuPage} from '../../../src/pages/NearestMenuPage';
+import {addUserWaypoint} from '../../harness/userWaypoints';
+import {Usr0Page, Usr1Page} from '../../../src/pages/UsrPage';
+
+// The NRST menu and its No Nrst (KLN 89 3-26, 3-27; spec of session 7a, sections 8.1 and 8.2; the KLN 89 trainer,
+// 2026-12-06)
+
+const ENT_PROMPT = '\uE010\uE011';
+const DEGREE = '\u00B0';
+const KEY = 'KLN89B.TEST.profile_1.';
+
+/** The page area of the menu */
+const MENU_ROWS = ['   NEAREST      ', 'APT? VOR? NDB?  ', 'INT? USR? SUA?  ', 'FSS? CTR?       '];
+
+/** The cursor cells of the choices in reading order, as cursorCells reads them */
+const CHOICES = ['r1 0-3', 'r1 5-8', 'r1 10-13', 'r2 0-3', 'r2 5-8', 'r2 10-13', 'r3 0-3', 'r3 5-8'];
+
+/** Two airports north of HOME, AAA rank 1 at 3 NM and BBB at 6 NM, and a VOR VVV at 4 NM */
+const FACILITIES = [
+    airport('AAA', HOME.lat + NM(3), HOME.lon),
+    airport('BBB', HOME.lat + NM(6), HOME.lon),
+    vor('VVV', HOME.lat + NM(4), HOME.lon),
+];
+
+/** A powered unit over FACILITIES whose nearest lists have answered */
+async function nearestUnit(): Promise<HeadlessUnit> {
+    const {unit} = await poweredUnit({facilities: FACILITIES});
+    await unit.ticks(CALC_TICK);
+    return unit;
+}
+
+/** The six cells of the status column in each row */
+function status(unit: HeadlessUnit): string[] {
+    return unit.screen.text().map(row => row.substring(0, 6));
+}
+
+/** The page id or *CRSR* in the status column's row 4 */
+function pageId(unit: HeadlessUnit): string {
+    return status(unit)[3];
+}
+
+/** The page area's cells the cursor underlines on the lit tick, as `r<row> <first>-<last>` */
+async function cursorCells(unit: HeadlessUnit): Promise<string[]> {
+    const lit = (await flashLooks(unit)).lit.map(row => row.substring(7));
+    const runs: string[] = [];
+    lit.forEach((row, index) => {
+        for (const match of row.matchAll(/U+/g)) {
+            runs.push(`r${index} ${match.index}-${match.index! + match[0].length - 1}`);
+        }
+    });
+    return runs;
+}
+
+/** NRST, and one display tick */
+async function nrst(unit: HeadlessUnit): Promise<void> {
+    unit.panel.nrst();
+    await unit.ticks();
+}
+
+/** The ident in screen cells 8 to 12, trimmed */
+function shownIdent(unit: HeadlessUnit): string {
+    return unit.screen.text()[0].substring(8, 13).trim();
+}
+
+/** The rank's cell, screen cell 14 of row 0 */
+function rankCell(unit: HeadlessUnit): string {
+    return unit.screen.text()[0].charAt(14);
+}
+
+describe('the NRST menu', () => {
+    it('shows the menu with the cursor on APT?', async () => {
+        const unit = await nearestUnit();
+        await nrst(unit);
+
+        const looks = await flashLooks(unit);
+        expect(looks.text).toEqual([
+            `--.-nm|${MENU_ROWS[0]}`,
+            `------|${MENU_ROWS[1]}`,
+            `${ENT_PROMPT} Leg|${MENU_ROWS[2]}`,
+            `*CRSR*|${MENU_ROWS[3]}`,
+        ]);
+        expect(looks.lit[1].substring(7, 11)).toBe('UUUU');
+        //The data field's look: the characters go dark, the underline stays lit
+        expect(looks.dark[1].substring(7, 11)).toBe('uuuu');
+        //The ENT prompt flashes
+        expect(looks.lit[2].substring(0, 2)).toBe('..');
+        expect(looks.dark[2].substring(0, 2)).toBe('BB');
+        expect(unit.screen.pageBarColumn()).toBeNull();
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows the nearest airport after NRST and ENT, from SET 2', async () => {
+        const unit = await nearestUnit();
+        await showPage(unit, 'SET', 2);
+        await nrst(unit);
+        unit.panel.ent();
+        await unit.ticks(2);
+
+        expect(pageId(unit)).toBe('APT 1 ');
+        expect(shownIdent(unit)).toBe('AAA');
+        expect(rankCell(unit)).toBe('1');
+        expect(unit.screen.pageBarColumn()).not.toBeNull();
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows the nearest airport on APT 1 after NRST and ENT, from APT 3 showing another airport', async () => {
+        const unit = await nearestUnit();
+        await showPage(unit, 'APT', 3);
+        unit.panel.crsr();
+        unit.panel.inner(1); //A to B: BBB
+        unit.panel.crsr();
+        await unit.ticks(2);
+        expect(shownIdent(unit)).toBe('BBB');
+        expect(pageId(unit)).toBe('APT 3 ');
+
+        await nrst(unit);
+        unit.panel.ent();
+        await unit.ticks(2);
+        expect(pageId(unit)).toBe('APT 1 ');
+        expect(shownIdent(unit)).toBe('AAA');
+        expect(rankCell(unit)).toBe('1');
+        //The inner knob walks on from APT 1
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(pageId(unit)).toBe('APT 2 ');
+        expect(rankCell(unit)).toBe('1');
+    });
+
+    // USR 1 stands in USR 0 while the type's ident has no match: the nearest waypoint decides before the stand-in
+    it('shows the nearest user waypoint on USR 1 while USR 0 shows for an ident without a match', async () => {
+        const {unit, props} = await poweredUnit({facilities: FACILITIES});
+        addUserWaypoint(props, 'MY', HOME.lat + NM(2), HOME.lon);
+        props.nearestLists.requestSearch();
+        await unit.ticks(CALC_TICK);
+        await showPage(unit, 'USR', 1);
+        await unit.ticks(2);
+        expect(shownIdent(unit)).toBe('MY');
+        unit.panel.crsr();
+        unit.panel.inner(1); //M to N: no user waypoint
+        await unit.ticks(2);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Usr0Page);
+
+        await nrst(unit);
+        unit.panel.outer(4);
+        unit.panel.ent();
+        await unit.ticks(2);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Usr1Page);
+        expect(pageId(unit)).toBe('USR 1 ');
+        expect(shownIdent(unit)).toBe('MY');
+        expect(rankCell(unit)).toBe('1');
+        expect(unit.errors).toEqual([]);
+    });
+
+    // Final review of session 7a: a waypoint deleted on OTH 4 left the list only at the next search, up to 16 s later
+    describe('after a deletion on OTH 4', () => {
+        /** A unit with the user waypoints, searched, that deletes ZQA on OTH 4 by CLR and ENT */
+        async function deletedOnOth4(others: [string, number][]): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+            const {unit, props} = await poweredUnit({facilities: FACILITIES});
+            addUserWaypoint(props, 'ZQA', HOME.lat + NM(3), HOME.lon);
+            others.forEach(([ident, nm]) => addUserWaypoint(props, ident, HOME.lat + NM(nm), HOME.lon));
+            props.nearestLists.requestSearch();
+            await unit.ticks(CALC_TICK);
+            expect(props.nearestLists.list('USR')[0].facility.icaoStruct.ident).toBe('ZQA');
+            await showPage(unit, 'OTH', 4);
+            await unit.ticks();
+            unit.panel.crsr(); //Row 1: ZQA, the first by ident
+            unit.panel.clr();
+            unit.panel.ent();
+            return {unit, props};
+        }
+
+        it('shows the next user waypoint, not the deleted one, and never saves the deleted one', async () => {
+            const {unit, props} = await deletedOnOth4([['ZQB', 6]]);
+            expect(props.facilityRepository.get(ICAO.value('U', USER_WAYPOINT, '', 'ZQA'))).toBeUndefined();
+
+            //No tick before the menu's ENT: the list's own search comes only at a calculation tick
+            unit.panel.nrst();
+            unit.panel.outer(4);
+            unit.panel.ent();
+            await unit.ticks(2);
+
+            expect(pageId(unit)).toBe('USR 1 ');
+            expect(shownIdent(unit)).toBe('ZQB');
+            expect(rankCell(unit)).toBe('1');
+            expect(unit.storage()[KEY + 'lastUsr']).toBe(ICAO.valueToStringV2(ICAO.value('U', USER_WAYPOINT, '', 'ZQB')));
+            expect(unit.errors).toEqual([]);
+        });
+
+        it('says No Nrst when the deleted waypoint was the only one', async () => {
+            const {unit} = await deletedOnOth4([]);
+
+            //No tick before the menu's ENT: the list's own search comes only at a calculation tick
+            unit.panel.nrst();
+            unit.panel.outer(4);
+            unit.panel.ent();
+            await unit.ticks(2);
+
+            expect(status(unit).slice(2)).toEqual(['  No  ', ' Nrst ']);
+            expect(pageRows(unit)).toEqual(MENU_ROWS);
+            expect(unit.storage()[KEY + 'lastUsr'] ?? '').not.toContain('ZQA');
+            expect(unit.errors).toEqual([]);
+        });
+    });
+
+    // USR 1 and USR 2 move a waypoint by the repository's update: the list orders it at the next calculation tick
+    it('shows a moved user waypoint at its new position and rank', async () => {
+        const {unit, props} = await poweredUnit({facilities: FACILITIES});
+        addUserWaypoint(props, 'ZQA', HOME.lat + NM(3), HOME.lon);
+        const zqb = addUserWaypoint(props, 'ZQB', HOME.lat + NM(6), HOME.lon);
+        props.nearestLists.requestSearch();
+        await unit.ticks(CALC_TICK);
+
+        props.facilityRepository.update(zqb, waypoint => {
+            waypoint.lat = HOME.lat + NM(1);
+        });
+        await unit.ticks(CALC_TICK);
+        await nrst(unit);
+        unit.panel.outer(4);
+        unit.panel.ent();
+        await unit.ticks(2);
+
+        expect(shownIdent(unit)).toBe('ZQB');
+        expect(rankCell(unit)).toBe('1');
+        expect(pageRows(unit)[1]).toBe(`   N 47${DEGREE}01.00'  `);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('walks the choices with the outer knob and stops at both ends', async () => {
+        const unit = await nearestUnit();
+        await nrst(unit);
+        const cells: string[][] = [await cursorCells(unit)];
+        for (const direction of [1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1]) {
+            unit.panel.outer(direction);
+            cells.push(await cursorCells(unit));
+        }
+        expect(cells).toEqual([
+            ...CHOICES, CHOICES[7],
+            ...CHOICES.slice(0, 7).reverse(), CHOICES[0],
+        ].map(cell => [cell]));
+        expect(pageRows(unit)).toEqual(MENU_ROWS);
+    });
+
+    it('ignores the inner knob, pulled or pushed, and CRSR', async () => {
+        const unit = await nearestUnit();
+        await nrst(unit);
+        unit.panel.outer(1);
+        unit.panel.inner(1);
+        unit.panel.inner(-1);
+        unit.panel.pullScan();
+        unit.panel.inner(1);
+        unit.panel.inner(-1);
+        unit.panel.pushScan();
+        unit.panel.crsr();
+        await unit.ticks();
+
+        expect(pageRows(unit)).toEqual(MENU_ROWS);
+        expect(pageId(unit)).toBe('*CRSR*');
+        expect(await cursorCells(unit)).toEqual([CHOICES[1]]);
+        //The page below is still NAV 1
+        unit.panel.clr();
+        await unit.ticks();
+        expect(pageId(unit)).toBe('NAV 1 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('goes back with CLR and with NRST to the page before, cursor off', async () => {
+        const unit = await nearestUnit();
+        await showPage(unit, 'SET', 8); //A page whose rows do not change with the time
+        const set8 = unit.screen.text();
+
+        await nrst(unit);
+        expect(pageRows(unit)).toEqual(MENU_ROWS);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(unit.screen.text()).toEqual(set8);
+        expect(pageId(unit)).toBe('SET 8 ');
+
+        await nrst(unit);
+        expect(pageRows(unit)).toEqual(MENU_ROWS);
+        await nrst(unit);
+        expect(unit.screen.text()).toEqual(set8);
+        expect(unit.screen.pageBarColumn()).not.toBeNull();
+    });
+
+    it('says No Nrst for an empty list and keeps the menu', async () => {
+        const unit = await nearestUnit();
+        await nrst(unit);
+        unit.panel.outer(4);
+        unit.panel.ent();
+        await unit.ticks(2);
+
+        expect(status(unit).slice(2)).toEqual(['  No  ', ' Nrst ']);
+        expect(unit.screen.mask().slice(2).map(row => row.substring(0, 6))).toEqual(['IIIIII', 'IIIIII']);
+        expect(pageRows(unit)).toEqual(MENU_ROWS);
+        expect(await cursorCells(unit)).toEqual([CHOICES[4]]);
+        //The keys go on working
+        unit.panel.outer(1);
+        expect(await cursorCells(unit)).toEqual([CHOICES[5]]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('starts on APT? every time', async () => {
+        const unit = await nearestUnit();
+        await nrst(unit);
+        unit.panel.outer(1);
+        unit.panel.ent();
+        await unit.ticks(2);
+        expect(pageId(unit)).toBe('VOR 1 ');
+        expect(shownIdent(unit)).toBe('VVV');
+        expect(rankCell(unit)).toBe('1');
+
+        await nrst(unit);
+        expect(pageRows(unit)).toEqual(MENU_ROWS);
+        expect(await cursorCells(unit)).toEqual([CHOICES[0]]);
+    });
+
+    it('leads SUA?, FSS? and CTR? to the placeholder of session 7b, and CLR to the page before', async () => {
+        const unit = await nearestUnit();
+        await showPage(unit, 'SET', 8); //A page whose rows do not change with the time
+        const set8 = unit.screen.text();
+        for (const choice of [5, 6, 7]) {
+            await nrst(unit);
+            unit.panel.outer(choice);
+            unit.panel.ent();
+            await unit.ticks(2);
+            expect(pageRows(unit), `choice ${choice}`).toEqual([
+                ' '.repeat(16),
+                ' '.repeat(16),
+                'Not built yet   ',
+                'Session 7b      ',
+            ]);
+            expect(pageId(unit)).toBe('      ');
+            expect(unit.screen.pageBarColumn()).toBeNull();
+
+            unit.panel.clr();
+            await unit.ticks();
+            expect(unit.screen.text(), `choice ${choice}`).toEqual(set8);
+        }
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('cancels an entry in progress below, as CRSR does', async () => {
+        const unit = await nearestUnit();
+        await showPage(unit, 'SET', 1);
+        const set1 = pageRows(unit);
+        unit.panel.crsr();
+        unit.panel.outer(1);
+        unit.panel.inner(1); //The latitude's hemisphere: the entry starts
+        await unit.ticks();
+        expect(pageRows(unit)).not.toEqual(set1);
+
+        await nrst(unit);
+        expect(pageRows(unit)).toEqual(MENU_ROWS);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(pageRows(unit)).toEqual(set1);
+        expect(pageRows(unit)[1]).toBe(`   N 47${DEGREE}00.00'  `);
+        expect(pageId(unit)).toBe('SET 1 ');
+    });
+
+    it('turns the cursor of a waypoint page off as CRSR does, which keeps an ident without a match', async () => {
+        const {unit} = await poweredUnit({facilities: testDatabase()});
+        await showPage(unit, 'VOR', 1);
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toBe(' BAE     116.40 ');
+        unit.panel.crsr();
+        unit.panel.inner(1); //Cell 8: B to C, no VOR
+        await unit.ticks();
+
+        await nrst(unit);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toBe(' C       ---.-- ');
+        expect(pageId(unit)).toBe('VOR 1 ');
+    });
+
+    it('does nothing during the start-up pages', async () => {
+        const {unit} = await startedUnit();
+        const text = unit.screen.text();
+        const mask = unit.screen.mask();
+        await nrst(unit);
+        expect(unit.screen.text()).toEqual(text);
+        expect(unit.screen.mask()).toEqual(mask);
+        expect(mainPage(unit).getPage()).not.toBeInstanceOf(NearestMenuPage);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('the NRST menu over a pushed page', () => {
+    /** SET 1 of a unit over the test database with the cursor on its ident field; SET 5 at A */
+    async function set1Unit(withoutFix: boolean): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const options = {facilities: testDatabase(), storage: {[SET5_KEY]: 'A'}};
+        const booted = withoutFix ? await poweredUnitWithoutFix(options) : await poweredUnit(options);
+        return booted;
+    }
+
+    async function openSet1Ident(unit: HeadlessUnit): Promise<void> {
+        await showPage(unit, 'SET', 1);
+        unit.panel.crsr();
+        await unit.ticks();
+    }
+
+    it('comes back with CLR to the Duplicate Waypoint page, its cursor on, and the page still answers the entry', async () => {
+        const {unit} = await set1Unit(true);
+        await openSet1Ident(unit);
+        await typeIdent(unit, 'KLO', 0, 16);
+        unit.panel.ent();
+        await unit.ticks();
+        const duplicates = mainPage(unit).getPage();
+        expect(duplicates).toBeInstanceOf(DuplicateWaypointPage);
+        const rows = pageRows(unit);
+
+        await nrst(unit);
+        expect(pageRows(unit)).toEqual(MENU_ROWS);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBe(duplicates);
+        expect(pageRows(unit)).toEqual(rows);
+        //Its CRSR does nothing, so the cursor stays on its first row
+        expect(pageId(unit)).toBe('*CRSR*');
+        expect(await cursorCells(unit)).toEqual(['r1 3-13']);
+
+        unit.panel.ent();
+        await unit.ticks(2);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // The scan's answer arrives after NRST: the creation page closes itself under the menu, its approval comes on top
+    it('keeps the menu when a creation page under it closes itself by an async answer', async () => {
+        const {unit, props} = await set1Unit(false);
+        addUserWaypoint(props, 'ZQA', 47 + 10 / 60, 8 + 20 / 60);
+        await showPage(unit, 'USR', 1);
+        await unit.ticks(2);
+        await openSet1Ident(unit);
+        await typeIdent(unit, 'ZQE', 0, 16);
+        unit.panel.ent();
+        await unit.ticks(2);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(UserWaypointCreationPage);
+        unit.panel.outer(-3); //from User Pos L/L? to the third ident cell: the prefix ZQ
+        await unit.ticks();
+        unit.panel.pullScan();
+        unit.panel.inner(-1); //from ZQE back to ZQA, which answers after NRST
+        unit.panel.nrst();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(NearestMenuPage);
+        await unit.ticks(2);
+        unit.panel.pushScan();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        expect(pageRows(unit)[0]).toBe(' ZQA            ');
+
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(NearestMenuPage);
+        expect(pageRows(unit)).toEqual(MENU_ROWS);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Set1Page);
+        expect(unit.errors).toEqual([]);
+    });
+});

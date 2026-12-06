@@ -5,6 +5,8 @@ import {reportErrors} from "@klncore/ErrorEvent";
 import {PageProps, UIElementChildren} from "./Page";
 import {CursorController} from "./CursorController";
 import {WaypointPage} from "./WaypointPage";
+import {RankField} from "../controls/RankField";
+import {NearestType} from "../data/navdata/NearestLists";
 import {WaypointPageState} from "../data/VolatileMemory";
 import {IntersectionSelector} from "../controls/selects/IntersectionSelector";
 import {TextDisplay} from "../controls/displays/TextDisplay";
@@ -38,10 +40,15 @@ export abstract class IntPage extends WaypointPage<IntersectionFacility> {
     protected lastSetting(): 'lastInt' {
         return 'lastInt';
     }
+
+    public nearestType(): NearestType {
+        return 'INT';
+    }
 }
 
 type Int1Children = {
     ident: IntersectionSelector,
+    rank: RankField,
     latitude: TextDisplay,
     longitude: TextDisplay,
     bearing: BearingField,
@@ -73,6 +80,7 @@ export class Int1Page extends IntPage {
         const bearingTo = props.memory.bearingTo;
         this.children = new UIElementChildren<Int1Children>({
             ident: this.newSelector(),
+            rank: this.newRankField(),
             latitude: new TextDisplay(''),
             longitude: new TextDisplay(''),
             bearing: new BearingField(props, {get: () => bearingTo.int, set: to => bearingTo.int = to}, () => this.facility),
@@ -89,7 +97,7 @@ export class Int1Page extends IntPage {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{' '.repeat(10)}{'\n   '}
+                {' '}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}{'\n   '}
                 {c.get('latitude').render()}{'  \n   '}
                 {c.get('longitude').render()}{'  \n'}
                 {c.get('bearing').render()}{'  '}
@@ -104,6 +112,7 @@ export class Int1Page extends IntPage {
 
 type Int2Children = {
     ident: IntersectionSelector,
+    rank: RankField,
     reference: WaypointEditor,
     radial: TextDisplay,
     distance: TextDisplay,
@@ -161,6 +170,7 @@ export class Int2Page extends IntPage {
         super(props, approval);
         this.children = new UIElementChildren<Int2Children>({
             ident: this.newSelector(),
+            rank: this.newRankField(),
             reference: new WaypointEditor(props, {
                 value: () => this.shownReference(),
                 empty: NOT_ENTERED.repeat(5),
@@ -223,7 +233,7 @@ export class Int2Page extends IntPage {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{' '.repeat(10)}{'\n Ref:    '}
+                {' '}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}{'\n Ref:    '}
                 {c.get('reference').render()}{'  \n Rad:   '}
                 {c.get('radial').render()}{'  \n Dis:  '}
                 {c.get('distance').render()}{'  '}

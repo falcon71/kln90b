@@ -64,6 +64,11 @@ export class CursorController implements CursorHandler {
      * The field this controller focused last. It can turn read-only under the cursor (#217)
      */
     private focusedField: Field | null = null;
+    /**
+     * The field the cursor moves to when the field under it is gone, null for the field at the cursor's position. A
+     * waypoint page's nearest layout names its first ident cell (KLN 89 spec of session 7a, section 8.5)
+     */
+    private vanishedFieldTarget: (gone: Field | null) => Field | null = () => null;
 
 
     /**
@@ -95,8 +100,9 @@ export class CursorController implements CursorHandler {
                 //The field under the cursor is gone, the cursor moves to the field at its position or the last one left.
                 //Only a field that is still on the page loses the focus: a list replaces its items, and turning off a
                 //replaced flight plan item aborts the insert it holds (FlightplanListItem.setFocused)
-                if (this.focusedField?.isReadonly) {
-                    this.focusedField.setFocused(false);
+                const gone = this.focusedField;
+                if (gone?.isReadonly) {
+                    gone.setFocused(false);
                 }
                 this.focusedField = null;
                 if (fields.length === 0) {
@@ -105,7 +111,9 @@ export class CursorController implements CursorHandler {
                     this.onCursorActiveChangedListener(false);
                     return null;
                 }
-                this.focusAt(Math.min(this.cursorField, fields.length - 1), fields);
+                const target = this.vanishedFieldTarget(gone);
+                const targetIndex = target === null ? -1 : fields.indexOf(target);
+                this.focusAt(targetIndex !== -1 ? targetIndex : Math.min(this.cursorField, fields.length - 1), fields);
             }
         }
         return fields[this.cursorField];
@@ -157,6 +165,15 @@ export class CursorController implements CursorHandler {
      */
     public setStartFieldProvider(provider: () => Field | null): void {
         this.startFieldProvider = provider;
+    }
+
+    /**
+     * Names the field the cursor moves to when the field under it disappears (turns read-only or leaves the page), in
+     * place of the field at the cursor's position; a provider that returns null or a field that is no stop keeps that rule.
+     * The provider is told the field that went
+     */
+    public setVanishedFieldTarget(provider: (gone: Field | null) => Field | null): void {
+        this.vanishedFieldTarget = provider;
     }
 
     public toggleCursor(): boolean {

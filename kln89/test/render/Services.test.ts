@@ -164,10 +164,10 @@ describe('a facility database that hangs', () => {
         await vi.advanceTimersByTimeAsync(59000);
         expect(error).not.toHaveBeenCalled();
         await vi.advanceTimersByTimeAsync(2000);
-        //Two calls hang: the boot's NearestUtils opens its session at once, the reference airport search on this call
-        expect(error).toHaveBeenCalledTimes(2);
+        //Six calls hang: the boot's NearestUtils opens its airspace session, the four nearest lists the sim answers (airports, VORs, NDBs, intersections; the user waypoints live in the repository) theirs, and the reference airport search on this call
+        expect(error).toHaveBeenCalledTimes(6);
         expect(error).toHaveBeenCalledWith('The call startNearestSearchSessionWithIcaoStructs(1) does not return; pending for more than 60 s');
         await vi.advanceTimersByTimeAsync(10000);
-        expect(error).toHaveBeenCalledTimes(2);
+        expect(error).toHaveBeenCalledTimes(6);
     });
 });

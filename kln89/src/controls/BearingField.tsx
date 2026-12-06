@@ -28,7 +28,7 @@ export class BearingField implements Field {
     readonly children = NO_CHILDREN;
     public isEntered = false;
     public isFocused = false;
-    public isReadonly = false;
+    private readonlyByPage = false;
     private readonly fieldRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly distanceRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     /** Reused, so that a tick allocates nothing */
@@ -38,10 +38,22 @@ export class BearingField implements Field {
      * @param props the page's props: the receiver, the variation and the units
      * @param toChoice whether the field shows `To` (true) or `Fr`; the page keeps it (VolatileMemory.bearingTo)
      * @param target the waypoint of the page, or null
+     * @param shown whether the page shows the field: a field of a nearest layout only (VOR 1, NDB 1, APT 1; KLN 89 spec
+     * of session 7a, section 8.4) is no cursor stop while its page hides it. The cursor reads it anew at every step
      */
     public constructor(private readonly props: PageProps,
                        private readonly toChoice: { get(): boolean, set(to: boolean): void },
-                       private readonly target: () => Facility | null) {
+                       private readonly target: () => Facility | null,
+                       private readonly shown: () => boolean = () => true) {
+    }
+
+    /** Read-only by its page (USR 1 without a waypoint), or hidden by it */
+    public get isReadonly(): boolean {
+        return this.readonlyByPage || !this.shown();
+    }
+
+    public set isReadonly(readonly: boolean) {
+        this.readonlyByPage = readonly;
     }
 
     /** The six cells of the cursor field, and the distance in nautical miles, null without a fix or a waypoint */

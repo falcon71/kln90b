@@ -5,6 +5,8 @@ import {convertTextToKLNCharset} from "@klncore/data/Text";
 import {PageProps, UIElementChildren} from "./Page";
 import {CursorController} from "./CursorController";
 import {WaypointPage} from "./WaypointPage";
+import {RankField} from "../controls/RankField";
+import {NearestType} from "../data/navdata/NearestLists";
 import {WaypointPageState} from "../data/VolatileMemory";
 import {AirportSelector} from "../controls/selects/AirportSelector";
 import {TextDisplay} from "../controls/displays/TextDisplay";
@@ -19,6 +21,7 @@ import {TimezoneService} from "@klncore/services/TimezoneService";
 import {reportErrors} from "@klncore/ErrorEvent";
 import {RemarkEditor} from "../controls/editors/RemarkEditor";
 import {RemarkRows} from "./RemarkRows";
+import {NearestLayout} from "./NearestLayout";
 
 /**
  * The base of APT 1 to APT 6 (3-45 to 3-51; spec of session 5, section 6). One class per page and not one with
@@ -46,6 +49,10 @@ export abstract class AptPage extends WaypointPage<AirportFacility> {
     protected lastSetting(): 'lastApt' {
         return 'lastApt';
     }
+
+    public nearestType(): NearestType {
+        return 'APT';
+    }
 }
 
 /** The cells of the name and of the city on APT 1 (the KLN 89 trainer, 2026-12-05: cells 7 to 20) */
@@ -59,12 +66,18 @@ const USE_CELLS = 8;
 
 type Apt1Children = {
     ident: AirportSelector,
+    rank: RankField,
     elevation: TextDisplay,
     name: TextDisplay,
     city: TextDisplay,
     region: TextDisplay,
     use: TextDisplay,
+    runway: TextDisplay,
+    bearing: BearingField,
 };
+
+/** The row of APT 4 for an airport without runways (3-48), the longest runway's row of nearest APT 1 for one */
+const NO_RUNWAY_DATA = '*No Runway Data ';
 
 /**
  * APT 1 (3-45, figures 3-136 and 3-137; the KLN 89 trainer, 2026-12-05). Cells of the whole screen:
@@ -80,11 +93,26 @@ type Apt1Children = {
  * more than one applies (a call, spec section 11). Without an airport: `-----ft` in 16 to 22, 14 dashes on rows 1 and
  * 2, `---` and `--------` on row 3 (the trainer). The cursor stops on the ident's cells only: the real unit stops on
  * every character of the name and the city too, for its search by name, which this unit does not have (kln89/CLAUDE.md).
+ *
+ * **Nearest** (3-45, figure 3-138; the KLN 89 trainer, 2026-12-06; spec of session 7a, section 8.4), while the airport
+ * shows with its rank:
+ *
+ * ```
+ * | KLIT  1   260ft|   ident 8-11, the rank 14, the elevation right aligned to 22
+ * |ADAMS FIELD     |   the name, 7-20
+ * | 3500ft  HRD LPC|   the longest runway as APT 4 writes its row (AirportRows.runwayRows), 7-22
+ * |>103<deg>To 14.5nm  |   the bearing line (BearingField), CLR toggles To and Fr
+ * ```
+ *
+ * The longest runway is the one of the greatest length. An airport without runways shows APT 4's `*No Runway Data`
+ * there (the builder's call of section 8.4, no source: a heliport is no nearest airport, so it should not happen). The
+ * cursor stops on the ident's cells, on the rank at rank 1 only, and on the bearing field (section 8.5; the trainer).
  */
 export class Apt1Page extends AptPage {
     readonly pageNumber = 1;
     readonly children: UIElementChildren<Apt1Children>;
     readonly cursorController: CursorController;
+    private readonly layout = new NearestLayout(() => this.isNearestShown());
 
     /**
      * @param props the services
@@ -92,15 +120,21 @@ export class Apt1Page extends AptPage {
      */
     constructor(props: PageProps, approval: AirportFacility | null = null) {
         super(props, approval);
+        const bearingTo = props.memory.bearingTo;
         this.children = new UIElementChildren<Apt1Children>({
             ident: this.newSelector(),
+            rank: this.newRankField(),
             elevation: new TextDisplay(''),
             name: new TextDisplay(''),
             city: new TextDisplay(''),
             region: new TextDisplay(''),
             use: new TextDisplay(''),
+            runway: new TextDisplay(''),
+            bearing: new BearingField(props, {get: () => bearingTo.apt, set: to => bearingTo.apt = to}, () => this.facility,
+                () => this.isNearestShown()),
         });
         this.cursorController = new CursorController(this.children);
+        this.sendVanishedCursorToIdent();
         this.redraw();
     }
 
@@ -108,22 +142,37 @@ export class Apt1Page extends AptPage {
         return this.children.get('ident');
     }
 
+    /** The rank is a stop at rank 1 only (3-29; the KLN 89 trainer, 2026-12-06) */
+    protected rankIsStop(): boolean {
+        return this.rank() === 1;
+    }
+
+    /** The cursor parked on the rank stop follows the nearest airport (3-29; spec of session 7a, section 8.6) */
+    protected followingRankField(): RankField | null {
+        return this.children.get('rank');
+    }
+
     render(): VNode {
         const c = this.children;
+        const l = this.layout;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{'    '}{c.get('elevation').render()}{'\n'}
+                {' '}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '}{c.get('elevation').render()}{'\n'}
                 {c.get('name').render()}{'  \n'}
-                {c.get('city').render()}{'  \n'}
-                {c.get('region').render()}{'   '}{c.get('use').render()}{'  '}
+                {l.plain('city', [c.get('city').render(), '  '])}
+                {l.nearestPart('runway', c.get('runway').render())}{'\n'}
+                {l.plain('region', [c.get('region').render(), '   ', c.get('use').render(), '  '])}
+                {l.nearestPart('bearing', [c.get('bearing').render(), '  '])}
             </pre>
         );
     }
 
     protected redraw(): void {
+        this.layout.show();
         const facility = this.facility;
         const c = this.children;
         c.get('elevation').text = formatElevation(this.props.unitFormat, facility);
+        c.get('runway').text = facility === null ? BLANK_ROW : this.longestRunway(facility);
         if (facility === null) {
             c.get('name').text = '-'.repeat(APT1_TEXT_CELLS);
             c.get('city').text = '-'.repeat(APT1_TEXT_CELLS);
@@ -135,6 +184,14 @@ export class Apt1Page extends AptPage {
         c.get('city').text = fit(formatCity(facility), APT1_TEXT_CELLS);
         c.get('region').text = fit(regionOrCountryOf(facility), REGION_CELLS);
         c.get('use').text = fit(useOf(facility), USE_CELLS);
+    }
+
+    /** The row of the longest runway as APT 4 writes it, `*No Runway Data` without runways */
+    private longestRunway(facility: AirportFacility): string {
+        const magvar = this.props.magvar;
+        const rows = runwayRows(facility, this.props.unitFormat,
+            runway => magvar.getMagvarForCoordinates({lat: runway.latitude, lon: runway.longitude}));
+        return rows.length === 0 ? NO_RUNWAY_DATA : rows[0].details;
     }
 }
 
@@ -181,8 +238,12 @@ function useOf(facility: AirportFacility): string {
 
 type Apt2Children = {
     ident: AirportSelector,
+    rank: RankField,
     latitude: TextDisplay,
     longitude: TextDisplay,
+    city: TextDisplay,
+    region: TextDisplay,
+    use: TextDisplay,
     bearing: BearingField,
 };
 
@@ -198,11 +259,25 @@ type Apt2Children = {
  *
  * Without an airport: `- --<deg>--.--'`, `----<deg>--.--'` and `>---<deg>To ----nm`. The cursor stops on the ident's cells
  * and then on the bearing field.
+ *
+ * **Nearest** (3-46, figure 3-140; the KLN 89 trainer, 2026-12-06; spec of session 7a, section 8.4), while the airport
+ * shows with its rank:
+ *
+ * ```
+ * | KLIT  1        |   ident 8-11, the rank 14
+ * |LITTLE ROCK     |   the city, 7-20, as on plain APT 1
+ * |AR    MILITARY  |   the state, province or country from 7, the use from 13, as on plain APT 1
+ * |>103<deg>To 14.5nm  |   the bearing line
+ * ```
+ *
+ * The cursor stops on the ident's cells, on the rank at rank 1 only, and on the bearing field (section 8.5; the
+ * trainer). The city is text the cursor skips, as on APT 1.
  */
 export class Apt2Page extends AptPage {
     readonly pageNumber = 2;
     readonly children: UIElementChildren<Apt2Children>;
     readonly cursorController: CursorController;
+    private readonly layout = new NearestLayout(() => this.isNearestShown());
 
     /**
      * @param props the services
@@ -213,11 +288,16 @@ export class Apt2Page extends AptPage {
         const bearingTo = props.memory.bearingTo;
         this.children = new UIElementChildren<Apt2Children>({
             ident: this.newSelector(),
+            rank: this.newRankField(),
             latitude: new TextDisplay(''),
             longitude: new TextDisplay(''),
+            city: new TextDisplay(''),
+            region: new TextDisplay(''),
+            use: new TextDisplay(''),
             bearing: new BearingField(props, {get: () => bearingTo.apt, set: to => bearingTo.apt = to}, () => this.facility),
         });
         this.cursorController = new CursorController(this.children);
+        this.sendVanishedCursorToIdent();
         this.redraw();
     }
 
@@ -225,20 +305,39 @@ export class Apt2Page extends AptPage {
         return this.children.get('ident');
     }
 
+    /** The rank is a stop at rank 1 only (3-29; the KLN 89 trainer, 2026-12-06) */
+    protected rankIsStop(): boolean {
+        return this.rank() === 1;
+    }
+
+    /** The cursor parked on the rank stop follows the nearest airport (3-29; spec of session 7a, section 8.6) */
+    protected followingRankField(): RankField | null {
+        return this.children.get('rank');
+    }
+
     render(): VNode {
         const c = this.children;
+        const l = this.layout;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{' '.repeat(11)}{'\n   '}
-                {c.get('latitude').render()}{'  \n   '}
-                {c.get('longitude').render()}{'  \n'}
+                {' '}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
+                {l.plain('latitude', ['   ', c.get('latitude').render(), '  '])}
+                {l.nearestPart('city', [c.get('city').render(), '  '])}{'\n'}
+                {l.plain('longitude', ['   ', c.get('longitude').render(), '  '])}
+                {l.nearestPart('region', [c.get('region').render(), '   ', c.get('use').render(), '  '])}{'\n'}
                 {c.get('bearing').render()}{'  '}
             </pre>
         );
     }
 
     protected redraw(): void {
-        showPosition(this.children.get('latitude'), this.children.get('longitude'), this.facility);
+        this.layout.show();
+        const facility = this.facility;
+        const c = this.children;
+        showPosition(c.get('latitude'), c.get('longitude'), facility);
+        c.get('city').text = facility === null ? ' '.repeat(APT1_TEXT_CELLS) : fit(formatCity(facility), APT1_TEXT_CELLS);
+        c.get('region').text = facility === null ? ' '.repeat(REGION_CELLS) : fit(regionOrCountryOf(facility), REGION_CELLS);
+        c.get('use').text = facility === null ? ' '.repeat(USE_CELLS) : fit(useOf(facility), USE_CELLS);
     }
 }
 
@@ -251,6 +350,7 @@ const APPROACH_CELLS = 7;
 
 type Apt3Children = {
     ident: AirportSelector,
+    rank: RankField,
     environment: TextDisplay,
     zone: TextDisplay,
     fuel: TextDisplay,
@@ -297,6 +397,7 @@ export class Apt3Page extends AptPage {
         super(props, approval);
         this.children = new UIElementChildren<Apt3Children>({
             ident: this.newSelector(),
+            rank: this.newRankField(),
             environment: new TextDisplay(''),
             zone: new TextDisplay(''),
             fuel: new TextDisplay(''),
@@ -316,7 +417,7 @@ export class Apt3Page extends AptPage {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{' '.repeat(7)}{c.get('environment').render()}{'\n'}
+                {' '}{c.get('ident').render()}{'  '}{c.get('rank').render()}{'    '}{c.get('environment').render()}{'\n'}
                 {c.get('zone').render()}{'   \n'}
                 {c.get('fuel').render()}{'\n'}
                 {c.get('approach').render()}{'  '}{c.get('gps').render()}{' '}{c.get('radar').render()}
@@ -450,6 +551,7 @@ abstract class AptListPage<R> extends AptPage {
 
 type Apt4Children = {
     ident: AirportSelector,
+    rank: RankField,
     designation: TextDisplay,
     row1: TextDisplay,
     row2: TextDisplay,
@@ -485,6 +587,7 @@ export class Apt4Page extends AptListPage<RunwayRows> {
         super(props, approval);
         this.children = new UIElementChildren<Apt4Children>({
             ident: this.newSelector(),
+            rank: this.newRankField(),
             designation: new TextDisplay(''),
             row1: new TextDisplay(''),
             row2: new TextDisplay(''),
@@ -502,7 +605,7 @@ export class Apt4Page extends AptListPage<RunwayRows> {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{'    '}{c.get('designation').render()}{'\n'}
+                {' '}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '}{c.get('designation').render()}{'\n'}
                 {c.get('row1').render()}{'\n'}
                 {c.get('row2').render()}{'\n'}
                 {c.get('row3').render()}
@@ -521,7 +624,7 @@ export class Apt4Page extends AptListPage<RunwayRows> {
         const [first, second] = entries;
         if (first === undefined) {
             c.get('designation').text = ' '.repeat(7);
-            c.get('row1').text = '*No Runway Data ';
+            c.get('row1').text = NO_RUNWAY_DATA;
             c.get('row2').text = BLANK_ROW;
             c.get('row3').text = BLANK_ROW;
             return;
@@ -543,6 +646,7 @@ export class Apt4Page extends AptListPage<RunwayRows> {
 
 type Apt5Children = {
     ident: AirportSelector,
+    rank: RankField,
     row1: TextDisplay,
     row2: TextDisplay,
     row3: TextDisplay,
@@ -577,6 +681,7 @@ export class Apt5Page extends AptListPage<string> {
         super(props, approval);
         this.children = new UIElementChildren<Apt5Children>({
             ident: this.newSelector(),
+            rank: this.newRankField(),
             row1: new TextDisplay(''),
             row2: new TextDisplay(''),
             row3: new TextDisplay(''),
@@ -593,7 +698,7 @@ export class Apt5Page extends AptListPage<string> {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{' '.repeat(11)}{'\n'}
+                {' '}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
                 {c.get('row1').render()}{'\n'}
                 {c.get('row2').render()}{'\n'}
                 {c.get('row3').render()}
@@ -622,6 +727,7 @@ export class Apt5Page extends AptListPage<string> {
 
 type Apt6Children = {
     ident: AirportSelector,
+    rank: RankField,
     line1: RemarkEditor,
     line2: RemarkEditor,
     line3: RemarkEditor,
@@ -664,6 +770,7 @@ export class Apt6Page extends AptPage {
         const [line1, line2, line3] = this.remarkRows.lines();
         this.children = new UIElementChildren<Apt6Children>({
             ident: this.newSelector(),
+            rank: this.newRankField(),
             line1,
             line2,
             line3,
@@ -680,7 +787,7 @@ export class Apt6Page extends AptPage {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{' '.repeat(11)}{'\n'}
+                {' '}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
                 {c.get('line1').render()}{'\n'}
                 {c.get('line2').render()}{'\n'}
                 {c.get('line3').render()}

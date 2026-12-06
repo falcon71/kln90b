@@ -23,11 +23,12 @@ import {
     EVT_SCAN_LEFT,
     EVT_SCAN_RIGHT,
 } from "../HEvents";
-import {DOT_WIDTH_PX, PAGE_AREA_COLUMN, PAGE_BAR, pageBarColumn, ROWS, STATUS_COLUMNS} from "../Screen";
+import {DOT_WIDTH_PX, PAGE_AREA_COLUMN, PAGE_BAR, pageBarColumn, PageType, ROWS, STATUS_COLUMNS} from "../Screen";
 import {ApprovalEntry, ApprovalResult, WaypointConfirmPage} from "./WaypointConfirmPage";
 import {DuplicateWaypointPage} from "./DuplicateWaypointPage";
 import {CreationResult, UserWaypointCreationPage} from "./UserWaypointCreationPage";
 import {routeKeyboardEvent} from "../services/KeyboardService";
+import {NearestMenuPage} from "./NearestMenuPage";
 
 export interface MainPageProps extends PageProps {
     /** The page the unit shows first */
@@ -75,6 +76,25 @@ class PageStack {
             throw new Error("Cannot pop the base page");
         }
         this.stack.pop()!.destroy();
+    }
+
+    /**
+     * Removes the pushed page wherever it is in the stack and destroys it: a page that closes itself, also from an async
+     * path while another page was pushed over it (the NRST menu)
+     * @returns whether the page was on top
+     * @throws Error for the base page and for a page that is not in the stack
+     */
+    public remove(page: FourLinePage): boolean {
+        const index = this.stack.indexOf(page);
+        if (index === 0) {
+            throw new Error("Cannot pop the base page");
+        } else if (index === -1) {
+            throw new Error("The page to pop is not in the page stack");
+        }
+        const wasTop = index === this.stack.length - 1;
+        this.stack.splice(index, 1);
+        page.destroy();
+        return wasTop;
     }
 
     /** Replaces the base page; the pages pushed over the old one are popped first */
@@ -229,10 +249,20 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         this.rerenderPage = true;
     }
 
-    /** Closes and destroys the pushed page on top; the page beneath shows from the next display tick */
-    public popPage(): void {
-        this.pageStack.pop();
-        this.rerenderPage = true;
+    /**
+     * Closes and destroys a pushed page; the page beneath shows from the next display tick when it was on top. A pushed
+     * page that closes itself names itself, so that a page pushed over it in the meantime stays (NRST pushes the menu
+     * over any page, also over one that waits for an async answer, the creation of a user waypoint)
+     * @param page the page to close; the page on top when none is given
+     * @throws Error for the base page and for a page that is not in the stack
+     */
+    public popPage(page?: FourLinePage): void {
+        if (page === undefined) {
+            this.pageStack.pop();
+            this.rerenderPage = true;
+        } else if (this.pageStack.remove(page)) {
+            this.rerenderPage = true;
+        }
     }
 
     /**
@@ -282,6 +312,16 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      */
     public movePageTypeFrom(page: FourLinePage, direction: -1 | 1): void {
         this.pageTreeController.movePageFrom(page, direction);
+    }
+
+    /**
+     * Shows page 1 of the type as the base page from the next display tick; the pages pushed over the old base page
+     * close (PageTreeController.showFirstPage). The NRST menu's ENT
+     * @param type the page type
+     * @param prepare called with the new page before it is shown and before its stand-in is chosen
+     */
+    public showFirstPage(type: PageType, prepare?: (page: FourLinePage) => void): FourLinePage {
+        return this.pageTreeController.showFirstPage(type, prepare);
     }
 
     /** Shows a full-screen page over the frame from the next display tick, until it is popped */
@@ -414,6 +454,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
                     return true;
                 }
                 return page.innerLeft() || this.popAndDispatch(evt);
+            case EVT_NRST:
+                return this.nearestPressed(page);
             case EVT_CLR:
                 return page.clear();
             case EVT_ENT:
@@ -485,6 +527,24 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             default:
                 return false;
         }
+    }
+
+    /**
+     * NRST over a page of the frame (KLN 89 3-26; the KLN 89 trainer, 2026-12-06): over the NRST menu it pops the menu,
+     * over any other page, of the tree or pushed, it pushes a new menu. A cursor that is on in the page below is turned
+     * off first as by CRSR, which cancels an entry in progress; a page whose CRSR keeps the cursor on (the Duplicate
+     * Waypoint page) keeps it. During the start-up pages NRST does nothing: onOverlayEvent does not take it
+     */
+    private nearestPressed(page: FourLinePage): boolean {
+        if (page instanceof NearestMenuPage) {
+            this.popPage();
+            return true;
+        }
+        if (page.isCursorActive()) {
+            page.cursorPressed();
+        }
+        this.pushPage(new NearestMenuPage(this.props, this));
+        return true;
     }
 
     /** Pops the pushed page on top and gives the event to the page beneath */
