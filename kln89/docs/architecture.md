@@ -3,7 +3,7 @@
 Companion to the KLN 89B's [CLAUDE.md](../CLAUDE.md). It covers the wiring that takes several files to see. All paths
 are relative to the project folder `kln89/`, and the code lives under `src/`. What the unit shares with the KLN 90B is
 in the project `klncore/`, imported as `@klncore/…` (see the root [CLAUDE.md](../../CLAUDE.md) and
-[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 7a
+[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 7b
 (2026-12-06); check the code when this document and the code disagree, and update this document.
 
 The KLN 89B's code follows the structure of the KLN 90B's
@@ -117,8 +117,9 @@ indicator, then the heading, then ticks the receiver (Core 12), then the air dat
 `SensorsIn`, without the fuel computer. Last it ticks `KLNMagvar` (Core 11) at the receiver's new position, as the
 KLN 90B ticks its model right after its sensors. The receiver's measurement reads the altitude of the tick before, by design.
 `onTicksStopped` is passed on to the receiver. After it the five nearest lists tick, each a calculation tickable of
-its own at the receiver's new position (Core 11), and last `NearestStateTick`, which clears the nearest state of a
-type whose waypoint left its list (Core 6). The loops run only while the unit is powered, so also while the
+its own at the receiver's new position (Core 11), then the SUA list (Core 11), and last `NearestStateTick`, which
+clears the nearest state of a type whose waypoint left its list (Core 6). The loops run only while the unit is powered,
+so also while the
 start-up pages show. The display tick passes `blink`, true on every
 fourth tick: the dark phase of every flash (UI 5). Each tickable is wrapped in a try/catch that publishes the error.
 
@@ -403,7 +404,8 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   the facility database) and starts again after a failure. Its filter is the KLN 90B's of `NearestUtils`: VOR,
   VOR-DME and VORTAC, so no DME-only station becomes a reference. INT 2 uses it (UI 10).
 - **The airspace search** (`props.nearestUtils`): the core's `NearestUtils`, of which the unit uses only
-  `getAirspacesAt`, for the environment of APT 3 (UI 10). The boot starts its `init()` in the background, which opens
+  `getAirspacesAt`, for the environment of APT 3 (UI 10) and the Center of the CTR page (UI 12). The boot starts its
+  `init()` in the background, which opens
   its sessions at the facility database; a call before that has answered rejects, and APT 3 asks again later. The
   unit builds it with `{vorSearches: false}`, so it opens none of the VOR sessions, and its VOR searches reject: the
   KLN 89 has `NearestVor`.
@@ -435,6 +437,39 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
 
   `nearestRank(lists, type, facility)` (`data/navdata/NearestStates.ts`) is the 1-based rank of a waypoint by its
   ICAO, or null. The tick cost is in the roadmap's block 7a.
+- **The nearest special use airspaces** (`data/navdata/NearestSuaList.ts`, `props.nearestSua`; 3-29 to 3-31, the
+  design of session 7b, section 6): the five areas nearest by their border (0 inside), a calculation tickable after
+  the five nearest lists (Core 2). It opens a boundary session of its own at the facility loader (`init()`, in the
+  background, as the lists), not the shared one of `NearestUtils`, so that APT 3's and the CTR page's look-ups never
+  wait behind it; its filter is `SUA_SEARCH_FILTER`, Class A to E and the seven restrictive types. Its tick refreshes
+  distance and bearing (true, to the nearest border point by the core's `nearestEdgePointOfArea`; null inside) of the
+  five without allocating, and searches around `gps.coords` when 16 s (`NEAREST_PERIOD_MS`) are up or a search is
+  due, one at a time; the tick returns the search's promise, so a rejection reaches the error page and keeps the list
+  (#95). The sim answers with the difference to the session's last search; an `AirspaceAreas` holds the boundaries
+  `suaTypeOf` keeps and groups them with `SUA_SECTOR_KEY`, and the five nearest areas within the searched radius are
+  the list (an area beyond it may be nearer than one the search missed). The order changes only with a search.
+  `list()` gives the same objects until the next search, `rankOf(areaKey)` the rank 1 to 5 or null.
+    - **The adaptive radius** (the maintainer, 2026-12-06): the sim hands an answer over in one piece and stalls the
+      frame in proportion to its size, so the search starts at `SUA_MIN_RADIUS_NM` (25) at every power-on
+      (`onPowerOn()`, which also requests a search at the next tick). After an answer with fewer than five areas the
+      radius doubles, up to `SUA_MAX_RADIUS_NM` (200), and the next search comes at the next tick; when the fifth lies
+      within half the radius, the next periodic search halves it, never below 25. A move of more than `SUA_JUMP_NM`
+      (10) since the last search's center resets it to 25 at the next tick, so that a jump into a dense region never
+      hands over a large answer; the session stays, and its next answer is the difference. The center moves when a
+      search starts, so a rejected search waits for the period rather than retrying at every tick. An answer that
+      comes after a power-on's reset installs its list but does not adapt the radius. The cap `SUA_SEARCH_CAP` (5000)
+      lies far above what the radius holds, because the sim cuts a capped answer in no order of distance.
+    - **The rules** (`data/navdata/SuaRules.ts`, design section 6.1): `suaTypeOf` gives the type a boundary shows as,
+      `MOA`, `REST`, `PROH`, `WARN`, `ALRT`, `DNGR` and `TRNG` from the sim's types, `TMA` and `CTA` from the whole word
+      in the name of a Class A to E (`TMA` first), and `CL B` and `CL C`; null for anything else, and for a Class A to
+      E without the core's `hasTerminalCeiling` (an unlimited ceiling or one stored MSL above FL195: the en-route
+      blocks). `SUA_SECTOR_KEY` joins the sectors of a TMA or CTA by the word and the words before it, whatever class
+      each is filed under, and a Class B or C by its type and name. `suaTypeOfArea`, `suaName` (16 cells, a TMA or CTA
+      by its stem, a trailing word that repeats the type dropped), `verticalPosition` (3-69: Class B, C, TMA and CTA a
+      cylinder below their highest ceiling, any other area its floor and ceiling; a floor stored above ground or MSL
+      at 0 ft or below is the surface, a ceiling stored above ground or unlimited is unlimited; inside without an
+      altitude) and `suaLimits` (in the altitude unit of SET 8) are what SUA 1 shows.
+    - The tick cost is in the roadmap's block 7b.
 - **The time zone of a position:** the core's `TimezoneService`, the sim's `GET_TIMEZONE_INFO`, for APT 3.
 - **The remarks** (`props.remarks`): the core's `RemarksManager` over the unit's remark slots (Core 4), keyed by the
   waypoint's ICAO, of airports (APT 6) and user waypoints (USR 3). It refuses a new waypoint's remark when 100 are
@@ -1180,9 +1215,42 @@ of 2026-12-06. The lists themselves are in Core 11.
   before its first search has answered) shows `No` / `Nrst` in the scratchpad, and the menu stays. Otherwise the menu
   pops itself by identity and `MainPage.showFirstPage` shows page 1 of the type with the list's rank 1 as a nearest
   waypoint (`showNearest`), the cursor off; every page pushed under the menu closes with it. ENT on `SUA?`, `FSS?` or
-  `CTR?` pushes `NearestSuaPage` (at rank 1 of the SUA list), `NearestFssPage` or `NearestCtrPage` in the menu's
-  place, pages on the base `NearestResultPage` (no field, no page bar, the page id in the status column's row 4);
-  `SUA?` with an empty SUA list and `FSS?` without a contact show `No` / `Nrst` instead, and the menu stays.
+  `CTR?` pops the menu and pushes `NearestSuaPage` (at rank 1 of the SUA list), `NearestFssPage` or `NearestCtrPage`
+  in its place (below); `SUA?` with an empty SUA list (also before its first search has answered) and `FSS?` without a
+  contact show `No` / `Nrst` instead, and the menu stays.
+- **The pages of the menu** (`pages/NearestResultPage.tsx` and its three subclasses; 3-29 to 3-32, the design of
+  session 7b, section 7; the trainer, 2026-12-06): pages of the page area pushed on the page stack, no page type of the
+  tree, without a field, a slot or a page bar. The base takes the keys: the outer knob either way pops the page and
+  returns true, so `MainPage` does not dispatch it again and the page shown when NRST was pressed shows with its page
+  number and its cursor off; the pushed inner knob walks the page's screens and wraps (one screen on CTR); the pulled
+  knob, CLR and CRSR do nothing and are taken, and ENT does nothing (CRSR goes to the mode field `Leg` in the trainer,
+  which comes with
+  session 13). Its `statusRow()` puts the page id (`pageId()`) in row 4 of the status column. A subclass gives its
+  four rows by `rows()`, and the page redraws when they change, in the display tick. **NRST over such a page:**
+  `closesForNearestMenu()` (false on `FourLinePage`, true here) makes `MainPage.nearestPressed` pop the page before it
+  pushes the menu, so that CLR on the menu returns to the page before the first NRST (the trainer). Every opening
+  starts on the first screen.
+    - **SUA 1 and SUA 2** (`NearestSuaPage`, 3-30, 3-31): two screens, the ids `SUA 1` and `SUA 2`. The page holds
+      its area, as a nearest waypoint page holds its waypoint: each display tick looks its rank up anew (the digit in
+      screen cell 14 of row 1, `RankField`'s look, flashing, no cursor stop), and an area that left the five shows no
+      rank, its bearing and distance computed from the area held. SUA 1 shows the name, the type and the rank, the
+      limits (`suaLimits`) and either the bearing line (the magnetic bearing to the nearest border point by
+      `KLNMagvar`, the arrow of the bearing relative to the ground track, one of four, blank below 2 kt, and the
+      distance in the unit of SET 8; dashed without a fix) or, laterally inside, `*A/C INSIDE SUA*`, `*A/C ABOVE SUA*`
+      or `*A/C BELOW SUA*` by `verticalPosition` at the indicated altitude. SUA 2 shows rows 0 and 1 only, and CLR
+      does not jump from it (#210). The pulled inner knob steps to the next or the previous rank of the list and stops
+      at rank 1 and at the last; from an area without a rank it goes to rank 1.
+    - **The FSS page** (`NearestFssPage`, 3-31): the core's `nearestFssContacts` over the APT list, in every display
+      tick, the two nearest contacts, one per screen; the id `FSS+1` on both screens, `FSS 1` with one contact. Row 0
+      is `fssNameLine` (station and service in 16 cells, the station cut first), rows 1 to 3 up to three frequencies
+      from page cell 6. The page keeps its screen while the list changes, down to the number of contacts, and shows
+      blank rows while there is none. `hasFssContact(props)` tells the menu whether `FSS?` has anything to show.
+    - **The CTR page** (`NearestCtrPage`, 3-32): one screen, the id `CTR`. A look-up of the Center sectors at
+      `gps.coords` through `NearestUtils.getAirspacesAt` when the page is created, and every 10 s while it shows, one
+      at a time; the core's `centerFrequencies` turns the sectors into their frequencies, once each, sorted. Row 0 is
+      the name of the first frequency with ` CTR`, cut so that ` CTR` stays within 16 cells, rows 1 to 3 up to three
+      frequencies. Outside every Center and before the first answer the rows are blank; a rejected look-up keeps the
+      rows and goes to the error page.
 - **The nearest state** (3-27, 3-29): `WaypointPage.showNearest(facility)` shows a waypoint as `changeFacility` does
   (saved as the type's last waypoint, the scan synced), drops a click's search, a scan step and the load of the first
   waypoint that still run, and sets the state's `nearest` (Core 6). The menu, the scan into the list and the
@@ -1237,7 +1305,8 @@ of the sim's globals (`@klncore/testing/sim/`) for both:
   the memory navdata, the cell rules of the ident controls, the formats of a position and the airport rows
   (`AirportRows.test.ts`), the user waypoint slots and their persistor (`UserWaypointPersistor.test.ts`, which also
   holds the repository's limit by behavior: the 501st add is refused and stored nowhere), and the page tree's slot
-  lookup (`PageTreeController.test.ts`), the rules of SET 6's length (`NearestCriteria.test.ts`).
+  lookup (`PageTreeController.test.ts`), the rules of SET 6's length (`NearestCriteria.test.ts`), the SUA rules
+  (`data/SuaRules.test.ts`).
 - **render** (happy-dom): `test/render/`. A booted unit on the fake clock, its screen read by position: among them
   the start-up step by step (`PowerOn.test.ts`), each start-up page, the editors (`editors/`), OTH 1, OTH 2, SET 1,
   SET 2, SET 5, SET 8 and SET 12, the waypoint pages, the airport pages (`AptPage.test.ts`, `Apt6Page.test.ts`), the
@@ -1247,8 +1316,10 @@ of the sim's globals (`@klncore/testing/sim/`) for both:
   `services/KeyboardService.test.ts`), the receiver (`Receiver.test.ts`), the services in the props
   (`Wiring.test.ts`: the scan lists, the nearest VOR, the magnetic model) and the storage; the
   nearest lists over the memory navdata (`NearestLists.test.ts`), the NRST menu (`pages/NearestMenuPage.test.ts`), the
-  rank, the layouts, the continuous nearest and the scan through the nearest list (`pages/NearestPages.test.ts`), and
-  SET 6 (`pages/Set6Page.test.ts`).
+  rank, the layouts, the continuous nearest and the scan through the nearest list (`pages/NearestPages.test.ts`),
+  SET 6 (`pages/Set6Page.test.ts`), the SUA list over the memory navdata (`NearestSuaList.test.ts`), the pages of the
+  menu (`pages/NearestSuaPage.test.ts`, `NearestFssPage.test.ts`, `NearestCtrPage.test.ts`) and the order of the
+  calculation tickables (`Wiring.test.ts`).
 
 The flight stage comes with session 8. A behavior gets its test at the cheapest stage that sees it. The core's own
 classes are tested in `klncore`.
@@ -1268,7 +1339,9 @@ classes are tested in `klncore`.
   antenna and `mulberry32(7)` for the signals, and `test/setup.ts` installs the core's fake XHR over `kln89/resources`,
   serving the ephemeris generated from the frozen sources. It throws when the boot published an error. It returns a `HeadlessUnit`: the core, the front panel, the screen, `ticks(count)` to advance
   by display ticks, `advance(ms)` to advance by milliseconds (for the start-up's timer, whose times are not on the
-  display ticks), `storage()` and the published `errors`. The unit is torn down when the test ends, with the
+  display ticks), `storage()`, the published `errors` and `navdata`, the memory navdata over `facilities` and
+  `airspaces` with its record of the boundary searches (`boundarySearches`; unused with `facilityClient`). The unit is
+  torn down when the test ends, with the
   repository's singleton and the SDK's static caches (`clearStatic`, `clearStaticCaches` of
   `@klncore/testing/sim/staticCaches`).
 - **`satellites.ts`:** `keepSatellites`, `removeSatellite` and `restoreSatellite` take satellites away from a unit with a

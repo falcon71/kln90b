@@ -5,7 +5,7 @@ import {NearestWpt} from '../../../../src/data/navdata/NearestList';
 import {airport} from '../../../../testing/navdata/builders';
 
 // The facilities and station names below are invented. How the sim delivers the contacts (FSS-type frequencies, AFIS
-// as Unicom named ... INFORMATION) is in docs/superpowers/specs/2026-11-27-oth1-nearest-fss-design.md.
+// as Unicom named ... INFORMATION) is in kln90b/docs/superpowers/specs/2026-11-27-oth1-nearest-fss-design.md.
 
 function freq(type: FacilityFrequencyType, freqMHz: number, name = ''): FacilityFrequency {
     return {name, icao: '', icaoStruct: ICAO.emptyValue(), freqMHz, freqBCD16: 0, type};

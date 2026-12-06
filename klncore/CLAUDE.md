@@ -60,9 +60,14 @@ What is in `src/` now:
   (the KLN 89's scan with the cursor on). `NearestVorSearch.ts` finds the nearest VOR over a search session.
   `KLNMagvar.ts` is the unit's magnetic model at a position the unit passes, with the variation of a reference
   (`getReferenceMagvar`); `MagvarCoverage.ts` has the latitudes where the model is valid. `NearestUtils.ts` has the
-  nearest searches of the KLN 90B and the airspace searches, over `AirspaceAreas.ts` (the copies of one area grouped)
-  and `BoundaryUtils.ts` (point in airspace, crossings, distance); the KLN 89 uses only `getAirspacesAt` and builds
-  it with `{vorSearches: false}`, so that it opens none of the VOR sessions (it has a nearest VOR of its own).
+  nearest searches of the KLN 90B and the airspace searches, over `AirspaceAreas.ts` (the copies of one area grouped,
+  its sectors joined by a `SectorKey` the caller may pass; the nearest border point of an area) and `BoundaryUtils.ts`
+  (point in airspace, crossings, distance, the nearest border point); the KLN 89 uses only `getAirspacesAt` of it
+  and builds it with `{vorSearches: false}`, so that it opens none of the VOR sessions (it has a nearest VOR of its
+  own), and its nearest special use airspaces use `AirspaceAreas` directly. `TerminalAirspace.ts` has the rule that
+  leaves out the en-route blocks (`hasTerminalCeiling`, `isEnRouteBlock`: a Class B or C with an unlimited ceiling or
+  one stored MSL above FL195, #571). `NearestFss.ts` has the points of contact with a flight service station from the
+  nearest airports (#534), `CenterFrequencies.ts` the frequencies of Center sectors, once each and sorted (#251).
   `Frequencies.ts` formats a frequency and tells an AFIS (#481). `RunwayTexts.ts` has the surface and lighting
   texts of a runway and
   `isTrueHeadingRunway`, a rule only the KLN 89 uses (KLN 89 3-48: a runway whose number fits its true direction

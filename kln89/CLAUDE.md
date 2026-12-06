@@ -14,10 +14,11 @@ position by coordinates or by a waypoint's ident), SET 2 (date, time, zone), SET
 entry), SET 8 (units), SET 12 (the page of fictitious settings, with fast GPS acquisition), APT 1 to 6 (the airport,
 its runways, frequencies and remarks), VOR, NDB and INT 1 and 2, USR 0 to 3 (the user waypoints: their creation,
 position, reference and remarks), OTH 4 (the user waypoints, with deletion) and OTH 5 (the waypoints with remarks,
-with deletion), SET 6 (the criteria of the nearest airports) and the NRST menu with the nearest airports, VORs, NDBs,
-intersections and user waypoints are built, every other page is a placeholder that names the roadmap session that
-builds it; the menu's `CTR?` leads to the CTR page, `FSS?` to the FSS page, and `SUA?` to SUA 1 and SUA 2, the five
-nearest special use airspaces. A waypoint is called up by its ident, with the fill-in of the first matching ident, or
+with deletion), SET 6 (the criteria of the nearest airports) and the NRST menu with every choice are built: the
+nearest airports, VORs, NDBs, intersections and user waypoints, SUA 1 and SUA 2 (the five nearest special use
+airspaces), the FSS page (the two nearest points of contact with a flight service station) and the CTR page (the
+Center's frequencies at the present position); every other page is a placeholder that names the roadmap session that
+builds it. A waypoint is called up by its ident, with the fill-in of the first matching ident, or
 by scanning with the pulled inner knob, within a typed prefix with the cursor on; an ident entered in an untyped
 field (SET 1, `WPT:` of the Initialization page, `Ref` of INT 2 and USR 2) is approved on the waypoint's page, and
 several waypoints of one ident are told apart on the Duplicate Waypoint page. A user waypoint is created on USR 0 by
@@ -27,9 +28,13 @@ through a creation page pushed over the field. NRST pushes the menu over any pag
 waypoint type shows page 1 of the type at rank 1 of its nearest list, the nine nearest within 200 NM, searched about
 every 16 s; each list lies in front of its type's scan list, a waypoint reached through it shows its rank on every
 page of the type, APT 1, APT 2, VOR 1 and NDB 1 have their nearest layouts, and the cursor parked on the rank of APT 1
-or APT 2 follows the nearest airport. In keyboard mode the PC keyboard types into every field. The unit runs
-the GPS receiver of the core: after an acquisition time it has a fix, its clock follows the satellites, and SET 2 and
-the Initialization page lock the date and the time while it has one. Bearings are magnetic by the unit's own model.
+or APT 2 follows the nearest airport. ENT on `SUA?`, `FSS?` or `CTR?` pushes that page in the menu's place: SUA 1
+shows an area's name, type, rank, limits and the bearing line to its nearest border point or whether the aircraft is
+inside, above or below it, from the five nearest areas within 200 NM, kept in the background; the FSS page takes its
+contacts from the nearest airports, and the CTR page looks up the Center every 10 s while it shows. In keyboard mode
+the PC keyboard types into every field. The unit runs the GPS receiver of the core: after an acquisition time it has
+a fix, its clock follows the satellites, and SET 2 and the Initialization page lock the date and the time while it has
+one. Bearings are magnetic by the unit's own model.
 The date, the time offset, the zone, the last position, the units, the SET 5 character, the last waypoint of each
 waypoint page, the user waypoints, the remarks and the criteria of SET 6 are kept over a power cycle. The unit reads
 the aircraft's barometer setting, altitude, selected course and heading as values, and the navdata through the core.
@@ -89,6 +94,17 @@ document of `docs/`, not only in the roadmap.
   among the nearest airports would confuse a fixed-wing pilot; the maintainer, 2026-12-06, design of session 7a,
   section 6): the sim's extended filter passes an airport without runways, so the runway criteria alone would not drop
   it. The APT scan list keeps them (the maintainer, 2026-12-06).
+- **The nearest special use airspaces leave out what the sim files as airspace but no 1990s card held** (the
+  maintainer, 2026-12-06; design of session 7b, section 6.1): the list holds the restrictive types, Class B and C, and
+  TMAs and CTAs found by the word in their name, and drops a Class B, C, TMA or CTA with an unlimited ceiling or one
+  stored MSL above FL195 (the core's `hasTerminalCeiling`), so that Europe's en-route blocks (Germany's Class C above
+  FL100, the free-route areas, the upper CTAs) never make SUA 1 say inside. `CAUT` and `TRSA` never show: the sim has
+  neither type. An air refueling track filed as a Warning Area shows as `WARN`.
+- **SUA 2 stays blank, and CLR does not jump from it to an airport's frequencies** (3-30; the maintainer, 2026-12-06):
+  the sim names no controlling agency and no primary airport, and the research of #210 found no rule good enough; a
+  wrong airport or agency is worse than none. If #210 is reopened, SUA 2's lines and the jump come with it.
+- **No contact through a VOR on the FSS page** (`Tx` / `Rec`, figure 3-97): the sim has no remote outlets. The
+  contacts are the FSS and AFIS frequencies of the nearest airports, as on the KLN 90B's OTH 1 (#534).
 - **No take-home mode** (4-48), neither its warning page nor the speed and heading fields of SET 1. The KLN 90B
   needed it only while there was no aircraft to fly it in.
 - **From the KLN 90B, beyond the guide:** keyboard input, the EFB import and export of the route, the mirror of FPL 0
@@ -158,11 +174,18 @@ document of `docs/`, not only in the roadmap.
   search; the APT list with the criteria of SET 6, the INT list asking for 30 and dropping the coded terminal points,
   the USR list over the repository alone, which follows the repository's changes: a search at the next calculation
   tick, and no waypoint the repository no longer holds in the meantime; the APT list filters again when the altitude
-  unit of SET 8 changes). Before it builds the scan
+  unit of SET 8 changes) and `nearestSua` (`data/navdata/NearestSuaList.ts`: the five nearest special use airspaces
+  around `gps.coords`, through a boundary session of its own, every 16 s, the order set only by a search; the types
+  and names by `data/navdata/SuaRules.ts`, the sim's copies and sectors grouped into areas by the core's
+  `AirspaceAreas` with the unit's `SUA_SECTOR_KEY`). **Its radius adapts,** because the sim hands an answer over in
+  one piece and stalls the frame in proportion to its size (a first answer at 100 NM around London stalled about half
+  a second): 25 NM at every power-on and after a jump of more than 10 NM, doubled at once while fewer than five areas
+  lie within it, up to 200 NM, and halved when the fifth lies within half of it. Before it builds the scan
   lists, the boot restores the user waypoints from their slots into the repository (`UserWaypointPersistor`, which
   then saves every change), and then lets the remark store drop the remarks of missing waypoints (#563).
   Every power-on asks each nearest list for a search at the next calculation tick (`requestSearch()`), so that NRST
-  right after it finds the nearest. `KLN89BPlatform` supplies what comes
+  right after it finds the nearest, and the SUA list to start again at 25 NM (`onPowerOn()`). `KLN89BPlatform` supplies
+  what comes
   from outside the sim's globals: the facility client, which tests replace with the memory client, and the receiver's
   measurement strategy, antenna attitude and signal random. The boot does not wait for the facility database to
   initialize; a timer of its own logs a facility call that has not answered after 60 s.
@@ -180,9 +203,10 @@ document of `docs/`, not only in the roadmap.
   flash. The calculation tick of 1 s runs `InputsTick`, in the KLN 90B's order: the core's `IndicatorInputs` (the
   indicator, then the heading), the receiver, then `Airdata`, and then `KLNMagvar` at the receiver's new position;
   after it the five nearest lists, each a calculation tickable that refreshes bearing and distance and searches when
-  its period is up or a search was requested, and last `NearestStateTick` (`data/navdata/NearestStates.ts`), which
-  clears the nearest state of a type whose waypoint left its list, whatever page shows. The inputs read through the
-  unit's `Interconnect` (`src/Interconnect.ts`, the ports of the KLN 89's connector, none of which fails). The loops
+  its period is up or a search was requested, then the SUA list, and last `NearestStateTick`
+  (`data/navdata/NearestStates.ts`), which clears the nearest state of a type whose waypoint left its list, whatever
+  page shows. The inputs read through the unit's `Interconnect` (`src/Interconnect.ts`, the ports of the KLN 89's
+  connector, none of which fails). The loops
   run only while the unit is powered, and so also while the start-up pages show: the receiver searches from the
   power-on.
 - **Receiver:** the core's `GPS` (`klncore/src/gps/`), built by `KLN89BCore` with the platform's measurement strategy,
@@ -214,7 +238,11 @@ document of `docs/`, not only in the roadmap.
       (`NearestMenuPage`) over any page of the frame, the pushed pages included, and pops it when it shows; ENT on a
       waypoint type closes every pushed page and shows page 1 of the type through `MainPage.showFirstPage`. A pushed
       page that closes itself names itself (`MainPage.popPage(page)`), so that a page pushed over it in the meantime
-      (the menu) stays.
+      (the menu) stays. ENT on `SUA?`, `FSS?` or `CTR?` pushes `NearestSuaPage`, `NearestFssPage` or `NearestCtrPage`
+      in the menu's place, pages on the base `NearestResultPage`: no field, no page bar, the page id in the status
+      column's row 4; the outer knob closes them without acting on the page beneath, the pushed inner knob walks their
+      screens, and NRST over one of them pops it before it pushes the menu (`closesForNearestMenu`), so that CLR on the
+      menu returns to the page before the first NRST.
     - The waypoint pages (`WaypointPage` and its APT, VOR, NDB, INT and USR classes, one per slot) keep what they show
       in the volatile memory, per type, with the flag `nearest` of a waypoint reached through the type's nearest list
       (`showNearest`: the menu, the scan into the list, the continuous nearest). The rank is never stored: each display

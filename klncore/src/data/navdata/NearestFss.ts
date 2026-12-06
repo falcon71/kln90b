@@ -22,8 +22,8 @@ const LINE_LENGTH = 11;
  * KLN 90B 3-52: the points of contact nearest to the aircraft, nearest first. The sim has no FSS facilities or remote outlets:
  * a point of contact is an airport frequency, either of the FSS type (the US flight service stations and the radio
  * services of Europe and Canada) or an AFIS Unicom. It is taken from the airports of the nearest airport list, so it
- * needs no search of its own (#534, docs/superpowers/specs/2026-11-27-oth1-nearest-fss-design.md). The entries with
- * the same name are one contact, which counts at the nearest airport that has it, with that airport's frequencies.
+ * needs no search of its own (#534, kln90b/docs/superpowers/specs/2026-11-27-oth1-nearest-fss-design.md). The entries
+ * with the same name are one contact, which counts at the nearest airport that has it, with that airport's frequencies.
  */
 export function nearestFssContacts(airports: NearestWpt<AirportFacility>[]): FssContact[] {
     const contacts: FssContact[] = [];
