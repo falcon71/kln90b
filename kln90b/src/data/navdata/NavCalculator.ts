@@ -14,7 +14,7 @@ import {bankeAngleForStandardTurn, distanceToAchieveBankAngleChange, HOURS_TO_SE
 import {FromLeg, TurnBisector, TurnPlan, TurnStackEntry} from "../flightplan/ActiveWaypoint";
 import {courseAtWaypoint} from "@klncore/data/navdata/ObsGeometry";
 import {bearingBetween} from "@klncore/data/navdata/Bearing";
-import {alongTrackDistance, bisectorSide, dtkAtClosest, inboundLegLength, segmentDistance, turnLead} from "./SequencingGeometry";
+import {alongTrackDistance, bisectorSide, dtkAtClosest, inboundLegLength, segmentDistance, turnLead} from "@klncore/data/navdata/SequencingGeometry";
 
 
 //4-8

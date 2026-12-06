@@ -13,7 +13,7 @@ import {
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "./Flightplan";
 import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
-import {segmentDistanceToNearerEnd} from "../navdata/SequencingGeometry";
+import {segmentDistanceToNearerEnd} from "@klncore/data/navdata/SequencingGeometry";
 import {Degrees} from "@klncore/data/Units";
 
 

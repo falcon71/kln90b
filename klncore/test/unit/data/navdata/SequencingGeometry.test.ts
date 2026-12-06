@@ -9,7 +9,7 @@ import {
     segmentDistance,
     turnLead,
 } from '../../../../src/data/navdata/SequencingGeometry';
-import {courseDeg, distanceNm, pointFrom} from '../../../harness/flight/geo';
+import {courseDeg, distanceNm, pointFrom} from '../../../../testing/navdata/geometry';
 
 // Positions are placed with the harness geometry (independent haversine and destination formula); the expectations
 // are literals worked out by hand from the textbook formulas.
