@@ -9,6 +9,7 @@ import {pointFrom} from '../../../harness/flight/geo';
 import {APR_ARM_SWITCH, NO_ALTIMETER, panelXml} from '../../../harness/panelXml';
 import {messages} from '../../../harness/readers';
 import {boxCopy, r6714e, R6714E_BOX} from '@klncore/testing/navdata/airspaceCopies';
+import {ALERT_SEARCH_CAP, SPECIAL_USE_AIRSPACE_FILTER} from '../../../../src/data/navdata/AirspaceAlert';
 import {NavMode} from '../../../../src/data/VolatileMemory';
 
 /** REAL GPS acquisition: an engine-running boot with no stored position posts POSITION DIFFERS, which a FAST one no longer does (#468) */
@@ -916,7 +917,7 @@ describe('the sectors of a Class B (3-40, #523)', () => {
         expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE SEATTLE           CL B']);
     });
 
-    // The alert's search holds the boundaries within 100 NM; a sector of an area that enters or leaves it on a later
+    // The alert's search holds the boundaries of the circle of its next 10 minutes; a sector of an area that enters or leaves it on a later
     // check must not post the area's alert anew. The aircraft has read the alert; the other sector has the lower ceiling
     it('posts no second AIRSPACE ALERT when a second sector enters the search (#523)', async () => {
         const unit = await flying(0, [SEATTLE(box(47 + 5 * NM_LAT, 47 + 10 * NM_LAT, 7.9, 8.1))]);
@@ -1097,5 +1098,43 @@ describe('Europe\'s en-route Class C (#571)', () => {
 
     it('still shows INSIDE SPC USE AIRSPACE in a Class C of 0 to 4000 ft at 2000 ft (#571)', async () => {
         expect(await classCInside(2000, 0, 4000)).toContain('INSIDE SPC USE AIRSPACE');
+    });
+});
+
+// #570: the sim fills a capped search in no order of distance (observed 2026-12-06), so the alert searches only the circle
+// of its next 10 minutes (3-40), with a cap far above what it holds
+describe("the alert's search (#570)", () => {
+    it('searches the circle ahead with a cap of 5000 (#570)', async () => {
+        const unit = await bootUnit({position: {lat: 47.0, lon: 8.0}, altitudeFt: 0, airspaces: []});
+        await settle(unit);
+        await moveAircraft(unit, {lat: 47.0, lon: 8.0}, {groundspeedKt: 150, trackTrue: 90});
+        await vi.advanceTimersByTimeAsync(ALERT_PERIOD_MS);
+
+        const searches = unit.navdata.boundarySearches.filter(s => s.mask === SPECIAL_USE_AIRSPACE_FILTER);
+        const last = searches[searches.length - 1];
+        expect(last.maxItems).toBe(ALERT_SEARCH_CAP);
+        expect(ALERT_SEARCH_CAP).toBe(5000);
+        //150 kt east: 25 NM in 10 minutes, so the center lies 12.5 NM east (8.3055 E at 47 N) and the radius is
+        //12.5 NM + 2 NM + 150 kt * 10 s = 14.917 NM
+        expect(last.radiusNm).toBeCloseTo(14.917, 2);
+        expect(last.lat).toBeCloseTo(47.0, 2);
+        expect(last.lon).toBeCloseTo(8.3055, 2);
+    });
+
+    it('alerts inside an area that a cut of 100 would have dropped (#570)', async () => {
+        const small: ReturnType<typeof circularAirspace>[] = [];
+        for (let i = 0; i < 150; i++) {
+            const lon = 8.0 + (20 + i * 70 / 150) / 41; //between 20 and 90 NM east
+            small.push(circularAirspace(`R-FAR${i}`, BoundaryType.Restricted, [47.0, lon], 1, {minFt: 0, maxFt: 5000}));
+        }
+        const unit = await bootUnit({
+            position: {lat: 47.0, lon: 8.0}, altitudeFt: 0,
+            airspaces: [circularAirspace('R-HERE', BoundaryType.Restricted, [47.0, 8.0], 5, {minFt: 0, maxFt: 5000}), ...small],
+        });
+        unit.navdata.boundaryCut = 'farthest';
+        await settle(unit);
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+
+        expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE R-HERE            REST 0ft to 5000ft']);
     });
 });

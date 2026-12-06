@@ -1291,7 +1291,10 @@ active waypoint while `navmode` is an OBS mode).
 
 **Alerts:**
 
-- `AirspaceAlert` (3-39) uses `NearestLodBoundarySearchSession` every 10 s with `SPECIAL_USE_AIRSPACE_FILTER`. A Class B
+- `AirspaceAlert` (3-39) uses `NearestLodBoundarySearchSession` every 10 s with `SPECIAL_USE_AIRSPACE_FILTER`. It searches only
+  the circle of the next 10 minutes (`alertSearchCircle`: centered halfway along the 10-minute track, radius half of it
+  plus the 2 NM plus 10 s of flight, never below 5 NM) with the cap `ALERT_SEARCH_CAP` of 5000, because the sim fills a
+  capped search in no order of distance (#570). A Class B
   or C with an unlimited ceiling or one stored MSL above FL195 (Europe's en-route blocks, `isEnRouteBlock`, #571) is
   skipped, here and in `AirspacesAlongRoute`; a ceiling stored above ground or of an unknown type stays. It is
   inhibited in ARM/APR modes and posts `AirspaceAlertMessage` / `InsideAirspaceMessage`. It warns when the 10-minute
