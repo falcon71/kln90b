@@ -130,11 +130,6 @@ export class NavPageState extends NavState {
      */
     public isSelfTestApproved: boolean = false;
     /**
-     * 3-8: the waypoint whose page is shown first after the power-on, the one active at the power-off. Copied at the
-     * power-on, because a leg activated before the first page is chosen overwrites the last active waypoint (#422)
-     */
-    public startPageWaypoint: Facility | null = null;
-    /**
      * The turn direction roll steering keeps while the course to steer is far behind the track, with a copy of the path
      * it was chosen on: it applies only while the steering path still has that geometry (RollSteeringLaw.ts, #100). The
      * latch is keyed by a copy of the geometry, not by the object, because ActiveWaypoint reuses one GeoCircle for every
@@ -167,7 +162,6 @@ export class NavPageState extends NavState {
 
     constructor(bus: EventBus, userSettings: KLN90BUserSettings, sensors: NavSensors, fpl0: Flightplan, lastactiveWaypoint: Facility | null) {
         super(bus, coreSettingsOf(userSettings), sensors, fpl0, lastactiveWaypoint);
-        this.startPageWaypoint = lastactiveWaypoint;
     }
 
 }

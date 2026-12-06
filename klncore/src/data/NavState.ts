@@ -107,8 +107,16 @@ export class NavState {
      */
     public turnPlanCheckPhase: Seconds = 0;
 
+    /**
+     * The waypoint whose page is shown first after the power-on, the one active at the power-off (KLN 90B 3-8, KLN 89
+     * 3-7). Starts as the constructor's last active waypoint; each unit sets it again at a power-on, because a leg
+     * activated before the first page is chosen overwrites the last active waypoint (#422)
+     */
+    public startPageWaypoint: Facility | null = null;
+
     constructor(bus: EventBus, userSettings: UserSettingManager<CoreUserSettingsTypes>, sensors: NavSensors, fpl0: Flightplan, lastActiveWaypoint: Facility | null) {
         this.activeWaypoint = new ActiveWaypoint(bus, userSettings, sensors, fpl0, lastActiveWaypoint);
+        this.startPageWaypoint = lastActiveWaypoint;
     }
 
     /**
