@@ -3,7 +3,7 @@ import {EventBus, FacilityType, ICAO, IcaoValue, UserFacility} from "@microsoft/
 import {PowerEvent} from "@klncore/PowerEvent";
 import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {TEMPORARY_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
-import {ActiveWaypoint} from "../data/flightplan/ActiveWaypoint";
+import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
 
 export class TemporaryWaypointDeleter {
 

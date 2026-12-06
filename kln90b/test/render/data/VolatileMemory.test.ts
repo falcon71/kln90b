@@ -19,7 +19,7 @@ import {PowerEvent} from '@klncore/PowerEvent';
 import {TimeStamp} from '@klncore/data/Time';
 import {CenterWaypoint} from '../../../src/pages/right/Ctr1Page';
 import {FplPage} from '../../../src/pages/left/FplPage';
-import {TurnPlan} from '../../../src/data/flightplan/ActiveWaypoint';
+import {TurnPlan} from '@klncore/data/flightplan/ActiveWaypoint';
 import {SavedWaypoint} from '@klncore/data/SavedWaypoint';
 import type {AirspaceAlertMessage, InsideAirspaceMessage} from '../../../src/data/MessageHandler';
 

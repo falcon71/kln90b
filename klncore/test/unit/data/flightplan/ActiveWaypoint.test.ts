@@ -1,14 +1,17 @@
 import {describe, expect, it} from 'vitest';
-import {EventBus, Facility, GeoCircle, GeoPoint, UnitType} from '@microsoft/msfs-sdk';
+import {DefaultUserSettingManager, EventBus, Facility, GeoCircle, GeoPoint, UnitType} from '@microsoft/msfs-sdk';
 import {ActiveWaypoint, ActiveWaypointChangedEvents, TurnPlan, TurnStackEntry} from '../../../../src/data/flightplan/ActiveWaypoint';
-import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
-import {KLN90B_FLIGHTPLAN_SIZES} from '../../../../src/data/flightplan/KLN90BFlightplanSizes';
-import {ArcData} from '@klncore/data/flightplan/ArcData';
-import {coreSettingsOf, KLN90BUserSettings} from '../../../../src/settings/KLN90BUserSettings';
-import {Sensors} from '../../../../src/Sensors';
-import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
-import {courseDeg, pointFrom} from '../../../harness/flight/geo';
-import {identsOf} from '../../../harness/readers';
+import {Flightplan, FlightplanSizes, KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {ArcData} from '../../../../src/data/flightplan/ArcData';
+import {CoreUserSettingsTypes} from '../../../../src/settings/CoreUserSettings';
+import {NavSensors} from '../../../../src/data/navdata/NavSensors';
+import {airport, intersection, vor} from '../../../../testing/navdata/builders';
+import {courseDeg, pointFrom} from '../../../../testing/navdata/geometry';
+
+// The sizes of the KLN 90B: 30 en-route legs (KLN 90B 4-1, 4-4); 45 for FPL 0 is the maintainer's ruling (see
+// kln90b/src/data/flightplan/KLN90BFlightplanSizes.ts), not a page of the guide. The unit passes its own sizes.
+const KLN90B_FLIGHTPLAN_SIZES: FlightplanSizes = {enRouteLegs: 30, fpl0Legs: 45};
+const identsOf = (legs: readonly KLNFlightplanLeg[]): string[] => legs.map(l => l.wpt.icaoStruct.ident);
 
 const NM = (nm: number) => UnitType.NMILE.convertTo(nm, UnitType.GA_RADIAN);
 
@@ -28,11 +31,11 @@ function activeWaypointOver(legs: KLNFlightplanLeg[], position: { lat: number; l
  */
 function activeWaypointWith(legs: KLNFlightplanLeg[], position: { lat: number; lon: number }) {
     const bus = new EventBus();
-    const settings = new KLN90BUserSettings(bus);
+    const settings = new DefaultUserSettingManager<CoreUserSettingsTypes>(bus, [{name: 'activeWaypoint', defaultValue: ''}]);
     const coords = new GeoPoint(position.lat, position.lon);
-    const sensors = {in: {gps: {coords}}} as unknown as Sensors;
+    const sensors = {in: {gps: {coords}}} as unknown as NavSensors;
     const fpl = new Flightplan(0, legs, bus, KLN90B_FLIGHTPLAN_SIZES);
-    return {aw: new ActiveWaypoint(bus, coreSettingsOf(settings), sensors, fpl, null), settings, fpl, bus, coords};
+    return {aw: new ActiveWaypoint(bus, settings, sensors, fpl, null), settings, fpl, bus, coords};
 }
 
 // An open box of invented waypoints: B is 40 NM east of A, C 40 NM north of B, D 40 NM west of C
@@ -86,7 +89,7 @@ describe('ActiveWaypoint.activateFpl0 activates the leg the aircraft is on (#41,
 });
 
 describe('ActiveWaypoint.activateFpl0 with two waypoints always activates (#34)', () => {
-    // 4-1: FPL 0 needs at least two waypoints, so two are enough to navigate. That it holds wherever the aircraft is
+    // KLN 90B 4-1: FPL 0 needs at least two waypoints, so two are enough to navigate. That it holds wherever the aircraft is
     // was checked in the KLN 89 trainer (the comment on findClosestLegIdx, fix commit 2b06e54).
     // "Far to the side" does not flag the old code: the foot of the perpendicular is still inside a long leg. A point
     // beyond the end or before the start of the only leg does.
@@ -211,7 +214,7 @@ function arcRoute(before: Facility[] = []) {
 
 /**
  * The arc data of `arc` with its entry moved to `radial` at 10 NM, keeping the same circle object, as
- * SidStar.recalculateArcEntryData does for MOVE ? (6-17)
+ * SidStar.recalculateArcEntryData does for MOVE ? (KLN 90B 6-17)
  */
 function movedArcData(arc: ArcData, radial: number): ArcData {
     const point = pointFrom(ARC_STATION, radial, 10);
@@ -292,8 +295,8 @@ describe('ActiveWaypoint direct-to flows', () => {
         expect(aw.getFromWpt()!.icaoStruct.ident).toBe('DEF');
     });
 
-    // 4-10: a direct-to to a waypoint of FPL 0 flies to it and then resumes the plan after it
-    it('a direct-to to a waypoint of FPL 0 skips the earlier waypoints and resumes the plan after it (4-10)', () => {
+    // KLN 90B 4-10: a direct-to to a waypoint of FPL 0 flies to it and then resumes the plan after it
+    it('a direct-to to a waypoint of FPL 0 skips the earlier waypoints and resumes the plan after it (KLN 90B 4-10)', () => {
         const position = pointFrom(A, 90, 10); // on the first leg
         const aw = activeWaypointOver([A, B, C, D].map(user), position);
         aw.directTo(fromHere(position), C);
@@ -311,8 +314,8 @@ describe('ActiveWaypoint direct-to flows', () => {
         expect(aw.getFromLeg()!.path.distance(pointFrom(C, 270, 20))).toBeLessThan(NM(0.01));
     });
 
-    // 4-10: the plan is only resumed when the direct-to target is a waypoint of FPL 0
-    it('a direct-to to a waypoint outside FPL 0 never resumes the plan (4-10)', () => {
+    // KLN 90B 4-10: the plan is only resumed when the direct-to target is a waypoint of FPL 0
+    it('a direct-to to a waypoint outside FPL 0 never resumes the plan (KLN 90B 4-10)', () => {
         const position = pointFrom(A, 90, 10);
         const off = vor('OFF', 46.5, 8.5);
         const aw = activeWaypointOver([A, B, C, D].map(user), position);
@@ -342,8 +345,8 @@ describe('ActiveWaypoint direct-to flows', () => {
         expect(aw.getFollowingLeg()).toBeNull();
     });
 
-    // 6-20: the destination defaults to the MAP of a loaded approach, else the last waypoint
-    it('the destination is the MAP of an approach, not the last waypoint (6-20)', () => {
+    // KLN 90B 6-20: the destination defaults to the MAP of a loaded approach, else the last waypoint
+    it('the destination is the MAP of an approach, not the last waypoint (KLN 90B 6-20)', () => {
         const legs: KLNFlightplanLeg[] = [
             user(A), user(B),
             {wpt: C, type: KLNLegType.APP, fixType: KLNFixType.FAF},
@@ -386,7 +389,7 @@ describe('ActiveWaypoint direct-to flows', () => {
     });
 });
 
-// 6-3: the FAF is the active waypoint of the switch. That the IAF copy of a fix that is IAF and FAF counts as the FAF
+// KLN 90B 6-3: the FAF is the active waypoint of the switch. That the IAF copy of a fix that is IAF and FAF counts as the FAF
 // follows the maintainer's ruling of #153 (an IAF copy directly followed by the FAF copy of the same fix), so those
 // cases are characterizations (#129)
 describe('ActiveWaypoint.getActiveFafLeg', () => {
@@ -399,7 +402,7 @@ describe('ActiveWaypoint.getActiveFafLeg', () => {
         return aw;
     };
 
-    it('returns the FAF leg itself while it is active (6-3)', () => {
+    it('returns the FAF leg itself while it is active (KLN 90B 6-3)', () => {
         const faf = app(B, KLNFixType.FAF);
         const aw = activeAtB([user(A), faf, app(C, KLNFixType.MAP)]);
 
@@ -444,9 +447,9 @@ describe('ActiveWaypoint.getActiveFafLeg', () => {
     });
 });
 
-// 6-17: MOVE ? moves a DME arc entry in place (Flightplan.setArcEntry), so FlightplanUtils.moveArcEntry tells the active
+// KLN 90B 6-17: MOVE ? moves a DME arc entry in place (Flightplan.setArcEntry), so FlightplanUtils.moveArcEntry tells the active
 // waypoint which leg moved (the design, docs/superpowers/specs/2026-10-28-arc-entry-move-design.md)
-describe('ActiveWaypoint.onArcEntryMoved (6-17)', () => {
+describe('ActiveWaypoint.onArcEntryMoved (KLN 90B 6-17)', () => {
     /** A turn entry of no particular geometry: the tests only follow the objects */
     const anyTurn = () => {
         const circle = GeoCircle.createGreatCircle(A, B);
@@ -538,7 +541,7 @@ describe('ActiveWaypoint.onArcEntryMoved (6-17)', () => {
 });
 
 // #442: a move of the entry that is the active waypoint calculates the path again, and the turn by the rule of #441
-describe('ActiveWaypoint.onArcEntryMoved on the active entry (6-17, #442)', () => {
+describe('ActiveWaypoint.onArcEntryMoved on the active entry (KLN 90B 6-17, #442)', () => {
     const anyTurn = () => {
         const circle = GeoCircle.createGreatCircle(A, B);
         return new TurnStackEntry(circle, new GeoPoint(B.lat, B.lon), circle);
@@ -623,7 +626,7 @@ describe('ActiveWaypoint.onArcEntryMoved on the active entry (6-17, #442)', () =
 });
 
 // #420: the from waypoint is a copy made at the activation, so a move of the entry of the active arc renews it
-describe('ActiveWaypoint.onArcEntryMoved on the entry of the active arc (6-17, #420)', () => {
+describe('ActiveWaypoint.onArcEntryMoved on the entry of the active arc (KLN 90B 6-17, #420)', () => {
     const anyTurn = () => {
         const circle = GeoCircle.createGreatCircle(A, B);
         return new TurnStackEntry(circle, new GeoPoint(B.lat, B.lon), circle);
@@ -677,7 +680,7 @@ describe('ActiveWaypoint.onArcEntryMoved on the entry of the active arc (6-17, #
         expect(aw.turnPlan).toBeNull();
     });
 
-    // After the arc and its end QQQ are flown, MOVE ? is still offered on its entry (6-17); the entry is two legs before the
+    // After the arc and its end QQQ are flown, MOVE ? is still offered on its entry (KLN 90B 6-17); the entry is two legs before the
     // active waypoint RRR, whose from waypoint is QQQ
     it('changes nothing when an entry two legs before the active waypoint moves (#420)', () => {
         const kaaa = onRadial(270, 40);

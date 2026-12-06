@@ -2,7 +2,7 @@ import {EventBus, Facility, ICAO} from "@microsoft/msfs-sdk";
 import {NavPageState} from "../data/VolatileMemory";
 import {Flightplan, KLNFlightplanLeg, KLNLegType, legsFit} from "@klncore/data/flightplan/Flightplan";
 import {KLN90B_FLIGHTPLAN_SIZES} from "../data/flightplan/KLN90BFlightplanSizes";
-import {ActiveWaypoint} from "../data/flightplan/ActiveWaypoint";
+import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
 import {SidStar} from "../data/navdata/SidStar";
 import {Sensors} from "../Sensors";
 import {StatusLineMessageEvents} from "../controls/StatusLine";

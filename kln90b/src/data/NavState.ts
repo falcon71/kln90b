@@ -2,7 +2,7 @@ import {EventBus, Facility, GeoCircle, UserSettingManager} from "@microsoft/msfs
 import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
 import {Degrees, NauticalMiles, Seconds} from "@klncore/data/Units";
 import {Flightplan, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
-import {ActiveWaypoint} from "./flightplan/ActiveWaypoint";
+import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
 import {SustainedCondition} from "@klncore/data/SustainedCondition";
 

@@ -10,11 +10,11 @@ import {
     UserSetting,
     UserSettingManager,
 } from "@microsoft/msfs-sdk";
-import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
-import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
-import {NavSensors} from "@klncore/data/navdata/NavSensors";
-import {segmentDistanceToNearerEnd} from "@klncore/data/navdata/SequencingGeometry";
-import {Degrees} from "@klncore/data/Units";
+import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "./Flightplan";
+import {CoreUserSettingsTypes} from "../../settings/CoreUserSettings";
+import {NavSensors} from "../navdata/NavSensors";
+import {segmentDistanceToNearerEnd} from "../navdata/SequencingGeometry";
+import {Degrees} from "../Units";
 
 
 export interface FromLeg {
@@ -206,7 +206,7 @@ export class ActiveWaypoint {
     }
 
     /**
-     * #422: a power-on after more than 5 minutes off (6-5) drops a Direct To and leaves no active leg; the first calculation
+     * #422: a power-on after more than 5 minutes off (KLN 90B 6-5) drops a Direct To and leaves no active leg; the first calculation
      * tick then activates the closest FPL 0 leg, as after a sim restart. The last active waypoint is not touched
      */
     public dropDirectTo() {
@@ -216,7 +216,7 @@ export class ActiveWaypoint {
     }
 
     /**
-     * #423: a power-on after more than 5 minutes off removes the procedures of FPL 0 (6-5). An active plan leg of a
+     * #423: a power-on after more than 5 minutes off removes the procedures of FPL 0 (KLN 90B 6-5). An active plan leg of a
      * procedure goes with them, and the unit would at once activate the leg closest to the position stored at the
      * power-off, before the GPS has a fix. Called before the removal, this leaves no active leg instead, and the first
      * calculation tick with a valid GPS activates the closest FPL 0 leg, as for a dropped Direct To (#422). A Direct To is
@@ -288,7 +288,7 @@ export class ActiveWaypoint {
     }
 
     /**
-     * 6-20, returns all future legs including the current active waypoint up to the MAP or the destination
+     * KLN 90B 6-20, returns all future legs including the current active waypoint up to the MAP or the destination
      */
     public getFutureLegs(): KLNFlightplanLeg[] {
         if (this.fplIdx === -1) {
@@ -308,7 +308,7 @@ export class ActiveWaypoint {
     }
 
     /**
-     * 6-20, either MAP or the last waypoint
+     * KLN 90B 6-20, either MAP or the last waypoint
      */
     public getDestination(): Facility | null {
         const futureWpts = this.getFutureLegs();
@@ -364,7 +364,7 @@ export class ActiveWaypoint {
     }
 
     /**
-     * 6-3, 6-10: the FAF leg while the FAF is the active waypoint, also when the active leg is the IAF copy of a fix that
+     * KLN 90B 6-3, 6-10: the FAF leg while the FAF is the active waypoint, also when the active leg is the IAF copy of a fix that
      * is IAF and FAF at once (the next leg is the same fix typed FAF, #129). Null otherwise
      */
     public getActiveFafLeg(): KLNFlightplanLeg | null {
@@ -404,7 +404,7 @@ export class ActiveWaypoint {
     }
 
     /**
-     * 6-17: MOVE ? has moved the entry of the DME arc at `idx` in FPL 0 (FlightplanUtils.moveArcEntry). The leg changed
+     * KLN 90B 6-17: MOVE ? has moved the entry of the DME arc at `idx` in FPL 0 (FlightplanUtils.moveArcEntry). The leg changed
      * in place (Flightplan.setArcEntry), so neither instance check of assertToMatchesFplIdx sees it, and what depends on
      * the entry is updated here (the design, docs/superpowers/specs/2026-10-28-arc-entry-move-design.md):
      * - the active waypoint (#442): its path is calculated again, and its turn by the same rule as below. That rule was
@@ -628,7 +628,7 @@ export class ActiveWaypoint {
 
     /**
      * #555: FPL 0 was edited during a Direct To outside the plan. Where the plan now holds the target, the Direct To goes
-     * on to that copy, which takes the arrow and the number, and the plan resumes after it (4-10, 4-11). Checked in the
+     * on to that copy, which takes the arrow and the number, and the plan resumes after it (KLN 90B 4-10, 4-11). Checked in the
      * KLN 89 trainer, 2026-11-30 (docs/kln89-trainer-record.md): a STAR load that added the airport, and hand inserts and
      * appends of the target anywhere in the plan, in Leg and in OBS mode, the OBS course kept; an insert of another
      * waypoint linked nothing. The 89 showed the link 3 to 9 s after the edit, which is not modeled. The design's calls,

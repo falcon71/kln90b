@@ -12,7 +12,7 @@ import {Screen} from '../../../harness/render/screen';
 import {blinkCycle} from '../../../harness/render/blink';
 import {approachWorld, arcWorld, standardRoute} from '../../../harness/fixtures';
 import {KLNFixType} from '@klncore/data/flightplan/Flightplan';
-import {TurnPlan} from '../../../../src/data/flightplan/ActiveWaypoint';
+import {TurnPlan} from '@klncore/data/flightplan/ActiveWaypoint';
 
 const fpl0 = (unit: HeadlessUnit) => unit.props.memory.fplPage.flightplans[0].getLegs();
 const activeWaypoint = (unit: HeadlessUnit) => unit.props.memory.navPage.activeWaypoint;

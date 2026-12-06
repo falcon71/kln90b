@@ -7,7 +7,7 @@ import {Button} from "./Button";
 import {CursorController, EnterResult} from "../pages/CursorController";
 import {ListItem} from "./ListItem";
 import {SixLineHalfPage} from "../pages/FiveSegmentPage";
-import {ActiveWaypoint} from "../data/flightplan/ActiveWaypoint";
+import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
 import {StatusLineMessageEvents} from "./StatusLine";
 import {reportErrors} from "@klncore/ErrorEvent";
 import {TextDisplay} from "./displays/TextDisplay";
