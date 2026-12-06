@@ -1,14 +1,17 @@
 import {describe, expect, it} from 'vitest';
-import {EventBus, Facility, GeoPoint} from '@microsoft/msfs-sdk';
-import {ActiveWaypoint} from '@klncore/data/flightplan/ActiveWaypoint';
-import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
-import {KLN90B_FLIGHTPLAN_SIZES} from '../../../../src/data/flightplan/KLN90BFlightplanSizes';
+import {DefaultUserSettingManager, EventBus, Facility, GeoPoint} from '@microsoft/msfs-sdk';
+import {ActiveWaypoint} from '../../../../src/data/flightplan/ActiveWaypoint';
+import {Flightplan, FlightplanSizes, KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
 import {calcDistToDestination} from '../../../../src/data/flightplan/DestinationDistance';
-import {NavState} from '@klncore/data/NavState';
-import {coreSettingsOf, KLN90BUserSettings} from '../../../../src/settings/KLN90BUserSettings';
-import {Sensors} from '../../../../src/Sensors';
-import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
-import {pointFrom} from '../../../harness/flight/geo';
+import {NavState} from '../../../../src/data/NavState';
+import {CoreUserSettingsTypes} from '../../../../src/settings/CoreUserSettings';
+import {NavSensors} from '../../../../src/data/navdata/NavSensors';
+import {airport, intersection, vor} from '../../../../testing/navdata/builders';
+import {pointFrom} from '../../../../testing/navdata/geometry';
+
+// The sizes of the KLN 90B: 30 en-route legs (KLN 90B 4-1, 4-4); 45 for FPL 0 is the maintainer's ruling (see
+// kln90b/src/data/flightplan/KLN90BFlightplanSizes.ts), not a page of the guide. The unit passes its own sizes.
+const KLN90B_FLIGHTPLAN_SIZES: FlightplanSizes = {enRouteLegs: 30, fpl0Legs: 45};
 
 const user = (wpt: Facility): KLNFlightplanLeg => ({wpt, type: KLNLegType.USER});
 
@@ -18,9 +21,9 @@ const user = (wpt: Facility): KLNFlightplanLeg => ({wpt, type: KLNLegType.USER})
  */
 function build(legs: KLNFlightplanLeg[], position: { lat: number; lon: number }) {
     const bus = new EventBus();
-    const sensors = {in: {gps: {coords: new GeoPoint(position.lat, position.lon)}}} as unknown as Sensors;
+    const sensors = {in: {gps: {coords: new GeoPoint(position.lat, position.lon)}}} as unknown as NavSensors;
     const fpl0 = new Flightplan(0, legs, bus, KLN90B_FLIGHTPLAN_SIZES);
-    const aw = new ActiveWaypoint(bus, coreSettingsOf(new KLN90BUserSettings(bus)), sensors, fpl0, null);
+    const aw = new ActiveWaypoint(bus, new DefaultUserSettingManager<CoreUserSettingsTypes>(bus, [{name: 'activeWaypoint', defaultValue: ''}]), sensors, fpl0, null);
     return {aw};
 }
 
@@ -39,7 +42,7 @@ const ePos = pointFrom(D, 0, 10);
 const E = intersection('EEEEE', ePos.lat, ePos.lon);
 
 describe('calcDistToDestination', () => {
-    // 4-11 (D/T 1 shows the cumulative distance from the present position along the route) and 6-20 (the destination
+    // KLN 90B 4-11 (D/T 1 shows the cumulative distance from the present position along the route) and KLN 90B 6-20 (the destination
     // is the last waypoint, or the MAP of a loaded approach)
     it('adds the legs from the active waypoint to the last waypoint to the distance to the active waypoint', () => {
         const {aw} = build([A, B, C, D].map(user), pointFrom(B, 270, 7));
@@ -58,7 +61,7 @@ describe('calcDistToDestination', () => {
         expect(calcDistToDestination(navState(aw, 12), aw.getFutureLegs())).toBeCloseTo(12, 6);
     });
 
-    // 4-11: a Direct To to a waypoint of the plan resumes the plan after it, so the distance runs on to the last waypoint
+    // KLN 90B 4-11: a Direct To to a waypoint of the plan resumes the plan after it, so the distance runs on to the last waypoint
     it('counts the legs behind a direct-to waypoint of the plan', () => {
         const {aw} = build([A, B, C, D].map(user), pointFrom(A, 0, 3));
         aw.directToFlightplanIndex(A, 2); // Direct to C
@@ -67,7 +70,7 @@ describe('calcDistToDestination', () => {
         expect(calcDistToDestination(navState(aw, 30), aw.getFutureLegs())).toBeCloseTo(45, 2); // 30 + 15 (C to D)
     });
 
-    // 4-11: for a Direct To to a waypoint that is not in the plan the distance to the destination is the distance to it
+    // KLN 90B 4-11: for a Direct To to a waypoint that is not in the plan the distance to the destination is the distance to it
     it('is the distance to the active waypoint for a direct-to outside the plan', () => {
         const {aw} = build([A, B, C].map(user), pointFrom(A, 0, 3));
         aw.directTo(A, E); // E is not in the plan
@@ -76,7 +79,7 @@ describe('calcDistToDestination', () => {
         expect(calcDistToDestination(navState(aw, 55), aw.getFutureLegs())).toBe(55);
     });
 
-    // 6-20: with an approach loaded the destination is the MAP, so the missed approach legs behind it do not count
+    // KLN 90B 6-20: with an approach loaded the destination is the MAP, so the missed approach legs behind it do not count
     it('stops at the MAP and does not count the missed approach behind it', () => {
         const map: KLNFlightplanLeg = {wpt: C, type: KLNLegType.APP, fixType: KLNFixType.MAP};
         const missed: KLNFlightplanLeg = {wpt: D, type: KLNLegType.APP, fixType: KLNFixType.MAHP};

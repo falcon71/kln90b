@@ -7,7 +7,7 @@ import {SidStar} from "../data/navdata/SidStar";
 import {Sensors} from "../Sensors";
 import {StatusLineMessageEvents} from "../controls/StatusLine";
 
-export {calcDistToDestination} from "../data/flightplan/DestinationDistance";
+export {calcDistToDestination} from "@klncore/data/flightplan/DestinationDistance";
 
 /**
  * #148: the index of the first leg of `legs` that must stay: legs before it may be deleted to make room. During a

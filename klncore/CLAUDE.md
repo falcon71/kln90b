@@ -54,7 +54,8 @@ What is in `src/` now:
   approach and integrity state, the waypoint alert), with its rule for a power-on (`resetForPowerOn`); it holds the
   `ActiveWaypoint`. The KLN 90B's `NavPageState` extends it with the state only its pages read.
 - `data/flightplan/`: `ArcData.ts`, the type of a procedure's DME arc that the leg of its entry holds (the KLN 90B
-  builds it in its `SidStar.ts`). `Flightplan.ts` is the flight plan: its legs and their types, the sizes the unit passes (`FlightplanSizes`, `legsFit`) and the events it publishes. `ActiveWaypoint.ts` holds the active leg of FPL 0 or a Direct To, the turn plan with its stack, and the sequencing of the plan; it keeps the active waypoint in the setting `activeWaypoint`.
+  builds it in its `SidStar.ts`). `Flightplan.ts` is the flight plan: its legs and their types, the sizes the unit passes (`FlightplanSizes`, `legsFit`) and the events it publishes. `ActiveWaypoint.ts` holds the active leg of FPL 0 or a Direct To, the turn plan with its stack, and the sequencing of the plan; it keeps the active waypoint in the setting `activeWaypoint`. `DestinationDistance.ts` has the distance to the
+  destination along the future legs (`calcDistToDestination`).
 - `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with
   `KLNFacilityRepository`, the user waypoints of the unit, and `IcaoBuilder` has the ICAO conventions of the user and
   temporary waypoints. `Database` gives the cycle of the navdata: whether it is current, its expiration as a
