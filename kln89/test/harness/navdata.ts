@@ -51,6 +51,11 @@ const RIGHT = RunwayDesignator.RUNWAY_DESIGNATOR_RIGHT;
  *   an FSS) with an ILS frequency (type 0) among them; ZSSS one runway 14-32 of 3300 ft at a heading of 144 true, and
  *   three frequencies; ZYTL two runways and only an ILS frequency. KLIT and the other airports have one runway of
  *   5000 ft and no frequency.
+ * - Near HOME, for the nearest lists: the airports ZZHP (heliport, 0.6 NM), ZZAA (hard 5000 ft, 6 NM), ZZTF (turf, 12 NM)
+ *   and ZZSH (hard 800 ft, 18 NM), and the intersections ZCD12 (a coded terminal point, 0.6 NM), ZNAMD (a named
+ *   terminal fix, 2.4 NM) and ZNEAR (4.8 NM). The airports sort after ZYTL and the intersections after CANNE, so no scan
+ *   or fill-in above changes. No VOR lies near HOME: ten VORs within 200 NM would change the VOR scans, so the tests of
+ *   the lists build their own VORs.
  * - duplicateWaypoints() adds the five DUP of the Duplicate Waypoint page's scrolling; they are kept apart, because a
  *   VOR and an intersection more would change the scans and the matches the tests of the waypoint pages rely on.
  */
@@ -77,6 +82,9 @@ export function testDatabase(): Facility[] {
         intersection('BURNT', 43.5, -88.0),
         intersection('BV1', 44.0, -88.5),
         intersection('CANNE', 43.55, 7.0, {region: 'LF'}),
+        intersection('ZCD12', 47.01, 8.0, {region: 'LS', airport: 'LSZH'}),
+        intersection('ZNAMD', 47.04, 8.0, {region: 'LS', airport: 'LSZH'}),
+        intersection('ZNEAR', 47.08, 8.0, {region: 'LS'}),
 
         airport('KAIG', 45.15, -89.11, {name: 'LANGLADE CO', city: 'ANTIGO'}),
         airport('KFWA', 40.98, -85.19, {name: 'FORT WAYNE INTERNATIONAL', city: 'FORT WAYNE, Indiana', region: 'K5', elevationFt: 815}),
@@ -131,6 +139,10 @@ export function testDatabase(): Facility[] {
             runways: [{heading: 100, lengthFt: 3000}, {heading: 280, lengthFt: 10827}],
             frequencies: [frequency(FacilityFrequencyType.None, 109.5, 'ILS 10')],
         }),
+        airport('ZZHP', 47.01, 8.0, {name: 'NEAR HELIPORT', region: 'LS', runways: []}),
+        airport('ZZAA', 47.10, 8.0, {name: 'NEAR FIELD', region: 'LS'}),
+        airport('ZZTF', 47.20, 8.0, {name: 'NEAR TURF', region: 'LS', runways: [{surface: RunwaySurfaceType.Grass}]}),
+        airport('ZZSH', 47.30, 8.0, {name: 'NEAR SHORT', region: 'LS', runways: [{lengthFt: 800}]}),
     ];
 }
 

@@ -264,7 +264,8 @@ design says that it is one.
 | 4 | Data entry, the VOR, NDB and INT pages, keyboard input | done, 2026-12-05 |
 | 5 | Airport pages | done, 2026-12-05 |
 | 6 | User waypoints | done, 2026-12-06 |
-| 7 | Nearest | open |
+| 7a | Nearest: the NRST menu, the nearest waypoint lists and SET 6 | done, 2026-12-06 |
+| 7b | Nearest: SUA 1 and 2, FSS, CTR | open |
 | 8 | Direct To, NAV 1 to 3 and the message page | open |
 | 9 | Outputs to the aircraft | open |
 | 10 | Flight plan pages | open |
@@ -680,24 +681,104 @@ and [docs/architecture.md](architecture.md) describes what was built. Nothing mo
 - **Done when:** a user waypoint made in each of the three ways survives a power cycle and a sim restart, and no
   KLN 90B key is touched.
 
-### 7. Nearest
+### 7a. Nearest: the NRST menu, the nearest waypoint lists and SET 6
 
-**Goal:** the NRST button and everything behind it.
+**Done 2026-12-06** on the branch `kln89-session7a-nearest`. The design is
+[docs/superpowers/specs/2026-12-06-session-7a-nearest-design.md](superpowers/specs/2026-12-06-session-7a-nearest-design.md),
+the plan [docs/superpowers/plans/2026-12-06-session-7a-nearest.md](superpowers/plans/2026-12-06-session-7a-nearest.md),
+and [docs/architecture.md](architecture.md) describes what was built. `NearestList.ts` moved to the core after a cut
+in `kln90b` (a position function in place of `Sensors`, the core's settings type in place of `KLN90BUserSettings`),
+with `Bearing.ts`, which it imports; the cut put `SURFACE_HRD` and `SURFACE_HRD_SFT` into the new
+`klncore/src/data/navdata/NearestSurfaces.ts` and the settings `nearestAptSurface` and `nearestAptMinRunwayLength`
+into the core's type, and the KLN 90B's assembly of its three lists stayed in `kln90b` as `Nearestlists.ts`. The
+core's list then gained, without a KLN 90B behavior change, its period, `requestSearch()`, the search size, the filter
+of the results, the length the airport filter uses and `resortEachTick`; the facility loader its intersection and user
+nearest sessions; `NearestUtils` the option `{vorSearches: false}`. Against the plan:
 
-- **Guide:** 3-26 to 3-32, 3-28 (SET 6), appendix D (the Center codes).
+- **Session 7 was split** into 7a and 7b by the maintainer (2026-12-06), as an exception for this session only, not a
+  rule for later sessions: 7a holds everything the block's "Done when" needs but the last three choices of the menu
+  leading to their pages.
+- **The core's option of an immediate first search was dropped** in a fix round: the KLN 89's first search is
+  `requestSearch()` at every power-on (`KLN89BCore`), one mechanism for the first search and for a power-on, so the
+  option had no user left. The design's section 6 says so where it was corrected.
+- **The KLN 89's ranking changes only with a search** (the KLN 89 trainer, 2026-12-06: in flight the rank of the page
+  shown jumped 1, 3, 5, 7, and the page with the cursor parked on the rank switched about 16 s apart). The core's list
+  gained `resortEachTick`, true by default and for the KLN 90B, which re-sorts at every calculation tick as before;
+  the KLN 89 passes false, so bearing and distance refresh every tick and the order only after a search.
+  The design's section 7 says so where it was corrected.
+- **Heliports** are kept out of the nearest airports by the class mask the airport filter keeps (the design was
+  corrected while the plan was written: it first had the criteria drop them; the sim's extended filter passes an
+  airport without runways), and they stay in the APT scan list (the maintainer, 2026-12-06). CLAUDE.md says so.
+- **Additions beyond the plan:**
+    - `NearestStateTick` (`data/navdata/NearestStates.ts`), a calculation tickable after the lists: it clears the
+      nearest state of a type whose waypoint left its list, whatever page shows, so that a waypoint that leaves and
+      comes back while another page shows comes back plain.
+    - `CursorController.setVanishedFieldTarget`: when its field vanishes, the cursor goes to the field the page names
+      (the first ident cell of a waypoint page), and the provider is told which field went, from which the continuous
+      nearest tells that the rank stop went.
+    - `MainPage.popPage(page?)` removes a pushed page by identity, so that a page that pops itself late (the creation
+      of a user waypoint, after its answer) leaves the NRST menu pushed above it in place; it fixed a race the review
+      found.
+    - `PageTreeController.showFirstPage(type, prepare?)`, page 1 of a type as the base page with the waypoint set
+      before the stand-in is chosen, for the menu's ENT.
+    - While the step out of the nearest list still loads, a clockwise click chains from the scan list's first entry
+      and a counter-clockwise click goes back to the last rank, so that no click is lost on a slow load.
+    - From the final review: the USR list follows the repository's sync topic (a search at the next calculation tick
+      on every addition, move or removal, and `list('USR')` leaving out a waypoint the repository no longer holds in
+      the meantime), because a waypoint deleted on OTH 4 stayed in the list up to 16 s and the NRST menu showed and
+      saved it; and the APT list filters again on a change of the altitude unit of SET 8, which only SET 6 did before.
+- **`NearestAirportFinder.ts`** in the block's "Starts from" is the KLN 90B's spoofer (#465), not a nearest page; block
+  7b no longer names it.
+- **The KLN 90B's tests changed beyond their import paths** in one place, which the maintainer is told of:
+  `NearestListSurfaces.test.ts`, which stayed in `kln90b`, builds the airport list with a position function and the
+  core's settings type.
+- **The tick cost,** measured on 2026-12-06 with a throwaway benchmark in Node, the lists full (nine each, the INT list
+  holding its 30 results), a repository of 500 user waypoints within 200 NM, 200 repetitions with the first and cold
+  run left out:
+    - The refresh of bearing and distance in all five lists, every calculation tick: 0.015 ms (at most 0.034 ms).
+    - A search's answer, the session's search replaced by full turnovers (nine added and nine removed, 30 of each for
+      the INT list): the diff, the loads and the sort took at most 0.39 ms for one list (the INT list; 0.02 ms its
+      median) and 0.42 ms for all five summed (0.05 ms the median). The five lists are requested together at the
+      power-on and share their period, so they search in the same tick; the sum is the worst tick, 4.2 ms at ten times
+      slower, against the bar of 33 ms.
+    - The USR list's real search, which runs in JS in the sim too (the repository's session): 0.02 ms (at most
+      0.05 ms) with its answer handled, the same with the waypoints stored in the order of their latitude. The INT
+      list's real search of 30 through the memory fake took at most 0.37 ms, the fake's cost.
+    - `NearestStateTick` with all five types on their last rank: at most 0.04 ms. A page's rank look-up in its display
+      tick: below 0.01 ms.
+- **The calls of the session** are in "Left for later" ("No source: the calls of session 7a").
+
+**Goal:** the NRST button, the nearest airports, VORs, NDBs, intersections and user waypoints, and SET 6.
+
+- **Guide:** 3-26 to 3-29 (the menu, the lists, the rank, SET 6, the continuous nearest), 3-45 to 3-47 and 3-49 to
+  3-51 (the nearest layouts).
 - **Builds:** the NRST menu; the nearest lists of airports, VORs, NDBs, intersections and user waypoints in front
-  of the waypoint pages, with the rank, the nearest-page layouts and the continuous nearest; SET 6; the nearest
-  special use airspaces (SUA 1, SUA 2) with the jump from SUA 2 to the airport's frequencies; the nearest flight
-  service stations (the FSS pages); the center frequencies (the CTR page).
-- **Starts from:** `NearestList.ts`, the core's `NearestUtils.ts`, `AirspaceAreas.ts` and `BoundaryUtils.ts` (moved
-  in session 5), `NearestAirportFinder.ts`, `NearestFss.ts`, `FirMap.ts`, `controls/selects/NearestSelector`,
-  `controls/*CoordOrNearestView`, `pages/left/Set3Page`, `Oth1Page` (flight service stations), `Oth2Page` (center
-  frequencies).
-- **Watch:** the KLN 89 also has nearest intersections, user waypoints and airspaces, which the KLN 90B lacks;
-  nearest airspace cannot be checked in the trainer; SUA 1 says whether the aircraft is above or below, from the
-  altitude and barometer values of session 2.
-- **Tick cost:** measure the nearest searches with the larger lists.
-- **Done when:** NRST and ENT show the nearest airport, and every entry of the menu leads to its list.
+  of the waypoint pages, with the rank, the nearest-page layouts and the continuous nearest; SET 6.
+- **Starts from:** `NearestList.ts`, `controls/selects/NearestSelector`, `controls/*CoordOrNearestView`,
+  `pages/left/Set3Page`.
+- **Done when:** NRST and ENT show the nearest airport, and every waypoint entry of the menu leads to its list.
+
+### 7b. Nearest: SUA 1 and 2, FSS, CTR
+
+**Goal:** the rest of the NRST menu: the nearest special use airspaces, flight service stations and center
+frequencies.
+
+- **Guide:** 3-29 to 3-32 (SUA 1 and 2, FSS, CTR), appendix D (the Center codes).
+- **Builds:** the nearest special use airspaces (SUA 1, SUA 2) with the jump from SUA 2 to the airport's frequencies;
+  the nearest flight service stations (the FSS pages); the center frequencies (the CTR page); the choices `SUA?`,
+  `FSS?` and `CTR?` of the NRST menu leading to them.
+- **Starts from:** the core's `NearestUtils.ts`, `AirspaceAreas.ts` and `BoundaryUtils.ts` (moved in session 5),
+  `NearestFss.ts`, `FirMap.ts`, `Oth1Page` (flight service stations), `Oth2Page` (center frequencies); the KLN 89's
+  `NearestMenuPage.tsx` (session 7a).
+- **Watch:** the KLN 89 also has nearest airspaces, which the KLN 90B lacks; nearest airspace cannot be checked in the
+  trainer; SUA 1 says whether the aircraft is above or below, from the altitude and barometer values of session 2.
+  What 7a learned: the menu's `SUA?`, `FSS?` and `CTR?` lead to `NearestPlaceholderPage` (`NearestMenuPage.tsx`),
+  pushed in the menu's place with `Not built yet` / `Session 7b`, which must be replaced by the pages and then
+  deleted; ENT on a choice goes through `NearestMenuPage.choose`, and a waypoint type shows its page with
+  `MainPage.showFirstPage`. The core's `NearestList` and the KLN 89's `NearestLists` cover only facility searches; the
+  airspace search is `NearestUtils`, which the KLN 89 already opens (with `{vorSearches: false}`).
+- **Tick cost:** measure the nearest airspace search.
+- **Done when:** every entry of the menu leads to its list.
 
 ### 8. Direct To, NAV 1 to 3 and the message page
 
@@ -1014,18 +1095,10 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-**Session 7:**
+**Session 7b:**
 
-- The nearest lists in front of the scan lists (3-23): the scan with the cursor off stops at the first waypoint of
-  the list until then (`WaypointPage`). The user waypoints have theirs too: past the first user waypoint the trainer's
-  scan goes on into the nearest user waypoints from the farthest, the rank flashing in cell 14, and stops at rank 1
-  (the trainer, 2026-12-05).
-- Whether the nearest airports (3-28, SET 6) include heliports: the KLN 90B filters them out by the airport class,
-  the KLN 89's data base holds them, and its airport scan list and APT pages show them (design of session 5,
-  section 6a; CLAUDE.md). Decide from the guide and the trainer instead of copying the KLN 90B's filter.
-- `NearestUtils` is in the core with the KLN 90B's VOR searches, whose sessions the KLN 89 opens at the boot and
-  never uses, because it has `NearestVor` (`data/navdata/NearestVor.ts`). Unify the two, or narrow what the KLN 89
-  builds.
+- `SUA?`, `FSS?` and `CTR?` of the NRST menu show `NearestPlaceholderPage` (`NearestMenuPage.tsx`, `Not built yet` /
+  `Session 7b`) until then. Replace it by the pages, and delete it.
 
 **Session 8:**
 
@@ -1080,8 +1153,17 @@ What a session could not finish, under the session that will take it.
 - The same filter by the region `USER_WAYPOINT` as under session 8, if the flight plans' temporary waypoints come with
   this session: `Oth4Page.entries` and `UsrPage.takeEmptyIdent` count every `FacilityType.USR`.
 
+**Session 12:**
+
+- `NearestLists.list(type)` returns a new copy at every call (the core's `getNearestList()` slices its list), and the
+  waypoint pages call it in every display tick and `NearestStateTick` in every calculation tick. The cost measured in
+  session 7a is far below the bar, but the root CLAUDE.md asks for no allocation in a hot path; when the map reads the
+  lists in its redraw, measure it with the map's tick cost and give the lists a read without the copy if it shows.
+
 **Session 13:**
 
+- The mode field as the cursor's stop counter-clockwise from `APT?` on the NRST menu and from the length on SET 6
+  (design of session 7a, sections 8.1 and 8.8); the outer knob stops at `APT?` and at the length until then.
 - The mode field as the cursor's stop counter-clockwise from the first field of SET 2 and SET 8, and above the top
   row of the lists of OTH 4 and OTH 5, where the trainer shows `Leg` (the trainer; 2026-12-05 for the lists); the
   outer knob stops at the first field until then.
@@ -1171,6 +1253,20 @@ OTH 5 a row under the cursor has the prompt look, ENT and the inner knob on a ro
 the outer knob clockwise drops the question and moves down, and a list that shrinks below its scroll shows its last
 entries.
 
+**No source: the calls of session 7a** (design, section 11, and the build). They stay as built until a source says
+otherwise: the first search of each list at the first calculation tick after every power-on, by a request; the
+menu's counter-clockwise stop at `APT?` until session 13; a waypoint that left its nearest list does not regain its
+rank when it comes back; one step per click inside the nearest list, without the speed-up; the cursor on the first
+ident cell when its field of the nearest layout disappears; the lists searched around the last known position without
+a fix; NRST over a pushed page, and NRST doing nothing during the start-up; SET 6's defaults, 1000 ft and `ANY`; the
+shown length rounded to 100 of the unit and used as the filter; `*No Runway Data` as the runway row of a nearest
+airport without runways; a placeholder for `SUA?`, `FSS?` and `CTR?`, with `Not built yet` / `Session 7b`, whose CLR
+returns to the page before the menu; no follow of the continuous nearest when the parked airport left a list that is
+not empty (the cursor stays on the ident); an approval reached while the menu is pushed over its creation page lands
+above the menu; ENT on a waypoint choice of the menu closes every pushed page, an approval or a Duplicate list in
+progress included; no key does anything on the menu in keyboard mode; a click while the step out of the nearest list
+loads chains from the scan list's first entry, and a counter-clockwise click then goes back to the last rank.
+
 **No session: a test.**
 
 - No core test holds `KLNMagvar.isMagvarValid` and `getCurrentMagvar` against a `MagvarState` of its own (an OBS
@@ -1185,6 +1281,23 @@ entries.
   (`WaypointEditor.enter`).
 - The type filter of the exact look-up at ENT is a second layer behind the approval's own refusal, and no test holds
   it alone (`WaypointEditor.lookUp`).
+- Session 7a's untested guards and paths (the reviews of 2026-12-06):
+    - Nothing pins that the core's `NearestList` reads the position once per refresh and allocates nothing per
+      waypoint.
+    - The order of the nearest lists after `InputsTick` in the calculation tick (`KLN89BCore`): no test moves the
+      aircraft and reads the lists in the same tick.
+    - Only the VOR list's period of 16 s has a test; the other lists share the constant `OPTIONS` of `NearestLists.ts`.
+    - The guard of `WaypointPage.showNearest` against a page of its own state (the pushed creation's views) is not
+      pinned on its own.
+    - The continuous nearest's guards on the first ident cell having the cursor and on a rank that is gone
+      (`WaypointPage.followNearest`) have no test.
+    - `*No Runway Data` on nearest APT 1 has no test: a heliport never reaches the list.
+    - The outer knob counter-clockwise on SET 6 is not exercised, and the Storage case of SET 6 does not read the
+      KLN 90B's values back.
+    - The power-cycle test of the nearest state cannot fail through the fresh state; the volatile memory's unit tests
+      hold the reset.
+- The core's `MemoryFacilityClient` has no `tryGetFacility`, which the nearest list calls; `NearestList.test.ts` adds
+  it with a local helper (`withTryGet`). Give the fake the method when a second test needs it.
 
 ### Known bugs of the KLN 89
 
@@ -1222,12 +1335,12 @@ work in that area next, if one will.
 | NAV 4 | 12 |
 | FPL 0 to 25 | 10, flown in 11 |
 | CAL 1 to 8 | 15 |
-| SET 1 / 2 / 3 / 4 / 5 / 6 | 3 / 2 (magnetic variation: 13) / 16 / 11 / 4 / 7 |
+| SET 1 / 2 / 3 / 4 / 5 / 6 | 3 / 2 (magnetic variation: 13) / 16 / 11 / 4 / 7a |
 | SET 7 / 8 / 9 / 10 / 11 / 12 | 17 / 2 / 14 / 16 / 16 / 3 (the fictitious settings) |
 | OTH 1, 2 / 3 / 4, 5 / 6 | 3 / 19 / 6 / 16 |
 | Fuel and air data pages of OTH | 16 |
 | ALT 1, ALT 2 | 14 |
-| NRST menu and its lists; the SUA, FSS and CTR pages | 7 |
+| NRST menu and the nearest lists of airports, VORs, NDBs, intersections and user waypoints / the SUA, FSS and CTR pages | 7a / 7b |
 | Direct To page / its ACTIVATE form | 8 / 13 |
 | Duplicate Waypoint page | 4 |
 | The approval of a waypoint: VOR, NDB and INT / airport / user waypoint | 4 / 5 / 6 |
@@ -1309,3 +1422,21 @@ work in that area next, if one will.
       hangs on a deleted thing is worth a trainer check before the design decides it.
     - The tick cost of a list depends on its order as well as on its length: the restore of 500 slots in the order of
       their latitude cost five times what scattered slots cost. A benchmark needs the unfavorable order too.
+- **2026-12-06,** the close of session 7a: block 7a done, and block 7b open with the rest of the old block 7. The split
+  is the maintainer's exception for this session only, not a rule for later sessions. The three entries of "Left for
+  later" under session 7 are done (the scan into the nearest list, the heliports, the unused VOR sessions of
+  `NearestUtils`); new entries under sessions 7b, 12 and 13, the untested guards of the session, and its calls.
+  Learned:
+    - The trainer check of the session already held what the design missed: the design had the list re-sorted at every
+      tick, while the check's flight showed the rank jumping 1, 3, 5, 7 at the pace of the search. It was found in the
+      build of the continuous nearest. A design that takes a rule from the KLN 90B's code needs it read against every
+      observation of the trainer record, not only against the ones it was looking for.
+    - The reviewers' mutations that survived had a new main pattern: a guard or a state that holds while another page
+      shows. The nearest state of a waypoint that left its list while another page showed, the scan into the list on
+      an approval, the one-shot follow of the continuous nearest, the KLN 90B's default re-sort: the first tests looked
+      at the page that showed and held its result, and the guard for the page that did not show survived. A state
+      that lives in the volatile memory needs a test in which it changes while another page shows.
+    - The pattern of the sessions before came back as a race: a second input while an answer is pending. NRST pushes
+      the menu over any page, also over a pushed page that waits for an answer and pops itself when it comes, and that
+      pop took the menu instead. A page that closes itself from an asynchronous path names itself
+      (`MainPage.popPage(page)`). A new input that pushes a page needs a test against every pushed page that waits.

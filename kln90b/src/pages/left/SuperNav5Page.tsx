@@ -25,7 +25,7 @@ import {SevenLinePage} from "../OneSegmentPage";
 import {KLNFixType, KLNFlightplanLeg} from "../../data/flightplan/Flightplan";
 import {ActiveWaypoint} from "../../data/flightplan/ActiveWaypoint";
 import {SuperNav5Right} from "../../controls/SuperNav5Right";
-import {NearestWpt} from '../../data/navdata/NearestList';
+import {NearestWpt} from '@klncore/data/navdata/NearestList';
 import {SuperNav5DirectToSelector} from "../../controls/selects/SuperNav5DirectToSelector";
 import {NauticalMiles} from "@klncore/data/Units";
 import {MAP_RANGES} from "../../data/MapRanges";

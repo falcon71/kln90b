@@ -64,7 +64,7 @@ export class DuplicateWaypointPage extends FourLinePage {
     /** Pops the page and gives the field its answer: the answer first, so that the destroyed page's null comes late */
     private close(facility: Facility | null): void {
         this.result(facility);
-        this.mainPage.popPage();
+        this.mainPage.popPage(this);
     }
 
     public clear(): boolean {

@@ -17,6 +17,8 @@ import {buildIcaoStruct, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder"
 import {PageProps, UIElementChildren} from "./Page";
 import {CursorController, Field} from "./CursorController";
 import {WaypointPage} from "./WaypointPage";
+import {RankField} from "../controls/RankField";
+import {NearestType} from "../data/navdata/NearestLists";
 import {FourLinePage} from "./FourLinePage";
 import {UserWaypointCreation, UsrPageState, WaypointPageState} from "../data/VolatileMemory";
 import {Button} from "../controls/Button";
@@ -121,6 +123,10 @@ export abstract class UsrPage extends WaypointPage<UserFacility> {
 
     protected lastSetting(): 'lastUsr' {
         return 'lastUsr';
+    }
+
+    public nearestType(): NearestType {
+        return 'USR';
     }
 
     /** The creation in progress, null while none runs; always null on a page shown for its approval */
@@ -295,6 +301,7 @@ export abstract class UsrPage extends WaypointPage<UserFacility> {
 
 type Usr1Children = {
     ident: UserSelector,
+    rank: RankField,
     latitude: LatitudeEditor,
     longitude: LongitudeEditor,
     bearing: BearingField,
@@ -340,6 +347,7 @@ export class Usr1Page extends UsrPage {
         const bearingTo = props.memory.bearingTo;
         this.children = new UIElementChildren<Usr1Children>({
             ident: this.newSelector(),
+            rank: this.newRankField(),
             latitude: new LatitudeEditor(() => this.facility?.lat ?? this.creation?.latitude ?? null, lat => this.enterLatitude(lat)),
             longitude: new LongitudeEditor(() => this.facility?.lon ?? this.creation?.longitude ?? null, lon => this.enterLongitude(lon)),
             bearing: new BearingField(props, {get: () => bearingTo.usr, set: to => bearingTo.usr = to}, () => this.facility),
@@ -412,7 +420,7 @@ export class Usr1Page extends UsrPage {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{' '.repeat(10)}{'\n   '}
+                {' '}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}{'\n   '}
                 {c.get('latitude').render()}{'  \n   '}
                 {c.get('longitude').render()}{'  \n'}
                 {c.get('bearing').render()}{'  '}
@@ -434,6 +442,7 @@ export class Usr1Page extends UsrPage {
 
 type Usr2Children = {
     ident: UserSelector,
+    rank: RankField,
     reference: WaypointEditor,
     radial: RadialEditor,
     distance: DistanceEditor,
@@ -506,6 +515,7 @@ export class Usr2Page extends UsrPage {
         super(props, approval, own);
         this.children = new UIElementChildren<Usr2Children>({
             ident: this.newSelector(),
+            rank: this.newRankField(),
             reference: new WaypointEditor(props, {
                 value: () => this.shown().reference,
                 empty: NOT_ENTERED.repeat(5),
@@ -691,7 +701,7 @@ export class Usr2Page extends UsrPage {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{' '.repeat(10)}{'\n Ref:    '}
+                {' '}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}{'\n Ref:    '}
                 {c.get('reference').render()}{'  \n Rad:   '}
                 {c.get('radial').render()}{'  \n Dis:  '}
                 {c.get('distance').render()}{'  '}
@@ -732,6 +742,7 @@ export class Usr2Page extends UsrPage {
 
 type Usr3Children = {
     ident: UserSelector,
+    rank: RankField,
     line1: RemarkEditor,
     line2: RemarkEditor,
     line3: RemarkEditor,
@@ -774,6 +785,7 @@ export class Usr3Page extends UsrPage {
         const [line1, line2, line3] = this.remarkRows.lines();
         this.children = new UIElementChildren<Usr3Children>({
             ident: this.newSelector(),
+            rank: this.newRankField(),
             line1,
             line2,
             line3,
@@ -790,7 +802,7 @@ export class Usr3Page extends UsrPage {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{' '.repeat(10)}{'\n'}
+                {' '}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
                 {c.get('line1').render()}{'\n'}
                 {c.get('line2').render()}{'\n'}
                 {c.get('line3').render()}

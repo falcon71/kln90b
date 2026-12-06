@@ -13,7 +13,7 @@ import {KLN90PlaneSettings} from "../../settings/KLN90BPlaneSettings";
 import {bankeAngleForStandardTurn, distanceToAchieveBankAngleChange, HOURS_TO_SECONDS} from "../../services/KLNNavmath";
 import {FromLeg, TurnBisector, TurnPlan, TurnStackEntry} from "../flightplan/ActiveWaypoint";
 import {courseAtWaypoint} from "./ObsGeometry";
-import {bearingBetween} from "./Bearing";
+import {bearingBetween} from "@klncore/data/navdata/Bearing";
 import {alongTrackDistance, bisectorSide, dtkAtClosest, inboundLegLength, segmentDistance, turnLead} from "./SequencingGeometry";
 
 

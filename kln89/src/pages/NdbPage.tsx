@@ -3,11 +3,14 @@ import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {PageProps, UIElementChildren} from "./Page";
 import {CursorController} from "./CursorController";
 import {WaypointPage} from "./WaypointPage";
+import {RankField} from "../controls/RankField";
+import {NearestType} from "../data/navdata/NearestLists";
 import {WaypointPageState} from "../data/VolatileMemory";
 import {NdbSelector} from "../controls/selects/NdbSelector";
 import {TextDisplay} from "../controls/displays/TextDisplay";
 import {BearingField} from "../controls/BearingField";
-import {formatName, showPosition} from "./WaypointRows";
+import {BLANK_ROW, formatName, showPosition} from "./WaypointRows";
+import {NearestLayout} from "./NearestLayout";
 
 /**
  * The base of NDB 1 and NDB 2 (3-54; spec of session 4, section 8): two classes, as VOR 1 and VOR 2. The two pages
@@ -31,14 +34,20 @@ export abstract class NdbPage extends WaypointPage<NdbFacility> {
     protected lastSetting(): 'lastNdb' {
         return 'lastNdb';
     }
+
+    public nearestType(): NearestType {
+        return 'NDB';
+    }
 }
 
 type Ndb1Children = {
     ident: NdbSelector,
+    rank: RankField,
     frequency: TextDisplay,
     name: TextDisplay,
     latitude: TextDisplay,
     longitude: TextDisplay,
+    bearing: BearingField,
 };
 
 /**
@@ -53,11 +62,16 @@ type Ndb1Children = {
  *
  * Without a waypoint the frequency reads `----.-` in cells 16-21, the name and the position are dashed as on VOR 1.
  * The cursor stops on the ident's cells only (the name search is not built, as on VOR 1).
+ *
+ * **Nearest** (3-51; the KLN 89 trainer, 2026-12-06; spec of session 7a, section 8.4), while the NDB shows with its rank
+ * in cell 14: row 2 blank and the bearing line (BearingField, CLR toggles To and Fr) on row 3, in place of the
+ * position. The cursor stops on the ident's cells and then on the bearing field (section 8.5).
  */
 export class Ndb1Page extends NdbPage {
     readonly pageNumber = 1;
     readonly children: UIElementChildren<Ndb1Children>;
     readonly cursorController: CursorController;
+    private readonly layout = new NearestLayout(() => this.isNearestShown());
 
     /**
      * @param props the services
@@ -65,14 +79,19 @@ export class Ndb1Page extends NdbPage {
      */
     constructor(props: PageProps, approval: NdbFacility | null = null) {
         super(props, approval);
+        const bearingTo = props.memory.bearingTo;
         this.children = new UIElementChildren<Ndb1Children>({
             ident: this.newSelector(),
+            rank: this.newRankField(),
             frequency: new TextDisplay(''),
             name: new TextDisplay(''),
             latitude: new TextDisplay(''),
             longitude: new TextDisplay(''),
+            bearing: new BearingField(props, {get: () => bearingTo.ndb, set: to => bearingTo.ndb = to}, () => this.facility,
+                () => this.isNearestShown()),
         });
         this.cursorController = new CursorController(this.children);
+        this.sendVanishedCursorToIdent();
         this.redraw();
     }
 
@@ -82,17 +101,21 @@ export class Ndb1Page extends NdbPage {
 
     render(): VNode {
         const c = this.children;
+        const l = this.layout;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{'     '}{c.get('frequency').render()}{' \n'}
-                {c.get('name').render()}{'  \n   '}
-                {c.get('latitude').render()}{'  \n   '}
-                {c.get('longitude').render()}{'  '}
+                {' '}{c.get('ident').render()}{'   '}{c.get('rank').render()}{' '}{c.get('frequency').render()}{' \n'}
+                {c.get('name').render()}{'  \n'}
+                {l.plain('latitude', ['   ', c.get('latitude').render(), '  '])}
+                {l.nearestPart('blank', BLANK_ROW)}{'\n'}
+                {l.plain('longitude', ['   ', c.get('longitude').render(), '  '])}
+                {l.nearestPart('bearing', [c.get('bearing').render(), '  '])}
             </pre>
         );
     }
 
     protected redraw(): void {
+        this.layout.show();
         const facility = this.facility;
         const c = this.children;
         c.get('frequency').text = formatNdbFrequency(facility);
@@ -115,6 +138,7 @@ function formatNdbFrequency(facility: NdbFacility | null): string {
 
 type Ndb2Children = {
     ident: NdbSelector,
+    rank: RankField,
     bearing: BearingField,
 };
 
@@ -136,6 +160,7 @@ export class Ndb2Page extends NdbPage {
         const bearingTo = props.memory.bearingTo;
         this.children = new UIElementChildren<Ndb2Children>({
             ident: this.newSelector(),
+            rank: this.newRankField(),
             bearing: new BearingField(props, {get: () => bearingTo.ndb, set: to => bearingTo.ndb = to}, () => this.facility),
         });
         this.cursorController = new CursorController(this.children);
@@ -150,7 +175,7 @@ export class Ndb2Page extends NdbPage {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{' '.repeat(12)}{'\n'}
+                {' '}{c.get('ident').render()}{'   '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
                 {' '.repeat(16)}{'\n'}
                 {' '.repeat(16)}{'\n'}
                 {c.get('bearing').render()}{'  '}

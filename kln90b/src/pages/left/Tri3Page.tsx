@@ -12,7 +12,7 @@ import {DurationDisplay} from "../../controls/displays/DurationDisplay";
 import {TripFuelDisplay} from "../../controls/displays/FuelDisplay";
 import {calculateGroundspeedAlongCourse} from "../../data/Wind";
 import {HOURS_TO_SECONDS} from "../../services/KLNNavmath";
-import {bearingBetween} from "../../data/navdata/Bearing";
+import {bearingBetween} from "@klncore/data/navdata/Bearing";
 
 
 type Tri3PageTypes = {

@@ -10,7 +10,7 @@ import {LongitudeDisplay} from "../../controls/displays/LongitudeDisplay";
 import {SidStar} from "../../data/navdata/SidStar";
 import {TICK_TIME_DISPLAY} from "@klncore/TickController";
 import {ErrorEvent} from "@klncore/ErrorEvent";
-import {bearingBetween} from "../../data/navdata/Bearing";
+import {bearingBetween} from "@klncore/data/navdata/Bearing";
 
 //#204: the 90B guide does not say how often NAV 2 picks its VOR again. The KLN 89 trainer switched to a new nearer VOR
 //within about 10 s while the page stayed shown (2026-10-16); maintainer ruling, #204: when the page opens, then every 10 s

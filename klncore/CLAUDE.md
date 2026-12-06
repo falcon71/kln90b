@@ -61,11 +61,24 @@ What is in `src/` now:
   `KLNMagvar.ts` is the unit's magnetic model at a position the unit passes, with the variation of a reference
   (`getReferenceMagvar`); `MagvarCoverage.ts` has the latitudes where the model is valid. `NearestUtils.ts` has the
   nearest searches of the KLN 90B and the airspace searches, over `AirspaceAreas.ts` (the copies of one area grouped)
-  and `BoundaryUtils.ts` (point in airspace, crossings, distance); the KLN 89 uses only `getAirspacesAt`, and its VOR
-  searches open sessions the KLN 89 never uses (it has a nearest VOR of its own). `Frequencies.ts` formats a
-  frequency and tells an AFIS (#481). `RunwayTexts.ts` has the surface and lighting texts of a runway and
+  and `BoundaryUtils.ts` (point in airspace, crossings, distance); the KLN 89 uses only `getAirspacesAt` and builds
+  it with `{vorSearches: false}`, so that it opens none of the VOR sessions (it has a nearest VOR of its own).
+  `Frequencies.ts` formats a frequency and tells an AFIS (#481). `RunwayTexts.ts` has the surface and lighting
+  texts of a runway and
   `isTrueHeadingRunway`, a rule only the KLN 89 uses (KLN 89 3-48: a runway whose number fits its true direction
-  within 10 degrees and not its magnetic one; the KLN 90B's guide says nothing of it, #568).
+  within 10 degrees and not its magnetic one; the KLN 90B's guide says nothing of it, #568). `NearestList.ts` holds the
+  nearest lists, a calculation tickable each: the abstract `NearestList` over a nearest search session of the facility
+  loader, with its airport, VOR and NDB lists, `NearestWpt`, `unpackFacility` and `HARD_SURFACE_MASK`. A list takes
+  the position as a function and the settings of the core's type, and the unit passes its options:
+  `DEFAULT_NEAREST_OPTIONS` is the KLN 90B's (a search every 10 s, the list re-sorted at every tick); the KLN 89 passes
+  a period of 16 s and `resortEachTick` false, so that its order changes only with a search (KLN 89 3-29, its trainer).
+  `requestSearch()` makes the next tick search; a subclass may change the search size (`searchSize`) and drop a
+  result before it is loaded (`keeps`), and an airport list the length its filter uses (`minRunwayLengthFt`). The
+  airport filter's class mask keeps heliports
+  out (#57), in both units. `NearestSurfaces.ts` has the values of `nearestAptSurface`, `SURFACE_HRD` and
+  `SURFACE_HRD_SFT`; `Bearing.ts` the bearing between two points. The facility loader opens nearest sessions of
+  airports, VORs, NDBs and intersections merged with the repository, and of user waypoints over the repository
+  alone.
 - `services/PendingCalls.ts`: the list of the facility calls that have not answered yet, and the wrapper of a
   facility client that fills it, so that a unit can name a call that hangs (#416). `services/TimezoneService.ts` asks
   the sim for the time zone at a position (`GET_TIMEZONE_INFO`).

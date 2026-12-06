@@ -4,7 +4,7 @@ import {LatitudeEditor} from "./editors/LatitudeEditor";
 import {LongitudeEditor} from "./editors/LongitudeEditor";
 import {BearingDisplay} from "./displays/BearingDisplay";
 import {DistanceDisplay} from "./displays/DistanceDisplay";
-import {NearestWpt} from "../data/navdata/NearestList";
+import {NearestWpt} from "@klncore/data/navdata/NearestList";
 import {isNearestWpt, unpackFacility} from "../pages/right/WaypointPage";
 import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {Latitude} from "@klncore/data/Units";

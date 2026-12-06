@@ -11,7 +11,7 @@ import {Apt1Page} from "./Apt1Page";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {NearestSelector} from "../../controls/selects/NearestSelector";
-import {AirportNearestList} from "../../data/navdata/NearestList";
+import {AirportNearestList} from "@klncore/data/navdata/NearestList";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 
 

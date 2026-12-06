@@ -1,13 +1,13 @@
 import {DefaultUserSettingManager, EventBus} from '@microsoft/msfs-sdk';
 import {Celsius, Degrees, Fahrenheit, Feet, Inhg, Knots, Mph} from "@klncore/data/Units";
 import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
+import {SURFACE_HRD, SURFACE_HRD_SFT} from "@klncore/data/navdata/NearestSurfaces";
 
 
 export const BARO_UNIT_INHG = true;
 export const BARO_UNIT_HPA = false;
 
-export const SURFACE_HRD_SFT = true;
-export const SURFACE_HRD = false;
+export {SURFACE_HRD, SURFACE_HRD_SFT};
 
 export const FLT_TIMER_GS30 = false;
 export const FLT_TIMER_POWER = true;
@@ -69,8 +69,6 @@ export type KLN90BUserSettingsTypes = CoreUserSettingsTypes & {
     totalTime: number;
     timezone: number;
     barounit: boolean;
-    nearestAptSurface: boolean;
-    nearestAptMinRunwayLength: number;
     activeWaypoint: string;
     airspaceAlertEnabled: boolean;
     airspaceAlertBuffer: number;

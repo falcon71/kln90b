@@ -317,7 +317,7 @@ describe('OTH 4', () => {
         unit.panel.ent();
         await unit.ticks();
         expect(pageRows(unit)).toEqual([HEADER, row('9A'), BLANK, BLANK]);
-        expect(props.memory.usrPage).toEqual({facility: null, ident: '0', lastMatch: null, creation: null});
+        expect(props.memory.usrPage).toEqual({facility: null, ident: '0', lastMatch: null, nearest: false, creation: null});
         unit.panel.crsr();
         unit.panel.outer(-6);
         await unit.ticks(2);
@@ -348,7 +348,7 @@ describe('OTH 4', () => {
         unit.panel.ent();
         await unit.ticks();
         expect(pageRows(unit)).toEqual([HEADER, row('0'), BLANK, BLANK]);
-        expect(props.memory.usrPage).toEqual({facility: zero, ident: '0', lastMatch: null, creation: null});
+        expect(props.memory.usrPage).toEqual({facility: zero, ident: '0', lastMatch: null, nearest: false, creation: null});
         unit.panel.crsr();
         await showPage(unit, 'USR', 1);
         await unit.ticks(2);
@@ -370,7 +370,7 @@ describe('OTH 4', () => {
         unit.panel.ent();
         await unit.ticks();
         expect(pageRows(unit)).toEqual([HEADER, row('9B'), BLANK, BLANK]);
-        expect(props.memory.usrPage).toEqual({facility: null, ident: '0', lastMatch: null, creation: null});
+        expect(props.memory.usrPage).toEqual({facility: null, ident: '0', lastMatch: null, nearest: false, creation: null});
         expect(unit.errors).toEqual([]);
     });
 

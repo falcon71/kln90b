@@ -7,7 +7,7 @@ import {WaypointPageState} from "../../data/VolatileMemory";
 import {Apt3ListPageContainer} from "./Apt3ListPageContainer";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
-import {AirportNearestList} from "../../data/navdata/NearestList";
+import {AirportNearestList} from "@klncore/data/navdata/NearestList";
 
 export class Apt3Page extends WaypointPage<AirportFacility> {
 

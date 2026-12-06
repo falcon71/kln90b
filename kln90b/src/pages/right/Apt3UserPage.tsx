@@ -15,7 +15,7 @@ import {WaypointPageState} from "../../data/VolatileMemory";
 import {RunwayLengthEditor} from "../../controls/editors/ElevationEditor";
 import {RunwaySurfaceEditor} from "../../controls/editors/RunwaySurfaceEditor";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
-import {AirportNearestList} from "../../data/navdata/NearestList";
+import {AirportNearestList} from "@klncore/data/navdata/NearestList";
 
 
 type Apt3UserPageTypes = {

@@ -16,7 +16,7 @@ import {CreateWaypointMessage} from "../../controls/selects/CreateWaypointMessag
 import {Apt1Page} from "./Apt1Page";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
-import {AirportNearestList} from "../../data/navdata/NearestList";
+import {AirportNearestList} from "@klncore/data/navdata/NearestList";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 import {Apt8IafList, LastItemAlwaysVisibleList} from "../../controls/List";
 import {SimpleListItem} from "../../controls/ListItem";

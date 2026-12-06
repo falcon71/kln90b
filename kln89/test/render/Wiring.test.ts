@@ -172,19 +172,19 @@ describe('the memory of the waypoint pages', () => {
         await powerCycleToFrame(unit);
 
         expect(memory.vorPage).toBe(vorPage); // reset in place
-        expect(memory.vorPage).toEqual({facility: null, ident: '', lastMatch: null});
-        expect(memory.ndbPage).toEqual({facility: null, ident: '', lastMatch: null});
-        expect(memory.intPage).toEqual({facility: null, ident: '', lastMatch: null});
-        expect(memory.aptPage).toEqual({facility: null, ident: '', lastMatch: null});
-        expect(memory.usrPage).toEqual({facility: null, ident: '', lastMatch: null, creation: null});
+        expect(memory.vorPage).toEqual({facility: null, ident: '', lastMatch: null, nearest: false});
+        expect(memory.ndbPage).toEqual({facility: null, ident: '', lastMatch: null, nearest: false});
+        expect(memory.intPage).toEqual({facility: null, ident: '', lastMatch: null, nearest: false});
+        expect(memory.aptPage).toEqual({facility: null, ident: '', lastMatch: null, nearest: false});
+        expect(memory.usrPage).toEqual({facility: null, ident: '', lastMatch: null, nearest: false, creation: null});
         expect(memory.bearingTo).toEqual({vor: true, ndb: true, int: true, apt: true, usr: true});
     });
 
     it('starts with fresh pages and the bearing To', async () => {
         const {props} = await poweredUnit();
 
-        expect(props.memory.vorPage).toEqual({facility: null, ident: '', lastMatch: null});
-        expect(props.memory.usrPage).toEqual({facility: null, ident: '', lastMatch: null, creation: null});
+        expect(props.memory.vorPage).toEqual({facility: null, ident: '', lastMatch: null, nearest: false});
+        expect(props.memory.usrPage).toEqual({facility: null, ident: '', lastMatch: null, nearest: false, creation: null});
         expect(props.memory.bearingTo).toEqual({vor: true, ndb: true, int: true, apt: true, usr: true});
     });
 });

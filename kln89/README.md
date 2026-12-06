@@ -17,6 +17,9 @@ remarks, which the unit keeps. The pilot creates user waypoints on USR 0 to 3, b
 distance from a reference or at the present position, also from an ident no waypoint has, entered on SET 1 or as a
 reference; gives them remarks; and deletes them on OTH 4 and the remarks on OTH 5. The unit keeps them. SET 5 sets the
 first character of an ident entry, and an entered ident is approved on the waypoint's page or chosen among duplicates.
+The NRST button shows the nearest airports, VORs, NDBs, intersections and user waypoints, nine of each within
+200 NM, with the nearest airport in two key presses; the cursor parked on its rank follows the nearest airport, and
+SET 6 sets the shortest runway and the surface of the nearest airports.
 In keyboard mode the PC keyboard types into the unit, as on the KLN 90B. Unlike the real unit, it has no search by
 name. After the start-up it shows the frame of its screen: the status column with fixed values, the page bar and the
 page id. The knobs walk through the page types and their pages; every page that is not named here is a placeholder

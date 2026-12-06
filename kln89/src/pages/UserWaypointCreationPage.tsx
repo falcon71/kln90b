@@ -65,7 +65,7 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
                 private readonly editor: ApprovalEntry,
                 private readonly result: CreationResult) {
         super(props);
-        this.own = {facility: null, ident, lastMatch: null, creation: null};
+        this.own = {facility: null, ident, lastMatch: null, nearest: false, creation: null};
         const choices = new Usr0Page(props, Usr1Page, this.own);
         choices.host = this;
         choices.cursorController.setCursorActive(true);
@@ -115,7 +115,7 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
 
     /** The waypoint goes to the field for its approval */
     public found(facility: UserFacility): void {
-        this.mainPage.popPage();
+        this.mainPage.popPage(this);
         this.result.created(facility);
     }
 
@@ -132,7 +132,7 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
             return true;
         }
         if (this.view instanceof Usr0Page) {
-            this.mainPage.popPage();
+            this.mainPage.popPage(this);
             this.result.cleared();
             return true;
         }

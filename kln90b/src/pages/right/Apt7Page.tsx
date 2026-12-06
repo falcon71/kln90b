@@ -20,7 +20,7 @@ import {CreateWaypointMessage} from "../../controls/selects/CreateWaypointMessag
 import {Apt1Page} from "./Apt1Page";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
-import {AirportNearestList, NearestWpt} from "../../data/navdata/NearestList";
+import {AirportNearestList, NearestWpt} from "@klncore/data/navdata/NearestList";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 import {LastItemAlwaysVisibleList} from "../../controls/List";
 import {SimpleListItem} from "../../controls/ListItem";

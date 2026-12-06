@@ -267,6 +267,22 @@ describe('KLNFacilityLoader nearest search sessions', () => {
         expect(await search(session)).toEqual({added: [], removed: ['USV']});
     });
 
+    // KLN 89 3-33 (INT nearest list): the intersections come from the sim's database; a user intersection of the repository joins them
+    it('opens a nearest intersection search over the sim', async () => {
+        const {loader} = setup([intersection('NEAR', 47.1, 8), intersection('FAR', 47.3, 8)], [intersection('USI', 47.2, 8, {region: 'XX'})]);
+        const session = await loader.startNearestSearchSessionWithIcaoStructs(FacilitySearchType.Intersection);
+
+        expect((await search(session)).added).toEqual(['FAR', 'NEAR', 'USI']);
+    });
+
+    // The KLN 89's user waypoints live only in the repository: a USR facility the sim knows stays out
+    it('opens a nearest user waypoint search over the repository alone', async () => {
+        const {loader} = setup([sup('SIMUSR', 47.1, 8) as unknown as Facility], [sup('REPUSR', 47.2, 8)]);
+        const session = await loader.startNearestSearchSessionWithIcaoStructs(FacilitySearchType.User);
+
+        expect(await search(session)).toEqual({added: ['REPUSR'], removed: []});
+    });
+
     // KLN 90B 3-22, KLN 90B 3-23: only airports with a runway of at least the SET 3 length qualify, and with HRD only hard runways.
     // A user airport created on APT 1 has an unknown runway (Apt1Page stores a length of -10 m). The pages do not say
     // what the nearest list does with it; the last test below records what the code does.

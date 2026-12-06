@@ -106,6 +106,24 @@ describe('the storage of the KLN 89B', () => {
         expect(storage['TEST.profile_1.activeWaypoint']).toBe('A      KXYZ ');
     });
 
+    it('SET 6 writes only KLN89B keys', async () => {
+        const {unit, settings} = await bootWithSettings({storage: KLN90B_STORAGE});
+        expect(settings.getSetting('nearestAptMinRunwayLength').get()).toBe(1000);
+        settings.getSetting('nearestAptMinRunwayLength').set(2500);
+        settings.getSetting('nearestAptSurface').set(false);
+        unit.panel.power();
+        await unit.ticks(4);
+        unit.panel.power();
+        await unit.ticks(4);
+
+        const storage = unit.storage();
+        expect(storage['KLN89B.TEST.profile_1.nearestAptMinRunwayLength']).toBe(2500);
+        expect(storage['KLN89B.TEST.profile_1.nearestAptSurface']).toBe(false);
+        for (const key of Object.keys(storage).filter(key => !(key in KLN90B_STORAGE))) {
+            expect(key).toMatch(/^KLN89B\./);
+        }
+    });
+
     it('keeps the first character and the last waypoints under KLN89B. and leaves the KLN 90B ones alone', async () => {
         const kln90bWaypoints = {
             ...KLN90B_STORAGE,

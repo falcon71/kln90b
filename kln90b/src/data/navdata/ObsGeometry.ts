@@ -1,6 +1,6 @@
 import {LatLonInterface, NavMath} from "@microsoft/msfs-sdk";
 import {Degrees} from "@klncore/data/Units";
-import {bearingBetween} from "./Bearing";
+import {bearingBetween} from "@klncore/data/navdata/Bearing";
 
 /**
  * Pure geometry for the OBS course. No state, no sensors: every function takes the positions it needs.

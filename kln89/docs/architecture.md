@@ -3,7 +3,7 @@
 Companion to the KLN 89B's [CLAUDE.md](../CLAUDE.md). It covers the wiring that takes several files to see. All paths
 are relative to the project folder `kln89/`, and the code lives under `src/`. What the unit shares with the KLN 90B is
 in the project `klncore/`, imported as `@klncore/…` (see the root [CLAUDE.md](../../CLAUDE.md) and
-[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 6
+[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 7a
 (2026-12-06); check the code when this document and the code disagree, and update this document.
 
 The KLN 89B's code follows the structure of the KLN 90B's
@@ -16,7 +16,7 @@ what exists of it so far. Comments such as `3-12` in the code are page numbers i
   the aircraft inputs, the clock and the zones, the units, the navdata, the receiver.
 - Part 2, **UI**: the page model, page selection, the cursor and the fields, the status column, the screen, the error
   pages, the start-up, the editors and the selects, the built pages of the page tree, the waypoint pages and ident
-  entry, keyboard mode.
+  entry, keyboard mode, the NRST menu and the nearest pages.
 - Part 3, **Tests**: the harness and its stages.
 - **Working assumptions**: what neither the guide nor the trainer settles.
 
@@ -58,15 +58,16 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
    the repository of user waypoints, the facility loader over the platform's client, and the watcher of hung calls.
    It restores the user waypoints into the repository (`UserWaypointPersistor`, Core 11) before anything reads it,
    builds the scan lists, and builds the remark store, whose `dropMissing` then runs in the background (#563,
-   Core 11): after the restore, or the remarks of the user waypoints would be dropped as missing. Then it builds the
+   Core 11): after the restore, or the remarks of the user waypoints would be dropped as missing. It builds the
+   nearest lists and starts their `init()` in the background (Core 11). Then it builds the
    **`PageProps`** (`src/pages/Page.tsx`): the one services bag every page and control receives, as
    on the KLN 90B. It holds the bus, the user settings, the plane settings, the page manager, the hardware and the
    memory, and the services `unitFormat` (Core 10), `clock` and `timezones` (Core 9), `airdata` and `indicator`
    (Core 8), `gps` (Core 12), `database`, `facilityLoader`, `facilityRepository`, `referenceAirport`, `scanlists`,
-   `magvar`, `nearestVor`, `remarks` and `nearestUtils` (Core 11). Every session adds to it.
+   `magvar`, `nearestVor`, `remarks`, `nearestUtils` and `nearestLists` (Core 11). Every session adds to it.
 4. Creates the `PowerSupply` of the core (below).
-5. Creates the `TickController` of the core with the page manager as its only display tickable and `InputsTick` as
-   its only calculation (Core 2).
+5. Creates the `TickController` of the core with the page manager as its only display tickable and, as its
+   calculations, `InputsTick`, the five nearest lists and `NearestStateTick` (Core 2).
 6. Starts the `HEventPublisher`. With the engine running it powers the unit on at once (below).
 7. Publishes **`propsReady`** (`PropsReadyEvent`) with the props.
 
@@ -78,7 +79,8 @@ power with its ride-through, the power cycle count, the memory loss and the powe
 - the three power events of `src/HEvents.ts` and the knob LVar `LVAR_POWER` (`src/LVars.ts`);
 - the failure hook `batteryFailed: () => false` (Core 7);
 - the two callbacks, which run before the power event and get its data:
-    - **`onPowerOn`:** first `memory.reset(evt)`, then the `init()` of every scan list, not awaited, its error to
+    - **`onPowerOn`:** first `memory.reset(evt)`, then `nearestLists.requestSearch()`, so that each nearest list
+      searches at the next calculation tick (Core 11), then the `init()` of every scan list, not awaited, its error to
       `reportErrors` (Core 11), then `pageManager.startPowerOn(props)`, the start-up (UI 7), or
       `pageManager.startMainPage(props)` for the power-on of a start with the engine running. The memory is reset
       here and not on the power event, because the callback runs first and the first page must not be built on what
@@ -110,11 +112,13 @@ while the unit is off, `PowerOnPage` during the start-up, `MainPage` while it ru
 ## Core 2. Ticks (`@klncore/TickController`)
 
 The core's `TickController` runs the display loop at 250 ms (`TICK_TIME_DISPLAY`) and the calculation loop at 1 s;
-the signal loop has no tickable yet. The one calculation is `InputsTick` (`src/InputsTick.ts`), which reads the
+the signal loop has no tickable yet. The first calculation is `InputsTick` (`src/InputsTick.ts`), which reads the
 indicator, then the heading, then ticks the receiver (Core 12), then the air data (Core 8): the order of the KLN 90B's
 `SensorsIn`, without the fuel computer. Last it ticks `KLNMagvar` (Core 11) at the receiver's new position, as the
 KLN 90B ticks its model right after its sensors. The receiver's measurement reads the altitude of the tick before, by design.
-`onTicksStopped` is passed on to the receiver. The loops run only while the unit is powered, so also while the
+`onTicksStopped` is passed on to the receiver. After it the five nearest lists tick, each a calculation tickable of
+its own at the receiver's new position (Core 11), and last `NearestStateTick`, which clears the nearest state of a
+type whose waypoint left its list (Core 6). The loops run only while the unit is powered, so also while the
 start-up pages show. The display tick passes `blink`, true on every
 fourth tick: the dark phase of every flash (UI 5). Each tickable is wrapped in a try/catch that publishes the error.
 
@@ -160,8 +164,8 @@ event is.
 `src/HEvents.ts` is a plain list of constants, one per control of the KLN 89B. The strings of the controls are
 borrowed from the KLN 90B (CLAUDE.md, "Temporary"), `EVT_KEYBOARD` among them (`KLN90B_RightKeyboard_Toggle`); the two
 internal scan events and the key event `EVT_KEY` (sent as `KLN89B_Internal_Key:<key>`) are the unit's own strings,
-because no aircraft sends them. MSG, OBS, ALT, NRST, Direct-To and the GPS APR switch reach `MainPage`, which does not handle
-them yet.
+because no aircraft sends them. NRST reaches `MainPage`, which pushes or pops the NRST menu (UI 12); MSG, OBS, ALT,
+Direct-To and the GPS APR switch reach it too, and it does not handle them yet.
 
 ## Core 4. Settings and storage
 
@@ -184,6 +188,8 @@ them yet.
   | `baroUnit`, `altitudeUnit`, `distanceUnit` | `inHg`, `ft`, `nm` | The units of SET 8 (Core 10) |
   | `defaultFirstCharacter` | `A` | The character of SET 5, where an ident entry starts (UI 10) |
   | `lastApt`, `lastVor`, `lastNdb`, `lastInt`, `lastUsr` | `""` | The last waypoint each waypoint type showed, a V2 ICAO, saved by the core's `SavedWaypoint` (UI 10) |
+  | `nearestAptMinRunwayLength` (core) | 1000 | SET 6: the shortest runway of a nearest airport in feet (UI 12) |
+  | `nearestAptSurface` (core) | `SURFACE_HRD_SFT` | SET 6: `ANY`, hard and soft, or `SURFACE_HRD`, `HRD` (UI 12); the trainer was found in ANY, the factory value is not known |
 - `settings/KLN89BUserRemarkSettings.ts`: the airport remarks, a `DefaultUserSettingManager` of the core's
   `RemarkSettingsTypes` of their own, which `KLN89BSettingSaveManager` saves with the other settings under the same key.
   The slots `rmk0` up to `REMARK_SLOT_COUNT` (100, 3-50), each empty or the waypoint's V2 ICAO and three lines of
@@ -206,6 +212,7 @@ them yet.
   `KLN89B.` keys after a power cycle and that the storage of session 1, which has none of them, gives the defaults.
   Session 6 added the user waypoints and `lastUsr`: written under `KLN89B.` keys, the KLN 90B's waypoint slots of the
   same aircraft neither read nor written, and back in a new boot over the saved storage, with their remarks (#563).
+  Session 7a added SET 6: a change writes only `KLN89B.` keys.
 - **How a core class gets the settings.** A core class takes the SDK's `UserSettingManager` of the core's settings
   type. The unit passes its manager through a variable typed as `UserSettingManager<KLN89BUserSettingsTypes>`: the
   interface widens to the core's type, the class `KLN89BUserSettings` does not, and a direct assignment fails on
@@ -247,7 +254,10 @@ placeholder page's cyclic field, by its page id; `aptPage`, `vorPage`, `ndbPage`
 scan's start, UI 10); `usrPage`, the USR type's `UsrPageState`, which adds the creation in progress (`creation`, the
 values of the L/L template and the R/D form entered so far, null while none runs); `bearingTo`, the choice of `To` or
 `Fr` of each type's bearing line; and `magvar`, the `MagvarState` of the core's
-`KLNMagvar`. State the unit keeps over a power cycle is a user setting instead.
+`KLNMagvar`. A `WaypointPageState` also has the flag `nearest`, true while the waypoint was reached through the type's
+nearest list (UI 12): `NearestStateTick` (`data/navdata/NearestStates.ts`) clears it at every calculation tick for a
+type whose waypoint the list no longer holds, whatever page shows, and the reset clears it, so that a power cycle
+brings the type back plain on the same waypoint. State the unit keeps over a power cycle is a user setting instead.
 
 `reset` forgets everything, in place, so that every holder of a reference to the memory sees the reset; it runs in
 the power supply's `onPowerOn` callback, before the first page is built (Core 1).
@@ -377,7 +387,8 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
 - **The scan lists** (`props.scanlists`): the core's `Scanlists`, built by `KLN89BCore` with the types of
   `SCANLIST_TYPES`, the APT, VOR, NDB, INT and user waypoint lists (`sup`, the core's name). The user waypoint list
   searches the repository through the facility loader and rebuilds itself on the repository's sync topic, so a
-  creation, a move and a deletion reach it. The airport list has no class filter, so it holds the heliports. Each
+  creation, a move and a deletion reach it. The airport list has no class filter, so it holds the heliports (the
+  nearest airport list leaves them out, below). Each
   list's `init()` runs at every power-on in the background (Core 1): the KLN 90B holds its Turn-On page until the
   lists are ready, the KLN 89 has no such gate, so a waypoint page shows a blank ident and dashes until its list has
   answered (UI 10). A rejected `init()` goes to the error page. `getNextWithPrefix` of the core steps within the
@@ -393,8 +404,37 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   VOR-DME and VORTAC, so no DME-only station becomes a reference. INT 2 uses it (UI 10).
 - **The airspace search** (`props.nearestUtils`): the core's `NearestUtils`, of which the unit uses only
   `getAirspacesAt`, for the environment of APT 3 (UI 10). The boot starts its `init()` in the background, which opens
-  its sessions at the facility database; a call before that has answered rejects, and APT 3 asks again later. Its
-  VOR searches open sessions the KLN 89 never uses: it has `NearestVor` (the roadmap, session 7).
+  its sessions at the facility database; a call before that has answered rejects, and APT 3 asks again later. The
+  unit builds it with `{vorSearches: false}`, so it opens none of the VOR sessions, and its VOR searches reject: the
+  KLN 89 has `NearestVor`.
+- **The nearest lists** (`data/navdata/NearestLists.ts`, `props.nearestLists`): five lists over the core's
+  `NearestList` (`klncore/src/data/navdata/NearestList.ts`), each the nine nearest within 200 NM around `gps.coords`,
+  the last known position without a fix. `list(type)` gives a type's list in rank order (`NearestType`: `APT`, `VOR`,
+  `NDB`, `INT`, `USR`), a copy at each call. The options are `NEAREST_PERIOD_MS`, a search every 16 s (the trainer,
+  2026-12-06, medium), and `resortEachTick` false: a list's tick refreshes bearing and distance and keeps the order,
+  which only a search sets (the trainer: the rank jumps 1, 3, 5, 7 at the pace of the search). `requestSearch()` makes
+  each list search at the next calculation tick; the power-on calls it (Core 1), so that the first search comes at the
+  first tick after the list's session exists. The lists' `init()` opens their sessions at the facility loader, in the
+  background; a request made before it is kept.
+    - **APT** (`AptList`): the core's airport list with the criteria of SET 6, its class mask keeping heliports out
+      (the sim's extended filter passes an airport without runways); its runway length is the length SET 6 shows, in
+      the unit of SET 8 (`data/NearestCriteria.ts`, `filterLengthFt`), not the stored feet. `updateAirportFilters()`
+      sets the filters again and requests a search; SET 6 calls it, and `NearestLists` itself when the setting
+      `altitudeUnit` changes, so that SET 8 need not remember it.
+    - **VOR** and **NDB**: the core's lists, VORs of every class.
+    - **INT** (`IntList`): over the loader's intersection session, asking for `INT_SEARCH_SIZE` (30) and dropping the
+      coded terminal points (`isCodedTerminalIntersection`) before they are loaded, so that nine remain near a large
+      airport; named terminal fixes stay (the trainer, 2026-11-28).
+    - **USR** (`UsrList`): over the loader's user session, which searches the repository alone, keeping the region of
+      `USER_WAYPOINT`. It follows the repository: `NearestLists` listens to its sync topic (`KLNfacilityrepo_sync`)
+      and requests a search of this list at the next calculation tick on every addition, move or removal (OTH 4, the
+      USR pages, the persistor's restore), and until then `list('USR')` leaves out an entry whose waypoint the
+      repository no longer holds as that object (removed, or removed and created again), so that a deletion shows at
+      once and the NRST menu never shows or saves a deleted waypoint (the final review of session 7a). A move by
+      `repository.update` changes the listed object itself, so its position shows at once; its rank follows the search.
+
+  `nearestRank(lists, type, facility)` (`data/navdata/NearestStates.ts`) is the 1-based rank of a waypoint by its
+  ICAO, or null. The tick cost is in the roadmap's block 7a.
 - **The time zone of a position:** the core's `TimezoneService`, the sim's `GET_TIMEZONE_INFO`, for APT 3.
 - **The remarks** (`props.remarks`): the core's `RemarksManager` over the unit's remark slots (Core 4), keyed by the
   waypoint's ICAO, of airports (APT 6) and user waypoints (USR 3). It refuses a new waypoint's remark when 100 are
@@ -509,7 +549,11 @@ While the overlay shows, the status column, the divider, the page area and the p
   instrument or one the unit does not know): the Initialization page ends its `NoSuch Wpt` message there.
 - **`pages/MainPage.tsx`:** the screen of the running unit. It keeps:
     - a **page stack** (`PageStack`) of `FourLinePage`s. Element 0 is the base page, the page of the page tree the
-      knobs select. `pushPage` shows a page outside the tree over it until `popPage`.
+      knobs select. `pushPage` shows a page outside the tree over it until `popPage`. `popPage()` closes the page on
+      top; `popPage(page)` closes the page named wherever it is in the stack, and the page beneath shows only when it
+      was on top. A pushed page that closes itself names itself, so that a page pushed over it in the meantime stays:
+      NRST pushes the menu over any page, also over one that waits for an answer and pops itself when it comes (the
+      creation of a user waypoint). Popping the base page, or a page not in the stack, throws.
     - an **overlay stack** (`OverlayStack`) of `FullScreenPage`s, with `pushOverlayPage`, `popOverlayPage` and
       `getOverlayPage`. While a full-screen page shows, the status column, the divider, the page area and the page bar
       are hidden, not covered. A pushed or popped overlay shows from the next tick.
@@ -521,7 +565,8 @@ While the overlay shows, the status column, the divider, the page area and the p
       page's scan handler and never pops a page (a working assumption). A knob never pops a full-screen page.
     - **`setPage(page)`** makes a page of the tree the base page from the next tick: the pages pushed over the old
       one are popped and destroyed, and the tree controller takes the new page, so that the knobs step the tree from
-      it. A page outside the tree throws.
+      it. A page outside the tree throws. **`showFirstPage(type, prepare?)`** does so with page 1 of a type, whatever
+      page of the type was shown last, through `PageTreeController.showFirstPage` (UI 2); the NRST menu's ENT uses it.
     - **The pushed pages of an entry** (UI 10): `showWaypointConfirmation` pushes the approval of a waypoint and
       returns false, pushing nothing, for a facility the unit has no page for; `selectDuplicateWaypoint` pushes the
       Duplicate Waypoint page and returns the promise of the pilot's choice; `startUserWaypointCreation` pushes the
@@ -547,12 +592,16 @@ extends. So every slot is a class of its own, and a page outside the tree that s
 class (`Usr0Page` names the USR page it replaced, so the type keeps that page number). The tree shows a new page's
 `standIn()`, the page itself unless its state asks for another one at once (USR 1 to USR 3 return USR 0 while the type's
 ident has no match, the ident `0` of an empty store included), so that no tick shows the page first.
+`showFirstPage(type, prepare)` builds page 1 of a type, calls `prepare` with it before its `standIn()` is chosen (the
+NRST menu shows the nearest waypoint there, so that USR 1 stands in USR 0 only without one) and makes the page it
+gives the base page; it throws when the type's first slot is not a page of the type.
 
 `pages/PageTrees.ts` has the one tree, `PAGE_TREE`, which `buildPageTree(props)` returns; later sessions take out the
 pages the aircraft does not have. Its table `SLOTS` has every page of every type: the class of a page that is built,
 or the number of a page and the roadmap session that builds it. The built pages so far are OTH 1 (`Oth1Page`), OTH 2
 (`Oth2Page`), OTH 4 (`Oth4Page`), OTH 5 (`Oth5Page`), SET 1 (`Set1Page`), SET 2 (`Set2Page`), SET 5 (`Set5Page`),
-SET 8 (`Set8Page`) and SET 12 (`Set12Page`), UI 9, and APT 1 to 6 (`Apt1Page` to `Apt6Page`), VOR 1 and 2
+SET 6 (`Set6Page`), SET 8 (`Set8Page`) and SET 12 (`Set12Page`), UI 9, and APT 1 to 6 (`Apt1Page` to
+`Apt6Page`), VOR 1 and 2
 (`Vor1Page`, `Vor2Page`), NDB 1 and 2 (`Ndb1Page`, `Ndb2Page`), INT 1 and 2 (`Int1Page`, `Int2Page`) and USR 1 to 3
 (`Usr1Page` to `Usr3Page`), UI 10. USR 0 (`Usr0Page`) has no slot: it stands in the slot of the USR page it replaced.
 For every other slot `placeholderPage(type, number, session)` in `pages/PlaceholderPage.tsx` is the factory that
@@ -574,13 +623,15 @@ last placeholder.
 | CLR | `page.clear()`: nothing handles it | To the field |
 | ENT | `page.enter()`: the approval handles it | To the field |
 | A key of keyboard mode (`EVT_KEY`) | The mode ends with the cursor; over the approval, which has no field, a key does nothing | To the field's `keyboard(key)`; a key nobody takes changes nothing and never pops a page |
-| MSG, OBS, ALT, NRST, Direct-To, the GPS APR switch | Not handled | Not handled |
+| NRST | The NRST menu pushed over the page (UI 12) | The page's cursor off as by CRSR, then the menu pushed; over the menu, whose cursor is always on, the menu popped |
+| MSG, OBS, ALT, Direct-To, the GPS APR switch | Not handled | Not handled |
 
 ENT runs async: its promise goes to `reportErrors`, so that an error of it reaches the error page.
 
 While a full-screen page shows, it takes every event: its `beforeControl()` hears first of every event of the unit's own
 controls but the power knob (`CONTROL_EVENTS`), its cursor takes the knobs, with its cursor off the knobs do nothing but
-the pulled knob's scan handler, and CRSR, CLR and ENT go to it.
+the pulled knob's scan handler, and CRSR, CLR and ENT go to it. NRST does nothing there, so it does nothing during the
+start-up pages.
 
 ## UI 3. The cursor and the fields
 
@@ -589,16 +640,20 @@ the pulled knob's scan handler, and CRSR, CLR and ENT go to it.
   field, ENT moves on only when a field handled it, and a field that turns readonly under the cursor loses it. It finds
   the fields in the order the children are declared; `isField` is duck typing (`"isReadonly" in el`). A page without
   a field has `NO_CURSOR_CONTROLLER`, and CRSR does nothing there. A page that appears with the cursor on calls
-  `setCursorActive(true)`, and `focusIndex(index)` for another field than the first (the Initialization page).
+  `setCursorActive(true)`, and `focusIndex(index)` for another field than the first (the Initialization page). When
+  the field under the cursor vanishes (it turns read-only or leaves the page), the cursor goes to the field at its
+  position, or to the field a page names by `setVanishedFieldTarget(provider)`: the provider is told the field that
+  went and returns the target, or null for the rule of the position. The waypoint pages with a nearest layout name
+  their first ident cell (UI 12).
 - **`Field`** (in `CursorController.ts`) is a `UiElement` with the knob, ENT, CLR and `keyboard(key)` handlers, the
   states `isFocused`, `isEntered` and `isReadonly`, and `isEnterAccepted`/`isClearAccepted`. Knob and CLR handlers
   return whether they handled the event; ENT returns an `EnterResult`. `keyboard(key)` takes a key of keyboard mode
   (UI 11) and returns whether the field took it; a field that takes none returns false, and every field of a later
   session implements it.
 - **The controls so far:** the fields are `CyclicField`, `Button`, the editors and the selects, the ident controls
-  and `BearingField` of the waypoint pages, `DuplicateList` (UI 10) and the rows of OTH 4 and OTH 5 (UI 9);
-  `TextDisplay` is readonly text, not a field. `CyclicField`, `Button`, `BearingField`, `DuplicateList` and the list
-  rows take no key.
+  and `BearingField` of the waypoint pages, `DuplicateList` (UI 10), the rows of OTH 4 and OTH 5 (UI 9), the rank
+  `RankField` and the length `LengthSelect` of SET 6 (UI 12); `TextDisplay` is readonly text, not a field.
+  `CyclicField`, `Button`, `BearingField`, `DuplicateList`, the list rows, `RankField` and `LengthSelect` take no key.
     - `controls/displays/TextDisplay.tsx`: readonly text. A change of `text` shows in the next tick.
     - `controls/selects/CyclicField.tsx`: texts of one width with the marker `>` in the cell before them (3-17). With
       the cursor on it, CLR steps to the next text and wraps. The marker is outside the underlined element (the
@@ -859,6 +914,15 @@ the one shown, wrapping; the cursor stays.
   so it stands after SET 11, as the KLN 90B puts its page after its last real one. `SIM SETTINGS` and `GPS Acq:` with a
   `KnobSelect` of `Real` and `Fast` over `fastGpsAcquisition`; a change to Fast calls `GPS.startFast()` after saving
   (Core 12).
+- **`Set6Page`** (3-28; the trainer, 2026-12-06), the criteria of the nearest airports: `NEAREST APT`, `CRITERIA`,
+  `Length:` with a `LengthSelect` and `Surface:` with a `KnobSelect` of `HRD` and `ANY` over `nearestAptSurface`. The
+  length is 1000 to 5000 ft in steps of 100, or 300 to 1500 m in steps of 100 with SET 8 in meters, shown with four
+  digits (`0300m`), and wraps at both ends; the setting holds feet, and the page shows it converted to the unit, rounded
+  to 100 of it and clamped to the unit's range (`data/NearestCriteria.ts`: `shownLength`, `stepLength`,
+  `filterLengthFt`). `LengthSelect` (`controls/selects/`) looks as a `KnobSelect` and pads its text to the longer
+  unit, so that the underline covers the same cells. Every change saves the setting and calls
+  `nearestLists.updateAirportFilters()`, so that the list follows at the next calculation tick; ENT and CLR do nothing.
+  The outer knob stops at the length, because the mode field to its left comes with session 13.
 - **`WaypointListPage`** (`pages/WaypointListPage.tsx`; 3-65, 3-66; the trainer, 2026-12-05, T22 to T25), the base of
   OTH 4 and OTH 5: a header in row 0 and three rows of entries, sorted by ident as the scan list (`byIdent`), read anew
   whenever the subclass's store changes (`subscribe`). The three rows are cursor stops with or without an entry; CRSR
@@ -903,7 +967,8 @@ type shares.
   page's display tick loads the saved last waypoint, or the list's first entry when none is saved or the saved one no
   longer loads, once per page instance. An empty list leaves the dashes.
 - **The scan** with the cursor off (`scanLeft`/`scanRight`) steps the list from the waypoint shown, or from
-  `lastMatch`, and stops at both ends. It has the KLN 90B's `ScanHandler` with its speed-up, but takes every event: a
+  `lastMatch`, and stops at both ends; in front of the list's first entry lies the type's nearest list (UI 12). It
+  has the KLN 90B's `ScanHandler` with its speed-up, but takes every event: a
   step starts where the one before it arrives, and only the latest step's waypoint shows. With the cursor on an ident
   cell the pulled knob scans within the idents that share the cells before the cursor (`getNextWithPrefix`, step by
   step at the speed-up's count, stopping at the group's end); on the first cell that is the whole list. With the
@@ -1098,6 +1163,68 @@ The KLN 90B's keyboard mode with one mode for the one page area (spec of session
 - **Shown.** `*KYBD*` replaces `*CRSR*` in the status column (UI 4), steady, and stays over the approval, so that
   Enter, Enter, Enter can enter an ident, look it up and approve it.
 
+## UI 12. The NRST menu and the nearest pages
+
+The design of session 7a (`docs/superpowers/specs/2026-12-06-session-7a-nearest-design.md`, section 8) has every
+layout with its cells; the trainer's readings are in [the trainer record](../../docs/kln89-trainer-record.md), the block
+of 2026-12-06. The lists themselves are in Core 11.
+
+- **The NRST menu** (`pages/NearestMenuPage.tsx`, 3-26): `NEAREST` and the choices `APT?` to `CTR?`, three to a row, a
+  page of the page area that `MainPage` pushes on NRST over any page of the frame, a pushed page included; NRST over
+  the menu, or CLR, pops it, and the page before shows with its cursor off. A cursor that was on in the page below is
+  turned off first as by CRSR, which cancels an entry in progress. The cursor is on from the start, on `APT?` every
+  time, so the status column shows `*CRSR*` and `Ent` flashes; no page bar. Each choice is a `MenuChoice`, a `Button`
+  with the data field's look whose ENT keeps the cursor. The outer knob walks the choices in reading order and stops
+  at `APT?` and `CTR?`; the inner knob, pushed or pulled, and CRSR do nothing and are taken, so that `MainPage` never
+  pops the menu for them; in keyboard mode no key does anything. ENT on a waypoint type with an empty list (also
+  before its first search has answered) shows `No` / `Nrst` in the scratchpad, and the menu stays. Otherwise the menu
+  pops itself by identity and `MainPage.showFirstPage` shows page 1 of the type with the list's rank 1 as a nearest
+  waypoint (`showNearest`), the cursor off; every page pushed under the menu closes with it. ENT on `SUA?`, `FSS?` or
+  `CTR?` pushes `NearestPlaceholderPage` in the menu's place (`Not built yet` / `Session 7b`, no field, no page bar),
+  which CLR pops; a knob pops it and acts on the page beneath, as on every pushed page.
+- **The nearest state** (3-27, 3-29): `WaypointPage.showNearest(facility)` shows a waypoint as `changeFacility` does
+  (saved as the type's last waypoint, the scan synced), drops a click's search, a scan step and the load of the first
+  waypoint that still run, and sets the state's `nearest` (Core 6). The menu, the scan into the list and the
+  continuous nearest call it; only a page of the tree may (it throws on an approval and on a page of its own state).
+  Every other way to a waypoint goes through `changeFacility`, which clears the flag. `rank()` is the waypoint's rank
+  in the type's list while the flag is set, looked up at each call (`nearestRank`), and null on an approval or a page
+  of its own state. When the list no longer holds the waypoint, the page's display tick clears the flag, as
+  `NearestStateTick` does at the calculation tick whatever page shows, and the waypoint stays plain when it comes
+  back into the list (a call).
+- **The rank** (`controls/RankField.tsx`): one cell, screen cell 14 of row 0, on every page of the type, the digit
+  flashing; blank while the page has no rank. Each page puts it among its children right after the ident
+  (`newRankField`). It is a cursor stop only where the page says so, read anew at every step (`isReadonly`): APT 1 and
+  APT 2 at rank 1 (`rankIsStop`). With the cursor it has the data field's look; the inner knob, CLR and ENT do
+  nothing there.
+- **The nearest layouts** (`pages/NearestLayout.tsx`; 3-45, 3-46, 3-49, 3-51): APT 1 shows the elevation, the name, the
+  longest runway as APT 4 writes its row (`*No Runway Data` without runways, a call) and the bearing line; APT 2 the
+  city, the state or country with `HELIPORT`, `MILITARY` or `PRIVATE`, and the bearing line; VOR 1 and NDB 1 the name, a
+  blank row and the bearing line in place of the position. INT 1, USR 1 and every other page are the plain page with
+  the rank. Each part of a layout stands in a span of its own, the other layout's hidden by `d-none`; the page draws
+  the layout of `isNearestShown()`, and its display tick redraws when that changes, also when another page cleared the
+  state on the same waypoint. The cursor stops are the plain page's with the rank stop and, on APT 1, VOR 1 and NDB 1,
+  the bearing field (APT 2 has one in both layouts); the name and the city are text the cursor skips.
+- **A field that vanishes under the cursor** (the layout turns plain under the cursor on a bearing field or the rank)
+  sends the cursor to the first ident cell, the cursor staying on: the page names that cell by
+  `setVanishedFieldTarget` (`sendVanishedCursorToIdent`), a call without a source.
+- **The continuous nearest** (3-29; the trainer, 2026-12-06; `followNearest`): the cursor parked on the rank stop of
+  APT 1 or APT 2. A search that ranks another airport first takes the rank stop away under the cursor (the stop is
+  only at rank 1), so the cursor moves to the ident; the provider of the vanished field notes that the rank stop went,
+  and the next display tick shows the list's new rank 1 as a nearest waypoint and puts the cursor back on the rank.
+  The page so follows the list at the pace of its search. Nothing follows when the list is empty, or when the shown
+  airport left a list that is not empty (the cursor stays on the ident, a call), or when the cursor has moved on.
+- **The scan through the nearest list** (3-27, 3-28; the trainer, 2026-12-05; `WaypointPage.scanNearest`), with the
+  cursor off, or on the first ident cell (the trainer's session 4 block of 2026-12-05: there the pulled scan runs over
+  the whole list, as with the cursor off), on a page of the tree: on a nearest waypoint of rank r counter-clockwise goes to rank r - 1 and stops at
+  rank 1, clockwise to rank r + 1, and past the last rank to the scan list's first entry, plain (the same waypoint, made
+  plain, when it is that entry). On the scan list's first entry, or on an ident without a match whose scan starts
+  there (#202), counter-clockwise goes to the last rank; with an empty list nothing happens. The end of the scan list
+  does not wrap into the nearest list. One click is one step in the nearest list, without the speed-up (a call). A step
+  into or within the list shows at once from the list in memory; the step out loads the scan list's entry
+  (`ScanHandler.jump`), and while it loads, a clockwise click chains from that entry and a counter-clockwise click
+  goes back to the last rank (a call). The prefix scan, with the cursor on a later ident cell, runs through the scan
+  list only.
+
 # Part 3: Tests
 
 The tests run with Vitest in two stages, projects of `vitest.config.mts`; `test/setup.ts` installs the core's fakes
@@ -1109,7 +1236,7 @@ of the sim's globals (`@klncore/testing/sim/`) for both:
   the memory navdata, the cell rules of the ident controls, the formats of a position and the airport rows
   (`AirportRows.test.ts`), the user waypoint slots and their persistor (`UserWaypointPersistor.test.ts`, which also
   holds the repository's limit by behavior: the 501st add is refused and stored nowhere), and the page tree's slot
-  lookup (`PageTreeController.test.ts`).
+  lookup (`PageTreeController.test.ts`), the rules of SET 6's length (`NearestCriteria.test.ts`).
 - **render** (happy-dom): `test/render/`. A booted unit on the fake clock, its screen read by position: among them
   the start-up step by step (`PowerOn.test.ts`), each start-up page, the editors (`editors/`), OTH 1, OTH 2, SET 1,
   SET 2, SET 5, SET 8 and SET 12, the waypoint pages, the airport pages (`AptPage.test.ts`, `Apt6Page.test.ts`), the
@@ -1117,7 +1244,10 @@ of the sim's globals (`@klncore/testing/sim/`) for both:
   and OTH 5, the approval and the Duplicate Waypoint page (`pages/`), the
   ident controls and the bearing line (`controls/`), keyboard mode (`controls/PageContainer.test.ts`,
   `services/KeyboardService.test.ts`), the receiver (`Receiver.test.ts`), the services in the props
-  (`Wiring.test.ts`: the scan lists, the nearest VOR, the magnetic model) and the storage.
+  (`Wiring.test.ts`: the scan lists, the nearest VOR, the magnetic model) and the storage; the
+  nearest lists over the memory navdata (`NearestLists.test.ts`), the NRST menu (`pages/NearestMenuPage.test.ts`), the
+  rank, the layouts, the continuous nearest and the scan through the nearest list (`pages/NearestPages.test.ts`), and
+  SET 6 (`pages/Set6Page.test.ts`).
 
 The flight stage comes with session 8. A behavior gets its test at the cheapest stage that sees it. The core's own
 classes are tested in `klncore`.
@@ -1171,6 +1301,9 @@ classes are tested in `klncore`.
   circle bearing and distance), `destination` (the point at a bearing and distance, on the sim's earth by default),
   `expectedRows` (rows 2 to 4 for a waypoint seen from a reference), and `heldReferenceSearches`, which replaces the
   unit's nearest VOR search by one whose answers the test gives.
+- **`nearest.ts`:** `showNearest(unit, type, rank)` shows page 1 of the type with the waypoint of any rank of its
+  nearest list as a nearest waypoint, as the menu does for rank 1; `moveAircraft(lat, lon)` moves the aircraft in the
+  sim, which the receiver follows at the next calculation tick; `CALC_TICK` and `NM`.
 - **`waypointPages.ts`:** `showPage(unit, type, number)`, the page area's rows and mask (`pageRows`, `pageMask`) and
   `testFacility`. **`identEntry.ts`:** `SET5_KEY`, the storage key of SET 5, and `typeIdent`, an ident entered in an
   untyped field by the knobs.
@@ -1260,3 +1393,16 @@ KLN 90B, read from a figure where nothing better shows it, or chosen, and marked
   page; on OTH 4 and OTH 5 a row under the cursor with the prompt look, ENT and the inner knob doing nothing on a row
   without the question, the outer knob clockwise dropping the question and moving down, and a list that shrinks below
   its scroll showing its last entries.
+
+- The calls of session 7a (its design, section 11, and the build): the first search of each nearest list at the first
+  calculation tick after every power-on, by a request; the menu's counter-clockwise stop at `APT?` until session 13; a
+  waypoint that left its nearest list not regaining its rank; one step per click inside the nearest list; the cursor on
+  the first ident cell when its field of the nearest layout vanishes; the lists searched around the last known
+  position without a fix; NRST over a pushed page, and NRST doing nothing during the start-up; SET 6's defaults,
+  1000 ft and `ANY`; the shown length rounded to 100 of the unit and used as the filter; `*No Runway Data` as the
+  runway row of a nearest airport without runways; the placeholder of `SUA?`, `FSS?` and `CTR?` with its text and its
+  CLR; no follow of the continuous nearest when the parked airport left a list that is not empty; an approval reached
+  while the menu is pushed over its creation page landing above the menu; ENT on a waypoint choice closing every
+  pushed page, an approval or a Duplicate list in progress included; no key doing anything on the menu in keyboard
+  mode; a click while the step out of the nearest list loads chaining from the scan list's first entry, and a
+  counter-clockwise click then going back to the last rank.

@@ -23,4 +23,8 @@ export type CoreUserSettingsTypes = {
     clockOffset: number;
     /** The fictional setting that sets the receiver's memory to the true state at power-on (GPS) */
     fastGpsAcquisition: boolean;
+    /** Whether the nearest airports include soft-surface runways (true) or hard surface only (false), see NearestSurfaces (NearestList) */
+    nearestAptSurface: boolean;
+    /** The shortest runway in feet that a nearest airport must have (NearestList) */
+    nearestAptMinRunwayLength: number;
 }

@@ -10,7 +10,7 @@ import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {SidStar} from "../../data/navdata/SidStar";
 import {Flightplan} from "../../data/flightplan/Flightplan";
 import {ModeController} from "../../services/ModeController";
-import {bearingBetween} from "../../data/navdata/Bearing";
+import {bearingBetween} from "@klncore/data/navdata/Bearing";
 
 
 export class SuperNav5Field3Selector extends SelectField {

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import {describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
+import {SURFACE_HRD_SFT} from '@klncore/data/navdata/NearestSurfaces';
 import {KLN89BUserSettings} from '../../../src/settings/KLN89BUserSettings';
 
 describe('KLN89BUserSettings', () => {
@@ -25,12 +26,14 @@ describe('KLN89BUserSettings', () => {
         expect(settings.getSetting('lastInt').get()).toBe('');
         expect(settings.getSetting('lastApt').get()).toBe('');
         expect(settings.getSetting('lastUsr').get()).toBe('');
+        expect(settings.getSetting('nearestAptMinRunwayLength').get()).toBe(1000);
+        expect(settings.getSetting('nearestAptSurface').get()).toBe(SURFACE_HRD_SFT);
     });
 
     it('declares exactly these settings', () => {
         const names = new KLN89BUserSettings(new EventBus()).getAllSettings().map(s => s.definition.name).sort();
         expect(names).toEqual(['altitudeUnit', 'baroUnit', 'barosetting', 'clockOffset', 'defaultFirstCharacter', 'distanceUnit',
             'fastGpsAcquisition', 'lastAlmanacDownload', 'lastApt', 'lastEphemeris', 'lastInt', 'lastLatitude', 'lastLongitude', 'lastNdb', 'lastUsr',
-            'lastVor', 'localTimeOffset', 'powercycles', 'timezone']);
+            'lastVor', 'localTimeOffset', 'nearestAptMinRunwayLength', 'nearestAptSurface', 'powercycles', 'timezone']);
     });
 });

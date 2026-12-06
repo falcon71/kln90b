@@ -159,13 +159,13 @@ export class WaypointConfirmPage extends FourLinePage {
     }
 
     public enter(): Promise<EnterResult> {
-        this.mainPage.popPage();
+        this.mainPage.popPage(this);
         this.result.approved();
         return Promise.resolve(EnterResult.Handled_Keep_Focus);
     }
 
     public clear(): boolean {
-        this.mainPage.popPage();
+        this.mainPage.popPage(this);
         this.result.cleared();
         return true;
     }

@@ -23,8 +23,11 @@ export class Button implements Field {
     /**
      * @param text the prompt
      * @param enterCallback called when ENT is pressed with the cursor on the button
+     * @param look the cursor's look: a prompt's by default. A choice that has the data field's look passes
+     *             UnderlineStaysLit (the NRST menu, the KLN 89 trainer, 2026-12-06)
      */
-    public constructor(public readonly text: string, private readonly enterCallback: () => void) {
+    public constructor(public readonly text: string, private readonly enterCallback: () => void,
+                       private readonly look: CursorLook = CursorLook.AllDark) {
     }
 
     public render(): VNode {
@@ -40,7 +43,7 @@ export class Button implements Field {
         if (!TickController.checkRef(this.ref)) {
             return;
         }
-        showFieldLook(this.ref.instance, this.isFocused, blink, CursorLook.AllDark);
+        showFieldLook(this.ref.instance, this.isFocused, blink, this.look);
     }
 
     outerLeft(): boolean {

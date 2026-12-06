@@ -57,7 +57,7 @@ import {NavMode, VolatileMemory} from "./data/VolatileMemory";
 import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
 import {RemarksManager} from "@klncore/settings/RemarksManager";
 import {KLN90BUserRemarkSettings, NUM_REMARKS} from "./settings/KLN90BUserRemarkSettings";
-import {Nearestlists} from "./data/navdata/NearestList";
+import {Nearestlists} from "./data/navdata/Nearestlists";
 import {NearestAirportFinder} from "./data/navdata/NearestAirportFinder";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
 import {isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";

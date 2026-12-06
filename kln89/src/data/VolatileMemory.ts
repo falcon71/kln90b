@@ -10,6 +10,12 @@ export interface WaypointPageState {
     ident: string;
     /** The scan's start when facility is null (#202) */
     lastMatch: IcaoValue | null;
+    /**
+     * Whether the waypoint was reached through the type's nearest list, so that its pages show its rank (KLN 89 3-27,
+     * 3-29; spec of session 7a, section 8.3). Not saved: a power cycle brings the type back plain (the KLN 89 trainer,
+     * 2026-12-06)
+     */
+    nearest: boolean;
 }
 
 /**
@@ -87,7 +93,7 @@ export class VolatileMemory {
 }
 
 function freshWaypointPage(): WaypointPageState {
-    return {facility: null, ident: '', lastMatch: null};
+    return {facility: null, ident: '', lastMatch: null, nearest: false};
 }
 
 function freshUsrPage(): UsrPageState {

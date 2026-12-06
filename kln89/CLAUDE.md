@@ -14,18 +14,24 @@ position by coordinates or by a waypoint's ident), SET 2 (date, time, zone), SET
 entry), SET 8 (units), SET 12 (the page of fictitious settings, with fast GPS acquisition), APT 1 to 6 (the airport,
 its runways, frequencies and remarks), VOR, NDB and INT 1 and 2, USR 0 to 3 (the user waypoints: their creation,
 position, reference and remarks), OTH 4 (the user waypoints, with deletion) and OTH 5 (the waypoints with remarks,
-with deletion) are built, every other page is a placeholder that names the roadmap session that builds it. A waypoint
+with deletion), SET 6 (the criteria of the nearest airports) and the NRST menu with the nearest airports, VORs, NDBs,
+intersections and user waypoints are built, every other page is a placeholder that names the roadmap session that
+builds it; the menu's `SUA?`, `FSS?` and `CTR?` lead to a placeholder of session 7b. A waypoint
 is called up by its ident, with the fill-in of the first matching ident, or by scanning with the pulled inner knob,
 within a typed prefix with the cursor on; an ident entered in an untyped field (SET 1, `WPT:` of the Initialization
 page, `Ref` of INT 2 and USR 2) is approved on the waypoint's page, and several waypoints of one ident are told apart
 on the Duplicate Waypoint page. A user waypoint is created on USR 0 by coordinates, by a radial and a distance from a
 reference, or at the present position, and also from an ident no waypoint has, entered in SET 1 or a `Ref` field,
-through a creation page pushed over the field. In keyboard mode the PC keyboard types into every field. The unit runs
+through a creation page pushed over the field. NRST pushes the menu over any page of the frame, and ENT on a
+waypoint type shows page 1 of the type at rank 1 of its nearest list, the nine nearest within 200 NM, searched about
+every 16 s; each list lies in front of its type's scan list, a waypoint reached through it shows its rank on every
+page of the type, APT 1, APT 2, VOR 1 and NDB 1 have their nearest layouts, and the cursor parked on the rank of APT 1
+or APT 2 follows the nearest airport. In keyboard mode the PC keyboard types into every field. The unit runs
 the GPS receiver of the core: after an acquisition time it has a fix, its clock follows the satellites, and SET 2 and
 the Initialization page lock the date and the time while it has one. Bearings are magnetic by the unit's own model.
 The date, the time offset, the zone, the last position, the units, the SET 5 character, the last waypoint of each
-waypoint page, the user waypoints and the remarks are kept over a power cycle. The unit reads the aircraft's barometer
-setting, altitude, selected course and heading as values, and the navdata through the core.
+waypoint page, the user waypoints, the remarks and the criteria of SET 6 are kept over a power cycle. The unit reads
+the aircraft's barometer setting, altitude, selected course and heading as values, and the navdata through the core.
 
 For the wiring that takes several files to see, read **[docs/architecture.md](docs/architecture.md)**.
 
@@ -76,10 +82,12 @@ document of `docs/`, not only in the roadmap.
   it deletes them. The boot restores the user waypoints before that check (`KLN89BCore`), or their remarks would go.
 - **A user waypoint is a position only** (2-3, 2-8), on the page type USR of its own, up to 500
   (`MAX_USER_WAYPOINTS`). The KLN 90B's user airports, VORs and NDBs have no counterpart here.
-- **Heliports are airports like any other,** where the KLN 90B leaves them out of the airports it chooses by itself
-  (its nearest lists filter by the airport class): the KLN 89's data base holds them and APT 1 names them `HELIPORT`
-  (3-45). They are in the airport scan list and on the APT pages; whether the nearest airports include them is
-  decided with the nearest pages (the roadmap, session 7; design of session 5, section 6a).
+- **Heliports are airports, but never nearest airports:** the KLN 89's data base holds them and APT 1 names them
+  `HELIPORT` (3-45), so they are in the airport scan list and on the APT pages (design of session 5, section 6a).
+  The nearest airports leave them out, as the KLN 90B's do, by the class mask of the core's airport filter (a heliport
+  among the nearest airports would confuse a fixed-wing pilot; the maintainer, 2026-12-06, design of session 7a,
+  section 6): the sim's extended filter passes an airport without runways, so the runway criteria alone would not drop
+  it. The APT scan list keeps them (the maintainer, 2026-12-06).
 - **No take-home mode** (4-48), neither its warning page nor the speed and heading fields of SET 1. The KLN 90B
   needed it only while there was no aircraft to fly it in.
 - **From the KLN 90B, beyond the guide:** keyboard input, the EFB import and export of the route, the mirror of FPL 0
@@ -123,7 +131,8 @@ document of `docs/`, not only in the roadmap.
   Duplicate Waypoint page) and add to it rather than build facilities of their own;
   `GatedFacilityClient` holds a facility call back until the test releases it, for the late answers.
   `userWaypoints.ts` (`addUserWaypoint`) stores a user waypoint as a creation does, and `geo.ts` computes the expected
-  radials, distances and positions of INT 2 and USR 2 independently of the unit's code.
+  radials, distances and positions of INT 2 and USR 2 independently of the unit's code. `nearest.ts` shows a waypoint
+  of any rank of a type's nearest list (`showNearest`) and moves the aircraft (`moveAircraft`), for the nearest tests.
   docs/architecture.md, part 3, has the details. Test support both units need moves from `kln90b/test/harness/` to
   `klncore/testing/` piece by piece; the sim fakes, the navdata fakes and the receiver's boot are there already. A
   behavior gets its test at the cheapest stage that can see it.
@@ -140,11 +149,18 @@ document of `docs/`, not only in the roadmap.
   (the core's `Scanlists`, of which the unit builds the APT, VOR, NDB, INT and user waypoint lists), `magvar` (the
   core's `KLNMagvar`), `nearestVor` (the nearest VOR of the database, for `Ref` of INT 2 and USR 2), `remarks` (the
   core's `RemarksManager` over 100 slots of `KLN89BUserRemarkSettings`, whose `REMARK_LINE_LENGTH` is the one place
-  that names the line length) and `nearestUtils` (the core's; the boot opens its sessions in the background, the
-  airport pages use only `getAirspacesAt`, and a call before its init has answered fails). Before it builds the scan
+  that names the line length), `nearestUtils` (the core's, built with `{vorSearches: false}`, so it opens no VOR
+  session; the boot opens its airspace session in the background, the airport pages use only `getAirspacesAt`, and a
+  call before its init has answered fails) and `nearestLists` (`data/navdata/NearestLists.ts`: the five nearest lists
+  over the core's `NearestList`, APT, VOR, NDB, INT and USR, around `gps.coords`, every 16 s, the order set only by a
+  search; the APT list with the criteria of SET 6, the INT list asking for 30 and dropping the coded terminal points,
+  the USR list over the repository alone, which follows the repository's changes: a search at the next calculation
+  tick, and no waypoint the repository no longer holds in the meantime; the APT list filters again when the altitude
+  unit of SET 8 changes). Before it builds the scan
   lists, the boot restores the user waypoints from their slots into the repository (`UserWaypointPersistor`, which
   then saves every change), and then lets the remark store drop the remarks of missing waypoints (#563).
-  `KLN89BPlatform` supplies what comes
+  Every power-on asks each nearest list for a search at the next calculation tick (`requestSearch()`), so that NRST
+  right after it finds the nearest. `KLN89BPlatform` supplies what comes
   from outside the sim's globals: the facility client, which tests replace with the memory client, and the receiver's
   measurement strategy, antenna attitude and signal random. The boot does not wait for the facility database to
   initialize; a timer of its own logs a facility call that has not answered after 60 s.
@@ -160,9 +176,13 @@ document of `docs/`, not only in the roadmap.
   answered. At a power-off the page manager shows the `NullPage`. The unit follows only its knob until session 9 reads the aircraft's power.
 - **Ticks:** the core's `TickController` runs the display at 250 ms; every fourth tick is the dark phase of every
   flash. The calculation tick of 1 s runs `InputsTick`, in the KLN 90B's order: the core's `IndicatorInputs` (the
-  indicator, then the heading), the receiver, then `Airdata`, and then `KLNMagvar` at the receiver's new position. The inputs read through the unit's `Interconnect`
-  (`src/Interconnect.ts`, the ports of the KLN 89's connector, none of which fails). The loops run only while the
-  unit is powered, and so also while the start-up pages show: the receiver searches from the power-on.
+  indicator, then the heading), the receiver, then `Airdata`, and then `KLNMagvar` at the receiver's new position;
+  after it the five nearest lists, each a calculation tickable that refreshes bearing and distance and searches when
+  its period is up or a search was requested, and last `NearestStateTick` (`data/navdata/NearestStates.ts`), which
+  clears the nearest state of a type whose waypoint left its list, whatever page shows. The inputs read through the
+  unit's `Interconnect` (`src/Interconnect.ts`, the ports of the KLN 89's connector, none of which fails). The loops
+  run only while the unit is powered, and so also while the start-up pages show: the receiver searches from the
+  power-on.
 - **Receiver:** the core's `GPS` (`klncore/src/gps/`), built by `KLN89BCore` with the platform's measurement strategy,
   antenna attitude and signal random, the option `gpsAltitude`, no take-home mode and `NO_RECEIVER_FAILURES` until the
   failure system comes. The receiver resets itself on the power event, from a subscriber built after it. The
@@ -188,10 +208,17 @@ document of `docs/`, not only in the roadmap.
       that does not handle a knob is popped and the knob dispatched again (the KLN 89 trainer). The approval of a
       waypoint (`WaypointConfirmPage`), the Duplicate Waypoint page and the creation of a user waypoint from an
       untyped field (`UserWaypointCreationPage`) are pushed on the page stack; during the start-up the Duplicate list
-      is a full-screen page on the overlay stack (`StartupDuplicateWaypointPage`).
+      is a full-screen page on the overlay stack (`StartupDuplicateWaypointPage`). NRST pushes the NRST menu
+      (`NearestMenuPage`) over any page of the frame, the pushed pages included, and pops it when it shows; ENT on a
+      waypoint type closes every pushed page and shows page 1 of the type through `MainPage.showFirstPage`. A pushed
+      page that closes itself names itself (`MainPage.popPage(page)`), so that a page pushed over it in the meantime
+      (the menu) stays.
     - The waypoint pages (`WaypointPage` and its APT, VOR, NDB, INT and USR classes, one per slot) keep what they show
-      in the volatile memory, per type. The USR pages (`UsrPage.tsx`) swap USR 0, the creation choices, in for the
-      page shown while the ident has no match, and back once it matches; USR 0 has no slot of its own. A creation in
+      in the volatile memory, per type, with the flag `nearest` of a waypoint reached through the type's nearest list
+      (`showNearest`: the menu, the scan into the list, the continuous nearest). The rank is never stored: each display
+      tick looks it up in the list (`RankField`, cell 14 of row 0 on every page of the type). The USR pages
+      (`UsrPage.tsx`) swap USR 0, the creation choices, in for the page shown while the ident has no match, and back
+      once it matches; USR 0 has no slot of its own. A creation in
       progress, by the L/L template of USR 1 or the R/D form of USR 2, is the type's state, so both forms belong to
       one creation. OTH 4 and OTH 5 share the list base `WaypointListPage`: three rows, the delete question on CLR,
       ENT to delete. Two ident controls share the rules of a cell (`controls/IdentCells.ts`): the page
@@ -209,8 +236,11 @@ document of `docs/`, not only in the roadmap.
       `controls/editors/` (date, time, latitude, longitude, the local time offset, the remark line of APT 6, the
       radial and the distance, on `Editor`; and `WaypointEditor`), the selects `ZoneSelect` and `KnobSelect`, the
       cells of `WaypointSelector`, `BearingField` (the bearing line, `To` and `Fr` by CLR), `DuplicateList`, the
-      satellite number of OTH 2, a field of that page, and the rows of the lists of OTH 4 and OTH 5, fields of
-      `WaypointListPage`. The prompts of USR 0 are `Button`s. `TextDisplay` is readonly text, not a field. A page may
+      satellite number of OTH 2, a field of that page, the rows of the lists of OTH 4 and OTH 5, fields of
+      `WaypointListPage`, `RankField` (the rank, a cursor stop only at rank 1 of APT 1 and APT 2) and `LengthSelect`
+      (the length of SET 6). A page can name the field the cursor goes to when the field under it vanishes
+      (`CursorController.setVanishedFieldTarget`; the waypoint pages name their first ident cell).
+      The prompts of USR 0 are `Button`s. `TextDisplay` is readonly text, not a field. A page may
       change its number of sub-pages while it shows (OTH 2 does) by setting `numPages` in its display tick.
     - `StatusColumn.tsx` holds the status column: the prompts, the mode, the page id, `*CRSR*` or `*KYBD*`, a page's
       own row 4, and the scratchpad.
@@ -218,7 +248,9 @@ document of `docs/`, not only in the roadmap.
   power cycles, the barometer setting, the receiver's clock offset, the zone and the offset of LCL, the last position,
   the receiver's almanac and ephemeris records, fast GPS acquisition, the three units of SET 8, the character of SET 5
   (`defaultFirstCharacter`) and the last waypoint of each waypoint page (`lastApt`, `lastVor`, `lastNdb`, `lastInt`,
-  `lastUsr`, a V2 ICAO saved by the core's `SavedWaypoint`) (`settings/KLN89BUserSettings.ts`). The remarks of airports
+  `lastUsr`, a V2 ICAO saved by the core's `SavedWaypoint`) and the criteria of SET 6, `nearestAptMinRunwayLength`
+  (feet, default 1000) and `nearestAptSurface` (`SURFACE_HRD_SFT`, ANY, by default), names of the core's type
+  (`settings/KLN89BUserSettings.ts`). The remarks of airports
   and user waypoints are settings of their own under the same key prefix (`settings/KLN89BUserRemarkSettings.ts`): the
   slots `rmk0` to `rmk99`, each the waypoint's V2 ICAO followed by three lines, and `remarkFormat`, 2 from the start,
   so the core's conversion of the KLN 90B's old slots never runs here. `REMARK_LINE_LENGTH` there is the only place
