@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {BoundaryType, GeoCircle, LodBoundary} from '@microsoft/msfs-sdk';
+import {BoundaryType, GeoCircle, GeoPoint, LodBoundary} from '@microsoft/msfs-sdk';
 import {airspace, arcSectorAirspace, circularAirspace, multiShapeAirspace} from '../../../../testing/navdata/airspaces';
 import {BoundaryUtils} from '../../../../src/data/navdata/BoundaryUtils';
 import {distanceNm, LatLon, pointFrom} from '../../../../testing/navdata/geometry';
@@ -372,5 +372,79 @@ describe('distanceToBoundaryNm (#189)', () => {
         const nearCircle = pointFrom({lat: 47, lon: 9}, 270, 6);
 
         expect(Math.abs(BoundaryUtils.distanceToBoundaryNm(two, nearCircle.lat, nearCircle.lon) - 1)).toBeLessThan(0.06);
+    });
+});
+
+// Session 7b of the KLN 89: the point behind the distance, for the bearing to the nearest border of SUA 1. Geometry only.
+describe('nearestEdgePoint (session 7b of the KLN 89)', () => {
+    const square = new LodBoundary(airspace('SQUARE', BoundaryType.Restricted, [[47.1, 8.1], [47.1, 8.3], [46.9, 8.3], [46.9, 8.1]]));
+
+    it('nearestEdgePoint gives the point on the west edge of a square east of the aircraft', () => {
+        const out = new GeoPoint(0, 0);
+        const distance = BoundaryUtils.nearestEdgePoint(square, 47.0, 8.0, out);
+
+        expect(out.lat).toBeCloseTo(47.0, 6);
+        expect(out.lon).toBeCloseTo(8.1, 6);
+        expect(distance).toBe(BoundaryUtils.distanceToBoundaryNm(square, 47.0, 8.0));
+        expect(distance).toBeGreaterThan(4);
+    });
+
+    it('nearestEdgePoint measures to the edge from inside too', () => {
+        const out = new GeoPoint(0, 0);
+        const distance = BoundaryUtils.nearestEdgePoint(square, 47.0, 8.2, out);
+
+        // 0.1 degrees of longitude at 47 N are nearer than 0.1 degrees of latitude: 4.09 NM against 6 NM
+        expect(distance).toBeCloseTo(0.1 * 60 * Math.cos(47 * Math.PI / 180), 2);
+        expect(out.lat).toBeCloseTo(47.0, 6);
+        expect([8.1, 8.3].some(lon => Math.abs(out.lon - lon) < 1e-6)).toBe(true);
+    });
+
+    it('nearestEdgePoint measures to the north or south edge of a square from inside when that is nearer', () => {
+        const out = new GeoPoint(0, 0);
+        const distance = BoundaryUtils.nearestEdgePoint(square, 47.09, 8.2, out);
+
+        expect(distance).toBeCloseTo(0.01 * 60, 2);
+        expect(out.lat).toBeCloseTo(47.1, 6);
+        expect(out.lon).toBeCloseTo(8.2, 6);
+    });
+
+    it('nearestEdgePoint gives edge points of a box across the date line', () => {
+        const box = new LodBoundary(airspace('DATELINE', BoundaryType.Restricted, [[10, 179], [10, -179], [20, -179], [20, 179]]));
+        const out = new GeoPoint(0, 0);
+        BoundaryUtils.nearestEdgePoint(box, 15, 178.5, out);
+
+        expect(out.lat).toBeCloseTo(15, 6);
+        expect(out.lon).toBeCloseTo(179, 6);
+
+        BoundaryUtils.nearestEdgePoint(box, 15, -178.5, out);
+        expect(out.lon).toBeCloseTo(-179, 6);
+    });
+
+    it('nearestEdgePoint wraps an edge point beyond 180 degrees of longitude', () => {
+        // A box west of the date line: the point at 179.9 E reaches its west edge at -179.5 only through the date line
+        const box = new LodBoundary(airspace('WEST', BoundaryType.Restricted, [[10, -179.5], [10, -170], [20, -170], [20, -179.5]]));
+        const out = new GeoPoint(0, 0);
+        BoundaryUtils.nearestEdgePoint(box, 15, 179.9, out);
+
+        expect(out.lat).toBeCloseTo(15, 6);
+        expect(out.lon).toBeCloseTo(-179.5, 6);
+    });
+
+    it('nearestEdgePoint keeps the longitude of the point at the pole, where a degree of longitude has no length', () => {
+        const box = new LodBoundary(airspace('POLAR', BoundaryType.Restricted, [[89, 10], [89, 20], [89.5, 20], [89.5, 10]]));
+        const out = new GeoPoint(0, 0);
+        const distance = BoundaryUtils.nearestEdgePoint(box, 90, 0, out);
+
+        expect(distance).toBeCloseTo(30, 1);
+        expect(out.lon).toBeCloseTo(0, 6);
+    });
+
+    it('nearestEdgePoint leaves out untouched and gives Infinity for a boundary without shapes', () => {
+        const empty = new LodBoundary({...airspace('EMPTY', BoundaryType.Restricted, [[47, 8], [47, 9], [46, 9]]), vectors: []});
+        const out = new GeoPoint(1, 2);
+
+        expect(BoundaryUtils.nearestEdgePoint(empty, 47, 8, out)).toBe(Infinity);
+        expect(out.lat).toBe(1);
+        expect(out.lon).toBe(2);
     });
 });

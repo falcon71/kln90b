@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
-import {BoundaryAltitudeType, BoundaryFacility, BoundaryType, BoundaryVectorType, LodBoundary} from '@microsoft/msfs-sdk';
+import {GeoPoint, BoundaryAltitudeType, BoundaryFacility, BoundaryType, BoundaryVectorType, LodBoundary} from '@microsoft/msfs-sdk';
 import {airspace, AirspaceOptions, circularAirspace} from '../../../../testing/navdata/airspaces';
-import {AirspaceAreas, airspaceAreaKey, groupAirspaceAreas, isInsideArea} from '../../../../src/data/navdata/AirspaceAreas';
+import {AirspaceAreas, airspaceAreaKey, groupAirspaceAreas, isInsideArea, nearestEdgePointOfArea} from '../../../../src/data/navdata/AirspaceAreas';
 import {boardmanLowMoa, boxCopy, r6714e, seattleClassB, spokaneFairchildClassC} from '../../../../testing/navdata/airspaceCopies';
 
 // #410: the sim holds most airspaces more than once, as boundaries with the same type, limits and vectors but other
@@ -434,5 +434,19 @@ describe('a name key from the caller (session 7b of the KLN 89)', () => {
 
         expect(held.groupedAreas(tmaKey).map(a => a.key)).toEqual(['TMA|LONDON']);
         expect(held.groupedAreas().length).toBe(2);
+    });
+});
+
+describe('nearestEdgePointOfArea (session 7b of the KLN 89)', () => {
+    it('nearestEdgePointOfArea takes the nearest sector', () => {
+        const near = boundary('SECTOR A', {}, [[47.1, 8.1], [47.1, 8.2], [46.9, 8.2], [46.9, 8.1]]);
+        const far = boundary('SECTOR B', {}, [[47.1, 7.5], [47.1, 7.6], [46.9, 7.6], [46.9, 7.5]]);
+        const area = {key: null, name: 'AREA', type: BoundaryType.Restricted, sectors: [far, near]} as unknown as Parameters<typeof nearestEdgePointOfArea>[0];
+        const out = new GeoPoint(0, 0);
+        const distance = nearestEdgePointOfArea(area, 47.0, 8.0, out);
+
+        expect(out.lat).toBeCloseTo(47.0, 6);
+        expect(out.lon).toBeCloseTo(8.1, 6);
+        expect(distance).toBeCloseTo(0.1 * 60 * Math.cos(47 * Math.PI / 180), 1);
     });
 });

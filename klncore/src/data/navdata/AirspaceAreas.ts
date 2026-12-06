@@ -1,4 +1,4 @@
-import {BoundaryFacility, BoundaryType, LodBoundary, UnitType} from "@microsoft/msfs-sdk";
+import {BoundaryFacility, BoundaryType, GeoPoint, LodBoundary, UnitType} from "@microsoft/msfs-sdk";
 import {BoundaryUtils} from "./BoundaryUtils";
 
 /**
@@ -353,6 +353,25 @@ export function distanceToAreaNm(area: AirspaceArea, lat: number, lon: number): 
     }
     return nearest;
 }
+
+/**
+ * The distance in NM from the point to the nearest edge of any sector of the area, inside or outside, and that edge
+ * point written into out; Infinity and out untouched for an area without shapes
+ */
+export function nearestEdgePointOfArea(area: AirspaceArea, lat: number, lon: number, out: GeoPoint): number {
+    let nearest = Infinity;
+    for (let i = 0; i < area.sectors.length; i++) {
+        const distance = BoundaryUtils.nearestEdgePoint(area.sectors[i], lat, lon, sectorEdge);
+        if (distance < nearest) {
+            nearest = distance;
+            out.set(sectorEdge.lat, sectorEdge.lon);
+        }
+    }
+    return nearest;
+}
+
+/** The edge point of one sector, before the nearest sector is known */
+const sectorEdge = new GeoPoint(0, 0);
 
 /**
  * #523: sectors of the same Class B or C type and name join only within this distance between their bounding boxes. The
