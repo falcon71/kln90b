@@ -5,7 +5,7 @@ import {NavMode} from "../data/VolatileMemory";
 import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "../data/Coordinates";
 import {ScratchpadMessage} from "../data/MessageHandler";
-import {isWptLightOn} from "../data/navdata/WaypointAlert";
+import {isWptLightOn} from "@klncore/data/navdata/WaypointAlert";
 
 
 export interface StatusLineProps extends PageProps {
