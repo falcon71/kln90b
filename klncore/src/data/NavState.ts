@@ -1,10 +1,10 @@
 import {EventBus, Facility, GeoCircle, UserSettingManager} from "@microsoft/msfs-sdk";
-import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
-import {Degrees, NauticalMiles, Seconds} from "@klncore/data/Units";
-import {Flightplan, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
-import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
-import {NavSensors} from "@klncore/data/navdata/NavSensors";
-import {SustainedCondition} from "@klncore/data/SustainedCondition";
+import {CoreUserSettingsTypes} from "../settings/CoreUserSettings";
+import {Degrees, NauticalMiles, Seconds} from "./Units";
+import {Flightplan, KLNFlightplanLeg} from "./flightplan/Flightplan";
+import {ActiveWaypoint} from "./flightplan/ActiveWaypoint";
+import {NavSensors} from "./navdata/NavSensors";
+import {SustainedCondition} from "./SustainedCondition";
 
 export const TO = true;
 export const FROM = false;
@@ -27,16 +27,17 @@ export function isObsMode(mode: NavMode): boolean {
 }
 
 /**
- * #453, B-1: how long RAIM must be unavailable for the approach limit in APR before the navigation is flagged
- * (NavState.aprRaimLoss, ModeController). B-1 says only that the flag may follow some minutes later, without a figure; 2
+ * #453, KLN 90B B-1: how long RAIM must be unavailable for the approach limit in APR before the navigation is flagged
+ * (NavState.aprRaimLoss, ModeController). The page says only that the flag may follow some minutes later, without a figure; 2
  * minutes is the design's call, with low confidence (docs/superpowers/specs/2026-11-01-gps-signal-loss-design.md, 5.5). It is defined
  * here and not in ModeController, which re-exports it, because an import of ModeController here would be a cycle
  */
 export const APR_RAIM_FLAG_DELAY = 120_000;
 
 /**
- * The part of the navigation state the navigation engine reads and writes: NavCalculator, ModeController,
- * ActiveWaypoint, the waypoint alert and the distance to the destination. The state only the KLN 90B's pages and
+ * The part of the navigation state the navigation engine reads and writes: NavCalculator, ModeController, the waypoint
+ * alert and the distance to the destination. It holds the ActiveWaypoint, which the engine reads and drives through it,
+ * and resets the ActiveWaypoint's turn stack at a power-on. The state only the KLN 90B's pages and
  * services read is in its NavPageState, which extends this class. The unit's volatile memory holds one object of it and
  * resets it in place at a power-on (resetForPowerOn), so every holder of the reference sees the reset.
  * **Every field needs an initializer** (`= null`, `= 0`, ...): the guard test of the KLN 90B's VolatileMemory finds the
@@ -55,7 +56,7 @@ export class NavState {
     public eteToDest: Seconds | null = null;
     public bearingToActive: Degrees | null = null; //true, based on appendix A of the manual
     /**
-     * The course at the active waypoint of the great circle from the aircraft, true (5-37, #371): the bearing the NAV 1
+     * The course at the active waypoint of the great circle from the aircraft, true (KLN 90B 5-37, #371): the bearing the NAV 1
      * family of displays shows in OBS mode, in the frame of the waypoint. Null where there is none: without navigation, as
      * bearingToActive, and with the aircraft on the waypoint (#426)
      */
@@ -72,19 +73,19 @@ export class NavState {
     public obsTrue: Degrees = 0; //The OBS course, true; the magnetic course is ModeController.getObsMag() (#425)
     public toFrom: ToFrom | null = null;
     public xtkScale: number = 5;
-    public approachDisarmedLeg: KLNFlightplanLeg | null = null; //6-1: the first APP leg of FPL 0 when the pilot disarmed the approach (#139)
-    //6-3, 6-11: the distance to the FAF and the scale when the unit went ACTV; the ramp to 0.3 runs from there (#163)
+    public approachDisarmedLeg: KLNFlightplanLeg | null = null; //KLN 90B 6-1: the first APP leg of FPL 0 when the pilot disarmed the approach (#139)
+    //KLN 90B 6-3, 6-11: the distance to the FAF and the scale when the unit went ACTV; the ramp to 0.3 runs from there (#163)
     public aprActivationDist: NauticalMiles = 2;
     public aprActivationScale: number = 1;
     /**
-     * #453, 6-20, B-3: the last ACTV check refused the switch for integrity, and the gate is still checking (ARM, the FAF
+     * #453, KLN 90B 6-20, B-3: the last ACTV check refused the switch for integrity, and the gate is still checking (ARM, the FAF
      * active, within 2 NM). It drives RAIM NOT AVAILABLE APR MODE INHIBITED
      */
     public aprIntegrityInhibit: boolean = false;
     /** #453: the GPS time of the last integrity check of the ACTV gate, for its retry (ModeController) */
     public aprIntegrityCheckTime: number = 0;
     /**
-     * #453, 6-20, B-1, B-3: the navigation is flagged in APR for a loss of integrity or of the fix, until the mode leaves
+     * #453, KLN 90B 6-20, B-1, B-3: the navigation is flagged in APR for a loss of integrity or of the fix, until the mode leaves
      * APR (GPS APR, Direct To, OBS). It drives PRESS GPS APR FOR NAV
      */
     public integrityFlag: boolean = false;
@@ -94,9 +95,9 @@ export class NavState {
     public waypointAlert = false;
     /**
      * Non-null in exactly the calculation in which the active flight plan moved on to the next leg by itself: an
-     * anticipated or abeam turn started (4-8), or a waypoint was sequenced without a turn (4-9). That calculation shows the
+     * anticipated or abeam turn started (KLN 90B 4-8), or a waypoint was sequenced without a turn (KLN 90B 4-9). That calculation shows the
      * new leg's DTK already (#407), and the value is how far the DTK moved against the previous calculation, in degrees.
-     * The course messages post at once at a leg change (4-8, B-1) and count 12 s at any other DTK change (#434). A Direct
+     * The course messages post at once at a leg change (KLN 90B 4-8, B-1) and count 12 s at any other DTK change (#434). A Direct
      * To, activating a flight plan or an approach, editing FPL 0 and switching between LEG and OBS are no leg change
      */
     public legChangeDtkDelta: Degrees | null = null;
@@ -112,7 +113,7 @@ export class NavState {
 
     /**
      * What a power-on forgets of the navigation state, reset in place. The decisions that depend on how long the unit
-     * was off (the Direct To, the procedure legs, 6-5) are the unit's and come before this call
+     * was off (the Direct To, the procedure legs, KLN 90B 6-5) are the unit's and come before this call
      */
     public resetForPowerOn(): void {
         this.navmode = NavMode.ENR_LEG;
@@ -125,7 +126,7 @@ export class NavState {
         this.aprIntegrityCheckTime = 0;
         this.integrityFlag = false;
         this.aprRaimLoss = new SustainedCondition(APR_RAIM_FLAG_DELAY);
-        //#192: the OBS course is not offered again: the unit powers up in LEG (3-3)
+        //#192: the OBS course is not offered again: the unit powers up in LEG (KLN 90B 3-3)
         this.obsTrue = 0;
         //The derived values are recomputed by the first calculation tick
         this.xtkToActive = null;

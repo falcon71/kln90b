@@ -1,4 +1,4 @@
-import {APR_RAIM_FLAG_DELAY, FROM, isObsMode, NavMode, NavState} from "../data/NavState";
+import {APR_RAIM_FLAG_DELAY, FROM, isObsMode, NavMode, NavState} from "@klncore/data/NavState";
 import {
     AirportFacility,
     EventBus,

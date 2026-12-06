@@ -1,6 +1,6 @@
 import {NauticalMiles} from "@klncore/data/Units";
 import {GeoPoint, UnitType} from "@microsoft/msfs-sdk";
-import {NavState} from "../NavState";
+import {NavState} from "@klncore/data/NavState";
 import {KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
 
 export function calcDistToDestination(navState: NavState, futureLegs: KLNFlightplanLeg[]): NauticalMiles | null {

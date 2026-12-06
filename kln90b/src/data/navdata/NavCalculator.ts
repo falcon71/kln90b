@@ -1,6 +1,6 @@
 import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
-import {FROM, NavState, TO} from "../NavState";
+import {FROM, NavState, TO} from "@klncore/data/NavState";
 import {FlightPathUtils, GeoCircle, GeoPoint, NavMath, UnitType, UserSetting, UserSettingManager} from "@microsoft/msfs-sdk";
 import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
 import {NavPlaneSettings} from "@klncore/settings/NavPlaneSettings";

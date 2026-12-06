@@ -1,4 +1,4 @@
-import type {NavState} from "../NavState";
+import type {NavState} from "@klncore/data/NavState";
 
 /**
  * True while the waypoint alert shows steady, not flashing: from the start of an anticipated turn on (4-8: the light

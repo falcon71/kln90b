@@ -4,7 +4,7 @@ import {ActiveWaypoint} from '@klncore/data/flightplan/ActiveWaypoint';
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {KLN90B_FLIGHTPLAN_SIZES} from '../../../../src/data/flightplan/KLN90BFlightplanSizes';
 import {calcDistToDestination} from '../../../../src/data/flightplan/DestinationDistance';
-import {NavState} from '../../../../src/data/NavState';
+import {NavState} from '@klncore/data/NavState';
 import {coreSettingsOf, KLN90BUserSettings} from '../../../../src/settings/KLN90BUserSettings';
 import {Sensors} from '../../../../src/Sensors';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';

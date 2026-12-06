@@ -30,7 +30,7 @@ import type {AirspaceAlertMessage, InsideAirspaceMessage} from "./MessageHandler
 import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {Sensors} from "../Sensors";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
-import {NavState} from "./NavState";
+import {NavState} from "@klncore/data/NavState";
 import type {FailureDetectionState} from "../failures/FailureDetector";
 import type {Failures} from "../failures/Failures";
 import {FAILURE_CATALOG} from "../failures/FailureCatalog";
@@ -106,8 +106,8 @@ export interface DtPageState {
     departureTime: TimeStamp | null;
 }
 
-export {TO, FROM, NavMode, isObsMode, APR_RAIM_FLAG_DELAY} from "./NavState";
-export type {ToFrom} from "./NavState";
+export {TO, FROM, NavMode, isObsMode, APR_RAIM_FLAG_DELAY} from "@klncore/data/NavState";
+export type {ToFrom} from "@klncore/data/NavState";
 
 /**
  * 3-56: the progress of the altitude alert towards the NAV 4 selected altitude. REACHED arms the deviation alert
