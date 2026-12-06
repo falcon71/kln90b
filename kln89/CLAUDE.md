@@ -16,11 +16,12 @@ its runways, frequencies and remarks), VOR, NDB and INT 1 and 2, USR 0 to 3 (the
 position, reference and remarks), OTH 4 (the user waypoints, with deletion) and OTH 5 (the waypoints with remarks,
 with deletion), SET 6 (the criteria of the nearest airports) and the NRST menu with the nearest airports, VORs, NDBs,
 intersections and user waypoints are built, every other page is a placeholder that names the roadmap session that
-builds it; the menu's `SUA?`, `FSS?` and `CTR?` lead to a placeholder of session 7b. A waypoint
-is called up by its ident, with the fill-in of the first matching ident, or by scanning with the pulled inner knob,
-within a typed prefix with the cursor on; an ident entered in an untyped field (SET 1, `WPT:` of the Initialization
-page, `Ref` of INT 2 and USR 2) is approved on the waypoint's page, and several waypoints of one ident are told apart
-on the Duplicate Waypoint page. A user waypoint is created on USR 0 by coordinates, by a radial and a distance from a
+builds it; the menu's `CTR?` leads to the CTR page, `FSS?` to the FSS page, and `SUA?` to SUA 1 and SUA 2, the five
+nearest special use airspaces. A waypoint is called up by its ident, with the fill-in of the first matching ident, or
+by scanning with the pulled inner knob, within a typed prefix with the cursor on; an ident entered in an untyped
+field (SET 1, `WPT:` of the Initialization page, `Ref` of INT 2 and USR 2) is approved on the waypoint's page, and
+several waypoints of one ident are told apart on the Duplicate Waypoint page. A user waypoint is created on USR 0 by
+coordinates, by a radial and a distance from a
 reference, or at the present position, and also from an ident no waypoint has, entered in SET 1 or a `Ref` field,
 through a creation page pushed over the field. NRST pushes the menu over any page of the frame, and ENT on a
 waypoint type shows page 1 of the type at rank 1 of its nearest list, the nine nearest within 200 NM, searched about

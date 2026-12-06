@@ -30,8 +30,13 @@ export const SUA_SEARCH_FILTER: number = BitFlags.union(
 );
 
 /** A word of the name by itself: not part of CTAF or UTA */
+const WORD_PATTERNS: Record<'TMA' | 'CTA', RegExp> = {
+    TMA: /(^|[^A-Z0-9])TMA(?![A-Z0-9])/,
+    CTA: /(^|[^A-Z0-9])CTA(?![A-Z0-9])/,
+};
+
 function wordIndex(name: string, word: 'TMA' | 'CTA'): number {
-    const match = new RegExp(`(^|[^A-Z0-9])${word}(?![A-Z0-9])`).exec(name.toUpperCase());
+    const match = WORD_PATTERNS[word].exec(name.toUpperCase());
     return match === null ? -1 : match.index + match[1].length;
 }
 

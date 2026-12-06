@@ -1180,8 +1180,9 @@ of 2026-12-06. The lists themselves are in Core 11.
   before its first search has answered) shows `No` / `Nrst` in the scratchpad, and the menu stays. Otherwise the menu
   pops itself by identity and `MainPage.showFirstPage` shows page 1 of the type with the list's rank 1 as a nearest
   waypoint (`showNearest`), the cursor off; every page pushed under the menu closes with it. ENT on `SUA?`, `FSS?` or
-  `CTR?` pushes `NearestPlaceholderPage` in the menu's place (`Not built yet` / `Session 7b`, no field, no page bar),
-  which CLR pops; a knob pops it and acts on the page beneath, as on every pushed page.
+  `CTR?` pushes `NearestSuaPage` (at rank 1 of the SUA list), `NearestFssPage` or `NearestCtrPage` in the menu's
+  place, pages on the base `NearestResultPage` (no field, no page bar, the page id in the status column's row 4);
+  `SUA?` with an empty SUA list and `FSS?` without a contact show `No` / `Nrst` instead, and the menu stays.
 - **The nearest state** (3-27, 3-29): `WaypointPage.showNearest(facility)` shows a waypoint as `changeFacility` does
   (saved as the type's last waypoint, the scan synced), drops a click's search, a scan step and the load of the first
   waypoint that still run, and sets the state's `nearest` (Core 6). The menu, the scan into the list and the

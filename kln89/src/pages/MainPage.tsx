@@ -531,7 +531,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
 
     /**
      * NRST over a page of the frame (KLN 89 3-26; the KLN 89 trainer, 2026-12-06): over the NRST menu it pops the menu,
-     * over any other page, of the tree or pushed, it pushes a new menu. A cursor that is on in the page below is turned
+     * over a page the menu opened (the SUA, FSS and CTR pages) it gives way to a new menu, so that CLR on that menu returns to the page before the
+     * first NRST, over any other page, of the tree or pushed, it pushes a new menu. A cursor that is on in the page below is turned
      * off first as by CRSR, which cancels an entry in progress; a page whose CRSR keeps the cursor on (the Duplicate
      * Waypoint page) keeps it. During the start-up pages NRST does nothing: onOverlayEvent does not take it
      */
@@ -540,7 +541,10 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             this.popPage();
             return true;
         }
-        if (page.isCursorActive()) {
+        if (page.closesForNearestMenu()) {
+            //A page the menu opened gives way to the menu, so that CLR on the menu returns to the page before it
+            this.popPage(page);
+        } else if (page.isCursorActive()) {
             page.cursorPressed();
         }
         this.pushPage(new NearestMenuPage(this.props, this));
