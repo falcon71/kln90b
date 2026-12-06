@@ -1,4 +1,4 @@
-import {BitFlags, BoundaryFacility, BoundaryType, FacilityFrequency, FSComponent, VNode} from '@microsoft/msfs-sdk';
+import {BitFlags, BoundaryType, FacilityFrequency, FSComponent, VNode} from '@microsoft/msfs-sdk';
 import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {NO_CURSOR_CONTROLLER} from "../CursorController";
@@ -6,6 +6,7 @@ import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {padFixed} from "@klncore/data/NumberFormat";
 import {TICK_TIME_DISPLAY} from "@klncore/TickController";
 import {ErrorEvent} from "@klncore/ErrorEvent";
+import {centerFrequencies} from "@klncore/data/navdata/CenterFrequencies";
 
 
 type Oth2PageTypes = {
@@ -90,16 +91,7 @@ export class Oth2Page extends SixLineHalfPage {
             centers => {
                 //The flag clears even when the body throws, or the page would never search again
                 try {
-                    this.centers = [];
-                    for (const center of centers) {
-                        const freq = this.getFrequency(center.facility);
-                        //There are actually some duplicate frequencies
-                        if (this.centers.findIndex(c => c.freqMHz === freq.freqMHz) === -1) {
-                            this.centers.push(freq);
-                        }
-                    }
-
-                    this.centers.sort((a, b) => a.freqMHz - b.freqMHz);
+                    this.centers = centerFrequencies(centers);
                     this.requiresRedraw = true;
                 } finally {
                     this.isSearching = false;
@@ -122,16 +114,6 @@ export class Oth2Page extends SixLineHalfPage {
             return "";
         }
         return padFixed(this.centers[i].freqMHz, 3, 2);
-    }
-
-    /**
-     * This field somehow seems to be missing
-     * @param center
-     * @private
-     */
-    private getFrequency(center: BoundaryFacility): FacilityFrequency {
-        // @ts-ignore
-        return center.frequency;
     }
 
 }
