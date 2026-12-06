@@ -22,7 +22,7 @@ import {SavedWaypoint} from "@klncore/data/SavedWaypoint";
 import {coreSettingsOf, KLN90BUserSettings} from "../settings/KLN90BUserSettings";
 import {Degrees, Feet, Knots, NauticalMiles} from "@klncore/data/Units";
 import {isInMagvarCoverage} from "@klncore/data/navdata/MagvarCoverage";
-import {Flightplan, KLNFlightplanLeg} from "./flightplan/Flightplan";
+import {Flightplan, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
 import {TimeStamp} from "@klncore/data/Time";
 import {CenterWaypoint} from "../pages/right/Ctr1Page";
 import type {FplPage} from "../pages/left/FplPage";

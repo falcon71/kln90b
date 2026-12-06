@@ -9,7 +9,7 @@ import {approach, Leg, sid, withProcedures} from '../../../harness/navdata/proce
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {savedFlightplan} from '../../../harness/storage';
 import {fplIdents, messages} from '../../../harness/readers';
-import {KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {collectStatusMessages} from '../../../harness/statusLine';
 import {EVT_CLR} from '../../../../src/HEvents';
 import {MainPage} from '../../../../src/pages/MainPage';

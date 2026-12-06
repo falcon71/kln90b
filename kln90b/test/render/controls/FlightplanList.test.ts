@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {Facility} from '@microsoft/msfs-sdk';
-import {FlightplanEvents} from '../../../src/data/flightplan/Flightplan';
+import {FlightplanEvents} from '@klncore/data/flightplan/Flightplan';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
 import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
 import {Screen} from '../../harness/render/screen';

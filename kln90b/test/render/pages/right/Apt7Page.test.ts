@@ -9,7 +9,7 @@ import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, sid, star, withProcedures} from '../../../harness/navdata/procedures';
 import {savedFlightplan} from '../../../harness/storage';
 import {fplIdents, messages} from '../../../harness/readers';
-import {KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {collectStatusMessages} from '../../../harness/statusLine';
 import {EVT_CLR} from '../../../../src/HEvents';
 import {MainPage} from '../../../../src/pages/MainPage';

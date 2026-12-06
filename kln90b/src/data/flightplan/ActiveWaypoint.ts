@@ -10,7 +10,7 @@ import {
     UserSetting,
     UserSettingManager,
 } from "@microsoft/msfs-sdk";
-import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "./Flightplan";
+import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
 import {segmentDistanceToNearerEnd} from "@klncore/data/navdata/SequencingGeometry";

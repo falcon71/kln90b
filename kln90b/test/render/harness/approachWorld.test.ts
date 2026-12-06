@@ -5,7 +5,7 @@ import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
 import {savedFlightplan} from '../../harness/storage';
 import {distanceNm} from '../../harness/flight/geo';
 import {activeIdent, fplIdents} from '../../harness/readers';
-import {KLNFixType} from '../../../src/data/flightplan/Flightplan';
+import {KLNFixType} from '@klncore/data/flightplan/Flightplan';
 import {NavMode} from '../../../src/data/VolatileMemory';
 
 describe('approachWorld (harness)', () => {

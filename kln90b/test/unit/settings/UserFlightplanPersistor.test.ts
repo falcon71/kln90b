@@ -6,7 +6,7 @@ import {KLN90BUserFlightplansSettings} from '../../../src/settings/KLN90BUserFli
 import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 import {UserFlightplanPersistor} from '../../../src/settings/UserFlightplanPersistor';
 import {MessageHandler} from '../../../src/data/MessageHandler';
-import {Flightplan, KLNLegType} from '../../../src/data/flightplan/Flightplan';
+import {Flightplan, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {KLN90B_FLIGHTPLAN_SIZES} from '../../../src/data/flightplan/KLN90BFlightplanSizes';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';

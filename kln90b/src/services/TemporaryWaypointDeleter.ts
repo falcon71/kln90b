@@ -1,7 +1,7 @@
 import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {EventBus, FacilityType, ICAO, IcaoValue, UserFacility} from "@microsoft/msfs-sdk";
 import {PowerEvent} from "@klncore/PowerEvent";
-import {Flightplan} from "../data/flightplan/Flightplan";
+import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {TEMPORARY_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 import {ActiveWaypoint} from "../data/flightplan/ActiveWaypoint";
 

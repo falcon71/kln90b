@@ -1,4 +1,4 @@
-import {Flightplan, KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
+import {Flightplan, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {KLN90B_FLIGHTPLAN_SIZES} from "../data/flightplan/KLN90BFlightplanSizes";
 import {Message, MessageHandler, OneTimeMessage} from "../data/MessageHandler";
 import {EventBus, FacilityClient, ICAO, IcaoValue} from "@microsoft/msfs-sdk";

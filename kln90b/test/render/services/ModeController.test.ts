@@ -10,7 +10,7 @@ import {savedFlightplan} from '../../harness/storage';
 import {activeIdent, fplIdents, messageLines, messages} from '../../harness/readers';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {crossTrackNm, distanceNm, pointBefore, pointFrom} from '../../harness/flight/geo';
-import {KLNFixType} from '../../../src/data/flightplan/Flightplan';
+import {KLNFixType} from '@klncore/data/flightplan/Flightplan';
 import {NavMode} from '../../../src/data/VolatileMemory';
 import {inhibitAllBut, liftInhibits} from '../../harness/gps';
 import {GpsGeometry, predictRaim, Raim, raimStatus} from '@klncore/gps/GpsSolution';

@@ -1,4 +1,4 @@
-import {Flightplan, FlightplanEvents, KLNFixType} from "../data/flightplan/Flightplan";
+import {Flightplan, FlightplanEvents, KLNFixType} from "@klncore/data/flightplan/Flightplan";
 import {
     EventBus,
     FacilityClient,

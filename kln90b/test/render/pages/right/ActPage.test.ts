@@ -11,7 +11,7 @@ import {Screen} from '../../../harness/render/screen';
 import {SavedUserWaypoint, savedFlightplan, savedUserWaypoints} from '../../../harness/storage';
 import {collectStatusMessages} from '../../../harness/statusLine';
 import {fplIdents, userWaypoints} from '../../../harness/readers';
-import {KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 
 describe('ACT page', () => {
     // 4-10: the ACT page shows the active waypoint, or tells that there is none. 4-10 does not describe the state without

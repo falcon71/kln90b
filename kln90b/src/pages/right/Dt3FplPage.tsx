@@ -5,7 +5,7 @@ import {NO_CURSOR_CONTROLLER} from "../CursorController";
 import {MainPage} from "../MainPage";
 import {FplPage} from "../left/FplPage";
 import {Alignment, RoundedDistanceDisplay} from "../../controls/displays/RoundedDistanceDisplay";
-import {Flightplan} from "../../data/flightplan/Flightplan";
+import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {Degrees} from "@klncore/data/Units";
 import {BearingDisplay} from "../../controls/displays/BearingDisplay";
 

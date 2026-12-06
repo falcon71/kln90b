@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus, Facility, GeoCircle, GeoPoint, UnitType} from '@microsoft/msfs-sdk';
 import {ActiveWaypoint, ActiveWaypointChangedEvents, TurnPlan, TurnStackEntry} from '../../../../src/data/flightplan/ActiveWaypoint';
-import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {KLN90B_FLIGHTPLAN_SIZES} from '../../../../src/data/flightplan/KLN90BFlightplanSizes';
 import {ArcData} from '@klncore/data/flightplan/ArcData';
 import {coreSettingsOf, KLN90BUserSettings} from '../../../../src/settings/KLN90BUserSettings';

@@ -1,5 +1,5 @@
 import {AirportFacility, EventBus, ExtendedApproachType, Facility, Publisher} from "@microsoft/msfs-sdk";
-import {ArcData} from "@klncore/data/flightplan/ArcData";
+import {ArcData} from "./ArcData";
 
 export const enum KLNLegType {
     USER, //Anything that could be entered by the user. Allows editing
@@ -123,7 +123,7 @@ export class Flightplan {
     }
 
     /**
-     * 6-17: replaces the entry of the DME arc at `idx`, when MOVE ? has moved it. The leg changes in place, so the active
+     * KLN 90B 6-17: replaces the entry of the DME arc at `idx`, when MOVE ? has moved it. The leg changes in place, so the active
      * waypoint, which holds the leg object, sees the new entry. Publishes like insertLeg, so that the flight planner mirror
      * follows (#419); inside a batch it does not
      */
@@ -209,7 +209,7 @@ export class Flightplan {
 
     /**
      * #378: replaces all legs, procedures included, and publishes once. Unlike `load`, which copies a numbered plan and
-     * drops its procedures (6-23), this is for the EFB route import, which loads FPL 0 with the SID, STAR and approach
+     * drops its procedures (KLN 90B 6-23), this is for the EFB route import, which loads FPL 0 with the SID, STAR and approach
      * the unit can take. The caller ensures the limits (fitEfbRoute)
      */
     public loadLegs(legs: KLNFlightplanLeg[]): void {

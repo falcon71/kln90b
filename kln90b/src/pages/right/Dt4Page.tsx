@@ -9,7 +9,7 @@ import {SelectField} from "../../controls/selects/SelectField";
 import {TIMEZONES} from "@klncore/data/Time";
 import {DurationDisplay} from "../../controls/displays/DurationDisplay";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
-import {KLNFlightplanLeg} from "../../data/flightplan/Flightplan";
+import {KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
 
 
 type Dt4PageTypes = {

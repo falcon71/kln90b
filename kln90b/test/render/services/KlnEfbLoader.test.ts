@@ -16,7 +16,7 @@ import {showSuperNav5} from '../../harness/render/superNav5';
 import {MessagePage} from '../../../src/controls/MessagePage';
 import {approach, Leg, sid, star, withProcedures} from '../../harness/navdata/procedures';
 import {pointBefore, pointFrom} from '../../harness/flight/geo';
-import {KLNLegType} from '../../../src/data/flightplan/Flightplan';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 
 const kaaa = airport('KAAA', 47.0, 8.0);

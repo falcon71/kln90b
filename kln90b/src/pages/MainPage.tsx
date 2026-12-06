@@ -44,7 +44,7 @@ import {WaypointConfirmPage, WaypointConfirmProps} from "./right/WaypointConfirm
 import {Apt7Page} from "./right/Apt7Page";
 import {Apt8Page} from "./right/Apt8Page";
 import {SupCreation, SupPage} from "./right/SupPage";
-import {KLNLegType} from "../data/flightplan/Flightplan";
+import {KLNLegType} from "@klncore/data/flightplan/Flightplan";
 
 
 class PageStack {

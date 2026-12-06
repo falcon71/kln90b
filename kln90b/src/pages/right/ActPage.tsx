@@ -12,7 +12,7 @@ import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {PageProps, UIElementChildren} from "../Page";
 import {PageTreeController} from "../PageTreeController";
 import {buildWaypointPageTree} from "../WaypointPageTree";
-import {KLNFlightplanLeg} from "../../data/flightplan/Flightplan";
+import {KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
 
 
 type ActPagePageTypes = {

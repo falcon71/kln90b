@@ -1,6 +1,6 @@
 import {AirportFacility, Facility, FSComponent, ICAO, NodeReference, VNode} from '@microsoft/msfs-sdk';
 import {PageProps, UiElement, UIElementChildren} from '../pages/Page';
-import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
+import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {List} from "./List";
 import {FlightplanListItem} from "./FlightplanListItem";
 import {Button} from "./Button";

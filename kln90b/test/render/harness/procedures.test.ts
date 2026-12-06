@@ -8,7 +8,7 @@ import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
 import {savedFlightplan} from '../../harness/storage';
 import {courseDeg, distanceNm, pointFrom} from '../../harness/flight/geo';
 import {fplIdents, identsOf} from '../../harness/readers';
-import {KLNFixType, KLNLegType} from '../../../src/data/flightplan/Flightplan';
+import {KLNFixType, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 
 const RNAV = ApproachType.APPROACH_TYPE_RNAV;
 

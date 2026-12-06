@@ -7,7 +7,7 @@ import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {airspace} from '@klncore/testing/navdata/airspaces';
 import {approach, Leg, withProcedures} from '../../../harness/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
-import {KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {CtrState} from '../../../../src/data/VolatileMemory';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';

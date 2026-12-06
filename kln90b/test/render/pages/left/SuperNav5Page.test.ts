@@ -15,7 +15,7 @@ import {courseDeg, pointFrom} from '../../../harness/flight/geo';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
 import {SuperNav5Page} from '../../../../src/pages/left/SuperNav5Page';
 import {NavMode} from '../../../../src/data/VolatileMemory';
-import {KLNFixType} from '../../../../src/data/flightplan/Flightplan';
+import {KLNFixType} from '@klncore/data/flightplan/Flightplan';
 import {SuperNav5Field2, SuperNav5Field3} from '../../../../src/settings/KLN90BUserSettings';
 
 const HEADING_INPUT_XML = panelXml(HEADING_INPUT);

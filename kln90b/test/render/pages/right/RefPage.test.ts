@@ -10,7 +10,7 @@ import {fplIdents, userWaypoints} from '../../../harness/readers';
 import {approach, Leg, star, withProcedures} from '../../../harness/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {arcStarWorld} from '../../../harness/fixtures';
-import {KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {MainPage} from '../../../../src/pages/MainPage';
 import {RefMakeRoomPage} from '../../../../src/pages/left/RefMakeRoomPage';
 

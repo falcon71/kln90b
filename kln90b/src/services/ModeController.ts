@@ -12,7 +12,7 @@ import {
 } from "@microsoft/msfs-sdk";
 import {KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
-import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
+import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {Degrees} from "@klncore/data/Units";
 import {NavEvents} from "@klncore/data/navdata/NavEvents";
 import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";

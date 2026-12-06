@@ -1,11 +1,14 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus, Facility} from '@microsoft/msfs-sdk';
-import {Flightplan, FlightplanEvents, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
-import {KLN90B_FLIGHTPLAN_SIZES} from '../../../../src/data/flightplan/KLN90BFlightplanSizes';
-import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
-import {identsOf} from '../../../harness/readers';
+import {Flightplan, FlightplanEvents, FlightplanSizes, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {airport, intersection, vor} from '../../../../testing/navdata/builders';
 
-// Source of the rules: Pilot's Guide 4-1 (at most 30 waypoints per plan, FPL 0 needs two) and 4-4 (a waypoint may be
+// The sizes of the KLN 90B: 30 en-route legs (KLN 90B 4-1, 4-4); 45 for FPL 0 is the maintainer's ruling (see
+// kln90b/src/data/flightplan/KLN90BFlightplanSizes.ts), not a page of the guide. The unit passes its own sizes.
+const KLN90B_FLIGHTPLAN_SIZES: FlightplanSizes = {enRouteLegs: 30, fpl0Legs: 45};
+const identsOf = (legs: readonly KLNFlightplanLeg[]): string[] => legs.map(l => l.wpt.icaoStruct.ident);
+
+// Source of the rules: KLN 90B Pilot's Guide 4-1 (at most 30 waypoints per plan, FPL 0 needs two) and 4-4 (a waypoint may be
 // added to a plan with fewer than 30), 4-4/4-5 (delete a waypoint, delete a plan), 6-5 and 6-23 (approaches, SIDs and
 // STARs enter FPL 0 only, and are deleted from it after more than 5 minutes off)
 const user = (wpt: Facility): KLNFlightplanLeg => ({wpt, type: KLNLegType.USER});
@@ -23,7 +26,7 @@ function planWithEvents(idx: number, legs: KLNFlightplanLeg[]) {
 }
 
 describe('Flightplan insert and delete', () => {
-    it('inserts a leg at the index, behind the legs it shifts, and publishes the plan once (4-4)', () => {
+    it('inserts a leg at the index, behind the legs it shifts, and publishes the plan once (KLN 90B 4-4)', () => {
         const {fpl, events} = planWithEvents(3, [user(A), user(C)]);
 
         fpl.insertLeg(1, user(B));
@@ -32,7 +35,7 @@ describe('Flightplan insert and delete', () => {
         expect(events).toEqual([fpl]);
     });
 
-    it('refuses the 31st leg and leaves the plan and the subscribers alone (4-1, 4-4)', () => {
+    it('refuses the 31st leg and leaves the plan and the subscribers alone (KLN 90B 4-1, 4-4)', () => {
         const legs = Array.from({length: 30}, () => user(A));
         const {fpl, events} = planWithEvents(1, legs);
 
@@ -43,7 +46,7 @@ describe('Flightplan insert and delete', () => {
         expect(events).toEqual([]);
     });
 
-    it('takes the 30th leg (4-4: fewer than 30 may take one more)', () => {
+    it('takes the 30th leg (KLN 90B 4-4: fewer than 30 may take one more)', () => {
         const {fpl} = planWithEvents(1, Array.from({length: 29}, () => user(A)));
 
         fpl.insertLeg(29, user(B));
@@ -52,7 +55,7 @@ describe('Flightplan insert and delete', () => {
         expect(identsOf(fpl.getLegs())[29]).toBe('ABC');
     });
 
-    it('deletes the leg at the index, closes the gap and publishes the plan once (4-5)', () => {
+    it('deletes the leg at the index, closes the gap and publishes the plan once (KLN 90B 4-5)', () => {
         const {fpl, events} = planWithEvents(2, [user(A), user(B), user(C)]);
 
         fpl.deleteLeg(1);
@@ -105,7 +108,7 @@ describe('Flightplan insert and delete', () => {
 describe('Flightplan procedures', () => {
     const mixed = () => [user(A), proc(B, KLNLegType.SID), user(C), proc(D, KLNLegType.STAR), proc(A, KLNLegType.APP)];
 
-    it('removeProcedures keeps the user legs only (6-5, 6-23)', () => {
+    it('removeProcedures keeps the user legs only (KLN 90B 6-5, 6-23)', () => {
         const {fpl} = planWithEvents(0, mixed());
 
         fpl.removeProcedures();
@@ -138,7 +141,7 @@ describe('Flightplan procedures', () => {
 });
 
 describe('Flightplan copies', () => {
-    it('load copies the legs of another plan without its procedures, and the two plans stay independent (4-1, 4-4)', () => {
+    it('load copies the legs of another plan without its procedures, and the two plans stay independent (KLN 90B 4-1, 4-4)', () => {
         const {fpl: source} = planWithEvents(4, [user(A), proc(B, KLNLegType.SID), user(C)]);
         const {fpl: target, events} = planWithEvents(0, [user(D)]);
 
@@ -146,12 +149,12 @@ describe('Flightplan copies', () => {
         target.deleteLeg(0);
 
         expect(identsOf(target.getLegs())).toEqual(['KBBB']);
-        // 4-1: changes to FPL 0 do not change the numbered plan it came from. The SID is not copied (6-23)
+        // KLN 90B 4-1: changes to FPL 0 do not change the numbered plan it came from. The SID is not copied (KLN 90B 6-23)
         expect(identsOf(source.getLegs())).toEqual(['KAAA', 'ABC', 'KBBB']);
         expect(events).toHaveLength(2);
     });
 
-    it('loadInverted reverses the copy, leaves the source in order and publishes the plan (4-4, USE? INVRT?)', () => {
+    it('loadInverted reverses the copy, leaves the source in order and publishes the plan (KLN 90B 4-4, USE? INVRT?)', () => {
         const {fpl: source} = planWithEvents(4, [user(A), user(B), user(C)]);
         const {fpl: target, events} = planWithEvents(0, []);
 
@@ -162,7 +165,7 @@ describe('Flightplan copies', () => {
         expect(events).toEqual([target]);
     });
 
-    // characterization: unlike load, loadInverted keeps the procedure legs. Only FPL 0 holds procedures (6-5), and
+    // characterization: unlike load, loadInverted keeps the procedure legs. Only FPL 0 holds procedures (KLN 90B 6-5), and
     // USE? INVRT? copies a numbered plan into FPL 0, so no page reaches this case
     it('loadInverted keeps the procedure legs of the source (characterization)', () => {
         const {fpl: source} = planWithEvents(4, [user(A), proc(B, KLNLegType.SID), user(C)]);
@@ -189,7 +192,7 @@ describe('Flightplan copies', () => {
         expect(events).toEqual([fpl]);
     });
 
-    it('delete empties the plan (4-5)', () => {
+    it('delete empties the plan (KLN 90B 4-5)', () => {
         const {fpl} = planWithEvents(4, [user(A), user(B)]);
 
         fpl.delete();
@@ -204,7 +207,7 @@ describe('the limits of a flight plan (#221)', () => {
 
     // Checked in the KLN 89 trainer, 2026-10-15: an approach and a STAR load on top of a plan whose en-route
     // waypoints are at the limit
-    it('takes a procedure leg on top of 30 en-route waypoints in FPL 0 (4-1; checked in the KLN 89 trainer, 2026-10-15)', () => {
+    it('takes a procedure leg on top of 30 en-route waypoints in FPL 0 (KLN 90B 4-1; checked in the KLN 89 trainer, 2026-10-15)', () => {
         const fpl0 = new Flightplan(0, legs(30, KLNLegType.USER), new EventBus(), KLN90B_FLIGHTPLAN_SIZES);
 
         fpl0.insertLeg(30, legs(1, KLNLegType.APP, 'AP')[0]);
@@ -212,8 +215,8 @@ describe('the limits of a flight plan (#221)', () => {
         expect(fpl0.getLegs()).toHaveLength(31);
     });
 
-    // 4-1: a flight plan holds 30 waypoints
-    it('refuses a 31st en-route waypoint in FPL 0 that also holds procedure legs (4-1)', () => {
+    // KLN 90B 4-1: a flight plan holds 30 waypoints
+    it('refuses a 31st en-route waypoint in FPL 0 that also holds procedure legs (KLN 90B 4-1)', () => {
         const fpl0 = new Flightplan(0, [...legs(30, KLNLegType.USER), ...legs(3, KLNLegType.APP, 'AP')], new EventBus(), KLN90B_FLIGHTPLAN_SIZES);
 
         expect(() => fpl0.insertLeg(0, legs(1, KLNLegType.USER, 'NW')[0])).toThrow();
@@ -236,8 +239,8 @@ describe('the limits of a flight plan (#221)', () => {
         expect(fpl0.getLegs()).toHaveLength(45);
     });
 
-    // 4-1: a numbered plan holds 30 waypoints
-    it('keeps the limit of 30 legs for a numbered plan (4-1)', () => {
+    // KLN 90B 4-1: a numbered plan holds 30 waypoints
+    it('keeps the limit of 30 legs for a numbered plan (KLN 90B 4-1)', () => {
         const fpl5 = new Flightplan(5, legs(30, KLNLegType.USER), new EventBus(), KLN90B_FLIGHTPLAN_SIZES);
 
         expect(() => fpl5.insertLeg(30, legs(1, KLNLegType.APP, 'AP')[0])).toThrow('Cannot have more than 30 legs!');

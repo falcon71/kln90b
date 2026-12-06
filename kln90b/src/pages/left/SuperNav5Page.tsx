@@ -22,7 +22,7 @@ import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {effectiveMapOrientation, Nav5Orientation, SuperNav5VOR} from "../../settings/KLN90BUserSettings";
 import {SuperNav5Left} from "../../controls/SuperNav5Left";
 import {SevenLinePage} from "../OneSegmentPage";
-import {KLNFixType, KLNFlightplanLeg} from "../../data/flightplan/Flightplan";
+import {KLNFixType, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
 import {ActiveWaypoint} from "../../data/flightplan/ActiveWaypoint";
 import {SuperNav5Right} from "../../controls/SuperNav5Right";
 import {NearestWpt} from '@klncore/data/navdata/NearestList';

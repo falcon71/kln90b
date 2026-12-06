@@ -1,6 +1,6 @@
 import {Facility} from '@microsoft/msfs-sdk';
 import type {HeadlessUnit} from './boot';
-import {KLNLegType} from '../../src/data/flightplan/Flightplan';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {insertLegIntoFpl} from '../../src/services/FlightplanUtils';
 
 /**

@@ -4,7 +4,7 @@ import {
     LegType, Procedure, RnavTypeFlags, RunwayTransition, RunwayUtils, UnitType,
 } from '@microsoft/msfs-sdk';
 import {RunwayChoice, SidStar} from '../../../../src/data/navdata/SidStar';
-import {KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {KLNFixType, KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {Sensors} from '../../../../src/Sensors';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, sid, star} from '../../../harness/navdata/procedures';

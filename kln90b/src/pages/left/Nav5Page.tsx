@@ -8,7 +8,7 @@ import {MainPage} from "../MainPage";
 import {unpackFacility, WaypointPage} from "../right/WaypointPage";
 import {MapOrientationSelector} from "../../controls/selects/MapOrientationSelector";
 import {effectiveMapOrientation, Nav5Orientation} from "../../settings/KLN90BUserSettings";
-import {KLNFixType, KLNFlightplanLeg} from "../../data/flightplan/Flightplan";
+import {KLNFixType, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
 import {ActiveWaypoint} from "../../data/flightplan/ActiveWaypoint";
 import {NauticalMiles} from "@klncore/data/Units";
 import {knownMapRange, MAP_RANGES} from "../../data/MapRanges";

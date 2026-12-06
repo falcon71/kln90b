@@ -1,4 +1,4 @@
-import {FlightplanSizes} from "./Flightplan";
+import {FlightplanSizes} from "@klncore/data/flightplan/Flightplan";
 
 /**
  * The sizes of the KLN 90B's flight plans. En-route: the most en-route waypoints a flight plan holds (4-1, 4-4); a

@@ -1,4 +1,4 @@
-import {KLNFlightplanLeg} from "../data/flightplan/Flightplan";
+import {KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
 import {KLN90B_FLIGHTPLAN_SIZES} from "../data/flightplan/KLN90BFlightplanSizes";
 
 /** §4: a part of the route, in route order */

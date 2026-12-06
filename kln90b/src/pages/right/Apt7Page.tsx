@@ -27,7 +27,7 @@ import {SimpleListItem} from "../../controls/ListItem";
 import {Button} from "../../controls/Button";
 import {MainPage} from "../MainPage";
 import {Fpl0Page} from "../left/FplPage";
-import {KLNFlightplanLeg, KLNLegType} from "../../data/flightplan/Flightplan";
+import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {OneTimeMessage} from "../../data/MessageHandler";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {NearestSelector} from "../../controls/selects/NearestSelector";
