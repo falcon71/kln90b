@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest';
 import {AirportFacility, FacilityFrequency, FacilityFrequencyType, ICAO} from '@microsoft/msfs-sdk';
 import {fssNameLines, nearestFssContacts} from '../../../../src/data/navdata/NearestFss';
-import {NearestWpt} from '@klncore/data/navdata/NearestList';
-import {airport} from '@klncore/testing/navdata/builders';
+import {NearestWpt} from '../../../../src/data/navdata/NearestList';
+import {airport} from '../../../../testing/navdata/builders';
 
 // The facilities and station names below are invented. How the sim delivers the contacts (FSS-type frequencies, AFIS
 // as Unicom named ... INFORMATION) is in docs/superpowers/specs/2026-11-27-oth1-nearest-fss-design.md.
@@ -23,9 +23,9 @@ function list(...airports: AirportFacility[]): NearestWpt<AirportFacility>[] {
     return airports.map((facility, index) => ({facility, distance: 5 + index * 10, bearingToTrue: 0, index}));
 }
 
-// 3-52: the points of contact with a flight service station, or with an INF or RDO service, nearest first, each with one
+// KLN 90B 3-52: the points of contact with a flight service station, or with an INF or RDO service, nearest first, each with one
 // to four frequencies; HF frequencies have no decimal point
-describe('nearestFssContacts (3-52)', () => {
+describe('nearestFssContacts (KLN 90B 3-52)', () => {
     it('counts FSS, RDO and INF services, nearest first', () => {
         expect(nearestFssContacts(list(
             apt('CYAA', 'CY', fss('MAPLETON RADIO', 126.0)),
@@ -117,8 +117,8 @@ describe('nearestFssContacts, the rules for the sim data (characterization)', ()
     });
 });
 
-// Figures 3-160 and 3-161: the name and the service type fill lines 1 and 2 of the 11-column half page
-describe('fssNameLines (3-52)', () => {
+// KLN 90B figures 3-160 and 3-161: the name and the service type fill lines 1 and 2 of the 11-column half page
+describe('fssNameLines (KLN 90B 3-52)', () => {
     it.each([
         ['ELMWOOD', 'FSS', ['ELMWOOD FSS', '']],
         ['FT HOLLOW', 'FSS', ['FT HOLLOW', 'FSS']],
