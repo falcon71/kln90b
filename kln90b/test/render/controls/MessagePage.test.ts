@@ -3,7 +3,7 @@ import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS} from '../../harness/boot
 import {airport} from '@klncore/testing/navdata/builders';
 import {blinkCycle} from '../../harness/render/blink';
 import {Screen} from '../../harness/render/screen';
-import {OneTimeMessage} from '../../../src/data/MessageHandler';
+import {OneTimeMessage} from '@klncore/data/MessageHandler';
 import {MessagePage} from '../../../src/controls/MessagePage';
 
 /** The six text rows of the MSG page, trimmed */

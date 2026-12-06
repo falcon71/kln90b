@@ -1,7 +1,7 @@
 import {Sensors} from "../Sensors";
 import {AirspaceArea, isInsideArea} from "@klncore/data/navdata/AirspaceAreas";
 import {NavPageState} from "./VolatileMemory";
-import {Message} from "./MessageHandler";
+import {Message} from "@klncore/data/MessageHandler";
 
 /**
  * A status line message (3-10) is also an entry on the MSG page (AVsoftech 90B trainer, 2026-10-24), so that a pilot who

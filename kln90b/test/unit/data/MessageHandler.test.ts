@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {Message, MessageHandler, OneTimeMessage} from '../../../src/data/MessageHandler';
+import {Message, MessageHandler, OneTimeMessage} from '@klncore/data/MessageHandler';
 import {ScratchpadMessage} from '../../../src/data/StatusMessages';
 
 /** A persistent message whose condition the test switches */

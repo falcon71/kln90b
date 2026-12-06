@@ -5,7 +5,7 @@ import {messageLines, messages} from '../../harness/readers';
 import {openFlr2} from '../../harness/render/flrPages';
 import {blinkCycle} from '../../harness/render/blink';
 import {Screen} from '../../harness/render/screen';
-import {Message} from '../../../src/data/MessageHandler';
+import {Message} from '@klncore/data/MessageHandler';
 
 // #471: the one RCVR HARDWARE ERROR: message that shows the receiver error word (IM C-3, C-4; KLN 900 Pilot's Guide B-6),
 // and TEST FAIL for it. The design docs/superpowers/specs/2026-11-08-receiver-hardware-errors-design.md, "The message":

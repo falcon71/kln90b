@@ -25,7 +25,7 @@ import {VorPage} from "./right/VorPage";
 import {NdbPage} from "./right/NdbPage";
 import {IntPage} from "./right/IntPage";
 import {DisplayTickable} from "@klncore/TickController";
-import {OneTimeMessage} from "../data/MessageHandler";
+import {OneTimeMessage} from "@klncore/data/MessageHandler";
 import {KeyboardSide, PageContainer} from "../controls/PageContainer";
 import {KLN90BUserSettings} from "../settings/KLN90BUserSettings";
 

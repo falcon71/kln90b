@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {buildPersistentMessages} from '../../../src/data/PersistentMessages';
-import {MessageHandler} from '../../../src/data/MessageHandler';
+import {MessageHandler} from '@klncore/data/MessageHandler';
 import {NavMode} from '../../../src/data/VolatileMemory';
 import {KLNFixType} from '@klncore/data/flightplan/Flightplan';
 import {MainPage} from '../../../src/pages/MainPage';

@@ -1,7 +1,7 @@
 import {DefaultUserSettingManager, EventBus, FacilityClient, ICAO} from "@microsoft/msfs-sdk";
 import {KLN90BUserFlightplansSettings, KLN90BUserFlightplansTypes} from "./KLN90BUserFlightplans";
 import {Flightplan, FlightplanEvents, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
-import {MessageHandler} from "../data/MessageHandler";
+import {MessageHandler} from "@klncore/data/MessageHandler";
 import {Flightplanloader} from "../services/Flightplanloader";
 import {KLN90BUserSettings} from "./KLN90BUserSettings";
 import {UserFlightplanLoaderV2} from "./UserFlightplanLoaderV2";

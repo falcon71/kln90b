@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, settle} from '../../harness/boot';
 import {Screen} from '../../harness/render/screen';
-import {OneTimeMessage} from '../../../src/data/MessageHandler';
+import {OneTimeMessage} from '@klncore/data/MessageHandler';
 
 // The last position matches the boot position, so that POSITION DIFFERS does not post (test/README.md section 6)
 async function booted(): Promise<HeadlessUnit> {

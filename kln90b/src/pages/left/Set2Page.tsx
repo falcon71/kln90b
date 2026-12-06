@@ -9,7 +9,7 @@ import {SelectField} from "../../controls/selects/SelectField";
 import {TimeStamp, TIMEZONES, UTC} from "@klncore/data/Time";
 import {padInt} from "@klncore/data/NumberFormat";
 import {MagvarEditor} from "../../controls/editors/MagvarEditor";
-import {OneTimeMessage} from "../../data/MessageHandler";
+import {OneTimeMessage} from "@klncore/data/MessageHandler";
 
 import {GPSEvents} from "@klncore/gps/Gps";
 

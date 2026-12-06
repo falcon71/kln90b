@@ -4,7 +4,7 @@ import {approachWorld, standardRoute} from '../../harness/fixtures';
 import {courseDeg, finalCourseDeg, pointBefore} from '@klncore/testing/flight/geo';
 import {messages, turnStackLength} from '../../harness/readers';
 import {TICK_TIME_DISPLAY} from '@klncore/TickController';
-import {OneTimeMessage} from '../../../src/data/MessageHandler';
+import {OneTimeMessage} from '@klncore/data/MessageHandler';
 import {blinkCycle} from '../../harness/render/blink';
 import {readRows} from '../../harness/render/screen';
 import {showSuperNav5, SuperNav5} from '../../harness/render/superNav5';
