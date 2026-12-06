@@ -60,6 +60,7 @@ import {KLN90BUserRemarkSettings, NUM_REMARKS} from "./settings/KLN90BUserRemark
 import {Nearestlists} from "./data/navdata/Nearestlists";
 import {NearestAirportFinder} from "./data/navdata/NearestAirportFinder";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
+import {restoreLastActiveWaypoint} from "@klncore/data/flightplan/LastActiveWaypoint";
 import {isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
 import {UserWaypointPersistor} from "./settings/UserWaypointPersistor";
 import {Scanlists} from "@klncore/data/navdata/Scanlist";
@@ -394,27 +395,16 @@ export class KLN90BCore {
         const nearestLists = new Nearestlists(facilityLoader, sensors, this.userSettings);
         const nearestUtils = new NearestUtils(facilityLoader);
 
-        const lastActiveIcao: string | null = this.userSettings.getSetting("activeWaypoint").get();
-        let lastActiveWaypoint: Facility | null = null;
-        if (lastActiveIcao !== "") {
-            let lastActiveValue: IcaoValue | null = null;
-            try {
-                //Versions before #415 saved an ICAO V1 string (12 characters), later ones a V2 string (19 characters). A stored
-                //V1 value stays as it is until the active waypoint is saved the next time, which is always V2
-                lastActiveValue = lastActiveIcao.length === ICAO.EMPTY_V1.length ? ICAO.stringV1ToValue(lastActiveIcao) : ICAO.stringV2ToValue(lastActiveIcao);
-                lastActiveWaypoint = await facilityLoader.getFacility(ICAO.getFacilityTypeFromValue(lastActiveValue), lastActiveValue);
-            } catch (e) {
-                console.error(`Last active waypoint not found: ${lastActiveIcao}`, e);
-                //B-4, #421: a waypoint that is no longer in the database is reported, which the active one is as well. Not
-                //when the user memory was lost meanwhile, which is all that is reported then (#461)
-                //Not for a coded terminal intersection (a digit in the ident): it lives only in a procedure, which a sim restart
-                //removes anyway (6-5), and a generated DME arc entry is in no database at all (#542). A named terminal
-                //fix is an ordinary INT, so B-4 applies to it
-                if (lastActiveValue !== null && this.memoryLossCount === lossesBefore && !isCodedTerminalIntersection(lastActiveValue)) {
-                    this.messageHandler.addMessage(new OneTimeMessage([`WAYPOINT ${lastActiveValue.ident} DELETED`]));
-                }
+        //B-4, #421: a waypoint that is no longer in the database is reported, which the active one is as well. Not
+        //when the user memory was lost meanwhile, which is all that is reported then (#461)
+        //Not for a coded terminal intersection (a digit in the ident): it lives only in a procedure, which a sim restart
+        //removes anyway (6-5), and a generated DME arc entry is in no database at all (#542). A named terminal
+        //fix is an ordinary INT, so B-4 applies to it
+        let lastActiveWaypoint: Facility | null = await restoreLastActiveWaypoint(coreSettingsOf(this.userSettings), facilityLoader, lastActiveValue => {
+            if (this.memoryLossCount === lossesBefore && !isCodedTerminalIntersection(lastActiveValue)) {
+                this.messageHandler.addMessage(new OneTimeMessage([`WAYPOINT ${lastActiveValue.ident} DELETED`]));
             }
-        }
+        });
 
         let flightplans: Flightplan[];
         if (restoreSuccessFull) {
