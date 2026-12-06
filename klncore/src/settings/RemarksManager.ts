@@ -1,6 +1,8 @@
 import {EventBus, FacilitySearchType, ICAO, IcaoValue, UserSettingManager} from '@microsoft/msfs-sdk';
 import {UserMemoryLostEvent} from "../PowerEvent";
 import {KLNFacilityLoader} from "../data/navdata/KLNFacilityLoader";
+import {FacilityRepositorySyncData, FacilityRepositorySyncType, KLNFacilityRepository} from "../data/navdata/KLNFacilityRepository";
+import {isUserWaypointIcao} from "../data/navdata/IcaoBuilder";
 
 export interface RemarksChangedEvent {
     /** The V2 ICAO string of the waypoint whose remarks changed */
@@ -54,11 +56,26 @@ export class RemarksManager {
         this.lineLength = options.lineLength;
         this.loadRemarks();
         console.log("Loaded remarks", this.remarks, this.pending);
-        //#461: the remarks are part of the user memory a failed battery loses at the power-on; the slots are already empty
+        //#461: the remarks are part of the user memory a failed battery loses at the power-on. The unit has emptied the
+        //slots, but the removals of the user waypoints of the same loss can reach the #563 handler below before this one,
+        //and each of them writes the remarks still held back into the slots. The slots are emptied again, so that no
+        //order of the handlers keeps a remark
         bus.getSubscriber<UserMemoryLostEvent>().on("userMemoryLost").handle(() => {
             this.remarks = {};
             if (this.pending !== null) {
                 this.pending = []; //A new list, so that a running migrate drops what it read before the loss
+            }
+            this.saveAllRemarks();
+        });
+        //#563: a remark goes with its waypoint. The repository publishes every removal of a user waypoint, also of another
+        //instrument's, and the remark of each ICAO it names is deleted (KLN 89 3-57, 3-66; KLN 90B 3-47; KLN 89 trainer, 2026-12-05)
+        bus.getSubscriber<{ [KLNFacilityRepository.SYNC_TOPIC]: FacilityRepositorySyncData }>().on(KLNFacilityRepository.SYNC_TOPIC).handle(data => {
+            if (data.type === FacilityRepositorySyncType.Remove) {
+                for (const icao of data.facs) {
+                    if (this.hasRemarks(icao)) {
+                        this.deleteRemarks(icao);
+                    }
+                }
             }
         });
     }
@@ -131,7 +148,8 @@ export class RemarksManager {
     /**
      * #562: keys the remarks of the format-0 slots of earlier versions by the ICAO of the first airport, user or
      * database, that the facility loader finds for the ident. An ident that finds none is kept under the database
-     * airport's ICAO (no region), so that nothing is lost. The slots are then written in format 2.
+     * airport's ICAO (no region) by this method; `dropMissing`, which a unit calls next, then drops it, as it drops any remark of an airport
+     * the data base lacks (#563; KLN 89 3-57, 3-66; KLN 90B 3-47). The slots are then written in format 2.
      * Does nothing once the slots are of format 2.
      */
     public async migrate(loader: KLNFacilityLoader): Promise<void> {
@@ -154,6 +172,63 @@ export class RemarksManager {
         console.log("Migrated remarks", this.remarks);
         for (const key of Object.keys(this.remarks)) {
             this.bus.getPublisher<RemarksChangedEvent>().pub("changed", key);
+        }
+    }
+
+    /**
+     * #563: drops the remarks of waypoints that no longer exist, at the boot. A user waypoint exists when the repository
+     * holds it (a unit restores its user waypoints first); any other waypoint when the data base finds it by its ident. A
+     * data base that has been replaced by another cycle can lack an airport (KLN 89 3-57, 3-66; KLN 90B 3-47; KLN 89 trainer,
+     * 2026-12-05). A search that fails keeps the remark, since a failure does not say the waypoint is gone, and so does an ICAO
+     * of a type the sim has no search for. A remark saved again or lost while the searches run is not touched: it is no longer
+     * the lines the check started with.
+     */
+    public async dropMissing(loader: KLNFacilityLoader, repository: KLNFacilityRepository): Promise<void> {
+        const start = Object.keys(this.remarks).map(key => ({key, lines: this.remarks[key], icao: ICAO.stringV2ToValue(key)}));
+        const missing = await Promise.all(start.map(async entry => {
+            if (isUserWaypointIcao(entry.icao)) {
+                return repository.get(entry.icao) === undefined;
+            }
+            const type = RemarksManager.searchType(entry.icao);
+            if (type === undefined) {
+                return false;
+            }
+            try {
+                const results = await loader.searchByIdentWithIcaoStructs(type, entry.icao.ident);
+                return !results.some(found => ICAO.valueEquals(found, entry.icao));
+            } catch (e) {
+                console.warn("Remarks: the search for", entry.key, "failed, its remark is kept", e);
+                return false;
+            }
+        }));
+        const dropped: string[] = [];
+        start.forEach((entry, i) => {
+            if (missing[i] && this.remarks[entry.key] === entry.lines) {
+                delete this.remarks[entry.key];
+                dropped.push(entry.key);
+            }
+        });
+        if (dropped.length > 0) {
+            console.log("Dropped the remarks of missing waypoints", dropped);
+            this.saveAllRemarks();
+            for (const key of dropped) {
+                this.bus.getPublisher<RemarksChangedEvent>().pub("changed", key);
+            }
+        }
+    }
+
+    private static searchType(icao: IcaoValue): FacilitySearchType | undefined {
+        switch (icao.type) {
+            case 'A':
+                return FacilitySearchType.Airport;
+            case 'V':
+                return FacilitySearchType.Vor;
+            case 'N':
+                return FacilitySearchType.Ndb;
+            case 'W':
+                return FacilitySearchType.Intersection;
+            default:
+                return undefined;
         }
     }
 

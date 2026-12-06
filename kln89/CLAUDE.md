@@ -7,22 +7,25 @@ Read the root [CLAUDE.md](../CLAUDE.md) first: the monorepo rules, the commands 
 A simulation of the Bendix/King **KLN 89B with ORS 02** for Microsoft Flight Simulator 2024. It is at its beginning.
 The unit starts as the real one does: a power-on by the knob runs the dark screen, the animation that uncovers the
 logo, the Power-On page, and then the Self Test, Initialization, VFR and Data Base pages, each closed with ENT, before
-the frame of its screen shows; a flight that starts with the engine running shows the frame at once. The frame has
-the status column with fixed values, the page bar and the page id. The knobs walk the page types and their pages.
-OTH 1 (receiver state, GPS altitude, position error), OTH 2 (the satellites, with the pilot's deselection), SET 1
-(the position by coordinates or by a waypoint's ident), SET 2 (date, time, zone), SET 5 (the first character of an
-ident entry), SET 8 (units), SET 12 (the page of fictitious settings, with fast GPS acquisition), APT 1 to 6 (the airport, its
-runways, frequencies and remarks) and VOR, NDB and INT 1 and 2 are built, every other page is a placeholder that
-names the roadmap session that builds it. A waypoint is
-called up by its ident, with the fill-in of the first matching ident, or by scanning with the pulled inner knob,
+the frame of its screen shows; a flight that starts with the engine running shows the frame at once. The frame has the
+status column with fixed values, the page bar and the page id. The knobs walk the page types and their pages. OTH 1
+(receiver state, GPS altitude, position error), OTH 2 (the satellites, with the pilot's deselection), SET 1 (the
+position by coordinates or by a waypoint's ident), SET 2 (date, time, zone), SET 5 (the first character of an ident
+entry), SET 8 (units), SET 12 (the page of fictitious settings, with fast GPS acquisition), APT 1 to 6 (the airport,
+its runways, frequencies and remarks), VOR, NDB and INT 1 and 2, USR 0 to 3 (the user waypoints: their creation,
+position, reference and remarks), OTH 4 (the user waypoints, with deletion) and OTH 5 (the waypoints with remarks,
+with deletion) are built, every other page is a placeholder that names the roadmap session that builds it. A waypoint
+is called up by its ident, with the fill-in of the first matching ident, or by scanning with the pulled inner knob,
 within a typed prefix with the cursor on; an ident entered in an untyped field (SET 1, `WPT:` of the Initialization
-page, `Ref` of INT 2) is approved on the waypoint's page, and several waypoints of one ident are told apart on the
-Duplicate Waypoint page. In keyboard mode the PC keyboard types into every field. The unit runs the GPS receiver of
-the core: after an acquisition time it has a fix, its clock follows the satellites, and SET 2 and the Initialization
-page lock the date and the time while it has one. Bearings are magnetic by the unit's own model. The date, the time
-offset, the zone, the last position, the units, the SET 5 character, the last waypoint of each waypoint page and the airport
-remarks are kept over a power cycle. The unit reads the aircraft's barometer setting, altitude, selected course and heading as
-values, and the navdata through the core.
+page, `Ref` of INT 2 and USR 2) is approved on the waypoint's page, and several waypoints of one ident are told apart
+on the Duplicate Waypoint page. A user waypoint is created on USR 0 by coordinates, by a radial and a distance from a
+reference, or at the present position, and also from an ident no waypoint has, entered in SET 1 or a `Ref` field,
+through a creation page pushed over the field. In keyboard mode the PC keyboard types into every field. The unit runs
+the GPS receiver of the core: after an acquisition time it has a fix, its clock follows the satellites, and SET 2 and
+the Initialization page lock the date and the time while it has one. Bearings are magnetic by the unit's own model.
+The date, the time offset, the zone, the last position, the units, the SET 5 character, the last waypoint of each
+waypoint page, the user waypoints and the remarks are kept over a power cycle. The unit reads the aircraft's barometer
+setting, altitude, selected course and heading as values, and the navdata through the core.
 
 For the wiring that takes several files to see, read **[docs/architecture.md](docs/architecture.md)**.
 
@@ -66,6 +69,13 @@ document of `docs/`, not only in the roadmap.
   line has 16 cells, not the 14 of 3-50 (`REMARK_LINE_LENGTH`); APT 4 lists every runway, not up to five (3-48); a
   remark cleared to blank lines is kept until the list of OTH 5 deletes it. The KLN 90B followed the last two
   (#566, #567); its remark lines stay 11 characters, its screen's.
+- **A remark goes with its waypoint** (3-57, 3-66; the trainer, 2026-12-05): deleting a user waypoint on OTH 4
+  deletes its remark, and once after each boot a remark whose waypoint no longer exists is dropped (a user waypoint
+  the repository lacks, a waypoint of the data base its ident search no longer finds; a search that fails keeps the
+  remark). The maintainer first chose to keep such remarks and took #563 in, for both units, once the trainer showed
+  it deletes them. The boot restores the user waypoints before that check (`KLN89BCore`), or their remarks would go.
+- **A user waypoint is a position only** (2-3, 2-8), on the page type USR of its own, up to 500
+  (`MAX_USER_WAYPOINTS`). The KLN 90B's user airports, VORs and NDBs have no counterpart here.
 - **Heliports are airports like any other,** where the KLN 90B leaves them out of the airports it chooses by itself
   (its nearest lists filter by the airport class): the KLN 89's data base holds them and APT 1 names them `HELIPORT`
   (3-45). They are in the airport scan list and on the APT pages; whether the nearest airports include them is
@@ -112,6 +122,8 @@ document of `docs/`, not only in the roadmap.
   use the test database of `navdata.ts` (`testDatabase()`, and `duplicateWaypoints()` for the longer lists of the
   Duplicate Waypoint page) and add to it rather than build facilities of their own;
   `GatedFacilityClient` holds a facility call back until the test releases it, for the late answers.
+  `userWaypoints.ts` (`addUserWaypoint`) stores a user waypoint as a creation does, and `geo.ts` computes the expected
+  radials, distances and positions of INT 2 and USR 2 independently of the unit's code.
   docs/architecture.md, part 3, has the details. Test support both units need moves from `kln90b/test/harness/` to
   `klncore/testing/` piece by piece; the sim fakes, the navdata fakes and the receiver's boot are there already. A
   behavior gets its test at the cheapest stage that can see it.
@@ -123,12 +135,16 @@ document of `docs/`, not only in the roadmap.
   the core's `PowerSupply` and `TickController`, and publishes `propsReady` with **`PageProps`**
   (`src/pages/Page.tsx`), the one services bag every page and control receives. Beside the bus, the settings, the page
   manager, the hardware and the memory, the bag holds `gps` (the core's receiver), `unitFormat`, `clock`, `timezones`,
-  `airdata`, `indicator`, `database`, `facilityLoader`, `referenceAirport`, `scanlists` (the core's `Scanlists`, of
-  which the unit builds the APT, VOR, NDB and INT lists), `magvar` (the core's `KLNMagvar`), `nearestVor` (the nearest
-  VOR of the database, for `Ref` of INT 2), `remarks` (the core's `RemarksManager` over 100 slots of
-  `KLN89BUserRemarkSettings`, whose `REMARK_LINE_LENGTH` is the one place that names the line length) and `nearestUtils`
-  (the core's; the boot opens its sessions in the background, the airport pages use only `getAirspacesAt`, and a call
-  before its init has answered fails). `KLN89BPlatform` supplies what comes
+  `airdata`, `indicator`, `database`, `facilityLoader`, `facilityRepository` (the core's repository of the user
+  waypoints, which the loader reads them from and the USR pages and OTH 4 change), `referenceAirport`, `scanlists`
+  (the core's `Scanlists`, of which the unit builds the APT, VOR, NDB, INT and user waypoint lists), `magvar` (the
+  core's `KLNMagvar`), `nearestVor` (the nearest VOR of the database, for `Ref` of INT 2 and USR 2), `remarks` (the
+  core's `RemarksManager` over 100 slots of `KLN89BUserRemarkSettings`, whose `REMARK_LINE_LENGTH` is the one place
+  that names the line length) and `nearestUtils` (the core's; the boot opens its sessions in the background, the
+  airport pages use only `getAirspacesAt`, and a call before its init has answered fails). Before it builds the scan
+  lists, the boot restores the user waypoints from their slots into the repository (`UserWaypointPersistor`, which
+  then saves every change), and then lets the remark store drop the remarks of missing waypoints (#563).
+  `KLN89BPlatform` supplies what comes
   from outside the sim's globals: the facility client, which tests replace with the memory client, and the receiver's
   measurement strategy, antenna attitude and signal random. The boot does not wait for the facility database to
   initialize; a timer of its own logs a facility call that has not answered after 60 s.
@@ -170,33 +186,47 @@ document of `docs/`, not only in the roadmap.
     - `MainPage.tsx` shows the status column, the divider, the page area and the page bar. It keeps a page stack for
       the page area, whose base page is the page of the tree, and an overlay stack for full-screen pages. A pushed page
       that does not handle a knob is popped and the knob dispatched again (the KLN 89 trainer). The approval of a
-      waypoint (`WaypointConfirmPage`) and the Duplicate Waypoint page are pushed on the page stack; during the
-      start-up the Duplicate list is a full-screen page on the overlay stack (`StartupDuplicateWaypointPage`).
-    - The waypoint pages (`WaypointPage` and its APT, VOR, NDB and INT classes, one per slot) keep what they show in the
-      volatile memory, per type. Two ident controls share the rules of a cell (`controls/IdentCells.ts`): the page
+      waypoint (`WaypointConfirmPage`), the Duplicate Waypoint page and the creation of a user waypoint from an
+      untyped field (`UserWaypointCreationPage`) are pushed on the page stack; during the start-up the Duplicate list
+      is a full-screen page on the overlay stack (`StartupDuplicateWaypointPage`).
+    - The waypoint pages (`WaypointPage` and its APT, VOR, NDB, INT and USR classes, one per slot) keep what they show
+      in the volatile memory, per type. The USR pages (`UsrPage.tsx`) swap USR 0, the creation choices, in for the
+      page shown while the ident has no match, and back once it matches; USR 0 has no slot of its own. A creation in
+      progress, by the L/L template of USR 1 or the R/D form of USR 2, is the type's state, so both forms belong to
+      one creation. OTH 4 and OTH 5 share the list base `WaypointListPage`: three rows, the delete question on CLR,
+      ENT to delete. Two ident controls share the rules of a cell (`controls/IdentCells.ts`): the page
       ident `WaypointSelector`, one cursor stop per cell, which searches its type and gives every click's result to
       the page at once, and the untyped field `WaypointEditor`, one stop of five cells, which fills in over all types
       and waits for ENT and, as its owner chooses, the approval.
     - `PageTrees.ts` has the one tree of the page types in the order of the bezel, which `PageTreeController.ts`
-      walks: the outer knob the types, the inner knob the pages. A slot is found by `instanceof`, so every slot is a
-      class of its own; until a session builds a page, its slot is a placeholder class from `placeholderPage`.
+      walks: the outer knob the types, the inner knob the pages. A slot is found by the page's `slotClass()`, its own
+      class by default, so every slot is a class of its own; a page that stands in for a slot names the slot's class
+      (USR 0). A new page's `standIn()` may name another page to show at once (USR 1 to 3 give USR 0 while the type's
+      ident has no match, the ident `0` of an empty store included), and `innerKnobWalksPages()` false stops the inner
+      knob there (USR 0). Until a session builds a page, its slot is a placeholder class from `placeholderPage`.
     - `FourLinePage` (the page area, 16 by 4) and `FullScreenPage` (23 by 4) are the page base classes.
       `CursorController` finds the fields; the fields so far are `CyclicField`, `Button`, the editors of
-      `controls/editors/` (date, time, latitude, longitude, the local time offset and the remark line of APT 6, on `Editor`; and
-      `WaypointEditor`), the selects `ZoneSelect` and `KnobSelect`, the cells of `WaypointSelector`, `BearingField`
-      (the bearing line, `To` and `Fr` by CLR), `DuplicateList`, and the satellite number of OTH 2, a field of that
-      page. `TextDisplay` is readonly text, not a field. A page may change its number of sub-pages while it shows (OTH 2 does) by setting
-      `numPages` in its display tick.
+      `controls/editors/` (date, time, latitude, longitude, the local time offset, the remark line of APT 6, the
+      radial and the distance, on `Editor`; and `WaypointEditor`), the selects `ZoneSelect` and `KnobSelect`, the
+      cells of `WaypointSelector`, `BearingField` (the bearing line, `To` and `Fr` by CLR), `DuplicateList`, the
+      satellite number of OTH 2, a field of that page, and the rows of the lists of OTH 4 and OTH 5, fields of
+      `WaypointListPage`. The prompts of USR 0 are `Button`s. `TextDisplay` is readonly text, not a field. A page may
+      change its number of sub-pages while it shows (OTH 2 does) by setting `numPages` in its display tick.
     - `StatusColumn.tsx` holds the status column: the prompts, the mode, the page id, `*CRSR*` or `*KYBD*`, a page's
       own row 4, and the scratchpad.
 - **Settings:** the user settings are saved per aircraft model under `KLN89B.<ATC MODEL>.profile_1`: so far the
   power cycles, the barometer setting, the receiver's clock offset, the zone and the offset of LCL, the last position,
   the receiver's almanac and ephemeris records, fast GPS acquisition, the three units of SET 8, the character of SET 5
-  (`defaultFirstCharacter`) and the last waypoint of each waypoint page (`lastApt`, `lastVor`, `lastNdb`, `lastInt`, a V2 ICAO
-  saved by the core's `SavedWaypoint`) (`settings/KLN89BUserSettings.ts`). The airport remarks are settings of their own
-  under the same key prefix (`settings/KLN89BUserRemarkSettings.ts`): the slots `rmk0` to `rmk99`, each the
-  waypoint's V2 ICAO followed by three lines, and `remarkFormat`, 2 from the start, so the core's conversion of the
-  KLN 90B's old slots never runs here. `REMARK_LINE_LENGTH` there is the only place that names the line length.
+  (`defaultFirstCharacter`) and the last waypoint of each waypoint page (`lastApt`, `lastVor`, `lastNdb`, `lastInt`,
+  `lastUsr`, a V2 ICAO saved by the core's `SavedWaypoint`) (`settings/KLN89BUserSettings.ts`). The remarks of airports
+  and user waypoints are settings of their own under the same key prefix (`settings/KLN89BUserRemarkSettings.ts`): the
+  slots `rmk0` to `rmk99`, each the waypoint's V2 ICAO followed by three lines, and `remarkFormat`, 2 from the start,
+  so the core's conversion of the KLN 90B's old slots never runs here. `REMARK_LINE_LENGTH` there is the only place
+  that names the line length. The user waypoints are settings of their own too (`settings/KLN89BUserWaypoints.ts`):
+  the slots `usr0` to `usr499`, each empty or `<V2 ICAO>;<latitude>;<longitude>` in degrees with seven decimals, and
+  `userWaypointFormat`, 1, for a later change of the format; `MAX_USER_WAYPOINTS` there is the only place that names
+  the limit. `settings/UserWaypointPersistor.ts` restores them at the boot and writes only the slot of a waypoint
+  added, moved or removed; a waypoint keeps its slot.
   The aircraft configuration is read from the `panel.xml` instrument named `KLN89B` through the core's `PanelXmlReader`. Its keys so far are `Approval` (`VFR`, `EnRoute`,
   `Approach`; default `Approach`), `Input.AltimeterInterfaced` (default true) and `Input.ObsSource` (0, 1, 2; default
   1); the air data and heading inputs are constants (none) until session 16 gives them keys.

@@ -13,14 +13,16 @@ OTH 2 the satellites, which the pilot can deselect, SET 1 takes a position by co
 and SET 12 holds the fictitious setting of fast GPS acquisition. VOR, NDB and INT 1 and 2 show any VOR, NDB or
 intersection of the sim's database, called up by its ident or by scanning, and APT 1 to 6 any airport: its elevation,
 name, city and position, its airspace, time zone and approaches, its runways, its frequencies and the pilot's own
-remarks, which the unit keeps; SET 5 sets the first character of an ident
-entry, and an entered ident is approved on the waypoint's page or chosen among duplicates. In keyboard mode the PC
-keyboard types into the unit, as on the KLN 90B. Unlike the real unit, it has no search by name. After the start-up it shows the frame of its screen: the status column
-with fixed values, the page bar and the page id. The knobs walk through the page types and their pages; every page
-that is not named here is a placeholder that names the roadmap session that builds it.
-[docs/architecture.md](docs/architecture.md) describes the code,
-[docs/font.md](docs/font.md) the display and its font, and [docs/roadmap.md](docs/roadmap.md) is the plan from here
-to the first release.
+remarks, which the unit keeps. The pilot creates user waypoints on USR 0 to 3, by coordinates, by a radial and a
+distance from a reference or at the present position, also from an ident no waypoint has, entered on SET 1 or as a
+reference; gives them remarks; and deletes them on OTH 4 and the remarks on OTH 5. The unit keeps them. SET 5 sets the
+first character of an ident entry, and an entered ident is approved on the waypoint's page or chosen among duplicates.
+In keyboard mode the PC keyboard types into the unit, as on the KLN 90B. Unlike the real unit, it has no search by
+name. After the start-up it shows the frame of its screen: the status column with fixed values, the page bar and the
+page id. The knobs walk through the page types and their pages; every page that is not named here is a placeholder
+that names the roadmap session that builds it. [docs/architecture.md](docs/architecture.md) describes the code,
+[docs/font.md](docs/font.md) the display and its font, and [docs/roadmap.md](docs/roadmap.md) is the plan from here to
+the first release.
 
 ## Building and testing
 

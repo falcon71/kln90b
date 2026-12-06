@@ -11,14 +11,14 @@ import {TextDisplay} from "../controls/displays/TextDisplay";
 import {BearingField} from "../controls/BearingField";
 import {UnitFormat} from "../data/UnitFormat";
 import {regionOrCountryOf} from "../data/Countries";
-import {showPosition} from "./WaypointRows";
+import {BLANK_ROW, NO_MATCH_ROWS, showPosition} from "./WaypointRows";
 import {
     approachTexts, ENVIRONMENT_BOUNDARY_FLAGS, environmentText, frequencyRows, longestDay, RunwayRows, runwayRows, zoneText,
 } from "./AirportRows";
 import {TimezoneService} from "@klncore/services/TimezoneService";
 import {reportErrors} from "@klncore/ErrorEvent";
 import {RemarkEditor} from "../controls/editors/RemarkEditor";
-import {showScratchpad} from "../controls/StatusColumn";
+import {RemarkRows} from "./RemarkRows";
 
 /**
  * The base of APT 1 to APT 6 (3-45 to 3-51; spec of session 5, section 6). One class per page and not one with
@@ -392,10 +392,6 @@ export class Apt3Page extends AptPage {
     }
 }
 
-/** Rows 1 and 2 of APT 4 to 6 for an ident without a match (the KLN 89 trainer, 2026-12-05: cells 9 to 19, 10 to 17) */
-const NO_MATCH_ROWS = ['  No Matching   ', '   Waypoint     '];
-const BLANK_ROW = ' '.repeat(16);
-
 /**
  * The base of APT 4 and APT 5, whose list of runways or frequencies fills sub-pages (spec of session 5, section 6). The
  * page sets `numPages` from the airport's list in its display tick, as OTH 2 does, and a new airport, also a typed ident
@@ -624,11 +620,6 @@ export class Apt5Page extends AptListPage<string> {
     }
 }
 
-/** Row 1 of APT 6 for an airport without a remark: `[Remarks]` in cells 9 to 17 (the KLN 89 trainer, 2026-12-05) */
-const NO_REMARKS_ROW = '  [Remarks]     ';
-/** The scratchpad when the store holds the remarks of 100 waypoints (appendix C) */
-const REMARKS_FULL_MESSAGE = ['Remrks', 'Full'] as const;
-
 type Apt6Children = {
     ident: AirportSelector,
     line1: RemarkEditor,
@@ -638,7 +629,7 @@ type Apt6Children = {
 
 /**
  * APT 6 (3-50 to 3-51, figures 3-145 to 3-149; the KLN 89 trainer, 2026-12-05; spec of session 5, sections 6 and 8).
- * Cells of the whole screen:
+ * The remark lines are RemarkRows, which USR 3 shares. Cells of the whole screen:
  *
  * ```
  * | KLIT           |   ident 8-11
@@ -661,6 +652,7 @@ export class Apt6Page extends AptPage {
     readonly pageNumber = 6;
     readonly children: UIElementChildren<Apt6Children>;
     readonly cursorController: CursorController;
+    private readonly remarkRows: RemarkRows;
 
     /**
      * @param props the services
@@ -668,11 +660,13 @@ export class Apt6Page extends AptPage {
      */
     constructor(props: PageProps, approval: AirportFacility | null = null) {
         super(props, approval);
+        this.remarkRows = new RemarkRows(props, () => this.facility);
+        const [line1, line2, line3] = this.remarkRows.lines();
         this.children = new UIElementChildren<Apt6Children>({
             ident: this.newSelector(),
-            line1: this.remarkLine(0),
-            line2: this.remarkLine(1),
-            line3: this.remarkLine(2),
+            line1,
+            line2,
+            line3,
         });
         this.cursorController = new CursorController(this.children);
         this.redraw();
@@ -694,65 +688,20 @@ export class Apt6Page extends AptPage {
         );
     }
 
-    private remarkLine(index: number): RemarkEditor {
-        return new RemarkEditor(() => this.lineText(index), line => this.storeLine(index, line));
-    }
-
-    private remarkLines(): RemarkEditor[] {
-        const c = this.children;
-        return [c.get('line1'), c.get('line2'), c.get('line3')];
-    }
-
-    /** The text of a row of the remark, as it shows closed */
-    private lineText(index: number): string {
-        const facility = this.facility;
-        if (facility === null) {
-            return index < NO_MATCH_ROWS.length ? NO_MATCH_ROWS[index] : BLANK_ROW;
-        }
-        const remarks = this.props.remarks;
-        if (!remarks.hasRemarks(facility.icaoStruct)) {
-            return index === 0 ? NO_REMARKS_ROW : BLANK_ROW;
-        }
-        return remarks.getRemarks(facility.icaoStruct)[index];
-    }
-
-    /** Stores the approved line with the other two; false when the store is full */
-    private storeLine(index: number, line: string): boolean {
-        const facility = this.facility;
-        if (facility === null) {
-            return false;
-        }
-        const remarks = this.props.remarks;
-        const lines = remarks.getRemarks(facility.icaoStruct).slice() as [string, string, string];
-        lines[index] = line;
-        try {
-            remarks.saveRemarks(facility.icaoStruct, lines);
-        } catch (e) {
-            if (e instanceof Error && e.message === 'RMKS FULL') {
-                showScratchpad(this.props.bus, REMARKS_FULL_MESSAGE);
-                return false;
-            }
-            throw e;
-        }
-        return true;
-    }
-
     /**
      * A new airport drops an open line: nothing half typed is stored for either airport. An ident without a match (a
      * click's late answer) leaves no line to edit: the cursor on a line goes to the first ident cell, where it lands at
      * CRSR (the KLN 89 trainer, 2026-12-05), and not to the last cell, as the cursor's rule for a field gone would put it
      */
     protected changeFacility(facility: AirportFacility | null, ident: string): void {
-        const lines = this.remarkLines();
-        lines.forEach(line => line.clear());
-        if (facility === null && lines.some(line => line.isFocused)) {
+        this.remarkRows.dropOpenLines();
+        if (facility === null && this.remarkRows.lines().some(line => line.isFocused)) {
             this.cursorController.focusField(this.selector().cell(0));
         }
         super.changeFacility(facility, ident);
     }
 
     protected redraw(): void {
-        const readonly = this.facility === null;
-        this.remarkLines().forEach(line => line.isReadonly = readonly);
+        this.remarkRows.setReadonly(this.facility === null);
     }
 }

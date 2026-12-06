@@ -598,3 +598,156 @@ describe('a remark cleared to blank lines (#567)', () => {
         expect(() => manager.saveRemarks(apt('KZZA'), ['           ', '           ', '           '])).toThrow('RMKS FULL');
     });
 });
+
+// #563: a remark goes with its waypoint. The repository publishes the removal of a user waypoint, and at the boot a remark
+// whose waypoint no longer exists (a user waypoint the repository lacks, an airport the data base lacks) is dropped
+// (KLN 89 3-57, 3-66; KLN 90B 3-47; KLN 89 trainer, 2026-12-05)
+describe('remarks of waypoints that no longer exist (#563)', () => {
+    const zqaIcao = ICAO.value('U', 'XX', '', 'ZQA');
+    const userWaypoint = (icao: IcaoValue): Facility => ({icao: ICAO.valueToStringV1(icao), icaoStruct: icao, lat: 47, lon: 8, name: '', region: 'XX'}) as unknown as Facility;
+    const lines: [string, string, string] = ['LINE1      ', '           ', '           '];
+    const newManager = () => new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
+
+    it('deletes the remark of a user waypoint the repository removes', () => {
+        const manager = newManager();
+        const zqa = userWaypoint(zqaIcao);
+        manager.saveRemarks(zqaIcao, lines);
+        manager.saveRemarks(apt('KAAA'), lines);
+        repo.add(zqa);
+        const published: string[] = [];
+        const sub = bus.getSubscriber<RemarksChangedEvent>().on('changed').handle(v => published.push(v));
+        published.length = 0;
+
+        repo.remove(zqa);
+        sub.destroy();
+
+        expect(manager.hasRemarks(zqaIcao)).toBe(false);
+        expect(manager.hasRemarks(apt('KAAA'))).toBe(true);
+        expect(slot(0)).toBe(v2('KAAA') + lines.join(''));
+        expect(slot(1)).toBe('');
+        expect(published).toEqual([ICAO.valueToStringV2(zqaIcao)]);
+    });
+
+    // The KLN 90B's persistor removes the user waypoints at a loss of the user memory, from a handler it subscribed
+    // before the manager existed: each removal reaches the manager before its own loss handler (#461)
+    it('a loss whose removals come before its own handler leaves every slot empty', () => {
+        const zqa = userWaypoint(zqaIcao);
+        repo.add(zqa);
+        const removal = bus.getSubscriber<UserMemoryLostEvent>().on('userMemoryLost').handle(() => {
+            remarkSettings.getAllSettings().filter(s => s.definition.name !== 'remarkFormat').forEach(s => s.set('')); // The unit's wipe
+            repo.remove(zqa);
+        });
+        const manager = newManager();
+        manager.saveRemarks(apt('KAAA'), lines);
+        manager.saveRemarks(zqaIcao, lines);
+
+        bus.getPublisher<UserMemoryLostEvent>().pub('userMemoryLost', undefined, false, false);
+        removal.destroy();
+
+        expect(manager.getWaypointsWithRemarks()).toEqual([]);
+        expect(slot(0)).toBe('');
+        expect(slot(1)).toBe('');
+        expect(newManager().getWaypointsWithRemarks()).toEqual([]);
+    });
+
+    it('keeps the remark of a waypoint replaced by one of the same ICAO', () => {
+        const manager = newManager();
+        manager.saveRemarks(zqaIcao, lines);
+
+        repo.add(userWaypoint(zqaIcao));
+        repo.add(userWaypoint(zqaIcao));
+
+        expect(manager.hasRemarks(zqaIcao)).toBe(true);
+    });
+
+    it('dropMissing drops a database airport the data base no longer has', async () => {
+        const manager = newManager();
+        manager.saveRemarks(apt('KAAA'), lines);
+        manager.saveRemarks(apt('KZZZ'), lines);
+        const published: string[] = [];
+        const sub = bus.getSubscriber<RemarksChangedEvent>().on('changed').handle(v => published.push(v));
+        published.length = 0; // The handler is called at once with the cached value of an earlier test
+
+        await manager.dropMissing(loaderWith(airport('KAAA', 47, 8)), repo);
+        sub.destroy();
+
+        expect(published).toEqual([v2('KZZZ')]);
+        expect(idents(manager)).toEqual(['KAAA']);
+        expect(slot(0)).toBe(v2('KAAA') + lines.join(''));
+        expect(slot(1)).toBe('');
+    });
+
+    it("dropMissing drops a user waypoint's remark when the repository lacks it, keeps a stored one", async () => {
+        const manager = newManager();
+        const storedIcao = ICAO.value('U', 'XX', '', 'STO');
+        manager.saveRemarks(zqaIcao, lines);
+        manager.saveRemarks(storedIcao, lines);
+        repo.add(userWaypoint(storedIcao));
+
+        await manager.dropMissing(loaderWith(), repo);
+
+        expect(manager.hasRemarks(zqaIcao)).toBe(false);
+        expect(manager.hasRemarks(storedIcao)).toBe(true);
+        expect(slot(0)).toBe(ICAO.valueToStringV2(storedIcao) + lines.join(''));
+        expect(slot(1)).toBe('');
+    });
+
+    it('dropMissing keeps the remark of a type it cannot search', async () => {
+        const manager = newManager();
+        const odd = ICAO.value('R', '', '', 'ODD');
+        manager.saveRemarks(odd, lines);
+
+        await manager.dropMissing(loaderWith(), repo);
+
+        expect(manager.hasRemarks(odd)).toBe(true);
+    });
+
+    /** A loader over a client whose search answers when the test says */
+    function gatedLoader(answer: (ident: string) => Promise<IcaoValue[]>): KLNFacilityLoader {
+        const client = {searchByIdentWithIcaoStructs: (_type: FacilitySearchType, ident: string) => answer(ident)};
+        return new KLNFacilityLoader(client as unknown as ActualFacilityClient, repo);
+    }
+
+    it('dropMissing keeps a remark whose search rejects', async () => {
+        const manager = newManager();
+        manager.saveRemarks(apt('KZZZ'), lines);
+        manager.saveRemarks(apt('KAAA'), lines);
+
+        await manager.dropMissing(gatedLoader(ident => ident === 'KZZZ' ? Promise.reject(new Error('no db')) : Promise.resolve([])), repo);
+
+        expect(manager.hasRemarks(apt('KZZZ'))).toBe(true);
+        expect(manager.hasRemarks(apt('KAAA'))).toBe(false); //The answer of KAAA is empty: gone
+    });
+
+    it('dropMissing keeps a remark saved again while its search runs', async () => {
+        const manager = newManager();
+        manager.saveRemarks(apt('KZZZ'), lines);
+        let release!: (icaos: IcaoValue[]) => void;
+        const running = manager.dropMissing(gatedLoader(() => new Promise<IcaoValue[]>(resolve => release = resolve)), repo);
+
+        const newer: [string, string, string] = ['NEWER      ', '           ', '           '];
+        manager.saveRemarks(apt('KZZZ'), newer);
+        release([]);
+        await running;
+
+        expect(manager.getRemarks(apt('KZZZ'))).toEqual(newer);
+        expect(slot(0)).toBe(v2('KZZZ') + newer.join(''));
+    });
+
+    it('dropMissing changes nothing after the user memory was lost meanwhile', async () => {
+        const manager = newManager();
+        manager.saveRemarks(apt('KZZZ'), lines);
+        let release!: (icaos: IcaoValue[]) => void;
+        const running = manager.dropMissing(gatedLoader(() => new Promise<IcaoValue[]>(resolve => release = resolve)), repo);
+
+        remarkSettings.getAllSettings().forEach(s => s.resetToDefault());
+        formatSetting.set(2);
+        bus.getPublisher<UserMemoryLostEvent>().pub('userMemoryLost', undefined, false, false);
+        setSlot(0, 'A          KNEW    ' + lines.join('')); //Written after the loss, not part of the manager's lines
+        release([]);
+        await running;
+
+        expect(slot(0)).toBe('A          KNEW    ' + lines.join(''));
+        expect(manager.getWaypointsWithRemarks()).toEqual([]);
+    });
+});

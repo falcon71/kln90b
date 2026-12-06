@@ -1011,3 +1011,46 @@ describe('SUP page and the DME arc entry (#542)', () => {
         expect(unit.errors).toEqual([]);
     });
 });
+
+// #569: a waypoint exactly at its reference has no radial. bearingTo of two equal points is NaN (the KLN 89 trainer,
+// 2026-12-05: the radial is dashed and the distance 0.0).
+describe('SUP page of a waypoint at its reference VOR (#569)', () => {
+    /** USUR lies exactly on ABC, the only VOR, so ABC is its reference */
+    async function onReference(): Promise<HeadlessUnit> {
+        const unit = await bootUnit({
+            facilities: [abc()], position: POSITION, storage: savedUserWaypoints([{kind: 'sup', ident: 'USUR', lat: 47.0, lon: 10.5}]),
+        });
+        await unit.panel.selectPage('R', 'SUP  ');
+        await vi.advanceTimersByTimeAsync(REF_DELAY_MS);
+        return unit;
+    }
+
+    it('shows the reference and the distance 0.0 (precondition of the pins below)', async () => {
+        await onReference();
+
+        const rows = rightRows();
+        expect(rows.slice(0, 2)).toEqual([' USUR      ', 'REF:  ABC  ']);
+        expect(rows[3].slice(5, 9)).toBe(' 0.0'); // the digits only: the format has its own tests (#282)
+    });
+
+    it.fails('dashes the radial instead of showing NaN (the KLN 89 trainer, 2026-12-05, #569)', async () => {
+        await onReference();
+
+        expect(rightRows()[2]).toBe('RAD: ___._°');
+    });
+
+    // The distance 10.0 NM is typed from a waypoint with no radial: the radial is NaN, so is the offset, and the
+    // coordinate rows show garbage ("S °.'"). With the radial dashed nothing can move the waypoint, which the
+    // coordinates keep.
+    it.fails('keeps the position of the waypoint when a distance is typed (#569)', async () => {
+        const unit = await onReference();
+        await unit.panel.cursor('R');
+        await unit.panel.cursorTo('R', '0.0'); // DIS
+        expect(unit.panel.focused('R').row).toBe(3); // precondition: the DIS field
+        await unit.panel.type('R', '0100');
+        await unit.panel.ent();
+
+        expect(unit.takeRejections()).toEqual([]);
+        expect(rightRows().slice(4)).toEqual(["N 47°00.00'", "E 10°30.00'"]);
+    });
+});

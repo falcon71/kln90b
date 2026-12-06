@@ -1,7 +1,9 @@
 import {describe, expect, it, vi} from 'vitest';
 import {ICAO} from '@microsoft/msfs-sdk';
-import {bootUnit, HeadlessUnit} from '../../../harness/boot';
+import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
+import {airport} from '@klncore/testing/navdata/builders';
+import {savedUserWaypoints} from '../../../harness/storage';
 
 const REMARK: [string, string, string] = ['FUEL 24H   ', '           ', '           '];
 
@@ -226,5 +228,54 @@ describe('OTH 4 page, the cursor after a deletion (characterization)', () => {
 
         expect(listed()).toEqual([]);
         expect(Screen.read().status().left).toBe('OTH 4');
+    });
+});
+
+// #563: a remark goes with its user waypoint. The user airport UAPT is deleted on OTH 3 (5-20), and its remark leaves the list
+// of OTH 4 (3-47) with it
+describe('OTH 4 page, the remark of a deleted user airport (#563)', () => {
+    it('lists no airport whose user waypoint was deleted on OTH 3 (#563)', async () => {
+        const unit = await bootUnit({storage: savedUserWaypoints([{kind: 'apt', ident: 'UAPT', lat: 47.5, lon: 8.5}])});
+        unit.props.remarksManager.saveRemarks(ICAO.value('A', 'XX', '', 'UAPT'), REMARK);
+        unit.props.remarksManager.saveRemarks(ICAO.value('A', '', '', 'KAAA'), REMARK);
+        await unit.panel.selectPage('L', 'OTH 3');
+        await unit.panel.cursor('L');
+
+        await unit.panel.clr();
+        await unit.panel.ent();
+        await unit.panel.cursor('L');
+        await unit.panel.selectPage('L', 'OTH 4');
+
+        expect(listed()).toEqual(['KAAA']);
+    });
+});
+
+// #563: the boot drops the remark of an airport the data base lacks, after migrate has converted the slots of earlier versions
+describe('OTH 4 page, the remarks after the boot (#563)', () => {
+    const LINES = 'FUEL 24H   ' + ' '.repeat(22);
+    const v2 = (ident: string) => ICAO.valueToStringV2(ICAO.value('A', '', '', ident));
+
+    it('lists the remark of an airport in the data base and not that of a missing one (format 2)', async () => {
+        const unit = await bootUnit({
+            facilities: [airport('KAAA', 47, 8)],
+            storage: {remarkFormat: 2, rmk0: v2('KGON') + LINES, rmk1: v2('KAAA') + LINES},
+        });
+        await settle(unit);
+        await unit.panel.selectPage('L', 'OTH 4');
+
+        expect(listed()).toEqual(['KAAA']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('drops a format-0 remark whose ident has no airport, which migrate first kept (#562, #563)', async () => {
+        const unit = await bootUnit({
+            facilities: [airport('KAAA', 47, 8)],
+            storage: {rmk0: 'KGON' + LINES, rmk1: 'KAAA' + LINES},
+        });
+        await settle(unit);
+        await unit.panel.selectPage('L', 'OTH 4');
+
+        expect(listed()).toEqual(['KAAA']);
+        expect(unit.errors).toEqual([]);
     });
 });

@@ -1528,7 +1528,10 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
   keys each by the first airport the facility loader finds for the ident (a user or a database airport; none: the
   database airport's ICAO, no region), then writes all slots as format 2. Until then a save writes no slot. Publishes
   `changed` (`RemarksChangedEvent`) with the V2 string. A remark whose lines are all blank stays, listed and counted
-  for RMKS FULL, until `deleteRemarks` (OTH 4) removes it (#567).
+  for RMKS FULL, until `deleteRemarks` (OTH 4) removes it (#567). A remark goes with its waypoint (#563): the manager
+  deletes the remark of a user waypoint the repository's sync topic reports removed, and `dropMissing`, which
+  `KLN90BCore` chains after `migrate`, drops once per boot the remark of a user waypoint the repository lacks and of a
+  data base waypoint its ident search no longer finds (a failed search keeps it).
 - **`VolatileMemory`** (`data/VolatileMemory.ts`) is not persisted. It holds RAM state for each page group:
   `aptPage/vorPage/ndbPage/intPage/supPage` (`WaypointPageState`), `dtPage`, `fplPage {flightplans}`, *
   *`navPage: NavPageState`** (the hub for nav results, mode, `activeWaypoint`, `isSelfTestActive`, NAV 4 VNAV inputs,

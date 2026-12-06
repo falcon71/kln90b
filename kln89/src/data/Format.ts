@@ -47,6 +47,20 @@ export function formatDistance4(value: number | null): string {
     return String(Math.min(9999, Math.round(distance))).padStart(4, ' ');
 }
 
+/**
+ * A radial in six cells, `313.3\u00B0`: the degrees with one decimal right aligned in five cells, then the degree sign
+ * (3-55, 3-56). It is rounded to the tenth first, so that 359.96 reads 0.0, never 360.0. A radial that is not a number,
+ * that of a waypoint on its reference, is dashed: the trainer showed the dashed radial for a user waypoint on the VOR
+ * BAE (the check of 2026-12-05, Q12)
+ */
+export function formatRadial(deg: number): string {
+    if (!Number.isFinite(deg)) {
+        return `---.-${DEGREE}`;
+    }
+    const tenths = Math.round((((deg % 360) + 360) % 360) * 10) % 3600;
+    return `${(tenths / 10).toFixed(1).padStart(5, ' ')}${DEGREE}`;
+}
+
 /** A bearing in three cells, blank padded, rounded to a whole degree and from 0 to 359; dashes for null */
 export function formatBearing3(deg: number | null): string {
     if (deg === null || !Number.isFinite(deg)) {

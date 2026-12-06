@@ -28,8 +28,8 @@ type Set1Children = {
  *
  * - The ident field (WaypointEditor) is the first cursor stop. An ident is looked up at ENT and shown for its approval
  *   (WaypointConfirmPage); the approved waypoint's position fills the latitude and the longitude, its ident stays shown
- *   and the cursor goes to `Ok?` (3-19; the KLN 89 trainer, 2026-12-05). An ident without a waypoint would open the
- *   creation of a user waypoint, which session 6 builds; until then ENT does nothing there. Of several waypoints with
+ *   and the cursor goes to `Ok?` (3-19; the KLN 89 trainer, 2026-12-05). An ident without a waypoint opens the
+ *   creation of a user waypoint (UserWaypointCreationPage), which ends in the approval. Of several waypoints with
  *   the ident the pilot chooses one on the Duplicate Waypoint page (DuplicateWaypointPage), which comes before the
  *   approval; CLR there returns to SET 1 with the old ident (the trainer).
  * - The latitude and the longitude are the editors of session 2. They show the receiver's coordinates until the pilot
@@ -69,8 +69,12 @@ export class Set1Page extends FourLinePage {
                 unknown: 'creation',
                 duplicates: (ident, facilities) => props.pageManager.getMainPage()!.selectDuplicateWaypoint(ident, facilities),
             }),
-            latitude: new LatitudeEditor(() => this.shownLat(), value => this.enteredLat = value),
-            longitude: new LongitudeEditor(() => this.shownLon(), value => this.enteredLon = value),
+            latitude: new LatitudeEditor(() => this.shownLat(), value => {
+                this.enteredLat = value;
+            }),
+            longitude: new LongitudeEditor(() => this.shownLon(), value => {
+                this.enteredLon = value;
+            }),
             ok: new Button('Ok?', () => {
                 props.gps.initializePosition(this.shownLat(), this.shownLon());
                 //The listener forgets the entered values, which the receiver holds now

@@ -1,6 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit} from '../../harness/boot';
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
+import {airport} from '@klncore/testing/navdata/builders';
 import {storedSetting} from '../../harness/storage';
 import {KLN90BUserRemarkSettings} from '../../../src/settings/KLN90BUserRemarkSettings';
 
@@ -63,7 +64,7 @@ describe('failure persistence', () => {
     });
 
     it('the existing settings keep their values', async () => {
-        const unit = await bootUnit({storage: {failure_arinc429Out: '{}', fastGpsAcquisition: false, remarkFormat: 2, rmk0: 'A          TEST    REMARK'}});
+        const unit = await bootUnit({facilities: [airport('TEST', 47, 8)] /* the boot drops the remark of an airport the data base lacks (#563) */, storage: {failure_arinc429Out: '{}', fastGpsAcquisition: false, remarkFormat: 2, rmk0: 'A          TEST    REMARK'}});
 
         expect(unit.props.userSettings.getSetting('fastGpsAcquisition').get()).toBe(false);
         expect(KLN90BUserRemarkSettings.getManager(unit.props.bus).getSetting('rmk0').get()).toBe('A          TEST    REMARK'); // #562: a remark slot of format 2, which no conversion touches

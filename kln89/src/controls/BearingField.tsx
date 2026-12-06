@@ -62,6 +62,11 @@ export class BearingField implements Field {
             const radialTrue = this.from.set(target.lat, target.lon).bearingTo(position);
             bearing = MagVar.trueToMagnetic(radialTrue, KLNMagvar.getReferenceMagvar(target));
         }
+        if (!Number.isFinite(bearing)) {
+            //A waypoint at the present position has no bearing: the trainer showed `>  0\u00B0To  0.0nm` for one made by
+            //Present Pos? (2026-12-05)
+            bearing = 0;
+        }
         return {text: `${formatBearing3(bearing)}${DEGREE}${label}`, distanceNm};
     }
 

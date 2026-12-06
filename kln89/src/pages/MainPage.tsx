@@ -26,6 +26,7 @@ import {
 import {DOT_WIDTH_PX, PAGE_AREA_COLUMN, PAGE_BAR, pageBarColumn, ROWS, STATUS_COLUMNS} from "../Screen";
 import {ApprovalEntry, ApprovalResult, WaypointConfirmPage} from "./WaypointConfirmPage";
 import {DuplicateWaypointPage} from "./DuplicateWaypointPage";
+import {CreationResult, UserWaypointCreationPage} from "./UserWaypointCreationPage";
 import {routeKeyboardEvent} from "../services/KeyboardService";
 
 export interface MainPageProps extends PageProps {
@@ -213,10 +214,10 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * the tree from the old base page, which the tree controller no longer holds. The KLN 90B's replaceLeftBasePage
      * closes them the same way (#395).
      *
-     * A pushed page that calls this from its own ENT handler destroys itself in the middle of the handler, and
-     * CursorController.enter then moves the cursor of the destroyed page (outerRight after Handled_Move_Focus). No page
-     * does this yet; the session that builds one must check that the handler returns Not_Handled or Handled_Keep_Focus
-     * after the call, or that moving the dead cursor does no harm.
+     * A page that calls this from its own ENT handler destroys itself in the middle of the handler, and
+     * CursorController.enter then moves the cursor of the destroyed page (outerRight after Handled_Move_Focus). USR 0's
+     * prompts do this: moving the dead cursor does no harm there, it only flags fields of a page that is never drawn
+     * again. A pushed page that does it must check the same, or return Not_Handled or Handled_Keep_Focus after the call.
      */
     public setPage(page: FourLinePage): void {
         this.pageTreeController.setPage(page);
@@ -248,6 +249,17 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         }
         this.pushPage(new WaypointConfirmPage(this.props, this, facility, editor, result));
         return true;
+    }
+
+    /**
+     * Shows the creation of a user waypoint (UserWaypointCreationPage), pushed over the page shown, from the next display
+     * tick: an untyped ident field's entry found no waypoint with the ident (spec of session 6, section 7)
+     * @param ident the ident to create
+     * @param editor the entry, which the outer knob closes (a WaypointEditor)
+     * @param result told when a waypoint goes on to its approval or CLR ends the creation; the page has popped itself by then
+     */
+    public startUserWaypointCreation(ident: string, editor: ApprovalEntry, result: CreationResult): void {
+        this.pushPage(new UserWaypointCreationPage(this.props, this, ident, editor, result));
     }
 
     /**
@@ -317,7 +329,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     }
 
     /**
-     * With the cursor off, the outer knob selects the page type and the inner one the page (3-11, 3-12). With the cursor
+     * With the cursor off, the outer knob selects the page type and the inner one the page (3-11, 3-12), where the page
+     * lets it (FourLinePage.innerKnobWalksPages: not on USR 0). With the cursor
      * on, both knobs go to the cursor controller, the pulled inner knob as the pushed one, unless the page takes the
      * pulled knob itself (a waypoint page with the cursor on its ident scans within a prefix). CRSR, CLR and ENT go to the
      * page, which passes CLR and ENT to the field under the cursor. A full-screen page takes every event while it shows.
@@ -377,7 +390,9 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
                     cursor.innerRight();
                     return true;
                 } else if (this.pageStack.isBasePageShown()) {
-                    this.pageTreeController.moveSubpage(1);
+                    if (page.innerKnobWalksPages()) {
+                        this.pageTreeController.moveSubpage(1);
+                    }
                     return true;
                 }
                 return page.innerRight() || this.popAndDispatch(evt);
@@ -393,7 +408,9 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
                     cursor.innerLeft();
                     return true;
                 } else if (this.pageStack.isBasePageShown()) {
-                    this.pageTreeController.moveSubpage(-1);
+                    if (page.innerKnobWalksPages()) {
+                        this.pageTreeController.moveSubpage(-1);
+                    }
                     return true;
                 }
                 return page.innerLeft() || this.popAndDispatch(evt);

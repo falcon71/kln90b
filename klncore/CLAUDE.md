@@ -73,7 +73,9 @@ What is in `src/` now:
   of its slots, their number and the line length (KLN 90B 3-47: 100 airports, lines of 11; the KLN 89 keeps 100
   waypoints with lines of 16, its trainer over the 14 of KLN 89 3-50). `migrate` converts the ident-keyed slots of
   the KLN 90B's earlier versions (`remarkFormat` 0) once; the KLN 89 starts in format 2. A remark cleared to blank
-  lines stays until `deleteRemarks` removes it (#567).
+  lines stays until `deleteRemarks` removes it (#567). A remark goes with its waypoint (#563): the manager deletes the
+  remark of a user waypoint the repository removes, and `dropMissing`, which a unit calls at the boot after it has
+  restored its user waypoints, drops the remarks whose waypoint no longer exists.
 - `inputs/`: the aircraft inputs as values. `Airdata` (the pressure and indicated altitude, the barometer setting, the
   air data) and `IndicatorInputs` (the selected course, the heading, whether the GPS is displayed) tick on the
   calculation tick of the unit. They read through the ports of `InputPort.ts` and the settings of `InputSettings.ts`

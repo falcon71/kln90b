@@ -10,6 +10,8 @@ import {SET5_KEY, typeIdent} from '../../harness/identEntry';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {Int2Page} from '../../../src/pages/IntPage';
 import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
+import {UserWaypointCreationPage} from '../../../src/pages/UserWaypointCreationPage';
+import {expectedRows, heldReferenceSearches, SIM_EARTH_NM} from '../../harness/geo';
 
 const D = '\u00B0';
 const KEY = 'KLN89B.TEST.profile_1.';
@@ -23,34 +25,6 @@ const TRA = {lat: 47 + 41.37 / 60, lon: 8 + 26.22 / 60, eastVariation: -2};
 const BADAN = {lat: 47.50, lon: 8.45};
 const ADAME = {lat: 47.72, lon: 8.40};
 
-/**
- * Great circle bearing and distance, by the haversine and the forward azimuth formulas, written here and not taken from
- * the SDK. The earth is the sphere of 3440.065 NM radius
- */
-function fromTo(from: { lat: number, lon: number }, to: { lat: number, lon: number }, radiusNm = 3440.065): { bearing: number, nm: number } {
-    const rad = Math.PI / 180;
-    const p1 = from.lat * rad;
-    const p2 = to.lat * rad;
-    const dl = (to.lon - from.lon) * rad;
-    const a = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
-    const nm = 2 * radiusNm * Math.asin(Math.sqrt(a));
-    const y = Math.sin(dl) * Math.cos(p2);
-    const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
-    return {bearing: (Math.atan2(y, x) / rad + 360) % 360, nm};
-}
-
-/** Rows 2 to 4 of INT 2 for an intersection seen from a reference: the true radial minus the east variation */
-function expectedRows(reference: { lat: number, lon: number, eastVariation: number }, name: string, to: { lat: number, lon: number }, unit = 'nm', radiusNm?: number): string[] {
-    const {bearing, nm} = fromTo(reference, to, radiusNm);
-    const radial = (((bearing - reference.eastVariation) % 360) + 360) % 360;
-    const distance = unit === 'km' ? nm * 1.852 : nm;
-    return [
-        ` Ref:    ${name.padEnd(5, ' ')}  `,
-        ` Rad:   ${radial.toFixed(1).padStart(5, ' ')}${D}  `,
-        ` Dis:  ${distance.toFixed(1).padStart(5, ' ')}${unit}  `,
-    ];
-}
-
 const DASHED_INT2 = [' Ref:    _____  ', ` Rad:   ---.-${D}  `, ' Dis:  -----nm  '];
 
 async function intUnit(last: string | null = null, number: 1 | 2 = 1, options: BootOptions = {}): Promise<HeadlessUnit> {
@@ -63,13 +37,6 @@ async function intUnit(last: string | null = null, number: 1 | 2 = 1, options: B
 
 function pageId(unit: HeadlessUnit): string {
     return unit.screen.text()[3].substring(0, 6);
-}
-
-/** Replaces the unit's search for the nearest VOR by one whose answers the test gives, in the order it chooses */
-function heldReferenceSearches(props: { nearestVor: { find(lat: number, lon: number): Promise<VorFacility | null> } }) {
-    const calls: { lat: number, lon: number, answer: (vor: VorFacility | null) => void }[] = [];
-    props.nearestVor.find = (lat, lon) => new Promise(resolve => calls.push({lat, lon, answer: resolve}));
-    return calls;
 }
 
 describe('INT 1', () => {
@@ -215,6 +182,19 @@ describe('INT 2', () => {
         expect(pageRows(unit)).toEqual([' ADAME          ', ...expectedRows(TRA, 'TRA', ADAME)]);
     });
 
+    it('searches for the intersection INT 1 gives back when it is left on an ident without a match', async () => {
+        const unit = await intUnit('BADAN', 1);
+        unit.panel.crsr();
+        unit.panel.inner(3); //B to E: no intersection starts with E
+        await unit.ticks(2);
+        expect(pageRows(unit)[0]).toBe(' E              ');
+        unit.panel.crsr();
+        unit.panel.inner(1); //INT 2 is built before INT 1 gives BADAN back
+        await unit.ticks(2);
+        expect(pageRows(unit)).toEqual([' BADAN          ', ...expectedRows(KLO, 'KLO', BADAN)]);
+        expect(unit.errors).toEqual([]);
+    });
+
     it('has the reference of the first entry when the list loads it', async () => {
         const unit = await intUnit(null, 2);
         expect(pageRows(unit)[0]).toBe(' 02OBK          ');
@@ -254,6 +234,14 @@ describe('the radial and the distance of INT 2', () => {
         expect(pageRows(third)[2]).toBe(` Rad:   357.6${D}  `);
     });
 
+    //An intersection on its reference has no radial: the trainer showed the dashed radial and 0.0nm for a user
+    //waypoint on the VOR BAE on USR 2 (the check of 2026-12-05, Q12), the cells INT 2 shares
+    it('dashes the radial and shows 0.0 for an intersection on its reference', async () => {
+        const unit = await adameWith(vorAt(ADAME.lat, ADAME.lon, 0));
+        expect(pageRows(unit)).toEqual([' ADAME          ', ' Ref:    KLO    ', ` Rad:   ---.-${D}  `, ' Dis:    0.0nm  ']);
+        expect(unit.errors).toEqual([]);
+    });
+
     it('shows a distance of 100 or more without a decimal, in nm and in km', async () => {
         const unit = await adameWith(vorAt(45.5, 8.40, 0)); //2.22 degrees of latitude: 133.3 nm
         expect(pageRows(unit)[3]).toBe(' Dis:    133nm  ');
@@ -279,8 +267,6 @@ describe('a failing search for the reference', () => {
     });
 });
 
-/** The sim's earth, 6378100 m, in NM: the distances of the waypoints far apart are compared on it */
-const SIM_EARTH_NM = 6378100 / 1852;
 /** The Ref field of INT 2: row 1, cells 16 to 20 of the screen */
 const REF_ROW = 1;
 const REF_COLUMN = 16;
@@ -399,13 +385,12 @@ describe('the reference of INT 2 as a field', () => {
         expect(pageMask(unit)[1]).toBe('.........UUUUU..');
     });
 
-    it('does nothing at ENT on an ident without a waypoint', async () => {
+    it('starts the creation of a user waypoint at ENT on an ident without a waypoint (spec of session 6, section 7)', async () => {
         const unit = await refUnit();
         await enterRef(unit, 'Q');
         await unit.ticks(2);
-        expect(mainPage(unit).getPage()).toBeInstanceOf(Int2Page);
-        expect(pageRows(unit)).toEqual([' BADAN          ', ' Ref:    Q      ', ...DASHED_VALUES]);
-        expect(pageMask(unit)[1]).toBe('.........IUUUU..');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(UserWaypointCreationPage);
+        expect(pageRows(unit)[0]).toBe(' Q     USR at:  ');
         expect(unit.errors).toEqual([]);
     });
 

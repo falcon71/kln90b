@@ -3,8 +3,13 @@ import {Facility, ICAO, IcaoValue} from "@microsoft/msfs-sdk";
 export const TEMPORARY_WAYPOINT = 'XY';
 export const USER_WAYPOINT = 'XX';
 
+/** Whether the ICAO is that of a user or a temporary waypoint, which the unit's repository holds and the sim's database does not */
+export function isUserWaypointIcao(icao: IcaoValue): boolean {
+    return icao.region === USER_WAYPOINT || icao.region === TEMPORARY_WAYPOINT;
+}
+
 export function isUserWaypoint(fac: Facility): boolean {
-    return fac.icaoStruct.region === USER_WAYPOINT || fac.icaoStruct.region === TEMPORARY_WAYPOINT;
+    return isUserWaypointIcao(fac.icaoStruct);
 }
 
 /**

@@ -32,6 +32,7 @@ describe('the outer knob', () => {
             await unit.ticks();
             ids.push(shown(unit));
         }
+        //Without a user waypoint the USR type shows USR 0 (spec of session 6, section 6.1)
         expect(ids).toEqual([
             ['FPL 0 ', 106], ['CAL 1 ', 121], ['SET 1 ', 136], ['OTH 1 ', 151], ['APT 1 ', 1], ['VOR 1 ', 16],
             ['NDB 1 ', 31], ['INT 1 ', 46], ['USR 0 ', 61], ['ACT   ', 76], ['NAV 1 ', 91],

@@ -12,6 +12,7 @@ import {Airdata} from "@klncore/inputs/Airdata";
 import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
+import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {GPS} from "@klncore/gps/Gps";
 import {Scanlists} from "@klncore/data/navdata/Scanlist";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
@@ -36,10 +37,12 @@ export interface PageProps extends ComponentProps {
     indicator: IndicatorInputs;
     database: Database;
     facilityLoader: KLNFacilityLoader;
+    /** The core's repository of the user waypoints, the one facilityLoader reads them from; a change of it is saved */
+    facilityRepository: KLNFacilityRepository;
     referenceAirport: ReferenceAirportSearch;
     /** The receiver of the core: the position, the clock behind `clock`, the satellites */
     readonly gps: GPS;
-    /** The scan lists of the airports, VORs, NDBs and intersections; the others stay empty until their pages come */
+    /** The scan lists of the airports, VORs, NDBs, intersections and user waypoints */
     scanlists: Scanlists;
     /** The unit's magnetic model at the receiver's position */
     magvar: KLNMagvar;

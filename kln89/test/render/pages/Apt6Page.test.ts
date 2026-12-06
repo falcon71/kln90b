@@ -5,6 +5,7 @@ import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
 import {GatedFacilityClient, icaoV2} from '../../harness/GatedFacilityClient';
+import {airport} from '@klncore/testing/navdata/builders';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {PageProps} from '../../../src/pages/Page';
 import {Apt5Page, Apt6Page} from '../../../src/pages/AptPage';
@@ -382,14 +383,17 @@ describe('a full remark store (review focus 4)', () => {
     function fullStorage(): Record<string, string> {
         const storage: Record<string, string> = {};
         for (let i = 0; i < 100; i++) {
-            const icao = ICAO.valueToStringV2(ICAO.value('A', 'K1', '', `Q${i}`));
+            const icao = ICAO.valueToStringV2(ICAO.value('A', '', '', `Q${i}`));
             storage[`KLN89B.TEST.profile_1.rmk${i}`] = icao + pad(`OTHER ${i}`) + pad('') + pad('');
         }
         return storage;
     }
 
+    //The boot drops the remark of an airport the data base lacks (#563), so the data base holds the 100 airports
+    const fullFacilities = () => [...testDatabase(), ...Array.from({length: 100}, (_, i) => airport(`Q${i}`, 40 + i / 100, -90))];
+
     it('the 101st remark is refused with Remrks Full: the line goes back to blank, the other 100 untouched', async () => {
-        const {unit, props} = await apt6Unit('KLIT', {storage: fullStorage()});
+        const {unit, props} = await apt6Unit('KLIT', {storage: fullStorage(), facilities: fullFacilities()});
         expect(props.remarks.getWaypointsWithRemarks().length).toBe(100);
         await toLine(unit, 2);
         unit.panel.inner(1);
@@ -403,7 +407,7 @@ describe('a full remark store (review focus 4)', () => {
         const stored = props.remarks.getWaypointsWithRemarks();
         expect(stored.length).toBe(100);
         for (let i = 0; i < 100; i++) {
-            expect(props.remarks.getRemarks(ICAO.value('A', 'K1', '', `Q${i}`))).toEqual([pad(`OTHER ${i}`), pad(''), pad('')]);
+            expect(props.remarks.getRemarks(ICAO.value('A', '', '', `Q${i}`))).toEqual([pad(`OTHER ${i}`), pad(''), pad('')]);
         }
         expect(unit.errors).toEqual([]);
     });
@@ -411,7 +415,7 @@ describe('a full remark store (review focus 4)', () => {
     it('a change of a stored airport\'s remark still fits a full store', async () => {
         const storage = fullStorage();
         storage['KLN89B.TEST.profile_1.rmk99'] = icaoV2(testFacility('KLIT', 'A')) + pad('MINE') + pad('') + pad('');
-        const {unit, props} = await apt6Unit('KLIT', {storage});
+        const {unit, props} = await apt6Unit('KLIT', {storage, facilities: fullFacilities()});
         await toLine(unit, 3);
         unit.panel.inner(2);
         unit.panel.ent();
@@ -469,6 +473,22 @@ describe('APT 5 entered from APT 6', () => {
         expect(pageRows(unit)[0].substring(1, 5)).toBe('ZBAA');
         //The first sub-page, not the last
         expect(pageRows(unit)[1]).toBe('ATIS   127.60   ');
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+// #563: at the boot a remark whose airport the data base lacks is dropped (KLN 89 3-57, 3-66; the KLN 89 trainer, 2026-12-05)
+describe('the remark of an airport the data base lacks (#563)', () => {
+    it('is dropped at the boot, while the remark of a present airport shows on APT 6', async () => {
+        const storage: Record<string, string> = {
+            'KLN89B.TEST.profile_1.rmk0': ICAO.valueToStringV2(ICAO.value('A', 'K1', '', 'QGONE')) + pad('GONE') + pad('') + pad(''),
+            'KLN89B.TEST.profile_1.rmk1': icaoV2(testFacility('KLIT', 'A')) + pad('HERE') + pad('') + pad(''),
+        };
+        const {unit, props} = await apt6Unit('KLIT', {storage});
+        await unit.ticks(4);
+
+        expect(pageRows(unit)[1]).toBe(pad('HERE'));
+        expect(props.remarks.getWaypointsWithRemarks()).toEqual([aptIcao('KLIT')]);
         expect(unit.errors).toEqual([]);
     });
 });
