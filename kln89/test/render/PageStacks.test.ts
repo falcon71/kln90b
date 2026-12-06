@@ -6,6 +6,7 @@ import {
     FullScreenTestPage,
     InnerKnobTestPage,
     mainPage,
+    NAV1_EMPTY,
     NoBarTestPage,
     poweredUnit,
     ScanTestPage,
@@ -124,7 +125,7 @@ describe('the overlay stack', () => {
         expect(unit.screen.text()).toEqual(FULL_SCREEN_ROWS);
         mainPage(unit).popOverlayPage();
         await unit.ticks();
-        expect(unit.screen.text()[3]).toBe('NAV 1 |                ');
+        expect(unit.screen.text()[3]).toBe(`NAV 1 |${NAV1_EMPTY[3]}`);
     });
 });
 
@@ -143,7 +144,8 @@ describe('the events on a full-screen page', () => {
         expect(unit.screen.text()[0]).toBe('>Two' + ' '.repeat(19));
         mainPage(unit).popOverlayPage();
         await unit.ticks();
-        expect(unit.screen.text()[2]).toBe('   Leg|>Not built yet  ');
+        // NAV 1's line 2 keeps its first choice
+        expect(unit.screen.text()[1].substring(7)).toBe(NAV1_EMPTY[1]);
     });
 
     it('moves its cursor with the outer knob and gives ENT to the button under it', async () => {
@@ -214,7 +216,7 @@ describe('a pushed page', () => {
         expect(unit.screen.text()[0]).toBe('--.-nm|Inner knob      ');
         mainPage(unit).popPage();
         await unit.ticks();
-        expect(unit.screen.text()[3]).toBe('NAV 1 |                ');
+        expect(unit.screen.text()[3]).toBe(`NAV 1 |${NAV1_EMPTY[3]}`);
     });
 
     it('is not popped by the pulled inner knob it does not handle, in either direction', async () => {

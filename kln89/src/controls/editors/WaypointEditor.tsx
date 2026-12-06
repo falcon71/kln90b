@@ -21,6 +21,15 @@ export interface WaypointEditorOptions {
     value: () => Facility | null;
     /** The five cells of the closed field without a value; five blanks when not given (the underscores of INT 2) */
     empty?: string;
+    /**
+     * While true, the closed field presents its value for ENT, as a default of the Direct To page (3-33; the KLN 89
+     * trainer, 2026-12-06): in reverse video instead of the underline, dark as a whole on the dark tick, and
+     * isEnterAccepted() is true, so that the Ent prompt flashes. The owner handles CLR and ENT on the closed field
+     * itself. False when not given
+     */
+    presented?: () => boolean;
+    /** Told when an entry opens and drops the value shown: by the first click or the first key of the PC keyboard */
+    opened?: () => void;
     /** The approved or accepted waypoint */
     entered: (facility: Facility) => void;
     /** True: WaypointConfirmPage before entered() */
@@ -64,6 +73,8 @@ export interface WaypointEditorOptions {
  * - **CLR** closes the entry with the old value and the cursor stays; CRSR does the same and turns the cursor off.
  * - **A key of the PC keyboard** (keyboard mode) sets the cell under the cursor as a click to it would, and the cursor
  *   moves a cell right (keyboard()).
+ * - **A presented value** (the option `presented`, the default of the Direct To page) shows in reverse video and goes
+ *   dark as a whole, and takes ENT; its owner handles CLR and ENT on it.
  */
 export class WaypointEditor implements Field {
     readonly children = NO_CHILDREN;
@@ -101,9 +112,14 @@ export class WaypointEditor implements Field {
         return value === null ? (this.options.empty ?? BLANK) : value.icaoStruct.ident.padEnd(CELLS, ' ').substring(0, CELLS);
     }
 
+    /** Whether the closed field presents its value (WaypointEditorOptions.presented) */
+    private isPresented(): boolean {
+        return !this.open && !this.awaiting && (this.options.presented?.() ?? false);
+    }
+
     public render(): VNode {
         return (<span>
-            <span ref={this.beforeRef} class={this.isFocused ? 'underlined' : ''}>{this.closedText()}</span>
+            <span ref={this.beforeRef} class={this.isPresented() ? 'inverted' : this.isFocused ? 'underlined' : ''}>{this.closedText()}</span>
             <span ref={this.activeRef}></span>
             <span ref={this.afterRef}></span>
         </span>);
@@ -120,7 +136,13 @@ export class WaypointEditor implements Field {
         WaypointEditor.show(this.activeRef.instance, active);
         WaypointEditor.show(this.afterRef.instance, after);
 
-        showFieldLook(this.beforeRef.instance, this.isFocused, blink, CursorLook.UnderlineStaysLit);
+        //A presented value is in reverse video and goes dark as a whole, as the approval's ident (the trainer, 2026-12-06)
+        const presented = this.isPresented();
+        showFieldLook(this.beforeRef.instance, this.isFocused && !presented, blink, CursorLook.UnderlineStaysLit);
+        this.beforeRef.instance.classList.toggle('inverted', presented);
+        if (presented) {
+            this.beforeRef.instance.classList.toggle('blink', this.isFocused && blink);
+        }
         showFieldLook(this.afterRef.instance, this.open, blink, CursorLook.UnderlineStaysLit);
         //The reverse cell goes dark as a whole on the dark tick, together with the other cells' characters (the trainer)
         this.activeRef.instance.classList.toggle('inverted', this.open);
@@ -178,6 +200,7 @@ export class WaypointEditor implements Field {
         this.open = true;
         this.cursor = 0;
         this.cells = BLANK;
+        this.options.opened?.();
     }
 
     /**
@@ -238,7 +261,7 @@ export class WaypointEditor implements Field {
     }
 
     public isEnterAccepted(): boolean {
-        return this.open;
+        return this.open || this.isPresented();
     }
 
     public async enter(): Promise<EnterResult> {

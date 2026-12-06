@@ -1,10 +1,16 @@
 import {ICAO} from '@microsoft/msfs-sdk';
 import {describe, expect, it} from 'vitest';
+import {fakeNav} from '@klncore/testing/nav/fakeNav';
 import {VolatileMemory} from '../../../src/data/VolatileMemory';
+
+/** A memory over the core's navigation state of a fake engine, which these tests do not look at */
+function newMemory(): VolatileMemory {
+    return new VolatileMemory(fakeNav({lat: 47, lon: 8, groundspeed: 0, trackTrue: 0}).state);
+}
 
 describe('VolatileMemory', () => {
     it('forgets a placeholder choice at reset, in the same Map', () => {
-        const memory = new VolatileMemory();
+        const memory = newMemory();
         const choices = memory.placeholderChoice;
         choices.set('NAV 4', 2);
         expect(memory.placeholderChoice.get('NAV 4')).toBe(2);
@@ -16,7 +22,7 @@ describe('VolatileMemory', () => {
     });
 
     it('resets aptPage and bearingTo.apt at a power-on', () => {
-        const memory = new VolatileMemory();
+        const memory = newMemory();
         const page = memory.aptPage;
         expect(memory.bearingTo.apt).toBe(true);
         expect(page).toEqual({facility: null, ident: '', lastMatch: null, nearest: false});
@@ -33,8 +39,19 @@ describe('VolatileMemory', () => {
         expect(memory.bearingTo).toEqual({vor: true, ndb: true, int: true, apt: true, usr: true});
     });
 
+    it('resets the choices of NAV 1 to the first at a power-on', () => {
+        const memory = newMemory();
+        expect([memory.nav1Line2, memory.nav1Line4]).toEqual([0, 0]);
+        memory.nav1Line2 = 2;
+        memory.nav1Line4 = 1;
+
+        memory.reset({isPowered: true, timeSincePowerChange: 0});
+
+        expect([memory.nav1Line2, memory.nav1Line4]).toEqual([0, 0]);
+    });
+
     it('resets usrPage with its creation and bearingTo.usr at a power-on, in the same object', () => {
-        const memory = new VolatileMemory();
+        const memory = newMemory();
         const page = memory.usrPage;
         expect(memory.bearingTo.usr).toBe(true);
         expect(page).toEqual({facility: null, ident: '', lastMatch: null, nearest: false, creation: null});

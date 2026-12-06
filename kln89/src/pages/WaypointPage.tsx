@@ -1,5 +1,6 @@
-import {Facility, ICAO, IcaoValue} from "@microsoft/msfs-sdk";
+import {Facility, FSComponent, ICAO, IcaoValue, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {reportErrors} from "@klncore/ErrorEvent";
+import {TickController} from "@klncore/TickController";
 import {MAX_SCROLL_SPEED, Scanlist} from "@klncore/data/navdata/Scanlist";
 import {buildIcaoStructIdentOnly} from "@klncore/data/navdata/IcaoBuilder";
 import {SavedWaypoint} from "@klncore/data/SavedWaypoint";
@@ -17,6 +18,9 @@ type ScrollDirection = -1 | 1;
 const SPEEDSTEP = 350;
 /** The factor of the speed-up per event */
 const SPEEDSTEP_SIZE = 1.5;
+
+/** The arrow of the active waypoint in page column 0 of row 0 (screen cell 7), the glyph `active-arrow` */
+const ACTIVE_ARROW = '\u25B6';
 
 /**
  * The scan with the pulled inner knob and the cursor off (3-23): the KLN 90B's ScanHandler (kln90b/src/pages/right/
@@ -358,6 +362,43 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
         return this.state().facility as T | null;
     }
 
+    /** Column 0 of row 0: the arrow when the waypoint shown is the active one, else blank; set in the display tick */
+    private readonly arrowRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+
+    /**
+     * Column 0 of row 0, in front of the ident: a page's render() puts it there. The arrow of the active waypoint
+     * (the KLN 89 trainer, 2026-12-06: VOR 1, VOR 2 and a nearest APT 1 of the active waypoint; the other pages by analogy)
+     */
+    protected arrowCell(): VNode {
+        return <span ref={this.arrowRef}>{this.showsActiveWaypoint() ? ACTIVE_ARROW : ' '}</span>;
+    }
+
+    /** Whether the waypoint shown is the active one, by ICAO: another type of the same ident is another waypoint */
+    public showsActiveWaypoint(): boolean {
+        const shown = this.facility;
+        const active = this.props.memory.nav.activeWaypoint.getActiveWpt();
+        return shown !== null && active !== null && ICAO.valueEquals(shown.icaoStruct, active.icaoStruct);
+    }
+
+    /** Draws the arrow, dark on the dark tick during the waypoint alert (a call of the design, section 10) */
+    private tickArrow(blink: boolean): void {
+        if (!TickController.checkRef(this.arrowRef)) {
+            return;
+        }
+        const shows = this.showsActiveWaypoint();
+        const text = shows ? ACTIVE_ARROW : ' ';
+        const element = this.arrowRef.instance;
+        if (element.textContent !== text) {
+            element.textContent = text;
+        }
+        element.classList.toggle('blink', shows && this.props.memory.nav.waypointAlert && blink);
+    }
+
+    /** The waypoint shown, the default of the Direct To page (3-33; the KLN 89 trainer, 2026-12-06: VOR 1, APT 1) */
+    public shownWaypoint(): Facility | null {
+        return this.facility;
+    }
+
     /** The ident shown */
     protected get ident(): string {
         return this.state().ident;
@@ -622,6 +663,7 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
             this.requiresRedraw = true;
         }
         super.tick(blink);
+        this.tickArrow(blink);
     }
 
     /** The last waypoint this page showed, which it gives back when it is left on an ident without a match */

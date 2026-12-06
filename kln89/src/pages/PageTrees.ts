@@ -18,6 +18,7 @@ import {Int1Page, Int2Page} from "./IntPage";
 import {Usr1Page, Usr2Page, Usr3Page} from "./UsrPage";
 import {Oth4Page} from "./Oth4Page";
 import {Oth5Page} from "./Oth5Page";
+import {Nav1Page} from "./Nav1Page";
 
 /** A page that is built: its class, which names its type and number */
 type BuiltPage = new (props: PageProps) => FourLinePage;
@@ -49,7 +50,7 @@ const SLOTS: Record<PageType, Slots> = {
     //USR 0 is no slot: it is swapped in for the USR page shown (spec of session 6, section 6.6)
     USR: [Usr1Page, Usr2Page, Usr3Page],
     ACT: [[null, 10]],
-    NAV: [[1, 8], [2, 8], [3, 8], [4, 12]],
+    NAV: [Nav1Page, [2, 8], [3, 8], [4, 12]],
     FPL: range(0, 25, 10),
     CAL: range(1, 8, 15),
     SET: [Set1Page, Set2Page, [3, 16], [4, 11], Set5Page, Set6Page, [7, 17], Set8Page, [9, 14], [10, 16], [11, 16], Set12Page],

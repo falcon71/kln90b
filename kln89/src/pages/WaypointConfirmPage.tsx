@@ -148,6 +148,15 @@ export class WaypointConfirmPage extends FourLinePage {
         this.view.tick(blink);
     }
 
+    /**
+     * The page shown draws the arrow when the waypoint approved is the active one, so the status column shows the
+     * groundspeed in row 1 as it does over that page in the tree (a call: no trainer reading covers the approval of the
+     * active waypoint). shownWaypoint stays null: the Direct To page takes its default only from a page of the tree
+     */
+    public showsActiveWaypoint(): boolean {
+        return this.view.showsActiveWaypoint();
+    }
+
     /** The entry of the field waits for the approval: keyboard mode stays on, and its Enter approves */
     public continuesEntry(): boolean {
         return true;

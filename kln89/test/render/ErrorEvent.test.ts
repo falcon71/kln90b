@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {bootUnit} from '../harness/boot';
-import {START_UP_MS} from '../harness/pages';
+import {START_UP_MS, NAV1_EMPTY} from '../harness/pages';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -28,7 +28,7 @@ describe('the error event', () => {
         await unit.ticks();
         unit.panel.ent();
         await unit.ticks();
-        expect(unit.screen.text()[3]).toBe('NAV 1 |                ');
+        expect(unit.screen.text()[3]).toBe(`NAV 1 |${NAV1_EMPTY[3]}`);
         expect(unit.errors).toEqual([failure]);
     });
 

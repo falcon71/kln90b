@@ -9,7 +9,7 @@ import type {MainPage} from "./MainPage";
 /**
  * The base of the pages the NRST menu opens besides the waypoint types: SUA 1 and 2, the FSS pages and CTR (KLN 89 3-30
  * to 3-32; spec of session 7b, section 7.3; the KLN 89 trainer, 2026-12-06). A page pushed in the menu's place, without a
- * field and without a page bar, whose id stands in the status column's row 4:
+ * field and without a page bar, whose id stands in the status column's row 3:
  *
  * - The outer knob, either way, closes the page: the page shown when NRST was pressed shows again, with its page number
  *   and its cursor off. The knob does not then act on that page (the page returns true, so MainPage does not pop and
@@ -34,7 +34,7 @@ export abstract class NearestResultPage extends FourLinePage {
         super(props);
     }
 
-    /** The page id: `CTR`, `FSS+1`; it shows in the six cells of the status column's row 4 */
+    /** The page id: `CTR`, `FSS+1`; it shows in the six cells of the status column's row 3 */
     abstract pageId(): string;
 
     /** The rows of the page area; each is padded to 16 cells, and the rows beyond the fourth are dropped */

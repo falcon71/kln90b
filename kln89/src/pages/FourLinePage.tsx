@@ -1,4 +1,4 @@
-import {DisplayComponent, VNode} from "@microsoft/msfs-sdk";
+import {DisplayComponent, Facility, VNode} from "@microsoft/msfs-sdk";
 import {PageProps, UiElement, UIElementChildren} from "./Page";
 import {PageType} from "../Screen";
 import {CursorController, EnterResult} from "./CursorController";
@@ -157,6 +157,22 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
      */
     public closesForNearestMenu(): boolean {
         return false;
+    }
+
+    /**
+     * Whether the page shows the active waypoint's ident: NAV 1, and a waypoint page whose waypoint is the active one.
+     * Row 1 of the status column then shows the groundspeed in place of the ident (the KLN 89 trainer, 2026-12-06)
+     */
+    public showsActiveWaypoint(): boolean {
+        return false;
+    }
+
+    /**
+     * The waypoint the page shows, which the Direct To page offers as its default (3-33, rule 3): a waypoint page's
+     * (WaypointPage). Null by default and for a page that shows no waypoint
+     */
+    public shownWaypoint(): Facility | null {
+        return null;
     }
 
     /** Six cells that stand in the bottom row of the status column in place of the page id and *CRSR*; null for none */

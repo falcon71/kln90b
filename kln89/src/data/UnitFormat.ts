@@ -53,6 +53,11 @@ export class UnitFormat {
         return this.distanceSetting() === 'km' ? UnitType.NMILE.convertTo(nm, UnitType.KILOMETER) : nm;
     }
 
+    /** A speed in the chosen unit, knots or km/h; the display rounds */
+    public speed(kt: number): number {
+        return this.distanceSetting() === 'km' ? UnitType.KNOT.convertTo(kt, UnitType.KPH) : kt;
+    }
+
     /** An altitude in the chosen unit; the display rounds */
     public altitude(ft: number): number {
         return this.altitudeSetting() === 'm' ? UnitType.FOOT.convertTo(ft, UnitType.METER) : ft;

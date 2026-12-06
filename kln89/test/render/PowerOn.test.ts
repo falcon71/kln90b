@@ -1,8 +1,10 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../harness/boot';
-import {mainPage, poweredUnit, startedUnit} from '../harness/pages';
+import {mainPage, nav1Frame, poweredUnit, startedUnit} from '../harness/pages';
 import {PowerOnPage} from '../../src/pages/PowerOnPage';
 import {SelfTestPage} from '../../src/pages/startup/SelfTestPage';
+import {deviationText} from '../../src/controls/displays/DeviationIndicator';
+import {FROM} from '@klncore/data/NavState';
 import {EVT_CLR, EVT_CURSOR, EVT_DCT, EVT_ENT, EVT_INNER_RIGHT, EVT_MSG, EVT_OUTER_RIGHT} from '../../src/HEvents';
 
 afterEach(() => {
@@ -52,18 +54,16 @@ const POWER_ON = [
 
 /** The Self Test page of a unit without inputs: the altitude is missing, the course unreadable */
 const SELF_TEST = [
-    '34.5 nm    \uE067\uE068\uE069\uE06A\uE06B\uE06C\uE06D\uE06E\uE06F\uE070\uE071 ',
+    `34.5 nm    ${deviationText(-2.5, FROM, 5)} `,
     'Baro:29.92"  Alt   -1ft',
     'RMI 130\u00B0     OBS ---\u00B0  ',
     'ANNUN ON     Pass  Ok? ',
 ];
 
-const NAV1_FRAME = [
-    '--.-nm|                ',
-    '------|                ',
-    '   Leg|>Not built yet  ',
-    'NAV 1 |                ',
-];
+/** The frame of a powered unit on NAV 1 with nothing active and the aircraft at rest */
+const NAV1_FRAME = nav1Frame('   0kt');
+/** The same before the receiver's first fix: the groundspeed dashed */
+const NAV1_FRAME_NO_FIX = nav1Frame('  --kt');
 
 /** A unit that is off, and a clock in ms since the power-on that the test then gives by the knob */
 async function offUnit(): Promise<{ unit: HeadlessUnit, to: (ms: number) => Promise<void> }> {
@@ -227,7 +227,7 @@ describe('the start-up after a power-on by the knob', () => {
         expect(unit.screen.text()[0]).toBe('INTERNATIONAL Data Base');
         unit.panel.ent();
         await unit.ticks();
-        expect(unit.screen.text()).toEqual(NAV1_FRAME);
+        expect(unit.screen.text()).toEqual(NAV1_FRAME_NO_FIX);
         expect(unit.screen.pageBarColumn()).toBe(91);
         expect(unit.errors).toEqual([]);
     });

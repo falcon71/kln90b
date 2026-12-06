@@ -5,6 +5,7 @@ import os from 'os';
 import path from 'path';
 import {DOT_HEIGHT_PX, DOT_WIDTH_PX, fontFiles, UNITS_PER_EM, variantRows, writeFonts} from '../../../tools/font/font.mjs';
 import {readGlyphs} from '../../../tools/font/glyphs.mjs';
+import {deviationGlyphs} from '../../../tools/font/deviation.mjs';
 import {type ReadFont, type ReadPoint, readTrueType} from './readTrueType';
 
 const files = fontFiles();
@@ -56,6 +57,26 @@ describe('variantRows', () => {
     it('lights the bottom dot row of the cell under the glyph for the cursor', () => {
         expect(variantRows(HYPHEN, 'underline')).toEqual(
             ['.......', '.......', '.......', '.......', '.#####.', '.......', '.......', '.......', '#######']);
+    });
+
+    it('inverts the bottom dot row for the cursor under a composed glyph of the indicator, so that the bar punches a hole of two dots in it', () => {
+        // The trainer, 2026-12-04 (docs/kln89-trainer-data/2026-12-04/report-display-font.md, section 4 on NAV 1 with
+        // the cursor on line 2, and section 6): the bar over the cursor's underline inverts it, a dark hole of two dots
+        const table = readGlyphs('matrix');
+        const withBar = deviationGlyphs(table).find(glyph => glyph.name === 'cdi-dot-left+bar2')!;
+        expect(withBar.rows[8]).toBe('..##...');
+        expect(variantRows(withBar.rows, 'underline', true)[8]).toBe('##..###');
+        expect(variantRows(withBar.rows, 'underline', true).slice(0, 8)).toEqual(withBar.rows.slice(0, 8));
+    });
+
+    it('lights the whole bottom dot row under every other glyph, also one that reaches the row itself', () => {
+        // No reading shows a hole under another glyph: `|` and the full cell keep an unbroken underline
+        const table = readGlyphs('matrix');
+        for (const name of ['|', 'full-cell']) {
+            const glyph = table.find(g => g.name === name)!;
+            expect(glyph.rows[8], name).toMatch(/#/);
+            expect(variantRows(glyph.rows, 'underline')[8], name).toBe('#######');
+        }
     });
 
     it('lights only the bottom dot row of the cell for the dark phase of the cursor', () => {
@@ -180,20 +201,30 @@ describe('the font files', () => {
         expect(contoursOf('kln89b-underline.ttf', ' ')).toHaveLength(7);
     });
 
-    it('hold every glyph of the table under its character in all four variants', () => {
-        const glyphs = readGlyphs('matrix');
+    it('hold every glyph of the table and every composed glyph of the deviation indicator under its character in all four variants', () => {
+        const glyphs = [...readGlyphs('matrix'), ...deviationGlyphs(readGlyphs('matrix'))];
+        expect(glyphs.length).toBeGreaterThan(readGlyphs('matrix').length);
         for (const [fileName] of fonts) {
             if (fileName !== 'kln89b-map.ttf') {
                 expect(font(fileName).numGlyphs, fileName).toBe(glyphs.length + 1);
             }
         }
+        const composed = new Set(deviationGlyphs(readGlyphs('matrix')).map(glyph => glyph.codePoint));
         for (const glyph of glyphs) {
             const lit = glyph.rows.join('').split('#').length - 1;
             const litInBottomRow = glyph.rows[8].split('#').length - 1;
             const counts = CELL_FONTS
                 .map(fileName => font(fileName).contours(font(fileName).glyphIndex(glyph.codePoint)).length);
-            expect(counts, glyph.name).toEqual([lit, 63 - lit, lit + 7 - litInBottomRow, 7]);
+            // The underline lights the whole bottom row; under a composed glyph of the indicator it inverts the row: its
+            // lit dots go dark, its dark dots light
+            const underlined = composed.has(glyph.codePoint)
+                ? lit - litInBottomRow + (7 - litInBottomRow)
+                : lit - litInBottomRow + 7;
+            expect(counts, glyph.name).toEqual([lit, 63 - lit, underlined, 7]);
         }
+        // Both rules are met: a composed glyph with the bar in the bottom row, and a table glyph that reaches it
+        expect(glyphs.some(glyph => composed.has(glyph.codePoint) && glyph.rows[8].includes('#'))).toBe(true);
+        expect(glyphs.some(glyph => !composed.has(glyph.codePoint) && glyph.rows[8].includes('#'))).toBe(true);
     });
 
     it('have a frame as the glyph for a missing character', () => {

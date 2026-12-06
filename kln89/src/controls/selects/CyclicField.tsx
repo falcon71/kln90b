@@ -9,9 +9,11 @@ const MARKER = '>';
 
 /**
  * A field marked ">" whose text CLR steps (3-17). All texts have the same length, so that the field never changes its
- * width. A change shows in the next display tick, as with the KLN 90B's SelectField. The cursor underlines the text and
- * not the marker (the KLN 89 trainer, NAV 1), so the marker is a cell outside the element that holds the text. Its
- * underline stays lit on the dark tick, as every data field's (spec of session 2, section 5, the trainer).
+ * width. A text may be a function, read anew at every display tick, for a choice that shows a value (NAV 1's lines); a
+ * function whose text changes its length throws. A change shows in the next display tick, as with the KLN 90B's
+ * SelectField. The cursor underlines the text and not the marker (the KLN 89 trainer, NAV 1), so the marker is a cell
+ * outside the element that holds the text. Its underline stays lit on the dark tick, as every data field's (spec of
+ * session 2, section 5, the trainer).
  */
 export class CyclicField implements Field {
     readonly children = NO_CHILDREN;
@@ -19,32 +21,50 @@ export class CyclicField implements Field {
     public isFocused = false;
     public isReadonly = false;
     private readonly ref: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    /** The length of every text: of the fixed texts, or of the first text read when all are functions */
+    private width: number | null;
 
     /**
-     * @param texts the texts in the order CLR steps through them
+     * @param texts the texts in the order CLR steps through them, each a text or a function that gives it
      * @param index the index of the text shown
      * @param changed called with the new index when CLR steps the field
      */
-    public constructor(private readonly texts: readonly string[], private index: number, private readonly changed: (index: number) => void) {
-        if (texts.some(text => text.length !== texts[0].length)) {
-            throw new Error(`The texts of a cyclic field have different lengths: ${texts.join('|')}`);
+    public constructor(private readonly texts: readonly (string | (() => string))[], private index: number, private readonly changed: (index: number) => void) {
+        //A function is not read here: a page builds its fields before the services it reads are needed
+        const fixed = texts.filter((text): text is string => typeof text === 'string');
+        if (fixed.some(text => text.length !== fixed[0].length)) {
+            throw new Error(`The texts of a cyclic field have different lengths: ${fixed.join('|')}`);
         }
+        this.width = fixed.length === 0 ? null : fixed[0].length;
     }
 
     /** The marker and the text shown, one cell wider than the texts */
     public get text(): string {
-        return MARKER + this.texts[this.index];
+        return MARKER + this.shown();
+    }
+
+    /** The text of the choice shown, without the marker */
+    private shown(): string {
+        const text = this.texts[this.index];
+        const read = typeof text === 'string' ? text : text();
+        if (this.width === null) {
+            this.width = read.length;
+        }
+        if (read.length !== this.width) {
+            throw new Error(`A text of a cyclic field changed its length to ${read.length}: ${read}`);
+        }
+        return read;
     }
 
     public render(): VNode {
-        return (<span>{MARKER}<span ref={this.ref} class={this.isFocused ? 'underlined' : ''}>{this.texts[this.index]}</span></span>);
+        return (<span>{MARKER}<span ref={this.ref} class={this.isFocused ? 'underlined' : ''}>{this.shown()}</span></span>);
     }
 
     public tick(blink: boolean): void {
         if (!TickController.checkRef(this.ref)) {
             return;
         }
-        const text = this.texts[this.index];
+        const text = this.shown();
         if (this.ref.instance.textContent !== text) {
             this.ref.instance.textContent = text;
         }

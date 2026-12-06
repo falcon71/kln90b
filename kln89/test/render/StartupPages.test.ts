@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {TimeStamp} from '@klncore/data/Time';
-import {flashLooks, powerCycleToFrame, startedUnit, START_UP_MS} from '../harness/pages';
+import {flashLooks, powerCycleToFrame, startedUnit, START_UP_MS, NAV1_EMPTY} from '../harness/pages';
 import {bootUnit, HeadlessUnit} from '../harness/boot';
 import {PageProps} from '../../src/pages/Page';
 import {VfrPage} from '../../src/pages/startup/VfrPage';
@@ -89,7 +89,7 @@ describe('the Data Base page', () => {
         unit.panel.ent();
         await unit.ticks();
         expect(overlayPage(unit)).toBeNull();
-        expect(unit.screen.text()[3]).toBe('NAV 1 |                ');
+        expect(unit.screen.text()[3]).toBe(`NAV 1 |${NAV1_EMPTY[3]}`);
         expect(unit.screen.pageBarColumn()).toBe(91);
     });
 });
@@ -162,7 +162,7 @@ describe('the whole start-up', () => {
         unit.panel.ent();
         await unit.ticks();
         expect(overlayPage(unit)).toBeNull();
-        expect(unit.screen.text()[3]).toBe('NAV 1 |                ');
+        expect(unit.screen.text()[3]).toBe(`NAV 1 |${NAV1_EMPTY[3]}`);
         expect(unit.screen.pageBarColumn()).toBe(91);
         expect(unit.errors).toEqual([]);
     });
@@ -170,6 +170,6 @@ describe('the whole start-up', () => {
     it('is closed by powerCycleToFrame for a panel that is not VFR', async () => {
         const {unit} = await dataBaseUnit();
         await powerCycleToFrame(unit);
-        expect(unit.screen.text()[3]).toBe('NAV 1 |                ');
+        expect(unit.screen.text()[3]).toBe(`NAV 1 |${NAV1_EMPTY[3]}`);
     });
 });

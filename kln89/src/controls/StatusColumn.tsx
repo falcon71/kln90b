@@ -1,10 +1,9 @@
 import {EventBus, FSComponent, NodeReference, Subscription, VNode} from "@microsoft/msfs-sdk";
-import {UiElement, UIElementChildren} from "../pages/Page";
+import {PageProps, UiElement, UIElementChildren} from "../pages/Page";
 import {TextDisplay} from "./displays/TextDisplay";
 import {FourLinePage} from "../pages/FourLinePage";
 import {isTextCharacter, pageId, STATUS_COLUMNS} from "../Screen";
 import {TickController} from "@klncore/TickController";
-import {UnitFormat} from "../data/UnitFormat";
 
 /** One or two lines of at most six cells; the status column centers them */
 export type ScratchpadMessage = readonly [string] | readonly [string, string];
@@ -48,10 +47,19 @@ type StatusColumnChildTypes = {
     pageId: TextDisplay;
 }
 
-/** The distance to the active waypoint, invalid: there is no active waypoint before session 8; its unit follows SET 8 */
+/** The distance to the active waypoint, invalid: nothing active, or no fix (a call of the design of session 8a, section 10) */
 const INVALID_DISTANCE = '--.-';
-/** The ident of the active waypoint, invalid */
+/** The ident of the active waypoint, invalid: nothing active */
 const INVALID_IDENT = '------';
+/**
+ * The groundspeed without a fix, in the four cells of its digits. The trainer cannot lose its fix, so the dashes are a
+ * call (the design of session 8a, section 10): two, under the tens and the ones, as a groundspeed below 100 fills them
+ */
+const INVALID_GROUNDSPEED = '  --';
+/** The largest number the four cells of the distance and the groundspeed hold */
+const MAX_FOUR_CELLS = 9999;
+/** The large digit 0 of the distance (docs/font.md, large-0 to large-9); the others follow it */
+const LARGE_ZERO = 0xFF10;
 /** The ENT prompt, a glyph of two cells (docs/font.md) */
 const ENT_PROMPT = '\uE010\uE011';
 /** The message prompt, a glyph of two cells in reverse video (docs/font.md) */
@@ -60,13 +68,18 @@ const MESSAGE_PROMPT = '\uE014\uE015';
 const NO_PROMPT = '  ';
 /** The navigation mode after the two cells of the prompts, fixed until session 13 (3-8) */
 const MODE = ' Leg';
-/** Row 4 while the cursor is on, in place of the page id */
+/** Row 3 while the cursor is on, in place of the page id */
 const CURSOR_ON = '*CRSR*';
 /**
- * Row 4 in keyboard mode, in place of `*CRSR*` (spec of session 4, section 9). Steady as `*CRSR*` is; the KLN 90B's
+ * Row 3 in keyboard mode, in place of `*CRSR*` (spec of session 4, section 9). Steady as `*CRSR*` is; the KLN 90B's
  * `KYBD` flashes, but its `CRSR` does not flash either, and the KLN 89's `*CRSR*` is steady, so nothing asks for a flash
  */
 const KEYBOARD_ON = '*KYBD*';
+
+/** The digits of a text as the large digits of the distance; the point and the blanks stay */
+function largeDigits(text: string): string {
+    return text.replace(/[0-9]/g, digit => String.fromCharCode(LARGE_ZERO + Number(digit)));
+}
 
 /** A line centered in the six cells, the odd blank on the right (the trainer: "  No  ", " Nrst ") */
 function center(line: string): string {
@@ -74,9 +87,10 @@ function center(line: string): string {
 }
 
 /**
- * The status column left of the divider, six cells by four rows (3-8): the distance and the ident of the active
- * waypoint, the prompts and the mode, and the page id of the page in the page area. A scratchpad message takes rows 3
- * and 4 for a while; what it replaces is hidden and not covered (KLN89B.scss).
+ * The status column left of the divider, six cells by four rows (3-8 to 3-10): the distance and the ident of the
+ * active waypoint, or the groundspeed in place of the ident, the prompts and the mode, and the page id of the page in
+ * the page area. A scratchpad message takes rows 2
+ * and 3 for a while; what it replaces is hidden and not covered (KLN89B.scss).
  */
 export class StatusColumn implements UiElement {
 
@@ -87,8 +101,10 @@ export class StatusColumn implements UiElement {
     public isVisible = true;
     private readonly containerRef: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
     private readonly distanceRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    /** Row 1: the active ident or the groundspeed */
+    private readonly identRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly promptRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
-    /** Rows 3 and 4 without a scratchpad message: the prompts, the mode and the page id */
+    /** Rows 2 and 3 without a scratchpad message: the prompts, the mode and the page id */
     private readonly rowsRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly scratchpadRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
 
@@ -99,15 +115,15 @@ export class StatusColumn implements UiElement {
     private readonly subscriptions: Subscription[];
 
     /**
-     * @param bus the bus that brings the scratchpad messages and the message prompt
+     * @param props the bus that brings the scratchpad messages and the message prompt, the navigation state in the
+     *              memory, the receiver for the groundspeed, and the units of SET 8
      * @param shownPage the page in the page area, whose id the column shows
-     * @param unitFormat gives the unit of the distance (SET 8)
      * @param keyboardActive whether keyboard mode is on (PageContainer)
      */
-    constructor(bus: EventBus, private readonly shownPage: () => FourLinePage, private readonly unitFormat: UnitFormat,
+    constructor(private readonly props: PageProps, private readonly shownPage: () => FourLinePage,
                 private readonly keyboardActive: () => boolean) {
-        this.children.get('pageId').text = this.row4();
-        const subscriber = bus.getSubscriber<ScratchpadEvents & MessagePromptEvents>();
+        this.children.get('pageId').text = this.row3();
+        const subscriber = props.bus.getSubscriber<ScratchpadEvents & MessagePromptEvents>();
         this.subscriptions = [
             subscriber.on('scratchpadMessage').handle(message => {
                 this.scratchpad = message;
@@ -121,8 +137,10 @@ export class StatusColumn implements UiElement {
     render(): VNode {
         return (
             <pre ref={this.containerRef} class={this.isVisible ? '' : 'd-none'} data-row="0" data-column="0">
-                <span ref={this.distanceRef}>{INVALID_DISTANCE + this.unitFormat.distanceUnit()}</span>
-                {`\n${INVALID_IDENT}\n`}
+                <span ref={this.distanceRef}>{this.distance()}</span>
+                {'\n'}
+                <span ref={this.identRef}>{this.row1()}</span>
+                {'\n'}
                 <span ref={this.rowsRef}>
                     <span ref={this.promptRef} class={this.prompt(false).inverted ? 'inverted' : ''}>{this.prompt(false).text}</span>
                     {`${MODE}\n`}
@@ -134,14 +152,15 @@ export class StatusColumn implements UiElement {
     }
 
     tick(blink: boolean): void {
-        if (!TickController.checkRef(this.containerRef, this.distanceRef, this.promptRef, this.rowsRef, this.scratchpadRef)) {
+        if (!TickController.checkRef(this.containerRef, this.distanceRef, this.identRef, this.promptRef, this.rowsRef, this.scratchpadRef)) {
             return;
         }
         this.containerRef.instance.classList.toggle('d-none', !this.isVisible);
-        const distance = INVALID_DISTANCE + this.unitFormat.distanceUnit();
+        const distance = this.distance();
         if (this.distanceRef.instance.textContent !== distance) {
             this.distanceRef.instance.textContent = distance;
         }
+        this.tickRow1(blink);
 
         //The scratchpad shows from the first tick after its event for SCRATCHPAD_TICKS ticks; a new message starts over
         const showScratchpad = this.scratchpadTicks > 0;
@@ -157,7 +176,60 @@ export class StatusColumn implements UiElement {
         this.rowsRef.instance.classList.toggle('d-none', showScratchpad);
 
         this.tickPrompt(blink);
-        this.children.get('pageId').text = this.row4();
+        this.children.get('pageId').text = this.row3();
+    }
+
+    /**
+     * Row 1: the ident, which flashes during the waypoint alert (the KLN 89 trainer, 2026-12-06: on the pages
+     * other than NAV 1), dark on the dark tick by its class; or the groundspeed, which does not flash: the page area
+     * then shows the active waypoint and its own sign of the alert
+     */
+    private tickRow1(blink: boolean): void {
+        const row = this.identRef.instance;
+        const text = this.row1();
+        if (row.textContent !== text) {
+            row.textContent = text;
+        }
+        const nav = this.props.memory.nav;
+        const flashes = nav.waypointAlert && !this.shownPage().showsActiveWaypoint() && nav.activeWaypoint.getActiveWpt() !== null;
+        row.classList.toggle('blink', flashes && blink);
+    }
+
+    /**
+     * Row 0: the distance to the active waypoint in the large digits and the unit of SET 8 in cells 4 and 5 (the KLN 89
+     * trainer, 2026-12-06): a whole number in cells 1 to 3 from 100 on, below that the tenths after the point in cell 2,
+     * cell 0 blank below 10. The threshold of 100 is in the unit shown (a call: the trainer showed miles). Dashed with
+     * nothing active and without a fix, where the engine has no distance. A whole number stops at 9999, four cells
+     */
+    private distance(): string {
+        const unitFormat = this.props.unitFormat;
+        const nm = this.props.memory.nav.distToActive;
+        if (nm === null) {
+            return INVALID_DISTANCE + unitFormat.distanceUnit();
+        }
+        const value = unitFormat.distance(nm);
+        const text = Math.round(value * 10) / 10 >= 100
+            ? String(Math.min(Math.round(value), MAX_FOUR_CELLS))
+            : value.toFixed(1);
+        return largeDigits(text.padStart(4, ' ')) + unitFormat.distanceUnit();
+    }
+
+    /**
+     * Row 1: the groundspeed right-aligned with its unit in cells 4 and 5 while the page shows the active waypoint's
+     * ident (FourLinePage.showsActiveWaypoint), also with nothing active; else the active ident from cell 0, or dashes
+     * (the KLN 89 trainer, 2026-12-06)
+     */
+    private row1(): string {
+        if (this.shownPage().showsActiveWaypoint()) {
+            const gps = this.props.gps;
+            const unitFormat = this.props.unitFormat;
+            const speed = gps.isValid()
+                ? String(Math.min(Math.round(unitFormat.speed(gps.groundspeed)), MAX_FOUR_CELLS)).padStart(4, ' ')
+                : INVALID_GROUNDSPEED;
+            return speed + unitFormat.speedUnit();
+        }
+        const active = this.props.memory.nav.activeWaypoint.getActiveWpt();
+        return active === null ? INVALID_IDENT : active.icaoStruct.ident.padEnd(STATUS_COLUMNS, ' ');
     }
 
     private tickPrompt(blink: boolean): void {
@@ -188,7 +260,7 @@ export class StatusColumn implements UiElement {
      * The page's own row, *KYBD* in keyboard mode, *CRSR* while the cursor is on, or the page id. Keyboard mode shows also
      * over a page that continues an entry with its own cursor off (the approval of a waypoint)
      */
-    private row4(): string {
+    private row3(): string {
         const page = this.shownPage();
         const own = page.statusRow();
         if (own !== null) {

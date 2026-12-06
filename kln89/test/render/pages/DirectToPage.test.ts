@@ -1,0 +1,565 @@
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {Facility, ICAO} from '@microsoft/msfs-sdk';
+import {flashLooks, mainPage, poweredUnit, poweredUnitWithoutFix, startedUnit} from '../../harness/pages';
+import {BootOptions, HeadlessUnit} from '../../harness/boot';
+import {testDatabase} from '../../harness/navdata';
+import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
+import {icaoV2} from '../../harness/GatedFacilityClient';
+import {SET5_KEY, typeIdent} from '../../harness/identEntry';
+import {directTo, waypointAt} from '../../harness/navigation';
+import {destination, Position} from '../../harness/geo';
+import {CALC_TICK, showNearest} from '../../harness/nearest';
+import {addUserWaypoint} from '../../harness/userWaypoints';
+import {PageProps} from '../../../src/pages/Page';
+import {DirectToPage} from '../../../src/pages/DirectToPage';
+import {Nav1Page} from '../../../src/pages/Nav1Page';
+import {Vor1Page} from '../../../src/pages/VorPage';
+import {Set2Page} from '../../../src/pages/Set2Page';
+import {Set1Page} from '../../../src/pages/Set1Page';
+import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
+import {UserWaypointCreationPage} from '../../../src/pages/UserWaypointCreationPage';
+import {NearestMenuPage} from '../../../src/pages/NearestMenuPage';
+import {SelfTestPage} from '../../../src/pages/startup/SelfTestPage';
+
+/*
+ * The Direct To page (KLN 89 3-32 to 3-35; the KLN 89 trainer, 2026-12-06, docs/kln89-trainer-data/2026-12-06/
+ * report-direct-to.md, sections 1 to 3; design of session 8a, section 7.2). The page area's columns are the screen's
+ * cells less 7: the title in page cells 2 to 11 (screen 9 to 18), the field in page cells 4 to 8 (screen 11 to 15).
+ */
+
+const ENT_PROMPT = '\uE010\uE011';
+const KEY = 'KLN89B.TEST.profile_1.';
+const BLANK = ' '.repeat(16);
+const PLAIN = '.'.repeat(16);
+const TITLE = '  DIRECT TO:    ';
+/** The field's row on the screen and its first cell */
+const ROW = 2;
+const FIELD = 11;
+/** The field's five cells in a row of the page area's mask */
+const fieldMask = (look: string): string => '....' + look.repeat(5) + '.......';
+/** The field's row of the page area with the ident */
+const fieldRow = (ident: string): string => `    ${ident.padEnd(5, ' ')}       `;
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
+/** A powered unit on the test database, SET 5 at A, with the storage given */
+async function dtoUnit(storage: Record<string, string> = {}, options: BootOptions = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+    return poweredUnit({facilities: testDatabase(), storage: {[SET5_KEY]: 'A', ...storage}, ...options});
+}
+
+/** The unit's VOR page shows KLO */
+const KLO_LAST = (): Record<string, string> => ({[`${KEY}lastVor`]: icaoV2(testFacility('KLO', 'V'))});
+
+/** The aircraft's position */
+function here(props: PageProps): Position {
+    return {lat: props.gps.coords.lat, lon: props.gps.coords.lon};
+}
+
+/** D-> and one display tick */
+async function dto(unit: HeadlessUnit): Promise<void> {
+    unit.panel.directTo();
+    await unit.ticks();
+}
+
+function statusRow3(unit: HeadlessUnit): string {
+    return unit.screen.text()[3].substring(0, 6);
+}
+
+function activeIdent(props: PageProps): string | null {
+    return props.memory.nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident ?? null;
+}
+
+/** The Direct To page shows the ident as its default: reverse video, dark as a whole on the dark tick, the Ent prompt */
+async function expectDefault(unit: HeadlessUnit, ident: string): Promise<void> {
+    expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
+    const looks = await flashLooks(unit);
+    const rows = looks.text.map(row => row.substring(7));
+    expect(rows).toEqual([TITLE, BLANK, fieldRow(ident), BLANK]);
+    expect(looks.lit.map(row => row.substring(7))).toEqual([PLAIN, PLAIN, fieldMask('I'), PLAIN]);
+    expect(looks.dark.map(row => row.substring(7))).toEqual([PLAIN, PLAIN, fieldMask('B'), PLAIN]);
+    expect(looks.text[2].substring(0, 2)).toBe(ENT_PROMPT);
+    expect(looks.text[3].substring(0, 6)).toBe('*CRSR*');
+}
+
+/** The Direct To page shows a blank field: underlined, no Ent prompt */
+async function expectBlank(unit: HeadlessUnit): Promise<void> {
+    expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
+    const looks = await flashLooks(unit);
+    expect(looks.text.map(row => row.substring(7))).toEqual([TITLE, BLANK, BLANK, BLANK]);
+    expect(looks.lit.map(row => row.substring(7))).toEqual([PLAIN, PLAIN, fieldMask('U'), PLAIN]);
+    expect(looks.text[2].substring(0, 2)).toBe('  ');
+    expect(looks.text[3].substring(0, 6)).toBe('*CRSR*');
+}
+
+describe('the Direct To page (the trainer, 2026-12-06, section 1)', () => {
+    it('the layout: DIRECT TO: in page cells 2 to 11, the field in page cells 4 to 8 of row 2 underlined, *CRSR*', async () => {
+        const {unit} = await dtoUnit();
+        await showPage(unit, 'SET', 2);
+        await dto(unit);
+        await expectBlank(unit);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('D-> on the Direct To page does nothing until ACTIVATE (a call of the design, section 7.2: session 13)', async () => {
+        const {unit} = await dtoUnit(KLO_LAST());
+        await showPage(unit, 'VOR', 1);
+        await dto(unit);
+        const page = mainPage(unit).getPage();
+        await dto(unit);
+        expect(mainPage(unit).getPage()).toBe(page);
+        await expectDefault(unit, 'KLO');
+        unit.panel.clr();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Vor1Page);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('the default ident (3-33; the trainer, 2026-12-06, section 2)', () => {
+    it('the default is the waypoint page\'s ident: VOR 1 with the cursor off and on its ident', async () => {
+        const {unit} = await dtoUnit(KLO_LAST());
+        await showPage(unit, 'VOR', 1);
+        await dto(unit);
+        await expectDefault(unit, 'KLO');
+        unit.panel.clr();
+        unit.panel.clr();
+        await unit.ticks();
+        unit.panel.crsr();
+        await unit.ticks();
+        await dto(unit);
+        await expectDefault(unit, 'KLO');
+    });
+
+    it('the default from INT 1 and USR 1, as from VOR 1 (a call of the design, section 10)', async () => {
+        const {unit, props} = await dtoUnit({[`${KEY}lastInt`]: icaoV2(testFacility('ADAME', 'W'))});
+        await showPage(unit, 'INT', 1);
+        await unit.ticks();
+        expect(pageRows(unit)[0].substring(0, 6)).toBe(' ADAME');
+        await dto(unit);
+        await expectDefault(unit, 'ADAME');
+        unit.panel.clr();
+        unit.panel.clr();
+        await unit.ticks();
+
+        addUserWaypoint(props, 'MYWPT', 47.2, 8.1);
+        await unit.ticks();
+        await showPage(unit, 'USR', 1);
+        await unit.ticks();
+        expect(pageRows(unit)[0].substring(0, 6)).toBe(' MYWPT');
+        await dto(unit);
+        await expectDefault(unit, 'MYWPT');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the waypoint of the page comes before the active waypoint: VOR 1 showing KLO with BAE active gives KLO', async () => {
+        const {unit, props} = await dtoUnit(KLO_LAST());
+        directTo(props, here(props), testFacility('BAE', 'V'));
+        await showPage(unit, 'VOR', 1);
+        await unit.ticks();
+        expect(pageRows(unit)[0].substring(0, 4)).toBe(' KLO');
+        await dto(unit);
+        await expectDefault(unit, 'KLO');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the default from APT 1 of a nearest airport is that airport', async () => {
+        const {unit, props} = await dtoUnit();
+        await unit.ticks(CALC_TICK);
+        await showNearest(unit, 'APT');
+        const nearest = props.nearestLists.list('APT')[0].facility.icaoStruct.ident;
+        expect(pageRows(unit)[0].substring(1, 1 + nearest.length)).toBe(nearest);
+        await dto(unit);
+        await expectDefault(unit, nearest);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the default is the active waypoint on a page that shows no waypoint; blank with nothing active', async () => {
+        const {unit, props} = await dtoUnit();
+        await showPage(unit, 'SET', 2);
+        await dto(unit);
+        await expectBlank(unit);
+        unit.panel.clr();
+        await unit.ticks();
+        directTo(props, here(props), testFacility('BAE', 'V'));
+        await dto(unit);
+        await expectDefault(unit, 'BAE');
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('executing the Direct To (3-33, 3-34; the trainer, 2026-12-06, section 2)', () => {
+    it('ENT on a default flies it at once, with no approval, and shows NAV 1', async () => {
+        const {unit, props} = await dtoUnit(KLO_LAST());
+        await showPage(unit, 'VOR', 1);
+        const approval = vi.spyOn(mainPage(unit), 'showWaypointConfirmation');
+        await dto(unit);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(approval).not.toHaveBeenCalled();
+        const active = props.memory.nav.activeWaypoint.getActiveWpt();
+        expect(active === null ? null : ICAO.valueEquals(active.icaoStruct, testFacility('KLO', 'V').icaoStruct)).toBe(true);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(statusRow3(unit)).toBe('NAV 1 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a typed ident shows the approval on INT 1, and its ENT flies it and shows NAV 1', async () => {
+        const {unit, props} = await dtoUnit();
+        await showPage(unit, 'SET', 2);
+        await dto(unit);
+        await typeIdent(unit, 'ADAME', ROW, FIELD);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        expect(statusRow3(unit)).toBe('INT 1 ');
+        expect(activeIdent(props)).toBeNull();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(activeIdent(props)).toBe('ADAME');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('an unknown ident offers the creation of a user waypoint (4-2 note, #262), and the created waypoint is flown after its approval', async () => {
+        const {unit, props} = await dtoUnit();
+        await showPage(unit, 'SET', 2);
+        await dto(unit);
+        await typeIdent(unit, 'ZQE', ROW, FIELD);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(UserWaypointCreationPage);
+        expect(pageRows(unit)).toEqual([' ZQE   USR at:  ', ' User Pos L/L?  ', ' User Pos R/D?  ', ' Present Pos?   ']);
+        //Present Pos? creates it at the aircraft, the approval follows, and its ENT flies it
+        unit.panel.outer(2);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        expect(statusRow3(unit)).toBe('USR 1 ');
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(activeIdent(props)).toBe('ZQE');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the recentering: D-> and ENT on the active waypoint lays a new leg from the aircraft (3-34)', async () => {
+        const {unit, props} = await dtoUnit();
+        //A leg due north whose start lies 2 NM west of the aircraft
+        const start = destination(here(props), 270, 2);
+        directTo(props, start, waypointAt('OFFC', destination(start, 0, 300)));
+        await unit.ticks(2 * CALC_TICK);
+        expect(Math.abs(props.memory.nav.xtkToActive! - 2)).toBeLessThan(0.02);
+        await dto(unit);
+        await expectDefault(unit, 'OFFC');
+        unit.panel.ent();
+        await unit.ticks(2 * CALC_TICK);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(activeIdent(props)).toBe('OFFC');
+        expect(Math.abs(props.memory.nav.xtkToActive!)).toBeLessThan(0.01);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the cancel: D->, CLR, ENT drops the Direct To and stays on the page where D-> was pressed (3-35)', async () => {
+        const {unit, props} = await dtoUnit();
+        directTo(props, here(props), testFacility('BAE', 'V'));
+        await unit.ticks(2 * CALC_TICK);
+        const nav1 = mainPage(unit).getPage();
+        expect(nav1).toBeInstanceOf(Nav1Page);
+        await dto(unit);
+        unit.panel.clr();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(activeIdent(props)).toBeNull();
+        expect(mainPage(unit).getPage()).toBe(nav1);
+
+        directTo(props, here(props), testFacility('BAE', 'V'));
+        await showPage(unit, 'SET', 2);
+        const set2 = mainPage(unit).getPage();
+        await dto(unit);
+        unit.panel.clr();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(activeIdent(props)).toBeNull();
+        expect(mainPage(unit).getPage()).toBe(set2);
+        expect(statusRow3(unit)).toBe('SET 2 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ENT on a blank field with nothing active pops the page and changes nothing (a call of the design, section 10)', async () => {
+        const {unit, props} = await dtoUnit();
+        await showPage(unit, 'SET', 2);
+        const set2 = mainPage(unit).getPage();
+        await dto(unit);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(activeIdent(props)).toBeNull();
+        expect(mainPage(unit).getPage()).toBe(set2);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('leaving the Direct To page (the trainer, 2026-12-06, section 1)', () => {
+    it('leaving restores the page beneath: VOR 1 with the cursor on its ident, VOR 1 with the cursor off', async () => {
+        const {unit} = await dtoUnit(KLO_LAST());
+        await showPage(unit, 'VOR', 1);
+        unit.panel.crsr();
+        await unit.ticks();
+        const vor1 = mainPage(unit).getPage();
+        const before = await flashLooks(unit);
+        await dto(unit);
+        unit.panel.clr();
+        await unit.ticks();
+        //The first CLR blanks the default, the second leaves
+        await expectBlank(unit);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBe(vor1);
+        expect(await flashLooks(unit)).toEqual(before);
+        expect(vor1.isCursorActive()).toBe(true);
+
+        unit.panel.crsr();
+        await unit.ticks();
+        const off = await flashLooks(unit);
+        await dto(unit);
+        unit.panel.clr();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBe(vor1);
+        expect(vor1.isCursorActive()).toBe(false);
+        expect(await flashLooks(unit)).toEqual(off);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('leaving restores SET 2 with the cursor on its zone; a blank field leaves on one CLR', async () => {
+        const {unit} = await poweredUnitWithoutFix({facilities: testDatabase()});
+        await showPage(unit, 'SET', 2);
+        unit.panel.crsr();
+        unit.panel.outer(2);
+        await unit.ticks();
+        const set2 = mainPage(unit).getPage() as Set2Page;
+        const field = set2.cursorController.getCurrentFocusedField();
+        expect(field).toBe(set2.children.get('zone'));
+        //The clock runs on SET 2, so only the cursor's cells are compared
+        const before = pageMask(unit);
+        expect(before[2]).toBe(PLAIN);
+        expect(before[1]).toBe('.............UUU');
+        await dto(unit);
+        await expectBlank(unit);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBe(set2);
+        expect(set2.cursorController.getCurrentFocusedField()).toBe(field);
+        expect(pageMask(unit)).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('D-> during an open entry closes it with its old value; the cursor stays on the field (a call: as CRSR closes it)', async () => {
+        const {unit} = await dtoUnit();
+        await showPage(unit, 'SET', 1);
+        unit.panel.crsr();
+        await unit.ticks();
+        const set1 = mainPage(unit).getPage() as Set1Page;
+        const before = await flashLooks(unit);
+        unit.panel.inner(1);
+        await unit.ticks(2);
+        expect(set1.children.get('ident').isEntered).toBe(true);
+        await dto(unit);
+        await expectBlank(unit);
+        expect(set1.children.get('ident').isEntered).toBe(false);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBe(set1);
+        expect(set1.cursorController.getCurrentFocusedField()).toBe(set1.children.get('ident'));
+        expect(await flashLooks(unit)).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('D-> during the start-up does nothing (a call: as NRST does nothing then; review focus 2 of the plan)', async () => {
+        const {unit} = await startedUnit();
+        expect(mainPage(unit).getOverlayPage()).toBeInstanceOf(SelfTestPage);
+        const before = unit.screen.text();
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(mainPage(unit).getOverlayPage()).toBeInstanceOf(SelfTestPage);
+        expect(mainPage(unit).getPage()).not.toBeInstanceOf(DirectToPage);
+        expect(unit.screen.text()).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the outer knob never leaves the page: on a default and on a blank field it does nothing', async () => {
+        const {unit} = await dtoUnit(KLO_LAST());
+        await showPage(unit, 'VOR', 1);
+        await dto(unit);
+        const page = mainPage(unit).getPage();
+        for (const clicks of [1, -1, 2, -2]) {
+            unit.panel.outer(clicks);
+            await unit.ticks();
+            expect(mainPage(unit).getPage()).toBe(page);
+            await expectDefault(unit, 'KLO');
+        }
+        unit.panel.clr();
+        await unit.ticks();
+        for (const clicks of [1, -1, 2, -2]) {
+            unit.panel.outer(clicks);
+            await unit.ticks();
+            expect(mainPage(unit).getPage()).toBe(page);
+            await expectBlank(unit);
+        }
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Vor1Page);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CRSR keeps the cursor on the field, and the knobs then leave the page and the page type unchanged (a call: the trainer was not asked about CRSR)', async () => {
+        const {unit} = await dtoUnit(KLO_LAST());
+        await showPage(unit, 'VOR', 1);
+        const vor1 = mainPage(unit).getPage();
+        await dto(unit);
+        const page = mainPage(unit).getPage();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(page.isCursorActive()).toBe(true);
+        await expectDefault(unit, 'KLO');
+        unit.panel.clr();
+        unit.panel.crsr();
+        await unit.ticks();
+        await expectBlank(unit);
+        for (const turn of [() => unit.panel.outer(1), () => unit.panel.outer(-1), () => unit.panel.inner(1), () => unit.panel.inner(-1)]) {
+            unit.panel.crsr();
+            turn();
+            await unit.ticks();
+            expect(mainPage(unit).getPage()).toBe(page);
+        }
+        unit.panel.clr();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBe(vor1);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('with its cursor off the page still consumes both knobs (a call of the design, section 7.2): no knob pops it or walks the page tree', async () => {
+        const {unit} = await dtoUnit(KLO_LAST());
+        await showPage(unit, 'VOR', 1);
+        const vor1 = mainPage(unit).getPage();
+        await dto(unit);
+        const page = mainPage(unit).getPage();
+        //No control turns the cursor off on this page; the page's own knob handlers are its guarantee should one ever do
+        page.cursorController.setCursorActive(false);
+        for (const turn of [() => unit.panel.outer(1), () => unit.panel.outer(-1), () => unit.panel.inner(1), () => unit.panel.inner(-1)]) {
+            turn();
+            await unit.ticks();
+            expect(mainPage(unit).getPage()).toBe(page);
+        }
+        page.cursorController.setCursorActive(true);
+        unit.panel.clr();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBe(vor1);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the outer knob moves within an open entry and stops at both ends', async () => {
+        const {unit} = await dtoUnit();
+        await showPage(unit, 'SET', 2);
+        await dto(unit);
+        unit.panel.inner(1);
+        await unit.ticks(2);
+        unit.panel.outer(7);
+        await unit.ticks();
+        expect(pageMask(unit)[2]).toBe('....UUUUI.......');
+        unit.panel.outer(-7);
+        await unit.ticks();
+        expect(pageMask(unit)[2]).toBe('....IUUUU.......');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
+    });
+
+    it('the inner knob starts an entry at the SET 5 character over a default, and CLR then blanks the field', async () => {
+        const {unit} = await dtoUnit(KLO_LAST());
+        await showPage(unit, 'VOR', 1);
+        await dto(unit);
+        unit.panel.inner(1);
+        await unit.ticks(2);
+        expect(pageRows(unit)[2]).toBe(fieldRow('ADAME'));
+        expect(pageMask(unit)[2]).toBe('....IUUUU.......');
+        unit.panel.clr();
+        await unit.ticks();
+        await expectBlank(unit);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Vor1Page);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('NRST drops the page: CLR on the menu returns to the page beneath with its cursor', async () => {
+        const {unit} = await dtoUnit(KLO_LAST());
+        await showPage(unit, 'VOR', 1);
+        unit.panel.crsr();
+        await unit.ticks();
+        const vor1 = mainPage(unit).getPage();
+        await dto(unit);
+        unit.panel.nrst();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(NearestMenuPage);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBe(vor1);
+        expect(vor1.isCursorActive()).toBe(true);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('the active user waypoint deleted on OTH 4 (review focus 5 of the plan)', () => {
+    it('nothing throws: the status column, NAV 1 and the engine go on, and D-> still works', async () => {
+        const {unit, props} = await dtoUnit();
+        const wpt: Facility = addUserWaypoint(props, 'MYWPT', 47.2, 8.1);
+        await unit.ticks();
+        directTo(props, here(props), wpt);
+        await unit.ticks(2 * CALC_TICK);
+        await showPage(unit, 'OTH', 4);
+        await unit.ticks();
+        unit.panel.crsr();
+        unit.panel.clr();
+        unit.panel.ent();
+        await unit.ticks(2 * CALC_TICK);
+        let found = false;
+        props.facilityRepository.forEach(f => found = found || f.icaoStruct.ident === 'MYWPT');
+        expect(found).toBe(false);
+        expect(unit.screen.text()[1].substring(0, 6)).toBe('MYWPT ');
+        unit.panel.crsr();
+        await showPage(unit, 'NAV', 1);
+        await unit.ticks(2 * CALC_TICK);
+        expect(pageRows(unit)[0]).toBe('       \u0110\u25B6 MYWPT ');
+        await dto(unit);
+        await expectDefault(unit, 'MYWPT');
+        unit.panel.ent();
+        await unit.ticks(2 * CALC_TICK);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('keyboard mode on the Direct To page', () => {
+    it('an ident typed on the PC keyboard into the field, then Enter twice: the approval, then NAV 1', async () => {
+        const {unit, props} = await dtoUnit();
+        await showPage(unit, 'SET', 2);
+        await dto(unit);
+        unit.panel.keyboard();
+        await unit.ticks();
+        expect(statusRow3(unit)).toBe('*KYBD*');
+        unit.panel.type('ADAME');
+        await unit.ticks(2);
+        expect(pageRows(unit)[2]).toBe(fieldRow('ADAME'));
+        unit.panel.key('Enter');
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        unit.panel.key('Enter');
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(activeIdent(props)).toBe('ADAME');
+        expect(unit.errors).toEqual([]);
+    });
+});

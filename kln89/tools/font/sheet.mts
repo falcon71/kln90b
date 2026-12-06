@@ -1,5 +1,6 @@
 // Run by "npm run font:sheet" through Node's type stripping: erasable syntax only, no project imports.
 import {type Glyph, readGlyphs} from "./glyphs.mts";
+import {deviationGlyphs} from "./deviation.mts";
 
 /** Pixels per dot in the sheet */
 const DOT = 6;
@@ -45,19 +46,20 @@ function tile(table: string, glyph: Glyph, x: number, y: number): string {
 }
 
 /**
- * A picture of every glyph of both tables with its code point, its name and its evidence, as an SVG document. It is
- * committed as docs/font-glyphs.svg, and a test holds the committed file to what this function draws.
+ * A picture of every glyph of both tables and of the composed glyphs of the deviation indicator, with its code point,
+ * its name and its evidence, as an SVG document. It is committed as docs/font-glyphs.svg, and a test holds the
+ * committed file to what this function draws.
  */
 export function glyphSheetSvg(): string {
-    const sections: [string, 'matrix' | 'map'][] = [
-        ['The cells of the display (font/matrix.glyphs)', 'matrix'],
-        ['The labels and symbols of the NAV 4 map (font/map.glyphs)', 'map'],
+    const sections: [string, string, Glyph[]][] = [
+        ['The cells of the display (font/matrix.glyphs)', 'matrix', readGlyphs('matrix')],
+        ['The labels and symbols of the NAV 4 map (font/map.glyphs)', 'map', readGlyphs('map')],
+        ['The cells of the deviation indicator, composed by tools/font/deviation.mts', 'deviation', deviationGlyphs(readGlyphs('matrix'))],
     ];
     const width = 2 * MARGIN + TILES_PER_ROW * TILE_WIDTH;
     const parts: string[] = [];
     let y = MARGIN;
-    for (const [heading, table] of sections) {
-        const glyphs = readGlyphs(table);
+    for (const [heading, table, glyphs] of sections) {
         parts.push(`<text x="${MARGIN}" y="${y + 18}" class="heading">${escapeXml(heading)}</text>`);
         y += HEADING_HEIGHT;
         glyphs.forEach((glyph, index) => {

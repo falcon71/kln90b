@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {HEvent} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {bootUnit} from '../harness/boot';
-import {poweredUnit, START_UP_MS} from '../harness/pages';
+import {nav1Frame, poweredUnit, START_UP_MS} from '../harness/pages';
 import {PowerOnPage} from '../../src/pages/PowerOnPage';
 import {LVAR_POWER, LVAR_SCAN} from '../../src/LVars';
 import {EVT_INNER_RIGHT, EVT_OUTER_RIGHT, EVT_POWER, EVT_SCAN_RIGHT} from '../../src/HEvents';
@@ -13,13 +13,10 @@ afterEach(() => {
 
 const BLANK = ' '.repeat(23);
 
-/** The frame of a powered unit on NAV 1: the status column, the divider and an empty page area */
-const NAV1_FRAME = [
-    '--.-nm|                ',
-    '------|                ',
-    '   Leg|>Not built yet  ',
-    'NAV 1 |                ',
-];
+/** The frame of a powered unit on NAV 1 with nothing active and the aircraft at rest */
+const NAV1_FRAME = nav1Frame('   0kt');
+/** The same before the receiver's first fix: the groundspeed dashed */
+const NAV1_FRAME_NO_FIX = nav1Frame('  --kt');
 
 /** The dot column of the page bar over NAV on the bezel (docs/font.md) */
 const NAV_BAR = 91;
@@ -54,7 +51,7 @@ describe('the power knob', () => {
         await unit.ticks();
         unit.panel.ent();
         await unit.ticks();
-        expect(unit.screen.text()).toEqual(NAV1_FRAME);
+        expect(unit.screen.text()).toEqual(NAV1_FRAME_NO_FIX);
         expect(unit.screen.pageBarColumn()).toBe(NAV_BAR);
         expect(unit.errors).toEqual([]);
     });

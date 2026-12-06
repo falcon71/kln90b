@@ -5,4 +5,5 @@ coverage
 node_modules
 /types
 kln90b/test/flight/__output__/
+kln89/test/flight/__output__/
 .claude/settings.local.json
