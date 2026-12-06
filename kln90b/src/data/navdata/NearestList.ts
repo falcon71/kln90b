@@ -8,18 +8,22 @@ import {
     FacilityType,
     GeoPoint,
     ICAO,
+    LatLonInterface,
     NdbFacility,
     NearestAirportSearchSession,
     NearestIcaoSearchSessionDataType,
     NearestSearchSessionTypeMap,
     RunwaySurfaceType,
     UnitType,
+    UserSettingManager,
     VorClass,
     VorFacility,
     VorType,
 } from "@microsoft/msfs-sdk";
 import {Sensors} from "../../Sensors";
-import {KLN90BUserSettings, SURFACE_HRD, SURFACE_HRD_SFT} from "../../settings/KLN90BUserSettings";
+import {KLN90BUserSettings, KLN90BUserSettingsTypes} from "../../settings/KLN90BUserSettings";
+import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
+import {SURFACE_HRD, SURFACE_HRD_SFT} from "@klncore/data/navdata/NearestSurfaces";
 import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
 import {bearingBetween} from "./Bearing";
 
@@ -47,9 +51,13 @@ export class Nearestlists {
 
 
     constructor(facilityLoader: FacilityClient, sensors: Sensors, userSettings: KLN90BUserSettings) {
-        this.aptNearestList = new AirportNearestList(facilityLoader, sensors, FacilitySearchType.Airport, FacilityType.Airport, userSettings);
-        this.vorNearestList = new VorNearestList(facilityLoader, sensors, FacilitySearchType.Vor, FacilityType.VOR, userSettings);
-        this.ndbNearestList = new NdbNearestList(facilityLoader, sensors, FacilitySearchType.Ndb, FacilityType.NDB, userSettings);
+        //Through the interface: its type parameter is covariant, the class's is not, so only the interface widens to the core's settings
+        const unitSettings: UserSettingManager<KLN90BUserSettingsTypes> = userSettings;
+        const coreSettings: UserSettingManager<CoreUserSettingsTypes> = unitSettings;
+        const position = () => sensors.in.gps.coords;
+        this.aptNearestList = new AirportNearestList(facilityLoader, position, FacilitySearchType.Airport, FacilityType.Airport, coreSettings);
+        this.vorNearestList = new VorNearestList(facilityLoader, position, FacilitySearchType.Vor, FacilityType.VOR, coreSettings);
+        this.ndbNearestList = new NdbNearestList(facilityLoader, position, FacilitySearchType.Ndb, FacilityType.NDB, coreSettings);
     }
 
     public init() {
@@ -73,7 +81,7 @@ abstract class NearestList<SearchType extends NearestSearchType, FacType extends
     private tickTimer: number = 0;
     private isCalculating: boolean = false;
 
-    public constructor(private readonly facilityLoader: FacilityClient, private readonly sensors: Sensors, private readonly searchType: SearchType, private readonly facilityType: FacilityType, protected userSettings: KLN90BUserSettings) {
+    public constructor(private readonly facilityLoader: FacilityClient, private readonly position: () => LatLonInterface, private readonly searchType: SearchType, private readonly facilityType: FacilityType, protected userSettings: UserSettingManager<CoreUserSettingsTypes>) {
     }
 
     public async init() {
@@ -111,8 +119,9 @@ abstract class NearestList<SearchType extends NearestSearchType, FacType extends
     }
 
     private async search(): Promise<void> {
+        const position = this.position();
         const distanceMeters = UnitType.NMILE.convertTo(NEAREST_SEARCH_RADIUS_NM, UnitType.METER);
-        const diff = await this.session!.searchNearest(this.sensors.in.gps.coords.lat, this.sensors.in.gps.coords.lon, distanceMeters, MAX_ITEMS);
+        const diff = await this.session!.searchNearest(position.lat, position.lon, distanceMeters, MAX_ITEMS);
 
         for (const removedIcao of diff.removed) {
             for (let i = this.nearestList.length - 1; i >= 0; i--) {
@@ -143,10 +152,11 @@ abstract class NearestList<SearchType extends NearestSearchType, FacType extends
     protected abstract initFilters(session: NearestSearchSessionTypeMap<NearestIcaoSearchSessionDataType.Struct>[SearchType]): void;
 
     private updateBearingDistance() {
+        const position = new GeoPoint(this.position().lat, this.position().lon);
         for (const wpt of this.nearestList) {
             const wptCoords = new GeoPoint(wpt.facility.lat, wpt.facility.lon);
-            wpt.distance = UnitType.GA_RADIAN.convertTo(this.sensors.in.gps.coords.distance(wptCoords), UnitType.NMILE);
-            wpt.bearingToTrue = bearingBetween(this.sensors.in.gps.coords, wptCoords);
+            wpt.distance = UnitType.GA_RADIAN.convertTo(position.distance(wptCoords), UnitType.NMILE);
+            wpt.bearingToTrue = bearingBetween(position, wptCoords);
         }
         this.nearestList.sort(this.sortByDistanceFunction.bind(this));
 
