@@ -50,6 +50,8 @@ What is in `src/` now:
   3-26, KLN 89 3-26), and `CountryMap.ts`, the
   states and countries of appendix D by region (`getCountry`). The KLN 89's guide adds Macedonia to appendix D, which
   the KLN 89 maps itself (`kln89/src/data/Countries.ts`).
+- `data/flightplan/`: `ArcData.ts`, the type of a procedure's DME arc that the leg of its entry holds (the KLN 90B
+  builds it in its `SidStar.ts`).
 - `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with
   `KLNFacilityRepository`, the user waypoints of the unit, and `IcaoBuilder` has the ICAO conventions of the user and
   temporary waypoints. `Database` gives the cycle of the navdata: whether it is current, its expiration as a

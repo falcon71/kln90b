@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {Aircraft} from '../../harness/flight/Aircraft';
 import {coupledAutopilot} from '../../harness/flight/pilots';
+import {LVAR_ROLL_COMMAND} from '../../../src/LVars';
 import {FakeSim} from '@klncore/testing/sim/FakeSim';
 import {distanceNm} from '../../harness/flight/geo';
 
@@ -48,6 +49,6 @@ describe('coupledAutopilot', () => {
         const sim = new FakeSim();
         sim.set('L:KLN90B_RollCommand', 'degrees', -10);
         const a = new Aircraft({lat: 0, lon: 0, altitudeFt: 0, groundspeedKt: 0, trackTrue: 0});
-        expect(coupledAutopilot().commandedBank({sim, aircraft: a})).toBe(10);
+        expect(coupledAutopilot(LVAR_ROLL_COMMAND).commandedBank({sim, aircraft: a})).toBe(10);
     });
 });

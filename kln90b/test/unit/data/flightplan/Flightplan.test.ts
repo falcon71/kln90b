@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus, Facility} from '@microsoft/msfs-sdk';
 import {Flightplan, FlightplanEvents, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {KLN90B_FLIGHTPLAN_SIZES} from '../../../../src/data/flightplan/KLN90BFlightplanSizes';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {identsOf} from '../../../harness/readers';
 
@@ -18,7 +19,7 @@ function planWithEvents(idx: number, legs: KLNFlightplanLeg[]) {
     const bus = new EventBus();
     const events: Flightplan[] = [];
     bus.getSubscriber<FlightplanEvents>().on('flightplanChanged').handle(p => events.push(p));
-    return {fpl: new Flightplan(idx, legs, bus), events};
+    return {fpl: new Flightplan(idx, legs, bus, KLN90B_FLIGHTPLAN_SIZES), events};
 }
 
 describe('Flightplan insert and delete', () => {
@@ -204,7 +205,7 @@ describe('the limits of a flight plan (#221)', () => {
     // Checked in the KLN 89 trainer, 2026-10-15: an approach and a STAR load on top of a plan whose en-route
     // waypoints are at the limit
     it('takes a procedure leg on top of 30 en-route waypoints in FPL 0 (4-1; checked in the KLN 89 trainer, 2026-10-15)', () => {
-        const fpl0 = new Flightplan(0, legs(30, KLNLegType.USER), new EventBus());
+        const fpl0 = new Flightplan(0, legs(30, KLNLegType.USER), new EventBus(), KLN90B_FLIGHTPLAN_SIZES);
 
         fpl0.insertLeg(30, legs(1, KLNLegType.APP, 'AP')[0]);
 
@@ -213,7 +214,7 @@ describe('the limits of a flight plan (#221)', () => {
 
     // 4-1: a flight plan holds 30 waypoints
     it('refuses a 31st en-route waypoint in FPL 0 that also holds procedure legs (4-1)', () => {
-        const fpl0 = new Flightplan(0, [...legs(30, KLNLegType.USER), ...legs(3, KLNLegType.APP, 'AP')], new EventBus());
+        const fpl0 = new Flightplan(0, [...legs(30, KLNLegType.USER), ...legs(3, KLNLegType.APP, 'AP')], new EventBus(), KLN90B_FLIGHTPLAN_SIZES);
 
         expect(() => fpl0.insertLeg(0, legs(1, KLNLegType.USER, 'NW')[0])).toThrow();
         expect(fpl0.getLegs()).toHaveLength(33);
@@ -221,14 +222,14 @@ describe('the limits of a flight plan (#221)', () => {
 
     // The 90B gives no total; 45 keeps the KLN 89's room of 15 for procedures above its en-route limit (maintainer)
     it('refuses a 46th leg of FPL 0 of any type (characterization)', () => {
-        const fpl0 = new Flightplan(0, [...legs(30, KLNLegType.USER), ...legs(15, KLNLegType.STAR, 'ST')], new EventBus());
+        const fpl0 = new Flightplan(0, [...legs(30, KLNLegType.USER), ...legs(15, KLNLegType.STAR, 'ST')], new EventBus(), KLN90B_FLIGHTPLAN_SIZES);
 
         expect(() => fpl0.insertLeg(31, legs(1, KLNLegType.STAR, 'SX')[0])).toThrow();
         expect(fpl0.getLegs()).toHaveLength(45);
     });
 
     it('takes a 45th leg of FPL 0 (characterization)', () => {
-        const fpl0 = new Flightplan(0, [...legs(30, KLNLegType.USER), ...legs(14, KLNLegType.STAR, 'ST')], new EventBus());
+        const fpl0 = new Flightplan(0, [...legs(30, KLNLegType.USER), ...legs(14, KLNLegType.STAR, 'ST')], new EventBus(), KLN90B_FLIGHTPLAN_SIZES);
 
         fpl0.insertLeg(31, legs(1, KLNLegType.STAR, 'SX')[0]);
 
@@ -237,7 +238,7 @@ describe('the limits of a flight plan (#221)', () => {
 
     // 4-1: a numbered plan holds 30 waypoints
     it('keeps the limit of 30 legs for a numbered plan (4-1)', () => {
-        const fpl5 = new Flightplan(5, legs(30, KLNLegType.USER), new EventBus());
+        const fpl5 = new Flightplan(5, legs(30, KLNLegType.USER), new EventBus(), KLN90B_FLIGHTPLAN_SIZES);
 
         expect(() => fpl5.insertLeg(30, legs(1, KLNLegType.APP, 'AP')[0])).toThrow('Cannot have more than 30 legs!');
         expect(() => fpl5.insertLeg(0, legs(1, KLNLegType.USER, 'NW')[0])).toThrow('Cannot have more than 30 legs!');

@@ -1,4 +1,3 @@
-import {LVAR_ROLL_COMMAND} from '../../../src/LVars';
 import {FakeSim} from '@klncore/testing/sim/FakeSim';
 import {Aircraft, AircraftOptions} from './Aircraft';
 import {courseDeg, distanceNm, LatLon} from './geo';
@@ -14,11 +13,12 @@ export interface Pilot {
 }
 
 /**
- * An autopilot coupled to the unit's roll steering output. L:KLN90B_RollCommand is positive to the left
- * (RollSteeringController.desiredBank) and 0 when the unit has no command, which holds the wings level.
+ * An autopilot coupled to the unit's roll steering output, the LVar `rollCommandLVar` the caller names (the KLN 90B's
+ * L:KLN90B_RollCommand). It is positive to the left (RollSteeringController.desiredBank) and 0 when the unit has no
+ * command, which holds the wings level.
  */
-export function coupledAutopilot(): Pilot {
-    return {commandedBank: ({sim}) => -sim.get(LVAR_ROLL_COMMAND, 'degrees')};
+export function coupledAutopilot(rollCommandLVar: string): Pilot {
+    return {commandedBank: ({sim}) => -sim.get(rollCommandLVar, 'degrees')};
 }
 
 /** Bank per NM of GPS WP CROSS TRK, degrees */

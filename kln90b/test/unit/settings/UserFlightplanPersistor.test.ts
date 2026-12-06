@@ -7,6 +7,7 @@ import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 import {UserFlightplanPersistor} from '../../../src/settings/UserFlightplanPersistor';
 import {MessageHandler} from '../../../src/data/MessageHandler';
 import {Flightplan, KLNLegType} from '../../../src/data/flightplan/Flightplan';
+import {KLN90B_FLIGHTPLAN_SIZES} from '../../../src/data/flightplan/KLN90BFlightplanSizes';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {identsOf} from '../../harness/readers';
@@ -53,7 +54,7 @@ describe('user flight plan persistor (V2)', () => {
             {wpt: abc, type: KLNLegType.APP},
             {wpt: xy, type: KLNLegType.USER},
             {wpt: user, type: KLNLegType.USER},
-        ], bus);
+        ], bus, KLN90B_FLIGHTPLAN_SIZES);
 
         persistor().persistFlightplan(fpl);
 
@@ -64,14 +65,14 @@ describe('user flight plan persistor (V2)', () => {
         // fpl3 holds a leg first, so that the change to '' is visible
         settings.getSetting('fpl3').set(A_KAAA);
 
-        persistor().persistFlightplan(new Flightplan(3, [], bus));
+        persistor().persistFlightplan(new Flightplan(3, [], bus, KLN90B_FLIGHTPLAN_SIZES));
 
         expect(settings.getSetting('fpl3').get()).toBe('');
     });
 
     it('round trips FPL 0 through the V2 layout', async () => {
         const p = persistor();
-        p.persistFlightplan(new Flightplan(0, [{wpt: fixa, type: KLNLegType.USER}, {wpt: user, type: KLNLegType.USER}], bus));
+        p.persistFlightplan(new Flightplan(0, [{wpt: fixa, type: KLNLegType.USER}, {wpt: user, type: KLNLegType.USER}], bus, KLN90B_FLIGHTPLAN_SIZES));
         expect(settings.getSetting('fpl0').get()).toBe(W_FIXA + U_MYWPT);
 
         const plans = await p.restoreAllFlightplan();
@@ -85,12 +86,12 @@ describe('user flight plan persistor (V2)', () => {
             {wpt: fixa, type: KLNLegType.USER},
             {wpt: abc, type: KLNLegType.APP, flyOver: true},
             {wpt: xy, type: KLNLegType.USER, flyOver: true},
-        ], bus));
+        ], bus, KLN90B_FLIGHTPLAN_SIZES));
         expect(settings.getSetting('fpl5').get()).toBe(W_FIXA + N_XY + '02C');
     });
     it('round trips a fly-over flag (characterization)', async () => {
         const p = persistor();
-        p.persistFlightplan(new Flightplan(6, [{wpt: fixa, type: KLNLegType.USER, flyOver: true}, {wpt: xy, type: KLNLegType.USER}], bus));
+        p.persistFlightplan(new Flightplan(6, [{wpt: fixa, type: KLNLegType.USER, flyOver: true}, {wpt: xy, type: KLNLegType.USER}], bus, KLN90B_FLIGHTPLAN_SIZES));
         const plans = await p.restoreAllFlightplan();
         expect(plans[6].getLegs().map(l => l.flyOver === true)).toEqual([true, false]);
     });

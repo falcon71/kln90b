@@ -2,7 +2,8 @@ import {describe, expect, it} from 'vitest';
 import {EventBus, Facility, GeoCircle, GeoPoint, UnitType} from '@microsoft/msfs-sdk';
 import {ActiveWaypoint, ActiveWaypointChangedEvents, TurnPlan, TurnStackEntry} from '../../../../src/data/flightplan/ActiveWaypoint';
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
-import {ArcData} from '../../../../src/data/navdata/SidStar';
+import {KLN90B_FLIGHTPLAN_SIZES} from '../../../../src/data/flightplan/KLN90BFlightplanSizes';
+import {ArcData} from '@klncore/data/flightplan/ArcData';
 import {coreSettingsOf, KLN90BUserSettings} from '../../../../src/settings/KLN90BUserSettings';
 import {Sensors} from '../../../../src/Sensors';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
@@ -30,7 +31,7 @@ function activeWaypointWith(legs: KLNFlightplanLeg[], position: { lat: number; l
     const settings = new KLN90BUserSettings(bus);
     const coords = new GeoPoint(position.lat, position.lon);
     const sensors = {in: {gps: {coords}}} as unknown as Sensors;
-    const fpl = new Flightplan(0, legs, bus);
+    const fpl = new Flightplan(0, legs, bus, KLN90B_FLIGHTPLAN_SIZES);
     return {aw: new ActiveWaypoint(bus, coreSettingsOf(settings), sensors, fpl, null), settings, fpl, bus, coords};
 }
 

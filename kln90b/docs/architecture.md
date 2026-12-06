@@ -837,7 +837,7 @@ each documented with its pins. One `Interconnect` is built in `KLN90BCore.init()
       whatever asks for the sync, and `SimVarSync.setDisabled` syncs once on the resume (#398).
     - `KlnEfbSaver` answers EFB `avionicsRouteRequested` (only with `writeGPSSimVars` set); `KlnEfbLoader` loads
       `syncedAvionicsRoute` into FPL 0 in two steps (#195): `EfbRouteResolver` does every lookup and turns the route
-      into ordered segments, then the pure `fitEfbRoute` applies the limits (`MAX_LEGS`, `MAX_FPL0_LEGS`, the
+      into ordered segments, then the pure `fitEfbRoute` applies the limits (`KLN90B_FLIGHTPLAN_SIZES`, the
       destination's place reserved) and returns the legs and the idents to report as `WAYPOINT xxx DELETED`. Lat/lon
       and point-bearing-distance legs become temporary user waypoints in region `XY`, except a lat/lon leg whose
       `fixIcao` names, by region and ident, a user or temporary waypoint the unit holds: the saver sends those as lat/lon

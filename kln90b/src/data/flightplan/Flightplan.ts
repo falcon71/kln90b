@@ -1,5 +1,5 @@
 import {AirportFacility, EventBus, ExtendedApproachType, Facility, Publisher} from "@microsoft/msfs-sdk";
-import {ArcData} from "../navdata/SidStar";
+import {ArcData} from "@klncore/data/flightplan/ArcData";
 
 export const enum KLNLegType {
     USER, //Anything that could be entered by the user. Allows editing
@@ -41,18 +41,13 @@ export interface FlightplanEvents {
     flightplanChanged: Flightplan;
 }
 
-/**
- * The most en-route waypoints a flight plan holds (4-1, 4-4). A numbered plan holds only en-route waypoints, so this
- * is its whole size.
- */
-export const MAX_LEGS = 30;
-
-/**
- * #221: the most legs FPL 0 holds with its SID, STAR and approach legs, which come on top of the en-route limit (the
- * KLN 89 does the same with 20 and 35, checked in its trainer on 2026-10-15). The 90B gives no total; 45 keeps the
- * 89's room of 15 for procedures (maintainer ruling)
- */
-export const MAX_FPL0_LEGS = 45;
+/** #221: the sizes of a unit's flight plans, passed by the unit that creates them */
+export interface FlightplanSizes {
+    /** The most en-route waypoints a flight plan holds. A numbered plan holds only en-route waypoints, so this is its whole size */
+    readonly enRouteLegs: number;
+    /** The most legs FPL 0 holds with its SID, STAR and approach legs, which come on top of the en-route limit */
+    readonly fpl0Legs: number;
+}
 
 /** #221: the en-route legs, the ones the pilot enters (procedure legs are SID, STAR, APP) */
 export function countEnRouteLegs(legs: KLNFlightplanLeg[]): number {
@@ -63,12 +58,12 @@ export function countEnRouteLegs(legs: KLNFlightplanLeg[]): number {
  * #221: whether a plan with these legs takes `enRoute` more en-route legs and `procedure` more procedure legs.
  * FPL 0 (`fplIdx` 0) has both limits, a numbered plan only its size.
  */
-export function legsFit(fplIdx: number, legs: KLNFlightplanLeg[], enRoute: number, procedure: number): boolean {
+export function legsFit(fplIdx: number, legs: KLNFlightplanLeg[], enRoute: number, procedure: number, sizes: FlightplanSizes): boolean {
     const total = legs.length + enRoute + procedure;
     if (fplIdx !== 0) {
-        return total <= MAX_LEGS;
+        return total <= sizes.enRouteLegs;
     }
-    return countEnRouteLegs(legs) + enRoute <= MAX_LEGS && total <= MAX_FPL0_LEGS;
+    return countEnRouteLegs(legs) + enRoute <= sizes.enRouteLegs && total <= sizes.fpl0Legs;
 }
 
 /**
@@ -88,13 +83,13 @@ export class Flightplan {
      */
     public editCount = 0;
 
-    constructor(public readonly idx: number, private legs: KLNFlightplanLeg[], bus: EventBus) {
+    constructor(public readonly idx: number, private legs: KLNFlightplanLeg[], bus: EventBus, public readonly sizes: FlightplanSizes) {
         this.publisher = bus.getPublisher<FlightplanEvents>();
     }
 
     /** #221: whether this plan takes `enRoute` more en-route and `procedure` more procedure legs */
     public fits(enRoute: number, procedure: number): boolean {
-        return legsFit(this.idx, this.legs, enRoute, procedure);
+        return legsFit(this.idx, this.legs, enRoute, procedure, this.sizes);
     }
 
     /**
@@ -105,7 +100,7 @@ export class Flightplan {
     public insertLeg(idx: number, leg: KLNFlightplanLeg) {
         const enRoute = leg.type === KLNLegType.USER ? 1 : 0;
         if (!this.fits(enRoute, 1 - enRoute)) {
-            throw new Error(`Cannot have more than ${MAX_LEGS} legs!`);
+            throw new Error(`Cannot have more than ${this.sizes.enRouteLegs} legs!`);
         }
         this.legs.splice(idx, 0, leg);
         this.editCount++;

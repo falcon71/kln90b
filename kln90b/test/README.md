@@ -671,8 +671,8 @@ await flight.flyUntil(() => flight.nav.activeIdent === 'ABC', {timeout: 30, desc
   `World.addAirspace()`, and the facilities, position, altitude and magnetic variation from the world and the aircraft.
 - **Aircraft** (`flight/Aircraft.ts`): a point mass with constant ground speed and altitude, coordinated turns and a
   roll rate. No wind. It writes the SimVars the unit reads, 16 times per simulated second.
-- **Pilots** (`flight/pilots.ts`): the default `coupledAutopilot()` banks as `L:KLN90B_RollCommand` says (positive
-  left). `ManualPilot` lets the test set the bank, for example to leave the course on purpose. `scriptedPath(points)`
+- **Pilots** (`flight/pilots.ts`): the default `coupledAutopilot(LVAR_ROLL_COMMAND)` banks as `L:KLN90B_RollCommand` says
+  (positive left); the caller names the LVar. `ManualPilot` lets the test set the bank, for example to leave the course on purpose. `scriptedPath(points)`
   flies direct to each point independent of the unit. `navModeAutopilot()` stands in for the sim's autopilot in
   NAV/GPS mode: it banks on `GPS WP CROSS TRK` and `GPS WP TRACK ANGLE ERROR`, not on the roll command.
 - **`fly(seconds)`** runs every tick for that long. **`flyUntil(predicate, {timeout, description})`** advances in 250 ms

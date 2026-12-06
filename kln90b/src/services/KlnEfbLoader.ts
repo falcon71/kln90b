@@ -1,5 +1,6 @@
 import {EventBus, Facility, FacilityClient, FlightPlanRouteManager, ReadonlyFlightPlanRoute} from "@microsoft/msfs-sdk";
 import {Flightplan} from "../data/flightplan/Flightplan";
+import {KLN90B_FLIGHTPLAN_SIZES} from "../data/flightplan/KLN90BFlightplanSizes";
 import {MessageHandler, OneTimeMessage} from "../data/MessageHandler";
 import {Flightplanloader} from "./Flightplanloader";
 import {MainPage} from "../pages/MainPage";
@@ -51,7 +52,7 @@ export class KlnEfbLoader extends Flightplanloader {
         console.log("Loading route", route);
 
         if (route === null) {
-            this.fpl0.load(new Flightplan(0, [], this.bus));
+            this.fpl0.load(new Flightplan(0, [], this.bus, KLN90B_FLIGHTPLAN_SIZES));
             this.showFpl0();
             return;
         }

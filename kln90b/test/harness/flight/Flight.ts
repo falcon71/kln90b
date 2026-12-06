@@ -5,6 +5,7 @@ import {Screen} from '../render/screen';
 import {HEADING_INPUT, panelXml} from '../panelXml';
 import {Aircraft, AircraftInit, AircraftOptions} from './Aircraft';
 import {coupledAutopilot, Pilot} from './pilots';
+import {LVAR_ROLL_COMMAND} from '../../../src/LVars';
 import {World} from './World';
 import {distanceNm, LatLon} from './geo';
 import {FlightRecorder} from './Recorder';
@@ -99,7 +100,7 @@ export class Flight {
             facilities: world.all(), airspaces: world.airspaces(), position: {lat: aircraft.lat, lon: aircraft.lon}, altitudeFt: aircraft.altitudeFt,
             magvar: (lat, lon) => world.magvar(lat, lon),
         });
-        const flight = new Flight(unit, world, new Aircraft(aircraft, aircraftOptions), pilot ?? coupledAutopilot());
+        const flight = new Flight(unit, world, new Aircraft(aircraft, aircraftOptions), pilot ?? coupledAutopilot(LVAR_ROLL_COMMAND));
         flight.installBuiltInMonitors();
         flight.installLoops();
         onTestFailed(() => {

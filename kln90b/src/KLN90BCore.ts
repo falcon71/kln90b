@@ -106,6 +106,7 @@ import {Database} from "@klncore/data/navdata/Database";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {buildPersistentMessages} from "./data/PersistentMessages";
 import {Flightplan} from "./data/flightplan/Flightplan";
+import {KLN90B_FLIGHTPLAN_SIZES} from "./data/flightplan/KLN90BFlightplanSizes";
 import {SidStar} from "./data/navdata/SidStar";
 import {SimVarSync} from "./SimVarSync";
 import {KeyboardEvent, KeyboardEventData, StatusLineMessageEvents} from "./controls/StatusLine";
@@ -411,12 +412,12 @@ export class KLN90BCore {
             try {
                 flightplans = await this.userFlightplanPersistor.restoreAllFlightplan();
             } catch (e) {
-                flightplans = Array(26).fill(null).map((_, idx) => new Flightplan(idx, [], this.bus));
+                flightplans = Array(26).fill(null).map((_, idx) => new Flightplan(idx, [], this.bus, KLN90B_FLIGHTPLAN_SIZES));
                 restoreSuccessFull = false;
                 console.error(e);
             }
         } else {
-            flightplans = Array(26).fill(null).map((_, idx) => new Flightplan(idx, [], this.bus));
+            flightplans = Array(26).fill(null).map((_, idx) => new Flightplan(idx, [], this.bus, KLN90B_FLIGHTPLAN_SIZES));
         }
 
         if (this.memoryLossCount !== lossesBefore) {
@@ -425,7 +426,7 @@ export class KLN90BCore {
             //on is wiped too, so its USER DATA LOST below is the one posted here
             restoreSuccessFull = true;
             lastActiveWaypoint = null;
-            flightplans = Array(26).fill(null).map((_, idx) => new Flightplan(idx, [], this.bus));
+            flightplans = Array(26).fill(null).map((_, idx) => new Flightplan(idx, [], this.bus, KLN90B_FLIGHTPLAN_SIZES));
             this.postUserDataLost();
         }
 
