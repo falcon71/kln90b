@@ -87,7 +87,9 @@ What is in `src/` now:
   result before it is loaded (`keeps`), and an airport list the length its filter uses (`minRunwayLengthFt`). The
   airport filter's class mask keeps heliports
   out (#57), in both units. `NearestSurfaces.ts` has the values of `nearestAptSurface`, `SURFACE_HRD` and
-  `SURFACE_HRD_SFT`; `Bearing.ts` the bearing between two points and `roundBearing`, a bearing rounded and wrapped to 000-359. `ObsGeometry.ts` has `courseAtWaypoint`, the course of the great circle at the waypoint (KLN 90B 5-37). `SequencingGeometry.ts` has the geometry of waypoint sequencing: the turn lead, the distance along a leg and from the bisector of a turn, and the distance to a leg. `WaypointAlert.ts` says whether the waypoint alert is steady and whether the WPT light is on. The facility loader opens nearest sessions of
+  `SURFACE_HRD_SFT`; `Bearing.ts` the bearing between two points and `roundBearing`, a bearing rounded and wrapped to 000-359. `ObsGeometry.ts` has `courseAtWaypoint`, the course of the great circle at the waypoint (KLN 90B 5-37). `SequencingGeometry.ts` has the geometry of waypoint sequencing: the turn lead, the distance along a leg and from the bisector of a turn, and the distance to a leg. `WaypointAlert.ts` says whether the waypoint alert is steady and whether the WPT light is on.
+  `NavCalculator.ts` is the navigation calculation of the calculation tick: the DTK, the XTK and its scale, the
+  sequencing and turn anticipation, the waypoint alert and the outputs it writes through `NavSensors`. The facility loader opens nearest sessions of
   airports, VORs, NDBs and intersections merged with the repository, and of user waypoints over the repository
   alone.
 - `services/PendingCalls.ts`: the list of the facility calls that have not answered yet, and the wrapper of a

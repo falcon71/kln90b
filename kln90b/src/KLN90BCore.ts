@@ -87,7 +87,7 @@ import {
     EVT_R_SCAN_RIGHT,
 } from "./HEvents";
 import {MessageHandler, OneTimeMessage} from "./data/MessageHandler";
-import {NavCalculator} from "./data/navdata/NavCalculator";
+import {NavCalculator} from "@klncore/data/navdata/NavCalculator";
 import {AirspaceAlert} from "./data/navdata/AirspaceAlert";
 import {AudioGenerator} from "./services/AudioGenerator";
 import {HtAboveAirportAlert} from "./services/HtAboveAirportAlert";

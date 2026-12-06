@@ -8,7 +8,7 @@ import {defaultNavdata} from '../harness/fixtures';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {PropsReadyEvent} from '../../src/KLN90BCore';
 import {WelcomePage} from '../../src/pages/WelcomePage';
-import {NavCalculator} from '../../src/data/navdata/NavCalculator';
+import {NavCalculator} from '@klncore/data/navdata/NavCalculator';
 import {AirspaceAlert} from '../../src/data/navdata/AirspaceAlert';
 import {HtAboveAirportAlert} from '../../src/services/HtAboveAirportAlert';
 import {AltAlert} from '../../src/services/AltAlert';

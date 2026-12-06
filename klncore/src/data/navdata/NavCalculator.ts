@@ -1,27 +1,27 @@
-import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
-import {NavSensors} from "@klncore/data/navdata/NavSensors";
-import {FROM, NavState, TO} from "@klncore/data/NavState";
+import {CalcTickable, TICK_TIME_CALC} from "../../TickController";
+import {NavSensors} from "./NavSensors";
+import {FROM, NavState, TO} from "../NavState";
 import {FlightPathUtils, GeoCircle, GeoPoint, NavMath, UnitType, UserSetting, UserSettingManager} from "@microsoft/msfs-sdk";
-import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
-import {NavPlaneSettings} from "@klncore/settings/NavPlaneSettings";
-import {Degrees, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
-import {halForMode, ModeController} from "@klncore/services/ModeController";
-import {Raim, raimStatus} from "@klncore/gps/GpsSolution";
-import {KLNFixType, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
-import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
-import {calcDistToDestination} from "../../services/FlightplanUtils";
-import {bankeAngleForStandardTurn, distanceToAchieveBankAngleChange, HOURS_TO_SECONDS} from "@klncore/services/KLNNavmath";
-import {FromLeg, TurnBisector, TurnPlan, TurnStackEntry} from "@klncore/data/flightplan/ActiveWaypoint";
-import {courseAtWaypoint} from "@klncore/data/navdata/ObsGeometry";
-import {bearingBetween} from "@klncore/data/navdata/Bearing";
-import {alongTrackDistance, bisectorSide, dtkAtClosest, inboundLegLength, segmentDistance, turnLead} from "@klncore/data/navdata/SequencingGeometry";
+import {CoreUserSettingsTypes} from "../../settings/CoreUserSettings";
+import {NavPlaneSettings} from "../../settings/NavPlaneSettings";
+import {Degrees, Knots, NauticalMiles, Seconds} from "../Units";
+import {halForMode, ModeController} from "../../services/ModeController";
+import {Raim, raimStatus} from "../../gps/GpsSolution";
+import {KLNFixType, KLNFlightplanLeg} from "../flightplan/Flightplan";
+import {KLNMagvar} from "./KLNMagvar";
+import {calcDistToDestination} from "../flightplan/DestinationDistance";
+import {bankeAngleForStandardTurn, distanceToAchieveBankAngleChange, HOURS_TO_SECONDS} from "../../services/KLNNavmath";
+import {FromLeg, TurnBisector, TurnPlan, TurnStackEntry} from "../flightplan/ActiveWaypoint";
+import {courseAtWaypoint} from "./ObsGeometry";
+import {bearingBetween} from "./Bearing";
+import {alongTrackDistance, bisectorSide, dtkAtClosest, inboundLegLength, segmentDistance, turnLead} from "./SequencingGeometry";
 
 
-//4-8
+//KLN 90B 4-8
 const WPT_ALERT_WITH_TURN_ANTI = 20;
 const WPT_ALERT_WITHOUT_TURN_ANTI = 36;
 //#372: a waypoint without a turn while turn anticipation is enabled. Checked in the KLN 89 trainer, 2026-10-14; the
-//guide gives 36 s for a Direct To (3-29) without this distinction
+//guide gives 36 s for a Direct To (KLN 90B 3-29) without this distinction
 const WPT_ALERT_NO_TURN_WITH_TURN_ANTI = 15;
 
 const VEC3_CACHE = new Float64Array(3);
@@ -88,14 +88,14 @@ export const WPT_ALERT_ABEAM_TURN: Seconds = 15;
 /**
  * Off the leg (more than OFF_LEG_XTK from it) the waypoint alert starts this long before the abeam line, at the
  * along-track closure rate, on the outside of the turn (checked in the KLN 89 trainer, 2026-10-20: 37 to 39 s before
- * the sequencing, the same as the alert with turn anticipation off, 4-9). There is none on the inside, where the
+ * the sequencing, the same as the alert with turn anticipation off, KLN 90B 4-9). There is none on the inside, where the
  * sequencing comes at the inside bisector
  */
 export const WPT_ALERT_OFF_LEG: Seconds = 36;
 
 /**
  * #444: the largest turn angle (the course leaving the waypoint minus the course arriving at it) at which the unit
- * anticipates the turn (4-8). A larger turn is flown over the waypoint as without turn anticipation (4-9). Checked in the
+ * anticipates the turn (KLN 90B 4-8). A larger turn is flown over the waypoint as without turn anticipation (KLN 90B 4-9). Checked in the
  * KLN 89 trainer, 2026-10-29: lead turns were flown at 171.2°, 173.48° and 175.00°, and turns of 175.26°, 175.52°, 176.1°
  * and 180° were flown over the waypoint, with no sequencing at the inside bisector (#443) even 0.72 NM inside. The bracket
  * of 175.00° to 175.26° fits a round 175° compared with "above"; the trainer's whole-degree DTKs cannot tell a finer
@@ -133,7 +133,7 @@ export class NavCalculator implements CalcTickable {
 
     /**
      * Set when the active flight plan moves on to the next leg by itself in this calculation: an anticipated or abeam turn
-     * starts (4-8), or a waypoint is sequenced without a turn (4-9). tick() clears it first and turns it into
+     * starts (KLN 90B 4-8), or a waypoint is sequenced without a turn (KLN 90B 4-9). tick() clears it first and turns it into
      * NavState.legChangeDtkDelta last, so it holds nothing from one calculation to the next (#434, #407)
      */
     private legChange = false;
@@ -175,7 +175,7 @@ export class NavCalculator implements CalcTickable {
             this.setOutput();
             return;
         } else if (!this.sensors.in.gps.isValid() || nav.integrityFlag) {
-            //#453, 6-20: the integrity flag of APR flags the navigation as a lost fix does; the position stays valid
+            //#453, KLN 90B 6-20: the integrity flag of APR flags the navigation as a lost fix does; the position stays valid
             this.setFlag();
             this.setOutput();
             return;
@@ -201,7 +201,7 @@ export class NavCalculator implements CalcTickable {
 
         //waypoint sequencing
         if (this.modeController.isObsModeActive()) {
-            //5-35: no sequencing in OBS mode; the alert as for a waypoint without a turn (#147, checked in the KLN 89
+            //KLN 90B 5-35: no sequencing in OBS mode; the alert as for a waypoint without a turn (#147, checked in the KLN 89
             //trainer, 2026-10-14)
             nav.waypointAlert = this.sensors.in.gps.groundspeed > 2 && this.isAlertWithoutTurn(this.alertTimeWithoutTurn());
         } else if (this.sensors.in.gps.groundspeed > 2) {
@@ -247,7 +247,7 @@ export class NavCalculator implements CalcTickable {
                 //#438: it also updates the turn plan, on the leg and off it
                 const legXtk = UnitType.GA_RADIAN.convertTo(legPath.distance(this.sensors.in.gps.coords), UnitType.NMILE);
                 //#444: a turn of more than MAX_ANTICIPATED_TURN_ANGLE is not anticipated (checked in the KLN 89 trainer,
-                //2026-10-29). On the leg it is flown over as without turn anticipation (4-9): no turn plan, no turn at the
+                //2026-10-29). On the leg it is flown over as without turn anticipation (KLN 90B 4-9): no turn plan, no turn at the
                 //lead or the abeam line, no sequencing at the inside bisector, the DTK on the inbound leg up to the
                 //waypoint, which is sequenced at its abeam line (FROM), and the alert of WPT_ALERT_WITHOUT_TURN_ANTI
                 //before it, although turn anticipation is on: the trainer's alert started 36 to 39 s before the
@@ -283,7 +283,7 @@ export class NavCalculator implements CalcTickable {
                             && along <= turnPoint + tickDistance) { //Distance is within the next tick, we rather start the turn a little too early than too late
                             const fromPath = new GeoCircle(fromLeg.path.center, fromLeg.path.radius);
 
-                            //4-8 We save information on how this turn was calculated
+                            //KLN 90B 4-8 We save information on how this turn was calculated
                             const startOfTurn = new GeoPoint(toLeg.wpt.lat, toLeg.wpt.lon);
                             startOfTurn.offset(NavMath.reciprocateHeading(fromDtk), UnitType.NMILE.convertTo(lead, UnitType.GA_RADIAN));
 
@@ -295,7 +295,7 @@ export class NavCalculator implements CalcTickable {
                             activeWaypoint.startOwnTurn(
                                 new TurnStackEntry(turnCircle, endOfTurn, nextPath, {wpt: new GeoPoint(toLeg.wpt.lat, toLeg.wpt.lon), inboundDtk: fromDtk, nextDtk: nextDtk}),
                                 new TurnStackEntry(fromPath, startOfTurn, nextPath));
-                            this.legChange = true; //4-8: the DTK switches to the next leg with the turn (#434)
+                            this.legChange = true; //KLN 90B 4-8: the DTK switches to the next leg with the turn (#434)
                             console.log("turn: moving to next wpt", toLeg.wpt, activeWaypoint.getActiveWpt(), along, turnPoint);
                         } else if (activeWaypoint.turnPlan === TurnPlan.AT_ABEAM && nav.toFrom === FROM) {
                             //The abeam turn reproduces the real unit: on the abeam plan the turn starts at the abeam line as a
@@ -363,7 +363,7 @@ export class NavCalculator implements CalcTickable {
     }
 
     /**
-     * Resolves the active leg and writes its distance, bearing and ETE values (6-18: always the direct distance, even for
+     * Resolves the active leg and writes its distance, bearing and ETE values (KLN 90B 6-18: always the direct distance, even for
      * arcs). Without an active leg it activates FPL 0, and without one there either it flags the values. A leg of no
      * length (FROM and TO the same waypoint) is sequenced past at once, onto the leg after it. The last one keeps the
      * course of the leg before it (#120), and without a leg before only distance, bearing and ETE remain
@@ -380,7 +380,7 @@ export class NavCalculator implements CalcTickable {
             if (toLeg !== null && this.modeController.isObsModeActive()) {
                 //#537: OBS mode without an active waypoint, or after a power-on that dropped the Direct To (#422), and FPL 0
                 //has a leg: its TO waypoint is active in OBS mode with the course of the leg at it (checked in the KLN 89
-                //trainer, 2026-11-25; 5-34 item 2). Laying the course makes a new from leg, which is read below
+                //trainer, 2026-11-25; KLN 90B 5-34 item 2). Laying the course makes a new from leg, which is read below
                 this.modeController.layObsCourseOnActiveLeg();
             }
         }
@@ -403,7 +403,7 @@ export class NavCalculator implements CalcTickable {
             }
             console.warn("invalid path, sequencing to the next waypoint", fromLeg);
             if (afterDecisions) {
-                //#434, #407: the leg change of this calculation onto a duplicated waypoint (4-9) goes on past the leg of
+                //#434, #407: the leg change of this calculation onto a duplicated waypoint (KLN 90B 4-9) goes on past the leg of
                 //no length, and its DTK is the one of the leg after it. In the first pass the active leg was changed
                 //between two calculations, by a Direct To, an activation, an FPL 0 edit or a switch to LEG, which is no
                 //leg change (the design's call, not flown in the trainer). A defensive duplicate of the mark that
@@ -417,14 +417,14 @@ export class NavCalculator implements CalcTickable {
             legPath = fromLeg.path;
         }
 
-        //6-18 Always direct distance, even for arcs
+        //KLN 90B 6-18 Always direct distance, even for arcs
         nav.distToActive = UnitType.GA_RADIAN.convertTo(this.sensors.in.gps.coords.distance(toLeg.wpt), UnitType.NMILE);
 
         const futureLegs = activeWaypoint.getFutureLegs();
         nav.distToDest = calcDistToDestination(nav, futureLegs);
 
         //#426: with the aircraft on the waypoint there is no bearing to it. It is null, as any missing value, so the
-        //displays show dashes (3-31) and the outputs write their null value. The course at the waypoint is null there too
+        //displays show dashes (KLN 90B 3-31) and the outputs write their null value. The course at the waypoint is null there too
         nav.bearingToActive = bearingBetween(this.sensors.in.gps.coords, toLeg.wpt);
         nav.bearingAtActive = courseAtWaypoint(this.sensors.in.gps.coords, toLeg.wpt);
 
@@ -486,7 +486,7 @@ export class NavCalculator implements CalcTickable {
 
     /**
      * Writes XTK, DTK, the bearing for the autopilot and TO/FROM of the active leg, or of the turn on top of the turn
-     * stack (4-8)
+     * stack (KLN 90B 4-8)
      * @param leg the active leg as updateActiveLeg resolved it
      */
     private updateCourse(leg: ActiveLeg): void {
@@ -496,7 +496,7 @@ export class NavCalculator implements CalcTickable {
 
         //XTK
         if (turnStack.length > 0) {
-            //4-8 XTK will be based on a smooth turn
+            //KLN 90B 4-8 XTK will be based on a smooth turn
             const turnStackEntry = turnStack[turnStack.length - 1];
             nav.xtkToActive = turnStackEntry.abeamTurnSign !== null ? turnStackEntry.abeamTurnSign * nav.distToActive!
                 : UnitType.GA_RADIAN.convertTo(turnStackEntry.path.distance(this.sensors.in.gps.coords), UnitType.NMILE);
@@ -532,7 +532,7 @@ export class NavCalculator implements CalcTickable {
 
     /**
      * #434: marks a leg change of this calculation (legChange) with how far the DTK moved against the one the previous
-     * calculation showed. The course messages post at once at a leg change (4-8, B-1). A Direct To, an activation or an
+     * calculation showed. The course messages post at once at a leg change (KLN 90B 4-8, B-1). A Direct To, an activation or an
      * FPL 0 edit between two calculations sets no legChange, so it marks nothing
      * @param previousDtk the DTK of the previous calculation
      */
@@ -565,7 +565,7 @@ export class NavCalculator implements CalcTickable {
 
     /**
      * A waypoint without a turn to anticipate, on the leg: the waypoint alert of isAlertWithoutTurn, and the sequencing
-     * once the aircraft is past the waypoint's abeam line (FROM, 4-9). Not at the MAP
+     * once the aircraft is past the waypoint's abeam line (FROM, KLN 90B 4-9). Not at the MAP
      * @param toLeg the active waypoint
      * @param alertTime how long before the waypoint the alert starts
      */
@@ -580,7 +580,7 @@ export class NavCalculator implements CalcTickable {
 
     /**
      * The alert time of a waypoint without a turn: no following leg, a fly-over, a waypoint followed by a copy of itself,
-     * or turn anticipation off. 15 s with turn anticipation on (#372), 36 s with it off (4-9). Not for a turn of more than
+     * or turn anticipation off. 15 s with turn anticipation on (#372), 36 s with it off (KLN 90B 4-9). Not for a turn of more than
      * MAX_ANTICIPATED_TURN_ANGLE, whose alert takes the 36 s whatever the setting (#444)
      */
     private alertTimeWithoutTurn(): Seconds {
@@ -694,8 +694,8 @@ export class NavCalculator implements CalcTickable {
 
     /**
      * Sequences the active waypoint, and marks the sequencing as a leg change of this calculation (legChange, #434) when
-     * no turn of the waypoint's own was started: the sequencing without a turn (4-9), also the one off the leg. After an
-     * own turn the DTK switched at the turn start, which was the leg change (4-8), so the sequencing at the bisector is
+     * no turn of the waypoint's own was started: the sequencing without a turn (KLN 90B 4-9), also the one off the leg. After an
+     * own turn the DTK switched at the turn start, which was the leg change (KLN 90B 4-8), so the sequencing at the bisector is
      * none; when the turn started in this same calculation, that start has marked it already
      */
     private sequenceToNextWaypoint(): void {
@@ -733,7 +733,7 @@ export class NavCalculator implements CalcTickable {
     }
 
     /**
-     * The waypoint alert of a waypoint with a turn to anticipate (4-8). On the turn plan it starts
+     * The waypoint alert of a waypoint with a turn to anticipate (KLN 90B 4-8). On the turn plan it starts
      * WPT_ALERT_WITH_TURN_ANTI before the turn point at the closure rate along the leg, or once the aircraft is inside the
      * turn point, and not with the plan, which is decided as soon as the leg is active (#438; checked in the KLN 89
      * trainer, 2026-10-29: 20 to 23 s of along-track closure before the turn point on every pass of the turn plan). It is a
@@ -826,7 +826,7 @@ export class NavCalculator implements CalcTickable {
     }
 
     /**
-     * 4-8 XTK calculations use a smooth path during turns. Here we calculate this path once we start the turn
+     * KLN 90B 4-8 XTK calculations use a smooth path during turns. Here we calculate this path once we start the turn
      * @param turnRadius
      * @param startOfTurn
      * @param fromDtk

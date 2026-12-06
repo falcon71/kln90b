@@ -7,7 +7,7 @@ import {angleBetween, courseDeg, crossTrackNm, distanceNm, EARTH_RADIUS_NM, LatL
 import {turnStackLength} from '../../harness/readers';
 import {ManualPilot, Pilot, scriptedPath} from '../../harness/flight/pilots';
 import {TurnPlan} from '@klncore/data/flightplan/ActiveWaypoint';
-import {turnPlanGate} from '../../../src/data/navdata/NavCalculator';
+import {turnPlanGate} from '@klncore/data/navdata/NavCalculator';
 
 const DEG = Math.PI / 180;
 
