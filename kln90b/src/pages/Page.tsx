@@ -12,7 +12,7 @@ import {KLN90BUserSettings} from "../settings/KLN90BUserSettings";
 import {Hardware} from "../Hardware";
 import {MSA} from "../services/MSA";
 import {Vnav} from "../services/Vnav";
-import {ModeController} from "../services/ModeController";
+import {ModeController} from "@klncore/services/ModeController";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {SidStar} from "../data/navdata/SidStar";

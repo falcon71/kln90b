@@ -6,7 +6,7 @@ import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "../../data/Coordinates";
 import {Sensors} from "../../Sensors";
 import {effectiveMapOrientation, Nav5Orientation} from "../../settings/KLN90BUserSettings";
-import {ModeController} from "../../services/ModeController";
+import {ModeController} from "@klncore/services/ModeController";
 
 
 export class MapOrientationSelector extends SelectField {

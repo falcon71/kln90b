@@ -94,6 +94,9 @@ What is in `src/` now:
   facility client that fills it, so that a unit can name a call that hangs (#416). `services/TimezoneService.ts` asks
   the sim for the time zone at a position (`GET_TIMEZONE_INFO`).
   `services/SignalOutputFilter.ts` is the analog filter of the deviation bar signal (KLN 90B maintenance manual 34-50-14) and `SignalOutputFillterTick.ts` the signal tick that drives a unit's filtered outputs.
+  `services/ModeController.ts` switches the navigation modes (ENR, ARM and APR, LEG and OBS) with the approach gate and
+  its integrity checks, and keeps the OBS course; `halForMode` gives the RAIM alert limit of a mode. It reads the plane
+  settings of `NavPlaneSettings` and reports a refusal as the `navMessage` event, which each unit maps to its own text.
   `services/KLNNavmath.ts` has the navigation math: the point part of the way between two points, the bank angle of a standard turn and the distance to achieve a change of bank angle.
 - `settings/RemarksManager.ts`: the airport remarks, keyed by the waypoint's ICAO (#562). The unit passes the settings
   of its slots, their number and the line length (KLN 90B 3-47: 100 airports, lines of 11; the KLN 89 keeps 100

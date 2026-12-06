@@ -1,4 +1,4 @@
-import {APR_RAIM_FLAG_DELAY, FROM, isObsMode, NavMode, NavState} from "@klncore/data/NavState";
+import {APR_RAIM_FLAG_DELAY, FROM, isObsMode, NavMode, NavState} from "../data/NavState";
 import {
     AirportFacility,
     EventBus,
@@ -10,16 +10,16 @@ import {
     UnitType,
     UserFacilityUtils,
 } from "@microsoft/msfs-sdk";
-import {NavPlaneSettings} from "@klncore/settings/NavPlaneSettings";
-import {NavSensors} from "@klncore/data/navdata/NavSensors";
-import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
-import {Degrees} from "@klncore/data/Units";
-import {NavEvents} from "@klncore/data/navdata/NavEvents";
-import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
-import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
-import {roundBearing} from "@klncore/data/navdata/Bearing";
-import {predictRaim, Raim, raimStatus} from "@klncore/gps/GpsSolution";
-import {HOURS_TO_SECONDS} from "@klncore/services/KLNNavmath";
+import {NavPlaneSettings} from "../settings/NavPlaneSettings";
+import {NavSensors} from "../data/navdata/NavSensors";
+import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
+import {Degrees} from "../data/Units";
+import {NavEvents} from "../data/navdata/NavEvents";
+import {CalcTickable, TICK_TIME_CALC} from "../TickController";
+import {KLNMagvar} from "../data/navdata/KLNMagvar";
+import {roundBearing} from "../data/navdata/Bearing";
+import {predictRaim, Raim, raimStatus} from "../gps/GpsSolution";
+import {HOURS_TO_SECONDS} from "./KLNNavmath";
 
 const VEC3_CACHE = new Float64Array(3);
 
@@ -47,11 +47,11 @@ export function halForMode(mode: NavMode): number {
     }
 }
 
-/** #453, B-1: the 2 minutes before the integrity flag in APR, a low-confidence call (defined in NavState) */
+/** #453, KLN 90B B-1: the 2 minutes before the integrity flag in APR, a low-confidence call (defined in NavState) */
 export {APR_RAIM_FLAG_DELAY};
 
 /**
- * #453, 6-20: while the integrity check of the ACTV gate refuses the switch, it is made again at most this often. 6-20 says
+ * #453, KLN 90B 6-20: while the integrity check of the ACTV gate refuses the switch, it is made again at most this often. The page says
  * only that ACTV stays inhibited for as long as the poor conditions last, with no rate for checking again; the 10 s are our
  * own call, with low confidence. A prediction costs about 0.04 ms, so the rate is not about cost alone: the predictions
  * need not run every second
@@ -59,7 +59,7 @@ export {APR_RAIM_FLAG_DELAY};
 const APR_INTEGRITY_RETRY = 10_000;
 
 /**
- * 5-36
+ * KLN 90B 5-36
  */
 export class ModeController implements CalcTickable {
 
@@ -70,33 +70,33 @@ export class ModeController implements CalcTickable {
 
     public armApproachPressed() {
         let apt: AirportFacility | null;
-        this.navState.approachDisarmedLeg = null; //6-1: every press ends a disarm (#139)
+        this.navState.approachDisarmedLeg = null; //KLN 90B 6-1: every press ends a disarm (#139)
         switch (this.navState.navmode) {
             case NavMode.ENR_LEG:
                 apt = this.getApproachApt();
                 if (apt === null) {
                     this.bus.getPublisher<NavEvents>().pub("navMessage", "noApproach");
                 } else {
-                    this.navState.navmode = NavMode.ARM_LEG; //6-1, 6-3: inside 30 NM the scale ramps to 1 (adjustXtkScaleArm)
+                    this.navState.navmode = NavMode.ARM_LEG; //KLN 90B 6-1, 6-3: inside 30 NM the scale ramps to 1 (adjustXtkScaleArm)
                 }
                 break;
             case NavMode.ARM_LEG:
                 this.navState.navmode = NavMode.ENR_LEG;
                 this.navState.xtkScale = 5;
-                this.navState.approachDisarmedLeg = this.getFirstApproachLeg(); //6-1: disarmed until the next press (#139)
+                this.navState.approachDisarmedLeg = this.getFirstApproachLeg(); //KLN 90B 6-1: disarmed until the next press (#139)
                 break;
             case NavMode.ENR_OBS:
                 apt = this.getApproachApt();
                 if (apt === null) {
                     this.bus.getPublisher<NavEvents>().pub("navMessage", "noApproach");
                 } else {
-                    this.navState.navmode = NavMode.ARM_OBS; //6-1, 6-3: inside 30 NM the scale ramps to 1 (adjustXtkScaleArm)
+                    this.navState.navmode = NavMode.ARM_OBS; //KLN 90B 6-1, 6-3: inside 30 NM the scale ramps to 1 (adjustXtkScaleArm)
                 }
                 break;
             case NavMode.ARM_OBS:
                 this.navState.navmode = NavMode.ENR_OBS;
                 this.navState.xtkScale = 5;
-                this.navState.approachDisarmedLeg = this.getFirstApproachLeg(); //6-1: disarmed until the next press (#139)
+                this.navState.approachDisarmedLeg = this.getFirstApproachLeg(); //KLN 90B 6-1: disarmed until the next press (#139)
                 break;
             case NavMode.APR_LEG:
                 this.navState.navmode = NavMode.ARM_LEG;
@@ -107,7 +107,7 @@ export class ModeController implements CalcTickable {
     }
 
     /**
-     * 6-3 Approach gets deactivated when performing direct to
+     * KLN 90B 6-3 Approach gets deactivated when performing direct to
      */
     public deactivateApproach() {
         if (this.navState.navmode !== NavMode.APR_LEG) {
@@ -119,10 +119,10 @@ export class ModeController implements CalcTickable {
     }
 
     /**
-     * FPL 0 was replaced: USE? or USE? INVRT? on a numbered plan (4-4), or a route synced from the EFB. In Leg mode a
+     * FPL 0 was replaced: USE? or USE? INVRT? on a numbered plan (KLN 90B 4-4), or a route synced from the EFB. In Leg mode a
      * Direct To is dropped and the leg of the new FPL 0 nearest the aircraft becomes active, whether or not the target is
      * in the new plan; in OBS mode the active waypoint, the course and the deviation stay (checked in the KLN 89 trainer,
-     * 2026-11-25, three runs, #503; 4-3 and 4-4 say nothing about it). The EFB route counts as USE? (the maintainer,
+     * 2026-11-25, three runs, #503; KLN 90B 4-3 and 4-4 say nothing about it). The EFB route counts as USE? (the maintainer,
      * 2026-11-26): every rule of USE? applies to it too, and a change to them belongs here, not in one caller. With a plan
      * leg active and no Direct To the nearest leg becomes active as well, also when the new plan has the same waypoints,
      * copied from FPL 0 or entered by hand (checked in the KLN 89 trainer, 2026-11-29, three runs, #538). It is activated
@@ -144,7 +144,7 @@ export class ModeController implements CalcTickable {
     }
 
     /**
-     * 5-36 When the user switched to ENR-LEG via the MOD 1 page
+     * KLN 90B 5-36 When the user switched to ENR-LEG via the MOD 1 page
      */
     public switchToEnrLegMode() {
         this.navState.navmode = this.navState.navmode === NavMode.ARM_OBS ? NavMode.ARM_LEG : NavMode.ENR_LEG;
@@ -153,19 +153,19 @@ export class ModeController implements CalcTickable {
         this.navState.obsTrue = 0;
         if (active !== null) {
             if (this.navState.toFrom === FROM) {
-                //5-36: on the FROM side the unit re-orients on FPL 0 and the leg found by position becomes active as a plan leg (#155).
+                //KLN 90B 5-36: on the FROM side the unit re-orients on FPL 0 and the leg found by position becomes active as a plan leg (#155).
                 //The same after a Direct To outside FPL 0, and with fewer than two waypoints in FPL 0 no waypoint is active
                 //(checked in the KLN 89 trainer, 2026-11-27, #497)
                 this.navState.activeWaypoint.activateFpl0();
             } else {
                 const fromCoords: LatLonInterface = this.navState.activeWaypoint.getFromWpt()!;
-                //5-36 item 3: the Direct To behavior applies, but NAV 1 shows no Direct To symbol before the arrow, only
+                //KLN 90B 5-36 item 3: the Direct To behavior applies, but NAV 1 shows no Direct To symbol before the arrow, only
                 //the arrow and the active waypoint (checked in the KLN 89 trainer, 2026-11-25, 3 times, #495)
                 const from = UserFacilityUtils.createFromLatLon(ICAO.value("U", "XX", "", ""), fromCoords.lat, fromCoords.lon, true);
                 const activeIdx = this.navState.activeWaypoint.getActiveFplIdx();
                 if (activeIdx >= 0) {
                     const fafIdx = this.getFafCopyIdx(activeIdx);
-                    //5-36: the active copy stays active (#152); 6-11, 6-19: the FAF copy for an IAF or holding point that is the FAF
+                    //KLN 90B 5-36: the active copy stays active (#152); KLN 90B 6-11, 6-19: the FAF copy for an IAF or holding point that is the FAF
                     this.navState.activeWaypoint.directToFlightplanIndex(from, fafIdx >= 0 ? fafIdx : activeIdx);
                 } else {
                     this.navState.activeWaypoint.directTo(from, active);
@@ -175,7 +175,7 @@ export class ModeController implements CalcTickable {
     }
 
     /**
-     * 6-11: LEG makes the FAF active at an IAF that is also the FAF; 6-19: the same for a missed approach holding point
+     * KLN 90B 6-11: LEG makes the FAF active at an IAF that is also the FAF; KLN 90B 6-19: the same for a missed approach holding point
      * that is the FAF. Returns the index of the FAF copy for such a leg at idx, -1 otherwise. Which IAF copies count is
      * the maintainer's ruling for #153 (characterization): only an IAF copy directly followed by the FAF copy of the
      * same fix; where other legs lie between the two copies, or the next FAF is another fix, the IAF copy stays active
@@ -188,14 +188,14 @@ export class ModeController implements CalcTickable {
             return idx + 1;
         }
         if (leg.fixType === KLNFixType.MAHP) {
-            //6-19: the missed approach holding point is also the FAF, which lies earlier in the plan
+            //KLN 90B 6-19: the missed approach holding point is also the FAF, which lies earlier in the plan
             return legs.findIndex(l => l.fixType === KLNFixType.FAF && ICAO.valueEquals(l.wpt.icaoStruct, leg.wpt.icaoStruct));
         }
         return -1;
     }
 
     /**
-     * 5-36 When the user switched to ENR-LEG via the MOD 2 page
+     * KLN 90B 5-36 When the user switched to ENR-LEG via the MOD 2 page
      */
     public switchToEnrObsMode() {
         const active = this.navState.activeWaypoint.getActiveWpt();
@@ -208,7 +208,7 @@ export class ModeController implements CalcTickable {
 
     /**
      * When the user switches the mode via an external switch.
-     * TODO: What happens if there is no active waypoint? Is the warning screen from 3-7 only shown during startup or
+     * TODO: What happens if there is no active waypoint? Is the warning screen from KLN 90B 3-7 only shown during startup or
      * also during normal operation?
      * @param isObsActive
      */
@@ -220,7 +220,7 @@ export class ModeController implements CalcTickable {
         if (isObsActive) {
             const active = this.navState.activeWaypoint.getActiveWpt();
             if (active === null) {
-                //We cann tell the status line in the warning screen from 3-7 that the device does indeed enter OBS-LEG
+                //We cann tell the status line in the warning screen from KLN 90B 3-7 that the device does indeed enter OBS-LEG
                 // mode without a waypoint
                 this.bus.getPublisher<NavEvents>().pub("navMessage", "noActiveWaypoint")
             }
@@ -236,7 +236,7 @@ export class ModeController implements CalcTickable {
      * KLN 89 trainer, 2026-10-25, #425): a change of the variation in use changes the magnetic course shown, not the
      * line. An unchanged course is skipped unless force is set: laying the same course again would make a new direct-to
      * each time. Entering OBS, a Direct To and ACTIVATE force it, because the course must be laid even when it did not
-     * change (5-36, 5-37; #122, #154)
+     * change (KLN 90B 5-36, 5-37; #122, #154)
      */
     public setObsTrue(obsTrue: Degrees, force: boolean = false): void {
         if (!force && obsTrue === this.navState.obsTrue) {
@@ -271,7 +271,7 @@ export class ModeController implements CalcTickable {
 
     /**
      * A true course set on the unit: a Direct To or ACTIVATE in OBS, and the course the unit chooses on entering OBS with
-     * a driven indicator. 5-35, 5-37: a driven indicator is slewed to it, so the output is written at once: the aircraft
+     * a driven indicator. KLN 90B 5-35, 5-37: a driven indicator is slewed to it, so the output is written at once: the aircraft
      * gets the course without waiting for the next tick, and a turn of the indicator since the last output is overwritten
      * instead of being read back over the course at the next tick (#261)
      */
@@ -289,7 +289,7 @@ export class ModeController implements CalcTickable {
     }
 
     /**
-     * One click of the knob on the OBS course (MOD 2, NAV 3, Super NAV 5, 5-35): the course shown plus or minus one as a
+     * One click of the knob on the OBS course (MOD 2, NAV 3, Super NAV 5, KLN 90B 5-35): the course shown plus or minus one as a
      * whole magnetic degree, so a held fraction is lost (checked in the KLN 89 trainer, 2026-10-25, #425)
      */
     public stepObs(clicks: 1 | -1): void {
@@ -343,7 +343,7 @@ export class ModeController implements CalcTickable {
 
     /**
      * Whether the OBS course is the indicator's: the unit reads an indicator it cannot drive (Input.ObsSource, with
-     * Output.ObsTarget 0), and the indicator is readable now. 5-37 and the maintainer's ruling of 2026-10-26: the indicator's
+     * Output.ObsTarget 0), and the indicator is readable now. KLN 90B 5-37 and the maintainer's ruling of 2026-10-26: the indicator's
      * course is the input and the unit only reads it (#435)
      */
     public isObsReadFromIndicator(): boolean {
@@ -352,7 +352,7 @@ export class ModeController implements CalcTickable {
 
     /**
      * The variation of the OBS course at the active waypoint, east positive. The OBS course is laid through the waypoint
-     * and measured there (5-37), so with a valid variation (5-44) the waypoint's own applies: a VOR's published one, any
+     * and measured there (KLN 90B 5-37), so with a valid variation (KLN 90B 5-44) the waypoint's own applies: a VOR's published one, any
      * other waypoint the model at its position (KLNMagvar.getReferenceMagvar; the KLN 89 trainer showed it at the waypoint,
      * 2026-10-25, #371). Without a valid variation it is true north or the SET 2 value, also for a VOR (#190)
      */
@@ -376,7 +376,7 @@ export class ModeController implements CalcTickable {
     }
 
     /**
-     * The actual track as NAV 3 and its relatives show it, magnetic, null below the ground speed for a track (3-32). In
+     * The actual track as NAV 3 and its relatives show it, magnetic, null below the ground speed for a track (KLN 90B 3-32). In
      * OBS mode with the variation of the active waypoint (the KLN 89 trainer, 2026-10-25, #371), in LEG mode with the
      * variation at the aircraft
      */
@@ -392,7 +392,7 @@ export class ModeController implements CalcTickable {
         this.navState.activeWaypoint.clearTurnStack();
 
         if (this.navState.navmode === NavMode.APR_LEG) {
-            //6-3 Switching to OBS cancels an active approach
+            //KLN 90B 6-3 Switching to OBS cancels an active approach
             this.navState.navmode = NavMode.ARM_OBS;
             this.navState.xtkScale = 1;
         } else {
@@ -406,7 +406,7 @@ export class ModeController implements CalcTickable {
      * Chooses the OBS course for the active leg and lays it through the active waypoint: on entering OBS mode, and when
      * OBS mode without an active waypoint gets a leg of FPL 0 (#537: checked in the KLN 89 trainer, 2026-11-25, the course
      * became the leg's course at the waypoint, so the deviation is the leg's). The indicator's course where the unit reads
-     * one it cannot drive (5-37, #435), otherwise the course of the path at the active waypoint
+     * one it cannot drive (KLN 90B 5-37, #435), otherwise the course of the path at the active waypoint
      */
     public layObsCourseOnActiveLeg(): void {
         const active = this.navState.activeWaypoint.getActiveWpt();
@@ -414,7 +414,7 @@ export class ModeController implements CalcTickable {
         if (obsIndicator !== null && this.isObsReadFromIndicator()) {
             this.setObs(obsIndicator, true);
         } else if (active !== null) {
-            //5-36: the course of the current path at the active waypoint, so that the course laid through it is the leg
+            //KLN 90B 5-36: the course of the current path at the active waypoint, so that the course laid through it is the leg
             //itself and the deviation is kept on any leg length (#151). A degenerate path (TO and FROM the same
             //waypoint, #67) falls back to the DTK or the bearing, and with the aircraft on the waypoint, where there is no
             //bearing, to the course held (#426). The waypoint is taken to its closest point on the path first: the end fix
@@ -483,9 +483,9 @@ export class ModeController implements CalcTickable {
     }
 
     /**
-     * #453, 6-20, B-1, B-3: in APR the navigation is flagged at once when the fix is lost, and when RAIM has been unavailable
+     * #453, KLN 90B 6-20, B-1, B-3: in APR the navigation is flagged at once when the fix is lost, and when RAIM has been unavailable
      * for the approach limit (0.3 NM) for APR_RAIM_FLAG_DELAY. The flag stays until the mode leaves APR, even when the fix
-     * or RAIM comes back: GPS APR brings the navigation back for the missed approach (6-20). #460, #465: a bad range RAIM
+     * or RAIM comes back: GPS APR brings the navigation back for the missed approach (KLN 90B 6-20). #460, #465: a bad range RAIM
      * detects for the approach limit flags it at once too, as a lost fix does (Gps.rangeErrorDetected). It is asked after
      * the count, so that the count runs on every tick it ran before
      */
@@ -509,7 +509,7 @@ export class ModeController implements CalcTickable {
     }
 
     /**
-     * Takes the course of the indicator the unit reads (Input.ObsSource) when the pilot turned it (5-35). It is a turn
+     * Takes the course of the indicator the unit reads (Input.ObsSource) when the pilot turned it (KLN 90B 5-35). It is a turn
      * only when it differs from the unit's magnetic course and, with an indicator the unit drives (Output.ObsTarget), also
      * from the course last sent to it: when the variation in use changes without a course set on the unit (a SET 2
      * entry, the edge of the coverage area), a driven indicator still shows the old number until the output at the end of
@@ -545,7 +545,7 @@ export class ModeController implements CalcTickable {
         const disarmed = this.navState.approachDisarmedLeg;
         if (disarmed !== null) {
             if (disarmed === this.getFirstApproachLeg()) {
-                return; //6-1: the pilot disarmed this approach (#139)
+                return; //KLN 90B 6-1: the pilot disarmed this approach (#139)
             }
             this.navState.approachDisarmedLeg = null; //The approach was removed, replaced or loaded again
         }
@@ -580,7 +580,7 @@ export class ModeController implements CalcTickable {
 
         const dist = UnitType.GA_RADIAN.convertTo(this.sensors.in.gps.coords.distance(faf.wpt), UnitType.NMILE);
         //From the scale at the activation to 0.3 at the FAF over the distance left at the activation, so a late switch
-        //compresses the change (6-11); never above 1 when moving back out (#163)
+        //compresses the change (KLN 90B 6-11); never above 1 when moving back out (#163)
         const ratio = this.navState.aprActivationDist > 0 ? dist / this.navState.aprActivationDist : 0;
         this.navState.xtkScale = Math.min(0.3 + (this.navState.aprActivationScale - 0.3) * ratio, 1);
     }
@@ -592,7 +592,7 @@ export class ModeController implements CalcTickable {
 
         if (!this.sensors.in.gps.isValid()) {
             //#453: without a fix the position and the track are frozen and ACTV is impossible,
-            //so the gate stops checking; SATELLITE COVERAGE INADEQUATE FOR NAV already says why (B-4)
+            //so the gate stops checking; SATELLITE COVERAGE INADEQUATE FOR NAV already says why (KLN 90B B-4)
             this.navState.aprIntegrityInhibit = false;
             return;
         }
@@ -600,7 +600,7 @@ export class ModeController implements CalcTickable {
         const faf = this.navState.activeWaypoint.getActiveFafLeg();
         if (faf === null) {
             this.navState.aprIntegrityInhibit = false; //#453: the gate stopped checking
-            return; //6-3: only with the FAF active, or the IAF copy of a fix that is IAF and FAF (#129)
+            return; //KLN 90B 6-3: only with the FAF active, or the IAF copy of a fix that is IAF and FAF (#129)
         }
 
         const fafDist = UnitType.GA_RADIAN.convertTo(this.sensors.in.gps.coords.distance(faf.wpt), UnitType.NMILE);
@@ -634,8 +634,8 @@ export class ModeController implements CalcTickable {
     }
 
     /**
-     * #453, 6-3, 6-20: ACTV also needs RAIM available now for the approach limit (0.3 NM), and predicted available at the
-     * FAF and at the MAP for their ETAs. A refusal sets aprIntegrityInhibit (B-3: RAIM NOT AVAILABLE APR MODE INHIBITED)
+     * #453, KLN 90B 6-3, 6-20: ACTV also needs RAIM available now for the approach limit (0.3 NM), and predicted available at the
+     * FAF and at the MAP for their ETAs. A refusal sets aprIntegrityInhibit (KLN 90B B-3: RAIM NOT AVAILABLE APR MODE INHIBITED)
      * and keeps the unit in ARM; the check is made again every APR_INTEGRITY_RETRY while the gate keeps checking. Below
      * 1 kt there is no ETA, and both predictions are for the present time
      */
@@ -649,7 +649,7 @@ export class ModeController implements CalcTickable {
         this.navState.aprIntegrityCheckTime = now;
 
         const hal = halForMode(NavMode.APR_LEG);
-        //5-29: the altitude input as a measurement, as in the live solution. #471: not while rcvrInit (IM C-4, 0400) keeps it
+        //KLN 90B 5-29: the altitude input as a measurement, as in the live solution. #471: not while rcvrInit (KLN 90B installation manual C-4, 0400) keeps it
         //from the receiver, or the gate would pass on a forecast the receiver cannot meet at the FAF and the MAP
         const altitudeAided = this.sensors.in.airdata.pressureAltitude !== null && !gps.failures.receiverErrors.hostBlocked;
         const gs = gps.groundspeed;

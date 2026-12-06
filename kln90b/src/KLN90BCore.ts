@@ -101,7 +101,7 @@ import {MSA} from "./services/MSA";
 import {Vnav} from "./services/Vnav";
 import {VnavAlert} from "./services/VnavAlert";
 import {TemporaryWaypointDeleter} from "./services/TemporaryWaypointDeleter";
-import {ModeController} from "./services/ModeController";
+import {ModeController} from "@klncore/services/ModeController";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {buildPersistentMessages} from "./data/PersistentMessages";

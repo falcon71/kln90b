@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {halForMode} from '../../../src/services/ModeController';
-import {NavMode} from '../../../src/data/VolatileMemory';
+import {NavMode} from '../../../src/data/NavState';
 
 // #453: the alert limit of the RAIM check by flight phase, in NM. The values are literals of the design (5.2)
 describe('halForMode', () => {

@@ -20,7 +20,7 @@ import {
     WARM_ACQUISITION_RANGE,
 } from '@klncore/gps/GpsSearch';
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
-import {halForMode} from '../../../src/services/ModeController';
+import {halForMode} from '@klncore/services/ModeController';
 import {
     dbToRatio,
     fakeSnr,

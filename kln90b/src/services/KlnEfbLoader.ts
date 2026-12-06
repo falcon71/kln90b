@@ -13,7 +13,7 @@ import {EfbRouteResolver} from "./EfbRouteResolver";
 import {fitEfbRoute} from "./EfbRouteFit";
 import {TemporaryWaypointDeleter} from "./TemporaryWaypointDeleter";
 import {SidStar} from "../data/navdata/SidStar";
-import {ModeController} from "./ModeController";
+import {ModeController} from "@klncore/services/ModeController";
 
 /**
  * Imports routes from the EFB into the KLN. The route is resolved first (EfbRouteResolver), then fitted into the

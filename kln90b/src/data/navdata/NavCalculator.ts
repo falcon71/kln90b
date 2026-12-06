@@ -5,7 +5,7 @@ import {FlightPathUtils, GeoCircle, GeoPoint, NavMath, UnitType, UserSetting, Us
 import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
 import {NavPlaneSettings} from "@klncore/settings/NavPlaneSettings";
 import {Degrees, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
-import {halForMode, ModeController} from "../../services/ModeController";
+import {halForMode, ModeController} from "@klncore/services/ModeController";
 import {Raim, raimStatus} from "@klncore/gps/GpsSolution";
 import {KLNFixType, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
