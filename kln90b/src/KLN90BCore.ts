@@ -109,8 +109,8 @@ import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {KLN90B_FLIGHTPLAN_SIZES} from "./data/flightplan/KLN90BFlightplanSizes";
 import {SidStar} from "./data/navdata/SidStar";
 import {SimVarSync} from "./SimVarSync";
-import {KeyboardEvent, KeyboardEventData, StatusLineMessageEvents} from "./controls/StatusLine";
-import {NavEvents} from "@klncore/data/navdata/NavEvents";
+import {KeyboardEvent, KeyboardEventData, StatusLineMessage, StatusLineMessageEvents} from "./controls/StatusLine";
+import {NavEvents, NavMessage} from "@klncore/data/navdata/NavEvents";
 import {KeyboardSide} from "./controls/PageContainer";
 import {ErrorEvent, reportErrors} from "@klncore/ErrorEvent";
 import {PanelXmlErrorEvent} from "./controls/PanelXmlErrorPage";
@@ -134,6 +134,15 @@ import KEY_9 = KeyCode.KEY_9;
 import KEY_Z = KeyCode.KEY_Z;
 import KEY_NUMPAD0 = KeyCode.KEY_NUMPAD0;
 import KEY_NUMPAD9 = KeyCode.KEY_NUMPAD9;
+
+/**
+ * The status line message of each refusal of the navigation engine. A Record, so that a new NavMessage fails the type
+ * check until it has its text here
+ */
+const NAV_MESSAGES: Record<NavMessage, StatusLineMessage> = {
+    noApproach: "NO APPROACH",
+    noActiveWaypoint: "NO ACTV WPT",
+};
 
 export interface PropsReadyEvent {
     propsReady: PageProps;
@@ -470,7 +479,7 @@ export class KLN90BCore {
         //The engine reports what it refused without a text; the KLN 90B says it on its status line
         const statusLinePublisher = this.bus.getPublisher<StatusLineMessageEvents>();
         this.bus.getSubscriber<NavEvents>().on("navMessage").handle(message => {
-            statusLinePublisher.pub("statusLineMessage", message === 'noApproach' ? "NO APPROACH" : "NO ACTV WPT");
+            statusLinePublisher.pub("statusLineMessage", NAV_MESSAGES[message]);
         });
 
 
