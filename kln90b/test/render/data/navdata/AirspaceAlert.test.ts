@@ -964,6 +964,18 @@ describe('the sectors of a Class B (3-40, #523)', () => {
         expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE SEATTLE           CL B BELOW 10000ft']);
     });
 
+    // #573: the alert searches only its circle now (#570), so a sector of the same area outside it no longer raises the
+    // cylinder's ceiling. Flying south at 120 kt the circle (12.3 NM around a point 10 NM south) ends about 2 NM north of the
+    // aircraft; the sector with the higher ceiling starts 12 NM north of it. The old search of 100 NM counted it: the aircraft at 8000 ft was inside.
+    it.fails('counts the ceiling of a sector of the Class B outside the alert circle (3-40, #573)', async () => {
+        const unit = await flying(180, [
+            SEATTLE(box(46.9, 47.1, 7.9, 8.1), 7000),
+            SEATTLE(box(47.2, 47.4, 7.9, 8.1), 10000),
+        ], {altitudeFt: 8000});
+
+        expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE SEATTLE           CL B BELOW 10000ft']);
+    });
+
     // Two overlapping sectors, both around the aircraft
     it('posts one INSIDE SPC USE AIRSPACE when inside a Class B with two sectors (#523)', async () => {
         const unit = await flying(0, [
