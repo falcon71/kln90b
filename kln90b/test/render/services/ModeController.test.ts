@@ -4,7 +4,8 @@ import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
 import {standardRoute} from '../../harness/fixtures';
 import {airport, intersection} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '../../harness/navdata/procedures';
-import {APR_ARM_SWITCH, NO_ALTIMETER, PanelOptions, panelXml} from '../../harness/panelXml';
+import {APR_ARM_SWITCH, LEG_OBS_SWITCH, NO_ALTIMETER, NO_OBS, PanelOptions, panelXml} from '../../harness/panelXml';
+import {Screen} from '../../harness/render/screen';
 import {savedFlightplan} from '../../harness/storage';
 import {activeIdent, fplIdents, messageLines, messages} from '../../harness/readers';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
@@ -785,4 +786,80 @@ describe('integrity at the approach (6-3, 6-20, #453)', () => {
         expect(sampled).not.toContain(PRESS_APR);
         expect(nav.integrityFlag).toBe(false);
     }, 120_000);
+});
+
+// The mode controller moved to the core and reports its status line messages as navigation events, which the KLN 90B
+// turns into its status line messages (KLN90BCore). The SDK's third argument of pub() syncs an event to the buses of other
+// instruments, and the KLN 90B's status line messages never left the unit, so neither may these. The recorder of the
+// receiver test in Gps.test.ts (#463) catches both sync channels of the SDK. The four sites: the approach arm button
+// without an approach in LEG and in OBS (6-1, C-1), OBS on MOD 2 and OBS by the external switch without an active
+// waypoint (5-36, 3-7, C-1)
+describe('the navigation events of the mode controller stay inside the unit', () => {
+    /** Runs `run` with both sync channels of the SDK recorded and returns the topics they would send */
+    async function syncedTopics(run: () => Promise<void>): Promise<string[]> {
+        const g = globalThis as any;
+        const original = g.RegisterGenericDataListener;
+        const originalFlow = g.LaunchFlowEvent;
+        const topics: string[] = [];
+        g.RegisterGenericDataListener = (onReady: () => void) => {
+            setTimeout(onReady, 0); //The SDK assigns the listener before its ready callback may use it
+            return {
+                send: (_key: string, pkg: { data: { topic: string }[] }) => topics.push(...pkg.data.map(d => d.topic)),
+                onDataReceived: () => undefined,
+            };
+        };
+        g.LaunchFlowEvent = (_event: string, key: string, _busId: string, json: string) => {
+            if (key === 'EB_EVENTS') {
+                topics.push(...(JSON.parse(json) as { data: { topic: string }[] }).data.map(d => d.topic));
+            }
+        };
+        try {
+            await run();
+        } finally {
+            g.RegisterGenericDataListener = original;
+            if (originalFlow === undefined) {
+                delete g.LaunchFlowEvent; //The harness defines none
+            } else {
+                g.LaunchFlowEvent = originalFlow;
+            }
+        }
+        expect(topics).toContain('event_bus'); //The unit's bus asks for a resync at its construction: the recorder is wired
+        return topics;
+    }
+
+    /** The status line one display tick after the trigger, then past the 5 s the message holds it */
+    async function statusAfter(trigger: () => Promise<void> | void): Promise<string> {
+        await trigger();
+        await vi.advanceTimersByTimeAsync(1000);
+        const mode = Screen.read().status().mode;
+        await vi.advanceTimersByTimeAsync(6000);
+        return mode;
+    }
+
+    it('shows NO APPROACH and NO ACTV WPT in LEG and on MOD 2 and syncs no navMessage', async () => {
+        const shown: string[] = [];
+        const topics = await syncedTopics(async () => {
+            const unit = await bootUnit({panelXml: panelXml(APR_ARM_SWITCH)});
+            await settle(unit);
+            shown.push(await statusAfter(() => unit.panel.press(EVT_APPR_ARM)));
+            shown.push(await statusAfter(() => unit.panel.obsMode()));
+        });
+
+        expect(shown).toEqual(['NO APPROACH', 'NO ACTV WPT']);
+        expect(topics).not.toContain('navMessage');
+    });
+
+    it('shows NO ACTV WPT and NO APPROACH by the external switch and in OBS and syncs no navMessage', async () => {
+        const shown: string[] = [];
+        const topics = await syncedTopics(async () => {
+            const unit = await bootUnit({panelXml: panelXml({...APR_ARM_SWITCH, ...LEG_OBS_SWITCH, ...NO_OBS})});
+            await settle(unit);
+            shown.push(await statusAfter(() => unit.env.sim.set('GPS OBS ACTIVE', 'bool', true)));
+            expect(unit.props.memory.navPage.navmode).toBe(NavMode.ENR_OBS);
+            shown.push(await statusAfter(() => unit.panel.press(EVT_APPR_ARM)));
+        });
+
+        expect(shown).toEqual(['NO ACTV WPT', 'NO APPROACH']);
+        expect(topics).not.toContain('navMessage');
+    });
 });

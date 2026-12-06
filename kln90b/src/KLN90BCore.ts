@@ -108,7 +108,8 @@ import {buildPersistentMessages} from "./data/PersistentMessages";
 import {Flightplan} from "./data/flightplan/Flightplan";
 import {SidStar} from "./data/navdata/SidStar";
 import {SimVarSync} from "./SimVarSync";
-import {KeyboardEvent, KeyboardEventData} from "./controls/StatusLine";
+import {KeyboardEvent, KeyboardEventData, StatusLineMessageEvents} from "./controls/StatusLine";
+import {NavEvents} from "@klncore/data/navdata/NavEvents";
 import {KeyboardSide} from "./controls/PageContainer";
 import {ErrorEvent, reportErrors} from "@klncore/ErrorEvent";
 import {PanelXmlErrorEvent} from "./controls/PanelXmlErrorPage";
@@ -464,6 +465,12 @@ export class KLN90BCore {
         });
 
         const modeController = new ModeController(this.bus, memory.navPage, flightplans[0], this.planeSettings, sensors, magvar);
+
+        //The engine reports what it refused without a text; the KLN 90B says it on its status line
+        const statusLinePublisher = this.bus.getPublisher<StatusLineMessageEvents>();
+        this.bus.getSubscriber<NavEvents>().on("navMessage").handle(message => {
+            statusLinePublisher.pub("statusLineMessage", message === 'noApproach' ? "NO APPROACH" : "NO ACTV WPT");
+        });
 
 
         this.failureTrigger = new FailureTrigger(this.bus, failures, () => sensors.in.gps.simTimeUnix / 1000); //simTimeUnix is in ms

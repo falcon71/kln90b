@@ -14,7 +14,7 @@ import {KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
 import {Degrees} from "@klncore/data/Units";
-import {StatusLineMessageEvents} from "../controls/StatusLine";
+import {NavEvents} from "@klncore/data/navdata/NavEvents";
 import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {roundBearing} from "../data/Coordinates";
@@ -75,7 +75,7 @@ export class ModeController implements CalcTickable {
             case NavMode.ENR_LEG:
                 apt = this.getApproachApt();
                 if (apt === null) {
-                    this.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "NO APPROACH");
+                    this.bus.getPublisher<NavEvents>().pub("navMessage", "noApproach");
                 } else {
                     this.navState.navmode = NavMode.ARM_LEG; //6-1, 6-3: inside 30 NM the scale ramps to 1 (adjustXtkScaleArm)
                 }
@@ -88,7 +88,7 @@ export class ModeController implements CalcTickable {
             case NavMode.ENR_OBS:
                 apt = this.getApproachApt();
                 if (apt === null) {
-                    this.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "NO APPROACH");
+                    this.bus.getPublisher<NavEvents>().pub("navMessage", "noApproach");
                 } else {
                     this.navState.navmode = NavMode.ARM_OBS; //6-1, 6-3: inside 30 NM the scale ramps to 1 (adjustXtkScaleArm)
                 }
@@ -200,7 +200,7 @@ export class ModeController implements CalcTickable {
     public switchToEnrObsMode() {
         const active = this.navState.activeWaypoint.getActiveWpt();
         if (active === null) {
-            this.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "NO ACTV WPT");
+            this.bus.getPublisher<NavEvents>().pub("navMessage", "noActiveWaypoint");
         } else {
             this.forceSwitchToEnrObsMode();
         }
@@ -222,7 +222,7 @@ export class ModeController implements CalcTickable {
             if (active === null) {
                 //We cann tell the status line in the warning screen from 3-7 that the device does indeed enter OBS-LEG
                 // mode without a waypoint
-                this.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "NO ACTV WPT")
+                this.bus.getPublisher<NavEvents>().pub("navMessage", "noActiveWaypoint")
             }
             this.forceSwitchToEnrObsMode();
         } else {
