@@ -13,7 +13,7 @@ import {MainPage} from "../pages/MainPage";
 import {AltPage} from "../pages/left/AltPage";
 import {Message} from "./MessageHandler";
 import {isBaroTransmitted, KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
-import {SustainedCondition} from "./SustainedCondition";
+import {SustainedCondition} from "@klncore/data/SustainedCondition";
 import {Raim, raimStatus} from "@klncore/gps/GpsSolution";
 import {halForMode} from "../services/ModeController";
 import {GPS} from "@klncore/gps/Gps";

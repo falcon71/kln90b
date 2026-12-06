@@ -4,7 +4,7 @@ import {Degrees, NauticalMiles, Seconds} from "@klncore/data/Units";
 import {Flightplan, KLNFlightplanLeg} from "./flightplan/Flightplan";
 import {ActiveWaypoint} from "./flightplan/ActiveWaypoint";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
-import {SustainedCondition} from "./SustainedCondition";
+import {SustainedCondition} from "@klncore/data/SustainedCondition";
 
 export const TO = true;
 export const FROM = false;

@@ -8,7 +8,7 @@ const MAX_TIME_STEP = 60_000;
 
 /**
  * "The condition has held without a break for more than a duration" in the time the caller passes in, which the course
- * messages take from the GPS time (B-1, KA 90 Installation Manual pp. 3-43 and 3-45, #401). The time standing still is
+ * messages take from the GPS time (KLN 90B: B-1, KA 90 Installation Manual pp. 3-43 and 3-45, #401). The time standing still is
  * a paused sim: the count does not advance.
  *
  * The state follows the time and not the number of calls: MessageHandler.tick asks a listed message twice per tick, so

@@ -47,7 +47,7 @@ What is in `src/` now:
   data (`Conversions.ts`), `SavedWaypoint.ts`, a waypoint kept over a power cycle in a user setting as its V2 ICAO
   string (#192), `Text.ts`, which reduces a database text to the characters of the display, `NumberFormat.ts` (`padInt`,
   `padFixed`, `withSign`), `AirportNameFormatter.ts`, the airport name shortened to the length the unit passes (KLN 90B
-  3-26, KLN 89 3-26), and `CountryMap.ts`, the
+  3-26, KLN 89 3-26), `SustainedCondition.ts` (a condition that has held without a break for a duration, on the time the caller passes in), and `CountryMap.ts`, the
   states and countries of appendix D by region (`getCountry`). The KLN 89's guide adds Macedonia to appendix D, which
   the KLN 89 maps itself (`kln89/src/data/Countries.ts`).
 - `data/flightplan/`: `ArcData.ts`, the type of a procedure's DME arc that the leg of its entry holds (the KLN 90B
