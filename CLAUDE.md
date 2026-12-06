@@ -107,7 +107,10 @@ npm test -w klncore         # one project (klncore | kln90b | kln89); the same w
   look up later. [klncore/CLAUDE.md](klncore/CLAUDE.md) has the rule.
 - Dated KLN 89 trainer checks are recorded in [docs/kln89-trainer-record.md](docs/kln89-trainer-record.md); a new
   check adds a block there. The trainer is evidence for both units: it is the unit itself for the KLN 89, and the
-  closest running relative for the KLN 90B.
+  closest running relative for the KLN 90B. A check's longer report and its text readings may go to
+  `docs/kln89-trainer-data/<date>/`. **Its screenshots never go into the repository** (the maintainer, 2026-12-06):
+  they go to the maintainer's local library of trainer screenshots, one folder per date and check, which Claude's local
+  memory names, and a report names them by their file names there.
 - **Tick cost is the sim's frame time.** The sim stalls while instrument JS runs, so a long calculation tick is a
   freeze the pilot feels. Users run much slower PCs than the maintainer's, and Xbox Series S and PlayStation, none of
   which can be measured. The working bar: the worst case of one tick's work, assumed 10× slower than Node on the

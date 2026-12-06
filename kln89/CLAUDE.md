@@ -115,7 +115,8 @@ document of `docs/`, not only in the roadmap.
 - **The trainer during a session.** The maintainer keeps the virtual machine and the trainer open while a session
   works, so an agent can be sent for a quick check at any time. Agents have the maintainer's standing permission to
   start, use and stop the KLN 89 trainer at will. They never start or stop the virtual machine. A check adds a dated
-  block to [docs/kln89-trainer-record.md](../docs/kln89-trainer-record.md).
+  block to [docs/kln89-trainer-record.md](../docs/kln89-trainer-record.md), and keeps its screenshots out of the
+  repository (the root CLAUDE.md).
 - **Tests** run with Vitest in the stages `unit` (Node, `test/unit/`) and `render` (happy-dom, `test/render/`, reads
   the 23 by 4 screen); the flight stage comes with session 8. The harness in `test/harness/` boots the unit headless
   (`boot.ts`, over the core's navdata fakes, `MemoryFacilityClient` with the facilities a test gives, and the core's
