@@ -1,5 +1,5 @@
 import {AirportFacility, FacilityFrequencyType} from "@microsoft/msfs-sdk";
-import {NearestWpt} from "./NearestList";
+import {NearestWpt} from "@klncore/data/navdata/NearestList";
 import {formatFrequency, isAfis} from "@klncore/data/navdata/Frequencies";
 import {getCountry} from "@klncore/data/CountryMap";
 import {convertTextToKLNCharset} from "@klncore/data/Text";

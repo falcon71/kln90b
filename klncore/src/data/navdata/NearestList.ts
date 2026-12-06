@@ -20,8 +20,6 @@ import {
     VorFacility,
     VorType,
 } from "@microsoft/msfs-sdk";
-import {Sensors} from "../../Sensors";
-import {KLN90BUserSettings, KLN90BUserSettingsTypes} from "../../settings/KLN90BUserSettings";
 import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
 import {SURFACE_HRD, SURFACE_HRD_SFT} from "@klncore/data/navdata/NearestSurfaces";
 import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
@@ -44,27 +42,6 @@ export const HARD_SURFACE_MASK = BitFlags.union(
 
 type NearestSearchType = FacilitySearchType.Airport | FacilitySearchType.Vor | FacilitySearchType.Ndb;
 
-export class Nearestlists {
-    public readonly aptNearestList: AirportNearestList;
-    public readonly vorNearestList: VorNearestList;
-    public readonly ndbNearestList: NdbNearestList;
-
-
-    constructor(facilityLoader: FacilityClient, sensors: Sensors, userSettings: KLN90BUserSettings) {
-        //Through the interface: its type parameter is covariant, the class's is not, so only the interface widens to the core's settings
-        const unitSettings: UserSettingManager<KLN90BUserSettingsTypes> = userSettings;
-        const coreSettings: UserSettingManager<CoreUserSettingsTypes> = unitSettings;
-        const position = () => sensors.in.gps.coords;
-        this.aptNearestList = new AirportNearestList(facilityLoader, position, FacilitySearchType.Airport, FacilityType.Airport, coreSettings);
-        this.vorNearestList = new VorNearestList(facilityLoader, position, FacilitySearchType.Vor, FacilityType.VOR, coreSettings);
-        this.ndbNearestList = new NdbNearestList(facilityLoader, position, FacilitySearchType.Ndb, FacilityType.NDB, coreSettings);
-    }
-
-    public init() {
-        return Promise.all([this.aptNearestList.init(), this.vorNearestList.init(), this.ndbNearestList.init()]);
-    }
-}
-
 export interface NearestWpt<T extends Facility> {
     facility: T,
     bearingToTrue: number | null, //null with the aircraft on the waypoint (#432)
@@ -73,7 +50,7 @@ export interface NearestWpt<T extends Facility> {
 }
 
 
-abstract class NearestList<SearchType extends NearestSearchType, FacType extends Facility> implements CalcTickable {
+export abstract class NearestList<SearchType extends NearestSearchType, FacType extends Facility> implements CalcTickable {
     protected session: NearestSearchSessionTypeMap<NearestIcaoSearchSessionDataType.Struct>[SearchType] | undefined;
 
     private nearestList: NearestWpt<FacType>[] = [];
@@ -233,7 +210,7 @@ export class AirportNearestList extends NearestList<FacilitySearchType.Airport, 
 
 export class VorNearestList extends NearestList<FacilitySearchType.Vor, VorFacility> {
     protected initFilters(session: NearestSearchSessionTypeMap<NearestIcaoSearchSessionDataType.Struct>[FacilitySearchType.Vor]): void {
-        //#204: the list holds VORs of every class (3-22, 3-49; Super NAV 5 TLH, 3-37). NAV 2 searches its own
+        //#204: the list holds VORs of every class (KLN 90B 3-22, 3-49; Super NAV 5 TLH, 3-37). NAV 2 searches its own
         //(NearestUtils.getNearestLowHighVor)
         session.setVorFilter(
             BitFlags.union(BitFlags.createFlag(VorClass.HighAlt), BitFlags.createFlag(VorClass.LowAlt), BitFlags.createFlag(VorClass.Terminal), BitFlags.createFlag(VorClass.Unknown)),

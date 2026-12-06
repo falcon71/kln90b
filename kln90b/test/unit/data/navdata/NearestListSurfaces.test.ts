@@ -2,7 +2,7 @@ import {beforeEach, describe, expect, it} from 'vitest';
 import {EventBus, FacilitySearchType, FacilityType, GeoPoint, RunwaySurfaceType, UserSettingManager} from '@microsoft/msfs-sdk';
 import {ActualFacilityClient, KLNFacilityLoader} from '@klncore/data/navdata/KLNFacilityLoader';
 import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
-import {AirportNearestList} from '../../../../src/data/navdata/NearestList';
+import {AirportNearestList} from '@klncore/data/navdata/NearestList';
 import {CoreUserSettingsTypes} from '@klncore/settings/CoreUserSettings';
 import {Sensors} from '../../../../src/Sensors';
 import {SURFACE_HRD, SURFACE_HRD_SFT} from '../../../../src/settings/KLN90BUserSettings';

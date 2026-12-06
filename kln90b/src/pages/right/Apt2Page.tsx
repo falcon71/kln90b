@@ -13,7 +13,7 @@ import {Apt1Page} from "./Apt1Page";
 import {ElevationEditor} from "../../controls/editors/ElevationEditor";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {NearestSelector} from "../../controls/selects/NearestSelector";
-import {AirportNearestList, NearestWpt} from "../../data/navdata/NearestList";
+import {AirportNearestList, NearestWpt} from "@klncore/data/navdata/NearestList";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 import {convertTextToKLNCharset} from "@klncore/data/Text";
 import {ElevationDisplay} from "../../controls/displays/AltitudeDisplay";

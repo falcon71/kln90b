@@ -6,7 +6,7 @@ import {unpackFacility, WaypointPage} from "./WaypointPage";
 import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {WaypointPageState} from "../../data/VolatileMemory";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
-import {AirportNearestList} from "../../data/navdata/NearestList";
+import {AirportNearestList} from "@klncore/data/navdata/NearestList";
 
 type Apt3MapPageTypes = {
     canvas: Canvas,

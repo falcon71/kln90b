@@ -11,7 +11,7 @@ import {Apt3ListPage} from "./Apt3ListPage";
 import {Apt3UserPage} from "./Apt3UserPage";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {NearestSelector} from "../../controls/selects/NearestSelector";
-import {AirportNearestList} from "../../data/navdata/NearestList";
+import {AirportNearestList} from "@klncore/data/navdata/NearestList";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 

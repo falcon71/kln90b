@@ -10,7 +10,7 @@ import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {Screen} from '../../harness/render/screen';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {AirportFacility, BoundaryType, EventBus, Facility, FacilitySearchType, FlightPlanner, FlightPlannerOptions, ICAO, IcaoValue, IntersectionFacility, UserFacility} from '@microsoft/msfs-sdk';
-import {isNearestWpt, unpackFacility} from '../../../src/data/navdata/NearestList';
+import {isNearestWpt, unpackFacility} from '@klncore/data/navdata/NearestList';
 import {Leg, runwayFix, star, withProcedures} from '../../harness/navdata/procedures';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {pointFrom} from '../../harness/flight/geo';

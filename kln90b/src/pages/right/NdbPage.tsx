@@ -8,7 +8,7 @@ import {WaypointPageState} from "../../data/VolatileMemory";
 import {NdbFreqEditor} from "../../controls/editors/NdbFreqEditor";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
-import {NdbNearestList} from "../../data/navdata/NearestList";
+import {NdbNearestList} from "@klncore/data/navdata/NearestList";
 import {NearestSelector} from "../../controls/selects/NearestSelector";
 import {CoordOrNearestView} from "../../controls/CoordOrNearestView";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";

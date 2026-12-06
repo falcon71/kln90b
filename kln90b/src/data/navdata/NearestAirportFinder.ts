@@ -8,7 +8,7 @@ import {
 } from "@microsoft/msfs-sdk";
 import {AirportFinder} from "@klncore/gps/failures/Transmitters";
 import {KLNFacilityLoader, KLNNearestAirportFacilitySearchSession} from "@klncore/data/navdata/KLNFacilityLoader";
-import {HARD_SURFACE_MASK} from "./NearestList";
+import {HARD_SURFACE_MASK} from "@klncore/data/navdata/NearestList";
 import {TEMPORARY_WAYPOINT, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 
 /** The shortest runway of a snapped airport in meters: the spoofer's false position is an airport an airliner could use (maintainer, 2026-11-07) */

@@ -22,7 +22,7 @@ import {StatusLineMessageEvents} from "../../controls/StatusLine";
 import {MainPage} from "../MainPage";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {NearestSelector} from "../../controls/selects/NearestSelector";
-import {AirportNearestList} from "../../data/navdata/NearestList";
+import {AirportNearestList} from "@klncore/data/navdata/NearestList";
 import {AirportCoordOrNearestView} from "../../controls/AirportCoordOrNearestView";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 import {AirportNameFormatter} from "@klncore/data/AirportNameFormatter";

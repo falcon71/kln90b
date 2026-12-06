@@ -17,7 +17,7 @@ import {
     VorFacility,
 } from "@microsoft/msfs-sdk";
 import {Scanlist, Scanlists} from "@klncore/data/navdata/Scanlist";
-import {NearestWpt, unpackFacility} from "./navdata/NearestList";
+import {NearestWpt, unpackFacility} from "@klncore/data/navdata/NearestList";
 import {SavedWaypoint} from "@klncore/data/SavedWaypoint";
 import {KLN90BUserSettings} from "../settings/KLN90BUserSettings";
 import {Degrees, Feet, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
