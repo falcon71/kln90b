@@ -12,7 +12,7 @@ import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {calcDistToDestination} from "../../services/FlightplanUtils";
 import {bankeAngleForStandardTurn, distanceToAchieveBankAngleChange, HOURS_TO_SECONDS} from "@klncore/services/KLNNavmath";
 import {FromLeg, TurnBisector, TurnPlan, TurnStackEntry} from "../flightplan/ActiveWaypoint";
-import {courseAtWaypoint} from "./ObsGeometry";
+import {courseAtWaypoint} from "@klncore/data/navdata/ObsGeometry";
 import {bearingBetween} from "@klncore/data/navdata/Bearing";
 import {alongTrackDistance, bisectorSide, dtkAtClosest, inboundLegLength, segmentDistance, turnLead} from "./SequencingGeometry";
 

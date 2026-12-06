@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest';
 import {courseAtWaypoint} from '../../../../src/data/navdata/ObsGeometry';
-import {courseDeg, finalCourseDeg, pointBefore, pointFrom} from '../../../harness/flight/geo';
+import {courseDeg, finalCourseDeg, pointBefore, pointFrom} from '../../../../testing/navdata/geometry';
 
 // Positions are placed with the harness geometry (independent haversine and destination formulas), so the expectations
 // do not come from the function under test.
-describe('courseAtWaypoint (5-37, #370)', () => {
+describe('courseAtWaypoint (KLN 90B 5-37, #370)', () => {
     // The geometry of #370: KAAA at 47 N 8 E, EEE 150 NM east of it, the aircraft 100 NM before EEE and 5 NM north of the leg
     const kaaa = {lat: 47.0, lon: 8.0};
     const eee = pointFrom(kaaa, 90, 150);
