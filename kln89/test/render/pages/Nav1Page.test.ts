@@ -205,7 +205,7 @@ describe('NAV 1, the choices of the cyclic lines', () => {
         expect(page(unit)[1]).toMatch(/^> Fly /);
         expect(page(unit)[3]).toMatch(/^>...\u00B0Fr/);
 
-        await powerCycleToFrame(unit);
+        await powerCycleToFrame(unit, 6 * 60 * 1000); // long enough to drop the test's Direct To
         expect(page(unit)[1]).toBe(`>  ${FLAG}  `);
         expect(page(unit)[3]).toBe(`>---${DEGREE}To    --:--`);
     });

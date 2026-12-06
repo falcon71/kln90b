@@ -44,6 +44,9 @@ const BLANKS = (n: number) => ' '.repeat(n);
  *
  * The altitude is the indicated one, in whole feet or meters of SET 8; four dashes in the digits while the input
  * reports none (an assumption: the figure shows no such case).
+ *
+ * `Fail` takes the place of `Pass` when the boot hung and the self test failed (`memory.selfTestFailed`; spec of session
+ * 8b, section 7.6: the word is the trainer program's own, beside `Pass` in its table).
  */
 export class SelfTestPage extends FullScreenPage {
     readonly children: UIElementChildren<{ ok: Button, cdi: DeviationIndicator }>;
@@ -111,7 +114,7 @@ export class SelfTestPage extends FullScreenPage {
                 <span ref={this.row1Ref}>{this.row1Text()}</span>
                 {`\nRMI 130${DEGREE}${BLANKS(5)}OBS `}
                 <span ref={this.obsRef}>{this.obsText()}</span>
-                {`${BLANKS(2)}\nANNUN ON${BLANKS(5)}Pass${BLANKS(2)}`}
+                {`${BLANKS(2)}\nANNUN ON${BLANKS(5)}${this.props.memory.selfTestFailed ? 'Fail' : 'Pass'}${BLANKS(2)}`}
                 {this.children.get('ok').render()}
                 {' '}
             </pre>

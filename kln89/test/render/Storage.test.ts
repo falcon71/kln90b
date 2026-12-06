@@ -60,6 +60,18 @@ describe('the storage of the KLN 89B', () => {
         }
     });
 
+    it('reads its own activeWaypoint key and not the KLN 90B key of the same model (a KLN 90B value present, the KLN 89 empty: NAV 1)', async () => {
+        const unit = await bootUnit({
+            engineRunning: true,
+            facilities: testDatabase(),
+            storage: {'TEST.profile_1.activeWaypoint': v2('A', 'K1', 'KLIT')},
+        });
+        await unit.ticks();
+        const page = unit.core.pageManager.getMainPage()!.getPage();
+        expect(`${page.pageType} ${page.pageNumber}`).toBe('NAV 1');
+        expect(unit.storage()['KLN89B.TEST.profile_1.activeWaypoint']).toBeUndefined();
+    });
+
     it('counts on from what it saved itself at the next start', async () => {
         const first = await bootUnit({storage: KLN90B_STORAGE});
         first.panel.power();

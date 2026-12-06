@@ -1,5 +1,5 @@
 import {Facility, IcaoValue} from "@microsoft/msfs-sdk";
-import {PowerEventData} from "@klncore/PowerEvent";
+import {isLongInterruption, PowerEventData} from "@klncore/PowerEvent";
 import {MagvarState} from "@klncore/data/navdata/KLNMagvar";
 import {NavState} from "@klncore/data/NavState";
 
@@ -83,6 +83,12 @@ export class VolatileMemory {
     public readonly magvar: MagvarState = {userMagvar: 0, obsWaypoint: () => null};
 
     /**
+     * Whether this power-on's self test failed: the boot hung before it was done (spec of session 8b, section 7.6). The
+     * Self Test page then shows `Fail` in place of `Pass`. Set by the boot after the reset of the power-on it held up
+     */
+    public selfTestFailed: boolean = false;
+
+    /**
      * @param nav The state of the core's navigation engine: the active waypoint, the mode and the values of the active
      * leg. Created once by the boot, over FPL 0 and the unit's sensors, and reset in place at every power-on
      */
@@ -90,7 +96,7 @@ export class VolatileMemory {
     }
 
     /** Forgets everything, in place */
-    public reset(_evt: PowerEventData): void {
+    public reset(evt: PowerEventData): void {
         this.placeholderChoice.clear();
         Object.assign(this.vorPage, freshWaypointPage());
         Object.assign(this.ndbPage, freshWaypointPage());
@@ -105,10 +111,15 @@ export class VolatileMemory {
         this.nav1Line2 = 0;
         this.nav1Line4 = 0;
         this.magvar.userMagvar = 0;
-        //The Direct To is dropped at every power-on: it never survived a relaunch of the KLN 89 trainer, which models no
-        //time off (2026-10-25, #422), and the KLN 90B drops it after a long power-off. Whether a short power-off keeps it
-        //is session 8b's
-        this.nav.activeWaypoint.dropDirectTo();
+        this.selfTestFailed = false;
+        //The page the unit starts on is the last active waypoint's, read before a Direct To can change it (the KLN 90B's
+        //VolatileMemory.reset, #422)
+        this.nav.startPageWaypoint = this.nav.activeWaypoint.lastactiveWaypoint;
+        //The Direct To is dropped after an interruption of more than 5 minutes only (KLN 89 4-47, as the KLN 90B 6-5; spec
+        //of session 8b, section 7.6). The KLN 89 trainer models no time off, so it dropped it at every relaunch (#422)
+        if (isLongInterruption(evt)) {
+            this.nav.activeWaypoint.dropDirectTo();
+        }
         this.nav.resetForPowerOn();
     }
 
