@@ -22,7 +22,8 @@ import {ReferenceAirportSearch} from "./data/navdata/ReferenceAirport";
 import {NearestVor} from "./data/navdata/NearestVor";
 import {Interconnect} from "./Interconnect";
 import {InputsTick} from "./InputsTick";
-import {MAX_USER_WAYPOINTS} from "./settings/KLN89BUserWaypoints";
+import {KLN89BUserWaypointSettings, KLN89BUserWaypointSettingsTypes, MAX_USER_WAYPOINTS} from "./settings/KLN89BUserWaypoints";
+import {UserWaypointPersistor} from "./settings/UserWaypointPersistor";
 import {Airdata} from "@klncore/inputs/Airdata";
 import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
 import {Database} from "@klncore/data/navdata/Database";
@@ -66,8 +67,11 @@ const KEY_MAIN_MINUS = 189;
 /** How often the pending facility calls are looked at, in ms */
 const PENDING_CHECK_MS = 1000;
 
-/** The scan lists of the waypoint pages built so far; the USR pages come with session 6 */
-const SCANLIST_TYPES: readonly ScanlistType[] = ['apt', 'vor', 'ndb', 'int'];
+/**
+ * The scan lists of the waypoint pages: `sup` is the user waypoints' list, which follows the repository through its sync
+ * topic (spec of session 6, section 8)
+ */
+const SCANLIST_TYPES: readonly ScanlistType[] = ['apt', 'vor', 'ndb', 'int', 'sup'];
 
 export interface PropsReadyEvent {
     propsReady: PageProps;
@@ -83,6 +87,7 @@ export class KLN89BCore {
 
     private readonly userSettings: KLN89BUserSettings;
     private readonly remarkSettings: UserSettingManager<RemarkSettingsTypes>;
+    private readonly waypointSettings: UserSettingManager<KLN89BUserWaypointSettingsTypes>;
     private readonly settingSaveManager: KLN89BSettingSaveManager;
     private readonly hEventPublisher: HEventPublisher;
     private readonly hardware: Hardware = new Hardware();
@@ -97,7 +102,8 @@ export class KLN89BCore {
     constructor(private readonly platform: KLN89BPlatform) {
         this.userSettings = new KLN89BUserSettings(this.bus);
         this.remarkSettings = KLN89BUserRemarkSettings.create(this.bus);
-        this.settingSaveManager = new KLN89BSettingSaveManager(this.bus, this.userSettings, this.remarkSettings);
+        this.waypointSettings = KLN89BUserWaypointSettings.getManager(this.bus);
+        this.settingSaveManager = new KLN89BSettingSaveManager(this.bus, this.userSettings, this.remarkSettings, this.waypointSettings);
         const key = saveKey(SimVar.GetSimVarValue('ATC MODEL', SimVarValueType.String));
         console.log(key);
         this.settingSaveManager.load(key);
@@ -307,6 +313,9 @@ export class KLN89BCore {
             facilityRepository,
         );
         this.watchPendingCalls();
+        //The user waypoints come back from their slots before anything reads the repository: the scan lists, and the check
+        //of the remarks below. The persistor then keeps the slots up to date for the whole session (2-8)
+        new UserWaypointPersistor(this.bus, facilityRepository, this.waypointSettings).restore();
 
         const scanlists = new Scanlists(facilityLoader, this.bus, SCANLIST_TYPES);
         //The variation at the receiver's position. The KLN 89 has no variation of the pilot's and no OBS mode yet
@@ -314,6 +323,9 @@ export class KLN89BCore {
 
         //The airport remarks, loaded with the other settings; the format is 2 from the start, so nothing is migrated (3-50)
         const remarks = new RemarksManager(this.bus, this.remarkSettings, {slotCount: REMARK_SLOT_COUNT, lineLength: REMARK_LINE_LENGTH});
+        //#563: a remark whose waypoint no longer exists is dropped. The restore of the user waypoints above
+        //goes before this call, or their remarks would be dropped as missing
+        reportErrors(remarks.dropMissing(facilityLoader, facilityRepository), this.bus);
         //Its searches open sessions at the facility database, which the boot does not wait for: a call that waits or fails
         //reports its error and blocks nothing
         const nearestUtils = new NearestUtils(facilityLoader);
@@ -333,6 +345,7 @@ export class KLN89BCore {
             indicator: indicator,
             database: new Database(() => clock.now()),
             facilityLoader: facilityLoader,
+            facilityRepository: facilityRepository,
             referenceAirport: new ReferenceAirportSearch(facilityLoader, magvar),
             gps: gps,
             scanlists: scanlists,

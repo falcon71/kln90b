@@ -16,6 +16,8 @@ import {LatitudeEditor} from '../../src/controls/editors/LatitudeEditor';
 import {LongitudeEditor} from '../../src/controls/editors/LongitudeEditor';
 import {OffsetEditor} from '../../src/controls/editors/OffsetEditor';
 import {ZoneSelect} from '../../src/controls/selects/ZoneSelect';
+import {RadialEditor} from '../../src/controls/editors/RadialEditor';
+import {DistanceEditor} from '../../src/controls/editors/DistanceEditor';
 
 // Pages for the tests of the page area, outside the page tree. A file of .ts without JSX: the pages build their
 // elements with FSComponent.buildComponent, as the JSX of the units compiles to
@@ -434,9 +436,9 @@ export class EditorsTestPage extends FullScreenPage {
         offset: OffsetEditor
     }>;
     readonly cursorController: CursorController;
-    /** The values of the coordinates and the offset, which their editors show and set */
-    public latitude = 42 + 56.92 / 60;
-    public longitude = -(89 + 55.09 / 60);
+    /** The values of the coordinates and the offset, which their editors show and set; a null coordinate is not entered */
+    public latitude: number | null = 42 + 56.92 / 60;
+    public longitude: number | null = -(89 + 55.09 / 60);
     public offset = 0;
     /** Every date the date editor passed on, and how often it found an invalid date */
     public readonly dates: CalendarDate[] = [];
@@ -452,8 +454,12 @@ export class EditorsTestPage extends FullScreenPage {
             }),
             time: new TimeEditor(zoneNow, (hours, minutes) => props.clock.set(props.timezones.withZoneTime(props.clock.now(), hours, minutes))),
             zone: new ZoneSelect(props.timezones),
-            latitude: new LatitudeEditor(() => this.latitude, value => this.latitude = value),
-            longitude: new LongitudeEditor(() => this.longitude, value => this.longitude = value),
+            latitude: new LatitudeEditor(() => this.latitude, value => {
+                this.latitude = value;
+            }),
+            longitude: new LongitudeEditor(() => this.longitude, value => {
+                this.longitude = value;
+            }),
             offset: new OffsetEditor(() => this.offset, value => this.offset = value),
         });
         this.children.get('date').onInvalid = () => this.invalidDates++;
@@ -469,6 +475,76 @@ export class EditorsTestPage extends FullScreenPage {
             c.get('offset').render(), ' '.repeat(17),
         );
     }
+}
+
+/**
+ * A page over the whole screen with the radial and the distance editor of USR 2, over values of its own: the radial in
+ * degrees and the distance in NM, null for none.
+ *
+ * ```
+ * row 0  |313.3<deg>                 |   radial 0-5
+ * row 1  | 10.0nm                |   distance 0-6, the unit of SET 8 in 5 and 6
+ * ```
+ *
+ * The cursor is off when the page appears; CRSR puts it on the radial.
+ */
+export class MeasureEditorsTestPage extends FullScreenPage {
+    readonly children: UIElementChildren<{ radial: RadialEditor, distance: DistanceEditor }>;
+    readonly cursorController: CursorController;
+    public radial: number | null = null;
+    public distance: number | null = null;
+    /** Every value the editors passed on, in order */
+    public readonly radials: number[] = [];
+    public readonly distances: number[] = [];
+
+    constructor(props: PageProps) {
+        super(props);
+        this.children = new UIElementChildren({
+            radial: new RadialEditor(() => this.radial, value => {
+                this.radials.push(value);
+                this.radial = value;
+            }),
+            distance: new DistanceEditor(props, () => this.distance, value => {
+                this.distances.push(value);
+                this.distance = value;
+            }),
+        });
+        this.cursorController = new CursorController(this.children);
+    }
+
+    render(): VNode {
+        const c = this.children;
+        return pre(
+            c.get('radial').render(), `${' '.repeat(COLUMNS - 6)}\n`,
+            c.get('distance').render(), `${' '.repeat(COLUMNS - 7)}\n`,
+            `${' '.repeat(COLUMNS)}\n`,
+            ' '.repeat(COLUMNS),
+        );
+    }
+}
+
+/** Boots a powered unit, shows the radial and distance test page and turns the cursor on, which puts it on the radial */
+export async function measureEditorsUnit(options: BootOptions = {}): Promise<{ unit: HeadlessUnit, props: PageProps, page: MeasureEditorsTestPage }> {
+    const {unit, props} = await poweredUnit(options);
+    const page = new MeasureEditorsTestPage(props);
+    await showOverlayTestPage(unit, page);
+    unit.panel.crsr();
+    await unit.ticks();
+    return {unit, props, page};
+}
+
+/**
+ * Types the digits into the editor that has the cursor, part by part: the first click of a part not entered gives 0,
+ * so a digit takes one click more than its value; the outer knob moves to the next part
+ */
+export async function enterDigits(unit: HeadlessUnit, digits: string): Promise<void> {
+    for (let i = 0; i < digits.length; i++) {
+        if (i > 0) {
+            unit.panel.outer(1);
+        }
+        unit.panel.inner(Number(digits.charAt(i)) + 1);
+    }
+    await unit.ticks();
 }
 
 /** The screen of one flash cycle: the text, the masks of the lit ticks and the mask of the dark tick */

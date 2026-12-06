@@ -1,9 +1,12 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {BootOptions, bootUnit, HeadlessUnit} from '../harness/boot';
-import {GPSSatelliteState, ICAO} from '@microsoft/msfs-sdk';
+import {GPSSatelliteState, ICAO, UserFacility, UserFacilityType} from '@microsoft/msfs-sdk';
 import {PropsReadyEvent} from '../../src/KLN89BCore';
 import {PageProps} from '../../src/pages/Page';
 import {KLN89BUserSettings} from '../../src/settings/KLN89BUserSettings';
+import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
+import {USER_WAYPOINT} from '@klncore/data/navdata/IcaoBuilder';
+import {MAX_USER_WAYPOINTS} from '../../src/settings/KLN89BUserWaypoints';
 import {REMARK_LINE_LENGTH} from '../../src/settings/KLN89BUserRemarkSettings';
 
 afterEach(() => {
@@ -205,6 +208,77 @@ describe('the storage of the KLN 89B', () => {
         expect(second!.userSettings.getSetting('lastApt').get()).toBe(kaig);
         expect(second!.remarks.getRemarks(ICAO.value('A', 'K1', '', 'KAIG'))).toEqual([pad('HELLO'), pad(''), pad('LAST')]);
         expect(second!.remarks.getRemarks(ICAO.value('A', 'K1', '', 'KXYZ'))).toEqual([pad(''), pad(''), pad('')]);
+    });
+
+    it('user waypoints and lastUsr are saved under KLN89B keys and come back in a new boot', async () => {
+        const kln90bWaypoints = {
+            ...KLN90B_STORAGE,
+            'TEST.profile_1.wpt0': 'KLN 90B waypoint slot',
+        };
+        const read = vi.spyOn(globalThis as any, 'GetStoredData');
+        let props: PageProps | undefined;
+        const unit = await bootUnit({
+            storage: kln90bWaypoints,
+            beforeInit: core => core.bus.getSubscriber<PropsReadyEvent>().on('propsReady').handle(p => props = p),
+        });
+        expect(props!.userSettings.getSetting('lastUsr').get()).toBe('');
+        // Nothing is in the repository before the unit adds something: the KLN 90B slot is not read
+        const repository = KLNFacilityRepository.getRepository(unit.core.bus, MAX_USER_WAYPOINTS);
+        expect(repository.size()).toBe(0);
+
+        const icaoStruct = ICAO.value('U', USER_WAYPOINT, '', 'HOME');
+        repository.add({
+            icao: ICAO.valueToStringV2(icaoStruct), icaoStruct, name: '', lat: 47.25, lon: -8.5, region: USER_WAYPOINT, city: '',
+            isTemporary: false, userFacilityType: UserFacilityType.LAT_LONG,
+        } as UserFacility);
+        const home = ICAO.valueToStringV2(icaoStruct);
+        props!.userSettings.getSetting('lastUsr').set(home);
+        unit.panel.power();
+        await unit.ticks(4);
+        unit.panel.power();
+        await unit.ticks(4);
+
+        const storage = unit.storage();
+        expect(storage['KLN89B.TEST.profile_1.usr0']).toBe(home + ';47.2500000;-8.5000000');
+        expect(storage['KLN89B.TEST.profile_1.lastUsr']).toBe(home);
+        for (const key of Object.keys(storage).filter(key => !(key in kln90bWaypoints))) {
+            expect(key).toMatch(/^KLN89B\./);
+        }
+        for (const [key, value] of Object.entries(kln90bWaypoints)) {
+            expect(storage[key]).toEqual(value);
+        }
+        for (const [key] of read.mock.calls) {
+            expect(key).toMatch(/^persistent-setting\.KLN89B\./);
+        }
+
+        // The sim restart: a new unit over the saved storage has the waypoint in its repository, and its last waypoint
+        let second: PageProps | undefined;
+        const unit2 = await bootUnit({
+            storage,
+            beforeInit: core => core.bus.getSubscriber<PropsReadyEvent>().on('propsReady').handle(p => second = p),
+        });
+        const restored = KLNFacilityRepository.getRepository(unit2.core.bus, MAX_USER_WAYPOINTS).get(icaoStruct)!;
+        expect(restored.lat).toBeCloseTo(47.25, 7);
+        expect(restored.lon).toBeCloseTo(-8.5, 7);
+        expect(second!.userSettings.getSetting('lastUsr').get()).toBe(home);
+    });
+
+    it('keeps the remark of a user waypoint through the boot: the restore of the waypoints runs before the check of the remarks (#563)', async () => {
+        const icaoStruct = ICAO.value('U', USER_WAYPOINT, '', 'HOME');
+        const home = ICAO.valueToStringV2(icaoStruct);
+        const gone = ICAO.valueToStringV2(ICAO.value('U', USER_WAYPOINT, '', 'GONE'));
+        let props: PageProps | undefined;
+        await bootUnit({
+            storage: {
+                'KLN89B.TEST.profile_1.usr0': home + ';47.2500000;-8.5000000',
+                'KLN89B.TEST.profile_1.rmk0': home + pad('MINE') + pad('') + pad(''),
+                'KLN89B.TEST.profile_1.rmk1': gone + pad('NONE') + pad('') + pad(''),
+            },
+            beforeInit: core => core.bus.getSubscriber<PropsReadyEvent>().on('propsReady').handle(p => props = p),
+        });
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(props!.remarks.hasRemarks(icaoStruct)).toBe(true);
+        expect(props!.remarks.hasRemarks(ICAO.value('U', USER_WAYPOINT, '', 'GONE'))).toBe(false);
     });
 
     it('keeps the memory of the receiver under KLN89B. and neither reads nor writes the KLN 90B memory', async () => {

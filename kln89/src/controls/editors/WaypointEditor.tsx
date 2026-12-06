@@ -26,8 +26,8 @@ export interface WaypointEditorOptions {
     /** True: WaypointConfirmPage before entered() */
     approval: boolean;
     /**
-     * What an ident that no waypoint has does at ENT: 'creation' (the creation of a user waypoint, which does nothing
-     * until session 6; the entry stays open), or the owner's callback
+     * What an ident that no waypoint has does at ENT: 'creation' (the creation of a user waypoint with the ident,
+     * UserWaypointCreationPage, ending in the approval), or the owner's callback
      */
     unknown: 'creation' | (() => void);
     /**
@@ -263,10 +263,11 @@ export class WaypointEditor implements Field {
             return EnterResult.Not_Handled;
         }
         if (facilities.length === 0) {
-            if (this.options.unknown !== 'creation') {
+            if (this.options.unknown === 'creation') {
+                this.startCreation(ident);
+            } else {
                 this.options.unknown();
             }
-            //'creation' does nothing until session 6 builds the creation of a user waypoint: the entry stays open
             return EnterResult.Handled_Keep_Focus;
         }
         let facility: Facility | null = facilities[0];
@@ -319,6 +320,29 @@ export class WaypointEditor implements Field {
             this.open = false;
             this.awaiting = true;
         }
+    }
+
+    /**
+     * The creation of a user waypoint with the ident (UserWaypointCreationPage; spec of session 6, section 7): the entry
+     * waits for it as for an approval. A waypoint it creates or finds goes on to the approval; CLR on its choices closes
+     * the entry with the old value
+     */
+    private startCreation(ident: string): void {
+        const count = this.searchCount;
+        this.props.pageManager.getMainPage()!.startUserWaypointCreation(ident, this, {
+            created: facility => {
+                if (count === this.searchCount) {
+                    this.goOn(facility);
+                }
+            },
+            cleared: () => {
+                if (count === this.searchCount) {
+                    this.close();
+                }
+            },
+        });
+        this.open = false;
+        this.awaiting = true;
     }
 
     public clear(): boolean {

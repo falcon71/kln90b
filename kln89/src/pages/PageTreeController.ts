@@ -101,16 +101,22 @@ export class PageTreeController {
         }
     }
 
+    /** A new page of the slot, or the page that stands in for it (FourLinePage.standIn) */
     private createPage(type: new (props: PageProps) => FourLinePage): FourLinePage {
-        return new type(this.props);
+        return new type(this.props).standIn();
     }
 
+    /**
+     * The group and the page of the slot the page stands in: the slot that is the page's slot class or a class it extends
+     * (FourLinePage.slotClass), so that a page outside the tree that stands in for a slot is found there
+     */
     private getPageIndices(page: FourLinePage): [number, number] {
+        const slotClass = page.slotClass();
         for (let pageIndex = 0; pageIndex < this.tree.length; pageIndex++) {
             const subPageTree = this.tree[pageIndex];
             for (let subpageIndex = 0; subpageIndex < subPageTree.length; subpageIndex++) {
                 const subpage = subPageTree[subpageIndex];
-                if (page instanceof subpage) {
+                if (slotClass === subpage || slotClass.prototype instanceof subpage) {
                     return [pageIndex, subpageIndex];
                 }
             }

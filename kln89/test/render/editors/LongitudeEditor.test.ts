@@ -4,6 +4,7 @@ import {HeadlessUnit} from '../../harness/boot';
 
 // The longitude editor of the test page in cells 0 to 10 of row 2, W 89\u00B055.09' at the start
 
+const D = String.fromCharCode(0xB0);
 const REST = '.'.repeat(12);
 const BLANKS = ' '.repeat(12);
 
@@ -29,6 +30,29 @@ describe('the longitude editor', () => {
     it('shows a blank for the leading zero while closed, underlined as a whole with the cursor', async () => {
         const {unit} = await onLongitude();
         expect(await row2(unit)).toEqual(['W 89\u00B055.09\'' + BLANKS, 'UUUUUUUUUUU' + REST, 'uuuuuuuuuuu' + REST]);
+    });
+
+    it('shows the template of underscores without a value, underlined as a whole with the cursor', async () => {
+        const {unit, page} = await onLongitude();
+        page.longitude = null;
+        expect(await row2(unit)).toEqual(["____" + D + "__.__'" + BLANKS, 'UUUUUUUUUUU' + REST, 'uuuuuuuuuuu' + REST]);
+    });
+
+    it('enters a longitude over the template, and CLR brings the template back', async () => {
+        const {unit, page} = await onLongitude();
+        page.longitude = null;
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(longitude(unit)).toBe("W___" + D + "__.__'");
+        unit.panel.clr();
+        await unit.ticks();
+        expect(longitude(unit)).toBe("____" + D + "__.__'");
+        unit.panel.inner(1);
+        unit.panel.outer(1);
+        unit.panel.inner(2);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(page.longitude).toBe(-10);
     });
 
     it('opens with W in reverse video and underscores, clockwise and counterclockwise', async () => {

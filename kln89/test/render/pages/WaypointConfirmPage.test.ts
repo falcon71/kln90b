@@ -9,6 +9,9 @@ import {PageProps} from '../../../src/pages/Page';
 import {Set1Page} from '../../../src/pages/Set1Page';
 import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
 import {Vor1Page} from '../../../src/pages/VorPage';
+import {Usr1Page} from '../../../src/pages/UsrPage';
+import {addUserWaypoint} from '../../harness/userWaypoints';
+import {poweredUnit} from '../../harness/pages';
 import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page} from '../../../src/pages/AptPage';
 
 const D = '\u00B0';
@@ -492,6 +495,73 @@ describe('the approval of an airport shows its APT pages', () => {
         expect(mainPage(second.unit).getPage()).toBeInstanceOf(Set1Page);
         expect(pageRows(second.unit)[0]).toBe('INIT POS:       ');
         expect(second.unit.errors).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('the approval of a user waypoint shows its USR pages', () => {
+    const ZQA = {lat: 47 + 10 / 60, lon: 8 + 20 / 60};
+    const REF_ROW = 1;
+    const REF_COLUMN = 16;
+
+    /** INT 2 of BADAN with the cursor on Ref, and the user waypoint ZQA stored */
+    async function refUnit(): Promise<HeadlessUnit> {
+        const {unit, props} = await poweredUnit({
+            facilities: testDatabase(),
+            storage: {'KLN89B.TEST.profile_1.lastInt': icaoV2(testFacility('BADAN', 'W')), [SET5_KEY]: 'A'},
+        });
+        addUserWaypoint(props, 'ZQA', ZQA.lat, ZQA.lon);
+        await showPage(unit, 'INT', 2);
+        await unit.ticks(2);
+        unit.panel.crsr();
+        unit.panel.outer(5);
+        await unit.ticks();
+        await typeIdent(unit, 'ZQA', REF_ROW, REF_COLUMN);
+        unit.panel.ent();
+        await unit.ticks(2);
+        return unit;
+    }
+
+    it('a user waypoint is approved on USR 1 to 3', async () => {
+        const unit = await refUnit();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        const looks = await flashLooks(unit);
+        expect(looks.text[0].substring(7, 12)).toBe(' ZQA ');
+        expect(looks.text[3].substring(0, 6)).toBe('USR 1 ');
+        expect(looks.lit[0].substring(7, 13)).toBe('.IIIII');
+        expect(looks.dark[0].substring(7, 13)).toBe('.BBBBB');
+        expect(looks.text[2].substring(0, 2)).toBe(ENT_PROMPT);
+        for (const id of ['USR 2 ', 'USR 3 ', 'USR 1 ']) {
+            unit.panel.inner(1);
+            await unit.ticks(2);
+            expect(pageId(unit)).toBe(id);
+            expect(pageRows(unit)[0]).toBe(' ZQA            ');
+        }
+        unit.panel.inner(-1);
+        await unit.ticks(2);
+        expect(pageId(unit)).toBe('USR 3 ');
+        unit.panel.ent();
+        await unit.ticks(2);
+        expect(pageRows(unit)[1]).toBe(' Ref:    ZQA    ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it("the approval's USR 2 shows the nearest VOR", async () => {
+        const unit = await refUnit();
+        unit.panel.inner(1);
+        await unit.ticks(3);
+        expect(pageId(unit)).toBe('USR 2 ');
+        expect(pageRows(unit)).toEqual([' ZQA            ', ' Ref:    KLO    ', ` Rad:   203.4${D}  `, ' Dis:   19.5nm  ']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CRSR on the approval leaves the unit on the USR page of the waypoint with the cursor on its ident', async () => {
+        const unit = await refUnit();
+        unit.panel.crsr();
+        await unit.ticks(2);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Usr1Page);
+        expect(pageRows(unit)[0]).toBe(' ZQA            ');
+        expect(await cursorCells(unit)).toEqual(['r0 8-8']);
         expect(unit.errors).toEqual([]);
     });
 });

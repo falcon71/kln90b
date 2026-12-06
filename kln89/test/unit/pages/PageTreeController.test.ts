@@ -114,3 +114,55 @@ describe('FourLinePage.setCurrentPage', () => {
         expect(page.currentPage).toBe(1);
     });
 });
+
+/** A page outside the tree that stands in the slot of ScreensPage, as USR 0 stands in the slot of the page it replaced */
+class StandInPage extends TestPage {
+    readonly pageNumber = 0;
+
+    slotClass(): new (props: PageProps) => FourLinePage {
+        return ScreensPage;
+    }
+}
+
+/** A subclass of a slot is found in that slot */
+class ScreensSubPage extends ScreensPage {
+}
+
+describe('PageTreeController, the slot of a page', () => {
+    it('a page that names another slot is found in that slot', () => {
+        const changed: FourLinePage[] = [];
+        const controller = new PageTreeController(TREE, new StandInPage(PROPS), PROPS, page => changed.push(page));
+        controller.moveSubpage(1);
+        expect(shown(controller)).toBe('LastPage 0');
+
+        controller.setPage(new StandInPage(PROPS));
+        controller.moveSubpage(-1);
+        expect(shown(controller)).toBe('FirstPage 0');
+    });
+
+    it('a subclass of a slot is found in that slot', () => {
+        const controller = new PageTreeController(TREE, new ScreensSubPage(PROPS), PROPS, () => undefined);
+        controller.moveSubpage(-1);
+        expect(shown(controller)).toBe('FirstPage 0');
+    });
+});
+
+/** A page of the tree that asks for another page to stand in for it, as USR 1 asks for USR 0 */
+class AskingPage extends TestPage {
+    readonly pageNumber = 3;
+
+    standIn(): FourLinePage {
+        return new StandInPage(PROPS);
+    }
+}
+
+describe('PageTreeController, a stand-in', () => {
+    it('shows the page that stands in for the page of the slot it selects', () => {
+        const changed: FourLinePage[] = [];
+        const tree: PageTree = [[FirstPage, ScreensPage, AskingPage]];
+        const controller = new PageTreeController(tree, new FirstPage(PROPS), PROPS, page => changed.push(page));
+        controller.moveSubpage(-1);
+        expect(shown(controller)).toBe('StandInPage 0');
+        expect(changed.map(page => page.constructor.name)).toEqual(['StandInPage']);
+    });
+});

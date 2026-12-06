@@ -10,7 +10,7 @@ import {IntersectionSelector} from "../controls/selects/IntersectionSelector";
 import {TextDisplay} from "../controls/displays/TextDisplay";
 import {BearingField} from "../controls/BearingField";
 import {WaypointEditor} from "../controls/editors/WaypointEditor";
-import {DEGREE, formatDistance4} from "../data/Format";
+import {DEGREE, formatDistance4, formatRadial} from "../data/Format";
 import {showPosition} from "./WaypointRows";
 
 /** The glyph of a cell that is not entered: the underscore of the editors */
@@ -127,8 +127,8 @@ type Int2Children = {
  *
  * - The cursor stops on the ident's cells and then on `Ref` (the trainer, 2026-12-05).
  * - `Ref` is an untyped ident field (WaypointEditor) that takes any waypoint through its approval
- *   (WaypointConfirmPage), pushed over this page; an ident without a waypoint would open the creation of a user
- *   waypoint, which session 6 builds, and does nothing until then. While the entry is open, Rad and Dis are dashed. The
+ *   (WaypointConfirmPage), pushed over this page; an ident without a waypoint opens the creation of a user
+ *   waypoint (UserWaypointCreationPage), which ends in the approval. While the entry is open, Rad and Dis are dashed. The
  *   approved reference replaces the automatic one, and the cursor stays on `Ref` (spec of session 4, section 8; the
  *   trainer).
  * - The entered reference holds while this page stays, also with the cursor off; an answer of the nearest VOR's search
@@ -150,6 +150,8 @@ export class Int2Page extends IntPage {
     private drawnEntry = false;
     /** Counts the searches, so that an answer for a former intersection is dropped */
     private referenceSearch = 0;
+    /** The intersection the last search was for, so that one that changed without changeFacility is searched in the tick */
+    private searchedFacility: Facility | null = null;
 
     /**
      * @param props the services
@@ -199,6 +201,7 @@ export class Int2Page extends IntPage {
     private searchReference(): void {
         const facility = this.facility;
         const search = ++this.referenceSearch;
+        this.searchedFacility = facility;
         this.reference = null;
         this.enteredReference = null;
         this.requiresRedraw = true;
@@ -228,7 +231,14 @@ export class Int2Page extends IntPage {
         );
     }
 
+    /**
+     * The intersection given back when the page before was left on an ident without a match changes the state after
+     * this page was built, without changeFacility (WaypointPage.tick): it is searched here
+     */
     tick(blink: boolean): void {
+        if (this.facility !== this.searchedFacility) {
+            this.searchReference();
+        }
         const entry = this.children.get('reference').isEntered;
         if (entry !== this.drawnEntry) {
             this.drawnEntry = entry;
@@ -250,8 +260,7 @@ export class Int2Page extends IntPage {
         const from = new GeoPoint(reference.lat, reference.lon);
         const radialTrue = from.bearingTo(facility.lat, facility.lon);
         const radial = MagVar.trueToMagnetic(radialTrue, KLNMagvar.getReferenceMagvar(reference));
-        const tenths = Math.round((((radial % 360) + 360) % 360) * 10) % 3600;
-        c.get('radial').text = `${(tenths / 10).toFixed(1).padStart(5, ' ')}${DEGREE}`;
+        c.get('radial').text = formatRadial(radial);
         const distanceNm = UnitType.GA_RADIAN.convertTo(from.distance(facility.lat, facility.lon), UnitType.NMILE);
         const unitFormat = this.props.unitFormat;
         c.get('distance').text = `${formatDistance4(unitFormat.distance(distanceNm)).padStart(5, ' ')}${unitFormat.distanceUnit()}`;

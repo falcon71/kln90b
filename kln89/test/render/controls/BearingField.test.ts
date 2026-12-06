@@ -96,6 +96,17 @@ describe('BearingField', () => {
         expect(row(unit).substring(0, 14)).toBe(`> 34\u00B0To ${distance}nm`);
     });
 
+    it('shows the bearing 0 for a waypoint at the present position, To and Fr (the KLN 89 trainer, 2026-12-05)', async () => {
+        const {unit, page} = await bearingUnit('KLO', {position: KLO});
+        expect(row(unit)).toBe(`>  0\u00B0To  0.0nm  `);
+        unit.panel.crsr();
+        await unit.ticks();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(page.to).toBe(false);
+        expect(row(unit)).toBe(`>  0\u00B0Fr  0.0nm  `);
+    });
+
     it('uses TRA\'s variation for its radial', async () => {
         const {unit, props, page} = await bearingUnit('TRA', {});
         page.to = false;

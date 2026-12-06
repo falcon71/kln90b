@@ -120,6 +120,32 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
         return false;
     }
 
+    /**
+     * The slot of the page tree the page stands in, which the tree controller looks the page up by: its own class by
+     * default. A page outside the tree that stands in for a page of the tree names that page's class, so that the type
+     * keeps that page number (USR 0, which replaces the USR page shown; spec of session 6, section 6.6)
+     */
+    public slotClass(): new (props: PageProps) => FourLinePage {
+        return this.constructor as new (props: PageProps) => FourLinePage;
+    }
+
+    /**
+     * The page the page tree shows when it selects this page: this page by default. A page whose state asks for another
+     * page at once returns that one, built over the same state, and is not shown (Usr1Page to Usr3Page return USR 0 when
+     * the type has no user waypoint), so that no display tick shows it first
+     */
+    public standIn(): FourLinePage {
+        return this;
+    }
+
+    /**
+     * Whether the inner knob with the cursor off walks the pages of the type while the page is the base page. USR 0 says
+     * no: there the knob does nothing (spec of session 6, section 6.2; the KLN 89 trainer, 2026-12-05)
+     */
+    public innerKnobWalksPages(): boolean {
+        return true;
+    }
+
     /** Whether MainPage shows the page bar over the page type. The pages without one are listed in docs/font.md */
     public hasPageBar(): boolean {
         return this.pageType !== null;

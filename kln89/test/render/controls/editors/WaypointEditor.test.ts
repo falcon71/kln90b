@@ -8,6 +8,7 @@ import {SET5_KEY, typeIdent} from '../../../harness/identEntry';
 import {PageProps} from '../../../../src/pages/Page';
 import {Set1Page} from '../../../../src/pages/Set1Page';
 import {WaypointConfirmPage} from '../../../../src/pages/WaypointConfirmPage';
+import {UserWaypointCreationPage} from '../../../../src/pages/UserWaypointCreationPage';
 import {WaypointEditor, WaypointEditorOptions} from '../../../../src/controls/editors/WaypointEditor';
 import {testFacility} from '../../../harness/waypointPages';
 import {Facility, ICAO} from '@microsoft/msfs-sdk';
@@ -209,25 +210,26 @@ describe('the untyped ident field on SET 1', () => {
         expect(field(unit)).toBe('ADAME');
     });
 
-    it('does nothing at ENT on an ident without a waypoint: the entry stays open, no message, no error', async () => {
+    it('starts the creation of a user waypoint at ENT on an ident without a waypoint, without a message', async () => {
         const {unit} = await set1Unit('K');
         unit.panel.crsr();
         unit.panel.inner(-1); // J: no waypoint
         await unit.ticks();
         unit.panel.ent();
         await unit.ticks();
-        expect(await fieldLooks(unit)).toEqual({text: 'J    ', lit: 'IUUUU', dark: 'Buuuu', ent: true});
-        expect([unit.screen.text()[2].substring(2, 6), unit.screen.text()[3].substring(0, 6)]).toEqual([' Leg', '*CRSR*']);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(UserWaypointCreationPage);
+        expect(unit.screen.text()[0].substring(7)).toBe(' J     USR at:  ');
         expect(unit.screen.mask().map(row => row.substring(0, 6))).not.toContain('IIIIII');
-        expect(mainPage(unit).getPage()).toBeInstanceOf(Set1Page);
         expect(unit.errors).toEqual([]);
         //A localizer is no waypoint either
         unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Set1Page);
         await typeIdent(unit, 'ILS', ROW, FIELD);
         unit.panel.ent();
         await unit.ticks();
-        expect(mainPage(unit).getPage()).toBeInstanceOf(Set1Page);
-        expect(field(unit)).toBe('ILS  ');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(UserWaypointCreationPage);
+        expect(unit.screen.text()[0].substring(7)).toBe(' ILS   USR at:  ');
         expect(unit.errors).toEqual([]);
     });
 
@@ -471,8 +473,9 @@ describe('the untyped ident field on SET 1', () => {
             expect(field(unit)).toBe('AAVIS');
             unit.panel.ent();
             await unit.ticks();
-            expect(mainPage(unit).getPage()).toBeInstanceOf(Set1Page);
-            expect((await fieldLooks(unit)).lit).toBe('UUUUI');
+            //No waypoint has the ident: its creation starts
+            expect(mainPage(unit).getPage()).toBeInstanceOf(UserWaypointCreationPage);
+            expect(unit.screen.text()[0].substring(7)).toBe(' AAVIS USR at:  ');
             expect(unit.errors).toEqual([]);
         });
 
@@ -486,7 +489,7 @@ describe('the untyped ident field on SET 1', () => {
             expect(unit.errors).toEqual([]);
         });
 
-        it('approves a user waypoint made as a VOR on the placeholder of USR 1', async () => {
+        it('approves a user waypoint made as a VOR on USR 1 (Usr1Page)', async () => {
             const userVor = {...vor('MYVOR', 47.2, 8.2), icaoStruct: ICAO.value('V', 'XX', '', 'MYVOR')};
             const {unit} = await set1Unit('A', {facilities: [...testDatabase(), userVor]});
             unit.panel.crsr();

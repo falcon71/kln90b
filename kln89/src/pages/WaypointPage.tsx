@@ -100,7 +100,7 @@ function isFresh(state: WaypointPageState): boolean {
 }
 
 /**
- * The base of the pages of one waypoint type, APT, VOR, NDB and INT (3-45 to 3-55, the ident 3-13 and 3-21, the scan
+ * The base of the pages of one waypoint type, APT, VOR, NDB, INT and USR (3-45 to 3-57, the ident 3-13 and 3-21, the scan
  * 3-23; spec of session 4, section 8): the waypoint or the typed ident from the volatile memory, the page ident
  * (WaypointSelector), the scan over the type's scan list, and the last waypoint, kept over a power cycle.
  *
@@ -130,15 +130,20 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
     private drawnIdent: string | undefined = undefined;
     /** The state of a page that shows a waypoint for its approval, outside the type's state; null on a page of the tree */
     private readonly approvalState: WaypointPageState | null;
+    /** A state of the page's own in place of the type's, for a page pushed outside the tree; null on a page of the tree */
+    private readonly ownState: WaypointPageState | null;
 
     /**
      * @param props the services
      * @param approval the waypoint to show for its approval (WaypointConfirmPage): the page shows it without changing
      * the type's state, whose waypoint the type's own page keeps. Null for a page of the tree
+     * @param own a state of the page's own, which it shows and changes in place of the type's: the creation of a user
+     * waypoint pushed from an untyped ident field (spec of session 6, section 7). Null for a page of the tree
      */
-    protected constructor(props: PageProps, approval: T | null) {
+    protected constructor(props: PageProps, approval: T | null, own: WaypointPageState | null = null) {
         super(props);
         this.approvalState = approval === null ? null : {facility: approval, ident: approval.icaoStruct.ident, lastMatch: null};
+        this.ownState = own;
         this.lastReal = this.state().facility as T | null;
     }
 
@@ -148,9 +153,9 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
     /** The type's state in the volatile memory */
     protected abstract typeState(): WaypointPageState;
 
-    /** The state the page shows: the type's, or the approval's own */
+    /** The state the page shows: the approval's, else the page's own, else the type's */
     protected state(): WaypointPageState {
-        return this.approvalState ?? this.typeState();
+        return this.approvalState ?? this.ownState ?? this.typeState();
     }
 
     /** Whether the page shows a waypoint for its approval (WaypointConfirmPage) */
@@ -169,7 +174,7 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
     }
 
     /** The setting that keeps the type's last waypoint over a power cycle, as a V2 ICAO string */
-    protected abstract lastSetting(): 'lastApt' | 'lastVor' | 'lastNdb' | 'lastInt';
+    protected abstract lastSetting(): 'lastApt' | 'lastVor' | 'lastNdb' | 'lastInt' | 'lastUsr';
 
     /** The page ident */
     protected abstract selector(): WaypointSelector<T>;
@@ -387,6 +392,28 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
         super.tick(blink);
     }
 
+    /** The last waypoint this page showed, which it gives back when it is left on an ident without a match */
+    protected get lastShown(): T | null {
+        return this.lastReal;
+    }
+
+    /**
+     * Takes over the last waypoint shown from the page this page replaces over the same state, while the state shows no
+     * waypoint: the page then gives that one back when it is left (UsrPage, whose pages replace each other on an ident
+     * without a match)
+     */
+    protected set lastShown(facility: T | null) {
+        this.lastReal = facility;
+    }
+
+    /**
+     * Whether leaving the page gives the last waypoint shown back for an ident without a match. A page whose state
+     * another page has taken over says no (UsrPage)
+     */
+    protected givesBackOnLeave(): boolean {
+        return true;
+    }
+
     /**
      * Leaving the page, by a page change or a power-off: the answers that are still to come change nothing, and an ident
      * without a match gives way to the last waypoint the page showed
@@ -396,7 +423,7 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
         this.scanHandler.cancel();
         this.restoreCount++;
         const state = this.state();
-        if (state.facility === null && this.lastReal !== null) {
+        if (state.facility === null && this.lastReal !== null && this.givesBackOnLeave()) {
             state.facility = this.lastReal;
             state.ident = this.lastReal.icaoStruct.ident;
             state.lastMatch = null;

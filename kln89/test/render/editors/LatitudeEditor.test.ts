@@ -4,6 +4,7 @@ import {HeadlessUnit} from '../../harness/boot';
 
 // The latitude editor of the test page in cells 0 to 10 of row 1, N 42\u00B056.92' at the start
 
+const D = String.fromCharCode(0xB0);
 const REST = '.'.repeat(12);
 const BLANKS = ' '.repeat(12);
 
@@ -39,6 +40,29 @@ describe('the latitude editor', () => {
         unit.panel.inner(-1);
         await unit.ticks();
         expect(latitude(unit)).toBe('N __\u00B0__.__\'');
+    });
+
+    it('shows the template of underscores without a value, underlined as a whole with the cursor', async () => {
+        const {unit, page} = await onLatitude();
+        page.latitude = null;
+        expect(await row1(unit)).toEqual(["_ __" + D + "__.__'" + BLANKS, 'UUUUUUUUUUU' + REST, 'uuuuuuuuuuu' + REST]);
+    });
+
+    it('enters a latitude over the template, and CLR brings the template back', async () => {
+        const {unit, page} = await onLatitude();
+        page.latitude = null;
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(latitude(unit)).toBe("N __" + D + "__.__'");
+        unit.panel.clr();
+        await unit.ticks();
+        expect(latitude(unit)).toBe("_ __" + D + "__.__'");
+        unit.panel.inner(1);
+        unit.panel.outer(1);
+        unit.panel.inner(5);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(page.latitude).toBe(40);
     });
 
     it('opens with N also from a latitude in the south', async () => {

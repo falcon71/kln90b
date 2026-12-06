@@ -24,6 +24,8 @@ export type KLN89BUserSettingsTypes = CoreUserSettingsTypes & {
     lastInt: string;
     /** The last airport the APT pages showed, an ICAO in the format V2; empty for none */
     lastApt: string;
+    /** The last user waypoint the USR pages showed, an ICAO in the format V2; empty for none */
+    lastUsr: string;
 }
 
 export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSettingsTypes> {
@@ -100,6 +102,10 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
             },
             {
                 name: "lastApt",
+                defaultValue: '',
+            },
+            {
+                name: "lastUsr",
                 defaultValue: '',
             },
         ]);

@@ -11,6 +11,7 @@ import {DataBasePage} from '../../src/pages/startup/DataBasePage';
 import {Reference} from '../../src/data/navdata/ReferenceAirport';
 import {StartupDuplicateWaypointPage} from '../../src/pages/startup/StartupDuplicateWaypointPage';
 import {WaypointConfirmPage} from '../../src/pages/WaypointConfirmPage';
+import {UserWaypointCreationPage} from '../../src/pages/UserWaypointCreationPage';
 import {testDatabase} from '../harness/navdata';
 import {SET5_KEY, typeIdent} from '../harness/identEntry';
 import {GatedFacilityClient} from '../harness/GatedFacilityClient';
@@ -528,10 +529,14 @@ describe('the WPT field of the Initialization page', () => {
         await unit.ticks(2);
     }
 
-    /** No approval, no Duplicate Waypoint page: the Initialization page shows */
+    /**
+     * No approval, no Duplicate Waypoint page, no creation of a user waypoint (WPT: keeps its own unknown, spec of session
+     * 6, section 7): the Initialization page shows
+     */
     function onInitializationPage(unit: HeadlessUnit): void {
         expect(overlayPage(unit)).toBeInstanceOf(InitializationPage);
         expect(mainPage(unit).getPage()).not.toBeInstanceOf(WaypointConfirmPage);
+        expect(mainPage(unit).getPage()).not.toBeInstanceOf(UserWaypointCreationPage);
     }
 
     it('takes the VOR TRA with one ENT: its position, the ident kept, the reference searched again, the cursor on Ok?', async () => {

@@ -1,10 +1,12 @@
 import {describe, expect, it} from 'vitest';
 import {Facility} from '@microsoft/msfs-sdk';
-import {intersection} from '@klncore/testing/navdata/builders';
+import {airport, intersection} from '@klncore/testing/navdata/builders';
 import {flashLooks, mainPage, poweredUnitWithoutFix, START_UP_MS} from '../../harness/pages';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {duplicateWaypoints, testDatabase} from '../../harness/navdata';
 import {pageRows, showPage} from '../../harness/waypointPages';
+import {poweredUnit} from '../../harness/pages';
+import {addUserWaypoint} from '../../harness/userWaypoints';
 import {SET5_KEY, typeIdent} from '../../harness/identEntry';
 import {Set1Page} from '../../../src/pages/Set1Page';
 import {DuplicateWaypointPage} from '../../../src/pages/DuplicateWaypointPage';
@@ -355,5 +357,20 @@ describe('the Duplicate Waypoint page', () => {
         expect(looks.text[2].substring(0, 2)).toBe('  ');
         expect(pageRows(unit)).toEqual([KLO_HEADER, ' 0              ', '                ', '                ']);
         expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('a user waypoint made by the unit on the Duplicate Waypoint page', () => {
+    it("a user waypoint's area on the Duplicate Waypoint page is blank", async () => {
+        const {unit, props} = await poweredUnit({
+            facilities: [...testDatabase(), airport('KAAA', 47.0, 8.0, {region: 'K1'})],
+            storage: {[SET5_KEY]: 'A'},
+        });
+        addUserWaypoint(props, 'KAAA', 47.1, 8.0);
+        await showPage(unit, 'SET', 1);
+        unit.panel.crsr();
+        await unit.ticks();
+        await enterIdent(unit, 'KAAA');
+        expect(pageRows(unit)).toEqual(['KAAA  Typ Area  ', ' 2  1 APT USA?  ', '    2 USR    ?  ', '                ']);
     });
 });

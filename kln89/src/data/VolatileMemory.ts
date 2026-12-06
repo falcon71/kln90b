@@ -2,7 +2,7 @@ import {Facility, IcaoValue} from "@microsoft/msfs-sdk";
 import {PowerEventData} from "@klncore/PowerEvent";
 import {MagvarState} from "@klncore/data/navdata/KLNMagvar";
 
-/** What a waypoint page (VOR, NDB, INT) shows, kept over a page change */
+/** What a waypoint page (APT, VOR, NDB, INT, USR) shows, kept over a page change */
 export interface WaypointPageState {
     /** null: no match, or nothing loaded yet */
     facility: Facility | null;
@@ -12,12 +12,30 @@ export interface WaypointPageState {
     lastMatch: IcaoValue | null;
 }
 
+/**
+ * The values of a user waypoint's creation entered so far (spec of session 6, section 6.1): each null until entered.
+ * Both forms, L/L on USR 1 and R/D on USR 2, belong to one creation
+ */
+export interface UserWaypointCreation {
+    latitude: number | null;
+    longitude: number | null;
+    reference: Facility | null;
+    radial: number | null;
+    distance: number | null;
+}
+
+/** What the USR pages show: a waypoint page's state and the creation in progress, null while none runs */
+export interface UsrPageState extends WaypointPageState {
+    creation: UserWaypointCreation | null;
+}
+
 /** The bearing line's choice of each page that has one: true for To, false for Fr */
 export interface BearingChoices {
     vor: boolean;
     ndb: boolean;
     int: boolean;
     apt: boolean;
+    usr: boolean;
 }
 
 /**
@@ -40,8 +58,9 @@ export class VolatileMemory {
     public readonly ndbPage: WaypointPageState = freshWaypointPage();
     public readonly intPage: WaypointPageState = freshWaypointPage();
     public readonly aptPage: WaypointPageState = freshWaypointPage();
+    public readonly usrPage: UsrPageState = freshUsrPage();
 
-    public readonly bearingTo: BearingChoices = {vor: true, ndb: true, int: true, apt: true};
+    public readonly bearingTo: BearingChoices = {vor: true, ndb: true, int: true, apt: true, usr: true};
 
     /**
      * The state of KLNMagvar. The KLN 89 has no variation of the pilot's and no OBS mode yet, so nothing in it changes:
@@ -56,10 +75,12 @@ export class VolatileMemory {
         Object.assign(this.ndbPage, freshWaypointPage());
         Object.assign(this.intPage, freshWaypointPage());
         Object.assign(this.aptPage, freshWaypointPage());
+        Object.assign(this.usrPage, freshUsrPage());
         this.bearingTo.vor = true;
         this.bearingTo.ndb = true;
         this.bearingTo.int = true;
         this.bearingTo.apt = true;
+        this.bearingTo.usr = true;
         this.magvar.userMagvar = 0;
     }
 
@@ -67,4 +88,8 @@ export class VolatileMemory {
 
 function freshWaypointPage(): WaypointPageState {
     return {facility: null, ident: '', lastMatch: null};
+}
+
+function freshUsrPage(): UsrPageState {
+    return {...freshWaypointPage(), creation: null};
 }

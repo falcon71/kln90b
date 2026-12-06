@@ -19,6 +19,9 @@ import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page} from '../../
 import {Vor1Page, Vor2Page} from '../../../src/pages/VorPage';
 import {Ndb1Page, Ndb2Page} from '../../../src/pages/NdbPage';
 import {Int1Page, Int2Page} from '../../../src/pages/IntPage';
+import {Usr1Page, Usr2Page, Usr3Page} from '../../../src/pages/UsrPage';
+import {Oth4Page} from '../../../src/pages/Oth4Page';
+import {Oth5Page} from '../../../src/pages/Oth5Page';
 import {TimeStamp} from '@klncore/data/Time';
 
 function range(first: number, last: number): number[] {
@@ -30,7 +33,7 @@ function range(first: number, last: number): number[] {
 }
 
 const NUMBERS: Record<string, (number | null)[]> = {
-    APT: range(1, 6), VOR: [1, 2], NDB: [1, 2], INT: [1, 2], USR: range(0, 3), ACT: [null],
+    APT: range(1, 6), VOR: [1, 2], NDB: [1, 2], INT: [1, 2], USR: range(1, 3), ACT: [null],
     NAV: [1, 2, 3, 4], FPL: range(0, 25), CAL: range(1, 8), SET: range(1, 12), OTH: range(1, 6),
 };
 
@@ -41,6 +44,8 @@ const BUILT: Record<string, unknown> = {
     'SET 5': Set5Page,
     'OTH 1': Oth1Page,
     'OTH 2': Oth2Page,
+    'OTH 4': Oth4Page,
+    'OTH 5': Oth5Page,
     'SET 8': Set8Page,
     'SET 12': Set12Page,
     'APT 1': Apt1Page,
@@ -55,17 +60,19 @@ const BUILT: Record<string, unknown> = {
     'NDB 2': Ndb2Page,
     'INT 1': Int1Page,
     'INT 2': Int2Page,
+    'USR 1': Usr1Page,
+    'USR 2': Usr2Page,
+    'USR 3': Usr3Page,
 };
 
 /** The session that builds each slot that is still a placeholder, by the page id without padding */
 const SESSIONS: Record<string, number> = {
-    'USR 0': 6, 'USR 1': 6, 'USR 2': 6, 'USR 3': 6,
     'ACT': 10,
     'NAV 1': 8, 'NAV 2': 8, 'NAV 3': 8, 'NAV 4': 12,
     'CAL 1': 15, 'CAL 2': 15, 'CAL 3': 15, 'CAL 4': 15, 'CAL 5': 15, 'CAL 6': 15, 'CAL 7': 15, 'CAL 8': 15,
     'SET 3': 16, 'SET 4': 11, 'SET 6': 7, 'SET 7': 17, 'SET 9': 14,
     'SET 10': 16, 'SET 11': 16,
-    'OTH 3': 19, 'OTH 4': 6, 'OTH 5': 6, 'OTH 6': 16,
+    'OTH 3': 19, 'OTH 6': 16,
     ...Object.fromEntries(range(0, 25).map(n => ['FPL ' + n, 10])),
 };
 
@@ -79,6 +86,10 @@ const PROPS = {
     clock: {now: () => TimeStamp.create(0), set: () => undefined},
     //OTH 2 reads the receiver's rows when it is built, to count its sub-pages: a failed receiver has none
     gps: {failures: {receiverFailed: true}},
+    //OTH 4 and OTH 5 read their lists and follow their stores when they are built
+    bus: new EventBus(),
+    facilityRepository: {forEach: () => undefined},
+    remarks: {getWaypointsWithRemarks: () => []},
 } as unknown as PageProps;
 
 describe('PAGE_TREE', () => {

@@ -18,3 +18,12 @@ export function showPosition(latitude: TextDisplay, longitude: TextDisplay, faci
     latitude.text = formatLatitude(facility?.lat ?? null);
     longitude.text = formatLongitude(facility?.lon ?? null);
 }
+
+/** A blank row of the page area, cells 7 to 22 */
+export const BLANK_ROW = ' '.repeat(16);
+
+/**
+ * Rows 1 and 2 of APT 4 to 6 for an ident without a match (the KLN 89 trainer, 2026-12-05: cells 9 to 19, 10 to 17), and
+ * of USR 3 during a creation (spec of session 6, section 6.5)
+ */
+export const NO_MATCH_ROWS: readonly string[] = ['  No Matching   ', '   Waypoint     '];

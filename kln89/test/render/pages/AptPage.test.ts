@@ -214,7 +214,7 @@ describe('APT 2', () => {
         expect(pageRows(unit)[3].substring(5, 7)).toBe('To');
         await showPage(unit, 'APT', 2);
         expect(pageRows(unit)[3].substring(5, 7)).toBe('Fr');
-        expect(props.memory.bearingTo).toEqual({vor: true, ndb: true, int: true, apt: false});
+        expect(props.memory.bearingTo).toEqual({vor: true, ndb: true, int: true, apt: false, usr: true});
     });
 });
 
