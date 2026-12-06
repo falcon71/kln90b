@@ -148,3 +148,49 @@ describe('airspaces along the route, en-route Class C blocks (#571)', () => {
         expect(await airspaceIntersectionsAlongRoute(route, pair(4000, 66000), CENTER)).toEqual([]);
     });
 });
+
+// #572: the sim fills a capped answer in no order of distance, and each answer stalls the frame in proportion to its size
+describe('airspaces along the route, the search circles (#572)', () => {
+    const route = [{lat: 47.0, lon: 8.0}, {lat: 48.6667, lon: 8.0}]; // about 100 NM
+
+    const recorder = () => {
+        const calls = {copies: [] as [number, number][], areas: [] as [number, number][]};
+        const utils = {
+            getAirspaceCopies: async (_lat: number, _lon: number, radius: number, maxItems: number) => {
+                calls.copies.push([radius, maxItems]);
+                return [];
+            },
+            getAirspaces: async (_lat: number, _lon: number, radius: number, maxItems: number) => {
+                calls.areas.push([radius, maxItems]);
+                return [];
+            },
+        } as unknown as NearestUtils;
+        return {calls, utils};
+    };
+
+    const MAX_RADIUS_M = 25 * 1852;
+
+    it('searches a leg of 100 NM in circles of at most 25 NM with a cap of 5000 (#572)', async () => {
+        const {calls, utils} = recorder();
+
+        await airspacesAlongRoute(route, utils);
+
+        expect(calls.copies.length).toBeGreaterThanOrEqual(2);
+        for (const [radius, maxItems] of calls.copies) {
+            expect(radius).toBeLessThanOrEqual(MAX_RADIUS_M + 1);
+            expect(maxItems).toBe(5000);
+        }
+    });
+
+    it('searches the crossings of a leg of 100 NM in circles of at most 25 NM with a cap of 5000 (#572)', async () => {
+        const {calls, utils} = recorder();
+
+        await airspaceIntersectionsAlongRoute(route, utils, 0);
+
+        expect(calls.areas.length).toBeGreaterThanOrEqual(2);
+        for (const [radius, maxItems] of calls.areas) {
+            expect(radius).toBeLessThanOrEqual(MAX_RADIUS_M + 1);
+            expect(maxItems).toBe(5000);
+        }
+    });
+});
