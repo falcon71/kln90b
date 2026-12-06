@@ -5,7 +5,7 @@ import {intersection, vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan, savedUserWaypoints} from '../../../harness/storage';
 import {userWaypoints} from '../../../harness/readers';
-import {distanceNm, pointFrom} from '../../../harness/flight/geo';
+import {distanceNm, pointFrom} from '@klncore/testing/flight/geo';
 import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {MAX_USER_WAYPOINTS} from '../../../../src/settings/KLN90BUserWaypoints';
 

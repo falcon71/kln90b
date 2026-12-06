@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootToSelfTest, bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
 import {approachWorld, standardRoute} from '../../harness/fixtures';
-import {angleDiff, courseDeg, finalCourseDeg, pointBefore, pointFrom} from '../../harness/flight/geo';
+import {angleDiff, courseDeg, finalCourseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {savedFlightplan} from '../../harness/storage';
 import {AIRDATA, APR_ARM_SWITCH, NO_ALTIMETER, panelXml, VFR_ONLY} from '../../harness/panelXml';
 import {activeIdent, messages} from '../../harness/readers';

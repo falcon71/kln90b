@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
-import {distanceNm} from '../../../harness/flight/geo';
+import {distanceNm} from '@klncore/testing/flight/geo';
 
 /**
  * Five waypoints named ABD of three types in five countries (by their ICAO regions, Appendix D), at increasing distance

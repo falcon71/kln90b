@@ -5,7 +5,7 @@ import {standardRoute} from '../harness/fixtures';
 import {panelXml} from '../harness/panelXml';
 import {activeIdent} from '../harness/readers';
 import {bootOnStandardRoute} from '../harness/worldBoot';
-import {courseDeg} from '../harness/flight/geo';
+import {courseDeg} from '@klncore/testing/flight/geo';
 import {PowerEvent} from '@klncore/PowerEvent';
 
 const BLANK_ROW = ' '.repeat(23);

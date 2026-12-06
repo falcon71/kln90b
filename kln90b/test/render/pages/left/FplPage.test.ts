@@ -10,7 +10,7 @@ import {savedFlightplan, savedUserWaypoints, storedSetting} from '../../../harne
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, sid, withProcedures} from '../../../harness/navdata/procedures';
 import {approachWorld, standardRoute} from '../../../harness/fixtures';
-import {courseDeg, pointBefore, pointFrom} from '../../../harness/flight/geo';
+import {courseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {blinkCycle} from '../../../harness/render/blink';
 
 /** Seven waypoints north-east of KAAA. Idents sort before the default navdata (ZZXA, ZZV, ZZN, ZZXIN) */

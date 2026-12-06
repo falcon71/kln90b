@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {approachWorld, standardRoute} from '../../../harness/fixtures';
-import {pointBefore} from '../../../harness/flight/geo';
+import {pointBefore} from '@klncore/testing/flight/geo';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
 import {APR_ARM_SWITCH, LEG_OBS_SWITCH, panelXml} from '../../../harness/panelXml';

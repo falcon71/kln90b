@@ -5,7 +5,7 @@ import {showSuperNav5} from '../../harness/render/superNav5';
 import {recordMap} from '../../harness/render/mapRecorder';
 import {canvasToAscii, downsampled} from '../../harness/render/canvas';
 import {standardRoute} from '../../harness/fixtures';
-import {distanceNm, pointFrom} from '../../harness/flight/geo';
+import {distanceNm, pointFrom} from '@klncore/testing/flight/geo';
 
 describe('recordMap (harness)', () => {
     /** NAV 5 on the left, north up at 40 NM, no flight plan: the map draws only the aircraft, at its center */

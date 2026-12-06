@@ -3,7 +3,7 @@ import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boo
 import {airport, intersection} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan} from '../../../harness/storage';
-import {pointFrom} from '../../../harness/flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 import {messages} from '../../../harness/readers';
 import {NO_OBS, panelXml} from '../../../harness/panelXml';
 import {NavMode} from '../../../../src/data/VolatileMemory';

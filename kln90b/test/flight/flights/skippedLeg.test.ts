@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest';
 import {Flight} from '../../harness/flight/Flight';
-import {World} from '../../harness/flight/World';
+import {World} from '@klncore/testing/flight/World';
 import {airport} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../harness/storage';
-import {courseDeg, crossTrackNm, distanceNm, finalCourseDeg, LatLon, pointFrom} from '../../harness/flight/geo';
-import {scriptedPath} from '../../harness/flight/pilots';
+import {courseDeg, crossTrackNm, distanceNm, finalCourseDeg, LatLon, pointFrom} from '@klncore/testing/flight/geo';
+import {scriptedPath} from '@klncore/testing/flight/pilots';
 
 const dms = (d: number, m: number, s: number) => d + m / 60 + s / 3600;
 const DEG = Math.PI / 180;

@@ -5,7 +5,7 @@ import {readRows, Screen} from '../../../harness/render/screen';
 import {MainPage} from '../../../../src/pages/MainPage';
 import {Nav1Page} from '../../../../src/pages/left/Nav1Page';
 import {savedFlightplan} from '../../../harness/storage';
-import {pointFrom} from '../../../harness/flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 import {activeIdent} from '../../../harness/readers';
 import {NO_OBS, panelXml} from '../../../harness/panelXml';
 import {variationNear} from '../../../harness/fixtures';

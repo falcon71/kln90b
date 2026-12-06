@@ -8,7 +8,7 @@ import {bootOnStandardRoute} from '../../../harness/worldBoot';
 import {intersection, vor} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
-import {courseDeg, crossTrackNm, finalCourseDeg, pointBefore, pointFrom} from '../../../harness/flight/geo';
+import {courseDeg, crossTrackNm, finalCourseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {NavMode} from '../../../../src/data/VolatileMemory';
 import {EVT_ENT} from '../../../../src/HEvents';
 

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {Flight} from '../../harness/flight/Flight';
-import {World} from '../../harness/flight/World';
+import {World} from '@klncore/testing/flight/World';
 import {airport} from '@klncore/testing/navdata/builders';
 
 const original = console.error;

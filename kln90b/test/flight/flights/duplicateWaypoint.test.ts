@@ -1,11 +1,11 @@
 import {describe, expect, it} from 'vitest';
 import {Facility, GeoPoint} from '@microsoft/msfs-sdk';
 import {Flight} from '../../harness/flight/Flight';
-import {World} from '../../harness/flight/World';
+import {World} from '@klncore/testing/flight/World';
 import {vor} from '@klncore/testing/navdata/builders';
 import {standardRoute} from '../../harness/fixtures';
 import {savedFlightplan} from '../../harness/storage';
-import {angleBetween, courseDeg, crossTrackNm, distanceNm, finalCourseDeg, pointBefore, pointFrom} from '../../harness/flight/geo';
+import {angleBetween, courseDeg, crossTrackNm, distanceNm, finalCourseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {turnStackLength} from '../../harness/readers';
 
 /** The standard world of the proof flight: KAAA - ABC - KBBB, with the aircraft 3 NM before ABC on the first leg */

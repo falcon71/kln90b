@@ -7,7 +7,7 @@ import {Screen} from '../../harness/render/screen';
 import {fplIdents, userWaypoints} from '../../harness/readers';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
 import {airport, intersection} from '@klncore/testing/navdata/builders';
-import {courseDeg, distanceNm, pointFrom} from '../../harness/flight/geo';
+import {courseDeg, distanceNm, pointFrom} from '@klncore/testing/flight/geo';
 import {approachWorld, arcStarWorld, arcWorld, sidStarWorld} from '../../harness/fixtures';
 import {blinkCycle} from '../../harness/render/blink';
 import {collectStatusMessages} from '../../harness/statusLine';

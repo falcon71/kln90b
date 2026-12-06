@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {angleBetween, angleDiff, courseDeg, crossTrackNm, distanceNm, pointBefore, pointFrom} from '../../harness/flight/geo';
+import {angleBetween, angleDiff, courseDeg, crossTrackNm, distanceNm, pointBefore, pointFrom} from '../../../../testing/flight/geo';
 
 const kaaa = {lat: 47.0, lon: 8.0};
 const abc = {lat: 47.5, lon: 8.9};

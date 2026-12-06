@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {DurationDisplay, formatDuration} from '../../../../src/controls/displays/DurationDisplay';
 import {bootUnit} from '../../../harness/boot';
-import {pointFrom} from '../../../harness/flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 import {airport} from '@klncore/testing/navdata/builders';
 import {mount, mountedText} from '../../../harness/render/mount';
 import {Screen} from '../../../harness/render/screen';

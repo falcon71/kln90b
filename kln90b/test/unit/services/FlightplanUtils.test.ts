@@ -8,7 +8,7 @@ import {coreSettingsOf, KLN90BUserSettings} from '../../../src/settings/KLN90BUs
 import {Sensors} from '../../../src/Sensors';
 import {insertLegIntoFpl, mayAddWaypointBefore, roomSteps} from '../../../src/services/FlightplanUtils';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
-import {pointFrom} from '../../harness/flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 import {identsOf} from '../../harness/readers';
 
 const user = (wpt: Facility): KLNFlightplanLeg => ({wpt, type: KLNLegType.USER});

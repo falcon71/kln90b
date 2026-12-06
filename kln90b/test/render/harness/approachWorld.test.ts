@@ -3,7 +3,7 @@ import {bootUnit, moveAircraft, settle} from '../../harness/boot';
 import {approachWorld, defaultNavdata} from '../../harness/fixtures';
 import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
 import {savedFlightplan} from '../../harness/storage';
-import {distanceNm} from '../../harness/flight/geo';
+import {distanceNm} from '@klncore/testing/flight/geo';
 import {activeIdent, fplIdents} from '../../harness/readers';
 import {KLNFixType} from '@klncore/data/flightplan/Flightplan';
 import {NavMode} from '../../../src/data/VolatileMemory';

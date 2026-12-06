@@ -1,9 +1,11 @@
 import {describe, expect, it} from 'vitest';
-import {Aircraft} from '../../harness/flight/Aircraft';
-import {coupledAutopilot} from '../../harness/flight/pilots';
-import {LVAR_ROLL_COMMAND} from '../../../src/LVars';
-import {FakeSim} from '@klncore/testing/sim/FakeSim';
-import {distanceNm} from '../../harness/flight/geo';
+import {Aircraft} from '../../../../testing/flight/Aircraft';
+import {coupledAutopilot} from '../../../../testing/flight/pilots';
+import {FakeSim} from '../../../../testing/sim/FakeSim';
+import {distanceNm} from '../../../../testing/flight/geo';
+
+/** The roll-command LVar the autopilot reads; any name does */
+const ROLL_COMMAND = 'L:TEST_RollCommand';
 
 function fly(aircraft: Aircraft, seconds: number, bank: number): void {
     for (let i = 0; i < seconds * 16; i++) aircraft.step(1 / 16, bank);
@@ -47,8 +49,8 @@ describe('Aircraft', () => {
 describe('coupledAutopilot', () => {
     it('banks right for a negative (right) roll command', () => {
         const sim = new FakeSim();
-        sim.set('L:KLN90B_RollCommand', 'degrees', -10);
+        sim.set(ROLL_COMMAND, 'degrees', -10);
         const a = new Aircraft({lat: 0, lon: 0, altitudeFt: 0, groundspeedKt: 0, trackTrue: 0});
-        expect(coupledAutopilot(LVAR_ROLL_COMMAND).commandedBank({sim, aircraft: a})).toBe(10);
+        expect(coupledAutopilot(ROLL_COMMAND).commandedBank({sim, aircraft: a})).toBe(10);
     });
 });

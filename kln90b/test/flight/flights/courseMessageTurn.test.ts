@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {Flight} from '../../harness/flight/Flight';
-import {World} from '../../harness/flight/World';
+import {World} from '@klncore/testing/flight/World';
 import {standardRoute} from '../../harness/fixtures';
 import {savedFlightplan} from '../../harness/storage';
-import {angleBetween, finalCourseDeg, pointBefore} from '../../harness/flight/geo';
+import {angleBetween, finalCourseDeg, pointBefore} from '@klncore/testing/flight/geo';
 import {HEADING_INPUT, NO_OBS, panelXml} from '../../harness/panelXml';
 import {messages, turnStackLength} from '../../harness/readers';
 

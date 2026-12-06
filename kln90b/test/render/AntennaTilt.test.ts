@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {GPSSatellite, GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle, untilCalcTick} from '../harness/boot';
-import {Aircraft} from '../harness/flight/Aircraft';
+import {Aircraft} from '@klncore/testing/flight/Aircraft';
 import {Screen} from '../harness/render/screen';
 
 /**

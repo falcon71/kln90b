@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootToSelfTest, bootUnit, HeadlessUnit, moveAircraft, settle, untilCalcTick} from '../../harness/boot';
-import {courseDeg, pointBefore, pointFrom} from '../../harness/flight/geo';
+import {courseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {standardRoute} from '../../harness/fixtures';
 import {BASE, SIM_VARS} from '../../harness/interconnect';
 import {panelXml} from '../../harness/panelXml';

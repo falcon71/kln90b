@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {Flight} from '../../harness/flight/Flight';
-import {World} from '../../harness/flight/World';
+import {World} from '@klncore/testing/flight/World';
 import {standardRoute} from '../../harness/fixtures';
 import {savedFlightplan} from '../../harness/storage';
-import {angleBetween, courseDeg, distanceNm, pointBefore} from '../../harness/flight/geo';
+import {angleBetween, courseDeg, distanceNm, pointBefore} from '@klncore/testing/flight/geo';
 
 // #146: a Direct To a waypoint of FPL 0 that has a following leg is flown like the plan leg: the turn onto the next leg
 // is anticipated, the alert comes about 20 s before the turn (4-8), and the plan resumes after the waypoint (4-10).

@@ -7,7 +7,7 @@ import {recordMap} from '../harness/render/mapRecorder';
 import {showSuperNav5, SuperNav5} from '../harness/render/superNav5';
 import {bootOnStandardRoute} from '../harness/worldBoot';
 import {standardRoute} from '../harness/fixtures';
-import {courseDeg, pointBefore, pointFrom} from '../harness/flight/geo';
+import {courseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {HEADING_INPUT, panelXml} from '../harness/panelXml';
 import {mount} from '../harness/render/mount';
 import {SensorsIn} from '../../src/Sensors';

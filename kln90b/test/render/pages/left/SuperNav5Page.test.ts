@@ -11,7 +11,7 @@ import {recordMap} from '../../../harness/render/mapRecorder';
 import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan, storedSetting} from '../../../harness/storage';
 import {arcWorld, legWorld, standardRoute, variationNear} from '../../../harness/fixtures';
-import {courseDeg, pointFrom} from '../../../harness/flight/geo';
+import {courseDeg, pointFrom} from '@klncore/testing/flight/geo';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
 import {SuperNav5Page} from '../../../../src/pages/left/SuperNav5Page';
 import {NavMode} from '../../../../src/data/VolatileMemory';

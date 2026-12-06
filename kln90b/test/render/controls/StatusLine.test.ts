@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, settle} from '../../harness/boot';
 import {standardRoute} from '../../harness/fixtures';
-import {courseDeg} from '../../harness/flight/geo';
+import {courseDeg} from '@klncore/testing/flight/geo';
 import {blinkCycle} from '../../harness/render/blink';
 import {Screen} from '../../harness/render/screen';
 import {messages} from '../../harness/readers';

@@ -6,7 +6,7 @@ import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, sid, withProcedures} from '../../harness/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
 import {savedFlightplan} from '../../harness/storage';
-import {courseDeg, distanceNm, pointFrom} from '../../harness/flight/geo';
+import {courseDeg, distanceNm, pointFrom} from '@klncore/testing/flight/geo';
 import {fplIdents, identsOf} from '../../harness/readers';
 import {KLNFixType, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 

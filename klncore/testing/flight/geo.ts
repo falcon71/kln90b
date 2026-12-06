@@ -1,4 +1,4 @@
-import {courseDeg, distanceNm, EARTH_RADIUS_NM, finalCourseDeg, LatLon, pointBefore, pointFrom} from '@klncore/testing/navdata/geometry';
+import {courseDeg, distanceNm, EARTH_RADIUS_NM, finalCourseDeg, LatLon, pointBefore, pointFrom} from '../navdata/geometry';
 
 export {courseDeg, distanceNm, EARTH_RADIUS_NM, finalCourseDeg, pointBefore, pointFrom};
 export type {LatLon};

@@ -8,7 +8,7 @@ import {Screen} from '../../../harness/render/screen';
 import {userWaypoints} from '../../../harness/readers';
 import {savedUserWaypoints} from '../../../harness/storage';
 import {collectStatusMessages} from '../../../harness/statusLine';
-import {distanceNm, pointFrom} from '../../../harness/flight/geo';
+import {distanceNm, pointFrom} from '@klncore/testing/flight/geo';
 
 /**
  * RadialEditor is the RAD field of the INT and SUP pages. The host here is the INT page of QQI, a stored user

@@ -5,7 +5,7 @@ import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
 import {Screen} from '../../harness/render/screen';
 import {savedFlightplan} from '../../harness/storage';
 import {approachWorld, standardRoute} from '../../harness/fixtures';
-import {pointFrom} from '../../harness/flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 import {intersection} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '../../harness/navdata/procedures';
 import {OneTimeMessage} from '../../../src/data/MessageHandler';

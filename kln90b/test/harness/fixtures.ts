@@ -1,5 +1,5 @@
 import {BoundaryType, Facility, FixTypeFlags, LegTurnDirection} from '@microsoft/msfs-sdk';
-import {distanceNm, LatLon, pointFrom} from './flight/geo';
+import {distanceNm, LatLon, pointFrom} from '@klncore/testing/flight/geo';
 import {airspace} from '@klncore/testing/navdata/airspaces';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, sid, star, withProcedures} from './navdata/procedures';

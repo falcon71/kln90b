@@ -10,7 +10,7 @@ import {
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
 import {arcWorld, standardRoute} from '../../harness/fixtures';
 import {insertLeg} from '../../harness/flightplan';
-import {angleDiff, courseDeg, EARTH_RADIUS_NM, pointBefore, pointFrom} from '../../harness/flight/geo';
+import {angleDiff, courseDeg, EARTH_RADIUS_NM, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '../../harness/navdata/procedures';
 import {savedFlightplan} from '../../harness/storage';

@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {Flight, minutes, nmBefore} from '../../harness/flight/Flight';
-import {World} from '../../harness/flight/World';
+import {World} from '@klncore/testing/flight/World';
 import {standardRoute} from '../../harness/fixtures';
 import {savedFlightplan} from '../../harness/storage';
-import {angleDiff, courseDeg, distanceNm, finalCourseDeg, pointFrom} from '../../harness/flight/geo';
+import {angleDiff, courseDeg, distanceNm, finalCourseDeg, pointFrom} from '@klncore/testing/flight/geo';
 
 describe('jump', () => {
     it('moves to a point before the active waypoint and refuses to cross it', async () => {

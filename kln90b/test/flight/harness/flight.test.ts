@@ -1,9 +1,9 @@
 import {describe, expect, it, vi} from 'vitest';
 import {Flight, minutes} from '../../harness/flight/Flight';
-import {World} from '../../harness/flight/World';
-import {ManualPilot} from '../../harness/flight/pilots';
+import {World} from '@klncore/testing/flight/World';
+import {ManualPilot} from '@klncore/testing/flight/pilots';
 import {vor} from '@klncore/testing/navdata/builders';
-import {distanceNm, pointFrom} from '../../harness/flight/geo';
+import {distanceNm, pointFrom} from '@klncore/testing/flight/geo';
 
 describe('Flight', () => {
     it('flies wings level and the unit follows the position', async () => {

@@ -4,12 +4,12 @@ import {SimulatedMeasurement} from '@klncore/gps/GpsMeasurement';
 import {GpsPositionFilter} from '@klncore/gps/GpsPositionFilter';
 import {KLN90BPlatform} from '../../../src/KLN90BPlatform';
 import {Flight} from '../../harness/flight/Flight';
-import {coupledAutopilot, ManualPilot, navModeAutopilot, Pilot} from '../../harness/flight/pilots';
-import {World} from '../../harness/flight/World';
+import {coupledAutopilot, ManualPilot, navModeAutopilot, Pilot} from '@klncore/testing/flight/pilots';
+import {World} from '@klncore/testing/flight/World';
 import {standardRoute} from '../../harness/fixtures';
 import {savedFlightplan} from '../../harness/storage';
 import {inhibitAllBut} from '../../harness/gps';
-import {angleDiff, courseDeg, crossTrackNm, distanceNm, EARTH_RADIUS_NM, LatLon, pointFrom} from '../../harness/flight/geo';
+import {angleDiff, courseDeg, crossTrackNm, distanceNm, EARTH_RADIUS_NM, LatLon, pointFrom} from '@klncore/testing/flight/geo';
 
 /**
  * The simulated GPS receiver flown in the whole unit (#402, design 1 and 6.10): in normal conditions the pilot notices

@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {BoundaryType, Facility, FacilityType, FixTypeFlags, ICAO, UserFacility, UserFacilityType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {centerWorld} from '../../../harness/fixtures';
-import {courseDeg} from '../../../harness/flight/geo';
+import {courseDeg} from '@klncore/testing/flight/geo';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {airspace} from '@klncore/testing/navdata/airspaces';
 import {approach, Leg, withProcedures} from '../../../harness/navdata/procedures';

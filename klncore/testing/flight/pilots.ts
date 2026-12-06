@@ -1,4 +1,4 @@
-import {FakeSim} from '@klncore/testing/sim/FakeSim';
+import {FakeSim} from '../sim/FakeSim';
 import {Aircraft, AircraftOptions} from './Aircraft';
 import {courseDeg, distanceNm, LatLon} from './geo';
 

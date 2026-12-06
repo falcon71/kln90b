@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {VorClass, VorType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS} from '../../harness/boot';
-import {pointFrom} from '../../harness/flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 import {vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../harness/render/screen';
 

@@ -3,7 +3,7 @@ import {GPSSystemState} from '@microsoft/msfs-sdk';
 import {bootUnit, moveAircraft, settle} from '../harness/boot';
 import {NO_ALTIMETER, panelXml} from '../harness/panelXml';
 import {inhibitAllBut, liftInhibits} from '../harness/gps';
-import {pointFrom} from '../harness/flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 import {SIGMA_UERE_M} from '@klncore/gps/GpsSolution';
 
 // #453 (design 5.1): the unit's validity comes from its own position solution (klncore/src/gps/GpsSolution.ts) over the

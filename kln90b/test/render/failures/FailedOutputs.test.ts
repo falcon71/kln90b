@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, moveAircraft, untilCalcTick} from '../../harness/boot';
-import {courseDeg, pointBefore, pointFrom} from '../../harness/flight/geo';
+import {courseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {standardRoute} from '../../harness/fixtures';
 import {BASE, FIXED_OUTPUTS, NAV_DATA, routed, SIM_VARS} from '../../harness/interconnect';
 import {panelXml, PanelOptions} from '../../harness/panelXml';

@@ -3,7 +3,7 @@ import {Facility, FixTypeFlags, ICAO, LegTurnDirection, VorType} from '@microsof
 import {BootOptions, bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {insertLeg} from '../../../harness/flightplan';
 import {approachWorld, arcWorld, dtWorld, sidStarWorld} from '../../../harness/fixtures';
-import {pointFrom} from '../../../harness/flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '../../../harness/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';

@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {HeadlessUnit} from '../../harness/boot';
 import {standardRoute} from '../../harness/fixtures';
-import {courseDeg} from '../../harness/flight/geo';
+import {courseDeg} from '@klncore/testing/flight/geo';
 import {showSuperNav5, SuperNav5} from '../../harness/render/superNav5';
 import {storedSetting} from '../../harness/storage';
 import {bootOnStandardRoute} from '../../harness/worldBoot';

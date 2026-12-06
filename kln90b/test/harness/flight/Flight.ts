@@ -3,12 +3,12 @@ import {NavMode} from '../../../src/data/VolatileMemory';
 import {bootUnit, BootOptions, HeadlessUnit} from '../boot';
 import {Screen} from '../render/screen';
 import {HEADING_INPUT, panelXml} from '../panelXml';
-import {Aircraft, AircraftInit, AircraftOptions} from './Aircraft';
-import {coupledAutopilot, Pilot} from './pilots';
+import {Aircraft, AircraftInit, AircraftOptions} from '@klncore/testing/flight/Aircraft';
+import {coupledAutopilot, Pilot} from '@klncore/testing/flight/pilots';
 import {LVAR_ROLL_COMMAND} from '../../../src/LVars';
-import {World} from './World';
-import {distanceNm, LatLon} from './geo';
-import {FlightRecorder} from './Recorder';
+import {World} from '@klncore/testing/flight/World';
+import {distanceNm, LatLon} from '@klncore/testing/flight/geo';
+import {FlightRecorder} from '@klncore/testing/flight/Recorder';
 import {FrontPanel} from './FrontPanel';
 
 export type JumpTarget = { kind: 'nmBefore'; ident: string; nm: number } | { kind: 'minutes'; minutes: number };

@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest';
 import {Flight, nmBefore} from '../../harness/flight/Flight';
-import {World} from '../../harness/flight/World';
+import {World} from '@klncore/testing/flight/World';
 import {standardRoute} from '../../harness/fixtures';
 import {airport} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../harness/storage';
-import {angleBetween, courseDeg, finalCourseDeg, pointBefore, pointFrom} from '../../harness/flight/geo';
+import {angleBetween, courseDeg, finalCourseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {turnStackLength} from '../../harness/readers';
 
 /** What the WPT light did around a sequencing: at the first calculation after it, and whether the turn was still flown */

@@ -5,7 +5,7 @@ import {Screen} from '../../harness/render/screen';
 import {messages} from '../../harness/readers';
 import {panelXml} from '../../harness/panelXml';
 import {flyStraight, jammerAt, secondsToFix, spooferAt} from '../../harness/gps';
-import {courseDeg, distanceNm, LatLon, pointFrom} from '../../harness/flight/geo';
+import {courseDeg, distanceNm, LatLon, pointFrom} from '@klncore/testing/flight/geo';
 import {GPS} from '@klncore/gps/Gps';
 import {Raim, raimStatus} from '@klncore/gps/GpsSolution';
 import {

@@ -9,7 +9,7 @@ import {approach, Leg, withProcedures} from '../harness/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../harness/panelXml';
 import {Screen} from '../harness/render/screen';
 import {savedFlightplan, storedSetting} from '../harness/storage';
-import {pointFrom} from '../harness/flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 import {NavMode} from '../../src/data/VolatileMemory';
 import {OneTimeMessage} from '../../src/data/MessageHandler';
 

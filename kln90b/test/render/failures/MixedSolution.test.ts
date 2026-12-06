@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {GeoPoint, LatLonInterface} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle, untilCalcTick} from '../../harness/boot';
 import {spooferAt} from '../../harness/gps';
-import {LatLon, pointFrom} from '../../harness/flight/geo';
+import {LatLon, pointFrom} from '@klncore/testing/flight/geo';
 import {messages} from '../../harness/readers';
 import {NO_ALTIMETER, panelXml} from '../../harness/panelXml';
 import {spooferPowerDb} from '@klncore/gps/GpsTransmitter';

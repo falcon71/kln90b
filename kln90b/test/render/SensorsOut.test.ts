@@ -7,7 +7,7 @@ import {APR_ARM_SWITCH, HEADING_INPUT, NO_ALTIMETER, NO_GPS_SIMVARS, NO_OBS, pan
 import {activeIdent, turnStackLength} from '../harness/readers';
 import {bootOnStandardRoute} from '../harness/worldBoot';
 import {NavMode} from '../../src/data/VolatileMemory';
-import {courseDeg, finalCourseDeg, pointBefore, pointFrom} from '../harness/flight/geo';
+import {courseDeg, finalCourseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {blinkCycle} from '../harness/render/blink';
 import {inhibitAllBut, liftInhibits} from '../harness/gps';
 import {GpsGeometry, Raim, raimStatus} from '@klncore/gps/GpsSolution';

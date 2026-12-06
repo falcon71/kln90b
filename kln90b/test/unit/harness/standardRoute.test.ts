@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {standardRoute} from '../../harness/fixtures';
-import {angleDiff, courseDeg, distanceNm} from '../../harness/flight/geo';
+import {angleDiff, courseDeg, distanceNm} from '@klncore/testing/flight/geo';
 
 describe('standardRoute', () => {
     it('has KAAA, the VOR ABC and KBBB at their coordinates', () => {

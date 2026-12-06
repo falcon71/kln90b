@@ -16,7 +16,7 @@ import {FakePlatform, FakeRouteManager} from './platform';
 import {FrontPanel} from './flight/FrontPanel';
 import {Screen} from './render/screen';
 import {resetSingletons} from './singletons';
-import {pointFrom} from './flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 import {defaultNavdata} from './fixtures';
 import {SimulatedMeasurement} from '@klncore/gps/GpsMeasurement';
 import {SimVarAntennaAttitude} from '@klncore/gps/AntennaAttitude';

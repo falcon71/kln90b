@@ -4,7 +4,7 @@ import {bootUnit, NEAREST_SEARCH_WAIT_MS} from '../../harness/boot';
 import {Screen} from '../../harness/render/screen';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {defaultNavdata} from '../../harness/fixtures';
-import {distanceNm} from '../../harness/flight/geo';
+import {distanceNm} from '@klncore/testing/flight/geo';
 
 /** REAL GPS acquisition: an engine-running boot with no stored position posts POSITION DIFFERS, which a FAST one no longer does (#468) */
 const REAL = {fastGpsAcquisition: false};

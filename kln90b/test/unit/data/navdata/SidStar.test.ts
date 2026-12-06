@@ -9,7 +9,7 @@ import {Sensors} from '../../../../src/Sensors';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, sid, star} from '../../../harness/navdata/procedures';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {EARTH_RADIUS_NM, pointFrom} from '../../../harness/flight/geo';
+import {EARTH_RADIUS_NM, pointFrom} from '@klncore/testing/flight/geo';
 import {identsOf} from '../../../harness/readers';
 
 const fix = intersection('FIXAA', 47, 8);

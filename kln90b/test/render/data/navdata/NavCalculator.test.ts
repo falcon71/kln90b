@@ -7,7 +7,7 @@ import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {savedFlightplan} from '../../../harness/storage';
 import {activeIdent, fplIdents, messageLines, turnStackLength} from '../../../harness/readers';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
-import {angleBetween, courseDeg, crossTrackNm, distanceNm, finalCourseDeg, pointBefore, pointFrom} from '../../../harness/flight/geo';
+import {angleBetween, courseDeg, crossTrackNm, distanceNm, finalCourseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {Screen} from '../../../harness/render/screen';
 import {blinkCycle} from '../../../harness/render/blink';
 import {approachWorld, arcWorld, standardRoute} from '../../../harness/fixtures';

@@ -13,7 +13,7 @@ import {AirportFacility, BoundaryType, EventBus, Facility, FacilitySearchType, F
 import {isNearestWpt, unpackFacility} from '@klncore/data/navdata/NearestList';
 import {Leg, runwayFix, star, withProcedures} from '../../harness/navdata/procedures';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {pointFrom} from '../../harness/flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 import {AltAlertState, CtrState, NavMode, TriPageState, VolatileMemory, WaypointPageState} from '../../../src/data/VolatileMemory';
 import {PowerEvent} from '@klncore/PowerEvent';
 import {TimeStamp} from '@klncore/data/Time';

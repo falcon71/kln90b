@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest';
 import {BoundaryType, FacilitySearchType, UnitType} from '@microsoft/msfs-sdk';
 import {Flight} from '../../harness/flight/Flight';
-import {World} from '../../harness/flight/World';
-import {ManualPilot} from '../../harness/flight/pilots';
+import {World} from '@klncore/testing/flight/World';
+import {ManualPilot} from '@klncore/testing/flight/pilots';
 import {airspace} from '@klncore/testing/navdata/airspaces';
 import {vor} from '@klncore/testing/navdata/builders';
 
