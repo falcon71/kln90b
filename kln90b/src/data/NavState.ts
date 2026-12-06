@@ -1,5 +1,5 @@
-import {EventBus, Facility, GeoCircle} from "@microsoft/msfs-sdk";
-import {KLN90BUserSettings} from "../settings/KLN90BUserSettings";
+import {EventBus, Facility, GeoCircle, UserSettingManager} from "@microsoft/msfs-sdk";
+import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
 import {Degrees, NauticalMiles, Seconds} from "@klncore/data/Units";
 import {Flightplan, KLNFlightplanLeg} from "./flightplan/Flightplan";
 import {ActiveWaypoint} from "./flightplan/ActiveWaypoint";
@@ -106,7 +106,7 @@ export class NavState {
      */
     public turnPlanCheckPhase: Seconds = 0;
 
-    constructor(bus: EventBus, userSettings: KLN90BUserSettings, sensors: NavSensors, fpl0: Flightplan, lastActiveWaypoint: Facility | null) {
+    constructor(bus: EventBus, userSettings: UserSettingManager<CoreUserSettingsTypes>, sensors: NavSensors, fpl0: Flightplan, lastActiveWaypoint: Facility | null) {
         this.activeWaypoint = new ActiveWaypoint(bus, userSettings, sensors, fpl0, lastActiveWaypoint);
     }
 

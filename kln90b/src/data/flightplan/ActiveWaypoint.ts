@@ -8,9 +8,10 @@ import {
     Publisher,
     UnitType,
     UserSetting,
+    UserSettingManager,
 } from "@microsoft/msfs-sdk";
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "./Flightplan";
-import {KLN90BUserSettings} from "../../settings/KLN90BUserSettings";
+import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
 import {segmentDistanceToNearerEnd} from "../navdata/SequencingGeometry";
 import {Degrees} from "@klncore/data/Units";
@@ -153,7 +154,7 @@ export class ActiveWaypoint {
     public turnPlan: TurnPlan | null = null;
     private publisher: Publisher<ActiveWaypointChangedEvents>;
 
-    constructor(bus: EventBus, userSettings: KLN90BUserSettings, private readonly sensors: NavSensors, public readonly fpl0: Flightplan, public lastactiveWaypoint: Facility | null) {
+    constructor(bus: EventBus, userSettings: UserSettingManager<CoreUserSettingsTypes>, private readonly sensors: NavSensors, public readonly fpl0: Flightplan, public lastactiveWaypoint: Facility | null) {
         this.setting = userSettings.getSetting("activeWaypoint");
         this.seenEditCount = fpl0.editCount;
         this.publisher = bus.getPublisher<ActiveWaypointChangedEvents>();

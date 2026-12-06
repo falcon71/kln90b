@@ -3,7 +3,7 @@ import {AirportFacility, EventBus, Facility, GeoPoint} from '@microsoft/msfs-sdk
 import {ActiveWaypoint} from '../../../src/data/flightplan/ActiveWaypoint';
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../src/data/flightplan/Flightplan';
 import {NavPageState} from '../../../src/data/VolatileMemory';
-import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
+import {coreSettingsOf, KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 import {Sensors} from '../../../src/Sensors';
 import {calcDistToDestination, insertLegIntoFpl, mayAddWaypointBefore, roomSteps} from '../../../src/services/FlightplanUtils';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
@@ -20,7 +20,7 @@ function build(legs: KLNFlightplanLeg[], position: { lat: number; lon: number })
     const bus = new EventBus();
     const sensors = {in: {gps: {coords: new GeoPoint(position.lat, position.lon)}}} as unknown as Sensors;
     const fpl0 = new Flightplan(0, legs, bus);
-    const aw = new ActiveWaypoint(bus, new KLN90BUserSettings(bus), sensors, fpl0, null);
+    const aw = new ActiveWaypoint(bus, coreSettingsOf(new KLN90BUserSettings(bus)), sensors, fpl0, null);
     return {bus, fpl0, aw};
 }
 

@@ -3,7 +3,7 @@ import {EventBus, Facility, GeoCircle, GeoPoint, UnitType} from '@microsoft/msfs
 import {ActiveWaypoint, ActiveWaypointChangedEvents, TurnPlan, TurnStackEntry} from '../../../../src/data/flightplan/ActiveWaypoint';
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
 import {ArcData} from '../../../../src/data/navdata/SidStar';
-import {KLN90BUserSettings} from '../../../../src/settings/KLN90BUserSettings';
+import {coreSettingsOf, KLN90BUserSettings} from '../../../../src/settings/KLN90BUserSettings';
 import {Sensors} from '../../../../src/Sensors';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {courseDeg, pointFrom} from '../../../harness/flight/geo';
@@ -31,7 +31,7 @@ function activeWaypointWith(legs: KLNFlightplanLeg[], position: { lat: number; l
     const coords = new GeoPoint(position.lat, position.lon);
     const sensors = {in: {gps: {coords}}} as unknown as Sensors;
     const fpl = new Flightplan(0, legs, bus);
-    return {aw: new ActiveWaypoint(bus, settings, sensors, fpl, null), settings, fpl, bus, coords};
+    return {aw: new ActiveWaypoint(bus, coreSettingsOf(settings), sensors, fpl, null), settings, fpl, bus, coords};
 }
 
 // An open box of invented waypoints: B is 40 NM east of A, C 40 NM north of B, D 40 NM west of C

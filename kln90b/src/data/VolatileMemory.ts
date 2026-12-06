@@ -19,7 +19,7 @@ import {
 import {Scanlist, Scanlists} from "@klncore/data/navdata/Scanlist";
 import {NearestWpt, unpackFacility} from "@klncore/data/navdata/NearestList";
 import {SavedWaypoint} from "@klncore/data/SavedWaypoint";
-import {KLN90BUserSettings} from "../settings/KLN90BUserSettings";
+import {coreSettingsOf, KLN90BUserSettings} from "../settings/KLN90BUserSettings";
 import {Degrees, Feet, Knots, NauticalMiles} from "@klncore/data/Units";
 import {isInMagvarCoverage} from "@klncore/data/navdata/MagvarCoverage";
 import {Flightplan, KLNFlightplanLeg} from "./flightplan/Flightplan";
@@ -166,7 +166,7 @@ export class NavPageState extends NavState {
     public readonly airspaceEntered = new Map<string, InsideAirspaceMessage>();
 
     constructor(bus: EventBus, userSettings: KLN90BUserSettings, sensors: NavSensors, fpl0: Flightplan, lastactiveWaypoint: Facility | null) {
-        super(bus, userSettings, sensors, fpl0, lastactiveWaypoint);
+        super(bus, coreSettingsOf(userSettings), sensors, fpl0, lastactiveWaypoint);
         this.startPageWaypoint = lastactiveWaypoint;
     }
 

@@ -1,15 +1,15 @@
 import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
 import {FROM, NavState, TO} from "../NavState";
-import {FlightPathUtils, GeoCircle, GeoPoint, NavMath, UnitType, UserSetting} from "@microsoft/msfs-sdk";
-import {KLN90BUserSettings} from "../../settings/KLN90BUserSettings";
+import {FlightPathUtils, GeoCircle, GeoPoint, NavMath, UnitType, UserSetting, UserSettingManager} from "@microsoft/msfs-sdk";
+import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
+import {NavPlaneSettings} from "@klncore/settings/NavPlaneSettings";
 import {Degrees, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
 import {halForMode, ModeController} from "../../services/ModeController";
 import {Raim, raimStatus} from "@klncore/gps/GpsSolution";
 import {KLNFixType, KLNFlightplanLeg} from "../flightplan/Flightplan";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {calcDistToDestination} from "../../services/FlightplanUtils";
-import {KLN90PlaneSettings} from "../../settings/KLN90BPlaneSettings";
 import {bankeAngleForStandardTurn, distanceToAchieveBankAngleChange, HOURS_TO_SECONDS} from "../../services/KLNNavmath";
 import {FromLeg, TurnBisector, TurnPlan, TurnStackEntry} from "../flightplan/ActiveWaypoint";
 import {courseAtWaypoint} from "./ObsGeometry";
@@ -139,7 +139,7 @@ export class NavCalculator implements CalcTickable {
     private legChange = false;
 
 
-    constructor(private readonly sensors: NavSensors, private readonly navState: NavState, private readonly magvar: KLNMagvar, userSettings: KLN90BUserSettings, private readonly modeController: ModeController, private readonly planeSettings: KLN90PlaneSettings) {
+    constructor(private readonly sensors: NavSensors, private readonly navState: NavState, private readonly magvar: KLNMagvar, userSettings: UserSettingManager<CoreUserSettingsTypes>, private readonly modeController: ModeController, private readonly planeSettings: NavPlaneSettings) {
         this.turnAnticipation = userSettings.getSetting("turnAnticipation");
     }
 
