@@ -10,7 +10,7 @@ import {Raim, raimStatus} from "@klncore/gps/GpsSolution";
 import {KLNFixType, KLNFlightplanLeg} from "../flightplan/Flightplan";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {calcDistToDestination} from "../../services/FlightplanUtils";
-import {bankeAngleForStandardTurn, distanceToAchieveBankAngleChange, HOURS_TO_SECONDS} from "../../services/KLNNavmath";
+import {bankeAngleForStandardTurn, distanceToAchieveBankAngleChange, HOURS_TO_SECONDS} from "@klncore/services/KLNNavmath";
 import {FromLeg, TurnBisector, TurnPlan, TurnStackEntry} from "../flightplan/ActiveWaypoint";
 import {courseAtWaypoint} from "./ObsGeometry";
 import {bearingBetween} from "@klncore/data/navdata/Bearing";

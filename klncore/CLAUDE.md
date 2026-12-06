@@ -89,6 +89,7 @@ What is in `src/` now:
 - `services/PendingCalls.ts`: the list of the facility calls that have not answered yet, and the wrapper of a
   facility client that fills it, so that a unit can name a call that hangs (#416). `services/TimezoneService.ts` asks
   the sim for the time zone at a position (`GET_TIMEZONE_INFO`).
+  `services/KLNNavmath.ts` has the navigation math: the point part of the way between two points, the bank angle of a standard turn and the distance to achieve a change of bank angle.
 - `settings/RemarksManager.ts`: the airport remarks, keyed by the waypoint's ICAO (#562). The unit passes the settings
   of its slots, their number and the line length (KLN 90B 3-47: 100 airports, lines of 11; the KLN 89 keeps 100
   waypoints with lines of 16, its trainer over the 14 of KLN 89 3-50). `migrate` converts the ident-keyed slots of

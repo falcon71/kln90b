@@ -1,22 +1,9 @@
-import {distanceNm, EARTH_RADIUS_NM, LatLon, pointFrom} from '@klncore/testing/navdata/geometry';
+import {courseDeg, distanceNm, EARTH_RADIUS_NM, finalCourseDeg, LatLon, pointBefore, pointFrom} from '@klncore/testing/navdata/geometry';
 
-export {distanceNm, EARTH_RADIUS_NM, pointFrom};
+export {courseDeg, distanceNm, EARTH_RADIUS_NM, finalCourseDeg, pointBefore, pointFrom};
 export type {LatLon};
 
 const RAD = Math.PI / 180;
-
-/** Initial great-circle course from a to b, degrees true */
-export function courseDeg(a: LatLon, b: LatLon): number {
-    const dLon = (b.lon - a.lon) * RAD;
-    const y = Math.sin(dLon) * Math.cos(b.lat * RAD);
-    const x = Math.cos(a.lat * RAD) * Math.sin(b.lat * RAD) - Math.sin(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.cos(dLon);
-    return (Math.atan2(y, x) / RAD + 360) % 360;
-}
-
-/** Final course arriving at b on the great circle from a, degrees true */
-export function finalCourseDeg(a: LatLon, b: LatLon): number {
-    return (courseDeg(b, a) + 180) % 360;
-}
 
 export function norm360(deg: number): number {
     return ((deg % 360) + 360) % 360;
@@ -31,11 +18,6 @@ export function angleDiff(a: number, b: number): number {
 /** |a - b| in degrees, 0 to 180; a null course (no DTK) counts as 180, the farthest it can be */
 export function angleBetween(a: number | null, b: number): number {
     return a === null ? 180 : Math.abs(angleDiff(a, b));
-}
-
-/** The point nm before `to` on the great circle from `from` */
-export function pointBefore(from: LatLon, to: LatLon, nm: number): LatLon {
-    return pointFrom(to, courseDeg(to, from), nm);
 }
 
 /**

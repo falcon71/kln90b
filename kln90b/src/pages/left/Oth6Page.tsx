@@ -7,7 +7,7 @@ import {padFixed, padInt} from "@klncore/data/NumberFormat";
 import {OthFuelFieldset, TripFuelFieldset} from "../../controls/selects/FuelFieldset";
 import {DurationDisplay} from "../../controls/displays/DurationDisplay";
 import {DistanceDisplay} from "../../controls/displays/DistanceDisplay";
-import {HOURS_TO_SECONDS} from "../../services/KLNNavmath";
+import {HOURS_TO_SECONDS} from "@klncore/services/KLNNavmath";
 
 
 type Oth6PageTypes = {

@@ -5,7 +5,7 @@ import {
     distanceToAchieveBankAngleChange,
     intermediatePoint,
 } from '../../../src/services/KLNNavmath';
-import {courseDeg, distanceNm, pointFrom} from '../../harness/flight/geo';
+import {courseDeg, distanceNm, pointFrom} from '../../../testing/navdata/geometry';
 
 const A = {lat: 50, lon: 8};
 const B = {lat: 51, lon: 10};
@@ -84,7 +84,7 @@ describe('bankeAngleForStandardTurn', () => {
     });
 });
 
-// characterization: the roll rate of 5°/s is the author's assumption (comment in KLNNavmath.ts), the Pilot's Guide names none
+// characterization: the roll rate of 5°/s is the author's assumption (comment in KLNNavmath.ts), the KLN 90B Pilot's Guide names none
 describe('distanceToAchieveBankAngleChange (characterization)', () => {
     it('is the distance flown while the bank changes at 5°/s, in NM', () => {
         // 25° take 5 s; at 120 kt (2 NM per minute, 1/30 NM per second) that is 1/6 NM

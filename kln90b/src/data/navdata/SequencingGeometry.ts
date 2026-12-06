@@ -1,6 +1,6 @@
 import {GeoCircle, GeoPoint, LatLonInterface, NavMath, UnitType} from "@microsoft/msfs-sdk";
 import {Degrees, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
-import {bankeAngleForStandardTurn} from "../../services/KLNNavmath";
+import {bankeAngleForStandardTurn} from "@klncore/services/KLNNavmath";
 
 /**
  * Pure geometry for waypoint sequencing and turn anticipation. No state, no sensors: every function takes the

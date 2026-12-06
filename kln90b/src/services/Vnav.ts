@@ -4,7 +4,7 @@ import {CalcTickable} from "@klncore/TickController";
 import {Flightplan} from "../data/flightplan/Flightplan";
 import {Degrees, Feet, NauticalMiles, Seconds} from "@klncore/data/Units";
 import {Facility, GeoPoint, ICAO, UnitType} from "@microsoft/msfs-sdk";
-import {HOURS_TO_SECONDS} from "./KLNNavmath";
+import {HOURS_TO_SECONDS} from "@klncore/services/KLNNavmath";
 import {padInt} from "@klncore/data/NumberFormat";
 
 export const enum VnavState {
