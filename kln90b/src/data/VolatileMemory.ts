@@ -26,7 +26,7 @@ import {Flightplan, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan"
 import {TimeStamp} from "@klncore/data/Time";
 import {CenterWaypoint} from "../pages/right/Ctr1Page";
 import type {FplPage} from "../pages/left/FplPage";
-import type {AirspaceAlertMessage, InsideAirspaceMessage} from "./MessageHandler";
+import type {AirspaceAlertMessage, InsideAirspaceMessage} from "./StatusMessages";
 import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {Sensors} from "../Sensors";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";

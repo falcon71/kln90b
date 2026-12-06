@@ -4,7 +4,7 @@ import {NO_CHILDREN, Page, PageProps, UiElement} from "../pages/Page";
 import {NavMode} from "../data/VolatileMemory";
 import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "../data/Coordinates";
-import {ScratchpadMessage} from "../data/MessageHandler";
+import {ScratchpadMessage} from "../data/StatusMessages";
 import {isWptLightOn} from "@klncore/data/navdata/WaypointAlert";
 
 

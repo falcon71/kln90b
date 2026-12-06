@@ -14,7 +14,8 @@ import {
 } from "@microsoft/msfs-sdk";
 import {KLN90BUserSettings} from "../../settings/KLN90BUserSettings";
 import {Sensors} from "../../Sensors";
-import {AirspaceAlertMessage, InsideAirspaceMessage, MessageHandler} from "../MessageHandler";
+import {MessageHandler} from "../MessageHandler";
+import {AirspaceAlertMessage, InsideAirspaceMessage} from "../StatusMessages";
 import {AirspaceArea, AirspaceAreas, distanceToAreaNm, intersectsArea, isInsideArea} from "@klncore/data/navdata/AirspaceAreas";
 import {isEnRouteBlock} from "@klncore/data/navdata/TerminalAirspace";
 import {Feet} from "@klncore/data/Units";
