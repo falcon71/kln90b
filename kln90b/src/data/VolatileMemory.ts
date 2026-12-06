@@ -20,10 +20,9 @@ import {Scanlist, Scanlists} from "@klncore/data/navdata/Scanlist";
 import {NearestWpt, unpackFacility} from "@klncore/data/navdata/NearestList";
 import {SavedWaypoint} from "@klncore/data/SavedWaypoint";
 import {KLN90BUserSettings} from "../settings/KLN90BUserSettings";
-import {Degrees, Feet, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
+import {Degrees, Feet, Knots, NauticalMiles} from "@klncore/data/Units";
 import {isInMagvarCoverage} from "@klncore/data/navdata/MagvarCoverage";
 import {Flightplan, KLNFlightplanLeg} from "./flightplan/Flightplan";
-import {ActiveWaypoint} from "./flightplan/ActiveWaypoint";
 import {TimeStamp} from "@klncore/data/Time";
 import {CenterWaypoint} from "../pages/right/Ctr1Page";
 import type {FplPage} from "../pages/left/FplPage";
@@ -31,7 +30,7 @@ import type {AirspaceAlertMessage, InsideAirspaceMessage} from "./MessageHandler
 import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {Sensors} from "../Sensors";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
-import {SustainedCondition} from "./SustainedCondition";
+import {NavState} from "./NavState";
 import type {FailureDetectionState} from "../failures/FailureDetector";
 import type {Failures} from "../failures/Failures";
 import {FAILURE_CATALOG} from "../failures/FailureCatalog";
@@ -107,33 +106,8 @@ export interface DtPageState {
     departureTime: TimeStamp | null;
 }
 
-export const TO = true;
-export const FROM = false;
-export type ToFrom = boolean;
-
-export const enum NavMode {
-    ENR_LEG,
-    ENR_OBS,
-    ARM_LEG,
-    ARM_OBS,
-    APR_LEG
-
-}
-
-/**
- * The OBS modes (ENR-OBS and ARM-OBS), in which the unit flies a course to the active waypoint and not the plan
- */
-export function isObsMode(mode: NavMode): boolean {
-    return mode === NavMode.ENR_OBS || mode === NavMode.ARM_OBS;
-}
-
-/**
- * #453, B-1: how long RAIM must be unavailable for the approach limit in APR before the navigation is flagged
- * (NavPageState.aprRaimLoss, ModeController). B-1 says only that the flag may follow some minutes later, without a figure; 2
- * minutes is the design's call, with low confidence (docs/superpowers/specs/2026-11-01-gps-signal-loss-design.md, 5.5). It is defined
- * here and not in ModeController, which re-exports it, because an import of ModeController here would be a cycle
- */
-export const APR_RAIM_FLAG_DELAY = 120_000;
+export {TO, FROM, NavMode, isObsMode, APR_RAIM_FLAG_DELAY} from "./NavState";
+export type {ToFrom} from "./NavState";
 
 /**
  * 3-56: the progress of the altitude alert towards the NAV 4 selected altitude. REACHED arms the deviation alert
@@ -144,43 +118,22 @@ export enum AltAlertState {
     REACHED,
 }
 
-export class NavPageState {
+/**
+ * The navigation state of the KLN 90B: the core part the navigation engine reads and writes (NavState), and the state
+ * only the KLN 90B's pages and services read
+ */
+export class NavPageState extends NavState {
 
-    public isSelfTestActive: boolean = false;
     /**
      * False from the power-on until the self-test is approved. The start-ups that skip the self-test (the
      * engine-running boot, debugMode) count as approved. ADJ NAV IND CRS is not evaluated before (#330)
      */
     public isSelfTestApproved: boolean = false;
-    public activeWaypoint: ActiveWaypoint;
     /**
      * 3-8: the waypoint whose page is shown first after the power-on, the one active at the power-off. Copied at the
      * power-on, because a leg activated before the first page is chosen overwrites the last active waypoint (#422)
      */
     public startPageWaypoint: Facility | null = null;
-    public navmode: NavMode = NavMode.ENR_LEG;
-
-    public xtkToActive: NauticalMiles | null = null;
-    public distToActive: NauticalMiles | null = null;
-    public eteToActive: Seconds | null = null;
-    public distToDest: NauticalMiles | null = null;
-    public eteToDest: Seconds | null = null;
-    public bearingToActive: Degrees | null = null; //true, based on appendix A of the manual
-    /**
-     * The course at the active waypoint of the great circle from the aircraft, true (5-37, #371): the bearing the NAV 1
-     * family of displays shows in OBS mode, in the frame of the waypoint. Null where there is none: without navigation, as
-     * bearingToActive, and with the aircraft on the waypoint (#426)
-     */
-    public bearingAtActive: Degrees | null = null;
-    public bearingForAP: Degrees | null = null; //true. Will be set to desiredTrack in DME arcs to improve autopilot tracking
-    public desiredTrack: Degrees | null = null;  //true
-    /**
-     * The path roll steering follows (#373); null when there is nothing to steer on. Without a turn it is the leg path of
-     * NavCalculator, so a final leg without length gives the path of the leg before it (#120). During a turn it is the
-     * turn circle, or the next leg once the aircraft was farther from the circle than its radius (#100, the roll steering
-     * design, docs/superpowers/specs/2026-10-19-roll-steering-design.md, section 4A).
-     */
-    public steeringPath: GeoCircle | null = null;
     /**
      * The turn direction roll steering keeps while the course to steer is far behind the track, with a copy of the path
      * it was chosen on: it applies only while the steering path still has that geometry (RollSteeringLaw.ts, #100). The
@@ -188,42 +141,6 @@ export class NavPageState {
      * great-circle leg and rewrites it in place (the roll steering design, section 4B (amended 2026-10-19))
      */
     public rollSteeringLatch: { turn: 'left' | 'right', path: GeoCircle } | null = null;
-    public obsTrue: Degrees = 0; //The OBS course, true; the magnetic course is ModeController.getObsMag() (#425)
-    public toFrom: ToFrom | null = null;
-    public xtkScale: number = 5;
-    public approachDisarmedLeg: KLNFlightplanLeg | null = null; //6-1: the first APP leg of FPL 0 when the pilot disarmed the approach (#139)
-    //6-3, 6-11: the distance to the FAF and the scale when the unit went ACTV; the ramp to 0.3 runs from there (#163)
-    public aprActivationDist: NauticalMiles = 2;
-    public aprActivationScale: number = 1;
-    /**
-     * #453, 6-20, B-3: the last ACTV check refused the switch for integrity, and the gate is still checking (ARM, the FAF
-     * active, within 2 NM). It drives RAIM NOT AVAILABLE APR MODE INHIBITED
-     */
-    public aprIntegrityInhibit: boolean = false;
-    /** #453: the GPS time of the last integrity check of the ACTV gate, for its retry (ModeController) */
-    public aprIntegrityCheckTime: number = 0;
-    /**
-     * #453, 6-20, B-1, B-3: the navigation is flagged in APR for a loss of integrity or of the fix, until the mode leaves
-     * APR (GPS APR, Direct To, OBS). It drives PRESS GPS APR FOR NAV
-     */
-    public integrityFlag: boolean = false;
-    /** #453: how long RAIM has been unavailable for the approach limit in APR, for the integrity flag */
-    public aprRaimLoss: SustainedCondition = new SustainedCondition(APR_RAIM_FLAG_DELAY);
-
-    public waypointAlert = false;
-    /**
-     * Non-null in exactly the calculation in which the active flight plan moved on to the next leg by itself: an
-     * anticipated or abeam turn started (4-8), or a waypoint was sequenced without a turn (4-9). That calculation shows the
-     * new leg's DTK already (#407), and the value is how far the DTK moved against the previous calculation, in degrees.
-     * The course messages post at once at a leg change (4-8, B-1) and count 12 s at any other DTK change (#434). A Direct
-     * To, activating a flight plan or an approach, editing FPL 0 and switching between LEG and OBS are no leg change
-     */
-    public legChangeDtkDelta: Degrees | null = null;
-    /**
-     * #439: the seconds since the last check that turns the abeam plan into the turn plan (NavCalculator,
-     * TURN_PLAN_CHECK_PERIOD). It runs free, also over a new leg, and starts again at a power-on
-     */
-    public turnPlanCheckPhase: Seconds = 0;
 
     public nav4SelectedAltitude: Feet = 0;
     /** #518: the altitude alert's state (AltAlert), and the selected altitude it belongs to */
@@ -249,7 +166,7 @@ export class NavPageState {
     public readonly airspaceEntered = new Map<string, InsideAirspaceMessage>();
 
     constructor(bus: EventBus, userSettings: KLN90BUserSettings, sensors: NavSensors, fpl0: Flightplan, lastactiveWaypoint: Facility | null) {
-        this.activeWaypoint = new ActiveWaypoint(bus, userSettings, sensors, fpl0, lastactiveWaypoint);
+        super(bus, userSettings, sensors, fpl0, lastactiveWaypoint);
         this.startPageWaypoint = lastactiveWaypoint;
     }
 
@@ -606,16 +523,7 @@ export class VolatileMemory {
         this.navPage.vnavAlertDone = false;
         this.navPage.nav4FromAlt = 0;
         this.navPage.nav4VnavDist = 0;
-        this.navPage.navmode = NavMode.ENR_LEG;
-        this.navPage.xtkScale = 5; //A power-up starts at 5 NM, a NAV flag keeps the scale (#159)
-        this.navPage.approachDisarmedLeg = null; //The legs of a short power-off stay in FPL 0, the disarm does not (#139)
-        this.navPage.aprActivationDist = 2;
-        this.navPage.aprActivationScale = 1;
-        //#453: the integrity state of the approach belongs to the mode, which starts again in ENR-LEG
-        this.navPage.aprIntegrityInhibit = false;
-        this.navPage.aprIntegrityCheckTime = 0;
-        this.navPage.integrityFlag = false;
-        this.navPage.aprRaimLoss = new SustainedCondition(APR_RAIM_FLAG_DELAY);
+        this.navPage.resetForPowerOn();
         //The entered variation outside the database coverage is kept over a short power-off. The KLN 89 Pilot's Guide says
         //so (4-46, 4-47); the 90B guide is silent (5-44)
         if (longInterruption) {
@@ -628,33 +536,15 @@ export class VolatileMemory {
         this.set1Page.groundspeed = 0;
         this.set1Page.headingMag = MagVar.trueToMagnetic(0, magvar);
         //#192: what a power-on forgets (spec 2026-10-24-power-cycle-design.md, 4.4). The KLN 89 trainer forgot the selected
-        //altitude (2026-10-24). The OBS course is not offered again: the unit powers up in LEG (3-3). The Super NAV 5 range is
+        //altitude (2026-10-24). The OBS course is reset by NavState.resetForPowerOn. The Super NAV 5 range is
         //a cache of the automatic range (SuperNav5Page), not pilot state
         this.navPage.nav4SelectedAltitude = 0;
         //#518: the altitude alert starts over with the selected altitude
         this.navPage.altAlertState = AltAlertState.ARMED;
         this.navPage.altAlertArmedSel = 0;
-        this.navPage.obsTrue = 0;
         this.navPage.superNav5ActualRange = 40;
-        //The derived values are recomputed by the first calculation tick
-        this.navPage.xtkToActive = null;
-        this.navPage.distToActive = null;
-        this.navPage.eteToActive = null;
-        this.navPage.distToDest = null;
-        this.navPage.eteToDest = null;
-        this.navPage.bearingToActive = null;
-        this.navPage.bearingAtActive = null;
-        this.navPage.bearingForAP = null;
-        this.navPage.desiredTrack = null;
-        this.navPage.steeringPath = null;
-        this.navPage.toFrom = null;
-        this.navPage.waypointAlert = false;
-        this.navPage.legChangeDtkDelta = null; //A leg change before the power-off is not one of this power-on (#434)
-        this.navPage.turnPlanCheckPhase = 0; //The check of the abeam plan runs from the power-on (#439)
         this.navPage.isSelfTestApproved = false; //Every power-on runs the self-test again (#330)
-        this.navPage.isSelfTestActive = false; //A power-off during the self-test ends it (#400)
         this.navPage.rollSteeringLatch = null; //A turn chosen before the power-off is not kept (#100)
-        this.navPage.activeWaypoint.clearTurnStack(); //Nor a turn started before it, its plan or its own-turn flag (#375)
         //#412: the power-off dropped the airspace messages, so the areas they stood for are forgotten too and the first check
         //of the power-on posts them again when their condition still holds
         this.navPage.airspaceWarned.clear();

@@ -1,6 +1,6 @@
 import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
-import {FROM, TO, VolatileMemory} from "../VolatileMemory";
+import {FROM, NavState, TO} from "../NavState";
 import {FlightPathUtils, GeoCircle, GeoPoint, NavMath, UnitType, UserSetting} from "@microsoft/msfs-sdk";
 import {KLN90BUserSettings} from "../../settings/KLN90BUserSettings";
 import {Degrees, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
@@ -134,18 +134,18 @@ export class NavCalculator implements CalcTickable {
     /**
      * Set when the active flight plan moves on to the next leg by itself in this calculation: an anticipated or abeam turn
      * starts (4-8), or a waypoint is sequenced without a turn (4-9). tick() clears it first and turns it into
-     * NavPageState.legChangeDtkDelta last, so it holds nothing from one calculation to the next (#434, #407)
+     * NavState.legChangeDtkDelta last, so it holds nothing from one calculation to the next (#434, #407)
      */
     private legChange = false;
 
 
-    constructor(private readonly sensors: NavSensors, private readonly memory: VolatileMemory, private readonly magvar: KLNMagvar, userSettings: KLN90BUserSettings, private readonly modeController: ModeController, private readonly planeSettings: KLN90PlaneSettings) {
+    constructor(private readonly sensors: NavSensors, private readonly navState: NavState, private readonly magvar: KLNMagvar, userSettings: KLN90BUserSettings, private readonly modeController: ModeController, private readonly planeSettings: KLN90PlaneSettings) {
         this.turnAnticipation = userSettings.getSetting("turnAnticipation");
     }
 
 
     tick(): void {
-        const nav = this.memory.navPage;
+        const nav = this.navState;
         //#439: the check of the abeam plan runs free, in every calculation of the power-on whatever the state, so its
         //phase does not restart at a new leg (TURN_PLAN_CHECK_PERIOD). Whether it also runs in the self-test, with the GPS
         //invalid or in OBS mode, no trainer check shows; running on is the design's call
@@ -371,7 +371,7 @@ export class NavCalculator implements CalcTickable {
      * @returns the active leg, or null when the values were flagged or no leg before one of no length gives a course
      */
     private updateActiveLeg(afterDecisions: boolean): ActiveLeg | null {
-        const nav = this.memory.navPage;
+        const nav = this.navState;
         const activeWaypoint = nav.activeWaypoint;
         let toLeg = activeWaypoint.getActiveLeg();
 
@@ -461,7 +461,7 @@ export class NavCalculator implements CalcTickable {
      * @param tickDistance the distance flown in one calculation tick
      */
     private popEndedTurn(legPath: GeoCircle, tickDistance: NauticalMiles): void {
-        const activeWaypoint = this.memory.navPage.activeWaypoint;
+        const activeWaypoint = this.navState.activeWaypoint;
         if (activeWaypoint.turnStack.length === 0) {
             return;
         }
@@ -490,7 +490,7 @@ export class NavCalculator implements CalcTickable {
      * @param leg the active leg as updateActiveLeg resolved it
      */
     private updateCourse(leg: ActiveLeg): void {
-        const nav = this.memory.navPage;
+        const nav = this.navState;
         const turnStack = nav.activeWaypoint.turnStack;
         const legPath = leg.legPath;
 
@@ -537,7 +537,7 @@ export class NavCalculator implements CalcTickable {
      * @param previousDtk the DTK of the previous calculation
      */
     private setLegChangeDtkDelta(previousDtk: Degrees | null): void {
-        const nav = this.memory.navPage;
+        const nav = this.navState;
         nav.legChangeDtkDelta = this.legChange && previousDtk !== null && nav.desiredTrack !== null
             ? Math.abs(NavMath.diffAngle(previousDtk, nav.desiredTrack)) : null;
     }
@@ -552,7 +552,7 @@ export class NavCalculator implements CalcTickable {
      * on as the leg, and RollSteeringController does not treat it as a turn circle
      */
     private steeringPath(legPath: GeoCircle): GeoCircle {
-        const turnStack = this.memory.navPage.activeWaypoint.turnStack;
+        const turnStack = this.navState.activeWaypoint.turnStack;
         if (turnStack.length === 0) {
             return legPath;
         }
@@ -570,7 +570,7 @@ export class NavCalculator implements CalcTickable {
      * @param alertTime how long before the waypoint the alert starts
      */
     private tickWithoutTurn(toLeg: KLNFlightplanLeg, alertTime: Seconds): void {
-        const nav = this.memory.navPage;
+        const nav = this.navState;
         nav.waypointAlert = this.isAlertWithoutTurn(alertTime);
         if (toLeg.fixType !== KLNFixType.MAP && nav.toFrom === FROM) {
             this.sequenceToNextWaypoint();
@@ -594,7 +594,7 @@ export class NavCalculator implements CalcTickable {
      * @param alertTime how long before the waypoint the alert starts
      */
     private isAlertWithoutTurn(alertTime: Seconds): boolean {
-        const nav = this.memory.navPage;
+        const nav = this.navState;
         return (nav.toFrom === TO && nav.eteToActive! <= alertTime) || nav.activeWaypoint.turnStack.length > 0;
     }
 
@@ -631,7 +631,7 @@ export class NavCalculator implements CalcTickable {
      * @param legXtk the absolute cross track to the active leg
      */
     private updateTurnPlan(legXtk: NauticalMiles): void {
-        const activeWaypoint = this.memory.navPage.activeWaypoint;
+        const activeWaypoint = this.navState.activeWaypoint;
         if (activeWaypoint.ownTurnStarted) {
             return;
         }
@@ -639,7 +639,7 @@ export class NavCalculator implements CalcTickable {
             activeWaypoint.turnPlan = legXtk <= turnPlanGate(this.sensors.in.gps.groundspeed) ? TurnPlan.AT_LEAD : TurnPlan.AT_ABEAM;
         } else if (activeWaypoint.turnPlan === TurnPlan.AT_LEAD && legXtk > turnPlanGate(this.sensors.in.gps.groundspeed)) {
             activeWaypoint.turnPlan = TurnPlan.AT_ABEAM;
-        } else if (activeWaypoint.turnPlan === TurnPlan.AT_ABEAM && this.memory.navPage.turnPlanCheckPhase === 0
+        } else if (activeWaypoint.turnPlan === TurnPlan.AT_ABEAM && this.navState.turnPlanCheckPhase === 0
             && legXtk < TURN_PLAN_RECAPTURE_XTK) {
             //#439: the turn plan from the check below 1.0 NM on, so the turn circle starts at the turn point, or at once
             //when the aircraft is inside it already (the design, section 3.2)
@@ -667,7 +667,7 @@ export class NavCalculator implements CalcTickable {
      */
     private tickOffLeg(fromLeg: FromLeg, toLeg: KLNFlightplanLeg, followingLeg: KLNFlightplanLeg, legPath: GeoCircle, legXtk: NauticalMiles,
                        along: NauticalMiles, turnDirection: "left" | "right"): void {
-        const activeWaypoint = this.memory.navPage.activeWaypoint;
+        const activeWaypoint = this.navState.activeWaypoint;
         if (activeWaypoint.ownTurnStarted) {
             activeWaypoint.dropOwnTurn();
             //No roll-in distance is left to follow. A circle on top of the stack was normally popped first, earlier in this
@@ -677,7 +677,7 @@ export class NavCalculator implements CalcTickable {
 
         //The outside of the turn is the side away from it: the right of the leg for a left turn
         const outside = turnDirection === "left" ? legXtk > 0 : legXtk < 0;
-        this.memory.navPage.waypointAlert = activeWaypoint.turnStack.length > 0
+        this.navState.waypointAlert = activeWaypoint.turnStack.length > 0
             || (outside && this.isWithinTimeOfAlong(legPath, along, WPT_ALERT_OFF_LEG));
 
         if (toLeg.fixType === KLNFixType.MAP) { //don't move missed approach waypoint!
@@ -699,7 +699,7 @@ export class NavCalculator implements CalcTickable {
      * none; when the turn started in this same calculation, that start has marked it already
      */
     private sequenceToNextWaypoint(): void {
-        const activeWaypoint = this.memory.navPage.activeWaypoint;
+        const activeWaypoint = this.navState.activeWaypoint;
         const withoutTurn = !activeWaypoint.ownTurnStarted;
         const idx = activeWaypoint.getActiveFplIdx();
         activeWaypoint.sequenceToNextWaypoint();
@@ -748,12 +748,12 @@ export class NavCalculator implements CalcTickable {
      * @param turnPoint the along-track distance to the active waypoint at which the turn of the turn plan starts
      */
     private isAlertWithTurn(legPath: GeoCircle, along: NauticalMiles, turnPoint: NauticalMiles): boolean {
-        const activeWaypoint = this.memory.navPage.activeWaypoint;
+        const activeWaypoint = this.navState.activeWaypoint;
         if (activeWaypoint.turnStack.length > 0) {
             return true;
         }
         if (activeWaypoint.turnPlan === TurnPlan.AT_LEAD) {
-            return this.memory.navPage.toFrom === TO
+            return this.navState.toFrom === TO
                 && (along <= turnPoint || this.isWithinTimeOfAlong(legPath, along - turnPoint, WPT_ALERT_WITH_TURN_ANTI));
         }
         return activeWaypoint.turnPlan === TurnPlan.AT_ABEAM && this.isWithinTimeOfAlong(legPath, along, WPT_ALERT_ABEAM_TURN);
@@ -818,7 +818,7 @@ export class NavCalculator implements CalcTickable {
         if (idx < 2) {
             return null;
         }
-        const legs = this.memory.navPage.activeWaypoint.fpl0.getLegs();
+        const legs = this.navState.activeWaypoint.fpl0.getLegs();
         const from = legs[idx - 2];
         const to = legs[idx - 1];
         const path = from.arcData === undefined ? GeoCircle.createGreatCircle(from.wpt, to.wpt) : from.arcData.circle;
@@ -854,7 +854,7 @@ export class NavCalculator implements CalcTickable {
      * @private
      */
     private setFlag() {
-        const nav = this.memory.navPage;
+        const nav = this.navState;
         nav.xtkToActive = null;
         nav.steeringPath = null;
         nav.distToActive = null;
@@ -870,7 +870,7 @@ export class NavCalculator implements CalcTickable {
     }
 
     private setOutput() {
-        const nav = this.memory.navPage;
+        const nav = this.navState;
         const obsOut = this.modeController.getDtkOrObsMagnetic();
         const magvar = this.magvar.getCurrentMagvar();
         const track = this.sensors.in.gps.getTrackTrueRespectingGroundspeed();

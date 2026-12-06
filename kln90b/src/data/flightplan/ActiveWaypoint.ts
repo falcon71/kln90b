@@ -131,7 +131,7 @@ export class ActiveWaypoint {
     /**
      * #408: the leg after the active waypoint that the turn state was made for, compared by instance in
      * assertToMatchesFplIdx (onFollowingLegChanged). A reference only, which every setActiveIdx sets again, and not reset
-     * at a power-on: VolatileMemory.reset clears the turn state, so a difference found after it changes nothing
+     * at a power-on: NavState.resetForPowerOn clears the turn state, so a difference found after it changes nothing
      */
     private followingLeg: KLNFlightplanLeg | null = null;
     /**

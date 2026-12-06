@@ -1,4 +1,4 @@
-import {APR_RAIM_FLAG_DELAY, FROM, isObsMode, NavMode, NavPageState} from "../data/VolatileMemory";
+import {APR_RAIM_FLAG_DELAY, FROM, isObsMode, NavMode, NavState} from "../data/NavState";
 import {
     AirportFacility,
     EventBus,
@@ -47,7 +47,7 @@ export function halForMode(mode: NavMode): number {
     }
 }
 
-/** #453, B-1: the 2 minutes before the integrity flag in APR, a low-confidence call (defined in VolatileMemory) */
+/** #453, B-1: the 2 minutes before the integrity flag in APR, a low-confidence call (defined in NavState) */
 export {APR_RAIM_FLAG_DELAY};
 
 /**
@@ -64,7 +64,7 @@ const APR_INTEGRITY_RETRY = 10_000;
 export class ModeController implements CalcTickable {
 
 
-    constructor(private readonly bus: EventBus, private readonly navState: NavPageState, private readonly fpl0: Flightplan, private readonly planeSettings: KLN90PlaneSettings, private readonly sensors: NavSensors, private readonly magvar: KLNMagvar) {
+    constructor(private readonly bus: EventBus, private readonly navState: NavState, private readonly fpl0: Flightplan, private readonly planeSettings: KLN90PlaneSettings, private readonly sensors: NavSensors, private readonly magvar: KLNMagvar) {
     }
 
 

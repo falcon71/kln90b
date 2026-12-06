@@ -1,13 +1,14 @@
 import {NauticalMiles} from "@klncore/data/Units";
 import {EventBus, Facility, GeoPoint, ICAO, UnitType} from "@microsoft/msfs-sdk";
 import {NavPageState} from "../data/VolatileMemory";
+import {NavState} from "../data/NavState";
 import {Flightplan, KLNFlightplanLeg, KLNLegType, legsFit} from "../data/flightplan/Flightplan";
 import {ActiveWaypoint} from "../data/flightplan/ActiveWaypoint";
 import {SidStar} from "../data/navdata/SidStar";
 import {Sensors} from "../Sensors";
 import {StatusLineMessageEvents} from "../controls/StatusLine";
 
-export function calcDistToDestination(navState: NavPageState, futureLegs: KLNFlightplanLeg[]): NauticalMiles | null {
+export function calcDistToDestination(navState: NavState, futureLegs: KLNFlightplanLeg[]): NauticalMiles | null {
     const fplIdx = navState.activeWaypoint.getActiveFplIdx();
     if (fplIdx === -1) {
         return navState.distToActive;

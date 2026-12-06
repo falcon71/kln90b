@@ -480,7 +480,7 @@ export class KLN90BCore {
                 nearestLists.aptNearestList,
                 nearestLists.vorNearestList,
                 modeController,
-                new NavCalculator(sensors, memory, magvar, this.userSettings, modeController, this.planeSettings),
+                new NavCalculator(sensors, memory.navPage, magvar, this.userSettings, modeController, this.planeSettings),
                 airspaceAlert,
                 new HtAboveAirportAlert(memory.navPage, this.planeSettings, sensors, this.userSettings),
                 new AltAlert(memory, this.planeSettings, sensors, this.userSettings),
