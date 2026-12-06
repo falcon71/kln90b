@@ -1973,3 +1973,52 @@ to ZQF and their remarks were deleted afterwards)
   back on USR the page shows the type's old waypoint, not the ident entered on SET 1.
 - A change of the ident on the USR page cancels a creation in progress; changing the ident back brings nothing of the
   entered data back.
+
+**2026-12-06, session 7a of the KLN 89: the NRST menu, the nearest waypoint lists and SET 6** (an agent check of
+about two hours on the KLN 89 trainer; every screen read dot by dot from two or three screenshots; the VM was not
+started, stopped or reset and the trainer was not relaunched. Cells are counted 0 to 22, the page area is cells 7 to
+22. All readings, with the cell maps, are in
+[kln89-trainer-data/2026-12-06/report-nearest.md](kln89-trainer-data/2026-12-06/report-nearest.md), the screenshots in
+[kln89-trainer-data/2026-12-06/nearest/](kln89-trainer-data/2026-12-06/nearest/). Observed unless marked.)
+- At the start there were no user waypoints (OTH 4 empty): the 9A, 9B and AA of earlier checks were gone.
+- **The NRST menu** stands in the page area: `NEAREST` in cells 10 to 16, then `APT?` `VOR?` `NDB?`, `INT?` `USR?`
+  `SUA?` and `FSS?` `CTR?` in cells 7 to 10, 12 to 15 and 17 to 20. The page id is `*CRSR*`, there is no page bar, and
+  the `Ent` prompt flashes. The cursor covers the four cells of a choice and has the look of a data field (the text
+  goes dark, the underline stays). The outer knob walks the choices in reading order and stops at `CTR?`; back from
+  `APT?` it goes to the mode field `Leg` and stops. The inner knob and CRSR do nothing; CLR or NRST again return to the
+  page before with the cursor off. ENT shows page 1 of the type at rank 1 with the cursor off, also when the type was
+  left on another page (high). The menu always starts on `APT?` (4 cases).
+- **`No Nrst`** (NRST USR with no user waypoint, and with all of them about 210 NM away): a steady reverse block over
+  cells 0 to 5 of the third and fourth row, for about 5.5 s (two timed runs), on a timer and not ended by a key; the
+  menu stays with the cursor on `USR?`, and the outer knob still moves it.
+- **The nearest pages** have the rank in cell 14, flashing, on every page of every type, APT 7 and APT 8 included.
+  APT 1 shows the longest runway in row 3 and the bearing line in row 4; APT 2 the city, the state and the bearing line;
+  VOR 1 and NDB 1 a blank row 3 and the bearing line in row 4. INT 1 and USR 1 keep their latitude and longitude: they
+  are the plain pages with the rank. Every other page is the plain page with the rank. The inner knob walks the pages
+  of the type and stays in the nearest list.
+- **The rank is a cursor stop only on APT 1 and APT 2, and only at rank 1** (high): APT 1 ident, rank, the name
+  characters; APT 2 ident, rank, the city characters, the bearing field. At rank 2 and on every other page there is no
+  rank stop. On the rank the cursor is a one-cell underline that stays lit while the digit flashes; the inner knob,
+  CLR and ENT do nothing there. A click on an ident cell edits the ident and leaves the nearest list; a prefix scan
+  runs through the database list, not the nearest list; CLR on the bearing field toggles To and Fr and the page stays
+  in the list.
+- **Flying** (GS 997): with the cursor elsewhere the page keeps its waypoint and only the rank changes (1, 3, 5, 7);
+  when the waypoint leaves the nine the rank goes and the page becomes the plain page (KOSH at about 25 NM). With the
+  cursor parked on rank 1 of APT 1 the page follows the new nearest airport (02C, 76C, KHXF; WI08, KFLD, KOSH), about 11
+  to 14 s after the distances crossed; intervals of 16.0 s and 64.7 s between switches suggest a new list about every
+  16 s (medium). This confirms the result of 2026-10-07; the check of 2026-12-05 likely missed the rank-1-only stop.
+- **SET 6:** ` NEAREST APT` (8 to 18), `   CRITERIA` (10 to 17), `Length:  1000ft` (value 16 to 19, `ft` 20 to 21),
+  `Surface: ANY` (16 to 18), found at 1000 ft and ANY (whether these are the factory values is not known). CRSR lands
+  on the length, then the surface, and stops. The length steps 100 ft from 1000 to 5000 ft, or 100 m from 300 to 1500
+  m shown as `0300m`, and wraps both ways; a unit change converts and rounds (5000 ft to 1500 m, 600 m to 2000 ft). The
+  surface toggles `HRD` and `ANY`. A change takes effect at once without ENT and changes the nearest list at once (HRD
+  dropped the turf fields; 5000 ft kept KUNU with 5069 ft).
+- **No heliport** exists in the demo database (the APT list scanned from end to end with the check of 2026-12-05;
+  high), so whether the nearest list or the scan list holds heliports cannot be seen.
+- **The user waypoint list:** with ten user waypoints on one spot NRST USR showed nine ranks; ties roughly in the order
+  of creation (medium). A waypoint left the list between 203 and 204 NM as the page showed it, which with the new list
+  every 16 s fits 200 NM (medium).
+- Not seen: the `SUA?`, `FSS?` and `CTR?` choices, the inner knob on the menu's `Leg`, the cursor walks of NDB 2, USR 1
+  to 3 and APT 5 to 8, the factory values of SET 6, the exact period of the list.
+- Left behind: user waypoints Z0 to Z9 created and deleted again, OTH 4 and OTH 5 empty; position BAE, GS 0, HDG 353,
+  Leg mode, NAV 1 on BAE - OSH; SET 6 1000 ft / ANY and SET 8 in feet again; the trainer maximized on NAV 1, cursor off.
