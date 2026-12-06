@@ -27,7 +27,7 @@ import {TimeStamp} from "@klncore/data/Time";
 import {CenterWaypoint} from "../pages/right/Ctr1Page";
 import type {FplPage} from "../pages/left/FplPage";
 import type {AirspaceAlertMessage, InsideAirspaceMessage} from "./StatusMessages";
-import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
+import {isLongInterruption, PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {Sensors} from "../Sensors";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
 import {NavState} from "@klncore/data/NavState";
@@ -311,8 +311,6 @@ export interface CtrPageState {
 }
 
 
-const RESET_TIME = 5 * 60 * 1000; //6-5 Reset occurs after 5 minutes
-
 /**
  * The state the unit forgets at a power-on (#192); what it keeps is a user setting. The state of every page is one object
  * of the fields `<name>Page` below (NavPageState, WaypointPageState, TriPageState and the interfaces above).
@@ -504,7 +502,7 @@ export class VolatileMemory {
 
         //6-5; a power-on that lost the user memory (#461) has lost the short-term state as well
         //forgetUserMemory and KLNMagvar dominate this branch today (no Direct To, magvar 0 at the wiped position); it states the design's rule
-        const longInterruption = evt.timeSincePowerChange > RESET_TIME || evt.memoryLost === true;
+        const longInterruption = isLongInterruption(evt);
         if (longInterruption) {
             //#423: before the removal, which would activate a new leg from the position stored at the power-off
             this.navPage.activeWaypoint.dropProcedureLeg();
