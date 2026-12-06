@@ -114,7 +114,7 @@ import {NavEvents} from "@klncore/data/navdata/NavEvents";
 import {KeyboardSide} from "./controls/PageContainer";
 import {ErrorEvent, reportErrors} from "@klncore/ErrorEvent";
 import {PanelXmlErrorEvent} from "./controls/PanelXmlErrorPage";
-import {SignalOutputFillterTick} from "./services/SignalOutputFillterTick";
+import {SignalOutputFillterTick} from "@klncore/services/SignalOutputFillterTick";
 import {RollSteeringController} from "./services/RollSteeringController";
 import {KlnEfbSaver} from "./services/KlnEfbSaver";
 import {KlnEfbLoader} from "./services/KlnEfbLoader";

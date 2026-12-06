@@ -2,7 +2,7 @@
  * The analog D-bar (CDI deviation) output of the real unit. The software computes the deviation once per second (see
  * TickController) and hands it to hardware that smooths it, which this class emulates for GPS WP CROSS TRK.
  *
- * How the hardware does it (Component Maintenance Manual 34-50-14):
+ * How the hardware does it (KLN 90B Component Maintenance Manual 34-50-14):
  * - Page 29: the 80C186 timer TMR0 is pulse-width modulated, 50 % duty being no deviation. The CDI driver integrates the
  *   PWM into a DC voltage centred on 0 V.
  * - Our reading of the main module schematic on page 2079 (the D-bar driver next to the ARINC 429 transmitter):
@@ -24,7 +24,7 @@
  *
  * So this is a single RC lag: it cannot overshoot (#158) and it lags a steadily changing deviation. Since the circuit
  * smooths the voltage, i.e. the deviation in full scales, a change of the CDI scale moves the needle smoothly too. The
- * Installation Manual 1-7 gives the drive range as ±300 mV for ±150 mV full scale, so the deviation stops at two full
+ * The KLN 90B Installation Manual 1-7 gives the drive range as ±300 mV for ±150 mV full scale, so the deviation stops at two full
  * scales.
  *
  * The ARINC 429 output (label 116) is digital and is not filtered; it is L:KLN90B_XTK.

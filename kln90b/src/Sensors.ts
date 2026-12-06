@@ -36,7 +36,7 @@ import {GpsMeasurement} from "@klncore/gps/GpsMeasurement";
 import {AntennaAttitudeSource} from "@klncore/gps/AntennaAttitude";
 import {Failures} from "./failures/Failures";
 import {Hardware} from "./Hardware";
-import {SignalOutputFilter} from "./services/SignalOutputFilter";
+import {SignalOutputFilter} from "@klncore/services/SignalOutputFilter";
 import {Interconnect} from "./Interconnect";
 
 //"Real unit:" comments say how a real KLN 90B takes in or puts out each value (#366):

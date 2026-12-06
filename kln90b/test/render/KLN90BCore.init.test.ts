@@ -15,7 +15,7 @@ import {AltAlert} from '../../src/services/AltAlert';
 import {VnavAlert} from '../../src/services/VnavAlert';
 import {Timers} from '../../src/services/Timers';
 import {RollSteeringController} from '../../src/services/RollSteeringController';
-import {SignalOutputFillterTick} from '../../src/services/SignalOutputFillterTick';
+import {SignalOutputFillterTick} from '@klncore/services/SignalOutputFillterTick';
 
 const SAMPLE_PANEL_XML = readFileSync('cfg/panel.xml', 'utf8');
 

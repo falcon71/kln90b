@@ -87,7 +87,7 @@ describe('SignalOutputFilter (the D-bar output filter)', () => {
         expect(samples.get(6944)).toBeCloseTo(1, 3);
     });
 
-    // Installation manual 1-7: the drive range of the CDI output is ±300 mV for ±150 mV full scale, so the deviation stops
+    // KLN 90B installation manual 1-7: the drive range of the CDI output is ±300 mV for ±150 mV full scale, so the deviation stops
     // at two full scales
     it('stops the deviation at two full scales either side', () => {
         expect(run(() => [5, 1], 6000).get(5952)).toBeCloseTo(2, 6);

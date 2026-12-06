@@ -1,4 +1,4 @@
-import {CalcTickable} from "@klncore/TickController";
+import {CalcTickable} from "../TickController";
 
 /** What the tick drives: the outputs of the unit that analog circuitry filters */
 export interface FilteredOutputs {
