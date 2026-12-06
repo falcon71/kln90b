@@ -386,3 +386,53 @@ describe('AirspaceAreas with copies that differ slightly (#548)', () => {
         expect(areas.areas()).toEqual([s[2], s[5]]);
     });
 });
+
+describe('a name key from the caller (session 7b of the KLN 89)', () => {
+    const tmaKey = (f: BoundaryFacility) => f.name.startsWith('LONDON TMA') ? 'TMA|LONDON' : null;
+    const west: [number, number][] = [[47.1, 7.9], [47.1, 8.1], [46.9, 8.1], [46.9, 7.9]];
+    const adjacent: [number, number][] = [[47.1, 8.1], [47.1, 8.3], [46.9, 8.3], [46.9, 8.1]];
+    const far: [number, number][] = [[47.1, 8.9], [47.1, 9.1], [46.9, 9.1], [46.9, 8.9]];
+
+    it('joins two sectors of different classes whose keys are equal within 10 NM', () => {
+        const sectors = [
+            new LodBoundary(airspace('LONDON TMA 1', BoundaryType.ClassA, west)),
+            new LodBoundary(airspace('LONDON TMA 2', BoundaryType.ClassD, adjacent)),
+        ];
+
+        const areas = groupAirspaceAreas(sectors, undefined, tmaKey);
+
+        expect(areas.length).toBe(1);
+        expect(areas[0].key).toBe('TMA|LONDON');
+        expect(areas[0].sectors.length).toBe(2);
+    });
+
+    it('keeps them apart beyond 10 NM', () => {
+        const sectors = [
+            new LodBoundary(airspace('LONDON TMA 1', BoundaryType.ClassA, west)),
+            new LodBoundary(airspace('LONDON TMA 2', BoundaryType.ClassD, far)),
+        ];
+
+        expect(groupAirspaceAreas(sectors, undefined, tmaKey).length).toBe(2);
+    });
+
+    it('the default key keeps today\'s keys', () => {
+        const sectors = [
+            new LodBoundary(airspace('KANSAS CITY AREA A', BoundaryType.ClassB, west)),
+            new LodBoundary(airspace('KANSAS CITY', BoundaryType.ClassB, west)),
+        ];
+
+        const areas = groupAirspaceAreas(sectors);
+
+        expect(areas.length).toBe(1);
+        expect(areas[0].key).toBe(`${BoundaryType.ClassB}|KANSAS CITY`);
+    });
+
+    it('takes the key through AirspaceAreas.groupedAreas', () => {
+        const held = new AirspaceAreas();
+        held.add(new LodBoundary(airspace('LONDON TMA 1', BoundaryType.ClassA, west)));
+        held.add(new LodBoundary(airspace('LONDON TMA 2', BoundaryType.ClassD, adjacent)));
+
+        expect(held.groupedAreas(tmaKey).map(a => a.key)).toEqual(['TMA|LONDON']);
+        expect(held.groupedAreas().length).toBe(2);
+    });
+});

@@ -159,8 +159,8 @@ export class AirspaceAreas {
     }
 
     /** The held boundaries as areas, see groupAirspaceAreas (#523) */
-    public groupedAreas(): AirspaceArea[] {
-        return groupBoundaries([...this.boundaries.values()]);
+    public groupedAreas(sectorKey: SectorKey = DEFAULT_SECTOR_KEY): AirspaceArea[] {
+        return groupBoundaries([...this.boundaries.values()], undefined, sectorKey);
     }
 
     /** Every held boundary, every copy included, in the order they were added */
@@ -202,11 +202,23 @@ export interface AirspaceArea {
  * @param boundaries
  * @param areaOf If given, filled with the area of each boundary, at the boundary's index in the input
  */
-export function groupAirspaceAreas(boundaries: Iterable<LodBoundary>, areaOf?: AirspaceArea[]): AirspaceArea[] {
-    return groupBoundaries([...boundaries], areaOf);
+export function groupAirspaceAreas(boundaries: Iterable<LodBoundary>, areaOf?: AirspaceArea[],
+                                   sectorKey: SectorKey = DEFAULT_SECTOR_KEY): AirspaceArea[] {
+    return groupBoundaries([...boundaries], areaOf, sectorKey);
 }
 
-function groupBoundaries(boundaries: LodBoundary[], areaOf?: AirspaceArea[]): AirspaceArea[] {
+/**
+ * The key by which a unit joins the sectors of one area: two boundaries join when their keys are equal and not null and
+ * their bounding boxes lie within 10 NM of each other. Null joins nothing by key. The key of an area is the shortest
+ * non-null key over its members, ties by the smallest.
+ */
+export type SectorKey = (facility: BoundaryFacility) => string | null;
+
+/** A Class B or C with a name: its type and name (#523). The KLN 90B keys its sectors this way */
+export const DEFAULT_SECTOR_KEY: SectorKey = facility =>
+    isSectorType(facility.type) && facility.name !== "" ? `${facility.type}|${facility.name}` : null;
+
+function groupBoundaries(boundaries: LodBoundary[], areaOf: AirspaceArea[] | undefined, sectorKey: SectorKey): AirspaceArea[] {
     const facilities = boundaries.map(b => b.facility);
     //The sectors: each a group of copies (#410, #548)
     const copySets = new UnionFind(boundaries.length);
@@ -219,9 +231,9 @@ function groupBoundaries(boundaries: LodBoundary[], areaOf?: AirspaceArea[]): Ai
     for (let i = 0; i < boundaries.length; i++) {
         areaSets.union(i, copySets.find(i));
         const facility = facilities[i];
-        //A boundary without a name joins nothing by name, or every nameless sector around would be one area
-        if (isSectorType(facility.type) && facility.name !== "") {
-            const sectorName = `${facility.type}|${facility.name}`;
+        //A boundary without a key joins nothing by key, or every nameless sector around would be one area
+        const sectorName = sectorKey(facility);
+        if (sectorName !== null) {
             const members = membersOfSectorName.get(sectorName);
             if (members === undefined) {
                 membersOfSectorName.set(sectorName, [i]);
@@ -239,7 +251,7 @@ function groupBoundaries(boundaries: LodBoundary[], areaOf?: AirspaceArea[]): Ai
     interface Group {
         //The smallest airspaceAreaKey over the copies
         key: string,
-        //Class B and C: the shortest non-empty name over the copies, ties by the smallest, null if there is none
+        //The shortest non-null sector key over the copies, ties by the smallest, null if there is none
         sectorName: string | null,
         best: LodBoundary,
         //The most detailed copy of each group of copies, in the order of the first copy of each group (#548)
@@ -253,8 +265,7 @@ function groupBoundaries(boundaries: LodBoundary[], areaOf?: AirspaceArea[]): Ai
         const boundary = boundaries[i];
         const key = cachedAreaKey(boundary.facility);
         const group = groups.get(root);
-        const name = boundary.facility.name;
-        const sectorName = isSectorType(boundary.facility.type) && name !== "" ? name : null;
+        const sectorName = sectorKey(boundary.facility);
         if (group === undefined) {
             groups.set(root, {key, sectorName, best: boundary, sectors: new Map([[copyRoot, boundary]])});
             continue;
@@ -262,7 +273,7 @@ function groupBoundaries(boundaries: LodBoundary[], areaOf?: AirspaceArea[]): Ai
         if (key < group.key) {
             group.key = key;
         }
-        if (sectorName !== null && (group.sectorName === null || isBetterSectorName(sectorName, group.sectorName))) {
+        if (sectorName !== null && (group.sectorName === null || isBetterSectorKey(sectorName, group.sectorName))) {
             group.sectorName = sectorName;
         }
         if (isBetterRepresentative(boundary.facility, group.best.facility)) {
@@ -285,8 +296,7 @@ function groupBoundaries(boundaries: LodBoundary[], areaOf?: AirspaceArea[]): Ai
     const nameKeyCount = new Map<string, number>();
     for (const group of groups.values()) {
         if (group.sectorName !== null) {
-            const nameKey = `${group.best.facility.type}|${group.sectorName}`;
-            nameKeyCount.set(nameKey, (nameKeyCount.get(nameKey) ?? 0) + 1);
+            nameKeyCount.set(group.sectorName, (nameKeyCount.get(group.sectorName) ?? 0) + 1);
         }
     }
 
@@ -296,7 +306,7 @@ function groupBoundaries(boundaries: LodBoundary[], areaOf?: AirspaceArea[]): Ai
         const type = group.best.facility.type;
         let key = group.key;
         if (group.sectorName !== null) {
-            key = `${type}|${group.sectorName}`;
+            key = group.sectorName;
             if (nameKeyCount.get(key)! > 1) {
                 //Two unrelated areas of the same generic name are in the search: each also takes the smallest copy key
                 //of its copies. Rare, and the only case where a sector entering the search may re-key an area
@@ -380,8 +390,8 @@ function isSectorType(type: BoundaryType): boolean {
     return type === BoundaryType.ClassB || type === BoundaryType.ClassC;
 }
 
-/** #548: the shortest name, ties by the smallest, so that the key of an area does not follow the ids of its copies */
-function isBetterSectorName(candidate: string, current: string): boolean {
+/** #548: the shortest key, ties by the smallest, so that the key of an area does not follow the ids of its copies */
+function isBetterSectorKey(candidate: string, current: string): boolean {
     if (candidate.length !== current.length) {
         return candidate.length < current.length;
     }
