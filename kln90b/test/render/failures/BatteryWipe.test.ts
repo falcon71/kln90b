@@ -9,6 +9,8 @@ import {panelXml} from '../../harness/panelXml';
 import {Screen} from '../../harness/render/screen';
 import {KLN90BCore} from '../../../src/KLN90BCore';
 import {EVT_POWER_ON} from '../../../src/HEvents';
+import {RemarksManager} from '@klncore/settings/RemarksManager';
+import {KLN90BUserRemarkSettings, NUM_REMARKS} from '../../../src/settings/KLN90BUserRemarkSettings';
 
 const kaaa = airport('KAAA', 47.0, 8.0);
 const kbbb = airport('KBBB', 47.4, 8.0);
@@ -94,6 +96,34 @@ describe('the wipe of the user memory at a power-on with the battery failed (#46
         // Timers saves the total time it counts every 60 s: the 7200 s of before the wipe do not come back
         await vi.advanceTimersByTimeAsync(61_000);
         expect(unit.props.userSettings.getSetting('totalTime').get()).toBeLessThan(200);
+    }, 30_000);
+
+    // #563 deletes the remark of a removed user waypoint and writes the other remarks back. The removals of the wipe
+    // reach the remark store before or after its own loss handler, whichever subscribed first; neither order may
+    // write a remark back into the wiped slots
+    it('the removals of the user waypoints at a wipe write no remark back (#461, #563)', async () => {
+        const uapt = ICAO.value('A', 'XX', '', 'UAPT');
+        const rmk1 = ICAO.valueToStringV2(uapt) + 'USER LINE 1USER LINE 2USER LINE 3';
+        const unit = await bootUnit({facilities: [kaaa, kbbb], storage: {...STORED, rmk1}});
+        expect(unit.props.remarksManager.getWaypointsWithRemarks().map(icao => ICAO.valueToStringV2(icao)))
+            .toEqual([ICAO.valueToStringV2(kaaa.icaoStruct), ICAO.valueToStringV2(uapt)]); // Precondition
+
+        unit.props.failures.fail('battery');
+        await unit.panel.powerCycle({offSeconds: 600});
+        await unit.panel.approveSelfTest();
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(unit.props.remarksManager.getWaypointsWithRemarks()).toEqual([]);
+        const filled = [];
+        for (let i = 0; i < NUM_REMARKS; i++) {
+            if (!emptySlot(storedSetting(unit, `rmk${i}`))) {
+                filled.push(`rmk${i}`);
+            }
+        }
+        expect(filled).toEqual([]);
+        // A store built over the slots, as the next session's boot builds it, finds no remark
+        const fresh = new RemarksManager(unit.core.bus, KLN90BUserRemarkSettings.getManager(unit.core.bus), {slotCount: NUM_REMARKS, lineLength: 11});
+        expect(fresh.getWaypointsWithRemarks()).toEqual([]);
     }, 30_000);
 
     it('nothing is wiped while the unit is on, and a repair before the power-off keeps everything', async () => {

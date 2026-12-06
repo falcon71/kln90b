@@ -10,6 +10,8 @@ import {collectStatusMessages} from '../../../harness/statusLine';
 // airport plus the three lines; the slots of earlier versions (remarkFormat 0, the ident of 4 characters plus the
 // three lines) are converted at the boot. The hand-written slots below are of format 0, so they take that way.
 const KAAA = () => airport('KAAA', 47, 8);
+/** The data base airports of stored remarks: the boot drops the remark of an airport the data base lacks (#563) */
+const airportsOf = (storage: Record<string, string>) => Object.values(storage).map((slot, i) => airport(slot.substring(0, 4), 40 + i / 1000, 8));
 /** The V2 ICAO string of the database airport KAAA, in front of the lines of a slot of format 2 */
 const KAAA_V2 = 'A          KAAA    ';
 
@@ -145,7 +147,7 @@ describe('APT 5 remarks of an 11th airport (#92)', () => {
 
     // 3-47: the remark store has room for 100 airports. The sibling of the pin below: nine airports are stored, KAAA is the tenth
     it('accepts the remarks of a 10th airport without a status line message (3-47)', async () => {
-        const unit = await bootUnit({facilities: [KAAA()], position: {lat: 47, lon: 8}, storage: storedRemarks(9)});
+        const unit = await bootUnit({facilities: [KAAA(), ...airportsOf(storedRemarks(9))], position: {lat: 47, lon: 8}, storage: storedRemarks(9)});
 
         expect(await enterRemark(unit)).toEqual([]);
         await vi.advanceTimersByTimeAsync(1000);
@@ -154,7 +156,7 @@ describe('APT 5 remarks of an 11th airport (#92)', () => {
 
     // 3-47, C-2: RMKS FULL is for the 101st airport; with ten airports stored the 11th must be accepted
     it('accepts the remarks of an 11th airport without RMKS FULL (3-47, C-2, #92)', async () => {
-        const unit = await bootUnit({facilities: [KAAA()], position: {lat: 47, lon: 8}, storage: storedRemarks(10)});
+        const unit = await bootUnit({facilities: [KAAA(), ...airportsOf(storedRemarks(10))], position: {lat: 47, lon: 8}, storage: storedRemarks(10)});
 
         expect(await enterRemark(unit)).toEqual([]);
     });
@@ -179,7 +181,7 @@ async function enterMotel(unit: HeadlessUnit): Promise<string[]> {
 describe('APT 5 remarks in a full list (3-47, C-2)', () => {
     // 3-47: remarks for up to 100 airports; C-2: RMKS FULL when the remarks of one more airport do not fit
     it('refuses the remarks of a 101st airport with RMKS FULL (3-47, C-2)', async () => {
-        const unit = await bootUnit({facilities: [KAAA()], position: {lat: 47, lon: 8}, storage: fullList('K099')});
+        const unit = await bootUnit({facilities: [KAAA(), ...airportsOf(fullList('K099'))], position: {lat: 47, lon: 8}, storage: {...fullList('K099'), aptPageWpt: KAAA_V2}});
 
         expect(await enterMotel(unit)).toEqual(['RMKS FULL']);
         expect(unit.props.remarksManager.getWaypointsWithRemarks().map(icao => icao.ident)).not.toContain('KAAA');
@@ -189,7 +191,7 @@ describe('APT 5 remarks in a full list (3-47, C-2)', () => {
 // 3-47 and C-2 leave a change of a listed airport in a full list allowed, as it adds no airport (the note on #92)
 describe('APT 5 remarks of an airport in a full list (#92)', () => {
     it('changes the remarks of an airport in a full list without RMKS FULL (#92)', async () => {
-        const unit = await bootUnit({facilities: [KAAA()], position: {lat: 47, lon: 8}, storage: fullList('KAAA')});
+        const unit = await bootUnit({facilities: [KAAA(), ...airportsOf(fullList('KAAA')).filter(a => a.icaoStruct.ident !== 'KAAA')], position: {lat: 47, lon: 8}, storage: {...fullList('KAAA'), aptPageWpt: KAAA_V2}});
 
         expect(await enterMotel(unit)).toEqual([]);
         expect(storedSetting(unit, 'rmk99')).toBe(KAAA_V2 + 'MOTEL      ' + ' '.repeat(22));

@@ -440,7 +440,7 @@ export class KLN90BCore {
 
         //#562: after the restore of the user waypoints, so that the remarks of earlier versions find the user airports
         const remarksManager = new RemarksManager(this.bus, KLN90BUserRemarkSettings.getManager(this.bus), {slotCount: NUM_REMARKS, lineLength: 11});
-        reportErrors(remarksManager.migrate(facilityLoader), this.bus);
+        reportErrors(remarksManager.migrate(facilityLoader).then(() => remarksManager.dropMissing(facilityLoader, facilityRepository)), this.bus); //#563
 
 
         const memory = new VolatileMemory(this.bus, this.userSettings, facilityLoader, sensors, scanlists, flightplans, lastActiveWaypoint, failures);
