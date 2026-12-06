@@ -17,7 +17,7 @@ import {Degrees} from "@klncore/data/Units";
 import {NavEvents} from "@klncore/data/navdata/NavEvents";
 import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
-import {roundBearing} from "../data/Coordinates";
+import {roundBearing} from "@klncore/data/navdata/Bearing";
 import {predictRaim, Raim, raimStatus} from "@klncore/gps/GpsSolution";
 import {HOURS_TO_SECONDS} from "./KLNNavmath";
 

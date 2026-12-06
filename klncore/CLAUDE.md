@@ -83,7 +83,7 @@ What is in `src/` now:
   result before it is loaded (`keeps`), and an airport list the length its filter uses (`minRunwayLengthFt`). The
   airport filter's class mask keeps heliports
   out (#57), in both units. `NearestSurfaces.ts` has the values of `nearestAptSurface`, `SURFACE_HRD` and
-  `SURFACE_HRD_SFT`; `Bearing.ts` the bearing between two points. The facility loader opens nearest sessions of
+  `SURFACE_HRD_SFT`; `Bearing.ts` the bearing between two points and `roundBearing`, a bearing rounded and wrapped to 000-359. The facility loader opens nearest sessions of
   airports, VORs, NDBs and intersections merged with the repository, and of user waypoints over the repository
   alone.
 - `services/PendingCalls.ts`: the list of the facility calls that have not answered yet, and the wrapper of a
