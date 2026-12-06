@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {BoundaryType, FixTypeFlags, LegTurnDirection, LegType, UnitType, VorFacility} from '@microsoft/msfs-sdk';
 import {arcWorld, centerWorld, dtWorld, legWorld} from '../../harness/fixtures';
-import {courseDeg, distanceNm} from '../../harness/flight/geo';
+import {courseDeg, distanceNm} from '@klncore/testing/flight/geo';
 
 describe('dtWorld (harness)', () => {
     it('has four waypoints on one meridian whose legs are 30 NM long', () => {

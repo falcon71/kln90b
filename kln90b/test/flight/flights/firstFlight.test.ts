@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest';
 import {Flight, nmBefore} from '../../harness/flight/Flight';
-import {World} from '../../harness/flight/World';
+import {World} from '@klncore/testing/flight/World';
 import {standardRoute} from '../../harness/fixtures';
-import {angleBetween, courseDeg, distanceNm, pointBefore} from '../../harness/flight/geo';
+import {angleBetween, courseDeg, distanceNm, pointBefore} from '@klncore/testing/flight/geo';
 
 describe('first flight', () => {
     it('flies KAAA - ABC - KBBB with the coupled autopilot', async () => {

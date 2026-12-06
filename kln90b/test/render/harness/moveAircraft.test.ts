@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, moveAircraft, settle} from '../../harness/boot';
-import {courseDeg, pointFrom} from '../../harness/flight/geo';
+import {courseDeg, pointFrom} from '@klncore/testing/flight/geo';
 
 const START = {lat: 47, lon: 8};
 

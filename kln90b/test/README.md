@@ -8,7 +8,7 @@ project folder `kln90b/`, and the commands run in it (or from the repository roo
 - [test-next-steps.md](../docs/test-next-steps.md): what is left to do;
 - [kln89-trainer-record.md](../../docs/kln89-trainer-record.md): the dated checks on the KLN 89 trainer;
 - [sim-flight-record.md](../docs/sim-flight-record.md): the dated test flights in the sim, how they are prepared, and the
-  measurements behind the aircraft profiles of `test/harness/flight/pilots.ts`.
+  measurements behind the aircraft profiles of `klncore/testing/flight/pilots.ts`.
 
 Tests live in `test/` and run with [Vitest](https://vitest.dev). The harness (`test/harness/`) boots the real
 instrument headless: the same `KLN90BCore` the sim runs, with fakes for everything the sim provides.
@@ -669,10 +669,10 @@ await flight.flyUntil(() => flight.nav.activeIdent === 'ABC', {timeout: 30, desc
   `panelXml(HEADING_INPUT)`, because the coupled autopilot flies on the roll command, which needs a heading input (2-69,
   #143); a test that passes its own `panelXml` adds `HEADING_INPUT` itself. Airspaces are not a boot option here: they come from
   `World.addAirspace()`, and the facilities, position, altitude and magnetic variation from the world and the aircraft.
-- **Aircraft** (`flight/Aircraft.ts`): a point mass with constant ground speed and altitude, coordinated turns and a
+- **Aircraft** (`klncore/testing/flight/Aircraft.ts`): a point mass with constant ground speed and altitude, coordinated turns and a
   roll rate. No wind. It writes the SimVars the unit reads, 16 times per simulated second.
-- **Pilots** (`flight/pilots.ts`): the default `coupledAutopilot()` banks as `L:KLN90B_RollCommand` says (positive
-  left). `ManualPilot` lets the test set the bank, for example to leave the course on purpose. `scriptedPath(points)`
+- **Pilots** (`klncore/testing/flight/pilots.ts`): the default `coupledAutopilot(LVAR_ROLL_COMMAND)` banks as `L:KLN90B_RollCommand` says
+  (positive left); the caller names the LVar. `ManualPilot` lets the test set the bank, for example to leave the course on purpose. `scriptedPath(points)`
   flies direct to each point independent of the unit. `navModeAutopilot()` stands in for the sim's autopilot in
   NAV/GPS mode: it banks on `GPS WP CROSS TRK` and `GPS WP TRACK ANGLE ERROR`, not on the roll command.
 - **`fly(seconds)`** runs every tick for that long. **`flyUntil(predicate, {timeout, description})`** advances in 250 ms
@@ -761,7 +761,7 @@ await flight.flyUntil(() => flight.nav.activeIdent === 'ABC', {timeout: 30, desc
   tick.
 - **`flight.flyUntilActive(ident, {timeout})`** is `flyUntil` for the active waypoint becoming `ident`. The timeout error
   names `"<ident> active"` and carries the screen dump.
-- **Geometry for expectations** (`flight/geo.ts`, written from the textbook, independent of the SDK): `distanceNm`,
+- **Geometry for expectations** (`klncore/testing/flight/geo.ts`, written from the textbook, independent of the SDK): `distanceNm`,
   `courseDeg` and `finalCourseDeg`, plus
     - `angleDiff(a, b)`, the signed `a - b` in (-180, 180], and `angleBetween(a, b)`, the absolute difference in
       0 to 180 where a null course (no DTK) counts as 180;
@@ -777,7 +777,7 @@ await flight.flyUntil(() => flight.nav.activeIdent === 'ABC', {timeout: 30, desc
 ### Worked example: the proof flight
 
 `firstFlight.test.ts` flies KAAA, ABC, KBBB with the coupled autopilot and checks, with expectations derived from
-`flight/geo.ts` and the manual rather than from the instrument:
+`klncore/testing/flight/geo.ts` and the manual rather than from the instrument:
 
 - The turn starts 0.2 to 0.45 NM before ABC. The lower bound is the distance a turn through the course change needs,
   taken from the standard-rate radius at 120 kt; the upper bound leaves room for the roll-in and one calculation tick.
@@ -819,7 +819,7 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
 - **A throw on input is a bug.** The real unit never answers a key or a knob with an error, so a test that sees one on
   the error page or as a rejection pins it as a bug and never characterizes it.
 - **Derive expected values independently.** Never compute the expectation with the function under test or with the
-  SDK's flavor of the same formula. `flight/geo.ts` is a haversine written from the textbook; its earth radius is the
+  SDK's flavor of the same formula. `klncore/testing/flight/geo.ts` is a haversine written from the textbook; its earth radius is the
   sphere of the SDK's `UnitType.GA_RADIAN` (`6378100 / 1852` NM), which the instrument computes on, so the numbers
   agree while the formulas stay independent. Prefer literals, and derive bounds from physics where a literal would be a
   guess (the turn-start bounds above).
@@ -831,8 +831,9 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
 - **Pin known bugs with `it.fails('... (#NN)')`.** The test states the correct behavior, fails today, and turns red when
   someone fixes the bug, which is the signal to remove `.fails`. Reference the GitHub issue. The suite may hold none at
   a given time. Two examples from the history, each removed with its fix: the #445 pin (commit `a2ea5616`, in
-  `test/unit/data/flightplan/ActiveWaypoint.test.ts`, with the sibling that holds its preconditions) and the #440 pin
-  (commit `7ca2612b`, in `test/flight/flights/nextLegEdit.test.ts`).
+  `test/unit/data/flightplan/ActiveWaypoint.test.ts`, now `klncore/test/unit/data/flightplan/ActiveWaypoint.test.ts`,
+  with the sibling that holds its preconditions) and the #440 pin (commit `7ca2612b`, in
+  `test/flight/flights/nextLegEdit.test.ts`).
 - **Prove a pin by fixing the bug, and keep heavy setup out of it.** An `it.fails` test passes on *any* failure, so a
   broken precondition inside it (a boot that threw, a wrong key sequence) is invisible: the pin stays green for the
   wrong reason. Prove a pin by fixing the bug temporarily and seeing the test turn red, then restore. Where it is cheap,
@@ -890,10 +891,10 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
   own 16 Hz signal loop (the XTK output filter) also runs every 62 ms, which matters for any future test of filter
   timing.
 - **The XTK output follows the D-bar filter** (#158): `GPS WP CROSS TRK` is the deviation through an RC low-pass with
-  τ = 0.24 s (`src/services/SignalOutputFilter.ts`), so after a step it needs about 1 s (4 τ) to get within 2 % and
+  τ = 0.24 s (`klncore/src/services/SignalOutputFilter.ts`), so after a step it needs about 1 s (4 τ) to get within 2 % and
   3 s to settle to 4 decimals. Read it once it has settled (the self-test test in `NavCalculator.test.ts` reads it 30 s
   in), read `L:KLN90B_XTK` or `navPage.xtkToActive`, which are not smoothed, or test the filter itself at the unit
-  stage, as `test/unit/services/SignalOutputFilter.test.ts` does: only `Date` is faked
+  stage, as `klncore/test/unit/services/SignalOutputFilter.test.ts` does: only `Date` is faked
   (`vi.useFakeTimers({toFake: ['Date']})`), a value is set every 1000 ms and the output sampled every 62 ms.
 - **A booted engine-running unit starts with the MSG annunciator lit only with `fastGpsAcquisition: false`.** Empty
   storage means the last position is 0/0, so `POSITION DIFFERS FROM LAST POSITION BY >2NM` posts, but only with

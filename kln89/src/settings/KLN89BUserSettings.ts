@@ -110,6 +110,14 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
                 defaultValue: '',
             },
             {
+                name: "activeWaypoint", //The ICAO of the active waypoint in the format V2, empty for none (ActiveWaypoint)
+                defaultValue: "",
+            },
+            {
+                name: "turnAnticipation", //Whether the unit anticipates turns (NavCalculator)
+                defaultValue: true,
+            },
+            {
                 name: "nearestAptMinRunwayLength", //SET 6: the shortest runway of a nearest airport in feet (3-28)
                 defaultValue: 1000,
             },

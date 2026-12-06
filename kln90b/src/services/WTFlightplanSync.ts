@@ -1,4 +1,4 @@
-import {Flightplan, FlightplanEvents, KLNFixType} from "../data/flightplan/Flightplan";
+import {Flightplan, FlightplanEvents, KLNFixType} from "@klncore/data/flightplan/Flightplan";
 import {
     EventBus,
     FacilityClient,
@@ -11,7 +11,7 @@ import {
     LegType,
 } from "@microsoft/msfs-sdk";
 import {Interconnect} from "../Interconnect";
-import {ActiveWaypoint, ActiveWaypointChangedEvents} from "../data/flightplan/ActiveWaypoint";
+import {ActiveWaypoint, ActiveWaypointChangedEvents} from "@klncore/data/flightplan/ActiveWaypoint";
 import {Hardware} from "../Hardware";
 import {PowerEvent} from "@klncore/PowerEvent";
 

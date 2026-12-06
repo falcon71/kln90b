@@ -3,13 +3,13 @@ import {IntersectionFacility} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {airport, intersection} from '@klncore/testing/navdata/builders';
 import {standardRoute} from '../../../harness/fixtures';
-import {pointFrom} from '../../../harness/flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan, storedSetting} from '../../../harness/storage';
 import {activeIdent, fplIdents, messages} from '../../../harness/readers';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
 import {Leg, sid, star, withProcedures} from '../../../harness/navdata/procedures';
-import {KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {MainPage} from '../../../../src/pages/MainPage';
 
 // Pilot's Guide 4-4 (adding a waypoint), 4-5 (deleting a waypoint and a plan), C-1 (FPL FULL)

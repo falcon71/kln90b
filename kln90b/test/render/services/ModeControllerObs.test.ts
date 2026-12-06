@@ -9,8 +9,8 @@ import {APR_ARM_SWITCH, LEG_OBS_SWITCH, NO_OBS, panelXml} from '../../harness/pa
 import {activeIdent, fplIdents, messageLines} from '../../harness/readers';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {Screen} from '../../harness/render/screen';
-import {angleBetween, courseDeg, crossTrackNm, finalCourseDeg, pointBefore, pointFrom} from '../../harness/flight/geo';
-import {KLNFixType} from '../../../src/data/flightplan/Flightplan';
+import {angleBetween, courseDeg, crossTrackNm, finalCourseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
+import {KLNFixType} from '@klncore/data/flightplan/Flightplan';
 import {FROM, NavMode} from '../../../src/data/VolatileMemory';
 
 // The standard world: the final course KAAA - ABC is about 51.0, ABC - KBBB about 16

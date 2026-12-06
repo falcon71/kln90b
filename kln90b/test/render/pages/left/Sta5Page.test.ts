@@ -6,7 +6,7 @@ import {predictRaim} from '@klncore/gps/GpsSolution';
 import {RAIM_ENROUTE_NOT_APPROACH, stubSatellites} from '@klncore/testing/gps/predictionStub';
 import {standardRoute} from '../../../harness/fixtures';
 import {intersection} from '@klncore/testing/navdata/builders';
-import {distanceNm} from '../../../harness/flight/geo';
+import {distanceNm} from '@klncore/testing/flight/geo';
 import {Screen} from '../../../harness/render/screen';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
 

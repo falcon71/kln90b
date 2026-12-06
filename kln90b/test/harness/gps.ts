@@ -1,7 +1,7 @@
 import {vi} from 'vitest';
 import {GPSSatelliteState} from '@microsoft/msfs-sdk';
 import {HeadlessUnit} from './boot';
-import {LatLon, pointFrom} from './flight/geo';
+import {LatLon, pointFrom} from '@klncore/testing/flight/geo';
 import {SpooferSite, TransmitterSite} from '@klncore/gps/failures/Transmitters';
 
 /**

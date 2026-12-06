@@ -9,7 +9,7 @@ import {APR_ARM_SWITCH, NO_OBS, panelXml} from '../../../harness/panelXml';
 import {activeIdent, fplIdents} from '../../../harness/readers';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
 import {Screen} from '../../../harness/render/screen';
-import {courseDeg, pointBefore, pointFrom} from '../../../harness/flight/geo';
+import {courseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {NavMode} from '../../../../src/data/VolatileMemory';
 
 const kaaa = airport('KAAA', 47.0, 8.0);

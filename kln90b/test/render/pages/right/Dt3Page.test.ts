@@ -3,7 +3,7 @@ import {Facility} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {dtWorld} from '../../../harness/fixtures';
-import {pointFrom} from '../../../harness/flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 import {savedFlightplan} from '../../../harness/storage';
 import {bootOnDtWorld} from '../../../harness/worldBoot';
 import {Screen} from '../../../harness/render/screen';

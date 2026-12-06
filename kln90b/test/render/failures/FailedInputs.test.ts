@@ -7,7 +7,7 @@ import {standardRoute} from '../../harness/fixtures';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {storedSetting} from '../../harness/storage';
 import {showSuperNav5, SuperNav5} from '../../harness/render/superNav5';
-import {courseDeg, pointBefore, pointFrom} from '../../harness/flight/geo';
+import {courseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {moveAircraft} from '../../harness/boot';
 import {NavMode} from '../../../src/data/VolatileMemory';
 import {Canvas} from '../../../src/controls/Canvas';

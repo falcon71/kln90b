@@ -1,4 +1,4 @@
-import {DefaultUserSettingManager, EventBus} from '@microsoft/msfs-sdk';
+import {DefaultUserSettingManager, EventBus, UserSettingManager} from '@microsoft/msfs-sdk';
 import {Celsius, Degrees, Fahrenheit, Feet, Inhg, Knots, Mph} from "@klncore/data/Units";
 import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
 import {SURFACE_HRD, SURFACE_HRD_SFT} from "@klncore/data/navdata/NearestSurfaces";
@@ -444,4 +444,13 @@ export class KLN90BUserSettings extends DefaultUserSettingManager<KLN90BUserSett
         ]);
     }
 
+}
+/**
+ * The unit's settings as the core's type, for a core class that takes the SDK's UserSettingManager of the core's
+ * settings. Through the interface: its type parameter is covariant, the class's is not, so a direct assignment of the
+ * class fails on tryGetSetting.
+ */
+export function coreSettingsOf(userSettings: KLN90BUserSettings): UserSettingManager<CoreUserSettingsTypes> {
+    const unitSettings: UserSettingManager<KLN90BUserSettingsTypes> = userSettings;
+    return unitSettings;
 }

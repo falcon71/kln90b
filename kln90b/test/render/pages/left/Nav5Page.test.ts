@@ -6,7 +6,7 @@ import {approach, Leg, withProcedures} from '../../../harness/navdata/procedures
 import {canvasToAscii, downsampled} from '../../../harness/render/canvas';
 import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan, storedSetting} from '../../../harness/storage';
-import {courseDeg, LatLon, pointFrom} from '../../../harness/flight/geo';
+import {courseDeg, LatLon, pointFrom} from '@klncore/testing/flight/geo';
 import {standardRoute} from '../../../harness/fixtures';
 import {recordMap} from '../../../harness/render/mapRecorder';
 import {APR_ARM_SWITCH, HEADING_INPUT, panelXml} from '../../../harness/panelXml';

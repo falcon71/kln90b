@@ -9,7 +9,7 @@ import {
     ICAO,
     RunwayUtils,
 } from "@microsoft/msfs-sdk";
-import {Flightplan, KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
+import {Flightplan, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {Interconnect} from "../Interconnect";
 import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {Hardware} from "../Hardware";

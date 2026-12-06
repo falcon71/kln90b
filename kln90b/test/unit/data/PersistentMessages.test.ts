@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {buildPersistentMessages} from '../../../src/data/PersistentMessages';
 import {MessageHandler} from '../../../src/data/MessageHandler';
 import {NavMode} from '../../../src/data/VolatileMemory';
-import {KLNFixType} from '../../../src/data/flightplan/Flightplan';
+import {KLNFixType} from '@klncore/data/flightplan/Flightplan';
 import {MainPage} from '../../../src/pages/MainPage';
 import {AltPage} from '../../../src/pages/left/AltPage';
 import {Nav2Page} from '../../../src/pages/left/Nav2Page';

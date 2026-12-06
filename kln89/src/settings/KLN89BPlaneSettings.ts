@@ -1,5 +1,6 @@
 import {PanelXmlReader} from "@klncore/settings/PanelXmlReader";
 import {InputSettings} from "@klncore/inputs/InputSettings";
+import {NavPlaneSettings} from "@klncore/settings/NavPlaneSettings";
 
 /** The name of the instrument in the PlaneHTMLConfig of panel.xml: the unit's own, not borrowed */
 export const INSTRUMENT_NAME = "KLN89B";
@@ -25,8 +26,13 @@ const OBS_DEVICES = [0, 1, 2] as const;
 const HEADING_SIMVAR = 'PLANE HEADING DEGREES GYRO';
 
 /** Every key comes with the function that reads it */
-export interface KLN89BPlaneSettings extends InputSettings {
+export interface KLN89BPlaneSettings extends InputSettings, NavPlaneSettings {
     approval: Approval;
+    input: InputSettings["input"] & NavPlaneSettings["input"];
+    output: NavPlaneSettings["output"] & {
+        /** Whether the unit writes the sim's GPS SimVars (Interconnect.gps) */
+        writeGPSSimVars: boolean;
+    };
 }
 
 export class KLN89BPlaneSettingsParser {
@@ -53,6 +59,15 @@ export class KLN89BPlaneSettingsParser {
                 airdata: {isInterfaced: false, baroSource: 0},
                 headingInput: false,
                 headingSimVar: HEADING_SIMVAR,
+                //What the navigation engine reads of the switches; inert while the mode is always Leg (spec of session 8a,
+                //section 7.1). Session 13 revisits it with OBS mode
+                externalSwitches: {legObsSwitchInstalled: false},
+            },
+            output: {
+                //Fictional, as on the KLN 90B: it switches the sim's GPS SimVars, which stand for the unit's outputs
+                writeGPSSimVars: reader.getBoolean("Output.WriteGPSSimVars", true),
+                //The unit drives no course pointer; inert while the mode is always Leg. Session 13 revisits it
+                obsTarget: 0,
             },
         };
     }

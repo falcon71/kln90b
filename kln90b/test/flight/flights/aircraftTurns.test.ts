@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest';
 import {Flight} from '../../harness/flight/Flight';
-import {AircraftProfile, TURBINE_DUKE} from '../../harness/flight/pilots';
-import {World} from '../../harness/flight/World';
+import {AircraftProfile, TURBINE_DUKE} from '@klncore/testing/flight/pilots';
+import {World} from '@klncore/testing/flight/World';
 import {intersection} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../harness/storage';
-import {angleBetween, angleDiff, courseDeg, crossTrackNm, LatLon, pointFrom} from '../../harness/flight/geo';
+import {angleBetween, angleDiff, courseDeg, crossTrackNm, LatLon, pointFrom} from '@klncore/testing/flight/geo';
 
 /**
  * How an aircraft measured in the sim flies the unit's anticipated turns, per turn from the DTK switch (4-8), measured

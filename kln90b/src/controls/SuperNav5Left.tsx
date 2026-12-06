@@ -11,7 +11,7 @@ import {NavMode} from "../data/VolatileMemory";
 import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "../data/Coordinates";
 import {SidStar} from "../data/navdata/SidStar";
-import {isWaypointAlertSteady} from "../data/navdata/WaypointAlert";
+import {isWaypointAlertSteady} from "@klncore/data/navdata/WaypointAlert";
 
 type SuperNav5LeftTypes = {
     range: SuperNav5RangeSelector,

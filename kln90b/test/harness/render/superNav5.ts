@@ -1,7 +1,7 @@
 import {vi} from 'vitest';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../boot';
 import {arcWorld, legWorld} from '../fixtures';
-import {pointFrom} from '../flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 import {APR_ARM_SWITCH, panelXml} from '../panelXml';
 import {savedFlightplan} from '../storage';
 import {SuperNav5Page} from '../../../src/pages/left/SuperNav5Page';

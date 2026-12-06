@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {airport} from '@klncore/testing/navdata/builders';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
-import {flashLooks, loseFix, mainPage, START_UP_MS, startedUnit} from '../harness/pages';
+import {flashLooks, loseFix, mainPage, START_UP_MS, startedUnit, NAV1_EMPTY} from '../harness/pages';
 import {BootOptions, HeadlessUnit} from '../harness/boot';
 import {PageProps} from '../../src/pages/Page';
 import {InitializationPage} from '../../src/pages/startup/InitializationPage';
@@ -344,7 +344,7 @@ describe('the Initialization page', () => {
         unit.panel.ent();
         await unit.ticks();
         expect(overlayPage(unit)).toBeNull();
-        expect(unit.screen.text()[3]).toBe('NAV 1 |                ');
+        expect(unit.screen.text()[3]).toBe(`NAV 1 |${NAV1_EMPTY[3]}`);
     });
 
     it('publishes no error, logs nothing and writes nothing when a search ends after the page was left', async () => {

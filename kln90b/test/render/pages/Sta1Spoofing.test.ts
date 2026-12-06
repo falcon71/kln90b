@@ -4,7 +4,7 @@ import {bootUnit, HeadlessUnit, settle, untilCalcTick} from '../../harness/boot'
 import {Screen} from '../../harness/render/screen';
 import {flyStraight, spooferAt} from '../../harness/gps';
 import {DEFAULT_START} from '@klncore/testing/sim/clock';
-import {LatLon, pointFrom} from '../../harness/flight/geo';
+import {LatLon, pointFrom} from '@klncore/testing/flight/geo';
 import {spooferPowerDb} from '@klncore/gps/GpsTransmitter';
 import {MASK_ZENITH_RAD} from '@klncore/gps/GpsSignal';
 import {SpooferSite} from '@klncore/gps/failures/Transmitters';

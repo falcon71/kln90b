@@ -23,7 +23,7 @@ import {legsDiffer, syncCtrState} from "./CtrState";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {AirspaceIntersection, airspaceIntersectionsAlongRoute} from "../../services/AirspacesAlongRoute";
 import {CtrState} from "../../data/VolatileMemory";
-import {KLNLegType} from "../../data/flightplan/Flightplan";
+import {KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
 import {insertLegIntoFpl, mayAddWaypointBefore} from "../../services/FlightplanUtils";
 import {buildIcao, buildIcaoStruct, TEMPORARY_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";

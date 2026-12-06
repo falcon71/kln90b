@@ -8,7 +8,7 @@ import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
 import {activeIdent, userWaypoints} from '../../../harness/readers';
-import {pointFrom} from '../../../harness/flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 import {MainPage} from '../../../../src/pages/MainPage';
 import {blinkCycle} from '../../../harness/render/blink';
 import {collectStatusMessages} from '../../../harness/statusLine';

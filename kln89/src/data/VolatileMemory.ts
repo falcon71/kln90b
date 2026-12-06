@@ -1,6 +1,7 @@
 import {Facility, IcaoValue} from "@microsoft/msfs-sdk";
 import {PowerEventData} from "@klncore/PowerEvent";
 import {MagvarState} from "@klncore/data/navdata/KLNMagvar";
+import {NavState} from "@klncore/data/NavState";
 
 /** What a waypoint page (APT, VOR, NDB, INT, USR) shows, kept over a page change */
 export interface WaypointPageState {
@@ -69,10 +70,24 @@ export class VolatileMemory {
     public readonly bearingTo: BearingChoices = {vor: true, ndb: true, int: true, apt: true, usr: true};
 
     /**
+     * The choices of NAV 1's cyclic lines: line 2 (the indicator, Fly, the scale) and line 4 (To, Fr, Vnv Off). A
+     * power-on resets them to the first (a call of the design of session 8a, section 10)
+     */
+    public nav1Line2: number = 0;
+    public nav1Line4: number = 0;
+
+    /**
      * The state of KLNMagvar. The KLN 89 has no variation of the pilot's and no OBS mode yet, so nothing in it changes:
      * the variation is the model's wherever it is valid, and true north elsewhere
      */
     public readonly magvar: MagvarState = {userMagvar: 0, obsWaypoint: () => null};
+
+    /**
+     * @param nav The state of the core's navigation engine: the active waypoint, the mode and the values of the active
+     * leg. Created once by the boot, over FPL 0 and the unit's sensors, and reset in place at every power-on
+     */
+    constructor(public readonly nav: NavState) {
+    }
 
     /** Forgets everything, in place */
     public reset(_evt: PowerEventData): void {
@@ -87,7 +102,14 @@ export class VolatileMemory {
         this.bearingTo.int = true;
         this.bearingTo.apt = true;
         this.bearingTo.usr = true;
+        this.nav1Line2 = 0;
+        this.nav1Line4 = 0;
         this.magvar.userMagvar = 0;
+        //The Direct To is dropped at every power-on: it never survived a relaunch of the KLN 89 trainer, which models no
+        //time off (2026-10-25, #422), and the KLN 90B drops it after a long power-off. Whether a short power-off keeps it
+        //is session 8b's
+        this.nav.activeWaypoint.dropDirectTo();
+        this.nav.resetForPowerOn();
     }
 
 }

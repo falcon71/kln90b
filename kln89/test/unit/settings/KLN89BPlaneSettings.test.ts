@@ -23,11 +23,20 @@ describe('KLN89BPlaneSettingsParser', () => {
                 airdata: {isInterfaced: false, baroSource: 0},
                 headingInput: false,
                 headingSimVar: 'PLANE HEADING DEGREES GYRO',
+                externalSwitches: {legObsSwitchInstalled: false},
             },
+            output: {writeGPSSimVars: true, obsTarget: 0},
         };
         expect(parser.parsePlaneSettings(null)).toEqual(defaults);
         expect(parser.problems).toEqual([]);
         expect(parser.parsePlaneSettings(panelXml('KLN89B', ''))).toEqual(defaults);
+        expect(parser.problems).toEqual([]);
+    });
+
+    it('reads Output.WriteGPSSimVars, true by default as on the KLN 90B', () => {
+        const parser = new KLN89BPlaneSettingsParser();
+        expect(parser.parsePlaneSettings(panelXml('KLN89B', '<Output><WriteGPSSimVars>false</WriteGPSSimVars></Output>')).output.writeGPSSimVars).toBe(false);
+        expect(parser.parsePlaneSettings(panelXml('KLN89B', '<Output><WriteGPSSimVars>true</WriteGPSSimVars></Output>')).output.writeGPSSimVars).toBe(true);
         expect(parser.problems).toEqual([]);
     });
 

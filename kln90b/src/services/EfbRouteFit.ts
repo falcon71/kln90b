@@ -1,4 +1,5 @@
-import {KLNFlightplanLeg, MAX_FPL0_LEGS, MAX_LEGS} from "../data/flightplan/Flightplan";
+import {KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
+import {KLN90B_FLIGHTPLAN_SIZES} from "../data/flightplan/KLN90BFlightplanSizes";
 
 /** §4: a part of the route, in route order */
 export type EfbSegment =
@@ -35,8 +36,8 @@ export interface EfbFitResult {
  */
 export function fitEfbRoute(route: ResolvedEfbRoute): EfbFitResult {
     const reserve = route.destination === null ? 0 : 1;
-    const maxEnRoute = MAX_LEGS - reserve;
-    const maxTotal = MAX_FPL0_LEGS - reserve;
+    const maxEnRoute = KLN90B_FLIGHTPLAN_SIZES.enRouteLegs - reserve;
+    const maxTotal = KLN90B_FLIGHTPLAN_SIZES.fpl0Legs - reserve;
 
     const legs: KLNFlightplanLeg[] = [];
     const deleted: string[] = [];

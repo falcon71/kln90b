@@ -59,6 +59,14 @@ import {
     EVT_SCAN_RIGHT,
 } from "./HEvents";
 import {KeyboardEvents} from "./controls/PageContainer";
+import {KLN89BNavOutputs} from "./data/NavOutputs";
+import {KLN89B_FLIGHTPLAN_SIZES} from "./data/flightplan/KLN89BFlightplanSizes";
+import {NavSensors} from "@klncore/data/navdata/NavSensors";
+import {NavState} from "@klncore/data/NavState";
+import {Flightplan} from "@klncore/data/flightplan/Flightplan";
+import {ModeController} from "@klncore/services/ModeController";
+import {NavCalculator} from "@klncore/data/navdata/NavCalculator";
+import {SignalOutputFillterTick} from "@klncore/services/SignalOutputFillterTick";
 
 /**
  * The key codes of the plus and the minus key of the main block, which the sim's KeyCode does not name. They are the
@@ -279,10 +287,9 @@ export class KLN89BCore {
             this.bus.getPublisher<PanelXmlErrorEvent>().pub("panelXmlErrors", [...planeSettingsParser.problems]);
         }
 
-        const memory = new VolatileMemory();
         //Through the interface: its type parameter is covariant, the class's is not, so only the interface widens to the core's settings
         const userSettingManager: UserSettingManager<KLN89BUserSettingsTypes> = this.userSettings;
-        const interconnect = new Interconnect();
+        const interconnect = new Interconnect(planeSettings);
         const airdata = new Airdata(userSettingManager, planeSettings, interconnect);
         const indicator = new IndicatorInputs(planeSettings, interconnect);
 
@@ -309,6 +316,23 @@ export class KLN89BCore {
         //off first, and its reset saves the clock and the position
         this.bus.getSubscriber<PowerEvent>().on("powerEvent").handle(() => gps.reset());
 
+        //The sensors of the core's navigation engine: the receiver, the indicator's course and the air data in, the GPS
+        //SimVars out (spec of session 8a, section 7.1). The outputs write their null state at every power change
+        const navOutputs = new KLN89BNavOutputs(this.bus, interconnect.gps);
+        const sensors: NavSensors = {
+            in: {
+                gps: gps,
+                get obsMag(): number | null {
+                    return indicator.obsMag;
+                },
+                airdata: airdata,
+            },
+            out: navOutputs,
+        };
+        //FPL 0 is empty until session 10 builds the flight plans; no last active waypoint until session 8b restores it
+        const fpl0 = new Flightplan(0, [], this.bus, KLN89B_FLIGHTPLAN_SIZES);
+        const memory = new VolatileMemory(new NavState(this.bus, userSettingManager, sensors, fpl0, null));
+
         const clock = new ReceiverClock(gps);
         const facilityRepository = KLNFacilityRepository.getRepository(this.bus, MAX_USER_WAYPOINTS);
         const facilityLoader = new KLNFacilityLoader(
@@ -323,6 +347,9 @@ export class KLN89BCore {
         const scanlists = new Scanlists(facilityLoader, this.bus, SCANLIST_TYPES);
         //The variation at the receiver's position. The KLN 89 has no variation of the pilot's and no OBS mode yet
         const magvar = new KLNMagvar(() => gps.coords, memory.magvar);
+        const modeController = new ModeController(this.bus, memory.nav, fpl0, planeSettings, sensors, magvar);
+        //The engine's NavMessage events (NavEvents) have no subscriber: the mode is always Leg, which raises neither. The
+        //unit maps them to its scratchpad texts of appendix C when session 13 brings OBS mode and the approaches
 
         //The airport remarks, loaded with the other settings; the format is 2 from the start, so nothing is migrated (3-50)
         const remarks = new RemarksManager(this.bus, this.remarkSettings, {slotCount: REMARK_SLOT_COUNT, lineLength: REMARK_LINE_LENGTH});
@@ -366,6 +393,7 @@ export class KLN89BCore {
             nearestUtils: nearestUtils,
             nearestLists: nearestLists,
             nearestSua: nearestSua,
+            modeController: modeController,
         };
 
         //Set only around the power supply's forced power-on of a start with the engine running, so that this one power-on
@@ -415,7 +443,17 @@ export class KLN89BCore {
         });
 
         //The display tick of 250 ms is the KLN 90B's; the KLN 89B is assumed to have the same (TickController.ts)
-        this.tickController = new TickController(this.bus, [this.pageManager], [new InputsTick(indicator, gps, airdata, magvar), ...nearestLists.tickables(), nearestSua, new NearestStateTick(nearestLists, memory)], []);
+        //The navigation engine after the inputs and the nearest lists, in the KLN 90B's order; the D-bar output at 16 Hz
+        this.tickController = new TickController(this.bus, [this.pageManager], [
+            new InputsTick(indicator, gps, airdata, magvar),
+            ...nearestLists.tickables(),
+            nearestSua,
+            new NearestStateTick(nearestLists, memory),
+            modeController,
+            new NavCalculator(sensors, memory.nav, magvar, userSettingManager, modeController, planeSettings),
+        ], [
+            new SignalOutputFillterTick(navOutputs),
+        ]);
 
         this.hEventPublisher.startPublish();
         console.log(`KLN 89B ${VERSION} ready`);

@@ -5,11 +5,11 @@ import {standardRoute} from '../../harness/fixtures';
 import {HEADING_INPUT, NO_OBS, panelXml} from '../../harness/panelXml';
 import {activeIdent} from '../../harness/readers';
 import {RollSteeringController} from '../../../src/services/RollSteeringController';
-import {TurnStackEntry} from '../../../src/data/flightplan/ActiveWaypoint';
+import {TurnStackEntry} from '@klncore/data/flightplan/ActiveWaypoint';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {savedFlightplan} from '../../harness/storage';
 import {airport, vor} from '@klncore/testing/navdata/builders';
-import {angleDiff, courseDeg, pointBefore, pointFrom} from '../../harness/flight/geo';
+import {angleDiff, courseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 
 const HEADING_INPUT_XML = panelXml(HEADING_INPUT);
 

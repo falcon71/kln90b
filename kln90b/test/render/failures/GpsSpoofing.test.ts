@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {LatLonInterface} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, settle, untilCalcTick} from '../../harness/boot';
 import {flyStraight, jammerAt, spooferAt} from '../../harness/gps';
-import {courseDeg, distanceNm, LatLon, pointFrom} from '../../harness/flight/geo';
+import {courseDeg, distanceNm, LatLon, pointFrom} from '@klncore/testing/flight/geo';
 import {messages} from '../../harness/readers';
 import {Screen} from '../../harness/render/screen';
 import {NO_ALTIMETER, panelXml} from '../../harness/panelXml';

@@ -4,7 +4,7 @@ import {NO_CHILDREN, PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {MainPage} from "../MainPage";
 import {FlightplanList, FlightPlanWaypint} from "../../controls/FlightplanList";
-import {Flightplan} from "../../data/flightplan/Flightplan";
+import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 
 
 type FplPageTypes = {

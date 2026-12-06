@@ -6,7 +6,7 @@ import {roundBearing} from "../../data/Coordinates";
 import {TickController} from "@klncore/TickController";
 import {KLN90PlaneSettings} from "../../settings/KLN90BPlaneSettings";
 import {Sensors} from "../../Sensors";
-import {ModeController} from "../../services/ModeController";
+import {ModeController} from "@klncore/services/ModeController";
 
 /**
  * 5-35 Unlike the BearingFieldset, this is one whole select

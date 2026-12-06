@@ -1,6 +1,7 @@
 import {DefaultUserSettingManager, EventBus, FacilityClient, ICAO} from "@microsoft/msfs-sdk";
 import {KLN90BUserFlightplansSettings, KLN90BUserFlightplansTypes} from "./KLN90BUserFlightplans";
-import {Flightplan} from "../data/flightplan/Flightplan";
+import {Flightplan} from "@klncore/data/flightplan/Flightplan";
+import {KLN90B_FLIGHTPLAN_SIZES} from "../data/flightplan/KLN90BFlightplanSizes";
 import {MessageHandler} from "../data/MessageHandler";
 import {Flightplanloader} from "../services/Flightplanloader";
 import {UserFlightplanLoader} from "./UserFlightplanPersistor";
@@ -23,7 +24,7 @@ export class UserFlightplanLoaderV1 extends Flightplanloader implements UserFlig
         try {
             if (idx === 0) {
                 //Flight plan 0 was not saved in version 1
-                return new Flightplan(0, [], this.bus);
+                return new Flightplan(0, [], this.bus, KLN90B_FLIGHTPLAN_SIZES);
             }
 
             const setting = this.manager.getSetting(`fpl${idx - 1}`);
@@ -32,7 +33,7 @@ export class UserFlightplanLoaderV1 extends Flightplanloader implements UserFlig
             console.log(`restoring flightplan ${idx}`, serialized);
 
             if (serialized === "") {
-                return new Flightplan(idx, [], this.bus);
+                return new Flightplan(idx, [], this.bus, KLN90B_FLIGHTPLAN_SIZES);
             }
 
             const serializedLegs = serialized.match(/.{1,12}/g)!.map(ICAO.stringV1ToValue);

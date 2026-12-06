@@ -6,7 +6,7 @@ import {Screen} from '../../../harness/render/screen';
 import {variationNear} from '../../../harness/fixtures';
 import {APR_ARM_SWITCH, NO_OBS, panelXml} from '../../../harness/panelXml';
 import {savedFlightplan} from '../../../harness/storage';
-import {pointFrom} from '../../../harness/flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 import {approachWorld} from '../../../harness/fixtures';
 import {NavMode} from '../../../../src/data/VolatileMemory';
 import {SuperNav1Page} from '../../../../src/pages/left/SuperNav1Page';

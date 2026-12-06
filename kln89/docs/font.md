@@ -65,6 +65,7 @@ in the tables, because it was not fitted to a lattice.
 | `font/map.glyphs` | The small labels and the symbols of the NAV 4 map. The source of the map font |
 | `tools/font/glyphs.mts` | Reads a glyph table and draws text with it as dots |
 | `tools/font/truetype.mts` | Writes a TrueType file |
+| `tools/font/deviation.mts` | Composes the cells of the deviation indicator from the glyphs of the table |
 | `tools/font/font.mts` | Makes the font files: an ellipse for every lit dot |
 | `tools/font/sheet.mts` | Draws `docs/font-glyphs.svg`, the picture above |
 | `KLN89B.scss` | The stylesheet: the grid on the panel, the fonts, the glow |
@@ -76,7 +77,7 @@ The build writes the font files into `Assets/` of the package; none is committed
 |---|---|---|---|
 | `kln89b.ttf` | `KLN89B` | The glyphs | (the default of a row) |
 | `kln89b-reverse.ttf` | `KLN89BReverse` | Every dot of the cell except the glyph's: reverse video | `inverted` |
-| `kln89b-underline.ttf` | `KLN89BUnderline` | The glyph and the bottom dot row of its cell: the cursor | `underlined` |
+| `kln89b-underline.ttf` | `KLN89BUnderline` | The glyph and the bottom dot row of its cell: the cursor. Under a composed glyph of the deviation indicator the row is inverted, so that the bar leaves a dark hole of two dots in the underline, as the trainer shows (2026-12-04) | `underlined` |
 | `kln89b-underline-only.ttf` | `KLN89BUnderlineOnly` | The bottom dot row of the cell and nothing else: the cursor's dark phase | `underline-only` |
 | `kln89b-map.ttf` | `KLN89BMap` | The glyphs of the map, each as wide as its picture | `map` |
 
@@ -142,7 +143,6 @@ The special glyphs of the cells (a test holds this table against `font/matrix.gl
 | `pattern-columns`, `pattern-rows`, `pattern-frames`, `pattern-notches`, `pattern-ladder` | U+E040 to U+E044 | Use not known |
 | `logo-airplane-top` | U+E060, U+E061 | The upper part of the airplane of the start-up logo |
 | `logo-airplane` | U+E062 to U+E066 | The lower part of the airplane of the start-up logo |
-| `self-test-cdi` | U+E067 to U+E071 | The fixed deviation indicator of the Self Test page, 11 cells from dot column 77 |
 | `unit-kph` | U+E072, U+E073 | The unit k/h, two cells |
 
 The special glyphs of the map font; its digits, its letters, `:`, `?`, `_` and the space are on their ASCII codes,
@@ -159,14 +159,18 @@ and an airport is its `+`:
 ## What the trainer shows of the cursor, reverse video and the deviation indicator
 
 The cursor is drawn by the fields (`src/controls/FieldLook.ts`), the message prompt and the scratchpad in reverse
-video by the status column (`src/controls/StatusColumn.tsx`); the deviation indicator is drawn only as the fixed
-picture of the Self Test page, the glyph `self-test-cdi`, until session 8. The maintainer saw all of it in the sim on
+video by the status column (`src/controls/StatusColumn.tsx`); the deviation indicator by its composed glyphs
+(`src/controls/displays/DeviationIndicator.tsx`). The maintainer saw all of it in the sim on
 2026-12-05, and it looks right. The readings of 2026-12-04 are in
 [the trainer record](../../docs/kln89-trainer-record.md) and, with every detail, in
 [the report](../../docs/kln89-trainer-data/2026-12-04/report-display-font.md). What the fonts are built for:
 
 - **The cursor** is the bottom dot row of the cell, lit over all seven columns of every cell of the field, so it runs
-  unbroken under the field: the underline font. The field's characters flash and the underline stays lit: in the dark
+  unbroken under the field: the underline font. Under the composed glyphs of the deviation indicator the underline
+  font inverts that row instead, so that the bar on NAV 1 leaves a dark hole of two dots in the underline (the
+  trainer, 2026-12-04; `isComposedDeviationGlyph` in `tools/font/deviation.mts`). The other glyphs that reach the row
+  (`|`, the copyright sign, the leg symbols, `t-dot`, `r-dot`, `full-cell` and parts of the logo) keep an unbroken
+  underline: no reading shows a hole under them. The field's characters flash and the underline stays lit: in the dark
   phase the field changes to the underline-only font, which has the underline alone, and its text stays the same.
   That is the look of a data field. A prompt (`Ok?`, `Acknowledge?`) goes dark as a whole in the dark phase,
   underline included. The kind of field chooses the look, not its page (spec of session 2, section 5, from the
@@ -181,8 +185,34 @@ picture of the Self Test page, the glyph `self-test-cdi`, until session 8. The m
 - **The course deviation indicator** is drawn on the dot grid, not in cells. The scale has five dots on each side,
   one cell apart; the dots of the left side are one dot column further left in their cell than those of the right
   side, and the center of the scale lies between two dot columns. The triangle is two to ten dots wide on five dot
-  rows. The bar is two dots wide and as high as the text row, and it moves dot by dot: 35 dots for the full scale.
-  The triangle and the bar are glyphs of two cells, to be placed over the scale at their dot column.
+  rows. The bar is two dots wide and as high as the text row, and it moves dot by dot: round(35 × deviation / scale)
+  dots, 35 for the full scale, and the trainer pegs it 38 dots right of center. Where the bar passes beside a row of
+  the triangle, the dot right beside the triangle stays dark; inside the triangle the bar is not seen; bar and scale
+  dot are simply merged. The trainer draws the indicator in the same eleven cells on NAV 1 (cells 10 to 20) and on the
+  Self Test page (cells 11 to 21).
+- **`FLAG`** with no active waypoint: the plain letters F, L, A and G in cells 2, 4, 6 and 8 of the indicator, the
+  scale dots in the other cells, the middle cell blank, no triangle and no bar (the trainer, 2026-12-06,
+  `report-direct-to.md` section 5; the screenshots `q5-noact-clr2-2.png`, `q2-nav1-noact-clr-1.png` and
+  `q3-cancel-1.png` read dot by dot).
+
+## The composed glyphs of the deviation indicator
+
+The base glyphs of the indicator (`cdi-dot-left`, `cdi-dot-right`, `cdi-to`, `cdi-from`, `cdi-needle`) are in the
+table. Every cell picture the indicator can show is a glyph of its own, which `tools/font/deviation.mts` composes from
+them by the rules above: the indicator's dots are drawn with the triangle or none and the bar at a dot column, and
+cut into cells. The build puts these glyphs into the four fonts of the cells, and the glyph sheet shows them in a
+section of their own; they are never committed as a table or a font file. A change of a base glyph changes them.
+
+Their code points are in the block from U+E100: U+E100 + 16 × kind + slot. The kinds, in this order, are the cell of a
+left scale dot, of a right scale dot, the blank middle cell, and the left, middle and right cells of the TO triangle and
+of the FROM triangle. Slot 0 is the kind without the bar (only for the triangle's cells: the others are the table's
+`cdi-dot-left`, `cdi-dot-right` and the space), and slots 1 to 8 are the bar with its left dot column at -1 to 6 of the
+cell, so that a bar split over two cells is two glyphs. `deviationText` in
+`src/controls/displays/DeviationIndicator.tsx` chooses the characters by the same rule; the tests read them back through
+the glyphs' dots (`test/harness/render/deviation.ts`), so the two cannot drift apart unseen.
+
+The left peg is a call: the trainer showed only the right one, and its mirror would put the bar one dot column outside
+the eleven cells, so the bar stops at the indicator's first dot column, 37 dots left of center.
 
 ## Changing a glyph
 

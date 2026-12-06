@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {FixTypeFlags, LegTurnDirection} from '@microsoft/msfs-sdk';
 import {bootUnit, moveAircraft, settle} from '../../../harness/boot';
-import {distanceNm, courseDeg, pointFrom} from '../../../harness/flight/geo';
+import {distanceNm, courseDeg, pointFrom} from '@klncore/testing/flight/geo';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '../../../harness/navdata/procedures';
 import {showSuperNav5, SuperNav5} from '../../../harness/render/superNav5';
@@ -9,7 +9,7 @@ import {fplIdents} from '../../../harness/readers';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {savedFlightplan} from '../../../harness/storage';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
-import {KLNFixType} from '../../../../src/data/flightplan/Flightplan';
+import {KLNFixType} from '@klncore/data/flightplan/Flightplan';
 
 // A left arc around ABC from the 270 to the 180 radial through the south-west, then FAFAA and the MAP; or a right arc
 // from the 180 to the 270 radial through the same quarter, then FAFAA north of its end (#104)

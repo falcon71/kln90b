@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {Flight} from '../../harness/flight/Flight';
-import {World} from '../../harness/flight/World';
+import {World} from '@klncore/testing/flight/World';
 
 describe('GPS ground magnetic track', () => {
     // Public contract: GPS SimVars (CLAUDE.md, "Public contract with aircraft"); both are radians in the MSFS definitions.

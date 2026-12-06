@@ -3,7 +3,7 @@ import {EventBus, FacilityClient, ICAO, IcaoValue} from '@microsoft/msfs-sdk';
 import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {ActualFacilityClient, KLNFacilityLoader} from '@klncore/data/navdata/KLNFacilityLoader';
 import {MessageHandler} from '../../../src/data/MessageHandler';
-import {Flightplan} from '../../../src/data/flightplan/Flightplan';
+import {Flightplan} from '@klncore/data/flightplan/Flightplan';
 import {Flightplanloader} from '../../../src/services/Flightplanloader';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {vor} from '@klncore/testing/navdata/builders';

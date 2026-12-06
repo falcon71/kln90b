@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, settle, untilCalcTick} from '../../harness/boot';
 import {jammerAt, spooferAt} from '../../harness/gps';
-import {pointFrom} from '../../harness/flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 import {messages} from '../../harness/readers';
 import {Screen} from '../../harness/render/screen';
 import {panelXml} from '../../harness/panelXml';

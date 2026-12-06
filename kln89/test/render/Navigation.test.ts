@@ -1,0 +1,187 @@
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {Facility} from '@microsoft/msfs-sdk';
+import {coreSimEnv} from '@klncore/testing/sim/install';
+import {NavMode} from '@klncore/data/NavState';
+import {HOME, powerCycleToFrame, poweredUnit} from '../harness/pages';
+import {testDatabase} from '../harness/navdata';
+import {destination, fromTo} from '../harness/geo';
+import {moveAircraft} from '../harness/nearest';
+import {directTo} from '../harness/navigation';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
+
+afterEach(() => {
+    vi.restoreAllMocks();
+    coreSimEnv().magvar = () => 0;
+});
+
+const RAD = Math.PI / 180;
+
+const METERS_PER_NM = 1852;
+
+/** ZZSH of the test database, 18 NM north of HOME */
+function zzsh(): Facility {
+    return testDatabase().find(facility => facility.icaoStruct.ident === 'ZZSH')!;
+}
+
+/** A facility of the test database by its ident and the first letter of its ICAO type */
+function facility(ident: string, type: string): Facility {
+    return testDatabase().find(f => f.icaoStruct.ident === ident && f.icaoStruct.type === type)!;
+}
+
+/** The angle a SimVar holds in radians, in degrees from 0 to 360 */
+function degrees(name: string): number {
+    return ((Number(written(name)) / RAD) % 360 + 360) % 360;
+}
+
+/** The last value the unit wrote to a SimVar, undefined if it never wrote it */
+function written(name: string): number | string | undefined {
+    return coreSimEnv().sim.lastWrite(name)?.value;
+}
+
+/** Every SimVar the unit wrote whose name starts with GPS */
+function gpsWrites(): string[] {
+    return coreSimEnv().sim.writes.filter(write => write.name.startsWith('GPS ')).map(write => write.name);
+}
+
+describe('the navigation engine of the KLN 89B', () => {
+    it('a Direct To set on the active waypoint is navigated', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        const wpt = zzsh();
+        directTo(props, HOME, wpt);
+        await unit.ticks(4);
+
+        const expected = fromTo(HOME, wpt).nm;
+        expect(expected).toBeGreaterThan(17);
+        expect(props.memory.nav.distToActive).toBeCloseTo(expected, 1);
+        expect(Math.abs(props.memory.nav.distToActive! - expected)).toBeLessThan(0.1);
+        expect(Math.abs(Number(written('GPS WP DISTANCE')) / METERS_PER_NM - props.memory.nav.distToActive!)).toBeLessThan(0.01);
+        expect(written('GPS WP NEXT ID')).toBe('ZZSH');
+        expect(written('GPS OVERRIDDEN')).toBe(1);
+
+        await unit.ticks(4);
+        const crossTrack = written('GPS WP CROSS TRK');
+        expect(crossTrack).toBeDefined();
+        expect(Math.abs(Number(crossTrack))).toBeLessThan(1);
+    });
+
+    it('writes the live values by the rules of the KLN 90B: magnetic courses, the track angle error, meters, the 1-based index', async () => {
+        // The variation 5 east everywhere: a magnetic course is the true one less 5
+        coreSimEnv().magvar = () => 5;
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        const klo = facility('KLO', 'V');
+        const tra = facility('TRA', 'V');
+        const fpl0 = props.memory.nav.activeWaypoint.fpl0;
+        fpl0.insertLeg(0, {wpt: klo, type: KLNLegType.USER});
+        fpl0.insertLeg(1, {wpt: tra, type: KLNLegType.USER});
+        directTo(props, HOME, klo);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 120);
+        await unit.ticks(4);
+        // Half a mile due east: the receiver's track is the bearing of the move, 90 true
+        const east = destination(HOME, 90, 0.5);
+        moveAircraft(east.lat, east.lon);
+        await unit.ticks(4);
+
+        const leg = fromTo(HOME, klo).bearing;
+        expect(leg).toBeGreaterThan(30);
+        expect(leg).toBeLessThan(45);
+        expect(degrees('GPS WP DESIRED TRACK')).toBeCloseTo(leg - 5, 1);
+        // The DTK less the track, computed in true: 90 is right of the leg, so the error is negative
+        expect(Number(written('GPS WP TRACK ANGLE ERROR')) / RAD).toBeCloseTo(leg - 90, 1);
+        expect(degrees('GPS GROUND TRUE TRACK')).toBeCloseTo(90, 1);
+        expect(degrees('GPS GROUND MAGNETIC TRACK')).toBeCloseTo(85, 1);
+        const bearing = fromTo(east, klo).bearing;
+        expect(degrees('GPS WP TRUE BEARING')).toBeCloseTo(bearing, 1);
+        expect(degrees('GPS WP BEARING')).toBeCloseTo(bearing - 5, 1);
+        expect(degrees('GPS MAGVAR')).toBeCloseTo(5, 3);
+        expect(Number(written('GPS GROUND SPEED'))).toBeCloseTo(120 * 1852 / 3600, 3);
+        expect(written('GPS CDI SCALING')).toBe(5 * 1852);
+        expect(written('GPS IS ACTIVE FLIGHT PLAN')).toBe(1);
+        expect(written('GPS IS ACTIVE WAY POINT')).toBe(1);
+        // KLO is leg 0 of two: the index is 1-based
+        expect(written('GPS FLIGHT PLAN WP COUNT')).toBe(2);
+        expect(written('GPS FLIGHT PLAN WP INDEX')).toBe(1);
+        // The from of a Direct To is the temporary waypoint at the aircraft
+        expect(written('GPS WP PREV VALID')).toBe(1);
+        expect(written('GPS WP PREV ID')).toBe('d');
+        expect(Number(written('GPS WP PREV LAT'))).toBeCloseTo(HOME.lat, 6);
+    });
+
+    it('writes GPS WP CROSS TRK at 16 Hz, as the D-bar output: the opposite of the cross track, settled after a second', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        // The leg runs from 1 NM west of HOME to ZZSH, 18 NM north: HOME lies about 0.998 NM east of it
+        const west = destination(HOME, 270, 1);
+        directTo(props, west, zzsh());
+        await unit.ticks(8);
+
+        const xtk = props.memory.nav.xtkToActive!;
+        expect(Math.abs(xtk)).toBeCloseTo(18 / Math.sqrt(18 * 18 + 1), 2);
+        const before = coreSimEnv().sim.writeCount('GPS WP CROSS TRK');
+        await unit.ticks(4);
+        expect(coreSimEnv().sim.writeCount('GPS WP CROSS TRK') - before).toBe(16);
+        expect(Number(written('GPS WP CROSS TRK'))).toBeCloseTo(-xtk * METERS_PER_NM, -1);
+    });
+
+    it('without Output.WriteGPSSimVars no GPS SimVar is written', async () => {
+        const {unit, props} = await poweredUnit({
+            facilities: testDatabase(),
+            panelXml: '<PlaneHTMLConfig><Instrument><Name>KLN89B</Name><Output><WriteGPSSimVars>false</WriteGPSSimVars></Output></Instrument></PlaneHTMLConfig>',
+        });
+        directTo(props, HOME, zzsh());
+        await unit.ticks(8);
+        // The engine runs all the same
+        expect(props.memory.nav.distToActive).not.toBeNull();
+        expect(coreSimEnv().sim.writeCount('GPS WP DISTANCE')).toBe(0);
+        expect(gpsWrites()).toEqual([]);
+
+        unit.panel.power();
+        await unit.ticks();
+        expect(gpsWrites()).toEqual([]);
+    });
+
+    it('a power change writes the null state of the GPS SimVars', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        directTo(props, destination(HOME, 270, 1), zzsh());
+        await unit.ticks(8);
+        expect(Number(written('GPS WP DISTANCE'))).toBeGreaterThan(0);
+        expect(Number(written('GPS WP CROSS TRK'))).not.toBe(0);
+        expect(written('GPS IS ACTIVE WAY POINT')).toBe(1);
+        const claims = coreSimEnv().sim.writeCount('GPS OVERRIDDEN');
+
+        unit.panel.power();
+        await unit.ticks();
+
+        expect(written('GPS WP DISTANCE')).toBe(0);
+        expect(written('GPS WP CROSS TRK')).toBe(0);
+        expect(written('GPS WP NEXT ID')).toBe('');
+        expect(written('GPS WP DESIRED TRACK')).toBe(0);
+        expect(written('GPS POSITION LAT')).toBe(0);
+        expect(written('GPS FLIGHT PLAN WP INDEX')).toBe(0);
+        expect(written('GPS IS ACTIVE WAY POINT')).toBe(0);
+        expect(written('GPS IS ACTIVE FLIGHT PLAN')).toBe(0);
+        expect(written('GPS WP PREV VALID')).toBe(0);
+        expect(written('GPS WP PREV ID')).toBe('');
+        expect(written('GPS CDI SCALING')).toBe(5 * 1852);
+        // The power change claims the GPS once more, as the KLN 90B's SensorsOut.reset()
+        expect(coreSimEnv().sim.writeCount('GPS OVERRIDDEN')).toBe(claims + 1);
+        expect(written('GPS OVERRIDDEN')).toBe(1);
+    });
+
+    it('a power-on resets the navigation state in place', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        const nav = props.memory.nav;
+        directTo(props, HOME, zzsh());
+        await unit.ticks(4);
+        nav.navmode = NavMode.ENR_OBS;
+        nav.xtkScale = 1;
+        expect(nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident).toBe('ZZSH');
+
+        await powerCycleToFrame(unit);
+
+        expect(props.memory.nav).toBe(nav);
+        expect(nav.navmode).toBe(NavMode.ENR_LEG);
+        expect(nav.xtkScale).toBe(5);
+        // The Direct To is dropped at every power-on; whether a short power-off keeps it is session 8b's
+        expect(nav.activeWaypoint.getActiveWpt()).toBeNull();
+        expect(nav.activeWaypoint.getFromWpt()).toBeNull();
+    });
+});

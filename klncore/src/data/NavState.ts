@@ -1,0 +1,149 @@
+import {EventBus, Facility, GeoCircle, UserSettingManager} from "@microsoft/msfs-sdk";
+import {CoreUserSettingsTypes} from "../settings/CoreUserSettings";
+import {Degrees, NauticalMiles, Seconds} from "./Units";
+import {Flightplan, KLNFlightplanLeg} from "./flightplan/Flightplan";
+import {ActiveWaypoint} from "./flightplan/ActiveWaypoint";
+import {NavSensors} from "./navdata/NavSensors";
+import {SustainedCondition} from "./SustainedCondition";
+
+export const TO = true;
+export const FROM = false;
+export type ToFrom = boolean;
+
+export const enum NavMode {
+    ENR_LEG,
+    ENR_OBS,
+    ARM_LEG,
+    ARM_OBS,
+    APR_LEG
+
+}
+
+/**
+ * The OBS modes (ENR-OBS and ARM-OBS), in which the unit flies a course to the active waypoint and not the plan
+ */
+export function isObsMode(mode: NavMode): boolean {
+    return mode === NavMode.ENR_OBS || mode === NavMode.ARM_OBS;
+}
+
+/**
+ * #453, KLN 90B B-1: how long RAIM must be unavailable for the approach limit in APR before the navigation is flagged
+ * (NavState.aprRaimLoss, ModeController). The page says only that the flag may follow some minutes later, without a figure; 2
+ * minutes is the design's call, with low confidence (docs/superpowers/specs/2026-11-01-gps-signal-loss-design.md, 5.5). It is defined
+ * here and not in ModeController, which re-exports it, because an import of ModeController here would be a cycle
+ */
+export const APR_RAIM_FLAG_DELAY = 120_000;
+
+/**
+ * The part of the navigation state the navigation engine reads and writes: NavCalculator, ModeController, the waypoint
+ * alert and the distance to the destination. It holds the ActiveWaypoint, which the engine reads and drives through it,
+ * and resets the ActiveWaypoint's turn stack at a power-on. The state only the KLN 90B's pages and
+ * services read is in its NavPageState, which extends this class. The unit's volatile memory holds one object of it and
+ * resets it in place at a power-on (resetForPowerOn), so every holder of the reference sees the reset.
+ * **Every field needs an initializer** (`= null`, `= 0`, ...): the guard test of the KLN 90B's VolatileMemory finds the
+ * fields as the own keys of the object.
+ */
+export class NavState {
+
+    public isSelfTestActive: boolean = false;
+    public activeWaypoint: ActiveWaypoint;
+    public navmode: NavMode = NavMode.ENR_LEG;
+
+    public xtkToActive: NauticalMiles | null = null;
+    public distToActive: NauticalMiles | null = null;
+    public eteToActive: Seconds | null = null;
+    public distToDest: NauticalMiles | null = null;
+    public eteToDest: Seconds | null = null;
+    public bearingToActive: Degrees | null = null; //true, based on appendix A of the manual
+    /**
+     * The course at the active waypoint of the great circle from the aircraft, true (KLN 90B 5-37, #371): the bearing the NAV 1
+     * family of displays shows in OBS mode, in the frame of the waypoint. Null where there is none: without navigation, as
+     * bearingToActive, and with the aircraft on the waypoint (#426)
+     */
+    public bearingAtActive: Degrees | null = null;
+    public bearingForAP: Degrees | null = null; //true. Will be set to desiredTrack in DME arcs to improve autopilot tracking
+    public desiredTrack: Degrees | null = null;  //true
+    /**
+     * The path roll steering follows (#373); null when there is nothing to steer on. Without a turn it is the leg path of
+     * NavCalculator, so a final leg without length gives the path of the leg before it (#120). During a turn it is the
+     * turn circle, or the next leg once the aircraft was farther from the circle than its radius (#100, the roll steering
+     * design, docs/superpowers/specs/2026-10-19-roll-steering-design.md, section 4A).
+     */
+    public steeringPath: GeoCircle | null = null;
+    public obsTrue: Degrees = 0; //The OBS course, true; the magnetic course is ModeController.getObsMag() (#425)
+    public toFrom: ToFrom | null = null;
+    public xtkScale: number = 5;
+    public approachDisarmedLeg: KLNFlightplanLeg | null = null; //KLN 90B 6-1: the first APP leg of FPL 0 when the pilot disarmed the approach (#139)
+    //KLN 90B 6-3, 6-11: the distance to the FAF and the scale when the unit went ACTV; the ramp to 0.3 runs from there (#163)
+    public aprActivationDist: NauticalMiles = 2;
+    public aprActivationScale: number = 1;
+    /**
+     * #453, KLN 90B 6-20, B-3: the last ACTV check refused the switch for integrity, and the gate is still checking (ARM, the FAF
+     * active, within 2 NM). It drives RAIM NOT AVAILABLE APR MODE INHIBITED
+     */
+    public aprIntegrityInhibit: boolean = false;
+    /** #453: the GPS time of the last integrity check of the ACTV gate, for its retry (ModeController) */
+    public aprIntegrityCheckTime: number = 0;
+    /**
+     * #453, KLN 90B 6-20, B-1, B-3: the navigation is flagged in APR for a loss of integrity or of the fix, until the mode leaves
+     * APR (GPS APR, Direct To, OBS). It drives PRESS GPS APR FOR NAV
+     */
+    public integrityFlag: boolean = false;
+    /** #453: how long RAIM has been unavailable for the approach limit in APR, for the integrity flag */
+    public aprRaimLoss: SustainedCondition = new SustainedCondition(APR_RAIM_FLAG_DELAY);
+
+    public waypointAlert = false;
+    /**
+     * Non-null in exactly the calculation in which the active flight plan moved on to the next leg by itself: an
+     * anticipated or abeam turn started (KLN 90B 4-8), or a waypoint was sequenced without a turn (KLN 90B 4-9). That calculation shows the
+     * new leg's DTK already (#407), and the value is how far the DTK moved against the previous calculation, in degrees.
+     * The course messages post at once at a leg change (KLN 90B 4-8, B-1) and count 12 s at any other DTK change (#434). A Direct
+     * To, activating a flight plan or an approach, editing FPL 0 and switching between LEG and OBS are no leg change
+     */
+    public legChangeDtkDelta: Degrees | null = null;
+    /**
+     * #439: the seconds since the last check that turns the abeam plan into the turn plan (NavCalculator,
+     * TURN_PLAN_CHECK_PERIOD). It runs free, also over a new leg, and starts again at a power-on
+     */
+    public turnPlanCheckPhase: Seconds = 0;
+
+    constructor(bus: EventBus, userSettings: UserSettingManager<CoreUserSettingsTypes>, sensors: NavSensors, fpl0: Flightplan, lastActiveWaypoint: Facility | null) {
+        this.activeWaypoint = new ActiveWaypoint(bus, userSettings, sensors, fpl0, lastActiveWaypoint);
+    }
+
+    /**
+     * What a power-on forgets of the navigation state, reset in place. The decisions that depend on how long the unit
+     * was off (the Direct To, the procedure legs, KLN 90B 6-5) are the unit's and come before this call
+     */
+    public resetForPowerOn(): void {
+        this.navmode = NavMode.ENR_LEG;
+        this.xtkScale = 5; //A power-up starts at 5 NM, a NAV flag keeps the scale (#159)
+        this.approachDisarmedLeg = null; //The legs of a short power-off stay in FPL 0, the disarm does not (#139)
+        this.aprActivationDist = 2;
+        this.aprActivationScale = 1;
+        //#453: the integrity state of the approach belongs to the mode, which starts again in ENR-LEG
+        this.aprIntegrityInhibit = false;
+        this.aprIntegrityCheckTime = 0;
+        this.integrityFlag = false;
+        this.aprRaimLoss = new SustainedCondition(APR_RAIM_FLAG_DELAY);
+        //#192: the OBS course is not offered again: the unit powers up in LEG (KLN 90B 3-3)
+        this.obsTrue = 0;
+        //The derived values are recomputed by the first calculation tick
+        this.xtkToActive = null;
+        this.distToActive = null;
+        this.eteToActive = null;
+        this.distToDest = null;
+        this.eteToDest = null;
+        this.bearingToActive = null;
+        this.bearingAtActive = null;
+        this.bearingForAP = null;
+        this.desiredTrack = null;
+        this.steeringPath = null;
+        this.toFrom = null;
+        this.waypointAlert = false;
+        this.legChangeDtkDelta = null; //A leg change before the power-off is not one of this power-on (#434)
+        this.turnPlanCheckPhase = 0; //The check of the abeam plan runs from the power-on (#439)
+        this.isSelfTestActive = false; //A power-off during the self-test ends it (#400)
+        this.activeWaypoint.clearTurnStack(); //A turn started before the power-off is not kept, nor its plan or its own-turn flag (#375)
+    }
+}

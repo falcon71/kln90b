@@ -87,11 +87,11 @@ import {
     EVT_R_SCAN_RIGHT,
 } from "./HEvents";
 import {MessageHandler, OneTimeMessage} from "./data/MessageHandler";
-import {NavCalculator} from "./data/navdata/NavCalculator";
+import {NavCalculator} from "@klncore/data/navdata/NavCalculator";
 import {AirspaceAlert} from "./data/navdata/AirspaceAlert";
 import {AudioGenerator} from "./services/AudioGenerator";
 import {HtAboveAirportAlert} from "./services/HtAboveAirportAlert";
-import {KLN90BUserSettings, KLN90BUserSettingsTypes} from "./settings/KLN90BUserSettings";
+import {coreSettingsOf, KLN90BUserSettings, KLN90BUserSettingsTypes} from "./settings/KLN90BUserSettings";
 import {wipeStorage} from "./settings/UserMemory";
 import {AltAlert} from "./services/AltAlert";
 import {UserFlightplanPersistor} from "./settings/UserFlightplanPersistor";
@@ -101,18 +101,20 @@ import {MSA} from "./services/MSA";
 import {Vnav} from "./services/Vnav";
 import {VnavAlert} from "./services/VnavAlert";
 import {TemporaryWaypointDeleter} from "./services/TemporaryWaypointDeleter";
-import {ModeController} from "./services/ModeController";
+import {ModeController} from "@klncore/services/ModeController";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {buildPersistentMessages} from "./data/PersistentMessages";
-import {Flightplan} from "./data/flightplan/Flightplan";
+import {Flightplan} from "@klncore/data/flightplan/Flightplan";
+import {KLN90B_FLIGHTPLAN_SIZES} from "./data/flightplan/KLN90BFlightplanSizes";
 import {SidStar} from "./data/navdata/SidStar";
 import {SimVarSync} from "./SimVarSync";
-import {KeyboardEvent, KeyboardEventData} from "./controls/StatusLine";
+import {KeyboardEvent, KeyboardEventData, StatusLineMessage, StatusLineMessageEvents} from "./controls/StatusLine";
+import {NavEvents, NavMessage} from "@klncore/data/navdata/NavEvents";
 import {KeyboardSide} from "./controls/PageContainer";
 import {ErrorEvent, reportErrors} from "@klncore/ErrorEvent";
 import {PanelXmlErrorEvent} from "./controls/PanelXmlErrorPage";
-import {SignalOutputFillterTick} from "./services/SignalOutputFillterTick";
+import {SignalOutputFillterTick} from "@klncore/services/SignalOutputFillterTick";
 import {RollSteeringController} from "./services/RollSteeringController";
 import {KlnEfbSaver} from "./services/KlnEfbSaver";
 import {KlnEfbLoader} from "./services/KlnEfbLoader";
@@ -132,6 +134,15 @@ import KEY_9 = KeyCode.KEY_9;
 import KEY_Z = KeyCode.KEY_Z;
 import KEY_NUMPAD0 = KeyCode.KEY_NUMPAD0;
 import KEY_NUMPAD9 = KeyCode.KEY_NUMPAD9;
+
+/**
+ * The status line message of each refusal of the navigation engine. A Record, so that a new NavMessage fails the type
+ * check until it has its text here
+ */
+const NAV_MESSAGES: Record<NavMessage, StatusLineMessage> = {
+    noApproach: "NO APPROACH",
+    noActiveWaypoint: "NO ACTV WPT",
+};
 
 export interface PropsReadyEvent {
     propsReady: PageProps;
@@ -410,12 +421,12 @@ export class KLN90BCore {
             try {
                 flightplans = await this.userFlightplanPersistor.restoreAllFlightplan();
             } catch (e) {
-                flightplans = Array(26).fill(null).map((_, idx) => new Flightplan(idx, [], this.bus));
+                flightplans = Array(26).fill(null).map((_, idx) => new Flightplan(idx, [], this.bus, KLN90B_FLIGHTPLAN_SIZES));
                 restoreSuccessFull = false;
                 console.error(e);
             }
         } else {
-            flightplans = Array(26).fill(null).map((_, idx) => new Flightplan(idx, [], this.bus));
+            flightplans = Array(26).fill(null).map((_, idx) => new Flightplan(idx, [], this.bus, KLN90B_FLIGHTPLAN_SIZES));
         }
 
         if (this.memoryLossCount !== lossesBefore) {
@@ -424,7 +435,7 @@ export class KLN90BCore {
             //on is wiped too, so its USER DATA LOST below is the one posted here
             restoreSuccessFull = true;
             lastActiveWaypoint = null;
-            flightplans = Array(26).fill(null).map((_, idx) => new Flightplan(idx, [], this.bus));
+            flightplans = Array(26).fill(null).map((_, idx) => new Flightplan(idx, [], this.bus, KLN90B_FLIGHTPLAN_SIZES));
             this.postUserDataLost();
         }
 
@@ -465,6 +476,12 @@ export class KLN90BCore {
 
         const modeController = new ModeController(this.bus, memory.navPage, flightplans[0], this.planeSettings, sensors, magvar);
 
+        //The engine reports what it refused without a text; the KLN 90B says it on its status line
+        const statusLinePublisher = this.bus.getPublisher<StatusLineMessageEvents>();
+        this.bus.getSubscriber<NavEvents>().on("navMessage").handle(message => {
+            statusLinePublisher.pub("statusLineMessage", NAV_MESSAGES[message]);
+        });
+
 
         this.failureTrigger = new FailureTrigger(this.bus, failures, () => sensors.in.gps.simTimeUnix / 1000); //simTimeUnix is in ms
 
@@ -480,7 +497,7 @@ export class KLN90BCore {
                 nearestLists.aptNearestList,
                 nearestLists.vorNearestList,
                 modeController,
-                new NavCalculator(sensors, memory, magvar, this.userSettings, modeController, this.planeSettings),
+                new NavCalculator(sensors, memory.navPage, magvar, coreSettingsOf(this.userSettings), modeController, this.planeSettings),
                 airspaceAlert,
                 new HtAboveAirportAlert(memory.navPage, this.planeSettings, sensors, this.userSettings),
                 new AltAlert(memory, this.planeSettings, sensors, this.userSettings),
@@ -490,7 +507,7 @@ export class KLN90BCore {
                 this.messageHandler,
                 new RollSteeringController(sensors, memory, this.planeSettings),
             ], [
-                new SignalOutputFillterTick(sensors),
+                new SignalOutputFillterTick(sensors.out),
             ]);
 
         this.simvarSync = new SimVarSync(this.powerSupply, this.planeSettings, interconnect, this.tickManager, modeController, this.pageManager, brightnessManager, this.wtFlightplanSync, this.hardware, failureOutputs);

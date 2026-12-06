@@ -1,6 +1,7 @@
 import {DefaultUserSettingManager, EventBus, FacilityClient, ICAO} from "@microsoft/msfs-sdk";
 import {KLN90BUserFlightplansSettings, KLN90BUserFlightplansTypes} from "./KLN90BUserFlightplans";
-import {Flightplan} from "../data/flightplan/Flightplan";
+import {Flightplan} from "@klncore/data/flightplan/Flightplan";
+import {KLN90B_FLIGHTPLAN_SIZES} from "../data/flightplan/KLN90BFlightplanSizes";
 import {MessageHandler} from "../data/MessageHandler";
 import {Flightplanloader} from "../services/Flightplanloader";
 import {UserFlightplanLoader} from "./UserFlightplanPersistor";
@@ -28,7 +29,7 @@ export class UserFlightplanLoaderV2 extends Flightplanloader implements UserFlig
             console.log(`restoring flightplan ${idx}`, serialized);
 
             if (serialized === "") {
-                return new Flightplan(idx, [], this.bus);
+                return new Flightplan(idx, [], this.bus, KLN90B_FLIGHTPLAN_SIZES);
             }
 
             // The legs are cells of 19 characters. What does not fill a cell is the fly-over trailer (#77)

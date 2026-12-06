@@ -157,7 +157,7 @@ export class Apt1Page extends AptPage {
         const l = this.layout;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '}{c.get('elevation').render()}{'\n'}
+                {this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '}{c.get('elevation').render()}{'\n'}
                 {c.get('name').render()}{'  \n'}
                 {l.plain('city', [c.get('city').render(), '  '])}
                 {l.nearestPart('runway', c.get('runway').render())}{'\n'}
@@ -320,7 +320,7 @@ export class Apt2Page extends AptPage {
         const l = this.layout;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
+                {this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
                 {l.plain('latitude', ['   ', c.get('latitude').render(), '  '])}
                 {l.nearestPart('city', [c.get('city').render(), '  '])}{'\n'}
                 {l.plain('longitude', ['   ', c.get('longitude').render(), '  '])}
@@ -417,7 +417,7 @@ export class Apt3Page extends AptPage {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{'  '}{c.get('rank').render()}{'    '}{c.get('environment').render()}{'\n'}
+                {this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{'    '}{c.get('environment').render()}{'\n'}
                 {c.get('zone').render()}{'   \n'}
                 {c.get('fuel').render()}{'\n'}
                 {c.get('approach').render()}{'  '}{c.get('gps').render()}{' '}{c.get('radar').render()}
@@ -605,7 +605,7 @@ export class Apt4Page extends AptListPage<RunwayRows> {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '}{c.get('designation').render()}{'\n'}
+                {this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '}{c.get('designation').render()}{'\n'}
                 {c.get('row1').render()}{'\n'}
                 {c.get('row2').render()}{'\n'}
                 {c.get('row3').render()}
@@ -698,7 +698,7 @@ export class Apt5Page extends AptListPage<string> {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
+                {this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
                 {c.get('row1').render()}{'\n'}
                 {c.get('row2').render()}{'\n'}
                 {c.get('row3').render()}
@@ -787,7 +787,7 @@ export class Apt6Page extends AptPage {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
+                {this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
                 {c.get('line1').render()}{'\n'}
                 {c.get('line2').render()}{'\n'}
                 {c.get('line3').render()}

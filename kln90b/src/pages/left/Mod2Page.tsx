@@ -8,7 +8,7 @@ import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "../../data/Coordinates";
 import {KLN90PlaneSettings} from "../../settings/KLN90BPlaneSettings";
 import {Sensors} from "../../Sensors";
-import {ModeController} from "../../services/ModeController";
+import {ModeController} from "@klncore/services/ModeController";
 import {TickController} from "@klncore/TickController";
 
 

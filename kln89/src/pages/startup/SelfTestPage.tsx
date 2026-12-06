@@ -3,13 +3,20 @@ import {PageProps, UIElementChildren} from "../Page";
 import {FullScreenPage} from "../FullScreenPage";
 import {CursorController} from "../CursorController";
 import {Button} from "../../controls/Button";
-import {SELF_TEST_CDI} from "../../Screen";
+import {DeviationIndicator} from "../../controls/displays/DeviationIndicator";
+import {FROM} from "@klncore/data/NavState";
 import {InitializationPage} from "./InitializationPage";
 import {TickController} from "@klncore/TickController";
 import {DEGREE} from "../../data/Format";
 
 /** The distance the page shows, in nm (KLN 89 3-2, figure 3-4; the trainer) */
 const SELF_TEST_DISTANCE_NM = 34.5;
+/**
+ * The deviation indicator's fixed values (3-3): FROM and half the scale left of the course, which puts the bar 18 dots
+ * right of center, where the trainer draws it (2026-12-04, 2026-12-05: the bar on dot columns 132 and 133)
+ */
+const SELF_TEST_DEVIATION_NM = -2.5;
+const SELF_TEST_FULL_SCALE_NM = 5;
 const BLANKS = (n: number) => ' '.repeat(n);
 
 /**
@@ -20,7 +27,7 @@ const BLANKS = (n: number) => ' '.repeat(n);
  * ```
  *         0000000000111111111122
  *         01234567890123456789012
- * row 0  |34.5 nm    <CDI glyph> |   number 0-3, unit 5-6 (trainer), the indicator picture in 11-21
+ * row 0  |34.5 nm    <indicator> |   number 0-3, unit 5-6 (trainer), the deviation indicator in 11-21
  * row 1  |Baro:30.12"  Alt  1600ft|   with an altitude input; else `No Altitude Input` in 3-19 (videos, trainer)
  * row 2  |RMI 130<deg>     OBS 210<deg>  |   0-2, 4-7, 13-15, 17-20 (trainer)
  * row 3  |ANNUN ON     Pass  Ok? |   0-7, 13-16, 19-21 (trainer)
@@ -39,7 +46,7 @@ const BLANKS = (n: number) => ' '.repeat(n);
  * reports none (an assumption: the figure shows no such case).
  */
 export class SelfTestPage extends FullScreenPage {
-    readonly children: UIElementChildren<{ ok: Button }>;
+    readonly children: UIElementChildren<{ ok: Button, cdi: DeviationIndicator }>;
     readonly cursorController: CursorController;
     private readonly row1Ref: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly obsRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
@@ -47,6 +54,7 @@ export class SelfTestPage extends FullScreenPage {
     constructor(props: PageProps) {
         super(props);
         this.children = new UIElementChildren({
+            cdi: new DeviationIndicator(SELF_TEST_DEVIATION_NM, FROM, SELF_TEST_FULL_SCALE_NM),
             ok: new Button('Ok?', () => {
                 //Replaces itself with the next start-up page; both take effect at the next display tick
                 const main = props.pageManager.getMainPage()!;
@@ -97,7 +105,9 @@ export class SelfTestPage extends FullScreenPage {
         return (
             <pre>
                 {this.distanceText()}
-                {`${BLANKS(4)}${SELF_TEST_CDI}${BLANKS(1)}\n`}
+                {BLANKS(4)}
+                {this.children.get('cdi').render()}
+                {`${BLANKS(1)}\n`}
                 <span ref={this.row1Ref}>{this.row1Text()}</span>
                 {`\nRMI 130${DEGREE}${BLANKS(5)}OBS `}
                 <span ref={this.obsRef}>{this.obsText()}</span>

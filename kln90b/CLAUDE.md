@@ -117,11 +117,14 @@ change what they mean; add new ones instead:
       (`klncore/CLAUDE.md`).
 - **Failures** (`src/failures/`, #458): a stateless service over saved settings, an MTBF trigger and a detector in
   the calculation ticks, and failing `Interconnect` ports. Read `docs/failures.md` before touching them.
-- **Navigation** uses the project's own model, deliberately *not* the SDK flight plan or LNAV.
-    - `src/data/flightplan/`: 26 flight plans (FPL 0 is active) of at most 30 en-route legs (FPL 0 up to 45 with
-      procedures), and `ActiveWaypoint` with its turn stack.
-    - `NavCalculator.ts` (1 Hz): DTK/XTK, sequencing and turn anticipation, sim outputs.
-    - `ModeController.ts`: ENR/ARM/APR and LEG/OBS modes. OBS is a direct-to from a synthetic waypoint 1000 NM away.
+- **Navigation** uses the project's own model, deliberately *not* the SDK flight plan or LNAV. The engine is core
+  code, shared with the KLN 89B (`klncore/src/`; docs/architecture.md, Core 5): it reads and writes through the core's
+  `NavSensors`, which `Sensors` meets, and its state is the core's `NavState`, which `NavPageState` extends.
+    - 26 flight plans (FPL 0 is active) of at most 30 en-route legs (FPL 0 up to 45 with procedures), the sizes the
+      unit passes (`data/flightplan/KLN90BFlightplanSizes.ts`), and the core's `ActiveWaypoint` with its turn stack.
+    - The core's `NavCalculator.ts` (1 Hz): DTK/XTK, sequencing and turn anticipation, sim outputs.
+    - The core's `ModeController.ts`: ENR/ARM/APR and LEG/OBS modes. OBS is a direct-to from a synthetic waypoint
+      1000 NM away. Its messages reach the status line through `NAV_MESSAGES` of `KLN90BCore`.
     - `SidStar.ts`: converts SDK procedures to KLN legs and filters out procedures with RF legs or RNP AR.
 - **Navdata:** always go through `KLNFacilityLoader`. It merges `KLNFacilityRepository` (user waypoints of *any* type;
   ICAO region `XX` = user, `XY` = temporary) with the sim database. Both, with `IcaoBuilder`, `Database` and

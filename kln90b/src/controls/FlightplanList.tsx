@@ -1,13 +1,13 @@
 import {AirportFacility, Facility, FSComponent, ICAO, NodeReference, VNode} from '@microsoft/msfs-sdk';
 import {PageProps, UiElement, UIElementChildren} from '../pages/Page';
-import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType, MAX_LEGS} from "../data/flightplan/Flightplan";
+import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {List} from "./List";
 import {FlightplanListItem} from "./FlightplanListItem";
 import {Button} from "./Button";
 import {CursorController, EnterResult} from "../pages/CursorController";
 import {ListItem} from "./ListItem";
 import {SixLineHalfPage} from "../pages/FiveSegmentPage";
-import {ActiveWaypoint} from "../data/flightplan/ActiveWaypoint";
+import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
 import {StatusLineMessageEvents} from "./StatusLine";
 import {reportErrors} from "@klncore/ErrorEvent";
 import {TextDisplay} from "./displays/TextDisplay";
@@ -688,7 +688,7 @@ class EditableFlightplan {
         this.legs = this.flightplan.getLegs().map((l, idx) => ({wpt: l.wpt, origIdx: idx, leg: l}));
         //4-4: only a plan of fewer than 30 waypoints takes another one, so a full numbered plan has no blank position
         //(#241). FPL 0 keeps it: an addition to a full FPL 0 can make room by dropping the first waypoint (C-1)
-        this.hasTrailingBlank = this.flightplan.idx === 0 || this.legs.length < MAX_LEGS;
+        this.hasTrailingBlank = this.flightplan.idx === 0 || this.legs.length < this.flightplan.sizes.enRouteLegs;
         if (this.hasTrailingBlank) {
             this.legs.push({wpt: null, origIdx: -1});
         }

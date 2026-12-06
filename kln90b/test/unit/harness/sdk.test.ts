@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {ICAO} from '@microsoft/msfs-sdk';
-import {bankeAngleForStandardTurn} from '../../../src/services/KLNNavmath';
+import {bankeAngleForStandardTurn} from '@klncore/services/KLNNavmath';
 
 describe('test harness', () => {
     it('loads the SDK and project modules under Node', () => {

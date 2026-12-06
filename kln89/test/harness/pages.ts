@@ -44,6 +44,26 @@ async function bootWithProps(options: BootOptions): Promise<{ unit: HeadlessUnit
  */
 export const HOME = {lat: 47, lon: 8};
 
+/**
+ * NAV 1 with nothing active, the four rows of its page area (Nav1Page): blank, the indicator's FLAG, the dashed DTK and
+ * TK, the dashed bearing and ETE. The page every power-on shows first
+ */
+export const NAV1_EMPTY: readonly string[] = [
+    ' '.repeat(16),
+    '>  \uE030\uE030F\uE030L A\uE031G\uE031\uE031  ',
+    'DTK ---\u00B0 TK ---\u00B0',
+    '>---\u00B0To    --:--',
+];
+
+/**
+ * The screen of a powered unit at NAV 1 with nothing active: the status column with the groundspeed in row 1, which
+ * NAV 1 shows, and the page area
+ * @param groundspeed the six cells of row 1: `   0kt` with a fix at rest, `  --kt` without a fix
+ */
+export function nav1Frame(groundspeed: string): string[] {
+    return [`--.-nm|${NAV1_EMPTY[0]}`, `${groundspeed}|${NAV1_EMPTY[1]}`, `   Leg|${NAV1_EMPTY[2]}`, `NAV 1 |${NAV1_EMPTY[3]}`];
+}
+
 /** The receiver's memory of a warm start: the aircraft at HOME, stored there, and a current almanac */
 const WARM: BootOptions = {position: HOME, almanac: true};
 
@@ -283,6 +303,22 @@ export class StatusRowTestPage extends FourLinePage {
 
     render(): VNode {
         return pre(this.children.get('button').render(), rest(6));
+    }
+}
+
+/** A page that says it shows the active waypoint's ident, as NAV 1 does: the status column shows the groundspeed */
+export class ActiveWaypointTestPage extends FourLinePage {
+    readonly pageType = 'NAV';
+    readonly pageNumber = 1;
+    readonly children = NO_CHILDREN;
+    readonly cursorController = NO_CURSOR_CONTROLLER;
+
+    public showsActiveWaypoint(): boolean {
+        return true;
+    }
+
+    render(): VNode {
+        return pre(`Active wpt${rest(10)}`);
     }
 }
 

@@ -109,7 +109,7 @@ export class Vor1Page extends VorPage {
         const l = this.layout;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{'   '}{c.get('rank').render()}{' '}{c.get('frequency').render()}{' \n'}
+                {this.arrowCell()}{c.get('ident').render()}{'   '}{c.get('rank').render()}{' '}{c.get('frequency').render()}{' \n'}
                 {c.get('name').render()}{'  \n'}
                 {l.plain('latitude', ['   ', c.get('latitude').render(), '  '])}
                 {l.nearestPart('blank', BLANK_ROW)}{'\n'}
@@ -179,7 +179,7 @@ export class Vor2Page extends VorPage {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{'   '}{c.get('rank').render()}{' '.repeat(8)}{'\nMag Var  '}{c.get('magvar').render()}{'  \n'}
+                {this.arrowCell()}{c.get('ident').render()}{'   '}{c.get('rank').render()}{' '.repeat(8)}{'\nMag Var  '}{c.get('magvar').render()}{'  \n'}
                 {' '.repeat(16)}{'\n'}
                 {c.get('bearing').render()}{'  '}
             </pre>

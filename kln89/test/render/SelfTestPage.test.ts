@@ -4,13 +4,16 @@ import {startedUnit} from '../harness/pages';
 import {HeadlessUnit} from '../harness/boot';
 import {SelfTestPage} from '../../src/pages/startup/SelfTestPage';
 import {InitializationPage} from '../../src/pages/startup/InitializationPage';
-import {SELF_TEST_CDI} from '../../src/Screen';
+import {FROM} from '@klncore/data/NavState';
+import {deviationText} from '../../src/controls/displays/DeviationIndicator';
+import {decodeDeviation} from '../harness/render/deviation';
 
 const NO_ALTITUDE_INPUT = '<PlaneHTMLConfig><Instrument><Name>KLN89B</Name><Input><AltimeterInterfaced>false</AltimeterInterfaced></Input></Instrument></PlaneHTMLConfig>';
 const WITH_ALTITUDE_INPUT = '<PlaneHTMLConfig><Instrument><Name>KLN89B</Name><Input><AltimeterInterfaced>true</AltimeterInterfaced></Input></Instrument></PlaneHTMLConfig>';
 const OBS_PANEL = '<PlaneHTMLConfig><Instrument><Name>KLN89B</Name><Input><ObsSource>1</ObsSource></Input></Instrument></PlaneHTMLConfig>';
 const KEY = 'KLN89B.TEST.profile_1.';
-const CDI = SELF_TEST_CDI;
+/** The deviation indicator with the fixed values of the page: FROM, the bar 18 dots right of center (the trainer) */
+const CDI = deviationText(-2.5, FROM, 5);
 
 /** Lets the calculation tick read the sim and the page draw it */
 async function settle(unit: HeadlessUnit): Promise<void> {
@@ -28,6 +31,13 @@ describe('Self Test page', () => {
             'ANNUN ON     Pass  Ok? ',
         ]);
         expect(unit.errors).toEqual([]);
+    });
+
+    it('shows the deviation indicator in cells 11 to 21 with FROM and the bar 18 dots right of center', async () => {
+        // The trainer, 2026-12-04 and 2026-12-05: the FROM triangle, the bar on dot columns 132 and 133
+        const {unit} = await startedUnit({panelXml: NO_ALTITUDE_INPUT});
+        const cells = Array.from(unit.screen.text()[0]).slice(11, 22).join('');
+        expect(decodeDeviation(cells)).toEqual({barColumn: 18, triangle: 'from', flag: false});
     });
 
     it('shows the barometer and the indicated altitude with an altitude input', async () => {

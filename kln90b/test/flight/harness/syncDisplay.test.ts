@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {Flight} from '../../harness/flight/Flight';
-import {World} from '../../harness/flight/World';
-import {courseDeg, pointBefore} from '../../harness/flight/geo';
+import {World} from '@klncore/testing/flight/World';
+import {courseDeg, pointBefore} from '@klncore/testing/flight/geo';
 import {standardRoute} from '../../harness/fixtures';
 
 async function flightToAbc(): Promise<Flight> {

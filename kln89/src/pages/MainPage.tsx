@@ -29,6 +29,7 @@ import {DuplicateWaypointPage} from "./DuplicateWaypointPage";
 import {CreationResult, UserWaypointCreationPage} from "./UserWaypointCreationPage";
 import {routeKeyboardEvent} from "../services/KeyboardService";
 import {NearestMenuPage} from "./NearestMenuPage";
+import {DirectToPage} from "./DirectToPage";
 
 export interface MainPageProps extends PageProps {
     /** The page the unit shows first */
@@ -181,7 +182,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     constructor(props: MainPageProps) {
         super(props);
         this.pageStack = new PageStack(props.page);
-        this.statusColumn = new StatusColumn(props.bus, () => this.getPage(), props.unitFormat, () => props.pageManager.isKeyboardActive());
+        this.statusColumn = new StatusColumn(props, () => this.getPage(), () => props.pageManager.isKeyboardActive());
         this.pageTreeController = new PageTreeController(buildPageTree(props), props.page, props, page => this.showPage(page));
         if (props.firstOverlay !== undefined) {
             this.overlayStack.push(props.firstOverlay);
@@ -456,6 +457,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
                 return page.innerLeft() || this.popAndDispatch(evt);
             case EVT_NRST:
                 return this.nearestPressed(page);
+            case EVT_DCT:
+                return this.directToPressed(page);
             case EVT_CLR:
                 return page.clear();
             case EVT_ENT:
@@ -548,6 +551,27 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             page.cursorPressed();
         }
         this.pushPage(new NearestMenuPage(this.props, this));
+        return true;
+    }
+
+    /**
+     * D-> over a page of the frame (KLN 89 3-32; the KLN 89 trainer, 2026-12-06): pushes the Direct To page over the page
+     * shown, of the tree or pushed. The page beneath keeps its cursor, so that leaving the Direct To page shows it as it
+     * was; an entry open in it is closed with its old value first, as CRSR closes it, and the cursor stays on its field
+     * (a call: the trainer showed only fields without an open entry). On the Direct To page D-> does nothing until
+     * ACTIVATE (session 13). During the start-up pages D-> does nothing: onOverlayEvent does not take it
+     */
+    private directToPressed(page: FourLinePage): boolean {
+        if (page instanceof DirectToPage) {
+            return true;
+        }
+        const cursor = page.cursorController;
+        if (cursor.hasEnteredField()) {
+            const field = cursor.getCurrentFocusedField()!;
+            field.setFocused(false);
+            field.setFocused(true);
+        }
+        this.pushPage(new DirectToPage(this.props, this, page));
         return true;
     }
 

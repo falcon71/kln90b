@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest';
 import {Flight} from '../../harness/flight/Flight';
-import {World} from '../../harness/flight/World';
-import {ManualPilot} from '../../harness/flight/pilots';
+import {World} from '@klncore/testing/flight/World';
+import {ManualPilot} from '@klncore/testing/flight/pilots';
 import {standardRoute} from '../../harness/fixtures';
 import {savedFlightplan} from '../../harness/storage';
-import {angleBetween, courseDeg, distanceNm, finalCourseDeg, pointBefore} from '../../harness/flight/geo';
+import {angleBetween, courseDeg, distanceNm, finalCourseDeg, pointBefore} from '@klncore/testing/flight/geo';
 
 const LVAR_TO_FROM = 'L:KLN90B_HSI_TF_FLAGS';
 

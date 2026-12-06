@@ -9,7 +9,7 @@ import {SuperNav5Field2} from "../../settings/KLN90BUserSettings";
 import {UIElementChildren} from "../../pages/Page";
 import {ObsDtkElement} from "./ObsDtkElement";
 import {KLN90PlaneSettings} from "../../settings/KLN90BPlaneSettings";
-import {ModeController} from "../../services/ModeController";
+import {ModeController} from "@klncore/services/ModeController";
 
 type SuperNav5Field2SelectorTypes = {
     obsdtk: ObsDtkElement,

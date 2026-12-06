@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {standardRoute} from '../../../harness/fixtures';
-import {distanceNm} from '../../../harness/flight/geo';
+import {distanceNm} from '@klncore/testing/flight/geo';
 import {fuelComputer, panelXml} from '../../../harness/panelXml';
 import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan, storedSetting} from '../../../harness/storage';

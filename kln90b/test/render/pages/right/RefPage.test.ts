@@ -4,13 +4,13 @@ import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';
-import {courseDeg, distanceNm, pointFrom} from '../../../harness/flight/geo';
+import {courseDeg, distanceNm, pointFrom} from '@klncore/testing/flight/geo';
 import {collectStatusMessages} from '../../../harness/statusLine';
 import {fplIdents, userWaypoints} from '../../../harness/readers';
 import {approach, Leg, star, withProcedures} from '../../../harness/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {arcStarWorld} from '../../../harness/fixtures';
-import {KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {MainPage} from '../../../../src/pages/MainPage';
 import {RefMakeRoomPage} from '../../../../src/pages/left/RefMakeRoomPage';
 

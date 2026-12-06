@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {Flight} from '../../harness/flight/Flight';
-import {World} from '../../harness/flight/World';
+import {World} from '@klncore/testing/flight/World';
 import {standardRoute} from '../../harness/fixtures';
 import {savedFlightplan} from '../../harness/storage';
-import {angleBetween, courseDeg, finalCourseDeg, pointBefore, pointFrom} from '../../harness/flight/geo';
+import {angleBetween, courseDeg, finalCourseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 
 /** L:KLN90B_RollCommand once per second for the first seconds after DTK switched to the next leg; positive = left */
 const rollAfterTurnStart: number[] = [];

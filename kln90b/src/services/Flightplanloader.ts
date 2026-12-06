@@ -1,4 +1,5 @@
-import {Flightplan, KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
+import {Flightplan, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
+import {KLN90B_FLIGHTPLAN_SIZES} from "../data/flightplan/KLN90BFlightplanSizes";
 import {Message, MessageHandler, OneTimeMessage} from "../data/MessageHandler";
 import {EventBus, FacilityClient, ICAO, IcaoValue} from "@microsoft/msfs-sdk";
 
@@ -28,7 +29,7 @@ export abstract class Flightplanloader {
         messages.push(...(legs.filter(l => l instanceof OneTimeMessage) as OneTimeMessage[]));
         this.addDeletedMessages(messages);
 
-        const fpl = new Flightplan(fplIdx, legs.filter(l => !(l instanceof OneTimeMessage)) as KLNFlightplanLeg[], this.bus);
+        const fpl = new Flightplan(fplIdx, legs.filter(l => !(l instanceof OneTimeMessage)) as KLNFlightplanLeg[], this.bus, KLN90B_FLIGHTPLAN_SIZES);
         console.log("loaded flightplan", fpl);
         return fpl;
     }

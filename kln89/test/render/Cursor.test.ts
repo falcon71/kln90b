@@ -5,6 +5,7 @@ import {
     FieldsTestPage,
     FullScreenFieldsTestPage,
     mainPage,
+    NAV1_EMPTY,
     NoFieldTestPage,
     powerCycleToFrame,
     poweredUnit,
@@ -167,9 +168,9 @@ describe('the cursor on a placeholder page', () => {
         unit.panel.crsr();
         unit.panel.clr();
         await unit.ticks();
-        expect(unit.screen.text()[2]).toBe('   Leg|>Session 8      ');
+        expect(unit.screen.text()[1].substring(7)).toBe('> Fly -  --.-nm ');
         await powerCycleToFrame(unit);
-        expect(unit.screen.text()[2]).toBe('   Leg|>Not built yet  ');
+        expect(unit.screen.text()[1].substring(7)).toBe(NAV1_EMPTY[1]);
     });
 
     it('is off after a power cycle with the cursor on (Review Focus 3)', async () => {
@@ -178,7 +179,7 @@ describe('the cursor on a placeholder page', () => {
         await unit.ticks();
         await powerCycleToFrame(unit);
         for (const read of await flashCycle(unit)) {
-            expect(read.text[3]).toBe('NAV 1 |                ');
+            expect(read.text[3]).toBe(`NAV 1 |${NAV1_EMPTY[3]}`);
             expect(read.mask).toEqual(ALL_NORMAL);
         }
     });

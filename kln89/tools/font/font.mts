@@ -3,6 +3,7 @@
 import {mkdirSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {CELL_ROWS, type Glyph, readGlyphs} from "./glyphs.mts";
+import {isComposedDeviationGlyph, matrixGlyphs} from "./deviation.mts";
 import {buildTrueType, type Point, type TrueTypeGlyph} from "./truetype.mts";
 
 /**
@@ -26,24 +27,33 @@ export const UNITS_PER_EM = CELL_ROWS * UNITS_PER_DOT_Y;
 const DOT_DIAMETER = 0.8;
 
 /**
- * normal: the glyph. reverse: every dot of the cell except the glyph's. underline: the glyph and the bottom dot row.
- * underline-only: the bottom dot row and nothing else, the dark phase of the cursor's flash
+ * normal: the glyph. reverse: every dot of the cell except the glyph's. underline: the glyph and the bottom dot row,
+ * which a composed glyph of the deviation indicator inverts instead. underline-only: the bottom dot row and nothing
+ * else, the dark phase of the cursor's flash
  */
 export type Variant = 'normal' | 'reverse' | 'underline' | 'underline-only';
+
+/** A row of dots with every dot switched */
+function invert(row: string): string {
+    return Array.from(row).map(dot => dot === '#' ? '.' : '#').join('');
+}
 
 /**
  * The picture of a cell in reverse video, with the cursor's underline or with the underline alone.
  * @param rows the picture of the glyph
  * @param variant which picture to make of it
+ * @param invertsUnderline whether the underline inverts the bottom dot row instead of lighting it: only a composed
+ * glyph of the deviation indicator (deviation.mts), whose bar punches a dark hole of two dots into the cursor's
+ * underline (the KLN 89 trainer, 2026-12-04: the bar over the cursor on NAV 1). No reading shows it for another glyph
  */
-export function variantRows(rows: readonly string[], variant: Variant): string[] {
+export function variantRows(rows: readonly string[], variant: Variant, invertsUnderline: boolean = false): string[] {
     switch (variant) {
         case 'normal':
             return [...rows];
         case 'reverse':
-            return rows.map(row => Array.from(row).map(dot => dot === '#' ? '.' : '#').join(''));
+            return rows.map(invert);
         case 'underline':
-            return rows.map((row, index) => index === rows.length - 1 ? '#'.repeat(row.length) : row);
+            return rows.map((row, index) => index !== rows.length - 1 ? row : invertsUnderline ? invert(row) : '#'.repeat(row.length));
         case 'underline-only':
             return rows.map((row, index) => (index === rows.length - 1 ? '#' : '.').repeat(row.length));
     }
@@ -101,7 +111,7 @@ function trueTypeOf(familyName: string, glyphs: readonly Glyph[], variant: Varia
         descent: 0,
         glyphs: [
             glyphOf(variantRows(MISSING, variant), []),
-            ...glyphs.map(glyph => glyphOf(variantRows(glyph.rows, variant), [glyph.codePoint])),
+            ...glyphs.map(glyph => glyphOf(variantRows(glyph.rows, variant, isComposedDeviationGlyph(glyph.codePoint)), [glyph.codePoint])),
         ],
     });
 }
@@ -115,10 +125,11 @@ export interface FontFile {
 
 /**
  * The font files of the unit, made from the glyph tables in font/: the cells of the display in four variants with the
- * same characters, and the labels and symbols of the NAV 4 map.
+ * same characters, with the composed glyphs of the deviation indicator (deviation.mts), and the labels and symbols of
+ * the NAV 4 map.
  */
 export function fontFiles(): FontFile[] {
-    const matrix = readGlyphs('matrix');
+    const matrix = matrixGlyphs();
     return [
         {fileName: 'kln89b.ttf', familyName: 'KLN89B', data: trueTypeOf('KLN89B', matrix, 'normal')},
         {fileName: 'kln89b-reverse.ttf', familyName: 'KLN89BReverse', data: trueTypeOf('KLN89BReverse', matrix, 'reverse')},

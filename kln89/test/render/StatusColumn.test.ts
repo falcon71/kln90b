@@ -1,9 +1,12 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../harness/boot';
 import {
+    ActiveWaypointTestPage,
     FieldsTestPage,
+    loseFix,
     FullScreenTestPage,
     mainPage,
+    NAV1_EMPTY,
     powerCycleToFrame,
     poweredUnit,
     showOverlayTestPage,
@@ -11,6 +14,11 @@ import {
     START_UP_MS,
     StatusRowTestPage,
 } from '../harness/pages';
+import {coreSimEnv} from '@klncore/testing/sim/install';
+import {PageProps} from '../../src/pages/Page';
+import {directTo, waypointAt} from '../harness/navigation';
+import {destination} from '../harness/geo';
+import {CALC_TICK} from '../harness/nearest';
 import {MessagePromptEvents, SCRATCHPAD_TICKS, showScratchpad} from '../../src/controls/StatusColumn';
 
 afterEach(() => {
@@ -70,10 +78,10 @@ describe('the scratchpad', () => {
         for (let tick = 1; tick <= 20; tick++) {
             await unit.ticks();
             expect(unit.screen.text(), `tick ${tick}`).toEqual([
-                '--.-nm|                ',
-                '------|                ',
-                '  No  |>Not built yet  ',
-                ' Nrst |                ',
+                `--.-nm|${NAV1_EMPTY[0]}`,
+                `   0kt|${NAV1_EMPTY[1]}`,
+                `  No  |${NAV1_EMPTY[2]}`,
+                ` Nrst |${NAV1_EMPTY[3]}`,
             ]);
             expect(statusMask(unit), `tick ${tick}`).toEqual([STATUS_NORMAL, STATUS_NORMAL, STATUS_REVERSE, STATUS_REVERSE]);
         }
@@ -88,7 +96,7 @@ describe('the scratchpad', () => {
         const {unit} = await poweredUnit();
         showScratchpad(unit.core.bus, ['Dup']);
         await unit.ticks();
-        expect(status(unit)).toEqual(['--.-nm', '------', '      ', ' Dup  ']);
+        expect(status(unit)).toEqual(['--.-nm', '   0kt', '      ', ' Dup  ']);
         expect(statusMask(unit)).toEqual([STATUS_NORMAL, STATUS_NORMAL, STATUS_REVERSE, STATUS_REVERSE]);
     });
 
@@ -280,9 +288,229 @@ describe('the invalid distance', () => {
         props.userSettings.getSetting('distanceUnit').set('km');
         await unit.ticks();
         expect(status(unit)[0]).toBe('--.-km');
-        expect(status(unit)[1]).toBe('------');
+        // NAV 1 shows the groundspeed in row 1, in the speed unit that follows the distance unit
+        expect(status(unit)[1]).toBe(`   0${UNIT_KPH}`);
         props.userSettings.getSetting('distanceUnit').set('nm');
         await unit.ticks();
         expect(status(unit)[0]).toBe('--.-nm');
+    });
+});
+
+/** The large digits of the distance, U+FF10 to U+FF19 (docs/font.md); the other characters as they are */
+function large(text: string): string {
+    return text.replace(/[0-9]/g, digit => String.fromCharCode(0xFF10 + Number(digit)));
+}
+
+/** The glyph k/h of two cells (docs/font.md, unit-kph) */
+const UNIT_KPH = '\uE072\uE073';
+
+/**
+ * A Direct To from the receiver's position to a user waypoint with the ident the distance due north of it, and two
+ * calculation ticks, so that the engine has the distance and the column shows it. The waypoint is placed from the
+ * receiver's own position, so the distance holds to a few thousandths of a mile
+ */
+async function activeAt(unit: HeadlessUnit, props: PageProps, nm: number, ident = 'WPT'): Promise<void> {
+    const here = {lat: props.gps.coords.lat, lon: props.gps.coords.lon};
+    directTo(props, here, waypointAt(ident, destination(here, 0, nm)));
+    await unit.ticks(2 * CALC_TICK);
+    expect(Math.abs(props.memory.nav.distToActive! - nm), `the engine's distance to ${ident}`).toBeLessThan(0.004);
+}
+
+/** From the frame at NAV 1 to SET 2, a page that does not show the active waypoint, and one display tick */
+async function toSet2(unit: HeadlessUnit): Promise<void> {
+    unit.panel.outer(3);
+    unit.panel.inner(1);
+    await unit.ticks();
+    expect(status(unit)[3]).toBe('SET 2 ');
+}
+
+describe('the distance to the active waypoint in row 0 (the KLN 89 trainer, 2026-12-06)', () => {
+    it('the distance in each range: whole numbers from 100, tenths below, the large digits, nm in cells 4 and 5', async () => {
+        const {unit, props} = await poweredUnit();
+        expect(status(unit)[0]).toBe('--.-nm');
+        const reads: string[] = [];
+        for (const nm of [118.4, 14.71, 9.94, 0.04]) {
+            await activeAt(unit, props, nm);
+            reads.push(status(unit)[0]);
+        }
+        expect(reads).toEqual([
+            ' \uFF11\uFF11\uFF18nm',
+            '\uFF11\uFF14.\uFF17nm',
+            ' \uFF19.\uFF19nm',
+            ' \uFF10.\uFF10nm',
+        ]);
+        props.memory.nav.activeWaypoint.cancelDirectTo();
+        await unit.ticks(2 * CALC_TICK);
+        expect(status(unit)[0]).toBe('--.-nm');
+    });
+
+    it('a distance that rounds to 100.0 shows as a whole number (a characterization of the threshold)', async () => {
+        const {unit, props} = await poweredUnit();
+        await activeAt(unit, props, 99.97);
+        expect(status(unit)[0]).toBe(large(' 100') + 'nm');
+        await activeAt(unit, props, 99.93);
+        expect(status(unit)[0]).toBe(large('99.9') + 'nm');
+    });
+
+    it('the shown distance is rounded, not truncated: 9.96 shows 10.0, 14.76 shows 14.8, 118.6 shows 119 (a call: the trainer showed no case that tells them apart)', async () => {
+        const {unit, props} = await poweredUnit();
+        const reads: string[] = [];
+        for (const nm of [9.96, 14.76, 118.6]) {
+            await activeAt(unit, props, nm);
+            reads.push(status(unit)[0]);
+        }
+        expect(reads).toEqual([
+            large('10.0') + 'nm',
+            large('14.8') + 'nm',
+            large(' 119') + 'nm',
+        ]);
+    });
+
+    it('in kilometers: the value converted, its threshold of 100 in km, km in cells 4 and 5 (SET 8, 3-58)', async () => {
+        const {unit, props} = await poweredUnit();
+        props.userSettings.getSetting('distanceUnit').set('km');
+        // 14.71 NM are 27.24 km
+        await activeAt(unit, props, 14.71);
+        expect(status(unit)[0]).toBe('\uFF12\uFF17.\uFF12km');
+        // 60 NM are 111.1 km: whole kilometers, though the miles are below 100
+        await activeAt(unit, props, 60);
+        expect(status(unit)[0]).toBe(large(' 111') + 'km');
+    });
+
+    it('a whole number stops at 9999, the four cells (a characterization of the clamp)', async () => {
+        const {unit, props} = await poweredUnit();
+        await activeAt(unit, props, 10000);
+        expect(status(unit)[0]).toBe(large('9999') + 'nm');
+    });
+
+    it('is dashed without a fix (a call of the design, section 10)', async () => {
+        const {unit, props} = await poweredUnit();
+        await activeAt(unit, props, 14.71);
+        loseFix(props);
+        await unit.ticks(2 * CALC_TICK);
+        expect(status(unit)[0]).toBe('--.-nm');
+    });
+});
+
+describe('row 1: the active ident or the groundspeed (the KLN 89 trainer, 2026-12-06)', () => {
+    it('row 1 is the active ident from cell 0 on a page that does not show the active waypoint, ------ with none', async () => {
+        const {unit, props} = await poweredUnit();
+        await toSet2(unit);
+        expect(status(unit)[1]).toBe('------');
+        await activeAt(unit, props, 14.71, 'KHXF');
+        expect(status(unit)[1]).toBe('KHXF  ');
+        await activeAt(unit, props, 14.71, 'ADAME');
+        expect(status(unit)[1]).toBe('ADAME ');
+        props.memory.nav.activeWaypoint.cancelDirectTo();
+        await unit.ticks(2 * CALC_TICK);
+        expect(status(unit)[1]).toBe('------');
+    });
+
+    it('row 1 is the groundspeed on a page that shows the active waypoint, right-aligned with kt in cells 4 and 5, also with none active', async () => {
+        const {unit, props} = await poweredUnit();
+        await showTestPage(unit, new ActiveWaypointTestPage(props));
+        await unit.ticks(2 * CALC_TICK);
+        expect(status(unit)[1]).toBe('   0kt');
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 177);
+        await unit.ticks(2 * CALC_TICK);
+        expect(status(unit)[1]).toBe(' 177kt');
+        await activeAt(unit, props, 14.71, 'KHXF');
+        expect(status(unit)[1]).toBe(' 177kt');
+        // The ident is back once the page no longer shows the active waypoint: NAV 1 beneath shows it too, SET 2 not
+        mainPage(unit).popPage();
+        await unit.ticks();
+        expect(status(unit)[1]).toBe(' 177kt');
+        await toSet2(unit);
+        expect(status(unit)[1]).toBe('KHXF  ');
+    });
+
+    it('the groundspeed in k/h after SET 8 chose km (3-58)', async () => {
+        const {unit, props} = await poweredUnit();
+        props.userSettings.getSetting('distanceUnit').set('km');
+        await showTestPage(unit, new ActiveWaypointTestPage(props));
+        // 177 kt are 327.8 km/h
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 177);
+        await unit.ticks(2 * CALC_TICK);
+        expect(status(unit)[1]).toBe(` 328${UNIT_KPH}`);
+    });
+
+    it('the groundspeed is dashed without a fix (a call of the design, section 10: the dashes are not from a source)', async () => {
+        const {unit, props} = await poweredUnit();
+        await showTestPage(unit, new ActiveWaypointTestPage(props));
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 177);
+        await unit.ticks(2 * CALC_TICK);
+        expect(status(unit)[1]).toBe(' 177kt');
+        loseFix(props);
+        await unit.ticks(2 * CALC_TICK);
+        expect(status(unit)[1]).toBe('  --kt');
+    });
+});
+
+describe('the waypoint alert in row 1 (the KLN 89 trainer, 2026-12-06)', () => {
+    /** A Direct To 0.5 NM ahead at 180 kt: 10 s to go, within the alert */
+    async function inAlert(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const {unit, props} = await poweredUnit();
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 180);
+        await activeAt(unit, props, 0.5, 'ALRT');
+        expect(props.memory.nav.waypointAlert).toBe(true);
+        return {unit, props};
+    }
+
+    it('the ident flashes during the alert: dark on the dark tick, lit on the others, the text unchanged', async () => {
+        const {unit} = await inAlert();
+        await toSet2(unit);
+        // SET 2's seconds change within the cycle, so the column alone is read (flashLooks wants one text)
+        const reads = await flashCycle(unit);
+        for (const read of reads) {
+            expect(read.text[1]).toBe('ALRT  ');
+            // Nothing else in the column goes dark
+            expect([0, 2, 3].map(row => read.mask[row])).toEqual([STATUS_NORMAL, STATUS_NORMAL, STATUS_NORMAL]);
+        }
+        expect(reads.map(read => read.mask[1]).sort()).toEqual([STATUS_NORMAL, STATUS_NORMAL, STATUS_NORMAL, 'BBBBBB']);
+    });
+
+    it('the ident is lit on every tick without the alert', async () => {
+        const {unit, props} = await poweredUnit();
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 180);
+        await activeAt(unit, props, 14.71, 'ALRT');
+        expect(props.memory.nav.waypointAlert).toBe(false);
+        await toSet2(unit);
+        for (const read of await flashCycle(unit)) {
+            expect(read.text[1]).toBe('ALRT  ');
+            expect(read.mask[1]).toBe(STATUS_NORMAL);
+        }
+    });
+
+    it('the dashes do not flash when the alert is set with nothing active', async () => {
+        // The engine clears the alert with nothing active; the column holds its own guard. The alert is pinned on here,
+        // past the engine's clearing, so that only the guard keeps the dashes lit
+        const {unit, props} = await poweredUnit();
+        await toSet2(unit);
+        Object.defineProperty(props.memory.nav, 'waypointAlert', {get: () => true, set: () => undefined, configurable: true});
+        expect(props.memory.nav.activeWaypoint.getActiveWpt()).toBeNull();
+        for (const read of await flashCycle(unit)) {
+            expect(read.text[1]).toBe('------');
+            expect(read.mask[1]).toBe(STATUS_NORMAL);
+        }
+    });
+
+    it('the groundspeed does not flash during the alert (the page in the page area shows the alert itself)', async () => {
+        const {unit, props} = await inAlert();
+        await showTestPage(unit, new ActiveWaypointTestPage(props));
+        for (const read of await flashCycle(unit)) {
+            expect(read.text[1]).toBe(' 180kt');
+            expect(read.mask[1]).toBe(STATUS_NORMAL);
+        }
+    });
+});
+
+describe('row 2 during a Direct To', () => {
+    it('row 2 still shows Leg in cells 3 to 5, the prompts in 0 and 1', async () => {
+        const {unit, props} = await poweredUnit();
+        await activeAt(unit, props, 14.71);
+        expect(status(unit)[2]).toBe('   Leg');
+        publishMessagePrompt(unit, 'steady');
+        await unit.ticks();
+        expect(status(unit)[2]).toBe(`${MESSAGE_PROMPT} Leg`);
     });
 });

@@ -27,4 +27,8 @@ export type CoreUserSettingsTypes = {
     nearestAptSurface: boolean;
     /** The shortest runway in feet that a nearest airport must have (NearestList) */
     nearestAptMinRunwayLength: number;
+    /** The ICAO of the active waypoint in the format V2, empty for none (ActiveWaypoint) */
+    activeWaypoint: string;
+    /** Whether the unit anticipates turns (NavCalculator) */
+    turnAnticipation: boolean;
 }

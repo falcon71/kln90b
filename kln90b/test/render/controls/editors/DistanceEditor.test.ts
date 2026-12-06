@@ -9,7 +9,7 @@ import {userWaypoints} from '../../../harness/readers';
 import {blinkCycle} from '../../../harness/render/blink';
 import {savedUserWaypoints} from '../../../harness/storage';
 import {collectStatusMessages} from '../../../harness/statusLine';
-import {pointFrom} from '../../../harness/flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 
 /**
  * DistanceEditor is the DIS field of the INT and SUP pages. The host here is the INT page of QQI, a stored user

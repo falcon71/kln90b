@@ -12,3 +12,15 @@ export function bearingBetween(from: LatLonInterface, to: LatLonInterface): Degr
     const bearing = FROM_CACHE.set(from).bearingTo(to);
     return isNaN(bearing) ? null : bearing;
 }
+
+/**
+ * Rounds a bearing to the given decimals and wraps it into [0, 360): north is 000, never 360 (checked in the KLN 89
+ * trainer, 2026-10-07 and 2026-10-08, #263). Round first and format after, so the format never rounds up to 360.
+ * @param value a bearing in [0, 360)
+ * @param decimals 0 for whole degrees, 1 for tenths
+ */
+export function roundBearing(value: Degrees, decimals: number = 0): Degrees {
+    const factor = Math.pow(10, decimals);
+    const rounded = Math.round(value * factor) / factor;
+    return rounded >= 360 ? rounded - 360 : rounded;
+}

@@ -4,8 +4,8 @@
 // the addendum that it is licensed only for usage in Microsoft Flight Simulator.
 import {FlightPathUtils, GeoCircle, LatLonInterface, MathUtils, NavMath, UnitType} from "@microsoft/msfs-sdk";
 import {Degrees, Knots, Seconds} from "@klncore/data/Units";
-import {HOURS_TO_SECONDS, MAX_BANK_ANGLE} from "./KLNNavmath";
-import {dtkAtClosest} from "../data/navdata/SequencingGeometry";
+import {HOURS_TO_SECONDS, MAX_BANK_ANGLE} from "@klncore/services/KLNNavmath";
+import {dtkAtClosest} from "@klncore/data/navdata/SequencingGeometry";
 
 /**
  * The turn direction kept while the track is far off the course to steer, so that a turn once commanded does not

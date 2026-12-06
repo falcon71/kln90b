@@ -27,7 +27,7 @@ import {
     UnitType,
     VorFacility,
 } from "@microsoft/msfs-sdk";
-import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType, ProcedureInformation} from "../flightplan/Flightplan";
+import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType, ProcedureInformation} from "@klncore/data/flightplan/Flightplan";
 import {Degrees, NauticalMiles} from "@klncore/data/Units";
 import {roundBearing} from "../Coordinates";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
@@ -35,29 +35,7 @@ import {padInt} from "@klncore/data/NumberFormat";
 import {Sensors} from "../../Sensors";
 import {NavPageState} from "../VolatileMemory";
 import {buildIcaoWithAirport, isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
-
-export interface ArcData {
-    beginRadial: Degrees, //The published beginning radial, true (#365)
-    beginPoint: LatLonInterface, //Published Coordinates of the beginning
-    entryFacility: Facility, //The point where the aircraft will enter the arc. Somewhere between begin and end
-
-    endRadial: Degrees, //True (#365)
-    endFacility: Facility, //The end waypoint of the arc
-    endPoint: LatLonInterface,
-
-    turnDirection: LegTurnDirection,
-
-    vor: VorFacility, //The VOR
-
-    circle: GeoCircle,
-
-    /**
-     * The ACT page shows T for the entry when true, I when false. 4-10, 6-16, 6-17, the KLN 89 trainer, 2026-11-28: the
-     * entry takes the letter of the start fix or IAF it replaces (T after a coded terminal fix, I after an en-route
-     * one); it is true when it replaces none, as for an arc after an arc (#542)
-     */
-    entryTerminal: boolean,
-}
+import {ArcData} from "@klncore/data/flightplan/ArcData";
 
 /** #409 6-22, figure 6-35: an entry of the APT 7 runway list */
 export interface RunwayChoice {

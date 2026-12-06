@@ -3,9 +3,9 @@ import {Facility, ICAO} from '@microsoft/msfs-sdk';
 import {Vnav, VnavState} from '../../../src/services/Vnav';
 import {NavPageState} from '../../../src/data/VolatileMemory';
 import {Sensors} from '../../../src/Sensors';
-import {Flightplan} from '../../../src/data/flightplan/Flightplan';
+import {Flightplan} from '@klncore/data/flightplan/Flightplan';
 import {airport, vor} from '@klncore/testing/navdata/builders';
-import {distanceNm} from '../../harness/flight/geo';
+import {distanceNm} from '@klncore/testing/flight/geo';
 
 const KAAA = airport('KAAA', 46, 7);
 const KBBB = airport('KBBB', 48, 9);

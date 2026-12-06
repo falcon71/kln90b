@@ -226,7 +226,7 @@ Turn-On page ticks during the boot (#416).
   measures the time between its ticks. `FailureTrigger` and `FailureDetector` use it to drop their reference time, so
   the time the unit was off never counts (#458).
 - Rationale is given in the class doc: the real unit has a CRT redrawn line by line (maintenance manual p.43) and does
-  its calculations at 1 Hz (from a video). The 16 Hz loop emulates the analog D-bar driver through
+  its calculations at 1 Hz (from a video). The 16 Hz loop emulates the analog D-bar driver through the core's
   `services/SignalOutputFilter`: the PWM deviation, clamped to two full scales, through the RC low-pass of the main
   module (51.1 kΩ × 4.7 µF, τ = 0.24 s; the class doc has the reading of the schematic). It filters the deviation in
   full scales and gives it back on the current scale, so it never overshoots and a scale change moves the needle
@@ -837,7 +837,7 @@ each documented with its pins. One `Interconnect` is built in `KLN90BCore.init()
       whatever asks for the sync, and `SimVarSync.setDisabled` syncs once on the resume (#398).
     - `KlnEfbSaver` answers EFB `avionicsRouteRequested` (only with `writeGPSSimVars` set); `KlnEfbLoader` loads
       `syncedAvionicsRoute` into FPL 0 in two steps (#195): `EfbRouteResolver` does every lookup and turns the route
-      into ordered segments, then the pure `fitEfbRoute` applies the limits (`MAX_LEGS`, `MAX_FPL0_LEGS`, the
+      into ordered segments, then the pure `fitEfbRoute` applies the limits (`KLN90B_FLIGHTPLAN_SIZES`, the
       destination's place reserved) and returns the legs and the idents to report as `WAYPOINT xxx DELETED`. Lat/lon
       and point-bearing-distance legs become temporary user waypoints in region `XY`, except a lat/lon leg whose
       `fixIcao` names, by region and ident, a user or temporary waypoint the unit holds: the saver sends those as lat/lon
@@ -863,10 +863,25 @@ each documented with its pins. One `Interconnect` is built in `KLN90BCore.init()
 
 ## Core 5. Navigation logic
 
+**The engine is core code** since the KLN 89B's session 8a (2026-12-06), shared with the KLN 89B: `Flightplan`,
+`ActiveWaypoint`, `DestinationDistance` and `ArcData` are in `klncore/src/data/flightplan/`, `NavCalculator`,
+`WaypointAlert`, `SequencingGeometry`, `ObsGeometry`, `NavSensors` and `NavEvents` in `klncore/src/data/navdata/`,
+`NavState` and `SustainedCondition` in `klncore/src/data/`, and `ModeController`, `KLNNavmath`, `SignalOutputFilter`
+and `SignalOutputFillterTick` in `klncore/src/services/`, imported as `@klncore/…`; their unit tests are in
+`klncore/test/unit/`, and the render and flight tests of the engine stay here. Below, the path of one of these files is
+its core path. The engine reads and writes through the core's `NavSensors` (`NavInputs`, `NavOutputs`), which the
+unit's `Sensors` meets as it is; its state is the core's `NavState`, which `NavPageState` (`data/VolatileMemory.ts`)
+extends with what only the KLN 90B reads (NAV 4's VNAV, the altitude and airspace alerts, `startPageWaypoint`,
+`rollSteeringLatch`, `userMagvar`, `isSelfTestApproved`); it reads the core's settings type and `NavPlaneSettings`
+(`coreSettingsOf()` of `settings/KLN90BUserSettings.ts` passes the unit's settings). `ModeController` publishes a
+`NavMessage` (`navMessage`), which `KLN90BCore` maps to its status line text (`NAV_MESSAGES`). A flight plan takes
+its sizes from its creator: the KLN 90B passes `KLN90B_FLIGHTPLAN_SIZES` (`data/flightplan/KLN90BFlightplanSizes.ts`,
+30 en-route legs, 45 for FPL 0), the KLN 89B its own.
+
 **Flight plan model: our own, deliberately not the SDK FlightPlanner.** `data/flightplan/Flightplan.ts` says "the KLN
 Flightplan really is dead simple".
 
-- `Flightplan(idx, legs, bus)` holds
+- `Flightplan(idx, legs, bus, sizes)` holds
   `KLNFlightplanLeg {wpt: Facility, type: KLNLegType(USER|SID|STAR|APP), parentFacility?, procedure?: ProcedureInformation, flyOver?, fixType?: KLNFixType(IAF|FAF|MAP|MAHP), askObs?, arcData?: ArcData}`.
 - There are 26 plans: index 0 is the active plan and 1 to 25 are stored. Each numbered plan holds 30 legs. FPL 0 holds
   30 en-route legs (type USER) and 45 legs in total, because SID, STAR and approach legs come on top of the en-route

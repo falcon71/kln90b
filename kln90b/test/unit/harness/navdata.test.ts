@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {RunwayUtils} from '@microsoft/msfs-sdk';
 import {airport} from '@klncore/testing/navdata/builders';
 import {runwayFix} from '../../harness/navdata/procedures';
-import {angleDiff} from '../../harness/flight/geo';
+import {angleDiff} from '@klncore/testing/flight/geo';
 
 describe('builders', () => {
     describe('runway ends', () => {

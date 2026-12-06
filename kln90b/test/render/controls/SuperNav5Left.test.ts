@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
 import {approachWorld, standardRoute} from '../../harness/fixtures';
-import {courseDeg, finalCourseDeg, pointBefore} from '../../harness/flight/geo';
+import {courseDeg, finalCourseDeg, pointBefore} from '@klncore/testing/flight/geo';
 import {messages, turnStackLength} from '../../harness/readers';
 import {TICK_TIME_DISPLAY} from '@klncore/TickController';
 import {OneTimeMessage} from '../../../src/data/MessageHandler';

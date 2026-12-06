@@ -15,9 +15,9 @@ import {TimeEditor} from "../../controls/editors/TimeEditor";
 import {SelectField} from "../../controls/selects/SelectField";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {TimeStamp, TIMEZONES, UTC} from "@klncore/data/Time";
-import {HOURS_TO_SECONDS} from "../../services/KLNNavmath";
+import {HOURS_TO_SECONDS} from "@klncore/services/KLNNavmath";
 import {predictRaim} from "@klncore/gps/GpsSolution";
-import {halForMode} from "../../services/ModeController";
+import {halForMode} from "@klncore/services/ModeController";
 import {NavMode} from "../../data/VolatileMemory";
 
 

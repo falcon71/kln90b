@@ -5,7 +5,7 @@ import {savedFlightplan} from '../../../harness/storage';
 import {APR_ARM_SWITCH, NO_OBS, panelXml} from '../../../harness/panelXml';
 import {approachWorld} from '../../../harness/fixtures';
 import {activeIdent, messages} from '../../../harness/readers';
-import {angleDiff, finalCourseDeg} from '../../../harness/flight/geo';
+import {angleDiff, finalCourseDeg} from '@klncore/testing/flight/geo';
 import {Screen} from '../../../harness/render/screen';
 import {NavMode} from '../../../../src/data/VolatileMemory';
 

@@ -420,7 +420,7 @@ export class Usr1Page extends UsrPage {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}{'\n   '}
+                {this.arrowCell()}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}{'\n   '}
                 {c.get('latitude').render()}{'  \n   '}
                 {c.get('longitude').render()}{'  \n'}
                 {c.get('bearing').render()}{'  '}
@@ -701,7 +701,7 @@ export class Usr2Page extends UsrPage {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}{'\n Ref:    '}
+                {this.arrowCell()}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}{'\n Ref:    '}
                 {c.get('reference').render()}{'  \n Rad:   '}
                 {c.get('radial').render()}{'  \n Dis:  '}
                 {c.get('distance').render()}{'  '}
@@ -802,7 +802,7 @@ export class Usr3Page extends UsrPage {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
+                {this.arrowCell()}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
                 {c.get('line1').render()}{'\n'}
                 {c.get('line2').render()}{'\n'}
                 {c.get('line3').render()}
@@ -928,7 +928,7 @@ export class Usr0Page extends UsrPage {
         const c = this.children;
         return (
             <pre>
-                {' '}{c.get('ident').render()}{' USR at:  \n '}
+                {this.arrowCell()}{c.get('ident').render()}{' USR at:  \n '}
                 {c.get('latLon').render()}{'  \n '}
                 {c.get('radDis').render()}{'  \n '}
                 {c.get('presentPos').render()}{'   '}

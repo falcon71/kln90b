@@ -5,7 +5,7 @@ import {airport, RunwayOptions} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {recordMap} from '../../../harness/render/mapRecorder';
 import {canvasToAscii, downsampled} from '../../../harness/render/canvas';
-import {pointFrom} from '../../../harness/flight/geo';
+import {pointFrom} from '@klncore/testing/flight/geo';
 
 describe('APT 3 page (characterization)', () => {
     it('is offered for an airport without runways, with a note instead of the map (#38)', async () => {

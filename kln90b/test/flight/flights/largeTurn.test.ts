@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {Flight} from '../../harness/flight/Flight';
-import {World} from '../../harness/flight/World';
+import {World} from '@klncore/testing/flight/World';
 import {airport, vor} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../harness/storage';
-import {angleBetween, courseDeg, distanceNm, finalCourseDeg, pointBefore, pointFrom} from '../../harness/flight/geo';
+import {angleBetween, courseDeg, distanceNm, finalCourseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {turnStackLength} from '../../harness/readers';
 
 describe('a turn close to 180° at a waypoint (#76, #404)', () => {

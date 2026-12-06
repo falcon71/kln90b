@@ -33,6 +33,24 @@ export function pointFrom(p: LatLon, bearingTrue: number, nm: number): LatLon {
     return {lat: lat2 / RAD, lon: ((lon2 / RAD + 540) % 360) - 180};
 }
 
+/** Initial great-circle course from a to b, degrees true */
+export function courseDeg(a: LatLon, b: LatLon): number {
+    const dLon = (b.lon - a.lon) * RAD;
+    const y = Math.sin(dLon) * Math.cos(b.lat * RAD);
+    const x = Math.cos(a.lat * RAD) * Math.sin(b.lat * RAD) - Math.sin(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.cos(dLon);
+    return (Math.atan2(y, x) / RAD + 360) % 360;
+}
+
+/** Final course arriving at b on the great circle from a, degrees true */
+export function finalCourseDeg(a: LatLon, b: LatLon): number {
+    return (courseDeg(b, a) + 180) % 360;
+}
+
+/** The point nm before `to` on the great circle from `from` */
+export function pointBefore(from: LatLon, to: LatLon, nm: number): LatLon {
+    return pointFrom(to, courseDeg(to, from), nm);
+}
+
 /**
  * Distance in NM from a point to the airspace's bounding box: the great-circle distance to the point of the box nearest
  * in latitude and longitude, 0 inside. The sim's boundary search is inferred to select by bounding box (see

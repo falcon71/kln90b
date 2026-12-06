@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {SimVarValueType} from '@microsoft/msfs-sdk';
 import {Flight} from '../../harness/flight/Flight';
-import {World} from '../../harness/flight/World';
+import {World} from '@klncore/testing/flight/World';
 import {vor} from '@klncore/testing/navdata/builders';
 import {NO_GPS_SIMVARS, panelXml} from '../../harness/panelXml';
 

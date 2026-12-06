@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {GeoCircle, GeoPoint} from '@microsoft/msfs-sdk';
 import {rollSteeringCommand} from '../../../src/services/RollSteeringLaw';
-import {angleDiff, EARTH_RADIUS_NM} from '../../harness/flight/geo';
+import {angleDiff, EARTH_RADIUS_NM} from '@klncore/testing/flight/geo';
 
 // The roll steering law of the roll steering design (docs/superpowers/specs/2026-10-19-roll-steering-design.md,
 // section 4B). Every expectation below is worked out by hand from the formulas there, with these constants: the

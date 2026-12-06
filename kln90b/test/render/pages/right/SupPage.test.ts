@@ -4,7 +4,7 @@ import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
 import {arcWorld} from '../../../harness/fixtures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {insertLeg} from '../../../harness/flightplan';
-import {courseDeg, pointFrom} from '../../../harness/flight/geo';
+import {courseDeg, pointFrom} from '@klncore/testing/flight/geo';
 import {ndb, vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {collectStatusMessages} from '../../../harness/statusLine';

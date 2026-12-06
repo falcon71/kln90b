@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../../harness/boot';
 import {flyStraight, spooferAt} from '../../harness/gps';
-import {LatLon, pointFrom} from '../../harness/flight/geo';
+import {LatLon, pointFrom} from '@klncore/testing/flight/geo';
 import {receiverRows} from '@klncore/gps/ReceiverStatus';
 import {SpooferSite} from '@klncore/gps/failures/Transmitters';
 import {spooferPowerDb} from '@klncore/gps/GpsTransmitter';

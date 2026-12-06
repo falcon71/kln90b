@@ -1,15 +1,15 @@
 import {describe, expect, it} from 'vitest';
 import {FixTypeFlags, GeoCircle, LegTurnDirection} from '@microsoft/msfs-sdk';
 import {Flight} from '../../harness/flight/Flight';
-import {ManualPilot} from '../../harness/flight/pilots';
-import {World} from '../../harness/flight/World';
+import {ManualPilot} from '@klncore/testing/flight/pilots';
+import {World} from '@klncore/testing/flight/World';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '../../harness/navdata/procedures';
 import {APR_ARM_SWITCH, HEADING_INPUT, panelXml} from '../../harness/panelXml';
 import {savedFlightplan} from '../../harness/storage';
 import {fplIdents, turnStackLength} from '../../harness/readers';
 import {moveArcEntry} from '../../../src/services/FlightplanUtils';
-import {angleBetween, angleDiff, courseDeg, crossTrackNm, distanceNm, EARTH_RADIUS_NM, pointFrom} from '../../harness/flight/geo';
+import {angleBetween, angleDiff, courseDeg, crossTrackNm, distanceNm, EARTH_RADIUS_NM, pointFrom} from '@klncore/testing/flight/geo';
 
 const RNAV = ApproachType.APPROACH_TYPE_RNAV;
 

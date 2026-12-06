@@ -16,4 +16,20 @@ describe('CyclicField', () => {
     it('refuses texts of different lengths', () => {
         expect(() => new CyclicField(['A', 'BC'], 0, () => undefined)).toThrow('different lengths');
     });
+
+    it('takes a text that is a function, read anew each time', () => {
+        let value = 'Ab';
+        const field = new CyclicField([() => value, 'Cd'], 0, () => undefined);
+        expect(field.text).toBe('>Ab');
+        value = 'Ef';
+        expect(field.text).toBe('>Ef');
+    });
+
+    it('refuses a function whose text changes its length', () => {
+        let value = 'Ab';
+        const field = new CyclicField([() => value, 'Cd'], 0, () => undefined);
+        value = 'Abc';
+        expect(() => field.text).toThrow('length');
+        expect(() => new CyclicField([() => 'A', 'BC'], 0, () => undefined).text).toThrow('length');
+    });
 });

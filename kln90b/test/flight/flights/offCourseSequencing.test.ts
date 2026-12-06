@@ -1,13 +1,13 @@
 import {describe, expect, it} from 'vitest';
 import {Flight} from '../../harness/flight/Flight';
-import {World} from '../../harness/flight/World';
+import {World} from '@klncore/testing/flight/World';
 import {airport, vor} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../harness/storage';
-import {angleBetween, courseDeg, crossTrackNm, distanceNm, EARTH_RADIUS_NM, LatLon, pointFrom} from '../../harness/flight/geo';
+import {angleBetween, courseDeg, crossTrackNm, distanceNm, EARTH_RADIUS_NM, LatLon, pointFrom} from '@klncore/testing/flight/geo';
 import {turnStackLength} from '../../harness/readers';
-import {ManualPilot, Pilot, scriptedPath} from '../../harness/flight/pilots';
-import {TurnPlan} from '../../../src/data/flightplan/ActiveWaypoint';
-import {turnPlanGate} from '../../../src/data/navdata/NavCalculator';
+import {ManualPilot, Pilot, scriptedPath} from '@klncore/testing/flight/pilots';
+import {TurnPlan} from '@klncore/data/flightplan/ActiveWaypoint';
+import {turnPlanGate} from '@klncore/data/navdata/NavCalculator';
 
 const DEG = Math.PI / 180;
 

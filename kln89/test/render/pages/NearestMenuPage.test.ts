@@ -49,7 +49,7 @@ function status(unit: HeadlessUnit): string[] {
     return unit.screen.text().map(row => row.substring(0, 6));
 }
 
-/** The page id or *CRSR* in the status column's row 4 */
+/** The page id or *CRSR* in the status column's row 3 */
 function pageId(unit: HeadlessUnit): string {
     return status(unit)[3];
 }

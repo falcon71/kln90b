@@ -8,8 +8,8 @@ import {Sensors} from "../../Sensors";
 import {SuperNav5Field3} from "../../settings/KLN90BUserSettings";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {SidStar} from "../../data/navdata/SidStar";
-import {Flightplan} from "../../data/flightplan/Flightplan";
-import {ModeController} from "../../services/ModeController";
+import {Flightplan} from "@klncore/data/flightplan/Flightplan";
+import {ModeController} from "@klncore/services/ModeController";
 import {bearingBetween} from "@klncore/data/navdata/Bearing";
 
 

@@ -10,7 +10,7 @@ import {IcaoFixedLength} from "../data/navdata/IcaoFixedLength";
 import {TextDisplay} from "./displays/TextDisplay";
 import {SixLineHalfPage} from "../pages/FiveSegmentPage";
 import {FplWptEnterMode} from "./FlightplanList";
-import {KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
+import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {SidStar} from "../data/navdata/SidStar";
 import {reportErrors} from "@klncore/ErrorEvent";
 import {isSidStarFlyOver} from "../services/FlyOverWaypoints";

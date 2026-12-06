@@ -1,8 +1,8 @@
 import {EventBus, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {NO_CHILDREN, UiElement} from "../../pages/Page";
 import {Hardware} from "../../Hardware";
-import {Flightplan, KLNFlightplanLeg} from "../../data/flightplan/Flightplan";
-import {ActiveWaypoint} from "../../data/flightplan/ActiveWaypoint";
+import {Flightplan, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
+import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
 import {SidStar} from "../../data/navdata/SidStar";
 import {Sensors} from "../../Sensors";
 import {moveArcEntry} from "../../services/FlightplanUtils";

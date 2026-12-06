@@ -1,25 +1,13 @@
-import {NauticalMiles} from "@klncore/data/Units";
-import {EventBus, Facility, GeoPoint, ICAO, UnitType} from "@microsoft/msfs-sdk";
+import {EventBus, Facility, ICAO} from "@microsoft/msfs-sdk";
 import {NavPageState} from "../data/VolatileMemory";
-import {Flightplan, KLNFlightplanLeg, KLNLegType, legsFit} from "../data/flightplan/Flightplan";
-import {ActiveWaypoint} from "../data/flightplan/ActiveWaypoint";
+import {Flightplan, KLNFlightplanLeg, KLNLegType, legsFit} from "@klncore/data/flightplan/Flightplan";
+import {KLN90B_FLIGHTPLAN_SIZES} from "../data/flightplan/KLN90BFlightplanSizes";
+import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
 import {SidStar} from "../data/navdata/SidStar";
 import {Sensors} from "../Sensors";
 import {StatusLineMessageEvents} from "../controls/StatusLine";
 
-export function calcDistToDestination(navState: NavPageState, futureLegs: KLNFlightplanLeg[]): NauticalMiles | null {
-    const fplIdx = navState.activeWaypoint.getActiveFplIdx();
-    if (fplIdx === -1) {
-        return navState.distToActive;
-    }
-    let dist = navState.distToActive!;
-    for (let i = 1; i < futureLegs.length; i++) {
-        const prev = futureLegs[i - 1];
-        const next = futureLegs[i];
-        dist += UnitType.GA_RADIAN.convertTo(new GeoPoint(prev.wpt.lat, prev.wpt.lon).distance(next.wpt), UnitType.NMILE);
-    }
-    return dist;
-}
+export {calcDistToDestination} from "@klncore/data/flightplan/DestinationDistance";
 
 /**
  * #148: the index of the first leg of `legs` that must stay: legs before it may be deleted to make room. During a
@@ -48,7 +36,7 @@ export function roomSteps(legs: KLNFlightplanLeg[], navState: NavPageState, enRo
     const mustStay = firstLegThatMustStay(legs, navState);
     const steps: number[] = [];
     let start = 0;
-    while (!legsFit(0, legs.slice(start), enRoute, procedure)) {
+    while (!legsFit(0, legs.slice(start), enRoute, procedure, KLN90B_FLIGHTPLAN_SIZES)) {
         if (start >= legs.length) {
             return null;
         }

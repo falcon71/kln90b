@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {BootOptions, bootUnit, HeadlessUnit} from '../harness/boot';
-import {GPSSatelliteState, ICAO, UserFacility, UserFacilityType} from '@microsoft/msfs-sdk';
+import {GPSSatelliteState, ICAO, UserFacility, UserFacilityType, UserFacilityUtils} from '@microsoft/msfs-sdk';
 import {PropsReadyEvent} from '../../src/KLN89BCore';
 import {PageProps} from '../../src/pages/Page';
 import {KLN89BUserSettings} from '../../src/settings/KLN89BUserSettings';
@@ -8,6 +8,8 @@ import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository
 import {USER_WAYPOINT} from '@klncore/data/navdata/IcaoBuilder';
 import {MAX_USER_WAYPOINTS} from '../../src/settings/KLN89BUserWaypoints';
 import {REMARK_LINE_LENGTH} from '../../src/settings/KLN89BUserRemarkSettings';
+import {testDatabase} from '../harness/navdata';
+import {HOME} from '../harness/pages';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -297,6 +299,33 @@ describe('the storage of the KLN 89B', () => {
         await vi.advanceTimersByTimeAsync(1000);
         expect(props!.remarks.hasRemarks(icaoStruct)).toBe(true);
         expect(props!.remarks.hasRemarks(ICAO.value('U', USER_WAYPOINT, '', 'GONE'))).toBe(false);
+    });
+
+    it('saves the active waypoint under KLN89B. and neither reads nor writes the KLN 90B one', async () => {
+        const read = vi.spyOn(globalThis as any, 'GetStoredData');
+        let props: PageProps | undefined;
+        const unit = await bootUnit({
+            storage: KLN90B_STORAGE, facilities: testDatabase(), position: HOME, almanac: true, engineRunning: true,
+            beforeInit: core => core.bus.getSubscriber<PropsReadyEvent>().on('propsReady').handle(p => props = p),
+        });
+        await unit.ticks();
+        expect(props!.userSettings.getSetting('activeWaypoint').get()).toBe('');
+        const zzsh = testDatabase().find(facility => facility.icaoStruct.ident === 'ZZSH')!;
+        const from = UserFacilityUtils.createFromLatLon(ICAO.value('U', 'XX', '', 'd'), HOME.lat, HOME.lon, true);
+        props!.memory.nav.activeWaypoint.directTo(from, zzsh);
+        await unit.ticks(4);
+        unit.panel.power();
+        await unit.ticks(4);
+
+        const storage = unit.storage();
+        expect(storage['KLN89B.TEST.profile_1.activeWaypoint']).toBe(ICAO.valueToStringV2(zzsh.icaoStruct));
+        for (const key of Object.keys(storage).filter(key => !(key in KLN90B_STORAGE))) {
+            expect(key).toMatch(/^KLN89B\./);
+        }
+        expect(storage['TEST.profile_1.activeWaypoint']).toBe('A      KXYZ ');
+        for (const [key] of read.mock.calls) {
+            expect(key).toMatch(/^persistent-setting\.KLN89B\./);
+        }
     });
 
     it('keeps the memory of the receiver under KLN89B. and neither reads nor writes the KLN 90B memory', async () => {

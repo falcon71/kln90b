@@ -42,6 +42,14 @@ export default defineConfig({
                 extends: true,
                 test: {name: 'render', environment: 'happy-dom', include: ['test/render/**/*.test.{ts,tsx}'], setupFiles: ['test/setup.ts']},
             },
+            {
+                extends: true,
+                // Flights of minutes of simulated time, every tick of the whole unit: the KLN 90B's timeout
+                test: {
+                    name: 'flight', environment: 'happy-dom', include: ['test/flight/**/*.test.ts'],
+                    setupFiles: ['test/setup.ts'], testTimeout: 60_000,
+                },
+            },
         ],
     },
 });

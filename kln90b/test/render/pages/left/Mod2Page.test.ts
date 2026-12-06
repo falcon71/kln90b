@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {approachWorld, standardRoute} from '../../../harness/fixtures';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
-import {angleDiff, finalCourseDeg, pointBefore} from '../../../harness/flight/geo';
+import {angleDiff, finalCourseDeg, pointBefore} from '@klncore/testing/flight/geo';
 import {airport, vor} from '@klncore/testing/navdata/builders';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';

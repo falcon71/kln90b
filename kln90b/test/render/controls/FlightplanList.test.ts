@@ -1,13 +1,13 @@
 import {describe, expect, it, vi} from 'vitest';
 import {Facility} from '@microsoft/msfs-sdk';
-import {FlightplanEvents} from '../../../src/data/flightplan/Flightplan';
+import {FlightplanEvents} from '@klncore/data/flightplan/Flightplan';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
 import {APR_ARM_SWITCH, panelXml} from '../../harness/panelXml';
 import {Screen} from '../../harness/render/screen';
 import {fplIdents, userWaypoints} from '../../harness/readers';
 import {savedFlightplan, savedUserWaypoints} from '../../harness/storage';
 import {airport, intersection} from '@klncore/testing/navdata/builders';
-import {courseDeg, distanceNm, pointFrom} from '../../harness/flight/geo';
+import {courseDeg, distanceNm, pointFrom} from '@klncore/testing/flight/geo';
 import {approachWorld, arcStarWorld, arcWorld, sidStarWorld} from '../../harness/fixtures';
 import {blinkCycle} from '../../harness/render/blink';
 import {collectStatusMessages} from '../../harness/statusLine';

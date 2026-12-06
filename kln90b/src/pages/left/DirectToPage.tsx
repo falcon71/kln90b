@@ -13,10 +13,10 @@ import {reportErrors} from "@klncore/ErrorEvent";
 import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "../../data/Coordinates";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
-import {KLNFixType} from "../../data/flightplan/Flightplan";
+import {KLNFixType} from "@klncore/data/flightplan/Flightplan";
 import {FROM} from "../../data/VolatileMemory";
 import {FlightPlanWaypint, isFlightPlanWaypint} from "../../controls/FlightplanList";
-import {courseAtWaypoint} from "../../data/navdata/ObsGeometry";
+import {courseAtWaypoint} from "@klncore/data/navdata/ObsGeometry";
 import {ActPagePage} from "../right/ActPage";
 
 
