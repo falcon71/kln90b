@@ -1978,8 +1978,9 @@ to ZQF and their remarks were deleted afterwards)
 about two hours on the KLN 89 trainer; every screen read dot by dot from two or three screenshots; the VM was not
 started, stopped or reset and the trainer was not relaunched. Cells are counted 0 to 22, the page area is cells 7 to
 22. All readings, with the cell maps, are in
-[kln89-trainer-data/2026-12-06/report-nearest.md](kln89-trainer-data/2026-12-06/report-nearest.md), the screenshots in
-[kln89-trainer-data/2026-12-06/nearest/](kln89-trainer-data/2026-12-06/nearest/). Observed unless marked.)
+[kln89-trainer-data/2026-12-06/report-nearest.md](kln89-trainer-data/2026-12-06/report-nearest.md); the screenshots
+are in the maintainer's local library of trainer screenshots, `2026-12-06/nearest/`, outside the repository. Observed
+unless marked.)
 - At the start there were no user waypoints (OTH 4 empty): the 9A, 9B and AA of earlier checks were gone.
 - **The NRST menu** stands in the page area: `NEAREST` in cells 10 to 16, then `APT?` `VOR?` `NDB?`, `INT?` `USR?`
   `SUA?` and `FSS?` `CTR?` in cells 7 to 10, 12 to 15 and 17 to 20. The page id is `*CRSR*`, there is no page bar, and
@@ -2022,3 +2023,40 @@ started, stopped or reset and the trainer was not relaunched. Cells are counted 
   to 3 and APT 5 to 8, the factory values of SET 6, the exact period of the list.
 - Left behind: user waypoints Z0 to Z9 created and deleted again, OTH 4 and OTH 5 empty; position BAE, GS 0, HDG 353,
   Leg mode, NAV 1 on BAE - OSH; SET 6 1000 ft / ANY and SET 8 in feet again; the trainer maximized on NAV 1, cursor off.
+
+**2026-12-06, session 7b of the KLN 89: the nearest FSS and Center pages** (an agent check of about 35 minutes on the
+KLN 89 trainer; every screen read dot by dot from two or three screenshots; the VM was not started, stopped or reset
+and the trainer was not relaunched by the check. Cells are counted 0 to 22, the page area is cells 7 to 22. All
+readings, with the cell maps, are in
+[kln89-trainer-data/2026-12-06/report-fss-ctr.md](kln89-trainer-data/2026-12-06/report-fss-ctr.md); the screenshots
+are in the maintainer's local library of trainer screenshots, `2026-12-06/fss-ctr/`, outside the repository. Observed
+unless marked.)
+- At the start the trainer stood on the initialization page at N 0° E 0° after `*User Data Lost` (FPL 0 empty, no
+  active waypoint), and a second trainer instance was on the taskbar. The status column therefore read `--.-nm` /
+  `------` throughout.
+- **`FSS?`** shows exactly two pages, one per point of contact, both with the page id `FSS+1` (cells 0 to 4) and no
+  page bar. Row 0 is the FSS name and ` FSS` from cell 7. Through a VOR: row 1 the VOR ident and ` VOR` from cell 7,
+  row 2 `Tx` in cells 9 to 10, row 3 `Rec` in cells 9 to 11, both frequencies in cells 13 to 18 (Green Bay through LJT
+  and BJB at BAE). Direct: one to three frequencies in rows 1 to 3, cells 13 to 18 (Green Bay 118.70 122.20 122.55 at
+  GRB; Princeton 122.00 alone in row 1). The two contacts may belong to one FSS or to two. Every frequency has six
+  characters, so the alignment cannot be told. No `INF` or `RDO`.
+- **Controls on FSS:** the inner knob pushed toggles the two pages and wraps; pulled it does nothing. CLR and ENT do
+  nothing. CRSR puts the cursor on the mode field `Leg` (cells 3 to 5) with `*CRSR*`, and the outer knob keeps it
+  there. NRST opens the menu again (cursor on `APT?`); CLR on that menu returns to the page before the first NRST.
+  FSS always opens on page 1.
+- **`CTR?`** shows one page, page id `CTR` (cells 0 to 2), no page bar: the name and ` CTR` from cell 7 in row 0, one
+  frequency in row 1, cells 13 to 18 (Chicago 135.55 at BAE, Minneapolis 125.55 at GRB); a second frequency would
+  presumably go into row 2 (inferred from the guide's figure). The inner knob pushed or pulled, CLR and ENT do nothing;
+  CRSR and NRST as on FSS. At rest at GRB it did not change in 60 s.
+- **The outer knob either way leaves FSS or CTR to the page that was shown when NRST was pressed, with its page
+  number** (NAV 1; CAL 2), cursor off; six cases.
+- **`SUA?`** without special use airspace gives the same steady `No Nrst` block over cells 0 to 5 of rows 2 and 3 as an
+  empty user waypoint list; the menu stays, the cursor stays on `SUA?` and keeps flashing.
+- **Flying** (GS 999 west from GRB): **the FSS page shown updates by itself** on page 1 and on page 2, and stays on
+  the page number it shows (page 2 then shows contact 2 of the new list). Two changes 16.1 s apart fit the ~16 s list
+  of session 7a (low to medium).
+- Not seen: the status column with an active waypoint, a contact with two frequencies or with one frequency and a
+  VOR, a Center with two frequencies, the CTR page changing while shown, the duration of `No Nrst` after `SUA?`.
+- Left behind: the start-up finished (init at BAE), position BAE, GS 0, HDG 319 (278 before the flight), Leg, FPL 0
+  empty, the CAL group on CAL 2, the trainer maximized on NAV 1 with the cursor off and the knob pushed in; the second
+  trainer instance untouched on the taskbar.

@@ -3,7 +3,7 @@ import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {NO_CURSOR_CONTROLLER} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
-import {FssContact, fssNameLines, nearestFssContacts} from "../../data/navdata/NearestFss";
+import {FssContact, fssNameLines, nearestFssContacts} from "@klncore/data/navdata/NearestFss";
 
 type Oth1PageTypes = {
     line0: TextDisplay,

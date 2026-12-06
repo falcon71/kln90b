@@ -19,6 +19,7 @@ import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {NearestVor} from "../data/navdata/NearestVor";
 import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
 import {NearestLists} from "../data/navdata/NearestLists";
+import {NearestSuaList} from "../data/navdata/NearestSuaList";
 import {RemarksManager} from "@klncore/settings/RemarksManager";
 
 /**
@@ -54,6 +55,8 @@ export interface PageProps extends ComponentProps {
     nearestUtils: NearestUtils;
     /** The nearest airports, VORs, NDBs, intersections and user waypoints (3-26) */
     nearestLists: NearestLists;
+    /** The five nearest special use airspaces (3-30), with the adaptive radius of their search */
+    nearestSua: NearestSuaList;
 }
 
 /**

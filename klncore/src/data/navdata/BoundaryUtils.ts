@@ -11,6 +11,8 @@ const ringCache = new WeakMap<LodBoundary, readonly (readonly LatLonInterface[])
 
 const projected = new GeoPoint(0, 0);
 const offset = new GeoPoint(0, 0);
+/** The edge point distanceToBoundaryNm has no use for */
+const edgeScratch = new GeoPoint(0, 0);
 
 export class BoundaryUtils {
 
@@ -106,16 +108,28 @@ export class BoundaryUtils {
      * @param lon
      */
     public static distanceToBoundaryNm(boundary: LodBoundary, lat: number, lon: number): number {
-        if (this.isInside(boundary, lat, lon)) {
-            return 0;
-        }
+        return this.isInside(boundary, lat, lon) ? 0 : this.nearestEdgePoint(boundary, lat, lon, edgeScratch);
+    }
 
+    /**
+     * The distance in NM from the point to the nearest point of the boundary's edges, inside or outside, and that point
+     * written into out. Infinity for a boundary without shapes, with out untouched. The flat plane of
+     * distanceToBoundaryNm is the plane of the point too: lat + y / 60 and lon + x / kLon, wrapped to -180..180. No
+     * allocation beyond out (session 7b of the KLN 89: the bearing to the nearest border).
+     * @param boundary
+     * @param lat
+     * @param lon
+     * @param out
+     */
+    public static nearestEdgePoint(boundary: LodBoundary, lat: number, lon: number, out: GeoPoint): number {
         const kLon = 60 * Math.cos(lat * Math.PI / 180);
         // The difference of two longitudes in degrees, taken the short way round the globe, so that the date line splits
         // neither the point from the ring nor an edge from itself (#9)
         const wrap = (degrees: number) => degrees - 360 * Math.round(degrees / 360);
 
         let nearestSquared = Infinity;
+        let nearestX = 0;
+        let nearestY = 0;
         for (const ring of this.rings(boundary)) {
             // The ring is closed (the last point equals the first), so the edges run from point 0 to the last point
             let x1 = wrap(ring[0].lon - lon) * kLon;
@@ -131,12 +145,24 @@ export class BoundaryUtils {
                 const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, -(x1 * dx + y1 * dy) / lengthSquared));
                 const px = x1 + t * dx;
                 const py = y1 + t * dy;
-                nearestSquared = Math.min(nearestSquared, px * px + py * py);
+                const squared = px * px + py * py;
+                if (squared < nearestSquared) {
+                    nearestSquared = squared;
+                    nearestX = px;
+                    nearestY = py;
+                }
 
                 x1 = x2;
                 y1 = y2;
             }
         }
+
+        if (nearestSquared === Infinity) {
+            return Infinity;
+        }
+        const edgeLon = kLon > 1e-9 ? lon + nearestX / kLon : lon;
+        //GeoPoint.set wraps the longitude to -180..180
+        out.set(lat + nearestY / 60, edgeLon);
         return Math.sqrt(nearestSquared);
     }
 

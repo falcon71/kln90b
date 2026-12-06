@@ -92,6 +92,11 @@ export interface HeadlessUnit {
     storage(): Record<string, unknown>;
     /** The errors published on the bus; the sim would show them on the error page */
     errors: Error[];
+    /**
+     * The memory navdata over `facilities` and `airspaces`, with its record of the boundary searches. A unit booted with
+     * `facilityClient` does not use it
+     */
+    navdata: MemoryFacilityClient;
 }
 
 let live = false;
@@ -201,6 +206,7 @@ export async function bootUnit(options: BootOptions = {}): Promise<HeadlessUnit>
     return {
         core,
         errors,
+        navdata,
         panel: new FrontPanel(evt => core.onInteractionEvent([evt]), () => Boolean(env.sim.get(LVAR_SCAN, 'bool'))),
         screen: new Screen(screenRoot),
         ticks: count => vi.advanceTimersByTimeAsync((count ?? 1) * TICK_TIME_DISPLAY).then(() => undefined),

@@ -5,7 +5,8 @@ two hours. The VM was not started, stopped or reset; the trainer was not relaunc
 with `screen.py` from lossless COM screenshots, each state from two or more shots, because the cursor and the rank
 flash. Cells are counted 0 to 22 across the screen. The status column is cells 0 to 5, the divider is cell 6, and the
 page area is cells 7 to 22. Results are **observed** unless a confidence is given. The proof screenshots are in
-[nearest/](nearest/) (whole VM screen, 1920x1200; `python screen.py <png>` reads them).
+the maintainer's local library of trainer screenshots, `2026-12-06/nearest/`, outside the repository (whole VM screen,
+1920x1200; `python screen.py <png>` reads them); the file names below are theirs.
 
 Rows are written as `|status|page area       |`, i.e. cells 0-5 and 7-22.
 

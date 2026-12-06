@@ -1,8 +1,8 @@
 import {AirportFacility, FacilityFrequencyType} from "@microsoft/msfs-sdk";
-import {NearestWpt} from "@klncore/data/navdata/NearestList";
-import {formatFrequency, isAfis} from "@klncore/data/navdata/Frequencies";
-import {getCountry} from "@klncore/data/CountryMap";
-import {convertTextToKLNCharset} from "@klncore/data/Text";
+import {NearestWpt} from "./NearestList";
+import {formatFrequency, isAfis} from "./Frequencies";
+import {getCountry} from "../CountryMap";
+import {convertTextToKLNCharset} from "../Text";
 
 export type FssService = "FSS" | "RDO" | "INF";
 
@@ -14,16 +14,16 @@ export interface FssContact {
     frequencies: string[],
 }
 
-/** 3-52: one to four frequencies for a point of contact */
+/** KLN 90B 3-52: one to four frequencies for a point of contact */
 const MAX_FREQUENCIES = 4;
 const LINE_LENGTH = 11;
 
 /**
- * 3-52: the points of contact nearest to the aircraft, nearest first. The sim has no FSS facilities or remote outlets:
+ * KLN 90B 3-52: the points of contact nearest to the aircraft, nearest first. The sim has no FSS facilities or remote outlets:
  * a point of contact is an airport frequency, either of the FSS type (the US flight service stations and the radio
  * services of Europe and Canada) or an AFIS Unicom. It is taken from the airports of the nearest airport list, so it
- * needs no search of its own (#534, docs/superpowers/specs/2026-11-27-oth1-nearest-fss-design.md). The entries with
- * the same name are one contact, which counts at the nearest airport that has it, with that airport's frequencies.
+ * needs no search of its own (#534, kln90b/docs/superpowers/specs/2026-11-27-oth1-nearest-fss-design.md). The entries
+ * with the same name are one contact, which counts at the nearest airport that has it, with that airport's frequencies.
  */
 export function nearestFssContacts(airports: NearestWpt<AirportFacility>[]): FssContact[] {
     const contacts: FssContact[] = [];
@@ -69,7 +69,7 @@ function stationAndService(rawName: string, airport: AirportFacility): { station
 }
 
 /**
- * Figures 3-160 and 3-161: the station and the service type, wrapped word by word over lines 1 and 2. A name too long
+ * KLN 90B figures 3-160 and 3-161: the station and the service type, wrapped word by word over lines 1 and 2. A name too long
  * for two lines loses the end of the station, so that the service type stays visible (#534, the design's choice)
  */
 export function fssNameLines(contact: FssContact): [string, string] {

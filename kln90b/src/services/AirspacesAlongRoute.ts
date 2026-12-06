@@ -3,6 +3,7 @@ import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
 import {SPECIAL_USE_AIRSPACE_FILTER} from "../data/navdata/AirspaceAlert";
 import {BoundaryUtils} from "@klncore/data/navdata/BoundaryUtils";
 import {AirspaceArea, groupAirspaceAreas, intersectsArea, isInsideArea} from "@klncore/data/navdata/AirspaceAreas";
+import {isEnRouteBlock} from "@klncore/data/navdata/TerminalAirspace";
 import {NauticalMiles} from "@klncore/data/Units";
 
 
@@ -12,7 +13,10 @@ interface SplittedLeg {
     coord: LatLonInterface,
 }
 
-const MAX_SEARCH_RADIUS = 100;
+const MAX_SEARCH_RADIUS = 25;
+
+/** #572: the most areas one search circle asks for. The sim fills a capped answer in no order of distance, so the cap must never bite */
+const ROUTE_SEARCH_CAP = 5000;
 
 // A leg shorter than this (about 2 mm) is searched at its point, see splitLeg (#391)
 const MIN_LEG_LENGTH: NauticalMiles = 1e-6;
@@ -26,8 +30,10 @@ const CACHED_POINT = new GeoPoint(0, 0);
  * @param idx The index of the from waypoint. This allows to match the result with the original legs.
  * @param from
  * @param to
- * @param maxDist The distance is quite a tradeoff. A smaller distance means less airspaces to filter in JS, that are
- *                far off from the route anyway, but it also means more coherent calls which take a very long time.
+ * @param maxDist The radius of the circles is a tradeoff. Each answer stalls the frame in proportion to its size, and TRI
+ *                shows COMPUTING while it waits (#547), so one big circle with all its far-off areas is worse than
+ *                more, smaller circles, although each call to Coherent takes its own time. 25 NM (#572) keeps an
+ *                answer small enough that the cap of ROUTE_SEARCH_CAP never has to cut it.
  */
 function splitLeg(idx: number, from: LatLonInterface, to: LatLonInterface, maxDist: NauticalMiles = MAX_SEARCH_RADIUS): SplittedLeg[] {
     const circle = new GeoCircle(new Float64Array(3), 0);
@@ -84,8 +90,11 @@ export async function airspacesAlongRoute(route: LatLonInterface[], utils: Neare
     const copiesPerLeg: LodBoundary[][] = Array.from({length: route.length - 1}, (): LodBoundary[] => []);
     const copies = new Map<number, LodBoundary>();
     for (const leg of legs) {
-        const found = await utils.getAirspaceCopies(leg.coord.lat, leg.coord.lon, UnitType.METER.convertFrom(leg.searchRadius, UnitType.NMILE), 200, SPECIAL_USE_AIRSPACE_FILTER);
+        const found = await utils.getAirspaceCopies(leg.coord.lat, leg.coord.lon, UnitType.METER.convertFrom(leg.searchRadius, UnitType.NMILE), ROUTE_SEARCH_CAP, SPECIAL_USE_AIRSPACE_FILTER);
         for (const copy of found) {
+            if (isEnRouteBlock(copy.facility)) { //#571
+                continue;
+            }
             copiesPerLeg[leg.fromIdx].push(copy);
             if (!copies.has(copy.facility.id)) {
                 copies.set(copy.facility.id, copy);
@@ -167,7 +176,8 @@ export async function airspaceIntersectionsAlongRoute(route: LatLonInterface[], 
     }
     const airspaces: LodBoundary[][] = Array.from({length: route.length - 1}, (): LodBoundary[] => []);
     for (const leg of legs) {
-        airspaces[leg.fromIdx].push(...await utils.getAirspaces(leg.coord.lat, leg.coord.lon, UnitType.METER.convertFrom(leg.searchRadius, UnitType.NMILE), 200, filter));
+        const found = await utils.getAirspaces(leg.coord.lat, leg.coord.lon, UnitType.METER.convertFrom(leg.searchRadius, UnitType.NMILE), ROUTE_SEARCH_CAP, filter);
+        airspaces[leg.fromIdx].push(...found.filter(b => !isEnRouteBlock(b.facility))); //#571
     }
 
     console.log(route, airspaces);

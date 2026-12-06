@@ -329,28 +329,15 @@ describe('the NRST menu', () => {
         expect(await cursorCells(unit)).toEqual([CHOICES[0]]);
     });
 
-    it('leads SUA?, FSS? and CTR? to the placeholder of session 7b, and CLR to the page before', async () => {
+    it('leads CTR? to the CTR page', async () => {
         const unit = await nearestUnit();
-        await showPage(unit, 'SET', 8); //A page whose rows do not change with the time
-        const set8 = unit.screen.text();
-        for (const choice of [5, 6, 7]) {
-            await nrst(unit);
-            unit.panel.outer(choice);
-            unit.panel.ent();
-            await unit.ticks(2);
-            expect(pageRows(unit), `choice ${choice}`).toEqual([
-                ' '.repeat(16),
-                ' '.repeat(16),
-                'Not built yet   ',
-                'Session 7b      ',
-            ]);
-            expect(pageId(unit)).toBe('      ');
-            expect(unit.screen.pageBarColumn()).toBeNull();
-
-            unit.panel.clr();
-            await unit.ticks();
-            expect(unit.screen.text(), `choice ${choice}`).toEqual(set8);
-        }
+        await nrst(unit);
+        unit.panel.outer(7);
+        unit.panel.ent();
+        await unit.ticks(3);
+        expect(pageId(unit)).toBe('CTR   ');
+        expect(unit.screen.pageBarColumn()).toBeNull();
+        expect(pageRows(unit)).toEqual([' '.repeat(16), ' '.repeat(16), ' '.repeat(16), ' '.repeat(16)]);
         expect(unit.errors).toEqual([]);
     });
 

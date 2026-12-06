@@ -16,6 +16,7 @@ import {KLN90BUserSettings} from "../../settings/KLN90BUserSettings";
 import {Sensors} from "../../Sensors";
 import {AirspaceAlertMessage, InsideAirspaceMessage, MessageHandler} from "../MessageHandler";
 import {AirspaceArea, AirspaceAreas, distanceToAreaNm, intersectsArea, isInsideArea} from "@klncore/data/navdata/AirspaceAreas";
+import {isEnRouteBlock} from "@klncore/data/navdata/TerminalAirspace";
 import {Feet} from "@klncore/data/Units";
 import {NavMode, NavPageState} from "../VolatileMemory";
 
@@ -23,6 +24,22 @@ const ALERT_TICK_TIME = 10000;
 
 /** 3-40, B-1: the alert is also given when the aircraft is this close to the area, in NM */
 const ALERT_DISTANCE_NM = 2;
+
+/** The cap of the alert's search. The sim fills a capped search in no order of distance, so the circle is small and the cap far above what it holds (#570) */
+export const ALERT_SEARCH_CAP = 5000;
+
+/**
+ * The circle the alert searches (3-40: the next 10 minutes and 2 NM). Writes its center, halfway along the track of the
+ * next 10 minutes (groundspeed / 6 NM long), into out and returns its radius in NM: half that distance, plus the 2 NM,
+ * plus the distance flown until the next search, never below 5 NM. An area outside it can be neither warned of nor
+ * entered before the next search (#570).
+ */
+export function alertSearchCircle(lat: number, lon: number, trackTrue: number, groundspeedKt: number, out: GeoPoint): number {
+    const tenMinNm = groundspeedKt / 6;
+    out.set(lat, lon);
+    out.offset(trackTrue, UnitType.NMILE.convertTo(tenMinNm / 2, UnitType.GA_RADIAN), out);
+    return Math.max(5, tenMinNm / 2 + ALERT_DISTANCE_NM + groundspeedKt * ALERT_TICK_TIME / 3600000);
+}
 
 export const SPECIAL_USE_AIRSPACE_FILTER: number = BitFlags.union(
     BitFlags.createFlag(BoundaryType.ClassB),
@@ -47,6 +64,7 @@ export class AirspaceAlert implements CalcTickable {
     private airspaceSession: NearestLodBoundarySearchSession | undefined;
 
     private isSearching: boolean = false;
+    private readonly searchCenter = new GeoPoint(0, 0);
 
     private readonly nearAirspaces = new AirspaceAreas(); //All boundaries near the plane, grouped into areas: copies (#410) and the sectors of a Class B or C (#523)
     //The areas the user is warned of and the areas we are inside, each with its message, live on navState, reset at power-on (#412)
@@ -93,8 +111,13 @@ export class AirspaceAlert implements CalcTickable {
      */
     private async refreshAirspaceList(): Promise<void> {
         this.isSearching = true;
-        const airspaces = await this.airspaceSession!.searchNearest(this.sensors.in.gps.coords.lat, this.sensors.in.gps.coords.lon, UnitType.METER.convertFrom(100, UnitType.NMILE), 100);
+        const gps = this.sensors.in.gps;
+        const radiusNm = alertSearchCircle(gps.coords.lat, gps.coords.lon, gps.trackTrue, gps.groundspeed, this.searchCenter);
+        const airspaces = await this.airspaceSession!.searchNearest(this.searchCenter.lat, this.searchCenter.lon, UnitType.METER.convertFrom(radiusNm, UnitType.NMILE), ALERT_SEARCH_CAP);
         for (const airspace of airspaces.added) {
+            if (isEnRouteBlock(airspace.facility)) { //#571: Europe's en-route Class C blocks are no special use airspace (3-39)
+                continue;
+            }
             this.nearAirspaces.add(airspace);
         }
         for (const id of airspaces.removed) {

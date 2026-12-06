@@ -265,7 +265,7 @@ design says that it is one.
 | 5 | Airport pages | done, 2026-12-05 |
 | 6 | User waypoints | done, 2026-12-06 |
 | 7a | Nearest: the NRST menu, the nearest waypoint lists and SET 6 | done, 2026-12-06 |
-| 7b | Nearest: SUA 1 and 2, FSS, CTR | open |
+| 7b | Nearest: SUA 1 and 2, FSS, CTR | done, 2026-12-06 |
 | 8 | Direct To, NAV 1 to 3 and the message page | open |
 | 9 | Outputs to the aircraft | open |
 | 10 | Flight plan pages | open |
@@ -760,6 +760,120 @@ nearest sessions; `NearestUtils` the option `{vorSearches: false}`. Against the 
 
 ### 7b. Nearest: SUA 1 and 2, FSS, CTR
 
+**Done 2026-12-06** on the branch `kln89-session7b-nearest`. The design is
+[docs/superpowers/specs/2026-12-06-session-7b-nearest-design.md](superpowers/specs/2026-12-06-session-7b-nearest-design.md),
+the plan [docs/superpowers/plans/2026-12-06-session-7b-nearest.md](superpowers/plans/2026-12-06-session-7b-nearest.md),
+and [docs/architecture.md](architecture.md) describes what was built (Core 11 and UI 12). The core changed first, each
+change a commit of its own without a KLN 90B behavior change:
+
+- **The grouping's name key from the caller** (`AirspaceAreas.ts`): `groupAirspaceAreas` and
+  `AirspaceAreas.groupedAreas` take a `SectorKey`, a function from a boundary to the key by which its sectors join;
+  `DEFAULT_SECTOR_KEY` is the KLN 90B's, the type and exact name of a Class B or C. The key of an area with a name key
+  is now that key.
+- **The nearest border point** (`BoundaryUtils.nearestEdgePoint`, and `nearestEdgePointOfArea` in `AirspaceAreas.ts`):
+  the point and its distance; `distanceToBoundaryNm` uses it with the same results.
+- **`NearestFss.ts` moved to the core** from the KLN 90B, its page numbers named `KLN 90B`.
+- **The Center look-up of the KLN 90B's OTH 2 moved to the core** as `CenterFrequencies.ts` (`centerFrequencies`: the
+  frequencies of the Center sectors, once each, sorted); `Oth2Page` calls it.
+- **`TerminalAirspace.ts`,** with #571: `hasTerminalCeiling` and `isEnRouteBlock`, the en-route rule both units use.
+- **The core's `MemoryFacilityClient`** records every boundary search (`boundarySearches`, with the session's type
+  mask) and can cut a capped search farthest-first (`boundaryCut`), a model of the sim, which cuts in no order of
+  distance.
+
+**The KLN 90B's fixes,** found by the session's sim measurements and fixed in it at the maintainer's request (design,
+section 11), each a `fixes #NN` commit with its tests:
+
+- **#571:** the airspace alert and `AirspacesAlongRoute` (TRI 2, 4 and 6, both its searches) skip a Class B or C with
+  an unlimited ceiling or one stored MSL above FL195 (`isEnRouteBlock`), Europe's en-route blocks.
+- **#570:** the alert searches the circle of its next 10 minutes (`alertSearchCircle`) with the cap 5000
+  (`ALERT_SEARCH_CAP`), instead of 100 NM with a cap of 100 that the sim filled in no order of distance.
+- **#572:** TRI 2, 4 and 6 search the route in circles of at most 25 NM, each with the cap 5000, instead of 100 NM
+  and 200.
+
+The KLN 90B's tests changed only by the tests these fixes added (the unit and the render `AirspaceAlert.test.ts`,
+`AirspacesAlongRoute.test.ts`) and by comments: one comment of the render `AirspaceAlert.test.ts` names the new search
+circle instead of 100 NM, and `NearestFss.test.ts` moved to the core with its import paths and its page numbers
+named `KLN 90B`, its tests unchanged. `kln90b/docs/architecture.md` describes #570 and #571.
+
+Against the plan:
+
+- **SUA 2 stays blank, with no CLR jump,** for every type (the maintainer, 2026-12-06, #210), where the block's
+  "Builds" had the jump to the airport's frequencies: the sim names no controlling agency and no primary airport, and
+  #210 found no rule good enough. Two comments on #210 record what the KLN 89 needs if it is reopened. CLAUDE.md
+  lists it among the deliberate departures.
+- **The en-route rule keeps a ceiling stored above ground or of an unknown type** (a ruling of the build, Task 5): only
+  an unlimited ceiling or one stored MSL above FL195 drops a Class B or C. The design's first wording also dropped an
+  AGL ceiling, which would have removed real US terminal sectors (the #523 test holds one); the design's section 6.1
+  was corrected. The filter of the route intersections in `AirspacesAlongRoute` was kept and pinned, as the design
+  wants it in both searches.
+- **A floor stored MSL at 0 ft or below is the surface,** as an AGL floor (a ruling of the build, Task 8): the sim
+  stores R-4501A as MSL 0 to 2199 ft, so SUA 1 shows its limits as `Below` the ceiling. Class F and G never reach the
+  list.
+- **SUA 1 without a fix dashes its bearing line,** never `*A/C INSIDE SUA*`, above or below (a ruling of the build,
+  Task 12), as the waypoint pages' bearing line without a fix (session 4's call).
+- **A rejected SUA search waits for the period** (a ruling of the build, Task 9): the search's center moves when the
+  search starts, so a rejected search counts as a search for the jump rule, and the next one comes after 16 s, as the
+  core's `NearestList` waits. A fix round that moved the center only with an answer was reverted: after a jump, a
+  failing search then retried at every tick and posted an error each second. A power-on during a search lets its
+  answer install the list but not adapt the radius.
+- **The placeholder of session 7a stayed until the last page task** (a ruling of the pre-flight scan): the CTR task
+  took `CTR?` from it, the FSS task `FSS?`, and the SUA task deleted the placeholder with `SUA?`, where the
+  plan had the first page task delete it while the other two choices still needed it.
+- **The copies of a Center sector collapse into one frequency** (a ruling of the build, Task 10): the sim holds each
+  sector twice with the same frequency, and the sectors of one Center at Kansas City have boxes of their own, so the
+  collapse loses nothing.
+- **The FSS page has its name line of its own** (`fssNameLine` in `NearestFssPage.tsx`, one line of 16 cells), where
+  the design gave the core's `fssNameLines` a parameter for the line length; the core's function keeps its two lines
+  of 11 for the KLN 90B, unchanged.
+- **Additions beyond the plan:** `FourLinePage.closesForNearestMenu`, by which NRST over a page the menu opened pops it
+  before it pushes the menu (`MainPage.nearestPressed`), so that CLR on the menu returns to the page before the first
+  NRST; the harness's `navdata` in the booted unit, the memory navdata with its record of the boundary searches.
+- **The halving of the SUA radius has no margin** (accepted in the review of Task 9, as the design allows): near half
+  the radius the radius can swing between doubling and halving; the later searches are cheap differences.
+- **The sim checks of the session** (the debugger, 2026-12-06): before the design, around Kansas City, Seattle,
+  Memphis, London and Frankfurt, how the sim holds the Centers, the special use airspace, its copies, the TMAs and
+  CTAs and the en-route blocks, and that a capped search is cut in no order of distance (design, section 3); the
+  stall of a first answer by its radius (section 10); APT 1's airspace row and OTH 2's Centers below their caps
+  (section 11). After the build, the power cycle near EGLL (below).
+- **The trainer check of the session** (2026-12-06): the FSS and CTR pages, their keys and the `No Nrst` of `SUA?`
+  without airspace, in [the trainer record](../../docs/kln89-trainer-record.md) (the block of session 7b) with its
+  report `docs/kln89-trainer-data/2026-12-06/report-fss-ctr.md`. The trainer's database has no special use airspace.
+- **The maintainer's screenshots left the repository** (commit `31db0853`): the screenshots of the trainer checks go
+  to the maintainer's local library, one folder per date and check, and the reports name them by their file names;
+  session 7a's screenshots were removed from `docs/kln89-trainer-data/2026-12-06/nearest/`. The root CLAUDE.md and
+  CLAUDE.md say so.
+- **The tick cost:**
+    - The sim, before the design (design, section 10, the maintainer's PC): the stall of a boundary session's first
+      answer grows with the boundaries handed over, about 35 to 55 ms at 25 NM around London (592 boundaries),
+      60 to 75 ms at 50 NM, 440 to 575 ms at 100 NM (3463) and 1.2 to 1.6 s at 200 NM; later searches of a session
+      hand over the difference and stalled nothing. Hence the adaptive radius.
+    - Node, after the build (Task 13, a throwaway benchmark, a fresh list per run, its first answer handled: filter,
+      grouping, distances, the five): 25 NM, 557 boundaries in 41 areas, median 0.19 ms, at most 2.1 ms; 50 NM, 1015
+      in 130, median 0.49 ms, at most 3.0 ms; 100 NM, 2388 in 446, median 1.29 ms, at most 8.1 ms (about 12 ms scaled
+      to London's 3463). The refresh of the five every calculation tick: at most 0.034 ms. The SDK's `LodBoundary`
+      building took 18 to 27 ms in all, spread over frames by the SDK in slices of 0.5 ms. At ten times slower the
+      handling stays under the bar of 33 ms at 25 and 50 NM; the maxima look like garbage collection or compilation
+      spikes.
+    - The sim, after the build (2026-12-06, near EGLL, built from `b5fea5ec`): a power cycle by the unit's own
+      handler stalled nothing (the largest frame gap 60 ms after the power-on against 60 ms before it, 40 s recorded),
+      because the SUA session survives the power cycle and its first search after it is an empty difference. The
+      costly first answer comes at a flight load (a new session) and after a jump, about 35 to 55 ms of the sim's
+      handover at 25 NM around London plus the handling. The flight load itself was not measured: it needs a reload
+      of the instrument.
+    - **Accepted risks:** the first answer at 25 NM in Europe is above the bar at ten times slower, and no radius
+      avoids it; it comes once per flight load and after a jump. **The 100 NM case** (the ruling after Task 13): no cap
+      on the growth, because the radius reaches 100 NM only where fewer than five areas lie within 50 NM, which is
+      sparse and cheap; a jump resets it to 25 NM, and a gradual entry into a dense region halves it after one search.
+      If that is wrong, one search costs about 100 ms at ten times slower, once, while flying from a sparse region
+      into a dense one. London at 100 NM is hypothetical: the radius never grows there.
+- **The cost of #570 and #572 on the KLN 90B, accepted by the maintainer (2026-12-06).** The alert's circle grows with
+  groundspeed (about 41 NM at 450 kt, roughly design section 10's 50 NM case in Europe): its first answer may stall
+  about 60 to 75 ms on the maintainer's PC, where the old cap of 100 also bounded the answer. The maintainer accepted it
+  fully: it comes once, at the start. Not measured: the difference answers in a turn, and the TRI circles of 25 NM with
+  the cap 5000, which hand over up to about 590 boundaries each around London where the old cap allowed 200 (TRI shows
+  COMPUTING).
+- **The calls of the session** are in "Left for later" ("No source: the calls of session 7b").
+
 **Goal:** the rest of the NRST menu: the nearest special use airspaces, flight service stations and center
 frequencies.
 
@@ -772,11 +886,11 @@ frequencies.
   `NearestMenuPage.tsx` (session 7a).
 - **Watch:** the KLN 89 also has nearest airspaces, which the KLN 90B lacks; nearest airspace cannot be checked in the
   trainer; SUA 1 says whether the aircraft is above or below, from the altitude and barometer values of session 2.
-  What 7a learned: the menu's `SUA?`, `FSS?` and `CTR?` lead to `NearestPlaceholderPage` (`NearestMenuPage.tsx`),
-  pushed in the menu's place with `Not built yet` / `Session 7b`, which must be replaced by the pages and then
-  deleted; ENT on a choice goes through `NearestMenuPage.choose`, and a waypoint type shows its page with
-  `MainPage.showFirstPage`. The core's `NearestList` and the KLN 89's `NearestLists` cover only facility searches; the
-  airspace search is `NearestUtils`, which the KLN 89 already opens (with `{vorSearches: false}`).
+  What 7a learned: the menu's `SUA?`, `FSS?` and `CTR?` led to a placeholder of session 7a, pushed in the menu's
+  place, which this session replaced by the pages and deleted; ENT on a choice goes through `NearestMenuPage.choose`,
+  and a waypoint type shows its page with `MainPage.showFirstPage`. The core's `NearestList` and the KLN 89's
+  `NearestLists` cover only facility searches; the airspace search is `NearestUtils`, which the KLN 89 already opens
+  (with `{vorSearches: false}`).
 - **Tick cost:** measure the nearest airspace search.
 - **Done when:** every entry of the menu leads to its list.
 
@@ -1095,11 +1209,6 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-**Session 7b:**
-
-- `SUA?`, `FSS?` and `CTR?` of the NRST menu show `NearestPlaceholderPage` (`NearestMenuPage.tsx`, `Not built yet` /
-  `Session 7b`) until then. Replace it by the pages, and delete it.
-
 **Session 8:**
 
 - The message `All Wpt Remarks Used, Delete on OTH 4 Page` of appendix B, when a new remark is refused: the
@@ -1159,6 +1268,9 @@ What a session could not finish, under the session that will take it.
   waypoint pages call it in every display tick and `NearestStateTick` in every calculation tick. The cost measured in
   session 7a is far below the bar, but the root CLAUDE.md asks for no allocation in a hot path; when the map reads the
   lists in its redraw, measure it with the map's tick cost and give the lists a read without the copy if it shows.
+- The SUA areas of the map (3-40 to 3-45) come from `NearestSuaList` (`props.nearestSua`, session 7b): the five
+  nearest special use airspaces, with their areas' sectors, kept in the background, which was built for the map too
+  (design of session 7b, section 5). `list()` returns the same objects until the next search, without a copy.
 
 **Session 13:**
 
@@ -1167,6 +1279,8 @@ What a session could not finish, under the session that will take it.
 - The mode field as the cursor's stop counter-clockwise from the first field of SET 2 and SET 8, and above the top
   row of the lists of OTH 4 and OTH 5, where the trainer shows `Leg` (the trainer; 2026-12-05 for the lists); the
   outer knob stops at the first field until then.
+- The mode field as CRSR's stop on the SUA, FSS and CTR pages of the NRST menu (the trainer, 2026-12-06: CRSR goes
+  to `Leg` on the FSS and CTR pages); CRSR does nothing there until then (`NearestResultPage.cursorPressed`).
 - The line `Mag Var:` of SET 2 as a field, with the manual variation; it is fixed text until then.
 - The manual variation and the OBS waypoint in the `MagvarState` of the KLN 89's memory (`VolatileMemory.magvar`):
   it passes no variation of the pilot's (`userMagvar` 0) and no OBS waypoint until then, so outside the coverage of
@@ -1183,6 +1297,16 @@ What a session could not finish, under the session that will take it.
 - The Fuel on Board page of the start-up (3-7).
 - The `panel.xml` keys of the air data computer and of the heading input; `KLN89BPlaneSettings` holds them as
   constants until then (none of either).
+
+**Session 17:**
+
+- The KLN 89's airspace alert leaves out the en-route blocks by the core's `hasTerminalCeiling` and `isEnRouteBlock`
+  (`klncore/src/data/navdata/TerminalAirspace.ts`, #571), as the SUA list (`SuaRules.ts`) and the KLN 90B's alert do,
+  and searches the circle of its next 10 minutes with a cap far above what it holds, as the KLN 90B's alert does since
+  #570 (`alertSearchCircle` and `ALERT_SEARCH_CAP` in `kln90b/src/data/navdata/AirspaceAlert.ts`): the sim cuts a
+  capped search in no order of distance.
+- The vertical buffer of SET 7 stretches the alert only (3-70), not SUA 1: its inside, above and below stay by the
+  area's own limits (design of session 7b, section 2).
 
 **Session 19:**
 
@@ -1260,12 +1384,27 @@ rank when it comes back; one step per click inside the nearest list, without the
 ident cell when its field of the nearest layout disappears; the lists searched around the last known position without
 a fix; NRST over a pushed page, and NRST doing nothing during the start-up; SET 6's defaults, 1000 ft and `ANY`; the
 shown length rounded to 100 of the unit and used as the filter; `*No Runway Data` as the runway row of a nearest
-airport without runways; a placeholder for `SUA?`, `FSS?` and `CTR?`, with `Not built yet` / `Session 7b`, whose CLR
-returns to the page before the menu; no follow of the continuous nearest when the parked airport left a list that is
+airport without runways; a placeholder for `SUA?`, `FSS?` and `CTR?`, whose CLR returned to the page before the menu
+(deleted by session 7b); no follow of the continuous nearest when the parked airport left a list that is
 not empty (the cursor stays on the ident); an approval reached while the menu is pushed over its creation page lands
 above the menu; ENT on a waypoint choice of the menu closes every pushed page, an approval or a Duplicate list in
 progress included; no key does anything on the menu in keyboard mode; a click while the step out of the nearest list
 loads chains from the scan list's first entry, and a counter-clockwise click then goes back to the last rank.
+
+**No source: the calls of session 7b** (design, section 12, and the build). They stay as built until a source says
+otherwise: the ceiling limit of FL195 that leaves out the en-route blocks, with a ceiling stored above ground or of an
+unknown type kept; a floor stored MSL at 0 ft or below as the surface; the sectors of a TMA or CTA joined into one area
+by the word and the words before it; an air refueling track filed as a Warning Area listed as `WARN`; the name on SUA 1
+without a trailing word that repeats its type, and a TMA or CTA by its stem; the format `1000ft-17999ft` of two limits,
+and blank limits from the surface to unlimited; the arrow of the relative bearing blank below 2 kt; a bearing under 100
+blank-padded (` 12°`), as the waypoint pages' bearing line, where figure 3-93 shows `012°` (kept by the maintainer,
+2026-12-06: the trainer pads every bearing line of the unit with blanks where the guide's figures show zeros); the bearing line dashed without a fix; the area kept on SUA 1 after it left the list, without a rank; the
+pulled inner knob stopping at rank 1 and at the last rank, and going to rank 1 from an area without one; the SUA pages
+taking the keys of the FSS and CTR pages; SUA 2 blank and without the jump (#210); `FSS 1` with a single contact;
+`No Nrst` on `FSS?` without a contact; the FSS page left blank while its contacts are gone; the CTR page shown blank
+outside every Center and before its first answer; the name of the first Center at a boundary between two; three
+frequencies at most on FSS and CTR; CRSR doing nothing on the three pages until the mode field comes; the adaptive
+radius of the SUA search, its jump of 10 NM that resets it, and a rejected search waiting for the period.
 
 **No session: a test.**
 
@@ -1298,6 +1437,14 @@ loads chains from the scan list's first entry, and a counter-clockwise click the
       hold the reset.
 - The core's `MemoryFacilityClient` has no `tryGetFacility`, which the nearest list calls; `NearestList.test.ts` adds
   it with a local helper (`withTryGet`). Give the fake the method when a second test needs it.
+- Session 7b's untested paths (the reviews of 2026-12-06):
+    - The tie-break of two sector keys of equal length in the core's grouping (`isBetterSectorKey` in
+      `AirspaceAreas.ts`, the smallest first, #548) is not pinned; it was not before the key came from the caller.
+    - Nothing pins that the circles of `splitLeg` in the KLN 90B's `AirspacesAlongRoute.ts` cover the leg: a mutation
+      of their spacing survives (older than #572).
+- Two matters of the KLN 90B from the reviews of #570 are GitHub issues: #573 (the whole-area cylinder of #523 sees
+  only the sectors inside the alert's circle; pinned by an `it.fails`) and #574 (the alert reads the GPS state after
+  the search's await, not the state its circle was built for; not test-observable cheaply, so not pinned).
 
 ### Known bugs of the KLN 89
 
@@ -1440,3 +1587,18 @@ work in that area next, if one will.
       the menu over any page, also over a pushed page that waits for an answer and pops itself when it comes, and that
       pop took the menu instead. A page that closes itself from an asynchronous path names itself
       (`MainPage.popPage(page)`). A new input that pushes a page needs a test against every pushed page that waits.
+- **2026-12-06,** the close of session 7b: block 7b done, and every choice of the NRST menu leads to its page. The
+  maintainer's decisions of the session: SUA 2 blank without the jump (#210), the en-route blocks left out of the SUA
+  list, the adaptive radius of its search, and the KLN 90B's #570, #571 and #572 fixed in the session. The entry of
+  "Left for later" under session 7b is done; new entries under sessions 12, 13 and 17, the untested paths of the
+  session, two candidates for KLN 90B issues, and its calls. Learned:
+    - The sim measurement before the design shaped it: the size of a search's answer, not our handling of it, is what
+      stalls the sim, and the KLN 90B's capped searches lost areas because the sim cuts in no order of distance. A
+      design that searches the navdata needs the answer's size and order measured in the sim first.
+    - A rule that reads well can drop real data: the first wording of the en-route rule would have removed US
+      terminal sectors with a ceiling stored above ground, and the review found it against an existing test of #523.
+      A filter over the sim's data needs a test of the case it must keep, not only of the case it drops.
+    - The reviewers' mutations that survived had the patterns of the sessions before: a rule held from one side only
+      (the jump threshold, the single search, SUA 1's geometry per area), and the path of a rejected answer (the
+      SUA list's rejection, the CTR page's rejected look-up). A fix of a rejection path needs its own test of what
+      happens at the next tick, or it may retry every tick.

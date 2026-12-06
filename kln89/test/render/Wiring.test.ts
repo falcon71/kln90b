@@ -10,6 +10,9 @@ import {testDatabase} from '../harness/navdata';
 import {PropsReadyEvent} from '../../src/KLN89BCore';
 import {PageProps} from '../../src/pages/Page';
 import {waypointType} from '../../src/data/navdata/WaypointTypes';
+import {NearestList} from '@klncore/data/navdata/NearestList';
+import {NearestSuaList} from '../../src/data/navdata/NearestSuaList';
+import {NearestStateTick} from '../../src/data/navdata/NearestStates';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -202,5 +205,20 @@ describe('the waypoint type of a facility', () => {
         expect(waypointType(userVor)).toBe('USR');
         const userWaypoint = {...find('BADAN', 'W'), icaoStruct: ICAO.value('U', 'XX', '', 'MYWPT')};
         expect(waypointType(userWaypoint)).toBe('USR');
+    });
+});
+
+describe('the calculation ticks of the KLN 89B', () => {
+    // The SUA list ticks at the receiver's new position, after the five nearest lists and before NearestStateTick
+    it('ticks the nearest lists, then the SUA list, then the nearest state', async () => {
+        const order: string[] = [];
+        vi.spyOn(NearestList.prototype, 'tick').mockImplementation(async () => void order.push('list'));
+        vi.spyOn(NearestSuaList.prototype, 'tick').mockImplementation(async () => void order.push('sua'));
+        vi.spyOn(NearestStateTick.prototype, 'tick').mockImplementation(() => void order.push('state'));
+        const {unit} = await poweredUnit();
+        order.length = 0;
+        await unit.ticks(4);
+
+        expect(order).toEqual(['list', 'list', 'list', 'list', 'list', 'sua', 'state']);
     });
 });

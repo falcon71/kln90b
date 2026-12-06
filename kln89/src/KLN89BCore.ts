@@ -10,6 +10,7 @@ import {KLN89BUserRemarkSettings, REMARK_LINE_LENGTH, REMARK_SLOT_COUNT} from ".
 import {RemarksManager, RemarkSettingsTypes} from "@klncore/settings/RemarksManager";
 import {NearestLists} from "./data/navdata/NearestLists";
 import {NearestStateTick} from "./data/navdata/NearestStates";
+import {NearestSuaList} from "./data/navdata/NearestSuaList";
 import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
 import {KLN89BPlaneSettingsParser} from "./settings/KLN89BPlaneSettings";
 import {PageProps} from "./pages/Page";
@@ -337,6 +338,9 @@ export class KLN89BCore {
         //The five nearest lists search around the receiver's position, the last known one without a fix
         const nearestLists = new NearestLists(this.bus, facilityLoader, facilityRepository, () => gps.coords, userSettingManager, unitFormat);
         reportErrors(nearestLists.init(), this.bus);
+        //The five nearest special use airspaces, around the same position, with a boundary session of their own (3-30)
+        const nearestSua = new NearestSuaList(facilityLoader, () => gps.coords);
+        reportErrors(nearestSua.init(), this.bus);
 
         const props: PageProps = {
             bus: this.bus,
@@ -361,6 +365,7 @@ export class KLN89BCore {
             remarks: remarks,
             nearestUtils: nearestUtils,
             nearestLists: nearestLists,
+            nearestSua: nearestSua,
         };
 
         //Set only around the power supply's forced power-on of a start with the engine running, so that this one power-on
@@ -382,6 +387,8 @@ export class KLN89BCore {
                     memory.reset(evt);
                     //The first search of each list at the next calculation tick, so that NRST right after a power-on finds the nearest (KLN 89 3-29)
                     nearestLists.requestSearch();
+                    //The SUA list starts again at 25 NM, with a search at the next calculation tick (spec 6.3 of session 7b)
+                    nearestSua.onPowerOn();
                     //Each list is built again at every power-on, in the background: no page waits for it, as the
                     //KLN 90B's Turn-On page does (spec of session 4, section 5). A list not built answers at once
                     for (const list of [scanlists.aptScanlist, scanlists.vorScanlist, scanlists.ndbScanlist, scanlists.intScanlist, scanlists.supScanlist]) {
@@ -408,7 +415,7 @@ export class KLN89BCore {
         });
 
         //The display tick of 250 ms is the KLN 90B's; the KLN 89B is assumed to have the same (TickController.ts)
-        this.tickController = new TickController(this.bus, [this.pageManager], [new InputsTick(indicator, gps, airdata, magvar), ...nearestLists.tickables(), new NearestStateTick(nearestLists, memory)], []);
+        this.tickController = new TickController(this.bus, [this.pageManager], [new InputsTick(indicator, gps, airdata, magvar), ...nearestLists.tickables(), nearestSua, new NearestStateTick(nearestLists, memory)], []);
 
         this.hEventPublisher.startPublish();
         console.log(`KLN 89B ${VERSION} ready`);

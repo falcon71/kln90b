@@ -151,6 +151,14 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
         return this.pageType !== null;
     }
 
+    /**
+     * Whether NRST closes the page before it opens the NRST menu in its place, so that CLR on the menu returns to the page
+     * before the first NRST: the pages the menu opened (NearestResultPage) say yes (MainPage.nearestPressed)
+     */
+    public closesForNearestMenu(): boolean {
+        return false;
+    }
+
     /** Six cells that stand in the bottom row of the status column in place of the page id and *CRSR*; null for none */
     public statusRow(): string | null {
         return null;

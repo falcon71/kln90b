@@ -1,24 +1,25 @@
 import {Facility, FSComponent, VNode} from "@microsoft/msfs-sdk";
-import {NO_CHILDREN, PageProps, UIElementChildren} from "./Page";
+import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
-import {CursorController, EnterResult, NO_CURSOR_CONTROLLER} from "./CursorController";
+import {CursorController, EnterResult} from "./CursorController";
 import {Button} from "../controls/Button";
 import {CursorLook} from "../controls/FieldLook";
 import {showScratchpad} from "../controls/StatusColumn";
 import {NearestType} from "../data/navdata/NearestLists";
 import {PAGE_COLUMNS} from "../Screen";
+import {NearestCtrPage} from "./NearestCtrPage";
+import {hasFssContact, NearestFssPage} from "./NearestFssPage";
+import {NearestSuaPage} from "./NearestSuaPage";
 import type {WaypointPage} from "./WaypointPage";
 import type {MainPage} from "./MainPage";
 
-/** The choices of the menu that are not built yet; session 7b builds them (the roadmap) */
-type LaterChoice = 'SUA' | 'FSS' | 'CTR';
-type NearestChoice = NearestType | LaterChoice;
+/** The choices of the menu that are no waypoint type, each of which leads to a page of its own */
+type OtherChoice = 'SUA' | 'FSS' | 'CTR';
+type NearestChoice = NearestType | OtherChoice;
 
 /** The choices in reading order, which the outer knob walks; three to a row */
 const CHOICES: readonly NearestChoice[] = ['APT', 'VOR', 'NDB', 'INT', 'USR', 'SUA', 'FSS', 'CTR'];
 const CHOICES_PER_ROW = 3;
-
-const WAYPOINT_TYPES: readonly NearestChoice[] = ['APT', 'VOR', 'NDB', 'INT', 'USR'];
 
 /**
  * A choice of the menu: ENT leaves the cursor where it is, so that it stays on the choice after `No Nrst` (the trainer,
@@ -57,8 +58,11 @@ class MenuChoice extends Button {
  *   shows in the scratchpad (3-11; 5 s, the trainer measured about 5.5 s) and the menu stays with the cursor on the
  *   choice. Otherwise the menu goes and page 1 of the type shows the list's rank 1 as a nearest waypoint, the cursor
  *   off, whatever page of the type was shown last.
- * - ENT on `SUA?`, `FSS?` or `CTR?`: the placeholder of session 7b in the menu's place; its CLR returns to the page
- *   before the menu (the builder's call, spec section 8.1; the trainer did not show these choices).
+ * - ENT on `CTR?`: the CTR page (NearestCtrPage) in the menu's place.
+ * - ENT on `FSS?`: the FSS page (NearestFssPage) in the menu's place, page 1; with no contact `No Nrst` shows and the
+ *   menu stays (spec of session 7b, section 7.4).
+ * - ENT on `SUA?`: SUA 1 (NearestSuaPage) in the menu's place, at rank 1 of the SUA list; with the list empty (also
+ *   before its first search has answered) `No Nrst` shows and the menu stays (spec of session 7b, section 7.6).
  * - In keyboard mode no key does anything on a choice, as on any Button; Enter is ENT and Home, End and Backspace the
  *   outer knob, as everywhere (the trainer has no keyboard; the builder's call).
  */
@@ -113,9 +117,28 @@ export class NearestMenuPage extends FourLinePage {
     }
 
     private choose(choice: NearestChoice): void {
-        if (WAYPOINT_TYPES.indexOf(choice) === -1) {
+        if (choice === 'CTR') {
             this.mainPage.popPage(this);
-            this.mainPage.pushPage(new NearestPlaceholderPage(this.props, this.mainPage));
+            this.mainPage.pushPage(new NearestCtrPage(this.props, this.mainPage));
+            return;
+        }
+        if (choice === 'FSS') {
+            if (!hasFssContact(this.props)) {
+                showScratchpad(this.props.bus, ['No', 'Nrst']);
+                return;
+            }
+            this.mainPage.popPage(this);
+            this.mainPage.pushPage(new NearestFssPage(this.props, this.mainPage));
+            return;
+        }
+        if (choice === 'SUA') {
+            const suas = this.props.nearestSua.list();
+            if (suas.length === 0) {
+                showScratchpad(this.props.bus, ['No', 'Nrst']);
+                return;
+            }
+            this.mainPage.popPage(this);
+            this.mainPage.pushPage(new NearestSuaPage(this.props, this.mainPage, suas[0].area));
             return;
         }
         const type = choice as NearestType;
@@ -128,37 +151,5 @@ export class NearestMenuPage extends FourLinePage {
         //This page is destroyed here; its cursor only refocuses the choice afterwards, which does no harm
         this.mainPage.popPage(this);
         this.mainPage.showFirstPage(type, page => (page as WaypointPage<Facility>).showNearest(nearest));
-    }
-}
-
-/** The rows of the placeholder of session 7b */
-const PLACEHOLDER_ROWS = ['', '', 'Not built yet', 'Session 7b'].map(row => row.padEnd(PAGE_COLUMNS, ' ')).join('\n');
-
-/**
- * What ENT on `SUA?`, `FSS?` or `CTR?` of the NRST menu shows until session 7b builds those pages: a page pushed in the
- * menu's place, without a field and without a page bar. CLR pops it; a knob pops it and acts on the page beneath, as on
- * every pushed page that does not take the knob (MainPage)
- */
-export class NearestPlaceholderPage extends FourLinePage {
-    readonly pageType = null;
-    readonly pageNumber = null;
-    readonly children = NO_CHILDREN;
-    readonly cursorController = NO_CURSOR_CONTROLLER;
-
-    constructor(props: PageProps, private readonly mainPage: MainPage) {
-        super(props);
-    }
-
-    render(): VNode {
-        return (<pre>{PLACEHOLDER_ROWS}</pre>);
-    }
-
-    public clear(): boolean {
-        this.mainPage.popPage(this);
-        return true;
-    }
-
-    public hasPageBar(): boolean {
-        return false;
     }
 }

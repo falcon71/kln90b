@@ -11,7 +11,7 @@ the Coherent GT browser and ships as its own community package. The repository h
 | Project | What it is | Rules |
 |---|---|---|
 | `kln90b/` | The **KLN 90B**, released and used by many third-party aircraft | [kln90b/CLAUDE.md](kln90b/CLAUDE.md) |
-| `kln89/` | The **KLN 89B with ORS 02**, in development; for now the start-up, the GPS receiver with OTH 1, OTH 2, SET 1 and SET 12, SET 2, SET 8, the VOR, NDB and INT pages with ident entry, scanning, SET 5 and keyboard input, the airport pages APT 1 to 6 with their remarks, the user waypoints with USR 0 to 3, OTH 4 and OTH 5, the NRST menu with the nearest airports, VORs, NDBs, intersections and user waypoints and SET 6, and the frame of its screen over placeholder pages | [kln89/CLAUDE.md](kln89/CLAUDE.md) |
+| `kln89/` | The **KLN 89B with ORS 02**, in development; for now the start-up, the GPS receiver with OTH 1, OTH 2, SET 1 and SET 12, SET 2, SET 8, the VOR, NDB and INT pages with ident entry, scanning, SET 5 and keyboard input, the airport pages APT 1 to 6 with their remarks, the user waypoints with USR 0 to 3, OTH 4 and OTH 5, the NRST menu with the nearest airports, VORs, NDBs, intersections and user waypoints, the SUA, FSS and CTR pages and SET 6, and the frame of its screen over placeholder pages | [kln89/CLAUDE.md](kln89/CLAUDE.md) |
 | `klncore/` | Logic that both units use | [klncore/CLAUDE.md](klncore/CLAUDE.md) |
 
 **Read the project's `CLAUDE.md` before you work in a project.** This file holds only what is true for all of them.
@@ -107,7 +107,10 @@ npm test -w klncore         # one project (klncore | kln90b | kln89); the same w
   look up later. [klncore/CLAUDE.md](klncore/CLAUDE.md) has the rule.
 - Dated KLN 89 trainer checks are recorded in [docs/kln89-trainer-record.md](docs/kln89-trainer-record.md); a new
   check adds a block there. The trainer is evidence for both units: it is the unit itself for the KLN 89, and the
-  closest running relative for the KLN 90B.
+  closest running relative for the KLN 90B. A check's longer report and its text readings may go to
+  `docs/kln89-trainer-data/<date>/`. **Its screenshots never go into the repository** (the maintainer, 2026-12-06):
+  they go to the maintainer's local library of trainer screenshots, one folder per date and check, which Claude's local
+  memory names, and a report names them by their file names there.
 - **Tick cost is the sim's frame time.** The sim stalls while instrument JS runs, so a long calculation tick is a
   freeze the pilot feels. Users run much slower PCs than the maintainer's, and Xbox Series S and PlayStation, none of
   which can be measured. The working bar: the worst case of one tick's work, assumed 10× slower than Node on the

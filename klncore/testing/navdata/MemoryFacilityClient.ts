@@ -100,11 +100,23 @@ class MemoryNearestSession {
     }
 }
 
+/** One boundary search of a MemoryFacilityClient: its circle, its cap and the type mask of the session at that time */
+export interface BoundarySearch {
+    lat: number;
+    lon: number;
+    radiusNm: number;
+    maxItems: number;
+    mask: number;
+}
+
 /**
  * The raw sim boundary session (NearestBoundarySearchSession): it returns BoundaryFacility objects and reports removed
- * ones by id. The candidates are the airspaces of the type mask whose bounding box meets the search circle; they are
- * sorted by the distance to the box and cut at maxItems. This is inferred from the comment in
- * NearestUtils.getAirspacesAt ("searchNearest seems to only check the bounding box"), not observed in the sim. The SDK's
+ * ones by id. The candidates are the airspaces of the type mask whose bounding box meets the search circle (inferred
+ * from the comment in NearestUtils.getAirspacesAt, "searchNearest seems to only check the bounding box"). They are cut
+ * at maxItems. The sim does not cut nearest-first (observed 2026-12-06, session 7b's sim check: a capped search kept 67
+ * of the 100 nearest boxes). The default 'nearest' sorts by the distance to the box and keeps the nearest, which is
+ * kind to a search with a cap; 'farthest' keeps the farthest, an adversarial model of the sim's order. Every search is
+ * recorded in boundarySearches. The SDK's
  * NearestLodBoundarySearchSession wraps it and builds the LodBoundary objects in a throttled queue on
  * requestAnimationFrame, so a test advances the clock for a search to finish.
  */
@@ -113,7 +125,8 @@ class MemoryBoundarySession {
     private searchId = 0;
     private mask = ~0;
 
-    constructor(private readonly airspaces: BoundaryFacility[], public readonly sessionId: number, private readonly delayMs = 0) {
+    constructor(private readonly airspaces: BoundaryFacility[], public readonly sessionId: number, private readonly delayMs = 0,
+                private readonly searches: BoundarySearch[] = [], private readonly cut: () => 'nearest' | 'farthest' = () => 'nearest') {
     }
 
     public setBoundaryFilter(mask: number): void {
@@ -126,13 +139,13 @@ class MemoryBoundarySession {
 
     public searchNearest(lat: number, lon: number, radiusMeters: number, maxItems: number): Promise<NearestSearchResults<BoundaryFacility, number>> {
         const radiusNm = UnitType.METER.convertTo(radiusMeters, UnitType.NMILE);
-        const found = this.airspaces
+        this.searches.push({lat, lon, radiusNm, maxItems, mask: this.mask});
+        const candidates = this.airspaces
             .filter(a => (this.mask & (1 << a.type)) !== 0)
             .map(a => ({a, d: distanceToBoxNm(lat, lon, a)}))
             .filter(x => x.d <= radiusNm)
-            .sort((x, y) => x.d - y.d)
-            .slice(0, maxItems)
-            .map(x => x.a);
+            .sort((x, y) => this.cut() === 'nearest' ? x.d - y.d : y.d - x.d);
+        const found = candidates.slice(0, maxItems).map(x => x.a);
         const added = found.filter(a => !this.cached.delete(a.id));
         const removed = [...this.cached];
         this.cached.clear();
@@ -154,6 +167,12 @@ export class MemoryFacilityClient {
     private readonly airspaces: BoundaryFacility[] = [];
     private readonly airways = new Map<string, Facility[]>();
     private nextSessionId = 1;
+
+    /** Every boundary search of every boundary session, in order, with the session's filter */
+    public readonly boundarySearches: BoundarySearch[] = [];
+
+    /** Which boxes a boundary search keeps when it cuts at maxItems; 'nearest' is today's behavior, 'farthest' models the sim's order adversarially */
+    public boundaryCut: 'nearest' | 'farthest' = 'nearest';
 
     /**
      * @param airspaceSearchDelayMs How long each boundary search takes on the fake clock, so that a test can change the
@@ -278,7 +297,7 @@ export class MemoryFacilityClient {
     public startNearestSearchSessionWithIcaoStructs(type: FacilitySearchType): Promise<any> {
         const id = this.nextSessionId++;
         if (type === FacilitySearchType.Boundary) {
-            return Promise.resolve(new MemoryBoundarySession(this.airspaces, id, this.airspaceSearchDelayMs));
+            return Promise.resolve(new MemoryBoundarySession(this.airspaces, id, this.airspaceSearchDelayMs, this.boundarySearches, () => this.boundaryCut));
         }
         const facType = SEARCH_TYPES[type]?.[0];
         if (facType === undefined) {
