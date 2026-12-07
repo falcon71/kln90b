@@ -1,0 +1,223 @@
+# The KLN 89's interface to the aircraft
+
+For aircraft developers: every H event, LVar, SimVar and `panel.xml` key the KLN 89 reads or writes, and what each
+means. It stands in for the wiki pages the KLN 90B has, until the KLN 89's first release. Written at the close of
+roadmap session 9 (2026-12-07); `src/HEvents.ts`, `src/LVars.ts`, `src/data/NavOutputs.ts` and
+`src/settings/KLN89BPlaneSettings.ts` are the sources, and they win where this document and the code disagree.
+
+Page numbers like `3-66` are pages of the *KLN 89/89B Pilot's Guide*; `IM 1-3` is a page of the *KLN 89/89B
+Installation Manual*. Neither manual is reproduced here; the pages say where to look.
+
+**Nothing here is a public contract yet.** H events, LVars, `panel.xml` keys and saved data may still change until the
+first release (CLAUDE.md, "No public contract yet").
+
+## The identity: `KLN89`
+
+The unit's identity in everything an aircraft meets is `KLN89`, without the B: the `panel.xml` instrument name, every
+LVar (`L:KLN89_*`) and the storage keys (`KLN89.<ATC MODEL>.profile_1`). **Only the H events are borrowed** from the
+KLN 90B, because the unit cannot be operated without them, and so are the package's file names and the names it
+registers in the sim (`src/BorrowedIdentity.ts`), so that it loads in an aircraft built for the KLN 90B. An aircraft
+built for the KLN 90B therefore operates the KLN 89, but does not see its LVars: its power knob and its pulled inner
+knob do not move, and its annunciators do not light, until the aircraft reads the `L:KLN89_*` names.
+
+## H events (borrowed)
+
+The aircraft sends the KLN 90B's event strings; `src/HEvents.ts` maps each to a control of the KLN 89:
+
+| Control of the KLN 89 | H event |
+|---|---|
+| Power knob, toggle / on / off | `KLN90B_Power_Toggle` / `KLN90B_Power_On` / `KLN90B_Power_Off` |
+| MSG, ALT, D->, CLR, ENT | `KLN90B_MSG_Push`, `KLN90B_ALT_Push`, `KLN90B_DCT_Push`, `KLN90B_CLR_Push`, `KLN90B_ENT_Push` |
+| OBS | `KLN90B_LeftLargeKnob_Left` (the KLN 90B has no OBS button) |
+| NRST | `KLN90B_LeftLargeKnob_Right` (the KLN 90B has no NRST button) |
+| CRSR | `KLN90B_RightCursor_Toggle` |
+| Outer knob left / right | `KLN90B_RightLargeKnob_Left` / `KLN90B_RightLargeKnob_Right` |
+| Inner knob left / right | `KLN90B_RightSmallKnob_Left` / `KLN90B_RightSmallKnob_Right` |
+| Inner knob pulled out / pushed in (toggle) | `KLN90B_RightScan_Toggle` |
+| GPS APR switch (an external switch, 3-67) | `KLN90B_ApprArm_Push`; nothing handles it before the approach modes exist |
+| Keyboard mode, toggle (not on the real unit) | `KLN90B_RightKeyboard_Toggle` |
+
+The internal events `KLN89_Internal_Scan_Left`, `KLN89_Internal_Scan_Right` and `KLN89_Internal_Key` are the unit's
+own and are never sent by an aircraft. **A unit disabled for hot swapping takes no H event at all,** the power events
+included.
+
+## LVars
+
+Every LVar is the KLN 89's own and is named in `src/LVars.ts`.
+
+### Written by the unit
+
+| LVar | Unit | Meaning |
+|---|---|---|
+| `L:KLN89_Power` | bool | The position of the power knob, for its animation |
+| `L:KLN89_RightScan` | bool | True while the inner knob is pulled out, for its animation |
+| `L:KLN89_HSI_TF_FLAGS` | enum | The TO/FROM output and its flag, the table below |
+| `L:KLN89_GPS_WP_BEARING` | radians | The bearing to the active waypoint for an RMI, magnetic with the variation at the aircraft; 0 without one |
+| `L:KLN89_WptLight` | bool | The WPT annunciator: true while the lamp is lit |
+| `L:KLN89_MsgLight` | bool | The MSG annunciator: true while the lamp is lit |
+| `L:KLN89_Rs232OutputTransmitted` | bool | True while the unit transmits on its RS-232 output |
+
+**`L:KLN89_HSI_TF_FLAGS`** stands for three outputs of the real unit at once: the lateral flag (IM 1-3, 2-5), the
+superflag (IM 1-3, 2-6) and the TO/FROM pair (IM 1-4, 2-8). The real unit shows TO only while the desired course lies
+within 85° of the bearing to the active waypoint and FROM only within 85° of its reciprocal; between them it shows
+neither, while the deviation and its flag stay valid. That gives the KLN 89 a fourth state, which the KLN 90B's LVar
+does not have:
+
+| Value | Flag | TO/FROM indicator | When |
+|---|---|---|---|
+| 0 | in view | empty | Flagged: no valid navigation (nothing active, no fix), or the unit off |
+| 1 | out of view | TO | The desired course within 85° of the bearing to the active waypoint |
+| 2 | out of view | FROM | The desired course within 85° of the reciprocal of that bearing |
+| -1 | out of view | empty | Valid, while the desired course is between 85° and 95° off the bearing to the active waypoint, on either side |
+
+0 keeps the KLN 90B's meaning of flagged, and a positive value means a TO/FROM indication, so an aircraft that draws
+its flag for 0 and TO and FROM for 1 and 2 shows a clean window for -1 without a change. An aircraft that tests for
+"not 0" to hide its flag handles -1 right as well; one that treats anything but 1 as FROM does not.
+
+**The lamps** (IM 1-3, 2-5; 3-66): WPT flashes while the waypoint alert runs before a turn and is steady during the
+turn; MSG flashes while a message is unread and is steady while only read ones are listed (it is on whenever the
+message prompt is on). Both are written in the phases they are lit, so the LVar itself flashes: the aircraft draws it
+as it is.
+
+**`L:KLN89_Rs232OutputTransmitted`** is fictional: no pin says whether a transmitter sends. It is false while the unit
+is off and while it boots, and true from the Self Test page on (or from the first page, at a start with the engine
+running). An EFIS or a moving map that takes the navigation data over RS-232 cannot see when the data stop, so the
+aircraft reads this instead. A unit disabled for hot swapping keeps the value it had until a power change, which writes false.
+
+**The self test** (3-3; IM 2-66 to 2-68): while the Self Test page shows, the outputs carry the fixed test values
+until the pilot approves `Ok?`: a distance of 34.5 nm, the deviation half scale right, FROM, the RMI bearing 130°,
+the desired track 315°, both approach lamps (`GPS APPROACH MODE` 3) and the WPT and MSG lamps lit steady. A start
+with the engine running shows no Self Test page and has no self test, unless its boot hung.
+
+At every power change the unit writes the null state of these LVars: 0 for the flag, the bearing and both lamps, false
+for `L:KLN89_Rs232OutputTransmitted`. They stand for wires of the real unit, so they are written whatever
+`Output.WriteGPSSimVars` says.
+
+### Written by the aircraft
+
+The runtime overrides and the hot-swap switch. All are fictional: a real installation's wiring does not change in
+flight. The unit polls them every 100 ms once its boot is done; before that it follows only its knob.
+
+| LVar | Unit | Meaning |
+|---|---|---|
+| `L:KLN89_Disabled` | bool | 1 takes the unit out of the aircraft for hot swapping, without a power-off; 0 puts it back |
+| `L:KLN89_ElectricitySimVarIndex` | number | The index of the SimVar of `Input.ElectricitySimVar`, for a name that ends in `:<index>` |
+| `L:KLN89_ObsSource` | enum | Overrides `Input.ObsSource`: 0 none, 1 or 2 the indicator of NAV 1 or NAV 2 |
+| `L:KLN89_WriteGpsSimvars` | bool | Overrides `Output.WriteGPSSimVars` |
+
+The unit seeds `L:KLN89_ObsSource`, `L:KLN89_WriteGpsSimvars` and, when the name has an index,
+`L:KLN89_ElectricitySimVarIndex` with the `panel.xml` values at its boot, so an aircraft writes them only to change
+them.
+
+- **Hot swap.** Disabled, the unit stops its ticks, leaves keyboard mode, takes no H event, and releases the GPS
+  (`GPS OVERRIDDEN` false) so that another unit can write the GPS SimVars. Its power still follows the electricity
+  SimVar, and a power change writes the null state of its LVars, but it neither writes nor claims the GPS SimVars.
+  Put back, it resumes where it left off, claims the GPS again and writes the null state of the GPS SimVars once, so
+  that its next tick writes its own values over the other unit's.
+- **`L:KLN89_WriteGpsSimvars`.** Switched off, the unit releases the GPS and writes no GPS SimVar from then on.
+  Switched on, it claims the GPS and writes the null state of the GPS SimVars once. While the unit is disabled a
+  switch is only recorded, and the resume acts on it.
+- **`L:KLN89_ObsSource`** takes effect at the unit's next read of the indicator.
+
+## SimVars
+
+### Read
+
+| SimVar | Meaning |
+|---|---|
+| The SimVar `Input.ElectricitySimVar` names | The aircraft's power (IM 1-1, 2-7), as a bool. The first reading after the boot applies at once; a later loss rides through a short interruption, as on the KLN 90B |
+| `GPS DRIVES NAV1` | Whether the GPS is displayed on the indicator |
+| `Nav OBS:1` or `Nav OBS:2` | The selected course, by `Input.ObsSource`, while the GPS is displayed |
+| `PRESSURE ALTITUDE` | The encoding altimeter, with `Input.AltimeterInterfaced` |
+| `ENG COMBUSTION:1` | Once at the start: a flight that starts with the engine running powers the unit on at once |
+
+### Written: the GPS SimVars
+
+The unit writes the sim's GPS SimVars with the names, units and rules of the KLN 90B, so that the sim's autopilot in
+GPS mode flies by it. All of them are written only while `Output.WriteGPSSimVars` holds (`L:KLN89_WriteGpsSimvars` at
+runtime), and the unit claims them with `GPS OVERRIDDEN` at its boot, at every power change and when it is put back
+after a hot swap. At those times it also writes their null state, so that a unit that is off leaves an autopilot no
+frozen course or deviation.
+
+Each stands for an output of the real unit: an analog pin, or an item of its RS-232 output (IM A-8 to A-13), or it is
+fictional, as `src/data/NavOutputs.ts` says at each write.
+
+| SimVar | Meaning | Real output |
+|---|---|---|
+| `GPS OVERRIDDEN` | The unit's claim of the GPS SimVars | fictional |
+| `GPS WP CROSS TRK` | The cross track, filtered as the D-bar's circuit, 16 times a second | lateral deviation (IM 1-3, 2-6) |
+| `GPS CDI SCALING` | The CDI's full scale | lateral deviation |
+| `GPS IS ACTIVE WAY POINT`, `GPS IS ACTIVE FLIGHT PLAN` | Valid lateral guidance | lateral superflag (IM 1-3, 2-6) |
+| `GPS WP DESIRED TRACK` | The desired track, magnetic; the selected course in OBS mode | RS-232 item I |
+| `GPS WP TRACK ANGLE ERROR` | The desired track less the track | fictional |
+| `GPS OBS VALUE` | The OBS course, 0 without one | RS-232 item I in OBS mode |
+| `GPS WP BEARING`, `GPS WP TRUE BEARING` | The bearing for the autopilot, magnetic and true | RS-232 item L; the true form is fictional |
+| `GPS WP DISTANCE` | The distance to the active waypoint | RS-232 item E |
+| `GPS POSITION LAT`, `GPS POSITION LON` | The position | RS-232 items A and B |
+| `GPS GROUND SPEED` | The groundspeed | RS-232 item D |
+| `GPS GROUND MAGNETIC TRACK`, `GPS GROUND TRUE TRACK` | The track | RS-232 item C; the true form is fictional |
+| `GPS MAGVAR` | The variation at the aircraft | RS-232 item Q |
+| `GPS WP NEXT ID`, `GPS WP NEXT LAT`, `GPS WP NEXT LON` | The active waypoint | RS-232 item K and item w |
+| `GPS WP PREV VALID`, `GPS WP PREV ID`, `GPS WP PREV LAT`, `GPS WP PREV LON` | The waypoint before it | RS-232 item w |
+| `GPS FLIGHT PLAN WP COUNT`, `GPS FLIGHT PLAN WP INDEX` | The legs of the active flight plan and the active one | RS-232 item w |
+| `GPS IS APPROACH ACTIVE` | An approach mode | RS-232 item t |
+| `GPS APPROACH MODE` | 0 en route, 1 armed, 2 active, 3 the self test (both lamps) | approach arm and active lamps (IM 1-3, 2-5) |
+| `K:GPS_OBS_ON`, `K:GPS_OBS_OFF` | The OBS mode, sent as events | RS-232 item t |
+| `GPS GSI SCALING`, `GPS VERTICAL ANGLE`, `GPS VERTICAL ANGLE ERROR`, `GPS VERTICAL ERROR`, `GPS HAS GLIDEPATH` | Constants, 0 and false | fictional: the vertical pins are reserved (IM 1-3, 2-5 to 2-7) |
+
+Until the approach modes are built, the mode is always en route, so `GPS APPROACH MODE` is 0 except during the self
+test and `GPS IS APPROACH ACTIVE` is false.
+
+## `panel.xml`
+
+The unit reads the `<Instrument>` of the aircraft's `PlaneHTMLConfig` whose `<Name>` is **`KLN89`**. Without one,
+every key has its default. A dotted key is a nested element: `Input.ElectricitySimVar` is
+`<Input><ElectricitySimVar>…</ElectricitySimVar></Input>`. A rejected value gets its default and is listed on an error
+page at the start.
+
+```xml
+<PlaneHTMLConfig>
+    <Instrument>
+        <Name>KLN89</Name>
+        <Approval>Approach</Approval>
+        <Input>
+            <AltimeterInterfaced>true</AltimeterInterfaced>
+            <ObsSource>1</ObsSource>
+            <ElectricitySimVar>CIRCUIT ON:12</ElectricitySimVar>
+        </Input>
+        <Output>
+            <WriteGPSSimVars>true</WriteGPSSimVars>
+        </Output>
+    </Instrument>
+</PlaneHTMLConfig>
+```
+
+| Key | Values | Default | Meaning |
+|---|---|---|---|
+| `Approval` | `VFR`, `EnRoute`, `Approach` | `Approach` | What the unit is approved for (1-2). The real unit's factory setting is VFR |
+| `Input.AltimeterInterfaced` | `true`, `false` | `true` | Whether an encoding altimeter is connected |
+| `Input.ObsSource` | 0, 1, 2 | 1 | Which indicator's selected course the unit reads; 0 is none. `L:KLN89_ObsSource` overrides it |
+| `Input.ElectricitySimVar` | a SimVar name | empty | The bool SimVar of the aircraft's power (IM 1-1, 2-7). Empty: the unit follows only its knob. A name ending in `:<index>` takes the index from `L:KLN89_ElectricitySimVarIndex` |
+| `Output.WriteGPSSimVars` | `true`, `false` | `true` | Whether the unit writes and claims the sim's GPS SimVars. Fictional. `L:KLN89_WriteGpsSimvars` overrides it |
+
+Only `true` and `false` count as booleans. The keys of the air data computer and of the heading input do not exist yet.
+
+## What the KLN 89 does not have, and why
+
+- **No roll steering.** The KLN 89 has no ARINC 429 output at all (IM 1-2 to 1-4, 2-4 to 2-8); an autopilot couples to
+  it in NAV mode on the analog deviation (1-1). So neither `L:KLN90B_RollCommand` nor `GPS COURSE TO STEER` is
+  written. An autopilot in GPS mode follows the GPS SimVars above.
+- **None of the KLN 90B's other ARINC 429 LVars:** no `L:KLN89_XTK`, no integrity warning, no
+  `Arinc429OutputTransmitted`. The RS-232 output's LVar takes the last one's place.
+- **No `AnnunTest`.** The KLN 89 has no lamp test signal; on the self test its lamp outputs light every lamp
+  themselves (`L:KLN89_WptLight`, `L:KLN89_MsgLight` and `GPS APPROACH MODE` 3). The KLN 90B's LVar is deprecated
+  there too (#451).
+- **No brightness LVar, ever.** The KLN 90B has one for its external brightness knob. The KLN 89's brightness is
+  automatic, with its minimum set on its own pages.
+- **No times.** `GPS WP ETE`, `GPS WP ETA`, `GPS ETE` and `GPS ETA` are not written: no output of the KLN 89 carries a
+  time to go or an arrival time (IM A-9 to A-12), and an autopilot does not need one.
+- **No course output.** The KLN 89 drives no course pointer, so it writes no `K:VOR1_SET` and has no override of the
+  course target.
+- **Not yet:** the approach lamps ARM and ACTV outside the self test, the GPS APR switch and the FCS LOC ENG discrete
+  come with the approach modes; the altitude alert lamp and its audio with altitude alerting; the heading input and
+  the air data computer with their keys.

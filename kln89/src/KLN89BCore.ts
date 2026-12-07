@@ -582,7 +582,7 @@ export class KLN89BCore {
         this.pageManager.bootDone(readyProps);
         //The poll starts when the boot is done, as the KLN 90B builds its SimVarSync after the awaits of its boot (spec of
         //session 9, section 7.1): the Power-On page's own timer and the boot's continuation do not stop with the ticks.
-        //Until here the unit follows its knob and the engine-running start; the first poll reads the power at once
+        //Until here the unit follows its knob and the engine-running start; the first poll reads the power one SYNC_TICK (100 ms) after it
         this.simVarSync = new SimVarSync(this.powerSupply, planeSettings, interconnect, this.tickController, this.hardware, navOutputs, this.pageManager);
         console.log(`KLN 89B ${VERSION} ready`);
 

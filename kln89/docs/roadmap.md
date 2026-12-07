@@ -25,8 +25,9 @@ Guide* (006-08786-0000). A file named without a project (`NavCalculator.ts`) is 
 - What the KLN 90B has and the guide does not describe: **keyboard input**, the **EFB import and export** of the
   route, the **mirror of FPL 0 in the sim's flight planner**, **hot swapping**, and **fast GPS acquisition** on a page
   of fictitious settings like the KLN 90B's.
-- The outputs an aircraft needs to fly with the unit: the GPS SimVars, the deviation and course signals, the
-  autopilot steering and the annunciators.
+- The outputs an aircraft needs to fly with the unit: the GPS SimVars, the deviation, flag and TO/FROM signals, the
+  RMI bearing and the annunciators. No roll steering: the KLN 89 has no ARINC 429, and an autopilot couples to it on
+  the analog deviation (1-1; the maintainer, 2026-12-07, session 9).
 - What a sim needs and a real unit does not: a unit that is ready at once when the flight starts with the engine
   running (sessions 2 and 3).
 
@@ -159,10 +160,12 @@ The chosen order has four deliberate departures from the guide's page order:
   day it is written.
 - **The KLN 89's text is its own.** Mixed case, its own abbreviations and prompts, its own number formats. A text
   carried over from the KLN 90B needs its evidence in the KLN 89 guide or the trainer.
-- **Storage.** Every key starts with `KLN89B.`, and the saved formats are the KLN 89's own (CLAUDE.md). Each session
-  that saves something adds a test that a KLN 90B key is neither read nor written.
-- **Borrowed names stay behind constants** (`HEvents.ts`, `BorrowedIdentity.ts`, and from session 9 on the LVars and
-  SimVars an aircraft reads). The identity change replaces them in one place, whenever it comes (block 22).
+- **Storage.** Every key starts with `KLN89.` (`KLN89B.` until session 9), and the saved formats are the KLN 89's own
+  (CLAUDE.md). Each session that saves something adds a test that a KLN 90B key is neither read nor written.
+- **Borrowed names stay behind constants** (`HEvents.ts`, `BorrowedIdentity.ts`, the package's file names). The LVars
+  are the unit's own since session 9 (`L:KLN89_*`, `LVars.ts`), and so are the `panel.xml` instrument name `KLN89`,
+  the storage prefix and the internal events. The identity change replaces the borrowed rest in one place, whenever it
+  comes (block 22).
 - **Tests** have the three stages of the KLN 90B: unit, render (reads the 23 by 4 screen) and flight. The KLN 90B's
   harness moves to `klncore/testing/` piece by piece. A behavior gets its test at the cheapest stage that can see it.
 - **Tick cost** is measured where a block says so, by the rule of the root CLAUDE.md.
@@ -268,7 +271,7 @@ design says that it is one.
 | 7b | Nearest: SUA 1 and 2, FSS, CTR | done, 2026-12-06 |
 | 8a | Direct To, the status column, NAV 1 and the waypoint alert | done, 2026-12-06 |
 | 8b | The message page, NAV 2, NAV 3 and the active waypoint over a power cycle | done, 2026-12-07 |
-| 9 | Outputs to the aircraft | open |
+| 9 | Outputs to the aircraft | done, 2026-12-07 |
 | 10 | Flight plan pages | open |
 | 11 | Flying the flight plan | open |
 | 12 | The NAV 4 map | open |
@@ -1120,6 +1123,62 @@ active waypoint over a power cycle.
 
 ### 9. Outputs to the aircraft
 
+**Done 2026-12-07** on the branch `kln89-session9-outputs`. The design is
+[docs/superpowers/specs/2026-12-07-session-9-outputs-design.md](superpowers/specs/2026-12-07-session-9-outputs-design.md),
+the plan [docs/superpowers/plans/2026-12-07-session-9-outputs.md](superpowers/plans/2026-12-07-session-9-outputs.md),
+[docs/architecture.md](architecture.md) describes what was built (Core 1, Core 3, Core 4, Core 5, Core 13, Core 14,
+Core 15, UI 4, UI 7 and UI 13), and the new [docs/aircraft-interface.md](aircraft-interface.md) lists every H event,
+LVar, SimVar and `panel.xml` key for aircraft developers until the wiki has pages for the KLN 89. Nothing moved to the
+core: the KLN 90B's `SensorsOut` is mostly ARINC 429 and failure ports, and its `SimVarSync` imports the KLN 90B's UI,
+so the KLN 89 has its own of both.
+
+The unit's identity became `KLN89`, without the B, as a commit of its own before the outputs (the maintainer,
+2026-12-07): the `panel.xml` instrument name, the storage prefix `KLN89.<ATC MODEL>.profile_1` (the data saved under
+`KLN89B.` is not migrated), the internal events `KLN89_Internal_*` and every LVar, `L:KLN89_*`, the power knob's and the
+pulled inner knob's included. Only the H events, the names of `BorrowedIdentity.ts` and the package's file names stay
+borrowed; file and class names keep `KLN89B`. Then the outputs: `Interconnect` has one port per real interface, each
+documented with its pins and IM pages; `KLN89BNavOutputs(bus, interconnect, hardware)` writes every output on its
+port with a `//Real unit:` comment of its pin, its signal and its page; the TO/FROM output `L:KLN89_HSI_TF_FLAGS` with
+the real unit's band of 85 degrees and the fourth state -1 (`data/ToFromOutput.ts`); the RMI bearing on the OBI bus;
+`GPS OBS VALUE` and the mode; the WPT and MSG lamps, written by the status column; the self test on the Self Test page;
+`L:KLN89_Rs232OutputTransmitted`; the claim of the GPS SimVars at the boot; `Input.ElectricitySimVar` with
+`L:KLN89_ElectricitySimVarIndex`; and `SimVarSync`, polled every 100 ms from the boot's end, with the aircraft's power,
+the hot-swap switch `L:KLN89_Disabled` (`Hardware.isDisabled`) and the overrides `L:KLN89_ObsSource` and
+`L:KLN89_WriteGpsSimvars`. `PageProps` has `outputs`. Not written, by the maintainer's decisions: roll steering, the
+ARINC 429 LVars, `AnnunTest`, a brightness LVar (never) and the times `GPS WP ETE`, `GPS WP ETA`, `GPS ETE`,
+`GPS ETA`. A flight test flies a Direct To and holds the TO flag, the RMI bearing and the WPT lamp before the waypoint
+and FROM past it. Against the plan and the roadmap's block:
+
+- **The block's "Done when" named the unit's steering:** there is none (above). The flight test flies by the GPS
+  SimVars, as the tests of session 8a do.
+- **The NAV/GPS switch and its annunciator are not built:** the switch selects what the indicator shows and is the
+  aircraft's; the unit reads whether the GPS is displayed (`GPS DRIVES NAV1`), as it has since session 2. No pin of the
+  KLN 89 drives that lamp in the pin lists the design read (IM 2-4 to 2-11).
+- **The plan's test case of the band was wrong** (a ruling of the build): its case `(2, 268, 2)` puts the course and
+  the bearing 94 degrees apart, inside the band, so it gives -1, not FROM. It became the cases `(2, 268, -1)` and
+  `(2, 266, 2)`.
+- **The course message's test of the self test** (a ruling of the build): the guard that `CourseMessage` records no
+  track during the self test matters only with a fix during the self test and a Direct To set at `Ok?` before the next
+  calculation tick, so the test builds exactly that state.
+- **`KLN89BNavOutputs` takes the `Hardware`** (a ruling before the build): the hot swap needs the outputs to know
+  whether the unit is disabled at a power change, so the hot-swap task added the parameter to the constructor of the
+  earlier tasks.
+- **The first reading of the aircraft's power applies at once, without a ride-through:** that is the core's
+  `PowerSupply` rule, which the KLN 89 takes as it is (a unit that loads without power must not ride through a loss
+  that did not happen). Only later losses ride through.
+- **The lamps come from the status column under every overlay:** the column ticks, hidden, under every full-screen
+  page, so the MSG lamp follows the prompt's state under the message page and the start-up pages too, which is meant.
+- **The design said a test pins the guard of `onPowerChange`** through the override of `Output.WriteGPSSimVars`
+  (section 7.3, corrected there). What the tests pin is the behavior: a power cycle with the override off writes no
+  GPS SimVar. The early return in `claimGps()` mirrors the KLN 90B's `reset()` and is redundant, because every write
+  in it goes through `gps()`; no test can tell it from its absence.
+- **The entries of "Left for later" under session 9** are all done: the self test's values and lamps, the aircraft's
+  power with the ride-through test during the start-up, the test of `InputsTick.onTicksStopped` (through the hot
+  swap), the guard of `onPowerChange` (above), and the claim at the boot.
+- **No tick cost was measured:** the poll reads a handful of SimVars every 100 ms, as the KLN 90B's does, and the
+  outputs add a few writes per calculation and per display tick.
+- **No trainer check:** the trainer cannot show external outputs ("What the trainer cannot show").
+
 **Goal:** the aircraft follows the unit. From here on the maintainer can fly every later session's work.
 
 - **Guide:** 3-66 to 3-67 (remote annunciators), 3-3 (what the self test puts on the outputs), 1-1 (interfaces).
@@ -1351,9 +1410,10 @@ approach aircraft developers in the later stages of this roadmap, once the unit 
 they answer decides whether the identity changes before this session, in it, or only after a first test version
 that still has the KLN 90B's identity. Ask the maintainer where this stands before planning the block.
 
-- **The identity change:** the unit's own package paths, file names, custom element, H events, LVars and
-  configuration keys in place of every borrowed one (CLAUDE.md, "Temporary"), and the panel the display is laid out
-  for. It can come at any time after session 9, because every borrowed name sits behind a constant. Only with its
+- **The identity change:** the unit's own package paths, file names, custom element and H events in place of every
+  borrowed one (CLAUDE.md, "Temporary"), and the panel the display is laid out for. The LVars (`L:KLN89_*`), the
+  `panel.xml` instrument name `KLN89`, the storage prefix `KLN89.` and the internal events are the unit's own already
+  since session 9 (the maintainer, 2026-12-07); the identity is `KLN89`, without the B. It can come at any time after session 9, because every borrowed name sits behind a constant. Only with its
   own identity can the unit be installed beside the KLN 90B, so only then can an aircraft swap between the two.
 - **Release preparation:** a sample `panel.xml` and `panel.cfg`; the documentation for aircraft developers and for
   pilots; the public contract written into CLAUDE.md, which from the release on may not break.
@@ -1411,21 +1471,6 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-**Session 9:**
-
-- The fixed values the self test puts on the outputs and the annunciators it lights (3-3).
-- The aircraft's power, and with it a test that a short power loss rides through the start-up: it needs the power
-  input, which the KLN 89 does not have before this session.
-- `InputsTick.onTicksStopped` passes the stop of the ticks on to the receiver, and no test can observe that call: the
-  KLN 89 stops its ticks only at a power-off, where the receiver's own power handler makes the call do nothing. Check
-  it with a test when the hot swap exists.
-- With `Output.WriteGPSSimVars` off, `KLN89BNavOutputs.onPowerChange` leaves the outputs' state alone, as the KLN 90B's
-  `reset()` returns early, and no test can observe it: the key is a static `panel.xml` value, so the null port stays
-  for good. Pin the guard if the key becomes switchable at runtime.
-- The KLN 89 claims the GPS SimVars (`GPS OVERRIDDEN`) first at its first power change, not at the boot as the KLN
-  90B's `SensorsOut` constructor does (#458, a reason of the failure system). Decide with the other outputs whether
-  the boot claims them.
-
 **Session 10:**
 
 - Check in the trainer whether a prompt in the page area (`Use?` of a flight plan) loses its underline on the dark
@@ -1475,6 +1520,9 @@ What a session could not finish, under the session that will take it.
   (the trainer, 2026-12-06: the cursor goes to `Leg`, the Ent prompt goes off, and the outer knob clockwise returns to
   the ident); the outer knob stops at the first character until then (`SaveWaypointPage.tsx`, design of session 8b,
   section 8.2).
+- The outputs in OBS mode (design of session 9, section 2): `GPS OBS VALUE` and `GPS WP DESIRED TRACK` carry the
+  selected course (RS-232 item I) and the TO/FROM band is taken from the OBS course (`data/ToFromOutput.ts`); the
+  outputs pass the engine's values through, but no test holds them in OBS mode, which has no button until then.
 - The messages of the mode and the variation, among them `Adj Nav Crs to` with a course the unit can read, and the
   mapping of the engine's `NavMessage` to the KLN 89's texts (design of session 8b, section 2). The course message
   after a Direct To holds in Leg mode only (B-3), which is the only mode until then (`data/CourseMessage.ts`).
@@ -1484,12 +1532,17 @@ What a session could not finish, under the session that will take it.
 - The barometer of the Self Test page as a field, with the barometer editor of ALT 1: the guide's step 4 on 3-3 hints
   that the page has another field than `Ok?`.
 - The beeps at the approval of the self test, with the altitude alert's tones.
+- The altitude alert's lamp and audio outputs (design of session 9, section 2), with their pins of the installation
+  manual and their LVars in `LVars.ts`.
 
 **Session 16:**
 
 - The Fuel on Board page of the start-up (3-7).
 - The `panel.xml` keys of the air data computer and of the heading input; `KLN89BPlaneSettings` holds them as
-  constants until then (none of either).
+  constants until then (none of either). With the heading input, decide whether the KLN 89 gets a runtime override of
+  it, as the KLN 90B's `L:KLN90B_HeadingInput` (design of session 9, section 2); `SimVarSync` has none until then.
+- The power monitor of SET 10 (design of session 9, section 2): the bus voltage reaches the unit only as the bool of
+  `Input.ElectricitySimVar` until then.
 
 **Session 17:**
 
@@ -1505,6 +1558,12 @@ What a session could not finish, under the session that will take it.
 
 - `DEGRD` on OTH 1 is judged against the en route limit of 2 NM (`EN_ROUTE_HAL_NM` in `Oth1Page.tsx`). Judge it
   by the alert limit of the flight phase when the approach modes have phases.
+- The approach lamps ARM and ACTV in flight (P891-17 and -18, IM 1-3, 2-5), the GPS APR switch (`EVT_APPR_ARM`, which
+  nothing handles yet) and the FCS LOC ENG discrete (design of session 9, section 2). `GPS APPROACH MODE` already
+  carries the mode from `setMode` (`data/NavOutputs.ts`), 0 until the approach modes exist, 3 during the self test.
+- The TO/FROM band is taken from `bearingToActive`, the bearing to the active waypoint, while the autopilot's bearing
+  is `bearingForAP`, which differs only on a DME arc (the DTK there). Check on an arc which bearing the real unit's
+  TO/FROM output follows; no test can tell the two before DME arcs exist (the review of session 9).
 
 **Session 21:**
 
@@ -1726,6 +1785,16 @@ hours), and the flight time is dashed from 100 hours and counts whole calculatio
       of its own state is not pinned; the overwrite of the active waypoint has no test of its own.
     - `Nav3Page`'s ETA has redundant guards (an ETE of null, nothing active) that no test can tell apart; the render
       test bounds the departure loosely, and the flight test pins it.
+- Session 9's untested paths (the reviews of 2026-12-07):
+    - The early return of `KLN89BNavOutputs.claimGps()` without `Output.WriteGPSSimVars` is redundant: every write in
+      it goes through `gps()`, so no test can tell it from its absence. The tests hold that a power cycle with the
+      override off writes no GPS SimVar.
+    - `toFromOutput` gives 0 for a null TO/FROM of the engine whatever the angles, but the KLN 89 reaches no state in
+      which the engine flags while it hands over valid angles, so ignoring the engine's flag in the outputs survives at
+      the render stage; the unit test of `ToFromOutput` holds it.
+    - The flight world of the outputs' flight test has no variation; the magnetic RMI bearing is held by the render
+      test with a variation of 5 degrees (`Navigation.test.ts`). The flight test sees the WPT lamp both lit and dark,
+      not its rate.
 - Two matters of the KLN 90B from the reviews of #570 are GitHub issues: #573 (the whole-area cylinder of #523 sees
   only the sectors inside the alert's circle; pinned by an `it.fails`) and #574 (the alert reads the GPS state after
   the search's await, not the state its circle was built for; not test-observable cheaply, so not pinned).
@@ -1779,7 +1848,7 @@ work in that area next, if one will.
 | Message page | 8b |
 | Messages of appendices B and C | with their function; audit in 17 |
 | Keyboard input | 4 |
-| Navigation outputs the tests fly by / every other output, the RMI, the NAV/GPS switch, the hot-swap switch | 8a / 9 |
+| Navigation outputs the tests fly by / every other output, the RMI, the aircraft's power, the hot-swap switch and the overrides (the NAV/GPS switch is the aircraft's) | 8a / 9 |
 | Waypoint and message annunciators / approach annunciators and the GPS APR switch | 9 / 19 |
 | Approach modes, RAIM, DME arcs / SID and STAR | 19 / 20 |
 | Flight plan mirror, EFB route | 21 |
@@ -1901,6 +1970,18 @@ work in that area next, if one will.
     - The engine moved in cuts and moves without a change of the KLN 90B's behavior, and its suite stayed green with
       only the changes "Against the plan" lists: the cuts by interfaces the KLN 90B already met made each move a
       change of paths.
+- **2026-12-07,** the close of session 9: block 9 done. The maintainer's decisions of the session: the identity
+  `KLN89`, without the B, for the `panel.xml` name, the storage prefix, the internal events and every LVar, ahead of
+  block 22, which keeps only the H events, the names in the sim, the package's files and the panel; no roll steering
+  and none of the ARINC 429 LVars; no `AnnunTest`, no brightness LVar ever, no fictional times; the TO/FROM output with
+  the real unit's band and a fourth state -1; `L:KLN89_Rs232OutputTransmitted` now. The first release's outputs lost
+  the autopilot steering, which the KLN 89 does not have. Every entry of "Left for later" under session 9 is done; new
+  entries under sessions 13, 14, 16 and 19 and the untested paths of the session. Learned:
+    - The reviewers' mutations that survived were again a rule held from one side: an approach mode in the self test
+      and the OBS key event never asserted, a lamp written on the other lamp's port, the poll after the boot, a switch
+      of an override while disabled, a transmitter state kept over a disable. Each output needs a test that names its
+      port and each of its states, and each override a test of each order of the events around it.
+    - A plan's test case that takes a boundary needs its arithmetic checked: a case meant for FROM lay inside the band.
 - **2026-12-07,** the close of session 8b: block 8b done, and with it the old block 8. The maintainer's decisions of
   the session: the Direct To survives a power-off shorter than 5 minutes, as on the KLN 90B; the remark limit is
   enforced and its refusal shows both texts; the message model moved to the core; the boot waits for the last active

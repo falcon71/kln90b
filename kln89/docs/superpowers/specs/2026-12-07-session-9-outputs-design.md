@@ -275,6 +275,9 @@ timer of its own, as the KLN 90B's.
 - **`L:KLN89_WriteGpsSimvars`** into `settings.output.writeGPSSimVars`; seeded from `Output.WriteGPSSimVars`. A
   change claims or releases `GPS OVERRIDDEN` (not while disabled), and a change to on writes the null state of the GPS
   SimVars once. This makes the guard of `onPowerChange` observable ("Left for later"), and a test pins it.
+  *Corrected at the close of the session (2026-12-07):* what the tests pin is the behavior, that a power cycle with
+  the override off writes no GPS SimVar. The early return in `KLN89BNavOutputs.claimGps()` mirrors the KLN 90B's
+  `reset()` and is redundant, since every write in it goes through `gps()`, so no test can tell it from its absence.
 - The settings object is the one parsed at the boot, mutated in place by the poll, as on the KLN 90B; `Interconnect`
   and `IndicatorInputs` read it at each access.
 - The parser seeds the LVars after the parse, as `KLN90BPlaneSettingsParser` does. The seeding writes the panel.xml
