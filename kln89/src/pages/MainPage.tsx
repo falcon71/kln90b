@@ -381,8 +381,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * outerLeft and their pairs; the approval of a waypoint handles both) is popped, and the knob acts on
      * the page beneath, until a page handles it: the KLN 89 trainer does so, as the KLN 90B's MainPage notes
      * (kln90b/docs/architecture.md, "MainPage dispatch rules"). The pulled inner knob goes only to the page's scan handler
-     * and never pops a page, as on the KLN 90B: the trainer evidence covers the outer and the inner knob only, so this is
-     * a working assumption.
+     * and never pops a page here, as on the KLN 90B: a working assumption. A page's own scan handler may pop it
+     * (popAndDispatch): the Direct To page does with its cursor off (the trainer, 2026-12-07).
      */
     onInteractionEvent(evt: string): boolean {
         const overlay = this.getOverlayPage();
@@ -644,8 +644,11 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         }
     }
 
-    /** Pops the pushed page on top and gives the event to the page beneath */
-    private popAndDispatch(evt: string): boolean {
+    /**
+     * Pops the pushed page on top and gives the event to the page beneath. A pushed page whose scan handler passes the
+     * pulled knob on calls it too (the Direct To page with its cursor off)
+     */
+    public popAndDispatch(evt: string): boolean {
         this.popPage();
         return this.onInteractionEvent(evt);
     }

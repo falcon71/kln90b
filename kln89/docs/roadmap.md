@@ -1077,6 +1077,13 @@ message and the flight timer. Against the plan and the roadmap's block:
   `report-session-8b-nav.md`.
 - **No tick cost was measured:** the only new search is NAV 2's nearest VOR every 10 s while the page shows, the
   search INT 2 and USR 2 already run, and the prompt's check of each message is a few comparisons per display tick.
+- **The Direct To page's cursor and its blank field** (the maintainer's sim check after the close of the block,
+  2026-12-07, and a trainer check the same day, `docs/kln89-trainer-data/2026-12-07/report-direct-to-cursor.md`): the
+  page of session 8a had no way to turn its cursor off, and its blank field did not flash. Fixed here: CRSR turns the
+  cursor off (the page id `DIR`, five steady dashes, the default or the typed letters dropped), CLR, ENT and D-> then do
+  nothing, and the knobs, pushed or pulled, close the page and act on the page beneath; CRSR turns it on again on a
+  blank field. A blank field shows five dashes over its underline that flash as a data field's. Session 8a's design had
+  the page consume both knobs and CRSR; that now holds only with the cursor on.
 - **The last waypoint of each waypoint page loads at the power-on** (the maintainer's sim check after the close,
   2026-12-07): a waypoint page loaded its type's last waypoint only when it was first shown, so it showed dashes for
   about a second, also after every power cycle. `data/LastWaypoints.ts` now loads each type's saved waypoint, or the
@@ -1620,7 +1627,8 @@ VOR 1; the cyclic choices of NAV 1 reset to the first at a power-on; CLR with th
 only; `CDI Scale:5.0nm` fixed in nm in every unit; turn anticipation on by default until SET 4 shows it; the left peg
 of the deviation bar at -37 dot columns, the bar at 36 and 37 columns between the full scale and the peg, the half
 scale rounded away from zero, and the triangle's dark outline horizontal only; the cursor's dark phase over the bar,
-for which no reading exists; no page bar while the Direct To page shows, and CRSR doing nothing there; the default
+for which no reading exists; no page bar while the Direct To page shows (CRSR there is now known: it turns the cursor
+off, the trainer record, 2026-12-07); the default
 ident only from a waypoint page of the tree, so that the approval and the creation pages fall back to the active
 waypoint; the approval of the active waypoint draws the arrow and shows the groundspeed in status row 1, as its page
 of the tree does (`WaypointConfirmPage.showsActiveWaypoint`); D-> over an approval page pushes a second Direct To

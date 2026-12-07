@@ -1035,14 +1035,19 @@ the one shown, wrapping; the cursor stays.
   page-area cells 4 to 8 of row 2, a `WaypointEditor` over all types with the approval and `'creation'`, and the page
   id `*CRSR*`. **The default ident** (3-33): the waypoint the page beneath shows (`FourLinePage.shownWaypoint()`, which
   `WaypointPage` gives, nearest included), else the active waypoint, else blank; a default shows in reverse video with
-  the Ent prompt (the editor's option `presented`), and an entry opened over it drops it (`opened`). CLR blanks a
-  default or an open entry and pops the page from a blank field, so that the page beneath shows as it was. ENT on a
-  default flies it at once (the recentering, when it is the active waypoint, 3-34); ENT on a typed ident goes through
-  its approval or the creation of a user waypoint; ENT on a blank field cancels the Direct To (3-35) and pops the page.
-  Flying is `ActiveWaypoint.directTo` from a temporary waypoint at the present position, then every pushed page closes
-  and NAV 1 shows (`MainPage.showFirstPage('NAV')`). The page consumes both knobs and CRSR, and NRST pops it before it
-  pushes the menu (`closesForNearestMenu`), and MSG drops it the same way (UI 2). The OBS branches of the KLN 90B's
-  page wait for session 13.
+  the Ent prompt (the editor's option `presented`), and an entry opened over it drops it (`opened`). A blank field shows
+  five dashes (the editor's option `empty`) over its underline, which flash as a data field's (the trainer, 2026-12-07).
+  CLR blanks a default or an open entry and pops the page from a blank field, so that the page beneath shows as it was.
+  ENT on a default flies it at once (the recentering, when it is the active waypoint, 3-34); ENT on a typed ident goes
+  through its approval or the creation of a user waypoint; ENT on a blank field cancels the Direct To (3-35) and pops
+  the page. Flying is `ActiveWaypoint.directTo` from a temporary waypoint at the present position, then every pushed
+  page closes and NAV 1 shows (`MainPage.showFirstPage('NAV')`). With the cursor on the page consumes both knobs. CRSR
+  turns the cursor off (the trainer, 2026-12-07): the default and an open entry are dropped, the field shows five steady
+  dashes, and `statusRow()` gives `DIR`; CLR, ENT and D-> then do nothing, and the knobs close the page and act on the
+  page beneath, the pushed ones by MainPage's rule for a pushed page (the page's knob handlers return false) and the
+  pulled one by its scan handlers, which call `MainPage.popAndDispatch`. CRSR turns the cursor on again on a blank
+  field. NRST pops the page before it pushes the menu (`closesForNearestMenu`), and MSG drops it the same way (UI 2).
+  The OBS branches of the KLN 90B's page wait for session 13.
 - **`Nav2Page`** (3-39; the trainer, 2026-12-06; design of session 8b, section 8.1), the present position. Row 0 is the
   title `>PRESENT POSN`, a `CyclicField` of two choices with the same text: CLR with the cursor on it switches the
   Ref format and the lat/lon format, kept in `memory.nav2Format` over page changes and reset to Ref at a power-on.

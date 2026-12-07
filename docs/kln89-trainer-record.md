@@ -2250,3 +2250,34 @@ repository. Observed unless marked.)
   plan restored). The Initialization page's `WPT:` was blank both times. The NDB case was not run.
 - Left behind: the trainer maximized on NAV 1, nothing active, FPL 0 empty, SET 2 at UTC; the user waypoints made by
   the check deleted again, but `A` moved to N 43°00.00' W 88°00.00' by the overwrite.
+
+**2026-12-07, after session 8b of the KLN 89: the Direct To page's cursor and its blank field** (the maintainer's sim
+check of the Direct To page, then an agent check of about 45 minutes on the KLN 89 trainer; every screen read dot by
+dot, bursts of shots where a flash matters; the VM was not started, stopped or reset, and the trainer was not
+relaunched. Cells are counted 0 to 22, the status column is cells 0 to 5; dot rows 0 to 8 of a text row, 8 the cursor's
+underline. All readings are in
+[kln89-trainer-data/2026-12-07/report-direct-to-cursor.md](kln89-trainer-data/2026-12-07/report-direct-to-cursor.md);
+the screenshots are in the maintainer's local library of trainer screenshots, `2026-12-07/direct-to-cursor/`, outside
+the repository. Observed unless marked.)
+- **The maintainer's observation in the sim:** the unit's Direct To page could not turn its cursor off, and its blank
+  field did not flash, where the trainer does both.
+- **A blank field** (D-> on NAV 1 with nothing active, on SET 2, and after CLR on a VOR 1 default, all alike): the page
+  id `*CRSR*`; each of the field's cells 11 to 15 shows the dash glyph on dot row 7 and the lit underline on dot row 8.
+  In the dark phase of the flash the five dashes go dark together and the underline stays lit. No reverse video, no
+  Ent prompt in either phase.
+- **A default shown** (VOR 1, D->): as in session 8a, the ident in reverse video with the Ent prompt, both dark
+  together in the dark phase.
+- **CRSR on the Direct To page** turns the cursor off from a default, a blank field and a typed entry alike: the field
+  shows five steady dashes (dot row 7 only, no underline, no reverse, nothing flashes), the default or the typed letter
+  is dropped, status row 3 shows `DIR` in cells 0 to 2 with cells 3 to 5 blank, and there is no Ent prompt.
+- **With the cursor off:** CLR and ENT do nothing (ENT starts no Direct To); D-> showed no visible change in three
+  presses. CRSR turns the cursor on again, always on a blank flashing field. The knobs close the page and act on the
+  page beneath: over NAV 1 inner right NAV 2, inner left NAV 4, outer right FPL 0, outer left ACT; over VOR 1 the inner
+  knob either way VOR 2, outer right NDB 1, outer left APT 1; over SET 2 inner right SET 3. Turning back shows the page
+  beneath, not the Direct To page.
+- **The pulled inner knob** with the cursor off also acts on the page beneath (one click each way over VOR 1: the next
+  VOR, and the other way the nearest VOR list). Medium confidence.
+- **A side finding, not looked into:** the first inner click on a blank field and on a default gave `A` with no
+  fill-in in this run, where the check of 2026-12-06 saw the fill-in after the first click on a default.
+- Left behind: the trainer maximized on NAV 1, nothing active, the cursor off, the knob pushed, no message pending; a
+  Direct To to Y78 found active was cancelled, the VOR pages left in the nearest VOR list. No user data changed.

@@ -341,17 +341,19 @@ document of `docs/`, not only in the roadmap.
     - **Navigation pages.** D-> pushes `DirectToPage` on the page stack over any page of the frame
       (`MainPage.directToPressed`; it closes an open entry of the page beneath first and does nothing on the Direct To
       page or during the start-up). Its field is a `WaypointEditor` over all types; the default is the page beneath's
-      `shownWaypoint()`, else the active waypoint, shown in reverse video with the Ent prompt. It consumes both knobs
-      and CRSR, and a Direct To flown closes every pushed page and shows NAV 1. `Nav1Page` (slot NAV 1) has the Direct
-      To symbol, the arrow and the ident, two `CyclicField`s whose texts are functions (the deviation indicator, `Fly`
-      and the CDI scale; `To`, `Fr` and `Vnv Off`), DTK and TK and the ETE; the choices live in the volatile memory.
-      `controls/displays/DeviationIndicator.tsx` draws the indicator in eleven cells from glyphs the font tool composes
-      (`deviationText`). The waypoint pages put the active arrow in cell 7 of row 0 (`WaypointPage.arrowCell`) while
-      they show the active waypoint. During the waypoint alert the arrow of NAV 1 or of the waypoint page, or else the
-      ident of the status column, goes dark on the dark tick. `Nav2Page` (slot NAV 2) has a `CyclicField` title that
-      switches the Ref format and the lat/lon format (`memory.nav2Format`); its `Ref` is a `WaypointEditor` over the
-      nearest VOR, looked up every 10 s while the page shows, and its radial and distance come from
-      `data/ReferenceMeasure.ts`, which INT 2 and USR 2 share. ENT with the cursor off and a fix pushes
+      `shownWaypoint()`, else the active waypoint, shown in reverse video with the Ent prompt; a blank field shows five
+      flashing dashes over its underline. With the cursor on it consumes both knobs; CRSR turns the cursor off (`DIR`,
+      five steady dashes, the default dropped), and then CLR, ENT and D-> do nothing and the knobs, pushed or pulled,
+      close the page and act on the page beneath. A Direct To flown closes every pushed page and shows NAV 1. `Nav1Page`
+      (slot NAV 1) has the Direct To symbol, the arrow and the ident, two `CyclicField`s whose texts are functions (the
+      deviation indicator, `Fly` and the CDI scale; `To`, `Fr` and `Vnv Off`), DTK and TK and the ETE; the choices live
+      in the volatile memory. `controls/displays/DeviationIndicator.tsx` draws the indicator in eleven cells from glyphs
+      the font tool composes (`deviationText`). The waypoint pages put the active arrow in cell 7 of row 0
+      (`WaypointPage.arrowCell`) while they show the active waypoint. During the waypoint alert the arrow of NAV 1 or of
+      the waypoint page, or else the ident of the status column, goes dark on the dark tick. `Nav2Page` (slot NAV 2) has
+      a `CyclicField` title that switches the Ref format and the lat/lon format (`memory.nav2Format`); its `Ref` is a
+      `WaypointEditor` over the nearest VOR, looked up every 10 s while the page shows, and its radial and distance come
+      from `data/ReferenceMeasure.ts`, which INT 2 and USR 2 share. ENT with the cursor off and a fix pushes
       `SaveWaypointPage` with the position frozen at the press: the ident (`controls/editors/IdentEditor.tsx`, no
       fill-in) defaults to the lowest free `USR##`, an ident a user waypoint has asks `Overwrite:`, and the save goes
       through the creation the USR pages share (`data/UserWaypointCreation.ts`) and shows USR 1 of the waypoint.

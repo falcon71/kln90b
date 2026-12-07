@@ -4,6 +4,8 @@ import {FourLinePage} from "./FourLinePage";
 import {CursorController, EnterResult} from "./CursorController";
 import {WaypointEditor} from "../controls/editors/WaypointEditor";
 import type {MainPage} from "./MainPage";
+import {EVT_SCAN_LEFT, EVT_SCAN_RIGHT} from "../HEvents";
+import {STATUS_COLUMNS} from "../Screen";
 
 type DirectToChildren = {
     ident: WaypointEditor,
@@ -11,6 +13,10 @@ type DirectToChildren = {
 
 /** A blank row of the page area */
 const BLANK_ROW = ' '.repeat(16);
+/** The field without an ident: five dashes, the glyph on dot row 7 (the KLN 89 trainer, 2026-12-07) */
+const DASHES = '_____';
+/** The page id in row 3 of the status column while the cursor is off (the KLN 89 trainer, 2026-12-07) */
+const PAGE_ID = 'DIR'.padEnd(STATUS_COLUMNS, ' ');
 
 /**
  * The Direct To page (3-32 to 3-35; the KLN 89 trainer, 2026-12-06; design of session 8a, section 7.2). D-> pushes it on
@@ -24,8 +30,10 @@ const BLANK_ROW = ' '.repeat(16);
  *
  * - **The default ident** (3-33): the waypoint the page beneath shows (a waypoint page, nearest included;
  *   FourLinePage.shownWaypoint), else the active waypoint, else blank. Rules 1 and 2 of 3-33 (FPL 0, NAV 4) come with
- *   sessions 10 and 12. A default shows in reverse video with the Ent prompt (WaypointEditorOptions.presented); a blank
- *   field shows its underline and no prompt (the trainer).
+ *   sessions 10 and 12. A default shows in reverse video with the Ent prompt (WaypointEditorOptions.presented). A blank
+ *   field shows five dashes over its underline, and on the dark tick of the flash the dashes go dark and the underline
+ *   stays lit, the look of a data field; no reverse video, no prompt (the trainer, 2026-12-07,
+ *   docs/kln89-trainer-data/2026-12-07/report-direct-to-cursor.md, section 1).
  * - **CLR** blanks a default or an open entry; on a blank field it pops the page, and the page beneath shows as it was,
  *   its cursor on the same field or off (the trainer).
  * - **ENT** on a default flies it at once, with no approval, also the active waypoint (the recentering, 3-34). ENT on a
@@ -34,10 +42,16 @@ const BLANK_ROW = ' '.repeat(16);
  *   KLN 90B). ENT on a blank field cancels the Direct To (3-35) and pops the page: the unit stays on the page beneath,
  *   with nothing active when FPL 0 is empty (the trainer). After every Direct To flown, every pushed page closes and NAV 1
  *   shows (the trainer).
- * - **The knobs:** the inner knob types into the field; the outer knob moves within an open entry and does nothing else.
- *   The page consumes both, so that no knob reaches the page beneath or the page tree (the trainer: the outer knob never
- *   left the page). D-> on the page does nothing until ACTIVATE (session 13); NRST pops it before it pushes the menu.
- * - **CRSR** does nothing: the cursor stays on the field (a call; the trainer was not asked).
+ * - **The knobs with the cursor on:** the inner knob, pushed or pulled, types into the field; the outer knob moves within
+ *   an open entry and does nothing else, so that no knob reaches the page beneath or the page tree (the trainer,
+ *   2026-12-06: the outer knob never left the page). D-> on the page does nothing until ACTIVATE (session 13); NRST pops
+ *   it before it pushes the menu.
+ * - **CRSR** turns the cursor off, from a default, a blank field or a typed entry alike: the default or the typed
+ *   letters are dropped, the field shows five steady dashes without the underline, the status column's row 3 shows
+ *   `DIR`, and nothing flashes, no Ent prompt (the trainer, 2026-12-07, section 3). With the cursor off CLR, ENT and D->
+ *   do nothing, and the knobs, pushed or pulled, close the page and act on the page beneath (MainPage's rule for a
+ *   pushed page that does not handle a knob; section 4 and 6); turning back shows the page beneath, the Direct To page
+ *   is gone (section 5). CRSR turns the cursor on again, always on a blank field (section 4).
  *
  * The OBS branches of the KLN 90B's page are left out until session 13: the mode is always Leg.
  */
@@ -60,6 +74,7 @@ export class DirectToPage extends FourLinePage {
         this.children = new UIElementChildren<DirectToChildren>({
             ident: new WaypointEditor(props, {
                 value: () => this.default,
+                empty: DASHES,
                 presented: () => this.default !== null,
                 opened: () => {
                     this.default = null;
@@ -83,6 +98,9 @@ export class DirectToPage extends FourLinePage {
     }
 
     public clear(): boolean {
+        if (!this.isCursorActive()) {
+            return true; //CLR does nothing with the cursor off (the trainer, 2026-12-07)
+        }
         if (this.cursorController.clear()) {
             return true; //An open entry closes, and the field is blank: its default went when the entry opened
         }
@@ -95,6 +113,9 @@ export class DirectToPage extends FourLinePage {
     }
 
     public async enter(): Promise<EnterResult> {
+        if (!this.isCursorActive()) {
+            return EnterResult.Handled_Keep_Focus; //ENT does nothing with the cursor off, no Direct To (the trainer, 2026-12-07)
+        }
         if (this.children.get('ident').isEntered) {
             return this.cursorController.enter();
         }
@@ -119,25 +140,29 @@ export class DirectToPage extends FourLinePage {
         this.mainPage.showFirstPage('NAV');
     }
 
-    /** The cursor stays on the field */
+    /**
+     * CRSR turns the cursor off and on (the trainer, 2026-12-07, sections 3 and 4). Off, the default and an open entry
+     * are dropped (the editor closes the entry when it loses the cursor); on again, the field is blank
+     */
     public cursorPressed(): boolean {
-        return true;
+        this.default = null;
+        return super.cursorPressed();
     }
 
-    public innerLeft(): boolean {
-        return true;
+    /**
+     * The pulled inner knob with the cursor off closes the page and acts on the page beneath, as the pushed knobs do
+     * (the trainer, 2026-12-07, section 6). With the cursor on the turn goes to the field as the pushed knob's (MainPage)
+     */
+    public scanLeft(): boolean {
+        return !this.isCursorActive() && this.mainPage.popAndDispatch(EVT_SCAN_LEFT);
     }
 
-    public innerRight(): boolean {
-        return true;
+    public scanRight(): boolean {
+        return !this.isCursorActive() && this.mainPage.popAndDispatch(EVT_SCAN_RIGHT);
     }
 
-    public outerLeft(): boolean {
-        return true;
-    }
-
-    public outerRight(): boolean {
-        return true;
+    public statusRow(): string | null {
+        return this.isCursorActive() ? null : PAGE_ID;
     }
 
     /** NRST pops the page before it pushes the menu, so that CLR on the menu returns to the page beneath (the trainer) */
