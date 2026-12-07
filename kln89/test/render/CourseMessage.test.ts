@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {flashLooks, loseFix, poweredUnit, poweredUnitWithoutFix, powerCycleToFrame, START_UP_MS} from '../harness/pages';
+import {flashLooks, loseFix, poweredUnit, poweredUnitWithoutFix, powerCycleToFrame, START_UP_MS, startedUnit} from '../harness/pages';
 import {BootOptions, HeadlessUnit} from '../harness/boot';
 import {testDatabase} from '../harness/navdata';
 import {SET5_KEY, typeIdent} from '../harness/identEntry';
@@ -259,6 +259,32 @@ describe('the course message over a power cycle (a call of the design, section 7
         const dtk = nav1Dtk(unit);
         expect(dtk).toMatch(/[0-9]/);
         expect(texts(props)).toEqual([`GPS Course is ${dtk}\u00B0`]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the self test leaves no track behind: the first Direct To after it compares against no track', async () => {
+        //The engine's desired track is a fixed 315 degrees during the self test (3-3). A Direct To along it, set right at
+        //the approval of Ok? before any calculation tick has navigated again, posts the message as the first Direct To
+        //after a power-on does: there is nothing to compare against. A later Direct To would not show it, because the
+        //first tick that navigates with nothing active raises the flag's event, which forgets the track
+        const {unit, props} = await startedUnit({facilities: testDatabase(), storage: {[SET5_KEY]: 'A'}});
+        //The receiver of a start by the knob is still searching: the fix at once, so that the self test's track is
+        //magnetic and could be kept
+        props.gps.gpsSatComputer.acquireAndUseSatellites();
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.memory.nav.isSelfTestActive).toBe(true);
+        expect(props.modeController.getDtkOrObsMagnetic()).toBeCloseTo(315, 6);
+        unit.panel.ent();
+        expect(props.memory.nav.isSelfTestActive).toBe(false);
+        const start = here(props);
+        directTo(props, start, waypointAt('NW', destination(start, 315, 30)));
+        for (let page = 0; page < 2; page++) {
+            await unit.ticks();
+            unit.panel.ent();
+        }
+        await unit.ticks(2 * CALC_TICK);
+        expect(nav1Dtk(unit)).toBe('315');
+        expect(texts(props)).toEqual(['GPS Course is 315\u00B0']);
         expect(unit.errors).toEqual([]);
     });
 });

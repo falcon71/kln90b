@@ -130,6 +130,8 @@ export class PageManager implements DisplayTickable {
      * start-up page. Without it the frame shows at once, as after a start with the engine running
      */
     public startMainPage(props: PageProps, firstOverlay?: (props: PageProps) => FullScreenPage): void {
+        //The boot ends here, on the Self Test page and at a start with the engine running alike
+        props.outputs.setRs232Transmitting(true);
         const last = props.memory.nav.startPageWaypoint;
         let firstPage: FourLinePage;
         if (last !== null && ICAO.getFacilityTypeFromValue(last.icaoStruct) === FacilityType.Airport) {

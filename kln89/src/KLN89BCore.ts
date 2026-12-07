@@ -335,8 +335,9 @@ export class KLN89BCore {
         this.bus.getSubscriber<PowerEvent>().on("powerEvent").handle(() => gps.reset());
 
         //The sensors of the core's navigation engine: the receiver, the indicator's course and the air data in, the GPS
-        //SimVars out (spec of session 8a, section 7.1). The outputs write their null state at every power change
-        const navOutputs = new KLN89BNavOutputs(this.bus, interconnect.gps);
+        //SimVars out (spec of session 8a, section 7.1), each through the port of its interface (spec of session 9, section
+        //4). The outputs claim the GPS and write their null state at the boot and at every power change
+        const navOutputs = new KLN89BNavOutputs(this.bus, interconnect);
         const sensors: NavSensors = {
             in: {
                 gps: gps,
@@ -497,6 +498,7 @@ export class KLN89BCore {
             nearestSua: nearestSua,
             modeController: modeController,
             messageHandler: this.messageHandler,
+            outputs: navOutputs,
         };
 
         //B-3: the course message after a Direct To, which reads the engine's desired track of the same tick

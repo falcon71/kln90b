@@ -5,33 +5,75 @@ import {Degrees, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
 import {SignalOutputFilter} from "@klncore/services/SignalOutputFilter";
 import {FilteredOutputs} from "@klncore/services/SignalOutputFillterTick";
 import {PowerEvent, PowerEventData} from "@klncore/PowerEvent";
-import {NULL_OUTPUT, OutputPort} from "../Interconnect";
+import {Interconnect, OutputPort} from "../Interconnect";
+import {LVAR_GPS_WP_BEARING, LVAR_HSI_TF_FLAGS, LVAR_MSG_LIGHT, LVAR_RS232_OUTPUT_TRANSMITTED, LVAR_WPT_LIGHT} from "../LVars";
+import {toFromOutput} from "./ToFromOutput";
+
+//"Real unit:" comments say how a real KLN 89 puts out each value. Pins and RS-232 items are those of the KLN 89's
+//installation manual (IM): the signals in 1-2 to 1-4, the pins in 2-4 to 2-8, the RS-232 output in appendix A, A-8 to
+//A-13. The KLN 89 has no ARINC 429 (spec of session 9, section 2), so where the KLN 90B's SensorsOut names a label, a
+//value here has its RS-232 item, its analog pin, or is fictional.
 
 /**
- * What the navigation engine writes: the sim's GPS SimVars, with the names, units and value rules of the KLN 90B's
- * SensorsOut (kln90b/src/Sensors.ts), which has the real unit's interface behind each of them. All of them go out
- * through the GPS port of the Interconnect, the null port without Output.WriteGPSSimVars.
+ * What the navigation engine writes, the KLN 89's counterpart of the KLN 90B's SensorsOut (kln90b/src/Sensors.ts): the
+ * sim's GPS SimVars, with the names, units and value rules of SensorsOut, each through the port of the interface the
+ * real unit uses for it (Interconnect, spec of session 9, section 4), and through Interconnect.gps(), which drops them
+ * without Output.WriteGPSSimVars.
  *
  * GPS WP CROSS TRK is the D-bar output: the core's SignalOutputFilter, written by the 16 Hz tick
  * (setFilteredOutputs) with the exact output, as the KLN 90B without a failed EEPROM (spec of session 8a, section 6.2).
- *
- * The setters of the outputs the KLN 89 does not have yet (the TO/FROM flag, the OBS course, the mode, the annunciators)
- * do nothing until session 9 builds the unit's outputs.
  */
 export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
 
-    /** The course last sent to the indicator; the unit sends none yet, but the engine reads what it was given */
+    /** The course last handed over by the engine, magnetic; the KLN 89 drives no course pointer, but the engine reads it */
     public obsOut: number | null = null;
+
+    /** The engine's TO/FROM of this calculation, kept for the band of the TO/FROM output (setWpBearing) */
+    private toFrom: boolean | null = null;
+    /** The desired course of this calculation, true, kept for the band of the TO/FROM output (setWpBearing) */
+    private dtkTrue: Degrees | null = null;
 
     private readonly xtkFilter = new SignalOutputFilter();
 
-    constructor(bus: EventBus, private readonly gps: OutputPort) {
+    constructor(bus: EventBus, private readonly interconnect: Interconnect) {
         bus.getSubscriber<PowerEvent>().on("powerEvent").handle(evt => this.onPowerChange(evt));
+        //The boot claims the GPS SimVars and writes their null state, as the KLN 90B's SensorsOut constructor, so that a
+        //GPS-coupled autopilot does not follow another unit's values until the first power change (spec of session 9,
+        //section 7.4)
+        this.claimGps();
+        this.setRs232Transmitting(false);
+    }
+
+    /**
+     * Says whether the RS-232 output transmits: false at the construction and at every power change, true when the boot
+     * ends (PageManager.startMainPage). The RS-232 output always carries the navigation data on the KLN 89, so no routing
+     * condition applies (the KLN 90B's TransmitterStatus)
+     */
+    public setRs232Transmitting(on: boolean): void {
+        //Real unit: fictional, no pin says whether a transmitter sends. Through the sim port, which never fails, and not
+        //through gps(): the LVar is no GPS SimVar, so it is written without Output.WriteGPSSimVars too
+        this.interconnect.sim.write(LVAR_RS232_OUTPUT_TRANSMITTED, SimVarValueType.Bool, on);
+    }
+
+    /** Lights or darkens the MSG annunciator; the status column's display tick calls it, which knows the flash phase */
+    public setMessageLight(lightOn: boolean): void {
+        //Real unit: the MSG annunciator, P891-16, pulled low (sinks up to 250 mA) to light a remote lamp, open when off
+        //(IM 1-3, 2-5). It is on whenever the M prompt is on (3-66): flashing with an unread message, steady with only read
+        //ones, and steady during the self test (the sample flight manual supplement of IM appendix B)
+        this.interconnect.msgAnnunciator.write(LVAR_MSG_LIGHT, SimVarValueType.Bool, lightOn);
+    }
+
+    /** Lights or darkens the WPT annunciator; the status column's display tick calls it, which knows the flash phase */
+    public setWptAlertLight(lightOn: boolean): void {
+        //Real unit: the WPT annunciator, P891-15, pulled low (sinks up to 250 mA) to light a remote lamp, open when off
+        //(IM 1-3, 2-5). It flashes during the waypoint alert before a turn, is steady from the start of the turn, and
+        //steady while the alert is on during the self test, which the engine sets (3-66, the sample flight manual supplement of IM appendix B)
+        this.interconnect.wptAnnunciator.write(LVAR_WPT_LIGHT, SimVarValueType.Bool, lightOn);
     }
 
     public setGpsOverriden(): void {
-        //Fictional, the sim's claim that this gauge writes the GPS SimVars
-        this.gps.write('GPS OVERRIDDEN', SimVarValueType.Bool, true);
+        //Real unit: fictional, the sim's claim that this gauge writes the GPS SimVars
+        this.interconnect.gps(this.interconnect.sim).write('GPS OVERRIDDEN', SimVarValueType.Bool, true);
     }
 
     public setXTK(xtk: NauticalMiles | null, scaling: number): void {
@@ -40,33 +82,52 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
     }
 
     private writeGpsXtk(xtk: NauticalMiles | null, scaling: number): void {
-        this.gps.write('GPS CDI SCALING', SimVarValueType.Meters, UnitType.NMILE.convertTo(scaling, UnitType.METER));
-        //Fictional, no output says whether there is an active waypoint (the KLN 90B's SensorsOut)
-        this.gps.write('GPS IS ACTIVE FLIGHT PLAN', SimVarValueType.Bool, xtk !== null);
-        this.gps.write('GPS IS ACTIVE WAY POINT', SimVarValueType.Bool, xtk !== null);
+        //Real unit: the scale of the lateral deviation, P892-11 +L against P892-12 +R (IM 1-3, 2-6). No pin and no RS-232
+        //item sends the scale as a value: it is how far off course the D-bar's full deflection stands
+        this.interconnect.gps(this.interconnect.analogNav).write('GPS CDI SCALING', SimVarValueType.Meters, UnitType.NMILE.convertTo(scaling, UnitType.METER));
+        //Real unit: the lateral superflag, P892-9: near the bus voltage while the deviation is valid, 3.5 V or less when
+        //it is not (IM 1-3, 2-6). Both SimVars stand for it, as the KLN 90B's SensorsOut writes both
+        const superflag = this.interconnect.gps(this.interconnect.superflag);
+        superflag.write('GPS IS ACTIVE FLIGHT PLAN', SimVarValueType.Bool, xtk !== null);
+        superflag.write('GPS IS ACTIVE WAY POINT', SimVarValueType.Bool, xtk !== null);
 
-        //The unit has no vertical deviation output. Written as constants
-        this.gps.write('GPS GSI SCALING', SimVarValueType.Meters, 0);
-        this.gps.write('GPS VERTICAL ANGLE', SimVarValueType.Degree, 0);
-        this.gps.write('GPS VERTICAL ANGLE ERROR', SimVarValueType.Degree, 0);
-        this.gps.write('GPS VERTICAL ERROR', SimVarValueType.Meters, 0);
-        this.gps.write('GPS HAS GLIDEPATH', SimVarValueType.Bool, false);
+        //Real unit: fictional, written as constants. The vertical deviation, its flag and its superflag have pins (P891-12
+        //and -13, P892-10, -13 and -14), but they are reserved for future use (IM 1-3, 2-5 to 2-7)
+        const sim = this.interconnect.gps(this.interconnect.sim);
+        sim.write('GPS GSI SCALING', SimVarValueType.Meters, 0);
+        sim.write('GPS VERTICAL ANGLE', SimVarValueType.Degree, 0);
+        sim.write('GPS VERTICAL ANGLE ERROR', SimVarValueType.Degree, 0);
+        sim.write('GPS VERTICAL ERROR', SimVarValueType.Meters, 0);
+        sim.write('GPS HAS GLIDEPATH', SimVarValueType.Bool, false);
     }
 
     /**
      * The D-bar output, filtered by its circuit (SignalOutputFilter), so written more often than once per second
      */
     public setFilteredOutputs(): void {
-        this.gps.write('GPS WP CROSS TRK', SimVarValueType.Meters, UnitType.NMILE.convertTo(this.xtkFilter.getCurrentValue(), UnitType.METER));
+        //Real unit: the lateral deviation, P892-11 +L against P892-12 +R, a differential pair of +/-300 mV range (IM 1-3,
+        //2-6). The digital cross track is RS-232 OUT item G, R or L and nm x 100 (IM A-10), which the sim has no SimVar
+        //for apart from this one
+        this.interconnect.gps(this.interconnect.analogNav).write('GPS WP CROSS TRK', SimVarValueType.Meters, UnitType.NMILE.convertTo(this.xtkFilter.getCurrentValue(), UnitType.METER));
     }
 
-    public setToFrom(_toFrom: boolean | null): void {
-        //Session 9
+    /**
+     * Only keeps the engine's value: the TO/FROM output needs the course and the bearing too, which the engine hands
+     * over later in the same calculation, so setWpBearing writes it
+     */
+    public setToFrom(toFrom: boolean | null): void {
+        this.toFrom = toFrom;
     }
 
+    /**
+     * GPS OBS VALUE is the course, magnetic, 0 without one. The KLN 89 drives no course pointer, so nothing else is
+     * written: the KLN 90B's K:VOR1_SET stands for an ARINC 429 label, and the KLN 89 has no ARINC 429
+     */
     public setObs(obsMag: number | null): void {
-        //What the engine handed over; the unit writes no course until session 9
         this.obsOut = obsMag;
+        //Real unit: RS-232 OUT item I desired track, which in OBS mode is the selected course, magnetic, in tenths of a
+        //degree (IM A-10)
+        this.interconnect.gps(this.interconnect.rs232Out).write('GPS OBS VALUE', SimVarValueType.Degree, obsMag === null ? 0 : obsMag);
     }
 
     /**
@@ -74,60 +135,100 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
      * course less the track, computed in true (the KLN 90B's SensorsOut.setDesiredTrack)
      */
     public setDesiredTrack(dtkTrue: Degrees | null, actualTrack: Degrees | null, magvar: Degrees): void {
+        this.dtkTrue = dtkTrue;
+        const rs232 = this.interconnect.gps(this.interconnect.rs232Out);
+        //Real unit: GPS WP TRACK ANGLE ERROR is fictional. No item carries it; a receiver can subtract item C magnetic
+        //track from item I desired track (IM A-9, A-10)
+        //Real unit: GPS WP DESIRED TRACK is RS-232 OUT item I desired track, magnetic, in tenths of a degree, the selected
+        //course in OBS mode, dashed while the nav flag is set (IM A-10)
         if (dtkTrue === null) {
-            this.gps.write('GPS WP TRACK ANGLE ERROR', SimVarValueType.Radians, 0);
-            this.gps.write('GPS WP DESIRED TRACK', SimVarValueType.Radians, 0);
+            rs232.write('GPS WP TRACK ANGLE ERROR', SimVarValueType.Radians, 0);
+            rs232.write('GPS WP DESIRED TRACK', SimVarValueType.Radians, 0);
         } else {
             if (actualTrack === null) {
-                this.gps.write('GPS WP TRACK ANGLE ERROR', SimVarValueType.Radians, 0);
+                rs232.write('GPS WP TRACK ANGLE ERROR', SimVarValueType.Radians, 0);
             } else {
-                this.gps.write('GPS WP TRACK ANGLE ERROR', SimVarValueType.Radians, UnitType.DEGREE.convertTo(NavMath.diffAngle(actualTrack, dtkTrue), UnitType.RADIAN));
+                rs232.write('GPS WP TRACK ANGLE ERROR', SimVarValueType.Radians, UnitType.DEGREE.convertTo(NavMath.diffAngle(actualTrack, dtkTrue), UnitType.RADIAN));
             }
-            this.gps.write('GPS WP DESIRED TRACK', SimVarValueType.Radians, UnitType.DEGREE.convertTo(MagVar.trueToMagnetic(dtkTrue, magvar), UnitType.RADIAN));
+            rs232.write('GPS WP DESIRED TRACK', SimVarValueType.Radians, UnitType.DEGREE.convertTo(MagVar.trueToMagnetic(dtkTrue, magvar), UnitType.RADIAN));
         }
     }
 
-    /** The bearing for the autopilot; the RMI's bearing (bearingToActive) has no output yet, session 9 */
-    public setWpBearing(bearingForAP: Degrees | null, _bearingToActive: Degrees | null, magvar: Degrees): void {
+    /**
+     * The TO/FROM output, the RMI's bearing and the autopilot's bearing. NavCalculator.setOutput calls this after
+     * setToFrom and setDesiredTrack, the last of the three, so the TO/FROM output is written here, once per calculation,
+     * with the course and the bearing of the same calculation
+     * @param bearingForAP the bearing for the autopilot, true; on a DME arc the DTK
+     * @param bearingToActive the bearing to the active waypoint, true
+     * @param magvar the variation at the aircraft
+     */
+    public setWpBearing(bearingForAP: Degrees | null, bearingToActive: Degrees | null, magvar: Degrees): void {
+        //The L:KLN89_* outputs stand for pins of the unit, so they are written whatever Output.WriteGPSSimVars says
+        //Real unit: the TO/FROM pair, P892-32 +TO against P892-33 +FROM, 100 to 900 mV positive for TO and negative for
+        //FROM, TO within 85 degrees of the bearing, FROM within 85 degrees of its reciprocal (IM 1-4, 2-8). Its 0 is the
+        //lateral flag, P891-10 against P891-11 (IM 1-3, 2-5), so it goes out on the superflag port, with the superflag
+        //P892-9 (IM 1-3, 2-6). -1 is the band between, in which the pair shows neither (data/ToFromOutput.ts)
+        this.interconnect.superflag.write(LVAR_HSI_TF_FLAGS, SimVarValueType.Enum, toFromOutput(this.toFrom, this.dtkTrue, bearingToActive));
+        //Real unit: the OBI bus, P891-7 sync, P891-8 clock, P891-9 data: the bearing to the active waypoint, serial, for
+        //the manufacturer's RMIs, or as sine and cosine through a KDA 692 (IM 1-2, 2-4, 2-5). Magnetic, as RS-232 item L
+        this.interconnect.obiBus.write(LVAR_GPS_WP_BEARING, SimVarValueType.Radians, bearingToActive === null ? 0 : UnitType.DEGREE.convertTo(MagVar.trueToMagnetic(bearingToActive, magvar), UnitType.RADIAN));
         this.writeGpsWpBearing(bearingForAP, magvar);
     }
 
     private writeGpsWpBearing(bearingForAP: Degrees | null, magvar: Degrees): void {
+        const rs232 = this.interconnect.gps(this.interconnect.rs232Out);
+        //Real unit: GPS WP BEARING is RS-232 OUT item L bearing to the active waypoint, magnetic, in tenths of a degree,
+        //dashed while the position flag is set (IM A-10). GPS WP TRUE BEARING is fictional, its true form: no item is
+        //true
         if (bearingForAP === null) {
-            this.gps.write('GPS WP BEARING', SimVarValueType.Radians, 0);
-            this.gps.write('GPS WP TRUE BEARING', SimVarValueType.Radians, 0);
+            rs232.write('GPS WP BEARING', SimVarValueType.Radians, 0);
+            rs232.write('GPS WP TRUE BEARING', SimVarValueType.Radians, 0);
         } else {
-            this.gps.write('GPS WP BEARING', SimVarValueType.Radians, UnitType.DEGREE.convertTo(MagVar.trueToMagnetic(bearingForAP, magvar), UnitType.RADIAN));
-            this.gps.write('GPS WP TRUE BEARING', SimVarValueType.Radians, UnitType.DEGREE.convertTo(bearingForAP, UnitType.RADIAN));
+            rs232.write('GPS WP BEARING', SimVarValueType.Radians, UnitType.DEGREE.convertTo(MagVar.trueToMagnetic(bearingForAP, magvar), UnitType.RADIAN));
+            rs232.write('GPS WP TRUE BEARING', SimVarValueType.Radians, UnitType.DEGREE.convertTo(bearingForAP, UnitType.RADIAN));
         }
     }
 
     public setDistance(distance: NauticalMiles | null): void {
-        this.gps.write('GPS WP DISTANCE', SimVarValueType.Meters, distance === null ? 0 : UnitType.NMILE.convertTo(distance, UnitType.METER));
+        //Real unit: RS-232 OUT item E distance to the active waypoint, nm x 10, dashed while the nav flag is set (IM A-10)
+        this.interconnect.gps(this.interconnect.rs232Out).write('GPS WP DISTANCE', SimVarValueType.Meters, distance === null ? 0 : UnitType.NMILE.convertTo(distance, UnitType.METER));
     }
 
-    public setWPTETE(ete: Seconds | null, eta: Seconds | null): void {
-        this.gps.write('GPS WP ETE', SimVarValueType.Seconds, ete ?? 0);
-        this.gps.write('GPS WP ETA', SimVarValueType.Seconds, eta ?? 0);
+    public setWPTETE(_ete: Seconds | null, _eta: Seconds | null): void {
+        //Real unit: nothing. No pin and no RS-232 item of the KLN 89 carries a time to go or an arrival time (IM A-9 to
+        //A-12), and an autopilot does not need one, so GPS WP ETE and GPS WP ETA are not written (spec of session 9,
+        //section 2)
     }
 
-    public setDestETE(ete: Seconds | null, eta: Seconds | null): void {
-        this.gps.write('GPS ETE', SimVarValueType.Seconds, ete ?? 0);
-        this.gps.write('GPS ETA', SimVarValueType.Seconds, eta ?? 0);
+    public setDestETE(_ete: Seconds | null, _eta: Seconds | null): void {
+        //Real unit: nothing, as setWPTETE: RS-232 OUT item l is only the distance to the destination (IM A-11), so GPS
+        //ETE and GPS ETA are not written (spec of session 9, section 2)
     }
 
-    /** The position, ground speed and track; the integrity warning has no output yet, session 9 */
+    /**
+     * The position, ground speed and track. The integrity warning is not written: the RS-232 output has a warnings item,
+     * a flag when the estimated position error exceeds 3.8 nm (IM A-10), but the sim has no SimVar for it, and the
+     * parameter, the RAIM integrity of the KLN 90B's ARINC 429 bit, is not that item. So it stays unused
+     */
     public setPos(pos: LatLonInterface | null, speed: Knots | null, track: Degrees | null, magvar: Degrees, _integrityWarning: boolean): void {
-        this.gps.write('GPS MAGVAR', SimVarValueType.Radians, UnitType.DEGREE.convertTo(magvar, UnitType.RADIAN));
-        this.gps.write('GPS POSITION LAT', SimVarValueType.Degree, pos === null ? 0 : pos.lat);
-        this.gps.write('GPS POSITION LON', SimVarValueType.Degree, pos === null ? 0 : pos.lon);
-        this.gps.write('GPS GROUND SPEED', SimVarValueType.MetersPerSecond, speed === null ? 0 : UnitType.KNOT.convertTo(speed, UnitType.MPS));
+        const rs232 = this.interconnect.gps(this.interconnect.rs232Out);
+        //Real unit: RS-232 OUT item Q magnetic variation, E or W and tenths of a degree, dashed while the position flag is
+        //set (IM A-10)
+        rs232.write('GPS MAGVAR', SimVarValueType.Radians, UnitType.DEGREE.convertTo(magvar, UnitType.RADIAN));
+        //Real unit: RS-232 OUT items A latitude and B longitude: N/S or E/W, degrees, minutes, hundredths of minutes,
+        //dashed while the position flag is set (IM A-9)
+        rs232.write('GPS POSITION LAT', SimVarValueType.Degree, pos === null ? 0 : pos.lat);
+        rs232.write('GPS POSITION LON', SimVarValueType.Degree, pos === null ? 0 : pos.lon);
+        //Real unit: RS-232 OUT item D ground speed in knots, dashed while the position flag is set (IM A-10)
+        rs232.write('GPS GROUND SPEED', SimVarValueType.MetersPerSecond, speed === null ? 0 : UnitType.KNOT.convertTo(speed, UnitType.MPS));
+        //Real unit: GPS GROUND MAGNETIC TRACK is RS-232 OUT item C magnetic track in degrees, dashed at a low ground speed
+        //(IM A-9). GPS GROUND TRUE TRACK is fictional, its true form: no item is true
         if (track === null) {
-            this.gps.write('GPS GROUND TRUE TRACK', SimVarValueType.Radians, 0);
-            this.gps.write('GPS GROUND MAGNETIC TRACK', SimVarValueType.Radians, 0);
+            rs232.write('GPS GROUND TRUE TRACK', SimVarValueType.Radians, 0);
+            rs232.write('GPS GROUND MAGNETIC TRACK', SimVarValueType.Radians, 0);
         } else {
-            this.gps.write('GPS GROUND TRUE TRACK', SimVarValueType.Radians, UnitType.DEGREE.convertTo(track, UnitType.RADIAN));
-            this.gps.write('GPS GROUND MAGNETIC TRACK', SimVarValueType.Radians, UnitType.DEGREE.convertTo(MagVar.trueToMagnetic(track, magvar), UnitType.RADIAN));
+            rs232.write('GPS GROUND TRUE TRACK', SimVarValueType.Radians, UnitType.DEGREE.convertTo(track, UnitType.RADIAN));
+            rs232.write('GPS GROUND MAGNETIC TRACK', SimVarValueType.Radians, UnitType.DEGREE.convertTo(MagVar.trueToMagnetic(track, magvar), UnitType.RADIAN));
         }
     }
 
@@ -138,64 +239,149 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
      * @param countTotal the number of FPL 0 legs
      */
     public setWPIndex(index: number, countTotal: number): void {
-        this.gps.write('GPS FLIGHT PLAN WP COUNT', SimVarValueType.Number, countTotal);
-        this.gps.write('GPS FLIGHT PLAN WP INDEX', SimVarValueType.Number, Math.max(0, Math.min(index + 1, countTotal)));
+        const rs232 = this.interconnect.gps(this.interconnect.rs232Out);
+        //Real unit: RS-232 OUT item w flight plan waypoint data, one item per waypoint of the active flight plan and at
+        //most 25: a waypoint number, a sequence byte with a bit for the last and one for the active waypoint, then the
+        //identifier, the packed position and the variation at the waypoint (IM A-11, A-12, A-13). The count is the number
+        //of w items, the index the one whose active bit is set
+        rs232.write('GPS FLIGHT PLAN WP COUNT', SimVarValueType.Number, countTotal);
+        rs232.write('GPS FLIGHT PLAN WP INDEX', SimVarValueType.Number, Math.max(0, Math.min(index + 1, countTotal)));
     }
 
     public setNextWpt(wpt: Facility | null): void {
-        this.gps.write('GPS WP NEXT ID', SimVarValueType.String, wpt === null ? '' : wpt.icaoStruct.ident);
-        this.gps.write('GPS WP NEXT LAT', SimVarValueType.Degree, wpt === null ? 0 : wpt.lat);
-        this.gps.write('GPS WP NEXT LON', SimVarValueType.Degree, wpt === null ? 0 : wpt.lon);
+        const rs232 = this.interconnect.gps(this.interconnect.rs232Out);
+        //Real unit: the active waypoint, either
+        //- RS-232 OUT item K active waypoint identifier, five characters (IM A-10)
+        //- RS-232 OUT, the item w record whose sequence byte has the active bit: its identifier and packed position (IM
+        //  A-11, A-12)
+        rs232.write('GPS WP NEXT ID', SimVarValueType.String, wpt === null ? '' : wpt.icaoStruct.ident);
+        rs232.write('GPS WP NEXT LAT', SimVarValueType.Degree, wpt === null ? 0 : wpt.lat);
+        rs232.write('GPS WP NEXT LON', SimVarValueType.Degree, wpt === null ? 0 : wpt.lon);
     }
 
     public setPrevWpt(wpt: Facility | null): void {
-        this.gps.write('GPS WP PREV VALID', SimVarValueType.Bool, wpt !== null);
-        this.gps.write('GPS WP PREV ID', SimVarValueType.String, wpt === null ? '' : wpt.icaoStruct.ident);
-        this.gps.write('GPS WP PREV LAT', SimVarValueType.Degree, wpt === null ? 0 : wpt.lat);
-        this.gps.write('GPS WP PREV LON', SimVarValueType.Degree, wpt === null ? 0 : wpt.lon);
+        const rs232 = this.interconnect.gps(this.interconnect.rs232Out);
+        //Real unit: the from waypoint is the RS-232 OUT item w record before the active one (IM A-11, A-12); it has no flag
+        //of its own, so GPS WP PREV VALID is whether there is such a record
+        rs232.write('GPS WP PREV VALID', SimVarValueType.Bool, wpt !== null);
+        rs232.write('GPS WP PREV ID', SimVarValueType.String, wpt === null ? '' : wpt.icaoStruct.ident);
+        rs232.write('GPS WP PREV LAT', SimVarValueType.Degree, wpt === null ? 0 : wpt.lat);
+        rs232.write('GPS WP PREV LON', SimVarValueType.Degree, wpt === null ? 0 : wpt.lon);
     }
 
-    public setMode(_mode: NavMode, _isSelfTestActive: boolean, _writeObs: boolean): void {
-        //Session 9
+    /**
+     * The mode, written as the KLN 90B's SensorsOut.setMode writes it. While the KLN 89 has no approach mode (session 19
+     * of the roadmap) the mode is ENR_LEG or ENR_OBS
+     * @param isSelfTestActive GPS APPROACH MODE is 3 during the self test: both approach lamps on
+     * @param writeObs false while an external LEG/OBS switch sets the sim's OBS state
+     */
+    public setMode(mode: NavMode, isSelfTestActive: boolean, writeObs: boolean): void {
+        const rs232 = this.interconnect.gps(this.interconnect.rs232Out);
+        const approachLamps = this.interconnect.gps(this.interconnect.approachLamps);
+        //Real unit: K:GPS_OBS_ON / K:GPS_OBS_OFF is RS-232 OUT item t GPS discretes, character d: leg, Direct To, OBS, or
+        //the change from OBS to leg (IM A-12). The KLN 89 has no input for a LEG/OBS switch: OBS is its own button
+        //Real unit: GPS IS APPROACH ACTIVE is RS-232 OUT item t GPS discretes, character c: en route, terminal, approach
+        //arm or approach active (IM A-12)
+        //Real unit: GPS APPROACH MODE (0 en route, 1 armed, 2 active, 3 self test) stands for the approach arm lamp output
+        //P891-17 and the approach active lamp output P891-18, each pulled low to light its lamp (IM 1-3, 2-5); 3, both on,
+        //is the self test
+        let obsActive: boolean;
+        let approachActive: boolean;
+        let approachMode: number;
+        switch (mode) {
+            case NavMode.ENR_LEG:
+                obsActive = false;
+                approachActive = false;
+                approachMode = 0;
+                break;
+            case NavMode.ENR_OBS:
+                obsActive = true;
+                approachActive = false;
+                approachMode = 0;
+                break;
+            case NavMode.ARM_LEG:
+                obsActive = false;
+                approachActive = true;
+                approachMode = 1;
+                break;
+            case NavMode.ARM_OBS:
+                obsActive = true;
+                approachActive = true;
+                approachMode = 1;
+                break;
+            case NavMode.APR_LEG:
+                obsActive = false;
+                approachActive = true;
+                approachMode = 2;
+                break;
+            default:
+                return;
+        }
+        if (writeObs) {
+            //GPS OBS ACTIVE is marked writable in the docs, but appears to be readonly (the KLN 90B's SensorsOut)
+            rs232.write(obsActive ? 'K:GPS_OBS_ON' : 'K:GPS_OBS_OFF', SimVarValueType.Bool, true);
+        }
+        rs232.write('GPS IS APPROACH ACTIVE', SimVarValueType.Bool, approachActive);
+        approachLamps.write('GPS APPROACH MODE', SimVarValueType.Enum, isSelfTestActive ? 3 : approachMode);
     }
 
     public setAnnunTest(_lightOn: boolean): void {
-        //Session 9
+        //Real unit: nothing. The KLN 89 has no signal of its own for a lamp test: on the self test its lamp outputs light
+        //every lamp themselves (GPS APPROACH MODE 3 in setMode, the WPT and MSG lamps by the status column)
     }
 
     /**
      * At every power change, as the KLN 90B's SensorsOut.reset(): claims the GPS and writes the null state of the GPS
      * SimVars, so that a switched-off unit does not leave a GPS-coupled autopilot a frozen DTK and deviation (#462). The
-     * ticks write the real values from the next one on. Without Output.WriteGPSSimVars nothing of this happens, as the
-     * KLN 90B's reset() returns early. The D-bar's capacitor discharges while the unit is off, either way (the KLN 90B's
-     * setPoweredOff)
+     * ticks write the real values from the next one on. The D-bar's capacitor discharges while the unit is off, either
+     * way (the KLN 90B's setPoweredOff)
      */
     private onPowerChange(evt: PowerEventData): void {
-        if (this.gps !== NULL_OUTPUT) {
-            this.setGpsOverriden();
-            //No deviation for the D-bar filter to settle to, and no OBS course
-            this.xtkFilter.setValue(0, 5);
-            this.obsOut = null;
-            this.writeGpsNullState();
-        }
+        //The L:KLN89_* outputs stand for pins of the unit, not for GPS SimVars, so their null state is written whatever
+        //Output.WriteGPSSimVars says, as the KLN 90B's setPoweredOff
+        this.toFrom = null;
+        this.dtkTrue = null;
+        this.interconnect.superflag.write(LVAR_HSI_TF_FLAGS, SimVarValueType.Enum, 0);
+        this.interconnect.obiBus.write(LVAR_GPS_WP_BEARING, SimVarValueType.Radians, 0);
+        this.setMessageLight(false);
+        this.setWptAlertLight(false);
+        this.setRs232Transmitting(false);
+        this.claimGps();
         if (!evt.isPowered) {
             this.xtkFilter.reset();
         }
+    }
+
+    /**
+     * Claims the GPS and writes the null state of the GPS SimVars. Without Output.WriteGPSSimVars nothing of this
+     * happens, as the KLN 90B's reset() returns early
+     */
+    private claimGps(): void {
+        if (!this.interconnect.writesGpsSimVars) {
+            return;
+        }
+        this.setGpsOverriden();
+        //No deviation for the D-bar filter to settle to, and no OBS course
+        this.xtkFilter.setValue(0, 5);
+        this.obsOut = null;
+        this.writeGpsNullState();
     }
 
     private writeGpsNullState(): void {
         this.writeGpsXtk(null, 5);
         //The D-bar pin drops to 0 V at once without power (a guess of the KLN 90B's); only the 16 Hz tick writes the
         //deviation, and it stops with the power
-        this.gps.write('GPS WP CROSS TRK', SimVarValueType.Meters, 0);
+        this.interconnect.gps(this.interconnect.analogNav).write('GPS WP CROSS TRK', SimVarValueType.Meters, 0);
         this.setDesiredTrack(null, null, 0);
         this.writeGpsWpBearing(null, 0);
         this.setDistance(null);
-        this.setWPTETE(null, null);
-        this.setDestETE(null, null);
         this.setPos(null, null, null, 0, false);
         this.setWPIndex(-1, 0);
         this.setPrevWpt(null);
         this.setNextWpt(null);
+        this.setObs(null);
+        //Not setMode: the null state sends no K:GPS_OBS_* event, as the KLN 90B's
+        this.interconnect.gps(this.interconnect.rs232Out).write('GPS IS APPROACH ACTIVE', SimVarValueType.Bool, false);
+        this.interconnect.gps(this.interconnect.approachLamps).write('GPS APPROACH MODE', SimVarValueType.Enum, 0);
     }
 }
