@@ -1,6 +1,6 @@
 import {CalcTickable} from "@klncore/TickController";
 import {NavPageState} from "../data/VolatileMemory";
-import {MessageHandler, OneTimeMessage} from "../data/MessageHandler";
+import {MessageHandler, OneTimeMessage} from "@klncore/data/MessageHandler";
 import {PageManager} from "../pages/PageManager";
 import {MainPage} from "../pages/MainPage";
 import {Nav4LeftPage, Nav4RightPage} from "../pages/left/Nav4Page";

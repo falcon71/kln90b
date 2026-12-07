@@ -175,12 +175,12 @@ describe('the navigation engine of the KLN 89B', () => {
         nav.xtkScale = 1;
         expect(nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident).toBe('ZZSH');
 
-        await powerCycleToFrame(unit);
+        await powerCycleToFrame(unit, 6 * 60 * 1000);
 
         expect(props.memory.nav).toBe(nav);
         expect(nav.navmode).toBe(NavMode.ENR_LEG);
         expect(nav.xtkScale).toBe(5);
-        // The Direct To is dropped at every power-on; whether a short power-off keeps it is session 8b's
+        // The Direct To is dropped after a power-off of more than 5 minutes (PowerCycle.test.ts has the short one)
         expect(nav.activeWaypoint.getActiveWpt()).toBeNull();
         expect(nav.activeWaypoint.getFromWpt()).toBeNull();
     });

@@ -60,6 +60,18 @@ describe('the storage of the KLN 89B', () => {
         }
     });
 
+    it('reads its own activeWaypoint key and not the KLN 90B key of the same model (a KLN 90B value present, the KLN 89 empty: NAV 1)', async () => {
+        const unit = await bootUnit({
+            engineRunning: true,
+            facilities: testDatabase(),
+            storage: {'TEST.profile_1.activeWaypoint': v2('A', 'K1', 'KLIT')},
+        });
+        await unit.ticks();
+        const page = unit.core.pageManager.getMainPage()!.getPage();
+        expect(`${page.pageType} ${page.pageNumber}`).toBe('NAV 1');
+        expect(unit.storage()['KLN89B.TEST.profile_1.activeWaypoint']).toBeUndefined();
+    });
+
     it('counts on from what it saved itself at the next start', async () => {
         const first = await bootUnit({storage: KLN90B_STORAGE});
         first.panel.power();
@@ -134,7 +146,9 @@ describe('the storage of the KLN 89B', () => {
             'TEST.profile_1.intPageWpt': v2('W', 'LS', 'ADAME'),
         };
         const read = vi.spyOn(globalThis as any, 'GetStoredData');
-        const {unit, settings} = await bootWithSettings({storage: kln90bWaypoints});
+        //The data base holds the waypoints saved below: the power-on loads each type's last waypoint and clears one
+        //that does not resolve (LastWaypoints)
+        const {unit, settings} = await bootWithSettings({storage: kln90bWaypoints, facilities: testDatabase()});
         expect(settings.getSetting('defaultFirstCharacter').get()).toBe('A');
         expect(settings.getSetting('lastVor').get()).toBe('');
         expect(settings.getSetting('lastNdb').get()).toBe('');
@@ -183,6 +197,8 @@ describe('the storage of the KLN 89B', () => {
         let props: PageProps | undefined;
         const unit = await bootUnit({
             storage: kln90bRemarks,
+            //The power-on loads the last airport and clears it when it does not resolve (LastWaypoints)
+            facilities: testDatabase(),
             beforeInit: core => core.bus.getSubscriber<PropsReadyEvent>().on('propsReady').handle(p => props = p),
         });
         const settings = props!.userSettings;
@@ -194,7 +210,8 @@ describe('the storage of the KLN 89B', () => {
         expect(remarkSettings.getSetting('remarkFormat').get()).toBe(2);
         expect(remarkSettings.getAllSettings().length).toBe(101);
 
-        const kaig = v2('A', 'K1', 'KAIG');
+        //The ICAO of the test data base's airport, which the power-on's load saves again as it is
+        const kaig = v2('A', '', 'KAIG');
         settings.getSetting('lastApt').set(kaig);
         props!.remarks.saveRemarks(ICAO.value('A', 'K1', '', 'KAIG'), [pad('HELLO'), pad(''), pad('LAST')]);
         unit.panel.power();

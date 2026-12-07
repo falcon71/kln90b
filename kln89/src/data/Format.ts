@@ -1,5 +1,7 @@
 /** The degree sign of the KLN 89B's font */
 export const DEGREE = '\u00B0';
+/** The arrow of the active waypoint, the glyph `active-arrow` (docs/font.md) */
+export const ACTIVE_ARROW = '\u25B6';
 
 /**
  * A coordinate as the screen shows it: the hemisphere, the whole degrees blank padded to three cells and the minutes

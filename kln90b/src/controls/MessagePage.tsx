@@ -5,7 +5,7 @@ import {CursorController, NO_CURSOR_CONTROLLER} from "../pages/CursorController"
 import {WaypointPageProps} from "../pages/right/WaypointPage";
 import {Apt1Page} from "../pages/right/Apt1Page";
 import {MainPage} from "../pages/MainPage";
-import {Message} from "../data/MessageHandler";
+import {Message} from "@klncore/data/MessageHandler";
 
 const MAX_MESSAGE_HEIGHT = 6;
 

@@ -11,7 +11,7 @@ import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {PageManager} from "../pages/PageManager";
 import {MainPage} from "../pages/MainPage";
 import {AltPage} from "../pages/left/AltPage";
-import {Message} from "./MessageHandler";
+import {Message} from "@klncore/data/MessageHandler";
 import {isBaroTransmitted, KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {SustainedCondition} from "@klncore/data/SustainedCondition";
 import {Raim, raimStatus} from "@klncore/gps/GpsSolution";

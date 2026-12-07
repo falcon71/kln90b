@@ -78,6 +78,11 @@ export interface BootOptions {
      * acquisition times. The sequence starts again from it once the user settings are built. Default 1
      */
     seed?: number;
+    /**
+     * Whether bootUnit returns only once the boot is done. The boot waits for the last active waypoint (KLN89BCore), so a
+     * test whose facility client holds that call back passes false and finds the boot's promise in `booted`. Default true
+     */
+    waitForBoot?: boolean;
 }
 
 export interface HeadlessUnit {
@@ -92,6 +97,8 @@ export interface HeadlessUnit {
     storage(): Record<string, unknown>;
     /** The errors published on the bus; the sim would show them on the error page */
     errors: Error[];
+    /** Settles once the boot is done; settled already when bootUnit waited for it (BootOptions.waitForBoot) */
+    booted: Promise<void>;
     /**
      * The memory navdata over `facilities` and `airspaces`, with its record of the boundary searches. A unit booted with
      * `facilityClient` does not use it
@@ -193,7 +200,10 @@ export async function bootUnit(options: BootOptions = {}): Promise<HeadlessUnit>
     const errors: Error[] = [];
     core.bus.getSubscriber<ErrorEvent>().on('error').handle(e => errors.push(e));
     options.beforeInit?.(core);
-    await core.init(new DOMParser().parseFromString(options.panelXml ?? MINIMAL_PANEL_XML, 'text/xml'));
+    const booted = core.init(new DOMParser().parseFromString(options.panelXml ?? MINIMAL_PANEL_XML, 'text/xml'));
+    if (options.waitForBoot ?? true) {
+        await booted;
+    }
     if (errors.length > 0) {
         throw new Error(`bootUnit: the boot failed: ${errors.map(String).join('; ')}`);
     }
@@ -206,6 +216,7 @@ export async function bootUnit(options: BootOptions = {}): Promise<HeadlessUnit>
     return {
         core,
         errors,
+        booted,
         navdata,
         panel: new FrontPanel(evt => core.onInteractionEvent([evt]), () => Boolean(env.sim.get(LVAR_SCAN, 'bool'))),
         screen: new Screen(screenRoot),

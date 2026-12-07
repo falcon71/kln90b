@@ -5,7 +5,7 @@ import {ActualFacilityClient, KLNFacilityLoader} from '@klncore/data/navdata/KLN
 import {KLN90BUserFlightplansSettings} from '../../../src/settings/KLN90BUserFlightplans';
 import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 import {UserFlightplanPersistor} from '../../../src/settings/UserFlightplanPersistor';
-import {MessageHandler} from '../../../src/data/MessageHandler';
+import {MessageHandler} from '@klncore/data/MessageHandler';
 import {Flightplan, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {KLN90B_FLIGHTPLAN_SIZES} from '../../../src/data/flightplan/KLN90BFlightplanSizes';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';

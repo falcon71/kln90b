@@ -2,7 +2,7 @@ import {DefaultUserSettingManager, EventBus, FacilityClient, ICAO} from "@micros
 import {KLN90BUserFlightplansSettings, KLN90BUserFlightplansTypes} from "./KLN90BUserFlightplans";
 import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {KLN90B_FLIGHTPLAN_SIZES} from "../data/flightplan/KLN90BFlightplanSizes";
-import {MessageHandler} from "../data/MessageHandler";
+import {MessageHandler} from "@klncore/data/MessageHandler";
 import {Flightplanloader} from "../services/Flightplanloader";
 import {UserFlightplanLoader} from "./UserFlightplanPersistor";
 import {decodeFlyOverTrailer} from "./FlyOverTrailer";

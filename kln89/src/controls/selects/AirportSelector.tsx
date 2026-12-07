@@ -2,7 +2,7 @@ import {AirportFacility, Facility, FacilitySearchType} from '@microsoft/msfs-sdk
 import {WaypointSelector} from "./WaypointSelector";
 import {PageProps} from "../../pages/Page";
 import {WaypointPageState} from "../../data/VolatileMemory";
-import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
+import {WAYPOINT_KINDS} from "../../data/LastWaypoints";
 
 /**
  * The ident of the APT pages: four cells (the KLN 89 trainer, session 4), and only the airports of the database. A
@@ -15,6 +15,6 @@ export class AirportSelector extends WaypointSelector<AirportFacility> {
     }
 
     protected isValidResult(facility: Facility): boolean {
-        return !isUserWaypoint(facility);
+        return WAYPOINT_KINDS.apt.isValid(facility);
     }
 }

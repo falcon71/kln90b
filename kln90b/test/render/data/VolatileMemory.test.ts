@@ -21,7 +21,7 @@ import {CenterWaypoint} from '../../../src/pages/right/Ctr1Page';
 import {FplPage} from '../../../src/pages/left/FplPage';
 import {TurnPlan} from '@klncore/data/flightplan/ActiveWaypoint';
 import {SavedWaypoint} from '@klncore/data/SavedWaypoint';
-import type {AirspaceAlertMessage, InsideAirspaceMessage} from '../../../src/data/MessageHandler';
+import type {AirspaceAlertMessage, InsideAirspaceMessage} from '../../../src/data/StatusMessages';
 
 /** hh:mm of the simulated UTC clock, read from the fake Date and not from the unit */
 const utcNow = () => new Date(Date.now()).toISOString().slice(11, 16);

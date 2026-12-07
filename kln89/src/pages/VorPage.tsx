@@ -18,7 +18,7 @@ import {NearestLayout} from "./NearestLayout";
  * a page with two screens has the "+" in its page id (3-11), and these pages read `VOR 1` and `VOR 2`. The two pages
  * share the type's state, its scan list and the last VOR.
  *
- * Row 0 of both pages: cell 7 is kept blank for the arrow of the active waypoint (session 8), the ident from cell 8.
+ * Row 0 of both pages: cell 7 holds the active arrow (`WaypointPage.arrowCell`), the ident from cell 8.
  */
 export abstract class VorPage extends WaypointPage<VorFacility> {
     readonly pageType = 'VOR';

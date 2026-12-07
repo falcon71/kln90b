@@ -22,6 +22,7 @@ import {NearestLists} from "../data/navdata/NearestLists";
 import {NearestSuaList} from "../data/navdata/NearestSuaList";
 import {RemarksManager} from "@klncore/settings/RemarksManager";
 import {ModeController} from "@klncore/services/ModeController";
+import {MessageHandler} from "@klncore/data/MessageHandler";
 
 /**
  * State and services available to all pages: the one services bag, as on the KLN 90B. Every session adds to it.
@@ -60,6 +61,8 @@ export interface PageProps extends ComponentProps {
     nearestSua: NearestSuaList;
     /** The core's mode controller of the navigation engine; the engine's state is `memory.nav` */
     modeController: ModeController;
+    /** The messages of the message page, ticked after the navigation engine and cleared at every power-off */
+    messageHandler: MessageHandler;
 }
 
 /**

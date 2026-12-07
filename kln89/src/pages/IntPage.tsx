@@ -1,6 +1,5 @@
-import {Facility, FSComponent, GeoPoint, IntersectionFacility, MagVar, UnitType, VNode, VorFacility} from "@microsoft/msfs-sdk";
+import {Facility, FSComponent, IntersectionFacility, VNode, VorFacility} from "@microsoft/msfs-sdk";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
-import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {reportErrors} from "@klncore/ErrorEvent";
 import {PageProps, UIElementChildren} from "./Page";
 import {CursorController} from "./CursorController";
@@ -14,6 +13,7 @@ import {BearingField} from "../controls/BearingField";
 import {WaypointEditor} from "../controls/editors/WaypointEditor";
 import {DEGREE, formatDistance4, formatRadial} from "../data/Format";
 import {showPosition} from "./WaypointRows";
+import {measureFromReference} from "../data/ReferenceMeasure";
 
 /** The glyph of a cell that is not entered: the underscore of the editors */
 const NOT_ENTERED = '_';
@@ -267,11 +267,8 @@ export class Int2Page extends IntPage {
             c.get('distance').text = `-----${this.props.unitFormat.distanceUnit()}`;
             return;
         }
-        const from = new GeoPoint(reference.lat, reference.lon);
-        const radialTrue = from.bearingTo(facility.lat, facility.lon);
-        const radial = MagVar.trueToMagnetic(radialTrue, KLNMagvar.getReferenceMagvar(reference));
-        c.get('radial').text = formatRadial(radial);
-        const distanceNm = UnitType.GA_RADIAN.convertTo(from.distance(facility.lat, facility.lon), UnitType.NMILE);
+        const {radial, distance: distanceNm} = measureFromReference(reference, facility.lat, facility.lon);
+        c.get('radial').text = formatRadial(radial ?? NaN);
         const unitFormat = this.props.unitFormat;
         c.get('distance').text = `${formatDistance4(unitFormat.distance(distanceNm)).padStart(5, ' ')}${unitFormat.distanceUnit()}`;
     }

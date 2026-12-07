@@ -1,11 +1,25 @@
-import {DisplayComponent, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
+import {ComponentProps, DisplayComponent, EventBus, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {ErrorEvent} from "@klncore/ErrorEvent";
-import {NO_CHILDREN, Page, PageProps} from "./Page";
+import {NO_CHILDREN, Page} from "./Page";
 import {animationRows, LOGO_ROWS, nextStartupChange, POWER_ON_ROWS, startupState, StartupState} from "./StartupTiming";
 
-export interface PowerOnPageProps extends PageProps {
-    /** Called once when the start-up has run out: the page manager starts the main page with the Self Test page */
+/**
+ * Not the full PageProps: the page shows before the boot is done, while the services are still being built (spec of
+ * session 8b, section 7.6)
+ */
+export interface PowerOnPageProps extends ComponentProps {
+    bus: EventBus;
+    /**
+     * Called once when the start-up has run out: the page manager goes on to the Self Test page, or keeps this page while
+     * the boot is not done
+     */
     onDone: () => void;
+    /**
+     * The power-on of a start with the engine running before the boot is done: the page starts at the Power-On page,
+     * without the dark screen, the animation and the logo, and never calls onDone; the page manager replaces it once
+     * the boot is done (spec of session 8b, section 7.6). Default false
+     */
+    forced?: boolean;
 }
 
 /**
@@ -19,6 +33,9 @@ export interface PowerOnPageProps extends PageProps {
  * step instead of running behind. **The timer's callback changes the DOM:** an exception to the rule that the DOM
  * changes only in a display tick (spec of session 2, section 4). The flash of row 1 of the Power-On page stays on the
  * display tick. A power-off destroys the page, which stops the timer.
+ *
+ * Once its time has run out, the page keeps showing the Power-On page while the boot is not done: it covers the boot's
+ * wait for the last active waypoint, as the KLN 90B's Turn-On page covers its boot (spec of session 8b, section 7.6).
  */
 export class PowerOnPage extends DisplayComponent<PowerOnPageProps> implements Page {
 
@@ -35,11 +52,18 @@ export class PowerOnPage extends DisplayComponent<PowerOnPageProps> implements P
     constructor(props: PowerOnPageProps) {
         super(props);
         this.start = Date.now();
-        this.schedule();
+        if (props.forced) {
+            this.shown = {phase: 'powerOn'};
+        } else {
+            this.schedule();
+        }
     }
 
-    /** The dark screen of the power-on; the timer draws the rest */
+    /** The dark screen of the power-on, which the timer draws over; the Power-On page at once when forced */
     public render(): VNode {
+        if (this.props.forced) {
+            return (<div ref={this.rootRef}><div>{this.content(this.shown)}</div></div>);
+        }
         return (<div ref={this.rootRef}></div>);
     }
 

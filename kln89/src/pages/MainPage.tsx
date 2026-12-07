@@ -30,6 +30,7 @@ import {CreationResult, UserWaypointCreationPage} from "./UserWaypointCreationPa
 import {routeKeyboardEvent} from "../services/KeyboardService";
 import {NearestMenuPage} from "./NearestMenuPage";
 import {DirectToPage} from "./DirectToPage";
+import {MessagePage} from "./MessagePage";
 
 export interface MainPageProps extends PageProps {
     /** The page the unit shows first */
@@ -213,7 +214,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
                 <div ref={this.overlayRef} class={overlay === null ? 'd-none' : ''} data-row="0" data-column="0">
                     {overlay === null ? null : overlay.render()}
                 </div>
-                <pre ref={this.pageBarRef} class={this.getPage().hasPageBar() ? frameClass('page-bar') : 'page-bar d-none'}
+                <pre ref={this.pageBarRef} class={this.isPageBarShown() ? 'page-bar' : 'page-bar d-none'}
                      style={`left: ${this.pageBarLeft()}`}>{PAGE_BAR}</pre>
             </div>
         );
@@ -380,8 +381,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * outerLeft and their pairs; the approval of a waypoint handles both) is popped, and the knob acts on
      * the page beneath, until a page handles it: the KLN 89 trainer does so, as the KLN 90B's MainPage notes
      * (kln90b/docs/architecture.md, "MainPage dispatch rules"). The pulled inner knob goes only to the page's scan handler
-     * and never pops a page, as on the KLN 90B: the trainer evidence covers the outer and the inner knob only, so this is
-     * a working assumption.
+     * and never pops a page here, as on the KLN 90B: a working assumption. A page's own scan handler may pop it
+     * (popAndDispatch): the Direct To page does with its cursor off (the trainer, 2026-12-07).
      */
     onInteractionEvent(evt: string): boolean {
         const overlay = this.getOverlayPage();
@@ -459,6 +460,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
                 return this.nearestPressed(page);
             case EVT_DCT:
                 return this.directToPressed(page);
+            case EVT_MSG:
+                return this.messagePressed(page);
             case EVT_CLR:
                 return page.clear();
             case EVT_ENT:
@@ -481,6 +484,9 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     private onOverlayEvent(overlay: FullScreenPage, evt: string): boolean {
         if (CONTROL_EVENTS.indexOf(evt) !== -1) {
             overlay.beforeControl();
+        }
+        if (overlay instanceof MessagePage) {
+            return this.onMessagePageEvent(overlay, evt);
         }
         const cursor = overlay.cursorController;
         //Keyboard mode is never on over a full-screen page (isKeyboardAvailable), so no key comes from the keyboard. A
@@ -575,8 +581,74 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         return true;
     }
 
-    /** Pops the pushed page on top and gives the event to the page beneath */
-    private popAndDispatch(evt: string): boolean {
+    /**
+     * MSG over a page of the frame (KLN 89 3-17; design of session 8b, sections 7.3 and 7.4): pushes the message page on
+     * the overlay stack. A pushed page that NRST drops (closesForNearestMenu: the pages the NRST menu opened, the Direct
+     * To page, the menu itself) is dropped first, so that the second MSG returns to the page beneath it (the KLN 89
+     * trainer, 2026-12-06, for the Direct To page; a call for the others). Any other pushed page (an approval, a
+     * creation, the Duplicate Waypoint page) stays beneath the message page. A cursor that is on in the page is turned
+     * off first as by CRSR, as NRST does (a call: the trainer did not show MSG with the cursor on). During the start-up
+     * pages MSG does nothing: onOverlayEvent does not take it
+     */
+    public messagePressed(page: FourLinePage): boolean {
+        if (page.closesForNearestMenu()) {
+            this.popPage(page);
+        } else if (page.isCursorActive()) {
+            page.cursorPressed();
+        }
+        this.pushOverlayPage(new MessagePage(this.props));
+        return true;
+    }
+
+    /**
+     * The keys on the message page (design of session 8b, section 7.3). MSG shows its next page, and after the last it
+     * pops the page. The knobs, pushed or pulled, close it and act on the page beneath (the KLN 89 trainer, 2026-10-09,
+     * T3; for the pulled knob a call); CRSR closes it and turns the cursor on beneath where the page has one (T4); D->
+     * closes it and presses D-> on the page beneath (T1); NRST closes it and shows the NRST menu over the page beneath (a
+     * call). CLR (T4) and ENT (a call) do nothing, nor does any other key
+     */
+    private onMessagePageEvent(messagePage: MessagePage, evt: string): boolean {
+        switch (evt) {
+            case EVT_MSG:
+                if (!messagePage.showNext()) {
+                    this.popOverlayPage();
+                }
+                return true;
+            case EVT_OUTER_LEFT:
+            case EVT_OUTER_RIGHT:
+            case EVT_INNER_LEFT:
+            case EVT_INNER_RIGHT:
+            case EVT_SCAN_LEFT:
+            case EVT_SCAN_RIGHT:
+                this.popOverlayPage();
+                return this.onInteractionEvent(evt);
+            case EVT_CURSOR: {
+                this.popOverlayPage();
+                const page = this.getPage();
+                if (!page.isCursorActive()) {
+                    page.cursorPressed();
+                }
+                return true;
+            }
+            case EVT_DCT:
+                this.popOverlayPage();
+                return this.directToPressed(this.getPage());
+            case EVT_NRST:
+                this.popOverlayPage();
+                return this.nearestPressed(this.getPage());
+            case EVT_CLR:
+            case EVT_ENT:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * Pops the pushed page on top and gives the event to the page beneath. A pushed page whose scan handler passes the
+     * pulled knob on calls it too (the Direct To page with its cursor off)
+     */
+    public popAndDispatch(evt: string): boolean {
         this.popPage();
         return this.onInteractionEvent(evt);
     }
@@ -601,7 +673,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         this.overlayRef.instance.classList.toggle('d-none', frameShown);
         this.dividerRef.instance.classList.toggle('d-none', !frameShown);
         this.pageRef.instance.classList.toggle('d-none', !frameShown);
-        this.pageBarRef.instance.classList.toggle('d-none', !frameShown || !this.getPage().hasPageBar());
+        this.pageBarRef.instance.classList.toggle('d-none', !this.isPageBarShown());
         this.statusColumn.isVisible = frameShown;
 
         //The status column ticks under a full-screen page too, so that a scratchpad message runs out
@@ -610,6 +682,15 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         const page = overlay ?? this.getPage();
         page.tick(blink);
         page.children.walk(el => el.tick(blink));
+    }
+
+    /**
+     * Whether the page bar shows: the page in the page area has one, and the frame shows or the full-screen page over it
+     * keeps the bar (the message page while it lists messages, the KLN 89 trainer, 2026-12-06)
+     */
+    private isPageBarShown(): boolean {
+        const overlay = this.getOverlayPage();
+        return this.getPage().hasPageBar() && (overlay === null || overlay.keepsPageBar());
     }
 
     /** The left edge of the page bar over the page type; 0 for a page without a type, which has no bar */

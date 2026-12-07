@@ -28,7 +28,7 @@ import {NearestLayout} from "./NearestLayout";
  * sub-pages, as for the VOR pages: the page tree finds a slot by its class. The pages share the type's state, its scan
  * list and the last airport. A heliport is an airport like any other (section 6a).
  *
- * Row 0 of every page: cell 7 is kept blank for the arrow of the active waypoint (session 8), the ident in cells 8 to
+ * Row 0 of every page: cell 7 holds the active arrow (`WaypointPage.arrowCell`), the ident in cells 8 to
  * 11 (AirportSelector).
  */
 export abstract class AptPage extends WaypointPage<AirportFacility> {

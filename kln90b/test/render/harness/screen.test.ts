@@ -8,7 +8,7 @@ import {approachWorld, standardRoute} from '../../harness/fixtures';
 import {pointFrom} from '@klncore/testing/flight/geo';
 import {intersection} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '../../harness/navdata/procedures';
-import {OneTimeMessage} from '../../../src/data/MessageHandler';
+import {OneTimeMessage} from '@klncore/data/MessageHandler';
 
 /** REAL GPS acquisition: an engine-running boot with no stored position posts POSITION DIFFERS, which a FAST one no longer does (#468) */
 const REAL = {fastGpsAcquisition: false};

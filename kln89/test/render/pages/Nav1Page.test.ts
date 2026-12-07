@@ -94,7 +94,7 @@ describe('NAV 1, line 1 (the trainer, 2026-12-06)', () => {
 });
 
 describe('NAV 1, line 2 (the trainer, 2026-12-06)', () => {
-    it('line 2 cycles indicator, Fly, CDI Scale by CLR; the step with the cursor off is a call of the design, section 7.4', async () => {
+    it('line 2 cycles indicator, Fly, CDI Scale by CLR with the cursor on it', async () => {
         const {unit, props} = await poweredUnit();
         await offCourse(unit, props, 0.004);
         const indicator = page(unit)[1];
@@ -102,6 +102,7 @@ describe('NAV 1, line 2 (the trainer, 2026-12-06)', () => {
         // Right of the course: the bar on the center, round(35 x 0.004 / 5) = 0 dots
         expect(decodeDeviation(Array.from(indicator).slice(3, 14).join(''))).toEqual({barColumn: 0, triangle: 'to', flag: false});
 
+        unit.panel.crsr();
         unit.panel.clr();
         await unit.ticks();
         // The letter stays at zero (the trainer: `Fly L  0.00`)
@@ -114,8 +115,21 @@ describe('NAV 1, line 2 (the trainer, 2026-12-06)', () => {
         expect(page(unit)[1]).toBe(indicator);
     });
 
+    it('CLR with the cursor off does nothing: lines 2 and 4 stay (the trainer, 2026-12-06)', async () => {
+        const {unit, props} = await poweredUnit();
+        await offCourse(unit, props, 0.004);
+        const before = page(unit);
+        for (let i = 0; i < 2; i++) {// two, since three would cycle line 2 back
+            unit.panel.clr();
+            await unit.ticks();
+        }
+        expect(page(unit)[1]).toBe(before[1]);
+        expect(page(unit)[3]).toBe(before[3]);
+    });
+
     it('Fly: two decimals at 0.01, one at 26.2, the letter the way to the course', async () => {
         const {unit, props} = await poweredUnit();
+        unit.panel.crsr();
         unit.panel.clr();
         await offCourse(unit, props, -0.01);
         expect(page(unit)[1]).toBe('> Fly R  0.01nm ');
@@ -125,6 +139,7 @@ describe('NAV 1, line 2 (the trainer, 2026-12-06)', () => {
 
     it('Fly: two decimals below 10, one from 10, whole numbers from 100 (a call of the design, section 10)', async () => {
         const {unit, props} = await poweredUnit();
+        unit.panel.crsr();
         unit.panel.clr();
         await offCourse(unit, props, 9.99);
         expect(page(unit)[1]).toBe('> Fly L  9.99nm ');
@@ -137,6 +152,7 @@ describe('NAV 1, line 2 (the trainer, 2026-12-06)', () => {
     it('Fly in kilometers after SET 8 chose km (3-58; the thresholds in the unit shown, a call)', async () => {
         const {unit, props} = await poweredUnit();
         props.userSettings.getSetting('distanceUnit').set('km');
+        unit.panel.crsr();
         unit.panel.clr();
         // 2 NM are 3.704 km
         await offCourse(unit, props, 2);
@@ -146,6 +162,7 @@ describe('NAV 1, line 2 (the trainer, 2026-12-06)', () => {
     it('nothing active: the indicator\'s FLAG, then `Fly -  --.-nm`, then the scale', async () => {
         const {unit} = await poweredUnit();
         expect(page(unit)[1]).toBe(`>  ${FLAG}  `);
+        unit.panel.crsr();
         unit.panel.clr();
         await unit.ticks();
         expect(page(unit)[1]).toBe('> Fly -  --.-nm ');
@@ -186,8 +203,8 @@ describe('NAV 1, the choices of the cyclic lines', () => {
     it('the choices survive a page change and reset at a power-on (a call of the design, section 10)', async () => {
         const {unit, props} = await poweredUnit();
         await activeAt(unit, props, 352.3, 14.7);
-        unit.panel.clr();
         unit.panel.crsr();
+        unit.panel.clr();
         unit.panel.outer(1);
         unit.panel.clr();
         unit.panel.crsr();
@@ -205,7 +222,7 @@ describe('NAV 1, the choices of the cyclic lines', () => {
         expect(page(unit)[1]).toMatch(/^> Fly /);
         expect(page(unit)[3]).toMatch(/^>...\u00B0Fr/);
 
-        await powerCycleToFrame(unit);
+        await powerCycleToFrame(unit, 6 * 60 * 1000); // long enough to drop the test's Direct To
         expect(page(unit)[1]).toBe(`>  ${FLAG}  `);
         expect(page(unit)[3]).toBe(`>---${DEGREE}To    --:--`);
     });
@@ -374,6 +391,7 @@ describe('NAV 1 without a fix (a call of the design, section 10)', () => {
             `>---${DEGREE}To    --:--`,
         ]);
         expect(pageMask(looks.dark)).toEqual(pageMask(looks.lit));
+        unit.panel.crsr();
         unit.panel.clr();
         await unit.ticks();
         expect(page(unit)[1]).toBe('> Fly -  --.-nm ');

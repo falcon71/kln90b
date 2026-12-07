@@ -11,7 +11,7 @@ import {Screen} from '../harness/render/screen';
 import {savedFlightplan, storedSetting} from '../harness/storage';
 import {pointFrom} from '@klncore/testing/flight/geo';
 import {NavMode} from '../../src/data/VolatileMemory';
-import {OneTimeMessage} from '../../src/data/MessageHandler';
+import {OneTimeMessage} from '@klncore/data/MessageHandler';
 
 // Every event below is sent as a string literal, never through the EVT_ constants or the FrontPanel shortcuts, which send
 // the constants: the constants move with a renamed event, and the literals are the contract (CLAUDE.md, "Public

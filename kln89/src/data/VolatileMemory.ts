@@ -1,7 +1,8 @@
 import {Facility, IcaoValue} from "@microsoft/msfs-sdk";
-import {PowerEventData} from "@klncore/PowerEvent";
+import {isLongInterruption, PowerEventData} from "@klncore/PowerEvent";
 import {MagvarState} from "@klncore/data/navdata/KLNMagvar";
 import {NavState} from "@klncore/data/NavState";
+import {FlightTimerState, freshFlightTimer} from "./FlightTimer";
 
 /** What a waypoint page (APT, VOR, NDB, INT, USR) shows, kept over a page change */
 export interface WaypointPageState {
@@ -77,10 +78,26 @@ export class VolatileMemory {
     public nav1Line4: number = 0;
 
     /**
+     * The format of NAV 2: 0 the position by reference to a waypoint, 1 by latitude and longitude. Kept over a page change
+     * (the KLN 89 trainer, 2026-12-06); a power-on resets it to the reference (a call of the design of session 8b,
+     * section 8.1: the trainer was not power cycled in the other format)
+     */
+    public nav2Format: 0 | 1 = 0;
+
+    /**
      * The state of KLNMagvar. The KLN 89 has no variation of the pilot's and no OBS mode yet, so nothing in it changes:
      * the variation is the model's wherever it is valid, and true north elsewhere
      */
     public readonly magvar: MagvarState = {userMagvar: 0, obsWaypoint: () => null};
+
+    /**
+     * Whether this power-on's self test failed: the boot hung before it was done (spec of session 8b, section 7.6). The
+     * Self Test page then shows `Fail` in place of `Pass`. Set by the boot after the reset of the power-on it held up
+     */
+    public selfTestFailed: boolean = false;
+
+    /** The departure and the flight time of NAV 3, kept until the next power-on (design of session 8b, section 9) */
+    public readonly flightTimer: FlightTimerState = freshFlightTimer();
 
     /**
      * @param nav The state of the core's navigation engine: the active waypoint, the mode and the values of the active
@@ -90,7 +107,7 @@ export class VolatileMemory {
     }
 
     /** Forgets everything, in place */
-    public reset(_evt: PowerEventData): void {
+    public reset(evt: PowerEventData): void {
         this.placeholderChoice.clear();
         Object.assign(this.vorPage, freshWaypointPage());
         Object.assign(this.ndbPage, freshWaypointPage());
@@ -104,11 +121,18 @@ export class VolatileMemory {
         this.bearingTo.usr = true;
         this.nav1Line2 = 0;
         this.nav1Line4 = 0;
+        this.nav2Format = 0;
         this.magvar.userMagvar = 0;
-        //The Direct To is dropped at every power-on: it never survived a relaunch of the KLN 89 trainer, which models no
-        //time off (2026-10-25, #422), and the KLN 90B drops it after a long power-off. Whether a short power-off keeps it
-        //is session 8b's
-        this.nav.activeWaypoint.dropDirectTo();
+        this.selfTestFailed = false;
+        Object.assign(this.flightTimer, freshFlightTimer());
+        //The page the unit starts on is the last active waypoint's, read before a Direct To can change it (the KLN 90B's
+        //VolatileMemory.reset, #422)
+        this.nav.startPageWaypoint = this.nav.activeWaypoint.lastactiveWaypoint;
+        //The Direct To is dropped after an interruption of more than 5 minutes only (KLN 89 4-47, as the KLN 90B 6-5; spec
+        //of session 8b, section 7.6). The KLN 89 trainer models no time off, so it dropped it at every relaunch (#422)
+        if (isLongInterruption(evt)) {
+            this.nav.activeWaypoint.dropDirectTo();
+        }
         this.nav.resetForPowerOn();
     }
 

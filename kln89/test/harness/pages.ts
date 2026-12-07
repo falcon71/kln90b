@@ -121,10 +121,15 @@ export async function startedUnit(options: BootOptions = {}): Promise<{ unit: He
 
 /**
  * Turns a powered unit off and on by the knob, runs the start-up and closes the start-up pages with ENT, then waits one
- * display tick: the unit shows the frame at NAV 1, as after a power-on
+ * display tick: the unit shows the frame at its first page (NAV 1, or APT 5 of an airport that was the last active
+ * waypoint), as after a power-on
+ * @param offMs how long the unit stays off on the fake clock, between the two presses of the knob. Default 0
  */
-export async function powerCycleToFrame(unit: HeadlessUnit): Promise<void> {
+export async function powerCycleToFrame(unit: HeadlessUnit, offMs: number = 0): Promise<void> {
     unit.panel.power();
+    if (offMs > 0) {
+        await unit.advance(offMs);
+    }
     unit.panel.power();
     await unit.advance(START_UP_MS);
     // One ENT per start-up page: Self Test, Initialization, then Data Base (the approval of the panel.xml is not VFR)

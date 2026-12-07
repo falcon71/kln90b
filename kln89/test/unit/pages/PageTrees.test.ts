@@ -23,6 +23,8 @@ import {Ndb1Page, Ndb2Page} from '../../../src/pages/NdbPage';
 import {Int1Page, Int2Page} from '../../../src/pages/IntPage';
 import {Usr1Page, Usr2Page, Usr3Page} from '../../../src/pages/UsrPage';
 import {Nav1Page} from '../../../src/pages/Nav1Page';
+import {Nav2Page} from '../../../src/pages/Nav2Page';
+import {Nav3Page} from '../../../src/pages/Nav3Page';
 import {Oth4Page} from '../../../src/pages/Oth4Page';
 import {Oth5Page} from '../../../src/pages/Oth5Page';
 import {TimeStamp} from '@klncore/data/Time';
@@ -68,12 +70,14 @@ const BUILT: Record<string, unknown> = {
     'USR 2': Usr2Page,
     'USR 3': Usr3Page,
     'NAV 1': Nav1Page,
+    'NAV 2': Nav2Page,
+    'NAV 3': Nav3Page,
 };
 
 /** The session that builds each slot that is still a placeholder, by the page id without padding */
 const SESSIONS: Record<string, number> = {
     'ACT': 10,
-    'NAV 2': 8, 'NAV 3': 8, 'NAV 4': 12,
+    'NAV 4': 12,
     'CAL 1': 15, 'CAL 2': 15, 'CAL 3': 15, 'CAL 4': 15, 'CAL 5': 15, 'CAL 6': 15, 'CAL 7': 15, 'CAL 8': 15,
     'SET 3': 16, 'SET 4': 11, 'SET 7': 17, 'SET 9': 14,
     'SET 10': 16, 'SET 11': 16,
@@ -90,7 +94,9 @@ const PROPS = {
     unitFormat: new UnitFormat(SETTINGS),
     clock: {now: () => TimeStamp.create(0), set: () => undefined},
     //OTH 2 reads the receiver's rows when it is built, to count its sub-pages: a failed receiver has none
-    gps: {failures: {receiverFailed: true}},
+    gps: {failures: {receiverFailed: true}, coords: {lat: 47, lon: 8}, isValid: () => false},
+    //NAV 2 looks the nearest VOR up when it is built
+    nearestVor: {find: () => Promise.resolve(null)},
     //OTH 4 and OTH 5 read their lists and follow their stores when they are built
     bus: new EventBus(),
     facilityRepository: {forEach: () => undefined},

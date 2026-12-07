@@ -2,7 +2,7 @@ import {Facility, FacilitySearchType, VorFacility} from '@microsoft/msfs-sdk';
 import {WaypointSelector} from "./WaypointSelector";
 import {PageProps} from "../../pages/Page";
 import {WaypointPageState} from "../../data/VolatileMemory";
-import {isInDatabase} from "@klncore/data/navdata/DatabaseVor";
+import {WAYPOINT_KINDS} from "../../data/LastWaypoints";
 
 /** The ident of VOR 1 and VOR 2: three cells, and only the VORs of the database (no localizer, no TACAN, #489) */
 export class VorSelector extends WaypointSelector<VorFacility> {
@@ -12,6 +12,6 @@ export class VorSelector extends WaypointSelector<VorFacility> {
     }
 
     protected isValidResult(facility: Facility): boolean {
-        return isInDatabase(facility);
+        return WAYPOINT_KINDS.vor.isValid(facility);
     }
 }

@@ -12,7 +12,7 @@ import {HEADING_INPUT, panelXml} from '../harness/panelXml';
 import {mount} from '../harness/render/mount';
 import {SensorsIn} from '../../src/Sensors';
 import {Interconnect} from '../../src/Interconnect';
-import {MessageHandler} from '../../src/data/MessageHandler';
+import {MessageHandler} from '@klncore/data/MessageHandler';
 import {LEVEL_ANTENNA} from '@klncore/gps/AntennaAttitude';
 import {ExactMeasurement} from '@klncore/gps/GpsMeasurement';
 import {Cal3Page} from '../../src/pages/left/Cal3Page';

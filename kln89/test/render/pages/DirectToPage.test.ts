@@ -6,14 +6,16 @@ import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
 import {icaoV2} from '../../harness/GatedFacilityClient';
 import {SET5_KEY, typeIdent} from '../../harness/identEntry';
-import {directTo, waypointAt} from '../../harness/navigation';
+import {clearMessages, directTo, waypointAt} from '../../harness/navigation';
 import {destination, Position} from '../../harness/geo';
 import {CALC_TICK, showNearest} from '../../harness/nearest';
 import {addUserWaypoint} from '../../harness/userWaypoints';
 import {PageProps} from '../../../src/pages/Page';
 import {DirectToPage} from '../../../src/pages/DirectToPage';
 import {Nav1Page} from '../../../src/pages/Nav1Page';
-import {Vor1Page} from '../../../src/pages/VorPage';
+import {Vor1Page, Vor2Page} from '../../../src/pages/VorPage';
+import {Ndb1Page} from '../../../src/pages/NdbPage';
+import {Apt1Page} from '../../../src/pages/AptPage';
 import {Set2Page} from '../../../src/pages/Set2Page';
 import {Set1Page} from '../../../src/pages/Set1Page';
 import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
@@ -39,6 +41,8 @@ const FIELD = 11;
 const fieldMask = (look: string): string => '....' + look.repeat(5) + '.......';
 /** The field's row of the page area with the ident */
 const fieldRow = (ident: string): string => `    ${ident.padEnd(5, ' ')}       `;
+/** The blank field's five dashes, the glyph on dot row 7 */
+const DASHES = '_____';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -83,14 +87,33 @@ async function expectDefault(unit: HeadlessUnit, ident: string): Promise<void> {
     expect(looks.text[3].substring(0, 6)).toBe('*CRSR*');
 }
 
-/** The Direct To page shows a blank field: underlined, no Ent prompt */
+/**
+ * The Direct To page shows a blank field (the trainer, 2026-12-07, report-direct-to-cursor.md, section 1): five dashes
+ * over the underline; on the dark tick the dashes go dark and the underline stays lit; no reverse video, no Ent prompt
+ */
 async function expectBlank(unit: HeadlessUnit): Promise<void> {
     expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
     const looks = await flashLooks(unit);
-    expect(looks.text.map(row => row.substring(7))).toEqual([TITLE, BLANK, BLANK, BLANK]);
+    expect(looks.text.map(row => row.substring(7))).toEqual([TITLE, BLANK, fieldRow(DASHES), BLANK]);
     expect(looks.lit.map(row => row.substring(7))).toEqual([PLAIN, PLAIN, fieldMask('U'), PLAIN]);
+    expect(looks.dark.map(row => row.substring(7))).toEqual([PLAIN, PLAIN, fieldMask('u'), PLAIN]);
     expect(looks.text[2].substring(0, 2)).toBe('  ');
     expect(looks.text[3].substring(0, 6)).toBe('*CRSR*');
+}
+
+/**
+ * The Direct To page with its cursor off (the trainer, 2026-12-07, section 3): five steady dashes, no underline, no
+ * reverse video, nothing flashes, no Ent prompt, and `DIR` in cells 0 to 2 of status row 3
+ */
+async function expectCursorOff(unit: HeadlessUnit): Promise<void> {
+    expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
+    const looks = await flashLooks(unit);
+    expect(looks.text.map(row => row.substring(7))).toEqual([TITLE, BLANK, fieldRow(DASHES), BLANK]);
+    expect(looks.lit.map(row => row.substring(7))).toEqual([PLAIN, PLAIN, PLAIN, PLAIN]);
+    expect(looks.dark).toEqual(looks.lit);
+    expect(looks.text[2].substring(0, 2)).toBe('  ');
+    expect(looks.lit[2].substring(0, 2)).toBe('..');
+    expect(looks.text[3].substring(0, 6)).toBe('DIR   ');
 }
 
 describe('the Direct To page (the trainer, 2026-12-06, section 1)', () => {
@@ -158,7 +181,9 @@ describe('the default ident (3-33; the trainer, 2026-12-06, section 2)', () => {
         const {unit, props} = await dtoUnit(KLO_LAST());
         directTo(props, here(props), testFacility('BAE', 'V'));
         await showPage(unit, 'VOR', 1);
-        await unit.ticks();
+        await unit.ticks(CALC_TICK);
+        //The course message of the Direct To would show its prompt in place of the Ent prompt
+        clearMessages(props);
         expect(pageRows(unit)[0].substring(0, 4)).toBe(' KLO');
         await dto(unit);
         await expectDefault(unit, 'KLO');
@@ -184,6 +209,8 @@ describe('the default ident (3-33; the trainer, 2026-12-06, section 2)', () => {
         unit.panel.clr();
         await unit.ticks();
         directTo(props, here(props), testFacility('BAE', 'V'));
+        await unit.ticks(CALC_TICK);
+        clearMessages(props);
         await dto(unit);
         await expectDefault(unit, 'BAE');
         expect(unit.errors).toEqual([]);
@@ -252,6 +279,7 @@ describe('executing the Direct To (3-33, 3-34; the trainer, 2026-12-06, section 
         directTo(props, start, waypointAt('OFFC', destination(start, 0, 300)));
         await unit.ticks(2 * CALC_TICK);
         expect(Math.abs(props.memory.nav.xtkToActive! - 2)).toBeLessThan(0.02);
+        clearMessages(props);
         await dto(unit);
         await expectDefault(unit, 'OFFC');
         unit.panel.ent();
@@ -389,7 +417,7 @@ describe('leaving the Direct To page (the trainer, 2026-12-06, section 1)', () =
         expect(unit.errors).toEqual([]);
     });
 
-    it('the outer knob never leaves the page: on a default and on a blank field it does nothing', async () => {
+    it('with the cursor on, the outer knob never leaves the page: on a default and on a blank field it does nothing', async () => {
         const {unit} = await dtoUnit(KLO_LAST());
         await showPage(unit, 'VOR', 1);
         await dto(unit);
@@ -411,54 +439,6 @@ describe('leaving the Direct To page (the trainer, 2026-12-06, section 1)', () =
         unit.panel.clr();
         await unit.ticks();
         expect(mainPage(unit).getPage()).toBeInstanceOf(Vor1Page);
-        expect(unit.errors).toEqual([]);
-    });
-
-    it('CRSR keeps the cursor on the field, and the knobs then leave the page and the page type unchanged (a call: the trainer was not asked about CRSR)', async () => {
-        const {unit} = await dtoUnit(KLO_LAST());
-        await showPage(unit, 'VOR', 1);
-        const vor1 = mainPage(unit).getPage();
-        await dto(unit);
-        const page = mainPage(unit).getPage();
-        unit.panel.crsr();
-        await unit.ticks();
-        expect(page.isCursorActive()).toBe(true);
-        await expectDefault(unit, 'KLO');
-        unit.panel.clr();
-        unit.panel.crsr();
-        await unit.ticks();
-        await expectBlank(unit);
-        for (const turn of [() => unit.panel.outer(1), () => unit.panel.outer(-1), () => unit.panel.inner(1), () => unit.panel.inner(-1)]) {
-            unit.panel.crsr();
-            turn();
-            await unit.ticks();
-            expect(mainPage(unit).getPage()).toBe(page);
-        }
-        unit.panel.clr();
-        unit.panel.clr();
-        await unit.ticks();
-        expect(mainPage(unit).getPage()).toBe(vor1);
-        expect(unit.errors).toEqual([]);
-    });
-
-    it('with its cursor off the page still consumes both knobs (a call of the design, section 7.2): no knob pops it or walks the page tree', async () => {
-        const {unit} = await dtoUnit(KLO_LAST());
-        await showPage(unit, 'VOR', 1);
-        const vor1 = mainPage(unit).getPage();
-        await dto(unit);
-        const page = mainPage(unit).getPage();
-        //No control turns the cursor off on this page; the page's own knob handlers are its guarantee should one ever do
-        page.cursorController.setCursorActive(false);
-        for (const turn of [() => unit.panel.outer(1), () => unit.panel.outer(-1), () => unit.panel.inner(1), () => unit.panel.inner(-1)]) {
-            turn();
-            await unit.ticks();
-            expect(mainPage(unit).getPage()).toBe(page);
-        }
-        page.cursorController.setCursorActive(true);
-        unit.panel.clr();
-        unit.panel.clr();
-        await unit.ticks();
-        expect(mainPage(unit).getPage()).toBe(vor1);
         expect(unit.errors).toEqual([]);
     });
 
@@ -521,18 +501,17 @@ describe('the active user waypoint deleted on OTH 4 (review focus 5 of the plan)
         await unit.ticks(2 * CALC_TICK);
         await showPage(unit, 'OTH', 4);
         await unit.ticks();
-        unit.panel.crsr();
-        unit.panel.clr();
-        unit.panel.ent();
+        //OTH 4 refuses to delete the active waypoint; another instrument can still remove it from the repository
+        props.facilityRepository.remove(wpt.icaoStruct);
         await unit.ticks(2 * CALC_TICK);
         let found = false;
         props.facilityRepository.forEach(f => found = found || f.icaoStruct.ident === 'MYWPT');
         expect(found).toBe(false);
         expect(unit.screen.text()[1].substring(0, 6)).toBe('MYWPT ');
-        unit.panel.crsr();
         await showPage(unit, 'NAV', 1);
         await unit.ticks(2 * CALC_TICK);
         expect(pageRows(unit)[0]).toBe('       \u0110\u25B6 MYWPT ');
+        clearMessages(props);
         await dto(unit);
         await expectDefault(unit, 'MYWPT');
         unit.panel.ent();
@@ -560,6 +539,207 @@ describe('keyboard mode on the Direct To page', () => {
         await unit.ticks();
         expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
         expect(activeIdent(props)).toBe('ADAME');
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('the cursor of the Direct To page (the trainer, 2026-12-07, report-direct-to-cursor.md)', () => {
+    it('a blank field from NAV 1 with nothing active: dashes over the underline that flash, *CRSR*, no Ent prompt (section 1)', async () => {
+        const {unit} = await dtoUnit();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        await dto(unit);
+        await expectBlank(unit);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CRSR on a default turns the cursor off: the default is dropped, steady dashes, DIR (section 3 a)', async () => {
+        const {unit} = await dtoUnit(KLO_LAST());
+        await showPage(unit, 'VOR', 1);
+        await dto(unit);
+        await expectDefault(unit, 'KLO');
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+        await expectCursorOff(unit);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CRSR on a blank field turns the cursor off: steady dashes, DIR (section 3 b)', async () => {
+        const {unit} = await dtoUnit();
+        await dto(unit);
+        unit.panel.crsr();
+        await unit.ticks();
+        await expectCursorOff(unit);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CRSR during a typed entry turns the cursor off: the typed letters are dropped, steady dashes, DIR (section 3 c)', async () => {
+        const {unit} = await dtoUnit();
+        await dto(unit);
+        unit.panel.inner(1);
+        await unit.ticks(2);
+        expect(pageRows(unit)[2]).toBe(fieldRow('ADAME'));
+        unit.panel.crsr();
+        await unit.ticks();
+        await expectCursorOff(unit);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('with the cursor off CLR, ENT and D-> do nothing; ENT starts no Direct To also after a default (section 4)', async () => {
+        const {unit, props} = await dtoUnit(KLO_LAST());
+        await showPage(unit, 'VOR', 1);
+        await dto(unit);
+        const page = mainPage(unit).getPage();
+        unit.panel.crsr();
+        await unit.ticks();
+        for (const press of [() => unit.panel.clr(), () => unit.panel.ent(), () => unit.panel.directTo(), () => unit.panel.clr(), () => unit.panel.ent()]) {
+            press();
+            await unit.ticks();
+            expect(mainPage(unit).getPage()).toBe(page);
+            await expectCursorOff(unit);
+        }
+        expect(activeIdent(props)).toBeNull();
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('with the cursor off ENT leaves an active Direct To alone (a call: it follows from ENT doing nothing, section 4; the trainer showed ENT there only with nothing active)', async () => {
+        const {unit, props} = await dtoUnit(KLO_LAST());
+        directTo(props, here(props), testFacility('BAE', 'V'));
+        await unit.ticks(CALC_TICK);
+        clearMessages(props);
+        await showPage(unit, 'VOR', 1);
+        await dto(unit);
+        const page = mainPage(unit).getPage();
+        unit.panel.crsr();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBe(page);
+        await expectCursorOff(unit);
+        expect(activeIdent(props)).toBe('BAE');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the default dropped at CRSR stays dropped: CRSR, CRSR, ENT on the blank field cancels the Direct To and pops the page (sections 3 and 4; 3-35)', async () => {
+        const {unit, props} = await dtoUnit(KLO_LAST());
+        directTo(props, here(props), testFacility('BAE', 'V'));
+        await unit.ticks(CALC_TICK);
+        clearMessages(props);
+        await showPage(unit, 'VOR', 1);
+        const vor1 = mainPage(unit).getPage();
+        await dto(unit);
+        await expectDefault(unit, 'KLO');
+        unit.panel.crsr();
+        unit.panel.crsr();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(activeIdent(props)).toBeNull();
+        expect(mainPage(unit).getPage()).toBe(vor1);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CRSR turns the cursor back on, on a blank flashing field: the default does not come back; one CLR then leaves (section 4)', async () => {
+        const {unit} = await dtoUnit(KLO_LAST());
+        await showPage(unit, 'VOR', 1);
+        const vor1 = mainPage(unit).getPage();
+        await dto(unit);
+        unit.panel.crsr();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(true);
+        await expectBlank(unit);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBe(vor1);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('with the cursor off the knobs close the page and act on NAV 1 beneath: inner right NAV 2, outer right FPL 0, outer left ACT (section 4)', async () => {
+        const {unit} = await dtoUnit();
+        for (const [turn, id] of [
+            [() => unit.panel.inner(1), 'NAV 2 '],
+            [() => unit.panel.outer(1), 'FPL 0 '],
+            [() => unit.panel.outer(-1), 'ACT   '],
+        ] as [() => void, string][]) {
+            await showPage(unit, 'NAV', 1);
+            await dto(unit);
+            unit.panel.crsr();
+            await unit.ticks();
+            turn();
+            await unit.ticks();
+            expect(mainPage(unit).getPage()).not.toBeInstanceOf(DirectToPage);
+            expect(statusRow3(unit)).toBe(id);
+        }
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('with the cursor off the knobs close the page and act on VOR 1 beneath: VOR 2, NDB 1, APT 1; turning back shows VOR 1, not the Direct To page (sections 4 and 5)', async () => {
+        const {unit} = await dtoUnit(KLO_LAST());
+        for (const [turn, back, type] of [
+            [() => unit.panel.inner(1), () => unit.panel.inner(-1), Vor2Page],
+            [() => unit.panel.inner(-1), () => unit.panel.inner(1), Vor2Page],
+            [() => unit.panel.outer(1), () => unit.panel.outer(-1), Ndb1Page],
+            [() => unit.panel.outer(-1), () => unit.panel.outer(1), Apt1Page],
+        ] as [() => void, () => void, abstract new (...args: any[]) => unknown][]) {
+            await showPage(unit, 'VOR', 1);
+            await dto(unit);
+            unit.panel.crsr();
+            await unit.ticks();
+            turn();
+            await unit.ticks();
+            expect(mainPage(unit).getPage()).toBeInstanceOf(type);
+            back();
+            await unit.ticks();
+            expect(mainPage(unit).getPage()).toBeInstanceOf(Vor1Page);
+            expect(pageRows(unit)[0].substring(0, 6)).toBe(' KLO  ');
+            expect(statusRow3(unit)).toBe('VOR 1 ');
+        }
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('with the cursor off the pulled inner knob closes the page and scans VOR 1 beneath, either way (section 6)', async () => {
+        const {unit} = await dtoUnit(KLO_LAST());
+        await showPage(unit, 'VOR', 1);
+        const vor1 = mainPage(unit).getPage();
+        await dto(unit);
+        unit.panel.crsr();
+        await unit.ticks();
+        unit.panel.pullScan();
+        await unit.ticks();
+        await expectCursorOff(unit);
+        unit.panel.inner(1);
+        await unit.ticks(2);
+        expect(mainPage(unit).getPage()).toBe(vor1);
+        expect(pageRows(unit)[0].substring(0, 6)).toBe(' TRA  ');
+        //And counter-clockwise, the knob still pulled: back to KLO
+        await dto(unit);
+        unit.panel.crsr();
+        await unit.ticks();
+        unit.panel.inner(-1);
+        await unit.ticks(2);
+        expect(mainPage(unit).getPage()).toBe(vor1);
+        expect(pageRows(unit)[0].substring(0, 6)).toBe(' KLO  ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('with the cursor on the pulled inner knob types into the field as the pushed one (the design of session 8a)', async () => {
+        const {unit} = await dtoUnit();
+        await dto(unit);
+        unit.panel.pullScan();
+        unit.panel.inner(1);
+        await unit.ticks(2);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
+        expect(pageRows(unit)[2]).toBe(fieldRow('ADAME'));
+        //Counter-clockwise, on a new entry: the character before the SET 5 character
+        unit.panel.clr();
+        unit.panel.inner(-1);
+        await unit.ticks(2);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
+        expect(pageRows(unit)[2].substring(4, 5)).toBe('9');
+        expect(pageMask(unit)[2].substring(4, 5)).toBe('I');
         expect(unit.errors).toEqual([]);
     });
 });

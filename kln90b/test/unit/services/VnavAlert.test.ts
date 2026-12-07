@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {VnavAlert} from '../../../src/services/VnavAlert';
 import {Vnav, VnavState} from '../../../src/services/Vnav';
-import {MessageHandler} from '../../../src/data/MessageHandler';
+import {MessageHandler} from '@klncore/data/MessageHandler';
 import {MainPage} from '../../../src/pages/MainPage';
 import {Nav4LeftPage, Nav4RightPage} from '../../../src/pages/left/Nav4Page';
 import {Nav2Page} from '../../../src/pages/left/Nav2Page';

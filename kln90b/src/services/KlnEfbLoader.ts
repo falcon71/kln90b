@@ -1,7 +1,7 @@
 import {EventBus, Facility, FacilityClient, FlightPlanRouteManager, ReadonlyFlightPlanRoute} from "@microsoft/msfs-sdk";
 import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {KLN90B_FLIGHTPLAN_SIZES} from "../data/flightplan/KLN90BFlightplanSizes";
-import {MessageHandler, OneTimeMessage} from "../data/MessageHandler";
+import {MessageHandler, OneTimeMessage} from "@klncore/data/MessageHandler";
 import {Flightplanloader} from "./Flightplanloader";
 import {MainPage} from "../pages/MainPage";
 import {Fpl0Page} from "../pages/left/FplPage";

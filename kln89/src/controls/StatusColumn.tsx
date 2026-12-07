@@ -4,6 +4,7 @@ import {TextDisplay} from "./displays/TextDisplay";
 import {FourLinePage} from "../pages/FourLinePage";
 import {isTextCharacter, pageId, STATUS_COLUMNS} from "../Screen";
 import {TickController} from "@klncore/TickController";
+import {MessageHandler} from "@klncore/data/MessageHandler";
 
 /** One or two lines of at most six cells; the status column centers them */
 export type ScratchpadMessage = readonly [string] | readonly [string, string];
@@ -15,14 +16,26 @@ export interface ScratchpadEvents {
 /** The display ticks a scratchpad message shows: 5 s (3-11) */
 export const SCRATCHPAD_TICKS = 20;
 
+/** The message prompt: off, flashing, or steady (3-10) */
+export type MessagePrompt = 'off' | 'flashing' | 'steady';
+
 /**
- * The message prompt: off, flashing while a message is unread, steady while messages are kept (3-11). A state, kept in
- * the bus cache: the status column takes the last one published, also one published before the main page exists.
- * Whoever publishes the prompt (the message handler of roadmap session 8) publishes "off" at a power-off, or the prompt
- * shows again after the next power-on.
+ * The message prompt of the handler's messages (3-10, 3-17; design of session 8b, section 7.2): flashing while one is
+ * unread, steady while there are only read ones, off with none. A message whose condition no longer holds counts as
+ * gone, though the handler drops it only at its next calculation tick, so that the prompt goes off in the display tick
+ * that leaves the message page with every one-time message read (the KLN 89 trainer, 2026-12-06: the M gone at once)
  */
-export interface MessagePromptEvents {
-    messagePrompt: 'off' | 'flashing' | 'steady';
+export function messagePrompt(handler: MessageHandler): MessagePrompt {
+    let any = false;
+    for (const message of handler.getMessages()) {
+        if (message.isConditionValid()) {
+            if (!message.seen) {
+                return 'flashing';
+            }
+            any = true;
+        }
+    }
+    return any ? 'steady' : 'off';
 }
 
 /**
@@ -108,29 +121,26 @@ export class StatusColumn implements UiElement {
     private readonly rowsRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly scratchpadRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
 
-    private messagePrompt: MessagePromptEvents['messagePrompt'] = 'off';
     /** The message the next tick shows, and the ticks it still shows for */
     private scratchpad: ScratchpadMessage | null = null;
     private scratchpadTicks = 0;
     private readonly subscriptions: Subscription[];
 
     /**
-     * @param props the bus that brings the scratchpad messages and the message prompt, the navigation state in the
-     *              memory, the receiver for the groundspeed, and the units of SET 8
+     * @param props the bus that brings the scratchpad messages, the message handler for the message prompt, the
+     *              navigation state in the memory, the receiver for the groundspeed, and the units of SET 8
      * @param shownPage the page in the page area, whose id the column shows
      * @param keyboardActive whether keyboard mode is on (PageContainer)
      */
     constructor(private readonly props: PageProps, private readonly shownPage: () => FourLinePage,
                 private readonly keyboardActive: () => boolean) {
         this.children.get('pageId').text = this.row3();
-        const subscriber = props.bus.getSubscriber<ScratchpadEvents & MessagePromptEvents>();
+        const subscriber = props.bus.getSubscriber<ScratchpadEvents>();
         this.subscriptions = [
             subscriber.on('scratchpadMessage').handle(message => {
                 this.scratchpad = message;
                 this.scratchpadTicks = SCRATCHPAD_TICKS;
             }),
-            //A state: the column takes the last one published, also when it is built later
-            subscriber.on('messagePrompt').handle(prompt => this.messagePrompt = prompt),
         ];
     }
 
@@ -244,12 +254,13 @@ export class StatusColumn implements UiElement {
 
     /**
      * The message prompt, in reverse video, or the ENT prompt while the field under the cursor takes ENT (spec of
-     * session 1, section 7). When both are due, the message prompt wins: an assumption until session 8 checks it in the
-     * trainer. Both flash on the one clock of the cursor (section 6).
+     * session 1, section 7). When both are due, the message prompt wins (the KLN 89 trainer, 2026-12-06, on the Direct
+     * To page with a default). Both flash on the one clock of the cursor (section 6).
      */
     private prompt(blink: boolean): { text: string, inverted: boolean, dark: boolean } {
-        if (this.messagePrompt !== 'off') {
-            return {text: MESSAGE_PROMPT, inverted: true, dark: this.messagePrompt === 'flashing' && blink};
+        const message = messagePrompt(this.props.messageHandler);
+        if (message !== 'off') {
+            return {text: MESSAGE_PROMPT, inverted: true, dark: message === 'flashing' && blink};
         } else if (this.shownPage().isEnterAccepted()) {
             return {text: ENT_PROMPT, inverted: false, dark: blink};
         }

@@ -26,8 +26,8 @@ import {Flightplan, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan"
 import {TimeStamp} from "@klncore/data/Time";
 import {CenterWaypoint} from "../pages/right/Ctr1Page";
 import type {FplPage} from "../pages/left/FplPage";
-import type {AirspaceAlertMessage, InsideAirspaceMessage} from "./MessageHandler";
-import {PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
+import type {AirspaceAlertMessage, InsideAirspaceMessage} from "./StatusMessages";
+import {isLongInterruption, PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {Sensors} from "../Sensors";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
 import {NavState} from "@klncore/data/NavState";
@@ -130,11 +130,6 @@ export class NavPageState extends NavState {
      */
     public isSelfTestApproved: boolean = false;
     /**
-     * 3-8: the waypoint whose page is shown first after the power-on, the one active at the power-off. Copied at the
-     * power-on, because a leg activated before the first page is chosen overwrites the last active waypoint (#422)
-     */
-    public startPageWaypoint: Facility | null = null;
-    /**
      * The turn direction roll steering keeps while the course to steer is far behind the track, with a copy of the path
      * it was chosen on: it applies only while the steering path still has that geometry (RollSteeringLaw.ts, #100). The
      * latch is keyed by a copy of the geometry, not by the object, because ActiveWaypoint reuses one GeoCircle for every
@@ -167,7 +162,6 @@ export class NavPageState extends NavState {
 
     constructor(bus: EventBus, userSettings: KLN90BUserSettings, sensors: NavSensors, fpl0: Flightplan, lastactiveWaypoint: Facility | null) {
         super(bus, coreSettingsOf(userSettings), sensors, fpl0, lastactiveWaypoint);
-        this.startPageWaypoint = lastactiveWaypoint;
     }
 
 }
@@ -310,8 +304,6 @@ export interface CtrPageState {
     computedLegs: KLNFlightplanLeg[] | null;
 }
 
-
-const RESET_TIME = 5 * 60 * 1000; //6-5 Reset occurs after 5 minutes
 
 /**
  * The state the unit forgets at a power-on (#192); what it keeps is a user setting. The state of every page is one object
@@ -504,7 +496,7 @@ export class VolatileMemory {
 
         //6-5; a power-on that lost the user memory (#461) has lost the short-term state as well
         //forgetUserMemory and KLNMagvar dominate this branch today (no Direct To, magvar 0 at the wiped position); it states the design's rule
-        const longInterruption = evt.timeSincePowerChange > RESET_TIME || evt.memoryLost === true;
+        const longInterruption = isLongInterruption(evt);
         if (longInterruption) {
             //#423: before the removal, which would activate a new leg from the position stored at the power-off
             this.navPage.activeWaypoint.dropProcedureLeg();

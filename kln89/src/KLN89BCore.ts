@@ -1,4 +1,4 @@
-import {EventBus, HEventPublisher, SimVarValueType, UserSettingManager} from "@microsoft/msfs-sdk";
+import {EventBus, Facility, HEventPublisher, SimVarValueType, UserSettingManager} from "@microsoft/msfs-sdk";
 import {PowerSupply} from "@klncore/PowerSupply";
 import {TickController} from "@klncore/TickController";
 import {ErrorEvent, reportErrors} from "@klncore/ErrorEvent";
@@ -15,7 +15,6 @@ import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
 import {KLN89BPlaneSettingsParser} from "./settings/KLN89BPlaneSettings";
 import {PageProps} from "./pages/Page";
 import {PageManager} from "./pages/PageManager";
-import {NullPage} from "./pages/NullPage";
 import {Hardware} from "./Hardware";
 import {VolatileMemory} from "./data/VolatileMemory";
 import {UnitFormat} from "./data/UnitFormat";
@@ -37,7 +36,9 @@ import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {FACILITY_INITIALIZATION, HANG_TIME_MS, PendingCall, PendingCalls, trackFacilityClient} from "@klncore/services/PendingCalls";
 import {GPS} from "@klncore/gps/Gps";
 import {NO_RECEIVER_FAILURES} from "@klncore/gps/failures/ReceiverFailureSource";
-import {PowerEvent} from "@klncore/PowerEvent";
+import {PowerEvent, PowerEventData} from "@klncore/PowerEvent";
+import {MessageHandler, OneTimeMessage} from "@klncore/data/MessageHandler";
+import {restoreLastActiveWaypoint} from "@klncore/data/flightplan/LastActiveWaypoint";
 import {INSTRUMENT_PATH} from "./BorrowedIdentity";
 import {LVAR_POWER} from "./LVars";
 import {VERSION} from "./Version";
@@ -66,7 +67,10 @@ import {NavState} from "@klncore/data/NavState";
 import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {ModeController} from "@klncore/services/ModeController";
 import {NavCalculator} from "@klncore/data/navdata/NavCalculator";
+import {CourseMessage} from "./data/CourseMessage";
+import {FlightTimer} from "./data/FlightTimer";
 import {SignalOutputFillterTick} from "@klncore/services/SignalOutputFillterTick";
+import {LastWaypoints} from "./data/LastWaypoints";
 
 /**
  * The key codes of the plus and the minus key of the main block, which the sim's KeyCode does not name. They are the
@@ -77,6 +81,14 @@ const KEY_MAIN_MINUS = 189;
 
 /** How often the pending facility calls are looked at, in ms */
 const PENDING_CHECK_MS = 1000;
+
+/**
+ * How long, in ms, the boot of a start with the engine running waits at most for the saved last waypoints of the
+ * waypoint pages (LastWaypoints), under the Power-On page. Shorter than HANG_TIME_MS, because a load that hangs here
+ * fails nothing: the page loads its waypoint itself later. A boot that hung on the last active waypoint does not wait
+ * here at all (a call of the builder, 2026-12-07)
+ */
+export const LAST_WAYPOINTS_WAIT_MS = 10000;
 
 /**
  * The scan lists of the waypoint pages: `sup` is the user waypoints' list, which follows the repository through its sync
@@ -106,6 +118,10 @@ export class KLN89BCore {
     private tickController: TickController | undefined;
     /** The facility calls the boot starts, so that a call that hangs can be named (#416) */
     private readonly pendingCalls = new PendingCalls();
+    /** The messages of the message page (spec of session 8b, section 7.1) */
+    private readonly messageHandler = new MessageHandler();
+    /** The boot hung: the power-on it held up, or the next one, fails its self test (spec of session 8b, section 7.6) */
+    private selfTestFailurePending = false;
 
     /**
      * @param platform What the unit needs from outside the sim's globals
@@ -256,11 +272,13 @@ export class KLN89BCore {
     }
 
     /**
-     * The sim's facility database can leave a call pending forever, its initialization or a later search. The boot does
-     * not wait for the initialization: the facility calls wait for it themselves, and a page that needs one stays
-     * blank. A call pending for more than HANG_TIME_MS is logged once, because the KLN 89 shows no text for it (no
-     * source has one, spec of session 2, section 11). A timer of its own looks, since the calculation tick runs only
-     * while the unit is powered and the initialization can hang with the unit off.
+     * The sim's facility database can leave a call pending forever, its initialization or a later search. The boot
+     * waits for the restore of the last active waypoint, at most HANG_TIME_MS, and fails the self test when it hangs
+     * (restoreLastActiveWaypoint); a start with the engine running whose restore did not hang also for the saved last
+     * waypoints of the waypoint pages, at most LAST_WAYPOINTS_WAIT_MS, which fails nothing. Every other call is not
+     * awaited, and a page that needs one stays blank. A call pending for more than HANG_TIME_MS is logged once, because
+     * the KLN 89 shows no text for it (no source has one, spec of session 2, section 11). A timer of its own looks,
+     * since the calculation tick runs only while the unit is powered and the initialization can hang with the unit off.
      */
     private watchPendingCalls(): void {
         const logged = new Set<PendingCall>();
@@ -329,22 +347,106 @@ export class KLN89BCore {
             },
             out: navOutputs,
         };
-        //FPL 0 is empty until session 10 builds the flight plans; no last active waypoint until session 8b restores it
-        const fpl0 = new Flightplan(0, [], this.bus, KLN89B_FLIGHTPLAN_SIZES);
-        const memory = new VolatileMemory(new NavState(this.bus, userSettingManager, sensors, fpl0, null));
 
-        const clock = new ReceiverClock(gps);
+        //The power supply before the awaited work below, as KLN90BCore.asyncInit builds it before its restore (spec of
+        //session 8b, section 7.6): a power-on before the boot is done is recorded and shows the Power-On page, which covers
+        //the wait; the boot's end runs what a power-on runs (bootPowerOn) and goes on with the start-up
+        let bootPowerOn: ((evt: PowerEventData) => Promise<void>) | null = null;
+        let recordedPowerOn: PowerEventData | null = null;
+        //Whether the recorded power-on is the forced one of a start with the engine running
+        let recordedForced = false;
+        //The preload of the last waypoints, once the services exist
+        let lastWaypoints: LastWaypoints | null = null;
+        let props: PageProps | null = null;
+        //Set only around the power supply's forced power-on of a start with the engine running, so that this one power-on
+        //skips the start-up; a later power-on by the knob runs it
+        let forcingReadyToUse = false;
+        this.powerSupply = new PowerSupply({
+            bus: this.bus,
+            userSettings: userSettingManager,
+            events: {toggle: EVT_POWER, on: EVT_POWER_ON, off: EVT_POWER_OFF},
+            //The position of the power knob, borrowed for an aircraft built for the KLN 90B (LVars.ts)
+            powerLVar: LVAR_POWER,
+            //Nothing fails before the failure system comes, after the first release (kln89/CLAUDE.md)
+            batteryFailed: () => false,
+            //The power supply calls back from its handler of the bus, and the bus only logs what a handler throws, so
+            //both callbacks publish their errors themselves
+            onPowerOn: evt => {
+                try {
+                    if (bootPowerOn === null) {
+                        recordedPowerOn = evt;
+                        recordedForced = forcingReadyToUse;
+                    } else {
+                        reportErrors(bootPowerOn(evt), this.bus);
+                    }
+                    //The start with the engine running shows the frame without any start-up page once the boot is done
+                    //(spec of session 2, section 4, as the KLN 90B's KLN90BCore does)
+                    this.pageManager.startPowerOn(props, forcingReadyToUse);
+                } catch (e) {
+                    this.reportError(e);
+                }
+            },
+            onPowerOff: () => {
+                try {
+                    recordedPowerOn = null;
+                    //An answer of the last waypoints that comes while the unit is off changes nothing
+                    lastWaypoints?.onPowerOff();
+                    //A message describes the power-on in which it was posted (MessageHandler.clear)
+                    this.messageHandler.clear();
+                    this.pageManager.powerOff();
+                } catch (e) {
+                    this.reportError(e);
+                }
+            },
+        });
+
+        //The display tick of 250 ms is the KLN 90B's; the KLN 89B is assumed to have the same (TickController.ts). The
+        //display ticks run from here, so that the Power-On page flashes while the boot waits; the calculations are added
+        //once their services exist, as in KLN90BCore
+        this.tickController = new TickController(this.bus, [this.pageManager], [], []);
+
+        this.hEventPublisher.startPublish();
+
+        //A flight that is not loaded cold and dark starts with the unit on and its start-up done, as the KLN 90B does
+        //(KLN90BCore.isForceReadyToUse): read once, at the instrument's init (spec of session 2, section 4)
+        if (SimVar.GetSimVarValue("ENG COMBUSTION:1", SimVarValueType.Bool)) {
+            forcingReadyToUse = true;
+            try {
+                this.powerSupply.forceReadyToUse();
+            } finally {
+                forcingReadyToUse = false;
+            }
+            //The receiver is forced to a fix, as the KLN 90B's welcome page forces it, and accepts it without the
+            //transition. Only after the power-on has returned: its power event resets the receiver and cancels a
+            //forced acquisition asked before. The SDK delays it until the satellites are loaded
+            gps.gpsSatComputer.acquireAndUseSatellites();
+        }
+
         const facilityRepository = KLNFacilityRepository.getRepository(this.bus, MAX_USER_WAYPOINTS);
         const facilityLoader = new KLNFacilityLoader(
             trackFacilityClient(this.platform.facilityClient(this.bus), this.pendingCalls),
             facilityRepository,
         );
         this.watchPendingCalls();
-        //The user waypoints come back from their slots before anything reads the repository: the scan lists, and the check
-        //of the remarks below. The persistor then keeps the slots up to date for the whole session (2-8)
+        //The user waypoints come back from their slots before anything reads the repository: the last active waypoint, the
+        //scan lists, and the check of the remarks below. The persistor then keeps the slots up to date for the whole
+        //session (2-8)
         new UserWaypointPersistor(this.bus, facilityRepository, this.waypointSettings).restore();
 
+        //The boot waits for the last active waypoint, as KLN90BCore.asyncInit does (3-7; spec of session 8b, section 7.6)
+        const restored = await this.restoreLastActiveWaypoint(userSettingManager, facilityLoader);
+        if (restored.hung) {
+            this.selfTestFailurePending = true;
+        }
+
+        //FPL 0 is empty until session 10 builds the flight plans
+        const fpl0 = new Flightplan(0, [], this.bus, KLN89B_FLIGHTPLAN_SIZES);
+        const memory = new VolatileMemory(new NavState(this.bus, userSettingManager, sensors, fpl0, restored.waypoint));
+
+        const clock = new ReceiverClock(gps);
         const scanlists = new Scanlists(facilityLoader, this.bus, SCANLIST_TYPES);
+        const preload = new LastWaypoints(userSettingManager, facilityLoader, memory, scanlists, this.bus);
+        lastWaypoints = preload;
         //The variation at the receiver's position. The KLN 89 has no variation of the pilot's and no OBS mode yet
         const magvar = new KLNMagvar(() => gps.coords, memory.magvar);
         const modeController = new ModeController(this.bus, memory.nav, fpl0, planeSettings, sensors, magvar);
@@ -356,7 +458,7 @@ export class KLN89BCore {
         //#563: a remark whose waypoint no longer exists is dropped. The restore of the user waypoints above
         //goes before this call, or their remarks would be dropped as missing
         reportErrors(remarks.dropMissing(facilityLoader, facilityRepository), this.bus);
-        //Its searches open sessions at the facility database, which the boot does not wait for: a call that waits or fails
+        //Its searches open sessions at the facility database, which the boot does not await: a call that waits or fails
         //reports its error and blocks nothing
         //The KLN 89 has a nearest VOR of its own, so NearestUtils opens none of its VOR sessions
         const nearestUtils = new NearestUtils(facilityLoader, {vorSearches: false});
@@ -369,7 +471,7 @@ export class KLN89BCore {
         const nearestSua = new NearestSuaList(facilityLoader, () => gps.coords);
         reportErrors(nearestSua.init(), this.bus);
 
-        const props: PageProps = {
+        const readyProps: PageProps = {
             bus: this.bus,
             userSettings: this.userSettings,
             planeSettings: planeSettings,
@@ -394,85 +496,144 @@ export class KLN89BCore {
             nearestLists: nearestLists,
             nearestSua: nearestSua,
             modeController: modeController,
+            messageHandler: this.messageHandler,
         };
 
-        //Set only around the power supply's forced power-on of a start with the engine running, so that this one power-on
-        //skips the start-up; a later power-on by the knob runs it
-        let forcingReadyToUse = false;
-        this.powerSupply = new PowerSupply({
-            bus: this.bus,
-            userSettings: userSettingManager,
-            events: {toggle: EVT_POWER, on: EVT_POWER_ON, off: EVT_POWER_OFF},
-            //The position of the power knob, borrowed for an aircraft built for the KLN 90B (LVars.ts)
-            powerLVar: LVAR_POWER,
-            //Nothing fails before the failure system comes, after the first release (kln89/CLAUDE.md)
-            batteryFailed: () => false,
-            //The power supply calls back from its handler of the bus, and the bus only logs what a handler throws, so
-            //both callbacks publish their errors themselves
-            //The memory first: the first page must not be built on what the last power-on left
-            onPowerOn: evt => {
-                try {
-                    memory.reset(evt);
-                    //The first search of each list at the next calculation tick, so that NRST right after a power-on finds the nearest (KLN 89 3-29)
-                    nearestLists.requestSearch();
-                    //The SUA list starts again at 25 NM, with a search at the next calculation tick (spec 6.3 of session 7b)
-                    nearestSua.onPowerOn();
-                    //Each list is built again at every power-on, in the background: no page waits for it, as the
-                    //KLN 90B's Turn-On page does (spec of session 4, section 5). A list not built answers at once
-                    for (const list of [scanlists.aptScanlist, scanlists.vorScanlist, scanlists.ndbScanlist, scanlists.intScanlist, scanlists.supScanlist]) {
-                        reportErrors(list.init(), this.bus);
-                    }
-                    if (forcingReadyToUse) {
-                        //The start with the engine running: the frame at once, no start-up page (spec of session 2,
-                        //section 4, as the KLN 90B's KLN90BCore does)
-                        this.pageManager.startMainPage(props);
-                    } else {
-                        this.pageManager.startPowerOn(props);
-                    }
-                } catch (e) {
-                    this.reportError(e);
-                }
-            },
-            onPowerOff: () => {
-                try {
-                    this.pageManager.setCurrentPage(NullPage, {});
-                } catch (e) {
-                    this.reportError(e);
-                }
-            },
-        });
+        //B-3: the course message after a Direct To, which reads the engine's desired track of the same tick
+        const courseMessage = new CourseMessage(this.bus, memory.nav, modeController, this.messageHandler);
 
-        //The display tick of 250 ms is the KLN 90B's; the KLN 89B is assumed to have the same (TickController.ts)
-        //The navigation engine after the inputs and the nearest lists, in the KLN 90B's order; the D-bar output at 16 Hz
-        this.tickController = new TickController(this.bus, [this.pageManager], [
+        //The navigation engine after the inputs and the nearest lists, in the KLN 90B's order, then NAV 3's flight timer, the
+        //course message and the messages; the D-bar output at 16 Hz
+        this.tickController.addCalculations([
             new InputsTick(indicator, gps, airdata, magvar),
             ...nearestLists.tickables(),
             nearestSua,
             new NearestStateTick(nearestLists, memory),
             modeController,
             new NavCalculator(sensors, memory.nav, magvar, userSettingManager, modeController, planeSettings),
+            new FlightTimer(gps, clock, memory.flightTimer),
+            courseMessage,
+            this.messageHandler,
         ], [
             new SignalOutputFillterTick(navOutputs),
         ]);
 
-        this.hEventPublisher.startPublish();
+        //What every power-on runs once the services exist. The memory first: the first page must not be built on what the
+        //last power-on left. Ends when the saved last waypoints of the waypoint pages have answered
+        bootPowerOn = evt => {
+            memory.reset(evt);
+            //No course message for a Direct To kept over a short power-off (design of session 8b, section 7.5)
+            courseMessage.onPowerOn();
+            if (this.selfTestFailurePending) {
+                //The power-on the hang held up fails its self test (spec of session 8b, section 7.6)
+                this.selfTestFailurePending = false;
+                memory.selfTestFailed = true;
+                //B-2: the KLN 89's counterpart of the KLN 90B's DATA BASE CHECKSUM ERR, the text as the trainer's program has it
+                this.messageHandler.addMessage(new OneTimeMessage(['Data base Error:Publ', 'Data Not Usable', 'Service Required']));
+            }
+            //The first search of each list at the next calculation tick, so that NRST right after a power-on finds the nearest (KLN 89 3-29)
+            nearestLists.requestSearch();
+            //The SUA list starts again at 25 NM, with a search at the next calculation tick (spec 6.3 of session 7b)
+            nearestSua.onPowerOn();
+            //Each list is built again at every power-on, in the background: no page waits for it, as the
+            //KLN 90B's Turn-On page does (spec of session 4, section 5). A list not built answers at once
+            const listInits = {
+                apt: scanlists.aptScanlist.init(),
+                vor: scanlists.vorScanlist.init(),
+                ndb: scanlists.ndbScanlist.init(),
+                int: scanlists.intScanlist.init(),
+                usr: scanlists.supScanlist.init(),
+            };
+            for (const init of [listInits.apt, listInits.vor, listInits.ndb, listInits.int, listInits.usr]) {
+                reportErrors(init, this.bus);
+            }
+            //The last waypoint of each waypoint page loads now, so that a page shows it when it is first shown (the
+            //maintainer's sim check, 2026-12-07)
+            return preload.onPowerOn(listInits);
+        };
+        props = readyProps;
+        if (recordedPowerOn !== null) {
+            const evt: PowerEventData = recordedPowerOn;
+            const forced = recordedForced;
+            recordedPowerOn = null;
+            const savedLoaded = bootPowerOn(evt);
+            if (forced && !restored.hung) {
+                //The frame of a start with the engine running shows no waypoint page before its waypoint: the Power-On
+                //page covers the saved last waypoints too, at most LAST_WAYPOINTS_WAIT_MS. A list's first entry, for a
+                //type without a saved waypoint, may still load after the frame shows. After a hang the database has
+                //already held the boot for HANG_TIME_MS, and the failed self test shows at once
+                await this.waitAtMost(savedLoaded, LAST_WAYPOINTS_WAIT_MS);
+            } else {
+                reportErrors(savedLoaded, this.bus);
+            }
+        }
+        //The start-up that waited goes on: the frame of a forced power-on, the Self Test page of one by the knob
+        this.pageManager.bootDone(readyProps);
         console.log(`KLN 89B ${VERSION} ready`);
 
-        //A flight that is not loaded cold and dark starts with the unit on and its start-up done, as the KLN 90B does
-        //(KLN90BCore.isForceReadyToUse): read once, at the instrument's init (spec of session 2, section 4)
-        if (SimVar.GetSimVarValue("ENG COMBUSTION:1", SimVarValueType.Bool)) {
-            forcingReadyToUse = true;
-            try {
-                this.powerSupply.forceReadyToUse();
-            } finally {
-                forcingReadyToUse = false;
-            }
-            //The receiver is forced to a fix, as the KLN 90B's welcome page forces it, and accepts it without the
-            //transition. Only after the power-on has returned: its power event resets the receiver and cancels a
-            //forced acquisition asked before. The SDK delays it until the satellites are loaded
-            gps.gpsSatComputer.acquireAndUseSatellites();
-        }
+        this.bus.getPublisher<PropsReadyEvent>().pub("propsReady", readyProps);
+    }
 
-        this.bus.getPublisher<PropsReadyEvent>().pub("propsReady", props);
+    /** Waits for the promise, at most the time given; it never rejects */
+    private async waitAtMost(promise: Promise<void>, ms: number): Promise<void> {
+        let timer: number | undefined;
+        const bound = new Promise<void>(resolve => {
+            timer = window.setTimeout(resolve, ms);
+        });
+        try {
+            await Promise.race([promise.catch(e => this.reportError(e)), bound]);
+        } finally {
+            window.clearTimeout(timer);
+        }
+    }
+
+    /**
+     * Restores the last active waypoint (spec of session 8b, section 7.6). A waypoint that cannot be loaded posts
+     * `WPT xxxxx Deleted` (the spec's 7.5). The boot waits for it at most HANG_TIME_MS: a facility call that hangs, or
+     * the facility initialization the call waits for, fails the self test as on the KLN 90B (#416). The error page shows
+     * the KLN 90B's text of the hang, the boot goes on without the waypoint, and an answer that comes later changes nothing
+     */
+    private async restoreLastActiveWaypoint(settings: UserSettingManager<KLN89BUserSettingsTypes>, loader: KLNFacilityLoader): Promise<{ waypoint: Facility | null, hung: boolean }> {
+        const started = Date.now();
+        let hung = false;
+        const restore = restoreLastActiveWaypoint(settings, loader, icao => {
+            if (!hung) {
+                this.messageHandler.addMessage(new OneTimeMessage([`WPT ${icao.ident} Deleted`]));
+            }
+        });
+        let timer: number | undefined;
+        const hang = new Promise<'hang'>(resolve => {
+            timer = window.setTimeout(() => resolve('hang'), HANG_TIME_MS);
+        });
+        try {
+            const result = await Promise.race([restore, hang]);
+            if (result !== 'hang') {
+                return {waypoint: result, hung: false};
+            }
+        } finally {
+            window.clearTimeout(timer);
+        }
+        hung = true;
+        const error = new Error(this.hangMessage(started));
+        console.error(error);
+        this.bus.getPublisher<ErrorEvent>().pub("error", error);
+        return {waypoint: null, hung: true};
+    }
+
+    /**
+     * The text of the KLN 90B's Turn-On page for a hang (WelcomePage.hangMessage): the facility initialization when it is
+     * still pending, else the oldest call still pending that the restore started
+     */
+    private hangMessage(since: number): string {
+        const now = Date.now();
+        const pending = this.pendingCalls.pending();
+        const hung = pending.find(call => call.description === FACILITY_INITIALIZATION) ?? pending.find(call => call.started >= since);
+        if (hung === undefined) {
+            return `Start-up self-test failed: the last active waypoint has not answered for ${Math.floor((now - since) / 1000)} s`;
+        }
+        const seconds = Math.floor((now - hung.started) / 1000);
+        return hung.description === FACILITY_INITIALIZATION
+            ? `Start-up self-test failed: the sim's facility initialization has not completed for ${seconds} s`
+            : `Start-up self-test failed: ${hung.description} has not answered for ${seconds} s`;
     }
 }

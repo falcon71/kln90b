@@ -1,0 +1,443 @@
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {Message, OneTimeMessage} from '@klncore/data/MessageHandler';
+import {flashLooks, mainPage, NAV1_EMPTY, poweredUnit, startedUnit} from '../../harness/pages';
+import {BootOptions, HeadlessUnit} from '../../harness/boot';
+import {testDatabase} from '../../harness/navdata';
+import {pageRows, showPage, testFacility} from '../../harness/waypointPages';
+import {icaoV2} from '../../harness/GatedFacilityClient';
+import {SET5_KEY, typeIdent} from '../../harness/identEntry';
+import {CALC_TICK} from '../../harness/nearest';
+import {PageProps} from '../../../src/pages/Page';
+import {MessagePage} from '../../../src/pages/MessagePage';
+import {DirectToPage} from '../../../src/pages/DirectToPage';
+import {NearestMenuPage} from '../../../src/pages/NearestMenuPage';
+import {Nav1Page} from '../../../src/pages/Nav1Page';
+import {Vor1Page} from '../../../src/pages/VorPage';
+import {Set1Page} from '../../../src/pages/Set1Page';
+import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
+import {DuplicateWaypointPage} from '../../../src/pages/DuplicateWaypointPage';
+import {SelfTestPage} from '../../../src/pages/startup/SelfTestPage';
+import {EVT_SCAN_RIGHT} from '../../../src/HEvents';
+
+/*
+ * The message page (KLN 89 3-17 and 3-18; design of session 8b, sections 7.3 and 7.4). The trainer evidence is the
+ * design's section 3: the course message of 2026-12-06, `No Message` of 2026-12-04 and 2026-12-06, the keys of
+ * 2026-10-09 (T1 to T4), the second page of 2026-10-08 (T29), MSG on the Direct To page of 2026-12-06.
+ */
+
+const MESSAGE_PROMPT = '\uE014\uE015';
+const BLANK_ROW = ' '.repeat(23);
+const NO_MESSAGE = [BLANK_ROW, '     No Message        ', BLANK_ROW, BLANK_ROW];
+const COURSE = 'GPS Course is 174\u00B0';
+const COURSE_ROWS = ['*GPS Course is 174\u00B0    ', BLANK_ROW, BLANK_ROW, BLANK_ROW];
+/** The dot columns of the page bars over NAV and VOR (1 + 15 per type before it, docs/font.md) */
+const NAV_BAR = 91;
+const VOR_BAR = 16;
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
+/** A message that stays while its condition holds, as a persistent message of the KLN 90B does */
+function lasting(lines: string[], seen: boolean = false): Message {
+    return {seen, message: lines, isConditionValid: () => true};
+}
+
+function post(props: PageProps, message: Message): Message {
+    props.messageHandler.addMessage(message);
+    return message;
+}
+
+/** MSG and one display tick */
+async function msg(unit: HeadlessUnit): Promise<void> {
+    unit.panel.msg();
+    await unit.ticks();
+}
+
+function overlay(unit: HeadlessUnit): unknown {
+    return mainPage(unit).getOverlayPage();
+}
+
+/** The prompt cells and the mode: row 2 of the status column */
+function statusRow2(unit: HeadlessUnit): string {
+    return unit.screen.text()[2].substring(0, 6);
+}
+
+function statusRow3(unit: HeadlessUnit): string {
+    return unit.screen.text()[3].substring(0, 6);
+}
+
+/** A powered unit on the test database with KLO on the VOR page, SET 5 at A */
+async function vorUnit(options: BootOptions = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+    return poweredUnit({
+        facilities: testDatabase(),
+        storage: {[SET5_KEY]: 'A', 'KLN89B.TEST.profile_1.lastVor': icaoV2(testFacility('KLO', 'V'))},
+        ...options,
+    });
+}
+
+/** VOR 1 with KLO, the cursor on or off */
+async function onVor1(unit: HeadlessUnit, cursor: boolean): Promise<void> {
+    await showPage(unit, 'VOR', 1);
+    await unit.ticks();
+    if (cursor) {
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(statusRow3(unit)).toBe('*CRSR*');
+    }
+    expect(pageRows(unit)[0].substring(0, 5)).toBe(' KLO ');
+}
+
+describe('MSG with no message', () => {
+    it('shows No Message in row 1, cells 5 to 14, with no page bar and no status column; the second MSG returns', async () => {
+        // The trainer, 2026-12-04 and 2026-12-06
+        const {unit} = await poweredUnit();
+        expect(unit.screen.pageBarColumn()).toBe(NAV_BAR);
+        await msg(unit);
+        expect(overlay(unit)).toBeInstanceOf(MessagePage);
+        expect(unit.screen.text()).toEqual(NO_MESSAGE);
+        expect(unit.screen.mask()).toEqual(Array(4).fill('.'.repeat(23)));
+        expect(unit.screen.pageBarColumn()).toBeNull();
+        await msg(unit);
+        expect(overlay(unit)).toBeNull();
+        expect(unit.screen.text().map(row => row.substring(7))).toEqual(NAV1_EMPTY);
+        expect(unit.screen.pageBarColumn()).toBe(NAV_BAR);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('turns a cursor that is on beneath off, as NRST does; the second MSG returns to the page with the cursor off', async () => {
+        // A call of the design (the brief of session 8b, task 8): the trainer did not show MSG with the cursor on
+        const {unit} = await vorUnit();
+        await onVor1(unit, true);
+        await msg(unit);
+        expect(unit.screen.text()).toEqual(NO_MESSAGE);
+        await msg(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Vor1Page);
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+        expect(statusRow3(unit)).toBe('VOR 1 ');
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('MSG with messages', () => {
+    it('shows the message, keeps the page bar of the page beneath, and the second MSG returns with the prompt off', async () => {
+        // The trainer, 2026-12-06: the course in row 0, the page bar of NAV 1 kept, the M gone after the second MSG
+        const {unit, props} = await poweredUnit();
+        post(props, new OneTimeMessage([COURSE]));
+        await unit.ticks();
+        expect(statusRow2(unit)).toBe(`${MESSAGE_PROMPT} Leg`);
+        await msg(unit);
+        expect(unit.screen.text()).toEqual(COURSE_ROWS);
+        expect(unit.screen.pageBarColumn()).toBe(NAV_BAR);
+        await msg(unit);
+        expect(overlay(unit)).toBeNull();
+        expect(unit.screen.text().map(row => row.substring(7))).toEqual(NAV1_EMPTY);
+        expect(statusRow2(unit)).toBe('   Leg');
+        await unit.ticks(CALC_TICK);
+        expect(props.messageHandler.hasMessages()).toBe(false);
+        expect(statusRow2(unit)).toBe('   Leg');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('keeps the bar of the page beneath at its left edge: VOR', async () => {
+        const {unit, props} = await vorUnit();
+        await onVor1(unit, false);
+        expect(unit.screen.pageBarColumn()).toBe(VOR_BAR);
+        post(props, new OneTimeMessage([COURSE]));
+        await msg(unit);
+        expect(unit.screen.text()).toEqual(COURSE_ROWS);
+        expect(unit.screen.pageBarColumn()).toBe(VOR_BAR);
+    });
+
+    it('counts the messages of a page as read in the display tick that shows the page, not at the press', async () => {
+        // As the KLN 90B's markSeen (3-16 of its guide); the display tick is a call of the design
+        const {unit, props} = await poweredUnit();
+        const message = post(props, new OneTimeMessage([COURSE]));
+        unit.panel.msg();
+        expect(message.seen).toBe(false);
+        await unit.ticks();
+        expect(message.seen).toBe(true);
+    });
+
+    it('packs the messages newest first on one page', async () => {
+        // The videos (design, section 3): two deleted-waypoint messages on one page; the order is the design's
+        const {unit, props} = await poweredUnit();
+        post(props, new OneTimeMessage(['WPT OLDER Deleted']));
+        post(props, new OneTimeMessage(['WPT NEWER Deleted']));
+        await msg(unit);
+        expect(unit.screen.text()).toEqual([
+            '*WPT NEWER Deleted     ',
+            '*WPT OLDER Deleted     ',
+            BLANK_ROW,
+            BLANK_ROW,
+        ]);
+    });
+
+    it('moves a message that does not fit whole to the next page; MSG walks the pages and returns after the last', async () => {
+        // The videos (design, section 3): the course alone, then the four lines of Inside SUA
+        const {unit, props} = await poweredUnit();
+        const sua = post(props, new OneTimeMessage(['Inside SUA', 'line 2', 'line 3', 'line 4']));
+        const course = post(props, new OneTimeMessage([COURSE]));
+        await msg(unit);
+        expect(unit.screen.text()).toEqual(COURSE_ROWS);
+        expect([course.seen, sua.seen]).toEqual([true, false]);
+        await msg(unit);
+        expect(unit.screen.text()).toEqual([
+            '*Inside SUA            ',
+            ' line 2                ',
+            ' line 3                ',
+            ' line 4                ',
+        ]);
+        expect(sua.seen).toBe(true);
+        expect(unit.screen.pageBarColumn()).toBe(NAV_BAR);
+        await msg(unit);
+        expect(overlay(unit)).toBeNull();
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('keeps the prompt flashing when the second page was not shown (T29)', async () => {
+        // The trainer, 2026-10-08 (T29)
+        const {unit, props} = await poweredUnit();
+        const sua = post(props, new OneTimeMessage(['Inside SUA', 'line 2', 'line 3', 'line 4']));
+        post(props, new OneTimeMessage([COURSE]));
+        await msg(unit);
+        unit.panel.crsr(); //Leaves the page: NAV 1 has no field the cursor takes
+        await unit.ticks(CALC_TICK);
+        expect(overlay(unit)).toBeNull();
+        expect(props.messageHandler.getMessages()).toEqual([sua]);
+        const looks = await flashLooks(unit);
+        expect(looks.text[2].substring(0, 6)).toBe(`${MESSAGE_PROMPT} Leg`);
+        expect([looks.lit[2].substring(0, 2), looks.dark[2].substring(0, 2)]).toEqual(['II', 'BB']);
+    });
+
+    it('shows a steady prompt after a lasting message was read', async () => {
+        // The videos (design, section 3): Inside SUA keeps a steady M after it is read
+        const {unit, props} = await poweredUnit();
+        post(props, lasting(['Inside SUA']));
+        await msg(unit);
+        await msg(unit);
+        await unit.ticks(CALC_TICK);
+        const looks = await flashLooks(unit);
+        expect(looks.text[2].substring(0, 6)).toBe(`${MESSAGE_PROMPT} Leg`);
+        expect([looks.lit[2].substring(0, 2), looks.dark[2].substring(0, 2)]).toEqual(['II', 'II']);
+    });
+
+    it('does not mark a message read that left the handler before its page showed', async () => {
+        // As the KLN 90B's markSeen: a lasting message marked read while gone would come back read
+        const {unit, props} = await poweredUnit();
+        let holds = true;
+        const sua: Message = {seen: false, message: ['Inside SUA', 'line 2', 'line 3', 'line 4'], isConditionValid: () => holds};
+        post(props, sua);
+        post(props, new OneTimeMessage([COURSE]));
+        await msg(unit);
+        holds = false;
+        await unit.ticks(CALC_TICK);
+        expect(props.messageHandler.getMessages()).not.toContain(sua);
+        await msg(unit);
+        expect(unit.screen.text()[0]).toBe('*Inside SUA            ');
+        expect(sua.seen).toBe(false);
+    });
+
+    it('lists the messages of the moment it opened: one posted while it shows waits for the next MSG', async () => {
+        // A characterization of the snapshot, as the KLN 90B's message page takes one
+        const {unit, props} = await poweredUnit();
+        post(props, new OneTimeMessage([COURSE]));
+        await msg(unit);
+        const later = post(props, new OneTimeMessage(['WPT LATER Deleted']));
+        await unit.ticks();
+        expect(unit.screen.text()).toEqual(COURSE_ROWS);
+        await msg(unit);
+        expect(overlay(unit)).toBeNull();
+        expect(later.seen).toBe(false);
+        expect(statusRow2(unit)).toBe(`${MESSAGE_PROMPT} Leg`);
+    });
+});
+
+describe('the keys on the message page (the trainer, 2026-10-09, T1 to T4)', () => {
+    it('the outer knob closes it and changes the page type beneath', async () => {
+        const {unit, props} = await poweredUnit();
+        post(props, new OneTimeMessage([COURSE]));
+        await msg(unit);
+        unit.panel.outer(1);
+        await unit.ticks();
+        expect(overlay(unit)).toBeNull();
+        expect(mainPage(unit).getPage().pageType).toBe('FPL');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the inner knob closes it and changes the page beneath', async () => {
+        const {unit, props} = await poweredUnit();
+        post(props, new OneTimeMessage([COURSE]));
+        await msg(unit);
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(overlay(unit)).toBeNull();
+        expect(mainPage(unit).getPage().pageType).toBe('NAV');
+        expect(mainPage(unit).getPage()).not.toBeInstanceOf(Nav1Page);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the pulled inner knob closes it and goes on to the page beneath', async () => {
+        // A call of the brief of session 8b, task 8: the trainer turned the pushed knobs only
+        const {unit, props} = await poweredUnit();
+        post(props, new OneTimeMessage([COURSE]));
+        await msg(unit);
+        unit.panel.send(EVT_SCAN_RIGHT);
+        await unit.ticks();
+        expect(overlay(unit)).toBeNull();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CRSR closes it and turns the cursor on beneath', async () => {
+        const {unit, props} = await vorUnit();
+        await onVor1(unit, false);
+        post(props, new OneTimeMessage([COURSE]));
+        await msg(unit);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(overlay(unit)).toBeNull();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Vor1Page);
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(true);
+        expect(statusRow3(unit)).toBe('*CRSR*');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CLR and ENT change nothing', async () => {
+        const {unit, props} = await vorUnit();
+        await onVor1(unit, false);
+        post(props, new OneTimeMessage([COURSE]));
+        await msg(unit);
+        unit.panel.clr();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(overlay(unit)).toBeInstanceOf(MessagePage);
+        expect(unit.screen.text()).toEqual(COURSE_ROWS);
+        await msg(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Vor1Page);
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+        expect(pageRows(unit)[0].substring(0, 5)).toBe(' KLO ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('D-> closes it and shows the Direct To page over the page beneath', async () => {
+        const {unit, props} = await vorUnit();
+        await onVor1(unit, false);
+        post(props, new OneTimeMessage([COURSE]));
+        await msg(unit);
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(overlay(unit)).toBeNull();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
+        expect(pageRows(unit)[2]).toBe('    KLO         ');
+        unit.panel.clr();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Vor1Page);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('NRST closes it and shows the NRST menu over the page beneath', async () => {
+        // A call of the design (section 7.3)
+        const {unit, props} = await vorUnit();
+        await onVor1(unit, false);
+        post(props, new OneTimeMessage([COURSE]));
+        await msg(unit);
+        unit.panel.nrst();
+        await unit.ticks();
+        expect(overlay(unit)).toBeNull();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(NearestMenuPage);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Vor1Page);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('MSG over a pushed page (design, section 7.4)', () => {
+    it('drops the Direct To page: the second MSG returns to the page beneath it', async () => {
+        // The trainer, 2026-12-06
+        const {unit} = await vorUnit();
+        await onVor1(unit, false);
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
+        await msg(unit);
+        expect(unit.screen.text()).toEqual(NO_MESSAGE);
+        await msg(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Vor1Page);
+        expect(unit.screen.pageBarColumn()).toBe(VOR_BAR);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('drops the NRST menu: the second MSG returns to the page beneath it', async () => {
+        // A call of the design
+        const {unit} = await vorUnit();
+        await onVor1(unit, false);
+        unit.panel.nrst();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(NearestMenuPage);
+        await msg(unit);
+        expect(unit.screen.text()).toEqual(NO_MESSAGE);
+        await msg(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Vor1Page);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows no page bar over the Duplicate Waypoint page, which has none, and the second MSG returns to it', async () => {
+        // A call of the design: the bar kept is the bar of the page beneath, so none where that page has none
+        const {unit, props} = await vorUnit();
+        await showPage(unit, 'SET', 1);
+        unit.panel.crsr();
+        await unit.ticks();
+        await typeIdent(unit, 'KLO', 0, 16);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DuplicateWaypointPage);
+        expect(unit.screen.pageBarColumn()).toBeNull();
+        post(props, new OneTimeMessage([COURSE]));
+        await msg(unit);
+        expect(unit.screen.text()).toEqual(COURSE_ROWS);
+        expect(unit.screen.pageBarColumn()).toBeNull();
+        await msg(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DuplicateWaypointPage);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('keeps the approval of a waypoint: the second MSG returns to it, and ENT approves', async () => {
+        // A call of the design
+        const {unit} = await vorUnit();
+        await showPage(unit, 'SET', 1);
+        unit.panel.crsr();
+        await unit.ticks();
+        await typeIdent(unit, 'BAE', 0, 16);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        await msg(unit);
+        expect(unit.screen.text()).toEqual(NO_MESSAGE);
+        await msg(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Set1Page);
+        expect(pageRows(unit)[0]).toBe('INIT POS:BAE    ');
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('MSG during the start-up pages', () => {
+    it('does nothing on the Self Test page', async () => {
+        // As before (PowerOn.test.ts); the design, section 7.3
+        const {unit, props} = await startedUnit();
+        post(props, new OneTimeMessage([COURSE]));
+        await unit.ticks();
+        expect(overlay(unit)).toBeInstanceOf(SelfTestPage);
+        const text = unit.screen.text();
+        await msg(unit);
+        expect(overlay(unit)).toBeInstanceOf(SelfTestPage);
+        expect(unit.screen.text()).toEqual(text);
+        expect(unit.errors).toEqual([]);
+    });
+});

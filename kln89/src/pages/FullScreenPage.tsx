@@ -67,6 +67,14 @@ export abstract class FullScreenPage extends DisplayComponent<PageProps> impleme
     public beforeControl(): void {
     }
 
+    /**
+     * Whether MainPage keeps the page bar of the page beneath while this page shows. False by default: the frame's page
+     * bar is hidden under a full-screen page; the message page keeps it while it lists messages (MessagePage)
+     */
+    public keepsPageBar(): boolean {
+        return false;
+    }
+
     /** The DOM changes only here, in a display tick */
     protected redraw(): void {
     }

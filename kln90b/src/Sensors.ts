@@ -19,7 +19,7 @@ import {Airdata} from "@klncore/inputs/Airdata";
 import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
 import {CalcTickable} from "@klncore/TickController";
 import {AudioGenerator} from "./services/AudioGenerator";
-import {MessageHandler, OneTimeMessage} from "./data/MessageHandler";
+import {MessageHandler, OneTimeMessage} from "@klncore/data/MessageHandler";
 import {NavMode, TO} from "./data/VolatileMemory";
 import {
     LVAR_ANNUN_TEST,

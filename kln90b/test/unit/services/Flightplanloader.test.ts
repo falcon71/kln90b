@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {EventBus, FacilityClient, ICAO, IcaoValue} from '@microsoft/msfs-sdk';
 import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {ActualFacilityClient, KLNFacilityLoader} from '@klncore/data/navdata/KLNFacilityLoader';
-import {MessageHandler} from '../../../src/data/MessageHandler';
+import {MessageHandler} from '@klncore/data/MessageHandler';
 import {Flightplan} from '@klncore/data/flightplan/Flightplan';
 import {Flightplanloader} from '../../../src/services/Flightplanloader';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';

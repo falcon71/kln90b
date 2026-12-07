@@ -7,7 +7,7 @@ import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
 import {RemarksManager} from "@klncore/settings/RemarksManager";
 import {Nearestlists} from "../data/navdata/Nearestlists";
 import {Scanlists} from "@klncore/data/navdata/Scanlist";
-import {MessageHandler} from "../data/MessageHandler";
+import {MessageHandler} from "@klncore/data/MessageHandler";
 import {KLN90BUserSettings} from "../settings/KLN90BUserSettings";
 import {Hardware} from "../Hardware";
 import {MSA} from "../services/MSA";

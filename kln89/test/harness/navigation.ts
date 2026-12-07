@@ -16,3 +16,13 @@ export function waypointAt(ident: string, at: Position): Facility {
 export function directTo(props: PageProps, from: Position, to: Facility): void {
     props.memory.nav.activeWaypoint.directTo(temporary(from), to);
 }
+
+/**
+ * Removes every listed message at once, as reading them and the handler's next tick would: for a test of a Direct To
+ * that reads the status column or the Direct To page's prompt, where the course message's prompt would show (B-3)
+ */
+export function clearMessages(props: PageProps): void {
+    for (const message of [...props.messageHandler.getMessages()]) {
+        props.messageHandler.removeMessage(message);
+    }
+}

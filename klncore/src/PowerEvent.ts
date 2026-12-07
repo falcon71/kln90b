@@ -18,3 +18,14 @@ export interface UserMemoryLostEvent {
 export interface PowerEvent {
     powerEvent: PowerEventData;
 }
+
+/**
+ * The unit forgets its short-term state at a power-on that follows an interruption of more than 5 minutes (KLN 90B 6-5;
+ * KLN 89 4-47, 5-7, 5-32)
+ */
+export const RESET_TIME = 5 * 60 * 1000;
+
+/** A power-on after more than the reset time, or one that found the battery failed and lost the user memory (#461) */
+export function isLongInterruption(evt: PowerEventData): boolean {
+    return evt.timeSincePowerChange > RESET_TIME || evt.memoryLost === true;
+}

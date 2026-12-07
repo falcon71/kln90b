@@ -315,7 +315,7 @@ describe('a power-off during the start-up', () => {
 });
 
 describe('a start with the engine running', () => {
-    it('shows the frame at NAV 1 at once, without the start-up', async () => {
+    it('shows the frame at NAV 1 once the boot is done, without the start-up', async () => {
         const {unit} = await poweredUnit();
         expect(unit.screen.text()).toEqual(NAV1_FRAME);
         expect(mainPage(unit).getOverlayPage()).toBeNull();
