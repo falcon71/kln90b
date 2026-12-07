@@ -5,6 +5,8 @@ import {angleBetween, courseDeg, crossTrackNm, distanceNm, LatLon, pointFrom} fr
 import {Flight} from '../harness/flight/Flight';
 import {decodeDeviation, DecodedDeviation} from '../harness/render/deviation';
 import {loseFix} from '../harness/pages';
+import {coreSimEnv} from '@klncore/testing/sim/install';
+import {LVAR_GPS_WP_BEARING, LVAR_HSI_TF_FLAGS, LVAR_WPT_LIGHT} from '../../src/LVars';
 
 /*
  * Flights of a Direct To (KLN 89 3-32 to 3-35, 4-9; the KLN 89 trainer, 2026-12-06,
@@ -160,6 +162,55 @@ describe('a Direct To in flight (KLN 89 3-32 to 3-35; the trainer, 2026-12-06)',
         expect(at60).toBeGreaterThan(at30 + 0.8);
         expect(Math.abs(at60 - distanceNm(flight.aircraft, wpt))).toBeLessThan(0.1);
         expect(indicator(flight).triangle).toBe('from');
+    });
+
+    it('the outputs follow the Direct To: TO before the waypoint, the RMI bearing toward it, the WPT lamp before it, FROM past it', async () => {
+        const flight = await startFlight();
+        const wpt = wptPosition();
+        const read = (name: string): number | undefined => Number(coreSimEnv().sim.lastWrite(name)?.value ?? NaN);
+        // The test world has no magnetic variation (World without the option magvar): magnetic equals true
+        await flight.panel.directTo(IDENT);
+        const t0 = flight.t;
+        let onset: number | null = null;
+        let lampOnInAlert = false;
+        let lampOffInAlert = false;
+        const problems: string[] = [];
+        await flight.flyUntil(() => {
+            const toGo = alongToGo(flight, wpt);
+            const dist = distanceNm(flight.aircraft, wpt);
+            const lamp = read(LVAR_WPT_LIGHT);
+            if (flight.nav.waypointAlert && onset === null) {
+                onset = flight.t;
+            }
+            if (onset === null && flight.t - t0 > 5 && lamp !== 0) {
+                problems.push(`lamp ${lamp} at ${flight.t.toFixed(2)} before the alert`);
+            }
+            // The lamp flashes with the display tick: a margin of a second from the onset, and none at the passage
+            if (onset !== null && flight.t - onset > 1 && toGo > 0.1) {
+                lampOnInAlert ||= lamp === 1;
+                lampOffInAlert ||= lamp === 0;
+            }
+            if (flight.t - t0 > 20 && dist > 2) {
+                const flags = read(LVAR_HSI_TF_FLAGS);
+                if (flags !== 1) {
+                    problems.push(`TF flags ${flags} at ${dist.toFixed(2)} NM`);
+                }
+                const bearing = read(LVAR_GPS_WP_BEARING);
+                const expected = courseDeg(flight.aircraft, wpt);
+                if (!(angleBetween(bearing! * 180 / Math.PI, expected) < 2)) {
+                    problems.push(`bearing ${bearing! * 180 / Math.PI} expected ${expected.toFixed(1)}`);
+                }
+            }
+            return toGo <= 0;
+        }, {timeout: 900, description: 'passage of the waypoint', stepSeconds: 1 / 16});
+        expect(problems.slice(0, 5)).toEqual([]);
+        expect(onset).not.toBeNull();
+        expect(lampOnInAlert, 'the lamp lit in the alert').toBe(true);
+        expect(lampOffInAlert, 'the lamp dark in the alert').toBe(true);
+
+        await flight.flyUntil(() => distanceNm(flight.aircraft, wpt) > 3, {timeout: 120, description: '3 NM past the waypoint', stepSeconds: 1 / 16});
+        expect(read(LVAR_HSI_TF_FLAGS)).toBe(2);
+        expect(read(LVAR_WPT_LIGHT)).toBe(0);
     });
 
     it('the recentering after a jump off the course: D->, ENT lays a new course from the aircraft and it is flown (3-34)', async () => {
