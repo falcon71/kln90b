@@ -5,7 +5,7 @@ import {testDatabase} from '../../harness/navdata';
 import {pageRows, showPage} from '../../harness/waypointPages';
 import {Set5Page} from '../../../src/pages/Set5Page';
 
-const SETTING = 'KLN89B.TEST.profile_1.defaultFirstCharacter';
+const SETTING = 'KLN89.TEST.profile_1.defaultFirstCharacter';
 
 /** A powered unit at SET 5 */
 async function set5Unit(options: BootOptions = {}): Promise<HeadlessUnit> {

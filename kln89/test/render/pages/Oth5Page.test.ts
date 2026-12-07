@@ -14,7 +14,7 @@ import {Apt6Page} from '../../../src/pages/AptPage';
 import {Usr3Page} from '../../../src/pages/UsrPage';
 
 const ENT_PROMPT = '\uE010\uE011';
-const LAST_APT = 'KLN89B.TEST.profile_1.lastApt';
+const LAST_APT = 'KLN89.TEST.profile_1.lastApt';
 const BLANK = ' '.repeat(16);
 const PLAIN = '.'.repeat(16);
 /** The header in cells 7 to 20 (the KLN 89 trainer, 2026-12-05) */

@@ -124,7 +124,7 @@ describe('the navigation engine of the KLN 89B', () => {
     it('without Output.WriteGPSSimVars no GPS SimVar is written', async () => {
         const {unit, props} = await poweredUnit({
             facilities: testDatabase(),
-            panelXml: '<PlaneHTMLConfig><Instrument><Name>KLN89B</Name><Output><WriteGPSSimVars>false</WriteGPSSimVars></Output></Instrument></PlaneHTMLConfig>',
+            panelXml: '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Output><WriteGPSSimVars>false</WriteGPSSimVars></Output></Instrument></PlaneHTMLConfig>',
         });
         directTo(props, HOME, zzsh());
         await unit.ticks(8);

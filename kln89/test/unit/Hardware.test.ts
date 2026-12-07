@@ -6,9 +6,9 @@ import {LVAR_POWER, LVAR_SCAN} from '../../src/LVars';
 afterEach(() => vi.restoreAllMocks());
 
 describe('Hardware', () => {
-    it('borrows the LVars of the KLN 90B for its knobs', () => {
-        expect(LVAR_POWER).toBe('L:KLN90B_Power');
-        expect(LVAR_SCAN).toBe('L:KLN90B_RightScan');
+    it('names the LVars of its knobs L:KLN89_*', () => {
+        expect(LVAR_POWER).toBe('L:KLN89_Power');
+        expect(LVAR_SCAN).toBe('L:KLN89_RightScan');
     });
 
     it('writes the scan LVar false when it is constructed', () => {

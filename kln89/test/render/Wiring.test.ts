@@ -149,7 +149,7 @@ describe('the scan lists of the KLN 89B', () => {
             //A saved last VOR, which the power-on loads before the list's build fails (LastWaypoints)
             const {unit} = await poweredUnit({
                 facilityClient: client,
-                storage: {'KLN89B.TEST.profile_1.lastVor': ICAO.valueToStringV2(ICAO.value('V', 'LS', '', 'KLO'))},
+                storage: {'KLN89.TEST.profile_1.lastVor': ICAO.valueToStringV2(ICAO.value('V', 'LS', '', 'KLO'))},
             });
             await unit.ticks(4);
             expect(unit.errors).toEqual([]);

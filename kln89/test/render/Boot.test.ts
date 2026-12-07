@@ -20,8 +20,8 @@ afterEach(() => {
 });
 
 const KLO = testDatabase().find(f => f.icaoStruct.ident === 'KLO' && ICAO.getFacilityTypeFromValue(f.icaoStruct) === FacilityType.VOR)!;
-const ACTIVE_WAYPOINT_KEY = 'KLN89B.TEST.profile_1.activeWaypoint';
-const LAST_VOR_KEY = 'KLN89B.TEST.profile_1.lastVor';
+const ACTIVE_WAYPOINT_KEY = 'KLN89.TEST.profile_1.activeWaypoint';
+const LAST_VOR_KEY = 'KLN89.TEST.profile_1.lastVor';
 const HANG_MESSAGE = ['Data base Error:Publ', 'Data Not Usable', 'Service Required'];
 
 interface GatedBoot {

@@ -71,7 +71,7 @@ function statusRow3(unit: HeadlessUnit): string {
 async function vorUnit(options: BootOptions = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
     return poweredUnit({
         facilities: testDatabase(),
-        storage: {[SET5_KEY]: 'A', 'KLN89B.TEST.profile_1.lastVor': icaoV2(testFacility('KLO', 'V'))},
+        storage: {[SET5_KEY]: 'A', 'KLN89.TEST.profile_1.lastVor': icaoV2(testFacility('KLO', 'V'))},
         ...options,
     });
 }

@@ -3,7 +3,7 @@ import {InputSettings} from "@klncore/inputs/InputSettings";
 import {NavPlaneSettings} from "@klncore/settings/NavPlaneSettings";
 
 /** The name of the instrument in the PlaneHTMLConfig of panel.xml: the unit's own, not borrowed */
-export const INSTRUMENT_NAME = "KLN89B";
+export const INSTRUMENT_NAME = "KLN89";
 
 /** What the aircraft's unit is approved for (1-2) */
 export enum Approval {

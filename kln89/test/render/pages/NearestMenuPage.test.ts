@@ -22,7 +22,7 @@ import {Usr0Page, Usr1Page} from '../../../src/pages/UsrPage';
 
 const ENT_PROMPT = '\uE010\uE011';
 const DEGREE = '\u00B0';
-const KEY = 'KLN89B.TEST.profile_1.';
+const KEY = 'KLN89.TEST.profile_1.';
 
 /** The page area of the menu */
 const MENU_ROWS = ['   NEAREST      ', 'APT? VOR? NDB?  ', 'INT? USR? SUA?  ', 'FSS? CTR?       '];

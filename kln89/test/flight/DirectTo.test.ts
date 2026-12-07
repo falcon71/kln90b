@@ -19,7 +19,7 @@ const GS = 120;
 const WPT_DISTANCE = 18;
 const WPT_BEARING = 60;
 const IDENT = 'DTV';
-const TA_KEY = 'KLN89B.TEST.profile_1.turnAnticipation';
+const TA_KEY = 'KLN89.TEST.profile_1.turnAnticipation';
 /** The large digits of the status column's distance, U+FF10 to U+FF19 (docs/font.md) */
 const LARGE_ZERO = 0xFF10;
 

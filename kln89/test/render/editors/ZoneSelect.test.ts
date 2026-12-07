@@ -36,7 +36,7 @@ describe('the zone select', () => {
     });
 
     it('wraps from UTC back to LCL and from LCL on to UTC, and the date follows the zone', async () => {
-        const {unit} = await onZone({'KLN89B.TEST.profile_1.localTimeOffset': 720});
+        const {unit} = await onZone({'KLN89.TEST.profile_1.localTimeOffset': 720});
         unit.panel.inner(-1);
         expect(await row0(unit)).toBe('02 JUN 26 0000 LCL     ');
         unit.panel.inner(-1);
@@ -47,7 +47,7 @@ describe('the zone select', () => {
     });
 
     it('takes neither ENT nor CLR: the cursor stays and the zone is kept', async () => {
-        const {unit} = await onZone({'KLN89B.TEST.profile_1.timezone': 3});
+        const {unit} = await onZone({'KLN89.TEST.profile_1.timezone': 3});
         unit.panel.ent();
         unit.panel.clr();
         const looks = await flashLooks(unit);

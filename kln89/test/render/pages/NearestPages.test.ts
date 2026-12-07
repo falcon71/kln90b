@@ -640,8 +640,8 @@ describe('the continuous nearest airport', () => {
             expect(rankCell(unit)).toBe('1');
             expect(props.memory.aptPage.nearest).toBe(true);
             expect(props.memory.aptPage.facility?.icaoStruct.ident).toBe('BBB');
-            expect(unit.storage()['KLN89B.TEST.profile_1.lastApt']).toBe(ICAO.valueToStringV2(props.nearestLists.list('APT')[0].facility.icaoStruct));
-            expect(unit.storage()['KLN89B.TEST.profile_1.lastApt']).not.toBe(ICAO.valueToStringV2(ICAO.value('A', '', '', 'AAA')));
+            expect(unit.storage()['KLN89.TEST.profile_1.lastApt']).toBe(ICAO.valueToStringV2(props.nearestLists.list('APT')[0].facility.icaoStruct));
+            expect(unit.storage()['KLN89.TEST.profile_1.lastApt']).not.toBe(ICAO.valueToStringV2(ICAO.value('A', '', '', 'AAA')));
             expect(cursorMask(unit)[0]).toBe(onCell(14));
         });
 

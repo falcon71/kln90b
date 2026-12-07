@@ -39,7 +39,7 @@ export const EVT_KEYBOARD = "KLN90B_RightKeyboard_Toggle";
 
 //INTERNAL (the turned inner knob while it is pulled out, and a key of the PC keyboard in keyboard mode). The unit's own
 //strings, because no aircraft sends them
-export const EVT_SCAN_LEFT = "KLN89B_Internal_Scan_Left";
-export const EVT_SCAN_RIGHT = "KLN89B_Internal_Scan_Right";
+export const EVT_SCAN_LEFT = "KLN89_Internal_Scan_Left";
+export const EVT_SCAN_RIGHT = "KLN89_Internal_Scan_Right";
 /** A letter, a digit, `+` or `-` typed in keyboard mode, sent as `${EVT_KEY}:${key}` (KLN89BCore, services/KeyboardService.ts) */
-export const EVT_KEY = "KLN89B_Internal_Key";
+export const EVT_KEY = "KLN89_Internal_Key";

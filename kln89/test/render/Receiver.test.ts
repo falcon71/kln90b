@@ -97,7 +97,7 @@ describe('the receiver of the KLN 89B', () => {
         unit.panel.power();
         // The receiver carries its clock over the time off in its own handler of the power event, and its reset saves
         // the clock after it. The fake sim's E:ABSOLUTE TIME is the fake clock's Date.now()
-        const stored = unit.storage()['KLN89B.TEST.profile_1.clockOffset'] as number;
+        const stored = unit.storage()['KLN89.TEST.profile_1.clockOffset'] as number;
         expect(Math.abs(stored - (props.clock.now().getTimestamp() - Date.now()))).toBeLessThan(1000);
     });
 

@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {enterDigits, measureEditorsUnit} from '../../../harness/pages';
 
-const KEY = 'KLN89B.TEST.profile_1.';
+const KEY = 'KLN89.TEST.profile_1.';
 const REST = ' '.repeat(16);
 
 /** The unit with the cursor on the distance */

@@ -19,7 +19,7 @@ import {FrontPanel} from './FrontPanel';
 import {Screen} from './render/screen';
 
 /** A panel.xml with the unit's instrument and no key, so that every key has its default */
-export const MINIMAL_PANEL_XML = '<PlaneHTMLConfig><Instrument><Name>KLN89B</Name></Instrument></PlaneHTMLConfig>';
+export const MINIMAL_PANEL_XML = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name></Instrument></PlaneHTMLConfig>';
 
 /** The prefix of the SDK's save manager in front of every key of a user setting (UserSettingSaveManager.getDataStoreKey) */
 const SETTING_PREFIX = 'persistent-setting.';
@@ -30,7 +30,7 @@ export interface BootOptions {
     panelXml?: string;
     /**
      * The storage as an earlier session left it: the keys of the user settings without the save manager's prefix
-     * ("KLN89B.TEST.profile_1.powercycles"), with their values. HeadlessUnit.storage returns the same shape
+     * ("KLN89.TEST.profile_1.powercycles"), with their values. HeadlessUnit.storage returns the same shape
      */
     storage?: Record<string, unknown>;
     /** The ATC MODEL of the aircraft, part of the key the settings are saved under. Default "TEST" */
@@ -163,7 +163,7 @@ export async function bootUnit(options: BootOptions = {}): Promise<HeadlessUnit>
     env.sim.set('VELOCITY WORLD Z', 'meters per second', 0); //North, for SimulatedMeasurement
     env.sim.set('VELOCITY WORLD X', 'meters per second', 0); //East
     //The receiver's memory as an earlier session left it; the storage the test gives wins
-    const prefix = `KLN89B.${atcModel}.profile_1.`;
+    const prefix = `KLN89.${atcModel}.profile_1.`;
     const seeded: Record<string, unknown> = {};
     if (options.position !== undefined) {
         seeded[prefix + 'lastLatitude'] = options.position.lat;

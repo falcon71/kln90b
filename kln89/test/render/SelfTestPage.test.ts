@@ -8,10 +8,10 @@ import {FROM} from '@klncore/data/NavState';
 import {deviationText} from '../../src/controls/displays/DeviationIndicator';
 import {decodeDeviation} from '../harness/render/deviation';
 
-const NO_ALTITUDE_INPUT = '<PlaneHTMLConfig><Instrument><Name>KLN89B</Name><Input><AltimeterInterfaced>false</AltimeterInterfaced></Input></Instrument></PlaneHTMLConfig>';
-const WITH_ALTITUDE_INPUT = '<PlaneHTMLConfig><Instrument><Name>KLN89B</Name><Input><AltimeterInterfaced>true</AltimeterInterfaced></Input></Instrument></PlaneHTMLConfig>';
-const OBS_PANEL = '<PlaneHTMLConfig><Instrument><Name>KLN89B</Name><Input><ObsSource>1</ObsSource></Input></Instrument></PlaneHTMLConfig>';
-const KEY = 'KLN89B.TEST.profile_1.';
+const NO_ALTITUDE_INPUT = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><AltimeterInterfaced>false</AltimeterInterfaced></Input></Instrument></PlaneHTMLConfig>';
+const WITH_ALTITUDE_INPUT = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><AltimeterInterfaced>true</AltimeterInterfaced></Input></Instrument></PlaneHTMLConfig>';
+const OBS_PANEL = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><ObsSource>1</ObsSource></Input></Instrument></PlaneHTMLConfig>';
+const KEY = 'KLN89.TEST.profile_1.';
 /** The deviation indicator with the fixed values of the page: FROM, the bar 18 dots right of center (the trainer) */
 const CDI = deviationText(-2.5, FROM, 5);
 

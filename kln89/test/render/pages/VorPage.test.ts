@@ -8,7 +8,7 @@ import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypoint
 import {icaoV2} from '../../harness/GatedFacilityClient';
 
 const D = '\u00B0';
-const LAST_VOR = 'KLN89B.TEST.profile_1.lastVor';
+const LAST_VOR = 'KLN89.TEST.profile_1.lastVor';
 
 /** VOR 1 without a waypoint, after the ident's cells: the frequency, the name and the position dashed */
 const DASHED_VOR1 = ['---.-- ', '-'.repeat(14) + '  ', `   - --${D}--.--'  `, `   ----${D}--.--'  `];

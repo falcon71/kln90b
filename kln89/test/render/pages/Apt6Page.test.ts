@@ -11,7 +11,7 @@ import {PageProps} from '../../../src/pages/Page';
 import {Apt5Page, Apt6Page} from '../../../src/pages/AptPage';
 import {REMARK_LINE_LENGTH} from '../../../src/settings/KLN89BUserRemarkSettings';
 
-const LAST_APT = 'KLN89B.TEST.profile_1.lastApt';
+const LAST_APT = 'KLN89.TEST.profile_1.lastApt';
 const BLANK = ' '.repeat(16);
 /** Row 1 of APT 6 for an airport without a remark: `[Remarks]` in cells 9 to 17 (the KLN 89 trainer, 2026-12-05) */
 const REMARKS_ROW = '  [Remarks]     ';
@@ -384,7 +384,7 @@ describe('a full remark store (review focus 4)', () => {
         const storage: Record<string, string> = {};
         for (let i = 0; i < 100; i++) {
             const icao = ICAO.valueToStringV2(ICAO.value('A', '', '', `Q${i}`));
-            storage[`KLN89B.TEST.profile_1.rmk${i}`] = icao + pad(`OTHER ${i}`) + pad('') + pad('');
+            storage[`KLN89.TEST.profile_1.rmk${i}`] = icao + pad(`OTHER ${i}`) + pad('') + pad('');
         }
         return storage;
     }
@@ -443,7 +443,7 @@ describe('a full remark store (review focus 4)', () => {
 
     it('a change of a stored airport\'s remark still fits a full store', async () => {
         const storage = fullStorage();
-        storage['KLN89B.TEST.profile_1.rmk99'] = icaoV2(testFacility('KLIT', 'A')) + pad('MINE') + pad('') + pad('');
+        storage['KLN89.TEST.profile_1.rmk99'] = icaoV2(testFacility('KLIT', 'A')) + pad('MINE') + pad('') + pad('');
         const {unit, props} = await apt6Unit('KLIT', {storage, facilities: fullFacilities()});
         await toLine(unit, 3);
         unit.panel.inner(2);
@@ -513,8 +513,8 @@ describe('APT 5 entered from APT 6', () => {
 describe('the remark of an airport the data base lacks (#563)', () => {
     it('is dropped at the boot, while the remark of a present airport shows on APT 6', async () => {
         const storage: Record<string, string> = {
-            'KLN89B.TEST.profile_1.rmk0': ICAO.valueToStringV2(ICAO.value('A', 'K1', '', 'QGONE')) + pad('GONE') + pad('') + pad(''),
-            'KLN89B.TEST.profile_1.rmk1': icaoV2(testFacility('KLIT', 'A')) + pad('HERE') + pad('') + pad(''),
+            'KLN89.TEST.profile_1.rmk0': ICAO.valueToStringV2(ICAO.value('A', 'K1', '', 'QGONE')) + pad('GONE') + pad('') + pad(''),
+            'KLN89.TEST.profile_1.rmk1': icaoV2(testFacility('KLIT', 'A')) + pad('HERE') + pad('') + pad(''),
         };
         const {unit, props} = await apt6Unit('KLIT', {storage});
         await unit.ticks(4);

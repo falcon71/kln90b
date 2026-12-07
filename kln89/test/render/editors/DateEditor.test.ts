@@ -198,7 +198,7 @@ describe('the date editor', () => {
     });
 
     it('takes a date in the zone and keeps the zone time of day: LCL +12:00 on the UTC day before', async () => {
-        const {unit, props} = await editorsUnit({storage: {'KLN89B.TEST.profile_1.timezone': LCL_INDEX, 'KLN89B.TEST.profile_1.localTimeOffset': 720}});
+        const {unit, props} = await editorsUnit({storage: {'KLN89.TEST.profile_1.timezone': LCL_INDEX, 'KLN89.TEST.profile_1.localTimeOffset': 720}});
         props.clock.set(TimeStamp.create(Date.UTC(2026, 5, 1, 22, 55, 10)));
         await unit.ticks();
         expect(unit.screen.text()[0]).toBe('02 JUN 26 1055 LCL     ');

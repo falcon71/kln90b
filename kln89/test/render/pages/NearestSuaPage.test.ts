@@ -21,8 +21,8 @@ const LEFT = '\u2190';
 const RANK = 7;
 /** The SUA list searches every 16 s: 64 display ticks of 250 ms, and a calculation tick for the answer */
 const SEARCH_PERIOD = 64;
-const KEY = 'KLN89B.TEST.profile_1.';
-const NO_ALTITUDE_INPUT = '<PlaneHTMLConfig><Instrument><Name>KLN89B</Name><Input><AltimeterInterfaced>false</AltimeterInterfaced></Input></Instrument></PlaneHTMLConfig>';
+const KEY = 'KLN89.TEST.profile_1.';
+const NO_ALTITUDE_INPUT = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><AltimeterInterfaced>false</AltimeterInterfaced></Input></Instrument></PlaneHTMLConfig>';
 
 /**
  * A square 1 NM deep and about 1.6 NM wide whose near edge lies d NM north of HOME (south for a negative d, the far edge

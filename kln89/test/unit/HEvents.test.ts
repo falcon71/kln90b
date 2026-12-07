@@ -25,10 +25,10 @@ describe('HEvents', () => {
         // Keyboard mode, the KLN 90B's right toggle
         ['EVT_KEYBOARD', 'KLN90B_RightKeyboard_Toggle'],
         // The unit's own: the turned inner knob while it is pulled out. No aircraft sends them
-        ['EVT_SCAN_LEFT', 'KLN89B_Internal_Scan_Left'],
-        ['EVT_SCAN_RIGHT', 'KLN89B_Internal_Scan_Right'],
+        ['EVT_SCAN_LEFT', 'KLN89_Internal_Scan_Left'],
+        ['EVT_SCAN_RIGHT', 'KLN89_Internal_Scan_Right'],
         // The unit's own: a key typed in keyboard mode
-        ['EVT_KEY', 'KLN89B_Internal_Key'],
+        ['EVT_KEY', 'KLN89_Internal_Key'],
     ])('%s is %s', (name, event) => {
         expect((HEvents as Record<string, unknown>)[name]).toBe(event);
     });

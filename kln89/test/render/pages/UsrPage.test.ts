@@ -15,7 +15,7 @@ import {destination, expectedRows, fromTo, HeldReferenceSearch, heldReferenceSea
 import {REMARK_LINE_LENGTH} from '../../../src/settings/KLN89BUserRemarkSettings';
 
 const D = String.fromCharCode(0xB0);
-const KEY = 'KLN89B.TEST.profile_1.';
+const KEY = 'KLN89.TEST.profile_1.';
 const BEARING_LINE = new RegExp(`^>[ \\d]{3}${D}To [ \\d.]{4}nm  $`);
 const BLANK = ' '.repeat(16);
 const PLAIN = '.'.repeat(16);

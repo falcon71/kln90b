@@ -6,7 +6,7 @@ import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypoint
 import {icaoV2} from '../../harness/GatedFacilityClient';
 
 const D = '\u00B0';
-const LAST_NDB = 'KLN89B.TEST.profile_1.lastNdb';
+const LAST_NDB = 'KLN89.TEST.profile_1.lastNdb';
 
 /** A powered unit on the test database that shows NDB 1, or NDB 2, with the NDB given saved as the last one */
 async function ndbUnit(last: string | null = null, number: 1 | 2 = 1, options: BootOptions = {}): Promise<HeadlessUnit> {

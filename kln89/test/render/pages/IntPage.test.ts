@@ -14,7 +14,7 @@ import {UserWaypointCreationPage} from '../../../src/pages/UserWaypointCreationP
 import {expectedRows, heldReferenceSearches, SIM_EARTH_NM} from '../../harness/geo';
 
 const D = '\u00B0';
-const KEY = 'KLN89B.TEST.profile_1.';
+const KEY = 'KLN89.TEST.profile_1.';
 const LAST_INT = KEY + 'lastInt';
 const BEARING_LINE = new RegExp(`^>[ \\d]{3}${D}To [ \\d.]{4}nm  $`);
 

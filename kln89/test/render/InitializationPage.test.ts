@@ -18,7 +18,7 @@ import {GatedFacilityClient} from '../harness/GatedFacilityClient';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {SelfTestPage} from '../../src/pages/startup/SelfTestPage';
 
-const KEY = 'KLN89B.TEST.profile_1.';
+const KEY = 'KLN89.TEST.profile_1.';
 /** W 89\u00B055.09' */
 const LONGITUDE = -(89 + 55.09 / 60);
 /**
@@ -30,7 +30,7 @@ const KMRJ = airport('KMRJ', 0, -90.15);
 const CLOCK_OFFSET = Date.UTC(2026, 11, 4, 22, 52, 0) - DEFAULT_START.getTime();
 /** The stored settings of the layout: the clock, and the position on the equator at W 89\u00B055.09' */
 const STORAGE = {[KEY + 'clockOffset']: CLOCK_OFFSET, [KEY + 'lastLatitude']: 0, [KEY + 'lastLongitude']: LONGITUDE};
-const VFR_PANEL = '<PlaneHTMLConfig><Instrument><Name>KLN89B</Name><Approval>VFR</Approval></Instrument></PlaneHTMLConfig>';
+const VFR_PANEL = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Approval>VFR</Approval></Instrument></PlaneHTMLConfig>';
 const DOTS = '.'.repeat(23);
 const D = '\u00B0';
 

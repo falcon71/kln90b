@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 const D = '\u00B0';
-const KEY = 'KLN89B.TEST.profile_1.';
+const KEY = 'KLN89.TEST.profile_1.';
 const TITLE = ' >PRESENT POSN  ';
 const BLANK = ' '.repeat(16);
 /** Row 2 of the Ref format: the ident from cell 15 */

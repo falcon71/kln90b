@@ -8,7 +8,7 @@ import {testDatabase} from '../../harness/navdata';
 import {PageProps} from '../../../src/pages/Page';
 import {Set6Page} from '../../../src/pages/Set6Page';
 
-const KEY = 'KLN89B.TEST.profile_1.';
+const KEY = 'KLN89.TEST.profile_1.';
 const FULL = '.'.repeat(16);
 
 /** A powered unit at SET 6 */

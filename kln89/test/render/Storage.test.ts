@@ -10,6 +10,7 @@ import {MAX_USER_WAYPOINTS} from '../../src/settings/KLN89BUserWaypoints';
 import {REMARK_LINE_LENGTH} from '../../src/settings/KLN89BUserRemarkSettings';
 import {testDatabase} from '../harness/navdata';
 import {HOME} from '../harness/pages';
+import {coreSimEnv} from '@klncore/testing/sim/install';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -37,8 +38,26 @@ async function bootWithSettings(options: BootOptions): Promise<{ unit: HeadlessU
     return {unit, settings: settings!};
 }
 
-describe('the storage of the KLN 89B', () => {
-    it('keeps its own power cycle count under KLN89B. and leaves the KLN 90B data of the aircraft alone', async () => {
+describe('the storage of the KLN 89', () => {
+    it('every key starts with KLN89. and none with KLN89B.', async () => {
+        const {unit, settings} = await bootWithSettings({});
+        unit.panel.power();
+        await unit.ticks(4);
+        settings.getSetting('timezone').set(5);
+        unit.panel.power();
+        await unit.ticks(4);
+
+        //The raw keys of the fake storage, with the save manager's prefix
+        const keys = Array.from(coreSimEnv().storage.data.keys());
+        expect(keys.length).toBeGreaterThan(0);
+        expect(keys).toContain('persistent-setting.KLN89.TEST.profile_1.timezone');
+        for (const key of keys) {
+            expect(key).toMatch(/^persistent-setting\.KLN89\./);
+            expect(key).not.toMatch(/KLN89B/);
+        }
+    });
+
+    it('keeps its own power cycle count under KLN89. and leaves the KLN 90B data of the aircraft alone', async () => {
         const read = vi.spyOn(globalThis as any, 'GetStoredData');
         const unit = await bootUnit({storage: KLN90B_STORAGE});
         unit.panel.power();
@@ -49,14 +68,14 @@ describe('the storage of the KLN 89B', () => {
         const storage = unit.storage();
         const written = Object.keys(storage).filter(key => !(key in KLN90B_STORAGE));
         for (const key of written) {
-            expect(key).toMatch(/^KLN89B\./);
+            expect(key).toMatch(/^KLN89\./);
         }
         expect(storage['TEST.profile_1.powercycles']).toBe(41);
         expect(storage['TEST.profile_1.activeWaypoint']).toBe('A      KXYZ ');
-        expect(storage['KLN89B.TEST.profile_1.powercycles']).toBe(1);
+        expect(storage['KLN89.TEST.profile_1.powercycles']).toBe(1);
         // It does not even read a key of the KLN 90B
         for (const [key] of read.mock.calls) {
-            expect(key).toMatch(/^persistent-setting\.KLN89B\./);
+            expect(key).toMatch(/^persistent-setting\.KLN89\./);
         }
     });
 
@@ -69,7 +88,7 @@ describe('the storage of the KLN 89B', () => {
         await unit.ticks();
         const page = unit.core.pageManager.getMainPage()!.getPage();
         expect(`${page.pageType} ${page.pageNumber}`).toBe('NAV 1');
-        expect(unit.storage()['KLN89B.TEST.profile_1.activeWaypoint']).toBeUndefined();
+        expect(unit.storage()['KLN89.TEST.profile_1.activeWaypoint']).toBeUndefined();
     });
 
     it('counts on from what it saved itself at the next start', async () => {
@@ -82,12 +101,12 @@ describe('the storage of the KLN 89B', () => {
         const second = await bootUnit({storage: saved});
         second.panel.power();
         await second.ticks(4);
-        expect(second.storage()['KLN89B.TEST.profile_1.powercycles']).toBe(2);
+        expect(second.storage()['KLN89.TEST.profile_1.powercycles']).toBe(2);
         expect(second.storage()['TEST.profile_1.powercycles']).toBe(41);
     });
 
     it('starts with the defaults over the saved settings of the first session, which have none of the new keys', async () => {
-        const {settings} = await bootWithSettings({storage: {'KLN89B.TEST.profile_1.powercycles': 3}});
+        const {settings} = await bootWithSettings({storage: {'KLN89.TEST.profile_1.powercycles': 3}});
         expect(settings.getSetting('powercycles').get()).toBe(3);
         expect(settings.getSetting('clockOffset').get()).toBe(0);
         expect(settings.getSetting('timezone').get()).toBe(0);
@@ -99,7 +118,7 @@ describe('the storage of the KLN 89B', () => {
         expect(settings.getSetting('distanceUnit').get()).toBe('nm');
     });
 
-    it('writes changed settings under KLN89B. and leaves the KLN 90B values alone after a power cycle', async () => {
+    it('writes changed settings under KLN89. and leaves the KLN 90B values alone after a power cycle', async () => {
         const {unit, settings} = await bootWithSettings({storage: KLN90B_STORAGE});
         settings.getSetting('timezone').set(5);
         settings.getSetting('baroUnit').set('hP');
@@ -110,17 +129,17 @@ describe('the storage of the KLN 89B', () => {
         await unit.ticks(4);
 
         const storage = unit.storage();
-        expect(storage['KLN89B.TEST.profile_1.timezone']).toBe(5);
-        expect(storage['KLN89B.TEST.profile_1.baroUnit']).toBe('hP');
-        expect(storage['KLN89B.TEST.profile_1.distanceUnit']).toBe('km');
+        expect(storage['KLN89.TEST.profile_1.timezone']).toBe(5);
+        expect(storage['KLN89.TEST.profile_1.baroUnit']).toBe('hP');
+        expect(storage['KLN89.TEST.profile_1.distanceUnit']).toBe('km');
         for (const key of Object.keys(storage).filter(key => !(key in KLN90B_STORAGE))) {
-            expect(key).toMatch(/^KLN89B\./);
+            expect(key).toMatch(/^KLN89\./);
         }
         expect(storage['TEST.profile_1.powercycles']).toBe(41);
         expect(storage['TEST.profile_1.activeWaypoint']).toBe('A      KXYZ ');
     });
 
-    it('SET 6 writes only KLN89B keys', async () => {
+    it('SET 6 writes only KLN89 keys', async () => {
         const {unit, settings} = await bootWithSettings({storage: KLN90B_STORAGE});
         expect(settings.getSetting('nearestAptMinRunwayLength').get()).toBe(1000);
         settings.getSetting('nearestAptMinRunwayLength').set(2500);
@@ -131,14 +150,14 @@ describe('the storage of the KLN 89B', () => {
         await unit.ticks(4);
 
         const storage = unit.storage();
-        expect(storage['KLN89B.TEST.profile_1.nearestAptMinRunwayLength']).toBe(2500);
-        expect(storage['KLN89B.TEST.profile_1.nearestAptSurface']).toBe(false);
+        expect(storage['KLN89.TEST.profile_1.nearestAptMinRunwayLength']).toBe(2500);
+        expect(storage['KLN89.TEST.profile_1.nearestAptSurface']).toBe(false);
         for (const key of Object.keys(storage).filter(key => !(key in KLN90B_STORAGE))) {
-            expect(key).toMatch(/^KLN89B\./);
+            expect(key).toMatch(/^KLN89\./);
         }
     });
 
-    it('keeps the first character and the last waypoints under KLN89B. and leaves the KLN 90B ones alone', async () => {
+    it('keeps the first character and the last waypoints under KLN89. and leaves the KLN 90B ones alone', async () => {
         const kln90bWaypoints = {
             ...KLN90B_STORAGE,
             'TEST.profile_1.vorPageWpt': v2('V', 'LS', 'TRA'),
@@ -164,18 +183,18 @@ describe('the storage of the KLN 89B', () => {
         await unit.ticks(4);
 
         const storage = unit.storage();
-        expect(storage['KLN89B.TEST.profile_1.defaultFirstCharacter']).toBe('K');
-        expect(storage['KLN89B.TEST.profile_1.lastVor']).toBe(klo);
-        expect(storage['KLN89B.TEST.profile_1.lastNdb']).toBe(v2('N', 'K1', 'AIG'));
-        expect(storage['KLN89B.TEST.profile_1.lastInt']).toBe(v2('W', 'LS', 'BADAN'));
+        expect(storage['KLN89.TEST.profile_1.defaultFirstCharacter']).toBe('K');
+        expect(storage['KLN89.TEST.profile_1.lastVor']).toBe(klo);
+        expect(storage['KLN89.TEST.profile_1.lastNdb']).toBe(v2('N', 'K1', 'AIG'));
+        expect(storage['KLN89.TEST.profile_1.lastInt']).toBe(v2('W', 'LS', 'BADAN'));
         for (const key of Object.keys(storage).filter(key => !(key in kln90bWaypoints))) {
-            expect(key).toMatch(/^KLN89B\./);
+            expect(key).toMatch(/^KLN89\./);
         }
         for (const [key, value] of Object.entries(kln90bWaypoints)) {
             expect(storage[key]).toEqual(value);
         }
         for (const [key] of read.mock.calls) {
-            expect(key).toMatch(/^persistent-setting\.KLN89B\./);
+            expect(key).toMatch(/^persistent-setting\.KLN89\./);
         }
 
         // The next start reads them back
@@ -185,7 +204,7 @@ describe('the storage of the KLN 89B', () => {
         expect(second.getSetting('lastInt').get()).toBe(v2('W', 'LS', 'BADAN'));
     });
 
-    it("keeps lastApt and the remark slots under KLN89B keys and leaves the KLN 90B's rmk slots alone", async () => {
+    it("keeps lastApt and the remark slots under KLN89 keys and leaves the KLN 90B's rmk slots alone", async () => {
         const kln90bRemarks = {
             ...KLN90B_STORAGE,
             'TEST.profile_1.rmk0': 'A      KXYZ LINE 1     ',
@@ -220,20 +239,20 @@ describe('the storage of the KLN 89B', () => {
         await unit.ticks(4);
 
         const storage = unit.storage();
-        expect(storage['KLN89B.TEST.profile_1.lastApt']).toBe(kaig);
+        expect(storage['KLN89.TEST.profile_1.lastApt']).toBe(kaig);
         // Only a changed setting is saved: the format is 2 by its default and never migrates, so it is never written
-        expect(storage['KLN89B.TEST.profile_1.remarkFormat']).toBeUndefined();
-        const slots = Object.entries(storage).filter(([key, value]) => key.startsWith('KLN89B.TEST.profile_1.rmk') && value !== '');
+        expect(storage['KLN89.TEST.profile_1.remarkFormat']).toBeUndefined();
+        const slots = Object.entries(storage).filter(([key, value]) => key.startsWith('KLN89.TEST.profile_1.rmk') && value !== '');
         expect(slots.length).toBe(1);
         expect(String(slots[0][1])).toContain('KAIG');
         for (const key of Object.keys(storage).filter(key => !(key in kln90bRemarks))) {
-            expect(key).toMatch(/^KLN89B\./);
+            expect(key).toMatch(/^KLN89\./);
         }
         for (const [key, value] of Object.entries(kln90bRemarks)) {
             expect(storage[key]).toEqual(value);
         }
         for (const [key] of read.mock.calls) {
-            expect(key).toMatch(/^persistent-setting\.KLN89B\./);
+            expect(key).toMatch(/^persistent-setting\.KLN89\./);
         }
 
         // The next start reads them back, into the remark manager
@@ -247,7 +266,7 @@ describe('the storage of the KLN 89B', () => {
         expect(second!.remarks.getRemarks(ICAO.value('A', 'K1', '', 'KXYZ'))).toEqual([pad(''), pad(''), pad('')]);
     });
 
-    it('user waypoints and lastUsr are saved under KLN89B keys and come back in a new boot', async () => {
+    it('user waypoints and lastUsr are saved under KLN89 keys and come back in a new boot', async () => {
         const kln90bWaypoints = {
             ...KLN90B_STORAGE,
             'TEST.profile_1.wpt0': 'KLN 90B waypoint slot',
@@ -276,16 +295,16 @@ describe('the storage of the KLN 89B', () => {
         await unit.ticks(4);
 
         const storage = unit.storage();
-        expect(storage['KLN89B.TEST.profile_1.usr0']).toBe(home + ';47.2500000;-8.5000000');
-        expect(storage['KLN89B.TEST.profile_1.lastUsr']).toBe(home);
+        expect(storage['KLN89.TEST.profile_1.usr0']).toBe(home + ';47.2500000;-8.5000000');
+        expect(storage['KLN89.TEST.profile_1.lastUsr']).toBe(home);
         for (const key of Object.keys(storage).filter(key => !(key in kln90bWaypoints))) {
-            expect(key).toMatch(/^KLN89B\./);
+            expect(key).toMatch(/^KLN89\./);
         }
         for (const [key, value] of Object.entries(kln90bWaypoints)) {
             expect(storage[key]).toEqual(value);
         }
         for (const [key] of read.mock.calls) {
-            expect(key).toMatch(/^persistent-setting\.KLN89B\./);
+            expect(key).toMatch(/^persistent-setting\.KLN89\./);
         }
 
         // The sim restart: a new unit over the saved storage has the waypoint in its repository, and its last waypoint
@@ -307,9 +326,9 @@ describe('the storage of the KLN 89B', () => {
         let props: PageProps | undefined;
         await bootUnit({
             storage: {
-                'KLN89B.TEST.profile_1.usr0': home + ';47.2500000;-8.5000000',
-                'KLN89B.TEST.profile_1.rmk0': home + pad('MINE') + pad('') + pad(''),
-                'KLN89B.TEST.profile_1.rmk1': gone + pad('NONE') + pad('') + pad(''),
+                'KLN89.TEST.profile_1.usr0': home + ';47.2500000;-8.5000000',
+                'KLN89.TEST.profile_1.rmk0': home + pad('MINE') + pad('') + pad(''),
+                'KLN89.TEST.profile_1.rmk1': gone + pad('NONE') + pad('') + pad(''),
             },
             beforeInit: core => core.bus.getSubscriber<PropsReadyEvent>().on('propsReady').handle(p => props = p),
         });
@@ -318,7 +337,7 @@ describe('the storage of the KLN 89B', () => {
         expect(props!.remarks.hasRemarks(ICAO.value('U', USER_WAYPOINT, '', 'GONE'))).toBe(false);
     });
 
-    it('saves the active waypoint under KLN89B. and neither reads nor writes the KLN 90B one', async () => {
+    it('saves the active waypoint under KLN89. and neither reads nor writes the KLN 90B one', async () => {
         const read = vi.spyOn(globalThis as any, 'GetStoredData');
         let props: PageProps | undefined;
         const unit = await bootUnit({
@@ -335,17 +354,17 @@ describe('the storage of the KLN 89B', () => {
         await unit.ticks(4);
 
         const storage = unit.storage();
-        expect(storage['KLN89B.TEST.profile_1.activeWaypoint']).toBe(ICAO.valueToStringV2(zzsh.icaoStruct));
+        expect(storage['KLN89.TEST.profile_1.activeWaypoint']).toBe(ICAO.valueToStringV2(zzsh.icaoStruct));
         for (const key of Object.keys(storage).filter(key => !(key in KLN90B_STORAGE))) {
-            expect(key).toMatch(/^KLN89B\./);
+            expect(key).toMatch(/^KLN89\./);
         }
         expect(storage['TEST.profile_1.activeWaypoint']).toBe('A      KXYZ ');
         for (const [key] of read.mock.calls) {
-            expect(key).toMatch(/^persistent-setting\.KLN89B\./);
+            expect(key).toMatch(/^persistent-setting\.KLN89\./);
         }
     });
 
-    it('keeps the memory of the receiver under KLN89B. and neither reads nor writes the KLN 90B memory', async () => {
+    it('keeps the memory of the receiver under KLN89. and neither reads nor writes the KLN 90B memory', async () => {
         const kln90bReceiver = {
             ...KLN90B_STORAGE,
             'TEST.profile_1.lastAlmanacDownload': 1700000000000,
@@ -359,7 +378,7 @@ describe('the storage of the KLN 89B', () => {
         let props: PageProps | undefined;
         // The aircraft at 47/8, the stored position elsewhere: the engine-running start forces the fix at once
         const unit = await bootUnit({
-            storage: {...kln90bReceiver, 'KLN89B.TEST.profile_1.lastLatitude': 46.5, 'KLN89B.TEST.profile_1.lastLongitude': 7.5},
+            storage: {...kln90bReceiver, 'KLN89.TEST.profile_1.lastLatitude': 46.5, 'KLN89.TEST.profile_1.lastLongitude': 7.5},
             position: {lat: 47, lon: 8}, almanac: true, engineRunning: true,
             beforeInit: core => core.bus.getSubscriber<PropsReadyEvent>().on('propsReady').handle(p => props = p),
         });
@@ -377,23 +396,23 @@ describe('the storage of the KLN 89B', () => {
 
         // What the receiver wrote at the power-off: the position of its fix and the ephemeris of its satellites
         const storage = unit.storage();
-        expect(storage['KLN89B.TEST.profile_1.lastLatitude']).toBeCloseTo(47, 6);
-        expect(storage['KLN89B.TEST.profile_1.lastLongitude']).toBeCloseTo(8, 6);
-        const ephemerisPrns = (storage['KLN89B.TEST.profile_1.lastEphemeris'] as string).split(',').map(entry => {
+        expect(storage['KLN89.TEST.profile_1.lastLatitude']).toBeCloseTo(47, 6);
+        expect(storage['KLN89.TEST.profile_1.lastLongitude']).toBeCloseTo(8, 6);
+        const ephemerisPrns = (storage['KLN89.TEST.profile_1.lastEphemeris'] as string).split(',').map(entry => {
             const [prn, time] = entry.split(':').map(Number);
             expect(Number.isFinite(time)).toBe(true);
             return prn;
         });
         expect(ephemerisPrns).toEqual(expect.arrayContaining(inUse));
-        expect(storage['KLN89B.TEST.profile_1.fastGpsAcquisition']).toBe(true);
+        expect(storage['KLN89.TEST.profile_1.fastGpsAcquisition']).toBe(true);
         for (const key of Object.keys(storage).filter(key => !(key in kln90bReceiver))) {
-            expect(key).toMatch(/^KLN89B\./);
+            expect(key).toMatch(/^KLN89\./);
         }
         for (const [key, value] of Object.entries(kln90bReceiver)) {
             expect(storage[key]).toEqual(value);
         }
         for (const [key] of read.mock.calls) {
-            expect(key).toMatch(/^persistent-setting\.KLN89B\./);
+            expect(key).toMatch(/^persistent-setting\.KLN89\./);
         }
     });
 });

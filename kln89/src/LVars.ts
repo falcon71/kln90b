@@ -1,11 +1,10 @@
 /**
- * TEMPORARY, borrowed: an aircraft built for the KLN 90B animates its knobs from these two LVars, so the KLN 89B
- * writes them under the same names. They become the KLN 89B's own names once there is a KLN 89 aircraft (the header of
- * BorrowedIdentity.ts).
+ * The KLN 89's own LVars, all named `L:KLN89_*`. An aircraft built for the KLN 89 animates its knobs from these two
+ * (the H events of HEvents.ts and the names of BorrowedIdentity.ts stay borrowed from the KLN 90B).
  */
 
 /** Bool, the position of the power knob */
-export const LVAR_POWER = "L:KLN90B_Power";
+export const LVAR_POWER = "L:KLN89_Power";
 
 /** Bool, true while the inner knob is pulled out */
-export const LVAR_SCAN = "L:KLN90B_RightScan";
+export const LVAR_SCAN = "L:KLN89_RightScan";
