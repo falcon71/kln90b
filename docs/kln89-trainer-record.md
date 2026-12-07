@@ -2115,3 +2115,138 @@ unless marked.)
   letters F, L, A and G stand plain, not reversed, in cells 2, 4, 6 and 8 of the indicator's eleven cells (NAV 1
   cells 12, 14, 16 and 18), the scale dots stay in the other cells but the middle one, cell 5, which is blank, and
   neither the triangle nor the bar shows.
+
+**2026-12-06, session 8b of the KLN 89: the course message, the first page after a relaunch and CLR on NAV 1** (an
+agent check of about 100 minutes on the KLN 89 trainer; every screen read dot by dot, the flashing from bursts of
+shots 0.4 s apart; the VM was not started, stopped or reset. Cells are counted 0 to 22, the status column is cells 0
+to 5, the page area cells 7 to 22. All readings, with the cell maps, are in
+[kln89-trainer-data/2026-12-06/report-session-8b.md](kln89-trainer-data/2026-12-06/report-session-8b.md); the
+screenshots are in the maintainer's local library of trainer screenshots, `2026-12-06/session-8b/`, outside the
+repository. Observed unless marked.)
+- **The message prompt after a Direct To:** a reverse `M` of two cells in status row 2, cells 0 and 1, left of `Leg`;
+  it flashes.
+- **The message page:** MSG shows `*GPS Course is 174°` in row 0 over the whole width (`*` in cell 0, the degree sign
+  in cell 18), rows 1 to 3 blank, no status column and no divider; the page bar of the page beneath stays drawn. The
+  `*` does not flash. The second MSG returns to NAV 1, and the `M` is gone.
+- **Two Direct Tos before reading** list one entry, the newer course (`*GPS Course is 336°`); the message of the first
+  was replaced.
+- **The recentering:** no message at 0° of change, none at 4° (336 to 332), the message at 10° (332 to 322). The
+  threshold lies between 4° and 10° and was not narrowed further. D-> on NAV 1 offers the active waypoint as the
+  default in reverse video with the Ent prompt, and one ENT executes the recentering, without a waypoint page between.
+  The jumps of SET 1 did not drop the Direct To.
+- **The `M` wins over the Ent prompt:** with a course message unread, the Direct To page with a default ident showed
+  the `M` in cells 0 and 1 in 8 of 12 shots and blanks in the other 4, never the Ent prompt.
+- **The first page after a relaunch** of the trainer program (the window closed, the program started again, the
+  start-up pages closed with ENT): with a Direct To to an intersection (D104G) and with one to a VOR (BAE) active,
+  the unit came up on NAV 1 with nothing active both times; the Direct To was dropped. Medium that NAV 1 is the fixed
+  first page for a VOR, because that case started from NAV 1.
+- **CLR on NAV 1 with the cursor off does nothing,** with nothing active (three presses) and with a Direct To active
+  (two presses): neither line 2 nor line 4 changed.
+- **The remark store** could not be filled: after 11 remarks the APT 6 page of an airport that had just received one
+  stopped redrawing, and the keys seemed to do nothing. The follow-up check below explains it. OTH 5 lists a stored
+  remark with a letter in cell 19 (read here as the first line of the remark, and corrected below).
+- Not done: NAV 2 and the save of the present position, NAV 3, OTH 4 with an active user waypoint, the first page
+  after a relaunch with a user waypoint active (all in the NAV check below).
+- Left behind: the trainer maximized on NAV 1, Leg, nothing active, FPL 0 empty, the knob pushed in; SET 1 at about
+  N 44°11.9' W 88°36.8', GS 0; 11 remarks on OTH 5; a second trainer instance found at the start was closed unused.
+
+**2026-12-06, session 8b of the KLN 89: the full remark store** (an agent check of about 105 minutes on the KLN 89
+trainer, a follow-up of the check above; a script entered one remark per airport on APT 6 and read the screen after
+every step, and the count was read on OTH 5 by walking the cursor through the list; the VM was not started, stopped
+or reset. All readings are in
+[kln89-trainer-data/2026-12-06/report-session-8b-remarks.md](kln89-trainer-data/2026-12-06/report-session-8b-remarks.md);
+the screenshots are in the maintainer's local library of trainer screenshots, `2026-12-06/session-8b-remarks/`,
+outside the repository.)
+- The user data of the check before was renamed in the VM (`user.dat.bak-2026-12-06` in `C:\kln89sim`), so the trainer
+  started with fresh user data: `*User Data Lost` and `*User Data Base Lost` on the message page, and the fuel page of
+  the start-up took `Ok?` only after a value was entered.
+- **The trainer has no remark limit:** it stored 130 remarks (115 airports, all of the demo database but one, and 15
+  user waypoints created on USR 0 for the purpose) and refused none. After the 100th and the 101st ENT no scratchpad,
+  no `M` and no message appeared (a burst of 30 shots over 7.4 s after the 101st), and none in the entries after
+  them.
+- **A display defect of the trainer, tied to the length of the ident:** after the ENT that stores a remark of an
+  airport with a three-character ident (more than 50 cases) or a user waypoint with a one-character ident (15 cases),
+  that waypoint's APT 6 or USR 3 is never drawn again; entering it leaves the picture of the page before. The remark is
+  stored (OTH 5 lists it) and the keys keep acting, so the "frozen unit" of the check before was the cursor state out of
+  step with a stale picture; one CRSR freed it. Airports with a four-character ident (60 in a row) drew correctly. A
+  five-character ident was not tried. The blank ident the check before saw on OTH 5 was most likely the dark phase of
+  the cursor.
+- **OTH 5's cell 19 holds the waypoint type, not the remark:** `A` for every airport, `U` for every user waypoint,
+  although every remark was `A`. The list is sorted by ident over both types.
+- **The trainer's program file `Kln89.exe` holds the texts** (read from the VM's disk image on the host, opened read
+  only, not from the screen; no disassembly). Its message table, in alphabetical order beside `Airspace Alert` and
+  `Altitude Fail`, holds `All Wpt Remarks Used` / `Delete on OTH 5 Page`, two lines of 20 characters, and its
+  scratchpad table, two rows of six cells per entry, holds `Remrks` / ` Full ` beside `NoSuch` / ` Wpt  `, ` Used ` /
+  `In Fpl` and `USR DB` / ` Full `. The string `OTH 4` occurs nowhere in the program, and `OTH 5` only in this message,
+  so the guide's `OTH 4` in that message of appendix B is a leftover; the list of remarks is OTH 5 (3-66). The file
+  does not tell whether the unit raises the scratchpad, the message or both at a full store, nor whether the trainer
+  build can raise them at all. Every entry of the scratchpad table has two rows.
+- **The maintainer's reading** (the design of session 8b, sections 3 and 4): the display defect and the missing limit
+  are likely faults of the Windows port of the trainer, as its VNAV is, and no evidence against the guide, whose limit
+  of 100 remarks holds. The unit shows both texts at a full store (his decision of 2026-12-07).
+- Left behind: the trainer maximized on NAV 1, nothing active, no message; the trainer's user data with the 130
+  remarks and the 15 user waypoints at N 0 E 0, and the user data of before kept as the backup named above.
+
+**2026-12-06, session 8b of the KLN 89: NAV 2, the Save page, NAV 3, OTH 4 and the first page after a relaunch** (an
+agent check of about 50 minutes of trainer time on the KLN 89 trainer; every screen read dot by dot; the VM was not
+started, stopped or reset, and the trainer program was relaunched twice by the check. Cells are counted 0 to 22, the
+status column is cells 0 to 5, the page area cells 7 to 22. All readings, with the cell maps, are in
+[kln89-trainer-data/2026-12-06/report-session-8b-nav.md](kln89-trainer-data/2026-12-06/report-session-8b-nav.md); the
+screenshots are in the maintainer's local library of trainer screenshots, `2026-12-06/session-8b-nav/`, outside the
+repository. Observed unless marked.)
+- **NAV 2, the Ref format:** row 0 `>PRESENT POSN` (`>` in cell 8, the title in cells 9 to 20), row 2 `Ref:` in cells 8
+  to 11 and the nearest VOR's ident from cell 15, row 3 the radial in cells 8 to 10, the degree sign in 11, `Fr` in 12
+  and 13 and the distance right-aligned with its unit (`168°Fr  6.8nm`). Without a position (N 0 E 0) the Ref read
+  `_____` and row 3 `---°Fr ----nm`.
+- **NAV 2's keys:** CRSR lands on the title (cells 9 to 20 underlined); CLR there toggles the Ref format and the lat/lon
+  format (`N 43°00.00'` / `W 88°00.00'` in rows 2 and 3, the hemisphere letter in cell 10, the degrees in 12 and 13, the
+  degree sign in 14, the minutes in 15 to 19, `'` in 20). The outer knob reaches `Ref` (cells 15 to 19) in the Ref
+  format only. The format stayed after NAV 1 and back, after FPL 0 and back, and after the Save page.
+- **NAV 2's Ref entered:** the first inner click gives `A` in cell 15 and the Ent prompt, and row 3 shows dashes while
+  the entry is open; `OBK` was approved on VOR 1 (the ident reverse and flashing, the page id `VOR 1`, the page bar at
+  VOR, the Ent prompt), and the second ENT returned to NAV 2 with `Ref:   OBK`, its radial and distance, and the
+  cursor on Ref. The Ref held for 15 s with the cursor off; after NAV 1 and back it was the nearest VOR again. An
+  airport as the Ref was not tried.
+- **The status column** shows `------` in row 1 on every page but NAV 1 while nothing is active, and the active ident
+  when one is (NAV 2, NAV 3, the Save page); NAV 1 shows the groundspeed there.
+- **The Save page:** ENT on NAV 2 with the cursor off opens it, from both formats; ENT with the cursor on the title does
+  nothing. Row 0 `Save WPT at` in cells 9 to 19, rows 1 and 2 the position, row 3 `WPT Id:` in cells 7 to 13 and the
+  ident in 14 to 18, all five underlined, the cursor on and no cell reverse; the Ent prompt in status cells 0 and 1,
+  flashing with the field; `*CRSR*`; no page bar. The program file holds `Save WPT at`, `WPT Id:`, `Overwrite:%5.5s?`
+  and `SAV` (in its table of page group names).
+- **The default ident** is the lowest free `USR##`: USR01 with none, USR02 after USR01 was saved, USR02 with USR01 and
+  USR03 stored, USR04 with USR01 to USR03, USR01 again after it was deleted on OTH 4.
+- **Editing the ident:** the first inner click puts `A` in cell 14 in reverse video with the rest blank; no fill-in on
+  this page at any point. The outer knob walks the characters, and counter-clockwise from the first it goes to the mode
+  field `Leg` (cells 3 to 5 underlined, the Ent prompt gone); clockwise from there it returns to the ident.
+- **CLR** on the untouched default leaves to NAV 2 with the cursor off (after about 1 s); after an edit CLR restores the
+  default, and a second CLR leaves. **CRSR** turns the cursor off and the page id becomes `SAV` (status row 3, cells 0
+  to 2) on the same page; then ENT, CLR and the inner knob do nothing, the outer knob either way returns to NAV 2, and
+  CRSR turns the cursor on again on the ident.
+- **An ident a user waypoint has** (`A`) asks `Overwrite:A    ?` in row 3 (`Overwrite:` in cells 7 to 16, the ident in
+  17 to 21, `?` in 22, cells 7 to 22 underlined; the text flashes and the underline stays) with the Ent prompt; CLR
+  returns to `WPT Id:A`, ENT moves `A` to the position and shows its USR 1. Whether `A`'s remark survived was not
+  checked. **A VOR's ident** (`BAE`) made a user waypoint of that name at once, without a question, a refusal or a
+  Duplicate list.
+- **After a save** USR 1 of the new waypoint shows with the cursor off, the page id `USR 1` and the page bar at USR; the
+  knobs then walk the USR pages and the page types as usual.
+- **NAV 3:** `Time  UTC  2222` (`Time` in cells 7 to 10, the zone 13 to 15, HHMM 18 to 21), `Depart     ----` (18 to
+  21), `ETA ------ ----` (the ident from cell 11, dashes with none, the time 18 to 21), `Flight    --:--` (17 to 21). At
+  a groundspeed of 60 kt `Depart` (HHMM) and `Flight     0:00` (H:MM) appeared at once; at 0 kt the flight time held
+  0:01 for three minutes; at 60 kt again `Depart` kept its time and the flight time went on. The ETA shows `----` at
+  0 kt. The trainer's clock ran slow (about 3.5 min in 4.5 min of host time); the threshold speed was not measured.
+- **NAV 3's zone:** CRSR lands on the zone (cells 13 to 15 underlined), the only field; the inner knob changes it at
+  once, without ENT and without the Ent prompt, every time of the page follows (UTC 2230 to GST 1930), and SET 2 shows
+  the new zone.
+- **NAV 3's ETA ident:** the Direct To waypoint with FPL 0 empty (`ETA OBK`), and the last waypoint of FPL 0 with a plan
+  active, also during a Direct To to a waypoint of the plan (`ETA C29`); a Direct To off the plan shows its waypoint
+  (`ETA LAIKE`).
+- **OTH 4 with a user waypoint active** (a Direct To to USR02): the active arrow in cell 19 of its row, the ident in
+  cells 13 to 17; a user waypoint in FPL 0 shows the plan number there (`0`). CLR on the active waypoint's row asks
+  nothing: status rows 2 and 3 show `Active` / ` Wpt  ` in reverse video, steady, for about 4.4 s, and the row and the
+  cursor stay. On the waypoint in FPL 0 CLR shows ` Used ` / `In Fpl` the same way, for about 5.5 to 6 s.
+- **The first page after a relaunch** with a Direct To to a user waypoint active: NAV 1 with nothing active, never
+  USR 1. With FPL 0 filled and the same Direct To: NAV 1 with the plan's first leg active (the Direct To dropped, the
+  plan restored). The Initialization page's `WPT:` was blank both times. The NDB case was not run.
+- Left behind: the trainer maximized on NAV 1, nothing active, FPL 0 empty, SET 2 at UTC; the user waypoints made by
+  the check deleted again, but `A` moved to N 43°00.00' W 88°00.00' by the overwrite.

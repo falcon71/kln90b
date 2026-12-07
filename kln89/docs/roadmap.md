@@ -267,7 +267,7 @@ design says that it is one.
 | 7a | Nearest: the NRST menu, the nearest waypoint lists and SET 6 | done, 2026-12-06 |
 | 7b | Nearest: SUA 1 and 2, FSS, CTR | done, 2026-12-06 |
 | 8a | Direct To, the status column, NAV 1 and the waypoint alert | done, 2026-12-06 |
-| 8b | The message page, NAV 2, NAV 3 and the active waypoint over a power cycle | open |
+| 8b | The message page, NAV 2, NAV 3 and the active waypoint over a power cycle | done, 2026-12-07 |
 | 9 | Outputs to the aircraft | open |
 | 10 | Flight plan pages | open |
 | 11 | Flying the flight plan | open |
@@ -332,7 +332,7 @@ and [docs/architecture.md](architecture.md) describes what was built. Against th
 
 - The boot does not wait for the facility database to initialize, as the plan had it: the facility calls wait for it
   themselves, a page that needs one stays blank, and a timer of `KLN89BCore` logs a call that has hung for 60 s,
-  also with the unit off. The KLN 90B does the same.
+  also with the unit off. The KLN 90B does the same. (Session 8b made the boot wait for the last active waypoint.)
 - `KLNFacilityRepository.getRepository` takes the limit of the user waypoints as a required parameter, so the KLN 90B's
   tests that create the repository pass its limit: a change beyond their import paths, which the maintainer is told
   of. The cut of `Database` changed the constructor calls of its own test, which moved with it.
@@ -1006,6 +1006,79 @@ of its tests. Against the plan:
 
 ### 8b. The message page, NAV 2, NAV 3 and the active waypoint over a power cycle
 
+**Done 2026-12-07** on the branch `kln89-session8b-messages`. The design is
+[docs/superpowers/specs/2026-12-07-session-8b-messages-design.md](superpowers/specs/2026-12-07-session-8b-messages-design.md),
+the plan [docs/superpowers/plans/2026-12-07-session-8b-messages.md](superpowers/plans/2026-12-07-session-8b-messages.md),
+and [docs/architecture.md](architecture.md) describes what was built (Core 1, Core 2, Core 6, Core 11, Core 13, UI 0,
+UI 1, UI 2, UI 4, UI 7, UI 9, UI 10 and UI 13). The KLN 90B's message model moved to the core first, after a cut in
+`kln90b`, each cut and each move a commit of its own without a KLN 90B behavior change:
+
+- **The cut:** `ScratchpadMessage`, `AirspaceAlertMessage` and `InsideAirspaceMessage` left `MessageHandler.ts` for
+  `kln90b/src/data/StatusMessages.ts`, because they read the KLN 90B's sensors and status line.
+- **The moves:** `MessageHandler.ts` (`Message`, `OneTimeMessage`, `MessageHandler`) to `klncore/src/data/`, with a core
+  test of its own; the 5-minute rule of a power-off (`RESET_TIME`, `isLongInterruption`) to `klncore/src/PowerEvent.ts`,
+  which the KLN 90B's `VolatileMemory.reset` calls; `startPageWaypoint` from the KLN 90B's `NavPageState` to the core's
+  `NavState`; and the restore of the last active waypoint from `KLN90BCore.asyncInit` to the core's
+  `restoreLastActiveWaypoint` (`klncore/src/data/flightplan/LastActiveWaypoint.ts`), with a callback for a missing
+  waypoint, from which the KLN 90B posts `WAYPOINT x DELETED` with its conditions of #461 and #542.
+
+The KLN 89 then has the message handler, ticked last in the calculation tick and cleared at every power-off; the `M`
+prompt, which the status column pulls from the handler; the message page with its keys, and MSG over the pushed pages;
+the course message after a Direct To, the message of a full remark store, `WPT xxxxx Deleted` and the message of a
+failed self test; the boot that waits for the last active waypoint under the Power-On page; the Direct To kept over a
+power-off of less than 5 minutes; the first page after the start-up by the last active waypoint; NAV 1's CLR with the
+cursor off doing nothing; NAV 2 with its two formats and its reference, and the Save page through the creation it
+shares with the USR pages; NAV 3 with its flight timer; OTH 4's arrow and refusal; and a flight test of the course
+message and the flight timer. Against the plan and the roadmap's block:
+
+- **The boot waits for the last active waypoint,** as the KLN 90B's does (the maintainer, 2026-12-07, after the
+  builder check of the design): the restore is awaited before `NavState` is built, so that the first page is right
+  also for a flight loaded with the engine running. That ends the rule of session 2 that the boot does not wait for the
+  facility database. The power supply is built before the awaited work, as `KLN90BCore.asyncInit` builds it.
+- **The Power-On page covers the wait,** as the KLN 90B's Turn-On page does (the maintainer, 2026-12-07): a power-on
+  with the engine running shows the Power-On page without the dark screen, the animation and the logo until the boot is
+  done, and one by the knob holds the Power-On page after its time until then. A slow but answering database keeps the
+  pilot there up to the hang time of 60 s; how long it is in the sim is for the maintainer's next look.
+- **A boot that hangs fails the self test** (#416, as on the KLN 90B; built here because the wait lets a hang block the
+  start): the error page shows the KLN 90B's text of the hang, copied because `WelcomePage.hangMessage` is private to
+  `kln90b`; the Self Test page shows `Fail`; the message `Data base Error:Publ` / `Data Not Usable` / `Service Required`
+  is listed. The failure is a flag of the volatile memory (`selfTestFailed`) for the power-on the hang held up, or for
+  the next one when the unit was off at the hang; later power-ons pass again.
+- **The course message's power-on rule** (a ruling of the build): the power-on always disarms the course message and
+  forgets the last track only when the Direct To did not survive it, as section 7.5 of the design says; the brief had
+  it forget the track at every power-on.
+- **The prompt asks each message's `isConditionValid()` in every display tick** (a ruling of the build), so that the `M`
+  goes off in the tick that leaves the message page, as the trainer shows, and not a calculation tick later. A message
+  of the KLN 89 therefore needs a condition that is pure and cheap (CLAUDE.md).
+- **NAV 2 came before its Save page** (a ruling before the build): NAV 2 was built with ENT doing nothing, and the Save
+  page's task added the push, because the plan had NAV 2 push a page that did not exist yet.
+- **The shared creation** is `data/UserWaypointCreation.ts`: `storeUserWaypoint` and `moveUserWaypoint` (not the plan's
+  `addUserWaypoint`, which the harness already has), with `lowestFreeUsrIdent` and `storedUserWaypoint` beside them.
+  USR 1's and USR 2's moves use `moveUserWaypoint` too, and `WaypointPage.showWaypoint` came for the Save page's USR 1.
+- **The Save page's outer knob stops at the first character** (design, section 8.2), where the trainer goes on to the
+  mode field `Leg`: no page has a stop there before session 13 ("Left for later", session 13).
+- **`ReferenceMeasure.ts`** (`measureFromReference`) is shared by NAV 2, INT 2 and USR 2, without a change of the
+  latter two.
+- **Additions beyond the plan:** `FullScreenPage.keepsPageBar()` and `MainPage.isPageBarShown()`, so that the message
+  page keeps the page bar of the page beneath; `WaypointListPage.refusal()`, the hook of OTH 4's refusal; `ACTIVE_ARROW`
+  exported from `Format.ts`; `controls/editors/IdentEditor.tsx`, the ident of the Save page without the fill-in; the
+  harness's `BootOptions.waitForBoot`, `HeadlessUnit.booted`, `powerCycleToFrame(unit, offMs)` and `clearMessages`; the
+  core's `FakeNav` exposes its bus. The KLN 90B's `MessageHandler.test.ts` stayed in `kln90b`, because it also tests
+  `ScratchpadMessage`.
+- **Existing tests changed:** the tests that relied on a Direct To dropped at every power-on power off for 6 minutes;
+  the tests that read the prompt cells after a Direct To clear the course message first; NAV 1's tests that stepped
+  line 2 with the cursor off turn the cursor on first; the Direct To test of an OTH 4 deletion of the active waypoint
+  removes it from the repository instead, since OTH 4 refuses.
+- **The trainer checks of the session** (2026-12-06, before the design): the course message, the first page after a
+  relaunch and NAV 1's CLR; the full remark store, which showed that the trainer has no limit and found both texts in
+  its program file, with `OTH 5` and not the guide's `OTH 4`; and NAV 2, the Save page, NAV 3 and OTH 4. All in
+  [the trainer record](../../docs/kln89-trainer-record.md) (the blocks of session 8b) with their reports
+  `docs/kln89-trainer-data/2026-12-06/report-session-8b.md`, `report-session-8b-remarks.md` and
+  `report-session-8b-nav.md`.
+- **No tick cost was measured:** the only new search is NAV 2's nearest VOR every 10 s while the page shows, the
+  search INT 2 and USR 2 already run, and the prompt's check of each message is a few comparisons per display tick.
+- **The calls of the session** are in "Left for later" ("No source: the calls of session 8b").
+
 **Goal:** the rest of the old block 8: the unit tells the pilot its messages, shows NAV 2 and NAV 3, and keeps the
 active waypoint over a power cycle.
 
@@ -1326,36 +1399,6 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-**Session 8b:**
-
-- The message `All Wpt Remarks Used, Delete on OTH 4 Page` of appendix B, when a new remark is refused: the
-  scratchpad shows `Remrks` / `Full` until then (APT 6). The guide's text says OTH 4; the list of remarks is OTH 5
-  (3-65, 3-66), so check the text in the trainer.
-- The first normal page after the start-up by the last active waypoint (3-7); it is NAV 1 until then
-  (`PageManager.startMainPage`).
-- The arrow of the active waypoint on the rows of OTH 4; the cells are kept blank until then. The waypoint pages show it
-  in cell 7 since session 8a (`WaypointPage.arrowCell`).
-- The refusal to delete the active waypoint on OTH 4, `Active` / `Wpt` (appendix C); OTH 4 deletes any user waypoint
-  until then (`Oth4Page.delete`).
-- `Save WPT at` of NAV 2, which stores the present position as a user waypoint named `USR##` (4-31), through the USR
-  pages' creation (`UsrPage.createWaypoint`).
-- Filter the user waypoints by the region `USER_WAYPOINT` once temporary waypoints (region `XY`) reach the
-  repository: `Oth4Page.entries` and `UsrPage.takeEmptyIdent` count every `FacilityType.USR`, a temporary waypoint
-  included, so it would be listed on OTH 4 and keep a fresh USR type from the ident `0`.
-- The `icao` field of a user waypoint restored by `UserWaypointPersistor` or created on the USR pages holds the V2
-  string, not the V1 string the SDK's facilities carry there. Check every reader of the field before the flight
-  planner's mirror (session 21) uses it, or fill it with the V1 string.
-
-- Replace the message prompt event of session 1 (`MessagePromptEvents` in `src/controls/StatusColumn.tsx`, a state
-  kept in the bus cache) by the status column asking the message handler through a function, as the KLN 90B's status
-  line reads its message handler in the tick and as the column already asks for the page shown. Until then the
-  cached event is a trap: whoever publishes it must publish `off` at a power-off, or the prompt shows again after the
-  next power-on. With the pull no publisher has that duty (the final review of session 1, 2026-12-04).
-- Check in the trainer the two working assumptions of the status column: the message prompt wins the prompt cells
-  over the ENT prompt, and a scratchpad message of one line stands centered on row 4 with row 3 blank.
-- Check in the trainer what CLR with the cursor off does on NAV 1: session 8a steps line 2 only (a call of 8a); the
-  trainer was seen stepping line 2 with the cursor on it.
-
 **Session 9:**
 
 - The fixed values the self test puts on the outputs and the annunciators it lights (3-3).
@@ -1379,8 +1422,14 @@ What a session could not finish, under the session that will take it.
 - The number of the flight plan that holds a user waypoint, on its row of OTH 4, and the refusal to delete it,
   `Used` / `In Fpl` (3-65, appendix C). Neither has a cell yet (`WaypointListPage.tsx`): the trainer check had no
   waypoint in a plan.
-- The same filter by the region `USER_WAYPOINT` as under session 8b, if the flight plans' temporary waypoints come with
-  this session: `Oth4Page.entries` and `UsrPage.takeEmptyIdent` count every `FacilityType.USR`.
+- Filter the user waypoints by the region `USER_WAYPOINT` once temporary waypoints (region `XY`) reach the
+  repository, as the flight plans' may: `Oth4Page.entries` and `UsrPage.takeEmptyIdent` count every
+  `FacilityType.USR`, a temporary waypoint included, so it would be listed on OTH 4 and keep a fresh USR type from the
+  ident `0`. The Save page's creation (`data/UserWaypointCreation.ts`) already looks a user waypoint up by its region.
+  Carried over from session 8b, which had no temporary waypoint in the repository.
+- NAV 3's ETA names the last waypoint of FPL 0 while a plan is active (the trainer, 2026-12-06: `ETA C29`, also during
+  a Direct To to a waypoint of the plan; a Direct To off the plan names its waypoint). It names the active waypoint
+  until then (`Nav3Page.tsx`; design of session 8b, section 9).
 - The render test of the Direct To's cancel cannot tell `cancelDirectTo` from `dropDirectTo` while FPL 0 is empty:
   both leave nothing active. Once FPL 0 has legs, hold that ENT on a blank Direct To field cancels by the rule of 3-35
   (`DirectToPage.tsx`).
@@ -1410,6 +1459,13 @@ What a session could not finish, under the session that will take it.
 - The manual variation and the OBS waypoint in the `MagvarState` of the KLN 89's memory (`VolatileMemory.magvar`):
   it passes no variation of the pilot's (`userMagvar` 0) and no OBS waypoint until then, so outside the coverage of
   the variation model (N 74 / S 60) the bearings are true.
+- The mode field as the stop of the Save page's outer knob counter-clockwise from the first character of its ident
+  (the trainer, 2026-12-06: the cursor goes to `Leg`, the Ent prompt goes off, and the outer knob clockwise returns to
+  the ident); the outer knob stops at the first character until then (`SaveWaypointPage.tsx`, design of session 8b,
+  section 8.2).
+- The messages of the mode and the variation, among them `Adj Nav Crs to` with a course the unit can read, and the
+  mapping of the engine's `NavMessage` to the KLN 89's texts (design of session 8b, section 2). The course message
+  after a Direct To holds in Leg mode only (B-3), which is the only mode until then (`data/CourseMessage.ts`).
 
 **Session 14:**
 
@@ -1438,6 +1494,13 @@ What a session could not finish, under the session that will take it.
 - `DEGRD` on OTH 1 is judged against the en route limit of 2 NM (`EN_ROUTE_HAL_NM` in `Oth1Page.tsx`). Judge it
   by the alert limit of the flight phase when the approach modes have phases.
 
+**Session 21:**
+
+- The `icao` field of a user waypoint restored by `UserWaypointPersistor` or created on the USR pages or the Save page
+  (`data/UserWaypointCreation.ts`) holds the V2 string, not the V1 string the SDK's facilities carry there. Check every
+  reader of the field before the flight planner's mirror uses it, or fill it with the V1 string. Carried over from
+  session 8b.
+
 **Session 22:**
 
 - A bulk `KLNFacilityRepository.addAll` for both units' restores: one insert into the k-d tree (`insertAll`) and one
@@ -1454,6 +1517,13 @@ What a session could not finish, under the session that will take it.
 - Whether a spoofer's fake satellite counts as tracked since the power-on on OTH 2: `trackedSincePowerOn` is false
   for fake rows, because a fake PRN is also a real PRN.
 - Whether the GPS altitude follows a spoofer's false reference: it does not move with it now.
+- The messages of a lost memory, `User Data Base Lost` and `User Data Lost`, and the receiver's messages (design of
+  session 8b, section 2). The message handler and the page are there since session 8b.
+
+**No session: a look in the sim.** The maintainer's next look at the KLN 89 in an aircraft, for what the tests cannot
+show (session 8b, design section 7.6): whether the dashes he saw on the waypoint pages in the sim are gone now that the
+boot waits for the last active waypoint, and how long the Power-On page of a start with the engine running stays while
+the sim's facility database initializes.
 
 **No source: a searching receiver on OTH 2.** Whether a searching KLN 89 lists the satellites it searches on OTH 2 is
 not known from any source (see "Against the plan" of block 3). The list of a unit with a fix looked right to the
@@ -1554,6 +1624,30 @@ page; after OTH 4 deletes the active user waypoint the Direct To keeps flying it
 bearings of NAV 1 blank-padded below 100 (` 85`), as the waypoint pages'; the look of `FLAG` read from the
 screenshots of the trainer check (the trainer record, session 8a).
 
+**No source: the calls of session 8b** (design, sections 7 to 10, and the build). They stay as built until a source
+says otherwise: the Direct To kept over a power-off shorter than 5 minutes, the KLN 90B's rule, which the trainer cannot
+show because it does not model the time off; the page bar of the page beneath kept while the message page lists a
+message, and none with `No Message` or over a page without a bar; NRST on the message page closes it and shows the
+NRST menu over the page beneath, ENT does nothing, the pulled inner knob closes it and acts on the page beneath as the
+pushed one does, and CRSR over an approval ends the approval; MSG with the cursor on turns it off first, as NRST does;
+MSG drops the NRST menu as it drops the Direct To page, and an approval, a creation or a Duplicate Waypoint page stays
+beneath the message page and comes back after it; a page of the message page counts as read in the display tick that
+first shows it, and the `M` goes off in the tick that leaves the page; a message of more than four lines stands alone
+on its page, cut to four rows; the course message compares the raw desired tracks, not the whole degrees shown, the
+power-on disarms it and keeps the last track of a Direct To that survived, so that a Direct To waiting for its fix at
+a short power-off posts nothing and a recentering right after it posts nothing; the message of a full remark store is
+not listed again while an unread one is; a hung boot fails the self test of the power-on it held up, or of the next one
+when the unit was off, the message of the failure is listed at that power-on, a later power-on passes, and with the
+engine running the failed start shows the Self Test page and the start-up pages follow it; the forced Power-On page
+flashes its row 1 while it waits; NAV 2's format goes back to the Ref format at a power-on, CLR with the cursor off does
+nothing, an entered Ref keeps its ident without a fix, and the nearest VOR is looked up every 40 display ticks; the
+Save page is not pushed without a fix, its ident starts blank with all 99 `USR##` taken, the first counter-clockwise
+click gives `9`, the knobs do nothing on the overwrite question, CRSR drops the question and CRSR again puts the cursor
+on the ident, CLR restores the default from any other ident, also one kept from the question, CRSR during an entry
+drops it with the default back, and an overwrite of the active waypoint behaves as USR 1's move of it; NAV 3's time
+follows the clock without a fix, the ETA's minute is truncated and the ETA dashed where NAV 1's ETE is (from 100
+hours), and the flight time is dashed from 100 hours and counts whole calculation ticks.
+
 **No session: a test.**
 
 - No core test holds `KLNMagvar.isMagvarValid` and `getCurrentMagvar` against a `MagvarState` of its own (an OBS
@@ -1602,6 +1696,23 @@ screenshots of the trainer check (the trainer record, session 8a).
       mode; the order is the KLN 90B's.
     - The deviation indicator does not guard a zero or NaN scale; the engine never gives one (its scale is at least
       0.3 NM).
+- Session 8b's untested paths (the reviews of 2026-12-07):
+    - `PageManager.startPowerOn` has a branch for a forced power-on after the boot is done, which nothing reaches: the
+      forced power-on comes only during the boot.
+    - The hang tests hold only the beginning of the error's text, not the name of the hung call.
+    - The reset of `lastMatch` when the first page is APT 5 of the last active waypoint (`PageManager.startMainPage`)
+      is not held, and no test turns the knobs from that first APT 5.
+    - The guard of CRSR in `MainPage.onMessagePageEvent` cannot be told from its absence, and CRSR on the message page
+      over an approval, which ends the approval, has no test.
+    - The order of the course message before the message handler in the calculation tick, and the course message's
+      disarm at the flag, are equivalent where a test can see them.
+    - NAV 2's drop of a late answer of the nearest VOR at `destroy()` cannot be observed: the page left is never shown
+      again. The guard between two live look-ups is held.
+    - The Save page has no test of keyboard mode (a probe worked) and none of NRST, MSG and D-> over it, which the
+      design does not specify (a probe raised no error); the branch of `WaypointPage.showWaypoint`'s guard for a page
+      of its own state is not pinned; the overwrite of the active waypoint has no test of its own.
+    - `Nav3Page`'s ETA has redundant guards (an ETE of null, nothing active) that no test can tell apart; the render
+      test bounds the departure loosely, and the flight test pins it.
 - Two matters of the KLN 90B from the reviews of #570 are GitHub issues: #573 (the whole-area cylinder of #523 sees
   only the sectors inside the alert's circle; pinned by an `it.fails`) and #574 (the alert reads the GPS state after
   the search's await, not the state its circle was built for; not test-observable cheaply, so not pinned).
@@ -1777,3 +1888,24 @@ work in that area next, if one will.
     - The engine moved in cuts and moves without a change of the KLN 90B's behavior, and its suite stayed green with
       only the changes "Against the plan" lists: the cuts by interfaces the KLN 90B already met made each move a
       change of paths.
+- **2026-12-07,** the close of session 8b: block 8b done, and with it the old block 8. The maintainer's decisions of
+  the session: the Direct To survives a power-off shorter than 5 minutes, as on the KLN 90B; the remark limit is
+  enforced and its refusal shows both texts; the message model moved to the core; the boot waits for the last active
+  waypoint under the Power-On page, and a hung boot fails the self test. The entries of "Left for later" under session
+  8b are done but two, which went under sessions 10 and 21 (the region filter of the user waypoints, the V1 string of
+  their `icao`); the one-line scratchpad stays a working assumption (`docs/architecture.md`), since no KLN 89 text of
+  one line was found. New entries under sessions 10 and 13, the failure system, a look in the sim, the untested paths
+  of the session, and its calls. Learned:
+    - The reviewers' mutations that survived had a new main pattern: an unpinned condition of asynchronous or guard
+      code. A late answer dropped at a page's `destroy()`, the order of two live look-ups, a power-off between a hang
+      and the next power-on, the forced page's own timer, a message that left the handler before its page showed, the
+      cancel onto a plan leg that disarms: the first tests held the path they were written for, and the condition beside
+      it survived, in nearly every task. A guard needs a test in which its condition is false, and one in which the
+      event it guards against comes in between.
+    - The trainer's program file is a source of texts when its screen cannot show them: the trainer stored remarks far
+      past the guide's limit, so neither text of the refusal ever showed, but `Kln89.exe` holds both, and its `OTH 5`
+      settled the guide's misprint. Its tables of messages, scratchpad texts and page names are worth a search before a
+      design takes a text from the guide or the KLN 90B. They prove that the software has a text, not when it shows it.
+    - A design decision can reverse a rule of an earlier session: session 2 learned that the boot need not wait for the
+      facility database, and this session made it wait, because the first page after the start-up needs the last active
+      waypoint. The documents that stated the old rule were corrected in the close.

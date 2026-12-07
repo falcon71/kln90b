@@ -43,8 +43,10 @@ What is in `src/` now:
   count and the memory loss. It knows no unit: the unit passes in its bus, its settings, its three power H events,
   the LVar of the knob, the failure hook of the battery and two callbacks, `onPowerOn` and `onPowerOff`, which run
   before the power event and get its data, so that a unit can reset its memory and choose its page first.
-- `PowerEvent.ts` (the power event, its data and the memory loss event) and `ErrorEvent.ts` (the error event and
-  `reportErrors` for the promise of an async input handler). Each unit shows the error on an error page of its own.
+- `PowerEvent.ts` (the power event, its data and the memory loss event, and the 5-minute rule of a power-off:
+  `RESET_TIME` and `isLongInterruption`, which both units' volatile memories ask whether a Direct To survives) and
+  `ErrorEvent.ts` (the error event and `reportErrors` for the promise of an async input handler). Each unit shows the
+  error on an error page of its own.
 - `settings/CoreUserSettings.ts`: the settings type of the core (below).
 - `settings/PanelXmlReader.ts`: finds a unit's `<Instrument>` in the aircraft's `panel.xml` by the name the unit
   passes in, reads a dotted key as text, boolean or choice, and collects a problem line for each rejected value. Each
@@ -59,14 +61,19 @@ What is in `src/` now:
   caller passes in), and `CountryMap.ts`, the states and countries of appendix D by region (`getCountry`). The KLN 89's
   guide adds Macedonia to appendix D, which the KLN 89 maps itself (`kln89/src/data/Countries.ts`).
 - `data/NavState.ts`: the state of the navigation engine (the mode, `NavMode`, the deviation, the distances, the
-  approach and integrity state, the waypoint alert), with its rule for a power-on (`resetForPowerOn`); it holds the
+  approach and integrity state, the waypoint alert, `startPageWaypoint`, the waypoint of the first page after a
+  start-up), with its rule for a power-on (`resetForPowerOn`); it holds the
   `ActiveWaypoint`. The KLN 90B's `NavPageState` extends it with the state only its pages read.
 - `data/flightplan/`: `ArcData.ts`, the type of a procedure's DME arc that the leg of its entry holds (the KLN 90B
   builds it in its `SidStar.ts`). `Flightplan.ts` is the flight plan: its legs and their types, the sizes the unit
   passes (`FlightplanSizes`, `legsFit`) and the events it publishes. `ActiveWaypoint.ts` holds the active leg of FPL 0
   or a Direct To, the turn plan with its stack, and the sequencing of the plan; it keeps the active waypoint in the
   setting `activeWaypoint`. `DestinationDistance.ts` has the distance to the destination along the future legs
-  (`calcDistToDestination`).
+  (`calcDistToDestination`). `LastActiveWaypoint.ts` restores the last active waypoint from that setting at the boot
+  (`restoreLastActiveWaypoint`), with a callback for a waypoint that cannot be loaded, from which each unit posts its
+  message.
+- `data/MessageHandler.ts`: the message model of both units, `Message`, `OneTimeMessage` (dropped at the next tick once
+  read) and `MessageHandler`, a calculation tickable; each unit keeps its message page, its texts and its messages.
 - `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with
   `KLNFacilityRepository`, the user waypoints of the unit, and `IcaoBuilder` has the ICAO conventions of the user and
   temporary waypoints. `Database` gives the cycle of the navdata: whether it is current, its expiration as a

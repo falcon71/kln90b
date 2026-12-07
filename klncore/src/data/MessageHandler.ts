@@ -21,6 +21,7 @@ export class OneTimeMessage implements Message {
     constructor(public readonly message: string[]) {
     }
 
+    /** The KLN 89's status column calls this in every display tick, so a condition must be pure and cheap. */
     public isConditionValid(): boolean {
         return !this.seen;
     }

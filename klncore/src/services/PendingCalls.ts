@@ -16,8 +16,9 @@ export interface PendingCall {
  * Lists the asynchronous calls that have been started and have not settled yet.
  *
  * The sim's facility database can leave a call pending forever. The unit would then wait silently, so the KLN 90B's
- * Turn-On page asks this list which call has hung and names it in the error it shows (#416, design 4.4). The KLN 89
- * logs hung calls from a timer instead (`kln89/src/KLN89BCore.ts`, `watchPendingCalls`).
+ * Turn-On page asks this list which call has hung and names it in the error it shows (#416, design 4.4). The KLN 89's
+ * boot does the same for the restore of the last active waypoint, which it awaits, and logs every other hung call from
+ * a timer (`kln89/src/KLN89BCore.ts`, `restoreLastActiveWaypoint` and `watchPendingCalls`).
  * It only observes: a tracked promise settles exactly as the original does.
  */
 export class PendingCalls {

@@ -88,7 +88,8 @@ The message engine is the same in both units, so it moves to the core, and sessi
       second ENT returns to NAV 2 with the cursor on Ref and the new radial and distance; after leaving NAV 2 the Ref
       was the nearest VOR again. Without a position (N 0 E 0) the Ref showed `_____` and row 3 `---°Fr ----nm`.
     - **The Save page:** ENT on NAV 2 with the cursor off pushes it; ENT with the cursor on does nothing. Row 0
-      `Save WPT at` in cells 9 to 19, rows 1 and 2 the position frozen at the press, row 3 `WPT Id:` in cells 7 to 13
+      `Save WPT at` in cells 9 to 19, rows 1 and 2 the position (the aircraft stood still in the check; that the
+      position is frozen at the press is 4-31 and section 8.2, not the trainer), row 3 `WPT Id:` in cells 7 to 13
       and the ident in 14 to 18, all five underlined; the Ent prompt in status cells 0 and 1, `*CRSR*`, no page bar.
       The default is the lowest free `USR##` (USR02 with USR01 and USR03 stored; USR01 again after it was deleted). The
       inner knob edits the ident (`A` on the first click) with no fill-in; the outer knob walks its characters and,
@@ -96,7 +97,7 @@ The message engine is the same in both units, so it moves to the core, and sessi
       off; after an edit CLR restores the default first. CRSR turns the cursor off and the page id becomes `SAV`: then
       ENT, CLR and the inner knob do nothing and the outer knob returns to NAV 2. An existing user waypoint's ident
       asks `Overwrite:A    ?` in row 3 (`Overwrite:` in cells 7 to 16, the ident in 17 to 21, `?` in 22, all underlined);
-      ENT moves that waypoint to the frozen position, CLR returns to the ident. A VOR's ident (`BAE`) made a user
+      ENT moves that waypoint to the position, CLR returns to the ident. A VOR's ident (`BAE`) made a user
       waypoint of that name without a question. After a save USR 1 of the waypoint shows, cursor off, the page bar at
       USR.
     - **NAV 3:** `Time  UTC  2222` (`Time` 7 to 10, the zone 13 to 15, HHMM 18 to 21), `Depart     ----` (18 to 21),

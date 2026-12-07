@@ -66,7 +66,7 @@ function newCreation(): UserWaypointCreation {
 /**
  * The base of USR 0 to USR 3 (3-56, 3-57; spec of session 6, section 6), as IntPage is of the INT pages: the type `USR`,
  * the user waypoint scan list, `memory.usrPage`, the setting `lastUsr`, and the ident `UserSelector`, which searches
- * only the user waypoints. Row 0 of every page: cell 7 is kept blank for the arrow of the active waypoint (session 8),
+ * only the user waypoints. Row 0 of every page: cell 7 holds the active arrow (`WaypointPage.arrowCell`),
  * the ident in cells 8 to 12.
  *
  * - **The swap** (spec sections 6.1 and 6.6): an ident without a match shows USR 0 in place of USR 1, 2 or 3 while no

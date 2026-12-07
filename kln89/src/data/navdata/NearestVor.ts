@@ -13,7 +13,7 @@ const RADIUS_NM = 1000;
  * class, a user VOR included, so that no DME-only station and no localizer or TACAN becomes a reference. The filter
  * is the KLN 90B's (kln90b NearestUtils).
  *
- * Its session starts at the first search: the boot does not wait for the facility database. One session serves every
+ * Its session starts at the first search, not at the boot, which opens none for it. One session serves every
  * search, which runs one at a time (NearestVorSearch).
  */
 export class NearestVor {

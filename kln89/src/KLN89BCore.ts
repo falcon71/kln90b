@@ -263,11 +263,12 @@ export class KLN89BCore {
     }
 
     /**
-     * The sim's facility database can leave a call pending forever, its initialization or a later search. The boot does
-     * not wait for the initialization: the facility calls wait for it themselves, and a page that needs one stays
-     * blank. A call pending for more than HANG_TIME_MS is logged once, because the KLN 89 shows no text for it (no
-     * source has one, spec of session 2, section 11). A timer of its own looks, since the calculation tick runs only
-     * while the unit is powered and the initialization can hang with the unit off.
+     * The sim's facility database can leave a call pending forever, its initialization or a later search. The boot
+     * waits only for the restore of the last active waypoint, at most HANG_TIME_MS, and fails the self test when it
+     * hangs (restoreLastActiveWaypoint); every other call is not awaited, and a page that needs one stays blank. A call
+     * pending for more than HANG_TIME_MS is logged once, because the KLN 89 shows no text for it (no source has one,
+     * spec of session 2, section 11). A timer of its own looks, since the calculation tick runs only while the unit is
+     * powered and the initialization can hang with the unit off.
      */
     private watchPendingCalls(): void {
         const logged = new Set<PendingCall>();
@@ -438,7 +439,7 @@ export class KLN89BCore {
         //#563: a remark whose waypoint no longer exists is dropped. The restore of the user waypoints above
         //goes before this call, or their remarks would be dropped as missing
         reportErrors(remarks.dropMissing(facilityLoader, facilityRepository), this.bus);
-        //Its searches open sessions at the facility database, which the boot does not wait for: a call that waits or fails
+        //Its searches open sessions at the facility database, which the boot does not await: a call that waits or fails
         //reports its error and blocks nothing
         //The KLN 89 has a nearest VOR of its own, so NearestUtils opens none of its VOR sessions
         const nearestUtils = new NearestUtils(facilityLoader, {vorSearches: false});
