@@ -30,3 +30,30 @@ export const LVAR_WPT_LIGHT = "L:KLN89_WptLight";
  * the navigation data over RS-232 cannot see when the data stop, so the aircraft reads this
  */
 export const LVAR_RS232_OUTPUT_TRANSMITTED = "L:KLN89_Rs232OutputTransmitted";
+
+/**
+ * Number, writable: the index of the SimVar of Input.ElectricitySimVar, for a name that ends in `:<index>`. Fictional, a
+ * runtime override, as the KLN 90B's L:KLN90B_ElectricitySimVarIndex: the parser seeds it with the index of panel.xml,
+ * and the poll of SimVarSync reads it back, so that the aircraft can move the unit to another circuit
+ */
+export const LVAR_ELECTRICITY_INDEX = "L:KLN89_ElectricitySimVarIndex";
+
+/**
+ * Bool, writable: 1 takes the unit out of the aircraft for hot swapping, without a power-off, as the KLN 90B's
+ * L:KLN90B_Disabled. Fictional. Only the poll of SimVarSync reads it, into Hardware.isDisabled
+ */
+export const LVAR_DISABLE = "L:KLN89_Disabled";
+
+/**
+ * Enum, writable: which indicator's selected course the unit reads, 0 none, 1 or 2 the CDI/HSI of NAV 1 or NAV 2.
+ * Fictional, a runtime override of the panel.xml key Input.ObsSource, as the KLN 90B's L:KLN90B_ObsSource: the parser
+ * seeds it with the panel.xml value, and the poll of SimVarSync reads it back
+ */
+export const LVAR_OBS_SOURCE = "L:KLN89_ObsSource";
+
+/**
+ * Bool, writable: whether the unit writes the sim's GPS SimVars and claims them with GPS OVERRIDDEN. Fictional, a runtime
+ * override of the panel.xml key Output.WriteGPSSimVars, as the KLN 90B's L:KLN90B_WriteGpsSimvars: the parser seeds it
+ * with the panel.xml value, and the poll of SimVarSync reads it back
+ */
+export const LVAR_GPS_SIMVARS = "L:KLN89_WriteGpsSimvars";

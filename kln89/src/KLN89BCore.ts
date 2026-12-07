@@ -24,6 +24,7 @@ import {ReferenceAirportSearch} from "./data/navdata/ReferenceAirport";
 import {NearestVor} from "./data/navdata/NearestVor";
 import {Interconnect} from "./Interconnect";
 import {InputsTick} from "./InputsTick";
+import {SimVarSync} from "./SimVarSync";
 import {KLN89BUserWaypointSettings, KLN89BUserWaypointSettingsTypes, MAX_USER_WAYPOINTS} from "./settings/KLN89BUserWaypoints";
 import {UserWaypointPersistor} from "./settings/UserWaypointPersistor";
 import {Airdata} from "@klncore/inputs/Airdata";
@@ -116,6 +117,8 @@ export class KLN89BCore {
     private readonly hardware: Hardware = new Hardware();
     private powerSupply: PowerSupply | undefined;
     private tickController: TickController | undefined;
+    /** The poll of the aircraft's SimVars, built when the boot is done */
+    private simVarSync: SimVarSync | undefined;
     /** The facility calls the boot starts, so that a call that hangs can be named (#416) */
     private readonly pendingCalls = new PendingCalls();
     /** The messages of the message page (spec of session 8b, section 7.1) */
@@ -158,6 +161,12 @@ export class KLN89BCore {
 
     public onInteractionEvent(args: string[]): void {
         try {
+            if (this.hardware.isDisabled) {
+                //A unit taken out for hot swapping takes no input, the power events included (the KLN 90B's #138). The
+                //keyboard is dispatched through here, so it is dropped as well
+                return;
+            }
+
             let evt = args[0];
 
             //The inner knob pulled out scans (3-23)
@@ -337,7 +346,7 @@ export class KLN89BCore {
         //The sensors of the core's navigation engine: the receiver, the indicator's course and the air data in, the GPS
         //SimVars out (spec of session 8a, section 7.1), each through the port of its interface (spec of session 9, section
         //4). The outputs claim the GPS and write their null state at the boot and at every power change
-        const navOutputs = new KLN89BNavOutputs(this.bus, interconnect);
+        const navOutputs = new KLN89BNavOutputs(this.bus, interconnect, this.hardware);
         const sensors: NavSensors = {
             in: {
                 gps: gps,
@@ -571,6 +580,10 @@ export class KLN89BCore {
         }
         //The start-up that waited goes on: the frame of a forced power-on, the Self Test page of one by the knob
         this.pageManager.bootDone(readyProps);
+        //The poll starts when the boot is done, as the KLN 90B builds its SimVarSync after the awaits of its boot (spec of
+        //session 9, section 7.1): the Power-On page's own timer and the boot's continuation do not stop with the ticks.
+        //Until here the unit follows its knob and the engine-running start; the first poll reads the power at once
+        this.simVarSync = new SimVarSync(this.powerSupply, planeSettings, interconnect, this.tickController, this.hardware, navOutputs, this.pageManager);
         console.log(`KLN 89B ${VERSION} ready`);
 
         this.bus.getPublisher<PropsReadyEvent>().pub("propsReady", readyProps);

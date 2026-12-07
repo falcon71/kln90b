@@ -6,6 +6,7 @@ import {SignalOutputFilter} from "@klncore/services/SignalOutputFilter";
 import {FilteredOutputs} from "@klncore/services/SignalOutputFillterTick";
 import {PowerEvent, PowerEventData} from "@klncore/PowerEvent";
 import {Interconnect, OutputPort} from "../Interconnect";
+import {Hardware} from "../Hardware";
 import {LVAR_GPS_WP_BEARING, LVAR_HSI_TF_FLAGS, LVAR_MSG_LIGHT, LVAR_RS232_OUTPUT_TRANSMITTED, LVAR_WPT_LIGHT} from "../LVars";
 import {toFromOutput} from "./ToFromOutput";
 
@@ -35,7 +36,7 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
 
     private readonly xtkFilter = new SignalOutputFilter();
 
-    constructor(bus: EventBus, private readonly interconnect: Interconnect) {
+    constructor(bus: EventBus, private readonly interconnect: Interconnect, private readonly hardware: Hardware) {
         bus.getSubscriber<PowerEvent>().on("powerEvent").handle(evt => this.onPowerChange(evt));
         //The boot claims the GPS SimVars and writes their null state, as the KLN 90B's SensorsOut constructor, so that a
         //GPS-coupled autopilot does not follow another unit's values until the first power change (spec of session 9,
@@ -346,17 +347,22 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         this.setMessageLight(false);
         this.setWptAlertLight(false);
         this.setRs232Transmitting(false);
-        this.claimGps();
+        if (!this.hardware.isDisabled) {
+            //A unit disabled for hot swapping has released the GPS to the unit that replaced it, so a power change does
+            //not claim it (the KLN 90B's #350); SimVarSync.setDisabled claims it again on the resume
+            this.claimGps();
+        }
         if (!evt.isPowered) {
             this.xtkFilter.reset();
         }
     }
 
     /**
-     * Claims the GPS and writes the null state of the GPS SimVars. Without Output.WriteGPSSimVars nothing of this
-     * happens, as the KLN 90B's reset() returns early
+     * Claims the GPS and writes the null state of the GPS SimVars: at the boot, at a power change and at the resume from
+     * hot swapping (SimVarSync.setDisabled). Without Output.WriteGPSSimVars nothing of this happens, as the KLN 90B's
+     * reset() returns early
      */
-    private claimGps(): void {
+    public claimGps(): void {
         if (!this.interconnect.writesGpsSimVars) {
             return;
         }
@@ -367,7 +373,11 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         this.writeGpsNullState();
     }
 
-    private writeGpsNullState(): void {
+    /**
+     * Writes the null state of the GPS SimVars, through gps(), so nothing without Output.WriteGPSSimVars: by claimGps,
+     * and by SimVarSync when the runtime override switches the GPS SimVars on
+     */
+    public writeGpsNullState(): void {
         this.writeGpsXtk(null, 5);
         //The D-bar pin drops to 0 V at once without power (a guess of the KLN 90B's); only the 16 Hz tick writes the
         //deviation, and it stops with the power

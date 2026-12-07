@@ -1,0 +1,103 @@
+import {SimVarValueType} from "@microsoft/msfs-sdk";
+import {PowerSupply} from "@klncore/PowerSupply";
+import {TickController} from "@klncore/TickController";
+import {ELECTRICITY_INDEX, KLN89BPlaneSettings} from "./settings/KLN89BPlaneSettings";
+import {LVAR_DISABLE, LVAR_ELECTRICITY_INDEX, LVAR_GPS_SIMVARS, LVAR_OBS_SOURCE} from "./LVars";
+import {Interconnect} from "./Interconnect";
+import {Hardware} from "./Hardware";
+import {KLN89BNavOutputs} from "./data/NavOutputs";
+import {PageManager} from "./pages/PageManager";
+
+/** The period of the poll, the KLN 90B's */
+export const SYNC_TICK = 100;
+
+/**
+ * Reads SimVars from the sim and synchronizes the unit to them, as the KLN 90B's SimVarSync: so far the aircraft's power,
+ * the hot-swap switch and the runtime overrides of the course source and the GPS SimVars.
+ * Built at the end of the boot, so the poll starts when the boot is done (spec of session 9, section 7.1)
+ */
+export class SimVarSync {
+
+    constructor(private readonly powerSupply: PowerSupply,
+                private readonly settings: KLN89BPlaneSettings,
+                private readonly interconnect: Interconnect,
+                private readonly tickController: TickController,
+                private readonly hardware: Hardware,
+                private readonly outputs: KLN89BNavOutputs,
+                private readonly pageManager: PageManager) {
+        window.setInterval(this.tick.bind(this), SYNC_TICK);
+    }
+
+    /** The body of the poll, every SYNC_TICK ms */
+    public tick(): void {
+        if (this.settings.input.electricitySimVar) {
+            if (ELECTRICITY_INDEX.test(this.settings.input.electricitySimVar)) {
+                //Real unit: fictional, a runtime override of the index of Input.ElectricitySimVar
+                const index = SimVar.GetSimVarValue(LVAR_ELECTRICITY_INDEX, SimVarValueType.Number);
+                this.settings.input.electricitySimVar = this.settings.input.electricitySimVar.replace(ELECTRICITY_INDEX, `:${index}`);
+            }
+
+            //Real unit: P892-19 aircraft power, 11 to 33 V DC, against the ground of P892-20 (IM 1-1, 2-7). A loss is
+            //carried for the ride-through of the power supply
+            this.powerSupply.setElectricityAvailable(!!this.interconnect.power.read(this.settings.input.electricitySimVar, SimVarValueType.Bool));
+        }
+
+        //The only read of L:KLN89_Disabled: everything else reads hardware.isDisabled (the KLN 90B's #138)
+        //Real unit: fictional, the unit is taken out of the aircraft for hot swapping
+        this.setDisabled(!!SimVar.GetSimVarValue(LVAR_DISABLE, SimVarValueType.Bool));
+
+        //Real unit: fictional, runtime overrides of the panel.xml keys Input.ObsSource and Output.WriteGPSSimVars. The
+        //interfaces they stand for are on those keys (KLN89BPlaneSettingsParser). The settings object is the one parsed at
+        //the boot: IndicatorInputs and Interconnect.gps() read it at each access (spec of session 9, section 7.3)
+        this.settings.input.obsSource = SimVar.GetSimVarValue(LVAR_OBS_SOURCE, SimVarValueType.Number);
+        this.setWriteGpsSimVars(!!SimVar.GetSimVarValue(LVAR_GPS_SIMVARS, SimVarValueType.Bool));
+    }
+
+    /**
+     * Switches the GPS SimVars on or off, as the KLN 90B's SimVarSync without its flight planner and its failure outputs:
+     * a change claims or releases the GPS and, to on, writes the null state of the GPS SimVars once, so that the next
+     * tick writes the real values over what the sim's own GPS wrote. A disabled unit writes neither: it has released
+     * the GPS for hot swapping, and setDisabled claims it again on the resume
+     */
+    private setWriteGpsSimVars(writeGpsSimVars: boolean): void {
+        if (writeGpsSimVars === this.settings.output.writeGPSSimVars) {
+            return;
+        }
+        this.settings.output.writeGPSSimVars = writeGpsSimVars;
+        if (this.hardware.isDisabled) {
+            return;
+        }
+        //Real unit: fictional, the sim's claim that this gauge writes the GPS SimVars. Through the sim port, not gps():
+        //the release must reach the sim although the option is off now
+        this.interconnect.sim.write('GPS OVERRIDDEN', SimVarValueType.Bool, writeGpsSimVars);
+        if (writeGpsSimVars) {
+            this.outputs.writeGpsNullState();
+        }
+    }
+
+    /**
+     * Takes the unit out for hot swapping or puts it back, as the KLN 90B's SimVarSync.setDisabled without its flight
+     * planner and its failure outputs (spec of session 9, section 7.2). The ticks stop, which also stops the receiver's
+     * tracking (InputsTick.onTicksStopped), and resume where they left off
+     */
+    private setDisabled(disabled: boolean): void {
+        if (disabled === this.hardware.isDisabled) {
+            return;
+        }
+
+        this.hardware.isDisabled = disabled;
+
+        this.tickController.setEnabled(!disabled);
+        this.pageManager.resetKeyboard();
+
+        if (disabled) {
+            //Real unit: fictional, the sim's claim that this gauge writes the GPS SimVars. Released, so that the unit
+            //that replaces this one can write them. Through gps(), so nothing without Output.WriteGPSSimVars
+            this.interconnect.gps(this.interconnect.sim).write('GPS OVERRIDDEN', SimVarValueType.Bool, false);
+        } else {
+            //The claim again, and the null state of the GPS SimVars once, so that the next tick writes the real values
+            //over what the other unit wrote; nothing without Output.WriteGPSSimVars
+            this.outputs.claimGps();
+        }
+    }
+}

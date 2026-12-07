@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
-import {describe, expect, it} from 'vitest';
+import {beforeEach, describe, expect, it} from 'vitest';
+import {coreSimEnv} from '@klncore/testing/sim/install';
 import {Approval, INSTRUMENT_NAME, KLN89BPlaneSettingsParser} from '../../../src/settings/KLN89BPlaneSettings';
 import {saveKey} from '../../../src/settings/KLN89BUserSettings';
+import {LVAR_ELECTRICITY_INDEX, LVAR_GPS_SIMVARS, LVAR_OBS_SOURCE} from '../../../src/LVars';
 
 /** A panel.xml document with one instrument of the given name and the given keys (XML text) */
 function panelXml(name: string, keys: string): Document {
@@ -9,6 +11,10 @@ function panelXml(name: string, keys: string): Document {
 }
 
 describe('KLN89BPlaneSettingsParser', () => {
+    beforeEach(() => {
+        coreSimEnv().sim.reset();
+    });
+
     it('names its own instrument, not a borrowed one', () => {
         expect(INSTRUMENT_NAME).toBe('KLN89');
     });
@@ -23,6 +29,7 @@ describe('KLN89BPlaneSettingsParser', () => {
                 airdata: {isInterfaced: false, baroSource: 0},
                 headingInput: false,
                 headingSimVar: 'PLANE HEADING DEGREES GYRO',
+                electricitySimVar: '',
                 externalSwitches: {legObsSwitchInstalled: false},
             },
             output: {writeGPSSimVars: true, obsTarget: 0},
@@ -38,6 +45,41 @@ describe('KLN89BPlaneSettingsParser', () => {
         expect(parser.parsePlaneSettings(panelXml('KLN89', '<Output><WriteGPSSimVars>false</WriteGPSSimVars></Output>')).output.writeGPSSimVars).toBe(false);
         expect(parser.parsePlaneSettings(panelXml('KLN89', '<Output><WriteGPSSimVars>true</WriteGPSSimVars></Output>')).output.writeGPSSimVars).toBe(true);
         expect(parser.problems).toEqual([]);
+    });
+
+    it('reads Input.ElectricitySimVar trimmed, empty by default', () => {
+        const parser = new KLN89BPlaneSettingsParser();
+        // A pretty-printed element ends in whitespace, which would hide the index
+        expect(parser.parsePlaneSettings(panelXml('KLN89', '<Input><ElectricitySimVar>  ELECTRICAL MAIN BUS VOLTAGE:1 \n</ElectricitySimVar></Input>')).input.electricitySimVar)
+            .toBe('ELECTRICAL MAIN BUS VOLTAGE:1');
+        expect(parser.parsePlaneSettings(panelXml('KLN89', '')).input.electricitySimVar).toBe('');
+        expect(parser.problems).toEqual([]);
+    });
+
+    it('seeds the index override with the index of Input.ElectricitySimVar, as a number', () => {
+        new KLN89BPlaneSettingsParser().parsePlaneSettings(panelXml('KLN89', '<Input><ElectricitySimVar>ELECTRICAL MAIN BUS VOLTAGE:1</ElectricitySimVar></Input>'));
+        expect(coreSimEnv().sim.lastWrite(LVAR_ELECTRICITY_INDEX)!.value).toBe(1);
+    });
+
+    it('writes no index override for a name without an index, nor without the key', () => {
+        const parser = new KLN89BPlaneSettingsParser();
+        parser.parsePlaneSettings(panelXml('KLN89', '<Input><ElectricitySimVar>L:MY_AVIONICS_BUS</ElectricitySimVar></Input>'));
+        parser.parsePlaneSettings(panelXml('KLN89', ''));
+        expect(coreSimEnv().sim.lastWrite(LVAR_ELECTRICITY_INDEX)).toBeUndefined();
+    });
+
+    it('seeds the overrides of the course source and the GPS SimVars with Input.ObsSource and Output.WriteGPSSimVars', () => {
+        const parser = new KLN89BPlaneSettingsParser();
+        parser.parsePlaneSettings(panelXml('KLN89', '<Input><ObsSource>2</ObsSource></Input><Output><WriteGPSSimVars>false</WriteGPSSimVars></Output>'));
+        expect(coreSimEnv().sim.lastWrite(LVAR_OBS_SOURCE)!.value).toBe(2);
+        expect(coreSimEnv().sim.lastWrite(LVAR_GPS_SIMVARS)!.value).toBe(0);
+        parser.parsePlaneSettings(panelXml('KLN89', '<Input><ObsSource>0</ObsSource></Input>'));
+        expect(coreSimEnv().sim.lastWrite(LVAR_OBS_SOURCE)!.value).toBe(0);
+        expect(coreSimEnv().sim.lastWrite(LVAR_GPS_SIMVARS)!.value).toBe(1);
+        // The defaults are seeded too
+        parser.parsePlaneSettings(null);
+        expect(coreSimEnv().sim.lastWrite(LVAR_OBS_SOURCE)!.value).toBe(1);
+        expect(coreSimEnv().sim.lastWrite(LVAR_GPS_SIMVARS)!.value).toBe(1);
     });
 
     it('reads Approval: VFR, EnRoute and Approach', () => {

@@ -174,6 +174,11 @@ export class PageManager implements DisplayTickable {
         this.container!.toggleKeyboard();
     }
 
+    /** Ends keyboard mode when it is on, as the KLN 90B's PageManager.resetKeyboard (PageContainer) */
+    public resetKeyboard(): void {
+        this.container!.resetKeyboard();
+    }
+
     tick(blink: boolean): void {
         this.container!.tick(blink);
     }
