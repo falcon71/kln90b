@@ -9,9 +9,12 @@ import {CELL_COLUMNS, CELL_ROWS, type Glyph, readGlyphs} from "./glyphs.mts";
  * 2026-12-04): the scale dots, cdi-dot-left in cells 0 to 4 and cdi-dot-right in cells 6 to 10; the TO or FROM
  * triangle (cdi-to, cdi-from) with its middle on the scale's center, between dot columns 37 and 38; and the bar
  * (cdi-needle), two dot columns over the whole row, which moves dot by dot. Where the bar passes beside a row of the
- * triangle, the dot right beside the triangle stays dark, and inside the triangle the bar is not seen; bar and scale
- * dot are merged. Every cell picture the indicator can show is a glyph of its own, generated here for the font files
- * and the glyph sheet and never committed. The display chooses the characters by the same rule
+ * triangle, the dot right beside the triangle stays dark, and so does the dot right beyond the triangle's tip, but not
+ * the one beyond its base (a photo of a real unit and a trainer screenshot, both of the TO triangle with the bar
+ * centered, which the maintainer gave on 2026-12-07; the FROM triangle's tip, at its bottom, by the same rule is a
+ * call). Inside the triangle the bar is not seen; bar and scale dot are merged. Every cell picture the indicator can
+ * show is a glyph of its own, generated here for the font files and the glyph sheet and never committed. The display
+ * chooses the characters by the same rule
  * (src/controls/displays/DeviationIndicator.tsx), and the tests hold the two together.
  *
  * The code points: U+E100 + 16 x kind + slot. The kinds are the cell pictures without the bar (DEVIATION_KINDS); slot 0
@@ -72,6 +75,17 @@ function litColumns(row: string): number[] {
 }
 
 /**
+ * The row of a triangle's tip, its narrowest row at its top or bottom, and the row right beyond it, away from the
+ * triangle.
+ */
+function tipRow(rows: readonly string[]): { row: number, beyond: number } {
+    const lit = rows.map((row, index) => ({index, count: litColumns(row).length})).filter(row => row.count > 0);
+    const first = lit[0];
+    const last = lit[lit.length - 1];
+    return first.count <= last.count ? {row: first.index, beyond: first.index - 1} : {row: last.index, beyond: last.index + 1};
+}
+
+/**
  * The dots of the indicator, 77 columns by 9 rows.
  * @param table the glyph table
  * @param triangle the triangle, or none
@@ -105,15 +119,19 @@ export function indicatorPicture(table: readonly Glyph[], triangle: Triangle, ba
     if (barLeft !== null) {
         const needle = picture(table, 'cdi-needle');
         const needleLeft = Math.min(...needle.map(row => litColumns(row)[0] ?? Infinity));
-        // The dots right beside each row of the triangle stay dark
-        const beside = (row: number, column: number): boolean => {
-            if (triangleRows === null) {
+        // The dots right beside each row of the triangle stay dark, and so do the dots right beyond its tip
+        const tip = triangleRows === null ? null : tipRow(triangleRows);
+        const dark = (row: number, column: number): boolean => {
+            if (triangleRows === null || tip === null) {
                 return false;
             }
             const lit = litColumns(triangleRows[row]).map(c => triangleLeft + c);
-            return lit.length > 0 && (column === lit[0] - 1 || column === lit[lit.length - 1] + 1);
+            if (lit.length > 0) {
+                return column === lit[0] - 1 || column === lit[lit.length - 1] + 1;
+            }
+            return row === tip.beyond && litColumns(triangleRows[tip.row]).some(c => triangleLeft + c === column);
         };
-        draw(needle, barLeft - needleLeft, (row, column) => !beside(row, column));
+        draw(needle, barLeft - needleLeft, (row, column) => !dark(row, column));
     }
     if (triangleRows !== null) {
         draw(triangleRows, triangleLeft);

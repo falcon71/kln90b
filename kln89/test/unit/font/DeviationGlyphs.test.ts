@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest';
 import {CELL_COLUMNS, dotsOfText, type Glyph, readGlyphs} from '../../../tools/font/glyphs.mjs';
 import {DEVIATION_BLOCK_END, DEVIATION_BLOCK_START, deviationGlyphs, matrixGlyphs} from '../../../tools/font/deviation.mjs';
 import {deviationText} from '../../../src/controls/displays/DeviationIndicator';
-import {FROM} from '@klncore/data/NavState';
+import {FROM, TO} from '@klncore/data/NavState';
 
 // The deviation indicator is 11 cells, 77 dot columns. The trainer's readings (docs/kln89-trainer-data/2026-12-04/
 // report-display-font.md, section 6), on the Self Test page from dot column 77 and on NAV 1 from dot column 70, both
@@ -12,7 +12,9 @@ import {FROM} from '@klncore/data/NavState';
 //   center of the scale lies between dot columns 37 and 38;
 // - the TO triangle on dot rows 2 to 6, 2 to 10 dots wide around the center, the FROM triangle upside down;
 // - the bar, two dot columns, all nine dot rows; where it passes beside a row of the triangle, the dot right beside the
-//   triangle stays dark, and inside the triangle it is not seen. Bar and scale dot are merged.
+//   triangle stays dark, and so does the dot right beyond the triangle's tip (dot row 1 above the TO triangle, a photo
+//   of a real unit and a trainer screenshot of 2026-12-07; dot row 7 below the FROM triangle, a call), but not the one
+//   beyond its base; inside the triangle it is not seen. Bar and scale dot are merged.
 
 const WIDTH = 77;
 const DOT_CENTERS = [2, 9, 16, 23, 30, 45, 52, 59, 66, 73];
@@ -25,11 +27,14 @@ function picture(triangle: 'to' | 'from' | null, barLeft: number | null): string
         dots[3][center] = dots[4][center - 1] = dots[4][center] = dots[4][center + 1] = dots[5][center] = '#';
     }
     const rows = triangle === 'to' ? TO_ROWS : triangle === 'from' ? [...TO_ROWS].reverse() : [];
+    const beyondTip = triangle === 'to' ? 1 : triangle === 'from' ? 7 : null;
     if (barLeft !== null) {
         for (let row = 0; row < 9; row++) {
             const run = rows[row - 2];
             for (const column of [barLeft, barLeft + 1]) {
-                if (run === undefined || (column !== run[0] - 1 && column !== run[1] + 1)) {
+                const besideRow = run !== undefined && (column === run[0] - 1 || column === run[1] + 1);
+                const overTip = row === beyondTip && (column === 37 || column === 38);
+                if (!besideRow && !overTip) {
                     dots[row][column] = '#';
                 }
             }
@@ -135,12 +140,30 @@ const OLD_SELF_TEST = [
     '.......................................................##....................',
 ];
 
+describe('the bar over the triangle', () => {
+    it('on course, TO, leaves a gap of one dot row above the tip and none below the base, as the real unit shows', () => {
+        // A photo of a real unit and a trainer screenshot, 2026-12-07: dot columns 33 to 42 of the indicator
+        const middle = dotsOfText([deviationText(0, TO, 5)], all).map(row => row.substring(33, 43));
+        expect(middle).toEqual([
+            '....##....',
+            '..........',
+            '....##....',
+            '...####...',
+            '..######..',
+            '.########.',
+            '##########',
+            '....##....',
+            '....##....',
+        ]);
+    });
+});
+
 describe('the composed picture against the old self-test-cdi', () => {
     it('at deviation 0, FROM, equals the old self-test picture except for the bar, which is on the center columns', () => {
         // The old bar was on dot columns 55 and 56 (132 and 133 of the screen); centered it is on 37 and 38, inside the
-        // FROM triangle on its rows
-        const expected = OLD_SELF_TEST.map(row => Array.from(row)
-            .map((dot, column) => column === 37 || column === 38 ? '#' : column === 55 || column === 56 ? '.' : dot).join(''));
+        // FROM triangle on its rows and dark in dot row 7, right below the triangle's tip
+        const expected = OLD_SELF_TEST.map((row, r) => Array.from(row)
+            .map((dot, column) => column === 37 || column === 38 ? (r === 7 ? '.' : '#') : column === 55 || column === 56 ? '.' : dot).join(''));
         expect(dotsOfText([deviationText(0, FROM, 5)], all)).toEqual(expected);
     });
 

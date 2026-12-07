@@ -1440,7 +1440,8 @@ U+E031 cdi-dot-right trainer guide
 
 U+E032,U+E033 cdi-to trainer
 ; The TO triangle of the deviation scale. It is ten dots wide, so it is drawn as two cells; its middle is the
-; middle of the scale.
+; middle of the scale. The photo of a real unit of 2026-12-07 shows it with the bar centered, and the bar dark in the
+; dot row above its tip (tools/font/deviation.mts).
 ..............
 ..............
 ......##......
