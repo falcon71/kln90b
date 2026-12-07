@@ -8,6 +8,8 @@ import {destination, fromTo} from '../harness/geo';
 import {moveAircraft} from '../harness/nearest';
 import {directTo} from '../harness/navigation';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
+import {bootUnit} from '../harness/boot';
+import {LVAR_GPS_WP_BEARING, LVAR_HSI_TF_FLAGS} from '../../src/LVars';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -124,7 +126,7 @@ describe('the navigation engine of the KLN 89B', () => {
     it('without Output.WriteGPSSimVars no GPS SimVar is written', async () => {
         const {unit, props} = await poweredUnit({
             facilities: testDatabase(),
-            panelXml: '<PlaneHTMLConfig><Instrument><Name>KLN89B</Name><Output><WriteGPSSimVars>false</WriteGPSSimVars></Output></Instrument></PlaneHTMLConfig>',
+            panelXml: '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Output><WriteGPSSimVars>false</WriteGPSSimVars></Output></Instrument></PlaneHTMLConfig>',
         });
         directTo(props, HOME, zzsh());
         await unit.ticks(8);
@@ -164,6 +166,177 @@ describe('the navigation engine of the KLN 89B', () => {
         // The power change claims the GPS once more, as the KLN 90B's SensorsOut.reset()
         expect(coreSimEnv().sim.writeCount('GPS OVERRIDDEN')).toBe(claims + 1);
         expect(written('GPS OVERRIDDEN')).toBe(1);
+    });
+
+    it('writes no time to go: GPS WP ETE, GPS WP ETA, GPS ETE and GPS ETA are never written', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        directTo(props, HOME, zzsh());
+        await unit.ticks(8);
+        // The engine has a time to go: only the output is missing
+        expect(props.memory.nav.distToActive).not.toBeNull();
+        await powerCycleToFrame(unit);
+        await unit.ticks(4);
+
+        for (const name of ['GPS WP ETE', 'GPS WP ETA', 'GPS ETE', 'GPS ETA']) {
+            expect(coreSimEnv().sim.writeCount(name), name).toBe(0);
+        }
+    });
+
+    it('claims the GPS SimVars at the boot, before any power change', async () => {
+        await bootUnit();
+
+        expect(written('GPS OVERRIDDEN')).toBe(1);
+        // The null state, written with the claim
+        expect(written('GPS WP DISTANCE')).toBe(0);
+        expect(written('GPS WP NEXT ID')).toBe('');
+    });
+
+    it('the TO/FROM output: 1 before the waypoint, 2 past it, 0 without an active waypoint', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        const wpt = zzsh();
+        directTo(props, HOME, wpt);
+        await unit.ticks(4);
+        expect(written(LVAR_HSI_TF_FLAGS)).toBe(1);
+
+        const past = destination(wpt, fromTo(HOME, wpt).bearing, 5);
+        moveAircraft(past.lat, past.lon);
+        await unit.ticks(4);
+        expect(written(LVAR_HSI_TF_FLAGS)).toBe(2);
+
+        // A power-off of more than 5 minutes drops the Direct To
+        await powerCycleToFrame(unit, 6 * 60 * 1000);
+        await unit.ticks(4);
+        expect(props.memory.nav.activeWaypoint.getActiveWpt()).toBeNull();
+        expect(written(LVAR_HSI_TF_FLAGS)).toBe(0);
+    });
+
+    it('abeam the waypoint the TO/FROM output is -1 while the deviation stays valid', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        const wpt = zzsh();
+        // The leg runs north to ZZSH; 1 NM east of it the bearing to ZZSH is 270, 90 degrees from the DTK
+        directTo(props, destination(wpt, 180, 10), wpt);
+        const abeam = destination(wpt, 90, 1);
+        moveAircraft(abeam.lat, abeam.lon);
+        await unit.ticks(4);
+
+        expect(props.memory.nav.toFrom).not.toBeNull();
+        expect(written(LVAR_HSI_TF_FLAGS)).toBe(-1);
+        expect(written('GPS IS ACTIVE WAY POINT')).toBe(1);
+        expect(written('GPS IS ACTIVE FLIGHT PLAN')).toBe(1);
+    });
+
+    it('the RMI bearing is the magnetic bearing to the active waypoint, written also without Output.WriteGPSSimVars', async () => {
+        coreSimEnv().magvar = () => 5;
+        const wpt = zzsh();
+        const expected = (fromTo(HOME, wpt).bearing - 5 + 360) % 360;
+        {
+            const {unit, props} = await poweredUnit({facilities: testDatabase()});
+            directTo(props, HOME, wpt);
+            await unit.ticks(4);
+            expect(degrees(LVAR_GPS_WP_BEARING)).toBeCloseTo(expected, 1);
+        }
+        {
+            const {unit, props} = await poweredUnit({
+                facilities: testDatabase(),
+                panelXml: '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Output><WriteGPSSimVars>false</WriteGPSSimVars></Output></Instrument></PlaneHTMLConfig>',
+            });
+            directTo(props, HOME, wpt);
+            await unit.ticks(4);
+            expect(degrees(LVAR_GPS_WP_BEARING)).toBeCloseTo(expected, 1);
+            expect(written(LVAR_HSI_TF_FLAGS)).toBe(1);
+            expect(gpsWrites()).toEqual([]);
+        }
+    });
+
+    it('writes the mode: GPS OBS VALUE, K:GPS_OBS_OFF, GPS IS APPROACH ACTIVE false and GPS APPROACH MODE 0', async () => {
+        coreSimEnv().magvar = () => 5;
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        const wpt = zzsh();
+        const from = destination(wpt, 225, 10);
+        directTo(props, from, wpt);
+        coreSimEnv().sim.keyEvents.length = 0;
+        await unit.ticks(4);
+
+        // The DTK, magnetic: the leg runs 45 true
+        const dtk = props.memory.nav.desiredTrack!;
+        expect(dtk).toBeGreaterThan(40);
+        expect(dtk).toBeLessThan(50);
+        expect(Number(written('GPS OBS VALUE'))).toBeCloseTo(dtk - 5, 3);
+        expect(coreSimEnv().sim.keyEvents.map(e => e.name)).toContain('K:GPS_OBS_OFF');
+        expect(coreSimEnv().sim.keyEvents.map(e => e.name)).not.toContain('K:GPS_OBS_ON');
+        expect(written('GPS IS APPROACH ACTIVE')).toBe(0);
+        expect(written('GPS APPROACH MODE')).toBe(0);
+    });
+
+    it('writes K:GPS_OBS_ON in OBS mode', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        directTo(props, destination(zzsh(), 225, 10), zzsh());
+        await unit.ticks(4);
+        props.memory.nav.navmode = NavMode.ENR_OBS;
+        coreSimEnv().sim.keyEvents.length = 0;
+        await unit.ticks(4);
+
+        expect(props.memory.nav.navmode).toBe(NavMode.ENR_OBS);
+        const names = coreSimEnv().sim.keyEvents.map(e => e.name);
+        expect(names).toContain('K:GPS_OBS_ON');
+        expect(names).not.toContain('K:GPS_OBS_OFF');
+        expect(written('GPS IS APPROACH ACTIVE')).toBe(0);
+        expect(written('GPS APPROACH MODE')).toBe(0);
+    });
+
+    it('writes GPS APPROACH MODE 3 during the self test, and 0 once it ends', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        directTo(props, HOME, zzsh());
+        await unit.ticks(4);
+        expect(written('GPS APPROACH MODE')).toBe(0);
+
+        props.memory.nav.isSelfTestActive = true;
+        await unit.ticks(4);
+        expect(props.memory.nav.isSelfTestActive).toBe(true);
+        expect(written('GPS APPROACH MODE')).toBe(3);
+
+        props.memory.nav.isSelfTestActive = false;
+        await unit.ticks(4);
+        expect(written('GPS APPROACH MODE')).toBe(0);
+    });
+
+    it('a power-off writes the null state of the L:KLN89 outputs, also without Output.WriteGPSSimVars', async () => {
+        coreSimEnv().magvar = () => 5;
+        const {unit, props} = await poweredUnit({
+            facilities: testDatabase(),
+            panelXml: '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Output><WriteGPSSimVars>false</WriteGPSSimVars></Output></Instrument></PlaneHTMLConfig>',
+        });
+        directTo(props, HOME, zzsh());
+        await unit.ticks(4);
+        expect(written(LVAR_HSI_TF_FLAGS)).toBe(1);
+        // About 355 magnetic: far from the null state's 0
+        expect(degrees(LVAR_GPS_WP_BEARING)).toBeGreaterThan(300);
+
+        unit.panel.power();
+        await unit.ticks();
+
+        expect(written(LVAR_HSI_TF_FLAGS)).toBe(0);
+        expect(written(LVAR_GPS_WP_BEARING)).toBe(0);
+        expect(gpsWrites()).toEqual([]);
+    });
+
+    it('a power change writes the null state of the course and the mode', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        directTo(props, destination(zzsh(), 225, 10), zzsh());
+        await unit.ticks(4);
+        expect(Number(written('GPS OBS VALUE'))).toBeGreaterThan(40);
+        const approachModes = coreSimEnv().sim.writeCount('GPS APPROACH MODE');
+        coreSimEnv().sim.keyEvents.length = 0;
+
+        unit.panel.power();
+        await unit.ticks();
+
+        expect(written('GPS OBS VALUE')).toBe(0);
+        expect(written('GPS IS APPROACH ACTIVE')).toBe(0);
+        expect(written('GPS APPROACH MODE')).toBe(0);
+        expect(coreSimEnv().sim.writeCount('GPS APPROACH MODE')).toBe(approachModes + 1);
+        // The null state sends no OBS key event, as the KLN 90B's
+        expect(coreSimEnv().sim.keyEvents).toEqual([]);
     });
 
     it('a power-on resets the navigation state in place', async () => {

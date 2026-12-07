@@ -253,7 +253,7 @@ describe('the message prompt (3-10; design of session 8b, section 7.2)', () => {
         // The KLN 89 trainer, 2026-12-06 (design of session 8b, section 3)
         const {unit, props} = await poweredUnit({
             facilities: testDatabase(),
-            storage: {[SET5_KEY]: 'A', 'KLN89B.TEST.profile_1.lastVor': icaoV2(testFacility('KLO', 'V'))},
+            storage: {[SET5_KEY]: 'A', 'KLN89.TEST.profile_1.lastVor': icaoV2(testFacility('KLO', 'V'))},
         });
         await showPage(unit, 'VOR', 1);
         unit.panel.directTo();

@@ -19,7 +19,7 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-const LAST_VOR = 'KLN89B.TEST.profile_1.lastVor';
+const LAST_VOR = 'KLN89.TEST.profile_1.lastVor';
 const KLO_ROW = ' KLO     114.85 ';
 const FRESH = {facility: null, ident: '', lastMatch: null, nearest: false};
 

@@ -1,10 +1,16 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {HEvent} from '@microsoft/msfs-sdk';
+import {FacilityType, HEvent, ICAO} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
-import {bootUnit} from '../harness/boot';
-import {nav1Frame, poweredUnit, START_UP_MS} from '../harness/pages';
+import {bootUnit, HeadlessUnit} from '../harness/boot';
+import {HOME, mainPage, nav1Frame, poweredUnit, START_UP_MS} from '../harness/pages';
 import {PowerOnPage} from '../../src/pages/PowerOnPage';
-import {LVAR_POWER, LVAR_SCAN} from '../../src/LVars';
+import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
+import {GatedFacilityClient, icaoV2} from '../harness/GatedFacilityClient';
+import {testDatabase} from '../harness/navdata';
+import {POWER_ON_ROWS} from '../../src/pages/StartupTiming';
+import {NullPage} from '../../src/pages/NullPage';
+import {SelfTestPage} from '../../src/pages/startup/SelfTestPage';
+import {LVAR_ELECTRICITY_INDEX, LVAR_POWER, LVAR_SCAN} from '../../src/LVars';
 import {EVT_INNER_RIGHT, EVT_OUTER_RIGHT, EVT_POWER, EVT_SCAN_RIGHT} from '../../src/HEvents';
 
 afterEach(() => {
@@ -81,6 +87,130 @@ describe('the power knob', () => {
         expect(unit.core.pageManager.getCurrentPage()).toBeInstanceOf(PowerOnPage);
         // 1 s into the start-up: the dark screen
         expect(unit.screen.text()).toEqual([BLANK, BLANK, BLANK, BLANK]);
+    });
+});
+
+/** The VOR stored as the last active waypoint, whose restore holds the boot */
+const KLO = testDatabase().find(f => f.icaoStruct.ident === 'KLO' && ICAO.getFacilityTypeFromValue(f.icaoStruct) === FacilityType.VOR)!;
+
+/** A panel.xml whose Input.ElectricitySimVar is the given name */
+function electricityXml(name: string): string {
+    return `<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><ElectricitySimVar>${name}</ElectricitySimVar></Input></Instrument></PlaneHTMLConfig>`;
+}
+
+function setSim(name: string, value: number): void {
+    coreSimEnv().sim.set(name, 'bool', value);
+}
+
+/** Whether the unit is off: the NullPage and a dark screen */
+function expectOff(unit: HeadlessUnit): void {
+    expect(unit.core.pageManager.getCurrentPage()).toBeInstanceOf(NullPage);
+    expect(unit.screen.text()).toEqual([BLANK, BLANK, BLANK, BLANK]);
+}
+
+// The aircraft's power on P892-19 (IM 1-1, 2-7) through Input.ElectricitySimVar, polled every 100 ms from the end of the
+// boot (spec of session 9, section 7.1). A loss is carried for the battery module's ride-through of 1500 ms (PowerSupply)
+describe('the aircraft\'s power', () => {
+    it('the unit follows the electricity SimVar: off after the ride-through, on again with it', async () => {
+        const unit = await bootUnit({panelXml: electricityXml('L:TEST_POWER')});
+        setSim('L:TEST_POWER', 1);
+        unit.panel.power();
+        await unit.advance(START_UP_MS);
+        expect(mainPage(unit).getOverlayPage()).toBeInstanceOf(SelfTestPage);
+
+        setSim('L:TEST_POWER', 0);
+        await unit.advance(1400);
+        expect(mainPage(unit).getOverlayPage()).toBeInstanceOf(SelfTestPage);
+        await unit.advance(200);
+        expectOff(unit);
+        // The knob stays on: the power alone switched the unit
+        expect(lvar(LVAR_POWER)).toBe(true);
+
+        setSim('L:TEST_POWER', 1);
+        await unit.advance(100);
+        expect(unit.core.pageManager.getCurrentPage()).toBeInstanceOf(PowerOnPage);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // Left for later in the spec of session 8b: a short loss during the start-up
+    it('a short loss of power during the start-up rides through', async () => {
+        const unit = await bootUnit({panelXml: electricityXml('L:TEST_POWER')});
+        setSim('L:TEST_POWER', 1);
+        unit.panel.power();
+        await unit.advance(5000);
+        expect(unit.core.pageManager.getCurrentPage()).toBeInstanceOf(PowerOnPage);
+
+        setSim('L:TEST_POWER', 0);
+        await unit.advance(1000);
+        setSim('L:TEST_POWER', 1);
+        await unit.advance(START_UP_MS - 6000);
+        expect(mainPage(unit).getOverlayPage()).toBeInstanceOf(SelfTestPage);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the index override switches the circuit', async () => {
+        const unit = await bootUnit({panelXml: electricityXml('L:TEST_BUS:1')});
+        // The parser seeded the override with the index of panel.xml
+        expect(coreSimEnv().sim.get(LVAR_ELECTRICITY_INDEX, 'number')).toBe(1);
+        setSim('L:TEST_BUS:1', 1);
+        setSim('L:TEST_BUS:2', 0);
+        unit.panel.power();
+        await unit.advance(START_UP_MS);
+        expect(mainPage(unit).getOverlayPage()).toBeInstanceOf(SelfTestPage);
+
+        coreSimEnv().sim.set(LVAR_ELECTRICITY_INDEX, 'number', 2);
+        await unit.advance(1400);
+        expect(mainPage(unit).getOverlayPage()).toBeInstanceOf(SelfTestPage);
+        await unit.advance(200);
+        expectOff(unit);
+
+        setSim('L:TEST_BUS:2', 1);
+        await unit.advance(100);
+        expect(unit.core.pageManager.getCurrentPage()).toBeInstanceOf(PowerOnPage);
+    });
+
+    // Spec 7.1: the poll starts when the boot is done. A boot held by the restore of the last active waypoint: a power
+    // lost for longer than the ride-through while it waits changes nothing, and the first poll after it takes the unit
+    // out, at once, since a first reading has no ride-through (PowerSupply.setElectricityAvailable)
+    it('nothing reads the power while the boot waits; the first poll after it does', async () => {
+        const gate = new GatedFacilityClient(new MemoryFacilityClient(testDatabase()));
+        gate.close();
+        const unit = await bootUnit({
+            panelXml: electricityXml('L:TEST_POWER'),
+            engineRunning: true,
+            position: HOME,
+            almanac: true,
+            storage: {'KLN89.TEST.profile_1.activeWaypoint': icaoV2(KLO)},
+            facilityClient: gate.asClient(),
+            waitForBoot: false,
+        });
+        setSim('L:TEST_POWER', 0);
+        await unit.advance(3000);
+        expect(gate.descriptions()).toContain('get KLO');
+        // The engine-running start powered the unit, and it stays on under the Power-On page
+        expect(unit.core.pageManager.getCurrentPage()).toBeInstanceOf(PowerOnPage);
+        expect(unit.screen.text()).toEqual(POWER_ON_ROWS);
+
+        gate.release('get KLO');
+        await unit.booted;
+        await unit.advance(100);
+        expectOff(unit);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // Review Focus 5: the engine-running start powers the unit before the boot is done, and the poll, which starts at the
+    // boot's end, takes it out with the first reading, at once and without a ride-through
+    it('an electricity SimVar that stays false keeps the unit off, and the boot finishes', async () => {
+        const unit = await bootUnit({panelXml: electricityXml('L:TEST_POWER'), engineRunning: true});
+        setSim('L:TEST_POWER', 0);
+        await unit.booted;
+        await unit.advance(100);
+        expectOff(unit);
+        unit.panel.power();
+        unit.panel.power();
+        await unit.advance(START_UP_MS);
+        expectOff(unit);
+        expect(unit.errors).toEqual([]);
     });
 });
 

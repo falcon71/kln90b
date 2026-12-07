@@ -19,7 +19,7 @@ import {expectedRows, SIM_EARTH_NM} from '../../harness/geo';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 
 const D = '\u00B0';
-const KEY = 'KLN89B.TEST.profile_1.';
+const KEY = 'KLN89.TEST.profile_1.';
 const PLAIN = '.'.repeat(16);
 /** The dot column of the page bar over USR, the fifth type: 1 + 4 * 15 */
 const USR_BAR = 61;

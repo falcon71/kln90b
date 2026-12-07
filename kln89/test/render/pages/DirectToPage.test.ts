@@ -30,7 +30,7 @@ import {SelfTestPage} from '../../../src/pages/startup/SelfTestPage';
  */
 
 const ENT_PROMPT = '\uE010\uE011';
-const KEY = 'KLN89B.TEST.profile_1.';
+const KEY = 'KLN89.TEST.profile_1.';
 const BLANK = ' '.repeat(16);
 const PLAIN = '.'.repeat(16);
 const TITLE = '  DIRECT TO:    ';

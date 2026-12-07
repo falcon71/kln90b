@@ -4,7 +4,7 @@
  * Package Detection"). The bridge page holds the template itself and only loads the bundle, so the bundle must
  * register the element and use the template id that the bridge page expects.
  *
- * Once there is a KLN 89 aircraft, these become the KLN 89B's own names ("kln-89b", "KLN89B"), together with the event
+ * Once there is a KLN 89 aircraft, these become the KLN 89's own names ("kln-89", "KLN89"), together with the event
  * strings in HEvents.ts and the file names in resources/.
  */
 

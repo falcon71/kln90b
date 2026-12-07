@@ -2,7 +2,7 @@ import {FIRST_CELL_CHARS, LATER_CELL_CHARS} from '../../src/controls/IdentCells'
 import {HeadlessUnit} from './boot';
 
 /** The key of the SET 5 character in the storage of the test aircraft */
-export const SET5_KEY = 'KLN89B.TEST.profile_1.defaultFirstCharacter';
+export const SET5_KEY = 'KLN89.TEST.profile_1.defaultFirstCharacter';
 
 /**
  * Types an ident into an untyped ident field (WaypointEditor) that has the cursor, closed or open: the first click

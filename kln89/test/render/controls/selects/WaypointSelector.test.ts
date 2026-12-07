@@ -12,9 +12,9 @@ import {buildIcaoStructIdentOnly} from '@klncore/data/navdata/IcaoBuilder';
 import {Int1Page} from '../../../../src/pages/IntPage';
 import {PageProps} from '../../../../src/pages/Page';
 
-const LAST_VOR = 'KLN89B.TEST.profile_1.lastVor';
-const LAST_NDB = 'KLN89B.TEST.profile_1.lastNdb';
-const LAST_INT = 'KLN89B.TEST.profile_1.lastInt';
+const LAST_VOR = 'KLN89.TEST.profile_1.lastVor';
+const LAST_NDB = 'KLN89.TEST.profile_1.lastNdb';
+const LAST_INT = 'KLN89.TEST.profile_1.lastInt';
 
 /** A powered unit on the gated client over the test database, the gate open, at VOR 1 with the last VOR given */
 async function gatedVorUnit(last: string | null = null, closedFromBoot = false): Promise<{ unit: HeadlessUnit, gate: GatedFacilityClient }> {

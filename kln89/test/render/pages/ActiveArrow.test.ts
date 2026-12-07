@@ -25,7 +25,7 @@ import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
  */
 
 const ACTIVE_ARROW = '\u25B6';
-const KEY = 'KLN89B.TEST.profile_1.';
+const KEY = 'KLN89.TEST.profile_1.';
 /** The groundspeed in status row 1: right-aligned with its unit, cells 0 to 5 of the status column */
 const GROUNDSPEED = ' 120kt';
 

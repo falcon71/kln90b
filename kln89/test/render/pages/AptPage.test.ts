@@ -16,7 +16,7 @@ import {PageProps} from '../../../src/pages/Page';
 import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page} from '../../../src/pages/AptPage';
 
 const D = '\u00B0';
-const LAST_APT = 'KLN89B.TEST.profile_1.lastApt';
+const LAST_APT = 'KLN89.TEST.profile_1.lastApt';
 
 /** APT 1 without an airport, after the ident's cells (the KLN 89 trainer, 2026-12-05) */
 const DASHED_APT1 = ['    -----ft', '-'.repeat(14) + '  ', '-'.repeat(14) + '  ', '---   --------  '];

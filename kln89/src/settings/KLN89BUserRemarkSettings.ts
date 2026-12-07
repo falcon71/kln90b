@@ -18,7 +18,7 @@ type Def = UserSettingDefinition<RemarkSettingsTypes[keyof RemarkSettingsTypes]>
 
 /**
  * The airport remarks, in settings of their own beside KLN89BUserSettings. The unit saves them under the same
- * `KLN89B.<ATC MODEL>.profile_1` key prefix (KLN89BSettingSaveManager), so they never meet the KLN 90B's slots.
+ * `KLN89.<ATC MODEL>.profile_1` key prefix (KLN89BSettingSaveManager), so they never meet the KLN 90B's slots.
  */
 export class KLN89BUserRemarkSettings {
     /** One manager per unit: a boot builds its own, so that no state outlives the unit */

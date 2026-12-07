@@ -90,7 +90,7 @@ describe('the time editor', () => {
     });
 
     it('takes the time in the selected zone and keeps the zone date', async () => {
-        const {unit, props} = await editorsUnit({storage: {'KLN89B.TEST.profile_1.timezone': 5}});
+        const {unit, props} = await editorsUnit({storage: {'KLN89.TEST.profile_1.timezone': 5}});
         unit.panel.outer(1);
         // EST: 01 JUN 07:00; 23:10 EST of 01 JUN is 04:10 UTC of 02 JUN
         unit.panel.inner(24);

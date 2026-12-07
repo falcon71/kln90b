@@ -8,7 +8,7 @@ import {DataBasePage} from '../../src/pages/startup/DataBasePage';
 import {InitializationPage} from '../../src/pages/startup/InitializationPage';
 import {SelfTestPage} from '../../src/pages/startup/SelfTestPage';
 
-const panel = (approval: string) => `<PlaneHTMLConfig><Instrument><Name>KLN89B</Name><Approval>${approval}</Approval></Instrument></PlaneHTMLConfig>`;
+const panel = (approval: string) => `<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Approval>${approval}</Approval></Instrument></PlaneHTMLConfig>`;
 const BLANK = ' '.repeat(23);
 const DOTS = '.'.repeat(23);
 /** DEFAULT_NAVDATA_RANGE ends at 2026-06-12T00:00:00Z, the moment the next cycle takes effect */

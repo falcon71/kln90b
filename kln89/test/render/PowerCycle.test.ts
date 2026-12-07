@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 const MINUTE = 60 * 1000;
-const KEY = 'KLN89B.TEST.profile_1.';
+const KEY = 'KLN89.TEST.profile_1.';
 
 /** A powered unit with a Direct To to the facility, from HOME */
 async function unitWithDirectTo(ident: string, type: 'V' | 'A'): Promise<{ unit: HeadlessUnit, props: PageProps }> {

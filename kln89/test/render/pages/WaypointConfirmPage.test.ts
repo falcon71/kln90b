@@ -16,8 +16,8 @@ import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page} from '../../
 
 const D = '\u00B0';
 const ENT_PROMPT = '\uE010\uE011';
-const LAST_VOR = 'KLN89B.TEST.profile_1.lastVor';
-const LAST_APT = 'KLN89B.TEST.profile_1.lastApt';
+const LAST_VOR = 'KLN89.TEST.profile_1.lastVor';
+const LAST_APT = 'KLN89.TEST.profile_1.lastApt';
 /** The dot column of the page bar over VOR */
 const VOR_BAR = 16;
 /** SET 1's ident field: row 0, cells 16 to 20 */
@@ -508,7 +508,7 @@ describe('the approval of a user waypoint shows its USR pages', () => {
     async function refUnit(): Promise<HeadlessUnit> {
         const {unit, props} = await poweredUnit({
             facilities: testDatabase(),
-            storage: {'KLN89B.TEST.profile_1.lastInt': icaoV2(testFacility('BADAN', 'W')), [SET5_KEY]: 'A'},
+            storage: {'KLN89.TEST.profile_1.lastInt': icaoV2(testFacility('BADAN', 'W')), [SET5_KEY]: 'A'},
         });
         addUserWaypoint(props, 'ZQA', ZQA.lat, ZQA.lon);
         await showPage(unit, 'INT', 2);

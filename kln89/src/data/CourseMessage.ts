@@ -49,6 +49,12 @@ export class CourseMessage implements CalcTickable {
     }
 
     public tick(): void {
+        //No track is recorded during the self test: the engine's desired track is then its fixed 315 degrees (KLN 89 3-3;
+        //NavCalculator), not a course the pilot flew, and the first Direct To after the self test must compare against
+        //no track, as after any power-on (spec of session 9, section 6)
+        if (this.nav.isSelfTestActive) {
+            return;
+        }
         //Null without a fix, without a path and with nothing active; nothing active is told by the flag's event below
         const track = this.modeController.getDtkOrObsMagnetic();
         if (track === null) {

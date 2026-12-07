@@ -5,6 +5,7 @@ import {FourLinePage} from "../pages/FourLinePage";
 import {isTextCharacter, pageId, STATUS_COLUMNS} from "../Screen";
 import {TickController} from "@klncore/TickController";
 import {MessageHandler} from "@klncore/data/MessageHandler";
+import {isWptLightOn} from "@klncore/data/navdata/WaypointAlert";
 
 /** One or two lines of at most six cells; the status column centers them */
 export type ScratchpadMessage = readonly [string] | readonly [string, string];
@@ -186,6 +187,7 @@ export class StatusColumn implements UiElement {
         this.rowsRef.instance.classList.toggle('d-none', showScratchpad);
 
         this.tickPrompt(blink);
+        this.tickLamps(blink);
         this.children.get('pageId').text = this.row3();
     }
 
@@ -240,6 +242,19 @@ export class StatusColumn implements UiElement {
         }
         const active = this.props.memory.nav.activeWaypoint.getActiveWpt();
         return active === null ? INVALID_IDENT : active.icaoStruct.ident.padEnd(STATUS_COLUMNS, ' ');
+    }
+
+    /**
+     * The MSG and WPT lamps, written here because the flash phase is the display tick's. The column is ticked under every
+     * full-screen page too (it is only hidden), so the lamps keep their rules there. MSG follows the message prompt, lit in
+     * the phases the prompt is lit, and is steady during the self test (3-66); WPT is the core's rule (IM appendix B)
+     */
+    private tickLamps(blink: boolean): void {
+        const nav = this.props.memory.nav;
+        const prompt = messagePrompt(this.props.messageHandler);
+        const msgOn = nav.isSelfTestActive || prompt === 'steady' || (prompt === 'flashing' && !blink);
+        this.props.outputs.setMessageLight(msgOn);
+        this.props.outputs.setWptAlertLight(isWptLightOn(nav, blink));
     }
 
     private tickPrompt(blink: boolean): void {

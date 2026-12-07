@@ -8,7 +8,7 @@ import {BootOptions, HeadlessUnit} from '../harness/boot';
 import {PageProps} from '../../src/pages/Page';
 import {Oth1Page} from '../../src/pages/Oth1Page';
 
-const KEY = 'KLN89B.TEST.profile_1.';
+const KEY = 'KLN89.TEST.profile_1.';
 const DOTS = '.'.repeat(23);
 /** The dot column of the page bar over OTH */
 const OTH_BAR = 151;

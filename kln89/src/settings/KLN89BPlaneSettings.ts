@@ -1,9 +1,11 @@
+import {SimVarValueType} from "@microsoft/msfs-sdk";
 import {PanelXmlReader} from "@klncore/settings/PanelXmlReader";
 import {InputSettings} from "@klncore/inputs/InputSettings";
 import {NavPlaneSettings} from "@klncore/settings/NavPlaneSettings";
+import {LVAR_ELECTRICITY_INDEX, LVAR_GPS_SIMVARS, LVAR_OBS_SOURCE} from "../LVars";
 
 /** The name of the instrument in the PlaneHTMLConfig of panel.xml: the unit's own, not borrowed */
-export const INSTRUMENT_NAME = "KLN89B";
+export const INSTRUMENT_NAME = "KLN89";
 
 /** What the aircraft's unit is approved for (1-2) */
 export enum Approval {
@@ -25,10 +27,16 @@ const OBS_DEVICES = [0, 1, 2] as const;
  */
 const HEADING_SIMVAR = 'PLANE HEADING DEGREES GYRO';
 
+/** The index at the end of the name of Input.ElectricitySimVar, which L:KLN89_ElectricitySimVarIndex overrides */
+export const ELECTRICITY_INDEX = /:(\d+)$/;
+
 /** Every key comes with the function that reads it */
 export interface KLN89BPlaneSettings extends InputSettings, NavPlaneSettings {
     approval: Approval;
-    input: InputSettings["input"] & NavPlaneSettings["input"];
+    input: InputSettings["input"] & NavPlaneSettings["input"] & {
+        /** The bool SimVar of the aircraft's power; empty for none, which leaves the unit on its knob alone */
+        electricitySimVar: string;
+    };
     output: NavPlaneSettings["output"] & {
         /** Whether the unit writes the sim's GPS SimVars (Interconnect.gps) */
         writeGPSSimVars: boolean;
@@ -47,7 +55,7 @@ export class KLN89BPlaneSettingsParser {
     public parsePlaneSettings(xmlConfig: Document | null): KLN89BPlaneSettings {
         const reader = new PanelXmlReader(xmlConfig, INSTRUMENT_NAME);
         this.reader = reader;
-        return {
+        const settings: KLN89BPlaneSettings = {
             //1-2: the real unit's factory setting is VFR; the default gives an aircraft without the key the full unit
             approval: Approval[reader.getChoice("Approval", APPROVALS, "Approach")],
             input: {
@@ -59,6 +67,9 @@ export class KLN89BPlaneSettingsParser {
                 airdata: {isInterfaced: false, baroSource: 0},
                 headingInput: false,
                 headingSimVar: HEADING_SIMVAR,
+                //Real unit: P892-19 aircraft power, 11 to 33 V DC, against the ground of P892-20 (IM 1-1, 2-7). The poll of
+                //SimVarSync reads it. A pretty-printed element ends in whitespace, which would hide the index
+                electricitySimVar: reader.getString("Input.ElectricitySimVar", "").trim(),
                 //What the navigation engine reads of the switches; inert while the mode is always Leg (spec of session 8a,
                 //section 7.1). Session 13 revisits it with OBS mode
                 externalSwitches: {legObsSwitchInstalled: false},
@@ -70,6 +81,18 @@ export class KLN89BPlaneSettingsParser {
                 obsTarget: 0,
             },
         };
+
+        //Real unit: fictional. The runtime overrides start from the panel.xml values, as KLN90BPlaneSettingsParser seeds
+        //its own; SimVarSync reads them back. A real installation's wiring does not change in flight. The seeding writes
+        //over what an earlier unit of the same flight left, as the KLN 90B's does (spec of session 9, section 7.3)
+        SimVar.SetSimVarValue(LVAR_OBS_SOURCE, SimVarValueType.Number, settings.input.obsSource);
+        SimVar.SetSimVarValue(LVAR_GPS_SIMVARS, SimVarValueType.Bool, settings.output.writeGPSSimVars);
+        const electricityIndex = ELECTRICITY_INDEX.exec(settings.input.electricitySimVar);
+        if (electricityIndex !== null) {
+            SimVar.SetSimVarValue(LVAR_ELECTRICITY_INDEX, SimVarValueType.Number, Number(electricityIndex[1]));
+        }
+
+        return settings;
     }
 
 }

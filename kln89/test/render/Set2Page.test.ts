@@ -10,7 +10,7 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-const KEY = 'KLN89B.TEST.profile_1.';
+const KEY = 'KLN89.TEST.profile_1.';
 /** The clock reads 04 DEC 26 22:33:14 UTC from the boot to the first calculation tick */
 const CLOCK = Date.UTC(2026, 11, 4, 22, 33, 14);
 const ENT_PROMPT = '\uE010\uE011';

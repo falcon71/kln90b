@@ -3,7 +3,7 @@
 Companion to the KLN 89B's [CLAUDE.md](../CLAUDE.md). It covers the wiring that takes several files to see. All paths
 are relative to the project folder `kln89/`, and the code lives under `src/`. What the unit shares with the KLN 90B is
 in the project `klncore/`, imported as `@klncore/…` (see the root [CLAUDE.md](../../CLAUDE.md) and
-[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 8b
+[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 9
 (2026-12-07); check the code when this document and the code disagree, and update this document.
 
 The KLN 89B's code follows the structure of the KLN 90B's
@@ -13,7 +13,8 @@ what exists of it so far. Comments such as `3-12` in the code are page numbers i
 (006-08786-0000).
 
 - Part 1, **Core**: boot, ticks, input, settings and storage, aircraft configuration, volatile memory, failure hooks,
-  the aircraft inputs, the clock and the zones, the units, the navdata, the receiver.
+  the aircraft inputs, the clock and the zones, the units, the navdata, the receiver, the navigation engine, the
+  outputs to the aircraft and `SimVarSync`.
 - Part 2, **UI**: the page model, page selection, the cursor and the fields, the status column, the screen, the error
   pages, the start-up, the editors and the selects, the built pages of the page tree, the waypoint pages and ident
   entry, keyboard mode, the NRST menu and the nearest pages, the messages.
@@ -54,7 +55,8 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
 2. `pageManager.Init(bus)` builds the `PageContainer` and shows the `NullPage`. The problem lines of the parser are
    published as `panelXmlErrors` only now, because the page that shows them did not exist before.
 3. Creates the unit's `Interconnect` and the two input classes of the core, `Airdata` and `IndicatorInputs` (Core 8),
-   the receiver (Core 12) and the sensors of the navigation engine (Core 13).
+   the receiver (Core 12) and the sensors of the navigation engine (Core 13), among them `KLN89BNavOutputs`, which
+   claims the GPS SimVars and writes their null state at its construction (Core 14).
 4. Creates the `PowerSupply` of the core (below), **before the awaited work**, as `KLN90BCore.asyncInit` builds it
    before its restore (spec of session 8b, section 7.6): a power-on from here on shows the Power-On page, which covers
    the wait.
@@ -78,18 +80,20 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
    settings, the page manager, the hardware and the memory, and the services `unitFormat` (Core 10), `clock` and
    `timezones` (Core 9), `airdata` and `indicator` (Core 8), `gps` (Core 12), `database`, `facilityLoader`,
    `facilityRepository`, `referenceAirport`, `scanlists`, `magvar`, `nearestVor`, `remarks`, `nearestUtils`,
-   `nearestLists` and `nearestSua` (Core 11), `modeController` (Core 13) and `messageHandler`, the core's
-   `MessageHandler` of `klncore/src/data/MessageHandler.ts` (UI 13). Every session adds to it.
+   `nearestLists` and `nearestSua` (Core 11), `modeController` (Core 13), `messageHandler`, the core's
+   `MessageHandler` of `klncore/src/data/MessageHandler.ts` (UI 13), and `outputs`, the `KLN89BNavOutputs` (Core 14).
+   Every session adds to it.
 10. Adds the calculations to the `TickController`: `InputsTick`, the five nearest lists, the SUA list,
     `NearestStateTick`, `ModeController`, `NavCalculator`, NAV 3's `FlightTimer`, the `CourseMessage` and last the
-    message handler; and as its signal tickable the 16 Hz tick of the D-bar output (Core 2, Core 13).
+    message handler; and as its signal tickable the 16 Hz tick of the D-bar output (Core 2, Core 14).
 11. **Ends the boot:** a power-on recorded while the boot waited runs now what a power-on runs (`bootPowerOn`, below),
     and `pageManager.bootDone(props)` goes on with the start-up that waited. When the recorded power-on is the forced
     one of a start with the engine running and the restore of the last active waypoint did not hang, the boot first
     waits for the saved last waypoints of the waypoint pages (`LastWaypoints`, below), at most
     `LAST_WAYPOINTS_WAIT_MS` (10 s, shorter than the hang time, because a load that hangs here fails nothing), so that
     the frame never shows a waypoint page before its waypoint. After a hang the failed self test shows at once. A
-    type's first list entry, for a type with nothing saved, is not awaited.
+    type's first list entry, for a type with nothing saved, is not awaited. Then it builds `SimVarSync` (Core 15),
+    whose poll of the aircraft's power, the hot-swap switch and the overrides starts here.
 12. Publishes **`propsReady`** (`PropsReadyEvent`) with the props.
 
 **A hung boot fails the self test** (spec of session 8b, section 7.6; as the KLN 90B's Turn-On page, #416). At the hang
@@ -122,9 +126,11 @@ power with its ride-through, the power cycle count, the memory loss and the powe
       which it was posted) and calls `pageManager.powerOff()`, which shows the `NullPage`.
     - Both publish their exceptions as `error` themselves (UI 6).
 
-The power event then starts or stops the ticks. The unit follows only its knob: nothing calls
-`setElectricityAvailable` yet, so the aircraft's power is assumed present. Reading it from `Input.ElectricitySimVar`,
-as the KLN 90B's `SimVarSync` does, is session 9's (the roadmap).
+The power event then starts or stops the ticks. The aircraft's power reaches the power supply through
+`SimVarSync` (Core 15), from the end of the boot on: with `Input.ElectricitySimVar` its poll calls
+`setElectricityAvailable`, whose first reading applies at once without a ride-through (the core's rule: a unit that
+loads without power must not ride through a loss that did not happen) and whose later losses ride through. Without the
+key, and before the boot is done, nothing calls it, and the unit follows only its knob.
 
 **The start with the engine running** (spec of session 2, section 4), as the KLN 90B's `KLN90BCore` does: when
 `ENG COMBUSTION:1` is true at the init, after the `TickController` exists, `KLN89BCore` calls the power supply's
@@ -165,8 +171,8 @@ clears the nearest state of a type whose waypoint left its list (Core 6). Then t
 `ModeController` and then `NavCalculator`, in the KLN 90B's order (Core 13), then NAV 3's `FlightTimer` (UI 9), the
 `CourseMessage`, which reads the engine's desired track of the same tick, and last the message handler (UI 13). The
 signal loop runs the core's
-`SignalOutputFillterTick`, which writes the D-bar output (Core 13). The loops run only while the unit is powered,
-so also while the
+`SignalOutputFillterTick`, which writes the D-bar output (Core 14). The loops run only while the unit is powered
+and not disabled for hot swapping (Core 15), so also while the
 start-up pages show. The display tick passes `blink`, true on every
 fourth tick: the dark phase of every flash (UI 5). Each tickable is wrapped in a try/catch that publishes the error.
 
@@ -189,12 +195,13 @@ not rendered.
 ## Core 3. Input
 
 The sim delivers an H event as `BaseInstrument.onInteractionEvent(args)`; `KLN89B` hands it to
-`KLN89BCore.onInteractionEvent`:
+`KLN89BCore.onInteractionEvent`, which drops it at once while the unit is disabled for hot swapping
+(`Hardware.isDisabled`, Core 15), the power events and the keys of keyboard mode included:
 
 1. **The scan rewrite.** While the inner knob is pulled out (`Hardware.isScanPulled`), `EVT_INNER_LEFT` and
    `EVT_INNER_RIGHT` become the internal events `EVT_SCAN_LEFT` and `EVT_SCAN_RIGHT` (3-23), and `EVT_SCAN` pushes
-   the knob in; otherwise `EVT_SCAN` pulls it out. `Hardware` (`src/Hardware.ts`) writes the borrowed LVar
-   `LVAR_SCAN` only when the position changes, so that the knob moves in the cockpit.
+   the knob in; otherwise `EVT_SCAN` pulls it out. `Hardware` (`src/Hardware.ts`) writes the LVar `LVAR_SCAN`
+   (`L:KLN89_RightScan`) only when the position changes, so that the knob moves in the cockpit.
 2. **The event log.** Every event is logged unfiltered: the event as it came and the event after the rewrite.
 3. `hEventPublisher.dispatchHEvent([evt])` puts the event on the bus `hEvent` topic, where `PowerSupply` listens for
    the power events.
@@ -211,7 +218,7 @@ event is.
 
 `src/HEvents.ts` is a plain list of constants, one per control of the KLN 89B. The strings of the controls are
 borrowed from the KLN 90B (CLAUDE.md, "Temporary"), `EVT_KEYBOARD` among them (`KLN90B_RightKeyboard_Toggle`); the two
-internal scan events and the key event `EVT_KEY` (sent as `KLN89B_Internal_Key:<key>`) are the unit's own strings,
+internal scan events and the key event `EVT_KEY` (sent as `KLN89_Internal_Key:<key>`) are the unit's own strings,
 because no aircraft sends them. NRST reaches `MainPage`, which pushes or pops the NRST menu (UI 12); MSG, OBS, ALT,
 Direct-To and the GPS APR switch reach it too, and it does not handle them yet.
 
@@ -254,16 +261,18 @@ Direct-To and the GPS APR switch reach it too, and it does not handle them yet.
   keeps them (Core 11).
 - `settings/KLN89BUserSettingsSaverManager.ts`: `KLN89BSettingSaveManager`, the SDK's `UserSettingSaveManager` over
   all settings, the remark slots and the user waypoint slots included.
-- **The save key** is `saveKey(atcModel)`: `KLN89B.<ATC MODEL>.profile_1`, per aircraft model like the KLN 90B's, with
+- **The save key** is `saveKey(atcModel)`: `KLN89.<ATC MODEL>.profile_1`, per aircraft model like the KLN 90B's, with
   the prefix that keeps the two units apart. The KLN 90B's keys start with the ATC model itself, so the KLN 89B never
-  reads or writes one of them. `test/render/Storage.test.ts` boots the unit over KLN 90B data, powers it on and off,
-  and holds that every key the unit wrote starts with `KLN89B.`, that the KLN 90B's values are unchanged, and that
-  the count started from the unit's own default. It also holds that the settings of this session are written under
-  `KLN89B.` keys after a power cycle and that the storage of session 1, which has none of them, gives the defaults.
-  Session 6 added the user waypoints and `lastUsr`: written under `KLN89B.` keys, the KLN 90B's waypoint slots of the
-  same aircraft neither read nor written, and back in a new boot over the saved storage, with their remarks (#563).
-  Session 7a added SET 6: a change writes only `KLN89B.` keys. Session 8a added the active waypoint
-  (`activeWaypoint`, Core 13): saved under its `KLN89B.` key, the KLN 90B's neither read nor written.
+  reads or writes one of them. The prefix was `KLN89B.` until session 9 gave the unit its identity `KLN89` (spec of
+  session 9, section 8.1); what was saved under the old prefix is neither read nor migrated. `test/render/Storage.test.ts`
+  boots the unit over KLN 90B data, powers it on and off, and holds that every raw key the unit wrote starts with
+  `KLN89.` and none with `KLN89B`, that the KLN 90B's values are unchanged, and that the count started from the unit's
+  own default. It also holds that changed settings are written under `KLN89.` keys after a power cycle and that the
+  storage of session 1, which has none of the later keys, gives the defaults; that the user waypoints and `lastUsr` are
+  written under `KLN89.` keys, the KLN 90B's waypoint slots of the same aircraft neither read nor written, and come
+  back in a new boot over the saved storage, with their remarks (#563); that SET 6 writes only `KLN89.` keys; and that
+  the active waypoint (`activeWaypoint`, Core 13) is saved under its `KLN89.` key, the KLN 90B's neither read nor
+  written.
 - **How a core class gets the settings.** A core class takes the SDK's `UserSettingManager` of the core's settings
   type. The unit passes its manager through a variable typed as `UserSettingManager<KLN89BUserSettingsTypes>`: the
   interface widens to the core's type, the class `KLN89BUserSettings` does not, and a direct assignment fails on
@@ -276,8 +285,8 @@ core's `PanelXmlReader` (`klncore/src/settings/PanelXmlReader.ts`). The reader f
 is `INSTRUMENT_NAME`, reads dotted keys as text, boolean or choice, and collects a problem line for every rejected
 value, which then gets its default.
 
-- **The instrument name is the unit's own, `KLN89B`, and not borrowed:** `panel.xml` is a text file the maintainer
-  edits for the aircraft that carries the unit. An aircraft's `panel.xml` without such an instrument gives every key
+- **The instrument name is the unit's own, `KLN89`, and not borrowed** (`INSTRUMENT_NAME`; spec of session 9, section
+  8.1): `panel.xml` is a text file the maintainer edits for the aircraft that carries the unit. An aircraft's `panel.xml` without such an instrument gives every key
   its default, as on the KLN 90B.
 - **The keys** come with their function, named as the KLN 90B's where the meaning is the same:
 
@@ -286,7 +295,8 @@ value, which then gets its default.
   | `Approval` | `VFR`, `EnRoute`, `Approach` | `Approach` | What the unit is approved for (1-2): `approval` of the enum `Approval`. The real unit's factory setting is VFR; the default gives an aircraft without the key the full unit |
   | `Input.AltimeterInterfaced` | boolean | true | Whether an encoding altimeter is connected |
   | `Input.ObsSource` | 0, 1, 2 | 1 | Which indicator's selected course the unit reads; 0 is none |
-  | `Output.WriteGPSSimVars` | boolean | true | Whether the unit writes the sim's GPS SimVars (Core 13); fictional, as on the KLN 90B |
+  | `Input.ElectricitySimVar` | SimVar name | empty | The bool SimVar of the aircraft's power (P892-19; IM 1-1, 2-7), trimmed; empty keeps the unit on its knob alone. A name that ends in `:<index>` takes the index from `L:KLN89_ElectricitySimVarIndex` (Core 15) |
+  | `Output.WriteGPSSimVars` | boolean | true | Whether the unit writes the sim's GPS SimVars (Core 14); fictional, as on the KLN 90B |
 
   `KLN89BPlaneSettings` extends the core's `InputSettings` (Core 8) and `NavPlaneSettings` (Core 13), whose two values
   are constants, inert while the mode is always Leg: `output.obsTarget` 0 and
@@ -294,8 +304,12 @@ value, which then gets its default.
   input are constants until they get keys with their first use (session 16): no air data computer (baro source 0), no
   heading input, and the heading SimVar `PLANE HEADING DEGREES GYRO`, the KLN 90B's default. The approval is honored by
   the Initialization page, which shows the VFR page only with `VFR`, and by the Data Base page (UI 7).
-- `test/unit/settings/KLN89BPlaneSettings.test.ts` holds each key, and that the keys of an instrument named `KLN90B`
-  are not read and those of `KLN89B` are.
+- **The runtime overrides are seeded here:** after the parse the parser writes `Input.ObsSource` to
+  `L:KLN89_ObsSource`, `Output.WriteGPSSimVars` to `L:KLN89_WriteGpsSimvars` and the index of a name ending in
+  `:<index>` to `L:KLN89_ElectricitySimVarIndex`, as `KLN90BPlaneSettingsParser` seeds its own; `SimVarSync` reads them
+  back (Core 15). The seeding writes over what an earlier unit of the same flight left, as the KLN 90B's does.
+- `test/unit/settings/KLN89BPlaneSettings.test.ts` holds each key, the seeding of the overrides, and that the keys
+  of an instrument named `KLN90B` are not read and those of `KLN89` are.
 - The problem lines go to the `PanelXmlErrorPage` (UI 6) as the `panelXmlErrors` event of
   `controls/PanelXmlErrorPage.tsx`.
 
@@ -603,20 +617,99 @@ The core's navigation engine (`klncore/src/`: `NavState`, `ActiveWaypoint`, `Fli
   over a short power-off (Core 6). The active waypoint saves its user setting
   `activeWaypoint` (Core 4).
 - **The sensors** (`NavSensors`) are built by `KLN89BCore`: the receiver, the indicator's course (`indicator.obsMag`)
-  and the air data in, and `KLN89BNavOutputs` (`data/NavOutputs.ts`) out. The outputs write the sim's GPS SimVars with
-  the KLN 90B's names, units and value rules (its `SensorsOut`): `GPS OVERRIDDEN`, the CDI scale and the active flags of
-  `setXTK` with the vertical constants, the desired track and track angle error, the bearing, the distance, the ETEs and
-  ETAs, the position, ground speed and track with the variation, the flight plan index and count, and the next and
-  previous waypoint. `GPS WP CROSS TRK` comes from the core's `SignalOutputFilter`, written by the 16 Hz signal tick
-  with the exact D-bar output. A power change claims the GPS and writes the null state of these, and nothing without
-  `Output.WriteGPSSimVars`, as the KLN 90B's `reset()`. Every other setter
-  (TO/FROM, the OBS course, the mode, the annunciators) writes nothing until session 9.
-- **The port.** Every write goes through `interconnect.gps`, a `SimVarOutput`, or the `NULL_OUTPUT` that drops it
-  without `Output.WriteGPSSimVars` (Core 5), as the KLN 90B's `Interconnect.gps()`.
+  and the air data in, and `KLN89BNavOutputs` (`data/NavOutputs.ts`) out, Core 14.
+- **The self test.** While `memory.nav.isSelfTestActive` is set, `NavCalculator` puts the fixed values of the self test
+  on the outputs (the KLN 90B's rule; 3-3): the distance 34.5 nm, the deviation half scale right at a scale of 5 nm,
+  FROM, the bearing 130 degrees for the RMI and the autopilot, the desired track 315 degrees, the waypoint alert on,
+  and `setMode` with the self test (`GPS APPROACH MODE` 3). `SelfTestPage` sets the flag (UI 7), and the engine's fixed
+  course reaches only `GPS WP DESIRED TRACK`: the KLN 89 has no course output.
 - **The messages.** The engine's `navMessage` events (`NavEvents`) have no subscriber: the mode is always Leg, which
   raises neither; session 13 maps them to the scratchpad texts. The unit's own messages are UI 13.
 - `test/render/Navigation.test.ts` flies a Direct To on the booted unit and holds the SimVars, the 16 Hz cross track,
-  the null state, the switch and the reset in place.
+  the null state, the switch and the reset in place, and the outputs of Core 14.
+
+## Core 14. The outputs to the aircraft
+
+The spec of session 9 (`docs/superpowers/specs/2026-12-07-session-9-outputs-design.md`, section 4) maps every output
+of the real unit to its pin and to the SimVar or LVar that stands for it; [aircraft-interface.md](aircraft-interface.md)
+lists them for aircraft developers.
+
+- **The ports.** `src/Interconnect.ts` has one `OutputPort` per physical interface of the KLN 89 (IM 1-2 to 1-4, 2-4 to
+  2-8, figure 2-17), each documented with its pins and signal: `analogNav` (the lateral deviation, P892-11 and -12),
+  `superflag` (the lateral flag P891-10 and -11, the superflag P892-9 and the TO/FROM pair P892-32 and -33, one port
+  because the sim has one flag), `obiBus` (P891-7 to -9), `wptAnnunciator` (P891-15), `msgAnnunciator` (P891-16),
+  `approachLamps` (P891-17 and -18), `rs232Out` (P891-2) and the fictional `sim`. A port is a name and `write`: no port
+  fails before the failure system comes. The input `power` (P892-19) sits beside the input ports of Core 8.
+  `gps(port)` returns the port while `Output.WriteGPSSimVars` holds, else `NULL_OUTPUT`; it reads the setting at every
+  call, so that the runtime override (Core 15) takes effect at the next write. The `L:KLN89_*` outputs never go
+  through it. The KLN 89 has no ARINC 429, so there is no `navData` choice and no `rmi` choice: the navigation data
+  always go out on `rs232Out`, the bearing on `obiBus`.
+- **`KLN89BNavOutputs(bus, interconnect, hardware)`**, the KLN 89's counterpart of the KLN 90B's `SensorsOut`, in
+  `PageProps` as `outputs`. Every write has a `//Real unit:` comment with its pin or RS-232 item, its signal and its IM
+  page, or says that it is fictional. It writes the GPS SimVars with the KLN 90B's names, units and value rules:
+  `GPS OVERRIDDEN`, the CDI scale and the active flags with the vertical constants, the desired track and track angle
+  error, `GPS OBS VALUE`, the bearing, the distance, the position, ground speed and track with the variation, the
+  flight plan index and count, the next and previous waypoint, and the mode (`K:GPS_OBS_ON`/`OFF`,
+  `GPS IS APPROACH ACTIVE`, `GPS APPROACH MODE`, 3 during the self test). `GPS WP CROSS TRK` comes from the core's
+  `SignalOutputFilter`, written by the 16 Hz signal tick. `setWPTETE` and `setDestETE` write nothing (no KLN 89 output
+  carries a time), `setAnnunTest` writes nothing (the lamp outputs light themselves on the self test), and `setPos`
+  leaves the integrity warning unused (an ARINC 429 bit of the KLN 90B).
+- **The TO/FROM output** (`data/ToFromOutput.ts`, `toFromOutput`): `L:KLN89_HSI_TF_FLAGS` is 0 while the engine's
+  TO/FROM is null (flagged), 1 while the desired course lies within 85 degrees of the bearing to the active waypoint, 2
+  within 85 degrees of its reciprocal, and -1 in the band between (IM 1-4, 2-8; the maintainer, 2026-12-07). The
+  engine's own TO/FROM, shared with the KLN 90B, splits at 90 degrees, so the band is the KLN 89's output stage:
+  `setToFrom` and `setDesiredTrack` only keep their values, and `setWpBearing`, the last of the three in
+  `NavCalculator.setOutput`, writes the LVar once per calculation from the true course and the true bearing.
+- **The RMI bearing:** `setWpBearing` writes `bearingToActive`, magnetic with the variation at the aircraft, to
+  `L:KLN89_GPS_WP_BEARING` on `obiBus` (0 without one), and `bearingForAP` to `GPS WP BEARING` and
+  `GPS WP TRUE BEARING`.
+- **The lamps:** `setMessageLight` and `setWptAlertLight` write `L:KLN89_MsgLight` and `L:KLN89_WptLight` on their
+  ports; the status column calls them from its display tick (UI 4).
+- **`L:KLN89_Rs232OutputTransmitted`** (fictional, on `sim`): `setRs232Transmitting`, false at the construction and
+  at every power change, true from `PageManager.startMainPage`, the end of the boot on the Self Test page and at a
+  start with the engine running alike. A disabled unit keeps its value.
+- **The claim:** `claimGps()` claims `GPS OVERRIDDEN` and writes the null state of the GPS SimVars
+  (`writeGpsNullState`): at the construction in the boot (spec of session 9, section 7.4, as the KLN 90B's
+  constructor), at every power change unless the unit is disabled (the KLN 90B's #350), and at the resume from hot
+  swapping. Its early return without `Output.WriteGPSSimVars` mirrors the KLN 90B's `reset()` and is redundant, since
+  every write in it goes through `gps()` anyway: no test can tell it from its absence. What the tests hold is the
+  behavior: a power cycle with the override off writes no GPS SimVar.
+- **At a power change** the outputs write the null state of the LVars (the flag 0, the bearing 0, both lamps off, the
+  RS-232 LVar false) whatever `Output.WriteGPSSimVars` says, as the KLN 90B's `setPoweredOff`, and reset the D-bar
+  filter at a power-off.
+- Tests: `test/unit/data/ToFromOutput.test.ts` (the band on both sides, 0 when flagged), `Navigation.test.ts` (the
+  outputs on a flown Direct To, the null states, the claim at the boot, no times), `Lamps.test.ts` (each lamp's rule
+  and port), `Rs232Transmitted.test.ts`, `SelfTestPage.test.ts` and `Boot.test.ts` (the self test's values and lamps),
+  and the flight test `DirectTo.test.ts` (TO before the waypoint, the RMI bearing, the WPT lamp, FROM past it).
+
+## Core 15. `SimVarSync`: power, hot swap and the overrides
+
+`src/SimVarSync.ts` is a copy of the KLN 90B's `SimVarSync` cut down to what the KLN 89 has (spec of session 9, section
+7). `KLN89BCore` builds it after `pageManager.bootDone`, so its poll of `SYNC_TICK` (100 ms, a timer of its own) starts
+when the boot is done, as the KLN 90B builds its own after the awaits of its boot: the Power-On page's timer and the
+boot's continuation do not stop with the ticks, so a disable during the boot would leave a start-up running in a unit
+taken out. Each poll, in order:
+
+- **The power:** with `Input.ElectricitySimVar`, a name ending in `:<index>` gets the index of
+  `L:KLN89_ElectricitySimVarIndex`, and the SimVar is read as a bool through the `power` port into
+  `PowerSupply.setElectricityAvailable` (Core 1).
+- **The hot swap:** `L:KLN89_Disabled`, the only read of that LVar, into `setDisabled`. A change sets
+  `Hardware.isDisabled`, the one flag every gate reads (the KLN 90B's #138), switches the `TickController` (whose stop
+  calls `InputsTick.onTicksStopped`, which stops the receiver's tracking) and ends keyboard mode
+  (`PageManager.resetKeyboard`). Disabling releases `GPS OVERRIDDEN` through `gps()`; enabling calls
+  `outputs.claimGps()`. While disabled, `KLN89BCore.onInteractionEvent` drops every event (Core 3) and a power change
+  does not claim the GPS (Core 14).
+- **The overrides:** `L:KLN89_ObsSource` into `settings.input.obsSource`, which `IndicatorInputs` reads at its next
+  read; `L:KLN89_WriteGpsSimvars` into `setWriteGpsSimVars`, which stores a change in
+  `settings.output.writeGPSSimVars` and, unless the unit is disabled, writes `GPS OVERRIDDEN` through the `sim` port
+  (so that the release reaches the sim although the option is off) and, to on, `outputs.writeGpsNullState()`. A switch
+  while disabled is only stored; the resume acts on it. The settings object is the one parsed at the boot (Core 5),
+  mutated in place.
+
+Tests: `Power.test.ts` (the electricity SimVar with the ride-through, a short loss during the start-up, the index
+override, nothing read before the boot's end), `HotSwap.test.ts` (the stop of the ticks and of the receiver, the
+release, the dropped events, keyboard mode, the resume, a power change while disabled, the key off) and
+`Overrides.test.ts` (the course source, the GPS SimVars off and on, a switch while disabled either way).
 
 # Part 2: UI
 
@@ -830,6 +923,12 @@ The column reads the engine's state (`memory.nav`, Core 13), the receiver and th
        trainer, 2026-12-06).
     2. the **ENT prompt**, flashing, while the field under the cursor accepts ENT.
     3. two blanks.
+- **The lamps** (spec of session 9, section 4.2): `tickLamps` writes both through `props.outputs` in every display
+  tick, because the flashing is the display tick's. MSG is lit while `memory.nav.isSelfTestActive`, else in the phases
+  the message prompt is lit (steady with only read messages, on the light tick with an unread one; 3-66); WPT is the
+  core's `isWptLightOn(nav, blink)`: flashing before the waypoint, steady in the turn and during the self test (the
+  sample flight manual supplement of IM appendix B). `MainPage` ticks the column under every full-screen page, where
+  it is only hidden, so the lamps keep their rules on the start-up pages and under the message page too.
 - **Row 3:** the page's own row (`FourLinePage.statusRow`) when it gives one, which NAV 4 will need; otherwise
   `*KYBD*`, steady, while keyboard mode is on (UI 11), also over the approval; otherwise `*CRSR*` while the cursor is
   on; otherwise the page id, `pageId(type, number, numPages > 1)` of `src/Screen.ts`:
@@ -935,7 +1034,10 @@ Base page only pops itself, and the frame shows.
   while it is missing or does not fit its seven cells), `RMI 130` with the degree sign, the selected course as three
   digits or `---`, `ANNUN ON`, `Pass` (`Fail` while `memory.selfTestFailed`, the power-on a hung boot held up, Core 1)
   and `Ok?`, its one field. The inputs are drawn each display tick. CRSR turns the
-  cursor off and on; it comes back on `Ok?`.
+  cursor off and on; it comes back on `Ok?`. **The page runs the self test** (3-3; spec of session 9, section 6): its
+  constructor sets `memory.nav.isSelfTestActive`, by the knob and after a hung boot with the engine running alike, and
+  the approval of `Ok?` clears it; a power-on's `NavState` reset clears it too. While it is set the engine puts its
+  fixed values on the outputs (Core 13) and the status column lights the lamps (UI 4), on `Fail` as on `Pass`.
 - **`InitializationPage`** (3-3 to 3-6): the date, the time and the zone (UI 8) in the selected zone, running, and
   locked while the receiver has a fix (Core 9); `WPT:`, an untyped ident field without approval in cells 6 to 10 (UI 10:
   the waypoint's position goes to the receiver as an entered coordinate does, the reference is searched again, the field
@@ -1523,7 +1625,8 @@ lasting message exists yet. Its pieces (spec of session 8b, section 7):
   disarms it, any other change disarms it. Armed, the first tick with a track posts `GPS Course is nnn°` when there was
   no former track or the raw tracks differ by more than 5° (`courseChanged`), replacing an unread one it posted, and
   disarms. `onPowerOn()` disarms it and keeps the last track, which the flag of a Direct To dropped at the power-on has
-  forgotten already.
+  forgotten already. During the self test it records no track (spec of session 9, section 6): the engine's desired
+  track is then its fixed 315 degrees, which the first Direct To after the self test must not compare against.
 - **The other messages:** APT 6 and USR 3 list `All Wpt Remarks Used` / `Delete on OTH 5 Page` beside the scratchpad
   `Remrks` / `Full` when a new remark is refused, unless an unread one is listed (`pages/RemarkRows.ts`); the boot posts
   `WPT xxxxx Deleted` for a last active waypoint that cannot be loaded and `Data base Error:Publ` / `Data Not Usable` /
@@ -1546,7 +1649,8 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   text and the harness's decoder (`controls/DeviationIndicator.test.ts`), the formats of NAV 1
   (`pages/Nav1Format.test.ts`), the packing of the message page (`pages/MessagePage.test.ts`), the course message's
   rule (`data/CourseMessage.test.ts`), the shared creation and the default ident of the Save page
-  (`data/UserWaypointCreation.test.ts`) and NAV 3's flight timer (`FlightTimer.test.ts`).
+  (`data/UserWaypointCreation.test.ts`), NAV 3's flight timer (`FlightTimer.test.ts`) and the TO/FROM band
+  (`data/ToFromOutput.test.ts`).
 - **render** (happy-dom): `test/render/`. A booted unit on the fake clock, its screen read by position: among them
   the start-up step by step (`PowerOn.test.ts`), each start-up page, the editors (`editors/`), OTH 1, OTH 2, SET 1,
   SET 2, SET 5, SET 8 and SET 12, the waypoint pages, the airport pages (`AptPage.test.ts`, `Apt6Page.test.ts`), the
@@ -1559,7 +1663,9 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   rank, the layouts, the continuous nearest and the scan through the nearest list (`pages/NearestPages.test.ts`),
   SET 6 (`pages/Set6Page.test.ts`), the SUA list over the memory navdata (`NearestSuaList.test.ts`), the pages of the
   menu (`pages/NearestSuaPage.test.ts`, `NearestFssPage.test.ts`, `NearestCtrPage.test.ts`), the order of the
-  calculation tickables (`Wiring.test.ts`), the engine's GPS SimVars (`Navigation.test.ts`), the live status column
+  calculation tickables (`Wiring.test.ts`), the engine's GPS SimVars and the outputs (`Navigation.test.ts`, Core 14),
+  the lamps (`Lamps.test.ts`), the RS-232 LVar (`Rs232Transmitted.test.ts`), the aircraft's power (`Power.test.ts`), the
+  hot swap (`HotSwap.test.ts`), the overrides (`Overrides.test.ts`), the live status column
   (`StatusColumn.test.ts`), the deviation indicator (`controls/DeviationIndicator.test.ts`), NAV 1
   (`pages/Nav1Page.test.ts`), the Direct To page (`pages/DirectToPage.test.ts`) and the arrow of the active waypoint
   on the waypoint pages (`pages/ActiveArrow.test.ts`); the boot's wait and its failed self test (`Boot.test.ts`), the
@@ -1577,7 +1683,8 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   built-in monitors (no error, no SimVar unit error, no `console.error`, finite GPS outputs). A failed flight writes
   its recording to `test/flight/__output__/` (gitignored). `test/harness/flight/FrontPanel.ts` has the pilot's
   operations: `directTo(ident)` (D->, the ident typed, ENT, ENT) and `recenter()` (D->, ENT). `DirectTo.test.ts` flies
-  the Direct To, its alert with turn anticipation on and off, past the waypoint, the recentering and a fix lost;
+  the Direct To, its alert with turn anticipation on and off, past the waypoint, the recentering, a fix lost and the
+  outputs (the TO flag, the RMI bearing and the WPT lamp before the waypoint, FROM past it);
   `Messages.test.ts` the course message of a Direct To and NAV 3's departure and flight time from a standstill.
 
 A behavior gets its test at the cheapest stage that sees it. The core's own

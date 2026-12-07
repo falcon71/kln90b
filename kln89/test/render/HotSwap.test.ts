@@ -1,0 +1,169 @@
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {Facility} from '@microsoft/msfs-sdk';
+import {coreSimEnv} from '@klncore/testing/sim/install';
+import {HOME, mainPage, poweredUnit} from '../harness/pages';
+import {HeadlessUnit} from '../harness/boot';
+import {testDatabase} from '../harness/navdata';
+import {destination} from '../harness/geo';
+import {directTo} from '../harness/navigation';
+import {showPage} from '../harness/waypointPages';
+import {LVAR_DISABLE, LVAR_HSI_TF_FLAGS, LVAR_POWER, LVAR_RS232_OUTPUT_TRANSMITTED} from '../../src/LVars';
+
+// Hot swap (spec of session 9, section 7.2): L:KLN89_Disabled takes the unit out of the aircraft without a power-off.
+// The poll of SimVarSync reads it every 100 ms, so each test advances 100 ms after setting it
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
+/** ZZSH of the test database, 18 NM north of HOME */
+function zzsh(): Facility {
+    return testDatabase().find(facility => facility.icaoStruct.ident === 'ZZSH')!;
+}
+
+/** The last value the unit wrote to a SimVar, undefined if it never wrote it */
+function written(name: string): number | string | undefined {
+    return coreSimEnv().sim.lastWrite(name)?.value;
+}
+
+function writeCount(name: string): number {
+    return coreSimEnv().sim.writeCount(name);
+}
+
+/** The writes from the given index of the write log on whose names start with GPS */
+function gpsWritesFrom(index: number): { name: string, value: unknown }[] {
+    return coreSimEnv().sim.writes.slice(index).filter(write => write.name.startsWith('GPS '))
+        .map(write => ({name: write.name, value: write.value}));
+}
+
+async function setDisabled(unit: HeadlessUnit, disabled: boolean): Promise<void> {
+    coreSimEnv().sim.set(LVAR_DISABLE, 'bool', disabled);
+    await unit.advance(100);
+}
+
+const NO_GPS_SIMVARS = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Output><WriteGPSSimVars>false</WriteGPSSimVars></Output></Instrument></PlaneHTMLConfig>';
+
+/** A panel.xml whose Input.ElectricitySimVar is L:TEST_POWER */
+const ELECTRICITY_XML = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><ElectricitySimVar>L:TEST_POWER</ElectricitySimVar></Input></Instrument></PlaneHTMLConfig>';
+
+/** A powered unit navigating a Direct To to ZZSH from 1 NM west of HOME, so that the deviation and the distance are live */
+async function navigatingUnit(panelXml?: string) {
+    const booted = await poweredUnit({
+        facilities: testDatabase(),
+        panelXml,
+        beforeInit: () => coreSimEnv().sim.set('L:TEST_POWER', 'bool', true),
+    });
+    directTo(booted.props, destination(HOME, 270, 1), zzsh());
+    await booted.unit.ticks(8);
+    expect(written('GPS WP NEXT ID')).toBe('ZZSH');
+    expect(written(LVAR_HSI_TF_FLAGS)).toBe(1);
+    return booted;
+}
+
+describe('hot swap', () => {
+    it('disabling stops the ticks, releases the GPS and drops every event', async () => {
+        const {unit} = await navigatingUnit();
+        expect(written('GPS OVERRIDDEN')).toBe(1);
+
+        await setDisabled(unit, true);
+        expect(written('GPS OVERRIDDEN')).toBe(0);
+        // A disabled unit keeps the value it had (spec of session 9, section 4.3)
+        expect(written(LVAR_RS232_OUTPUT_TRANSMITTED)).toBe(1);
+
+        const distances = writeCount('GPS WP DISTANCE');
+        const page = mainPage(unit).getPage();
+        const screen = unit.screen.text();
+        await unit.ticks(8);
+        expect(writeCount('GPS WP DISTANCE')).toBe(distances);
+
+        // The power event and the knob reach nothing: the unit stays on, on the same page
+        unit.panel.power();
+        unit.panel.inner(1);
+        await unit.ticks(8);
+        expect(Boolean(coreSimEnv().sim.get(LVAR_POWER, 'bool'))).toBe(true);
+        expect(mainPage(unit).getPage()).toBe(page);
+        expect(unit.screen.text()).toEqual(screen);
+        expect(writeCount('GPS WP DISTANCE')).toBe(distances);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // "Left for later" of session 8b: TickController.setEnabled(false) calls InputsTick.onTicksStopped, which passes it to
+    // the receiver
+    it('disabling stops the receiver\'s tracking through InputsTick.onTicksStopped', async () => {
+        const {unit, props} = await navigatingUnit();
+        const stopped = vi.spyOn(props.gps, 'onTicksStopped');
+
+        await unit.advance(500);
+        expect(stopped).not.toHaveBeenCalled();
+        await setDisabled(unit, true);
+        expect(stopped).toHaveBeenCalledTimes(1);
+        await unit.advance(500);
+        expect(stopped).toHaveBeenCalledTimes(1);
+    });
+
+    it('disabling leaves keyboard mode', async () => {
+        const {unit} = await poweredUnit({facilities: testDatabase()});
+        await showPage(unit, 'VOR', 1);
+        unit.panel.keyboard();
+        await unit.ticks();
+        expect(unit.core.pageManager.isKeyboardActive()).toBe(true);
+
+        await setDisabled(unit, true);
+        expect(unit.core.pageManager.isKeyboardActive()).toBe(false);
+    });
+
+    it('enabling claims the GPS again and writes its null state once, and the ticks resume', async () => {
+        const {unit} = await navigatingUnit();
+        await setDisabled(unit, true);
+        await unit.ticks(4);
+        const distances = writeCount('GPS WP DISTANCE');
+        const from = coreSimEnv().sim.writes.length;
+
+        await setDisabled(unit, false);
+        await unit.ticks(8);
+
+        // The claim is the first GPS write of the resume; every calculation tick claims again (NavCalculator)
+        expect(written('GPS OVERRIDDEN')).toBe(1);
+        // The null state first, once, then the ticks write the live values over it
+        const nextIds = gpsWritesFrom(from).filter(write => write.name === 'GPS WP NEXT ID').map(write => write.value);
+        expect(nextIds[0]).toBe('');
+        expect(nextIds.filter(id => id === '')).toEqual(['']);
+        expect(nextIds[nextIds.length - 1]).toBe('ZZSH');
+        expect(gpsWritesFrom(from)[0]).toEqual({name: 'GPS OVERRIDDEN', value: 1});
+        expect(writeCount('GPS WP DISTANCE')).toBeGreaterThan(distances + 1);
+        expect(Number(written('GPS WP DISTANCE'))).toBeGreaterThan(30000);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a power change while disabled does not claim the GPS, and still writes the L:KLN89 null state', async () => {
+        const {unit} = await navigatingUnit(ELECTRICITY_XML);
+        await setDisabled(unit, true);
+        const claims = writeCount('GPS OVERRIDDEN');
+        const from = coreSimEnv().sim.writes.length;
+
+        // Past the ride-through of 1500 ms
+        coreSimEnv().sim.set('L:TEST_POWER', 'bool', false);
+        await unit.advance(2000);
+
+        expect(written(LVAR_HSI_TF_FLAGS)).toBe(0);
+        // A power change writes it false also while disabled, as the KLN 90B's TransmitterStatus
+        expect(written(LVAR_RS232_OUTPUT_TRANSMITTED)).toBe(0);
+        expect(writeCount('GPS OVERRIDDEN')).toBe(claims);
+        expect(written('GPS OVERRIDDEN')).toBe(0);
+        expect(gpsWritesFrom(from)).toEqual([]);
+
+        // On again, still disabled: no claim either
+        coreSimEnv().sim.set('L:TEST_POWER', 'bool', true);
+        await unit.advance(200);
+        expect(gpsWritesFrom(from)).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('without Output.WriteGPSSimVars neither the disable nor the resume writes GPS OVERRIDDEN', async () => {
+        const {unit} = await poweredUnit({facilities: testDatabase(), panelXml: NO_GPS_SIMVARS});
+        await setDisabled(unit, true);
+        await setDisabled(unit, false);
+        expect(writeCount('GPS OVERRIDDEN')).toBe(0);
+        expect(unit.errors).toEqual([]);
+    });
+});

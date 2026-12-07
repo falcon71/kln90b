@@ -131,10 +131,10 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
 }
 
 /**
- * The storage key of a profile. Every key of the KLN 89B starts with "KLN89B.", so that it never reads or overwrites
+ * The storage key of a profile. Every key of the KLN 89B starts with "KLN89.", so that it never reads or overwrites
  * what the KLN 90B stored for the same aircraft.
  * @param atcModel The ATC MODEL SimVar of the aircraft
  */
 export function saveKey(atcModel: string): string {
-    return `KLN89B.${atcModel}.profile_1`;
+    return `KLN89.${atcModel}.profile_1`;
 }

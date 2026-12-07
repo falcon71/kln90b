@@ -56,9 +56,16 @@ export class SelfTestPage extends FullScreenPage {
 
     constructor(props: PageProps) {
         super(props);
+        //The self test runs while this page shows (3-3; IM 2-66 to 2-68): the engine puts its fixed values on the outputs
+        //and the lamps are lit, for the pilot to compare with the page. It starts here, by the knob and after a hung boot
+        //with the engine running alike, and ends at the approval of Ok? or a power-off (NavState's power-on reset), as the
+        //KLN 90B's SelfTestLeftPage and SelfTestRightPage do (spec of session 9, section 6)
+        props.memory.nav.isSelfTestActive = true;
         this.children = new UIElementChildren({
             cdi: new DeviationIndicator(SELF_TEST_DEVIATION_NM, FROM, SELF_TEST_FULL_SCALE_NM),
             ok: new Button('Ok?', () => {
+                //The approval of Ok? ends the self test (3-3); the next calculation tick navigates again
+                props.memory.nav.isSelfTestActive = false;
                 //Replaces itself with the next start-up page; both take effect at the next display tick
                 const main = props.pageManager.getMainPage()!;
                 main.popOverlayPage();

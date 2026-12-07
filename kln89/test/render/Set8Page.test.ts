@@ -4,7 +4,7 @@ import {HeadlessUnit} from '../harness/boot';
 import {PageProps} from '../../src/pages/Page';
 import {Set8Page} from '../../src/pages/Set8Page';
 
-const KEY = 'KLN89B.TEST.profile_1.';
+const KEY = 'KLN89.TEST.profile_1.';
 /** The glyph k/h of two cells */
 const KPH = '\uE072\uE073';
 const DOTS = '.'.repeat(23);

@@ -11,6 +11,10 @@ import {PageProps} from '../../src/pages/Page';
 import {PowerOnPage} from '../../src/pages/PowerOnPage';
 import {SelfTestPage} from '../../src/pages/startup/SelfTestPage';
 import {POWER_ON_ROWS} from '../../src/pages/StartupTiming';
+import {InitializationPage} from '../../src/pages/startup/InitializationPage';
+import {coreSimEnv} from '@klncore/testing/sim/install';
+import {LVAR_MSG_LIGHT, LVAR_WPT_LIGHT} from '../../src/LVars';
+import {CALC_TICK} from '../harness/nearest';
 
 // The boot waits for the last active waypoint under the Power-On page, and a boot that hangs fails the self test (spec of
 // session 8b, section 7.6)
@@ -20,8 +24,8 @@ afterEach(() => {
 });
 
 const KLO = testDatabase().find(f => f.icaoStruct.ident === 'KLO' && ICAO.getFacilityTypeFromValue(f.icaoStruct) === FacilityType.VOR)!;
-const ACTIVE_WAYPOINT_KEY = 'KLN89B.TEST.profile_1.activeWaypoint';
-const LAST_VOR_KEY = 'KLN89B.TEST.profile_1.lastVor';
+const ACTIVE_WAYPOINT_KEY = 'KLN89.TEST.profile_1.activeWaypoint';
+const LAST_VOR_KEY = 'KLN89.TEST.profile_1.lastVor';
 const HANG_MESSAGE = ['Data base Error:Publ', 'Data Not Usable', 'Service Required'];
 
 interface GatedBoot {
@@ -275,6 +279,52 @@ describe('a boot that hangs fails the self test (spec of session 8b, section 7.6
         gate.release('get ZZZ');
         await unit.ticks();
         expect(messages(props()!)).toEqual([HANG_MESSAGE]);
+    });
+});
+
+/** The last value the unit wrote to a SimVar, as a number; undefined if it never wrote it */
+function written(name: string): number | undefined {
+    const write = coreSimEnv().sim.lastWrite(name);
+    return write === undefined ? undefined : Number(write.value);
+}
+
+describe('the self test after a hung boot (spec of session 9, section 6)', () => {
+    it('the lamps are lit on Fail too', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const {unit, props} = await gatedBoot({engineRunning: false});
+        await unit.advance(10);
+        unit.panel.power();
+        await unit.advance(HANG_TIME_MS);
+        await unit.ticks();
+        expect(unit.screen.text()[3]).toBe('ANNUN ON     Fail  Ok? ');
+        expect(props()!.memory.nav.isSelfTestActive).toBe(true);
+        await unit.ticks(2 * CALC_TICK);
+        expect(written(LVAR_MSG_LIGHT)).toBe(1);
+        expect(written(LVAR_WPT_LIGHT)).toBe(1);
+        expect(written('GPS APPROACH MODE')).toBe(3);
+    });
+
+    it('an engine-running start after a hung boot runs the self test until Ok?', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const {unit, props} = await gatedBoot({engineRunning: true});
+        await unit.advance(HANG_TIME_MS);
+        await unit.ticks();
+        expect(mainPage(unit).getOverlayPage()).toBeInstanceOf(SelfTestPage);
+        expect(props()!.memory.nav.isSelfTestActive).toBe(true);
+        await unit.ticks(2 * CALC_TICK);
+        expect(written('GPS APPROACH MODE')).toBe(3);
+        expect(written('GPS WP DISTANCE')! / 1852).toBeCloseTo(34.5, 6);
+        expect(written(LVAR_MSG_LIGHT)).toBe(1);
+        expect(written(LVAR_WPT_LIGHT)).toBe(1);
+
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getOverlayPage()).toBeInstanceOf(InitializationPage);
+        expect(props()!.memory.nav.isSelfTestActive).toBe(false);
+        await unit.ticks(2 * CALC_TICK);
+        expect(written('GPS APPROACH MODE')).toBe(0);
+        expect(written('GPS WP DISTANCE')).toBe(0);
+        expect(written(LVAR_WPT_LIGHT)).toBe(0);
     });
 });
 

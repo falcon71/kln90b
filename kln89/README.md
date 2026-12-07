@@ -23,7 +23,10 @@ airports. The NRST menu also leads to the nearest special use airspaces, flight 
 The unit navigates: D-> and ENT fly a Direct To to the waypoint shown or to any waypoint typed in, NAV 1 shows the
 deviation indicator, the cross track, the desired track and the track, the bearing and the time en route, and the status
 column the distance and the waypoint, with the waypoint alert before it. The unit writes the sim's GPS SimVars, so an
-autopilot in GPS mode follows the Direct To. In keyboard mode the PC keyboard types into the unit, as on the KLN 90B.
+autopilot in GPS mode follows the Direct To, and the outputs of the real unit: the TO/FROM flag, the RMI bearing, the
+WPT and MSG annunciators and the self test's values. It follows the aircraft's power, can be hot-swapped, and takes
+runtime overrides; [docs/aircraft-interface.md](docs/aircraft-interface.md) lists its H events, LVars, SimVars and
+`panel.xml` keys for aircraft developers. In keyboard mode the PC keyboard types into the unit, as on the KLN 90B.
 Unlike the real unit, it has no search by name. After the start-up it shows the frame of its screen: the status column,
 the page bar and the page id. The knobs walk through the page types and their pages; every page that is not named here
 is a placeholder that names the roadmap session that builds it. [docs/architecture.md](docs/architecture.md) describes
@@ -43,7 +46,9 @@ npm run typecheck -w kln89
 ## Trying it in the sim
 
 There is no aircraft with a KLN 89 yet, so the unit borrows the file names and the events of the KLN 90B and loads
-in any aircraft that has the [KLN 90B](../kln90b/README.md):
+in any aircraft that has the [KLN 90B](../kln90b/README.md). Its LVars and its `panel.xml` instrument name are its own
+(`L:KLN89_*`, `KLN89`), so such an aircraft does not animate its knobs or light its annunciators, and the unit takes
+its `panel.xml` keys only from an instrument named `KLN89` ([docs/aircraft-interface.md](docs/aircraft-interface.md)):
 
 1. Remove `falcon71-kln90b` from your Community folder. The two units cannot be installed together for now.
 2. Build with `communityDir` set to your Community folder.

@@ -16,7 +16,7 @@ import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
 
 const D = '\u00B0';
 const ENT_PROMPT = '\uE010\uE011';
-const KEY = 'KLN89B.TEST.profile_1.';
+const KEY = 'KLN89.TEST.profile_1.';
 const PLAIN = '.'.repeat(16);
 const BLANK = ' '.repeat(16);
 const BEARING_LINE = new RegExp(`^>[ \\d]{3}${D}To [ \\d.]{4}nm  $`);

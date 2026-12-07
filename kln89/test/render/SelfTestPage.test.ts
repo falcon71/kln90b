@@ -1,6 +1,8 @@
 import {describe, expect, it} from 'vitest';
 import {coreSimEnv} from '@klncore/testing/sim/install';
-import {startedUnit} from '../harness/pages';
+import {poweredUnit, startedUnit} from '../harness/pages';
+import {CALC_TICK} from '../harness/nearest';
+import {LVAR_GPS_WP_BEARING, LVAR_HSI_TF_FLAGS, LVAR_MSG_LIGHT, LVAR_WPT_LIGHT} from '../../src/LVars';
 import {HeadlessUnit} from '../harness/boot';
 import {SelfTestPage} from '../../src/pages/startup/SelfTestPage';
 import {InitializationPage} from '../../src/pages/startup/InitializationPage';
@@ -8,10 +10,10 @@ import {FROM} from '@klncore/data/NavState';
 import {deviationText} from '../../src/controls/displays/DeviationIndicator';
 import {decodeDeviation} from '../harness/render/deviation';
 
-const NO_ALTITUDE_INPUT = '<PlaneHTMLConfig><Instrument><Name>KLN89B</Name><Input><AltimeterInterfaced>false</AltimeterInterfaced></Input></Instrument></PlaneHTMLConfig>';
-const WITH_ALTITUDE_INPUT = '<PlaneHTMLConfig><Instrument><Name>KLN89B</Name><Input><AltimeterInterfaced>true</AltimeterInterfaced></Input></Instrument></PlaneHTMLConfig>';
-const OBS_PANEL = '<PlaneHTMLConfig><Instrument><Name>KLN89B</Name><Input><ObsSource>1</ObsSource></Input></Instrument></PlaneHTMLConfig>';
-const KEY = 'KLN89B.TEST.profile_1.';
+const NO_ALTITUDE_INPUT = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><AltimeterInterfaced>false</AltimeterInterfaced></Input></Instrument></PlaneHTMLConfig>';
+const WITH_ALTITUDE_INPUT = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><AltimeterInterfaced>true</AltimeterInterfaced></Input></Instrument></PlaneHTMLConfig>';
+const OBS_PANEL = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><ObsSource>1</ObsSource></Input></Instrument></PlaneHTMLConfig>';
+const KEY = 'KLN89.TEST.profile_1.';
 /** The deviation indicator with the fixed values of the page: FROM, the bar 18 dots right of center (the trainer) */
 const CDI = deviationText(-2.5, FROM, 5);
 
@@ -173,5 +175,73 @@ describe('Self Test page', () => {
         expect(unit.core.pageManager.getMainPage()!.getOverlayPage()).toBeInstanceOf(InitializationPage);
         expect(unit.screen.text()[0]).toBe(' 01 JUN 26   1200 UTC  ');
         expect(unit.errors).toEqual([]);
+    });
+});
+
+const METERS_PER_NM = 1852;
+
+/** The last value the unit wrote to a SimVar, as a number; undefined if it never wrote it */
+function written(name: string): number | undefined {
+    const write = coreSimEnv().sim.lastWrite(name);
+    return write === undefined ? undefined : Number(write.value);
+}
+
+/** The values the unit wrote to an LVar in each of the next display ticks, one array per tick */
+async function writesPerTick(unit: HeadlessUnit, name: string, ticks: number): Promise<number[][]> {
+    const perTick: number[][] = [];
+    const key = name.toUpperCase();
+    for (let i = 0; i < ticks; i++) {
+        const before = coreSimEnv().sim.writes.length;
+        await unit.ticks();
+        perTick.push(coreSimEnv().sim.writes.slice(before).filter(write => write.name === key).map(write => Number(write.value)));
+    }
+    return perTick;
+}
+
+describe('the self test on the outputs (3-3; IM 2-66 to 2-68; spec of session 9, section 6)', () => {
+    it('on the Self Test page the outputs carry the self-test values', async () => {
+        const {unit, props} = await startedUnit();
+        expect(unit.core.pageManager.getMainPage()!.getOverlayPage()).toBeInstanceOf(SelfTestPage);
+        expect(props.memory.nav.isSelfTestActive).toBe(true);
+        await unit.ticks(2 * CALC_TICK);
+        expect(written('GPS WP DISTANCE')).toBeCloseTo(34.5 * METERS_PER_NM, 0);
+        //-2.5 nm of the engine at a scale of 5: the D-bar half scale right, once the filter has settled
+        await unit.ticks(4 * CALC_TICK);
+        expect(written('GPS WP CROSS TRK')! / METERS_PER_NM).toBeCloseTo(2.5, 2);
+        expect(written('GPS CDI SCALING')! / METERS_PER_NM).toBeCloseTo(5, 6);
+        //DTK 315 against the bearing 130: FROM
+        expect(written(LVAR_HSI_TF_FLAGS)).toBe(2);
+        expect(written(LVAR_GPS_WP_BEARING)! * 180 / Math.PI).toBeCloseTo(130, 6);
+        expect(written('GPS APPROACH MODE')).toBe(3);
+        expect(await writesPerTick(unit, LVAR_MSG_LIGHT, 4)).toEqual([[1], [1], [1], [1]]);
+        expect(await writesPerTick(unit, LVAR_WPT_LIGHT, 4)).toEqual([[1], [1], [1], [1]]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('Ok? ends the self test', async () => {
+        const {unit, props} = await startedUnit();
+        await unit.ticks(2 * CALC_TICK);
+        expect(written('GPS APPROACH MODE')).toBe(3);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(unit.core.pageManager.getMainPage()!.getOverlayPage()).toBeInstanceOf(InitializationPage);
+        expect(props.memory.nav.isSelfTestActive).toBe(false);
+        await unit.ticks(2 * CALC_TICK);
+        expect(written('GPS APPROACH MODE')).toBe(0);
+        expect(written('GPS WP DISTANCE')).toBe(0);
+        expect(written(LVAR_MSG_LIGHT)).toBe(0);
+        expect(written(LVAR_WPT_LIGHT)).toBe(0);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a start with the engine running has no self test', async () => {
+        const {unit, props} = await poweredUnit();
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.memory.nav.isSelfTestActive).toBe(false);
+        const modes = coreSimEnv().sim.writes.filter(write => write.name === 'GPS APPROACH MODE').map(write => Number(write.value));
+        expect(modes.length).toBeGreaterThan(0);
+        expect(modes).not.toContain(3);
+        expect(written(LVAR_MSG_LIGHT)).toBe(0);
+        expect(written(LVAR_WPT_LIGHT)).toBe(0);
     });
 });

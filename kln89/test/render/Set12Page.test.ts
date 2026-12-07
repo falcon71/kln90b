@@ -4,7 +4,7 @@ import {HeadlessUnit} from '../harness/boot';
 import {PageProps} from '../../src/pages/Page';
 import {Set12Page} from '../../src/pages/Set12Page';
 
-const KEY = 'KLN89B.TEST.profile_1.';
+const KEY = 'KLN89.TEST.profile_1.';
 const DOTS = '.'.repeat(23);
 /** The dot column of the page bar over SET */
 const SET_BAR = 136;

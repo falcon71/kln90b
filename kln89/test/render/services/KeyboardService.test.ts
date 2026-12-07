@@ -111,7 +111,7 @@ describe('the keys of keyboard mode', () => {
     });
 
     it('types the sign of the LCL offset with the plus and minus keys of the main block and of the numpad', async () => {
-        const {unit, props} = await poweredUnitWithoutFix({storage: {['KLN89B.TEST.profile_1.timezone']: 19}});
+        const {unit, props} = await poweredUnitWithoutFix({storage: {['KLN89.TEST.profile_1.timezone']: 19}});
         await showPage(unit, 'SET', 2);
         unit.panel.keyboard();
         unit.panel.key('Home');
