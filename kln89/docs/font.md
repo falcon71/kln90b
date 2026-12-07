@@ -187,8 +187,11 @@ video by the status column (`src/controls/StatusColumn.tsx`); the deviation indi
   side, and the center of the scale lies between two dot columns. The triangle is two to ten dots wide on five dot
   rows. The bar is two dots wide and as high as the text row, and it moves dot by dot: round(35 × deviation / scale)
   dots, 35 for the full scale, and the trainer pegs it 38 dots right of center. Where the bar passes beside a row of
-  the triangle, the dot right beside the triangle stays dark; inside the triangle the bar is not seen; bar and scale
-  dot are simply merged. The trainer draws the indicator in the same eleven cells on NAV 1 (cells 10 to 20) and on the
+  the triangle, the dot right beside the triangle stays dark, and so does the dot right beyond the triangle's tip,
+  but not the one beyond its base: on course and TO the bar is lit in dot row 0, dark in dot row 1 and lit again below
+  the triangle (a photo of a real unit and a trainer screenshot, 2026-12-07; the FROM triangle's tip, dark in dot
+  row 7 below it, is a call by the same rule). Inside the triangle the bar is not seen; bar and scale dot are simply
+  merged. The trainer draws the indicator in the same eleven cells on NAV 1 (cells 10 to 20) and on the
   Self Test page (cells 11 to 21).
 - **`FLAG`** with no active waypoint: the plain letters F, L, A and G in cells 2, 4, 6 and 8 of the indicator, the
   scale dots in the other cells, the middle cell blank, no triangle and no bar (the trainer, 2026-12-06,
