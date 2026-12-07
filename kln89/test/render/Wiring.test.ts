@@ -139,16 +139,33 @@ describe('the scan lists of the KLN 89B', () => {
                 failing ? Promise.reject(new Error('no search at the second power-on')) : base.searchByIdentWithIcaoStructs(...args),
         }) as ActualFacilityClient;
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        const {unit} = await poweredUnit({facilityClient: client});
-        await unit.ticks(4);
-        expect(unit.errors).toEqual([]);
+        //A rejection that nothing handles would pass the test and fail only the run: it is collected here
+        const unhandled: unknown[] = [];
+        const collect = (reason: unknown): void => {
+            unhandled.push(reason);
+        };
+        process.on('unhandledRejection', collect);
+        try {
+            //A saved last VOR, which the power-on loads before the list's build fails (LastWaypoints)
+            const {unit} = await poweredUnit({
+                facilityClient: client,
+                storage: {'KLN89B.TEST.profile_1.lastVor': ICAO.valueToStringV2(ICAO.value('V', 'LS', '', 'KLO'))},
+            });
+            await unit.ticks(4);
+            expect(unit.errors).toEqual([]);
 
-        failing = true;
-        unit.panel.power();
-        await unit.ticks(4);
-        unit.panel.power();
-        await unit.ticks(4);
-        expect(unit.errors.map(e => e.message)).toContain('no search at the second power-on');
+            failing = true;
+            unit.panel.power();
+            await unit.ticks(4);
+            unit.panel.power();
+            await unit.ticks(4);
+            expect(unit.errors.map(e => e.message)).toContain('no search at the second power-on');
+            await new Promise(resolve => process.nextTick(resolve));
+            await new Promise(resolve => process.nextTick(resolve));
+            expect(unhandled).toEqual([]);
+        } finally {
+            process.off('unhandledRejection', collect);
+        }
     });
 });
 
@@ -172,7 +189,9 @@ describe('the memory of the waypoint pages', () => {
         memory.bearingTo.apt = false;
         memory.bearingTo.usr = false;
 
-        await powerCycleToFrame(unit);
+        // Read at the power-on itself: the power-on then starts to load each type's last waypoint (LastWaypoints)
+        unit.panel.power();
+        unit.panel.power();
 
         expect(memory.vorPage).toBe(vorPage); // reset in place
         expect(memory.vorPage).toEqual({facility: null, ident: '', lastMatch: null, nearest: false});

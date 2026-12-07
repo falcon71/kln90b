@@ -760,17 +760,19 @@ describe('the store full', () => {
 
 describe('the type before the user waypoint list is built', () => {
     /**
-     * A unit booted over the storage of a former boot, with 9B stored and saved as the last waypoint, whose facility
-     * searches are held: the user waypoint list is not built yet, while the repository has 9B from the boot
+     * A unit booted over the storage of a former boot, with 9B stored, and saved as the last waypoint unless told
+     * otherwise, whose facility searches are held: the user waypoint list is not built yet, while the repository has 9B
+     * from the boot
      */
-    async function heldListUnit(): Promise<{ unit: HeadlessUnit, props: PageProps, gate: GatedFacilityClient }> {
+    async function heldListUnit(savedAsLast: boolean = true): Promise<{ unit: HeadlessUnit, props: PageProps, gate: GatedFacilityClient }> {
         const nineB = ICAO.valueToStringV2(ICAO.value('U', USER_WAYPOINT, '', '9B'));
         const gate = new GatedFacilityClient(new MemoryFacilityClient(testDatabase()));
         gate.close();
-        const {unit, props} = await poweredUnit({
-            facilityClient: gate.asClient(),
-            storage: {[KEY + 'usr0']: `${nineB};${NINE_B.lat.toFixed(7)};${NINE_B.lon.toFixed(7)}`, [KEY + 'lastUsr']: nineB},
-        });
+        const storage: Record<string, string> = {[KEY + 'usr0']: `${nineB};${NINE_B.lat.toFixed(7)};${NINE_B.lon.toFixed(7)}`};
+        if (savedAsLast) {
+            storage[KEY + 'lastUsr'] = nineB;
+        }
+        const {unit, props} = await poweredUnit({facilityClient: gate.asClient(), storage});
         expect(userWaypointCount(props)).toBe(1);
         expect(props.scanlists.supScanlist.start()).toBeNull();
         await showPage(unit, 'USR', 1);
@@ -778,9 +780,10 @@ describe('the type before the user waypoint list is built', () => {
         return {unit, props, gate};
     }
 
-    it('a stored waypoint is no empty state: the type shows the saved waypoint once the list answers, never the ident 0', async () => {
+    it('a stored waypoint is no empty state: the type shows the saved waypoint, never the ident 0', async () => {
         const {unit, gate} = await heldListUnit();
-        expect(pageRows(unit)[0]).not.toBe(' 0     USR at:  ');
+        //The power-on loaded the saved waypoint from the repository already, before the list answers (LastWaypoints)
+        expect(pageRows(unit)[0]).toBe(' 9B             ');
         gate.open();
         await gate.drain(() => unit.ticks(0));
         await unit.ticks(2);
@@ -790,7 +793,8 @@ describe('the type before the user waypoint list is built', () => {
     });
 
     it('a fresh state shows USR 1 with a blank ident until the list answers, not USR 0', async () => {
-        const {unit, gate} = await heldListUnit();
+        //Nothing saved: the type takes the list's first entry, which is still to come
+        const {unit, gate} = await heldListUnit(false);
         expect(mainPage(unit).getPage()).toBeInstanceOf(Usr1Page);
         expect(pageRows(unit)[0]).toBe(BLANK);
         expect(pageId(unit)).toBe('USR 1 ');

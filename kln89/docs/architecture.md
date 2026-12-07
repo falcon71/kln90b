@@ -84,7 +84,12 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
     `NearestStateTick`, `ModeController`, `NavCalculator`, NAV 3's `FlightTimer`, the `CourseMessage` and last the
     message handler; and as its signal tickable the 16 Hz tick of the D-bar output (Core 2, Core 13).
 11. **Ends the boot:** a power-on recorded while the boot waited runs now what a power-on runs (`bootPowerOn`, below),
-    and `pageManager.bootDone(props)` goes on with the start-up that waited.
+    and `pageManager.bootDone(props)` goes on with the start-up that waited. When the recorded power-on is the forced
+    one of a start with the engine running and the restore of the last active waypoint did not hang, the boot first
+    waits for the saved last waypoints of the waypoint pages (`LastWaypoints`, below), at most
+    `LAST_WAYPOINTS_WAIT_MS` (10 s, shorter than the hang time, because a load that hangs here fails nothing), so that
+    the frame never shows a waypoint page before its waypoint. After a hang the failed self test shows at once. A
+    type's first list entry, for a type with nothing saved, is not awaited.
 12. Publishes **`propsReady`** (`PropsReadyEvent`) with the props.
 
 **A hung boot fails the self test** (spec of session 8b, section 7.6; as the KLN 90B's Turn-On page, #416). At the hang
@@ -106,11 +111,13 @@ power with its ride-through, the power cycle count, the memory loss and the powe
     - **`onPowerOn`:** before the boot is done it only records the power-on; after it, it runs `bootPowerOn(evt)`:
       first `memory.reset(evt)`, then `courseMessage.onPowerOn()` (UI 13), then the pending failure of a hung boot
       (above), then `nearestLists.requestSearch()`, so that each nearest list searches at the next calculation tick
-      (Core 11), the SUA list's `onPowerOn()`, and the `init()` of every scan list, not awaited, its error to
-      `reportErrors` (Core 11). Then, in both cases, `pageManager.startPowerOn(props, forced)` (props null while the
-      boot is not done; `forced` for the power-on of a start with the engine running). The memory is reset here and
-      not on the power event, because the callback runs first and the first page must not be built on what the last
-      power-on left. The boot's end runs the recorded power-on's `bootPowerOn`.
+      (Core 11), the SUA list's `onPowerOn()`, the `init()` of every scan list, not awaited, its error to
+      `reportErrors` (Core 11), and last the preload of each waypoint page's last waypoint (`LastWaypoints.onPowerOn`,
+      UI 10), whose promise of the saved waypoints `bootPowerOn` returns. Then, in both cases,
+      `pageManager.startPowerOn(props, forced)` (props null while the boot is not done; `forced` for the power-on of
+      a start with the engine running). The memory is reset here and not on the power event, because the callback
+      runs first and the first page must not be built on what the last power-on left. The boot's end runs the
+      recorded power-on's `bootPowerOn`.
     - **`onPowerOff`:** forgets a recorded power-on, clears the message handler (a message belongs to the power-on in
       which it was posted) and calls `pageManager.powerOff()`, which shows the `NullPage`.
     - Both publish their exceptions as `error` themselves (UI 6).
@@ -445,9 +452,10 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   creation, a move and a deletion reach it. The airport list has no class filter, so it holds the heliports (the
   nearest airport list leaves them out, below). Each
   list's `init()` runs at every power-on in the background (Core 1): the KLN 90B holds its Turn-On page until the
-  lists are ready, the KLN 89 has no such gate, so a waypoint page shows a blank ident and dashes until its list has
-  answered (UI 10). A rejected `init()` goes to the error page. `getNextWithPrefix` of the core steps within the
-  idents of a prefix.
+  lists are ready, the KLN 89 has no such gate. Each type's last waypoint loads at the power-on beside it
+  (`LastWaypoints`, UI 10), and the first list entry of a type with nothing saved once the list has answered; a page
+  shown before that shows a blank ident and dashes. A rejected `init()` goes to the error page. `getNextWithPrefix` of
+  the core steps within the idents of a prefix.
 - **The magnetic model** (`props.magvar`): the core's `KLNMagvar` over the receiver's position (`gps.coords`) and
   `memory.magvar` (Core 6). It ticks in `InputsTick` (Core 2). `trueToMag` with the variation at the present position
   gives the bearings, and `KLNMagvar.getReferenceMagvar` the variation of a reference: a VOR's own, the model's at the
@@ -1174,10 +1182,18 @@ type shares.
   waypoint the page showed (the trainer), also when the page left was entered after a page turn: the page takes
   what it shows as that waypoint at every display tick, because the page tree builds the next page before the page
   left gives its waypoint back (a bug of session 4, fixed in session 5).
-- **Before the list answered.** The scan lists are built at every power-on in the background (Core 11). Until the
-  type's list has its first entry, the page shows a blank ident and the dashes, and the scan does nothing; then the
-  page's display tick loads the saved last waypoint, or the list's first entry when none is saved or the saved one no
-  longer loads, once per page instance. An empty list leaves the dashes.
+- **The first waypoint after a power-on.** `data/LastWaypoints.ts` loads each type's last waypoint at every power-on,
+  after the memory reset, into the type's state (the maintainer's sim check of 2026-12-07: a page that loaded it only
+  when first shown showed dashes for about a second, after every power cycle): the saved last waypoint when it loads
+  and is one of the type's (`WAYPOINT_KINDS`, whose rules the page idents of APT and VOR share), else the scan list's
+  first entry once the list has answered (the lists are built at every power-on in the background, Core 11), else
+  nothing. An answer fills the state only while the state is fresh and the power-on that asked is current: a change
+  of the pilot's, a power-off or a later power-on drops it. Once the list has answered, the scan is synced to the
+  waypoint the state shows then, because the list's build undoes an earlier sync. A start with the engine running
+  waits for the saved waypoints (Core boot, step 11); by the knob the start-up pages cover the load. **The page's
+  fallback:** a page shown while its type's state is still fresh shows a blank ident and the dashes, and the scan does
+  nothing; once the type's list has its first entry the page's display tick loads the waypoint by the same rule
+  (`restoreSavedWaypoint`, `loadListEntry`), once per page instance. An empty list leaves the dashes.
 - **The scan** with the cursor off (`scanLeft`/`scanRight`) steps the list from the waypoint shown, or from
   `lastMatch`, and stops at both ends; in front of the list's first entry lies the type's nearest list (UI 12). It
   has the KLN 90B's `ScanHandler` with its speed-up, but takes every event: a

@@ -70,6 +70,7 @@ import {NavCalculator} from "@klncore/data/navdata/NavCalculator";
 import {CourseMessage} from "./data/CourseMessage";
 import {FlightTimer} from "./data/FlightTimer";
 import {SignalOutputFillterTick} from "@klncore/services/SignalOutputFillterTick";
+import {LastWaypoints} from "./data/LastWaypoints";
 
 /**
  * The key codes of the plus and the minus key of the main block, which the sim's KeyCode does not name. They are the
@@ -80,6 +81,14 @@ const KEY_MAIN_MINUS = 189;
 
 /** How often the pending facility calls are looked at, in ms */
 const PENDING_CHECK_MS = 1000;
+
+/**
+ * How long, in ms, the boot of a start with the engine running waits at most for the saved last waypoints of the
+ * waypoint pages (LastWaypoints), under the Power-On page. Shorter than HANG_TIME_MS, because a load that hangs here
+ * fails nothing: the page loads its waypoint itself later. A boot that hung on the last active waypoint does not wait
+ * here at all (a call of the builder, 2026-12-07)
+ */
+export const LAST_WAYPOINTS_WAIT_MS = 10000;
 
 /**
  * The scan lists of the waypoint pages: `sup` is the user waypoints' list, which follows the repository through its sync
@@ -264,11 +273,12 @@ export class KLN89BCore {
 
     /**
      * The sim's facility database can leave a call pending forever, its initialization or a later search. The boot
-     * waits only for the restore of the last active waypoint, at most HANG_TIME_MS, and fails the self test when it
-     * hangs (restoreLastActiveWaypoint); every other call is not awaited, and a page that needs one stays blank. A call
-     * pending for more than HANG_TIME_MS is logged once, because the KLN 89 shows no text for it (no source has one,
-     * spec of session 2, section 11). A timer of its own looks, since the calculation tick runs only while the unit is
-     * powered and the initialization can hang with the unit off.
+     * waits for the restore of the last active waypoint, at most HANG_TIME_MS, and fails the self test when it hangs
+     * (restoreLastActiveWaypoint); a start with the engine running whose restore did not hang also for the saved last
+     * waypoints of the waypoint pages, at most LAST_WAYPOINTS_WAIT_MS, which fails nothing. Every other call is not
+     * awaited, and a page that needs one stays blank. A call pending for more than HANG_TIME_MS is logged once, because
+     * the KLN 89 shows no text for it (no source has one, spec of session 2, section 11). A timer of its own looks,
+     * since the calculation tick runs only while the unit is powered and the initialization can hang with the unit off.
      */
     private watchPendingCalls(): void {
         const logged = new Set<PendingCall>();
@@ -341,8 +351,12 @@ export class KLN89BCore {
         //The power supply before the awaited work below, as KLN90BCore.asyncInit builds it before its restore (spec of
         //session 8b, section 7.6): a power-on before the boot is done is recorded and shows the Power-On page, which covers
         //the wait; the boot's end runs what a power-on runs (bootPowerOn) and goes on with the start-up
-        let bootPowerOn: ((evt: PowerEventData) => void) | null = null;
+        let bootPowerOn: ((evt: PowerEventData) => Promise<void>) | null = null;
         let recordedPowerOn: PowerEventData | null = null;
+        //Whether the recorded power-on is the forced one of a start with the engine running
+        let recordedForced = false;
+        //The preload of the last waypoints, once the services exist
+        let lastWaypoints: LastWaypoints | null = null;
         let props: PageProps | null = null;
         //Set only around the power supply's forced power-on of a start with the engine running, so that this one power-on
         //skips the start-up; a later power-on by the knob runs it
@@ -361,8 +375,9 @@ export class KLN89BCore {
                 try {
                     if (bootPowerOn === null) {
                         recordedPowerOn = evt;
+                        recordedForced = forcingReadyToUse;
                     } else {
-                        bootPowerOn(evt);
+                        reportErrors(bootPowerOn(evt), this.bus);
                     }
                     //The start with the engine running shows the frame without any start-up page once the boot is done
                     //(spec of session 2, section 4, as the KLN 90B's KLN90BCore does)
@@ -374,6 +389,8 @@ export class KLN89BCore {
             onPowerOff: () => {
                 try {
                     recordedPowerOn = null;
+                    //An answer of the last waypoints that comes while the unit is off changes nothing
+                    lastWaypoints?.onPowerOff();
                     //A message describes the power-on in which it was posted (MessageHandler.clear)
                     this.messageHandler.clear();
                     this.pageManager.powerOff();
@@ -428,6 +445,8 @@ export class KLN89BCore {
 
         const clock = new ReceiverClock(gps);
         const scanlists = new Scanlists(facilityLoader, this.bus, SCANLIST_TYPES);
+        const preload = new LastWaypoints(userSettingManager, facilityLoader, memory, scanlists, this.bus);
+        lastWaypoints = preload;
         //The variation at the receiver's position. The KLN 89 has no variation of the pilot's and no OBS mode yet
         const magvar = new KLNMagvar(() => gps.coords, memory.magvar);
         const modeController = new ModeController(this.bus, memory.nav, fpl0, planeSettings, sensors, magvar);
@@ -500,7 +519,7 @@ export class KLN89BCore {
         ]);
 
         //What every power-on runs once the services exist. The memory first: the first page must not be built on what the
-        //last power-on left
+        //last power-on left. Ends when the saved last waypoints of the waypoint pages have answered
         bootPowerOn = evt => {
             memory.reset(evt);
             //No course message for a Direct To kept over a short power-off (design of session 8b, section 7.5)
@@ -518,21 +537,54 @@ export class KLN89BCore {
             nearestSua.onPowerOn();
             //Each list is built again at every power-on, in the background: no page waits for it, as the
             //KLN 90B's Turn-On page does (spec of session 4, section 5). A list not built answers at once
-            for (const list of [scanlists.aptScanlist, scanlists.vorScanlist, scanlists.ndbScanlist, scanlists.intScanlist, scanlists.supScanlist]) {
-                reportErrors(list.init(), this.bus);
+            const listInits = {
+                apt: scanlists.aptScanlist.init(),
+                vor: scanlists.vorScanlist.init(),
+                ndb: scanlists.ndbScanlist.init(),
+                int: scanlists.intScanlist.init(),
+                usr: scanlists.supScanlist.init(),
+            };
+            for (const init of [listInits.apt, listInits.vor, listInits.ndb, listInits.int, listInits.usr]) {
+                reportErrors(init, this.bus);
             }
+            //The last waypoint of each waypoint page loads now, so that a page shows it when it is first shown (the
+            //maintainer's sim check, 2026-12-07)
+            return preload.onPowerOn(listInits);
         };
         props = readyProps;
         if (recordedPowerOn !== null) {
             const evt: PowerEventData = recordedPowerOn;
+            const forced = recordedForced;
             recordedPowerOn = null;
-            bootPowerOn(evt);
+            const savedLoaded = bootPowerOn(evt);
+            if (forced && !restored.hung) {
+                //The frame of a start with the engine running shows no waypoint page before its waypoint: the Power-On
+                //page covers the saved last waypoints too, at most LAST_WAYPOINTS_WAIT_MS. A list's first entry, for a
+                //type without a saved waypoint, may still load after the frame shows. After a hang the database has
+                //already held the boot for HANG_TIME_MS, and the failed self test shows at once
+                await this.waitAtMost(savedLoaded, LAST_WAYPOINTS_WAIT_MS);
+            } else {
+                reportErrors(savedLoaded, this.bus);
+            }
         }
         //The start-up that waited goes on: the frame of a forced power-on, the Self Test page of one by the knob
         this.pageManager.bootDone(readyProps);
         console.log(`KLN 89B ${VERSION} ready`);
 
         this.bus.getPublisher<PropsReadyEvent>().pub("propsReady", readyProps);
+    }
+
+    /** Waits for the promise, at most the time given; it never rejects */
+    private async waitAtMost(promise: Promise<void>, ms: number): Promise<void> {
+        let timer: number | undefined;
+        const bound = new Promise<void>(resolve => {
+            timer = window.setTimeout(resolve, ms);
+        });
+        try {
+            await Promise.race([promise.catch(e => this.reportError(e)), bound]);
+        } finally {
+            window.clearTimeout(timer);
+        }
     }
 
     /**

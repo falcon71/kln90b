@@ -8,6 +8,8 @@ export interface GatedCall {
     readonly description: string;
     /** Lets the call answer from the memory client, as the memory client answers now */
     release(): void;
+    /** Lets the call fail, as a load of a waypoint the database does not have (or no longer has) fails */
+    fail(): void;
 }
 
 /**
@@ -105,6 +107,15 @@ export class GatedFacilityClient {
         return this.gate(`search ${ident}`, () => this.memory.searchByIdentWithIcaoStructs(filter, ident, maxItems));
     }
 
+    /** Takes the call out of the calls held */
+    private take(call: GatedCall): void {
+        const at = this.held.indexOf(call);
+        if (at === -1) {
+            throw new Error(`GatedFacilityClient: "${call.description}" was released already`);
+        }
+        this.held.splice(at, 1);
+    }
+
     private gate<T>(description: string, answer: () => Promise<T>): Promise<T> {
         if (!this.closed) {
             return answer();
@@ -113,12 +124,12 @@ export class GatedFacilityClient {
             const call: GatedCall = {
                 description,
                 release: () => {
-                    const at = this.held.indexOf(call);
-                    if (at === -1) {
-                        throw new Error(`GatedFacilityClient: "${description}" was released already`);
-                    }
-                    this.held.splice(at, 1);
+                    this.take(call);
                     answer().then(resolve, reject);
+                },
+                fail: () => {
+                    this.take(call);
+                    reject(new Error(`GatedFacilityClient: "${description}" failed by the test`));
                 },
             };
             this.held.push(call);

@@ -483,12 +483,15 @@ describe('leaving on an ident without a match after a page turn', () => {
 describe('APT 5 entered from APT 6', () => {
     it('shows its first sub-page for an airport that comes later than the next draw', async () => {
         //The first airport's load is held, so APT 6 and then APT 5 show no airport; APT 5 is entered backwards, which asks
-        //for its last sub-page at the next draw only
+        //for its last sub-page at the next draw only. The power-on loaded the airport already (LastWaypoints): the
+        //state is made fresh again, as for a type whose load at the power-on has not answered, so that the page loads
+        //it
         const gate = new GatedFacilityClient(new MemoryFacilityClient(testDatabase()));
-        const {unit} = await poweredUnit({
+        const {unit, props} = await poweredUnit({
             facilities: testDatabase(), facilityClient: gate.asClient(),
             storage: {[LAST_APT]: icaoV2(testFacility('ZBAA', 'A'))},
         });
+        Object.assign(props.memory.aptPage, {facility: null, ident: '', lastMatch: null, nearest: false});
         gate.close();
         await showPage(unit, 'APT', 6);
         await unit.ticks();

@@ -254,8 +254,11 @@ describe('the VOR pages before the list answered', () => {
 
     it('scan nothing while the first entry loads, and keep a click when its load answers later', async () => {
         const {unit, gate} = await gatedVorUnit(null, true);
-        //The list's build ends without a display tick, so the page starts its load only in the next one
+        //The list's build ends without a display tick, so the page starts its load only in the next one. The power-on
+        //has loaded the first entry meanwhile (LastWaypoints): the state is made fresh again, as for a type whose load
+        //at the power-on has not answered, so that the page loads it itself
         await gate.drain(() => flush(unit));
+        Object.assign(mainPage(unit).getPage().props.memory.vorPage, {facility: null, ident: '', lastMatch: null, nearest: false});
         await unit.ticks();
         expect(gate.descriptions()).toEqual(['get BAE']);
         unit.panel.pullScan();

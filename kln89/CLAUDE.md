@@ -9,9 +9,10 @@ The unit starts as the real one does: a power-on by the knob runs the dark scree
 logo, the Power-On page, and then the Self Test, Initialization, VFR and Data Base pages, each closed with ENT, before
 the frame of its screen shows; a flight that starts with the engine running shows the Power-On page, without the
 animation, until the boot is done, and then the frame (after a hung boot the Self Test page). The boot waits for the
-last active waypoint, and the Power-On page covers the wait; a boot whose restore of the last active waypoint hangs
-fails the self test. The first page of the frame is APT 5 of the last active waypoint when that is an airport, else NAV 1. The frame has
-the status column, the page bar and the page id. The knobs walk the page types and their pages. NAV 1 (the navigation
+last active waypoint, with the engine running also for the saved last waypoint of each waypoint page, and the
+Power-On page covers the wait; a boot whose restore of the last active waypoint hangs fails the self test. The first
+page of the frame is APT 5 of the last active waypoint when that is an airport, else NAV 1. The frame has the status
+column, the page bar and the page id. The knobs walk the page types and their pages. NAV 1 (the navigation
 to the active waypoint, with the deviation indicator), NAV 2 (the present position from a reference or as coordinates,
 and the Save page that stores it as a user waypoint), NAV 3 (the time, the departure, the ETA and the flight time),
 OTH 1
@@ -223,7 +224,8 @@ document of `docs/`, not only in the roadmap.
   `Fail`, the message `Data base Error:Publ` / `Data Not Usable` / `Service Required` is listed, and the boot goes on
   without the waypoint; an answer that comes later changes nothing. Apart from that wait a timer of its own logs every
   facility call that has not answered after 60 s; the scan lists, the nearest lists and the SUA list start in the
-  background and are not awaited.
+  background and are not awaited. A start with the engine running also waits for the saved last waypoints of the
+  waypoint pages (below), at most `LAST_WAYPOINTS_WAIT_MS` (10 s), which fails nothing; not after a hang.
 - **Power and start-up:** the power supply calls back before its power event: at a power-on the memory is reset first
   and then the page manager starts the `PowerOnPage`, which runs the dark screen, the animation, the logo and the
   Power-On page by its own timer (`pages/StartupTiming.ts` has the times) and then starts `MainPage` with the Self
@@ -238,9 +240,13 @@ document of `docs/`, not only in the roadmap.
   called after `forceReadyToUse()` has returned, because that power-on's power event resets the receiver). The first
   page of the frame is APT 5 of the last active waypoint when it is an airport, else NAV 1
   (`PageManager.startMainPage`). Every power-on also builds the scan lists in
-  the background; no page waits for them, and a waypoint page shows a blank ident and dashes until its list has
-  answered. At a power-off the page manager shows the `NullPage`. The unit follows only its knob until session 9 reads
-  the aircraft's power.
+  the background, and loads the last waypoint of each waypoint page into the type's state (`data/LastWaypoints.ts`:
+  the saved one, else the list's first entry once the list has answered), so that a page shows its waypoint when it
+  is first shown; a start with the engine running holds the Power-On page for the saved ones, at most
+  `LAST_WAYPOINTS_WAIT_MS`, unless the restore of the last active waypoint hung. A waypoint page shown before its
+  type's load has answered shows a blank ident and dashes and loads the waypoint itself by the same rule once its list
+  has answered. At a power-off the page manager shows the `NullPage`. The unit follows only its knob until session 9
+  reads the aircraft's power.
 - **Ticks:** the core's `TickController` runs the display at 250 ms; every fourth tick is the dark phase of every
   flash. The calculation tick of 1 s runs `InputsTick`, in the KLN 90B's order: the core's `IndicatorInputs` (the
   indicator, then the heading), the receiver, then `Airdata`, and then `KLNMagvar` at the receiver's new position;

@@ -1077,6 +1077,11 @@ message and the flight timer. Against the plan and the roadmap's block:
   `report-session-8b-nav.md`.
 - **No tick cost was measured:** the only new search is NAV 2's nearest VOR every 10 s while the page shows, the
   search INT 2 and USR 2 already run, and the prompt's check of each message is a few comparisons per display tick.
+- **The last waypoint of each waypoint page loads at the power-on** (the maintainer's sim check after the close,
+  2026-12-07): a waypoint page loaded its type's last waypoint only when it was first shown, so it showed dashes for
+  about a second, also after every power cycle. `data/LastWaypoints.ts` now loads each type's saved waypoint, or the
+  scan list's first entry, at every power-on; a start with the engine running waits for the saved ones under the
+  Power-On page, at most 10 s and not after a hung boot.
 - **The calls of the session** are in "Left for later" ("No source: the calls of session 8b").
 
 **Goal:** the rest of the old block 8: the unit tells the pilot its messages, shows NAV 2 and NAV 3, and keeps the

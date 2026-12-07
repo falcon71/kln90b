@@ -12,6 +12,7 @@ import {NearestType} from "../data/navdata/NearestLists";
 import {nearestRank} from "../data/navdata/NearestStates";
 import {RankField} from "../controls/RankField";
 import {ACTIVE_ARROW} from "../data/Format";
+import {isFresh, loadListEntry, restoreSavedWaypoint} from "../data/LastWaypoints";
 
 type ScrollDirection = -1 | 1;
 
@@ -114,11 +115,6 @@ class ScanHandler {
     }
 }
 
-/** A state that nothing has filled yet: no waypoint, no typed ident, nothing matched before */
-function isFresh(state: WaypointPageState): boolean {
-    return state.facility === null && state.ident === '' && state.lastMatch === null;
-}
-
 /**
  * The base of the pages of one waypoint type, APT, VOR, NDB, INT and USR (3-45 to 3-57, the ident 3-13 and 3-21, the scan
  * 3-23; spec of session 4, section 8): the waypoint or the typed ident from the volatile memory, the page ident
@@ -126,10 +122,12 @@ function isFresh(state: WaypointPageState): boolean {
  *
  * - **The state.** The page shows the type's WaypointPageState and changes it only through changeFacility. The state
  *   outlives the page: the type's other page and a later visit show the same waypoint.
- * - **Before the list answered** (spec section 5): the scan lists are built at every power-on in the background. Until
- *   the type's list has its first entry and the page has loaded its waypoint, the page shows a blank ident and the
- *   dashes. Then the page takes the saved last waypoint, or the list's first entry when none is saved or the saved one
- *   no longer loads, without any input. An empty list leaves the dashes.
+ * - **The first waypoint after a power-on** (spec section 5; the maintainer's sim check, 2026-12-07): the power-on
+ *   loads each type's last waypoint into the type's state (LastWaypoints), so that the page shows it from its first
+ *   display tick. A page shown while its type's state is still fresh (that load has not answered) shows a blank ident
+ *   and the dashes, and once the type's list has its first entry loads the waypoint itself by the same rule: the saved
+ *   last waypoint, or the list's first entry when none is saved or the saved one no longer loads, without any input.
+ *   An empty list leaves the dashes.
  * - **An ident without a match** shows the typed characters and the dashes. Leaving the page, also to the type's other
  *   page, brings back the last waypoint the page really showed (the trainer, 2026-12-05).
  * - **The scan** with the cursor off, or on the first ident cell (the KLN 89 trainer, 2026-12-05), steps the list from
@@ -632,24 +630,19 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
         reportErrors(this.restore(++this.restoreCount), this.props.bus);
     }
 
+    /** The rule of the preload (LastWaypoints), which the page shares: the saved waypoint, else the list's first entry */
     private async restore(count: number): Promise<void> {
+        const accepts = (facility: Facility): boolean => this.selector().accepts(facility);
         //SavedWaypoint clears a saved waypoint that does not resolve, while this load is still the page's
-        const saved = await this.savedWaypoint().restore(this.props.facilityLoader, () => count === this.restoreCount);
-        let facility = saved !== null && this.selector().accepts(saved) ? saved : null;
+        let facility = await restoreSavedWaypoint(this.savedWaypoint(), this.props.facilityLoader, accepts, () => count === this.restoreCount);
         if (facility === null && count === this.restoreCount) {
             const start = this.scanlist().start();
-            facility = start === null ? null : await this.load(start);
+            facility = start === null ? null : await loadListEntry<T>(start, this.props.facilityLoader, accepts);
         }
         if (count !== this.restoreCount || !isFresh(this.state()) || facility === null) {
             return;
         }
         this.changeFacility(facility, facility.icaoStruct.ident);
-    }
-
-    /** The list's entry as one of the page's waypoints, or null when it does not load as one */
-    private async load(icao: IcaoValue): Promise<T | null> {
-        const facility = await this.props.facilityLoader.tryGetFacility(ICAO.getFacilityTypeFromValue(icao), icao);
-        return facility !== null && this.selector().accepts(facility) ? facility : null;
     }
 
     tick(blink: boolean): void {

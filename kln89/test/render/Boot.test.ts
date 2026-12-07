@@ -21,6 +21,7 @@ afterEach(() => {
 
 const KLO = testDatabase().find(f => f.icaoStruct.ident === 'KLO' && ICAO.getFacilityTypeFromValue(f.icaoStruct) === FacilityType.VOR)!;
 const ACTIVE_WAYPOINT_KEY = 'KLN89B.TEST.profile_1.activeWaypoint';
+const LAST_VOR_KEY = 'KLN89B.TEST.profile_1.lastVor';
 const HANG_MESSAGE = ['Data base Error:Publ', 'Data Not Usable', 'Service Required'];
 
 interface GatedBoot {
@@ -198,6 +199,16 @@ describe('a boot that hangs fails the self test (spec of session 8b, section 7.6
         expect(props()!.memory.nav.startPageWaypoint).toBeNull();
         expect(messages(props()!)).toEqual([HANG_MESSAGE]);
         expect(unit.errors).toHaveLength(1);
+    });
+
+    it('engine running with a saved last waypoint: the Self Test page shows Fail at the hang, without a second wait (a call of the builder)', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const {unit} = await gatedBoot({engineRunning: true, storage: {[ACTIVE_WAYPOINT_KEY]: icaoV2(KLO), [LAST_VOR_KEY]: icaoV2(KLO)}});
+        await unit.advance(HANG_TIME_MS);
+        await unit.ticks();
+        expect(unit.errors).toHaveLength(1);
+        expect(mainPage(unit).getOverlayPage()).toBeInstanceOf(SelfTestPage);
+        expect(unit.screen.text()[3]).toBe('ANNUN ON     Fail  Ok? ');
     });
 
     it('by the knob: the Self Test page shows Fail', async () => {
