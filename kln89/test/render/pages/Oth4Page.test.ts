@@ -1,11 +1,14 @@
 import {describe, expect, it, vi} from 'vitest';
-import {ICAO} from '@microsoft/msfs-sdk';
+import {FacilityType, ICAO} from '@microsoft/msfs-sdk';
+import {airport} from '@klncore/testing/navdata/builders';
 import {USER_WAYPOINT} from '@klncore/data/navdata/IcaoBuilder';
 import {flashLooks, mainPage, poweredUnit} from '../../harness/pages';
 import {HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask as areaMask, pageRows, showPage} from '../../harness/waypointPages';
 import {addUserWaypoint} from '../../harness/userWaypoints';
+import {directTo} from '../../harness/navigation';
+import {ACTIVE_ARROW} from '../../../src/data/Format';
 import {REMARK_LINE_LENGTH} from '../../../src/settings/KLN89BUserRemarkSettings';
 import {PageProps} from '../../../src/pages/Page';
 import {Oth4Page} from '../../../src/pages/Oth4Page';
@@ -446,6 +449,78 @@ describe('OTH 4', () => {
         }
         await unit.ticks();
         expect(pageRows(unit)).toEqual([HEADER, row('9A'), row('9B'), BLANK]);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('OTH 4 and the active waypoint (the trainer, 2026-12-06; design of session 8b, section 10)', () => {
+    /** The cells 0 to 5 of status rows 2 and 3 */
+    const scratchpad = (unit: HeadlessUnit) => unit.screen.text().slice(2).map(r => r.substring(0, 6));
+    /** A row with the arrow in cell 19 of the screen, the 13th of the area's 16 cells */
+    const arrowRow = (ident: string, arrow: string) => `      ${ident.padEnd(5, ' ')} ${arrow}   `;
+
+    /** The unit of waypoints 9A, 9B, AA with a Direct To to 9B */
+    async function activeUnit() {
+        const booted = await oth4Unit(['9A', '9B', 'AA']);
+        const target = booted.props.facilityRepository.get(ICAO.value('U', USER_WAYPOINT, '', '9B'))!;
+        directTo(booted.props, {lat: 46, lon: 7}, target);
+        await booted.unit.ticks();
+        return {...booted, target};
+    }
+
+    it('marks the active waypoint with the arrow in cell 19 and no other, and the arrow goes with the Direct To', async () => {
+        const {unit, props} = await activeUnit();
+        expect(pageRows(unit)).toEqual([HEADER, row('9A'), arrowRow('9B', ACTIVE_ARROW), row('AA')]);
+        expect(ACTIVE_ARROW).toBe('\u25B6');
+        props.memory.nav.activeWaypoint.cancelDirectTo();
+        await unit.ticks();
+        expect(props.memory.nav.activeWaypoint.getActiveWpt()).toBeNull();
+        expect(pageRows(unit)).toEqual([HEADER, row('9A'), row('9B'), row('AA')]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CLR on the active waypoint shows Active Wpt in reverse video, opens no question and keeps the waypoint', async () => {
+        const {unit, props} = await activeUnit();
+        unit.panel.crsr();
+        unit.panel.outer(1);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(scratchpad(unit)).toEqual(['Active', ' Wpt  ']);
+        expect(unit.screen.mask().slice(2).map(r => r.substring(0, 6))).toEqual(['IIIIII', 'IIIIII']);
+        expect(pageRows(unit)[2]).toBe(arrowRow('9B', ACTIVE_ARROW));
+        unit.panel.ent();
+        await unit.ticks();
+        expect(repositoryIdents(props)).toEqual(['9A', '9B', 'AA']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CLR on another row asks as before', async () => {
+        const {unit, props} = await activeUnit();
+        unit.panel.crsr();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(pageRows(unit)[1]).toBe(question('9A'));
+        expect(scratchpad(unit)).not.toEqual(['Active', ' Wpt  ']);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(repositoryIdents(props)).toEqual(['9B', 'AA']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('an airport of the same ident as a user waypoint is not the active waypoint of its row: no arrow, CLR asks', async () => {
+        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), airport('9B', 47, 8)]});
+        ['9A', '9B', 'AA'].forEach((ident, i) => addUserWaypoint(props, ident, 46 + i / 10, 7 + i / 10));
+        const apt = (await props.facilityLoader.getFacility(FacilityType.Airport, ICAO.value('A', '', '', '9B')));
+        directTo(props, {lat: 46, lon: 7}, apt);
+        await showPage(unit, 'OTH', 4);
+        await unit.ticks();
+        expect(props.memory.nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident).toBe('9B');
+        expect(pageRows(unit)).toEqual([HEADER, row('9A'), row('9B'), row('AA')]);
+        unit.panel.crsr();
+        unit.panel.outer(1);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(pageRows(unit)[2]).toBe(question('9B'));
         expect(unit.errors).toEqual([]);
     });
 });

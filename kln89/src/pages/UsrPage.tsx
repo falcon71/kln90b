@@ -3,17 +3,14 @@ import {
     FacilityType,
     FSComponent,
     GeoPoint,
-    ICAO,
     MagVar,
     UnitType,
     UserFacility,
-    UserFacilityType,
     VNode,
 } from "@microsoft/msfs-sdk";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {reportErrors} from "@klncore/ErrorEvent";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
-import {buildIcaoStruct, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 import {PageProps, UIElementChildren} from "./Page";
 import {CursorController, Field} from "./CursorController";
 import {WaypointPage} from "./WaypointPage";
@@ -22,7 +19,6 @@ import {NearestType} from "../data/navdata/NearestLists";
 import {FourLinePage} from "./FourLinePage";
 import {UserWaypointCreation, UsrPageState, WaypointPageState} from "../data/VolatileMemory";
 import {Button} from "../controls/Button";
-import {ScratchpadMessage, showScratchpad} from "../controls/StatusColumn";
 import {UserSelector} from "../controls/selects/UserSelector";
 import {LatitudeEditor} from "../controls/editors/LatitudeEditor";
 import {LongitudeEditor} from "../controls/editors/LongitudeEditor";
@@ -32,6 +28,8 @@ import {RemarkRows} from "./RemarkRows";
 import {WaypointEditor} from "../controls/editors/WaypointEditor";
 import {RadialEditor} from "../controls/editors/RadialEditor";
 import {DistanceEditor} from "../controls/editors/DistanceEditor";
+import {measureFromReference} from "../data/ReferenceMeasure";
+import {moveUserWaypoint, storeUserWaypoint} from "../data/UserWaypointCreation";
 
 /** The glyph of a cell that is not entered: the underscore of the editors */
 const NOT_ENTERED = '_';
@@ -39,10 +37,6 @@ const NOT_ENTERED = '_';
 /** A USR page class, which a swap builds over the same state */
 type UsrPageClass = new (props: PageProps, approval?: UserFacility | null, own?: UsrPageState | null) => UsrPage;
 
-/** The scratchpad message of a creation in a full user data base (appendix C) */
-const USR_DB_FULL: ScratchpadMessage = ['USR DB', 'Full'];
-/** The message of the error KLNFacilityRepository.add throws when it holds its limit of user waypoints */
-const REPOSITORY_FULL = 'Repository is full';
 
 /**
  * The newest USR page built over each state. The tree controller and a swap build the new page before the page it
@@ -235,35 +229,15 @@ export abstract class UsrPage extends WaypointPage<UserFacility> {
     }
 
     /**
-     * Creates the user waypoint of the ident shown at the position and adds it to the repository, which publishes it: the
-     * persistor saves it and the scan list takes it. In a full data base nothing is created and the scratchpad shows
-     * `USR DB` / `Full` (appendix C; spec section 10). A waypoint of the ident that is stored already, by another
-     * instrument while the creation ran say, is never replaced: it is returned as it is, for the page to show (a call;
-     * the repository's add would replace it without a word)
+     * Creates the user waypoint of the ident shown at the position (storeUserWaypoint, which the Save page of NAV 2
+     * shares): in a full data base nothing is created and the scratchpad shows `USR DB` / `Full`, and a waypoint of the
+     * ident stored already is returned as it is
      * @param lat the latitude in degrees, north positive
      * @param lon the longitude in degrees, east positive
      * @returns the waypoint, or null when the data base is full
      */
     public createWaypoint(lat: number, lon: number): UserFacility | null {
-        const icaoStruct = buildIcaoStruct('U', USER_WAYPOINT, this.ident.trim());
-        const stored = this.props.facilityRepository.get(icaoStruct);
-        if (stored !== undefined) {
-            return stored as UserFacility; //The ICAO of a user waypoint (type U, region USER_WAYPOINT) names only those
-        }
-        const facility: UserFacility = {
-            icao: ICAO.valueToStringV2(icaoStruct), icaoStruct, name: '', lat, lon, region: USER_WAYPOINT, city: '',
-            isTemporary: false, userFacilityType: UserFacilityType.LAT_LONG,
-        };
-        try {
-            this.props.facilityRepository.add(facility);
-        } catch (e) {
-            if (e instanceof Error && e.message === REPOSITORY_FULL) {
-                showScratchpad(this.props.bus, USR_DB_FULL);
-                return null;
-            }
-            throw e;
-        }
-        return facility;
+        return storeUserWaypoint(this.props, this.ident, lat, lon);
     }
 
     /**
@@ -404,10 +378,7 @@ export class Usr1Page extends UsrPage {
         if (facility === null || lat === undefined || lon === undefined) {
             return;
         }
-        this.props.facilityRepository.update(facility, waypoint => {
-            waypoint.lat = lat;
-            waypoint.lon = lon;
-        });
+        moveUserWaypoint(this.props, facility, lat, lon);
     }
 
     protected changeFacility(facility: UserFacility | null, ident: string): void {
@@ -653,10 +624,7 @@ export class Usr2Page extends UsrPage {
         if (placed === null) {
             return;
         }
-        this.props.facilityRepository.update(facility, waypoint => {
-            waypoint.lat = placed.lat;
-            waypoint.lon = placed.lon;
-        });
+        moveUserWaypoint(this.props, facility, placed.lat, placed.lon);
         //The page's own move searches nothing: the values it placed the waypoint by stay
         this.searchedLat = facility.lat;
         this.searchedLon = facility.lon;
@@ -668,10 +636,7 @@ export class Usr2Page extends UsrPage {
      * (2026-12-05, Q12)
      */
     private static measure(reference: Facility, facility: Facility): ReferenceValues {
-        const from = new GeoPoint(reference.lat, reference.lon);
-        const bearing = from.bearingTo(facility.lat, facility.lon);
-        const radial = Number.isFinite(bearing) ? MagVar.trueToMagnetic(bearing, KLNMagvar.getReferenceMagvar(reference)) : null;
-        const distance = UnitType.GA_RADIAN.convertTo(from.distance(facility.lat, facility.lon), UnitType.NMILE);
+        const {radial, distance} = measureFromReference(reference, facility.lat, facility.lon);
         return {reference, radial, distance};
     }
 

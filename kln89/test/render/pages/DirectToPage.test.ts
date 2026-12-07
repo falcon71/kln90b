@@ -526,15 +526,13 @@ describe('the active user waypoint deleted on OTH 4 (review focus 5 of the plan)
         await unit.ticks(2 * CALC_TICK);
         await showPage(unit, 'OTH', 4);
         await unit.ticks();
-        unit.panel.crsr();
-        unit.panel.clr();
-        unit.panel.ent();
+        //OTH 4 refuses to delete the active waypoint; another instrument can still remove it from the repository
+        props.facilityRepository.remove(wpt.icaoStruct);
         await unit.ticks(2 * CALC_TICK);
         let found = false;
         props.facilityRepository.forEach(f => found = found || f.icaoStruct.ident === 'MYWPT');
         expect(found).toBe(false);
         expect(unit.screen.text()[1].substring(0, 6)).toBe('MYWPT ');
-        unit.panel.crsr();
         await showPage(unit, 'NAV', 1);
         await unit.ticks(2 * CALC_TICK);
         expect(pageRows(unit)[0]).toBe('       \u0110\u25B6 MYWPT ');

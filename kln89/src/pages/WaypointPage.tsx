@@ -11,6 +11,7 @@ import {WaypointSelector} from "../controls/selects/WaypointSelector";
 import {NearestType} from "../data/navdata/NearestLists";
 import {nearestRank} from "../data/navdata/NearestStates";
 import {RankField} from "../controls/RankField";
+import {ACTIVE_ARROW} from "../data/Format";
 
 type ScrollDirection = -1 | 1;
 
@@ -18,9 +19,6 @@ type ScrollDirection = -1 | 1;
 const SPEEDSTEP = 350;
 /** The factor of the speed-up per event */
 const SPEEDSTEP_SIZE = 1.5;
-
-/** The arrow of the active waypoint in page column 0 of row 0 (screen cell 7), the glyph `active-arrow` */
-const ACTIVE_ARROW = '\u25B6';
 
 /**
  * The scan with the pulled inner knob and the cursor off (3-23): the KLN 90B's ScanHandler (kln90b/src/pages/right/
@@ -228,11 +226,24 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
         if (this.approvalState !== null || this.ownState !== null) {
             throw new Error('showNearest: only a page of the tree shows a nearest waypoint, not an approval or a page of its own state');
         }
+        this.showWaypoint(facility);
+        this.state().nearest = true;
+    }
+
+    /**
+     * Shows the waypoint as changeFacility does, saved as the type's last waypoint and the scan synced: the Save page of
+     * NAV 2 shows the waypoint it saved this way (design of session 8b, section 8.2). A click's search, a scan and the
+     * load of the first waypoint that still run are dropped. Only a page of the tree
+     * @throws Error on a page shown for its approval or with its own state
+     */
+    public showWaypoint(facility: T): void {
+        if (this.approvalState !== null || this.ownState !== null) {
+            throw new Error('showWaypoint: only a page of the tree shows a waypoint this way, not an approval or a page of its own state');
+        }
         this.selector().cancel();
         this.scanHandler.cancel();
         this.restoreCount++;
         this.changeFacility(facility, facility.icaoStruct.ident);
-        this.state().nearest = true;
     }
 
     /** The state the page shows: the approval's, else the page's own, else the type's */

@@ -3,6 +3,11 @@ import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository
 import {buildIcaoStruct, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 import {PageProps} from "./Page";
 import {deleteQuestion, identCells, WaypointListPage} from "./WaypointListPage";
+import {ScratchpadMessage} from "../controls/StatusColumn";
+import {ACTIVE_ARROW} from "../data/Format";
+
+/** The refusal to delete the active waypoint (the trainer, 2026-12-06): the scratchpad centers the short second line */
+const ACTIVE_WPT_REFUSAL: ScratchpadMessage = ['Active', 'Wpt'];
 
 /**
  * OTH 4, the user waypoints (3-65; spec of session 6, section 9; the KLN 89 trainer, 2026-12-05). The list base has the
@@ -14,6 +19,8 @@ import {deleteQuestion, identCells, WaypointListPage} from "./WaypointListPage";
  * | Del  ZQD    ?  |   the delete question: Del 8-10, the ident 13-17, ? 20
  * ```
  *
+ * - The active waypoint has the arrow in cell 19 of its row, and CLR on it shows `Active` / `Wpt` and asks nothing, so
+ *   that it stays (the trainer, 2026-12-06; design of session 8b, section 10).
  * - The list is every user waypoint of the repository; it follows the repository's sync topic, also a change by another
  *   instrument.
  * - ENT on the question removes the waypoint from the repository, which the persistor, the scan list and the remark
@@ -40,7 +47,17 @@ export class Oth4Page extends WaypointListPage {
     }
 
     protected rowText(icao: IcaoValue): string {
-        return identCells(icao.ident);
+        return identCells(icao.ident, this.isActive(icao) ? ` ${ACTIVE_ARROW}` : '');
+    }
+
+    protected refusal(icao: IcaoValue): ScratchpadMessage | null {
+        return this.isActive(icao) ? ACTIVE_WPT_REFUSAL : null;
+    }
+
+    /** Whether the waypoint is the active one, read at each call (the display tick) */
+    private isActive(icao: IcaoValue): boolean {
+        const active = this.props.memory.nav.activeWaypoint.getActiveWpt();
+        return active !== null && ICAO.valueEquals(active.icaoStruct, icao);
     }
 
     protected questionText(icao: IcaoValue): string {

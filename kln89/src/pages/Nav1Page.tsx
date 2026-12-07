@@ -7,12 +7,11 @@ import {FourLinePage} from "./FourLinePage";
 import {CursorController} from "./CursorController";
 import {CyclicField} from "../controls/selects/CyclicField";
 import {deviationText} from "../controls/displays/DeviationIndicator";
-import {DEGREE, formatBearing3} from "../data/Format";
+import {ACTIVE_ARROW, DEGREE, formatBearing3} from "../data/Format";
 import {UnitFormat} from "../data/UnitFormat";
 
 /** The left cell of the Direct To symbol and the arrow before the active waypoint (docs/font.md) */
 const DIRECT_TO = '\u0110';
-const ACTIVE_ARROW = '\u25B6';
 /** The blanks before the Direct To symbol in line 1: the symbol is in cell 14 of the screen */
 const LINE_1_LEAD = '       ';
 /** The cells right of the arrow: a blank, the ident of five cells and a blank */
@@ -25,8 +24,8 @@ const VNAV_OFF = 'Vnv Off  ';
 
 /** The six cells of the value of `Fly` without a cross track distance */
 const INVALID_FLY = '  --.-';
-/** The ETE without a value */
-const INVALID_ETE = '--:--';
+/** The ETE without a value; NAV 3's ETA is dashed where it is */
+export const INVALID_ETE = '--:--';
 /** The cells of the ETE in line 4: right-aligned to the last cell */
 const ETE_CELLS = 6;
 /** The largest number the six cells of `Fly` show as a whole number */
@@ -157,12 +156,9 @@ export class Nav1Page extends FourLinePage {
         this.arrowRef.instance.classList.toggle('blink', flashes && blink);
     }
 
-    /** CLR steps the line under the cursor, and line 2 with the cursor off (the design of session 8a, section 7.4) */
+    /** CLR steps the line under the cursor; with the cursor off it does nothing (the trainer, 2026-12-06) */
     public clear(): boolean {
-        if (this.cursorController.cursorActive) {
-            return super.clear();
-        }
-        return this.children.get('line2').clear();
+        return this.cursorController.cursorActive ? super.clear() : false;
     }
 
     public showsActiveWaypoint(): boolean {

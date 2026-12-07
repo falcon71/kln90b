@@ -1,9 +1,10 @@
-import {FSComponent, IcaoValue, ICAO, NodeReference, Subscription, VNode} from "@microsoft/msfs-sdk";
+import {EventBus, FSComponent, IcaoValue, ICAO, NodeReference, Subscription, VNode} from "@microsoft/msfs-sdk";
 import {TickController} from "@klncore/TickController";
 import {NO_CHILDREN, PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController, EnterResult, Field} from "./CursorController";
 import {CursorLook, showFieldLook} from "../controls/FieldLook";
+import {ScratchpadMessage, showScratchpad} from "../controls/StatusColumn";
 
 /** The rows of entries under the header */
 const VISIBLE_ROWS = 3;
@@ -158,6 +159,11 @@ class ListRow implements Field {
         if (entry === null) {
             return false;
         }
+        const refusal = this.list.refusalOf(entry);
+        if (refusal !== null) {
+            showScratchpad(this.list.busOf(), refusal);
+            return true;
+        }
         this.isEntered = true;
         this.asked = entry;
         return true;
@@ -233,9 +239,10 @@ class ListCursorController extends CursorController {
  * - **The delete question** (ListRow): CLR, ENT deletes by the subclass's `delete`. After a deletion the entries below
  *   move up into the row and the cursor stays; deleting the last entry leaves a blank row that keeps the cursor. No
  *   waypoint page shows during a deletion (T24).
+ * - **The active waypoint:** a subclass may mark a row and refuse the delete question (`refusal`); OTH 4 does, for the
+ *   active waypoint (design of session 8b, section 10).
  * - **Not built yet:** session 10 adds the number of the flight plan that holds an entry, on its row, and the refusal to
- *   delete it; session 8 the arrow of the active waypoint and its refusal. Neither has a cell yet: the trainer check had
- *   no waypoint in a plan, and the sessions that build them place them.
+ *   delete it. It has no cell yet: the trainer check had no waypoint in a plan, and the session that builds it places it.
  */
 export abstract class WaypointListPage extends FourLinePage {
     readonly pageType = 'OTH';
@@ -271,6 +278,11 @@ export abstract class WaypointListPage extends FourLinePage {
     /** The cells 8 to 20 of the delete question of the entry (deleteQuestion) */
     protected abstract questionText(icao: IcaoValue): string;
 
+    /** The scratchpad with which CLR refuses to ask for a deletion of the entry; null (the default) lets it ask */
+    protected refusal(icao: IcaoValue): ScratchpadMessage | null {
+        return null;
+    }
+
     /** Deletes the entry from its store, which then publishes the change */
     protected abstract delete(icao: IcaoValue): void;
 
@@ -285,6 +297,15 @@ export abstract class WaypointListPage extends FourLinePage {
 
     public questionCells(icao: IcaoValue): string {
         return this.questionText(icao);
+    }
+
+    /** The scratchpad that refuses a deletion of the entry, or null when it may be asked for */
+    public refusalOf(icao: IcaoValue): ScratchpadMessage | null {
+        return this.refusal(icao);
+    }
+
+    public busOf(): EventBus {
+        return this.props.bus;
     }
 
     public deleteEntry(icao: IcaoValue): void {
