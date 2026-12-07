@@ -164,6 +164,8 @@ export interface FakeNavOptions {
 }
 
 export interface FakeNav {
+    /** The bus of the engine, on which the active waypoint publishes its changes */
+    bus: EventBus;
     state: NavState;
     calculator: NavCalculator;
     modeController: ModeController;
@@ -201,6 +203,7 @@ export function fakeNav(options: FakeNavOptions): FakeNav {
     const calculator = new NavCalculator(sensors, state, magvar, settings, modeController, planeSettings);
 
     return {
+        bus,
         state,
         calculator,
         modeController,

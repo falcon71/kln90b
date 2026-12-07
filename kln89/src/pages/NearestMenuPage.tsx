@@ -116,6 +116,14 @@ export class NearestMenuPage extends FourLinePage {
         return false;
     }
 
+    /**
+     * MSG drops the menu, so that the second MSG returns to the page beneath (a call of the design of session 8b,
+     * section 7.4). NRST on the menu pops it before it asks this (MainPage.nearestPressed)
+     */
+    public closesForNearestMenu(): boolean {
+        return true;
+    }
+
     private choose(choice: NearestChoice): void {
         if (choice === 'CTR') {
             this.mainPage.popPage(this);

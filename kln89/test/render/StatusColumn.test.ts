@@ -16,10 +16,16 @@ import {
 } from '../harness/pages';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {PageProps} from '../../src/pages/Page';
-import {directTo, waypointAt} from '../harness/navigation';
+import {clearMessages, directTo, waypointAt} from '../harness/navigation';
 import {destination} from '../harness/geo';
 import {CALC_TICK} from '../harness/nearest';
-import {MessagePromptEvents, SCRATCHPAD_TICKS, showScratchpad} from '../../src/controls/StatusColumn';
+import {SCRATCHPAD_TICKS, showScratchpad} from '../../src/controls/StatusColumn';
+import {Message, OneTimeMessage} from '@klncore/data/MessageHandler';
+import {testDatabase} from '../harness/navdata';
+import {SET5_KEY} from '../harness/identEntry';
+import {showPage, testFacility} from '../harness/waypointPages';
+import {icaoV2} from '../harness/GatedFacilityClient';
+import {DirectToPage} from '../../src/pages/DirectToPage';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -49,8 +55,15 @@ async function flashCycle(unit: HeadlessUnit): Promise<{ text: string[], mask: s
     return reads;
 }
 
-function publishMessagePrompt(unit: HeadlessUnit, prompt: MessagePromptEvents['messagePrompt']): void {
-    unit.core.bus.getPublisher<MessagePromptEvents>().pub('messagePrompt', prompt);
+/** A message that stays while its condition holds, as a persistent message of the KLN 90B does */
+function lastingMessage(seen: boolean): Message {
+    return {seen, message: ['Lasting'], isConditionValid: () => true};
+}
+
+/** Posts a message to the unit's message handler */
+function postMessage(props: PageProps, message: Message): Message {
+    props.messageHandler.addMessage(message);
+    return message;
 }
 
 /** A powered unit with the cursor on the first button of a page of fields: the ENT prompt flashes and row 4 reads *CRSR* */
@@ -162,24 +175,29 @@ describe('the scratchpad', () => {
 describe('the subscriptions of the status column', () => {
     it('end with the main page: after power cycles one status column listens', async () => {
         const {unit} = await poweredUnit();
-        const listeners = () => [
-            unit.core.bus.getTopicSubscriberCount('scratchpadMessage'),
-            unit.core.bus.getTopicSubscriberCount('messagePrompt'),
-        ];
-        expect(listeners()).toEqual([1, 1]);
+        const listeners = () => unit.core.bus.getTopicSubscriberCount('scratchpadMessage');
+        expect(listeners()).toBe(1);
         for (let cycle = 0; cycle < 3; cycle++) {
             await powerCycleToFrame(unit);
         }
-        expect(listeners()).toEqual([1, 1]);
+        expect(listeners()).toBe(1);
         unit.panel.power();
-        expect(listeners()).toEqual([0, 0]);
+        expect(listeners()).toBe(0);
     });
 });
 
-describe('the message prompt', () => {
-    it('flashes in reverse video in the two prompt cells, dark on one tick in four', async () => {
+describe('the message prompt (3-10; design of session 8b, section 7.2)', () => {
+    it('is off with no message: the prompt cells blank', async () => {
         const {unit} = await poweredUnit();
-        publishMessagePrompt(unit, 'flashing');
+        for (const read of await flashCycle(unit)) {
+            expect(read.text[2]).toBe('   Leg');
+            expect(read.mask[2]).toBe(STATUS_NORMAL);
+        }
+    });
+
+    it('flashes in reverse video in the two prompt cells with an unread message, dark on one tick in four', async () => {
+        const {unit, props} = await poweredUnit();
+        postMessage(props, new OneTimeMessage(['Unread']));
         const reads = await flashCycle(unit);
         for (const read of reads) {
             expect(read.text[2]).toBe(`${MESSAGE_PROMPT} Leg`);
@@ -187,24 +205,43 @@ describe('the message prompt', () => {
         expect(reads.map(read => read.mask[2]).sort()).toEqual(['BB....', 'II....', 'II....', 'II....']);
     });
 
-    it('stands steady in reverse video', async () => {
-        const {unit} = await poweredUnit();
-        publishMessagePrompt(unit, 'steady');
+    it('stands steady in reverse video with only a read message whose condition holds', async () => {
+        const {unit, props} = await poweredUnit();
+        postMessage(props, lastingMessage(true));
         for (const read of await flashCycle(unit)) {
             expect(read.text[2]).toBe(`${MESSAGE_PROMPT} Leg`);
             expect(read.mask[2]).toBe('II....');
         }
     });
 
-    it('wins the prompt cells over the ENT prompt, and off brings the ENT prompt back', async () => {
-        // An assumption until session 8 checks it in the trainer (spec section 7)
+    it('flashes while one of several is unread, the unread one listed after a read one', async () => {
+        const {unit, props} = await poweredUnit();
+        postMessage(props, lastingMessage(true));
+        postMessage(props, new OneTimeMessage(['Unread']));
+        const reads = await flashCycle(unit);
+        expect(reads.map(read => read.mask[2]).sort()).toEqual(['BB....', 'II....', 'II....', 'II....']);
+    });
+
+    it('goes off in the display tick after a one-time message is read, before the handler drops it', async () => {
+        // A call of the design: the handler drops it only at its next calculation tick
+        const {unit, props} = await poweredUnit();
+        const message = postMessage(props, new OneTimeMessage(['Read']));
+        await unit.ticks();
+        message.seen = true;
+        await unit.ticks();
+        expect(props.messageHandler.hasMessages()).toBe(true);
+        expect(status(unit)[2]).toBe('   Leg');
+    });
+
+    it('wins the prompt cells over the ENT prompt, and the ENT prompt comes back when the message goes', async () => {
         const unit = await onButton();
-        publishMessagePrompt(unit, 'steady');
+        const props = mainPage(unit).getPage().props as PageProps;
+        const message = postMessage(props, lastingMessage(true));
         for (const read of await flashCycle(unit)) {
             expect(read.text[2]).toBe(`${MESSAGE_PROMPT} Leg`);
             expect(read.mask[2]).toBe('II....');
         }
-        publishMessagePrompt(unit, 'off');
+        props.messageHandler.removeMessage(message);
         const reads = await flashCycle(unit);
         for (const read of reads) {
             expect(read.text[2]).toBe(`${ENT_PROMPT} Leg`);
@@ -212,52 +249,56 @@ describe('the message prompt', () => {
         expect(reads.map(read => read.mask[2]).sort()).toEqual(['......', '......', '......', 'BB....']);
     });
 
-    it('leaves the prompt cells blank when it goes off without an ENT prompt', async () => {
-        const {unit} = await poweredUnit();
-        publishMessagePrompt(unit, 'flashing');
+    it('wins over the ENT prompt on the Direct To page with a default ident', async () => {
+        // The KLN 89 trainer, 2026-12-06 (design of session 8b, section 3)
+        const {unit, props} = await poweredUnit({
+            facilities: testDatabase(),
+            storage: {[SET5_KEY]: 'A', 'KLN89B.TEST.profile_1.lastVor': icaoV2(testFacility('KLO', 'V'))},
+        });
+        await showPage(unit, 'VOR', 1);
+        unit.panel.directTo();
         await unit.ticks();
-        publishMessagePrompt(unit, 'off');
-        for (const read of await flashCycle(unit)) {
-            expect(read.text[2]).toBe('   Leg');
-            expect(read.mask[2]).toBe(STATUS_NORMAL);
-        }
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
+        const reads = await flashCycle(unit);
+        expect(reads.map(read => read.text[2])).toEqual(Array(4).fill(`${ENT_PROMPT} Leg`));
+        postMessage(props, new OneTimeMessage(['Unread']));
+        const withMessage = await flashCycle(unit);
+        expect(withMessage.map(read => read.text[2])).toEqual(Array(4).fill(`${MESSAGE_PROMPT} Leg`));
+        expect(withMessage.map(read => read.mask[2]).sort()).toEqual(['BB....', 'II....', 'II....', 'II....']);
     });
 
-    it('shows on the first frame after the power-on when it was published while the unit was off', async () => {
-        // The prompt is a state in the bus cache: one published before the main page exists is not lost
+    it('does not show on the start-up pages, and shows with the frame for a message posted while they show', async () => {
+        // The trainer, T8 (design of session 8b, section 7.2): MainPage hides the status column under every overlay
         const unit = await bootUnit();
-        publishMessagePrompt(unit, 'steady');
         unit.panel.power();
         await unit.advance(START_UP_MS);
+        const props = mainPage(unit).getOverlayPage()!.props as PageProps;
+        postMessage(props, new OneTimeMessage(['Posted at the boot']));
+        await unit.ticks();
+        expect(unit.screen.text().join('')).not.toContain(MESSAGE_PROMPT);
         // One ENT per start-up page: Self Test, Initialization, Data Base
-        unit.panel.ent();
-        await unit.ticks();
-        unit.panel.ent();
-        await unit.ticks();
-        unit.panel.ent();
-        await unit.ticks();
+        for (let page = 0; page < 3; page++) {
+            unit.panel.ent();
+            await unit.ticks();
+        }
+        expect(mainPage(unit).getOverlayPage()).toBeNull();
         expect(status(unit)[2]).toBe(`${MESSAGE_PROMPT} Leg`);
-        expect(statusMask(unit)[2]).toBe('II....');
     });
 
-    it('shows again after a power cycle until off is published: its publisher turns it off at a power-off', async () => {
-        const {unit} = await poweredUnit();
-        publishMessagePrompt(unit, 'flashing');
+    it('is off after a power cycle: the handler is cleared at the power-off', async () => {
+        const {unit, props} = await poweredUnit();
+        postMessage(props, lastingMessage(false));
         await unit.ticks();
+        expect(status(unit)[2]).toBe(`${MESSAGE_PROMPT} Leg`);
         await powerCycleToFrame(unit);
-        const reads = await flashCycle(unit);
-        for (const read of reads) {
-            expect(read.text[2]).toBe(`${MESSAGE_PROMPT} Leg`);
+        for (const read of await flashCycle(unit)) {
+            expect(read.text[2]).toBe('   Leg');
         }
-        expect(reads.map(read => read.mask[2]).sort()).toEqual(['BB....', 'II....', 'II....', 'II....']);
-        publishMessagePrompt(unit, 'off');
-        await unit.ticks();
-        expect(status(unit)[2]).toBe('   Leg');
     });
 
     it('is covered by the scratchpad', async () => {
-        const {unit} = await poweredUnit();
-        publishMessagePrompt(unit, 'steady');
+        const {unit, props} = await poweredUnit();
+        postMessage(props, lastingMessage(true));
         showScratchpad(unit.core.bus, ['No', 'Nrst']);
         await unit.ticks();
         expect(status(unit).slice(2)).toEqual(['  No  ', ' Nrst ']);
@@ -314,6 +355,9 @@ async function activeAt(unit: HeadlessUnit, props: PageProps, nm: number, ident 
     directTo(props, here, waypointAt(ident, destination(here, 0, nm)));
     await unit.ticks(2 * CALC_TICK);
     expect(Math.abs(props.memory.nav.distToActive! - nm), `the engine's distance to ${ident}`).toBeLessThan(0.004);
+    //The course message of the Direct To would show its prompt in row 2
+    clearMessages(props);
+    await unit.ticks();
 }
 
 /** From the frame at NAV 1 to SET 2, a page that does not show the active waypoint, and one display tick */
@@ -509,7 +553,7 @@ describe('row 2 during a Direct To', () => {
         const {unit, props} = await poweredUnit();
         await activeAt(unit, props, 14.71);
         expect(status(unit)[2]).toBe('   Leg');
-        publishMessagePrompt(unit, 'steady');
+        postMessage(props, lastingMessage(true));
         await unit.ticks();
         expect(status(unit)[2]).toBe(`${MESSAGE_PROMPT} Leg`);
     });

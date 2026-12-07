@@ -216,6 +216,27 @@ describe('USR 3', () => {
         expect(unit.errors).toEqual([]);
     });
 
+    it('a remark of a user waypoint refused by a full store lists the message of a full remark store', async () => {
+        const {unit, props, zqa} = await usrUnit(3);
+        await scanToZqa(unit);
+        for (let i = 0; i < 100; i++) {
+            props.remarks.saveRemarks(ICAO.value('A', '', '', `Q${i}`), [BLANK, BLANK, BLANK]);
+        }
+        unit.panel.crsr();
+        unit.panel.outer(5);
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.remarks.hasRemarks(zqa.icaoStruct)).toBe(false);
+        expect(props.messageHandler.getMessages().map(m => m.message)).toEqual([['All Wpt Remarks Used', 'Delete on OTH 5 Page']]);
+        unit.panel.inner(1);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.messageHandler.getMessages().length).toBe(1);
+        expect(unit.errors).toEqual([]);
+    });
+
     it("drops an open line when a scan step's answer changes the waypoint: nothing is stored for either", async () => {
         const {unit, props, zqa, nineA} = await usrUnit(3);
         await scanToZqa(unit);

@@ -6,7 +6,7 @@ import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
 import {icaoV2} from '../../harness/GatedFacilityClient';
 import {SET5_KEY, typeIdent} from '../../harness/identEntry';
-import {directTo, waypointAt} from '../../harness/navigation';
+import {clearMessages, directTo, waypointAt} from '../../harness/navigation';
 import {destination, Position} from '../../harness/geo';
 import {CALC_TICK, showNearest} from '../../harness/nearest';
 import {addUserWaypoint} from '../../harness/userWaypoints';
@@ -158,7 +158,9 @@ describe('the default ident (3-33; the trainer, 2026-12-06, section 2)', () => {
         const {unit, props} = await dtoUnit(KLO_LAST());
         directTo(props, here(props), testFacility('BAE', 'V'));
         await showPage(unit, 'VOR', 1);
-        await unit.ticks();
+        await unit.ticks(CALC_TICK);
+        //The course message of the Direct To would show its prompt in place of the Ent prompt
+        clearMessages(props);
         expect(pageRows(unit)[0].substring(0, 4)).toBe(' KLO');
         await dto(unit);
         await expectDefault(unit, 'KLO');
@@ -184,6 +186,8 @@ describe('the default ident (3-33; the trainer, 2026-12-06, section 2)', () => {
         unit.panel.clr();
         await unit.ticks();
         directTo(props, here(props), testFacility('BAE', 'V'));
+        await unit.ticks(CALC_TICK);
+        clearMessages(props);
         await dto(unit);
         await expectDefault(unit, 'BAE');
         expect(unit.errors).toEqual([]);
@@ -252,6 +256,7 @@ describe('executing the Direct To (3-33, 3-34; the trainer, 2026-12-06, section 
         directTo(props, start, waypointAt('OFFC', destination(start, 0, 300)));
         await unit.ticks(2 * CALC_TICK);
         expect(Math.abs(props.memory.nav.xtkToActive! - 2)).toBeLessThan(0.02);
+        clearMessages(props);
         await dto(unit);
         await expectDefault(unit, 'OFFC');
         unit.panel.ent();
@@ -533,6 +538,7 @@ describe('the active user waypoint deleted on OTH 4 (review focus 5 of the plan)
         await showPage(unit, 'NAV', 1);
         await unit.ticks(2 * CALC_TICK);
         expect(pageRows(unit)[0]).toBe('       \u0110\u25B6 MYWPT ');
+        clearMessages(props);
         await dto(unit);
         await expectDefault(unit, 'MYWPT');
         unit.panel.ent();

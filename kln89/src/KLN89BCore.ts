@@ -67,6 +67,7 @@ import {NavState} from "@klncore/data/NavState";
 import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {ModeController} from "@klncore/services/ModeController";
 import {NavCalculator} from "@klncore/data/navdata/NavCalculator";
+import {CourseMessage} from "./data/CourseMessage";
 import {SignalOutputFillterTick} from "@klncore/services/SignalOutputFillterTick";
 
 /**
@@ -477,8 +478,11 @@ export class KLN89BCore {
             messageHandler: this.messageHandler,
         };
 
-        //The navigation engine after the inputs and the nearest lists, in the KLN 90B's order, then the messages; the D-bar
-        //output at 16 Hz
+        //B-3: the course message after a Direct To, which reads the engine's desired track of the same tick
+        const courseMessage = new CourseMessage(this.bus, memory.nav, modeController, this.messageHandler);
+
+        //The navigation engine after the inputs and the nearest lists, in the KLN 90B's order, then the course message and
+        //the messages; the D-bar output at 16 Hz
         this.tickController.addCalculations([
             new InputsTick(indicator, gps, airdata, magvar),
             ...nearestLists.tickables(),
@@ -486,6 +490,7 @@ export class KLN89BCore {
             new NearestStateTick(nearestLists, memory),
             modeController,
             new NavCalculator(sensors, memory.nav, magvar, userSettingManager, modeController, planeSettings),
+            courseMessage,
             this.messageHandler,
         ], [
             new SignalOutputFillterTick(navOutputs),
@@ -495,6 +500,8 @@ export class KLN89BCore {
         //last power-on left
         bootPowerOn = evt => {
             memory.reset(evt);
+            //No course message for a Direct To kept over a short power-off (design of session 8b, section 7.5)
+            courseMessage.onPowerOn();
             if (this.selfTestFailurePending) {
                 //The power-on the hang held up fails its self test (spec of session 8b, section 7.6)
                 this.selfTestFailurePending = false;

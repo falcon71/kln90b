@@ -3,11 +3,17 @@ import {PageProps} from "./Page";
 import {RemarkEditor} from "../controls/editors/RemarkEditor";
 import {showScratchpad} from "../controls/StatusColumn";
 import {BLANK_ROW, NO_MATCH_ROWS} from "./WaypointRows";
+import {OneTimeMessage} from "@klncore/data/MessageHandler";
 
 /** Row 1 of APT 6 and USR 3 for a waypoint without a remark: `[Remarks]` in cells 9 to 17 (the KLN 89 trainer, 2026-12-05) */
 const NO_REMARKS_ROW = '  [Remarks]     ';
 /** The scratchpad when the store holds the remarks of 100 waypoints (appendix C) */
 export const REMARKS_FULL_MESSAGE = ['Remrks', 'Full'] as const;
+/**
+ * The message listed with the scratchpad when the store is full: the text of the trainer's program, where the guide's
+ * OTH 4 differs (the maintainer's decision; the trainer, 2026-12-06)
+ */
+export const REMARKS_USED_MESSAGE = ['All Wpt Remarks Used', 'Delete on OTH 5 Page'];
 
 /**
  * The three remark lines of rows 1 to 3 of APT 6 and USR 3 (3-50, 3-51, 3-57; spec of session 5, section 8, and of
@@ -63,6 +69,16 @@ export class RemarkRows {
         return remarks.getRemarks(facility.icaoStruct)[index];
     }
 
+    /** Lists the message of a full store unless an unread one of this text is listed already */
+    private listFullMessage(): void {
+        const handler = this.props.messageHandler;
+        const listed = handler.getMessages().some(m => !m.seen && m.message.length === REMARKS_USED_MESSAGE.length
+            && m.message.every((line, i) => line === REMARKS_USED_MESSAGE[i]));
+        if (!listed) {
+            handler.addMessage(new OneTimeMessage(REMARKS_USED_MESSAGE));
+        }
+    }
+
     /** Stores the approved line with the other two; false when the store is full */
     private storeLine(index: number, line: string): boolean {
         const facility = this.facility();
@@ -77,6 +93,7 @@ export class RemarkRows {
         } catch (e) {
             if (e instanceof Error && e.message === 'RMKS FULL') {
                 showScratchpad(this.props.bus, REMARKS_FULL_MESSAGE);
+                this.listFullMessage();
                 return false;
             }
             throw e;

@@ -412,6 +412,35 @@ describe('a full remark store (review focus 4)', () => {
         expect(unit.errors).toEqual([]);
     });
 
+    /** The texts of the listed messages */
+    const listed = (props: PageProps) => props.messageHandler.getMessages().map(m => m.message);
+
+    it('the refusal also lists the message of a full remark store, once while it is unread (the trainer program, the maintainer decision)', async () => {
+        const {unit, props} = await apt6Unit('KLIT', {storage: fullStorage(), facilities: fullFacilities()});
+        expect(listed(props)).toEqual([]);
+        await toLine(unit, 2);
+        unit.panel.inner(1);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(listed(props)).toEqual([['All Wpt Remarks Used', 'Delete on OTH 5 Page']]);
+        expect(props.messageHandler.hasUnreadMessages()).toBe(true);
+        //A second refusal before MSG keeps the one message
+        unit.panel.inner(1);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(scratchpad(unit)).toEqual(['Remrks', ' Full ']);
+        expect(listed(props)).toEqual([['All Wpt Remarks Used', 'Delete on OTH 5 Page']]);
+        //A message that is read but not yet dropped by a tick does not count: the refusal lists a second, unread one
+        const first = props.messageHandler.getMessages()[0];
+        first.seen = true;
+        unit.panel.inner(1);
+        unit.panel.ent();
+        expect(props.messageHandler.getMessages().map(m => m.seen)).toEqual([true, false]);
+        await unit.ticks();
+        expect(listed(props)).toEqual([['All Wpt Remarks Used', 'Delete on OTH 5 Page']]);
+        expect(unit.errors).toEqual([]);
+    });
+
     it('a change of a stored airport\'s remark still fits a full store', async () => {
         const storage = fullStorage();
         storage['KLN89B.TEST.profile_1.rmk99'] = icaoV2(testFacility('KLIT', 'A')) + pad('MINE') + pad('') + pad('');

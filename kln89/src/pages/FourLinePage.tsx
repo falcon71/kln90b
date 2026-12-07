@@ -152,8 +152,10 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
     }
 
     /**
-     * Whether NRST closes the page before it opens the NRST menu in its place, so that CLR on the menu returns to the page
-     * before the first NRST: the pages the menu opened (NearestResultPage) say yes (MainPage.nearestPressed)
+     * Whether NRST and MSG drop the page before they open the NRST menu or the message page in its place. NRST: so that
+     * CLR on the menu returns to the page before the first NRST (MainPage.nearestPressed). MSG: so that the second MSG
+     * returns to the page beneath (MainPage.messagePressed; design of session 8b, section 7.4). The pages the menu
+     * opened (NearestResultPage), the Direct To page and the NRST menu itself say yes
      */
     public closesForNearestMenu(): boolean {
         return false;

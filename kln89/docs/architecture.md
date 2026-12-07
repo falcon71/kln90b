@@ -593,7 +593,8 @@ MainPage
   page bar                   below the text rows, at the dot column of the page type
 ```
 
-While the overlay shows, the status column, the divider, the page area and the page bar are hidden.
+While the overlay shows, the status column, the divider, the page area and the page bar are hidden; the page bar
+stays while the overlay's `keepsPageBar()` says so (the message page while it lists messages).
 
 ## UI 1. Page model
 
@@ -695,14 +696,21 @@ no caller passes. **A session that builds a page puts its page class in its slot
 | A key of keyboard mode (`EVT_KEY`) | The mode ends with the cursor; over the approval, which has no field, a key does nothing | To the field's `keyboard(key)`; a key nobody takes changes nothing and never pops a page |
 | NRST | The NRST menu pushed over the page (UI 12) | The page's cursor off as by CRSR, then the menu pushed; over the menu, whose cursor is always on, the menu popped |
 | D-> (`EVT_DCT`) | The Direct To page pushed over the page (UI 9) | An open entry of the field closed, the cursor kept, then the Direct To page pushed; on the Direct To page nothing |
-| MSG, OBS, ALT, the GPS APR switch | Not handled | Not handled |
+| MSG | The message page pushed on the overlay stack (`messagePressed`); a pushed page whose `closesForNearestMenu()` is true (the Direct To page, the NRST menu and its pages) is dropped first | The page's cursor off as by CRSR, then the message page pushed |
+| OBS, ALT, the GPS APR switch | Not handled | Not handled |
 
 ENT runs async: its promise goes to `reportErrors`, so that an error of it reaches the error page.
 
 While a full-screen page shows, it takes every event: its `beforeControl()` hears first of every event of the unit's own
 controls but the power knob (`CONTROL_EVENTS`), its cursor takes the knobs, with its cursor off the knobs do nothing but
-the pulled knob's scan handler, and CRSR, CLR and ENT go to it. NRST does nothing there, so it does nothing during the
-start-up pages.
+the pulled knob's scan handler, and CRSR, CLR and ENT go to it. NRST and MSG do nothing there, so they do nothing during
+the start-up pages.
+
+The message page (`pages/MessagePage.tsx`, design of session 8b, section 7.3) has rules of its own
+(`MainPage.onMessagePageEvent`): MSG shows its next page and pops it after the last; the knobs, pushed or pulled, pop it
+and go on to the page beneath; CRSR pops it and turns the cursor on beneath; D-> and NRST pop it and act on the page
+beneath; CLR and ENT do nothing. It lists the messages of the moment it was pushed, newest first and whole, four rows a
+page (`packMessages`), and marks a page's messages read in the display tick that first shows the page.
 
 ## UI 3. The cursor and the fields
 
@@ -764,10 +772,10 @@ The column reads the engine's state (`memory.nav`, Core 13), the receiver and th
   the dark tick, its text unchanged; the groundspeed does not flash, because the page area shows the alert then (the
   arrow of NAV 1 or of the waypoint page).
 - **Row 2:** two cells for a prompt, then the mode, ` Leg` until session 13. The prompt is chosen in this order:
-    1. the **message prompt**, in reverse video, while `messagePrompt` (`MessagePromptEvents`) is `flashing` or
-       `steady`. It is a state kept in the bus cache, so the column takes the last one published, also one published
-       before the main page existed. Nothing publishes it yet; whoever does (the message handler of session 8b) must
-       publish `off` at a power-off. That it wins over the ENT prompt is a working assumption.
+    1. the **message prompt**, in reverse video, while `messagePrompt(props.messageHandler)` is `flashing` (an
+       unread message) or `steady` (only read ones); a message whose condition no longer holds counts as gone before
+       the handler's next tick drops it. The column asks in each display tick. It wins over the ENT prompt (the KLN 89
+       trainer, 2026-12-06).
     2. the **ENT prompt**, flashing, while the field under the cursor accepts ENT.
     3. two blanks.
 - **Row 3:** the page's own row (`FourLinePage.statusRow`) when it gives one, which NAV 4 will need; otherwise
