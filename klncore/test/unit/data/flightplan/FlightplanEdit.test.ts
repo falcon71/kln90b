@@ -354,3 +354,56 @@ describe('the room logic over FPL 0 of the KLN 89', () => {
         expect(roomSteps(fpl0.getLegs(), aw, 1, 0)).toEqual([1]);
     });
 });
+
+// The limits are the plan's sizes (KLN 90B 4-4, KLN 89 4-5), and a procedure leg counts against the total of FPL 0 (#221)
+describe('the room logic holds the limits of the plan it is given', () => {
+    const planOf = (count: number): KLNFlightplanLeg[] => Array.from({length: count}, (_, i) => {
+        const p = pointFrom(START, 0, 5 * i);
+        return user(intersection(`FIX${String(i).padStart(2, '0')}`, p.lat, p.lon));
+    });
+    const starLeg = (ident: string, i: number): KLNFlightplanLeg => ({wpt: intersection(ident, 46.8, 8 + 0.01 * i), type: KLNLegType.STAR});
+
+    it('makes room for the 21st en-route waypoint at the sizes of the KLN 89, where the KLN 90B has room', () => {
+        const legs = planOf(20);
+        const small = build(legs, START, KLN89_SIZES);
+        const large = build(legs, START, KLN90B_SIZES);
+
+        expect(roomSteps(small.fpl0.getLegs(), small.aw, 1, 0)).toEqual([1]);
+        expect(roomSteps(large.fpl0.getLegs(), large.aw, 1, 0)).toEqual([]);
+
+        insertLegIntoFpl(small.fpl0, small.aw, 20, user(NEW));
+        insertLegIntoFpl(large.fpl0, large.aw, 20, user(NEW));
+
+        expect(small.fpl0.getLegs()).toHaveLength(20);
+        expect(identsOf(small.fpl0.getLegs())[0]).toBe('FIX01');
+        expect(large.fpl0.getLegs()).toHaveLength(21);
+        expect(identsOf(large.fpl0.getLegs())[0]).toBe('FIX00');
+    });
+
+    it('refuses the 21st en-route waypoint of a numbered plan of the KLN 89 and takes it at the KLN 90B\'s', () => {
+        const {bus, aw} = build([], START, KLN89_SIZES);
+        const fpl5 = new Flightplan(5, planOf(20), bus, KLN89_SIZES);
+        const fpl6 = new Flightplan(6, planOf(20), bus, KLN90B_SIZES);
+
+        expect(() => insertLegIntoFpl(fpl5, aw, 20, user(NEW))).toThrow('Cannot have more than 20 legs!');
+        insertLegIntoFpl(fpl6, aw, 20, user(NEW));
+
+        expect(fpl5.getLegs()).toHaveLength(20);
+        expect(fpl6.getLegs()).toHaveLength(21);
+    });
+
+    // Full by the total of 35, not by the en-route limit of 20: a STAR leg counts as a procedure leg, so the first waypoint
+    // goes to make room for it
+    it('makes room for a STAR leg in an FPL 0 that is full by its total limit (#221)', () => {
+        const star = Array.from({length: 25}, (_, i) => starLeg(`ST${String(i).padStart(3, '0')}`, i));
+        const {fpl0, aw} = build([...planOf(10), ...star], START, KLN89_SIZES);
+        expect(fpl0.getLegs()).toHaveLength(35); // Precondition: full by the total, 10 en-route waypoints
+        expect(roomSteps(fpl0.getLegs(), aw, 0, 1)).toEqual([1]);
+
+        insertLegIntoFpl(fpl0, aw, 35, starLeg('STNEW', 25));
+
+        expect(fpl0.getLegs()).toHaveLength(35);
+        expect(identsOf(fpl0.getLegs())[0]).toBe('FIX01');
+        expect(identsOf(fpl0.getLegs())[34]).toBe('STNEW');
+    });
+});
