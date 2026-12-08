@@ -2,9 +2,10 @@
  * The KLN 89's LVars under the names the KLN 90B has for them, `L:KLN90B_*`. TEMPORARY, borrowed as the H events of
  * HEvents.ts and the names of BorrowedIdentity.ts are (kln89/CLAUDE.md): an aircraft built for the KLN 90B takes these
  * LVars as the unit's state. The Black Square Duke sends the power toggle at its start while L:KLN90B_Power is false,
- * so a unit that named its power otherwise was switched off when it had started with the engine running, and its hot
- * swap writes L:KLN90B_Disabled and L:KLN90B_WriteGpsSimvars (the maintainer, 2026-12-08). A test holds every name
- * (test/unit/Hardware.test.ts).
+ * so a unit that names its power otherwise is switched off when it has started with the engine running, and its hot
+ * swap writes L:KLN90B_Disabled and L:KLN90B_WriteGpsSimvars (read in the aircraft's files; the maintainer had the
+ * names borrowed again on 2026-12-08). A test holds every name (test/unit/Hardware.test.ts), and tests play the
+ * aircraft's side (test/render/Power.test.ts).
  */
 
 /** Bool, the position of the power knob */

@@ -74,6 +74,14 @@ npm test -w klncore         # one project (klncore | kln90b | kln89); the same w
   Node has them all, so no test sees such a call. The type check does: each project's `typecheck` also compiles
   `tsconfig.src.json`, the shipped sources alone against the es2017 lib and without the Node types, which would
   declare the newer methods for every file. It cannot see a DOM API that Coherent GT lacks.
+- **Coherent GT runs nothing of a script it cannot parse,** and its engine (AppleWebKit/604.1.38) refuses more than
+  the syntax newer than ES2017, which TypeScript lowers anyway: an `await` right after a prefix operator (`!await x`;
+  write `!(await x)`), `new.target` after one, and in a regular expression a named group, a lookbehind and a Unicode
+  property escape, which TypeScript does not lower. One `!await` kept the KLN 89 from loading and left the aircraft's
+  other instruments waiting for it (2026-12-08). **Each unit's build fails on such a construct in its bundle**
+  (`klncore/tools/coherentSyntax.mts`); the tool's test has every construct with what the sim's engine did with it.
+  A new rule there needs its reading in the sim: `new Function(snippet)` in an instrument page, through the
+  `sim-debugger` skill.
 
 ## What belongs in which project
 

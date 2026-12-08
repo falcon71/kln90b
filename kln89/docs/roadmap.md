@@ -2227,10 +2227,21 @@ work in that area next, if one will.
     - A cut that unifies three copies of a calculation finds where they disagreed: the D/T pages differed for a leg to
       the same point, and the cut had to choose one rule, which changed one cell of D/T 3. A cut of near-identical code
       needs the copies compared before it, and the difference told to the maintainer.
-- **2026-12-08,** outside the sessions: the LVars have the KLN 90B's names again (`L:KLN90B_*`), a day after session 9
-  gave them the unit's own. In an aircraft built for the KLN 90B the unit was switched off at a start with the engine
-  running, because the aircraft's startup code toggles the power of a unit whose `L:KLN90B_Power` reads off, and it
-  could not be taken out for hot swapping (the maintainer; CLAUDE.md, "Temporary"). Block 22's identity change has the
-  LVars again. On the same day the display lost its backdrop: it draws only what is lit, with a halo from the lit dots
-  and the unlit cells (docs/font.md, "The look"). Learned: a name an aircraft reads or writes is part of how the unit
-  runs there, also when the unit could do without it; the aircraft's own files say what it does with each name.
+- **2026-12-08,** outside the sessions:
+    - **The unit did not load in the sim** after sessions 10 and 11: Coherent GT could not parse its script, because
+      of one `!await` in the flight plan list, and ran nothing of it; the aircraft's other instruments waited for
+      the unit. Found with the debugger (`new Function` over the script in the instrument's page). The line has its
+      parentheses, and both units' builds now fail on what the sim's engine cannot parse
+      (`klncore/tools/coherentSyntax.mts`; the root CLAUDE.md, Commands).
+    - **The LVars have the KLN 90B's names again** (`L:KLN90B_*`), a day after session 9 gave them the unit's own. By
+      the code of an aircraft built for the KLN 90B, a unit that has started with the engine running is switched
+      off, because the aircraft's startup code toggles the power of a unit whose `L:KLN90B_Power` reads off, and
+      the unit cannot be taken out for hot swapping (the maintainer; CLAUDE.md, "Temporary"). Block 22's identity
+      change has the LVars again.
+    - **The display lost its backdrop:** it draws only what is lit, with a halo from the lit dots and the unlit
+      cells (docs/font.md, "The look").
+    - Learned: the tests run in Node and the type check knows the language, so neither sees what the sim's own
+      engine refuses; only the sim says that, and a check built from its answers keeps it. A name an aircraft
+      reads or writes is part of how the unit runs there; the aircraft's own files say what it does with each.
+      A cause read from files is a hypothesis until the sim confirms it: the LVars were fixed first, and the unit
+      still did not load.

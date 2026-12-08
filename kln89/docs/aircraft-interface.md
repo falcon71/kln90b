@@ -19,8 +19,8 @@ borrowed** from the KLN 90B, and so are the package's file names and the names i
 (`src/BorrowedIdentity.ts`), so that the unit loads and runs in an aircraft built for the KLN 90B. Such an aircraft
 takes the LVars as the unit's state: the Black Square Duke sends the power toggle at its start while
 `L:KLN90B_Power` is false, and takes the unit out for hot swapping with `L:KLN90B_Disabled`. For a day, from
-2026-12-07, the LVars were named `L:KLN89_*`, and that aircraft switched a unit off that had started with the engine
-running (the maintainer, 2026-12-08).
+2026-12-07, the LVars were named `L:KLN89_*`; by that aircraft's code a unit that has started with the engine
+running is then switched off, so the maintainer had the names borrowed again on 2026-12-08.
 
 ## H events (borrowed)
 

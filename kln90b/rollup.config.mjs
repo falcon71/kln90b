@@ -12,6 +12,7 @@ import {
 } from "../klncore/tools/ephemeris.mts";
 import {KLNCORE_FILTER_ROOT, klncoreAlias} from "../klncore/tools/rollupKlncore.mjs";
 import {writePackageLayout} from "../klncore/tools/packageLayout.mts";
+import {coherentSyntax} from "../klncore/tools/coherentSyntax.mts";
 import {EPHEMERIS_ASSETS_DIR} from "./tools/packageFiles.mts";
 
 // communityDir is the sim's Community folder. Without it the package goes to build/ in the repository root.
@@ -78,5 +79,7 @@ export default {
 		}),
 		// The plugin compiles what lies under its filter root, by default this folder. The core lies beside it.
 		typescript({filterRoot: KLNCORE_FILTER_ROOT}),
+		// Fails the build on syntax the sim's engine cannot parse: such a script is not run at all
+		coherentSyntax(),
 	]
 }

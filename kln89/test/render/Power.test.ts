@@ -113,7 +113,8 @@ function expectOff(unit: HeadlessUnit): void {
 describe('in an aircraft built for the KLN 90B', () => {
     it('stays on at a start with the engine running, when the aircraft\'s startup code toggles the power of a unit that reads off', async () => {
         // The Black Square Duke, a few seconds after it has loaded: (L:KLN90B_Power, bool) ! if{ (>H:KLN90B_Power_Toggle) }.
-        // With the unit's power under another name it turned a running unit off (the maintainer, 2026-12-08)
+        // With the unit's power under another name that turns a running unit off (read in the aircraft's model file on
+        // 2026-12-08, not seen in the sim)
         const {unit} = await poweredUnit();
         expect(unit.screen.text()).toEqual(NAV1_FRAME);
         if (!lvar('L:KLN90B_Power')) {

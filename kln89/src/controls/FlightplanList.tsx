@@ -615,7 +615,8 @@ export class FlightplanList implements MultiStopField {
      */
     private async legFor(entry: Entry, facility: Facility): Promise<KLNFlightplanLeg | null> {
         const plain: KLNFlightplanLeg = {wpt: facility, type: KLNLegType.USER};
-        if (!await isSidStarFlyOver(facility, this.props.facilityLoader) || this.entry !== entry) {
+        // The parentheses are needed: Coherent GT cannot parse an await right after a prefix operator (the build checks)
+        if (!(await isSidStarFlyOver(facility, this.props.facilityLoader)) || this.entry !== entry) {
             return plain;
         }
         const sidStar = await WaypointTypePage.ask(this.props, this.props.pageManager.getMainPage()!, facility, entry.at + 1);

@@ -31,7 +31,8 @@ sources into its bundle. It grows on demand, when the KLN 89 needs something the
   and airports that carry them (`withProcedures`); kln90b/test/README.md, "Procedures", has its use.
   `testing/fixtures/ephemeris-2022/` is the frozen ephemeris the tests fly on.
   It never ships: the rollup alias does not resolve it.
-- `tools/` is build tooling both units use: the rollup alias plugin, the generator of a package's `layout.json` and
+- `tools/` is build tooling both units use: the rollup alias plugin, the generator of a package's `layout.json`, the
+  check of a bundle for syntax the sim's engine cannot parse (`coherentSyntax.mts`, below) and
   the generator and checker of the ephemeris file (`ephemeris.mts`), which reads the sources in `ephemeris/`. Both
   units ship that data; their builds write it into their packages. `ephemeris/` holds the sources, and its README says
   how to update them.
@@ -217,3 +218,7 @@ What is in `src/` now:
   check therefore no longer flags it in shipped code, which Coherent GT (es2017) cannot run. A test
   (`test/unit/tools/shippedSource.test.ts`) fails on `import.meta` and on a dynamic `import()` outside comments in any
   source file of `klncore/src`, `kln90b/src` and `kln89/src`.
+- **`tools/coherentSyntax.mts` holds what the sim's engine cannot parse,** and its rollup plugin fails a unit's build
+  on any of it in the bundle: a script Coherent GT cannot parse is not run at all (the root CLAUDE.md, Commands).
+  Every rule there was read in the sim, and `test/unit/tools/coherentSyntax.test.ts` lists each snippet with what
+  the sim's engine did with it. Add a rule only with its reading, and a snippet the sim has not seen never.
