@@ -9,7 +9,7 @@ import {directTo} from '../harness/navigation';
 import {LVAR_DISABLE, LVAR_GPS_SIMVARS, LVAR_OBS_SOURCE, LVAR_RS232_OUTPUT_TRANSMITTED} from '../../src/LVars';
 
 // The runtime overrides of the panel.xml keys Input.ObsSource and Output.WriteGPSSimVars (spec of session 9, section
-// 7.3): the parser seeds L:KLN89_ObsSource and L:KLN89_WriteGpsSimvars, and the poll of SimVarSync reads them back every
+// 7.3): the parser seeds L:KLN90B_ObsSource and L:KLN90B_WriteGpsSimvars, and the poll of SimVarSync reads them back every
 // 100 ms, so each test advances 100 ms after setting one
 
 /** The last value the unit wrote to a SimVar, undefined if it never wrote it */

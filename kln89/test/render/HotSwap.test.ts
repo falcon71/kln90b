@@ -9,7 +9,7 @@ import {directTo} from '../harness/navigation';
 import {showPage} from '../harness/waypointPages';
 import {LVAR_DISABLE, LVAR_HSI_TF_FLAGS, LVAR_POWER, LVAR_RS232_OUTPUT_TRANSMITTED} from '../../src/LVars';
 
-// Hot swap (spec of session 9, section 7.2): L:KLN89_Disabled takes the unit out of the aircraft without a power-off.
+// Hot swap (spec of session 9, section 7.2): L:KLN90B_Disabled takes the unit out of the aircraft without a power-off.
 // The poll of SimVarSync reads it every 100 ms, so each test advances 100 ms after setting it
 
 afterEach(() => {

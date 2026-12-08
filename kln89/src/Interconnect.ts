@@ -103,7 +103,7 @@ export class Interconnect implements AircraftInputPorts {
     /**
      * The port of an output whose SimVar is one of the sim's GPS SimVars: the port while Output.WriteGPSSimVars holds,
      * else the null port, as the KLN 90B's Interconnect.gps(). The setting is read at every call, so that a change takes
-     * effect at the next write. The L:KLN89_* outputs of the real pins never go through here
+     * effect at the next write. The L:KLN90B_* outputs of the real pins never go through here
      */
     public gps(port: OutputPort): OutputPort {
         return this.writesGpsSimVars ? port : NULL_OUTPUT;
