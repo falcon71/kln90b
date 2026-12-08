@@ -111,8 +111,6 @@ several tests need it (section 5); a gap that serves one test is listed here ins
 - `restoreMocks: true` in `vitest.config.mts` was considered and declined: tests restore their own spies.
 - **`vitest -t` takes a regular expression.** Titles with `(`, `)`, `+`, `?` or `#` (every pin and most citations)
   need escaping in a filtered run, which matters for a mutation pass.
-- **The glyphs of the font have no table.** `docs/architecture.md` lists the code points of the special symbols but not
-  what each one draws; the tests name them by the code's constants or in comments.
 
 ## Navigation and navdata
 

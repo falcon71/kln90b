@@ -2068,7 +2068,7 @@ read as V2 whatever `userDataFormat` says.
 
 ### Rendering technique
 
-- Plain DOM text in `<pre>` blocks with the custom TTF font `KLN90B` (`resources/.../KLN90B/Assets/kln90b.ttf`). Each
+- Plain DOM text in `<pre>` blocks with the custom TTF font `KLN90B` (`kln90b.ttf`, built from `font/matrix.glyphs`, see [font.md](font.md)). Each
   glyph is a 9x13 "pixel" cell scaled by `$zoom-factor: 4` (font-size 44px, line-height 52px). There is no canvas for
   text.
 - Layout is a **character grid**. The JSX writes literal rows with `<br/>` and spaces as `&nbsp`, and values are padded
@@ -2079,17 +2079,8 @@ read as V2 whatever `userDataFormat` says.
     - Row 7 is the status line (`.statusline`, `top = 6*charHeight`, border-top).
 - Constants are mirrored in `src/data/Constants.ts` (`ZOOM_FACTOR=4`, `CHAR_WIDTH=9`, `CHAR_HEIGHT=13`, `MARGIN_X=4`,
   `MARGIN_Y=3`, map font `CHAR_WIDTH_MAP=6`, `CHAR_HEIGHT_MAP=7`). **They must stay in sync with the SCSS.**
-- The font maps special KLN glyphs onto spare Latin-1/Greek/Cyrillic code points:
-    - `›` active-waypoint arrow (`displays/ActiveArrow`); `"d›"` is the direct-to symbol
-    - `°`, `±`, `•`
-    - `η θ ι` CDI scale dots (`displays/DeviationBar`)
-    - `Ш Щ Ъ` super-NAV deviation bar
-    - `Æ` the STAR label (`Apt7Page`, `SidStar`)
-    - `ç` (STA 5 bars)
-    - `Ê Ë Í Ì` mode glyphs (`SuperNav5Left`)
-    - `Ó Ô Õ Ö Ø Ù Ð ‹` used in `SuperNav5*` selectors
-    - Lowercase a-t and w exist as small glyphs and are used for units and status text (`nm`, `ft`, `fr`, `ent`, `msg`,
-      `enr-leg`). Always write display text in uppercase except for these deliberate small letters.
+- The font maps special KLN glyphs onto spare Latin-1/Greek/Cyrillic code points; [font.md](font.md) lists them and
+  explains the tables the fonts are built from.
 - `klncore/src/data/Text.ts` `convertTextToKLNCharset()` strips everything except `A-Z 0-9 space -`. Use it for database strings
   such as city names.
 - Inverse video: CSS class `inverted` (green background, black text). `Inverted` (`controls/Inverted.tsx`) is a JSX
@@ -2364,9 +2355,9 @@ export class Set3Page extends SixLineHalfPage {
   `$yMargin: 3px`, `$green: #00D109` (also hard-coded in `Canvas` `fillStyle`).
 - Screen arithmetic: (23x9 + 2x4) x 4 = **860**; (7x13 + 2x3) x 4 = **388**. This matches the `panel.cfg` `860,388`
   given in the README.
-- Fonts: `@font-face KLN90B` → `./Assets/kln90b.ttf`; `KLN90BMap` → `./Assets/kln90b-map.ttf`. The source is
-  `resources/html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B/Assets/`, copied by rollup's
-  `copyResourcesAndUpdateManifest`.
+- Fonts: `@font-face KLN90B` → `./Assets/kln90b.ttf`; `KLN90BMap` → `./Assets/kln90b-map.ttf`. Rollup's
+  `copyResourcesAndUpdateManifest` writes both into the package's `Assets/` folder from the glyph tables
+  `font/matrix.glyphs` and `font/map.glyphs` (`tools/font/font.mts`; no font file is committed, see [font.md](font.md)).
 - `#InstrumentsContainer` sets font KLN90B at `11px*4`, line-height `13px*4`, green on black, with margins.
 - `.glow` (on `#pageContainer`) = `blur(0.5px) drop-shadow(0 0 1px green) drop-shadow(0 0 10px green)`. The comments
   explain that the real unit never looks sharp and its glyphs bleed.

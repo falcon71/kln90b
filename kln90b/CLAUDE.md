@@ -148,10 +148,10 @@ change what they mean; add new ones instead:
       does; a sim restart counts as a long interruption and loses it. Everything else in `VolatileMemory` is reset at a
       power-on, which a guard test holds.
     - A tree slot is identified by `instanceof`, so every slot needs a distinct class (hence `Fpl0Page`…`Fpl25Page`).
-- **Rendering:** DOM text in `<pre>` using the custom font `kln90b.ttf`, on a **23×7 character grid** (each half page
+- **Rendering:** DOM text in `<pre>` using the custom font `kln90b.ttf` (built from `font/matrix.glyphs`, see docs/font.md), on a **23×7 character grid** (each half page
   is 11×6, and row 7 is the status line). Each character cell is 9×13 px scaled ×4, which gives the 860×388 screen.
     - Keep `src/data/Constants.ts` in sync with the variables in `KLN90B.scss`.
-    - Special symbols are mapped onto spare Latin-1/Greek/Cyrillic code points.
+    - Special symbols are mapped onto spare Latin-1/Greek/Cyrillic code points; docs/font.md lists them.
     - `Canvas.tsx` draws the NAV 5/Super NAV 5/APT 3 maps with hand-drawn pixel lines.
 - **Input:** H event → `KLN90B.onInteractionEvent` → `PageManager` → `MainPage`.
     - Knob, CLR and cursor handlers return `boolean` (handled or not). ENT returns `EnterResult`.

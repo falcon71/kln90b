@@ -1,18 +1,21 @@
 /// <reference types="node" />
 // Loaded by the unit's rollup config through Node's type stripping: erasable syntax only.
 import {readFileSync} from "node:fs";
-import {CELL_COLUMNS, CELL_ROWS, type Glyph, KLN89_EVIDENCE, parseGlyphs} from "../../../klncore/src/font/GlyphTable.ts";
+import {CELL_COLUMNS, CELL_ROWS, type Glyph, parseGlyphs} from "../../../klncore/src/font/GlyphTable.ts";
 
 export {CELL_COLUMNS, CELL_ROWS, type Glyph, parseGlyphs};
-/** What a glyph's picture rests on, best first (klncore/src/font/GlyphTable.ts) */
-export const EVIDENCE = KLN89_EVIDENCE;
+/**
+ * What a glyph's picture rests on, best first: a photo of a real unit, the KLN 89 trainer read dot by dot, or only the
+ * figures of the Pilot's Guide, which are not exact.
+ */
+export const EVIDENCE: readonly string[] = ['photo', 'trainer', 'guide'];
 
 /**
  * The glyphs of a table in font/. The path is relative to the project folder, where npm runs the build and the tests.
  * @param table matrix for the cells of the display, map for the labels and symbols of the NAV 4 map
  */
 export function readGlyphs(table: 'matrix' | 'map'): Glyph[] {
-    return parseGlyphs(readFileSync(`font/${table}.glyphs`, 'utf8'), table === 'matrix' ? CELL_COLUMNS : null);
+    return parseGlyphs(readFileSync(`font/${table}.glyphs`, 'utf8'), table === 'matrix' ? CELL_COLUMNS : null, EVIDENCE, CELL_ROWS);
 }
 
 /**

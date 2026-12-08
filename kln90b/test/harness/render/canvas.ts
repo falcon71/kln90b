@@ -1,16 +1,16 @@
 /// <reference types="node" />
-import path from 'path';
+import {fontFiles} from '../../../tools/font/font.mjs';
 import {Canvas as SkiaCanvas, createCanvas, GlobalFonts} from '@napi-rs/canvas';
-
-const ASSETS = path.resolve(process.cwd(), 'resources/html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B/Assets');
 
 /**
  * happy-dom has no 2D canvas (getContext('2d') returns null). This backs every canvas element with a Skia canvas of the
- * same size and registers the instrument's fonts under the names KLN90B.scss gives them.
+ * same size and registers the instrument's fonts, built from the glyph tables (tools/font/font.mts) as the build
+ * writes them, under the names KLN90B.scss gives them.
  */
 export function installCanvas(g: any): void {
-    GlobalFonts.registerFromPath(path.join(ASSETS, 'kln90b.ttf'), 'KLN90B');
-    GlobalFonts.registerFromPath(path.join(ASSETS, 'kln90b-map.ttf'), 'KLN90BMap');
+    for (const file of fontFiles()) {
+        GlobalFonts.register(Buffer.from(file.data), file.familyName);
+    }
     const backing = new WeakMap<object, SkiaCanvas>();
     g.HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string) {
         if (type !== '2d') return null;
