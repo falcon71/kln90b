@@ -1,11 +1,11 @@
-import {FSComponent, GeoPoint, UnitType, VNode} from '@microsoft/msfs-sdk';
+import {FSComponent, VNode} from '@microsoft/msfs-sdk';
 import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {NO_CURSOR_CONTROLLER} from "../CursorController";
 import {MainPage} from "../MainPage";
 import {FplPage} from "../left/FplPage";
 import {Alignment, RoundedDistanceDisplay} from "../../controls/displays/RoundedDistanceDisplay";
-import {Flightplan} from "@klncore/data/flightplan/Flightplan";
+import {flightplanColumn, FlightplanColumnValue} from "../../data/flightplan/FlightplanColumn";
 import {DurationDisplay} from "../../controls/displays/DurationDisplay";
 
 
@@ -23,11 +23,6 @@ type Dt1FplPageTypes = {
     time5: DurationDisplay,
 }
 
-interface DisEte {
-    dis: number | null,
-    ete: number | null,
-}
-
 /**
  * 4-11
  * Empty page: https://youtu.be/Q6m7_CVGPCg?t=19
@@ -40,6 +35,9 @@ export class Dt1FplPage extends SixLineHalfPage {
     readonly name: string = "D/T 1";
 
     public isVisible = true;
+
+    /** The values beside the plan's waypoints, refilled at every redraw */
+    private readonly column: FlightplanColumnValue[] = [];
 
     constructor(props: PageProps) {
         super(props);
@@ -85,7 +83,14 @@ export class Dt1FplPage extends SixLineHalfPage {
             const actIdx = this.props.memory.navPage.activeWaypoint.getActiveFplIdx();
 
             const fpl = this.props.memory.fplPage.flightplans[fplIndex];
-            const data = this.calculateDisEte(fpl);
+            const data = this.column;
+            const lastLeg = Math.max(fplIndices[1], fplIndices[2], fplIndices[3], fplIndices[4], fplIndices[5]);
+            flightplanColumn(fpl, {
+                nav: this.props.memory.navPage,
+                modeController: this.props.modeController,
+                magvar: this.props.magvar,
+                groundspeed: this.props.sensors.in.gps.groundspeed,
+            }, lastLeg, data);
 
             this.children.get("dis1").distance = this.getDistanceLine(1, fplIndices, data); //we start at 1, because the header is 0
             this.children.get("time1").time = this.getTimeLine(1, fplIndices, data);
@@ -113,54 +118,7 @@ export class Dt1FplPage extends SixLineHalfPage {
         }
     }
 
-    private calculateDisEte(fpl: Flightplan): DisEte[] {
-        const legs = fpl.getLegs();
-        const disEte: DisEte[] = [];
-        const CACHED_POINT = new GeoPoint(0, 0);
-        if (fpl.idx === 0) {
-            const navState = this.props.memory.navPage;
-            const actIdx = navState.activeWaypoint.getActiveFplIdx();
-            let distanceTotal = 0;
-            const eteAvail = this.props.sensors.in.gps.groundspeed > 2;
-            //4-16, figure 4-56: while the navigation is flagged, the active row and the later ones show dashes
-            const flagged = navState.distToActive === null;
-            for (let i = 0; i < legs.length; i++) {
-                if (actIdx > i || actIdx === -1 || (flagged && i > actIdx)) {
-                    disEte.push({dis: null, ete: null});
-                } else if (actIdx === i) {
-                    if (navState.distToActive === null) {
-                        disEte.push({dis: null, ete: null});
-                    } else {
-                        distanceTotal += navState.distToActive;
-                        disEte.push({dis: distanceTotal, ete: navState.eteToActive});
-                    }
-                } else {
-                    const prev = legs[i - 1];
-                    const next = legs[i];
-                    CACHED_POINT.set(prev.wpt.lat, prev.wpt.lon);
-                    distanceTotal += UnitType.GA_RADIAN.convertTo(CACHED_POINT.distance(next.wpt), UnitType.NMILE);
-                    disEte.push({
-                        dis: distanceTotal,
-                        ete: eteAvail ? distanceTotal / this.props.sensors.in.gps.groundspeed * 60 * 60 : null,
-                    });
-                }
-            }
-
-        } else {
-            let distanceTotal = 0;
-            disEte.push({dis: null, ete: null});
-            for (let i = 1; i < legs.length; i++) {
-                const prev = legs[i - 1];
-                const next = legs[i];
-                CACHED_POINT.set(prev.wpt.lat, prev.wpt.lon);
-                distanceTotal += UnitType.GA_RADIAN.convertTo(CACHED_POINT.distance(next.wpt), UnitType.NMILE);
-                disEte.push({dis: distanceTotal, ete: null})
-            }
-        }
-        return disEte;
-    }
-
-    private getDistanceLine(row: number, fplIndices: [number, number, number, number, number, number], data: DisEte[]): number | null {
+    private getDistanceLine(row: number, fplIndices: [number, number, number, number, number, number], data: FlightplanColumnValue[]): number | null {
         const legIdx = fplIndices[row];
         if (legIdx === -1) {
             return null;
@@ -168,7 +126,7 @@ export class Dt1FplPage extends SixLineHalfPage {
         return data[legIdx].dis;
     }
 
-    private getTimeLine(row: number, fplIndices: [number, number, number, number, number, number], data: DisEte[]): number | null {
+    private getTimeLine(row: number, fplIndices: [number, number, number, number, number, number], data: FlightplanColumnValue[]): number | null {
         const legIdx = fplIndices[row];
         if (legIdx === -1) {
             return null;
