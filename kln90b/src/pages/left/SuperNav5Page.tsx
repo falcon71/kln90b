@@ -17,7 +17,8 @@ import {
 } from '@microsoft/msfs-sdk';
 import {NO_CHILDREN, PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
-import {Canvas, CanvasSize, CoordinateCanvasDrawContext} from "../../controls/Canvas";
+import {Canvas, CanvasSize} from "../../controls/Canvas";
+import {CoordinateMapDrawContext} from "../../controls/map/MapDrawContext";
 import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
 import {effectiveMapOrientation, Nav5Orientation, SuperNav5VOR} from "../../settings/KLN90BUserSettings";
 import {SuperNav5Left} from "../../controls/SuperNav5Left";
@@ -168,7 +169,7 @@ export class SuperNav5Page extends SevenLinePage {
             this.props.memory.navPage.superNav5ActualRange = range;
         }
 
-        let ctx: CoordinateCanvasDrawContext;
+        let ctx: CoordinateMapDrawContext;
 
 
         switch (effectiveMapOrientation(this.orientationSetting.get(), this.props.planeSettings.input.headingInput)) {
@@ -292,7 +293,7 @@ export class SuperNav5Page extends SevenLinePage {
         return MAP_RANGES.find((r) => r >= distance) ?? 1000;
     }
 
-    private drawFlightplan(ctx: CoordinateCanvasDrawContext, legs: KLNFlightplanLeg[], activeWaypoint: ActiveWaypoint) {
+    private drawFlightplan(ctx: CoordinateMapDrawContext, legs: KLNFlightplanLeg[], activeWaypoint: ActiveWaypoint) {
         const actIdx = activeWaypoint.getActiveFplIdx();
         for (let i = 1; i < legs.length; i++) {
             const prevleg = legs[i - 1];
@@ -356,7 +357,7 @@ export class SuperNav5Page extends SevenLinePage {
      * The symbols and labels of FPL 0's waypoints. At 2 NM and below an airport of FPL 0 has its runway diagram too
      * (3-38), whose lines the page drew before every symbol
      */
-    private drawFlightplanLabels(ctx: CoordinateCanvasDrawContext, planWaypoints: KLNFlightplanLeg[], range: NauticalMiles) {
+    private drawFlightplanLabels(ctx: CoordinateMapDrawContext, planWaypoints: KLNFlightplanLeg[], range: NauticalMiles) {
         for (const leg of planWaypoints) {
             if (range <= 2 && FacilityUtils.isFacilityType(leg.wpt, FacilityType.Airport) && !isUserWaypoint(leg.wpt)) {
                 this.drawRunwayLabels(ctx, leg.wpt as AirportFacility, range);
@@ -367,7 +368,7 @@ export class SuperNav5Page extends SevenLinePage {
         }
     }
 
-    private drawObs(ctx: CoordinateCanvasDrawContext, activeWaypoint: ActiveWaypoint, range: NauticalMiles) {
+    private drawObs(ctx: CoordinateMapDrawContext, activeWaypoint: ActiveWaypoint, range: NauticalMiles) {
         const actWpt = activeWaypoint.getActiveWpt()!;
         const actGeo = new GeoPoint(actWpt.lat, actWpt.lon);
         const toGeo = new GeoPoint(0, 0);
@@ -383,7 +384,7 @@ export class SuperNav5Page extends SevenLinePage {
         ctx.drawLine(actWpt, toGeo);
     }
 
-    private drawDirectTo(ctx: CoordinateCanvasDrawContext, activeWaypoint: ActiveWaypoint) {
+    private drawDirectTo(ctx: CoordinateMapDrawContext, activeWaypoint: ActiveWaypoint) {
         const actWpt = activeWaypoint.getActiveWpt()!;
         //Direct to, to anywhere
         const from = activeWaypoint.getFromWpt()!;
@@ -406,7 +407,7 @@ export class SuperNav5Page extends SevenLinePage {
      * 3-37, 3-38, #499: the star carries the identifier, like every waypoint on the map. A waypoint of FPL 0 is labeled
      * by drawFlightplanLabels already
      */
-    private drawStar(ctx: CoordinateCanvasDrawContext, star: Facility, legs: KLNFlightplanLeg[]) {
+    private drawStar(ctx: CoordinateMapDrawContext, star: Facility, legs: KLNFlightplanLeg[]) {
         ctx.drawIcon(star, "%");
         if (!legs.some(leg => ICAO.valueEquals(leg.wpt.icaoStruct, star.icaoStruct))) {
             ctx.drawLabel(star, star.icaoStruct.ident, "%");
@@ -423,7 +424,7 @@ export class SuperNav5Page extends SevenLinePage {
      * The symbols and labels of the nearest airports. At 2 NM and below an airport is its runway diagram (3-38), whose
      * lines the page drew before every symbol
      */
-    private drawAirports(ctx: CoordinateCanvasDrawContext, legs: KLNFlightplanLeg[], range: NauticalMiles, star: Facility | null) {
+    private drawAirports(ctx: CoordinateMapDrawContext, legs: KLNFlightplanLeg[], range: NauticalMiles, star: Facility | null) {
         const airports = this.props.nearestLists.aptNearestList.getNearestList();
         for (const airport of airports) {
             if (this.isNearestAirportDrawn(airport.facility, legs, star)) {
@@ -480,7 +481,7 @@ export class SuperNav5Page extends SevenLinePage {
      * @param airport
      * @private
      */
-    private drawRunwayLines(ctx: CoordinateCanvasDrawContext, airport: AirportFacility) {
+    private drawRunwayLines(ctx: CoordinateMapDrawContext, airport: AirportFacility) {
         const from = new GeoPoint(0, 0);
         const to = new GeoPoint(0, 0);
         for (const runway of this.runwaysOf(airport).runways) {
@@ -497,7 +498,7 @@ export class SuperNav5Page extends SevenLinePage {
      * @param range
      * @private
      */
-    private drawRunwayLabels(ctx: CoordinateCanvasDrawContext, airport: AirportFacility, range: NauticalMiles) {
+    private drawRunwayLabels(ctx: CoordinateMapDrawContext, airport: AirportFacility, range: NauticalMiles) {
         const {runways, longestRunwayIdx} = this.runwaysOf(airport);
         const from = new GeoPoint(0, 0);
         const to = new GeoPoint(0, 0);
@@ -511,7 +512,7 @@ export class SuperNav5Page extends SevenLinePage {
         }
     }
 
-    private drawNearestList(ctx: CoordinateCanvasDrawContext, waypoints: NearestWpt<Facility>[], icon: string, legs: KLNFlightplanLeg[], star: Facility | null) {
+    private drawNearestList(ctx: CoordinateMapDrawContext, waypoints: NearestWpt<Facility>[], icon: string, legs: KLNFlightplanLeg[], star: Facility | null) {
         for (const wpt of waypoints) {
             //3-37, figures 3-121 and 3-122, #233: a waypoint of FPL 0 is drawn and labeled once, by the flight plan, as
             //drawAirports does for airports, and the active waypoint outside FPL 0 once, as the star (#499). By ICAO: the
@@ -525,7 +526,7 @@ export class SuperNav5Page extends SevenLinePage {
         }
     }
 
-    private drawPlaneIcon(ctx: CoordinateCanvasDrawContext) {
+    private drawPlaneIcon(ctx: CoordinateMapDrawContext) {
         switch (effectiveMapOrientation(this.orientationSetting.get(), this.props.planeSettings.input.headingInput)) {
             case Nav5Orientation.NORTH_UP:
             case Nav5Orientation.DTK_UP:

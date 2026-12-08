@@ -623,8 +623,8 @@ expect(screen.half('L').split('\n')).toEqual([ 'PRESENT POS', /* ... */ ]);
 - **Canvas pages** (NAV 5, Super NAV 5, APT 3 draw maps): `mapRows(el)` (`render/canvas.ts`) returns the map of a
   canvas as rows of `#` (lit) and `.`, one character per pixel of the map, from the grid the map was drawn from last.
   For a map that is too large to read inline, `toMatchFileSnapshot('./__snapshots__/name.txt')` keeps `mapText(el)`,
-  the same rows as one text, in a file. The drawing itself, without a page, is tested on a `CanvasDrawContext` over a
-  `PixelGrid` of the test's own size (`test/render/controls/CanvasDrawContext.test.ts`). `recordMap(names)`
+  the same rows as one text, in a file. The drawing itself, without a page, is tested on a `MapPixelContext` over a
+  `PixelGrid` of the test's own size (`test/render/controls/MapPixelContext.test.ts`). `recordMap(names)`
   (`render/mapRecorder.ts`), installed before the boot, records per redraw what NAV 5, Super NAV 5 and APT 3 draw:
   `drawn` lists the symbols, labels and flight plan lines of the last complete redraw by point, `pixels` the symbols by
   pixel, and `reset()` forgets the frame. A point is named after the entry of `names` it equals, so pass the facilities

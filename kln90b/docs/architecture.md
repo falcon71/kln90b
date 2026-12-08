@@ -2202,10 +2202,10 @@ export class Set3Page extends SixLineHalfPage {
 - `Canvas(CanvasSize.HALFPAGE | FULLPAGE)` is a `<canvas>` sized from the character constants (half page 11x6 chars;
   full page 17 chars minus 5px by 7 rows, to the right of the Super NAV 5 left column).
 - `getDrawingContextWithCenterRange` (NAV 5 north up), `...WithOffsetCenterRangeRotation` (DTK/TK/HDG up, aircraft 3/4
-  down) and `...WithBoundingBox` (APT 3 runway diagram) return a `CoordinateCanvasDrawContext` built on an SDK
+  down) and `...WithBoundingBox` (APT 3 runway diagram) return a `CoordinateMapDrawContext` built on an SDK
   `MapProjection`. It offers `drawLine`, `drawFlightplanLine`, `drawFlightplanArrow`, `drawArc`, `drawArcWithArrow`,
   `drawLabel` and `drawIcon` in lat/lon, with `GeoCircleResampler` for great circles and arcs.
-- `CanvasDrawContext` plots into a **grid of lit pixels** (`controls/map/PixelGrid.ts`, #577): **manual Bresenham
+- `MapPixelContext` plots into a **grid of lit pixels** (`controls/map/PixelGrid.ts`, #577): **manual Bresenham
   pixel lines** (the comment says antialiasing could not be disabled), and the symbols and labels from the pictures of
   `font/map.glyphs`, which the bundle imports as text (`tools/glyphsAsText.mjs`) and `controls/map/MapGlyphs.ts`
   parses once. A symbol darkens its lit pixels grown by one pixel in all eight directions before it plots them, a label

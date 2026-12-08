@@ -2,7 +2,8 @@ import {FSComponent, GeoPoint, ICAO, UnitType, UserSetting, VNode} from '@micros
 import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
-import {Canvas, CoordinateCanvasDrawContext} from "../../controls/Canvas";
+import {Canvas} from "../../controls/Canvas";
+import {CoordinateMapDrawContext} from "../../controls/map/MapDrawContext";
 import {SelectField} from "../../controls/selects/SelectField";
 import {MainPage} from "../MainPage";
 import {unpackFacility, WaypointPage} from "../right/WaypointPage";
@@ -68,7 +69,7 @@ export class Nav5Page extends SixLineHalfPage {
             return;
         }
 
-        let ctx: CoordinateCanvasDrawContext;
+        let ctx: CoordinateMapDrawContext;
         switch (effectiveMapOrientation(this.orientationSetting.get(), this.props.planeSettings.input.headingInput)) {
             case Nav5Orientation.NORTH_UP:
                 ctx = this.children.get("canvas").getDrawingContextWithCenterRange(this.props.sensors.in.gps.coords, this.rangeSetting.get());
@@ -137,7 +138,7 @@ export class Nav5Page extends SixLineHalfPage {
      * @param ctx
      * @private
      */
-    private drawWaypointPageIcon(ctx: CoordinateCanvasDrawContext) {
+    private drawWaypointPageIcon(ctx: CoordinateMapDrawContext) {
         const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
         const rightPage = mainPage.getRightPage();
         if (rightPage instanceof WaypointPage) {
@@ -148,7 +149,7 @@ export class Nav5Page extends SixLineHalfPage {
         }
     }
 
-    private drawFlightplan(ctx: CoordinateCanvasDrawContext, legs: KLNFlightplanLeg[], activeWaypoint: ActiveWaypoint) {
+    private drawFlightplan(ctx: CoordinateMapDrawContext, legs: KLNFlightplanLeg[], activeWaypoint: ActiveWaypoint) {
         const actIdx = activeWaypoint.getActiveFplIdx();
         for (let i = 1; i < legs.length; i++) {
             const prevleg = legs[i - 1];
@@ -194,7 +195,7 @@ export class Nav5Page extends SixLineHalfPage {
         }
     }
 
-    private drawObs(ctx: CoordinateCanvasDrawContext, activeWaypoint: ActiveWaypoint, range: NauticalMiles) {
+    private drawObs(ctx: CoordinateMapDrawContext, activeWaypoint: ActiveWaypoint, range: NauticalMiles) {
         const actWpt = activeWaypoint.getActiveWpt()!;
         const actGeo = new GeoPoint(actWpt.lat, actWpt.lon);
         const toGeo = new GeoPoint(0, 0);
@@ -210,14 +211,14 @@ export class Nav5Page extends SixLineHalfPage {
         ctx.drawLine(actWpt, toGeo);
     }
 
-    private drawDirectTo(ctx: CoordinateCanvasDrawContext, activeWaypoint: ActiveWaypoint) {
+    private drawDirectTo(ctx: CoordinateMapDrawContext, activeWaypoint: ActiveWaypoint) {
         const actWpt = activeWaypoint.getActiveWpt()!;
         //Direct to, to anywhere
         const from = activeWaypoint.getFromWpt()!;
         ctx.drawFlightplanArrow(from, actWpt);
     }
 
-    private drawFlightplanLabels(ctx: CoordinateCanvasDrawContext, legs: KLNFlightplanLeg[]) {
+    private drawFlightplanLabels(ctx: CoordinateMapDrawContext, legs: KLNFlightplanLeg[]) {
         for (let i = 0; i < legs.length; i++) {
             const leg = legs[i];
             const nextLeg = legs[i + 1];
@@ -228,7 +229,7 @@ export class Nav5Page extends SixLineHalfPage {
         }
     }
 
-    private drawPlaneIcon(ctx: CoordinateCanvasDrawContext) {
+    private drawPlaneIcon(ctx: CoordinateMapDrawContext) {
         switch (effectiveMapOrientation(this.orientationSetting.get(), this.props.planeSettings.input.headingInput)) {
             case Nav5Orientation.NORTH_UP:
             case Nav5Orientation.DTK_UP:

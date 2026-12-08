@@ -1,16 +1,17 @@
 import {describe, expect, it, vi} from 'vitest';
 import {GeoPoint, MapProjection} from '@microsoft/msfs-sdk';
-import {CanvasDrawContext, CoordinateCanvasDrawContext} from '../../../src/controls/Canvas';
+import {BlockPainter, KLN90B_MAP_GLYPHS} from '../../../src/controls/Canvas';
+import {CoordinateMapDrawContext, MapPixelContext} from '../../../src/controls/map/MapDrawContext';
 import {PixelGrid} from '../../../src/controls/map/PixelGrid';
 import {ZOOM_FACTOR} from '../../../src/data/Constants';
 
 /** A map of width x height pixels with the KLN 90B's map glyphs */
-function map(width: number, height: number): CanvasDrawContext {
-    return new CanvasDrawContext(new PixelGrid(width, height));
+function map(width: number, height: number): MapPixelContext {
+    return new MapPixelContext(new PixelGrid(width, height), KLN90B_MAP_GLYPHS, {shorten: 4});
 }
 
 /** The box [left, top, right, bottom] of the lit pixels inside [x0, x1] x [y0, y1]; null when none is lit */
-function litBounds(ctx: CanvasDrawContext, x0: number, y0: number, x1: number, y1: number): number[] | null {
+function litBounds(ctx: MapPixelContext, x0: number, y0: number, x1: number, y1: number): number[] | null {
     let box: number[] | null = null;
     for (let y = y0; y <= y1; y++) {
         for (let x = x0; x <= x1; x++) {
@@ -23,13 +24,13 @@ function litBounds(ctx: CanvasDrawContext, x0: number, y0: number, x1: number, y
 }
 
 /** Lights every pixel of the map with horizontal lines */
-function fillWithLines(ctx: CanvasDrawContext): void {
+function fillWithLines(ctx: MapPixelContext): void {
     for (let y = 0; y < ctx.height; y++) {
         ctx.drawLine(0, y, ctx.width, y); // a line leaves out its end point, here the first column outside
     }
 }
 
-describe('CanvasDrawContext.drawIcon', () => {
+describe('MapPixelContext.drawIcon', () => {
     // The real unit has whole pixels only. The aircraft diamond is rows 1 to 5 and columns 0 to 4 of its 7-pixel high,
     // 6-pixel wide cell, so centered on (5, 5) it covers display rows 3 to 7 and columns 3 to 7 (#446), each stroke one
     // pixel high.
@@ -134,7 +135,7 @@ describe('CanvasDrawContext.drawIcon', () => {
  * - 2, below its top lit row the symbol's bottom lit row + 2. The waypoint square "@" around (cx, cy) lights cx - 1 to
  * cx + 1; the label "AB" lights 11 columns (A, a blank column, B) and 7 rows.
  */
-describe('CanvasDrawContext.drawLabel', () => {
+describe('MapPixelContext.drawLabel', () => {
     const REF = 30;
 
     function labelAt(cx: number, cy: number, text = 'AB'): number[] | null {
@@ -271,7 +272,7 @@ describe('CanvasDrawContext.drawLabel', () => {
 
 /**
  * The pixels of a line by the textbook's Bresenham (Wikipedia, "Bresenham's line algorithm", all cases), walked step
- * by step from its first point and without its last, as CanvasDrawContext draws its lines, kept to a map of width x
+ * by step from its first point and without its last, as MapPixelContext draws its lines, kept to a map of width x
  * height pixels. Dashes: a counter that runs over every step of every dashed line, lit for 4 steps of 6.
  */
 function textbookLine(x0: number, y0: number, x1: number, y1: number, width: number, height: number,
@@ -305,13 +306,13 @@ function textbookLine(x0: number, y0: number, x1: number, y1: number, width: num
 }
 
 /** The lit pixels of a map as "x,y", sorted */
-const litPixels = (ctx: CanvasDrawContext): string[] => {
+const litPixels = (ctx: MapPixelContext): string[] => {
     const lit: string[] = [];
     ctx.grid.rows().forEach((row, y) => [...row].forEach((c, x) => c === '#' && lit.push(`${x},${y}`)));
     return lit.sort();
 };
 
-describe('CanvasDrawContext.drawLine', () => {
+describe('MapPixelContext.drawLine', () => {
     // A leg to a waypoint far off the map at a small range: only the part on the map is walked (a call of the design:
     // the tick cost of the root CLAUDE.md). The pixels on the map are those of the step-by-step walk: the lines of
     // slope 1/2 hit the walk's ties, where it keeps its row
@@ -362,7 +363,7 @@ describe('CanvasDrawContext.drawLine', () => {
     });
 });
 
-describe('CanvasDrawContext.paint', () => {
+describe('MapPixelContext.paint', () => {
     /** A 2D context with spies on what paint calls */
     function fakeCanvas() {
         return {clearRect: vi.fn(), fillRect: vi.fn(), fillStyle: ''};
@@ -372,6 +373,7 @@ describe('CanvasDrawContext.paint', () => {
     // clear and one square of ZOOM_FACTOR canvas pixels per lit pixel, in the display's green
     it('paints only when the grid changed (a call of the design)', () => {
         const ctx = map(11, 11);
+        const painter = new BlockPainter(ZOOM_FACTOR, '#00D109');
         const canvas = fakeCanvas();
         const draw = () => {
             ctx.reset();
@@ -379,9 +381,9 @@ describe('CanvasDrawContext.paint', () => {
         };
 
         draw();
-        expect(ctx.paint(canvas as unknown as CanvasRenderingContext2D)).toBe(true);
+        expect(ctx.paint(canvas as unknown as CanvasRenderingContext2D, painter)).toBe(true);
         draw();
-        expect(ctx.paint(canvas as unknown as CanvasRenderingContext2D)).toBe(false);
+        expect(ctx.paint(canvas as unknown as CanvasRenderingContext2D, painter)).toBe(false);
 
         expect(canvas.clearRect.mock.calls).toEqual([[0, 0, 11 * ZOOM_FACTOR, 11 * ZOOM_FACTOR]]);
         expect(canvas.fillRect).toHaveBeenCalledTimes(13); // the 13 pixels of the diamond
@@ -390,7 +392,7 @@ describe('CanvasDrawContext.paint', () => {
 
         ctx.reset();
         ctx.drawIcon(6, 5, '$');
-        expect(ctx.paint(canvas as unknown as CanvasRenderingContext2D)).toBe(true);
+        expect(ctx.paint(canvas as unknown as CanvasRenderingContext2D, painter)).toBe(true);
         expect(canvas.clearRect).toHaveBeenCalledTimes(2);
         expect(canvas.fillRect).toHaveBeenCalledTimes(26);
     });
@@ -399,14 +401,14 @@ describe('CanvasDrawContext.paint', () => {
 // APT 3 draws no aircraft: its labels face away from the middle pixel of its map, column 49 and row 39 of 99 x 78, the
 // default reference of the drawing context (a call of the design of session 12, 6.2). The rule is the trainer's
 // (F1): right on the reference's column, up one row above it
-describe('CoordinateCanvasDrawContext.drawLabel', () => {
+describe('CoordinateMapDrawContext.drawLabel', () => {
     /** The lit box of the label A of a point that projects onto the pixel (x, y) of a 99 x 78 map */
     function labelOfPixel(x: number, y: number): number[] | null {
         const ctx = map(99, 78);
         const projection = new MapProjection(99, 78);
         projection.set({target: new GeoPoint(47, 8), range: 0.0001, rotation: 0});
         const coord = projection.invert(new Float64Array([x, y]), new GeoPoint(0, 0));
-        new CoordinateCanvasDrawContext(ctx, projection).drawLabel(coord, 'A');
+        new CoordinateMapDrawContext(ctx, projection).drawLabel(coord, 'A');
         return litBounds(ctx, 0, 0, 98, 77);
     }
 
