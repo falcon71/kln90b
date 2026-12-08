@@ -12,7 +12,7 @@ import {Interconnect} from "../Interconnect";
 import {Hardware} from "../Hardware";
 import {EfbRouteResolver} from "./EfbRouteResolver";
 import {fitEfbRoute} from "./EfbRouteFit";
-import {TemporaryWaypointDeleter} from "./TemporaryWaypointDeleter";
+import {findUsageInFlightplans} from "@klncore/data/flightplan/FlightplanEdit";
 import {SidStar} from "../data/navdata/SidStar";
 import {ModeController} from "@klncore/services/ModeController";
 
@@ -92,7 +92,7 @@ export class KlnEfbLoader {
      */
     private removeUnusedWaypoints(created: Facility[]): void {
         for (const fac of created) {
-            if (TemporaryWaypointDeleter.findUsageInFlightplans(fac.icaoStruct, this.flightplans) === null) {
+            if (findUsageInFlightplans(fac.icaoStruct, this.flightplans) === null) {
                 console.log("Removing the temporary waypoint of a cut leg", fac);
                 this.facilityRepository.remove(fac);
             }

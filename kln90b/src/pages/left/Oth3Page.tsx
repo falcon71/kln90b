@@ -7,7 +7,7 @@ import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository
 import {StatusLineMessage} from "../../controls/StatusLine";
 import {WaypointDeleteListItem} from "../../controls/WaypointDeleteListItem";
 import {IcaoFixedLength} from "../../data/navdata/IcaoFixedLength";
-import {TemporaryWaypointDeleter} from "../../services/TemporaryWaypointDeleter";
+import {findUsageInFlightplans} from "@klncore/data/flightplan/FlightplanEdit";
 
 
 type Oth3PageTypes = {
@@ -101,7 +101,7 @@ export class Oth3Page extends SixLineHalfPage {
                 throw new Error(`Unsupported type: ${fac.icaoStruct}`);
         }
 
-        const fpl = TemporaryWaypointDeleter.findUsageInFlightplans(fac.icaoStruct, this.props.memory.fplPage.flightplans);
+        const fpl = findUsageInFlightplans(fac.icaoStruct, this.props.memory.fplPage.flightplans);
         const fplString = fpl === null ? "  " : fpl.toString().padStart(2, " ");
 
         return `${IcaoFixedLength.getIdentFromFacility(fac)} ${type}  ${fplString}`;
@@ -139,7 +139,7 @@ export class Oth3Page extends SixLineHalfPage {
         const activeWpt = this.props.memory.navPage.activeWaypoint.getActiveWpt();
         if (activeWpt !== null && ICAO.valueEquals(activeWpt.icaoStruct, facility.icaoStruct)) {
             return "ACTIVE WPT";
-        } else if (TemporaryWaypointDeleter.findUsageInFlightplans(facility.icaoStruct, this.props.memory.fplPage.flightplans) !== null) {
+        } else if (findUsageInFlightplans(facility.icaoStruct, this.props.memory.fplPage.flightplans) !== null) {
             return "USED IN FPL";
         }
         return null;

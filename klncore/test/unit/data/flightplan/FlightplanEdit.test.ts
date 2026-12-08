@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
-import {AirportFacility, Facility} from '@microsoft/msfs-sdk';
+import {EventBus, AirportFacility, Facility, ICAO} from '@microsoft/msfs-sdk';
 import {Flightplan, FlightplanSizes, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
-import {insertLegIntoFpl, mayAddWaypointBefore, roomSteps} from '../../../../src/data/flightplan/FlightplanEdit';
+import {findUsageInFlightplans, insertLegIntoFpl, mayAddWaypointBefore, roomSteps} from '../../../../src/data/flightplan/FlightplanEdit';
 import {fakeNav} from '../../../../testing/nav/fakeNav';
 import {airport, intersection, vor} from '../../../../testing/navdata/builders';
 import {pointFrom} from '../../../../testing/navdata/geometry';
@@ -405,5 +405,30 @@ describe('the room logic holds the limits of the plan it is given', () => {
         expect(fpl0.getLegs()).toHaveLength(35);
         expect(identsOf(fpl0.getLegs())[0]).toBe('FIX01');
         expect(identsOf(fpl0.getLegs())[34]).toBe('STNEW');
+    });
+});
+
+describe('findUsageInFlightplans', () => {
+    const wpt = vor('ABC', 47.1, 8.1);
+    const other = vor('XYZ', 47.2, 8.2);
+    const sameIdentNdb = {...wpt, icaoStruct: ICAO.value('N', wpt.icaoStruct.region, '', 'ABC')};
+    const bus = new EventBus();
+    const plans = (holding: { [idx: number]: Facility[] }) => Array.from({length: 10}, (_, idx) =>
+        new Flightplan(idx, (holding[idx] ?? []).map(user), bus, KLN90B_SIZES));
+
+    it('gives the index of the first plan that holds the waypoint', () => {
+        expect(findUsageInFlightplans(wpt.icaoStruct, plans({3: [other, wpt], 7: [wpt]}))).toBe(3);
+    });
+
+    it('gives 0 when only FPL 0 holds it', () => {
+        expect(findUsageInFlightplans(wpt.icaoStruct, plans({0: [wpt]}))).toBe(0);
+    });
+
+    it('gives null when no plan holds it', () => {
+        expect(findUsageInFlightplans(wpt.icaoStruct, plans({2: [other]}))).toBeNull();
+    });
+
+    it('does not match another type of the same ident', () => {
+        expect(findUsageInFlightplans(wpt.icaoStruct, plans({4: [sameIdentNdb]}))).toBeNull();
     });
 });

@@ -1,4 +1,4 @@
-import {Facility, ICAO} from "@microsoft/msfs-sdk";
+import {Facility, ICAO, IcaoValue} from "@microsoft/msfs-sdk";
 import {Flightplan, KLNFlightplanLeg, KLNLegType, legsFit} from "./Flightplan";
 import {ActiveWaypoint} from "./ActiveWaypoint";
 
@@ -101,4 +101,17 @@ export function insertLegIntoFpl(fpl: Flightplan, activeWaypoint: ActiveWaypoint
     const count = steps.reduce((sum, size) => sum + size, 0);
     deleteFrontLegs(fpl, count);
     fpl.insertLeg(Math.max(0, idx - count), leg); //#148: the index follows the deleted legs; in front of the first is 0
+}
+
+/**
+ * The index of the first flight plan, in the order of `flightplans`, that holds the waypoint in one of its legs, or null
+ * when none does. Deleting a waypoint is refused while a plan uses it (KLN 90B 5-22, 5-26).
+ */
+export function findUsageInFlightplans(icao: IcaoValue, flightplans: readonly Flightplan[]): number | null {
+    for (const flightplan of flightplans) {
+        if (flightplan.getLegs().some(leg => ICAO.valueEquals(leg.wpt.icaoStruct, icao))) {
+            return flightplan.idx;
+        }
+    }
+    return null;
 }
