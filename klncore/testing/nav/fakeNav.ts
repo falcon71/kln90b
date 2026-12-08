@@ -11,7 +11,7 @@ import {GpsGeometry} from '../../src/gps/GpsSolution';
 import {TimeStamp} from '../../src/data/Time';
 import {Degrees, Knots, NauticalMiles, Seconds} from '../../src/data/Units';
 
-/** The sizes of the fake's FPL 0; any sizes do, the engine reads only the legs */
+/** The default sizes of the fake's FPL 0, the KLN 89's; the engine reads only the legs */
 const FAKE_FLIGHTPLAN_SIZES: FlightplanSizes = {enRouteLegs: 20, fpl0Legs: 35};
 
 /** The fake's GPS time: a fixed moment, 2022-06-01 12:00 UTC; the engine reads it only for the ETAs */
@@ -161,6 +161,8 @@ export interface FakeNavOptions {
     trackTrue: Degrees;
     /** The user setting turnAnticipation, false when left out */
     turnAnticipation?: boolean;
+    /** The sizes of FPL 0, the fake's own when left out (a unit's sizes make a test of the room logic hold its limits) */
+    sizes?: FlightplanSizes;
 }
 
 export interface FakeNav {
@@ -196,7 +198,7 @@ export function fakeNav(options: FakeNavOptions): FakeNav {
     const sensors: NavSensors = {in: inputs, out: outputs};
     const planeSettings: NavPlaneSettings = {output: {obsTarget: 0}, input: {externalSwitches: {legObsSwitchInstalled: false}}};
 
-    const fpl0 = new Flightplan(0, [], bus, FAKE_FLIGHTPLAN_SIZES);
+    const fpl0 = new Flightplan(0, [], bus, options.sizes ?? FAKE_FLIGHTPLAN_SIZES);
     const state = new NavState(bus, settings, sensors, fpl0, null);
     const magvar = new KLNMagvar(() => gps.coords, {userMagvar: 0, obsWaypoint: () => null});
     const modeController = new ModeController(bus, state, fpl0, planeSettings, sensors, magvar);

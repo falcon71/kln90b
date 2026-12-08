@@ -170,11 +170,28 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
     }
 
     /**
-     * The waypoint the page shows, which the Direct To page offers as its default (3-33, rule 3): a waypoint page's
-     * (WaypointPage). Null by default and for a page that shows no waypoint
+     * The waypoint the page shows, which the Direct To page offers as its default (3-33, rules 1 and 3): the waypoint
+     * under the cursor on FPL 0 (Fpl0Page), a waypoint page's (WaypointPage). Null by default and for a page that shows no
+     * waypoint
      */
     public shownWaypoint(): Facility | null {
         return null;
+    }
+
+    /**
+     * The index in FPL 0 of the copy of the waypoint the page shows (#493): FPL 0's and an ACT page's (Fpl0Page,
+     * ActPage). Null by default, for a page that shows no plan waypoint, and for a Direct To target outside the plan
+     */
+    public shownFplIdx(): number | null {
+        return null;
+    }
+
+    /**
+     * Whether the page id shows the "+" of a page with more than one screen (3-11): by numPages by default. An ACT page
+     * answers for the waypoint page it shows (ActPage)
+     */
+    public hasMoreScreens(): boolean {
+        return this.numPages > 1;
     }
 
     /** Six cells that stand in the bottom row of the status column in place of the page id and *CRSR*; null for none */

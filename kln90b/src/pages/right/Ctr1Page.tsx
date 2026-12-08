@@ -25,7 +25,7 @@ import {AirspaceIntersection, airspaceIntersectionsAlongRoute} from "../../servi
 import {CtrState} from "../../data/VolatileMemory";
 import {KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
-import {insertLegIntoFpl, mayAddWaypointBefore} from "../../services/FlightplanUtils";
+import {insertLegIntoFpl, mayAddWaypointBefore} from "@klncore/data/flightplan/FlightplanEdit";
 import {buildIcao, buildIcaoStruct, TEMPORARY_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 import {getUniqueIdentWithNumbers} from "../../data/navdata/UniqueIdentGenerator";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
@@ -272,7 +272,7 @@ export class Ctr1Page extends SixLineHalfPage {
 
         let inserted = 0;
         for (const wpt of newWpts) {
-            insertLegIntoFpl(fpl, this.props.memory.navPage, wpt.idx + inserted, {wpt: wpt.wpt, type: KLNLegType.USER});
+            insertLegIntoFpl(fpl, this.props.memory.navPage.activeWaypoint, wpt.idx + inserted, {wpt: wpt.wpt, type: KLNLegType.USER});
             inserted++;
         }
 

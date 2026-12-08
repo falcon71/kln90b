@@ -4,7 +4,7 @@ import {Flight} from '../../harness/flight/Flight';
 import {ManualPilot} from '@klncore/testing/flight/pilots';
 import {World} from '@klncore/testing/flight/World';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
-import {approach, Leg, withProcedures} from '../../harness/navdata/procedures';
+import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
 import {APR_ARM_SWITCH, HEADING_INPUT, panelXml} from '../../harness/panelXml';
 import {savedFlightplan} from '../../harness/storage';
 import {fplIdents, turnStackLength} from '../../harness/readers';

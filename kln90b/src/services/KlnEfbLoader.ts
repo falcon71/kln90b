@@ -1,8 +1,9 @@
 import {EventBus, Facility, FacilityClient, FlightPlanRouteManager, ReadonlyFlightPlanRoute} from "@microsoft/msfs-sdk";
 import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {KLN90B_FLIGHTPLAN_SIZES} from "../data/flightplan/KLN90BFlightplanSizes";
-import {MessageHandler, OneTimeMessage} from "@klncore/data/MessageHandler";
-import {Flightplanloader} from "./Flightplanloader";
+import {MessageHandler} from "@klncore/data/MessageHandler";
+import {postDeletedMessages} from "@klncore/data/flightplan/FlightplanStore";
+import {KLN90B_DELETED_MESSAGES} from "../settings/KLN90BUserFlightplans";
 import {MainPage} from "../pages/MainPage";
 import {Fpl0Page} from "../pages/left/FplPage";
 import {PageManager} from "../pages/PageManager";
@@ -11,7 +12,7 @@ import {Interconnect} from "../Interconnect";
 import {Hardware} from "../Hardware";
 import {EfbRouteResolver} from "./EfbRouteResolver";
 import {fitEfbRoute} from "./EfbRouteFit";
-import {TemporaryWaypointDeleter} from "./TemporaryWaypointDeleter";
+import {findUsageInFlightplans} from "@klncore/data/flightplan/FlightplanEdit";
 import {SidStar} from "../data/navdata/SidStar";
 import {ModeController} from "@klncore/services/ModeController";
 
@@ -20,15 +21,14 @@ import {ModeController} from "@klncore/services/ModeController";
  * limits of FPL 0 in one step (fitEfbRoute, #195). FPL 0 gets the SID, STAR and approach of the route where APT 7/8
  * would have let the pilot load them (#378): the approach only in an installation that has APT 8 (#479)
  */
-export class KlnEfbLoader extends Flightplanloader {
+export class KlnEfbLoader {
 
     private readonly resolver: EfbRouteResolver;
     private readonly fpl0: Flightplan;
     /** Counts the imports, so that one overtaken by a newer route can tell */
     private loadOpId = 0;
 
-    constructor(protected readonly bus: EventBus, protected readonly facilityLoader: FacilityClient, protected messageHandler: MessageHandler, private readonly flightPlanRouteManager: FlightPlanRouteManager, private readonly flightplans: Flightplan[], private readonly pageManager: PageManager, private readonly facilityRepository: KLNFacilityRepository, private readonly hardware: Hardware, sidstar: SidStar, private readonly interconnect: Interconnect, approachesInstalled: boolean, private readonly modeController: ModeController) {
-        super(bus, facilityLoader, messageHandler);
+    constructor(private readonly bus: EventBus, facilityLoader: FacilityClient, private readonly messageHandler: MessageHandler, private readonly flightPlanRouteManager: FlightPlanRouteManager, private readonly flightplans: Flightplan[], private readonly pageManager: PageManager, private readonly facilityRepository: KLNFacilityRepository, private readonly hardware: Hardware, sidstar: SidStar, private readonly interconnect: Interconnect, approachesInstalled: boolean, private readonly modeController: ModeController) {
         this.fpl0 = flightplans[0];
         this.resolver = new EfbRouteResolver(bus, facilityLoader, facilityRepository, sidstar, approachesInstalled);
         this.flightPlanRouteManager.syncedAvionicsRoute.sub(this.loadRoute.bind(this));
@@ -72,7 +72,7 @@ export class KlnEfbLoader extends Flightplanloader {
         this.modeController.onFpl0Replaced();
 
         this.removeUnusedWaypoints(resolved.createdWaypoints);
-        this.addDeletedMessages(fit.deleted.map(ident => new OneTimeMessage([`WAYPOINT ${ident} DELETED`])));
+        postDeletedMessages(this.messageHandler, fit.deleted, KLN90B_DELETED_MESSAGES);
         this.showFpl0();
     }
 
@@ -92,7 +92,7 @@ export class KlnEfbLoader extends Flightplanloader {
      */
     private removeUnusedWaypoints(created: Facility[]): void {
         for (const fac of created) {
-            if (TemporaryWaypointDeleter.findUsageInFlightplans(fac.icaoStruct, this.flightplans) === null) {
+            if (findUsageInFlightplans(fac.icaoStruct, this.flightplans) === null) {
                 console.log("Removing the temporary waypoint of a cut leg", fac);
                 this.facilityRepository.remove(fac);
             }

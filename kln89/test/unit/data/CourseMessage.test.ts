@@ -231,7 +231,7 @@ describe('the course message (design of session 8b, section 7.5)', () => {
         expect(r.texts()).toEqual([text(0)]);
     });
 
-    it('an activation of FPL 0 and a sequencing post nothing (only a Direct To arms it)', () => {
+    it('an activation of FPL 0 and a sequencing outside the engine post nothing: neither arms it, and neither is a leg change of the engine', () => {
         const r = rig();
         const fpl0 = r.nav.state.activeWaypoint.fpl0;
         const user = (wpt: Facility): KLNFlightplanLeg => ({wpt, type: KLNLegType.USER});
@@ -316,5 +316,44 @@ describe('the course message (design of session 8b, section 7.5)', () => {
         directTo(r, b);
         r.tick();
         expect(r.texts()).toEqual([text(courseTo(a))]);
+    });
+});
+
+describe('the course message at a leg change of the engine (B-3; design of session 10, section 11.3)', () => {
+    /** A plan leg P1 - P2 active, a tick, the messages read; then one calculation with the engine's leg change set to the delta */
+    function legChange(obs: boolean, delta: number): Rig {
+        const r = rig();
+        const fpl0 = r.nav.state.activeWaypoint.fpl0;
+        const user = (wpt: Facility): KLNFlightplanLeg => ({wpt, type: KLNLegType.USER});
+        fpl0.insertLeg(0, user(intersection('P1', 46.5, 8)));
+        fpl0.insertLeg(1, user(intersection('P2', 47.5, 8)));
+        r.nav.state.activeWaypoint.activateFpl0();
+        r.tick();
+        if (obs) {
+            r.nav.modeController.switchToEnrObsMode();
+            r.tick();
+            expect(r.nav.modeController.isObsModeActive()).toBe(true);
+        }
+        expect(r.texts()).toEqual([]);
+        //The engine's calculation, then the leg change it marks (NavCalculator sets it only where it moves on by itself)
+        r.nav.tick();
+        r.nav.state.legChangeDtkDelta = delta;
+        r.course.tick();
+        r.handler.tick();
+        return r;
+    }
+
+    it('posts the DTK at a leg change of more than 5 degrees in Leg mode, in either direction', () => {
+        expect(legChange(false, 5.1).texts()).toEqual([text(0)]);
+        expect(legChange(false, -5.1).texts()).toEqual([text(0)]);
+    });
+
+    it('posts nothing at a leg change of 5 degrees', () => {
+        expect(legChange(false, 5).texts()).toEqual([]);
+        expect(legChange(false, -5).texts()).toEqual([]);
+    });
+
+    it('posts nothing in OBS mode', () => {
+        expect(legChange(true, 30).texts()).toEqual([]);
     });
 });

@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {formatEte, formatFly} from '../../../src/pages/Nav1Page';
+import {formatFly} from '../../../src/pages/Nav1Page';
+import {formatEte} from '../../../src/data/Format';
 
 // The thresholds of Fly are a call of the design of session 8a, section 10; the documented rule takes them on the
 // rounded value, so that a value never shows more cells than its range has

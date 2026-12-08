@@ -4,7 +4,7 @@ import {Seconds} from "@klncore/data/Units";
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController} from "./CursorController";
-import {formatEte, INVALID_ETE} from "./Nav1Page";
+import {formatEte, INVALID_ETE} from "../data/Format";
 import {ZoneSelect} from "../controls/selects/ZoneSelect";
 import {TextDisplay} from "../controls/displays/TextDisplay";
 
@@ -62,10 +62,12 @@ export function formatFlightTime(seconds: Seconds | null): string {
  *   with no ENT; SET 2 shows the new zone (the trainer). Every time on the page is in that zone, HHMM with the minutes
  *   truncated, as SET 2 shows the clock.
  * - **`Depart` and `Flight`** are the flight timer's (data/FlightTimer.ts), dashed before the departure.
- * - **`ETA`** names the active waypoint (dashes with none) and its time of arrival, the time now plus the ETE of NAV 1,
- *   the same value from the engine's distance and groundspeed, and dashes where NAV 1's ETE shows dashes (the trainer:
- *   `----` at a groundspeed of 0). The minute is truncated (a call: the trainer was not read on a minute's edge). With
- *   FPL 0 the ETA is the last waypoint's, which comes with session 10 (the trainer).
+ * - **`ETA`** names the destination (dashes with none) and its time of arrival, the time now plus the engine's ETE to
+ *   it, and dashes where the ETE is dashed (the trainer: `----` at a groundspeed of 0). The minute is truncated (a call:
+ *   the trainer was not read on a minute's edge). The destination is the last waypoint of FPL 0 while a plan leg is
+ *   active, also during a Direct To to a waypoint of the plan, and the Direct To's target when it is off the plan (the
+ *   trainer; design of session 10, section 12). Its ETE runs along the legs, so that it equals NAV 1's with one leg to go
+ *   (a ruling of the plan: the time belongs to the name).
  * - The time follows the clock with or without a fix (a call: the trainer was read with a fix only).
  */
 export class Nav3Page extends FourLinePage {
@@ -127,15 +129,15 @@ export class Nav3Page extends FourLinePage {
     }
 
     private identText(): string {
-        const active = this.props.memory.nav.activeWaypoint.getActiveWpt();
-        return active === null ? INVALID_IDENT : active.icaoStruct.ident.padEnd(IDENT_CELLS, ' ');
+        const destination = this.props.memory.nav.activeWaypoint.getDestination();
+        return destination === null ? INVALID_IDENT : destination.icaoStruct.ident.padEnd(IDENT_CELLS, ' ');
     }
 
-    /** The ETA, dashed with nothing active and wherever NAV 1's ETE is dashed */
+    /** The ETA at the destination, dashed with nothing active and wherever the ETE is dashed */
     private etaText(): string {
         const nav = this.props.memory.nav;
-        const ete = nav.eteToActive;
-        if (nav.activeWaypoint.getActiveWpt() === null || ete === null || formatEte(ete) === INVALID_ETE) {
+        const ete = nav.eteToDest;
+        if (nav.activeWaypoint.getDestination() === null || ete === null || formatEte(ete) === INVALID_ETE) {
             return INVALID_TIME;
         }
         return this.hhmm(this.props.clock.now().addSeconds(ete));

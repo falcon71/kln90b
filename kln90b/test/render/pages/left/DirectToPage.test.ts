@@ -3,7 +3,7 @@ import {FixTypeFlags} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {SuperNav1Page} from '../../../../src/pages/left/SuperNav1Page';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
-import {approach, Leg, withProcedures} from '../../../harness/navdata/procedures';
+import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {savedFlightplan} from '../../../harness/storage';
 import {Screen} from '../../../harness/render/screen';

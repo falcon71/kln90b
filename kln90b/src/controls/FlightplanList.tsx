@@ -15,7 +15,8 @@ import {TickController} from "@klncore/TickController";
 import {FlightplanArrow} from "./displays/FlightplanArrow";
 import {NavPageState} from "../data/VolatileMemory";
 import type {MainPage} from "../pages/MainPage";
-import {deleteFrontLegs, insertLegIntoFpl, isArcEnd, moveArcEntry, roomSteps} from "../services/FlightplanUtils";
+import {deleteFrontLegs, insertLegIntoFpl, isArcEnd, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
+import {moveArcEntry} from "../services/FlightplanUtils";
 import {FplInsertMakeRoomPage} from "../pages/left/FplInsertMakeRoomPage";
 import {MakeRoomPage} from "../pages/left/MakeRoomPage";
 import {RefMakeRoomPage} from "../pages/left/RefMakeRoomPage";
@@ -406,7 +407,7 @@ class EditableFlightplan {
                 };
             }
 
-            insertLegIntoFpl(this.flightplan, this.props.memory.navPage, idx, leg);
+            insertLegIntoFpl(this.flightplan, this.props.memory.navPage.activeWaypoint, idx, leg);
             this.syncLegsFromFlightplan();
 
             if (moveCursorIndex) {
@@ -555,7 +556,7 @@ class EditableFlightplan {
 
     private roomSteps(type: KLNLegType): number[] | null {
         const enRoute = type === KLNLegType.USER ? 1 : 0;
-        return roomSteps(this.flightplan.getLegs(), this.props.memory.navPage, enRoute, 1 - enRoute);
+        return roomSteps(this.flightplan.getLegs(), this.props.memory.navPage.activeWaypoint, enRoute, 1 - enRoute);
     }
 
     public askDeleteAll(): void {

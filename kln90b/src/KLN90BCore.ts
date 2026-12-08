@@ -95,7 +95,8 @@ import {HtAboveAirportAlert} from "./services/HtAboveAirportAlert";
 import {coreSettingsOf, KLN90BUserSettings, KLN90BUserSettingsTypes} from "./settings/KLN90BUserSettings";
 import {wipeStorage} from "./settings/UserMemory";
 import {AltAlert} from "./services/AltAlert";
-import {UserFlightplanPersistor} from "./settings/UserFlightplanPersistor";
+import {FlightplanStore, StoredFlightplans} from "@klncore/data/flightplan/FlightplanStore";
+import {KLN90B_DELETED_MESSAGES, KLN90BUserFlightplansSettings, NUM_FLIGHTPLANS} from "./settings/KLN90BUserFlightplans";
 import {Hardware} from "./Hardware";
 import {Timers} from "./services/Timers";
 import {MSA} from "./services/MSA";
@@ -106,7 +107,6 @@ import {ModeController} from "@klncore/services/ModeController";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {buildPersistentMessages} from "./data/PersistentMessages";
-import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {KLN90B_FLIGHTPLAN_SIZES} from "./data/flightplan/KLN90BFlightplanSizes";
 import {SidStar} from "./data/navdata/SidStar";
 import {SimVarSync} from "./SimVarSync";
@@ -169,7 +169,7 @@ export class KLN90BCore {
     public failureTrigger: FailureTrigger | undefined;
     public failureDetector: FailureDetector | undefined;
     private userWaypointPersistor: UserWaypointPersistor | undefined;
-    private userFlightplanPersistor: UserFlightplanPersistor | undefined;
+    private flightplanStore: FlightplanStore | undefined;
     private hardware: Hardware = new Hardware();
     private simvarSync: SimVarSync | undefined;
 
@@ -201,6 +201,7 @@ export class KLN90BCore {
         console.log(saveKey);
         this.settingSaveManager.load(saveKey);
         this.settingSaveManager.startAutoSave(saveKey);
+        this.settingSaveManager.saveDataFormat(saveKey); //#575: every store has its format on disk
         //After the load and with the auto save running, so that the drawn values are stored (#459)
         EepromCalibration.drawMissing(KLN90BEepromSettings.getManager(this.bus));
         //#461: right after the load, so that the storage is wiped before every later handler of the event runs
@@ -383,14 +384,18 @@ export class KLN90BCore {
 
         //#461: a power-on with the battery failed during the restore below wipes what the restore has already read
         const lossesBefore = this.memoryLossCount;
-        this.userWaypointPersistor = new UserWaypointPersistor(this.bus, facilityRepository, this.userSettings);
+        this.userWaypointPersistor = new UserWaypointPersistor(this.bus, facilityRepository);
         try {
             this.userWaypointPersistor.restoreWaypoints();
         } catch (e) {
             restoreSuccessFull = false;
         }
 
-        this.userFlightplanPersistor = new UserFlightplanPersistor(this.bus, facilityLoader, this.messageHandler, this.userSettings);
+        this.flightplanStore = new FlightplanStore(this.bus, facilityLoader, this.messageHandler, KLN90BUserFlightplansSettings.getManager(this.bus), {
+            count: NUM_FLIGHTPLANS + 1,
+            sizes: KLN90B_FLIGHTPLAN_SIZES,
+            messages: KLN90B_DELETED_MESSAGES,
+        });
 
         const nearestLists = new Nearestlists(facilityLoader, sensors, this.userSettings);
         const nearestUtils = new NearestUtils(facilityLoader);
@@ -406,18 +411,19 @@ export class KLN90BCore {
             }
         });
 
-        let flightplans: Flightplan[];
+        let stored: StoredFlightplans | null = null;
         if (restoreSuccessFull) {
             try {
-                flightplans = await this.userFlightplanPersistor.restoreAllFlightplan();
+                stored = await this.flightplanStore.read();
             } catch (e) {
-                flightplans = Array(26).fill(null).map((_, idx) => new Flightplan(idx, [], this.bus, KLN90B_FLIGHTPLAN_SIZES));
                 restoreSuccessFull = false;
                 console.error(e);
             }
-        } else {
-            flightplans = Array(26).fill(null).map((_, idx) => new Flightplan(idx, [], this.bus, KLN90B_FLIGHTPLAN_SIZES));
         }
+        if (stored !== null) {
+            this.flightplanStore.postDeleted(stored);
+        }
+        let flightplans = this.flightplanStore.createPlans(stored);
 
         if (this.memoryLossCount !== lossesBefore) {
             //#461: the user memory was lost while the restore ran. The holders built later read the wiped storage; what the
@@ -425,16 +431,19 @@ export class KLN90BCore {
             //on is wiped too, so its USER DATA LOST below is the one posted here
             restoreSuccessFull = true;
             lastActiveWaypoint = null;
-            flightplans = Array(26).fill(null).map((_, idx) => new Flightplan(idx, [], this.bus, KLN90B_FLIGHTPLAN_SIZES));
+            flightplans = this.flightplanStore.createPlans(null);
             this.postUserDataLost();
         }
 
         const userDataFormat = this.userSettings.getSetting("userDataFormat");
         if (userDataFormat.get() !== 2 || !restoreSuccessFull) {
-            //Convert to V2, or write the empty state over data that could not be restored, so that it is lost once
+            //Write the empty state over data that could not be restored, so that it is lost once. The slots are read as V2
+            //whatever the format says, and data that does not parse as V2 fails the restore, the V1 data of version 1
+            //among it (#575). The restored waypoints are kept when only a plan failed. A format other than 2 that
+            //restored is written again as it was read
             this.userWaypointPersistor.persistAllWaypoints();
             for (const plan of flightplans) {
-                this.userFlightplanPersistor.persistFlightplan(plan);
+                this.flightplanStore.persist(plan);
             }
             userDataFormat.set(2);
         }

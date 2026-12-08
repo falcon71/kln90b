@@ -21,8 +21,6 @@ import {
 import {KLN90BUserWaypointsSettings, KLN90BUserWaypointsTypes, MAX_USER_WAYPOINTS} from "./KLN90BUserWaypoints";
 import {padFixed, padInt, withSign} from "@klncore/data/NumberFormat";
 import {UserWaypointLoaderV2} from "./UserWaypointLoaderV2";
-import {KLN90BUserSettings} from "./KLN90BUserSettings";
-import {UserWaypointLoaderV1} from "./UserWaypointLoaderV1";
 import {UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 
@@ -34,16 +32,14 @@ export interface UserWaypointLoader {
 export class UserWaypointPersistor {
     private manager: DefaultUserSettingManager<KLN90BUserWaypointsTypes>;
 
-    private v1Loader: UserWaypointLoader;
     private v2Loader: UserWaypointLoader;
 
     private ignoreSync = false;
 
 
-    constructor(bus: EventBus, private repo: KLNFacilityRepository, private readonly userSettings: KLN90BUserSettings) {
+    constructor(bus: EventBus, private repo: KLNFacilityRepository) {
         bus.getSubscriber<any>().on(KLNFacilityRepository.SYNC_TOPIC).handle(this.persistWaypoints.bind(this));
         this.manager = KLN90BUserWaypointsSettings.getManager(bus);
-        this.v1Loader = new UserWaypointLoaderV1(bus, repo);
         this.v2Loader = new UserWaypointLoaderV2(bus, repo);
         bus.getSubscriber<UserMemoryLostEvent>().on("userMemoryLost").handle(this.removeUserWaypoints.bind(this));
     }
@@ -70,15 +66,15 @@ export class UserWaypointPersistor {
         }
     }
 
+    /**
+     * Reads the slots as V2, whatever userDataFormat says (#575). Throws when a slot does not parse, before any waypoint
+     * is added
+     */
     public restoreWaypoints() {
         //Adding the restored waypoints to the repository fires the sync, which would rewrite the slots again and again
         this.ignoreSync = true;
         try {
-            if (this.userSettings.getSetting("userDataFormat").get() === 2) {
-                this.v2Loader.restoreWaypoints();
-            } else {
-                this.v1Loader.restoreWaypoints();
-            }
+            this.v2Loader.restoreWaypoints();
         } finally {
             this.ignoreSync = false;
         }

@@ -2,10 +2,16 @@ import {ICAO} from '@microsoft/msfs-sdk';
 import {describe, expect, it} from 'vitest';
 import {fakeNav} from '@klncore/testing/nav/fakeNav';
 import {VolatileMemory} from '../../../src/data/VolatileMemory';
+import {NavState} from '@klncore/data/NavState';
+
+/** A memory over a navigation state, with FPL 0 its only plan */
+function memoryOver(nav: NavState): VolatileMemory {
+    return new VolatileMemory(nav, [nav.activeWaypoint.fpl0]);
+}
 
 /** A memory over the core's navigation state of a fake engine, which these tests do not look at */
 function newMemory(): VolatileMemory {
-    return new VolatileMemory(fakeNav({lat: 47, lon: 8, groundspeed: 0, trackTrue: 0}).state);
+    return memoryOver(fakeNav({lat: 47, lon: 8, groundspeed: 0, trackTrue: 0}).state);
 }
 
 describe('VolatileMemory', () => {

@@ -26,7 +26,9 @@ sources into its bundle. It grows on demand, when the KLN 89 needs something the
   the `FlightRecorder` and the textbook geometry for expectations (`geo.ts`). A unit's `Flight` boots the unit and
   flies them. `testing/nav/fakeNav.ts` runs the navigation engine (`NavCalculator` and `ModeController` over a
   `NavState`) without a unit: a stub GPS (`StubGps`) the test moves, the recorded outputs (`RecordingNavOutputs`) and an
-  empty FPL 0, ticked by the test.
+  empty FPL 0 of the sizes its option `sizes` names (the KLN 89's 20 and 35 by default), ticked by the test.
+  `testing/navdata/procedures.ts` builds SIDs, STARs and approaches that the KLN 90B's `SidStar` conversion accepts,
+  and airports that carry them (`withProcedures`); kln90b/test/README.md, "Procedures", has its use.
   `testing/fixtures/ephemeris-2022/` is the frozen ephemeris the tests fly on.
   It never ships: the rollup alias does not resolve it.
 - `tools/` is build tooling both units use: the rollup alias plugin, the generator of a package's `layout.json` and
@@ -55,8 +57,9 @@ What is in `src/` now:
   switch is installed), which each unit's plane settings meet.
 - `data/`: the sunrise and sunset, the time helpers, the type aliases of the units, the conversions of the air data
   (`Conversions.ts`), `SavedWaypoint.ts`, a waypoint kept over a power cycle in a user setting as its V2 ICAO string
-  (#192), `Text.ts`, which reduces a database text to the characters of the display, `NumberFormat.ts` (`padInt`,
-  `padFixed`, `withSign`), `AirportNameFormatter.ts`, the airport name shortened to the length the unit passes (KLN 90B
+  (#192), `StoredIcao.ts` (`parseIcaoStringV2`, the strict read of a stored V2 ICAO string of the user waypoint and
+  flight plan slots, which a V1 string fails, #575), `Text.ts`, which reduces a database text to the characters of
+  the display, `NumberFormat.ts` (`padInt`, `padFixed`, `withSign`), `AirportNameFormatter.ts`, the airport name shortened to the length the unit passes (KLN 90B
   3-26, KLN 89 3-26), `SustainedCondition.ts` (a condition that has held without a break for a duration, on the time the
   caller passes in), and `CountryMap.ts`, the states and countries of appendix D by region (`getCountry`). The KLN 89's
   guide adds Macedonia to appendix D, which the KLN 89 maps itself (`kln89/src/data/Countries.ts`).
@@ -71,7 +74,16 @@ What is in `src/` now:
   setting `activeWaypoint`. `DestinationDistance.ts` has the distance to the destination along the future legs
   (`calcDistToDestination`). `LastActiveWaypoint.ts` restores the last active waypoint from that setting at the boot
   (`restoreLastActiveWaypoint`), with a callback for a waypoint that cannot be loaded, from which each unit posts its
-  message.
+  message. `FlightplanStore.ts` keeps the plans in a unit's `fpl0` to `fpl<n>` slots: the unit passes the number of
+  plans, their sizes and the texts of the messages of deleted waypoints; a read changes nothing, the unit takes the plans
+  and posts the messages. A slot holds the plan's en route legs as V2 ICAO strings and the trailer of their fly-over
+  flags (`FlyOverTrailer.ts`); a slot that does not parse rejects the read (#575). `FlightplanEdit.ts` has the edits
+  both units make: `roomSteps` (which waypoints must go from the front of a full FPL 0, never one of the active leg or
+  the Direct To target; KLN 90B C-1, KLN 89 C-1), `deleteFrontLegs`, `insertLegIntoFpl`, `mayAddWaypointBefore`,
+  `isArcEnd` and `findUsageInFlightplans` (the plan that holds a waypoint). `FlightplanColumn.ts` has the values beside
+  a plan's waypoints (`flightplanColumn`: the
+  cumulative distance, the ETE and the DTK, null where a unit shows nothing or dashes), computed in display ticks for
+  the rows shown into objects the caller keeps; which of the two a null is stays each page's rule.
 - `data/MessageHandler.ts`: the message model of both units, `Message`, `OneTimeMessage` (dropped at the next tick once
   read) and `MessageHandler`, a calculation tickable; each unit keeps its message page, its texts and its messages.
 - `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with
@@ -105,6 +117,8 @@ What is in `src/` now:
   heliports out (#57), in both units. `NearestSurfaces.ts` has the values of `nearestAptSurface`, `SURFACE_HRD` and
   `SURFACE_HRD_SFT`; `Bearing.ts` the bearing between two points and `roundBearing`, a bearing rounded and wrapped to
   000-359. `ObsGeometry.ts` has `courseAtWaypoint`, the course of the great circle at the waypoint (KLN 90B 5-37).
+  `FlyOverWaypoints.ts` has `isSidStarFlyOver` (#77): whether a fix entered into a plan is one a SID or STAR of its
+  airport flies over, so that the unit asks how it is flown (KLN 90B 4-2 to 4-3, KLN 89 4-3).
   `SequencingGeometry.ts` has the geometry of waypoint sequencing: the turn lead, the distance along a leg and from the
   bisector of a turn, and the distance to a leg. `WaypointAlert.ts` says whether the waypoint alert is steady and
   whether the WPT light is on. `NavCalculator.ts` is the navigation calculation of the calculation tick: the DTK, the

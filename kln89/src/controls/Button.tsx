@@ -9,9 +9,9 @@ import {CursorLook, showFieldLook} from "./FieldLook";
  * session 1, section 7). A copy of the KLN 90B's Button with the KLN 89B's cursor look.
  *
  * The cursor's look is the prompt's: on the dark tick the whole prompt goes dark, its underline too (spec of session 2,
- * section 5; the trainer's full-screen start-up pages). Unchecked for a prompt in the page area (Use? of a flight plan):
- * there it is an assumption that it goes dark the same way, until a session that builds such a prompt checks it in the
- * trainer.
+ * section 5; the trainer's full-screen start-up pages). A prompt in the page area goes dark the same way: the trainer,
+ * 2026-12-07, read it dot by dot on the flight plan pages' `Use?`, `Use? Inverted?`, `Copy FPL 0?`, `Delete FPL?`,
+ * `Del XXXXX ?` and `Continue?` (the report of session 10's check, Follow-up 1).
  */
 export class Button implements Field {
     readonly children = NO_CHILDREN;

@@ -1,11 +1,11 @@
-import {FSComponent, GeoPoint, UnitType, VNode} from '@microsoft/msfs-sdk';
+import {FSComponent, VNode} from '@microsoft/msfs-sdk';
 import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {NO_CURSOR_CONTROLLER} from "../CursorController";
 import {MainPage} from "../MainPage";
 import {FplPage} from "../left/FplPage";
 import {Alignment, RoundedDistanceDisplay} from "../../controls/displays/RoundedDistanceDisplay";
-import {Flightplan} from "@klncore/data/flightplan/Flightplan";
+import {flightplanColumn, FlightplanColumnValue} from "@klncore/data/flightplan/FlightplanColumn";
 import {Degrees} from "@klncore/data/Units";
 import {BearingDisplay} from "../../controls/displays/BearingDisplay";
 
@@ -24,11 +24,6 @@ type Dt3FplPageTypes = {
     dtk5: BearingDisplay,
 }
 
-interface DisDtk {
-    dis: number | null,
-    dtkMag: number | null,
-}
-
 /**
  * 4-12
  */
@@ -40,6 +35,9 @@ export class Dt3FplPage extends SixLineHalfPage {
     readonly name: string = "D/T 3";
 
     public isVisible = true;
+
+    /** The values beside the plan's waypoints, refilled at every redraw */
+    private readonly column: FlightplanColumnValue[] = [];
 
     constructor(props: PageProps) {
         super(props);
@@ -85,7 +83,14 @@ export class Dt3FplPage extends SixLineHalfPage {
             const actIdx = this.props.memory.navPage.activeWaypoint.getActiveFplIdx();
 
             const fpl = this.props.memory.fplPage.flightplans[fplIndex];
-            const data = this.calculateDisEte(fpl);
+            const data = this.column;
+            const lastLeg = Math.max(fplIndices[1], fplIndices[2], fplIndices[3], fplIndices[4], fplIndices[5]);
+            flightplanColumn(fpl, {
+                nav: this.props.memory.navPage,
+                modeController: this.props.modeController,
+                magvar: this.props.magvar,
+                groundspeed: this.props.sensors.in.gps.groundspeed,
+            }, lastLeg, data);
 
             this.children.get("dis1").distance = this.getDistanceLine(1, fplIndices, data); //we start at 1, because the header is 0
             this.children.get("dtk1").bearing = this.getDtkLine(1, fplIndices, data);
@@ -112,63 +117,7 @@ export class Dt3FplPage extends SixLineHalfPage {
 
         }
     }
-    private calculateDisEte(fpl: Flightplan): DisDtk[] {
-        const legs = fpl.getLegs();
-        const disDtk: DisDtk[] = [];
-        const CACHED_POINT = new GeoPoint(0, 0);
-        if (fpl.idx === 0) {
-            const navState = this.props.memory.navPage;
-            const actIdx = navState.activeWaypoint.getActiveFplIdx();
-            let distanceTotal = 0;
-            //4-16, figure 4-56: while the navigation is flagged, the active row and the later ones show dashes
-            const flagged = navState.distToActive === null;
-            for (let i = 0; i < legs.length; i++) {
-                if (actIdx > i || actIdx === -1 || (flagged && i > actIdx)) {
-                    disDtk.push({dis: null, dtkMag: null});
-                } else if (actIdx === i) {
-                    if (navState.distToActive === null) {
-                        disDtk.push({dis: null, dtkMag: null});
-                    } else {
-                        distanceTotal += navState.distToActive;
-                        disDtk.push({dis: distanceTotal, dtkMag: this.props.modeController.getDtkOrObsMagnetic()});
-                    }
-                } else {
-                    const prev = legs[i - 1];
-                    const next = legs[i];
-                    CACHED_POINT.set(prev.wpt.lat, prev.wpt.lon);
-                    if (CACHED_POINT.equals(next.wpt)) {
-                        disDtk.push(disDtk[disDtk.length - 1]); //The KLN 89 trainer displays the same DTK
-                    } else {
-                        distanceTotal += UnitType.GA_RADIAN.convertTo(CACHED_POINT.distance(next.wpt), UnitType.NMILE);
-                        const dtkTrue = CACHED_POINT.bearingTo(next.wpt);
-                        const magvar = this.props.magvar.getMagvarForCoordinates(prev.wpt);
-                        disDtk.push({dis: distanceTotal, dtkMag: this.props.magvar.trueToMag(dtkTrue, magvar)});
-                    }
-
-                }
-            }
-
-        } else {
-            let distanceTotal = 0;
-            disDtk.push({dis: null, dtkMag: null});
-            for (let i = 1; i < legs.length; i++) {
-                const prev = legs[i - 1];
-                const next = legs[i];
-                CACHED_POINT.set(prev.wpt.lat, prev.wpt.lon);
-                if (CACHED_POINT.equals(next.wpt)) {
-                    disDtk.push(disDtk[disDtk.length - 1]); //The KLN 89 trainer displays the same DTK
-                } else {
-                    distanceTotal += UnitType.GA_RADIAN.convertTo(CACHED_POINT.distance(next.wpt), UnitType.NMILE);
-                    const dtkTrue = CACHED_POINT.bearingTo(next.wpt);
-                    const magvar = this.props.magvar.getMagvarForCoordinates(prev.wpt);
-                    disDtk.push({dis: distanceTotal, dtkMag: this.props.magvar.trueToMag(dtkTrue, magvar)});
-                }
-            }
-        }
-        return disDtk;
-    }
-
-    private getDistanceLine(row: number, fplIndices: [number, number, number, number, number, number], data: DisDtk[]): number | null {
+    private getDistanceLine(row: number, fplIndices: [number, number, number, number, number, number], data: FlightplanColumnValue[]): number | null {
         const legIdx = fplIndices[row];
         if (legIdx === -1) {
             return null;
@@ -176,7 +125,7 @@ export class Dt3FplPage extends SixLineHalfPage {
         return data[legIdx].dis;
     }
 
-    private getDtkLine(row: number, fplIndices: [number, number, number, number, number, number], data: DisDtk[]): Degrees | null {
+    private getDtkLine(row: number, fplIndices: [number, number, number, number, number, number], data: FlightplanColumnValue[]): Degrees | null {
         const legIdx = fplIndices[row];
         if (legIdx === -1) {
             return null;

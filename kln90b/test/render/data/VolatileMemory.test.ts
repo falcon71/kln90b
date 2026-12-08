@@ -11,7 +11,7 @@ import {Screen} from '../../harness/render/screen';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {AirportFacility, BoundaryType, EventBus, Facility, FacilitySearchType, FlightPlanner, FlightPlannerOptions, ICAO, IcaoValue, IntersectionFacility, UserFacility} from '@microsoft/msfs-sdk';
 import {isNearestWpt, unpackFacility} from '@klncore/data/navdata/NearestList';
-import {Leg, runwayFix, star, withProcedures} from '../../harness/navdata/procedures';
+import {Leg, runwayFix, star, withProcedures} from '@klncore/testing/navdata/procedures';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {pointFrom} from '@klncore/testing/flight/geo';
 import {AltAlertState, CtrState, NavMode, TriPageState, VolatileMemory, WaypointPageState} from '../../../src/data/VolatileMemory';

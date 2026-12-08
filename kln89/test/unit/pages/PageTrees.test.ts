@@ -4,6 +4,7 @@ import {PlaceholderPageClass} from '../../../src/pages/PlaceholderPage';
 import {PageProps} from '../../../src/pages/Page';
 import {fakeNav} from '@klncore/testing/nav/fakeNav';
 import {VolatileMemory} from '../../../src/data/VolatileMemory';
+import {NavState} from '@klncore/data/NavState';
 import {PAGE_TYPES} from '../../../src/Screen';
 import {EventBus} from '@microsoft/msfs-sdk';
 import {KLN89BUserSettings} from '../../../src/settings/KLN89BUserSettings';
@@ -11,6 +12,7 @@ import {Timezones} from '../../../src/data/Timezones';
 import {UnitFormat} from '../../../src/data/UnitFormat';
 import {Set2Page} from '../../../src/pages/Set2Page';
 import {Set8Page} from '../../../src/pages/Set8Page';
+import {Set4Page} from '../../../src/pages/Set4Page';
 import {Set5Page} from '../../../src/pages/Set5Page';
 import {Set6Page} from '../../../src/pages/Set6Page';
 import {Oth1Page} from '../../../src/pages/Oth1Page';
@@ -28,6 +30,17 @@ import {Nav3Page} from '../../../src/pages/Nav3Page';
 import {Oth4Page} from '../../../src/pages/Oth4Page';
 import {Oth5Page} from '../../../src/pages/Oth5Page';
 import {TimeStamp} from '@klncore/data/Time';
+import {Flightplan} from '@klncore/data/flightplan/Flightplan';
+import {Fpl0Page, NUMBERED_FPL_PAGES} from '../../../src/pages/FplPage';
+import {ActPage} from '../../../src/pages/ActPage';
+import {KLN89B_FLIGHTPLAN_SIZES} from '../../../src/data/flightplan/KLN89BFlightplanSizes';
+
+/** A memory over a navigation state, with its FPL 0 and empty numbered plans, which the FPL pages show */
+function memoryOver(nav: NavState): VolatileMemory {
+    const bus = new EventBus();
+    const numbered = range(1, 25).map(idx => new Flightplan(idx, [], bus, KLN89B_FLIGHTPLAN_SIZES));
+    return new VolatileMemory(nav, [nav.activeWaypoint.fpl0, ...numbered]);
+}
 
 function range(first: number, last: number): number[] {
     const numbers: number[] = [];
@@ -46,6 +59,7 @@ const NUMBERS: Record<string, (number | null)[]> = {
 const BUILT: Record<string, unknown> = {
     'SET 1': Set1Page,
     'SET 2': Set2Page,
+    'SET 4': Set4Page,
     'SET 5': Set5Page,
     'SET 6': Set6Page,
     'OTH 1': Oth1Page,
@@ -72,23 +86,24 @@ const BUILT: Record<string, unknown> = {
     'NAV 1': Nav1Page,
     'NAV 2': Nav2Page,
     'NAV 3': Nav3Page,
+    'ACT': ActPage,
+    'FPL 0': Fpl0Page,
+    ...Object.fromEntries(NUMBERED_FPL_PAGES.map((cls, i) => ['FPL ' + (i + 1), cls])),
 };
 
 /** The session that builds each slot that is still a placeholder, by the page id without padding */
 const SESSIONS: Record<string, number> = {
-    'ACT': 10,
     'NAV 4': 12,
     'CAL 1': 15, 'CAL 2': 15, 'CAL 3': 15, 'CAL 4': 15, 'CAL 5': 15, 'CAL 6': 15, 'CAL 7': 15, 'CAL 8': 15,
-    'SET 3': 16, 'SET 4': 11, 'SET 7': 17, 'SET 9': 14,
+    'SET 3': 16, 'SET 7': 17, 'SET 9': 14,
     'SET 10': 16, 'SET 11': 16,
     'OTH 3': 19, 'OTH 6': 16,
-    ...Object.fromEntries(range(0, 25).map(n => ['FPL ' + n, 10])),
 };
 
 const SETTINGS = new KLN89BUserSettings(new EventBus());
 /** What the pages of the tree read when they are built */
 const PROPS = {
-    memory: new VolatileMemory(fakeNav({lat: 47, lon: 8, groundspeed: 0, trackTrue: 0}).state),
+    memory: memoryOver(fakeNav({lat: 47, lon: 8, groundspeed: 0, trackTrue: 0}).state),
     userSettings: SETTINGS,
     timezones: new Timezones(SETTINGS),
     unitFormat: new UnitFormat(SETTINGS),

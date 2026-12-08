@@ -1,12 +1,17 @@
 import {DefaultUserSettingManager, EventBus, UserSettingDefinition} from '@microsoft/msfs-sdk';
-import {KLN90BUserWaypointsTypes} from "./KLN90BUserWaypoints";
+import {OneTimeMessage} from "@klncore/data/MessageHandler";
+import {DeletedWaypointMessages, FlightplanSlotSettingsTypes} from "@klncore/data/flightplan/FlightplanStore";
 
 
-export type KLN90BUserFlightplansTypes = {
-    [key: string]: string;
-};
+export type KLN90BUserFlightplansTypes = FlightplanSlotSettingsTypes;
 
 export const NUM_FLIGHTPLANS = 25;
+
+/** B-4: WAYPOINT x DELETED; B-3: OTHER WAYPOINTS DELETED */
+export const KLN90B_DELETED_MESSAGES: DeletedWaypointMessages = {
+    deleted: ident => new OneTimeMessage([`WAYPOINT ${ident} DELETED`]),
+    others: () => new OneTimeMessage(["OTHER WAYPOINTS DELETED"]),
+};
 
 type Def = UserSettingDefinition<KLN90BUserFlightplansTypes[keyof KLN90BUserFlightplansTypes]>;
 
@@ -16,8 +21,8 @@ type Def = UserSettingDefinition<KLN90BUserFlightplansTypes[keyof KLN90BUserFlig
 export class KLN90BUserFlightplansSettings {
     private static INSTANCE: DefaultUserSettingManager<KLN90BUserFlightplansTypes> | undefined;
 
-    public static getManager(bus: EventBus): DefaultUserSettingManager<KLN90BUserWaypointsTypes> {
-        return KLN90BUserFlightplansSettings.INSTANCE ??= new DefaultUserSettingManager(bus, this.buildSettingsDefs());
+    public static getManager(bus: EventBus): DefaultUserSettingManager<KLN90BUserFlightplansTypes> {
+        return KLN90BUserFlightplansSettings.INSTANCE ??= new DefaultUserSettingManager(bus, this.buildSettingsDefs()) as DefaultUserSettingManager<KLN90BUserFlightplansTypes>;
     }
 
     private static buildSettingsDefs(): Def[] {

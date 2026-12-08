@@ -14,7 +14,7 @@ import {activeIdent, fplIdents, messages, userWaypoints} from '../../harness/rea
 import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {showSuperNav5} from '../../harness/render/superNav5';
 import {MessagePage} from '../../../src/controls/MessagePage';
-import {approach, Leg, sid, star, withProcedures} from '../../harness/navdata/procedures';
+import {approach, Leg, sid, star, withProcedures} from '@klncore/testing/navdata/procedures';
 import {pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';

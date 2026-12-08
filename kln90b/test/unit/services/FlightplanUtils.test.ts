@@ -1,12 +1,10 @@
 import {describe, expect, it} from 'vitest';
-import {AirportFacility, EventBus, Facility, GeoPoint} from '@microsoft/msfs-sdk';
+import {EventBus, Facility, GeoPoint} from '@microsoft/msfs-sdk';
 import {ActiveWaypoint} from '@klncore/data/flightplan/ActiveWaypoint';
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {KLN90B_FLIGHTPLAN_SIZES} from '../../../src/data/flightplan/KLN90BFlightplanSizes';
-import {NavPageState} from '../../../src/data/VolatileMemory';
 import {coreSettingsOf, KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 import {Sensors} from '../../../src/Sensors';
-import {insertLegIntoFpl, mayAddWaypointBefore, roomSteps} from '../../../src/services/FlightplanUtils';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {pointFrom} from '@klncore/testing/flight/geo';
 import {identsOf} from '../../harness/readers';
@@ -25,8 +23,6 @@ function build(legs: KLNFlightplanLeg[], position: { lat: number; lon: number })
     return {bus, fpl0, aw};
 }
 
-/** The part of NavPageState that insertLegIntoFpl reads */
-const navState = (aw: ActiveWaypoint, distToActive: number | null) => ({activeWaypoint: aw, distToActive}) as unknown as NavPageState;
 
 // An invented route: B is 40 NM east of A, C 25 NM north of B, D 15 NM west of C, E 10 NM north of D
 const A = airport('KAAA', 47.0, 8.0);
@@ -70,254 +66,6 @@ describe('ActiveWaypoint.getDestination', () => {
         const {aw} = build([], {lat: 47, lon: 8});
 
         expect(aw.getDestination()).toBeNull();
-    });
-});
-
-// A full plan of 30 legs along one line north from 47N 8E, FIX00 at the start and 5 NM between the legs
-const START = {lat: 47, lon: 8};
-function fullPlanLegs(): KLNFlightplanLeg[] {
-    return Array.from({length: 30}, (_, i) => {
-        const p = pointFrom(START, 0, 5 * i);
-        return user(intersection(`FIX${String(i).padStart(2, '0')}`, p.lat, p.lon));
-    });
-}
-
-const NEW = intersection('NEWWP', 48.0, 9.0);
-
-describe('insertLegIntoFpl', () => {
-    // 4-4: a waypoint may be added to a plan with fewer than 30
-    it('inserts into a plan with room', () => {
-        const {fpl0, aw} = build([A, B].map(user), START);
-
-        insertLegIntoFpl(fpl0, navState(aw, null), 1, user(C));
-
-        expect(identsOf(fpl0.getLegs())).toEqual(['KAAA', 'DEF', 'ABC']);
-    });
-
-    // 4-4: a plan of 29 takes a 30th without losing its first waypoint
-    it('inserts the 30th leg into FPL 0 and keeps the first leg (4-4)', () => {
-        const {fpl0, aw} = build(fullPlanLegs().slice(0, 29), START);
-
-        insertLegIntoFpl(fpl0, navState(aw, null), 29, user(NEW));
-
-        expect(fpl0.getLegs()).toHaveLength(30);
-        expect(identsOf(fpl0.getLegs())[0]).toBe('FIX00');
-        expect(identsOf(fpl0.getLegs())[28]).toBe('FIX28');
-        expect(identsOf(fpl0.getLegs())[29]).toBe('NEWWP');
-    });
-
-    // 4-1: at most 30 waypoints. Only FPL 0 makes room (the status line message FPL FULL, C-1, names the case of the
-    // active first leg), so a numbered plan refuses the 31st
-    it('refuses the 31st leg of a numbered plan and leaves the plan alone', () => {
-        const {bus, aw} = build([], START);
-        const fpl5 = new Flightplan(5, fullPlanLegs(), bus, KLN90B_FLIGHTPLAN_SIZES);
-
-        expect(() => insertLegIntoFpl(fpl5, navState(aw, null), 30, user(NEW))).toThrow('Cannot have more than 30 legs!');
-
-        expect(identsOf(fpl5.getLegs())).not.toContain('NEWWP');
-        expect(fpl5.getLegs()).toHaveLength(30);
-    });
-
-    // Checked in the KLN 89 trainer, 2026-10-15: a waypoint inserted in front of a STAR row of a plan whose en-route
-    // waypoints are at the limit is a STAR waypoint and goes in without deleting anything
-    it('inserts a STAR leg into FPL 0 with 30 en-route waypoints and keeps the first leg (checked in the KLN 89 trainer, 2026-10-15)', () => {
-        const star = (ident: string): KLNFlightplanLeg => ({wpt: intersection(ident, 46.9, 8.1), type: KLNLegType.STAR});
-        const {fpl0, aw} = build([...fullPlanLegs(), star('STRAA'), star('STRAB')], START);
-
-        insertLegIntoFpl(fpl0, navState(aw, null), 31, star('STRAC'));
-
-        expect(fpl0.getLegs()).toHaveLength(33);
-        expect(identsOf(fpl0.getLegs())[0]).toBe('FIX00');
-        expect(identsOf(fpl0.getLegs()).slice(30)).toEqual(['STRAA', 'STRAC', 'STRAB']);
-    });
-
-    // characterization: the Pilot's Guide names only the refusal (FPL FULL when the first waypoint is part of the active
-    // leg). That the first waypoint makes room in every other case is the unit's rule (FlightplanUtils.ts)
-    it('drops the first leg of a full FPL 0 to append when no waypoint is active (characterization)', () => {
-        const {fpl0, aw} = build(fullPlanLegs(), START);
-
-        insertLegIntoFpl(fpl0, navState(aw, null), 30, user(NEW));
-
-        expect(fpl0.getLegs()).toHaveLength(30);
-        expect(identsOf(fpl0.getLegs()).slice(0, 2)).toEqual(['FIX01', 'FIX02']);
-        expect(identsOf(fpl0.getLegs())[29]).toBe('NEWWP');
-    });
-
-    it('drops the first leg of a full FPL 0 and inserts at the cursor position behind it (characterization)', () => {
-        const {fpl0, aw} = build(fullPlanLegs(), START);
-
-        // Typed in front of the second waypoint: the plan would read FIX00, NEWWP, FIX01, and FIX00 goes
-        insertLegIntoFpl(fpl0, navState(aw, null), 1, user(NEW));
-
-        expect(identsOf(fpl0.getLegs()).slice(0, 3)).toEqual(['NEWWP', 'FIX01', 'FIX02']);
-        expect(fpl0.getLegs()).toHaveLength(30);
-    });
-
-    it('refuses when the first leg is part of the active leg (C-1)', () => {
-        const {fpl0, aw} = build(fullPlanLegs(), pointFrom(START, 0, 2));
-        aw.activateFpl0();
-        expect(aw.getActiveFplIdx()).toBe(1); // On the leg FIX00 to FIX01
-
-        expect(() => insertLegIntoFpl(fpl0, navState(aw, 3), 30, user(NEW))).toThrow('First waypoint is part of the active leg');
-
-        expect(identsOf(fpl0.getLegs())).not.toContain('NEWWP');
-        expect(identsOf(fpl0.getLegs())[0]).toBe('FIX00');
-    });
-
-    it('drops the first leg once the active leg is the second one, and keeps the active waypoint (characterization)', () => {
-        const {fpl0, aw} = build(fullPlanLegs(), pointFrom(START, 0, 7));
-        aw.activateFpl0();
-        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('FIX02'); // On the leg FIX01 to FIX02
-
-        insertLegIntoFpl(fpl0, navState(aw, 3), 30, user(NEW));
-
-        expect(identsOf(fpl0.getLegs())[0]).toBe('FIX01');
-        expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('FIX02');
-        expect(aw.getActiveFplIdx()).toBe(1);
-    });
-
-    // A direct to the second waypoint has no from waypoint, so the first one is free
-    it('drops the first leg for a direct-to the second waypoint (characterization)', () => {
-        const {fpl0, aw} = build(fullPlanLegs(), START);
-        aw.directToFlightplanIndex(fpl0.getLegs()[0].wpt, 1);
-
-        insertLegIntoFpl(fpl0, navState(aw, 5), 30, user(NEW));
-
-        expect(identsOf(fpl0.getLegs())[0]).toBe('FIX01');
-        expect(identsOf(fpl0.getLegs())[29]).toBe('NEWWP');
-    });
-
-    // The first waypoint itself is the to waypoint of a direct to it, which is part of the active leg
-    it('refuses for a direct-to the first waypoint (C-1)', () => {
-        const {fpl0, aw} = build(fullPlanLegs(), START);
-        aw.directToFlightplanIndex(fpl0.getLegs()[0].wpt, 0);
-
-        expect(() => insertLegIntoFpl(fpl0, navState(aw, 5), 30, user(NEW))).toThrow('First waypoint is part of the active leg');
-
-        expect(identsOf(fpl0.getLegs())[0]).toBe('FIX00');
-        expect(identsOf(fpl0.getLegs())).not.toContain('NEWWP');
-    });
-
-    // 4-4: a waypoint typed over the first row goes in front of the first waypoint, so it becomes the first one. The
-    // first waypoint makes room and the index follows it (#148)
-    it('puts a waypoint typed in front of the first leg of a full FPL 0 first (4-4, #148)', () => {
-        const {fpl0, aw} = build(fullPlanLegs(), START);
-
-        insertLegIntoFpl(fpl0, navState(aw, null), 0, user(NEW));
-
-        expect(identsOf(fpl0.getLegs()).slice(0, 2)).toEqual(['NEWWP', 'FIX01']);
-        expect(identsOf(fpl0.getLegs())[29]).toBe('FIX29');
-    });
-});
-
-describe('roomSteps, the legs that go to make room in FPL 0 (#148)', () => {
-    const sidOf = (apt: Facility, ident: string): KLNFlightplanLeg =>
-        ({wpt: intersection(ident, 47.0, 8.2), type: KLNLegType.SID, parentFacility: apt as AirportFacility});
-
-    it('is empty when the legs fit (characterization)', () => {
-        const {fpl0, aw} = build(fullPlanLegs().slice(0, 29), START);
-        expect(roomSteps(fpl0.getLegs(), navState(aw, null), 1, 0)).toEqual([]);
-    });
-
-    it('deletes one waypoint for one en-route waypoint in a full plan (characterization)', () => {
-        const {fpl0, aw} = build(fullPlanLegs(), START);
-        expect(roomSteps(fpl0.getLegs(), navState(aw, null), 1, 0)).toEqual([1]);
-        expect(fpl0.getLegs()).toHaveLength(30); // nothing changed
-    });
-
-    // An airport deleted from the front takes its SID: the SID would otherwise start the plan without its airport
-    it('deletes the airport at the front together with the SID legs that follow it (characterization)', () => {
-        const kdep = airport('KDEP', 46.9, 8.0);
-        const legs = [{wpt: kdep, type: KLNLegType.USER}, sidOf(kdep, 'SIDAA'), sidOf(kdep, 'SIDAB'), ...fullPlanLegs().slice(0, 29)];
-        const {aw} = build(legs, START);
-        expect(roomSteps(legs, navState(aw, null), 1, 0)).toEqual([3]);
-    });
-
-    // C-1: FPL FULL while the first waypoint is part of the active leg
-    it('is null while the first leg is part of the active leg (C-1)', () => {
-        const {fpl0, aw} = build(fullPlanLegs(), pointFrom(START, 0, 2));
-        aw.activateFpl0();
-        expect(aw.getActiveFplIdx()).toBe(1);
-        expect(roomSteps(fpl0.getLegs(), navState(aw, 3), 1, 0)).toBeNull();
-    });
-
-    it('is null when the protected airport would have to go (characterization)', () => {
-        const legs = fullPlanLegs();
-        const {aw} = build(legs, START);
-        expect(roomSteps(legs, navState(aw, null), 1, 0, legs[0].wpt)).toBeNull();
-    });
-
-    it('deletes only the airport at the front when the SID legs behind it belong to another airport (characterization)', () => {
-        const kdep = airport('KDEP', 46.9, 8.0);
-        const koth = airport('KOTH', 46.8, 8.0);
-        const legs = [{wpt: kdep, type: KLNLegType.USER}, sidOf(koth, 'SIDAA'), sidOf(koth, 'SIDAB'), ...fullPlanLegs().slice(0, 29)];
-        const {aw} = build(legs, START);
-        expect(roomSteps(legs, navState(aw, null), 1, 0)).toEqual([1]);
-    });
-
-    // Task 3 replaces a procedure that holds the active leg: the list it offers lacks that leg, and none may go
-    it('is null when the active leg is not in the legs (characterization)', () => {
-        const {fpl0, aw} = build(fullPlanLegs(), pointFrom(START, 0, 7));
-        aw.activateFpl0();
-        expect(aw.getActiveFplIdx()).toBe(2); // Precondition: an active leg exists, FIX02
-        const active = aw.getActiveLeg();
-        const without = fpl0.getLegs().filter(leg => leg !== active);
-        expect(without).toHaveLength(29);
-        expect(roomSteps(without, navState(aw, 3), 2, 0)).toBeNull(); // 31 en-route would need FIX00 to go
-    });
-
-    it('is null when `keep` is a later leg that would have to go (characterization)', () => {
-        const legs = fullPlanLegs();
-        const {aw} = build(legs, START);
-        expect(roomSteps(legs, navState(aw, null), 2, 0, legs[1].wpt)).toBeNull();
-    });
-
-    it('is null when no number of deleted legs makes room (characterization)', () => {
-        const legs = fullPlanLegs();
-        const {aw} = build(legs, START);
-        expect(roomSteps(legs, navState(aw, null), 31, 0)).toBeNull();
-    });
-
-    // The total of 45 (#221): 30 en-route and 15 STAR legs, one more STAR leg deletes the first waypoint
-    it('deletes the first waypoint for a procedure leg past 45 legs (characterization)', () => {
-        const star = Array.from({length: 15}, (_, i): KLNFlightplanLeg => ({wpt: intersection(`ST${String(i).padStart(3, '0')}`, 46.8, 8 + 0.01 * i), type: KLNLegType.STAR}));
-        const legs = [...fullPlanLegs(), ...star];
-        const {aw} = build(legs, START);
-        expect(roomSteps(legs, navState(aw, null), 0, 1)).toEqual([1]);
-    });
-});
-
-describe('mayAddWaypointBefore, the approach legs (6-7)', () => {
-    // 6-7: no waypoint is added between two waypoints of an approach. The plan is the airport A, the approach B, C, D and
-    // the airport E after them
-    const app = (wpt: Facility): KLNFlightplanLeg => ({wpt, type: KLNLegType.APP});
-    const approachLegs: KLNFlightplanLeg[] = [user(A), app(B), app(C), app(D), user(E)];
-
-    it('refuses a waypoint between two waypoints of an approach (6-7, #349)', () => {
-        expect(mayAddWaypointBefore(approachLegs, 2)).toBe(false);
-        expect(mayAddWaypointBefore(approachLegs, 3)).toBe(false);
-    });
-});
-
-describe('mayAddWaypointBefore, the legs at the ends of an approach (characterization)', () => {
-    const app = (wpt: Facility): KLNFlightplanLeg => ({wpt, type: KLNLegType.APP});
-    const approachLegs: KLNFlightplanLeg[] = [user(A), app(B), app(C), app(D), user(E)];
-
-    // The leg into the IAF and the leg from the approach to the airport stay open for a waypoint (#349)
-    it('characterization: allows a waypoint on the leg into the IAF (#349)', () => {
-        expect(mayAddWaypointBefore(approachLegs, 1)).toBe(true);
-    });
-
-    it('characterization: allows a waypoint on the leg from the approach to the airport (#349)', () => {
-        expect(mayAddWaypointBefore(approachLegs, 4)).toBe(true);
-    });
-});
-
-describe('mayAddWaypointBefore, the en-route legs (characterization)', () => {
-    it('characterization: allows a waypoint on every en-route leg', () => {
-        const legs = [A, B, C].map(user);
-        expect(mayAddWaypointBefore(legs, 1)).toBe(true);
-        expect(mayAddWaypointBefore(legs, 2)).toBe(true);
     });
 });
 
@@ -537,20 +285,6 @@ describe('ActiveWaypoint after a leg is inserted in front of the active waypoint
 
             expect(aw.getActiveFplIdx()).toBe(4);
             expect(identsOf(aw.getFutureLegs())).toEqual(['ABC', 'GHI']);
-        });
-
-        // A full FPL 0 drops its first waypoint to make room (the unit's rule, FlightplanUtils.ts): every index behind it
-        // moves up, the direct-to target with it
-        it('characterization: moves up when a full plan drops its first waypoint to make room for an appended one', () => {
-            const {fpl0, aw} = build(fullPlanLegs(), START);
-            aw.directToFlightplanIndex(fpl0.getLegs()[0].wpt, 6);
-            expect(aw.getActiveFplIdx()).toBe(6); // Precondition
-
-            insertLegIntoFpl(fpl0, navState(aw, 5), 30, user(NEW));
-
-            expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('FIX06');
-            expect(aw.getActiveFplIdx()).toBe(5);
-            expect(aw.getFutureLegs()).toHaveLength(25);
         });
     });
 });

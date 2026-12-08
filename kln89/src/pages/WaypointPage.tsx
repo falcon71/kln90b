@@ -16,6 +16,17 @@ import {isFresh, loadListEntry, restoreSavedWaypoint} from "../data/LastWaypoint
 
 type ScrollDirection = -1 | 1;
 
+/**
+ * What makes a waypoint page an ACT page (KLN 89 4-11; design of session 10, section 9): the page shows `own`, a state of
+ * its own built for the ACT page, and its row 0 is the ACT row with the waypoint's number in FPL 0
+ */
+export interface ActContext {
+    /** The state the page shows in place of the type's: the waypoint the ACT page shows */
+    own: WaypointPageState;
+    /** The waypoint's number in FPL 0, from 1; null for a Direct To target outside the plan */
+    number: number | null;
+}
+
 /** Events closer than this, in ms, in the same direction speed the scan up */
 const SPEEDSTEP = 350;
 /** The factor of the speed-up per event */
@@ -163,6 +174,8 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
     private readonly approvalState: WaypointPageState | null;
     /** A state of the page's own in place of the type's, for a page pushed outside the tree; null on a page of the tree */
     private readonly ownState: WaypointPageState | null;
+    /** What makes the page an ACT page; null on every other page */
+    protected readonly act: ActContext | null;
 
     /**
      * @param props the services
@@ -170,11 +183,15 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
      * the type's state, whose waypoint the type's own page keeps. Null for a page of the tree
      * @param own a state of the page's own, which it shows and changes in place of the type's: the creation of a user
      * waypoint pushed from an untyped ident field (spec of session 6, section 7). Null for a page of the tree
+     * @param act makes the page an ACT page (KLN 89 4-11; design of session 10, section 9): the page shows the state of
+     * the context, as with `own`, its ident cells take no cursor, and its row 0 is the ACT row (rowZero). Null for every
+     * other page
      */
-    protected constructor(props: PageProps, approval: T | null, own: WaypointPageState | null = null) {
+    protected constructor(props: PageProps, approval: T | null, own: WaypointPageState | null = null, act: ActContext | null = null) {
         super(props);
         this.approvalState = approval === null ? null : {facility: approval, ident: approval.icaoStruct.ident, lastMatch: null, nearest: false};
-        this.ownState = own;
+        this.ownState = act?.own ?? own;
+        this.act = act;
         this.lastReal = this.state().facility as T | null;
     }
 
@@ -261,7 +278,42 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
     protected withLook<S extends WaypointSelector<T>>(selector: S): S {
         selector.approval = this.isApproval();
         selector.focusCell = cell => this.cursorController.focusField(cell);
+        if (this.act !== null) {
+            //No ident cell takes the cursor on an ACT page (the KLN 89 trainer, 2026-11-29, #546)
+            selector.makeReadonly();
+        }
         return selector;
+    }
+
+    /** Whether the page is an ACT page: the waypoint's own data take no cursor there (the KLN 89 trainer, 2026-11-29, #546) */
+    protected isAct(): boolean {
+        return this.act !== null;
+    }
+
+    /**
+     * The value of the ACT row in cells 16 to 22 (KLN 89 4-11, figures 4-38 to 4-41): an airport's elevation on ACT 1,
+     * a VOR's or an NDB's frequency, else the type's letter in cell 18
+     */
+    protected abstract actValue(facility: T): string;
+
+    /**
+     * Row 0 of the page: the page's own row, or on an ACT page the ACT row (KLN 89 4-11, figures 4-38 to 4-41; the KLN 89
+     * trainer, 2026-12-07, Q6): cell 7 the active arrow while the waypoint is the active one, the waypoint's number in
+     * FPL 0 right aligned in cells 8 and 9 (blank for a Direct To target outside the plan), cell 10 blank, the ident in
+     * 11 to 15 and the type's value in 16 to 22 (actValue). The row is drawn once: the ACT page's waypoint and number
+     * never change while it shows (#491); only the arrow follows the active waypoint
+     * @param plain the page's own row 0 without its line break, the arrow cell first
+     */
+    protected rowZero(plain: VNode): VNode {
+        const act = this.act;
+        if (act === null) {
+            return plain;
+        }
+        const facility = this.facility;
+        const number = act.number === null ? '  ' : String(act.number).padStart(2, ' ');
+        const ident = (facility === null ? '' : facility.icaoStruct.ident).padEnd(5, ' ');
+        const value = facility === null ? ' '.repeat(7) : this.actValue(facility);
+        return <span>{this.arrowCell()}{`${number} ${ident}${value}`}</span>;
     }
 
     /** The setting that keeps the type's last waypoint over a power cycle, as a V2 ICAO string */
@@ -382,11 +434,20 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
         return <span ref={this.arrowRef}>{this.showsActiveWaypoint() ? ACTIVE_ARROW : ' '}</span>;
     }
 
-    /** Whether the waypoint shown is the active one, by ICAO: another type of the same ident is another waypoint */
+    /**
+     * Whether the waypoint shown is the active one, by ICAO: another type of the same ident is another waypoint. On an ACT
+     * page also by its number: only the active copy of a waypoint FPL 0 holds twice, and a Direct To target outside the
+     * plan only while the active waypoint is outside the plan (KLN 89 4-11; the KLN 89 trainer, 2026-11-27, #491)
+     */
     public showsActiveWaypoint(): boolean {
         const shown = this.facility;
-        const active = this.props.memory.nav.activeWaypoint.getActiveWpt();
-        return shown !== null && active !== null && ICAO.valueEquals(shown.icaoStruct, active.icaoStruct);
+        const activeWaypoint = this.props.memory.nav.activeWaypoint;
+        const active = activeWaypoint.getActiveWpt();
+        if (shown === null || active === null || !ICAO.valueEquals(shown.icaoStruct, active.icaoStruct)) {
+            return false;
+        }
+        const act = this.act;
+        return act === null || activeWaypoint.getActiveFplIdx() === (act.number === null ? -1 : act.number - 1);
     }
 
     /** Draws the arrow, dark on the dark tick during the waypoint alert (a call of the design, section 10) */

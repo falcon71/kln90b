@@ -99,6 +99,22 @@ describe('D/T 3 page, distances and magnetic DTKs', () => {
         ]);
     });
 
+    // A leg to the same point adds 0 NM: beside the repeated KAAA of a numbered plan the distance 0, as on D/T 1. Its DTK
+    // is the row before's, and KAAA, the plan's first waypoint, has none, so it shows dashes
+    it('shows the distance 0 beside a waypoint repeated in a numbered plan', async () => {
+        const {kaaa, abc, def} = dtWorld();
+        const unit = await bootOnDtWorld({legs: [kaaa, kaaa, abc, def], magvar: 0});
+
+        expect(await show(unit, 'FPL 3')).toEqual([
+            'DIS     DTK',
+            '           ',
+            '  0    ---°',
+            ' 30    000°',
+            ' 60    000°',
+            '           ',
+        ]);
+    });
+
     // 4-12, figure 4-52: beside any other page, the active and the NEXT waypoint (not the last, unlike D/T 1 and D/T 2)
     it('shows the active and the next waypoint beside a page that is not a flight plan (4-12)', async () => {
         const unit = await bootMoving();

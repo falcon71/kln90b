@@ -5,7 +5,7 @@ import {standardRoute} from '../harness/fixtures';
 import {activeIdent} from '../harness/readers';
 import {bootOnStandardRoute} from '../harness/worldBoot';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
-import {approach, Leg, withProcedures} from '../harness/navdata/procedures';
+import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../harness/panelXml';
 import {Screen} from '../harness/render/screen';
 import {savedFlightplan, storedSetting} from '../harness/storage';

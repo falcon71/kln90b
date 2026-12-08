@@ -1,0 +1,2208 @@
+import {afterEach, describe, expect, it} from 'vitest';
+import {Facility} from '@microsoft/msfs-sdk';
+import {coreSimEnv} from '@klncore/testing/sim/install';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
+import {HeadlessUnit} from '../../harness/boot';
+import {flashLooks, HOME, loseFix, mainPage, powerCycleToFrame, poweredUnit} from '../../harness/pages';
+import {testDatabase} from '../../harness/navdata';
+import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
+import {blankEndRow, fplRow, savedFlightplan, setFlightplan} from '../../harness/flightplan';
+import {typeIdent} from '../../harness/identEntry';
+import {clearMessages, directTo} from '../../harness/navigation';
+import {fromTo, Position, SIM_EARTH_NM} from '../../harness/geo';
+import {PageProps} from '../../../src/pages/Page';
+import {FplPage} from '../../../src/pages/FplPage';
+import {FplMakeRoomPage} from '../../../src/pages/FplMakeRoomPage';
+import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
+import {UserWaypointCreationPage} from '../../../src/pages/UserWaypointCreationPage';
+import {DuplicateWaypointPage} from '../../../src/pages/DuplicateWaypointPage';
+import {DirectToPage} from '../../../src/pages/DirectToPage';
+import {Nav1Page} from '../../../src/pages/Nav1Page';
+import {addUserWaypoint} from '../../harness/userWaypoints';
+
+afterEach(() => {
+    coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
+    coreSimEnv().magvar = () => 0;
+});
+
+// The KLN 89's flight plan pages with the cursor off (design of session 10, sections 7.1, 7.2 and 7.8; the KLN 89
+// trainer, 2026-12-07, Q4 and Q5)
+
+const LEG_FROM = '\u250C';
+const LEG_TO = '\u2514';
+const ARROW = '\u25B6';
+const DEGREE = '\u00B0';
+const BLANK = ' '.repeat(16);
+/** One calculation tick of 1 s, in display ticks */
+const CALCULATION = 4;
+
+const wpt = (ident: string): Facility => testFacility(ident);
+const position = (facility: Facility): Position => ({lat: facility.lat, lon: facility.lon});
+
+/** The great circle distance in NM on the sim's earth, independent of the unit's code */
+function nm(from: Position, to: Position): number {
+    return fromTo(from, to, SIM_EARTH_NM).nm;
+}
+
+/** The whole units the column shows for a distance */
+const whole = (value: number): string => String(Math.round(value));
+
+/**
+ * Twenty waypoints of the test database, north of HOME: the aircraft at HOME lies just south of the first, so the engine
+ * activates leg 1 to 2 (#551). The rest repeats waypoints far from HOME, so that no later leg is nearer
+ */
+const TWENTY = ['ZCD12', 'ZNAMD', 'ZNEAR', 'ZZAA', 'ZZTF', 'ZZSH', 'KLO', 'BADAN', 'TRA', 'ADAME', 'ZUE',
+    'TRA', 'ZUE', 'TRA', 'ZUE', 'TRA', 'ZUE', 'TRA', 'ZUE', 'ADAME'];
+
+/** The distance along a plan from waypoint `from` (an index) to waypoint `to`, leg by leg */
+function along(idents: string[], from: number, to: number): number {
+    let total = 0;
+    for (let i = from + 1; i <= to; i++) {
+        total += nm(position(wpt(idents[i - 1])), position(wpt(idents[i])));
+    }
+    return total;
+}
+
+/** The distance from HOME to the active waypoint `active`, then along the plan to waypoint `to` */
+function toGo(idents: string[], active: number, to: number): number {
+    return nm(HOME, position(wpt(idents[active]))) + along(idents, active, to);
+}
+
+/** A row with the column's label over its value */
+function labelRow(cell7: string, number: number, ident: string): string {
+    return fplRow(cell7, number, ident, '').substring(0, 12) + '>Dis';
+}
+
+/** A unit on the test database whose plan `idx` holds the waypoints, after one calculation tick, so that #551 ran */
+async function planUnit(idx: number, idents: string[]): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+    const {unit, props} = await poweredUnit({facilities: testDatabase()});
+    setFlightplan(props, idx, idents.map(wpt));
+    await unit.ticks(CALCULATION);
+    return {unit, props};
+}
+
+/** Shows FPL `idx` and waits a calculation tick, so that the values beside the waypoints are the engine's of now */
+async function showFpl(unit: HeadlessUnit, idx: number): Promise<void> {
+    await showPage(unit, 'FPL', idx);
+    await unit.ticks(CALCULATION);
+}
+
+describe('a numbered plan with the cursor off (Q4)', () => {
+    it('an empty numbered plan shows Copy FPL 0? and the blank row 1 with the label', async () => {
+        const {unit} = await poweredUnit({facilities: testDatabase()});
+        await showPage(unit, 'FPL', 3);
+        expect(pageRows(unit)).toEqual(['Copy FPL 0?     ', '  1:_____   >Dis', BLANK, BLANK]);
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('FPL 3 ');
+    });
+
+    it('a numbered plan of two shows both and the blank end', async () => {
+        const idents = ['KLO', 'TRA'];
+        const {unit} = await planUnit(2, idents);
+        await showFpl(unit, 2);
+        expect(pageRows(unit)).toEqual([
+            'Use? Inverted?  ',
+            labelRow(' ', 1, 'KLO'),
+            fplRow(' ', 2, 'TRA', whole(along(idents, 0, 1))),
+            blankEndRow(3),
+        ]);
+    });
+
+    it('a numbered plan of three shows all three, no blank end', async () => {
+        const idents = ['KLO', 'TRA', 'ADAME'];
+        const {unit} = await planUnit(2, idents);
+        await showFpl(unit, 2);
+        expect(pageRows(unit)).toEqual([
+            'Use? Inverted?  ',
+            labelRow(' ', 1, 'KLO'),
+            fplRow(' ', 2, 'TRA', whole(along(idents, 0, 1))),
+            fplRow(' ', 3, 'ADAME', whole(along(idents, 0, 2))),
+        ]);
+    });
+
+    it('a numbered plan of 20 shows 1, 2 and 20, with no leg symbol while FPL 0 flies the same waypoints', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        setFlightplan(props, 25, TWENTY.map(wpt));
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(1);
+        await showFpl(unit, 25);
+        expect(pageRows(unit)).toEqual([
+            'Use? Inverted?  ',
+            labelRow(' ', 1, 'ZCD12'),
+            fplRow(' ', 2, 'ZNAMD', whole(along(TWENTY, 0, 1))),
+            fplRow(' ', 20, 'ADAME', whole(along(TWENTY, 0, 19))),
+        ]);
+    });
+
+    it('shows km on SET 8', async () => {
+        const idents = ['KLO', 'TRA', 'ADAME'];
+        const {unit, props} = await planUnit(4, idents);
+        props.userSettings.getSetting('distanceUnit').set('km');
+        await showFpl(unit, 4);
+        expect(pageRows(unit)[3]).toBe(fplRow(' ', 3, 'ADAME', whole(along(idents, 0, 2) * 1.852)));
+    });
+});
+
+describe('FPL 0 with the cursor off (Q4, Q5)', () => {
+    it('FPL 0 with one, two and three waypoints shows the blank end under them', async () => {
+        const one = await planUnit(0, ['ZCD12']);
+        await showFpl(one.unit, 0);
+        expect(pageRows(one.unit)).toEqual([labelRow(' ', 1, 'ZCD12'), blankEndRow(2), BLANK, BLANK]);
+
+        const two = ['ZCD12', 'ZNAMD'];
+        const second = await planUnit(0, two);
+        await showFpl(second.unit, 0);
+        expect(pageRows(second.unit)).toEqual([
+            labelRow(LEG_FROM, 1, 'ZCD12'),
+            fplRow(LEG_TO, 2, 'ZNAMD', whole(toGo(two, 1, 1))),
+            blankEndRow(3),
+            BLANK,
+        ]);
+
+        const three = ['ZCD12', 'ZNAMD', 'ZNEAR'];
+        const third = await planUnit(0, three);
+        await showFpl(third.unit, 0);
+        expect(pageRows(third.unit)).toEqual([
+            labelRow(LEG_FROM, 1, 'ZCD12'),
+            fplRow(LEG_TO, 2, 'ZNAMD', whole(toGo(three, 1, 1))),
+            fplRow(' ', 3, 'ZNEAR', whole(toGo(three, 1, 2))),
+            blankEndRow(4),
+        ]);
+    });
+
+    it('FPL 0 follows the active leg: the from waypoint on top with leg-from, the to waypoint under it with leg-to', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(1);
+        await showFpl(unit, 0);
+        expect(pageRows(unit)).toEqual([
+            labelRow(LEG_FROM, 1, 'ZCD12'),
+            fplRow(LEG_TO, 2, 'ZNAMD', whole(toGo(TWENTY, 1, 1))),
+            fplRow(' ', 3, 'ZNEAR', whole(toGo(TWENTY, 1, 2))),
+            fplRow(' ', 20, 'ADAME', whole(toGo(TWENTY, 1, 19))),
+        ]);
+    });
+
+    it('FPL 0 with leg 19 to 20 shows 17 to 20', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        for (let i = 0; i < 18; i++) {
+            props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        }
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(19);
+        await showFpl(unit, 0);
+        expect(pageRows(unit)).toEqual([
+            labelRow(' ', 17, 'ZUE'),
+            fplRow(' ', 18, 'TRA', ''),
+            fplRow(LEG_FROM, 19, 'ZUE', ''),
+            fplRow(LEG_TO, 20, 'ADAME', whole(toGo(TWENTY, 19, 19))),
+        ]);
+    });
+
+    it('FPL 0 scrolls with the sequencing', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        await unit.ticks();
+        //The idents and symbols; the values follow at the next calculation tick
+        expect(pageRows(unit).map(r => r.substring(0, 9))).toEqual([
+            `${LEG_FROM} 2:ZNAMD`,
+            `${LEG_TO} 3:ZNEAR`,
+            '  4:ZZAA ',
+            ' 20:ADAME',
+        ]);
+        expect(pageRows(unit)[0]).toBe(labelRow(LEG_FROM, 2, 'ZNAMD'));
+    });
+
+    it('FPL 0 during a Direct To to waypoint 1: row 0 empty but the label, the arrow on waypoint 1, no leg symbols', async () => {
+        const idents = ['ZCD12', 'ZNAMD', 'ZNEAR'];
+        const {unit, props} = await planUnit(0, idents);
+        directTo(props, HOME, wpt('ZCD12'));
+        await showFpl(unit, 0);
+        expect(pageRows(unit)).toEqual([
+            '            >Dis',
+            fplRow(ARROW, 1, 'ZCD12', whole(toGo(idents, 0, 0))),
+            fplRow(' ', 2, 'ZNAMD', whole(toGo(idents, 0, 1))),
+            fplRow(' ', 3, 'ZNEAR', whole(toGo(idents, 0, 2))),
+        ]);
+    });
+
+    it('FPL 0 during a Direct To to waypoint 3: the target one row below the top, the arrow on it', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        directTo(props, HOME, wpt('ZNEAR'));
+        await showFpl(unit, 0);
+        expect(pageRows(unit)).toEqual([
+            labelRow(' ', 2, 'ZNAMD'),
+            fplRow(ARROW, 3, 'ZNEAR', whole(toGo(TWENTY, 2, 2))),
+            fplRow(' ', 4, 'ZZAA', whole(toGo(TWENTY, 2, 3))),
+            fplRow(' ', 20, 'ADAME', whole(toGo(TWENTY, 2, 19))),
+        ]);
+    });
+
+    it('FPL 0 during a Direct To off the plan shows from waypoint 1, no symbol, and ---- in every row', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        directTo(props, HOME, wpt('BAL'));
+        await showFpl(unit, 0);
+        expect(pageRows(unit)).toEqual([
+            labelRow(' ', 1, 'ZCD12'),
+            fplRow(' ', 2, 'ZNAMD', '----'),
+            fplRow(' ', 3, 'ZNEAR', '----'),
+            fplRow(' ', 20, 'ADAME', '----'),
+        ]);
+    });
+
+    it('no leg symbol while the navigation is flagged, and ---- from the active waypoint on', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        loseFix(props);
+        await unit.ticks(CALCULATION);
+        expect(props.memory.nav.distToActive).toBeNull();
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(1);
+        expect(pageRows(unit)).toEqual([
+            labelRow(' ', 1, 'ZCD12'),
+            fplRow(' ', 2, 'ZNAMD', '----'),
+            fplRow(' ', 3, 'ZNEAR', '----'),
+            fplRow(' ', 20, 'ADAME', '----'),
+        ]);
+    });
+
+    it('no active arrow while the navigation is flagged, and the arrow back with the fix (4-8)', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        directTo(props, HOME, wpt('ZNEAR'));
+        await showFpl(unit, 0);
+        expect(pageRows(unit)[1].substring(0, 9)).toBe(`${ARROW} 3:ZNEAR`);
+
+        loseFix(props);
+        await unit.ticks(CALCULATION);
+        expect(props.memory.nav.distToActive).toBeNull();
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(2);
+        expect(pageRows(unit)).toEqual([
+            labelRow(' ', 2, 'ZNAMD'),
+            fplRow(' ', 3, 'ZNEAR', '----'),
+            fplRow(' ', 4, 'ZZAA', '----'),
+            fplRow(' ', 20, 'ADAME', '----'),
+        ]);
+
+        props.gps.gpsSatComputer.acquireAndUseSatellites();
+        await unit.ticks(2 * CALCULATION);
+        expect(props.gps.isValid()).toBe(true);
+        expect(pageRows(unit)[1]).toBe(fplRow(ARROW, 3, 'ZNEAR', whole(toGo(TWENTY, 2, 2))));
+    });
+
+    it('FPL 0 with no leg active: from waypoint 1, every value dashed, no symbol', async () => {
+        //Without a fix the engine activates no leg again once the active waypoint is forgotten
+        const {unit, props} = await planUnit(0, TWENTY);
+        loseFix(props);
+        props.memory.nav.activeWaypoint.forgetAll();
+        await showFpl(unit, 0);
+        expect(props.memory.nav.activeWaypoint.getActiveWpt()).toBeNull();
+        expect(pageRows(unit)).toEqual([
+            labelRow(' ', 1, 'ZCD12'),
+            fplRow(' ', 2, 'ZNAMD', '----'),
+            fplRow(' ', 3, 'ZNEAR', '----'),
+            fplRow(' ', 20, 'ADAME', '----'),
+        ]);
+    });
+
+    it('the column of FPL 0: nothing before the active waypoint, the distance to go beside it, cumulative after it', async () => {
+        const three = ['ZCD12', 'ZNAMD', 'ZNEAR'];
+        const {unit, props} = await planUnit(0, three);
+        props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        await showFpl(unit, 0);
+        //Leg 2 to 3: the whole plan fits, so waypoint 1 keeps the top row with the label; waypoint 2, the from
+        //waypoint, shows nothing
+        expect(pageRows(unit)).toEqual([
+            labelRow(' ', 1, 'ZCD12'),
+            fplRow(LEG_FROM, 2, 'ZNAMD', ''),
+            fplRow(LEG_TO, 3, 'ZNEAR', whole(toGo(three, 2, 2))),
+            blankEndRow(4),
+        ]);
+    });
+
+    it('in km on SET 8', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        props.userSettings.getSetting('distanceUnit').set('km');
+        await showFpl(unit, 0);
+        expect(pageRows(unit).slice(1)).toEqual([
+            fplRow(LEG_TO, 2, 'ZNAMD', whole(toGo(TWENTY, 1, 1) * 1.852)),
+            fplRow(' ', 3, 'ZNEAR', whole(toGo(TWENTY, 1, 2) * 1.852)),
+            fplRow(' ', 20, 'ADAME', whole(toGo(TWENTY, 1, 19) * 1.852)),
+        ]);
+    });
+});
+
+describe('the list rows under Delete FPL? on FPL 0 (the trainer, Q8)', () => {
+    it('FPL 0 with three rows under the question: the rows move down one, the label to row 1, and back', async () => {
+        const {unit} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        const list = (mainPage(unit).getPage() as FplPage).children.get('list');
+        await clr(unit);
+        expect(list.getRows()).toBe(3);
+        expect(pageRows(unit)).toEqual([
+            'Delete FPL?     ',
+            labelRow(LEG_FROM, 1, 'ZCD12'),
+            fplRow(LEG_TO, 2, 'ZNAMD', whole(toGo(TWENTY, 1, 1))),
+            fplRow(' ', 20, 'ADAME', whole(toGo(TWENTY, 1, 19))),
+        ]);
+
+        await clr(unit);
+        expect(list.getRows()).toBe(4);
+        expect(pageRows(unit)).toEqual([
+            labelRow(LEG_FROM, 1, 'ZCD12'),
+            fplRow(LEG_TO, 2, 'ZNAMD', whole(toGo(TWENTY, 1, 1))),
+            fplRow(' ', 3, 'ZNEAR', whole(toGo(TWENTY, 1, 2))),
+            fplRow(' ', 20, 'ADAME', whole(toGo(TWENTY, 1, 19))),
+        ]);
+    });
+
+    it('FPL 0 with leg 19 to 20 in three rows shows 18 to 20, clamped at the end', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        for (let i = 0; i < 18; i++) {
+            props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        }
+        await showFpl(unit, 0);
+        const list = (mainPage(unit).getPage() as FplPage).children.get('list');
+        await clr(unit);
+        expect(pageRows(unit)).toEqual([
+            'Delete FPL?     ',
+            labelRow(' ', 18, 'TRA'),
+            fplRow(LEG_FROM, 19, 'ZUE', ''),
+            fplRow(LEG_TO, 20, 'ADAME', whole(toGo(TWENTY, 19, 19))),
+        ]);
+        expect(list.topRowIdx()).toBe(17);
+    });
+});
+
+describe('the column choices', () => {
+    it('are Dis on FPL 0 and on the numbered plans after a power cycle (4-13)', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        props.memory.fplColumn.fpl0 = 'ete';
+        props.memory.fplColumn.numbered = 'dtk';
+        await showFpl(unit, 0);
+        expect(pageRows(unit)[0].substring(12)).toBe('>ETE');
+
+        await powerCycleToFrame(unit);
+        expect(props.memory.fplColumn).toEqual({fpl0: 'dis', numbered: 'dis'});
+        await showFpl(unit, 0);
+        expect(pageRows(unit)[0].substring(12)).toBe('>Dis');
+    });
+});
+
+describe('the FPL pages in the page tree', () => {
+    it('the inner knob with the cursor off pages FPL 0 to FPL 25 and back to FPL 0', async () => {
+        const {unit} = await poweredUnit({facilities: testDatabase()});
+        await showPage(unit, 'FPL', 0);
+        const ids: string[] = [];
+        for (let i = 0; i < 26; i++) {
+            unit.panel.inner(1);
+            await unit.ticks();
+            ids.push(unit.screen.text()[3].substring(0, 6));
+            expect(mainPage(unit).getPage().pageNumber).toBe((i + 1) % 26);
+        }
+        expect(ids[0]).toBe('FPL 1 ');
+        expect(ids[24]).toBe('FPL 25');
+        expect(ids[25]).toBe('FPL 0 ');
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('FPL 25');
+    });
+});
+
+/** The label of the column on the page area's row: `>` and the choice's name, cells 19 to 22 */
+function labelOn(unit: HeadlessUnit, row: number): string {
+    return pageRows(unit)[row].substring(12);
+}
+
+/**
+ * Puts the cursor on the column's label of the plan shown, from the cursor off: CRSR, and on a numbered plan with
+ * waypoints, which CRSR puts on `Use?`, the outer knob past the whole header and row 1
+ */
+async function cursorOnLabel(unit: HeadlessUnit): Promise<void> {
+    unit.panel.crsr();
+    await unit.ticks();
+    if (cursorAt(unit) === 'Use?') {
+        unit.panel.outer(3);
+        await unit.ticks();
+    }
+    expect(cursorAt(unit)).toBe('label');
+}
+
+/**
+ * Where the screen shows the cursor: `label`, `Use?`, `Use? Inverted?`, `Copy FPL 0?`, the number of the row whose ident
+ * cells are underlined (`20`, the blank end's too), or null without a cursor
+ */
+function cursorAt(unit: HeadlessUnit): string | null {
+    const rows = pageRows(unit);
+    const mask = pageMask(unit);
+    for (let r = 0; r < 4; r++) {
+        if (mask[r] === '.............UUU') {
+            return 'label';
+        }
+        if (mask[r] === '....UUUUU.......') {
+            return rows[r].substring(1, 3).trim();
+        }
+        const header = /^[UB]+/.exec(mask[r]);
+        if (r === 0 && header !== null && !/[UB]/.test(mask[r].substring(header[0].length))) {
+            return rows[0].substring(0, header[0].length);
+        }
+    }
+    expect(mask.join('')).not.toMatch(/[UuB]/);
+    return null;
+}
+
+/** CLR, and a display tick */
+async function clr(unit: HeadlessUnit, times = 1): Promise<void> {
+    for (let i = 0; i < times; i++) {
+        unit.panel.clr();
+    }
+    await unit.ticks();
+}
+
+/** A bearing as the unit shows it, three cells blank-padded and the degree sign; computed here, not by the unit */
+function bearing(deg: number): string {
+    return `${String(Math.round(((deg % 360) + 360) % 360) % 360).padStart(3, ' ')}${DEGREE}`;
+}
+
+/** h:mm of a time in seconds, the minutes truncated, `:ss` below a minute; computed here, not by the unit */
+function hmm(seconds: number): string {
+    if (seconds < 60) {
+        return `:${String(Math.floor(seconds)).padStart(2, '0')}`;
+    }
+    const minutes = Math.floor(seconds / 60);
+    return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/** HHMM in UTC of a time in ms; computed here, not by the unit's zones */
+function hhmm(utcMs: number): string {
+    const date = new Date(utcMs);
+    return String(date.getUTCHours()).padStart(2, '0') + String(date.getUTCMinutes()).padStart(2, '0');
+}
+
+describe('the column with the cursor on the label (4-4, 4-13; the trainer, Q2, Q5, Q7 and Follow-up 2)', () => {
+    it('CLR on the label cycles Dis, ETE, UTC, Dtk and back on FPL 0', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        const labels = [labelOn(unit, 0)];
+        for (let i = 0; i < 4; i++) {
+            await clr(unit);
+            labels.push(labelOn(unit, 0));
+        }
+        expect(labels).toEqual(['>Dis', '>ETE', '>UTC', '>Dtk', '>Dis']);
+        expect(props.memory.fplColumn.fpl0).toBe('dis');
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(true);
+    });
+
+    it('Delete in keyboard mode is CLR on the label; a letter does nothing there', async () => {
+        const {unit} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        unit.panel.keyboard();
+        await unit.ticks();
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('*KYBD*');
+        expect(labelOn(unit, 0)).toBe('>Dis');
+        unit.panel.key('Delete');
+        await unit.ticks();
+        expect(labelOn(unit, 0)).toBe('>ETE');
+        unit.panel.type('A');
+        await unit.ticks();
+        expect(labelOn(unit, 0)).toBe('>ETE');
+        expect(mainPage(unit).getPage().pageNumber).toBe(0);
+    });
+
+    it('in OBS mode the fourth choice reads OBS', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        directTo(props, HOME, wpt('ZNEAR'));
+        props.modeController.switchToEnrObsMode();
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        await clr(unit, 3);
+        expect(labelOn(unit, 0)).toBe('>OBS');
+        await clr(unit);
+        expect(labelOn(unit, 0)).toBe('>Dis');
+    });
+
+    it('a numbered plan cycles Dis and Dtk, and all numbered plans share the choice', async () => {
+        const {unit, props} = await planUnit(2, ['KLO', 'TRA']);
+        await showFpl(unit, 2);
+        await cursorOnLabel(unit);
+        expect(labelOn(unit, 1)).toBe('>Dis');
+        await clr(unit);
+        expect(labelOn(unit, 1)).toBe('>Dtk');
+        await clr(unit);
+        expect(labelOn(unit, 1)).toBe('>Dis');
+        await clr(unit);
+        expect(labelOn(unit, 1)).toBe('>Dtk');
+
+        unit.panel.crsr();
+        await showFpl(unit, 3);
+        expect(pageRows(unit)[1]).toBe('  1:_____   >Dtk');
+        expect(props.memory.fplColumn).toEqual({fpl0: 'dis', numbered: 'dtk'});
+    });
+
+    it('the choice survives a page change and is Dis after a power cycle', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        await clr(unit);
+        unit.panel.crsr();
+        await showPage(unit, 'NAV', 1);
+        await showFpl(unit, 0);
+        expect(labelOn(unit, 0)).toBe('>ETE');
+
+        await powerCycleToFrame(unit);
+        await showFpl(unit, 0);
+        expect(labelOn(unit, 0)).toBe('>Dis');
+        expect(props.memory.fplColumn.fpl0).toBe('dis');
+    });
+
+    it('the inner knob on the ETA label steps the zone to GST and back, the cursor on the label', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        await clr(unit, 2);
+        expect(labelOn(unit, 0)).toBe('>UTC');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(labelOn(unit, 0)).toBe('>GST');
+        expect(props.timezones.current().code).toBe('GST');
+        expect(pageMask(unit)[0]).toBe('.............UUU');
+        expect(mainPage(unit).getPage().pageNumber).toBe(0);
+
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(labelOn(unit, 0)).toBe('>UTC');
+        expect(pageMask(unit)[0]).toBe('.............UUU');
+        unit.panel.inner(-1);
+        await unit.ticks();
+        //Back past UTC to the last zone, LCL, as SET 2's field wraps
+        expect(labelOn(unit, 0)).toBe('>LCL');
+
+        unit.panel.inner(2);
+        unit.panel.crsr();
+        await showPage(unit, 'SET', 2);
+        expect(pageRows(unit)[1].substring(13)).toBe('GST');
+    });
+
+    it('the inner knob does nothing on Dis', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        const rows = pageRows(unit);
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.inner(-2);
+        await unit.ticks();
+        expect(pageRows(unit)).toEqual(rows);
+        expect(props.timezones.current().code).toBe('UTC');
+        expect(mainPage(unit).getPage().pageNumber).toBe(0);
+        expect(pageMask(unit)[0]).toBe('.............UUU');
+    });
+
+    it('the label under the cursor: > steady, the name dark on the dark tick, the underline lit', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        clearMessages(props);
+        await cursorOnLabel(unit);
+        const looks = await flashLooks(unit);
+        const plain = '.'.repeat(16);
+        expect(looks.text[0].substring(19)).toBe('>Dis');
+        expect(looks.lit.map(row => row.substring(7))).toEqual(['.............UUU', plain, plain, plain]);
+        expect(looks.dark.map(row => row.substring(7))).toEqual(['.............uuu', plain, plain, plain]);
+
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(pageMask(unit).join('')).not.toMatch(/[UuB]/);
+    });
+
+    it('values of every choice at a groundspeed, and dashed at 0 kt (Q5)', async () => {
+        const knots = 30;
+        const {unit, props} = await planUnit(0, TWENTY);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', knots);
+        await showFpl(unit, 0);
+        await unit.ticks(2 * CALCULATION);
+        await cursorOnLabel(unit);
+        await clr(unit);
+        //The active waypoint 2 and the later 3: the time to go at the groundspeed
+        const active = toGo(TWENTY, 1, 1) / knots * 3600;
+        const later = toGo(TWENTY, 1, 2) / knots * 3600;
+        //Away from a minute's edge, so that the rounding of the distances cannot change the minute
+        for (const seconds of [active, later]) {
+            expect(seconds % 60).toBeGreaterThan(3);
+            expect(seconds % 60).toBeLessThan(57);
+        }
+        expect(labelOn(unit, 0)).toBe('>ETE');
+        expect(pageRows(unit)[1]).toBe(fplRow(LEG_TO, 2, 'ZNAMD', hmm(active)));
+        expect(pageRows(unit)[2]).toBe(fplRow(' ', 3, 'ZNEAR', hmm(later)));
+
+        await clr(unit);
+        const now = props.clock.now().getTimestamp();
+        expect(labelOn(unit, 0)).toBe('>UTC');
+        expect(pageRows(unit)[1]).toBe(fplRow(LEG_TO, 2, 'ZNAMD', hhmm(now + active * 1000)));
+        expect(pageRows(unit)[2]).toBe(fplRow(' ', 3, 'ZNEAR', hhmm(now + later * 1000)));
+
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
+        await unit.ticks(2 * CALCULATION);
+        expect(pageRows(unit)[1]).toBe(fplRow(LEG_TO, 2, 'ZNAMD', '----'));
+        expect(pageRows(unit)[2]).toBe(fplRow(' ', 3, 'ZNEAR', '----'));
+        await clr(unit, 3);
+        expect(labelOn(unit, 0)).toBe('>ETE');
+        expect(pageRows(unit)[1]).toBe(fplRow(LEG_TO, 2, 'ZNAMD', '--:--'));
+        expect(pageRows(unit)[2]).toBe(fplRow(' ', 3, 'ZNEAR', '--:--'));
+    });
+
+    it('Dtk beside the active waypoint is the active leg\'s DTK, beside the later ones their own legs\' (#297)', async () => {
+        //The variation 5 east everywhere: a magnetic course is the true one less 5
+        coreSimEnv().magvar = () => 5;
+        const {unit, props} = await planUnit(0, TWENTY);
+        directTo(props, HOME, wpt('KLO'));
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        await clr(unit, 3);
+        expect(labelOn(unit, 0)).toBe('>Dtk');
+        const direct = fromTo(HOME, position(wpt('KLO'))).bearing - 5;
+        const leg = fromTo(position(wpt('ZZSH')), position(wpt('KLO'))).bearing - 5;
+        //The Direct To's course differs from the plan leg's into the same waypoint, so that the test tells them apart
+        expect(bearing(direct)).not.toBe(bearing(leg));
+        expect(pageRows(unit).slice(1)).toEqual([
+            fplRow(ARROW, 7, 'KLO', bearing(direct)),
+            fplRow(' ', 8, 'BADAN', bearing(fromTo(position(wpt('KLO')), position(wpt('BADAN'))).bearing - 5)),
+            fplRow(' ', 20, 'ADAME', bearing(fromTo(position(wpt('ZUE')), position(wpt('ADAME'))).bearing - 5)),
+        ]);
+    });
+
+    it('OBS beside the active waypoint, ---- beside the others', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        directTo(props, HOME, wpt('ZNEAR'));
+        props.modeController.switchToEnrObsMode();
+        props.modeController.setObs(123);
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        await clr(unit, 3);
+        expect(labelOn(unit, 0)).toBe('>OBS');
+        expect(pageRows(unit).slice(1)).toEqual([
+            fplRow(ARROW, 3, 'ZNEAR', `123${DEGREE}`),
+            fplRow(' ', 4, 'ZZAA', '----'),
+            fplRow(' ', 20, 'ADAME', '----'),
+        ]);
+    });
+
+    it('an off-plan Direct To in OBS mode: every value blank (Q7)', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        directTo(props, HOME, wpt('BAL'));
+        props.modeController.switchToEnrObsMode();
+        await showFpl(unit, 0);
+        await cursorOnLabel(unit);
+        for (const label of ['>Dis', '>ETE', '>UTC', '>OBS']) {
+            expect(labelOn(unit, 0)).toBe(label);
+            expect(pageRows(unit).slice(1)).toEqual([
+                fplRow(' ', 2, 'ZNAMD', ''),
+                fplRow(' ', 3, 'ZNEAR', ''),
+                fplRow(' ', 20, 'ADAME', ''),
+            ]);
+            await clr(unit);
+        }
+    });
+});
+
+/** The numbers of the page area's rows that show a waypoint or the blank end, top first; '' for another row */
+function numbers(unit: HeadlessUnit): string[] {
+    return pageRows(unit).map(row => /^.[ \d]\d:/.test(row) ? row.substring(1, 3).trim() : '');
+}
+
+/** Turns the outer knob, a click at a time, and reads where the cursor is after each click */
+async function walk(unit: HeadlessUnit, clicks: number): Promise<(string | null)[]> {
+    const at: (string | null)[] = [];
+    for (let i = 0; i < Math.abs(clicks); i++) {
+        unit.panel.outer(Math.sign(clicks));
+        await unit.ticks();
+        at.push(cursorAt(unit));
+    }
+    return at;
+}
+
+/** The numbers 'from' to 'to', as cursorAt names the rows */
+function range(from: number, to: number): string[] {
+    return Array.from({length: to - from + 1}, (_, i) => String(from + i));
+}
+
+describe('the cursor and the outer knob (design 7.2, 7.3; the trainer, Q2, Q3 and Q4)', () => {
+    it('CRSR on FPL 0 with waypoints goes to the label, on an empty FPL 0 to the blank row 1', async () => {
+        const {unit} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(pageMask(unit)).toEqual(['.............UUU', '.'.repeat(16), '.'.repeat(16), '.'.repeat(16)]);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBeNull();
+
+        const empty = await poweredUnit({facilities: testDatabase()});
+        await showFpl(empty.unit, 0);
+        empty.unit.panel.crsr();
+        await empty.unit.ticks();
+        //The trainer, Q2: `1:_____   >Dis` with cells 11 to 15 underlined
+        expect(pageRows(empty.unit)[0]).toBe('  1:_____   >Dis');
+        expect(pageMask(empty.unit)).toEqual(['....UUUUU.......', '.'.repeat(16), '.'.repeat(16), '.'.repeat(16)]);
+    });
+
+    it('CRSR during a Direct To off the plan goes to the label too', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        directTo(props, HOME, wpt('BAL'));
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('label');
+    });
+
+    it('CRSR during a Direct To to waypoint 1 goes to the label over the empty row, and the knob goes on to waypoint 1', async () => {
+        const {unit, props} = await planUnit(0, ['ZCD12', 'ZNAMD', 'ZNEAR']);
+        directTo(props, HOME, wpt('ZCD12'));
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('label');
+        //The empty row is no stop: counter-clockwise the cursor stays on the label
+        expect(await walk(unit, -1)).toEqual(['label']);
+        expect(await walk(unit, 5)).toEqual(['1', '2', '3', '4', '4']);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '4']);
+    });
+
+    it('CRSR on a numbered plan goes to Use?, on an empty one to the blank row 1, and Copy FPL 0? is the stop before it', async () => {
+        const {unit} = await planUnit(1, TWENTY);
+        await showFpl(unit, 1);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('Use?');
+        //` Inverted?` without the cursor
+        expect(pageMask(unit)[0].substring(4)).toBe('.'.repeat(12));
+
+        const empty = await poweredUnit({facilities: testDatabase()});
+        await showFpl(empty.unit, 2);
+        empty.unit.panel.crsr();
+        await empty.unit.ticks();
+        expect(pageRows(empty.unit).slice(0, 2)).toEqual(['Copy FPL 0?     ', '  1:_____   >Dis']);
+        expect(pageMask(empty.unit)).toEqual(['.'.repeat(16), '....UUUUU.......', '.'.repeat(16), '.'.repeat(16)]);
+        //The trainer, Q9: one click counter-clockwise reaches Copy FPL 0?, which is the first stop
+        expect(await walk(empty.unit, -2)).toEqual(['Copy FPL 0?', 'Copy FPL 0?']);
+        expect(await walk(empty.unit, 3)).toEqual(['1', 'label', 'label']);
+    });
+
+    it('the outer knob on FPL 0: row 1, the label, row 2 ... row 20, and no wrap at either end', async () => {
+        const {unit} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await unit.ticks();
+        //Row 1 is the first stop until session 13 brings the mode field Leg before it
+        expect(await walk(unit, -2)).toEqual(['1', '1']);
+        expect(await walk(unit, 21)).toEqual(['label', ...range(2, 20), '20']);
+        expect(numbers(unit)).toEqual(['17', '18', '19', '20']);
+        expect(mainPage(unit).getPage().pageNumber).toBe(0);
+        //Back from 20 (17 on top): 19 and 18 below the top row, the label after the top row, then the top row and up
+        expect(await walk(unit, -21)).toEqual(['19', '18', 'label', ...range(1, 17).reverse(), '1']);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
+    });
+
+    it('clockwise the cursor goes down to screen row 2, then rows 0 to 2 scroll and row 3 keeps waypoint 20', async () => {
+        const {unit} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(await walk(unit, 1)).toEqual(['2']);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
+        expect(await walk(unit, 1)).toEqual(['3']);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
+        expect(await walk(unit, 1)).toEqual(['4']);
+        expect(numbers(unit)).toEqual(['2', '3', '4', '20']);
+        //The trainer's q3-f0-or4, the fourth click from the label: rows 3, 4, 5 and 20, the cursor on 5 in screen row 2,
+        //the label on the top row
+        expect(await walk(unit, 1)).toEqual(['5']);
+        expect(pageRows(unit)[0].substring(0, 4)).toBe('  3:');
+        expect(pageRows(unit)[0].substring(12)).toBe('>Dis');
+        expect(numbers(unit)).toEqual(['3', '4', '5', '20']);
+        expect(pageMask(unit)[2]).toBe('....UUUUU.......');
+        //Down to the last waypoint, which row 3 keeps until the cursor reaches it there
+        await walk(unit, 13);
+        expect(numbers(unit)).toEqual(['16', '17', '18', '20']);
+        expect(await walk(unit, 1)).toEqual(['19']);
+        expect(numbers(unit)).toEqual(['17', '18', '19', '20']);
+        expect(pageMask(unit)[2]).toBe('....UUUUU.......');
+        expect(await walk(unit, 1)).toEqual(['20']);
+        expect(numbers(unit)).toEqual(['17', '18', '19', '20']);
+        expect(pageMask(unit)[3]).toBe('....UUUUU.......');
+    });
+
+    it('counter-clockwise from 6 with 5 on top: the label, then 5, then 4', async () => {
+        const {unit} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await unit.ticks();
+        await walk(unit, 6);
+        expect(numbers(unit)).toEqual(['5', '6', '7', '20']);
+        expect(await walk(unit, -1)).toEqual(['6']);
+        expect(numbers(unit)).toEqual(['5', '6', '7', '20']);
+        expect(await walk(unit, -1)).toEqual(['label']);
+        expect(await walk(unit, -1)).toEqual(['5']);
+        expect(numbers(unit)).toEqual(['5', '6', '7', '20']);
+        expect(pageMask(unit)[0]).toBe('....UUUUU.......');
+        //The cursor stays on the top row, and the rows scroll down
+        expect(await walk(unit, -1)).toEqual(['4']);
+        expect(numbers(unit)).toEqual(['4', '5', '6', '20']);
+        expect(pageMask(unit)[0]).toBe('....UUUUU.......');
+        expect(await walk(unit, 1)).toEqual(['label']);
+    });
+
+    it('the numbered plan: Use?, the whole header, row 1, the label, row 2 ... the last, and back to Use?', async () => {
+        const {unit} = await planUnit(1, TWENTY);
+        await showFpl(unit, 1);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(await walk(unit, 2)).toEqual(['Use? Inverted?', '1']);
+        expect(pageMask(unit)[1]).toBe('....UUUUU.......');
+        //The trainer's q3-n-or5: the header stays, rows 2 and 3 under it with the label on 2, the cursor on 3, and 20
+        expect(await walk(unit, 3)).toEqual(['label', '2', '3']);
+        expect(pageRows(unit)).toEqual([
+            'Use? Inverted?  ',
+            labelRow(' ', 2, 'ZNAMD'),
+            fplRow(' ', 3, 'ZNEAR', whole(along(TWENTY, 0, 2))),
+            fplRow(' ', 20, 'ADAME', whole(along(TWENTY, 0, 19))),
+        ]);
+        expect(pageMask(unit)[2]).toBe('....UUUUU.......');
+        expect(await walk(unit, 18)).toEqual([...range(4, 20), '20']);
+        expect(numbers(unit)).toEqual(['', '18', '19', '20']);
+
+        const back = await walk(unit, -23);
+        expect(back).toEqual(['19', 'label', ...range(1, 18).reverse(), 'Use? Inverted?', 'Use?', 'Use?']);
+        expect(numbers(unit)).toEqual(['', '1', '2', '20']);
+    });
+
+    it('a scrolled view stays when the cursor goes off and on', async () => {
+        const {unit} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await walk(unit, 19);
+        expect(numbers(unit)).toEqual(['17', '18', '19', '20']);
+        unit.panel.crsr();
+        await unit.ticks(2 * CALCULATION);
+        expect(cursorAt(unit)).toBeNull();
+        expect(numbers(unit)).toEqual(['17', '18', '19', '20']);
+        //The trainer, Q2: CRSR puts the cursor on the label again, the list still at 17
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('label');
+        expect(pageRows(unit)[0]).toBe(labelRow(' ', 17, 'ZUE'));
+        expect(await walk(unit, 1)).toEqual(['18']);
+    });
+
+    it('a scrolled view returns to the auto-scroll when the active leg changes by a sequencing', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await walk(unit, 19);
+        unit.panel.crsr();
+        await unit.ticks(CALCULATION);
+        expect(numbers(unit)).toEqual(['17', '18', '19', '20']);
+        props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        await unit.ticks();
+        expect(numbers(unit)).toEqual(['2', '3', '4', '20']);
+        expect(pageRows(unit)[0].substring(0, 9)).toBe(`${LEG_FROM} 2:ZNAMD`);
+        //And follows the next sequencing as any view with the cursor off
+        props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        await unit.ticks();
+        expect(numbers(unit)).toEqual(['3', '4', '5', '20']);
+    });
+
+    it('a sequencing while the cursor is on keeps the view; the auto-scroll takes over once the cursor goes off', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await walk(unit, 6);
+        expect(numbers(unit)).toEqual(['5', '6', '7', '20']);
+        props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        await unit.ticks(CALCULATION);
+        expect(numbers(unit)).toEqual(['5', '6', '7', '20']);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(numbers(unit)).toEqual(['2', '3', '4', '20']);
+    });
+
+    it('a cursor-scrolled view returns to the auto-scroll after an edit of FPL 0 that activates another leg (#551)', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        const active = props.memory.nav.activeWaypoint;
+        const before = active.getActiveLeg();
+        unit.panel.crsr();
+        await walk(unit, 19);
+        expect(numbers(unit)).toEqual(['17', '18', '19', '20']);
+        //Deleting waypoint 1, the from waypoint of the active leg: the engine activates the nearest leg of the new plan
+        props.memory.flightplans[0].deleteLeg(0);
+        await unit.ticks(CALCULATION);
+        const activeIdx = active.getActiveFplIdx();
+        expect(activeIdx).toBeGreaterThan(0);
+        expect(active.getActiveLeg()).not.toBe(before);
+        //With the cursor on the view stays, over the plan of 19 that now has the blank end
+        expect(numbers(unit)).toEqual(['17', '18', '19', '20']);
+        expect(pageRows(unit)[3]).toBe(blankEndRow(20));
+        expect(numbers(unit)[0]).not.toBe(String(activeIdx));
+        unit.panel.crsr();
+        await unit.ticks();
+        //The from waypoint of the active leg on top: number activeIdx (its index plus one)
+        expect(pageRows(unit)[0].substring(0, 4)).toBe(`${LEG_FROM}${String(activeIdx).padStart(2)}:`);
+        expect(pageRows(unit)[1].substring(0, 4)).toBe(`${LEG_TO}${String(activeIdx + 1).padStart(2)}:`);
+    });
+
+    it('CLR on a waypoint row asks the delete question and does not step the column', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        expect(await walk(unit, 1)).toEqual(['2']);
+        await clr(unit);
+        expect(pageRows(unit)[1].substring(0, 11)).toBe('Del ZNAMD ?');
+        expect(labelOn(unit, 0)).toBe('>Dis');
+        expect(props.memory.fplColumn.fpl0).toBe('dis');
+        await clr(unit);
+        expect(cursorAt(unit)).toBe('2');
+        expect(labelOn(unit, 0)).toBe('>Dis');
+        expect(props.memory.fplColumn.fpl0).toBe('dis');
+        expect(await walk(unit, -2)).toEqual(['label', '1']);
+        await clr(unit);
+        expect(labelOn(unit, 0)).toBe('>Dis');
+        expect(props.memory.fplColumn.fpl0).toBe('dis');
+    });
+
+    it('a Direct To to the active waypoint, the same leg, returns a scrolled view to the auto-scroll', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        const active = props.memory.nav.activeWaypoint;
+        const leg = active.getActiveLeg();
+        unit.panel.crsr();
+        await walk(unit, 19);
+        unit.panel.crsr();
+        await unit.ticks(CALCULATION);
+        expect(numbers(unit)).toEqual(['17', '18', '19', '20']);
+        directTo(props, HOME, wpt('ZNAMD'));
+        //The engine keeps the leg's instance: only the Direct To tells the change
+        expect(active.getActiveLeg()).toBe(leg);
+        expect(active.isDctNavigation()).toBe(true);
+        await unit.ticks();
+        expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
+        expect(pageRows(unit)[1].substring(0, 9)).toBe(`${ARROW} 2:ZNAMD`);
+    });
+
+    it('a scrolled numbered plan stays scrolled while FPL 0 sequences and its leg changes by an edit', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        setFlightplan(props, 1, TWENTY.map(wpt));
+        await showFpl(unit, 1);
+        unit.panel.crsr();
+        await walk(unit, 7);
+        unit.panel.crsr();
+        await unit.ticks(CALCULATION);
+        expect(numbers(unit)).toEqual(['', '4', '5', '20']);
+        const active = props.memory.nav.activeWaypoint;
+        const leg = active.getActiveLeg();
+        active.sequenceToNextWaypoint();
+        await unit.ticks(CALCULATION);
+        props.memory.flightplans[0].deleteLeg(0);
+        await unit.ticks(CALCULATION);
+        expect(active.getActiveLeg()).not.toBe(leg);
+        expect(numbers(unit)).toEqual(['', '4', '5', '20']);
+    });
+
+    it('the page shows afresh, unscrolled, after a page change', async () => {
+        const {unit} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await walk(unit, 19);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(numbers(unit)).toEqual(['17', '18', '19', '20']);
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage().pageNumber).toBe(0);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
+    });
+
+    it('keyboard: Home and End walk the stops', async () => {
+        const {unit} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        unit.panel.keyboard();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('label');
+        unit.panel.key('Home');
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('2');
+        unit.panel.key('End');
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('label');
+        unit.panel.key('End');
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('1');
+        unit.panel.key('Backspace');
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('1');
+        //A letter on a waypoint row of this full plan, whose waypoint 1 is the from waypoint: Fpl Is Full (design 7.7)
+        unit.panel.type('K');
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('1');
+        expect(pageRows(unit)[0]).toBe(labelRow(LEG_FROM, 1, 'ZCD12'));
+        expect(unit.screen.text()[2].substring(0, 6)).toBe('Fpl Is');
+    });
+});
+
+/** The Ent prompt in cells 0 and 1 of status row 2 */
+const ENT_PROMPT = '\uE010\uE011';
+/** Eight waypoints of the test database north of HOME: the engine flies leg 1 to 2 */
+const EIGHT = TWENTY.slice(0, 8);
+/** The page area's mask of the entry row with its cursor on the first ident cell, lit and dark */
+const ENTRY_LIT = '....IUUUU.......';
+const ENTRY_DARK = '....Buuuu.......';
+/** The delete question's cells, 7 to 17, lit and dark: a prompt */
+const QUESTION_LIT = 'U'.repeat(11) + '.....';
+const QUESTION_DARK = 'B'.repeat(11) + '.....';
+
+/** The idents of the plan, in order */
+function idents(props: PageProps, idx: number): string[] {
+    return props.memory.flightplans[idx].getLegs().map(leg => leg.wpt.icaoStruct.ident);
+}
+
+/** Cells 7 to 15 of the page area's rows: cell 7, the number and the ident */
+function heads(unit: HeadlessUnit): string[] {
+    return pageRows(unit).map(row => row.substring(0, 9));
+}
+
+/** The value cells, 18 to 22, of the page area's rows */
+function values(unit: HeadlessUnit): string[] {
+    return pageRows(unit).map(row => row.substring(11));
+}
+
+/** The plan's slot in the storage, as the unit wrote it */
+function stored(unit: HeadlessUnit, idx: number): unknown {
+    return unit.storage()[`KLN89.TEST.profile_1.fpl${idx}`];
+}
+
+/** The waypoints' slot as the unit saves the idents given */
+function storedAs(idx: number, idents: string[]): string {
+    return Object.values(savedFlightplan(idx, idents.map(wpt)))[0];
+}
+
+/** ENT, and the display ticks for the look-up and the approval page or the page after it */
+async function ent(unit: HeadlessUnit): Promise<void> {
+    unit.panel.ent();
+    await unit.ticks();
+}
+
+describe('entering a waypoint (4-2, 4-5; design 7.4; the trainer, 2026-10-08 and 2026-10-15)', () => {
+    it('append: the inner knob on the blank end opens the entry with the SET 5 character and its fill-in, ENT ENT adds the waypoint, the cursor on the new blank end (4-2, #374)', async () => {
+        const three = ['ZCD12', 'ZNAMD', 'ZNEAR'];
+        const {unit, props} = await planUnit(0, three);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        expect(await walk(unit, 3)).toEqual(['2', '3', '4']);
+        unit.panel.inner(1);
+        await unit.ticks();
+        //SET 5 is A: the first ident of all types that starts with A, ADAME before AIG
+        const looks = await flashLooks(unit);
+        expect(looks.text.map(row => row.substring(7))[3]).toBe(fplRow(' ', 4, 'ADAME', '----'));
+        expect(looks.lit.map(row => row.substring(7))[3]).toBe(ENTRY_LIT);
+        expect(looks.dark.map(row => row.substring(7))[3]).toBe(ENTRY_DARK);
+        expect(looks.text[2].substring(0, 2)).toBe(ENT_PROMPT);
+
+        await ent(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        expect(idents(props, 0)).toEqual(three);
+        await ent(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect(idents(props, 0)).toEqual([...three, 'ADAME']);
+        //The new blank end shows, the window scrolled one row to it as the outer knob would
+        expect(cursorAt(unit)).toBe('5');
+        expect(heads(unit)).toEqual([`${LEG_TO} 2:ZNAMD`, '  3:ZNEAR', '  4:ADAME', '  5:_____']);
+        expect(stored(unit, 0)).toBe(storedAs(0, [...three, 'ADAME']));
+        //The next click opens the next append
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(pageRows(unit)[3]).toBe(fplRow(' ', 5, 'ADAME', '----'));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CLR during the approval returns to the blank end with the cursor on it (#310)', async () => {
+        const three = ['ZCD12', 'ZNAMD', 'ZNEAR'];
+        const {unit, props} = await planUnit(0, three);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await walk(unit, 3);
+        unit.panel.inner(1);
+        await unit.ticks();
+        await ent(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        await clr(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect(pageRows(unit)[3]).toBe(blankEndRow(4));
+        expect(cursorAt(unit)).toBe('4');
+        //The next ENT adds nothing (the trainer, T18)
+        await ent(unit);
+        expect(idents(props, 0)).toEqual(three);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+    });
+
+    it('CLR during the entry drops the entry row, the cursor on the waypoint it stood in front of', async () => {
+        const {unit, props} = await planUnit(0, ['ZCD12', 'ZNAMD', 'ZNEAR']);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await walk(unit, 1);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(heads(unit)[1]).toBe('  2:ADAME');
+        await clr(unit);
+        expect(cursorAt(unit)).toBe('2');
+        expect(heads(unit)).toEqual([`${LEG_FROM} 1:ZCD12`, `${LEG_TO} 2:ZNAMD`, '  3:ZNEAR', '  4:_____']);
+        expect(idents(props, 0)).toEqual(['ZCD12', 'ZNAMD', 'ZNEAR']);
+    });
+
+    it('insert: the inner knob on a row opens an entry row in front of it and moves the rest down; ENT ENT inserts, the cursor on the waypoint after it; the view does not jump (#319)', async () => {
+        const {unit, props} = await planUnit(0, EIGHT);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        //A scrolled view: 3, 4, 5 and 8, the cursor on 4 in the second row
+        expect(await walk(unit, 4)).toEqual(['2', '3', '4', '5']);
+        expect(await walk(unit, -1)).toEqual(['4']);
+        expect(numbers(unit)).toEqual(['3', '4', '5', '8']);
+        unit.panel.inner(1);
+        await unit.ticks();
+        //The rows above stay; the entry row takes the cursor's row, the rest moves down and the last waypoint stays at the bottom
+        expect(heads(unit)).toEqual(['  3:ZNEAR', '  4:ADAME', '  5:ZZAA ', '  9:BADAN']);
+        expect((await flashLooks(unit)).lit[1].substring(7)).toBe(ENTRY_LIT);
+        await ent(unit);
+        await ent(unit);
+        expect(idents(props, 0)).toEqual([...EIGHT.slice(0, 3), 'ADAME', ...EIGHT.slice(3)]);
+        expect(heads(unit)).toEqual(['  3:ZNEAR', '  4:ADAME', '  5:ZZAA ', '  9:BADAN']);
+        expect(cursorAt(unit)).toBe('5');
+        expect(values(unit).slice(1)).not.toContain(' ----');
+        expect(stored(unit, 0)).toBe(storedAs(0, [...EIGHT.slice(0, 3), 'ADAME', ...EIGHT.slice(3)]));
+    });
+
+    it('the entry row and the rows after it show ---- while it is open', async () => {
+        const three = ['ZCD12', 'ZNAMD', 'ZNEAR'];
+        const {unit} = await planUnit(0, three);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await walk(unit, 1);
+        expect(pageRows(unit)[2]).toBe(fplRow(' ', 3, 'ZNEAR', whole(toGo(three, 1, 2))));
+        unit.panel.inner(1);
+        await unit.ticks();
+        //Row 1 keeps its label; the blank end leaves the window, the last waypoint at the bottom
+        expect(pageRows(unit)).toEqual([
+            labelRow(LEG_FROM, 1, 'ZCD12'),
+            fplRow(' ', 2, 'ADAME', '----'),
+            fplRow(LEG_TO, 3, 'ZNAMD', '----'),
+            fplRow(' ', 4, 'ZNEAR', '----'),
+        ]);
+    });
+
+    it('the counter-clockwise first click gives the character before SET 5, and the outer knob moves within the entry', async () => {
+        const {unit} = await planUnit(0, ['ZCD12', 'ZNAMD', 'ZNEAR']);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await walk(unit, 3);
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(heads(unit)[3]).toBe('  4:9A   ');
+        unit.panel.outer(1);
+        expect((await flashLooks(unit)).lit[3].substring(7)).toBe('....UIUUU.......');
+        //The outer knob stays in the entry at its last cell; the cursor does not leave the row
+        unit.panel.outer(10);
+        expect((await flashLooks(unit)).lit[3].substring(7)).toBe('....UUUUI.......');
+    });
+
+    it('an unknown ident creates a user waypoint through the creation page; CLR there drops the entry row', async () => {
+        const {unit, props} = await planUnit(0, ['ZCD12', 'ZNAMD', 'ZNEAR']);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await walk(unit, 3);
+        await typeIdent(unit, 'QQ', 3, 11);
+        expect(heads(unit)[3]).toBe('  4:QQ   ');
+        await ent(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(UserWaypointCreationPage);
+        await clr(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect(pageRows(unit)[3]).toBe(blankEndRow(4));
+        expect(cursorAt(unit)).toBe('4');
+        expect(idents(props, 0)).toEqual(['ZCD12', 'ZNAMD', 'ZNEAR']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a waypoint of several with the ident is chosen on the Duplicate Waypoint page, and goes in after its approval', async () => {
+        const {unit, props} = await planUnit(0, ['ZCD12', 'ZNAMD', 'ZNEAR']);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await walk(unit, 3);
+        await typeIdent(unit, 'KLO', 3, 11);
+        await ent(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DuplicateWaypointPage);
+        //The nearest first: the VOR of LS
+        await ent(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        await ent(unit);
+        const legs = props.memory.flightplans[0].getLegs();
+        expect(legs.length).toBe(4);
+        expect(legs[3].wpt.icaoStruct.ident).toBe('KLO');
+        expect(legs[3].wpt.icaoStruct.region).toBe('LS');
+    });
+
+    it('keyboard mode types an ident into the blank end and ENT ENT appends', async () => {
+        const three = ['ZCD12', 'ZNAMD', 'ZNEAR'];
+        const {unit, props} = await planUnit(0, three);
+        await showFpl(unit, 0);
+        unit.panel.keyboard();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('label');
+        for (let i = 0; i < 3; i++) {
+            unit.panel.key('Home');
+        }
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('4');
+        unit.panel.type('TRA');
+        await unit.ticks();
+        expect(heads(unit)[3]).toBe('  4:TRA  ');
+        unit.panel.key('Enter');
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        unit.panel.key('Enter');
+        await unit.ticks();
+        expect(idents(props, 0)).toEqual([...three, 'TRA']);
+        expect(cursorAt(unit)).toBe('5');
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('*KYBD*');
+    });
+
+    it('a key the first cell does not offer opens no entry', async () => {
+        const {unit} = await planUnit(0, ['ZCD12', 'ZNAMD', 'ZNEAR']);
+        await showFpl(unit, 0);
+        unit.panel.keyboard();
+        await unit.ticks();
+        unit.panel.key('Home');
+        unit.panel.type(' ');
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('2');
+        expect(heads(unit)[1]).toBe(`${LEG_TO} 2:ZNAMD`);
+    });
+
+    it('CRSR during the entry drops the entry row and turns the cursor off', async () => {
+        const {unit, props} = await planUnit(0, ['ZCD12', 'ZNAMD', 'ZNEAR']);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await walk(unit, 1);
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBeNull();
+        expect(numbers(unit)).toEqual(['1', '2', '3', '4']);
+        expect(idents(props, 0)).toEqual(['ZCD12', 'ZNAMD', 'ZNEAR']);
+    });
+
+    it('every change reaches the engine: an insert into FPL 0 behind the aircraft activates the nearest leg (#551) and is stored', async () => {
+        //The aircraft at HOME lies south of ZNEAR: leg ZNEAR to ZZAA is active
+        const {unit, props} = await planUnit(0, ['ZNEAR', 'ZZAA', 'ZZTF']);
+        const active = props.memory.nav.activeWaypoint;
+        expect(active.getActiveFplIdx()).toBe(1);
+        expect(active.getActiveLeg()!.wpt.icaoStruct.ident).toBe('ZZAA');
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        expect(await walk(unit, -1)).toEqual(['1']);
+        //The heliport ZZHP, 0.6 NM north of HOME, in front of the from waypoint: its leg to ZNEAR is now the nearest
+        await typeIdent(unit, 'ZZHP', 0, 11);
+        await ent(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        await ent(unit);
+        expect(idents(props, 0)).toEqual(['ZZHP', 'ZNEAR', 'ZZAA', 'ZZTF']);
+        await unit.ticks(CALCULATION);
+        expect(active.getActiveFplIdx()).toBe(1);
+        expect(active.getActiveLeg()!.wpt.icaoStruct.ident).toBe('ZNEAR');
+        expect(heads(unit).slice(0, 2)).toEqual([`${LEG_FROM} 1:ZZHP `, `${LEG_TO} 2:ZNEAR`]);
+        expect(cursorAt(unit)).toBe('2');
+        expect(stored(unit, 0)).toBe(storedAs(0, ['ZZHP', 'ZNEAR', 'ZZAA', 'ZZTF']));
+    });
+
+    it('a numbered plan takes an entry too, stored in its own slot', async () => {
+        const {unit, props} = await planUnit(3, ['KLO', 'TRA']);
+        await showFpl(unit, 3);
+        unit.panel.crsr();
+        //Use?, the whole header, row 1, the label, row 2, the blank end
+        expect(await walk(unit, 4)).toEqual(['Use? Inverted?', '1', 'label', '2']);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(heads(unit)).toEqual(['Use? Inve', '  1:KLO  ', '  2:ADAME', '  3:TRA  ']);
+        await ent(unit);
+        await ent(unit);
+        expect(idents(props, 3)).toEqual(['KLO', 'ADAME', 'TRA']);
+        expect(idents(props, 0)).toEqual([]);
+        expect(stored(unit, 3)).toBe(storedAs(3, ['KLO', 'ADAME', 'TRA']));
+        expect(cursorAt(unit)).toBe('3');
+    });
+});
+
+describe('deleting a waypoint (4-6; design 7.5; the trainer, 2026-10-08, T21 and T25)', () => {
+    it('delete: CLR shows Del XXXXX ? with the value kept, ENT deletes, the cursor on the waypoint that moved up', async () => {
+        const {unit, props} = await planUnit(0, EIGHT);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        expect(await walk(unit, 3)).toEqual(['2', '3', '4']);
+        expect(numbers(unit)).toEqual(['2', '3', '4', '8']);
+        const value = whole(toGo(EIGHT, 1, 3));
+        await clr(unit);
+        const looks = await flashLooks(unit);
+        expect(looks.text.map(row => row.substring(7))[2]).toBe(`Del ZZAA  ?${value.padStart(5)}`);
+        expect(looks.lit.map(row => row.substring(7))[2]).toBe(QUESTION_LIT);
+        expect(looks.dark.map(row => row.substring(7))[2]).toBe(QUESTION_DARK);
+        expect(looks.text[2].substring(0, 2)).toBe(ENT_PROMPT);
+        expect(idents(props, 0)).toEqual(EIGHT);
+
+        await ent(unit);
+        expect(idents(props, 0)).toEqual([...EIGHT.slice(0, 3), ...EIGHT.slice(4)]);
+        //The waypoint that moved up into the row, now number 4, has the cursor (#242)
+        expect(heads(unit)).toEqual([`${LEG_TO} 2:ZNAMD`, '  3:ZNEAR', '  4:ZZTF ', '  7:BADAN']);
+        expect(cursorAt(unit)).toBe('4');
+        expect(stored(unit, 0)).toBe(storedAs(0, [...EIGHT.slice(0, 3), ...EIGHT.slice(4)]));
+    });
+
+    it('CLR drops the question, the plan unchanged and the cursor kept', async () => {
+        const {unit, props} = await planUnit(0, EIGHT);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await walk(unit, 3);
+        await clr(unit);
+        await clr(unit);
+        expect(cursorAt(unit)).toBe('4');
+        expect(heads(unit)[2]).toBe('  4:ZZAA ');
+        expect(idents(props, 0)).toEqual(EIGHT);
+        //ENT with the question gone deletes nothing
+        await ent(unit);
+        expect(idents(props, 0)).toEqual(EIGHT);
+    });
+
+    it('deleting the last waypoint puts the cursor on the blank end position', async () => {
+        const {unit, props} = await planUnit(0, ['ZCD12', 'ZNAMD', 'ZNEAR']);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await walk(unit, 2);
+        expect(cursorAt(unit)).toBe('3');
+        await clr(unit);
+        await ent(unit);
+        expect(idents(props, 0)).toEqual(['ZCD12', 'ZNAMD']);
+        expect(pageRows(unit)[2]).toBe(blankEndRow(3));
+        expect(cursorAt(unit)).toBe('3');
+    });
+
+    it('CLR on the blank end position asks nothing', async () => {
+        const {unit, props} = await planUnit(0, ['ZCD12', 'ZNAMD', 'ZNEAR']);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await walk(unit, 3);
+        await clr(unit);
+        expect(pageRows(unit)[3]).toBe(blankEndRow(4));
+        expect(cursorAt(unit)).toBe('4');
+        expect((await flashLooks(unit)).text[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+        await ent(unit);
+        expect(idents(props, 0)).toEqual(['ZCD12', 'ZNAMD', 'ZNEAR']);
+        expect(pageRows(unit)[3]).toBe(blankEndRow(4));
+    });
+
+    it('the cursor going off drops the question: back on, row 1 asks nothing and ENT deletes nothing', async () => {
+        const {unit, props} = await planUnit(2, ['KLO', 'TRA', 'ADAME']);
+        await showFpl(unit, 2);
+        unit.panel.crsr();
+        expect(await walk(unit, 2)).toEqual(['Use? Inverted?', '1']);
+        await clr(unit);
+        expect(pageRows(unit)[1].substring(0, 11)).toBe('Del KLO   ?');
+        unit.panel.crsr();
+        await unit.ticks();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(await walk(unit, 2)).toEqual(['Use? Inverted?', '1']);
+        const looks = await flashLooks(unit);
+        expect(looks.text[1].substring(7)).toBe(labelRow(' ', 1, 'KLO'));
+        expect(looks.text[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+        await ent(unit);
+        expect(idents(props, 2)).toEqual(['KLO', 'TRA', 'ADAME']);
+    });
+
+    it('the outer knob drops the delete question and moves on (#317)', async () => {
+        const {unit, props} = await planUnit(0, EIGHT);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await walk(unit, 3);
+        await clr(unit);
+        expect(await walk(unit, 1)).toEqual(['5']);
+        expect(heads(unit)[1]).toBe('  4:ZZAA ');
+        await clr(unit);
+        expect(await walk(unit, -1)).toEqual(['4']);
+        expect(idents(props, 0)).toEqual(EIGHT);
+
+        //On row 1 of a numbered plan the knob counter-clockwise goes on to the header
+        const numbered = await planUnit(2, ['KLO', 'TRA', 'ADAME']);
+        await showFpl(numbered.unit, 2);
+        numbered.unit.panel.crsr();
+        expect(await walk(numbered.unit, 2)).toEqual(['Use? Inverted?', '1']);
+        await clr(numbered.unit);
+        expect(pageRows(numbered.unit)[1].substring(0, 11)).toBe('Del KLO   ?');
+        expect(await walk(numbered.unit, -1)).toEqual(['Use? Inverted?']);
+        expect(pageRows(numbered.unit)[1]).toBe(labelRow(' ', 1, 'KLO'));
+    });
+
+    it('the inner knob on the question opens an entry in front of the waypoint (#317 b)', async () => {
+        const {unit, props} = await planUnit(0, EIGHT);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await walk(unit, 3);
+        await clr(unit);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(heads(unit)).toEqual([`${LEG_TO} 2:ZNAMD`, '  3:ZNEAR', '  4:ADAME', '  9:BADAN']);
+        expect((await flashLooks(unit)).lit[2].substring(7)).toBe(ENTRY_LIT);
+        expect(idents(props, 0)).toEqual(EIGHT);
+    });
+
+    it('deleting the Direct To target from FPL 0 leaves an off-plan Direct To: no arrow, no leg symbol, ---- in every row', async () => {
+        const {unit, props} = await planUnit(0, EIGHT);
+        directTo(props, HOME, wpt('ZNEAR'));
+        await showFpl(unit, 0);
+        expect(heads(unit)[1]).toBe(`${ARROW} 3:ZNEAR`);
+        unit.panel.crsr();
+        expect(await walk(unit, 1)).toEqual(['3']);
+        await clr(unit);
+        await ent(unit);
+        unit.panel.crsr();
+        await unit.ticks(CALCULATION);
+        const active = props.memory.nav.activeWaypoint;
+        expect(active.isDctNavigation()).toBe(true);
+        expect(active.getActiveFplIdx()).toBe(-1);
+        expect(active.getActiveLeg()!.wpt.icaoStruct.ident).toBe('ZNEAR');
+        expect(pageRows(unit)).toEqual([
+            labelRow(' ', 1, 'ZCD12'),
+            fplRow(' ', 2, 'ZNAMD', '----'),
+            fplRow(' ', 3, 'ZZAA', '----'),
+            fplRow(' ', 7, 'BADAN', '----'),
+        ]);
+    });
+});
+
+describe('a full plan (design 7.7; the trainer, 2026-12-07, Q1, and 2026-10-23, #385)', () => {
+    it('a full FPL 0 has no blank end (#241)', async () => {
+        const {unit} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        const at = await walk(unit, 21);
+        expect(at[at.length - 1]).toBe('20');
+        expect(numbers(unit)).toEqual(['17', '18', '19', '20']);
+        expect(pageRows(unit)[3]).toBe(fplRow(' ', 20, 'ADAME', whole(toGo(TWENTY, 1, 19))));
+    });
+
+    /**
+     * Turns the inner knob on row 20 of the full FPL 0 and checks the refusal (Q1 a and b)
+     * @param clicks the outer knob's clicks from the label to row 20
+     */
+    async function refusedOnRow20(unit: HeadlessUnit, props: PageProps, clicks: number): Promise<void> {
+        unit.panel.crsr();
+        await walk(unit, clicks);
+        expect(cursorAt(unit)).toBe('20');
+        const before = pageRows(unit);
+        unit.panel.inner(1);
+        await unit.ticks();
+        const screen = unit.screen.text();
+        expect(screen[2].substring(0, 6)).toBe('Fpl Is');
+        expect(screen[3].substring(0, 6)).toBe(' Full ');
+        expect(unit.screen.mask().slice(2).map(row => row.substring(0, 6))).toEqual(['IIIIII', 'IIIIII']);
+        expect(pageRows(unit)).toEqual(before);
+        expect(cursorAt(unit)).toBe('20');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect(idents(props, 0)).toEqual(TWENTY);
+        //About 5 s, then the status rows again
+        await unit.ticks(20);
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('*CRSR*');
+        expect(cursorAt(unit)).toBe('20');
+    }
+
+    it('a full FPL 0 with waypoint 1 the from waypoint refuses with Fpl Is / Full in reverse over status rows 2 and 3, plan, cursor and page unchanged', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(1);
+        await showFpl(unit, 0);
+        await refusedOnRow20(unit, props, 19);
+    });
+
+    it('a full FPL 0 with waypoint 1 the from waypoint refuses with Fpl Is / Full in reverse over status rows 2 and 3, plan, cursor and page unchanged during a Direct To to waypoint 1', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        directTo(props, HOME, wpt('ZCD12'));
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        expect(await walk(unit, 1)).toEqual(['1']);
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(unit.screen.text()[2].substring(0, 6)).toBe('Fpl Is');
+        expect(cursorAt(unit)).toBe('1');
+        expect(idents(props, 0)).toEqual(TWENTY);
+        unit.panel.crsr();
+        await unit.ticks();
+        //The empty row above waypoint 1 is no stop: twenty clicks from the label
+        await refusedOnRow20(unit, props, 20);
+    });
+
+    it('a full FPL 0 with leg 19 to 20 asks the make-room question; ENT deletes waypoint 1 and opens the entry row', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        for (let i = 0; i < 18; i++) {
+            props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        }
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        expect(await walk(unit, 3)).toEqual(['18', '19', '20']);
+        //Counter-clockwise: the character before SET 5's A, 9, with its fill-in
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+        expect(pageRows(unit)).toEqual([' Delete 1 Wpt   ', ' to Make Room   ', 'in Flight Plan  ', '  Continue?     ']);
+        expect(idents(props, 0)).toEqual(TWENTY);
+        await ent(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect(idents(props, 0)).toEqual(TWENTY.slice(1));
+        //The entry row on the same waypoint, now one number up, with the click that asked applied (the trainer, Q1 c)
+        expect(pageRows(unit).map(row => row.substring(1, 9))).toEqual(['17:TRA  ', '18:ZUE  ', '19:9A   ', '20:ADAME']);
+        expect(labelOn(unit, 0)).toBe('>Dis');
+        expect(values(unit).slice(2)).toEqual([' ----', ' ----']);
+        expect((await flashLooks(unit)).lit[2].substring(7)).toBe(ENTRY_LIT);
+        await typeIdent(unit, 'TRA', 2, 11);
+        await ent(unit);
+        await ent(unit);
+        expect(idents(props, 0)).toEqual([...TWENTY.slice(1, 19), 'TRA', 'ADAME']);
+        expect(cursorAt(unit)).toBe('20');
+    });
+
+    it('a full numbered plan always asks, also while waypoint 1 of FPL 0 is the Direct To target (Point 3)', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        directTo(props, HOME, wpt('ZCD12'));
+        setFlightplan(props, 1, TWENTY.map(wpt));
+        await showFpl(unit, 1);
+        unit.panel.crsr();
+        expect(await walk(unit, 2)).toEqual(['Use? Inverted?', '1']);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+        await ent(unit);
+        expect(idents(props, 1)).toEqual(TWENTY.slice(1));
+        expect(idents(props, 0)).toEqual(TWENTY);
+        //Waypoint 1, the row the knob was on, is gone: the entry stands in front of the waypoint that moved up
+        expect(heads(unit).slice(1)).toEqual(['  1:ADAME', '  2:ZNAMD', ' 20:ADAME']);
+        await ent(unit);
+        await ent(unit);
+        expect(idents(props, 1)).toEqual(['ADAME', ...TWENTY.slice(1)]);
+        expect(stored(unit, 1)).toBe(storedAs(1, ['ADAME', ...TWENTY.slice(1)]));
+    });
+
+    it('CLR and CRSR cancel the question with the plan unchanged and the cursor kept; the knobs do nothing', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        setFlightplan(props, 1, TWENTY.map(wpt));
+        await showFpl(unit, 1);
+        unit.panel.crsr();
+        await walk(unit, 4);
+        expect(cursorAt(unit)).toBe('2');
+        for (const cancel of [() => unit.panel.clr(), () => unit.panel.crsr()]) {
+            unit.panel.inner(1);
+            await unit.ticks();
+            const question = pageRows(unit);
+            unit.panel.outer(1);
+            unit.panel.outer(-1);
+            unit.panel.inner(1);
+            unit.panel.inner(-1);
+            unit.panel.pullScan();
+            unit.panel.inner(1);
+            unit.panel.pushScan();
+            await unit.ticks();
+            expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+            expect(pageRows(unit)).toEqual(question);
+            cancel();
+            await unit.ticks();
+            expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+            expect(cursorAt(unit)).toBe('2');
+            expect(numbers(unit)).toEqual(['', '1', '2', '20']);
+            expect(idents(props, 1)).toEqual(TWENTY);
+        }
+    });
+
+    it('ENT on the question refuses with Fpl Is Full when waypoint 1 came in use while it showed, the plan unchanged', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        for (let i = 0; i < 18; i++) {
+            props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        }
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await walk(unit, 3);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+        //A Direct To to waypoint 1 while the question shows
+        directTo(props, HOME, wpt('ZCD12'));
+        await ent(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect(idents(props, 0)).toEqual(TWENTY);
+        expect(unit.screen.text()[2].substring(0, 6)).toBe('Fpl Is');
+        expect(unit.screen.text()[3].substring(0, 6)).toBe(' Full ');
+        expect(cursorAt(unit)).toBe('20');
+        expect(numbers(unit)).toEqual(['17', '18', '19', '20']);
+    });
+
+    it('no timeout: the question stays', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        setFlightplan(props, 1, TWENTY.map(wpt));
+        await showFpl(unit, 1);
+        unit.panel.crsr();
+        await walk(unit, 2);
+        unit.panel.inner(1);
+        await unit.advance(60000);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+    });
+});
+
+/** The status column's distance, cells 0 to 5 of row 0 */
+function statusDistance(unit: HeadlessUnit): string {
+    return unit.screen.text()[0].substring(0, 6);
+}
+
+/** The ident of the active waypoint, or null with nothing active */
+function activeIdent(props: PageProps): string | null {
+    const active = props.memory.nav.activeWaypoint.getActiveWpt();
+    return active === null ? null : active.icaoStruct.ident;
+}
+
+/** The header line's mask, cells 7 to 22, lit and dark, over one flash cycle */
+async function headerLooks(unit: HeadlessUnit): Promise<[string, string]> {
+    const looks = await flashLooks(unit);
+    return [looks.lit[0].substring(7), looks.dark[0].substring(7)];
+}
+
+/** A prompt of `cells` cells from cell 7 under the cursor, lit and dark: the whole prompt goes dark, its underline too */
+function promptLooks(cells: number): [string, string] {
+    return ['U'.repeat(cells) + '.'.repeat(16 - cells), 'B'.repeat(cells) + '.'.repeat(16 - cells)];
+}
+
+describe('the header commands (4-3 to 4-7; design 7.6, 7.10 and 7.11; the trainer, 2026-12-07, Q8, Q9 and Follow-up 1)', () => {
+    it('Copy FPL 0? copies FPL 0\'s waypoints, the header becomes Use? Inverted? and the cursor goes off', async () => {
+        const {unit, props} = await planUnit(0, EIGHT);
+        await showFpl(unit, 3);
+        clearMessages(props);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(await walk(unit, -1)).toEqual(['Copy FPL 0?']);
+        expect((await flashLooks(unit)).text[2].substring(0, 2)).toBe(ENT_PROMPT);
+        await ent(unit);
+        expect(idents(props, 3)).toEqual(EIGHT);
+        expect(cursorAt(unit)).toBeNull();
+        expect(mainPage(unit).getPage().pageNumber).toBe(3);
+        expect(pageRows(unit)).toEqual([
+            'Use? Inverted?  ',
+            labelRow(' ', 1, 'ZCD12'),
+            fplRow(' ', 2, 'ZNAMD', whole(along(EIGHT, 0, 1))),
+            fplRow(' ', 8, 'BADAN', whole(along(EIGHT, 0, 7))),
+        ]);
+        expect(stored(unit, 3)).toBe(storedAs(3, EIGHT));
+        //FPL 0 is unchanged and flies on
+        expect(idents(props, 0)).toEqual(EIGHT);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(1);
+    });
+
+    it('Use? makes FPL 0 the plan and shows FPL 0 with the cursor off; a later edit of FPL 0 leaves the numbered plan unchanged (4-5)', async () => {
+        const plan = ['KLO', 'TRA', 'ADAME'];
+        const {unit, props} = await planUnit(0, EIGHT);
+        setFlightplan(props, 2, plan.map(wpt));
+        await showFpl(unit, 2);
+        clearMessages(props);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('Use?');
+        expect((await flashLooks(unit)).text[2].substring(0, 2)).toBe(ENT_PROMPT);
+        await ent(unit);
+        expect(idents(props, 0)).toEqual(plan);
+        expect(mainPage(unit).getPage().pageNumber).toBe(0);
+        expect(cursorAt(unit)).toBeNull();
+        expect(heads(unit).map(head => head.substring(2))).toEqual(['1:KLO  ', '2:TRA  ', '3:ADAME', '4:_____']);
+        expect(stored(unit, 0)).toBe(storedAs(0, plan));
+
+        props.memory.flightplans[0].deleteLeg(1);
+        expect(idents(props, 0)).toEqual(['KLO', 'ADAME']);
+        expect(idents(props, 2)).toEqual(plan);
+    });
+
+    it('Use? Inverted? loads the plan reversed, drops a Direct To and activates the nearest leg (#503, #538)', async () => {
+        const {unit, props} = await planUnit(0, ['KLO', 'TRA']);
+        setFlightplan(props, 5, [...EIGHT].reverse().map(wpt));
+        directTo(props, HOME, wpt('BADAN'));
+        await showFpl(unit, 5);
+        unit.panel.crsr();
+        expect(await walk(unit, 1)).toEqual(['Use? Inverted?']);
+        await ent(unit);
+        await unit.ticks(CALCULATION);
+        expect(idents(props, 0)).toEqual(EIGHT);
+        expect(idents(props, 5)).toEqual([...EIGHT].reverse());
+        expect(mainPage(unit).getPage().pageNumber).toBe(0);
+        expect(cursorAt(unit)).toBeNull();
+        const active = props.memory.nav.activeWaypoint;
+        expect(active.isDctNavigation()).toBe(false);
+        //The aircraft at HOME lies just south of waypoint 1 of the inverted plan: leg 1 to 2 is the nearest
+        expect(active.getActiveFplIdx()).toBe(1);
+        expect(heads(unit).slice(0, 2)).toEqual([`${LEG_FROM} 1:ZCD12`, `${LEG_TO} 2:ZNAMD`]);
+    });
+
+    it('Use? in Leg mode drops a Direct To and activates the nearest leg of the new FPL 0 (#503)', async () => {
+        const {unit, props} = await planUnit(0, ['KLO', 'TRA']);
+        setFlightplan(props, 2, EIGHT.map(wpt));
+        directTo(props, HOME, wpt('BADAN'));
+        await showFpl(unit, 2);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('Use?');
+        await ent(unit);
+        await unit.ticks(CALCULATION);
+        const active = props.memory.nav.activeWaypoint;
+        expect(idents(props, 0)).toEqual(EIGHT);
+        expect(active.isDctNavigation()).toBe(false);
+        //The aircraft at HOME lies just south of waypoint 1: leg 1 to 2 is the nearest
+        expect(active.getActiveFplIdx()).toBe(1);
+        expect(activeIdent(props)).toBe('ZNAMD');
+    });
+
+    it('Use? with nothing active: the engine activates the nearest leg of the new FPL 0 at the next calculation tick', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        setFlightplan(props, 2, EIGHT.map(wpt));
+        await unit.ticks(CALCULATION);
+        expect(activeIdent(props)).toBeNull();
+        await showFpl(unit, 2);
+        unit.panel.crsr();
+        await unit.ticks();
+        await ent(unit);
+        await unit.ticks(CALCULATION);
+        const active = props.memory.nav.activeWaypoint;
+        expect(idents(props, 0)).toEqual(EIGHT);
+        expect(active.isDctNavigation()).toBe(false);
+        expect(active.getActiveFplIdx()).toBe(1);
+        expect(activeIdent(props)).toBe('ZNAMD');
+    });
+
+    it('Copy FPL 0? copies only the en route waypoints, not a procedure\'s (the trainer record)', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        props.memory.flightplans[0].loadLegs([
+            {wpt: wpt('ZCD12'), type: KLNLegType.USER},
+            {wpt: wpt('ZNAMD'), type: KLNLegType.USER},
+            {wpt: wpt('ZNEAR'), type: KLNLegType.APP},
+            {wpt: wpt('ZZAA'), type: KLNLegType.APP},
+        ]);
+        await unit.ticks(CALCULATION);
+        await showFpl(unit, 3);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(await walk(unit, -1)).toEqual(['Copy FPL 0?']);
+        await ent(unit);
+        expect(idents(props, 3)).toEqual(['ZCD12', 'ZNAMD']);
+        expect(props.memory.flightplans[3].getLegs().map(leg => leg.type)).toEqual([KLNLegType.USER, KLNLegType.USER]);
+        expect(idents(props, 0)).toEqual(['ZCD12', 'ZNAMD', 'ZNEAR', 'ZZAA']);
+    });
+
+    it('CLR with the cursor off asks Delete FPL? on an empty plan too, as the KLN 90B does (a call); ENT leaves it empty', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        clearMessages(props);
+        for (const [idx, after] of [[3, 'Copy FPL 0?     '], [0, '  1:_____   >Dis']] as [number, string][]) {
+            await showFpl(unit, idx);
+            await clr(unit);
+            expect(pageRows(unit)[0]).toBe('Delete FPL?     ');
+            expect(cursorAt(unit)).toBe('Delete FPL?');
+            await ent(unit);
+            expect(idents(props, idx)).toEqual([]);
+            expect(cursorAt(unit)).toBeNull();
+            expect(pageRows(unit)[0]).toBe(after);
+        }
+    });
+
+    it('in OBS mode Use? keeps the active waypoint', async () => {
+        const {unit, props} = await planUnit(0, EIGHT);
+        setFlightplan(props, 2, ['KLO', 'TRA', 'ADAME'].map(wpt));
+        directTo(props, HOME, wpt('BADAN'));
+        props.modeController.switchToEnrObsMode();
+        await showFpl(unit, 2);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('Use?');
+        await ent(unit);
+        await unit.ticks(CALCULATION);
+        expect(idents(props, 0)).toEqual(['KLO', 'TRA', 'ADAME']);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(activeIdent(props)).toBe('BADAN');
+        expect(mainPage(unit).getPage().pageNumber).toBe(0);
+    });
+
+    it('Delete FPL? on a numbered plan: the question takes the header line over the rows, ENT empties the plan', async () => {
+        const {unit, props} = await planUnit(2, ['KLO', 'TRA', 'ADAME']);
+        await showFpl(unit, 2);
+        clearMessages(props);
+        const rows = pageRows(unit);
+        await clr(unit);
+        const looks = await flashLooks(unit);
+        expect(looks.text.map(row => row.substring(7))).toEqual(['Delete FPL?     ', ...rows.slice(1)]);
+        expect(looks.text[2].substring(0, 2)).toBe(ENT_PROMPT);
+        expect(looks.text[3].substring(0, 6)).toBe('*CRSR*');
+        await ent(unit);
+        expect(idents(props, 2)).toEqual([]);
+        expect(cursorAt(unit)).toBeNull();
+        expect(pageRows(unit)).toEqual(['Copy FPL 0?     ', '  1:_____   >Dis', BLANK, BLANK]);
+        expect(stored(unit, 2)).toBe(storedAs(2, []));
+        //CRSR after it skips Copy FPL 0? (the trainer record, #356)
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('1');
+    });
+
+    it('Delete FPL? on FPL 0 with a plan leg active leaves nothing active', async () => {
+        const {unit, props} = await planUnit(0, EIGHT);
+        await showFpl(unit, 0);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(1);
+        await clr(unit);
+        expect(pageRows(unit)[0]).toBe('Delete FPL?     ');
+        await ent(unit);
+        await unit.ticks(CALCULATION);
+        expect(idents(props, 0)).toEqual([]);
+        expect(activeIdent(props)).toBeNull();
+        expect(cursorAt(unit)).toBeNull();
+        expect(pageRows(unit)).toEqual(['  1:_____   >Dis', BLANK, BLANK, BLANK]);
+        //The trainer, Q8: `--.-nm` in the status column
+        expect(statusDistance(unit)).toBe('--.-nm');
+        expect(unit.screen.text()[1].substring(0, 6)).toBe('------');
+    });
+
+    it('Delete FPL? on FPL 0 during a Direct To to a plan waypoint keeps the Direct To, off the plan', async () => {
+        const {unit, props} = await planUnit(0, EIGHT);
+        directTo(props, HOME, wpt('ZNEAR'));
+        await showFpl(unit, 0);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(2);
+        await clr(unit);
+        await ent(unit);
+        await unit.ticks(CALCULATION);
+        const active = props.memory.nav.activeWaypoint;
+        expect(idents(props, 0)).toEqual([]);
+        expect(active.isDctNavigation()).toBe(true);
+        expect(active.getActiveFplIdx()).toBe(-1);
+        expect(activeIdent(props)).toBe('ZNEAR');
+        expect(statusDistance(unit)).not.toBe('--.-nm');
+        expect(unit.screen.text()[1].substring(0, 6)).toBe('ZNEAR ');
+        //NAV 1 still shows the Direct To: its symbol, the active arrow and the ident
+        await showPage(unit, 'NAV', 1);
+        expect(pageRows(unit)[0]).toBe(`       \u0110${ARROW} ZNEAR `);
+    });
+
+    it('CLR on Delete FPL? drops it, and so does a knob, which does nothing else', async () => {
+        const {unit, props} = await planUnit(0, EIGHT);
+        setFlightplan(props, 2, ['KLO', 'TRA', 'ADAME'].map(wpt));
+        const drops: [string, () => void][] = [
+            ['CLR', () => unit.panel.clr()],
+            ['CRSR', () => unit.panel.crsr()],
+            ['outer right', () => unit.panel.outer(1)],
+            ['outer left', () => unit.panel.outer(-1)],
+            ['inner right', () => unit.panel.inner(1)],
+            ['inner left', () => unit.panel.inner(-1)],
+        ];
+        for (const idx of [0, 2]) {
+            await showFpl(unit, idx);
+            const rows = pageRows(unit);
+            for (const [name, drop] of drops) {
+                await clr(unit);
+                expect(pageRows(unit)[0], name).toBe('Delete FPL?     ');
+                drop();
+                await unit.ticks();
+                expect(mainPage(unit).getPage().pageNumber, name).toBe(idx);
+                expect(cursorAt(unit), name).toBeNull();
+                expect(pageRows(unit), name).toEqual(rows);
+                //The question is gone: ENT deletes nothing
+                await ent(unit);
+                expect(idents(props, idx).length, name).toBe(idx === 0 ? EIGHT.length : 3);
+            }
+        }
+    });
+
+    it('the prompts go dark as a whole on the dark tick, underline too; Inverted? stays lit while Use? flashes', async () => {
+        const {unit, props} = await planUnit(2, ['KLO', 'TRA', 'ADAME']);
+        clearMessages(props);
+        await showFpl(unit, 2);
+        unit.panel.crsr();
+        await unit.ticks();
+        //Use?: ` Inverted?` keeps its characters lit and has no underline
+        expect(await headerLooks(unit)).toEqual(promptLooks(4));
+        expect(pageRows(unit)[0]).toBe('Use? Inverted?  ');
+        unit.panel.outer(1);
+        expect(await headerLooks(unit)).toEqual(promptLooks(14));
+        unit.panel.crsr();
+        await clr(unit);
+        expect(await headerLooks(unit)).toEqual(promptLooks(11));
+        unit.panel.clr();
+
+        await showFpl(unit, 3);
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        expect(pageRows(unit)[0]).toBe('Copy FPL 0?     ');
+        expect(await headerLooks(unit)).toEqual(promptLooks(11));
+        unit.panel.crsr();
+
+        await showFpl(unit, 0);
+        await clr(unit);
+        expect(await headerLooks(unit)).toEqual(promptLooks(11));
+    });
+
+    it('a plan that empties under the cursor on Use? Inverted?: the cursor on Copy FPL 0?, and one click on to row 1', async () => {
+        const {unit, props} = await planUnit(2, ['KLO', 'TRA', 'ADAME']);
+        await showFpl(unit, 2);
+        unit.panel.crsr();
+        expect(await walk(unit, 1)).toEqual(['Use? Inverted?']);
+        props.memory.flightplans[2].delete();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('Copy FPL 0?');
+        expect(await walk(unit, 1)).toEqual(['1']);
+        expect(await walk(unit, -1)).toEqual(['Copy FPL 0?']);
+    });
+
+    it('keyboard: Enter on Use?, and on Delete FPL? Enter deletes and Delete drops the question', async () => {
+        const {unit, props} = await planUnit(0, EIGHT);
+        setFlightplan(props, 2, ['KLO', 'TRA', 'ADAME'].map(wpt));
+        setFlightplan(props, 4, ['ZUE', 'TRA'].map(wpt));
+        await showFpl(unit, 2);
+        unit.panel.keyboard();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('Use?');
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('*KYBD*');
+        //A letter does nothing on a prompt
+        unit.panel.type('K');
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('Use?');
+        expect(pageRows(unit)[0]).toBe('Use? Inverted?  ');
+        unit.panel.key('Enter');
+        await unit.ticks();
+        expect(idents(props, 0)).toEqual(['KLO', 'TRA', 'ADAME']);
+        expect(mainPage(unit).getPage().pageNumber).toBe(0);
+        expect(cursorAt(unit)).toBeNull();
+
+        //Keyboard mode needs the cursor: CLR asks Delete FPL? with the cursor on, and the mode starts on it
+        await showFpl(unit, 4);
+        await clr(unit);
+        unit.panel.keyboard();
+        await unit.ticks();
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('*KYBD*');
+        expect(cursorAt(unit)).toBe('Delete FPL?');
+        unit.panel.key('Delete');
+        await unit.ticks();
+        expect(cursorAt(unit)).toBeNull();
+        expect(pageRows(unit)[0]).toBe('Use? Inverted?  ');
+        expect(idents(props, 4)).toEqual(['ZUE', 'TRA']);
+        await clr(unit);
+        unit.panel.keyboard();
+        await unit.ticks();
+        unit.panel.key('Enter');
+        await unit.ticks();
+        expect(idents(props, 4)).toEqual([]);
+        expect(cursorAt(unit)).toBeNull();
+    });
+});
+
+describe('Direct To with FPL 0 (3-33, 4-12; design of session 10, section 11.4)', () => {
+    /** CRSR, and the outer knob clockwise from the label to waypoint `number` */
+    async function cursorOnWaypoint(unit: HeadlessUnit, number: number): Promise<void> {
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('label');
+        for (let i = 1; i < number; i++) {
+            unit.panel.outer(1);
+        }
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe(String(number));
+    }
+
+    it('D-> on FPL 0 with the cursor on waypoint 3 defaults to it and flies that copy; the plan continues after it', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        const active = props.memory.nav.activeWaypoint;
+        expect(active.getActiveFplIdx()).toBe(1);
+        await showFpl(unit, 0);
+        await cursorOnWaypoint(unit, 3);
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
+        expect(pageRows(unit)[2]).toBe('    ZNEAR       ');
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(active.getActiveFplIdx()).toBe(2);
+        expect(active.isDctNavigation()).toBe(true);
+        //4-12: the plan resumes after the Direct To waypoint
+        active.sequenceToNextWaypoint();
+        expect(active.getActiveFplIdx()).toBe(3);
+        expect(active.isDctNavigation()).toBe(false);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the plan holds the waypoint twice: the copy under the cursor is flown', async () => {
+        //TRA is waypoint 9, 12, 14, 16 and 18 of TWENTY
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        await cursorOnWaypoint(unit, 12);
+        expect(mainPage(unit).getPage().shownWaypoint()?.icaoStruct.ident).toBe('TRA');
+        expect(mainPage(unit).getPage().shownFplIdx()).toBe(11);
+        unit.panel.directTo();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(11);
+        expect(props.memory.nav.activeWaypoint.isDctNavigation()).toBe(true);
+    });
+
+    it('the label under the cursor, and the cursor off, give no waypoint: the default is the active waypoint (3-33 rule 4)', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        expect(mainPage(unit).getPage().shownWaypoint()).toBeNull();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('label');
+        expect(mainPage(unit).getPage().shownWaypoint()).toBeNull();
+        expect(mainPage(unit).getPage().shownFplIdx()).toBeNull();
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(pageRows(unit)[2]).toBe('    ZNAMD       ');
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(1);
+    });
+
+    /** D->, then CLR twice: the default blanked, then the Direct To page closed without a Direct To */
+    async function leaveDirectTo(unit: HeadlessUnit): Promise<void> {
+        await clr(unit);
+        await clr(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+    }
+
+    it('D-> during the delete question on waypoint 3 defaults to waypoint 3; the cursor is back on it after leaving', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        await cursorOnWaypoint(unit, 3);
+        await clr(unit);
+        expect(pageRows(unit)[2].substring(0, 11)).toBe('Del ZNEAR ?');
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(pageRows(unit)[2]).toBe('    ZNEAR       ');
+        await leaveDirectTo(unit);
+        expect(cursorAt(unit)).toBe('3');
+        expect(pageRows(unit)[2].substring(0, 9)).toBe('  3:ZNEAR');
+        expect(props.memory.nav.activeWaypoint.isDctNavigation()).toBe(false);
+
+        //Again with the question, and ENT flies that waypoint
+        await clr(unit);
+        unit.panel.directTo();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(2);
+        expect(props.memory.nav.activeWaypoint.isDctNavigation()).toBe(true);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('D-> during the delete question on waypoint 12, scrolled, flies that copy of TRA; the cursor is back on it after leaving', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        await cursorOnWaypoint(unit, 12);
+        await clr(unit);
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(pageRows(unit)[2]).toBe('    TRA         ');
+        await leaveDirectTo(unit);
+        expect(cursorAt(unit)).toBe('12');
+
+        await clr(unit);
+        unit.panel.directTo();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(11);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('D-> during an entry in front of waypoint 5: the entry drops, the default is waypoint 5 and the cursor stays on it (a call)', async () => {
+        const {unit, props} = await planUnit(0, EIGHT);
+        await showFpl(unit, 0);
+        await cursorOnWaypoint(unit, 5);
+        unit.panel.inner(1);
+        await unit.ticks();
+        //The entry row stands as waypoint 5, and the last waypoint is number 9 now
+        expect(numbers(unit)).toEqual(['3', '4', '5', '9']);
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(pageRows(unit)[2]).toBe('    ZZTF        ');
+        await leaveDirectTo(unit);
+        expect(cursorAt(unit)).toBe('5');
+        expect(idents(props, 0)).toEqual(EIGHT);
+
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.directTo();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(4);
+        expect(idents(props, 0)).toEqual(EIGHT);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('FPL 0 changed while the Direct To page shows: the index no longer holds the waypoint, and the waypoint is flown', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        await cursorOnWaypoint(unit, 3);
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(pageRows(unit)[2]).toBe('    ZNEAR       ');
+        //ZZAA goes in front of ZNEAR: index 2 now holds ZZAA, and ZNEAR is waypoint 4
+        const changed = ['ZCD12', 'ZNAMD', 'ZZAA', ...TWENTY.slice(2, 19)];
+        setFlightplan(props, 0, changed.map(wpt));
+        unit.panel.ent();
+        await unit.ticks();
+        const active = props.memory.nav.activeWaypoint;
+        expect(active.getActiveWpt()?.icaoStruct.ident).toBe('ZNEAR');
+        expect(active.getActiveFplIdx()).toBe(3);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the arrow on FPL 0 flashes during the alert', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 180);
+        //0.5 NM at 180 kt: 10 s to go, within the alert; the last waypoint, so that no turn follows
+        const near = addUserWaypoint(props, 'ALR2', HOME.lat + 0.5 / 60, HOME.lon);
+        setFlightplan(props, 0, [wpt('ZCD12'), wpt('ZNAMD'), near]);
+        await unit.ticks(CALCULATION);
+        directTo(props, HOME, near);
+        await showFpl(unit, 0);
+        await unit.ticks(2 * CALCULATION);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(2);
+        expect(props.memory.nav.waypointAlert).toBe(true);
+        const looks = await flashLooks(unit);
+        const rows = looks.text.map(row => row.substring(7));
+        //The whole plan fits: from waypoint 1, the target on row 2
+        expect(rows[2].substring(0, 9)).toBe(`${ARROW} 3:ALR2 `);
+        expect(looks.dark[2].substring(7)).toBe('B...............');
+        expect(looks.lit[2].substring(7)).toBe('................');
+        //The other rows stay lit
+        for (const r of [0, 1, 3]) {
+            expect(looks.dark[r].substring(7)).toBe('.'.repeat(16));
+        }
+    });
+
+    it('the arrow on FPL 0 is lit on every tick without the alert, and the leg symbols never flash', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 180);
+        directTo(props, HOME, wpt('ZNEAR'));
+        await showFpl(unit, 0);
+        expect(props.memory.nav.waypointAlert).toBe(false);
+        let looks = await flashLooks(unit);
+        expect(looks.text[1].substring(7, 16)).toBe(`${ARROW} 3:ZNEAR`);
+        expect(looks.dark.map(row => row.substring(7))).toEqual(looks.lit.map(row => row.substring(7)));
+
+        //A plan leg during the alert (stubbed): the leg-to symbol stays lit
+        props.memory.nav.activeWaypoint.cancelDirectTo();
+        await unit.ticks(CALCULATION);
+        Object.defineProperty(props.memory.nav, 'waypointAlert', {get: () => true, set: () => undefined, configurable: true});
+        looks = await flashLooks(unit);
+        expect(looks.text[1].substring(7, 8)).toBe(LEG_TO);
+        expect(looks.dark.map(row => row.substring(7))).toEqual(looks.lit.map(row => row.substring(7)));
+    });
+});

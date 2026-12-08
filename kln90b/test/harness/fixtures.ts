@@ -2,7 +2,7 @@ import {BoundaryType, Facility, FixTypeFlags, LegTurnDirection} from '@microsoft
 import {distanceNm, LatLon, pointFrom} from '@klncore/testing/flight/geo';
 import {airspace} from '@klncore/testing/navdata/airspaces';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
-import {approach, Leg, sid, star, withProcedures} from './navdata/procedures';
+import {approach, Leg, sid, star, withProcedures} from '@klncore/testing/navdata/procedures';
 
 /** Where the default navdata lies: the South Pacific, far beyond the 200 NM nearest search and the 1000 NM reference VOR search of every test position */
 export const DEFAULT_NAVDATA_POSITION = {lat: -45, lon: -150};

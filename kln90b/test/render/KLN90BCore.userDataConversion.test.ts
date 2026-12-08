@@ -1,68 +1,141 @@
 import {describe, expect, it, onTestFinished, vi} from 'vitest';
-import {FacilityType, ICAO} from '@microsoft/msfs-sdk';
+import {Facility, FacilityType, ICAO} from '@microsoft/msfs-sdk';
 import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {bootUnit, HeadlessUnit, settle} from '../harness/boot';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../harness/render/screen';
 import {fplIdents, messages, userWaypoints} from '../harness/readers';
-import {savedFlightplan, storedSetting} from '../harness/storage';
+import {savedFlightplan, savedUserWaypoints, storedSetting} from '../harness/storage';
 import {MAX_USER_WAYPOINTS} from '../../src/settings/KLN90BUserWaypoints';
 
-/** Boots with a file written by version 1: no userDataFormat, FPL 1 in fpl0 and 12 character ICAOs */
-function bootVersion1File(): Promise<HeadlessUnit> {
-    return bootUnit({
-        facilities: [airport('KAAA', 47, 8), vor('ABC', 47.2, 8, {region: 'K1'})],
-        storage: {wpt0: 'WXX    USRA +4730.00-00815.50', fpl0: 'A      KAAA VK1    ABC  '},
-    });
+/** The file of version 1: no userDataFormat, FPL 1 in fpl0 and 12 character ICAOs */
+const V1_FILE = {wpt0: 'WXX    USRA +4730.00-00815.50', fpl0: 'A      KAAA VK1    ABC  '};
+const KAAA = airport('KAAA', 47, 8);
+const ABC = vor('ABC', 47.2, 8, {region: 'K1'});
+const PLAN_SLOTS = Array(26).fill(null).map((_, i) => `fpl${i}`);
+
+async function bootStorage(storage: Record<string, unknown>, facilities: Facility[] = [KAAA, ABC]): Promise<HeadlessUnit> {
+    const unit = await bootUnit({facilities, storage});
+    await vi.advanceTimersByTimeAsync(1000); // the settings are saved some time after they changed
+    return unit;
 }
 
-describe('user data conversion at boot (#47)', () => {
-    it('marks the file as version 2', async () => {
-        const unit = await bootVersion1File();
+/**
+ * A wiped store: the message, no user waypoint, the slots empty and the format 2. A plan slot that was never stored
+ * stays unwritten, because its empty value is the default
+ */
+function expectWiped(unit: HeadlessUnit, waypointSlots: string[]): void {
+    expect(messages(unit)).toContain('USER DATA LOST');
+    expect(userWaypoints(unit)).toEqual([]);
+    expect(waypointSlots.map(slot => storedSetting(unit, slot))).toEqual(waypointSlots.map(() => ''));
+    expect(PLAN_SLOTS.map(slot => storedSetting(unit, slot) ?? '')).toEqual(PLAN_SLOTS.map(() => ''));
+    expect(storedSetting(unit, 'userDataFormat')).toBe(2);
+}
+
+// #575: the V1 format is gone. Stored data that does not parse as V2, whatever userDataFormat says, takes the existing
+// path of a failed restore (Core 7): the store is wiped once and USER DATA LOST is posted, the message of a lost user
+// memory (#461)
+describe('stored user data that does not parse as V2 (#575)', () => {
+    it('wipes a V1 file of user waypoints and plans and posts USER DATA LOST (#575)', async () => {
+        const unit = await bootStorage(V1_FILE);
+        expectWiped(unit, ['wpt0']);
+    });
+
+    it('wipes the V1 file of every waypoint kind (#575)', async () => {
+        const unit = await bootStorage({
+            wpt0: 'AXX    UAPT +4700.00-00830.00+01400+03200H',
+            wpt1: 'VXX    UVOR +4730.00+00854.00+114.30-02',
+            wpt2: 'NXX    UNDB +4800.00-00915.00+0345.0',
+            wpt3: 'WXX    UINT +4730.00-00815.50',
+            wpt4: 'UXX    MYWPT+4730.00+00815.00',
+            fpl24: 'A      KAAA ' + 'UXX    MYWPT' + 'NK2    XY   ',
+        }, [KAAA, ABC, ndb('XY', 47.3, 8.1, {region: 'K2'})]);
+        expectWiped(unit, ['wpt0', 'wpt1', 'wpt2', 'wpt3', 'wpt4']);
+    });
+
+    // Cut into cells of 19, the V1 string names no V2 ICAO: the parse fails instead of loading nonsense waypoints
+    it('wipes a V1 plan of 19 waypoints, whose length is a multiple of 19 (#575)', async () => {
+        const v1Plan = Array(19).fill(null).map((_, i) => i % 2 === 0 ? 'A      KAAA ' : 'VK1    ABC  ').join('');
+        expect(v1Plan.length).toBe(228); // the precondition: a multiple of 19
+
+        const unit = await bootStorage({fpl3: v1Plan});
+
+        expect(messages(unit)).toContain('USER DATA LOST');
+        expect(messages(unit).filter(m => m.includes('DELETED'))).toEqual([]);
+        expect(fplIdents(unit, 3)).toEqual([]);
+        expect(storedSetting(unit, 'fpl3')).toBe('');
+    });
+
+    it('keeps the user waypoints when only a plan slot is V1: the existing path of a failed plan restore', async () => {
+        const storage: Record<string, unknown> = {...savedUserWaypoints([{kind: 'int', ident: 'GOOD', lat: 47, lon: 8}]), fpl1: V1_FILE.fpl0};
+        const unit = await bootStorage(storage);
+
+        expect(messages(unit)).toContain('USER DATA LOST');
+        expect(userWaypoints(unit).map(w => w.icaoStruct.ident)).toEqual(['GOOD']);
+        expect(storedSetting(unit, 'wpt0')).toBe(storage.wpt0);
+        expect(PLAN_SLOTS.map(slot => storedSetting(unit, slot) ?? '')).toEqual(PLAN_SLOTS.map(() => ''));
+        expect(PLAN_SLOTS.map((_, i) => fplIdents(unit, i))).toEqual(PLAN_SLOTS.map(() => []));
+    });
+
+    it('reads a V2 store with format 2 and posts nothing', async () => {
+        const storage = {...savedFlightplan(2, [KAAA, ABC]), ...savedUserWaypoints([{kind: 'int', ident: 'GOOD', lat: 47, lon: 8}])};
+        const unit = await bootStorage(storage);
+
+        expect(fplIdents(unit, 2)).toEqual(['KAAA', 'ABC']);
+        expect(userWaypoints(unit).map(w => w.icaoStruct.ident)).toEqual(['GOOD']);
+        expect(messages(unit)).not.toContain('USER DATA LOST');
         expect(storedSetting(unit, 'userDataFormat')).toBe(2);
     });
 
-    it('rewrites the user waypoints in the version 2 format', async () => {
-        const unit = await bootVersion1File();
-        expect(storedSetting(unit, 'wpt0')).toBe('WXX        USRA    +4730.00-00815.50');
+    // An older version reads a missing userDataFormat as 0 and runs its V1 loaders, so the boot writes the format of a
+    // store that has V2 slots without the key
+    it('writes the format 2 of a V2 store that lacks the key', async () => {
+        const {userDataFormat: _, ...storage} = savedUserWaypoints([{kind: 'int', ident: 'GOOD', lat: 47, lon: 8}]);
+        const unit = await bootStorage(storage);
+
+        expect(userWaypoints(unit).map(w => w.icaoStruct.ident)).toEqual(['GOOD']);
+        expect(messages(unit)).not.toContain('USER DATA LOST');
+        expect(storedSetting(unit, 'userDataFormat')).toBe(2);
     });
 
-    it('moves FPL 1 from fpl0 to fpl1 in the version 2 format', async () => {
-        const unit = await bootVersion1File();
-        expect(storedSetting(unit, 'fpl1')).toBe('A          KAAA    VK1        ABC     ');
+    it('posts nothing on a fresh install, and the format is 2 by default', async () => {
+        const unit = await bootStorage({});
+
+        expect(messages(unit)).not.toContain('USER DATA LOST');
+        expect(storedSetting(unit, 'userDataFormat')).toBe(2); // on disk, for an older version that reads a missing key as 0
+        const slots = ['wpt0', 'wpt249', ...PLAN_SLOTS];
+        expect(slots.map(slot => storedSetting(unit, slot))).toEqual(slots.map(() => undefined)); // no slot written
     });
 
-    it('empties fpl0, because FPL 0 was not saved in version 1', async () => {
-        const unit = await bootVersion1File();
-        expect(storedSetting(unit, 'fpl0')).toBe('');
+    // B-4: a waypoint the database no longer has is reported, and is no failure to parse
+    it('drops a waypoint the database lacks with WAYPOINT x DELETED, no parse failure', async () => {
+        const gone = vor('GONE', 47.4, 8, {region: 'K1'});
+
+        const unit = await bootStorage(savedFlightplan(2, [KAAA, gone, ABC]));
+
+        expect(fplIdents(unit, 2)).toEqual(['KAAA', 'ABC']);
+        expect(messages(unit)).toContain('WAYPOINT GONE DELETED');
+        expect(messages(unit)).not.toContain('USER DATA LOST');
     });
-});
 
-// Contract source: docs/architecture.md Core 7 (the V1 layouts, the migration at boot and the V2 layouts)
-describe('user data conversion of every kind (#47)', () => {
-    it('rewrites every waypoint kind in V2 and moves FPL 25 from fpl24 to fpl25', async () => {
-        const unit = await bootUnit({
-            facilities: [airport('KAAA', 47, 8), vor('ABC', 47.2, 8, {region: 'K1'}), ndb('XY', 47.3, 8.1, {region: 'K2'})],
-            storage: {
-                wpt0: 'AXX    UAPT +4700.00-00830.00+01400+03200H',
-                wpt1: 'VXX    UVOR +4730.00+00854.00+114.30-02',
-                wpt2: 'NXX    UNDB +4800.00-00915.00+0345.0',
-                wpt3: 'WXX    UINT +4730.00-00815.50',
-                wpt4: 'UXX    MYWPT+4730.00+00815.00',
-                fpl24: 'A      KAAA ' + 'UXX    MYWPT' + 'NK2    XY   ',
-            },
-        });
+    it('wipes a V2 plan whose trailer does not decode', async () => {
+        const unit = await bootStorage({userDataFormat: 2, fpl2: ICAO.valueToStringV2(KAAA.icaoStruct) + '01!'});
 
-        // The V2 writer adds the airport elevation in whole feet after the surface (#449): 1400 m are 4593.2 ft
-        expect([0, 1, 2, 3, 4].map(i => storedSetting(unit, `wpt${i}`))).toEqual([
-            'AXX        UAPT    +4700.00-00830.00+01400+03200H+04593',
-            'VXX        UVOR    +4730.00+00854.00+114.30-02',
-            'NXX        UNDB    +4800.00-00915.00+0345.0',
-            'WXX        UINT    +4730.00-00815.50',
-            'UXX        MYWPT   +4730.00+00815.00',
-        ]);
-        expect(storedSetting(unit, 'fpl25')).toBe('A          KAAA    UXX        MYWPT   NK2        XY      ');
-        expect(storedSetting(unit, 'fpl24')).toBe('');
+        expect(messages(unit)).toContain('USER DATA LOST');
+        expect(fplIdents(unit, 2)).toEqual([]);
+        expect(storedSetting(unit, 'fpl2')).toBe('');
+    });
+
+    // D5.1 of the session 10 design: migrate finds the airport of a format-0 remark by its ident through the loader, so
+    // it needs no V1 waypoint and works after the wipe
+    it('migrates a format-0 remark of a database airport after a wiped V1 file (#562)', async () => {
+        const lines = 'FUEL 24H   ' + ' '.repeat(22);
+        const unit = await bootStorage({...V1_FILE, rmk0: 'KAAA' + lines});
+        await settle(unit);
+
+        expect(messages(unit)).toContain('USER DATA LOST'); // the precondition: the V1 file was wiped
+        expect(storedSetting(unit, 'rmk0')).toBe('A          KAAA    ' + lines);
+        expect(storedSetting(unit, 'remarkFormat')).toBe(2);
     });
 });
 
@@ -283,21 +356,5 @@ describe('a failed V2 restore of the user data', () => {
         expect(storedSetting(unit, 'wpt0')).toBe(stored.wpt0);
         expect(storedSetting(unit, 'fpl2')).toBe(stored.fpl2);
         expect(messages(unit)).not.toContain('USER DATA LOST');
-    });
-});
-
-// The same wipe as the conversion of a V1 file: a V1 file that cannot be restored is written over once, in the V2 format
-describe('a failed V1 restore of the user data', () => {
-    it('wipes the corrupt data, marks the file as version 2 and reports USER DATA LOST (#144)', async () => {
-        const unit = await bootUnit({
-            facilities: [airport('KAAA', 47, 8)],
-            storage: {wpt0: 'QXX    BAD  +4700.00+00800.00', fpl0: 'A      KAAA '},
-        });
-        await vi.advanceTimersByTimeAsync(1000);
-
-        expect(messages(unit)).toContain('USER DATA LOST');
-        expect(storedSetting(unit, 'userDataFormat')).toBe(2);
-        expect(storedSetting(unit, 'wpt0')).toBe('');
-        expect(storedSetting(unit, 'fpl0')).toBe('');
     });
 });

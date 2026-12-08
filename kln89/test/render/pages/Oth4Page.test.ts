@@ -7,7 +7,8 @@ import {HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageMask as areaMask, pageRows, showPage} from '../../harness/waypointPages';
 import {addUserWaypoint} from '../../harness/userWaypoints';
-import {directTo} from '../../harness/navigation';
+import {directTo, temporary} from '../../harness/navigation';
+import {setFlightplan} from '../../harness/flightplan';
 import {ACTIVE_ARROW} from '../../../src/data/Format';
 import {REMARK_LINE_LENGTH} from '../../../src/settings/KLN89BUserRemarkSettings';
 import {PageProps} from '../../../src/pages/Page';
@@ -522,5 +523,74 @@ describe('OTH 4 and the active waypoint (the trainer, 2026-12-06; design of sess
         await unit.ticks();
         expect(pageRows(unit)[2]).toBe(question('9B'));
         expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('OTH 4 and the flight plans (3-65, C-1; the trainer, #253)', () => {
+    const scratchpad = (unit: HeadlessUnit) => unit.screen.text().slice(2).map(r => r.substring(0, 6));
+    /** A row with the text in cells 18 to 20 of the screen, after the ident */
+    const numberRow = (ident: string, number: string) => `      ${ident.padEnd(5, ' ')} ${number}   `;
+
+    function wpt(props: PageProps, ident: string) {
+        return props.facilityRepository.get(ICAO.value('U', USER_WAYPOINT, '', ident))!;
+    }
+
+    it('shows the number of the lowest plan that holds the user waypoint in cell 19', async () => {
+        const {unit, props} = await oth4Unit(['9A', '9B', 'AA']);
+        setFlightplan(props, 7, [wpt(props, '9A'), wpt(props, '9B')]);
+        setFlightplan(props, 3, [wpt(props, '9A')]);
+        setFlightplan(props, 0, [wpt(props, 'AA')]);
+        await unit.ticks();
+        expect(pageRows(unit)).toEqual([HEADER, numberRow('9A', '3'), numberRow('9B', '7'), numberRow('AA', '0')]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the arrow wins cell 19 for the active waypoint', async () => {
+        const {unit, props} = await oth4Unit(['9A', '9B', 'AA']);
+        setFlightplan(props, 3, [wpt(props, '9A'), wpt(props, '9B')]);
+        directTo(props, {lat: 46, lon: 7}, wpt(props, '9B'));
+        await unit.ticks();
+        expect(pageRows(unit)).toEqual([HEADER, numberRow('9A', '3'), numberRow('9B', ACTIVE_ARROW), row('AA')]);
+    });
+
+    it('CLR on a waypoint a plan holds shows Used / In Fpl and asks nothing; the row and the cursor stay', async () => {
+        const {unit, props} = await oth4Unit(['9A', '9B', 'AA']);
+        setFlightplan(props, 5, [wpt(props, '9A')]);
+        await unit.ticks();
+        unit.panel.crsr();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(scratchpad(unit)).toEqual([' Used ', 'In Fpl']);
+        expect(pageRows(unit)[1]).toBe(numberRow('9A', '5'));
+        expect(pageMask(unit)).toEqual(onRow(1));
+        unit.panel.ent();
+        await unit.ticks();
+        expect(repositoryIdents(props)).toEqual(['9A', '9B', 'AA']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('Active / Wpt comes first for the active waypoint in a plan (FPL 0 and FPL 2)', async () => {
+        const {unit, props} = await oth4Unit(['9A', '9B', 'AA']);
+        setFlightplan(props, 0, [wpt(props, '9A'), wpt(props, '9B')]);
+        setFlightplan(props, 2, [wpt(props, '9B')]);
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary({lat: 46, lon: 7}), 1);
+        await unit.ticks();
+        unit.panel.crsr();
+        unit.panel.outer(1);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(scratchpad(unit)).toEqual(['Active', ' Wpt  ']);
+        expect(repositoryIdents(props)).toEqual(['9A', '9B', 'AA']);
+    });
+
+    it('the number follows a plan edit while OTH 4 shows', async () => {
+        const {unit, props} = await oth4Unit(['9A', '9B', 'AA']);
+        expect(pageRows(unit)[1]).toBe(row('9A'));
+        setFlightplan(props, 4, [wpt(props, '9A')]);
+        await unit.ticks();
+        expect(pageRows(unit)[1]).toBe(numberRow('9A', '4'));
+        setFlightplan(props, 4, []);
+        await unit.ticks();
+        expect(pageRows(unit)[1]).toBe(row('9A'));
     });
 });

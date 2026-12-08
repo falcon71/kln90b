@@ -3,7 +3,6 @@ import {AirportFacility, EventBus, Facility, FacilitySearchType, FacilityType, I
 import {ActualFacilityClient, KLNFacilityLoader} from '@klncore/data/navdata/KLNFacilityLoader';
 import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {KLN90BUserWaypointsSettings} from '../../../src/settings/KLN90BUserWaypoints';
-import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 import {UserWaypointPersistor} from '../../../src/settings/UserWaypointPersistor';
 import {UserWaypointLoaderV2} from '../../../src/settings/UserWaypointLoaderV2';
 import {airport} from '@klncore/testing/navdata/builders';
@@ -11,11 +10,9 @@ import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClien
 import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
 
 const bus = new EventBus();
-const userSettings = new KLN90BUserSettings(bus);
-userSettings.getSetting('userDataFormat').set(2);
 const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
 // Persists every repository change into the wpt0..wpt249 settings, as in the instrument
-const persistor = new UserWaypointPersistor(bus, repo, userSettings);
+const persistor = new UserWaypointPersistor(bus, repo);
 const wptSettings = KLN90BUserWaypointsSettings.getManager(bus);
 
 function storedSlot(i: number): string {
@@ -24,7 +21,7 @@ function storedSlot(i: number): string {
 
 function restoreFrom(...serialized: string[]): void {
     serialized.forEach((s, i) => wptSettings.getSetting(`wpt${i}`).set(s));
-    persistor.restoreWaypoints(); //The restore of the instrument; the format of userSettings is 2, so the V2 loader runs
+    persistor.restoreWaypoints(); //The restore of the instrument
 }
 
 function removeAll(): void {
@@ -65,11 +62,13 @@ describe('user waypoint V2 format', () => {
         expect(apt.runways[0].surface).toBe(RunwaySurfaceType.Asphalt);
     });
 
-    // Contract source: the V2 airport slot of docs/architecture.md Core 7. The error of an unknown surface names the character (#116)
-    it('names the unknown runway surface character in its error (#116)', () => {
-        wptSettings.getSetting('wpt0').set('AXX        KAAA    +4700.00-00830.00+01400+03200X');
+    // Contract source: the V2 airport slot of docs/architecture.md Core 7. The error of an unknown surface names the
+    // slot, and with it the character (#116); since #575 the slot does not parse
+    it('names the slot of an unknown runway surface character in its error (#116, #575)', () => {
+        const slot = 'AXX        KAAA    +4700.00-00830.00+01400+03200X';
+        wptSettings.getSetting('wpt0').set(slot);
 
-        expect(() => new UserWaypointLoaderV2(bus, repo).restoreWaypoints()).toThrow(new Error('Unexpected runwaySurface:X'));
+        expect(() => new UserWaypointLoaderV2(bus, repo).restoreWaypoints()).toThrow(new Error(`User waypoint wpt0 does not parse: ${slot}`));
     });
 
     // f745fb3, b14db79: an airport without a runway length has -10 m in the model and the stored number is negative
@@ -388,6 +387,47 @@ describe('user waypoint V2 format', () => {
         const wpt = repo.get(ICAO.value('U', 'XX', '', 'MYWPT')) as UserFacility;
         expect(wpt.lat).toBeCloseTo(47.5, 6);
         expect(wpt.lon).toBeCloseTo(8.25, 6);
+    });
+});
+
+// #575: the parse is strict. A slot must have the ICAO of a stored V2 waypoint and all the fields of its type in the
+// widths the persistor writes, or the restore throws before it adds any waypoint
+describe('user waypoint V2 slot that does not parse (#575)', () => {
+    beforeEach(() => wptSettings.getAllSettings().forEach(s => s.set('')));
+
+    function count(): number {
+        let n = 0;
+        repo.forEach(() => n++);
+        return n;
+    }
+
+    it.each([
+        ['a V1 intersection', 'WXX    USRA +4730.00-00815.50'],
+        ['a V1 airport', 'AXX    UAPT +4700.00-00830.00+01400+03200H'],
+        ['a V1 VOR', 'VXX    UVOR +4730.00+00854.00+114.30-02'],
+        ['a V1 NDB', 'NXX    UNDB +4800.00-00915.00+0345.0'],
+        ['a V1 supplementary waypoint', 'UXX    MYWPT+4730.00+00815.00'],
+        ['a type that is no stored waypoint', 'QXX        BAD     +4700.00+00800.00'],
+        ['a blank ident', 'WXX                +4700.00+00800.00'],
+        ['an intersection with a field too many', 'WXX        GOOD    +4700.00+00800.00+00001'],
+        ['a short longitude', 'WXX        GOOD    +4700.00+0800.00'],
+        ['a VOR without its variation', 'VXX        ABC     +4730.00+00854.00+114.30'],
+        ['an NDB with two decimals', 'NXX        XY      +4800.00+00900.00+345.00'],
+        ['an airport without its surface', 'AXX        UAPT    +4700.00+00800.00+01400+03200'],
+        ['an airport with a short elevation', 'AXX        UAPT    +4700.00+00800.00+01400+03200H+0071'],
+    ])('rejects %s', (_, slot) => {
+        wptSettings.getSetting('wpt0').set('WXX        GOOD    +4700.00+00800.00');
+        wptSettings.getSetting('wpt1').set(slot);
+
+        expect(() => persistor.restoreWaypoints()).toThrow(`wpt1 does not parse`);
+        expect(count()).toBe(0); // not even the good slot before it
+    });
+
+    // #447: versions before it wrote a variation of exactly 0 as 00 without the sign. Such a slot is V2 with all its
+    // fields, so it is read, not wiped
+    it('reads a VOR whose variation of 0 an older version wrote as 00 (#447)', () => {
+        restoreFrom('VXX        ABC     +4730.00+00854.00+108.0000');
+        expect((repo.get(ICAO.value('V', 'XX', '', 'ABC')) as VorFacility).magneticVariation).toBe(0);
     });
 });
 

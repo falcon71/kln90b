@@ -12,7 +12,7 @@ import {arcWorld, standardRoute} from '../../harness/fixtures';
 import {insertLeg} from '../../harness/flightplan';
 import {angleDiff, courseDeg, EARTH_RADIUS_NM, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
-import {approach, Leg, withProcedures} from '../../harness/navdata/procedures';
+import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
 import {savedFlightplan} from '../../harness/storage';
 import {APR_ARM_SWITCH, NO_GPS_SIMVARS, panelXml} from '../../harness/panelXml';
 import {activeIdent, fplIdents} from '../../harness/readers';
@@ -20,7 +20,7 @@ import {Screen} from '../../harness/render/screen';
 import {showSuperNav5, SuperNav5} from '../../harness/render/superNav5';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
-import {insertLegIntoFpl} from '../../../src/services/FlightplanUtils';
+import {insertLegIntoFpl} from '@klncore/data/flightplan/FlightplanEdit';
 import {PowerEvent} from '@klncore/PowerEvent';
 
 // Public contract: the SDK FlightPlanner with the id "kln90b" mirrors FPL 0 (CLAUDE.md, "Public contract with aircraft";
@@ -152,7 +152,7 @@ describe('the "kln90b" flight planner on the standard route', () => {
         expect(identsOf(plan)).toEqual(['KAAA', 'ABC', 'KBBB']); // Precondition
 
         const fpl1 = unit.props.memory.fplPage.flightplans[1];
-        insertLegIntoFpl(fpl1, unit.props.memory.navPage, 0, {wpt: xray, type: KLNLegType.USER});
+        insertLegIntoFpl(fpl1, unit.props.memory.navPage.activeWaypoint, 0, {wpt: xray, type: KLNLegType.USER});
         await vi.advanceTimersByTimeAsync(1000);
 
         expect(fplIdents(unit, 1)).toEqual(['XRAY']); // The edit happened

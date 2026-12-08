@@ -3,7 +3,7 @@ import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {reportErrors} from "@klncore/ErrorEvent";
 import {PageProps, UIElementChildren} from "./Page";
 import {CursorController} from "./CursorController";
-import {WaypointPage} from "./WaypointPage";
+import {ActContext, WaypointPage} from "./WaypointPage";
 import {RankField} from "../controls/RankField";
 import {NearestType} from "../data/navdata/NearestLists";
 import {WaypointPageState} from "../data/VolatileMemory";
@@ -44,6 +44,11 @@ export abstract class IntPage extends WaypointPage<IntersectionFacility> {
     public nearestType(): NearestType {
         return 'INT';
     }
+
+    /** `I` in cell 18 of the ACT row (KLN 89 4-11; the video of the ACT pages at 01:00 and 04:20; the trainer, Q6) */
+    protected actValue(facility: IntersectionFacility): string {
+        return '  I    ';
+    }
 }
 
 type Int1Children = {
@@ -74,9 +79,10 @@ export class Int1Page extends IntPage {
     /**
      * @param props the services
      * @param approval the waypoint to show for its approval, outside the type's state (WaypointConfirmPage)
+     * @param act makes the page an ACT page (ActPage)
      */
-    constructor(props: PageProps, approval: IntersectionFacility | null = null) {
-        super(props, approval);
+    constructor(props: PageProps, approval: IntersectionFacility | null = null, act: ActContext | null = null) {
+        super(props, approval, null, act);
         const bearingTo = props.memory.bearingTo;
         this.children = new UIElementChildren<Int1Children>({
             ident: this.newSelector(),
@@ -97,7 +103,7 @@ export class Int1Page extends IntPage {
         const c = this.children;
         return (
             <pre>
-                {this.arrowCell()}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}{'\n   '}
+                {this.rowZero(<span>{this.arrowCell()}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}</span>)}{'\n   '}
                 {c.get('latitude').render()}{'  \n   '}
                 {c.get('longitude').render()}{'  \n'}
                 {c.get('bearing').render()}{'  '}
@@ -165,9 +171,10 @@ export class Int2Page extends IntPage {
     /**
      * @param props the services
      * @param approval the waypoint to show for its approval, outside the type's state (WaypointConfirmPage)
+     * @param act makes the page an ACT page (ActPage)
      */
-    constructor(props: PageProps, approval: IntersectionFacility | null = null) {
-        super(props, approval);
+    constructor(props: PageProps, approval: IntersectionFacility | null = null, act: ActContext | null = null) {
+        super(props, approval, null, act);
         this.children = new UIElementChildren<Int2Children>({
             ident: this.newSelector(),
             rank: this.newRankField(),
@@ -185,6 +192,8 @@ export class Int2Page extends IntPage {
             radial: new TextDisplay(''),
             distance: new TextDisplay(''),
         });
+        //Ref takes no cursor on ACT 2 (the KLN 89 trainer, 2026-11-29, #546)
+        this.children.get('reference').isReadonly = this.isAct();
         this.cursorController = new CursorController(this.children);
         this.searchReference();
         this.redraw();
@@ -233,7 +242,7 @@ export class Int2Page extends IntPage {
         const c = this.children;
         return (
             <pre>
-                {this.arrowCell()}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}{'\n Ref:    '}
+                {this.rowZero(<span>{this.arrowCell()}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}</span>)}{'\n Ref:    '}
                 {c.get('reference').render()}{'  \n Rad:   '}
                 {c.get('radial').render()}{'  \n Dis:  '}
                 {c.get('distance').render()}{'  '}

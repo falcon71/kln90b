@@ -51,6 +51,21 @@ describe('D/T 1 page', () => {
         ]);
     });
 
+    // A leg to the same point adds 0 NM: beside the repeated KAAA of a numbered plan the distance 0, not dashes
+    it('shows the distance 0 beside a waypoint repeated in a numbered plan', async () => {
+        const {kaaa, abc, def} = dtWorld();
+        const unit = await bootOnDtWorld({legs: [kaaa, kaaa, abc, def]});
+
+        expect(await show(unit, 'FPL 3')).toEqual([
+            'DIS     ETE',
+            '           ',
+            '  0        ',
+            ' 30        ',
+            ' 60        ',
+            '           ',
+        ]);
+    });
+
     // 4-12, figure 4-46 and a photo of a real unit (reference-photos-index.md, image3-2-scaled.jpeg): beside any other
     // page, the active waypoint with the arrow and its number, then the last waypoint of the plan, each with DIS and ETE
     it('shows the active and the last waypoint beside a page that is not a flight plan (4-12)', async () => {

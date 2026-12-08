@@ -6,7 +6,7 @@ import {Screen} from '../../../harness/render/screen';
 import {approachWorld, sidStarWorld} from '../../../harness/fixtures';
 import {pointFrom} from '@klncore/testing/flight/geo';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
-import {approach, Leg, sid, star, withProcedures} from '../../../harness/navdata/procedures';
+import {approach, Leg, sid, star, withProcedures} from '@klncore/testing/navdata/procedures';
 import {savedFlightplan} from '../../../harness/storage';
 import {fplIdents, messages} from '../../../harness/readers';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';

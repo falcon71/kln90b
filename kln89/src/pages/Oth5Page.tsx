@@ -30,8 +30,8 @@ export class Oth5Page extends WaypointListPage {
         return this.props.remarks.getWaypointsWithRemarks();
     }
 
-    protected subscribe(handler: () => void): Subscription {
-        return this.props.bus.getSubscriber<RemarksChangedEvent>().on('changed').handle(handler);
+    protected subscribe(handler: () => void): Subscription[] {
+        return [this.props.bus.getSubscriber<RemarksChangedEvent>().on('changed').handle(handler)];
     }
 
     protected rowText(icao: IcaoValue): string {

@@ -504,6 +504,74 @@ describe('the untyped ident field on SET 1', () => {
     });
 });
 
+describe('the end of an entry told to the owner (closed)', () => {
+    /** SET 1 with the cursor on, and a spy on the option closed of its ident field */
+    async function withClosedSpy(set5 = 'A'): Promise<{ unit: HeadlessUnit, closed: ReturnType<typeof vi.fn> }> {
+        const {unit} = await set1Unit(set5);
+        const editor = (mainPage(unit).getPage() as Set1Page).children.get('ident') as WaypointEditor;
+        const closed = vi.fn();
+        (editor as unknown as { options: WaypointEditorOptions }).options.closed = closed;
+        unit.panel.crsr();
+        await unit.ticks();
+        return {unit, closed};
+    }
+
+    it('at CLR and at CRSR during the entry, once each; not for a closed field', async () => {
+        const {unit, closed} = await withClosedSpy();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(closed).not.toHaveBeenCalled();
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(closed).toHaveBeenCalledTimes(1);
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(closed).toHaveBeenCalledTimes(2);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(closed).toHaveBeenCalledTimes(2);
+    });
+
+    it('at the CLR of the approval, and not after an approved waypoint', async () => {
+        const {unit, closed} = await withClosedSpy();
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        expect(closed).not.toHaveBeenCalled();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(closed).toHaveBeenCalledTimes(1);
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Set1Page);
+        expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it('at the CLR of the creation', async () => {
+        const {unit, closed} = await withClosedSpy('K');
+        unit.panel.inner(-1); // J: no waypoint
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(UserWaypointCreationPage);
+        expect(closed).not.toHaveBeenCalled();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Set1Page);
+        expect(closed).toHaveBeenCalledTimes(1);
+    });
+});
+
 describe('the untyped ident field and the keyboard', () => {
     /** A key to the page's cursor, then a display tick */
     async function key(unit: HeadlessUnit, typed: string): Promise<boolean> {

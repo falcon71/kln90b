@@ -5,7 +5,7 @@ import {angleBetween, courseDeg, distanceNm, norm360, pointBefore, pointFrom} fr
 import {standardRoute} from '../harness/fixtures';
 import {NavMode} from '../../src/data/VolatileMemory';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
-import {approach, Leg, withProcedures} from '../harness/navdata/procedures';
+import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
 import {savedFlightplan} from '../harness/storage';
 import {APR_ARM_SWITCH, LEG_OBS_SWITCH, NO_GPS_SIMVARS, panelXml, PanelOptions} from '../harness/panelXml';
 import {activeIdent} from '../harness/readers';

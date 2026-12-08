@@ -13,7 +13,11 @@ export const MAX_USER_WAYPOINTS = 500;
  */
 export type KLN89BUserWaypointSettingsTypes = {
     [slot: `usr${number}`]: string;
-    /** The format of the slots, for a later change of it */
+    /**
+     * The format of the slots, for a later change of it. The key is not written to storage, so a missing key reads as
+     * format 1 and its default must stay 1: a later change of the format must first write the key (the KLN 90B's
+     * #575 had to)
+     */
     userWaypointFormat: number;
 };
 

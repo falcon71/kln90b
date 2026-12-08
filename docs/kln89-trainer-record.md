@@ -2281,3 +2281,68 @@ the repository. Observed unless marked.)
   fill-in in this run, where the check of 2026-12-06 saw the fill-in after the first click on a default.
 - Left behind: the trainer maximized on NAV 1, nothing active, the cursor off, the knob pushed, no message pending; a
   Direct To to Y78 found active was cancelled, the VOR pages left in the nearest VOR list. No user data changed.
+
+**2026-12-07 (session 10, flight plan pages)** (an agent check of about 45 minutes on the KLN 89 trainer; every screen
+read dot by dot, most from two shots in the flash; the VM was not started, stopped or reset, and the trainer was not
+relaunched. Cells are counted 0 to 22, the status column is cells 0 to 5, the page area cells 7 to 22. Test plans of
+`A`, `BAE` and `C29`, the aircraft standing 5.4 NM south of the user waypoint `A`, so `A` first or last chose the
+nearest leg. All readings, with the cell maps, are in
+[kln89-trainer-data/2026-12-07/report-session-10-fpl.md](kln89-trainer-data/2026-12-07/report-session-10-fpl.md); the
+screenshots are in the maintainer's local library of trainer screenshots, `2026-12-07/session-10-fpl/`, outside the
+repository. Observed unless marked.)
+- **A full FPL 0 (20 en route) and the inner knob on a waypoint:** with waypoint 1 in use, as the Direct To target or
+  as the FROM of the active leg 1->2, the unit refuses with `Fpl Is` / ` Full ` in reverse video over status rows 2 and
+  3 for about 5 s; plan, cursor and page stay. With waypoint 1 not in use (leg 19->20 active, or an off-plan Direct To)
+  it asks the make-room question over the whole page area: ` Delete 1 Wpt`, ` to Make Room`, `in Flight Plan`,
+  `  Continue?` (`Continue?` in cells 9 to 17, underlined, flashing with the Ent prompt); ENT deleted waypoint 1 and
+  opened the insert row with the last used ident pending. A numbered plan with 20 asked the same question. The rule
+  "refused when the waypoint to delete is in use" is a reading of five runs, not seen stated anywhere (medium). Not
+  tried: a Direct To to a later plan waypoint, OBS mode.
+- **CRSR on FPL 0:** an empty plan puts the cursor on the blank row 1 (`1:_____`, cells 11 to 15); a plan with
+  waypoints on the column label (`>` in cell 19, the label in cells 20 to 22, the label text flashing, the `>` steady),
+  also with the list scrolled (it stays scrolled with the cursor off and on) and with an off-plan Direct To; in OBS mode
+  on the OBS course in the status column.
+- **The outer knob:** on FPL 0 `Leg`, row 1, the label, row 2, ... the last row, no wrap; the label is the stop after
+  the top visible row (scrolled to 5 at the top, counter-clockwise from 6 gave the label, then 5). On a numbered plan
+  `Use?`, the whole header, row 1, the label, row 2, ... the last row. Clockwise the cursor goes down to screen row 2 and
+  then the rows above scroll; screen row 3 keeps the last waypoint until the cursor reaches it, on both pages.
+- **Cursor off:** a numbered plan shows the header, rows 1 and 2 and its last waypoint (20 waypoints); with three only
+  rows 1 to 3; with two a blank `3:_____` row under them. FPL 0 shows three rows and the last waypoint (20 waypoints),
+  and with three or fewer the blank end row under them (`4:_____` with three, down to `2:_____` with one); with a Direct
+  To to waypoint 1 row 0 is empty but for the label. The inner knob pages through FPL 0 to FPL 25 and back to FPL 0.
+- **Cells:** cell 7 the leg symbols (FROM and TO) or the Direct To's active arrow, the number right-aligned in cells 8
+  and 9, `:` in 10, the ident in 11 to 15, the value right-aligned to cell 22; the label sits on the top waypoint row
+  (row 0 on FPL 0, row 1 under a numbered plan's header) and hides that row's value. `Use? Inverted?` cells 7 to 20,
+  `Copy FPL 0?` and `Delete FPL?` 7 to 17. CLR on the label (not the inner knob) cycles `Dis`, `ETE`, `UTC` (the ETA
+  under the zone's name), `Dtk`, in OBS mode `OBS` in place of `Dtk`; the choice stays. Beside the active TO the
+  distance to go, the ETE (`0:04`), the ETA (`1839`) and the leg's DTK (`282°`), later rows cumulative; four-digit
+  distances fit (`1006`); at 0 kt `--:--` and `----`. Rows before the active TO, the FROM included, show nothing. An
+  off-plan Direct To in Leg mode gives `----` in every row; a numbered plan's `Dis` runs from its waypoint 1.
+- **ACT scan with the pulled knob:** it runs over the whole plan, waypoints before the active one included, and wraps
+  both ways (20 to 1, 1 to 20); an off-plan Direct To target sits between the last waypoint and waypoint 1.
+- **OBS mode with an off-plan Direct To:** the FPL 0 column is blank in every choice, not dashed.
+- **`Delete FPL?` on FPL 0** (cursor off, CLR; the rows move down one and the label goes to row 1): with a plan leg
+  active, ENT leaves nothing active (`--.-nm`, `------`, NAV 1 `FLAG`, `DTK ---°`); with a Direct To to a plan waypoint
+  active, the Direct To stays (NAV 1 the Direct To to `BAE`).
+- **`Copy FPL 0?` then `Use? Inverted?`:** the copy turns the cursor off on the numbered plan; ENT on the inverted
+  header shows FPL 0 with the cursor off, the inverted plan in it, the nearest leg active and the Direct To dropped.
+- **Follow-up, the same session: the underline of the flashing prompts.** On `Use?`, on the whole `Use? Inverted?`,
+  on `Copy FPL 0?`, on `Del A     ?`, on `Delete FPL?` and on the room question's `Continue?` the underline goes dark
+  together with the characters in the dark phase: every dot of the field, the underline row included, is off, and both
+  come back together (bursts of 10 to 12 frames about 0.17 s apart, 2 to 4 dark frames each; `Continue?` and
+  `Delete FPL?` from the frames of the main check). The other header cells stay lit while only `Use?` flashes. This
+  differs from the column label, whose underline stays lit while its text goes dark, and from a blank ident field
+  (2026-12-07, Direct To page), whose underline stays too.
+- **Follow-up: the inner knob on the ETA choice of the column** (cursor on `>UTC`): one click right changed the label
+  to `GST` and the system time zone with it (SET 2 `TIME 1552:10 GST`, `Greenland Std`); one click left brought `UTC`
+  back (SET 2 `1852:30 UTC`). On `Dis`, `ETE` and `Dtk` the inner knob does nothing.
+- **Follow-up: the cell 7 symbols on FPL 0**, dot rows 0 to 8 of the text row (8 the underline row), dot columns 1 to
+  7: the FROM mark is a corner opening down, `.......` x4, `.#####.`, then `.#.....` x4 (its stem runs to the bottom
+  of the row); the TO mark continues the stem from the top and ends in an arrowhead pointing right: `.#.....`,
+  `.#.....`, `.#.#...`, `.#.##..`, `.#####.`, `...##..`, `...#...`, `.......`, `.......`. The active arrow of a Direct To
+  to a plan waypoint: `.......`, `.......`, `...#...`, `...##..`, `######.`, `...##..`, `...#...`, `.......`,
+  `.......`; the rows around it have nothing in cell 7.
+- Left behind: the trainer maximized on NAV 1, Leg, cursor off, knob pushed, the Direct To to `A` active again as
+  found, a message pending; FPL 0 and FPL 1 to FPL 25 empty as found, SET 4 disabled as found, no user waypoint added.
+  Changed: the position, moved by a short 999 kt run to N 42°57.91' W 88°17.84', heading 295° (found at
+  N 42°54.58' W 87°59.47', 282°).

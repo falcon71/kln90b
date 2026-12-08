@@ -5,9 +5,13 @@ import {PageProps} from "./Page";
 import {deleteQuestion, identCells, WaypointListPage} from "./WaypointListPage";
 import {ScratchpadMessage} from "../controls/StatusColumn";
 import {ACTIVE_ARROW} from "../data/Format";
+import {findUsageInFlightplans} from "@klncore/data/flightplan/FlightplanEdit";
+import {FlightplanEvents} from "@klncore/data/flightplan/Flightplan";
 
 /** The refusal to delete the active waypoint (the trainer, 2026-12-06): the scratchpad centers the short second line */
 const ACTIVE_WPT_REFUSAL: ScratchpadMessage = ['Active', 'Wpt'];
+/** The refusal to delete a waypoint a flight plan holds (3-65, C-1) */
+const USED_WPT_REFUSAL: ScratchpadMessage = ['Used', 'In Fpl'];
 
 /**
  * OTH 4, the user waypoints (3-65; spec of session 6, section 9; the KLN 89 trainer, 2026-12-05). The list base has the
@@ -21,6 +25,10 @@ const ACTIVE_WPT_REFUSAL: ScratchpadMessage = ['Active', 'Wpt'];
  *
  * - The active waypoint has the arrow in cell 19 of its row, and CLR on it shows `Active` / `Wpt` and asks nothing, so
  *   that it stays (the trainer, 2026-12-06; design of session 8b, section 10).
+ * - **The plan number** stands in cell 19 of a row whose waypoint a flight plan holds: the lowest plan that holds it,
+ *   `0` for FPL 0 (the trainer, #253). The active arrow wins the cell. CLR on such a waypoint shows `Used` / `In Fpl` and
+ *   asks nothing (3-65, C-1), for the scratchpad's 5 s; `Active` / `Wpt` comes first for the active waypoint. The rows
+ *   follow an edit of a plan while the page shows.
  * - The list is every user waypoint of the repository; it follows the repository's sync topic, also a change by another
  *   instrument.
  * - ENT on the question removes the waypoint from the repository, which the persistor, the scan list and the remark
@@ -42,16 +50,26 @@ export class Oth4Page extends WaypointListPage {
         return icaos;
     }
 
-    protected subscribe(handler: () => void): Subscription {
-        return this.props.bus.getSubscriber<any>().on(KLNFacilityRepository.SYNC_TOPIC).handle(handler);
+    protected subscribe(handler: () => void): Subscription[] {
+        return [
+            this.props.bus.getSubscriber<any>().on(KLNFacilityRepository.SYNC_TOPIC).handle(handler),
+            this.props.bus.getSubscriber<FlightplanEvents>().on('flightplanChanged').handle(handler),
+        ];
     }
 
     protected rowText(icao: IcaoValue): string {
-        return identCells(icao.ident, this.isActive(icao) ? ` ${ACTIVE_ARROW}` : '');
+        if (this.isActive(icao)) {
+            return identCells(icao.ident, ` ${ACTIVE_ARROW}`);
+        }
+        const plan = findUsageInFlightplans(icao, this.props.memory.flightplans);
+        return identCells(icao.ident, plan === null ? '' : ` ${plan}`);
     }
 
     protected refusal(icao: IcaoValue): ScratchpadMessage | null {
-        return this.isActive(icao) ? ACTIVE_WPT_REFUSAL : null;
+        if (this.isActive(icao)) {
+            return ACTIVE_WPT_REFUSAL;
+        }
+        return findUsageInFlightplans(icao, this.props.memory.flightplans) === null ? null : USED_WPT_REFUSAL;
     }
 
     /** Whether the waypoint is the active one, read at each call (the display tick) */

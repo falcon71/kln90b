@@ -308,7 +308,7 @@ resolves, like a sim with no EFB.
 
 ## Procedures
 
-`navdata/procedures.ts` builds SIDs, STARs and approaches that the real `SidStar` conversion and the APT 7 and APT 8
+`@klncore/testing/navdata/procedures.ts` (in the core since the KLN 89's session 10) builds SIDs, STARs and approaches that the real `SidStar` conversion and the APT 7 and APT 8
 pages accept.
 
 - `Leg.TF(fix, flags)`, `Leg.IF`, `Leg.CF`, `Leg.DF`, `Leg.CA`, `Leg.VM`, `Leg.HM`, `Leg.HF`, `Leg.HA`, `Leg.PI`
@@ -803,11 +803,11 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
   known bug (below); a snapshot never freezes a visible bug as correct: a row that shows a bug is left out of the
   snapshot, or the bug is pinned in a test of its own.
 - **Public-contract tests are spec tests whose source is the contract.** Tests of the public contract with aircraft (H
-  events, LVars, panel.xml keys, GPS SimVars) and of the persisted-data formats (setting keys, the V1/V2 waypoint and
-  flight-plan strings) have no manual page behind them. They need neither a manual citation nor the word
-  `characterization`; they cite their source in a comment instead: `CLAUDE.md` "Public contract with aircraft", the doc
-  comments in `HEvents.ts` and `LVars.ts`, or the formats in `docs/architecture.md` (Core 7). The tests of
-  `PowerSupply.test.ts` and `BrightnessManager.test.ts` are the examples.
+  events, LVars, panel.xml keys, GPS SimVars) and of the persisted-data formats (setting keys, the V2 waypoint and
+  flight-plan strings; V1 is no longer read, #575) have no manual page behind them. They need neither a manual
+  citation nor the word `characterization`; they cite their source in a comment instead: `CLAUDE.md` "Public contract
+  with aircraft", the doc comments in `HEvents.ts` and `LVars.ts`, or the formats in `docs/architecture.md` (Core 7).
+  The tests of `PowerSupply.test.ts` and `BrightnessManager.test.ts` are the examples.
 - **Cite the manual page behind an expectation** in a comment (`// 4-8: ...`), the same as in the code. A test is a
   statement of the real unit's behavior, and the page is the evidence.
 - **Which evidence decides.** The KLN 90B Pilot's Guide and its figures win. Where the guide is silent, a check on the

@@ -26,6 +26,43 @@ import {
 import {KLN90BUserWaypointsSettings, KLN90BUserWaypointsTypes, MAX_USER_WAYPOINTS} from "./KLN90BUserWaypoints";
 import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {UserWaypointLoader} from "./UserWaypointPersistor";
+import {parseIcaoStringV2} from "@klncore/data/StoredIcao";
+
+/** The latitude +DDMM.MM and the longitude +DDDMM.MM after the ICAO */
+const LAT_LON = /[+-]\d{4}\.\d{2}[+-]\d{5}\.\d{2}/.source;
+
+/** The whole of what follows the ICAO: the position, then the fields of the type */
+const slotFields = (fields: RegExp | null): RegExp => new RegExp(`^${LAT_LON}${fields === null ? "" : fields.source}$`);
+
+/**
+ * What follows the ICAO in a slot of each type, in the widths UserWaypointPersistor writes (#575). An airport has its
+ * elevation in meters, the runway length in feet and the surface, and since #449 the elevation in feet when it is known;
+ * a VOR the frequency and the variation, which versions before #447 wrote as 00 without the sign when it was 0; an NDB
+ * the frequency.
+ */
+const SLOT_FIELDS: { [type: string]: RegExp } = {
+    A: slotFields(/[+-]\d{5}[+-]\d{5}[-HS]([+-]\d{5})?/),
+    V: slotFields(/[+-]\d{3}\.\d{2}([+-]\d{2,3}|00)/),
+    N: slotFields(/[+-]\d{4}\.\d/),
+    W: slotFields(null),
+    U: slotFields(null),
+};
+
+/** The length of the ICAO at the start of a slot */
+const ICAO_LENGTH = 19;
+
+/**
+ * The strict parse of a slot (#575): the ICAO of a stored V2 waypoint and all the fields of its type. A V1 slot does not
+ * parse.
+ */
+function slotParses(slot: unknown): slot is string {
+    if (typeof slot !== "string") {
+        return false;
+    }
+    const icao = parseIcaoStringV2(slot.substring(0, ICAO_LENGTH));
+    //A type without fields of its own here does not parse, even if the core reads its ICAO
+    return icao !== null && SLOT_FIELDS.hasOwnProperty(icao.type) && SLOT_FIELDS[icao.type].test(slot.substring(ICAO_LENGTH));
+}
 
 export class UserWaypointLoaderV2 implements UserWaypointLoader {
     private manager: DefaultUserSettingManager<KLN90BUserWaypointsTypes>;
@@ -41,12 +78,18 @@ export class UserWaypointLoaderV2 implements UserWaypointLoader {
         }
     }
 
+    /**
+     * All slots are parsed before the first waypoint is added, so a slot that does not parse throws with none added
+     */
     private deserializeAllWpts(): Facility[] {
         const wpts: Facility[] = [];
         for (let i = 0; i < MAX_USER_WAYPOINTS; i++) {
             const setting = this.manager.getSetting(`wpt${i}`);
             const serialized = setting.get();
             if (serialized !== "") {
+                if (!slotParses(serialized)) {
+                    throw new Error(`User waypoint wpt${i} does not parse: ${serialized}`);
+                }
                 wpts.push(this.deserializeFacility(serialized));
             }
         }

@@ -32,6 +32,12 @@ export interface Field extends CursorHandler, UiElement {
     isClearAccepted(): boolean;
 
     setFocused(focused: boolean): void;
+
+    /**
+     * Closes an open entry or question of the field, the cursor staying on the field where it is (D->,
+     * MainPage.directToPressed). A field without it is closed by turning its cursor off and on (setFocused)
+     */
+    closeEntry?(): void;
 }
 
 

@@ -4,7 +4,7 @@ import {AirportNameFormatter} from "@klncore/data/AirportNameFormatter";
 import {convertTextToKLNCharset} from "@klncore/data/Text";
 import {PageProps, UIElementChildren} from "./Page";
 import {CursorController} from "./CursorController";
-import {WaypointPage} from "./WaypointPage";
+import {ActContext, WaypointPage} from "./WaypointPage";
 import {RankField} from "../controls/RankField";
 import {NearestType} from "../data/navdata/NearestLists";
 import {WaypointPageState} from "../data/VolatileMemory";
@@ -52,6 +52,14 @@ export abstract class AptPage extends WaypointPage<AirportFacility> {
 
     public nearestType(): NearestType {
         return 'APT';
+    }
+
+    /**
+     * `A` in cell 18 of the ACT row on ACT 2 to ACT 6 (KLN 89 4-11, figure 4-41; the video of the ACT pages at 06:50 to
+     * 08:25); ACT 1 shows the elevation (Apt1Page)
+     */
+    protected actValue(facility: AirportFacility): string {
+        return '  A    ';
     }
 }
 
@@ -117,9 +125,10 @@ export class Apt1Page extends AptPage {
     /**
      * @param props the services
      * @param approval the airport to show for its approval, outside the type's state (WaypointConfirmPage)
+     * @param act makes the page an ACT page (ActPage)
      */
-    constructor(props: PageProps, approval: AirportFacility | null = null) {
-        super(props, approval);
+    constructor(props: PageProps, approval: AirportFacility | null = null, act: ActContext | null = null) {
+        super(props, approval, null, act);
         const bearingTo = props.memory.bearingTo;
         this.children = new UIElementChildren<Apt1Children>({
             ident: this.newSelector(),
@@ -152,12 +161,17 @@ export class Apt1Page extends AptPage {
         return this.children.get('rank');
     }
 
+    /** The elevation on ACT 1, as this page shows it (KLN 89 4-11, figures 4-38 and 4-40; the video at 06:12) */
+    protected actValue(facility: AirportFacility): string {
+        return formatElevation(this.props.unitFormat, facility);
+    }
+
     render(): VNode {
         const c = this.children;
         const l = this.layout;
         return (
             <pre>
-                {this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '}{c.get('elevation').render()}{'\n'}
+                {this.rowZero(<span>{this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '}{c.get('elevation').render()}</span>)}{'\n'}
                 {c.get('name').render()}{'  \n'}
                 {l.plain('city', [c.get('city').render(), '  '])}
                 {l.nearestPart('runway', c.get('runway').render())}{'\n'}
@@ -282,9 +296,10 @@ export class Apt2Page extends AptPage {
     /**
      * @param props the services
      * @param approval the airport to show for its approval, outside the type's state (WaypointConfirmPage)
+     * @param act makes the page an ACT page (ActPage)
      */
-    constructor(props: PageProps, approval: AirportFacility | null = null) {
-        super(props, approval);
+    constructor(props: PageProps, approval: AirportFacility | null = null, act: ActContext | null = null) {
+        super(props, approval, null, act);
         const bearingTo = props.memory.bearingTo;
         this.children = new UIElementChildren<Apt2Children>({
             ident: this.newSelector(),
@@ -320,7 +335,7 @@ export class Apt2Page extends AptPage {
         const l = this.layout;
         return (
             <pre>
-                {this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
+                {this.rowZero(<span>{this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '.repeat(8)}</span>)}{'\n'}
                 {l.plain('latitude', ['   ', c.get('latitude').render(), '  '])}
                 {l.nearestPart('city', [c.get('city').render(), '  '])}{'\n'}
                 {l.plain('longitude', ['   ', c.get('longitude').render(), '  '])}
@@ -392,9 +407,10 @@ export class Apt3Page extends AptPage {
     /**
      * @param props the services
      * @param approval the airport to show for its approval, outside the type's state (WaypointConfirmPage)
+     * @param act makes the page an ACT page (ActPage)
      */
-    constructor(props: PageProps, approval: AirportFacility | null = null) {
-        super(props, approval);
+    constructor(props: PageProps, approval: AirportFacility | null = null, act: ActContext | null = null) {
+        super(props, approval, null, act);
         this.children = new UIElementChildren<Apt3Children>({
             ident: this.newSelector(),
             rank: this.newRankField(),
@@ -417,7 +433,7 @@ export class Apt3Page extends AptPage {
         const c = this.children;
         return (
             <pre>
-                {this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{'    '}{c.get('environment').render()}{'\n'}
+                {this.rowZero(<span>{this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{'    '}{c.get('environment').render()}</span>)}{'\n'}
                 {c.get('zone').render()}{'   \n'}
                 {c.get('fuel').render()}{'\n'}
                 {c.get('approach').render()}{'  '}{c.get('gps').render()}{' '}{c.get('radar').render()}
@@ -582,9 +598,10 @@ export class Apt4Page extends AptListPage<RunwayRows> {
     /**
      * @param props the services
      * @param approval the airport to show for its approval, outside the type's state (WaypointConfirmPage)
+     * @param act makes the page an ACT page (ActPage)
      */
-    constructor(props: PageProps, approval: AirportFacility | null = null) {
-        super(props, approval);
+    constructor(props: PageProps, approval: AirportFacility | null = null, act: ActContext | null = null) {
+        super(props, approval, null, act);
         this.children = new UIElementChildren<Apt4Children>({
             ident: this.newSelector(),
             rank: this.newRankField(),
@@ -605,7 +622,7 @@ export class Apt4Page extends AptListPage<RunwayRows> {
         const c = this.children;
         return (
             <pre>
-                {this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '}{c.get('designation').render()}{'\n'}
+                {this.rowZero(<span>{this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '}{c.get('designation').render()}</span>)}{'\n'}
                 {c.get('row1').render()}{'\n'}
                 {c.get('row2').render()}{'\n'}
                 {c.get('row3').render()}
@@ -676,9 +693,10 @@ export class Apt5Page extends AptListPage<string> {
     /**
      * @param props the services
      * @param approval the airport to show for its approval, outside the type's state (WaypointConfirmPage)
+     * @param act makes the page an ACT page (ActPage)
      */
-    constructor(props: PageProps, approval: AirportFacility | null = null) {
-        super(props, approval);
+    constructor(props: PageProps, approval: AirportFacility | null = null, act: ActContext | null = null) {
+        super(props, approval, null, act);
         this.children = new UIElementChildren<Apt5Children>({
             ident: this.newSelector(),
             rank: this.newRankField(),
@@ -698,7 +716,7 @@ export class Apt5Page extends AptListPage<string> {
         const c = this.children;
         return (
             <pre>
-                {this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
+                {this.rowZero(<span>{this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '.repeat(8)}</span>)}{'\n'}
                 {c.get('row1').render()}{'\n'}
                 {c.get('row2').render()}{'\n'}
                 {c.get('row3').render()}
@@ -763,9 +781,10 @@ export class Apt6Page extends AptPage {
     /**
      * @param props the services
      * @param approval the airport to show for its approval, outside the type's state (WaypointConfirmPage)
+     * @param act makes the page an ACT page (ActPage)
      */
-    constructor(props: PageProps, approval: AirportFacility | null = null) {
-        super(props, approval);
+    constructor(props: PageProps, approval: AirportFacility | null = null, act: ActContext | null = null) {
+        super(props, approval, null, act);
         this.remarkRows = new RemarkRows(props, () => this.facility);
         const [line1, line2, line3] = this.remarkRows.lines();
         this.children = new UIElementChildren<Apt6Children>({
@@ -787,7 +806,7 @@ export class Apt6Page extends AptPage {
         const c = this.children;
         return (
             <pre>
-                {this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
+                {this.rowZero(<span>{this.arrowCell()}{c.get('ident').render()}{'  '}{c.get('rank').render()}{' '.repeat(8)}</span>)}{'\n'}
                 {c.get('line1').render()}{'\n'}
                 {c.get('line2').render()}{'\n'}
                 {c.get('line3').render()}

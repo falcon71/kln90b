@@ -16,7 +16,7 @@ import {MainPage} from "../MainPage";
 import {FplPage} from "../left/FplPage";
 import {WaypointEditor} from "../../controls/editors/WaypointEditor";
 import {Flightplan} from "@klncore/data/flightplan/Flightplan";
-import {mayAddWaypointBefore} from "../../services/FlightplanUtils";
+import {mayAddWaypointBefore} from "@klncore/data/flightplan/FlightplanEdit";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
 import {reportErrors} from "@klncore/ErrorEvent";
 import {getUniqueIdent} from "../../data/navdata/UniqueIdentGenerator";

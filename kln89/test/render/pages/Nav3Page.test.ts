@@ -4,7 +4,8 @@ import {HeadlessUnit} from '../../harness/boot';
 import {mainPage, powerCycleToFrame, poweredUnit} from '../../harness/pages';
 import {PageProps} from '../../../src/pages/Page';
 import {pageMask, pageRows, showPage} from '../../harness/waypointPages';
-import {clearMessages, directTo, waypointAt} from '../../harness/navigation';
+import {clearMessages, directTo, temporary, waypointAt} from '../../harness/navigation';
+import {setFlightplan} from '../../harness/flightplan';
 import {destination, Position} from '../../harness/geo';
 import {CALC_TICK} from '../../harness/nearest';
 import {LCL_INDEX} from '../../../src/data/Timezones';
@@ -149,6 +150,57 @@ describe('NAV 3, the cells (the trainer, 2026-12-06)', () => {
         props.memory.flightTimer.flightSeconds = 10 * 3600 + 5 * 60 + 59;
         await unit.ticks();
         expect(pageRows(unit)[3]).toBe('Flight    10:05 ');
+    });
+});
+
+/**
+ * FPL 0 of three waypoints PA, PB and PC on a line due north, the last 40 s into a minute some ten minutes ahead at
+ * 120 kt (as directToAhead), and the leg at `active` flown from the aircraft's position. Returns the whole distance.
+ */
+async function planAhead(unit: HeadlessUnit, props: PageProps, active: number): Promise<number> {
+    const start = now(props);
+    const arrival = Math.floor(start / MINUTE_MS) * MINUTE_MS + 10 * MINUTE_MS + 40000;
+    const nm = (arrival - start) / 3600000 * 120;
+    const legs = [1 / 3, 2 / 3, 1].map((part, i) => waypointAt(`P${'ABC'[i]}`, destination(here(props), 0, nm * part)));
+    setFlightplan(props, 0, legs);
+    props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(here(props)), active);
+    await unit.ticks(2 * CALC_TICK);
+    clearMessages(props);
+    await unit.ticks();
+    return nm;
+}
+
+describe('NAV 3, the destination of FPL 0 (the trainer; design of session 10, section 12)', () => {
+    it('names the last waypoint of FPL 0 while a plan leg is active', async () => {
+        const {unit, props} = await nav3Unit();
+        await planAhead(unit, props, 0);
+        expect(props.memory.nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident).toBe('PA');
+        expect(pageRows(unit)[2]).toBe('ETA PC     ---- ');
+    });
+
+    it('also during a Direct To to a waypoint of the plan', async () => {
+        const {unit, props} = await nav3Unit();
+        await planAhead(unit, props, 1);
+        expect(props.memory.nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident).toBe('PB');
+        expect(pageRows(unit)[2]).toBe('ETA PC     ---- ');
+    });
+
+    it('names the target of a Direct To off the plan', async () => {
+        const {unit, props} = await nav3Unit();
+        await planAhead(unit, props, 0);
+        await directToAhead(unit, props, 'OBK');
+        expect(pageRows(unit)[2]).toBe('ETA OBK    ---- ');
+    });
+
+    it('the ETA is the time at the destination: along the legs at the groundspeed, not at the active waypoint', async () => {
+        const {unit, props} = await nav3Unit();
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 120);
+        const nm = await planAhead(unit, props, 0);
+        const eta = hhmm(now(props) + nm / 120 * 3600000);
+        // About 40 s into the minute, and the active waypoint is a third of the way: its time is minutes earlier
+        expect(hhmm(now(props) + nm / 120 * 3600000 + 30000)).not.toBe(eta);
+        expect(pageRows(unit)[2]).toBe(`ETA PC     ${eta} `);
+        expect(eta).not.toBe(hhmm(arrivalMs(props)));
     });
 });
 
