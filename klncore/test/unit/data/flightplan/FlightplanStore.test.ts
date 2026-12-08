@@ -380,3 +380,70 @@ describe('flight plan store, persisting (V2)', () => {
         expect(settings.getSetting('fpl8').get()).toBe(V_ABC);
     });
 });
+
+// The KLN 89's values, passed in the same way: 20 en-route legs (KLN 89 4-5), 26 plans, and its message texts (KLN 89 B-3)
+describe("flight plan store, with the KLN 89's sizes and messages", () => {
+    const KLN89_SIZES: FlightplanSizes = {enRouteLegs: 20, fpl0Legs: 35};
+    const KLN89_MESSAGES: DeletedWaypointMessages = {
+        deleted: ident => new OneTimeMessage([`WPT ${ident} Deleted`]),
+        others: () => new OneTimeMessage(['Other WPTs Deleted']),
+    };
+    const store89 = (mh = new MessageHandler(), count = 26) => new FlightplanStore(bus, client as unknown as FacilityClient, mh, settings, {
+        count, sizes: KLN89_SIZES, messages: KLN89_MESSAGES,
+    });
+
+    it("keeps 20 legs of a longer stored plan and names the rest with the unit's message (KLN 89 B-3)", async () => {
+        settings.getSetting('fpl0').set(Array.from({length: 22}, (_, i) => ICAO.valueToStringV2(known(i))).join(''));
+        const mh = new MessageHandler();
+        const s = store89(mh);
+
+        const stored = await s.read();
+        s.postDeleted(stored);
+        const plans = s.createPlans(stored);
+
+        expect(stored.deleted[0]).toEqual(['K20', 'K21']);
+        expect(identsOf(plans[0].getLegs())).toEqual(Array.from({length: 20}, (_, i) => `K${String(i).padStart(2, '0')}`));
+        expect(messagesOf(mh)).toEqual(['WPT K20 Deleted', 'WPT K21 Deleted']);
+    });
+
+    it('posts ten WPT x Deleted and then Other WPTs Deleted for eleven missing waypoints of one plan', async () => {
+        settings.getSetting('fpl3').set(Array.from({length: 11}, (_, i) => ICAO.valueToStringV2(gone(i))).join(''));
+        const mh = new MessageHandler();
+        const s = store89(mh);
+
+        s.postDeleted(await s.read());
+
+        expect(messagesOf(mh)).toEqual([...Array.from({length: 10}, (_, i) => `WPT GONE${i} Deleted`), 'Other WPTs Deleted']);
+    });
+
+    it('reads 26 plans from fpl0 to fpl25 and creates 26 empty plans for null', async () => {
+        settings.getSetting('fpl0').set(A_KAAA);
+        settings.getSetting('fpl25').set(V_ABC);
+        const s = store89();
+
+        const stored = await s.read();
+        const plans = s.createPlans(stored);
+        const empty = s.createPlans(null);
+
+        expect(stored.legs).toHaveLength(26);
+        expect(identsOf(plans[0].getLegs())).toEqual(['KAAA']);
+        expect(identsOf(plans[25].getLegs())).toEqual(['ABC']);
+        expect(plans.map(p => p.idx)).toEqual(Array.from({length: 26}, (_, i) => i));
+        expect(empty).toHaveLength(26);
+        expect(empty.every(p => p.getLegs().length === 0)).toBe(true);
+    });
+
+    it('posts nothing from read: a late answer the caller drops posts nothing', async () => {
+        settings.getSetting('fpl1').set(A_KAAA + 'VK1        GONE    ');
+        const mh = new MessageHandler();
+        const s = store89(mh);
+
+        const stored = await s.read();
+
+        expect(stored.deleted[1]).toEqual(['GONE']);
+        expect(mh.getMessages()).toEqual([]);
+
+        s.postDeleted(stored);
+        expect(messagesOf(mh)).toEqual(['WPT GONE Deleted']);
+    });
+});

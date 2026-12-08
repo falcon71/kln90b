@@ -157,7 +157,7 @@ export class FlightplanStore {
             const facility = await this.facilityLoader.getFacility(ICAO.getFacilityTypeFromValue(icao), icao);
             return flyOver ? {wpt: facility, type: KLNLegType.USER, flyOver: true} : {wpt: facility, type: KLNLegType.USER};
         } catch (e) {
-            console.error(`Error converting ${icao}`, e);
+            console.error(`Error converting ${ICAO.valueToStringV2(icao)}`, e);
             return null;
         }
     }
