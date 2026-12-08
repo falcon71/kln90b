@@ -72,7 +72,9 @@ What is in `src/` now:
   setting `activeWaypoint`. `DestinationDistance.ts` has the distance to the destination along the future legs
   (`calcDistToDestination`). `LastActiveWaypoint.ts` restores the last active waypoint from that setting at the boot
   (`restoreLastActiveWaypoint`), with a callback for a waypoint that cannot be loaded, from which each unit posts its
-  message.
+  message. `FlightplanStore.ts` keeps the plans in a unit's `fpl0` to `fpl<n>` slots: the unit passes the number of
+  plans, their sizes and the texts of the messages of deleted waypoints; a read changes nothing, the unit takes the plans
+  and posts the messages.
 - `data/MessageHandler.ts`: the message model of both units, `Message`, `OneTimeMessage` (dropped at the next tick once
   read) and `MessageHandler`, a calculation tickable; each unit keeps its message page, its texts and its messages.
 - `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with

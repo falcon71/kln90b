@@ -2,7 +2,7 @@ import {EventBus, Facility, FacilityClient, FlightPlanRouteManager, ReadonlyFlig
 import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {KLN90B_FLIGHTPLAN_SIZES} from "../data/flightplan/KLN90BFlightplanSizes";
 import {MessageHandler} from "@klncore/data/MessageHandler";
-import {postDeletedMessages} from "../settings/FlightplanStore";
+import {postDeletedMessages} from "@klncore/data/flightplan/FlightplanStore";
 import {KLN90B_DELETED_MESSAGES} from "../settings/KLN90BUserFlightplans";
 import {MainPage} from "../pages/MainPage";
 import {Fpl0Page} from "../pages/left/FplPage";

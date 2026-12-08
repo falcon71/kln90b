@@ -95,7 +95,7 @@ import {HtAboveAirportAlert} from "./services/HtAboveAirportAlert";
 import {coreSettingsOf, KLN90BUserSettings, KLN90BUserSettingsTypes} from "./settings/KLN90BUserSettings";
 import {wipeStorage} from "./settings/UserMemory";
 import {AltAlert} from "./services/AltAlert";
-import {FlightplanStore, StoredFlightplans} from "./settings/FlightplanStore";
+import {FlightplanStore, StoredFlightplans} from "@klncore/data/flightplan/FlightplanStore";
 import {KLN90B_DELETED_MESSAGES, KLN90BUserFlightplansSettings, NUM_FLIGHTPLANS} from "./settings/KLN90BUserFlightplans";
 import {Hardware} from "./Hardware";
 import {Timers} from "./services/Timers";

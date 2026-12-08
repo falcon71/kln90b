@@ -79,7 +79,7 @@ topic and rendered by `controls/ErrorPage` as a full-screen error page with a Gi
    `klncore/src/services/`).
 6. Persistence:
     - `UserWaypointPersistor.restoreWaypoints()`.
-    - `FlightplanStore.read()` (`settings/FlightplanStore.ts`) reads the slots of the 26 plans (index 0 to 25) and
+    - `FlightplanStore.read()` (`klncore/src/data/flightplan/FlightplanStore.ts`) reads the slots of the 26 plans (index 0 to 25) and
       posts nothing; `postDeleted` then posts the `WAYPOINT x DELETED` messages of the read and `createPlans` builds the
       `Flightplan`s. On failure the read rejects, `createPlans(null)` gives empty plans and `restoreSuccessFull=false`
       later produces the `USER DATA LOST` message.

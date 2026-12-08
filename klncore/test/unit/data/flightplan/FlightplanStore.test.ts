@@ -1,17 +1,29 @@
 import {beforeEach, describe, expect, it} from 'vitest';
-import {EventBus, FacilityClient, ICAO, IcaoValue, UserFacility, UserFacilityType} from '@microsoft/msfs-sdk';
-import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
-import {ActualFacilityClient, KLNFacilityLoader} from '@klncore/data/navdata/KLNFacilityLoader';
-import {MessageHandler} from '@klncore/data/MessageHandler';
-import {Flightplan, FlightplanEvents, KLNLegType} from '@klncore/data/flightplan/Flightplan';
-import {encodeFlyOverTrailer} from '@klncore/data/flightplan/FlyOverTrailer';
-import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
-import {identsOf} from '../../harness/readers';
-import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
-import {KLN90B_DELETED_MESSAGES, KLN90BUserFlightplansSettings} from '../../../src/settings/KLN90BUserFlightplans';
-import {KLN90B_FLIGHTPLAN_SIZES} from '../../../src/data/flightplan/KLN90BFlightplanSizes';
-import {FlightplanStore, postDeletedMessages, StoredFlightplans} from '../../../src/settings/FlightplanStore';
+import {DefaultUserSettingManager, EventBus, FacilityClient, ICAO, IcaoValue, UserFacility, UserFacilityType} from '@microsoft/msfs-sdk';
+import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {ActualFacilityClient, KLNFacilityLoader} from '../../../../src/data/navdata/KLNFacilityLoader';
+import {MessageHandler, OneTimeMessage} from '../../../../src/data/MessageHandler';
+import {Flightplan, FlightplanEvents, FlightplanSizes, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {encodeFlyOverTrailer} from '../../../../src/data/flightplan/FlyOverTrailer';
+import {MemoryFacilityClient} from '../../../../testing/navdata/MemoryFacilityClient';
+import {airport, intersection, ndb, vor} from '../../../../testing/navdata/builders';
+import {
+    DeletedWaypointMessages,
+    FlightplanSlotSettingsTypes,
+    FlightplanStore,
+    postDeletedMessages,
+    StoredFlightplans,
+} from '../../../../src/data/flightplan/FlightplanStore';
+
+const identsOf = (legs: readonly KLNFlightplanLeg[]): string[] => legs.map(l => l.wpt.icaoStruct.ident);
+
+// The unit's values, passed in. The KLN 90B's (4-1, B-3, B-4 of its guide) are what the cases below run with
+const MAX_USER_WAYPOINTS = 250;
+const KLN90B_FLIGHTPLAN_SIZES: FlightplanSizes = {enRouteLegs: 30, fpl0Legs: 45};
+const KLN90B_DELETED_MESSAGES: DeletedWaypointMessages = {
+    deleted: ident => new OneTimeMessage([`WAYPOINT ${ident} DELETED`]),
+    others: () => new OneTimeMessage(['OTHER WAYPOINTS DELETED']),
+};
 
 // Contract source: CLAUDE.md "Public contract with aircraft" (persisted user data: the V2 flight-plan strings) and
 // docs/architecture.md Core 7: `fpl{i}` stores FPL i for 0 to 25, including FPL 0, as concatenated 19 character ICAOs
@@ -21,7 +33,8 @@ import {FlightplanStore, postDeletedMessages, StoredFlightplans} from '../../../
 // the database are dropped. The EFB import shares the message limit (postDeletedMessages, #195).
 const bus = new EventBus();
 const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
-const settings = KLN90BUserFlightplansSettings.getManager(bus);
+const settings = new DefaultUserSettingManager<FlightplanSlotSettingsTypes>(bus,
+    Array.from({length: 26}, (_, i) => ({name: `fpl${i}` as const, defaultValue: ''})));
 const kaaa = airport('KAAA', 47, 8);
 const abc = vor('ABC', 47.2, 8, {region: 'K1'});
 const xy = ndb('XY', 47.3, 8.1, {region: 'K2'});

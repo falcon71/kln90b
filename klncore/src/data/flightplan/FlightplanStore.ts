@@ -1,8 +1,8 @@
 import {EventBus, FacilityClient, ICAO, IcaoValue, UserSettingManager} from "@microsoft/msfs-sdk";
-import {Flightplan, FlightplanEvents, FlightplanSizes, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
-import {Message, MessageHandler} from "@klncore/data/MessageHandler";
-import {decodeFlyOverTrailer, encodeFlyOverTrailer} from "@klncore/data/flightplan/FlyOverTrailer";
-import {parseIcaoStringV2} from "@klncore/data/StoredIcao";
+import {Flightplan, FlightplanEvents, FlightplanSizes, KLNFlightplanLeg, KLNLegType} from "./Flightplan";
+import {Message, MessageHandler} from "../MessageHandler";
+import {decodeFlyOverTrailer, encodeFlyOverTrailer} from "./FlyOverTrailer";
+import {parseIcaoStringV2} from "../StoredIcao";
 
 /**
  * The settings of the slots a unit passes in: fpl0 to fpl<count - 1>. A slot holds the plan's USER legs as V2 ICAO

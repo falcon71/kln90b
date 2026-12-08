@@ -1,6 +1,6 @@
 import {DefaultUserSettingManager, EventBus, UserSettingDefinition} from '@microsoft/msfs-sdk';
 import {OneTimeMessage} from "@klncore/data/MessageHandler";
-import {DeletedWaypointMessages, FlightplanSlotSettingsTypes} from "./FlightplanStore";
+import {DeletedWaypointMessages, FlightplanSlotSettingsTypes} from "@klncore/data/flightplan/FlightplanStore";
 
 
 export type KLN90BUserFlightplansTypes = FlightplanSlotSettingsTypes;
