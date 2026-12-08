@@ -15,7 +15,7 @@ import {writePackageLayout} from "../klncore/tools/packageLayout.mts";
 import {coherentSyntax} from "../klncore/tools/coherentSyntax.mts";
 import {EPHEMERIS_ASSETS_DIR} from "./tools/packageFiles.mts";
 import {writeFonts} from "./tools/font/font.mts";
-import {glyphsAsText} from "./tools/glyphsAsText.mjs";
+import {glyphsAsText} from "../klncore/tools/glyphsAsText.mjs";
 
 // communityDir is the sim's Community folder. Without it the package goes to build/ in the repository root.
 // The fonts lie in the Assets folder of the instrument, beside the ephemeris file

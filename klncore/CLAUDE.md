@@ -31,11 +31,11 @@ sources into its bundle. It grows on demand, when the KLN 89 needs something the
   and airports that carry them (`withProcedures`); kln90b/test/README.md, "Procedures", has its use.
   `testing/fixtures/ephemeris-2022/` is the frozen ephemeris the tests fly on.
   It never ships: the rollup alias does not resolve it.
-- `tools/` is build tooling both units use: the rollup alias plugin, the generator of a package's `layout.json`, the
-  check of a bundle for syntax the sim's engine cannot parse (`coherentSyntax.mts`, below) and
-  the generator and checker of the ephemeris file (`ephemeris.mts`), which reads the sources in `ephemeris/`. Both
-  units ship that data; their builds write it into their packages. `ephemeris/` holds the sources, and its README says
-  how to update them.
+- `tools/` is build tooling both units use: the rollup alias plugin, the plugin that imports a glyph table as text
+  (`glyphsAsText.mjs`, for the maps), the generator of a package's `layout.json`, the check of a bundle for syntax the
+  sim's engine cannot parse (`coherentSyntax.mts`, below) and the generator and checker of the ephemeris file
+  (`ephemeris.mts`), which reads the sources in `ephemeris/`. Both units ship that data; their builds write it into
+  their packages. `ephemeris/` holds the sources, and its README says how to update them.
 - `test/` holds the core's own tests, one Vitest project in Node.
 
 What is in `src/` now:

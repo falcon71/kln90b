@@ -1,6 +1,6 @@
 import {defineConfig} from 'vitest/config';
 import {fileURLToPath} from 'node:url';
-import {glyphsAsText} from './tools/glyphsAsText.mjs';
+import {glyphsAsText} from '../klncore/tools/glyphsAsText.mjs';
 
 const IGNORED_SCSS = '\0kln90b-ignored-scss';
 

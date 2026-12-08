@@ -2207,8 +2207,8 @@ export class Set3Page extends SixLineHalfPage {
   `drawLabel` and `drawIcon` in lat/lon, with `GeoCircleResampler` for great circles and arcs.
 - `MapPixelContext` plots into a **grid of lit pixels** (`klncore/src/map/PixelGrid.ts`, #577): **manual Bresenham
   pixel lines** (the comment says antialiasing could not be disabled), and the symbols and labels from the pictures of
-  `font/map.glyphs`, which the bundle imports as text (`tools/glyphsAsText.mjs`) and `klncore/src/map/MapGlyphs.ts`
-  parses once. A symbol darkens its lit pixels grown by one pixel in all eight directions before it plots them, a label
+  `font/map.glyphs`, which the bundle imports as text (`klncore/tools/glyphsAsText.mjs`) and
+  `klncore/src/map/MapGlyphs.ts` parses once. A symbol darkens its lit pixels grown by one pixel in all eight directions before it plots them, a label
   its box grown by one pixel: the one-pixel dark outline of the real units, so what is drawn later cuts what was drawn
   before, and the pages draw all lines first, then the symbols and labels, the aircraft last. A label goes to the
   corner of its symbol that faces away from a reference point (the aircraft on Super NAV 5, the middle of the map on
