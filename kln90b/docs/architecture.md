@@ -2067,9 +2067,9 @@ read as V2 whatever `userDataFormat` says.
 
 ### Rendering technique
 
-- Plain DOM text in `<pre>` blocks with the custom TTF font `KLN90B` (`kln90b.ttf`, built from `font/matrix.glyphs`, see [font.md](font.md)). Each
-  glyph is a 9x13 "pixel" cell scaled by `$zoom-factor: 4` (font-size 44px, line-height 52px). There is no canvas for
-  text.
+- Plain DOM text in `<pre>` blocks with the custom TTF font `KLN90B` (`kln90b.ttf`, built from `font/matrix.glyphs`,
+  see [font.md](font.md)). Each glyph is a 9x13 "pixel" cell scaled by `$zoom-factor: 4` (font-size 44px, line-height
+  52px). There is no canvas for text.
 - Layout is a **character grid**. The JSX writes literal rows with `<br/>` and spaces as `&nbsp`, and values are padded
   with `padStart`/`padEnd` so columns line up.
     - Full screen: 23 cols x 7 rows (`$xChars`, `$yChars`).
@@ -2208,13 +2208,14 @@ export class Set3Page extends SixLineHalfPage {
 - `MapPixelContext` plots into a **grid of lit pixels** (`klncore/src/map/PixelGrid.ts`, #577): **manual Bresenham
   pixel lines** (the comment says antialiasing could not be disabled), and the symbols and labels from the pictures of
   `font/map.glyphs`, which the bundle imports as text (`klncore/tools/glyphsAsText.mjs`) and
-  `klncore/src/map/MapGlyphs.ts` parses once. A symbol darkens its lit pixels grown by one pixel in all eight directions before it plots them, a label
-  its box grown by one pixel: the one-pixel dark outline of the real units, so what is drawn later cuts what was drawn
-  before, and the pages draw all lines first, then the symbols and labels, the aircraft last. A label goes to the
-  corner of its symbol that faces away from a reference point (the aircraft on Super NAV 5, the middle of the map on
-  APT 3), and flips to the other side when that box is taken and the other is free
-  (`klncore/src/map/LabelPlacement.ts`, the rule of the KLN 89 trainer). The grid also records what is occupied: the lit
-  pixels of the lines and the boxes of the symbols and labels.
+  `klncore/src/map/MapGlyphs.ts` parses once. A symbol darkens its lit pixels grown by one pixel in all eight
+  directions before it plots them, a label its box grown by one pixel: the one-pixel dark outline of the real units,
+  so what is drawn later cuts what was drawn before, and the pages draw all lines first, then the symbols and labels,
+  the aircraft last. A label goes to the corner of its symbol that faces away from a reference point (the aircraft on
+  Super NAV 5, the middle of the map on APT 3, a call), and flips to the other side when that box is taken and the
+  other is free (`klncore/src/map/LabelPlacement.ts`, the rule of the KLN 89 trainer, which the maintainer chose for
+  both units on 2026-12-08). The grid also records what is occupied: the lit pixels of the lines and the boxes of the
+  symbols and labels. The KLN 89's NAV 4 uses the same drawing (kln89/docs/architecture.md, UI 9).
 - `fill()` ends a map: the `Canvas` paints the grid, one `fillRect` of `ZOOM_FACTOR` by `ZOOM_FACTOR` per lit pixel,
   only when it differs from the grid it painted last. The `Canvas` keeps one context and one grid for its life, and
   `MAP_GRIDS` holds the grid by canvas element for the tests (`test/harness/render/canvas.ts`, `mapRows`).

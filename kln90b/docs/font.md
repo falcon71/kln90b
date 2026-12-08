@@ -1,5 +1,7 @@
 # The KLN 90B's fonts
 
+![Every glyph with its code point, its name and its evidence](font-glyphs.svg)
+
 The display text is drawn with the font `KLN90B` (`kln90b.ttf`, the cells of the display). **The file is not
 committed.** The build writes it from the glyph table `font/matrix.glyphs` (`tools/font/font.mts`, `fontFiles()` and
 `writeFonts()`) into the package's `Assets/` folder. The KLN 89 builds its fonts the same way (`kln89/docs/font.md`);
@@ -10,7 +12,8 @@ The maps' symbols and labels (NAV 5, Super NAV 5, APT 3) have no font since #577
 `font/map.glyphs` pixel by pixel into its grid (`src/controls/Canvas.tsx`, `klncore/src/map/MapGlyphs.ts`). The
 bundle imports the table as text (`klncore/tools/glyphsAsText.mjs`, in `rollup.config.mjs` and `vitest.config.mts`),
 and it is parsed once when the instrument loads. Until #577 it was the source of a second font, `KLN90BMap`
-(`kln90b-map.ttf`).
+(`kln90b-map.ttf`). The build does not empty its target folder, so a package folder built before #577 still holds that
+file, and its generated `layout.json` lists it: build a release into an empty folder.
 
 ## Where the pictures come from
 

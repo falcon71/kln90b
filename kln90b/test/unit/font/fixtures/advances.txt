@@ -1,5 +1,5 @@
 # Advance widths in font units of the fonts of the releases (read with fontTools from the files at 5bd48b98), then
-# the glyph for a missing character (U+FFFF here) with its width of ink.
+# the glyph for a missing character, which has no code point (the line `missing`: its advance and the box of its ink).
 # cells
 U+0020 1675
 U+0022 1675
