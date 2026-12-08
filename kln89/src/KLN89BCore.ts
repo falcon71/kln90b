@@ -26,6 +26,13 @@ import {Interconnect} from "./Interconnect";
 import {InputsTick} from "./InputsTick";
 import {SimVarSync} from "./SimVarSync";
 import {KLN89BUserWaypointSettings, KLN89BUserWaypointSettingsTypes, MAX_USER_WAYPOINTS} from "./settings/KLN89BUserWaypoints";
+import {
+    KLN89B_DELETED_MESSAGES,
+    KLN89B_FLIGHTPLAN_COUNT,
+    KLN89BUserFlightplanSettings,
+    KLN89BUserFlightplanSettingsTypes,
+} from "./settings/KLN89BUserFlightplans";
+import {FlightplanStore, StoredFlightplans} from "@klncore/data/flightplan/FlightplanStore";
 import {UserWaypointPersistor} from "./settings/UserWaypointPersistor";
 import {Airdata} from "@klncore/inputs/Airdata";
 import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
@@ -65,7 +72,6 @@ import {KLN89BNavOutputs} from "./data/NavOutputs";
 import {KLN89B_FLIGHTPLAN_SIZES} from "./data/flightplan/KLN89BFlightplanSizes";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
 import {NavState} from "@klncore/data/NavState";
-import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {ModeController} from "@klncore/services/ModeController";
 import {NavCalculator} from "@klncore/data/navdata/NavCalculator";
 import {CourseMessage} from "./data/CourseMessage";
@@ -97,6 +103,18 @@ export const LAST_WAYPOINTS_WAIT_MS = 10000;
  */
 const SCANLIST_TYPES: readonly ScanlistType[] = ['apt', 'vor', 'ndb', 'int', 'sup'];
 
+/** What the boot restores from the storage before it builds the engine (KLN89BCore.restoreStoredData) */
+interface RestoredData {
+    /** The last active waypoint; null when none was stored, it is gone, or the restore hung */
+    waypoint: Facility | null;
+    /** The plans as their slots hold them; null when they were not read, a slot does not parse, or the restore hung */
+    plans: StoredFlightplans | null;
+    /** A plan slot does not parse */
+    plansUnparsable: boolean;
+    /** The restore did not answer within HANG_TIME_MS: the self test fails, and what answers later is dropped */
+    hung: boolean;
+}
+
 export interface PropsReadyEvent {
     propsReady: PageProps;
 }
@@ -112,6 +130,7 @@ export class KLN89BCore {
     private readonly userSettings: KLN89BUserSettings;
     private readonly remarkSettings: UserSettingManager<RemarkSettingsTypes>;
     private readonly waypointSettings: UserSettingManager<KLN89BUserWaypointSettingsTypes>;
+    private readonly flightplanSettings: UserSettingManager<KLN89BUserFlightplanSettingsTypes>;
     private readonly settingSaveManager: KLN89BSettingSaveManager;
     private readonly hEventPublisher: HEventPublisher;
     private readonly hardware: Hardware = new Hardware();
@@ -133,7 +152,9 @@ export class KLN89BCore {
         this.userSettings = new KLN89BUserSettings(this.bus);
         this.remarkSettings = KLN89BUserRemarkSettings.create(this.bus);
         this.waypointSettings = KLN89BUserWaypointSettings.getManager(this.bus);
-        this.settingSaveManager = new KLN89BSettingSaveManager(this.bus, this.userSettings, this.remarkSettings, this.waypointSettings);
+        this.flightplanSettings = KLN89BUserFlightplanSettings.getManager(this.bus);
+        this.settingSaveManager = new KLN89BSettingSaveManager(this.bus, this.userSettings, this.remarkSettings, this.waypointSettings,
+            this.flightplanSettings);
         const key = saveKey(SimVar.GetSimVarValue('ATC MODEL', SimVarValueType.String));
         console.log(key);
         this.settingSaveManager.load(key);
@@ -440,18 +461,46 @@ export class KLN89BCore {
         this.watchPendingCalls();
         //The user waypoints come back from their slots before anything reads the repository: the last active waypoint, the
         //scan lists, and the check of the remarks below. The persistor then keeps the slots up to date for the whole
-        //session (2-8)
-        new UserWaypointPersistor(this.bus, facilityRepository, this.waypointSettings).restore();
+        //session (2-8). A slot that does not parse loses every user waypoint, and the plans are then not read (below)
+        const waypointPersistor = new UserWaypointPersistor(this.bus, facilityRepository, this.waypointSettings);
+        const waypointsRestored = waypointPersistor.restore();
+        if (!waypointsRestored) {
+            waypointPersistor.wipe();
+        }
 
-        //The boot waits for the last active waypoint, as KLN90BCore.asyncInit does (3-7; spec of session 8b, section 7.6)
-        const restored = await this.restoreLastActiveWaypoint(userSettingManager, facilityLoader);
+        //The flight plans in their slots: FPL 0 is stored as the numbered plans are (design of session 10, section 6.1).
+        //The store writes a plan's slot whenever the plan changes, and only then
+        const store = new FlightplanStore(this.bus, facilityLoader, this.messageHandler, this.flightplanSettings, {
+            count: KLN89B_FLIGHTPLAN_COUNT,
+            sizes: KLN89B_FLIGHTPLAN_SIZES,
+            messages: KLN89B_DELETED_MESSAGES,
+        });
+
+        //The boot waits for the last active waypoint and the plans, as KLN90BCore.asyncInit does (3-7; spec of session 8b,
+        //section 7.6; design of session 10, section 6.2)
+        const restored = await this.restoreStoredData(userSettingManager, facilityLoader, waypointsRestored ? store : null);
         if (restored.hung) {
             this.selfTestFailurePending = true;
         }
-
-        //FPL 0 is empty until session 10 builds the flight plans
-        const fpl0 = new Flightplan(0, [], this.bus, KLN89B_FLIGHTPLAN_SIZES);
-        const memory = new VolatileMemory(new NavState(this.bus, userSettingManager, sensors, fpl0, restored.waypoint));
+        //A hung restore boots with empty plans, and the slots stay as they are: the empty plans are not written over them,
+        //and a plan the pilot edits overwrites only its own slot (the maintainer, 2026-12-07; design of session 10,
+        //section 6.2). Stored data that does not parse gives empty plans too, and is written over (below)
+        if (restored.plans !== null) {
+            store.postDeleted(restored.plans);
+        }
+        const flightplans = store.createPlans(restored.plans);
+        if (!waypointsRestored || restored.plansUnparsable) {
+            //Stored data that does not parse is lost once, as on the KLN 90B (KLN90BCore.asyncInit): the empty plans are
+            //written over the slots, and the user waypoints were wiped above when one of theirs failed, kept when only a
+            //plan failed. B-2: the KLN 89's text of the KLN 90B's USER DATA LOST (design of session 10, section 6.2)
+            for (const plan of flightplans) {
+                store.persist(plan);
+            }
+            this.messageHandler.addMessage(new OneTimeMessage(['User Data Base Lost']));
+        }
+        //FPL 0 is the plan the engine flies, passed by instance to the engine's state and its mode controller
+        const fpl0 = flightplans[0];
+        const memory = new VolatileMemory(new NavState(this.bus, userSettingManager, sensors, fpl0, restored.waypoint), flightplans);
 
         const clock = new ReceiverClock(gps);
         const scanlists = new Scanlists(facilityLoader, this.bus, SCANLIST_TYPES);
@@ -603,19 +652,31 @@ export class KLN89BCore {
     }
 
     /**
-     * Restores the last active waypoint (spec of session 8b, section 7.6). A waypoint that cannot be loaded posts
-     * `WPT xxxxx Deleted` (the spec's 7.5). The boot waits for it at most HANG_TIME_MS: a facility call that hangs, or
-     * the facility initialization the call waits for, fails the self test as on the KLN 90B (#416). The error page shows
-     * the KLN 90B's text of the hang, the boot goes on without the waypoint, and an answer that comes later changes nothing
+     * Restores the last active waypoint (spec of session 8b, section 7.6) and reads the flight plans' slots (design of
+     * session 10, section 6.2), together. A last active waypoint that cannot be loaded posts `WPT xxxxx Deleted` (the
+     * spec's 7.5); the waypoints the plans lost are left to the caller, which posts them when it takes the plans. The
+     * boot waits for both at most HANG_TIME_MS: a facility call that hangs, or the facility initialization the calls wait
+     * for, fails the self test as on the KLN 90B (#416). The error page shows the KLN 90B's text of the hang, the boot goes
+     * on without the waypoint and with empty plans, and an answer that comes later changes nothing
+     * @param store null when the plans are not to be read: they are then empty
      */
-    private async restoreLastActiveWaypoint(settings: UserSettingManager<KLN89BUserSettingsTypes>, loader: KLNFacilityLoader): Promise<{ waypoint: Facility | null, hung: boolean }> {
+    private async restoreStoredData(settings: UserSettingManager<KLN89BUserSettingsTypes>, loader: KLNFacilityLoader,
+                                    store: FlightplanStore | null): Promise<RestoredData> {
         const started = Date.now();
         let hung = false;
-        const restore = restoreLastActiveWaypoint(settings, loader, icao => {
+        const waypoint = restoreLastActiveWaypoint(settings, loader, icao => {
             if (!hung) {
-                this.messageHandler.addMessage(new OneTimeMessage([`WPT ${icao.ident} Deleted`]));
+                this.messageHandler.addMessage(KLN89B_DELETED_MESSAGES.deleted(icao.ident));
             }
         });
+        //A slot that does not parse rejects the read; the read posts nothing, so its rejection is all there is to it
+        const plans: Promise<{ plans: StoredFlightplans | null, plansUnparsable: boolean }> = store === null
+            ? Promise.resolve({plans: null, plansUnparsable: false})
+            : store.read().then(read => ({plans: read, plansUnparsable: false}), e => {
+                console.error(e);
+                return {plans: null, plansUnparsable: true};
+            });
+        const restore = Promise.all([waypoint, plans]);
         let timer: number | undefined;
         const hang = new Promise<'hang'>(resolve => {
             timer = window.setTimeout(() => resolve('hang'), HANG_TIME_MS);
@@ -623,7 +684,7 @@ export class KLN89BCore {
         try {
             const result = await Promise.race([restore, hang]);
             if (result !== 'hang') {
-                return {waypoint: result, hung: false};
+                return {waypoint: result[0], plans: result[1].plans, plansUnparsable: result[1].plansUnparsable, hung: false};
             }
         } finally {
             window.clearTimeout(timer);
@@ -632,7 +693,7 @@ export class KLN89BCore {
         const error = new Error(this.hangMessage(started));
         console.error(error);
         this.bus.getPublisher<ErrorEvent>().pub("error", error);
-        return {waypoint: null, hung: true};
+        return {waypoint: null, plans: null, plansUnparsable: false, hung: true};
     }
 
     /**
@@ -644,7 +705,7 @@ export class KLN89BCore {
         const pending = this.pendingCalls.pending();
         const hung = pending.find(call => call.description === FACILITY_INITIALIZATION) ?? pending.find(call => call.started >= since);
         if (hung === undefined) {
-            return `Start-up self-test failed: the last active waypoint has not answered for ${Math.floor((now - since) / 1000)} s`;
+            return `Start-up self-test failed: the last active waypoint and the flight plans have not answered for ${Math.floor((now - since) / 1000)} s`;
         }
         const seconds = Math.floor((now - hung.started) / 1000);
         return hung.description === FACILITY_INITIALIZATION

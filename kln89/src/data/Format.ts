@@ -1,7 +1,12 @@
+import {Seconds} from "@klncore/data/Units";
 /** The degree sign of the KLN 89B's font */
 export const DEGREE = '\u00B0';
 /** The arrow of the active waypoint, the glyph `active-arrow` (docs/font.md) */
 export const ACTIVE_ARROW = '\u25B6';
+/** The leg symbol on the from waypoint's row of FPL 0, the glyph `leg-from` (docs/font.md) */
+export const LEG_FROM = '\u250C';
+/** The leg symbol on the to waypoint's row of FPL 0, the glyph `leg-to` (docs/font.md) */
+export const LEG_TO = '\u2514';
 
 /**
  * A coordinate as the screen shows it: the hemisphere, the whole degrees blank padded to three cells and the minutes
@@ -70,4 +75,27 @@ export function formatBearing3(deg: number | null): string {
     }
     const whole = Math.round(((deg % 360) + 360) % 360) % 360;
     return String(whole).padStart(3, ' ');
+}
+
+/** The ETE without a value; NAV 3's ETA is dashed where it is */
+export const INVALID_ETE = '--:--';
+
+/**
+ * The ETE of NAV 1, five cells at most: h:mm with the minutes truncated, `:ss` below one minute, the seconds truncated
+ * (the trainer, 2026-12-06: 14.7 NM at 179 kt showed `0:04`, `:59` to `:00` below one minute). Dashes for none, and
+ * from 100 hours on, as the KLN 90B's duration (a call)
+ */
+export function formatEte(seconds: Seconds | null): string {
+    if (seconds === null || !Number.isFinite(seconds) || seconds < 0) {
+        return INVALID_ETE;
+    }
+    if (seconds < 60) {
+        return `:${String(Math.floor(seconds)).padStart(2, '0')}`;
+    }
+    const minutes = Math.floor(seconds / 60);
+    const hours = Math.floor(minutes / 60);
+    if (hours >= 100) {
+        return INVALID_ETE;
+    }
+    return `${hours}:${String(minutes % 60).padStart(2, '0')}`;
 }

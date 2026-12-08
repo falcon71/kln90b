@@ -2,7 +2,7 @@ import {FSComponent, NdbFacility, VNode} from "@microsoft/msfs-sdk";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {PageProps, UIElementChildren} from "./Page";
 import {CursorController} from "./CursorController";
-import {WaypointPage} from "./WaypointPage";
+import {ActContext, WaypointPage} from "./WaypointPage";
 import {RankField} from "../controls/RankField";
 import {NearestType} from "../data/navdata/NearestLists";
 import {WaypointPageState} from "../data/VolatileMemory";
@@ -37,6 +37,11 @@ export abstract class NdbPage extends WaypointPage<NdbFacility> {
 
     public nearestType(): NearestType {
         return 'NDB';
+    }
+
+    /** The frequency right aligned to cell 22 of the ACT row (KLN 89 4-11), as NDB 1 shows it, on ACT 1 and ACT 2 alike */
+    protected actValue(facility: NdbFacility): string {
+        return formatNdbFrequency(facility).padStart(7, ' ');
     }
 }
 
@@ -76,9 +81,10 @@ export class Ndb1Page extends NdbPage {
     /**
      * @param props the services
      * @param approval the waypoint to show for its approval, outside the type's state (WaypointConfirmPage)
+     * @param act makes the page an ACT page (ActPage)
      */
-    constructor(props: PageProps, approval: NdbFacility | null = null) {
-        super(props, approval);
+    constructor(props: PageProps, approval: NdbFacility | null = null, act: ActContext | null = null) {
+        super(props, approval, null, act);
         const bearingTo = props.memory.bearingTo;
         this.children = new UIElementChildren<Ndb1Children>({
             ident: this.newSelector(),
@@ -104,7 +110,7 @@ export class Ndb1Page extends NdbPage {
         const l = this.layout;
         return (
             <pre>
-                {this.arrowCell()}{c.get('ident').render()}{'   '}{c.get('rank').render()}{' '}{c.get('frequency').render()}{' \n'}
+                {this.rowZero(<span>{this.arrowCell()}{c.get('ident').render()}{'   '}{c.get('rank').render()}{' '}{c.get('frequency').render()}{' '}</span>)}{'\n'}
                 {c.get('name').render()}{'  \n'}
                 {l.plain('latitude', ['   ', c.get('latitude').render(), '  '])}
                 {l.nearestPart('blank', BLANK_ROW)}{'\n'}
@@ -154,9 +160,10 @@ export class Ndb2Page extends NdbPage {
     /**
      * @param props the services
      * @param approval the waypoint to show for its approval, outside the type's state (WaypointConfirmPage)
+     * @param act makes the page an ACT page (ActPage)
      */
-    constructor(props: PageProps, approval: NdbFacility | null = null) {
-        super(props, approval);
+    constructor(props: PageProps, approval: NdbFacility | null = null, act: ActContext | null = null) {
+        super(props, approval, null, act);
         const bearingTo = props.memory.bearingTo;
         this.children = new UIElementChildren<Ndb2Children>({
             ident: this.newSelector(),
@@ -175,7 +182,7 @@ export class Ndb2Page extends NdbPage {
         const c = this.children;
         return (
             <pre>
-                {this.arrowCell()}{c.get('ident').render()}{'   '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
+                {this.rowZero(<span>{this.arrowCell()}{c.get('ident').render()}{'   '}{c.get('rank').render()}{' '.repeat(8)}</span>)}{'\n'}
                 {' '.repeat(16)}{'\n'}
                 {' '.repeat(16)}{'\n'}
                 {c.get('bearing').render()}{'  '}

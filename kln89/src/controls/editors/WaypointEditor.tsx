@@ -32,6 +32,12 @@ export interface WaypointEditorOptions {
     opened?: () => void;
     /** The approved or accepted waypoint */
     entered: (facility: Facility) => void;
+    /**
+     * Told when an entry, or the approval or the creation it waits for, ends without a waypoint: CLR, CRSR, the cursor
+     * leaving the field, the approval's CLR or its outer knob, the creation's CLR, no choice on the Duplicate Waypoint
+     * page. Not after `entered`. The rows of a flight plan drop their entry row here (#310)
+     */
+    closed?: () => void;
     /** True: WaypointConfirmPage before entered() */
     approval: boolean;
     /**
@@ -167,11 +173,28 @@ export class WaypointEditor implements Field {
         this.close();
     }
 
-    private close(): void {
+    /**
+     * Ends the entry and drops an answer still to come
+     * @param withWaypoint whether the entry ends with a waypoint, which goes to `entered` next; else `closed` is told
+     *                     when an entry or its approval was open
+     */
+    private close(withWaypoint: boolean = false): void {
+        const ended = this.open || this.awaiting;
         this.searchCount++;
         this.pendingFill = null;
         this.open = false;
         this.awaiting = false;
+        if (ended && !withWaypoint) {
+            this.options.closed?.();
+        }
+    }
+
+    /**
+     * The cells of the open entry and the cell under its cursor, for an owner that draws the entry itself (the row of a
+     * flight plan, FlightplanRow); null while no entry is open
+     */
+    public openEntryCells(): { cells: string, cursor: number } | null {
+        return this.open ? {cells: this.cells, cursor: this.cursor} : null;
     }
 
     public innerLeft(): boolean {
@@ -321,7 +344,7 @@ export class WaypointEditor implements Field {
     /** The approval, or the waypoint to the owner at once */
     private goOn(facility: Facility): void {
         if (!this.options.approval) {
-            this.close();
+            this.close(true);
             this.options.entered(facility);
             return;
         }
@@ -330,7 +353,7 @@ export class WaypointEditor implements Field {
             if (count !== this.searchCount) {
                 return;
             }
-            this.close();
+            this.close(approved);
             if (approved) {
                 this.options.entered(facility);
             }

@@ -5,6 +5,7 @@ import {
     KLNFacilityRepository,
 } from '@klncore/data/navdata/KLNFacilityRepository';
 import {USER_WAYPOINT} from '@klncore/data/navdata/IcaoBuilder';
+import {parseIcaoStringV2} from '@klncore/data/StoredIcao';
 import {KLN89BUserWaypointSettingsTypes, MAX_USER_WAYPOINTS} from './KLN89BUserWaypoints';
 
 /**
@@ -31,6 +32,9 @@ const RESTORE_ORDER: readonly number[] = (() => {
     return order;
 })();
 
+/** A coordinate of a slot: degrees with seven decimals, as write formats it */
+const COORDINATE = /^-?\d{1,3}\.\d{7}$/;
+
 /**
  * Keeps the user waypoints of the repository in the slots `usr0`... of the unit's settings, as the KLN 90B's persistor
  * does with its own. Unlike it, a change writes only the slot of the waypoint concerned: a waypoint keeps its slot
@@ -39,7 +43,7 @@ const RESTORE_ORDER: readonly number[] = (() => {
 export class UserWaypointPersistor {
     /** The slot of each waypoint, by its ICAO (V2) */
     private readonly slotOf = new Map<string, number>();
-    /** Whether the slot is taken; one that does not parse is not */
+    /** Whether the slot is taken */
     private readonly used: boolean[] = new Array(MAX_USER_WAYPOINTS).fill(false);
     private ignoreSync = false;
 
@@ -49,38 +53,72 @@ export class UserWaypointPersistor {
     }
 
     /**
-     * Reads the slots into the repository. The adds do not write the slots back. A slot that does not parse is skipped
-     * with a warning, and stays as it is until a waypoint takes it. A second slot of a waypoint already read is emptied
-     * with a warning: a deletion empties only the waypoint's one slot, and the other would bring it back at the next
-     * start. The slots are read in RESTORE_ORDER.
+     * Reads the slots into the repository. Every slot is parsed first: when one does not parse, nothing is added and the
+     * result is false, and the caller wipes the user waypoints (wipe), as the KLN 90B does with data that fails its
+     * restore (design of session 10, section 6.2). The adds do not write the slots back. A second slot of a waypoint
+     * already read is emptied with a warning: a deletion empties only the waypoint's one slot, and the other would bring
+     * it back at the next start. The slots are read in RESTORE_ORDER.
+     * @returns false when a slot does not parse
      */
-    public restore(): void {
+    public restore(): boolean {
         this.slotOf.clear();
         this.used.fill(false);
+        const parsed: { slot: number, fac: UserFacility }[] = [];
+        for (const i of RESTORE_ORDER) {
+            const text = this.manager.getSetting(`usr${i}`).get();
+            if (text === '') {
+                continue;
+            }
+            const fac = UserWaypointPersistor.parse(text);
+            if (fac === undefined) {
+                console.warn(`KLN 89: user waypoint slot usr${i} does not parse: ${text}`);
+                return false;
+            }
+            parsed.push({slot: i, fac});
+        }
+
         this.ignoreSync = true;
         try {
-            for (const i of RESTORE_ORDER) {
-                const text = this.manager.getSetting(`usr${i}`).get();
-                if (text === '') {
-                    continue;
-                }
-                const fac = UserWaypointPersistor.parse(text);
-                if (fac === undefined) {
-                    console.warn(`KLN 89: user waypoint slot usr${i} does not parse and is skipped`);
-                    continue;
-                }
+            for (const {slot, fac} of parsed) {
                 const key = ICAO.valueToStringV2(fac.icaoStruct);
                 if (this.slotOf.has(key)) {
-                    console.warn(`KLN 89: user waypoint slot usr${i} holds a waypoint of another slot and is emptied`);
-                    this.manager.getSetting(`usr${i}`).set('');
+                    console.warn(`KLN 89: user waypoint slot usr${slot} holds a waypoint of another slot and is emptied`);
+                    this.manager.getSetting(`usr${slot}`).set('');
                     continue;
                 }
                 this.repository.add(fac);
-                this.slotOf.set(key, i);
-                this.used[i] = true;
+                this.slotOf.set(key, slot);
+                this.used[slot] = true;
             }
         } finally {
             this.ignoreSync = false;
+        }
+        return true;
+    }
+
+    /**
+     * Removes every user waypoint from the repository and empties every slot, after a restore that failed. The
+     * temporary waypoints and the sim's facilities stay
+     */
+    public wipe(): void {
+        const userWaypoints: Facility[] = [];
+        this.repository.forEach(fac => {
+            if (fac.icaoStruct.region === USER_WAYPOINT) {
+                userWaypoints.push(fac);
+            }
+        });
+        this.ignoreSync = true;
+        try {
+            for (const fac of userWaypoints) {
+                this.repository.remove(fac);
+            }
+        } finally {
+            this.ignoreSync = false;
+        }
+        this.slotOf.clear();
+        this.used.fill(false);
+        for (let i = 0; i < MAX_USER_WAYPOINTS; i++) {
+            this.manager.getSetting(`usr${i}`).set('');
         }
     }
 
@@ -134,23 +172,22 @@ export class UserWaypointPersistor {
         this.manager.getSetting(`usr${slot}`).set('');
     }
 
+    /**
+     * The strict parse of a slot: the waypoint's stored V2 ICAO string (parseIcaoStringV2) of the region of the user
+     * waypoints, then its latitude and longitude with seven decimals, as write gives them, in range
+     */
     private static parse(text: string): UserFacility | undefined {
         const parts = text.split(';');
-        if (parts.length !== 3) {
+        if (parts.length !== 3 || !COORDINATE.test(parts[1]) || !COORDINATE.test(parts[2])) {
             return undefined;
         }
         const lat = Number(parts[1]);
         const lon = Number(parts[2]);
-        if (parts[1] === '' || parts[2] === '' || !isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+        if (Math.abs(lat) > 90 || Math.abs(lon) > 180) {
             return undefined;
         }
-        let icaoStruct;
-        try {
-            icaoStruct = ICAO.stringV2ToValue(parts[0]);
-        } catch {
-            return undefined;
-        }
-        if (icaoStruct.region !== USER_WAYPOINT || !ICAO.isValueFacility(icaoStruct)) {
+        const icaoStruct = parseIcaoStringV2(parts[0]);
+        if (icaoStruct === null || icaoStruct.region !== USER_WAYPOINT || !ICAO.isValueFacility(icaoStruct)) {
             return undefined;
         }
         return {

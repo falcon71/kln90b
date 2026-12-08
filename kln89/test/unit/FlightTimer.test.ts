@@ -5,6 +5,12 @@ import {TimeStamp} from '@klncore/data/Time';
 import {FlightTimer, FlightTimerState, freshFlightTimer} from '../../src/data/FlightTimer';
 import {Clock} from '../../src/data/Clock';
 import {VolatileMemory} from '../../src/data/VolatileMemory';
+import {NavState} from '@klncore/data/NavState';
+
+/** A memory over a navigation state, with FPL 0 its only plan */
+function memoryOver(nav: NavState): VolatileMemory {
+    return new VolatileMemory(nav, [nav.activeWaypoint.fpl0]);
+}
 
 /*
  * The flight timer of NAV 3 (KLN 89 3-40: the departure is the time the groundspeed first exceeded 30 kt; the KLN 89
@@ -102,7 +108,7 @@ describe('FlightTimer (KLN 89 3-40; the trainer, 2026-12-06)', () => {
     });
 
     it('a power-on forgets both, in the same object (design of session 8b, section 9)', () => {
-        const memory = new VolatileMemory(fakeNav({lat: 47, lon: 8, groundspeed: 0, trackTrue: 0}).state);
+        const memory = memoryOver(fakeNav({lat: 47, lon: 8, groundspeed: 0, trackTrue: 0}).state);
         const state = memory.flightTimer;
         state.departure = TimeStamp.create(START);
         state.flightSeconds = 600;

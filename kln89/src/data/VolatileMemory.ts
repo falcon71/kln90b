@@ -2,7 +2,15 @@ import {Facility, IcaoValue} from "@microsoft/msfs-sdk";
 import {isLongInterruption, PowerEventData} from "@klncore/PowerEvent";
 import {MagvarState} from "@klncore/data/navdata/KLNMagvar";
 import {NavState} from "@klncore/data/NavState";
+import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {FlightTimerState, freshFlightTimer} from "./FlightTimer";
+import type {FplColumnChoice} from "./flightplan/FplColumn";
+
+/** The choices of the flight plan pages' column: FPL 0's own, and one the numbered plans share */
+export interface FplColumnChoices {
+    fpl0: FplColumnChoice;
+    numbered: FplColumnChoice;
+}
 
 /** What a waypoint page (APT, VOR, NDB, INT, USR) shows, kept over a page change */
 export interface WaypointPageState {
@@ -100,10 +108,19 @@ export class VolatileMemory {
     public readonly flightTimer: FlightTimerState = freshFlightTimer();
 
     /**
+     * The column's choice of FPL 0 and the one the numbered plans share (the videos), `Dis` at every power-on (4-13;
+     * design of session 10, sections 7.8 and 7.9)
+     */
+    public readonly fplColumn: FplColumnChoices = {fpl0: 'dis', numbered: 'dis'};
+
+    /**
      * @param nav The state of the core's navigation engine: the active waypoint, the mode and the values of the active
      * leg. Created once by the boot, over FPL 0 and the unit's sensors, and reset in place at every power-on
+     * @param flightplans FPL 0 to FPL 25, FPL 0 first, the one the engine flies (`nav.activeWaypoint.fpl0`). Created once
+     * by the boot and never replaced; a power-on leaves them alone, because the unit keeps them over every power cycle
+     * (design of session 10, section 6.3)
      */
-    constructor(public readonly nav: NavState) {
+    constructor(public readonly nav: NavState, public readonly flightplans: readonly Flightplan[]) {
     }
 
     /** Forgets everything, in place */
@@ -125,6 +142,8 @@ export class VolatileMemory {
         this.magvar.userMagvar = 0;
         this.selfTestFailed = false;
         Object.assign(this.flightTimer, freshFlightTimer());
+        this.fplColumn.fpl0 = 'dis';
+        this.fplColumn.numbered = 'dis';
         //The page the unit starts on is the last active waypoint's, read before a Direct To can change it (the KLN 90B's
         //VolatileMemory.reset, #422)
         this.nav.startPageWaypoint = this.nav.activeWaypoint.lastactiveWaypoint;

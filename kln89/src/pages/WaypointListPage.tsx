@@ -241,8 +241,8 @@ class ListCursorController extends CursorController {
  *   waypoint page shows during a deletion (T24).
  * - **The active waypoint:** a subclass may mark a row and refuse the delete question (`refusal`); OTH 4 does, for the
  *   active waypoint (design of session 8b, section 10).
- * - **Not built yet:** session 10 adds the number of the flight plan that holds an entry, on its row, and the refusal to
- *   delete it. It has no cell yet: the trainer check had no waypoint in a plan, and the session that builds it places it.
+ * - **The flight plan that holds an entry:** OTH 4 shows its number on the row and refuses the delete question
+ *   (`Used` / `In Fpl`); the base leaves both to `rowText` and `refusal`.
  */
 export abstract class WaypointListPage extends FourLinePage {
     readonly pageType = 'OTH';
@@ -252,7 +252,7 @@ export abstract class WaypointListPage extends FourLinePage {
     private list: IcaoValue[];
     /** The entry on the first row */
     private top = 0;
-    private readonly subscription: Subscription;
+    private readonly subscriptions: Subscription[];
 
     protected constructor(props: PageProps, private readonly header: string) {
         super(props);
@@ -263,14 +263,14 @@ export abstract class WaypointListPage extends FourLinePage {
             row2: new ListRow(this, 2),
         });
         this.cursorController = new ListCursorController(this.children, this);
-        this.subscription = this.subscribe(() => this.refresh());
+        this.subscriptions = this.subscribe(() => this.refresh());
     }
 
     /** The waypoints of the list, in any order */
     protected abstract entries(): IcaoValue[];
 
     /** Follows the store of the entries: calls the handler at every change while the page shows */
-    protected abstract subscribe(handler: () => void): Subscription;
+    protected abstract subscribe(handler: () => void): Subscription[];
 
     /** The cells 8 to 20 of the entry's row (identCells) */
     protected abstract rowText(icao: IcaoValue): string;
@@ -347,7 +347,7 @@ export abstract class WaypointListPage extends FourLinePage {
     }
 
     public destroy(): void {
-        this.subscription.destroy();
+        this.subscriptions.forEach(subscription => subscription.destroy());
         super.destroy();
     }
 }

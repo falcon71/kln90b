@@ -64,13 +64,18 @@ export class PageTreeController {
 
     /**
      * Selects the next subpage in the right pagetree. The screens of the page shown are read at each step, so a page
-     * whose number of screens changes while it shows (OTH 2) is walked by the number it has now (FourLinePage.numPages)
+     * whose number of screens changes while it shows (OTH 2) is walked by the number it has now (FourLinePage.numPages).
+     * In a type with one slot (ACT) the screens wrap: the pushed inner knob walks the pages of the waypoint ACT shows
+     * and wraps (KLN 89 4-11; the video of the ACT pages at 05:18 and 08:35; design of session 10, section 9)
      * @param direction forward or backwards
      */
     public moveSubpage(direction: number): void {
+        const oneSlot = this.tree[this.pageIndex].length === 1;
         if (direction < 0) {
             if (this.currentPage.currentPage > 0) {
                 this.currentPage.setCurrentPage(this.currentPage.currentPage + direction);
+            } else if (oneSlot) {
+                this.currentPage.setCurrentPage(this.currentPage.numPages - 1);
             } else {
                 let newIdx = this.getPageSubIndex() + direction;
                 if (newIdx < 0) {
@@ -87,6 +92,8 @@ export class PageTreeController {
         } else {
             if (this.currentPage.currentPage + 1 < this.currentPage.numPages) {
                 this.currentPage.setCurrentPage(this.currentPage.currentPage + direction);
+            } else if (oneSlot) {
+                this.currentPage.setCurrentPage(0);
             } else {
                 let newIdx = this.getPageSubIndex() + direction;
                 if (newIdx >= this.tree[this.pageIndex].length) {

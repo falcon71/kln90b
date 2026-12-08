@@ -216,6 +216,13 @@ export abstract class WaypointSelector<T extends Facility> implements UiElement 
         return (this.pending ?? this.state.ident).padEnd(this.length, ' ').substring(0, this.length);
     }
 
+    /** Takes every cell out of the cursor's stops, for good: the ident of an ACT page (KLN 89 4-11; #546) */
+    public makeReadonly(): void {
+        for (let i = 0; i < this.length; i++) {
+            this.cell(i).isReadonly = true;
+        }
+    }
+
     /** The cell at the index */
     public cell(index: number): IdentCell {
         return this.children.get(`ident${index}`);

@@ -155,7 +155,7 @@ describe('UserWaypointPersistor', () => {
         expect(slotOf(0)).toContain('CCC');
     });
 
-    it('skips a slot that does not parse', () => {
+    it('adds nothing and returns false when one slot does not parse', () => {
         const a = userFacility('AAA', 10, 20);
         const c = userFacility('CCC', 12, 22);
         manager.getSetting('usr0').set(slot(a));
@@ -163,17 +163,43 @@ describe('UserWaypointPersistor', () => {
         manager.getSetting('usr2').set(slot(c));
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
-        expect(() => persistor.restore()).not.toThrow();
+        expect(persistor.restore()).toBe(false);
 
-        expect(repo.get(a.icaoStruct)).toBeDefined();
-        expect(repo.get(c.icaoStruct)).toBeDefined();
-        expect(repo.size()).toBe(2);
+        expect(repo.size()).toBe(0);
         expect(warn).toHaveBeenCalledTimes(1);
+        //The restore writes nothing: the wipe is the caller's
+        expect(slotOf(0)).toBe(slot(a));
+        expect(slotOf(1)).toBe('garbage');
+    });
 
-        //The unparsable slot counts as taken by nobody: the next add takes it
-        const d = userFacility('DDD', 5, 6);
-        repo.add(d);
-        expect(slotOf(1)).toBe(slot(d));
+    it('returns true for good slots and for no slots at all', () => {
+        expect(persistor.restore()).toBe(true);
+        manager.getSetting('usr4').set(slot(userFacility('AAA', 10, 20)));
+        expect(persistor.restore()).toBe(true);
+        expect(repo.size()).toBe(1);
+    });
+
+    it('wipe removes every user waypoint and empties every slot, the temporary waypoints kept', () => {
+        const a = userFacility('AAA', 10, 20);
+        manager.getSetting('usr0').set(slot(a));
+        persistor.restore();
+        repo.add(userFacility('BBB', 11, 21));
+        const temp = {...userFacility('TMP', 1, 2), region: 'XY', icaoStruct: ICAO.value('U', 'XY', '', 'TMP')};
+        repo.add(temp);
+        manager.getSetting('usr7').set('garbage');
+        expect(slotOf(1)).not.toBe('');
+
+        persistor.wipe();
+
+        expect(repo.get(a.icaoStruct)).toBeUndefined();
+        expect(repo.size()).toBe(1);
+        expect(repo.get(temp.icaoStruct)).toBeDefined();
+        for (let i = 0; i < MAX_USER_WAYPOINTS; i++) {
+            expect(slotOf(i), `usr${i}`).toBe('');
+        }
+        //The slots are free again: the next waypoint takes the first
+        repo.add(userFacility('CCC', 3, 4));
+        expect(slotOf(0)).toContain('CCC');
     });
 
     it('ignores the temporary waypoints and the facilities of the sim database', () => {
@@ -184,16 +210,22 @@ describe('UserWaypointPersistor', () => {
         }
     });
     it.each([
-        ['a latitude out of range', (v2: string) => v2 + ';91;0'],
-        ['a longitude out of range', (v2: string) => v2 + ';0;181'],
+        ['a latitude out of range', (v2: string) => v2 + ';91.0000000;0.0000000'],
+        ['a longitude out of range', (v2: string) => v2 + ';0.0000000;181.0000000'],
         ['empty coordinates', (v2: string) => v2 + ';;'],
         ['a coordinate that is no number', (v2: string) => v2 + ';north;0'],
         ['a missing part', (v2: string) => v2 + ';10'],
-        ['a region that is no user waypoint', () => ICAO.valueToStringV2(ICAO.value('V', 'K1', '', 'ABC')) + ';10;20'],
-    ])('skips a slot with %s', (_name, build) => {
-        manager.getSetting('usr0').set(build(ICAO.valueToStringV2(ICAO.value('U', USER_WAYPOINT, '', 'BAD'))));
+        ['a region that is no user waypoint', () => ICAO.valueToStringV2(ICAO.value('V', 'K1', '', 'ABC')) + ';10.0000000;20.0000000'],
+        ['coordinates without their seven decimals', (v2: string) => v2 + ';10;20'],
+        ['a coordinate in another notation', (v2: string) => v2 + ';1.0000000e1;20.0000000'],
+        ['an ICAO that is no stored V2 string', () => 'U XX    GOOD;10.0000000;20.0000000'],
+    ])('fails the restore on a slot with %s', (_name, build) => {
+        const good = userFacility('GOOD', 1, 2);
+        //The good slot is read first (RESTORE_ORDER): the restore adds nothing even so
+        manager.getSetting('usr0').set(slot(good));
+        manager.getSetting('usr1').set(build(ICAO.valueToStringV2(ICAO.value('U', USER_WAYPOINT, '', 'BAD'))));
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-        persistor.restore();
+        expect(persistor.restore()).toBe(false);
         expect(repo.size()).toBe(0);
         expect(warn).toHaveBeenCalledTimes(1);
     });

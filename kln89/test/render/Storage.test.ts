@@ -415,4 +415,32 @@ describe('the storage of the KLN 89', () => {
             expect(key).toMatch(/^persistent-setting\.KLN89\./);
         }
     });
+
+    it("neither reads nor writes the KLN 90B's fpl keys of the same aircraft", async () => {
+        //A plan of the KLN 90B in its V2 format, of waypoints the data base has
+        const kln90bPlan = v2('V', 'LS', 'KLO') + v2('V', 'LS', 'TRA');
+        const kln90bPlans = {...KLN90B_STORAGE, 'TEST.profile_1.fpl1': kln90bPlan};
+        const read = vi.spyOn(globalThis as any, 'GetStoredData');
+        let props: PageProps | undefined;
+        const unit = await bootUnit({
+            storage: kln90bPlans,
+            facilities: testDatabase(),
+            beforeInit: core => core.bus.getSubscriber<PropsReadyEvent>().on('propsReady').handle(p => props = p),
+        });
+        expect(props!.memory.flightplans[1].getLegs()).toEqual([]);
+        unit.panel.power();
+        await unit.ticks(4);
+        unit.panel.power();
+        await unit.ticks(4);
+
+        const storage = unit.storage();
+        expect(storage['TEST.profile_1.fpl1']).toBe(kln90bPlan);
+        for (const key of Object.keys(storage).filter(key => !(key in kln90bPlans))) {
+            expect(key).toMatch(/^KLN89\./);
+            expect(storage[key]).not.toBe(kln90bPlan);
+        }
+        for (const [key] of read.mock.calls) {
+            expect(key).toMatch(/^persistent-setting\.KLN89\./);
+        }
+    });
 });

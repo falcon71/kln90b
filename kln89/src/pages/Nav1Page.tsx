@@ -7,7 +7,7 @@ import {FourLinePage} from "./FourLinePage";
 import {CursorController} from "./CursorController";
 import {CyclicField} from "../controls/selects/CyclicField";
 import {deviationText} from "../controls/displays/DeviationIndicator";
-import {ACTIVE_ARROW, DEGREE, formatBearing3} from "../data/Format";
+import {ACTIVE_ARROW, DEGREE, formatBearing3, formatEte} from "../data/Format";
 import {UnitFormat} from "../data/UnitFormat";
 
 /** The left cell of the Direct To symbol and the arrow before the active waypoint (docs/font.md) */
@@ -24,8 +24,6 @@ const VNAV_OFF = 'Vnv Off  ';
 
 /** The six cells of the value of `Fly` without a cross track distance */
 const INVALID_FLY = '  --.-';
-/** The ETE without a value; NAV 3's ETA is dashed where it is */
-export const INVALID_ETE = '--:--';
 /** The cells of the ETE in line 4: right-aligned to the last cell */
 const ETE_CELLS = 6;
 /** The largest number the six cells of `Fly` show as a whole number */
@@ -56,26 +54,6 @@ export function formatFly(value: number | null): string {
         text = String(Math.min(Math.round(distance), MAX_FLY));
     }
     return text.padStart(6, ' ');
-}
-
-/**
- * The ETE of NAV 1, five cells at most: h:mm with the minutes truncated, `:ss` below one minute, the seconds truncated
- * (the trainer, 2026-12-06: 14.7 NM at 179 kt showed `0:04`, `:59` to `:00` below one minute). Dashes for none, and
- * from 100 hours on, as the KLN 90B's duration (a call)
- */
-export function formatEte(seconds: Seconds | null): string {
-    if (seconds === null || !Number.isFinite(seconds) || seconds < 0) {
-        return INVALID_ETE;
-    }
-    if (seconds < 60) {
-        return `:${String(Math.floor(seconds)).padStart(2, '0')}`;
-    }
-    const minutes = Math.floor(seconds / 60);
-    const hours = Math.floor(minutes / 60);
-    if (hours >= 100) {
-        return INVALID_ETE;
-    }
-    return `${hours}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
 /**

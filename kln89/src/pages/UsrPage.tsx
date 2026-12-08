@@ -13,7 +13,7 @@ import {reportErrors} from "@klncore/ErrorEvent";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {PageProps, UIElementChildren} from "./Page";
 import {CursorController, Field} from "./CursorController";
-import {WaypointPage} from "./WaypointPage";
+import {ActContext, WaypointPage} from "./WaypointPage";
 import {RankField} from "../controls/RankField";
 import {NearestType} from "../data/navdata/NearestLists";
 import {FourLinePage} from "./FourLinePage";
@@ -91,9 +91,11 @@ export abstract class UsrPage extends WaypointPage<UserFacility> {
      * @param props the services
      * @param approval the waypoint to show for its approval, outside the type's state (WaypointConfirmPage)
      * @param own a state of the page's own in place of the type's (WaypointPage)
+     * @param act makes the page an ACT page (ActPage); its state is the page's own, without a creation
      */
-    protected constructor(props: PageProps, approval: UserFacility | null, protected readonly own: UsrPageState | null) {
-        super(props, approval, own);
+    protected constructor(props: PageProps, approval: UserFacility | null, protected readonly own: UsrPageState | null,
+                          act: ActContext | null = null) {
+        super(props, approval, own, act);
         if (!this.isApproval()) {
             const replaced = newestPage.get(this.state());
             if (replaced !== undefined && this.facility === null) {
@@ -121,6 +123,11 @@ export abstract class UsrPage extends WaypointPage<UserFacility> {
 
     public nearestType(): NearestType {
         return 'USR';
+    }
+
+    /** `U` in cell 18 of the ACT row (KLN 89 4-11) */
+    protected actValue(facility: UserFacility): string {
+        return '  U    ';
     }
 
     /** The creation in progress, null while none runs; always null on a page shown for its approval */
@@ -315,9 +322,10 @@ export class Usr1Page extends UsrPage {
      * @param props the services
      * @param approval the waypoint to show for its approval, outside the type's state (WaypointConfirmPage)
      * @param own a state of the page's own in place of the type's (WaypointPage)
+     * @param act makes the page an ACT page (ActPage)
      */
-    constructor(props: PageProps, approval: UserFacility | null = null, own: UsrPageState | null = null) {
-        super(props, approval, own);
+    constructor(props: PageProps, approval: UserFacility | null = null, own: UsrPageState | null = null, act: ActContext | null = null) {
+        super(props, approval, own, act);
         const bearingTo = props.memory.bearingTo;
         this.children = new UIElementChildren<Usr1Children>({
             ident: this.newSelector(),
@@ -391,7 +399,7 @@ export class Usr1Page extends UsrPage {
         const c = this.children;
         return (
             <pre>
-                {this.arrowCell()}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}{'\n   '}
+                {this.rowZero(<span>{this.arrowCell()}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}</span>)}{'\n   '}
                 {c.get('latitude').render()}{'  \n   '}
                 {c.get('longitude').render()}{'  \n'}
                 {c.get('bearing').render()}{'  '}
@@ -404,7 +412,8 @@ export class Usr1Page extends UsrPage {
      * coordinates are stops only in a creation
      */
     protected redraw(): void {
-        const readonly = this.facility === null && this.creation === null;
+        //No coordinate takes the cursor on ACT 1 (the KLN 89 trainer, 2026-11-29, #546)
+        const readonly = (this.facility === null && this.creation === null) || this.isAct();
         this.children.get('latitude').isReadonly = readonly;
         this.children.get('longitude').isReadonly = readonly;
         this.children.get('bearing').isReadonly = this.facility === null;
@@ -481,9 +490,10 @@ export class Usr2Page extends UsrPage {
      * @param props the services
      * @param approval the waypoint to show for its approval, outside the type's state (WaypointConfirmPage)
      * @param own a state of the page's own in place of the type's (WaypointPage)
+     * @param act makes the page an ACT page (ActPage)
      */
-    constructor(props: PageProps, approval: UserFacility | null = null, own: UsrPageState | null = null) {
-        super(props, approval, own);
+    constructor(props: PageProps, approval: UserFacility | null = null, own: UsrPageState | null = null, act: ActContext | null = null) {
+        super(props, approval, own, act);
         this.children = new UIElementChildren<Usr2Children>({
             ident: this.newSelector(),
             rank: this.newRankField(),
@@ -666,7 +676,7 @@ export class Usr2Page extends UsrPage {
         const c = this.children;
         return (
             <pre>
-                {this.arrowCell()}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}{'\n Ref:    '}
+                {this.rowZero(<span>{this.arrowCell()}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}</span>)}{'\n Ref:    '}
                 {c.get('reference').render()}{'  \n Rad:   '}
                 {c.get('radial').render()}{'  \n Dis:  '}
                 {c.get('distance').render()}{'  '}
@@ -688,7 +698,8 @@ export class Usr2Page extends UsrPage {
 
     /** The fields draw themselves; without a waypoint Ref, Rad and Dis are cursor stops only in the R/D form */
     protected redraw(): void {
-        const readonly = this.facility === null && this.creation === null;
+        //Ref, Rad and Dis take no cursor on ACT 2 (the KLN 89 trainer, 2026-11-29, #546)
+        const readonly = (this.facility === null && this.creation === null) || this.isAct();
         this.children.get('reference').isReadonly = readonly;
         this.children.get('radial').isReadonly = readonly;
         this.children.get('distance').isReadonly = readonly;
@@ -743,9 +754,10 @@ export class Usr3Page extends UsrPage {
      * @param props the services
      * @param approval the waypoint to show for its approval, outside the type's state (WaypointConfirmPage)
      * @param own a state of the page's own in place of the type's (WaypointPage)
+     * @param act makes the page an ACT page (ActPage)
      */
-    constructor(props: PageProps, approval: UserFacility | null = null, own: UsrPageState | null = null) {
-        super(props, approval, own);
+    constructor(props: PageProps, approval: UserFacility | null = null, own: UsrPageState | null = null, act: ActContext | null = null) {
+        super(props, approval, own, act);
         this.remarkRows = new RemarkRows(props, () => this.facility);
         const [line1, line2, line3] = this.remarkRows.lines();
         this.children = new UIElementChildren<Usr3Children>({
@@ -767,7 +779,7 @@ export class Usr3Page extends UsrPage {
         const c = this.children;
         return (
             <pre>
-                {this.arrowCell()}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}{'\n'}
+                {this.rowZero(<span>{this.arrowCell()}{c.get('ident').render()}{' '}{c.get('rank').render()}{' '.repeat(8)}</span>)}{'\n'}
                 {c.get('line1').render()}{'\n'}
                 {c.get('line2').render()}{'\n'}
                 {c.get('line3').render()}
@@ -893,7 +905,7 @@ export class Usr0Page extends UsrPage {
         const c = this.children;
         return (
             <pre>
-                {this.arrowCell()}{c.get('ident').render()}{' USR at:  \n '}
+                {this.rowZero(<span>{this.arrowCell()}{c.get('ident').render()}{' USR at:  '}</span>)}{'\n '}
                 {c.get('latLon').render()}{'  \n '}
                 {c.get('radDis').render()}{'  \n '}
                 {c.get('presentPos').render()}{'   '}

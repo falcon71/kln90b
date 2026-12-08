@@ -298,7 +298,7 @@ export class StatusColumn implements UiElement {
         if (page.isCursorActive()) {
             return CURSOR_ON;
         }
-        return page.pageType === null ? ' '.repeat(STATUS_COLUMNS) : pageId(page.pageType, page.pageNumber, page.numPages > 1);
+        return page.pageType === null ? ' '.repeat(STATUS_COLUMNS) : pageId(page.pageType, page.pageNumber, page.hasMoreScreens());
     }
 
     /** Ends the subscriptions; MainPage calls it when it is destroyed */

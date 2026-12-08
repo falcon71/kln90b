@@ -2,7 +2,7 @@ import {FSComponent, VNode, VorFacility} from "@microsoft/msfs-sdk";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {PageProps, UIElementChildren} from "./Page";
 import {CursorController} from "./CursorController";
-import {WaypointPage} from "./WaypointPage";
+import {ActContext, WaypointPage} from "./WaypointPage";
 import {RankField} from "../controls/RankField";
 import {NearestType} from "../data/navdata/NearestLists";
 import {WaypointPageState} from "../data/VolatileMemory";
@@ -41,6 +41,11 @@ export abstract class VorPage extends WaypointPage<VorFacility> {
 
     public nearestType(): NearestType {
         return 'VOR';
+    }
+
+    /** The frequency right aligned to cell 22 of the ACT row (KLN 89 4-11, figure 4-39), on ACT 1 and ACT 2 alike */
+    protected actValue(facility: VorFacility): string {
+        return facility.freqMHz.toFixed(2).padStart(7, ' ');
     }
 }
 
@@ -81,9 +86,10 @@ export class Vor1Page extends VorPage {
     /**
      * @param props the services
      * @param approval the waypoint to show for its approval, outside the type's state (WaypointConfirmPage)
+     * @param act makes the page an ACT page (ActPage)
      */
-    constructor(props: PageProps, approval: VorFacility | null = null) {
-        super(props, approval);
+    constructor(props: PageProps, approval: VorFacility | null = null, act: ActContext | null = null) {
+        super(props, approval, null, act);
         const bearingTo = props.memory.bearingTo;
         this.children = new UIElementChildren<Vor1Children>({
             ident: this.newSelector(),
@@ -109,7 +115,7 @@ export class Vor1Page extends VorPage {
         const l = this.layout;
         return (
             <pre>
-                {this.arrowCell()}{c.get('ident').render()}{'   '}{c.get('rank').render()}{' '}{c.get('frequency').render()}{' \n'}
+                {this.rowZero(<span>{this.arrowCell()}{c.get('ident').render()}{'   '}{c.get('rank').render()}{' '}{c.get('frequency').render()}{' '}</span>)}{'\n'}
                 {c.get('name').render()}{'  \n'}
                 {l.plain('latitude', ['   ', c.get('latitude').render(), '  '])}
                 {l.nearestPart('blank', BLANK_ROW)}{'\n'}
@@ -157,9 +163,10 @@ export class Vor2Page extends VorPage {
     /**
      * @param props the services
      * @param approval the waypoint to show for its approval, outside the type's state (WaypointConfirmPage)
+     * @param act makes the page an ACT page (ActPage)
      */
-    constructor(props: PageProps, approval: VorFacility | null = null) {
-        super(props, approval);
+    constructor(props: PageProps, approval: VorFacility | null = null, act: ActContext | null = null) {
+        super(props, approval, null, act);
         const bearingTo = props.memory.bearingTo;
         this.children = new UIElementChildren<Vor2Children>({
             ident: this.newSelector(),
@@ -179,7 +186,7 @@ export class Vor2Page extends VorPage {
         const c = this.children;
         return (
             <pre>
-                {this.arrowCell()}{c.get('ident').render()}{'   '}{c.get('rank').render()}{' '.repeat(8)}{'\nMag Var  '}{c.get('magvar').render()}{'  \n'}
+                {this.rowZero(<span>{this.arrowCell()}{c.get('ident').render()}{'   '}{c.get('rank').render()}{' '.repeat(8)}</span>)}{'\nMag Var  '}{c.get('magvar').render()}{'  \n'}
                 {' '.repeat(16)}{'\n'}
                 {c.get('bearing').render()}{'  '}
             </pre>
