@@ -1,72 +1,52 @@
-/// <reference types="node" />
-import path from 'path';
-import {Canvas as SkiaCanvas, createCanvas, GlobalFonts} from '@napi-rs/canvas';
-
-const ASSETS = path.resolve(process.cwd(), 'resources/html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B/Assets');
+import {onTestFinished, vi} from 'vitest';
+import {MAP_GRIDS} from '../../../src/controls/Canvas';
 
 /**
- * happy-dom has no 2D canvas (getContext('2d') returns null). This backs every canvas element with a Skia canvas of the
- * same size and registers the instrument's fonts under the names KLN90B.scss gives them.
+ * The map of a canvas (NAV 5, Super NAV 5, APT 3) as rows of '#' (lit) and '.' (dark), one character per pixel of the
+ * map: the grid the canvas was drawn from last (#577). happy-dom has no 2D canvas, so nothing is painted in the tests;
+ * the grid is what the sim would paint, ZOOM_FACTOR canvas pixels per character.
+ * @param el the canvas element of the map
  */
-export function installCanvas(g: any): void {
-    GlobalFonts.registerFromPath(path.join(ASSETS, 'kln90b.ttf'), 'KLN90B');
-    GlobalFonts.registerFromPath(path.join(ASSETS, 'kln90b-map.ttf'), 'KLN90BMap');
-    const backing = new WeakMap<object, SkiaCanvas>();
-    g.HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string) {
-        if (type !== '2d') return null;
-        let canvas = backing.get(this);
-        if (canvas === undefined || canvas.width !== this.width || canvas.height !== this.height) {
-            canvas = createCanvas(this.width, this.height);
-            backing.set(this, canvas);
-        }
-        return canvas.getContext('2d');
-    };
-}
-
-/**
- * The canvas as rows of '#' (lit) and '.' (dark). A pixel is lit when its alpha reaches the threshold, which keeps
- * Skia's antialiased text edges stable.
- * @param el
- * @param threshold 0-255
- */
-export function canvasToAscii(el: HTMLCanvasElement, threshold = 128): string {
-    const ctx = el.getContext('2d') as unknown as CanvasRenderingContext2D;
-    const {data, width, height} = ctx.getImageData(0, 0, el.width, el.height);
-    const rows: string[] = [];
-    for (let y = 0; y < height; y++) {
-        let row = '';
-        for (let x = 0; x < width; x++) {
-            row += data[(y * width + x) * 4 + 3] >= threshold ? '#' : '.';
-        }
-        rows.push(row);
+export function mapRows(el: HTMLCanvasElement | null): string[] {
+    if (el === null) {
+        throw new Error('mapRows: no canvas; is a map page shown?');
     }
-    return rows.join('\n');
+    const grid = MAP_GRIDS.get(el);
+    if (grid === undefined) {
+        throw new Error('mapRows: the map of this canvas was never drawn');
+    }
+    return grid.rows();
+}
+
+/** mapRows as one text, a row per line ending in a line break: the form of a map's file snapshot */
+export function mapText(el: HTMLCanvasElement | null): string {
+    return mapRows(el).join('\n') + '\n';
 }
 
 /**
- * The maps draw in blocks of ZOOM_FACTOR (4) canvas pixels (Canvas.tsx), so one character per block gives the pixels
- * the pilot sees and makes a map snapshot readable. A block is lit when at least half of its pixels are: the lines and
- * icons fill whole blocks, but where the map font lands within its block depends on the Skia version (@napi-rs/canvas
- * 1.0 drew every label one canvas row low), and lighting a block for any lit pixel would then draw each stroke of a
- * letter two pixels thick. Takes the output of canvasToAscii; a block cut off at the right or bottom edge counts the
- * pixels it has.
+ * Gives every canvas element a fake 2D context of its own until the test ends (happy-dom has none), so that a test can
+ * count how often each canvas was painted. A paint clears the canvas once (BlockPainter), so the paints of an element
+ * are the clears of its context. Returns the count of an element; 0 for one never painted.
  */
-export function downsampled(ascii: string, block = 4): string {
-    const rows = ascii.split('\n');
-    const out: string[] = [];
-    for (let y = 0; y < rows.length; y += block) {
-        let line = '';
-        for (let x = 0; x < rows[y].length; x += block) {
-            let lit = 0;
-            let all = 0;
-            for (const row of rows.slice(y, y + block)) {
-                const cells = row.slice(x, x + block);
-                all += cells.length;
-                for (const cell of cells) if (cell === '#') lit++;
+export function countPaints(): (el: HTMLCanvasElement) => number {
+    const contexts = new Map<HTMLCanvasElement, { clearRect: () => void, fillRect: () => void, fillStyle: string, clears: number }>();
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
+        .mockImplementation(function (this: HTMLCanvasElement, type: string) {
+            if (type !== '2d') {
+                return null;
             }
-            line += 2 * lit >= all ? '#' : '.';
-        }
-        out.push(line);
-    }
-    return out.join('\n') + '\n';
+            let ctx = contexts.get(this);
+            if (ctx === undefined) {
+                const fake = {
+                    clears: 0, fillStyle: '', fillRect: () => undefined, clearRect: () => {
+                        fake.clears++;
+                    },
+                };
+                ctx = fake;
+                contexts.set(this, ctx);
+            }
+            return ctx;
+        } as unknown as typeof HTMLCanvasElement.prototype.getContext);
+    onTestFinished(() => getContext.mockRestore());
+    return el => contexts.get(el)?.clears ?? 0;
 }

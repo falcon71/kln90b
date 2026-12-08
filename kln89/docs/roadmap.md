@@ -273,7 +273,7 @@ design says that it is one.
 | 8b | The message page, NAV 2, NAV 3 and the active waypoint over a power cycle | done, 2026-12-07 |
 | 9 | Outputs to the aircraft | done, 2026-12-07 |
 | 10 and 11 | Flight plan pages, and flying the flight plan | done, 2026-12-08 |
-| 12 | The NAV 4 map | open |
+| 12 | The NAV 4 map | done, 2026-12-08 |
 | 13 | Leg and OBS mode, CDI scale, magnetic variation | open |
 | 14 | Altitude pages, altitude alerting and VNAV | open |
 | 15 | Calculator pages | open |
@@ -1365,6 +1365,106 @@ the flashing arrow on FPL 0 during the alert, and flight tests of the plan. Agai
 
 ### 12. The NAV 4 map
 
+**Done 2026-12-08** on the branch `kln89-session12-map`, widened by the maintainer at its start to two issues of the
+KLN 90B, #576 and #577, so that both units draw their maps the same way. The design is
+[docs/superpowers/specs/2026-12-08-session-12-nav4-map-design.md](../../docs/superpowers/specs/2026-12-08-session-12-nav4-map-design.md),
+the plan [docs/superpowers/plans/2026-12-08-session-12-nav4-map.md](../../docs/superpowers/plans/2026-12-08-session-12-nav4-map.md),
+both in the root because they concern the core and both units, and [docs/architecture.md](architecture.md) describes
+what was built (UI 0 to UI 5, UI 9, UI 11, Core 4, Core 6, Part 3), [docs/font.md](font.md) the map's drawing ("The
+NAV 4 map"). Two probes in the sim before the design chose how a map is drawn (design, section 4): a canvas in the lit
+layer, painted with copies of one pre-drawn dot of the font's size, looked like the font's dots, and a grid of lit
+pixels painted only when it changed cost less and spiked less than the KLN 90B's way. The KLN 90B changed first, each
+cut and each move a commit of its own:
+
+- **The tooling of the glyph tables** moved to the core: the one parser (`klncore/src/font/GlyphTable.ts`, which the
+  build tools, the tests and the maps at runtime use) and the TrueType writer (`klncore/tools/font/truetype.mts`),
+  with their tests.
+- **#576** (`fixes #576`): the KLN 90B's two fonts, until then committed binaries without a source, became the glyph
+  tables `kln90b/font/matrix.glyphs` and `map.glyphs`, read once from the old files (evidence `font`), and its build
+  writes the cell font from them. Every glyph renders as before (`FontReference.test.ts`, against a reference written
+  from the old files), and the advances are the old ones code point by code point (`FontTables.test.ts`). The parser
+  learned pictures of more rows than a cell and the header attributes `left=` and `advance=`; each unit passes its own
+  evidence words.
+- **#577** (`fixes #577`): NAV 5, Super NAV 5 and APT 3 draw on a grid of lit pixels, symbols and labels plotted from
+  the map table with the one-pixel dark outline, all lines first, and the labels at the corner away from the aircraft
+  (on APT 3 from the middle of the map), as the KLN 89 trainer showed; the canvas is painted only when the grid
+  changed. The map font left the package. The KLN 90B's map snapshots changed only by the outline, the order and the
+  labels.
+- **The cut and the move** of the drawing: the KLN 90B's sizes and painting were taken out of the classes
+  (`MapPixelPainter`, the shortening, the glyphs), then the drawing moved to `klncore/src/map/` (`PixelGrid`,
+  `MapGlyphs`, `LabelPlacement`, `MapDrawContext.ts`). Later `klncore/tools/glyphsAsText.mjs`, the import of a glyph
+  table as text, moved from `kln90b` to the core for the KLN 89's map.
+
+The KLN 89 then has NAV 4: the map over the page area and all 40 dot rows, with FPL 0's legs and waypoints, the Direct
+To line, the aircraft, the nearest VORs and airports and the five nearest special use airspaces, the labels at the
+trainer's corner with its flip; north, desired track and track up, NAV 4 leaving the page cycle in TK up without a
+track; the range with its list in NM and km, and AUTO; the cursor, `Menu?`, the menu and the declutter; status row 3
+as a field of four choices; the scan through FPL 0 that sets the Direct To default; its settings kept over a power
+cycle; and a flight test of AUTO and the legs through a sequencing. The frame got a map layer, a grid of text rows
+shifted 4 dot rows down, a field a page lends to status row 3, the pull and the push of the inner knob told to the
+page, a page told when it shows again, and pages that can be unavailable. Against the plan and the roadmap's block:
+
+- **For the maintainer at the close:**
+    - **Nothing of the session was seen in the sim** but the two probes of the design's section 4. The KLN 90B's fonts
+      built from the tables (#576), its maps on the grid and their paint when changed (#577), and NAV 4 as the unit
+      draws it (its dots, the canvas in the map layer, the shifted text and its underline) are worth a look.
+    - **Super NAV 5's labels** now often stand below their symbols and are clipped at the bottom edge, where the old
+      scoring kept them on the map, and a later label can cut an earlier airport's symbol (`superNav5Route.txt`:
+      `KAAA` over `KAAB`): the consequence of the trainer's rule, which the maintainer chose for both units.
+    - **A package folder built before #577** still holds `kln90b-map.ttf`, which its `layout.json` lists: the build
+      does not empty its target, so a release is built into an empty folder (kln90b/docs/font.md).
+    - **NAV 4 leaves the cycle below 2 kt** (ruling 11 of the session): the trainer's "1 and 2 kt" were its SET 1
+      inputs, which the unit read as `0kt` and `TK ---`, so both are the 1 kt case, and the unit's own track rule (a
+      track from 2 kt, 3-43) draws the line.
+- **The maintainer's decisions of the session:** the grid of lit pixels and its painting when changed (design,
+  section 4, approach A); both units the same (#576, #577), the label placement of the KLN 89 trainer replacing the KLN
+  90B's nine positions, and the KLN 90B's maps drawing all lines first; SUA off at every power-on.
+- **The rulings of the build** (the ledger of the session): the canvas paints nothing where no 2D context exists, and
+  the tests read the grid (happy-dom has none); the parser's evidence words a required parameter, each unit's own; the
+  place of a label counted on lit pixels from the symbol's lit box, in both units; the trainer's dump wins over the
+  plan's picture of the left cross-track arrow; TK up needs a fix and a track, not an active waypoint; the VOR and the
+  airport layers leave out a waypoint of FPL 0 and the Direct To's target, which the plan's layer draws as its square;
+  AUTO computed again when the menu changes the orientation; NAV 4's availability by the unit's 2 kt track rule.
+- **Settled by the build:** the KLN 89's symbols are centered on their lit rows, by a subclass of the core's context
+  (`symbolLeft` and `symbolTop` became protected in the core); `BoundaryUtils.rings` is public for the SUA outline;
+  the map is computed every fourth display tick, counted from the page's first tick, so up to a second behind the
+  engine; the left cross-track arrow is the trainer's picture within its six lit columns.
+- **Deviations from the plan's files:** `FourLinePage.renderMapLayer()` and a map layer in `MainPage` (a shifted element
+  inside the placed page area would be a placed element inside another); the glyph `orientation-arrow` (U+E024), the
+  menu's up arrow one dot column left, which the cell grid cannot place otherwise; `KLN89BCore.onKeyboardClick`, so
+  that a click on NAV 4's row 3 starts no keyboard mode; `FourLinePage.shownAgain()` with `MainPage`'s
+  `tellUncoveredPage`, so that the scan field returns to the active waypoint when the Direct To page closes over NAV 4;
+  the import of a glyph table as text in `kln90b` first, moved to the core with the KLN 89's map as a move of its own;
+  the reader's tests of the shifted grid in the reader's own test file.
+- **Existing tests changed:** the KLN 90B's map snapshots (`nav5Route.txt`, `nav5ArcEndOffCircle.txt`,
+  `superNav5Route.txt`, `apt3Diagram.txt`) by the outline, the order and the labels; `CanvasDrawContext.test.ts`
+  became `MapPixelContext.test.ts` on the grid, its tests of the nine label positions gone with the scoring; the
+  harness's Skia reading of a map (`canvasToAscii`, `downsampled`) and its tests gave way to `mapRows`;
+  `@napi-rs/canvas` stays for the font reference. On the KLN 89: the font tests without the map font, the
+  stylesheet tests with the canvas, `PageTrees.test.ts`, `PageSelection.test.ts` and `PageStacks.test.ts` with NAV 4
+  built, `VolatileMemory.test.ts`, `KLN89BUserSettings.test.ts` and `Storage.test.ts` with NAV 4's state and
+  settings, and the screen reader's tests with the shifted grid.
+- **The entries of "Left for later" under session 12** are done: the SUA list was built for the map and the map uses
+  it; `NearestLists.list(type)`, which copies its list, was measured with the map's redraw (below), and the two copies
+  a redraw makes cost nothing measurable, so the lists keep their copy.
+- **The trainer check of the session** (2026-12-08, before the design, with a follow-up the same day on the labels'
+  corner, the nearest layers, AUTO's margin, the text over the map, row 3 and TK up at low speed): in
+  [the trainer record](../../docs/kln89-trainer-record.md) (the block of session 12) with its report
+  `docs/kln89-trainer-data/2026-12-08/report-session-12-nav4.md`. One label reading stays unexplained ("Left for
+  later").
+- **The tick cost,** measured on 2026-12-08 with a throwaway benchmark in Node over the flight harness: FPL 0 of 20
+  waypoints, the aircraft on its 11th leg; nine airports and nine VORs in the lists; five SUA areas (a Class B of three
+  sectors of 57, 49 and 57 vectors, and four areas of 61 to 81 vectors); VOR, APT and SUA on; north, DTK and TK up at
+  AUTO, 10, 30 and 60 NM (319 to 788 lit pixels); 1000 redraws after 50 left out, three runs.
+    - The redraw, the grid's computation: median 0.11 to 0.15 ms, at most 0.51 ms. With the paint loop over a context
+      that only counts the copies (Node has no canvas): median 0.12 to 0.16 ms, at most 0.54 ms. The page's display
+      tick with a redraw in it: median 0.12 to 0.16 ms, at most 0.56 ms.
+    - The two copies of `NearestLists.list` a redraw makes: below 0.001 ms at the median, at most 0.03 ms.
+    - At ten times slower the worst case is about 5.6 ms, well under the bar of 33 ms. The sim's own numbers of the
+      design's probes stand beside them: painting 1180 dots cost 0.6 to 1.2 ms there, and a busy map painted when it
+      changed had a median of 1.4 to 2.0 ms and a maximum of 2.4 to 4.0 ms. happy-dom stands in for Coherent GT's DOM.
+- **The calls of the session** are in "Left for later" ("No source: the calls of session 12").
+
 **Goal:** the moving map.
 
 - **Guide:** 3-40 to 3-45.
@@ -1373,7 +1473,7 @@ the flashing arrow on FPL 0 during the alert, and flight tests of the plan. Agai
   the declutter; the status column of NAV 4 with its cyclic row; the scan through FPL 0 and its Direct To default.
 - **Starts from:** `controls/Canvas.tsx`, `pages/left/Nav5Page`, `SuperNav5Page`, `data/MapRanges.ts`,
   `controls/selects/SuperNav5*`, `MapOrientationSelector`, `test/harness/render/canvas.ts`, `mapRecorder.ts`; the
-  map font of `font/map.glyphs`.
+  pictures of the map in `font/map.glyphs`.
 - **Watch:** a map dot must be a dot of the display, so the drawing technique is the first decision (font.md);
   prototype the picture beside a reference before building; the approach behavior of the map waits for session 19.
   The display no longer clips what is drawn in it (font.md, "The look"): a map that draws past the dot matrix
@@ -1601,16 +1701,6 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-**Session 12:**
-
-- `NearestLists.list(type)` returns a new copy at every call (the core's `getNearestList()` slices its list), and the
-  waypoint pages call it in every display tick and `NearestStateTick` in every calculation tick. The cost measured in
-  session 7a is far below the bar, but the root CLAUDE.md asks for no allocation in a hot path; when the map reads the
-  lists in its redraw, measure it with the map's tick cost and give the lists a read without the copy if it shows.
-- The SUA areas of the map (3-40 to 3-45) come from `NearestSuaList` (`props.nearestSua`, session 7b): the five
-  nearest special use airspaces, with their areas' sectors, kept in the background, which was built for the map too
-  (design of session 7b, section 5). `list()` returns the same objects until the next search, without a copy.
-
 **Session 13:**
 
 - The mode field as the cursor's stop counter-clockwise from `APT?` on the NRST menu and from the length on SET 6
@@ -1647,8 +1737,13 @@ What a session could not finish, under the session that will take it.
 - Whether a full FPL 0 in OBS mode refuses with `Fpl Is Full` or asks to make room: the trainer check of 2026-12-07
   did not try it (`roomSteps` decides as in Leg mode now).
 - NAV 1's line of a plan leg without a from waypoint, after OBS back to Leg (the arrow and `GRB` on the trainer, #495):
-the
-  from cells stay blank until then (`Nav1Page.tsx`, a call of the build).
+  the from cells stay blank until then (`Nav1Page.tsx`, a call of the build).
+- The mode field `Leg` as the cursor's stop on NAV 4 after status row 3, counter-clockwise (design of session 12,
+  section 8.7): it goes before `row3` in `Nav4Page`'s children; the outer knob stops at row 3 until then.
+- NAV 4 in OBS mode: CRSR lands first on the OBS course in status row 2 (cells 3 to 5), then on row 3, `Menu?` and the
+  range (the trainer, 2026-12-08, F5); what the map draws in OBS mode (design of session 12, section 2); and the DTK
+  choice of status row 3, which shows the course of line 3 in OBS mode (3-41). NAV 4 is built and tested in Leg mode
+  only until then.
 
 **Session 14:**
 
@@ -1661,6 +1756,8 @@ the
 **Session 16:**
 
 - The Fuel on Board page of the start-up (3-7).
+- The heading-up orientation of NAV 4 (`HDG`, 3-43), with the heading input: the menu offers north, DTK and TK up until
+  then, as the trainer, which has no heading input, shows (design of session 12, section 2).
 - The `panel.xml` keys of the air data computer and of the heading input; `KLN89BPlaneSettings` holds them as
   constants until then (none of either). With the heading input, decide whether the KLN 89 gets a runtime override of
   it, as the KLN 90B's `L:KLN90B_HeadingInput` (design of session 9, section 2); `SimVarSync` has none until then.
@@ -1736,7 +1833,9 @@ the
 **No session: a look in the sim.** The maintainer's next look at the KLN 89 in an aircraft, for what the tests cannot
 show (session 8b, design section 7.6): whether the dashes he saw on the waypoint pages in the sim are gone now that the
 boot waits for the last active waypoint, and how long the Power-On page of a start with the engine running stays while
-the sim's facility database initializes.
+the sim's facility database initializes. And NAV 4 as the unit draws it, of which only the probes of its design were
+seen (design of session 12, section 4): the dots of `DotPainter` beside the font's, the canvas in the map layer, the
+text on the shifted grid with its underline, and the paint when the grid changed.
 
 **No source: a searching receiver on OTH 2.** Whether a searching KLN 89 lists the satellites it searches on OTH 2 is
 not known from any source (see "Against the plan" of block 3). The list of a unit with a fix looked right to the
@@ -1900,6 +1999,41 @@ to a later plan waypoint (the check of 2026-12-07 tried a Direct To to waypoint 
 underline of the delete question on a numbered plan, which the check once saw over cells 7 to 21 (`Del A     ?  122`)
 where every other reading and the unit have cells 7 to 17.
 
+**No source: the calls of session 12** (design, section 12, the ledger of the build and the build). They stay as
+built until a source says otherwise: no map without a fix; DTK up with nothing active north up; AUTO with nothing
+active keeping its range, and 10 NM as its first range after a power-on; with nothing active the plan's waypoints with
+their squares and labels and no legs; AUTO's vertical limits (0.9 R to choose, 1 R to keep) and its kept range (2.6 R
+horizontally, from one reading); AUTO computed again when the menu changes the orientation; the map computed once per
+calculation tick, counted in display ticks and so up to a second behind the engine, and at once after an input,
+without the trainer's picture a step behind its range text; an area's outline by a mask of its sectors, without the
+borders between them and along the map's edges; the SUA outline solid; the nearest layers drawn before the plan; a
+waypoint of FPL 0 or the Direct To's target left out of the VOR and airport layers, drawn once as its square; a
+label's flip on a line, from one reading; the flip judged on the label's box grown by one pixel; a label's box judged
+only inside the map, so that a label whose corner is taken may flip off the map and vanish; a label's place counted
+on lit pixels from the symbol's lit box, also for the KLN 90B's symbols; a label without a symbol (a runway end) at the
+same distances from a box of one pixel; a character the map table lacks blank and as wide as most of its glyphs; the
+middle of APT 3's map as the reference of its labels (KLN 90B); TK up with a fix and a track also with nothing active;
+the cross-track of row 3 clamped at 99.9, in the unit of SET 8, `--.-` without a value and its arrow cell blank; the
+groundspeed of row 3 ` --kt` without a fix and clamped at 999; the DTK of row 3 dashed with nothing active, and a
+stored choice outside the four showing the groundspeed; the menu's orientation item `---°` in DTK up with nothing
+active; the range off the cursor darkening only the cells of its text; a range off the list (a setting of another
+version) stepping from the nearest range below it and labeled in km by conversion; the declutter ended by a NAV 4
+built anew, and kept over a page pushed over NAV 4 and closed again; a NAV 4 built anew with its menu closed; keyboard
+mode on NAV 4 only by `EVT_KEYBOARD`, a click on the cells of `*CRSR*` doing nothing while row 3 is a field; the scan
+field steady, its shorter idents left-aligned, blank with nothing active and then no Direct To default, taking the
+active waypoint once there is one, and stepping into FPL 0 from either end when blank; the scan counterclockwise the
+same steps backwards, and wrapping without an off-plan target; a scanned waypoint that FPL 0 no longer holds at its
+index falling back to the active waypoint at once, also for D->; the scan field kept while the cursor is turned on and
+the menu opened with the knob pulled; a pull or a push under a full-screen page taken up in NAV 4's next display tick,
+and the page told nothing under one; a pulled knob that closes the Direct To page with its cursor off stepping from the
+active waypoint; NAV 4 told it shows again only after a pop of the page on top, not after the message page closes; NAV
+1 counterclockwise to NAV 3 past an unavailable NAV 4, and the knobs doing nothing when no other page or type is
+available.
+
+**No source: open trainer questions of session 12.** Worth a look when the trainer is at hand: the label of `KENW` at
++8, -11 dots from the aircraft went down-left with down-right seemingly free (the trainer record, 2026-12-08; report
+section 4, dump L5), the one reading of the check that the corner rule does not explain.
+
 **No session: a test.**
 
 - No core test holds `KLNMagvar.isMagvarValid` and `getCurrentMagvar` against a `MagvarState` of its own (an OBS
@@ -1995,6 +2129,25 @@ where every other reading and the unit have cells 7 to 17.
     - `Math.abs` in `CourseMessage`'s turn rule is redundant; the course message at a turn is flown with anticipation
       on only; the flight tests' alert window of 17 to 25 s lets a 25 s alert pass, and their 120 kt does not reach
       the caps of the lead, which the KLN 90B's `turnLead` test holds.
+- Session 12's untested paths (the reviews of 2026-12-08):
+    - The core's drawing floors a fractional advance at each glyph's origin in a label (`MapDrawContext.ts`); a
+      ceiling survives the core's tests, because no test places a label with a fractional glyph left of its symbol or
+      reads its box after it.
+    - The core's test of a line to a point far off the map asserts its time on the wall clock (under 1 ms a line),
+      which a loaded machine could fail; its pixels are held exactly.
+    - The KLN 89's `Font.test.ts`, "has no font for the map", checks the file names only.
+    - The status column hides its empty field slot (`d-none`) without a field, which no test can tell from its absence:
+      the slot is emptied too.
+    - `Storage.test.ts`'s case of NAV 4 does not read the values back after a restart; the power-cycle test of
+      `Nav4Page.test.ts` does.
+    - One test of `Nav4Geometry.test.ts` (10.8 and 6.5 NM east) and one of `MapRanges.test.ts` (a range off the list)
+      hold two cases in one `it`, so that the first failing expectation hides the second.
+    - `Nav4Map`'s return without an active waypoint in `drawLines` cannot be reached: with a fix the engine activates
+      FPL 0's nearest leg (#551), and without one the map is blank.
+    - The blank scan field's first step into a plan of two or more waypoints is held only with the engine's state
+      stubbed, since the engine activates a leg after every edit.
+    - AUTO's computation when the active waypoint changes is held at rest by the render test; in flight the rule of the
+      moving aircraft computes it at every redraw, so the flight test cannot tell the two apart.
 - Two matters of the KLN 90B from the reviews of #570 are GitHub issues: #573 (the whole-area cylinder of #523 sees
   only the sectors inside the alert's circle; pinned by an `it.fails`) and #574 (the alert reads the GPS state after
   the search's await, not the state its circle was built for; not test-observable cheaply, so not pinned).
@@ -2245,3 +2398,21 @@ work in that area next, if one will.
       reads or writes is part of how the unit runs there; the aircraft's own files say what it does with each.
       A cause read from files is a hypothesis until the sim confirms it: the LVars were fixed first, and the unit
       still did not load.
+- **2026-12-08,** the close of session 12: block 12 done. The maintainer widened the session to the KLN 90B's #576 and
+  #577, so that both units draw their maps on the core's grid of lit pixels, and chose the KLN 89 trainer's label
+  placement for both. Both entries of "Left for later" under session 12 are done; new entries under sessions 13 and
+  16, a look in the sim, the untested paths of the session, its open trainer question and its calls. Learned:
+    - Two probes in the sim before the design decided the drawing in one step: the look of a canvas dot beside the
+      font's and the cost of three ways to paint it. A design whose choice turns on what Coherent GT draws or costs
+      needs that measured in the sim before it is written, as session 7b found for the navdata.
+    - Evidence of one unit can replace a rule the other unit had without any: the KLN 90B's nine label positions were
+      designed without a source, and the KLN 89 trainer's corner rule replaced them in both units. Where a rule of the
+      KLN 90B has no source, the trainer is worth asking for both.
+    - A trainer reading of what was set on SET 1 is the input, not what the unit computed: the trainer's "2 kt" was
+      read by the unit as 0 kt. A design takes the unit's own reading of the trainer's state.
+    - The reviewers' mutations that survived had the patterns of the sessions before, now in geometry: a rule held
+      from one side (AUTO's 2.15 R from below only, the left and right boundary of the label's corner by one column),
+      edges held at one of four (the SUA mask, a symbol off the map), and wiring whose effect a periodic redraw caught
+      up with within a second (the canvas's paint, a menu choice without its redraw). A geometric rule needs a case on
+      each side of each boundary and at every edge, and a path that a periodic tick repairs needs a test that looks
+      before the tick.

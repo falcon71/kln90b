@@ -14,13 +14,17 @@ import {KLNCORE_FILTER_ROOT, klncoreAlias} from "../klncore/tools/rollupKlncore.
 import {writePackageLayout} from "../klncore/tools/packageLayout.mts";
 import {coherentSyntax} from "../klncore/tools/coherentSyntax.mts";
 import {EPHEMERIS_ASSETS_DIR} from "./tools/packageFiles.mts";
+import {writeFonts} from "./tools/font/font.mts";
+import {glyphsAsText} from "../klncore/tools/glyphsAsText.mjs";
 
 // communityDir is the sim's Community folder. Without it the package goes to build/ in the repository root.
+// The fonts lie in the Assets folder of the instrument, beside the ephemeris file
+const FONTS_DIR = EPHEMERIS_ASSETS_DIR;
 const buildTargetDir = `${process.env.communityDir ?? '../build'}/falcon71-kln90b`;
 
 /**
  * Copies all resources to the build directory and inserts the version number from the package.json into the manifest.
- * It also generates the ephemeris file from the sources in klncore/ephemeris/ and warns about unusual data in it. Once rollup
+ * It also writes the font files from the glyph tables in font/, and generates the ephemeris file from the sources in klncore/ephemeris/ and warns about unusual data in it. Once rollup
  * has written the bundle, it writes the layout.json from the files of the package.
  * @param userConfig
  * @returns {{generateBundle(*, *): void, writeBundle(): void}}
@@ -36,6 +40,7 @@ function copyResourcesAndUpdateManifest(userConfig) {
 			content = content.replace('[VI]{version}[/VI]', version);
 			fs.writeFileSync(`${userConfig.outputPath}/manifest.json`, content);
 
+			writeFonts(`${userConfig.outputPath}/${FONTS_DIR}`);
 			writePackagedEphemeris(userConfig.outputPath, EPHEMERIS_ASSETS_DIR, generateEphemerisJson(EPHEMERIS_SOURCE_DIR));
 			warnUnusualEphemeris(checkEphemerisSources(EPHEMERIS_SOURCE_DIR));
 		},
@@ -70,6 +75,8 @@ export default {
 	plugins: [
 		scss({ fileName: 'KLN90B.css' }),
 		klncoreAlias(),
+		// The map's glyph table is imported as text
+		glyphsAsText(),
 		resolve(),
 		copyResourcesAndUpdateManifest({
 			outputPath: buildTargetDir,

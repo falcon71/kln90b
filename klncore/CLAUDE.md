@@ -31,11 +31,12 @@ sources into its bundle. It grows on demand, when the KLN 89 needs something the
   and airports that carry them (`withProcedures`); kln90b/test/README.md, "Procedures", has its use.
   `testing/fixtures/ephemeris-2022/` is the frozen ephemeris the tests fly on.
   It never ships: the rollup alias does not resolve it.
-- `tools/` is build tooling both units use: the rollup alias plugin, the generator of a package's `layout.json`, the
-  check of a bundle for syntax the sim's engine cannot parse (`coherentSyntax.mts`, below) and
-  the generator and checker of the ephemeris file (`ephemeris.mts`), which reads the sources in `ephemeris/`. Both
-  units ship that data; their builds write it into their packages. `ephemeris/` holds the sources, and its README says
-  how to update them.
+- `tools/` is build tooling both units use: the rollup alias plugin, the plugin that imports a glyph table as text
+  (`glyphsAsText.mjs`, for the maps), the TrueType writer the units' font builds use (`font/truetype.mts`), the
+  generator of a package's `layout.json`, the check of a bundle for syntax the
+  sim's engine cannot parse (`coherentSyntax.mts`, below) and the generator and checker of the ephemeris file
+  (`ephemeris.mts`), which reads the sources in `ephemeris/`. Both units ship that data; their builds write it into
+  their packages. `ephemeris/` holds the sources, and its README says how to update them.
 - `test/` holds the core's own tests, one Vitest project in Node.
 
 What is in `src/` now:
@@ -99,7 +100,8 @@ What is in `src/` now:
   `MagvarCoverage.ts` has the latitudes where the model is valid. `NearestUtils.ts` has the nearest searches of the KLN
   90B and the airspace searches, over `AirspaceAreas.ts` (the copies of one area grouped, its sectors joined by a
   `SectorKey` the caller may pass; the nearest border point of an area) and `BoundaryUtils.ts` (point in airspace,
-  crossings, distance, the nearest border point); the KLN 89 uses only `getAirspacesAt` of it and builds it with
+  crossings, distance, the nearest border point, and `rings`, a boundary's closed rings with its arcs cut into chords,
+  which the KLN 89's NAV 4 fills to draw an area's outline); the KLN 89 uses only `getAirspacesAt` of it and builds it with
   `{vorSearches: false}`, so that it opens none of the VOR sessions (it has a nearest VOR of its own), and its nearest
   special use airspaces use `AirspaceAreas` directly. `TerminalAirspace.ts` has the rule that leaves out the en-route
   blocks (`hasTerminalCeiling`, `isEnRouteBlock`: a Class B or C with an unlimited ceiling or one stored MSL above
@@ -149,6 +151,17 @@ What is in `src/` now:
   air data) and `IndicatorInputs` (the selected course, the heading, whether the GPS is displayed) tick on the
   calculation tick of the unit. They read through the ports of `InputPort.ts` and the settings of `InputSettings.ts`
   (below).
+- `font/GlyphTable.ts`: the one parser of the units' glyph tables (`parseGlyphs`), which their font builds, their
+  tests and the maps at runtime use (#576). It has no import, so that the build tools load it through Node's type
+  stripping. Each unit passes the evidence words its tables may name and the rows of a picture.
+- `map/`: the drawing of the units' maps into a grid of lit pixels (#577; session 12 of the KLN 89): `PixelGrid` (the
+  lit pixels and what is occupied, reused, never allocated per redraw), `MapGlyphs` (the pictures of a unit's glyph
+  table), `LabelPlacement` (the corner a label takes, away from a reference point, and its flip; the KLN 89 trainer,
+  which the maintainer chose for both units), and `MapDrawContext.ts` with `MapPixelContext` (lines, arrows, symbols
+  with their one-pixel dark outline, labels with their dark box; `shorten` and the glyphs are the unit's, and a unit
+  may center its symbols otherwise by overriding the protected `symbolLeft` and `symbolTop`, as the KLN 89 does),
+  `CoordinateMapDrawContext` (the same over a `MapProjection`) and `MapPixelPainter`, which the unit supplies to paint
+  a grid onto its canvas: a canvas is painted only when its grid changed.
 - `gps/`: the GPS receiver. `Gps.ts` is the receiver module with its events and its search (`GpsSearch.ts`); the
   signal model (`GpsSignal.ts`, `GpsTransmitter.ts`, `AntennaAttitude.ts`), the solution and its RAIM
   (`GpsSolution.ts`), the simulated measurement with its error model and position filter (`GpsMeasurement.ts`,

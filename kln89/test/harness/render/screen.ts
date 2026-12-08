@@ -3,6 +3,10 @@
 
 const ROWS = 4;
 const COLUMNS = 23;
+/** The first cell of the page area: the shifted grid of the map lies in cells 7 to 22 */
+const MAP_FIRST_COLUMN = 7;
+/** The value of `data-grid` that marks an element of the shifted grid */
+const MAP_GRID = 'map';
 /**
  * The width of a dot in pixels, for the dot column of the page bar. The same value as in KLN89B.scss, src/Screen.ts and
  * tools/font/font.mts; the test of the stylesheet holds them together
@@ -10,10 +14,10 @@ const COLUMNS = 23;
 export const DOT_WIDTH_PX = 5;
 
 /** The look of a cell, by the classes of KLN89B.scss */
-type Look = '.' | 'U' | 'u' | 'I' | 'M' | 'B';
+type Look = '.' | 'U' | 'u' | 'I' | 'B';
 
 /** The classes that choose the font of a cell. The nearest element that has one decides, as with CSS's font-family */
-const FONT_CLASSES: [string, Look][] = [['underlined', 'U'], ['underline-only', 'u'], ['inverted', 'I'], ['map', 'M']];
+const FONT_CLASSES: [string, Look][] = [['underlined', 'U'], ['underline-only', 'u'], ['inverted', 'I']];
 
 interface Cell {
     ch: string;
@@ -36,8 +40,14 @@ interface Cell {
  * It reads the element it gets, the display (`.kln89b > .glow > .screen`), and nothing beside it: the two error pages are plain
  * HTML next to the display and no part of the dot matrix, so they are never read (src/controls/PageContainer.tsx).
  *
- * The mask gives each cell the letter of its font class: `underlined` U, `underline-only` u, `inverted` I and `map` M (the
- * map font of NAV 4); "." without one, and B for a cell the class `blink` makes dark.
+ * The mask gives each cell the letter of its font class: `underlined` U, `underline-only` u, and `inverted` I; "."
+ * without one, and B for a cell the class `blink` makes dark.
+ *
+ * **The shifted grid of the map** (NAV 4; design of session 12, section 7): an element with `data-grid="map"` stands on
+ * four text rows shifted 4 dot rows down, in the cells of the page area, 7 to 22. `mapText()` and `mapMask()` read it,
+ * `text()` and `mask()` do not. Its rules are the screen's: two shifted elements never share a cell, and a shifted cell
+ * lies over the lower part of the text row of its number and the upper part of the next one, so a drawn cell of
+ * either text row under it is a cell drawn twice as well.
  *
  * It throws as well on what the stylesheet cannot place or the reader cannot see: an element with two font classes, a
  * positioned element without both attributes or with a position off the screen, a positioned element inside another
@@ -51,12 +61,25 @@ export class Screen {
 
     /** The four text rows, 23 characters each, as the pilot sees them; blanks where nothing is drawn */
     public text(): string[] {
-        return this.read().map(row => row.map(cell => cell.ch).join(''));
+        return this.read().text.map(row => row.map(cell => cell.ch).join(''));
     }
 
-    /** The same shape: "." normal, "U" underlined, "u" the underline alone, "I" reverse video, "M" the map font, "B" dark */
+    /** The same shape: "." normal, "U" underlined, "u" the underline alone, "I" reverse video, "B" dark */
     public mask(): string[] {
-        return this.read().map(row => row.map(cell => cell.look).join(''));
+        return this.read().text.map(row => row.map(cell => cell.look).join(''));
+    }
+
+    /**
+     * The four rows of the shifted grid of the map, 23 characters each; blanks outside the page area and where nothing
+     * is drawn
+     */
+    public mapText(): string[] {
+        return this.read().map.map(row => row.map(cell => cell.ch).join(''));
+    }
+
+    /** The mask of the shifted grid, in the letters of mask() */
+    public mapMask(): string[] {
+        return this.read().map.map(row => row.map(cell => cell.look).join(''));
     }
 
     /** The dot column where the page bar starts, or null without a bar */
@@ -102,7 +125,7 @@ export class Screen {
         return Number(value);
     }
 
-    private read(): Cell[][] {
+    private static blankGrid(): Cell[][] {
         const grid: Cell[][] = [];
         for (let r = 0; r < ROWS; r++) {
             const row: Cell[] = [];
@@ -111,20 +134,32 @@ export class Screen {
             }
             grid.push(row);
         }
+        return grid;
+    }
 
-        /** Where the next character goes, and the positioned element it belongs to; null outside a positioned element */
-        let at: { row: number, column: number, firstColumn: number, owner: Element } | null = null;
+    /** The text rows and the shifted grid of the map */
+    private read(): { text: Cell[][], map: Cell[][] } {
+        const text = Screen.blankGrid();
+        const map = Screen.blankGrid();
+
+        /**
+         * Where the next character goes, the positioned element it belongs to, and whether it stands on the shifted
+         * grid; null outside a positioned element
+         */
+        let at: { row: number, column: number, firstColumn: number, owner: Element, shifted: boolean } | null = null;
 
         const put = (ch: string, look: Look) => {
+            const shifted = at!.shifted ? 'shifted ' : '';
             if (at!.row >= ROWS) {
-                throw new Error(`Screen: "${ch}" lies below the last row`);
+                throw new Error(`Screen: "${ch}" lies below the last ${shifted}row`);
             }
             if (at!.column >= COLUMNS) {
-                throw new Error(`Screen: "${ch}" in row ${at!.row} lies right of the last column`);
+                throw new Error(`Screen: "${ch}" in ${shifted}row ${at!.row} lies right of the last column`);
             }
+            const grid = at!.shifted ? map : text;
             const cell = grid[at!.row][at!.column];
             if (cell.owner !== null) {
-                throw new Error(`Screen: row ${at!.row}, column ${at!.column} is drawn twice, by "${cell.owner.textContent}" and by "${at!.owner.textContent}"`);
+                throw new Error(`Screen: ${shifted}row ${at!.row}, column ${at!.column} is drawn twice, by "${cell.owner.textContent}" and by "${at!.owner.textContent}"`);
             }
             grid[at!.row][at!.column] = {ch, look, owner: at!.owner};
             at!.column++;
@@ -132,15 +167,15 @@ export class Screen {
 
         const walk = (node: Node, font: Look, blink: boolean) => {
             if (node.nodeType === 3) {
-                const text = node.textContent ?? '';
+                const content = node.textContent ?? '';
                 if (at === null) {
-                    if (text.trim() !== '') {
-                        throw new Error(`Screen: text "${text}" outside an element with data-row`);
+                    if (content.trim() !== '') {
+                        throw new Error(`Screen: text "${content}" outside an element with data-row`);
                     }
                     return;
                 }
                 // By code points: a character of the font can be one that JavaScript stores in two units
-                for (const ch of Array.from(text)) {
+                for (const ch of Array.from(content)) {
                     if (ch === '\n') {
                         at.row++;
                         at.column = at.firstColumn;
@@ -177,19 +212,42 @@ export class Screen {
             blink = blink || el.classList.contains('blink');
 
             const outer = at;
-            if (el.hasAttribute('data-row') || el.hasAttribute('data-column')) {
+            if (el.hasAttribute('data-row') || el.hasAttribute('data-column') || el.hasAttribute('data-grid')) {
                 if (outer !== null) {
                     throw new Error('Screen: an element with data-row inside another');
                 }
+                const grid = el.getAttribute('data-grid');
+                if (grid !== null && grid !== MAP_GRID) {
+                    throw new Error(`Screen: data-grid "${grid}" is no grid of the screen: <${el.tagName.toLowerCase()}>${el.textContent}`);
+                }
                 const row = Screen.position(el, 'data-row', ROWS);
                 const column = Screen.position(el, 'data-column', COLUMNS);
-                at = {row, column, firstColumn: column, owner: el};
+                const shifted = grid !== null;
+                if (shifted && column < MAP_FIRST_COLUMN) {
+                    throw new Error(`Screen: a shifted element starts in column ${column}, outside cells ${MAP_FIRST_COLUMN} to ${COLUMNS - 1}: <${el.tagName.toLowerCase()}>${el.textContent}`);
+                }
+                at = {row, column, firstColumn: column, owner: el, shifted};
             }
             el.childNodes.forEach(child => walk(child, font, blink));
             at = outer;
         };
 
         this.root.childNodes.forEach(child => walk(child, '.', false));
-        return grid;
+
+        // A shifted row lies over the lower part of the text row of its number and the upper part of the next one
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLUMNS; c++) {
+                if (map[r][c].owner === null) {
+                    continue;
+                }
+                for (const under of [r, r + 1]) {
+                    const owner = under < ROWS ? text[under][c].owner : null;
+                    if (owner !== null) {
+                        throw new Error(`Screen: shifted row ${r}, column ${c} lies over row ${under}, drawn by "${owner.textContent}"`);
+                    }
+                }
+            }
+        }
+        return {text, map};
     }
 }

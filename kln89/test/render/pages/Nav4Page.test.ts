@@ -1,0 +1,1272 @@
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {coreSimEnv} from '@klncore/testing/sim/install';
+import {HeadlessUnit} from '../../harness/boot';
+import {loseFix, mainPage, powerCycleToFrame, poweredUnit} from '../../harness/pages';
+import {PageProps} from '../../../src/pages/Page';
+import {directTo, temporary, waypointAt} from '../../harness/navigation';
+import {setFlightplan} from '../../harness/flightplan';
+import {destination, Position} from '../../harness/geo';
+import {CALC_TICK, moveAircraft} from '../../harness/nearest';
+import {MAP_HOME, mapPixelPoint, mapWaypoints, testDatabase} from '../../harness/navdata';
+import {mapRows, part, VOR_BOX} from '../../harness/render/map';
+import {pageRows} from '../../harness/waypointPages';
+import {Nav4Page} from '../../../src/pages/Nav4Page';
+import {Nav4Map} from '../../../src/controls/map/Nav4Map';
+import {Nav3Page} from '../../../src/pages/Nav3Page';
+import {Nav1Page} from '../../../src/pages/Nav1Page';
+
+afterEach(() => {
+    vi.restoreAllMocks();
+    coreSimEnv().magvar = () => 0;
+});
+
+/*
+ * NAV 4's text and fields: the range, `Menu?`, the menu, the declutter and the field in row 3 of the status column
+ * (KLN 89 3-40 to 3-45; the KLN 89 trainer, 2026-12-08, docs/kln89-trainer-data/2026-12-08/report-session-12-nav4.md;
+ * design of session 12, sections 7 and 8.2, 8.6 to 8.10). The page's text stands on the map's grid shifted 4 dot rows
+ * down (Screen.mapText), cells 7 to 22.
+ */
+
+const DEGREE = '\u00B0';
+const UP = '\uE024';
+const XTK_LEFT = '\uE022';
+const XTK_RIGHT = '\uE023';
+const LABEL_DTK = '\uE016\uE017';
+const ENT_PROMPT = '\uE010\uE011';
+const KPH = '\uE072\uE073';
+/** Seven blanks: the status column and the divider, outside the shifted grid */
+const LEFT = ' '.repeat(7);
+
+/** A shifted row: the text from cell 7, blanks to cell 22 */
+function shifted(text: string): string {
+    return (LEFT + text).padEnd(23, ' ');
+}
+
+/** A shifted row of the mask: the letters from cell 7 */
+function shiftedMask(mask: string): string {
+    return ('.'.repeat(7) + mask).padEnd(23, '.');
+}
+
+const BLANK_ROW = ' '.repeat(23);
+
+interface Nav4Options {
+    /** The range in NM, 0 for AUTO. Default 10 */
+    range?: number;
+    /** The choice of status row 3, which the page reads when it is built. Default 0, the groundspeed */
+    row3?: 0 | 1 | 2 | 3;
+}
+
+/** A powered unit at MAP_HOME with the map's waypoints, the range given, and NAV 4 shown */
+async function nav4(options: Nav4Options = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+    const booted = await poweredUnit({position: MAP_HOME, facilities: [...testDatabase(), ...mapWaypoints()]});
+    booted.props.userSettings.getSetting('nav4Range').set(options.range ?? 10);
+    booted.props.userSettings.getSetting('nav4Row3').set(options.row3 ?? 0);
+    // NAV 1 counterclockwise to NAV 4
+    booted.unit.panel.inner(-1);
+    await booted.unit.ticks(2 * CALC_TICK);
+    expect(mainPage(booted.unit).getPage()).toBeInstanceOf(Nav4Page);
+    return booted;
+}
+
+/** Cells 0 to 5 of status row 3 */
+function row3(unit: HeadlessUnit): string {
+    return unit.screen.text()[3].substring(0, 6);
+}
+
+interface Looks {
+    /** The text rows and the shifted rows */
+    text: string[];
+    map: string[];
+    /** The masks of the text rows and of the shifted rows on a lit tick and on the dark tick */
+    lit: string[];
+    litMap: string[];
+    dark: string[];
+    darkMap: string[];
+}
+
+/**
+ * One cycle of the flash, four display ticks, over both grids: the dark tick is the one with a dark cell or a lone
+ * underline on either grid; the text must stay the same
+ */
+async function looks(unit: HeadlessUnit): Promise<Looks> {
+    const reads: { text: string[], map: string[], mask: string[], mapMask: string[] }[] = [];
+    for (let i = 0; i < 4; i++) {
+        await unit.ticks();
+        reads.push({text: unit.screen.text(), map: unit.screen.mapText(), mask: unit.screen.mask(), mapMask: unit.screen.mapMask()});
+    }
+    const isDark = (read: { mask: string[], mapMask: string[] }) => [...read.mask, ...read.mapMask].some(row => /[Bu]/.test(row));
+    const dark = reads.filter(isDark);
+    const lit = reads.filter(read => !isDark(read));
+    if (dark.length > 1 || reads.some(read => [...read.text, ...read.map].join('|') !== [...reads[0].text, ...reads[0].map].join('|'))) {
+        throw new Error(`looks: not one flash cycle: ${JSON.stringify(reads)}`);
+    }
+    const darkRead = dark[0] ?? lit[0];
+    return {
+        text: reads[0].text, map: reads[0].map, lit: lit[0].mask, litMap: lit[0].mapMask, dark: darkRead.mask,
+        darkMap: darkRead.mapMask,
+    };
+}
+
+/** The aircraft's position */
+function here(props: PageProps): Position {
+    return {lat: props.gps.coords.lat, lon: props.gps.coords.lon};
+}
+
+/**
+ * A Direct To on a leg due north whose start lies `nm` west of the aircraft (east for a negative value), so that the
+ * aircraft is that far right of the course (as NAV 1's tests do); the engine's cross track is checked against it
+ */
+async function offCourse(unit: HeadlessUnit, props: PageProps, nm: number): Promise<void> {
+    const start = destination(here(props), nm >= 0 ? 270 : 90, Math.abs(nm));
+    directTo(props, start, waypointAt('OFFC', destination(start, 0, 300)));
+    await unit.ticks(2 * CALC_TICK);
+    expect(Math.abs(props.memory.nav.xtkToActive! - nm), 'the engine\'s cross track').toBeLessThan(0.002 + Math.abs(nm) * 0.003);
+}
+
+/** A Direct To from the aircraft to a user waypoint at the true bearing and the distance, and two calculation ticks */
+async function activeAt(unit: HeadlessUnit, props: PageProps, bearingTrue: number, nm: number): Promise<void> {
+    directTo(props, here(props), waypointAt('TGT', destination(here(props), bearingTrue, nm)));
+    await unit.ticks(2 * CALC_TICK);
+}
+
+/** The VOR V1 on (60, 8) of the map, its box or dark */
+function v1(): string[] {
+    return part(mapRows(), 59, 7, 61, 9);
+}
+
+const DARK_3 = ['...', '...', '...'];
+
+describe('NAV 4: the page (the KLN 89 trainer, 2026-12-08, sections 2 and 5; design of session 12, sections 7 and 8.6)', () => {
+    it('no page bar and no page id: row 3 of the status column is the field, the range left-aligned from cell 7', async () => {
+        const {unit} = await nav4();
+        expect(unit.screen.text()).toEqual(['--.-nm|', '------|', '   Leg|', '>  0kt|'].map(row => row.padEnd(23, ' ')));
+        expect(unit.screen.mask()[3].substring(0, 6)).toBe('......');
+        expect(unit.screen.pageBarColumn()).toBeNull();
+        expect(unit.screen.mapText()).toEqual([BLANK_ROW, BLANK_ROW, BLANK_ROW, shifted('10')]);
+    });
+});
+
+describe('NAV 4: the range (the KLN 89 trainer, 2026-12-08, section 2 and dump B)', () => {
+    it('CRSR lands on the range, right-aligned and underlined', async () => {
+        const {unit} = await nav4();
+        unit.panel.crsr();
+        const read = await looks(unit);
+        expect(read.map).toEqual([BLANK_ROW, BLANK_ROW, shifted('Menu?'), shifted('  10')]);
+        expect(read.litMap[3]).toBe(shiftedMask('UUUU'));
+        // A data field: the underline stays lit while the characters go dark
+        expect(read.darkMap[3]).toBe(shiftedMask('uuuu'));
+        // No *CRSR*: row 3 is the field, not under the cursor
+        expect(read.text[3].substring(0, 6)).toBe('>  0kt');
+
+        // CRSR again: Menu? goes, the range is left-aligned
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(unit.screen.mapText()).toEqual([BLANK_ROW, BLANK_ROW, BLANK_ROW, shifted('10')]);
+        expect(unit.screen.mapMask()[3]).toBe('.'.repeat(23));
+    });
+
+    it("the range steps through the trainer's list and AUTO, both ways (rng-ir3, rng-il3)", async () => {
+        const {unit, props} = await nav4({range: 1});
+        unit.panel.crsr();
+        const list = [2, 3, 5, 7, 10, 12, 15, 17, 20, 25, 30, 40, 60, 80, 100, 120, 160, 240, 320, 500];
+        for (const nm of list) {
+            unit.panel.inner(1);
+            await unit.ticks();
+            expect(unit.screen.mapText()[3]).toBe(shifted(String(nm).padStart(4, ' ')));
+            expect(props.userSettings.getSetting('nav4Range').get()).toBe(nm);
+        }
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(unit.screen.mapText()[3]).toBe(shifted('AUTO'));
+        expect(props.userSettings.getSetting('nav4Range').get()).toBe(0);
+        // An AUTO the knob reached steps as its place in the list
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(unit.screen.mapText()[3]).toBe(shifted('   1'));
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(unit.screen.mapText()[3]).toBe(shifted('AUTO'));
+        for (const nm of [...list].reverse()) {
+            unit.panel.inner(-1);
+            await unit.ticks();
+            expect(unit.screen.mapText()[3]).toBe(shifted(String(nm).padStart(4, ' ')));
+        }
+    });
+
+    it('leaving a shown AUTO steps to its neighbors: AUTO at 7, clockwise 10, counterclockwise 5', async () => {
+        const {unit, props} = await nav4({range: 0});
+        // Nothing active and at rest: AUTO keeps the range it uses (Nav4Map's AUTO tests)
+        props.memory.nav4.autoRangeNm = 7;
+        await unit.ticks(2 * CALC_TICK);
+        // AUTO not marked as AUTO with the cursor off (the 12-04 `60`)
+        expect(unit.screen.mapText()[3]).toBe(shifted('7'));
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(unit.screen.mapText()[3]).toBe(shifted('AUTO'));
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(unit.screen.mapText()[3]).toBe(shifted('  10'));
+
+        unit.panel.crsr();
+        props.userSettings.getSetting('nav4Range').set(0);
+        unit.panel.crsr();
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(unit.screen.mapText()[3]).toBe(shifted('   5'));
+
+        // On to AUTO in the same cursor session (5, 3, 2, 1, AUTO): now it steps as a list entry, also after a while
+        unit.panel.inner(-4);
+        await unit.ticks(6 * CALC_TICK);
+        expect(unit.screen.mapText()[3]).toBe(shifted('AUTO'));
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(unit.screen.mapText()[3]).toBe(shifted('   1'));
+    });
+
+    it('km labels keep the NM scale: SET 8 switched with the range under the cursor (section 2; Review Focus 5)', async () => {
+        const {unit, props} = await nav4();
+        // EB 10 NM due east: at 10 NM its square is on column 76
+        setFlightplan(props, 0, mapWaypoints().filter(facility => facility.icaoStruct.ident === 'EB'));
+        unit.panel.crsr();
+        await unit.ticks(2 * CALC_TICK);
+        const before = mapRows();
+        expect(part(before, 75, 19, 77, 21)).toEqual(['###', '###', '###']);
+
+        props.userSettings.getSetting('distanceUnit').set('km');
+        await unit.ticks();
+        expect(unit.screen.mapText()[3]).toBe(shifted('  18'));
+        await unit.ticks(2 * CALC_TICK);
+        expect(mapRows()).toEqual(before);
+
+        // The knob steps the same list: 12 NM is labeled 22
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(unit.screen.mapText()[3]).toBe(shifted('  22'));
+        expect(props.userSettings.getSetting('nav4Range').get()).toBe(12);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(unit.screen.mapText()[3]).toBe(shifted('22'));
+    });
+});
+
+describe('NAV 4: Menu? and the menu (the KLN 89 trainer, 2026-12-08, sections 6 and 7, F6)', () => {
+    it('Menu? with the Ent prompt opens the menu', async () => {
+        const {unit} = await nav4();
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        const prompt = await looks(unit);
+        expect(prompt.map[2]).toBe(shifted('Menu?'));
+        expect(prompt.litMap[2]).toBe(shiftedMask('UUUUU'));
+        // A prompt: dark as a whole on the dark tick, and the Ent prompt in status row 2 with it (F6)
+        expect(prompt.darkMap[2]).toBe(shiftedMask('BBBBB'));
+        expect(prompt.text[2].substring(0, 6)).toBe(`${ENT_PROMPT} Leg`);
+        expect(prompt.lit[2].substring(0, 2)).toBe('..');
+        expect(prompt.dark[2].substring(0, 2)).toBe('BB');
+        // The range off the cursor: left-aligned
+        expect(prompt.map[3]).toBe(shifted('10'));
+
+        unit.panel.ent();
+        const menu = await looks(unit);
+        expect(menu.map).toEqual([shifted('SUA:off'), shifted('VOR:off'), shifted('APT:off'), shifted(`N${UP}  `)]);
+        // The cursor on SUA's value, cells 11 to 13 (menu-open-first-0)
+        expect(menu.litMap).toEqual([shiftedMask('....UUU'), shiftedMask(''), shiftedMask(''), shiftedMask('')]);
+        // No prompt: the items take no ENT
+        expect(menu.text[2].substring(0, 2)).toBe('  ');
+    });
+
+    it("the menu's items, knobs and closing keys", async () => {
+        const {unit, props} = await nav4();
+        const memory = props.memory.nav4;
+        const settings = props.userSettings;
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        unit.panel.ent();
+        await unit.ticks();
+
+        // SUA: the inner knob toggles both ways; the outer knob does not go before it
+        unit.panel.inner(1);
+        unit.panel.outer(-1);
+        await unit.ticks();
+        expect(unit.screen.mapText()[0]).toBe(shifted('SUA:on '));
+        expect(memory.sua).toBe(true);
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(unit.screen.mapText()[0]).toBe(shifted('SUA:off'));
+        expect(memory.sua).toBe(false);
+
+        // VOR, APT
+        unit.panel.outer(1);
+        unit.panel.inner(-1);
+        let read = await looks(unit);
+        expect(read.map[1]).toBe(shifted('VOR:on '));
+        expect(read.litMap[1]).toBe(shiftedMask('....UUU'));
+        expect(settings.getSetting('nav4Vor').get()).toBe(true);
+        unit.panel.outer(1);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(unit.screen.mapText()[2]).toBe(shifted('APT:on '));
+        expect(settings.getSetting('nav4Apt').get()).toBe(true);
+
+        // The orientation: N up, DTK up, TK up and back clockwise, the reverse counterclockwise; underlined cells 7 to 10
+        unit.panel.outer(1);
+        read = await looks(unit);
+        expect(read.map[3]).toBe(shifted(`N${UP}  `));
+        expect(read.litMap[3]).toBe(shiftedMask('UUUU'));
+        const steps: [number, string, string][] = [
+            [1, `DTK${UP}`, 'DTK'], [1, `TK${UP} `, 'TK'], [1, `N${UP}  `, 'N'], [-1, `TK${UP} `, 'TK'], [-1, `DTK${UP}`, 'DTK'],
+        ];
+        for (const [dir, text, orientation] of steps) {
+            unit.panel.inner(dir);
+            await unit.ticks();
+            expect(unit.screen.mapText()[3]).toBe(shifted(text));
+            expect(settings.getSetting('nav4Orientation').get()).toBe(orientation);
+        }
+        // The outer knob past the last item, and ENT, do nothing
+        unit.panel.outer(1);
+        unit.panel.ent();
+        read = await looks(unit);
+        expect(read.litMap[3]).toBe(shiftedMask('UUUU'));
+        expect(memory.menuOpen).toBe(true);
+
+        // CLR closes it to Menu?, the cursor on it, and toggles the declutter
+        unit.panel.clr();
+        read = await looks(unit);
+        expect(read.map).toEqual([BLANK_ROW, BLANK_ROW, shifted('Menu?'), shifted('10')]);
+        expect(read.litMap[2]).toBe(shiftedMask('UUUUU'));
+        expect(memory.declutter).toBe(true);
+
+        // CRSR in the menu closes it and turns the cursor off
+        unit.panel.ent();
+        await unit.ticks();
+        expect(unit.screen.mapText()[0]).toBe(shifted('SUA:off'));
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(unit.screen.mapText()).toEqual([BLANK_ROW, BLANK_ROW, BLANK_ROW, shifted('10')]);
+        expect(unit.screen.mapMask().join('')).not.toMatch(/[UuB]/);
+        expect(memory.menuOpen).toBe(false);
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+        // The choices stay
+        expect([settings.getSetting('nav4Vor').get(), settings.getSetting('nav4Apt').get(), settings.getSetting('nav4Orientation').get()])
+            .toEqual([true, true, 'DTK']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a choice of the menu or the range changes the map in the next display tick, not at the next redraw (design 8.5)', async () => {
+        const {unit, props} = await nav4();
+        // EB 10 NM due east, its square on column 76 at 10 NM
+        setFlightplan(props, 0, mapWaypoints().filter(facility => facility.icaoStruct.ident === 'EB'));
+        await unit.ticks(2 * CALC_TICK);
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        unit.panel.ent();
+        // The menu's opening redraws the map at once: the next redraw of its own is three display ticks away
+        await unit.ticks();
+        expect(v1()).toEqual(DARK_3);
+        unit.panel.outer(1);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(v1()).toEqual(VOR_BOX);
+
+        // The range: CRSR closes the menu and CRSR again lands on the range, each a redraw at once
+        unit.panel.crsr();
+        unit.panel.crsr();
+        await unit.ticks();
+        unit.panel.inner(-1);
+        await unit.ticks();
+        // 7 NM: EB is 10 NM east, 28.6 columns right of the aircraft
+        expect(part(mapRows(), 84, 19, 86, 21)).toEqual(['###', '###', '###']);
+    });
+
+    it('the orientation item shows the value off the cursor: the magnetic DTK or track, dashes without (dumps D4, D5; F7)', async () => {
+        coreSimEnv().magvar = () => 5;
+        const {unit, props} = await nav4();
+        const settings = props.userSettings;
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        unit.panel.ent();
+        await unit.ticks();
+        // North up: N and the arrow, the cursor on SUA
+        expect(unit.screen.mapText()[3]).toBe(shifted(`N${UP}  `));
+
+        // DTK up with nothing active: dashes (a call: no DTK, as NAV 1's)
+        settings.getSetting('nav4Orientation').set('DTK');
+        await unit.ticks();
+        expect(unit.screen.mapText()[3]).toBe(shifted(`---${DEGREE}`));
+        // A Direct To due east: the true course 090 is 085 magnetic, three digits with a leading zero (dtk-value-0: `095`)
+        directTo(props, MAP_HOME, mapWaypoints().find(facility => facility.icaoStruct.ident === 'EB')!);
+        await unit.ticks(2 * CALC_TICK);
+        expect(unit.screen.mapText()[3]).toBe(shifted(`085${DEGREE}`));
+
+        // TK up at GS 0: dashes (menu-ol4-0)
+        settings.getSetting('nav4Orientation').set('TK');
+        await unit.ticks();
+        expect(unit.screen.mapText()[3]).toBe(shifted(`---${DEGREE}`));
+        // Flying east: the magnetic track
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 60);
+        for (let i = 1; i <= 4; i++) {
+            moveAircraft(MAP_HOME.lat, MAP_HOME.lon + i * 0.01 / 60 / Math.cos(MAP_HOME.lat * Math.PI / 180));
+            await unit.ticks(CALC_TICK);
+        }
+        const value = unit.screen.mapText()[3].substring(7, 11);
+        expect(value).toMatch(new RegExp(`^\\d{3}${DEGREE}$`));
+        expect(Math.abs(Number(value.substring(0, 3)) - 85)).toBeLessThanOrEqual(1);
+
+        // Without a fix no track, though the groundspeed holds: dashes, as the map has none (ruling 7, a call)
+        loseFix(props);
+        await unit.ticks();
+        expect(props.gps.groundspeed).toBeGreaterThan(2);
+        expect(unit.screen.mapText()[3]).toBe(shifted(`---${DEGREE}`));
+    });
+
+    it('CLR in the menu puts the cursor on Menu? at once, also while the M prompt shows (a call: the column then asks the cursor nothing)', async () => {
+        const {unit, props} = await nav4();
+        // A Direct To posts the course message: the M prompt in status row 2
+        directTo(props, MAP_HOME, mapWaypoints().find(facility => facility.icaoStruct.ident === 'EB')!);
+        await unit.ticks(2 * CALC_TICK);
+        expect(unit.screen.text()[2].charCodeAt(0)).toBe(0xE014);
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        unit.panel.ent();
+        await unit.ticks();
+        unit.panel.clr();
+        const read = await looks(unit);
+        expect(read.litMap[2]).toBe(shiftedMask('UUUUU'));
+    });
+
+    it('a NAV 4 built anew has the menu closed: the menu open, a Direct To flown, NAV 1, back to NAV 4 (a call of the design, 8.7)', async () => {
+        const {unit, props} = await nav4();
+        directTo(props, MAP_HOME, mapWaypoints().find(facility => facility.icaoStruct.ident === 'EB')!);
+        await unit.ticks(2 * CALC_TICK);
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(unit.screen.mapText()[0]).toBe(shifted('SUA:off'));
+        // D-> over NAV 4, ENT on its default, the active EB: the Direct To flown shows NAV 1
+        unit.panel.directTo();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(props.memory.nav4.menuOpen).toBe(true);
+
+        unit.panel.inner(-1);
+        await unit.ticks(2 * CALC_TICK);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
+        expect(props.memory.nav4.menuOpen).toBe(false);
+        expect(unit.screen.mapText()).toEqual([BLANK_ROW, BLANK_ROW, BLANK_ROW, shifted('10')]);
+        unit.panel.crsr();
+        const read = await looks(unit);
+        expect(read.map).toEqual([BLANK_ROW, BLANK_ROW, shifted('Menu?'), shifted('  10')]);
+        expect(read.litMap[3]).toBe(shiftedMask('UUUU'));
+    });
+
+    it('AUTO is computed again when the menu changes the orientation, at rest (ruling 10: a call of the design, 8.2)', async () => {
+        const {unit, props} = await nav4({range: 0});
+        // EB 10 NM due east: north up 5 (within 2.15 R); DTK up it stands 10 NM straight up, so 12 (within 0.9 R)
+        directTo(props, MAP_HOME, mapWaypoints().find(facility => facility.icaoStruct.ident === 'EB')!);
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.memory.nav4.autoRangeNm).toBe(5);
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        unit.panel.ent();
+        unit.panel.outer(3);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(props.userSettings.getSetting('nav4Orientation').get()).toBe('DTK');
+        expect(props.memory.nav4.autoRangeNm).toBe(12);
+        // Back north up: 5 again
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(props.memory.nav4.autoRangeNm).toBe(5);
+    });
+});
+
+describe('NAV 4: the declutter (the KLN 89 trainer, 2026-12-08, section 10)', () => {
+    it('CLR declutters from every stop and the menu ends it', async () => {
+        const {unit, props} = await nav4();
+        const memory = props.memory.nav4;
+        props.userSettings.getSetting('nav4Vor').set(true);
+        await unit.ticks(2 * CALC_TICK);
+        expect(v1()).toEqual(VOR_BOX);
+
+        // Cursor off
+        unit.panel.clr();
+        await unit.ticks();
+        expect(memory.declutter).toBe(true);
+        expect(v1()).toEqual(DARK_3);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(v1()).toEqual(VOR_BOX);
+
+        // On the range
+        unit.panel.crsr();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(memory.declutter).toBe(true);
+        expect(v1()).toEqual(DARK_3);
+        // Nothing on the screen shows it but the map
+        expect(unit.screen.mapText()[3]).toBe(shifted('  10'));
+
+        // On Menu?
+        unit.panel.outer(-1);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(memory.declutter).toBe(false);
+        expect(v1()).toEqual(VOR_BOX);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(memory.declutter).toBe(true);
+
+        // Opening the menu ends it
+        unit.panel.ent();
+        await unit.ticks();
+        expect(memory.declutter).toBe(false);
+        expect(v1()).toEqual(VOR_BOX);
+        // CLR in the menu closes it and declutters
+        unit.panel.clr();
+        await unit.ticks();
+        expect(memory.declutter).toBe(true);
+        expect(v1()).toEqual(DARK_3);
+
+        // CLR on row 3 cycles its field and leaves the declutter alone
+        unit.panel.outer(-1);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(memory.declutter).toBe(true);
+        expect(row3(unit)).toBe('>--:--');
+    });
+
+    it('leaving NAV 4 ends the declutter; the range, the choices and row 3 stay (section 12)', async () => {
+        const {unit, props} = await nav4();
+        props.userSettings.getSetting('nav4Vor').set(true);
+        unit.panel.clr();
+        unit.panel.crsr();
+        unit.panel.outer(-2);
+        unit.panel.clr();
+        unit.panel.crsr();
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.memory.nav4.declutter).toBe(true);
+        expect(v1()).toEqual(DARK_3);
+
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav3Page);
+        unit.panel.inner(1);
+        await unit.ticks(2 * CALC_TICK);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
+        expect(props.memory.nav4.declutter).toBe(false);
+        expect(v1()).toEqual(VOR_BOX);
+        expect(unit.screen.mapText()[3]).toBe(shifted('10'));
+        expect(row3(unit)).toBe('>--:--');
+    });
+});
+
+describe('NAV 4: status row 3 (the KLN 89 trainer, 2026-12-08, section 5, F5, dumps K and FD10)', () => {
+    /** The cursor on row 3: CRSR on the range, then counterclockwise past Menu? */
+    async function onRow3(unit: HeadlessUnit): Promise<void> {
+        unit.panel.crsr();
+        unit.panel.outer(-2);
+        await unit.ticks();
+    }
+
+    it('row 3 cycles by CLR in its formats: groundspeed, ETE, cross-track, DTK (the dashes with nothing active of the cross-track and the DTK: calls of the design, 8.6)', async () => {
+        const {unit, props} = await nav4();
+        await onRow3(unit);
+        let read = await looks(unit);
+        expect(read.text[3].substring(0, 6)).toBe('>  0kt');
+        // The underline over cells 1 to 5, not the marker; a data field's flash
+        expect(read.lit[3].substring(0, 6)).toBe('.UUUUU');
+        expect(read.dark[3].substring(0, 6)).toBe('.uuuuu');
+        // The inner knob and ENT do nothing
+        unit.panel.inner(1);
+        unit.panel.inner(-1);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(row3(unit)).toBe('>  0kt');
+        expect(props.userSettings.getSetting('nav4Row3').get()).toBe(0);
+
+        // The order is the trainer's; `--:--` at GS 0 the trainer's (row3-clr1-0); the cross-track's and the DTK's dashes
+        // with nothing active are calls of the design (8.6)
+        const cycle: [string, number][] = [['>--:--', 1], [`>--.- `, 2], [`>${LABEL_DTK}---`, 3], ['>  0kt', 0]];
+        for (const [text, choice] of cycle) {
+            unit.panel.clr();
+            await unit.ticks();
+            expect(row3(unit)).toBe(text);
+            expect(props.userSettings.getSetting('nav4Row3').get()).toBe(choice);
+        }
+        read = await looks(unit);
+        expect(read.lit[3].substring(0, 6)).toBe('.UUUUU');
+    });
+
+    it('the groundspeed as NAV 1 shows it, in the unit of SET 8 (a call of the design, 8.6: the trainer showed `  0kt` only)', async () => {
+        const {unit, props} = await nav4();
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 60);
+        await unit.ticks(2 * CALC_TICK);
+        expect(row3(unit)).toBe('> 60kt');
+        // 60 kt are 111 km/h
+        props.userSettings.getSetting('distanceUnit').set('km');
+        await unit.ticks();
+        expect(row3(unit)).toBe(`>111${KPH}`);
+    });
+
+    it('the ETE: seconds below a minute, hours and minutes, dashes at GS 0 (row3-clr1-0, fly3-00, fly3-03, fu-ete-2h-0)', async () => {
+        const {unit, props} = await nav4({row3: 1});
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 60);
+        // 1.0 NM at 60 kt is 60 s
+        await activeAt(unit, props, 0, 1.0);
+        expect(row3(unit)).toBe('> 0:01');
+        // 0.97 NM is 58.2 s: the seconds truncated, as NAV 1's
+        await activeAt(unit, props, 0, 0.97);
+        expect(row3(unit)).toBe('>  :58');
+        // 132 NM is 2:12
+        await activeAt(unit, props, 0, 132);
+        expect(row3(unit)).toBe('> 2:12');
+        // Where NAV 1 dashes its ETE
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
+        await unit.ticks(2 * CALC_TICK);
+        expect(row3(unit)).toBe('>--:--');
+    });
+
+    it('the ETE is the active waypoint\'s on a leg of FPL 0, not the destination\'s (NAV 1\'s ETE, design 8.6)', async () => {
+        const {unit, props} = await nav4({row3: 1});
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 60);
+        // KBGR 10 NM south, KAUG 1.0 NM north, KPIH 131 NM beyond: the leg KBGR - KAUG active, KAUG 60 s ahead, the
+        // destination 2:12
+        const start = here(props);
+        const kaug = destination(start, 0, 1.0);
+        setFlightplan(props, 0, [
+            waypointAt('KBGR', destination(start, 180, 10)), waypointAt('KAUG', kaug), waypointAt('KPIH', destination(kaug, 0, 131)),
+        ]);
+        props.memory.nav.activeWaypoint.activateFpl0();
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.memory.nav.activeWaypoint.isDctNavigation()).toBe(false);
+        expect(props.memory.nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident).toBe('KAUG');
+        expect(row3(unit)).toBe('> 0:01');
+    });
+
+    it('the cross-track: two decimals below 1, one from 1, the arrow the way to steer (F5)', async () => {
+        const {unit, props} = await nav4({row3: 2});
+        // Right of the course: the left arrow
+        const right: [number, string][] = [[0.15, '0.15'], [0.6, '0.60'], [1.5, ' 1.5'], [14.4, '14.4']];
+        for (const [nm, text] of right) {
+            await offCourse(unit, props, nm);
+            expect(row3(unit)).toBe(`>${text}${XTK_LEFT}`);
+        }
+        // Left of it: the right arrow
+        const left: [number, string][] = [[-0.3, '0.30'], [-0.75, '0.75'], [-2.1, ' 2.1'], [-14.9, '14.9']];
+        for (const [nm, text] of left) {
+            await offCourse(unit, props, nm);
+            expect(row3(unit)).toBe(`>${text}${XTK_RIGHT}`);
+        }
+    });
+
+    it('the cross-track in the unit of SET 8, as NAV 1\'s Fly (a call of the design, 8.6: the field shows no unit)', async () => {
+        const {unit, props} = await nav4({row3: 2});
+        props.userSettings.getSetting('distanceUnit').set('km');
+        // 2 NM are 3.704 km
+        await offCourse(unit, props, 2);
+        expect(row3(unit)).toBe(`> 3.7${XTK_LEFT}`);
+    });
+
+    it('a stored choice outside the four shows the groundspeed (a call)', async () => {
+        const {unit} = await nav4({row3: 7 as 0});
+        expect(row3(unit)).toBe('>  0kt');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the cross-track on the course has the right arrow (section 5: `0.00`), and from 99.95 NM it is clamped at 99.9 (a call of the design, 8.6)', async () => {
+        const {unit, props} = await nav4({row3: 2});
+        await offCourse(unit, props, 0);
+        expect(props.memory.nav.xtkToActive).toBe(0);
+        expect(row3(unit)).toBe(`>0.00${XTK_RIGHT}`);
+        await offCourse(unit, props, 150);
+        expect(row3(unit)).toBe(`>99.9${XTK_LEFT}`);
+        await offCourse(unit, props, -150);
+        expect(row3(unit)).toBe(`>99.9${XTK_RIGHT}`);
+    });
+
+    it('the DTK: the narrow DTK and three digits, magnetic, no degree sign (row3-clr3-0: `086`; the dashes with nothing active a call of the design, 8.6)', async () => {
+        coreSimEnv().magvar = () => 4;
+        const {unit, props} = await nav4({row3: 3});
+        // Nothing active: dashes, as NAV 1's DTK (a call)
+        expect(row3(unit)).toBe(`>${LABEL_DTK}---`);
+        // Due east: 090 true, 086 magnetic
+        directTo(props, MAP_HOME, mapWaypoints().find(facility => facility.icaoStruct.ident === 'EB')!);
+        await unit.ticks(2 * CALC_TICK);
+        expect(row3(unit)).toBe(`>${LABEL_DTK}086`);
+    });
+});
+
+describe('NAV 4: the cursor (the KLN 89 trainer, 2026-12-08, section 6)', () => {
+    it("the outer knob's stops: range, Menu?, row 3, no wrap", async () => {
+        const {unit} = await nav4();
+        unit.panel.crsr();
+        // Clockwise the range is the end
+        unit.panel.outer(1);
+        let read = await looks(unit);
+        expect(read.litMap[3]).toBe(shiftedMask('UUUU'));
+        unit.panel.outer(-1);
+        read = await looks(unit);
+        expect([read.litMap[2], read.litMap[3], read.lit[3].substring(0, 6)]).toEqual([shiftedMask('UUUUU'), shiftedMask(''), '......']);
+        unit.panel.outer(-1);
+        read = await looks(unit);
+        expect([read.litMap[2], read.litMap[3], read.lit[3].substring(0, 6)]).toEqual([shiftedMask(''), shiftedMask(''), '.UUUUU']);
+        // Counterclockwise row 3 is the end
+        unit.panel.outer(-1);
+        read = await looks(unit);
+        expect(read.lit[3].substring(0, 6)).toBe('.UUUUU');
+        unit.panel.outer(2);
+        read = await looks(unit);
+        expect([read.litMap[2], read.litMap[3], read.lit[3].substring(0, 6)]).toEqual([shiftedMask(''), shiftedMask('UUUU'), '......']);
+    });
+});
+
+describe('NAV 4: the text darkens the map under it (the KLN 89 trainer, 2026-12-08, F4, dumps FD7 to FD9)', () => {
+    /** A Direct To whose line runs along the map's row, from column 0 to a target on column 100 */
+    async function lineOnRow(unit: HeadlessUnit, props: PageProps, row: number): Promise<void> {
+        directTo(props, mapPixelPoint(0, row), waypointAt('ROW', mapPixelPoint(100, row)));
+        await unit.ticks(2 * CALC_TICK);
+    }
+
+    /** The map's row from column 0 to 97, which the line crosses: the cells up to `dark` dark, the rest lit */
+    function expectRow(row: number, dark: number): void {
+        expect(mapRows()[row].substring(0, 98)).toBe('.'.repeat(dark) + '#'.repeat(98 - dark));
+    }
+
+    it('the range: with the cursor off the cells of its text, with the cursor on it cells 7 to 10; the open menu cells 7 to 13', async () => {
+        const {unit, props} = await nav4();
+        await lineOnRow(unit, props, 35);
+        // `10`: cells 7 and 8, map columns 0 to 13 (fu-erase-off)
+        expectRow(35, 14);
+
+        unit.panel.crsr();
+        await unit.ticks(2 * CALC_TICK);
+        // fu-erase-on: cells 7 to 10
+        expectRow(35, 28);
+
+        // Also in the dark phase of the flash: the map computed in the dark tick. Find the dark tick's phase, then make
+        // the map compute in it by an input that changes the map (the range there and back)
+        const redraw = vi.spyOn(Nav4Map.prototype, 'redraw');
+        const isDark = () => /u/.test(unit.screen.mapMask()[3]);
+        let darkIndex = -1;
+        for (let i = 0; i < 4; i++) {
+            await unit.ticks();
+            if (isDark()) {
+                darkIndex = i;
+            }
+        }
+        expect(darkIndex).not.toBe(-1);
+        // The next tick has the index 0 again: on to the tick before the dark one
+        await unit.ticks(darkIndex);
+        unit.panel.inner(1);
+        unit.panel.inner(-1);
+        const before = redraw.mock.calls.length;
+        await unit.ticks();
+        expect(isDark()).toBe(true);
+        expect(redraw.mock.calls.length).toBe(before + 1);
+        expectRow(35, 28);
+
+        // The cursor on Menu? or row 3: the range off the cursor, only the cells of its text, at the next display tick.
+        // CRSR twice first, so that the map has just been computed and its next own redraw is three ticks away
+        unit.panel.crsr();
+        unit.panel.crsr();
+        await unit.ticks();
+        expectRow(35, 28);
+        unit.panel.outer(-1);
+        await unit.ticks();
+        expectRow(35, 14);
+        unit.panel.outer(-1);
+        await unit.ticks();
+        expectRow(35, 14);
+        unit.panel.outer(2);
+        await unit.ticks();
+        expectRow(35, 28);
+
+        unit.panel.outer(-1);
+        unit.panel.ent();
+        await unit.ticks(2 * CALC_TICK);
+        // fu-erase-menu: cells 7 to 13
+        expectRow(35, 49);
+
+        unit.panel.crsr();
+        await unit.ticks(2 * CALC_TICK);
+        expectRow(35, 14);
+    });
+
+    it('Menu?: cells 7 to 11 of shifted row 2 while it shows', async () => {
+        const {unit, props} = await nav4();
+        await lineOnRow(unit, props, 26);
+        expectRow(26, 0);
+        unit.panel.crsr();
+        await unit.ticks(2 * CALC_TICK);
+        expectRow(26, 35);
+        unit.panel.crsr();
+        await unit.ticks(2 * CALC_TICK);
+        expectRow(26, 0);
+    });
+});
+
+describe('NAV 4: over a power cycle (the KLN 89 trainer, 2026-12-08, section 12; Review Focus 4)', () => {
+    it('keeps the range, the orientation, VOR, APT and row 3; SUA, the declutter and the menu start anew', async () => {
+        const {unit, props} = await nav4({range: 25});
+        const settings = props.userSettings;
+        const memory = props.memory.nav4;
+        unit.panel.clr(); // row 3 is not under the cursor: this declutters
+        unit.panel.crsr();
+        unit.panel.outer(-2);
+        unit.panel.clr(); // row 3: ETE
+        unit.panel.outer(1);
+        unit.panel.ent(); // the menu
+        unit.panel.inner(1); // SUA on
+        unit.panel.outer(1);
+        unit.panel.inner(1); // VOR on
+        unit.panel.outer(1);
+        unit.panel.inner(1); // APT on
+        unit.panel.outer(1);
+        unit.panel.inner(1); // DTK up
+        await unit.ticks();
+        // Opening the menu ended the declutter: on again, for the power-on to end it
+        memory.declutter = true;
+        expect([memory.sua, memory.menuOpen]).toEqual([true, true]);
+
+        await powerCycleToFrame(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect([memory.sua, memory.declutter, memory.menuOpen]).toEqual([false, false, false]);
+        unit.panel.inner(-1);
+        await unit.ticks(2 * CALC_TICK);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
+        expect(unit.screen.mapText()).toEqual([BLANK_ROW, BLANK_ROW, BLANK_ROW, shifted('25')]);
+        expect(row3(unit)).toBe('>--:--');
+        expect([settings.getSetting('nav4Range').get(), settings.getSetting('nav4Orientation').get(),
+            settings.getSetting('nav4Vor').get(), settings.getSetting('nav4Apt').get(), settings.getSetting('nav4Row3').get()])
+            .toEqual([25, 'DTK', true, true, 1]);
+
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        unit.panel.ent();
+        await unit.ticks();
+        // DTK up with nothing active after the power-on: dashes
+        expect(unit.screen.mapText()).toEqual([shifted('SUA:off'), shifted('VOR:on '), shifted('APT:on '), shifted(`---${DEGREE}`)]);
+    });
+});
+
+describe('NAV 4: keyboard mode (design of session 12, section 8.7)', () => {
+    it("keyboard mode: CLR and the knobs' keys work; a letter does nothing, a click on the cells of *CRSR* does not start it", async () => {
+        const {unit, props} = await nav4();
+        // The click lands on the row 3 field: nothing (a call of the design)
+        unit.panel.clickCell(3, 2);
+        await unit.ticks();
+        expect(unit.core.pageManager.isKeyboardActive()).toBe(false);
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+
+        unit.panel.keyboard();
+        await unit.ticks();
+        expect(unit.core.pageManager.isKeyboardActive()).toBe(true);
+        // The cursor on the range, row 3 stays the field: no *KYBD*
+        expect(unit.screen.mapText()[3]).toBe(shifted('  10'));
+        expect(row3(unit)).toBe('>  0kt');
+
+        // Page Up: the inner knob clockwise
+        unit.panel.key('PageUp');
+        await unit.ticks();
+        expect(unit.screen.mapText()[3]).toBe(shifted('  12'));
+        unit.panel.key('PageDown');
+        await unit.ticks();
+        expect(unit.screen.mapText()[3]).toBe(shifted('  10'));
+        // A letter or a digit does nothing
+        unit.panel.type('A5');
+        await unit.ticks();
+        expect(unit.screen.mapText()[3]).toBe(shifted('  10'));
+        // Delete: CLR on the range declutters
+        unit.panel.key('Delete');
+        await unit.ticks();
+        expect(props.memory.nav4.declutter).toBe(true);
+        // End and Backspace: the outer knob counterclockwise, to Menu? and row 3
+        unit.panel.key('End');
+        unit.panel.key('Backspace');
+        unit.panel.key('Delete');
+        await unit.ticks();
+        expect(row3(unit)).toBe('>--:--');
+        // Home: the outer knob clockwise, to Menu?; Enter opens the menu
+        unit.panel.key('Home');
+        unit.panel.key('Enter');
+        await unit.ticks();
+        expect(unit.screen.mapText()[0]).toBe(shifted('SUA:off'));
+        unit.panel.key('PageUp');
+        await unit.ticks();
+        expect(unit.screen.mapText()[0]).toBe(shifted('SUA:on '));
+        expect(unit.core.pageManager.isKeyboardActive()).toBe(true);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('NAV 4: scan (the KLN 89 trainer, 2026-12-08, section 9 and dump H; design of session 12, section 8.8)', () => {
+    /** The map's waypoint by its ident */
+    const wpt = (ident: string) => mapWaypoints().find(facility => facility.icaoStruct.ident === ident)!;
+    /** The trainer's shape, BAE A KENW BAE with BADAN off the plan: LA twice, FS in the scan field's box */
+    const PLAN = ['LA', 'LB', 'FS', 'LA'];
+
+    /** NAV 4 with FPL 0 PLAN and a Direct To to FA off the plan */
+    async function scanUnit(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const {unit, props} = await nav4();
+        setFlightplan(props, 0, PLAN.map(wpt));
+        await unit.ticks(CALC_TICK);
+        directTo(props, MAP_HOME, wpt('FA'));
+        await unit.ticks(2 * CALC_TICK);
+        const active = props.memory.nav.activeWaypoint;
+        expect(active.getActiveWpt()?.icaoStruct.ident).toBe('FA');
+        expect(active.getActiveFplIdx()).toBe(-1);
+        return {unit, props};
+    }
+
+    /** Cells 17 to 22 of shifted row 3: the scan field */
+    function field(unit: HeadlessUnit): string {
+        return unit.screen.mapText()[3].substring(17);
+    }
+
+    function fieldMask(unit: HeadlessUnit): string {
+        return unit.screen.mapMask()[3].substring(17);
+    }
+
+    /** The ident and the plan index NAV 4 hands to the Direct To page */
+    function shown(unit: HeadlessUnit): [string | null, number | null] {
+        const page = mainPage(unit).getPage();
+        expect(page).toBeInstanceOf(Nav4Page);
+        return [page.shownWaypoint()?.icaoStruct.ident ?? null, page.shownFplIdx()];
+    }
+
+    /** The map's rows with the scan field's box, map columns 70 to 111 of dot rows 31 to 39, blanked */
+    function outsideBox(rows: string[]): string[] {
+        return rows.map((row, y) => y < 31 ? row : row.substring(0, 70) + ' '.repeat(42));
+    }
+
+    it('the pull shows the active waypoint', async () => {
+        const {unit} = await scanUnit();
+        const before = mapRows();
+        // Not a no-op: FS's square lies in the box
+        expect(part(before, 95, 35, 97, 37)).toEqual(['###', '###', '###']);
+        expect(field(unit)).toBe('      ');
+
+        unit.panel.pullScan();
+        await unit.ticks();
+        // The trainer's BADAN: the ident from cell 17, underlined over cells 17 to 22; the range stays
+        expect(unit.screen.mapText()[3]).toBe(shifted('10        FA    '));
+        expect(fieldMask(unit)).toBe('UUUUUU');
+        expect(shown(unit)).toEqual(['FA', null]);
+        // The map does not change but for the field's box, which is dark
+        const pulled = mapRows();
+        expect(part(pulled, 70, 31, 111, 39)).toEqual(Array(9).fill('.'.repeat(42)));
+        expect(outsideBox(pulled)).toEqual(outsideBox(before));
+        // Steady (a call: the trainer's dumps show it lit, the report names no flash)
+        const read = await looks(unit);
+        expect(read.darkMap[3].substring(17)).toBe('UUUUUU');
+
+        // Pushed in: the field goes and the map comes back in its box
+        unit.panel.pushScan();
+        await unit.ticks();
+        expect(unit.screen.mapText()[3]).toBe(shifted('10'));
+        expect(fieldMask(unit)).toBe('......');
+        expect(mapRows()).toEqual(before);
+        // Every pull starts on the active waypoint
+        unit.panel.pullScan();
+        unit.panel.inner(2);
+        unit.panel.pushScan();
+        unit.panel.pullScan();
+        await unit.ticks();
+        expect(field(unit)).toBe('FA    ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the knob scans FPL 0 and wraps through the Direct To target', async () => {
+        const {unit} = await scanUnit();
+        unit.panel.pullScan();
+        await unit.ticks();
+        // Clockwise as the trainer: BADAN BAE A KENW BAE BADAN BAE
+        const clockwise: [string, number | null][] = [['LA', 0], ['LB', 1], ['FS', 2], ['LA', 3], ['FA', null], ['LA', 0]];
+        for (const [ident, idx] of clockwise) {
+            unit.panel.inner(1);
+            await unit.ticks();
+            expect(field(unit)).toBe(ident.padEnd(6));
+            expect(shown(unit)).toEqual([ident, idx]);
+        }
+        // Counterclockwise the same steps backwards (a call of the design: the trainer turned clockwise)
+        const counterclockwise: [string, number | null][] = [['FA', null], ['LA', 3], ['FS', 2], ['LB', 1], ['LA', 0], ['FA', null]];
+        for (const [ident, idx] of counterclockwise) {
+            unit.panel.inner(-1);
+            await unit.ticks();
+            expect(field(unit)).toBe(ident.padEnd(6));
+            expect(shown(unit)).toEqual([ident, idx]);
+        }
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the knob wraps from the last waypoint to the first without a Direct To target off the plan (a call of the design, 8.8)', async () => {
+        const {unit, props} = await nav4();
+        setFlightplan(props, 0, PLAN.map(wpt));
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(MAP_HOME), 1);
+        await unit.ticks(2 * CALC_TICK);
+        unit.panel.pullScan();
+        await unit.ticks();
+        expect(shown(unit)).toEqual(['LB', 1]);
+        unit.panel.inner(3);
+        await unit.ticks();
+        expect(field(unit)).toBe('LA    ');
+        expect(shown(unit)).toEqual(['LA', 0]);
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(shown(unit)).toEqual(['LA', 3]);
+        // The knob pushed in: NAV 4 offers the active waypoint with its index (the brief's interface)
+        unit.panel.pushScan();
+        await unit.ticks();
+        expect(shown(unit)).toEqual(['LB', 1]);
+    });
+
+    it('D-> takes the scanned copy of FPL 0 (#493)', async () => {
+        const {unit, props} = await scanUnit();
+        unit.panel.pullScan();
+        // The second LA, waypoint 4
+        unit.panel.inner(4);
+        await unit.ticks();
+        expect(shown(unit)).toEqual(['LA', 3]);
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(pageRows(unit)[2]).toBe('    LA          ');
+        unit.panel.ent();
+        await unit.ticks();
+        const active = props.memory.nav.activeWaypoint;
+        expect(active.getActiveFplIdx()).toBe(3);
+        expect(active.isDctNavigation()).toBe(true);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('after the Direct To page closes the field is back on the active waypoint', async () => {
+        const {unit} = await scanUnit();
+        unit.panel.pullScan();
+        unit.panel.inner(2);
+        await unit.ticks();
+        expect(field(unit)).toBe('LB    ');
+        // D->, CLR, CLR: the trainer's way back, the knob still pulled
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(pageRows(unit)[2]).toBe('    LB          ');
+        unit.panel.clr();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
+        expect(field(unit)).toBe('FA    ');
+        expect(fieldMask(unit)).toBe('UUUUUU');
+        expect(shown(unit)).toEqual(['FA', null]);
+
+        // The pulled knob that closes the Direct To page with its cursor off steps NAV 4's field from the active
+        // waypoint, which NAV 4 shows again (a call: the trainer closed the page by CLR)
+        unit.panel.inner(2);
+        unit.panel.directTo();
+        await unit.ticks();
+        unit.panel.crsr();
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
+        expect(field(unit)).toBe('LA    ');
+        expect(shown(unit)).toEqual(['LA', 0]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the pull closes the menu', async () => {
+        const {unit, props} = await scanUnit();
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(unit.screen.mapText()[0]).toBe(shifted('SUA:off'));
+
+        unit.panel.pullScan();
+        await unit.ticks();
+        expect(props.memory.nav4.menuOpen).toBe(false);
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+        expect(unit.screen.mapText()).toEqual([BLANK_ROW, BLANK_ROW, BLANK_ROW, shifted('10        FA    ')]);
+        // The knob scans: the cursor is off
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(field(unit)).toBe('LA    ');
+
+        // With the cursor on and the menu closed the pull turns the cursor off too (design 8.8)
+        unit.panel.pushScan();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(true);
+        unit.panel.pullScan();
+        await unit.ticks();
+        expect(mainPage(unit).getPage().isCursorActive()).toBe(false);
+        expect(unit.screen.mapText()[2]).toBe(BLANK_ROW);
+        expect(field(unit)).toBe('FA    ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the scan survives an edit of FPL 0 (Review Focus 3: the field falls back to the active waypoint, never a stale index; a call of the design)', async () => {
+        const {unit, props} = await scanUnit();
+        const active = props.memory.nav.activeWaypoint;
+        unit.panel.pullScan();
+        // FS, waypoint 3
+        unit.panel.inner(3);
+        await unit.ticks();
+        expect(shown(unit)).toEqual(['FS', 2]);
+
+        // FS deleted: index 2 now holds LA, which the field never scanned there. At once, before a display tick
+        setFlightplan(props, 0, ['LA', 'LB', 'LA'].map(wpt));
+        expect(shown(unit)).toEqual(['FA', null]);
+        await unit.ticks(CALC_TICK);
+        expect(active.getActiveWpt()?.icaoStruct.ident).toBe('FA');
+        expect(field(unit)).toBe('FA    ');
+
+        // The second LA, index 2, then the plan shortened under it: the index is gone
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(shown(unit)).toEqual(['LA', 2]);
+        setFlightplan(props, 0, ['LA', 'LB'].map(wpt));
+        expect(shown(unit)).toEqual(['FA', null]);
+        await unit.ticks();
+        expect(field(unit)).toBe('FA    ');
+
+        // The plan emptied and the Direct To cancelled: nothing active, the field blank but underlined, and no default
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(shown(unit)).toEqual(['LA', 0]);
+        setFlightplan(props, 0, []);
+        active.cancelDirectTo();
+        await unit.ticks(CALC_TICK);
+        expect(active.getActiveWpt()).toBe(null);
+        expect(field(unit)).toBe('      ');
+        expect(fieldMask(unit)).toBe('UUUUUU');
+        expect(shown(unit)).toEqual([null, null]);
+        // The knob finds nothing to scan
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(field(unit)).toBe('      ');
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(pageRows(unit)[2]).toBe('    _____       ');
+        // Something active again: the blank field shows it (a call, as on the ACT pages)
+        unit.panel.clr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
+        directTo(props, MAP_HOME, wpt('FA'));
+        expect(shown(unit)).toEqual(['FA', null]);
+        await unit.ticks();
+        expect(field(unit)).toBe('FA    ');
+        // A Direct To to another waypoint off the plan: FA is no longer a step, the field falls back to EB
+        directTo(props, MAP_HOME, wpt('EB'));
+        expect(shown(unit)).toEqual(['EB', null]);
+        await unit.ticks();
+        expect(field(unit)).toBe('EB    ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the off-plan target that becomes a plan waypoint takes its plan index (a call of the design, 8.8)', async () => {
+        const {unit, props} = await nav4();
+        const active = props.memory.nav.activeWaypoint;
+        setFlightplan(props, 0, ['LA', 'LB'].map(wpt));
+        await unit.ticks(CALC_TICK);
+        directTo(props, MAP_HOME, wpt('FA'));
+        await unit.ticks(CALC_TICK);
+        unit.panel.pullScan();
+        await unit.ticks();
+        expect(shown(unit)).toEqual(['FA', null]);
+        // FA put into FPL 0 and the Direct To flown to that copy: the field's waypoint is no longer the off-plan target
+        setFlightplan(props, 0, ['LA', 'FA', 'LB'].map(wpt));
+        active.directToFlightplanIndex(temporary(MAP_HOME), 1);
+        expect(active.getActiveFplIdx()).toBe(1);
+        expect(shown(unit)).toEqual(['FA', 1]);
+        // The next step is the plan's next waypoint, not the first
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(shown(unit)).toEqual(['LB', 2]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a blank field steps into FPL 0 from either end (a call of the design, 8.8)', async () => {
+        const {unit, props} = await nav4();
+        const active = props.memory.nav.activeWaypoint;
+        // Reachable: FPL 0 of one waypoint has no leg, so nothing is active; both ends are that waypoint
+        setFlightplan(props, 0, [wpt('LA')]);
+        await unit.ticks(2 * CALC_TICK);
+        expect(active.getActiveWpt()).toBe(null);
+        unit.panel.pullScan();
+        await unit.ticks();
+        expect(field(unit)).toBe('      ');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(shown(unit)).toEqual(['LA', 0]);
+        unit.panel.pushScan();
+        unit.panel.pullScan();
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(shown(unit)).toEqual(['LA', 0]);
+
+        // With more waypoints the engine activates the nearest leg after every edit (#551), and a cancel returns to a leg,
+        // so nothing active beside a plan of two or more is built here: the active waypoint stubbed away
+        unit.panel.pushScan();
+        setFlightplan(props, 0, PLAN.map(wpt));
+        await unit.ticks(CALC_TICK);
+        expect(active.getActiveWpt()).not.toBe(null);
+        vi.spyOn(active, 'getActiveWpt').mockReturnValue(null);
+        vi.spyOn(active, 'getActiveFplIdx').mockReturnValue(-1);
+        unit.panel.pullScan();
+        expect(shown(unit)).toEqual([null, null]);
+        unit.panel.inner(1);
+        expect(shown(unit)).toEqual(['LA', 0]);
+        unit.panel.pushScan();
+        unit.panel.pullScan();
+        expect(shown(unit)).toEqual([null, null]);
+        unit.panel.inner(-1);
+        expect(shown(unit)).toEqual(['LA', 3]);
+    });
+
+    it('the knob pulled or pushed under the message page, and the pulled knob with the cursor on (calls of the design, 8.8)', async () => {
+        const {unit, props} = await scanUnit();
+        // Pulled while the message page covers the frame: NAV 4 is not told, and finds the knob pulled when it shows
+        unit.panel.msg();
+        await unit.ticks();
+        expect(mainPage(unit).getOverlayPage()).not.toBe(null);
+        unit.panel.pullScan();
+        await unit.ticks();
+        for (let i = 0; i < 5 && mainPage(unit).getOverlayPage() !== null; i++) {
+            unit.panel.msg();
+            await unit.ticks();
+        }
+        expect(mainPage(unit).getOverlayPage()).toBe(null);
+        await unit.ticks();
+        expect(field(unit)).toBe('FA    ');
+        expect(part(mapRows(), 70, 31, 111, 39)).toEqual(Array(9).fill('.'.repeat(42)));
+        // And pushed in there: the field goes
+        unit.panel.msg();
+        await unit.ticks();
+        unit.panel.pushScan();
+        for (let i = 0; i < 5 && mainPage(unit).getOverlayPage() !== null; i++) {
+            unit.panel.msg();
+            await unit.ticks();
+        }
+        await unit.ticks();
+        expect(field(unit)).toBe('      ');
+        expect(fieldMask(unit)).toBe('......');
+
+        // The cursor turned on with the knob pulled: the pulled knob is the pushed one (MainPage), the range steps
+        unit.panel.pullScan();
+        unit.panel.crsr();
+        await unit.ticks();
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(props.userSettings.getSetting('nav4Range').get()).toBe(12);
+        expect(field(unit)).toBe('FA    ');
+        expect(shown(unit)).toEqual(['FA', null]);
+        // The menu opened with the knob pulled: the field and its dark box stay beside it
+        unit.panel.outer(-1);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(unit.screen.mapText()[3]).toBe(shifted('N' + UP + '        FA    '));
+        expect(part(mapRows(), 70, 31, 111, 39)).toEqual(Array(9).fill('.'.repeat(42)));
+        expect(unit.errors).toEqual([]);
+    });
+});

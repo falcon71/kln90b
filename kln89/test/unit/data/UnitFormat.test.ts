@@ -67,3 +67,21 @@ describe('UnitFormat with a stored unit outside the lists', () => {
         expect(settings.getSetting('distanceUnit').get()).toBe('mi');
     });
 });
+
+describe("UnitFormat, NAV 4's range labels (the KLN 89 trainer, 2026-12-08, report-session-12-nav4.md, section 2)", () => {
+    it('labels the steps in NM as they are, and in km as the trainer does, rounded and not converted', () => {
+        const {format, settings} = formatOver();
+        const nm = [1, 2, 3, 5, 7, 10, 12, 15, 17, 20, 25, 30, 40, 60, 80, 100, 120, 160, 240, 320, 500];
+        expect(nm.map(range => format.rangeLabel(range))).toEqual(nm);
+        settings.getSetting('distanceUnit').set('km');
+        expect(nm.map(range => format.rangeLabel(range))).toEqual(
+            [2, 4, 6, 9, 13, 18, 22, 28, 32, 37, 46, 55, 75, 110, 150, 185, 220, 300, 440, 600, 925]);
+    });
+
+    it('converts a range off the list, a setting of another version (a call)', () => {
+        const {format, settings} = formatOver();
+        settings.getSetting('distanceUnit').set('km');
+        // 11 NM are 20.37 km
+        expect(format.rangeLabel(11)).toBe(20);
+    });
+});

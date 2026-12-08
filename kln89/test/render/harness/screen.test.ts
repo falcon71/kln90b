@@ -72,13 +72,13 @@ describe('the screen reader', () => {
         ]);
     });
 
-    it('reads the map font, on the element or an ancestor, and blink over it', () => {
-        const screen = screenOf('<pre data-row="0" data-column="0">a<span class="map">bc</span><span class="map blink">d</span></pre>'
-            + '<div class="map"><pre data-row="1" data-column="0">e<span class="inverted">f</span></pre></div>');
+    it('reads a font class on the element or an ancestor, and blink over it', () => {
+        const screen = screenOf('<pre data-row="0" data-column="0">a<span class="underlined">bc</span><span class="underlined blink">d</span></pre>'
+            + '<div class="underlined"><pre data-row="1" data-column="0">e<span class="inverted">f</span></pre></div>');
         expect(screen.text()[0]).toBe('abcd                   ');
         expect(screen.mask()).toEqual([
-            '.MMB...................',
-            'MI.....................',
+            '.UUB...................',
+            'UI.....................',
             NORMAL,
             NORMAL,
         ]);
@@ -90,7 +90,7 @@ describe('the screen reader', () => {
     });
 
     it('refuses an element with two font classes, whose font the stylesheet and the reader pick by the order of their lists', () => {
-        for (const classes of ['underlined underline-only', 'underline-only inverted', 'inverted underlined', 'map inverted', 'underlined map']) {
+        for (const classes of ['underlined underline-only', 'underline-only inverted', 'inverted underlined']) {
             expect(() => screenOf(`<pre data-row="0" data-column="0"><span class="${classes}">ab</span></pre>`).mask(), classes)
                 .toThrow(`Screen: an element has the font classes`);
         }
@@ -130,6 +130,68 @@ describe('the screen reader', () => {
         ['no row', 'data-column="0"', 'data-row "null"'],
     ])('refuses %s, which the stylesheet cannot place', (_, attributes, message) => {
         expect(() => screenOf(`<pre ${attributes}>AB</pre>`).text()).toThrow(`Screen: ${message} is not a cell of the screen: <pre>AB`);
+    });
+
+    it('reads the shifted grid apart from the text rows', () => {
+        // NAV 4's own text stands on four rows shifted 4 dot rows down (design of session 12, section 7; the trainer's
+        // report of 2026-12-08, its conventions)
+        const screen = screenOf('<pre data-row="0" data-column="0">--.-nm</pre>'
+            + '<pre data-grid="map" data-row="2" data-column="7">Menu?</pre>'
+            + '<pre data-grid="map" data-row="3" data-column="7"><span class="underlined">  10</span></pre>'
+            + '<pre data-grid="map" data-row="3" data-column="17"><span class="blink">BAE</span>  <span class="underline-only">x</span></pre>');
+        expect(screen.text()).toEqual(['--.-nm' + ' '.repeat(17), BLANK, BLANK, BLANK]);
+        expect(screen.mask()).toEqual([NORMAL, NORMAL, NORMAL, NORMAL]);
+        expect(screen.mapText()).toEqual([
+            BLANK,
+            BLANK,
+            '       Menu?           ',
+            '         10      BAE  x',
+        ]);
+        expect(screen.mapMask()).toEqual([
+            NORMAL,
+            NORMAL,
+            NORMAL,
+            '.......UUUU......BBB..u',
+        ]);
+        // Without a shifted element the shifted grid is blank
+        expect(screenOf('<pre data-row="0" data-column="0">A</pre>').mapText()).toEqual([BLANK, BLANK, BLANK, BLANK]);
+    });
+
+    it('refuses a shifted element outside cells 7 to 22, and two shifted elements in one cell', () => {
+        expect(() => screenOf('<pre data-grid="map" data-row="0" data-column="6">A</pre>').mapText())
+            .toThrow('Screen: a shifted element starts in column 6, outside cells 7 to 22: <pre>A');
+        expect(() => screenOf('<pre data-grid="map" data-row="0" data-column="20">ABCD</pre>').mapText())
+            .toThrow('Screen: "D" in shifted row 0 lies right of the last column');
+        expect(() => screenOf('<pre data-grid="map" data-row="3" data-column="7">A\nB</pre>').mapText())
+            .toThrow('Screen: "B" lies below the last shifted row');
+        expect(() => screenOf('<pre data-grid="map" data-row="1" data-column="7">ABC</pre>'
+            + '<pre data-grid="map" data-row="1" data-column="9">x</pre>').mapText())
+            .toThrow('Screen: shifted row 1, column 9 is drawn twice, by "ABC" and by "x"');
+        // The text rows read the same elements, so they refuse them too
+        expect(() => screenOf('<pre data-grid="map" data-row="0" data-column="6">A</pre>').text()).toThrow('outside cells 7 to 22');
+    });
+
+    it('refuses a shifted cell over a cell of the text rows that is drawn: both would light the same dots', () => {
+        // Shifted row 1 lies over dot rows 13 to 21: the lower part of text row 1 and the upper part of text row 2
+        expect(() => screenOf('<pre data-row="2" data-column="7">  x</pre>'
+            + '<pre data-grid="map" data-row="1" data-column="9">A</pre>').mapText())
+            .toThrow('Screen: shifted row 1, column 9 lies over row 2, drawn by "  x"');
+        expect(() => screenOf('<pre data-row="1" data-column="9">y</pre>'
+            + '<pre data-grid="map" data-row="1" data-column="9">A</pre>').text())
+            .toThrow('Screen: shifted row 1, column 9 lies over row 1, drawn by "y"');
+        // A text cell beside it, or a shifted cell over a hidden one, is no overlap
+        expect(screenOf('<pre data-row="1" data-column="0">yyyyyyyyy</pre><pre data-row="2" data-column="10">z</pre>'
+            + '<pre class="d-none" data-row="1" data-column="9">h</pre>'
+            + '<pre data-grid="map" data-row="1" data-column="9">A</pre>').mapText()[1]).toBe('         A             ');
+    });
+
+    it('refuses a shifted element of another grid, and one without a position', () => {
+        expect(() => screenOf('<pre data-grid="other" data-row="0" data-column="7">A</pre>').text())
+            .toThrow('Screen: data-grid "other" is no grid of the screen: <pre>A');
+        expect(() => screenOf('<pre data-grid="map">A</pre>').text())
+            .toThrow('Screen: data-row "null" is not a cell of the screen: <pre>A');
+        expect(() => screenOf('<div data-row="0" data-column="7"><pre data-grid="map" data-row="0" data-column="7">A</pre></div>').text())
+            .toThrow('Screen: an element with data-row inside another');
     });
 
     it('refuses text hidden by other means than d-none, which it could not tell from shown text', () => {

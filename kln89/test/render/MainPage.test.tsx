@@ -1,7 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {FSComponent, VNode} from '@microsoft/msfs-sdk';
 import {HeadlessUnit} from '../harness/boot';
-import {poweredUnit} from '../harness/pages';
+import {FullScreenTestPage, NoFieldTestPage, poweredUnit, ScanTestPage, showOverlayTestPage, showTestPage} from '../harness/pages';
+import {DirectToPage} from '../../src/pages/DirectToPage';
+import {NearestMenuPage} from '../../src/pages/NearestMenuPage';
 import {FourLinePage} from '../../src/pages/FourLinePage';
 import {PAGE_TREE} from '../../src/pages/PageTrees';
 import {PAGE_TYPES} from '../../src/Screen';
@@ -82,5 +84,99 @@ describe('MainPage', () => {
         await unit.ticks();
         expect(unit.screen.text()[3]).toBe('OTH 5 |                ');
         expect(unit.screen.pageBarColumn()).toBe(151);
+    });
+});
+
+describe('MainPage and the inner knob pulled out', () => {
+    it('tells the page of the pull and the push', async () => {
+        // NAV 4 shows its scan field from the pull and removes it at the push (design of session 12, section 8.8)
+        const {unit, props} = await poweredMainPage();
+        const page = new ScanTestPage(props);
+        await showTestPage(unit, page);
+        unit.panel.pullScan();
+        unit.panel.pushScan();
+        // With the cursor on as well
+        unit.panel.crsr();
+        unit.panel.pullScan();
+        unit.panel.pushScan();
+        // After the core has set the knob's position
+        expect(page.knob).toEqual(['pulled true', 'pushed false', 'pulled true', 'pushed false']);
+
+        // Only the page shown is told: not the page beneath a pushed page, nor the one beneath a full-screen page
+        const top = new ScanTestPage(props);
+        await showTestPage(unit, top);
+        unit.panel.pullScan();
+        unit.panel.pushScan();
+        expect(top.knob).toEqual(['pulled true', 'pushed false']);
+        expect(page.knob).toHaveLength(4);
+        await showOverlayTestPage(unit, new FullScreenTestPage(props));
+        unit.panel.pullScan();
+        unit.panel.pushScan();
+        expect(top.knob).toHaveLength(2);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('MainPage and a page shown again (FourLinePage.shownAgain; design of session 12, section 8.8)', () => {
+    it('tells the page a pop leaves on top, before the next event acts on it, and not when another page took its place (a call)', async () => {
+        const {unit, props, main} = await poweredMainPage();
+        const base = new ScanTestPage(props);
+        await showTestPage(unit, base);
+
+        // A pushed page under another removed: the page on top stays, nothing shows again
+        const under = new NoFieldTestPage(props);
+        const over = new NoFieldTestPage(props);
+        await showTestPage(unit, under);
+        await showTestPage(unit, over);
+        main.popPage(under);
+        await unit.ticks();
+        expect(base.shownAgainAt).toEqual([]);
+        // The page on top popped: the base shows again, told once, in the display tick that draws it
+        main.popPage(over);
+        expect(base.shownAgainAt).toEqual([]);
+        await unit.ticks(2);
+        expect(base.shownAgainAt).toEqual([0]);
+
+        // NRST over the Direct To page drops it and pushes the menu at once: not told
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(main.getPage()).toBeInstanceOf(DirectToPage);
+        unit.panel.nrst();
+        await unit.ticks();
+        expect(main.getPage()).toBeInstanceOf(NearestMenuPage);
+        expect(base.shownAgainAt).toEqual([0]);
+        // CLR on the menu pops it: the base shows again
+        unit.panel.clr();
+        await unit.ticks();
+        expect(main.getPage()).toBe(base);
+        expect(base.shownAgainAt).toEqual([0, 0]);
+
+        // MSG over the Direct To page drops it and pushes the message page at once: not told, nor when the message page
+        // closes (a call: the frame was only covered)
+        unit.panel.directTo();
+        await unit.ticks();
+        unit.panel.msg();
+        await unit.ticks();
+        expect(main.getOverlayPage()).not.toBe(null);
+        for (let i = 0; i < 5 && main.getOverlayPage() !== null; i++) {
+            unit.panel.msg();
+            await unit.ticks();
+        }
+        expect(main.getOverlayPage()).toBe(null);
+        expect(main.getPage()).toBe(base);
+        expect(base.shownAgainAt).toEqual([0, 0]);
+
+        // The pulled knob that closes the Direct To page with its cursor off: told before the knob acts on the base
+        unit.panel.directTo();
+        await unit.ticks();
+        unit.panel.crsr();
+        unit.panel.pullScan();
+        unit.panel.inner(1);
+        expect(main.getPage()).toBe(base);
+        expect(base.scans).toEqual([1]);
+        expect(base.shownAgainAt).toEqual([0, 0, 0]);
+        await unit.ticks(2);
+        expect(base.shownAgainAt).toEqual([0, 0, 0]);
+        expect(unit.errors).toEqual([]);
     });
 });

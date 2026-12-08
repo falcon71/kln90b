@@ -62,7 +62,7 @@ in the tables, because it was not fitted to a lattice.
 | File | What it is |
 |---|---|
 | `font/matrix.glyphs` | Every glyph of the display's cells as a picture of `#` and `.`. The only source of the four fonts of the cells |
-| `font/map.glyphs` | The small labels and the symbols of the NAV 4 map. The source of the map font |
+| `font/map.glyphs` | The small labels and the symbols of the NAV 4 map. The source of the map's pictures, which the core's map drawing reads (`klncore/src/map/`); there is no font file of it |
 | `tools/font/glyphs.mts` | Reads a glyph table and draws text with it as dots |
 | `tools/font/truetype.mts` | Writes a TrueType file |
 | `tools/font/deviation.mts` | Composes the cells of the deviation indicator from the glyphs of the table |
@@ -79,10 +79,9 @@ The build writes the font files into `Assets/` of the package; none is committed
 | `kln89b-reverse.ttf` | `KLN89BReverse` | Every dot of the cell except the glyph's: reverse video | `inverted` |
 | `kln89b-underline.ttf` | `KLN89BUnderline` | The glyph and the bottom dot row of its cell: the cursor. Under a composed glyph of the deviation indicator the row is inverted, so that the bar leaves a dark hole of two dots in the underline, as the trainer shows (2026-12-04) | `underlined` |
 | `kln89b-underline-only.ttf` | `KLN89BUnderlineOnly` | The bottom dot row of the cell and nothing else: the cursor's dark phase | `underline-only` |
-| `kln89b-map.ttf` | `KLN89BMap` | The glyphs of the map, each as wide as its picture | `map` |
 
 The four fonts of the cells have the same characters, so a class changes how a field looks and its text stays the
-same.
+same. The NAV 4 map has no font: it is drawn dot by dot on a canvas grid, with the pictures of `font/map.glyphs`.
 
 ### How a font file is made
 
@@ -116,7 +115,7 @@ The special glyphs of the cells (a test holds this table against `font/matrix.gl
 | `degree` | U+00B0 `°` | The degree sign |
 | `plus-minus` | U+00B1 `±` | SET 7 and SET 9 |
 | `copyright` | U+00A9 `©` | The power-on page |
-| `arrow-left`, `arrow-up`, `arrow-right`, `arrow-down` | U+2190 to U+2193 `←↑→↓` | The relative bearing on the nearest SUA page; the up arrow is also north up in the map's menu |
+| `arrow-left`, `arrow-up`, `arrow-right`, `arrow-down` | U+2190 to U+2193 `←↑→↓` | The relative bearing on the nearest SUA page |
 | `direct-to` | U+0110 `Đ` | The left cell of the Direct-To symbol; `active-arrow` is its right cell |
 | `active-arrow` | U+25B6 `▶` | The arrow before the active waypoint |
 | `leg-from`, `leg-bar`, `leg-to` | U+250C `┌`, U+2502 `│`, U+2514 `└` | The active leg on FPL 0 |
@@ -124,12 +123,14 @@ The special glyphs of the cells (a test holds this table against `font/matrix.gl
 | `ent-prompt` | U+E010, U+E011 | The prompt to press ENT in the status column |
 | `ent-prompt-low` | U+E012, U+E013 | The same letters two rows lower, as the guide's figures draw them |
 | `message-prompt` | U+E014, U+E015 | The large M that announces a message; the unit shows it in reverse video |
-| `label-dtk` | U+E016, U+E017 | The desired track on the NAV 4 page |
+| `label-dtk` | U+E016, U+E017 | The desired track on the NAV 4 page, in the narrow form the trainer shows |
 | `label-arc` | U+E018, U+E019 | Before the radial of a DME arc |
 | `label-degree-dt`, `label-degree-tk` | U+E01A to U+E01D | Use not known |
 | `small-t` | U+1D1B `ᴛ` | Between the numbers of a runway with true headings |
 | `small-h`, `small-k`, `small-m`, `small-n` | U+029C `ʜ`, U+1D0B `ᴋ`, U+1D0D `ᴍ`, U+0274 `ɴ` | Use not known |
 | `t-dot`, `r-dot` | U+E020, U+E021 | Use not known |
+| `xtk-left`, `xtk-right` | U+E022, U+E023 | The arrow of the cross-track distance on NAV 4: left with the aircraft right of the course, right with it left of it (`XTK_LEFT`, `XTK_RIGHT`) |
+| `orientation-arrow` | U+E024 | The up arrow of the orientation item in NAV 4's menu (`N`, `DTK`, `TK` up), one dot column left of `arrow-up` as the trainer draws it (`ORIENTATION_ARROW`) |
 | `short-dash` | U+2013 `–` | Use not known |
 | `cdi-dot-left`, `cdi-dot-right` | U+E030, U+E031 | A dot of the course deviation scale, left and right of its center |
 | `cdi-to` | U+E032, U+E033 | The TO triangle of the scale |
@@ -145,8 +146,8 @@ The special glyphs of the cells (a test holds this table against `font/matrix.gl
 | `logo-airplane` | U+E062 to U+E066 | The lower part of the airplane of the start-up logo |
 | `unit-kph` | U+E072, U+E073 | The unit k/h, two cells |
 
-The special glyphs of the map font; its digits, its letters, `:`, `?`, `_` and the space are on their ASCII codes,
-and an airport is its `+`:
+The special glyphs of the map's table (`font/map.glyphs`); its digits, its letters, `:`, `?`, `_` and the space are on
+their ASCII codes, and an airport is its `+`:
 
 | Name | Character | What it is |
 |---|---|---|
@@ -216,6 +217,48 @@ the glyphs' dots (`test/harness/render/deviation.ts`), so the two cannot drift a
 
 The left peg is a call: the trainer showed only the right one, and its mirror would put the bar one dot column outside
 the eleven cells, so the bar stops at the indicator's first dot column, 37 dots left of center.
+
+## The NAV 4 map
+
+The map of NAV 4 is not text. It covers dot columns 49 to 160, the page area's, and all 40 dot rows; the page has no
+page bar (the trainer, 2026-12-04 and 2026-12-08). Every lit dot of it is a dot of the display, on the lattice of the
+cells, and its labels and symbols are the pictures of `font/map.glyphs`. Session 12 decided how it is drawn
+(design of session 12, `docs/superpowers/specs/2026-12-08-session-12-nav4-map-design.md` in the root, sections 4 and
+6), and both units draw their maps the same way since then (the core's `klncore/src/map/`, #577):
+
+- **A grid of lit pixels** of 112 by 40, one pixel per dot, computed by the map's redraw: lines dot by dot
+  (Bresenham, from symbol center to symbol center), symbols and labels plotted from the table's pictures. **Each
+  symbol first darkens its lit dots grown by one dot in all eight directions, and each label the box of its text grown
+  by one dot**, so that what is drawn later cuts what was drawn before with a one-dot dark outline, as the trainer
+  shows it (2026-12-08, sections 3 and 4): a line ends one dot short of a square, a later label cuts an earlier one.
+  A label stands at the corner of its symbol that faces away from the aircraft, with one dark row and one dark column
+  between them, and flips to the other side when its box would cover something drawn before and that side is free.
+- **The canvas** (`.nav4-map`, 560 by 240 panel pixels, 5 by 6 per dot) lies in the lit layer `.glow` over the map's
+  dots, under the text, so its dots glow and cast the halo as the font's do. It is painted from the grid **only when
+  the grid changed** since the last paint: a clear, then one copy (`drawImage`) of a pre-drawn dot per lit pixel. The
+  dot is the font's: an ellipse of `DOT_DIAMETER` of the pitch, centered in 5 by 6 pixels, in `LIT_COLOR`
+  (`src/controls/map/DotPainter.ts`; `test/unit/Screen.test.ts` holds both to the stylesheet and the font tool). A
+  pixel that is not lit is not drawn: the canvas emits nothing there.
+- **The map's text** (the range, `Menu?`, the menu and the scan field) is DOM text in the cells, on four text rows
+  shifted 4 dot rows down (dot rows 4 to 12, 13 to 21, 22 to 30 and 31 to 39), as the trainer draws it; the map darkens
+  the cells under it. The cursor's underline falls in dot rows 12, 21, 30 and 39.
+
+**The probes of 2026-12-08** in the sim, in the KLN 89's instrument through the debugger (the maintainer, the Black
+Square Duke), chose the technique:
+
+- **The look.** A canvas of 560 by 240 pixels inside `.glow` with dots drawn as ellipses of the font's size and color:
+  in the maintainer's screenshot of the popped-out panel the canvas dots glow, cast their halo and look the size and
+  shape of the font's dots. A dot copied from one pre-drawn dot looks the same. A square `fillRect` of 3 by 4 pixels
+  looked square and was rejected.
+- **The cost** of 500 dots per redraw: ellipses in one path 1.8 ms, a copy of the pre-drawn dot 0.45 ms, `fillRect`
+  0.1 ms. A busy map (FPL 0 of 20 legs, 9 airports, 9 VORs, 5 airspaces of 80 vertices, 33 labels, 1180 lit dots, the
+  aircraft moving and turning) drawn the KLN 90B's old way (each dot at once, the text with `fillText`) had a median
+  of 1.4 to 1.7 ms and a maximum of 6.8 to 8.5 ms; the grid painted when changed a median of 1.4 to 2.0 ms and a
+  maximum of 2.4 to 4.0 ms; an unchanged grid 0.3 ms and no paint. Painting the 1180 dots alone cost 0.6 to 1.2 ms.
+- The maintainer saw that busy map with its one-dot outline on the KLN 89's screen.
+
+The unit's own map, its painter and the page around it have not been seen in the sim yet: only these probes were.
+The cost of a redraw in Node is in the roadmap's record of session 12.
 
 ## Changing a glyph
 
@@ -317,8 +360,9 @@ On 2026-12-07 the sim also drew a canvas at its own pixel size, whatever size th
 
 - The glyphs whose evidence is only `guide`, and those whose use is not known. Of the letters, only `j` was never
   seen on the trainer.
-- The glyphs of the map font have only the guide as evidence. The trainer's map shows the same symbols and a label
-  font of the same size, but they were not compared dot by dot.
+- The glyphs of the map's table have only the guide as evidence, but the `C`, which the trainer showed three columns
+  wide (2026-12-08). The trainer's map shows the same symbols and a label font of the same size, but the others were
+  not compared dot by dot.
 - The trainer's demo data base has no special use airspace, so the arrows of the nearest SUA page other than the up
   arrow, and that page itself, were not seen.
 - The halo and the unlit cells were chosen in a test build that patched these rules into an installed package
@@ -326,5 +370,5 @@ On 2026-12-07 the sim also drew a canvas at its own pixel size, whatever size th
   halo costs on a slow machine or on a console is not known.
 - By day the unit's window is black. An aircraft of the unit's own should give its glass the dark red reflection of
   the real window.
-- Every font but the map font, the frame, the start-up animation and the logo have been seen in the sim (the
-  maintainer, 2026-12-04 and 2026-12-05). The map font is not used yet.
+- Every font, the frame, the start-up animation and the logo have been seen in the sim (the maintainer, 2026-12-04
+  and 2026-12-05). NAV 4's map has not been seen in the sim, only the probes of its technique ("The NAV 4 map").

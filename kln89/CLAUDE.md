@@ -16,7 +16,10 @@ airport, else NAV 1. The frame has the status
 column, the page bar and the page id. The knobs walk the page types and their pages. NAV 1 (the navigation
 to the active waypoint, with the deviation indicator), NAV 2 (the present position from a reference or as coordinates,
 and the Save page that stores it as a user waypoint), NAV 3 (the time, the departure, the ETA at the destination
-of FPL 0 and the flight time), OTH 1 (receiver state, GPS altitude, position error), OTH 2 (the satellites, with the
+of FPL 0 and the flight time), NAV 4 (the moving map: FPL 0's route and waypoints with their labels, the aircraft,
+north, desired track or track up, the range with AUTO, the menu with the nearest VORs, airports and special use
+airspaces, the declutter, its status row 3 of groundspeed, ETE, cross-track or DTK, and the scan through FPL 0 that
+sets the Direct To default), OTH 1 (receiver state, GPS altitude, position error), OTH 2 (the satellites, with the
 pilot's deselection), SET 1 (the
 position by coordinates or by a waypoint's ident), SET 2 (date, time, zone), SET 5 (the first character of an ident
 entry), SET 8 (units), SET 12 (the page of fictitious settings, with fast GPS acquisition), APT 1 to 6 (the airport,
@@ -75,8 +78,9 @@ message page, and the messages so far are the course after a Direct To and at a 
 store, a last active waypoint or a plan's waypoint that is gone, the stored user data that did not parse
 (`User Data Base Lost`) and the failed self test of a hung boot.
 The date, the time offset, the zone, the last position, the units, the SET 5 character, the last waypoint of each
-waypoint page, the user waypoints, the remarks, the criteria of SET 6, the last active waypoint, the flight plans and
-the choice of SET 4 are kept over a power cycle. The unit reads
+waypoint page, the user waypoints, the remarks, the criteria of SET 6, the last active waypoint, the flight plans,
+the choice of SET 4 and NAV 4's range, orientation, VOR and airport layers and row 3 choice are kept over a power
+cycle. The unit reads
 the aircraft's barometer setting, altitude, selected course and heading as values, and the navdata through the core.
 
 For the wiring that takes several files to see, read **[docs/architecture.md](docs/architecture.md)**.
@@ -194,8 +198,9 @@ document of `docs/`, not only in the roadmap.
   stores a user waypoint as a creation does, `flightplan.ts` stores a plan (`savedFlightplan`) or sets one in the
   memory (`setFlightplan`), and `geo.ts` computes the expected radials, distances and positions of
   INT 2 and USR 2 independently of the unit's code. `nearest.ts` shows a waypoint of any rank of a type's nearest list
-  (`showNearest`) and moves the aircraft (`moveAircraft`), for the nearest tests. docs/architecture.md, part 3, has the
-  details. Test support both units need moves from `kln90b/test/harness/` to `klncore/testing/` piece by piece; the sim
+  (`showNearest`) and moves the aircraft (`moveAircraft`), for the nearest tests. `render/map.ts` reads NAV 4's map
+  from its grid as rows of `#` and `.` (`mapRows`), and the screen reader reads the map's shifted text rows apart
+  (`mapText`, `mapMask`). docs/architecture.md, part 3, has the details. Test support both units need moves from `kln90b/test/harness/` to `klncore/testing/` piece by piece; the sim
   fakes, the navdata fakes and the receiver's boot are there already. A behavior gets its test at the cheapest stage
   that can see it.
 
@@ -343,7 +348,8 @@ document of `docs/`, not only in the roadmap.
   gives a key to the field under the cursor, whose `keyboard(key)` decides and moves the cursor itself. Every field
   implements `keyboard(key)`. Not on the start-up pages; it continues over the approval of a waypoint.
 - **UI:**
-    - `MainPage.tsx` shows the status column, the divider, the page area and the page bar. It keeps a page stack for
+    - `MainPage.tsx` shows the status column, the divider, the page area, the page's map layer
+      (`FourLinePage.renderMapLayer`, NAV 4's canvas and text) and the page bar. It keeps a page stack for
       the page area, whose base page is the page of the tree, and an overlay stack for full-screen pages. A pushed page
       that does not handle a knob is popped and the knob dispatched again (the KLN 89 trainer). The approval of a
       waypoint (`WaypointConfirmPage`), the Duplicate Waypoint page and the creation of a user waypoint from an
@@ -374,7 +380,9 @@ document of `docs/`, not only in the roadmap.
       class by default, so every slot is a class of its own; a page that stands in for a slot names the slot's class
       (USR 0). A new page's `standIn()` may name another page to show at once (USR 1 to 3 give USR 0 while the type's
       ident has no match, the ident `0` of an empty store included), and `innerKnobWalksPages()` false stops the inner
-      knob there (USR 0). Until a session builds a page, its slot is a placeholder class from `placeholderPage`.
+      knob there (USR 0). A page class's static `isAvailable(props)` takes its slot out of the knobs' walk while it is
+      false (NAV 4 in TK up without a track); a page shown stays. Until a session builds a page, its slot is a
+      placeholder class from `placeholderPage`.
     - `FourLinePage` (the page area, 16 by 4) and `FullScreenPage` (23 by 4) are the page base classes.
       `CursorController` finds the fields; the fields so far are `CyclicField`, `Button`, the editors of
       `controls/editors/` (date, time, latitude, longitude, the local time offset, the remark line of APT 6, the
@@ -388,7 +396,8 @@ document of `docs/`, not only in the roadmap.
       change its number of sub-pages while it shows (OTH 2 does) by setting `numPages` in its display tick.
     - `StatusColumn.tsx` holds the status column: the distance to the active waypoint, its ident (flashing during the
       waypoint alert) or the groundspeed on a page whose `showsActiveWaypoint()` is true, the prompts, the mode, the
-      page id, `*CRSR*` or `*KYBD*`, a page's own row 3, and the scratchpad. The message prompt `M` is pulled from the
+      page id, `*CRSR*` or `*KYBD*`, a page's own row 3 or a field the page lends it (`statusRowField`, NAV 4's row
+      3), and the scratchpad. The message prompt `M` is pulled from the
       handler in every display tick (`messagePrompt`): flashing while a message is unread, steady while only read ones
       are listed, and it wins over the Ent prompt. Its display tick also writes the lamps under every page, the
       full-screen ones included, where the column is only hidden: MSG lit in the phases the prompt is lit and steady
@@ -409,8 +418,8 @@ document of `docs/`, not only in the roadmap.
     - **Navigation pages.** D-> pushes `DirectToPage` on the page stack over any page of the frame
       (`MainPage.directToPressed`; it closes an open entry of the page beneath first and does nothing on the Direct To
       page or during the start-up). Its field is a `WaypointEditor` over all types; the default is the page beneath's
-      `shownWaypoint()` with its `shownFplIdx()` (FPL 0 with the cursor on a waypoint row, an ACT page: that copy of
-      the waypoint in FPL 0, #493), else the active waypoint with its index, shown in reverse video with the Ent prompt;
+      `shownWaypoint()` with its `shownFplIdx()` (FPL 0 with the cursor on a waypoint row, an ACT page, NAV 4's scan
+      field while the inner knob is pulled: that copy of the waypoint in FPL 0, #493), else the active waypoint with its index, shown in reverse video with the Ent prompt;
       a blank field shows five
       flashing dashes over its underline. With the cursor on it consumes both knobs; CRSR turns the cursor off (`DIR`,
       five steady dashes, the default dropped), and then CLR, ENT and D-> do nothing and the knobs, pushed or pulled,
@@ -439,6 +448,12 @@ document of `docs/`, not only in the roadmap.
       the active user waypoint with the arrow in cell 19, else shows there the number of the lowest plan that holds
       the waypoint (`findUsageInFlightplans`, `0` for FPL 0), and refuses to delete either with `Active` / `Wpt` or
       `Used` / `In Fpl` (`WaypointListPage.refusal`).
+    - **NAV 4** (`Nav4Page`, slot NAV 4; docs/architecture.md, UI 9): no page bar and no page id, the page area
+      empty; its map (`controls/map/Nav4Map.tsx`, 112 by 40 pixels over the page area and all 40 dot rows) is
+      computed once per calculation tick and at once after an input, and painted when it changed; its text (the range,
+      `Menu?`, the menu, the scan field) is on the shifted grid of its map layer, and status row 3 is its field
+      (`Nav4Row3Field`). AUTO (`data/Nav4Geometry.ts`, `chooseAutoRange`) covers the active waypoint and the next one
+      of FPL 0. The SUA layer, the declutter, the open menu and AUTO's state are `memory.nav4`.
     - **Flight plan pages.** `FplPage.tsx` has `Fpl0Page` and `NumberedFplPage` (one class per slot,
       `NUMBERED_FPL_PAGES`), which share the list control `controls/FlightplanList.tsx` (rows by
       `controls/FlightplanRow.tsx`, the window by the pure `controls/FlightplanView.ts`, the column's texts by
@@ -462,8 +477,9 @@ document of `docs/`, not only in the roadmap.
   (`defaultFirstCharacter`) and the last waypoint of each waypoint page (`lastApt`, `lastVor`, `lastNdb`, `lastInt`,
   `lastUsr`, a V2 ICAO saved by the core's `SavedWaypoint`) and the criteria of SET 6, `nearestAptMinRunwayLength`
   (feet, default 1000) and `nearestAptSurface` (`SURFACE_HRD_SFT`, ANY, by default), the active waypoint
-  (`activeWaypoint`, saved from session 8a on) and `turnAnticipation` (true, SET 4), names of the core's type
-  (`settings/KLN89BUserSettings.ts`). The remarks of airports
+  (`activeWaypoint`, saved from session 8a on) and `turnAnticipation` (true, SET 4), names of the core's type, and
+  NAV 4's `nav4Range` (0 for AUTO), `nav4Orientation` (`N`), `nav4Vor`, `nav4Apt` (both off) and `nav4Row3` (the
+  groundspeed) (`settings/KLN89BUserSettings.ts`). The remarks of airports
   and user waypoints are settings of their own under the same key prefix (`settings/KLN89BUserRemarkSettings.ts`): the
   slots `rmk0` to `rmk99`, each the waypoint's V2 ICAO followed by three lines, and `remarkFormat`, 2 from the start,
   so the core's conversion of the KLN 90B's old slots never runs here. `REMARK_LINE_LENGTH` there is the only place
@@ -515,7 +531,7 @@ These hold beyond the roadmap.
 - **The screen:** every piece of text stands in an element with `data-row` and `data-column` of its first cell.
   Nothing covers: two visible elements never share a cell, and whoever shows something else in a cell hides what is
   there. Hiding is by `d-none` only. An element carries at most one font class (`inverted`, `underlined`,
-  `underline-only`, `map`), and flashing changes classes on the dark tick, never the text. The screen reader of the
+  `underline-only`), and flashing changes classes on the dark tick, never the text. The screen reader of the
   tests throws on a break of these rules.
 - **Special glyph characters are written as `\u` escapes** in source and tests. An edit tool may turn an escape into
   the character itself (an edit helper in Python does, unless the backslash is doubled); do not trust it, and check
@@ -563,7 +579,12 @@ Read **[docs/font.md](docs/font.md)** before you touch the screen, a glyph or th
   everything the display's rules paint, and the whole of the rules of its layers. The sim's cost of drawing the lit
   layer again grows with the width of every shadow in its filter; docs/font.md has the numbers.
 - **`font/matrix.glyphs` and `font/map.glyphs` are the only source of the glyphs.** The build writes the font files
-  from them (`tools/font/`); no font file is committed.
+  of the cells from the first (`tools/font/`); no font file is committed. The second has no font: NAV 4's map plots
+  its pictures.
+- **NAV 4's map is a grid of lit pixels, not text** (docs/font.md, "The NAV 4 map"): the core's drawing
+  (`klncore/src/map/`) computes it, symbols and labels with a one-dot dark outline, and its canvas in the lit layer is
+  painted from it, one copy of the font's dot per lit pixel, only when it changed. No `fillText`. Its text stands on
+  four text rows shifted 4 dot rows down (`data-grid="map"`), which the screen reader reads apart.
 - **A glyph's picture changes only on evidence, and the evidence is written in its header:** a photo of a real unit
   beats the KLN 89 trainer, which beats the figures of the Pilot's Guide. The guide's figures are not exact.
 - After a change of a glyph, run `npm run font:sheet`: it draws `docs/font-glyphs.svg` again, and a test fails until

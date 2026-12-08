@@ -34,6 +34,6 @@ describe('KLN89BUserSettings', () => {
         const names = new KLN89BUserSettings(new EventBus()).getAllSettings().map(s => s.definition.name).sort();
         expect(names).toEqual(['activeWaypoint', 'altitudeUnit', 'baroUnit', 'barosetting', 'clockOffset', 'defaultFirstCharacter', 'distanceUnit',
             'fastGpsAcquisition', 'lastAlmanacDownload', 'lastApt', 'lastEphemeris', 'lastInt', 'lastLatitude', 'lastLongitude', 'lastNdb', 'lastUsr',
-            'lastVor', 'localTimeOffset', 'nearestAptMinRunwayLength', 'nearestAptSurface', 'powercycles', 'timezone', 'turnAnticipation']);
+            'lastVor', 'localTimeOffset', 'nav4Apt', 'nav4Orientation', 'nav4Range', 'nav4Row3', 'nav4Vor', 'nearestAptMinRunwayLength', 'nearestAptSurface', 'powercycles', 'timezone', 'turnAnticipation']);
     });
 });

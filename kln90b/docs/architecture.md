@@ -1778,8 +1778,7 @@ read as V2 whatever `userDataFormat` says.
   page with an "OK and suppress further errors" button. Async code mostly uses `.catch(e => bus.pub("error"))` or
   `console.error`. Restore failures degrade to `USER DATA LOST`.
 - Display geometry: 23×7 characters, 9×13 px each, ×4 zoom (`data/Constants.ts` must match `$zoom-factor`, `$charWidth`
-  and so on in `KLN90B.scss`). The SCSS contains a `.dummy` font hack ("without this, the font is not loaded and can't
-  be used in the canvas").
+  and so on in `KLN90B.scss`).
 
 # Part 2: UI
 
@@ -2068,9 +2067,9 @@ read as V2 whatever `userDataFormat` says.
 
 ### Rendering technique
 
-- Plain DOM text in `<pre>` blocks with the custom TTF font `KLN90B` (`resources/.../KLN90B/Assets/kln90b.ttf`). Each
-  glyph is a 9x13 "pixel" cell scaled by `$zoom-factor: 4` (font-size 44px, line-height 52px). There is no canvas for
-  text.
+- Plain DOM text in `<pre>` blocks with the custom TTF font `KLN90B` (`kln90b.ttf`, built from `font/matrix.glyphs`,
+  see [font.md](font.md)). Each glyph is a 9x13 "pixel" cell scaled by `$zoom-factor: 4` (font-size 44px, line-height
+  52px). There is no canvas for text.
 - Layout is a **character grid**. The JSX writes literal rows with `<br/>` and spaces as `&nbsp`, and values are padded
   with `padStart`/`padEnd` so columns line up.
     - Full screen: 23 cols x 7 rows (`$xChars`, `$yChars`).
@@ -2078,18 +2077,9 @@ read as V2 whatever `userDataFormat` says.
       plus half-char padding.
     - Row 7 is the status line (`.statusline`, `top = 6*charHeight`, border-top).
 - Constants are mirrored in `src/data/Constants.ts` (`ZOOM_FACTOR=4`, `CHAR_WIDTH=9`, `CHAR_HEIGHT=13`, `MARGIN_X=4`,
-  `MARGIN_Y=3`, map font `CHAR_WIDTH_MAP=6`, `CHAR_HEIGHT_MAP=7`). **They must stay in sync with the SCSS.**
-- The font maps special KLN glyphs onto spare Latin-1/Greek/Cyrillic code points:
-    - `›` active-waypoint arrow (`displays/ActiveArrow`); `"d›"` is the direct-to symbol
-    - `°`, `±`, `•`
-    - `η θ ι` CDI scale dots (`displays/DeviationBar`)
-    - `Ш Щ Ъ` super-NAV deviation bar
-    - `Æ` the STAR label (`Apt7Page`, `SidStar`)
-    - `ç` (STA 5 bars)
-    - `Ê Ë Í Ì` mode glyphs (`SuperNav5Left`)
-    - `Ó Ô Õ Ö Ø Ù Ð ‹` used in `SuperNav5*` selectors
-    - Lowercase a-t and w exist as small glyphs and are used for units and status text (`nm`, `ft`, `fr`, `ent`, `msg`,
-      `enr-leg`). Always write display text in uppercase except for these deliberate small letters.
+  `MARGIN_Y=3`, and the rows of a map glyph `CHAR_HEIGHT_MAP=7`). **They must stay in sync with the SCSS.**
+- The font maps special KLN glyphs onto spare Latin-1/Greek/Cyrillic code points; [font.md](font.md) lists them and
+  explains the tables the fonts are built from.
 - `klncore/src/data/Text.ts` `convertTextToKLNCharset()` strips everything except `A-Z 0-9 space -`. Use it for database strings
   such as city names.
 - Inverse video: CSS class `inverted` (green background, black text). `Inverted` (`controls/Inverted.tsx`) is a JSX
@@ -2212,14 +2202,24 @@ export class Set3Page extends SixLineHalfPage {
 - `Canvas(CanvasSize.HALFPAGE | FULLPAGE)` is a `<canvas>` sized from the character constants (half page 11x6 chars;
   full page 17 chars minus 5px by 7 rows, to the right of the Super NAV 5 left column).
 - `getDrawingContextWithCenterRange` (NAV 5 north up), `...WithOffsetCenterRangeRotation` (DTK/TK/HDG up, aircraft 3/4
-  down) and `...WithBoundingBox` (APT 3 runway diagram) return a `CoordinateCanvasDrawContext` built on an SDK
+  down) and `...WithBoundingBox` (APT 3 runway diagram) return a `CoordinateMapDrawContext` built on an SDK
   `MapProjection`. It offers `drawLine`, `drawFlightplanLine`, `drawFlightplanArrow`, `drawArc`, `drawArcWithArrow`,
   `drawLabel` and `drawIcon` in lat/lon, with `GeoCircleResampler` for great circles and arcs.
-- `CanvasDrawContext` draws **manual Bresenham pixel lines**: the comment says antialiasing could not be disabled. Text
-  uses `KLN90BMap` 7px. `drawLabel` tries 9 positions and picks the one with the fewest overdrawn pixels, using a
-  `Bitset` occupancy map.
-- Users: `Nav5Page`, `SuperNav5Page`, `Apt3MapPage`. The `.dummy` class on `#Mainframe` exists only to force-load the
-  map font for canvas use.
+- `MapPixelContext` plots into a **grid of lit pixels** (`klncore/src/map/PixelGrid.ts`, #577): **manual Bresenham
+  pixel lines** (the comment says antialiasing could not be disabled), and the symbols and labels from the pictures of
+  `font/map.glyphs`, which the bundle imports as text (`klncore/tools/glyphsAsText.mjs`) and
+  `klncore/src/map/MapGlyphs.ts` parses once. A symbol darkens its lit pixels grown by one pixel in all eight
+  directions before it plots them, a label its box grown by one pixel: the one-pixel dark outline of the real units,
+  so what is drawn later cuts what was drawn before, and the pages draw all lines first, then the symbols and labels,
+  the aircraft last. A label goes to the corner of its symbol that faces away from a reference point (the aircraft on
+  Super NAV 5, the middle of the map on APT 3, a call), and flips to the other side when that box is taken and the
+  other is free (`klncore/src/map/LabelPlacement.ts`, the rule of the KLN 89 trainer, which the maintainer chose for
+  both units on 2026-12-08). The grid also records what is occupied: the lit pixels of the lines and the boxes of the
+  symbols and labels. The KLN 89's NAV 4 uses the same drawing (kln89/docs/architecture.md, UI 9).
+- `fill()` ends a map: the `Canvas` paints the grid, one `fillRect` of `ZOOM_FACTOR` by `ZOOM_FACTOR` per lit pixel,
+  only when it differs from the grid it painted last. The `Canvas` keeps one context and one grid for its life, and
+  `MAP_GRIDS` holds the grid by canvas element for the tests (`test/harness/render/canvas.ts`, `mapRows`).
+- Users: `Nav5Page`, `SuperNav5Page`, `Apt3MapPage`.
 
 ## UI 4. Status line, messages, ENT confirmation, adding pages
 
@@ -2364,9 +2364,9 @@ export class Set3Page extends SixLineHalfPage {
   `$yMargin: 3px`, `$green: #00D109` (also hard-coded in `Canvas` `fillStyle`).
 - Screen arithmetic: (23x9 + 2x4) x 4 = **860**; (7x13 + 2x3) x 4 = **388**. This matches the `panel.cfg` `860,388`
   given in the README.
-- Fonts: `@font-face KLN90B` → `./Assets/kln90b.ttf`; `KLN90BMap` → `./Assets/kln90b-map.ttf`. The source is
-  `resources/html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B/Assets/`, copied by rollup's
-  `copyResourcesAndUpdateManifest`.
+- Fonts: `@font-face KLN90B` → `./Assets/kln90b.ttf`. Rollup's `copyResourcesAndUpdateManifest` writes it into the
+  package's `Assets/` folder from the glyph table `font/matrix.glyphs` (`tools/font/font.mts`; no font file is
+  committed, see [font.md](font.md)). The maps have no font: they plot the pictures of `font/map.glyphs`.
 - `#InstrumentsContainer` sets font KLN90B at `11px*4`, line-height `13px*4`, green on black, with margins.
 - `.glow` (on `#pageContainer`) = `blur(0.5px) drop-shadow(0 0 1px green) drop-shadow(0 0 10px green)`. The comments
   explain that the real unit never looks sharp and its glyphs bleed.

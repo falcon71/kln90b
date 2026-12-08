@@ -157,6 +157,35 @@ describe('the storage of the KLN 89', () => {
         }
     });
 
+    it("keeps NAV 4's settings under KLN89. with their defaults and leaves the KLN 90B ones alone (design of session 12, section 8.10)", async () => {
+        const {unit, settings} = await bootWithSettings({storage: KLN90B_STORAGE});
+        expect(settings.getSetting('nav4Range').get()).toBe(0);
+        expect(settings.getSetting('nav4Orientation').get()).toBe('N');
+        expect(settings.getSetting('nav4Vor').get()).toBe(false);
+        expect(settings.getSetting('nav4Apt').get()).toBe(false);
+        expect(settings.getSetting('nav4Row3').get()).toBe(0);
+        settings.getSetting('nav4Range').set(25);
+        settings.getSetting('nav4Orientation').set('DTK');
+        settings.getSetting('nav4Vor').set(true);
+        settings.getSetting('nav4Apt').set(true);
+        settings.getSetting('nav4Row3').set(3);
+        unit.panel.power();
+        await unit.ticks(4);
+        unit.panel.power();
+        await unit.ticks(4);
+
+        const storage = unit.storage();
+        expect(storage['KLN89.TEST.profile_1.nav4Range']).toBe(25);
+        expect(storage['KLN89.TEST.profile_1.nav4Orientation']).toBe('DTK');
+        expect(storage['KLN89.TEST.profile_1.nav4Vor']).toBe(true);
+        expect(storage['KLN89.TEST.profile_1.nav4Apt']).toBe(true);
+        expect(storage['KLN89.TEST.profile_1.nav4Row3']).toBe(3);
+        for (const key of Object.keys(storage).filter(key => !(key in KLN90B_STORAGE))) {
+            expect(key).toMatch(/^KLN89\./);
+        }
+        expect(storage['TEST.profile_1.powercycles']).toBe(41);
+    });
+
     it('keeps the first character and the last waypoints under KLN89. and leaves the KLN 90B ones alone', async () => {
         const kln90bWaypoints = {
             ...KLN90B_STORAGE,

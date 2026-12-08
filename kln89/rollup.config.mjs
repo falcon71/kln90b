@@ -13,6 +13,7 @@ import {
 import {KLNCORE_FILTER_ROOT, klncoreAlias} from "../klncore/tools/rollupKlncore.mjs";
 import {writePackageLayout} from "../klncore/tools/packageLayout.mts";
 import {coherentSyntax} from "../klncore/tools/coherentSyntax.mts";
+import {glyphsAsText} from "../klncore/tools/glyphsAsText.mjs";
 import {writeFonts} from "./tools/font/font.mts";
 import {ASSETS_DIR, BUNDLE_FILE, EPHEMERIS_ASSETS_DIR, INSTRUMENT_DIR, STYLESHEET_FILE} from "./tools/packageFiles.mts";
 
@@ -60,6 +61,8 @@ export default {
 		// TEMPORARY: the stylesheet under the name of the KLN 90B's, which the bridge page of an aircraft links
 		scss({ fileName: STYLESHEET_FILE }),
 		klncoreAlias(),
+		// NAV 4's map draws from the pictures of font/map.glyphs, imported as text (src/controls/map/Nav4Map.tsx)
+		glyphsAsText(),
 		resolve(),
 		copyResourcesAndUpdateManifest({
 			outputPath: buildTargetDir,

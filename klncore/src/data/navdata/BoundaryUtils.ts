@@ -214,10 +214,10 @@ export class BoundaryUtils {
     /**
      * One closed ring (the last point equals the first) per shape of the boundary's LOD 0, built on first use and cached.
      * Lines stay single segments; arcs and circles are cut into chords no more than ARC_CHORD_TOLERANCE_NM off the curve
-     * (#209).
+     * (#209). A map draws the boundary from them (the KLN 89's NAV 4).
      * @param boundary
      */
-    private static rings(boundary: LodBoundary): readonly (readonly LatLonInterface[])[] {
+    public static rings(boundary: LodBoundary): readonly (readonly LatLonInterface[])[] {
         let rings = ringCache.get(boundary);
         if (rings === undefined) {
             rings = boundary.lods.length > 0 ? boundary.lods[0].filter(shape => shape.length > 0).map(shape => this.ring(shape)) : [];

@@ -12,7 +12,9 @@ import {
     showOverlayTestPage,
     showTestPage,
     START_UP_MS,
+    StatusFieldTestPage,
     StatusRowTestPage,
+    flashLooks,
 } from '../harness/pages';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {PageProps} from '../../src/pages/Page';
@@ -318,6 +320,63 @@ describe("a page's own row 4", () => {
         }
         // The cursor is on: the button is underlined
         expect(unit.screen.mask()[0]).toMatch(/^\.{7}[Uu]{6}/);
+    });
+});
+
+describe("a page's field in row 4 (design of session 12, sections 7 and 8.6)", () => {
+    it("shows a page's row 3 field and hides it under the scratchpad", async () => {
+        const {unit, props} = await poweredUnit();
+        const page = new StatusFieldTestPage(props);
+        await showTestPage(unit, page);
+        // In place of the page id with the cursor off
+        expect(status(unit)[3]).toBe('>One  ');
+        expect(statusMask(unit)[3]).toBe(STATUS_NORMAL);
+
+        // In place of *CRSR* with the cursor on the button
+        unit.panel.crsr();
+        let looks = await flashLooks(unit);
+        expect(looks.text[3].substring(0, 6)).toBe('>One  ');
+        expect(looks.lit[3].substring(0, 6)).toBe(STATUS_NORMAL);
+        expect(looks.lit[0]).toBe('.'.repeat(7) + 'UUUUUU' + '.'.repeat(10));
+
+        // The outer knob takes the cursor to the field, the page's next stop: the underline under cells 1 to 5, not
+        // under the marker, and on the dark tick the characters dark and the underline lit, as on a data field
+        unit.panel.outer(1);
+        looks = await flashLooks(unit);
+        expect(looks.text[3].substring(0, 6)).toBe('>One  ');
+        expect(looks.lit[3].substring(0, 6)).toBe('.UUUUU');
+        expect(looks.dark[3].substring(0, 6)).toBe('.uuuuu');
+        expect(looks.lit[0]).toBe('.'.repeat(23));
+        // CLR goes to the field under the cursor
+        unit.panel.clr();
+        await unit.ticks();
+        expect(status(unit)[3]).toBe('>Two  ');
+        expect(page.choice).toBe(1);
+
+        // Nor *KYBD* in keyboard mode
+        unit.panel.keyboard();
+        await unit.ticks();
+        expect(props.pageManager.isKeyboardActive()).toBe(true);
+        expect(status(unit)[3]).toBe('>Two  ');
+        unit.panel.keyboard();
+
+        // The scratchpad hides it for its time, and it is back afterwards
+        showScratchpad(unit.core.bus, ['No', 'Nrst']);
+        for (let tick = 1; tick <= SCRATCHPAD_TICKS; tick++) {
+            await unit.ticks();
+            expect(status(unit).slice(2), `tick ${tick}`).toEqual(['  No  ', ' Nrst ']);
+            expect(statusMask(unit).slice(2), `tick ${tick}`).toEqual([STATUS_REVERSE, STATUS_REVERSE]);
+        }
+        await unit.ticks();
+        expect(status(unit)[3]).toBe('>Two  ');
+
+        // Gone with the page: the page beneath has its id again, and a page that lends the field again shows it again
+        mainPage(unit).popPage();
+        await unit.ticks();
+        expect(status(unit)[3]).toBe('NAV 1 ');
+        await showTestPage(unit, new StatusFieldTestPage(props));
+        expect(status(unit)[3]).toBe('>One  ');
+        expect(unit.errors).toEqual([]);
     });
 });
 

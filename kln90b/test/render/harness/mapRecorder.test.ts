@@ -3,7 +3,7 @@ import {bootUnit, settle} from '../../harness/boot';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {showSuperNav5} from '../../harness/render/superNav5';
 import {recordMap} from '../../harness/render/mapRecorder';
-import {canvasToAscii, downsampled} from '../../harness/render/canvas';
+import {mapRows} from '../../harness/render/canvas';
 import {standardRoute} from '../../harness/fixtures';
 import {distanceNm, pointFrom} from '@klncore/testing/flight/geo';
 
@@ -47,12 +47,12 @@ describe('recordMap (harness)', () => {
         expect(map.drawn).toEqual(['icon $ 47.0000,8.0000']);
     });
 
-    // The spies pass every call on: the canvas still shows the aircraft diamond around the center. Its middle column is
+    // The spies pass every call on: the map still shows the aircraft diamond around the center. Its middle column is
     // 49, the middle of the 99 columns, with 47 free columns on either side of it (#446)
-    it('still draws: the canvas shows the aircraft symbol', async () => {
+    it('still draws: the map shows the aircraft symbol', async () => {
         await nav5();
 
-        const lit = downsampled(canvasToAscii(document.querySelector('canvas') as HTMLCanvasElement)).split('\n')
+        const lit = mapRows(document.querySelector('canvas'))
             .flatMap((row, y) => [...row].map((c, x) => c === '#' ? `${x},${y}` : '')).filter(c => c !== '');
         expect(lit).toEqual(['49,37', '48,38', '49,38', '50,38', '47,39', '48,39', '49,39', '50,39', '51,39', '48,40', '49,40',
             '50,40', '49,41']);
@@ -114,33 +114,5 @@ describe('recordMap with a flight plan (harness)', () => {
         await vi.advanceTimersByTimeAsync(1000);
 
         expect(map.drawn).toEqual(['plain ABC AHEAD', 'plain ABC BEHIND', 'icon 1 KAAA', 'icon 2 ABC', 'icon 3 KBBB', 'icon $ KAAA']);
-    });
-});
-
-describe('downsampled (harness)', () => {
-    it('gives one character per block, lit for a block whose pixels are all lit, as the lines and icons fill them', () => {
-        expect(downsampled(['####....', '####....', '####....', '####....'].join('\n'))).toBe('#.\n');
-    });
-
-    it('lights a block with exactly half of its pixels lit, and not one with fewer', () => {
-        expect(downsampled(['##..', '##..', '##..', '##..'].join('\n'))).toBe('#\n');
-        expect(downsampled(['##..', '##..', '##..', '#...'].join('\n'))).toBe('.\n');
-    });
-
-    // The top stroke of a label drawn one canvas row low, as @napi-rs/canvas 1.0 drew the map font: rows 1 to 4
-    it('draws a stroke one pixel thick that overhangs into the next block by one canvas row', () => {
-        const stroke = '############....';
-        const blank = '................';
-        expect(downsampled([blank, stroke, stroke, stroke, stroke, blank, blank, blank].join('\n'))).toBe('###.\n....\n');
-    });
-
-    // A block of 2 pixels: the lit pixels at x = 2..3, y = 2 light the block at column 1, row 1, and nothing else
-    it('takes the block size as a parameter', () => {
-        expect(downsampled(['........', '........', '..##....', '........'].join('\n'), 2)).toBe('....\n.#..\n');
-    });
-
-    it('counts a block cut off at the right or bottom edge by the pixels it has', () => {
-        expect(downsampled(['######', '######', '######', '######', '######'].join('\n'))).toBe('##\n##\n');
-        expect(downsampled(['....#.', '....#.', '....#.', '....#.', '#.....'].join('\n'))).toBe('.#\n..\n');
     });
 });

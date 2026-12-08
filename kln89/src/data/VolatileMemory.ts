@@ -2,7 +2,8 @@ import {Facility, IcaoValue} from "@microsoft/msfs-sdk";
 import {isLongInterruption, PowerEventData} from "@klncore/PowerEvent";
 import {MagvarState} from "@klncore/data/navdata/KLNMagvar";
 import {NavState} from "@klncore/data/NavState";
-import {Flightplan} from "@klncore/data/flightplan/Flightplan";
+import {Flightplan, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
+import type {FromLeg} from "@klncore/data/flightplan/ActiveWaypoint";
 import {FlightTimerState, freshFlightTimer} from "./FlightTimer";
 import type {FplColumnChoice} from "./flightplan/FplColumn";
 
@@ -52,6 +53,33 @@ export interface BearingChoices {
     int: boolean;
     apt: boolean;
     usr: boolean;
+}
+
+/** What NAV 4 keeps until a power-on (design of session 12, sections 8.2 and 8.10) */
+export interface Nav4State {
+    /** The SUA layer; off at every power-on */
+    sua: boolean;
+    /** The declutter; off at every power-on */
+    declutter: boolean;
+    /** Whether the menu is open */
+    menuOpen: boolean;
+    /** The range AUTO uses, null until it is computed */
+    autoRangeNm: number | null;
+    /** Whether AUTO was shown when the cursor arrived at the range field */
+    autoShownAtCursor: boolean;
+    /**
+     * The from leg and the active leg of the engine when AUTO was computed last: the engine makes new objects for every
+     * change of the active waypoint (a sequencing, a Direct To), so another object is such a change (Nav4Page)
+     */
+    autoFrom: FromLeg | null;
+    autoLeg: KLNFlightplanLeg | null;
+}
+
+function freshNav4(): Nav4State {
+    return {
+        sua: false, declutter: false, menuOpen: false, autoRangeNm: null, autoShownAtCursor: false, autoFrom: null,
+        autoLeg: null,
+    };
 }
 
 /**
@@ -113,6 +141,9 @@ export class VolatileMemory {
      */
     public readonly fplColumn: FplColumnChoices = {fpl0: 'dis', numbered: 'dis'};
 
+    /** NAV 4's SUA, declutter, menu and AUTO state */
+    public readonly nav4: Nav4State = freshNav4();
+
     /**
      * @param nav The state of the core's navigation engine: the active waypoint, the mode and the values of the active
      * leg. Created once by the boot, over FPL 0 and the unit's sensors, and reset in place at every power-on
@@ -144,6 +175,7 @@ export class VolatileMemory {
         Object.assign(this.flightTimer, freshFlightTimer());
         this.fplColumn.fpl0 = 'dis';
         this.fplColumn.numbered = 'dis';
+        Object.assign(this.nav4, freshNav4());
         //The page the unit starts on is the last active waypoint's, read before a Direct To can change it (the KLN 90B's
         //VolatileMemory.reset, #422)
         this.nav.startPageWaypoint = this.nav.activeWaypoint.lastactiveWaypoint;

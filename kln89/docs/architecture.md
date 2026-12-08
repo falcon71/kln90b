@@ -262,6 +262,10 @@ Direct-To and the GPS APR switch reach it too, and it does not handle them yet.
   | `activeWaypoint` (core) | `""` | The active waypoint, a V2 ICAO, saved by the core's `ActiveWaypoint` (Core 13); restored from session 8b on |
   | `turnAnticipation` (core) | true | Whether the navigation engine anticipates turns (Core 13), switched on SET 4 (UI 9) |
   | `nearestAptSurface` (core) | `SURFACE_HRD_SFT` | SET 6: `ANY`, hard and soft, or `SURFACE_HRD`, `HRD` (UI 12); the trainer was found in ANY, the factory value is not known |
+  | `nav4Range` | 0 (AUTO) | NAV 4's range in NM, 0 for AUTO (UI 9) |
+  | `nav4Orientation` | `N` | NAV 4's orientation: `N`, `DTK` or `TK` up |
+  | `nav4Vor`, `nav4Apt` | false, false | NAV 4's VOR and airport layers |
+  | `nav4Row3` | 0 | The choice of NAV 4's status row 3: groundspeed, ETE, cross-track, DTK |
 - `settings/KLN89BUserRemarkSettings.ts`: the airport remarks, a `DefaultUserSettingManager` of the core's
   `RemarkSettingsTypes` of their own, which `KLN89BSettingSaveManager` saves with the other settings under the same key.
   The slots `rmk0` up to `REMARK_SLOT_COUNT` (100, 3-50), each empty or the waypoint's V2 ICAO and three lines of
@@ -297,7 +301,8 @@ Direct-To and the GPS APR switch reach it too, and it does not handle them yet.
   written under `KLN89.` keys, the KLN 90B's waypoint slots of the same aircraft neither read nor written, and come
   back in a new boot over the saved storage, with their remarks (#563); that SET 6 writes only `KLN89.` keys; and that
   the active waypoint (`activeWaypoint`, Core 13) is saved under its `KLN89.` key, the KLN 90B's neither read nor
-  written; and that the KLN 90B's `fpl` slots of the same aircraft are neither read nor written.
+  written; and that the KLN 90B's `fpl` slots of the same aircraft are neither read nor written; and that NAV 4's
+  settings are written under `KLN89.` keys.
 - **How a core class gets the settings.** A core class takes the SDK's `UserSettingManager` of the core's settings
   type. The unit passes its manager through a variable typed as `UserSettingManager<KLN89BUserSettingsTypes>`: the
   interface widens to the core's type, the class `KLN89BUserSettings` does not, and a direct assignment fails on
@@ -349,7 +354,9 @@ R/D form entered so far, null while none runs); `bearingTo`, the choice of `To` 
 `magvar`, the `MagvarState` of the core's `KLNMagvar`; `nav`, the core's `NavState` of the navigation engine (Core
 13), created once by the boot; `nav1Line2` and `nav1Line4`, the choices of NAV 1; `nav2Format`, NAV 2's format;
 `flightTimer`, the state of NAV 3's `FlightTimer` (the departure and the flight seconds); `fplColumn`, the column
-choice of FPL 0 and the one the numbered plans share (UI 9); `selfTestFailed`, set after the reset of the power-on a
+choice of FPL 0 and the one the numbered plans share (UI 9); `nav4`, NAV 4's `Nav4State` (its SUA layer, the
+declutter, whether the menu is open, the range AUTO uses with the engine's legs it was computed for, and whether AUTO
+showed when the cursor came; UI 9), so that the SUA layer is off at every power-on (the maintainer, 2026-12-08); `selfTestFailed`, set after the reset of the power-on a
 hung boot held up (Core 1); and `flightplans`, the 26 plans the boot built, which the memory holds and the reset
 leaves alone: they are kept over a power cycle through their slots (Core 4). A `WaypointPageState` also has the flag
 `nearest`, true
@@ -778,12 +785,14 @@ MainPage
   StatusColumn               6 cells by 4 rows, at column 0
   divider                    the glyph | in column 6 of every row
   page area                  16 cells by 4 rows from column 7: the top of the page stack
+  map layer                  the page's renderMapLayer(), not placed itself: NAV 4's canvas and its text on the
+                             shifted grid (UI 5), placed from the screen; rendered again with the page
   overlay                    23 cells by 4 rows: the top of the overlay stack
   page bar                   below the text rows, at the dot column of the page type
 ```
 
-While the overlay shows, the status column, the divider, the page area and the page bar are hidden; the page bar
-stays while the overlay's `keepsPageBar()` says so (the message page while it lists messages).
+While the overlay shows, the status column, the divider, the page area, the map layer and the page bar are hidden; the
+page bar stays while the overlay's `keepsPageBar()` says so (the message page while it lists messages).
 
 ## UI 1. Page model
 
@@ -807,6 +816,13 @@ stays while the overlay's `keepsPageBar()` says so (the message page while it li
   hooks of session 6 serve the tree
   (UI 2): `slotClass()`, the slot the page stands in, its own class by default; `standIn()`, the page the tree shows
   when it selects this one, the page itself by default; and `innerKnobWalksPages()`, true by default, false on USR 0.
+  The hooks of session 12, for NAV 4 (UI 9): `renderMapLayer()`, what the page draws beside the page area, null by
+  default (MainPage renders it into the map layer, UI 0); `statusRowField()`, a field the page lends to row 3 of the
+  status column (UI 4), null by default: the page lists it among its children, so that the cursor stops on it and the
+  page ticks it, and the column renders it; `scanPulled()` and `scanPushed()`, told when the inner knob is pulled out or
+  pushed in (`EVT_SCAN`, after the core has set `props.hardware.isScanPulled`), with the cursor off or on, only to the
+  page on top and not under a full-screen page; `shownAgain()`, told when a pop leaves the page on top again (below);
+  and a static `isAvailable(props)` of the page class, which the tree asks (UI 2).
 - **`pages/FullScreenPage.tsx`:** a page over the whole screen, 23 cells by 4 rows (`SixLinePage` on the KLN 90B).
   The start-up pages are the full-screen pages so far (UI 7), the Duplicate Waypoint page of the start-up (UI 10) and
   the message page (UI 13).
@@ -820,7 +836,10 @@ stays while the overlay's `keepsPageBar()` says so (the message page while it li
       top; `popPage(page)` closes the page named wherever it is in the stack, and the page beneath shows only when it
       was on top. A pushed page that closes itself names itself, so that a page pushed over it in the meantime stays:
       NRST pushes the menu over any page, also over one that waits for an answer and pops itself when it comes (the
-      creation of a user waypoint). Popping the base page, or a page not in the stack, throws.
+      creation of a user waypoint). Popping the base page, or a page not in the stack, throws. A pop of the top page
+      records the page it leaves on top, and that page's `shownAgain()` is called at the start of the next event or
+      display tick, whichever comes first, if it is still on top and no full-screen page covers it
+      (`tellUncoveredPage`): so a pulled knob that closes the Direct To page tells NAV 4 before the knob acts on it.
     - an **overlay stack** (`OverlayStack`) of `FullScreenPage`s, with `pushOverlayPage`, `popOverlayPage` and
       `getOverlayPage`. While a full-screen page shows, the status column, the divider, the page area and the page bar
       are hidden, not covered. A pushed or popped overlay shows from the next tick.
@@ -854,7 +873,12 @@ groups, the page types in the order of the bezel (`PAGE_TYPES` in `src/Screen.ts
 `movePage` steps the outer knob through the groups and wraps between OTH and APT (3-12); `moveSubpage` steps the inner
 knob through the pages of a group, and through the screens of a page of several screens, and wraps inside the group;
 in a group of one slot (ACT) it wraps the screens of that page instead.
-Each group remembers the page it was left on until the power-off, when `MainPage` and its controller go. A slot is
+Each group remembers the page it was left on until the power-off, when `MainPage` and its controller go. **A page
+that is not available** is passed over: a slot is a `PageSlot`, a page class that may declare a static
+`isAvailable(props)`, which the controller asks with the props. The inner knob goes to the next available slot of the
+group, wrapping, and stays when there is none; the outer knob passes a group whose remembered page is not available,
+and stays when no other group is. A page already shown is never removed. NAV 4 is not available in TK up without a
+track (UI 9; the trainer, 2026-12-08, F7). A slot is
 found by the page's `slotClass()`, its own class unless it says otherwise: the slot that is that class or a class it
 extends. So every slot is a class of its own, and a page outside the tree that stands in for a slot names the slot's
 class (`Usr0Page` names the USR page it replaced, so the type keeps that page number). The tree shows a new page's
@@ -867,7 +891,7 @@ gives the base page; it throws when the type's first slot is not a page of the t
 `pages/PageTrees.ts` has the one tree, `PAGE_TREE`, which `buildPageTree(props)` returns; later sessions take out the
 pages the aircraft does not have. Its table `SLOTS` has every page of every type: the class of a page that is built, or
 the number of a page and the roadmap session that builds it. The built pages so far are NAV 1 (`Nav1Page`), NAV 2
-(`Nav2Page`), NAV 3 (`Nav3Page`), OTH 1 (`Oth1Page`), OTH 2 (`Oth2Page`), OTH 4 (`Oth4Page`), OTH 5 (`Oth5Page`), SET 1
+(`Nav2Page`), NAV 3 (`Nav3Page`), NAV 4 (`Nav4Page`), OTH 1 (`Oth1Page`), OTH 2 (`Oth2Page`), OTH 4 (`Oth4Page`), OTH 5 (`Oth5Page`), SET 1
 (`Set1Page`), SET 2 (`Set2Page`), SET 4 (`Set4Page`), SET 5 (`Set5Page`), SET 6 (`Set6Page`), SET 8 (`Set8Page`), SET 12
 (`Set12Page`), FPL 0 (`Fpl0Page`) and FPL 1 to 25 (`NUMBERED_FPL_PAGES`), UI 9, and ACT (`ActPage`), APT 1 to 6
 (`Apt1Page` to `Apt6Page`), VOR 1 and 2 (`Vor1Page`, `Vor2Page`), NDB 1 and 2 (`Ndb1Page`,
@@ -886,7 +910,8 @@ slot of `SLOTS`;** the factory and `PlaceholderPage.tsx` go with the last placeh
 | CRSR | `page.cursorPressed()`: the cursor goes on, if the page has a field | the cursor goes off |
 | Outer knob | Base page: the next or previous page type. Pushed page: its `outerLeft`/`outerRight`, or popped and dispatched again | The next or previous field |
 | Inner knob | Base page: the next or previous page of the type, unless `innerKnobWalksPages()` says no (USR 0: nothing). Pushed page: its `innerLeft`/`innerRight`, or popped and dispatched again | To the field |
-| Inner knob, pulled | The page's `scanLeft`/`scanRight`: the scan of a waypoint page | The page's `scanLeft`/`scanRight` (the scan within a prefix on a waypoint page's ident), else as the pushed knob |
+| Inner knob, pulled | The page's `scanLeft`/`scanRight`: the scan of a waypoint page, of FPL 0 on an ACT page and on NAV 4 | The page's `scanLeft`/`scanRight` (the scan within a prefix on a waypoint page's ident), else as the pushed knob |
+| Pull and push of the inner knob (`EVT_SCAN`) | `page.scanPulled()` / `scanPushed()` (NAV 4's scan field) | The same |
 | CLR | `page.clear()`: nothing handles it | To the field |
 | ENT | `page.enter()`: the approval handles it | To the field |
 | A key of keyboard mode (`EVT_KEY`) | The mode ends with the cursor; over the approval, which has no field, a key does nothing | To the field's `keyboard(key)`; a key nobody takes changes nothing and never pops a page |
@@ -927,8 +952,9 @@ page (`packMessages`), and marks a page's messages read in the display tick that
   session implements it.
 - **The controls so far:** the fields are `CyclicField`, `Button`, the editors and the selects, the ident controls
   and `BearingField` of the waypoint pages, `DuplicateList` (UI 10), the rows of OTH 4 and OTH 5 (UI 9), the rank
-  `RankField` and the length `LengthSelect` of SET 6 (UI 12), and the multi-stop fields of the FPL pages, the header
-  and the list (UI 9); `TextDisplay` is readonly text, not a field.
+  `RankField` and the length `LengthSelect` of SET 6 (UI 12), the multi-stop fields of the FPL pages, the header
+  and the list (UI 9), and NAV 4's range field, its status row 3 field and the items of its menu (UI 9);
+  `TextDisplay` is readonly text, not a field.
   `CyclicField`, `Button`, `BearingField`, `DuplicateList`, the list rows, `RankField` and `LengthSelect` take no key.
     - `controls/displays/TextDisplay.tsx`: readonly text. A change of `text` shows in the next tick.
     - `controls/displays/DeviationIndicator.tsx`: the course deviation indicator, eleven cells; `deviation`,
@@ -984,7 +1010,12 @@ The column reads the engine's state (`memory.nav`, Core 13), the receiver and th
   core's `isWptLightOn(nav, blink)`: flashing before the waypoint, steady in the turn and during the self test (the
   sample flight manual supplement of IM appendix B). `MainPage` ticks the column under every full-screen page, where
   it is only hidden, so the lamps keep their rules on the start-up pages and under the message page too.
-- **Row 3:** the page's own row (`FourLinePage.statusRow`) when it gives one, which NAV 4 will need; otherwise
+- **Row 3:** a page's field (`FourLinePage.statusRowField()`, NAV 4's choice of groundspeed, ETE, cross-track or DTK)
+  when it lends one: row 3 is two spans of the column's one `<pre>`, the column's own row and a slot for the field;
+  the tick renders the field into the slot when another field comes, shows the slot and hides the own row (`d-none`),
+  and the reverse without a field. The field keeps its own look (UI 3) and its tick from the page; the scratchpad
+  covers it as it covers rows 2 and 3. Otherwise the page's own row (`FourLinePage.statusRow`) when it gives one;
+  otherwise
   `*KYBD*`, steady, while keyboard mode is on (UI 11), also over the approval; otherwise `*CRSR*` while the cursor is
   on; otherwise the page id, `pageId(type, number, numPages > 1)` of `src/Screen.ts`:
   the type, a blank or `+`, the number, left aligned in six cells (3-11). A page without a type shows a blank row.
@@ -1009,8 +1040,14 @@ constants (`COLUMNS`, `ROWS`, `STATUS_COLUMNS`, `PAGE_COLUMNS`, `PAGE_AREA_COLUM
 - **Hiding is by the class `d-none` only,** never by an inline style or the `hidden` attribute.
 - **One font class per element.** The four fonts of the cells have the same characters, and a class picks one:
   none for the glyphs, `inverted` for reverse video, `underlined` for the cursor, `underline-only` for the dark phase
-  of a data field's cursor. The map font (`map`) is for the NAV 4 map of session 12. An element carries at most one
-  of these classes.
+  of a data field's cursor. The NAV 4 map has no font: it is drawn on a canvas from a grid of lit pixels, with the
+  pictures of `font/map.glyphs` (UI 9). An element carries at most one of these classes.
+- **The shifted grid of the map.** NAV 4's text stands on four text rows shifted 4 dot rows down (dot rows 4 to 12,
+  13 to 21, 22 to 30 and 31 to 39; the trainer, 2026-12-08), in the cells of the page area, 7 to 22: an element with
+  `data-grid="map"`, `data-row` 0 to 3 and `data-column`, which `KLN89B.scss` places 4 dot rows lower than a text
+  row (`$map-grid-dot-row`). The rules of the screen hold within it, and a drawn shifted cell may not lie over a drawn
+  cell of either text row it covers, so the page area of NAV 4 draws nothing. The screen reader reads it apart
+  (`mapText()`, `mapMask()`; Part 3).
 - **Flashing** is by class on the dark tick (`blink` is true): the class `blink` makes an element's text dark, and a
   field changes its font class (UI 3). The cursor, the ENT prompt and the message prompt flash on this one clock. The
   text of a flashing element never changes.
@@ -1404,6 +1441,69 @@ cells):
   leg with `flyOver`, which the store keeps in its trailer), CLR and CRSR drop the entry, and a page destroyed
   otherwise answers null. `WaypointTypePage.ask` returns the promise the list awaits.
 
+**NAV 4, the moving map** (3-40 to 3-45; the trainer, 2026-12-04, `report-display-font.md` section 6, and 2026-12-08,
+`docs/kln89-trainer-data/2026-12-08/report-session-12-nav4.md` with its follow-up; design of session 12,
+`docs/superpowers/specs/2026-12-08-session-12-nav4-map-design.md` in the root, sections 7 and 8). The class comments of
+`Nav4Page`, `Nav4Map`, `Nav4RangeField`, `Nav4Row3Field` and `Nav4Menu` have the rules in full:
+
+- **`pages/Nav4Page.tsx`** (slot NAV 4): no page bar, no page id; the page area draws nothing, not even blanks (UI 5),
+  and `renderMapLayer()` gives the canvas and the text of the shifted grid: the menu (`pages/Nav4Menu.tsx`, cells 7
+  to 13 of all four rows), `Menu?` (cells 7 to 11 of shifted row 2, a `Button` whose ENT keeps the focus, so that the
+  cursor goes to the menu's first item), the range (`controls/Nav4RangeField.tsx`, from cell 7 of shifted row 3) and
+  the scan field (cells 17 to 22 of shifted row 3). `statusRowField()` lends `controls/Nav4Row3Field.tsx` to the status
+  column: a `CyclicField` of the groundspeed, the ETE, the cross-track with the arrow to steer (`formatXtk`, the glyphs
+  `xtk-left` and `xtk-right`) and the DTK (`label-dtk` and three digits, `formatCourse3`), which CLR cycles and the
+  setting `nav4Row3` keeps. **The cursor's stops** are the children in the order `row3`, `prompt`, `range` with the
+  menu closed, and `sua`, `vor`, `apt`, `orientation` with it open (`setMenuOpen` switches their `isReadonly`); CRSR
+  starts on the range (`setStartFieldProvider`), and the vanished-field target moves the cursor between `Menu?` and
+  the menu's first item. The `Leg` stop before row 3 comes with session 13. **CLR** with the cursor off, on the range,
+  on `Menu?` or in the menu toggles the declutter (`memory.nav4.declutter`); in the menu it also closes it back to
+  `Menu?`. Opening the menu ends the declutter, and so does a NAV 4 built anew (NAV 4 left) and a power-on.
+- **The range:** `data/MapRanges.ts` (`NAV4_RANGES_NM`, the km labels of the same steps `NAV4_RANGE_LABELS_KM`, which
+  `UnitFormat.rangeLabel` shows in km while the map keeps the NM scale, and `stepRange`, which wraps through AUTO, 0).
+  With the cursor on the field it shows the value right-aligned in four cells, `AUTO` as such; off it, the value
+  left-aligned from cell 7, AUTO the range it uses. From an AUTO that showed when the cursor came the knob steps to
+  the neighbors of the range AUTO uses (`memory.nav4.autoShownAtCursor`). **AUTO** is `chooseAutoRange` of
+  `data/Nav4Geometry.ts`: the smallest range at which the active waypoint and the next one of FPL 0 lie within 2.15 R
+  right and left of the aircraft (the trainer, F3) and 0.9 R above and below (a call), measured by great circle in the
+  map's orientation; a range is kept until a waypoint passes 2.6 R or 1 R (calls), and left downward as soon as a
+  smaller one fits; 10 before anything was active (a call). The page computes it again when the engine's from leg or
+  active leg is another object (a sequencing, a Direct To: `memory.nav4.autoFrom`, `autoLeg`), at every redraw while
+  the aircraft moves, and when the menu changes the orientation (ruling 10 of the session), not on an edit of FPL 0 at
+  rest (the trainer).
+- **The orientation** (setting `nav4Orientation`, `N`, `DTK` or `TK`), stepped in the menu: `upTrue` of
+  `controls/map/Nav4Map.tsx` gives the true direction up, the desired track of `getDtkOrObsTrue()` in DTK up (north
+  with nothing active, a call) and the true track in TK up while `trackTrue` has one (a fix and 2 kt or more, 3-43).
+  TK up without a track draws no map, and **NAV 4 leaves the page cycle** then (`Nav4Page.isAvailable`, UI 2; a NAV 4
+  shown stays shown). The menu's orientation item shows `N`, `DTK` or `TK` with the glyph `orientation-arrow` under the
+  cursor, else the magnetic DTK or track with the degree sign, `---°` without one.
+- **The map** (`controls/map/Nav4Map.tsx`): a grid of 112 by 40 lit pixels of the core's drawing (`klncore/src/map/`,
+  #577), over dot columns 49 to 160 and all 40 dot rows, and a canvas of 560 by 240 panel pixels (`.nav4-map`, in the
+  lit layer through the map layer). `data/Nav4Geometry.ts` has the geometry: the aircraft on map column 56, row 20
+  north up and row 29 DTK and TK up (`aircraftPixel`), R NM 20 pixels north up and 29 otherwise (`pixelsPerRange`),
+  the same both ways, and `nav4Projection`, which sets the SDK's `MapProjection` so. `redraw(state)` computes the grid
+  and changes no DOM; `paint()` paints it in the display tick when it changed or the canvas is new, through
+  `controls/map/DotPainter.ts`, which copies one pre-drawn dot (an ellipse of `DOT_DIAMETER` in `LIT_COLOR`, the
+  font's) onto each lit pixel with `drawImage` (font.md, "The NAV 4 map"). It draws, each later thing cutting the earlier
+  with its dark outline: the SUA outlines (`controls/map/SuaOutline.ts`: an area's sectors filled into a mask, its
+  border plotted, so that the borders between sectors and the map's edges do not show; at ranges up to 160 NM, 3-43),
+  the legs (every leg of FPL 0 in Leg mode, the flown ones too; during a Direct To the line from where it was made and,
+  for a target in FPL 0, the legs after it), the nine nearest airports and VORs of `props.nearestLists` (a plan
+  waypoint or the Direct To's target left out, rulings 8 and 9 of the session), FPL 0's waypoints in plan order, each
+  once, and an off-plan target, then the aircraft (the diamond, the airplane in TK up), and last the boxes of the text
+  (`shiftedCellsBox`). Every symbol but the aircraft has its ident as a label at the corner away from the aircraft. A
+  subclass of the core's context, `Nav4PixelContext`, centers a symbol on its lit rows (the table's pictures are 9 rows
+  high). The SUA layer (`memory.nav4.sua`, off at every power-on), the VOR and APT layers (settings `nav4Vor`,
+  `nav4Apt`) and the declutter are the state the page hands over (`Nav4MapState`). Nothing is drawn without a fix.
+- **The redraw:** every fourth display tick (`REDRAW_TICKS`, once per calculation tick, at most a second behind the
+  engine) and in the next display tick after an input that changes the map (`mapChanged`).
+- **The scan** (3-44): the pull turns the cursor off, closes the menu and shows the active waypoint in the scan field;
+  the pulled knob steps through FPL 0, wrapping, with an off-plan Direct To target between the last and the first;
+  the push removes it. `shownWaypoint()` and `shownFplIdx()` give the field's waypoint with its index, so that D-> flies
+  that copy (#493); with the knob pushed in, the active waypoint. A field whose waypoint FPL 0 no longer holds at its
+  index falls back to the active waypoint at once. `shownAgain()` puts the field back on the active waypoint when the
+  Direct To page closes over NAV 4, and the tick takes up a pull or a push under a full-screen page.
+
 ## UI 10. The waypoint pages and ident entry
 
 The design of session 4 (`docs/superpowers/specs/2026-12-05-session-4-waypoints-design.md`, sections 7 and 8) has
@@ -1636,7 +1736,9 @@ The KLN 90B's keyboard mode with one mode for the one page area (spec of session
   the mode is off publishes `keyboardClick`; the cell is found from `SCREEN_LEFT_PX`, `SCREEN_TOP_PX` and the cell size
   of `src/Screen.ts`, which a test holds to the stylesheet. Its id is fixed (`INPT-KLN89B-KEYBOARD`), not random as on
   the KLN 90B, so that the tests' seeded `Math.random` is untouched.
-- **On.** `EVT_KEYBOARD`, or the click, reaches `KLN89BCore.toggleKeyboard`. With an overlay, or before the frame, it
+- **On.** `EVT_KEYBOARD`, or the click, reaches `KLN89BCore.toggleKeyboard`. The click does nothing while the page
+  lends a field to row 3 (NAV 4), whose cells it is then (`KLN89BCore.onKeyboardClick`; a call of the design of
+  session 12, 8.7). With an overlay, or before the frame, it
   does nothing. With the mode off on a page whose cursor is off, the core sends CRSR first, except on a page that
   continues an entry (the approval, where CRSR would end it), where nothing happens. Then `PageContainer.toggleKeyboard`
   starts the mode where `MainPage.canStartKeyboard()` allows it.
@@ -1809,8 +1911,10 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   (`pages/Nav1Format.test.ts`), the packing of the message page (`pages/MessagePage.test.ts`), the course message's
   rule (`data/CourseMessage.test.ts`), the shared creation and the default ident of the Save page
   (`data/UserWaypointCreation.test.ts`), NAV 3's flight timer (`FlightTimer.test.ts`), the TO/FROM band
-  (`data/ToFromOutput.test.ts`), and the rules of the flight plan pages as pure functions: the window of the rows
-  (`controls/FlightplanView.test.ts`) and the column's texts (`data/FplColumn.test.ts`).
+  (`data/ToFromOutput.test.ts`), the rules of the flight plan pages as pure functions: the window of the rows
+  (`controls/FlightplanView.test.ts`) and the column's texts (`data/FplColumn.test.ts`), and NAV 4's ranges
+  (`data/MapRanges.test.ts`), its geometry and AUTO's rule (`data/Nav4Geometry.test.ts`) and its painter
+  (`controls/DotPainter.test.ts`).
 - **render** (happy-dom): `test/render/`. A booted unit on the fake clock, its screen read by position: among them
   the start-up step by step (`PowerOn.test.ts`), each start-up page, the editors (`editors/`), OTH 1, OTH 2, SET 1,
   SET 2, SET 5, SET 8 and SET 12, the waypoint pages, the airport pages (`AptPage.test.ts`, `Apt6Page.test.ts`), the
@@ -1834,7 +1938,9 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   Save page (`pages/SaveWaypointPage.test.ts`) and NAV 3 (`pages/Nav3Page.test.ts`); the plans' storage, their
   restore with its hang and the wipe of data that does not parse (`Flightplans.test.ts`), the FPL pages
   (`pages/FplPage.test.ts`), the make-room question (`pages/FplMakeRoomPage.test.ts`), the waypoint type page
-  (`pages/WaypointTypePage.test.ts`), the ACT pages (`pages/ActPage.test.ts`) and SET 4 (`Set4Page.test.ts`).
+  (`pages/WaypointTypePage.test.ts`), the ACT pages (`pages/ActPage.test.ts`) and SET 4 (`Set4Page.test.ts`); NAV 4's
+  map dot by dot (`pages/Nav4Map.test.ts`) and its page, the range, the menu, the declutter, status row 3, the cursor,
+  the scan and what is kept (`pages/Nav4Page.test.ts`), and a page that is not available (`PageSelection.test.ts`).
 
 - **flight** (happy-dom): `test/flight/`. Behavior over minutes of simulated time: a powered unit with its fix, an
   aircraft and a pilot over the core's `klncore/testing/flight/` (`Aircraft`, `World`, `geo`, `pilots`, the
@@ -1852,7 +1958,9 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   `Flightplan.test.ts` a stored FPL 0 of four VORs: the sequencing, the turn's lead with anticipation on, the alert
   about 20 s before the turn with it on and about 36 s before the waypoint with it off (switched on SET 4 by the
   panel), the sequencing at the abeam line with it off, the course message at each turn, and a Direct To to a later
-  waypoint of the plan continuing the plan after it.
+  waypoint of the plan continuing the plan after it; `Nav4.test.ts` NAV 4 while FPL 0 is flown: AUTO narrowing as the
+  next waypoint nears and widening at the sequencing, and the legs drawn following the active leg out of a Direct To
+  to a plan waypoint.
 
 A behavior gets its test at the cheapest stage that sees it. The core's own
 classes are tested in `klncore`.
@@ -1886,11 +1994,18 @@ classes are tested in `klncore`.
   `airport()`, `vor()`, `ndb()` and `intersection()`, as for the KLN 90B (kln90b/test/README.md).
 - **`render/screen.ts`:** `Screen` reads the display (`.kln89b > .glow > .screen`) by position. `text()` gives the four rows
   of 23 characters; `mask()` the same shape with `.` normal, `U` underlined, `u` the underline alone, `I` reverse
-  video, `M` the map font and `B` dark; `pageBarColumn()` the dot column of the page bar, or null. It throws on what
+  video and `B` dark; `pageBarColumn()` the dot column of the page bar, or null. It throws on what
   the stylesheet cannot place or the pilot cannot see as the reader does: a cell written twice, an element with two
   of the four font classes (UI 5), a positioned element without both attributes, off the screen or inside another,
   text past the last row or column, text outside a positioned element, and text hidden by other means than `d-none`.
+  `mapText()` and `mapMask()` read the shifted grid of NAV 4's text (UI 5), which `text()` and `mask()` leave out; the
+  reader throws on a shifted element outside cells 7 to 22, two in one cell, one of another grid or inside a placed
+  element, and a drawn shifted cell over a drawn cell of a text row it covers.
   It is plain DOM code without imports, so that the sim debugger can run it in the sim one day.
+- **`render/map.ts`:** `mapRows()`, the 40 rows of NAV 4's map as its grid was computed last (`#` lit, `.` dark; read
+  from the grid, since happy-dom has no 2D context and nothing is painted), and the parts an expected map is drawn
+  from: `blankMap`, `stamp`, `center`, `label` (only the letters the trainer showed), `column`, `rowsOf`, `litBox`,
+  `part`, and the symbols written out as the trainer shows them (`DIAMOND`, `AIRPLANE`, `SQUARE`, `VOR_BOX`, `PLUS`).
 - **`FrontPanel.ts`:** the power knob, the seven buttons, CRSR, the GPS APR switch, the two knobs by clicks, and
   pulling and pushing the inner knob, each sending the event of `src/HEvents.ts`. It advances no time. Keyboard mode
   goes through the hidden input's DOM events: `keyboard()` sends `EVT_KEYBOARD`, `type(text)` types letters, digits
@@ -1900,7 +2015,10 @@ classes are tested in `klncore`.
 - **`navdata.ts`:** `testDatabase()`, the facilities the waypoint tests share (VORs, two of them not in the database,
   NDBs, intersections and airports, some with the same ident; the airports with runways, frequencies and approaches of
   each kind the airport pages show, heliports, a military and a private field, as its comment lists them), and `duplicateWaypoints()`, the longer lists of the
-  Duplicate Waypoint page. A test adds to it rather than building facilities of its own.
+  Duplicate Waypoint page. A test adds to it rather than building facilities of its own. For NAV 4: `MAP_HOME`, where
+  the map's tests put the aircraft, `mapPixelPoint(x, y)`, the point on a map pixel at 10 NM north up, and
+  `mapWaypoints()`, the waypoints on the pixels its comment lists, with the nearest VORs and airports on
+  `MAP_NEAREST_PIXELS` and `MAP_TENTH_PIXEL`.
 - **`GatedFacilityClient.ts`:** a facility client over the memory client that holds the searches and loads back while
   it is closed, until the test releases one by its description (`search <prefix>`, `get <ident>`) or all; nearest
   sessions pass through. The tests of late answers use it.
@@ -1948,8 +2066,9 @@ classes are tested in `klncore`.
       that has the cursor. `NAV1_EMPTY`, the page area of NAV 1 with nothing active, which a power-on shows first
       without a last active airport,
       and `nav1Frame(groundspeed)`, the whole screen of it.
-    - Test pages outside the tree: `FieldsTestPage`, `ScanTestPage`, `NoFieldTestPage`, `ScreensTestPage`,
-      `StatusRowTestPage`, `ActiveWaypointTestPage` (a page that shows the active waypoint, as NAV 1), `NoBarTestPage`,
+    - Test pages outside the tree: `FieldsTestPage`, `ScanTestPage` (it also records the pull and the push and
+      `shownAgain`), `NoFieldTestPage`, `ScreensTestPage`, `StatusRowTestPage`, `StatusFieldTestPage` (a field lent to
+      status row 3), `MapGridTestPage` (text on the shifted grid only), `ActiveWaypointTestPage` (a page that shows the active waypoint, as NAV 1), `NoBarTestPage`,
       `InnerKnobTestPage`, `FullScreenTestPage`, `FullScreenFieldsTestPage`, `CursorOnCyclicTestPage` (a cyclic field
       with the cursor before the first render) and `EditorsTestPage` (every editor and the zone select on one
       full-screen page, wired as the Initialization page wires its date and time).

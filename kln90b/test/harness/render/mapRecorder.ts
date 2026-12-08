@@ -1,13 +1,13 @@
 import {onTestFinished, vi} from 'vitest';
 import {LatLonInterface} from '@microsoft/msfs-sdk';
-import {CanvasDrawContext, CoordinateCanvasDrawContext} from '../../../src/controls/Canvas';
+import {CoordinateMapDrawContext, MapPixelContext} from '@klncore/map/MapDrawContext';
 
 /**
  * Records what the maps (NAV 5, Super NAV 5, APT 3) draw, one frame per redraw, at the level of the drawing context:
  * which symbol or label is drawn at which point, and which flight plan legs are drawn as lines or arrows. The calls
  * still draw, so the canvas is unchanged. A point is named after the first entry of `names` it equals (to 1e-6
  * degrees), and written as "lat,lon" otherwise. `pixels` holds the pixel position of every symbol of the frame
- * (CanvasDrawContext.drawIcon: the center in map pixels, 4 canvas pixels each).
+ * (MapPixelContext.drawIcon: the center in map pixels, 4 canvas pixels each).
  *
  * Install it before the boot: the spies are restored when the test finishes, after the teardown.
  */
@@ -23,7 +23,7 @@ export function recordMap(names: Record<string, LatLonInterface> = {}) {
         return `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`;
     };
 
-    const geo = CoordinateCanvasDrawContext.prototype as any;
+    const geo = CoordinateMapDrawContext.prototype as any;
     const wrap = (proto: any, method: string, log: (...args: any[]) => void) => {
         const orig = proto[method];
         const spy = vi.spyOn(proto, method).mockImplementation(function (this: unknown, ...args: unknown[]) {
@@ -42,7 +42,7 @@ export function recordMap(names: Record<string, LatLonInterface> = {}) {
         frame = [];
         pixels = [];
     });
-    wrap(CanvasDrawContext.prototype, 'drawIcon', (x: number, y: number, t: string) => pixels.push([t, x, y]));
+    wrap(MapPixelContext.prototype, 'drawIcon', (x: number, y: number, t: string) => pixels.push([t, x, y]));
 
     return {
         /** The calls of the last complete redraw, in order */

@@ -150,9 +150,16 @@ change what they mean; add new ones instead:
     - A tree slot is identified by `instanceof`, so every slot needs a distinct class (hence `Fpl0Page`…`Fpl25Page`).
 - **Rendering:** DOM text in `<pre>` using the custom font `kln90b.ttf`, on a **23×7 character grid** (each half page
   is 11×6, and row 7 is the status line). Each character cell is 9×13 px scaled ×4, which gives the 860×388 screen.
+    - The font is built from the glyph table `font/matrix.glyphs` (#576); no font file is committed. A glyph changes
+      in the table, and `npm run font:sheet` draws `docs/font-glyphs.svg` again. docs/font.md has the tables.
     - Keep `src/data/Constants.ts` in sync with the variables in `KLN90B.scss`.
-    - Special symbols are mapped onto spare Latin-1/Greek/Cyrillic code points.
-    - `Canvas.tsx` draws the NAV 5/Super NAV 5/APT 3 maps with hand-drawn pixel lines.
+    - Special symbols are mapped onto spare Latin-1/Greek/Cyrillic code points; docs/font.md lists them.
+    - The NAV 5, Super NAV 5 and APT 3 maps are drawn on the core's grid of lit pixels (`klncore/src/map/`, #577), the
+      same drawing as the KLN 89's NAV 4: hand-drawn pixel lines, symbols and labels plotted from the pictures of
+      `font/map.glyphs` with a one-pixel dark outline, lines first. A label takes the corner away from the aircraft on
+      Super NAV 5 and away from the middle of the map on APT 3; NAV 5 draws no labels (its waypoints are numbered symbols).
+      `Canvas.tsx` paints the canvas from the grid only when it changed, or when the canvas is a new element
+      (a page rendered again after a page over it closed). No `fillText` on a map.
 - **Input:** H event → `KLN90B.onInteractionEvent` → `PageManager` → `MainPage`.
     - Knob, CLR and cursor handlers return `boolean` (handled or not). ENT returns `EnterResult`.
     - A pushed page that does not handle a knob is popped and the event is dispatched again (KLN 89 trainer behaviour).

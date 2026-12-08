@@ -1,6 +1,7 @@
 import {UnitType, UserSettingManager} from "@microsoft/msfs-sdk";
 import {UNIT_KPH} from "../Screen";
 import {KLN89BUserSettingsTypes} from "../settings/KLN89BUserSettings";
+import {NAV4_RANGE_LABELS_KM, NAV4_RANGES_NM} from "./MapRanges";
 
 /** The barometer setting's unit of SET 8: inHg (`"`), millibars (`mB`) or hectopascals (`hP`) (3-58) */
 export type BaroUnit = 'inHg' | 'mB' | 'hP';
@@ -51,6 +52,21 @@ export class UnitFormat {
     /** A distance in the chosen unit; the display rounds */
     public distance(nm: number): number {
         return this.distanceSetting() === 'km' ? UnitType.NMILE.convertTo(nm, UnitType.KILOMETER) : nm;
+    }
+
+    /**
+     * The label of a range of NAV 4 in the chosen unit: the range itself in NM, and in km the trainer's label of the same
+     * step, which is rounded and no exact conversion (10 NM shows 18; the KLN 89 trainer, 2026-12-08,
+     * report-session-12-nav4.md, section 2). The map keeps the NM scale. A range off the list, a saved setting of another
+     * version, is converted and rounded (a call)
+     * @param nm a range of NAV4_RANGES_NM
+     */
+    public rangeLabel(nm: number): number {
+        if (this.distanceSetting() === 'nm') {
+            return nm;
+        }
+        const index = NAV4_RANGES_NM.indexOf(nm);
+        return index === -1 ? Math.round(this.distance(nm)) : NAV4_RANGE_LABELS_KM[index];
     }
 
     /** A speed in the chosen unit, knots or km/h; the display rounds */

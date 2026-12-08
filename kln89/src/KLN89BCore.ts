@@ -166,7 +166,21 @@ export class KLN89BCore {
 
         const keyboard = this.bus.getSubscriber<KeyboardEvents>();
         keyboard.on('keyboardKey').handle(keyCode => this.onKeyboardKey(keyCode));
-        keyboard.on('keyboardClick').handle(() => this.onInteractionEvent([EVT_KEYBOARD]));
+        keyboard.on('keyboardClick').handle(() => this.onKeyboardClick());
+    }
+
+    /**
+     * The left click on the cells of `*CRSR*`: as EVT_KEYBOARD, but not on a page that lends row 3 of the status column a
+     * field, where the click lands on the field and not on `*CRSR*`: there keyboard mode starts by EVT_KEYBOARD only (NAV 4;
+     * a call of the design of session 12, section 8.7). Under a full-screen page the click does nothing either way, as
+     * toggleKeyboard ignores it there
+     */
+    private onKeyboardClick(): void {
+        const mainPage = this.pageManager.getMainPage();
+        if (mainPage !== null && mainPage.getPage().statusRowField() !== null) {
+            return;
+        }
+        this.onInteractionEvent([EVT_KEYBOARD]);
     }
 
     /**

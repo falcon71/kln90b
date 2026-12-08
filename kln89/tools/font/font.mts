@@ -1,10 +1,10 @@
 /// <reference types="node" />
-// Loaded by the unit's rollup config through Node's type stripping: erasable syntax only, no project imports.
+// Loaded by the unit's rollup config through Node's type stripping: erasable syntax only. Imports only the core's font sources and tools.
 import {mkdirSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
-import {CELL_ROWS, type Glyph, readGlyphs} from "./glyphs.mts";
+import {CELL_ROWS, type Glyph} from "./glyphs.mts";
 import {isComposedDeviationGlyph, matrixGlyphs} from "./deviation.mts";
-import {buildTrueType, type Point, type TrueTypeGlyph} from "./truetype.mts";
+import {buildTrueType, type Point, type TrueTypeGlyph} from "../../../klncore/tools/font/truetype.mts";
 
 /**
  * The size of a dot on the panel in pixels. The stylesheet (KLN89B.scss) and the screen (src/Screen.ts) have the same
@@ -126,8 +126,8 @@ export interface FontFile {
 
 /**
  * The font files of the unit, made from the glyph tables in font/: the cells of the display in four variants with the
- * same characters, with the composed glyphs of the deviation indicator (deviation.mts), and the labels and symbols of
- * the NAV 4 map.
+ * same characters, with the composed glyphs of the deviation indicator (deviation.mts). The labels and symbols of the
+ * NAV 4 map have no font: the map is drawn on a canvas grid from font/map.glyphs (klncore/src/map/).
  */
 export function fontFiles(): FontFile[] {
     const matrix = matrixGlyphs();
@@ -136,7 +136,6 @@ export function fontFiles(): FontFile[] {
         {fileName: 'kln89b-reverse.ttf', familyName: 'KLN89BReverse', data: trueTypeOf('KLN89BReverse', matrix, 'reverse')},
         {fileName: 'kln89b-underline.ttf', familyName: 'KLN89BUnderline', data: trueTypeOf('KLN89BUnderline', matrix, 'underline')},
         {fileName: 'kln89b-underline-only.ttf', familyName: 'KLN89BUnderlineOnly', data: trueTypeOf('KLN89BUnderlineOnly', matrix, 'underline-only')},
-        {fileName: 'kln89b-map.ttf', familyName: 'KLN89BMap', data: trueTypeOf('KLN89BMap', readGlyphs('map'), 'normal')},
     ];
 }
 

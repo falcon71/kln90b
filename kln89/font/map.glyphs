@@ -1,5 +1,5 @@
-; The glyphs of the KLN 89B's NAV 4 map: the small labels and the symbols. This file is the source of the font file
-; kln89b-map.ttf (tools/font/); docs/font.md explains it.
+; The glyphs of the KLN 89B's NAV 4 map: the small labels and the symbols. This file is the source of the map's pictures
+; (klncore/src/map/ reads it at runtime, there is no font file); docs/font.md explains it.
 ;
 ; The format is the one of matrix.glyphs, with one difference: a glyph is as wide as its picture and has one code
 ; point.
@@ -170,16 +170,18 @@ U+0042 B guide
 .##.
 ....
 
-U+0043 C guide
-.....
-.....
-.....
-..##.
-.#..#
-.#...
-.#..#
-..##.
-.....
+U+0043 C trainer
+; Three columns wide, as the labels of the trainer's NAV 4 map draw it (report-session-12-nav4.md of 2026-12-08,
+; section 4).
+....
+....
+....
+..##
+.#..
+.#..
+.#..
+..##
+....
 
 U+0044 D guide
 .....
