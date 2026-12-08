@@ -2346,3 +2346,64 @@ repository. Observed unless marked.)
   found, a message pending; FPL 0 and FPL 1 to FPL 25 empty as found, SET 4 disabled as found, no user waypoint added.
   Changed: the position, moved by a short 999 kt run to N 42°57.91' W 88°17.84', heading 295° (found at
   N 42°54.58' W 87°59.47', 282°).
+
+**2026-12-08 — NAV 4 map (session 12)** (an agent check of about three hours on the KLN 89 trainer; every screen read
+dot by dot on the 161 x 40 grid; the VM was not started, stopped or reset, the trainer was restarted once on purpose.
+Test plan `BAE A KENW BAE` around the user waypoint `A` (N 43°00' W 88°00'), positions typed on SET 1, flights at about
+1000 kt. Dot columns 0-160, dot rows 0-39. All readings, the AUTO table and the dot dumps are in
+[kln89-trainer-data/2026-12-08/report-session-12-nav4.md](kln89-trainer-data/2026-12-08/report-session-12-nav4.md); the
+screenshots are in the maintainer's local library of trainer screenshots, `2026-12-08/nav4/`, outside the repository.
+Observed unless marked.)
+- **Geometry:** the map is dot columns 49-160, all 40 rows. North up the aircraft diamond is centered on column 105,
+  row 20, also in flight, and R NM = 20 dots both ways (range = aircraft to the top edge; no correction for the taller
+  dot rows). DTK up and TK up put the aircraft at row 29 with R = 29 dots, turned by the true course. Measured with
+  known coordinates at ten ranges.
+- **Ranges:** `AUTO` 1 2 3 5 7 10 12 15 17 20 25 30 40 60 80 100 120 160 240 320 500, wrapping through `AUTO` both
+  ways; in km `AUTO` 2 4 6 9 13 18 22 28 32 37 46 55 75 110 150 185 220 300 440 600 925, labels of the same NM scales.
+  With the cursor on, the value is right-aligned in cells 7-10 (underline dot row 39, columns 49-76); otherwise
+  left-aligned from cell 7, AUTO not marked. AUTO picks neither the distance's next range nor a fixed ratio; the
+  readings fit the smallest range showing the active and the next FPL 0 waypoint a few dots inside the edges
+  (inferred), and it did not follow plan edits at GS 0.
+- **Lines:** Bresenham, center to center, cut one dot short by a dark ring around every symbol. With a plan leg active
+  all FPL 0 legs are drawn, flown ones too, the active one from its FROM waypoint. A Direct To draws its line from where
+  it was made (also in flight) plus the legs after its target; off the plan no plan leg is drawn.
+- **Labels:** small font, diagonal to the symbol (up-right, up-left or down-left seen; one dark row and column between);
+  each erases a one-dot box, so the later label cuts the earlier; clipped at the map's edges. Above the aircraft always
+  an upper corner, below a lower one; left or right not resolved. `C` is 3 dots wide on the trainer, unlike
+  `map.glyphs`; the other letters and digits seen match.
+- **Status column:** distance, active ident, mode, and row 3 cycling with CLR through `kt`, ETE (`0:01`, `:58`),
+  cross-track (`0.00` and a filled right arrow) and a narrow `DTK` with three digits; no page id, no `*CRSR*`.
+- **Cursor:** lands on the range; stops `Leg`, row 3, `Menu?`, range, no wrap. CLR on the range, on `Menu?` or with the
+  cursor off toggles a declutter (VOR and airport symbols and labels off, no indicator, lost on leaving NAV 4 and by
+  opening the menu).
+- **Menu:** `SUA`, `VOR`, `APT` (`off` by default) and N up / DTK up / TK up (no HDG); with the cursor elsewhere the
+  orientation line shows `095°` or `---°`. CRSR closes it, CLR closes it to `Menu?` and toggles the declutter, a pulled
+  knob closes it. TK up at GS 0 shows no map at all.
+- **Scan:** the pulled knob shows the ident in cells 17-21 of the bottom text row (it erases cells 17-22 there), starting
+  on the active waypoint and wrapping through FPL 0 with an off-plan target after the last; the map does not change; D->
+  takes the scanned waypoint.
+- **Kept over a restart:** range, orientation, VOR and APT, row 3's choice; SUA went back to off (the demo data base has
+  no SUA), the declutter was lost.
+- Left behind: NAV 1, NAV 4 back to AUTO, north up, all off; SET 8 `nm-kt`, SET 4 disabled, FPL 0 empty and the Direct
+  To `A` as found; the position moved to N 43°00.00' W 88°10.00', heading 257°.
+- **Follow-up, the same day** (about two hours more; readings in the report's section "Follow-up"):
+  - **Label corner:** for a single waypoint the label faces away from the aircraft: up when the symbol is at least one
+    dot row above the aircraft's row, down when level or below; right when on the aircraft's column or right of it,
+    left otherwise. A label whose corner would overlap an earlier label flips left/right (`KMWC` and `LJT` side by
+    side); labels and symbols are drawn in plan order, the aircraft last. `KENW` at (+8, -11) going down-left stays
+    unexplained.
+  - **VOR and APT on draw the nine nearest** of each type, the NRST lists (`MSN`, 64 NM away and inside the map, was
+    not drawn); for airports consistent but not proven.
+  - **`Menu?`, the range field and the open menu erase the map under their cells** (cells 7-11, 7-10 and 7-13; the
+    cursor-off range only under its text).
+  - **Cross-track:** `0.60` (two decimals) under 1 NM, ` 2.1` and `14.4` (one decimal) above; the arrow points to the
+    course (left arrow when right of it). ETE ` 2:12` (hours:minutes) at 60 kt; `--:--` at 20 kt and below.
+  - **Ent prompt** for `Menu?` in status row 2, cells 0-1, once the message was read. In OBS mode CRSR on NAV 4 lands
+    on the OBS course.
+  - **TK up below a valid track** (1 and 2 kt: the unit shows `0kt`, `TK ---`): blank map, and NAV 4 drops out of the
+    page cycle (NAV 3 -> NAV 1, the NAV group skipped by the outer knob) until the track is valid (10 kt).
+  - **AUTO** steps down to a range once the waypoint lies within 43 dots right of the aircraft (2.15 R, column 148;
+    measured at 10.7 NM -> 5 and 6.4 NM -> 3 flying toward `A`) and keeps a range to a wider limit; the map follows a
+    range change a frame or more late.
+  - Left behind as found: NAV 1, Direct To `A`, FPL 0 empty, position N 42°57.97' W 88°18.09', heading 295°, GS 0;
+    NAV 4 AUTO, north up, all menu items off, row 3 on groundspeed; knob pushed, a message pending.
