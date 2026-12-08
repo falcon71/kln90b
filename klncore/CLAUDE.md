@@ -74,7 +74,9 @@ What is in `src/` now:
   (`restoreLastActiveWaypoint`), with a callback for a waypoint that cannot be loaded, from which each unit posts its
   message. `FlightplanStore.ts` keeps the plans in a unit's `fpl0` to `fpl<n>` slots: the unit passes the number of
   plans, their sizes and the texts of the messages of deleted waypoints; a read changes nothing, the unit takes the plans
-  and posts the messages.
+  and posts the messages. `FlightplanColumn.ts` has the values beside a plan's waypoints (`flightplanColumn`: the
+  cumulative distance, the ETE and the DTK, null where a unit shows nothing or dashes), computed in display ticks for
+  the rows shown into objects the caller keeps; which of the two a null is stays each page's rule.
 - `data/MessageHandler.ts`: the message model of both units, `Message`, `OneTimeMessage` (dropped at the next tick once
   read) and `MessageHandler`, a calculation tickable; each unit keeps its message page, its texts and its messages.
 - `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with

@@ -1,9 +1,9 @@
 import {GeoPoint, UnitType} from '@microsoft/msfs-sdk';
-import {Flightplan, KLNFlightplanLeg} from '@klncore/data/flightplan/Flightplan';
-import {NavState} from '@klncore/data/NavState';
-import {ModeController} from '@klncore/services/ModeController';
-import {KLNMagvar} from '@klncore/data/navdata/KLNMagvar';
-import {Degrees, Knots, NauticalMiles, Seconds} from '@klncore/data/Units';
+import {Flightplan, KLNFlightplanLeg} from './Flightplan';
+import {NavState} from '../NavState';
+import {ModeController} from '../../services/ModeController';
+import {KLNMagvar} from '../navdata/KLNMagvar';
+import {Degrees, Knots, NauticalMiles, Seconds} from '../Units';
 
 /**
  * The values beside one waypoint of a flight plan. Each is null where the unit shows nothing or dashes there; which of
@@ -28,9 +28,9 @@ export interface FlightplanColumnSources {
 const CACHED_POINT = new GeoPoint(0, 0);
 
 /**
- * The values beside the waypoints of a flight plan (KLN 90B 4-11, 4-12), computed for the rows the caller shows: it fills
- * out[0..lastLeg] and computes nothing past lastLeg. It runs in display ticks, so it reuses the objects of out, which
- * grows once to the plan's length.
+ * The values beside the waypoints of a flight plan (KLN 90B 4-11, 4-12; KLN 89 4-4, 4-13, 4-14), computed for the
+ * rows the caller shows: it fills out[0..lastLeg] and computes nothing past lastLeg. It runs in display ticks, so it
+ * reuses the objects of out, which grows once to the plan's length. FPL 0 is the plan the active waypoint runs on.
  *
  * FPL 0: null before the active leg, the from waypoint included, and everywhere without an active leg. The active leg
  * has the distance and the ETE to the active waypoint and the active DTK (or the OBS course); the later legs the

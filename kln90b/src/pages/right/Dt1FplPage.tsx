@@ -5,7 +5,7 @@ import {NO_CURSOR_CONTROLLER} from "../CursorController";
 import {MainPage} from "../MainPage";
 import {FplPage} from "../left/FplPage";
 import {Alignment, RoundedDistanceDisplay} from "../../controls/displays/RoundedDistanceDisplay";
-import {flightplanColumn, FlightplanColumnValue} from "../../data/flightplan/FlightplanColumn";
+import {flightplanColumn, FlightplanColumnValue} from "@klncore/data/flightplan/FlightplanColumn";
 import {DurationDisplay} from "../../controls/displays/DurationDisplay";
 
 

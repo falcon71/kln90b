@@ -6,7 +6,7 @@ import {MainPage} from "../MainPage";
 import {FplPage} from "../left/FplPage";
 import {Alignment, RoundedDistanceDisplay} from "../../controls/displays/RoundedDistanceDisplay";
 import {TimeDisplay} from "../../controls/displays/TimeDisplay";
-import {flightplanColumn, FlightplanColumnValue} from "../../data/flightplan/FlightplanColumn";
+import {flightplanColumn, FlightplanColumnValue} from "@klncore/data/flightplan/FlightplanColumn";
 import {TimeStamp, TIMEZONES} from "@klncore/data/Time";
 import {SelectField} from "../../controls/selects/SelectField";
 
