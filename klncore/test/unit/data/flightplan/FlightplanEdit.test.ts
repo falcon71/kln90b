@@ -45,7 +45,7 @@ function fullPlanLegs(): KLNFlightplanLeg[] {
 const NEW = intersection('NEWWP', 48.0, 9.0);
 
 describe('insertLegIntoFpl', () => {
-    // 4-4: a waypoint may be added to a plan with fewer than 30
+    // KLN 90B 4-4: a waypoint may be added to a plan with fewer than 30
     it('inserts into a plan with room', () => {
         const {fpl0, aw} = build([A, B].map(user), START);
 
@@ -54,8 +54,8 @@ describe('insertLegIntoFpl', () => {
         expect(identsOf(fpl0.getLegs())).toEqual(['KAAA', 'DEF', 'ABC']);
     });
 
-    // 4-4: a plan of 29 takes a 30th without losing its first waypoint
-    it('inserts the 30th leg into FPL 0 and keeps the first leg (4-4)', () => {
+    // KLN 90B 4-4: a plan of 29 takes a 30th without losing its first waypoint
+    it('inserts the 30th leg into FPL 0 and keeps the first leg (KLN 90B 4-4)', () => {
         const {fpl0, aw} = build(fullPlanLegs().slice(0, 29), START);
 
         insertLegIntoFpl(fpl0, aw, 29, user(NEW));
@@ -66,7 +66,7 @@ describe('insertLegIntoFpl', () => {
         expect(identsOf(fpl0.getLegs())[29]).toBe('NEWWP');
     });
 
-    // 4-1: at most 30 waypoints. Only FPL 0 makes room (the status line message FPL FULL, C-1, names the case of the
+    // KLN 90B 4-1: at most 30 waypoints. Only FPL 0 makes room (the status line message FPL FULL, C-1, names the case of the
     // active first leg), so a numbered plan refuses the 31st
     it('refuses the 31st leg of a numbered plan and leaves the plan alone', () => {
         const {bus, aw} = build([], START);
@@ -158,9 +158,9 @@ describe('insertLegIntoFpl', () => {
         expect(identsOf(fpl0.getLegs())).not.toContain('NEWWP');
     });
 
-    // 4-4: a waypoint typed over the first row goes in front of the first waypoint, so it becomes the first one. The
+    // KLN 90B 4-4: a waypoint typed over the first row goes in front of the first waypoint, so it becomes the first one. The
     // first waypoint makes room and the index follows it (#148)
-    it('puts a waypoint typed in front of the first leg of a full FPL 0 first (4-4, #148)', () => {
+    it('puts a waypoint typed in front of the first leg of a full FPL 0 first (KLN 90B 4-4, #148)', () => {
         const {fpl0, aw} = build(fullPlanLegs(), START);
 
         insertLegIntoFpl(fpl0, aw, 0, user(NEW));
@@ -215,7 +215,7 @@ describe('roomSteps, the legs that go to make room in FPL 0 (#148)', () => {
         expect(roomSteps(legs, aw, 1, 0)).toEqual([1]);
     });
 
-    // Task 3 replaces a procedure that holds the active leg: the list it offers lacks that leg, and none may go
+    // A procedure that holds the active leg: the list it offers lacks that leg, and none may go
     it('is null when the active leg is not in the legs (characterization)', () => {
         const {fpl0, aw} = build(fullPlanLegs(), pointFrom(START, 0, 7));
         aw.activateFpl0();
@@ -247,13 +247,13 @@ describe('roomSteps, the legs that go to make room in FPL 0 (#148)', () => {
     });
 });
 
-describe('mayAddWaypointBefore, the approach legs (6-7)', () => {
-    // 6-7: no waypoint is added between two waypoints of an approach. The plan is the airport A, the approach B, C, D and
+describe('mayAddWaypointBefore, the approach legs (KLN 90B 6-7)', () => {
+    // KLN 90B 6-7: no waypoint is added between two waypoints of an approach. The plan is the airport A, the approach B, C, D and
     // the airport E after them
     const app = (wpt: Facility): KLNFlightplanLeg => ({wpt, type: KLNLegType.APP});
     const approachLegs: KLNFlightplanLeg[] = [user(A), app(B), app(C), app(D), user(E)];
 
-    it('refuses a waypoint between two waypoints of an approach (6-7, #349)', () => {
+    it('refuses a waypoint between two waypoints of an approach (KLN 90B 6-7, #349)', () => {
         expect(mayAddWaypointBefore(approachLegs, 2)).toBe(false);
         expect(mayAddWaypointBefore(approachLegs, 3)).toBe(false);
     });

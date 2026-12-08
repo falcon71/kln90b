@@ -104,7 +104,7 @@ export function insertLegIntoFpl(fpl: Flightplan, activeWaypoint: ActiveWaypoint
 }
 
 /**
- * The index of the first flight plan, in the order of `flightplans`, that holds the waypoint in one of its legs, or null
+ * The `idx` of the first flight plan, in the order of `flightplans`, that holds the waypoint in one of its legs, or null
  * when none does. Deleting a waypoint is refused while a plan uses it (KLN 90B 5-22, 5-26).
  */
 export function findUsageInFlightplans(icao: IcaoValue, flightplans: readonly Flightplan[]): number | null {
