@@ -13,7 +13,7 @@ import {FplWptEnterMode} from "./FlightplanList";
 import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {SidStar} from "../data/navdata/SidStar";
 import {reportErrors} from "@klncore/ErrorEvent";
-import {isSidStarFlyOver} from "../services/FlyOverWaypoints";
+import {isSidStarFlyOver} from "@klncore/data/navdata/FlyOverWaypoints";
 import {WaypointTypePage} from "../pages/left/WaypointTypePage";
 
 export interface FlightplanListItemProps extends PageProps {

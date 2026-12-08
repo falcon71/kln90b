@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {Facility, FixTypeFlags, LegTurnDirection} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
-import {approach, Leg, star, withProcedures} from '../../../harness/navdata/procedures';
+import {approach, Leg, star, withProcedures} from '@klncore/testing/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {savedFlightplan} from '../../../harness/storage';
 import {activeIdent, fplIdents, messageLines, turnStackLength} from '../../../harness/readers';

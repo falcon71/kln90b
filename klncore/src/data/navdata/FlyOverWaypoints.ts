@@ -13,8 +13,9 @@ function legsOf(procedure: Procedure): FlightPlanLeg[] {
 
 /**
  * Tells whether a fix entered into a flight plan is a SID/STAR waypoint that is flown over. The unit asks for such a
- * waypoint whether it is meant as a plain en route waypoint or as the SID/STAR one (4-2..4-3), and the install manual's
- * AFMS (p. 104) states that the turn anticipation is off at SID/STAR fly-over waypoints.
+ * waypoint whether it is meant as a plain en route waypoint or as the SID/STAR one (KLN 90B 4-2..4-3, KLN 89 4-3),
+ * and the KLN 90B install manual's AFMS (p. 104) states that the turn anticipation is off at SID/STAR fly-over
+ * waypoints.
  *
  * The selection is our own rule (#77): the fix is a terminal intersection or a terminal NDB, an intersection or NDB
  * with an airport in its ICAO, and some leg of the airport's departures or arrivals flies over that very fix (the same

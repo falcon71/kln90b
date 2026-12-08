@@ -3,7 +3,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, settle} from '../../harness/boot';
 import {efbRoute} from '../../harness/platform';
 import {airport, intersection} from '@klncore/testing/navdata/builders';
-import {approach, Leg, sid, star, withProcedures} from '../../harness/navdata/procedures';
+import {approach, Leg, sid, star, withProcedures} from '@klncore/testing/navdata/procedures';
 import {approachWorld, standardRoute} from '../../harness/fixtures';
 import {APR_ARM_SWITCH, NO_GPS_SIMVARS, panelXml} from '../../harness/panelXml';
 import {activeIdent, fplIdents, turnStackLength} from '../../harness/readers';

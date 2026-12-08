@@ -1,14 +1,13 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus, Facility, FacilityClient, ICAO} from '@microsoft/msfs-sdk';
-import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
-import {ActualFacilityClient, KLNFacilityLoader} from '@klncore/data/navdata/KLNFacilityLoader';
-import {isSidStarFlyOver} from '../../../src/services/FlyOverWaypoints';
-import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
-import {Leg, sid, star, withProcedures} from '../../harness/navdata/procedures';
-import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN90BUserWaypoints';
+import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
+import {ActualFacilityClient, KLNFacilityLoader} from '../../../../src/data/navdata/KLNFacilityLoader';
+import {isSidStarFlyOver} from '../../../../src/data/navdata/FlyOverWaypoints';
+import {MemoryFacilityClient} from '../../../../testing/navdata/MemoryFacilityClient';
+import {airport, intersection, ndb, vor} from '../../../../testing/navdata/builders';
+import {Leg, sid, star, withProcedures} from '../../../../testing/navdata/procedures';
 
-// 4-2..4-3: a SID or STAR waypoint that is flown over is asked about when it is entered into a flight plan (EN ROUTE
+// KLN 90B 4-2..4-3, KLN 89 4-3: a SID or STAR waypoint that is flown over is asked about when it is entered into a flight plan (EN ROUTE
 // or SID/STAR). The guide says nothing about which entered fix counts as that waypoint; the selection (an intersection
 // of the airport that a flagged leg of a departure or arrival of that airport names) is the maintainer's rule, see the
 // design doc of #77, so the cases below are characterizations.
@@ -49,7 +48,7 @@ const kaaaWithProcedures = withProcedures(kaaa, {
 
 // KZZZ is not in the database, though DF9 is: the airport load fails
 const memory = new MemoryFacilityClient([kaaaWithProcedures, kdddWithProcedures, df1, df2, df3, df4, df1x, enr1, df9]);
-const loader = new KLNFacilityLoader(memory as unknown as ActualFacilityClient, KLNFacilityRepository.getRepository(new EventBus(), MAX_USER_WAYPOINTS)) as unknown as FacilityClient;
+const loader = new KLNFacilityLoader(memory as unknown as ActualFacilityClient, KLNFacilityRepository.getRepository(new EventBus(), 100)) as unknown as FacilityClient;
 
 const isFlyOver = (fix: Facility) => isSidStarFlyOver(fix, loader);
 

@@ -8,7 +8,7 @@ import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan, storedSetting} from '../../../harness/storage';
 import {activeIdent, fplIdents, messages} from '../../../harness/readers';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
-import {Leg, sid, star, withProcedures} from '../../../harness/navdata/procedures';
+import {Leg, sid, star, withProcedures} from '@klncore/testing/navdata/procedures';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {MainPage} from '../../../../src/pages/MainPage';
 

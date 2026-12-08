@@ -5,7 +5,7 @@ import {centerWorld} from '../../../harness/fixtures';
 import {courseDeg} from '@klncore/testing/flight/geo';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {airspace} from '@klncore/testing/navdata/airspaces';
-import {approach, Leg, withProcedures} from '../../../harness/navdata/procedures';
+import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {CtrState} from '../../../../src/data/VolatileMemory';

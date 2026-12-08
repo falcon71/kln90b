@@ -3,7 +3,7 @@ import {Facility, FixTypeFlags, FlightPlanLeg, LegTurnDirection} from '@microsof
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
 import {standardRoute, variationNear} from '../../harness/fixtures';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
-import {approach, Leg, withProcedures} from '../../harness/navdata/procedures';
+import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
 import {savedFlightplan} from '../../harness/storage';
 import {APR_ARM_SWITCH, LEG_OBS_SWITCH, NO_OBS, panelXml} from '../../harness/panelXml';
 import {activeIdent, fplIdents, messageLines} from '../../harness/readers';

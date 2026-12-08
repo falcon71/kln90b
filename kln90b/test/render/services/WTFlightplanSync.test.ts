@@ -12,7 +12,7 @@ import {arcWorld, standardRoute} from '../../harness/fixtures';
 import {insertLeg} from '../../harness/flightplan';
 import {angleDiff, courseDeg, EARTH_RADIUS_NM, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
-import {approach, Leg, withProcedures} from '../../harness/navdata/procedures';
+import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
 import {savedFlightplan} from '../../harness/storage';
 import {APR_ARM_SWITCH, NO_GPS_SIMVARS, panelXml} from '../../harness/panelXml';
 import {activeIdent, fplIdents} from '../../harness/readers';

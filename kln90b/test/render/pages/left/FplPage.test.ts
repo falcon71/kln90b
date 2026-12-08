@@ -8,7 +8,7 @@ import {collectStatusMessages} from '../../../harness/statusLine';
 import {APR_ARM_SWITCH, NO_OBS, panelXml} from '../../../harness/panelXml';
 import {savedFlightplan, savedUserWaypoints, storedSetting} from '../../../harness/storage';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
-import {approach, Leg, sid, withProcedures} from '../../../harness/navdata/procedures';
+import {approach, Leg, sid, withProcedures} from '@klncore/testing/navdata/procedures';
 import {approachWorld, standardRoute} from '../../../harness/fixtures';
 import {courseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {blinkCycle} from '../../../harness/render/blink';
