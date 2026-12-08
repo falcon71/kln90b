@@ -5,8 +5,8 @@ import type {Plugin} from "rollup";
  * What the sim's JavaScript engine cannot parse, and the build check for it.
  *
  * Coherent GT 2.0 in MSFS 2024 runs AppleWebKit/604.1.38. A script it cannot parse is not run at all: the instrument
- * never registers, and the aircraft's other instruments wait for it. One `!await` in the KLN 89 did that on
- * 2026-12-08. The type check cannot see it, because the target es2017 has every construct below that our own sources
+ * never registers. One `!await` in the KLN 89 did that on 2026-12-08, and in the Black Square Duke the tablet and
+ * several avionics stayed dark or in their self tests with it. The type check cannot see it, because the target es2017 has every construct below that our own sources
  * could reach: TypeScript lowers the newer syntax, but not a regular expression, not the code of a dependency, and
  * `!await x` is plain ES2017 that only this engine refuses.
  *

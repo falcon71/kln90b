@@ -2229,8 +2229,8 @@ work in that area next, if one will.
       needs the copies compared before it, and the difference told to the maintainer.
 - **2026-12-08,** outside the sessions:
     - **The unit did not load in the sim** after sessions 10 and 11: Coherent GT could not parse its script, because
-      of one `!await` in the flight plan list, and ran nothing of it; the aircraft's other instruments waited for
-      the unit. Found with the debugger (`new Function` over the script in the instrument's page). The line has its
+      of one `!await` in the flight plan list, and ran nothing of it; the aircraft's tablet and several of its
+      avionics stayed dark or in their self tests with it (the maintainer). Found with the debugger (`new Function` over the script in the instrument's page). The line has its
       parentheses, and both units' builds now fail on what the sim's engine cannot parse
       (`klncore/tools/coherentSyntax.mts`; the root CLAUDE.md, Commands).
     - **The LVars have the KLN 90B's names again** (`L:KLN90B_*`), a day after session 9 gave them the unit's own. By

@@ -77,8 +77,9 @@ npm test -w klncore         # one project (klncore | kln90b | kln89); the same w
 - **Coherent GT runs nothing of a script it cannot parse,** and its engine (AppleWebKit/604.1.38) refuses more than
   the syntax newer than ES2017, which TypeScript lowers anyway: an `await` right after a prefix operator (`!await x`;
   write `!(await x)`), `new.target` after one, and in a regular expression a named group, a lookbehind and a Unicode
-  property escape, which TypeScript does not lower. One `!await` kept the KLN 89 from loading and left the aircraft's
-  other instruments waiting for it (2026-12-08). **Each unit's build fails on such a construct in its bundle**
+  property escape, which TypeScript does not lower. One `!await` kept the KLN 89 from loading, and the aircraft's
+  tablet and several of its avionics stayed dark or in their self tests with it (the maintainer in the Black Square
+  Duke, 2026-12-08; why they did was not looked into). **Each unit's build fails on such a construct in its bundle**
   (`klncore/tools/coherentSyntax.mts`); the tool's test has every construct with what the sim's engine did with it.
   A new rule there needs its reading in the sim: `new Function(snippet)` in an instrument page, through the
   `sim-debugger` skill.
