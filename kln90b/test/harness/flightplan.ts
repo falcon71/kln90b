@@ -9,7 +9,7 @@ import {insertLegIntoFpl} from '../../src/services/FlightplanUtils';
  * an insert into a full FPL 0 opens (#380). Advance the clock before reading the screen.
  */
 export function insertLeg(unit: HeadlessUnit, idx: number, fac: Facility): void {
-    insertLegIntoFpl(unit.props.memory.fplPage.flightplans[0], unit.props.memory.navPage, idx, {wpt: fac, type: KLNLegType.USER});
+    insertLegIntoFpl(unit.props.memory.fplPage.flightplans[0], unit.props.memory.navPage.activeWaypoint, idx, {wpt: fac, type: KLNLegType.USER});
 }
 
 /**

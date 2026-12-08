@@ -1,7 +1,5 @@
 import {EventBus, Facility, ICAO} from "@microsoft/msfs-sdk";
-import {NavPageState} from "../data/VolatileMemory";
 import {Flightplan, KLNFlightplanLeg, KLNLegType, legsFit} from "@klncore/data/flightplan/Flightplan";
-import {KLN90B_FLIGHTPLAN_SIZES} from "../data/flightplan/KLN90BFlightplanSizes";
 import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
 import {SidStar} from "../data/navdata/SidStar";
 import {Sensors} from "../Sensors";
@@ -14,8 +12,7 @@ export {calcDistToDestination} from "@klncore/data/flightplan/DestinationDistanc
  * Direct To every leg before the target may go, otherwise every leg before the from leg (C-1). With nothing active
  * every leg may go. When the active leg is not in `legs` (it goes with a procedure that is replaced) none may go.
  */
-function firstLegThatMustStay(legs: KLNFlightplanLeg[], navState: NavPageState): number {
-    const aw = navState.activeWaypoint;
+function firstLegThatMustStay(legs: KLNFlightplanLeg[], aw: ActiveWaypoint): number {
     if (aw.getActiveFplIdx() === -1) {
         return legs.length;
     }
@@ -32,11 +29,11 @@ function firstLegThatMustStay(legs: KLNFlightplanLeg[], navState: NavPageState):
  * follow it. [] when they fit; null when room cannot be made: a leg to delete is part of the active leg (C-1), or `keep`
  * (the airport of the procedure being loaded) would go. Changes nothing.
  */
-export function roomSteps(legs: KLNFlightplanLeg[], navState: NavPageState, enRoute: number, procedure: number, keep: Facility | null = null): number[] | null {
-    const mustStay = firstLegThatMustStay(legs, navState);
+export function roomSteps(legs: KLNFlightplanLeg[], activeWaypoint: ActiveWaypoint, enRoute: number, procedure: number, keep: Facility | null = null): number[] | null {
+    const mustStay = firstLegThatMustStay(legs, activeWaypoint);
     const steps: number[] = [];
     let start = 0;
-    while (!legsFit(0, legs.slice(start), enRoute, procedure, KLN90B_FLIGHTPLAN_SIZES)) {
+    while (!legsFit(0, legs.slice(start), enRoute, procedure, activeWaypoint.fpl0.sizes)) {
         if (start >= legs.length) {
             return null;
         }
@@ -109,18 +106,18 @@ export function deleteFrontLegs(fpl: Flightplan, count: number): void {
  * front to make space, as `roomSteps` says (C-1), and the insert index follows the deleted legs (#148). Throws when the
  * first waypoint is part of the active leg; nothing is deleted then.
  * @param fpl
- * @param navstate
+ * @param activeWaypoint
  * @param idx
  * @param leg
  */
-export function insertLegIntoFpl(fpl: Flightplan, navstate: NavPageState, idx: number, leg: KLNFlightplanLeg): void {
+export function insertLegIntoFpl(fpl: Flightplan, activeWaypoint: ActiveWaypoint, idx: number, leg: KLNFlightplanLeg): void {
     const enRoute = leg.type === KLNLegType.USER ? 1 : 0;
     if (fpl.idx !== 0 || fpl.fits(enRoute, 1 - enRoute)) { //#221
         fpl.insertLeg(idx, leg);
         return;
     }
 
-    const steps = roomSteps(fpl.getLegs(), navstate, enRoute, 1 - enRoute);
+    const steps = roomSteps(fpl.getLegs(), activeWaypoint, enRoute, 1 - enRoute);
     if (steps === null) {
         throw new Error("First waypoint is part of the active leg");
     }

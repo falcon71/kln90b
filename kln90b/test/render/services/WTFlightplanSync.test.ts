@@ -152,7 +152,7 @@ describe('the "kln90b" flight planner on the standard route', () => {
         expect(identsOf(plan)).toEqual(['KAAA', 'ABC', 'KBBB']); // Precondition
 
         const fpl1 = unit.props.memory.fplPage.flightplans[1];
-        insertLegIntoFpl(fpl1, unit.props.memory.navPage, 0, {wpt: xray, type: KLNLegType.USER});
+        insertLegIntoFpl(fpl1, unit.props.memory.navPage.activeWaypoint, 0, {wpt: xray, type: KLNLegType.USER});
         await vi.advanceTimersByTimeAsync(1000);
 
         expect(fplIdents(unit, 1)).toEqual(['XRAY']); // The edit happened

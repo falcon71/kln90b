@@ -494,7 +494,7 @@ export class Apt7Page extends WaypointPage<AirportFacility> {
     private roomFor(type: KLNLegType, facility: AirportFacility, legs: KLNFlightplanLeg[]): number[] | null {
         const remaining = this.props.memory.fplPage.flightplans[0].getLegs().filter(leg => leg.type !== type);
         const addAirport = !remaining.some(leg => ICAO.valueEquals(leg.wpt.icaoStruct, facility.icaoStruct));
-        return roomSteps(remaining, this.props.memory.navPage, addAirport ? 1 : 0, legs.length, facility);
+        return roomSteps(remaining, this.props.memory.navPage.activeWaypoint, addAirport ? 1 : 0, legs.length, facility);
     }
 
     /**

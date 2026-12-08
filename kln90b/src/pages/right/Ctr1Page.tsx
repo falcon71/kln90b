@@ -272,7 +272,7 @@ export class Ctr1Page extends SixLineHalfPage {
 
         let inserted = 0;
         for (const wpt of newWpts) {
-            insertLegIntoFpl(fpl, this.props.memory.navPage, wpt.idx + inserted, {wpt: wpt.wpt, type: KLNLegType.USER});
+            insertLegIntoFpl(fpl, this.props.memory.navPage.activeWaypoint, wpt.idx + inserted, {wpt: wpt.wpt, type: KLNLegType.USER});
             inserted++;
         }
 

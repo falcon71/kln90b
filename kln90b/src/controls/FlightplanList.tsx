@@ -406,7 +406,7 @@ class EditableFlightplan {
                 };
             }
 
-            insertLegIntoFpl(this.flightplan, this.props.memory.navPage, idx, leg);
+            insertLegIntoFpl(this.flightplan, this.props.memory.navPage.activeWaypoint, idx, leg);
             this.syncLegsFromFlightplan();
 
             if (moveCursorIndex) {
@@ -555,7 +555,7 @@ class EditableFlightplan {
 
     private roomSteps(type: KLNLegType): number[] | null {
         const enRoute = type === KLNLegType.USER ? 1 : 0;
-        return roomSteps(this.flightplan.getLegs(), this.props.memory.navPage, enRoute, 1 - enRoute);
+        return roomSteps(this.flightplan.getLegs(), this.props.memory.navPage.activeWaypoint, enRoute, 1 - enRoute);
     }
 
     public askDeleteAll(): void {
