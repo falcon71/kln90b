@@ -272,8 +272,7 @@ design says that it is one.
 | 8a | Direct To, the status column, NAV 1 and the waypoint alert | done, 2026-12-06 |
 | 8b | The message page, NAV 2, NAV 3 and the active waypoint over a power cycle | done, 2026-12-07 |
 | 9 | Outputs to the aircraft | done, 2026-12-07 |
-| 10 | Flight plan pages | open |
-| 11 | Flying the flight plan | open |
+| 10 and 11 | Flight plan pages, and flying the flight plan | done, 2026-12-08 |
 | 12 | The NAV 4 map | open |
 | 13 | Leg and OBS mode, CDI scale, magnetic variation | open |
 | 14 | Altitude pages, altitude alerting and VNAV | open |
@@ -1199,9 +1198,135 @@ and FROM past it. Against the plan and the roadmap's block:
 - **Done when:** a flight test flies a Direct To by the unit's steering, and tests hold every output, the
   annunciators and the hot-swap switch.
 
-### 10. Flight plan pages
+### 10 and 11. Flight plan pages, and flying the flight plan
 
-**Goal:** the pilot creates, edits, stores and activates flight plans.
+**Done 2026-12-08** on the branch `kln89-session10-flightplans`, the two blocks as one session (the maintainer,
+2026-12-07), session 10's part built first as a stop point, which was passed. The design is
+[docs/superpowers/specs/2026-12-07-session-10-flight-plans-design.md](superpowers/specs/2026-12-07-session-10-flight-plans-design.md),
+the plan [docs/superpowers/plans/2026-12-07-session-10-flight-plans.md](superpowers/plans/2026-12-07-session-10-flight-plans.md),
+and [docs/architecture.md](architecture.md) describes what was built (Core 1, Core 4, Core 6, Core 13, UI 1 to UI 3,
+UI 9, UI 10 and UI 13). The KLN 90B changed first by #575, then its code moved to the core, each cut and each move a
+commit of its own:
+
+- **#575** (`fixes #575`, and a follow-up `references #575`): the KLN 90B drops the V1 format of its user waypoints
+  and flight plans, `userDataFormat` defaults to 2, and the read is strict V2 (the core's `StoredIcao.ts`,
+  `parseIcaoStringV2`; a plan's fly-over trailer must decode; a user waypoint slot must have all its fields), so that V1
+  data never turns into nonsense ICAOs: stored data that does not parse is wiped with `USER DATA LOST`. A VOR slot with
+  the unsigned variation `00` that versions before #447 wrote still parses (a ruling of the build: wiping those pilots'
+  data would be wrong). The follow-up writes the format to storage at every boot, so that every store says 2 on disk
+  and a downgrade cannot read V2 slots with the V1 loaders (a ruling of the review).
+- **The room logic** (`roomSteps`, `insertLegIntoFpl`, `deleteFrontLegs`, `mayAddWaypointBefore`, `isArcEnd` and,
+  with `roomSteps`, `firstLegThatMustStay`) was cut to take the core's `ActiveWaypoint` and FPL 0's own sizes
+  (`activeWaypoint.fpl0`) and moved to `klncore/src/data/flightplan/FlightplanEdit.ts`, with core tests at the KLN 89's
+  sizes and a procedure leg; `moveArcEntry` and `procedureAirportIndex` stay in `kln90b`.
+- **The fly-over trailer** (`FlyOverTrailer.ts`) moved before the store, which imports it (a ruling of the plan).
+- **The store:** `UserFlightplanPersistor`, `UserFlightplanLoaderV2` and `services/Flightplanloader.ts` became one
+  `FlightplanStore` with the count, the sizes and the messages passed in (`read`, `postDeleted`, `createPlans`,
+  `persist`; a read changes nothing and posts nothing), and moved to the core with tests of the KLN 89's sizes and
+  messages. The KLN 90B's EFB import posts through the store's `postDeletedMessages`.
+- **The fly-over rule** (`FlyOverWaypoints.ts`, #77) moved to `klncore/src/data/navdata/` with the procedures harness
+  (`klncore/testing/navdata/procedures.ts`); the harness's own test stays in `kln90b` until `SidStar.ts` moves.
+- **The usage lookup** `findUsageInFlightplans` left `TemporaryWaypointDeleter` for `FlightplanEdit.ts`; it returns
+  the plan's `idx`, as the old method did (a ruling of the build).
+- **The values beside a plan's waypoints** were cut out of the KLN 90B's three D/T pages into one function and moved as
+  `klncore/src/data/flightplan/FlightplanColumn.ts` (`flightplanColumn`), computed in the display tick only up to the
+  largest index a page shows, into objects the page keeps.
+
+The KLN 89 then keeps its 26 plans in its own slots and restores them at the boot with the last active waypoint under
+the hang limit, and wipes stored user data that does not parse with `User Data Base Lost`; it has FPL 0 and FPL 1 to
+FPL 25 with their header commands (`Use?`, `Use? Inverted?`, `Copy FPL 0?`, `Delete FPL?`), the rows, the leg symbols,
+the column with its live values and its label, FPL 0's view that follows the active leg, the cursor's stops and the
+scroll the trainer showed, entering and deleting waypoints by knob and by keyboard, the make-room question and
+`Fpl Is Full`, the waypoint type page, the ACT pages with their scan through FPL 0, OTH 4's plan number and its refusal
+`Used` / `In Fpl`, NAV 3's ETA at the destination; and of session 11 SET 4, NAV 1's line of a plan leg, the course
+message at a turn, the Direct To to a waypoint of FPL 0 with its default from the cursor and its return to the plan,
+the flashing arrow on FPL 0 during the alert, and flight tests of the plan. Against the plan and the roadmap's blocks:
+
+- **For the maintainer at the close:**
+    - **#575 and its follow-up commit:** the KLN 90B writes `userDataFormat` to storage at every boot (one write per
+      boot of the value loaded; the SDK hides its key scheme, so an absent key cannot be detected).
+    - **#575's release notes and the wiki** are not in the repository: the release notes of 2.4.0 ask pilots to start
+      2.3.0 (the release on master) once before the upgrade, so that their data of version 1 is converted, and the
+      wiki's FAQ on stored data needs the same note (the maintainer, 2026-12-08).
+    - **Two KLN 90B behavior changes of the cuts,** which no test pinned before: the store's cut posts the
+      `WAYPOINT x DELETED` messages of the restore in plan order (before, in the order the plans' loads finished), and a
+      restore that fails on one slot posts none from the plans it discards (before, plans that had loaded could post
+      theirs beside `USER DATA LOST`; the new order is the more correct one). The column's cut makes D/T 3 show `0`,
+      not dashes, beside a numbered plan's waypoint that repeats the one before, as D/T 1 does: a leg to the same point
+      keeps its distance and its ETE and copies only the DTK of the row before (a ruling of the build, pinned in
+      `Dt3Page.test.ts`).
+    - **Open trainer questions:** whether the leg-to glyph of a plan leg flashes on FPL 0 during the alert (4-10 speaks
+      of the arrow; only the Direct To's arrow flashes now); runway fixes, which show `I` on the ACT row where the
+      trainer showed `T`; and the course message at a turn out of a Direct To to a plan waypoint, which the unit posts
+      where the trainer once showed none (2026-10-26, medium, unexplained). The maintainer's answers (2026-12-08): the
+      flash and the course message stay open, the latter to be looked at again if there is time; the `I` is a limit of
+      the sim's navdata that cannot be fixed ("Known limit: terminal fixes on the ACT row").
+- **The Points for the designer of the plan,** settled: a plan slot that does not parse wipes only the plans and keeps
+  the user waypoints, as the KLN 90B does (the maintainer: "the same as the KLN 90B"; the design was corrected before
+  the plan); `Used` / `In Fpl` shows for the scratchpad's 5 s, not the trainer's "about 6 s", a coarse timing (the
+  design is amended); a numbered plan makes room without `roomSteps`, always one waypoint, and never refuses, because
+  `roomSteps` protects the legs before FPL 0's active leg and would refuse a numbered plan during any navigation.
+- **The rulings of the plan:** the strict V2 forms of a cell and a user waypoint slot; FPL 0's sizes from
+  `activeWaypoint.fpl0`; the trailer before the store; the store's API; the column's blank-or-dash rule per unit (the
+  KLN 89 dashes an off-plan Direct To in Leg mode, the KLN 90B blanks it), and FPL 0 told apart as
+  `fpl === activeWaypoint.fpl0`; the view algorithm of `FlightplanView.ts` and the dashes of Dtk (`----`, like every
+  choice but the ETE's `--:--`); the navigation flagged as `nav.distToActive === null`; a scrolled view kept until the
+  active leg's instance or the Direct To flag changes; the editor's `closed`; the make-room click applied after ENT (the
+  trainer's "last ident used pending" read as the click that asked); the dropping key consumed on `Delete FPL?` (CLR
+  and the knobs drop it and do nothing else, a letter does nothing); the waypoint goes in only after the waypoint type
+  page answered; the list's rows settable at run time (`setRows`) for `Delete FPL?` over FPL 0; ACT's row 0, page id
+  and wrap; NAV 3's ETA by `eteToDest`, so that the time belongs to the name; and a keyboard case on every new page.
+- **Settled by the build, the design amended in place:** the ACT pages show the type's value on ACT 1 only, and `A` in
+  cell 18 on ACT 2 to ACT 6 of an airport (figure 4-41, the video); the page id follows the shown page's screens,
+  `ACT 1` and `ACT+5`, as the type's own pages, where the design had `ACT+n` throughout; no field of the waypoint takes
+  the cursor on an ACT page (#546), the bearing line and the remarks do. SET 4 is in capitals (`TURN`, `ANTICIPATION`,
+  `ENABLED`, `DISABLED`), as the guide's figures 4-36 and 4-37 and the trainer's screen logs of 2026-10-20 show it. The
+  plans and the last active waypoint race the hang limit together, so a hang of the plans also drops a last active
+  waypoint that answered.
+- **Rulings of the build:** a wiped user waypoint that was the last active also posts `WPT xxxxx Deleted` beside
+  `User Data Base Lost`, as the KLN 90B does on its parse failure; the active arrow of a Direct To on FPL 0 hides while
+  the navigation is flagged, as the leg symbols do (4-8); the default of the Direct To page from the active waypoint
+  keeps its plan index, so that the recentering flies the active copy of a waypoint FPL 0 holds twice (#493), where
+  the plan named only the cursor's waypoint; the delete question's underline covers cells 7 to 17.
+- **KLN 89 bugs the reviews found, fixed on the side:** the make-room ENT did not ask `roomSteps` again, so a Direct To
+  to waypoint 1 set while the question showed let it delete the target (now `Fpl Is Full` at ENT); D-> during the
+  delete question or an entry on FPL 0 reset the cursor to the list's first stop and so defaulted to the top row's
+  waypoint (now `Field.closeEntry()`, which keeps the row: the default is the waypoint the entry stood in front of).
+- **Deviations from the plan's files:** the waypoint type page's hook is in `FlightplanList.tsx`, not
+  `FlightplanRow.tsx`; the numbered plans' header (`NumberedFplHeader`) came with the cursor's stops, ahead of its
+  commands; NAV 1's "leg symbol" of a plan leg is the active arrow in cell 8, with no glyph in cell 7 (figure 3-111,
+  the trainer's screen logs).
+- **The leg glyphs** of the font (`leg-from`, `leg-to`, `active-arrow`) match the trainer's dot pictures of the
+  session's check row for row, so no glyph changed.
+- **Additions beyond the plan:** `FourLinePage.shownFplIdx()` and `hasMoreScreens()`; `WaypointSelector.makeReadonly`;
+  `WaypointEditor`'s `closed` and `openEntryCells()`; `Field.closeEntry()`; `PageTreeController.moveSubpage` wrapping
+  the screens of a type with one slot; `WaypointListPage`'s `rowText` and `subscribe` returning a list;
+  `formatEte` and `INVALID_ETE` moved to `data/Format.ts`; the core's `fakeNav` takes `sizes`; the harness's
+  `flightplan.ts`.
+- **Existing tests changed:** the unit tests that build the volatile memory pass it the plans; `PageTrees.test.ts`
+  lists the FPL, ACT and SET 4 slots as built; `Cursor.test.ts` uses SET 7 as its placeholder page in place of SET 4;
+  the course message's unit test "only a Direct To arms it" became "a sequencing outside the engine posts nothing".
+- **The entries of "Left for later" under session 10** are done: the prompt's look in the page area (the trainer: as
+  built), OTH 4's plan number and refusal, NAV 3's ETA, and the Direct To's cancel with legs in FPL 0. The region filter
+  of the user waypoints moved on to the session that brings temporary waypoints (18 or 20). The entry of the lost memory
+  under the failure system was corrected: `User Data Base Lost` for stored data that does not parse is error handling
+  and came here.
+- **The trainer check of the session** (2026-12-07, before the design, with follow-ups on the prompts' underline, the
+  ETA's zone and the leg symbols' dots): in [the trainer record](../../docs/kln89-trainer-record.md) (the block of
+  session 10) with its report `docs/kln89-trainer-data/2026-12-07/report-session-10-fpl.md`. Not tried there: a
+  Direct To to a later plan waypoint and OBS mode with a full plan ("Left for later").
+- **The tick cost,** measured on 2026-12-08 with a throwaway benchmark in Node over the flight harness: FPL 0 of 20
+  waypoints, 6 NM legs with turns of 60 degrees, 120 kt, 1000 ticks after 50 left out, three runs.
+    - The display tick, with each column choice, the cursor off and on, the view at the top and scrolled: median 0.10
+      to 0.11 ms in every case, at most 1.01 ms (one outlier); it does not grow with the choice, the cursor or the
+      scroll.
+    - The calculation tick flying the plan: median about 0.04 ms, at most 0.49 ms, at a turn; a turn costs about 10
+      percent over cruise at the median.
+    - At ten times slower both stay far below the bar of 33 ms. happy-dom stands in for Coherent GT's DOM, so the DOM's
+      cost in the sim is not measured.
+- **The calls of the session** are in "Left for later" ("No source: the calls of sessions 10 and 11").
+
+**Goal of block 10:** the pilot creates, edits, stores and activates flight plans.
 
 - **Guide:** 4-1 to 4-9 (flight plans, FPL 0), 4-11 (ACT pages), 4-13 to 4-14 (the cyclic column of FPL 0).
 - **Builds:** the flight plan model with the KLN 89's sizes passed in (it is in the core since session 8a); the
@@ -1221,9 +1346,7 @@ and FROM past it. Against the plan and the roadmap's block:
 - **Done when:** a plan can be built, stored, copied, activated in both directions and edited, by knob and by
   keyboard, and is kept over a power cycle.
 
-### 11. Flying the flight plan
-
-**Goal:** the unit flies FPL 0: it sequences, anticipates turns and alerts.
+**Goal of block 11:** the unit flies FPL 0: it sequences, anticipates turns and alerts.
 
 - **Guide:** 4-8 to 4-10 (active flight plan, turn anticipation, waypoint alerting, SET 4), 4-12 (Direct To with a
   flight plan), 3-40 (the ETA of NAV 3).
@@ -1348,7 +1471,7 @@ and FROM past it. Against the plan and the roadmap's block:
   the missed approach point; changing and deleting the approach; the conversion of the sim's procedures and the
   filter for those the unit cannot fly; the loss of procedures after a longer power-off; the messages of loading.
 - **Starts from:** `SidStar.ts`, `pages/right/Apt8Page`, `Flightplan.ts` (procedure legs),
-  `pages/left/ProcedureMakeRoomPage`, `test/harness/navdata/procedures.ts`.
+  `pages/left/ProcedureMakeRoomPage`, the core's `klncore/testing/navdata/procedures.ts` (since sessions 10 and 11).
 - **Watch:** APT 8, its ACT page and the approach steps exist only on a unit approved for approaches (session 2);
   a procedure with transitions needs one, and an approach starts at an initial approach fix (the maintainer's ruling
   for the KLN 90B); the KLN 89 does not add the airport when an approach is loaded (#536); when FPL 0 overflows, the
@@ -1382,7 +1505,9 @@ and FROM past it. Against the plan and the roadmap's block:
 - **Builds:** APT 7; the selection of a SID with its runway and transition, and of a STAR; the procedure in FPL 0
   with its header and its editable waypoints; changing and deleting it; the offer to add the airport; the handling
   of waypoints that would appear twice.
-- **Starts from:** `SidStar.ts`, `pages/right/Apt7Page`, `FlyOverWaypoints.ts`, `FlyOverTrailer.ts`.
+- **Starts from:** `SidStar.ts`, `pages/right/Apt7Page`; the fly-over rule and its trailer are in the core since
+  sessions 10 and 11 (`klncore/src/data/navdata/FlyOverWaypoints.ts`, `klncore/src/data/flightplan/FlyOverTrailer.ts`),
+  and the KLN 89 asks its waypoint type page already.
 - **Watch:** the trainer's database has no SID; the fly-over question stays limited to terminal fixes (the
   maintainer's ruling on #77).
 - **Done when:** a SID and a STAR load, can be edited and deleted, and a flight test flies a plan with a SID, a
@@ -1471,26 +1596,6 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-**Session 10:**
-
-- Check in the trainer whether a prompt in the page area (`Use?` of a flight plan) loses its underline on the dark
-  tick, as the prompts of the start-up pages do. `Button` does so everywhere until then
-  (`kln89/src/controls/Button.tsx`). The `Ok?` of SET 1 is the first such prompt in the page area.
-- The number of the flight plan that holds a user waypoint, on its row of OTH 4, and the refusal to delete it,
-  `Used` / `In Fpl` (3-65, appendix C). Neither has a cell yet (`WaypointListPage.tsx`): the trainer check had no
-  waypoint in a plan.
-- Filter the user waypoints by the region `USER_WAYPOINT` once temporary waypoints (region `XY`) reach the
-  repository, as the flight plans' may: `Oth4Page.entries` and `UsrPage.takeEmptyIdent` count every
-  `FacilityType.USR`, a temporary waypoint included, so it would be listed on OTH 4 and keep a fresh USR type from the
-  ident `0`. The Save page's creation (`data/UserWaypointCreation.ts`) already looks a user waypoint up by its region.
-  Carried over from session 8b, which had no temporary waypoint in the repository.
-- NAV 3's ETA names the last waypoint of FPL 0 while a plan is active (the trainer, 2026-12-06: `ETA C29`, also during
-  a Direct To to a waypoint of the plan; a Direct To off the plan names its waypoint). It names the active waypoint
-  until then (`Nav3Page.tsx`; design of session 8b, section 9).
-- The render test of the Direct To's cancel cannot tell `cancelDirectTo` from `dropDirectTo` while FPL 0 is empty:
-  both leave nothing active. Once FPL 0 has legs, hold that ENT on a blank Direct To field cancels by the rule of 3-35
-  (`DirectToPage.tsx`).
-
 **Session 12:**
 
 - `NearestLists.list(type)` returns a new copy at every call (the core's `getNearestList()` slices its list), and the
@@ -1526,6 +1631,19 @@ What a session could not finish, under the session that will take it.
 - The messages of the mode and the variation, among them `Adj Nav Crs to` with a course the unit can read, and the
   mapping of the engine's `NavMessage` to the KLN 89's texts (design of session 8b, section 2). The course message
   after a Direct To holds in Leg mode only (B-3), which is the only mode until then (`data/CourseMessage.ts`).
+- The mode field `Leg` as the cursor's stop before row 1 of FPL 0 and before `Use?` of a numbered plan (the trainer,
+  2026-12-07); the outer knob stops at the first stop of the FPL pages until then (`FplPage.tsx`).
+- CRSR on FPL 0 in OBS mode goes to the OBS course in the status column (the trainer, 2026-12-07); it goes to the
+  column's label until then, and the tests of `FplPage.test.ts` that reach the label by CRSR in OBS mode change then.
+- The `OBS` choice of FPL 0's column, its OBS course beside the active waypoint and its blank rows during a Direct To
+  off the plan are built and tested through the engine's state only; hold them through the OBS button. The course
+  message at a turn is held in OBS mode by the unit test only (`CourseMessage.test.ts`), because the engine does not
+  sequence there.
+- Whether a full FPL 0 in OBS mode refuses with `Fpl Is Full` or asks to make room: the trainer check of 2026-12-07
+  did not try it (`roomSteps` decides as in Leg mode now).
+- NAV 1's line of a plan leg without a from waypoint, after OBS back to Leg (the arrow and `GRB` on the trainer, #495):
+the
+  from cells stay blank until then (`Nav1Page.tsx`, a call of the build).
 
 **Session 14:**
 
@@ -1553,6 +1671,23 @@ What a session could not finish, under the session that will take it.
   capped search in no order of distance.
 - The vertical buffer of SET 7 stretches the alert only (3-70), not SUA 1: its inside, above and below stay by the
   area's own limits (design of session 7b, section 2).
+
+- The course message at a turn out of a Direct To to a plan waypoint: the unit posts it, as at every leg change of
+  the engine, where the trainer once saw none at a turn of 117 degrees (the trainer record, 2026-10-26, medium,
+  unexplained). Left open by the maintainer (2026-12-08), to be looked at again if there is time. Check it in the
+  trainer with the message audit (`data/CourseMessage.ts`, design of sessions 10 and 11,
+  section 11.3).
+
+**Session 18 or 20, whichever brings temporary waypoints:**
+
+- Filter the user waypoints by the region `USER_WAYPOINT` once temporary waypoints (region `XY`) reach the
+  repository: `Oth4Page.entries` and `UsrPage.takeEmptyIdent` count every `FacilityType.USR`, a temporary waypoint
+  included, so it would be listed on OTH 4 and keep a fresh USR type from the ident `0`. The Save page's creation
+  (`data/UserWaypointCreation.ts`) already looks a user waypoint up by its region. The flight plans store references to
+  existing facilities, so they brought none (design of sessions 10 and 11, section 13). Carried over from sessions 8b
+  and 10.
+- `kln90b/test/unit/harness/procedures.test.ts`, the test of the procedures harness that moved to the core in sessions
+  10 and 11, stays in `kln90b` until `SidStar.ts` moves, which it converts with.
 
 **Session 19:**
 
@@ -1588,8 +1723,10 @@ What a session could not finish, under the session that will take it.
 - Whether a spoofer's fake satellite counts as tracked since the power-on on OTH 2: `trackedSincePowerOn` is false
   for fake rows, because a fake PRN is also a real PRN.
 - Whether the GPS altitude follows a spoofer's false reference: it does not move with it now.
-- The messages of a lost memory, `User Data Base Lost` and `User Data Lost`, and the receiver's messages (design of
-  session 8b, section 2). The message handler and the page are there since session 8b.
+- The message of a lost memory, `User Data Lost`, with the loss of the memory by a failed battery, and the receiver's
+  messages (design of session 8b, section 2). The message handler and the page are there since session 8b.
+  `User Data Base Lost` for stored user data that does not parse is error handling with the real unit's message, not
+  the failure system, and came with sessions 10 and 11 (design, section 6.2).
 
 **No session: a look in the sim.** The maintainer's next look at the KLN 89 in an aircraft, for what the tests cannot
 show (session 8b, design section 7.6): whether the dashes he saw on the waypoint pages in the sim are gone now that the
@@ -1608,6 +1745,11 @@ KLN 90B's `ReceiverInit.test.ts` holds it.
 running while the sim is paused. And pressure altitude 0 at the default barometer setting of 29.92 inHg shows -1 ft on
 the Self Test page, because the core's conversion uses the exact standard pressure 29.92126; that is the KLN 90B's
 code and the same there, and it gets no issue.
+
+**Known limit: terminal fixes on the ACT row** (the maintainer, 2026-12-08). Terminal fixes in FPL 0 (a runway fix,
+an arc's intercept) show on the INT pages with `I` in cell 18 of the ACT row, where the trainer showed the approach's
+terminal waypoint `D029Ui` as `T` (the trainer record, 2026-11-26; `IntPage.tsx`, `actValue`). The sim's navdata does
+not tell such a fix apart, so the unit cannot give it its letter.
 
 **Known limit: a VOR behind the localizers.** The VOR page ident loads its candidates one by one, up to the 100
 answers (`WaypointSelector.tsx`), so after a click to `I` on VOR 1 a real VOR behind the first 100 answers that
@@ -1720,6 +1862,39 @@ drops it with the default back, and an overwrite of the active waypoint behaves 
 follows the clock without a fix, the ETA's minute is truncated and the ETA dashed where NAV 1's ETE is (from 100
 hours), and the flight time is dashed from 100 hours and counts whole calculation ticks.
 
+**No source: the calls of sessions 10 and 11** (design, section 15, the plan and the build). They stay as built until a
+source says otherwise: a view of FPL 0 the cursor scrolled stays until the active leg or the Direct To changes; dashes
+beside the active waypoint and after it while the navigation is flagged, and in every row with no leg active (the
+KLN 90B's rule), and `----` for a dashed Dtk; moved waypoints are not detected at the boot (the stored format has no
+position); the scroll and the cursor of a plan page start afresh when the page is shown again; the message order of a
+boot, the last active waypoint's `WPT xxxxx Deleted` first, then the plans' plan by plan; counter-clockwise from the
+label above the empty row of a Direct To to waypoint 1 the cursor stays, and the empty row does not come back by the
+knob; the label is a stop on an empty plan too, after the blank row 1; a plan that shrinks under the cursor moves it to
+the last stop left; after a delete of waypoint 1 during a Direct To to it, the empty row above waypoint 1 stays until
+the cursor goes off; no page bar on the make-room question and on the waypoint type page; after ENT ENT the view
+scrolls one row when the next row is the bottom one and the list goes on, and an append scrolls to the new blank end;
+a letter in keyboard mode on a row or the blank end opens an entry with it, and on the delete question drops it and
+opens an entry in front; D-> during an open entry drops it, the cursor on the waypoint the entry stood in front of (or
+the blank end), whose waypoint is the default; CLR asks `Delete FPL?` on an empty plan too (as the KLN 90B); the
+question dropped leaves the cursor off; D-> during the question leaves the page's cursor on; a letter does nothing on
+the header's prompts; CLR and CRSR on the waypoint type page drop the entry (NRST and MSG too), D-> alone does not, a
+plan edited while it shows drops the entry, and a two-digit number stands right-aligned in cells 7 and 8; ACT with
+nothing active shows `No Active` / `Waypoint`, a scan shows ACT 1 of the waypoint scanned to, an ACT page shown with
+nothing active switches to the active waypoint once there is one, and VOR 2 and NDB 2 show the frequency in the ACT
+row; the default of the Direct To page from the active waypoint keeps its plan index (#493), a typed ident flies the
+first copy in FPL 0, and a stale index flies the waypoint by facility; only the arrow flashes on FPL 0 during the
+alert, the leg symbols stay lit; SET 4's select underlines eight cells in both states; NAV 1's from cells stay blank
+on a plan leg without a from waypoint; the course message at a turn is posted in the calculation that marks the leg
+change, with the new leg's DTK.
+
+**No source: open trainer questions of sessions 10 and 11.** Worth a look when the trainer is at hand: whether the
+leg-to glyph of a plan leg flashes on FPL 0 during the waypoint alert (left open by the maintainer, 2026-12-08; 4-10
+speaks of "the arrow"; the unit flashes
+only a Direct To's arrow, `FlightplanList.tsx`); whether a full FPL 0 refuses or asks to make room during a Direct To
+to a later plan waypoint (the check of 2026-12-07 tried a Direct To to waypoint 1 and one off the plan only); and the
+underline of the delete question on a numbered plan, which the check once saw over cells 7 to 21 (`Del A     ?  122`)
+where every other reading and the unit have cells 7 to 17.
+
 **No session: a test.**
 
 - No core test holds `KLNMagvar.isMagvarValid` and `getCurrentMagvar` against a `MagvarState` of its own (an OBS
@@ -1795,6 +1970,26 @@ hours), and the flight time is dashed from 100 hours and counts whole calculatio
     - The flight world of the outputs' flight test has no variation; the magnetic RMI bearing is held by the render
       test with a variation of 5 degrees (`Navigation.test.ts`). The flight test sees the WPT lamp both lit and dark,
       not its rate.
+- Sessions 10 and 11's untested paths (the reviews of 2026-12-07 and 2026-12-08):
+    - The KLN 90B's `UserWaypointLoaderV2` guards a type without slot fields (`SLOT_FIELDS`), which no test can reach
+      while `STORED_TYPES` equals its keys.
+    - The arc rule of the core's `isArcEnd` and `mayAddWaypointBefore` has no core test (it had none before the move);
+      the store's `count` is tested with 26 only; `findUsageInFlightplans` returns the plan's `idx`, which equals its
+      position in the units' arrays, and no test tells the two apart.
+    - The core's column test of no leg active is not independent of the flag rule, and its Direct To test holds the
+      active index -1 only.
+    - No test holds `WPT xxxxx Deleted` beside `User Data Base Lost` when the wiped user waypoint was the last active,
+      nor waypoints that fail while the restore of the last active waypoint hangs; the remark test of the wipe does not
+      depend on `wipe()`.
+    - The two CLR guards of the FPL list (`clear()` and `isClearAccepted()` on a row) are redundant, and neither is
+      pinned alone; `focusLastStop` does not scroll, which nothing reaches; the drop of an entry by `editCount` may
+      leave the stop past the end, which is defensive only.
+    - OTH 4's subscription to `flightplanChanged` has no observable effect (the rows are read in every tick), and an
+      open delete question on OTH 4 is not checked again against a plan that takes the waypoint meanwhile, which
+      nothing can do while OTH 4 shows.
+    - `Math.abs` in `CourseMessage`'s turn rule is redundant; the course message at a turn is flown with anticipation
+      on only; the flight tests' alert window of 17 to 25 s lets a 25 s alert pass, and their 120 kt does not reach
+      the caps of the lead, which the KLN 90B's `turnLead` test holds.
 - Two matters of the KLN 90B from the reviews of #570 are GitHub issues: #573 (the whole-area cylinder of #523 sees
   only the sectors inside the alert's circle; pinned by an `it.fails`) and #574 (the alert reads the GPS state after
   the search's await, not the state its circle was built for; not test-observable cheaply, so not pinned).
@@ -1830,12 +2025,12 @@ work in that area next, if one will.
 | APT 7 / APT 8 | 20 / 18 |
 | VOR, NDB, INT pages | 4 |
 | USR 0 to 3 | 6 |
-| ACT pages; the page that asks how a flight plan waypoint is flown | 10 |
+| ACT pages; the page that asks how a flight plan waypoint is flown | 10 and 11 |
 | NAV 1 / NAV 2, NAV 3 | 8a / 8b |
 | NAV 4 | 12 |
-| FPL 0 to 25 | 10, flown in 11 |
+| FPL 0 to 25, and flying FPL 0 | 10 and 11 |
 | CAL 1 to 8 | 15 |
-| SET 1 / 2 / 3 / 4 / 5 / 6 | 3 / 2 (magnetic variation: 13) / 16 / 11 / 4 / 7a |
+| SET 1 / 2 / 3 / 4 / 5 / 6 | 3 / 2 (magnetic variation: 13) / 16 / 10 and 11 / 4 / 7a |
 | SET 7 / 8 / 9 / 10 / 11 / 12 | 17 / 2 / 14 / 16 / 16 / 3 (the fictitious settings) |
 | OTH 1, 2 / 3 / 4, 5 / 6 | 3 / 19 / 6 / 16 |
 | Fuel and air data pages of OTH | 16 |
@@ -2003,3 +2198,27 @@ work in that area next, if one will.
     - A design decision can reverse a rule of an earlier session: session 2 learned that the boot need not wait for the
       facility database, and this session made it wait, because the first page after the start-up needs the last active
       waypoint. The documents that stated the old rule were corrected in the close.
+- **2026-12-08,** the close of sessions 10 and 11: blocks 10 and 11 done as one session, in one row of the table. The
+  maintainer's decisions of the session: the two blocks as one session with a stop point after session 10's part; the
+  whole column of FPL 0 with its live values, FPL 0's scroll with the active leg and the ACT pages' scan in the session;
+  one flight plan store in the core for both units and no V1 format any more (#575), stored data that does not parse
+  wiped with `USER DATA LOST` and, on the KLN 89, `User Data Base Lost`, which is error handling and not the failure
+  system (the entry under the failure system was corrected); a hung restore keeps the stored plans; a plan slot that
+  does not parse wipes only the plans, as on the KLN 90B. Every entry of "Left for later" under session 10 is done but
+  the region filter of the user waypoints, which went on to the session that brings temporary waypoints; new entries
+  under sessions 13, 17 and 18 or 20, the untested paths of the session, its open trainer questions and its calls.
+  Learned:
+    - The trainer check before the design paid off again: it settled the make-room rule (`Fpl Is Full` only when
+      waypoint 1 is in use), the cursor's stops and scroll, the column's cells and values, and the look of the page-area
+      prompts, which the design could then state, and the plan followed it with few changes.
+    - A design that generalizes a layout from one page can be overruled by the figures of the others: the ACT row's
+      value and page id were taken from ACT 1 for every page and corrected in the build by figure 4-41 and the video
+      of the ACT pages. A layout needs every figure of its pages read, not only the first.
+    - The reviewers' mutations that survived had the patterns of the sessions before, now in the list's stateful
+      code: a guard held from one side only (the cursor going off and the delete question, the make-room ENT after the
+      plan changed beneath it, D-> during the question, a plain `Use?` in Leg mode), and a rule tested with one input
+      (a numbered plan where FPL 0 was tested, a hung restore without FPL 0's slot). The reviews also found two real
+      KLN 89 bugs, fixed on the side.
+    - A cut that unifies three copies of a calculation finds where they disagreed: the D/T pages differed for a leg to
+      the same point, and the cut had to choose one rule, which changed one cell of D/T 3. A cut of near-identical code
+      needs the copies compared before it, and the difference told to the maintainer.

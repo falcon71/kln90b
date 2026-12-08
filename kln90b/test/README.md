@@ -308,7 +308,7 @@ resolves, like a sim with no EFB.
 
 ## Procedures
 
-`navdata/procedures.ts` builds SIDs, STARs and approaches that the real `SidStar` conversion and the APT 7 and APT 8
+`@klncore/testing/navdata/procedures.ts` (in the core since the KLN 89's session 10) builds SIDs, STARs and approaches that the real `SidStar` conversion and the APT 7 and APT 8
 pages accept.
 
 - `Leg.TF(fix, flags)`, `Leg.IF`, `Leg.CF`, `Leg.DF`, `Leg.CA`, `Leg.VM`, `Leg.HM`, `Leg.HF`, `Leg.HA`, `Leg.PI`

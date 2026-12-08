@@ -122,6 +122,11 @@ change what they mean; add new ones instead:
   `NavSensors`, which `Sensors` meets, and its state is the core's `NavState`, which `NavPageState` extends.
     - 26 flight plans (FPL 0 is active) of at most 30 en-route legs (FPL 0 up to 45 with procedures), the sizes the
       unit passes (`data/flightplan/KLN90BFlightplanSizes.ts`), and the core's `ActiveWaypoint` with its turn stack.
+    - The flight plan's storage (`FlightplanStore`, with the fly-over trailer), its room logic (`roomSteps`,
+      `insertLegIntoFpl` and the rest of `FlightplanEdit.ts`) and the values the D/T pages show beside its waypoints
+      (`flightplanColumn`) are core code (`klncore/src/data/flightplan/`), as the fly-over rule of #77
+      (`klncore/src/data/navdata/FlyOverWaypoints.ts`); `services/FlightplanUtils.ts` keeps what only procedures need
+      (`moveArcEntry`, `procedureAirportIndex`).
     - The core's `NavCalculator.ts` (1 Hz): DTK/XTK, sequencing and turn anticipation, sim outputs.
     - The core's `ModeController.ts`: ENR/ARM/APR and LEG/OBS modes. OBS is a direct-to from a synthetic waypoint
       1000 NM away. Its messages reach the status line through `NAV_MESSAGES` of `KLN90BCore`.

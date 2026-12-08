@@ -22,8 +22,14 @@ cursor parked on its rank follows the nearest airport, and SET 6 sets the shorte
 airports. The NRST menu also leads to the nearest special use airspaces, flight service stations and Center frequencies.
 The unit navigates: D-> and ENT fly a Direct To to the waypoint shown or to any waypoint typed in, NAV 1 shows the
 deviation indicator, the cross track, the desired track and the track, the bearing and the time en route, and the status
-column the distance and the waypoint, with the waypoint alert before it. The unit writes the sim's GPS SimVars, so an
-autopilot in GPS mode follows the Direct To, and the outputs of the real unit: the TO/FROM flag, the RMI bearing, the
+column the distance and the waypoint, with the waypoint alert before it. The pilot builds and edits FPL 0 and the
+25 stored flight plans on the FPL pages, copies, activates (also inverted) and deletes them, and the unit keeps them;
+FPL 0 shows the distance, the time, the ETA or the desired track beside its waypoints, and the ACT pages show the
+active waypoint and scan through the plan. The unit flies FPL 0: it sequences, anticipates the turns (SET 4 switches
+that off), alerts before each turn and tells the new course, and a Direct To to a waypoint of the plan continues the
+plan after it. The unit writes the sim's GPS SimVars, so an
+autopilot in GPS mode follows the Direct To and the plan, and the outputs of the real unit: the TO/FROM flag, the RMI
+bearing, the
 WPT and MSG annunciators and the self test's values. It follows the aircraft's power, can be hot-swapped, and takes
 runtime overrides; [docs/aircraft-interface.md](docs/aircraft-interface.md) lists its H events, LVars, SimVars and
 `panel.xml` keys for aircraft developers. In keyboard mode the PC keyboard types into the unit, as on the KLN 90B.

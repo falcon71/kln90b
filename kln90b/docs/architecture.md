@@ -888,7 +888,7 @@ Flightplan really is dead simple".
 - There are 26 plans: index 0 is the active plan and 1 to 25 are stored. Each numbered plan holds 30 legs. FPL 0 holds
   30 en-route legs (type USER) and 45 legs in total, because SID, STAR and approach legs come on top of the en-route
   limit (#221, `legsFit`, `Flightplan.fits`); `insertLeg` throws past them. Use
-  `services/FlightplanUtils.insertLegIntoFpl`, which deletes from the front of a full FPL 0 as `roomSteps` says (#148):
+  `insertLegIntoFpl` (the core's `klncore/src/data/flightplan/FlightplanEdit.ts`), which deletes from the front of a full FPL 0 as `roomSteps` says (#148):
   one waypoint per step, an airport with the SID legs behind it, never a leg of the active leg (C-1). The insert index
   follows the deleted legs.
 - The procedure loads of APT 7 and APT 8 (`load`) decide the room before they change FPL 0 (#222): `roomSteps` over the
@@ -1537,7 +1537,7 @@ read as V2 whatever `userDataFormat` says.
       0 may also be the unsigned `00` of the versions before #447). A plan is whole cells and a trailer that decodes:
       `decodeFlyOverTrailer` gives null for a trailer whose count, length or characters do not fit, and the plan then
       does not parse. A waypoint the database no longer has is no parse failure (`WAYPOINT x DELETED`).
-    - Code: `UserWaypointLoaderV2`, `FlightplanStore`, `FlyOverTrailer.ts` (the trailer's codec).
+    - Code: `UserWaypointLoaderV2`, and the core's `FlightplanStore` and `FlyOverTrailer.ts` (the trailer's codec, `klncore/src/data/flightplan/`).
 - In `KLN90BCore.asyncInit`: if the format is not 2, re-persist all waypoints and plans with the V2 writers, then
   set `userDataFormat=2`. Writers (`UserWaypointPersistor.serialize*`, `FlightplanStore.persist`) only
   produce V2. `UserWaypointPersistor.restoreWaypoints()` suspends the repository sync while the loader adds the stored
@@ -1614,7 +1614,7 @@ read as V2 whatever `userDataFormat` says.
       `syncCtrState` and CTR 1's insert ENT go back to the start state (#348), and a computation that finishes after such
       a reset is discarded. The insertion therefore needs no room check of its own; the computation checks `fits`.
       CTR 1 drops a crossing on a leg between two approach waypoints before it counts or creates anything
-      (`mayAddWaypointBefore` in `services/FlightplanUtils.ts`, 6-7, #349). REF skips such legs when it looks for the
+      (`mayAddWaypointBefore` of the core's `FlightplanEdit.ts`, 6-7, #349). REF skips such legs when it looks for the
       closest leg, and gives INVALID REF when none is left (`RefPage.findClosestPoint`, 5-21, #377). A REF waypoint on
       the leg into the IAF is inserted as an en-route leg in front of the approach header (`insertRefWpt`).
 - **Persistent messages** (`data/PersistentMessages.ts`) are condition-driven message objects. They are not stored; see
@@ -1914,7 +1914,10 @@ read as V2 whatever `userDataFormat` says.
   Single-page groups have no number: `VorPage`, `NdbPage`, `IntPage`, `SupPage`, `RefPage`, `ActPagePage`.
 - Variant halves composed inside a wrapper page:
     - `Dt1FplPage`/`Dt1OtherPage`. `Dt1Page.tick` swaps between them depending on whether the left page
-      `instanceof FplPage`. It reassigns `children` and `cursorController` and sets `requiresRedraw`.
+      `instanceof FplPage`. It reassigns `children` and `cursorController` and sets `requiresRedraw`. The values the
+      three `Dt*FplPage`s show beside the plan's waypoints come from the core's `flightplanColumn`
+      (`klncore/src/data/flightplan/FlightplanColumn.ts`), which the KLN 89's FPL pages share; each page keeps its
+      result array and asks only up to the largest index it shows.
     - `Apt2DBPage`/`Apt2UserPage` (database vs user waypoint; both are children of `Apt2Page`, toggled with `d-none` +
       `isReadonly`).
     - `Apt3MapPage` + `Apt3ListPageContainer`/`Apt3ListPage`/`Apt3UserPage` (`Apt3Page` sums their `numPages`).
@@ -2271,7 +2274,7 @@ export class Set3Page extends SixLineHalfPage {
    right cursor on to the next field (#284).
    An FPL USER row can defer the approval (#77, 4-2..4-3, figure 4-7a). Before it calls `waypointEditor.enter()`,
    `FlightplanListItem.enter` reads the waiting waypoint (`WaypointEditor.pendingValue()`) and asks
-   `isSidStarFlyOver` (`services/FlyOverWaypoints.ts`), which loads the fix's airport. While that load runs, another ENT
+   `isSidStarFlyOver` (the core's `klncore/src/data/navdata/FlyOverWaypoints.ts`), which loads the fix's airport. While that load runs, another ENT
    on the row is handled and does nothing (the in-flight guard), so the waypoint is not inserted twice. After the load
    the row checks again that the unit is still on (`PageManager.getMainPage()`), that its flight plan page is still the
    left page (ALT or D-> may have covered it) and that the same waypoint still waits (CLR or the inner knob may have
