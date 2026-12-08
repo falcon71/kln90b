@@ -4,6 +4,8 @@ import {BootOptions, HeadlessUnit} from '../harness/boot';
 import {testDatabase} from '../harness/navdata';
 import {SET5_KEY, typeIdent} from '../harness/identEntry';
 import {directTo, waypointAt} from '../harness/navigation';
+import {setFlightplan} from '../harness/flightplan';
+import {coreSimEnv} from '@klncore/testing/sim/install';
 import {destination, Position} from '../harness/geo';
 import {CALC_TICK, moveAircraft} from '../harness/nearest';
 import {PageProps} from '../../src/pages/Page';
@@ -285,6 +287,103 @@ describe('the course message over a power cycle (a call of the design, section 7
         await unit.ticks(2 * CALC_TICK);
         expect(nav1Dtk(unit)).toBe('315');
         expect(texts(props)).toEqual(['GPS Course is 315\u00B0']);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+/**
+ * FPL 0 along a line due north of the aircraft, KBGR 10 NM south of it and KAUG 3 NM north, then a waypoint 30 NM from
+ * each one before at each of the true courses, KBGR - KAUG active by the activation of FPL 0 at 120 kt, and two
+ * calculation ticks. The variation of the tests is 0, so the magnetic DTK is the true one
+ */
+async function planNorth(unit: HeadlessUnit, props: PageProps, ...courses: number[]): Promise<void> {
+    coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 120);
+    const start = here(props);
+    const legs = [waypointAt('KBGR', destination(start, 180, 10))];
+    let last = destination(start, 0, 3);
+    legs.push(waypointAt('KAUG', last));
+    courses.forEach((course, i) => {
+        last = destination(last, course, 30);
+        legs.push(waypointAt(`WPT${i + 1}`, last));
+    });
+    setFlightplan(props, 0, legs);
+    props.memory.nav.activeWaypoint.activateFpl0();
+    await unit.ticks(2 * CALC_TICK);
+    expect(activeIdent(props)).toBe('KAUG');
+}
+
+/**
+ * Moves the aircraft 0.1 NM a calculation tick along the true course until the waypoint is active, at most `maxNm`,
+ * and one calculation tick more
+ */
+async function flyUntilActive(unit: HeadlessUnit, props: PageProps, course: number, ident: string, maxNm = 10): Promise<void> {
+    for (let nm = 0; nm < maxNm && activeIdent(props) !== ident; nm += 0.1) {
+        const next = destination(here(props), course, 0.1);
+        moveAircraft(next.lat, next.lon);
+        await unit.ticks(CALC_TICK);
+    }
+    expect(activeIdent(props)).toBe(ident);
+    await unit.ticks(CALC_TICK);
+}
+
+describe('the course message at a turn of the flight plan (B-3; the trainer, 2026-10-26: `GPS Course is 242\u00B0` at the DTK switch)', () => {
+    it('posts GPS Course is at a sequencing that turns the DTK by more than 5 degrees', async () => {
+        const {unit, props} = await dtoUnit();
+        await planNorth(unit, props, 90);
+        expect(texts(props)).toEqual([]);
+        await flyUntilActive(unit, props, 0, 'WPT1');
+        expect(nav1Dtk(unit)).toBe(' 90');
+        expect(texts(props)).toEqual([`GPS Course is  90\u00B0`]);
+        unit.panel.msg();
+        await unit.ticks();
+        expect(unit.screen.text()[0]).toBe(`*GPS Course is  90\u00B0    `);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('posts it at a turn of 10 degrees, also with turn anticipation disabled', async () => {
+        const {unit, props} = await dtoUnit();
+        props.userSettings.getSetting('turnAnticipation').set(false);
+        await planNorth(unit, props, 10);
+        await flyUntilActive(unit, props, 0, 'WPT1');
+        expect(nav1Dtk(unit)).toBe(' 10');
+        expect(texts(props)).toEqual([`GPS Course is  10\u00B0`]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('posts nothing for a turn of 4 degrees', async () => {
+        const {unit, props} = await dtoUnit();
+        await planNorth(unit, props, 4);
+        await flyUntilActive(unit, props, 0, 'WPT1');
+        expect(nav1Dtk(unit)).toBe('  4');
+        expect(texts(props)).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('posts nothing in OBS mode', async () => {
+        const {unit, props} = await dtoUnit();
+        await planNorth(unit, props, 90);
+        props.modeController.switchToEnrObsMode();
+        await unit.ticks(CALC_TICK);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        //OBS mode does not sequence: the aircraft flies past KAUG and KAUG stays active
+        for (let nm = 0; nm < 6; nm += 0.1) {
+            const next = destination(here(props), 0, 0.1);
+            moveAircraft(next.lat, next.lon);
+            await unit.ticks(CALC_TICK);
+        }
+        expect(activeIdent(props)).toBe('KAUG');
+        expect(texts(props)).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a second turn before the first message is read replaces it', async () => {
+        const {unit, props} = await dtoUnit();
+        await planNorth(unit, props, 90, 180);
+        await flyUntilActive(unit, props, 0, 'WPT1');
+        expect(texts(props)).toEqual([`GPS Course is  90\u00B0`]);
+        await flyUntilActive(unit, props, 90, 'WPT2', 40);
+        expect(nav1Dtk(unit)).toBe('180');
+        expect(texts(props)).toEqual([`GPS Course is 180\u00B0`]);
         expect(unit.errors).toEqual([]);
     });
 });

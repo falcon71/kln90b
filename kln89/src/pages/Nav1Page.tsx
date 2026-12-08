@@ -12,8 +12,8 @@ import {UnitFormat} from "../data/UnitFormat";
 
 /** The left cell of the Direct To symbol and the arrow before the active waypoint (docs/font.md) */
 const DIRECT_TO = '\u0110';
-/** The blanks before the Direct To symbol in line 1: the symbol is in cell 14 of the screen */
-const LINE_1_LEAD = '       ';
+/** The cells before the Direct To symbol in line 1, which hold the from ident of a plan leg: the symbol is in cell 14 of the screen */
+const LEAD_CELLS = 7;
 /** The cells right of the arrow: a blank, the ident of five cells and a blank */
 const IDENT_CELLS = 7;
 
@@ -64,7 +64,8 @@ export function formatFly(value: number | null): string {
  * ```
  *         0000000000111111
  *         0123456789012345
- * row 0  |       DA KHXF  |   the Direct To symbol 7 (D), the arrow 8 (A), the ident from 10; blank if none
+ * row 0  |       DA KHXF  |   a Direct To: the Direct To symbol 7 (D), the arrow 8 (A), the ident from 10
+ *        | KBGR   A KAUG  |   a plan leg: the from ident from 1, the arrow 8, the to ident from 10; blank if none
  * row 1  |>  ++++???++++  |   cyclic: the indicator 3-13, `> Fly L  0.00nm `, `>CDI Scale:5.0nm`
  * row 2  |DTK 347o TK 331o|   magnetic (o: the degree sign); TK dashed at GS 0 and with nothing active
  * row 3  |>347oTo     0:04|   cyclic: `To`, `Fr`, `Vnv Off`; the ETE right-aligned to 15
@@ -74,7 +75,11 @@ export function formatFly(value: number | null): string {
  *   at both ends. The stop at `Leg` of the status column comes with session 13.
  * - CLR steps the line under the cursor; with the cursor off it steps line 2. The choices are kept in the volatile
  *   memory over a page change, and a power-on resets them to the first (a call, the design, section 10).
- * - During the waypoint alert the arrow in cell 8 flashes, dark on the dark tick; the symbol and the ident stay lit.
+ * - Line 1 of a plan leg (3-36, figure 3-111; the trainer, 2026-11-25 and 2026-11-29, `BAE \u2192 OSH`, and its
+ *   screen logs of 2026-10-20, docs/kln89-trainer-data/2026-10-20/q2b.csv, which read the from ident in cells 1 to 5
+ *   and the arrow in cell 8, as for a Direct To): the leg's symbol is the arrow before the to ident, and cell 7 is
+ *   blank. A Direct To, also to a plan waypoint, shows the Direct To symbol and no from ident (3-36, 4-11).
+ * - During the waypoint alert the arrow in cell 8 flashes, dark on the dark tick; the symbol and the idents stay lit.
  * - Without a fix the engine flags the navigation: the indicator shows FLAG and the values dashes, as with nothing
  *   active, and the alert is off. The ident stays, because the waypoint stays active (a call, the design, section 10).
  * - The page shows the active waypoint, so the status column shows the groundspeed in its row 1, also with nothing
@@ -86,6 +91,7 @@ export class Nav1Page extends FourLinePage {
     readonly children: UIElementChildren<Nav1Children>;
     readonly cursorController: CursorController;
 
+    private readonly fromRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly symbolRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly arrowRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly identRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
@@ -108,7 +114,7 @@ export class Nav1Page extends FourLinePage {
         const line1 = this.line1();
         return (
             <pre>
-                {LINE_1_LEAD}<span ref={this.symbolRef}>{line1.symbol}</span><span ref={this.arrowRef}>{line1.arrow}</span>
+                <span ref={this.fromRef}>{line1.from}</span><span ref={this.symbolRef}>{line1.symbol}</span><span ref={this.arrowRef}>{line1.arrow}</span>
                 <span ref={this.identRef}>{line1.ident}</span>{'\n'}
                 {this.children.get('line2').render()}{'\n'}
                 <span ref={this.line3Ref}>{this.line3()}</span>{'\n'}
@@ -119,10 +125,11 @@ export class Nav1Page extends FourLinePage {
 
     tick(blink: boolean): void {
         super.tick(blink);
-        if (!TickController.checkRef(this.symbolRef, this.arrowRef, this.identRef, this.line3Ref, this.eteRef)) {
+        if (!TickController.checkRef(this.fromRef, this.symbolRef, this.arrowRef, this.identRef, this.line3Ref, this.eteRef)) {
             return;
         }
         const line1 = this.line1();
+        setText(this.fromRef.instance, line1.from);
         setText(this.symbolRef.instance, line1.symbol);
         setText(this.arrowRef.instance, line1.arrow);
         setText(this.identRef.instance, line1.ident);
@@ -143,13 +150,22 @@ export class Nav1Page extends FourLinePage {
         return true;
     }
 
-    /** Line 1: the Direct To symbol, the arrow and the ident; blanks with nothing active */
-    private line1(): { symbol: string, arrow: string, ident: string } {
-        const active = this.props.memory.nav.activeWaypoint.getActiveWpt();
+    /**
+     * Line 1: for a Direct To the Direct To symbol, the arrow and the ident; for a plan leg the from ident, the arrow and
+     * the to ident; blanks with nothing active
+     */
+    private line1(): { from: string, symbol: string, arrow: string, ident: string } {
+        const activeWaypoint = this.props.memory.nav.activeWaypoint;
+        const active = activeWaypoint.getActiveWpt();
         if (active === null) {
-            return {symbol: ' ', arrow: ' ', ident: ' '.repeat(IDENT_CELLS)};
+            return {from: ' '.repeat(LEAD_CELLS), symbol: ' ', arrow: ' ', ident: ' '.repeat(IDENT_CELLS)};
         }
-        return {symbol: DIRECT_TO, arrow: ACTIVE_ARROW, ident: ` ${active.icaoStruct.ident.padEnd(IDENT_CELLS - 2, ' ')} `};
+        const ident = padIdent(active.icaoStruct.ident, IDENT_CELLS);
+        if (activeWaypoint.isDctNavigation()) {
+            return {from: ' '.repeat(LEAD_CELLS), symbol: DIRECT_TO, arrow: ACTIVE_ARROW, ident};
+        }
+        const from = activeWaypoint.getFromWpt();
+        return {from: padIdent(from === null ? '' : from.icaoStruct.ident, LEAD_CELLS), symbol: ' ', arrow: ACTIVE_ARROW, ident};
     }
 
     /** Line 2's indicator, fifteen cells: two blanks, the eleven cells of the indicator, two blanks */
@@ -202,6 +218,11 @@ export class Nav1Page extends FourLinePage {
     private ete(): string {
         return formatEte(this.props.memory.nav.eteToActive).padStart(ETE_CELLS, ' ');
     }
+}
+
+/** An ident in its cells: a blank, the ident left-aligned in five cells, and blanks to the width */
+function padIdent(ident: string, cells: number): string {
+    return ` ${ident}`.padEnd(cells, ' ');
 }
 
 function setText(element: HTMLElement, text: string): void {

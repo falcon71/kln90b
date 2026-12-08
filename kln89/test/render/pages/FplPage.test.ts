@@ -16,6 +16,9 @@ import {FplMakeRoomPage} from '../../../src/pages/FplMakeRoomPage';
 import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
 import {UserWaypointCreationPage} from '../../../src/pages/UserWaypointCreationPage';
 import {DuplicateWaypointPage} from '../../../src/pages/DuplicateWaypointPage';
+import {DirectToPage} from '../../../src/pages/DirectToPage';
+import {Nav1Page} from '../../../src/pages/Nav1Page';
+import {addUserWaypoint} from '../../harness/userWaypoints';
 
 afterEach(() => {
     coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
@@ -1996,5 +1999,210 @@ describe('the header commands (4-3 to 4-7; design 7.6, 7.10 and 7.11; the traine
         await unit.ticks();
         expect(idents(props, 4)).toEqual([]);
         expect(cursorAt(unit)).toBeNull();
+    });
+});
+
+describe('Direct To with FPL 0 (3-33, 4-12; design of session 10, section 11.4)', () => {
+    /** CRSR, and the outer knob clockwise from the label to waypoint `number` */
+    async function cursorOnWaypoint(unit: HeadlessUnit, number: number): Promise<void> {
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('label');
+        for (let i = 1; i < number; i++) {
+            unit.panel.outer(1);
+        }
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe(String(number));
+    }
+
+    it('D-> on FPL 0 with the cursor on waypoint 3 defaults to it and flies that copy; the plan continues after it', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        const active = props.memory.nav.activeWaypoint;
+        expect(active.getActiveFplIdx()).toBe(1);
+        await showFpl(unit, 0);
+        await cursorOnWaypoint(unit, 3);
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
+        expect(pageRows(unit)[2]).toBe('    ZNEAR       ');
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(active.getActiveFplIdx()).toBe(2);
+        expect(active.isDctNavigation()).toBe(true);
+        //4-12: the plan resumes after the Direct To waypoint
+        active.sequenceToNextWaypoint();
+        expect(active.getActiveFplIdx()).toBe(3);
+        expect(active.isDctNavigation()).toBe(false);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the plan holds the waypoint twice: the copy under the cursor is flown', async () => {
+        //TRA is waypoint 9, 12, 14, 16 and 18 of TWENTY
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        await cursorOnWaypoint(unit, 12);
+        expect(mainPage(unit).getPage().shownWaypoint()?.icaoStruct.ident).toBe('TRA');
+        expect(mainPage(unit).getPage().shownFplIdx()).toBe(11);
+        unit.panel.directTo();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(11);
+        expect(props.memory.nav.activeWaypoint.isDctNavigation()).toBe(true);
+    });
+
+    it('the label under the cursor, and the cursor off, give no waypoint: the default is the active waypoint (3-33 rule 4)', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        expect(mainPage(unit).getPage().shownWaypoint()).toBeNull();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('label');
+        expect(mainPage(unit).getPage().shownWaypoint()).toBeNull();
+        expect(mainPage(unit).getPage().shownFplIdx()).toBeNull();
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(pageRows(unit)[2]).toBe('    ZNAMD       ');
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(1);
+    });
+
+    /** D->, then CLR twice: the default blanked, then the Direct To page closed without a Direct To */
+    async function leaveDirectTo(unit: HeadlessUnit): Promise<void> {
+        await clr(unit);
+        await clr(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+    }
+
+    it('D-> during the delete question on waypoint 3 defaults to waypoint 3; the cursor is back on it after leaving', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        await cursorOnWaypoint(unit, 3);
+        await clr(unit);
+        expect(pageRows(unit)[2].substring(0, 11)).toBe('Del ZNEAR ?');
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(pageRows(unit)[2]).toBe('    ZNEAR       ');
+        await leaveDirectTo(unit);
+        expect(cursorAt(unit)).toBe('3');
+        expect(pageRows(unit)[2].substring(0, 9)).toBe('  3:ZNEAR');
+        expect(props.memory.nav.activeWaypoint.isDctNavigation()).toBe(false);
+
+        //Again with the question, and ENT flies that waypoint
+        await clr(unit);
+        unit.panel.directTo();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(2);
+        expect(props.memory.nav.activeWaypoint.isDctNavigation()).toBe(true);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('D-> during the delete question on waypoint 12, scrolled, flies that copy of TRA; the cursor is back on it after leaving', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        await cursorOnWaypoint(unit, 12);
+        await clr(unit);
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(pageRows(unit)[2]).toBe('    TRA         ');
+        await leaveDirectTo(unit);
+        expect(cursorAt(unit)).toBe('12');
+
+        await clr(unit);
+        unit.panel.directTo();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(11);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('D-> during an entry in front of waypoint 5: the entry drops, the default is waypoint 5 and the cursor stays on it (a call)', async () => {
+        const {unit, props} = await planUnit(0, EIGHT);
+        await showFpl(unit, 0);
+        await cursorOnWaypoint(unit, 5);
+        unit.panel.inner(1);
+        await unit.ticks();
+        //The entry row stands as waypoint 5, and the last waypoint is number 9 now
+        expect(numbers(unit)).toEqual(['3', '4', '5', '9']);
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(pageRows(unit)[2]).toBe('    ZZTF        ');
+        await leaveDirectTo(unit);
+        expect(cursorAt(unit)).toBe('5');
+        expect(idents(props, 0)).toEqual(EIGHT);
+
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.directTo();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(4);
+        expect(idents(props, 0)).toEqual(EIGHT);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('FPL 0 changed while the Direct To page shows: the index no longer holds the waypoint, and the waypoint is flown', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        await cursorOnWaypoint(unit, 3);
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(pageRows(unit)[2]).toBe('    ZNEAR       ');
+        //ZZAA goes in front of ZNEAR: index 2 now holds ZZAA, and ZNEAR is waypoint 4
+        const changed = ['ZCD12', 'ZNAMD', 'ZZAA', ...TWENTY.slice(2, 19)];
+        setFlightplan(props, 0, changed.map(wpt));
+        unit.panel.ent();
+        await unit.ticks();
+        const active = props.memory.nav.activeWaypoint;
+        expect(active.getActiveWpt()?.icaoStruct.ident).toBe('ZNEAR');
+        expect(active.getActiveFplIdx()).toBe(3);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the arrow on FPL 0 flashes during the alert', async () => {
+        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 180);
+        //0.5 NM at 180 kt: 10 s to go, within the alert; the last waypoint, so that no turn follows
+        const near = addUserWaypoint(props, 'ALR2', HOME.lat + 0.5 / 60, HOME.lon);
+        setFlightplan(props, 0, [wpt('ZCD12'), wpt('ZNAMD'), near]);
+        await unit.ticks(CALCULATION);
+        directTo(props, HOME, near);
+        await showFpl(unit, 0);
+        await unit.ticks(2 * CALCULATION);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(2);
+        expect(props.memory.nav.waypointAlert).toBe(true);
+        const looks = await flashLooks(unit);
+        const rows = looks.text.map(row => row.substring(7));
+        //The whole plan fits: from waypoint 1, the target on row 2
+        expect(rows[2].substring(0, 9)).toBe(`${ARROW} 3:ALR2 `);
+        expect(looks.dark[2].substring(7)).toBe('B...............');
+        expect(looks.lit[2].substring(7)).toBe('................');
+        //The other rows stay lit
+        for (const r of [0, 1, 3]) {
+            expect(looks.dark[r].substring(7)).toBe('.'.repeat(16));
+        }
+    });
+
+    it('the arrow on FPL 0 is lit on every tick without the alert, and the leg symbols never flash', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 180);
+        directTo(props, HOME, wpt('ZNEAR'));
+        await showFpl(unit, 0);
+        expect(props.memory.nav.waypointAlert).toBe(false);
+        let looks = await flashLooks(unit);
+        expect(looks.text[1].substring(7, 16)).toBe(`${ARROW} 3:ZNEAR`);
+        expect(looks.dark.map(row => row.substring(7))).toEqual(looks.lit.map(row => row.substring(7)));
+
+        //A plan leg during the alert (stubbed): the leg-to symbol stays lit
+        props.memory.nav.activeWaypoint.cancelDirectTo();
+        await unit.ticks(CALCULATION);
+        Object.defineProperty(props.memory.nav, 'waypointAlert', {get: () => true, set: () => undefined, configurable: true});
+        looks = await flashLooks(unit);
+        expect(looks.text[1].substring(7, 8)).toBe(LEG_TO);
+        expect(looks.dark.map(row => row.substring(7))).toEqual(looks.lit.map(row => row.substring(7)));
     });
 });

@@ -12,6 +12,7 @@ import {Timezones} from '../../../src/data/Timezones';
 import {UnitFormat} from '../../../src/data/UnitFormat';
 import {Set2Page} from '../../../src/pages/Set2Page';
 import {Set8Page} from '../../../src/pages/Set8Page';
+import {Set4Page} from '../../../src/pages/Set4Page';
 import {Set5Page} from '../../../src/pages/Set5Page';
 import {Set6Page} from '../../../src/pages/Set6Page';
 import {Oth1Page} from '../../../src/pages/Oth1Page';
@@ -58,6 +59,7 @@ const NUMBERS: Record<string, (number | null)[]> = {
 const BUILT: Record<string, unknown> = {
     'SET 1': Set1Page,
     'SET 2': Set2Page,
+    'SET 4': Set4Page,
     'SET 5': Set5Page,
     'SET 6': Set6Page,
     'OTH 1': Oth1Page,
@@ -93,7 +95,7 @@ const BUILT: Record<string, unknown> = {
 const SESSIONS: Record<string, number> = {
     'NAV 4': 12,
     'CAL 1': 15, 'CAL 2': 15, 'CAL 3': 15, 'CAL 4': 15, 'CAL 5': 15, 'CAL 6': 15, 'CAL 7': 15, 'CAL 8': 15,
-    'SET 3': 16, 'SET 4': 11, 'SET 7': 17, 'SET 9': 14,
+    'SET 3': 16, 'SET 7': 17, 'SET 9': 14,
     'SET 10': 16, 'SET 11': 16,
     'OTH 3': 19, 'OTH 6': 16,
 };

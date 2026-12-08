@@ -270,6 +270,21 @@ describe('stored data that does not parse (design of session 10, section 6.2)', 
         expect(props.remarks.getRemarks(airport.icaoStruct)[0]).toBe(pad('TOWER'));
     });
 
+    it('restores the user waypoints before the plans and the last active waypoint, so a user waypoint of both is not deleted', async () => {
+        const home = {icaoStruct: HOME_ICAO} as Facility;
+        const {props} = await poweredUnit({
+            facilities: testDatabase(),
+            storage: {
+                [`${KEY}usr0`]: HOME_SLOT,
+                ...savedFlightplan(2, [home, wpt('KAIG')]),
+                [`${KEY}activeWaypoint`]: ICAO.valueToStringV2(HOME_ICAO),
+            },
+        });
+        expect(idents(props, 2)).toEqual(['HOME', 'KAIG']);
+        expect(props.memory.nav.startPageWaypoint?.icaoStruct.ident).toBe('HOME');
+        expect(messages(props)).toEqual([]);
+    });
+
     it('posts no User Data Base Lost for a fresh install and for good slots', async () => {
         const fresh = await poweredUnit({facilities: testDatabase()});
         expect(messages(fresh.props)).toEqual([]);

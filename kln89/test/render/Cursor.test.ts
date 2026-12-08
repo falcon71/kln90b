@@ -109,11 +109,11 @@ describe('the cursor on a placeholder page', () => {
         expect(placeholderField(unit)).toBe('>Session 16   ');
 
         unit.panel.crsr();
-        unit.panel.inner(1);
+        unit.panel.inner(4);
         await unit.ticks();
-        expect(unit.screen.text()[3]).toBe('SET 4 |                ');
+        expect(unit.screen.text()[3]).toBe('SET 7 |                ');
         expect(placeholderField(unit)).toBe('>Not built yet');
-        unit.panel.inner(-1);
+        unit.panel.inner(-4);
         await unit.ticks();
         expect(unit.screen.text()[3]).toBe('SET 3 |                ');
         expect(placeholderField(unit)).toBe('>Session 16   ');

@@ -25,14 +25,21 @@ export function courseChanged(former: number | null, next: number): boolean {
 
 /**
  * The message `GPS Course is nnn` with the degree sign after a Direct To, new or recentered (B-3; design of session 8b,
- * section 7.5). A calculation tickable, ticked after the engine and before the message handler.
+ * section 7.5), and at a turn of the flight plan (B-3: a change of the leg; design of session 10, section 11.3). A
+ * calculation tickable, ticked after the engine and before the message handler.
  *
  * It keeps the last valid desired track, magnetic, and forgets it when nothing is active. A Direct To arms it and takes
  * that track as the former one; a second Direct To while it waits keeps the former track. Armed, it waits for the first
  * tick on which the engine has a desired track (none without a fix), posts the message if the track changed by more
  * than 5 degrees or nothing was active before, and disarms. Any other change of the active waypoint (a cancel, a
  * sequencing, a plan's activation, the flag) disarms it: the core publishes `activeWaypointChanged` for all of them, so
- * a Direct To is told by the active waypoint's own flag
+ * a Direct To is told by the active waypoint's own flag.
+ *
+ * At a turn of the flight plan it posts in the calculation in which the engine moves on to the next leg by itself (the
+ * start of an anticipated turn, or the sequencing without one: the engine's legChangeDtkDelta), when that changes the
+ * desired track by more than 5 degrees, in Leg mode only (OBS mode does not sequence). The trainer posted it with the
+ * DTK switch (2026-10-26, a leg change of 34 degrees). The guide's `Adj Nav Crs to` at the start of turn anticipation
+ * (4-10) comes with session 13
  */
 export class CourseMessage implements CalcTickable {
 
@@ -60,11 +67,14 @@ export class CourseMessage implements CalcTickable {
         if (track === null) {
             return;
         }
+        const legChange = this.nav.legChangeDtkDelta;
         if (this.armed) {
             this.armed = false;
             if (courseChanged(this.formerTrack, track)) {
                 this.post(track);
             }
+        } else if (legChange !== null && Math.abs(legChange) > COURSE_CHANGE_DEG && !this.modeController.isObsModeActive()) {
+            this.post(track);
         }
         //Every tick with a track, the posting one too (section 7.5)
         this.lastTrack = track;

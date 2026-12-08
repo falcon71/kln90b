@@ -1,4 +1,4 @@
-import {FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
+import {Facility, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {TickController} from "@klncore/TickController";
 import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {NO_CHILDREN, PageProps, UIElementChildren} from "./Page";
@@ -439,6 +439,20 @@ export class Fpl0Page extends FplPage {
         if (this.fpl.getLegs().length > 0) {
             this.children.get('list').focusLabel();
         }
+    }
+
+    /**
+     * The waypoint under the cursor on a waypoint row, the default of the Direct To page (3-33, rule 1; 4-12); null with
+     * the cursor off or elsewhere (the label, the blank end position, an entry row)
+     */
+    public shownWaypoint(): Facility | null {
+        const idx = this.shownFplIdx();
+        return idx === null ? null : this.fpl.getLegs()[idx].wpt;
+    }
+
+    /** The index of the waypoint under the cursor (shownWaypoint), so that the Direct To flies that copy (#493) */
+    public shownFplIdx(): number | null {
+        return this.children.get('list').cursorLeg();
     }
 }
 

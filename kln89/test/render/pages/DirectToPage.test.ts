@@ -6,7 +6,8 @@ import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
 import {icaoV2} from '../../harness/GatedFacilityClient';
 import {SET5_KEY, typeIdent} from '../../harness/identEntry';
-import {clearMessages, directTo, waypointAt} from '../../harness/navigation';
+import {clearMessages, directTo, temporary, waypointAt} from '../../harness/navigation';
+import {setFlightplan} from '../../harness/flightplan';
 import {destination, Position} from '../../harness/geo';
 import {CALC_TICK, showNearest} from '../../harness/nearest';
 import {addUserWaypoint} from '../../harness/userWaypoints';
@@ -52,6 +53,13 @@ afterEach(() => {
 async function dtoUnit(storage: Record<string, string> = {}, options: BootOptions = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
     return poweredUnit({facilities: testDatabase(), storage: {[SET5_KEY]: 'A', ...storage}, ...options});
 }
+
+/**
+ * Twenty waypoints of the test database north of HOME, as FplPage.test.ts has them: the aircraft at HOME lies just south
+ * of the first, so the engine activates leg 1 to 2 (#551)
+ */
+const TWENTY = ['ZCD12', 'ZNAMD', 'ZNEAR', 'ZZAA', 'ZZTF', 'ZZSH', 'KLO', 'BADAN', 'TRA', 'ADAME', 'ZUE',
+    'TRA', 'ZUE', 'TRA', 'ZUE', 'TRA', 'ZUE', 'TRA', 'ZUE', 'ADAME'];
 
 /** The unit's VOR page shows KLO */
 const KLO_LAST = (): Record<string, string> => ({[`${KEY}lastVor`]: icaoV2(testFacility('KLO', 'V'))});
@@ -313,6 +321,69 @@ describe('executing the Direct To (3-33, 3-34; the trainer, 2026-12-06, section 
         expect(activeIdent(props)).toBeNull();
         expect(mainPage(unit).getPage()).toBe(set2);
         expect(statusRow3(unit)).toBe('SET 2 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ENT on a blank field returns to the plan\'s nearest leg by 3-35', async () => {
+        //FPL 0 with legs (the entry of "Left for later" of session 10): the cancel activates the leg nearest the aircraft,
+        //leg 1 to 2, not nothing
+        const {unit, props} = await dtoUnit();
+        setFlightplan(props, 0, TWENTY.map(ident => testFacility(ident)));
+        await unit.ticks(CALC_TICK);
+        const active = props.memory.nav.activeWaypoint;
+        expect(active.getActiveFplIdx()).toBe(1);
+        directTo(props, here(props), testFacility('ADAME'));
+        await unit.ticks(CALC_TICK);
+        expect(active.getActiveFplIdx()).toBe(9);
+        expect(active.isDctNavigation()).toBe(true);
+        const nav1 = mainPage(unit).getPage();
+        clearMessages(props);
+        await dto(unit);
+        await expectDefault(unit, 'ADAME');
+        unit.panel.clr();
+        await unit.ticks();
+        await expectBlank(unit);
+        unit.panel.ent();
+        //At once, by the cancel itself: not a Direct To dropped, whose leg only the next calculation tick would find
+        expect(active.getActiveFplIdx()).toBe(1);
+        expect(active.isDctNavigation()).toBe(false);
+        await unit.ticks();
+        expect(active.getActiveFplIdx()).toBe(1);
+        expect(activeIdent(props)).toBe('ZNAMD');
+        expect(mainPage(unit).getPage()).toBe(nav1);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the recentering keeps the active copy of a waypoint FPL 0 holds twice (#493; 3-33 rule 4)', async () => {
+        const {unit, props} = await dtoUnit();
+        const klo = testFacility('KLO', 'V');
+        setFlightplan(props, 0, [klo, testFacility('TRA', 'V'), klo]);
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(here(props)), 2);
+        await unit.ticks(CALC_TICK);
+        clearMessages(props);
+        await dto(unit);
+        await expectDefault(unit, 'KLO');
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(2);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a typed ident flies the first copy in FPL 0, as the engine finds it (a call)', async () => {
+        const {unit, props} = await dtoUnit();
+        const adame = testFacility('ADAME', 'W');
+        setFlightplan(props, 0, [adame, testFacility('TRA', 'V'), adame]);
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(here(props)), 2);
+        await unit.ticks(CALC_TICK);
+        await dto(unit);
+        unit.panel.clr();
+        await typeIdent(unit, 'ADAME', ROW, FIELD);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(0);
         expect(unit.errors).toEqual([]);
     });
 

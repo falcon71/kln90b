@@ -4,7 +4,8 @@ import {FROM, TO} from '@klncore/data/NavState';
 import {HeadlessUnit} from '../../harness/boot';
 import {flashLooks, loseFix, powerCycleToFrame, poweredUnit} from '../../harness/pages';
 import {PageProps} from '../../../src/pages/Page';
-import {directTo, waypointAt} from '../../harness/navigation';
+import {directTo, temporary, waypointAt} from '../../harness/navigation';
+import {setFlightplan} from '../../harness/flightplan';
 import {destination, fromTo, Position} from '../../harness/geo';
 import {CALC_TICK, moveAircraft} from '../../harness/nearest';
 import {deviationText} from '../../../src/controls/displays/DeviationIndicator';
@@ -90,6 +91,67 @@ describe('NAV 1, line 1 (the trainer, 2026-12-06)', () => {
         expect(unit.screen.text()[1].substring(0, 6)).toBe(' 177kt');
         await activeAt(unit, props, 352.3, 14.7);
         expect(unit.screen.text()[1].substring(0, 6)).toBe(' 177kt');
+    });
+});
+
+/**
+ * FPL 0 of three waypoints along a line due north of the aircraft: KBGR 10 NM south, KAUG `toNm` north, KPIH 30 NM
+ * beyond KAUG at the true course `turnTo`; the leg KBGR - KAUG active by the activation of FPL 0, and two calculation
+ * ticks
+ */
+async function planLeg(unit: HeadlessUnit, props: PageProps, toNm = 20, turnTo = 90): Promise<void> {
+    const start = here(props);
+    const kaug = destination(start, 0, toNm);
+    setFlightplan(props, 0, [
+        waypointAt('KBGR', destination(start, 180, 10)),
+        waypointAt('KAUG', kaug),
+        waypointAt('KPIH', destination(kaug, turnTo, 30)),
+    ]);
+    props.memory.nav.activeWaypoint.activateFpl0();
+    await unit.ticks(2 * CALC_TICK);
+    expect(props.memory.nav.activeWaypoint.isDctNavigation()).toBe(false);
+    expect(props.memory.nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident).toBe('KAUG');
+}
+
+describe('NAV 1, line 1 with FPL 0 (KLN 89 3-36, figure 3-111; the trainer, 2026-11-25 and 2026-11-29)', () => {
+    it('shows the from ident, the leg symbol and the to ident for a plan leg', async () => {
+        const {unit, props} = await poweredUnit();
+        await planLeg(unit, props);
+        //The from ident in cells 1 to 5, cells 6 and 7 blank, the arrow in cell 8 and the to ident from cell 10, as the
+        //trainer's screen logs read ` 8T     @ 8S    ` (docs/kln89-trainer-data/2026-10-20/q2b.csv)
+        expect(page(unit)[0]).toBe(` KBGR   ${ACTIVE_ARROW} KAUG  `);
+        props.memory.nav.activeWaypoint.sequenceToNextWaypoint();
+        await unit.ticks(2 * CALC_TICK);
+        expect(page(unit)[0]).toBe(` KAUG   ${ACTIVE_ARROW} KPIH  `);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows the Direct To symbol for a Direct To to a plan waypoint', async () => {
+        const {unit, props} = await poweredUnit();
+        await planLeg(unit, props);
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(here(props)), 2);
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(2);
+        expect(page(unit)[0]).toBe(`       ${DIRECT_TO}${ACTIVE_ARROW} KPIH  `);
+        //The cancel returns to the plan's leg, and its from ident
+        props.memory.nav.activeWaypoint.cancelDirectTo();
+        await unit.ticks(2 * CALC_TICK);
+        expect(page(unit)[0]).toBe(` KBGR   ${ACTIVE_ARROW} KAUG  `);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the arrow flashes during the alert before a turn; the from ident and the to ident stay lit', async () => {
+        const {unit, props} = await poweredUnit();
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 180);
+        //1.5 NM before a turn of 90 degrees at 180 kt: within the alert, before the turn starts
+        await planLeg(unit, props, 1.5);
+        expect(props.memory.nav.waypointAlert).toBe(true);
+        expect(props.memory.nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident).toBe('KAUG');
+        const looks = await flashLooks(unit);
+        expect(pageMask(looks.dark)[0]).toBe('........B.......');
+        expect(pageMask(looks.lit)[0]).toBe('................');
+        expect(page(unit)[0]).toBe(` KBGR   ${ACTIVE_ARROW} KAUG  `);
+        expect(unit.errors).toEqual([]);
     });
 });
 

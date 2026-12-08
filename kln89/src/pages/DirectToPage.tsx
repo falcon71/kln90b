@@ -28,9 +28,14 @@ const PAGE_ID = 'DIR'.padEnd(STATUS_COLUMNS, ' ');
  * row 2      KLO             the ident field 4-8 (cells 11 to 15 of the screen)
  * ```
  *
- * - **The default ident** (3-33): the waypoint the page beneath shows (a waypoint page, nearest included;
- *   FourLinePage.shownWaypoint), else the active waypoint, else blank. Rules 1 and 2 of 3-33 (FPL 0, NAV 4) come with
- *   sessions 10 and 12. A default shows in reverse video with the Ent prompt (WaypointEditorOptions.presented). A blank
+ * - **The default ident** (3-33): the waypoint the page beneath shows (FourLinePage.shownWaypoint: the waypoint under
+ *   the cursor on FPL 0, rule 1; a waypoint page, nearest and ACT included, rule 3), else the active waypoint (rule 4),
+ *   else blank. Rule 2 (NAV 4) comes with session 12. A default from FPL 0 or an ACT page, and the active waypoint of a
+ *   plan leg or a Direct To to a plan waypoint, keeps its index in FPL 0 (FourLinePage.shownFplIdx), and flying that
+ *   default unchanged flies that copy of a waypoint the plan holds twice (#493: the KLN 89 trainer, 2026-11-27, for the
+ *   ACT page and the recentering; design of session 10, section 11.4). Any other waypoint, a typed one included, is
+ *   flown by its facility, whose first copy in FPL 0 the engine finds. A Direct To to a waypoint of FPL 0 resumes the
+ *   plan after it (4-12). A default shows in reverse video with the Ent prompt (WaypointEditorOptions.presented). A blank
  *   field shows five dashes over its underline, and on the dark tick of the flash the dashes go dark and the underline
  *   stays lit, the look of a data field; no reverse video, no prompt (the trainer, 2026-12-07,
  *   docs/kln89-trainer-data/2026-12-07/report-direct-to-cursor.md, section 1).
@@ -40,8 +45,9 @@ const PAGE_ID = 'DIR'.padEnd(STATUS_COLUMNS, ' ');
  *   typed ident shows its approval (WaypointConfirmPage), whose ENT flies it; an ident no waypoint has opens the creation
  *   of a user waypoint (UserWaypointCreationPage, then the approval; 4-2 note, the trainer, 2026-10-15, #262 of the
  *   KLN 90B). ENT on a blank field cancels the Direct To (3-35) and pops the page: the unit stays on the page beneath,
- *   with nothing active when FPL 0 is empty (the trainer). After every Direct To flown, every pushed page closes and NAV 1
- *   shows (the trainer).
+ *   back on the leg of FPL 0 nearest the aircraft (3-35, 4-12; the core's ActiveWaypoint.cancelDirectTo), with nothing
+ *   active when FPL 0 is empty (the trainer). After every Direct To flown, every pushed page closes and NAV 1 shows (the
+ *   trainer).
  * - **The knobs with the cursor on:** the inner knob, pushed or pulled, types into the field; the outer knob moves within
  *   an open entry and does nothing else, so that no knob reaches the page beneath or the page tree (the trainer,
  *   2026-12-06: the outer knob never left the page). D-> on the page does nothing until ACTIVATE (session 13); NRST pops
@@ -62,6 +68,8 @@ export class DirectToPage extends FourLinePage {
     readonly cursorController: CursorController;
     /** The default ident the field presents; null once CLR or an entry dropped it, or when there is none */
     private default: Facility | null;
+    /** The index in FPL 0 of the default's copy (#493); null for a default outside the plan */
+    private readonly defaultFplIdx: number | null;
 
     /**
      * @param props the services
@@ -70,7 +78,16 @@ export class DirectToPage extends FourLinePage {
      */
     constructor(props: PageProps, private readonly mainPage: MainPage, beneath: FourLinePage) {
         super(props);
-        this.default = beneath.shownWaypoint() ?? props.memory.nav.activeWaypoint.getActiveWpt();
+        const shown = beneath.shownWaypoint();
+        if (shown !== null) {
+            this.default = shown;
+            this.defaultFplIdx = beneath.shownFplIdx();
+        } else {
+            const activeWaypoint = props.memory.nav.activeWaypoint;
+            this.default = activeWaypoint.getActiveWpt();
+            const activeIdx = activeWaypoint.getActiveFplIdx();
+            this.defaultFplIdx = this.default !== null && activeIdx >= 0 ? activeIdx : null;
+        }
         this.children = new UIElementChildren<DirectToChildren>({
             ident: new WaypointEditor(props, {
                 value: () => this.default,
@@ -79,7 +96,7 @@ export class DirectToPage extends FourLinePage {
                 opened: () => {
                     this.default = null;
                 },
-                entered: facility => this.fly(facility),
+                entered: facility => this.fly(facility, null),
                 approval: true,
                 unknown: 'creation',
                 duplicates: (ident, facilities) => mainPage.selectDuplicateWaypoint(ident, facilities),
@@ -120,9 +137,9 @@ export class DirectToPage extends FourLinePage {
             return this.cursorController.enter();
         }
         if (this.default !== null) {
-            this.fly(this.default);
+            this.fly(this.default, this.defaultFplIdx);
         } else {
-            //3-35: the cancel. With FPL 0 empty nothing is active then
+            //3-35: the cancel. The leg of FPL 0 nearest the aircraft becomes active; with FPL 0 empty nothing is
             this.props.memory.nav.activeWaypoint.cancelDirectTo();
             this.mainPage.popPage(this);
         }
@@ -131,12 +148,22 @@ export class DirectToPage extends FourLinePage {
 
     /**
      * Flies the Direct To from a temporary waypoint at the present position, as the KLN 90B's page does; the recentering
-     * is the same call with the active waypoint. Then NAV 1 shows, and every pushed page, this one included, closes
+     * is the same call with the active waypoint. A waypoint with its index in FPL 0 flies that copy (#493), while FPL 0
+     * still holds the waypoint there: FPL 0 may change while the page shows, and then the facility is flown, as the
+     * KLN 90B's page does. Then NAV 1 shows, and every pushed page, this one included, closes
+     * @param facility the waypoint
+     * @param fplIdx the index in FPL 0 of the copy to fly; null for the first copy, or a waypoint outside the plan
      */
-    private fly(facility: Facility): void {
+    private fly(facility: Facility, fplIdx: number | null): void {
         const coords = this.props.gps.coords;
         const from = UserFacilityUtils.createFromLatLon(ICAO.value("U", "XX", "", "d"), coords.lat, coords.lon, true);
-        this.props.memory.nav.activeWaypoint.directTo(from, facility);
+        const activeWaypoint = this.props.memory.nav.activeWaypoint;
+        const leg = fplIdx === null ? undefined : activeWaypoint.fpl0.getLegs()[fplIdx];
+        if (fplIdx !== null && leg !== undefined && ICAO.valueEquals(leg.wpt.icaoStruct, facility.icaoStruct)) {
+            activeWaypoint.directToFlightplanIndex(from, fplIdx);
+        } else {
+            activeWaypoint.directTo(from, facility);
+        }
         this.mainPage.showFirstPage('NAV');
     }
 

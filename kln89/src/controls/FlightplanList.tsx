@@ -92,7 +92,9 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  *   The column's label (`>` and the choice) stands on the top row and hides its value.
  * - **The symbols in cell 7** (FPL 0 only): `leg-from` and `leg-to` on the rows of the active leg while the navigation
  *   is valid (4-8; flagged is `nav.distToActive === null`, a ruling of the plan); during a Direct To to a waypoint of
- *   the plan the active arrow on its row and no leg symbol (4-8, 4-12).
+ *   the plan the active arrow on its row and no leg symbol (4-8, 4-12). The arrow flashes during the waypoint alert,
+ *   dark on the dark tick, as NAV 1's (3-35, 4-10: on the FPL 0 page; design of session 10, section 11.4); the leg
+ *   symbols stay lit (a call: the guide speaks of the arrow only).
  * - **The column's label** is a cursor stop, with the look of a data field: the name goes dark on the dark tick, the
  *   underline and the `>` stay lit (the trainer, Q2 and Follow-up 1). CLR there steps the choice, wrapping (4-13; Q5);
  *   the inner knob does nothing, except on the ETA, where it steps the zone of SET 2 and the label follows (Follow-up 2).
@@ -348,6 +350,7 @@ export class FlightplanList implements MultiStopField {
         const onRow = this.isFocused && this.stop !== LABEL;
         const cursorValue = onRow ? this.valueAt(Math.min(this.stop, this.sequenceLength() - 1)) : EMPTY_ROW;
         const entryAt = this.entry !== null ? this.entry.at : Number.MAX_VALUE;
+        const alert = this.props.memory.nav.waypointAlert;
         for (let line = 0; line < LINES; line++) {
             const row = this.lines[line];
             row.setVisible(this.isLineShown(line));
@@ -375,6 +378,7 @@ export class FlightplanList implements MultiStopField {
                 setContent(content, this.symbol(idx), idx + 1, identCells(legs[idx]), value);
                 content.question = this.question && onRow && idx === cursorValue;
             }
+            content.symbolFlashes = alert && content.symbol === ACTIVE_ARROW;
             content.label = line === offset ? label : null;
             content.labelFocused = line === offset && this.isFocused && this.stop === LABEL;
             content.identFocused = onRow && idx === cursorValue;
@@ -700,6 +704,19 @@ export class FlightplanList implements MultiStopField {
         }
         this.question = false;
         return this.startEntry(editor => editor.keyboard(key));
+    }
+
+    /**
+     * D-> during an open entry or the delete question (MainPage.directToPressed): the entry row drops and the question
+     * goes, and the cursor stays on its stop, so that the Direct To page offers the waypoint of that row (3-33, rule 1)
+     * and the list shows it under the cursor again once the page closes. After an entry that is the waypoint the entry
+     * stood in front of, or the blank end position after an append, as when an entry ends without a waypoint (#310)
+     */
+    public closeEntry(): void {
+        this.question = false;
+        this.editor.setFocused(false);
+        this.entry = null;
+        this.editor.setFocused(this.isFocused);
     }
 
     /**

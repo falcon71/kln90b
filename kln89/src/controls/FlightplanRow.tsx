@@ -7,6 +7,8 @@ import {CursorLook, showFieldLook} from "./FieldLook";
 export interface FlightplanRowContent {
     /** Cell 7: a blank, a leg symbol or the active arrow */
     symbol: string;
+    /** Whether cell 7 goes dark on the dark tick: the active arrow during the waypoint alert (3-35, 4-10) */
+    symbolFlashes: boolean;
     /** The waypoint's number, 1 for the first; null for a row with nothing */
     number: number | null;
     /**
@@ -30,7 +32,7 @@ export interface FlightplanRowContent {
 
 /** A row with nothing */
 export const EMPTY_CONTENT: FlightplanRowContent = {
-    symbol: ' ', number: null, ident: '     ', value: '     ', label: null, labelFocused: false, identFocused: false,
+    symbol: ' ', symbolFlashes: false, number: null, ident: '     ', value: '     ', label: null, labelFocused: false, identFocused: false,
     entryCursor: null, question: false,
 };
 
@@ -123,6 +125,7 @@ export class FlightplanRow implements UiElement {
         this.questionRef.instance.classList.toggle('d-none', !c.question);
         this.gapRef.instance.classList.toggle('d-none', c.question);
         setText(this.symbolRef.instance, c.symbol);
+        this.symbolRef.instance.classList.toggle('blink', c.symbolFlashes && blink);
         setText(this.numberRef.instance, numberCells(c.number));
         this.tickIdent(blink);
         setText(this.questionRef.instance, questionText(c));

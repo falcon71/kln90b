@@ -431,4 +431,22 @@ describe('the ACT pages (4-11)', () => {
         await unit.ticks();
         expect(pageRows(unit).join('\n')).toContain('AIG');
     });
+
+    it('D-> on an ACT page flies the copy with the number shown (#493)', async () => {
+        //KLO is waypoint 1 and 3; TRA, waypoint 2, is active, and the scan shows the second KLO
+        const {unit, props} = await actUnit(() => [testFacility('KLO', 'V'), testFacility('TRA', 'V'), testFacility('KLO', 'V')], 1);
+        await showAct(unit);
+        unit.panel.pullScan();
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(pageRows(unit)[0].substring(0, 7)).toBe('  3 KLO');
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(pageRows(unit)[2]).toBe('    KLO         ');
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(2);
+        expect(props.memory.nav.activeWaypoint.isDctNavigation()).toBe(true);
+        expect(unit.errors).toEqual([]);
+    });
 });
