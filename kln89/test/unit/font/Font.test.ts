@@ -6,7 +6,7 @@ import path from 'path';
 import {DOT_HEIGHT_PX, DOT_WIDTH_PX, fontFiles, UNITS_PER_EM, variantRows, writeFonts} from '../../../tools/font/font.mjs';
 import {readGlyphs} from '../../../tools/font/glyphs.mjs';
 import {deviationGlyphs} from '../../../tools/font/deviation.mjs';
-import {type ReadFont, type ReadPoint, readTrueType} from './readTrueType';
+import {type ReadFont, type ReadPoint, readTrueType} from '../../../../klncore/test/unit/font/readTrueType';
 
 const files = fontFiles();
 /** The fonts of the cells, which have the same characters */

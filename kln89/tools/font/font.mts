@@ -1,10 +1,10 @@
 /// <reference types="node" />
-// Loaded by the unit's rollup config through Node's type stripping: erasable syntax only, no project imports.
+// Loaded by the unit's rollup config through Node's type stripping: erasable syntax only. Imports only the core's font sources and tools.
 import {mkdirSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {CELL_ROWS, type Glyph, readGlyphs} from "./glyphs.mts";
 import {isComposedDeviationGlyph, matrixGlyphs} from "./deviation.mts";
-import {buildTrueType, type Point, type TrueTypeGlyph} from "./truetype.mts";
+import {buildTrueType, type Point, type TrueTypeGlyph} from "../../../klncore/tools/font/truetype.mts";
 
 /**
  * The size of a dot on the panel in pixels. The stylesheet (KLN89B.scss) and the screen (src/Screen.ts) have the same
