@@ -559,9 +559,9 @@ Read **[docs/font.md](docs/font.md)** before you touch the screen, a glyph or th
 - **The display has no backdrop: it draws only what is lit.** The sim takes every pixel of the instrument as emitted
   light, so anything drawn where no dot is lit glows at night, also with the unit off. What the unlit display shows,
   it shows in the light of its lit dots: the halo (a wide shadow in the filter of the lit layer `.glow`, which has the
-  panel's size) and the unlit cells (`.cells`, a dark pattern over the dot matrix). A test holds the list of the
-  display's backgrounds. The sim's cost of drawing the lit layer again grows with the width of every shadow in its
-  filter; docs/font.md has the numbers.
+  panel's size) and the unlit cells (`.cells`, a dark pattern over the dot matrix). A test holds the list of
+  everything the display's rules paint, and the whole of the rules of its layers. The sim's cost of drawing the lit
+  layer again grows with the width of every shadow in its filter; docs/font.md has the numbers.
 - **`font/matrix.glyphs` and `font/map.glyphs` are the only source of the glyphs.** The build writes the font files
   from them (`tools/font/`); no font file is committed.
 - **A glyph's picture changes only on evidence, and the evidence is written in its header:** a photo of a real unit

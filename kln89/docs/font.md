@@ -256,8 +256,9 @@ camera clips:
   the display's filter. A reflection is the aircraft's material to give, not the instrument's pixels, so by day the
   unit's window is black here unless the aircraft adds it.
 
-A test holds the list of the display's backgrounds (`test/unit/Screen.test.ts`): a new one has to be entered there,
-and it must emit nothing.
+A test holds the list of everything the display's rules paint, backgrounds, shadows, borders and outlines, and the
+whole of the rules of its layers (`test/unit/Screen.test.ts`): a new one has to be entered there, and it must emit
+nothing.
 
 ### The halo
 
@@ -292,7 +293,7 @@ that the cost showed:
 - **An idle layer costs nothing:** Coherent GT keeps the filtered layer until what is in it changes. Beyond about
   thirty layers of the panel's size it no longer does.
 - **Drawing the layer again costs with the width of every shadow, and the shadows add up.** With the three shadows
-  of the glow it costs at most about 1.4 ms. One more shadow adds, from 32 copies drawn again in every frame to 48
+  of the glow, on a layer of the panel's size, it costs at most about 1.4 ms. One more shadow adds, from 32 copies drawn again in every frame to 48
   copies computed in every frame: 40 pixels 0.1 to 0.7 ms, 60 pixels 0.3 to 1.2 ms, 80 pixels 0.4 to 1.5 ms, and two
   of 50 and 120 pixels 1.0 to 3.0 ms. Whether that is time of the graphics card or of the processor is not known.
 - The layer is drawn again when what is lit changes: at a flash, a new value, a new page.

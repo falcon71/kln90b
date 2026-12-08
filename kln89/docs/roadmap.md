@@ -1375,6 +1375,9 @@ the flashing arrow on FPL 0 during the alert, and flight tests of the plan. Agai
   map font of `font/map.glyphs`.
 - **Watch:** a map dot must be a dot of the display, so the drawing technique is the first decision (font.md);
   prototype the picture beside a reference before building; the approach behavior of the map waits for session 19.
+  The display no longer clips what is drawn in it (font.md, "The look"): a map that draws past the dot matrix
+  shows in the panel's margin. In Chromium a clip of `.screen` does not cut the halo; look at it in the sim before
+  it comes back. In Coherent GT a canvas is drawn at its own pixel size, whatever size the stylesheet gives it.
 - **Tick cost:** measure a redraw with a full plan, airspaces and the nearest lists.
 - **Done when:** the render tests hold what the map draws, dot by dot.
 

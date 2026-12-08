@@ -766,8 +766,10 @@ div.kln89b                   the panel
 ```
 
 The order is the order they lie over each other: the cells darken the lit layer, the input takes the clicks over
-both, and an error page covers everything (`test/render/Display.test.ts`). Nothing of it has a backdrop: the sim takes
-every pixel as emitted light, so the display draws only what is lit ([font.md](font.md), "The look").
+both, and an error page covers everything. `test/render/Display.test.ts` holds the order of the elements, and
+`test/unit/Screen.test.ts` that no layer of the display has a declaration that would lift it over another. Nothing
+of it has a backdrop: the sim takes every pixel as emitted light, so the display draws only what is lit
+([font.md](font.md), "The look").
 
 `MainPage` renders the frame:
 
@@ -1882,7 +1884,7 @@ classes are tested in `klncore`.
   read. The tests of OTH 2 use them.
 - **The navdata fakes** are the core's (`@klncore/testing/navdata/`): `MemoryFacilityClient` and the builders
   `airport()`, `vor()`, `ndb()` and `intersection()`, as for the KLN 90B (kln90b/test/README.md).
-- **`render/screen.ts`:** `Screen` reads the display (`.kln89b > .screen`) by position. `text()` gives the four rows
+- **`render/screen.ts`:** `Screen` reads the display (`.kln89b > .glow > .screen`) by position. `text()` gives the four rows
   of 23 characters; `mask()` the same shape with `.` normal, `U` underlined, `u` the underline alone, `I` reverse
   video, `M` the map font and `B` dark; `pageBarColumn()` the dot column of the page bar, or null. It throws on what
   the stylesheet cannot place or the pilot cannot see as the reader does: a cell written twice, an element with two

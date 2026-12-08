@@ -73,12 +73,15 @@ function rule(css: string, selector: string): Record<string, string> {
     return declarations;
 }
 
+/** The properties that draw something of their own on an element: a background, a shadow, a border, an outline */
+const PAINTING = ['background', 'box-shadow', 'text-shadow', 'border', 'outline'];
+
 /**
- * Every background declaration of the display's rules in compiled CSS, as selector, property and value in the order of
- * the stylesheet. The rules of the two error pages are left out: they are plain HTML over the panel, shown only on an
- * error
+ * Every declaration of the display's rules in compiled CSS that paints (PAINTING), as selector, property and value in the
+ * order of the stylesheet. The rules of the two error pages are left out: they are plain HTML over the panel, shown
+ * only on an error
  */
-function backgrounds(css: string): string[][] {
+function paints(css: string): string[][] {
     const found: string[][] = [];
     for (const match of css.matchAll(/(?:^|\})\s*([^{}@]+)\{([^}]*)\}/gm)) {
         const selector = match[1].trim();
@@ -88,13 +91,19 @@ function backgrounds(css: string): string[][] {
         for (const declaration of match[2].split(';')) {
             const colon = declaration.indexOf(':');
             const property = declaration.substring(0, Math.max(colon, 0)).trim();
-            if (property.startsWith('background')) {
+            if (PAINTING.some(painting => property.startsWith(painting))) {
                 found.push([selector, property, declaration.substring(colon + 1).trim().replace(/\s+/g, ' ')]);
             }
         }
     }
     return found;
 }
+
+/** The filter of the lit layer: the three shadows of the glow and the halo (docs/font.md, "The look") */
+const GLOW = 'drop-shadow(0 0 1px #ff4a00) drop-shadow(0 0 3px #ff2200) drop-shadow(0 0 12px rgba(255, 30, 0, 0.6)) '
+    + 'drop-shadow(0 0 60px rgba(255, 30, 0, 0.85))';
+/** The pattern of the unlit cells: clear where a dot of 5 by 6 pixels has its ellipse, dark around it */
+const CELLS = 'radial-gradient(ellipse 2px 2.4px at center, transparent 0, transparent 85%, rgba(0, 0, 0, 0.4) 125%)';
 
 describe('the stylesheet', () => {
     // Git may check the file out with other line ends
@@ -169,25 +178,40 @@ describe('the stylesheet', () => {
         // In Coherent GT a blur runs the neighboring dots of a row together: the maintainer compared four variants in
         // the sim on 2026-12-04 and chose the shadows without the blur. The halo is the look the maintainer chose in the
         // sim on 2026-12-07 (docs/font.md)
-        expect(rule(css, '.glow').filter).toBe('drop-shadow(0 0 1px #ff4a00) drop-shadow(0 0 3px #ff2200) '
-            + 'drop-shadow(0 0 12px rgba(255, 30, 0, 0.6)) drop-shadow(0 0 60px rgba(255, 30, 0, 0.85))');
+        expect(rule(css, '.glow').filter).toBe(GLOW);
         expect(css).not.toContain('blur(');
     });
 
-    it('gives the lit layer the panel\'s size and clips at the panel alone, so that the halo can leave the dot matrix', () => {
+    it('casts the halo from a layer as large as the panel, and ends it at the edge of the panel', () => {
         expect(rule(css, '.glow')).toMatchObject({position: 'absolute', left: '0', top: '0', width: '100%', height: '100%'});
-        expect(rule(css, '.screen').overflow).toBeUndefined();
         expect(rule(css, '.kln89b').overflow).toBe('hidden');
     });
 
-    it('draws nothing where no dot is lit: outside the error pages only these rules have a background, and none emits light', () => {
+    it('gives the four layers of the display these declarations and no other', () => {
+        // One more could emit light without being a background (a box shadow, an outline), or change what lies over
+        // what: a z-index lifts a layer over the hidden input and the error pages, whose place only the order of the DOM
+        // holds (test/render/Display.test.ts). The display has no clip: the look was chosen in the sim without one. In
+        // Chromium a clip of .screen cuts what is drawn outside the dot matrix and not the halo, which the layer around
+        // it casts; nobody has looked at that in the sim
+        const matrix = {position: 'absolute', left: '27px', top: '74px', width: '805px', height: '240px'};
+        expect(rule(css, '.kln89b')).toEqual({
+            position: 'absolute', left: '0', top: '0', width: '860px', height: '388px', 'background-color': 'black', overflow: 'hidden',
+        });
+        expect(rule(css, '.glow')).toEqual({position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', filter: GLOW});
+        expect(rule(css, '.screen')).toEqual(matrix);
+        expect(rule(css, '.cells')).toEqual({...matrix, 'background-image': CELLS, 'background-size': '5px 6px'});
+    });
+
+    it('has no backdrop: outside the error pages nothing paints but these, and none of them emits light', () => {
         // The sim takes every pixel of the instrument as emitted light: a backdrop glows at night with the unit off
-        // (the maintainer, 2026-12-07). A new background of the display has to be entered here
-        expect(backgrounds(css)).toEqual([
+        // (the maintainer, 2026-12-07). A new background, shadow, border or outline of the display has to be entered here
+        expect(paints(css)).toEqual([
             ['.kln89b', 'background-color', 'black'],
-            ['.cells', 'background-image', 'radial-gradient(ellipse 2px 2.4px at center, transparent 0, transparent 85%, rgba(0, 0, 0, 0.4) 125%)'],
+            ['.cells', 'background-image', CELLS],
             ['.cells', 'background-size', '5px 6px'],
             ['.keyboard', 'background-color', 'transparent'],
+            ['.keyboard', 'border', 'none'],
+            ['.keyboard', 'outline', 'none'],
             ['.keyboard::selection', 'background', 'transparent'],
         ]);
     });

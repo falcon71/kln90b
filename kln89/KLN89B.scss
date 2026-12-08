@@ -127,8 +127,9 @@ $glow: drop-shadow(0 0 1px $glow-rim) drop-shadow(0 0 3px $glow-near) drop-shado
   filter: $glow;
 }
 
-// The display, inside the lit layer. The pages are rendered into it. It clips nothing, or the halo would end at the
-// matrix
+// The display, inside the lit layer. The pages are rendered into it. It has no clip: the look was chosen in the sim
+// without one (2026-12-07). In Chromium a clip here cuts what is drawn outside the dot matrix and not the halo, which
+// the layer around the display casts; before a clip comes back, look at it in the sim
 .screen {
   @include dot-matrix;
 }

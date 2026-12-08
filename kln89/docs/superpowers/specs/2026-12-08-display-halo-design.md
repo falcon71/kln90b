@@ -57,8 +57,10 @@ shows on a machine that can be measured.
   shadows of 50 and 120 pixels looked the same in the sim as one of 80 pixels and cost twice as much; the maintainer
   preferred 60 pixels over 80 and 40.
 - **The lit layer has the panel's size.** The filter is on `.glow`, which now lies around `.screen` instead of
-  inside it, and `.screen` clips nothing, so the halo runs past the dot matrix into the panel's margin and ends at
-  the panel's edge. The pages are rendered into `.screen`.
+  inside it, so the halo runs past the dot matrix into the panel's margin and ends at the panel's edge. The pages
+  are rendered into `.screen`. `.screen` has no clip either, as in the test builds the maintainer chose from. The
+  review found that in Chromium a clip of `.screen` would not cut the halo; whether it may come back, to hold
+  stray content inside the matrix, is a look in the sim.
 - **The unlit cells are a dark pattern over the dot matrix,** an element `.cells` after `.glow` and so above it: a
   radial gradient per dot of the lattice, clear where the font's dot is (an ellipse of 0.8 of the pitch) and 40 %
   black in the corners between four dots. It lies over the lit dots too, where it darkens the gaps between them. It
