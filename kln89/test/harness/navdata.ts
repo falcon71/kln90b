@@ -58,6 +58,7 @@ const RIGHT = RunwayDesignator.RUNWAY_DESIGNATOR_RIGHT;
  *   the lists build their own VORs.
  * - duplicateWaypoints() adds the five DUP of the Duplicate Waypoint page's scrolling; they are kept apart, because a
  *   VOR and an intersection more would change the scans and the matches the tests of the waypoint pages rely on.
+ * - mapWaypoints() adds the waypoints of NAV 4's map around MAP_HOME, kept apart for the same reason.
  */
 export function testDatabase(): Facility[] {
     return [
@@ -165,4 +166,70 @@ export function duplicateWaypoints(): Facility[] {
 function userWaypoint<T extends Facility>(facility: T): T {
     const icaoStruct = ICAO.value(facility.icaoStruct.type, 'XX', '', facility.icaoStruct.ident);
     return {...facility, icaoStruct, icao: ICAO.valueToStringV1(icaoStruct)};
+}
+
+/**
+ * Where the tests of NAV 4's map put the aircraft: far from every other waypoint of the test database, near the
+ * equator, so that a degree of longitude is nearly a degree of latitude
+ */
+export const MAP_HOME = {lat: 1, lon: 30};
+
+/**
+ * The point that NAV 4's map puts on its pixel (x, y) at a range of 10 NM north up, with the aircraft at MAP_HOME on its
+ * pixel (56, 20): 10 NM is 20 pixels, so a pixel is 0.5 NM (the KLN 89 trainer, 2026-12-08, report section 1). Pixels
+ * may be fractions, for a boundary between two pixels
+ */
+export function mapPixelPoint(x: number, y: number): { lat: number, lon: number } {
+    const nmPerPixel = 0.5;
+    const lat = MAP_HOME.lat + (20 - y) * nmPerPixel / 60;
+    const lon = MAP_HOME.lon + (x - 56) * nmPerPixel / 60 / Math.cos(MAP_HOME.lat * Math.PI / 180);
+    return {lat, lon};
+}
+
+/** The pixels of the VORs V1 to V9 and the airports A1 to A9 on NAV 4's map (mapPixelPoint), nearest first but two ties */
+export const MAP_NEAREST_PIXELS: readonly [number, number][] = [
+    [60, 8], [60, 32], [40, 32], [40, 8], [78, 8], [78, 32], [22, 8], [96, 8], [96, 32],
+];
+/** The pixel of the tenth VOR V0 and the tenth airport A0, farther than the nine: inside the map at 10 NM */
+export const MAP_TENTH_PIXEL: [number, number] = [106, 20];
+
+/**
+ * The waypoints of the tests of NAV 4's map, each on a pixel of mapPixelPoint (a range of 10 NM, north up), around
+ * MAP_HOME, which no other waypoint of the test database lies near. Add them to testDatabase()
+ *
+ * - NB 10 NM due north on (56, 0), EB 10 NM due east on (76, 20).
+ * - The legs LA (26, 10), LB (66, 10), LC (66, 30): a leg along row 10 and one along column 66. FA (36, 30) a target
+ *   off that plan. HB (26, 20) and FF (112, 20), one pixel off the map. FS (96, 36) in the box of the scan field.
+ *   BOX (70, 38) in the scan field's box, on its first column. OL (-1, 30), OT (30, -1) and OB (30, 40), one pixel off
+ *   the left, top and bottom edges.
+ *   HF (61, 8), one pixel beside V1 and A1. KE (60, 21), touching the aircraft, as the trainer's KMKE (+4, -1).
+ * - The trainer's single waypoints of its follow-up (F1), by their offsets from the aircraft in dots, right and up:
+ *   NE (+12, +13), NW (-12, +10), SW (-9, -12), SE (+9, -11), EL (+6, 0), NC (0, +5), NL (-1, +11).
+ * - WA (64, 11) and WB (65, 11), one pixel apart, as the trainer's KMWC and LJT (FD6).
+ * - The VORs V1 to V9 and the airports A1 to A9 on MAP_NEAREST_PIXELS, V0 and A0 on MAP_TENTH_PIXEL.
+ */
+export function mapWaypoints(): Facility[] {
+    const at = (ident: string, x: number, y: number) => {
+        const point = mapPixelPoint(x, y);
+        return intersection(ident, point.lat, point.lon, {region: 'HK'});
+    };
+    const nearest: [number, number][] = [...MAP_NEAREST_PIXELS, MAP_TENTH_PIXEL];
+    const ident = (prefix: string, i: number) => prefix + (i === 9 ? '0' : String(i + 1));
+    return [
+        at('NB', 56, 0), at('EB', 76, 20),
+        at('LA', 26, 10), at('LB', 66, 10), at('LC', 66, 30), at('FA', 36, 30), at('HB', 26, 20), at('FF', 112, 20),
+        at('FS', 96, 36), at('HF', 61, 8), at('KE', 60, 21), at('BOX', 70, 38),
+        at('OL', -1, 30), at('OT', 30, -1), at('OB', 30, 40),
+        at('NE', 68, 7), at('NW', 44, 10), at('SW', 47, 32), at('SE', 65, 31), at('EL', 62, 20), at('NC', 56, 15),
+        at('NL', 55, 9),
+        at('WA', 64, 11), at('WB', 65, 11),
+        ...nearest.map(([x, y], i) => {
+            const point = mapPixelPoint(x, y);
+            return vor(ident('V', i), point.lat, point.lon, {frequencyMHz: 110.0 + i / 10, region: 'HK'});
+        }),
+        ...nearest.map(([x, y], i) => {
+            const point = mapPixelPoint(x, y);
+            return airport(ident('A', i), point.lat, point.lon, {name: 'MAP FIELD', region: 'HK'});
+        }),
+    ];
 }

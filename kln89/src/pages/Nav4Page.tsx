@@ -1,0 +1,551 @@
+import {Facility, FSComponent, GeoPoint, ICAO, LatLonInterface, NodeReference, UnitType, VNode} from "@microsoft/msfs-sdk";
+import {TickController} from "@klncore/TickController";
+import {PageProps, UIElementChildren} from "./Page";
+import {FourLinePage} from "./FourLinePage";
+import {CursorController, EnterResult, Field} from "./CursorController";
+import {ClearBox, Nav4Map, Nav4MapState, shiftedCellsBox, trackTrue, upTrue} from "../controls/map/Nav4Map";
+import {chooseAutoRange} from "../data/Nav4Geometry";
+import {STATUS_COLUMNS} from "../Screen";
+import {Button} from "../controls/Button";
+import {Nav4RangeField, RANGE_CELLS} from "../controls/Nav4RangeField";
+import {Nav4Row3Field} from "../controls/Nav4Row3Field";
+import {Nav4Menu} from "./Nav4Menu";
+import type {Nav4Orientation} from "../settings/KLN89BUserSettings";
+
+/**
+ * The map is computed every fourth display tick: once per calculation tick of 1 s (design of session 12, section 8.5).
+ * A counter of display ticks, not the calculation tick itself, so that the computation stays in the display tick; the
+ * map is at most one second behind the engine
+ */
+const REDRAW_TICKS = 4;
+
+/**
+ * The status column's own row 3, which the page's field hides: blank, so that `*CRSR*` and a page id never show (NAV 4 has
+ * neither, the trainer)
+ */
+const NO_PAGE_ID = ' '.repeat(STATUS_COLUMNS);
+
+/** The first cell of NAV 4's text on the map's shifted grid: the range, `Menu?` and the menu start there */
+const TEXT_CELL = 7;
+/**
+ * The boxes of the map the text darkens (the KLN 89 trainer, 2026-12-08, F4): `Menu?` its cells 7 to 11 of shifted row
+ * 2; the range with the cursor on it cells 7 to 10 of row 3, also in the dark phase of the flash, and with the cursor
+ * elsewhere or off only the cells of its text; the open menu cells 7 to 13 of all four rows
+ */
+const PROMPT_BOX = shiftedCellsBox(TEXT_CELL, 11, 2);
+const RANGE_BOX = shiftedCellsBox(TEXT_CELL, TEXT_CELL + RANGE_CELLS - 1, 3);
+/** The box of a range text of 1 to 4 cells, by its length less one */
+const RANGE_TEXT_BOXES: readonly ClearBox[] = [1, 2, 3, 4].map(cells => shiftedCellsBox(TEXT_CELL, TEXT_CELL + cells - 1, 3));
+const MENU_BOXES: readonly ClearBox[] = [0, 1, 2, 3].map(row => shiftedCellsBox(TEXT_CELL, 13, row));
+/** The first cell of the scan field: the ident in cells 17 to 21 of shifted row 3, the underline over cells 17 to 22 */
+const SCAN_CELL = 17;
+const SCAN_CELLS = 6;
+/** The box of the scan field: map columns 70 to 111, dot rows 31 to 39 (the trainer, section 9) */
+const SCAN_BOX = shiftedCellsBox(SCAN_CELL, SCAN_CELL + SCAN_CELLS - 1, 3);
+
+/** A waypoint the scan field shows: a waypoint of FPL 0 with its index, or the Direct To target off the plan (null) */
+interface ScanEntry {
+    facility: Facility;
+    fplIdx: number | null;
+}
+
+type Nav4Children = {
+    row3: Nav4Row3Field,
+    prompt: Button,
+    range: Nav4RangeField,
+    sua: Field,
+    vor: Field,
+    apt: Field,
+    orientation: Field,
+};
+
+/**
+ * `Menu?`: a prompt whose ENT opens the menu; the cursor then goes to the menu's first item (Nav4Page), not to the next
+ * field of the page
+ */
+class MenuPrompt extends Button {
+    enter(): Promise<EnterResult> {
+        void super.enter();
+        return Promise.resolve(EnterResult.Handled_Keep_Focus);
+    }
+}
+
+/**
+ * NAV 4, the moving map (KLN 89 3-40 to 3-45; the KLN 89 trainer, 2026-12-04, report-display-font.md section 6, and
+ * 2026-12-08, report-session-12-nav4.md; design of session 12, sections 7 and 8).
+ *
+ * The map covers the page area and the whole height of the display (controls/map/Nav4Map.tsx): its canvas is the page's
+ * map layer, and the page area itself draws nothing, not even blanks. No page bar and no page id: row 3 of the status
+ * column is the page's field.
+ *
+ * The map is computed once per calculation tick, counted in display ticks, and at once in the next display tick after
+ * an input that changes it (`mapChanged`), and painted in the display tick when it changed.
+ *
+ * **AUTO** (setting `nav4Range` 0) uses the range of the core's rule (`chooseAutoRange`), kept in `memory.nav4`: computed
+ * when the active waypoint changes (the engine's new from or active leg, a Direct To, a sequencing) and at every redraw
+ * while the groundspeed is valid and above 0, not on an edit of FPL 0 at rest (the trainer, section 2), and when the
+ * menu changes the orientation, whose box it measures in (ruling 10 of session 12, a call of the design). The points are
+ * the active waypoint and the next one of FPL 0, measured in the orientation of the map.
+ *
+ * **Its text and fields** (design of session 12, sections 7 and 8.6 to 8.9; the trainer, sections 2, 5 to 7, 10, 11, F4
+ * to F6) stand on the map's shifted grid, and one in row 3 of the status column:
+ *
+ * ```
+ * shifted row 0  SUA:off    the open menu, cells 7 to 13 (Nav4Menu); the values in cells 11 to 13
+ * shifted row 1  VOR:off
+ * shifted row 2  APT:off    with the menu closed and the cursor on: Menu? in cells 7 to 11
+ * shifted row 3  N^         with the menu closed: the range from cell 7 (Nav4RangeField)
+ * status row 3   >  0kt     the groundspeed, ETE, cross-track or DTK, which CLR cycles (Nav4Row3Field)
+ * ```
+ *
+ * - CRSR turns the cursor on at the range and shows `Menu?`; the outer knob goes counterclockwise from the range to
+ *   `Menu?` and row 3, and does not wrap. The `Leg` stop after row 3 comes with session 13. CRSR again turns it off and
+ *   closes the menu.
+ * - ENT on `Menu?` opens the menu with the cursor on SUA's value and ends the declutter; the status column flashes the
+ *   Ent prompt with `Menu?` (a prompt, Button). In the menu CLR closes it back to `Menu?`.
+ * - **The declutter:** CLR with the cursor off, on the range, on `Menu?` or in the menu toggles it (the map hides the VOR,
+ *   airport and SUA layers); nothing on the screen shows it. It ends when the menu opens, when NAV 4 is left (a page of
+ *   NAV 4 built anew; a page pushed over NAV 4 and closed again keeps it, a call) and at a power-on.
+ * - Keyboard mode: CLR, ENT and the knobs' keys as on any page; no field takes a letter. A click on the cells of
+ *   `*CRSR*` does not start it here, since the row 3 field stands there (KLN89BCore; a call of the design, 8.7).
+ *
+ * **The scan** (3-44; the KLN 89 trainer, 2026-12-08, section 9 and dump H; design of session 12, section 8.8):
+ *
+ * - While the inner knob is pulled, the scan field shows an ident in cells 17 to 21 of shifted row 3, left-aligned,
+ *   underlined over cells 17 to 22 and steady, and darkens that box of the map; nothing else of the map changes.
+ *   Pushing the knob in removes it. Every pull starts on the active waypoint, and so does NAV 4 shown again after a
+ *   pushed page closed (`shownAgain`: D->, CLR, CLR came back to the active waypoint with the knob still pulled), and a
+ *   NAV 4 that finds the knob pulled in its display tick without having been told (under a full-screen page).
+ * - The pull turns the cursor off and closes the menu (the trainer). With the cursor on, the pulled knob is the
+ *   pushed one (MainPage), so only a page with its cursor off scans.
+ * - The pulled knob steps through FPL 0 in plan order and wraps, with the Direct To target off the plan between the
+ *   last and the first waypoint (the trainer, clockwise; the guide's "no wrap" of 3-44 is overruled; counterclockwise
+ *   the same steps backwards, a call of the design). A waypoint twice in FPL 0 is two steps, each with its index.
+ * - **The Direct To default** (3-44) is the field's waypoint with its index in FPL 0 (`shownWaypoint`, `shownFplIdx`),
+ *   so that D-> flies that copy (#493); with the knob pushed in it is the active waypoint with its index.
+ * - **FPL 0 changed under the field** (a call of the design, Review Focus 3): a waypoint that is no longer a step of
+ *   the scan, a plan waypoint whose index now holds another waypoint or none, or an off-plan target that is no longer
+ *   the active one, falls back to the active waypoint at once, also for D->; with nothing active the field is blank,
+ *   still underlined, and shows the active waypoint once there is one (calls, as on the ACT pages). A blank field steps
+ *   into FPL 0 from either end when the plan has waypoints, and does nothing when it has none (a call).
+ *
+ * **NAV 4 leaves the page cycle** while TK up has no track (`isAvailable`; the trainer, F7; design 8.3): by the map's
+ * rule (`trackTrue`), a fix and a groundspeed of 2 kt or more (3-43). A NAV 4 shown stays shown.
+ */
+export class Nav4Page extends FourLinePage {
+    readonly pageType = 'NAV';
+    readonly pageNumber = 4;
+    readonly children: UIElementChildren<Nav4Children>;
+    readonly cursorController: CursorController;
+
+    /**
+     * Whether the knobs select NAV 4 now (PageTreeController): not in TK up without a track (the trainer, 2026-12-08,
+     * F7: at 1 and 2 kt of its SET 1, read as `0kt` and `TK ---`, the inner knob went NAV 3 to NAV 1 and the outer knob
+     * passed the NAV type; back at 10 kt). The track is the map's (`trackTrue`: a fix and 2 kt or more, 3-43)
+     */
+    public static isAvailable(props: PageProps): boolean {
+        return props.userSettings.getSetting('nav4Orientation').get() !== 'TK' || trackTrue(props) !== null;
+    }
+
+    protected readonly map: Nav4Map;
+    /** Display ticks until the next redraw; 0 redraws in the next one */
+    private ticksToRedraw = 0;
+    private readonly state: Nav4MapState = {
+        range: 0, orientation: 'N', vor: false, apt: false, sua: false, declutter: false, clearBoxes: [],
+    };
+    //Reused by AUTO: a redraw allocates nothing per waypoint
+    private readonly aircraft = new GeoPoint(0, 0);
+    private readonly points: [number, number][] = [];
+    private readonly pointPool: [number, number][] = [[0, 0], [0, 0]];
+    /**
+     * The orientation AUTO was computed in last. Only the menu of this page changes it, so a page built anew starts with
+     * the setting and does not compute AUTO for it
+     */
+    private autoOrientation: Nav4Orientation;
+
+    private readonly row3: Nav4Row3Field;
+    private readonly prompt: Button;
+    private readonly range: Nav4RangeField;
+    private readonly menu: Nav4Menu;
+    private readonly promptRef: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
+    private readonly rangeRef: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
+    /** The boxes of the text, filled anew at every redraw */
+    private readonly boxes: ClearBox[] = [];
+    private readonly scanRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    private readonly scanRowRef: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
+    /** Whether the scan field shows: the knob's position as this page last took it */
+    private scanShown: boolean;
+    /** The waypoint of the scan field; null for a blank field and while it does not show */
+    private scanned: ScanEntry | null = null;
+    /** The text in the scan field's cells */
+    private scanText: string = '';
+
+    constructor(props: PageProps) {
+        super(props);
+        this.map = new Nav4Map(props);
+        this.autoOrientation = props.userSettings.getSetting('nav4Orientation').get();
+        const changed = () => this.mapChanged();
+        this.row3 = new Nav4Row3Field(props);
+        this.prompt = new MenuPrompt('Menu?', () => this.openMenu());
+        this.range = new Nav4RangeField(props, changed);
+        this.menu = new Nav4Menu(props, changed);
+        this.children = new UIElementChildren<Nav4Children>({
+            //In the order of the outer knob clockwise: counterclockwise the cursor goes from the range to Menu? and row 3
+            row3: this.row3,
+            prompt: this.prompt,
+            range: this.range,
+            sua: this.menu.sua,
+            vor: this.menu.vor,
+            apt: this.menu.apt,
+            orientation: this.menu.orientation,
+        });
+        this.cursorController = new CursorController(this.children);
+        this.cursorController.setStartFieldProvider(() => this.range);
+        //Opening the menu takes the cursor from Menu? to SUA; CLR in the menu brings it back to Menu?
+        this.cursorController.setVanishedFieldTarget(() => this.props.memory.nav4.menuOpen ? this.menu.sua : this.prompt);
+        //A NAV 4 built anew has its cursor off, so its menu is closed, and NAV 4 was left: the declutter ends (the
+        //trainer, section 10: NAV 1 and back)
+        this.setMenuOpen(false);
+        props.memory.nav4.declutter = false;
+        this.scanShown = props.hardware.isScanPulled;
+        this.scanned = this.scanShown ? this.activeEntry() : null;
+    }
+
+    /** The page area draws nothing: the map lies under it */
+    render(): VNode {
+        return <pre></pre>;
+    }
+
+    /** The map's canvas and the text on its shifted grid: the menu, `Menu?` and the range */
+    public renderMapLayer(): VNode | null {
+        const open = this.props.memory.nav4.menuOpen;
+        return (
+            <div>
+                {this.map.render()}
+                {this.menu.render(open)}
+                <pre ref={this.promptRef} class={this.isPromptShown() ? '' : 'd-none'} data-grid="map" data-row="2"
+                     data-column={String(TEXT_CELL)}>{this.prompt.render()}</pre>
+                <pre ref={this.rangeRef} class={open ? 'd-none' : ''} data-grid="map" data-row="3"
+                     data-column={String(TEXT_CELL)}>{this.range.render()}</pre>
+                <pre ref={this.scanRowRef} class={this.scanShown ? '' : 'd-none'} data-grid="map" data-row="3"
+                     data-column={String(SCAN_CELL)}><span ref={this.scanRef} class="underlined">{this.fieldText()}</span></pre>
+            </div>
+        );
+    }
+
+    public statusRowField(): Field | null {
+        return this.row3;
+    }
+
+    /** The pull: the field on the active waypoint, the cursor off and the menu closed (the trainer, section 9) */
+    public scanPulled(): void {
+        if (this.cursorController.cursorActive) {
+            this.cursorPressed();
+        }
+        this.startScan(true);
+    }
+
+    public scanPushed(): void {
+        this.startScan(false);
+    }
+
+    /** Back on top after a pushed page: the field starts again on the active waypoint (the trainer, section 9) */
+    public shownAgain(): void {
+        this.startScan(this.props.hardware.isScanPulled);
+    }
+
+    public scanLeft(): boolean {
+        return this.scan(-1);
+    }
+
+    public scanRight(): boolean {
+        return this.scan(1);
+    }
+
+    /** The Direct To default (3-44): the field's waypoint while the knob is pulled, else the active waypoint */
+    public shownWaypoint(): Facility | null {
+        return this.shownEntry()?.facility ?? null;
+    }
+
+    /** The index in FPL 0 of the copy shownWaypoint names (#493); null off the plan and with nothing */
+    public shownFplIdx(): number | null {
+        return this.shownEntry()?.fplIdx ?? null;
+    }
+
+    /** CRSR turns the cursor on at the range, or off, which closes the menu */
+    public cursorPressed(): boolean {
+        const wasOn = this.cursorController.cursorActive;
+        const handled = this.cursorController.toggleCursor();
+        if (wasOn) {
+            this.setMenuOpen(false);
+        } else {
+            this.props.memory.nav4.autoShownAtCursor = this.props.userSettings.getSetting('nav4Range').get() === 0;
+        }
+        this.mapChanged();
+        return handled;
+    }
+
+    /**
+     * CLR: on row 3 it cycles the field; with the cursor off, on the range, on `Menu?` or in the menu it toggles the
+     * declutter, and in the menu it also closes the menu back to `Menu?` (the trainer, sections 6, 7 and 10)
+     */
+    public clear(): boolean {
+        const cursor = this.cursorController;
+        if (cursor.getCurrentFocusedField() === this.row3) {
+            return super.clear();
+        }
+        if (this.props.memory.nav4.menuOpen) {
+            this.setMenuOpen(false);
+            //The cursor goes to Menu? at once: the status column asks the cursor for the Ent prompt only without a
+            //message prompt, so its next tick may not move it
+            cursor.refocus();
+        }
+        this.props.memory.nav4.declutter = !this.props.memory.nav4.declutter;
+        this.mapChanged();
+        return true;
+    }
+
+    public hasPageBar(): boolean {
+        return false;
+    }
+
+    public statusRow(): string | null {
+        return NO_PAGE_ID;
+    }
+
+    tick(blink: boolean): void {
+        if (TickController.checkRef(this.promptRef, this.rangeRef)) {
+            const open = this.props.memory.nav4.menuOpen;
+            this.menu.show(open);
+            this.promptRef.instance.classList.toggle('d-none', !this.isPromptShown());
+            this.rangeRef.instance.classList.toggle('d-none', open);
+        }
+        if (this.props.hardware.isScanPulled !== this.scanShown) {
+            //Pulled or pushed while the page was not told (under a full-screen page)
+            this.startScan(this.props.hardware.isScanPulled);
+        }
+        if (TickController.checkRef(this.scanRef, this.scanRowRef)) {
+            this.scanRowRef.instance.classList.toggle('d-none', !this.scanShown);
+            const text = this.fieldText();
+            if (text !== this.scanText) {
+                this.scanText = text;
+                this.scanRef.instance.textContent = text;
+            }
+        }
+        if (this.ticksToRedraw <= 0) {
+            this.map.redraw(this.mapState());
+            this.ticksToRedraw = REDRAW_TICKS;
+        }
+        this.ticksToRedraw--;
+        this.map.paint();
+        super.tick(blink);
+    }
+
+    /** An input changed what the map shows: it is computed again in the next display tick */
+    protected mapChanged(): void {
+        this.ticksToRedraw = 0;
+    }
+
+    /**
+     * The boxes of the map that the page's text darkens (the trainer, section 9 and F4): the scan field's while it
+     * shows, and the open menu's, or `Menu?`'s while it shows and the range's. The array is the page's own, filled anew at every call
+     */
+    protected clearBoxes(): readonly ClearBox[] {
+        const boxes = this.boxes;
+        boxes.length = 0;
+        if (this.scanShown) {
+            boxes.push(SCAN_BOX);
+        }
+        if (this.props.memory.nav4.menuOpen) {
+            for (const box of MENU_BOXES) {
+                boxes.push(box);
+            }
+            return boxes;
+        }
+        if (this.isPromptShown()) {
+            boxes.push(PROMPT_BOX);
+        }
+        if (this.range.isFocused) {
+            boxes.push(RANGE_BOX);
+        } else {
+            const cells = Math.min(this.range.text().length, RANGE_TEXT_BOXES.length);
+            if (cells > 0) {
+                boxes.push(RANGE_TEXT_BOXES[cells - 1]);
+            }
+        }
+        return boxes;
+    }
+
+    /** Shows the scan field on the active waypoint, or removes it; its box changes the map */
+    private startScan(pulled: boolean): void {
+        this.scanShown = pulled;
+        this.scanned = pulled ? this.activeEntry() : null;
+        this.mapChanged();
+    }
+
+    /**
+     * The pulled knob: the next or previous step of the scan, wrapping. With the cursor on it is the pushed knob
+     * (MainPage); with nothing to scan it does nothing
+     */
+    private scan(direction: 1 | -1): boolean {
+        if (this.cursorController.cursorActive) {
+            return false;
+        }
+        if (!this.scanShown) {
+            return true;
+        }
+        const active = this.props.memory.nav.activeWaypoint;
+        const legs = active.fpl0.getLegs();
+        const offPlan = active.getActiveFplIdx() === -1 ? active.getActiveWpt() : null;
+        //The steps: FPL 0's waypoints 0 to n - 1, and the off-plan target as n
+        const steps = legs.length + (offPlan === null ? 0 : 1);
+        if (steps === 0) {
+            return true;
+        }
+        const current = this.validScanned();
+        //A blank field (nothing active) steps in from either end: clockwise to the first waypoint, counterclockwise to
+        //the last. Seen only with FPL 0 of one waypoint, where both ends are the same: with two or more the engine
+        //activates the nearest leg after every edit (#551), and a cancel returns to a leg
+        const at = current === null ? (direction > 0 ? -1 : steps) : current.fplIdx ?? legs.length;
+        const next = (at + direction + steps) % steps;
+        this.scanned = next < legs.length ? {facility: legs[next].wpt, fplIdx: next} : {facility: offPlan!, fplIdx: null};
+        return true;
+    }
+
+    /** The field's waypoint while it shows, else the active waypoint */
+    private shownEntry(): ScanEntry | null {
+        return this.scanShown ? this.validScanned() : this.activeEntry();
+    }
+
+    /**
+     * The field's waypoint, which falls back to the active waypoint when it is no longer a step of the scan (class
+     * comment): a plan waypoint whose index holds another waypoint or none, an off-plan target no longer active
+     */
+    private validScanned(): ScanEntry | null {
+        const scanned = this.scanned;
+        if (scanned === null) {
+            //A blank field: the active waypoint once there is one
+            this.scanned = this.activeEntry();
+            return this.scanned;
+        }
+        const active = this.props.memory.nav.activeWaypoint;
+        let valid: boolean;
+        if (scanned.fplIdx === null) {
+            const target = active.getActiveWpt();
+            valid = active.getActiveFplIdx() === -1 && target !== null
+                && ICAO.valueEquals(target.icaoStruct, scanned.facility.icaoStruct);
+        } else {
+            const leg = active.fpl0.getLegs()[scanned.fplIdx];
+            valid = leg !== undefined && ICAO.valueEquals(leg.wpt.icaoStruct, scanned.facility.icaoStruct);
+        }
+        if (!valid) {
+            this.scanned = this.activeEntry();
+        }
+        return this.scanned;
+    }
+
+    /** The active waypoint with its index in FPL 0, null off the plan; null with nothing active */
+    private activeEntry(): ScanEntry | null {
+        const active = this.props.memory.nav.activeWaypoint;
+        const facility = active.getActiveWpt();
+        if (facility === null) {
+            return null;
+        }
+        const idx = active.getActiveFplIdx();
+        return {facility, fplIdx: idx === -1 ? null : idx};
+    }
+
+    /** The scan field's six cells: the ident left-aligned, blanks without one */
+    private fieldText(): string {
+        const scanned = this.scanShown ? this.validScanned() : null;
+        return (scanned === null ? '' : scanned.facility.icaoStruct.ident).padEnd(SCAN_CELLS, ' ');
+    }
+
+    /** `Menu?` shows while the cursor is on and the menu is closed (the trainer, section 6) */
+    private isPromptShown(): boolean {
+        return this.cursorController.cursorActive && !this.props.memory.nav4.menuOpen;
+    }
+
+    /** ENT on `Menu?`: the menu opens and the declutter ends (the trainer, section 10) */
+    private openMenu(): void {
+        this.setMenuOpen(true);
+        this.props.memory.nav4.declutter = false;
+        this.mapChanged();
+    }
+
+    /** Opens or closes the menu: its items are the cursor's stops while it is open, the page's fields while it is closed */
+    private setMenuOpen(open: boolean): void {
+        this.props.memory.nav4.menuOpen = open;
+        this.row3.isReadonly = open;
+        this.prompt.isReadonly = open;
+        this.range.isReadonly = open;
+        for (const item of this.menu.items()) {
+            item.isReadonly = !open;
+        }
+    }
+
+    private mapState(): Nav4MapState {
+        const settings = this.props.userSettings;
+        const memory = this.props.memory.nav4;
+        const state = this.state;
+        state.orientation = settings.getSetting('nav4Orientation').get();
+        const range = settings.getSetting('nav4Range').get();
+        state.range = range === 0 ? this.autoRange() : range;
+        state.vor = settings.getSetting('nav4Vor').get();
+        state.apt = settings.getSetting('nav4Apt').get();
+        state.sua = memory.sua;
+        state.declutter = memory.declutter;
+        state.clearBoxes = this.clearBoxes();
+        return state;
+    }
+
+    /** The range AUTO uses, computed again when the active waypoint changed or the aircraft moves */
+    private autoRange(): number {
+        const memory = this.props.memory.nav4;
+        const active = this.props.memory.nav.activeWaypoint;
+        const from = active.getFromLeg();
+        const leg = active.getActiveLeg();
+        const gps = this.props.gps;
+        const moving = gps.isValid() && gps.groundspeed > 0;
+        const orientation = this.props.userSettings.getSetting('nav4Orientation').get();
+        if (memory.autoRangeNm === null || from !== memory.autoFrom || leg !== memory.autoLeg || moving
+            || orientation !== this.autoOrientation) {
+            memory.autoRangeNm = chooseAutoRange(this.autoPoints(), memory.autoRangeNm);
+            memory.autoFrom = from;
+            memory.autoLeg = leg;
+            this.autoOrientation = orientation;
+        }
+        return memory.autoRangeNm;
+    }
+
+    /**
+     * The active waypoint and the next waypoint of FPL 0, if there is one, as offsets from the aircraft in NM, right and
+     * up in the map's orientation. None without a fix or with nothing active
+     */
+    private autoPoints(): readonly [number, number][] {
+        this.points.length = 0;
+        const gps = this.props.gps;
+        const active = this.props.memory.nav.activeWaypoint;
+        const target = active.getActiveWpt();
+        const up = upTrue(this.props, this.props.userSettings.getSetting('nav4Orientation').get());
+        if (!gps.isValid() || target === null) {
+            return this.points;
+        }
+        this.aircraft.set(gps.coords.lat, gps.coords.lon);
+        this.addPoint(target, up ?? 0);
+        const next = active.getFollowingLeg();
+        if (next !== null) {
+            this.addPoint(next.wpt, up ?? 0);
+        }
+        return this.points;
+    }
+
+    private addPoint(wpt: LatLonInterface, upTrueDeg: number): void {
+        const nm = UnitType.GA_RADIAN.convertTo(this.aircraft.distance(wpt), UnitType.NMILE);
+        const angle = (this.aircraft.bearingTo(wpt) - upTrueDeg) * Math.PI / 180;
+        const point = this.pointPool[this.points.length];
+        point[0] = nm * Math.sin(angle);
+        point[1] = nm * Math.cos(angle);
+        this.points.push(point);
+    }
+}

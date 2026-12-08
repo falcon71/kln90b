@@ -4,8 +4,9 @@ import {describe, expect, it} from 'vitest';
 import fs from 'fs';
 import * as sass from 'sass';
 import {
-    CELL_HEIGHT_PX, CELL_WIDTH_PX, COLUMNS, DOT_HEIGHT_PX, DOT_WIDTH_PX, PAGE_AREA_COLUMN, PAGE_BAR, PAGE_COLUMNS,
-    PAGE_TYPES, pageBarColumn, pageId, ROWS, SCREEN_LEFT_PX, SCREEN_TOP_PX, STATUS_COLUMNS,
+    CELL_HEIGHT_PX, CELL_WIDTH_PX, COLUMNS, DOT_DIAMETER as SCREEN_DOT_DIAMETER, DOT_HEIGHT_PX, DOT_WIDTH_PX, LIT_COLOR,
+    PAGE_AREA_COLUMN, PAGE_BAR, PAGE_COLUMNS, PAGE_TYPES, pageBarColumn, pageId, ROWS, SCREEN_LEFT_PX, SCREEN_TOP_PX,
+    STATUS_COLUMNS,
 } from '../../src/Screen';
 import {DOT_WIDTH_PX as READER_DOT_WIDTH_PX} from '../harness/render/screen';
 import {
@@ -119,6 +120,13 @@ describe('the stylesheet', () => {
         expect(READER_DOT_WIDTH_PX).toBe(5);
     });
 
+    it("has the dot's diameter and color of the font tool and of the screen, which NAV 4's map paints its dots with", () => {
+        expect(/^\$dot-diameter: ([\d.]+);$/m.exec(source)![1]).toBe('0.8');
+        expect([DOT_DIAMETER, SCREEN_DOT_DIAMETER]).toEqual([0.8, 0.8]);
+        expect(/^\$lit: (#[0-9a-f]{6});$/m.exec(source)![1]).toBe('#ffe45e');
+        expect(LIT_COLOR).toBe('#ffe45e');
+    });
+
     it('makes the display 161 by 40 dots and puts it in the middle of the borrowed panel, on whole pixels', () => {
         expect(rule(css, '.kln89b')).toMatchObject({position: 'absolute', left: '0', top: '0', width: '860px', height: '388px'});
         // 805 by 240 pixels; 55 and 148 pixels are left over, and the halves are rounded down
@@ -153,6 +161,16 @@ describe('the stylesheet', () => {
         }
         expect(css).not.toContain('[data-row="4"]');
         expect(css).not.toContain('[data-column="23"]');
+    });
+
+    it('places an element of the shifted grid of the map 4 dot rows lower than a text row, in the same columns', () => {
+        // NAV 4's text rows start at dot rows 4, 13, 22 and 31 (the trainer's report of 2026-12-08, its conventions;
+        // design of session 12, section 7)
+        for (let row = 0; row < ROWS; row++) {
+            expect(rule(css, `[data-grid=map][data-row="${row}"]`)).toEqual({top: `${(4 + row * 9) * 6}px`});
+        }
+        // Two attributes win over the one of a text row by their specificity, whatever the order of the rules
+        expect(css).not.toContain('[data-grid=map][data-row="4"]');
     });
 
     it('lets text inside a placed element flow on from its cell, in the font of the cells', () => {
@@ -214,6 +232,14 @@ describe('the stylesheet', () => {
             ['.keyboard', 'outline', 'none'],
             ['.keyboard::selection', 'background', 'transparent'],
         ]);
+        // NAV 4's canvas has no rule that paints: its script paints only the lit dots (DotPainter, test/unit/controls)
+        expect(rule(css, '.nav4-map')).toEqual({position: 'absolute', left: '245px', top: '0', width: '560px', height: '240px'});
+    });
+
+    it("lays NAV 4's map over dot columns 49 to 160 and all 40 dot rows, as large as its canvas (design of session 12, section 7)", () => {
+        expect(rule(css, '.nav4-map')).toMatchObject({
+            left: `${PAGE_AREA_COLUMN * 7 * DOT_WIDTH_PX}px`, width: `${112 * DOT_WIDTH_PX}px`, height: `${40 * DOT_HEIGHT_PX}px`,
+        });
     });
 
     it('lays the unlit cells over the dot matrix: the display\'s box, a tile of one dot, clear where the font\'s dot is', () => {
@@ -227,11 +253,10 @@ describe('the stylesheet', () => {
         expect(rule(css, '.cells')['background-image']).toContain(`ellipse ${radius(DOT_WIDTH_PX)} ${radius(DOT_HEIGHT_PX)} at center`);
     });
 
-    it('switches a field to reverse video, to the cursor underline, to the underline alone and to the map font by a class', () => {
+    it('switches a field to reverse video, to the cursor underline, and to the underline alone by a class', () => {
         expect(rule(css, '.inverted')).toEqual({'font-family': 'KLN89BReverse, monospace'});
         expect(rule(css, '.underlined')).toEqual({'font-family': 'KLN89BUnderline, monospace'});
         expect(rule(css, '.underline-only')).toEqual({'font-family': 'KLN89BUnderlineOnly, monospace'});
-        expect(rule(css, '.map')).toEqual({'font-family': 'KLN89BMap, monospace'});
         expect(rule(css, '.blink')).toEqual({color: 'transparent'});
     });
 
@@ -242,14 +267,15 @@ describe('the stylesheet', () => {
             return [family, url];
         });
         expect(faces).toEqual(fontFiles().map(file => [file.familyName, `./${ASSETS_DIR}/${file.fileName}`]));
-        expect(faces).toHaveLength(5);
+        expect(faces).toHaveLength(4);
     });
 
     it('names no element, because the element name is borrowed: only classes and the two attributes of a cell', () => {
         const selectors = [...css.matchAll(/(?:^|\})\s*([^{}@]+)\{/gm)].map(match => match[1].trim());
         expect(selectors.length).toBeGreaterThan(5);
         // A class may carry ::selection (the hidden input of keyboard mode)
-        const simple = /(\.[a-z0-9-]+(::selection)?|\[data-(row|column)(="\d+")?\]( \*)?)/.source;
+        // The shifted grid of the map is an attribute too (design of session 12, section 7)
+        const simple = /(\.[a-z0-9-]+(::selection)?|\[data-(row|column)(="\d+")?\]( \*)?|\[data-grid=map\]\[data-row="\d"\])/.source;
         for (const selector of selectors) {
             expect(selector, selector).toMatch(new RegExp(`^${simple}(, ${simple})*$`));
         }

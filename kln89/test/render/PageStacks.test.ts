@@ -1,4 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import {Nav4Page} from '../../src/pages/Nav4Page';
 import {HeadlessUnit} from '../harness/boot';
 import {
     FULL_SCREEN_ROWS,
@@ -202,7 +203,9 @@ describe('a pushed page', () => {
         await showTestPage(unit, new ScreensTestPage(props));
         unit.panel.inner(-1);
         await unit.ticks();
-        expect(unit.screen.text()[3]).toBe('NAV 4 |                ');
+        // NAV 4, which has no page id: its row 3 is its field, the groundspeed (design of session 12, section 8.6)
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
+        expect(unit.screen.text()[3]).toBe('>  0kt|                ');
     });
 
     it('keeps the inner knob it handles, and the base page stays', async () => {

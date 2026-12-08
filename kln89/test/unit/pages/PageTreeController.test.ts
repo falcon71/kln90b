@@ -166,3 +166,101 @@ describe('PageTreeController, a stand-in', () => {
         expect(changed.map(page => page.constructor.name)).toEqual(['StandInPage']);
     });
 });
+
+/** The slot classes that answer not available, and the props they were asked with */
+const notAvailable = new Set<unknown>();
+const askedWith: unknown[] = [];
+
+/** Pages that tell their availability by the set above, through the static method the tree controller asks */
+abstract class AvailabilityPage extends TestPage {
+    static isAvailable(props: PageProps): boolean {
+        askedWith.push(props);
+        return !notAvailable.has(this);
+    }
+}
+
+class APage extends AvailabilityPage {
+    readonly pageNumber = 1;
+}
+
+class BPage extends AvailabilityPage {
+    readonly pageNumber = 2;
+    numPages = 2;
+}
+
+class CPage extends AvailabilityPage {
+    readonly pageNumber = 3;
+}
+
+class DPage extends AvailabilityPage {
+    readonly pageNumber = 1;
+}
+
+class EPage extends AvailabilityPage {
+    readonly pageNumber = 1;
+}
+
+const AVAILABILITY_TREE: PageTree = [[APage, BPage, CPage], [DPage], [EPage]];
+
+/** A controller over AVAILABILITY_TREE on a new page of this class, with these classes not available */
+function availabilityController(type: new (props: PageProps) => FourLinePage, ...unavailable: unknown[]): { controller: PageTreeController, changed: FourLinePage[] } {
+    notAvailable.clear();
+    unavailable.forEach(cls => notAvailable.add(cls));
+    askedWith.length = 0;
+    const changed: FourLinePage[] = [];
+    const controller = new PageTreeController(AVAILABILITY_TREE, new type(PROPS), PROPS, page => changed.push(page));
+    return {controller, changed};
+}
+
+describe('PageTreeController, a page that is not available (design of session 12, section 8.3)', () => {
+    it('the inner knob passes over it both ways, asking the class with the props', () => {
+        const {controller} = availabilityController(APage, BPage);
+        expect(walk(controller, 1, 3)).toEqual(['CPage 0', 'APage 0', 'CPage 0']);
+        expect(walk(controller, -1, 2)).toEqual(['APage 0', 'CPage 0']);
+        expect(askedWith.length).toBeGreaterThan(0);
+        expect(askedWith.every(props => props === PROPS)).toBe(true);
+        // Available again, it is in the walk
+        notAvailable.clear();
+        expect(walk(controller, 1, 2)).toEqual(['APage 0', 'BPage 0']);
+    });
+
+    it('the inner knob stays on the page when no other page of the group is available, and builds none', () => {
+        const {controller, changed} = availabilityController(APage, BPage, CPage);
+        const page = controller.currentPage;
+        controller.moveSubpage(1);
+        controller.moveSubpage(-1);
+        expect(controller.currentPage).toBe(page);
+        expect(changed).toEqual([]);
+    });
+
+    it('the outer knob passes over a group whose remembered page is not available, both ways', () => {
+        const {controller, changed} = availabilityController(APage, APage, DPage);
+        // The page shown first is shown though it is not available, and the knob leaves it as any other
+        controller.movePage(1);
+        expect(shown(controller)).toBe('EPage 0');
+        notAvailable.delete(APage);
+        controller.movePage(-1);
+        expect(shown(controller)).toBe('APage 0');
+        controller.moveSubpage(1);
+        expect(shown(controller)).toBe('BPage 0');
+        // The page shown stays when it becomes unavailable; the knob passes its group on the way back
+        notAvailable.add(BPage);
+        controller.movePage(1);
+        expect(shown(controller)).toBe('EPage 0');
+        notAvailable.delete(DPage);
+        controller.movePage(-1);
+        expect(shown(controller)).toBe('DPage 0');
+        controller.movePage(-1);
+        expect(shown(controller)).toBe('EPage 0');
+        expect(changed.map(page => page.constructor.name)).toEqual(['EPage', 'APage', 'BPage', 'EPage', 'DPage', 'EPage']);
+    });
+
+    it('the outer knob stays when no other group is available, and builds no page', () => {
+        const {controller, changed} = availabilityController(APage, DPage, EPage);
+        const page = controller.currentPage;
+        controller.movePage(1);
+        controller.movePage(-1);
+        expect(controller.currentPage).toBe(page);
+        expect(changed).toEqual([]);
+    });
+});

@@ -1,8 +1,7 @@
 import {PAGE_TYPES, PageType} from "../Screen";
 import {PageProps} from "./Page";
-import {PageTree} from "./PageTreeController";
+import {PageSlot, PageTree} from "./PageTreeController";
 import {placeholderPage} from "./PlaceholderPage";
-import {FourLinePage} from "./FourLinePage";
 import {Set2Page} from "./Set2Page";
 import {Set4Page} from "./Set4Page";
 import {Set5Page} from "./Set5Page";
@@ -22,11 +21,15 @@ import {Oth5Page} from "./Oth5Page";
 import {Nav1Page} from "./Nav1Page";
 import {Nav2Page} from "./Nav2Page";
 import {Nav3Page} from "./Nav3Page";
+import {Nav4Page} from "./Nav4Page";
 import {Fpl0Page, NUMBERED_FPL_PAGES} from "./FplPage";
 import {ActPage} from "./ActPage";
 
-/** A page that is built: its class, which names its type and number */
-type BuiltPage = new (props: PageProps) => FourLinePage;
+/**
+ * A page that is built: its class, which names its type and number, and may tell by a static `isAvailable` whether the
+ * knobs select it now (PageSlot)
+ */
+type BuiltPage = PageSlot;
 
 /**
  * The slots of a page type in the order the inner knob walks them: a page that is built, or the number of a page and the
@@ -55,7 +58,7 @@ const SLOTS: Record<PageType, Slots> = {
     //USR 0 is no slot: it is swapped in for the USR page shown (spec of session 6, section 6.6)
     USR: [Usr1Page, Usr2Page, Usr3Page],
     ACT: [ActPage],
-    NAV: [Nav1Page, Nav2Page, Nav3Page, [4, 12]],
+    NAV: [Nav1Page, Nav2Page, Nav3Page, Nav4Page],
     FPL: [Fpl0Page, ...NUMBERED_FPL_PAGES],
     CAL: range(1, 8, 15),
     SET: [Set1Page, Set2Page, [3, 16], Set4Page, Set5Page, Set6Page, [7, 17], Set8Page, [9, 14], [10, 16], [11, 16], Set12Page],

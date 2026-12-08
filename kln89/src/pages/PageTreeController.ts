@@ -7,7 +7,13 @@ import {PAGE_TYPES, PageType} from "../Screen";
  * knob walks. The tree of the unit is in PageTrees.ts. This module imports no page, so that no page that owns a
  * controller closes an import cycle through it (the KLN 90B's build fails on an import cycle, #557)
  */
-export type PageTree = readonly (readonly (new (props: PageProps) => FourLinePage)[])[];
+export type PageTree = readonly (readonly PageSlot[])[];
+
+/**
+ * A slot of the page tree: a page class. It may tell by a static `isAvailable(props)` whether the knobs select it now;
+ * a class without one always is (NAV 4 is not in TK up without a track; the KLN 89 trainer, 2026-12-08, F7)
+ */
+export type PageSlot = (new (props: PageProps) => FourLinePage) & { isAvailable?(props: PageProps): boolean };
 
 /**
  * This class handles navigation in the page tree. A copy of the KLN 90B's controller (kln90b/docs/architecture.md,
@@ -35,16 +41,21 @@ export class PageTreeController {
     }
 
     /**
-     * Selects the next page in the right pagetree. Each group remembers the page it was left on
+     * Selects the next page in the right pagetree. Each group remembers the page it was left on. A group whose
+     * remembered page is not available is passed over (the KLN 89 trainer, 2026-12-08, F7: the outer knob passed the NAV
+     * type while its page was NAV 4 in TK up without a track); when no other group is available, nothing changes
      * @param direction forward or backwards
      */
     public movePage(direction: number): void {
-        this.pageIndex += direction;
-        if (this.pageIndex < 0) {
-            this.pageIndex = this.tree.length - 1;
-        } else if (this.pageIndex >= this.tree.length) {
-            this.pageIndex = 0;
-        }
+        const start = this.pageIndex;
+        let index = start;
+        do {
+            index = this.wrap(index + direction, this.tree.length);
+            if (index === start) {
+                return;
+            }
+        } while (!this.isAvailable(this.tree[index][this.subPageIndices[index]]));
+        this.pageIndex = index;
 
         const type = this.tree[this.pageIndex][this.getPageSubIndex()];
         this.setPage(this.createPage(type));
@@ -77,10 +88,7 @@ export class PageTreeController {
             } else if (oneSlot) {
                 this.currentPage.setCurrentPage(this.currentPage.numPages - 1);
             } else {
-                let newIdx = this.getPageSubIndex() + direction;
-                if (newIdx < 0) {
-                    newIdx = this.tree[this.pageIndex].length - 1;
-                }
+                const newIdx = this.nextAvailableSubIndex(direction);
                 if (newIdx !== this.getPageSubIndex()) {
                     this.setPageSubIndex(newIdx);
                     const type = this.tree[this.pageIndex][this.getPageSubIndex()];
@@ -95,10 +103,7 @@ export class PageTreeController {
             } else if (oneSlot) {
                 this.currentPage.setCurrentPage(0);
             } else {
-                let newIdx = this.getPageSubIndex() + direction;
-                if (newIdx >= this.tree[this.pageIndex].length) {
-                    newIdx = 0;
-                }
+                const newIdx = this.nextAvailableSubIndex(direction);
                 if (newIdx !== this.getPageSubIndex()) {
                     this.setPageSubIndex(newIdx);
                     const type = this.tree[this.pageIndex][this.getPageSubIndex()];
@@ -135,6 +140,31 @@ export class PageTreeController {
         const shown = page.standIn();
         this.setPage(shown);
         return shown;
+    }
+
+    /**
+     * The next slot of the shown group in the direction that is available, wrapping in the group; the slot of the page
+     * shown when no other one is (the KLN 89 trainer, 2026-12-08, F7: the inner knob went from NAV 3 to NAV 1 past NAV 4
+     * in TK up without a track)
+     */
+    private nextAvailableSubIndex(direction: number): number {
+        const group = this.tree[this.pageIndex];
+        const start = this.getPageSubIndex();
+        let index = start;
+        do {
+            index = this.wrap(index + direction, group.length);
+        } while (index !== start && !this.isAvailable(group[index]));
+        return index;
+    }
+
+    /** Whether the knobs select the slot now: by its class's isAvailable, and always for a class without one */
+    private isAvailable(slot: PageSlot): boolean {
+        return slot.isAvailable === undefined || slot.isAvailable(this.props);
+    }
+
+    /** An index stepped past either end of a list of this length, brought back from the other end */
+    private wrap(index: number, length: number): number {
+        return (index % length + length) % length;
     }
 
     /** A new page of the slot, or the page that stands in for it (FourLinePage.standIn) */

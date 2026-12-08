@@ -1,7 +1,7 @@
-import {FSComponent, VNode} from '@microsoft/msfs-sdk';
+import {ComponentProps, FSComponent, VNode} from '@microsoft/msfs-sdk';
 import {FourLinePage} from '../../src/pages/FourLinePage';
 import {NO_CHILDREN, PageProps, UIElementChildren} from '../../src/pages/Page';
-import {CursorController, NO_CURSOR_CONTROLLER} from '../../src/pages/CursorController';
+import {CursorController, Field, NO_CURSOR_CONTROLLER} from '../../src/pages/CursorController';
 import {CyclicField} from '../../src/controls/selects/CyclicField';
 import {TextDisplay} from '../../src/controls/displays/TextDisplay';
 import {Button} from '../../src/controls/Button';
@@ -235,11 +235,27 @@ export class ScanTestPage extends FourLinePage {
     numPages = 2;
     /** +1 for a clockwise click of the pulled knob, -1 for a counterclockwise one */
     public readonly scans: number[] = [];
+    /** `pulled` or `pushed` for each call of scanPulled and scanPushed, with the knob's position the hardware had then */
+    public readonly knob: string[] = [];
+    /** For each call of shownAgain, the number of scans the page had taken before it */
+    public readonly shownAgainAt: number[] = [];
 
     constructor(props: PageProps) {
         super(props);
         this.children = new UIElementChildren({field: new InnerKnobButton('Field', () => undefined)});
         this.cursorController = new CursorController(this.children);
+    }
+
+    public scanPulled(): void {
+        this.knob.push(`pulled ${this.props.hardware.isScanPulled}`);
+    }
+
+    public scanPushed(): void {
+        this.knob.push(`pushed ${this.props.hardware.isScanPulled}`);
+    }
+
+    public shownAgain(): void {
+        this.shownAgainAt.push(this.scans.length);
     }
 
     /** Scans with the cursor off; with the cursor on it refuses, as a page without a scan of its own there */
@@ -308,6 +324,63 @@ export class StatusRowTestPage extends FourLinePage {
 
     render(): VNode {
         return pre(this.children.get('button').render(), rest(6));
+    }
+}
+
+/**
+ * A page that lends a field to row 3 of the status column, as NAV 4 does (design of session 12, section 8.6): a cyclic
+ * field `>One  ` / `>Two  ` after a button in the page area. The field is the page's child after the button, so the
+ * cursor reaches it from the button by the outer knob clockwise; the page does not render it, the status column does
+ */
+export class StatusFieldTestPage extends FourLinePage {
+    readonly pageType = 'NAV';
+    readonly pageNumber = 4;
+    readonly children: UIElementChildren<{ button: Button, row3: CyclicField }>;
+    readonly cursorController: CursorController;
+    /** The choice of the field */
+    public choice = 0;
+
+    constructor(props: PageProps) {
+        super(props);
+        this.children = new UIElementChildren({
+            button: new Button('Button', () => undefined),
+            row3: new CyclicField(['One  ', 'Two  '], 0, index => this.choice = index),
+        });
+        this.cursorController = new CursorController(this.children);
+    }
+
+    public statusRowField(): Field | null {
+        return this.children.get('row3');
+    }
+
+    render(): VNode {
+        return pre(this.children.get('button').render(), rest(6));
+    }
+}
+
+/**
+ * A page with text on the shifted grid of the map (design of session 12, section 7), as NAV 4 has it: nothing in the
+ * page area, `Range` from cell 7 of shifted row 3 and `Id` from cell 17 of shifted row 0
+ */
+export class MapGridTestPage extends FourLinePage {
+    readonly pageType = 'NAV';
+    readonly pageNumber = 4;
+    readonly children = NO_CHILDREN;
+    readonly cursorController = NO_CURSOR_CONTROLLER;
+
+    public hasPageBar(): boolean {
+        return false;
+    }
+
+    render(): VNode {
+        return pre();
+    }
+
+    public renderMapLayer(): VNode | null {
+        // The attributes as the JSX of a page passes them
+        const shifted = (row: string, column: string, text: string) => FSComponent.buildComponent('pre',
+            {'data-grid': 'map', 'data-row': row, 'data-column': column} as unknown as ComponentProps, text);
+        return FSComponent.buildComponent('div', null, shifted('3', '7', 'Range'), shifted('0', '17', 'Id'))!;
     }
 }
 

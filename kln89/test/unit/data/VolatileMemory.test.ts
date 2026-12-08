@@ -73,4 +73,26 @@ describe('VolatileMemory', () => {
         expect(page).toEqual({facility: null, ident: '', lastMatch: null, nearest: false, creation: null});
         expect(memory.bearingTo.usr).toBe(true);
     });
+
+    it('resets the state of NAV 4 in place at a power-on (the KLN 89 trainer, 2026-12-08)', () => {
+        const memory = newMemory();
+        const state = memory.nav4;
+        const fresh = {
+            sua: false, declutter: false, menuOpen: false, autoRangeNm: null, autoShownAtCursor: false, autoFrom: null,
+            autoLeg: null,
+        };
+        expect(state).toEqual(fresh);
+        state.sua = true;
+        state.declutter = true;
+        state.menuOpen = true;
+        state.autoRangeNm = 7;
+        state.autoShownAtCursor = true;
+        state.autoFrom = {} as typeof state.autoFrom;
+        state.autoLeg = {} as typeof state.autoLeg;
+
+        memory.reset({isPowered: true, timeSincePowerChange: 0});
+
+        expect(memory.nav4).toBe(state);
+        expect(state).toEqual(fresh);
+    });
 });

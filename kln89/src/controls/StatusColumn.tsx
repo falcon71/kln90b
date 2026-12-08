@@ -6,6 +6,8 @@ import {isTextCharacter, pageId, STATUS_COLUMNS} from "../Screen";
 import {TickController} from "@klncore/TickController";
 import {MessageHandler} from "@klncore/data/MessageHandler";
 import {isWptLightOn} from "@klncore/data/navdata/WaypointAlert";
+import {Field} from "../pages/CursorController";
+import {formatSpeed} from "../data/Format";
 
 /** One or two lines of at most six cells; the status column centers them */
 export type ScratchpadMessage = readonly [string] | readonly [string, string];
@@ -65,11 +67,8 @@ type StatusColumnChildTypes = {
 const INVALID_DISTANCE = '--.-';
 /** The ident of the active waypoint, invalid: nothing active */
 const INVALID_IDENT = '------';
-/**
- * The groundspeed without a fix, in the four cells of its digits. The trainer cannot lose its fix, so the dashes are a
- * call (the design of session 8a, section 10): two, under the tens and the ones, as a groundspeed below 100 fills them
- */
-const INVALID_GROUNDSPEED = '  --';
+/** The cells of the groundspeed's digits in row 1 */
+const GROUNDSPEED_CELLS = 4;
 /** The largest number the four cells of the distance and the groundspeed hold */
 const MAX_FOUR_CELLS = 9999;
 /** The large digit 0 of the distance (docs/font.md, large-0 to large-9); the others follow it */
@@ -105,6 +104,13 @@ function center(line: string): string {
  * active waypoint, or the groundspeed in place of the ident, the prompts and the mode, and the page id of the page in
  * the page area. A scratchpad message takes rows 2
  * and 3 for a while; what it replaces is hidden and not covered (KLN89B.scss).
+ *
+ * A page may lend a field to row 3 (FourLinePage.statusRowField; NAV 4, design of session 12, section 8.6). The column
+ * renders the field into a slot of its own in row 3, inside its one placed element, and hides its own row 3 while the
+ * field shows: the field then stands where the page id stands, needs no placed element of its own (which could not
+ * stand inside the column's), and goes under the scratchpad with the rest of rows 2 and 3. The page lists the field
+ * among its children, so the page's cursor stops at it and the page's display tick ticks it, which gives it the
+ * cursor's looks of its kind (FieldLook.ts); the column only renders it, again when the field changes.
  */
 export class StatusColumn implements UiElement {
 
@@ -120,6 +126,12 @@ export class StatusColumn implements UiElement {
     private readonly promptRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     /** Rows 2 and 3 without a scratchpad message: the prompts, the mode and the page id */
     private readonly rowsRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    /** Row 3 of the column's own: the page id, *CRSR* or *KYBD*, or the page's own row */
+    private readonly ownRow3Ref: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    /** Row 3 when the page lends a field: the field, rendered by the column */
+    private readonly fieldRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    /** The field rendered into fieldRef, null for none */
+    private renderedField: Field | null = null;
     private readonly scratchpadRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
 
     /** The message the next tick shows, and the ticks it still shows for */
@@ -155,7 +167,8 @@ export class StatusColumn implements UiElement {
                 <span ref={this.rowsRef}>
                     <span ref={this.promptRef} class={this.prompt(false).inverted ? 'inverted' : ''}>{this.prompt(false).text}</span>
                     {`${MODE}\n`}
-                    {this.children.get('pageId').render()}
+                    <span ref={this.ownRow3Ref}>{this.children.get('pageId').render()}</span>
+                    {this.renderField()}
                 </span>
                 <span ref={this.scratchpadRef} class="inverted d-none"></span>
             </pre>
@@ -189,6 +202,35 @@ export class StatusColumn implements UiElement {
         this.tickPrompt(blink);
         this.tickLamps(blink);
         this.children.get('pageId').text = this.row3();
+        this.tickField();
+    }
+
+    /**
+     * The slot of the page's row 3 field, with the field the page lends now rendered into it, hidden without one. At the
+     * first render only; the display tick renders a new field into the slot
+     */
+    private renderField(): VNode {
+        const field = this.shownPage().statusRowField();
+        this.renderedField = field;
+        return <span ref={this.fieldRef} class={field === null ? 'd-none' : ''}>{field === null ? null : field.render()}</span>;
+    }
+
+    /** Renders the field the page lends when it is another than the one shown, and shows it in place of the own row 3 */
+    private tickField(): void {
+        if (!TickController.checkRef(this.ownRow3Ref, this.fieldRef)) {
+            return;
+        }
+        const field = this.shownPage().statusRowField();
+        if (field !== this.renderedField) {
+            this.fieldRef.instance.innerHTML = '';
+            const node = field === null ? null : field.render();
+            if (node !== null) {
+                FSComponent.render(node, this.fieldRef.instance);
+            }
+            this.renderedField = field;
+        }
+        this.fieldRef.instance.classList.toggle('d-none', field === null);
+        this.ownRow3Ref.instance.classList.toggle('d-none', field !== null);
     }
 
     /**
@@ -235,10 +277,7 @@ export class StatusColumn implements UiElement {
         if (this.shownPage().showsActiveWaypoint()) {
             const gps = this.props.gps;
             const unitFormat = this.props.unitFormat;
-            const speed = gps.isValid()
-                ? String(Math.min(Math.round(unitFormat.speed(gps.groundspeed)), MAX_FOUR_CELLS)).padStart(4, ' ')
-                : INVALID_GROUNDSPEED;
-            return speed + unitFormat.speedUnit();
+            return formatSpeed(gps.isValid() ? unitFormat.speed(gps.groundspeed) : null, GROUNDSPEED_CELLS) + unitFormat.speedUnit();
         }
         const active = this.props.memory.nav.activeWaypoint.getActiveWpt();
         return active === null ? INVALID_IDENT : active.icaoStruct.ident.padEnd(STATUS_COLUMNS, ' ');

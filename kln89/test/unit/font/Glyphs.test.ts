@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import {describe, expect, it} from 'vitest';
 import fs from 'fs';
-import {ASCII_WITHOUT_GLYPH} from '../../../src/Screen';
+import {ASCII_WITHOUT_GLYPH, ORIENTATION_ARROW, XTK_LEFT, XTK_RIGHT} from '../../../src/Screen';
 import {CELL_COLUMNS, CELL_ROWS, dotsOfText, EVIDENCE, type Glyph, readGlyphs} from '../../../tools/font/glyphs.mjs';
 
 const BLANK = '.......';
@@ -124,6 +124,50 @@ describe('the glyph tables', () => {
         expect(glyph.rows).toEqual([BLANK, ...glyphRows, BLANK]);
         expect(glyph.evidence).toContain('trainer');
         expect(glyph.evidence).not.toContain('guide');
+    });
+
+    // KLN 89 trainer, NAV 4 (2026-12-08, docs/kln89-trainer-data/2026-12-08/report-session-12-nav4.md, sections 4 and 5, F5)
+    it("the trainer's map C is three columns", () => {
+        const glyph = glyphNamed(map, 'C');
+        expect(glyph.rows).toEqual(['....', '....', '....', '..##', '.#..', '.#..', '.#..', '..##', '....']);
+        expect(glyph.evidence).toContain('trainer');
+        expect(glyph.evidence).not.toContain('guide');
+    });
+
+    it("the cross-track arrows are the trainer's", () => {
+        const right = glyphNamed(matrix, 'xtk-right');
+        const left = glyphNamed(matrix, 'xtk-left');
+        expect([right.codePoint, left.codePoint]).toEqual([0xE023, 0xE022]);
+        expect([XTK_RIGHT, XTK_LEFT]).toEqual([String.fromCodePoint(0xE023), String.fromCodePoint(0xE022)]);
+        expect(right.rows).toEqual([BLANK, BLANK, '....#..', '....##.', '.######', '....##.', '....#..', BLANK, BLANK]);
+        expect(left.rows).toEqual([BLANK, BLANK, '...#...', '..##...', '.######', '..##...', '...#...', BLANK, BLANK]);
+        expect(left.evidence).toEqual(['trainer']);
+        expect(right.evidence).toEqual(['trainer']);
+    });
+
+    it("the orientation arrow of the map's menu is the up arrow one dot column left (section 7, dumps D1 to D3)", () => {
+        const arrow = glyphNamed(matrix, 'orientation-arrow');
+        expect(arrow.codePoint).toBe(0xE024);
+        expect(ORIENTATION_ARROW).toBe(String.fromCodePoint(0xE024));
+        // N up: the arrow in dot columns 56 to 60 of the display, the tip on 58; cell 8 starts at column 56
+        expect(arrow.rows).toEqual([BLANK, '..#....', '.###...', '#.#.#..', '..#....', '..#....', '..#....', '..#....', BLANK]);
+        expect(arrow.rows.map(row => '.' + row.substring(0, 6))).toEqual(glyphNamed(matrix, 'arrow-up').rows);
+        expect(arrow.evidence).toEqual(['trainer']);
+    });
+
+    it("label-dtk is the trainer's narrow DTK", () => {
+        // Two cells: the picture is 14 columns, one half in each
+        const halves = [glyphNamed(matrix, 'label-dtk.1'), glyphNamed(matrix, 'label-dtk.2')];
+        expect(halves.map(glyph => glyph.codePoint)).toEqual([0xE016, 0xE017]);
+        expect(halves[0].rows.map((row, index) => row + halves[1].rows[index])).toEqual([
+            '..............', '..............',
+            '.###..###.#..#', '.#..#..#..#.#.', '.#..#..#..##..', '.#..#..#..#.#.', '.###...#..#..#',
+            '..............', '..............',
+        ]);
+        for (const glyph of halves) {
+            expect(glyph.evidence).toContain('trainer');
+            expect(glyph.evidence).not.toContain('guide');
+        }
     });
 
     it('draws the large 3 and the large 4 as the trainer does', () => {

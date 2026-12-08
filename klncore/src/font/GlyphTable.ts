@@ -1,11 +1,6 @@
 // Shipped code (the units' tests and build tools read the glyph tables with it) and loaded by the build tools through
 // Node's type stripping: erasable syntax only, and no import at all, not even a Node one.
 
-/** The dot columns of a cell of the display. A normal glyph uses columns 1 to 5 */
-export const CELL_COLUMNS = 7;
-/** The dot rows of a cell of the display. A normal glyph uses rows 1 to 7 */
-export const CELL_ROWS = 9;
-
 /** One cell of the matrix font, or one picture of the map font. A row is a string of '#' (lit) and '.' */
 export interface Glyph {
     codePoint: number;
@@ -28,10 +23,10 @@ const PICTURE_ROW = /^[#.]+$/;
  * @param cellColumns the width of a cell in the matrix font: a picture of several cells is cut into one glyph per
  *        cell, each with its own code point. null for the map font, where a glyph is as wide as its picture.
  * @param evidence the words a glyph's header may name as its evidence; each unit passes its own
- * @param pictureRows the number of rows of every picture: the KLN 89's cell has CELL_ROWS, a table of another unit
- *        may have its own. A header may also name attributes, left=<n> and advance=<n>, in a table without cells.
+ * @param pictureRows the number of rows of every picture; each unit passes its own. A header may also name attributes,
+ *        left=<n> and advance=<n>, in a table without cells.
  */
-export function parseGlyphs(text: string, cellColumns: number | null, evidence: readonly string[], pictureRows: number = CELL_ROWS): Glyph[] {
+export function parseGlyphs(text: string, cellColumns: number | null, evidence: readonly string[], pictureRows: number): Glyph[] {
     const lines = text.split(/\r?\n/);
     const glyphs: Glyph[] = [];
     const usedCodePoints = new Set<number>();

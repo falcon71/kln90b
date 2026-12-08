@@ -506,7 +506,7 @@ export class MapPixelContext {
      */
     public drawIcon(centerX: number, centerY: number, text: string) {
         const left = this.symbolLeft(centerX, text);
-        const top = this.symbolTop(centerY);
+        const top = this.symbolTop(centerY, text);
         this.stamp(text, left, top, 0, this.glyphs.pictureRows, true);
         this.stamp(text, left, top, 0, this.glyphs.pictureRows, false);
         const box = this.symbolLitBox(centerX, centerY, text, this.symbolBox);
@@ -539,21 +539,26 @@ export class MapPixelContext {
     /**
      * The first column of a symbol's pictures. A glyph fills columns 0 to 4 of its picture; the sixth is the spacing to
      * the next one and is left out of the centering (#446). The NDB ( is 4 pixels wide and the aircraft # 4 pixels
-     * high, so those two cannot sit exactly on the center
+     * high, so those two cannot sit exactly on the center. A unit whose pictures are placed otherwise overrides it
      */
-    private symbolLeft(centerX: number, text: string): number {
+    protected symbolLeft(centerX: number, text: string): number {
         return Math.floor(centerX - this.glyphs.textWidth(text) / 2) + 1;
     }
 
-    /** The first row of a symbol's pictures: their middle row goes on the center, so that they stay on whole pixels */
-    private symbolTop(centerY: number): number {
+    /**
+     * The first row of a symbol's pictures: their middle row goes on the center, so that they stay on whole pixels. A
+     * unit whose pictures are placed otherwise overrides it
+     * @param centerY
+     * @param text the symbol
+     */
+    protected symbolTop(centerY: number, text: string): number {
         return centerY - Math.floor(this.glyphs.pictureRows / 2);
     }
 
     /** The box of the lit pixels of a symbol drawn at (centerX, centerY); left > right when it has none */
     private symbolLitBox(centerX: number, centerY: number, text: string, box: LitBox): LitBox {
         const left = this.symbolLeft(centerX, text);
-        const top = this.symbolTop(centerY);
+        const top = this.symbolTop(centerY, text);
         box.left = Number.MAX_SAFE_INTEGER;
         box.right = Number.MIN_SAFE_INTEGER;
         box.top = Number.MAX_SAFE_INTEGER;

@@ -1,7 +1,7 @@
 import {DisplayComponent, Facility, VNode} from "@microsoft/msfs-sdk";
 import {PageProps, UiElement, UIElementChildren} from "./Page";
 import {PageType} from "../Screen";
-import {CursorController, EnterResult} from "./CursorController";
+import {CursorController, EnterResult, Field} from "./CursorController";
 
 /**
  * A page of the page area: 16 cells by 4 rows, right of the status column (3-8). SixLineHalfPage on the KLN 90B, whose
@@ -196,6 +196,51 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
 
     /** Six cells that stand in the bottom row of the status column in place of the page id and *CRSR*; null for none */
     public statusRow(): string | null {
+        return null;
+    }
+
+    /**
+     * A field the status column shows in its row 3, cells 0 to 5, in place of the page id, `*CRSR*` and `*KYBD*`, and
+     * hides while a scratchpad message shows (NAV 4's choice of groundspeed, ETE, cross-track and DTK; design of session
+     * 12, section 8.6). The status column renders it; the page lists it among its children, so that it is one of the
+     * page's cursor stops and the page's display tick ticks it, which gives it the cursor's looks of its kind. Null by
+     * default: the column then shows its own row 3
+     */
+    public statusRowField(): Field | null {
+        return null;
+    }
+
+    /**
+     * The inner knob was pulled out (scan), and `props.hardware.isScanPulled` is already true; scanPushed: pushed in, and
+     * it is false. MainPage tells only the page in the page area, and not while a full-screen page shows: a page that is
+     * shown again after another one reads the knob's position from the hardware. The default does nothing (NAV 4 shows
+     * and removes its scan field; design of session 12, section 8.8)
+     */
+    public scanPulled(): void {
+    }
+
+    public scanPushed(): void {
+    }
+
+    /**
+     * A page pushed over this one closed, and this one shows again (MainPage.popPage): told before the next event acts on
+     * it (a knob that closes a pushed page acts on this one after this call) or in the display tick that draws it,
+     * whichever comes first. Not told when another page was pushed over it or replaced it in the meantime (NRST and MSG
+     * drop a pushed page and push another at once), nor under a full-screen page. The default does nothing (NAV 4 puts
+     * its scan field back on the active waypoint; the KLN 89 trainer, 2026-12-08, section 9)
+     */
+    public shownAgain(): void {
+    }
+
+    /**
+     * The page's elements outside the page area, which MainPage renders beside the page area whenever it renders the
+     * page, and hides with it: text on the shifted grid of the map, each element with `data-grid="map"`, `data-row` and
+     * a `data-column` of 7 to 22, placed from the screen (KLN89B.scss), and NAV 4's canvas. The page area itself is a
+     * placed element, so nothing placed can stand inside it. Its text lies over the cells of the text rows of the page
+     * area, which the page then leaves undrawn (the screen reader of the tests refuses both in one cell). Null by
+     * default: nothing
+     */
+    public renderMapLayer(): VNode | null {
         return null;
     }
 

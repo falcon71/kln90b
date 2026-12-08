@@ -170,6 +170,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
 
     readonly children = NO_CHILDREN; //MainPage directs the ticks itself
     private readonly pageRef: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
+    /** The page's map layer (FourLinePage.renderMapLayer): not placed itself, so that what is in it is placed from the screen */
+    private readonly mapLayerRef: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
     private readonly pageBarRef: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
     private readonly dividerRef: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
     private readonly overlayRef: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
@@ -177,6 +179,11 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     private readonly overlayStack = new OverlayStack();
     private rerenderPage = false;
     private rerenderOverlayPage = false;
+    /**
+     * The page a pop left on top, until the next event or display tick, whichever comes first, tells it that it shows
+     * again (tellUncoveredPage)
+     */
+    private uncoveredPage: FourLinePage | null = null;
     private readonly statusColumn: StatusColumn;
     private readonly pageTreeController: PageTreeController;
 
@@ -210,6 +217,9 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
                 <pre ref={this.dividerRef} class={frameClass('')} data-row="0" data-column={String(STATUS_COLUMNS)}>{DIVIDER}</pre>
                 <div ref={this.pageRef} class={frameClass('')} data-row="0" data-column={String(PAGE_AREA_COLUMN)}>
                     {this.getPage().render()}
+                </div>
+                <div ref={this.mapLayerRef} class={frameClass('')}>
+                    {this.getPage().renderMapLayer()}
                 </div>
                 <div ref={this.overlayRef} class={overlay === null ? 'd-none' : ''} data-row="0" data-column="0">
                     {overlay === null ? null : overlay.render()}
@@ -254,16 +264,31 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     /**
      * Closes and destroys a pushed page; the page beneath shows from the next display tick when it was on top. A pushed
      * page that closes itself names itself, so that a page pushed over it in the meantime stays (NRST pushes the menu
-     * over any page, also over one that waits for an async answer, the creation of a user waypoint)
+     * over any page, also over one that waits for an async answer, the creation of a user waypoint). A pop of the page on
+     * top tells the page it leaves on top that it shows again (tellUncoveredPage)
      * @param page the page to close; the page on top when none is given
      * @throws Error for the base page and for a page that is not in the stack
      */
     public popPage(page?: FourLinePage): void {
         if (page === undefined) {
             this.pageStack.pop();
-            this.rerenderPage = true;
-        } else if (this.pageStack.remove(page)) {
-            this.rerenderPage = true;
+        } else if (!this.pageStack.remove(page)) {
+            return;
+        }
+        this.rerenderPage = true;
+        this.uncoveredPage = this.getPage();
+    }
+
+    /**
+     * Tells the page a pop left on top that it shows again, if it is still on top and no full-screen page covers it, and
+     * forgets it either way: before an event acts on it (a knob that closed a pushed page, popAndDispatch) or in the
+     * display tick that draws it. NRST and MSG drop a pushed page and push another at once, so the page is not told
+     */
+    private tellUncoveredPage(): void {
+        const page = this.uncoveredPage;
+        this.uncoveredPage = null;
+        if (page !== null && page === this.getPage() && this.getOverlayPage() === null) {
+            page.shownAgain();
         }
     }
 
@@ -382,9 +407,12 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * the page beneath, until a page handles it: the KLN 89 trainer does so, as the KLN 90B's MainPage notes
      * (kln90b/docs/architecture.md, "MainPage dispatch rules"). The pulled inner knob goes only to the page's scan handler
      * and never pops a page here, as on the KLN 90B: a working assumption. A page's own scan handler may pop it
-     * (popAndDispatch): the Direct To page does with its cursor off (the trainer, 2026-12-07).
+     * (popAndDispatch): the Direct To page does with its cursor off (the trainer, 2026-12-07). Pulling the knob out and
+     * pushing it in (EVT_SCAN) is told to the page in the page area, with the cursor off or on (FourLinePage.scanPulled,
+     * scanPushed; NAV 4's scan field, design of session 12, section 8.8).
      */
     onInteractionEvent(evt: string): boolean {
+        this.tellUncoveredPage();
         const overlay = this.getOverlayPage();
         if (overlay !== null) {
             return this.onOverlayEvent(overlay, evt);
@@ -456,6 +484,14 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
                     return true;
                 }
                 return page.innerLeft() || this.popAndDispatch(evt);
+            case EVT_SCAN:
+                //KLN89BCore has set the knob's position before the event comes here
+                if (this.props.hardware.isScanPulled) {
+                    page.scanPulled();
+                } else {
+                    page.scanPushed();
+                }
+                return true;
             case EVT_NRST:
                 return this.nearestPressed(page);
             case EVT_DCT:
@@ -659,6 +695,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     }
 
     tick(blink: boolean): void {
+        this.tellUncoveredPage();
         const overlay = this.getOverlayPage();
         if (this.rerenderOverlayPage) {
             this.overlayRef.instance.innerHTML = "";
@@ -670,6 +707,11 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         if (this.rerenderPage) {
             this.pageRef.instance.innerHTML = "";
             FSComponent.render(this.getPage().render(), this.pageRef.instance);
+            this.mapLayerRef.instance.innerHTML = "";
+            const mapLayer = this.getPage().renderMapLayer();
+            if (mapLayer !== null) {
+                FSComponent.render(mapLayer, this.mapLayerRef.instance);
+            }
             this.pageBarRef.instance.style.left = this.pageBarLeft();
             this.rerenderPage = false;
         }
@@ -678,6 +720,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         this.overlayRef.instance.classList.toggle('d-none', frameShown);
         this.dividerRef.instance.classList.toggle('d-none', !frameShown);
         this.pageRef.instance.classList.toggle('d-none', !frameShown);
+        this.mapLayerRef.instance.classList.toggle('d-none', !frameShown);
         this.pageBarRef.instance.classList.toggle('d-none', !this.isPageBarShown());
         this.statusColumn.isVisible = frameShown;
 

@@ -1,9 +1,15 @@
 /// <reference types="node" />
 // Loaded by the unit's rollup config through Node's type stripping: erasable syntax only.
 import {readFileSync} from "node:fs";
-import {CELL_COLUMNS, CELL_ROWS, type Glyph, parseGlyphs} from "../../../klncore/src/font/GlyphTable.ts";
+import {type Glyph, parseGlyphs} from "../../../klncore/src/font/GlyphTable.ts";
 
-export {CELL_COLUMNS, CELL_ROWS, type Glyph, parseGlyphs};
+export {type Glyph, parseGlyphs};
+
+/** The dot columns of a cell of the display. A normal glyph uses columns 1 to 5 */
+export const CELL_COLUMNS = 7;
+/** The dot rows of a cell of the display. A normal glyph uses rows 1 to 7 */
+export const CELL_ROWS = 9;
+
 /**
  * What a glyph's picture rests on, best first: a photo of a real unit, the KLN 89 trainer read dot by dot, or only the
  * figures of the Pilot's Guide, which are not exact.

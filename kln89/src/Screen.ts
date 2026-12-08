@@ -5,6 +5,14 @@
 export const DOT_WIDTH_PX = 5;
 export const DOT_HEIGHT_PX = 6;
 
+/**
+ * The diameter of a lit dot as a part of the dot pitch, and the color of a lit dot: `$dot-diameter` and `$lit` of the
+ * stylesheet, and `DOT_DIAMETER` of the font tool. NAV 4's map paints its dots with them (controls/map/DotPainter.ts), so
+ * that they look as the font's dots; a test holds the three together
+ */
+export const DOT_DIAMETER = 0.8;
+export const LIT_COLOR = '#ffe45e';
+
 /** The size of a cell on the panel in pixels: 7 dot columns by 9 dot rows (docs/font.md) */
 export const CELL_WIDTH_PX = 7 * DOT_WIDTH_PX;
 export const CELL_HEIGHT_PX = 9 * DOT_HEIGHT_PX;
@@ -41,6 +49,20 @@ export const LOGO_AIRPLANE_TOP = '\uE060\uE061';
 export const LOGO_AIRPLANE = '\uE062\uE063\uE064\uE065\uE066';
 /** The unit k/h of the speed with kilometers (SET 8, 3-58): two cells (KLN 89 trainer, 2026-12-05) */
 export const UNIT_KPH = '\uE072\uE073';
+
+/**
+ * The arrow after the cross-track distance in the status column of NAV 4 (cell 5 of row 3): the way to steer toward the
+ * course. XTK_LEFT shows with the aircraft right of the course, XTK_RIGHT with it left of it (KLN 89 trainer,
+ * 2026-12-08, report-session-12-nav4.md, section 5 and F5)
+ */
+export const XTK_LEFT = '\uE022';
+export const XTK_RIGHT = '\uE023';
+
+/**
+ * The up arrow after N, DTK and TK in the orientation item of NAV 4's menu, one dot column left of `arrow-up` (KLN 89
+ * trainer, 2026-12-08, report-session-12-nav4.md, section 7)
+ */
+export const ORIENTATION_ARROW = '\uE024';
 
 /** The page types, in the order of their names on the bezel below the display (3-12) */
 export const PAGE_TYPES = ['APT', 'VOR', 'NDB', 'INT', 'USR', 'ACT', 'NAV', 'FPL', 'CAL', 'SET', 'OTH'] as const;

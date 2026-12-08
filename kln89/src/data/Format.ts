@@ -77,6 +77,33 @@ export function formatBearing3(deg: number | null): string {
     return String(whole).padStart(3, ' ');
 }
 
+/**
+ * A course in three digits with leading zeros, rounded to a whole degree and from 0 to 359; dashes for null. NAV 4's
+ * DTK in status row 3 and the value of its menu's orientation item (the KLN 89 trainer, 2026-12-08,
+ * report-session-12-nav4.md, sections 5 and 7: `086`, `095`)
+ */
+export function formatCourse3(deg: number | null): string {
+    if (deg === null || !Number.isFinite(deg)) {
+        return '---';
+    }
+    const whole = Math.round(((deg % 360) + 360) % 360) % 360;
+    return String(whole).padStart(3, '0');
+}
+
+/**
+ * A speed as a whole number right-aligned in its cells, clamped at the largest number they hold. Without a value two
+ * dashes, under the tens and the ones, as a speed below 100 fills them: the trainer cannot lose its fix, so the dashes
+ * are a call (the design of session 8a, section 10). The unit is the caller's
+ * @param value the speed in the unit shown, or null
+ * @param cells the cells of the digits
+ */
+export function formatSpeed(value: number | null, cells: number): string {
+    if (value === null || !Number.isFinite(value)) {
+        return '--'.padStart(cells, ' ');
+    }
+    return String(Math.min(Math.round(value), Math.pow(10, cells) - 1)).padStart(cells, ' ');
+}
+
 /** The ETE without a value; NAV 3's ETA is dashed where it is */
 export const INVALID_ETE = '--:--';
 

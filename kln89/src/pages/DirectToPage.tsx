@@ -30,8 +30,9 @@ const PAGE_ID = 'DIR'.padEnd(STATUS_COLUMNS, ' ');
  *
  * - **The default ident** (3-33): the waypoint the page beneath shows (FourLinePage.shownWaypoint: the waypoint under
  *   the cursor on FPL 0, rule 1; a waypoint page, nearest and ACT included, rule 3), else the active waypoint (rule 4),
- *   else blank. Rule 2 (NAV 4) comes with session 12. A default from FPL 0 or an ACT page, and the active waypoint of a
- *   plan leg or a Direct To to a plan waypoint, keeps its index in FPL 0 (FourLinePage.shownFplIdx), and flying that
+ *   else blank. Rule 2: NAV 4 offers the waypoint of its scan field (Nav4Page). A default from FPL 0, an ACT page or
+ *   NAV 4, and the active waypoint of a plan leg or a Direct To to a plan waypoint, keeps its index in FPL 0
+ *   (FourLinePage.shownFplIdx), and flying that
  *   default unchanged flies that copy of a waypoint the plan holds twice (#493: the KLN 89 trainer, 2026-11-27, for the
  *   ACT page and the recentering; design of session 10, section 11.4). Any other waypoint, a typed one included, is
  *   flown by its facility, whose first copy in FPL 0 the engine finds. A Direct To to a waypoint of FPL 0 resumes the

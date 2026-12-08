@@ -27,7 +27,19 @@ export type KLN89BUserSettingsTypes = CoreUserSettingsTypes & {
     lastApt: string;
     /** The last user waypoint the USR pages showed, an ICAO in the format V2; empty for none */
     lastUsr: string;
+    /** NAV 4's range in NM, 0 for AUTO (the KLN 89 trainer, 2026-12-08; design of session 12, section 8.10) */
+    nav4Range: number;
+    /** NAV 4's orientation: north up, desired track up, track up */
+    nav4Orientation: Nav4Orientation;
+    /** NAV 4's VOR layer and airport layer */
+    nav4Vor: boolean;
+    nav4Apt: boolean;
+    /** NAV 4's row 3: 0 groundspeed, 1 ETE, 2 cross-track, 3 DTK */
+    nav4Row3: 0 | 1 | 2 | 3;
 }
+
+/** The orientations of NAV 4 */
+export type Nav4Orientation = 'N' | 'DTK' | 'TK';
 
 export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSettingsTypes> {
 
@@ -124,6 +136,26 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
             {
                 name: "nearestAptSurface", //SET 6: HRD or ANY (3-28); the trainer was found in ANY, the factory value is not known
                 defaultValue: SURFACE_HRD_SFT,
+            },
+            {
+                name: "nav4Range", //NAV 4: the range in NM, 0 for AUTO
+                defaultValue: 0,
+            },
+            {
+                name: "nav4Orientation",
+                defaultValue: 'N' as Nav4Orientation,
+            },
+            {
+                name: "nav4Vor",
+                defaultValue: false,
+            },
+            {
+                name: "nav4Apt",
+                defaultValue: false,
+            },
+            {
+                name: "nav4Row3",
+                defaultValue: 0 as 0 | 1 | 2 | 3,
             },
         ]);
     }
