@@ -3,7 +3,6 @@ import {EventBus, ICAO, UserFacility, UserFacilityType} from '@microsoft/msfs-sd
 import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
 import {ActualFacilityClient, KLNFacilityLoader} from '@klncore/data/navdata/KLNFacilityLoader';
 import {KLN90BUserFlightplansSettings} from '../../../src/settings/KLN90BUserFlightplans';
-import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 import {UserFlightplanPersistor} from '../../../src/settings/UserFlightplanPersistor';
 import {MessageHandler} from '@klncore/data/MessageHandler';
 import {Flightplan, KLNLegType} from '@klncore/data/flightplan/Flightplan';
@@ -30,9 +29,6 @@ const user = {
 repo.add(user);
 const loader = new KLNFacilityLoader(new MemoryFacilityClient([kaaa, abc, xy, fixa]) as unknown as ActualFacilityClient, repo);
 
-const userSettings = new KLN90BUserSettings(bus);
-userSettings.getSetting('userDataFormat').set(2);
-
 // The literals are laid out by hand, one 19 character cell group per leg
 const A_KAAA = 'A          KAAA    ';
 const N_XY = 'NK2        XY      ';
@@ -40,7 +36,7 @@ const W_FIXA = 'WK1        FIXA    ';
 const U_MYWPT = 'UXX        MYWPT   ';
 
 function persistor(): UserFlightplanPersistor {
-    return new UserFlightplanPersistor(bus, loader, new MessageHandler(), userSettings);
+    return new UserFlightplanPersistor(bus, loader, new MessageHandler());
 }
 
 beforeEach(() => {

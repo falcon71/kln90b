@@ -82,7 +82,7 @@ const DEFAULTS: Record<string, unknown> = {
     tri1To: '', // #192
     tri3From: '', // #192
     tri3To: '', // #192
-    userDataFormat: 0,
+    userDataFormat: 2, // #575: V2 is the only format
 };
 
 describe('persisted user setting keys', () => {

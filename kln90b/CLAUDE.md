@@ -65,9 +65,9 @@ change what they mean; add new ones instead:
   (`KlnEfbLoader`) with its SID, STAR and approach where the unit can take them, and the route request is answered
   from FPL 0 in the SDK's `FlightPlanRoute` format (`KlnEfbSaver`), but only with `Output.WriteGPSSimVars` set. A
   synced route is ignored while the data output has failed.
-- **Persisted user data** (setting keys, the V1/V2 waypoint and flight-plan string formats). Users keep their data
-  across
-  versions. Add keys with defaults; never repurpose a key or break the V1 loaders.
+- **Persisted user data** (setting keys, the V2 waypoint and flight-plan string formats). Users keep their data
+  across versions. Add keys with defaults; never repurpose a key or break the V2 loaders. The V1 format of version 1
+  is no longer read (#575): such data fails the restore and is wiped with `USER DATA LOST`.
 - If you change any of these, the wiki pages (panel.xml customization, External Annunciators, Autopilot, RMI,
   CDI/HSI, Hot Swapping, Accessing the Flight Plan, FAQ for the EFB sync) need the same change.
 

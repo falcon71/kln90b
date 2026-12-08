@@ -128,6 +128,10 @@ export type KLN90BUserSettingsTypes = CoreUserSettingsTypes & {
     tri3From: string,
     tri3To: string,
 
+    /**
+     * The format of the user waypoint and flight plan slots. 2 (V2) is the only format and the default (#575): the slots
+     * are read as V2 whatever the value says, and the V1 data of version 1, which never had the key, does not parse
+     */
     userDataFormat: number,
 }
 
@@ -439,7 +443,7 @@ export class KLN90BUserSettings extends DefaultUserSettingManager<KLN90BUserSett
             },
             {
                 name: "userDataFormat",
-                defaultValue: 0,
+                defaultValue: 2, //#575
             },
         ]);
     }

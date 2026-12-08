@@ -18,6 +18,11 @@ describe('user waypoint persistor restore', () => {
     // One persistor for the describe: it stays subscribed to the repository for the rest of the file, so a second one
     // built by the second test would be a persistor that does not ignore the sync
     let setup: { saveManager: KLN90BSettingSaveManager, persistor: UserWaypointPersistor } | undefined;
+    const userWaypointCount = () => {
+        let count = 0;
+        repo.forEach(() => count++);
+        return count;
+    };
 
     beforeEach(() => {
         const all: Facility[] = [];
@@ -29,21 +34,23 @@ describe('user waypoint persistor restore', () => {
     });
 
     /**
-     * Stores a user VOR in wpt0 and a supplementary waypoint in wpt1 (format 2, or the same two in format 1 for
-     * `format` 1), builds the save manager with load and autosave and the persistor, and restores. Returns the spy on
-     * SetStoredData that was installed just before the restore, so it counts only the writes of the restore.
+     * Stores a user VOR in wpt0 and a supplementary waypoint in wpt1, builds the save manager with load and autosave and
+     * the persistor, and restores. Returns the spy on SetStoredData that was installed just before the restore, so it
+     * counts only the writes of the restore.
      */
-    function restoreFromStorage(format: 1 | 2 = 2) {
+    function restoreFromStorage(userDataFormat?: number) {
         const data = simEnv().storage.data;
-        data.set(K + 'userDataFormat', String(format));
-        data.set(K + 'wpt0', JSON.stringify(format === 2 ? 'VXX        ABC     +4730.00+00854.00+114.30+02' : 'VXX    ABC  +4730.00+00854.00+114.30+02'));
-        data.set(K + 'wpt1', JSON.stringify(format === 2 ? 'WXX        USRA    +4730.00-00815.50' : 'WXX    USRA +4730.00-00815.50'));
+        if (userDataFormat !== undefined) {
+            data.set(K + 'userDataFormat', String(userDataFormat));
+        }
+        data.set(K + 'wpt0', JSON.stringify('VXX        ABC     +4730.00+00854.00+114.30+02'));
+        data.set(K + 'wpt1', JSON.stringify('WXX        USRA    +4730.00-00815.50'));
 
         if (setup === undefined) {
             const userSettings = new KLN90BUserSettings(bus);
             setup = {
                 saveManager: new KLN90BSettingSaveManager(bus, userSettings),
-                persistor: new UserWaypointPersistor(bus, repo, userSettings),
+                persistor: new UserWaypointPersistor(bus, repo),
             };
         }
         setup.saveManager.load('KLN TEST.profile_1');
@@ -58,7 +65,7 @@ describe('user waypoint persistor restore', () => {
     // docs/architecture.md Core 7: the user waypoints stored in wpt0 to wpt249 are restored into the repository. This is
     // the setup of the pin below, asserting what works today: both slots arrive in the repository
     it('restores the stored waypoints into the repository', () => {
-        restoreFromStorage();
+        restoreFromStorage(2);
 
         const vor = repo.get(ICAO.value('V', 'XX', '', 'ABC'))!;
         expect(vor.lat).toBeCloseTo(47.5, 6);
@@ -72,24 +79,44 @@ describe('user waypoint persistor restore', () => {
     // 1781156 ("Do not write user waypoints while importing them"): the sync that adding a restored waypoint fires must
     // not rewrite all slots in the saved data, because a crash during a restore would lose waypoints (#103)
     it('does not write storage while restoring (1781156) (#103)', () => {
-        const spy = restoreFromStorage();
+        const spy = restoreFromStorage(2);
 
         expect(spy).not.toHaveBeenCalled();
         expect(repo.get(ICAO.value('V', 'XX', '', 'ABC'))).toBeDefined(); // the restore itself ran
     });
 
-    it('does not write storage while restoring a version 1 file either (#103)', () => {
-        const spy = restoreFromStorage(1);
-
-        expect(spy).not.toHaveBeenCalled();
+    // #575: the slots are read as V2 whatever the format says, a store without the setting included (the default is 2)
+    it('reads V2 slots whatever userDataFormat says (#575)', () => {
+        restoreFromStorage(0);
         expect(repo.get(ICAO.value('V', 'XX', '', 'ABC'))).toBeDefined();
         expect(repo.get(ICAO.value('W', 'XX', '', 'USRA'))).toBeDefined();
+    });
+
+    it('reads V2 slots of a store without userDataFormat (#575)', () => {
+        restoreFromStorage();
+        expect(repo.get(ICAO.value('V', 'XX', '', 'ABC'))).toBeDefined();
+        expect(repo.get(ICAO.value('W', 'XX', '', 'USRA'))).toBeDefined();
+    });
+
+    // #575: a V1 slot does not parse, and the restore throws before it adds any waypoint
+    it('throws on a V1 slot and adds no waypoint (#575)', () => {
+        restoreFromStorage(2);
+        const all: Facility[] = [];
+        repo.forEach(f => all.push(f));
+        all.forEach(f => repo.remove(f));
+        simEnv().storage.data.set(K + 'wpt2', JSON.stringify('WXX    USRB +4730.00-00815.50'));
+        setup!.saveManager.load('KLN TEST.profile_1');
+        // A load does not empty a setting whose key the storage lacks, so the slot is emptied for the tests after this one
+        onTestFinished(() => KLN90BUserWaypointsSettings.getManager(bus).getSetting('wpt2').set(''));
+
+        expect(() => setup!.persistor.restoreWaypoints()).toThrow('wpt2');
+        expect(userWaypointCount()).toBe(0);
     });
 
     // The restore only suspends the sync: the first change after it persists as before, so the slots are written
     // whole from the repository
     it('writes the slots again for a change after the restore (#103)', () => {
-        restoreFromStorage();
+        restoreFromStorage(2);
         const slot = (i: number) => KLN90BUserWaypointsSettings.getManager(bus).getSetting(`wpt${i}`).get();
 
         repo.add({
@@ -106,7 +133,7 @@ describe('user waypoint persistor restore', () => {
 
     // A restore that throws must not leave the sync suspended for good (the try/finally of the persistor)
     it('writes the slots again for a change after a restore that failed (#103)', () => {
-        restoreFromStorage();
+        restoreFromStorage(2);
         simEnv().storage.data.set(K + 'wpt2', JSON.stringify('QXX        BAD     +4700.00+00800.00'));
         setup!.saveManager.load('KLN TEST.profile_1');
         expect(() => setup!.persistor.restoreWaypoints()).toThrow();
@@ -131,9 +158,7 @@ describe('user waypoint persistor slots', () => {
     const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
 
     beforeAll(() => {
-        const userSettings = new KLN90BUserSettings(bus);
-        userSettings.getSetting('userDataFormat').set(2);
-        new UserWaypointPersistor(bus, repo, userSettings);
+        new UserWaypointPersistor(bus, repo);
     });
 
     beforeEach(() => {

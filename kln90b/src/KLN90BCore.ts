@@ -201,6 +201,7 @@ export class KLN90BCore {
         console.log(saveKey);
         this.settingSaveManager.load(saveKey);
         this.settingSaveManager.startAutoSave(saveKey);
+        this.settingSaveManager.saveDataFormat(saveKey); //#575: every store has its format on disk
         //After the load and with the auto save running, so that the drawn values are stored (#459)
         EepromCalibration.drawMissing(KLN90BEepromSettings.getManager(this.bus));
         //#461: right after the load, so that the storage is wiped before every later handler of the event runs
@@ -383,14 +384,14 @@ export class KLN90BCore {
 
         //#461: a power-on with the battery failed during the restore below wipes what the restore has already read
         const lossesBefore = this.memoryLossCount;
-        this.userWaypointPersistor = new UserWaypointPersistor(this.bus, facilityRepository, this.userSettings);
+        this.userWaypointPersistor = new UserWaypointPersistor(this.bus, facilityRepository);
         try {
             this.userWaypointPersistor.restoreWaypoints();
         } catch (e) {
             restoreSuccessFull = false;
         }
 
-        this.userFlightplanPersistor = new UserFlightplanPersistor(this.bus, facilityLoader, this.messageHandler, this.userSettings);
+        this.userFlightplanPersistor = new UserFlightplanPersistor(this.bus, facilityLoader, this.messageHandler);
 
         const nearestLists = new Nearestlists(facilityLoader, sensors, this.userSettings);
         const nearestUtils = new NearestUtils(facilityLoader);
@@ -431,7 +432,10 @@ export class KLN90BCore {
 
         const userDataFormat = this.userSettings.getSetting("userDataFormat");
         if (userDataFormat.get() !== 2 || !restoreSuccessFull) {
-            //Convert to V2, or write the empty state over data that could not be restored, so that it is lost once
+            //Write the empty state over data that could not be restored, so that it is lost once. The slots are read as V2
+            //whatever the format says, and data that does not parse as V2 fails the restore, the V1 data of version 1
+            //among it (#575). The restored waypoints are kept when only a plan failed. A format other than 2 that
+            //restored is written again as it was read
             this.userWaypointPersistor.persistAllWaypoints();
             for (const plan of flightplans) {
                 this.userFlightplanPersistor.persistFlightplan(plan);

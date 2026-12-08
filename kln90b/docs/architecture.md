@@ -85,7 +85,7 @@ topic and rendered by `controls/ErrorPage` as a full-screen error page with a Gi
       string** (`ICAO.valueToStringV2`; V1 cannot hold an airport of more than four characters, #415). The read accepts
       both: a V1 string of an older version (12 characters) is parsed as V1, anything else as V2. A stored V1 value is
       not rewritten at boot; it becomes V2 the next time the active waypoint is saved.
-    - If `userDataFormat !== 2`, or when a restore failed, it re-persists everything in the V2 format and sets
+    - When a restore failed, or `userDataFormat` is not 2, it re-persists everything in the V2 format and sets
       `userDataFormat=2` (see Core 7).
 7. Constructs `VolatileMemory`, `WTFlightplanSync`, `AirspaceAlert`, `Vnav`, `VnavAlert`, `KLNMagvar`, `ModeController`, then adds
    the calculations to the `TickController` (Core 2, `addCalculations`), then `SimVarSync`,
@@ -1503,18 +1503,15 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
 - The setting key names and value formats are **backward-compatibility-critical**. Users keep data across versions. Add
   new keys with defaults; never repurpose old ones.
 
-**Versioned user data formats** (`userDataFormat`; the default is 0, meaning V1). Both loaders must keep working:
+**Versioned user data formats** (`userDataFormat`; the default is 2). V2 is the only format read (#575). The V1 format
+of version 1 (MSFS 2020 era: a 12-char V1 ICAO, FPL 0 not stored and FPL i in `fpl{i-1}`) is no longer read: its
+data never had the setting, and it does not parse as V2, so it fails the restore and is wiped (below). The slots are
+read as V2 whatever `userDataFormat` says.
 
-- V1 (MSFS 2020 era):
-    - User waypoints are a fixed-width string starting with a **12-char ICAO V1**, then lat `+DDMM.MM` and lon
-      `+DDDMM.MM`, then type-specific fields: APT has altitude, runway length in ft and surface `H/S/-`; VOR has
-      frequency and magvar; NDB has frequency.
-    - Flight plans: setting `fpl{i-1}` stores FPL i (1 to 25); FPL 0 is not stored. The value is the concatenated
-      12-char V1 ICAOs.
-    - Code: `UserWaypointLoaderV1`, `UserFlightplanLoaderV1`.
 - V2:
-    - The same layout but with the **19-char `ICAO.valueToStringV2`**, so all field offsets shift by 7. The APT altitude
-      is in whole meters (offsets 36-41).
+    - A user waypoint is the **19-char `ICAO.valueToStringV2`**, then lat `+DDMM.MM` and lon `+DDDMM.MM`, then the
+      fields of its type: APT has its altitude in whole meters (offsets 36-41), the runway length in ft and the surface
+      `H/S/-`; VOR has the frequency and the magvar; NDB has the frequency.
     - Since #449 an APT with a known elevation also carries it in whole feet after the surface (`+00071`, offsets
       49-54), because whole meters change the whole feet APT 2 shows (#450). The feet are rounded as APT 2 rounds
       them. The loader takes the feet when the slot is longer than the surface and the meters otherwise; older versions
@@ -1525,18 +1522,28 @@ Everything goes through SDK **UserSettings saved by `UserSettingSaveManager`** (
       legs: the leg count as two decimal digits, then the flags as a bitset in base64 (`A-Z a-z 0-9 + /`), one character
       for each six legs, least significant bit first. A plan without a fly-over leg is stored exactly as before. The
       legs are whole 19-character cells, so the trailer is `length % 19` characters, which tells it from a plain V2
-      string, and `userDataFormat` stays 2. The loader ignores a trailer whose count is not the number of stored legs
-      or that has a character outside base64, and the legs then load as fly-by. The flags travel with their legs
+      string, and `userDataFormat` stays 2. A trailer whose count is not the number of stored legs, whose length does
+      not fit them or that has a character outside base64 does not decode, and the plan fails the restore (#575; it
+      loaded as fly-by before). The flags travel with their legs
       through `loadIcaos` (a missing waypoint, the cut at 30 legs). An older release reads the trailer as one more
       (short) ICAO chunk, which names no facility: it shows one `WAYPOINT  DELETED` message with a blank ident for that
       plan, restores the legs and loses the flags.
+    - **The read is strict** (#575), so that V1 data never turns into nonsense ICAOs. Every ICAO, of a waypoint slot and
+      of each plan cell, must be a stored V2 ICAO (`parseIcaoStringV2` of the core's `data/StoredIcao.ts`: 19
+      characters, the type `A W V N U`, an ident that is not blank, every field left-aligned and padded as the SDK
+      writes it). A waypoint slot must have all the fields of its type in the widths the writer uses (a VOR's magvar of
+      0 may also be the unsigned `00` of the versions before #447). A plan is whole cells and a trailer that decodes:
+      `decodeFlyOverTrailer` gives null for a trailer whose count, length or characters do not fit, and the plan then
+      does not parse. A waypoint the database no longer has is no parse failure (`WAYPOINT x DELETED`).
     - Code: `UserWaypointLoaderV2`, `UserFlightplanLoaderV2`, `FlyOverTrailer.ts` (the trailer's codec).
-- Migration in `KLN90BCore.asyncInit`: if the format is not 2, re-persist all waypoints and plans with the V2 writers, then
+- In `KLN90BCore.asyncInit`: if the format is not 2, re-persist all waypoints and plans with the V2 writers, then
   set `userDataFormat=2`. Writers (`UserWaypointPersistor.serialize*`, `UserFlightplanPersistor.persistFlightplan`) only
   produce V2. `UserWaypointPersistor.restoreWaypoints()` suspends the repository sync while the loader adds the stored
   waypoints, so a restore writes nothing back; the first change after it rewrites all slots from the repository.
-- Restore errors cause empty plans and the `USER DATA LOST` message. The same block then writes the empty state over
-  the stored data, so the corrupt data is lost once and the message shows once, as after a failed V1 conversion.
+- Restore errors, a slot that does not parse among them, cause empty plans and the `USER DATA LOST` message. A failed
+  waypoint slot loses all user waypoints (the loader parses every slot before it adds one); when only a plan fails,
+  the restored waypoints stay. The same block then writes the empty state over the stored data, so the corrupt data is
+  lost once and the message shows once. A fresh install has empty slots, which parse, and posts nothing.
 - `Flightplanloader.loadIcaos` (base class, used by the stored-plan loaders) truncates to 30 legs and emits
   `WAYPOINT xxx DELETED` messages through `addDeletedMessages` (at most 10, then `OTHER WAYPOINTS DELETED`), which the
   EFB import shares.

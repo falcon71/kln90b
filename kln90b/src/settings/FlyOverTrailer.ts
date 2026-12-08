@@ -33,22 +33,25 @@ export function encodeFlyOverTrailer(flags: boolean[]): string {
 /**
  * @param trailer what follows the legs in the stored string
  * @param legCount the number of stored legs
- * @returns exactly legCount flags. They are all false when the trailer is empty or does not fit the legs, so that the
- * legs load as en route
+ * @returns exactly legCount flags, all false for an empty trailer. Null when a trailer does not decode: its count is not
+ * legCount, its length does not fit the legs or it has a character outside base64. Such a plan cannot be parsed (#575)
  */
-export function decodeFlyOverTrailer(trailer: string, legCount: number): boolean[] {
+export function decodeFlyOverTrailer(trailer: string, legCount: number): boolean[] | null {
     const flags: boolean[] = Array(legCount).fill(false);
+    if (trailer === "") {
+        return flags;
+    }
 
     if (trailer.length !== COUNT_DIGITS + Math.ceil(legCount / LEGS_PER_CHAR)
         || trailer.substring(0, COUNT_DIGITS) !== legCount.toString().padStart(COUNT_DIGITS, "0")) {
-        return flags;
+        return null;
     }
 
     const values: number[] = [];
     for (const char of trailer.substring(COUNT_DIGITS)) {
         const value = BASE64.indexOf(char);
         if (value < 0) {
-            return flags;
+            return null;
         }
         values.push(value);
     }

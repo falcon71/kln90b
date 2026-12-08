@@ -1,4 +1,4 @@
-import {DefaultUserSettingManager, EventBus, FacilityClient, ICAO} from "@microsoft/msfs-sdk";
+import {DefaultUserSettingManager, EventBus, FacilityClient, IcaoValue} from "@microsoft/msfs-sdk";
 import {KLN90BUserFlightplansSettings, KLN90BUserFlightplansTypes} from "./KLN90BUserFlightplans";
 import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {KLN90B_FLIGHTPLAN_SIZES} from "../data/flightplan/KLN90BFlightplanSizes";
@@ -6,6 +6,7 @@ import {MessageHandler} from "@klncore/data/MessageHandler";
 import {Flightplanloader} from "../services/Flightplanloader";
 import {UserFlightplanLoader} from "./UserFlightplanPersistor";
 import {decodeFlyOverTrailer} from "./FlyOverTrailer";
+import {parseIcaoStringV2} from "@klncore/data/StoredIcao";
 
 
 export class UserFlightplanLoaderV2 extends Flightplanloader implements UserFlightplanLoader {
@@ -32,12 +33,11 @@ export class UserFlightplanLoaderV2 extends Flightplanloader implements UserFlig
                 return new Flightplan(idx, [], this.bus, KLN90B_FLIGHTPLAN_SIZES);
             }
 
-            // The legs are cells of 19 characters. What does not fill a cell is the fly-over trailer (#77)
-            const trailerLength = serialized.length % 19;
-            const legsLength = serialized.length - trailerLength;
-            const serializedLegs = serialized.substring(0, legsLength).match(/.{19}/g)?.map(ICAO.stringV2ToValue) ?? [];
-            const flyOver = decodeFlyOverTrailer(serialized.substring(legsLength), serializedLegs.length);
-            return await this.loadIcaos(serializedLegs, idx, flyOver);
+            const parsed = parsePlanSlot(serialized);
+            if (parsed === null) {
+                throw new Error(`Flight plan fpl${idx} does not parse: ${serialized}`);
+            }
+            return await this.loadIcaos(parsed.legs, idx, parsed.flyOver);
         } catch (e) {
             console.log(`Error restoring fpl ${idx}`, e);
             throw e;
@@ -45,4 +45,30 @@ export class UserFlightplanLoaderV2 extends Flightplanloader implements UserFlig
     }
 
 
+}
+
+/** A stored V2 ICAO string has a fixed length */
+const CELL_LENGTH = 19;
+
+/**
+ * The strict parse of a stored plan (#575): whole cells of a stored V2 ICAO string each, then the fly-over trailer
+ * (#77), which must decode. A V1 plan does not parse, also when its length is a multiple of 19.
+ * @returns the legs and their fly-over flags, or null when the slot does not parse
+ */
+function parsePlanSlot(serialized: unknown): { legs: IcaoValue[], flyOver: boolean[] } | null {
+    if (typeof serialized !== "string") {
+        return null;
+    }
+    //What does not fill a cell is the trailer; its decode checks that its length fits the legs
+    const legCount = Math.floor(serialized.length / CELL_LENGTH);
+    const legs: IcaoValue[] = [];
+    for (let i = 0; i < legCount; i++) {
+        const icao = parseIcaoStringV2(serialized.substring(i * CELL_LENGTH, (i + 1) * CELL_LENGTH));
+        if (icao === null) {
+            return null;
+        }
+        legs.push(icao);
+    }
+    const flyOver = decodeFlyOverTrailer(serialized.substring(legCount * CELL_LENGTH), legCount);
+    return flyOver === null ? null : {legs, flyOver};
 }

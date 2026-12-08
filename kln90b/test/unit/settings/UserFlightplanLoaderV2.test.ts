@@ -107,10 +107,29 @@ describe('user flight plan V2 loader', () => {
         expect(plans[4].getLegs()[29].flyOver).toBe(true);
         expect(flags(plans[4]).filter(f => f).length).toBe(1);
     });
-    it('loads the legs en route when the trailer does not fit (characterization)', async () => {
+});
+
+// #575: the parse is strict. A slot that is not V2 cells plus a trailer that decodes rejects the restore, which the
+// unit answers with USER DATA LOST (KLN90BCore)
+describe('user flight plan V2 loader, a slot that does not parse (#575)', () => {
+    it('rejects a trailer that does not fit the legs', async () => {
         settings.getSetting('fpl5').set(W_FIXA + V_ABC + '03C');
-        const plans = await restore();
-        expect(identsOf(plans[5].getLegs())).toEqual(['FIXA', 'ABC']);
-        expect(flags(plans[5])).toEqual([false, false]);
+        await expect(restore()).rejects.toThrow('fpl5');
+    });
+    it('rejects a V1 plan', async () => {
+        settings.getSetting('fpl1').set('A      KAAA VK1    ABC  ');
+        await expect(restore()).rejects.toThrow('fpl1');
+    });
+    it('rejects a V1 plan whose length is a multiple of 19', async () => {
+        settings.getSetting('fpl3').set('A      KAAA VK1    ABC  '.repeat(19).substring(0, 19 * 12));
+        await expect(restore()).rejects.toThrow('fpl3');
+    });
+    it('rejects a cell of a type that is no stored waypoint', async () => {
+        settings.getSetting('fpl2').set(A_KAAA + 'QK1        ABC     ');
+        await expect(restore()).rejects.toThrow('fpl2');
+    });
+    it('rejects a slot that is no string', async () => {
+        (settings.getSetting('fpl4') as unknown as { set(v: unknown): void }).set(5);
+        await expect(restore()).rejects.toThrow('fpl4');
     });
 });
