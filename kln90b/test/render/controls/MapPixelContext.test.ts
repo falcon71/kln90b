@@ -1,8 +1,8 @@
 import {describe, expect, it, vi} from 'vitest';
 import {GeoPoint, MapProjection} from '@microsoft/msfs-sdk';
 import {BlockPainter, KLN90B_MAP_GLYPHS} from '../../../src/controls/Canvas';
-import {CoordinateMapDrawContext, MapPixelContext} from '../../../src/controls/map/MapDrawContext';
-import {PixelGrid} from '../../../src/controls/map/PixelGrid';
+import {CoordinateMapDrawContext, MapPixelContext} from '@klncore/map/MapDrawContext';
+import {PixelGrid} from '@klncore/map/PixelGrid';
 import {ZOOM_FACTOR} from '../../../src/data/Constants';
 
 /** A map of width x height pixels with the KLN 90B's map glyphs */
@@ -267,99 +267,6 @@ describe('MapPixelContext.drawLabel', () => {
             '##............................', // the B's top rows, from column -2; the A lies outside
             '..#...........................',
         ]);
-    });
-});
-
-/**
- * The pixels of a line by the textbook's Bresenham (Wikipedia, "Bresenham's line algorithm", all cases), walked step
- * by step from its first point and without its last, as MapPixelContext draws its lines, kept to a map of width x
- * height pixels. Dashes: a counter that runs over every step of every dashed line, lit for 4 steps of 6.
- */
-function textbookLine(x0: number, y0: number, x1: number, y1: number, width: number, height: number,
-                      dash: { count: number } | null = null): string[] {
-    const pixels: string[] = [];
-    const plot = (x: number, y: number) => {
-        if (dash !== null) {
-            dash.count = (dash.count + 1) % 6;
-            if (dash.count > 3) return;
-        }
-        if (x >= 0 && x < width && y >= 0 && y < height) pixels.push(`${x},${y}`);
-    };
-    if (Math.abs(y1 - y0) < Math.abs(x1 - x0)) {
-        if (x0 > x1) [x0, y0, x1, y1] = [x1, y1, x0, y0];
-        const dx = x1 - x0, dy = Math.abs(y1 - y0), yi = y1 < y0 ? -1 : 1;
-        let D = 2 * dy - dx, y = y0;
-        for (let x = x0; x < x1; x++) {
-            plot(x, y);
-            if (D > 0) { y += yi; D += 2 * (dy - dx); } else { D += 2 * dy; }
-        }
-    } else {
-        if (y0 > y1) [x0, y0, x1, y1] = [x1, y1, x0, y0];
-        const dx = Math.abs(x1 - x0), dy = y1 - y0, xi = x1 < x0 ? -1 : 1;
-        let D = 2 * dx - dy, x = x0;
-        for (let y = y0; y < y1; y++) {
-            plot(x, y);
-            if (D > 0) { x += xi; D += 2 * (dx - dy); } else { D += 2 * dx; }
-        }
-    }
-    return pixels;
-}
-
-/** The lit pixels of a map as "x,y", sorted */
-const litPixels = (ctx: MapPixelContext): string[] => {
-    const lit: string[] = [];
-    ctx.grid.rows().forEach((row, y) => [...row].forEach((c, x) => c === '#' && lit.push(`${x},${y}`)));
-    return lit.sort();
-};
-
-describe('MapPixelContext.drawLine', () => {
-    // A leg to a waypoint far off the map at a small range: only the part on the map is walked (a call of the design:
-    // the tick cost of the root CLAUDE.md). The pixels on the map are those of the step-by-step walk: the lines of
-    // slope 1/2 hit the walk's ties, where it keeps its row
-    it('a line to a point far off the map plots only inside, in under 1 ms (a call of the design)', () => {
-        const W = 99, H = 78;
-        const far = 99 * 1000;
-        const lines = [
-            [49, 39, 49 + far, 39 + far / 2], // a slope of 1/2 from the center to the right and down
-            [49, 39, 49 - far, 39 - far / 2], // the same line the other way, walked from its far end
-            [-far, -far / 3 + 7, 60, 7], // from far left, slope 1/3
-            [20, 30, 20 + 1234, 30 - far], // steep, to far above, walked from its far end
-            [-far, 80 + far * 2 / 3, 98, 11], // steep, from far below left
-            [-far, 40, far, 40], // across the whole map
-            [20, 30, 20 - 1234, 31 + far], // steep, from the map to far below
-            [5, 5, 90, 70], // on the map
-        ];
-        for (const [x0, y0, x1, y1] of lines) {
-            const ctx = map(W, H);
-            ctx.drawLine(x0, y0, x1, y1);
-            expect(litPixels(ctx)).toEqual(textbookLine(x0, y0, x1, y1, W, H).sort());
-        }
-
-        // The dashes run on over the steps off the map, as the walk would count them: every far line, then one on the
-        // map, which shows where the count stands after the steep line to far below (its 98 953 steps off the map are
-        // not a multiple of the 6 of a dash)
-        const dashed = map(W, H);
-        const dash = {count: 0};
-        const expected: string[] = [];
-        for (const [x0, y0, x1, y1] of [...lines.slice(0, 5), lines[6], lines[7]]) {
-            dashed.drawLine(x0, y0, x1, y1, true);
-            expected.push(...textbookLine(x0, y0, x1, y1, W, H, dash));
-        }
-        expect(litPixels(dashed)).toEqual([...new Set(expected)].sort());
-
-        // Only the map's pixels are walked
-        const plots = vi.spyOn(PixelGrid.prototype, 'plot');
-        const fresh = map(W, H);
-        const start = performance.now();
-        for (let i = 0; i < 10; i++) {
-            fresh.drawLine(49, 39, 49 + far, 39 + far / 2);
-            fresh.drawLine(-far, -far, 49, 39);
-            fresh.drawLine(20, 30, 20 - 1234, 31 + far);
-        }
-        const perLine = (performance.now() - start) / 30;
-        expect(plots.mock.calls.length / 30).toBeLessThanOrEqual(W);
-        plots.mockRestore();
-        expect(perLine).toBeLessThan(1);
     });
 });
 

@@ -2205,15 +2205,15 @@ export class Set3Page extends SixLineHalfPage {
   down) and `...WithBoundingBox` (APT 3 runway diagram) return a `CoordinateMapDrawContext` built on an SDK
   `MapProjection`. It offers `drawLine`, `drawFlightplanLine`, `drawFlightplanArrow`, `drawArc`, `drawArcWithArrow`,
   `drawLabel` and `drawIcon` in lat/lon, with `GeoCircleResampler` for great circles and arcs.
-- `MapPixelContext` plots into a **grid of lit pixels** (`controls/map/PixelGrid.ts`, #577): **manual Bresenham
+- `MapPixelContext` plots into a **grid of lit pixels** (`klncore/src/map/PixelGrid.ts`, #577): **manual Bresenham
   pixel lines** (the comment says antialiasing could not be disabled), and the symbols and labels from the pictures of
-  `font/map.glyphs`, which the bundle imports as text (`tools/glyphsAsText.mjs`) and `controls/map/MapGlyphs.ts`
+  `font/map.glyphs`, which the bundle imports as text (`tools/glyphsAsText.mjs`) and `klncore/src/map/MapGlyphs.ts`
   parses once. A symbol darkens its lit pixels grown by one pixel in all eight directions before it plots them, a label
   its box grown by one pixel: the one-pixel dark outline of the real units, so what is drawn later cuts what was drawn
   before, and the pages draw all lines first, then the symbols and labels, the aircraft last. A label goes to the
   corner of its symbol that faces away from a reference point (the aircraft on Super NAV 5, the middle of the map on
   APT 3), and flips to the other side when that box is taken and the other is free
-  (`controls/map/LabelPlacement.ts`, the rule of the KLN 89 trainer). The grid also records what is occupied: the lit
+  (`klncore/src/map/LabelPlacement.ts`, the rule of the KLN 89 trainer). The grid also records what is occupied: the lit
   pixels of the lines and the boxes of the symbols and labels.
 - `fill()` ends a map: the `Canvas` paints the grid, one `fillRect` of `ZOOM_FACTOR` by `ZOOM_FACTOR` per lit pixel,
   only when it differs from the grid it painted last. The `Canvas` keeps one context and one grid for its life, and

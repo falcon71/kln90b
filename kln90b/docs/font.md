@@ -7,7 +7,7 @@ the parser of the tables (`klncore/src/font/GlyphTable.ts`) and the TrueType wri
 are the core's.
 
 The maps' symbols and labels (NAV 5, Super NAV 5, APT 3) have no font since #577: the map plots the pictures of
-`font/map.glyphs` pixel by pixel into its grid (`src/controls/Canvas.tsx`, `src/controls/map/MapGlyphs.ts`). The
+`font/map.glyphs` pixel by pixel into its grid (`src/controls/Canvas.tsx`, `klncore/src/map/MapGlyphs.ts`). The
 bundle imports the table as text (`tools/glyphsAsText.mjs`, in `rollup.config.mjs` and `vitest.config.mts`), and it is
 parsed once when the instrument loads. Until #577 it was the source of a second font, `KLN90BMap`
 (`kln90b-map.ttf`).

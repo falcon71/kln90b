@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {PixelGrid} from '../../../../src/controls/map/PixelGrid';
-import {awayFromReference, LitBox} from '../../../../src/controls/map/LabelPlacement';
+import {PixelGrid} from '../../../src/map/PixelGrid';
+import {awayFromReference, LitBox} from '../../../src/map/LabelPlacement';
 
 /**
  * The KLN 89 trainer, 2026-12-08 (docs/kln89-trainer-data/2026-12-08/report-session-12-nav4.md): the KLN 89's map, 112 by

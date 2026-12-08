@@ -149,6 +149,10 @@ What is in `src/` now:
   air data) and `IndicatorInputs` (the selected course, the heading, whether the GPS is displayed) tick on the
   calculation tick of the unit. They read through the ports of `InputPort.ts` and the settings of `InputSettings.ts`
   (below).
+- `map/`: the drawing of the units' maps into a grid of lit pixels (#577): `PixelGrid`, `MapGlyphs` (the pictures of a
+  unit's glyph table), `LabelPlacement` (the corner a label takes, from the KLN 89 trainer), and `MapDrawContext.ts` with
+  `MapPixelContext` (lines, arrows, symbols, labels; `shorten` and the glyphs are the unit's), `CoordinateMapDrawContext`
+  (the same over a `MapProjection`) and `MapPixelPainter`, which the unit supplies to paint a grid onto its canvas.
 - `gps/`: the GPS receiver. `Gps.ts` is the receiver module with its events and its search (`GpsSearch.ts`); the
   signal model (`GpsSignal.ts`, `GpsTransmitter.ts`, `AntennaAttitude.ts`), the solution and its RAIM
   (`GpsSolution.ts`), the simulated measurement with its error model and position filter (`GpsMeasurement.ts`,

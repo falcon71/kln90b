@@ -3,7 +3,7 @@ import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {Canvas} from "../../controls/Canvas";
-import {CoordinateMapDrawContext} from "../../controls/map/MapDrawContext";
+import {CoordinateMapDrawContext} from "@klncore/map/MapDrawContext";
 import {SelectField} from "../../controls/selects/SelectField";
 import {MainPage} from "../MainPage";
 import {unpackFacility, WaypointPage} from "../right/WaypointPage";

@@ -386,7 +386,7 @@ export class MapPixelContext {
 
     /**
      * Before you start cursing, listen:
-     * The normal drawline function is antialiased and way too pretty for the KLN90B.
+     * The normal drawline function is antialiased and way too pretty for a display with so few pixels.
      * Things I tried to get rid of antialiasing:
      * - Setting image-rendering: pixelated; in the css and trying different sizes together with ctx.scale (No Effect).
      * - Drawing to a smaller buffer canvas and copying it scaled up with ctx.imageSmoothingEnabled = false; (Creates huge round blobs).

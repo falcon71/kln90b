@@ -1,4 +1,4 @@
-import {parseGlyphs} from "@klncore/font/GlyphTable";
+import {parseGlyphs} from "../font/GlyphTable";
 
 export interface MapGlyphOptions {
     /** The first row of a picture that a label's characters light */

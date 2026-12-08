@@ -2,9 +2,9 @@ import {NO_CHILDREN, UiElement} from "../pages/Page";
 import {CHAR_HEIGHT, CHAR_HEIGHT_MAP, CHAR_WIDTH, ZOOM_FACTOR} from "../data/Constants";
 import {FSComponent, GeoPoint, GeoPointInterface, MapProjection, NodeReference, UnitType, VNode} from "@microsoft/msfs-sdk";
 import {Degrees, Latitude, Longitude, NauticalMiles} from "@klncore/data/Units";
-import {PixelGrid} from "./map/PixelGrid";
-import {MapGlyphs} from "./map/MapGlyphs";
-import {CoordinateMapDrawContext, MapPixelContext, MapPixelPainter} from "./map/MapDrawContext";
+import {PixelGrid} from "@klncore/map/PixelGrid";
+import {MapGlyphs} from "@klncore/map/MapGlyphs";
+import {CoordinateMapDrawContext, MapPixelContext, MapPixelPainter} from "@klncore/map/MapDrawContext";
 import MAP_GLYPH_TABLE from "../../font/map.glyphs";
 
 

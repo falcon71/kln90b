@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {PixelGrid} from '../../../../src/controls/map/PixelGrid';
+import {PixelGrid} from '../../../src/map/PixelGrid';
 
 // The grid of lit pixels the maps are drawn into (the design of session 12, 6.2: a call of the design, no manual page)
 describe('PixelGrid', () => {
