@@ -3,7 +3,7 @@ import {Facility, FixTypeFlags, VorClass} from '@microsoft/msfs-sdk';
 import {bootUnit, moveAircraft, NEAREST_SEARCH_WAIT_MS, settle} from '../../../harness/boot';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
-import {canvasToAscii, downsampled} from '../../../harness/render/canvas';
+import {mapRows, mapText} from '../../../harness/render/canvas';
 import {APR_ARM_SWITCH, HEADING_INPUT, NO_OBS, panelXml} from '../../../harness/panelXml';
 import {activeIdent} from '../../../harness/readers';
 import {showSuperNav5, SuperNav5, superNav5OnArc, superNav5OnLeg} from '../../../harness/render/superNav5';
@@ -92,8 +92,7 @@ describe('Super NAV 5 page (characterization)', () => {
             "right": null,
           }
         `);
-        const ascii = canvasToAscii(document.querySelector('canvas.canvas-fullpage') as HTMLCanvasElement);
-        await expect(downsampled(ascii)).toMatchFileSnapshot('./__snapshots__/superNav5Route.txt');
+        await expect(mapText(document.querySelector('canvas.canvas-fullpage'))).toMatchFileSnapshot('./__snapshots__/superNav5Route.txt');
     });
 
     // 3-35 gives only the end points, 1 and 1000 NM. The steps between them are those of the AVsoftech trainer
@@ -352,6 +351,32 @@ describe('Super NAV 5 page', () => {
         expect(Math.abs(squares[1][2] - 13.65)).toBeLessThanOrEqual(1);
     });
 
+    // The KLN 89 trainer, 2026-12-08 (F1): a label faces away from the aircraft, above its symbol when the symbol is at
+    // least one row above the aircraft. Desired track up the aircraft is three quarters down the map, not in its middle:
+    // a waypoint 3 NM ahead lies 3/10 of the 68.25 pixels above it, at row 47.8, below the middle row 45, and its label
+    // goes above it, as it would not if the labels faced away from the middle (#577)
+    it('puts a label above a waypoint ahead, away from the aircraft, desired track up (the trainer, 2026-12-08)', async () => {
+        const w = world();
+        const ahead = pointFrom(w.kaaa, 60, 3);
+        const wpt = intersection('AHEAD', ahead.lat, ahead.lon);
+        const map = recordMap();
+        const unit = await bootUnit({
+            facilities: [w.kaaa, wpt], position: {lat: w.kaaa.lat, lon: w.kaaa.lon},
+            storage: {...savedFlightplan(0, [w.kaaa, wpt]), superNav5MapRange: 10, superNav5MapOrientation: 1},
+        });
+        await settle(unit);
+        await showSuperNav5(unit);
+
+        const [, x, y] = map.pixels.filter(p => p[0] === '@')[1];
+        expect([Math.abs(x - 74) <= 1, Math.abs(y - 47.8) <= 1]).toEqual([true, true]); // Precondition
+        // Right of the square (x - 1 to x + 1) and of the active leg's arrowhead below it, which reaches column x + 3; the
+        // label starts at column x + 3
+        const litIn = (rows: string[]) => rows.map(row => row.slice(x + 5, x + 40)).join('').includes('#');
+        const rows = mapRows(document.querySelector('canvas.canvas-fullpage'));
+        expect(litIn(rows.slice(y - 9, y - 2))).toBe(true); // rows y - 9 to y - 3, its bottom row two rows above the square's top
+        expect(litIn(rows.slice(y - 2, y + 10))).toBe(false);
+    });
+
     // #431: the aircraft of a shaking parked airplane moves by a centimeter, far less than a map pixel at any range.
     // North up the map centered on a half pixel (y = 45.5 of 91), where such a move rounded the symbol one pixel up or
     // down. The aircraft now sits on its point rounded to a whole pixel, a half pixel up, so that row 45 has 45 rows on
@@ -535,6 +560,59 @@ describe('Super NAV 5 page', () => {
 
         expect(labels(map.drawn).filter(l => l !== 'KAAB').sort()).toEqual(['09', '27']);
         expect(unit.errors).toEqual([]);
+    });
+
+    // The design of session 12, 6.2 (#577): a symbol and a label darken a ring or a box around themselves and so cut what
+    // was drawn before them, so every line comes first: the runway diagram's lines (3-38), the Direct To's arrow and the
+    // OBS course. A call of the design: the real unit's order of drawing is not known
+    it.each([
+        ['the Direct To', false],
+        ['the OBS course', true],
+    ] as const)('draws the runway lines and %s before every symbol and label (#577, a call of the design)', async (_name, obs) => {
+        const kaab = airport('KAAB', 47.0, 8.005, {runways: [{heading: 90, lengthFt: 6000}, {heading: 180, lengthFt: 4000}]});
+        const low = vor('LOW', 47.01, 8.0);
+        const hig = vor('HIG', 47.0, 7.995);
+        const map = recordMap({KAAB: kaab, LOW: low, HIG: hig});
+        const unit = await bootUnit({
+            facilities: [kaab, low, hig], position: {lat: 47.0, lon: 8.0},
+            storage: {superNav5Apt: true, superNav5Vor: 3, superNav5MapRange: 1},
+        });
+        await settle(unit);
+        await unit.panel.directTo('LOW', {waitMs: 2000});
+        if (obs) {
+            await unit.panel.obsMode();
+        }
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+        await showSuperNav5(unit);
+
+        const isLine = (d: string) => /^(plain|arrow|line) /.test(d);
+        const firstSymbol = map.drawn.findIndex(d => !isLine(d));
+        // Preconditions: the course or the arrow to LOW, the two runways, the nearest VOR and the star are drawn
+        expect(map.drawn.filter(d => isLine(d) && d.includes('LOW'))).toHaveLength(obs ? 2 : 1);
+        expect(map.drawn.filter(d => d.startsWith('plain') && !d.includes('LOW'))).toHaveLength(2);
+        expect(map.drawn).toContain('icon ) HIG');
+        expect(map.drawn).toContain('icon % LOW');
+        expect(map.drawn.slice(firstSymbol).filter(isLine)).toEqual([]);
+    });
+
+    // 3-38: at the 1 NM scale an airport of FPL 0 is drawn with its runway diagram too, and the design of session 12,
+    // 6.2 (#577) draws the diagram's lines with the other lines, before every symbol (a call of the design)
+    it('draws the runway lines of an airport of FPL 0 before every symbol (3-38, #577, a call of the design)', async () => {
+        const kaab = airport('KAAB', 47.0, 8.005, {runways: [{heading: 90, lengthFt: 6000}, {heading: 180, lengthFt: 4000}]});
+        const abc = vor('ABC', 47.2, 8.2);
+        const map = recordMap({KAAB: kaab, ABC: abc});
+        const unit = await bootUnit({
+            facilities: [kaab, abc], position: {lat: 47.0, lon: 8.0},
+            storage: {...savedFlightplan(0, [kaab, abc]), superNav5MapRange: 1},
+        });
+        await settle(unit);
+        await showSuperNav5(unit);
+
+        const runways = map.drawn.filter(d => d.startsWith('plain'));
+        expect(runways).toHaveLength(2);
+        expect(map.drawn).toContain('icon @ KAAB');
+        const firstSymbol = map.drawn.findIndex(d => d.startsWith('icon') || d.startsWith('label'));
+        expect(map.drawn.slice(firstSymbol).filter(d => d.startsWith('plain'))).toEqual([]);
     });
 
     // 3-29, 4-8: during the waypoint alert the whole identifier of the active waypoint flashes on Super NAV 5. The

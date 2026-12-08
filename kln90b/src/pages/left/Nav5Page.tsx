@@ -100,9 +100,8 @@ export class Nav5Page extends SixLineHalfPage {
         }
 
 
-        this.drawWaypointPageIcon(ctx);
-
-
+        //#577: all lines first, then the symbols, the aircraft last. A symbol darkens a ring around itself, which cuts the
+        //lines drawn before it, as the real unit's map shows (the KLN 89 trainer, 2026-12-08)
         const activeWaypoint = this.props.memory.navPage.activeWaypoint;
 
         const legs = this.props.memory.fplPage.flightplans[0].getLegs();
@@ -111,12 +110,20 @@ export class Nav5Page extends SixLineHalfPage {
             this.drawFlightplan(ctx, legs, activeWaypoint);
         }
 
-        if (this.props.modeController.isObsModeActive() && activeWaypoint.getActiveWpt() !== null) {
+        const obs = this.props.modeController.isObsModeActive() && activeWaypoint.getActiveWpt() !== null;
+        const directTo = !obs && activeWaypoint.isDctNavigation();
+        if (obs) {
             this.drawObs(ctx, activeWaypoint, this.rangeSetting.get());
-        } else if (activeWaypoint.isDctNavigation()) {
+        } else if (directTo) {
             this.drawDirectTo(ctx, activeWaypoint);
         }
 
+        this.drawWaypointPageIcon(ctx);
+
+        //3-34: the active waypoint outside FPL 0, of the OBS or the Direct To, is the star
+        if ((obs || directTo) && activeWaypoint.getActiveFplIdx() === -1) {
+            ctx.drawIcon(activeWaypoint.getActiveWpt()!, "%");
+        }
 
         this.drawFlightplanLabels(ctx, legs);
 
@@ -201,10 +208,6 @@ export class Nav5Page extends SixLineHalfPage {
         toGeo.set(actGeo);
         toGeo.offset(obs - 180, dist);
         ctx.drawLine(actWpt, toGeo);
-
-        if (activeWaypoint.getActiveFplIdx() === -1) {
-            ctx.drawIcon(actWpt, "%");
-        }
     }
 
     private drawDirectTo(ctx: CoordinateCanvasDrawContext, activeWaypoint: ActiveWaypoint) {
@@ -212,10 +215,6 @@ export class Nav5Page extends SixLineHalfPage {
         //Direct to, to anywhere
         const from = activeWaypoint.getFromWpt()!;
         ctx.drawFlightplanArrow(from, actWpt);
-
-        if (activeWaypoint.getActiveFplIdx() === -1) {
-            ctx.drawIcon(actWpt, "%");
-        }
     }
 
     private drawFlightplanLabels(ctx: CoordinateCanvasDrawContext, legs: KLNFlightplanLeg[]) {

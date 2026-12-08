@@ -1,5 +1,5 @@
 import {NO_CHILDREN, UiElement} from "../pages/Page";
-import {CHAR_HEIGHT, CHAR_HEIGHT_MAP, CHAR_WIDTH, CHAR_WIDTH_MAP, ZOOM_FACTOR} from "../data/Constants";
+import {CHAR_HEIGHT, CHAR_HEIGHT_MAP, CHAR_WIDTH, ZOOM_FACTOR} from "../data/Constants";
 import {
     FSComponent,
     GeoCircle,
@@ -14,11 +14,35 @@ import {
     VNode,
 } from "@microsoft/msfs-sdk";
 import {Degrees, Latitude, Longitude, NauticalMiles} from "@klncore/data/Units";
+import {PixelGrid} from "./map/PixelGrid";
+import {MapGlyphs} from "./map/MapGlyphs";
+import {awayFromReference, LitBox} from "./map/LabelPlacement";
+import MAP_GLYPH_TABLE from "../../font/map.glyphs";
 
 
 const ARROWLENGTH = 5; //The length of the arms of the arrow in pixels
 const DASH_LENGTH = 3;
 const SHORTEN_LENGTH = 4; //Gap between flightplan lines and the icons
+
+/** The color of a lit pixel of the maps, the green of the display ($green in KLN90B.scss) */
+const LIT_COLOR = "#00D109";
+
+/**
+ * The pictures of the map's symbols and labels, from font/map.glyphs, parsed once when the instrument loads. A label's
+ * characters use all 7 rows of their pictures. The evidence word is the one of tools/font/font.mts (EVIDENCE).
+ */
+export const KLN90B_MAP_GLYPHS = new MapGlyphs(MAP_GLYPH_TABLE, {
+    labelTop: 0,
+    labelHeight: CHAR_HEIGHT_MAP,
+    pictureRows: CHAR_HEIGHT_MAP,
+    evidence: ['font'],
+});
+
+/**
+ * For the tests: the grid each map canvas was drawn from last, by canvas element (test/harness/render/canvas.ts,
+ * mapRows). It holds a grid only while its canvas exists.
+ */
+export const MAP_GRIDS = new WeakMap<HTMLCanvasElement, PixelGrid>();
 
 /**
  * The canvas works with x and y coordinates in pixels, but we use it in a map drawing context, where the coordinate
@@ -34,12 +58,18 @@ export class CoordinateCanvasDrawContext {
 
     private readonly resamplerHandler: ResamplerHandler;
 
+    /** The pixel the labels face away from; the middle pixel of the map until setLabelReference */
+    private labelRefX: number;
+    private labelRefY: number;
+
 
     public constructor(private readonly ctx: CanvasDrawContext, private readonly projection: MapProjection) {
         this.resamplerHandler = new ResamplerHandler(ctx);
 
         const arcResampleDistance = projection.getRange() / 20; //Eyeballed this until it looked "nice"
         this.arcResampler = new GeoCircleResampler(arcResampleDistance, 0.25, 8);
+        this.labelRefX = Math.floor(ctx.width / 2);
+        this.labelRefY = Math.floor(ctx.height / 2);
     }
 
 
@@ -136,13 +166,26 @@ export class CoordinateCanvasDrawContext {
     }
 
     /**
-     * Draws a label at the next convenient location
+     * The point the labels face away from (CanvasDrawContext.drawLabel): the aircraft on Super NAV 5. Until it is set,
+     * the middle pixel of the map, which APT 3, a map without an aircraft, keeps (a call of the design of session 12,
+     * 6.2)
+     * @param coord
+     */
+    public setLabelReference(coord: LatLonInterface) {
+        this.projection.project(coord, this.start);
+        this.labelRefX = Math.round(this.start[0]);
+        this.labelRefY = Math.round(this.start[1]);
+    }
+
+    /**
+     * Draws a label beside its symbol, at the corner that faces away from the reference point (setLabelReference)
      * @param coord
      * @param text
+     * @param symbol the symbol drawn at coord with drawIcon; null for a point without a symbol (a runway's end)
      */
-    public drawLabel(coord: LatLonInterface, text: string) {
+    public drawLabel(coord: LatLonInterface, text: string, symbol: string | null = null) {
         this.projection.project(coord, this.start);
-        this.ctx.drawLabel(Math.round(this.start[0]), Math.round(this.start[1]), text);
+        this.ctx.drawLabel(Math.round(this.start[0]), Math.round(this.start[1]), text, this.labelRefX, this.labelRefY, symbol);
     }
 
     /**
@@ -155,6 +198,7 @@ export class CoordinateCanvasDrawContext {
         this.ctx.drawIcon(Math.round(this.start[0]), Math.round(this.start[1]), text);
     }
 
+    /** The page has drawn the whole map: the canvas is painted from it, if it changed */
     public fill() {
         this.ctx.fill();
     }
@@ -309,87 +353,47 @@ class ResamplerHandler {
 
 }
 
-const WORDSIZE = 32;
-
 /**
- * We don't want to draw labels over lines. This set keeps track of painted pixels in a bitset and
- * can be queried how many pixels are empty in a rectangle in order to find a free space for labels.
- */
-class Bitset {
-
-
-    private readonly words: number[];
-
-    constructor(public width: number, public height: number) {
-        const size = width * height;
-
-        this.words = Array(Math.ceil(size / WORDSIZE)).fill(0);
-
-    }
-
-
-    public fillPixel(x: number, y: number) {
-        if (x < 0 || x >= this.width || y < 0 || y >= this.height) {
-            return;
-        }
-
-        const idx = y * this.width + x;
-        const wordIdx = Math.floor(idx / WORDSIZE);
-        const subIdx = idx % WORDSIZE;
-
-        const word = this.words[wordIdx];
-        const mask = 1 << subIdx;
-        this.words[wordIdx] = (word | mask);
-    }
-
-    public fillRect(x: number, y: number, width: number, height: number) {
-        for (let xx = x; xx < x + width; xx++) {
-            for (let yy = y; yy < y + height; yy++) {
-                this.fillPixel(xx, yy);
-            }
-        }
-    }
-
-    public isPixelClear(x: number, y: number): boolean {
-        if (x < 0 || x >= this.width || y < 0 || y >= this.height) {
-            return false;
-        }
-        const idx = y * this.width + x;
-        const wordIdx = Math.floor(idx / WORDSIZE);
-        const subIdx = idx % WORDSIZE;
-
-        const word = this.words[wordIdx];
-        const mask = 1 << subIdx;
-        return (word & mask) == 0;
-
-    }
-
-    public getFreePixelsInRect(x: number, y: number, width: number, height: number): number {
-        let freePixels = 0;
-
-        for (let xx = x; xx < x + width; xx++) {
-            for (let yy = y; yy < y + height; yy++) {
-                if (this.isPixelClear(xx, yy)) {
-                    freePixels++;
-                }
-            }
-        }
-        return freePixels;
-    }
-
-}
-
-/**
- * Abstraction over the CanvasRenderingContext2D. This mainly converts between the kln pixel coordinates and the
- * actual pixel size of the HTML instrument. It draws pixelated lines and places smart labels.
+ * The maps' pixels: lines, arrows, symbols and labels are plotted into a grid of lit pixels (#577), and the canvas is
+ * painted from it. Coordinates are map pixels, ZOOM_FACTOR canvas pixels each.
+ *
+ * What is drawn later cuts what was drawn before: a symbol darkens its lit pixels grown by one pixel in all eight
+ * directions, so that a dark ring follows its shape, and a label darkens its box grown by one pixel. The real units have
+ * this one-pixel dark outline around the symbols and labels of their maps (the KLN 89 trainer, 2026-12-08,
+ * report-session-12-nav4.md, sections 3 and 4). So the pages draw all lines first, then the symbols and labels, the
+ * aircraft last (the design of session 12, 6.2).
  */
 export class CanvasDrawContext {
 
-    private readonly bitset;
     private dash: number = 0;
+    /** The grid the canvas was painted from last */
+    private readonly painted: PixelGrid;
+    private readonly symbolBox: LitBox = {left: 0, top: 0, right: 0, bottom: 0};
+    private readonly labelPlace: [number, number] = [0, 0];
 
-    constructor(private ctx: CanvasRenderingContext2D, public width: number, public height: number) {
-        this.bitset = new Bitset(width, height);
+    /**
+     * @param grid the grid the map is plotted into
+     * @param glyphs the pictures of the map's symbols and labels
+     * @param onFill called when the page has drawn the whole map (fill)
+     */
+    constructor(public readonly grid: PixelGrid, private readonly glyphs: MapGlyphs = KLN90B_MAP_GLYPHS,
+                private readonly onFill: () => void = () => {
+                }) {
+        this.painted = new PixelGrid(grid.width, grid.height);
+    }
+
+    public get width(): number {
+        return this.grid.width;
+    }
+
+    public get height(): number {
+        return this.grid.height;
+    }
+
+    /** Starts a new map: all dark, nothing occupied */
+    public reset(): void {
+        this.grid.reset();
+        this.dash = 0;
     }
 
     /**
@@ -406,7 +410,6 @@ export class CanvasDrawContext {
      * @param x1
      * @param y1
      * @param dash If true, the line will be dashed. Only works when all dashed calles are consecutively
-     * @private
      */
     public drawLine(x0: number, y0: number, x1: number, y1: number, dash: boolean = false) {
         if (Math.abs(y1 - y0) < Math.abs(x1 - x0)) {
@@ -451,90 +454,182 @@ export class CanvasDrawContext {
     }
 
     /**
-     * x and y are the positon of the element that the text describes. The actual position will be different,
-     * because a location will be choosen where the least pixels are overdrawn.
-     * @param x
-     * @param y
-     * @param text
+     * Draws the label of a symbol, or of a point without a symbol, at the corner that faces away from the reference
+     * point, as the KLN 89 trainer shows (awayFromReference). The label darkens its lit box grown by one pixel, so that
+     * it cuts what was drawn before, and occupies that box.
+     * @param x the column of the symbol's center
+     * @param y the row of the symbol's center
+     * @param text the label
+     * @param refX the column of the reference point: the aircraft, or the middle of a map without one
+     * @param refY the row of the reference point
+     * @param symbol the symbol drawn at (x, y) with drawIcon, whose lit pixels the label keeps its distance to; null
+     *        for a point without a symbol, which is then a box of one pixel (a call of the design of session 12)
      */
-    public drawLabel(x: number, y: number, text: string) {
-        const width = text.length * CHAR_WIDTH_MAP;
-        const height = CHAR_HEIGHT_MAP;
-        //The drawn text leaves out the spacing column of its last cell
-        const textWidth = width - 1;
-        //Add a little bit of spacing for the symbol
-        const offsetX = CHAR_WIDTH_MAP / 3;
-        const offsetY = CHAR_HEIGHT_MAP / 3;
+    public drawLabel(x: number, y: number, text: string, refX: number, refY: number, symbol: string | null = null) {
+        const box = this.symbolBox;
+        if (symbol === null) {
+            box.left = box.right = x;
+            box.top = box.bottom = y;
+        } else {
+            this.symbolLitBox(x, y, symbol, box);
+        }
 
-        //Our coordinate system uses x and y for top left!
-
-        //The cells are moved one column right, as in drawIcon, so that the drawn text is centered on x and keeps the
-        //same distance to the symbol on the left and on the right (#446)
-        x++;
-        //Text above ends on row y - 3. The middle row of a symbol is on y (drawIcon), so text below starts on row y + 3,
-        //as far from a symbol 5 pixels high as text above
-        const belowY = y + offsetY + 1;
-        const checks = [
-            [x - offsetX - width, y - offsetY - height], //top left
-            [x - width / 2, y - offsetY - height], //top
-            [x + offsetX, y - offsetY - height], //top right
-            [x - offsetX - width, y - height / 2], //left
-            [x - width / 2, y - height / 2], //center
-            [x + offsetX, y - height / 2], //right
-            [x - offsetX - width, belowY], //bottom left
-            [x - width / 2, belowY], //bottom
-            [x + offsetX, belowY], //bottom right
-        ];
-
-        const scores = checks.map(c => ({
-            pos: c,
-            score: this.getTextPositionScore(Math.round(c[0]), Math.round(c[1]), textWidth, height),
-        })).sort((a, b) => b.score - a.score);
-
-        const bestX = Math.round(scores[0].pos[0]);
-        const bestY = Math.round(scores[0].pos[1]);
-
-        //In the real device, the labels have an outline of one pixel. This here does not look exactly right, but is still quite convincing
-        //this.ctx.strokeText(text, bestX * ZOOM_FACTOR, bestY * ZOOM_FACTOR);
-
-        this.ctx.fillText(text, bestX * ZOOM_FACTOR, bestY * ZOOM_FACTOR);
-
-        this.bitset.fillRect(bestX, bestY, textWidth, height);
-
-    }
-
-    public drawIcon(centerX: number, centerY: number, text: string) {
-        //The canvas coordinate system uses x and y for bottom left
-        const length = text.length;
-        //A glyph fills columns 0 to 4 of its cell; the sixth is the spacing to the next one and is left out of the centering (#446).
-        //The NDB ( is 4 pixels wide and the aircraft # 4 pixels high, so those two cannot sit exactly on the center
-        const leftX = centerX - (CHAR_WIDTH_MAP * length / 2) + 1;
-        //The glyphs are 7 pixels high. Their middle row goes on the center, so that they stay on whole display pixels
-        const topY = centerY - Math.floor(CHAR_HEIGHT_MAP / 2);
-
-
-        //In the real device, the labels have an outline of one pixel. This here does not look exactly right, but is still quite convincing
-        //this.ctx.strokeText(text, leftX * ZOOM_FACTOR, topY * ZOOM_FACTOR);
-
-        this.ctx.fillText(text, leftX * ZOOM_FACTOR, topY * ZOOM_FACTOR);
-
-        this.bitset.fillRect(leftX, topY, CHAR_WIDTH_MAP * length - 1, CHAR_HEIGHT_MAP);
-
-    }
-
-    public fill() {
-        //   this.ctx.fill();
-    }
-
-    private plot(x: number, y: number) {
-        if (x < 0 || x >= this.width || y < 0 || y >= this.height) {
+        //The lit columns of the label, counted from the origin of its first character
+        let first = -1;
+        let last = -1;
+        let advance = 0;
+        for (let i = 0; i < text.length; i++) {
+            const glyph = this.glyphs.glyph(text[i]);
+            const origin = Math.floor(advance);
+            if (glyph.labelLitLeft !== -1) {
+                if (first === -1) {
+                    first = origin + glyph.labelLitLeft;
+                }
+                last = Math.max(last, origin + glyph.labelLitRight);
+            }
+            advance += glyph.width;
+        }
+        if (first === -1) {
             return;
         }
-        //using rect and a path, then the same pixel filled twice will not be rendered (E.g. runway crossings at EDDH)
-        this.ctx.fillRect(x * ZOOM_FACTOR, y * ZOOM_FACTOR, ZOOM_FACTOR, ZOOM_FACTOR);
-        this.bitset.fillPixel(x, y);
+
+        const w = last - first + 1;
+        const h = this.glyphs.labelHeight;
+        const place = awayFromReference(x, y, box, w, h, refX, refY, this.grid, this.labelPlace);
+        const left = place[0];
+        const top = place[1];
+
+        for (let yy = top - 1; yy <= top + h; yy++) {
+            for (let xx = left - 1; xx <= left + w; xx++) {
+                this.grid.darken(xx, yy);
+            }
+        }
+        this.stamp(text, left - first, top - this.glyphs.labelTop, this.glyphs.labelTop, h, false);
+        this.grid.occupy(left - 1, top - 1, w + 2, h + 2);
     }
 
+    /**
+     * Draws a symbol of one or more map glyphs centered on a point: it darkens its lit pixels grown by one pixel in all
+     * eight directions, so that a dark ring follows its shape, plots them, and occupies their bounding box. The ring is
+     * not occupied.
+     * @param centerX
+     * @param centerY
+     * @param text
+     */
+    public drawIcon(centerX: number, centerY: number, text: string) {
+        const left = this.symbolLeft(centerX, text);
+        const top = this.symbolTop(centerY);
+        this.stamp(text, left, top, 0, this.glyphs.pictureRows, true);
+        this.stamp(text, left, top, 0, this.glyphs.pictureRows, false);
+        const box = this.symbolLitBox(centerX, centerY, text, this.symbolBox);
+        if (box.left <= box.right) {
+            this.grid.occupy(box.left, box.top, box.right - box.left + 1, box.bottom - box.top + 1);
+        }
+    }
+
+    /** The page has drawn the whole map */
+    public fill() {
+        this.onFill();
+    }
+
+    /**
+     * Paints the grid onto the canvas, only when it differs from the grid painted last: an idle map costs neither the
+     * painting nor the glow filter (the design of session 12, 6.3). Each lit pixel is a square of ZOOM_FACTOR canvas
+     * pixels.
+     * @param canvas
+     * @returns whether it painted
+     */
+    public paint(canvas: CanvasRenderingContext2D): boolean {
+        if (this.grid.sameAs(this.painted)) {
+            return false;
+        }
+        canvas.clearRect(0, 0, this.width * ZOOM_FACTOR, this.height * ZOOM_FACTOR);
+        canvas.fillStyle = LIT_COLOR;
+        for (let y = 0; y < this.height; y++) {
+            for (let x = 0; x < this.width; x++) {
+                if (this.grid.isLit(x, y)) {
+                    canvas.fillRect(x * ZOOM_FACTOR, y * ZOOM_FACTOR, ZOOM_FACTOR, ZOOM_FACTOR);
+                }
+            }
+        }
+        this.painted.copyFrom(this.grid);
+        return true;
+    }
+
+    /**
+     * The first column of a symbol's pictures. A glyph fills columns 0 to 4 of its picture; the sixth is the spacing to
+     * the next one and is left out of the centering (#446). The NDB ( is 4 pixels wide and the aircraft # 4 pixels
+     * high, so those two cannot sit exactly on the center
+     */
+    private symbolLeft(centerX: number, text: string): number {
+        return Math.floor(centerX - this.glyphs.textWidth(text) / 2) + 1;
+    }
+
+    /** The first row of a symbol's pictures: their middle row goes on the center, so that they stay on whole pixels */
+    private symbolTop(centerY: number): number {
+        return centerY - Math.floor(this.glyphs.pictureRows / 2);
+    }
+
+    /** The box of the lit pixels of a symbol drawn at (centerX, centerY); left > right when it has none */
+    private symbolLitBox(centerX: number, centerY: number, text: string, box: LitBox): LitBox {
+        const left = this.symbolLeft(centerX, text);
+        const top = this.symbolTop(centerY);
+        box.left = Number.MAX_SAFE_INTEGER;
+        box.right = Number.MIN_SAFE_INTEGER;
+        box.top = Number.MAX_SAFE_INTEGER;
+        box.bottom = Number.MIN_SAFE_INTEGER;
+        let advance = 0;
+        for (let i = 0; i < text.length; i++) {
+            const glyph = this.glyphs.glyph(text[i]);
+            const origin = left + Math.floor(advance);
+            if (glyph.litLeft !== -1) {
+                box.left = Math.min(box.left, origin + glyph.litLeft);
+                box.right = Math.max(box.right, origin + glyph.litRight);
+                box.top = Math.min(box.top, top + glyph.litTop);
+                box.bottom = Math.max(box.bottom, top + glyph.litBottom);
+            }
+            advance += glyph.width;
+        }
+        return box;
+    }
+
+    /**
+     * Plots the lit pixels of the rows [fromRow, fromRow + rowCount) of a text's pictures, the first picture's top-left
+     * at (left, top), or, with ring, darkens them grown by one pixel in all eight directions
+     */
+    private stamp(text: string, left: number, top: number, fromRow: number, rowCount: number, ring: boolean): void {
+        let advance = 0;
+        for (let i = 0; i < text.length; i++) {
+            const glyph = this.glyphs.glyph(text[i]);
+            const origin = left + Math.floor(advance);
+            for (let row = fromRow; row < fromRow + rowCount; row++) {
+                const pixels = glyph.rows[row];
+                for (let column = 0; column < pixels.length; column++) {
+                    if (pixels[column] !== '#') {
+                        continue;
+                    }
+                    const x = origin + column;
+                    const y = top + row;
+                    if (ring) {
+                        for (let dy = -1; dy <= 1; dy++) {
+                            for (let dx = -1; dx <= 1; dx++) {
+                                this.grid.darken(x + dx, y + dy);
+                            }
+                        }
+                    } else {
+                        this.grid.plot(x, y);
+                    }
+                }
+            }
+            advance += glyph.width;
+        }
+    }
+
+    /**
+     * The pixels left of the map are skipped rather than walked, and the walk ends at its right edge: a line to a point
+     * far off the map costs no more than one across it. The skip puts the walk where the step-by-step walk would be:
+     * after k steps the walk has stepped floor((2 dy k + dx - 1) / (2 dx)) rows.
+     */
     private plotLineLow(x0: number, y0: number, x1: number, y1: number, dash: boolean) {
         const dx = x1 - x0;
         let dy = y1 - y0;
@@ -545,15 +640,27 @@ export class CanvasDrawContext {
         }
         let D = (2 * dy) - dx;
         let y = y0;
+        let x = x0;
 
-        for (let x = x0; x < x1; x++) {
+        if (x0 < 0 && dx > 0) {
+            const skip = Math.min(-x0, dx);
+            const steps = Math.floor((2 * dy * skip + dx - 1) / (2 * dx));
+            x = x0 + skip;
+            y = y0 + yi * steps;
+            D = 2 * dy * (skip + 1) - dx - 2 * dx * steps;
+            if (dash) {
+                this.dash = (this.dash + skip) % (DASH_LENGTH * 2);
+            }
+        }
+
+        for (; x < x1 && x < this.width; x++) {
             if (dash) {
                 this.dash = (this.dash + 1) % (DASH_LENGTH * 2);
                 if (this.dash <= DASH_LENGTH) {
-                    this.plot(x, y);
+                    this.grid.plot(x, y);
                 }
             } else {
-                this.plot(x, y);
+                this.grid.plot(x, y);
             }
             if (D > 0) {
                 y = y + yi;
@@ -562,8 +669,13 @@ export class CanvasDrawContext {
                 D = D + 2 * dy;
             }
         }
+        if (dash && x < x1) {
+            //The dashes of the next dashed line go on as if the walk had gone to the end
+            this.dash = (this.dash + x1 - x) % (DASH_LENGTH * 2);
+        }
     }
 
+    /** As plotLineLow, with the rows above the map skipped and the walk ending at its bottom edge */
     private plotLineHigh(x0: number, y0: number, x1: number, y1: number, dash: boolean) {
         let dx = x1 - x0;
         const dy = y1 - y0;
@@ -574,15 +686,27 @@ export class CanvasDrawContext {
         }
         let D = (2 * dx) - dy;
         let x = x0;
+        let y = y0;
 
-        for (let y = y0; y < y1; y++) {
+        if (y0 < 0 && dy > 0) {
+            const skip = Math.min(-y0, dy);
+            const steps = Math.floor((2 * dx * skip + dy - 1) / (2 * dy));
+            y = y0 + skip;
+            x = x0 + xi * steps;
+            D = 2 * dx * (skip + 1) - dy - 2 * dy * steps;
+            if (dash) {
+                this.dash = (this.dash + skip) % (DASH_LENGTH * 2);
+            }
+        }
+
+        for (; y < y1 && y < this.height; y++) {
             if (dash) {
                 this.dash = (this.dash + 1) % (DASH_LENGTH * 2);
                 if (this.dash <= DASH_LENGTH) {
-                    this.plot(x, y);
+                    this.grid.plot(x, y);
                 }
             } else {
-                this.plot(x, y);
+                this.grid.plot(x, y);
             }
             if (D > 0) {
                 x = x + xi;
@@ -591,18 +715,9 @@ export class CanvasDrawContext {
                 D = D + 2 * dx;
             }
         }
-    }
-
-    private getTextPositionScore(x: number, y: number, width: number, height: number): number {
-        let score = 0;
-
-        score += Math.min(x * height, 0); //Pixels left out of Screen
-        score += Math.min((this.width - (x + width)) * height, 0); //Pixels right out of Screen
-
-        score += Math.min(y * width, 0); //Pixels top out of Screen
-        score += Math.min((this.height - (y + height)) * width, 0); //Pixels bottom out of Screen
-
-        return score + this.bitset.getFreePixelsInRect(x, y, width, height);
+        if (dash && y < y1) {
+            this.dash = (this.dash + y1 - y) % (DASH_LENGTH * 2);
+        }
     }
 
 }
@@ -619,6 +734,7 @@ export class Canvas implements UiElement {
     protected readonly ref: NodeReference<HTMLCanvasElement> = FSComponent.createRef<HTMLCanvasElement>();
 
     private projection: MapProjection | undefined;
+    private pixelContext: CanvasDrawContext | undefined;
 
     constructor(private readonly size: CanvasSize = CanvasSize.HALFPAGE) {
     }
@@ -701,9 +817,10 @@ export class Canvas implements UiElement {
         return this.ref.instance.height / ZOOM_FACTOR;
     }
 
+    /** Empties the map */
     public clear(): void {
-        const ctx = this.ref.instance.getContext("2d")!;
-        ctx.clearRect(0, 0, this.ref.instance.width, this.ref.instance.height);
+        this.getPixelContext().reset();
+        this.paint();
     }
 
     public render(): VNode {
@@ -733,33 +850,35 @@ export class Canvas implements UiElement {
         return offset;
     }
 
-    private getDrawingContext(): CanvasDrawContext {
-        const ctx = this.ref.instance.getContext("2d")!;
+    /**
+     * Paints the canvas from the map's grid when the grid changed. happy-dom has no 2D context: the tests read the grid
+     * (MAP_GRIDS) and nothing is painted
+     */
+    private paint(): void {
+        const canvas = this.ref.instance.getContext("2d");
+        if (canvas !== null) {
+            this.getPixelContext().paint(canvas);
+        }
+    }
 
+    /** The context the maps are plotted with, made once for the canvas with its grid, which every redraw reuses */
+    private getPixelContext(): CanvasDrawContext {
+        if (this.pixelContext === undefined) {
+            const grid = new PixelGrid(this.getWidth(), this.getHeight());
+            this.pixelContext = new CanvasDrawContext(grid, KLN90B_MAP_GLYPHS, () => this.paint());
+            MAP_GRIDS.set(this.ref.instance, grid);
+        }
+        return this.pixelContext;
+    }
+
+    private getDrawingContext(): CanvasDrawContext {
         if (this.projection === undefined) {
             this.projection = new MapProjection(this.getWidth(), this.getHeight());
         }
 
-        /*
-        ctx.clearRect(0, 0, this.ref.instance.width, this.ref.instance.height);
-        ctx.beginPath();
-         */
-
-
-        //ctx.fillStyle = "#000000";
-        //ctx.fillRect(0, 0, this.ref.instance.width, this.ref.instance.height);
-        ctx.clearRect(0, 0, this.ref.instance.width, this.ref.instance.height);
-
-        ctx.font = `${7 * ZOOM_FACTOR}px KLN90BMap`;
-        ctx.textBaseline = "top";
-        ctx.fillStyle = "#00D109";
-
-        //  ctx.strokeStyle = "#000000";
-        //ctx.strokeStyle = "#FF0000";
-        //There seems to be a maximum that is rendered for strokeText
-        //ctx.lineWidth = ZOOM_FACTOR * 10;
-
-        return new CanvasDrawContext(ctx, this.getWidth(), this.getHeight());
+        const ctx = this.getPixelContext();
+        ctx.reset();
+        return ctx;
     }
 
 }

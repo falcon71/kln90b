@@ -1,5 +1,6 @@
 import {defineConfig} from 'vitest/config';
 import {fileURLToPath} from 'node:url';
+import {glyphsAsText} from './tools/glyphsAsText.mjs';
 
 const IGNORED_SCSS = '\0kln90b-ignored-scss';
 
@@ -18,7 +19,8 @@ const ignoreScss = {
 const klncore = (dir: string) => fileURLToPath(new URL(`../klncore/${dir}/`, import.meta.url));
 
 export default defineConfig({
-    plugins: [ignoreScss],
+    // The map's glyph table is imported as text, as rollup.config.mjs does
+    plugins: [ignoreScss, glyphsAsText()],
     resolve: {
         alias: [
             {find: /^@klncore\/testing\//, replacement: klncore('testing')},

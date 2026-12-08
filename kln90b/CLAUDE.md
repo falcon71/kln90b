@@ -152,7 +152,8 @@ change what they mean; add new ones instead:
   is 11×6, and row 7 is the status line). Each character cell is 9×13 px scaled ×4, which gives the 860×388 screen.
     - Keep `src/data/Constants.ts` in sync with the variables in `KLN90B.scss`.
     - Special symbols are mapped onto spare Latin-1/Greek/Cyrillic code points; docs/font.md lists them.
-    - `Canvas.tsx` draws the NAV 5/Super NAV 5/APT 3 maps with hand-drawn pixel lines.
+    - `Canvas.tsx` draws the NAV 5/Super NAV 5/APT 3 maps into a grid of lit pixels (hand-drawn pixel lines, symbols
+      and labels from `font/map.glyphs`, `controls/map/`) and paints the canvas from it when it changed (#577).
 - **Input:** H event → `KLN90B.onInteractionEvent` → `PageManager` → `MainPage`.
     - Knob, CLR and cursor handlers return `boolean` (handled or not). ENT returns `EnterResult`.
     - A pushed page that does not handle a knob is popped and the event is dispatched again (KLN 89 trainer behaviour).

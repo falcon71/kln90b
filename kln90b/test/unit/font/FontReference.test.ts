@@ -2,7 +2,7 @@
 import {describe, expect, it} from 'vitest';
 import {readFileSync} from 'fs';
 import {createCanvas, GlobalFonts} from '@napi-rs/canvas';
-import {fontFiles} from '../../../tools/font/font.mjs';
+import {fontFiles, readKln90bGlyphs} from '../../../tools/font/font.mjs';
 
 /**
  * fixtures/reference.txt holds how every code point of the two font files of the releases (2.x, before the fonts
@@ -10,7 +10,8 @@ import {fontFiles} from '../../../tools/font/font.mjs';
  * its zoom factor 4) and the map at 28px (7 times ZOOM_FACTOR of Canvas.tsx), one character per block of 4 by 4
  * canvas pixels, # where the block's center is lit. Skia (@napi-rs/canvas) drew it, and it was written from the old
  * files before they were deleted: the file is the proof that the tables and the build changed no glyph, and it is not
- * regenerated.
+ * regenerated. The cells are still a font, which is rendered; the map has no font since #577 and plots the table's
+ * pictures, so its pictures are compared with the reference as they are.
  */
 interface Frame {
     font: string;
@@ -61,29 +62,51 @@ function render(character: string, frame: Frame): string[] {
     return rows;
 }
 
-describe('the fonts built from the glyph tables', () => {
-    it('every glyph of the fonts built from the tables renders as the fonts of the releases', () => {
-        const reference = readReference();
-        const frames: Record<string, Frame> = {
-            cells: {font: '44px RefKLN90B', columns: 36, rows: 23, left: -4, baselineRow: 17},
-            map: {font: '28px RefKLN90BMap', columns: 12, rows: 11, left: -2, baselineRow: 9},
-        };
-        const files = fontFiles();
-        const registered: Record<string, string> = {cells: 'kln90b.ttf', map: 'kln90b-map.ttf'};
-        const aliases: Record<string, string> = {cells: 'RefKLN90B', map: 'RefKLN90BMap'};
-        for (const table of ['cells', 'map']) {
-            const file = files.find(candidate => candidate.fileName === registered[table])!;
-            expect(GlobalFonts.register(Buffer.from(file.data), aliases[table])).not.toBeNull();
+/**
+ * A picture of the map's table in the frame of the reference: the frame's left edge lies frame.left pixels from the
+ * glyph's origin, the picture starts pictureLeft pixels left of it (the header's left=), and its bottom row is the row
+ * above the baseline
+ */
+function framed(rows: string[], pictureLeft: number, frame: Frame): string[] {
+    const top = frame.baselineRow - rows.length;
+    const out: string[] = [];
+    for (let row = 0; row < frame.rows; row++) {
+        let dots = '';
+        for (let column = 0; column < frame.columns; column++) {
+            const x = column + frame.left + pictureLeft;
+            const picture = rows[row - top];
+            dots += picture !== undefined && picture[x] === '#' ? '#' : '.';
         }
+        out.push(dots);
+    }
+    return out;
+}
 
-        const actual = new Map<string, Map<number, string[]>>();
-        for (const table of ['cells', 'map']) {
-            const pictures = new Map<number, string[]>();
-            for (const codePoint of reference.get(table)!.keys()) {
-                pictures.set(codePoint, render(String.fromCodePoint(codePoint), frames[table]));
-            }
-            actual.set(table, pictures);
+describe('the fonts built from the glyph tables', () => {
+    it('every glyph of the cell font built from its table renders as the font of the releases', () => {
+        const reference = readReference().get('cells')!;
+        const frame: Frame = {font: '44px RefKLN90B', columns: 36, rows: 23, left: -4, baselineRow: 17};
+        const file = fontFiles().find(candidate => candidate.fileName === 'kln90b.ttf')!;
+        expect(GlobalFonts.register(Buffer.from(file.data), 'RefKLN90B')).not.toBeNull();
+
+        const actual = new Map<number, string[]>();
+        for (const codePoint of reference.keys()) {
+            actual.set(codePoint, render(String.fromCodePoint(codePoint), frame));
         }
         expect(actual).toEqual(reference);
+    });
+
+    it('every picture of the map table is the glyph of the map font of the releases', () => {
+        const reference = readReference().get('map')!;
+        const frame: Frame = {font: '', columns: 12, rows: 11, left: -2, baselineRow: 9};
+        const glyphs = readKln90bGlyphs('map');
+
+        const actual = new Map<number, string[]>();
+        for (const codePoint of reference.keys()) {
+            const glyph = glyphs.find(candidate => candidate.codePoint === codePoint);
+            actual.set(codePoint, glyph === undefined ? [] : framed(glyph.rows, glyph.left ?? 0, frame));
+        }
+        expect(actual).toEqual(reference);
+        expect(glyphs.map(glyph => glyph.codePoint).sort((a, b) => a - b)).toEqual([...reference.keys()].sort((a, b) => a - b));
     });
 });

@@ -1,9 +1,9 @@
-import {describe, expect, it, vi} from 'vitest';
+import {describe, expect, it, onTestFinished, vi} from 'vitest';
 import {FixTypeFlags, LegTurnDirection} from '@microsoft/msfs-sdk';
 import {bootUnit, moveAircraft, settle} from '../../../harness/boot';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
-import {canvasToAscii, downsampled} from '../../../harness/render/canvas';
+import {mapRows, mapText} from '../../../harness/render/canvas';
 import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan, storedSetting} from '../../../harness/storage';
 import {courseDeg, LatLon, pointFrom} from '@klncore/testing/flight/geo';
@@ -12,6 +12,7 @@ import {recordMap} from '../../../harness/render/mapRecorder';
 import {APR_ARM_SWITCH, HEADING_INPUT, panelXml} from '../../../harness/panelXml';
 import {activeIdent} from '../../../harness/readers';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
+import {MAP_GRIDS} from '../../../../src/controls/Canvas';
 
 const RNAV = ApproachType.APPROACH_TYPE_RNAV;
 
@@ -75,14 +76,14 @@ const ARC_MAP_RANGE = 20;
 
 describe('NAV 5 page with a DME arc', () => {
     /**
-     * Lit pixels of the NAV 5 canvas (396 x 312) in the four quarters around its center, less a margin of 8 px, and
-     * `onRing(from, to)`: the lit pixels within 6 px of the 10 NM ring around ABC between two radials. The map is north
-     * up with the aircraft in the middle and its range is the distance from the aircraft to the top of the screen
-     * (Pilot's Guide 3-35), so the 20 NM of ARC_MAP_RANGE are half the canvas height (7.8 px per NM) and the 10 NM ring has a
-     * radius of 78 px. ABC is 0.5 NM west of the aircraft, which is the center of the canvas.
+     * Lit pixels of the NAV 5 map (99 x 78 pixels) in the four quarters around its center, less a margin of 2 pixels,
+     * and `onRing(from, to)`: the lit pixels within 1.5 pixels of the 10 NM ring around ABC between two radials. The map
+     * is north up with the aircraft in the middle and its range is the distance from the aircraft to the top of the
+     * screen (Pilot's Guide 3-35), so the 20 NM of ARC_MAP_RANGE are half the map's height (1.95 pixels per NM) and the
+     * 10 NM ring has a radius of 19.5 pixels. ABC is 0.5 NM west of the aircraft, which is the center of the map.
      */
     function readMap() {
-        const rows = canvasToAscii(document.querySelector('canvas') as HTMLCanvasElement).split('\n');
+        const rows = mapRows(document.querySelector('canvas'));
         const width = rows[0].length, height = rows.length;
         const cx = Math.floor(width / 2), cy = Math.floor(height / 2);
         const lit = (x0: number, x1: number, y0: number, y1: number) => {
@@ -98,14 +99,14 @@ describe('NAV 5 page with a DME arc', () => {
                     if (rows[y][x] !== '#') continue;
                     const dx = x + 0.5 - (width / 2 - 0.5 * pxPerNm), dy = y + 0.5 - height / 2;
                     const radial = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
-                    if (Math.abs(Math.hypot(dx, dy) - 10 * pxPerNm) <= 6 && radial >= fromRadial && radial <= toRadial) n++;
+                    if (Math.abs(Math.hypot(dx, dy) - 10 * pxPerNm) <= 1.5 && radial >= fromRadial && radial <= toRadial) n++;
                 }
             }
             return n;
         };
         return {
-            ne: lit(cx + 8, width, 0, cy - 8), sw: lit(0, cx - 8, cy + 8, height),
-            nw: lit(0, cx - 8, 0, cy - 8), se: lit(cx + 8, width, cy + 8, height), onRing,
+            ne: lit(cx + 2, width, 0, cy - 2), sw: lit(0, cx - 2, cy + 2, height),
+            nw: lit(0, cx - 2, 0, cy - 2), se: lit(cx + 2, width, cy + 2, height), onRing,
         };
     }
 
@@ -138,11 +139,11 @@ describe('NAV 5 page with a DME arc', () => {
         // Nothing the long way round, in the north-east quarter
         expect(map.ne).toBe(0);
         // The solid arc itself, in a window of the sector between the entry (225) and the arc's end that holds no labels
-        // or other lines (right 240 to 254, left 196 to 208). The line is 4 px wide (one map pixel), so a full line is
-        // the window's length on the 78 px ring times 4 and at least half of it must be lit (measured 93 and 55 of
-        // about 76 and 65). The dashed arc from the beginning to the entry lies on the other side of the entry. Without
-        // the solid arc (a map that stops drawing it) no pixel is left in the window.
-        const fullLine = (toRadial - fromRadial) * Math.PI / 180 * 78 * 4;
+        // or other lines (right 240 to 254, left 196 to 208). The line is one pixel wide, so a full line is the window's
+        // length on the 19.5 pixel ring and at least half of it must be lit (measured 5 and 5 of about 4.8 and 4.1). The
+        // dashed arc from the beginning to the entry lies on the other side of the entry. Without the solid arc (a map
+        // that stops drawing it) no pixel is left in the window.
+        const fullLine = (toRadial - fromRadial) * Math.PI / 180 * 19.5;
         expect(map.onRing(fromRadial, toRadial)).toBeGreaterThan(fullLine / 2);
     });
 
@@ -171,7 +172,7 @@ describe('NAV 5 page with a DME arc', () => {
 
         expect(unit.errors).toEqual([]);
         expect(unit.consoleErrors).toEqual([]);
-        await expect(downsampled(canvasToAscii(document.querySelector('canvas') as HTMLCanvasElement)))
+        await expect(mapText(document.querySelector('canvas')))
             .toMatchFileSnapshot('./__snapshots__/nav5ArcEndOffCircle.txt');
     });
 });
@@ -199,7 +200,7 @@ describe('NAV 5 page (characterization)', () => {
         const blank = ' '.repeat(11);
         expect(screen.rows('L')).toEqual([blank, blank, blank, blank, blank, 'N^       40']);
         expect(screen.maskRows('L')).toEqual(Array(6).fill('.'.repeat(11)));
-        await expect(downsampled(canvasToAscii(document.querySelector('canvas') as HTMLCanvasElement)))
+        await expect(mapText(document.querySelector('canvas')))
             .toMatchFileSnapshot('./__snapshots__/nav5Route.txt');
     });
 
@@ -230,6 +231,42 @@ describe('NAV 5 page (characterization)', () => {
         expect(Screen.read().rows('L')[5]).toBe('N^       40'); // before: 'N^       25'
         await vi.advanceTimersByTimeAsync(2000);
         expect(storedSetting(unit, 'nav5MapRange')).toBe(40);
+    });
+});
+
+// The design of session 12, 6.3 (#577): the canvas is painted from the map's grid when the grid changed, a clear and
+// one square of 4 by 4 canvas pixels per lit pixel; an unchanged map is not painted again. happy-dom has no 2D context,
+// so this test gives the canvas a fake one. A call of the design
+describe('NAV 5 map painting (#577, a call of the design)', () => {
+    it('paints when the map changed, not while it stays the same, and clears it without a fix', async () => {
+        const canvas = {clearRect: vi.fn(), fillRect: vi.fn(), fillStyle: ''};
+        const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
+            .mockImplementation(((type: string) => type === '2d' ? canvas : null) as unknown as typeof HTMLCanvasElement.prototype.getContext);
+        onTestFinished(() => getContext.mockRestore());
+        const {unit} = await nav5OnRoute();
+
+        const el = document.querySelector('canvas')!;
+        const grid = MAP_GRIDS.get(el);
+        const lit = mapRows(el).join('').split('').filter(c => c === '#').length;
+        expect(lit).toBeGreaterThan(20); // Precondition: the route and the aircraft
+        expect(canvas.clearRect).toHaveBeenCalledTimes(1);
+        expect(canvas.fillRect).toHaveBeenCalledTimes(lit);
+        expect(canvas.fillStyle).toBe('#00D109');
+
+        // Eight more redraws of the same map paint nothing, and draw into the same grid
+        canvas.clearRect.mockClear();
+        canvas.fillRect.mockClear();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(canvas.clearRect).not.toHaveBeenCalled();
+        expect(canvas.fillRect).not.toHaveBeenCalled();
+        expect(MAP_GRIDS.get(el)).toBe(grid);
+
+        // Without a fix the map is empty: one clear, nothing filled
+        vi.spyOn(unit.props.sensors.in.gps, 'isValid').mockReturnValue(false);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(canvas.clearRect).toHaveBeenCalledTimes(1);
+        expect(canvas.fillRect).not.toHaveBeenCalled();
+        expect(mapRows(el).join('')).not.toContain('#');
     });
 });
 
@@ -304,7 +341,51 @@ describe('NAV 5 page map', () => {
         await vi.advanceTimersByTimeAsync(1000);
         expect(Screen.read().rows('R')[0].slice(0, 5)).toBe(' XYZ ');
 
-        expect(map.drawn[0]).toBe('icon + XYZ');
+        expect(map.drawn.filter(d => d.startsWith('icon'))[0]).toBe('icon + XYZ');
+    });
+
+    // The design of session 12, 6.2 (#577): every line before the first symbol, so that the ring of the + cuts the lines
+    // of FPL 0 and not the other way round. A call of the design: the real unit's order of drawing is not known
+    it('draws the + of the waypoint page after the lines of FPL 0 (#577, a call of the design)', async () => {
+        const w = standardRoute();
+        const xyz = vor('XYZ', 47.2, 8.0);
+        const map = recordMap({KAAA: w.kaaa, ABC: w.abc, KBBB: w.kbbb, XYZ: xyz});
+        const unit = await bootOnStandardRoute({facilities: [xyz]});
+        await unit.panel.selectPage('R', 'VOR  ');
+        await unit.panel.cursor('R');
+        await unit.panel.enterIdent('R', 'XYZ');
+        await unit.panel.cursor('R');
+        await unit.panel.selectPage('L', 'NAV 5');
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(map.drawn).toEqual([
+            'arrow KAAA ABC', 'line ABC KBBB', 'icon + XYZ', 'icon 1 KAAA', 'icon 2 ABC', 'icon 3 KBBB', 'icon $ KAAA',
+        ]);
+    });
+
+    // The design of session 12, 6.2 (#577): the lines of a Direct To or an OBS course to a waypoint outside FPL 0 come
+    // before every symbol, the star of that waypoint included. A call of the design
+    it.each([
+        ['an off-plan Direct To', false],
+        ['the OBS course of an off-plan waypoint', true],
+    ] as const)('draws the line of %s before the star and every other symbol (#577, a call of the design)', async (_name, obs) => {
+        const w = standardRoute();
+        const xyz = vor('XYZ', 47.2, 8.0);
+        const map = recordMap({KAAA: w.kaaa, ABC: w.abc, KBBB: w.kbbb, XYZ: xyz});
+        const unit = await bootOnStandardRoute({facilities: [xyz]});
+        await unit.panel.directTo('XYZ', {waitMs: 2000});
+        if (obs) {
+            await unit.panel.obsMode();
+        }
+        await unit.panel.selectPage('L', 'NAV 5');
+        await vi.advanceTimersByTimeAsync(1000);
+
+        const isLine = (d: string) => /^(plain|arrow|line) /.test(d);
+        // Preconditions: the arrow or the two halves of the course through XYZ, and the star
+        expect(map.drawn.filter(d => isLine(d) && d.includes('XYZ'))).toHaveLength(obs ? 2 : 1);
+        expect(map.drawn).toContain('icon % XYZ');
+        const firstSymbol = map.drawn.findIndex(d => !isLine(d));
+        expect(map.drawn.slice(firstSymbol).filter(isLine)).toEqual([]);
     });
 
     // 3-35: the range is the distance from the aircraft to the top of the map. North up the aircraft is in the middle
@@ -412,7 +493,7 @@ describe('NAV 5 page map', () => {
         await vi.advanceTimersByTimeAsync(1000);
 
         expect(map.drawn).toEqual([]);
-        expect(canvasToAscii(document.querySelector('canvas') as HTMLCanvasElement)).not.toContain('#');
+        expect(mapRows(document.querySelector('canvas')).join('')).not.toContain('#');
         expect(Screen.read().rows('L')[5].slice(0, 4)).toBe('---°');
     });
 

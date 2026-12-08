@@ -13,13 +13,12 @@ export const UNITS_PER_EM = 2048;
 
 /**
  * How a table's pictures lie on the font. A pixel is a square: an em is `pixelsPerEm` pixels high, and the stylesheet
- * (KLN90B.scss) and the map (Canvas.tsx) use the font at that many pixels times their zoom factor, so that a pixel
- * lands on whole screen pixels.
+ * (KLN90B.scss) uses the font at that many pixels times its zoom factor, so that a pixel lands on whole screen pixels.
  */
 interface TableLayout {
     fileName: string;
     familyName: string;
-    /** The pixels of an em: 11 for the cells, 7 for the map */
+    /** The pixels of an em: 11 for the cells */
     pixelsPerEm: number;
     /** The rows of every picture */
     pictureRows: number;
@@ -37,11 +36,13 @@ interface TableLayout {
 const CELLS: TableLayout = {
     fileName: 'kln90b.ttf', familyName: 'KLN90B', pixelsPerEm: 11, pictureRows: 21, rowsAboveBaseline: 16, missingAdvance: 1761,
 };
-const MAP: TableLayout = {
-    fileName: 'kln90b-map.ttf', familyName: 'KLN90BMap', pixelsPerEm: 7, pictureRows: 7, rowsAboveBaseline: 7, missingAdvance: 1867,
-};
+/**
+ * The map's pictures have 7 rows, the height of a label. The map has no font file: it plots its symbols and labels from
+ * the table's pictures (src/controls/Canvas.tsx, #577)
+ */
+const MAP_PICTURE_ROWS = 7;
 
-/** The width of the block that is the glyph of a missing character, in font units, in both old files */
+/** The width of the block that is the glyph of a missing character, in font units, as in the old file */
 const MISSING_WIDTH = 1575;
 
 /**
@@ -49,8 +50,7 @@ const MISSING_WIDTH = 1575;
  * @param table matrix for the cells of the display, map for the labels and symbols of the map
  */
 export function readKln90bGlyphs(table: 'matrix' | 'map'): Glyph[] {
-    const layout = table === 'matrix' ? CELLS : MAP;
-    return parseGlyphs(readFileSync(`font/${table}.glyphs`, 'utf8'), null, EVIDENCE, layout.pictureRows);
+    return parseGlyphs(readFileSync(`font/${table}.glyphs`, 'utf8'), null, EVIDENCE, table === 'matrix' ? CELLS.pictureRows : MAP_PICTURE_ROWS);
 }
 
 /** A rectangle as a clockwise contour, as the outer contour of a glyph runs (y points up) */
@@ -111,11 +111,10 @@ export interface FontFile {
     data: Uint8Array;
 }
 
-/** The font files of the unit, made from the glyph tables in font/: the cells of the display and the map's labels */
+/** The font files of the unit, made from the glyph tables in font/: the cells of the display. The map has none */
 export function fontFiles(): FontFile[] {
     return [
         {fileName: CELLS.fileName, familyName: CELLS.familyName, data: trueTypeOf(CELLS, readKln90bGlyphs('matrix'))},
-        {fileName: MAP.fileName, familyName: MAP.familyName, data: trueTypeOf(MAP, readKln90bGlyphs('map'))},
     ];
 }
 

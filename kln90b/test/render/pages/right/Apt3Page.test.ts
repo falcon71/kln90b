@@ -4,7 +4,7 @@ import {bootUnit, HeadlessUnit} from '../../../harness/boot';
 import {airport, RunwayOptions} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {recordMap} from '../../../harness/render/mapRecorder';
-import {canvasToAscii, downsampled} from '../../../harness/render/canvas';
+import {mapRows, mapText} from '../../../harness/render/canvas';
 import {pointFrom} from '@klncore/testing/flight/geo';
 
 describe('APT 3 page (characterization)', () => {
@@ -45,8 +45,7 @@ describe('APT 3 page, runway diagram and list (characterization)', () => {
         const unit = await bootUnit({facilities: [twoRunways()], position: {lat: 47.0, lon: 12.0}});
         await unit.panel.selectPage('R', 'APT 3');
 
-        const canvas = document.querySelector('canvas') as HTMLCanvasElement;
-        await expect(downsampled(canvasToAscii(canvas))).toMatchFileSnapshot('./__snapshots__/apt3Diagram.txt');
+        await expect(mapText(document.querySelector('canvas'))).toMatchFileSnapshot('./__snapshots__/apt3Diagram.txt');
     });
 
     it('lists the runways', async () => {
@@ -129,6 +128,30 @@ describe('APT 3 page, runway diagram', () => {
         const labels = map.drawn.filter(d => d.startsWith('label')).sort();
         expect(lines).toEqual(['E-W', 'N-S']);
         expect(labels).toEqual(['label 09 W', 'label 18 N', 'label 27 E', 'label 36 S']);
+    });
+
+    // The KLN 89 trainer, 2026-12-08 (F1): a label goes to the corner of its point that faces away from a reference
+    // point. APT 3 draws no aircraft; its reference is the middle of the map, column 49 of 99 (a call of the design of
+    // session 12, 6.2, #577). The one runway 18/36 runs north to south through the middle, so both ends lie on its
+    // column: both numbers go right, the north end's above it and the south end's below it
+    it('puts the runway numbers at the corners away from the middle of the map (#577, a call of the design)', async () => {
+        const unit = await bootUnit({facilities: [withRunways('KAAA', [{heading: 360}])], position: {lat: 47.0, lon: 12.0}});
+        await unit.panel.selectPage('R', 'APT 3');
+
+        const rows = mapRows(document.querySelector('canvas'));
+        const lit = rows.flatMap((row, y) => [...row].map((c, x) => c === '#' ? [x, y] : null)).filter(p => p !== null);
+        // The runway: the column with the most lit pixels, from its top end to its bottom end
+        const count = (x: number) => lit.filter(p => p[0] === x).length;
+        const column = [...Array(rows[0].length).keys()].reduce((a, b) => count(b) > count(a) ? b : a);
+        const onRunway = lit.filter(p => p[0] === column).map(p => p[1]);
+        const top = Math.min(...onRunway), bottom = Math.max(...onRunway);
+        expect([Math.abs(column - 49) <= 1, bottom - top > 20]).toEqual([true, true]); // Precondition
+
+        const numbers = lit.filter(p => p[0] !== column);
+        expect(numbers.filter(p => p[0] < column)).toEqual([]);
+        expect(numbers.some(p => p[1] < top)).toBe(true);
+        expect(numbers.some(p => p[1] > bottom)).toBe(true);
+        expect(numbers.filter(p => p[1] >= top && p[1] <= bottom)).toEqual([]);
     });
 
     // 3-43, #476: a runway entry with a single designation (a helipad such as H1, no '-') has only one end, so there is

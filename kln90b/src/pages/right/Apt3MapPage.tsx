@@ -74,7 +74,9 @@ export class Apt3MapPage extends WaypointPage<AirportFacility> {
             ctx.drawLine(from, to);
         }
 
-        //After the lines, we don't want labels drawn over the lines
+        //After the lines: a label darkens a box around itself, which cuts the lines drawn before it (#577). APT 3 draws
+        //no aircraft, so the labels face away from the middle of the map, the drawing context's reference point (a call
+        //of the design of session 12, 6.2)
         for (const runway of runways) {
             from.set(runway[0].latitude, runway[0].longitude);
             to.set(runway[1].latitude, runway[1].longitude);

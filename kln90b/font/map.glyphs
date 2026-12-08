@@ -1,5 +1,5 @@
-; The glyphs of the KLN 90B's map labels and symbols. This file is the source of the font file kln90b-map.ttf
-; (tools/font/font.mts, fontFiles); docs/font.md explains it.
+; The glyphs of the KLN 90B's map labels and symbols. The maps plot them pixel by pixel from this file, which the
+; bundle imports as text (src/controls/Canvas.tsx); docs/font.md explains it.
 ;
 ; A glyph is a header line, optional lines that start with a semicolon, and its picture. The header has the code
 ; point, the name and the evidence, here always "font": the picture was read from the font file of the releases, whose

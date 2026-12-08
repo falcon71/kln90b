@@ -23,22 +23,10 @@ drop-shadow(0 0 10px $green); //This larger shadow creates the distinct glow on 
   font-style: normal;
 }
 
-@font-face {
-  font-family: "KLN90BMap";
-  src: url("./Assets/kln90b-map.ttf") format("truetype");
-  font-weight: normal;
-  font-style: normal;
-}
-
 kln-90b {
   width: 100%;
   height: 100%;
   background-color: black;
-}
-
-//It appears, that without this, the font ist not loaded and can't be used in the canvas
-.dummy {
-  font-family: KLN90BMap, monospace;
 }
 
 .errorpage, .panelxmlerrorpage {
