@@ -4,7 +4,7 @@ import {Flightplan, FlightplanEvents, KLNFlightplanLeg, KLNLegType} from "@klnco
 import {MessageHandler} from "@klncore/data/MessageHandler";
 import {Flightplanloader} from "../services/Flightplanloader";
 import {UserFlightplanLoaderV2} from "./UserFlightplanLoaderV2";
-import {encodeFlyOverTrailer} from "./FlyOverTrailer";
+import {encodeFlyOverTrailer} from "@klncore/data/flightplan/FlyOverTrailer";
 
 
 export interface UserFlightplanLoader {

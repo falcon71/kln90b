@@ -5,7 +5,7 @@ import {KLN90B_FLIGHTPLAN_SIZES} from "../data/flightplan/KLN90BFlightplanSizes"
 import {MessageHandler} from "@klncore/data/MessageHandler";
 import {Flightplanloader} from "../services/Flightplanloader";
 import {UserFlightplanLoader} from "./UserFlightplanPersistor";
-import {decodeFlyOverTrailer} from "./FlyOverTrailer";
+import {decodeFlyOverTrailer} from "@klncore/data/flightplan/FlyOverTrailer";
 import {parseIcaoStringV2} from "@klncore/data/StoredIcao";
 
 
