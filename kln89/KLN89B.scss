@@ -30,15 +30,39 @@ $lit: #ffe45e;
 $glow-rim: #ff4a00;
 $glow-near: #ff2200;
 $glow-far: rgba(255, 30, 0, 0.6);
-// The unlit display is not black: its dot columns show faintly
-$unlit: #220906;
-$unlit-column: rgba(170, 50, 20, 0.1);
-$haze: rgba(255, 50, 10, 0.16);
+// The halo: the light of the lit dots on the display around them. In the reference photo the background is lit by the
+// dots and by nothing else; it halves within about five dot pitches (docs/font.md)
+$halo: rgba(255, 30, 0, 0.85);
+$halo-width: 60px;
+// The diameter of a lit dot as a part of the dot pitch, as the font tool draws it (tools/font/font.mts); a test holds
+// the two together
+$dot-diameter: 0.8;
+// The dark between the unlit cells, at its darkest in the corner between four dots
+$cell-gap: rgba(0, 0, 0, 0.4);
 
-// The first shadow is the rim of a dot, the other two the glow that fills the gaps between the dots and spreads over
-// the dark around a glyph. There is no blur, unlike on the KLN 90B: in Coherent GT even a blur of a third of a pixel
-// runs the neighboring dots of a row together (the maintainer's comparison in the sim, 2026-12-04)
-$glow: drop-shadow(0 0 1px $glow-rim) drop-shadow(0 0 3px $glow-near) drop-shadow(0 0 12px $glow-far);
+// THE DISPLAY HAS NO BACKDROP. The sim takes every pixel of the instrument as emitted light, so whatever is drawn where
+// no dot is lit glows at night, also with the unit off (the maintainer, 2026-12-07). The dark red window of a real unit
+// by day is reflected room light, which is the aircraft's material to give. What the unlit display shows, it shows in
+// the light of its lit dots: the halo, and the cells that darken it. A test holds that no rule of the display has a
+// background but those listed there
+
+// The first shadow is the rim of a dot, the next two the glow that fills the gaps between the dots and spreads over the
+// dark around a glyph, the fourth the halo. There is no blur, unlike on the KLN 90B: in Coherent GT even a blur of a
+// third of a pixel runs the neighboring dots of a row together (the maintainer's comparison in the sim, 2026-12-04).
+// One wide shadow, not two: the sim's cost of drawing the layer again grows with the width of every shadow
+// (docs/font.md), and two of 50 and 120 pixels looked the same as one of 80 (the maintainer in the sim, 2026-12-07)
+$glow: drop-shadow(0 0 1px $glow-rim) drop-shadow(0 0 3px $glow-near) drop-shadow(0 0 12px $glow-far)
+  drop-shadow(0 0 $halo-width $halo);
+
+// The box of the dot matrix: in the middle of the panel and on whole pixels. It is not stretched to the panel: a dot
+// keeps its shape
+@mixin dot-matrix {
+  position: absolute;
+  left: math.floor(($panel-width - $screen-width) * 0.5);
+  top: math.floor(($panel-height - $screen-height) * 0.5);
+  width: $screen-width;
+  height: $screen-height;
+}
 
 // A lit dot is an ellipse of its own in these fonts. The four fonts of the cells have the same characters
 @font-face {
@@ -92,22 +116,36 @@ $glow: drop-shadow(0 0 1px $glow-rim) drop-shadow(0 0 3px $glow-near) drop-shado
   overflow: hidden;
 }
 
-// The display, in the middle of the panel and on whole pixels. It is not stretched to the panel: a dot keeps its shape
-.screen {
+// Everything that is lit is inside this layer, which has the panel's size: the halo runs past the dot matrix into the
+// panel's margin and ends at the panel's edge
+.glow {
   position: absolute;
-  left: math.floor(($panel-width - $screen-width) * 0.5);
-  top: math.floor(($panel-height - $screen-height) * 0.5);
-  width: $screen-width;
-  height: $screen-height;
-  overflow: hidden;
-  background-color: $unlit;
-  background-image: radial-gradient(ellipse at center, $haze, transparent 85%),
-    linear-gradient(90deg, $unlit-column 0, $unlit-column ($dot-width * 0.6), transparent ($dot-width * 0.6));
-  background-size: 100% 100%, $dot-width $dot-height;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  filter: $glow;
+}
+
+// The display, inside the lit layer. The pages are rendered into it. It clips nothing, or the halo would end at the
+// matrix
+.screen {
+  @include dot-matrix;
+}
+
+// The unlit cells: a dark pattern over the dot matrix and over the lit layer, clear where a dot of the font is, so
+// that a lit dot fills one cell, and dark between the dots. It emits nothing; it shows where the halo lights it. Round
+// cells, not the columns of the reference photo (docs/font.md has the measurement and the maintainer's choice)
+.cells {
+  @include dot-matrix;
+  background-image: radial-gradient(ellipse ($dot-width * $dot-diameter * 0.5) ($dot-height * $dot-diameter * 0.5) at center,
+    transparent 0, transparent 85%, $cell-gap 125%);
+  background-size: $dot-width $dot-height;
 }
 
 // Keyboard mode (src/controls/PageContainer.tsx): an input over the whole panel that takes the clicks and, while it has
-// the focus, the keys of the PC keyboard. Nothing of it shows. Before the error pages in the DOM, which lie over it
+// the focus, the keys of the PC keyboard. Nothing of it shows. After the cells in the DOM, so that it lies over them,
+// and before the error pages, which lie over it
 .keyboard {
   position: absolute;
   left: 0;
@@ -126,16 +164,6 @@ $glow: drop-shadow(0 0 1px $glow-rim) drop-shadow(0 0 3px $glow-near) drop-shado
 // No selection shows in the input, as on the KLN 90B: a double click or a drag would otherwise mark its text
 .keyboard::selection {
   background: transparent;
-}
-
-// Everything that is lit is inside this layer
-.glow {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  filter: $glow;
 }
 
 // Text on the screen, and the page bar. The font size is the height of a cell, so one em is nine dot rows

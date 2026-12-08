@@ -555,7 +555,13 @@ Read **[docs/font.md](docs/font.md)** before you touch the screen, a glyph or th
 
 - The display is a dot matrix: 23 cells by 4 text rows, a cell is 7 dot columns by 9 dot rows, and the page bar lies
   below the text rows. The screen is DOM text in `<pre>` rows, built by the components (`src/Screen.ts` has the
-  grid); **a lit dot is an ellipse of its own in the font**, and `KLN89B.scss` makes the dots glow.
+  grid); **a lit dot is an ellipse of its own in the font**, and `KLN89B.scss` makes the dots glow and cast a halo.
+- **The display has no backdrop: it draws only what is lit.** The sim takes every pixel of the instrument as emitted
+  light, so anything drawn where no dot is lit glows at night, also with the unit off. What the unlit display shows,
+  it shows in the light of its lit dots: the halo (a wide shadow in the filter of the lit layer `.glow`, which has the
+  panel's size) and the unlit cells (`.cells`, a dark pattern over the dot matrix). A test holds the list of the
+  display's backgrounds. The sim's cost of drawing the lit layer again grows with the width of every shadow in its
+  filter; docs/font.md has the numbers.
 - **`font/matrix.glyphs` and `font/map.glyphs` are the only source of the glyphs.** The build writes the font files
   from them (`tools/font/`); no font file is committed.
 - **A glyph's picture changes only on evidence, and the evidence is written in its header:** a photo of a real unit
@@ -571,8 +577,8 @@ Read **[docs/font.md](docs/font.md)** before you touch the screen, a glyph or th
   test holds them together. Keep the dots on whole pixels: a dot that falls between pixels blurs.
 - **The look can only be judged in the sim.** Coherent GT draws the dots of the font and the glow (the maintainer's
   check of 2026-12-04), but softer than Chromium: a blur in the filter ran the dots together there, so the glow has
-  none. After a change of the stylesheet or the dot outline, ask the maintainer for a screenshot of the popped-out
-  panel.
+  none. It also draws a canvas at its own pixel size, whatever size the stylesheet gives it. After a change of the
+  stylesheet or the dot outline, ask the maintainer for a screenshot of the popped-out panel.
 
 ## Temporary: borrowed from the KLN 90B
 

@@ -68,7 +68,7 @@ in the tables, because it was not fitted to a lattice.
 | `tools/font/deviation.mts` | Composes the cells of the deviation indicator from the glyphs of the table |
 | `tools/font/font.mts` | Makes the font files: an ellipse for every lit dot |
 | `tools/font/sheet.mts` | Draws `docs/font-glyphs.svg`, the picture above |
-| `KLN89B.scss` | The stylesheet: the grid on the panel, the fonts, the glow |
+| `KLN89B.scss` | The stylesheet: the grid on the panel, the fonts, the glow, the halo and the unlit cells |
 | `src/Screen.ts` | The grid in cells, the page types, the dot column of the page bar and the page id. The components build the display's elements (docs/architecture.md, UI 5) |
 
 The build writes the font files into `Assets/` of the package; none is committed.
@@ -230,14 +230,76 @@ A new glyph needs a free code point by the rule above and, when it is special, a
 
 ## The look
 
-`KLN89B.scss` holds the look in a few variables: the size of a dot, the color of a lit dot, the layers of the glow
-and the unlit display, a very dark red on which the dot columns show faintly. The values were tuned against the
-reference photo.
+`KLN89B.scss` holds the look in a few variables: the size of a dot, the color of a lit dot, the layers of the glow,
+the halo and the dark between the unlit cells. The values were tuned against the reference photo and in the sim.
 
 On the borrowed panel of the KLN 90B (860 by 388 pixels) a dot is 5 by 6 pixels and the display 805 by 240 pixels, in
 the middle of the panel. Only this size keeps the dots on whole pixels there; it is a little higher than the measured
 dot. A panel of the unit's own would take 7 by 8 pixels per dot. The dot size is in `KLN89B.scss`, `src/Screen.ts`
 and `tools/font/font.mts`, and a test holds the three together.
+
+### The display has no backdrop
+
+**The display draws only what is lit.** The sim takes every pixel of an instrument as emitted light. Until 2026-12-07
+the display had a backdrop, a very dark red with a haze and faint dot columns after the reference photo, and at night
+it glowed with the unit switched off (the maintainer). What the reference photo shows behind its dots is not a
+backdrop. Measured on 2026-12-07 on `89 pics/kln89b_dbid.jpg`, in linear light, as a part of the level at which the
+camera clips:
+
+- The red level of the unlit background is about 0.66 right beside lit dots, 0.34 at five dot pitches from the
+  nearest, 0.13 at ten and 0.03 to 0.05 at fifteen to twenty. The bezel beside the window, which only the room
+  lights, has 0.04. So the background is lit by the dots and by nothing else.
+- The photo exaggerates it: the yellow cores of its dots are a clipped red channel, and its red veil reaches the
+  bezel above and below the window, where the display's light can hardly land. That part is the camera's glare.
+- The dark red window of the pictures taken by day (`89 pics/20180418_165316.jpg` and the cockpit pictures beside it)
+  is even across the window, far from lit dots too, so it does not come from them: it is room light reflected through
+  the display's filter. A reflection is the aircraft's material to give, not the instrument's pixels, so by day the
+  unit's window is black here unless the aircraft adds it.
+
+A test holds the list of the display's backgrounds (`test/unit/Screen.test.ts`): a new one has to be entered there,
+and it must emit nothing.
+
+### The halo
+
+The lit dots light the display around them: the fourth shadow of the filter, 60 pixels wide, after the three of the
+glow. The filter is on the lit layer `.glow`, which has the panel's size and holds the display, so the halo runs past
+the dot matrix into the panel's margin, as it does in the photo, and ends at the panel's edge. A page full of lit
+dots has about the backdrop it had before; a page with a few is dark away from them; with nothing lit there is
+nothing; and the backdrop comes and goes with a flashing field. The maintainer chose it in the sim on 2026-12-07 from
+test builds: two shadows of 50 and 120 pixels looked the same as one of 80, and one of 60 pixels looked best.
+
+### The unlit cells
+
+`.cells` lies over the dot matrix and over the lit layer: a radial gradient per dot of the lattice, clear where the
+font's dot is and 40 % black in the corner between four dots. It emits nothing: it shows where the halo lights it,
+and it darkens the gaps between lit dots. Its ellipse is the font's dot (`$dot-diameter` of the stylesheet and
+`DOT_DIAMETER` of `tools/font/font.mts`, held together by a test), so a lit dot fills one cell.
+
+The unlit backdrop of the reference photo is mostly columns: a ripple of about 2.6 % at the column pitch against
+0.5 % at the row pitch, measured in small windows of unlit backdrop, while the lit dots of the same photo are round
+and apart both ways, so the camera resolves rows. The maintainer tried columns first, found them odd, and chose round
+cells over a square grid and over columns with faint row lines (the sim, 2026-12-07): a plasma panel has cells, and
+they are close enough to the right part of the photo. Coherent GT draws the gradient the same as a picture of it of
+5 by 6 pixels; the maintainer compared both.
+
+### What the lit layer costs in the sim
+
+Measured on 2026-12-07 through the Coherent GT debugger on the maintainer's PC, with the layer copied many times so
+that the cost showed:
+
+- The instrument's frames come 50 ms apart whatever the sim's frame rate is, and about 80 ms apart while the sim's
+  window has no focus. A measurement of frame intervals shows nothing below that, so the work has to be multiplied.
+- **An idle layer costs nothing:** Coherent GT keeps the filtered layer until what is in it changes. Beyond about
+  thirty layers of the panel's size it no longer does.
+- **Drawing the layer again costs with the width of every shadow, and the shadows add up.** With the three shadows
+  of the glow it costs at most about 1.4 ms. One more shadow adds, from 32 copies drawn again in every frame to 48
+  copies computed in every frame: 40 pixels 0.1 to 0.7 ms, 60 pixels 0.3 to 1.2 ms, 80 pixels 0.4 to 1.5 ms, and two
+  of 50 and 120 pixels 1.0 to 3.0 ms. Whether that is time of the graphics card or of the processor is not known.
+- The layer is drawn again when what is lit changes: at a flash, a new value, a new page.
+
+So a wider or a further shadow is paid at every change of the screen, also on the machines that cannot be measured
+(the root CLAUDE.md, tick cost). A halo drawn by script on a small canvas under the dots cost 0.09 ms per update and
+nothing for the filter; it was not taken, because the shadow needs no code and looked right.
 
 **Chromium is not the sim.** The maintainer checked the display in the sim on 2026-12-04, in the cockpit and as a
 popped-out panel: Coherent GT draws the dots of the font separately and draws the glow. It is softer than Chromium,
@@ -247,6 +309,9 @@ cause, and the maintainer chose the three shadows without it over the bare glyph
 **the glow has no blur**, and a change of the stylesheet or of the dot outline is judged in the sim, on a screenshot
 of the popped-out panel.
 
+On 2026-12-07 the sim also drew a canvas at its own pixel size, whatever size the stylesheet gave it: one of 215 by
+97 pixels that the stylesheet stretched over the panel stayed small in the panel's corner.
+
 ## Open
 
 - The glyphs whose evidence is only `guide`, and those whose use is not known. Of the letters, only `j` was never
@@ -255,5 +320,9 @@ of the popped-out panel.
   font of the same size, but they were not compared dot by dot.
 - The trainer's demo data base has no special use airspace, so the arrows of the nearest SUA page other than the up
   arrow, and that page itself, were not seen.
+- The halo and the unlit cells were chosen in a test build that patched these rules into an installed package
+  (2026-12-07). What the halo costs on a slow machine or on a console is not known.
+- By day the unit's window is black. An aircraft of the unit's own should give its glass the dark red reflection of
+  the real window.
 - Every font but the map font, the frame, the start-up animation and the logo have been seen in the sim (the
   maintainer, 2026-12-04 and 2026-12-05). The map font is not used yet.

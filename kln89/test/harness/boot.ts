@@ -208,7 +208,7 @@ export async function bootUnit(options: BootOptions = {}): Promise<HeadlessUnit>
         throw new Error(`bootUnit: the boot failed: ${errors.map(String).join('; ')}`);
     }
 
-    const screenRoot = document.querySelector('.kln89b > .screen');
+    const screenRoot = document.querySelector('.kln89b > .glow > .screen');
     if (screenRoot === null) {
         throw new Error('bootUnit: the unit has built no screen');
     }

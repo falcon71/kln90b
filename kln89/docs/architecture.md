@@ -756,11 +756,18 @@ release, the dropped events, keyboard mode, the resume, a power change while dis
 
 ```
 div.kln89b                   the panel
-  div.screen                 the display: everything the screen reader reads
-    div.glow                 the current full page: NullPage, PowerOnPage or MainPage
+  div.glow                   the lit layer, of the panel's size: what is in it glows and casts the halo
+    div.screen               the display, everything the screen reader reads; holds the current full page:
+                             NullPage, PowerOnPage or MainPage
+  div.cells                  the unlit cells: a dark pattern over the dot matrix
+  input.keyboard             the hidden input of keyboard mode, over the whole panel
   PanelXmlErrorPage          plain HTML beside the display
   ErrorPage
 ```
+
+The order is the order they lie over each other: the cells darken the lit layer, the input takes the clicks over
+both, and an error page covers everything (`test/render/Display.test.ts`). Nothing of it has a backdrop: the sim takes
+every pixel as emitted light, so the display draws only what is lit ([font.md](font.md), "The look").
 
 `MainPage` renders the frame:
 

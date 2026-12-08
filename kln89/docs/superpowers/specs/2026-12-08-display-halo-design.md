@@ -17,8 +17,8 @@ Measured on the reference photo, in linear light, as a part of the level at whic
   A fit of the background as blurred copies of the lit dots plus a constant leaves a constant of that same level.
 - **The photo exaggerates.** The yellow cores are a clipped red channel, and the red veil reaches the bezel above and
   below the window, where the display's light can hardly land: that part is the camera's glare.
-- **The uniform dark red of the daylight photos is reflected room light** through the display's filter. It is there
-  with the unit off. An aircraft's material gives a reflection; an instrument's pixels cannot.
+- **The uniform dark red of the daylight photos is reflected room light** through the display's filter: it is even
+  across the window, far from lit dots too. An aircraft's material gives a reflection; an instrument's pixels cannot.
 - **The unlit backdrop of the photo is mostly columns**: a ripple of about 2.6 % at the column pitch against 0.5 % at
   the row pitch, measured in small windows of unlit backdrop. The lit dots of the same photo are round and apart in
   both directions, so the camera resolves rows.

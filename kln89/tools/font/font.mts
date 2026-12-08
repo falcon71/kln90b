@@ -22,9 +22,10 @@ export const UNITS_PER_EM = CELL_ROWS * UNITS_PER_DOT_Y;
 
 /**
  * The diameter of a lit dot as a part of the dot pitch. In the reference photo the bright cores of neighboring dots
- * do not touch; the glow of the stylesheet fills the gap.
+ * do not touch; the glow of the stylesheet fills the gap. The stylesheet has the same value for the unlit cells it
+ * draws (`$dot-diameter` in KLN89B.scss); a test holds the two together.
  */
-const DOT_DIAMETER = 0.8;
+export const DOT_DIAMETER = 0.8;
 
 /**
  * normal: the glyph. reverse: every dot of the cell except the glyph's. underline: the glyph and the bottom dot row,

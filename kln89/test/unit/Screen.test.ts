@@ -8,7 +8,9 @@ import {
     PAGE_TYPES, pageBarColumn, pageId, ROWS, SCREEN_LEFT_PX, SCREEN_TOP_PX, STATUS_COLUMNS,
 } from '../../src/Screen';
 import {DOT_WIDTH_PX as READER_DOT_WIDTH_PX} from '../harness/render/screen';
-import {DOT_HEIGHT_PX as FONT_DOT_HEIGHT_PX, DOT_WIDTH_PX as FONT_DOT_WIDTH_PX, fontFiles} from '../../tools/font/font.mjs';
+import {
+    DOT_DIAMETER, DOT_HEIGHT_PX as FONT_DOT_HEIGHT_PX, DOT_WIDTH_PX as FONT_DOT_WIDTH_PX, fontFiles,
+} from '../../tools/font/font.mjs';
 import {readGlyphs} from '../../tools/font/glyphs.mjs';
 import {ASSETS_DIR} from '../../tools/packageFiles.mjs';
 
@@ -69,6 +71,29 @@ function rule(css: string, selector: string): Record<string, string> {
         }
     }
     return declarations;
+}
+
+/**
+ * Every background declaration of the display's rules in compiled CSS, as selector, property and value in the order of
+ * the stylesheet. The rules of the two error pages are left out: they are plain HTML over the panel, shown only on an
+ * error
+ */
+function backgrounds(css: string): string[][] {
+    const found: string[][] = [];
+    for (const match of css.matchAll(/(?:^|\})\s*([^{}@]+)\{([^}]*)\}/gm)) {
+        const selector = match[1].trim();
+        if (selector.includes('error')) {
+            continue;
+        }
+        for (const declaration of match[2].split(';')) {
+            const colon = declaration.indexOf(':');
+            const property = declaration.substring(0, Math.max(colon, 0)).trim();
+            if (property.startsWith('background')) {
+                found.push([selector, property, declaration.substring(colon + 1).trim().replace(/\s+/g, ' ')]);
+            }
+        }
+    }
+    return found;
 }
 
 describe('the stylesheet', () => {
@@ -140,12 +165,42 @@ describe('the stylesheet', () => {
         expect(css.indexOf('.d-none {')).toBeGreaterThan(css.indexOf('.errorpage, .panelxmlerrorpage {'));
     });
 
-    it('glows: the lit layer has three shadows around every dot, and no blur', () => {
+    it('glows: the lit layer has three shadows around every dot and a fourth, wide one as the halo, and no blur', () => {
         // In Coherent GT a blur runs the neighboring dots of a row together: the maintainer compared four variants in
-        // the sim on 2026-12-04 and chose the shadows without the blur
-        const filter = rule(css, '.glow').filter;
-        expect(filter).toMatch(/^drop-shadow\(0 0 1px [^)]+\) drop-shadow\(0 0 3px [^)]+\) drop-shadow\(0 0 12px rgba\([^)]+\)\)$/);
+        // the sim on 2026-12-04 and chose the shadows without the blur. The halo is the look the maintainer chose in the
+        // sim on 2026-12-07 (docs/font.md)
+        expect(rule(css, '.glow').filter).toBe('drop-shadow(0 0 1px #ff4a00) drop-shadow(0 0 3px #ff2200) '
+            + 'drop-shadow(0 0 12px rgba(255, 30, 0, 0.6)) drop-shadow(0 0 60px rgba(255, 30, 0, 0.85))');
         expect(css).not.toContain('blur(');
+    });
+
+    it('gives the lit layer the panel\'s size and clips at the panel alone, so that the halo can leave the dot matrix', () => {
+        expect(rule(css, '.glow')).toMatchObject({position: 'absolute', left: '0', top: '0', width: '100%', height: '100%'});
+        expect(rule(css, '.screen').overflow).toBeUndefined();
+        expect(rule(css, '.kln89b').overflow).toBe('hidden');
+    });
+
+    it('draws nothing where no dot is lit: outside the error pages only these rules have a background, and none emits light', () => {
+        // The sim takes every pixel of the instrument as emitted light: a backdrop glows at night with the unit off
+        // (the maintainer, 2026-12-07). A new background of the display has to be entered here
+        expect(backgrounds(css)).toEqual([
+            ['.kln89b', 'background-color', 'black'],
+            ['.cells', 'background-image', 'radial-gradient(ellipse 2px 2.4px at center, transparent 0, transparent 85%, rgba(0, 0, 0, 0.4) 125%)'],
+            ['.cells', 'background-size', '5px 6px'],
+            ['.keyboard', 'background-color', 'transparent'],
+            ['.keyboard::selection', 'background', 'transparent'],
+        ]);
+    });
+
+    it('lays the unlit cells over the dot matrix: the display\'s box, a tile of one dot, clear where the font\'s dot is', () => {
+        const screen = rule(css, '.screen');
+        expect(rule(css, '.cells')).toMatchObject({
+            position: 'absolute', left: screen.left, top: screen.top, width: screen.width, height: screen.height,
+        });
+        expect(rule(css, '.cells')['background-size']).toBe(`${DOT_WIDTH_PX}px ${DOT_HEIGHT_PX}px`);
+        // The radii of the ellipse the font tool draws for a lit dot
+        const radius = (pitch: number): string => `${Math.round(pitch * DOT_DIAMETER / 2 * 1000) / 1000}px`;
+        expect(rule(css, '.cells')['background-image']).toContain(`ellipse ${radius(DOT_WIDTH_PX)} ${radius(DOT_HEIGHT_PX)} at center`);
     });
 
     it('switches a field to reverse video, to the cursor underline, to the underline alone and to the map font by a class', () => {
