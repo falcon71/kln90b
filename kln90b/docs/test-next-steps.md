@@ -12,8 +12,8 @@ several tests need it (section 5); a gap that serves one test is listed here ins
   copy stays where the helper would change what the test asserts or needs a world it does not build):
     - `readMessages` opens the page and asserts that it closed, so `MainPage.test.ts` keeps `closeMsgPage` (it closes
       the MSG page with a Direct To page pushed over it, presses at most three times and never throws). Bare
-      `MessageHandler` readers stay where no unit exists: `messagesOf` in `Flightplanloader.test.ts` (it joins with a
-      bar, where `messages(unit)` joins with a blank), the arrays of `UserFlightplanLoaderV2.test.ts` and `posted()` in
+      `MessageHandler` readers stay where no unit exists: `messagesOf` in `FlightplanStore.test.ts` (it joins with a
+      bar, where `messages(unit)` joins with a blank), the arrays of the same file's V2 slot cases and `posted()` in
       `Database.test.ts`. The two `m.message[0]` reads of `MessagePage.test.ts` stay: one asserts with `not.toContain`
       and the other sits inside a pin, so a move could not be proven.
     - `showSuperNav5` has no hook between its selects, so the status line test of `MainPage.test.ts` keeps its own

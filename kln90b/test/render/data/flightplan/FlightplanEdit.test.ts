@@ -75,7 +75,7 @@ describe('the flight plans of a booted unit', () => {
 
 describe('the flight plans of a booted unit after a failed plan restore', () => {
     // characterization: a stored plan that cannot be read (a number where the V2 format has a string) makes
-    // restoreAllFlightplan throw, and the unit starts with 26 empty plans (the catch in KLN90BCore.init)
+    // FlightplanStore.read reject, and the unit starts with 26 empty plans (the catch in KLN90BCore.init)
     it('are 26 empty plans when a stored plan cannot be read (characterization)', async () => {
         const unit = await bootUnit({storage: {userDataFormat: 2, fpl3: 5}});
 

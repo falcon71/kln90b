@@ -79,8 +79,10 @@ topic and rendered by `controls/ErrorPage` as a full-screen error page with a Gi
    `klncore/src/services/`).
 6. Persistence:
     - `UserWaypointPersistor.restoreWaypoints()`.
-    - `UserFlightplanPersistor.restoreAllFlightplan()`, which returns 26 `Flightplan`s (index 0 to 25). On failure it
-      creates empty plans and sets `restoreSuccessFull=false`, which later produces the `USER DATA LOST` message.
+    - `FlightplanStore.read()` (`settings/FlightplanStore.ts`) reads the slots of the 26 plans (index 0 to 25) and
+      posts nothing; `postDeleted` then posts the `WAYPOINT x DELETED` messages of the read and `createPlans` builds the
+      `Flightplan`s. On failure the read rejects, `createPlans(null)` gives empty plans and `restoreSuccessFull=false`
+      later produces the `USER DATA LOST` message.
     - The last active waypoint is loaded from the `activeWaypoint` setting. **That setting is saved as an ICAO V2
       string** (`ICAO.valueToStringV2`; V1 cannot hold an airport of more than four characters, #415). The read accepts
       both: a V1 string of an older version (12 characters) is parsed as V1, anything else as V2. A stored V1 value is
@@ -920,7 +922,7 @@ Flightplan really is dead simple".
   missing airport asks to add it (`Apt8AddPage`, `Apt7AddPage`). APPROVE? calls `load`, so the room check follows; CLR
   goes back to the waypoint preview with the cursor on LOAD IN FPL.
 - Mutations publish **`flightplanChanged`**. `startBatchInsert/finishBatchInsert` suppress the intermediate events ("
-  Would mess up the async asobo FPL sync"). Subscribers are `UserFlightplanPersistor` (persists every change) and
+  Would mess up the async asobo FPL sync"). Subscribers are `FlightplanStore` (persists every change) and
   `WTFlightplanSync`.
 - `getLegs()` returns the **internal mutable array**.
 - `removeProcedures()` keeps only USER legs, and `removeProcedure(type)` drops one kind. Both publish
@@ -1535,18 +1537,20 @@ read as V2 whatever `userDataFormat` says.
       0 may also be the unsigned `00` of the versions before #447). A plan is whole cells and a trailer that decodes:
       `decodeFlyOverTrailer` gives null for a trailer whose count, length or characters do not fit, and the plan then
       does not parse. A waypoint the database no longer has is no parse failure (`WAYPOINT x DELETED`).
-    - Code: `UserWaypointLoaderV2`, `UserFlightplanLoaderV2`, `FlyOverTrailer.ts` (the trailer's codec).
+    - Code: `UserWaypointLoaderV2`, `FlightplanStore`, `FlyOverTrailer.ts` (the trailer's codec).
 - In `KLN90BCore.asyncInit`: if the format is not 2, re-persist all waypoints and plans with the V2 writers, then
-  set `userDataFormat=2`. Writers (`UserWaypointPersistor.serialize*`, `UserFlightplanPersistor.persistFlightplan`) only
+  set `userDataFormat=2`. Writers (`UserWaypointPersistor.serialize*`, `FlightplanStore.persist`) only
   produce V2. `UserWaypointPersistor.restoreWaypoints()` suspends the repository sync while the loader adds the stored
   waypoints, so a restore writes nothing back; the first change after it rewrites all slots from the repository.
 - Restore errors, a slot that does not parse among them, cause empty plans and the `USER DATA LOST` message. A failed
   waypoint slot loses all user waypoints (the loader parses every slot before it adds one); when only a plan fails,
   the restored waypoints stay. The same block then writes the empty state over the stored data, so the corrupt data is
   lost once and the message shows once. A fresh install has empty slots, which parse, and posts nothing.
-- `Flightplanloader.loadIcaos` (base class, used by the stored-plan loaders) truncates to 30 legs and emits
-  `WAYPOINT xxx DELETED` messages through `addDeletedMessages` (at most 10, then `OTHER WAYPOINTS DELETED`), which the
-  EFB import shares.
+- `FlightplanStore.read` cuts a stored plan at the plans' en-route size (30 legs) and drops the waypoints the database
+  no longer has; `postDeletedMessages` posts their `WAYPOINT xxx DELETED` messages, plan by plan in plan order (at most
+  10 per plan, then `OTHER WAYPOINTS DELETED`), which the EFB import shares. The store takes the slots' settings, the
+  number of plans, the sizes and the message texts (`KLN90B_DELETED_MESSAGES` of `KLN90BUserFlightplans.ts`) as
+  parameters.
 - Persist triggers: waypoints persist on any `KLNfacilityrepo_sync` Add/Remove/Update (all 250 slots are rewritten);
   flight plans persist on `flightplanChanged`.
 - Remarks (`klncore/src/settings/RemarksManager.ts`, in the core since the KLN 89's session 5; the unit passes its
