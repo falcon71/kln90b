@@ -3,7 +3,7 @@ import {FixTypeFlags, LegTurnDirection} from '@microsoft/msfs-sdk';
 import {bootUnit, moveAircraft, settle} from '../../../harness/boot';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
-import {mapRows, mapText} from '../../../harness/render/canvas';
+import {countPaints, mapRows, mapText} from '../../../harness/render/canvas';
 import {Screen} from '../../../harness/render/screen';
 import {savedFlightplan, storedSetting} from '../../../harness/storage';
 import {courseDeg, LatLon, pointFrom} from '@klncore/testing/flight/geo';
@@ -267,6 +267,29 @@ describe('NAV 5 map painting (#577, a call of the design)', () => {
         expect(canvas.clearRect).toHaveBeenCalledTimes(1);
         expect(canvas.fillRect).not.toHaveBeenCalled();
         expect(mapRows(el).join('')).not.toContain('#');
+    });
+
+    // A page closed over NAV 5 (here the Direct To page: D->, CLR and ENT, 3-29) renders NAV 5 again with a new canvas element. The
+    // map is the same as before, parked, so the grid does not change: the new element is painted all the same, within
+    // the display tick that renders it, and its grid is registered. Before the fix it stayed blank until the map changed
+    // (the final review of session 12)
+    it('paints the new canvas of NAV 5 rendered again after a page over it closes, though the map did not change', async () => {
+        const paints = countPaints();
+        const {unit} = await nav5OnRoute();
+        const before = document.querySelector('canvas')!;
+        expect(paints(before)).toBe(1); // Precondition: the first map
+
+        await unit.panel.dct();
+        expect(Screen.read().status().left).not.toBe('NAV 5'); // Precondition: the Direct To page covers NAV 5
+        await unit.panel.clr();
+        await unit.panel.ent(); // closes the Direct To page; one display tick
+
+        const after = document.querySelector('canvas')!;
+        expect(Screen.read().status().left).toBe('NAV 5');
+        expect(after).not.toBe(before);
+        expect(paints(after)).toBe(1);
+        expect(mapRows(after).join('')).toBe(mapRows(before).join(''));
+        expect(mapRows(after).join('')).toContain('#');
     });
 });
 

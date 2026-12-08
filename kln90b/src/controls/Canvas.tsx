@@ -65,6 +65,8 @@ export class Canvas implements UiElement {
 
     private projection: MapProjection | undefined;
     private pixelContext: MapPixelContext | undefined;
+    /** The canvas element painted last; a new element, rendered again, is painted though the grid did not change */
+    private paintedCanvas: HTMLCanvasElement | null = null;
 
     constructor(private readonly size: CanvasSize = CanvasSize.HALFPAGE) {
     }
@@ -181,14 +183,27 @@ export class Canvas implements UiElement {
     }
 
     /**
-     * Paints the canvas from the map's grid when the grid changed. happy-dom has no 2D context: the tests read the grid
-     * (MAP_GRIDS) and nothing is painted
+     * Paints the canvas from the map's grid when the grid changed, or when the canvas is a new element: a page rendered
+     * again (after a page over it closed) renders a new canvas, which is painted though the grid did not change, as the
+     * KLN 89's NAV 4 does. The page calls it in its redraw, so in a display tick. happy-dom has no 2D context: the tests
+     * read the grid (MAP_GRIDS) and nothing is painted
      */
     private paint(): void {
-        const canvas = this.ref.instance.getContext("2d");
-        if (canvas !== null) {
-            this.getPixelContext().paint(canvas, KLN90B_PAINTER);
+        const element = this.ref.getOrDefault();
+        if (element === null) {
+            return;
         }
+        const pixels = this.getPixelContext();
+        MAP_GRIDS.set(element, pixels.grid);
+        const canvas = element.getContext("2d");
+        if (canvas === null) {
+            return;
+        }
+        const painted = pixels.paint(canvas, KLN90B_PAINTER);
+        if (!painted && element !== this.paintedCanvas) {
+            KLN90B_PAINTER.paint(canvas, pixels.grid);
+        }
+        this.paintedCanvas = element;
     }
 
     /** The context the maps are plotted with, made once for the canvas with its grid, which every redraw reuses */
@@ -196,7 +211,6 @@ export class Canvas implements UiElement {
         if (this.pixelContext === undefined) {
             const grid = new PixelGrid(this.getWidth(), this.getHeight());
             this.pixelContext = new MapPixelContext(grid, KLN90B_MAP_GLYPHS, {shorten: SHORTEN_LENGTH, onFill: () => this.paint()});
-            MAP_GRIDS.set(this.ref.instance, grid);
         }
         return this.pixelContext;
     }

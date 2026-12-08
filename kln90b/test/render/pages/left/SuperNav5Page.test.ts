@@ -3,7 +3,7 @@ import {Facility, FixTypeFlags, VorClass} from '@microsoft/msfs-sdk';
 import {bootUnit, moveAircraft, NEAREST_SEARCH_WAIT_MS, settle} from '../../../harness/boot';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
-import {mapRows, mapText} from '../../../harness/render/canvas';
+import {countPaints, mapRows, mapText} from '../../../harness/render/canvas';
 import {APR_ARM_SWITCH, HEADING_INPUT, NO_OBS, panelXml} from '../../../harness/panelXml';
 import {activeIdent} from '../../../harness/readers';
 import {showSuperNav5, SuperNav5, superNav5OnArc, superNav5OnLeg} from '../../../harness/render/superNav5';
@@ -1107,5 +1107,29 @@ describe('Super NAV 5 in OBS mode (characterization, #371)', () => {
         await unit.panel.cursor('R');
 
         expect(SuperNav5.read().right![3]).toBe(' 080°Ö^');
+    });
+});
+
+// The MSG page over Super NAV 5 and MSG again render Super NAV 5 again with a new canvas element. The map is the same as
+// before, parked, so the grid does not change: the new element is painted all the same, within the display tick that
+// renders it, and its grid is registered. Before the fix it stayed blank until the map changed (#577, the final review
+// of session 12, a call of the design)
+describe('Super NAV 5 map painting (#577, a call of the design)', () => {
+    it('paints the new canvas of Super NAV 5 rendered again after the MSG page closes, though the map did not change', async () => {
+        const paints = countPaints();
+        const {unit} = await superNav5OnRoute();
+        const before = document.querySelector<HTMLCanvasElement>('canvas.canvas-fullpage')!;
+        expect(paints(before)).toBeGreaterThan(0); // Precondition: the first map
+
+        await unit.panel.msg();
+        expect(unit.overlay()).not.toBeInstanceOf(SuperNav5Page); // Precondition: the MSG page covers Super NAV 5
+        await unit.panel.msg(); // one display tick
+
+        const after = document.querySelector<HTMLCanvasElement>('canvas.canvas-fullpage')!;
+        expect(unit.overlay()).toBeInstanceOf(SuperNav5Page);
+        expect(after).not.toBe(before);
+        expect(paints(after)).toBe(1);
+        expect(mapRows(after).join('')).toBe(mapRows(before).join(''));
+        expect(mapRows(after).join('')).toContain('#');
     });
 });

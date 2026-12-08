@@ -4,7 +4,7 @@ import {bootUnit, HeadlessUnit} from '../../../harness/boot';
 import {airport, RunwayOptions} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {recordMap} from '../../../harness/render/mapRecorder';
-import {mapRows, mapText} from '../../../harness/render/canvas';
+import {countPaints, mapRows, mapText} from '../../../harness/render/canvas';
 import {pointFrom} from '@klncore/testing/flight/geo';
 
 describe('APT 3 page (characterization)', () => {
@@ -332,6 +332,34 @@ describe('APT 3 page while the identifier is entered', () => {
 
         expect(Screen.read().rows('R')[0]).toBe('           '); // the diagram has no ident row
         expect(Screen.read().status().right).toBe('APT+3');
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+// ALT pushes the ALT page on the left and NAV 4 on the right, over APT 3; ALT again pops both, and APT 3 is rendered
+// again with a new canvas element. Its map is the same as before, so the grid does not change: the new element is
+// painted all the same, within the display tick that renders it, and its grid is registered. Before the fix it stayed
+// blank, as APT 3 draws again only when its airport changes (#577, the final review of session 12, a call of the design)
+describe('APT 3 map painting (#577, a call of the design)', () => {
+    it('paints the new canvas of APT 3 rendered again after a page pushed over it closes', async () => {
+        const paints = countPaints();
+        const unit = await bootUnit({facilities: [twoRunways()], position: {lat: 47.0, lon: 12.0}});
+        await unit.panel.selectPage('R', 'APT 3');
+        await vi.advanceTimersByTimeAsync(1000);
+        const before = document.querySelector('canvas')!;
+        const name = Screen.read().status().right;
+        expect(paints(before)).toBe(1); // Precondition: the first map
+
+        await unit.panel.alt();
+        expect(Screen.read().status().right).not.toBe(name); // Precondition: NAV 4 covers APT 3
+        await unit.panel.alt(); // one display tick
+
+        const after = document.querySelector('canvas')!;
+        expect(Screen.read().status().right).toBe(name);
+        expect(after).not.toBe(before);
+        expect(paints(after)).toBe(1);
+        expect(mapRows(after).join('')).toBe(mapRows(before).join(''));
+        expect(mapRows(after).join('')).toContain('#');
         expect(unit.errors).toEqual([]);
     });
 });
