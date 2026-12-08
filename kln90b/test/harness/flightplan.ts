@@ -1,7 +1,7 @@
 import {Facility} from '@microsoft/msfs-sdk';
 import type {HeadlessUnit} from './boot';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
-import {insertLegIntoFpl} from '../../src/services/FlightplanUtils';
+import {insertLegIntoFpl} from '@klncore/data/flightplan/FlightplanEdit';
 
 /**
  * Inserts a USER leg into FPL 0 at idx, as the FPL page does after a waypoint confirmation: it calls `insertLegIntoFpl`,

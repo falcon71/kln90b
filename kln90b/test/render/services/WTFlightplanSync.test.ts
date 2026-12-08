@@ -20,7 +20,7 @@ import {Screen} from '../../harness/render/screen';
 import {showSuperNav5, SuperNav5} from '../../harness/render/superNav5';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
-import {insertLegIntoFpl} from '../../../src/services/FlightplanUtils';
+import {insertLegIntoFpl} from '@klncore/data/flightplan/FlightplanEdit';
 import {PowerEvent} from '@klncore/PowerEvent';
 
 // Public contract: the SDK FlightPlanner with the id "kln90b" mirrors FPL 0 (CLAUDE.md, "Public contract with aircraft";

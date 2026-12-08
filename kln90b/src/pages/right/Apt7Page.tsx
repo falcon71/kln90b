@@ -32,7 +32,8 @@ import {OneTimeMessage} from "@klncore/data/MessageHandler";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {NearestSelector} from "../../controls/selects/NearestSelector";
 import {RunwayChoice, SidStar} from "../../data/navdata/SidStar";
-import {deleteFrontLegs, procedureAirportIndex, roomSteps} from "../../services/FlightplanUtils";
+import {deleteFrontLegs, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
+import {procedureAirportIndex} from "../../services/FlightplanUtils";
 import {ProcedureMakeRoomPage} from "../left/ProcedureMakeRoomPage";
 
 

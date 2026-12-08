@@ -25,7 +25,7 @@ import {AirspaceIntersection, airspaceIntersectionsAlongRoute} from "../../servi
 import {CtrState} from "../../data/VolatileMemory";
 import {KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
-import {insertLegIntoFpl, mayAddWaypointBefore} from "../../services/FlightplanUtils";
+import {insertLegIntoFpl, mayAddWaypointBefore} from "@klncore/data/flightplan/FlightplanEdit";
 import {buildIcao, buildIcaoStruct, TEMPORARY_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 import {getUniqueIdentWithNumbers} from "../../data/navdata/UniqueIdentGenerator";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";

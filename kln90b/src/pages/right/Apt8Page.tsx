@@ -27,7 +27,8 @@ import {Fpl0Page} from "../left/FplPage";
 import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {OneTimeMessage} from "@klncore/data/MessageHandler";
 import {SidStar} from "../../data/navdata/SidStar";
-import {deleteFrontLegs, procedureAirportIndex, roomSteps} from "../../services/FlightplanUtils";
+import {deleteFrontLegs, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
+import {procedureAirportIndex} from "../../services/FlightplanUtils";
 import {ProcedureMakeRoomPage} from "../left/ProcedureMakeRoomPage";
 
 
