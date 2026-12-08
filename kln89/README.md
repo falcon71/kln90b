@@ -52,9 +52,10 @@ npm run typecheck -w kln89
 ## Trying it in the sim
 
 There is no aircraft with a KLN 89 yet, so the unit borrows the file names and the events of the KLN 90B and loads
-in any aircraft that has the [KLN 90B](../kln90b/README.md). Its LVars and its `panel.xml` instrument name are its own
-(`L:KLN89_*`, `KLN89`), so such an aircraft does not animate its knobs or light its annunciators, and the unit takes
-its `panel.xml` keys only from an instrument named `KLN89` ([docs/aircraft-interface.md](docs/aircraft-interface.md)):
+in any aircraft that has the [KLN 90B](../kln90b/README.md). Its LVars have the KLN 90B's names too (`L:KLN90B_*`), so such an aircraft sees
+its power, animates its knobs, lights its annunciators and can take it out for hot swapping. Its `panel.xml`
+instrument name is its own: the unit takes its `panel.xml` keys only from an instrument named `KLN89`
+([docs/aircraft-interface.md](docs/aircraft-interface.md)):
 
 1. Remove `falcon71-kln90b` from your Community folder. The two units cannot be installed together for now.
 2. Build with `communityDir` set to your Community folder.

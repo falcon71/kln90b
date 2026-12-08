@@ -55,6 +55,15 @@ for `async` and `facility` (default 10000).
   are localization keys (`TT:AIRPORTEK.KBFI.name`). The load goes through the page's own facility listener with a
   handler that is removed again; the unit's FacilityLoader ignores the reply because it has no request queued for it.
   User waypoints live in the unit's own repository and cannot be loaded this way.
+- **A unit that does not load.** `pages` then lists its page without the instrument's name (`VCockpit78` in place of
+  `VCockpit78 - KLN90B`), so pick it by its id. The page itself answers. Coherent GT runs nothing of a script it
+  cannot parse, so let the page's own engine parse the script: fetch
+  `coui://html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B/KLN90B.js` with an `XMLHttpRequest` (the `async`
+  command) and pass the text to `new Function(text)` inside a `try`. A `SyntaxError` names the construct, and its
+  `line` is the line of the bundle. This parses and runs nothing, and it reads the file as it is on disk now, so it
+  also checks a rebuilt package before the aircraft is loaded again. The same `new Function(snippet)` says whether
+  the engine knows a construct; `klncore/tools/coherentSyntax.mts` holds what it was seen to refuse, and the builds
+  fail on it (the KLN 89 on 2026-12-08: one `!await`).
 - **Large values slow the sim.** Keep results to a few hundred KB; return the fields you need rather than whole
   objects.
 - The protocol is an old WebKit inspector protocol: `Runtime.evaluate` has no `awaitPromise`, so `async` parks its

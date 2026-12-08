@@ -42,7 +42,7 @@ export class SimVarSync {
             this.powerSupply.setElectricityAvailable(!!this.interconnect.power.read(this.settings.input.electricitySimVar, SimVarValueType.Bool));
         }
 
-        //The only read of L:KLN89_Disabled: everything else reads hardware.isDisabled (the KLN 90B's #138)
+        //The only read of L:KLN90B_Disabled: everything else reads hardware.isDisabled (the KLN 90B's #138)
         //Real unit: fictional, the unit is taken out of the aircraft for hot swapping
         this.setDisabled(!!SimVar.GetSimVarValue(LVAR_DISABLE, SimVarValueType.Bool));
 

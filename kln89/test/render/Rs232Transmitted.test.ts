@@ -15,7 +15,7 @@ function transmitted(): number | undefined {
     return write === undefined ? undefined : Number(write.value);
 }
 
-describe('L:KLN89_Rs232OutputTransmitted', () => {
+describe('L:KLN90B_Rs232OutputTransmitted', () => {
     it('is false after the boot of a unit that is off', async () => {
         await bootUnit();
         expect(transmitted()).toBe(0);

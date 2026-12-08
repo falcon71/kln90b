@@ -42,10 +42,12 @@ export interface PageContainerProps extends ComponentProps {
 }
 
 /**
- * What stays while the pages change: the display (the classes KLN89B.scss styles) with the current page in its glow
- * layer, the hidden input of keyboard mode, and the two error pages over them. The error pages are beside the display,
- * not in it: they are plain HTML and no part of the dot matrix, so the screen reader of the tests, which reads the
- * display, never sees them.
+ * What stays while the pages change, in the order it lies over each other (the classes KLN89B.scss styles): the lit
+ * layer of the panel's size, which makes everything in it glow and cast a halo, with the display in it, into which the
+ * current page is rendered; the unlit cells, a dark pattern over the dot matrix; the hidden input of keyboard mode; and
+ * the two error pages over them all. Nothing here has a backdrop: the sim takes every pixel as emitted light, so the
+ * display draws only what is lit (KLN89B.scss). The error pages are beside the display, not in it: they are plain HTML
+ * and no part of the dot matrix, so the screen reader of the tests, which reads the display, never sees them.
  *
  * Keyboard mode is the KLN 90B's (its PageContainer), with one mode for the one page area (spec of session 4, section
  * 9): an invisible input lies over the whole panel. A left click on `*CRSR*` asks KLN89BCore to switch the mode on, as
@@ -75,9 +77,10 @@ export class PageContainer extends DisplayComponent<PageContainerProps> implemen
     render(): VNode {
         return (
             <div class="kln89b">
-                <div class="screen">
-                    <div ref={this.containerRef} class="glow"></div>
+                <div class="glow">
+                    <div ref={this.containerRef} class="screen"></div>
                 </div>
+                <div class="cells"></div>
                 <input class="keyboard" ref={this.keyboardRef}></input>
                 <PanelXmlErrorPage bus={this.props.bus}></PanelXmlErrorPage>
                 <ErrorPage bus={this.props.bus}></ErrorPage>

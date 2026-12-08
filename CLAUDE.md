@@ -11,7 +11,7 @@ the Coherent GT browser and ships as its own community package. The repository h
 | Project | What it is | Rules |
 |---|---|---|
 | `kln90b/` | The **KLN 90B**, released and used by many third-party aircraft | [kln90b/CLAUDE.md](kln90b/CLAUDE.md) |
-| `kln89/` | The **KLN 89B with ORS 02**, in development; for now the start-up, the GPS receiver with OTH 1, OTH 2, SET 1 and SET 12, SET 2, SET 8, the VOR, NDB and INT pages with ident entry, scanning, SET 5 and keyboard input, the airport pages APT 1 to 6 with their remarks, the user waypoints with USR 0 to 3, OTH 4 and OTH 5, the NRST menu with the nearest airports, VORs, NDBs, intersections and user waypoints, the SUA, FSS and CTR pages and SET 6, the navigation engine of the core with the Direct To page, the live status column, NAV 1 and the waypoint alert, the messages with the M prompt and the message page, NAV 2 with its Save page, NAV 3, the arrow and the refusal of the active waypoint on OTH 4, the Direct To kept over a short power-off, the first page by the last active waypoint, a boot that waits for it under the Power-On page and fails its self test when it hangs, the outputs to the aircraft (the TO/FROM output, the RMI bearing, the WPT and MSG lamps, the self test's values), the aircraft's power, hot swapping and the runtime overrides, its own identity `KLN89` for its LVars, `panel.xml` name and storage, the flight plans FPL 0 to FPL 25 with their pages, their storage in the core's flight plan store and the waypoint type question, the ACT pages, SET 4, flying the plan (sequencing, turn anticipation, the alert and the course message at a turn, NAV 1's leg line, the Direct To to a plan waypoint), and the frame of its screen over placeholder pages | [kln89/CLAUDE.md](kln89/CLAUDE.md) |
+| `kln89/` | The **KLN 89B with ORS 02**, in development; for now the start-up, the GPS receiver with OTH 1, OTH 2, SET 1 and SET 12, SET 2, SET 8, the VOR, NDB and INT pages with ident entry, scanning, SET 5 and keyboard input, the airport pages APT 1 to 6 with their remarks, the user waypoints with USR 0 to 3, OTH 4 and OTH 5, the NRST menu with the nearest airports, VORs, NDBs, intersections and user waypoints, the SUA, FSS and CTR pages and SET 6, the navigation engine of the core with the Direct To page, the live status column, NAV 1 and the waypoint alert, the messages with the M prompt and the message page, NAV 2 with its Save page, NAV 3, the arrow and the refusal of the active waypoint on OTH 4, the Direct To kept over a short power-off, the first page by the last active waypoint, a boot that waits for it under the Power-On page and fails its self test when it hangs, the outputs to the aircraft (the TO/FROM output, the RMI bearing, the WPT and MSG lamps, the self test's values), the aircraft's power, hot swapping and the runtime overrides, its own identity `KLN89` for its `panel.xml` name and storage, the flight plans FPL 0 to FPL 25 with their pages, their storage in the core's flight plan store and the waypoint type question, the ACT pages, SET 4, flying the plan (sequencing, turn anticipation, the alert and the course message at a turn, NAV 1's leg line, the Direct To to a plan waypoint), and the frame of its screen over placeholder pages | [kln89/CLAUDE.md](kln89/CLAUDE.md) |
 | `klncore/` | Logic that both units use | [klncore/CLAUDE.md](klncore/CLAUDE.md) |
 
 **Read the project's `CLAUDE.md` before you work in a project.** This file holds only what is true for all of them.
@@ -74,6 +74,15 @@ npm test -w klncore         # one project (klncore | kln90b | kln89); the same w
   Node has them all, so no test sees such a call. The type check does: each project's `typecheck` also compiles
   `tsconfig.src.json`, the shipped sources alone against the es2017 lib and without the Node types, which would
   declare the newer methods for every file. It cannot see a DOM API that Coherent GT lacks.
+- **Coherent GT runs nothing of a script it cannot parse,** and its engine (AppleWebKit/604.1.38) refuses more than
+  the syntax newer than ES2017, which TypeScript lowers anyway: an `await` right after a prefix operator (`!await x`;
+  write `!(await x)`), `new.target` after one, and in a regular expression a named group, a lookbehind and a Unicode
+  property escape, which TypeScript does not lower. One `!await` kept the KLN 89 from loading, and the aircraft's
+  tablet and several of its avionics stayed dark or in their self tests with it (the maintainer in the Black Square
+  Duke, 2026-12-08; why they did was not looked into). **Each unit's build fails on such a construct in its bundle**
+  (`klncore/tools/coherentSyntax.mts`); the tool's test has every construct with what the sim's engine did with it.
+  A new rule there needs its reading in the sim: `new Function(snippet)` in an instrument page, through the
+  `sim-debugger` skill.
 
 ## What belongs in which project
 

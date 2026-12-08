@@ -164,7 +164,7 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
      * @param magvar the variation at the aircraft
      */
     public setWpBearing(bearingForAP: Degrees | null, bearingToActive: Degrees | null, magvar: Degrees): void {
-        //The L:KLN89_* outputs stand for pins of the unit, so they are written whatever Output.WriteGPSSimVars says
+        //The L:KLN90B_* outputs stand for pins of the unit, so they are written whatever Output.WriteGPSSimVars says
         //Real unit: the TO/FROM pair, P892-32 +TO against P892-33 +FROM, 100 to 900 mV positive for TO and negative for
         //FROM, TO within 85 degrees of the bearing, FROM within 85 degrees of its reciprocal (IM 1-4, 2-8). Its 0 is the
         //lateral flag, P891-10 against P891-11 (IM 1-3, 2-5), so it goes out on the superflag port, with the superflag
@@ -338,7 +338,7 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
      * way (the KLN 90B's setPoweredOff)
      */
     private onPowerChange(evt: PowerEventData): void {
-        //The L:KLN89_* outputs stand for pins of the unit, not for GPS SimVars, so their null state is written whatever
+        //The L:KLN90B_* outputs stand for pins of the unit, not for GPS SimVars, so their null state is written whatever
         //Output.WriteGPSSimVars says, as the KLN 90B's setPoweredOff
         this.toFrom = null;
         this.dtkTrue = null;

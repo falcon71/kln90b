@@ -216,7 +216,7 @@ The sim delivers an H event as `BaseInstrument.onInteractionEvent(args)`; `KLN89
 1. **The scan rewrite.** While the inner knob is pulled out (`Hardware.isScanPulled`), `EVT_INNER_LEFT` and
    `EVT_INNER_RIGHT` become the internal events `EVT_SCAN_LEFT` and `EVT_SCAN_RIGHT` (3-23), and `EVT_SCAN` pushes
    the knob in; otherwise `EVT_SCAN` pulls it out. `Hardware` (`src/Hardware.ts`) writes the LVar `LVAR_SCAN`
-   (`L:KLN89_RightScan`) only when the position changes, so that the knob moves in the cockpit.
+   (`L:KLN90B_RightScan`) only when the position changes, so that the knob moves in the cockpit.
 2. **The event log.** Every event is logged unfiltered: the event as it came and the event after the rewrite.
 3. `hEventPublisher.dispatchHEvent([evt])` puts the event on the bus `hEvent` topic, where `PowerSupply` listens for
    the power events.
@@ -320,7 +320,7 @@ value, which then gets its default.
   | `Approval` | `VFR`, `EnRoute`, `Approach` | `Approach` | What the unit is approved for (1-2): `approval` of the enum `Approval`. The real unit's factory setting is VFR; the default gives an aircraft without the key the full unit |
   | `Input.AltimeterInterfaced` | boolean | true | Whether an encoding altimeter is connected |
   | `Input.ObsSource` | 0, 1, 2 | 1 | Which indicator's selected course the unit reads; 0 is none |
-  | `Input.ElectricitySimVar` | SimVar name | empty | The bool SimVar of the aircraft's power (P892-19; IM 1-1, 2-7), trimmed; empty keeps the unit on its knob alone. A name that ends in `:<index>` takes the index from `L:KLN89_ElectricitySimVarIndex` (Core 15) |
+  | `Input.ElectricitySimVar` | SimVar name | empty | The bool SimVar of the aircraft's power (P892-19; IM 1-1, 2-7), trimmed; empty keeps the unit on its knob alone. A name that ends in `:<index>` takes the index from `L:KLN90B_ElectricitySimVarIndex` (Core 15) |
   | `Output.WriteGPSSimVars` | boolean | true | Whether the unit writes the sim's GPS SimVars (Core 14); fictional, as on the KLN 90B |
 
   `KLN89BPlaneSettings` extends the core's `InputSettings` (Core 8) and `NavPlaneSettings` (Core 13), whose two values
@@ -330,8 +330,8 @@ value, which then gets its default.
   heading input, and the heading SimVar `PLANE HEADING DEGREES GYRO`, the KLN 90B's default. The approval is honored by
   the Initialization page, which shows the VFR page only with `VFR`, and by the Data Base page (UI 7).
 - **The runtime overrides are seeded here:** after the parse the parser writes `Input.ObsSource` to
-  `L:KLN89_ObsSource`, `Output.WriteGPSSimVars` to `L:KLN89_WriteGpsSimvars` and the index of a name ending in
-  `:<index>` to `L:KLN89_ElectricitySimVarIndex`, as `KLN90BPlaneSettingsParser` seeds its own; `SimVarSync` reads them
+  `L:KLN90B_ObsSource`, `Output.WriteGPSSimVars` to `L:KLN90B_WriteGpsSimvars` and the index of a name ending in
+  `:<index>` to `L:KLN90B_ElectricitySimVarIndex`, as `KLN90BPlaneSettingsParser` seeds its own; `SimVarSync` reads them
   back (Core 15). The seeding writes over what an earlier unit of the same flight left, as the KLN 90B's does.
 - `test/unit/settings/KLN89BPlaneSettings.test.ts` holds each key, the seeding of the overrides, and that the keys
   of an instrument named `KLN90B` are not read and those of `KLN89` are.
@@ -677,7 +677,7 @@ lists them for aircraft developers.
   `approachLamps` (P891-17 and -18), `rs232Out` (P891-2) and the fictional `sim`. A port is a name and `write`: no port
   fails before the failure system comes. The input `power` (P892-19) sits beside the input ports of Core 8.
   `gps(port)` returns the port while `Output.WriteGPSSimVars` holds, else `NULL_OUTPUT`; it reads the setting at every
-  call, so that the runtime override (Core 15) takes effect at the next write. The `L:KLN89_*` outputs never go
+  call, so that the runtime override (Core 15) takes effect at the next write. The `L:KLN90B_*` outputs never go
   through it. The KLN 89 has no ARINC 429, so there is no `navData` choice and no `rmi` choice: the navigation data
   always go out on `rs232Out`, the bearing on `obiBus`.
 - **`KLN89BNavOutputs(bus, interconnect, hardware)`**, the KLN 89's counterpart of the KLN 90B's `SensorsOut`, in
@@ -690,18 +690,18 @@ lists them for aircraft developers.
   `SignalOutputFilter`, written by the 16 Hz signal tick. `setWPTETE` and `setDestETE` write nothing (no KLN 89 output
   carries a time), `setAnnunTest` writes nothing (the lamp outputs light themselves on the self test), and `setPos`
   leaves the integrity warning unused (an ARINC 429 bit of the KLN 90B).
-- **The TO/FROM output** (`data/ToFromOutput.ts`, `toFromOutput`): `L:KLN89_HSI_TF_FLAGS` is 0 while the engine's
+- **The TO/FROM output** (`data/ToFromOutput.ts`, `toFromOutput`): `L:KLN90B_HSI_TF_FLAGS` is 0 while the engine's
   TO/FROM is null (flagged), 1 while the desired course lies within 85 degrees of the bearing to the active waypoint, 2
   within 85 degrees of its reciprocal, and -1 in the band between (IM 1-4, 2-8; the maintainer, 2026-12-07). The
   engine's own TO/FROM, shared with the KLN 90B, splits at 90 degrees, so the band is the KLN 89's output stage:
   `setToFrom` and `setDesiredTrack` only keep their values, and `setWpBearing`, the last of the three in
   `NavCalculator.setOutput`, writes the LVar once per calculation from the true course and the true bearing.
 - **The RMI bearing:** `setWpBearing` writes `bearingToActive`, magnetic with the variation at the aircraft, to
-  `L:KLN89_GPS_WP_BEARING` on `obiBus` (0 without one), and `bearingForAP` to `GPS WP BEARING` and
+  `L:KLN90B_GPS_WP_BEARING` on `obiBus` (0 without one), and `bearingForAP` to `GPS WP BEARING` and
   `GPS WP TRUE BEARING`.
-- **The lamps:** `setMessageLight` and `setWptAlertLight` write `L:KLN89_MsgLight` and `L:KLN89_WptLight` on their
+- **The lamps:** `setMessageLight` and `setWptAlertLight` write `L:KLN90B_MsgLight` and `L:KLN90B_WptLight` on their
   ports; the status column calls them from its display tick (UI 4).
-- **`L:KLN89_Rs232OutputTransmitted`** (fictional, on `sim`): `setRs232Transmitting`, false at the construction and
+- **`L:KLN90B_Rs232OutputTransmitted`** (fictional, on `sim`): `setRs232Transmitting`, false at the construction and
   at every power change, true from `PageManager.startMainPage`, the end of the boot on the Self Test page and at a
   start with the engine running alike. A disabled unit keeps its value.
 - **The claim:** `claimGps()` claims `GPS OVERRIDDEN` and writes the null state of the GPS SimVars
@@ -727,16 +727,16 @@ boot's continuation do not stop with the ticks, so a disable during the boot wou
 taken out. Each poll, in order:
 
 - **The power:** with `Input.ElectricitySimVar`, a name ending in `:<index>` gets the index of
-  `L:KLN89_ElectricitySimVarIndex`, and the SimVar is read as a bool through the `power` port into
+  `L:KLN90B_ElectricitySimVarIndex`, and the SimVar is read as a bool through the `power` port into
   `PowerSupply.setElectricityAvailable` (Core 1).
-- **The hot swap:** `L:KLN89_Disabled`, the only read of that LVar, into `setDisabled`. A change sets
+- **The hot swap:** `L:KLN90B_Disabled`, the only read of that LVar, into `setDisabled`. A change sets
   `Hardware.isDisabled`, the one flag every gate reads (the KLN 90B's #138), switches the `TickController` (whose stop
   calls `InputsTick.onTicksStopped`, which stops the receiver's tracking) and ends keyboard mode
   (`PageManager.resetKeyboard`). Disabling releases `GPS OVERRIDDEN` through `gps()`; enabling calls
   `outputs.claimGps()`. While disabled, `KLN89BCore.onInteractionEvent` drops every event (Core 3) and a power change
   does not claim the GPS (Core 14).
-- **The overrides:** `L:KLN89_ObsSource` into `settings.input.obsSource`, which `IndicatorInputs` reads at its next
-  read; `L:KLN89_WriteGpsSimvars` into `setWriteGpsSimVars`, which stores a change in
+- **The overrides:** `L:KLN90B_ObsSource` into `settings.input.obsSource`, which `IndicatorInputs` reads at its next
+  read; `L:KLN90B_WriteGpsSimvars` into `setWriteGpsSimVars`, which stores a change in
   `settings.output.writeGPSSimVars` and, unless the unit is disabled, writes `GPS OVERRIDDEN` through the `sim` port
   (so that the release reaches the sim although the option is off) and, to on, `outputs.writeGpsNullState()`. A switch
   while disabled is only stored; the resume acts on it. The settings object is the one parsed at the boot (Core 5),
@@ -756,11 +756,20 @@ release, the dropped events, keyboard mode, the resume, a power change while dis
 
 ```
 div.kln89b                   the panel
-  div.screen                 the display: everything the screen reader reads
-    div.glow                 the current full page: NullPage, PowerOnPage or MainPage
+  div.glow                   the lit layer, of the panel's size: what is in it glows and casts the halo
+    div.screen               the display, everything the screen reader reads; holds the current full page:
+                             NullPage, PowerOnPage or MainPage
+  div.cells                  the unlit cells: a dark pattern over the dot matrix
+  input.keyboard             the hidden input of keyboard mode, over the whole panel
   PanelXmlErrorPage          plain HTML beside the display
   ErrorPage
 ```
+
+The order is the order they lie over each other: the cells darken the lit layer, the input takes the clicks over
+both, and an error page covers everything. `test/render/Display.test.ts` holds the order of the elements, and
+`test/unit/Screen.test.ts` that no layer of the display has a declaration that would lift it over another. Nothing
+of it has a backdrop: the sim takes every pixel as emitted light, so the display draws only what is lit
+([font.md](font.md), "The look").
 
 `MainPage` renders the frame:
 
@@ -1875,7 +1884,7 @@ classes are tested in `klncore`.
   read. The tests of OTH 2 use them.
 - **The navdata fakes** are the core's (`@klncore/testing/navdata/`): `MemoryFacilityClient` and the builders
   `airport()`, `vor()`, `ndb()` and `intersection()`, as for the KLN 90B (kln90b/test/README.md).
-- **`render/screen.ts`:** `Screen` reads the display (`.kln89b > .screen`) by position. `text()` gives the four rows
+- **`render/screen.ts`:** `Screen` reads the display (`.kln89b > .glow > .screen`) by position. `text()` gives the four rows
   of 23 characters; `mask()` the same shape with `.` normal, `U` underlined, `u` the underline alone, `I` reverse
   video, `M` the map font and `B` dark; `pageBarColumn()` the dot column of the page bar, or null. It throws on what
   the stylesheet cannot place or the pilot cannot see as the reader does: a cell written twice, an element with two

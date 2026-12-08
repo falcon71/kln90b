@@ -12,6 +12,7 @@ import {
 } from "../klncore/tools/ephemeris.mts";
 import {KLNCORE_FILTER_ROOT, klncoreAlias} from "../klncore/tools/rollupKlncore.mjs";
 import {writePackageLayout} from "../klncore/tools/packageLayout.mts";
+import {coherentSyntax} from "../klncore/tools/coherentSyntax.mts";
 import {writeFonts} from "./tools/font/font.mts";
 import {ASSETS_DIR, BUNDLE_FILE, EPHEMERIS_ASSETS_DIR, INSTRUMENT_DIR, STYLESHEET_FILE} from "./tools/packageFiles.mts";
 
@@ -68,5 +69,7 @@ export default {
 		}),
 		// The plugin compiles what lies under its filter root, by default this folder. The core lies beside it.
 		typescript({filterRoot: KLNCORE_FILTER_ROOT}),
+		// Fails the build on syntax the sim's engine cannot parse: such a script is not run at all
+		coherentSyntax(),
 	]
 }

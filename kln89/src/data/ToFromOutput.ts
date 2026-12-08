@@ -1,7 +1,7 @@
 import {Degrees} from "@klncore/data/Units";
 
 /**
- * The value of L:KLN89_HSI_TF_FLAGS: 0 flagged, 1 TO, 2 FROM, -1 valid but neither TO nor FROM
+ * The value of L:KLN90B_HSI_TF_FLAGS: 0 flagged, 1 TO, 2 FROM, -1 valid but neither TO nor FROM
  */
 export type ToFromState = -1 | 0 | 1 | 2;
 

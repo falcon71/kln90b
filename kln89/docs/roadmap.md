@@ -162,10 +162,10 @@ The chosen order has four deliberate departures from the guide's page order:
   carried over from the KLN 90B needs its evidence in the KLN 89 guide or the trainer.
 - **Storage.** Every key starts with `KLN89.` (`KLN89B.` until session 9), and the saved formats are the KLN 89's own
   (CLAUDE.md). Each session that saves something adds a test that a KLN 90B key is neither read nor written.
-- **Borrowed names stay behind constants** (`HEvents.ts`, `BorrowedIdentity.ts`, the package's file names). The LVars
-  are the unit's own since session 9 (`L:KLN89_*`, `LVars.ts`), and so are the `panel.xml` instrument name `KLN89`,
-  the storage prefix and the internal events. The identity change replaces the borrowed rest in one place, whenever it
-  comes (block 22).
+- **Borrowed names stay behind constants** (`HEvents.ts`, `LVars.ts`, `BorrowedIdentity.ts`, the package's file
+  names). The `panel.xml` instrument name `KLN89`, the storage prefix and the internal events are the unit's own
+  since session 9; the LVars were too, for a day, and are borrowed again since 2026-12-08 (`L:KLN90B_*`; CLAUDE.md,
+  "Temporary"). The identity change replaces the borrowed names in one place, whenever it comes (block 22).
 - **Tests** have the three stages of the KLN 90B: unit, render (reads the 23 by 4 screen) and flight. The KLN 90B's
   harness moves to `klncore/testing/` piece by piece. A behavior gets its test at the cheapest stage that can see it.
 - **Tick cost** is measured where a block says so, by the rule of the root CLAUDE.md.
@@ -1135,15 +1135,16 @@ The unit's identity became `KLN89`, without the B, as a commit of its own before
 2026-12-07): the `panel.xml` instrument name, the storage prefix `KLN89.<ATC MODEL>.profile_1` (the data saved under
 `KLN89B.` is not migrated), the internal events `KLN89_Internal_*` and every LVar, `L:KLN89_*`, the power knob's and the
 pulled inner knob's included. Only the H events, the names of `BorrowedIdentity.ts` and the package's file names stay
-borrowed; file and class names keep `KLN89B`. Then the outputs: `Interconnect` has one port per real interface, each
+borrowed; file and class names keep `KLN89B`. (The LVars went back to the KLN 90B's names on 2026-12-08, which are
+the names this block has below: an aircraft built for the KLN 90B takes them as the unit's state.) Then the outputs: `Interconnect` has one port per real interface, each
 documented with its pins and IM pages; `KLN89BNavOutputs(bus, interconnect, hardware)` writes every output on its
-port with a `//Real unit:` comment of its pin, its signal and its page; the TO/FROM output `L:KLN89_HSI_TF_FLAGS` with
+port with a `//Real unit:` comment of its pin, its signal and its page; the TO/FROM output `L:KLN90B_HSI_TF_FLAGS` with
 the real unit's band of 85 degrees and the fourth state -1 (`data/ToFromOutput.ts`); the RMI bearing on the OBI bus;
 `GPS OBS VALUE` and the mode; the WPT and MSG lamps, written by the status column; the self test on the Self Test page;
-`L:KLN89_Rs232OutputTransmitted`; the claim of the GPS SimVars at the boot; `Input.ElectricitySimVar` with
-`L:KLN89_ElectricitySimVarIndex`; and `SimVarSync`, polled every 100 ms from the boot's end, with the aircraft's power,
-the hot-swap switch `L:KLN89_Disabled` (`Hardware.isDisabled`) and the overrides `L:KLN89_ObsSource` and
-`L:KLN89_WriteGpsSimvars`. `PageProps` has `outputs`. Not written, by the maintainer's decisions: roll steering, the
+`L:KLN90B_Rs232OutputTransmitted`; the claim of the GPS SimVars at the boot; `Input.ElectricitySimVar` with
+`L:KLN90B_ElectricitySimVarIndex`; and `SimVarSync`, polled every 100 ms from the boot's end, with the aircraft's power,
+the hot-swap switch `L:KLN90B_Disabled` (`Hardware.isDisabled`) and the overrides `L:KLN90B_ObsSource` and
+`L:KLN90B_WriteGpsSimvars`. `PageProps` has `outputs`. Not written, by the maintainer's decisions: roll steering, the
 ARINC 429 LVars, `AnnunTest`, a brightness LVar (never) and the times `GPS WP ETE`, `GPS WP ETA`, `GPS ETE`,
 `GPS ETA`. A flight test flies a Direct To and holds the TO flag, the RMI bearing and the WPT lamp before the waypoint
 and FROM past it. Against the plan and the roadmap's block:
@@ -1375,6 +1376,9 @@ the flashing arrow on FPL 0 during the alert, and flight tests of the plan. Agai
   map font of `font/map.glyphs`.
 - **Watch:** a map dot must be a dot of the display, so the drawing technique is the first decision (font.md);
   prototype the picture beside a reference before building; the approach behavior of the map waits for session 19.
+  The display no longer clips what is drawn in it (font.md, "The look"): a map that draws past the dot matrix
+  shows in the panel's margin. In Chromium a clip of `.screen` does not cut the halo; look at it in the sim before
+  it comes back. In Coherent GT a canvas is drawn at its own pixel size, whatever size the stylesheet gives it.
 - **Tick cost:** measure a redraw with a full plan, airspaces and the nearest lists.
 - **Done when:** the render tests hold what the map draws, dot by dot.
 
@@ -1536,9 +1540,10 @@ they answer decides whether the identity changes before this session, in it, or 
 that still has the KLN 90B's identity. Ask the maintainer where this stands before planning the block.
 
 - **The identity change:** the unit's own package paths, file names, custom element and H events in place of every
-  borrowed one (CLAUDE.md, "Temporary"), and the panel the display is laid out for. The LVars (`L:KLN89_*`), the
+  borrowed one (CLAUDE.md, "Temporary"), the LVars among them, and the panel the display is laid out for. The
   `panel.xml` instrument name `KLN89`, the storage prefix `KLN89.` and the internal events are the unit's own already
-  since session 9 (the maintainer, 2026-12-07); the identity is `KLN89`, without the B. It can come at any time after session 9, because every borrowed name sits behind a constant. Only with its
+  since session 9 (the maintainer, 2026-12-07); the identity is `KLN89`, without the B. The LVars were the unit's own
+  for a day and are borrowed again (the maintainer, 2026-12-08). It can come at any time after session 9, because every borrowed name sits behind a constant. Only with its
   own identity can the unit be installed beside the KLN 90B, so only then can an aircraft swap between the two.
 - **Release preparation:** a sample `panel.xml` and `panel.cfg`; the documentation for aircraft developers and for
   pilots; the public contract written into CLAUDE.md, which from the release on may not break.
@@ -2222,3 +2227,21 @@ work in that area next, if one will.
     - A cut that unifies three copies of a calculation finds where they disagreed: the D/T pages differed for a leg to
       the same point, and the cut had to choose one rule, which changed one cell of D/T 3. A cut of near-identical code
       needs the copies compared before it, and the difference told to the maintainer.
+- **2026-12-08,** outside the sessions:
+    - **The unit did not load in the sim** after sessions 10 and 11: Coherent GT could not parse its script, because
+      of one `!await` in the flight plan list, and ran nothing of it; the aircraft's tablet and several of its
+      avionics stayed dark or in their self tests with it (the maintainer). Found with the debugger (`new Function` over the script in the instrument's page). The line has its
+      parentheses, and both units' builds now fail on what the sim's engine cannot parse
+      (`klncore/tools/coherentSyntax.mts`; the root CLAUDE.md, Commands).
+    - **The LVars have the KLN 90B's names again** (`L:KLN90B_*`), a day after session 9 gave them the unit's own. By
+      the code of an aircraft built for the KLN 90B, a unit that has started with the engine running is switched
+      off, because the aircraft's startup code toggles the power of a unit whose `L:KLN90B_Power` reads off, and
+      the unit cannot be taken out for hot swapping (the maintainer; CLAUDE.md, "Temporary"). Block 22's identity
+      change has the LVars again.
+    - **The display lost its backdrop:** it draws only what is lit, with a halo from the lit dots and the unlit
+      cells (docs/font.md, "The look").
+    - Learned: the tests run in Node and the type check knows the language, so neither sees what the sim's own
+      engine refuses; only the sim says that, and a check built from its answers keeps it. A name an aircraft
+      reads or writes is part of how the unit runs there; the aircraft's own files say what it does with each.
+      A cause read from files is a hypothesis until the sim confirms it: the LVars were fixed first, and the unit
+      still did not load.

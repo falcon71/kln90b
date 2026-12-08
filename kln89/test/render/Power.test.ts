@@ -108,6 +108,44 @@ function expectOff(unit: HeadlessUnit): void {
     expect(unit.screen.text()).toEqual([BLANK, BLANK, BLANK, BLANK]);
 }
 
+// An aircraft built for the KLN 90B takes the unit's LVars as its state. The names here are the aircraft's, written out,
+// not the unit's constants: they are the aircraft's side of the contract (kln89/CLAUDE.md, borrowed from the KLN 90B)
+describe('in an aircraft built for the KLN 90B', () => {
+    it('stays on at a start with the engine running, when the aircraft\'s startup code toggles the power of a unit that reads off', async () => {
+        // The Black Square Duke, a few seconds after it has loaded: (L:KLN90B_Power, bool) ! if{ (>H:KLN90B_Power_Toggle) }.
+        // With the unit's power under another name that turns a running unit off (read in the aircraft's model file on
+        // 2026-12-08, not seen in the sim)
+        const {unit} = await poweredUnit();
+        expect(unit.screen.text()).toEqual(NAV1_FRAME);
+        if (!lvar('L:KLN90B_Power')) {
+            unit.panel.power();
+        }
+        await unit.ticks(4);
+        expect(unit.core.pageManager.getCurrentPage()).not.toBeInstanceOf(NullPage);
+        expect(unit.screen.text()).toEqual(NAV1_FRAME);
+    });
+
+    it('is switched on by that startup code at a cold start, and tells the aircraft so', async () => {
+        const unit = await bootUnit();
+        expect(lvar('L:KLN90B_Power')).toBe(false);
+        if (!lvar('L:KLN90B_Power')) {
+            unit.panel.power();
+        }
+        expect(lvar('L:KLN90B_Power')).toBe(true);
+        expect(unit.core.pageManager.getCurrentPage()).not.toBeInstanceOf(NullPage);
+    });
+
+    it('is taken out by the aircraft\'s hot swap: L:KLN90B_Disabled stops it, and 0 puts it back', async () => {
+        const {unit, props} = await poweredUnit();
+        setSim('L:KLN90B_Disabled', 1);
+        await unit.advance(200);
+        expect(props.hardware.isDisabled).toBe(true);
+        setSim('L:KLN90B_Disabled', 0);
+        await unit.advance(200);
+        expect(props.hardware.isDisabled).toBe(false);
+    });
+});
+
 // The aircraft's power on P892-19 (IM 1-1, 2-7) through Input.ElectricitySimVar, polled every 100 ms from the end of the
 // boot (spec of session 9, section 7.1). A loss is carried for the battery module's ride-through of 1500 ms (PowerSupply)
 describe('the aircraft\'s power', () => {

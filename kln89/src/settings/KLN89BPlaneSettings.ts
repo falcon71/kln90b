@@ -27,7 +27,7 @@ const OBS_DEVICES = [0, 1, 2] as const;
  */
 const HEADING_SIMVAR = 'PLANE HEADING DEGREES GYRO';
 
-/** The index at the end of the name of Input.ElectricitySimVar, which L:KLN89_ElectricitySimVarIndex overrides */
+/** The index at the end of the name of Input.ElectricitySimVar, which L:KLN90B_ElectricitySimVarIndex overrides */
 export const ELECTRICITY_INDEX = /:(\d+)$/;
 
 /** Every key comes with the function that reads it */

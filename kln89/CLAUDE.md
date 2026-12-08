@@ -285,16 +285,16 @@ document of `docs/`, not only in the roadmap.
   that `Input.ElectricitySimVar` names (through the `power` port, P892-19; IM 1-1, 2-7) into the power supply, whose
   first reading applies at once and whose later losses ride through; without the key the unit follows only its knob.
   Before the boot is done nothing reads it.
-- **Hot swap and the overrides:** the same poll reads `L:KLN89_Disabled` into `Hardware.isDisabled`, the one flag
+- **Hot swap and the overrides:** the same poll reads `L:KLN90B_Disabled` into `Hardware.isDisabled`, the one flag
   every gate reads (the KLN 90B's #138). Disabled, the ticks stop (and with them the receiver's tracking, through
   `InputsTick.onTicksStopped`), keyboard mode ends, `KLN89BCore.onInteractionEvent` drops every event, the power events
-  included, and `GPS OVERRIDDEN` is released; a power change then writes the null state of the `L:KLN89_*` outputs but
+  included, and `GPS OVERRIDDEN` is released; a power change then writes the null state of the `L:KLN90B_*` outputs but
   neither claims nor writes the GPS SimVars (#350). Put back, the ticks resume and the outputs claim the GPS again with
-  the null state once (`KLN89BNavOutputs.claimGps`). The poll also reads `L:KLN89_ObsSource` into
-  `settings.input.obsSource` and `L:KLN89_WriteGpsSimvars` into `settings.output.writeGPSSimVars`, mutating the
+  the null state once (`KLN89BNavOutputs.claimGps`). The poll also reads `L:KLN90B_ObsSource` into
+  `settings.input.obsSource` and `L:KLN90B_WriteGpsSimvars` into `settings.output.writeGPSSimVars`, mutating the
   settings object parsed at the boot, which `IndicatorInputs` and `Interconnect.gps()` read at each access; a change of
   the latter claims or releases the GPS (not while disabled) and, to on, writes the null state once. The parser seeds
-  these LVars from `panel.xml`, and `L:KLN89_ElectricitySimVarIndex` for a name that ends in `:<index>`.
+  these LVars from `panel.xml`, and `L:KLN90B_ElectricitySimVarIndex` for a name that ends in `:<index>`.
 - **Ticks:** the core's `TickController` runs the display at 250 ms; every fourth tick is the dark phase of every
   flash. The calculation tick of 1 s runs `InputsTick`, in the KLN 90B's order: the core's `IndicatorInputs` (the
   indicator, then the heading), the receiver, then `Airdata`, and then `KLNMagvar` at the receiver's new position;
@@ -315,13 +315,13 @@ document of `docs/`, not only in the roadmap.
   429, so no roll steering, none of the KLN 90B's ARINC 429 LVars and no `navData` choice. **Every write names its pin,
   its signal and its IM page, or says that it is fictional,** in a `//Real unit:` comment. A GPS SimVar goes through
   `interconnect.gps(port)`, which reads `Output.WriteGPSSimVars` at every call and gives the null port without it; an
-  `L:KLN89_*` output never does, so it is written whatever that key says. The outputs claim the GPS (`GPS OVERRIDDEN`)
+  `L:KLN90B_*` output never does, so it is written whatever that key says. The outputs claim the GPS (`GPS OVERRIDDEN`)
   and write its null state at the boot and at every power change, and write the null state of the LVars at every
-  power change. `L:KLN89_HSI_TF_FLAGS` is 0 flagged, 1 TO, 2 FROM and -1 valid with neither, by the real unit's band
+  power change. `L:KLN90B_HSI_TF_FLAGS` is 0 flagged, 1 TO, 2 FROM and -1 valid with neither, by the real unit's band
   of 85 degrees (`data/ToFromOutput.ts`, written in `setWpBearing`, the last of the engine's calls in a calculation);
-  `L:KLN89_GPS_WP_BEARING` is the RMI's magnetic bearing; `GPS OBS VALUE` and the mode are written as the KLN 90B
+  `L:KLN90B_GPS_WP_BEARING` is the RMI's magnetic bearing; `GPS OBS VALUE` and the mode are written as the KLN 90B
   writes them. Not written: `GPS WP ETE`, `GPS WP ETA`, `GPS ETE`, `GPS ETA`, an `AnnunTest` and a brightness LVar.
-  The WPT and MSG lamps are written by the status column's display tick (UI, below). `L:KLN89_Rs232OutputTransmitted`
+  The WPT and MSG lamps are written by the status column's display tick (UI, below). `L:KLN90B_Rs232OutputTransmitted`
   is false at every power change and true from `PageManager.startMainPage`, the end of the boot.
 - **Receiver:** the core's `GPS` (`klncore/src/gps/`), built by `KLN89BCore` with the platform's measurement strategy,
   antenna attitude and signal random, the option `gpsAltitude`, no take-home mode and `NO_RECEIVER_FAILURES` until the
@@ -555,7 +555,13 @@ Read **[docs/font.md](docs/font.md)** before you touch the screen, a glyph or th
 
 - The display is a dot matrix: 23 cells by 4 text rows, a cell is 7 dot columns by 9 dot rows, and the page bar lies
   below the text rows. The screen is DOM text in `<pre>` rows, built by the components (`src/Screen.ts` has the
-  grid); **a lit dot is an ellipse of its own in the font**, and `KLN89B.scss` makes the dots glow.
+  grid); **a lit dot is an ellipse of its own in the font**, and `KLN89B.scss` makes the dots glow and cast a halo.
+- **The display has no backdrop: it draws only what is lit.** The sim takes every pixel of the instrument as emitted
+  light, so anything drawn where no dot is lit glows at night, also with the unit off. What the unlit display shows,
+  it shows in the light of its lit dots: the halo (a wide shadow in the filter of the lit layer `.glow`, which has the
+  panel's size) and the unlit cells (`.cells`, a dark pattern over the dot matrix). A test holds the list of
+  everything the display's rules paint, and the whole of the rules of its layers. The sim's cost of drawing the lit
+  layer again grows with the width of every shadow in its filter; docs/font.md has the numbers.
 - **`font/matrix.glyphs` and `font/map.glyphs` are the only source of the glyphs.** The build writes the font files
   from them (`tools/font/`); no font file is committed.
 - **A glyph's picture changes only on evidence, and the evidence is written in its header:** a photo of a real unit
@@ -571,8 +577,8 @@ Read **[docs/font.md](docs/font.md)** before you touch the screen, a glyph or th
   test holds them together. Keep the dots on whole pixels: a dot that falls between pixels blurs.
 - **The look can only be judged in the sim.** Coherent GT draws the dots of the font and the glow (the maintainer's
   check of 2026-12-04), but softer than Chromium: a blur in the filter ran the dots together there, so the glow has
-  none. After a change of the stylesheet or the dot outline, ask the maintainer for a screenshot of the popped-out
-  panel.
+  none. It also draws a canvas at its own pixel size, whatever size the stylesheet gives it. After a change of the
+  stylesheet or the dot outline, ask the maintainer for a screenshot of the popped-out panel.
 
 ## Temporary: borrowed from the KLN 90B
 
@@ -592,6 +598,14 @@ for the KLN 90B, the unit borrows what such an aircraft refers to:
   Many aircraft do not load the unit's template file but bring a bridge page of their own (the KLN 90B wiki, "Hot
   Swapping and Package Detection"). It holds the template itself, loads only `KLN90B.js` and expects that script to
   register `kln-90b`.
+- **The LVars.** `src/LVars.ts` has one constant per LVar of the unit, and each holds the KLN 90B's name of it
+  (`L:KLN90B_*`). An aircraft built for the KLN 90B takes them as the unit's state, so the maintainer had them
+  borrowed again on 2026-12-08: the Black Square Duke's startup code sends the power toggle while `L:KLN90B_Power`
+  is false, which switches a unit off that has started with the engine running, and its hot swap writes
+  `L:KLN90B_Disabled` and `L:KLN90B_WriteGpsSimvars`. That was read in the aircraft's files and is held by tests
+  (`test/render/Power.test.ts`); it was not seen in the sim, where the unit did not load that day for another
+  reason, a script the sim could not parse (the root CLAUDE.md, Commands). From session 9 until then the LVars were
+  named `L:KLN89_*`. `L:KLN90B_HSI_TF_FLAGS` has a value the KLN 90B's lacks, -1 (docs/aircraft-interface.md).
 - **For that bridge page:** `Assets/gps_ephemeris.json`, because the bridge page takes this file as the sign that the
   package is installed and shows "package not found" without it. It is the receiver's real ephemeris now, generated by
   the build from `klncore/ephemeris/` (no file of the resources); it keeps its name and its place in the instrument's
@@ -605,21 +619,20 @@ for the KLN 90B, the unit borrows what such an aircraft refers to:
 **Not borrowed: the identity `KLN89`** (the maintainer, 2026-12-07; spec of session 9, section 8.1), without the B,
 because the unit is usually called the KLN 89 and a true KLN 89 may become an option one day: the instrument name in
 the aircraft's `panel.xml` (`INSTRUMENT_NAME` of `src/settings/KLN89BPlaneSettings.ts`), the storage prefix
-`KLN89.<ATC MODEL>.profile_1`, the internal events `KLN89_Internal_*` and **every LVar, `L:KLN89_*`** (`src/LVars.ts`,
-the power knob and the pulled inner knob included, each with a comment of what it is). Every LVar is optional, so it
-got the unit's own name at once, and an aircraft author adapts to it: an aircraft built for the KLN 90B operates the
-unit but neither animates its knobs nor lights its lamps. File and class names keep `KLN89B` (`KLN89BCore`,
-`KLN89B.scss`, `kln89b.ttf`): they are code, not identity. The GPS SimVars and `K:` events are the sim's own names,
-written where they are used. `panel.xml` is a text file the maintainer edits for the aircraft that carries the unit.
+`KLN89.<ATC MODEL>.profile_1` and the internal events `KLN89_Internal_*`. The LVars had it too, for a day; they are
+borrowed again (above). File and class names keep `KLN89B` (`KLN89BCore`, `KLN89B.scss`, `kln89b.ttf`): they are
+code, not identity. The GPS SimVars and `K:` events are the sim's own names, written where they are used.
+`panel.xml` is a text file the maintainer edits for the aircraft that carries the unit: an aircraft built for the
+KLN 90B has an instrument named `KLN90B` there, whose keys the unit does not read.
 
-Once there is a KLN 89 aircraft, the event strings in `HEvents.ts`, the names in
+Once there is a KLN 89 aircraft, the event strings in `HEvents.ts`, the LVar names in `LVars.ts`, the names in
 `BorrowedIdentity.ts` and `tools/packageFiles.mts`, the folder and file names in `resources/`, and the panel size and
 the dot size change, and nothing else should have to. The ephemeris file does not go: it is the receiver's data, and
 the build writes it below `INSTRUMENT_DIR`, so it moves with the folder. So:
 
 - **Code uses the constants of `HEvents.ts`, never an event string.**
 - **Code uses the constants of `BorrowedIdentity.ts` and `LVars.ts`, never the names.** Every LVar name lives in
-  `LVars.ts`, and the unit reads or writes no LVar or setting of the KLN 90B.
+  `LVars.ts`. The unit reads or writes no setting of the KLN 90B.
 - **Everything the aircraft does not refer to is the KLN 89's own from the start:** class names, console output, and
   every id the unit will register in the sim (a flight planner id).
 - **Its own storage.** The KLN 89 never reads or writes a storage key, a setting or a saved flight plan of the

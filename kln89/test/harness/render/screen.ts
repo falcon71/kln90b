@@ -33,7 +33,7 @@ interface Cell {
  * over a glyph draws nothing. Whoever wants to show something else in a cell hides what is there (`d-none`); nothing
  * covers. A cell written twice throws.
  *
- * It reads the element it gets, the display (`.kln89b > .screen`), and nothing beside it: the two error pages are plain
+ * It reads the element it gets, the display (`.kln89b > .glow > .screen`), and nothing beside it: the two error pages are plain
  * HTML next to the display and no part of the dot matrix, so they are never read (src/controls/PageContainer.tsx).
  *
  * The mask gives each cell the letter of its font class: `underlined` U, `underline-only` u, `inverted` I and `map` M (the
