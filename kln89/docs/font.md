@@ -322,7 +322,8 @@ On 2026-12-07 the sim also drew a canvas at its own pixel size, whatever size th
 - The trainer's demo data base has no special use airspace, so the arrows of the nearest SUA page other than the up
   arrow, and that page itself, were not seen.
 - The halo and the unlit cells were chosen in a test build that patched these rules into an installed package
-  (2026-12-07). What the halo costs on a slow machine or on a console is not known.
+  (2026-12-07), and the maintainer saw the built unit with them in the sim on 2026-12-08: it looks right. What the
+  halo costs on a slow machine or on a console is not known.
 - By day the unit's window is black. An aircraft of the unit's own should give its glass the dark red reflection of
   the real window.
 - Every font but the map font, the frame, the start-up animation and the logo have been seen in the sim (the
