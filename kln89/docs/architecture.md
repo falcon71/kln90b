@@ -3,8 +3,8 @@
 Companion to the KLN 89B's [CLAUDE.md](../CLAUDE.md). It covers the wiring that takes several files to see. All paths
 are relative to the project folder `kln89/`, and the code lives under `src/`. What the unit shares with the KLN 90B is
 in the project `klncore/`, imported as `@klncore/…` (see the root [CLAUDE.md](../../CLAUDE.md) and
-[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap sessions 10 and 11
-(2026-12-08); check the code when this document and the code disagree, and update this document.
+[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 14
+(2026-12-09); check the code when this document and the code disagree, and update this document.
 
 The KLN 89B's code follows the structure of the KLN 90B's
 ([kln90b/docs/architecture.md](../../kln90b/docs/architecture.md)): the same kinds of classes with matching names and
@@ -14,10 +14,10 @@ what exists of it so far. Comments such as `3-12` in the code are page numbers i
 
 - Part 1, **Core**: boot, ticks, input, settings and storage, aircraft configuration, volatile memory, failure hooks,
   the aircraft inputs, the clock and the zones, the units, the navdata, the receiver, the navigation engine, the
-  outputs to the aircraft and `SimVarSync`.
+  outputs to the aircraft, `SimVarSync`, and the altitude alert, VNAV and the minimum safe altitudes.
 - Part 2, **UI**: the page model, page selection, the cursor and the fields, the status column, the screen, the error
   pages, the start-up, the editors and the selects, the built pages of the page tree, the waypoint pages and ident
-  entry, keyboard mode, the NRST menu and the nearest pages, the messages.
+  entry, keyboard mode, the NRST menu and the nearest pages, the messages, the ALT pages.
 - Part 3, **Tests**: the harness and its stages.
 - **Working assumptions**: what neither the guide nor the trainer settles.
 
@@ -56,7 +56,8 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
    published as `panelXmlErrors` only now, because the page that shows them did not exist before.
 3. Creates the unit's `Interconnect` and the two input classes of the core, `Airdata` and `IndicatorInputs` (Core 8),
    the receiver (Core 12) and the sensors of the navigation engine (Core 13), among them `KLN89BNavOutputs`, which
-   claims the GPS SimVars and writes their null state at its construction (Core 14).
+   claims the GPS SimVars and writes their null state at its construction (Core 14), and right after the outputs the
+   core's tone generator `AudioGenerator` (Core 16), which every power event silences.
 4. Creates the `PowerSupply` of the core (below), **before the awaited work**, as `KLN90BCore.asyncInit` builds it
    before its restore (spec of session 8b, section 7.6): a power-on from here on shows the Power-On page, which covers
    the wait.
@@ -94,11 +95,13 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
    `timezones` (Core 9), `airdata` and `indicator` (Core 8), `gps` (Core 12), `database`, `facilityLoader`,
    `facilityRepository`, `referenceAirport`, `scanlists`, `magvar`, `nearestVor`, `remarks`, `nearestUtils`,
    `nearestLists` and `nearestSua` (Core 11), `modeController` (Core 13), `messageHandler`, the core's
-   `MessageHandler` of `klncore/src/data/MessageHandler.ts` (UI 13), and `outputs`, the `KLN89BNavOutputs` (Core 14).
-   Every session adds to it.
-10. Adds the calculations to the `TickController`: `InputsTick`, the five nearest lists, the SUA list,
-    `NearestStateTick`, `ModeController`, `NavCalculator`, NAV 3's `FlightTimer`, the `CourseMessage`, the
-    `ModeMessages` and last the message handler; and as its signal tickable the 16 Hz tick of the D-bar output (Core 2,
+   `MessageHandler` of `klncore/src/data/MessageHandler.ts` (UI 13), `outputs`, the `KLN89BNavOutputs` (Core 14), and
+   `audio`, `vnav`, `msa` and `altitudeMinimums` (Core 16). The core's MSA grid starts to load here, in the
+   background, tracked by the pending calls as `msa.json`; nothing waits for it. Every session adds to it.
+10. Adds the calculations to the `TickController`: `InputsTick`, `AltAlert`, the five nearest lists, the SUA list,
+    `NearestStateTick`, `ModeController`, `NavCalculator`, `Vnav`, `VnavAlert`, `AltitudeMinimums`, NAV 3's
+    `FlightTimer`, the `CourseMessage`, the `ModeMessages` and last the message handler; and as its signal tickable the
+    16 Hz tick of the D-bar output (Core 2,
     Core 14).
 11. **Ends the boot:** a power-on recorded while the boot waited runs now what a power-on runs (`bootPowerOn`, below),
     and `pageManager.bootDone(props)` goes on with the start-up that waited. When the recorded power-on is the forced
@@ -181,10 +184,12 @@ the signal loop at 16 Hz. The first calculation is `InputsTick` (`src/InputsTick
 indicator, then the heading, then ticks the receiver (Core 12), then the air data (Core 8): the order of the KLN 90B's
 `SensorsIn`, without the fuel computer. Last it ticks `KLN89BMagvar` (Core 11) at the receiver's new position, as the
 KLN 90B ticks its model right after its sensors. The receiver's measurement reads the altitude of the tick before, by design.
-`onTicksStopped` is passed on to the receiver. After it the five nearest lists tick, each a calculation tickable of
+`onTicksStopped` is passed on to the receiver. After it the core's `AltAlert` ticks, at the new indicated altitude
+(Core 16), then the five nearest lists, each a calculation tickable of
 its own at the receiver's new position (Core 11), then the SUA list (Core 11), and last `NearestStateTick`, which
 clears the nearest state of a type whose waypoint left its list (Core 6). Then the navigation engine runs,
-`ModeController` and then `NavCalculator`, in the KLN 90B's order (Core 13), then NAV 3's `FlightTimer` (UI 9), the
+`ModeController` and then `NavCalculator`, in the KLN 90B's order (Core 13), then `Vnav`, which reads this second's
+distances, `VnavAlert` and `AltitudeMinimums` (Core 16), then NAV 3's `FlightTimer` (UI 9), the
 `CourseMessage`, which reads the engine's desired track of the same tick, the `ModeMessages`, which compute the
 flags of the lasting messages of the modes and the variation, and last the message handler (UI 13). The
 signal loop runs the core's
@@ -237,7 +242,9 @@ event is.
 borrowed from the KLN 90B (CLAUDE.md, "Temporary"), `EVT_KEYBOARD` among them (`KLN90B_RightKeyboard_Toggle`); the two
 internal scan events and the key event `EVT_KEY` (sent as `KLN89_Internal_Key:<key>`) are the unit's own strings,
 because no aircraft sends them. NRST reaches `MainPage`, which pushes or pops the NRST menu (UI 12); MSG, OBS and
-Direct-To reach it too (UI 2); ALT and the GPS APR switch reach it, and it does not handle them yet.
+Direct-To reach it too (UI 2), and ALT (UI 14); the GPS APR switch reaches it, and it does not handle it yet. The
+sim's report of the end of a sound comes through `KLN89B.onSoundEnd` to `KLN89BCore.onSoundEnd`, which hands it to the
+tone generator (Core 16).
 
 ## Core 4. Settings and storage
 
@@ -268,6 +275,11 @@ Direct-To reach it too (UI 2); ALT and the GPS APR switch reach it, and it does 
   | `nav4Orientation` | `N` | NAV 4's orientation: `N`, `DTK` or `TK` up |
   | `nav4Vor`, `nav4Apt` | false, false | NAV 4's VOR and airport layers |
   | `nav4Row3` | 0 | The choice of NAV 4's status row 3: groundspeed, ETE, cross-track, DTK |
+  | `altAlertEnabled` (core) | false | SET 9's `Alert`: whether the altitude alert sounds (Core 16) |
+  | `altAlertWarn` (core) | 300 | SET 9's `Warn`: the band around the selected altitude in feet, 200 to 900 |
+  | `altAlertVolume` (core) | 99 | SET 9's `Volume`, 0 to 99, the KLN 90B's default; written to `L:KLN90B_AlertVolume` (Core 14) |
+  | `vnavGroundspeed` | 0 | ALT 2's groundspeed in knots, kept because the trainer kept it over a relaunch (Core 16) |
+  | `vnavFromAltitude` | 0 | ALT 2's entered indicated altitude in feet, the from altitude without an altitude input (Core 16) |
 - `settings/KLN89BUserRemarkSettings.ts`: the airport remarks, a `DefaultUserSettingManager` of the core's
   `RemarkSettingsTypes` of their own, which `KLN89BSettingSaveManager` saves with the other settings under the same key.
   The slots `rmk0` up to `REMARK_SLOT_COUNT` (100, 3-50), each empty or the waypoint's V2 ICAO and three lines of
@@ -304,7 +316,8 @@ Direct-To reach it too (UI 2); ALT and the GPS APR switch reach it, and it does 
   back in a new boot over the saved storage, with their remarks (#563); that SET 6 writes only `KLN89.` keys; and that
   the active waypoint (`activeWaypoint`, Core 13) is saved under its `KLN89.` key, the KLN 90B's neither read nor
   written; and that the KLN 90B's `fpl` slots of the same aircraft are neither read nor written; and that NAV 4's
-  settings are written under `KLN89.` keys.
+  settings, SET 9's and ALT 2's are written under `KLN89.` keys, the KLN 90B's alert settings neither read nor
+  written.
 - **How a core class gets the settings.** A core class takes the SDK's `UserSettingManager` of the core's settings
   type. The unit passes its manager through a variable typed as `UserSettingManager<KLN89BUserSettingsTypes>`: the
   interface widens to the core's type, the class `KLN89BUserSettings` does not, and a direct assignment fails on
@@ -329,6 +342,7 @@ value, which then gets its default.
   | `Input.ObsSource` | 0, 1, 2 | 1 | Which indicator's selected course the unit reads; 0 is none |
   | `Input.ElectricitySimVar` | SimVar name | empty | The bool SimVar of the aircraft's power (P892-19; IM 1-1, 2-7), trimmed; empty keeps the unit on its knob alone. A name that ends in `:<index>` takes the index from `L:KLN90B_ElectricitySimVarIndex` (Core 15) |
   | `Output.WriteGPSSimVars` | boolean | true | Whether the unit writes the sim's GPS SimVars (Core 14); fictional, as on the KLN 90B |
+  | `Output.AltitudeAlertEnabled` | boolean | false | Whether altitude alerting is installed (IM 2-62, 2-7: the ALT ALERT pin strapped to ground disables it; the factory default is disabled): the tones, the alert lamp and SET 9's fields (Core 16). The KLN 90B's key of the same name and default |
 
   `KLN89BPlaneSettings` extends the core's `InputSettings` (Core 8) and `NavPlaneSettings` (Core 13), whose two values
   are constants for good, without a key: `output.obsTarget` 0 and `input.externalSwitches.legObsSwitchInstalled`
@@ -360,7 +374,10 @@ engine (Core 13), created once by the boot; `nav1Line2` and `nav1Line4`, the cho
 format; `flightTimer`, the state of NAV 3's `FlightTimer` (the departure and the flight seconds); `fplColumn`, the
 column choice of FPL 0 and the one the numbered plans share (UI 9); `nav4`, NAV 4's `Nav4State` (its SUA layer, the
 declutter, whether the menu is open, the range AUTO uses with the engine's legs it was computed for, and whether AUTO
-showed when the cursor came; UI 9), so that the SUA layer is off at every power-on (the maintainer, 2026-12-08); `selfTestFailed`, set after the reset of the power-on a
+showed when the cursor came; UI 9), so that the SUA layer is off at every power-on (the maintainer, 2026-12-08);
+`altAlert`, the core's `AltAlertMemory` of the altitude alert (armed, for the selected altitude 0) and `vnav`, ALT 2's
+`VnavMemory` (Core 16), both reset in place at every power-on (the trainer, 2026-10-23 and 2026-12-09);
+`selfTestFailed`, set after the reset of the power-on a
 hung boot held up (Core 1); and `flightplans`, the 26 plans the boot built, which the memory holds and the reset
 leaves alone: they are kept over a power cycle through their slots (Core 4). A `WaypointPageState` also has the flag
 `nearest`, true
@@ -406,8 +423,8 @@ The inputs come from the core (`klncore/src/inputs/`), moved from the KLN 90B's 
   the true airspeed, Mach and the temperatures. `getIndicatedAlt()` is the indicated altitude from the pressure
   altitude and the barometer, or null while the altitude is missing. With `Input.AltimeterInterfaced` and no air data
   computer it reads the gray code altitude in steps of 100 ft. The barometer is the user setting `barosetting`, which
-  it writes back each tick; without an air data computer nothing else sets it, so it stays 29.92 inHg until the pilot
-  can enter one on ALT 1 (session 14).
+  it writes back each tick; without an air data computer only the pilot sets it, on ALT 1 and on the Self Test page
+  (UI 14, UI 7).
 - **`IndicatorInputs`**: whether the GPS is displayed on the indicator (`gpsIsNavSource`), the selected course
   (`obsMag`, read by `Input.ObsSource` and only while the GPS is displayed, null otherwise) and the heading
   (`headingGyro`, null without a heading input).
@@ -711,7 +728,8 @@ lists them for aircraft developers.
   2-8, figure 2-17), each documented with its pins and signal: `analogNav` (the lateral deviation, P892-11 and -12),
   `superflag` (the lateral flag P891-10 and -11, the superflag P892-9 and the TO/FROM pair P892-32 and -33, one port
   because the sim has one flag), `obiBus` (P891-7 to -9), `wptAnnunciator` (P891-15), `msgAnnunciator` (P891-16),
-  `approachLamps` (P891-17 and -18), `rs232Out` (P891-2) and the fictional `sim`. A port is a name and `write`: no port
+  `approachLamps` (P891-17 and -18), `altitudeAlertAnnunciator` (P891-19), `altitudeAlertAudio` (P892-15 and -16),
+  `rs232Out` (P891-2) and the fictional `sim`. A port is a name and `write`: no port
   fails before the failure system comes. The input `power` (P892-19) sits beside the input ports of Core 8.
   `gps(port)` returns the port while `Output.WriteGPSSimVars` holds, else `NULL_OUTPUT`; it reads the setting at every
   call, so that the runtime override (Core 15) takes effect at the next write. The `L:KLN90B_*` outputs never go
@@ -738,6 +756,13 @@ lists them for aircraft developers.
   `GPS WP TRUE BEARING`.
 - **The lamps:** `setMessageLight` and `setWptAlertLight` write `L:KLN90B_MsgLight` and `L:KLN90B_WptLight` on their
   ports; the status column calls them from its display tick (UI 4).
+- **The altitude alert** (#579; design of session 14, section 12.2): `L:KLN90B_AltAlert` on `altitudeAlertAnnunciator`
+  has one writer, `writeAltitudeAlert`, which writes `selfTestLamp || patternActive` (the session's ruling R1, so that
+  two causes never fight over the LVar): `setAltitudeAlert`, the tone generator's alert sink, sets the pattern part,
+  and `setAltitudeAlertSelfTest`, which the status column calls in every display tick with the self test's state and
+  `Output.AltitudeAlertEnabled`, the self-test part, writing only on a change. `setAlertVolume` writes SET 9's volume
+  to `L:KLN90B_AlertVolume` on `altitudeAlertAudio`, called by the generator at its construction and at each change of
+  `altAlertVolume`.
 - **`L:KLN90B_Rs232OutputTransmitted`** (fictional, on `sim`): `setRs232Transmitting`, false at the construction and
   at every power change, true from `PageManager.startMainPage`, the end of the boot on the Self Test page and at a
   start with the engine running alike. A disabled unit keeps its value.
@@ -751,11 +776,13 @@ lists them for aircraft developers.
   it and the TO/FROM band is taken from it; the course is written at the OBS press and at each click of the mode field,
   not only at the next calculation (`test/flight/ObsMode.test.ts`).
 - **At a power change** the outputs write the null state of the LVars (the flag 0, the bearing 0, both lamps off, the
-  RS-232 LVar false) whatever `Output.WriteGPSSimVars` says, as the KLN 90B's `setPoweredOff`, and reset the D-bar
+  RS-232 LVar false, the alert lamp off with both its parts cleared) whatever `Output.WriteGPSSimVars` says, as the
+  KLN 90B's `setPoweredOff`, and reset the D-bar
   filter at a power-off.
 - Tests: `test/unit/data/ToFromOutput.test.ts` (the band on both sides, 0 when flagged), `Navigation.test.ts` (the
   outputs on a flown Direct To, the null states, the claim at the boot, no times), `Lamps.test.ts` (each lamp's rule
-  and port), `Rs232Transmitted.test.ts`, `SelfTestPage.test.ts` and `Boot.test.ts` (the self test's values and lamps),
+  and port, the alert lamp in the self test), `AltitudeAlert.test.ts` (the volume LVar, the tones and the alert lamp),
+  `Rs232Transmitted.test.ts`, `SelfTestPage.test.ts` and `Boot.test.ts` (the self test's values and lamps),
   and the flight tests `DirectTo.test.ts` (TO before the waypoint, the RMI bearing, the WPT lamp, FROM past it) and
   `ObsMode.test.ts` (the outputs and the band in OBS mode).
 
@@ -787,6 +814,82 @@ Tests: `Power.test.ts` (the electricity SimVar with the ride-through, a short lo
 override, nothing read before the boot's end), `HotSwap.test.ts` (the stop of the ticks and of the receiver, the
 release, the dropped events, keyboard mode, the resume, a power change while disabled, the key off) and
 `Overrides.test.ts` (the course source, the GPS SimVars off and on, a switch while disabled either way).
+
+## Core 16. The altitude alert, VNAV and the minimum safe altitudes
+
+Session 14 (`docs/superpowers/specs/2026-12-09-session-14-alt-design.md`). The tones, the alert and the MSA grid are
+the same in both units and are the core's, cut and moved from the KLN 90B with its tests; VNAV is where the units
+differ most and is the KLN 89's own class.
+
+- **The tone generator** is the core's `AudioGenerator` (`klncore/src/services/AudioGenerator.ts`), built by
+  `KLN89BCore` right after the outputs with `AudioGeneratorOptions`: `alertingInstalled` from
+  `Output.AltitudeAlertEnabled` (without it it plays nothing), the `volumeSink` to `outputs.setAlertVolume` and the
+  `alertSink` to `outputs.setAltitudeAlert` (Core 14), and the setting `altAlertVolume`. It asks the SDK's sound server
+  for one `kln_short_beep` at a time and plays the next when the sim reports the end of the last
+  (`KLN89B.onSoundEnd`, then `KLN89BCore.onSoundEnd`). **The lamp never stays lit:** each requested tone arms a bound of
+  `TONE_BOUND_MS` (3 s, for every tone); a tone whose end is not reported by then (an aircraft without the sound)
+  darkens the lamp and drops the rest of the pattern. A new pattern replaces the one that plays and keeps the lamp lit;
+  `silence()`, which `KLN89BCore` calls at every power event, drops the pattern and darkens it. A late end of a tone of
+  a dropped pattern is counted against a newer pattern; it cannot keep the lamp lit (the class comment). It is
+  `props.audio`.
+- **The altitude alert** is the core's `AltAlert` (`klncore/src/services/AltAlert.ts`; 4-16), a calculation tickable
+  right after `InputsTick`, over `memory.altAlert` (the core's `AltAlertMemory`), `() => memory.vnav.selectedAltitude`
+  (ALT 2's selected altitude), `Output.AltitudeAlertEnabled`, the `Airdata` and the generator, with the settings
+  `altAlertEnabled` and `altAlertWarn`: three short tones when the indicated altitude, rounded to 100 ft, comes within
+  1000 ft of the selected one, two on reaching it, four on leaving the warn band after it; a selected altitude of 0 is
+  none (#518), Alert OFF forgets the progress, a lost altitude input keeps it (#519), and a new selected altitude arms
+  it again. It runs only with an altitude input: `airdata.getIndicatedAlt()` is null without one, so an
+  indicated altitude entered on ALT 2 never alerts.
+- **VNAV** is `data/Vnav.ts` (`Vnav`, a calculation tickable after `NavCalculator`; 4-17 to 4-21; design of session 14,
+  section 9), a copy of the KLN 90B's `Vnav.ts` changed from an angle to the vertical speed and the groundspeed. Its
+  state is `memory.vnav` (`VnavMemory`: the state Inactive, Armed or Active, the selected altitude, the waypoint as a
+  leg of FPL 0 or null for the active waypoint, the target waypoint the path was laid to, the offset, the vertical
+  speed, the slope in feet a NM and the alert's flag `alertDone`), reset in place at every power-on; the groundspeed and
+  the entered indicated altitude are the kept
+  settings `vnavGroundspeed` and `vnavFromAltitude`, the latter written by the engine too. The instance keeps only
+  what it computes again in every tick, `timeToStart` and `advisoryAltitude`. The from altitude is
+  `airdata.getIndicatedAlt()`, else the entered one.
+    - **The path** (the maintainer's option A): the slope is set once when the path is laid, `|VS| * 60 / GS` with the
+      entered groundspeed, and the path runs through the target point at the selected altitude; the start lies
+      `(selected - from) / slope` before it. Armed, the time to the start is its distance over the GPS groundspeed; a
+      time that is not above 0 makes VNAV active (the KLN 90B's rule). Active, the advisory altitude is the path's
+      altitude at the aircraft's distance from the target point, never clamped (the session's ruling R8); VNAV ends
+      when that distance reaches 0. A flagged navigation (#514) keeps the state and the path and gives null times
+      and altitudes.
+    - **The target distance:** the distance to the active waypoint plus the legs of FPL 0 up to the VNAV waypoint plus
+      the offset; a sequenced waypoint with a positive offset, the offset less the distance flown along the active
+      leg; past a waypoint the unit does not sequence, the distance to it with an offset of 0 (#516) and the offset
+      less it otherwise. A null distance is a waypoint no longer valid: on FPL 0 in Leg mode by the leg object, off
+      the plan and in OBS mode by the ICAO of the active waypoint (#338).
+    - **The inputs:** `setVerticalSpeed` lays the path (sign by the direction) and ticks; 0 makes VNAV inactive.
+      `startByCursor`, which ALT 2 calls when the cursor reaches the vertical speed while VNAV is inactive, lays it
+      from the unrounded required rate, active at once. The selected and the from altitude, the waypoint
+      (`stepWaypoint` over `choosableWaypoints`) and the offset (capped by `offsetCap`, the next leg's whole NM less 1)
+      make VNAV inactive with the inputs kept, only when the value changes; the groundspeed keeps the path and
+      rescales the shown rate. The end and a lost waypoint reset the inputs (`resetInputs`): the entered indicated
+      altitude
+      takes the selected one, the waypoint goes back to the active one, the offset and the vertical speed to 0.
+    - **The shown rate:** `requiredVerticalSpeed` while inactive, `(selected - from) * GS / (60 * distance)` rounded
+      to the nearest 100 (the trainer, 2026-12-09), null beyond 9900 fpm (#501), without an active waypoint, while
+      flagged and with the target not ahead; `shownVerticalSpeed` and the unrounded `shownRate` give the path's rate
+      at the entered groundspeed while armed or active.
+- **`Vnv Alert`** is `data/VnavAlert.ts`, a copy of the KLN 90B's `VnavAlert.ts` after `Vnav`: once per arming, when
+  `timeToStart` first falls to 90 s or less, a one-time message, unless ALT 2 is the page of the page area and no
+  full-screen page covers it (in place of the KLN 90B's NAV 4); the flag is `memory.vnav.alertDone`, cleared while
+  VNAV is inactive. A new rate on an armed path brings no new alert (#418, #517).
+- **The minimum safe altitudes:** the core's `MSA` (`klncore/src/services/MSA.ts`), its one-degree grid
+  `klncore/assets/msa.json`, which each unit's build copies into the instrument's `Assets` folder (`copyMsa` of
+  `klncore/tools/msaAsset.mts`) and the boot loads in the background (Core 1). `data/AltitudeMinimums.ts` is a
+  calculation tickable after `VnavAlert`: ALT 1's display tick asks `msa()` and `esa()` and gets the values of the last
+  calculation, and the tickable computes them for two more calculation ticks after the last ask and then drops them,
+  so that only a shown ALT 1 costs (the ESA walks every leg of FPL 0) and ALT 1 shown again shows dashes rather than
+  old values until the next calculation. The MSA is the grid at the receiver's position with a fix; the ESA is the
+  KLN 90B's rule of its NAV 3 (#502): the highest MSA from the present position to the active waypoint, in Leg mode on
+  FPL 0 raised by the highest along FPL 0 from the active index to its last leg. Null (dashes) without a fix, without
+  an active waypoint for the ESA, outside the grid and until the grid has loaded (`onMsaLoaded`).
+- **Tick cost** (a throwaway benchmark of session 14, Node on the maintainer's PC): the ESA along a full FPL 0 of 35
+  legs zig-zagging over the real grid 0.21 ms a calculation, one `Vnav.tick` to the last of 35 waypoints 0.005 ms;
+  at ten times slower 2.1 ms and 0.05 ms.
 
 # Part 2: UI
 
@@ -926,7 +1029,8 @@ gives the base page; it throws when the type's first slot is not a page of the t
 pages the aircraft does not have. Its table `SLOTS` has every page of every type: the class of a page that is built, or
 the number of a page and the roadmap session that builds it. The built pages so far are NAV 1 (`Nav1Page`), NAV 2
 (`Nav2Page`), NAV 3 (`Nav3Page`), NAV 4 (`Nav4Page`), OTH 1 (`Oth1Page`), OTH 2 (`Oth2Page`), OTH 4 (`Oth4Page`), OTH 5 (`Oth5Page`), SET 1
-(`Set1Page`), SET 2 (`Set2Page`), SET 4 (`Set4Page`), SET 5 (`Set5Page`), SET 6 (`Set6Page`), SET 8 (`Set8Page`), SET 12
+(`Set1Page`), SET 2 (`Set2Page`), SET 4 (`Set4Page`), SET 5 (`Set5Page`), SET 6 (`Set6Page`), SET 8 (`Set8Page`), SET 9
+(`Set9Page`), SET 12
 (`Set12Page`), FPL 0 (`Fpl0Page`) and FPL 1 to 25 (`NUMBERED_FPL_PAGES`), UI 9, and ACT (`ActPage`), APT 1 to 6
 (`Apt1Page` to `Apt6Page`), VOR 1 and 2 (`Vor1Page`, `Vor2Page`), NDB 1 and 2 (`Ndb1Page`,
 `Ndb2Page`), INT 1 and 2 (`Int1Page`, `Int2Page`) and USR 1 to 3 (`Usr1Page` to `Usr3Page`), UI 10. USR 0 (`Usr0Page`)
@@ -951,21 +1055,23 @@ slot of `SLOTS`;** the factory and `PlaceholderPage.tsx` go with the last placeh
 | A key of keyboard mode (`EVT_KEY`) | The mode ends with the cursor; over the approval, which has no field, a key does nothing | To the field's `keyboard(key)`; a key nobody takes changes nothing and never pops a page |
 | NRST | The NRST menu pushed over the page (UI 12) | The page's cursor off as by CRSR, then the menu pushed; over the menu, whose cursor is always on, the menu popped |
 | D-> (`EVT_DCT`) | The Direct To page pushed over the page (UI 9); on the Direct To page (its cursor off) `toggleActivate()`: `DIRECT TO:` and `ACTIVATE:` in OBS mode, nothing in Leg mode | An open entry of the field closed, the cursor kept (by the field's `closeEntry()` where it has one: the FPL list keeps the row, whose waypoint is the default), then the Direct To page pushed; on the Direct To page `toggleActivate()` |
-| MSG | The message page pushed on the overlay stack (`messagePressed`); a pushed page whose `closesForNearestMenu()` is true (the Direct To page, the NRST menu and its pages) is dropped first | The page's cursor off as by CRSR, then the message page pushed |
+| MSG | The message page pushed on the overlay stack (`messagePressed`); a pushed page whose `closesForMessagePage()` is true (by default `closesForNearestMenu()`: the Direct To page, the NRST menu and its pages; not the ALT pages) is dropped first | The page's cursor off as by CRSR, unless the page keeps it (`keepsCursorUnderMessagePage()`: the ALT pages), then the message page pushed |
 | OBS | `obsPressed(page)`: Leg to OBS mode, and the cursor on the course where it is a stop (UI 4); back to Leg, `page.obsToLeg()` | The same, from a page field too; an open entry closed first |
-| ALT, the GPS APR switch | Not handled | Not handled |
+| ALT | `altPressed(page)`: ALT 1, ALT 2, back (UI 14) | An open entry closed first, the cursor kept, then as with the cursor off |
+| The GPS APR switch | Not handled | Not handled |
 
 ENT runs async: its promise goes to `reportErrors`, so that an error of it reaches the error page.
 
 While a full-screen page shows, it takes every event: its `beforeControl()` hears first of every event of the unit's own
 controls but the power knob (`CONTROL_EVENTS`), its cursor takes the knobs, with its cursor off the knobs do nothing but
-the pulled knob's scan handler, and CRSR, CLR and ENT go to it. NRST, MSG, D-> and OBS do nothing there, so they do
-nothing during the start-up pages.
+the pulled knob's scan handler, and CRSR, CLR and ENT go to it. NRST, MSG, D->, OBS and ALT do nothing there, so they
+do nothing during the start-up pages.
 
 The message page (`pages/MessagePage.tsx`, design of session 8b, section 7.3) has rules of its own
 (`MainPage.onMessagePageEvent`): MSG shows its next page and pops it after the last; the knobs, pushed or pulled, pop it
-and go on to the page beneath; CRSR pops it and turns the cursor on beneath; D->, NRST and OBS pop it and act on the
-page beneath (OBS so puts the cursor on the course there, the trainer); CLR and ENT do nothing. It lists the messages of
+and go on to the page beneath; CRSR pops it and turns the cursor on beneath, or off beneath on a page that kept it
+(the ALT pages); D->, NRST, OBS and ALT pop it and act on the page beneath (OBS so puts the cursor on the course
+there, the trainer; ALT, MSG, ALT gives ALT 2, the trainer); CLR and ENT do nothing. It lists the messages of
 the moment it was pushed, newest first and whole, four rows a page (`packMessages`), and marks a page's messages read in
 the display tick that first shows the page.
 
@@ -1004,7 +1110,8 @@ the display tick that first shows the page.
 - **The controls so far:** the fields are the frame's `ModeField` (UI 4), `CyclicField`, `Button`, the editors and
   the selects, the ident controls
   and `BearingField` of the waypoint pages, `DuplicateList` (UI 10), the rows of OTH 4 and OTH 5 (UI 9), the rank
-  `RankField` and the length `LengthSelect` of SET 6 (UI 12), the multi-stop fields of the FPL pages, the header
+  `RankField` and the length `LengthSelect` of SET 6 (UI 12), the `StepField`s of the ALT pages, SET 9 and the Self
+  Test page (UI 8), the multi-stop fields of the FPL pages, the header
   and the list (UI 9), and NAV 4's range field, its status row 3 field and the items of its menu (UI 9);
   `TextDisplay` is readonly text, not a field.
   `CyclicField`, `Button`, `BearingField`, `DuplicateList`, the list rows, `RankField` and `LengthSelect` take no key.
@@ -1079,8 +1186,10 @@ The column reads the engine's state (`memory.nav`, Core 13), the receiver and th
   tick, because the flashing is the display tick's. MSG is lit while `memory.nav.isSelfTestActive`, else in the phases
   the message prompt is lit (steady with only read messages, on the light tick with an unread one; 3-66); WPT is the
   core's `isWptLightOn(nav, blink)`: flashing before the waypoint, steady in the turn and during the self test (the
-  sample flight manual supplement of IM appendix B). `MainPage` ticks the column under every full-screen page, where
-  it is only hidden, so the lamps keep their rules on the start-up pages and under the message page too.
+  sample flight manual supplement of IM appendix B). It also tells the outputs the self-test part of the altitude
+  alert lamp, `isSelfTestActive` with `Output.AltitudeAlertEnabled` (Core 14). `MainPage` ticks the column under every
+  full-screen page, where it is only hidden, so the lamps keep their rules on the start-up pages and under the message
+  page too.
 - **Row 3:** a page's field (`FourLinePage.statusRowField()`, NAV 4's choice of groundspeed, ETE, cross-track or DTK)
   when it lends one: row 3 is two spans of the column's one `<pre>`, the column's own row and a slot for the field;
   the tick renders the field into the slot when another field comes, shows the slot and hides the own row (`d-none`),
@@ -1197,7 +1306,12 @@ Base page only pops itself, and the frame shows.
   altitude in the units of SET 8 (or `No Altitude Input` without `Input.AltimeterInterfaced`; the altitude is dashes
   while it is missing or does not fit its seven cells), `RMI 130` with the degree sign, the selected course as three
   digits or `---`, `ANNUN ON`, `Pass` (`Fail` while `memory.selfTestFailed`, the power-on a hung boot held up, Core 1)
-  and `Ok?`, its one field. The inputs are drawn each display tick. CRSR turns the
+  and `Ok?`. With an altitude input the barometer is a `StepField` before `Ok?` (design of session 14, section 12.3;
+  3-3 step 4), stepped by `stepBaro` as ALT 1's and read-only while an air data computer sends it; the cursor starts
+  on `Ok?` (`setDefaultCursorFieldToLast`), so the outer knob counter-clockwise reaches the barometer. Without one `Ok?`
+  is its one field. The approval of `Ok?` plays five short tones (`props.audio.shortBeeps(5)`, IM 2-68), which the
+  generator plays only with alerting installed, whatever SET 9's `Alert` says. The inputs are drawn each display tick.
+  CRSR turns the
   cursor off and on; it comes back on `Ok?`. **The page runs the self test** (3-3; spec of session 9, section 6): its
   constructor sets `memory.nav.isSelfTestActive`, by the knob and after a hung boot with the engine running alike, and
   the approval of `Ok?` clears it; a power-on's `NavState` reset clears it too. While it is set the engine puts its
@@ -1284,6 +1398,16 @@ directions; ENT and CLR do nothing on them, and their look is the data field's:
 Both take a key that is the first character of one of their texts, case ignored, and choose the next such text after
 the one shown, wrapping; the cursor stays.
 
+- `StepField(width, text, step, readonly?)` (design of session 14): a whole value the inner knob steps at once; the
+  page owns the value and its rule (the step, the range, the wrap, the unit of SET 8) and the field shows the page's
+  text and tells it the direction of each click. ENT and CLR do nothing and the cursor stays. Its look is the data
+  field's over `width` cells, a number or a function read in each display tick (ALT 1's barometer is five cells in
+  inHg, four in mB and hP), and `readonly` is read each time the cursor looks for a stop, so that a page calls
+  `cursorController.refreshChildren` when it changes. It takes no key. ALT 1, ALT 2 (UI 14), SET 9 (UI 9) and the
+  Self Test page (UI 7) use it. **A metric value never stalls:** a click steps the value shown and stores the stored
+  unit's value of it, which shows as that value again (`stepBaro` of `data/UnitFormat.ts` for the barometer: 0.01" or
+  one whole mB or hP, stored in inHg to 0.01, wrapping between 22.00" and 32.99", 745 and 1117).
+
 ## UI 9. The built pages of the page tree
 
 - **`Nav1Page`** (3-36 to 3-38; the trainer, 2026-12-06; design of session 8a, section 7.4), the navigation to the
@@ -1305,8 +1429,11 @@ the one shown, wrapping; the cursor stays.
   value and its degree sign flash while the course read from the indicator is more than 10 degrees off it (5-12; the
   KLN 90B's `ObsDtkElement`; `data/DesiredTrack.ts`, `shownDtkMag` and `isDtkFlashing`, which NAV 4's row 3 shares).
   Line 4, a cyclic field: the bearing `To`, the radial `Fr` (the reciprocal of the course at the waypoint, turned
-  magnetic by the waypoint's own variation, as `BearingField` measures `Fr`) and `Vnv Off`, a fixed text until session
-  14; the ETE right-aligned (`formatEte`: h:mm with the minutes truncated, `:ss` below a minute, `--:--` at GS 0, with
+  magnetic by the waypoint's own variation, as `BearingField` measures `Fr`) and the VNAV line (4-20, 4-21; design of
+  session 14, section 10), nine cells from `props.vnav`: `Vnv Off` while inactive, `Vnv Armed`, the countdown with the
+  minutes blank-padded and no `in` (`Vnv  9:17`), the advisory altitude right-aligned without a unit (`Vnv  4500`,
+  `Vnv 10500`, in meters by SET 8), and `Vnv --:--` / `Vnv -----` while the navigation is flagged; the ETE right-aligned
+  (`formatEte`: h:mm with the minutes truncated, `:ss` below a minute, `--:--` at GS 0, with
   nothing active and from 100 hours). The choices of both lines live in `memory.nav1Line2` and `memory.nav1Line4`, which
   a power-on resets. CRSR lands on line 2, the outer knob moves to line 4 and stops at both ends; CLR steps the line
   under the cursor; with the cursor off it does nothing (the trainer, 2026-12-06). During the alert the arrow flashes.
@@ -1433,6 +1560,13 @@ the one shown, wrapping; the cursor stays.
 - **`Set8Page`** (3-58; the trainer, the SET video): `SET UNITS:` and three `KnobSelect`s for `baroUnit`,
   `altitudeUnit` and `distanceUnit`. `km-k/h` uses the glyph `UNIT_KPH`. Counter-clockwise from the first field the
   cursor goes to the mode field, as on SET 2.
+- **`Set9Page`** (4-14 to 4-16; the trainer, 2026-12-09; design of session 14, section 11.1): `Altitude` in row 0,
+  `Alert:` with a `KnobSelect` of `OFF` and `ON` over the core's `altAlertEnabled`; with ON `Warn:` with the plus-minus
+  sign and a `StepField` of 200 to 900 ft by 100 (`altAlertWarn`; in meters of SET 8 60 to 270 m by 10, stored as the
+  feet of the shown value, so that a click always steps the shown value) and `Volume:` with a `StepField` of 00 to 99
+  (`altAlertVolume`), both wrapping, set at once, ENT doing nothing; with OFF rows 2 and 3 are blank and no stops. The
+  cursor's order is `Leg`, Alert, Warn, Volume. Without `Output.AltitudeAlertEnabled` the page shows `Altitude`,
+  `Alert` and `Feature Disabled` (4-16) and has no field, so `Leg` is its one stop; the stored settings stay.
 - **`Set12Page`**, the page of fictitious settings, which the real unit does not have: its eleven SET pages are taken,
   so it stands after SET 11, as the KLN 90B puts its page after its last real one. `SIM SETTINGS` and `GPS Acq:` with a
   `KnobSelect` of `Real` and `Fast` over `fastGpsAcquisition`; a change to Fast calls `GPS.startFast()` after saving
@@ -2013,7 +2147,12 @@ The lasting messages are those of the modes and the variation (`ModeMessages`, b
   Leg mode with a DTK, while the course is read and not during the self test, when the read course is more than 5
   degrees off the DTK, at once at a leg change (`legChangeDtkDelta`, posted unread) and otherwise after more than 12 s
   of the receiver's time; it goes in the calculation after the course is within 5 degrees, and once read it goes and
-  comes back unread more than 12 s later; its number follows the live DTK, blank-padded.
+  comes back unread more than 12 s later; its number follows the live DTK, blank-padded. `Altitude Fail` (B-1, IM
+  2-71; design of session 14, section 13) is a `FlagMessage` whose condition is a constant of the configuration, passed
+  in by `KLN89BCore` (`Approval` other than VFR and no `Input.AltimeterInterfaced`), listed while the Self Test page
+  does not show: from the approval of `Ok?` on, steady once read.
+- **`Vnv Alert`** (4-19 step 7, B-6; `data/VnavAlert.ts`, a copy of the KLN 90B's): a one-time message posted once per
+  arming of VNAV when its time to the start first falls to 90 s or less, unless ALT 2 shows at that moment (Core 16).
 - **The other messages:** APT 6 and USR 3 list `All Wpt Remarks Used` / `Delete on OTH 5 Page` beside the scratchpad
   `Remrks` / `Full` when a new remark is refused, unless an unread one is listed (`pages/RemarkRows.ts`); the boot posts
   `WPT xxxxx Deleted` for a last active waypoint or a plan's waypoint that cannot be loaded, `Other WPTs Deleted` after
@@ -2021,6 +2160,47 @@ The lasting messages are those of the modes and the variation (`ModeMessages`, b
   `Data Not Usable` / `Service Required` for a hung boot (Core 1). Every text is the KLN 89's own, from the guide, the
   trainer or its
   program file.
+
+## UI 14. The ALT pages (`pages/AltPage.tsx`)
+
+Design of session 14, sections 7 to 9; the trainer, 2026-12-09
+(`docs/kln89-trainer-data/2026-12-09/report-session-14-alt.md`).
+`Alt1Page` and `Alt2Page` over the base `AltPage` are pushed on the page stack over the page shown, as the Direct To
+page is: no slot of the page tree, no page type and so no page bar, the page id `ALT 1` / `ALT 2` in status row 3 while
+the cursor is off, the active waypoint's ident in row 1, and the mode field's stop kept (UI 3).
+
+- **`MainPage.altPressed(page)`:** on ALT 1, ALT 2 replaces it (pop, push); on ALT 2, it pops, and the page beneath
+  shows as it was, its cursor included; on a pushed page that NRST drops (`closesForNearestMenu`: the Direct To page,
+  the NRST menu, the SUA, FSS and CTR pages) that page is dropped first and ALT acts on the page it uncovered by these
+  rules, so that the ALT pages never stack; otherwise an open entry beneath is closed with its old value
+  (`closeOpenEntry`, as D->) and ALT 1 is pushed. Over the message page `onMessagePageEvent` closes it first, so that
+  ALT, MSG, ALT gives ALT 2. The ALT pages are told apart by class for the cycle; MSG asks page predicates
+  (`closesForMessagePage` false and `keepsCursorUnderMessagePage` true on the ALT pages, UI 2).
+- **The keys on an ALT page:** each opens with the cursor on (`openWithCursor`: ALT 1 on the barometer, ALT 2 on the
+  selected altitude, whatever it was before); CRSR from off lands on the first own field. With the cursor off the
+  pushed inner knob swaps ALT 1 and ALT 2 with the cursor off; the outer knob and the pulled inner knob are not
+  handled, so `MainPage` pops the page and gives the knob to the page beneath; CLR and ENT do nothing. D-> pushes the
+  Direct To page over it, NRST drops it (`closesForNearestMenu` true), MSG keeps it with its cursor on, OBS works as
+  on any page with the mode stop. Nothing closes an ALT page by itself.
+- **`Alt1Page`** (3-58, 3-59): `BARO:` with the barometer, a `StepField` over `Airdata.barometer` stepped by `stepBaro`
+  (UI 8) in the unit of SET 8 (`29.92"`, `1013mB`, `1013hP`), read-only while an air data computer sends it (none
+  before session 16), so that the page then has `Leg` as its one stop; `MSA` and `ESA` from `props.altitudeMinimums`
+  (Core 16), right-aligned with `ft`, or rounded up to 10 m with `m` in meters (a minimum never shown below its feet),
+  `-----` for null.
+- **`Alt2Page`** (4-17 to 4-20): the state line in row 0 (`Vnv Inactive`, `Vnv Armed` above 3599.5 s, `Vnv in mm:ss`,
+  `Vnv Alt nnnnn'` to 100 ft, dashes while flagged), and six `StepField`s, each calling `props.vnav` at every click,
+  ENT and CLR doing nothing: the indicated altitude (`:` and a field only without an altitude input and while VNAV is
+  inactive; with an input the indicated altitude rounded to 100 ft), the selected altitude, the waypoint (blank with
+  nothing active, still a stop), the offset, the groundspeed and the vertical speed (the required rate while
+  inactive, the path's rate while armed or active, `-----fpm` for null; `+0000` under the cursor where the knob
+  cannot lay a path). An altitude off the 100 ft grid steps to the next hundred in the click's direction. **VNAV
+  starts by the cursor** in the display tick that finds the cursor arrived on the vertical speed while VNAV is
+  inactive (`Vnav.startByCursor`; the KLN 90B's `Nav4Page` pattern, #73, #194): once, so that a cursor that rests
+  there starts nothing again. **In metric** (SET 8) the altitudes step 10 m (top 30440 m), the offset 1 km, the
+  groundspeed 1 k/h and the vertical speed 10 m a minute (top 3010); a click steps the shown value and stores the
+  stored unit's value of it, so that no click stalls on a rounding.
+- `splitCountdown` (the 3599.5 s rule and the rounding to whole seconds, so that `8:60` never shows) and
+  `shownAdvisory` (100 ft, or 10 m) are exported for NAV 1's line 4 (UI 9), which formats them in its own cells.
 
 # Part 3: Tests
 
@@ -2042,8 +2222,10 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   (`data/ToFromOutput.test.ts`), the rules of the flight plan pages as pure functions: the window of the rows
   (`controls/FlightplanView.test.ts`) and the column's texts (`data/FplColumn.test.ts`), and NAV 4's ranges
   (`data/MapRanges.test.ts`), its geometry and AUTO's rule (`data/Nav4Geometry.test.ts`) and its painter
-  (`controls/DotPainter.test.ts`), the leading field of the cursor controller (`pages/CursorController.test.ts`) and
-  the KLN 89's variation against its state (`data/KLN89BMagvar.test.ts`).
+  (`controls/DotPainter.test.ts`), the leading field of the cursor controller (`pages/CursorController.test.ts`),
+  the KLN 89's variation against its state (`data/KLN89BMagvar.test.ts`), VNAV (`Vnav.test.ts`, every rule of the
+  engine with the distances set by hand, so that each expectation is a literal), ALT 1's minimums over a test grid
+  (`AltitudeMinimums.test.ts`) and the barometer's steps in every unit (`data/UnitFormat.test.ts`).
 - **render** (happy-dom): `test/render/`. A booted unit on the fake clock, its screen read by position: among them
   the start-up step by step (`PowerOn.test.ts`), each start-up page, the editors (`editors/`), OTH 1, OTH 2, SET 1,
   SET 2, SET 5, SET 8 and SET 12, the waypoint pages, the airport pages (`AptPage.test.ts`, `Apt6Page.test.ts`), the
@@ -2072,7 +2254,10 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   the scan and what is kept (`pages/Nav4Page.test.ts`), and a page that is not available (`PageSelection.test.ts`);
   the mode field (`ModeField.test.ts`), the OBS button with its cursor on the pages (`ObsMode.test.ts`), the reach of a
   manual variation (`Magvar.test.ts`), the messages of the modes and the variation (`ModeMessages.test.ts`), and SET 2's
-  `Mag Var` (`Set2Page.test.ts`).
+  `Mag Var` (`Set2Page.test.ts`); the ALT button and the ALT pages cell by cell in each state and unit
+  (`pages/AltPage.test.ts`), SET 9 (`Set9Page.test.ts`), the `StepField` (`controls/StepField.test.ts`), the altitude
+  alert's tones and lamp (`AltitudeAlert.test.ts`), `Vnv Alert` (`VnavAlert.test.ts`) and the Self Test page's barometer
+  and tones (`SelfTestPage.test.ts`).
 
 - **flight** (happy-dom): `test/flight/`. Behavior over minutes of simulated time: a powered unit with its fix, an
   aircraft and a pilot over the core's `klncore/testing/flight/` (`Aircraft`, `World`, `geo`, `pilots`, the
@@ -2096,7 +2281,12 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   next waypoint nears and widening at the sequencing, and the legs drawn following the active leg out of a Direct To
   to a plan waypoint; `ObsMode.test.ts` Leg to OBS before a waypoint and past the last one, OBS to Leg on the FROM
   side (before and past the waypoint, onto the nearest leg) and on the TO side, each with the deviation, the outputs
-  and the TO/FROM band, and the course read from the indicator followed as it turns.
+  and the TO/FROM band, and the course read from the indicator followed as it turns; `Vnav.test.ts` a VNAV descent to
+  a waypoint of FPL 0 with an offset, entered through the front panel, through NAV 1's `Vnv Off`, the countdown, `Vnv
+  Alert` about 90 s before the start, the advisory altitude the pilot follows and the end with its reset; and
+  `AltitudeAlert.test.ts` a climb to the selected altitude and a descent out of the warn band with the three, two and
+  four tones and the lamp, the sim's report of each tone's end emulated 200 ms after it. The core's `Aircraft` climbs
+  and descends at its `verticalSpeedFpm`.
 
 A behavior gets its test at the cheapest stage that sees it. The core's own
 classes are tested in `klncore`.
@@ -2119,10 +2309,14 @@ classes are tested in `klncore`.
   serving the ephemeris generated from the frozen sources. It throws when the boot published an error. It returns a `HeadlessUnit`: the core, the front panel, the screen, `ticks(count)` to advance
   by display ticks, `advance(ms)` to advance by milliseconds (for the start-up's timer, whose times are not on the
   display ticks), `storage()`, the published `errors` and `navdata`, the memory navdata over `facilities` and
-  `airspaces` with its record of the boundary searches (`boundarySearches`; unused with `facilityClient`). The unit is
-  torn down when the test ends, with the
+  `airspaces` with its record of the boundary searches (`boundarySearches`; unused with `facilityClient`), and
+  `props()`, the props the boot published (it throws before the boot is done). The unit is torn down when the test
+  ends, with the
   repository's singleton and the SDK's static caches (`clearStatic`, `clearStaticCaches` of
   `@klncore/testing/sim/staticCaches`).
+- **`sounds.ts`:** `recordSounds(unit)`, the core's recorder (`@klncore/testing/sounds`) over the unit's bus and
+  `props.audio`: the ids of the tones the unit requests from the moment it is installed, and `finishAll()`, which
+  reports the end of every tone as the sim would, so that a pattern plays through.
 - **`satellites.ts`:** `keepSatellites`, `removeSatellite` and `restoreSatellite` take satellites away from a unit with a
   fix and give them back (the SDK's inhibit; the rows change after `RELEASE_MS`, 5 s), and `fixSnrs` sets the SNRs the rows
   read. The tests of OTH 2 use them.
@@ -2281,3 +2475,9 @@ KLN 90B, read from a figure where nothing better shows it, or chosen, and marked
   pushed page, an approval or a Duplicate list in progress included; no key doing anything on the menu in keyboard
   mode; a click while the step out of the nearest list loads chaining from the scan list's first entry, and a
   counter-clockwise click then going back to the last rank.
+- Session 14 (its design and the ledger of its build): the bound of 3 s a tone after which the alert lamp goes dark
+  and the rest of a pattern is dropped, when the sim never reports a tone's end; `Altitude Fail` listed from the
+  approval of the Self Test page's `Ok?` on; ALT 2's offset capped at the next leg's whole NM less 1, from one trainer
+  reading; a climb on ALT 2 mirroring the descents the trainer showed (the sign `+`, the knob clockwise); the trainer's
+  VNAV, which the maintainer ruled unreliable, gives the layout and the input only, and the guide and the KLN 90B's
+  rules give the rest. The calls of session 14 are listed in the roadmap.
