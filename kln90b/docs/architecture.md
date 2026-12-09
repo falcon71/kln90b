@@ -718,6 +718,9 @@ on them.
           lamp on the self-test themselves).
         - `L:KLN90B_AlertVolume` (#197): the SET 9 alert volume, 0 to 99, written by `AudioGenerator` at boot and on
           every change of `altAlertVolume`.
+        - `L:KLN90B_AltAlert` (#579): 1 while the altitude alert sounds, from the first tone of a pattern to the end of
+          its last (the self-test's five tones too); P901 pin 38 ALT ALERT. Written by the `alertSink` of
+          `AudioGenerator`, and 0 at every power change (`silence()`).
         - `L:KLN90B_Arinc429OutputTransmitted`, `L:KLN90B_Rs232OutputTransmitted` (#458): 1 while the unit transmits on
           that output (RS-232 only while it carries the nav data). 0 while off, while booting until the Self Test page
           shows (`startTransmitters` in `WelcomePage.showSelfTestPage` and `PageManager.startMainPage`, which sets
@@ -1367,7 +1370,10 @@ active waypoint while `navmode` is an OBS mode).
   `kln_short_beep` / `kln_long_beep`. The aircraft `sound.xml` must define these, and they only work if
   `Output.AltitudeAlertEnabled` is set. `BaseInstrument.onSoundEnd` forwards to `AudioGenerator`. The SDK has no call
   that sets the volume of an instrument sound, so the SET 9 volume only reaches the sound if the aircraft maps
-  `L:KLN90B_AlertVolume` to a Wwise RTPC on both sounds (#197).
+  `L:KLN90B_AlertVolume` to a Wwise RTPC on both sounds (#197). `L:KLN90B_AltAlert` (#579) is lit while a pattern
+  sounds: `AudioGenerator` tells its `alertSink` true at the first tone and false at the end of the last, at
+  `silence()` (the core calls it at every power change) or `TONE_BOUND_MS` (3 s) after a requested tone whose end the
+  aircraft never reports (no `kln_short_beep` in its `sound.xml`), which drops the rest of the pattern.
 - `AltAlert` keeps its state (armed, reaching, reached, and the SEL it belongs to) in `memory.navPage`, so a power-on
   resets it. A SEL of 0 means no altitude selected, and the alert stays silent (#518). ALERT OFF resets it to armed, so
   switching it on again starts as a new SEL does; a lost altitude input keeps it (#519).

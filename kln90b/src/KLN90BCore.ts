@@ -39,7 +39,7 @@ import {PageProps} from "./pages/Page";
 import {PageManager} from "./pages/PageManager";
 import {WelcomePage, WelcomePageProps} from "./pages/WelcomePage";
 import {NullPage} from "./pages/NullPage";
-import {LVAR_ALERT_VOLUME, LVAR_POWER} from "./LVars";
+import {LVAR_ALERT_VOLUME, LVAR_ALT_ALERT, LVAR_POWER} from "./LVars";
 import {TickController} from "@klncore/TickController";
 import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
 import {Sensors} from "./Sensors";
@@ -214,6 +214,8 @@ export class KLN90BCore {
         this.hEventPublisher = new HEventPublisher(this.bus);
 
         this.bus.getSubscriber<PowerEvent>().on("powerEvent").handle(evt => {
+            //Every power change darkens the alert output and drops the tones that are left (#579)
+            this.audioGenerator?.silence();
             if (!evt.isPowered) {
                 this.messageHandler.clear();
             }
@@ -354,6 +356,7 @@ export class KLN90BCore {
             alertingInstalled: this.planeSettings.output.altitudeAlertEnabled,
             onPattern: this.planeSettings.debugMode ? n => this.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", `BEEP: ${n}` as any) : undefined,
             volumeSink: v => SimVar.SetSimVarValue(LVAR_ALERT_VOLUME, SimVarValueType.Number, v),
+            alertSink: active => SimVar.SetSimVarValue(LVAR_ALT_ALERT, SimVarValueType.Bool, active),
         }, this.userSettings.getSetting("altAlertVolume"));
         const sensors = new Sensors(this.bus, this.userSettings, this.planeSettings, interconnect, this.audioGenerator, this.messageHandler, this.hardware, this.platform.createGpsMeasurement(), this.platform.createAntennaAttitude(), this.platform.createSignalRandom(), failures, eepromCalibration);
         const failureOutputs = new FailureOutputs(this.bus, failures, interconnect, sensors.out);

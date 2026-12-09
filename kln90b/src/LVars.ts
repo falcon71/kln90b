@@ -35,6 +35,14 @@ export const LVAR_ANNUN_TEST = "L:KLN90B_AnnunTest";
 // see https://github.com/falcon71/kln90b/wiki/panel.xml-customization for details
 export const LVAR_ALERT_VOLUME = "L:KLN90B_AlertVolume";
 
+// Boolean. true while the altitude alert sounds (#579): from the first of its tones to the end of the last (KLN 90B 3-56,
+// 3-58), also while the self-test's five tones sound. For a lamp or a Sonalert, as the real unit's ALT ALERT output on P901
+// pin 38, which is pulled low while the tones sound (installation manual 1-8, 2-7). Like the beeps, it needs
+// Output.AltitudeAlertEnabled; it is false while the unit is off. If the aircraft declares no kln_short_beep in its
+// sound.xml, no end of a tone is ever reported, and the output goes dark 3 s after a tone. Please see
+// https://github.com/falcon71/kln90b/wiki/External-Annunciators for details
+export const LVAR_ALT_ALERT = "L:KLN90B_AltAlert";
+
 // Boolean. true while the unit transmits on its ARINC 429 output, or on its RS-232 output with the nav data
 // (Output.DataInterface RS232; without it the RS-232 output carries nothing in the sim). Fictional: no pin carries it. An
 // EFIS that takes the nav data and the MSG annunciation over the bus cannot see when the data stop, so it reads these: 0

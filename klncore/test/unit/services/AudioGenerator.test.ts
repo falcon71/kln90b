@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {DefaultUserSettingManager, EventBus} from '@microsoft/msfs-sdk';
 import {AudioGenerator, LONG_BEEP_ID, SHORT_BEEP_ID} from '../../../src/services/AudioGenerator';
 
@@ -18,19 +18,27 @@ import {AudioGenerator, LONG_BEEP_ID, SHORT_BEEP_ID} from '../../../src/services
 /** An AudioGenerator on its own bus, and the list of sound ids it asked for */
 function generator(opts: { altitudeAlertEnabled?: boolean, debugMode?: boolean } = {}) {
     const bus = new EventBus();
+    const alert: boolean[] = [];
+    const volumes: number[] = [];
+    const volume = new DefaultUserSettingManager<{ altAlertVolume: number }>(bus, [{name: 'altAlertVolume', defaultValue: 99}]).getSetting('altAlertVolume');
     const audio = new AudioGenerator(bus, {
         alertingInstalled: opts.altitudeAlertEnabled ?? true,
         onPattern: (opts.debugMode ?? false) ? n => bus.getPublisher<any>().pub('statusLineMessage', `BEEP: ${n}`) : undefined,
-        volumeSink: () => {},
-    }, new DefaultUserSettingManager<{ altAlertVolume: number }>(bus, [{name: 'altAlertVolume', defaultValue: 99 /* arbitrary: the tests never read the volume */}]).getSetting('altAlertVolume'));
+        volumeSink: v => volumes.push(v),
+        alertSink: a => alert.push(a),
+    }, volume);
     const played: string[] = [];
     bus.getSubscriber<any>().on('sound_server_play_sound').handle((id: string) => played.push(id));
     const statusLine: string[] = [];
     bus.getSubscriber<any>().on('statusLineMessage').handle((m: string) => statusLine.push(m));
     /** The sim reports the end of a sound, as KLN90B.onSoundEnd passes it on */
     const end = (id: string) => audio.onSoundEnd({__Type: 'Name_Z', idLow: 0, idHigh: 0, str: id} as unknown as Name_Z);
-    return {audio, played, end, statusLine};
+    return {audio, played, end, statusLine, alert, volumes, volume};
 }
+
+afterEach(() => {
+    vi.useRealTimers();
+});
 
 describe('AudioGenerator', () => {
     // KLN 90B 3-56: three short tones 1000 ft before the selected altitude. One tone is requested at a time; the next follows
@@ -125,5 +133,121 @@ describe('AudioGenerator', () => {
         end(LONG_BEEP_ID);
 
         expect(played).toEqual([SHORT_BEEP_ID, LONG_BEEP_ID]);
+    });
+
+    // KLN 90B 3-57: the SET 9 volume. The sink gets it once at construction and again at each change of the setting
+    it('tells the volume sink the volume at construction and at each change (KLN 90B 3-57, KLN 89 3-57)', () => {
+        const {volumes, volume} = generator();
+
+        expect(volumes).toEqual([99]);
+        volume.set(40);
+        volume.set(41);
+
+        expect(volumes).toEqual([99, 40, 41]);
+    });
+
+    // KLN 90B P901 pin 38 ALT ALERT and KLN 89 IM 1-4: the output is active while the tones sound
+    it('lights the alert output from the first tone to the end of the last (KLN 90B P901-38, KLN 89 IM 1-4)', () => {
+        const {audio, end, alert} = generator();
+
+        audio.shortBeeps(3);
+        expect(alert).toEqual([true]);
+        end(SHORT_BEEP_ID);
+        end(SHORT_BEEP_ID);
+        expect(alert).toEqual([true]);
+        end(SHORT_BEEP_ID);
+
+        expect(alert).toEqual([true, false]);
+    });
+
+    // The bound is 3 s a tone (rulings R4 and R9 of session 14), literal here so that the test does not move with the
+    // constant
+    it('darkens the output 3 s after a tone whose end is never reported, and drops the rest', () => {
+        vi.useFakeTimers();
+        const {audio, played, alert} = generator();
+
+        audio.shortBeeps(2);
+        vi.advanceTimersByTime(2999);
+        expect(alert).toEqual([true]);
+        vi.advanceTimersByTime(1);
+        expect(alert).toEqual([true, false]);
+        expect(played).toEqual([SHORT_BEEP_ID]);
+
+        audio.shortBeeps(1);
+        expect(played).toEqual([SHORT_BEEP_ID, SHORT_BEEP_ID]);
+        expect(alert).toEqual([true, false, true]);
+    });
+
+    it('plays a whole pattern whose tones each end after 2900 ms, longer than the bound allows for the pattern as a whole', () => {
+        vi.useFakeTimers();
+        const {audio, played, end, alert} = generator();
+
+        audio.shortBeeps(3);
+        for (let i = 0; i < 3; i++) {
+            vi.advanceTimersByTime(2900);
+            end(SHORT_BEEP_ID);
+        }
+        vi.advanceTimersByTime(30_000);
+
+        expect(played).toEqual([SHORT_BEEP_ID, SHORT_BEEP_ID, SHORT_BEEP_ID]);
+        expect(alert).toEqual([true, false]);
+    });
+
+    // A pattern that ended leaves no timer that darkens the next one
+    it('keeps the output of a later pattern lit for its own bound, not that of the earlier pattern', () => {
+        vi.useFakeTimers();
+        const {audio, end, alert} = generator();
+
+        audio.shortBeeps(1);
+        vi.advanceTimersByTime(500);
+        end(SHORT_BEEP_ID);
+        vi.advanceTimersByTime(100);
+        audio.shortBeeps(1);
+        vi.advanceTimersByTime(2999);
+        expect(alert).toEqual([true, false, true]);
+        vi.advanceTimersByTime(1);
+
+        expect(alert).toEqual([true, false, true, false]);
+    });
+
+    it('keeps the output lit when a new pattern replaces the one that sounds', () => {
+        const {audio, end, alert} = generator();
+
+        audio.shortBeeps(3);
+        audio.beepPattern([LONG_BEEP_ID]);
+        end(SHORT_BEEP_ID);
+        expect(alert).toEqual([true]);
+        end(LONG_BEEP_ID);
+
+        expect(alert).toEqual([true, false]);
+    });
+
+    it('silence darkens at once and drops the pattern', () => {
+        const {audio, played, end, alert} = generator();
+
+        audio.shortBeeps(3);
+        audio.silence();
+        end(SHORT_BEEP_ID);
+
+        expect(alert).toEqual([true, false]);
+        expect(played).toEqual([SHORT_BEEP_ID]);
+    });
+
+    it('silence without a pattern does nothing', () => {
+        const {audio, alert} = generator();
+
+        audio.silence();
+
+        expect(alert).toEqual([]);
+    });
+
+    it('with alerting not installed the sink is never called', () => {
+        const {audio, end, alert} = generator({altitudeAlertEnabled: false});
+
+        audio.shortBeeps(2);
+        end(SHORT_BEEP_ID);
+        audio.silence();
+
+        expect(alert).toEqual([]);
     });
 });
