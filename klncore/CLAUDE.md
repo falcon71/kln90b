@@ -151,6 +151,10 @@ What is in `src/` now:
   and reports a refusal as the `navMessage` event, which each unit maps to its own text. `services/KLNNavmath.ts` has
   the navigation math: the point part of the way between two points, the bank angle of a standard turn and the distance
   to achieve a change of bank angle.
+- `services/AudioGenerator.ts`: the tone generator of the altitude alert and the height above airport alert. It asks the
+  SDK sound server for one tone at a time (`kln_short_beep`, `kln_long_beep`, which the aircraft's `sound.xml` must
+  declare) and plays the next when the sim reports the end of the previous one. The unit passes what it reads of itself
+  as options. `testing/sounds.ts` records the tones of a generator.
 - `settings/RemarksManager.ts`: the airport remarks, keyed by the waypoint's ICAO (#562). The unit passes the settings
   of its slots, their number and the line length (KLN 90B 3-47: 100 airports, lines of 11; the KLN 89 keeps 100
   waypoints with lines of 16, its trainer over the 14 of KLN 89 3-50). `migrate` converts the ident-keyed slots of

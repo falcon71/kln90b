@@ -28,7 +28,7 @@ export class AudioGenerator {
     constructor(bus: EventBus, private readonly options: AudioGeneratorOptions, volume: UserSetting<number>) {
         this.soundController = new SoundServerController(bus);
         this.soundServer = new SoundServer(bus);
-        //Real unit: fictional as a signal. The SET 9 volume (3-57) sets the level of the tone on P901 pin 39 ALT ALERT
+        //Real unit: fictional as a signal. The SET 9 volume (KLN 90B 3-57) sets the level of the tone on P901 pin 39 ALT ALERT
         //AUDIO, at most 3.5 V rms into 500 ohm (Installation manual 1-8). The sim gauge cannot set the loudness, so the
         //aircraft reads the setting from L:KLN90B_AlertVolume
         volume.sub(v => options.volumeSink(v), true);

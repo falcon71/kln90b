@@ -1,7 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {EventBus} from '@microsoft/msfs-sdk';
+import {DefaultUserSettingManager, EventBus} from '@microsoft/msfs-sdk';
 import {AudioGenerator, LONG_BEEP_ID, SHORT_BEEP_ID} from '../../../src/services/AudioGenerator';
-import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 
 // What the unit asks the sim to play. AudioGenerator asks the SDK sound server through the bus topic
 // 'sound_server_play_sound' (SoundServerController.playSound); the server turns each request into
@@ -11,6 +10,11 @@ import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 // The sound ids kln_short_beep and kln_long_beep are what an aircraft must declare in the AvionicSounds section of its
 // sound.xml (wiki "panel.xml customization", altitude alerter; issue #141 quotes it): public contract, no manual page.
 
+// The SDK's SoundServer reads `window` when it is built: GameStateProvider listens on window.document and looks for the
+// game state attribute on window.parent. The core's unit stage has no window, so the test gives it a stub that listens
+// to nothing and has no parent, which is a sim that never reaches the in-game state.
+(globalThis as any).window ??= {document: {addEventListener: () => {}}};
+
 /** An AudioGenerator on its own bus, and the list of sound ids it asked for */
 function generator(opts: { altitudeAlertEnabled?: boolean, debugMode?: boolean } = {}) {
     const bus = new EventBus();
@@ -18,7 +22,7 @@ function generator(opts: { altitudeAlertEnabled?: boolean, debugMode?: boolean }
         alertingInstalled: opts.altitudeAlertEnabled ?? true,
         onPattern: (opts.debugMode ?? false) ? n => bus.getPublisher<any>().pub('statusLineMessage', `BEEP: ${n}`) : undefined,
         volumeSink: () => {},
-    }, new KLN90BUserSettings(bus).getSetting('altAlertVolume'));
+    }, new DefaultUserSettingManager<{ altAlertVolume: number }>(bus, [{name: 'altAlertVolume', defaultValue: 99 /* arbitrary: the tests never read the volume */}]).getSetting('altAlertVolume'));
     const played: string[] = [];
     bus.getSubscriber<any>().on('sound_server_play_sound').handle((id: string) => played.push(id));
     const statusLine: string[] = [];
@@ -29,9 +33,9 @@ function generator(opts: { altitudeAlertEnabled?: boolean, debugMode?: boolean }
 }
 
 describe('AudioGenerator', () => {
-    // 3-56: three short tones 1000 ft before the selected altitude. One tone is requested at a time; the next follows
+    // KLN 90B 3-56: three short tones 1000 ft before the selected altitude. One tone is requested at a time; the next follows
     // when the sim reports the end of the previous one, and nothing follows the last.
-    it('plays three short tones one after the other (3-56)', () => {
+    it('plays three short tones one after the other (KLN 90B 3-56)', () => {
         const {audio, played, end} = generator();
 
         audio.shortBeeps(3);
@@ -51,8 +55,8 @@ describe('AudioGenerator', () => {
         expect(LONG_BEEP_ID).toBe('kln_long_beep');
     });
 
-    // 3-58: the height above airport alert is a short tone, a long tone and a short tone, in that order
-    it('plays a pattern in its order: short, long, short (3-58)', () => {
+    // KLN 90B 3-58: the height above airport alert is a short tone, a long tone and a short tone, in that order
+    it('plays a pattern in its order: short, long, short (KLN 90B 3-58)', () => {
         const {audio, played, end} = generator();
 
         audio.beepPattern([SHORT_BEEP_ID, LONG_BEEP_ID, SHORT_BEEP_ID]);
@@ -63,7 +67,7 @@ describe('AudioGenerator', () => {
         expect(played).toEqual(['kln_short_beep', 'kln_long_beep', 'kln_short_beep']);
     });
 
-    // characterization: the order of an asymmetric pattern. No caller passes one today (the only pattern, 3-58, is a
+    // characterization: the order of an asymmetric pattern. No caller passes one today (the only pattern, KLN 90B 3-58, is a
     // palindrome) and no manual page shows a tone order, so this pins the method's own contract: the tones play in the
     // order they are given
     it('plays an asymmetric pattern in the given order (characterization, #180)', () => {
@@ -89,9 +93,9 @@ describe('AudioGenerator', () => {
         expect(played).toEqual(['kln_long_beep', 'kln_short_beep', 'kln_test_beep']);
     });
 
-    // 3-57: the installation can disable altitude alerting and the height above airport alert. Output.AltitudeAlertEnabled
+    // KLN 90B 3-57: the installation can disable altitude alerting and the height above airport alert. Output.AltitudeAlertEnabled
     // is that strap (install manual, pin ALT ALERT); with it off no tone is ever requested.
-    it('plays nothing when the installation disables the altitude alert (3-57)', () => {
+    it('plays nothing when the installation disables the altitude alert (KLN 90B 3-57)', () => {
         const {audio, played, end} = generator({altitudeAlertEnabled: false});
 
         audio.shortBeeps(2);

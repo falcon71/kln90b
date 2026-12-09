@@ -18,7 +18,7 @@ import {KLN90BUserSettings, KLN90BUserSettingsTypes} from "./settings/KLN90BUser
 import {Airdata} from "@klncore/inputs/Airdata";
 import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
 import {CalcTickable} from "@klncore/TickController";
-import {AudioGenerator} from "./services/AudioGenerator";
+import {AudioGenerator} from "@klncore/services/AudioGenerator";
 import {MessageHandler, OneTimeMessage} from "@klncore/data/MessageHandler";
 import {NavMode, TO} from "./data/VolatileMemory";
 import {
