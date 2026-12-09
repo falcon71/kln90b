@@ -421,6 +421,11 @@ Lasting messages, their conditions computed in the calculation tick and answered
 | `Nav Data Referenced To` / `User-Defined Mag Var` | manual, not 0° |
 | `Mag Var for Published` / `VOR Being Used` | manual, OBS mode, a VOR active; the two before are not listed meanwhile (section 3a) |
 
+**Corrected 2026-12-09 (session 15, section 16a):** the two messages of a manual value hold only once the pilot has set a
+manual value since the power-on (CLR from Auto, or a value applied on SET 2). A manual value kept over a power-off of 5
+minutes or less raises none at the start (the KLN 89 trainer, 2026-12-09); the table's "manual" reads "manual, set since
+the power-on".
+
 The line breaks are the trainer's (section 3a) where it read them, else the guide's (4-46, 4-47). The `*` before the
 first line is the message page's mark (session 8b).
 

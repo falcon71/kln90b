@@ -129,6 +129,7 @@ export class VolatileMemory {
     public readonly magvar: KLN89BMagvarState = {
         userMagvar: 0,
         manual: false,
+        setSincePowerOn: false,
         obsWaypoint: () => isObsMode(this.nav.navmode) ? this.nav.activeWaypoint.getActiveWpt() : null,
     };
 
@@ -187,6 +188,8 @@ export class VolatileMemory {
         this.nav1Line4 = 0;
         this.nav2Format = 0;
         this.selfTestFailed = false;
+        //A kept manual variation raises no message at the start (the KLN 89 trainer, 2026-12-09; design of session 15, 16a)
+        this.magvar.setSincePowerOn = false;
         Object.assign(this.flightTimer, freshFlightTimer());
         this.fplColumn.fpl0 = 'dis';
         this.fplColumn.numbered = 'dis';

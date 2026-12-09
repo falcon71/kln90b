@@ -9,6 +9,13 @@ import {KLNMagvar, MagvarState} from "@klncore/data/navdata/KLNMagvar";
  */
 export interface KLN89BMagvarState extends MagvarState {
     manual: boolean;
+    /**
+     * Whether the pilot has switched to a manual value (CLR from Auto) or applied one on SET 2 since the power-on. False
+     * after every power-on, also one within 5 minutes that keeps `manual` and `userMagvar`: the unit raises its two
+     * messages of a manual value only for a value set in the running session (the KLN 89 trainer, 2026-12-09; design of
+     * session 15, section 16a)
+     */
+    setSincePowerOn: boolean;
 }
 
 /**
@@ -31,15 +38,24 @@ export class KLN89BMagvar extends KLNMagvar {
         return this.kln89State.manual;
     }
 
+    /** Whether a manual value was set since the power-on, which the messages of a manual value wait for (ModeMessages) */
+    public isManualSetSincePowerOn(): boolean {
+        return this.kln89State.manual && this.kln89State.setSincePowerOn;
+    }
+
     /** CLR on SET 2's field switches between Auto and the last manual value (4-47 step 3, ORS 02) */
     public setManual(manual: boolean): void {
         this.kln89State.manual = manual;
+        if (manual) {
+            this.kln89State.setSincePowerOn = true;
+        }
     }
 
     /** The value entered on SET 2, east positive, which switches to manual (4-47 steps 4 and 5) */
     public setManualMagvar(eastDeg: number): void {
         this.kln89State.userMagvar = eastDeg;
         this.kln89State.manual = true;
+        this.kln89State.setSincePowerOn = true;
     }
 
     public override getCurrentMagvar(): number {
