@@ -167,7 +167,7 @@ export class Nav2Page extends FourLinePage {
             return this.dashedRadialRow();
         }
         const coords = this.props.gps.coords;
-        const {radial, distance} = measureFromReference(reference, coords.lat, coords.lon);
+        const {radial, distance} = measureFromReference(this.props.magvar, reference, coords.lat, coords.lon);
         return `${formatBearing3(radial)}${DEGREE}Fr ${formatDistance4(unitFormat.distance(distance))}${unitFormat.distanceUnit()}`;
     }
 

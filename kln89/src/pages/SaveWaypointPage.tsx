@@ -17,11 +17,13 @@ const PAGE_ID = 'SAV'.padEnd(STATUS_COLUMNS, ' ');
 /**
  * The overwrite question in row 3, cells 7 to 22: `Overwrite:`, the ident in five cells and `?`. Its look is a data
  * field's: the text flashes and the underline stays (the KLN 89 trainer, 2026-12-06). It takes ENT; the page handles ENT
- * and CLR, and the knobs do nothing on it (a call: the trainer was not turned there)
+ * and CLR, and the knobs do nothing on it (a call: the trainer was not turned there). It is an open question
+ * (isEntered), whose outer knob the cursor controller asks first: the question takes it, so that the cursor stays on it
+ * and never reaches the mode field of the frame in front of it (design of session 13, section 8.2)
  */
 class OverwriteQuestion implements Field {
     readonly children = NO_CHILDREN;
-    public readonly isEntered = false;
+    public readonly isEntered = true;
     public isFocused = false;
     public isReadonly = true;
     /** The ident the question names */
@@ -52,11 +54,11 @@ class OverwriteQuestion implements Field {
     }
 
     outerLeft(): boolean {
-        return false;
+        return true;
     }
 
     outerRight(): boolean {
-        return false;
+        return true;
     }
 
     innerLeft(): boolean {
@@ -108,12 +110,14 @@ type SaveChildren = {
  * ```
  *
  * - **The cursor** is on from the start, on the ident, all five cells underlined; no page bar. The Ent prompt shows
- *   while the ident is not blank, and on the question.
+ *   while the ident is not blank, and on the question; not with the cursor on the mode field `Leg`, where ENT does
+ *   nothing (the trainer, 2026-12-06, for the prompt).
  * - **The default ident** is the lowest free `USR01` to `USR99` (lowestFreeUsrIdent); with all of them taken the field
  *   starts blank (a call of the design).
  * - **The ident** is an IdentEditor, without the fill-in: the first inner click starts a new ident at `A`, the outer
- *   knob walks the cells and stops at the first and the last. The trainer's outer knob leaves to the mode field `Leg`
- *   counter-clockwise from the first cell; no page has that cursor stop yet (design 8.2, left for session 13).
+ *   knob walks the cells and stops at the last. Counter-clockwise from the first cell it goes on to the mode field `Leg`
+ *   of the frame, and clockwise back (the trainer, 2026-12-06; design of session 13, section 8.3); an open entry stops
+ *   at its first cell. The overwrite question keeps the outer knob.
  * - **ENT** on an ident no user waypoint has creates one at the frozen position, also of another type's ident (the
  *   trainer: the VOR `BAE`), by the creation the USR pages use (storeUserWaypoint); a full store refuses with `USR DB`
  *   / `Full` and the page stays. On a user waypoint's ident ENT asks the overwrite question; ENT there moves that
@@ -190,15 +194,20 @@ export class SaveWaypointPage extends FourLinePage {
         return this.children.get('ident');
     }
 
+    /** Not with the cursor on the mode field `Leg`, where the Ent prompt goes off (the KLN 89 trainer, 2026-12-06) */
     public isEnterAccepted(): boolean {
-        if (!this.isCursorActive()) {
+        if (!this.isCursorActive() || this.cursorController.hasCursorOnLeadingField()) {
             return false;
         }
         return this.overwritten !== null || this.editor().isEntered || this.ident.trim() !== '';
     }
 
+    /**
+     * ENT saves from the ident or answers the question. On the mode field, where the Ent prompt is off, it does nothing
+     * (a call of the design of session 13, section 8.2: the mode field takes ENT and does nothing)
+     */
     public async enter(): Promise<EnterResult> {
-        if (!this.isCursorActive()) {
+        if (!this.isCursorActive() || this.cursorController.hasCursorOnLeadingField()) {
             return EnterResult.Handled_Keep_Focus;
         }
         if (this.overwritten !== null) {

@@ -81,6 +81,30 @@ async function planUnit(idx: number, idents: string[]): Promise<{ unit: Headless
     return {unit, props};
 }
 
+/** The OBS button and a calculation tick */
+async function pressObs(unit: HeadlessUnit): Promise<void> {
+    unit.panel.obs();
+    await unit.ticks(CALCULATION);
+}
+
+/**
+ * The OBS button, and then the cursor on the column's label: the button's mode puts the cursor on the course (or, from the
+ * cursor off, CRSR does), and the outer knob goes on from there (design of session 13, sections 8.2 and 8.3)
+ */
+async function obsCursorOnLabel(unit: HeadlessUnit): Promise<void> {
+    await pressObs(unit);
+    if (cursorAt(unit) !== 'mode') {
+        unit.panel.crsr();
+        await unit.ticks();
+    }
+    expect(cursorAt(unit)).toBe('mode');
+    for (let i = 0; i < 30 && cursorAt(unit) !== 'label'; i++) {
+        unit.panel.outer(1);
+        await unit.ticks();
+    }
+    expect(cursorAt(unit)).toBe('label');
+}
+
 /** Shows FPL `idx` and waits a calculation tick, so that the values beside the waypoints are the engine's of now */
 async function showFpl(unit: HeadlessUnit, idx: number): Promise<void> {
     await showPage(unit, 'FPL', idx);
@@ -425,7 +449,8 @@ async function cursorOnLabel(unit: HeadlessUnit): Promise<void> {
 
 /**
  * Where the screen shows the cursor: `label`, `Use?`, `Use? Inverted?`, `Copy FPL 0?`, the number of the row whose ident
- * cells are underlined (`20`, the blank end's too), or null without a cursor
+ * cells are underlined (`20`, the blank end's too), `mode` for the mode field of the status column (`Leg` or the OBS
+ * course; design of session 13, section 8), or null without a cursor
  */
 function cursorAt(unit: HeadlessUnit): string | null {
     const rows = pageRows(unit);
@@ -443,7 +468,7 @@ function cursorAt(unit: HeadlessUnit): string | null {
         }
     }
     expect(mask.join('')).not.toMatch(/[UuB]/);
-    return null;
+    return /^[UuB]{3}$/.test(unit.screen.mask()[2].substring(3, 6)) ? 'mode' : null;
 }
 
 /** CLR, and a display tick */
@@ -508,14 +533,78 @@ describe('the column with the cursor on the label (4-4, 4-13; the trainer, Q2, Q
     it('in OBS mode the fourth choice reads OBS', async () => {
         const {unit, props} = await planUnit(0, TWENTY);
         directTo(props, HOME, wpt('ZNEAR'));
-        props.modeController.switchToEnrObsMode();
-        expect(props.modeController.isObsModeActive()).toBe(true);
         await showFpl(unit, 0);
-        await cursorOnLabel(unit);
+        await obsCursorOnLabel(unit);
+        expect(props.modeController.isObsModeActive()).toBe(true);
         await clr(unit, 3);
         expect(labelOn(unit, 0)).toBe('>OBS');
         await clr(unit);
         expect(labelOn(unit, 0)).toBe('>Dis');
+    });
+
+    describe('in OBS mode, by the button (session 13, 7.3 and 3b)', () => {
+        /** FPL 0 with leg 1 to 2 active at a groundspeed, the unit in OBS mode by the button, the cursor on the column's label */
+        async function inObs(knots: number): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+            coreSimEnv().magvar = () => 0;
+            const {unit, props} = await planUnit(0, TWENTY);
+            coreSimEnv().sim.set('GROUND VELOCITY', 'knots', knots);
+            await showFpl(unit, 0);
+            await unit.ticks(2 * CALCULATION);
+            expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(1);
+            await obsCursorOnLabel(unit);
+            expect(props.modeController.isObsModeActive()).toBe(true);
+            expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(1);
+            return {unit, props};
+        }
+
+        it('every choice has a value on the active row only, with the arrow in cell 7 and no FROM mark on the row before', async () => {
+            const knots = 30;
+            const {unit, props} = await inObs(knots);
+            const active = toGo(TWENTY, 1, 1) / knots * 3600;
+            expect(active % 60).toBeGreaterThan(3);
+            expect(active % 60).toBeLessThan(57);
+            const now = props.clock.now().getTimestamp();
+            const expected: [string, string][] = [
+                ['>Dis', whole(toGo(TWENTY, 1, 1))],
+                ['>ETE', hmm(active)],
+                ['>UTC', hhmm(now + active * 1000)],
+                ['>OBS', bearing(fromTo(HOME, position(wpt('ZNAMD'))).bearing)],
+            ];
+            //The cursor is on the label: waypoint 1, the row before the active waypoint, is the label's row. Leg mode would
+            //show LEG_FROM there, LEG_TO beside waypoint 2 and values on all rows
+            for (const [label, value] of expected) {
+                expect(labelOn(unit, 0)).toBe(label);
+                expect(pageRows(unit)).toEqual([
+                    fplRow(' ', 1, 'ZCD12', '').substring(0, 12) + label,
+                    fplRow(ARROW, 2, 'ZNAMD', value),
+                    fplRow(' ', 3, 'ZNEAR', ''),
+                    fplRow(' ', 20, 'ADAME', ''),
+                ]);
+                await clr(unit);
+            }
+            expect(labelOn(unit, 0)).toBe('>Dis');
+        });
+
+        it('after OBS to Leg the later rows have their values again', async () => {
+            const {unit, props} = await inObs(30);
+            expect(pageRows(unit)[2]).toBe(fplRow(' ', 3, 'ZNEAR', ''));
+            await pressObs(unit);
+            expect(props.modeController.isObsModeActive()).toBe(false);
+            //OBS to Leg on the TO side flies a Direct To to the waypoint (its arrow stays); the later rows have their values
+            expect(pageRows(unit).slice(1)).toEqual([
+                fplRow(ARROW, 2, 'ZNAMD', whole(toGo(TWENTY, 1, 1))),
+                fplRow(' ', 3, 'ZNEAR', whole(toGo(TWENTY, 1, 2))),
+                fplRow(' ', 20, 'ADAME', whole(toGo(TWENTY, 1, 19))),
+            ]);
+        });
+    });
+
+    it('a numbered plan keeps its column in OBS mode (the rules of FPL 0 are not its own)', async () => {
+        const {unit} = await planUnit(2, ['KLO', 'TRA', 'ADAME']);
+        await showFpl(unit, 2);
+        const before = pageRows(unit);
+        await pressObs(unit);
+        expect(pageRows(unit)).toEqual(before);
     });
 
     it('a numbered plan cycles Dis and Dtk, and all numbered plans share the choice', async () => {
@@ -667,28 +756,28 @@ describe('the column with the cursor on the label (4-4, 4-13; the trainer, Q2, Q
         ]);
     });
 
-    it('OBS beside the active waypoint, ---- beside the others', async () => {
+    it('OBS beside the active waypoint, nothing beside the others (session 13, 3b)', async () => {
+        coreSimEnv().magvar = () => 0;
         const {unit, props} = await planUnit(0, TWENTY);
         directTo(props, HOME, wpt('ZNEAR'));
-        props.modeController.switchToEnrObsMode();
-        props.modeController.setObs(123);
         await showFpl(unit, 0);
-        await cursorOnLabel(unit);
+        await obsCursorOnLabel(unit);
         await clr(unit, 3);
         expect(labelOn(unit, 0)).toBe('>OBS');
+        //The course the button lays: the Direct To's bearing, the variation 0 everywhere
+        const course = fromTo(HOME, position(wpt('ZNEAR'))).bearing;
         expect(pageRows(unit).slice(1)).toEqual([
-            fplRow(ARROW, 3, 'ZNEAR', `123${DEGREE}`),
-            fplRow(' ', 4, 'ZZAA', '----'),
-            fplRow(' ', 20, 'ADAME', '----'),
+            fplRow(' ', 2, 'ZNAMD', ''),
+            fplRow(ARROW, 3, 'ZNEAR', bearing(course)),
+            fplRow(' ', 20, 'ADAME', ''),
         ]);
     });
 
     it('an off-plan Direct To in OBS mode: every value blank (Q7)', async () => {
         const {unit, props} = await planUnit(0, TWENTY);
         directTo(props, HOME, wpt('BAL'));
-        props.modeController.switchToEnrObsMode();
         await showFpl(unit, 0);
-        await cursorOnLabel(unit);
+        await obsCursorOnLabel(unit);
         for (const label of ['>Dis', '>ETE', '>UTC', '>OBS']) {
             expect(labelOn(unit, 0)).toBe(label);
             expect(pageRows(unit).slice(1)).toEqual([
@@ -759,9 +848,10 @@ describe('the cursor and the outer knob (design 7.2, 7.3; the trainer, Q2, Q3 an
         unit.panel.crsr();
         await unit.ticks();
         expect(cursorAt(unit)).toBe('label');
-        //The empty row is no stop: counter-clockwise the cursor stays on the label
-        expect(await walk(unit, -1)).toEqual(['label']);
-        expect(await walk(unit, 5)).toEqual(['1', '2', '3', '4', '4']);
+        //The empty row is no stop: counter-clockwise the cursor goes on to Leg, the mode field of the frame (design of
+        //session 13, section 8.3), and clockwise from it back to the label
+        expect(await walk(unit, -2)).toEqual(['mode', 'mode']);
+        expect(await walk(unit, 6)).toEqual(['label', '1', '2', '3', '4', '4']);
         expect(numbers(unit)).toEqual(['1', '2', '3', '4']);
     });
 
@@ -780,23 +870,24 @@ describe('the cursor and the outer knob (design 7.2, 7.3; the trainer, Q2, Q3 an
         await empty.unit.ticks();
         expect(pageRows(empty.unit).slice(0, 2)).toEqual(['Copy FPL 0?     ', '  1:_____   >Dis']);
         expect(pageMask(empty.unit)).toEqual(['.'.repeat(16), '....UUUUU.......', '.'.repeat(16), '.'.repeat(16)]);
-        //The trainer, Q9: one click counter-clockwise reaches Copy FPL 0?, which is the first stop
-        expect(await walk(empty.unit, -2)).toEqual(['Copy FPL 0?', 'Copy FPL 0?']);
-        expect(await walk(empty.unit, 3)).toEqual(['1', 'label', 'label']);
+        //The trainer, Q9: one click counter-clockwise reaches Copy FPL 0?, the page's first stop; before it Leg, the mode
+        //field of the frame (design of session 13, section 8.3)
+        expect(await walk(empty.unit, -2)).toEqual(['Copy FPL 0?', 'mode']);
+        expect(await walk(empty.unit, 4)).toEqual(['Copy FPL 0?', '1', 'label', 'label']);
     });
 
-    it('the outer knob on FPL 0: row 1, the label, row 2 ... row 20, and no wrap at either end', async () => {
+    it('the outer knob on FPL 0: Leg, row 1, the label, row 2 ... row 20, and no wrap at either end', async () => {
         const {unit} = await planUnit(0, TWENTY);
         await showFpl(unit, 0);
         unit.panel.crsr();
         await unit.ticks();
-        //Row 1 is the first stop until session 13 brings the mode field Leg before it
-        expect(await walk(unit, -2)).toEqual(['1', '1']);
-        expect(await walk(unit, 21)).toEqual(['label', ...range(2, 20), '20']);
+        //Before row 1 the mode field of the frame, Leg (design of session 13, section 8.3)
+        expect(await walk(unit, -3)).toEqual(['1', 'mode', 'mode']);
+        expect(await walk(unit, 22)).toEqual(['1', 'label', ...range(2, 20), '20']);
         expect(numbers(unit)).toEqual(['17', '18', '19', '20']);
         expect(mainPage(unit).getPage().pageNumber).toBe(0);
         //Back from 20 (17 on top): 19 and 18 below the top row, the label after the top row, then the top row and up
-        expect(await walk(unit, -21)).toEqual(['19', '18', 'label', ...range(1, 17).reverse(), '1']);
+        expect(await walk(unit, -21)).toEqual(['19', '18', 'label', ...range(1, 17).reverse(), 'mode']);
         expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
     });
 
@@ -849,7 +940,22 @@ describe('the cursor and the outer knob (design 7.2, 7.3; the trainer, Q2, Q3 an
         expect(await walk(unit, 1)).toEqual(['label']);
     });
 
-    it('the numbered plan: Use?, the whole header, row 1, the label, row 2 ... the last, and back to Use?', async () => {
+    it('in OBS mode clockwise from the course the cursor goes to row 1, and the view scrolls up to it (session 13, 3a and 8.3)', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        directTo(props, HOME, wpt('ZNEAR'));
+        props.modeController.switchToEnrObsMode();
+        await showFpl(unit, 0);
+        expect(numbers(unit)).toEqual(['2', '3', '4', '20']);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('mode');
+        expect(await walk(unit, 1)).toEqual(['1']);
+        expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
+        expect(pageMask(unit)[0]).toBe('....UUUUU.......');
+        expect(await walk(unit, 1)).toEqual(['label']);
+    });
+
+    it('the numbered plan: Use?, the whole header, row 1, the label, row 2 ... the last, and back to Use? and Leg', async () => {
         const {unit} = await planUnit(1, TWENTY);
         await showFpl(unit, 1);
         unit.panel.crsr();
@@ -869,7 +975,7 @@ describe('the cursor and the outer knob (design 7.2, 7.3; the trainer, Q2, Q3 an
         expect(numbers(unit)).toEqual(['', '18', '19', '20']);
 
         const back = await walk(unit, -23);
-        expect(back).toEqual(['19', 'label', ...range(1, 18).reverse(), 'Use? Inverted?', 'Use?', 'Use?']);
+        expect(back).toEqual(['19', 'label', ...range(1, 18).reverse(), 'Use? Inverted?', 'Use?', 'mode']);
         expect(numbers(unit)).toEqual(['', '1', '2', '20']);
     });
 
@@ -1036,7 +1142,11 @@ describe('the cursor and the outer knob (design 7.2, 7.3; the trainer, Q2, Q3 an
         unit.panel.key('End');
         await unit.ticks();
         expect(cursorAt(unit)).toBe('1');
+        //Before row 1 Leg, the mode field of the frame (design of session 13, section 8.3)
         unit.panel.key('Backspace');
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('mode');
+        unit.panel.key('Home');
         await unit.ticks();
         expect(cursorAt(unit)).toBe('1');
         //A letter on a waypoint row of this full plan, whose waypoint 1 is the from waypoint: Fpl Is Full (design 7.7)
@@ -1594,6 +1704,46 @@ describe('a full plan (design 7.7; the trainer, 2026-12-07, Q1, and 2026-10-23, 
         expect(stored(unit, 1)).toBe(storedAs(1, ['ADAME', ...TWENTY.slice(1)]));
     });
 
+    /** In OBS mode (the button) with the cursor from the course clockwise on row 20 of the full FPL 0, and the inner knob turned */
+    async function inObsOnRow20(unit: HeadlessUnit): Promise<void> {
+        await pressObs(unit);
+        if (cursorAt(unit) !== 'mode') {
+            unit.panel.crsr();
+            await unit.ticks();
+        }
+        expect(cursorAt(unit)).toBe('mode');
+        for (let i = 0; i < 30 && cursorAt(unit) !== '20'; i++) {
+            await walk(unit, 1);
+        }
+        expect(cursorAt(unit)).toBe('20');
+        unit.panel.inner(1);
+        await unit.ticks();
+    }
+
+    it('in OBS mode a full FPL 0 with waypoint 2 active asks to make room, there being no from waypoint (design 7.3, 3a)', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        await showFpl(unit, 0);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(1);
+        await inObsOnRow20(unit);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+        expect(pageRows(unit)).toEqual([' Delete 1 Wpt   ', ' to Make Room   ', 'in Flight Plan  ', '  Continue?     ']);
+        expect(idents(props, 0)).toEqual(TWENTY);
+    });
+
+    it('in OBS mode a full FPL 0 with waypoint 1 active refuses with Fpl Is / Full (design 7.3, 3a)', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        directTo(props, HOME, wpt('ZCD12'));
+        await showFpl(unit, 0);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(0);
+        await inObsOnRow20(unit);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(unit.screen.text()[2].substring(0, 6)).toBe('Fpl Is');
+        expect(unit.screen.text()[3].substring(0, 6)).toBe(' Full ');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect(idents(props, 0)).toEqual(TWENTY);
+    });
+
     it('CLR and CRSR cancel the question with the plan unchanged and the cursor kept; the knobs do nothing', async () => {
         const {unit, props} = await planUnit(0, TWENTY);
         setFlightplan(props, 1, TWENTY.map(wpt));
@@ -1822,7 +1972,11 @@ describe('the header commands (4-3 to 4-7; design 7.6, 7.10 and 7.11; the traine
         directTo(props, HOME, wpt('BADAN'));
         props.modeController.switchToEnrObsMode();
         await showFpl(unit, 2);
+        //In OBS mode CRSR lands on the course, and clockwise from it Use? (4-37; design of session 13, section 8.2)
         unit.panel.crsr();
+        await unit.ticks();
+        expect(cursorAt(unit)).toBe('mode');
+        unit.panel.outer(1);
         await unit.ticks();
         expect(cursorAt(unit)).toBe('Use?');
         await ent(unit);
@@ -1852,6 +2006,21 @@ describe('the header commands (4-3 to 4-7; design 7.6, 7.10 and 7.11; the traine
         unit.panel.crsr();
         await unit.ticks();
         expect(cursorAt(unit)).toBe('1');
+    });
+
+    it('in OBS mode CLR with the cursor off puts the cursor on Delete FPL?, not on the course, and ENT empties the plan (4-7)', async () => {
+        const {unit, props} = await planUnit(2, ['KLO', 'TRA', 'ADAME']);
+        directTo(props, HOME, wpt('BADAN'));
+        props.modeController.switchToEnrObsMode();
+        await showFpl(unit, 2);
+        clearMessages(props);
+        await clr(unit);
+        expect(pageRows(unit)[0]).toBe('Delete FPL?     ');
+        expect(cursorAt(unit)).toBe('Delete FPL?');
+        await ent(unit);
+        expect(idents(props, 2)).toEqual([]);
+        expect(pageRows(unit)[0]).toBe('Copy FPL 0?     ');
+        expect(props.modeController.isObsModeActive()).toBe(true);
     });
 
     it('Delete FPL? on FPL 0 with a plan leg active leaves nothing active', async () => {

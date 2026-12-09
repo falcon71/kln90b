@@ -22,7 +22,7 @@ export interface Reference {
 /**
  * The reference of the Initialization page: the nearest airport of any kind (no filter on runway or surface) within
  * REACH_NM, with the radial from it and the distance (3-6). The radial is magnetic by the unit's model, with the
- * variation of a reference: the variation at the airport (KLNMagvar.getReferenceMagvar).
+ * variation of a reference: the variation at the airport, or the pilot's manual one (KLN89BMagvar.referenceMagvar, 4-47).
  */
 export class ReferenceAirportSearch {
     constructor(private readonly loader: KLNFacilityLoader, private readonly magvar: KLNMagvar) {
@@ -59,7 +59,7 @@ export class ReferenceAirportSearch {
         }
 
         const radialTrue = new GeoPoint(best.airport.lat, best.airport.lon).bearingTo(lat, lon);
-        const radial = Math.round(this.magvar.trueToMag(radialTrue, KLNMagvar.getReferenceMagvar(best.airport)));
+        const radial = Math.round(this.magvar.trueToMag(radialTrue, this.magvar.referenceMagvar(best.airport)));
         return {ident, radialMag: radial % 360 === 0 ? 360 : radial, distanceNm: best.distanceNm};
     }
 }

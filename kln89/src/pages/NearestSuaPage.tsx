@@ -177,12 +177,18 @@ export class NearestSuaPage extends NearestResultPage {
 
     /** The next rank of the list, on the page shown; it stops at the last (3-31) */
     public scanRight(): boolean {
+        if (this.isCursorActive()) {
+            return false; //the pulled knob steps the OBS course on the mode field (design 8.2)
+        }
         this.stepRank(1);
         return true;
     }
 
     /** The previous rank of the list; it stops at rank 1 */
     public scanLeft(): boolean {
+        if (this.isCursorActive()) {
+            return false;
+        }
         this.stepRank(-1);
         return true;
     }

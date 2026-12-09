@@ -1,4 +1,6 @@
-import {Facility, FSComponent, ICAO, IcaoValue, MapProjection, NodeReference, VNode} from "@microsoft/msfs-sdk";
+import {
+    Facility, FSComponent, GeoCircle, GeoPoint, ICAO, IcaoValue, LatLonInterface, MapProjection, NodeReference, UnitType, VNode,
+} from "@microsoft/msfs-sdk";
 import {PixelGrid} from "@klncore/map/PixelGrid";
 import {MapGlyphs} from "@klncore/map/MapGlyphs";
 import {CoordinateMapDrawContext, MapPixelContext} from "@klncore/map/MapDrawContext";
@@ -31,6 +33,14 @@ const AIRPORT = '+';
 
 /** SUA is drawn at ranges up to 160 NM (KLN 89 3-43) */
 export const SUA_MAX_RANGE_NM = 160;
+
+/**
+ * Every pixel of the map lies within this many ranges of the aircraft (north up 2.98 R to a corner, DTK and TK up 2.2 R),
+ * so the OBS line reaches this far beyond the aircraft's distance from the active waypoint on each side
+ */
+const MAP_REACH_RANGES = 3;
+/** The longest half of the OBS line, so that a line through a far waypoint never wraps the globe (a call) */
+const MAX_OBS_HALF_NM = 3000;
 
 /**
  * A box of the map that its text darkens, in map pixels: the column and the row of its top-left pixel, its width and
@@ -133,7 +143,10 @@ class Nav4PixelContext extends MapPixelContext {
  *
  * 1. The SUA outlines (at ranges up to 160 NM, 3-43) and every line: in Leg mode every leg of FPL 0, the flown ones
  *    too; during a Direct To the line from where it was made to its target, and for a target in FPL 0 the legs after
- *    it; nothing active, no line. Lines run from center to center; the outlines cut them one pixel short.
+ *    it; in OBS mode only the OBS line through the active waypoint from edge to edge, no leg of FPL 0 (drawObsLine);
+ *    nothing active, no line. Lines run from center to center; the outlines cut them one pixel short. FPL 0's
+ *    waypoints and the layers are the same in both modes (a call of the design of session 13, section 7.3: the
+ *    trainer was read for the lines only).
  * 2. The nearest airports, then the nearest VORs, the nine of the NRST lists (F2), a waypoint of FPL 0 or the Direct
  *    To's target left out (it is drawn as the square). Before the plan: a call of the design.
  * 3. FPL 0's waypoints in plan order, a waypoint twice once, then a Direct To target off the plan: the filled square.
@@ -153,6 +166,11 @@ export class Nav4Map {
     private readonly projection = new MapProjection(NAV4_WIDTH, NAV4_HEIGHT);
     private readonly lines: CoordinateMapDrawContext;
     private readonly projected = new Float64Array(2);
+    //Reused by the OBS line: a redraw allocates nothing for it
+    private readonly obsCircle = new GeoCircle(new Float64Array(3), 0);
+    private readonly obsAircraft = new GeoPoint(0, 0);
+    private readonly obsBack = new GeoPoint(0, 0);
+    private readonly obsAhead = new GeoPoint(0, 0);
     /** The canvas painted last; a new canvas, rendered again, is painted though the grid did not change */
     private paintedCanvas: HTMLCanvasElement | null = null;
 
@@ -192,7 +210,7 @@ export class Nav4Map {
                 plotAreaOutline(this.pixels, sua.area, this.projection, this.mask);
             }
         }
-        this.drawLines();
+        this.drawLines(state.range);
         if (layers && state.apt) {
             this.drawNearest('APT', AIRPORT, ax, ay);
         }
@@ -238,11 +256,15 @@ export class Nav4Map {
         return canvas;
     }
 
-    /** The legs and the Direct To line (the trainer, section 3) */
-    private drawLines(): void {
+    /** The legs and the Direct To line (the trainer, section 3), or in OBS mode the OBS line */
+    private drawLines(rangeNm: number): void {
         const active = this.props.memory.nav.activeWaypoint;
         const target = active.getActiveWpt();
         if (target === null) {
+            return;
+        }
+        if (this.props.modeController.isObsModeActive()) {
+            this.drawObsLine(active.getFromWpt(), target, rangeNm);
             return;
         }
         const legs = this.props.memory.flightplans[0].getLegs();
@@ -260,6 +282,32 @@ export class Nav4Map {
         for (let i = first; i + 1 < legs.length; i++) {
             this.lines.drawLine(legs[i].wpt, legs[i + 1].wpt);
         }
+    }
+
+    /**
+     * The OBS line of OBS mode (KLN 89 4-35 to 4-37; the KLN 89 trainer, 2026-12-08, report-session-13-obs.md, section 6,
+     * `q6-nav4-obs`, `q6-nav4-330`; design of session 13, section 7.3): the engine's leg of OBS mode, from its waypoint far back along
+     * the course to the active waypoint (ModeController.setObsTrue), continued beyond the waypoint, so that one great
+     * circle runs through the active waypoint at the OBS course from edge to edge of the map. It is the leg the engine
+     * laid, not a line drawn from the course alone, so a course stored but not laid would show. Each half reaches the
+     * aircraft's distance from the waypoint plus MAP_REACH_RANGES ranges, at most MAX_OBS_HALF_NM; the drawing clips it
+     * at the map. The waypoint's square, drawn later, cuts it with its dark ring
+     * @param from the engine's from waypoint, null for none
+     * @param target the active waypoint
+     * @param rangeNm the map's range
+     */
+    private drawObsLine(from: LatLonInterface | null, target: LatLonInterface, rangeNm: number): void {
+        if (from === null || GeoPoint.equals(from, target)) {
+            return;
+        }
+        const coords = this.props.gps.coords;
+        const toAircraftNm = UnitType.GA_RADIAN.convertTo(this.obsAircraft.set(coords.lat, coords.lon).distance(target), UnitType.NMILE);
+        const half = UnitType.NMILE.convertTo(Math.min(toAircraftNm + MAP_REACH_RANGES * rangeNm, MAX_OBS_HALF_NM), UnitType.GA_RADIAN);
+        const circle = this.obsCircle.setAsGreatCircle(from, target);
+        circle.offsetDistanceAlong(target, -half, this.obsBack);
+        circle.offsetDistanceAlong(target, half, this.obsAhead);
+        this.lines.drawLine(this.obsBack, target);
+        this.lines.drawLine(target, this.obsAhead);
     }
 
     /**

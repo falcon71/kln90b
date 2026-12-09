@@ -3,6 +3,8 @@ import {Seconds} from "@klncore/data/Units";
 export const DEGREE = '\u00B0';
 /** The arrow of the active waypoint, the glyph `active-arrow` (docs/font.md) */
 export const ACTIVE_ARROW = '\u25B6';
+/** The left cell of the Direct To symbol, the glyph `direct-to` (docs/font.md); ACTIVE_ARROW is its right cell */
+export const DIRECT_TO = '\u0110';
 /** The leg symbol on the from waypoint's row of FPL 0, the glyph `leg-from` (docs/font.md) */
 export const LEG_FROM = '\u250C';
 /** The leg symbol on the to waypoint's row of FPL 0, the glyph `leg-to` (docs/font.md) */

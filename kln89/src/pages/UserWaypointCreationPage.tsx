@@ -7,6 +7,7 @@ import {Usr0Page, Usr1Page, Usr2Page, Usr3Page, UsrPage, UsrPageHost} from "./Us
 import {UsrPageState} from "../data/VolatileMemory";
 import {ApprovalEntry} from "./WaypointConfirmPage";
 import type {MainPage} from "./MainPage";
+import {ModeField} from "../controls/ModeField";
 
 /** What the creation tells the field whose entry started it */
 export interface CreationResult {
@@ -50,6 +51,8 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
     private view: UsrPage;
     /** Whether the next display tick draws a page that a swap chose */
     private rerender = false;
+    /** The frame's mode field, which MainPage handed over and every page shown gets; null before */
+    private modeField: ModeField | null = null;
     private readonly containerRef: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
 
     /**
@@ -87,6 +90,12 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
         return this.view.cursorController;
     }
 
+    /** The cursor is the page's shown, so each page shown gets the mode field (design of session 13, section 8.2) */
+    public setModeField(field: ModeField): void {
+        this.modeField = field;
+        this.view.setModeField(field);
+    }
+
     /** The tree's slot of the USR type, from which the outer knob counts */
     public slotClass(): new (props: PageProps) => FourLinePage {
         return Usr1Page;
@@ -108,6 +117,9 @@ export class UserWaypointCreationPage extends FourLinePage implements UsrPageHos
     public swap(page: UsrPage): void {
         const old = this.view;
         page.host = this;
+        if (this.modeField !== null) {
+            page.setModeField(this.modeField);
+        }
         this.view = page;
         old.destroy();
         this.rerender = true;

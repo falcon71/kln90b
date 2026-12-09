@@ -344,15 +344,37 @@ describe('the keys of SUA 1 and SUA 2', () => {
         }
     });
 
-    it('does nothing on CLR, ENT and CRSR', async () => {
+    it('does nothing on CLR and ENT', async () => {
         const {unit} = await unitWith([KANSAS_CITY()]);
         await openSua(unit);
         const shown = unit.screen.text();
         unit.panel.clr();
         unit.panel.ent();
-        unit.panel.crsr();
         await unit.ticks(2);
         expect(unit.screen.text()).toEqual(shown);
+        expect(statusRow4(unit)).toBe('SUA 1 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CRSR puts the cursor on Leg, its one stop, with *CRSR*, as on FSS and CTR; CRSR again turns it off (design of session 13, section 8.3)', async () => {
+        const {unit} = await unitWith([KANSAS_CITY()]);
+        await openSua(unit);
+        const rows = pageRows(unit);
+        unit.panel.crsr();
+        let looks = await flashLooks(unit);
+        expect(looks.text[3].substring(0, 6)).toBe('*CRSR*');
+        expect(looks.text[2].substring(3, 6)).toBe('Leg');
+        expect(looks.lit[2].substring(3, 6)).toBe('UUU');
+        for (const clicks of [1, -1]) {
+            unit.panel.outer(clicks);
+            looks = await flashLooks(unit);
+            expect(looks.lit[2].substring(3, 6)).toBe('UUU');
+            expect(looks.text[3].substring(0, 6)).toBe('*CRSR*');
+            expect(pageRows(unit)).toEqual(rows);
+        }
+        unit.panel.crsr();
+        looks = await flashLooks(unit);
+        expect(looks.lit[2].substring(3, 6)).toBe('...');
         expect(statusRow4(unit)).toBe('SUA 1 ');
         expect(unit.errors).toEqual([]);
     });

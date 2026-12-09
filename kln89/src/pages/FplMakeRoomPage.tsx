@@ -80,6 +80,14 @@ export class FplMakeRoomPage extends FourLinePage {
         return true;
     }
 
+    /**
+     * No stop at the mode field of the frame: the knobs do nothing on the question (a call of the design of session 13,
+     * section 8.2: the trainer showed the knobs doing nothing)
+     */
+    public hasModeStop(): boolean {
+        return false;
+    }
+
     private cancel(): void {
         this.mainPage.popPage(this);
         this.onCancel();

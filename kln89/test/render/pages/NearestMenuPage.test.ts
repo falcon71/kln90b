@@ -13,6 +13,7 @@ import {HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
 import {pageRows, showPage} from '../../harness/waypointPages';
 import {CALC_TICK, NM} from '../../harness/nearest';
+import {clearMessages, directTo} from '../../harness/navigation';
 import {NearestMenuPage} from '../../../src/pages/NearestMenuPage';
 import {addUserWaypoint} from '../../harness/userWaypoints';
 import {Usr0Page, Usr1Page} from '../../../src/pages/UsrPage';
@@ -240,19 +241,46 @@ describe('the NRST menu', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('walks the choices with the outer knob and stops at both ends', async () => {
+    it('walks the choices with the outer knob, and counter-clockwise from APT? Leg, and stops at both ends', async () => {
         const unit = await nearestUnit();
         await nrst(unit);
         const cells: string[][] = [await cursorCells(unit)];
-        for (const direction of [1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1]) {
+        for (const direction of [1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1]) {
             unit.panel.outer(direction);
             cells.push(await cursorCells(unit));
         }
+        // Before APT? the mode field of the frame, Leg, outside the page area (design of session 13, section 8.3)
         expect(cells).toEqual([
-            ...CHOICES, CHOICES[7],
-            ...CHOICES.slice(0, 7).reverse(), CHOICES[0],
-        ].map(cell => [cell]));
+            ...[...CHOICES, CHOICES[7], ...CHOICES.slice(0, 7).reverse()].map(cell => [cell]), [], [],
+        ]);
+        expect((await flashLooks(unit)).lit[2].substring(3, 6)).toBe('UUU');
+        unit.panel.outer(1);
+        expect(await cursorCells(unit)).toEqual([CHOICES[0]]);
         expect(pageRows(unit)).toEqual(MENU_ROWS);
+    });
+
+    it('takes the stop at Leg, but OBS keeps its cursor on the choice (the trainer, 2026-12-08; design of session 13, section 3a)', async () => {
+        const unit = await nearestUnit();
+        const props = mainPage(unit).props;
+        //An active waypoint, so that OBS mode shows its course in the mode field, a stop
+        directTo(props, HOME, addUserWaypoint(props, 'OBSWP', HOME.lat + 0.5, HOME.lon));
+        await unit.ticks(2 * CALC_TICK);
+        //The course message of the Direct To (B-3) would put its prompt in row 2
+        clearMessages(props);
+        await nrst(unit);
+        const menu = mainPage(unit).getPage();
+        expect(menu).toBeInstanceOf(NearestMenuPage);
+        expect(menu.hasModeStop()).toBe(true);
+        unit.panel.outer(1);
+        expect(await cursorCells(unit)).toEqual([CHOICES[1]]);
+        unit.panel.obs();
+        await unit.ticks();
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(unit.screen.text()[2].substring(3, 6)).toMatch(/^\d{3}$/);
+        expect(mainPage(unit).getPage()).toBe(menu);
+        expect(await cursorCells(unit)).toEqual([CHOICES[1]]);
+        expect((await flashLooks(unit)).lit[2].substring(3, 6)).toBe('...');
+        expect(pageId(unit)).toBe('*CRSR*');
     });
 
     it('ignores the inner knob, pulled or pushed, and CRSR', async () => {

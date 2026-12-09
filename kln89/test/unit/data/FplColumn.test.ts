@@ -71,11 +71,26 @@ describe('fpl0CellKind', () => {
         expect(fpl0CellKind(1, 1, false, false, false, null, 'dis')).toBe('value');
     });
 
-    it('the Dtk column in OBS mode has the OBS course at the active leg and dashes after it', () => {
-        expect(fpl0CellKind(1, 1, false, true, false, null, 'dtk')).toBe('value');
-        expect(fpl0CellKind(2, 1, false, true, false, null, 'dtk')).toBe('dashes');
-        expect(fpl0CellKind(2, 1, false, true, false, null, 'dis')).toBe('value');
-        expect(fpl0CellKind(2, 1, false, false, false, null, 'dtk')).toBe('value');
+    it('in OBS mode only the active leg has a value, in every choice; the legs after it are blank, not dashed (the trainer, 2026-12-08, follow-up)', () => {
+        for (const choice of ['dis', 'ete', 'eta', 'dtk'] as const) {
+            expect(fpl0CellKind(1, 1, false, true, false, null, choice)).toBe('value');
+            expect(fpl0CellKind(2, 1, false, true, false, null, choice)).toBe('blank');
+            expect(fpl0CellKind(7, 1, false, true, false, null, choice)).toBe('blank');
+            expect(fpl0CellKind(0, 1, false, true, false, null, choice)).toBe('blank');
+        }
+    });
+
+    it('Leg mode is unchanged: the legs after the active one have values in every choice, the OBS course is only in OBS mode', () => {
+        for (const choice of ['dis', 'ete', 'eta', 'dtk'] as const) {
+            expect(fpl0CellKind(1, 1, false, false, false, null, choice)).toBe('value');
+            expect(fpl0CellKind(2, 1, false, false, false, null, choice)).toBe('value');
+            expect(fpl0CellKind(0, 1, false, false, false, null, choice)).toBe('blank');
+        }
+    });
+
+    it('the active leg of OBS mode still dashes while flagged', () => {
+        expect(fpl0CellKind(1, 1, false, true, true, null, 'dis')).toBe('dashes');
+        expect(fpl0CellKind(2, 1, false, true, true, null, 'dis')).toBe('blank');
     });
 });
 

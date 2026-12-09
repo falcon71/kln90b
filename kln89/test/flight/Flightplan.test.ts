@@ -4,7 +4,7 @@ import {vor} from '@klncore/testing/navdata/builders';
 import {World} from '@klncore/testing/flight/World';
 import {angleBetween, angleDiff, courseDeg, crossTrackNm, distanceNm, finalCourseDeg, LatLon, pointFrom} from '@klncore/testing/flight/geo';
 import {coreSimEnv} from '@klncore/testing/sim/install';
-import {Flight} from '../harness/flight/Flight';
+import {Flight, UNREAD_COURSE_PANEL} from '../harness/flight/Flight';
 import {savedFlightplan} from '../harness/flightplan';
 import {pageRows, showPage} from '../harness/waypointPages';
 import {mainPage} from '../harness/pages';
@@ -94,12 +94,13 @@ function pastLine(p: LatLon, at: LatLon, course: number): number {
 const meanCourse = (turn: Turn): number => turn.inbound + angleDiff(turn.next, turn.inbound) / 2;
 
 /** Boots the unit over FPL 0 FPA FPB FPC FPD, the aircraft 3 NM before FPB on the first leg, FPB active */
-async function startPlan(): Promise<Flight> {
+async function startPlan(panelXml?: string): Promise<Flight> {
     const legs: Facility[] = [vor('FPA', FPA.lat, FPA.lon), vor('FPB', FPB.lat, FPB.lon), vor('FPC', FPC.lat, FPC.lon), vor('FPD', FPD.lat, FPD.lon)];
     const flight = await Flight.start({
         world: new World().add(...legs),
         storage: savedFlightplan(0, legs),
         aircraft: {lat: START.lat, lon: START.lon, altitudeFt: 3000, groundspeedKt: GS, trackTrue: 0},
+        panelXml,
     });
     await flight.flyUntil(() => flight.nav.activeIdent !== null, {timeout: 5, description: 'a waypoint active'});
     expect(flight.nav.activeIdent).toBe('FPB');
@@ -332,7 +333,8 @@ describe('FPL 0 flown with turn anticipation on (4-10; the trainer record, 2026-
     });
 
     it('posts the course message at each turn', async () => {
-        const flight = await startPlan();
+        // Named, though it is the flights' default: `GPS Course is` only while the course is not read (B-3)
+        const flight = await startPlan(UNREAD_COURSE_PANEL);
         expect(courseMessages(flight)).toEqual([]);
         await showFpl0(flight);
         const first = await flyTurn(flight, TURNS[0]);

@@ -7,7 +7,8 @@ import {TickController} from "@klncore/TickController";
 import {MessageHandler} from "@klncore/data/MessageHandler";
 import {isWptLightOn} from "@klncore/data/navdata/WaypointAlert";
 import {Field} from "../pages/CursorController";
-import {formatSpeed} from "../data/Format";
+import {ACTIVE_ARROW, DEGREE, DIRECT_TO, formatSpeed} from "../data/Format";
+import {ModeField} from "./ModeField";
 
 /** One or two lines of at most six cells; the status column centers them */
 export type ScratchpadMessage = readonly [string] | readonly [string, string];
@@ -42,6 +43,12 @@ export function messagePrompt(handler: MessageHandler): MessagePrompt {
 }
 
 /**
+ * The special glyphs a scratchpad message may hold beside plain text: the degree sign and the two cells of the Direct To
+ * symbol, for `D>CRS` over the course and its degree sign (KLN 89 4-39, figure 4-123; C-1)
+ */
+const SCRATCHPAD_GLYPHS: readonly string[] = [DEGREE, DIRECT_TO, ACTIVE_ARROW];
+
+/**
  * Publishes a scratchpad message, which shows from the next display tick on (spec of session 1, section 7)
  * @throws Error on a line longer than six cells or with a character the font lacks
  */
@@ -50,7 +57,7 @@ export function showScratchpad(bus: EventBus, message: ScratchpadMessage): void 
         if (line.length > STATUS_COLUMNS) {
             throw new Error(`The scratchpad line "${line}" is longer than six cells`);
         }
-        const missing = Array.from(line).find(ch => !isTextCharacter(ch));
+        const missing = Array.from(line).find(ch => !isTextCharacter(ch) && !SCRATCHPAD_GLYPHS.includes(ch));
         if (missing !== undefined) {
             throw new Error(`The scratchpad line "${line}" has "${missing}", which has no glyph as text`);
         }
@@ -61,6 +68,7 @@ export function showScratchpad(bus: EventBus, message: ScratchpadMessage): void 
 
 type StatusColumnChildTypes = {
     pageId: TextDisplay;
+    mode: ModeField;
 }
 
 /** The distance to the active waypoint, invalid: nothing active, or no fix (a call of the design of session 8a, section 10) */
@@ -79,8 +87,6 @@ const ENT_PROMPT = '\uE010\uE011';
 const MESSAGE_PROMPT = '\uE014\uE015';
 /** The two cells of the prompts without a prompt */
 const NO_PROMPT = '  ';
-/** The navigation mode after the two cells of the prompts, fixed until session 13 (3-8) */
-const MODE = ' Leg';
 /** Row 3 while the cursor is on, in place of the page id */
 const CURSOR_ON = '*CRSR*';
 /**
@@ -114,9 +120,7 @@ function center(line: string): string {
  */
 export class StatusColumn implements UiElement {
 
-    readonly children = new UIElementChildren<StatusColumnChildTypes>({
-        pageId: new TextDisplay(''),
-    });
+    readonly children: UIElementChildren<StatusColumnChildTypes>;
     /** Whether the column shows; MainPage hides it under a full-screen page */
     public isVisible = true;
     private readonly containerRef: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
@@ -147,6 +151,10 @@ export class StatusColumn implements UiElement {
      */
     constructor(private readonly props: PageProps, private readonly shownPage: () => FourLinePage,
                 private readonly keyboardActive: () => boolean) {
+        this.children = new UIElementChildren<StatusColumnChildTypes>({
+            pageId: new TextDisplay(''),
+            mode: new ModeField(props, () => shownPage().cursorController.hasCursorOnLeadingField()),
+        });
         this.children.get('pageId').text = this.row3();
         const subscriber = props.bus.getSubscriber<ScratchpadEvents>();
         this.subscriptions = [
@@ -166,13 +174,22 @@ export class StatusColumn implements UiElement {
                 {'\n'}
                 <span ref={this.rowsRef}>
                     <span ref={this.promptRef} class={this.prompt(false).inverted ? 'inverted' : ''}>{this.prompt(false).text}</span>
-                    {`${MODE}\n`}
+                    {' '}{this.modeField.render()}{'\n'}
                     <span ref={this.ownRow3Ref}>{this.children.get('pageId').render()}</span>
                     {this.renderField()}
                 </span>
                 <span ref={this.scratchpadRef} class="inverted d-none"></span>
             </pre>
         );
+    }
+
+    /**
+     * The mode field of the frame in status row 2, cells 3 to 5 (3-8, 4-35; design of session 13, section 8), which
+     * MainPage hands to every page of the page area as a cursor stop. Rendered inside the column's placed element and
+     * ticked as a child of the column, so that it shows under every page; its look follows the cursor of the page shown
+     */
+    public get modeField(): ModeField {
+        return this.children.get('mode');
     }
 
     tick(blink: boolean): void {

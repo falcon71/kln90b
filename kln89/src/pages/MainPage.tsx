@@ -31,6 +31,7 @@ import {routeKeyboardEvent} from "../services/KeyboardService";
 import {NearestMenuPage} from "./NearestMenuPage";
 import {DirectToPage} from "./DirectToPage";
 import {MessagePage} from "./MessagePage";
+import {ModeField} from "../controls/ModeField";
 
 export interface MainPageProps extends PageProps {
     /** The page the unit shows first */
@@ -184,6 +185,11 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * again (tellUncoveredPage)
      */
     private uncoveredPage: FourLinePage | null = null;
+    /**
+     * Whether the unit was in the hidden OBS mode when the frame was last looked at (followHiddenObsMode): OBS mode with
+     * the mode field showing `Leg`, nothing active (#537)
+     */
+    private hiddenObsSeen = false;
     private readonly statusColumn: StatusColumn;
     private readonly pageTreeController: PageTreeController;
 
@@ -191,6 +197,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         super(props);
         this.pageStack = new PageStack(props.page);
         this.statusColumn = new StatusColumn(props, () => this.getPage(), () => props.pageManager.isKeyboardActive());
+        props.page.setModeField(this.modeField);
         this.pageTreeController = new PageTreeController(buildPageTree(props), props.page, props, page => this.showPage(page));
         if (props.firstOverlay !== undefined) {
             this.overlayStack.push(props.firstOverlay);
@@ -230,6 +237,14 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         );
     }
 
+    /**
+     * The mode field of the frame, which the status column owns (design of session 13, section 8). Every page that
+     * enters the page area, the base page and a pushed one, gets it (FourLinePage.setModeField)
+     */
+    public get modeField(): ModeField {
+        return this.statusColumn.modeField;
+    }
+
     /** The page in the page area: the top of the page stack */
     public getPage(): FourLinePage {
         return this.pageStack.getCurrentPage();
@@ -257,6 +272,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
 
     /** Shows a page outside the page tree over the page shown, from the next display tick, until it is popped */
     public pushPage(page: FourLinePage): void {
+        page.setModeField(this.modeField);
         this.pageStack.push(page);
         this.rerenderPage = true;
     }
@@ -391,6 +407,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
 
     /** The tree controller's callback: swaps the base page */
     private showPage(page: FourLinePage): void {
+        page.setModeField(this.modeField);
         this.pageStack.setBasePage(page);
         this.rerenderPage = true;
     }
@@ -496,6 +513,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
                 return this.nearestPressed(page);
             case EVT_DCT:
                 return this.directToPressed(page);
+            case EVT_OBS:
+                return this.obsPressed(page);
             case EVT_MSG:
                 return this.messagePressed(page);
             case EVT_CLR:
@@ -601,13 +620,26 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * shown, of the tree or pushed. The page beneath keeps its cursor, so that leaving the Direct To page shows it as it
      * was; an entry open in it is closed with its old value first, as CRSR closes it, and the cursor stays on its field
      * (a call: the trainer showed only fields without an open entry); a field with stops of its own keeps its stop
-     * (Field.closeEntry: the rows of an FPL list, whose row gives the default). On the Direct To page D-> does nothing
-     * until ACTIVATE (session 13). During the start-up pages D-> does nothing: onOverlayEvent does not take it
+     * (Field.closeEntry: the rows of an FPL list, whose row gives the default). On the Direct To page D-> toggles
+     * ACTIVATE in OBS mode and does nothing in Leg mode (4-40; DirectToPage.toggleActivate). During the start-up pages
+     * D-> does nothing: onOverlayEvent does not take it
      */
     private directToPressed(page: FourLinePage): boolean {
         if (page instanceof DirectToPage) {
+            page.toggleActivate();
             return true;
         }
+        this.closeOpenEntry(page);
+        this.pushPage(new DirectToPage(this.props, this, page));
+        return true;
+    }
+
+    /**
+     * Closes an entry open in the page with its old value, as CRSR closes it, the cursor staying on its field; a field
+     * with stops of its own keeps its stop (Field.closeEntry: the rows of an FPL list). D-> and OBS (directToPressed,
+     * obsPressed)
+     */
+    private closeOpenEntry(page: FourLinePage): void {
         const cursor = page.cursorController;
         if (cursor.hasEnteredField()) {
             const field = cursor.getCurrentFocusedField()!;
@@ -618,8 +650,93 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
                 field.setFocused(true);
             }
         }
-        this.pushPage(new DirectToPage(this.props, this, page));
+    }
+
+    /**
+     * OBS over a page of the frame, of the tree or pushed (KLN 89 4-35 to 4-37; design of session 13, section 7.1; the
+     * KLN 89 trainer, 2026-12-08, report-session-13-obs.md, sections 1, 2 and 12): toggles Leg and OBS mode.
+     *
+     * - **Into OBS mode** the engine lays the course. The KLN 89's front panel key is the engine's external switch, which
+     *   also enters the hidden OBS mode without an active waypoint and reports `noActiveWaypoint` (#537; KLN89BCore shows
+     *   `No Act` / `Wpt`); the mode field then keeps `Leg`. When the course is a stop (set on the unit, not read from the
+     *   indicator, 4-37) and the page lets OBS move its cursor (FourLinePage.obsMovesCursor, modeStopNow), an entry open
+     *   in the page is closed with its old value as D-> closes it (the trainer misdraws there: a call), and the cursor
+     *   goes on, from off or from a page field, onto the course (ORS 02, 4-37). The Direct To page, the NRST menu and the
+     *   pages without the mode stop keep their cursor; with the course read from the indicator nothing happens to it.
+     * - **Back to Leg** the page is told (FourLinePage.obsToLeg) when the mode field showed the course: a cursor on the
+     *   course goes off, one on a page field stays, except on the FPL pages, where it goes off. Leaving the hidden mode
+     *   shows nothing and changes no cursor (the trainer: the second press is silent; a call for the cursor).
+     *
+     * During the start-up pages OBS does nothing: onOverlayEvent does not take it. Over the message page,
+     * onMessagePageEvent closes it first
+     */
+    public obsPressed(page: FourLinePage): boolean {
+        const modeController = this.props.modeController;
+        const field = this.modeField;
+        if (modeController.isObsModeActive()) {
+            const showedCourse = field.showsCourse();
+            modeController.setExternalObsMode(false);
+            if (showedCourse) {
+                page.obsToLeg();
+            }
+            return true;
+        }
+        //The front panel key is the engine's external switch, which enters the hidden OBS mode without an active
+        //waypoint (#537), where the KLN 90B's MOD 2 refuses
+        modeController.setExternalObsMode(true);
+        this.cursorToCourse(page);
+        //Entered here, so that a waypoint that becomes active before the next display tick still moves the cursor
+        this.hiddenObsSeen = this.isHiddenObsMode();
         return true;
+    }
+
+    /**
+     * Puts the page's cursor on the course in the mode field, from off or from a page field, when the course is a stop
+     * (set on the unit, not read from the indicator, 4-37) and the page lets OBS mode move its cursor
+     * (FourLinePage.obsMovesCursor, modeStopNow): OBS into OBS mode (obsPressed), and the hidden OBS mode getting an
+     * active waypoint (followHiddenObsMode). An entry open in the page is closed first with its old value, by D->'s
+     * rule (closeOpenEntry): defensive, as focusField closes it too, but the rule of an entry closed by a key that moves
+     * the cursor away from it is D->'s, and stays one rule
+     */
+    private cursorToCourse(page: FourLinePage): void {
+        const field = this.modeField;
+        if (!field.showsCourse() || field.isReadonly || !page.obsMovesCursor() || !page.modeStopNow()) {
+            return;
+        }
+        this.closeOpenEntry(page);
+        const cursor = page.cursorController;
+        if (!cursor.cursorActive) {
+            //The cursor turned on starts on the course in OBS mode (CursorController.setLeadingField)
+            cursor.setCursorActive(true);
+        }
+        cursor.focusField(field);
+    }
+
+    /** OBS mode with the mode field showing `Leg`: the hidden OBS mode without an active waypoint (#537) */
+    private isHiddenObsMode(): boolean {
+        return this.props.modeController.isObsModeActive() && !this.modeField.showsCourse();
+    }
+
+    /**
+     * The hidden OBS mode that gets an active waypoint shows its course in the mode field, and the cursor goes on it, as
+     * at OBS (the KLN 89 trainer, 2026-11-25, #537: a `Use?` or a second waypoint inserted into FPL 0 made the nearest
+     * leg's waypoint active in OBS mode with the leg's course and the cursor on it, three runs). One rule for the
+     * transition, whatever caused it (the controller's ruling of session 13): the leg the engine activates in a
+     * calculation tick, a Direct To flown, an engine call. Looked at in the display tick before anything is drawn,
+     * because it is the one place every cause passes: the calculation tick that activates the leg knows no page, and an
+     * input handler sees only its own cause. It changes state, the cursor, as the cursor controller's vanished-field
+     * rule does in a display tick, and the tick then draws it. Not under a full-screen page: the transition is kept
+     * until the frame shows again
+     */
+    private followHiddenObsMode(): void {
+        if (this.getOverlayPage() !== null) {
+            return;
+        }
+        const hidden = this.isHiddenObsMode();
+        if (this.hiddenObsSeen && !hidden && this.props.modeController.isObsModeActive()) {
+            this.cursorToCourse(this.getPage());
+        }
+        this.hiddenObsSeen = hidden;
     }
 
     /**
@@ -645,7 +762,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      * The keys on the message page (design of session 8b, section 7.3). MSG shows its next page, and after the last it
      * pops the page. The knobs, pushed or pulled, close it and act on the page beneath (the KLN 89 trainer, 2026-10-09,
      * T3; for the pulled knob a call); CRSR closes it and turns the cursor on beneath where the page has one (T4); D->
-     * closes it and presses D-> on the page beneath (T1); NRST closes it and shows the NRST menu over the page beneath (a
+     * closes it and presses D-> on the page beneath (T1); OBS closes it and presses OBS on the page beneath (the trainer,
+     * 2026-12-08); NRST closes it and shows the NRST menu over the page beneath (a
      * call). CLR (T4) and ENT (a call) do nothing, nor does any other key
      */
     private onMessagePageEvent(messagePage: MessagePage, evt: string): boolean {
@@ -674,6 +792,10 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             case EVT_DCT:
                 this.popOverlayPage();
                 return this.directToPressed(this.getPage());
+            case EVT_OBS:
+                //The page closes and OBS acts on the page beneath (the KLN 89 trainer, 2026-12-08, section 1)
+                this.popOverlayPage();
+                return this.obsPressed(this.getPage());
             case EVT_NRST:
                 this.popOverlayPage();
                 return this.nearestPressed(this.getPage());
@@ -696,6 +818,7 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
 
     tick(blink: boolean): void {
         this.tellUncoveredPage();
+        this.followHiddenObsMode();
         const overlay = this.getOverlayPage();
         if (this.rerenderOverlayPage) {
             this.overlayRef.instance.innerHTML = "";

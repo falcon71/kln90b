@@ -15,7 +15,7 @@ import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
 import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {GPS} from "@klncore/gps/Gps";
 import {Scanlists} from "@klncore/data/navdata/Scanlist";
-import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
+import {KLN89BMagvar} from "../data/navdata/KLN89BMagvar";
 import {NearestVor} from "../data/navdata/NearestVor";
 import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
 import {NearestLists} from "../data/navdata/NearestLists";
@@ -49,8 +49,8 @@ export interface PageProps extends ComponentProps {
     readonly gps: GPS;
     /** The scan lists of the airports, VORs, NDBs, intersections and user waypoints */
     scanlists: Scanlists;
-    /** The unit's magnetic model at the receiver's position */
-    magvar: KLNMagvar;
+    /** The unit's variation at the receiver's position: Auto or the pilot's manual value (4-46, 4-47) */
+    magvar: KLN89BMagvar;
     nearestVor: NearestVor;
     /** The airport remarks (3-50, 3-51) */
     remarks: RemarksManager;

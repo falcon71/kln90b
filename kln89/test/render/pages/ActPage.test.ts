@@ -29,6 +29,11 @@ function pageId(unit: HeadlessUnit): string {
     return unit.screen.text()[3].substring(0, 6);
 }
 
+/** Whether Leg, the mode field in cells 3 to 5 of status row 2, has the cursor (design of session 13, section 8) */
+function onLeg(unit: HeadlessUnit): boolean {
+    return unit.screen.text()[2].substring(3, 6) === 'Leg' && /^[UuB]{3}$/.test(unit.screen.mask()[2].substring(3, 6));
+}
+
 /** Row 1 of the status column */
 function statusRow1(unit: HeadlessUnit): string {
     return unit.screen.text()[1].substring(0, 6);
@@ -287,11 +292,14 @@ describe('the ACT pages (4-11)', () => {
     it('no ident cell takes the cursor; the remark of ACT 6 can be edited (#546)', async () => {
         const {unit, props} = await actUnit(MIXED, 0);
         await showAct(unit);
-        //ACT 1 of an airport has no field at all: CRSR does nothing
+        //ACT 1 of an airport has no field of its own: CRSR puts the cursor on Leg, its one stop (the trainer,
+        //2026-12-08; design of session 13, section 8.2)
         unit.panel.crsr();
         await unit.ticks();
-        expect(pageId(unit)).toBe('ACT 1 ');
+        expect(pageId(unit)).toBe('*CRSR*');
+        expect(onLeg(unit)).toBe(true);
         expect(pageMask(unit)[0]).toBe('.'.repeat(16));
+        unit.panel.crsr();
         unit.panel.inner(5);
         await unit.ticks();
         expect(pageId(unit)).toBe('ACT 6 ');
@@ -348,7 +356,7 @@ describe('the ACT pages (4-11)', () => {
         }
     });
 
-    it('on ACT 1 of an intersection and a user waypoint only the bearing line takes the cursor, on ACT 2 nothing (#546)', async () => {
+    it('on ACT 1 of an intersection and a user waypoint only the bearing line and Leg take the cursor, on ACT 2 only Leg (#546)', async () => {
         for (const active of [3, 4]) {
             const {unit} = await actUnit(MIXED, active);
             await showAct(unit);
@@ -357,16 +365,20 @@ describe('the ACT pages (4-11)', () => {
             expect(pageId(unit)).toBe('*CRSR*');
             expect(pageMask(unit).slice(0, 3)).toEqual(['.'.repeat(16), '.'.repeat(16), '.'.repeat(16)]);
             expect(pageMask(unit)[3]).toContain('U');
+            //Counter-clockwise from the bearing line to Leg (design of session 13, section 8.3)
             unit.panel.outer(-3);
             await unit.ticks();
-            expect(pageMask(unit).slice(0, 3)).toEqual(['.'.repeat(16), '.'.repeat(16), '.'.repeat(16)]);
+            expect(pageMask(unit)).toEqual(Array(4).fill('.'.repeat(16)));
+            expect(onLeg(unit)).toBe(true);
             unit.panel.crsr();
             unit.panel.inner(1);
             await unit.ticks();
             expect(pageId(unit)).toBe('ACT 2 ');
+            //Leg is the one stop of ACT 2 (the trainer, 2026-11-27; design of session 13, section 8.2)
             unit.panel.crsr();
             await unit.ticks();
-            expect(pageId(unit)).toBe('ACT 2 ');
+            expect(pageId(unit)).toBe('*CRSR*');
+            expect(onLeg(unit)).toBe(true);
             expect(pageMask(unit)).toEqual(Array(4).fill('.'.repeat(16)));
         }
     });
@@ -402,10 +414,44 @@ describe('the ACT pages (4-11)', () => {
         unit.panel.pullScan();
         unit.panel.inner(1);
         unit.panel.pushScan();
-        unit.panel.crsr();
         await unit.ticks();
         expect(pageRows(unit)).toEqual([BLANK, '   No Active    ', '    Waypoint    ', BLANK]);
         expect(pageId(unit)).toBe('ACT   ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('nothing active: CRSR puts the cursor on Leg, the one stop, as on ACT 2; CRSR again turns it off (design of session 13, section 8.2)', async () => {
+        const {unit} = await actUnit(() => [], null);
+        await showAct(unit);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(pageId(unit)).toBe('*CRSR*');
+        expect(onLeg(unit)).toBe(true);
+        unit.panel.outer(-1);
+        unit.panel.outer(1);
+        await unit.ticks();
+        expect(onLeg(unit)).toBe(true);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(ActPage);
+        expect(pageRows(unit)).toEqual([BLANK, '   No Active    ', '    Waypoint    ', BLANK]);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(pageId(unit)).toBe('ACT   ');
+        expect(onLeg(unit)).toBe(false);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('nothing active, the cursor on Leg: a waypoint that turns active shows with the cursor off (a call)', async () => {
+        const {unit, props} = await actUnit(() => [], null);
+        await showAct(unit);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(pageId(unit)).toBe('*CRSR*');
+        expect(onLeg(unit)).toBe(true);
+        directTo(props, HOME, testFacility('BAE', 'V'));
+        await unit.ticks(2);
+        expect(pageRows(unit)[0]).toBe(actRow(ARROW, null, 'BAE', '116.40'));
+        expect(pageId(unit)).toBe('ACT 1 ');
+        expect(onLeg(unit)).toBe(false);
         expect(unit.errors).toEqual([]);
     });
 

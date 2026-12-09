@@ -1,4 +1,4 @@
-import {AirportClass, AirportFacility, AirportPrivateType, FSComponent, UnitType, VNode} from "@microsoft/msfs-sdk";
+import {AirportClass, AirportFacility, AirportPrivateType, AirportRunway, FSComponent, MagVar, UnitType, VNode} from "@microsoft/msfs-sdk";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {AirportNameFormatter} from "@klncore/data/AirportNameFormatter";
 import {convertTextToKLNCharset} from "@klncore/data/Text";
@@ -86,6 +86,15 @@ type Apt1Children = {
 
 /** The row of APT 4 for an airport without runways (3-48), the longest runway's row of nearest APT 1 for one */
 const NO_RUNWAY_DATA = '*No Runway Data ';
+
+/**
+ * The variation of the unit's model at a runway, east positive, for the small t of a runway numbered by true heading
+ * (3-48). It is the model's, never a manual variation: a runway's number is a fact of the data base, and the KLN 89
+ * trainer kept the runway numbers of APT 4 with a manual 20 E (2026-12-08; design of session 13, sections 3b and 10.2)
+ */
+function runwayMagvar(runway: AirportRunway): number {
+    return MagVar.get(runway.latitude, runway.longitude);
+}
 
 /**
  * APT 1 (3-45, figures 3-136 and 3-137; the KLN 89 trainer, 2026-12-05). Cells of the whole screen:
@@ -202,9 +211,7 @@ export class Apt1Page extends AptPage {
 
     /** The row of the longest runway as APT 4 writes it, `*No Runway Data` without runways */
     private longestRunway(facility: AirportFacility): string {
-        const magvar = this.props.magvar;
-        const rows = runwayRows(facility, this.props.unitFormat,
-            runway => magvar.getMagvarForCoordinates({lat: runway.latitude, lon: runway.longitude}));
+        const rows = runwayRows(facility, this.props.unitFormat, runwayMagvar);
         return rows.length === 0 ? NO_RUNWAY_DATA : rows[0].details;
     }
 }
@@ -631,9 +638,7 @@ export class Apt4Page extends AptListPage<RunwayRows> {
     }
 
     protected listOf(facility: AirportFacility): RunwayRows[] {
-        const magvar = this.props.magvar;
-        return runwayRows(facility, this.props.unitFormat,
-            runway => magvar.getMagvarForCoordinates({lat: runway.latitude, lon: runway.longitude}));
+        return runwayRows(facility, this.props.unitFormat, runwayMagvar);
     }
 
     protected drawEntries(entries: RunwayRows[]): void {

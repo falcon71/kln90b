@@ -2,7 +2,7 @@ import {FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {TickController} from "@klncore/TickController";
 import {NO_CHILDREN, PageProps} from "./Page";
 import {FourLinePage} from "./FourLinePage";
-import {CursorController, EnterResult, NO_CURSOR_CONTROLLER} from "./CursorController";
+import {CursorController, EnterResult} from "./CursorController";
 import {PAGE_COLUMNS, STATUS_COLUMNS} from "../Screen";
 import type {MainPage} from "./MainPage";
 
@@ -15,7 +15,10 @@ import type {MainPage} from "./MainPage";
  *   and its cursor off. The knob does not then act on that page (the page returns true, so MainPage does not pop and
  *   dispatch again).
  * - The inner knob, pushed, walks the screens of the page, wrapping; with one screen it does nothing.
- * - The scan, CLR, ENT and CRSR do nothing. (The pulled inner knob of the SUA pages is theirs to add.)
+ * - The scan, CLR and ENT do nothing. (The pulled inner knob of the SUA pages is theirs to add.)
+ * - CRSR puts the cursor on the mode field `Leg` of the frame, the page's one stop, with `*CRSR*` in place of the page
+ *   id, and the outer knob keeps it there; CRSR again turns it off (the KLN 89 trainer, 2026-12-06, FSS and CTR; design
+ *   of session 13, section 8.2). With the cursor on, the knobs go to the mode field (MainPage).
  * - NRST closes the page and opens the menu in its place (MainPage.nearestPressed), so that CLR on the menu returns to
  *   the page before the first NRST.
  *
@@ -26,7 +29,8 @@ export abstract class NearestResultPage extends FourLinePage {
     readonly pageType = null;
     readonly pageNumber = null;
     readonly children = NO_CHILDREN;
-    readonly cursorController: CursorController = NO_CURSOR_CONTROLLER;
+    /** Over no field of the page: the mode field of the frame is its one stop (FourLinePage.setModeField) */
+    readonly cursorController: CursorController = new CursorController(NO_CHILDREN);
 
     private readonly rowsRef: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
 
@@ -63,8 +67,9 @@ export abstract class NearestResultPage extends FourLinePage {
         }
     }
 
+    /** The page id while the cursor is off; `*CRSR*` of the status column while it is on */
     public statusRow(): string | null {
-        return this.pageId().padEnd(STATUS_COLUMNS, ' ').substring(0, STATUS_COLUMNS);
+        return this.isCursorActive() ? null : this.pageId().padEnd(STATUS_COLUMNS, ' ').substring(0, STATUS_COLUMNS);
     }
 
     public hasPageBar(): boolean {
@@ -95,12 +100,13 @@ export abstract class NearestResultPage extends FourLinePage {
         return true;
     }
 
+    /** With the cursor on the mode field the pulled knob is the cursor's: it steps the OBS course (design 8.2) */
     public scanLeft(): boolean {
-        return true;
+        return !this.isCursorActive();
     }
 
     public scanRight(): boolean {
-        return true;
+        return !this.isCursorActive();
     }
 
     public clear(): boolean {
@@ -112,6 +118,7 @@ export abstract class NearestResultPage extends FourLinePage {
     }
 
     public cursorPressed(): boolean {
+        super.cursorPressed();
         return true;
     }
 }

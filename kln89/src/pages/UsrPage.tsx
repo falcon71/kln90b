@@ -8,7 +8,6 @@ import {
     UserFacility,
     VNode,
 } from "@microsoft/msfs-sdk";
-import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {reportErrors} from "@klncore/ErrorEvent";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {PageProps, UIElementChildren} from "./Page";
@@ -447,7 +446,7 @@ interface ReferenceValues {
  * ```
  *
  * - **The reference** is the nearest VOR (`props.nearestVor`), with the radial from it, magnetic by its own variation
- *   (KLNMagvar.getReferenceMagvar), and the distance. It is searched when the page is built and whenever the waypoint
+ *   (KLNMagvar.referenceMagvar), and the distance. It is searched when the page is built and whenever the waypoint
  *   moves or changes, never while the page stays for another reason: the trainer kept entered values for 31 s. Until
  *   the search answers, and without a VOR within 1000 NM (#207), the three values are dashed and the cursor still
  *   reaches all three.
@@ -546,7 +545,7 @@ export class Usr2Page extends UsrPage {
             return;
         }
         this.entered = true;
-        this.values = facility === null ? {reference, radial: null, distance: null} : Usr2Page.measure(reference, facility);
+        this.values = facility === null ? {reference, radial: null, distance: null} : this.measure(reference, facility);
         this.cursorController.focusField(this.children.get('radial'));
     }
 
@@ -592,7 +591,7 @@ export class Usr2Page extends UsrPage {
         if (reference === null || radial === null || distance === null) {
             return true;
         }
-        const placed = Usr2Page.placeAt(reference, radial, distance);
+        const placed = this.placeAt(reference, radial, distance);
         if (placed === null) {
             return true;
         }
@@ -607,11 +606,12 @@ export class Usr2Page extends UsrPage {
     }
 
     /**
-     * The position at the radial, magnetic by the reference's variation, and the distance in NM from the reference, on the
-     * great circle; null for a value that is no number
+     * The position at the radial, magnetic by the reference's variation (a manual one for any reference but a VOR, 4-47;
+     * the KLN 89 trainer, 2026-12-08), and the distance in NM from the reference, on the great circle; null for a value
+     * that is no number
      */
-    private static placeAt(reference: Facility, radial: number, distance: number): GeoPoint | null {
-        const radialTrue = MagVar.magneticToTrue(radial, KLNMagvar.getReferenceMagvar(reference));
+    private placeAt(reference: Facility, radial: number, distance: number): GeoPoint | null {
+        const radialTrue = MagVar.magneticToTrue(radial, this.props.magvar.referenceMagvar(reference));
         if (!Number.isFinite(radialTrue) || !Number.isFinite(distance)) {
             return null;
         }
@@ -630,7 +630,7 @@ export class Usr2Page extends UsrPage {
         if (facility === null || reference === null || radial === null || distance === null) {
             return;
         }
-        const placed = Usr2Page.placeAt(reference, radial, distance);
+        const placed = this.placeAt(reference, radial, distance);
         if (placed === null) {
             return;
         }
@@ -645,8 +645,8 @@ export class Usr2Page extends UsrPage {
      * no radial: the trainer showed `---.-\u00B0` and `0.0nm` for a user waypoint at the position of the VOR BAE
      * (2026-12-05, Q12)
      */
-    private static measure(reference: Facility, facility: Facility): ReferenceValues {
-        const {radial, distance} = measureFromReference(reference, facility.lat, facility.lon);
+    private measure(reference: Facility, facility: Facility): ReferenceValues {
+        const {radial, distance} = measureFromReference(this.props.magvar, reference, facility.lat, facility.lon);
         return {reference, radial, distance};
     }
 
@@ -669,7 +669,7 @@ export class Usr2Page extends UsrPage {
         if (search !== this.referenceSearch || this.entered || found === null) {
             return;
         }
-        this.values = Usr2Page.measure(found, facility);
+        this.values = this.measure(found, facility);
     }
 
     render(): VNode {

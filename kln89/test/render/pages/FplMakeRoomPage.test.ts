@@ -50,6 +50,21 @@ describe('the make-room question (design 7.7)', () => {
         expect(unit.screen.pageBarColumn()).toBeNull();
     });
 
+    it('the outer knob either way keeps the cursor on Continue?: the question has no stop at Leg (design of session 13, section 8.2)', async () => {
+        const {unit} = await onFullPlan();
+        unit.panel.inner(1);
+        await unit.ticks();
+        for (const clicks of [-1, 1, -2]) {
+            unit.panel.outer(clicks);
+            const looks = await flashLooks(unit);
+            expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+            expect(looks.lit[3].substring(7)).toBe('..UUUUUUUUU.....');
+            expect(looks.lit[2].substring(3, 6)).toBe('...');
+            expect(looks.text[2].substring(0, 2)).toBe(ENT_PROMPT);
+        }
+        expect(unit.errors).toEqual([]);
+    });
+
     it('ENT continues: the plan gives up waypoint 1 and the page closes', async () => {
         const {unit, props} = await onFullPlan();
         unit.panel.inner(1);

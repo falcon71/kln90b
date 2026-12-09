@@ -28,8 +28,11 @@ export class CyclicField implements Field {
      * @param texts the texts in the order CLR steps through them, each a text or a function that gives it
      * @param index the index of the text shown
      * @param changed called with the new index when CLR steps the field
+     * @param inner the inner knob, pushed or pulled, on the text shown: called with its index and the direction, it
+     * returns whether it handled the click; by default the knob does nothing (NAV 1's CDI scale takes it)
      */
-    public constructor(private readonly texts: readonly (string | (() => string))[], private index: number, private readonly changed: (index: number) => void) {
+    public constructor(private readonly texts: readonly (string | (() => string))[], protected index: number, private readonly changed: (index: number) => void,
+                       private readonly inner: (index: number, step: 1 | -1) => boolean = () => false) {
         //A function is not read here: a page builds its fields before the services it reads are needed
         const fixed = texts.filter((text): text is string => typeof text === 'string');
         if (fixed.some(text => text.length !== fixed[0].length)) {
@@ -44,7 +47,7 @@ export class CyclicField implements Field {
     }
 
     /** The text of the choice shown, without the marker */
-    private shown(): string {
+    protected shown(): string {
         const text = this.texts[this.index];
         const read = typeof text === 'string' ? text : text();
         if (this.width === null) {
@@ -77,9 +80,14 @@ export class CyclicField implements Field {
 
     /** Steps to the next text, and from the last to the first (3-17) */
     public clear(): boolean {
-        this.index = (this.index + 1) % this.texts.length;
-        this.changed(this.index);
+        this.select((this.index + 1) % this.texts.length);
         return true;
+    }
+
+    /** Shows the text of the index, and tells the owner */
+    protected select(index: number): void {
+        this.index = index;
+        this.changed(index);
     }
 
     public isClearAccepted(): boolean {
@@ -95,11 +103,11 @@ export class CyclicField implements Field {
     }
 
     innerLeft(): boolean {
-        return false;
+        return this.inner(this.index, -1);
     }
 
     innerRight(): boolean {
-        return false;
+        return this.inner(this.index, 1);
     }
 
     isEnterAccepted(): boolean {

@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {AirportFacility, FacilityFrequency, FacilityFrequencyType, ICAO} from '@microsoft/msfs-sdk';
 import {airport} from '@klncore/testing/navdata/builders';
-import {HOME, poweredUnit} from '../../harness/pages';
+import {flashLooks, HOME, poweredUnit} from '../../harness/pages';
 import {HeadlessUnit} from '../../harness/boot';
 import {pageRows, showPage} from '../../harness/waypointPages';
 import {CALC_TICK, moveAircraft, NM} from '../../harness/nearest';
@@ -158,6 +158,31 @@ describe('the FSS page', () => {
         await unit.ticks(SEARCH_PERIOD + CALC_TICK + 2);
         expect(pageId(unit)).toBe('FSS 1 ');
         expect(pageRows(unit)[0]).toBe('TWO FSS         ');
+    });
+
+    it('CRSR puts the cursor on Leg, its one stop, with *CRSR*; the outer knob keeps it there; CRSR again turns it off (the trainer, 2026-12-06)', async () => {
+        const unit = await unitWith(apt('AAA', 3, ...GREEN_BAY));
+        await openFss(unit);
+        const rows = pageRows(unit);
+        unit.panel.crsr();
+        let looks = await flashLooks(unit);
+        expect(looks.text[3].substring(0, 6)).toBe('*CRSR*');
+        expect(looks.text[2].substring(3, 6)).toBe('Leg');
+        expect(looks.lit[2].substring(3, 6)).toBe('UUU');
+        expect(looks.lit.map(row => row.substring(7))).toEqual(Array(4).fill('.'.repeat(16)));
+        for (const clicks of [1, -1]) {
+            unit.panel.outer(clicks);
+            looks = await flashLooks(unit);
+            expect(looks.lit[2].substring(3, 6)).toBe('UUU');
+            expect(looks.text[3].substring(0, 6)).toBe('*CRSR*');
+            expect(pageRows(unit)).toEqual(rows);
+        }
+        unit.panel.crsr();
+        looks = await flashLooks(unit);
+        expect(looks.lit[2].substring(3, 6)).toBe('...');
+        expect(pageId(unit)).toBe('FSS 1 ');
+        expect(pageRows(unit)).toEqual(rows);
+        expect(unit.errors).toEqual([]);
     });
 
     it('opens the menu in its place on NRST, and CLR there returns to the page before the first NRST', async () => {

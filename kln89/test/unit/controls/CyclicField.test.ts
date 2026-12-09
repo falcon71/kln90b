@@ -13,6 +13,20 @@ describe('CyclicField', () => {
         expect(changes).toEqual([1, 0]);
     });
 
+    it('the inner knob does nothing by default, and goes with the index shown and its direction to a handler', () => {
+        expect(new CyclicField(['Ab'], 0, () => undefined).innerRight()).toBe(false);
+        const clicks: [number, number][] = [];
+        const field = new CyclicField(['Ab', 'Cd'], 0, () => undefined, (index, step) => {
+            clicks.push([index, step]);
+            return index === 1;
+        });
+        expect(field.innerRight()).toBe(false);
+        field.clear();
+        expect(field.innerLeft()).toBe(true);
+        expect(field.innerRight()).toBe(true);
+        expect(clicks).toEqual([[0, 1], [1, -1], [1, 1]]);
+    });
+
     it('refuses texts of different lengths', () => {
         expect(() => new CyclicField(['A', 'BC'], 0, () => undefined)).toThrow('different lengths');
     });

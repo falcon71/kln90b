@@ -225,11 +225,26 @@ describe('OTH 1', () => {
         expect(page(unit)[1]).toBe('GPS Alt 99999m  ');
     });
 
-    it('has no field: CRSR does nothing', async () => {
+    it('has no field of its own: CRSR puts the cursor on Leg, its only stop; the outer knob keeps it there (the trainer, 2026-12-08)', async () => {
         const {unit} = await oth1Unit();
+        // The state may change from tick to tick here, so the cells are read at each tick rather than over a flash cycle
+        const onLeg = () => unit.screen.text()[2].substring(3, 6) === 'Leg' && /^[UuB]{3}$/.test(unit.screen.mask()[2].substring(3, 6));
+        const pageArea = () => unit.screen.mask().map(row => row.substring(7));
         unit.panel.crsr();
         await unit.ticks();
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('*CRSR*');
+        expect(onLeg()).toBe(true);
+        expect(pageArea()).toEqual(Array(4).fill('.'.repeat(16)));
+        for (const clicks of [1, -1]) {
+            unit.panel.outer(clicks);
+            await unit.ticks();
+            expect(onLeg()).toBe(true);
+            expect(mainPage(unit).getPage()).toBeInstanceOf(Oth1Page);
+        }
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(onLeg()).toBe(false);
         expect(unit.screen.text()[3].substring(0, 6)).toBe('OTH 1 ');
-        expect(mainPage(unit).getPage()).toBeInstanceOf(Oth1Page);
+        expect(unit.errors).toEqual([]);
     });
 });

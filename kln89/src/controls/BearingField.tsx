@@ -2,7 +2,6 @@ import {Facility, FSComponent, GeoPoint, MagVar, NodeReference, UnitType, VNode}
 import {EnterResult, Field} from "../pages/CursorController";
 import {NO_CHILDREN, PageProps} from '../pages/Page';
 import {TickController} from "@klncore/TickController";
-import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {CursorLook, showFieldLook} from "./FieldLook";
 import {DEGREE, formatBearing3, formatDistance4} from "../data/Format";
 
@@ -72,7 +71,7 @@ export class BearingField implements Field {
             bearing = this.props.magvar.trueToMag(position.bearingTo(target.lat, target.lon));
         } else {
             const radialTrue = this.from.set(target.lat, target.lon).bearingTo(position);
-            bearing = MagVar.trueToMagnetic(radialTrue, KLNMagvar.getReferenceMagvar(target));
+            bearing = MagVar.trueToMagnetic(radialTrue, this.props.magvar.referenceMagvar(target));
         }
         if (!Number.isFinite(bearing)) {
             //A waypoint at the present position has no bearing: the trainer showed `>  0\u00B0To  0.0nm` for one made by

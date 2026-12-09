@@ -99,8 +99,8 @@ class MenuPrompt extends Button {
  * ```
  *
  * - CRSR turns the cursor on at the range and shows `Menu?`; the outer knob goes counterclockwise from the range to
- *   `Menu?` and row 3, and does not wrap. The `Leg` stop after row 3 comes with session 13. CRSR again turns it off and
- *   closes the menu.
+ *   `Menu?`, row 3 and the mode field `Leg` of the status column, and does not wrap (design of session 13, section
+ *   8.3; not while the menu is open, modeStopNow). CRSR again turns it off and closes the menu.
  * - ENT on `Menu?` opens the menu with the cursor on SUA's value and ends the declutter; the status column flashes the
  *   Ent prompt with `Menu?` (a prompt, Button). In the menu CLR closes it back to `Menu?`.
  * - **The declutter:** CLR with the cursor off, on the range, on `Menu?` or in the menu toggles it (the map hides the VOR,
@@ -235,6 +235,15 @@ export class Nav4Page extends FourLinePage {
 
     public statusRowField(): Field | null {
         return this.row3;
+    }
+
+    /**
+     * The open menu's outer knob has no further stop at either end (the trainer, report-session-12-nav4.md, section 7),
+     * also not the mode field of the frame, which is a stop before row 3 while the menu is closed (design of session 13,
+     * section 8.3)
+     */
+    public modeStopNow(): boolean {
+        return !this.props.memory.nav4.menuOpen;
     }
 
     /** The pull: the field on the active waypoint, the cursor off and the menu closed (the trainer, section 9) */

@@ -1,7 +1,7 @@
 import {Facility, FacilityType, FSComponent, ICAO, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {NO_CHILDREN, PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
-import {CursorController, NO_CURSOR_CONTROLLER} from "./CursorController";
+import {CursorController} from "./CursorController";
 import {ActContext, WaypointPage} from "./WaypointPage";
 import {UsrPageState} from "../data/VolatileMemory";
 import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page} from "./AptPage";
@@ -11,6 +11,7 @@ import {Int1Page, Int2Page} from "./IntPage";
 import {Usr1Page, Usr2Page, Usr3Page} from "./UsrPage";
 import {PAGE_COLUMNS} from "../Screen";
 import {TickController} from "@klncore/TickController";
+import {ModeField} from "../controls/ModeField";
 
 /** A waypoint ACT can show: a waypoint of FPL 0 with its index, or the Direct To target outside the plan (fplIdx null) */
 interface ActEntry {
@@ -106,6 +107,13 @@ export class ActPage extends FourLinePage {
     private shown: ActEntry | null;
     /** The index of the type's page shown, 0 for ACT 1 */
     private pageIdx = 0;
+    /** The frame's mode field, which MainPage handed over and every page shown gets; null before */
+    private modeField: ModeField | null = null;
+    /**
+     * The cursor with nothing active, over no field: the mode field is its one stop, as on ACT 2 of an airport (design of
+     * session 13, section 8.2; a call: the trainer was not tried with nothing active)
+     */
+    private readonly noActiveCursor = new CursorController(NO_CHILDREN);
     private readonly containerRef: NodeReference<HTMLDivElement> = FSComponent.createRef<HTMLDivElement>();
 
     constructor(props: PageProps) {
@@ -122,7 +130,14 @@ export class ActPage extends FourLinePage {
     }
 
     get cursorController(): CursorController {
-        return this.inner === null ? NO_CURSOR_CONTROLLER : this.inner.cursorController;
+        return this.inner === null ? this.noActiveCursor : this.inner.cursorController;
+    }
+
+    /** The cursor is the page's shown, so each page shown gets the mode field (design of session 13, section 8.2) */
+    public setModeField(field: ModeField): void {
+        this.modeField = field;
+        this.noActiveCursor.setLeadingField(field, () => field.showsCourse(), () => this.modeStopNow());
+        this.inner?.setModeField(field);
     }
 
     render(): VNode {
@@ -268,8 +283,13 @@ export class ActPage extends FourLinePage {
             own: {facility: shown.facility, ident: shown.facility.icaoStruct.ident, lastMatch: null, nearest: false, creation: null} as UsrPageState,
             number: shown.fplIdx === null ? null : shown.fplIdx + 1,
         };
+        //A waypoint turned active under the cursor on the mode field (old null): the page built shows with its own
+        //cursor, which is off (a call). The cursor with nothing active is never shown again: the page keeps a waypoint
         const old = this.inner;
         this.inner = pagesOf(shown.facility)[this.pageIdx](this.props, act);
+        if (this.modeField !== null) {
+            this.inner.setModeField(this.modeField);
+        }
         old?.destroy();
         this.children = new UIElementChildren<any>({page: this.inner});
         this.requiresRedraw = true;

@@ -434,17 +434,45 @@ describe('CRSR on the Save page', () => {
 });
 
 describe('the outer knob on the Save page with the cursor on', () => {
-    it('stops at the first character: counter-clockwise neither leaves the ident nor the page (design 8.2)', async () => {
+    it('counter-clockwise from the first character reaches Leg and stops, clockwise returns; the page stays (design of session 13, 8.3)', async () => {
         const {unit} = await saveUnit();
         unit.panel.outer(-1);
         await unit.ticks();
         expect(mainPage(unit).getPage()).toBeInstanceOf(SaveWaypointPage);
-        expect((await flashLooks(unit)).lit[3].substring(7)).toBe(ON_IDENT);
+        let looks = await flashLooks(unit);
+        expect(looks.lit[3].substring(7)).toBe(PLAIN);
+        expect(looks.lit[2].substring(3, 6)).toBe('UUU');
+        // The Ent prompt goes off on Leg (the trainer, 2026-12-06)
+        expect(looks.text[2].substring(0, 2)).toBe('  ');
+        unit.panel.outer(-1);
+        looks = await flashLooks(unit);
+        expect(looks.lit[2].substring(3, 6)).toBe('UUU');
+        expect(looks.text[2].substring(0, 2)).toBe('  ');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(SaveWaypointPage);
+        unit.panel.outer(1);
+        looks = await flashLooks(unit);
+        expect(looks.lit[3].substring(7)).toBe(ON_IDENT);
+        expect(looks.text[2].substring(0, 2)).toBe(ENT_PROMPT);
+        // An open entry stops at its first character
         unit.panel.inner(1);
         unit.panel.outer(-1);
-        const looks = await flashLooks(unit);
+        looks = await flashLooks(unit);
         expect(looks.lit[3].substring(7)).toBe('.......IUUUU....');
         expect(mainPage(unit).getPage()).toBeInstanceOf(SaveWaypointPage);
+    });
+
+    it('ENT on Leg, where the Ent prompt is off, saves nothing, and the cursor stays on Leg (a call of the design, section 8.2)', async () => {
+        const {unit, props} = await saveUnit();
+        const count = userWaypointCount(props);
+        unit.panel.outer(-1);
+        await unit.ticks();
+        unit.panel.ent();
+        const looks = await flashLooks(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(SaveWaypointPage);
+        expect(userWaypointCount(props)).toBe(count);
+        expect(looks.lit[2].substring(3, 6)).toBe('UUU');
+        expect(pageRows(unit)[3]).toBe(identRow('USR01'));
+        expect(unit.errors).toEqual([]);
     });
 
     it('walks the characters clockwise and stops at the last (the trainer; design 8.2)', async () => {

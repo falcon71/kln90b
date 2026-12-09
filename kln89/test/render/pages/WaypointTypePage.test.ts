@@ -195,6 +195,21 @@ describe('the waypoint type page (4-3, figure 4-6; design 8)', () => {
         expect(looks(unit)[1]).toBe('...UUUUUUUUUUU..');
     });
 
+    it('the outer knob counter-clockwise from En Route? stays there: the question has no stop at Leg (design of session 13, section 8.2)', async () => {
+        const {unit} = await asked();
+        unit.panel.outer(-1);
+        let flash = await flashLooks(unit);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointTypePage);
+        expect(flash.lit[1].substring(7)).toBe('...UUUUUUUUUUU..');
+        expect(flash.lit[2].substring(3, 6)).toBe('...');
+        unit.panel.outer(1);
+        unit.panel.outer(-2);
+        flash = await flashLooks(unit);
+        expect(flash.lit[1].substring(7)).toBe('...UUUUUUUUUUU..');
+        expect(flash.lit[2].substring(3, 6)).toBe('...');
+        expect(unit.errors).toEqual([]);
+    });
+
     it('keyboard mode: Delete drops the entry as CLR, Enter answers as ENT, and a letter does nothing', async () => {
         const {unit, props} = await onBlankEnd();
         unit.panel.keyboard();

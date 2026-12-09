@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it} from 'vitest';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {HeadlessUnit} from '../../harness/boot';
-import {mainPage, powerCycleToFrame, poweredUnit} from '../../harness/pages';
+import {flashLooks, mainPage, powerCycleToFrame, poweredUnit} from '../../harness/pages';
 import {PageProps} from '../../../src/pages/Page';
 import {pageMask, pageRows, showPage} from '../../harness/waypointPages';
 import {clearMessages, directTo, temporary, waypointAt} from '../../harness/navigation';
@@ -215,6 +215,24 @@ describe('NAV 3, the zone (the trainer, 2026-12-06)', () => {
         await unit.ticks();
         expect(pageMask(unit)[0]).toBe('......UUU.......');
         expect(mainPage(unit).getPage()).toBeInstanceOf(Nav3Page);
+    });
+
+    it('counter-clockwise from the zone the outer knob reaches Leg and stops; clockwise returns to the zone (the trainer, 2026-12-08)', async () => {
+        const {unit} = await nav3Unit();
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        let looks = await flashLooks(unit);
+        expect(looks.lit.map(row => row.substring(7))).toEqual(Array(4).fill('.'.repeat(16)));
+        expect(looks.text[2].substring(3, 6)).toBe('Leg');
+        expect(looks.lit[2].substring(3, 6)).toBe('UUU');
+        unit.panel.outer(-1);
+        looks = await flashLooks(unit);
+        expect(looks.lit[2].substring(3, 6)).toBe('UUU');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav3Page);
+        unit.panel.outer(1);
+        looks = await flashLooks(unit);
+        expect(looks.lit[2].substring(3, 6)).toBe('...');
+        expect(looks.lit[0].substring(7)).toBe('......UUU.......');
     });
 
     it('the inner knob changes the zone at once: the time, the departure and the ETA follow, and SET 2 shows it', async () => {

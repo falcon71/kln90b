@@ -414,6 +414,26 @@ describe('the creation of a user waypoint from an untyped ident field', () => {
         expect(unit.errors).toEqual([]);
     });
 
+    it('Leg is a stop before the ident on the choices and on the L/L form a choice swaps in (design of session 13, 8.2)', async () => {
+        const {unit} = await fieldUnit(SET1);
+        await enterZqe(unit, SET1);
+        unit.panel.outer(-10);
+        expect(await cursorCells(unit)).toEqual(['r2 3-5']);
+        //Clockwise over the ident cells back to User Pos L/L?
+        for (let i = 0; i < 10 && (await cursorCells(unit)).join() !== 'r1 8-20'; i++) {
+            unit.panel.outer(1);
+        }
+        expect(await cursorCells(unit)).toEqual(['r1 8-20']);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(pageRows(unit)[1]).toBe(TEMPLATE[0]);
+        unit.panel.outer(-10);
+        expect(await cursorCells(unit)).toEqual(['r2 3-5']);
+        unit.panel.outer(1);
+        expect(await cursorCells(unit)).toEqual(['r0 8-8']);
+        expect(unit.errors).toEqual([]);
+    });
+
     it('CLR on a form of the creation without an open entry keeps the page, its values and the cursor', async () => {
         const {unit} = await fieldUnit(SET1);
         await enterZqe(unit, SET1);

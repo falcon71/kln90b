@@ -62,6 +62,11 @@ function cursorRows(unit: HeadlessUnit): number[] {
         .filter(index => index !== -1);
 }
 
+/** Whether the mode field of the status column, cells 3 to 5 of row 2, shows the cursor (design of session 13, section 8) */
+function onModeField(unit: HeadlessUnit): boolean {
+    return /^[UuB]{3}$/.test(unit.screen.mask()[2].substring(3, 6));
+}
+
 describe('the cursor on a placeholder page', () => {
     it('underlines the field and shows *CRSR*; the text flashes dark on one tick in four, the underline stays', async () => {
         const unit = await onSet3();
@@ -146,17 +151,23 @@ describe('the cursor on a placeholder page', () => {
         expect(cursorRows(unit)).toEqual([2]);
     });
 
-    it('stays on the one field when the outer knob turns with the cursor on, and the page stays', async () => {
+    it('stays on the one field clockwise and reaches Leg counter-clockwise, and the page stays (session 13, 8.3)', async () => {
         const unit = await onSet3();
         unit.panel.crsr();
         await unit.ticks();
         const before = unit.screen.text();
         unit.panel.outer(1);
         await unit.ticks();
+        expect(cursorRows(unit)).toEqual([2]);
         unit.panel.outer(-1);
+        await unit.ticks();
+        expect(cursorRows(unit)).toEqual([]);
+        expect(onModeField(unit)).toBe(true);
+        unit.panel.outer(1);
         await unit.ticks();
         expect(unit.screen.text()).toEqual(before);
         expect(cursorRows(unit)).toEqual([2]);
+        expect(onModeField(unit)).toBe(false);
         unit.panel.crsr();
         await unit.ticks();
         expect(unit.screen.text()[3]).toBe('SET 3 |                ');
@@ -215,13 +226,17 @@ describe('the cursor on a page of several fields', () => {
         // The marker of the cyclic field is not underlined
         expect(unit.screen.mask()[0].substring(7, 11)).toMatch(/^\.[Uu]{3}$/);
 
+        // Counter-clockwise from the first field to the mode field of the frame, Leg, which stops it (session 13, 8.3)
         const rows = [];
-        for (const clicks of [1, 1, 1, -1, -1, -1]) {
+        const onMode = [];
+        for (const clicks of [1, 1, 1, -1, -1, -1, -1, 1]) {
             unit.panel.outer(clicks);
             await unit.ticks();
             rows.push(cursorRows(unit));
+            onMode.push(onModeField(unit));
         }
-        expect(rows).toEqual([[2], [3], [3], [2], [0], [0]]);
+        expect(rows).toEqual([[2], [3], [3], [2], [0], [], [], [0]]);
+        expect(onMode).toEqual([false, false, false, false, false, true, true, false]);
     });
 
     it('starts on the first field each time it is turned on (the KLN 89 trainer, T7)', async () => {

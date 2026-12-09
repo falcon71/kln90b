@@ -40,9 +40,9 @@ export type CellKind = 'blank' | 'dashes' | 'value';
 /**
  * What FPL 0's data cell of leg legIdx shows (the trainer, 2026-12-07, Q5 and Q7; design 7.8). A Direct To off the plan
  * (isDirectTo without an active leg) shows dashes in Leg mode and nothing in OBS mode; with nothing active everything
- * is dashed. Before the active leg nothing shows. From entryFrom on, the legs of a plan being entered are dashed, as
- * are the active and later legs while the navigation is flagged. The DTK column in OBS mode (`OBS`) has the OBS course
- * at the active leg and dashes elsewhere.
+ * is dashed. Before the active leg nothing shows. In OBS mode nothing shows after it either, in every choice: only the
+ * active leg's row has a value (the OBS course in the DTK column). From entryFrom on, the legs of a plan being entered
+ * are dashed, as are the active and later legs while the navigation is flagged (the active leg only in OBS mode).
  */
 export function fpl0CellKind(legIdx: number, activeIdx: number, isDirectTo: boolean, obsMode: boolean, flagged: boolean, entryFrom: number | null, choice: FplColumnChoice): CellKind {
     if (activeIdx === -1) {
@@ -54,14 +54,15 @@ export function fpl0CellKind(legIdx: number, activeIdx: number, isDirectTo: bool
     if (legIdx < activeIdx) {
         return 'blank';
     }
+    //OBS mode: only the active leg has a value, in every choice (the trainer, 2026-12-08, follow-up; design 3b)
+    if (obsMode && legIdx > activeIdx) {
+        return 'blank';
+    }
     if (entryFrom !== null && legIdx >= entryFrom) {
         return 'dashes';
     }
     if (flagged) {
         return 'dashes';
-    }
-    if (choice === 'dtk' && obsMode) {
-        return legIdx === activeIdx ? 'value' : 'dashes';
     }
     return 'value';
 }

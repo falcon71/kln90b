@@ -121,6 +121,14 @@ export class WaypointConfirmPage extends FourLinePage {
         Object.defineProperty(this, 'numPages', {get: () => this.view.numPages, set: () => undefined});
     }
 
+    /**
+     * No stop at the mode field of the frame: the outer knob leaves the page (the KLN 89 trainer, 2026-12-08; design of
+     * session 13, section 8.2). Its cursor is off, and it keeps the shared NO_CURSOR_CONTROLLER
+     */
+    public hasModeStop(): boolean {
+        return false;
+    }
+
     /** The type of the page shown, for the page id and the page bar */
     get pageType(): PageType | null {
         return this.view.pageType;

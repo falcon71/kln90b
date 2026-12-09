@@ -38,8 +38,8 @@ type Set8Children = {
  *
  * - Three selects (KnobSelect): the inner knob changes the unit at once, without ENT, and every display of the unit
  *   follows from the next tick (UnitFormat). ENT and CLR do nothing.
- * - CRSR puts the cursor on Baro. The outer knob stops at Baro: the trainer goes on to the mode field of the status
- *   column, which comes with session 13. It stops at Dist-Vel.
+ * - CRSR puts the cursor on Baro. Counter-clockwise from Baro the outer knob goes on to the mode field `Leg` of the
+ *   status column and stops there (the trainer; design of session 13, section 8.3). It stops at Dist-Vel.
  * - The units are the user settings baroUnit, altitudeUnit and distanceUnit; a stored value outside the lists shows as
  *   the default, as UnitFormat reads it.
  */

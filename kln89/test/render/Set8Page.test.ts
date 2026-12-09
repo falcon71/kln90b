@@ -68,7 +68,7 @@ describe('SET 8', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('puts the cursor on Baro, two cells wide for ", and walks the three units, stopping at both ends', async () => {
+    it('puts the cursor on Baro, two cells wide for ", and walks the three units and Leg before them, stopping at both ends', async () => {
         const {unit} = await set8Unit();
         unit.panel.crsr();
         const looks = await flashLooks(unit);
@@ -76,11 +76,12 @@ describe('SET 8', () => {
         expect(looks.dark[1]).toBe('.................uu....');
         expect(looks.text[3]).toBe('*CRSR*|Dist-Vel: nm-kt ');
         const cells: string[][] = [];
-        for (const direction of [1, 1, 1, -1, -1, -1]) {
+        for (const direction of [1, 1, 1, -1, -1, -1, -1]) {
             unit.panel.outer(direction);
             cells.push(await cursorCells(unit));
         }
-        expect(cells).toEqual([['r2 17-18'], ['r3 17-21'], ['r3 17-21'], ['r2 17-18'], ['r1 17-18'], ['r1 17-18']]);
+        // Counter-clockwise from Baro to Leg, the mode field of the frame (design of session 13, section 8.3)
+        expect(cells).toEqual([['r2 17-18'], ['r3 17-21'], ['r3 17-21'], ['r2 17-18'], ['r1 17-18'], ['r2 3-5'], ['r2 3-5']]);
     });
 
     it('steps the barometer unit by the inner knob, wrapping both ways', async () => {

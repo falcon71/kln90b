@@ -82,7 +82,7 @@ describe('OTH 4', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('an empty OTH 4 shows its header alone; CRSR puts the cursor on row 2; ENT, CLR and the inner knob do nothing; the outer knob reaches rows 3 and 4', async () => {
+    it('an empty OTH 4 shows its header alone; CRSR puts the cursor on row 2; ENT, CLR and the inner knob do nothing; the outer knob reaches rows 3 and 4, and Leg above row 2', async () => {
         const {unit, props} = await oth4Unit([]);
         expect(pageRows(unit)).toEqual([HEADER, BLANK, BLANK, BLANK]);
         unit.panel.crsr();
@@ -109,14 +109,19 @@ describe('OTH 4', () => {
         unit.panel.outer(1);
         await unit.ticks();
         expect(pageMask(unit)).toEqual(onRow(3));
-        unit.panel.outer(-3);
+        unit.panel.outer(-2);
         await unit.ticks();
         expect(pageMask(unit)).toEqual(onRow(1));
+        // Above the top row: Leg, the mode field of the frame (design of session 13, section 8.3)
+        unit.panel.outer(-1);
+        const onLeg = await flashLooks(unit);
+        expect(pageMask(unit)).toEqual([PLAIN, PLAIN, PLAIN, PLAIN]);
+        expect(onLeg.lit[2].substring(3, 6)).toBe('UUU');
         expect(repositoryIdents(props)).toEqual([]);
         expect(unit.errors).toEqual([]);
     });
 
-    it('CRSR lands on the top visible row; the outer knob moves to row 4, then scrolls and stops at the last entry; up it scrolls back and stops at the top', async () => {
+    it('CRSR lands on the top visible row; the outer knob moves to row 4, then scrolls and stops at the last entry; up it scrolls back to the top, then Leg', async () => {
         const {unit} = await oth4Unit(['9A', '9B', 'AA', 'AB', 'AC']);
         unit.panel.crsr();
         await unit.ticks();
@@ -141,8 +146,10 @@ describe('OTH 4', () => {
             'AA,AB,AC @1',
             '9B,AA,AB @1',
             '9A,9B,AA @1',
-            '9A,9B,AA @1',
+            // Above the top row once the list is at its top: Leg, the mode field (design of session 13, section 8.3)
+            '9A,9B,AA @-1',
         ]);
+        expect((await flashLooks(unit)).lit[2].substring(3, 6)).toBe('UUU');
         expect(unit.errors).toEqual([]);
     });
 

@@ -80,6 +80,14 @@ export class DuplicateWaypointPage extends FourLinePage {
         return true;
     }
 
+    /**
+     * No stop at the mode field of the frame: the outer knob stops at row 1 (the KLN 89 trainer, 2026-12-08; design of
+     * session 13, section 8.2)
+     */
+    public hasModeStop(): boolean {
+        return false;
+    }
+
     public hasPageBar(): boolean {
         return false;
     }

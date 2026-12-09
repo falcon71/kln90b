@@ -2,6 +2,7 @@ import {DisplayComponent, Facility, VNode} from "@microsoft/msfs-sdk";
 import {PageProps, UiElement, UIElementChildren} from "./Page";
 import {PageType} from "../Screen";
 import {CursorController, EnterResult, Field} from "./CursorController";
+import {ModeField} from "../controls/ModeField";
 
 /**
  * A page of the page area: 16 cells by 4 rows, right of the status column (3-8). SixLineHalfPage on the KLN 90B, whose
@@ -15,7 +16,11 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
     /** The number in the page id; null for a type with one page (ACT) */
     abstract readonly pageNumber: number | null;
     abstract readonly children: UIElementChildren<any>;
-    /** The cursor over the page's fields; NO_CURSOR_CONTROLLER for a page without one */
+    /**
+     * The cursor over the page's fields. A page that takes the mode stop (hasModeStop) has one of its own, also without a
+     * field of its own, where the mode field is its one stop; NO_CURSOR_CONTROLLER, the shared one, only on a page
+     * without the stop (design of session 13, section 8.2)
+     */
     abstract readonly cursorController: CursorController;
     /**
      * The screens of this page; with more than one the page id shows a "+" (3-11). A page may change it while it shows,
@@ -33,6 +38,58 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
         if (this.requiresRedraw) {
             this.redraw();
             this.requiresRedraw = false;
+        }
+    }
+
+    /**
+     * Whether the page takes the frame's mode field as a cursor stop in front of its own fields (design of session 13,
+     * section 8.2; the KLN 89 trainer, 2026-12-08, section 3a): `Leg` in Leg mode, the OBS course in OBS mode. True by
+     * default; a page the trainer showed without it says no
+     */
+    public hasModeStop(): boolean {
+        return true;
+    }
+
+    /**
+     * Whether the mode field is a stop now, on a page that takes it (hasModeStop): always by default. NAV 4 says no
+     * while its menu is open, whose outer knob has no further stop at either end (the KLN 89 trainer, 2026-12-08,
+     * report-session-12-nav4.md, section 7)
+     */
+    public modeStopNow(): boolean {
+        return true;
+    }
+
+    /**
+     * Whether OBS pressed into OBS mode puts the cursor on the course (4-37, ORS 02; design of session 13, section
+     * 7.1): by default the pages that take the mode stop. The Direct To page and the NRST menu keep their cursor (the
+     * trainer, 2026-12-08)
+     */
+    public obsMovesCursor(): boolean {
+        return this.hasModeStop();
+    }
+
+    /**
+     * OBS switched back to Leg mode from an OBS mode whose course the mode field showed (MainPage.obsPressed; design of
+     * session 13, section 7.1; the KLN 89 trainer, 2026-12-08, section 2): a cursor on the course goes off, as by CRSR;
+     * a cursor on a page field stays. The FPL pages turn it off from anywhere
+     */
+    public obsToLeg(): void {
+        if (this.cursorController.hasCursorOnLeadingField()) {
+            this.cursorPressed();
+        }
+    }
+
+    /**
+     * MainPage hands the frame's mode field to the page when the page enters the page area, as the base page or pushed
+     * (design of session 13, section 8.2): a page that takes the stop makes it the leading field of its cursor, in front
+     * of its own fields, where the cursor starts in OBS mode while the course is a stop. A page whose cursor controller
+     * changes while it shows passes the field on to the new one (ActPage). A page without a field of its own has the
+     * field as its one stop: CRSR puts the cursor on it (the KLN 89 trainer, 2026-12-06 and 2026-12-08: FSS, CTR,
+     * OTH 1, ACT 2). The shared NO_CURSOR_CONTROLLER takes no field and throws
+     */
+    public setModeField(field: ModeField): void {
+        if (this.hasModeStop()) {
+            this.cursorController.setLeadingField(field, () => field.showsCourse(), () => this.modeStopNow());
         }
     }
 

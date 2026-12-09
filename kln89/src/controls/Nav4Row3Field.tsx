@@ -1,6 +1,10 @@
+import {FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
+import {TickController} from "@klncore/TickController";
 import {CyclicField} from "./selects/CyclicField";
+import {CursorLook, showFieldLook} from "./FieldLook";
 import {PageProps} from "../pages/Page";
 import {formatCourse3, formatEte, formatSpeed} from "../data/Format";
+import {isDtkFlashing, shownDtkMag} from "../data/DesiredTrack";
 import {XTK_LEFT, XTK_RIGHT} from "../Screen";
 
 /** The cells of the value right of the marker `>` */
@@ -15,6 +19,14 @@ const MAX_XTK = 99.9;
 const INVALID_XTK = '--.- ';
 /** The narrow `DTK` of two cells before the desired track (docs/font.md, label-dtk) */
 const LABEL_DTK = '\uE016\uE017';
+/** The cells of the value before the three that flash on the DTK choice: the narrow `DTK` */
+const HEAD_CELLS = 2;
+/** The choices, in the order CLR steps them */
+const GROUNDSPEED = 0;
+const DTK = 3;
+const CHOICES = 4;
+/** The class of a text dark on the dark tick (FieldLook) */
+const DARK = 'blink';
 
 /**
  * The cross-track distance of NAV 4's status row 3, five cells: the value in four, the point in a cell of its own, and
@@ -44,19 +56,85 @@ export function formatXtk(xtk: number | null): string {
  * 2. the ETE, NAV 1's, right-aligned (`  :58`, ` 0:01`, ` 2:12`), dashed where NAV 1 dashes it (`--:--`);
  * 3. the cross-track distance and its arrow (formatXtk), in the unit of SET 8 as NAV 1's `Fly` (a call: the field shows
  *    no unit);
- * 4. the desired track: the narrow `DTK` and three digits, magnetic, no degree sign (`086`), NAV 1's DTK. The guide's
- *    note that it shows the OBS course in OBS mode comes with session 13.
+ * 4. the desired track: the narrow `DTK` and three digits, magnetic, no degree sign (`086`), NAV 1's DTK. In Leg mode
+ *    its digits flash, dark on the dark tick, while the course read from the indicator is more than 10 degrees off it,
+ *    as NAV 1's DTK (5-12; design of session 13, section 11; data/DesiredTrack.ts; which cells flash is a call: the
+ *    value, as on NAV 1).
  *
- * The status column renders it (FourLinePage.statusRowField); the page lists it among its children.
+ * **OBS mode** (design of session 13, section 7.3; the KLN 89 trainer, 2026-12-08, report-session-13-obs.md, section 6,
+ * `q6-nav4-clr1..7` and `q6-nav4-dtk-obs`): CLR cycles the groundspeed, the ETE and the cross-track, skipping the DTK,
+ * whose number would be the OBS course the mode field shows (the trainer wins over 3-41 here). A choice on the DTK shows
+ * the groundspeed once OBS mode comes, and the setting becomes the groundspeed with it (a call: the trainer went to `kt`
+ * in its one run, and nothing showed the DTK coming back in Leg mode). One mechanism enforces it, `followMode`, which the
+ * constructor, `render()`, `tick()` and `clear()` call: render and the display tick follow the mode on purpose and write
+ * the setting there, a change of state, not of the DOM. So a NAV 4 built in OBS mode shows the groundspeed too, and the
+ * screen is right whenever NAV 4 shows. OBS mode turned on and off again on another page leaves the setting on the DTK,
+ * which the field never saw in OBS mode (the controller's ruling).
+ *
+ * The status column renders it (FourLinePage.statusRowField); the page lists it among its children. Its value stands in
+ * two elements, the first two cells and the last three, so that the DTK's digits flash alone.
  */
 export class Nav4Row3Field extends CyclicField {
+    private readonly headRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    private readonly tailRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
 
-    constructor(props: PageProps) {
+    constructor(private readonly props: PageProps) {
         const setting = props.userSettings.getSetting('nav4Row3');
         //A stored choice outside the four, from another version, shows the groundspeed (a call)
         const stored = setting.get();
         super([() => groundspeed(props), () => ete(props), () => xtk(props), () => dtk(props)],
-            stored >= 0 && stored <= 3 ? stored : 0, index => setting.set(index as 0 | 1 | 2 | 3));
+            stored >= 0 && stored < CHOICES ? stored : GROUNDSPEED, index => setting.set(index as 0 | 1 | 2 | 3));
+        this.followMode();
+    }
+
+    /** The marker and the value in its two elements; the cursor underlines both, not the marker */
+    public render(): VNode {
+        this.followMode();
+        const text = this.shown();
+        const look = this.isFocused ? 'underlined' : '';
+        return (
+            <span>{'>'}<span ref={this.headRef} class={look}>{text.substring(0, HEAD_CELLS)}</span><span ref={this.tailRef}
+                class={look}>{text.substring(HEAD_CELLS)}</span></span>
+        );
+    }
+
+    public tick(blink: boolean): void {
+        this.followMode();
+        if (!TickController.checkRef(this.headRef, this.tailRef)) {
+            return;
+        }
+        const text = this.shown();
+        const head = this.headRef.instance;
+        const tail = this.tailRef.instance;
+        setText(head, text.substring(0, HEAD_CELLS));
+        setText(tail, text.substring(HEAD_CELLS));
+        showFieldLook(head, this.isFocused, blink, CursorLook.UnderlineStaysLit);
+        showFieldLook(tail, this.isFocused, blink, CursorLook.UnderlineStaysLit);
+        if (!this.isFocused) {
+            //With the cursor on it the field flashes as every data field does
+            tail.classList.toggle(DARK, blink && this.index === DTK && isDtkFlashing(this.props));
+        }
+    }
+
+    /** The next choice; in OBS mode followMode turns a step onto the DTK into the groundspeed, so the DTK is skipped */
+    public clear(): boolean {
+        super.clear();
+        this.followMode();
+        return true;
+    }
+
+    /** In OBS mode a choice on the DTK becomes the groundspeed, the setting with it */
+    private followMode(): void {
+        if (this.index === DTK && this.props.modeController.isObsModeActive()) {
+            this.select(GROUNDSPEED);
+        }
+    }
+}
+
+/** Sets an element's text when it differs */
+function setText(element: HTMLElement, text: string): void {
+    if (element.textContent !== text) {
+        element.textContent = text;
     }
 }
 
@@ -80,6 +158,5 @@ function xtk(props: PageProps): string {
 
 /** NAV 1's DTK: magnetic, none with nothing active */
 function dtk(props: PageProps): string {
-    const active = props.memory.nav.activeWaypoint.getActiveWpt();
-    return LABEL_DTK + formatCourse3(active === null ? null : props.modeController.getDtkOrObsMagnetic());
+    return LABEL_DTK + formatCourse3(shownDtkMag(props));
 }
