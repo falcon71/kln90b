@@ -2407,3 +2407,98 @@ Observed unless marked.)
     range change a frame or more late.
   - Left behind as found: NAV 1, Direct To `A`, FPL 0 empty, position N 42°57.97' W 88°18.09', heading 295°, GS 0;
     NAV 4 AUTO, north up, all menu items off, row 3 on groundspeed; knob pushed, a message pending.
+
+**2026-12-08, session 13 of the KLN 89: Leg and OBS mode, the CDI scale and the magnetic variation** (an agent check
+of about 2 h 15 min on the KLN 89 trainer; every screen read dot by dot, each state from two to eight shots because
+the cursor flashes, the deviation bar sampled on the dot grid; the VM was not started, stopped or reset, the trainer
+was relaunched once on purpose. Cells are counted 0 to 22, the status column is cells 0 to 5, the page area cells 7 to
+22. The active waypoints were the NDB `CLI`, the VOR `BAE`, `KMWC`, `C29` and the user waypoints `A` and `B` (`B` at
+N 0° E 0°, 5331 NM away). All readings, with the screen dumps, are in
+[kln89-trainer-data/2026-12-08/report-session-13-obs.md](kln89-trainer-data/2026-12-08/report-session-13-obs.md); the
+screenshots are in the maintainer's local library of trainer screenshots, `2026-12-08/session-13-obs/`, outside the
+repository. Observed unless marked.)
+- **OBS pressed in Leg mode** puts the cursor on the OBS course in status cells 3-5, with `*CRSR*` as page id, from
+  every ordinary page, with the cursor off or on a page field: NAV 1, NAV 3, VOR 1, SET 2, FPL 0 (high). Exceptions:
+  on the Direct To page and on the NEAREST menu the mode changes but the cursor stays on the page's field (the course
+  not underlined); on the message page OBS closes it and the page beneath comes back with the cursor on the course; on
+  the Duplicate Waypoint page the course and the list row are both drawn underlined (a drawing mix-up, probably a
+  trainer defect). An open ident entry stays drawn: on VOR 1 the typed `C` stayed as an unknown ident; on FPL 0 the
+  pending `A` stayed, but the outer knob and ENT were dead until CRSR or OBS dropped the entry (twice; inferred a
+  trainer defect).
+- **OBS pressed in OBS mode** (back to Leg): with the cursor on the course the cursor goes off; with the cursor off it
+  stays off; with the cursor on a page field it stays there (NAV 1 line 4, NAV 3 zone, VOR 1 ident, NEAREST, NAV 4
+  row 3) except on FPL 0, where it went off from row 1 and from the `>Dis` label (4 of 4) (high).
+- **CRSR in OBS mode** lands on the course on every page tried: NAV 1, NAV 2, NAV 3, VOR 1, APT 1, SET 2 (in Leg the
+  date), OTH 1, OTH 2, OTH 4, CAL 1, ACT 1, FPL 0, NAV 4. The outer knob clockwise from the course goes to the field
+  that follows `Leg` in Leg mode (NAV 1 line 2, NAV 2 `>PRESENT POSN`, NAV 3 zone, VOR 1 and APT 1 ident cell 8, SET 2
+  date, OTH 2 SV field, OTH 4 first row, CAL 1 `Wpt`, FPL 0 row 1); on OTH 1 and ACT 1 of an airport it stays.
+  Counter-clockwise from the course the cursor stops (high).
+- **The course field:** three digits, zero padded (`009`), no degree sign; the digits flash and the underline stays.
+  The inner knob pushed and pulled steps 1° per click; CLR and ENT do nothing. On `Leg` (Leg mode) the inner knob,
+  pulled or pushed, CLR and ENT do nothing; `Leg` flashes the same way (high). NAV 1's Leg-mode `DTK` is blank padded
+  (`DTK  66°`), unlike the course.
+- **NAV 1 in OBS mode:** line 1 the active arrow (cell 15) and the ident, the Direct To symbol (cell 14) gone; line 3
+  blank in cells 7-15, `TK` 16-17 (figure 4-120 confirmed); line 4 cycles `To`, `Fr` (the reciprocal), `Vnv Off` as in
+  Leg (high).
+- **NAV 4 in OBS mode:** the map draws the OBS course line through the active waypoint across the whole map and no
+  plan leg (turning the course turned the line; high). Status row 3 cycles groundspeed, ETE, cross-track and back:
+  the `DTK` choice is skipped (two full cycles, high), and a row 3 left on `DTK` shows the groundspeed after OBS (one
+  run).
+- **D-> twice:** in Leg mode the title stays `DIRECT TO:` (three presses). In OBS mode every D-> toggles `DIRECT TO:`
+  and `ACTIVATE:` (cells 9-17), also with the cursor off. ENT on a blank `ACTIVATE:` field returns to the page beneath
+  with nothing changed. CRSR turns the cursor off as on the Direct To page (dashes, status row 3 `DIR`). ACTIVATE works
+  for a waypoint not in FPL 0 (KMWC with FPL 0 empty): one ENT, straight to NAV 1, the true course kept (high).
+- **SET 2 `Mag Var`:** `>Auto` with `>` in cell 16 and `Auto` 17-20; manual `> 0°E`, `>12°W`: the value right aligned to
+  cell 18 and blank padded, the degree sign 19, `E`/`W` 20. CLR toggles Auto and manual and acts at once; manual comes
+  back with the last manual value. An entry opens on the first inner click as `0_°_` (tens in reverse, 0 to 9, 9 wraps
+  to 0), the outer knob goes on to the ones (first click 0) and to `E`/`W` (first click `E`); the value applies only at
+  ENT (the course did not move during the entry), and ENT drops the cursor focus (the known defect of 2026-10-11).
+  Messages, lasting (steady `M` after reading, flashing before): a nonzero manual value `*Nav Data Referenced To` /
+  ` User-Defined Mag Var`; manual 0 replaces it with `*Nav Data Referenced` / ` To True North`; back to Auto removes the
+  message at once. With a manual value and a VOR active in OBS mode the course used the VOR's published variation and
+  the page listed `*Mag Var for Published` / ` VOR Being Used` alone (high, one run each).
+- **`*OBS Waypoint > 200nm`** came at once with OBS mode on a waypoint 5331 NM away (ACTIVATE in OBS, and OBS pressed
+  with a Direct To active), as a lasting message (steady `M` after reading), and went at OBS back to Leg. The 200 NM
+  threshold itself was not approached.
+- **CDI scale:** the inner knob on `>CDI Scale:5.0nm` steps 5.0, 1.0, `.30` clockwise and wraps both ways; in km `9.3`,
+  `1.9`, `.56`. The choice is kept over OBS on and off, a Direct To and page changes; a relaunch came back at 5.0, but
+  the same relaunch also brought back km units set earlier and dropped the Direct To, so "not kept" is low-medium.
+  `Fly R 0.14nm` stayed the same at every scale; the bar stood +0.5, +4.5 and +15.5 dot columns right of the center at
+  5.0, 1.0 and 0.3, against +1.0, +4.9 and +16.3 for full scale at the fifth dot (five dots 7 columns apart each side).
+- **A full FPL 0 in OBS mode:** with waypoint 2 active the inner knob on a row asked the make-room question; with
+  waypoint 1 active it showed `Fpl Is` / ` Full ` (one run each; the in-use rule of session 10 holds, with the active
+  waypoint the only one in use in OBS mode, inferred).
+- **`No Act Wpt`:** `No Act` / ` Wpt  ` in reverse video over status cells 0-5 of rows 2 and 3, steady, about 3.6 s or
+  more; the second OBS press silent (as 2026-11-25).
+- **`Leg` as a cursor stop (Leg mode):** reached by the outer knob counter-clockwise on NAV 3, OTH 2, CAL 1, ACT 2 of an
+  airport, USR 1 and USR 0; OTH 1's only stop. Not reachable on the Duplicate Waypoint page (the knob stops at row 1)
+  nor on the approval page after ENT on an ident, where the outer knob left the page and dropped the Direct To (Leg and
+  OBS mode). The SID/STAR waypoint type question was not tried (the demo database raises none, 2026-11-01).
+- Side readings: `CLI` is an NDB; a pending `*GPS Course is` message was recomputed when the variation changed (2° to
+  355°); in OBS mode the FPL 0 `Dis` column shows only the active waypoint; autofill after the first character again
+  failed in several entries (2026-12-07).
+- Not seen: the ones digit's wrap and the outer knob counter-clockwise in the Mag Var entry, the 200 NM threshold, a
+  clean relaunch check of the CDI scale.
+- Left behind: the trainer maximized on NAV 1, Leg, cursor off, knob pushed, the Direct To `CLI` active, FPL 0 empty,
+  Mag Var Auto, CDI scale 5.0, SET 8 `nm-kt`, NAV 4 at 160, north up, row 3 on groundspeed, as found. Changed: no
+  message pending (the found one was read), SET 1 heading 005 (found 355); FPL 0 was filled and emptied again, and the
+  user waypoint `BAE`, created for the Duplicate Waypoint page, was deleted again.
+- **Follow-up, the same day** (about 75 minutes more after the relaunch; readings in the report's section "Follow-up";
+  screenshots in `2026-12-08/session-13-obs-followup/`; GS 0, `Auto` against a manual 20° E, the local `Auto` value
+  about 5° W):
+  - **A manual variation moves every bearing, course and radial by the difference** (NAV 1 `DTK`, `To` and `Fr`, the
+    `To` and `Fr` of NDB 2 and USR 1, the `To` of VOR 2, FPL 0's active `Dtk`, the SET 1 heading, and the radial of
+    INT 2 and USR 2 from an airport Ref, by the difference to the `Auto` value at the Ref). **Anything that belongs to
+    a VOR stays:** VOR 2's `Fr` radial and `Mag Var` line, NAV 2's radial from a VOR, the INT 2 and USR 2 radial from a
+    VOR Ref. APT 4's runway numbers stay (high). `TK` was not read (GS 0).
+  - **FPL 0's `Dtk` of the later legs was not recomputed at a variation change**, only the active row; the later rows
+    changed at the next plan edit and then stayed through a change back to `Auto`, 30 s and a page change (inferred:
+    computed at a plan change; whether that is the unit or a trainer defect is open).
+  - **No `GPS Course is` message from OBS mode:** a Direct To in OBS mode (course 279 -> 017), ACTIVATE, a quick 25°
+    turn of the OBS course, and OBS -> Leg on the TO side (DTK 281 -> 301) and on the FROM side (re-oriented onto an
+    FPL 0 leg) raised none; a Leg-mode Direct To right after did (high).
+  - **FPL 0's column in OBS mode:** only the active waypoint's row has a value in `Dis`, `ETE`, `UTC` and `OBS` (the
+    OBS course); the later rows are blank, not dashed; Leg mode fills them (high, at GS 0). In OBS mode the FROM mark
+    is gone and the active row has the Direct To's arrow.
+  - Left behind as found: NAV 1, Leg, Direct To `CLI` with its message pending, FPL 0 empty, Auto, CDI 5.0, nm, SET 1
+    GS 0 heading 355.
