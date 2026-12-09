@@ -10,7 +10,7 @@ import {Scanlists} from "@klncore/data/navdata/Scanlist";
 import {MessageHandler} from "@klncore/data/MessageHandler";
 import {KLN90BUserSettings} from "../settings/KLN90BUserSettings";
 import {Hardware} from "../Hardware";
-import {MSA} from "../services/MSA";
+import {MSA} from "@klncore/services/MSA";
 import {Vnav} from "../services/Vnav";
 import {ModeController} from "@klncore/services/ModeController";
 import {Database} from "@klncore/data/navdata/Database";

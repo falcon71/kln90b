@@ -1371,7 +1371,7 @@ active waypoint while `navmode` is an OBS mode).
 - `AltAlert` keeps its state (armed, reaching, reached, and the SEL it belongs to) in `memory.navPage`, so a power-on
   resets it. A SEL of 0 means no altitude selected, and the alert stays silent (#518). ALERT OFF resets it to armed, so
   switching it on again starts as a new SEL does; a lost altitude input keeps it (#519).
-- `MSA` is a lat/lon 1-degree grid from `Assets/msa.json` (`[lat+56][lon+180]`); `getMSAForRoute` gives the ESA.
+- `MSA` (in `klncore/src/services`) is a lat/lon 1-degree grid from `Assets/msa.json` (the file is `klncore/assets/msa.json`, shipped by the build) (`[lat+56][lon+180]`); `getMSAForRoute` gives the ESA.
 - `Timers` keeps the flight timer (GS > 30 kt or power-on, depending on the `flightTimer` setting) and the persisted
   `totalTime`.
 

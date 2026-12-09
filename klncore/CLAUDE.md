@@ -155,6 +155,10 @@ What is in `src/` now:
   SDK sound server for one tone at a time (`kln_short_beep`, `kln_long_beep`, which the aircraft's `sound.xml` must
   declare) and plays the next when the sim reports the end of the previous one. The unit passes what it reads of itself
   as options. `testing/sounds.ts` records the tones of a generator.
+- `services/MSA.ts`: the minimum safe altitude of a position and the ESA of a leg or a route, from the one degree grid
+  `assets/msa.json` (KLN 90B 3-33, KLN 89 3-33). `init(basePath)` loads `coui://<basePath>/Assets/msa.json`; both units
+  ship the file there, beside the ephemeris file, through the rollup plugin `copyMsa` of `tools/msaAsset.mts`
+  (`MSA_SOURCE` is the file's path). `testing/sim/FakeXhr.ts` serves it from `assets/`, not from a unit's resources.
 - `settings/RemarksManager.ts`: the airport remarks, keyed by the waypoint's ICAO (#562). The unit passes the settings
   of its slots, their number and the line length (KLN 90B 3-47: 100 airports, lines of 11; the KLN 89 keeps 100
   waypoints with lines of 16, its trainer over the 14 of KLN 89 3-50). `migrate` converts the ident-keyed slots of

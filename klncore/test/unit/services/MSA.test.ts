@@ -3,12 +3,17 @@ import {beforeAll, describe, expect, it} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {GeoCircle, GeoPoint} from '@microsoft/msfs-sdk';
 import {legLatitudeRange, MSA} from '../../../src/services/MSA';
-import {distanceNm, pointFrom} from '@klncore/testing/flight/geo';
+import {installFakeXhr} from '../../../testing/sim/FakeXhr';
+import {MSA_SOURCE} from '../../../tools/msaAsset.mjs';
+import {distanceNm, pointFrom} from '../../../testing/flight/geo';
 
 const BASE_PATH = 'html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B';
 
+// The grid comes from klncore/assets, whatever resources folder the fake is given
+installFakeXhr({resourcesDir: '.'});
+
 describe('MSA with duplicate waypoints (#8 4cbe2b5)', () => {
-    // The grid value is read from the first-degree grid in resources/.../Assets/msa.json (row 47 + 56, column 8 + 180).
+    // The grid value is read from the first-degree grid in klncore/assets/msa.json (row 47 + 56, column 8 + 180).
     // It is data the project ships and no manual page states it, so the value is characterization.
     it('(characterization) gives the grid value of the cell around 47.5N 8.5E', async () => {
         const msa = new MSA();
@@ -35,10 +40,10 @@ describe('MSA with duplicate waypoints (#8 4cbe2b5)', () => {
 
 // 3-33: the MSA is the Grid MORA of the one degree by one degree sector around the position, dashed where it is not
 // defined; the ESA is the highest sector MSA from the present position to the active waypoint (and on along FPL 0 in
-// Leg mode). The project ships its own grid (resources/.../Assets/msa.json, generated from a DEM, see MSA.ts), which
+// Leg mode). The project ships its own grid (klncore/assets/msa.json, generated from a DEM, see MSA.ts), which
 // the service reads through FakeXhr. Expected values come from the file, read here with fs, never from the service.
 
-const GRID: number[][] = JSON.parse(readFileSync(`resources/${BASE_PATH}/Assets/msa.json`, 'utf-8'));
+const GRID: number[][] = JSON.parse(readFileSync(MSA_SOURCE, 'utf-8'));
 
 /**
  * The file entry of the sector whose south-west corner is (lat, lon), whole degrees. The layout (row 0 = 56S, column 0

@@ -52,6 +52,12 @@ describe('KLN89B instrument', () => {
         expect(fs.existsSync(`${PACKAGE}/Assets/gps_ephemeris.json`)).toBe(false);
     });
 
+    it('ships msa.json from the core in the Assets folder of the instrument, beside the ephemeris file', () => {
+        expect(fs.readFileSync('rollup.config.mjs', 'utf8')).toContain('copyMsa(`${buildTargetDir}/${EPHEMERIS_ASSETS_DIR}`)');
+        // The core ships the file; a copy in the resources would be copied into the package too
+        expect(fs.existsSync(`${PACKAGE}/Assets/msa.json`)).toBe(false);
+    });
+
     it('ships the emptied gps_sbas.json of the KLN 90B, so that the receiver adds no WAAS satellite', () => {
         expect(JSON.parse(fs.readFileSync(`${PACKAGE}/Assets/gps_sbas.json`, 'utf8'))).toEqual([]);
     });

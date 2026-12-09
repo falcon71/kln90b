@@ -11,6 +11,7 @@ import {
 	writePackagedEphemeris
 } from "../klncore/tools/ephemeris.mts";
 import {KLNCORE_FILTER_ROOT, klncoreAlias} from "../klncore/tools/rollupKlncore.mjs";
+import {copyMsa} from "../klncore/tools/msaAsset.mts";
 import {writePackageLayout} from "../klncore/tools/packageLayout.mts";
 import {coherentSyntax} from "../klncore/tools/coherentSyntax.mts";
 import {EPHEMERIS_ASSETS_DIR} from "./tools/packageFiles.mts";
@@ -78,6 +79,8 @@ export default {
 		// The map's glyph table is imported as text
 		glyphsAsText(),
 		resolve(),
+		// msa.json of the core, beside the ephemeris file
+		copyMsa(`${buildTargetDir}/${EPHEMERIS_ASSETS_DIR}`),
 		copyResourcesAndUpdateManifest({
 			outputPath: buildTargetDir,
 		}),

@@ -99,7 +99,7 @@ import {FlightplanStore, StoredFlightplans} from "@klncore/data/flightplan/Fligh
 import {KLN90B_DELETED_MESSAGES, KLN90BUserFlightplansSettings, NUM_FLIGHTPLANS} from "./settings/KLN90BUserFlightplans";
 import {Hardware} from "./Hardware";
 import {Timers} from "./services/Timers";
-import {MSA} from "./services/MSA";
+import {MSA} from "@klncore/services/MSA";
 import {Vnav} from "./services/Vnav";
 import {VnavAlert} from "./services/VnavAlert";
 import {TemporaryWaypointDeleter} from "./services/TemporaryWaypointDeleter";

@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import {describe, expect, it, vi} from 'vitest';
 import {readFileSync} from 'node:fs';
+import {MSA_SOURCE} from '@klncore/testing/sim/FakeXhr';
 import {bootUnit, settle} from '../../../harness/boot';
 import {airport} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
@@ -11,8 +12,7 @@ import {activeIdent} from '../../../harness/readers';
 // FPL 0 to the destination. Except for the test of the route part, all waypoints and the aircraft lie in the one sector
 // from 47N 8E, so the expected ESA is that sector's value whatever the leg sampling does (#97, the 40 NM sampling gap).
 // The values are read from the shipped grid.
-const GRID: number[][] = JSON.parse(readFileSync(
-    'resources/html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B/Assets/msa.json', 'utf-8'));
+const GRID: number[][] = JSON.parse(readFileSync(MSA_SOURCE, 'utf-8'));
 const SECTOR_47N_8E = GRID[47 + 56][8 + 180];
 const SECTOR_46N_8E = GRID[46 + 56][8 + 180];
 

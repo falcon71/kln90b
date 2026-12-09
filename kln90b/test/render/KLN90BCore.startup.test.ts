@@ -7,7 +7,7 @@ import {EVT_ENT, EVT_POWER_OFF, EVT_POWER_ON} from '../../src/HEvents';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {defaultNavdata} from '../harness/fixtures';
 import {Screen} from '../harness/render/screen';
-import {MSA} from '../../src/services/MSA';
+import {MSA} from '@klncore/services/MSA';
 
 // The source is the fix commit, not a manual page. The harness test bootFailure.test.ts holds the catch on the
 // propsReady chain (a facility client whose nearest search rejects, which fails after init() has returned). Here the
