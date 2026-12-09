@@ -44,7 +44,7 @@ export type KLN89BUserSettingsTypes = CoreUserSettingsTypes & {
     busAlertEnabled: boolean;
     /** SET 11: the step 0 to 9 of the display's minimum brightness; 4 is the default (3-9, 3-10 figures 3-25 and 3-26; the KLN 89 trainer, 2026-12-09, for the kept setting) */
     minBrightness: number;
-    /** The reserve fuel of the Fuel on Board page, in the unit of the fuel computer, kept over a power cycle (design of session 16) */
+    /** The reserve fuel of OTH 7 and OTH 8, in the unit of the fuel computer, kept over a power cycle (design of session 16, section 11) */
     fuelReserve: number;
     /** CAL 1: whether the trip runs on a flight plan (design of session 15, section 8) */
     calTripFpl: boolean;
@@ -238,7 +238,7 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
                 defaultValue: 4,
             },
             {
-                name: "fuelReserve", //The reserve fuel of the Fuel on Board page, in the unit of the fuel computer
+                name: "fuelReserve", //The reserve fuel of OTH 7 and OTH 8, in the unit of the fuel computer
                 defaultValue: 0,
             },
             {

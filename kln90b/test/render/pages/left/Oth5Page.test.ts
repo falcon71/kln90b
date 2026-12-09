@@ -39,7 +39,7 @@ describe('OTH 5 page', () => {
     });
 
     // A call: the KLN 90B passes 99999 as the largest entry (#531), through the unit's own sensors
-    it('clamps an entry on the unit own fuel computer to 99999 (#531)', async () => {
+    it("clamps an entry on the unit's own fuel computer to 99999 (#531)", async () => {
         const unit = await bootUnit({panelXml: panelXml(fuelComputer({unit: 'LB', fob: false}))});
         unit.props.sensors.in.fuelComputer.enterFob(123456);
         expect(unit.props.sensors.in.fuelComputer.fob).toBe(99999);

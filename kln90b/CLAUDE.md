@@ -135,8 +135,8 @@ change what they mean; add new ones instead:
   ICAO region `XX` = user, `XY` = temporary) with the sim database. Both, with `IcaoBuilder`, `Database` and
   `PendingCalls`, are in the core (`@klncore/data/navdata/…`, `@klncore/services/PendingCalls`); the tests' navdata
   fakes (`MemoryFacilityClient`, the builders) are in `klncore/testing/navdata/`.
-- **Inputs:** `SensorsIn` holds the core's `Airdata` and `IndicatorInputs` (`@klncore/inputs/…`), which read through
-  the core's input ports; `Interconnect` implements the core's `AircraftInputPorts`.
+- **Inputs:** `SensorsIn` holds the core's `Airdata`, `IndicatorInputs` and `FuelComputer` (`@klncore/inputs/…`),
+  which read through the core's input ports; `Interconnect` implements the core's `AircraftInputPorts`.
 - **UI:**
     - `MainPage.tsx` keeps a page stack for each side plus an overlay stack for full-screen pages
       (MSG, Super NAV 1/5, SET 0).

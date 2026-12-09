@@ -255,7 +255,7 @@ describe('OTH 8, the endurance', () => {
         expect(pageRows(unit)).toEqual(['Fuel Reserv:0030', 'Endurance   3:12', 'Range      384nm', 'NM/LB        4.0']);
     });
 
-    it('range and efficiency are dashed at a groundspeed of 2 or less, the endurance stays (a call)', async () => {
+    it('range and efficiency are dashed at a groundspeed of 0, the endurance stays (a call)', async () => {
         sim().set('ENG FUEL FLOW PPH:1', 'Pounds per hour', 30);
         const {unit} = await fuelUnit({unit: 'LB'}, {[KEY + 'fuelReserve']: 30}, 1, 126);
         await toOth(unit, 8);

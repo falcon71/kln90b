@@ -133,8 +133,9 @@ export class Cal7Page extends FourLinePage {
             //Computed from the TAS shown (design, section 13)
             const tasShown = speedFieldValue(this.props.userSettings.getSetting('cal7Tas').get(), unitFormat);
             const tasKt: Knots = unitFormat.speedToKt(tasShown);
-            //The input's heading is read by the core's IndicatorInputs (Real unit: RS-232 IN bytes 100-102, KLN 90B IM A-13, and the
-            //KLN 89's counterpart); it is magnetic
+            //The input's heading is read by the core's IndicatorInputs; it is magnetic. Real unit: the KLN 89 takes it
+            //over RS-232 IN only, P891 pin 1, inside the fuel/air data format C or D (IM 2-68, appendix A, A-1 to
+            //A-7); the KLN 90B's counterpart is its RS-232 IN bytes 100-102 (KLN 90B IM A-13)
             const headingMag = headingAvailable && this.props.indicator.headingGyro !== null ? this.props.indicator.headingGyro : this.heading();
             const headingTrue = this.props.magvar.magToTrue(headingMag);
             const groundspeed = gps.groundspeed;

@@ -95,7 +95,8 @@ What is in `src/` now:
 - `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with
   `KLNFacilityRepository`, the user waypoints of the unit, and `IcaoBuilder` has the ICAO conventions of the user and
   temporary waypoints. `Database` gives the cycle of the navdata: whether it is current, its expiration as a
-  `TimeStamp`, and the KLN 90B's text of the expiry date. `DatabaseVor.ts` says which VORs are part of the database
+  `TimeStamp`, the KLN 90B's text of the expiry date, and the cycle's ident `YYCC` (`cycleIdent`, which the KLN 89's
+  OTH 6 shows). `DatabaseVor.ts` says which VORs are part of the database
   (`isInDatabase`, `firstInDatabase`: no localizer, VOT or TACAN). `Scanlist.ts` holds the scan lists of the waypoint
   pages: `Scanlists` builds the lists of the types the unit passes (all five by default, as the KLN 90B uses it; a type
   not built is an empty list that never searches), and `getNextWithPrefix` steps within the idents of a prefix (the KLN
@@ -182,7 +183,12 @@ What is in `src/` now:
 - `inputs/`: the aircraft inputs as values. `Airdata` (the pressure and indicated altitude, the barometer setting, the
   air data) and `IndicatorInputs` (the selected course, the heading, whether the GPS is displayed) tick on the
   calculation tick of the unit. They read through the ports of `InputPort.ts` and the settings of `InputSettings.ts`
-  (below).
+  (below). `FuelComputer` (moved from the KLN 90B's `Sensors.ts` in session 16 of the KLN 89) is the fuel management
+  computer of the RS-232 input: the fuel on board, the flows and the fuel used in the configured unit, and an entered
+  fuel on board counted down by the fuel used (#530), kept in the core's settings `fuelOnBoard` and `fuelUsedSample`.
+  It reads the settings of `FuelComputerSettings.ts` (with the enums `FuelUnit` and `FuelType`), which each unit's
+  plane settings meet, and takes the largest entered fuel on board as an option (`maxFob`: 99999 on the KLN 90B, KLN
+  90B 5-40; 9999 on the KLN 89, its trainer).
 - `font/GlyphTable.ts`: the one parser of the units' glyph tables (`parseGlyphs`), which their font builds, their
   tests and the maps at runtime use (#576). It has no import, so that the build tools load it through Node's type
   stripping. Each unit passes the evidence words its tables may name and the rows of a picture.

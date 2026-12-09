@@ -253,6 +253,9 @@ The trainer record has the details and the dates. In brief, so that no session s
 - **The database** covers the region around Chicago only and has no SID.
 - **Flying:** the aircraft moves only in the take-home mode of SET 1 and always intercepts the route, so a pass
   abeam or a deliberate offset cannot be flown.
+- **Fuel and air data:** the trainer feeds no fuel flow, no fuel used and no air data, so every computed value of the
+  fuel and air data pages reads as dashes, and it has no heading input; it has no data loader either, so SET 3 never
+  gets past `In progress...` there.
 - **Kept data:** the trainer does not model the time a unit is off, so a rule that depends on how long the power was
   off (the 5 minutes of 4-47) comes from the guide. What it keeps over a relaunch, the unit keeps (CLAUDE.md, "The
   target"; the maintainer, 2026-12-09).
@@ -280,7 +283,7 @@ design says that it is one.
 | 13 | Leg and OBS mode, CDI scale, magnetic variation | done, 2026-12-09 |
 | 14 | Altitude pages, altitude alerting and VNAV | done, 2026-12-09 |
 | 15 | Calculator pages | done, 2026-12-09 |
-| 16 | The remaining SET and OTH pages | open |
+| 16 | The remaining SET and OTH pages | done, 2026-12-10 |
 | 17 | Airspace alerting and the message audit | open |
 | 18 | Loading approaches | open |
 | 19 | Flying approaches | open |
@@ -1867,6 +1870,86 @@ every power-on; and a flight test of CAL 7's wind. Against the plan and the road
 
 ### 16. The remaining SET and OTH pages
 
+**Done 2026-12-10** on the branch `kln89-session-16`. The design is
+[docs/superpowers/specs/2026-12-09-session-16-set-oth-design.md](superpowers/specs/2026-12-09-session-16-set-oth-design.md),
+the plan [docs/superpowers/plans/2026-12-09-session-16-set-oth.md](superpowers/plans/2026-12-09-session-16-set-oth.md),
+and [docs/architecture.md](architecture.md) describes what was built (Core 1, 2, 4, 5, 8, 15 and 18, UI 0, UI 2, UI 7
+to UI 9, UI 13, UI 14 and Part 3). The core changed first, each change a commit of its own:
+
+- **The cut:** the KLN 90B's `FuelComputer` in `Sensors.ts` was cut free of its plane settings, its `Interconnect` and
+  its user settings: the core declares `FuelComputerSettings` with the enums `FuelUnit` and `FuelType`, the port is the
+  core's `rs232In`, the settings `fuelOnBoard` and `fuelUsedSample` joined `CoreUserSettingsTypes`, and the largest
+  entered fuel on board became the option `maxFob` (99999 on the KLN 90B, #531).
+- **The move:** `FuelComputer` moved to `klncore/src/inputs/FuelComputer.ts` with its tests, which passed with no
+  assertion changed; tests of its power-off store and its failed input followed in the core. The core's `Database`
+  gained the cycle's ident (`cycleIdent`) for OTH 6.
+
+The KLN 89 then has every page of SET and OTH that no earlier session built, and the inputs behind them: the
+`panel.xml` keys of the fuel computer, the air data computer, the heading input and the bus monitor, with the runtime
+override `L:KLN90B_HeadingInput`; the fuel computer of the core, with the full fuel quantity from the aircraft's
+capacity by default and the aircraft's fuel entered at a start with the engine running; SET 3 as far as
+`Data Loader Not Ready`; SET 10 with the bus monitor and `Low Bus Voltage`; SET 11 and the display's brightness by
+`AMBIENT LIGHT SENSOR` on the lit layer only; OTH 6; the OTH pages by the configuration, with the fuel pages OTH 7 to
+10 and the air data pages after them; the Fuel on Board page of the start-up; NAV 4's heading up; CAL 7 with the
+heading input; and tests of ALT 1 and the Self Test page with an air data barometer. Against the plan and the
+roadmap's block:
+
+- **For the maintainer at the close:**
+    - **Seen in the sim before the build:** the brightness, whose curve the maintainer tuned on a prototype in the Black
+      Square Turbine Duke through the debugger on 2026-12-09 (the prototype's worktree `build/proto-dim` and branch
+      `kln89-s16-dim-prototype` are removed at the close). The built class was not seen in the sim, nor any page of
+      the session; a look at SET 11 by night and day, at the fuel pages with a fuel computer configured, and at NAV 4's
+      heading up is the check that is left.
+    - **A rule of the KLN 89's own:** the KLN 90B ignores the fuel keys without `Input.FuelComputer.IsInterfaced` and
+      `BaroSource` without the air data computer without a word; the KLN 89 reports them as problems. The design first
+      took the KLN 90B's behavior for that rule and was amended in the build (8f60635b).
+    - **The released KLN 90B** changed only by the cut and the move of its fuel computer, which change no behavior.
+- **The maintainer's decisions of the session** (the brainstorming of 2026-12-09): the fuel computer moved to the
+  core (approach 1 of the design); the block kept whole; SET 3 by the guide's pages to `Data Loader Not Ready` with the
+  guide's key; SET 10's voltage from a SimVar the aircraft names, 0 V dashed and no reading; SET 11's photocell
+  `AMBIENT LIGHT SENSOR` with the tuned curve, the root opaque; OTH 6 in Rev 4's long format with the package's
+  version and the AIRAC cycle; **the heading tied to the air data computer** (the builder check of the design): the
+  KLN 89 takes its heading only inside the air data formats of its RS-232 input, so `Input.HeadingInput` without
+  `Input.Airdata.IsInterfaced` is a problem and the override takes effect only with both; and the fuel on board of a
+  start with the engine running taken from the aircraft's fuel.
+- **The rulings of the build** (the ledger of the session): `FuelType` kept its values `Avgas`, `JetA1` and `JetB`, the
+  plan's were wrong; the parsed heading flag is `input.headingConfigured` and the core's `input.headingInput` the live
+  one `SimVarSync` sets; the full fuel's default is the capacity times `FUEL WEIGHT PER GALLON` through
+  `convertFromPounds`, one conversion for every unit; the engine-running fuel on board is entered after
+  `forceReadyToUse()` has returned, because its power event reads the stored value; the placeholder tests that used SET
+  3 moved to SET 7 (session 17); `stepMinimum(0)` is 0.30696 by the formula, the plan's value miscomputed; the fuel
+  pages' valid groundspeed is a fix and more than 2 kt, the engine's threshold of an ETE, and a flow of 0 or less is
+  none; OTH 7's arrow does not flash during the waypoint alert; HDG kept without a heading draws as north up, steps to N
+  clockwise and to TK counter-clockwise, and NAV 4 stays available then. The cells of SET 3, SET 10, SET 11, the fuel
+  pages, the air data pages and the Fuel on Board page are the ledger's rulings from the figures and the trainer.
+- **Settled by the build** (design, section 18): `data/BusMonitor.ts`, `services/BrightnessManager.ts` and
+  `data/FuelPlanning.ts`; the bus monitor a calculation tickable right after `InputsTick` with a lasting `FlagMessage`
+  (exported from `ModeMessages.ts` for it); the fuel computer ticked in `InputsTick` after the air data; an air data
+  page carrying its number from the configuration in its constructor; the groundspeed threshold above.
+- **Deviations from the plan's files:** `MainPage.replaceOverlayPage`, the Data Base page's hand-over to the Fuel on
+  Board page; `resultValue` exported from `CalAirPages.tsx` for the air data page's Prs and Den.
+- **Existing tests changed:** on the KLN 90B the fuel computer's `Sensors.test.ts` moved to the core as
+  `klncore/test/unit/inputs/FuelComputer.test.ts` (its two construction sites took the new argument in the cut, its
+  assertions unchanged; new cases followed), and OTH 5 gained a case of its limit; in the core `Database.test.ts`
+  gained cases. On the KLN 89
+  `Cursor.test.ts`, `PageSelection.test.ts` and `PageStacks.test.ts` (their placeholder from SET 3 to SET 7),
+  `PageTrees.test.ts` (the slots built), `KLN89BUserSettings.test.ts`, `Storage.test.ts` and `Hardware.test.ts` (the
+  new keys and the LVar) and `InputsTick.test.ts` (the fuel computer in the order); the tests of the overrides, NAV 4,
+  CAL 7, ALT 1 and the Self Test page gained cases.
+- **"Left for later" under session 16:** every entry is done (the Fuel on Board page, NAV 4's heading up, the keys of
+  the air data computer and the heading input with the override, SET 10's monitor, ALT 1 and the Self Test page with an
+  air data barometer held by tests, CAL 7 with the heading input, and the kept values of SET 10 and SET 11). New
+  entries: the calls of the session, a known limit of AUTO, and its untested paths.
+- **The trainer check of the session** (2026-12-09, before the design): in
+  [the trainer record](../../docs/kln89-trainer-record.md) (the block of session 16), with its report
+  `docs/kln89-trainer-data/2026-12-09/report-session-16-oth.md`. The trainer feeds no fuel flow and no air data, so
+  every computed value read as dashes.
+- **The tick cost** was not measured: the bus monitor and the fuel computer add a few SimVar reads to the calculation
+  tick and the brightness one to the display tick (design, section 16).
+- **Done when:** every page number of SET and OTH shows its page in each of the four configurations of the fuel and air
+  data computers (`OthPages.test.ts`).
+- **The calls of the session** are in "Left for later" ("No source: the calls of session 16").
+
 **Goal:** every SET and OTH page that no earlier session built.
 
 - **Guide:** 2-5 to 2-8 (SET 3), 3-67 to 3-68 (SET 10), 3-9 (SET 11), 3-66 (OTH 6), 3-7 (Fuel on Board page), 4-41
@@ -2034,28 +2117,6 @@ issue.
 ### Unfinished work
 
 What a session could not finish, under the session that will take it.
-
-**Session 16:**
-
-- The Fuel on Board page of the start-up (3-7).
-- The heading-up orientation of NAV 4 (`HDG`, 3-43), with the heading input: the menu offers north, DTK and TK up until
-  then, as the trainer, which has no heading input, shows (design of session 12, section 2).
-- The `panel.xml` keys of the air data computer and of the heading input; `KLN89BPlaneSettings` holds them as
-  constants until then (none of either). With the heading input, decide whether the KLN 89 gets a runtime override of
-  it, as the KLN 90B's `L:KLN90B_HeadingInput` (design of session 9, section 2); `SimVarSync` has none until then.
-- The power monitor of SET 10 (design of session 9, section 2): the bus voltage reaches the unit only as the bool of
-  `Input.ElectricitySimVar` until then.
-- ALT 1 and the Self Test page with a barometer from the air data computer: their barometer field turns read-only
-  (`baroSource` other than 0, as the KLN 90B's ALT page), so that ALT 1 has `Leg` as its one stop and the Self Test
-  page `Ok?`. No test holds either while the air data computer is a constant (design of session 14, section 8.1; the
-  review of session 14).
-- CAL 7 with a heading input (4-29): line 2 (`Hdg:`) is blank and no cursor stop, and the wind takes the input's
-  heading in place of the entered one, as the KLN 90B's `Cal3Page` does with `isHeadingAvailable()`, also when the
-  input comes and goes while the page shows (#458). `Cal7Page` reads only the entered heading until then, because
-  `headingInput` is a constant `false` (design of session 15, section 2; the maintainer, 2026-12-09: with the heading
-  input, which touches more than this field).
-- Kept over a relaunch, as the trainer shows (2026-12-09, `report-session-15-set9.md`): SET 10's alert voltage and SET
-  11's minimum brightness, so both are user settings when built; SET 11 labels its factory value 4 `4 Default`.
 
 **Session 17:**
 
@@ -2439,6 +2500,28 @@ rounding); the meter factor (CAL 4's Prs of Ind 30420 m at 1023 mB: the trainer 
 the cut of a density altitude of six characters to five (one reading); the wind's rounding against its truncation;
 and what the guide's figures 4-91 and 4-92 show as the headwind, against the trainer's groundspeed less the TAS.
 
+**No source: the calls of session 16** (design, sections 6 to 14, the ledger of the build and the build). They stay as
+built until a source says otherwise: SET 3 following the guide's pages with the guide's key where the trainer shows its
+own key and a flashing `In progress...` that never ends, its `Update pub DB?` flashing as a prompt where the trainer
+marks nothing, `Data Loader` / `Not Ready` centered in rows 1 and 2, nothing erased and no check that the aircraft is
+on the ground, and the page back on its first screen whenever it is shown; SET 10's reading of 0 V or less or above
+99.9 V dashed and taken as no reading, so that it neither starts nor keeps the alert's delay, `Low Bus Voltage` gone at
+the tick after the voltage recovers or the alert is switched off, and the cells of a voltage other than the trainer's
+28.0; the brightness curve, the maintainer's tuning, not the guide's, full brightness without the sensor, and the ease
+from the smoothed value after a power-off; OTH 6's host number from the package's version, its receiver number the
+figure's, and its data base number a fictional worldwide class `23-088` with the AIRAC cycle; the formats of the fuel
+values from the guide's figures in the widths of the trainer's dashes, the unit label where the figures show it, the
+valid groundspeed above 2 kt with a fix, a flow of 0 or less as none, a negative landing or extra fuel with its `-`, a
+value too wide dashed, the endurance `0:00` with the reserve above the fuel on board and dashed from 100 hours, the
+efficiency with one decimal below 100, `km/` in km, the flows and the fuel used rounded to whole units and more than two
+engines summed; OTH 7's destination arrow not flashing during the waypoint alert, where the waypoint pages' arrow does;
+the Fuel on Board page's unit label from cell 13, and no such page at a start with the engine running, whose fuel on
+board is the aircraft's fuel; the full fuel's default the aircraft's capacity; the air data page's head- or tailwind as
+the groundspeed less the TAS (as CAL 7), its layout following the heading from tick to tick, a value too wide dashed;
+NAV 4's HDG up drawing as north up while the heading is lost, the setting kept, the item `---°`, the knob going to N
+clockwise and TK counter-clockwise, and NAV 4 staying available then; and the KLN 89 reporting the fuel keys and
+`BaroSource` without their computer, where the KLN 90B ignores them.
+
 **No session: a test.**
 
 - No test runs a scan step whose scan list rejects. By the code the error reaches the error page and the next step
@@ -2605,6 +2688,17 @@ and what the guide's figures 4-91 and 4-92 show as the headwind, against the tra
       hold its constants better.
     - The power-cycle test's carry of the alarm's armed flag and of CAL 8's waypoint are equivalent mutants: the reset of
       the alarm's minute and of the entered flag forget them too.
+- Session 16's untested paths (the reviews of 2026-12-09 and 2026-12-10):
+    - CAL 7's first frame before its first display tick: the page sets `headingShown` in its constructor, and no test
+      renders it with a heading before a tick.
+    - The KLN 89's power-on restore of an entered fuel on board over a power cycle, and the reset of `fobTransmitted`'s
+      value at a power event, are held only by the core's tests of the class, not through the KLN 89.
+    - The Fuel on Board page's absence at a start with the engine running holds by construction: that start shows no
+      start-up page at all.
+    - OTH 7's guard of a missing destination is likely an equivalent mutant: without a destination `eteToDest` is null
+      too. Not confirmed.
+    - On the KLN 90B no test holds end to end that a fuel unit of `panel.xml` reaches `fuelComputer.fob`; the parser's
+      tests and the type check hold the parts.
 - Two matters of the KLN 90B from the reviews of #570 are GitHub issues: #573 (the whole-area cylinder of #523 sees
   only the sectors inside the alert's circle; pinned by an `it.fails`) and #574 (the alert reads the GPS state after
   the search's await, not the state its circle was built for; not test-observable cheaply, so not pinned).
@@ -2633,7 +2727,7 @@ work in that area next, if one will.
 | Fast GPS acquisition and the page of fictitious settings (SET 12) | 3 |
 | Start with the engine running | 2, 3 |
 | Aircraft configuration: the parser / the approval level / the keys of a function | 1 / 2 / with the function |
-| Inputs from the aircraft (barometer, altitude, heading, selected course) | 2 |
+| Inputs from the aircraft (barometer, altitude, heading, selected course) / the air data, the fuel computer, the bus voltage, and the heading's key and override | 2 / 16 |
 | First page after start-up | 8b |
 | Fuel on Board page | 16 |
 | APT 1 to 6 | 5 |
@@ -2642,13 +2736,14 @@ work in that area next, if one will.
 | USR 0 to 3 | 6 |
 | ACT pages; the page that asks how a flight plan waypoint is flown | 10 and 11 |
 | NAV 1 / NAV 2, NAV 3 | 8a / 8b |
-| NAV 4 | 12 |
+| NAV 4 / its heading up | 12 / 16 |
 | FPL 0 to 25, and flying FPL 0 | 10 and 11 |
-| CAL 1 to 8 | 15 |
+| CAL 1 to 8 / CAL 7 with the heading input | 15 / 16 |
 | SET 1 / 2 / 3 / 4 / 5 / 6 | 3 / 2 (magnetic variation: 13) / 16 / 10 and 11 / 4 / 7a |
 | SET 7 / 8 / 9 / 10 / 11 / 12 | 17 / 2 / 14 / 16 / 16 / 3 (the fictitious settings) |
 | OTH 1, 2 / 3 / 4, 5 / 6 | 3 / 19 / 6 / 16 |
-| Fuel and air data pages of OTH | 16 |
+| Fuel and air data pages of OTH, the OTH page numbers by the configuration | 16 |
+| The display's brightness by its photocell, the bus voltage monitor and `Low Bus Voltage` | 16 |
 | ALT 1, ALT 2 | 14 |
 | NRST menu and the nearest lists of airports, VORs, NDBs, intersections and user waypoints / the SUA, FSS and CTR pages | 7a / 7b |
 | Direct To page / its ACTIVATE form | 8a / 13 |
@@ -2939,3 +3034,23 @@ work in that area next, if one will.
     - The same pattern hid two paths behind the defaults: CAL 8's destination equalled the active waypoint in the first
       tests, and USR 1 moves a user waypoint in place, so the path for one the repository holds as another object was
       never reached. A default needs a test in which it differs from its nearest neighbor.
+- **2026-12-10,** the close of session 16: block 16 done. The plan changed in two places: the KLN 90B's fuel computer
+  was cut and moved to the core, where the block named only its pages as the start, and **the heading input is tied to
+  the air data computer**, which the roadmap had left open as an input of its own (block 2; design of session 9,
+  section 2): the KLN 89 takes its heading only inside the air data of its RS-232 input, so the key and the runtime
+  override need the air data computer. The maintainer's decisions of the session: the fuel computer in the core, the
+  block kept whole, SET 3 to `Data Loader Not Ready`, SET 10's voltage from a SimVar with 0 V as no reading, SET 11's
+  photocell `AMBIENT LIGHT SENSOR` with the curve tuned in the sim, OTH 6 in Rev 4's long format, the heading tied to
+  the air data computer, and the engine-running fuel on board from the aircraft's fuel. Every entry of "Left for later"
+  under session 16 is done; new entries are the calls of the session, a known limit of AUTO and its untested paths.
+  "What the trainer cannot show" now names the fuel and air data. Learned:
+    - A design's claim about the KLN 90B needs the KLN 90B's code read, not its documents remembered: the design took
+      the report of the fuel keys without their computer for the KLN 90B's rule (#360), and the KLN 90B ignores them
+      without a word. The rule is the KLN 89's own now, and the design was amended in the build.
+    - The plan's literals were wrong twice where they were written from memory or computed by hand (the enum values
+      of the fuel type, the minimum of SET 11's step 0); a literal in a plan is taken from the source or computed by
+      the formula it names.
+    - The reviewers' mutations that survived were again the boundaries and the signs: the groundspeed's threshold and
+      its validity, the reserve's wrap, a negative temperature, a wind of 0, a wind in km, the `Tailwind` at a
+      difference of 0, the heading's condition. A page that formats a computed value needs a test at each edge of its
+      rule and with each sign, not only with the guide's example.

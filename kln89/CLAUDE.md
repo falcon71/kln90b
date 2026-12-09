@@ -6,28 +6,31 @@ Read the root [CLAUDE.md](../CLAUDE.md) first: the monorepo rules, the commands 
 
 A simulation of the Bendix/King **KLN 89B with ORS 02** for Microsoft Flight Simulator 2024, in development.
 The unit starts as the real one does: a power-on by the knob runs the dark screen, the animation that uncovers the
-logo, the Power-On page, and then the Self Test, Initialization, VFR and Data Base pages, each closed with ENT, before
-the frame of its screen shows; a flight that starts with the engine running shows the Power-On page, without the
-animation, until the boot is done, and then the frame (after a hung boot the Self Test page). The boot waits for the
-last active waypoint and the flight plans, with the engine running also for the saved last waypoint of each waypoint
-page, and the Power-On page covers the wait; a boot whose restore hangs fails the self test and goes on with empty
-plans, their stored slots kept. The first page of the frame is APT 5 of the last active waypoint when that is an
-airport, else NAV 1. The frame has the status
+logo, the Power-On page, and then the Self Test, Initialization, VFR and Data Base pages, each closed with ENT, and with
+a fuel computer that does not send the fuel on board the Fuel on Board page (3-7), before the frame of its screen shows;
+a flight that starts with the engine running shows the Power-On page, without the animation, until the boot is done, and
+then the frame (after a hung boot the Self Test page). The boot waits for the last active waypoint and the flight plans,
+with the engine running also for the saved last waypoint of each waypoint page, and the Power-On page covers the wait; a
+boot whose restore hangs fails the self test and goes on with empty plans, their stored slots kept. The first page of
+the frame is APT 5 of the last active waypoint when that is an airport, else NAV 1. The frame has the status
 column, the page bar and the page id. The knobs walk the page types and their pages. NAV 1 (the navigation
 to the active waypoint, with the deviation indicator), NAV 2 (the present position from a reference or as coordinates,
 and the Save page that stores it as a user waypoint), NAV 3 (the time, the departure, the ETA at the destination
 of FPL 0 and the flight time), NAV 4 (the moving map: FPL 0's route and waypoints with their labels, the aircraft,
-north, desired track or track up, the range with AUTO, the menu with the nearest VORs, airports and special use
-airspaces, the declutter, its status row 3 of groundspeed, ETE, cross-track or DTK, and the scan through FPL 0 that
-sets the Direct To default), OTH 1 (receiver state, GPS altitude, position error), OTH 2 (the satellites, with the
-pilot's deselection), SET 1 (the
-position by coordinates or by a waypoint's ident), SET 2 (date, time, zone, the magnetic variation), SET 5 (the first
-character of an ident entry), SET 8 (units), SET 12 (the page of fictitious settings, with fast GPS acquisition), APT 1
+north, desired track, track or, with a heading input, heading up, the range with AUTO, the menu with the nearest VORs,
+airports and special use airspaces, the declutter, its status row 3 of groundspeed, ETE, cross-track or DTK, and the
+scan through FPL 0 that sets the Direct To default), OTH 1 (receiver state, GPS altitude, position error), OTH 2 (the
+satellites, with the pilot's deselection), SET 1 (the
+position by coordinates or by a waypoint's ident), SET 2 (date, time, zone, the magnetic variation), SET 3 (the data
+base update, as far as `Data Loader Not Ready`), SET 5 (the first character of an ident entry), SET 8 (units), SET 10
+(the bus voltage monitor), SET 11 (the display's minimum brightness), SET 12 (the page of fictitious settings, with
+fast GPS acquisition), APT 1
 to 6 (the airport, its runways, frequencies and remarks), VOR, NDB and INT 1 and 2, USR 0 to 3 (the user waypoints:
 their creation, position, reference and remarks), OTH 4 (the user waypoints, with deletion, the arrow of the active one,
-the number of a plan that holds one and the refusal to delete either) and OTH 5 (the waypoints with remarks, with
-deletion), SET 4 (turn anticipation), SET 6 (the criteria of the nearest airports), SET 9 (the altitude alert),
-CAL 1 to 8 (the calculator, below), the FPL pages, the ACT pages and the
+the number of a plan that holds one and the refusal to delete either), OTH 5 (the waypoints with remarks, with
+deletion), OTH 6 (the software status), the fuel pages (OTH 7 to 10, with a fuel computer) and the air data pages (the
+two after them, with an air data computer), SET 4 (turn anticipation), SET 6 (the criteria of the nearest airports),
+SET 9 (the altitude alert), CAL 1 to 8 (the calculator, below), the FPL pages, the ACT pages and the
 NRST menu with every choice are built: the nearest airports, VORs, NDBs, intersections and user waypoints, SUA 1 and SUA
 2 (the five nearest special use
 airspaces), the FSS page (the two nearest points of contact with a flight service station) and the CTR page (the
@@ -99,10 +102,26 @@ and CAL 2 the fuel required from a fuel flow and a reserve. CAL 3 has the time i
 time of day or by an interval, which posts `Timer Expired`, and the time elapsed since the power-on, which CLR resets.
 CAL 4 gives the pressure altitude from an indicated altitude and a barometer of its own, CAL 5 the density altitude
 of the standard atmosphere, CAL 6 the TAS; CAL 4's pressure altitude goes to CAL 5 and 6 and CAL 6's TAS to CAL 7
-whenever that page shows. CAL 7 gives the wind from the TAS and an entered heading against the GPS track and
-groundspeed, and the head- or tailwind as the groundspeed less the TAS (the trainer). CAL 8 gives the sunrise and
-sunset at the destination or an entered waypoint, on a date and in a zone of its own. Every value with a unit takes it
-from SET 8 and is computed from the value shown.
+whenever that page shows. CAL 7 gives the wind from the TAS and an entered heading, or the heading input's while one
+arrives, against the GPS track and groundspeed, and the head- or tailwind as the groundspeed less the TAS (the trainer).
+CAL 8 gives the sunrise and sunset at the destination or an entered waypoint, on a date and in a zone of its own. Every
+value with a unit takes it from SET 8 and is computed from the value shown.
+**The aircraft's computers and the last SET and OTH pages.** With a fuel computer
+(`Input.FuelComputer.IsInterfaced`) the unit reads it through the core's `FuelComputer` and shows the fuel pages: OTH 7
+(the fuel on board, the fuel required to the destination of FPL 0 and the landing fuel; on a second screen the reserve
+and the extra fuel), OTH 8 (the endurance, the range and the fuel efficiency), OTH 9 (the fuel flow) and OTH 10 (the
+fuel used), a computed value dashed while a fuel flow, a destination or a groundspeed it needs is missing. A fuel
+computer that does not send the fuel on board takes the pilot's entry, on OTH 7 and on the Fuel on Board page of the
+start-up, and counts it down by the fuel used; a start with the engine running enters the aircraft's fuel in the pilot's
+place. With an air data computer the two air data pages follow the fuel pages, OTH 11 and 12, or OTH 7 and 8 without
+them (4-42, 4-45): the TAS and Mach with, while a heading arrives, the head- or tailwind and the wind, and the SAT, the
+TAT and the pressure and density altitude. **The heading input comes only with the air data computer,** inside its
+RS-232 data (IM 2-68): it gives NAV 4 its heading up, CAL 7 its heading and the air data page its wind. SET 3 runs the
+guide's pages of a data base update to `Data Loader Not Ready`, which a sim cannot go past; SET 10 shows the bus voltage
+of a SimVar the aircraft names and, while its alert is on, raises `Low Bus Voltage` below the configured voltage for
+longer than the configured delay; SET 11 sets the display's minimum brightness, which follows the sim's
+`AMBIENT LIGHT SENSOR` as the real display follows its photocell (3-9); OTH 6 shows the numbers of the software, the
+unit's version and the navdata's AIRAC cycle among them.
 The unit drives the outputs to the aircraft that the real one has, each through the port of its interface: the
 deviation, the flag and the TO/FROM output with the real unit's band, the RMI bearing, the WPT and MSG annunciators,
 the altitude alert annunciator and the volume of its tones, and the fixed values of the self test while the Self Test
@@ -114,19 +133,21 @@ The unit tells its messages: the `M` prompt of the status column flashes while a
 message page, and the messages so far are the course after a Direct To and at a turn of the plan (in Leg mode, while
 the course is not read), `Adj Nav Crs to` (while the read course is off the desired track), `OBS Waypoint > 200nm`,
 the messages of the magnetic variation (those of a manual value only once one was set since the power-on),
-`Vnv Alert`, `Altitude Fail` (approved for IFR without an altitude input), `Timer Expired`, the full remark store, a
-last active waypoint or a plan's waypoint that is gone, the stored user data that did not parse
+`Vnv Alert`, `Altitude Fail` (approved for IFR without an altitude input), `Timer Expired`, `Low Bus Voltage`, the
+full remark store, a last active waypoint or a plan's waypoint that is gone, the stored user data that did not parse
 (`User Data Base Lost`) and the failed self test of a hung boot.
 The date, the time offset, the zone, the last position, the units, the SET 5 character, the last waypoint of each
 waypoint page, the user waypoints, the remarks, the criteria of SET 6, the last active waypoint, the flight plans,
 the choice of SET 4, NAV 4's range, orientation, VOR and airport layers and row 3 choice, SET 9's alert, warn band and
 volume, ALT 2's groundspeed and entered indicated altitude, and the inputs of CAL 1, 2 and 4 to 7 (the trip with its
 waypoints, groundspeed, fuel flow and reserve, CAL 4's altitude and barometer, the pressure altitude, temperature and
-CAS of CAL 5 and 6, CAL 7's TAS and heading) are kept over a power cycle; the mode, the OBS course
+CAS of CAL 5 and 6, CAL 7's TAS and heading), SET 10's alert switch, SET 11's minimum brightness, and the fuel on
+board the pilot entered with the fuel reserve are kept over a power cycle; the mode, the OBS course
 and the CDI scale start afresh at every power-on (Leg, 5.0 NM), and so do VNAV and ALT 2's other inputs, CAL 3's alarm
 and elapsed time, CAL 8 and the page shown within CAL, and the manual variation survives a power-off of 5 minutes or
 less, without its message. The unit reads
-the aircraft's barometer setting, altitude, selected course and heading as values, and the navdata through the core.
+the aircraft's barometer setting, altitude, selected course, heading, air data, fuel data, bus voltage and ambient
+light as values, and the navdata through the core.
 
 For the wiring that takes several files to see, read **[docs/architecture.md](docs/architecture.md)**.
 
@@ -201,6 +222,14 @@ document of `docs/`, not only in the roadmap.
   contacts are the FSS and AFIS frequencies of the nearest airports, as on the KLN 90B's OTH 1 (#534).
 - **No take-home mode** (4-48), neither its warning page nor the speed and heading fields of SET 1. The KLN 90B
   needed it only while there was no aircraft to fly it in.
+- **What a sim has no counterpart for is the maintainer's** (2026-12-09, design of session 16, section 3): SET 3
+  follows the guide's pages of a data base update with the guide's own key and ends at `Data Loader Not Ready`, since
+  nothing can be loaded, and nothing is erased; SET 10's voltage is a SimVar the aircraft names
+  (`Input.BusVoltageSimVar`), its 0 V counting as no reading; the photocell of SET 11 is `AMBIENT LIGHT SENSOR` with the
+  curve the maintainer tuned in the sim; OTH 6 has the long format of Rev 4's figure 3-196, its host number the
+  package's version and its data base number a fictional worldwide class with the navdata's AIRAC cycle
+  (`Oth6Page.tsx`). A start with the engine running enters the aircraft's fuel as the pilot's fuel on board, because it
+  stands for a unit the pilot has set up, and the KLN 89 has no message that asks for it.
 - **From the KLN 90B, beyond the guide:** keyboard input, the EFB import and export of the route, the mirror of FPL 0
   in the sim's flight planner, hot swapping, and fast GPS acquisition on a page of fictitious settings.
 - **The failure system of the KLN 90B comes after the first release.** Engine code in the core keeps its failure
@@ -313,7 +342,20 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   mode, while a page asked within 2 s; a user waypoint deleted under it empties its end, one moved is followed.
   `calTimers` (`data/CalTimers.ts`) is CAL 3's alarm and elapsed time over `memory.cal` and the clock, which posts
   `Timer Expired` when the clock reaches the armed alarm's minute and counts one elapsed minute per change of the
-  clock's minute, so that a jump of the clock fires no alarm and counts one. Before it builds the scan lists,
+  clock's minute, so that a jump of the clock fires no alarm and counts one. `fuelComputer` is the core's
+  `FuelComputer` (`klncore/src/inputs/FuelComputer.ts`, moved from the KLN 90B in session 16), built with the inputs
+  over `input.fuelComputer` of the plane settings, the `rs232In` port, the core's settings `fuelOnBoard` and
+  `fuelUsedSample` and `maxFob` 9999 (the trainer; the KLN 90B passes 99999). The boot takes the aircraft's capacity
+  for a `FullFuel` the configuration leaves out (`KLN89BCore.resolveFullFuel`), resets the computer on every power
+  event as the KLN 90B's `Sensors` does (an entered fuel on board stored at a power-off and read back at a power-on),
+  and at a start with the engine running, after `forceReadyToUse()` has returned, enters the aircraft's fuel as the
+  pilot's when the computer does not send the fuel on board (`enterFob`). `busMonitor` (`data/BusMonitor.ts`) is SET
+  10's monitor: it reads the SimVar of `Input.BusVoltageSimVar` through the `power` port once per calculation, keeps
+  the reading, none for 0 V or less or above 99.9 V, and keeps the delay on the receiver's time by the core's
+  `SustainedCondition`; its `Low Bus Voltage` / `Check Charging System` (3-67, B-3) is a lasting `FlagMessage` in the
+  handler's `persistentMessages`, listed while `busAlertEnabled` holds and the voltage has stayed below
+  `Input.BusVoltageAlert` for longer than `Input.BusVoltageAlertDelay`, and gone when it recovers, the alert is switched
+  off or a power-off comes. Before it builds the scan lists,
   the boot restores the
   user waypoints from their slots into the repository (`UserWaypointPersistor`, which then saves every change), then
   the plans and the last active waypoint, and then lets the remark store drop the remarks of missing waypoints (#563).
@@ -346,7 +388,9 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   boot's end runs what the power-on runs and goes on (`PageManager.bootDone`; `continueStartup` is the one place that
   leaves the Power-On page): by the knob, the Power-On page holds after its time until the boot is done. The start-up
   pages (`pages/startup/`) are full-screen pages on the overlay stack;
-  each replaces itself with the next on ENT, and the Data Base page pops itself, so the frame shows. When
+  each replaces itself with the next on ENT, and the Data Base page pops itself, so the frame shows, or, with a fuel
+  computer that does not send the fuel on board, replaces itself with the Fuel on Board page
+  (`pages/startup/FuelOnBoardPage.tsx`, 3-7; `MainPage.replaceOverlayPage`), whose `Ok?` pops it. When
   `ENG COMBUSTION:1` is true at the init, the unit is powered on at once and shows the Power-On page without the
   animation while the boot waits, then `MainPage` without any start-up page, or with the Self Test page and the
   start-up pages after it when the self test failed; the receiver is then forced to a fix (`acquireAndUseSatellites()`,
@@ -370,22 +414,25 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   included, and `GPS OVERRIDDEN` is released; a power change then writes the null state of the `L:KLN90B_*` outputs but
   neither claims nor writes the GPS SimVars (#350). Put back, the ticks resume and the outputs claim the GPS again with
   the null state once (`KLN89BNavOutputs.claimGps`). The poll also reads `L:KLN90B_ObsSource` into
-  `settings.input.obsSource` and `L:KLN90B_WriteGpsSimvars` into `settings.output.writeGPSSimVars`, mutating the
+  `settings.input.obsSource`, `L:KLN90B_HeadingInput` into `settings.input.headingInput` (only where
+  `headingConfigured` holds) and `L:KLN90B_WriteGpsSimvars` into `settings.output.writeGPSSimVars`, mutating the
   settings object parsed at the boot, which `IndicatorInputs` and `Interconnect.gps()` read at each access; a change of
   the latter claims or releases the GPS (not while disabled) and, to on, writes the null state once. The parser seeds
   these LVars from `panel.xml`, and `L:KLN90B_ElectricitySimVarIndex` for a name that ends in `:<index>`.
 - **Ticks:** the core's `TickController` runs the display at 250 ms; every fourth tick is the dark phase of every
-  flash. The calculation tick of 1 s runs `InputsTick`, in the KLN 90B's order: the core's `IndicatorInputs` (the
-  indicator, then the heading), the receiver, then `Airdata`, and then `KLN89BMagvar` at the receiver's new position;
-  after it `CalTimers`, which sees this second's clock, and `Trip`, which follows `P.Pos` to the receiver's new
-  position, then the core's `AltAlert` (the altitude alert, over `memory.altAlert` and ALT 2's selected altitude),
-  the five nearest lists, each a calculation tickable that refreshes bearing and distance and searches when its
-  period is up or a search was requested, then the SUA list, and last `NearestStateTick`
-  (`data/navdata/NearestStates.ts`), which clears the nearest state of a type whose waypoint left its list, whatever
-  page shows; then the core's `ModeController` and `NavCalculator`, then `Vnav`, which reads this second's distances,
-  `VnavAlert` and `AltitudeMinimums`, NAV 3's flight timer (`data/FlightTimer.ts`), the course message
-  (`data/CourseMessage.ts`), the lasting messages of the modes and the variation
-  (`data/ModeMessages.ts`), and last the message handler. The signal tick of 16 Hz writes
+  flash. Its display tickables are the page manager and `BrightnessManager` (below, "The display and its font"), so
+  that the brightness follows the photocell whatever page shows. The calculation tick of 1 s runs `InputsTick`, in the
+  KLN 90B's order: the core's `IndicatorInputs` (the indicator, then the heading), the receiver, and then
+  `KLN89BMagvar` at the receiver's new position, with the air data and the fuel computer in between in the KLN 89's own
+  order (`InputsTick.ts`: `Airdata`, then the core's `FuelComputer`; the KLN 90B ticks the fuel computer first); after it `BusMonitor`, then
+  `CalTimers`, which sees this second's clock, and `Trip`, which follows `P.Pos` to the receiver's new position, then
+  the core's `AltAlert` (the altitude alert, over `memory.altAlert` and ALT 2's selected altitude), the five nearest
+  lists, each a calculation tickable that refreshes bearing and distance and searches when its period is up or a search
+  was requested, then the SUA list, and last `NearestStateTick` (`data/navdata/NearestStates.ts`), which clears the
+  nearest state of a type whose waypoint left its list, whatever page shows; then the core's `ModeController` and
+  `NavCalculator`, then `Vnav`, which reads this second's distances, `VnavAlert` and `AltitudeMinimums`, NAV 3's flight
+  timer (`data/FlightTimer.ts`), the course message (`data/CourseMessage.ts`), the lasting messages of the modes and the
+  variation (`data/ModeMessages.ts`), and last the message handler. The signal tick of 16 Hz writes
   `GPS WP CROSS TRK`
   through the core's `SignalOutputFilter`. The inputs read through the unit's `Interconnect` (`src/Interconnect.ts`, the
   ports of the KLN 89's connector, none of which fails). The loops run only while the unit is powered, and so also while the
@@ -490,17 +537,18 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
       (USR 0). A new page's `standIn()` may name another page to show at once (USR 1 to 3 give USR 0 while the type's
       ident has no match, the ident `0` of an empty store included), and `innerKnobWalksPages()` false stops the inner
       knob there (USR 0). A page class's static `isAvailable(props)` takes its slot out of the knobs' walk while it is
-      false (NAV 4 in TK up without a track); a page shown stays. Until a session builds a page, its slot is a
-      placeholder class from `placeholderPage`.
+      false (NAV 4 in TK up without a track); a page shown stays. The OTH type's slots depend on the configuration
+      (`buildPageTree`, below); `PAGE_TREE` is the tree without a fuel or an air data computer. Until a session builds a
+      page, its slot is a placeholder class from `placeholderPage`.
     - `FourLinePage` (the page area, 16 by 4) and `FullScreenPage` (23 by 4) are the page base classes.
       `CursorController` finds the fields; the fields so far are the frame's `ModeField`, `CyclicField`, `Button`, the
       editors of `controls/editors/` (date, time, latitude, longitude, the local time offset, the remark line of APT 6,
       the radial and the distance, the magnetic variation of SET 2, on `Editor`; and `WaypointEditor`), the selects
       `ZoneSelect` (over a `ZoneSetting`: the system zone of `Timezones`, or CAL 8's own) and `KnobSelect`, `StepField`
-      (a whole value the inner knob steps at once, whose page owns the rule: ALT 1, ALT 2, SET 9, the Self Test page's
-      barometer and the CAL pages), `ClrField` (a field on which only CLR acts: CAL 3's `Elapsed`) and its subclass
-      `ClrToggleField` (CAL 1's and CAL 2's `Wpt`/`Fpl`), the cells of `WaypointSelector`, `BearingField` (the
-      bearing line, `To` and `Fr` by
+      (a whole value the inner knob steps at once, whose page owns the rule: ALT 1, ALT 2, SET 9, SET 11, the fuel
+      pages, the Self Test page's barometer, the Fuel on Board page's value and the CAL pages), `ClrField` (a field on
+      which only CLR acts: CAL 3's `Elapsed`) and its subclass `ClrToggleField` (CAL 1's and CAL 2's `Wpt`/`Fpl`), the
+      cells of `WaypointSelector`, `BearingField` (the bearing line, `To` and `Fr` by
       CLR), `DuplicateList`, the satellite number of OTH 2, a field of that page, the rows of the lists of OTH 4 and OTH
       5, fields of `WaypointListPage`, `RankField` (the rank, a cursor stop only at rank 1 of APT 1 and APT 2) and
       `LengthSelect` (the length of SET 6). A page can name the field the cursor goes to when the field under it
@@ -542,7 +590,8 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
       (only once a manual value was set since the power-on), `Mag Var for Published` / `VOR Being Used`, and
       `Altitude Fail` (B-1, IM 2-71), a constant of the configuration (approved for IFR without
       `Input.AltimeterInterfaced`) listed from the approval of `Ok?` on; `Vnv Alert` is a one-time message of
-      `data/VnavAlert.ts`, a calculation tickable after `Vnav` (below), and `Timer Expired` one of `CalTimers`; APT 6
+      `data/VnavAlert.ts`, a calculation tickable after `Vnav` (below), and `Timer Expired` one of `CalTimers`;
+      `Low Bus Voltage` / `Check Charging System` is the lasting message of `BusMonitor` (above); APT 6
       and USR 3 list the message of a full remark store beside the scratchpad (`RemarkRows.ts`); the boot posts
       `WPT xxxxx Deleted` (the last active waypoint, a plan's waypoint), `Other WPTs Deleted`, `User Data Base Lost`
       and the message of a failed self test.
@@ -598,7 +647,10 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
       of FPL 0. The SUA layer, the declutter, the open menu and AUTO's state are `memory.nav4`. In OBS mode the map
       draws the OBS line through the active waypoint, the engine's laid leg extended across the map, and no leg of
       FPL 0; row 3 skips the DTK, and a row 3 on the DTK turns to the groundspeed, the setting with it, when NAV 4 sees
-      OBS mode (the trainer, 2026-12-08).
+      OBS mode (the trainer, 2026-12-08). **Heading up** (`HDG`, 3-43; IM 2-68) is offered by the menu after `TK` only
+      while `indicator.isHeadingAvailable()`: the map turns by the input's heading made true and draws the airplane, as
+      in TK up. HDG kept while the heading is lost draws exactly as north up (`drawnOrientation`), the setting kept, the
+      menu showing `---°`; the knob steps from it to N clockwise and to TK counter-clockwise (calls of the session).
     - **Flight plan pages.** `FplPage.tsx` has `Fpl0Page` and `NumberedFplPage` (one class per slot,
       `NUMBERED_FPL_PAGES`), which share the list control `controls/FlightplanList.tsx` (rows by
       `controls/FlightplanRow.tsx`, the window by the pure `controls/FlightplanView.ts`, the column's texts by
@@ -632,7 +684,8 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
       the cursor off the pushed inner knob swaps them, the outer knob pops the page and acts beneath, CLR and ENT do
       nothing; NRST drops them; MSG keeps them beneath the message page with their cursor on. ALT 1's barometer is the
       core's `Airdata.barometer`, stepped by `stepBaro` (0.01" or 1 mB or hP a click, wrapping at 22.00" and 32.99"),
-      read-only when an air data computer sends it (none before session 16); its MSA and ESA come from
+      read-only when an air data computer sends it (`Input.Airdata.IsInterfaced` with a `BaroSource` other than 0;
+      the Self Test page's barometer likewise), so that ALT 1 has `Leg` as its one stop; its MSA and ESA come from
       `AltitudeMinimums`, which computes them in the calculation tick for two ticks after ALT 1's display tick last
       asked, so that ALT 1 shown again after more than 2 s shows dashes until the next calculation. The ESA is the
       KLN 90B's rule of its NAV 3 (#502): to the active waypoint in OBS mode and off the plan, else on along FPL 0 to
@@ -671,9 +724,33 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
       of SET 8 is stepped as shown and stored in the base unit (the speed helpers and `safeAltitude` of
       `data/UnitFormat.ts`), and every result is computed from the value shown (the trainer's ETE `6:40` in kph for
       `6:41` in knots). CAL 7's wind is the core's `Wind.ts` with the true heading by `props.magvar` at the present
-      position. CAL 8's waypoint, date and zone are `memory.cal`, the date a `DateEditor` applied at ENT, the zone a
-      `ZoneSelect` over `Cal8Zone`, and the times the core's `Sun.ts`, truncated to the minute. The formats they share
-      are `data/CalFormat.ts`.
+      position; while a heading input arrives its `Hdg:` line is blank and no stop, and the wind takes the input's
+      heading, following the input as it comes and goes (4-29, #458). CAL 8's waypoint, date and zone are `memory.cal`,
+      the date a `DateEditor` applied at ENT, the zone a `ZoneSelect` over `Cal8Zone`, and the times the core's
+      `Sun.ts`, truncated to the minute. The formats they share are `data/CalFormat.ts`.
+    - **The SET and OTH pages of session 16** (design of session 16; the trainer, 2026-12-09,
+      `docs/kln89-trainer-data/2026-12-09/report-session-16-oth.md`), one class per slot, each with the mode field's
+      stop; the class comments have the cells. `Set3Page` (2-5 to 2-8) steps through three screens on one page:
+      `Update pub DB?` with the guide's key, ENT to `Approve?`, ENT to `Data Loader` / `Not Ready`, CLR one screen back;
+      nothing is erased and navigation goes on. `Set10Page` (3-67, 3-68) shows `props.busMonitor`'s last reading
+      (`--.-V` without one) and toggles `busAlertEnabled` between `OFF` and the configured voltage with a `KnobSelect`;
+      the delay's row shows only while the alert is on. `Set11Page` (3-9) steps `minBrightness` 0 to 9 without
+      wrapping, `4 Default` at the factory step. `Oth6Page` (figure 3-196 of Rev 4) has no field: the host's number from
+      `VERSION` (`hostVersion`), the receiver's a constant, the data base's `23-088` and the core's
+      `Database.cycleIdent`. **The fuel pages** (`pages/FuelPages.tsx`, `FUEL_PAGES`: `Oth7Page` to `Oth10Page`; 4-41
+      to 4-44) show `props.fuelComputer` in its unit, with the arithmetic of `data/FuelPlanning.ts`: the destination is
+      NAV 3's (`getDestination()`, its ETE `eteToDest`), a groundspeed counts above the engine's 2 kt of an ETE with a
+      fix, and a flow of 0 or less is none. OTH 7 has two screens (`OTH+7` on both); its one field is the fuel on board
+      (only with `FOBTransmitted` false, through `enterFob`) on screen 1 and the reserve on screen 2, the setting
+      `fuelReserve`, which OTH 8 shares; each steps 0 to 9999 at once and wraps, CLR and ENT doing nothing. OTH 9 and
+      OTH 10 list both engines of a twin (`numberOfEngines` 2) and the total alone otherwise; OTH 10 is dashed without
+      `FuelUsedTransmitted`. **The air data pages** (`pages/AirdataPages.tsx`, `Airdata1Page` and `Airdata2Page`; 4-45,
+      4-46) show `props.airdata` and know their numbers from the configuration (OTH 11 and 12, or 7 and 8). The first
+      has the TAS and Mach and, while a heading arrives, the head- or tailwind and the wind by CAL 7's rules, its layout
+      following the heading from tick to tick; the second the SAT, the TAT and the pressure and density altitude by CAL
+      5's rounding (`resultValue` of `CalAirPages.tsx`). `buildPageTree(props)` builds the OTH slots by the
+      configuration (`othSlots`, design 10): OTH 1 to 6, then the fuel pages with a fuel computer, then the air data
+      pages with an air data computer, the inner knob wrapping from the last to OTH 1.
 - **Settings:** the user settings are saved per aircraft model under `KLN89.<ATC MODEL>.profile_1`: so far the
   power cycles, the barometer setting, the receiver's clock offset, the zone and the offset of LCL, the last position,
   the receiver's almanac and ephemeris records, fast GPS acquisition, the three units of SET 8, the character of SET 5
@@ -688,7 +765,10 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   `calTripPlan` (0), `calTripFrom` and `calTripTo` (a V2 ICAO, empty for none) with `calTripFromPPos` and
   `calTripToPPos` (false), and `calTripGs`, `calFuelFlow` and `calReserve` (0); CAL 4's `cal4Ind` (0, feet) and
   `cal4Baro` (29.92 inHg); `calPrs` (0, feet), `calTempNegative` (false), `calTempMagnitude` and `calCas` (0, knots),
-  which CAL 5 and CAL 6 share; CAL 7's `cal7Tas` (knots) and `cal7Heading` (magnetic), 0 each
+  which CAL 5 and CAL 6 share; CAL 7's `cal7Tas` (knots) and `cal7Heading` (magnetic), 0 each; SET 10's
+  `busAlertEnabled` (false) and SET 11's `minBrightness` (4), the fuel on board the pilot entered with its countdown's
+  sample, `fuelOnBoard` (0, in the fuel computer's unit) and `fuelUsedSample` (-1 for none), names of the core's type,
+  and the reserve of OTH 7 and OTH 8, `fuelReserve` (0), all kept because the trainer kept them over a relaunch
   (`settings/KLN89BUserSettings.ts`). The remarks of airports
   and user waypoints are settings of their own under the same key prefix (`settings/KLN89BUserRemarkSettings.ts`): the
   slots `rmk0` to `rmk99`, each the waypoint's V2 ICAO followed by three lines, and `remarkFormat`, 2 from the start,
@@ -706,8 +786,21 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   Its keys so far are `Approval` (`VFR`, `EnRoute`, `Approach`; default `Approach`), `Input.AltimeterInterfaced`
   (default true), `Input.ObsSource` (0, 1, 2; default 1), `Input.ElectricitySimVar` (empty by default: the knob alone),
   `Output.WriteGPSSimVars` (default true) and `Output.AltitudeAlertEnabled` (default false, the real unit's factory
-  setting, IM 2-62: whether altitude alerting is installed; the aircraft must ship `kln_short_beep`); the air data and
-  heading inputs are constants (none) until session 16 gives them keys. The engine's `obsTarget` is 0 and its LEG/OBS
+  setting, IM 2-62: whether altitude alerting is installed; the aircraft must ship `kln_short_beep`), the fuel
+  computer's `Input.FuelComputer.IsInterfaced`, `Unit`, `Type`, `FOBTransmitted`, `FuelUsedTransmitted` (the KLN 90B's
+  keys and defaults) and `FullFuel` (0 to 9999; without it the aircraft's `FUEL TOTAL CAPACITY` in the unit, taken at
+  the boot), the air data computer's `Input.Airdata.IsInterfaced` and `BaroSource`, `Input.HeadingInput` (`true` for
+  `PLANE HEADING DEGREES GYRO`, or a SimVar's name, as the KLN 90B's #405), and the bus monitor's
+  `Input.BusVoltageSimVar` (`ELECTRICAL MAIN BUS VOLTAGE`), `Input.BusVoltageAlert` (0 to 33 V, 10) and
+  `Input.BusVoltageAlertDelay` (0 to 99 s, 15; MNT 4, IM 2-64). **Rules of the KLN 89's own** (the KLN 90B ignores
+  such keys without a word, #360): a key of the fuel computer without `Input.FuelComputer.IsInterfaced`, and
+  `BaroSource` without `Input.Airdata.IsInterfaced`, is reported as a problem; and **the heading needs the air data
+  computer**, because the KLN 89 has no ARINC 429 and takes its heading only inside the air data formats C and D of its
+  RS-232 input (IM 2-68, A-1 to A-7), so `Input.HeadingInput` without it is a problem and the heading stays off. The
+  parser keeps the configured heading as `input.headingConfigured` and seeds `L:KLN90B_HeadingInput`, the runtime
+  override, from it; `SimVarSync` sets the live `input.headingInput` that the core's `IndicatorInputs` reads to both
+  together, so that `isHeadingAvailable()` alone answers for NAV 4, CAL 7 and the wind, and no page asks for the air
+  data computer. `docs/aircraft-interface.md` has every key. The engine's `obsTarget` is 0 and its LEG/OBS
   switch absent for good, without a key: the KLN 89's connector has no course output and no LEG/OBS input (IM 2-7,
   2-8), and OBS is its button (design of session 13, section 2).
 
@@ -790,6 +883,15 @@ Read **[docs/font.md](docs/font.md)** before you touch the screen, a glyph or th
   panel's size) and the unlit cells (`.cells`, a dark pattern over the dot matrix). A test holds the list of
   everything the display's rules paint, and the whole of the rules of its layers. The sim's cost of drawing the lit
   layer again grows with the width of every shadow in its filter; docs/font.md has the numbers.
+- **The brightness dims the lit layer `.glow` only,** by its opacity, never the instrument or the root `.kln89b`, which
+  stays opaque black: the pop-out window shows what lies behind a translucent instrument (the maintainer's check in
+  the sim, 2026-12-09). `services/BrightnessManager.ts`, a display tickable, reads `AMBIENT LIGHT SENSOR` for the
+  photocell (3-9; fictional, inside the bezel, so no port), takes it on a log scale smoothed over 2 s, and runs the
+  opacity from SET 11's step minimum at a value of 1 or less to 1 at 2000 or more; the step minimum is
+  `0.35 * (1 / 0.35) ^ ((n - 1) / 8)`, so step 1 is the night look of 0.35 and step 9 full brightness. The curve and its
+  ends are the maintainer's tuning in the Black Square Turbine Duke (design of session 16, section 8), not the guide's.
+  The style is written only when the opacity changed. An aircraft of MSFS 2020 reads a large value there and shows full
+  brightness.
 - **`font/matrix.glyphs` and `font/map.glyphs` are the only source of the glyphs.** The build writes the font files
   of the cells from the first (`tools/font/`); no font file is committed. The second has no font: NAV 4's map plots
   its pictures.
