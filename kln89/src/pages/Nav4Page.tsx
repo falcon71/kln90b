@@ -114,8 +114,8 @@ class MenuPrompt extends Button {
  *
  * - While the inner knob is pulled, the scan field shows an ident in cells 17 to 21 of shifted row 3, left-aligned,
  *   underlined over cells 17 to 22, and darkens that box of the map; nothing else of the map changes. The ident
- *   flashes, its characters dark on the dark tick (the maintainer in the trainer, 2026-12-09), and the underline stays
- *   lit as on a data field with the cursor (`CursorLook.UnderlineStaysLit`; a call, the check named only the ident).
+ *   flashes, its characters dark on the dark tick, and the underline stays lit as on a data field with the cursor
+ *   (`CursorLook.UnderlineStaysLit`; the maintainer in the trainer, 2026-12-09).
  *   Pushing the knob in removes it. Every pull starts on the active waypoint, and so does NAV 4 shown again after a
  *   pushed page closed (`shownAgain`: D->, CLR, CLR came back to the active waypoint with the knob still pulled), and a
  *   NAV 4 that finds the knob pulled in its display tick without having been told (under a full-screen page).
