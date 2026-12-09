@@ -1,8 +1,13 @@
-import {EventBus, SimVarValueType, SoundServer, SoundServerController} from "@microsoft/msfs-sdk";
-import {KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
-import {StatusLineMessageEvents} from "../controls/StatusLine";
-import {KLN90BUserSettings} from "../settings/KLN90BUserSettings";
-import {LVAR_ALERT_VOLUME} from "../LVars";
+import {EventBus, SoundServer, SoundServerController, UserSetting} from "@microsoft/msfs-sdk";
+
+export interface AudioGeneratorOptions {
+    /** Whether altitude alerting is installed (KLN 90B Output.AltitudeAlertEnabled; KLN 89 the same key) */
+    readonly alertingInstalled: boolean;
+    /** Told the number of tones of each pattern; the KLN 90B shows `BEEP: n` in debug mode. Optional */
+    readonly onPattern?: (tones: number) => void;
+    /** Gets the SET 9 volume, 0 to 99, whenever it changes and once at construction */
+    readonly volumeSink: (volume: number) => void;
+}
 
 export const SHORT_BEEP_ID = "kln_short_beep";
 export const LONG_BEEP_ID = "kln_long_beep";
@@ -20,13 +25,13 @@ export class AudioGenerator {
 
     private beeps: string[] = [];
 
-    constructor(private bus: EventBus, private settings: KLN90PlaneSettings, userSettings: KLN90BUserSettings) {
+    constructor(bus: EventBus, private readonly options: AudioGeneratorOptions, volume: UserSetting<number>) {
         this.soundController = new SoundServerController(bus);
         this.soundServer = new SoundServer(bus);
         //Real unit: fictional as a signal. The SET 9 volume (3-57) sets the level of the tone on P901 pin 39 ALT ALERT
         //AUDIO, at most 3.5 V rms into 500 ohm (Installation manual 1-8). The sim gauge cannot set the loudness, so the
         //aircraft reads the setting from L:KLN90B_AlertVolume
-        userSettings.getSetting("altAlertVolume").sub(volume => SimVar.SetSimVarValue(LVAR_ALERT_VOLUME, SimVarValueType.Number, volume), true);
+        volume.sub(v => options.volumeSink(v), true);
     }
 
     /**
@@ -43,12 +48,10 @@ export class AudioGenerator {
      * @param beeps
      */
     public beepPattern(beeps: string[]) {
-        if (!this.settings.output.altitudeAlertEnabled) {
+        if (!this.options.alertingInstalled) {
             return;
         }
-        if (this.settings.debugMode) {
-            this.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", `BEEP: ${beeps.length}` as any)
-        }
+        this.options.onPattern?.(beeps.length);
         this.beeps = beeps;
         this.doBeep();
     }

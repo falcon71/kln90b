@@ -39,7 +39,7 @@ import {PageProps} from "./pages/Page";
 import {PageManager} from "./pages/PageManager";
 import {WelcomePage, WelcomePageProps} from "./pages/WelcomePage";
 import {NullPage} from "./pages/NullPage";
-import {LVAR_POWER} from "./LVars";
+import {LVAR_ALERT_VOLUME, LVAR_POWER} from "./LVars";
 import {TickController} from "@klncore/TickController";
 import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
 import {Sensors} from "./Sensors";
@@ -350,7 +350,11 @@ export class KLN90BCore {
         //Lots of coherent calls, might take a while
 
 
-        this.audioGenerator = new AudioGenerator(this.bus, this.planeSettings, this.userSettings);
+        this.audioGenerator = new AudioGenerator(this.bus, {
+            alertingInstalled: this.planeSettings.output.altitudeAlertEnabled,
+            onPattern: this.planeSettings.debugMode ? n => this.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", `BEEP: ${n}` as any) : undefined,
+            volumeSink: v => SimVar.SetSimVarValue(LVAR_ALERT_VOLUME, SimVarValueType.Number, v),
+        }, this.userSettings.getSetting("altAlertVolume"));
         const sensors = new Sensors(this.bus, this.userSettings, this.planeSettings, interconnect, this.audioGenerator, this.messageHandler, this.hardware, this.platform.createGpsMeasurement(), this.platform.createAntennaAttitude(), this.platform.createSignalRandom(), failures, eepromCalibration);
         const failureOutputs = new FailureOutputs(this.bus, failures, interconnect, sensors.out);
         //The boot's own null-state pass (SensorsOut.reset) does not write the flag LVar L:KLN90B_HSI_TF_FLAGS, so a

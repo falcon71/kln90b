@@ -1,7 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
 import {AudioGenerator, LONG_BEEP_ID, SHORT_BEEP_ID} from '../../../src/services/AudioGenerator';
-import {KLN90PlaneSettings} from '../../../src/settings/KLN90BPlaneSettings';
 import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 
 // What the unit asks the sim to play. AudioGenerator asks the SDK sound server through the bus topic
@@ -15,11 +14,11 @@ import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 /** An AudioGenerator on its own bus, and the list of sound ids it asked for */
 function generator(opts: { altitudeAlertEnabled?: boolean, debugMode?: boolean } = {}) {
     const bus = new EventBus();
-    const settings = {
-        output: {altitudeAlertEnabled: opts.altitudeAlertEnabled ?? true},
-        debugMode: opts.debugMode ?? false,
-    } as unknown as KLN90PlaneSettings;
-    const audio = new AudioGenerator(bus, settings, new KLN90BUserSettings(bus));
+    const audio = new AudioGenerator(bus, {
+        alertingInstalled: opts.altitudeAlertEnabled ?? true,
+        onPattern: (opts.debugMode ?? false) ? n => bus.getPublisher<any>().pub('statusLineMessage', `BEEP: ${n}`) : undefined,
+        volumeSink: () => {},
+    }, new KLN90BUserSettings(bus).getSetting('altAlertVolume'));
     const played: string[] = [];
     bus.getSubscriber<any>().on('sound_server_play_sound').handle((id: string) => played.push(id));
     const statusLine: string[] = [];
