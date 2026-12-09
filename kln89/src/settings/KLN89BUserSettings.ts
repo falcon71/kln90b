@@ -40,6 +40,10 @@ export type KLN89BUserSettingsTypes = CoreUserSettingsTypes & {
     vnavGroundspeed: number;
     /** The indicated altitude in feet that ALT 2's VNAV entry kept, 0 for none */
     vnavFromAltitude: number;
+    /** SET 10: whether the bus voltage alert is on; kept over a power cycle (the KLN 89 trainer, 2026-12-09; design of session 16, section 7) */
+    busAlertEnabled: boolean;
+    /** SET 11: the step 0 to 9 of the display's minimum brightness; 4 is the default (3-9, 3-10 figures 3-25 and 3-26; the KLN 89 trainer, 2026-12-09, for the kept setting) */
+    minBrightness: number;
     /** The reserve fuel of the Fuel on Board page, in the unit of the fuel computer, kept over a power cycle (design of session 16) */
     fuelReserve: number;
     /** CAL 1: whether the trip runs on a flight plan (design of session 15, section 8) */
@@ -224,6 +228,14 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
             {
                 name: "fuelUsedSample", //The total fuel used at the last countdown tick, -1 for none (FuelComputer)
                 defaultValue: -1,
+            },
+            {
+                name: "busAlertEnabled", //SET 10: whether the bus voltage alert is on
+                defaultValue: false,
+            },
+            {
+                name: "minBrightness", //SET 11: the display's minimum brightness, step 0 to 9
+                defaultValue: 4,
             },
             {
                 name: "fuelReserve", //The reserve fuel of the Fuel on Board page, in the unit of the fuel computer

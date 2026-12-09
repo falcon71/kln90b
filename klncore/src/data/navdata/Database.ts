@@ -10,6 +10,12 @@ export class Database {
     public readonly expiration: TimeStamp;
 
     /**
+     * The ident of the current cycle, "YYCC" (the year and the cycle of the year), null when the cycle is unknown. The
+     * SDK falls back to the calendar's current cycle for a range it cannot parse, so null needs an ident of another form
+     */
+    public readonly cycleIdent: string | null;
+
+    /**
      * DATA BASE OUT OF DATE is the persistent DatabaseOutOfDateMessage alone; the data base posts no copy of its own on
      * a time update (#175)
      */
@@ -18,6 +24,8 @@ export class Database {
 
         this.expiration = TimeStamp.create(airac.expirationTimestamp);
         this.expirationDateString = AiracCycleFormatter.create('{expMinus({dd} {MON} {YY})}')(airac);
+
+        this.cycleIdent = typeof airac.ident === 'string' && /^\d{4}$/.test(airac.ident) ? airac.ident : null;
 
         console.log("airac", airac, this.expiration);
     }

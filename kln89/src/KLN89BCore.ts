@@ -2,6 +2,7 @@ import {EventBus, Facility, HEventPublisher, SimVarValueType, UserSettingManager
 import {PowerSupply} from "@klncore/PowerSupply";
 import {AudioGenerator} from "@klncore/services/AudioGenerator";
 import {TickController} from "@klncore/TickController";
+import {BrightnessManager} from "./services/BrightnessManager";
 import {ErrorEvent, reportErrors} from "@klncore/ErrorEvent";
 import {PanelXmlErrorEvent} from "./controls/PanelXmlErrorPage";
 import {KLN89BPlatform} from "./KLN89BPlatform";
@@ -85,6 +86,7 @@ import {NavEvents} from "@klncore/data/navdata/NavEvents";
 import {ScratchpadMessage, showScratchpad} from "./controls/StatusColumn";
 import {CourseMessage} from "./data/CourseMessage";
 import {ModeMessages} from "./data/ModeMessages";
+import {BusMonitor} from "./data/BusMonitor";
 import {FlightTimer} from "./data/FlightTimer";
 import {SignalOutputFillterTick} from "@klncore/services/SignalOutputFillterTick";
 import {LastWaypoints} from "./data/LastWaypoints";
@@ -490,7 +492,12 @@ export class KLN89BCore {
         //The display tick of 250 ms is the KLN 90B's; the KLN 89B is assumed to have the same (TickController.ts). The
         //display ticks run from here, so that the Power-On page flashes while the boot waits; the calculations are added
         //once their services exist, as in KLN90BCore
-        this.tickController = new TickController(this.bus, [this.pageManager], [], []);
+        //The display's brightness by its photocell ticks with the display, so that the lit layer is dimmed whatever page shows
+        const brightness = new BrightnessManager(this.userSettings.getSetting("minBrightness"), () => {
+            //Real unit: fictional, the photocell in the bezel's upper left (3-9), inside the unit, so no port of Interconnect
+            return SimVar.GetSimVarValue("AMBIENT LIGHT SENSOR", SimVarValueType.Number) as number;
+        });
+        this.tickController = new TickController(this.bus, [this.pageManager, brightness], [], []);
 
         this.hEventPublisher.startPublish();
 
@@ -622,6 +629,9 @@ export class KLN89BCore {
         //session 15, section 9)
         const timezones = new Timezones(userSettingManager);
         const calTimers = new CalTimers(memory.cal, clock, this.messageHandler, () => timezones.current().offsetMinutes());
+        //3-67: the bus voltage monitor; its message is lasting and computed in its tick, before the handler reads it
+        const busMonitor = new BusMonitor(planeSettings, interconnect, userSettingManager.getSetting('busAlertEnabled'), () => gps.timeZulu.getTimestamp());
+        this.messageHandler.persistentMessages.push(busMonitor.message);
 
         const readyProps: PageProps = {
             bus: this.bus,
@@ -656,6 +666,7 @@ export class KLN89BCore {
             msa: msa,
             altitudeMinimums: altitudeMinimums,
             trip: trip,
+            busMonitor: busMonitor,
             calTimers: calTimers,
         };
 
@@ -671,6 +682,7 @@ export class KLN89BCore {
         //course messages and the messages; the D-bar output at 16 Hz
         this.tickController.addCalculations([
             new InputsTick(indicator, gps, airdata, fuelComputer, magvar),
+            busMonitor,
             //CAL 3's Elapsed and the alarm's expiry right after the receiver has stepped the clock (design of session 15, section 9)
             calTimers,
             //CAL 1 and CAL 2 follow P.Pos at the receiver's new position, while one of them shows (design of session 15, section 8.2)

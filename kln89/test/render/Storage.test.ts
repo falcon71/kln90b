@@ -92,7 +92,7 @@ describe('the storage of the KLN 89', () => {
         const {unit, settings} = await bootWithSettings({storage: KLN90B_STORAGE});
         unit.panel.power();
         await unit.ticks(4);
-        const values: Record<string, number> = {fuelOnBoard: 321, fuelUsedSample: 12.5, fuelReserve: 45};
+        const values: Record<string, number> = {fuelOnBoard: 321, fuelUsedSample: 12.5, fuelReserve: 45, busAlertEnabled: true as unknown as number};
         for (const [key, value] of Object.entries(values)) {
             (settings.getSetting(key as any) as any).set(value);
         }

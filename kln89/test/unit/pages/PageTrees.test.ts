@@ -11,7 +11,10 @@ import {KLN89BUserSettings} from '../../../src/settings/KLN89BUserSettings';
 import {Timezones} from '../../../src/data/Timezones';
 import {UnitFormat} from '../../../src/data/UnitFormat';
 import {Set2Page} from '../../../src/pages/Set2Page';
+import {Set3Page} from '../../../src/pages/Set3Page';
 import {Set9Page} from '../../../src/pages/Set9Page';
+import {Set10Page} from '../../../src/pages/Set10Page';
+import {Set11Page} from '../../../src/pages/Set11Page';
 import {Set8Page} from '../../../src/pages/Set8Page';
 import {Set4Page} from '../../../src/pages/Set4Page';
 import {Set5Page} from '../../../src/pages/Set5Page';
@@ -31,6 +34,7 @@ import {Nav3Page} from '../../../src/pages/Nav3Page';
 import {Nav4Page} from '../../../src/pages/Nav4Page';
 import {Oth4Page} from '../../../src/pages/Oth4Page';
 import {Oth5Page} from '../../../src/pages/Oth5Page';
+import {Oth6Page} from '../../../src/pages/Oth6Page';
 import {TimeStamp} from '@klncore/data/Time';
 import {Flightplan} from '@klncore/data/flightplan/Flightplan';
 import {Fpl0Page, NUMBERED_FPL_PAGES} from '../../../src/pages/FplPage';
@@ -66,6 +70,7 @@ const NUMBERS: Record<string, (number | null)[]> = {
 const BUILT: Record<string, unknown> = {
     'SET 1': Set1Page,
     'SET 2': Set2Page,
+    'SET 3': Set3Page,
     'SET 4': Set4Page,
     'SET 5': Set5Page,
     'SET 6': Set6Page,
@@ -73,8 +78,11 @@ const BUILT: Record<string, unknown> = {
     'OTH 2': Oth2Page,
     'OTH 4': Oth4Page,
     'OTH 5': Oth5Page,
+    'OTH 6': Oth6Page,
     'SET 8': Set8Page,
     'SET 9': Set9Page,
+    'SET 10': Set10Page,
+    'SET 11': Set11Page,
     'SET 12': Set12Page,
     'APT 1': Apt1Page,
     'APT 2': Apt2Page,
@@ -110,9 +118,8 @@ const BUILT: Record<string, unknown> = {
 
 /** The session that builds each slot that is still a placeholder, by the page id without padding */
 const SESSIONS: Record<string, number> = {
-    'SET 3': 16, 'SET 7': 17,
-    'SET 10': 16, 'SET 11': 16,
-    'OTH 3': 19, 'OTH 6': 16,
+    'SET 7': 17,
+    'OTH 3': 19,
 };
 
 const SETTINGS = new KLN89BUserSettings(new EventBus());
@@ -120,8 +127,8 @@ const SETTINGS = new KLN89BUserSettings(new EventBus());
 const PROPS = {
     memory: memoryOver(fakeNav({lat: 47, lon: 8, groundspeed: 0, trackTrue: 0}).state),
     userSettings: SETTINGS,
-    //SET 9 reads whether altitude alerting is installed when it is built
-    planeSettings: {output: {altitudeAlertEnabled: true}},
+    //SET 9 reads whether altitude alerting is installed and SET 10 the alert voltage when it is built
+    planeSettings: {output: {altitudeAlertEnabled: true}, input: {busVoltageAlert: 10, busVoltageAlertDelay: 15}},
     timezones: new Timezones(SETTINGS),
     unitFormat: new UnitFormat(SETTINGS),
     clock: {now: () => TimeStamp.create(0), set: () => undefined},
@@ -135,6 +142,7 @@ const PROPS = {
     bus: new EventBus(),
     facilityRepository: {forEach: () => undefined},
     remarks: {getWaypointsWithRemarks: () => []},
+    database: {cycleIdent: '2605'},
 } as unknown as PageProps;
 
 describe('PAGE_TREE', () => {

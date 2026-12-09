@@ -27,7 +27,7 @@ const OBS_WAYPOINT_MAX_NM = 200;
  * `isConditionValid()` is pure and cheap"). It stays listed once read while the flag holds, so the `M` stands steady, and
  * goes when the flag goes (KLN 89 3-16; the trainer, 2026-12-08, design of session 13, section 3a)
  */
-class FlagMessage implements Message {
+export class FlagMessage implements Message {
 
     public seen: boolean = false;
     public flag: boolean = false;

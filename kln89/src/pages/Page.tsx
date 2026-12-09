@@ -10,6 +10,7 @@ import {Timezones} from "../data/Timezones";
 import {ReferenceAirportSearch} from "../data/navdata/ReferenceAirport";
 import {Airdata} from "@klncore/inputs/Airdata";
 import {FuelComputer} from "@klncore/inputs/FuelComputer";
+import {BusMonitor} from "../data/BusMonitor";
 import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
@@ -48,6 +49,8 @@ export interface PageProps extends ComponentProps {
     airdata: Airdata;
     /** The core's fuel computer: the fuel on board, the flows and the fuel used; built at the boot */
     fuelComputer: FuelComputer;
+    /** The bus voltage monitor: the last reading for SET 10 and the low voltage message */
+    busMonitor: BusMonitor;
     indicator: IndicatorInputs;
     database: Database;
     facilityLoader: KLNFacilityLoader;

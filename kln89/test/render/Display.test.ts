@@ -1,4 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import {coreSimEnv} from '@klncore/testing/sim/install';
 import {FullScreenTestPage, mainPage, MapGridTestPage, poweredUnit, showOverlayTestPage, showTestPage} from '../harness/pages';
 
 afterEach(() => {
@@ -58,5 +59,16 @@ describe('the shifted grid of the map (design of session 12, section 7)', () => 
         expect(unit.screen.mapText()).toEqual([blank, blank, blank, blank]);
         expect(document.querySelectorAll('[data-grid="map"]')).toHaveLength(0);
         expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('the display brightness by its photocell (design of session 16, section 8: a call, the maintainer tuning in the sim)', () => {
+    it('the lit layer is dimmed and the root stays opaque', async () => {
+        const {unit} = await poweredUnit({storage: {'KLN89.TEST.profile_1.minBrightness': 4}});
+        coreSimEnv().sim.set('AMBIENT LIGHT SENSOR', 'number', 0.05);
+        await unit.ticks();
+        const root = document.querySelector('.kln89b') as HTMLElement;
+        expect((root.querySelector('.glow') as HTMLElement).style.opacity).toBe('0.519');
+        expect(root.style.opacity).toBe('');
     });
 });
