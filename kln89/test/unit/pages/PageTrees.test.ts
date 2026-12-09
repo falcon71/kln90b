@@ -35,6 +35,11 @@ import {TimeStamp} from '@klncore/data/Time';
 import {Flightplan} from '@klncore/data/flightplan/Flightplan';
 import {Fpl0Page, NUMBERED_FPL_PAGES} from '../../../src/pages/FplPage';
 import {ActPage} from '../../../src/pages/ActPage';
+import {Cal1Page, Cal2Page} from '../../../src/pages/CalTripPage';
+import {Cal3Page} from '../../../src/pages/Cal3Page';
+import {Cal4Page, Cal5Page, Cal6Page} from '../../../src/pages/CalAirPages';
+import {Cal7Page} from '../../../src/pages/Cal7Page';
+import {Cal8Page} from '../../../src/pages/Cal8Page';
 import {KLN89B_FLIGHTPLAN_SIZES} from '../../../src/data/flightplan/KLN89BFlightplanSizes';
 
 /** A memory over a navigation state, with its FPL 0 and empty numbered plans, which the FPL pages show */
@@ -92,12 +97,19 @@ const BUILT: Record<string, unknown> = {
     'NAV 4': Nav4Page,
     'ACT': ActPage,
     'FPL 0': Fpl0Page,
+    'CAL 1': Cal1Page,
+    'CAL 2': Cal2Page,
+    'CAL 3': Cal3Page,
+    'CAL 4': Cal4Page,
+    'CAL 5': Cal5Page,
+    'CAL 6': Cal6Page,
+    'CAL 7': Cal7Page,
+    'CAL 8': Cal8Page,
     ...Object.fromEntries(NUMBERED_FPL_PAGES.map((cls, i) => ['FPL ' + (i + 1), cls])),
 };
 
 /** The session that builds each slot that is still a placeholder, by the page id without padding */
 const SESSIONS: Record<string, number> = {
-    'CAL 1': 15, 'CAL 2': 15, 'CAL 3': 15, 'CAL 4': 15, 'CAL 5': 15, 'CAL 6': 15, 'CAL 7': 15, 'CAL 8': 15,
     'SET 3': 16, 'SET 7': 17,
     'SET 10': 16, 'SET 11': 16,
     'OTH 3': 19, 'OTH 6': 16,

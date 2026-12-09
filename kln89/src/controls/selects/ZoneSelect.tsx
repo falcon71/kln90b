@@ -3,8 +3,21 @@ import {EnterResult, Field} from "../../pages/CursorController";
 import {NO_CHILDREN} from '../../pages/Page';
 import {TickController} from "@klncore/TickController";
 import {CursorLook, showFieldLook} from "../FieldLook";
-import {Timezones, ZONES} from "../../data/Timezones";
+import {Zone, ZONES} from "../../data/Timezones";
 import {nextStartingWith} from "./KnobSelect";
+
+/**
+ * A zone of the unit's list that the select shows and steps: SET 2's system zone (`Timezones`), or CAL 8's zone of its
+ * own (4-29)
+ */
+export interface ZoneSetting {
+    current(): Pick<Zone, 'code'>;
+
+    index(): number;
+
+    /** @param index an index of ZONES */
+    setIndex(index: number): void;
+}
 
 /**
  * The time zone, three cells: `UTC` (3-4, 3-5, figure 3-13; the KLN 89 trainer, 2026-12-05). Not an editor: the inner
@@ -19,8 +32,8 @@ export class ZoneSelect implements Field {
     public isReadonly = false;
     private readonly ref: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
 
-    /** @param timezones the zone setting, which the knob changes */
-    constructor(private readonly timezones: Timezones) {
+    /** @param timezones the zone setting, which the knob changes: the system zone, or a page's zone of its own */
+    constructor(private readonly timezones: ZoneSetting) {
     }
 
     public render(): VNode {

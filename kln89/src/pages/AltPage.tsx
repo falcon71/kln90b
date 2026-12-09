@@ -8,11 +8,9 @@ import {StepField} from "../controls/selects/StepField";
 import {TextDisplay} from "../controls/displays/TextDisplay";
 import {STATUS_COLUMNS} from "../Screen";
 import {EVT_SCAN_LEFT, EVT_SCAN_RIGHT} from "../HEvents";
-import {stepBaro} from "../data/UnitFormat";
+import {METERS_PER_FOOT, safeAltitude, stepBaro} from "../data/UnitFormat";
 import {VnavState} from "../data/Vnav";
 
-/** Meters in a foot */
-const METERS_PER_FOOT = 0.3048;
 /** The top of the altitude fields: five digits of feet, by 100 (design of session 14, section 9.1: a call) */
 const MAX_ALTITUDE_FT = 99900;
 /** The same top in meters, on the grid of 10: the largest 10 m whose feet stay within MAX_ALTITUDE_FT (a call) */
@@ -204,8 +202,7 @@ export class Alt1Page extends AltPage {
         if (feet === null) {
             return '-----';
         }
-        const shown = this.inMeters() ? Math.ceil(feet * METERS_PER_FOOT / 10) * 10 : feet;
-        return String(shown).padStart(5, ' ');
+        return String(safeAltitude(feet, this.props.unitFormat)).padStart(5, ' ');
     }
 
     render(): VNode {

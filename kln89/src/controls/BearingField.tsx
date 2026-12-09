@@ -1,9 +1,10 @@
-import {Facility, FSComponent, GeoPoint, MagVar, NodeReference, UnitType, VNode} from '@microsoft/msfs-sdk';
+import {Facility, FSComponent, GeoPoint, MagVar, NodeReference, VNode} from '@microsoft/msfs-sdk';
 import {EnterResult, Field} from "../pages/CursorController";
 import {NO_CHILDREN, PageProps} from '../pages/Page';
 import {TickController} from "@klncore/TickController";
 import {CursorLook, showFieldLook} from "./FieldLook";
 import {DEGREE, formatBearing3, formatDistance4} from "../data/Format";
+import {greatCircleNm} from "../data/ReferenceMeasure";
 
 /** The marker in front of the bearing: the field is one the cursor can select and CLR toggles (3-17) */
 const MARKER = '>';
@@ -65,7 +66,7 @@ export class BearingField implements Field {
             return {text: `${formatBearing3(null)}${DEGREE}${label}`, distanceNm: null};
         }
         const position = gps.coords;
-        const distanceNm = UnitType.GA_RADIAN.convertTo(position.distance(target.lat, target.lon), UnitType.NMILE);
+        const distanceNm = greatCircleNm(position, target);
         let bearing: number;
         if (to) {
             bearing = this.props.magvar.trueToMag(position.bearingTo(target.lat, target.lon));

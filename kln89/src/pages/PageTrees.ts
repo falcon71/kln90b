@@ -25,6 +25,11 @@ import {Nav3Page} from "./Nav3Page";
 import {Nav4Page} from "./Nav4Page";
 import {Fpl0Page, NUMBERED_FPL_PAGES} from "./FplPage";
 import {ActPage} from "./ActPage";
+import {Cal1Page, Cal2Page} from "./CalTripPage";
+import {Cal3Page} from "./Cal3Page";
+import {Cal4Page, Cal5Page, Cal6Page} from "./CalAirPages";
+import {Cal7Page} from "./Cal7Page";
+import {Cal8Page} from "./Cal8Page";
 
 /**
  * A page that is built: its class, which names its type and number, and may tell by a static `isAvailable` whether the
@@ -37,15 +42,6 @@ type BuiltPage = PageSlot;
  * session that builds it
  */
 type Slots = readonly (BuiltPage | readonly [number | null, number])[];
-
-/** The numbers of `first` to `last`, all built by one session */
-function range(first: number, last: number, session: number): Slots {
-    const slots: [number, number][] = [];
-    for (let number = first; number <= last; number++) {
-        slots.push([number, session]);
-    }
-    return slots;
-}
 
 /**
  * The pages of every page type: the pages that are built, and for every other one the roadmap session that builds it.
@@ -61,7 +57,7 @@ const SLOTS: Record<PageType, Slots> = {
     ACT: [ActPage],
     NAV: [Nav1Page, Nav2Page, Nav3Page, Nav4Page],
     FPL: [Fpl0Page, ...NUMBERED_FPL_PAGES],
-    CAL: range(1, 8, 15),
+    CAL: [Cal1Page, Cal2Page, Cal3Page, Cal4Page, Cal5Page, Cal6Page, Cal7Page, Cal8Page],
     SET: [Set1Page, Set2Page, [3, 16], Set4Page, Set5Page, Set6Page, [7, 17], Set8Page, Set9Page, [10, 16], [11, 16], Set12Page],
     OTH: [Oth1Page, Oth2Page, [3, 19], Oth4Page, Oth5Page, [6, 16]],
 };

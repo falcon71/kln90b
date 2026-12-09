@@ -163,4 +163,29 @@ describe('VolatileMemory', () => {
         fake.state.navmode = NavMode.ARM_LEG;
         expect(memory.magvar.obsWaypoint()).toBeNull();
     });
+
+    it('resets the CAL memory in place at a power-on', () => {
+        const memory = newMemory();
+        const cal = memory.cal;
+        const fresh = {
+            tripFrom: null, tripTo: null, alarmMinute: null, alarmArmed: false, elapsedMinutes: 0, lastClockMinute: null,
+            cal8Wpt: null, cal8Entered: false, cal8Date: null, cal8Zone: null,
+        };
+        expect(cal).toEqual(fresh);
+        cal.tripFrom = airport('KAIG', 45, -89);
+        cal.tripTo = airport('KAIG', 45, -89);
+        cal.alarmMinute = 725;
+        cal.alarmArmed = true;
+        cal.elapsedMinutes = 42;
+        cal.lastClockMinute = 700;
+        cal.cal8Wpt = airport('KAIG', 45, -89);
+        cal.cal8Entered = true;
+        cal.cal8Date = {year: 2026, month: 11, day: 9};
+        cal.cal8Zone = 3;
+
+        memory.reset({isPowered: true, timeSincePowerChange: 1_000});
+
+        expect(memory.cal).toBe(cal);
+        expect(cal).toEqual(fresh);
+    });
 });

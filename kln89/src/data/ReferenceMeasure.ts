@@ -1,4 +1,4 @@
-import {Facility, GeoPoint, MagVar, UnitType} from "@microsoft/msfs-sdk";
+import {Facility, GeoPoint, LatLonInterface, MagVar, UnitType} from "@microsoft/msfs-sdk";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {NauticalMiles} from "@klncore/data/Units";
 
@@ -21,6 +21,17 @@ export function measureFromReference(magvar: KLNMagvar, reference: Facility, lat
     const from = new GeoPoint(reference.lat, reference.lon);
     const bearing = from.bearingTo(lat, lon);
     const radial = Number.isFinite(bearing) ? MagVar.trueToMagnetic(bearing, magvar.referenceMagvar(reference)) : null;
-    const distance = UnitType.GA_RADIAN.convertTo(from.distance(lat, lon), UnitType.NMILE);
-    return {radial, distance};
+    return {radial, distance: greatCircleNm(reference, {lat, lon})};
+}
+
+/** Reused by greatCircleNm, so that a call allocates nothing */
+const DISTANCE_FROM = new GeoPoint(0, 0);
+
+/**
+ * The distance between two points in NM, on the great circle of the sim's earth, as the waypoint pages show it
+ * (BearingField, measureFromReference) and CAL 1 with them (design of session 15, section 8.2: CAL 1 agrees with the
+ * waypoint page)
+ */
+export function greatCircleNm(a: LatLonInterface, b: LatLonInterface): NauticalMiles {
+    return UnitType.GA_RADIAN.convertTo(DISTANCE_FROM.set(a.lat, a.lon).distance(b.lat, b.lon), UnitType.NMILE);
 }

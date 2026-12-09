@@ -2,7 +2,7 @@ import {FSComponent, NodeReference, Subscription, VNode} from "@microsoft/msfs-s
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController} from "./CursorController";
-import {DateEditor} from "../controls/editors/DateEditor";
+import {DateEditor, INVALID_DATE_MESSAGE} from "../controls/editors/DateEditor";
 import {TimeEditor} from "../controls/editors/TimeEditor";
 import {OffsetEditor} from "../controls/editors/OffsetEditor";
 import {MagvarEditor} from "../controls/editors/MagvarEditor";
@@ -20,8 +20,6 @@ const LCL_PREFIX = 'Local=UTC';
 const SECONDS_OF_ENTRY = '00';
 /** The magnetic variation's line before its field, `>` in page cell 9 (the KLN 89 trainer, 2026-12-08) */
 const MAG_VAR_LABEL = 'Mag Var: >';
-/** The scratchpad after ENT on a date that does not exist (the trainer: `Invald` over ` Ent  `, centered by the column) */
-const INVALID_DATE_MESSAGE = ['Invald', 'Ent'] as const;
 
 type Set2Children = {
     date: DateEditor,

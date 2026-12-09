@@ -4,6 +4,12 @@ import {digits, Editor, twoDigits} from "./Editor";
 /** The months as the unit shows them (3-4, figure 3-11; the trainer) */
 export const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
+/**
+ * The scratchpad after ENT on a date that does not exist (the KLN 89 trainer, SET 2: `Invald` over ` Ent  `, centered by
+ * the column)
+ */
+export const INVALID_DATE_MESSAGE = ['Invald', 'Ent'] as const;
+
 /** A date as the pilot entered it */
 export interface CalendarDate {
     /** Four digits, 1988 to 2087 */

@@ -7,7 +7,33 @@ import {FlightTimerState, freshFlightTimer} from "./FlightTimer";
 import type {FplColumnChoice} from "./flightplan/FplColumn";
 import {AltAlertMemory, AltAlertState} from "@klncore/services/AltAlert";
 import type {KLN89BMagvarState} from "./navdata/KLN89BMagvar";
+import type {CalendarDate} from "../controls/editors/DateEditor";
 import {freshVnavMemory, VnavMemory} from "./Vnav";
+
+/** What the CAL pages forget at a power-on (design of session 15, section 8) */
+export interface CalMemory {
+    /** The loaded waypoints of the two trip settings */
+    tripFrom: Facility | null;
+    tripTo: Facility | null;
+    /** The alarm's UTC minute of the day */
+    alarmMinute: number | null;
+    alarmArmed: boolean;
+    /** CAL 3's Elapsed */
+    elapsedMinutes: number;
+    lastClockMinute: number | null;
+    /** CAL 8's waypoint, its entry state, the date and the zone */
+    cal8Wpt: Facility | null;
+    cal8Entered: boolean;
+    cal8Date: CalendarDate | null;
+    cal8Zone: number | null;
+}
+
+function freshCalMemory(): CalMemory {
+    return {
+        tripFrom: null, tripTo: null, alarmMinute: null, alarmArmed: false, elapsedMinutes: 0, lastClockMinute: null,
+        cal8Wpt: null, cal8Entered: false, cal8Date: null, cal8Zone: null,
+    };
+}
 
 /** The choices of the flight plan pages' column: FPL 0's own, and one the numbered plans share */
 export interface FplColumnChoices {
@@ -161,6 +187,9 @@ export class VolatileMemory {
     /** NAV 4's SUA, declutter, menu and AUTO state */
     public readonly nav4: Nav4State = freshNav4();
 
+    /** The CAL pages' loaded waypoints, the alarm, Elapsed and CAL 8, forgotten at every power-on */
+    public readonly cal: CalMemory = freshCalMemory();
+
     /**
      * @param nav The state of the core's navigation engine: the active waypoint, the mode and the values of the active
      * leg. Created once by the boot, over FPL 0 and the unit's sensors, and reset in place at every power-on
@@ -197,6 +226,7 @@ export class VolatileMemory {
         this.altAlert.altAlertState = AltAlertState.ARMED;
         this.altAlert.altAlertArmedSel = 0;
         Object.assign(this.vnav, freshVnavMemory());
+        Object.assign(this.cal, freshCalMemory());
         //The page the unit starts on is the last active waypoint's, read before a Direct To can change it (the KLN 90B's
         //VolatileMemory.reset, #422)
         this.nav.startPageWaypoint = this.nav.activeWaypoint.lastactiveWaypoint;
