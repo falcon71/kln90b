@@ -41,11 +41,12 @@ export function pressureAlt2DensityAlt(pressureAlt: Feet, sat: Celsius): Feet {
 /**
  * https://edwilliams.org/avform147.htm#Mach
  * @param mach
- * @param tat
+ * @param tat the total air temperature; with a recovery factor of 0 the static one
+ * @param recoveryFactor how much of the ram rise the probe recovers: 1 for the KLN 90B (KLN 90B 5-11, total air
+ *     temperature), 0 for the KLN 89, whose temperature is the static one (KLN 89 4-28, the KLN 89 trainer 2026-12-09)
  */
-export function mach2Tas(mach: number, tat: Celsius) {
-    const K = 1;
-    const OAT = calcOat(tat, mach, K);
+export function mach2Tas(mach: number, tat: Celsius, recoveryFactor: number = 1) {
+    const OAT = calcOat(tat, mach, recoveryFactor);
     const CS = 38.967854 * Math.sqrt(UnitType.CELSIUS.convertTo(OAT, UnitType.KELVIN));
     return mach * CS;
 }

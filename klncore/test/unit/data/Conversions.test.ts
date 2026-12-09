@@ -77,6 +77,16 @@ describe('true airspeed (compressible, total air temperature)', () => {
         expect(Math.round(tas(144, 6))).toBe(164);
     });
 
+    it('takes the temperature as static with recovery factor 0 (KLN 89 4-28, figures 4-89 and 4-90)', () => {
+        const tas = (cas: number, prs: number, sat: number) => Math.floor(mach2Tas(cas2Mach(cas, prs), sat, 0));
+        expect(tas(130, 5500, 6)).toBe(141);
+        expect(tas(130, 5500, 13)).toBe(143);
+        // The KLN 89 trainer, 2026-12-09
+        expect(tas(100, 4000, 15)).toBe(107);
+        expect(tas(100, 5000, 99)).toBe(124);
+        expect(tas(100, 5200, -12)).toBe(104);
+    });
+
     it('agrees with the exact ISA computation to 0.2 kt', () => {
         // Source: ICAO standard atmosphere and the compressible pitot relation, computed by hand (5-11: CAS to TAS):
         // Mach 0.2452 / 157.52 kt; Mach 0.668 / 388.97 kt at FL300 with a TAT of -30 C
