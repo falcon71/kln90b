@@ -73,6 +73,9 @@ does not have:
 | 2 | out of view | FROM | The desired course within 85° of the reciprocal of that bearing |
 | -1 | out of view | empty | Valid, while the desired course is between 85° and 95° off the bearing to the active waypoint, on either side |
 
+In OBS mode the desired course is the OBS course, so the band is taken from the course the pilot sets, and turning it
+can show TO, FROM or neither on the same side of the waypoint.
+
 0 keeps the KLN 90B's meaning of flagged, and a positive value means a TO/FROM indication, so an aircraft that draws
 its flag for 0 and TO and FROM for 1 and 2 shows a clean window for -1 without a change. An aircraft that tests for
 "not 0" to hide its flag handles -1 right as well; one that treats anything but 1 as FROM does not.
@@ -130,7 +133,7 @@ them.
 |---|---|
 | The SimVar `Input.ElectricitySimVar` names | The aircraft's power (IM 1-1, 2-7), as a bool. The first reading after the boot applies at once; a later loss rides through a short interruption, as on the KLN 90B |
 | `GPS DRIVES NAV1` | Whether the GPS is displayed on the indicator |
-| `Nav OBS:1` or `Nav OBS:2` | The selected course, by `Input.ObsSource`, while the GPS is displayed |
+| `Nav OBS:1` or `Nav OBS:2` | The selected course, by `Input.ObsSource`, while the GPS is displayed. In OBS mode it is the OBS course, which the pilot then cannot set on the unit (4-37) |
 | `PRESSURE ALTITUDE` | The encoding altimeter, with `Input.AltimeterInterfaced` |
 | `ENG COMBUSTION:1` | Once at the start: a flight that starts with the engine running powers the unit on at once |
 
@@ -170,6 +173,10 @@ fictional, as `src/data/NavOutputs.ts` says at each write.
 
 Until the approach modes are built, the mode is always en route, so `GPS APPROACH MODE` is 0 except during the self
 test and `GPS IS APPROACH ACTIVE` is false.
+
+In OBS mode (the OBS button, 4-35) `GPS WP DESIRED TRACK` and `GPS OBS VALUE` carry the OBS course, magnetic, and
+change at the press and at each click of the course on the unit, not only at the unit's next calculation. The unit
+does not sequence in OBS mode, so the active waypoint stays until the pilot changes it.
 
 ## `panel.xml`
 

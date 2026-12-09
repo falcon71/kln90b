@@ -274,7 +274,7 @@ design says that it is one.
 | 9 | Outputs to the aircraft | done, 2026-12-07 |
 | 10 and 11 | Flight plan pages, and flying the flight plan | done, 2026-12-08 |
 | 12 | The NAV 4 map | done, 2026-12-08 |
-| 13 | Leg and OBS mode, CDI scale, magnetic variation | open |
+| 13 | Leg and OBS mode, CDI scale, magnetic variation | done, 2026-12-09 |
 | 14 | Altitude pages, altitude alerting and VNAV | open |
 | 15 | Calculator pages | open |
 | 16 | The remaining SET and OTH pages | open |
@@ -1484,6 +1484,120 @@ page, a page told when it shows again, and pages that can be unavailable. Agains
 
 ### 13. Leg and OBS mode, CDI scale, magnetic variation
 
+**Done 2026-12-09** on the branch `kln89-session13-obs`. The design is
+[docs/superpowers/specs/2026-12-08-session-13-obs-design.md](superpowers/specs/2026-12-08-session-13-obs-design.md),
+the plan [docs/superpowers/plans/2026-12-08-session-13-obs.md](superpowers/plans/2026-12-08-session-13-obs.md), and
+[docs/architecture.md](architecture.md) describes what was built (Core 2, Core 6, Core 11, Core 13, Core 14, UI 2 to
+UI 4, UI 8, UI 9, UI 12, UI 13 and Part 3). The core changed first, the cut and the move each a commit of its own, and
+the KLN 90B's tests passed unchanged:
+
+- **The cut:** the choice of the OBS course's variation left `ModeController` for `KLNMagvar.getMagvarForObs`, its
+  body unchanged, and `KLNMagvar` got the instance method `referenceMagvar`, which by default calls the static
+  `getReferenceMagvar` and which `getMagvarForObs` asks, so that a unit can override both. `ModeController` keeps no
+  delegating method, because nothing outside it called one. The core's test of `KLNMagvar` against a `MagvarState` of
+  its own came with it, and a second commit pins that `getMagvarForObs` asks the overridable method.
+- **The move:** the KLN 90B's rule of the CDI scales (`selectableScales`, `shownScale` of `CdiScaleField.tsx`) moved
+  to `klncore/src/data/navdata/CdiScale.ts` with tests, cited to both guides.
+
+The KLN 89 then has the OBS button, Leg to OBS and back on both sides of a waypoint, with the hidden OBS mode and
+`No Act` / `Wpt` without an active waypoint; the mode field of the frame, `Leg` or the OBS course, a cursor stop in
+front of every page's own fields but on the pages the trainer showed without it; the course set on the unit with the
+inner knob, the cursor going to it at OBS and at CRSR, or read from the indicator; the Direct To in OBS mode with
+`D>CRS` for a course that is read, and ACTIVATE; NAV 1's lines in OBS mode, its CDI scale as a choice of 5.0, 1.0 and
+0.3 NM in the unit of SET 8 and its DTK flashing against a read course; FPL 0's column and NAV 4's map and row 3 in OBS
+mode; the magnetic variation of ORS 02 on SET 2, Auto or a manual value used anywhere, a VOR keeping its published one,
+lost after a power-off of more than 5 minutes (`KLN89BMagvar`); the messages of the modes and the variation; and
+flight tests of both mode changes on both sides of a waypoint and of the course read from the indicator. Against the
+plan and the roadmap's block:
+
+- **For the maintainer at the close:**
+    - **Nothing of the session was seen in the sim:** the mode field, OBS on the aircraft's bezel (the KLN 90B's
+      `KLN90B_LeftLargeKnob_Left`), the course read from the aircraft's HSI and followed as it turns, ACTIVATE, and the
+      scratchpad `D>CRS` drawn as the font's Direct To symbol and arrow before `CRS`.
+    - **ACTIVATE in the hidden OBS mode** lays the course the engine still holds, 0 after a power-on, through the new
+      waypoint: no trainer evidence, and the KLN 90B does the same (the review of the Direct To page). A trainer check
+      of OBS without an active waypoint, then D-> twice and ENT, would settle it.
+    - **AUTO of NAV 4 in OBS mode** still sizes the range to the active waypoint and FPL 0's next one, to which the
+      unit does not sequence in OBS mode (no evidence either way).
+    - **With nothing active the engine sets the CDI scale back to 5.0 NM** at every calculation tick (the KLN 90B's
+      engine), so a scale chosen with nothing active does not stay; the trainer was not tried with nothing active.
+    - **In the hidden OBS mode (OBS pressed with nothing active) the mode field shows `Leg`,** but NAV 1's line 3
+      already blanks the DTK (only `TK`), NAV 4's row 3 skips `DTK`, and D-> toggles `ACTIVATE:`: they ask
+      `isObsModeActive()`, the mode field `showsCourse()`. Nothing is active, so the DTK would be dashes anyway; there
+      is no trainer reading of NAV 1 in the hidden mode.
+    - **The first counter-clockwise click of the `Mag Var` entry** opens the tens at 9, by the unit's rule of its digit
+      editors; the trainer was turned clockwise only, which gives 0. If 0 is wanted both ways, it is the tens part's
+      `openingValue` in `MagvarEditor.tsx`.
+- **The maintainer's decisions of the session:** the OBS course is a cursor stop only while the unit cannot read it
+  from the indicator, as on the KLN 90B (#435); `Adj Nav Crs to` follows the KLN 90B's lasting rule (#434), because both
+  manuals word it the same; one mode field of the frame in front of every page's stops, and the KLN 89's rules of the
+  variation as a subclass of the core's `KLNMagvar` after a cut (design, section 5, approach A each); the KLN 90B's rule
+  of the CDI scales, moved to the core; figure 4-128, with the cursor on NAV 1's line 2 in OBS mode, read as a picture
+  of ORS 01 against the ORS 02 note of 4-37.
+- **The rulings of the build** (the ledger of the session): `isPilotDirectTo` in `data/PilotDirectTo.ts`; in Auto a
+  reference keeps the core's rule, a VOR its published variation also outside N 74 / S 60; the OBS waypoint of the
+  KLN 89's `MagvarState` by `isObsMode(nav.navmode)` in the volatile memory, because the mode controller is built after
+  the variation; the pages take a new variation when they draw again, since it changes only on SET 2; the status column
+  ticks the mode field in every display tick and the shown page's cursor gives only its look, so that its text follows
+  the mode under a page without the stop; ACT with nothing active takes `Leg` as its one stop, and a waypoint that turns
+  active shows its page with the cursor off; ENT on `Leg` on the Save page does nothing, its Ent prompt off; SUA's CRSR
+  goes to `Leg` as FSS's and CTR's; VOR 1's typed ident stays at OBS (the trainer, section 1 of its report); leaving the
+  hidden OBS mode changes no cursor; the creation page of a user waypoint takes the course at OBS (the design over the
+  plan); one rule moves the cursor to the course whenever the hidden OBS mode gets an active waypoint, a Direct To
+  included; ETE and ETA with a groundspeed show on FPL 0's active row only in OBS mode, as `Dis`; `FlightplanList`'s
+  branch for OBS mode removed rather than tested, because OBS mode is always a Direct To in the engine; NAV 4's row 3
+  leaves the DTK for the groundspeed when NAV 4 sees OBS mode (shown, or built in OBS mode), and OBS mode turned on and
+  off on another page leaves the setting on the DTK; the halves of the OBS line on NAV 4 capped at 3000 NM; the flights
+  of `GPS Course is` boot with `Input.ObsSource` 0, and every KLN 89 flight does unless it names a panel
+  (`UNREAD_COURSE_PANEL` of `test/harness/flight/Flight.ts`), the indicator flight opting in.
+- **Settled by the build** (design, section 15): the page hands the mode field on (`FourLinePage.setModeField`, called
+  where a page enters the page area: the first page, `pushPage`, `showPage`), and the cursor controller holds it as a
+  leading field at the index `LEADING`, outside the page's own fields, so that a start field and every index API count
+  the page's own fields unchanged; a pilot's Direct To is told from the engine's by the from waypoint's ident `d`
+  (`isPilotDirectTo`), without a core change; `Adj Nav Crs to` is computed in `data/ModeMessages.ts`, a calculation
+  tickable after the course message; the button is the engine's `setExternalObsMode`, so the core got no new method;
+  `KLN89BMagvar.tick` keeps the pilot's value by restoring it after the core's tick, without a core change; the cursor
+  follows the hidden OBS mode in `MainPage`'s display tick (`followHiddenObsMode`), the one place every cause passes.
+- **Deviations from the plan's files:** `VolatileMemory`, not `KLN89BCore`, gives the OBS waypoint;
+  `ReferenceMeasure.measureFromReference` takes the variation as a parameter, so `IntPage`, `Nav2Page` and `UsrPage`
+  (whose `placeAt` and `measure` became instance methods) changed with it; `DirectToPage.hasModeStop()` came with the
+  mode field, which an existing test of the Direct To page needed; the Save page's overwrite question became an entry
+  (`isEntered`), so that the knobs keep doing nothing on it; `MultiStopField.focusFirstStop` on the FPL list and header,
+  so that the cursor coming clockwise from the course finds row 1 scrolled into view; `ActPage` and
+  `UserWaypointCreationPage` hand the mode field to the pages they build inside; `CursorController.setLeadingField`'s
+  third predicate with `FourLinePage.modeStopNow()`, false on NAV 4 while its menu is open; the test pages of the
+  harness without a field got controllers of their own; `MainPage.closeOpenEntry`, shared by D-> and OBS;
+  `StatusColumn.showScratchpad` takes the degree sign, the Direct To symbol and the arrow; `Format.ts`'s `DIRECT_TO`;
+  `CyclicField` took an inner-knob handler and its `index`, `shown()` and `select()` became protected; the DTK rule of
+  NAV 1 and NAV 4 in `data/DesiredTrack.ts`; FPL 0's cell 7 in `FlightplanList.tsx`, not `FlightplanRow.tsx`;
+  `CourseMessage` takes the variation; `KLN89BMagvar.usesPublishedVorVariation`, the one place of the VOR rule; the
+  core's `CdiScale.test.ts` got its cases of OBS mode and of the scale at exactly 1 NM with NAV 1, where the KLN 89
+  first uses them.
+- **Existing tests changed:** on the KLN 89, the walks that reached a page's first field and now go on to `Leg`
+  (`Cursor.test.ts`, `Oth2Page`, `Set1Page`, `Set2Page`, `Set8Page`, `ActPage`, `FplPage`, `Nav1Page`, `Nav4Page`,
+  `NearestMenuPage`, `Oth4Page`, `SaveWaypointPage`, `VorPage`, `KeyboardService.test.ts`); the pages without a field
+  whose CRSR now goes to `Leg` (`Oth1Page`, the SUA, FSS and CTR pages, ACT with nothing active); the method tests of
+  the opt-outs on the NRST menu and the Duplicate Waypoint page, replaced by OBS pressed over them; `FplPage.test.ts`'s
+  tests of the OBS column, switched by the button and not by the engine's state; SET 2's walks and the LCL offset's ENT
+  with `Mag Var` the last field; the unit test of `CourseMessage` with a variation; `Messages.test.ts` and
+  `Flightplan.test.ts` with a panel whose course is not read. The KLN 90B's tests did not change; the core's test of
+  `KLNMagvar` was extended.
+- **The entries of "Left for later" under session 13** are done: the mode field as a stop on the NRST menu, SET 2,
+  SET 6, SET 8, OTH 4 and OTH 5, the SUA, FSS and CTR pages, the Save page, the FPL pages and NAV 4; the CDI scale in
+  the unit of SET 8; SET 2's `Mag Var` field; the manual variation and the OBS waypoint in the KLN 89's `MagvarState`;
+  the outputs in OBS mode, held by the flight tests through the button; the messages of the mode and the variation, with
+  `noActiveWaypoint` of the engine's `navMessage` mapped to the scratchpad; CRSR on FPL 0 in OBS mode; FPL 0's `OBS`
+  column through the button; the full FPL 0 in OBS mode; NAV 1's line after OBS back to Leg; NAV 4 in OBS mode. So is
+  the entry of "No session: a test" for the core test of `KLNMagvar` against a `MagvarState` of its own.
+- **The trainer check of the session** (2026-12-08, before the design, with a follow-up the same day on the reach of a
+  manual variation, `GPS Course is` in OBS mode and FPL 0's column): in
+  [the trainer record](../../docs/kln89-trainer-record.md) (the block of session 13) with its report
+  `docs/kln89-trainer-data/2026-12-08/report-session-13-obs.md`. Its open readings are in "Left for later".
+- **The tick cost:** nothing of the session searches. NAV 4's OBS line was measured with a throwaway benchmark of 200
+  redraws: at most 0.35 ms a redraw (range 500 NM, the waypoint 150 NM away), about 3.5 ms at ten times slower, well
+  under the bar of 33 ms.
+- **The calls of the session** are in "Left for later" ("No source: the calls of session 13").
+
 **Goal:** the OBS button and everything that depends on the mode.
 
 - **Guide:** 4-35 to 4-41 (Leg and OBS, the OBS course, Direct To in OBS, ACTIVATE, CDI scale), 4-46 to 4-47
@@ -1701,50 +1815,6 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-**Session 13:**
-
-- The mode field as the cursor's stop counter-clockwise from `APT?` on the NRST menu and from the length on SET 6
-  (design of session 7a, sections 8.1 and 8.8); the outer knob stops at `APT?` and at the length until then.
-- The mode field as the cursor's stop counter-clockwise from the first field of SET 2 and SET 8, and above the top
-  row of the lists of OTH 4 and OTH 5, where the trainer shows `Leg` (the trainer; 2026-12-05 for the lists); the
-  outer knob stops at the first field until then.
-- The mode field as CRSR's stop on the SUA, FSS and CTR pages of the NRST menu (the trainer, 2026-12-06: CRSR goes
-  to `Leg` on the FSS and CTR pages); CRSR does nothing there until then (`NearestResultPage.cursorPressed`).
-- `CDI Scale:5.0nm` of NAV 1 in the distance unit of SET 8, when the scale becomes a field: it is a fixed text in nm
-  in every unit until then (`Nav1Page.tsx`, the ruling of session 8a).
-- The line `Mag Var:` of SET 2 as a field, with the manual variation; it is fixed text until then.
-- The manual variation and the OBS waypoint in the `MagvarState` of the KLN 89's memory (`VolatileMemory.magvar`):
-  it passes no variation of the pilot's (`userMagvar` 0) and no OBS waypoint until then, so outside the coverage of
-  the variation model (N 74 / S 60) the bearings are true.
-- The mode field as the stop of the Save page's outer knob counter-clockwise from the first character of its ident
-  (the trainer, 2026-12-06: the cursor goes to `Leg`, the Ent prompt goes off, and the outer knob clockwise returns to
-  the ident); the outer knob stops at the first character until then (`SaveWaypointPage.tsx`, design of session 8b,
-  section 8.2).
-- The outputs in OBS mode (design of session 9, section 2): `GPS OBS VALUE` and `GPS WP DESIRED TRACK` carry the
-  selected course (RS-232 item I) and the TO/FROM band is taken from the OBS course (`data/ToFromOutput.ts`); the
-  outputs pass the engine's values through, but no test holds them in OBS mode, which has no button until then.
-- The messages of the mode and the variation, among them `Adj Nav Crs to` with a course the unit can read, and the
-  mapping of the engine's `NavMessage` to the KLN 89's texts (design of session 8b, section 2). The course message
-  after a Direct To holds in Leg mode only (B-3), which is the only mode until then (`data/CourseMessage.ts`).
-- The mode field `Leg` as the cursor's stop before row 1 of FPL 0 and before `Use?` of a numbered plan (the trainer,
-  2026-12-07); the outer knob stops at the first stop of the FPL pages until then (`FplPage.tsx`).
-- CRSR on FPL 0 in OBS mode goes to the OBS course in the status column (the trainer, 2026-12-07); it goes to the
-  column's label until then, and the tests of `FplPage.test.ts` that reach the label by CRSR in OBS mode change then.
-- The `OBS` choice of FPL 0's column, its OBS course beside the active waypoint and its blank rows during a Direct To
-  off the plan are built and tested through the engine's state only; hold them through the OBS button. The course
-  message at a turn is held in OBS mode by the unit test only (`CourseMessage.test.ts`), because the engine does not
-  sequence there.
-- Whether a full FPL 0 in OBS mode refuses with `Fpl Is Full` or asks to make room: the trainer check of 2026-12-07
-  did not try it (`roomSteps` decides as in Leg mode now).
-- NAV 1's line of a plan leg without a from waypoint, after OBS back to Leg (the arrow and `GRB` on the trainer, #495):
-  the from cells stay blank until then (`Nav1Page.tsx`, a call of the build).
-- The mode field `Leg` as the cursor's stop on NAV 4 after status row 3, counter-clockwise (design of session 12,
-  section 8.7): it goes before `row3` in `Nav4Page`'s children; the outer knob stops at row 3 until then.
-- NAV 4 in OBS mode: CRSR lands first on the OBS course in status row 2 (cells 3 to 5), then on row 3, `Menu?` and the
-  range (the trainer, 2026-12-08, F5); what the map draws in OBS mode (design of session 12, section 2); and the DTK
-  choice of status row 3, which shows the course of line 3 in OBS mode (3-41). NAV 4 is built and tested in Leg mode
-  only until then.
-
 **Session 14:**
 
 - The barometer of the Self Test page as a field, with the barometer editor of ALT 1: the guide's step 4 on 3-3 hints
@@ -1752,6 +1822,7 @@ What a session could not finish, under the session that will take it.
 - The beeps at the approval of the self test, with the altitude alert's tones.
 - The altitude alert's lamp and audio outputs (design of session 9, section 2), with their pins of the installation
   manual and their LVars in `LVars.ts`.
+- The ESA of ALT 1 in OBS mode, which session 13 left out (its design, section 2).
 
 **Session 16:**
 
@@ -1801,6 +1872,15 @@ What a session could not finish, under the session that will take it.
 - The TO/FROM band is taken from `bearingToActive`, the bearing to the active waypoint, while the autopilot's bearing
   is `bearingForAP`, which differs only on a DME arc (the DTK there). Check on an arc which bearing the real unit's
   TO/FROM output follows; no test can tell the two before DME arcs exist (the review of session 9).
+- The Direct To page calls no `ModeController.deactivateApproach()`, which the KLN 90B's Direct To calls
+  (`kln90b/src/pages/left/DirectToPage.tsx`): the KLN 89 has no approach mode yet. Without it an armed or active
+  approach would stay over a Direct To, in Leg and in OBS mode (design of session 13, section 7.2; the build).
+- The CDI scale chosen by an approach mode: NAV 1's inner knob steps the core's `selectableScales` taken at the click
+  and finds the scale shown by `shownScale` (`Nav1Page.stepScale`), which holds while the approach modes shorten the
+  list only to lists that hold the scale shown. Check it with the modes, and whether the KLN 89 keeps the list the
+  pilot saw, as the KLN 90B's `CdiScaleField` does (#260); no KLN 89 test holds a scale in ARM or APR.
+- The engine's `navMessage` `noApproach` has no text in the KLN 89 (`KLN89BCore`), and `Mag Var for Published
+  Approach Being Used` (4-47) waits for an active approach waypoint (design of session 13, section 2).
 
 **Session 21:**
 
@@ -1890,18 +1970,18 @@ the outer knob clockwise drops the question and moves down, and a list that shri
 entries.
 
 **No source: the calls of session 7a** (design, section 11, and the build). They stay as built until a source says
-otherwise: the first search of each list at the first calculation tick after every power-on, by a request; the
-menu's counter-clockwise stop at `APT?` until session 13; a waypoint that left its nearest list does not regain its
-rank when it comes back; one step per click inside the nearest list, without the speed-up; the cursor on the first
-ident cell when its field of the nearest layout disappears; the lists searched around the last known position without
-a fix; NRST over a pushed page, and NRST doing nothing during the start-up; SET 6's defaults, 1000 ft and `ANY`; the
-shown length rounded to 100 of the unit and used as the filter; `*No Runway Data` as the runway row of a nearest
-airport without runways; a placeholder for `SUA?`, `FSS?` and `CTR?`, whose CLR returned to the page before the menu
-(deleted by session 7b); no follow of the continuous nearest when the parked airport left a list that is
-not empty (the cursor stays on the ident); an approval reached while the menu is pushed over its creation page lands
-above the menu; ENT on a waypoint choice of the menu closes every pushed page, an approval or a Duplicate list in
-progress included; no key does anything on the menu in keyboard mode; a click while the step out of the nearest list
-loads chains from the scan list's first entry, and a counter-clockwise click then goes back to the last rank.
+otherwise: the first search of each list at the first calculation tick after every power-on, by a request; a waypoint
+that left its nearest list does not regain its rank when it comes back; one step per click inside the nearest list,
+without the speed-up; the cursor on the first ident cell when its field of the nearest layout disappears; the lists
+searched around the last known position without a fix; NRST over a pushed page, and NRST doing nothing during the
+start-up; SET 6's defaults, 1000 ft and `ANY`; the shown length rounded to 100 of the unit and used as the filter; `*No
+Runway Data` as the runway row of a nearest airport without runways; a placeholder for `SUA?`, `FSS?` and `CTR?`, whose
+CLR returned to the page before the menu (deleted by session 7b); no follow of the continuous nearest when the parked
+airport left a list that is not empty (the cursor stays on the ident); an approval reached while the menu is pushed over
+its creation page lands above the menu; ENT on a waypoint choice of the menu closes every pushed page, an approval or a
+Duplicate list in progress included; no key does anything on the menu in keyboard mode; a click while the step out of
+the nearest list loads chains from the scan list's first entry, and a counter-clockwise click then goes back to the last
+rank.
 
 **No source: the calls of session 7b** (design, section 12, and the build). They stay as built until a source says
 otherwise: the ceiling limit of FL195 that leaves out the en-route blocks, with a ceiling stored above ground or of an
@@ -1916,7 +1996,7 @@ stopping at rank 1 and at the last rank, and going to rank 1 from an area withou
 the FSS and CTR pages; SUA 2 blank and without the jump (#210); `FSS 1` with a single contact; `No Nrst` on `FSS?`
 without a contact; the FSS page left blank while its contacts are gone; the CTR page shown blank outside every Center
 and before its first answer; the name of the first Center at a boundary between two; three frequencies at most on FSS
-and CTR; CRSR doing nothing on the three pages until the mode field comes; the adaptive radius of the SUA search, its
+and CTR; the adaptive radius of the SUA search, its
 jump of 10 NM that resets it, and a rejected search waiting for the period.
 
 **No source: the calls of session 8a** (design, section 10, and the build). They stay as built until a source says
@@ -1929,7 +2009,7 @@ flashes during the alert, as NAV 1's does; NAV 1 without a fix as with nothing a
 ident kept in line 1, the status column's distance and groundspeed dashed and the alert off; ENT on a blank Direct To
 field with nothing active pops the page and changes nothing; the default ident from a USR and an INT page as from
 VOR 1; the cyclic choices of NAV 1 reset to the first at a power-on; CLR with the cursor off steps line 2 of NAV 1
-only; `CDI Scale:5.0nm` fixed in nm in every unit; turn anticipation on by default until SET 4 shows it; the left peg
+only; turn anticipation on by default until SET 4 shows it; the left peg
 of the deviation bar at -37 dot columns, the bar at 36 and 37 columns between the full scale and the peg, the half
 scale rounded away from zero, and the triangle's dark outline horizontal only; the cursor's dark phase over the bar,
 for which no reading exists; no page bar while the Direct To page shows (CRSR there is now known: it turns the cursor
@@ -2034,11 +2114,37 @@ available.
 +8, -11 dots from the aircraft went down-left with down-right seemingly free (the trainer record, 2026-12-08; report
 section 4, dump L5), the one reading of the check that the corner rule does not explain.
 
+**No source: the calls of session 13** (design, sections 7 to 11, the ledger of the build and the build). They stay as
+built until a source says otherwise: an entry open when OBS moves the cursor closed with its old value, as D-> closes
+it (the trainer misdraws there); the cursor kept at OBS on the approval, the make-room question and the waypoint type
+question, which take no mode stop, nor does the Duplicate Waypoint page (the trainer misdrew it); the numbered plans'
+cursor off at OBS to Leg, as FPL 0's; OBS doing nothing during the start-up pages; CLR and ENT on the mode field of a
+page whose own CLR acts first (the NRST menu returns) doing what the page does; with the cursor on `Leg` on the SUA,
+FSS and CTR pages the pushed inner knob does nothing, where with the cursor off it walks their screens; ACT with
+nothing active taking `Leg` as its one stop, and the cursor off when a waypoint turns active under it; ENT on `Leg` on
+the Save page doing nothing; SUA's CRSR on `Leg` as FSS's and CTR's; VOR 1's typed ident kept at OBS; leaving the
+hidden OBS mode changing no cursor; the creation page of a user waypoint taking the course at OBS; the cursor going to
+the course whenever the hidden OBS mode gets an active waypoint, a Direct To included, and only in the next display
+tick; when every own field vanishes under the cursor it goes off even where `Leg` is a stop; `D>CRS` drawn as the
+Direct To symbol and the arrow before `CRS`, its course converted by the new waypoint's variation; NAV 1's flashing DTK
+over its value and degree sign, NAV 4's over its three digits, and not while the cursor is on row 3; the pulled inner
+knob stepping the CDI scale as the pushed one; NAV 4's row 3 on the DTK turning to the groundspeed for good, the
+setting with it, and only when NAV 4 sees OBS mode; NAV 4's waypoints and layers in OBS mode as in Leg mode; the OBS
+line capped at 3000 NM each way; ETE and ETA with a groundspeed on FPL 0's active row only in OBS mode; FPL 0's DTK
+column taking a manual variation on every row at once, where the trainer's later rows followed at the next edit; the
+outer knob counter-clockwise in the `Mag Var` entry back to the part before, and CLR during the entry dropping it; the
+first counter-clockwise click of the entry giving 9; `00°W` taken as ` 0°E`; in Auto outside N 74 / S 60 the OBS course
+true, also to a VOR (#190), while a reference keeps the core's rule; `Adj Nav Crs to` blank-padded as `GPS Course is`
+and steady for up to a second after it is read, until the next calculation drops it.
+
+**No source: open trainer questions of session 13.** Worth a look when the trainer is at hand: whether FPL 0's later
+`Dtk` rows follow a change of the variation only at the next edit of the plan, as the follow-up of 2026-12-08 saw, and
+whether that is the unit or the trainer; the ones digit's wrap and the outer knob counter-clockwise in the `Mag Var`
+entry; the threshold of `OBS Waypoint > 200nm`; the CDI scale after a clean power-on and with nothing active; FPL 0's
+ETE and ETA in OBS mode with a groundspeed; ACTIVATE in the hidden OBS mode (for the maintainer, block 13).
+
 **No session: a test.**
 
-- No core test holds `KLNMagvar.isMagvarValid` and `getCurrentMagvar` against a `MagvarState` of its own (an OBS
-  waypoint outside the coverage, the pilot's variation reset when the coverage is reached again); the KLN 90B's
-  render test holds them through its unit.
 - No test runs a scan step whose scan list rejects. By the code the error reaches the error page and the next step
   starts where the failed one started, which is the waypoint shown unless a click came, and a click starts afresh
   (`WaypointPage.scanStep`).
@@ -2148,6 +2254,27 @@ section 4, dump L5), the one reading of the check that the corner rule does not 
       stubbed, since the engine activates a leg after every edit.
     - AUTO's computation when the active waypoint changes is held at rest by the render test; in flight the rule of the
       moving aircraft computes it at every redraw, so the flight test cannot tell the two apart.
+- Session 13's untested paths (the reviews of 2026-12-08 and 2026-12-09):
+    - NAV 2's radial from an entered reference that is no VOR, with a manual variation, is not pinned: NAV 2 shares
+      `measureFromReference` with INT 2 and USR 2, whose tests hold it, and the trainer was not read for it.
+    - No test pins the cursor going to the course again when the active waypoint is lost in OBS mode and regained, nor
+      a waypoint gained under a full-screen page moving the cursor once the frame shows again
+      (`MainPage.followHiddenObsMode`); the closing of an open entry on that path is untested, and `closeOpenEntry` in
+      `cursorToCourse` is a second layer behind `focusField`, which closes the entry too.
+    - The `modeStopNow()` gate of `MainPage.cursorToCourse` cannot be observed: NAV 4's menu, the one page whose stop it
+      turns off, is open only with the cursor on, where `focusField` ignores a leading field that is no stop.
+    - The power cycle in NAV 1's test of the kept CDI scale cannot tell `NavState.resetForPowerOn` from the self test,
+      which sets the scale to 5 too.
+    - `Nav4Row3Field.clear()` from a stale DTK choice in OBS mode, which the page cannot reach, gives the groundspeed
+      where the order of the choices would give the ETE, and the setting is written twice there.
+    - No test turns the `Mag Var` entry's first click counter-clockwise (9 by the editor rule; a question for the
+      maintainer in block 13).
+    - The render test of OBS pressed after a Direct To in Leg mode, before the next calculation, holds neither of
+      `CourseMessage`'s OBS guards, because the engine's own Direct To of the press disarms the message; the arm guard
+      is held by the unit test alone, and `ModeMessages`' `FlagMessage.onPowerOff` is defensive (the handler reads the
+      flags only after they are computed again).
+    - The OBS flights assert the TO/FROM band coarsely (`ToFromOutput.test.ts` holds it), and they boot with
+      `Input.ObsSource` 0, where the unit's default is 1 (`test/harness/flight/Flight.ts` says so).
 - Two matters of the KLN 90B from the reviews of #570 are GitHub issues: #573 (the whole-area cylinder of #523 sees
   only the sectors inside the alert's circle; pinned by an `it.fails`) and #574 (the alert reads the GPS state after
   the search's await, not the state its circle was built for; not test-observable cheaply, so not pinned).
@@ -2195,6 +2322,7 @@ work in that area next, if one will.
 | ALT 1, ALT 2 | 14 |
 | NRST menu and the nearest lists of airports, VORs, NDBs, intersections and user waypoints / the SUA, FSS and CTR pages | 7a / 7b |
 | Direct To page / its ACTIVATE form | 8a / 13 |
+| Leg and OBS mode: the OBS button, the mode field of the status column, NAV 1's CDI scale | 13 |
 | Duplicate Waypoint page | 4 |
 | The approval of a waypoint: VOR, NDB and INT / airport / user waypoint | 4 / 5 / 6 |
 | Ident fields of SET 1, `WPT:` of the Initialization page, `Ref` of INT 2 | 4 |
@@ -2416,3 +2544,27 @@ work in that area next, if one will.
       up with within a second (the canvas's paint, a menu choice without its redraw). A geometric rule needs a case on
       each side of each boundary and at every edge, and a path that a periodic tick repairs needs a test that looks
       before the tick.
+- **2026-12-09,** the close of session 13: block 13 done. The core's cut gave `KLNMagvar` the OBS variation and an
+  overridable variation of a reference, and the CDI scale rule moved to the core; the KLN 90B did not change. The
+  maintainer's decisions of the session: the OBS course a stop only while it is not read from the indicator, the
+  KLN 90B's lasting rule of `Adj Nav Crs to`, one mode field of the frame, the variation's rules as a subclass, and
+  figure 4-128 read as ORS 01. Every entry of "Left for later" under session 13 is done, and the entry of "No session: a
+  test" for `KLNMagvar`; new entries under sessions 14 and 19, the untested paths of the session, its open trainer
+  questions and its calls. Learned:
+    - One field of the frame did most of the block at once: the mode field as a stop in front of every page's fields
+      completed the entries of "Left for later" of every page listed there in one change, and the pages the trainer
+      showed without it opted out. It changed the walk tests of every page whose walk reached its first field, so a
+      feature of the frame needs the walks of all pages read against the trainer, not only the pages it was planned
+      for.
+    - The builder check of the design asked questions the trainer could answer, and a follow-up the same day answered
+      them: the reach of a manual variation (everything but what belongs to a VOR and the runway numbers) gave the
+      design its overridable `referenceMagvar`, which the first design did not have. A design that changes a value many
+      pages show needs the trainer read on each kind of page, not only on the page that sets it.
+    - A harness that stands in for the aircraft has inputs a new behavior starts to read: the flight aircraft drove
+      NAV 1 by the GPS, so once the unit read the indicator's course every flight read it, and `GPS Course is` stopped
+      in the flights that held it. The flights now name the course they read (`UNREAD_COURSE_PANEL` by default).
+    - The reviewers' mutations that survived had the pattern of session 8a, now as a choice between two candidates: a
+      test whose two candidates gave the same answer (the leg's own course laid at the press where the indicator's was
+      meant, the next leg where the nearest was meant, a DTK near north where a null course reads as 0), and guards
+      held from one side (the seam of `referenceMagvar`, the cursor kept on FPL 0 with it off, the leg change after a
+      read message, row 3's flash under the cursor). A rule that picks one of two values needs a case where they differ.
