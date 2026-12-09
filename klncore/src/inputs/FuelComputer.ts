@@ -68,55 +68,7 @@ export class FuelComputer implements CalcTickable {
 
         //Once per tick, not per SimVar (#458)
         const isReceiving = this.ports.rs232In.isReceiving;
-        let targetUnit: Unit<UnitFamily.Weight>;
-
-        switch (this.options.input.fuelComputer.unit) {
-            case FuelUnit.GAL:
-                switch (this.options.input.fuelComputer.type) {
-                    case FuelType.AVGAS:
-                        targetUnit = UnitType.GALLON_AUTOGAS_FUEL;
-                        break;
-                    case FuelType.JET_A1:
-                        targetUnit = UnitType.GALLON_JET_A_FUEL;
-                        break;
-                    case FuelType.JET_B:
-                        targetUnit = FuelComputer.GALLON_FUEL_JETB;
-                        break;
-                }
-                break;
-            case FuelUnit.IMP:
-                switch (this.options.input.fuelComputer.type) {
-                    case FuelType.AVGAS:
-                        targetUnit = UnitType.IMP_GALLON_AUTOGAS_FUEL;
-                        break;
-                    case FuelType.JET_A1:
-                        targetUnit = UnitType.IMP_GALLON_JET_A_FUEL;
-                        break;
-                    case FuelType.JET_B:
-                        targetUnit = FuelComputer.IMP_GALLON_FUEL_JETB;
-                        break;
-                }
-                break;
-            case FuelUnit.KG:
-                targetUnit = UnitType.KILOGRAM;
-                break;
-            case FuelUnit.L:
-                switch (this.options.input.fuelComputer.type) {
-                    case FuelType.AVGAS:
-                        targetUnit = UnitType.LITER_AUTOGAS_FUEL;
-                        break;
-                    case FuelType.JET_A1:
-                        targetUnit = UnitType.LITER_JET_A_FUEL;
-                        break;
-                    case FuelType.JET_B:
-                        targetUnit = FuelComputer.LITER_FUEL_JETB;
-                        break;
-                }
-                break;
-            case FuelUnit.LB:
-                targetUnit = UnitType.POUND;
-                break;
-        }
+        const targetUnit = this.getTargetUnit();
 
         //Real unit: RS-232 IN, fuel remaining: format A bytes 3-6, formats B, C and D bytes 3-8 (KLN 90B Installation manual A-10; KLN 89 Installation manual A-1 to A-8).
         //No ARINC 429 label carries fuel
@@ -168,6 +120,70 @@ export class FuelComputer implements CalcTickable {
     }
 
     /**
+     * The unit the fuel computer reports in, over the type of the fuel for a volume
+     */
+    private getTargetUnit(): Unit<UnitFamily.Weight> {
+        let targetUnit: Unit<UnitFamily.Weight>;
+
+        switch (this.options.input.fuelComputer.unit) {
+            case FuelUnit.GAL:
+                switch (this.options.input.fuelComputer.type) {
+                    case FuelType.AVGAS:
+                        targetUnit = UnitType.GALLON_AUTOGAS_FUEL;
+                        break;
+                    case FuelType.JET_A1:
+                        targetUnit = UnitType.GALLON_JET_A_FUEL;
+                        break;
+                    case FuelType.JET_B:
+                        targetUnit = FuelComputer.GALLON_FUEL_JETB;
+                        break;
+                }
+                break;
+            case FuelUnit.IMP:
+                switch (this.options.input.fuelComputer.type) {
+                    case FuelType.AVGAS:
+                        targetUnit = UnitType.IMP_GALLON_AUTOGAS_FUEL;
+                        break;
+                    case FuelType.JET_A1:
+                        targetUnit = UnitType.IMP_GALLON_JET_A_FUEL;
+                        break;
+                    case FuelType.JET_B:
+                        targetUnit = FuelComputer.IMP_GALLON_FUEL_JETB;
+                        break;
+                }
+                break;
+            case FuelUnit.KG:
+                targetUnit = UnitType.KILOGRAM;
+                break;
+            case FuelUnit.L:
+                switch (this.options.input.fuelComputer.type) {
+                    case FuelType.AVGAS:
+                        targetUnit = UnitType.LITER_AUTOGAS_FUEL;
+                        break;
+                    case FuelType.JET_A1:
+                        targetUnit = UnitType.LITER_JET_A_FUEL;
+                        break;
+                    case FuelType.JET_B:
+                        targetUnit = FuelComputer.LITER_FUEL_JETB;
+                        break;
+                }
+                break;
+            case FuelUnit.LB:
+                targetUnit = UnitType.POUND;
+                break;
+        }
+
+        return targetUnit;
+    }
+
+    /**
+     * Pounds, as the sim reports fuel, in the unit of the fuel computer (a volume by the type of the fuel)
+     */
+    public convertFromPounds(pounds: number): number {
+        return UnitType.POUND.convertTo(pounds, this.getTargetUnit());
+    }
+
+    /**
      * #530: the pilot enters the fuel on board on OTH 5 (KLN 90B 5-40), and nothing but the unit knows it: the fuel computer sends
      * asterisks instead (format D, KLN 90B Installation manual A-13), a Shadin computer without a fuel flow display has no fuel
      * remaining to send (Shadin ADC 2000 installation manual 2.5.1), and the unit's RS-232 output carries no fuel item
@@ -205,6 +221,15 @@ export class FuelComputer implements CalcTickable {
     public enterFob(fob: number): void {
         this.fob = Math.max(Math.min(fob, this.fuelOptions.maxFob), 0);
         this.storeEnteredFob();
+    }
+
+    /**
+     * The fuel on board of a start with the engine running: the aircraft's fuel as an entry, and the sample of fuel used
+     * of an earlier flight cleared, so that the first reading only sets the sample and cannot count down from it
+     */
+    public enterFobAtEngineStart(fob: number): void {
+        this.fuelUsedSample = null;
+        this.enterFob(fob);
     }
 
     private storeEnteredFob(): void {

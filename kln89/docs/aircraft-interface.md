@@ -123,6 +123,7 @@ flight. The unit polls them every 100 ms once its boot is done; before that it f
 | `L:KLN90B_ElectricitySimVarIndex` | number | The index of the SimVar of `Input.ElectricitySimVar`, for a name that ends in `:<index>` |
 | `L:KLN90B_ObsSource` | enum | Overrides `Input.ObsSource`: 0 none, 1 or 2 the indicator of NAV 1 or NAV 2 |
 | `L:KLN90B_WriteGpsSimvars` | bool | Overrides `Output.WriteGPSSimVars` |
+| `L:KLN90B_HeadingInput` | bool | Overrides `Input.HeadingInput`. Takes effect only where `panel.xml` configured the heading with `Input.Airdata.IsInterfaced` true: without both, the heading stays off whatever the LVar says |
 
 The unit seeds `L:KLN90B_ObsSource`, `L:KLN90B_WriteGpsSimvars` and, when the name has an index,
 `L:KLN90B_ElectricitySimVarIndex` with the `panel.xml` values at its boot, so an aircraft writes them only to change
@@ -207,6 +208,15 @@ page at the start.
             <AltimeterInterfaced>true</AltimeterInterfaced>
             <ObsSource>1</ObsSource>
             <ElectricitySimVar>CIRCUIT ON:12</ElectricitySimVar>
+            <BusVoltageSimVar>ELECTRICAL MAIN BUS VOLTAGE</BusVoltageSimVar>
+            <BusVoltageAlert>10</BusVoltageAlert>
+            <BusVoltageAlertDelay>15</BusVoltageAlertDelay>
+            <FuelComputer>
+                <IsInterfaced>false</IsInterfaced>
+            </FuelComputer>
+            <Airdata>
+                <IsInterfaced>false</IsInterfaced>
+            </Airdata>
         </Input>
         <Output>
             <WriteGPSSimVars>true</WriteGPSSimVars>
@@ -224,8 +234,20 @@ page at the start.
 | `Input.ElectricitySimVar` | a SimVar name | empty | The bool SimVar of the aircraft's power (IM 1-1, 2-7). Empty: the unit follows only its knob. A name ending in `:<index>` takes the index from `L:KLN90B_ElectricitySimVarIndex` |
 | `Output.WriteGPSSimVars` | `true`, `false` | `true` | Whether the unit writes and claims the sim's GPS SimVars. Fictional. `L:KLN90B_WriteGpsSimvars` overrides it |
 | `Output.AltitudeAlertEnabled` | `true`, `false` | `false` | Whether altitude alerting is installed (IM 2-62: the ALT ALERT pin strapped to ground disables it). Without it the unit plays no tone and lights no `L:KLN90B_AltAlert` |
+| `Input.FuelComputer.IsInterfaced` | `true`, `false` | `false` | MNT 1, fuel management system (IM 2-62). The other fuel keys without it are reported as a problem |
+| `Input.FuelComputer.Unit` | `GAL`, `IMP`, `L`, `KG`, `LB` | `GAL` | The unit of measure of the fuel computer's data (IM A-1, A-2) |
+| `Input.FuelComputer.Type` | `Avgas`, `JetA1`, `JetB` | `Avgas` | Fictional: converts the sim's pounds to volume |
+| `Input.FuelComputer.FOBTransmitted` | `true`, `false` | `true` | Whether the fuel computer has its own indicator for the fuel on board (IM 2-62); false, and the pilot enters it |
+| `Input.FuelComputer.FuelUsedTransmitted` | `true`, `false` | `true` | false = format A, which has no fuel used (IM A-1 to A-7) |
+| `Input.FuelComputer.FullFuel` | a whole number 0 to 9999 | none | MNT 1, the full fuel quantity in the unit of `Unit` (IM 2-62). Without it the aircraft's capacity is taken at the boot |
+| `Input.Airdata.IsInterfaced` | `true`, `false` | `false` | MNT 1, air data computer (IM 2-63) |
+| `Input.Airdata.BaroSource` | 0, 1, 2 | 0 | Whether the air data computer sends the barometer setting (RS-232 format D, IM A-1 to A-7); 0 = the pilot enters it. Ignored without an air data computer |
+| `Input.HeadingInput` | `true`, `false`, or a SimVar name | `false` | The heading (RS-232 format C or D, IM 2-68, A-1 to A-7), `true` reading `PLANE HEADING DEGREES GYRO`. **On only with `Input.Airdata.IsInterfaced` true:** without it a problem is reported and the heading stays off. `L:KLN90B_HeadingInput` overrides it. The KLN 89 has no ARINC 429, so the KLN 90B's `Input.HeadingInterface` and `Input.Airdata.Interface` do not exist |
+| `Input.BusVoltageSimVar` | a SimVar name | `ELECTRICAL MAIN BUS VOLTAGE` | The SimVar of the bus voltage in volts (P892-19, IM 1-1, 2-7); a trailing `:<index>` is the SimVar's index |
+| `Input.BusVoltageAlert` | a number 0 to 33 | 10 | The alert voltage of the bus monitor (MNT 4, IM 2-64) |
+| `Input.BusVoltageAlertDelay` | a number 0 to 99 | 15 | The alert delay in seconds (MNT 4, IM 2-64) |
 
-Only `true` and `false` count as booleans. The keys of the air data computer and of the heading input do not exist yet.
+Only `true` and `false` count as booleans.
 
 ## What the KLN 89 does not have, and why
 
@@ -244,4 +266,4 @@ Only `true` and `false` count as booleans. The keys of the air data computer and
 - **No course output.** The KLN 89 drives no course pointer, so it writes no `K:VOR1_SET` and has no override of the
   course target.
 - **Not yet:** the approach lamps ARM and ACTV outside the self test, the GPS APR switch and the FCS LOC ENG discrete
-  come with the approach modes; the heading input and the air data computer with their keys.
+  come with the approach modes.

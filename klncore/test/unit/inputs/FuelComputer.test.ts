@@ -1,5 +1,5 @@
 import {beforeEach, describe, expect, it} from 'vitest';
-import {DefaultUserSettingManager, EventBus, UserSettingManager} from '@microsoft/msfs-sdk';
+import {DefaultUserSettingManager, EventBus, UnitType, UserSettingManager} from '@microsoft/msfs-sdk';
 import {FuelComputer} from '../../../src/inputs/FuelComputer';
 import {FuelComputerSettings, FuelType, FuelUnit} from '../../../src/inputs/FuelComputerSettings';
 import {AircraftInputPorts, SimVarInput} from '../../../src/inputs/InputPort';
@@ -316,5 +316,23 @@ describe('FuelComputer, the maximum of the unit', () => {
         expect(computer.fob).toBe(9999);
         computer.enterFob(-1);
         expect(computer.fob).toBe(0);
+    });
+});
+
+// Source: a call of the design (session 16): the conversion of the sim's pounds the fuel computer applies is public, for a
+// unit that enters the aircraft's fuel as the pilot's entry
+describe('FuelComputer.convertFromPounds', () => {
+    beforeEach(() => coreSimEnv().sim.reset());
+
+    it('converts 100 lb of Avgas into gallons as the SDK does', () => {
+        coreSimEnv().sim.set('NUMBER OF ENGINES', 'number', 1);
+        const computer = new FuelComputer(settingsFor('GAL', 'Avgas'), newPorts(), newUserSettings(), {maxFob: 99999});
+        expect(computer.convertFromPounds(100)).toBeCloseTo(UnitType.POUND.convertTo(100, UnitType.GALLON_AUTOGAS_FUEL), 9);
+    });
+
+    it('leaves pounds as they are in LB', () => {
+        coreSimEnv().sim.set('NUMBER OF ENGINES', 'number', 1);
+        const computer = new FuelComputer(settingsFor('LB', 'Avgas'), newPorts(), newUserSettings(), {maxFob: 99999});
+        expect(computer.convertFromPounds(100)).toBe(100);
     });
 });

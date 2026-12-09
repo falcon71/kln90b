@@ -9,6 +9,7 @@ import {Clock} from "../data/Clock";
 import {Timezones} from "../data/Timezones";
 import {ReferenceAirportSearch} from "../data/navdata/ReferenceAirport";
 import {Airdata} from "@klncore/inputs/Airdata";
+import {FuelComputer} from "@klncore/inputs/FuelComputer";
 import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
@@ -45,6 +46,8 @@ export interface PageProps extends ComponentProps {
     clock: Clock;
     timezones: Timezones;
     airdata: Airdata;
+    /** The core's fuel computer: the fuel on board, the flows and the fuel used; built at the boot */
+    fuelComputer: FuelComputer;
     indicator: IndicatorInputs;
     database: Database;
     facilityLoader: KLNFacilityLoader;

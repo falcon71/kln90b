@@ -1,8 +1,9 @@
 import {SimVarValueType} from "@microsoft/msfs-sdk";
 import {PanelXmlReader} from "@klncore/settings/PanelXmlReader";
 import {InputSettings} from "@klncore/inputs/InputSettings";
+import {FuelComputerSettings, FuelType, FuelUnit} from "@klncore/inputs/FuelComputerSettings";
 import {NavPlaneSettings} from "@klncore/settings/NavPlaneSettings";
-import {LVAR_ELECTRICITY_INDEX, LVAR_GPS_SIMVARS, LVAR_OBS_SOURCE} from "../LVars";
+import {LVAR_ELECTRICITY_INDEX, LVAR_GPS_SIMVARS, LVAR_HEADING_INPUT, LVAR_OBS_SOURCE} from "../LVars";
 
 /** The name of the instrument in the PlaneHTMLConfig of panel.xml: the unit's own, not borrowed */
 export const INSTRUMENT_NAME = "KLN89";
@@ -20,20 +21,45 @@ export enum Approval {
 /** The names of the key's values, in the order of the enum */
 const APPROVALS = ["VFR", "EnRoute", "Approach"] as const;
 const OBS_DEVICES = [0, 1, 2] as const;
+const BARO_SOURCES = [0, 1, 2] as const;
+const FUEL_UNITS = [FuelUnit.GAL, FuelUnit.IMP, FuelUnit.L, FuelUnit.KG, FuelUnit.LB] as const;
+const FUEL_TYPES = [FuelType.AVGAS, FuelType.JET_A1, FuelType.JET_B] as const;
 
-/**
- * The heading SimVar of an aircraft that has a heading input. A constant until the heading input has its key
- * (session 16), as the KLN 90B's default
- */
+/** The SimVar of the bus voltage when the aircraft names none: the Black Square Duke reads 28.5 V on it */
+export const DEFAULT_BUS_VOLTAGE_SIMVAR = 'ELECTRICAL MAIN BUS VOLTAGE';
+/** The largest alert voltage and alert delay of MNT 4 (IM 2-64) */
+const MAX_BUS_ALERT_VOLTAGE = 33;
+const MAX_BUS_ALERT_DELAY = 99;
+/** The largest full fuel quantity: four digits (IM 2-62) */
+const MAX_FULL_FUEL = 9999;
+/** The keys of the fuel computer that mean nothing without Input.FuelComputer.IsInterfaced */
+const FUEL_KEYS = ["Unit", "Type", "FOBTransmitted", "FuelUsedTransmitted", "FullFuel"];
+
+/** The heading SimVar of Input.HeadingInput true, as the KLN 90B's default */
 const HEADING_SIMVAR = 'PLANE HEADING DEGREES GYRO';
 
 /** The index at the end of the name of Input.ElectricitySimVar, which L:KLN90B_ElectricitySimVarIndex overrides */
 export const ELECTRICITY_INDEX = /:(\d+)$/;
 
 /** Every key comes with the function that reads it */
-export interface KLN89BPlaneSettings extends InputSettings, NavPlaneSettings {
+export interface KLN89BPlaneSettings extends InputSettings, NavPlaneSettings, FuelComputerSettings {
     approval: Approval;
-    input: InputSettings["input"] & NavPlaneSettings["input"] & {
+    input: InputSettings["input"] & NavPlaneSettings["input"] & FuelComputerSettings["input"] & {
+        fuelComputer: {
+            /** The full fuel quantity of MNT 1 in the unit's unit; null takes the aircraft's capacity at the boot */
+            fullFuel: number | null;
+        };
+        /**
+         * Whether panel.xml configures the heading: Input.HeadingInput and the air data computer both. headingInput is
+         * the live flag the core reads: SimVarSync sets it to this and the runtime override
+         */
+        headingConfigured: boolean;
+        /** The SimVar of the bus voltage, read in volts; a trailing `:<index>` is the SimVar's index */
+        busVoltageSimVar: string;
+        /** The voltage below which the bus monitor alerts, 0 to 33 V */
+        busVoltageAlert: number;
+        /** The seconds below the alert voltage before the alert, 0 to 99 */
+        busVoltageAlertDelay: number;
         /** The bool SimVar of the aircraft's power; empty for none, which leaves the unit on its knob alone */
         electricitySimVar: string;
     };
@@ -57,6 +83,24 @@ export class KLN89BPlaneSettingsParser {
     public parsePlaneSettings(xmlConfig: Document | null): KLN89BPlaneSettings {
         const reader = new PanelXmlReader(xmlConfig, INSTRUMENT_NAME);
         this.reader = reader;
+        const headingSimVar = this.getHeadingSimVar("Input.HeadingInput");
+        const airdataInterfaced = reader.getBoolean("Input.Airdata.IsInterfaced", false);
+        const fuelInterfaced = reader.getBoolean("Input.FuelComputer.IsInterfaced", false);
+        //The heading arrives only inside the RS-232 air data formats, which the unit ignores without an air data computer
+        const headingConfigured = headingSimVar !== null && airdataInterfaced;
+        if (headingSimVar !== null && !airdataInterfaced) {
+            reader.problems.push("Input.HeadingInput: the heading comes inside the air data of the RS-232 input, so it needs Input.Airdata.IsInterfaced true. The heading stays off.");
+        }
+        if (!airdataInterfaced && reader.getText("Input.Airdata.BaroSource") !== undefined) {
+            reader.problems.push("Input.Airdata.BaroSource: a key of the air data computer without Input.Airdata.IsInterfaced true. The air data computer is off, so the pilot enters the barometer setting.");
+        }
+        if (!fuelInterfaced) {
+            for (const key of FUEL_KEYS) {
+                if (reader.getText(`Input.FuelComputer.${key}`) !== undefined) {
+                    reader.problems.push(`Input.FuelComputer.${key}: a key of the fuel computer without Input.FuelComputer.IsInterfaced true. The fuel computer is off.`);
+                }
+            }
+        }
         const settings: KLN89BPlaneSettings = {
             //1-2: the real unit's factory setting is VFR; the default gives an aircraft without the key the full unit
             approval: Approval[reader.getChoice("Approval", APPROVALS, "Approach")],
@@ -65,10 +109,46 @@ export class KLN89BPlaneSettingsParser {
                 altimeterInterfaced: reader.getBoolean("Input.AltimeterInterfaced", true),
                 //Which indicator's selected course the unit reads; 0 is none. The default is the KLN 90B's
                 obsSource: reader.getChoice("Input.ObsSource", OBS_DEVICES, 1),
-                //The keys of the air data computer and of the heading input come with their first use (session 16)
-                airdata: {isInterfaced: false, baroSource: 0},
-                headingInput: false,
-                headingSimVar: HEADING_SIMVAR,
+                airdata: {
+                    //Real unit: MNT 1, third page, air data computer yes or no (IM 2-63). Its data come over RS-232 IN, P891
+                    //pin 1, fuel/air data format C or D (IM A-1 to A-7)
+                    isInterfaced: airdataInterfaced,
+                    //Real unit: only RS-232 IN, format D, the barometric setting (IM A-1 to A-7); the other formats have none,
+                    //and the pilot enters the baro. Ignored without an air data computer, as the KLN 90B's key
+                    baroSource: reader.getChoice("Input.Airdata.BaroSource", BARO_SOURCES, 0),
+                },
+                //Real unit: the magnetic heading in RS-232 IN, P891 pin 1, fuel/air data format C or D (IM 2-68, A-1 to A-7);
+                //the KLN 89 has no ARINC 429. The live flag: SimVarSync switches it with L:KLN90B_HeadingInput, but only
+                //with headingConfigured
+                headingInput: headingConfigured,
+                headingConfigured,
+                //Real unit: fictional, the SimVar that stands for the heading source above
+                headingSimVar: headingSimVar ?? HEADING_SIMVAR,
+                fuelComputer: {
+                    //Real unit: MNT 1, second page, fuel management system yes or no (IM 2-62); its data come over RS-232 IN,
+                    //P891 pin 1, fuel/air data formats A to D (IM A-1 to A-7). false: the input is unused (IM 2-4)
+                    isInterfaced: fuelInterfaced,
+                    //Real unit: RS-232 fuel/air data byte 2, the unit of measure: G, I, L, K or B (IM A-1, A-2)
+                    unit: reader.getChoice("Input.FuelComputer.Unit", FUEL_UNITS, FuelUnit.GAL),
+                    //Real unit: fictional. The fuel computer sends volume or mass; the type only converts the sim's pounds
+                    type: reader.getChoice("Input.FuelComputer.Type", FUEL_TYPES, FuelType.AVGAS),
+                    //Real unit: MNT 1, second page, whether the system has its own indicator for entering the fuel on board
+                    //(IM 2-62). false = format D with asterisks for the fuel on board, so the pilot enters it (IM A-7)
+                    fobTransmitted: reader.getBoolean("Input.FuelComputer.FOBTransmitted", true),
+                    //Real unit: false = format A, which has no fuel used; formats B, C and D carry it (IM A-1 to A-7)
+                    fuelUsedTransmitted: reader.getBoolean("Input.FuelComputer.FuelUsedTransmitted", true),
+                    //Real unit: MNT 1, second page, the full fuel quantity of four digits (IM 2-62). The "Full?" of the fuel
+                    //on board page offers it. null = the aircraft's FUEL TOTAL CAPACITY, taken at the boot
+                    fullFuel: this.getFullFuel("Input.FuelComputer.FullFuel"),
+                },
+                //Real unit: P892-19 aircraft power, 11 to 33 V DC, against the ground of P892-20, which the power monitor pin
+                //measures (IM 1-1, 1-2, 2-7). Fictional: the SimVar that stands for the voltage. Trimmed: a pretty-printed
+                //element ends in whitespace
+                busVoltageSimVar: reader.getString("Input.BusVoltageSimVar", DEFAULT_BUS_VOLTAGE_SIMVAR).trim(),
+                //Real unit: MNT 4, the bus monitor's alert voltage, 0 to 33 V, factory 10.0 (IM 2-64)
+                busVoltageAlert: this.getNumber("Input.BusVoltageAlert", 0, MAX_BUS_ALERT_VOLTAGE, 10),
+                //Real unit: MNT 4, the bus monitor's alert delay, whole seconds 0 to 99, factory 15 (IM 2-64)
+                busVoltageAlertDelay: this.getNumber("Input.BusVoltageAlertDelay", 0, MAX_BUS_ALERT_DELAY, 15, true),
                 //Real unit: P892-19 aircraft power, 11 to 33 V DC, against the ground of P892-20 (IM 1-1, 2-7). The poll of
                 //SimVarSync reads it. A pretty-printed element ends in whitespace, which would hide the index
                 electricitySimVar: reader.getString("Input.ElectricitySimVar", "").trim(),
@@ -93,12 +173,62 @@ export class KLN89BPlaneSettingsParser {
         //over what an earlier unit of the same flight left, as the KLN 90B's does (spec of session 9, section 7.3)
         SimVar.SetSimVarValue(LVAR_OBS_SOURCE, SimVarValueType.Number, settings.input.obsSource);
         SimVar.SetSimVarValue(LVAR_GPS_SIMVARS, SimVarValueType.Bool, settings.output.writeGPSSimVars);
+        SimVar.SetSimVarValue(LVAR_HEADING_INPUT, SimVarValueType.Bool, settings.input.headingInput);
         const electricityIndex = ELECTRICITY_INDEX.exec(settings.input.electricitySimVar);
         if (electricityIndex !== null) {
             SimVar.SetSimVarValue(LVAR_ELECTRICITY_INDEX, SimVarValueType.Number, Number(electricityIndex[1]));
         }
 
         return settings;
+    }
+
+    /**
+     * true for the default heading SimVar, false or no key for none, or the name of a SimVar, as the KLN 90B's key (#405). A
+     * name starts with a letter and has a space or a prefix, so a misspelled boolean like True or 1 is rejected
+     * @returns The SimVar, or null without a heading input
+     */
+    private getHeadingSimVar(key: string): string | null {
+        const text = this.reader.getText(key)?.trim();
+        if (text === undefined) {
+            return null;
+        }
+        switch (text) {
+            case "true":
+                return HEADING_SIMVAR;
+            case "false":
+                return null;
+        }
+        if (!/^[A-Za-z]/.test(text) || !/[ :]/.test(text) || text.endsWith(":")) {
+            this.reader.reject(key, text, "true, false or a SimVar", false);
+            return null;
+        }
+        return text;
+    }
+
+    /** A decimal number (or a whole one with `whole`) from min to max, or the default with a problem; absent is the default */
+    private getNumber(key: string, min: number, max: number, defaultValue: number, whole: boolean = false): number {
+        const text = this.reader.getText(key)?.trim();
+        if (text === undefined) {
+            return defaultValue;
+        }
+        const value = (whole ? /^\d+$/ : /^\d+(\.\d+)?$/).test(text) ? Number(text) : NaN;
+        if (!(value >= min && value <= max)) {
+            return this.reader.reject(key, text, `a ${whole ? "whole " : ""}number from ${min} to ${max}`, defaultValue);
+        }
+        return value;
+    }
+
+    /** A whole number from 0 to 9999, null for no key or a rejected one */
+    private getFullFuel(key: string): number | null {
+        const text = this.reader.getText(key)?.trim();
+        if (text === undefined) {
+            return null;
+        }
+        const value = /^\d+$/.test(text) ? Number(text) : NaN;
+        if (!(value <= MAX_FULL_FUEL)) {
+            return this.reader.reject(key, text, `a whole number from 0 to ${MAX_FULL_FUEL}`, null);
+        }
+        return value;
     }
 
 }

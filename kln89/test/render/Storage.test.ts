@@ -85,6 +85,29 @@ describe('the storage of the KLN 89', () => {
         }
     });
 
+    // Source: a call of the design (session 16): the keys of the fuel computer and the reserve
+    it('saves the keys of the fuel computer under KLN89. and reads no key of the KLN 90B', async () => {
+        const read = vi.spyOn(globalThis as any, 'GetStoredData');
+        const prefix = 'KLN89.TEST.profile_1.';
+        const {unit, settings} = await bootWithSettings({storage: KLN90B_STORAGE});
+        unit.panel.power();
+        await unit.ticks(4);
+        const values: Record<string, number> = {fuelOnBoard: 321, fuelUsedSample: 12.5, fuelReserve: 45};
+        for (const [key, value] of Object.entries(values)) {
+            (settings.getSetting(key as any) as any).set(value);
+        }
+        await unit.ticks(4);
+
+        const storage = unit.storage();
+        for (const [key, value] of Object.entries(values)) {
+            expect(storage[prefix + key]).toBe(value);
+            expect(storage).not.toHaveProperty(`TEST.profile_1.${key}`);
+        }
+        for (const [key] of read.mock.calls) {
+            expect(key).toMatch(/^persistent-setting.KLN89./);
+        }
+    });
+
     it('saves the keys of the CAL pages under KLN89. and reads no key of the KLN 90B', async () => {
         const read = vi.spyOn(globalThis as any, 'GetStoredData');
         const prefix = 'KLN89.TEST.profile_1.';

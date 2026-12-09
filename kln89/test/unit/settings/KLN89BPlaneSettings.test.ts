@@ -3,7 +3,7 @@ import {beforeEach, describe, expect, it} from 'vitest';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {Approval, INSTRUMENT_NAME, KLN89BPlaneSettingsParser} from '../../../src/settings/KLN89BPlaneSettings';
 import {saveKey} from '../../../src/settings/KLN89BUserSettings';
-import {LVAR_ELECTRICITY_INDEX, LVAR_GPS_SIMVARS, LVAR_OBS_SOURCE} from '../../../src/LVars';
+import {LVAR_ELECTRICITY_INDEX, LVAR_GPS_SIMVARS, LVAR_HEADING_INPUT, LVAR_OBS_SOURCE} from '../../../src/LVars';
 
 /** A panel.xml document with one instrument of the given name and the given keys (XML text) */
 function panelXml(name: string, keys: string): Document {
@@ -28,7 +28,12 @@ describe('KLN89BPlaneSettingsParser', () => {
                 obsSource: 1,
                 airdata: {isInterfaced: false, baroSource: 0},
                 headingInput: false,
+                headingConfigured: false,
                 headingSimVar: 'PLANE HEADING DEGREES GYRO',
+                fuelComputer: {isInterfaced: false, unit: 'GAL', type: 'Avgas', fobTransmitted: true, fuelUsedTransmitted: true, fullFuel: null},
+                busVoltageSimVar: 'ELECTRICAL MAIN BUS VOLTAGE',
+                busVoltageAlert: 10,
+                busVoltageAlertDelay: 15,
                 electricitySimVar: '',
                 externalSwitches: {legObsSwitchInstalled: false},
             },
@@ -142,6 +147,113 @@ describe('KLN89BPlaneSettingsParser', () => {
         expect(parser.problems).toHaveLength(1);
         parser.parsePlaneSettings(panelXml('KLN89', ''));
         expect(parser.problems).toEqual([]);
+    });
+});
+
+describe('KLN89BPlaneSettingsParser, the keys of session 16', () => {
+    // Characterization of the parser's rules, design 13: the defaults are the IM's (2-62 to 2-64), the rest are calls
+    const parse = (keys: string) => {
+        const parser = new KLN89BPlaneSettingsParser();
+        const settings = parser.parsePlaneSettings(panelXml('KLN89', `<Input>${keys}</Input>`));
+        return {settings, problems: parser.problems};
+    };
+
+    beforeEach(() => {
+        coreSimEnv().sim.reset();
+    });
+
+    it('reads every key', () => {
+        const {settings, problems} = parse('<FuelComputer><IsInterfaced>true</IsInterfaced><Unit>KG</Unit><Type>JetA1</Type>'
+            + '<FOBTransmitted>false</FOBTransmitted><FuelUsedTransmitted>false</FuelUsedTransmitted><FullFuel>120</FullFuel></FuelComputer>'
+            + '<Airdata><IsInterfaced>true</IsInterfaced><BaroSource>1</BaroSource></Airdata><HeadingInput>true</HeadingInput>'
+            + '<BusVoltageSimVar>\n  ELECTRICAL AVIONICS BUS VOLTAGE:2 </BusVoltageSimVar><BusVoltageAlert>24.5</BusVoltageAlert><BusVoltageAlertDelay>5</BusVoltageAlertDelay>');
+        expect(problems).toEqual([]);
+        expect(settings.input.fuelComputer).toEqual({isInterfaced: true, unit: 'KG', type: 'JetA1', fobTransmitted: false, fuelUsedTransmitted: false, fullFuel: 120});
+        expect(settings.input.airdata).toEqual({isInterfaced: true, baroSource: 1});
+        expect(settings.input.headingInput).toBe(true);
+        expect(settings.input.headingConfigured).toBe(true);
+        expect(settings.input.headingSimVar).toBe('PLANE HEADING DEGREES GYRO');
+        expect(settings.input.busVoltageSimVar).toBe('ELECTRICAL AVIONICS BUS VOLTAGE:2');
+        expect(settings.input.busVoltageAlert).toBe(24.5);
+        expect(settings.input.busVoltageAlertDelay).toBe(5);
+    });
+
+    it('takes a SimVar name for the heading, with the air data computer', () => {
+        const {settings, problems} = parse('<Airdata><IsInterfaced>true</IsInterfaced></Airdata><HeadingInput>HEADING INDICATOR</HeadingInput>');
+        expect(problems).toEqual([]);
+        expect(settings.input.headingSimVar).toBe('HEADING INDICATOR');
+    });
+
+    it('HeadingInput without the air data computer is a problem and stays off', () => {
+        const {settings, problems} = parse('<HeadingInput>true</HeadingInput>');
+        expect(settings.input.headingInput).toBe(false);
+        expect(settings.input.headingConfigured).toBe(false);
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toContain('Input.HeadingInput');
+    });
+
+    it('seeds L:KLN90B_HeadingInput with the live flag', () => {
+        parse('<Airdata><IsInterfaced>true</IsInterfaced></Airdata><HeadingInput>true</HeadingInput>');
+        expect(coreSimEnv().sim.lastWrite(LVAR_HEADING_INPUT)!.value).toBe(1);
+        parse('<HeadingInput>true</HeadingInput>');
+        expect(coreSimEnv().sim.lastWrite(LVAR_HEADING_INPUT)!.value).toBe(0);
+    });
+
+    it('fuel keys without IsInterfaced are a problem (a call of the KLN 89, design 13)', () => {
+        const {problems} = parse('<FuelComputer><Unit>KG</Unit><FullFuel>100</FullFuel></FuelComputer>');
+        expect(problems).toEqual([
+            'Input.FuelComputer.Unit: a key of the fuel computer without Input.FuelComputer.IsInterfaced true. The fuel computer is off.',
+            'Input.FuelComputer.FullFuel: a key of the fuel computer without Input.FuelComputer.IsInterfaced true. The fuel computer is off.',
+        ]);
+    });
+
+    it('BaroSource without the air data computer is a problem, and the value stays as parsed (a call of the KLN 89, design 13)', () => {
+        const {settings, problems} = parse('<Airdata><BaroSource>1</BaroSource></Airdata>');
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toContain('Input.Airdata.BaroSource');
+        expect(settings.input.airdata).toEqual({isInterfaced: false, baroSource: 1});
+        expect(parse('<Airdata><IsInterfaced>true</IsInterfaced><BaroSource>1</BaroSource></Airdata>').problems).toEqual([]);
+    });
+
+    it('BusVoltageAlert 40 and Delay 120 are rejected to their defaults', () => {
+        const {settings, problems} = parse('<BusVoltageAlert>40</BusVoltageAlert><BusVoltageAlertDelay>120</BusVoltageAlertDelay>');
+        expect(settings.input.busVoltageAlert).toBe(10);
+        expect(settings.input.busVoltageAlertDelay).toBe(15);
+        expect(problems).toEqual([
+            'Input.BusVoltageAlert: "40" is not a number from 0 to 33. The default 10 is used.',
+            'Input.BusVoltageAlertDelay: "120" is not a whole number from 0 to 99. The default 15 is used.',
+        ]);
+    });
+
+    it('BusVoltageAlertDelay is whole seconds: 7.5 is a problem and the default 15 (IM 2-64)', () => {
+        const {settings, problems} = parse('<BusVoltageAlert>24.5</BusVoltageAlert><BusVoltageAlertDelay>7.5</BusVoltageAlertDelay>');
+        expect(settings.input.busVoltageAlert).toBe(24.5);
+        expect(settings.input.busVoltageAlertDelay).toBe(15);
+        expect(problems).toEqual(['Input.BusVoltageAlertDelay: "7.5" is not a whole number from 0 to 99. The default 15 is used.']);
+    });
+
+    it('rejects a bus alert that is not a number, and keeps the limits 0, 33 and 99', () => {
+        for (const bad of ['abc', '', '0x10', '1e1']) {
+            const result = parse(`<BusVoltageAlert>${bad}</BusVoltageAlert>`);
+            expect(result.problems).toHaveLength(1);
+            expect(result.settings.input.busVoltageAlert).toBe(10);
+        }
+        const edge = parse('<BusVoltageAlert>33</BusVoltageAlert><BusVoltageAlertDelay>99</BusVoltageAlertDelay>');
+        expect(edge.problems).toEqual([]);
+        expect(edge.settings.input.busVoltageAlert).toBe(33);
+        expect(edge.settings.input.busVoltageAlertDelay).toBe(99);
+        expect(parse('<BusVoltageAlert>0</BusVoltageAlert>').settings.input.busVoltageAlert).toBe(0);
+    });
+
+    it('FullFuel is a whole number from 0 to 9999, else a problem and null', () => {
+        const fuel = (v: string) => parse(`<FuelComputer><IsInterfaced>true</IsInterfaced><FullFuel>${v}</FullFuel></FuelComputer>`);
+        expect(fuel('9999').settings.input.fuelComputer.fullFuel).toBe(9999);
+        expect(fuel('0').settings.input.fuelComputer.fullFuel).toBe(0);
+        for (const bad of ['10000', '12.5', '-1', 'x']) {
+            const result = fuel(bad);
+            expect(result.settings.input.fuelComputer.fullFuel).toBeNull();
+            expect(result.problems).toHaveLength(1);
+        }
     });
 });
 

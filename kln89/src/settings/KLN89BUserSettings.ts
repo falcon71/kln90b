@@ -40,6 +40,8 @@ export type KLN89BUserSettingsTypes = CoreUserSettingsTypes & {
     vnavGroundspeed: number;
     /** The indicated altitude in feet that ALT 2's VNAV entry kept, 0 for none */
     vnavFromAltitude: number;
+    /** The reserve fuel of the Fuel on Board page, in the unit of the fuel computer, kept over a power cycle (design of session 16) */
+    fuelReserve: number;
     /** CAL 1: whether the trip runs on a flight plan (design of session 15, section 8) */
     calTripFpl: boolean;
     /** CAL 1: the plan, 0 to 25 (design of session 15, section 8) */
@@ -213,6 +215,18 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
             },
             {
                 name: "vnavFromAltitude", //ALT 2: the indicated altitude in feet of the VNAV entry
+                defaultValue: 0,
+            },
+            {
+                name: "fuelOnBoard", //The fuel on board the pilot entered, kept over a power cycle (FuelComputer)
+                defaultValue: 0,
+            },
+            {
+                name: "fuelUsedSample", //The total fuel used at the last countdown tick, -1 for none (FuelComputer)
+                defaultValue: -1,
+            },
+            {
+                name: "fuelReserve", //The reserve fuel of the Fuel on Board page, in the unit of the fuel computer
                 defaultValue: 0,
             },
             {
