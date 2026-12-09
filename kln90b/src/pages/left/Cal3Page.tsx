@@ -8,7 +8,7 @@ import {SpeedDisplay} from "../../controls/displays/SpeedDisplay";
 import {BearingFieldset} from "../../controls/selects/BearingFieldset";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {BearingDisplay} from "../../controls/displays/BearingDisplay";
-import {calculateHeadwind, calculateWindDirection, calculateWindspeed} from "../../data/Wind";
+import {calculateHeadwind, calculateWindDirection, calculateWindspeed} from "@klncore/data/Wind";
 
 
 type Cal3PageTypes = {
