@@ -3,9 +3,6 @@ import {LVAR_ELECTRICITY_INDEX, LVAR_GPS_SIMVARS, LVAR_HEADING_INPUT, LVAR_OBS_S
 import {FuelType, FuelUnit} from "@klncore/inputs/FuelComputerSettings";
 import {PanelXmlReader} from "@klncore/settings/PanelXmlReader";
 
-//The enums moved to the core with the fuel computer; the KLN 90B keeps importing them from here
-export {FuelType, FuelUnit};
-
 /**
  * The index of Input.ElectricitySimVar is only a trailing colon and digits ("CIRCUIT ON:1"). Any other colon belongs to the
  * name: the prefix of an LVar or an A: variable ("L:MY_AVIONICS_BUS").
