@@ -31,4 +31,10 @@ export type CoreUserSettingsTypes = {
     activeWaypoint: string;
     /** Whether the unit anticipates turns (NavCalculator) */
     turnAnticipation: boolean;
+    /** ALERT ON/OFF of the altitude alert, kept over a power cycle (AltAlert) */
+    altAlertEnabled: boolean;
+    /** WARN of the altitude alert in feet, the deviation that sounds the four tones (AltAlert) */
+    altAlertWarn: number;
+    /** The volume of the altitude alert's tone (AudioGenerator) */
+    altAlertVolume: number;
 }

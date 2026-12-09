@@ -2,10 +2,12 @@ import {CalcTickable} from "@klncore/TickController";
 import {Feet} from "@klncore/data/Units";
 import {Airdata} from "@klncore/inputs/Airdata";
 import {AudioGenerator} from "@klncore/services/AudioGenerator";
+import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
 import {UserSettingManager} from "@microsoft/msfs-sdk";
 
 /**
- * 3-56: the progress of the altitude alert towards the selected altitude. REACHED arms the deviation alert
+ * KLN 90B 3-56, KLN 89 4-16: the progress of the altitude alert towards the selected altitude. REACHED arms the
+ * deviation alert
  */
 export enum AltAlertState {
     ARMED,
@@ -19,19 +21,13 @@ export interface AltAlertMemory {
     altAlertArmedSel: Feet;
 }
 
-/** The user settings the alert reads: ALERT ON/OFF and WARN of the ALT page */
-export type AltAlertSettingsTypes = {
-    altAlertEnabled: boolean;
-    altAlertWarn: number;
-};
-
 /**
- * 3-56. The state is kept in the memory the unit passes in, so that a power-on resets it (#518)
+ * KLN 90B 3-56, KLN 89 4-16. The state is kept in the memory the unit passes in, so that a power-on resets it (#518)
  */
 export class AltAlert implements CalcTickable {
 
     constructor(private readonly memory: AltAlertMemory, private readonly selectedAltitude: () => Feet, private readonly alertingInstalled: boolean,
-                private readonly airdata: Airdata, private readonly audio: AudioGenerator, private readonly userSettings: UserSettingManager<AltAlertSettingsTypes>) {
+                private readonly airdata: Airdata, private readonly audio: AudioGenerator, private readonly userSettings: UserSettingManager<CoreUserSettingsTypes>) {
     }
 
     public tick(): void {

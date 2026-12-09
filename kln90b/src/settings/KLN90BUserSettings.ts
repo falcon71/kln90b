@@ -1,6 +1,5 @@
 import {DefaultUserSettingManager, EventBus, UserSettingManager} from '@microsoft/msfs-sdk';
 import {Celsius, Degrees, Fahrenheit, Feet, Inhg, Knots, Mph} from "@klncore/data/Units";
-import type {AltAlertSettingsTypes} from "../services/AltAlert";
 import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
 import {SURFACE_HRD, SURFACE_HRD_SFT} from "@klncore/data/navdata/NearestSurfaces";
 
@@ -460,8 +459,3 @@ export function coreSettingsOf(userSettings: KLN90BUserSettings): UserSettingMan
     return unitSettings;
 }
 
-/** The settings the altitude alert reads, through the interface for the reason coreSettingsOf gives */
-export function altAlertSettingsOf(userSettings: KLN90BUserSettings): UserSettingManager<AltAlertSettingsTypes> {
-    const unitSettings: UserSettingManager<KLN90BUserSettingsTypes> = userSettings;
-    return unitSettings;
-}

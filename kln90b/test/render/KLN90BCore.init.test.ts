@@ -11,7 +11,7 @@ import {WelcomePage} from '../../src/pages/WelcomePage';
 import {NavCalculator} from '@klncore/data/navdata/NavCalculator';
 import {AirspaceAlert} from '../../src/data/navdata/AirspaceAlert';
 import {HtAboveAirportAlert} from '../../src/services/HtAboveAirportAlert';
-import {AltAlert} from '../../src/services/AltAlert';
+import {AltAlert} from '@klncore/services/AltAlert';
 import {VnavAlert} from '../../src/services/VnavAlert';
 import {Timers} from '../../src/services/Timers';
 import {RollSteeringController} from '../../src/services/RollSteeringController';
