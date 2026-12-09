@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
 import {AltAlert} from '../../../src/services/AltAlert';
-import {AltAlertState, VolatileMemory} from '../../../src/data/VolatileMemory';
-import {KLN90PlaneSettings} from '../../../src/settings/KLN90BPlaneSettings';
-import {Sensors} from '../../../src/Sensors';
-import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
+import {AltAlertState} from '../../../src/data/VolatileMemory';
+import {Airdata} from '@klncore/inputs/Airdata';
+import {AudioGenerator} from '@klncore/services/AudioGenerator';
+import {altAlertSettingsOf, KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
 
 // 3-55 to 3-57: altitude alerting. ALERT ON/OFF and WARN are set on the ALT page and kept in the user settings
 // altAlertEnabled and altAlertWarn (#259), SEL on NAV 4
@@ -34,12 +34,9 @@ function rig(opts: { sel: number, warn?: number, alertEnabled?: boolean, install
     userSettings.getSetting('altAlertWarn').set(opts.warn ?? 300);
     let ind: number | null = null;
     const tones: number[] = [];
-    const sensors = {
-        in: {airdata: {getIndicatedAlt: () => ind}},
-        out: {audioGenerator: {shortBeeps: (n: number) => tones.push(n)}},
-    } as unknown as Sensors;
-    const settings = {output: {altitudeAlertEnabled: opts.installed ?? true}} as unknown as KLN90PlaneSettings;
-    const alert = new AltAlert(memory as unknown as VolatileMemory, settings, sensors, userSettings);
+    const airdata = {getIndicatedAlt: () => ind} as unknown as Airdata;
+    const audio = {shortBeeps: (n: number) => tones.push(n)} as unknown as AudioGenerator;
+    const alert = new AltAlert(memory.navPage, () => memory.navPage.nav4SelectedAltitude, opts.installed ?? true, airdata, audio, altAlertSettingsOf(userSettings));
     return {
         alert, tones, memory, userSettings, at: (v) => {
             ind = v;

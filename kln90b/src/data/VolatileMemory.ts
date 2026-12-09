@@ -106,17 +106,10 @@ export interface DtPageState {
     departureTime: TimeStamp | null;
 }
 
+import {AltAlertState} from "../services/AltAlert";
+export {AltAlertState};
 export {TO, FROM, NavMode, isObsMode, APR_RAIM_FLAG_DELAY} from "@klncore/data/NavState";
 export type {ToFrom} from "@klncore/data/NavState";
-
-/**
- * 3-56: the progress of the altitude alert towards the NAV 4 selected altitude. REACHED arms the deviation alert
- */
-export enum AltAlertState {
-    ARMED,
-    REACHING,
-    REACHED,
-}
 
 /**
  * The navigation state of the KLN 90B: the core part the navigation engine reads and writes (NavState), and the state

@@ -92,7 +92,7 @@ import {NavCalculator} from "@klncore/data/navdata/NavCalculator";
 import {AirspaceAlert} from "./data/navdata/AirspaceAlert";
 import {AudioGenerator} from "@klncore/services/AudioGenerator";
 import {HtAboveAirportAlert} from "./services/HtAboveAirportAlert";
-import {coreSettingsOf, KLN90BUserSettings, KLN90BUserSettingsTypes} from "./settings/KLN90BUserSettings";
+import {altAlertSettingsOf, coreSettingsOf, KLN90BUserSettings, KLN90BUserSettingsTypes} from "./settings/KLN90BUserSettings";
 import {wipeStorage} from "./settings/UserMemory";
 import {AltAlert} from "./services/AltAlert";
 import {FlightplanStore, StoredFlightplans} from "@klncore/data/flightplan/FlightplanStore";
@@ -503,7 +503,7 @@ export class KLN90BCore {
                 new NavCalculator(sensors, memory.navPage, magvar, coreSettingsOf(this.userSettings), modeController, this.planeSettings),
                 airspaceAlert,
                 new HtAboveAirportAlert(memory.navPage, this.planeSettings, sensors, this.userSettings),
-                new AltAlert(memory, this.planeSettings, sensors, this.userSettings),
+                new AltAlert(memory.navPage, () => memory.navPage.nav4SelectedAltitude, this.planeSettings.output.altitudeAlertEnabled, sensors.in.airdata, this.audioGenerator!, altAlertSettingsOf(this.userSettings)),
                 new Timers(this.bus, sensors, this.userSettings, memory.dtPage),
                 vnav,
                 new VnavAlert(vnav, memory.navPage, this.pageManager, this.messageHandler),
