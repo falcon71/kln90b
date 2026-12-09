@@ -11,6 +11,8 @@ import {ACTIVE_ARROW, DEGREE, DIRECT_TO, formatBearing3, formatEte} from "../dat
 import {UnitFormat} from "../data/UnitFormat";
 import {isPilotDirectTo} from "../data/PilotDirectTo";
 import {isDtkFlashing, shownDtkMag} from "../data/DesiredTrack";
+import {VnavState} from "../data/Vnav";
+import {shownAdvisory, splitCountdown} from "./AltPage";
 
 /** The cells before the Direct To symbol in line 1, which hold the from ident of a plan leg: the symbol is in cell 14 of the screen */
 const LEAD_CELLS = 7;
@@ -21,9 +23,6 @@ const IDENT_CELLS = 7;
 const CDI_SCALE_CHOICE = 2;
 /** Line 3's cells of `DTK ` and of the DTK's value with its degree sign, blank in OBS mode */
 const DTK_CELLS = 4;
-/** Line 4's VNAV, a fixed text until session 14 (the design, section 7.4) */
-const VNAV_OFF = 'Vnv Off  ';
-
 /** The six cells of the value of `Fly` without a cross track distance */
 const INVALID_FLY = '  --.-';
 /** The cells of the ETE in line 4: right-aligned to the last cell */
@@ -122,7 +121,7 @@ export class Nav1Page extends FourLinePage {
             line2: new CyclicField([() => this.indicator(), () => this.fly(), () => this.cdiScale()], memory.nav1Line2,
                 index => memory.nav1Line2 = index,
                 (index, step) => index === CDI_SCALE_CHOICE && this.stepScale(step)),
-            line4: new CyclicField([() => this.bearingTo(), () => this.radialFrom(), VNAV_OFF], memory.nav1Line4,
+            line4: new CyclicField([() => this.bearingTo(), () => this.radialFrom(), () => this.vnavLine()], memory.nav1Line4,
                 index => memory.nav1Line4 = index),
         });
         this.cursorController = new CursorController(this.children);
@@ -265,6 +264,38 @@ export class Nav1Page extends FourLinePage {
             ? null
             : MagVar.trueToMagnetic(nav.bearingAtActive + 180, this.props.magvar.referenceMagvar(active));
         return `${formatBearing3(radial)}${DEGREE}Fr   `;
+    }
+
+    /**
+     * Line 4's VNAV, nine cells (4-20, 4-21; design of session 14, section 10; the trainer, section D): `Vnv Off`,
+     * `Vnv Armed`, the countdown `Vnv mm:ss` with the minutes blank padded and no `in`, the advisory altitude
+     * right-aligned in five cells without a unit. Dashes while the navigation is flagged (#514; a call)
+     */
+    private vnavLine(): string {
+        const props = this.props;
+        const vnav = props.vnav;
+        switch (props.memory.vnav.state) {
+            case VnavState.Inactive:
+                return 'Vnv Off  ';
+            case VnavState.Armed: {
+                const time = vnav.timeToStart;
+                if (time === null) {
+                    return 'Vnv --:--';
+                }
+                const split = splitCountdown(time);
+                if (split === null) {
+                    return 'Vnv Armed';
+                }
+                return `Vnv ${String(split.minutes).padStart(2, ' ')}:${String(split.seconds).padStart(2, '0')}`;
+            }
+            case VnavState.Active: {
+                const advisory = vnav.advisoryAltitude;
+                if (advisory === null) {
+                    return 'Vnv -----';
+                }
+                return `Vnv ${String(shownAdvisory(advisory, props.unitFormat.altitudeUnit() === 'm')).padStart(5, ' ')}`;
+            }
+        }
     }
 
     /** The ETE right-aligned in its six cells */

@@ -4,6 +4,8 @@ import {fakeNav} from '@klncore/testing/nav/fakeNav';
 import {VolatileMemory} from '../../../src/data/VolatileMemory';
 import {NavMode, NavState} from '@klncore/data/NavState';
 import {airport} from '@klncore/testing/navdata/builders';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
+import {VnavState} from '../../../src/data/Vnav';
 
 /** A memory over a navigation state, with FPL 0 its only plan */
 function memoryOver(nav: NavState): VolatileMemory {
@@ -95,6 +97,30 @@ describe('VolatileMemory', () => {
 
         expect(memory.nav4).toBe(state);
         expect(state).toEqual(fresh);
+    });
+
+    it('resets ALT 2\'s VNAV in place at a power-on: inactive, selected 0, the active waypoint, offset and VS 0 (design of session 14, section 14)', () => {
+        const memory = newMemory();
+        const vnav = memory.vnav;
+        const fresh = {
+            state: VnavState.Inactive, selectedAltitude: 0, waypointLeg: null, targetWaypoint: null, offsetNm: 0,
+            verticalSpeedFpm: 0, slopeFtPerNm: null, alertDone: false,
+        };
+        expect(vnav).toEqual(fresh);
+        const wpt = airport('KAIG', 45, -89);
+        vnav.state = VnavState.Active;
+        vnav.selectedAltitude = 4500;
+        vnav.waypointLeg = {wpt, type: KLNLegType.USER};
+        vnav.targetWaypoint = wpt;
+        vnav.offsetNm = -3;
+        vnav.verticalSpeedFpm = -800;
+        vnav.slopeFtPerNm = 400;
+        vnav.alertDone = true;
+
+        memory.reset({isPowered: true, timeSincePowerChange: 10_000});
+
+        expect(memory.vnav).toBe(vnav);
+        expect(vnav).toEqual(fresh);
     });
 
     it('keeps the manual variation over a power-off of 5 minutes and less (4-47)', () => {

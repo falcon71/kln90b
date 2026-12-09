@@ -28,12 +28,17 @@ describe('KLN89BUserSettings', () => {
         expect(settings.getSetting('lastUsr').get()).toBe('');
         expect(settings.getSetting('nearestAptMinRunwayLength').get()).toBe(1000);
         expect(settings.getSetting('nearestAptSurface').get()).toBe(SURFACE_HRD_SFT);
+        expect(settings.getSetting('altAlertEnabled').get()).toBe(false);
+        expect(settings.getSetting('altAlertWarn').get()).toBe(300);
+        expect(settings.getSetting('altAlertVolume').get()).toBe(99);
+        expect(settings.getSetting('vnavGroundspeed').get()).toBe(0);
+        expect(settings.getSetting('vnavFromAltitude').get()).toBe(0);
     });
 
     it('declares exactly these settings', () => {
         const names = new KLN89BUserSettings(new EventBus()).getAllSettings().map(s => s.definition.name).sort();
-        expect(names).toEqual(['activeWaypoint', 'altitudeUnit', 'baroUnit', 'barosetting', 'clockOffset', 'defaultFirstCharacter', 'distanceUnit',
+        expect(names).toEqual(['activeWaypoint', 'altAlertEnabled', 'altAlertVolume', 'altAlertWarn', 'altitudeUnit', 'baroUnit', 'barosetting', 'clockOffset', 'defaultFirstCharacter', 'distanceUnit',
             'fastGpsAcquisition', 'lastAlmanacDownload', 'lastApt', 'lastEphemeris', 'lastInt', 'lastLatitude', 'lastLongitude', 'lastNdb', 'lastUsr',
-            'lastVor', 'localTimeOffset', 'nav4Apt', 'nav4Orientation', 'nav4Range', 'nav4Row3', 'nav4Vor', 'nearestAptMinRunwayLength', 'nearestAptSurface', 'powercycles', 'timezone', 'turnAnticipation']);
+            'lastVor', 'localTimeOffset', 'nav4Apt', 'nav4Orientation', 'nav4Range', 'nav4Row3', 'nav4Vor', 'nearestAptMinRunwayLength', 'nearestAptSurface', 'powercycles', 'timezone', 'turnAnticipation', 'vnavFromAltitude', 'vnavGroundspeed']);
     });
 });

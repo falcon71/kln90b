@@ -8,6 +8,8 @@ import {FROM} from "@klncore/data/NavState";
 import {InitializationPage} from "./InitializationPage";
 import {TickController} from "@klncore/TickController";
 import {DEGREE} from "../../data/Format";
+import {StepField} from "../../controls/selects/StepField";
+import {stepBaro} from "../../data/UnitFormat";
 
 /** The distance the page shows, in nm (KLN 89 3-2, figure 3-4; the trainer) */
 const SELF_TEST_DISTANCE_NM = 34.5;
@@ -33,6 +35,13 @@ const BLANKS = (n: number) => ' '.repeat(n);
  * row 3  |ANNUN ON     Pass  Ok? |   0-7, 13-16, 19-21 (trainer)
  * ```
  *
+ * The barometer is a field (design of session 14, section 8.1; 3-3): the outer knob counter-clockwise from `Ok?` reaches
+ * it and the inner knob steps it as ALT 1's does (stepBaro), 0.01" or one mB or hP a click, so the pilot sets the unit's
+ * barometer before the flight. The cursor starts on `Ok?` and stays there on the page's start. Without an altitude input
+ * the row is text and `Ok?` is the only field. The approval of `Ok?` plays five short tones when the unit has altitude
+ * alerting, whatever SET 9's Alert says (IM 2-68; the KLN 90B's SelfTestRightPage); the alert annunciator is lit while
+ * the page shows (IM 2-66; the status column).
+ *
  * Row 1 with an altitude input is an assumption from figure 3-4 (printed page 3-2), the one source of it: no video and
  * not the trainer shows it. The figure's text is proportional, its columns are not cells, so the row is derived from the
  * figure's four lines taken against each other. The figure's `Baro:` stands above `RMI` and `ANNUN`, so the barometer
@@ -49,9 +58,10 @@ const BLANKS = (n: number) => ' '.repeat(n);
  * 8b, section 7.6: the word is the trainer program's own, beside `Pass` in its table).
  */
 export class SelfTestPage extends FullScreenPage {
-    readonly children: UIElementChildren<{ ok: Button, cdi: DeviationIndicator }>;
+    readonly children: UIElementChildren<{ baro?: StepField, ok: Button, cdi: DeviationIndicator }>;
     readonly cursorController: CursorController;
     private readonly row1Ref: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    private readonly baroUnitRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly obsRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
 
     constructor(props: PageProps) {
@@ -61,11 +71,22 @@ export class SelfTestPage extends FullScreenPage {
         //with the engine running alike, and ends at the approval of Ok? or a power-off (NavState's power-on reset), as the
         //KLN 90B's SelfTestLeftPage and SelfTestRightPage do (spec of session 9, section 6)
         props.memory.nav.isSelfTestActive = true;
+        const airdata = props.airdata;
+        const airdataInput = props.planeSettings.input.airdata;
+        const baroTransmitted = airdataInput.isInterfaced && airdataInput.baroSource !== 0;
         this.children = new UIElementChildren({
             cdi: new DeviationIndicator(SELF_TEST_DEVIATION_NM, FROM, SELF_TEST_FULL_SCALE_NM),
+            //Before Ok?, so that the outer knob counter-clockwise from Ok? reaches it. Only with an altitude input
+            ...(props.planeSettings.input.altimeterInterfaced ? {
+                baro: new StepField(() => this.baroMetric() ? 4 : 5, () => this.baroText(),
+                    direction => airdata.barometer = stepBaro(airdata.barometer, props.unitFormat.baroUnit(), direction),
+                    () => baroTransmitted),
+            } : {}),
             ok: new Button('Ok?', () => {
                 //The approval of Ok? ends the self test (3-3); the next calculation tick navigates again
                 props.memory.nav.isSelfTestActive = false;
+                //IM 2-68: five short tones, whatever SET 9 says; the generator plays nothing without alerting installed
+                props.audio.shortBeeps(5);
                 //Replaces itself with the next start-up page; both take effect at the next display tick
                 const main = props.pageManager.getMainPage()!;
                 main.popOverlayPage();
@@ -73,7 +94,8 @@ export class SelfTestPage extends FullScreenPage {
             }),
         });
         this.cursorController = new CursorController(this.children);
-        //The cursor is on the prompt when the page appears (spec of session 2, section 5; the trainer)
+        //The cursor is on the prompt when the page appears, the last field (spec of session 2, section 5; the trainer)
+        this.cursorController.setDefaultCursorFieldToLast();
         this.cursorController.setCursorActive(true);
     }
 
@@ -83,7 +105,21 @@ export class SelfTestPage extends FullScreenPage {
         return `${unitFormat.distance(SELF_TEST_DISTANCE_NM).toFixed(1).padStart(4, ' ')} ${unitFormat.distanceUnit()}`;
     }
 
-    /** Row 1, 23 cells: see the class comment */
+    private baroMetric(): boolean {
+        return this.props.unitFormat.baroUnit() !== 'inHg';
+    }
+
+    /** The cells of the barometer field: `29.92` in inHg, the whole mB or hP right-aligned in four cells */
+    private baroText(): string {
+        return this.props.unitFormat.baro(this.props.airdata.barometer).substring(0, this.baroMetric() ? 4 : 5);
+    }
+
+    /** The unit after the field: `"` or `mB`, the rest of the six cells of the barometer */
+    private baroUnitText(): string {
+        return this.props.unitFormat.baro(this.props.airdata.barometer).substring(this.baroMetric() ? 4 : 5);
+    }
+
+    /** Row 1 after `Baro:` and its field: from the unit on, 18 cells; without an altitude input the whole row of 23. See the class comment */
     private row1Text(): string {
         if (!this.props.planeSettings.input.altimeterInterfaced) {
             return `${BLANKS(3)}No Altitude Input${BLANKS(3)}`;
@@ -95,7 +131,7 @@ export class SelfTestPage extends FullScreenPage {
         //altitude the unit cannot have) shows the dashes, so that the row never passes cell 22
         const digits = value === '' || value.length + unitFormat.altitudeUnit().length > 7 ? '----' : value;
         const altitude = (digits + unitFormat.altitudeUnit()).padStart(7, ' ');
-        return `Baro:${unitFormat.baro(this.props.airdata.barometer)}${BLANKS(2)}Alt${altitude}`;
+        return `${BLANKS(2)}Alt${altitude}`;
     }
 
     /**
@@ -118,6 +154,9 @@ export class SelfTestPage extends FullScreenPage {
                 {BLANKS(4)}
                 {this.children.get('cdi').render()}
                 {`${BLANKS(1)}\n`}
+                {this.props.planeSettings.input.altimeterInterfaced ? 'Baro:' : ''}
+                {this.props.planeSettings.input.altimeterInterfaced ? this.children.get('baro')!.render() : ''}
+                {this.props.planeSettings.input.altimeterInterfaced ? <span ref={this.baroUnitRef}>{this.baroUnitText()}</span> : ''}
                 <span ref={this.row1Ref}>{this.row1Text()}</span>
                 {`\nRMI 130${DEGREE}${BLANKS(5)}OBS `}
                 <span ref={this.obsRef}>{this.obsText()}</span>
@@ -133,6 +172,9 @@ export class SelfTestPage extends FullScreenPage {
         //The inputs change once a second on the calculation tick; the DOM changes here. The distance is drawn once: the
         //unit of SET 8 cannot change while this page shows
         SelfTestPage.show(this.row1Ref, this.row1Text());
+        if (this.props.planeSettings.input.altimeterInterfaced) {
+            SelfTestPage.show(this.baroUnitRef, this.baroUnitText());
+        }
         SelfTestPage.show(this.obsRef, this.obsText());
     }
 

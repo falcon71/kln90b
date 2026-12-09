@@ -1,5 +1,6 @@
 import {EventBus, Facility, HEventPublisher, SimVarValueType, UserSettingManager} from "@microsoft/msfs-sdk";
 import {PowerSupply} from "@klncore/PowerSupply";
+import {AudioGenerator} from "@klncore/services/AudioGenerator";
 import {TickController} from "@klncore/TickController";
 import {ErrorEvent, reportErrors} from "@klncore/ErrorEvent";
 import {PanelXmlErrorEvent} from "./controls/PanelXmlErrorPage";
@@ -12,7 +13,7 @@ import {NearestLists} from "./data/navdata/NearestLists";
 import {NearestStateTick} from "./data/navdata/NearestStates";
 import {NearestSuaList} from "./data/navdata/NearestSuaList";
 import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
-import {KLN89BPlaneSettingsParser} from "./settings/KLN89BPlaneSettings";
+import {Approval, KLN89BPlaneSettingsParser} from "./settings/KLN89BPlaneSettings";
 import {PageProps} from "./pages/Page";
 import {PageManager} from "./pages/PageManager";
 import {Hardware} from "./Hardware";
@@ -25,6 +26,7 @@ import {KLN89BMagvar} from "./data/navdata/KLN89BMagvar";
 import {NearestVor} from "./data/navdata/NearestVor";
 import {Interconnect} from "./Interconnect";
 import {InputsTick} from "./InputsTick";
+import {AltAlert} from "@klncore/services/AltAlert";
 import {SimVarSync} from "./SimVarSync";
 import {KLN89BUserWaypointSettings, KLN89BUserWaypointSettingsTypes, MAX_USER_WAYPOINTS} from "./settings/KLN89BUserWaypoints";
 import {
@@ -74,6 +76,10 @@ import {NavSensors} from "@klncore/data/navdata/NavSensors";
 import {NavState} from "@klncore/data/NavState";
 import {ModeController} from "@klncore/services/ModeController";
 import {NavCalculator} from "@klncore/data/navdata/NavCalculator";
+import {Vnav} from "./data/Vnav";
+import {VnavAlert} from "./data/VnavAlert";
+import {MSA} from "@klncore/services/MSA";
+import {AltitudeMinimums} from "./data/AltitudeMinimums";
 import {NavEvents} from "@klncore/data/navdata/NavEvents";
 import {ScratchpadMessage, showScratchpad} from "./controls/StatusColumn";
 import {CourseMessage} from "./data/CourseMessage";
@@ -142,6 +148,8 @@ export class KLN89BCore {
     private readonly hardware: Hardware = new Hardware();
     private powerSupply: PowerSupply | undefined;
     private tickController: TickController | undefined;
+    /** The tone generator of the altitude alert, built at the init; the sim reports the end of each tone to it */
+    private audioGenerator: AudioGenerator | undefined;
     /** The poll of the aircraft's SimVars, built when the boot is done */
     private simVarSync: SimVarSync | undefined;
     /** The facility calls the boot starts, so that a call that hangs can be named (#416) */
@@ -173,6 +181,15 @@ export class KLN89BCore {
         const keyboard = this.bus.getSubscriber<KeyboardEvents>();
         keyboard.on('keyboardKey').handle(keyCode => this.onKeyboardKey(keyCode));
         keyboard.on('keyboardClick').handle(() => this.onKeyboardClick());
+    }
+
+    /**
+     * The sim calls it when a sound the instrument asked for has played (KLN89B.onSoundEnd); the tone generator plays the
+     * next tone of its pattern
+     * @param soundEventId The sound that got played
+     */
+    public onSoundEnd(soundEventId: Name_Z): void {
+        this.audioGenerator?.onSoundEnd(soundEventId);
     }
 
     /**
@@ -388,6 +405,14 @@ export class KLN89BCore {
         //SimVars out (spec of session 8a, section 7.1), each through the port of its interface (spec of session 9, section
         //4). The outputs claim the GPS and write their null state at the boot and at every power change
         const navOutputs = new KLN89BNavOutputs(this.bus, interconnect, this.hardware);
+        //The tone generator of the core. The sim has no sound of the unit's own: the aircraft's sound.xml plays the tones
+        this.audioGenerator = new AudioGenerator(this.bus, {
+            alertingInstalled: planeSettings.output.altitudeAlertEnabled,
+            volumeSink: volume => navOutputs.setAlertVolume(volume),
+            alertSink: active => navOutputs.setAltitudeAlert(active),
+        }, this.userSettings.getSetting("altAlertVolume"));
+        //Every power change drops the tones that are left; the outputs darken the lamp (#579)
+        this.bus.getSubscriber<PowerEvent>().on("powerEvent").handle(() => this.audioGenerator?.silence());
         const sensors: NavSensors = {
             in: {
                 gps: gps,
@@ -557,6 +582,18 @@ export class KLN89BCore {
         const nearestSua = new NearestSuaList(facilityLoader, () => gps.coords);
         reportErrors(nearestSua.init(), this.bus);
 
+        //ALT 2's VNAV (4-17 to 4-21), over the engine's state and FPL 0. Its from altitude is the indicated altitude while the
+        //unit has an altitude input, else the one entered on ALT 2 (4-17 note)
+        const vnavFromAltitude = this.userSettings.getSetting("vnavFromAltitude");
+        const vnav = new Vnav(memory.vnav, memory.nav, fpl0, gps, () => airdata.getIndicatedAlt() ?? vnavFromAltitude.get(),
+            this.userSettings.getSetting("vnavGroundspeed"), vnavFromAltitude);
+        //ALT 1's MSA and ESA over the core's grid (3-59), which loads in the background as the KLN 90B loads it
+        //(KLN90BCore.asyncInit), tracked with the facility calls; no page waits for it, and ALT 1 shows dashes until it
+        //has loaded. A grid that does not load is logged and leaves the dashes
+        const msa = new MSA();
+        const altitudeMinimums = new AltitudeMinimums(msa, gps, memory.nav, modeController, fpl0);
+        reportErrors(this.pendingCalls.track("msa.json", msa.init(INSTRUMENT_PATH)).then(() => altitudeMinimums.onMsaLoaded()), this.bus);
+
         const readyProps: PageProps = {
             bus: this.bus,
             userSettings: this.userSettings,
@@ -584,24 +621,37 @@ export class KLN89BCore {
             modeController: modeController,
             messageHandler: this.messageHandler,
             outputs: navOutputs,
+            audio: this.audioGenerator,
+            vnav: vnav,
+            msa: msa,
+            altitudeMinimums: altitudeMinimums,
         };
 
         //B-3: the course message after a Direct To, which reads the engine's desired track of the same tick
         const courseMessage = new CourseMessage(this.bus, memory.nav, modeController, magvar, this.messageHandler);
         //The lasting messages of the modes and the variation (4-10, 4-46, 4-47, B-1 to B-4), whose conditions are computed
         //in the calculation tick, after the engine, and read by the handler from their flags
-        const modeMessages = new ModeMessages(memory.nav, modeController, magvar, unitFormat, () => indicator.obsMag, gps);
+        const modeMessages = new ModeMessages(memory.nav, modeController, magvar, unitFormat, () => indicator.obsMag, gps,
+            planeSettings.approval !== Approval.VFR && !planeSettings.input.altimeterInterfaced);
         this.messageHandler.persistentMessages.push(...modeMessages.messages());
 
         //The navigation engine after the inputs and the nearest lists, in the KLN 90B's order, then NAV 3's flight timer, the
         //course messages and the messages; the D-bar output at 16 Hz
         this.tickController.addCalculations([
             new InputsTick(indicator, gps, airdata, magvar),
+            //4-16: the alert right after the inputs, over the selected altitude of ALT 2 and the indicated altitude of the air data
+            new AltAlert(memory.altAlert, () => memory.vnav.selectedAltitude, planeSettings.output.altitudeAlertEnabled, airdata, this.audioGenerator, userSettingManager),
             ...nearestLists.tickables(),
             nearestSua,
             new NearestStateTick(nearestLists, memory),
             modeController,
             new NavCalculator(sensors, memory.nav, magvar, userSettingManager, modeController, planeSettings),
+            //After the engine, so that VNAV reads this second's distances (design of session 14, section 9.3)
+            vnav,
+            //4-19 step 7: the alert after VNAV, before the message handler
+            new VnavAlert(vnav, memory.vnav, this.pageManager, this.messageHandler),
+            //ALT 1's minimums after the engine, over this second's active waypoint (design of session 14, section 8.2)
+            altitudeMinimums,
             new FlightTimer(gps, clock, memory.flightTimer),
             courseMessage,
             modeMessages,

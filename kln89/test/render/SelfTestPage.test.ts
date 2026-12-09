@@ -9,6 +9,7 @@ import {InitializationPage} from '../../src/pages/startup/InitializationPage';
 import {FROM} from '@klncore/data/NavState';
 import {deviationText} from '../../src/controls/displays/DeviationIndicator';
 import {decodeDeviation} from '../harness/render/deviation';
+import {recordSounds} from '../harness/sounds';
 
 const NO_ALTITUDE_INPUT = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><AltimeterInterfaced>false</AltimeterInterfaced></Input></Instrument></PlaneHTMLConfig>';
 const WITH_ALTITUDE_INPUT = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><AltimeterInterfaced>true</AltimeterInterfaced></Input></Instrument></PlaneHTMLConfig>';
@@ -156,8 +157,8 @@ describe('Self Test page', () => {
         expect(unit.screen.text()[3]).toBe('ANNUN ON     Pass  Ok? ');
     });
 
-    it('does nothing on the knobs, CLR and MSG', async () => {
-        const {unit} = await startedUnit();
+    it('does nothing on the knobs, CLR and MSG without an altitude input, where Ok? is the only field', async () => {
+        const {unit} = await startedUnit({panelXml: NO_ALTITUDE_INPUT});
         const before = unit.screen.text();
         for (const press of [() => unit.panel.outer(1), () => unit.panel.outer(-1), () => unit.panel.inner(1), () => unit.panel.inner(-1), () => unit.panel.clr(), () => unit.panel.msg()]) {
             press();
@@ -243,5 +244,94 @@ describe('the self test on the outputs (3-3; IM 2-66 to 2-68; spec of session 9,
         expect(modes).not.toContain(3);
         expect(written(LVAR_MSG_LIGHT)).toBe(0);
         expect(written(LVAR_WPT_LIGHT)).toBe(0);
+    });
+});
+
+const ALERT_INSTALLED_WITH_INPUT = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><AltimeterInterfaced>true</AltimeterInterfaced></Input><Output><AltitudeAlertEnabled>true</AltitudeAlertEnabled></Output></Instrument></PlaneHTMLConfig>';
+const ALERT_INSTALLED = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Output><AltitudeAlertEnabled>true</AltitudeAlertEnabled></Output></Instrument></PlaneHTMLConfig>';
+
+describe('Self Test page: the barometer field (3-3, figure 3-4; design of session 14, section 8.1)', () => {
+    it('is reached by the outer knob from Ok? and a click of the inner knob sets 29.93', async () => {
+        const {unit, props} = await startedUnit({panelXml: WITH_ALTITUDE_INPUT});
+        unit.panel.outer(-1);
+        unit.panel.inner(1);
+        await unit.ticks(2);
+        expect(props.airdata.barometer).toBe(29.93);
+        expect(unit.screen.text()[1].substring(0, 11)).toBe('Baro:29.93"');
+        // The field has the cursor, Ok? has not
+        expect(unit.screen.mask()[1].substring(5, 10)).toMatch(/^[UB]{5}$/);
+        expect(unit.screen.mask()[3]).toBe('.'.repeat(23));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('steps by one whole mB with SET 8 in mB', async () => {
+        const {unit, props} = await startedUnit({
+            panelXml: WITH_ALTITUDE_INPUT,
+            storage: {[KEY + 'barosetting']: 30.12, [KEY + 'baroUnit']: 'mB'},
+        });
+        expect(unit.screen.text()[1].substring(0, 11)).toBe('Baro:1020mB');
+        unit.panel.outer(-1);
+        unit.panel.inner(1);
+        await unit.ticks(2);
+        expect(unit.screen.text()[1].substring(0, 11)).toBe('Baro:1021mB');
+        expect(props.airdata.barometer).toBe(30.15);
+        expect(unit.screen.mask()[1].substring(5, 9)).toMatch(/^[UB]{4}$/);
+    });
+
+    it('goes back to Ok? with the outer knob clockwise, which approves on ENT', async () => {
+        const {unit} = await startedUnit({panelXml: WITH_ALTITUDE_INPUT});
+        unit.panel.outer(-1);
+        unit.panel.outer(1);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(unit.core.pageManager.getMainPage()!.getOverlayPage()).toBeInstanceOf(InitializationPage);
+    });
+
+    it('has no field without an altitude input: the row stays, and Ok? is the only field', async () => {
+        const {unit, props} = await startedUnit({panelXml: NO_ALTITUDE_INPUT});
+        unit.panel.outer(-1);
+        unit.panel.inner(1);
+        await unit.ticks(2);
+        expect(unit.screen.text()[1]).toBe('   No Altitude Input   ');
+        expect(props.airdata.barometer).toBe(29.92);
+        expect(unit.screen.mask()[1]).toBe('.'.repeat(23));
+        unit.panel.ent();
+        await unit.ticks();
+        expect(unit.core.pageManager.getMainPage()!.getOverlayPage()).toBeInstanceOf(InitializationPage);
+    });
+});
+
+describe('Self Test page: the five tones of Ok? (IM 2-68; design of session 14, section 12)', () => {
+    async function tonesAfterOk(panelXml: string, storage: Record<string, unknown> = {}): Promise<string[]> {
+        const {unit} = await startedUnit({panelXml, storage});
+        const sounds = recordSounds(unit);
+        unit.panel.ent();
+        await unit.ticks();
+        sounds.finishAll();
+        return sounds.ids;
+    }
+
+    it('plays five short tones with alerting installed', async () => {
+        expect(await tonesAfterOk(ALERT_INSTALLED)).toEqual(Array(5).fill('kln_short_beep'));
+    });
+
+    it('plays them whatever SET 9 says of the alert', async () => {
+        expect(await tonesAfterOk(ALERT_INSTALLED, {[KEY + 'altAlertEnabled']: false})).toEqual(Array(5).fill('kln_short_beep'));
+        expect(await tonesAfterOk(ALERT_INSTALLED, {[KEY + 'altAlertEnabled']: true})).toEqual(Array(5).fill('kln_short_beep'));
+    });
+
+    it('plays none without alerting installed', async () => {
+        expect(await tonesAfterOk(NO_ALTITUDE_INPUT)).toEqual([]);
+        expect(await tonesAfterOk(ALERT_INSTALLED_WITH_INPUT.replace('true</AltitudeAlertEnabled>', 'false</AltitudeAlertEnabled>'))).toEqual([]);
+    });
+
+    it('plays none on ENT while the cursor is off', async () => {
+        const {unit} = await startedUnit({panelXml: ALERT_INSTALLED});
+        const sounds = recordSounds(unit);
+        unit.panel.crsr();
+        unit.panel.ent();
+        await unit.ticks();
+        sounds.finishAll();
+        expect(sounds.ids).toEqual([]);
     });
 });

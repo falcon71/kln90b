@@ -140,6 +140,9 @@ class AdjustCourseToMessage implements Message {
  * `OBS Waypoint > 200nm` (B-4), `OBS Waypoint >370 km` with SET 8 in km, in OBS mode with the active waypoint more than
  * 200 NM away: at once, as the KLN 90B's `OBS WPT > 200NM`; gone in Leg mode (the trainer, 2026-12-08, section 3a).
  *
+ * `Altitude Fail` (B-1, IM 2-71): the unit is approved for IFR and has no altitude input; a constant of the configuration,
+ * listed from the approval of the Self Test page's `Ok?` on (design of session 14, section 13).
+ *
  * `Adj Nav Crs to XXX` and the degree sign (4-10, B-1): AdjustCourseToMessage.
  */
 export class ModeMessages implements CalcTickable {
@@ -149,16 +152,22 @@ export class ModeMessages implements CalcTickable {
     private readonly userDefined = new FlagMessage(['Nav Data Referenced To', 'User-Defined Mag Var']);
     private readonly publishedVor = new FlagMessage(['Mag Var for Published', 'VOR Being Used']);
     private readonly obsWaypoint = new FlagMessage(['OBS Waypoint > 200nm']);
+    /** B-1, IM 2-71: its condition is a constant of the configuration, set once in the constructor */
+    private readonly altitudeFail = new FlagMessage(['Altitude Fail']);
     private readonly adjustCourse: AdjustCourseToMessage;
 
+    /**
+     * @param lacksAltitudeInput whether the unit is approved for IFR and has no altitude input (`Approval` en route or
+     *                           approach with `Input.AltimeterInterfaced` false), which `Altitude Fail` stands for
+     */
     constructor(private readonly nav: NavState, private readonly modeController: ModeController, private readonly magvar: KLN89BMagvar,
-                private readonly unitFormat: UnitFormat, obsMag: () => number | null, gps: GPS) {
+                private readonly unitFormat: UnitFormat, obsMag: () => number | null, gps: GPS, private readonly lacksAltitudeInput: boolean = false) {
         this.adjustCourse = new AdjustCourseToMessage(nav, modeController, obsMag, gps);
     }
 
     /** The lasting messages, for the message handler's persistent list */
     public messages(): Message[] {
-        return [this.invalid, this.trueNorth, this.userDefined, this.publishedVor, this.obsWaypoint, this.adjustCourse];
+        return [this.invalid, this.trueNorth, this.userDefined, this.publishedVor, this.obsWaypoint, this.altitudeFail, this.adjustCourse];
     }
 
     public tick(): void {
@@ -179,6 +188,9 @@ export class ModeMessages implements CalcTickable {
         this.obsWaypoint.flag = obsMode && active !== null && dist !== null && dist > OBS_WAYPOINT_MAX_NM;
         //B-4: the text in the distance unit of SET 8. 200 NM are 370 km
         this.obsWaypoint.message[0] = this.unitFormat.distanceUnit() === 'km' ? 'OBS Waypoint >370 km' : 'OBS Waypoint > 200nm';
+
+        //Not while the Self Test page shows: the message comes after the approval of Ok? (design of session 14, section 13)
+        this.altitudeFail.flag = this.lacksAltitudeInput && !this.nav.isSelfTestActive;
 
         this.adjustCourse.tick();
     }

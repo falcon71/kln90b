@@ -22,7 +22,8 @@ export interface AircraftOptions {
 }
 
 /**
- * A point mass flying coordinated turns at constant ground speed and altitude, with no wind. Bank is positive to the
+ * A point mass flying coordinated turns at constant ground speed, with no wind. Its altitude changes at
+ * `verticalSpeedFpm`, which a test sets (0, level, unless it does). Bank is positive to the
  * right here; writeTo turns it into the MSFS sign (positive left wing down).
  */
 export class Aircraft {
@@ -32,6 +33,8 @@ export class Aircraft {
     public groundspeedKt: number;
     public trackTrue: number;
     public bankDeg = 0;
+    /** Feet a minute, positive in a climb; integrated into altitudeFt at every step. Default 0: level */
+    public verticalSpeedFpm = 0;
     private readonly rollRate: number;
     private readonly maxBank: number;
 
@@ -60,6 +63,7 @@ export class Aircraft {
             this.trackTrue = norm360(this.trackTrue + turnRateDeg * dt);
         }
         this.moveAlongTrack(this.groundspeedKt * dt / 3600);
+        this.altitudeFt += this.verticalSpeedFpm * dt / 60;
     }
 
     /** Moves along the current great circle and updates the track to the course at the new position. */

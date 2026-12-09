@@ -24,6 +24,10 @@ import {RemarksManager} from "@klncore/settings/RemarksManager";
 import {ModeController} from "@klncore/services/ModeController";
 import {MessageHandler} from "@klncore/data/MessageHandler";
 import {KLN89BNavOutputs} from "../data/NavOutputs";
+import {AudioGenerator} from "@klncore/services/AudioGenerator";
+import {Vnav} from "../data/Vnav";
+import {MSA} from "@klncore/services/MSA";
+import {AltitudeMinimums} from "../data/AltitudeMinimums";
 
 /**
  * State and services available to all pages: the one services bag, as on the KLN 90B. Every session adds to it.
@@ -66,6 +70,14 @@ export interface PageProps extends ComponentProps {
     messageHandler: MessageHandler;
     /** The outputs of the navigation engine to the aircraft, each on the port of its interface (`Interconnect`) */
     outputs: KLN89BNavOutputs;
+    /** The core's tone generator of the altitude alert; it plays nothing without Output.AltitudeAlertEnabled */
+    audio: AudioGenerator;
+    /** ALT 2's VNAV (4-17 to 4-21); its state is `memory.vnav` */
+    vnav: Vnav;
+    /** The core's grid of the minimum safe altitudes, loaded in the background at the boot (3-59) */
+    msa: MSA;
+    /** ALT 1's MSA and ESA, computed in the calculation tick while ALT 1 asks for them (3-59) */
+    altitudeMinimums: AltitudeMinimums;
 }
 
 /**

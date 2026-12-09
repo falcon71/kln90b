@@ -40,6 +40,8 @@ export interface KLN89BPlaneSettings extends InputSettings, NavPlaneSettings {
     output: NavPlaneSettings["output"] & {
         /** Whether the unit writes the sim's GPS SimVars (Interconnect.gps) */
         writeGPSSimVars: boolean;
+        /** Whether altitude alerting is installed: the alert's pins are wired, not strapped to ground */
+        altitudeAlertEnabled: boolean;
     };
 }
 
@@ -75,6 +77,10 @@ export class KLN89BPlaneSettingsParser {
                 externalSwitches: {legObsSwitchInstalled: false},
             },
             output: {
+                //Real unit: P891-19 ALT ALERT, sampled at power-up. Open or driving a Sonalert or a lamp = an output, and the
+                //pilot can use the altitude alert; strapped to ground = an input, and the alert functions are disabled (IM
+                //2-62, 2-7). The KLN 90B's key of the same name, and its default
+                altitudeAlertEnabled: reader.getBoolean("Output.AltitudeAlertEnabled", false),
                 //Fictional, as on the KLN 90B: it switches the sim's GPS SimVars, which stand for the unit's outputs
                 writeGPSSimVars: reader.getBoolean("Output.WriteGPSSimVars", true),
                 //The unit drives no course pointer; inert while the mode is always Leg. Session 13 revisits it

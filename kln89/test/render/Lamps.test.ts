@@ -1,6 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {HeadlessUnit} from '../harness/boot';
-import {poweredUnit, HOME, showOverlayTestPage, FullScreenTestPage} from '../harness/pages';
+import {poweredUnit, startedUnit, HOME, showOverlayTestPage, FullScreenTestPage} from '../harness/pages';
+import {recordSounds} from '../harness/sounds';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {PageProps} from '../../src/pages/Page';
 import {clearMessages, directTo, waypointAt} from '../harness/navigation';
@@ -8,7 +9,7 @@ import {testDatabase} from '../harness/navdata';
 import {destination} from '../harness/geo';
 import {Message} from '@klncore/data/MessageHandler';
 import {SimVarOutput} from '../../src/Interconnect';
-import {LVAR_MSG_LIGHT, LVAR_WPT_LIGHT} from '../../src/LVars';
+import {LVAR_ALT_ALERT, LVAR_MSG_LIGHT, LVAR_WPT_LIGHT} from '../../src/LVars';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -147,5 +148,44 @@ describe('both lamps', () => {
         unit.panel.power();
         expect(lastValue(LVAR_MSG_LIGHT)).toBe(0);
         expect(lastValue(LVAR_WPT_LIGHT)).toBe(0);
+    });
+});
+
+describe('the altitude alert lamp during the self test (IM 2-66; design of session 14, section 12)', () => {
+    const PANEL_WITH_ALERT = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Output><AltitudeAlertEnabled>true</AltitudeAlertEnabled></Output></Instrument></PlaneHTMLConfig>';
+    const PANEL_WITHOUT_ALERT = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name></Instrument></PlaneHTMLConfig>';
+
+    it('is lit while the Self Test page shows with alerting installed', async () => {
+        const {unit} = await startedUnit({panelXml: PANEL_WITH_ALERT});
+        await unit.ticks(4);
+        expect(lastValue(LVAR_ALT_ALERT)).toBe(1);
+        expect(lastValue(LVAR_MSG_LIGHT)).toBe(1);
+    });
+
+    it('stays dark without alerting installed, while the MSG lamp is lit', async () => {
+        const {unit} = await startedUnit({panelXml: PANEL_WITHOUT_ALERT});
+        await unit.ticks(4);
+        expect(lastValue(LVAR_MSG_LIGHT)).toBe(1);
+        expect(lastValue(LVAR_ALT_ALERT) ?? 0).toBe(0);
+    });
+
+    it('goes dark with the approval of Ok? and lights again only for the five tones', async () => {
+        const {unit} = await startedUnit({panelXml: PANEL_WITH_ALERT});
+        await unit.ticks(4);
+        const sounds = recordSounds(unit);
+        unit.panel.ent();
+        await unit.ticks();
+        // The tones sound: the lamp follows the pattern
+        expect(lastValue(LVAR_ALT_ALERT)).toBe(1);
+        sounds.finishAll();
+        await unit.ticks(2);
+        expect(lastValue(LVAR_ALT_ALERT)).toBe(0);
+    });
+
+    it('goes dark at a power-off during the self test', async () => {
+        const {unit} = await startedUnit({panelXml: PANEL_WITH_ALERT});
+        await unit.ticks(4);
+        unit.panel.power();
+        expect(lastValue(LVAR_ALT_ALERT)).toBe(0);
     });
 });

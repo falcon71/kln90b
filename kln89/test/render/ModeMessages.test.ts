@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it} from 'vitest';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {HeadlessUnit} from '../harness/boot';
-import {poweredUnit, startedUnit} from '../harness/pages';
+import {poweredUnit, powerCycleToFrame, startedUnit} from '../harness/pages';
 import {clearMessages, directTo, waypointAt} from '../harness/navigation';
 import {destination, fromTo, Position} from '../harness/geo';
 import {CALC_TICK, moveAircraft} from '../harness/nearest';
@@ -421,5 +421,52 @@ describe('two messages at once', () => {
         expect([...texts(props)].sort()).toEqual([OBS_200_NM, USER_DEFINED.join('/')].sort());
         expect(fromTo(here(props), destination(here(props), 9, 250)).nm).toBeGreaterThan(200);
         expect(unit.errors).toEqual([]);
+    });
+});
+
+const ALTITUDE_FAIL = ['Altitude Fail'];
+const panelOf = (approval: string, altimeter: boolean) => `<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Approval>${approval}</Approval><Input><AltimeterInterfaced>${altimeter}</AltimeterInterfaced></Input></Instrument></PlaneHTMLConfig>`;
+
+describe('Altitude Fail (B-1, IM 2-71; design of session 14, section 13)', () => {
+    it('is listed after the power-on of an IFR unit without an altitude input, flashing, steady once read', async () => {
+        for (const approval of ['EnRoute', 'Approach']) {
+            const {unit, props} = await poweredUnit({panelXml: panelOf(approval, false)});
+            await unit.ticks(2 * CALC_TICK);
+            expect(texts(props)).toEqual(['Altitude Fail']);
+            expect(await prompt(unit)).toBe('flashing');
+            expect(await readMessages(unit)).toEqual([...pageLines(ALTITUDE_FAIL), BLANK_ROW, BLANK_ROW, BLANK_ROW]);
+            expect(texts(props)).toEqual(['Altitude Fail']);
+            expect(await prompt(unit)).toBe('steady');
+            expect(unit.errors).toEqual([]);
+        }
+    });
+
+    it('is not listed for a VFR unit, nor with an altitude input', async () => {
+        for (const panelXml of [panelOf('VFR', false), panelOf('EnRoute', true), panelOf('Approach', true), panelOf('VFR', true)]) {
+            const {unit, props} = await poweredUnit({panelXml});
+            await unit.ticks(2 * CALC_TICK);
+            expect(texts(props)).toEqual([]);
+            expect(await prompt(unit)).toBe('none');
+        }
+    });
+
+    it('is listed again after a power cycle, once Ok? is approved (a read message comes back read, #351)', async () => {
+        const {unit, props} = await poweredUnit({panelXml: panelOf('EnRoute', false)});
+        await unit.ticks(2 * CALC_TICK);
+        await readMessages(unit);
+        expect(await prompt(unit)).toBe('steady');
+        await powerCycleToFrame(unit);
+        await unit.ticks(2 * CALC_TICK);
+        expect(texts(props)).toEqual(['Altitude Fail']);
+        expect(await prompt(unit)).toBe('steady');
+    });
+
+    it('is not listed while the Self Test page shows, and is after the approval of Ok?', async () => {
+        const {unit, props} = await startedUnit({panelXml: panelOf('EnRoute', false)});
+        await unit.ticks(2 * CALC_TICK);
+        expect(texts(props)).toEqual([]);
+        unit.panel.ent();
+        await unit.ticks(2 * CALC_TICK);
+        expect(texts(props)).toEqual(['Altitude Fail']);
     });
 });

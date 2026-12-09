@@ -211,10 +211,31 @@ export abstract class FourLinePage extends DisplayComponent<PageProps> implement
     /**
      * Whether NRST and MSG drop the page before they open the NRST menu or the message page in its place. NRST: so that
      * CLR on the menu returns to the page before the first NRST (MainPage.nearestPressed). MSG: so that the second MSG
-     * returns to the page beneath (MainPage.messagePressed; design of session 8b, section 7.4). The pages the menu
-     * opened (NearestResultPage), the Direct To page and the NRST menu itself say yes
+     * returns to the page beneath (MainPage.messagePressed; design of session 8b, section 7.4), through
+     * closesForMessagePage, which a page may answer apart (the ALT pages). ALT drops such a page too
+     * (MainPage.altPressed). The pages the menu opened (NearestResultPage), the Direct To page, the NRST menu itself and
+     * the ALT pages say yes
      */
     public closesForNearestMenu(): boolean {
+        return false;
+    }
+
+    /**
+     * Whether MSG drops the page before it opens the message page (MainPage.messagePressed): by default the pages NRST
+     * drops, so that the second MSG returns to the page beneath. The ALT pages say no: they stay beneath the message page,
+     * whose second MSG returns to them (the KLN 89 trainer, 2026-12-09, report-session-14-alt.md, section A5)
+     */
+    public closesForMessagePage(): boolean {
+        return this.closesForNearestMenu();
+    }
+
+    /**
+     * Whether the page keeps its cursor on beneath the message page (MainPage.messagePressed), so that it comes back with
+     * its cursor on its field; CRSR on the message page then turns it off (MainPage.onMessagePageEvent). False by
+     * default: MSG turns the cursor off as CRSR does. The ALT pages say yes (the KLN 89 trainer, 2026-12-09,
+     * report-session-14-alt.md, section A5)
+     */
+    public keepsCursorUnderMessagePage(): boolean {
         return false;
     }
 

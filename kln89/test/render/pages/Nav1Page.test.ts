@@ -11,6 +11,7 @@ import {CALC_TICK, moveAircraft} from '../../harness/nearest';
 import {deviationText} from '../../../src/controls/displays/DeviationIndicator';
 import {decodeDeviation} from '../../harness/render/deviation';
 import {testDatabase} from '../../harness/navdata';
+import {VnavState} from '../../../src/data/Vnav';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -822,5 +823,95 @@ describe('NAV 1, the flashing DTK (5-12; design of session 13, section 11)', () 
         coreSimEnv().sim.set('GPS DRIVES NAV1', 'bool', false);
         await unit.ticks(2 * CALC_TICK);
         expect(pageMask((await flashLooks(unit)).dark)[2]).toBe(NOTHING_DARK);
+    });
+});
+
+describe('NAV 1, the VNAV line (4-20, 4-21; design of session 14, section 10; the trainer, section D)', () => {
+    const KEY = 'KLN89.TEST.profile_1.';
+    const NO_ALTIMETER = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><AltimeterInterfaced>false</AltimeterInterfaced></Input></Instrument></PlaneHTMLConfig>';
+
+    /** A Direct To nm ahead, 2000 ft selected, the entered altitude given, offset 0, 120 kt entered and flown, line 4 on VNAV */
+    async function vnavUnit(nm: number, entered = 8000, storage: Record<string, unknown> = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const booted = await poweredUnit({
+            panelXml: NO_ALTIMETER,
+            storage: {[KEY + 'vnavGroundspeed']: 120, [KEY + 'vnavFromAltitude']: entered, ...storage},
+        });
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 120);
+        directTo(booted.props, here(booted.props), waypointAt('KDBQ', destination(here(booted.props), 0, nm)));
+        booted.props.memory.vnav.selectedAltitude = 2000;
+        booted.props.memory.vnav.offsetNm = 0;
+        await booted.unit.ticks(2 * CALC_TICK);
+        //The cursor to line 4 and CLR twice: To, Fr, VNAV
+        booted.unit.panel.crsr();
+        booted.unit.panel.outer(1);
+        booted.unit.panel.clr();
+        booted.unit.panel.clr();
+        await booted.unit.ticks();
+        return booted;
+    }
+
+    function vnavCells(unit: HeadlessUnit): string {
+        return page(unit)[3].substring(0, 10);
+    }
+
+    it('shows Vnv Off, then the countdown with the minutes blank padded', async () => {
+        const {unit, props} = await vnavUnit(30.5666667);
+        expect(vnavCells(unit)).toBe('>Vnv Off  ');
+        // 500 ft/NM, the start 12 NM before the target point: 18.5667 NM at 120 kt are 557 s
+        props.vnav.setVerticalSpeed(1000);
+        await unit.ticks(CALC_TICK);
+        expect(vnavCells(unit)).toBe('>Vnv  9:17');
+    });
+
+    it('shows 59:55 at the limit and Vnv Armed above it', async () => {
+        const far = await vnavUnit(131.8333333);
+        far.props.vnav.setVerticalSpeed(1000);
+        await far.unit.ticks(CALC_TICK);
+        expect(vnavCells(far.unit)).toBe('>Vnv 59:55');
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 119.8);
+        await far.unit.ticks(CALC_TICK);
+        expect(vnavCells(far.unit)).toBe('>Vnv Armed');
+    });
+
+    it('shows the advisory altitude right-aligned without a unit, in four and five digits', async () => {
+        const {unit, props} = await vnavUnit(5);
+        props.vnav.setVerticalSpeed(1000);
+        await unit.ticks(CALC_TICK);
+        expect(props.memory.vnav.state).toBe(VnavState.Active);
+        expect(vnavCells(unit)).toBe('>Vnv  4500');
+
+        // 17 NM at 500 ft/NM above 2000 ft; the start 20 NM before the target point lies behind
+        const high = await vnavUnit(17, 12000);
+        high.props.vnav.setVerticalSpeed(1000);
+        await high.unit.ticks(CALC_TICK);
+        expect(high.props.memory.vnav.state).toBe(VnavState.Active);
+        expect(vnavCells(high.unit)).toBe('>Vnv 10500');
+    });
+
+    it('shows the advisory altitude in meters to 10 with SET 8 in meters', async () => {
+        // 4500 ft are 1371.6 m, rounded to the nearest 10: 1370
+        const {unit, props} = await vnavUnit(5, 8000, {[KEY + 'altitudeUnit']: 'm'});
+        props.vnav.setVerticalSpeed(1000);
+        await unit.ticks(CALC_TICK);
+        expect(props.memory.vnav.state).toBe(VnavState.Active);
+        expect(vnavCells(unit)).toBe('>Vnv  1370');
+    });
+
+    it('shows dashes while the navigation is flagged', async () => {
+        const armed = await vnavUnit(30.5666667);
+        armed.props.vnav.setVerticalSpeed(1000);
+        await armed.unit.ticks(CALC_TICK);
+        loseFix(armed.props);
+        await armed.unit.ticks(2 * CALC_TICK);
+        expect(armed.props.memory.vnav.state).toBe(VnavState.Armed);
+        expect(vnavCells(armed.unit)).toBe('>Vnv --:--');
+
+        const active = await vnavUnit(5);
+        active.props.vnav.setVerticalSpeed(1000);
+        await active.unit.ticks(CALC_TICK);
+        loseFix(active.props);
+        await active.unit.ticks(2 * CALC_TICK);
+        expect(active.props.memory.vnav.state).toBe(VnavState.Active);
+        expect(vnavCells(active.unit)).toBe('>Vnv -----');
     });
 });

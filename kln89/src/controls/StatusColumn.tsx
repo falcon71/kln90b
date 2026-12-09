@@ -303,7 +303,7 @@ export class StatusColumn implements UiElement {
     /**
      * The MSG and WPT lamps, written here because the flash phase is the display tick's. The column is ticked under every
      * full-screen page too (it is only hidden), so the lamps keep their rules there. MSG follows the message prompt, lit in
-     * the phases the prompt is lit, and is steady during the self test (3-66); WPT is the core's rule (IM appendix B)
+     * the phases the prompt is lit, and is steady during the self test (3-66); WPT is the core's rule (IM appendix B); the alert lamp lights in the self test too
      */
     private tickLamps(blink: boolean): void {
         const nav = this.props.memory.nav;
@@ -311,6 +311,9 @@ export class StatusColumn implements UiElement {
         const msgOn = nav.isSelfTestActive || prompt === 'steady' || (prompt === 'flashing' && !blink);
         this.props.outputs.setMessageLight(msgOn);
         this.props.outputs.setWptAlertLight(isWptLightOn(nav, blink));
+        //The alert annunciator is part of the self test's lamp test, when the unit has altitude alerting (IM 2-66, 2-68);
+        //the tones' pattern lights it otherwise (NavOutputs)
+        this.props.outputs.setAltitudeAlertSelfTest(nav.isSelfTestActive && this.props.planeSettings.output.altitudeAlertEnabled);
     }
 
     private tickPrompt(blink: boolean): void {

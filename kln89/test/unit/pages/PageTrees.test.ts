@@ -11,6 +11,7 @@ import {KLN89BUserSettings} from '../../../src/settings/KLN89BUserSettings';
 import {Timezones} from '../../../src/data/Timezones';
 import {UnitFormat} from '../../../src/data/UnitFormat';
 import {Set2Page} from '../../../src/pages/Set2Page';
+import {Set9Page} from '../../../src/pages/Set9Page';
 import {Set8Page} from '../../../src/pages/Set8Page';
 import {Set4Page} from '../../../src/pages/Set4Page';
 import {Set5Page} from '../../../src/pages/Set5Page';
@@ -68,6 +69,7 @@ const BUILT: Record<string, unknown> = {
     'OTH 4': Oth4Page,
     'OTH 5': Oth5Page,
     'SET 8': Set8Page,
+    'SET 9': Set9Page,
     'SET 12': Set12Page,
     'APT 1': Apt1Page,
     'APT 2': Apt2Page,
@@ -96,7 +98,7 @@ const BUILT: Record<string, unknown> = {
 /** The session that builds each slot that is still a placeholder, by the page id without padding */
 const SESSIONS: Record<string, number> = {
     'CAL 1': 15, 'CAL 2': 15, 'CAL 3': 15, 'CAL 4': 15, 'CAL 5': 15, 'CAL 6': 15, 'CAL 7': 15, 'CAL 8': 15,
-    'SET 3': 16, 'SET 7': 17, 'SET 9': 14,
+    'SET 3': 16, 'SET 7': 17,
     'SET 10': 16, 'SET 11': 16,
     'OTH 3': 19, 'OTH 6': 16,
 };
@@ -106,6 +108,8 @@ const SETTINGS = new KLN89BUserSettings(new EventBus());
 const PROPS = {
     memory: memoryOver(fakeNav({lat: 47, lon: 8, groundspeed: 0, trackTrue: 0}).state),
     userSettings: SETTINGS,
+    //SET 9 reads whether altitude alerting is installed when it is built
+    planeSettings: {output: {altitudeAlertEnabled: true}},
     timezones: new Timezones(SETTINGS),
     unitFormat: new UnitFormat(SETTINGS),
     clock: {now: () => TimeStamp.create(0), set: () => undefined},

@@ -32,7 +32,7 @@ describe('KLN89BPlaneSettingsParser', () => {
                 electricitySimVar: '',
                 externalSwitches: {legObsSwitchInstalled: false},
             },
-            output: {writeGPSSimVars: true, obsTarget: 0},
+            output: {writeGPSSimVars: true, altitudeAlertEnabled: false, obsTarget: 0},
         };
         expect(parser.parsePlaneSettings(null)).toEqual(defaults);
         expect(parser.problems).toEqual([]);
@@ -44,6 +44,14 @@ describe('KLN89BPlaneSettingsParser', () => {
         const parser = new KLN89BPlaneSettingsParser();
         expect(parser.parsePlaneSettings(panelXml('KLN89', '<Output><WriteGPSSimVars>false</WriteGPSSimVars></Output>')).output.writeGPSSimVars).toBe(false);
         expect(parser.parsePlaneSettings(panelXml('KLN89', '<Output><WriteGPSSimVars>true</WriteGPSSimVars></Output>')).output.writeGPSSimVars).toBe(true);
+        expect(parser.problems).toEqual([]);
+    });
+
+    it('reads Output.AltitudeAlertEnabled, false by default as on the KLN 90B', () => {
+        const parser = new KLN89BPlaneSettingsParser();
+        expect(parser.parsePlaneSettings(panelXml('KLN89', '')).output.altitudeAlertEnabled).toBe(false);
+        expect(parser.parsePlaneSettings(panelXml('KLN89', '<Output><AltitudeAlertEnabled>true</AltitudeAlertEnabled></Output>')).output.altitudeAlertEnabled).toBe(true);
+        expect(parser.parsePlaneSettings(panelXml('KLN89', '<Output><AltitudeAlertEnabled>false</AltitudeAlertEnabled></Output>')).output.altitudeAlertEnabled).toBe(false);
         expect(parser.problems).toEqual([]);
     });
 
