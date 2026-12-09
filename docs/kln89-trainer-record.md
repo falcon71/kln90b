@@ -2534,3 +2534,9 @@ screenshots in the maintainer's library, `2026-12-09/session-14-alt/`)
   alert text.
 - Left behind: as found (NAV 1, Leg, Direct To `CLI`, FPL 0 empty, baro 29.92", units inches / ft / nm-kt, SET 9
   OFF, ALT 2 all 0), except that the found message was read.
+
+**2026-12-09 — NAV 4's scan field flashes** (the maintainer's own check on the trainer, during a sim check of the
+KLN 89; no screenshots in the library)
+- While the inner knob is pulled on NAV 4, the waypoint ident of the scan field flashes. The check named only the
+  ident; the unit keeps the underline lit, as on a data field with the cursor (a call). The check of 2026-12-08 had
+  recorded no flash.

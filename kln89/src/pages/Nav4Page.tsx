@@ -10,6 +10,7 @@ import {Button} from "../controls/Button";
 import {Nav4RangeField, RANGE_CELLS} from "../controls/Nav4RangeField";
 import {Nav4Row3Field} from "../controls/Nav4Row3Field";
 import {Nav4Menu} from "./Nav4Menu";
+import {CursorLook, showFieldLook} from "../controls/FieldLook";
 import type {Nav4Orientation} from "../settings/KLN89BUserSettings";
 
 /**
@@ -112,7 +113,9 @@ class MenuPrompt extends Button {
  * **The scan** (3-44; the KLN 89 trainer, 2026-12-08, section 9 and dump H; design of session 12, section 8.8):
  *
  * - While the inner knob is pulled, the scan field shows an ident in cells 17 to 21 of shifted row 3, left-aligned,
- *   underlined over cells 17 to 22 and steady, and darkens that box of the map; nothing else of the map changes.
+ *   underlined over cells 17 to 22, and darkens that box of the map; nothing else of the map changes. The ident
+ *   flashes, its characters dark on the dark tick (the maintainer in the trainer, 2026-12-09), and the underline stays
+ *   lit as on a data field with the cursor (`CursorLook.UnderlineStaysLit`; a call, the check named only the ident).
  *   Pushing the knob in removes it. Every pull starts on the active waypoint, and so does NAV 4 shown again after a
  *   pushed page closed (`shownAgain`: D->, CLR, CLR came back to the active waypoint with the knob still pulled), and a
  *   NAV 4 that finds the knob pulled in its display tick without having been told (under a full-screen page).
@@ -340,6 +343,7 @@ export class Nav4Page extends FourLinePage {
                 this.scanText = text;
                 this.scanRef.instance.textContent = text;
             }
+            showFieldLook(this.scanRef.instance, true, blink, CursorLook.UnderlineStaysLit);
         }
         if (this.ticksToRedraw <= 0) {
             this.map.redraw(this.mapState());
