@@ -155,6 +155,11 @@ document of `docs/`, not only in the roadmap.
   line has 16 cells, not the 14 of 3-50 (`REMARK_LINE_LENGTH`); APT 4 lists every runway, not up to five (3-48); a
   remark cleared to blank lines is kept until the list of OTH 5 deletes it. The KLN 90B followed the last two
   (#566, #567); its remark lines stay 11 characters, its screen's.
+- **What the trainer keeps over a relaunch is the unit's non-volatile memory** (the maintainer, 2026-12-09, session
+  15): a value the trainer keeps between launches of the program is a user setting of the unit, one it resets is
+  volatile and starts afresh at the power-on. The trainer does not model the time the unit is off, so a rule that
+  depends on it (the manual variation of 4-47, the Direct To over a power-off of 5 minutes or less) comes from the
+  guide.
 - **A remark goes with its waypoint** (3-57, 3-66; the trainer, 2026-12-05): deleting a user waypoint on OTH 4
   deletes its remark, and once after each boot a remark whose waypoint no longer exists is dropped (a user waypoint
   the repository lacks, a waypoint of the data base its ident search no longer finds; a search that fails keeps the

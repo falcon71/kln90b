@@ -253,7 +253,9 @@ The trainer record has the details and the dates. In brief, so that no session s
 - **The database** covers the region around Chicago only and has no SID.
 - **Flying:** the aircraft moves only in the take-home mode of SET 1 and always intercepts the route, so a pass
   abeam or a deliberate offset cannot be flown.
-- **Kept data:** what the trainer keeps over a restart may come from its own files and not from the unit.
+- **Kept data:** the trainer does not model the time a unit is off, so a rule that depends on how long the power was
+  off (the 5 minutes of 4-47) comes from the guide. What it keeps over a relaunch, the unit keeps (CLAUDE.md, "The
+  target"; the maintainer, 2026-12-09).
 
 Where the trainer cannot decide and the guide is silent, the KLN 90B's behavior is the working assumption, and the
 design says that it is one.

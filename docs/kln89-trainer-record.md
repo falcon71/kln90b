@@ -2540,3 +2540,75 @@ KLN 89; no screenshots in the library)
 - While the inner knob is pulled on NAV 4, the waypoint ident of the scan field flashes, and its underline stays lit,
   as on a data field with the cursor (checked a second time for the underline). The check of 2026-12-08 had recorded
   no flash.
+
+**2026-12-09, session 15 of the KLN 89: the calculator pages CAL 1 to CAL 8** (an agent check of about two hours on
+the KLN 89 trainer, by mouse, every screen read dot by dot; the VM was not started, stopped, reset or paused, the
+trainer was relaunched three times; all readings with the cell maps in
+[kln89-trainer-data/2026-12-09/report-session-15-cal.md](kln89-trainer-data/2026-12-09/report-session-15-cal.md),
+screenshots in the maintainer's library, `2026-12-09/session-15-cal/`)
+- **CAL 1** (high): Wpt mode `>Wpt  Fr>OBK` / `  1° To>GRB` / ` 140nm ESA 3500'` / ` 021kt ETE 6:41`; an empty ident is
+  `_____`. Fpl mode `>Fpl:  1 OBK` / `      To GRB`, no bearing. The bearing is magnetic; the distance whole NM in four
+  cells (`5328nm`); the ETE rounded to the minute, one hour digit, `-:--` above 9:59 and at GS 0. Cursor: `Leg`,
+  `Wpt`/`Fpl`, then Fr, To, GS (Wpt) or the plan number, GS (Fpl). CLR toggles `Wpt`/`Fpl`, the inner knob does nothing
+  there. Plan 0 to 25 and GS 000 to 999 wrap, at once. Fr and To are ident entries with the approval page; CLR puts
+  `P.Pos` in, CLR again brings the ident back; P.Pos follows the aircraft. FPL 0 counts the whole plan from its first
+  waypoint, also with a leg active or a Direct To to its waypoint. A plan of none or one waypoint dashes everything;
+  P.Pos to P.Pos or one ident twice gives `---°`, `   0nm` and the ESA dashed.
+- **CAL 1 and CAL 2 share** the `Wpt`/`Fpl` choice, the plan number, Fr, To and the GS, both ways (high).
+- **CAL 2** (high): `021kt To>GRB` / `FF:999 Res:000` / `Fuel Req  6672`; cursor Fr, GS, To, FF, Res. FF and Res 000 to
+  999 wrapping. Fuel Req is the ETE in exact hours times FF plus Res, to the nearest unit, `----` above 9999, at GS 0
+  and without a trip.
+- **CAL 3** (high): `Time  UTC  1520` / `Alarm at:  1522` / `      in:  0:02` / `Elapsed    0:39`. The zone is the
+  system zone (SET 2 follows). No alarm shows `----` / `-:--`; the first click on the hours sets now plus one hour, on
+  `in` `1:00`; `at` and `in` are one value, at once; `in` 0:00 to 9:59, its minutes wrap without carry, and it counts
+  down. At the time the message `*Timer Expired` comes with the flashing `M`; afterwards `in` reads `-:--` and the
+  alarm time stays. CLR clears no alarm; an alarm at the current minute raised nothing (medium). `Elapsed` is a stop,
+  h:mm, and CLR resets it to `0:00` (it then steps with the clock minute, medium).
+- **CAL 4** (high): `Ind:` five cells, 100 ft a click, -9900 to 99900, wrapping, sign `-0100`; `Baro:` 0.01" a click,
+  its own, not ALT 1's (range not walked); `Prs` is Ind plus the ISA pressure altitude of the baro, to the nearest
+  100 ft (medium-high).
+- **CAL 5 and CAL 6** (high): one `Prs` of their own, 100 ft a click with CAL 4's range, overwritten by CAL 4's result
+  whenever CAL 4 is shown; one `Temp`, a sign cell `0`/`-` and a two-digit block 00 to 99 wrapping; `Den` the ISA
+  density altitude to the nearest 100 ft (-11300 shown cut to `-1130`, medium). `CAS:` 000 to 999 wrapping; `TAS`
+  truncated to the knot in the normal range; extremes follow no standard formula.
+- **CAL 7** (high unless noted): its own `TAS:`, overwritten by CAL 6's TAS whenever CAL 6 is shown; `Hdg:` magnetic;
+  `Headwind` / `Tailwind` is the GPS groundspeed minus the TAS, not the component along the heading (medium-high); the
+  wind line `277°True 046kt` from the triangle against the GPS track and groundspeed, live while flying; GS 0 gives the
+  TAS on the nose.
+- **CAL 8** (high): ident `GRB`, `21 JUN 00  GDT`, `SUNRISE   0807`, `SUNSET    2341`; cursor waypoint, date, zone. With
+  nothing entered the destination or the active waypoint; the date is an entry that applies at ENT; the zone is CAL 8's
+  own (SET 2 unchanged). The year 26 became `00`, the trainer's year 2000 defect.
+- **Units** (medium-high): metric shows `260km`, `ESA 1070m`, the GS in whole kph, and the page computes from the
+  rounded kph (ETE `6:40` for `6:41`); CAL 4's Ind steps 10 m and the baro 1 mB.
+- **A relaunch keeps** (high): the CAL 1 and CAL 2 set (choice, plan number, Fr with the ident behind `P.Pos`, To, GS),
+  FF and Res, CAL 4's Ind and baro, the CAL 5/6 Prs and Temp as their own values, CAS, CAL 7's own TAS and its Hdg. It
+  **resets** the CAL page (back to CAL 1), the alarm, the elapsed time and CAL 8's waypoint, date and zone. A metric
+  excursion before a relaunch spoiled CAL 4 and SET 8 (a trainer defect); a second run without it was clean.
+- On the way: **SET 9's `Alert` came back OFF at every start**, set ON before; a `*User Data Lost` was pending after one
+  relaunch with all data kept (which start raised it is unknown).
+- Not seen: the CAL 4 baro range, a plan of three or more waypoints, an off-plan Direct To in Fpl mode, the edges 9:59
+  and 9999, ENT on the alarm, `Elapsed` above 9:59, `Never`, anything without a fix, `Leg` as a stop on CAL 2, 5, 6
+  and 7 (it is one on CAL 1, 3, 4 and 8).
+- Left behind: as found (NAV 4, Direct To `02OBK`, the plans empty, SET 8 inches / ft / nm-kt, SET 9 ON), except the
+  knob pushed in (found pulled), CAL 1 Fr and To on `OBK` (an ident field cannot be emptied), the SET 1 heading 5°
+  (318 before, reset by a relaunch) and a `user` data file in the trainer's folder.
+
+**2026-12-09, session 15 of the KLN 89: SET 9 and the other settings over a relaunch** (an agent check of about 60
+minutes and a follow-up on the KLN 89 trainer, by mouse, read dot by dot; the VM was not started, stopped, reset or
+paused, the trainer was relaunched eight times; the readings in
+[kln89-trainer-data/2026-12-09/report-session-15-set9.md](kln89-trainer-data/2026-12-09/report-session-15-set9.md),
+screenshots in the maintainer's library, `2026-12-09/session-15-set9/`)
+- **SET 9 keeps everything** (high): `Alert` ON and OFF, `Warn` and `Volume` came back as set over three relaunches
+  (once `Warn` came back a step higher than shown at the close, low). The OFF of the check before was not reproduced;
+  that check had spoiled the trainer's saved data with a metric excursion.
+- **Kept over a relaunch** (high): SET 2's zone and its manual variation, SET 4, SET 5, SET 6, SET 7's SUA alert and
+  buffer, SET 10's alert voltage, SET 11's minimum brightness, and NAV 4's range, orientation, layers and row 3. The
+  trainer has no SET 12. SET 11 labels its value 4 `4 Default`.
+- **The variation's message after a relaunch** (high): with the manual variation kept (`7°E` on SET 2), the start shows
+  no `M` and MSG shows ` No Message`, also when the message was still unread at the close. Switching to a manual value in
+  a running session raises `*Nav Data Referenced To User-Defined Mag Var` at once.
+- **A value set by a knob just before the close is not always the value kept** (twice: the zone and `Warn` came back
+  one click back or ahead): read a kept value after a relaunch, not before the close.
+- Trainer defect: NAV 4 in DTK up with nothing active stops redrawing while the cursor is off.
+- Left behind: every value as found (SET 2 UTC and Auto, SET 9 ON ±200 00, NAV 4 AUTO, N up), the trainer at the
+  take-home WARNING page as found.
