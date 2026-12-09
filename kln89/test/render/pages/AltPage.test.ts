@@ -184,6 +184,35 @@ describe('ALT 1 (3-58, 3-59; the trainer, sections A2 and B)', () => {
     });
 });
 
+/** An air data computer that transmits the barometer from the aircraft's first altimeter setting (Input.Airdata.BaroSource 1) */
+const BARO_TRANSMITTED = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><Airdata><IsInterfaced>true</IsInterfaced>'
+    + '<BaroSource>1</BaroSource></Airdata></Input></Instrument></PlaneHTMLConfig>';
+
+// Source: design 14 (ALT 1 with an air data computer that sends the barometer); the page's layout is the trainer's (section A2)
+describe('ALT 1 with the barometer from the air data computer (design of session 16, section 14)', () => {
+    it('shows KOHLSMAN SETTING HG:1 and has Leg as its one stop; the inner knob does not step it', async () => {
+        coreSimEnv().sim.set('KOHLSMAN SETTING HG:1', 'inches of mercury', 30.11);
+        const {unit, props} = await poweredUnit({position: ALT1_POS, panelXml: BARO_TRANSMITTED});
+        await unit.advance(CALC_MS);
+        unit.panel.alt();
+        await unit.ticks();
+        await unit.advance(CALC_MS);
+        expect(shownPage(unit)).toBeInstanceOf(Alt1Page);
+        expect(page(unit)[0]).toBe('  BARO:30.11"   ');
+        // The cursor is on: it stands on Leg, the only stop
+        expect(await cursorCells(unit)).toEqual(['r2 3-5']);
+        for (const direction of [1, -1] as const) {
+            unit.panel.outer(direction);
+            expect(await cursorCells(unit)).toEqual(['r2 3-5']);
+        }
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(page(unit)[0]).toBe('  BARO:30.11"   ');
+        expect(props.airdata.barometer).toBe(30.11);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 // ---------------------------------------------------------------------------------------------------------------- ALT 2
 
 /** The waypoint of the Direct To of ALT 2's tests, north of HOME at the distance the test gives */

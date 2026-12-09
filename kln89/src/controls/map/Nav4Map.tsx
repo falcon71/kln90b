@@ -85,8 +85,16 @@ export function trackTrue(props: PageProps): number | null {
 }
 
 /**
+ * The orientation the map draws: the setting, except HDG up without a heading, which draws exactly as north up and keeps
+ * the setting (a call of design 14)
+ */
+export function drawnOrientation(props: PageProps, setting: Nav4Orientation): Nav4Orientation {
+    return setting === 'HDG' && !props.indicator.isHeadingAvailable() ? 'N' : setting;
+}
+
+/**
  * The true direction that points up on the map: 0 north up; DTK up the desired track of the active leg or Direct To,
- * and north with none (a call of the design, 8.3); TK up the true track. Null in TK up without a track: then there is no
+ * and north with none (a call of the design, 8.3); TK up the true track; HDG up the heading made true, north with none. Null in TK up without a track: then there is no
  * map at all
  */
 export function upTrue(props: PageProps, orientation: Nav4Orientation): number | null {
@@ -97,6 +105,11 @@ export function upTrue(props: PageProps, orientation: Nav4Orientation): number |
             return props.modeController.getDtkOrObsTrue() ?? 0;
         case 'TK':
             return trackTrue(props);
+        case 'HDG':
+            //Real unit: the heading input, magnetic (IM 2-68), made true at the present position (a call of design 14);
+            //without one the map draws north up
+            return props.indicator.isHeadingAvailable() && props.indicator.headingGyro !== null
+                ? props.magvar.magToTrue(props.indicator.headingGyro) : 0;
     }
 }
 
@@ -218,7 +231,7 @@ export class Nav4Map {
             this.drawNearest('VOR', VOR, ax, ay);
         }
         this.drawPlan(ax, ay);
-        this.pixels.drawIcon(ax, ay, state.orientation === 'TK' ? AIRPLANE : DIAMOND);
+        this.pixels.drawIcon(ax, ay, state.orientation === 'TK' || state.orientation === 'HDG' ? AIRPLANE : DIAMOND);
 
         for (const box of state.clearBoxes) {
             for (let y = box[1]; y < box[1] + box[3]; y++) {

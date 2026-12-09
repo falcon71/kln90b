@@ -138,6 +138,8 @@ const PROPS = {
     nearestVor: {find: () => Promise.resolve(null)},
     //NAV 4 reads the inner knob's position when it is built, for its scan field
     hardware: {isScanPulled: false},
+    //CAL 7 asks whether a heading arrives when it is built
+    indicator: {isHeadingAvailable: () => false},
     //OTH 4 and OTH 5 read their lists and follow their stores when they are built
     bus: new EventBus(),
     facilityRepository: {forEach: () => undefined},

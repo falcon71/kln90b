@@ -1,6 +1,7 @@
-import {FSComponent, VNode} from "@microsoft/msfs-sdk";
+import {FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {calculateWindDirection, calculateWindspeed} from "@klncore/data/Wind";
 import {Knots} from "@klncore/data/Units";
+import {TickController} from "@klncore/TickController";
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController} from "./CursorController";
@@ -62,17 +63,24 @@ function threeDigits(value: number): string {
  *
  * The cursor walks `Leg`, TAS, Hdg; CRSR lands on TAS.
  *
- * Not built yet: with a heading input, line 2 is blank and no stop, and the wind takes the input's heading (4-29). The
- * KLN 89's heading input is a constant (none) until session 16 builds it; the roadmap's "Left for later" holds it there.
+ * **With a heading input** (`props.indicator.isHeadingAvailable()`, 4-29) line 2 is blank, `Hdg` is no stop (readonly,
+ * so the cursor skips it and CRSR still lands on TAS), and the wind takes the input's magnetic heading made true by
+ * `props.magvar` at the present position. The entered `cal7Heading` is left as it was. The heading can come and go while
+ * the page shows (the KLN 90B's rule for a failed or switched heading, #458, which the KLN 89 follows as a call of
+ * design 14): the line and its stop come back or go at the next display tick.
  */
 export class Cal7Page extends FourLinePage {
     readonly pageType = 'CAL';
     readonly pageNumber = 7;
     readonly children: UIElementChildren<Cal7Children>;
     readonly cursorController: CursorController;
+    private readonly hdgRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    /** Whether line 2 is hidden because a heading arrives */
+    private headingShown: boolean;
 
     constructor(props: PageProps) {
         super(props);
+        this.headingShown = props.indicator.isHeadingAvailable();
         const tas = props.userSettings.getSetting('cal7Tas');
         const heading = props.userSettings.getSetting('cal7Heading');
         //The order of the fields is the cursor's
@@ -81,7 +89,8 @@ export class Cal7Page extends FourLinePage {
                 direction => tas.set(stepSpeedField(tas.get(), props.unitFormat, direction))),
             tasUnit: new TextDisplay(props.unitFormat.speedUnit()),
             heading: new StepField(3, () => String(this.heading()).padStart(3, '0'),
-                direction => heading.set((this.heading() + direction + HEADINGS) % HEADINGS)),
+                direction => heading.set((this.heading() + direction + HEADINGS) % HEADINGS),
+                () => this.props.indicator.isHeadingAvailable()),
             headOrTail: new TextDisplay('Headwind'),
             headOrTailValue: new TextDisplay(DASHES),
             headOrTailUnit: new TextDisplay(props.unitFormat.speedUnit()),
@@ -102,7 +111,7 @@ export class Cal7Page extends FourLinePage {
         return (
             <pre>
                 {'TAS:     '}{c.get('tas').render()}{c.get('tasUnit').render()}{'  \n'}
-                {'Hdg:      '}{c.get('heading').render()}{`${DEGREE}  \n`}
+                <span ref={this.hdgRef} class={this.headingShown ? 'd-none' : ''}>{'Hdg:      '}{c.get('heading').render()}{`${DEGREE}  `}</span>{'\n'}
                 {c.get('headOrTail').render()}{' '}{c.get('headOrTailValue').render()}{c.get('headOrTailUnit').render()}{'  \n'}
                 {c.get('direction').render()}{`${DEGREE}True `}{c.get('speed').render()}{c.get('speedUnit').render()}{'  '}
             </pre>
@@ -113,11 +122,21 @@ export class Cal7Page extends FourLinePage {
         const c = this.children;
         const unitFormat = this.props.unitFormat;
         const gps = this.props.gps;
+        const headingAvailable = this.props.indicator.isHeadingAvailable();
+        if (headingAvailable !== this.headingShown && TickController.checkRef(this.hdgRef)) {
+            this.headingShown = headingAvailable;
+            this.hdgRef.instance.classList.toggle('d-none', headingAvailable);
+            //Hdg turned readonly under the cursor: the controller moves the cursor off it when it is asked for the field (#217)
+            this.cursorController.getCurrentFocusedField();
+        }
         if (gps.isValid()) {
             //Computed from the TAS shown (design, section 13)
             const tasShown = speedFieldValue(this.props.userSettings.getSetting('cal7Tas').get(), unitFormat);
             const tasKt: Knots = unitFormat.speedToKt(tasShown);
-            const headingTrue = this.props.magvar.magToTrue(this.heading());
+            //The input's heading is read by the core's IndicatorInputs (Real unit: RS-232 IN bytes 100-102, KLN 90B IM A-13, and the
+            //KLN 89's counterpart); it is magnetic
+            const headingMag = headingAvailable && this.props.indicator.headingGyro !== null ? this.props.indicator.headingGyro : this.heading();
+            const headingTrue = this.props.magvar.magToTrue(headingMag);
             const groundspeed = gps.groundspeed;
             const track = gps.getTrackTrueRespectingGroundspeed() ?? headingTrue;
             const speed = Math.round(unitFormat.speed(calculateWindspeed(tasKt, groundspeed, headingTrue, track)));

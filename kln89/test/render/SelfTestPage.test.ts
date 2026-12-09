@@ -335,3 +335,27 @@ describe('Self Test page: the five tones of Ok? (IM 2-68; design of session 14, 
         expect(sounds.ids).toEqual([]);
     });
 });
+
+// Source: design 14 (the Self Test page with an air data computer that sends the barometer); the row's layout is figure 3-4
+describe('Self Test page with the barometer from the air data computer (design of session 16, section 14)', () => {
+    const BARO_TRANSMITTED = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><Airdata><IsInterfaced>true</IsInterfaced>'
+        + '<BaroSource>1</BaroSource></Airdata></Input></Instrument></PlaneHTMLConfig>';
+
+    it('shows KOHLSMAN SETTING HG:1 in the barometer, which is no field: Ok? is the one field', async () => {
+        coreSimEnv().sim.set('KOHLSMAN SETTING HG:1', 'inches of mercury', 30.11);
+        const {unit, props} = await startedUnit({panelXml: BARO_TRANSMITTED});
+        await settle(unit);
+        expect(unit.screen.text()[1].substring(0, 11)).toBe('Baro:30.11"');
+        // The cursor is on Ok? and the outer knob finds no barometer before it
+        unit.panel.outer(-1);
+        unit.panel.inner(1);
+        await unit.ticks(2);
+        expect(props.airdata.barometer).toBe(30.11);
+        expect(unit.screen.text()[1].substring(0, 11)).toBe('Baro:30.11"');
+        expect(unit.screen.mask()[1].substring(5, 10)).toBe('.....');
+        expect(unit.screen.mask()[3].substring(19, 22)).toMatch(/^[UB]{3}$/);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(unit.core.pageManager.getMainPage()!.getOverlayPage()).toBeInstanceOf(InitializationPage);
+    });
+});

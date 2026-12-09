@@ -83,7 +83,7 @@ export type KLN89BUserSettingsTypes = CoreUserSettingsTypes & {
 }
 
 /** The orientations of NAV 4 */
-export type Nav4Orientation = 'N' | 'DTK' | 'TK';
+export type Nav4Orientation = 'N' | 'DTK' | 'TK' | 'HDG';
 
 export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSettingsTypes> {
 

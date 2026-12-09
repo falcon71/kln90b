@@ -3,7 +3,7 @@ import {TickController} from "@klncore/TickController";
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController, EnterResult, Field} from "./CursorController";
-import {ClearBox, Nav4Map, Nav4MapState, shiftedCellsBox, trackTrue, upTrue} from "../controls/map/Nav4Map";
+import {ClearBox, drawnOrientation, Nav4Map, Nav4MapState, shiftedCellsBox, trackTrue, upTrue} from "../controls/map/Nav4Map";
 import {chooseAutoRange} from "../data/Nav4Geometry";
 import {STATUS_COLUMNS} from "../Screen";
 import {Button} from "../controls/Button";
@@ -186,7 +186,7 @@ export class Nav4Page extends FourLinePage {
     constructor(props: PageProps) {
         super(props);
         this.map = new Nav4Map(props);
-        this.autoOrientation = props.userSettings.getSetting('nav4Orientation').get();
+        this.autoOrientation = drawnOrientation(props, props.userSettings.getSetting('nav4Orientation').get());
         const changed = () => this.mapChanged();
         this.row3 = new Nav4Row3Field(props);
         this.prompt = new MenuPrompt('Menu?', () => this.openMenu());
@@ -501,7 +501,7 @@ export class Nav4Page extends FourLinePage {
         const settings = this.props.userSettings;
         const memory = this.props.memory.nav4;
         const state = this.state;
-        state.orientation = settings.getSetting('nav4Orientation').get();
+        state.orientation = drawnOrientation(this.props, settings.getSetting('nav4Orientation').get());
         const range = settings.getSetting('nav4Range').get();
         state.range = range === 0 ? this.autoRange() : range;
         state.vor = settings.getSetting('nav4Vor').get();
@@ -520,7 +520,8 @@ export class Nav4Page extends FourLinePage {
         const leg = active.getActiveLeg();
         const gps = this.props.gps;
         const moving = gps.isValid() && gps.groundspeed > 0;
-        const orientation = this.props.userSettings.getSetting('nav4Orientation').get();
+        //The drawn orientation: HDG up without a heading draws north up, and a heading that returns changes the points
+        const orientation = drawnOrientation(this.props, this.props.userSettings.getSetting('nav4Orientation').get());
         if (memory.autoRangeNm === null || from !== memory.autoFrom || leg !== memory.autoLeg || moving
             || orientation !== this.autoOrientation) {
             memory.autoRangeNm = chooseAutoRange(this.autoPoints(), memory.autoRangeNm);

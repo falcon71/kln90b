@@ -54,11 +54,13 @@ interface Nav4Options {
     range?: number;
     /** The choice of status row 3, which the page reads when it is built. Default 0, the groundspeed */
     row3?: 0 | 1 | 2 | 3;
+    /** A panel.xml for the unit, for the heading input. Default none */
+    panelXml?: string;
 }
 
 /** A powered unit at MAP_HOME with the map's waypoints, the range given, and NAV 4 shown */
 async function nav4(options: Nav4Options = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
-    const booted = await poweredUnit({position: MAP_HOME, facilities: [...testDatabase(), ...mapWaypoints()]});
+    const booted = await poweredUnit({position: MAP_HOME, facilities: [...testDatabase(), ...mapWaypoints()], panelXml: options.panelXml});
     booted.props.userSettings.getSetting('nav4Range').set(options.range ?? 10);
     booted.props.userSettings.getSetting('nav4Row3').set(options.row3 ?? 0);
     // NAV 1 counterclockwise to NAV 4
@@ -1460,6 +1462,136 @@ describe('NAV 4: scan (the KLN 89 trainer, 2026-12-08, section 9 and dump H; des
         await unit.ticks();
         expect(unit.screen.mapText()[3]).toBe(shifted('N' + UP + '        FA    '));
         expect(part(mapRows(), 70, 31, 111, 39)).toEqual(Array(9).fill('.'.repeat(42)));
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+/** A panel.xml with the air data computer and, when asked, the heading input */
+function headingPanel(heading: boolean): string {
+    return '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><Airdata><IsInterfaced>true</IsInterfaced></Airdata>'
+        + (heading ? '<HeadingInput>true</HeadingInput>' : '') + '</Input></Instrument></PlaneHTMLConfig>';
+}
+
+/** The menu open with the cursor on SUA; the outer knob steps to the orientation */
+async function openMenu(unit: HeadlessUnit): Promise<void> {
+    unit.panel.crsr();
+    unit.panel.outer(-1);
+    unit.panel.ent();
+    await unit.ticks();
+}
+
+async function toOrientation(unit: HeadlessUnit): Promise<void> {
+    for (let i = 0; i < 3; i++) {
+        unit.panel.outer(1);
+    }
+    await unit.ticks();
+}
+
+describe("NAV 4's orientation menu with a heading input (design of session 16, section 14)", () => {
+    it('the inner knob steps N, DTK, TK, HDG and back to N while a heading is provided (3-43: HDG offered with a heading; the order and the item text are calls of design 14)', async () => {
+        const {unit, props} = await nav4({panelXml: headingPanel(true)});
+        coreSimEnv().sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 90);
+        await unit.ticks(4);
+        expect(props.indicator.isHeadingAvailable()).toBe(true);
+        await openMenu(unit);
+        await toOrientation(unit);
+        const seen: string[] = [];
+        for (let i = 0; i < 4; i++) {
+            unit.panel.inner(1);
+            await unit.ticks();
+            seen.push(props.userSettings.getSetting('nav4Orientation').get());
+        }
+        expect(seen).toEqual(['DTK', 'TK', 'HDG', 'N']);
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(props.userSettings.getSetting('nav4Orientation').get()).toBe('HDG');
+        expect(unit.screen.mapText()[3]).toBe(shifted(`HDG${UP}`));
+    });
+
+    it('the inner knob skips HDG without a heading input (3-43: offered only with a heading)', async () => {
+        const {unit, props} = await nav4({panelXml: headingPanel(false)});
+        expect(props.indicator.isHeadingAvailable()).toBe(false);
+        await openMenu(unit);
+        await toOrientation(unit);
+        const seen: string[] = [];
+        for (let i = 0; i < 3; i++) {
+            unit.panel.inner(1);
+            await unit.ticks();
+            seen.push(props.userSettings.getSetting('nav4Orientation').get());
+        }
+        expect(seen).toEqual(['DTK', 'TK', 'N']);
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(props.userSettings.getSetting('nav4Orientation').get()).toBe('TK');
+    });
+
+    it('the item shows the heading, magnetic, with the degree sign while the cursor is elsewhere (3-43)', async () => {
+        coreSimEnv().magvar = () => 5;
+        const {unit, props} = await nav4({panelXml: headingPanel(true)});
+        coreSimEnv().sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 87);
+        await unit.ticks(4);
+        props.userSettings.getSetting('nav4Orientation').set('HDG');
+        await openMenu(unit);
+        expect(unit.screen.mapText()[3]).toBe(shifted(`087${DEGREE}`));
+        await toOrientation(unit);
+        expect(unit.screen.mapText()[3]).toBe(shifted(`HDG${UP}`));
+    });
+
+    it('a HDG the lost heading no longer backs steps to N clockwise and back to TK counterclockwise (a call of design 14)', async () => {
+        const {unit, props} = await nav4({panelXml: headingPanel(true)});
+        const sim = coreSimEnv().sim;
+        sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 87);
+        await unit.ticks(4);
+        sim.set('L:KLN90B_HeadingInput', 'bool', false);
+        await unit.advance(100);
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.indicator.isHeadingAvailable()).toBe(false);
+        const setting = props.userSettings.getSetting('nav4Orientation');
+        setting.set('HDG');
+        await openMenu(unit);
+        await toOrientation(unit);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(setting.get()).toBe('N');
+        setting.set('HDG');
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(setting.get()).toBe('TK');
+    });
+
+    it('AUTO is computed again when the heading returns at rest with HDG chosen (a call of design 14)', async () => {
+        const {unit, props} = await nav4({range: 0, panelXml: headingPanel(true)});
+        const sim = coreSimEnv().sim;
+        // EB 10 NM due east: north up 5; east up it stands 10 NM straight up, so 12
+        directTo(props, MAP_HOME, mapWaypoints().find(facility => facility.icaoStruct.ident === 'EB')!);
+        sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 90);
+        props.userSettings.getSetting('nav4Orientation').set('HDG');
+        sim.set('L:KLN90B_HeadingInput', 'bool', false);
+        await unit.advance(100);
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.indicator.isHeadingAvailable()).toBe(false);
+        expect(props.memory.nav4.autoRangeNm).toBe(5);
+        sim.set('L:KLN90B_HeadingInput', 'bool', true);
+        await unit.advance(100);
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.indicator.isHeadingAvailable()).toBe(true);
+        expect(props.memory.nav4.autoRangeNm).toBe(12);
+    });
+
+    it('a lost heading with HDG chosen: the setting stays, the item shows dashes, the page stays available (a call of design 14)', async () => {
+        const {unit, props} = await nav4({panelXml: headingPanel(true)});
+        const sim = coreSimEnv().sim;
+        sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 87);
+        await unit.ticks(4);
+        props.userSettings.getSetting('nav4Orientation').set('HDG');
+        sim.set('L:KLN90B_HeadingInput', 'bool', false);
+        await unit.advance(100);
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.indicator.isHeadingAvailable()).toBe(false);
+        expect(props.userSettings.getSetting('nav4Orientation').get()).toBe('HDG');
+        expect(Nav4Page.isAvailable(props)).toBe(true);
+        await openMenu(unit);
+        expect(unit.screen.mapText()[3]).toBe(shifted(`---${DEGREE}`));
         expect(unit.errors).toEqual([]);
     });
 });
