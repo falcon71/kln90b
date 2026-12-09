@@ -279,7 +279,7 @@ design says that it is one.
 | 12 | The NAV 4 map | done, 2026-12-08 |
 | 13 | Leg and OBS mode, CDI scale, magnetic variation | done, 2026-12-09 |
 | 14 | Altitude pages, altitude alerting and VNAV | done, 2026-12-09 |
-| 15 | Calculator pages | open |
+| 15 | Calculator pages | done, 2026-12-09 |
 | 16 | The remaining SET and OTH pages | open |
 | 17 | Airspace alerting and the message audit | open |
 | 18 | Loading approaches | open |
@@ -1748,6 +1748,112 @@ descent to a waypoint of FPL 0 with an offset and of the alert's tones. Against 
 
 ### 15. Calculator pages
 
+**Done 2026-12-09** on the branch `kln89-session15-cal`. The design is
+[docs/superpowers/specs/2026-12-09-session-15-cal-design.md](superpowers/specs/2026-12-09-session-15-cal-design.md),
+the plan [docs/superpowers/plans/2026-12-09-session-15-cal.md](superpowers/plans/2026-12-09-session-15-cal.md), and
+[docs/architecture.md](architecture.md) describes what was built (Core 2, Core 4, Core 6, Core 9, Core 10, Core 17,
+UI 1, UI 3, UI 8 to UI 10, UI 13 and Part 3). The core changed first, each change a commit of its own:
+
+- **The move:** `Wind.ts` moved from the KLN 90B to `klncore/src/data/` with its test, its comments' page numbers
+  naming their guide (`KLN 90B 5-2`); the KLN 90B's `Cal3Page`, `Oth9Page`, `Tri1Page`, `Tri3Page` and `Tri5Page`
+  import it from there, and the KLN 90B's tests passed with no assertion changed.
+- **#580** (`fixes #580`, a bug of the KLN 90B in core code): the core's `pressureAlt2DensityAlt` is the density
+  altitude of the standard atmosphere, in place of the linear approximation that the trainer's readings ruled out
+  (5000 ft at +99 °C: the trainer 14300, the standard atmosphere 14276, the approximation 16138). It fits the KLN 89
+  guide's figures 4-87 and 4-88, the trainer's readings and still the KLN 90B guide's CAL 1 figures (5-10). It changes
+  the released KLN 90B's CAL 1 and OTH 10, the function's only users there.
+- **The core's TAS:** `mach2Tas` takes a recovery factor, 1 by default, so that the KLN 90B is unchanged; the KLN 89
+  passes 0 and takes the entered temperature as the static one, the only reading that fits the guide's figures 4-89
+  and 4-90 (`141` and `143`) and the trainer (design, section 10).
+
+The KLN 89 then has the CAL pages, the eight slots of the page type, each with the mode field's stop: CAL 1 and CAL 2
+over one trip (`data/Trip.ts`), in Wpt mode between two waypoints or the present position (`P.Pos` by CLR, with the
+waypoint kept behind it) and in Fpl mode along the whole of a plan, with the magnetic bearing, the distance, the ESA
+and the ETE at an entered groundspeed, and on CAL 2 the fuel flow, the reserve and the fuel required; CAL 3 with the
+time in the system zone, the alarm by the time of day or by an interval with `Timer Expired`, and the time elapsed
+since the power-on (`data/CalTimers.ts`); CAL 4 the pressure altitude from a barometer of its own, CAL 5 the density
+altitude and CAL 6 the TAS, CAL 4's pressure altitude carried into CAL 5 and 6 and CAL 6's TAS into CAL 7 whenever the
+page shows; CAL 7 the wind from the TAS and the heading against the GPS track and groundspeed, with the head- or
+tailwind; CAL 8 the sunrise and sunset at a waypoint (the destination unless one is entered), on a date and in a zone
+of its own; every value in the units of SET 8 and computed from the value shown; the inputs the trainer kept over a
+relaunch kept as user settings, and the alarm, the elapsed time, CAL 8 and the page shown within CAL started afresh at
+every power-on; and a flight test of CAL 7's wind. Against the plan and the roadmap's block:
+
+- **For the maintainer at the close:**
+    - **Nothing of the session was seen in the sim.** The CAL pages need no aircraft input but the GPS, so a look at
+      CAL 1 with `P.Pos` and CAL 7 in flight is the check that is left.
+    - **#580 changes the released KLN 90B:** its CAL 1 and OTH 10 show a density altitude about 100 ft lower at normal
+      temperatures (5000 ft at 25 °C: 7262 ft, 7361 ft before). One test of the KLN 90B moved with it (OTH 10's
+      12340 ft at 8 °C, `14400ft` to `14300ft`); the release notes of the KLN 90B may want the line.
+    - **CAL 7's `Headwind` / `Tailwind` is the trainer's**, the GPS groundspeed less the TAS, while the guide's figures
+      4-91 and 4-92 look like the component along the heading; the trainer wins (CLAUDE.md, "The target"), so the
+      figures are not used as test examples.
+    - **CAL 8's minutes are truncated**, as the KLN 90B's sun times are; the trainer's two readings disagree (one fits a
+      truncation, one a rounding), so a third reading would settle it.
+    - **The core's `Sun.ts`** wraps a sunset west of Greenwich whose UT runs past 24 h onto the date's own UTC day, and
+      puts one east of Greenwich whose UT falls below 0 h on the day before, so its time stamp lies a day early; both
+      units show only the time of day, which is right within the minute, so neither shows a wrong value (found in the
+      build of CAL 8; #581, pinned in klncore's `Sun.test.ts`).
+- **The maintainer's decisions of the session:** eight page classes of the KLN 89's own over the core's arithmetic,
+  with the wind moved first (approach A of the design's section 5); #580 fixed in this session; what the trainer keeps
+  over a relaunch is the unit's non-volatile memory (CLAUDE.md, "The target"), which decided what the CAL pages keep;
+  SET 9 checked again after the first check saw it come back OFF, and found kept (nothing changed); the difference that
+  second check found fixed at once (below); and CAL 7 with a heading input left for session 16, with the input itself.
+- **The variation messages after a power-on** (design, section 16a, a commit of its own): `Nav Data Referenced To` /
+  `User-Defined Mag Var` and `Nav Data Referenced` / `To True North` hold only once a manual value was set since the
+  power-on (`KLN89BMagvarState.setSincePowerOn`, which the power-on's reset clears), so that a manual variation kept
+  over a short power-off lights no `M`, as on the trainer. The design of session 13 was corrected, dated.
+- **The rulings of the build** (the ledger of the session): tasks 2 and 3 (#580 and the recovery factor) went to one
+  builder and one review, as two commits; `Trip`'s additions to the plan's interface (the repository of the user
+  waypoints, its input methods, `onMsaLoaded`, and `WaypointEditor`'s `empty` as a function) were accepted as needed by
+  design section 8.3; the extraction of `greatCircleNm` and the speed and safe altitude helpers of `UnitFormat` stayed in
+  the commit of CAL 1 and CAL 2, changing no behavior; a CAL 4 to 6 fix round of tests only was verified by applying the
+  surviving mutation again rather than by a second review; a task 11 whose tests passed at once (the power cycle, no
+  code to write) was accepted and its tests verified by the review's mutations. The builders' calls the ledger accepted
+  are among the calls of the session ("Left for later").
+- **Settled by the build** (design, section 18): the files `data/Trip.ts`, `data/CalTimers.ts`, `data/CalFormat.ts`,
+  `pages/CalTripPage.tsx` (the base `TripPage`, `Cal1Page`, `Cal2Page`), `pages/Cal3Page.tsx`,
+  `pages/CalAirPages.tsx` (`Cal4Page` to `Cal6Page`), `pages/Cal7Page.tsx` and `pages/Cal8Page.tsx`; the trip one
+  calculation tickable that computes while CAL 1 or CAL 2 asked within 2 s, and at once when one is shown again after
+  longer; the alarm and the elapsed time one class, `CalTimers`, ticked right after `InputsTick`; CAL 4 to 8 compute in
+  their display ticks, with no data class; `Wpt`/`Fpl` a `ClrToggleField` and `Elapsed` a `ClrField`
+  (`controls/selects/`), on which only CLR acts; `WaypointEditor` hands CLR on its closed field to its owner through the
+  option `clearClosed`; the trip's waypoints restored at every power-on in the background (`Trip.restore`, the pattern
+  of `data/LastWaypoints.ts`); the settings `calTripFpl`, `calTripPlan`, `calTripFrom`, `calTripFromPPos`,
+  `calTripTo`, `calTripToPPos`, `calTripGs`, `calFuelFlow`, `calReserve`, `cal4Ind`, `cal4Baro`, `calPrs`,
+  `calTempNegative`, `calTempMagnitude`, `calCas`, `cal7Tas` and `cal7Heading`, and the volatile `memory.cal`
+  (`CalMemory`).
+- **Deviations from the plan's files:** `data/ReferenceMeasure.ts` gained `greatCircleNm`, taken out of `BearingField`
+  and `measureFromReference`, so that CAL 1 measures as the waypoint pages do (the plan looked for it in
+  `WaypointRows.ts`); `data/UnitFormat.ts` gained `speedToKt`, `speedFieldValue`, `speedFieldKt`, `stepSpeedField` and
+  `safeAltitude`, which ALT 1 now calls; `controls/selects/ClrField.tsx` is the base of `ClrToggleField`;
+  `data/Timezones.ts` gained `zoneAt`, and `ZoneSelect` takes a `ZoneSetting`, which `Timezones` and CAL 8's own zone
+  satisfy; `INVALID_DATE_MESSAGE` moved from `Set2Page.tsx` to `DateEditor.tsx`; `PageTrees.ts` lost its helper
+  `range()` with the last CAL placeholder; `test/harness/trip.ts` adds the trainer's OBK and GRB as user waypoints, so
+  that the VOR scan order other tests rely on stays.
+- **Existing tests changed:** on the KLN 90B only OTH 10's density altitude (#580, above); in the core the
+  characterization of the approximation in `Conversions.test.ts` (7360.9 ft at 5000 ft and 25 °C), now a test of the
+  standard atmosphere with the guide's and the trainer's readings, and the moved `Wind.test.ts` (its import and its
+  comments' guide names). On the KLN 89, `ErrorPages.test.ts` (CAL 1's row 3, a placeholder's blank before),
+  `PageTrees.test.ts` (CAL built), `KLN89BUserSettings.test.ts`, `VolatileMemory.test.ts` and `Storage.test.ts` (the
+  new keys and the memory), and `KLN89BMagvar.test.ts` and `ReferenceAirport.test.ts`, whose state literal gained
+  `setSincePowerOn`; the rest only gained cases.
+- **"Left for later" under session 15:** no entry stood there. The session added CAL 7 with a heading input and the
+  kept values of SET 10 and SET 11 under session 16, the kept values of SET 7 under session 17, and the trip in Fpl
+  mode with an approach under session 18.
+- **The trainer checks of the session** (2026-12-09, before the design): in
+  [the trainer record](../../docs/kln89-trainer-record.md) (the two blocks of session 15), with their reports
+  `docs/kln89-trainer-data/2026-12-09/report-session-15-cal.md` (the CAL pages) and `report-session-15-set9.md` (SET 9
+  and the other settings over a relaunch). Their open readings are in "Left for later".
+- **The tick cost** was not measured; the design's estimate holds: the trip's ESA along a plan of 35 legs is about
+  0.2 ms (session 14's benchmark of ALT 1's ESA, the same walk), and the trip computes only while CAL 1 or CAL 2 asked
+  within 2 s; CAL 7's wind is two trigonometric expressions in its display tick, `CalTimers` a few comparisons a second.
+  At ten times slower that is about 2 ms, well under the bar of 33 ms.
+- **Done when:** CAL 4 to CAL 6 compute the guide's figures 4-85 to 4-90; CAL 1 to 3 and CAL 7 hold the trainer's
+  readings, because the guide's trip figures need its database and its wind figures read otherwise (above); CAL 8
+  holds the times of the core's algorithm, each within the minute of the almanac.
+- **The calls of the session** are in "Left for later" ("No source: the calls of session 15").
+
 **Goal:** CAL 1 to 8.
 
 - **Guide:** 4-21 to 4-30.
@@ -1943,9 +2049,18 @@ What a session could not finish, under the session that will take it.
   (`baroSource` other than 0, as the KLN 90B's ALT page), so that ALT 1 has `Leg` as its one stop and the Self Test
   page `Ok?`. No test holds either while the air data computer is a constant (design of session 14, section 8.1; the
   review of session 14).
+- CAL 7 with a heading input (4-29): line 2 (`Hdg:`) is blank and no cursor stop, and the wind takes the input's
+  heading in place of the entered one, as the KLN 90B's `Cal3Page` does with `isHeadingAvailable()`, also when the
+  input comes and goes while the page shows (#458). `Cal7Page` reads only the entered heading until then, because
+  `headingInput` is a constant `false` (design of session 15, section 2; the maintainer, 2026-12-09: with the heading
+  input, which touches more than this field).
+- Kept over a relaunch, as the trainer shows (2026-12-09, `report-session-15-set9.md`): SET 10's alert voltage and SET
+  11's minimum brightness, so both are user settings when built; SET 11 labels its factory value 4 `4 Default`.
 
 **Session 17:**
 
+- SET 7's SUA alert and its vertical buffer are kept over a relaunch (the trainer, 2026-12-09,
+  `report-session-15-set9.md`): user settings when built.
 - The KLN 89's airspace alert leaves out the en-route blocks by the core's `hasTerminalCeiling` and `isEnRouteBlock`
   (`klncore/src/data/navdata/TerminalAirspace.ts`, #571), as the SUA list (`SuaRules.ts`) and the KLN 90B's alert do,
   and searches the circle of its next 10 minutes with a cap far above what it holds, as the KLN 90B's alert does since
@@ -1976,6 +2091,10 @@ What a session could not finish, under the session that will take it.
 - ALT 1's ESA runs along FPL 0 from the active index to its last leg (`data/AltitudeMinimums.ts`), where the KLN 90B's
   NAV 3 takes `getFutureLegs`, which stops at the missed approach point. The two are the same until an approach is in
   FPL 0; decide then whether the ESA stops at the fence (the build of session 14).
+- CAL 1 and CAL 2 in Fpl mode take a plan whole, every leg from its first waypoint to its last (`data/Trip.ts`; the
+  trainer, 2026-12-09). With an approach in the plan, decide whether the trip's distance, ETE, fuel and ESA include the
+  approach's legs and the missed approach, or stop at the fence or the missed approach point (design of session 15,
+  section 8.2).
 
 **Session 19:**
 
@@ -2283,6 +2402,43 @@ whether a new groundspeed keeps the path's angle on the unit, as the trainer's d
 trainer never showed. `Feature Disabled` and the alert itself cannot be seen there: the trainer has alerting
 installed and no altitude input.
 
+**No source: the calls of session 15** (design, sections 7 to 14, the ledger of the build and the build). They stay as
+built until a source says otherwise: `Leg` a stop on CAL 2, 5, 6 and 7 as on the pages the trainer showed; without a
+fix only a trip with `P.Pos` in it dashed, a trip between waypoints and a plan computed for planning on the ground; the
+bearing magnetic by the unit's variation at the From point, manual or the model's, never a VOR's published one; two
+points equal when their positions are, a waypoint exactly at the present position included; the distance dashed from
+10000 NM; an off-plan Direct To changing nothing in Fpl mode; an ident no waypoint has on Fr or To creating a user
+waypoint, as on SET 1; a user waypoint deleted under the trip emptying its field, also behind `P.Pos`, and one the
+repository holds as another object followed; a trip field `_____` until its waypoint has loaded after a power-on, and
+a saved waypoint that does not load leaving it empty with no message; CAL 1 and CAL 2 computed at once when shown
+again after more than 2 s; the approval's ENT moving the cursor to the next field of the page, on CAL 2 Fr to GS and
+To to FF; a groundspeed, CAS or TAS field in kph stepping the whole kph shown, storing its knots, clamped at 999; CAL
+3's alarm minutes wrapping within the hour shown, which differs from UTC's in a zone of half an hour; `in` dashed above
+9:59 with the alarm still armed; no tone at `Timer Expired`; a jump of the clock over the alarm's minute firing
+nothing and leaving the alarm armed for that minute of the next day, a jump onto it firing it; an expired alarm showing
+`in 0:00` again in its minute of the next day; the first click on `in` after an expiry or beyond 9:59 starting from
+now, and a click on `at` after an expiry from the expired time; `Elapsed` from 10:00 into cell 17 and `--:--` from
+100 hours; CAL 4's barometer from 22.00" to 32.99" as ALT 1's; the metric range of Ind and Prs -3020 m to 30450 m, a
+Prs outside the range (from CAL 4 with an extreme barometer) shown cut to five cells, a click toward the range going to
+its near end; an altitude off the 100 ft grid shown in whole feet, the next click to the next hundred; meters by
+0.3048 ft; the TAS kept by the formula beyond the trainer's normal range and dashed above 999, not written into CAL 7
+while dashed; the TAS in kph truncated in kph, CAL 7 given the knots of the kph shown; the temperature's sign and
+magnitude kept apart, so that `-00` holds; the wind rounded to the degree and the unit, 360 shown as `000`, a calm wind
+as `000°True`, `Tailwind` at a difference of 0; the true heading taken as the track below 2 kt, where the GPS has no
+track (3-35); CAL 7's wind and head- or tailwind dashed above 999 with the direction kept, and without a fix
+`Headwind` and dashes; CAL 8's `Never` in cells 16 to 20, an empty waypoint as `_____`, an invalid date showing SET 2's
+`Invald` / `Ent` and keeping the old one, its minutes truncated, the destination followed live while no waypoint is
+entered, today taken in the zone shown at the first view after a power-on, and the trainer's year 2000 defect not
+emulated.
+
+**No source: open trainer questions of session 15.** Worth a look when the trainer is at hand: CAL 4's barometer
+range; a plan of three or more waypoints in Fpl mode, and an off-plan Direct To there; the edges 9:59 of the ETE and
+9999 of the fuel; ENT on the alarm, and `Elapsed` above 9:59; `Never` and its cells; the CAL pages without a fix; `Leg`
+on CAL 2, 5, 6 and 7; CAL 2's cursor after the approval; CAL 8's minute (one reading fits a truncation, one a
+rounding); the meter factor (CAL 4's Prs of Ind 30420 m at 1023 mB: the trainer `30340m`, the unit `30330m`, low);
+the cut of a density altitude of six characters to five (one reading); the wind's rounding against its truncation;
+and what the guide's figures 4-91 and 4-92 show as the headwind, against the trainer's groundspeed less the TAS.
+
 **No session: a test.**
 
 - No test runs a scan step whose scan list rejects. By the code the error reaches the error page and the next step
@@ -2434,6 +2590,21 @@ installed and no altitude input.
     - The flight of the alert groups the tones into patterns by a gap in time, which would merge two patterns less
       than a second apart; the VNAV flight's bound of 100 ft from the advisory altitude holds the test's own pilot as
       much as the unit.
+- Session 15's untested paths (the reviews of 2026-12-09):
+    - The render tests of CAL 1 and CAL 2 take the expected ESA from the unit's grid (`props.msa`), so they move with
+      it; the route rule is held by `Trip.test.ts` with the literals of a synthetic grid.
+    - The render test of a user waypoint moved on USR 1 does not reach `Trip`'s path for a waypoint the repository holds
+      as another object, because USR 1 moves it in place; `Trip.test.ts` holds that path.
+    - A click on CAL 3's alarm after an expiry, which steps from the expired time shown (the design is silent), and a
+      change of the zone before an expiry have no test.
+    - CAL 8's flag `cal8Entered` against the shorter form `cal8Wpt ?? destination` is held only by the tests of an
+      entered waypoint deleted: no other state the page reaches tells the two apart.
+    - The flag of a manual variation set since the power-on is set by SET 2's ENT through `setManualMagvar`, which the
+      tests call directly; no test enters the value on SET 2 and reads the message.
+    - The core's density altitude has one tight literal of the standard atmosphere (5000 ft at 25 °C); a second would
+      hold its constants better.
+    - The power-cycle test's carry of the alarm's armed flag and of CAL 8's waypoint are equivalent mutants: the reset of
+      the alarm's minute and of the entered flag forget them too.
 - Two matters of the KLN 90B from the reviews of #570 are GitHub issues: #573 (the whole-area cylinder of #523 sees
   only the sectors inside the alert's circle; pinned by an `it.fails`) and #574 (the alert reads the GPS state after
   the search's await, not the state its circle was built for; not test-observable cheaply, so not pinned).
@@ -2748,3 +2919,23 @@ work in that area next, if one will.
       of an altitude off the 100 ft grid survived, and the KLN 90B did not write its new alert LVar dark at the boot
       and at a power change without a pattern. A rule whose effect is that nothing happens needs a test that asserts
       the nothing, with an input that would otherwise act.
+- **2026-12-09,** the close of session 15: block 15 done. The core gained the wind, moved from the KLN 90B, the
+  density altitude of the standard atmosphere (#580, which changes the released KLN 90B's CAL 1 and OTH 10) and a
+  recovery factor for its TAS; the CAL pages are the KLN 89's own classes. The maintainer's decisions of the session: the
+  eight page classes, #580 fixed here, what the trainer keeps over a relaunch kept by the unit (CLAUDE.md, "The
+  target"), SET 9 checked again and found kept, the variation messages after a power-on fixed, and CAL 7 with a
+  heading input left for session 16. No entry of "Left for later" stood under session 15; new entries under sessions
+  16, 17 and 18, the untested paths of the session, its open trainer questions and its calls. "What the trainer cannot
+  show" now says what a relaunch tells ("Kept data"). Learned:
+    - The ruling on a relaunch turned a doubt of every session into a rule: what the trainer keeps, the unit keeps.
+      The same day showed its limit: the first check saw SET 9 come back OFF after a metric excursion had spoiled the
+      trainer's saved data, and a second, clean check found it kept. A reading of kept state needs a clean run before
+      it changes the unit, and a value read after the relaunch, not before the close.
+    - "Computed from the value shown" was the rule most mutations survived: a barometer taken from the stored inches
+      instead of the whole mB shown, an altitude from the stored feet instead of the meters shown, a CAS from the stored
+      knots instead of the kph shown. The first tests used inputs whose shown and stored values gave the same result.
+      The pattern of sessions 8a and 13 again, as a pair of units: a rule that picks the shown value needs an input
+      where the shown and the stored value differ.
+    - The same pattern hid two paths behind the defaults: CAL 8's destination equalled the active waypoint in the first
+      tests, and USR 1 moves a user waypoint in place, so the path for one the repository holds as another object was
+      never reached. A default needs a test in which it differs from its nearest neighbor.
