@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {
-    FullScreenTestPage, mainPage, NoFieldTestPage, powerCycleToFrame, poweredUnit, poweredUnitWithoutFix,
+    flashLooks, FullScreenTestPage, mainPage, NoFieldTestPage, powerCycleToFrame, poweredUnit, poweredUnitWithoutFix,
     showOverlayTestPage, showTestPage, startedUnit,
 } from '../../harness/pages';
 import {HeadlessUnit} from '../../harness/boot';
@@ -51,15 +51,18 @@ describe('keyboard mode, on and off', () => {
         expect(row3(unit)).toBe('*KYBD*');
         expect(mainPage(unit).getPage().isCursorActive()).toBe(true);
         expect(unit.core.pageManager.isKeyboardActive()).toBe(true);
-        // *KYBD* is steady, as *CRSR* is: the same on every tick of a flash cycle
-        for (let i = 0; i < 4; i++) {
-            await unit.ticks();
-            expect([row3(unit), unit.screen.mask()[3].substring(0, 6)]).toEqual(['*KYBD*', '......']);
-        }
+        // *KYBD* flashes, dark on the dark tick, as the KLN 90B's KYBD does (the maintainer, 2026-12-09)
+        const looks = await flashLooks(unit);
+        expect(looks.text[3].substring(0, 6)).toBe('*KYBD*');
+        expect(looks.lit[3].substring(0, 6)).toBe('......');
+        expect(looks.dark[3].substring(0, 6)).toBe('BBBBBB');
 
         unit.panel.keyboard();
         await unit.ticks();
         expect(row3(unit)).toBe('*CRSR*');
+        // *CRSR* is steady
+        const crsrLooks = await flashLooks(unit);
+        expect([crsrLooks.lit[3].substring(0, 6), crsrLooks.dark[3].substring(0, 6)]).toEqual(['......', '......']);
         expect(mainPage(unit).getPage().isCursorActive()).toBe(true);
         expect(unit.core.pageManager.isKeyboardActive()).toBe(false);
         expect(await keyReachesField(unit)).toBe(false);

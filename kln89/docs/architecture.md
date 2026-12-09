@@ -1196,7 +1196,7 @@ The column reads the engine's state (`memory.nav`, Core 13), the receiver and th
   and the reverse without a field. The field keeps its own look (UI 3) and its tick from the page; the scratchpad
   covers it as it covers rows 2 and 3. Otherwise the page's own row (`FourLinePage.statusRow`) when it gives one;
   otherwise
-  `*KYBD*`, steady, while keyboard mode is on (UI 11), also over the approval; otherwise `*CRSR*` while the cursor is
+  `*KYBD*`, flashing dark on the dark tick as the KLN 90B's `KYBD`, while keyboard mode is on (UI 11), also over the approval; otherwise `*CRSR*` while the cursor is
   on; otherwise the page id, `pageId(type, number, numPages > 1)` of `src/Screen.ts`:
   the type, a blank or `+`, the number, left aligned in six cells (3-11). A page without a type shows a blank row.
 - **The scratchpad.** `showScratchpad(bus, message)` publishes a message of one or two lines of at most six cells;
@@ -1998,7 +1998,8 @@ The KLN 90B's keyboard mode with one mode for the one page area (spec of session
   the cursor and adds no cursor step: an ident cell (`IdentCell.keyboard`) sets its character as a click would and moves
   the cursor to the next cell, `WaypointEditor.keyboard` opens an entry with the key itself (not at SET 5) and moves its
   own cursor cell, the editors and selects follow UI 8. A key nobody takes changes nothing and never pops a page.
-- **Shown.** `*KYBD*` replaces `*CRSR*` in the status column (UI 4), steady, and stays over the approval, so that
+- **Shown.** `*KYBD*` replaces `*CRSR*` in the status column (UI 4), flashing so that the pilot sees that the sim's keyboard is taken (the
+  maintainer, 2026-12-09), and stays over the approval, so that
   Enter, Enter, Enter can enter an ident, look it up and approve it.
 
 ## UI 12. The NRST menu and the nearest pages
@@ -2444,7 +2445,8 @@ KLN 90B, read from a figure where nothing better shows it, or chosen, and marked
   the start-up; the bearing line without a fix as dashes; an approved waypoint does not become its type's current one,
   except by the approval's outer knob and CRSR; a waypoint page before its list answered; `NoSuch Wpt` staying until
   the next input; no keyboard mode on the start-up pages; ENT waiting for a fill-in that has not answered; any digit
-  toggling OTH 2's deselection; `*KYBD*` steady, as `*CRSR*` is.
+  toggling OTH 2's deselection; `*KYBD*` steady, as `*CRSR*` is (the maintainer
+  made it flash on 2026-12-09).
 - The calls of session 5 (its design, section 11): HELIPORT before MILITARY before PRIVATE; a half-hour zone cut to
   the whole hour; `GPS` for GPS and RNAV approaches, LOC, LDA and SDF as non-precision, visual and unknown types as
   none; a TMA or CTA by its name before its class; a zone never answered leaving row 1 of APT 3 blank;

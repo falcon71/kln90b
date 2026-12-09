@@ -90,8 +90,9 @@ const NO_PROMPT = '  ';
 /** Row 3 while the cursor is on, in place of the page id */
 const CURSOR_ON = '*CRSR*';
 /**
- * Row 3 in keyboard mode, in place of `*CRSR*` (spec of session 4, section 9). Steady as `*CRSR*` is; the KLN 90B's
- * `KYBD` flashes, but its `CRSR` does not flash either, and the KLN 89's `*CRSR*` is steady, so nothing asks for a flash
+ * Row 3 in keyboard mode, in place of `*CRSR*` (spec of session 4, section 9). It flashes, dark on the dark tick, as the
+ * KLN 90B's `KYBD` does, although `*CRSR*` is steady: keyboard mode takes every input of the sim's keyboard away, so the
+ * indicator must draw the pilot's eye (the maintainer, 2026-12-09)
  */
 const KEYBOARD_ON = '*KYBD*';
 
@@ -218,8 +219,10 @@ export class StatusColumn implements UiElement {
 
         this.tickPrompt(blink);
         this.tickLamps(blink);
-        this.children.get('pageId').text = this.row3();
+        const row3 = this.row3();
+        this.children.get('pageId').text = row3;
         this.tickField();
+        this.ownRow3Ref.instance.classList.toggle('blink', row3 === KEYBOARD_ON && blink);
     }
 
     /**
