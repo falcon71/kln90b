@@ -269,6 +269,35 @@ describe('FuelComputer, an entered fuel on board (#530)', () => {
         expect(small.fob).toBe(500);
     });
 
+    // #530: a countdown that lowered the fuel on board by less than a whole unit since the last write has not stored it,
+    // so the write at power-off is what keeps it
+    it('stores the counted-down fuel on board and sample at power-off (#530)', () => {
+        computer.enterFob(500);
+        used(0);
+        used(0.4);
+        expect(computer.fob).toBeCloseTo(499.6, 6);
+        expect(storedFob()).toBe(500); //Not written since the entry
+        power(false);
+        expect(storedFob()).toBeCloseTo(499.6, 6);
+        expect(userSettings.getSetting('fuelUsedSample').get()).toBeCloseTo(0.4, 6);
+        computer = build();
+        expect(computer.fob).toBeCloseTo(499.6, 6);
+    });
+
+    // #458: a transmitted value is missing while the input fails, and comes back with it
+    it('reads a transmitted fuel on board as missing while the input fails (#458)', () => {
+        computer = build(true);
+        coreSimEnv().sim.set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', 300);
+        computer.tick();
+        expect(computer.fob).toBe(300);
+        rs232Failed = true;
+        computer.tick();
+        expect(computer.fob).toBeNull();
+        rs232Failed = false;
+        computer.tick();
+        expect(computer.fob).toBe(300);
+    });
+
     it('leaves a transmitted fuel on board alone', () => {
         computer = build(true);
         coreSimEnv().sim.set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', 300);
