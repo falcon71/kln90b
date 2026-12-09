@@ -2612,3 +2612,42 @@ screenshots in the maintainer's library, `2026-12-09/session-15-set9/`)
 - Trainer defect: NAV 4 in DTK up with nothing active stops redrawing while the cursor is off.
 - Left behind: every value as found (SET 2 UTC and Auto, SET 9 ON ±200 00, NAV 4 AUTO, N up), the trainer at the
   take-home WARNING page as found.
+
+**2026-12-09, session 16 of the KLN 89: the fuel, air data and software pages, the Fuel on Board page and SET 3** (an
+agent check of about 50 minutes on the KLN 89 trainer, by mouse, read dot by dot; the VM was not started, stopped, reset
+or paused, the trainer was relaunched three times; the readings in
+[kln89-trainer-data/2026-12-09/report-session-16-oth.md](kln89-trainer-data/2026-12-09/report-session-16-oth.md),
+screenshots in the maintainer's library, `2026-12-09/session-16-oth/`)
+- **The trainer has the fuel and the air data pages** (high): OTH 1 to OTH 12, the inner knob wrapping OTH 12 ↔ OTH 1.
+  OTH 7 has two screens, both `OTH+7`; backward the knob enters it on screen 2. The fuel pages are OTH 7 to 10, the air
+  data pages OTH 11 (`TAS`, `Mach`) and OTH 12 (`SAT`, `TAT`, `Prs`, `Den`). After a relaunch the OTH group opened on
+  OTH 1 (medium).
+- **The trainer feeds no fuel flow and no air data** (high): every computed value stays dashed, also flying with a
+  Direct To. The formats of the values, GS 0, negative and large values could not be read. Dash layouts: `Fuel Req`,
+  `Ldg Fuel OB`, `Extra Fuel` `-----` in cells 18-22, `Endurance  --:--`, `Range     ----nm`, `NM/` and `----`, OTH 9
+  and 10 one total `-----` in row 3 (the single layout, medium), `TAS ---kt`, `Mach ----`, `SAT ---°C`, `Prs -----ft`.
+- **The fuel unit is blank everywhere** in this trainer (no `GAL` on OTH 7, after `NM/`, before `/HR`, on the start-up
+  page) (high; an unconfigured unit, inferred).
+- **OTH 6** (high): `   SW REVISION` / `  Host  t07` / `  Rcvr   --` / `  DB    014`.
+- **OTH 7 row 0** (high): the destination in cells 8-12, the last waypoint of FPL 0 or the off-plan Direct To waypoint,
+  with the active arrow in cell 7 only when it is the active waypoint (` D104G` behind an active `C29`, `→C29`,
+  `→ADAME`); ` -----` with nothing active and FPL 0 empty. Screen 2 shows the same row 0. The labels are `Fuel OB:`
+  (with the colon), `Fuel Req`, `Ldg Fuel OB`, `Fuel Reserv:`, `Extra Fuel`.
+- **`Fuel OB:`** (high): CRSR lands on the value (not on `Leg`); stops `Leg` and the value. The inner knob turns the
+  whole value by 1 from the value shown, 0 to 9999, wrapping both ways; right-aligned without leading zeros in cells
+  19-22. It applies at once: no ENT (ENT and CLR do nothing).
+- **`Fuel Reserv:`** (high): the same entry, four digits with leading zeros (`0003`), 0000 to 9999 wrapping, at once,
+  CLR nothing; one value on OTH 7 screen 2 and OTH 8, both ways.
+- **The Fuel on Board start-up page** (high): `    Enter Total FOB` / `        0008` / `    Full?` / `Ok?` in cells 16-18.
+  It shows the fuel on board kept from before (the OTH 7 value, over two relaunches); the cursor starts on `Ok?`, OL
+  goes `Full?`, then the value (no wrap); the value turns as a whole by 1, 0000 to 9999 wrapping; ENT on the value moves
+  to `Ok?`; `Full?` ENT loaded `0000` (this trainer's full value) and moved to `Ok?`. The value entered shows on OTH 7.
+  **The fuel on board and the reserve are kept over a relaunch.**
+- **SET 11** (high): the inner knob stops at 0 and 9 (no wrap, two clicks each end); applies at once.
+- **SET 3** (high, one run): `Key   463A0B2F`; CRSR shows `*CRSR*` but marks no field (OL reaches `Leg`). ENT gives **no
+  `Approve?` screen**: row 3 at once flashes `In progress...` and keeps flashing (4 to 60 s); CLR, both knobs and CRSR
+  do nothing. The trainer's title-bar X closed it normally; the relaunch was clean, the data base loads, and every
+  saved value came back.
+- Left behind: as found (running maximized on OTH 6, FOB 8, reserve 0000, SET 11 0, FPL 0 empty, nothing active),
+  except the SET 1 position N 0°00.09' W 0°00.10' (found N 0°00.00' E 0°00.00'; ten seconds at 10 kt, too small for
+  SET 1 to set back).
