@@ -23,6 +23,8 @@ import {Usr1Page, Usr2Page, Usr3Page} from "./UsrPage";
 import {Oth4Page} from "./Oth4Page";
 import {Oth5Page} from "./Oth5Page";
 import {Oth6Page} from "./Oth6Page";
+import {FUEL_PAGES} from "./FuelPages";
+import {Airdata1Page, Airdata2Page} from "./AirdataPages";
 import {Nav1Page} from "./Nav1Page";
 import {Nav2Page} from "./Nav2Page";
 import {Nav3Page} from "./Nav3Page";
@@ -66,14 +68,32 @@ const SLOTS: Record<PageType, Slots> = {
     OTH: [Oth1Page, Oth2Page, [3, 19], Oth4Page, Oth5Page, Oth6Page],
 };
 
-/** The page types in the order of PAGE_TYPES, the order of their names on the bezel */
-export const PAGE_TREE: PageTree = PAGE_TYPES.map(type =>
-    SLOTS[type].map(slot => typeof slot === 'function' ? slot : placeholderPage(type, slot[0], slot[1])));
+/**
+ * The OTH slots of a configuration (design 10 of session 16; 4-42, 4-45; IM 2-62, 2-63): the six every unit has, the fuel
+ * pages with a fuel computer, and the air data pages with an air data computer, which know their
+ * numbers from the configuration
+ * @param airdata whether an air data computer is interfaced
+ * @param fuel whether a fuel computer is interfaced
+ */
+function othSlots(airdata: boolean, fuel: boolean): Slots {
+    const fuelPages: BuiltPage[] = fuel ? FUEL_PAGES : [];
+    const airdataPages: BuiltPage[] = airdata ? [Airdata1Page, Airdata2Page] : [];
+    return [...SLOTS.OTH, ...fuelPages, ...airdataPages];
+}
+
+function buildTree(oth: Slots): PageTree {
+    return PAGE_TYPES.map(type =>
+        (type === 'OTH' ? oth : SLOTS[type]).map(slot => typeof slot === 'function' ? slot : placeholderPage(type, slot[0], slot[1])));
+}
+
+/** The page types in the order of PAGE_TYPES, the order of their names on the bezel: the tree of the default configuration */
+export const PAGE_TREE: PageTree = buildTree(othSlots(false, false));
 
 /**
- * The tree for a unit that is running. Later sessions take out the pages the aircraft does not have
+ * The tree for a unit that is running: the OTH slots by its configuration. Later sessions take out the pages the aircraft
+ * does not have
  * @param props the services of the unit
  */
 export function buildPageTree(props: PageProps): PageTree {
-    return PAGE_TREE;
+    return buildTree(othSlots(props.planeSettings.input.airdata.isInterfaced, props.planeSettings.input.fuelComputer.isInterfaced));
 }

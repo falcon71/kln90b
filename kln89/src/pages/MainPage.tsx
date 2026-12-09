@@ -380,6 +380,13 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
         this.rerenderOverlayPage = true;
     }
 
+    /** Replaces the full-screen page on top with another, the way a start-up page hands over to the next */
+    public replaceOverlayPage(page: FullScreenPage): void {
+        this.overlayStack.pop();
+        this.overlayStack.push(page);
+        this.rerenderOverlayPage = true;
+    }
+
     /** The full-screen page shown, or null while the frame shows */
     public getOverlayPage(): FullScreenPage | null {
         return this.overlayStack.getCurrentPage();

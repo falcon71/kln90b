@@ -88,15 +88,21 @@ function roundResult(feet: Feet): Feet {
 }
 
 /**
- * A result in five cells: the feet rounded to 100 ft, or in meters of SET 8 those feet converted to the nearest 10 m
- * (design of session 15, section 13; the trainer, 2026-12-09, section 10, low: Prs in meters moved in steps of 100 ft)
+ * A result's whole number: the feet rounded to 100 ft, or in meters of SET 8 those feet converted to the nearest 10 m
+ * (design of session 15, section 13; the trainer, 2026-12-09, section 10, low: Prs in meters moved in steps of 100 ft).
+ * CAL 4's Prs, CAL 5's Den and the air data page's Prs and Den (4-46)
  */
-function resultText(feet: Feet, unitFormat: UnitFormat): string {
+export function resultValue(feet: Feet, unitFormat: UnitFormat): number {
     const rounded = roundResult(feet);
     if (inMeters(unitFormat)) {
-        return formatAltitude5(Math.round(rounded * METERS_PER_FOOT / ALT_STEP_M) * ALT_STEP_M);
+        return Math.round(rounded * METERS_PER_FOOT / ALT_STEP_M) * ALT_STEP_M;
     }
-    return formatAltitude5(rounded);
+    return rounded;
+}
+
+/** A result in five cells (resultValue) */
+function resultText(feet: Feet, unitFormat: UnitFormat): string {
+    return formatAltitude5(resultValue(feet, unitFormat));
 }
 
 /** The unit after an altitude: `ft` or `m`, padded to four cells */

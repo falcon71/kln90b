@@ -7,6 +7,7 @@ import {VfrPage} from '../../src/pages/startup/VfrPage';
 import {DataBasePage} from '../../src/pages/startup/DataBasePage';
 import {InitializationPage} from '../../src/pages/startup/InitializationPage';
 import {SelfTestPage} from '../../src/pages/startup/SelfTestPage';
+import {FuelOnBoardPage} from '../../src/pages/startup/FuelOnBoardPage';
 
 const panel = (approval: string) => `<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Approval>${approval}</Approval></Instrument></PlaneHTMLConfig>`;
 const BLANK = ' '.repeat(23);
@@ -170,6 +171,155 @@ describe('the whole start-up', () => {
     it('is closed by powerCycleToFrame for a panel that is not VFR', async () => {
         const {unit} = await dataBaseUnit();
         await powerCycleToFrame(unit);
+        expect(unit.screen.text()[3]).toBe(`NAV 1 |${NAV1_EMPTY[3]}`);
+    });
+});
+
+const fuelPanel = (fobTransmitted: boolean, extra = '') => '<PlaneHTMLConfig><Instrument><Name>KLN89</Name>'
+    + `<Input><FuelComputer><IsInterfaced>true</IsInterfaced><Unit>GAL</Unit><FOBTransmitted>${fobTransmitted}</FOBTransmitted>${extra}</FuelComputer></Input>`
+    + '</Instrument></PlaneHTMLConfig>';
+const FOB_KEY = 'KLN89.TEST.profile_1.fuelOnBoard';
+
+async function fuelUnit(extra = '<FullFuel>68</FullFuel>'): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+    const started = await dataBaseUnit({panelXml: fuelPanel(false, extra), storage: {[FOB_KEY]: 42}});
+    started.unit.panel.ent();
+    await started.unit.ticks();
+    return started;
+}
+
+// Sources: 3-7 and figure 3-21 (the page and its condition); the KLN 89 trainer, 2026-12-05 and 2026-12-09 (cells, cursor
+// start, outer knob stops, entry, ENT on the value, kept value shown first, Full?); the unit label's cells and the
+// engine-running absence are calls of the design (section 12)
+describe('the Fuel on Board page', () => {
+    it('follows the Data Base page with a fuel computer that does not send the fuel, showing the kept value (3-7, trainer)', async () => {
+        const {unit} = await fuelUnit();
+        const looks = await flashLooks(unit);
+        expect(looks.text).toEqual([
+            '    Enter Total FOB    ',
+            '        0042 GAL       ',
+            '    Full?              ',
+            '                Ok?    ',
+        ]);
+        expect(overlayPage(unit)).toBeInstanceOf(FuelOnBoardPage);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('starts the cursor on Ok? (trainer)', async () => {
+        const {unit} = await fuelUnit();
+        expect((await flashLooks(unit)).lit[3]).toBe('................UUU....');
+    });
+
+    it('the outer knob counter-clockwise goes Ok? to Full? to the value and stays; clockwise goes back (trainer)', async () => {
+        const {unit} = await fuelUnit();
+        unit.panel.outer(-1);
+        await unit.ticks();
+        expect((await flashLooks(unit)).lit[2]).toBe('....UUUUU..............');
+        unit.panel.outer(-1);
+        await unit.ticks();
+        expect((await flashLooks(unit)).lit[1]).toBe('........UUUU...........');
+        unit.panel.outer(-1);
+        await unit.ticks();
+        expect((await flashLooks(unit)).lit[1]).toBe('........UUUU...........');
+        unit.panel.outer(1);
+        unit.panel.outer(1);
+        await unit.ticks();
+        expect((await flashLooks(unit)).lit[3]).toBe('................UUU....');
+    });
+
+    it('the inner knob steps the value from the value shown and enters it at once (trainer)', async () => {
+        const {unit, props} = await fuelUnit();
+        unit.panel.outer(-2);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(unit.screen.text()[1]).toBe('        0043 GAL       ');
+        expect(props.fuelComputer.fob).toBe(43);
+        unit.panel.inner(-2);
+        await unit.ticks();
+        expect(props.fuelComputer.fob).toBe(41);
+    });
+
+    it('the value wraps 0000 and 9999 (trainer)', async () => {
+        const {unit, props} = await fuelUnit();
+        props.fuelComputer.enterFob(0);
+        unit.panel.outer(-2);
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(unit.screen.text()[1]).toBe('        9999 GAL       ');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(props.fuelComputer.fob).toBe(0);
+    });
+
+    it('ENT on the value moves the cursor to Ok? (trainer)', async () => {
+        const {unit} = await fuelUnit();
+        unit.panel.outer(-2);
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect((await flashLooks(unit)).lit[3]).toBe('................UUU....');
+        expect(overlayPage(unit)).toBeInstanceOf(FuelOnBoardPage);
+    });
+
+    it('Full? loads the configured full fuel and moves the cursor to Ok? (trainer; the amount is a call)', async () => {
+        const {unit, props} = await fuelUnit();
+        unit.panel.outer(-1);
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.fuelComputer.fob).toBe(68);
+        expect(unit.screen.text()[1]).toBe('        0068 GAL       ');
+        expect((await flashLooks(unit)).lit[3]).toBe('................UUU....');
+    });
+
+    it('ENT on Ok? shows the frame (3-7)', async () => {
+        const {unit} = await fuelUnit();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(overlayPage(unit)).toBeNull();
+        expect(unit.screen.text()[3]).toBe(`NAV 1 |${NAV1_EMPTY[3]}`);
+    });
+
+    it('CRSR turns the cursor off and a second CRSR lands on the value (trainer, 2026-12-05)', async () => {
+        const {unit} = await fuelUnit();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect((await flashLooks(unit)).lit[3]).toBe('.......................');
+        unit.panel.crsr();
+        await unit.ticks();
+        expect((await flashLooks(unit)).lit[1]).toBe('........UUUU...........');
+    });
+
+    it('is not shown with FOBTransmitted true (3-7)', async () => {
+        const {unit} = await dataBaseUnit({panelXml: fuelPanel(true)});
+        unit.panel.ent();
+        await unit.ticks();
+        expect(overlayPage(unit)).toBeNull();
+    });
+
+    it('is not shown without a fuel computer (3-7)', async () => {
+        const {unit} = await dataBaseUnit();
+        unit.panel.ent();
+        await unit.ticks();
+        expect(overlayPage(unit)).toBeNull();
+    });
+
+    it('is not shown in an engine-running start (a call, design 12)', async () => {
+        const unit = await bootUnit({panelXml: fuelPanel(false), engineRunning: true});
+        await unit.ticks(4);
+        expect(overlayPage(unit)).toBeNull();
+    });
+});
+
+// A call of the design (section 12): IsInterfaced false with FOBTransmitted false, which the parser reports as a problem
+describe('the Fuel on Board page with IsInterfaced false', () => {
+    it('is not shown although FOBTransmitted is false (a call, design 12)', async () => {
+        const panelXml = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><FuelComputer><IsInterfaced>false</IsInterfaced>'
+            + '<FOBTransmitted>false</FOBTransmitted></FuelComputer></Input></Instrument></PlaneHTMLConfig>';
+        const {unit} = await dataBaseUnit({panelXml});
+        expect(overlayPage(unit)).toBeInstanceOf(DataBasePage);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(overlayPage(unit)).toBeNull();
         expect(unit.screen.text()[3]).toBe(`NAV 1 |${NAV1_EMPTY[3]}`);
     });
 });

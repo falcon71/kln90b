@@ -4,6 +4,7 @@ import {FullScreenPage} from "../FullScreenPage";
 import {CursorController} from "../CursorController";
 import {Button} from "../../controls/Button";
 import {MONTHS} from "../../controls/editors/DateEditor";
+import {FuelOnBoardPage} from "./FuelOnBoardPage";
 import {Approval} from "../../settings/KLN89BPlaneSettings";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -41,7 +42,16 @@ export class DataBasePage extends FullScreenPage {
     constructor(props: PageProps) {
         super(props);
         this.children = new UIElementChildren({
-            acknowledge: new Button('Acknowledge?', () => props.pageManager.getMainPage()?.popOverlayPage()),
+            acknowledge: new Button('Acknowledge?', () => {
+                const main = props.pageManager.getMainPage();
+                const fuel = props.planeSettings.input.fuelComputer;
+                if (fuel.isInterfaced && !fuel.fobTransmitted) {
+                    //The Fuel on Board page follows, only when the pilot enters the fuel (3-7, figure 3-21)
+                    main?.replaceOverlayPage(new FuelOnBoardPage(props));
+                } else {
+                    main?.popOverlayPage();
+                }
+            }),
         });
         this.cursorController = new CursorController(this.children);
         //The cursor is on the prompt when the page appears (spec of session 2, section 5; the trainer)
