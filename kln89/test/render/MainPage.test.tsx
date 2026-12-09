@@ -9,7 +9,7 @@ import {PAGE_TREE} from '../../src/pages/PageTrees';
 import {PAGE_TYPES} from '../../src/Screen';
 import {NO_CHILDREN, PageProps} from '../../src/pages/Page';
 import {MainPage} from '../../src/pages/MainPage';
-import {NO_CURSOR_CONTROLLER} from '../../src/pages/CursorController';
+import {CursorController} from '../../src/pages/CursorController';
 
 /** A class of the page tree: the main page takes only pages of the tree */
 function treeClass(type: typeof PAGE_TYPES[number], index: number): new (props: PageProps) => FourLinePage {
@@ -21,7 +21,7 @@ class TwoScreensTestPage extends treeClass('SET', 2) {
     readonly pageType = 'SET';
     readonly pageNumber = 3;
     readonly children = NO_CHILDREN;
-    readonly cursorController = NO_CURSOR_CONTROLLER;
+    readonly cursorController = new CursorController(NO_CHILDREN);
     numPages = 2;
 
     render(): VNode {
@@ -34,7 +34,7 @@ class NoTypeTestPage extends treeClass('NAV', 0) {
     readonly pageType = null;
     readonly pageNumber = null;
     readonly children = NO_CHILDREN;
-    readonly cursorController = NO_CURSOR_CONTROLLER;
+    readonly cursorController = new CursorController(NO_CHILDREN);
 
     render(): VNode {
         return (<pre>{'no type'}</pre>);

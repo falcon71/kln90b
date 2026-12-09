@@ -283,10 +283,11 @@ describe('NAV 4: Menu? and the menu (the KLN 89 trainer, 2026-12-08, sections 6 
         unit.panel.ent();
         await unit.ticks();
 
-        // SUA: the inner knob toggles both ways; the outer knob does not go before it
+        // SUA: the inner knob toggles both ways; the outer knob does not go before it, also not to Leg, the mode field
+        // of the frame, which is no stop while the menu is open (the trainer, report-session-12-nav4.md, section 7)
         unit.panel.inner(1);
         unit.panel.outer(-1);
-        await unit.ticks();
+        expect((await looks(unit)).lit[2].substring(3, 6)).toBe('...');
         expect(unit.screen.mapText()[0]).toBe(shifted('SUA:on '));
         expect(memory.sua).toBe(true);
         unit.panel.inner(-1);
@@ -699,7 +700,7 @@ describe('NAV 4: status row 3 (the KLN 89 trainer, 2026-12-08, section 5, F5, du
 });
 
 describe('NAV 4: the cursor (the KLN 89 trainer, 2026-12-08, section 6)', () => {
-    it("the outer knob's stops: range, Menu?, row 3, no wrap", async () => {
+    it("the outer knob's stops: Leg, row 3, Menu?, range, no wrap", async () => {
         const {unit} = await nav4();
         unit.panel.crsr();
         // Clockwise the range is the end
@@ -712,13 +713,202 @@ describe('NAV 4: the cursor (the KLN 89 trainer, 2026-12-08, section 6)', () => 
         unit.panel.outer(-1);
         read = await looks(unit);
         expect([read.litMap[2], read.litMap[3], read.lit[3].substring(0, 6)]).toEqual([shiftedMask(''), shiftedMask(''), '.UUUUU']);
-        // Counterclockwise row 3 is the end
-        unit.panel.outer(-1);
-        read = await looks(unit);
-        expect(read.lit[3].substring(0, 6)).toBe('.UUUUU');
-        unit.panel.outer(2);
+        // Counterclockwise before row 3 Leg, the mode field of the frame, is the end (design of session 13, section 8.3)
+        for (let i = 0; i < 2; i++) {
+            unit.panel.outer(-1);
+            read = await looks(unit);
+            expect([read.lit[2].substring(3, 6), read.lit[3].substring(0, 6)]).toEqual(['UUU', '......']);
+        }
+        unit.panel.outer(3);
         read = await looks(unit);
         expect([read.litMap[2], read.litMap[3], read.lit[3].substring(0, 6)]).toEqual([shiftedMask(''), shiftedMask('UUUU'), '......']);
+    });
+});
+
+/** OBS pressed and two calculation ticks, so that the engine has laid the course and the page has its values */
+async function obsPressed(unit: HeadlessUnit): Promise<void> {
+    unit.panel.obs();
+    await unit.ticks(2 * CALC_TICK);
+}
+
+/** A Direct To due north to a waypoint 20 NM ahead, from a start `nm` west of the aircraft: the aircraft that far right of its line */
+async function rightOfLine(unit: HeadlessUnit, props: PageProps, nm: number): Promise<void> {
+    const start = destination(here(props), 270, nm);
+    directTo(props, start, waypointAt('OFFC', destination(start, 0, 20)));
+    await unit.ticks(2 * CALC_TICK);
+}
+
+describe('NAV 4 in OBS mode (design of session 13, section 7.3; the trainer, 2026-12-08, report-session-13-obs.md, section 6)', () => {
+    it('row 3 cycles groundspeed, ETE and cross-track, skipping the DTK; back in Leg mode the DTK is a choice again', async () => {
+        const {unit, props} = await nav4();
+        await rightOfLine(unit, props, 0.6);
+        await obsPressed(unit);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        // OBS put the cursor on the course; clockwise to row 3
+        unit.panel.outer(1);
+        await unit.ticks();
+        expect(row3(unit)).toBe('>  0kt');
+        const cycle = async (presses: number): Promise<[string, number][]> => {
+            const shown: [string, number][] = [];
+            for (let i = 0; i < presses; i++) {
+                unit.panel.clr();
+                await unit.ticks();
+                shown.push([row3(unit), props.userSettings.getSetting('nav4Row3').get()]);
+            }
+            return shown;
+        };
+        // The OBS line through the start: the aircraft 0.6 NM right of it, the left arrow (q6-nav4-clr1..7: two cycles)
+        const xtk = `>0.60${XTK_LEFT}`;
+        expect(await cycle(6)).toEqual([['>--:--', 1], [xtk, 2], ['>  0kt', 0], ['>--:--', 1], [xtk, 2], ['>  0kt', 0]]);
+
+        await obsPressed(unit);
+        expect(props.modeController.isObsModeActive()).toBe(false);
+        // The cursor on row 3 stays there back in Leg mode (the trainer, section 2)
+        expect((await cycle(4)).map(([text, choice]) => [text.substring(0, 3), choice])).toEqual([
+            ['>--', 1], ['>0.', 2], [`>${LABEL_DTK}`, 3], ['>  ', 0],
+        ]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a row 3 on the DTK shows the groundspeed when OBS mode comes, and the setting nav4Row3 with it; Leg mode leaves it there', async () => {
+        const {unit, props} = await nav4({row3: 3});
+        await activeAt(unit, props, 0, 5);
+        expect(row3(unit)).toBe(`>${LABEL_DTK}000`);
+        await obsPressed(unit);
+        expect(row3(unit)).toBe('>  0kt');
+        expect(props.userSettings.getSetting('nav4Row3').get()).toBe(0);
+        await obsPressed(unit);
+        expect(props.modeController.isObsModeActive()).toBe(false);
+        expect(row3(unit)).toBe('>  0kt');
+        expect(props.userSettings.getSetting('nav4Row3').get()).toBe(0);
+    });
+
+    it('a NAV 4 built in OBS mode with row 3 on the DTK shows the groundspeed (OBS pressed on NAV 3)', async () => {
+        const {unit, props} = await nav4({row3: 3});
+        await activeAt(unit, props, 0, 5);
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav3Page);
+        await obsPressed(unit);
+        expect(props.userSettings.getSetting('nav4Row3').get()).toBe(3);
+        unit.panel.crsr();
+        unit.panel.inner(1);
+        await unit.ticks(2 * CALC_TICK);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
+        expect(row3(unit)).toBe('>  0kt');
+        expect(props.userSettings.getSetting('nav4Row3').get()).toBe(0);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CRSR lands on the course, then the outer knob goes to row 3, Menu? and the range, and stops at both ends (section 3)', async () => {
+        const {unit, props} = await nav4();
+        await activeAt(unit, props, 0, 5);
+        await obsPressed(unit);
+        // OBS put the cursor on the course; CRSR turns it off, and on again on the course
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(mainPage(unit).getPage().cursorController.cursorActive).toBe(false);
+        unit.panel.crsr();
+        let read = await looks(unit);
+        expect(read.text[2].substring(3, 6)).toBe('000');
+        const stops = () => [read.lit[2].substring(3, 6), read.lit[3].substring(0, 6), read.litMap[2], read.litMap[3]];
+        const onCourse = ['UUU', '......', shiftedMask(''), shiftedMask('')];
+        expect(stops()).toEqual(onCourse);
+        // Counterclockwise from the course the cursor stops
+        unit.panel.outer(-1);
+        read = await looks(unit);
+        expect(stops()).toEqual(onCourse);
+        unit.panel.outer(1);
+        read = await looks(unit);
+        expect(stops()).toEqual(['...', '.UUUUU', shiftedMask(''), shiftedMask('')]);
+        unit.panel.outer(1);
+        read = await looks(unit);
+        expect(stops()).toEqual(['...', '......', shiftedMask('UUUUU'), shiftedMask('')]);
+        for (let i = 0; i < 2; i++) {
+            unit.panel.outer(1);
+            read = await looks(unit);
+            expect(stops()).toEqual(['...', '......', shiftedMask(''), shiftedMask('UUUU')]);
+        }
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+/** Status row 3's dark tick with the DTK flashing: its three digits, cells 3 to 5; the marker and the narrow DTK lit */
+const ROW3_DTK_DARK = '...BBB';
+const ROW3_NOTHING_DARK = '......';
+
+/** The course on the indicator, read: the GPS displayed, and two calculation ticks */
+async function readCourse(unit: HeadlessUnit, course: number): Promise<void> {
+    const sim = coreSimEnv().sim;
+    sim.set('GPS DRIVES NAV1', 'bool', true);
+    sim.set('NAV OBS:1', 'degrees', ((course % 360) + 360) % 360);
+    await unit.ticks(2 * CALC_TICK);
+}
+
+describe("NAV 4, row 3's flashing DTK (5-12; design of session 13, section 11)", () => {
+    afterEach(() => {
+        coreSimEnv().sim.set('GPS DRIVES NAV1', 'bool', false);
+    });
+
+    it('its digits flash while the read course is more than 10 degrees off the DTK, on either side, not at 10', async () => {
+        const {unit, props} = await nav4({row3: 3});
+        await activeAt(unit, props, 180, 5);
+        // The DTK as the engine holds it, unrounded, so that the read course is set off it by exact amounts
+        const dtk = props.modeController.getDtkOrObsMagnetic()!;
+        expect(row3(unit)).toBe(`>${LABEL_DTK}180`);
+        const darkAt = async (offset: number): Promise<string> => {
+            await readCourse(unit, dtk + offset);
+            const read = await looks(unit);
+            expect(read.text[3].substring(0, 6)).toBe(`>${LABEL_DTK}180`);
+            expect(read.lit[3].substring(0, 6)).toBe(ROW3_NOTHING_DARK);
+            return read.dark[3].substring(0, 6);
+        };
+        expect(await darkAt(10.5)).toBe(ROW3_DTK_DARK);
+        expect(await darkAt(-10.5)).toBe(ROW3_DTK_DARK);
+        expect(await darkAt(10)).toBe(ROW3_NOTHING_DARK);
+        expect(await darkAt(-10)).toBe(ROW3_NOTHING_DARK);
+        expect(await darkAt(3)).toBe(ROW3_NOTHING_DARK);
+    });
+
+    it('with the cursor on row 3 the field keeps the look of a data field: the underline lit on the dark tick', async () => {
+        const {unit, props} = await nav4({row3: 3});
+        await activeAt(unit, props, 180, 5);
+        const dtk = props.modeController.getDtkOrObsMagnetic()!;
+        await readCourse(unit, dtk + 90);
+        // CRSR on the range, counterclockwise past Menu? to row 3
+        unit.panel.crsr();
+        unit.panel.outer(-2);
+        const read = await looks(unit);
+        expect(read.text[3].substring(0, 6)).toBe(`>${LABEL_DTK}180`);
+        expect(read.lit[3].substring(0, 6)).toBe('.UUUUU');
+        expect(read.dark[3].substring(0, 6)).toBe('.uuuuu');
+    });
+
+    it('does not flash while the course is not read, nor on another choice of row 3', async () => {
+        const {unit, props} = await nav4({row3: 3});
+        await activeAt(unit, props, 180, 5);
+        const dtk = props.modeController.getDtkOrObsMagnetic()!;
+        await readCourse(unit, dtk + 90);
+        expect((await looks(unit)).dark[3].substring(0, 6)).toBe(ROW3_DTK_DARK);
+        // The groundspeed, the course still off
+        unit.panel.crsr();
+        unit.panel.outer(-2);
+        unit.panel.clr();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(row3(unit)).toBe('>  0kt');
+        expect((await looks(unit)).dark[3].substring(0, 6)).toBe(ROW3_NOTHING_DARK);
+        // Back on the DTK, the course no longer read
+        for (let i = 0; i < 3; i++) {
+            unit.panel.crsr();
+            unit.panel.outer(-2);
+            unit.panel.clr();
+            unit.panel.crsr();
+        }
+        coreSimEnv().sim.set('GPS DRIVES NAV1', 'bool', false);
+        await unit.ticks(2 * CALC_TICK);
+        expect(row3(unit)).toBe(`>${LABEL_DTK}180`);
+        expect((await looks(unit)).dark[3].substring(0, 6)).toBe(ROW3_NOTHING_DARK);
     });
 });
 

@@ -5,6 +5,10 @@ import {HeadlessUnit} from '../harness/boot';
 import {PageProps} from '../../src/pages/Page';
 import {Set2Page} from '../../src/pages/Set2Page';
 import {Subscription} from '@microsoft/msfs-sdk';
+import {coreSimEnv} from '@klncore/testing/sim/install';
+import {clearMessages, directTo, waypointAt} from '../harness/navigation';
+import {destination, fromTo, Position} from '../harness/geo';
+import {CALC_TICK} from '../harness/nearest';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -131,13 +135,14 @@ describe('SET 2', () => {
         expect(page(unit).slice(0, 3)).toEqual(['DATE 04 DEC 26  ', 'TIME 1233:15 SDT', '  Samoa Day     ']);
     });
 
-    it('puts the cursor on the date and walks date, time and zone, stopping at both ends; Mag Var is no field', async () => {
+    it('puts the cursor on the date and walks Leg, date, time, zone and Mag Var, stopping at both ends', async () => {
         const {unit} = await set2Unit();
         unit.panel.crsr();
         expect(await cursorCells(unit)).toEqual(['r0 12-20']);
         expect(unit.screen.text()[3]).toBe('*CRSR*|Mag Var: >Auto  ');
-        expect(await walk(unit, 1, 3)).toEqual([['r1 12-15'], ['r1 20-22'], ['r1 20-22']]);
-        expect(await walk(unit, -1, 3)).toEqual([['r1 12-15'], ['r0 12-20'], ['r0 12-20']]);
+        expect(await walk(unit, 1, 4)).toEqual([['r1 12-15'], ['r1 20-22'], ['r3 17-20'], ['r3 17-20']]);
+        // Counter-clockwise past the date to Leg, the mode field of the frame (design of session 13, section 8.3)
+        expect(await walk(unit, -1, 5)).toEqual([['r1 20-22'], ['r1 12-15'], ['r0 12-20'], ['r2 3-5'], ['r2 3-5']]);
         unit.panel.crsr();
         expect(await cursorCells(unit)).toEqual([]);
         expect(unit.screen.text()[3]).toBe('SET 2 |Mag Var: >Auto  ');
@@ -150,14 +155,16 @@ describe('SET 2', () => {
         unit.panel.inner(-1);
         unit.panel.outer(1);
         expect(await cursorCells(unit)).toEqual(['r2 16-21']);
-        expect(await walk(unit, 1, 1)).toEqual([['r2 16-21']]);
-        expect(await walk(unit, -1, 1)).toEqual([['r1 20-22']]);
+        // Mag Var after the offset, the last field (design of session 13, section 10.3)
+        expect(await walk(unit, 1, 2)).toEqual([['r3 17-20'], ['r3 17-20']]);
+        expect(await walk(unit, -1, 2)).toEqual([['r2 16-21'], ['r1 20-22']]);
         unit.panel.inner(1);
-        expect(await walk(unit, 1, 1)).toEqual([['r1 20-22']]);
+        // Without LCL the offset is no field: from the zone straight to Mag Var
+        expect(await walk(unit, 1, 1)).toEqual([['r3 17-20']]);
         expect(page(unit)[2]).toBe('Cord Univers/Z  ');
     });
 
-    it('sets the offset of LCL, which changes the time at once and moves the cursor nowhere further', async () => {
+    it('sets the offset of LCL, which changes the time at once and moves the cursor on to Mag Var', async () => {
         const {unit, props} = await set2Unit({[KEY + 'timezone']: 19});
         unit.panel.crsr();
         unit.panel.outer(3);
@@ -173,7 +180,7 @@ describe('SET 2', () => {
         await unit.ticks();
         expect(page(unit).slice(1, 3)).toEqual(['TIME 1203:15 LCL', 'Local=UTC-10:30 ']);
         expect(props.timezones.localOffsetMinutes()).toBe(-630);
-        expect(await cursorCells(unit)).toEqual(['r2 16-21']);
+        expect(await cursorCells(unit)).toEqual(['r3 17-20']);
     });
 
     it('opens a time entry with 00__:00, the seconds standing, and starts the clock at hh:mm:00 with ENT', async () => {
@@ -410,7 +417,8 @@ describe('SET 2, the lock of the date and the time while the receiver has a fix 
         expect(props.gps.isValid()).toBe(true);
         unit.panel.crsr();
         expect(await cursorCells(unit)).toEqual(['r1 20-22']);
-        expect(await walk(unit, -1, 2)).toEqual([['r1 20-22'], ['r1 20-22']]);
+        // Counter-clockwise from the zone to Leg, the mode field of the frame (design of session 13, section 8.3)
+        expect(await walk(unit, -1, 2)).toEqual([['r2 3-5'], ['r2 3-5']]);
         expect(await walk(unit, 1, 1)).toEqual([['r1 20-22']]);
         unit.panel.crsr();
         unit.panel.crsr();
@@ -456,7 +464,7 @@ describe('SET 2, the lock of the date and the time while the receiver has a fix 
         // The time was locked while the cursor was on the date, so ENT moves the cursor on to the zone; the date is
         // locked behind it
         expect(await cursorCells(unit)).toEqual(['r1 20-22']);
-        expect(await walk(unit, -1, 2)).toEqual([['r1 20-22'], ['r1 20-22']]);
+        expect(await walk(unit, -1, 2)).toEqual([['r2 3-5'], ['r2 3-5']]);
         expect(unit.errors).toEqual([]);
     });
 });
@@ -477,3 +485,303 @@ async function promptCycle(unit: HeadlessUnit): Promise<{ texts: string[], darkT
     }
     return {texts: [...texts], darkTicks};
 }
+
+/*
+ * SET 2's `Mag Var` field (KLN 89 4-47, ORS 02; design of session 13, sections 10.1, 10.3 and 3a; the KLN 89 trainer,
+ * 2026-12-08, report-session-13-obs.md, section 8): `>` in page cell 9, the field in 10 to 13. The model is 5 W
+ * everywhere; every expected course is computed here from the variation given, never by the unit's code
+ */
+describe('SET 2, Mag Var', () => {
+    const D = '\u00B0';
+    /** The model's variation, east positive */
+    const MODEL = -5;
+    /** Row 3 of the screen: the cursor under the field's four cells, `>` in cell 16 not */
+    const FIELD_UNDERLINED = `${'.'.repeat(17)}UUUU..`;
+
+    afterEach(() => {
+        coreSimEnv().magvar = () => 0;
+    });
+
+    /** The great circle's true course at the target of a Direct To from `from`, as the unit lays it */
+    function trueCourse(from: Position, target: Position): number {
+        return (fromTo(target, from).bearing + 180) % 360;
+    }
+
+    /** A true course as the mode field shows it: magnetic by the variation given, three digits zero padded */
+    function course3(trueDeg: number, eastVariation: number): string {
+        return String(Math.round((((trueDeg - eastVariation) % 360) + 360) % 360) % 360).padStart(3, '0');
+    }
+
+    /** Cells 3 to 5 of status row 2: the mode field */
+    function mode(unit: HeadlessUnit): string {
+        return unit.screen.text()[2].substring(3, 6);
+    }
+
+    /**
+     * A powered unit with a fix and the model at 5 W, a Direct To to a waypoint 30 NM away in bearing 9 true, at SET 2.
+     * Returns the true course of the Direct To at its target
+     */
+    async function activeSet2(): Promise<{ unit: HeadlessUnit, props: PageProps, trueDeg: number }> {
+        coreSimEnv().magvar = () => MODEL;
+        const {unit, props} = await poweredUnit();
+        const here = {lat: props.gps.coords.lat, lon: props.gps.coords.lon};
+        const target = destination(here, 9, 30);
+        directTo(props, here, waypointAt('OBSWP', target));
+        await unit.ticks(2 * CALC_TICK);
+        clearMessages(props);
+        await toSet2(unit);
+        return {unit, props, trueDeg: trueCourse(here, target)};
+    }
+
+    /** activeSet2 in OBS mode, the cursor on Mag Var: OBS puts it on the course, the outer knob on to the zone and Mag Var */
+    async function obsOnMagvar(): Promise<{ unit: HeadlessUnit, props: PageProps, trueDeg: number }> {
+        const active = await activeSet2();
+        active.unit.panel.obs();
+        await active.unit.ticks();
+        clearMessages(active.props);
+        expect(active.props.modeController.isObsModeActive()).toBe(true);
+        active.unit.panel.outer(2);
+        await active.unit.ticks();
+        return active;
+    }
+
+    /**
+     * Row 3 of the screen over one flash cycle of four display ticks: its text, which must not change, its look on a lit
+     * tick and on the dark tick. flashLooks wants the whole screen steady, and the seconds run
+     */
+    async function row3Looks(unit: HeadlessUnit): Promise<{ text: string, lit: string, dark: string }> {
+        const reads: { text: string, mask: string }[] = [];
+        for (let i = 0; i < 4; i++) {
+            await unit.ticks();
+            reads.push({text: unit.screen.text()[3], mask: unit.screen.mask()[3]});
+        }
+        expect(new Set(reads.map(read => read.text)).size).toBe(1);
+        const dark = reads.filter(read => /[Bu]/.test(read.mask));
+        const lit = reads.filter(read => !/[Bu]/.test(read.mask));
+        expect(dark.length).toBeLessThanOrEqual(1);
+        expect(new Set(lit.map(read => read.mask)).size).toBe(1);
+        return {text: reads[0].text, lit: lit[0].mask, dark: (dark[0] ?? lit[0]).mask};
+    }
+
+    /** The page's row 3 */
+    const magvarRow = (unit: HeadlessUnit) => page(unit)[3];
+
+    it('is the last field, after the zone: Auto underlined under the cursor, > not', async () => {
+        const {unit, props} = await poweredUnit();
+        await toSet2(unit);
+        expect(props.gps.isValid()).toBe(true);
+        unit.panel.crsr();
+        expect(await cursorCells(unit)).toEqual(['r1 20-22']);
+        expect(await walk(unit, 1, 2)).toEqual([['r3 17-20'], ['r3 17-20']]);
+        const looks = await row3Looks(unit);
+        expect(looks.text).toBe('*CRSR*|Mag Var: >Auto  ');
+        expect(looks.lit).toBe(FIELD_UNDERLINED);
+        expect(looks.dark).toBe(`${'.'.repeat(17)}uuuu..`);
+        expect(await walk(unit, -1, 1)).toEqual([['r1 20-22']]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('is the last field after the offset with LCL', async () => {
+        const {unit} = await poweredUnit({storage: {[KEY + 'timezone']: 19}});
+        await toSet2(unit);
+        unit.panel.crsr();
+        expect(await cursorCells(unit)).toEqual(['r1 20-22']);
+        expect(await walk(unit, 1, 3)).toEqual([['r2 16-21'], ['r3 17-20'], ['r3 17-20']]);
+    });
+
+    it('toggles Auto and manual with CLR, and the OBS course follows at once; manual starts at 0 E', async () => {
+        const {unit, props, trueDeg} = await obsOnMagvar();
+        expect(magvarRow(unit)).toBe('Mag Var: >Auto  ');
+        expect(mode(unit)).toBe(course3(trueDeg, MODEL));
+        expect(course3(trueDeg, MODEL)).not.toBe(course3(trueDeg, 0));
+
+        unit.panel.clr();
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: > 0${D}E  `);
+        expect(props.magvar.isManual()).toBe(true);
+        expect(mode(unit)).toBe(course3(trueDeg, 0));
+        expect(await cursorCells(unit)).toEqual(['r3 17-20']);
+
+        unit.panel.clr();
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe('Mag Var: >Auto  ');
+        expect(props.magvar.isManual()).toBe(false);
+        expect(mode(unit)).toBe(course3(trueDeg, MODEL));
+        expect(await cursorCells(unit)).toEqual(['r3 17-20']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('opens a digit entry >0_\u00B0_ with the tens in reverse video, and the tens wrap from 9 to 0', async () => {
+        const {unit} = await obsOnMagvar();
+        unit.panel.inner(1);
+        const looks = await row3Looks(unit);
+        expect(looks.text).toBe(`*CRSR*|Mag Var: >0_${D}_  `);
+        expect(looks.lit).toBe(`${'.'.repeat(17)}IUUU..`);
+        expect(looks.dark).toBe(`${'.'.repeat(17)}Buuu..`);
+        unit.panel.inner(9);
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: >9_${D}_  `);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: >0_${D}_  `);
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: >9_${D}_  `);
+    });
+
+    it('takes 12 W at ENT and not during the entry: the ones from 0, E/W from E, the cursor staying on the field', async () => {
+        const {unit, props, trueDeg} = await obsOnMagvar();
+        const auto = course3(trueDeg, MODEL);
+        unit.panel.inner(2);
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: >1_${D}_  `);
+        unit.panel.outer(1);
+        const ones = await row3Looks(unit);
+        expect(ones.text).toBe(`*CRSR*|Mag Var: >1_${D}_  `);
+        expect(ones.lit).toBe(`${'.'.repeat(17)}UIUU..`);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: >10${D}_  `);
+        unit.panel.inner(2);
+        unit.panel.outer(1);
+        const side = await row3Looks(unit);
+        expect(side.text).toBe(`*CRSR*|Mag Var: >12${D}_  `);
+        expect(side.lit).toBe(`${'.'.repeat(17)}UUUI..`);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: >12${D}E  `);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: >12${D}W  `);
+        // Counter-clockwise back to the ones, which kept their digit
+        unit.panel.outer(-1);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: >13${D}W  `);
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: >12${D}W  `);
+        // Nothing applies during the entry, also over a calculation tick
+        await unit.ticks(CALC_TICK);
+        expect(mode(unit)).toBe(auto);
+        expect(props.magvar.isManual()).toBe(false);
+
+        unit.panel.ent();
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: >12${D}W  `);
+        expect(props.magvar.isManual()).toBe(true);
+        expect(props.magvar.getCurrentMagvar()).toBe(-12);
+        expect(mode(unit)).toBe(course3(trueDeg, -12));
+        expect(course3(trueDeg, -12)).not.toBe(auto);
+        const closed = await row3Looks(unit);
+        expect(closed.lit).toBe(FIELD_UNDERLINED);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('drops an entry at CLR, which does not toggle then', async () => {
+        const {unit, props, trueDeg} = await obsOnMagvar();
+        unit.panel.inner(4);
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: >3_${D}_  `);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe('Mag Var: >Auto  ');
+        expect(props.magvar.isManual()).toBe(false);
+        expect(mode(unit)).toBe(course3(trueDeg, MODEL));
+        expect(await cursorCells(unit)).toEqual(['r3 17-20']);
+        // The field is closed: CLR toggles again
+        unit.panel.clr();
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: > 0${D}E  `);
+    });
+
+    it('starts manual at the last manual value, kept while Auto is on', async () => {
+        const {unit, props, trueDeg} = await obsOnMagvar();
+        // 07 W
+        unit.panel.inner(1);
+        unit.panel.outer(1);
+        unit.panel.inner(8);
+        unit.panel.outer(1);
+        unit.panel.inner(2);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: > 7${D}W  `);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe('Mag Var: >Auto  ');
+        expect(mode(unit)).toBe(course3(trueDeg, MODEL));
+        unit.panel.clr();
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: > 7${D}W  `);
+        expect(props.magvar.isManual()).toBe(true);
+        expect(mode(unit)).toBe(course3(trueDeg, -7));
+    });
+
+    it('takes an entry of 0 W as 0 E, and 99 E', async () => {
+        const {unit, props} = await obsOnMagvar();
+        // 00 W
+        unit.panel.inner(1);
+        unit.panel.outer(2);
+        unit.panel.inner(2);
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: >0_${D}W  `);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: > 0${D}E  `);
+        expect(props.magvar.isManual()).toBe(true);
+        expect(props.magvar.getCurrentMagvar()).toBe(0);
+        // 99 E: the tens wrap counter-clockwise from 0, the ones' first click counter-clockwise gives 9
+        unit.panel.inner(1);
+        unit.panel.inner(-1);
+        unit.panel.outer(1);
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: >99${D}_  `);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: >99${D}E  `);
+        expect(props.magvar.getCurrentMagvar()).toBe(99);
+    });
+
+    it('changes the DTK of NAV 1 in Leg mode at ENT, not during the entry', async () => {
+        const {unit, props, trueDeg} = await activeSet2();
+        expect(props.modeController.isObsModeActive()).toBe(false);
+        // The DTK of a Direct To is the course from its start; it differs from the course at the target by the
+        // convergence of the meridians over 30 NM, well under a degree
+        const dtk = () => props.modeController.getDtkOrObsMagnetic()!;
+        const before = dtk();
+        expect(Math.abs(before - (trueDeg - MODEL))).toBeLessThan(1);
+        unit.panel.crsr();
+        unit.panel.outer(1);
+        // 20 E
+        unit.panel.inner(3);
+        unit.panel.outer(2);
+        unit.panel.inner(1);
+        await unit.ticks(CALC_TICK);
+        expect(magvarRow(unit)).toBe(`Mag Var: >2_${D}E  `);
+        expect(dtk()).toBe(before);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(dtk()).toBeCloseTo((before + MODEL - 20 + 360) % 360, 6);
+    });
+
+    it('takes digits and E or W in keyboard mode', async () => {
+        const {unit, props} = await obsOnMagvar();
+        unit.panel.keyboard();
+        await unit.ticks();
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('*KYBD*');
+        unit.panel.type('1');
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: >1_${D}_  `);
+        unit.panel.type('5w');
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: >15${D}W  `);
+        unit.panel.type('e');
+        await unit.ticks();
+        expect(magvarRow(unit)).toBe(`Mag Var: >15${D}E  `);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.magvar.getCurrentMagvar()).toBe(15);
+        expect(unit.errors).toEqual([]);
+    });
+});

@@ -97,6 +97,26 @@ describe('OTH 5', () => {
         expect(unit.errors).toEqual([]);
     });
 
+    it('above the top row the outer knob reaches Leg, the mode field of the frame, and stops; clockwise returns to row 1 (design of session 13, section 8.3)', async () => {
+        const {unit} = await oth5Unit();
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(pageMask(unit)).toEqual(onRow(1));
+        unit.panel.outer(-1);
+        let looks = await flashLooks(unit);
+        expect(pageMask(unit)).toEqual([PLAIN, PLAIN, PLAIN, PLAIN]);
+        expect(looks.lit[2].substring(3, 6)).toBe('UUU');
+        unit.panel.outer(-1);
+        looks = await flashLooks(unit);
+        expect(looks.lit[2].substring(3, 6)).toBe('UUU');
+        expect(pageRows(unit)).toEqual([HEADER, row('9A', 'U'), row('KLIT', 'A'), row('ZBAA', 'A')]);
+        unit.panel.outer(1);
+        looks = await flashLooks(unit);
+        expect(looks.lit[2].substring(3, 6)).toBe('...');
+        expect(pageMask(unit)).toEqual(onRow(1));
+        expect(unit.errors).toEqual([]);
+    });
+
     it('CLR shows the delete question with the letter in 19, flashing as a prompt, with Ent', async () => {
         const {unit} = await oth5Unit();
         unit.panel.crsr();

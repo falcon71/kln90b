@@ -140,4 +140,23 @@ describe('SET 6', () => {
         expect(pageRows(unit)[3]).toBe('Surface: ANY    ');
         expect(unit.errors).toEqual([]);
     });
+
+    it('counter-clockwise from the length reaches Leg, the mode field of the frame, and stops; clockwise returns (design of session 13, section 8.3)', async () => {
+        const {unit} = await set6Unit();
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        let looks = await flashLooks(unit);
+        expect(looks.lit.map(r => r.substring(7))).toEqual([FULL, FULL, FULL, FULL]);
+        expect(looks.text[2].substring(3, 6)).toBe('Leg');
+        expect(looks.lit[2].substring(3, 6)).toBe('UUU');
+        unit.panel.outer(-1);
+        looks = await flashLooks(unit);
+        expect(looks.lit[2].substring(3, 6)).toBe('UUU');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Set6Page);
+        unit.panel.outer(1);
+        looks = await flashLooks(unit);
+        expect(looks.lit[2].substring(3, 6)).toBe('...');
+        expect(looks.lit.map(r => r.substring(7))).toEqual([FULL, FULL, '.........UUUUUU.', FULL]);
+        expect(unit.errors).toEqual([]);
+    });
 });

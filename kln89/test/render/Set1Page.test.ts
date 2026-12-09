@@ -118,16 +118,17 @@ describe('SET 1', () => {
         expect(page(unit)[3]).toBe('                ');
     });
 
-    it('walks the ident, latitude, longitude and Ok? with the outer knob and stops at both ends', async () => {
+    it('walks the ident, latitude, longitude and Ok? with the outer knob, and Leg before the ident; stops at both ends', async () => {
         const {unit} = await set1Unit();
         unit.panel.crsr();
         const cells: string[][] = [];
-        for (const direction of [1, 1, 1, 1, -1, -1, -1, -1]) {
+        for (const direction of [1, 1, 1, 1, -1, -1, -1, -1, -1]) {
             unit.panel.outer(direction);
             cells.push(await cursorCells(unit));
         }
+        // Counter-clockwise past the ident to Leg, the mode field of the frame, which stops it (session 13, 8.3)
         expect(cells).toEqual([['r1 10-20'], ['r2 10-20'], ['r3 18-20'], ['r3 18-20'], ['r2 10-20'], ['r1 10-20'],
-            ['r0 16-20'], ['r0 16-20']]);
+            ['r0 16-20'], ['r2 3-5'], ['r2 3-5']]);
     });
 
     it('shows the entered pair, longitude degrees below 100 blank-padded, and gives nothing to the receiver before Ok?', async () => {

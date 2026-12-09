@@ -19,11 +19,21 @@ type FplPageChildren = {
 /**
  * The cursor of the FPL pages: the outer knob walks the stops inside a field (the header's two prompts, the list's rows
  * and its label) before it moves to the next field, and a field the cursor comes to counter-clockwise takes it on its
- * last stop. It never wraps (#218)
+ * last stop, clockwise on its first, shown (from the mode field of the frame to FPL 0's row 1; design of session 13,
+ * section 8.3). It never wraps (#218)
  */
 class FplCursorController extends CursorController {
     public outerRight(): boolean {
-        return this.stepInside(1) || super.outerRight();
+        if (this.stepInside(1)) {
+            return true;
+        }
+        const before = this.getCurrentFocusedField();
+        const handled = super.outerRight();
+        const after = this.getCurrentFocusedField();
+        if (after !== null && after !== before && isMultiStopField(after)) {
+            after.focusFirstStop();
+        }
+        return handled;
     }
 
     public outerLeft(): boolean {
@@ -175,6 +185,10 @@ export abstract class FplHeader implements MultiStopField {
     public focusLastStop(): void {
         const stops = this.stops();
         this.stop = stops[stops.length - 1];
+    }
+
+    public focusFirstStop(): void {
+        this.stop = this.stops()[0];
     }
 
     /** The cursor comes to the header on its first stop; the cursor leaving it drops the question */
@@ -339,8 +353,9 @@ export class NumberedFplHeader extends FplHeader {
  * CRSR (design 7.3; the trainer, Q2 and Q9): on a numbered plan with waypoints the cursor goes to `Use?`, on an empty
  * plan to the blank row 1 (the subclass's placeCursor); on FPL 0 with waypoints to the column's label, also with the
  * list scrolled and during a Direct To off the plan, and on an empty FPL 0 to the blank row 1. The outer knob walks the
- * stops of the header and of the list (FplCursorController). The mode field `Leg` before FPL 0's list comes with session
- * 13; until then the cursor stops at the first stop. CLR with the cursor off asks `Delete FPL?` (4-7; design 7.6).
+ * stops of the header and of the list (FplCursorController); counter-clockwise from the first stop, FPL 0's row 1 or a
+ * numbered plan's `Use?`, it goes on to the mode field `Leg` of the frame and stops there (design of session 13, section
+ * 8.3). CLR with the cursor off asks `Delete FPL?` (4-7; design 7.6).
  */
 export abstract class FplPage extends FourLinePage {
     readonly pageType = 'FPL';
@@ -392,9 +407,25 @@ export abstract class FplPage extends FourLinePage {
         if (this.isCursorActive()) {
             return super.clear();
         }
-        this.children.get('header').ask();
+        const header = this.children.get('header');
+        header.ask();
         this.cursorController.setCursorActive(true);
+        //Onto the question also in OBS mode, where the cursor turned on starts on the course (design of session 13, 8.2).
+        //Not when it is there already: the cursor leaving the header drops the question
+        if (this.cursorController.getCurrentFocusedField() !== header) {
+            this.cursorController.focusField(header);
+        }
         return true;
+    }
+
+    /**
+     * OBS back to Leg turns the cursor off from anywhere on the page, as CRSR does (the KLN 89 trainer, 2026-12-08,
+     * section 2: FPL 0 from row 1 and from the column label, 4 of 4; a call for the numbered plans)
+     */
+    public obsToLeg(): void {
+        if (this.isCursorActive()) {
+            this.cursorPressed();
+        }
     }
 
     render(): VNode {

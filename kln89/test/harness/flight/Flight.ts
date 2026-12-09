@@ -18,6 +18,17 @@ import {FrontPanel} from './FrontPanel';
  */
 const PHYSICS_STEP_MS = 1000 / 16;
 
+/**
+ * The panel of a flight that names none: a unit that does not read the indicator's course (Input.ObsSource 0), its
+ * course set on the unit, as on the trainer. The aircraft sets GPS DRIVES NAV1 and never turns NAV 1's OBS, so a unit
+ * that read it would take a course of 0: OBS mode would lay it, and `Adj Nav Crs to` (4-10, B-1) would list through
+ * every flight in Leg mode. A flight of the read course passes READ_COURSE_PANEL and sets `Nav OBS:1`
+ */
+export const UNREAD_COURSE_PANEL = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><ObsSource>0</ObsSource></Input></Instrument></PlaneHTMLConfig>';
+
+/** The panel of a unit that reads the course of the indicator (Input.ObsSource 1, NAV 1's OBS) */
+export const READ_COURSE_PANEL = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><ObsSource>1</ObsSource></Input></Instrument></PlaneHTMLConfig>';
+
 const RECORDED_SIMVARS: [string, string][] = [
     ['GPS WP NEXT ID', 'string'], ['GPS WP DISTANCE', 'nautical miles'], ['GPS WP DESIRED TRACK', 'degrees'],
     ['GPS WP CROSS TRK', 'nautical miles'], ['GPS WP TRACK ANGLE ERROR', 'degrees'],
@@ -51,7 +62,7 @@ interface MonitorFailure {
 /**
  * A simulated flight of the KLN 89: the headless unit, an aircraft, a pilot and the world, after the KLN 90B's Flight
  * (kln90b/test/harness/flight/Flight.ts). Time only moves in fly and flyUntil. The KLN 89 has no roll steering output,
- * no modes beyond ENR LEG and no heading input yet, so this flight has neither the jump nor the coupled autopilot.
+ * no approach modes and no heading input yet, so this flight has neither the jump nor the coupled autopilot.
  *
  * Monitors and the recorder sample once per simulated second, so they can miss a transient shorter than a second.
  */
@@ -78,8 +89,9 @@ export class Flight {
 
     /**
      * Boots the unit powered, with the engine running and the receiver's fix at the aircraft's position (poweredUnit),
-     * over the world's facilities, and starts the aircraft and the pilot. Call it inside a test: it registers
-     * onTestFailed, which binds the recorder to that test, and the output is named after it.
+     * over the world's facilities, with UNREAD_COURSE_PANEL unless the options name a panel, and starts the aircraft and
+     * the pilot. Call it inside a test: it registers onTestFailed, which binds the recorder to that test, and the output
+     * is named after it.
      */
     public static async start(opts: FlightOptions): Promise<Flight> {
         const {world, aircraft, aircraftOptions, pilot, ...boot} = opts;
@@ -93,6 +105,7 @@ export class Flight {
         });
         const {unit, props} = await poweredUnit({
             ...boot,
+            panelXml: boot.panelXml ?? UNREAD_COURSE_PANEL,
             facilities: world.all(), airspaces: world.airspaces(), position: {lat: aircraft.lat, lon: aircraft.lon},
         });
         const flight = new Flight(unit, props, world, new Aircraft(aircraft, aircraftOptions), pilot ?? navModeAutopilot(), consoleErrors);

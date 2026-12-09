@@ -69,6 +69,12 @@ export interface MultiStopField extends Field {
 
     /** Puts the cursor on the field's last stop, when the cursor comes to it counter-clockwise */
     focusLastStop(): void;
+
+    /**
+     * Puts the cursor on the field's first stop, shown, when the cursor comes to it clockwise: from the mode field of the
+     * frame to FPL 0's row 1, which the view may have scrolled away (design of session 13, sections 3a and 8.3)
+     */
+    focusFirstStop(): void;
 }
 
 export function isMultiStopField(field: Field): field is MultiStopField {
@@ -293,16 +299,25 @@ export class FlightplanList implements MultiStopField {
             return false;
         }
         this.stop = stops[next];
-        if (this.stop !== LABEL) {
-            const current = this.topRowIdx();
-            const top = scrollTop(current, this.stop, this.rows, direction, this.windowedRows(), this.blankEndShown(), this.leadingEmpty);
-            this.top = top;
-            if (top !== current) {
-                const active = this.props.memory.nav.activeWaypoint;
-                this.held = {leg: active.getActiveLeg(), directTo: active.isDctNavigation()};
-            }
-        }
+        this.scrollToStop(direction);
         return true;
+    }
+
+    /**
+     * Scrolls the window to the stop as the outer knob does in the direction (scrollTop); a scrolled view is held until
+     * the active leg or the Direct To changes (computeView). Nothing on the label, which is always shown
+     */
+    private scrollToStop(direction: 1 | -1): void {
+        if (this.stop === LABEL) {
+            return;
+        }
+        const current = this.topRowIdx();
+        const top = scrollTop(current, this.stop, this.rows, direction, this.windowedRows(), this.blankEndShown(), this.leadingEmpty);
+        this.top = top;
+        if (top !== current) {
+            const active = this.props.memory.nav.activeWaypoint;
+            this.held = {leg: active.getActiveLeg(), directTo: active.isDctNavigation()};
+        }
     }
 
     /**
@@ -318,6 +333,12 @@ export class FlightplanList implements MultiStopField {
     public focusLastStop(): void {
         const stops = this.stops();
         this.stop = stops[stops.length - 1];
+    }
+
+    /** The first stop, row 1 above the window included: the window scrolls up to it */
+    public focusFirstStop(): void {
+        this.stop = this.stops()[0];
+        this.scrollToStop(-1);
     }
 
     public render(): VNode {
@@ -432,7 +453,11 @@ export class FlightplanList implements MultiStopField {
         return fpl0CellKind(idx, active.getActiveFplIdx(), active.isDctNavigation(), obsMode, nav.distToActive === null, null, choice);
     }
 
-    /** Cell 7 of the waypoint's row */
+    /**
+     * Cell 7 of the waypoint's row. OBS mode is a Direct To in the engine, so the Direct To rule gives what the trainer
+     * showed there: the arrow beside the active row and no FROM mark on the row before it (the trainer, 2026-12-08,
+     * follow-up; design 7.3)
+     */
     private symbol(idx: number): string {
         if (!this.options.live) {
             return ' ';

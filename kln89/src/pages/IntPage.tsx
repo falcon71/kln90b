@@ -136,7 +136,7 @@ type Int2Children = {
  *
  * The reference is the nearest VOR of the database to the intersection (the automatic one), searched again whenever
  * the intersection changes, whoever changed it (a click, a scan, INT 1, the first load). The radial is magnetic by the
- * reference's variation (KLNMagvar.getReferenceMagvar: a VOR's own, the variation model's for any other waypoint).
+ * reference's variation (KLNMagvar.referenceMagvar: a VOR's own, the variation model's for any other waypoint).
  * Until the search has answered, and when there is no VOR, the three values are dashed: `_____`, `---.-` and `-----`.
  * A late answer for a former intersection changes nothing.
  *
@@ -276,7 +276,7 @@ export class Int2Page extends IntPage {
             c.get('distance').text = `-----${this.props.unitFormat.distanceUnit()}`;
             return;
         }
-        const {radial, distance: distanceNm} = measureFromReference(reference, facility.lat, facility.lon);
+        const {radial, distance: distanceNm} = measureFromReference(this.props.magvar, reference, facility.lat, facility.lon);
         c.get('radial').text = formatRadial(radial ?? NaN);
         const unitFormat = this.props.unitFormat;
         c.get('distance').text = `${formatDistance4(unitFormat.distance(distanceNm)).padStart(5, ' ')}${unitFormat.distanceUnit()}`;

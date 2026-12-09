@@ -5,6 +5,7 @@ import {CursorController} from "./CursorController";
 import {DateEditor} from "../controls/editors/DateEditor";
 import {TimeEditor} from "../controls/editors/TimeEditor";
 import {OffsetEditor} from "../controls/editors/OffsetEditor";
+import {MagvarEditor} from "../controls/editors/MagvarEditor";
 import {ZoneSelect} from "../controls/selects/ZoneSelect";
 import {TextDisplay} from "../controls/displays/TextDisplay";
 import {showScratchpad} from "../controls/StatusColumn";
@@ -17,11 +18,8 @@ import {lockWhileFix} from "./ClockLock";
 const LCL_PREFIX = 'Local=UTC';
 /** The seconds while a time entry is open: they read 00 and stand still (the trainer) */
 const SECONDS_OF_ENTRY = '00';
-/**
- * The line of the magnetic variation, fixed text and no field: session 13 builds the manual variation and makes `Auto`
- * a field (spec of session 2, section 10; the trainer's cells, `>` in page cell 9)
- */
-const MAG_VAR_LINE = 'Mag Var: >Auto  ';
+/** The magnetic variation's line before its field, `>` in page cell 9 (the KLN 89 trainer, 2026-12-08) */
+const MAG_VAR_LABEL = 'Mag Var: >';
 /** The scratchpad after ENT on a date that does not exist (the trainer: `Invald` over ` Ent  `, centered by the column) */
 const INVALID_DATE_MESSAGE = ['Invald', 'Ent'] as const;
 
@@ -31,6 +29,7 @@ type Set2Children = {
     seconds: TextDisplay,
     zone: ZoneSelect,
     offset: OffsetEditor,
+    magvar: MagvarEditor,
 };
 
 /**
@@ -45,12 +44,14 @@ type Set2Children = {
  * row 0  |DATE 04 DEC 26  |   the date 5-13
  * row 1  |TIME 2233:14 UTC|   hours and minutes 5-8, `:` 9, the seconds 10-11, the zone 13-15
  * row 2  |Cord Univers/Z  |   the zone's name line; with LCL `Local=UTC` and the offset 9-14
- * row 3  |Mag Var: >Auto  |   fixed text
+ * row 3  |Mag Var: >Auto  |   `>` 9, the field 10-13: `Auto`, or manual ` 0\u00B0E`, `12\u00B0W`
  * ```
  *
- * - The fields in order: the date, the time (hours and minutes; the seconds are no field), the zone, and with LCL the
- *   offset in the name line. CRSR puts the cursor on the date. The outer knob stops at the date: the trainer goes on to
- *   the mode field of the status column, which comes with session 13. It stops at the last field.
+ * - The fields in order: the date, the time (hours and minutes; the seconds are no field), the zone, with LCL the
+ *   offset in the name line, and the magnetic variation (MagvarEditor; design of session 13, section 10.3). CRSR puts
+ *   the cursor on the date. Counter-clockwise from the date the outer knob goes on to the mode field `Leg` of the status
+ *   column and stops there (the trainer; design of session 13, section 8.3). It stops at the last field, the variation,
+ *   and stays there after ENT on it (#218).
  * - The date and the time are the clock's in the selected zone. ENT on a date sets the date in the zone; ENT on a time
  *   starts the clock at the entered hour and minute with the seconds at 00 (3-61; the trainer).
  * - The freeze: while the cursor is on the date or on the time, the date and the time shown stand still, the seconds
@@ -103,6 +104,7 @@ export class Set2Page extends FourLinePage {
             seconds: new TextDisplay(this.secondsText(false)),
             zone: new ZoneSelect(props.timezones),
             offset: new OffsetEditor(() => props.timezones.localOffsetMinutes(), minutes => props.timezones.setLocalOffsetMinutes(minutes)),
+            magvar: new MagvarEditor(props.magvar),
         });
         //The offset is a field only with LCL. Set when the zone changes, so that the next turn of the outer knob finds it
         this.zoneSubscription = props.userSettings.getSetting('timezone').sub(() => {
@@ -139,7 +141,7 @@ export class Set2Page extends FourLinePage {
                 {'DATE '}{c.get('date').render()}{'  \nTIME '}{c.get('time').render()}{':'}{c.get('seconds').render()}{' '}{c.get('zone').render()}{'\n'}
                 <span ref={this.nameRef} class={lcl ? 'd-none' : ''}>{this.props.timezones.current().name}</span>
                 <span ref={this.lclRef} class={lcl ? '' : 'd-none'}>{LCL_PREFIX}{c.get('offset').render()}{' '}</span>
-                {`\n${MAG_VAR_LINE}`}
+                {`\n${MAG_VAR_LABEL}`}{c.get('magvar').render()}{'  '}
             </pre>
         );
     }

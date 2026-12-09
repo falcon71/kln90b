@@ -233,9 +233,9 @@ class ListCursorController extends CursorController {
  *   stands alone (the maintainer's screenshot of OTH 4, 2026-12-05).
  * - **The cursor:** the three rows are cursor stops, with or without an entry (the maintainer, 2026-12-05). CRSR lands
  *   on the top visible row. The outer knob moves down to row 3, then scrolls one entry per click while entries follow
- *   and stops at the last; up, it scrolls back and stops at the top. The trainer's next stop above the list, the `Leg`
- *   mode field of the status column, comes with session 13, as on SET 2 and SET 8. The offset stays when the cursor is
- *   turned off, and the cursor comes back on the top visible row (T23).
+ *   and stops at the last; up, it scrolls back to the top, and above the top row it goes on to the mode field `Leg` of
+ *   the status column and stops there, as on SET 2 and SET 8 (the trainer; design of session 13, section 8.3). The
+ *   offset stays when the cursor is turned off, and the cursor comes back on the top visible row (T23).
  * - **The delete question** (ListRow): CLR, ENT deletes by the subclass's `delete`. After a deletion the entries below
  *   move up into the row and the cursor stays; deleting the last entry leaves a blank row that keeps the cursor. No
  *   waypoint page shows during a deletion (T24).

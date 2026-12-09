@@ -1,7 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {Facility} from '@microsoft/msfs-sdk';
 import {airport, intersection} from '@klncore/testing/navdata/builders';
-import {flashLooks, mainPage, poweredUnitWithoutFix, START_UP_MS} from '../../harness/pages';
+import {flashLooks, HOME, mainPage, poweredUnitWithoutFix, START_UP_MS} from '../../harness/pages';
+import {clearMessages, directTo} from '../../harness/navigation';
+import {CALC_TICK} from '../../harness/nearest';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {duplicateWaypoints, testDatabase} from '../../harness/navdata';
 import {pageRows, showPage} from '../../harness/waypointPages';
@@ -144,6 +146,30 @@ describe('the Duplicate Waypoint page', () => {
         expect(await cursorCells(unit)).toEqual(['r1 10-20']);
         expect(pageRows(unit)).toEqual(KLO_VOR_FIRST);
         expect(mainPage(unit).getPage()).toBeInstanceOf(DuplicateWaypointPage);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('takes no stop at the mode field of the frame, and OBS keeps its cursor on the row (the trainer, 2026-12-08; design of session 13, sections 7.1 and 8.2)', async () => {
+        const unit = await set1Unit();
+        const props = mainPage(unit).props;
+        //An active waypoint, so that OBS mode shows its course in the mode field
+        directTo(props, HOME, addUserWaypoint(props, 'OBSWP', HOME.lat + 0.5, HOME.lon));
+        await unit.ticks(2 * CALC_TICK);
+        //The course message of the Direct To (B-3) would put its prompt in row 2
+        clearMessages(props);
+        await enterIdent(unit, 'KLO');
+        const page = mainPage(unit).getPage();
+        expect(page).toBeInstanceOf(DuplicateWaypointPage);
+        expect(page.hasModeStop()).toBe(false);
+        unit.panel.outer(1);
+        expect(await cursorCells(unit)).toEqual(['r2 10-20']);
+        unit.panel.obs();
+        await unit.ticks();
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(unit.screen.text()[2].substring(3, 6)).toMatch(/^\d{3}$/);
+        expect(mainPage(unit).getPage()).toBe(page);
+        expect(await cursorCells(unit)).toEqual(['r2 10-20']);
+        expect(pageId(unit)).toBe('*CRSR*');
         expect(unit.errors).toEqual([]);
     });
 

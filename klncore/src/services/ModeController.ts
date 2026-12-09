@@ -2,7 +2,6 @@ import {APR_RAIM_FLAG_DELAY, FROM, isObsMode, NavMode, NavState} from "../data/N
 import {
     AirportFacility,
     EventBus,
-    Facility,
     GeoPoint,
     ICAO,
     LatLonInterface,
@@ -266,7 +265,7 @@ export class ModeController implements CalcTickable {
      * Sets the OBS course from a magnetic one (the indicator, the knob), converted with the OBS variation in use now (#425)
      */
     public setObs(obsMag: Degrees, force: boolean = false): void {
-        this.setObsTrue(this.magvar.magToTrue(obsMag, this.getMagvarForObs(this.navState.activeWaypoint.getActiveWpt())), force);
+        this.setObsTrue(this.magvar.magToTrue(obsMag, this.magvar.getMagvarForObs(this.navState.activeWaypoint.getActiveWpt())), force);
     }
 
     /**
@@ -338,7 +337,7 @@ export class ModeController implements CalcTickable {
      * in [0, 360) (#425, #435)
      */
     public trueToObsMag(obsTrue: Degrees): Degrees {
-        return this.magvar.trueToMag(obsTrue, this.getMagvarForObs(this.navState.activeWaypoint.getActiveWpt()));
+        return this.magvar.trueToMag(obsTrue, this.magvar.getMagvarForObs(this.navState.activeWaypoint.getActiveWpt()));
     }
 
     /**
@@ -351,26 +350,13 @@ export class ModeController implements CalcTickable {
     }
 
     /**
-     * The variation of the OBS course at the active waypoint, east positive. The OBS course is laid through the waypoint
-     * and measured there (KLN 90B 5-37), so with a valid variation (KLN 90B 5-44) the waypoint's own applies: a VOR's published one, any
-     * other waypoint the model at its position (KLNMagvar.getReferenceMagvar; the KLN 89 trainer showed it at the waypoint,
-     * 2026-10-25, #371). Without a valid variation it is true north or the SET 2 value, also for a VOR (#190)
-     */
-    public getMagvarForObs(wpt: Facility | null): number {
-        if (wpt === null || !this.magvar.isMagvarValid()) {
-            return this.magvar.getCurrentMagvar();
-        }
-        return KLNMagvar.getReferenceMagvar(wpt);
-    }
-
-    /**
      * The bearing to the active waypoint as NAV 1 and its relatives show it, magnetic. In OBS mode it is the bearing at the
      * waypoint with the variation of the waypoint, the frame of the OBS course (the KLN 89 trainer, 2026-10-25, #371);
      * in LEG mode the bearing at the aircraft with the variation there. Null without a bearing
      */
     public getBearingToActiveMag(): Degrees | null {
         if (this.isObsModeActive()) {
-            return this.magvar.trueToMag(this.navState.bearingAtActive, this.getMagvarForObs(this.navState.activeWaypoint.getActiveWpt()));
+            return this.magvar.trueToMag(this.navState.bearingAtActive, this.magvar.getMagvarForObs(this.navState.activeWaypoint.getActiveWpt()));
         }
         return this.magvar.trueToMag(this.navState.bearingToActive);
     }
@@ -383,7 +369,7 @@ export class ModeController implements CalcTickable {
     public getTrackMag(): Degrees | null {
         const track = this.sensors.in.gps.getTrackTrueRespectingGroundspeed();
         if (this.isObsModeActive()) {
-            return this.magvar.trueToMag(track, this.getMagvarForObs(this.navState.activeWaypoint.getActiveWpt()));
+            return this.magvar.trueToMag(track, this.magvar.getMagvarForObs(this.navState.activeWaypoint.getActiveWpt()));
         }
         return this.magvar.trueToMag(track);
     }

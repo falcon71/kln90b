@@ -51,7 +51,7 @@ class MenuChoice extends Button {
  * - The cursor is on from the start, on `APT?` every time: the status column shows `*CRSR*` and the Ent prompt flashes.
  *   No page bar.
  * - The outer knob walks the choices in reading order and stops at `CTR?` and, counter-clockwise, at `APT?`: the trainer
- *   goes on from there to the mode field, which comes with session 13.
+ *   goes on from there to the mode field `Leg` of the frame (design of session 13, section 8.3).
  * - The inner knob, pushed or pulled, and CRSR do nothing; the page takes them, so that MainPage never pops it for them.
  * - CLR pops the menu: the page before shows with its cursor off. NRST again does the same (MainPage).
  * - ENT on a waypoint type: with the type's nearest list empty (also before its first search has answered) `No Nrst`
@@ -104,6 +104,14 @@ export class NearestMenuPage extends FourLinePage {
     /** CRSR does nothing; the cursor stays on (the trainer, 2026-12-06) */
     public cursorPressed(): boolean {
         return true;
+    }
+
+    /**
+     * OBS changes the mode and keeps the cursor on the choice, the course not underlined (the KLN 89 trainer, 2026-12-08;
+     * design of session 13, section 3a). The menu takes the stop at the mode field all the same
+     */
+    public obsMovesCursor(): boolean {
+        return false;
     }
 
     /** CLR returns to the page before, with its cursor off (the trainer, 2026-12-06) */

@@ -4,7 +4,7 @@ import {FROM, TO} from '@klncore/data/NavState';
 import {poweredUnit, showTestPage} from '../../harness/pages';
 import {decodeDeviation} from '../../harness/render/deviation';
 import {FourLinePage} from '../../../src/pages/FourLinePage';
-import {NO_CURSOR_CONTROLLER} from '../../../src/pages/CursorController';
+import {CursorController} from '../../../src/pages/CursorController';
 import {PageProps, UIElementChildren} from '../../../src/pages/Page';
 import {DeviationIndicator, deviationText} from '../../../src/controls/displays/DeviationIndicator';
 
@@ -13,11 +13,12 @@ class IndicatorTestPage extends FourLinePage {
     readonly pageType = 'NAV';
     readonly pageNumber = 3;
     readonly children: UIElementChildren<{ indicator: DeviationIndicator }>;
-    readonly cursorController = NO_CURSOR_CONTROLLER;
+    readonly cursorController: CursorController;
 
     constructor(props: PageProps) {
         super(props);
         this.children = new UIElementChildren({indicator: new DeviationIndicator(null, null, 5)});
+        this.cursorController = new CursorController(this.children);
     }
 
     get indicator(): DeviationIndicator {

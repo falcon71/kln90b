@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {vor} from '@klncore/testing/navdata/builders';
 import {World} from '@klncore/testing/flight/World';
 import {angleBetween, courseDeg, LatLon, pointFrom} from '@klncore/testing/flight/geo';
-import {Flight} from '../harness/flight/Flight';
+import {Flight, UNREAD_COURSE_PANEL} from '../harness/flight/Flight';
 import {mainPage} from '../harness/pages';
 import {Nav3Page} from '../../src/pages/Nav3Page';
 
@@ -42,6 +42,9 @@ describe('a flight from standstill: the course message and the flight timer', ()
         const flight = await Flight.start({
             world: new World().add(vor(IDENT, wpt.lat, wpt.lon)),
             aircraft: {lat: START.lat, lon: START.lon, altitudeFt: 0, groundspeedKt: 0, trackTrue: 0},
+            // Named, though it is the flights' default: the course message is `GPS Course is` only while the course is
+            // not read (B-3)
+            panelXml: UNREAD_COURSE_PANEL,
         });
 
         // The Direct To by the panel, at standstill

@@ -7,7 +7,11 @@ import {isInMagvarCoverage} from "./MagvarCoverage";
  * What the variation needs from the unit that runs it: the pilot's variation and the waypoint of an OBS mode.
  */
 export interface MagvarState {
-    /** Read by getCurrentMagvar, set to 0 by tick() while the variation is valid */
+    /**
+     * The pilot's variation, east positive, which getCurrentMagvar gives while the model's is not valid. The core's tick()
+     * sets it to 0 while the variation is valid (KLN 90B 5-44); a unit that keeps it there overrides tick() (the KLN 89's
+     * manual variation, KLN 89 4-47)
+     */
     userMagvar: number;
 
     /** The active waypoint while the unit is in an OBS mode, else null */
@@ -59,6 +63,28 @@ export class KLNMagvar implements CalcTickable {
             return -(ref as VorFacility).magneticVariation; //The sim stores a VOR's variation with west positive (Nav2Page)
         }
         return MagVar.get(ref);
+    }
+
+    /**
+     * The variation of a reference, east positive. An ordinary method over the static one, so that a unit may override
+     * which variation a reference uses (KLN 90B 5-37; KLN 89 4-38 item 6)
+     */
+    public referenceMagvar(ref: Facility): number {
+        return KLNMagvar.getReferenceMagvar(ref);
+    }
+
+    /**
+     * The variation of the OBS course at the active waypoint, east positive. The OBS course is laid through the waypoint
+     * and measured there (KLN 90B 5-37, KLN 89 4-38 item 6), so with a valid variation (KLN 90B 5-44) the waypoint's own
+     * applies: a VOR's published one, any other waypoint the model at its position (referenceMagvar; the KLN 89 trainer
+     * showed it at the waypoint, 2026-10-25, #371). Without a valid variation it is true north or the SET 2 value, also
+     * for a VOR (#190)
+     */
+    public getMagvarForObs(wpt: Facility | null): number {
+        if (wpt === null || !this.isMagvarValid()) {
+            return this.getCurrentMagvar();
+        }
+        return this.referenceMagvar(wpt);
     }
 
     public getCurrentMagvar(): number {

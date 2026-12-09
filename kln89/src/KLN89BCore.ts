@@ -21,6 +21,7 @@ import {UnitFormat} from "./data/UnitFormat";
 import {ReceiverClock} from "./data/ReceiverClock";
 import {Timezones} from "./data/Timezones";
 import {ReferenceAirportSearch} from "./data/navdata/ReferenceAirport";
+import {KLN89BMagvar} from "./data/navdata/KLN89BMagvar";
 import {NearestVor} from "./data/navdata/NearestVor";
 import {Interconnect} from "./Interconnect";
 import {InputsTick} from "./InputsTick";
@@ -40,7 +41,6 @@ import {Database} from "@klncore/data/navdata/Database";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
 import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {Scanlists, ScanlistType} from "@klncore/data/navdata/Scanlist";
-import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {FACILITY_INITIALIZATION, HANG_TIME_MS, PendingCall, PendingCalls, trackFacilityClient} from "@klncore/services/PendingCalls";
 import {GPS} from "@klncore/gps/Gps";
 import {NO_RECEIVER_FAILURES} from "@klncore/gps/failures/ReceiverFailureSource";
@@ -74,7 +74,10 @@ import {NavSensors} from "@klncore/data/navdata/NavSensors";
 import {NavState} from "@klncore/data/NavState";
 import {ModeController} from "@klncore/services/ModeController";
 import {NavCalculator} from "@klncore/data/navdata/NavCalculator";
+import {NavEvents} from "@klncore/data/navdata/NavEvents";
+import {ScratchpadMessage, showScratchpad} from "./controls/StatusColumn";
 import {CourseMessage} from "./data/CourseMessage";
+import {ModeMessages} from "./data/ModeMessages";
 import {FlightTimer} from "./data/FlightTimer";
 import {SignalOutputFillterTick} from "@klncore/services/SignalOutputFillterTick";
 import {LastWaypoints} from "./data/LastWaypoints";
@@ -102,6 +105,9 @@ export const LAST_WAYPOINTS_WAIT_MS = 10000;
  * topic (spec of session 6, section 8)
  */
 const SCANLIST_TYPES: readonly ScanlistType[] = ['apt', 'vor', 'ndb', 'int', 'sup'];
+
+/** The scratchpad of OBS without an active waypoint (C-1; the KLN 89 trainer, 2026-12-08, section 12) */
+const NO_ACTIVE_WAYPOINT: ScratchpadMessage = ['No Act', 'Wpt'];
 
 /** What the boot restores from the storage before it builds the engine (KLN89BCore.restoreStoredData) */
 interface RestoredData {
@@ -520,11 +526,18 @@ export class KLN89BCore {
         const scanlists = new Scanlists(facilityLoader, this.bus, SCANLIST_TYPES);
         const preload = new LastWaypoints(userSettingManager, facilityLoader, memory, scanlists, this.bus);
         lastWaypoints = preload;
-        //The variation at the receiver's position. The KLN 89 has no variation of the pilot's and no OBS mode yet
-        const magvar = new KLNMagvar(() => gps.coords, memory.magvar);
+        //The variation of ORS 02 at the receiver's position, Auto or the pilot's manual value (4-46, 4-47); its state, with
+        //the active waypoint of OBS mode, is the memory's
+        const magvar = new KLN89BMagvar(() => gps.coords, memory.magvar);
         const modeController = new ModeController(this.bus, memory.nav, fpl0, planeSettings, sensors, magvar);
-        //The engine's NavMessage events (NavEvents) have no subscriber: the mode is always Leg, which raises neither. The
-        //unit maps them to its scratchpad texts of appendix C when session 13 brings OBS mode and the approaches
+        //The engine reports what it did without a text; the KLN 89 says it in its scratchpad (C-1). OBS with nothing
+        //active enters the hidden OBS mode and shows `No Act` / `Wpt` (#537; the KLN 89 trainer, 2026-12-08, section 12).
+        //`noApproach` waits for the approaches (session 19)
+        this.bus.getSubscriber<NavEvents>().on("navMessage").handle(message => {
+            if (message === "noActiveWaypoint") {
+                showScratchpad(this.bus, NO_ACTIVE_WAYPOINT);
+            }
+        });
 
         //The airport remarks, loaded with the other settings; the format is 2 from the start, so nothing is migrated (3-50)
         const remarks = new RemarksManager(this.bus, this.remarkSettings, {slotCount: REMARK_SLOT_COUNT, lineLength: REMARK_LINE_LENGTH});
@@ -574,10 +587,14 @@ export class KLN89BCore {
         };
 
         //B-3: the course message after a Direct To, which reads the engine's desired track of the same tick
-        const courseMessage = new CourseMessage(this.bus, memory.nav, modeController, this.messageHandler);
+        const courseMessage = new CourseMessage(this.bus, memory.nav, modeController, magvar, this.messageHandler);
+        //The lasting messages of the modes and the variation (4-10, 4-46, 4-47, B-1 to B-4), whose conditions are computed
+        //in the calculation tick, after the engine, and read by the handler from their flags
+        const modeMessages = new ModeMessages(memory.nav, modeController, magvar, unitFormat, () => indicator.obsMag, gps);
+        this.messageHandler.persistentMessages.push(...modeMessages.messages());
 
         //The navigation engine after the inputs and the nearest lists, in the KLN 90B's order, then NAV 3's flight timer, the
-        //course message and the messages; the D-bar output at 16 Hz
+        //course messages and the messages; the D-bar output at 16 Hz
         this.tickController.addCalculations([
             new InputsTick(indicator, gps, airdata, magvar),
             ...nearestLists.tickables(),
@@ -587,6 +604,7 @@ export class KLN89BCore {
             new NavCalculator(sensors, memory.nav, magvar, userSettingManager, modeController, planeSettings),
             new FlightTimer(gps, clock, memory.flightTimer),
             courseMessage,
+            modeMessages,
             this.messageHandler,
         ], [
             new SignalOutputFillterTick(navOutputs),

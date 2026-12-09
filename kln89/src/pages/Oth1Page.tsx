@@ -2,7 +2,7 @@ import {FSComponent, VNode} from "@microsoft/msfs-sdk";
 import {receiverState, ReceiverState} from "@klncore/gps/ReceiverStatus";
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
-import {NO_CURSOR_CONTROLLER} from "./CursorController";
+import {CursorController} from "./CursorController";
 import {TextDisplay} from "../controls/displays/TextDisplay";
 
 /** The alert limit of the en route phase in NM, which decides DEGRD (the unit has no phase of flight yet) */
@@ -45,13 +45,14 @@ type Oth1Children = {
  * - The altitude and the error show dashes without a fix (the video of a real unit). The units come from SET 8 through
  *   UnitFormat; `m` is padded to the two cells of `ft`.
  * - A value that does not fit its five cells is clamped, a call: `99999`, `-9999` and `99.99`.
- * - No field, so no cursor. The page is redrawn in each display tick.
+ * - No field of its own: CRSR puts the cursor on the mode field `Leg` of the frame, its only stop (the KLN 89 trainer,
+ *   2026-12-08; design of session 13, section 8.2). The page is redrawn in each display tick.
  */
 export class Oth1Page extends FourLinePage {
     readonly pageType = 'OTH';
     readonly pageNumber = 1;
     readonly children: UIElementChildren<Oth1Children>;
-    readonly cursorController = NO_CURSOR_CONTROLLER;
+    readonly cursorController: CursorController;
 
     constructor(props: PageProps) {
         super(props);
@@ -60,6 +61,7 @@ export class Oth1Page extends FourLinePage {
             altitude: new TextDisplay(' '.repeat(VALUE_CELLS + 2)),
             error: new TextDisplay(' '.repeat(VALUE_CELLS + 2)),
         });
+        this.cursorController = new CursorController(this.children);
     }
 
     /** The altitude in the unit of SET 8, five cells right-aligned, clamped, and the unit's two cells */

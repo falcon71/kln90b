@@ -154,14 +154,14 @@ describe('OTH 2', () => {
         expect(pageId(unit)).toBe('OTH 2 ');
     });
 
-    it('shows three dashed rows without a satellite, and CRSR does nothing', async () => {
+    it('shows three dashed rows without a satellite, and CRSR puts the cursor on Leg, its one stop (session 13, 8.2)', async () => {
         const {unit} = await oth2Unit([]);
         expect(page(unit)).toEqual([HEADER, DASHED, DASHED, DASHED]);
         expect(pageId(unit)).toBe('OTH 2 ');
         unit.panel.crsr();
         await unit.ticks();
-        expect(pageId(unit)).toBe('OTH 2 ');
-        expect(unit.screen.mask()).toEqual([DOTS, DOTS, DOTS, DOTS]);
+        expect(pageId(unit)).toBe('*CRSR*');
+        expect(unit.screen.mask()).toEqual([DOTS, DOTS, `...UUU${'.'.repeat(17)}`, DOTS]);
         expect(unit.errors).toEqual([]);
     });
 
@@ -272,7 +272,14 @@ describe('OTH 2', () => {
         unit.panel.outer(5);
         await unit.ticks();
         expect(cursorRow(unit)).toBe(3);
-        unit.panel.outer(-5);
+        unit.panel.outer(-2);
+        await unit.ticks();
+        expect(cursorRow(unit)).toBe(1);
+        // Counter-clockwise on from the first SV number to Leg, the mode field of the frame (session 13, 8.3)
+        unit.panel.outer(-3);
+        await unit.ticks();
+        expect(unit.screen.mask()[2].substring(3, 6)).toMatch(/^[Uu]{3}$/);
+        unit.panel.outer(1);
         await unit.ticks();
         expect(cursorRow(unit)).toBe(1);
     });

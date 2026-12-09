@@ -2,7 +2,8 @@ import {ICAO} from '@microsoft/msfs-sdk';
 import {describe, expect, it} from 'vitest';
 import {fakeNav} from '@klncore/testing/nav/fakeNav';
 import {VolatileMemory} from '../../../src/data/VolatileMemory';
-import {NavState} from '@klncore/data/NavState';
+import {NavMode, NavState} from '@klncore/data/NavState';
+import {airport} from '@klncore/testing/navdata/builders';
 
 /** A memory over a navigation state, with FPL 0 its only plan */
 function memoryOver(nav: NavState): VolatileMemory {
@@ -94,5 +95,46 @@ describe('VolatileMemory', () => {
 
         expect(memory.nav4).toBe(state);
         expect(state).toEqual(fresh);
+    });
+
+    it('keeps the manual variation over a power-off of 5 minutes and less (4-47)', () => {
+        const memory = newMemory();
+        const state = memory.magvar;
+        expect([state.manual, state.userMagvar]).toEqual([false, 0]);
+        state.manual = true;
+        state.userMagvar = 20;
+
+        memory.reset({isPowered: true, timeSincePowerChange: 5 * 60 * 1000});
+
+        expect(memory.magvar).toBe(state);
+        expect([state.manual, state.userMagvar]).toEqual([true, 20]);
+    });
+
+    it('drops the manual variation after a power-off of more than 5 minutes and after a memory loss (4-47)', () => {
+        for (const evt of [{isPowered: true, timeSincePowerChange: 5 * 60 * 1000 + 1}, {isPowered: true, timeSincePowerChange: 0, memoryLost: true}]) {
+            const memory = newMemory();
+            const state = memory.magvar;
+            state.manual = true;
+            state.userMagvar = 20;
+
+            memory.reset(evt);
+
+            expect(memory.magvar).toBe(state);
+            expect([state.manual, state.userMagvar]).toEqual([false, 0]);
+        }
+    });
+
+    it('gives the active waypoint as the OBS waypoint in OBS mode only', () => {
+        const fake = fakeNav({lat: 47, lon: 8, groundspeed: 0, trackTrue: 0});
+        const memory = memoryOver(fake.state);
+        const target = airport('KNNN', 47.5, 8);
+        fake.state.activeWaypoint.directTo(airport('KHOM', 47, 8), target);
+        expect(memory.magvar.obsWaypoint()).toBeNull();
+        fake.state.navmode = NavMode.ENR_OBS;
+        expect(memory.magvar.obsWaypoint()).toBe(target);
+        fake.state.navmode = NavMode.ARM_OBS;
+        expect(memory.magvar.obsWaypoint()).toBe(target);
+        fake.state.navmode = NavMode.ARM_LEG;
+        expect(memory.magvar.obsWaypoint()).toBeNull();
     });
 });

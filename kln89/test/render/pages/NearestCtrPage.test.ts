@@ -3,7 +3,7 @@ import {BitFlags, BoundaryFacility, BoundaryType, FacilitySearchType} from '@mic
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {ActualFacilityClient} from '@klncore/data/navdata/KLNFacilityLoader';
 import {circularAirspace} from '@klncore/testing/navdata/airspaces';
-import {HOME, poweredUnit} from '../../harness/pages';
+import {flashLooks, HOME, poweredUnit} from '../../harness/pages';
 import {HeadlessUnit} from '../../harness/boot';
 import {pageRows, showPage} from '../../harness/waypointPages';
 import {CALC_TICK, moveAircraft, NM} from '../../harness/nearest';
@@ -181,7 +181,7 @@ describe('the CTR page', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('does nothing on CLR, ENT, the inner knob pushed or pulled, and CRSR', async () => {
+    it('does nothing on CLR, ENT and the inner knob pushed or pulled', async () => {
         const unit = await unitWith([center('MEMPHIS', 118.55)]);
         await openCtr(unit);
         const shown = unit.screen.text();
@@ -193,9 +193,32 @@ describe('the CTR page', () => {
         unit.panel.inner(1);
         unit.panel.inner(-1);
         unit.panel.pushScan();
-        unit.panel.crsr();
         await unit.ticks(2);
         expect(unit.screen.text()).toEqual(shown);
+        expect(statusRow4(unit)).toBe('CTR   ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CRSR puts the cursor on Leg, its one stop, with *CRSR*; the outer knob keeps it there; CRSR again turns it off (the trainer, 2026-12-06)', async () => {
+        const unit = await unitWith([center('MEMPHIS', 118.55)]);
+        await openCtr(unit);
+        const rows = pageRows(unit);
+        unit.panel.crsr();
+        let looks = await flashLooks(unit);
+        expect(looks.text[3].substring(0, 6)).toBe('*CRSR*');
+        expect(looks.text[2].substring(3, 6)).toBe('Leg');
+        expect(looks.lit[2].substring(3, 6)).toBe('UUU');
+        expect(looks.lit.map(row => row.substring(7))).toEqual(Array(4).fill('.'.repeat(16)));
+        for (const clicks of [1, -1]) {
+            unit.panel.outer(clicks);
+            looks = await flashLooks(unit);
+            expect(looks.lit[2].substring(3, 6)).toBe('UUU');
+            expect(looks.text[3].substring(0, 6)).toBe('*CRSR*');
+            expect(pageRows(unit)).toEqual(rows);
+        }
+        unit.panel.crsr();
+        looks = await flashLooks(unit);
+        expect(looks.lit[2].substring(3, 6)).toBe('...');
         expect(statusRow4(unit)).toBe('CTR   ');
         expect(unit.errors).toEqual([]);
     });

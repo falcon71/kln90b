@@ -238,6 +238,111 @@ describe('NAV 4: legs and lines (the KLN 89 trainer, 2026-12-08, report section 
     });
 });
 
+/** OBS pressed and the map after the engine has laid the course */
+async function obsPressed(unit: HeadlessUnit): Promise<void> {
+    unit.panel.obs();
+    await settle(unit);
+}
+
+/** D-> over NAV 4 and ENT on its default, the active waypoint, which shows NAV 1; then back to NAV 4 */
+async function directToDefault(unit: HeadlessUnit): Promise<void> {
+    unit.panel.directTo();
+    await unit.ticks();
+    unit.panel.ent();
+    await unit.ticks();
+    expect(mainPage(unit).getPage()).not.toBeInstanceOf(Nav4Page);
+    unit.panel.inner(-1);
+    await settle(unit);
+    expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
+}
+
+/** The pixels of a map column from row `from` to row `to`, both included */
+function columnOf(rows: readonly string[], x: number, from = 0, to = 39): string {
+    return rows.slice(from, to + 1).map(row => row[x]).join('');
+}
+
+describe('NAV 4 in OBS mode (design of session 13, section 7.3; the trainer, 2026-12-08, report-session-13-obs.md, section 6)', () => {
+    afterEach(() => {
+        coreSimEnv().sim.set('GPS DRIVES NAV1', 'bool', false);
+    });
+
+    it('one line through the active waypoint at the course, from edge to edge, and no leg of FPL 0; turning the course turns it (q6-nav4-obs, q6-nav4-330)', async () => {
+        const {unit, props} = await nav4();
+        await plan(unit, props, 'LA', 'LB', 'LC');
+        const active = props.memory.nav.activeWaypoint;
+        while (active.getActiveFplIdx() < 2) {
+            active.sequenceToNextWaypoint();
+        }
+        await settle(unit);
+        let rows = mapRows();
+        // Leg mode: the legs LA - LB along row 10 and LB - LC down column 66, nothing beyond LC
+        expect(rows[10].substring(29, 64)).toBe('#'.repeat(35));
+        expect(columnOf(rows, 66)).toBe('.'.repeat(8) + '.###.' + '#'.repeat(15) + '.###.' + '.'.repeat(7));
+
+        await obsPressed(unit);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(unit.screen.text()[2].substring(3, 6)).toBe('180');
+        rows = mapRows();
+        // The course 180 through LC: column 66 from the top edge to the bottom edge, through LB's square and LC's, each
+        // in its dark ring
+        expect(columnOf(rows, 66)).toBe('#'.repeat(8) + '.###.' + '#'.repeat(15) + '.###.' + '#'.repeat(7));
+        // No leg of FPL 0: LA - LB is gone, the squares stay
+        expect(rows[10].substring(29, 64)).toBe('.'.repeat(35));
+        for (const [x, y] of [[26, 10], [66, 10], [66, 30]]) {
+            expect(part(rows, x - 1, y - 1, x + 1, y + 1), `the square at ${x}, ${y}`).toEqual(SQUARE);
+        }
+
+        // OBS put the cursor on the course: 90 clicks counterclockwise turn it to 090
+        unit.panel.inner(-90);
+        // The cursor off: Menu?, which shows while it is on, darkens map columns 0 to 34 of rows 22 to 30
+        unit.panel.crsr();
+        await settle(unit);
+        expect(unit.screen.text()[2].substring(3, 6)).toBe('090');
+        rows = mapRows();
+        // Row 30 from the left edge to the right edge, through LC's square
+        expect(rows[30]).toBe('#'.repeat(64) + '.###.' + '#'.repeat(43));
+        // Column 66 holds only the two squares
+        expect(columnOf(rows, 66)).toBe('.'.repeat(8) + '.###.' + '.'.repeat(15) + '.###.' + '.'.repeat(7));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('after a Direct To in OBS mode, the course read from the indicator through the new waypoint, not the leg from the aircraft (4-39)', async () => {
+        const {unit, props} = await nav4();
+        directTo(props, MAP_HOME, wpt('EB'));
+        await settle(unit);
+        // The indicator's course, north, read: the GPS displayed
+        coreSimEnv().sim.set('GPS DRIVES NAV1', 'bool', true);
+        coreSimEnv().sim.set('NAV OBS:1', 'degrees', 0);
+        await obsPressed(unit);
+        expect(props.modeController.isObsReadFromIndicator()).toBe(true);
+        await directToDefault(unit);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        const rows = mapRows();
+        // Column 76 from edge to edge through EB, which stands on (76, 20)
+        expect(columnOf(rows, 76)).toBe('#'.repeat(18) + '.###.' + '#'.repeat(17));
+        // Nothing between the aircraft and EB: the Direct To's leg from the aircraft is not the course line
+        expect(rows[20].substring(59, 74)).toBe('.'.repeat(15));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('after a Direct To in OBS mode on the waypoint, the course held through it (#426)', async () => {
+        const {unit, props} = await nav4();
+        directTo(props, MAP_HOME, wpt('EB'));
+        await settle(unit);
+        await obsPressed(unit);
+        expect(unit.screen.text()[2].substring(3, 6)).toBe('090');
+        // The aircraft on EB: the map is centered on it, EB's square under the diamond
+        const eb = wpt('EB');
+        moveAircraft(eb.lat, eb.lon);
+        await settle(unit);
+        await directToDefault(unit);
+        expect(unit.screen.text()[2].substring(3, 6)).toBe('090');
+        // Row 20 from edge to edge through the diamond, in its dark ring
+        expect(mapRows()[20]).toBe('#'.repeat(53) + '.' + '#####' + '.' + '#'.repeat(52));
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 describe('NAV 4: symbols and labels (the KLN 89 trainer, 2026-12-08, report section 4 and F1)', () => {
     it('a waypoint twice in FPL 0 is drawn once (section 4)', async () => {
         const {unit, props} = await nav4();

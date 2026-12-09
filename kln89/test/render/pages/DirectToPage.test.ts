@@ -1,5 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Facility, ICAO} from '@microsoft/msfs-sdk';
+import {coreSimEnv} from '@klncore/testing/sim/install';
 import {flashLooks, mainPage, poweredUnit, poweredUnitWithoutFix, startedUnit} from '../../harness/pages';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {testDatabase} from '../../harness/navdata';
@@ -8,11 +9,12 @@ import {icaoV2} from '../../harness/GatedFacilityClient';
 import {SET5_KEY, typeIdent} from '../../harness/identEntry';
 import {clearMessages, directTo, temporary, waypointAt} from '../../harness/navigation';
 import {setFlightplan} from '../../harness/flightplan';
-import {destination, Position} from '../../harness/geo';
-import {CALC_TICK, showNearest} from '../../harness/nearest';
+import {destination, fromTo, Position, SIM_EARTH_NM} from '../../harness/geo';
+import {CALC_TICK, moveAircraft, showNearest} from '../../harness/nearest';
 import {addUserWaypoint} from '../../harness/userWaypoints';
 import {PageProps} from '../../../src/pages/Page';
 import {DirectToPage} from '../../../src/pages/DirectToPage';
+import {SCRATCHPAD_TICKS} from '../../../src/controls/StatusColumn';
 import {Nav1Page} from '../../../src/pages/Nav1Page';
 import {Vor1Page, Vor2Page} from '../../../src/pages/VorPage';
 import {Ndb1Page} from '../../../src/pages/NdbPage';
@@ -133,7 +135,7 @@ describe('the Direct To page (the trainer, 2026-12-06, section 1)', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('D-> on the Direct To page does nothing until ACTIVATE (a call of the design, section 7.2: session 13)', async () => {
+    it('in Leg mode D-> on the Direct To page keeps DIRECT TO: (the trainer, 2026-12-08, report-session-13-obs.md, section 7)', async () => {
         const {unit} = await dtoUnit(KLO_LAST());
         await showPage(unit, 'VOR', 1);
         await dto(unit);
@@ -811,6 +813,285 @@ describe('the cursor of the Direct To page (the trainer, 2026-12-07, report-dire
         expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
         expect(pageRows(unit)[2].substring(4, 5)).toBe('9');
         expect(pageMask(unit)[2].substring(4, 5)).toBe('I');
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+/*
+ * Direct To and ACTIVATE in OBS mode (KLN 89 4-39, 4-40, figure 4-123; design of session 13, section 7.2; the KLN 89
+ * trainer, 2026-12-08, report-session-13-obs.md, section 7). Every expected course is computed here (harness/geo.ts),
+ * with the variation the test sets, never by the unit's code.
+ */
+describe('Direct To and ACTIVATE in OBS mode (4-39, 4-40; the trainer, 2026-12-08, section 7)', () => {
+    const ACTIVATE_TITLE = '  ACTIVATE:     ';
+    const DEG = '\u00B0';
+    /** The Direct To symbol, two cells: the glyphs direct-to and active-arrow (docs/font.md) */
+    const DIRECT_TO_SYMBOL = '\u0110\u25B6';
+    /** BAE as navdata.ts gives it, with its published variation 2 E (the sim's -2, west positive) */
+    const BAE = {lat: 43 + 7.01 / 60, lon: -(88 + 17.06 / 60), eastVariation: 2};
+    /** KLO as navdata.ts gives it, with its published variation 3 E */
+    const KLO = {lat: 47 + 27.42 / 60, lon: 8 + 32.73 / 60, eastVariation: 3};
+    /** The model's variation of the ACTIVATE test, east positive: 5 W everywhere */
+    const MODEL = -5;
+
+    afterEach(() => {
+        coreSimEnv().magvar = () => 0;
+        coreSimEnv().sim.set('GPS DRIVES NAV1', 'bool', false);
+    });
+
+    /** The true course at the target of the great circle from `from`, its final course */
+    function courseAt(from: Position, target: Position): number {
+        return (fromTo(target, from).bearing + 180) % 360;
+    }
+
+    /** A true course as the unit shows it in the mode field: magnetic by the east variation, three digits zero padded */
+    function course3(trueDeg: number, eastVariation: number): string {
+        return String(Math.round((((trueDeg - eastVariation) % 360) + 360) % 360) % 360).padStart(3, '0');
+    }
+
+    /**
+     * The cross-track distance of a position from the great circle through the waypoint with the true course there, NM,
+     * unsigned, on the sim's earth
+     */
+    function crossTrack(wpt: Position, courseTrue: number, position: Position): number {
+        const {bearing, nm} = fromTo(wpt, position, SIM_EARTH_NM);
+        return Math.abs(Math.asin(Math.sin(nm / SIM_EARTH_NM) * Math.sin((bearing - courseTrue) * Math.PI / 180)) * SIM_EARTH_NM);
+    }
+
+    /** Cells 3 to 5 of status row 2: the mode field */
+    function modeText(unit: HeadlessUnit): string {
+        return unit.screen.text()[2].substring(3, 6);
+    }
+
+    /** Status rows 2 and 3, cells 0 to 5: the scratchpad's place */
+    function scratchpad(unit: HeadlessUnit): string[] {
+        return unit.screen.text().slice(2).map(row => row.substring(0, 6));
+    }
+
+    /**
+     * A Direct To to the user waypoint OBSWP at the bearing and distance from the aircraft, two calculation ticks, OBS
+     * pressed on the page shown and no message listed. Returns OBSWP's position
+     */
+    async function obsOn(unit: HeadlessUnit, props: PageProps, bearing: number = 9, nm: number = 30): Promise<Position> {
+        const target = destination(here(props), bearing, nm);
+        directTo(props, here(props), addUserWaypoint(props, 'OBSWP', target.lat, target.lon));
+        await unit.ticks(2 * CALC_TICK);
+        unit.panel.obs();
+        await unit.ticks();
+        clearMessages(props);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        return target;
+    }
+
+    it('each D-> toggles DIRECT TO: and ACTIVATE: (cells 9 to 17), also with the cursor off; the rest of the page stays', async () => {
+        const {unit, props} = await dtoUnit();
+        await obsOn(unit, props);
+        await dto(unit);
+        const page = mainPage(unit).getPage();
+        expect(pageRows(unit)).toEqual([TITLE, BLANK, fieldRow('OBSWP'), BLANK]);
+        await dto(unit);
+        expect(pageRows(unit)).toEqual([ACTIVATE_TITLE, BLANK, fieldRow('OBSWP'), BLANK]);
+        expect(pageMask(unit)[0]).toBe(PLAIN);
+        expect(pageMask(unit)[2]).toMatch(/^\.{4}(IIIII|BBBBB)\.{7}$/);
+        await dto(unit);
+        expect(pageRows(unit)[0]).toBe(TITLE);
+        await dto(unit);
+        expect(pageRows(unit)[0]).toBe(ACTIVATE_TITLE);
+        //With the cursor off D-> still toggles (the trainer, q7-act-off-dto)
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(statusRow3(unit)).toBe('DIR   ');
+        await dto(unit);
+        expect(pageRows(unit)).toEqual([TITLE, BLANK, fieldRow(DASHES), BLANK]);
+        await dto(unit);
+        expect(pageRows(unit)).toEqual([ACTIVATE_TITLE, BLANK, fieldRow(DASHES), BLANK]);
+        expect(mainPage(unit).getPage()).toBe(page);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ENT on the default sets the course to the direct path\'s course at the waypoint and shows NAV 1, no scratchpad (4-39, #370)', async () => {
+        const {unit, props} = await dtoUnit();
+        //Far enough that the course at the waypoint differs from the bearing at the aircraft by some degrees
+        const target = await obsOn(unit, props, 70, 300);
+        //The cursor is on the course after OBS: turn it 5 degrees off the path
+        unit.panel.inner(5);
+        await unit.ticks();
+        const course = courseAt(here(props), target);
+        expect(Math.abs(props.modeController.getObsTrue() - course - 5)).toBeLessThan(1);
+        await dto(unit);
+        expect(pageRows(unit)).toEqual([TITLE, BLANK, fieldRow('OBSWP'), BLANK]);
+        unit.panel.ent();
+        await unit.ticks(2 * CALC_TICK);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(activeIdent(props)).toBe('OBSWP');
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(Math.abs(course - fromTo(here(props), target).bearing)).toBeGreaterThan(3);
+        expect(props.modeController.getObsTrue()).toBeCloseTo(course, 1);
+        expect(modeText(unit)).toBe(course3(course, 0));
+        expect(Math.abs(props.memory.nav.xtkToActive!)).toBeLessThan(0.05);
+        expect(statusRow3(unit)).toBe('NAV 1 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ENT on ACTIVATE: makes a VOR outside FPL 0 active, keeps the true course and measures the deviation through it; the mode field converts it by the VOR\'s 2 E (#154, #425)', async () => {
+        coreSimEnv().magvar = () => MODEL;
+        const {unit, props} = await dtoUnit({[`${KEY}lastVor`]: icaoV2(testFacility('BAE', 'V'))});
+        //The aircraft 30 NM south-south-west of BAE, the user waypoint OBSWP 25 NM north-west of it
+        const start = destination(BAE, 200, 30);
+        moveAircraft(start.lat, start.lon);
+        await unit.ticks(2 * CALC_TICK);
+        await showPage(unit, 'VOR', 1);
+        const target = await obsOn(unit, props, 300, 25);
+        const course = courseAt(here(props), target);
+        expect(props.modeController.getObsTrue()).toBeCloseTo(course, 1);
+        expect(modeText(unit)).toBe(course3(course, MODEL));
+        const obsTrue = props.modeController.getObsTrue();
+        await dto(unit);
+        await dto(unit);
+        expect(pageRows(unit)).toEqual([ACTIVATE_TITLE, BLANK, fieldRow('BAE'), BLANK]);
+        unit.panel.ent();
+        await unit.ticks(2 * CALC_TICK);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(activeIdent(props)).toBe('BAE');
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(-1);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(props.modeController.getObsTrue()).toBe(obsTrue);
+        expect(modeText(unit)).toBe(course3(course, BAE.eastVariation));
+        const xtk = crossTrack(BAE, course, here(props));
+        expect(xtk).toBeGreaterThan(10);
+        expect(Math.abs(props.memory.nav.xtkToActive!)).toBeCloseTo(xtk, 1);
+        expect(statusRow3(unit)).toBe('NAV 1 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ENT on ACTIVATE: makes a waypoint of FPL 0 active with the true course kept, the plan\'s copy of it (the trainer, q11-act1b)', async () => {
+        const {unit, props} = await dtoUnit();
+        const a = destination(here(props), 0, 10);
+        const b = destination(here(props), 10, 30);
+        const c = destination(here(props), 30, 50);
+        setFlightplan(props, 0, [
+            addUserWaypoint(props, 'WPA', a.lat, a.lon),
+            addUserWaypoint(props, 'WPB', b.lat, b.lon),
+            addUserWaypoint(props, 'WPC', c.lat, c.lon),
+        ]);
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBeGreaterThanOrEqual(0);
+        unit.panel.obs();
+        await unit.ticks();
+        clearMessages(props);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        const obsTrue = props.modeController.getObsTrue();
+        await dto(unit);
+        await dto(unit);
+        unit.panel.clr();
+        await unit.ticks();
+        await typeIdent(unit, 'WPC', ROW, FIELD);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        unit.panel.ent();
+        await unit.ticks(2 * CALC_TICK);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(activeIdent(props)).toBe('WPC');
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(2);
+        expect(props.modeController.getObsTrue()).toBe(obsTrue);
+        expect(Math.abs(props.memory.nav.xtkToActive!)).toBeCloseTo(crossTrack(c, obsTrue, here(props)), 1);
+        expect(unit.errors).toEqual([]);
+    });
+
+    for (const activate of [false, true]) {
+        it(`ENT on a blank ${activate ? 'ACTIVATE:' : 'DIRECT TO:'} field closes the page and changes nothing (#496; the trainer, q7-act-blank-ent)`, async () => {
+            const {unit, props} = await dtoUnit();
+            await obsOn(unit, props);
+            //The course turned 3 degrees off the path, so that the deviation is not 0
+            unit.panel.inner(3);
+            await unit.ticks(2 * CALC_TICK);
+            const obsTrue = props.modeController.getObsTrue();
+            const xtk = props.memory.nav.xtkToActive!;
+            expect(Math.abs(xtk)).toBeGreaterThan(1);
+            const beneath = mainPage(unit).getPage();
+            await dto(unit);
+            if (activate) {
+                await dto(unit);
+                expect(pageRows(unit)[0]).toBe(ACTIVATE_TITLE);
+            }
+            unit.panel.clr();
+            await unit.ticks();
+            expect(pageRows(unit)[2]).toBe(fieldRow(DASHES));
+            unit.panel.ent();
+            await unit.ticks(2 * CALC_TICK);
+            expect(mainPage(unit).getPage()).toBe(beneath);
+            expect(activeIdent(props)).toBe('OBSWP');
+            expect(props.modeController.isObsModeActive()).toBe(true);
+            expect(props.modeController.getObsTrue()).toBe(obsTrue);
+            expect(props.memory.nav.xtkToActive).toBeCloseTo(xtk, 3);
+            expect(unit.errors).toEqual([]);
+        });
+    }
+
+    describe('with the course read from the indicator (4-39, figure 4-123, C-1)', () => {
+        /** OBS mode on a Direct To to OBSWP with VOR 1 showing KLO, the indicator driven by the GPS at 123 degrees */
+        async function indicatorUnit(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+            const {unit, props} = await dtoUnit(KLO_LAST());
+            await showPage(unit, 'VOR', 1);
+            await obsOn(unit, props);
+            const sim = coreSimEnv().sim;
+            sim.set('GPS DRIVES NAV1', 'bool', true);
+            sim.set('Nav OBS:1', 'degrees', 123);
+            await unit.ticks(CALC_TICK);
+            expect(modeText(unit)).toBe('123');
+            return {unit, props};
+        }
+
+        it('a Direct To leaves the course and shows D>CRS / the direct course at the waypoint by its variation in the scratchpad', async () => {
+            const {unit, props} = await indicatorUnit();
+            await dto(unit);
+            unit.panel.ent();
+            await unit.ticks();
+            expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+            expect(activeIdent(props)).toBe('KLO');
+            //KLO's course at the aircraft's position, magnetic by KLO's published 3 E, not the 123 read
+            const crs = course3(courseAt(here(props), KLO), KLO.eastVariation);
+            expect(crs).not.toBe('123');
+            expect(scratchpad(unit)).toEqual([`${DIRECT_TO_SYMBOL}CRS `, ` ${crs}${DEG} `]);
+            expect(unit.screen.mask().slice(2).map(row => row.substring(0, 6))).toEqual(['IIIIII', 'IIIIII']);
+            //The course stays the one read, laid through KLO
+            expect(props.modeController.getObsMag()).toBeCloseTo(123, 6);
+            await unit.ticks(SCRATCHPAD_TICKS);
+            expect(modeText(unit)).toBe('123');
+            expect(statusRow3(unit)).toBe('NAV 1 ');
+            expect(unit.errors).toEqual([]);
+        });
+
+        it('ACTIVATE leaves the course and shows no scratchpad', async () => {
+            const {unit, props} = await indicatorUnit();
+            await dto(unit);
+            await dto(unit);
+            unit.panel.ent();
+            await unit.ticks();
+            expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+            expect(activeIdent(props)).toBe('KLO');
+            expect(props.modeController.getObsMag()).toBeCloseTo(123, 6);
+            expect(modeText(unit)).toBe('123');
+            expect(statusRow3(unit)).toBe('NAV 1 ');
+            expect(unit.errors).toEqual([]);
+        });
+    });
+
+    it('a page in ACTIVATE: goes back to DIRECT TO: when the mode changes to Leg, and D-> then keeps it', async () => {
+        const {unit, props} = await dtoUnit();
+        await obsOn(unit, props);
+        await dto(unit);
+        await dto(unit);
+        const page = mainPage(unit).getPage();
+        expect(pageRows(unit)[0]).toBe(ACTIVATE_TITLE);
+        unit.panel.obs();
+        await unit.ticks();
+        expect(props.modeController.isObsModeActive()).toBe(false);
+        expect(mainPage(unit).getPage()).toBe(page);
+        expect(pageRows(unit)[0]).toBe(TITLE);
+        await dto(unit);
+        expect(pageRows(unit)[0]).toBe(TITLE);
         expect(unit.errors).toEqual([]);
     });
 });

@@ -5,6 +5,8 @@ import {intersection} from '@klncore/testing/navdata/builders';
 import {courseDeg, pointFrom} from '@klncore/testing/navdata/geometry';
 import {KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {MessageHandler} from '@klncore/data/MessageHandler';
+import {KLNMagvar} from '@klncore/data/navdata/KLNMagvar';
+import {NavMode} from '@klncore/data/NavState';
 import {CourseMessage, courseChanged} from '../../../src/data/CourseMessage';
 
 /*
@@ -63,7 +65,9 @@ interface Rig {
 function rig(): Rig {
     const nav = fakeNav({lat: START.lat, lon: START.lon, groundspeed: 120, trackTrue: 0});
     const handler = new MessageHandler();
-    const course = new CourseMessage(nav.bus, nav.state, nav.modeController, handler);
+    //The variation 0, as the engine's own (fakeNav): never ticked, it gives the model's 0
+    const magvar = new KLNMagvar(() => nav.gps.coords, {userMagvar: 0, obsWaypoint: () => null});
+    const course = new CourseMessage(nav.bus, nav.state, nav.modeController, magvar, handler);
     let valid = true;
     vi.spyOn(nav.gps, 'isValid').mockImplementation(() => valid);
     return {
@@ -316,6 +320,20 @@ describe('the course message (design of session 8b, section 7.5)', () => {
         directTo(r, b);
         r.tick();
         expect(r.texts()).toEqual([text(courseTo(a))]);
+    });
+});
+
+describe('the course message in OBS mode (B-3; design of session 13, sections 11 and 3b)', () => {
+    it('a Direct To of the pilot in OBS mode arms nothing, also when Leg mode comes before the next calculation', () => {
+        //In the unit the engine's own Direct To of the OBS course follows the pilot's and disarms it as well; here the
+        //modes are set directly, so that only the rule of the arming holds it
+        const r = rig();
+        r.nav.state.navmode = NavMode.ENR_OBS;
+        directTo(r, ahead('TGT', 123.6));
+        r.nav.state.navmode = NavMode.ENR_LEG;
+        r.tick();
+        expect(r.nav.modeController.isObsModeActive()).toBe(false);
+        expect(r.texts()).toEqual([]);
     });
 });
 

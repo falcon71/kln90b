@@ -9,18 +9,22 @@ import {clearStatic} from '@klncore/testing/sim/staticCaches';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {KLNMagvar} from '@klncore/data/navdata/KLNMagvar';
 import {ReferenceAirportSearch} from '../../../src/data/navdata/ReferenceAirport';
+import {KLN89BMagvar} from '../../../src/data/navdata/KLN89BMagvar';
 import {MAX_USER_WAYPOINTS} from '../../../src/settings/KLN89BUserWaypoints';
+
+/** The unit's model, never ticked: its own variation is 0, so only the variation at the airport turns the radial */
+function autoMagvar(): KLNMagvar {
+    return new KLNMagvar(() => ({lat: 0, lon: 0}), {userMagvar: 0, obsWaypoint: () => null});
+}
 
 beforeEach(() => {
     clearStatic(KLNFacilityRepository, 'INSTANCE', false);
     coreSimEnv().magvar = () => 0;
 });
 
-function searchOver(database: Facility[], user: Facility[] = []): ReferenceAirportSearch {
+function searchOver(database: Facility[], user: Facility[] = [], magvar: KLNMagvar = autoMagvar()): ReferenceAirportSearch {
     const repo = KLNFacilityRepository.getRepository(new EventBus(), MAX_USER_WAYPOINTS);
     user.forEach(f => repo.add(f));
-    //The unit's model, never ticked: its own variation is 0, so only the variation at the airport turns the radial
-    const magvar = new KLNMagvar(() => ({lat: 0, lon: 0}), {userMagvar: 0, obsWaypoint: () => null});
     return new ReferenceAirportSearch(new KLNFacilityLoader(new MemoryFacilityClient(database) as unknown as ActualFacilityClient, repo), magvar);
 }
 
@@ -33,6 +37,13 @@ describe('ReferenceAirportSearch', () => {
         expect(found!.ident).toBe('NEAR');
         expect(found!.radialMag).toBe(85);
         expect(found!.distanceNm).toBeCloseTo(60.107368, 5);
+    });
+
+    it('takes a manual variation for the airport: the radial 090 true is 070 magnetic with 20 E (4-47; design of session 13, section 3b)', async () => {
+        coreSimEnv().magvar = () => -7;
+        const manual = new KLN89BMagvar(() => ({lat: 0, lon: 0}), {userMagvar: 20, manual: true, obsWaypoint: () => null});
+        const found = await searchOver([airport('NEAR', 0, 10)], [], manual).find(0, 11);
+        expect(found!.radialMag).toBe(70);
     });
 
     it('adds a west variation: the radial 090 true is 097 magnetic', async () => {

@@ -389,11 +389,14 @@ describe('NAV 1, line 4 (the trainer, 2026-12-06)', () => {
 });
 
 describe('NAV 1, the cursor (the trainer, 2026-12-06)', () => {
-    it('the cursor lands on line 2 and the outer knob reaches line 4 and stops', async () => {
+    it('the cursor lands on line 2 and the outer knob reaches line 4 and stops; counter-clockwise Leg and stops', async () => {
         const {unit, props} = await poweredUnit();
         await activeAt(unit, props, 352.3, 14.7);
         const line2 = ['................', '.UUUUUUUUUUUUUUU', '................', '................'];
         const line4 = ['................', '................', '................', '.UUUUUUUUU......'];
+        const none = Array(4).fill('.'.repeat(16));
+        /** Whether Leg, cells 3 to 5 of status row 2, is underlined (design of session 13, section 8.3) */
+        const legLit = (lit: string[]) => lit[2].substring(3, 6) === 'UUU';
 
         unit.panel.crsr();
         expect(pageMask((await flashLooks(unit)).lit)).toEqual(line2);
@@ -404,7 +407,13 @@ describe('NAV 1, the cursor (the trainer, 2026-12-06)', () => {
         expect(pageMask((await flashLooks(unit)).lit)).toEqual(line4);
         unit.panel.outer(-1);
         expect(pageMask((await flashLooks(unit)).lit)).toEqual(line2);
-        unit.panel.outer(-1);
+        for (let i = 0; i < 2; i++) {
+            unit.panel.outer(-1);
+            const looks = await flashLooks(unit);
+            expect(pageMask(looks.lit)).toEqual(none);
+            expect(legLit(looks.lit)).toBe(true);
+        }
+        unit.panel.outer(1);
         expect(pageMask((await flashLooks(unit)).lit)).toEqual(line2);
         // The page type stayed
         unit.panel.crsr();
@@ -501,5 +510,317 @@ describe('NAV 1, the radial Fr of a VOR (a call: the waypoint\'s own variation, 
         unit.panel.clr();
         await unit.ticks();
         expect(page(unit)[3].substring(0, 7)).toBe(`>${fr}${DEGREE}Fr`);
+    });
+});
+
+/** OBS pressed and two calculation ticks, so that the engine has laid the course and the page has its values */
+async function obsPressed(unit: HeadlessUnit): Promise<void> {
+    unit.panel.obs();
+    await unit.ticks(2 * CALC_TICK);
+}
+
+/** D-> with the active waypoint as the Direct To page's default, and ENT, which flies it */
+async function directToActive(unit: HeadlessUnit): Promise<void> {
+    unit.panel.directTo();
+    await unit.ticks();
+    unit.panel.ent();
+    await unit.ticks(2 * CALC_TICK);
+}
+
+describe('NAV 1 in OBS mode (design of session 13, section 7.3; the trainer, 2026-12-08, report-session-13-obs.md, section 6)', () => {
+    it('line 1 is the arrow and the ident without the Direct To symbol, also after OBS back to Leg on the TO side', async () => {
+        const {unit, props} = await poweredUnit();
+        await activeAt(unit, props, 352.3, 14.7, 'OBSWP');
+        expect(page(unit)[0]).toBe(`       ${DIRECT_TO}${ACTIVE_ARROW} OBSWP `);
+
+        await obsPressed(unit);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        // Cell 7 blank, the arrow in cell 8 (screen cells 14 and 15)
+        expect(page(unit)[0]).toBe(`        ${ACTIVE_ARROW} OBSWP `);
+
+        await obsPressed(unit);
+        expect(props.modeController.isObsModeActive()).toBe(false);
+        expect(props.memory.nav.toFrom).toBe(TO);
+        // The engine flies a Direct To from a point of its own, which is no Direct To of the pilot (#495)
+        expect(props.memory.nav.activeWaypoint.isDctNavigation()).toBe(true);
+        expect(page(unit)[0]).toBe(`        ${ACTIVE_ARROW} OBSWP `);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a Direct To of the pilot in Leg mode, through the Direct To page, brings the symbol back', async () => {
+        const {unit, props} = await poweredUnit();
+        await activeAt(unit, props, 352.3, 14.7, 'OBSWP');
+        await obsPressed(unit);
+        await obsPressed(unit);
+        expect(page(unit)[0]).toBe(`        ${ACTIVE_ARROW} OBSWP `);
+        await directToActive(unit);
+        expect(page(unit)[0]).toBe(`       ${DIRECT_TO}${ACTIVE_ARROW} OBSWP `);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a Direct To of the pilot in OBS mode shows no symbol either', async () => {
+        const {unit, props} = await poweredUnit();
+        await activeAt(unit, props, 352.3, 14.7, 'OBSWP');
+        await obsPressed(unit);
+        await directToActive(unit);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(page(unit)[0]).toBe(`        ${ACTIVE_ARROW} OBSWP `);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('line 3: cells 0 to 8 blank and only TK with its value; DTK again in Leg mode', async () => {
+        const {unit, props} = await poweredUnit();
+        const start = here(props);
+        const wpt = await activeAt(unit, props, 352.3, 14.7, 'OBSWP');
+        const dtk = bearing3(fromTo(start, wpt).bearing);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 179);
+        const east = destination(start, 90, 0.5);
+        moveAircraft(east.lat, east.lon);
+        await unit.ticks(2 * CALC_TICK);
+        expect(page(unit)[2]).toBe(`DTK ${dtk}${DEGREE} TK  90${DEGREE}`);
+
+        await obsPressed(unit);
+        expect(page(unit)[2]).toBe(`         TK  90${DEGREE}`);
+        await obsPressed(unit);
+        expect(page(unit)[2]).toMatch(/^DTK [ \d]{3}\u00B0 TK  90\u00B0$/);
+    });
+
+    it('line 3 in OBS mode with nothing active: blank but TK', async () => {
+        // The hidden OBS mode (#537): no waypoint, the mode switched all the same
+        const {unit, props} = await poweredUnit();
+        await obsPressed(unit);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(page(unit)[2]).toBe(`         TK ---${DEGREE}`);
+    });
+});
+
+/** The scale's choice of line 2, `CDI Scale:` and the value in its unit */
+function scaleLine(value: string): string {
+    return `>CDI Scale:${value}`;
+}
+
+/** The cursor on line 2, and CLR to the scale's choice from the indicator */
+async function toScale(unit: HeadlessUnit): Promise<void> {
+    unit.panel.crsr();
+    unit.panel.clr();
+    unit.panel.clr();
+    await unit.ticks();
+}
+
+/** The eleven cells of the indicator in line 2, decoded: the bar's left dot column */
+function bar(unit: HeadlessUnit): number | null {
+    return decodeDeviation(Array.from(page(unit)[1]).slice(3, 14).join('')).barColumn;
+}
+
+/**
+ * A bar place of the trainer at 0.14 NM left of the course (report-session-13-obs.md, section 10), in the decoder's
+ * count: the trainer counted the bar's left dot column from screen cell 7's first dot; the indicator starts at page
+ * cell 3, 21 dot columns in, and the decoder counts from the indicator's dot column 37
+ */
+function trainerBar(column: number): number {
+    return column - 21 - 37;
+}
+
+describe('NAV 1, the CDI scale (4-41; design of session 13, section 9; the trainer, 2026-12-08, section 10)', () => {
+    it('the inner knob steps 5.0, 1.0, .30 clockwise and back counter-clockwise, wrapping', async () => {
+        const {unit, props} = await poweredUnit();
+        await activeAt(unit, props, 352.3, 14.7);
+        await toScale(unit);
+        expect(page(unit)[1]).toBe(scaleLine('5.0nm'));
+        const clockwise: string[] = [];
+        for (let i = 0; i < 3; i++) {
+            unit.panel.inner(1);
+            await unit.ticks();
+            clockwise.push(page(unit)[1]);
+        }
+        expect(clockwise).toEqual([scaleLine('1.0nm'), scaleLine('.30nm'), scaleLine('5.0nm')]);
+        const counter: string[] = [];
+        for (let i = 0; i < 3; i++) {
+            unit.panel.inner(-1);
+            await unit.ticks();
+            counter.push(page(unit)[1]);
+        }
+        expect(counter).toEqual([scaleLine('.30nm'), scaleLine('1.0nm'), scaleLine('5.0nm')]);
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('*CRSR*');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the pulled inner knob steps the scale too (a call)', async () => {
+        const {unit, props} = await poweredUnit();
+        await activeAt(unit, props, 352.3, 14.7);
+        await toScale(unit);
+        unit.panel.pullScan();
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(page(unit)[1]).toBe(scaleLine('1.0nm'));
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(page(unit)[1]).toBe(scaleLine('5.0nm'));
+        unit.panel.pushScan();
+    });
+
+    it('the bar at 0.14 NM left of the course stands where the trainer read it at each scale; Fly does not change', async () => {
+        const {unit, props} = await poweredUnit();
+        await offCourse(unit, props, -0.14);
+        expect(bar(unit)).toBe(trainerBar(59));
+        unit.panel.crsr();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(page(unit)[1]).toBe('> Fly R  0.14nm ');
+        unit.panel.clr();
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(page(unit)[1]).toBe(scaleLine('1.0nm'));
+        expect(props.memory.nav.xtkScale).toBe(1);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(bar(unit)).toBe(trainerBar(63));
+        unit.panel.clr();
+        await unit.ticks();
+        expect(page(unit)[1]).toBe('> Fly R  0.14nm ');
+        unit.panel.clr();
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(page(unit)[1]).toBe(scaleLine('.30nm'));
+        expect(props.memory.nav.xtkScale).toBe(0.3);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(bar(unit)).toBe(trainerBar(74));
+        unit.panel.clr();
+        await unit.ticks();
+        expect(page(unit)[1]).toBe('> Fly R  0.14nm ');
+    });
+
+    it('in km with SET 8: 9.3km, 1.9km, .56km', async () => {
+        const {unit, props} = await poweredUnit();
+        props.userSettings.getSetting('distanceUnit').set('km');
+        await activeAt(unit, props, 352.3, 14.7);
+        await toScale(unit);
+        const shown = [page(unit)[1]];
+        for (let i = 0; i < 2; i++) {
+            unit.panel.inner(1);
+            await unit.ticks();
+            shown.push(page(unit)[1]);
+        }
+        expect(shown).toEqual([scaleLine('9.3km'), scaleLine('1.9km'), scaleLine('.56km')]);
+    });
+
+    it('the inner knob does nothing on the indicator and on Fly', async () => {
+        const {unit, props} = await poweredUnit();
+        await activeAt(unit, props, 352.3, 14.7);
+        unit.panel.crsr();
+        await unit.ticks();
+        const indicator = page(unit)[1];
+        unit.panel.inner(1);
+        unit.panel.inner(-1);
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(page(unit)[1]).toBe(indicator);
+        expect(props.memory.nav.xtkScale).toBe(5);
+        unit.panel.clr();
+        await unit.ticks();
+        const fly = page(unit)[1];
+        expect(fly).toMatch(/^> Fly /);
+        unit.panel.inner(1);
+        unit.panel.inner(-1);
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(page(unit)[1]).toBe(fly);
+        expect(props.memory.nav.xtkScale).toBe(5);
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('*CRSR*');
+        unit.panel.clr();
+        await unit.ticks();
+        expect(page(unit)[1]).toBe(scaleLine('5.0nm'));
+    });
+
+    it('the scale is kept over OBS on and off, a Direct To and a page change, and is 5.0 after a power cycle', async () => {
+        const {unit, props} = await poweredUnit();
+        await activeAt(unit, props, 352.3, 14.7, 'OBSWP');
+        await toScale(unit);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(page(unit)[1]).toBe(scaleLine('1.0nm'));
+
+        await obsPressed(unit);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(page(unit)[1]).toBe(scaleLine('1.0nm'));
+        await obsPressed(unit);
+        expect(props.modeController.isObsModeActive()).toBe(false);
+        expect(page(unit)[1]).toBe(scaleLine('1.0nm'));
+
+        await directToActive(unit);
+        expect(page(unit)[0]).toBe(`       ${DIRECT_TO}${ACTIVE_ARROW} OBSWP `);
+        expect(page(unit)[1]).toBe(scaleLine('1.0nm'));
+
+        // The page change: the Direct To left the cursor off, and the inner knob goes to NAV 2 and back
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('NAV 1 ');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('NAV 2 ');
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(page(unit)[1]).toBe(scaleLine('1.0nm'));
+        expect(props.memory.nav.xtkScale).toBe(1);
+
+        // A short power-off keeps the Direct To (5 minutes), and the scale starts at 5 NM all the same
+        await powerCycleToFrame(unit, 60 * 1000);
+        expect(props.memory.nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident).toBe('OBSWP');
+        await toScale(unit);
+        expect(page(unit)[1]).toBe(scaleLine('5.0nm'));
+        expect(props.memory.nav.xtkScale).toBe(5);
+    });
+});
+
+/** Line 3's dark tick with the DTK flashing: its value and its degree sign, cells 4 to 7 */
+const DTK_DARK = '....BBBB........';
+const NOTHING_DARK = '.'.repeat(16);
+
+/** The course on the indicator, read: the GPS displayed, and two calculation ticks */
+async function readCourse(unit: HeadlessUnit, course: number): Promise<void> {
+    const sim = coreSimEnv().sim;
+    sim.set('GPS DRIVES NAV1', 'bool', true);
+    sim.set('NAV OBS:1', 'degrees', ((course % 360) + 360) % 360);
+    await unit.ticks(2 * CALC_TICK);
+}
+
+describe('NAV 1, the flashing DTK (5-12; design of session 13, section 11)', () => {
+    afterEach(() => {
+        coreSimEnv().sim.set('GPS DRIVES NAV1', 'bool', false);
+    });
+
+    it('flashes while the read course is more than 10 degrees off the DTK, on either side, not at 10', async () => {
+        const {unit, props} = await poweredUnit();
+        await activeAt(unit, props, 352.3, 14.7);
+        // The DTK as the engine holds it, unrounded, so that the read course is set off it by exact amounts
+        const dtk = props.modeController.getDtkOrObsMagnetic()!;
+        const line3 = page(unit)[2];
+
+        const darkAt = async (offset: number): Promise<string> => {
+            await readCourse(unit, dtk + offset);
+            const looks = await flashLooks(unit);
+            expect(page(unit)[2]).toBe(line3);
+            expect(pageMask(looks.lit)[2]).toBe(NOTHING_DARK);
+            return pageMask(looks.dark)[2];
+        };
+        expect(await darkAt(10.5)).toBe(DTK_DARK);
+        expect(await darkAt(-10.5)).toBe(DTK_DARK);
+        expect(await darkAt(10)).toBe(NOTHING_DARK);
+        expect(await darkAt(-10)).toBe(NOTHING_DARK);
+        expect(await darkAt(3)).toBe(NOTHING_DARK);
+        // Across north: about 347 and the course 20 more, about 7
+        expect(await darkAt(20)).toBe(DTK_DARK);
+    });
+
+    it('does not flash while the course is not read', async () => {
+        const {unit, props} = await poweredUnit();
+        // The DTK far from north: a course not read must not count as a read course of 0
+        await activeAt(unit, props, 180, 14.7);
+        expect(page(unit)[2].substring(0, 8)).toBe(`DTK 180${DEGREE}`);
+        const dtk = props.modeController.getDtkOrObsMagnetic()!;
+        await readCourse(unit, dtk + 90);
+        expect(pageMask((await flashLooks(unit)).dark)[2]).toBe(DTK_DARK);
+        coreSimEnv().sim.set('GPS DRIVES NAV1', 'bool', false);
+        await unit.ticks(2 * CALC_TICK);
+        expect(pageMask((await flashLooks(unit)).dark)[2]).toBe(NOTHING_DARK);
     });
 });

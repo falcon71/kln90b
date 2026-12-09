@@ -96,8 +96,15 @@ What is in `src/` now:
   pages: `Scanlists` builds the lists of the types the unit passes (all five by default, as the KLN 90B uses it; a type
   not built is an empty list that never searches), and `getNextWithPrefix` steps within the idents of a prefix (the KLN
   89's scan with the cursor on). `NearestVorSearch.ts` finds the nearest VOR over a search session. `KLNMagvar.ts` is
-  the unit's magnetic model at a position the unit passes, with the variation of a reference (`getReferenceMagvar`);
-  `MagvarCoverage.ts` has the latitudes where the model is valid. `NearestUtils.ts` has the nearest searches of the KLN
+  the unit's magnetic model at a position the unit passes, with the variation of a reference (the static
+  `getReferenceMagvar`: a VOR's published one, else the model's, and the instance method `referenceMagvar` over it)
+  and the variation of the OBS course (`getMagvarForObs`: the active waypoint's own by `referenceMagvar` while the
+  variation is valid, else the current one, #190, #371). `referenceMagvar`, `getMagvarForObs`, `getCurrentMagvar`,
+  `getMagvarForCoordinates` and `tick` are overridable: the KLN 89's `KLN89BMagvar` overrides them for its manual
+  variation (KLN 89 4-46, 4-47), and the KLN 90B uses the class as it is. `MagvarCoverage.ts` has the latitudes where
+  the model is valid. `CdiScale.ts` has the CDI scales the pilot can select in a mode (`selectableScales`) and the
+  scale shown (`shownScale`; KLN 90B 5-38, KLN 89 4-41), which the KLN 90B's `CdiScaleField` and the KLN 89's NAV 1
+  use. `NearestUtils.ts` has the nearest searches of the KLN
   90B and the airspace searches, over `AirspaceAreas.ts` (the copies of one area grouped, its sectors joined by a
   `SectorKey` the caller may pass; the nearest border point of an area) and `BoundaryUtils.ts` (point in airspace,
   crossings, distance, the nearest border point, and `rings`, a boundary's closed rings with its arcs cut into chords,
@@ -129,17 +136,21 @@ What is in `src/` now:
   declares what the engine reads and writes, `NavInputs` (the receiver as `NavGps`, the indicator's course, the air
   data) and `NavOutputs`, which each unit implements (the KLN 90B's `Sensors` as it is, the KLN 89's
   `KLN89BNavOutputs`); `NavEvents.ts` has the `navMessage` event by which `ModeController` reports what the KLN 90B
-  showed on its status line. The facility loader opens nearest sessions of airports, VORs, NDBs and intersections merged
-  with the repository, and of user waypoints over the repository alone.
+  shows on its status line and the KLN 89 in its scratchpad. The facility loader opens nearest sessions of airports,
+  VORs, NDBs and intersections merged with the repository, and of user waypoints over the repository alone.
 - `services/PendingCalls.ts`: the list of the facility calls that have not answered yet, and the wrapper of a facility
   client that fills it, so that a unit can name a call that hangs (#416). `services/TimezoneService.ts` asks the sim for
   the time zone at a position (`GET_TIMEZONE_INFO`). `services/SignalOutputFilter.ts` is the analog filter of the
   deviation bar signal (KLN 90B maintenance manual 34-50-14) and `SignalOutputFillterTick.ts` the signal tick that
   drives a unit's filtered outputs. `services/ModeController.ts` switches the navigation modes (ENR, ARM and APR, LEG
-  and OBS) with the approach gate and its integrity checks, and keeps the OBS course; `halForMode` gives the RAIM alert
-  limit of a mode. It reads the plane settings of `NavPlaneSettings` and reports a refusal as the `navMessage` event,
-  which each unit maps to its own text. `services/KLNNavmath.ts` has the navigation math: the point part of the way
-  between two points, the bank angle of a standard turn and the distance to achieve a change of bank angle.
+  and OBS) with the approach gate and its integrity checks, and keeps the OBS course, held true, whose variation it
+  asks of `KLNMagvar.getMagvarForObs` and never chooses itself, so that a unit's subclass decides it;
+  `setExternalObsMode`
+  is the KLN 90B's GPS CRS switch and the KLN 89's OBS button, which enters the hidden OBS mode without an active
+  waypoint (#537). `halForMode` gives the RAIM alert limit of a mode. It reads the plane settings of `NavPlaneSettings`
+  and reports a refusal as the `navMessage` event, which each unit maps to its own text. `services/KLNNavmath.ts` has
+  the navigation math: the point part of the way between two points, the bank angle of a standard turn and the distance
+  to achieve a change of bank angle.
 - `settings/RemarksManager.ts`: the airport remarks, keyed by the waypoint's ICAO (#562). The unit passes the settings
   of its slots, their number and the line length (KLN 90B 3-47: 100 airports, lines of 11; the KLN 89 keeps 100
   waypoints with lines of 16, its trainer over the 14 of KLN 89 3-50). `migrate` converts the ident-keyed slots of
@@ -205,10 +216,11 @@ What is in `src/` now:
   itself. It declares that state as a type of its own, together with its rule for a power-on, and takes the state
   object in its constructor. The unit's `VolatileMemory` holds these objects beside the state of its pages and
   resets all of them at a power-on, so no engine class imports a unit's memory. The first case is `KLNMagvar`: it
-  declares `MagvarState` (the pilot's variation, which its tick reads and resets, and the waypoint of an OBS mode),
-  the KLN 89's memory holds one, and the KLN 90B passes an adapter over its `memory.navPage`, so that its
-  `VolatileMemory` did not change. **Exempt: the GPS receiver (`src/gps/`).** It keeps and resets the state of the receiver
-  module itself, on the power event (maintainer's decision, 2026-12-05).
+  declares `MagvarState` (the pilot's variation, which the core's tick resets while the model is valid, and the
+  waypoint of an OBS mode), the KLN 89's memory holds one, widened by its subclass's manual mode
+  (`KLN89BMagvarState`, which a long interruption resets), and the KLN 90B passes an adapter over its
+  `memory.navPage`, so that its `VolatileMemory` did not change. **Exempt: the GPS receiver (`src/gps/`).** It keeps and
+  resets the state of the receiver module itself, on the power event (maintainer's decision, 2026-12-05).
 - **Input ports.** A class here that reads the aircraft reads through an `InputPort` (`inputs/InputPort.ts`), never
   `SimVar` directly, and asks the ports by an interface that names them, `AircraftInputPorts`. Each unit's
   `Interconnect`, the wiring of its own connector, implements that interface and decides which physical input carries

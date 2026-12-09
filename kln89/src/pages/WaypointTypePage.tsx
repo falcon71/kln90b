@@ -102,6 +102,14 @@ export class WaypointTypePage extends FourLinePage {
         return true;
     }
 
+    /**
+     * No stop at the mode field of the frame: the outer knob picks the choice and stops at both (a call of the design of
+     * session 13, section 8.2: the trainer could not show the page)
+     */
+    public hasModeStop(): boolean {
+        return false;
+    }
+
     public hasPageBar(): boolean {
         return false;
     }

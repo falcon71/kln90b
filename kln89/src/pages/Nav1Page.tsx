@@ -1,24 +1,26 @@
 import {FSComponent, MagVar, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {TickController} from "@klncore/TickController";
-import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
-import {NauticalMiles, Seconds} from "@klncore/data/Units";
+import {NauticalMiles} from "@klncore/data/Units";
+import {selectableScales, shownScale} from "@klncore/data/navdata/CdiScale";
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController} from "./CursorController";
 import {CyclicField} from "../controls/selects/CyclicField";
 import {deviationText} from "../controls/displays/DeviationIndicator";
-import {ACTIVE_ARROW, DEGREE, formatBearing3, formatEte} from "../data/Format";
+import {ACTIVE_ARROW, DEGREE, DIRECT_TO, formatBearing3, formatEte} from "../data/Format";
 import {UnitFormat} from "../data/UnitFormat";
+import {isPilotDirectTo} from "../data/PilotDirectTo";
+import {isDtkFlashing, shownDtkMag} from "../data/DesiredTrack";
 
-/** The left cell of the Direct To symbol and the arrow before the active waypoint (docs/font.md) */
-const DIRECT_TO = '\u0110';
 /** The cells before the Direct To symbol in line 1, which hold the from ident of a plan leg: the symbol is in cell 14 of the screen */
 const LEAD_CELLS = 7;
 /** The cells right of the arrow: a blank, the ident of five cells and a blank */
 const IDENT_CELLS = 7;
 
-/** The scale of line 2, a fixed text until session 13 makes it a field (the design of session 8a, section 7.4) */
-const CDI_SCALE = 'CDI Scale:5.0nm';
+/** The index of the CDI scale among line 2's choices: the indicator, `Fly`, the scale */
+const CDI_SCALE_CHOICE = 2;
+/** Line 3's cells of `DTK ` and of the DTK's value with its degree sign, blank in OBS mode */
+const DTK_CELLS = 4;
 /** Line 4's VNAV, a fixed text until session 14 (the design, section 7.4) */
 const VNAV_OFF = 'Vnv Off  ';
 
@@ -72,13 +74,26 @@ export function formatFly(value: number | null): string {
  * ```
  *
  * - The cursor lands on line 2 and underlines cells 1 to 15; the outer knob moves to line 4 (cells 1 to 9) and stops
- *   at both ends. The stop at `Leg` of the status column comes with session 13.
+ *   there, and counter-clockwise from line 2 it goes on to the mode field `Leg` of the status column and stops (design
+ *   of session 13, section 8.3).
  * - CLR steps the line under the cursor; with the cursor off it steps line 2. The choices are kept in the volatile
  *   memory over a page change, and a power-on resets them to the first (a call, the design, section 10).
  * - Line 1 of a plan leg (3-36, figure 3-111; the trainer, 2026-11-25 and 2026-11-29, `BAE \u2192 OSH`, and its
  *   screen logs of 2026-10-20, docs/kln89-trainer-data/2026-10-20/q2b.csv, which read the from ident in cells 1 to 5
  *   and the arrow in cell 8, as for a Direct To): the leg's symbol is the arrow before the to ident, and cell 7 is
- *   blank. A Direct To, also to a plan waypoint, shows the Direct To symbol and no from ident (3-36, 4-11).
+ *   blank. A Direct To of the pilot, also to a plan waypoint, shows the Direct To symbol and no from ident (3-36, 4-11).
+ *   In OBS mode, and after OBS back to Leg on the TO side, line 1 is the arrow and the ident only: the engine flies a
+ *   Direct To of its own there, which has no symbol (design of session 13, section 7.3; the trainer, 2026-11-25, #495,
+ *   and 2026-12-08, report-session-13-obs.md, section 6; `isPilotDirectTo`).
+ * - Line 3 in OBS mode: cells 0 to 8 blank, only `TK` and its value (figure 4-120; the trainer, 2026-12-08, section 6).
+ *   In Leg mode the DTK's value and its degree sign flash, dark on the dark tick, while the course read from the
+ *   indicator is more than 10 degrees off it (5-12; design of session 13, section 11; the KLN 90B's
+ *   `ObsDtkElement.isFlashing`; which cells flash is a call: the value, as on the KLN 90B). The rule is
+ *   data/DesiredTrack.ts, which NAV 4's status row 3 shares.
+ * - The CDI scale of line 2 (4-41; design of session 13, section 9; the trainer, 2026-12-08, section 10): with the
+ *   cursor on it, the inner knob, pushed or pulled (a call for pulled), steps the core's `selectableScales`,
+ *   clockwise 5.0, 1.0, `.30` and around, counter-clockwise back, into `memory.nav.xtkScale`; it shows by `shownScale`
+ *   in the distance unit of SET 8 (`9.3km`, `1.9km`, `.56km`). On the indicator and on `Fly` the knob does nothing.
  * - During the waypoint alert the arrow in cell 8 flashes, dark on the dark tick; the symbol and the idents stay lit.
  * - Without a fix the engine flags the navigation: the indicator shows FLAG and the values dashes, as with nothing
  *   active, and the alert is off. The ident stays, because the waypoint stays active (a call, the design, section 10).
@@ -95,15 +110,18 @@ export class Nav1Page extends FourLinePage {
     private readonly symbolRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly arrowRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly identRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
-    private readonly line3Ref: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    private readonly dtkLabelRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    private readonly dtkRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    private readonly trackRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly eteRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
 
     constructor(props: PageProps) {
         super(props);
         const memory = props.memory;
         this.children = new UIElementChildren<Nav1Children>({
-            line2: new CyclicField([() => this.indicator(), () => this.fly(), CDI_SCALE], memory.nav1Line2,
-                index => memory.nav1Line2 = index),
+            line2: new CyclicField([() => this.indicator(), () => this.fly(), () => this.cdiScale()], memory.nav1Line2,
+                index => memory.nav1Line2 = index,
+                (index, step) => index === CDI_SCALE_CHOICE && this.stepScale(step)),
             line4: new CyclicField([() => this.bearingTo(), () => this.radialFrom(), VNAV_OFF], memory.nav1Line4,
                 index => memory.nav1Line4 = index),
         });
@@ -112,12 +130,14 @@ export class Nav1Page extends FourLinePage {
 
     render(): VNode {
         const line1 = this.line1();
+        const line3 = this.line3();
         return (
             <pre>
                 <span ref={this.fromRef}>{line1.from}</span><span ref={this.symbolRef}>{line1.symbol}</span><span ref={this.arrowRef}>{line1.arrow}</span>
                 <span ref={this.identRef}>{line1.ident}</span>{'\n'}
                 {this.children.get('line2').render()}{'\n'}
-                <span ref={this.line3Ref}>{this.line3()}</span>{'\n'}
+                <span ref={this.dtkLabelRef}>{line3.label}</span><span ref={this.dtkRef}>{line3.dtk}</span>
+                <span ref={this.trackRef}>{line3.track}</span>{'\n'}
                 {this.children.get('line4').render()}<span ref={this.eteRef}>{this.ete()}</span>
             </pre>
         );
@@ -125,7 +145,8 @@ export class Nav1Page extends FourLinePage {
 
     tick(blink: boolean): void {
         super.tick(blink);
-        if (!TickController.checkRef(this.fromRef, this.symbolRef, this.arrowRef, this.identRef, this.line3Ref, this.eteRef)) {
+        if (!TickController.checkRef(this.fromRef, this.symbolRef, this.arrowRef, this.identRef, this.dtkLabelRef,
+            this.dtkRef, this.trackRef, this.eteRef)) {
             return;
         }
         const line1 = this.line1();
@@ -133,12 +154,16 @@ export class Nav1Page extends FourLinePage {
         setText(this.symbolRef.instance, line1.symbol);
         setText(this.arrowRef.instance, line1.arrow);
         setText(this.identRef.instance, line1.ident);
-        setText(this.line3Ref.instance, this.line3());
+        const line3 = this.line3();
+        setText(this.dtkLabelRef.instance, line3.label);
+        setText(this.dtkRef.instance, line3.dtk);
+        setText(this.trackRef.instance, line3.track);
         setText(this.eteRef.instance, this.ete());
         //The arrow flashes during the alert; the symbol and the ident stay lit (the trainer, 2026-12-06)
         const nav = this.props.memory.nav;
         const flashes = nav.waypointAlert && nav.activeWaypoint.getActiveWpt() !== null;
         this.arrowRef.instance.classList.toggle('blink', flashes && blink);
+        this.dtkRef.instance.classList.toggle('blink', isDtkFlashing(this.props) && blink);
     }
 
     /** CLR steps the line under the cursor; with the cursor off it does nothing (the trainer, 2026-12-06) */
@@ -151,8 +176,8 @@ export class Nav1Page extends FourLinePage {
     }
 
     /**
-     * Line 1: for a Direct To the Direct To symbol, the arrow and the ident; for a plan leg the from ident, the arrow and
-     * the to ident; blanks with nothing active
+     * Line 1: for a Direct To the arrow and the ident, after the Direct To symbol only for a Direct To of the pilot; for a
+     * plan leg the from ident, the arrow and the to ident; blanks with nothing active
      */
     private line1(): { from: string, symbol: string, arrow: string, ident: string } {
         const activeWaypoint = this.props.memory.nav.activeWaypoint;
@@ -162,7 +187,8 @@ export class Nav1Page extends FourLinePage {
         }
         const ident = padIdent(active.icaoStruct.ident, IDENT_CELLS);
         if (activeWaypoint.isDctNavigation()) {
-            return {from: ' '.repeat(LEAD_CELLS), symbol: DIRECT_TO, arrow: ACTIVE_ARROW, ident};
+            const symbol = isPilotDirectTo(activeWaypoint) ? DIRECT_TO : ' ';
+            return {from: ' '.repeat(LEAD_CELLS), symbol, arrow: ACTIVE_ARROW, ident};
         }
         const from = activeWaypoint.getFromWpt();
         return {from: padIdent(from === null ? '' : from.icaoStruct.ident, LEAD_CELLS), symbol: ' ', arrow: ACTIVE_ARROW, ident};
@@ -186,13 +212,40 @@ export class Nav1Page extends FourLinePage {
         return ` Fly ${direction}${value}${unitFormat.distanceUnit()} `;
     }
 
-    /** Line 3: the desired track and the track, magnetic */
-    private line3(): string {
+    /**
+     * Line 2's CDI scale, fifteen cells: the scale shown in the distance unit of SET 8, three cells, `5.0`, `1.0`, `.30`
+     * in NM and `9.3`, `1.9`, `.56` in km (the trainer, 2026-12-08, section 10)
+     */
+    private cdiScale(): string {
+        const unitFormat: UnitFormat = this.props.unitFormat;
+        return `CDI Scale:${formatScale(unitFormat.distance(shownScale(this.props.memory.nav)))}${unitFormat.distanceUnit()}`;
+    }
+
+    /**
+     * One click of the inner knob on the CDI scale: clockwise to the next smaller of the selectable scales, from the
+     * smallest to the largest, counter-clockwise the other way (the trainer, 2026-12-08, section 10)
+     */
+    private stepScale(step: 1 | -1): boolean {
+        const nav = this.props.memory.nav;
+        const scales = selectableScales(nav); //ascending
+        //The scale shown is always on the list, so the index is never -1: shownScale gives 0.3, 1 or 5, and only the
+        //approach modes (session 19) shorten the list, to [0.3, 1] while the scale is below 5 (shown as 1 or 0.3) and to
+        //[0.3] in APR (shown as 0.3). Session 19 checks this again with its modes; no guard, which nothing could reach
+        const index = scales.indexOf(shownScale(nav));
+        nav.xtkScale = scales[(index - step + scales.length) % scales.length];
+        return true;
+    }
+
+    /** Line 3: the desired track and the track, magnetic; in OBS mode only the track */
+    private line3(): { label: string, dtk: string, track: string } {
         const active = this.props.memory.nav.activeWaypoint.getActiveWpt();
         const modeController = this.props.modeController;
-        const dtk = active === null ? null : modeController.getDtkOrObsMagnetic();
         const track = active === null || !this.props.gps.isValid() ? null : modeController.getTrackMag();
-        return `DTK ${formatBearing3(dtk)}${DEGREE} TK ${formatBearing3(track)}${DEGREE}`;
+        const trackText = ` TK ${formatBearing3(track)}${DEGREE}`;
+        if (modeController.isObsModeActive()) {
+            return {label: ' '.repeat(DTK_CELLS), dtk: ' '.repeat(DTK_CELLS), track: trackText};
+        }
+        return {label: 'DTK ', dtk: `${formatBearing3(shownDtkMag(this.props))}${DEGREE}`, track: trackText};
     }
 
     /** Line 4's bearing to the active waypoint, magnetic, nine cells */
@@ -210,7 +263,7 @@ export class Nav1Page extends FourLinePage {
         const active = nav.activeWaypoint.getActiveWpt();
         const radial = active === null || nav.bearingAtActive === null
             ? null
-            : MagVar.trueToMagnetic(nav.bearingAtActive + 180, KLNMagvar.getReferenceMagvar(active));
+            : MagVar.trueToMagnetic(nav.bearingAtActive + 180, this.props.magvar.referenceMagvar(active));
         return `${formatBearing3(radial)}${DEGREE}Fr   `;
     }
 
@@ -218,6 +271,18 @@ export class Nav1Page extends FourLinePage {
     private ete(): string {
         return formatEte(this.props.memory.nav.eteToActive).padStart(ETE_CELLS, ' ');
     }
+}
+
+/**
+ * A CDI scale in three cells: one decimal from 1 on (`5.0`, `9.3`), below 1 two decimals without the leading zero
+ * (`.30`, `.56`; the trainer, 2026-12-08, section 10). The threshold is taken on the rounded value
+ * @param value the scale in the unit of SET 8
+ */
+function formatScale(value: number): string {
+    if (Math.round(value * 10) / 10 >= 1) {
+        return value.toFixed(1).padStart(3, ' ');
+    }
+    return `.${String(Math.round(value * 100)).padStart(2, '0')}`;
 }
 
 /** An ident in its cells: a blank, the ident left-aligned in five cells, and blanks to the width */

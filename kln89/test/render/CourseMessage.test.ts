@@ -3,10 +3,11 @@ import {flashLooks, loseFix, poweredUnit, poweredUnitWithoutFix, powerCycleToFra
 import {BootOptions, HeadlessUnit} from '../harness/boot';
 import {testDatabase} from '../harness/navdata';
 import {SET5_KEY, typeIdent} from '../harness/identEntry';
-import {directTo, waypointAt} from '../harness/navigation';
+import {clearMessages, directTo, waypointAt} from '../harness/navigation';
 import {setFlightplan} from '../harness/flightplan';
 import {coreSimEnv} from '@klncore/testing/sim/install';
-import {destination, Position} from '../harness/geo';
+import {destination, fromTo, Position} from '../harness/geo';
+import {showPage} from '../harness/waypointPages';
 import {CALC_TICK, moveAircraft} from '../harness/nearest';
 import {PageProps} from '../../src/pages/Page';
 
@@ -384,6 +385,189 @@ describe('the course message at a turn of the flight plan (B-3; the trainer, 202
         await flyUntilActive(unit, props, 90, 'WPT2', 40);
         expect(nav1Dtk(unit)).toBe('180');
         expect(texts(props)).toEqual([`GPS Course is 180\u00B0`]);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+/*
+ * `GPS Course is` in the modes (B-3; design of session 13, sections 11, 10.1 and 3b; the KLN 89 trainer, 2026-12-08,
+ * report-session-13-obs.md, section Follow-up): only while the course is not read from the indicator, and in Leg mode
+ * only. An unread one keeps the true track and shows it by the variation of the moment.
+ */
+describe('GPS Course is in the modes (B-3; section 3b)', () => {
+    afterEach(() => {
+        coreSimEnv().magvar = () => 0;
+        coreSimEnv().sim.set('GPS DRIVES NAV1', 'bool', false);
+    });
+
+    /** OBS pressed, a display tick, the messages cleared, the mode checked */
+    async function obs(unit: HeadlessUnit, props: PageProps, obsMode: boolean): Promise<void> {
+        unit.panel.obs();
+        await unit.ticks();
+        clearMessages(props);
+        expect(props.modeController.isObsModeActive()).toBe(obsMode);
+    }
+
+    /** The messages but `OBS Waypoint > 200nm` */
+    function courseTexts(props: PageProps): string[] {
+        return texts(props).filter(t => !t.startsWith('OBS Waypoint'));
+    }
+
+    it('not after a Direct To while the course is read from the indicator', async () => {
+        const {unit, props} = await dtoUnit();
+        coreSimEnv().sim.set('GPS DRIVES NAV1', 'bool', true);
+        coreSimEnv().sim.set('Nav OBS:1', 'degrees', 100);
+        await unit.ticks(CALC_TICK);
+        expect(props.modeController.isObsReadFromIndicator()).toBe(true);
+        await typedDirectTo(unit, 'ADAME');
+        await unit.ticks(2 * CALC_TICK);
+        expect(activeIdent(props)).toBe('ADAME');
+        expect(texts(props)).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('none after a Direct To in OBS mode, nor at OBS back to Leg on the TO side; a Direct To in Leg mode right after posts', async () => {
+        const {unit, props} = await dtoUnit();
+        await typedDirectTo(unit, 'ADAME');
+        await unit.ticks(CALC_TICK);
+        await readMessages(unit);
+        await obs(unit, props, true);
+        await typedDirectTo(unit, 'BADAN');
+        await unit.ticks(2 * CALC_TICK);
+        expect(activeIdent(props)).toBe('BADAN');
+        expect(texts(props)).toEqual([]);
+        await obs(unit, props, false);
+        await unit.ticks(2 * CALC_TICK);
+        expect(texts(props)).toEqual([]);
+        await typedDirectTo(unit, 'ADAME');
+        await unit.ticks(CALC_TICK);
+        expect(texts(props)).toEqual([`GPS Course is ${nav1Dtk(unit)}\u00B0`]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('none at OBS back to Leg on the TO side where the Leg DTK differs from the OBS course by more than 5 degrees', async () => {
+        const {unit, props} = await dtoUnit();
+        //400 NM east: the great circle's course at the waypoint is about 7 degrees right of the one at the aircraft
+        const start = here(props);
+        const target = destination(start, 90, 400);
+        const atAircraft = fromTo(start, target).bearing;
+        const atTarget = (fromTo(target, start).bearing + 180) % 360;
+        expect(atTarget - atAircraft).toBeGreaterThan(6);
+        directTo(props, start, waypointAt('EAST', target));
+        await unit.ticks(2 * CALC_TICK);
+        clearMessages(props);
+        await obs(unit, props, true);
+        await unit.ticks(2 * CALC_TICK);
+        expect(Math.abs(props.modeController.getObsTrue() - atTarget)).toBeLessThan(0.5);
+        expect(courseTexts(props)).toEqual([]);
+        await obs(unit, props, false);
+        await unit.ticks(2 * CALC_TICK);
+        expect(activeIdent(props)).toBe('EAST');
+        expect(Math.abs(props.memory.nav.desiredTrack! - atAircraft)).toBeLessThan(1);
+        expect(courseTexts(props)).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('none when OBS is pressed after a Direct To in Leg mode, before the next calculation', async () => {
+        const {unit, props} = await dtoUnit();
+        const start = here(props);
+        directTo(props, start, waypointAt('NTH', destination(start, 0, 30)));
+        await unit.ticks(2 * CALC_TICK);
+        await readMessages(unit);
+        expect(texts(props)).toEqual([]);
+        //A Direct To 40 degrees off the last track, then OBS before any calculation tick has followed it
+        directTo(props, start, waypointAt('NE', destination(start, 40, 30)));
+        unit.panel.obs();
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(activeIdent(props)).toBe('NE');
+        expect(texts(props)).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('none after ACTIVATE', async () => {
+        const {unit, props} = await dtoUnit();
+        await typedDirectTo(unit, 'ADAME');
+        await unit.ticks(CALC_TICK);
+        await readMessages(unit);
+        await obs(unit, props, true);
+        unit.panel.directTo();
+        await unit.ticks();
+        unit.panel.directTo();
+        await unit.ticks();
+        expect(unit.screen.text()[0].substring(7)).toBe('  ACTIVATE:     ');
+        unit.panel.clr();
+        await unit.ticks();
+        await typeIdent(unit, 'BADAN', FIELD_ROW, FIELD);
+        unit.panel.ent();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks(2 * CALC_TICK);
+        expect(activeIdent(props)).toBe('BADAN');
+        expect(texts(props)).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('none at a turn of the course by 20 degrees in OBS mode', async () => {
+        const {unit, props} = await dtoUnit();
+        await typedDirectTo(unit, 'ADAME');
+        await unit.ticks(CALC_TICK);
+        await readMessages(unit);
+        await obs(unit, props, true);
+        await unit.ticks(CALC_TICK);
+        const before = props.modeController.getObsMag();
+        //The cursor is on the course after OBS
+        unit.panel.inner(20);
+        await unit.ticks(2 * CALC_TICK);
+        expect(Math.round(props.modeController.getObsMag() - before + 360) % 360).toBe(20);
+        expect(texts(props)).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('none at OBS back to Leg on the FROM side, where the unit re-orients onto a leg of FPL 0', async () => {
+        const {unit, props} = await dtoUnit();
+        await planNorth(unit, props, 90);
+        await obs(unit, props, true);
+        //OBS mode does not sequence: past KAUG it stays active, on the FROM side
+        for (let nm = 0; nm < 5; nm += 0.5) {
+            const next = destination(here(props), 0, 0.5);
+            moveAircraft(next.lat, next.lon);
+            await unit.ticks(CALC_TICK);
+        }
+        clearMessages(props);
+        expect(activeIdent(props)).toBe('KAUG');
+        await obs(unit, props, false);
+        await unit.ticks(2 * CALC_TICK);
+        expect(activeIdent(props)).toBe('WPT1');
+        expect(texts(props)).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('an unread one shows its course by the variation of the moment: CLR on SET 2\'s Mag Var changes its number', async () => {
+        //The model 5 W everywhere; the expected numbers from the true course computed here
+        coreSimEnv().magvar = () => -5;
+        const {unit, props} = await dtoUnit();
+        const adame = {lat: 47.72, lon: 8.40};
+        const trueDtk = fromTo(here(props), adame).bearing;
+        const shown = (east: number) => String(Math.round((((trueDtk - east) % 360) + 360) % 360) % 360).padStart(3, ' ');
+        expect(shown(-5)).not.toBe(shown(0));
+        await typedDirectTo(unit, 'ADAME');
+        await unit.ticks(CALC_TICK);
+        expect(texts(props)).toEqual([`GPS Course is ${shown(-5)}\u00B0`]);
+        await showPage(unit, 'SET', 2);
+        unit.panel.crsr();
+        unit.panel.outer(3);
+        await unit.ticks();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(props.magvar.isManual()).toBe(true);
+        await unit.ticks(CALC_TICK);
+        expect(texts(props)).toContain(`GPS Course is ${shown(0)}\u00B0`);
+        expect(texts(props).filter(t => t.startsWith('GPS Course'))).toHaveLength(1);
+        unit.panel.clr();
+        await unit.ticks(CALC_TICK);
+        expect(props.magvar.isManual()).toBe(false);
+        expect(texts(props)).toEqual([`GPS Course is ${shown(-5)}\u00B0`]);
         expect(unit.errors).toEqual([]);
     });
 });

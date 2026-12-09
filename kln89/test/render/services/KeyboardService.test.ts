@@ -125,6 +125,8 @@ describe('the keys of keyboard mode', () => {
             const shown = offset();
             unit.panel.key('Enter');
             await unit.ticks();
+            // ENT moves the cursor on to Mag Var, the last field (design of session 13, section 10.3): End brings it back
+            unit.panel.key('End');
             return [shown, offset(), props.timezones.localOffsetMinutes()];
         };
         expect(await entered(189, '0530')).toEqual(['-05:30', '-05:30', -330]); // the minus key of the main block
@@ -259,8 +261,10 @@ describe('keys nobody takes (review focus 5)', () => {
 
     it('changes nothing with the cursor on Ok? of SET 1', async () => {
         const unit = await set1InKeyboardMode();
-        unit.panel.key('Backspace'); // the outer knob left from the ident: it stays
-        for (let i = 0; i < 3; i++) {
+        unit.panel.key('Backspace'); // the outer knob left from the ident: Leg, the mode field (session 13, 8.3)
+        await unit.ticks();
+        expect(unit.screen.mask()[2].substring(3, 6)).toMatch(/^[UuB]{3}$/);
+        for (let i = 0; i < 4; i++) {
             unit.panel.key('Home');
         }
         await unit.ticks();

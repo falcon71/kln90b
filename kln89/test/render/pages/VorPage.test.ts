@@ -66,7 +66,7 @@ describe('VOR 1', () => {
         ]);
     });
 
-    it('puts the cursor on cell 8 and stops on the three cells of the ident only', async () => {
+    it('puts the cursor on cell 8 and stops on the three cells of the ident and on Leg before them', async () => {
         const unit = await vorUnit();
         unit.panel.crsr();
         const looks = await flashLooks(unit);
@@ -83,9 +83,14 @@ describe('VOR 1', () => {
         await unit.ticks();
         expect(pageMask(unit)[0]).toBe('...U............');
         expect(pageMask(unit).slice(1)).toEqual(['.'.repeat(16), '.'.repeat(16), '.'.repeat(16)]);
-        unit.panel.outer(-3);
+        unit.panel.outer(-2);
         await unit.ticks();
         expect(pageMask(unit)[0]).toBe('.U..............');
+        // Counter-clockwise from the first cell to Leg, the mode field of the frame, which stops it (session 13, 8.3)
+        unit.panel.outer(-2);
+        const onLeg = await flashLooks(unit);
+        expect(onLeg.lit[0]).toBe('.'.repeat(23));
+        expect(onLeg.lit[2].substring(3, 6)).toBe('UUU');
     });
 
     it('does nothing on ENT and shows no Ent prompt', async () => {

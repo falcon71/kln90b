@@ -1,4 +1,4 @@
-import {Facility, FSComponent, ICAO, UserFacilityUtils, VNode} from "@microsoft/msfs-sdk";
+import {Facility, FSComponent, ICAO, VNode} from "@microsoft/msfs-sdk";
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController, EnterResult} from "./CursorController";
@@ -6,8 +6,16 @@ import {WaypointEditor} from "../controls/editors/WaypointEditor";
 import type {MainPage} from "./MainPage";
 import {EVT_SCAN_LEFT, EVT_SCAN_RIGHT} from "../HEvents";
 import {STATUS_COLUMNS} from "../Screen";
+import {TextDisplay} from "../controls/displays/TextDisplay";
+import {showScratchpad} from "../controls/StatusColumn";
+import {ACTIVE_ARROW, DEGREE, DIRECT_TO} from "../data/Format";
+import {courseAtWaypoint} from "@klncore/data/navdata/ObsGeometry";
+import {padInt} from "@klncore/data/NumberFormat";
+import {roundBearing} from "@klncore/data/navdata/Bearing";
+import {pilotDirectToFrom} from "../data/PilotDirectTo";
 
 type DirectToChildren = {
+    title: TextDisplay,
     ident: WaypointEditor,
 };
 
@@ -17,6 +25,19 @@ const BLANK_ROW = ' '.repeat(16);
 const DASHES = '_____';
 /** The page id in row 3 of the status column while the cursor is off (the KLN 89 trainer, 2026-12-07) */
 const PAGE_ID = 'DIR'.padEnd(STATUS_COLUMNS, ' ');
+/** The title, page cells 2 to 11 (screen 9 to 18; the KLN 89 trainer, 2026-12-06) */
+const DIRECT_TO_TITLE = 'DIRECT TO:';
+/**
+ * The title in OBS mode after D-> on the page, page cells 2 to 10 (screen 9 to 17), blank padded to the cells of
+ * `DIRECT TO:` (figure 4-126; the KLN 89 trainer, 2026-12-08, report-session-13-obs.md, section 7)
+ */
+const ACTIVATE_TITLE = 'ACTIVATE:'.padEnd(DIRECT_TO_TITLE.length, ' ');
+/**
+ * Line 1 of the scratchpad after a Direct To in OBS mode with the course read from the indicator: the Direct To symbol,
+ * two cells, and `CRS` (figure 4-123, which draws the symbol; C-1 lists the message as `D>CRS`, the guide's glyph of
+ * the D-> key)
+ */
+const DIRECT_TO_COURSE = `${DIRECT_TO}${ACTIVE_ARROW}CRS`;
 
 /**
  * The Direct To page (3-32 to 3-35; the KLN 89 trainer, 2026-12-06; design of session 8a, section 7.2). D-> pushes it on
@@ -24,7 +45,7 @@ const PAGE_ID = 'DIR'.padEnd(STATUS_COLUMNS, ' ');
  * (columns from 0):
  *
  * ```
- * row 0    DIRECT TO:        the title 2-11 (cells 9 to 18 of the screen)
+ * row 0    DIRECT TO:        the title 2-11 (cells 9 to 18 of the screen); ACTIVATE: 2-10 (cells 9 to 17)
  * row 2      KLO             the ident field 4-8 (cells 11 to 15 of the screen)
  * ```
  *
@@ -51,16 +72,25 @@ const PAGE_ID = 'DIR'.padEnd(STATUS_COLUMNS, ' ');
  *   trainer).
  * - **The knobs with the cursor on:** the inner knob, pushed or pulled, types into the field; the outer knob moves within
  *   an open entry and does nothing else, so that no knob reaches the page beneath or the page tree (the trainer,
- *   2026-12-06: the outer knob never left the page). D-> on the page does nothing until ACTIVATE (session 13); NRST pops
- *   it before it pushes the menu.
+ *   2026-12-06: the outer knob never left the page). D-> on the page toggles ACTIVATE in OBS mode (below) and does
+ *   nothing in Leg mode; NRST pops it before it pushes the menu.
  * - **CRSR** turns the cursor off, from a default, a blank field or a typed entry alike: the default or the typed
  *   letters are dropped, the field shows five steady dashes without the underline, the status column's row 3 shows
- *   `DIR`, and nothing flashes, no Ent prompt (the trainer, 2026-12-07, section 3). With the cursor off CLR, ENT and D->
- *   do nothing, and the knobs, pushed or pulled, close the page and act on the page beneath (MainPage's rule for a
- *   pushed page that does not handle a knob; section 4 and 6); turning back shows the page beneath, the Direct To page
- *   is gone (section 5). CRSR turns the cursor on again, always on a blank field (section 4).
- *
- * The OBS branches of the KLN 90B's page are left out until session 13: the mode is always Leg.
+ *   `DIR`, and nothing flashes, no Ent prompt (the trainer, 2026-12-07, section 3). With the cursor off CLR and ENT do
+ *   nothing, D-> only toggles ACTIVATE in OBS mode (the trainer, 2026-12-08), and the knobs, pushed or pulled, close
+ *   the page and act on the page beneath (MainPage's rule for a pushed page that does not handle a knob; section 4 and
+ *   6); turning back shows the page beneath, the Direct To page is gone (section 5). CRSR turns the cursor on again,
+ *   always on a blank field (section 4).
+ * - **OBS mode** (4-39, 4-40; design of session 13, section 7.2; the trainer, 2026-12-08, report-session-13-obs.md,
+ *   section 7), the OBS branches of the KLN 90B's page: each D-> on the page toggles the title between `DIRECT TO:` and
+ *   `ACTIVATE:`, with the cursor on or off; the rest of the page stays the Direct To page's. A Direct To sets the course
+ *   to the direct path's course at the waypoint (#370), or keeps the course held with the aircraft on the waypoint
+ *   (#426); ACTIVATE makes the waypoint active and keeps the true course, so that the deviation is measured through the
+ *   new waypoint and the course shown changes with its variation (#154, #425), a waypoint outside FPL 0 too. With the
+ *   course read from the indicator (4-37) the unit cannot set it: both lay it as read through the new waypoint (#435),
+ *   and a Direct To tells the course to set in the scratchpad, `D>CRS` over the course and its degree sign (4-39,
+ *   figure 4-123; C-1). ENT on a blank field closes the page and changes nothing, under either title (#496; the
+ *   trainer). A page in `ACTIVATE:` whose mode changes to Leg goes back to `DIRECT TO:` (the KLN 90B's `tick`).
  */
 export class DirectToPage extends FourLinePage {
     readonly pageType = null;
@@ -71,6 +101,8 @@ export class DirectToPage extends FourLinePage {
     private default: Facility | null;
     /** The index in FPL 0 of the default's copy (#493); null for a default outside the plan */
     private readonly defaultFplIdx: number | null;
+    /** The title `ACTIVATE:` in OBS mode, toggled by D-> on the page (4-40) */
+    private activateMode: boolean = false;
 
     /**
      * @param props the services
@@ -90,6 +122,7 @@ export class DirectToPage extends FourLinePage {
             this.defaultFplIdx = this.default !== null && activeIdx >= 0 ? activeIdx : null;
         }
         this.children = new UIElementChildren<DirectToChildren>({
+            title: new TextDisplay(DIRECT_TO_TITLE),
             ident: new WaypointEditor(props, {
                 value: () => this.default,
                 empty: DASHES,
@@ -110,7 +143,7 @@ export class DirectToPage extends FourLinePage {
     render(): VNode {
         return (
             <pre>
-                {`  DIRECT TO:    \n${BLANK_ROW}\n    `}{this.children.get('ident').render()}{`       \n${BLANK_ROW}`}
+                {'  '}{this.children.get('title').render()}{`    \n${BLANK_ROW}\n    `}{this.children.get('ident').render()}{`       \n${BLANK_ROW}`}
             </pre>
         );
     }
@@ -140,8 +173,12 @@ export class DirectToPage extends FourLinePage {
         if (this.default !== null) {
             this.fly(this.default, this.defaultFplIdx);
         } else {
-            //3-35: the cancel. The leg of FPL 0 nearest the aircraft becomes active; with FPL 0 empty nothing is
-            this.props.memory.nav.activeWaypoint.cancelDirectTo();
+            //3-35: the cancel. The leg of FPL 0 nearest the aircraft becomes active; with FPL 0 empty nothing is. In OBS
+            //mode, under either title, it changes nothing: the active waypoint, the course and the deviation from the OBS
+            //line through that waypoint all stay (the KLN 89 trainer, 2026-11-25, #496, and 2026-12-08, section 7)
+            if (!this.props.modeController.isObsModeActive()) {
+                this.props.memory.nav.activeWaypoint.cancelDirectTo();
+            }
             this.mainPage.popPage(this);
         }
         return EnterResult.Handled_Keep_Focus;
@@ -157,7 +194,7 @@ export class DirectToPage extends FourLinePage {
      */
     private fly(facility: Facility, fplIdx: number | null): void {
         const coords = this.props.gps.coords;
-        const from = UserFacilityUtils.createFromLatLon(ICAO.value("U", "XX", "", "d"), coords.lat, coords.lon, true);
+        const from = pilotDirectToFrom(coords);
         const activeWaypoint = this.props.memory.nav.activeWaypoint;
         const leg = fplIdx === null ? undefined : activeWaypoint.fpl0.getLegs()[fplIdx];
         if (fplIdx !== null && leg !== undefined && ICAO.valueEquals(leg.wpt.icaoStruct, facility.icaoStruct)) {
@@ -165,7 +202,63 @@ export class DirectToPage extends FourLinePage {
         } else {
             activeWaypoint.directTo(from, facility);
         }
+        if (this.props.modeController.isObsModeActive()) {
+            this.layObsCourse(facility);
+        }
         this.mainPage.showFirstPage('NAV');
+    }
+
+    /**
+     * The course of OBS mode after a Direct To or ACTIVATE, laid through the waypoint just made active (4-39, 4-40; the
+     * KLN 90B's DirectToPage, 5-37 there)
+     * @param facility the waypoint made active
+     */
+    private layObsCourse(facility: Facility): void {
+        const modeController = this.props.modeController;
+        const coords = this.props.gps.coords;
+        const obsIndicator = this.props.indicator.obsMag;
+        if (obsIndicator !== null && modeController.isObsReadFromIndicator()) {
+            //4-39: the unit cannot change a course it reads from the indicator (#435), neither by a Direct To nor by
+            //ACTIVATE. It is still laid, as read, through the new waypoint: the leg from the aircraft that the Direct To
+            //set up is not the course line
+            modeController.setObs(obsIndicator, true);
+            if (!this.activateMode) {
+                //4-39, figure 4-123: the course to set is the direct path's course at the waypoint (#370), or the course
+                //held with the aircraft on the waypoint (#426), shown in the variation of the new waypoint: the number
+                //the pilot would see once it is set
+                const obsTrue = courseAtWaypoint(coords, facility) ?? modeController.getObsTrue();
+                showScratchpad(this.props.bus, [DIRECT_TO_COURSE, `${padInt(roundBearing(modeController.trueToObsMag(obsTrue)), 3)}${DEGREE}`]);
+            }
+        } else if (this.activateMode) {
+            //4-40: ACTIVATE keeps the course and lays it through the new waypoint, so the bar is not recentered (#154). The
+            //course kept is the true one, so the number shown changes with the variation of the new waypoint (the
+            //KLN 89 trainer, 2026-10-25, #425, and 2026-12-08, section 7)
+            modeController.setObsTrueOnUnit(modeController.getObsTrue(), true);
+        } else {
+            //4-39: the course set is the direct path's course at the waypoint, where the deviation is measured, not the
+            //bearing at the aircraft, which differs on a long direct path (#370). With the aircraft on the waypoint there
+            //is no such course, and the course held is kept (#426)
+            modeController.setObsTrueOnUnit(courseAtWaypoint(coords, facility) ?? modeController.getObsTrue(), true);
+        }
+    }
+
+    /**
+     * D-> on the page (MainPage.directToPressed): in OBS mode it toggles the title between `DIRECT TO:` and `ACTIVATE:`,
+     * with the cursor on or off; in Leg mode it does nothing (4-40; the KLN 89 trainer, 2026-12-08, section 7)
+     */
+    public toggleActivate(): void {
+        if (this.props.modeController.isObsModeActive()) {
+            this.activateMode = !this.activateMode;
+        }
+    }
+
+    /** A page in `ACTIVATE:` whose mode changed to Leg goes back to `DIRECT TO:` (the KLN 90B's DirectToPage.tick) */
+    tick(blink: boolean): void {
+        super.tick(blink);
+        if (this.activateMode && !this.props.modeController.isObsModeActive()) {
+            this.activateMode = false;
+        }
+        this.children.get('title').text = this.activateMode ? ACTIVATE_TITLE : DIRECT_TO_TITLE;
     }
 
     /**
@@ -191,6 +284,14 @@ export class DirectToPage extends FourLinePage {
 
     public statusRow(): string | null {
         return this.isCursorActive() ? null : PAGE_ID;
+    }
+
+    /**
+     * The cursor never reaches the mode field here: the outer knob stays on the waypoint field (the KLN 89 trainer,
+     * 2026-12-06 and 2026-12-08; design of session 13, section 8.2)
+     */
+    public hasModeStop(): boolean {
+        return false;
     }
 
     /** NRST pops the page before it pushes the menu, so that CLR on the menu returns to the page beneath (the trainer) */

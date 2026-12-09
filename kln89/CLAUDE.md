@@ -21,14 +21,14 @@ north, desired track or track up, the range with AUTO, the menu with the nearest
 airspaces, the declutter, its status row 3 of groundspeed, ETE, cross-track or DTK, and the scan through FPL 0 that
 sets the Direct To default), OTH 1 (receiver state, GPS altitude, position error), OTH 2 (the satellites, with the
 pilot's deselection), SET 1 (the
-position by coordinates or by a waypoint's ident), SET 2 (date, time, zone), SET 5 (the first character of an ident
-entry), SET 8 (units), SET 12 (the page of fictitious settings, with fast GPS acquisition), APT 1 to 6 (the airport,
-its runways, frequencies and remarks), VOR, NDB and INT 1 and 2, USR 0 to 3 (the user waypoints: their creation,
-position, reference and remarks), OTH 4 (the user waypoints, with deletion, the arrow of the active one, the number
-of a plan that holds one and the refusal to delete either) and OTH 5 (the waypoints with remarks, with deletion),
-SET 4 (turn anticipation), SET 6 (the criteria of the nearest airports), the FPL pages, the ACT pages and the NRST
-menu with every choice are built: the nearest airports, VORs, NDBs, intersections and user waypoints, SUA 1 and SUA 2
-(the five nearest special use
+position by coordinates or by a waypoint's ident), SET 2 (date, time, zone, the magnetic variation), SET 5 (the first
+character of an ident entry), SET 8 (units), SET 12 (the page of fictitious settings, with fast GPS acquisition), APT 1
+to 6 (the airport, its runways, frequencies and remarks), VOR, NDB and INT 1 and 2, USR 0 to 3 (the user waypoints:
+their creation, position, reference and remarks), OTH 4 (the user waypoints, with deletion, the arrow of the active one,
+the number of a plan that holds one and the refusal to delete either) and OTH 5 (the waypoints with remarks, with
+deletion), SET 4 (turn anticipation), SET 6 (the criteria of the nearest airports), the FPL pages, the ACT pages and the
+NRST menu with every choice are built: the nearest airports, VORs, NDBs, intersections and user waypoints, SUA 1 and SUA
+2 (the five nearest special use
 airspaces), the FSS page (the two nearest points of contact with a flight service station) and the CTR page (the
 Center's frequencies at the present position); every other page is a placeholder that names the roadmap session that
 builds it. A waypoint is called up by its ident, with the fill-in of the first matching ident, or
@@ -47,10 +47,11 @@ inside, above or below it, from the five nearest areas within 200 NM, kept in th
 contacts from the nearest airports, and the CTR page looks up the Center every 10 s while it shows. In keyboard mode
 the PC keyboard types into every field. The unit runs the GPS receiver of the core: after an acquisition time it has
 a fix, its clock follows the satellites, and SET 2 and the Initialization page lock the date and the time while it has
-one. Bearings are magnetic by the unit's own model.
+one. Bearings are magnetic by the unit's own model, or by the pilot's variation of SET 2.
 The unit navigates: D-> pushes the Direct To page over any page of the frame, with the waypoint the page shows, else
 the active waypoint, as its default; ENT flies a Direct To from the present position by the KLN 90B's navigation
-engine, which is in the core, cancels it from a blank field, or recenters it. The status column shows the distance to
+engine, which is in the core, cancels it from a blank field, or recenters it. NAV 1's CDI scale is a choice of 5.0,
+1.0 and 0.3 NM in the unit of SET 8. The status column shows the distance to
 the active waypoint and its ident, or the groundspeed on a page that shows the active waypoint (NAV 1, and a waypoint
 page of it, which marks it with the active arrow); before the waypoint the ident or the arrow flashes as the waypoint
 alert. The unit writes the sim's GPS SimVars, by which an autopilot can fly the Direct To. A Direct To survives a
@@ -67,6 +68,17 @@ FPL 0:** it activates the nearest leg after an edit, sequences, anticipates the 
 raises the waypoint alert before each turn and the course message at a turn, and NAV 1 shows the active leg from
 waypoint to waypoint. A Direct To to a waypoint of the plan flies the copy the page shows and continues the plan
 after it, and its cancel returns to the plan.
+**Leg and OBS mode:** OBS switches between the two modes, on both sides of a waypoint, by the engine's rules (4-35 to
+4-39). The mode field in status row 2 shows `Leg` or the OBS course and is a cursor stop in front of the own fields of
+nearly every page (not of the Direct To page, the Duplicate Waypoint page, the approval and the questions of a full plan
+and of a waypoint's type, as the trainer shows them). The OBS course is laid through the active waypoint and held true;
+it is read from the indicator while the unit can read it, and is then display only, and otherwise it is set on the unit
+with the inner knob, the cursor going to it at OBS and at CRSR (ORS 02, 4-37). Without an active waypoint OBS shows
+`No Act` / `Wpt` and switches to the hidden OBS mode (#537). A Direct To in OBS mode lays the course to the waypoint,
+or, with the course read, shows `D>CRS` and the course to set; D-> on the Direct To page toggles `ACTIVATE:`, whose ENT
+makes a waypoint active with the course kept. NAV 1, FPL 0 and NAV 4 show OBS mode as the trainer does. **The magnetic
+variation** (4-46, 4-47, ORS 02) is Auto or a manual value of SET 2, used anywhere, inside the model's coverage too; a
+VOR keeps its published variation, and a power-off of more than 5 minutes drops the manual value.
 The unit drives the outputs to the aircraft that the real one has, each through the port of its interface: the
 deviation, the flag and the TO/FROM output with the real unit's band, the RMI bearing, the WPT and MSG annunciators,
 and the fixed values of the self test while the Self Test page shows. It follows the aircraft's power with the
@@ -74,13 +86,15 @@ ride-through, can be taken out for hot swapping, and takes the runtime overrides
 SimVars. [docs/aircraft-interface.md](docs/aircraft-interface.md) lists every H event, LVar, SimVar and `panel.xml`
 key for aircraft developers.
 The unit tells its messages: the `M` prompt of the status column flashes while a message is unread, MSG shows the
-message page, and the messages so far are the course after a Direct To and at a turn of the plan, the full remark
-store, a last active waypoint or a plan's waypoint that is gone, the stored user data that did not parse
-(`User Data Base Lost`) and the failed self test of a hung boot.
+message page, and the messages so far are the course after a Direct To and at a turn of the plan (in Leg mode, while
+the course is not read), `Adj Nav Crs to` (while the read course is off the desired track), `OBS Waypoint > 200nm`,
+the messages of the magnetic variation, the full remark store, a last active waypoint or a plan's waypoint that is
+gone, the stored user data that did not parse (`User Data Base Lost`) and the failed self test of a hung boot.
 The date, the time offset, the zone, the last position, the units, the SET 5 character, the last waypoint of each
 waypoint page, the user waypoints, the remarks, the criteria of SET 6, the last active waypoint, the flight plans,
 the choice of SET 4 and NAV 4's range, orientation, VOR and airport layers and row 3 choice are kept over a power
-cycle. The unit reads
+cycle; the mode, the OBS course and the CDI scale start afresh at every power-on (Leg, 5.0 NM), and the manual
+variation survives a power-off of 5 minutes or less. The unit reads
 the aircraft's barometer setting, altitude, selected course and heading as values, and the navdata through the core.
 
 For the wiring that takes several files to see, read **[docs/architecture.md](docs/architecture.md)**.
@@ -180,7 +194,9 @@ document of `docs/`, not only in the roadmap.
   repository (the root CLAUDE.md).
 - **Tests** run with Vitest in the stages `unit` (Node, `test/unit/`), `render` (happy-dom, `test/render/`, reads the 23
   by 4 screen) and `flight` (happy-dom, `test/flight/`: an aircraft flown by a pilot over minutes of simulated time,
-  `test/harness/flight/Flight.ts` after the KLN 90B's, over the core's `klncore/testing/flight/`). The harness in
+  `test/harness/flight/Flight.ts` after the KLN 90B's, over the core's `klncore/testing/flight/`; a flight boots with
+`UNREAD_COURSE_PANEL`, `Input.ObsSource` 0, so that the unit does not read the course of the aircraft, which drives
+NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harness in
   `test/harness/` boots the unit headless (`boot.ts`, over the core's navdata fakes, `MemoryFacilityClient` with the
   facilities a test gives, and the core's fake XHR that serves the receiver's files), reads the screen by position as
   text and as a mask of the cell looks (`render/screen.ts`), operates the front panel (`FrontPanel.ts`) and has test
@@ -217,26 +233,33 @@ document of `docs/`, not only in the roadmap.
   manager, the hardware and the memory, the bag holds `gps` (the core's receiver), `unitFormat`, `clock`, `timezones`,
   `airdata`, `indicator`, `database`, `facilityLoader`, `facilityRepository` (the core's repository of the user
   waypoints, which the loader reads them from and the USR pages and OTH 4 change), `referenceAirport`, `scanlists`
-  (the core's `Scanlists`, of which the unit builds the APT, VOR, NDB, INT and user waypoint lists), `magvar` (the
-  core's `KLNMagvar`), `nearestVor` (the nearest VOR of the database, for `Ref` of INT 2 and USR 2), `remarks` (the
-  core's `RemarksManager` over 100 slots of `KLN89BUserRemarkSettings`, whose `REMARK_LINE_LENGTH` is the one place
-  that names the line length), `nearestUtils` (the core's, built with `{vorSearches: false}`, so it opens no VOR
-  session; the boot opens its airspace session in the background, the airport pages use only `getAirspacesAt`, and a
-  call before its init has answered fails) and `nearestLists` (`data/navdata/NearestLists.ts`: the five nearest lists
-  over the core's `NearestList`, APT, VOR, NDB, INT and USR, around `gps.coords`, every 16 s, the order set only by a
-  search; the APT list with the criteria of SET 6, the INT list asking for 30 and dropping the coded terminal points,
-  the USR list over the repository alone, which follows the repository's changes: a search at the next calculation
-  tick, and no waypoint the repository no longer holds in the meantime; the APT list filters again when the altitude
-  unit of SET 8 changes) and `nearestSua` (`data/navdata/NearestSuaList.ts`: the five nearest special use airspaces
-  around `gps.coords`, through a boundary session of its own, every 16 s, the order set only by a search; the types
-  and names by `data/navdata/SuaRules.ts`, the sim's copies and sectors grouped into areas by the core's
-  `AirspaceAreas` with the unit's `SUA_SECTOR_KEY`). **Its radius adapts,** because the sim hands an answer over in
-  one piece and stalls the frame in proportion to its size (a first answer at 100 NM around London stalled about half
-  a second): 25 NM at every power-on and after a jump of more than 10 NM, doubled at once while fewer than five areas
-  lie within it, up to 200 NM, and halved when the fifth lies within half of it. `modeController` is the core's
-  `ModeController` of the navigation engine, whose state is `memory.nav`, the core's `NavState` over FPL 0 of
-  `memory.flightplans` (20 en route legs, 35 in all: `data/flightplan/KLN89BFlightplanSizes.ts`), created once with the
-  restored last active waypoint and
+  (the core's `Scanlists`, of which the unit builds the APT, VOR, NDB, INT and user waypoint lists), `magvar`
+  (`data/navdata/KLN89BMagvar.ts`, the KLN 89's subclass of the core's `KLNMagvar` over `memory.magvar`, a
+  `KLN89BMagvarState` with the manual mode: in Auto the model inside N 74 / S 60 and true north outside it, in manual
+  the pilot's value everywhere and kept inside the coverage, a VOR's published variation for its radials and for the
+  OBS course to it (`referenceMagvar`, `getMagvarForObs`, `usesPublishedVorVariation`), and the manual value for FPL 0's
+  DTK column; APT 4's runway numbers ask the model itself; the pages that measure from a reference ask
+  `props.magvar.referenceMagvar`, never the core's static method), `nearestVor` (the nearest VOR of the database, for
+  `Ref` of INT 2 and USR 2), `remarks` (the core's `RemarksManager` over 100 slots of `KLN89BUserRemarkSettings`, whose
+  `REMARK_LINE_LENGTH` is the one place that names the line length), `nearestUtils` (the core's, built with
+  `{vorSearches: false}`, so it opens no VOR session; the boot opens its airspace session in the background, the airport
+  pages use only `getAirspacesAt`, and a call before its init has answered fails) and `nearestLists`
+  (`data/navdata/NearestLists.ts`: the five nearest lists over the core's `NearestList`, APT, VOR, NDB, INT and USR,
+  around `gps.coords`, every 16 s, the order set only by a search; the APT list with the criteria of SET 6, the INT list
+  asking for 30 and dropping the coded terminal points, the USR list over the repository alone, which follows the
+  repository's changes: a search at the next calculation tick, and no waypoint the repository no longer holds in the
+  meantime; the APT list filters again when the altitude unit of SET 8 changes) and `nearestSua`
+  (`data/navdata/NearestSuaList.ts`: the five nearest special use airspaces around `gps.coords`, through a boundary
+  session of its own, every 16 s, the order set only by a search; the types and names by `data/navdata/SuaRules.ts`, the
+  sim's copies and sectors grouped into areas by the core's `AirspaceAreas` with the unit's `SUA_SECTOR_KEY`). **Its
+  radius adapts,** because the sim hands an answer over in one piece and stalls the frame in proportion to its size (a
+  first answer at 100 NM around London stalled about half a second): 25 NM at every power-on and after a jump of more
+  than 10 NM, doubled at once while fewer than five areas lie within it, up to 200 NM, and halved when the fifth lies
+  within half of it. `modeController` is the core's `ModeController` of the navigation engine, which the OBS button
+  switches through `setExternalObsMode` (the KLN 90B's GPS CRS switch, which also enters the hidden OBS mode;
+  `KLN89BCore` shows its `navMessage` `noActiveWaypoint` as `No Act` / `Wpt`), whose state is `memory.nav`, the core's
+  `NavState` over FPL 0 of `memory.flightplans` (20 en route legs, 35 in all:
+  `data/flightplan/KLN89BFlightplanSizes.ts`), created once with the restored last active waypoint and
   reset in place at every power-on, which first takes that waypoint as `startPageWaypoint` for the first page (#422)
   and drops the Direct To only after a power-off of more than 5 minutes or a memory loss (the core's
   `isLongInterruption`, the KLN 90B's rule). `messageHandler` is the core's `MessageHandler`, which `KLN89BCore` ticks
@@ -302,12 +325,13 @@ document of `docs/`, not only in the roadmap.
   these LVars from `panel.xml`, and `L:KLN90B_ElectricitySimVarIndex` for a name that ends in `:<index>`.
 - **Ticks:** the core's `TickController` runs the display at 250 ms; every fourth tick is the dark phase of every
   flash. The calculation tick of 1 s runs `InputsTick`, in the KLN 90B's order: the core's `IndicatorInputs` (the
-  indicator, then the heading), the receiver, then `Airdata`, and then `KLNMagvar` at the receiver's new position;
+  indicator, then the heading), the receiver, then `Airdata`, and then `KLN89BMagvar` at the receiver's new position;
   after it the five nearest lists, each a calculation tickable that refreshes bearing and distance and searches when
   its period is up or a search was requested, then the SUA list, and last `NearestStateTick`
   (`data/navdata/NearestStates.ts`), which clears the nearest state of a type whose waypoint left its list, whatever
   page shows; then the core's `ModeController` and `NavCalculator`, NAV 3's flight timer (`data/FlightTimer.ts`), the
-  course message (`data/CourseMessage.ts`), and last the message handler. The signal tick of 16 Hz writes
+  course message (`data/CourseMessage.ts`), the lasting messages of the modes and the variation
+  (`data/ModeMessages.ts`), and last the message handler. The signal tick of 16 Hz writes
   `GPS WP CROSS TRK`
   through the core's `SignalOutputFilter`. The inputs read through the unit's `Interconnect` (`src/Interconnect.ts`, the
   ports of the KLN 89's connector, none of which fails). The loops run only while the unit is powered, and so also while the
@@ -325,9 +349,11 @@ document of `docs/`, not only in the roadmap.
   power change. `L:KLN90B_HSI_TF_FLAGS` is 0 flagged, 1 TO, 2 FROM and -1 valid with neither, by the real unit's band
   of 85 degrees (`data/ToFromOutput.ts`, written in `setWpBearing`, the last of the engine's calls in a calculation);
   `L:KLN90B_GPS_WP_BEARING` is the RMI's magnetic bearing; `GPS OBS VALUE` and the mode are written as the KLN 90B
-  writes them. Not written: `GPS WP ETE`, `GPS WP ETA`, `GPS ETE`, `GPS ETA`, an `AnnunTest` and a brightness LVar.
-  The WPT and MSG lamps are written by the status column's display tick (UI, below). `L:KLN90B_Rs232OutputTransmitted`
-  is false at every power change and true from `PageManager.startMainPage`, the end of the boot.
+  writes them. In OBS mode `GPS OBS VALUE` and `GPS WP DESIRED TRACK` carry the OBS course, written at the press and at
+  each click of the course, and the TO/FROM band is taken from it (`test/flight/ObsMode.test.ts`). Not written: `GPS WP
+  ETE`, `GPS WP ETA`, `GPS ETE`, `GPS ETA`, an `AnnunTest` and a brightness LVar. The WPT and MSG lamps are written by
+  the status column's display tick (UI, below). `L:KLN90B_Rs232OutputTransmitted` is false at every power change and
+  true from `PageManager.startMainPage`, the end of the boot.
 - **Receiver:** the core's `GPS` (`klncore/src/gps/`), built by `KLN89BCore` with the platform's measurement strategy,
   antenna attitude and signal random, the option `gpsAltitude`, no take-home mode and `NO_RECEIVER_FAILURES` until the
   failure system comes. The receiver resets itself on the power event, from a subscriber built after it. The
@@ -359,10 +385,31 @@ document of `docs/`, not only in the roadmap.
       waypoint type closes every pushed page and shows page 1 of the type through `MainPage.showFirstPage`. A pushed
       page that closes itself names itself (`MainPage.popPage(page)`), so that a page pushed over it in the meantime
       (the menu) stays. ENT on `SUA?`, `FSS?` or `CTR?` pushes `NearestSuaPage`, `NearestFssPage` or `NearestCtrPage`
-      in the menu's place, pages on the base `NearestResultPage`: no field, no page bar, the page id in the status
-      column's row 3; the outer knob closes them without acting on the page beneath, the pushed inner knob walks their
+      in the menu's place, pages on the base `NearestResultPage`: no field of their own, so CRSR puts the cursor on
+      the mode field `Leg`, no page bar, the page id in the status column's row 3 while the cursor is off; with the
+      cursor off the outer knob closes them without acting on the page beneath and the pushed inner knob walks their
       screens, and NRST over one of them pops it before it pushes the menu (`closesForNearestMenu`), so that CLR on the
       menu returns to the page before the first NRST.
+    - **The mode field and the OBS button** (4-35 to 4-37; design of session 13, sections 7 and 8). The status column
+      owns the one `ModeField` (`controls/ModeField.tsx`, cells 3 to 5 of row 2: `Leg`, or the OBS course as three
+      zero-padded digits; the hidden OBS mode shows `Leg`) and ticks it in every display tick; the shown page's cursor
+      gives only its look. `MainPage` hands it to every page that enters the page area (`FourLinePage.setModeField`: the
+      first page, `pushPage`, `showPage`; `ActPage` and `UserWaypointCreationPage` pass it to the pages they build
+      inside), and the page's `CursorController` holds it as a **leading field** (`setLeadingField`, the index
+      `LEADING`) outside the page's own fields, so that a page's start field and its indices count its own fields only.
+      The outer knob counter-clockwise from the first own field goes to it and stops there; CRSR lands on it on a page
+      without own fields, and in OBS mode on every page that takes it. A page opts out by `hasModeStop()` false (the
+      Direct To, Duplicate Waypoint, approval, make-room and waypoint type pages), and `modeStopNow()` false takes the
+      stop away for a while (NAV 4's open menu); a page that takes the stop needs a controller of its own, since
+      `NO_CURSOR_CONTROLLER` refuses a leading field. On `Leg` the knobs, CLR, ENT and the keys do nothing; on a course
+      set on the unit the inner knob, pushed or pulled, steps it one magnetic degree a click (`stepObs`); a course read
+      from the indicator is read-only, so no stop. **`MainPage.obsPressed`** takes OBS over any page of the frame and
+      over the message page, which it closes first; during the start-up pages it does nothing. Into OBS mode it calls
+      `cursorToCourse`: an open entry closed, the cursor on and on the course, unless the course is read or the page
+      keeps its cursor (`obsMovesCursor()` false: the NRST menu and the pages without the stop). Back to Leg it tells
+      the page (`obsToLeg`: a cursor on the course goes off; the FPL pages turn it off from anywhere).
+      `followHiddenObsMode` in the display tick moves the cursor to the course when the hidden OBS mode gets an active
+      waypoint.
     - The waypoint pages (`WaypointPage` and its APT, VOR, NDB, INT and USR classes, one per slot) keep what they show
       in the volatile memory, per type, with the flag `nearest` of a waypoint reached through the type's nearest list
       (`showNearest`: the menu, the scan into the list, the continuous nearest). The rank is never stored: each display
@@ -384,20 +431,21 @@ document of `docs/`, not only in the roadmap.
       false (NAV 4 in TK up without a track); a page shown stays. Until a session builds a page, its slot is a
       placeholder class from `placeholderPage`.
     - `FourLinePage` (the page area, 16 by 4) and `FullScreenPage` (23 by 4) are the page base classes.
-      `CursorController` finds the fields; the fields so far are `CyclicField`, `Button`, the editors of
-      `controls/editors/` (date, time, latitude, longitude, the local time offset, the remark line of APT 6, the
-      radial and the distance, on `Editor`; and `WaypointEditor`), the selects `ZoneSelect` and `KnobSelect`, the
-      cells of `WaypointSelector`, `BearingField` (the bearing line, `To` and `Fr` by CLR), `DuplicateList`, the
-      satellite number of OTH 2, a field of that page, the rows of the lists of OTH 4 and OTH 5, fields of
-      `WaypointListPage`, `RankField` (the rank, a cursor stop only at rank 1 of APT 1 and APT 2) and `LengthSelect`
-      (the length of SET 6). A page can name the field the cursor goes to when the field under it vanishes
-      (`CursorController.setVanishedFieldTarget`; the waypoint pages name their first ident cell).
+      `CursorController` finds the fields; the fields so far are the frame's `ModeField`, `CyclicField`, `Button`, the
+      editors of `controls/editors/` (date, time, latitude, longitude, the local time offset, the remark line of APT 6,
+      the radial and the distance, the magnetic variation of SET 2, on `Editor`; and `WaypointEditor`), the selects
+      `ZoneSelect` and `KnobSelect`, the cells of `WaypointSelector`, `BearingField` (the bearing line, `To` and `Fr` by
+      CLR), `DuplicateList`, the satellite number of OTH 2, a field of that page, the rows of the lists of OTH 4 and OTH
+      5, fields of `WaypointListPage`, `RankField` (the rank, a cursor stop only at rank 1 of APT 1 and APT 2) and
+      `LengthSelect` (the length of SET 6). A page can name the field the cursor goes to when the field under it
+      vanishes (`CursorController.setVanishedFieldTarget`; the waypoint pages name their first ident cell).
       The prompts of USR 0 are `Button`s. `TextDisplay` is readonly text, not a field. A page may
       change its number of sub-pages while it shows (OTH 2 does) by setting `numPages` in its display tick.
     - `StatusColumn.tsx` holds the status column: the distance to the active waypoint, its ident (flashing during the
-      waypoint alert) or the groundspeed on a page whose `showsActiveWaypoint()` is true, the prompts, the mode, the
-      page id, `*CRSR*` or `*KYBD*`, a page's own row 3 or a field the page lends it (`statusRowField`, NAV 4's row
-      3), and the scratchpad. The message prompt `M` is pulled from the
+      waypoint alert) or the groundspeed on a page whose `showsActiveWaypoint()` is true, the prompts, the mode field,
+      the page id, `*CRSR*` or `*KYBD*`, a page's own row 3 or a field the page lends it (`statusRowField`, NAV 4's row
+      3), and the scratchpad, which takes the degree sign, the Direct To symbol and the arrow besides text
+      (`SCRATCHPAD_GLYPHS`). The message prompt `M` is pulled from the
       handler in every display tick (`messagePrompt`): flashing while a message is unread, steady while only read ones
       are listed, and it wins over the Ent prompt. Its display tick also writes the lamps under every page, the
       full-screen ones included, where the column is only hidden: MSG lit in the phases the prompt is lit and steady
@@ -409,10 +457,16 @@ document of `docs/`, not only in the roadmap.
       page that NRST drops (`closesForNearestMenu`: the Direct To page, the NRST menu and its pages). It lists the
       messages of the moment, newest first and whole, four rows a page, marks a page's messages read in the display
       tick that first shows it, keeps the page bar of the page beneath while it lists one (`keepsPageBar`), and has
-      key rules of its own (`MainPage.onMessagePageEvent`). A message is the core's `Message`, mostly a
-      `OneTimeMessage`, which the handler drops at its next tick once read. The course message after a Direct To is a
-      calculation tickable (`data/CourseMessage.ts`), which also posts it when a sequencing changes the desired track
-      by more than 5 degrees, in Leg mode (B-3); APT 6 and USR 3 list the message of a full remark store beside
+      key rules of its own (`MainPage.onMessagePageEvent`; OBS, D-> and NRST close it and act on the page beneath). A
+      message is the core's `Message`, mostly a `OneTimeMessage`, which the handler drops at its next tick once read.
+      The course message `GPS Course is` after a pilot's Direct To (`isPilotDirectTo` of `data/PilotDirectTo.ts`, not
+      the engine's own Direct Tos of the mode changes) is a calculation tickable (`data/CourseMessage.ts`), which also
+      posts it when a sequencing changes the desired track by more than 5 degrees; in Leg mode only and while the course
+      is not read (B-3), and an unread one keeps the true track and shows it by the variation of the moment. The lasting
+      messages of the modes and the variation are `data/ModeMessages.ts`, a calculation tickable after it that computes
+      a flag per message, which `isConditionValid()` returns: `Adj Nav Crs to` (the KLN 90B's rule of a read course,
+      #434), `OBS Waypoint > 200nm` (`>370 km` in km), `Magnetic Var Invalid`, the two of a manual variation and
+      `Mag Var for Published` / `VOR Being Used`; APT 6 and USR 3 list the message of a full remark store beside
       the scratchpad (`RemarkRows.ts`); the boot posts `WPT xxxxx Deleted` (the last active waypoint, a plan's
       waypoint), `Other WPTs Deleted`, `User Data Base Lost` and the message of a failed self test.
     - **Navigation pages.** D-> pushes `DirectToPage` on the page stack over any page of the frame
@@ -422,19 +476,29 @@ document of `docs/`, not only in the roadmap.
       field while the inner knob is pulled: that copy of the waypoint in FPL 0, #493), else the active waypoint with its index, shown in reverse video with the Ent prompt;
       a blank field shows five
       flashing dashes over its underline. With the cursor on it consumes both knobs; CRSR turns the cursor off (`DIR`,
-      five steady dashes, the default dropped), and then CLR, ENT and D-> do nothing and the knobs, pushed or pulled,
-      close the page and act on the page beneath. ENT on the default flies the copy of FPL 0 it names
+      five steady dashes, the default dropped), and then CLR and ENT do nothing and the knobs, pushed or pulled,
+      close the page and act on the page beneath. D-> on the page does nothing in Leg mode; in OBS mode it toggles the
+      title between `DIRECT TO:` and `ACTIVATE:` (`toggleActivate`, 4-40), with the cursor on or off, and the title goes
+      back when the mode leaves OBS. ENT on the default flies the copy of FPL 0 it names
       (`directToFlightplanIndex`), so the plan continues after it; a typed ident or a stale index flies the waypoint
-      by facility, and ENT on a blank field cancels the Direct To back onto the plan's nearest leg (3-35, 4-12). A
-      Direct To flown closes every pushed page and shows NAV 1. `Nav1Page` (slot NAV 1) has the Direct To symbol, the
-      arrow and the ident during a Direct To, the from ident, the arrow and the to ident on a plan leg, two
-      `CyclicField`s whose texts are functions (the
-      deviation indicator, `Fly` and the CDI scale; `To`, `Fr` and `Vnv Off`), DTK and TK and the ETE; the choices live
-      in the volatile memory. `controls/displays/DeviationIndicator.tsx` draws the indicator in eleven cells from glyphs
-      the font tool composes (`deviationText`). The waypoint pages put the active arrow in cell 7 of row 0
-      (`WaypointPage.arrowCell`) while they show the active waypoint. During the waypoint alert the arrow of NAV 1, of
-      the waypoint page or of FPL 0, or else the ident of the status column, goes dark on the dark tick. `Nav2Page`
-      (slot NAV 2) has
+      by facility, and ENT on a blank field cancels the Direct To back onto the plan's nearest leg (3-35, 4-12), in OBS
+      mode only pops the page (#496). In OBS mode (`layObsCourse`, the KLN 90B's branches) a Direct To lays the course
+      of the direct path at the waypoint (#370, #426), and ACTIVATE keeps the true course through the new waypoint
+      (#154, #425); with the course read from the indicator it is laid as read, and a Direct To shows `D>CRS` / `XXX°`,
+      the course to set (4-39, figure 4-123), drawn as the Direct To symbol and the arrow before `CRS`. A Direct To
+      flown or a waypoint activated closes every pushed page and shows NAV 1. `Nav1Page` (slot NAV 1) has the Direct To
+      symbol, the arrow and the ident during a pilot's Direct To (`isPilotDirectTo`; in OBS mode and after OBS back to
+      Leg on the TO side only the arrow and the ident, #495), the from ident, the arrow and the to ident on a plan leg,
+      two `CyclicField`s whose texts are functions (the deviation indicator, `Fly` and the CDI scale; `To`, `Fr` and
+      `Vnv Off`), DTK and TK and the ETE; the choices live in the volatile memory. The CDI scale shows in the unit of
+      SET 8 (`5.0nm`, `1.0nm`, `.30nm`, `9.3km`, `1.9km`, `.56km`), and the inner knob, pushed or pulled, steps it
+      through the core's `selectableScales` (`klncore/src/data/navdata/CdiScale.ts`) into `memory.nav.xtkScale`
+      (4-40, 4-41). Line 3 shows only `TK` in OBS mode (figure 4-120); the DTK flashes while the course read from the
+      indicator is more than 10 degrees off it (5-12; `data/DesiredTrack.ts`, which NAV 4's row 3 shares).
+      `controls/displays/DeviationIndicator.tsx` draws the indicator in eleven cells from glyphs the font tool composes
+      (`deviationText`). The waypoint pages put the active arrow in cell 7 of row 0 (`WaypointPage.arrowCell`) while
+      they show the active waypoint. During the waypoint alert the arrow of NAV 1, of the waypoint page or of FPL 0, or
+      else the ident of the status column, goes dark on the dark tick. `Nav2Page` (slot NAV 2) has
       a `CyclicField` title that switches the Ref format and the lat/lon format (`memory.nav2Format`); its `Ref` is a
       `WaypointEditor` over the nearest VOR, looked up every 10 s while the page shows, and its radial and distance come
       from `data/ReferenceMeasure.ts`, which INT 2 and USR 2 share. ENT with the cursor off and a fix pushes
@@ -453,7 +517,10 @@ document of `docs/`, not only in the roadmap.
       computed once per calculation tick and at once after an input, and painted when it changed; its text (the range,
       `Menu?`, the menu, the scan field) is on the shifted grid of its map layer, and status row 3 is its field
       (`Nav4Row3Field`). AUTO (`data/Nav4Geometry.ts`, `chooseAutoRange`) covers the active waypoint and the next one
-      of FPL 0. The SUA layer, the declutter, the open menu and AUTO's state are `memory.nav4`.
+      of FPL 0. The SUA layer, the declutter, the open menu and AUTO's state are `memory.nav4`. In OBS mode the map
+      draws the OBS line through the active waypoint, the engine's laid leg extended across the map, and no leg of
+      FPL 0; row 3 skips the DTK, and a row 3 on the DTK turns to the groundspeed, the setting with it, when NAV 4 sees
+      OBS mode (the trainer, 2026-12-08).
     - **Flight plan pages.** `FplPage.tsx` has `Fpl0Page` and `NumberedFplPage` (one class per slot,
       `NUMBERED_FPL_PAGES`), which share the list control `controls/FlightplanList.tsx` (rows by
       `controls/FlightplanRow.tsx`, the window by the pure `controls/FlightplanView.ts`, the column's texts by
@@ -464,13 +531,19 @@ document of `docs/`, not only in the roadmap.
       leg or the Direct To changes. The list owns one `WaypointEditor` and draws its entry in the row; a full plan
       pushes `FplMakeRoomPage` or refuses with `Fpl Is` / ` Full `, and a SID or STAR fly-over fix pushes
       `WaypointTypePage` before the waypoint goes in. Every change goes through the core's `Flightplan`, so the engine
-      (#551) and the store follow it. The column choices are `memory.fplColumn`, `Dis` at every power-on.
+      (#551) and the store follow it. The column choices are `memory.fplColumn`, `Dis` at every power-on. In OBS mode
+      only the active row has a value, in every choice, and cell 7 has the Direct To arrow beside it and no FROM mark
+      (`fpl0CellKind`; the trainer, 2026-12-08); OBS back to Leg turns the cursor off on every FPL page.
     - **ACT pages.** `ActPage` (the one slot of ACT) holds a waypoint page of the active waypoint's type over a state
       of its own (`ActContext`), so that it changes no type's state; the waypoint pages draw the ACT row 0 themselves
       (`WaypointPage.rowZero`, `actValue`) and make their ident fields read-only there (#546). The pushed inner knob
       walks the type's pages and their screens (a one-slot type wraps its screens, `PageTreeController.moveSubpage`),
       the pulled one scans FPL 0, and the page id has the `+` by the shown page's screens (`ACT 1`, `ACT+5`).
     - `Set4Page` (slot SET 4) switches the core's `turnAnticipation` with a `KnobSelect` of `ENABLED` and `DISABLED`.
+    - `Set2Page`'s last field is `Mag Var` (`controls/editors/MagvarEditor.tsx`, 4-47 ORS 02): `Auto`, or the manual
+      value right-aligned in two cells with the degree sign and `E` or `W`. CLR toggles Auto and the last manual value
+      at once; the first inner click opens a digit entry (the tens, the ones, `E`/`W`), whose value applies only at
+      ENT (`KLN89BMagvar.setManualMagvar`).
 - **Settings:** the user settings are saved per aircraft model under `KLN89.<ATC MODEL>.profile_1`: so far the
   power cycles, the barometer setting, the receiver's clock offset, the zone and the offset of LCL, the last position,
   the receiver's almanac and ephemeris records, fast GPS acquisition, the three units of SET 8, the character of SET 5
@@ -496,8 +569,9 @@ document of `docs/`, not only in the roadmap.
   Its keys so far are `Approval` (`VFR`, `EnRoute`, `Approach`; default `Approach`), `Input.AltimeterInterfaced`
   (default true), `Input.ObsSource` (0, 1, 2; default 1), `Input.ElectricitySimVar` (empty by default: the knob alone)
   and `Output.WriteGPSSimVars` (default true); the air data and
-  heading inputs are constants (none) until session 16 gives them keys, and the engine's `obsTarget` (0) and LEG/OBS
-  switch (none) until session 13.
+  heading inputs are constants (none) until session 16 gives them keys. The engine's `obsTarget` is 0 and its LEG/OBS
+  switch absent for good, without a key: the KLN 89's connector has no course output and no LEG/OBS input (IM 2-7,
+  2-8), and OBS is its button (design of session 13, section 2).
 
 ## Conventions
 

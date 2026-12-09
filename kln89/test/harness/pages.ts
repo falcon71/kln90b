@@ -280,12 +280,44 @@ export class ScanTestPage extends FourLinePage {
     }
 }
 
-/** A page without a field */
+/**
+ * A page with one button that does not take the mode field of the status column as a cursor stop
+ * (FourLinePage.hasModeStop), as the Direct To page (design of session 13, section 8.2)
+ */
+export class NoModeStopTestPage extends FourLinePage {
+    readonly pageType = 'NAV';
+    readonly pageNumber = 3;
+    readonly children: UIElementChildren<{ button: Button }>;
+    readonly cursorController: CursorController;
+
+    constructor(props: PageProps) {
+        super(props);
+        this.children = new UIElementChildren({button: new Button('Button', () => undefined)});
+        this.cursorController = new CursorController(this.children);
+    }
+
+    public hasModeStop(): boolean {
+        return false;
+    }
+
+    render(): VNode {
+        return pre(this.children.get('button').render(), rest(6));
+    }
+}
+
+/**
+ * A page without a field and without the stop at the mode field of the frame, as the approval of a waypoint
+ * (FourLinePage.hasModeStop; design of session 13, section 8.2): it has no cursor
+ */
 export class NoFieldTestPage extends FourLinePage {
     readonly pageType = 'CAL';
     readonly pageNumber = 1;
     readonly children = NO_CHILDREN;
     readonly cursorController = NO_CURSOR_CONTROLLER;
+
+    public hasModeStop(): boolean {
+        return false;
+    }
 
     render(): VNode {
         return pre(`No field${rest(8)}`);
@@ -297,7 +329,7 @@ export class ScreensTestPage extends FourLinePage {
     readonly pageType = 'APT';
     readonly pageNumber = 4;
     readonly children = NO_CHILDREN;
-    readonly cursorController = NO_CURSOR_CONTROLLER;
+    readonly cursorController = new CursorController(NO_CHILDREN);
     numPages = 3;
 
     render(): VNode {
@@ -366,7 +398,7 @@ export class MapGridTestPage extends FourLinePage {
     readonly pageType = 'NAV';
     readonly pageNumber = 4;
     readonly children = NO_CHILDREN;
-    readonly cursorController = NO_CURSOR_CONTROLLER;
+    readonly cursorController = new CursorController(NO_CHILDREN);
 
     public hasPageBar(): boolean {
         return false;
@@ -389,7 +421,7 @@ export class ActiveWaypointTestPage extends FourLinePage {
     readonly pageType = 'NAV';
     readonly pageNumber = 1;
     readonly children = NO_CHILDREN;
-    readonly cursorController = NO_CURSOR_CONTROLLER;
+    readonly cursorController = new CursorController(NO_CHILDREN);
 
     public showsActiveWaypoint(): boolean {
         return true;
@@ -405,7 +437,7 @@ export class NoBarTestPage extends FourLinePage {
     readonly pageType = 'NAV';
     readonly pageNumber = 3;
     readonly children = NO_CHILDREN;
-    readonly cursorController = NO_CURSOR_CONTROLLER;
+    readonly cursorController = new CursorController(NO_CHILDREN);
 
     public hasPageBar(): boolean {
         return false;
@@ -421,7 +453,7 @@ export class InnerKnobTestPage extends FourLinePage {
     readonly pageType = 'INT';
     readonly pageNumber = 2;
     readonly children = NO_CHILDREN;
-    readonly cursorController = NO_CURSOR_CONTROLLER;
+    readonly cursorController = new CursorController(NO_CHILDREN);
     /** +1 for a clockwise click, -1 for a counterclockwise one */
     public readonly turns: number[] = [];
 

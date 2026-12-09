@@ -1,11 +1,11 @@
 import {Facility, IcaoValue} from "@microsoft/msfs-sdk";
 import {isLongInterruption, PowerEventData} from "@klncore/PowerEvent";
-import {MagvarState} from "@klncore/data/navdata/KLNMagvar";
-import {NavState} from "@klncore/data/NavState";
+import {isObsMode, NavState} from "@klncore/data/NavState";
 import {Flightplan, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
 import type {FromLeg} from "@klncore/data/flightplan/ActiveWaypoint";
 import {FlightTimerState, freshFlightTimer} from "./FlightTimer";
 import type {FplColumnChoice} from "./flightplan/FplColumn";
+import type {KLN89BMagvarState} from "./navdata/KLN89BMagvar";
 
 /** The choices of the flight plan pages' column: FPL 0's own, and one the numbered plans share */
 export interface FplColumnChoices {
@@ -121,10 +121,14 @@ export class VolatileMemory {
     public nav2Format: 0 | 1 = 0;
 
     /**
-     * The state of KLNMagvar. The KLN 89 has no variation of the pilot's and no OBS mode yet, so nothing in it changes:
-     * the variation is the model's wherever it is valid, and true north elsewhere
+     * The state of KLN89BMagvar: the manual mode and the pilot's value (4-47), and the active waypoint while the unit is
+     * in OBS mode, as the KLN 90B's adapter gives it (KLN90BCore). Its rule for a power-on is in reset()
      */
-    public readonly magvar: MagvarState = {userMagvar: 0, obsWaypoint: () => null};
+    public readonly magvar: KLN89BMagvarState = {
+        userMagvar: 0,
+        manual: false,
+        obsWaypoint: () => isObsMode(this.nav.navmode) ? this.nav.activeWaypoint.getActiveWpt() : null,
+    };
 
     /**
      * Whether this power-on's self test failed: the boot hung before it was done (spec of session 8b, section 7.6). The
@@ -170,7 +174,6 @@ export class VolatileMemory {
         this.nav1Line2 = 0;
         this.nav1Line4 = 0;
         this.nav2Format = 0;
-        this.magvar.userMagvar = 0;
         this.selfTestFailed = false;
         Object.assign(this.flightTimer, freshFlightTimer());
         this.fplColumn.fpl0 = 'dis';
@@ -183,6 +186,10 @@ export class VolatileMemory {
         //of session 8b, section 7.6). The KLN 89 trainer models no time off, so it dropped it at every relaunch (#422)
         if (isLongInterruption(evt)) {
             this.nav.activeWaypoint.dropDirectTo();
+            //The manual variation is dropped after the same 5 minutes and Auto returns; a shorter interruption keeps it
+            //(4-47, Rev 4; design of session 13, section 10.1)
+            this.magvar.manual = false;
+            this.magvar.userMagvar = 0;
         }
         this.nav.resetForPowerOn();
     }
