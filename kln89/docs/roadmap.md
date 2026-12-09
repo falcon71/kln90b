@@ -2027,21 +2027,6 @@ What a session could not finish, under the session that will take it.
 - `Altitude Fail` raised by a failed encoder: it is listed now only for a unit approved for IFR without an altitude
   input, a constant of the configuration (design of session 14, section 13).
 
-**No session: a look in the sim.** The maintainer's next look at the KLN 89 in an aircraft, for what the tests cannot
-show (session 8b, design section 7.6): whether the dashes he saw on the waypoint pages in the sim are gone now that the
-boot waits for the last active waypoint, and how long the Power-On page of a start with the engine running stays while
-the sim's facility database initializes. And NAV 4 as the unit draws it, of which only the probes of its design were
-seen (design of session 12, section 4): the dots of `DotPainter` beside the font's, the canvas in the map layer, the
-text on the shifted grid with its underline, and the paint when the grid changed.
-
-**No session: the KLN 90B's wiki.** #579 gave the released KLN 90B the LVar `L:KLN90B_AltAlert` (its LVar comment
-links the page). The maintainer adds it to the wiki's page "External Annunciators" (session 14).
-
-**Known limit: a late end of a dropped tone** (the review of session 14). When the bound drops the rest of a pattern
-and the sim reports the end of the dropped tone later, the core's `AudioGenerator` counts that end against the next
-pattern, which then plays its next tone one end early. It cannot keep the lamp lit, and an aircraft without the sound
-reports no end at all; the class comment says so.
-
 **No source: a searching receiver on OTH 2.** Whether a searching KLN 89 lists the satellites it searches on OTH 2 is
 not known from any source (see "Against the plan" of block 3). The list of a unit with a fix looked right to the
 maintainer in the sim (2026-12-05); a searching one cannot be seen there, because the unit gets its fix quickly, and
@@ -2050,15 +2035,6 @@ the tests hold what it shows.
 **No session: a test.** No test of the core pins the `syncLastKnownPosition` call of `GPS.initializePosition`; the
 KLN 90B's `ReceiverInit.test.ts` holds it.
 
-**Accepted as it is (the maintainer, 2026-12-05):** the start-up runs on `Date.now()` like the ticks, so it keeps
-running while the sim is paused. And pressure altitude 0 at the default barometer setting of 29.92 inHg shows -1 ft on
-the Self Test page, because the core's conversion uses the exact standard pressure 29.92126; that is the KLN 90B's
-code and the same there, and it gets no issue.
-
-**Known limit: terminal fixes on the ACT row** (the maintainer, 2026-12-08). Terminal fixes in FPL 0 (a runway fix,
-an arc's intercept) show on the INT pages with `I` in cell 18 of the ACT row, where the trainer showed the approach's
-terminal waypoint `D029Ui` as `T` (the trainer record, 2026-11-26; `IntPage.tsx`, `actValue`). The sim's navdata does
-not tell such a fix apart, so the unit cannot give it its letter.
 
 **Known limit: a VOR behind the localizers.** The VOR page ident loads its candidates one by one, up to the 100
 answers (`WaypointSelector.tsx`), so after a click to `I` on VOR 1 a real VOR behind the first 100 answers that

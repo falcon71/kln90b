@@ -145,6 +145,13 @@ describe('the stylesheet', () => {
         expect(rule(css, '.keyboard::selection')).toEqual({background: 'transparent'});
     });
 
+    it('lays the text that loads the fonts in the base font and the size of a text row, invisible', () => {
+        expect(rule(css, '.font-preload')).toEqual({
+            'position': 'absolute', 'left': '0', 'top': '0', 'font-family': 'KLN89B, monospace', 'font-size': '54px',
+            'line-height': '54px', 'white-space': 'pre', 'color': 'transparent', 'pointer-events': 'none',
+        });
+    });
+
     it('makes a text row nine dot rows high, with the font size as the height of the cell', () => {
         expect(rule(css, '[data-row], .page-bar')).toEqual({
             'position': 'absolute', 'margin': '0', 'padding': '0', 'font-size': '54px', 'line-height': '54px',

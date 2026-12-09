@@ -83,6 +83,12 @@ The build writes the font files into `Assets/` of the package; none is committed
 The four fonts of the cells have the same characters, so a class changes how a field looks and its text stays the
 same. The NAV 4 map has no font: it is drawn dot by dot on a canvas grid, with the pictures of `font/map.glyphs`.
 
+**Every font is loaded at the start.** The sim loads a font file only once some text uses it; until it has, the text
+stands in a fallback font for a moment, and the whole screen shifts (the maintainer in the sim, 2026-12-09). So the
+panel holds a letter in each of the four fonts in `.font-preload`, transparent text outside the lit layer and the
+display (`src/controls/PageContainer.tsx`), which emits nothing and which the screen reader does not see. It must not
+be hidden by `display: none`, for which a browser loads no font.
+
 ### How a font file is made
 
 A font has 1080 units per em and a cell of nine dot rows is one em high, so **the font size is the height of a text

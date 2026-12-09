@@ -1148,9 +1148,12 @@ describe('NAV 4: scan (the KLN 89 trainer, 2026-12-08, section 9 and dump H; des
         const pulled = mapRows();
         expect(part(pulled, 70, 31, 111, 39)).toEqual(Array(9).fill('.'.repeat(42)));
         expect(outsideBox(pulled)).toEqual(outsideBox(before));
-        // Steady (a call: the trainer's dumps show it lit, the report names no flash)
+        // The ident flashes, its characters dark on the dark tick, the underline lit (the maintainer in the trainer,
+        // 2026-12-09)
         const read = await looks(unit);
-        expect(read.darkMap[3].substring(17)).toBe('UUUUUU');
+        expect(read.map[3].substring(17)).toBe('FA    ');
+        expect(read.litMap[3].substring(17)).toBe('UUUUUU');
+        expect(read.darkMap[3].substring(17)).toBe('uuuuuu');
 
         // Pushed in: the field goes and the map comes back in its box
         unit.panel.pushScan();
@@ -1247,7 +1250,7 @@ describe('NAV 4: scan (the KLN 89 trainer, 2026-12-08, section 9 and dump H; des
         await unit.ticks();
         expect(mainPage(unit).getPage()).toBeInstanceOf(Nav4Page);
         expect(field(unit)).toBe('FA    ');
-        expect(fieldMask(unit)).toBe('UUUUUU');
+        expect((await looks(unit)).litMap[3].substring(17)).toBe('UUUUUU');
         expect(shown(unit)).toEqual(['FA', null]);
 
         // The pulled knob that closes the Direct To page with its cursor off steps NAV 4's field from the active

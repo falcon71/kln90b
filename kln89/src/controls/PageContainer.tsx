@@ -80,6 +80,12 @@ export class PageContainer extends DisplayComponent<PageContainerProps> implemen
                 <div class="glow">
                     <div ref={this.containerRef} class="screen"></div>
                 </div>
+                {/*Text in each of the four fonts, which nothing shows: Coherent GT loads a font file only once text uses
+                it, and until then a page's text stands in a fallback font for a moment and shifts (the maintainer in the
+                sim, 2026-12-09). Outside the display, so the screen reader never reads it*/}
+                <div class="font-preload">
+                    <span>A</span><span class="inverted">A</span><span class="underlined">A</span><span class="underline-only">A</span>
+                </div>
                 <div class="cells"></div>
                 <input class="keyboard" ref={this.keyboardRef}></input>
                 <PanelXmlErrorPage bus={this.props.bus}></PanelXmlErrorPage>
