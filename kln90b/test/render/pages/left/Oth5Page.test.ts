@@ -38,6 +38,13 @@ describe('OTH 5 page', () => {
         expect(Screen.read().rows('L')[1]).toBe('FOB   99999');
     });
 
+    // A call: the KLN 90B passes 99999 as the largest entry (#531), through the unit's own sensors
+    it('clamps an entry on the unit own fuel computer to 99999 (#531)', async () => {
+        const unit = await bootUnit({panelXml: panelXml(fuelComputer({unit: 'LB', fob: false}))});
+        unit.props.sensors.in.fuelComputer.enterFob(123456);
+        expect(unit.props.sensors.in.fuelComputer.fob).toBe(99999);
+    });
+
     it('shows a transmitted fuel on board of 99999 unchanged (#531)', async () => {
         const unit = await bootUnit({panelXml: panelXml(fuelComputer({unit: 'LB', fob: true}))});
         unit.env.sim.set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', 99999);

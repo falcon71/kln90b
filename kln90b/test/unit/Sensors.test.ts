@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import {beforeEach, describe, expect, it} from 'vitest';
-import {EventBus} from '@microsoft/msfs-sdk';
+import {EventBus, UserSettingManager} from '@microsoft/msfs-sdk';
 import {FuelComputer} from '../../src/Sensors';
 import {Interconnect, NO_FAILURES, PortFailureSource} from '../../src/Interconnect';
 import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from '../../src/settings/KLN90BPlaneSettings';
-import {KLN90BUserSettings} from '../../src/settings/KLN90BUserSettings';
+import {KLN90BUserSettings, KLN90BUserSettingsTypes} from '../../src/settings/KLN90BUserSettings';
 import {fuelComputer, panelXml} from '../harness/panelXml';
 import {simEnv} from '../harness/sim/install';
 
@@ -27,7 +27,9 @@ function fobFor(unit: string, type: string): number {
     // The fuel computer reads the number of engines in its constructor, so the sim has them before it is built
     simEnv().sim.set('NUMBER OF ENGINES', 'number', 1);
     simEnv().sim.set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', POUNDS_ON_BOARD);
-    const computer = new FuelComputer(settings, new Interconnect(settings), new KLN90BUserSettings(new EventBus()));
+    //Through the interface, as SensorsIn does: only it widens to the core's settings
+    const userSettings: UserSettingManager<KLN90BUserSettingsTypes> = new KLN90BUserSettings(new EventBus());
+    const computer = new FuelComputer(settings, new Interconnect(settings), userSettings, {maxFob: 99999});
     computer.tick();
     return computer.fob!; //Not null: nothing fails here
 }
@@ -89,7 +91,7 @@ describe('FuelComputer, an entered fuel on board (#530)', () => {
     const build = (fob = false, fuelUsed = true) => {
         panel = new KLN90BPlaneSettingsParser().parsePlaneSettings(
             new DOMParser().parseFromString(panelXml(fuelComputer({unit: 'LB', fob, fuelUsed})), 'text/xml'));
-        return new FuelComputer(panel, new Interconnect(panel, failures), userSettings);
+        return new FuelComputer(panel, new Interconnect(panel, failures), userSettings as UserSettingManager<KLN90BUserSettingsTypes>, {maxFob: 99999});
     };
     const used = (pounds: number) => {
         simEnv().sim.set('GENERAL ENG FUEL USED SINCE START:1', 'pounds', pounds);
@@ -233,6 +235,12 @@ describe('FuelComputer, an entered fuel on board (#530)', () => {
         computer.enterFob(100000);
         expect(computer.fob).toBe(99999);
         expect(storedFob()).toBe(99999);
+    });
+
+    it('clamps an entry to the maximum its unit passes in, not to a fixed value (a call: the option of the core class)', () => {
+        const small = new FuelComputer(panel, new Interconnect(panel, failures), userSettings as UserSettingManager<KLN90BUserSettingsTypes>, {maxFob: 500});
+        small.enterFob(1000);
+        expect(small.fob).toBe(500);
     });
 
     it('leaves a transmitted fuel on board alone', () => {

@@ -1,4 +1,7 @@
-import {FuelType, FuelUnit, KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
+import {KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
+import {FuelComputerOptions, FuelComputerSettings, FuelType, FuelUnit} from "@klncore/inputs/FuelComputerSettings";
+import {AircraftInputPorts} from "@klncore/inputs/InputPort";
+import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
 import {
     EventBus,
     Facility,
@@ -96,13 +99,13 @@ export class FuelComputer implements CalcTickable {
     public static readonly IMP_GALLON_FUEL_JETB = new SimpleUnit(UnitFamily.Weight, 'imperial gallon', 3.5408);
     private static readonly LITER_FUEL_JETB = new SimpleUnit(UnitFamily.Weight, 'liter', 0.7789);
 
-    constructor(private readonly options: KLN90PlaneSettings, private readonly interconnect: Interconnect,
-                private readonly userSettings: KLN90BUserSettings) {
+    constructor(private readonly options: FuelComputerSettings, private readonly ports: AircraftInputPorts,
+                private readonly userSettings: UserSettingManager<CoreUserSettingsTypes>, private readonly fuelOptions: FuelComputerOptions) {
         this.restoreEnteredFob();
         if (this.options.input.fuelComputer.isInterfaced) {
             //Real unit: RS-232 IN, fuel/air data formats B, C and D. A single-engine aircraft sends asterisks in all
             //engine one and engine two fields (Installation manual A-11). Format A has no engine fields at all
-            this.realNumberOfEngines = this.interconnect.rs232In.read('NUMBER OF ENGINES', SimVarValueType.Number);
+            this.realNumberOfEngines = this.ports.rs232In.read('NUMBER OF ENGINES', SimVarValueType.Number);
             this.numberOfEngines = this.realNumberOfEngines === 2 ? 2 : 1;
         }
     }
@@ -113,7 +116,7 @@ export class FuelComputer implements CalcTickable {
         }
 
         //Once per tick, not per SimVar (#458)
-        const isReceiving = this.interconnect.rs232In.isReceiving;
+        const isReceiving = this.ports.rs232In.isReceiving;
         let targetUnit: Unit<UnitFamily.Weight>;
 
         switch (this.options.input.fuelComputer.unit) {
@@ -168,7 +171,7 @@ export class FuelComputer implements CalcTickable {
         //No ARINC 429 label carries fuel
         //A failed input leaves it missing, and a FOB the pilot entered is not a received value (#458)
         if (this.options.input.fuelComputer.fobTransmitted) {
-            this.fob = isReceiving ? UnitType.POUND.convertTo(this.interconnect.rs232In.read('FUEL TOTAL QUANTITY WEIGHT EX1', SimVarValueType.Pounds), targetUnit) : null;
+            this.fob = isReceiving ? UnitType.POUND.convertTo(this.ports.rs232In.read('FUEL TOTAL QUANTITY WEIGHT EX1', SimVarValueType.Pounds), targetUnit) : null;
         }
 
         if (!isReceiving) {
@@ -184,28 +187,28 @@ export class FuelComputer implements CalcTickable {
         if (this.realNumberOfEngines === 2) {
             //Real unit: RS-232 IN, formats B, C and D: engine one fuel flow bytes 17-22, engine two bytes 24-29
             //(Installation manual A-11)
-            this.fuelFlow1 = UnitType.POUND.convertTo(this.interconnect.rs232In.read('ENG FUEL FLOW PPH:1', SimVarValueType.PPH), targetUnit);
-            this.fuelFlow2 = UnitType.POUND.convertTo(this.interconnect.rs232In.read('ENG FUEL FLOW PPH:2', SimVarValueType.PPH), targetUnit);
+            this.fuelFlow1 = UnitType.POUND.convertTo(this.ports.rs232In.read('ENG FUEL FLOW PPH:1', SimVarValueType.PPH), targetUnit);
+            this.fuelFlow2 = UnitType.POUND.convertTo(this.ports.rs232In.read('ENG FUEL FLOW PPH:2', SimVarValueType.PPH), targetUnit);
 
             //Real unit: RS-232 IN, formats B, C and D: engine one fuel used bytes 38-43, engine two bytes 45-50
             //(Installation manual A-11)
             if (this.options.input.fuelComputer.fuelUsedTransmitted) {
-                this.fuelUsed1 = UnitType.POUND.convertTo(this.interconnect.rs232In.read('GENERAL ENG FUEL USED SINCE START:1', SimVarValueType.Pounds), targetUnit);
-                this.fuelUsed2 = UnitType.POUND.convertTo(this.interconnect.rs232In.read('GENERAL ENG FUEL USED SINCE START:2', SimVarValueType.Pounds), targetUnit);
+                this.fuelUsed1 = UnitType.POUND.convertTo(this.ports.rs232In.read('GENERAL ENG FUEL USED SINCE START:1', SimVarValueType.Pounds), targetUnit);
+                this.fuelUsed2 = UnitType.POUND.convertTo(this.ports.rs232In.read('GENERAL ENG FUEL USED SINCE START:2', SimVarValueType.Pounds), targetUnit);
             }
         } else {
             //Real unit: RS-232 IN, total fuel flow: format A bytes 8-11, formats B, C and D bytes 10-15 (Installation
             //manual A-10)
             this.fuelFlow1 = 0;
             for (let i = 1; i <= this.realNumberOfEngines; i++) {
-                this.fuelFlow1 += UnitType.POUND.convertTo(this.interconnect.rs232In.read(`ENG FUEL FLOW PPH:${i}`, SimVarValueType.PPH), targetUnit);
+                this.fuelFlow1 += UnitType.POUND.convertTo(this.ports.rs232In.read(`ENG FUEL FLOW PPH:${i}`, SimVarValueType.PPH), targetUnit);
             }
 
             //Real unit: RS-232 IN, formats B, C and D, total fuel used bytes 31-36 (Installation manual A-11)
             if (this.options.input.fuelComputer.fuelUsedTransmitted) {
                 this.fuelUsed1 = 0;
                 for (let i = 1; i <= this.realNumberOfEngines; i++) {
-                    this.fuelUsed1 += UnitType.POUND.convertTo(this.interconnect.rs232In.read(`GENERAL ENG FUEL USED SINCE START:${i}`, SimVarValueType.Pounds), targetUnit);
+                    this.fuelUsed1 += UnitType.POUND.convertTo(this.ports.rs232In.read(`GENERAL ENG FUEL USED SINCE START:${i}`, SimVarValueType.Pounds), targetUnit);
                 }
             }
         }
@@ -249,7 +252,7 @@ export class FuelComputer implements CalcTickable {
      * The pilot's entry on OTH 5, 0 to 99999 (5-40, #531). Kept over a power cycle (#530)
      */
     public enterFob(fob: number): void {
-        this.fob = Math.max(Math.min(fob, 99999), 0);
+        this.fob = Math.max(Math.min(fob, this.fuelOptions.maxFob), 0);
         this.storeEnteredFob();
     }
 
@@ -331,7 +334,7 @@ export class SensorsIn implements CalcTickable {
             onSystemTimeUpdated: () => messageHandler.addMessage(new OneTimeMessage(["SYSTEM TIME UPDATED", "TO GPS TIME"])),
             onPositionDiffers: () => messageHandler.addMessage(new OneTimeMessage(["POSITION DIFFERS FROM", "LAST POSITION BY > 2NM"])),
         }, () => this.airdata.getIndicatedAlt(), gpsMeasurement, antenna, signalRandom, failures);
-        this.fuelComputer = new FuelComputer(options, interconnect, userSettings);
+        this.fuelComputer = new FuelComputer(options, interconnect, userSettingManager, {maxFob: 99999});
         //Pages and selectors built before the first tick (a force-ready start) see the heading input already (#458)
         this.indicator = new IndicatorInputs(options, interconnect);
     }
