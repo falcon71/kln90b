@@ -92,7 +92,7 @@ describe('the error page', () => {
         expect(unit.screen.text()[3]).toBe('FPL 0 |                ');
         unit.panel.outer(1);
         await unit.ticks();
-        expect(unit.screen.text()[3]).toBe('CAL 1 |                ');
+        expect(unit.screen.text()[3]).toBe('CAL 1 | 000kt ETE -:-- ');
         expect(isShown('.errorpage')).toBe(false);
         expect(unit.errors).toHaveLength(1);
     });

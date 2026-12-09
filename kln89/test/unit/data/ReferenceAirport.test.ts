@@ -41,7 +41,7 @@ describe('ReferenceAirportSearch', () => {
 
     it('takes a manual variation for the airport: the radial 090 true is 070 magnetic with 20 E (4-47; design of session 13, section 3b)', async () => {
         coreSimEnv().magvar = () => -7;
-        const manual = new KLN89BMagvar(() => ({lat: 0, lon: 0}), {userMagvar: 20, manual: true, obsWaypoint: () => null});
+        const manual = new KLN89BMagvar(() => ({lat: 0, lon: 0}), {userMagvar: 20, manual: true, setSincePowerOn: true, obsWaypoint: () => null});
         const found = await searchOver([airport('NEAR', 0, 10)], [], manual).find(0, 11);
         expect(found!.radialMag).toBe(70);
     });

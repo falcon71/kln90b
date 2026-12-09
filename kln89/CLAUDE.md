@@ -26,8 +26,8 @@ character of an ident entry), SET 8 (units), SET 12 (the page of fictitious sett
 to 6 (the airport, its runways, frequencies and remarks), VOR, NDB and INT 1 and 2, USR 0 to 3 (the user waypoints:
 their creation, position, reference and remarks), OTH 4 (the user waypoints, with deletion, the arrow of the active one,
 the number of a plan that holds one and the refusal to delete either) and OTH 5 (the waypoints with remarks, with
-deletion), SET 4 (turn anticipation), SET 6 (the criteria of the nearest airports), SET 9 (the altitude alert), the FPL
-pages, the ACT pages and the
+deletion), SET 4 (turn anticipation), SET 6 (the criteria of the nearest airports), SET 9 (the altitude alert),
+CAL 1 to 8 (the calculator, below), the FPL pages, the ACT pages and the
 NRST menu with every choice are built: the nearest airports, VORs, NDBs, intersections and user waypoints, SUA 1 and SUA
 2 (the five nearest special use
 airspaces), the FSS page (the two nearest points of contact with a flight service station) and the CTR page (the
@@ -92,6 +92,17 @@ line 4 shows the same. SET 9 switches the altitude alert, its warn band and its 
 without `Output.AltitudeAlertEnabled`. With it and an altitude input the unit sounds three tones 1000 ft before the
 selected altitude, two on reaching it and four on leaving the warn band, through the aircraft's `kln_short_beep`, and
 five at the approval of the Self Test page, whose barometer is a field with an altitude input.
+**The calculator pages** CAL 1 to CAL 8 (4-21 to 4-30) never change navigation. CAL 1 and CAL 2 share one trip: in Wpt
+mode between two waypoints entered with the approval, either of which CLR turns into `P.Pos` and back, in Fpl mode
+along the whole of a plan; they show the magnetic bearing, the distance, the ESA and the ETE at an entered groundspeed,
+and CAL 2 the fuel required from a fuel flow and a reserve. CAL 3 has the time in the system zone, an alarm set by the
+time of day or by an interval, which posts `Timer Expired`, and the time elapsed since the power-on, which CLR resets.
+CAL 4 gives the pressure altitude from an indicated altitude and a barometer of its own, CAL 5 the density altitude
+of the standard atmosphere, CAL 6 the TAS; CAL 4's pressure altitude goes to CAL 5 and 6 and CAL 6's TAS to CAL 7
+whenever that page shows. CAL 7 gives the wind from the TAS and an entered heading against the GPS track and
+groundspeed, and the head- or tailwind as the groundspeed less the TAS (the trainer). CAL 8 gives the sunrise and
+sunset at the destination or an entered waypoint, on a date and in a zone of its own. Every value with a unit takes it
+from SET 8 and is computed from the value shown.
 The unit drives the outputs to the aircraft that the real one has, each through the port of its interface: the
 deviation, the flag and the TO/FROM output with the real unit's band, the RMI bearing, the WPT and MSG annunciators,
 the altitude alert annunciator and the volume of its tones, and the fixed values of the self test while the Self Test
@@ -102,15 +113,19 @@ key for aircraft developers.
 The unit tells its messages: the `M` prompt of the status column flashes while a message is unread, MSG shows the
 message page, and the messages so far are the course after a Direct To and at a turn of the plan (in Leg mode, while
 the course is not read), `Adj Nav Crs to` (while the read course is off the desired track), `OBS Waypoint > 200nm`,
-the messages of the magnetic variation, `Vnv Alert`, `Altitude Fail` (approved for IFR without an altitude input),
-the full remark store, a last active waypoint or a plan's waypoint that is
-gone, the stored user data that did not parse (`User Data Base Lost`) and the failed self test of a hung boot.
+the messages of the magnetic variation (those of a manual value only once one was set since the power-on),
+`Vnv Alert`, `Altitude Fail` (approved for IFR without an altitude input), `Timer Expired`, the full remark store, a
+last active waypoint or a plan's waypoint that is gone, the stored user data that did not parse
+(`User Data Base Lost`) and the failed self test of a hung boot.
 The date, the time offset, the zone, the last position, the units, the SET 5 character, the last waypoint of each
 waypoint page, the user waypoints, the remarks, the criteria of SET 6, the last active waypoint, the flight plans,
 the choice of SET 4, NAV 4's range, orientation, VOR and airport layers and row 3 choice, SET 9's alert, warn band and
-volume, and ALT 2's groundspeed and entered indicated altitude are kept over a power cycle; the mode, the OBS course
-and the CDI scale start afresh at every power-on (Leg, 5.0 NM), and so do VNAV and ALT 2's other inputs, and the
-manual variation survives a power-off of 5 minutes or less. The unit reads
+volume, ALT 2's groundspeed and entered indicated altitude, and the inputs of CAL 1, 2 and 4 to 7 (the trip with its
+waypoints, groundspeed, fuel flow and reserve, CAL 4's altitude and barometer, the pressure altitude, temperature and
+CAS of CAL 5 and 6, CAL 7's TAS and heading) are kept over a power cycle; the mode, the OBS course
+and the CDI scale start afresh at every power-on (Leg, 5.0 NM), and so do VNAV and ALT 2's other inputs, CAL 3's alarm
+and elapsed time, CAL 8 and the page shown within CAL, and the manual variation survives a power-off of 5 minutes or
+less, without its message. The unit reads
 the aircraft's barometer setting, altitude, selected course and heading as values, and the navdata through the core.
 
 For the wiring that takes several files to see, read **[docs/architecture.md](docs/architecture.md)**.
@@ -155,6 +170,11 @@ document of `docs/`, not only in the roadmap.
   line has 16 cells, not the 14 of 3-50 (`REMARK_LINE_LENGTH`); APT 4 lists every runway, not up to five (3-48); a
   remark cleared to blank lines is kept until the list of OTH 5 deletes it. The KLN 90B followed the last two
   (#566, #567); its remark lines stay 11 characters, its screen's.
+- **What the trainer keeps over a relaunch is the unit's non-volatile memory** (the maintainer, 2026-12-09, session
+  15): a value the trainer keeps between launches of the program is a user setting of the unit, one it resets is
+  volatile and starts afresh at the power-on. The trainer does not model the time the unit is off, so a rule that
+  depends on it (the manual variation of 4-47, the Direct To over a power-off of 5 minutes or less) comes from the
+  guide.
 - **A remark goes with its waypoint** (3-57, 3-66; the trainer, 2026-12-05): deleting a user waypoint on OTH 4
   deletes its remark, and once after each boot a remark whose waypoint no longer exists is dropped (a user waypoint
   the repository lacks, a waypoint of the data base its ident search no longer finds; a search that fails keeps the
@@ -286,7 +306,14 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   angle to the vertical speed and the groundspeed) over `memory.vnav`, the engine's state and FPL 0, with the kept
   settings `vnavGroundspeed` and `vnavFromAltitude`. `msa` is the core's grid of the minimum safe altitudes, loaded in
   the background through the pending calls (`msa.json`, which the build copies from `klncore/assets/`), and
-  `altitudeMinimums` (`data/AltitudeMinimums.ts`) computes ALT 1's MSA and ESA from it. Before it builds the scan lists,
+  `altitudeMinimums` (`data/AltitudeMinimums.ts`) computes ALT 1's MSA and ESA from it. `trip` is the trip of CAL 1
+  and CAL 2 (`data/Trip.ts`): over the kept settings `calTrip*` and the facilities of its two ends in `memory.cal`,
+  which every power-on loads again in the background (`Trip.restore`, `_____` until loaded), it computes the bearing,
+  the distance by the waypoint pages' `greatCircleNm` and the ESA from the same grid, or the whole of a plan in Fpl
+  mode, while a page asked within 2 s; a user waypoint deleted under it empties its end, one moved is followed.
+  `calTimers` (`data/CalTimers.ts`) is CAL 3's alarm and elapsed time over `memory.cal` and the clock, which posts
+  `Timer Expired` when the clock reaches the armed alarm's minute and counts one elapsed minute per change of the
+  clock's minute, so that a jump of the clock fires no alarm and counts one. Before it builds the scan lists,
   the boot restores the
   user waypoints from their slots into the repository (`UserWaypointPersistor`, which then saves every change), then
   the plans and the last active waypoint, and then lets the remark store drop the remarks of missing waypoints (#563).
@@ -350,9 +377,10 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
 - **Ticks:** the core's `TickController` runs the display at 250 ms; every fourth tick is the dark phase of every
   flash. The calculation tick of 1 s runs `InputsTick`, in the KLN 90B's order: the core's `IndicatorInputs` (the
   indicator, then the heading), the receiver, then `Airdata`, and then `KLN89BMagvar` at the receiver's new position;
-  after it the core's `AltAlert` (the altitude alert, over `memory.altAlert` and ALT 2's selected altitude), the five
-  nearest lists, each a calculation tickable that refreshes bearing and distance and searches when
-  its period is up or a search was requested, then the SUA list, and last `NearestStateTick`
+  after it `CalTimers`, which sees this second's clock, and `Trip`, which follows `P.Pos` to the receiver's new
+  position, then the core's `AltAlert` (the altitude alert, over `memory.altAlert` and ALT 2's selected altitude),
+  the five nearest lists, each a calculation tickable that refreshes bearing and distance and searches when its
+  period is up or a search was requested, then the SUA list, and last `NearestStateTick`
   (`data/navdata/NearestStates.ts`), which clears the nearest state of a type whose waypoint left its list, whatever
   page shows; then the core's `ModeController` and `NavCalculator`, then `Vnav`, which reads this second's distances,
   `VnavAlert` and `AltitudeMinimums`, NAV 3's flight timer (`data/FlightTimer.ts`), the course message
@@ -468,8 +496,10 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
       `CursorController` finds the fields; the fields so far are the frame's `ModeField`, `CyclicField`, `Button`, the
       editors of `controls/editors/` (date, time, latitude, longitude, the local time offset, the remark line of APT 6,
       the radial and the distance, the magnetic variation of SET 2, on `Editor`; and `WaypointEditor`), the selects
-      `ZoneSelect` and `KnobSelect`, `StepField` (a whole value the inner knob steps at once, whose page owns the rule:
-      ALT 1, ALT 2, SET 9 and the Self Test page's barometer), the cells of `WaypointSelector`, `BearingField` (the
+      `ZoneSelect` (over a `ZoneSetting`: the system zone of `Timezones`, or CAL 8's own) and `KnobSelect`, `StepField`
+      (a whole value the inner knob steps at once, whose page owns the rule: ALT 1, ALT 2, SET 9, the Self Test page's
+      barometer and the CAL pages), `ClrField` (a field on which only CLR acts: CAL 3's `Elapsed`) and its subclass
+      `ClrToggleField` (CAL 1's and CAL 2's `Wpt`/`Fpl`), the cells of `WaypointSelector`, `BearingField` (the
       bearing line, `To` and `Fr` by
       CLR), `DuplicateList`, the satellite number of OTH 2, a field of that page, the rows of the lists of OTH 4 and OTH
       5, fields of `WaypointListPage`, `RankField` (the rank, a cursor stop only at rank 1 of APT 1 and APT 2) and
@@ -508,13 +538,14 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
       is not read (B-3), and an unread one keeps the true track and shows it by the variation of the moment. The lasting
       messages of the modes and the variation are `data/ModeMessages.ts`, a calculation tickable after it that computes
       a flag per message, which `isConditionValid()` returns: `Adj Nav Crs to` (the KLN 90B's rule of a read course,
-      #434), `OBS Waypoint > 200nm` (`>370 km` in km), `Magnetic Var Invalid`, the two of a manual variation,
-      `Mag Var for Published` / `VOR Being Used`, and `Altitude Fail` (B-1, IM 2-71), a constant of the configuration
-      (approved for IFR without `Input.AltimeterInterfaced`) listed from the approval of `Ok?` on; `Vnv Alert` is a
-      one-time message of `data/VnavAlert.ts`, a calculation tickable after `Vnav` (below); APT 6 and USR 3 list the
-      message of a full remark store beside
-      the scratchpad (`RemarkRows.ts`); the boot posts `WPT xxxxx Deleted` (the last active waypoint, a plan's
-      waypoint), `Other WPTs Deleted`, `User Data Base Lost` and the message of a failed self test.
+      #434), `OBS Waypoint > 200nm` (`>370 km` in km), `Magnetic Var Invalid`, the two of a manual variation
+      (only once a manual value was set since the power-on), `Mag Var for Published` / `VOR Being Used`, and
+      `Altitude Fail` (B-1, IM 2-71), a constant of the configuration (approved for IFR without
+      `Input.AltimeterInterfaced`) listed from the approval of `Ok?` on; `Vnv Alert` is a one-time message of
+      `data/VnavAlert.ts`, a calculation tickable after `Vnav` (below), and `Timer Expired` one of `CalTimers`; APT 6
+      and USR 3 list the message of a full remark store beside the scratchpad (`RemarkRows.ts`); the boot posts
+      `WPT xxxxx Deleted` (the last active waypoint, a plan's waypoint), `Other WPTs Deleted`, `User Data Base Lost`
+      and the message of a failed self test.
     - **Navigation pages.** D-> pushes `DirectToPage` on the page stack over any page of the frame
       (`MainPage.directToPressed`; it closes an open entry of the page beneath first and does nothing on the Direct To
       page or during the start-up). Its field is a `WaypointEditor` over all types; the default is the page beneath's
@@ -624,7 +655,25 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
     - `Set2Page`'s last field is `Mag Var` (`controls/editors/MagvarEditor.tsx`, 4-47 ORS 02): `Auto`, or the manual
       value right-aligned in two cells with the degree sign and `E` or `W`. CLR toggles Auto and the last manual value
       at once; the first inner click opens a digit entry (the tens, the ones, `E`/`W`), whose value applies only at
-      ENT (`KLN89BMagvar.setManualMagvar`).
+      ENT (`KLN89BMagvar.setManualMagvar`). Either way sets `KLN89BMagvarState.setSincePowerOn`, which the power-on's
+      reset clears: the two messages of a manual value hold only while it is set, so that a manual value kept over a
+      short power-off lights no `M` (the trainer, 2026-12-09; design of session 15, section 16a).
+    - **The CAL pages** (4-21 to 4-30; design of session 15): `pages/CalTripPage.tsx` (`Cal1Page`, `Cal2Page` over the
+      base `TripPage`), `pages/Cal3Page.tsx`, `pages/CalAirPages.tsx` (`Cal4Page`, `Cal5Page`, `Cal6Page`),
+      `pages/Cal7Page.tsx` and `pages/Cal8Page.tsx`, one class per slot, each with the mode field's stop and CRSR on its
+      first own field. Their numbers are `StepField`s that act at once, without ENT. CAL 1 and CAL 2 show
+      `props.trip`, whose ends are `WaypointEditor`s with the approval and `'creation'`; the editor's option
+      `clearClosed` hands CLR on the closed field to the page (`P.Pos` and back), and its `empty` is read each tick
+      (`P.Pos` or `_____`); the approval's ENT moves the cursor to the page's next field. CAL 3 shows `props.calTimers`
+      with the system zone of SET 2. CAL 4 to 8 compute in their display ticks: CAL 4's display tick writes its pressure
+      altitude into `calPrs` and CAL 6's its TAS into `cal7Tas`, which is how the values carry; CAL 6 passes the core's
+      `mach2Tas` a recovery factor of 0, the temperature taken as static (figures 4-89, 4-90). A value in another unit
+      of SET 8 is stepped as shown and stored in the base unit (the speed helpers and `safeAltitude` of
+      `data/UnitFormat.ts`), and every result is computed from the value shown (the trainer's ETE `6:40` in kph for
+      `6:41` in knots). CAL 7's wind is the core's `Wind.ts` with the true heading by `props.magvar` at the present
+      position. CAL 8's waypoint, date and zone are `memory.cal`, the date a `DateEditor` applied at ENT, the zone a
+      `ZoneSelect` over `Cal8Zone`, and the times the core's `Sun.ts`, truncated to the minute. The formats they share
+      are `data/CalFormat.ts`.
 - **Settings:** the user settings are saved per aircraft model under `KLN89.<ATC MODEL>.profile_1`: so far the
   power cycles, the barometer setting, the receiver's clock offset, the zone and the offset of LCL, the last position,
   the receiver's almanac and ephemeris records, fast GPS acquisition, the three units of SET 8, the character of SET 5
@@ -634,7 +683,12 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   (`activeWaypoint`, saved from session 8a on) and `turnAnticipation` (true, SET 4), names of the core's type, and
   NAV 4's `nav4Range` (0 for AUTO), `nav4Orientation` (`N`), `nav4Vor`, `nav4Apt` (both off) and `nav4Row3` (the
   groundspeed), SET 9's `altAlertEnabled` (false), `altAlertWarn` (300 ft) and `altAlertVolume` (99), names of the
-  core's type, and ALT 2's `vnavGroundspeed` and `vnavFromAltitude` (0 each), which the trainer kept over a relaunch
+  core's type, and ALT 2's `vnavGroundspeed` and `vnavFromAltitude` (0 each), which the trainer kept over a relaunch,
+  and the inputs of the CAL pages, kept for the same reason: the trip of CAL 1 and CAL 2, `calTripFpl` (false),
+  `calTripPlan` (0), `calTripFrom` and `calTripTo` (a V2 ICAO, empty for none) with `calTripFromPPos` and
+  `calTripToPPos` (false), and `calTripGs`, `calFuelFlow` and `calReserve` (0); CAL 4's `cal4Ind` (0, feet) and
+  `cal4Baro` (29.92 inHg); `calPrs` (0, feet), `calTempNegative` (false), `calTempMagnitude` and `calCas` (0, knots),
+  which CAL 5 and CAL 6 share; CAL 7's `cal7Tas` (knots) and `cal7Heading` (magnetic), 0 each
   (`settings/KLN89BUserSettings.ts`). The remarks of airports
   and user waypoints are settings of their own under the same key prefix (`settings/KLN89BUserRemarkSettings.ts`): the
   slots `rmk0` to `rmk99`, each the waypoint's V2 ICAO followed by three lines, and `remarkFormat`, 2 from the start,
@@ -691,11 +745,11 @@ These hold beyond the roadmap.
   there. Hiding is by `d-none` only. An element carries at most one font class (`inverted`, `underlined`,
   `underline-only`), and flashing changes classes on the dark tick, never the text. The screen reader of the
   tests throws on a break of these rules.
-- **Special glyph characters are written as `\u` escapes** in source and tests. An edit tool may turn an escape into
-  the character itself (an edit helper in Python does, unless the backslash is doubled); do not trust it, and check
-  after an edit with a search for non-ASCII characters. `grep -P` fails in Git Bash's locale on this machine and finds
-  nothing, so search with Node: a few lines that walk `src/` and `test/` and print every line of a `.ts` or `.tsx`
-  file with a character above U+007F.
+- **Special glyph characters are written as `\u` escapes** in source and tests. An edit or write tool may turn an escape
+  into the character itself (an edit helper in Python does, unless the backslash is doubled, and the Write tool did
+  in session 15); do not trust it, and check after an edit with a search for non-ASCII characters. `grep -P` fails
+  in Git Bash's locale on this machine and finds nothing, so search with Node: a few lines that walk `src/` and
+  `test/` and print every line of a `.ts` or `.tsx` file with a character above U+007F.
 - **The cursor's look depends on the kind of field, not on the page** (`controls/FieldLook.ts`, the trainer): a prompt
   (`Button`) goes dark as a whole on the dark tick, its underline too; a data field (an editor, a select, a cyclic
   field) keeps its underline lit while its characters go dark, on a page of the page area as on a full-screen page.

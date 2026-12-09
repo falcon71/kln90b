@@ -53,6 +53,45 @@ describe('sunrise and sunset at the standard zenith against the USNO almanac', (
     });
 });
 
+describe('the UTC day of the stamp (#581)', () => {
+    // The rise and set of the local day asked for, each held as a whole stamp, date and time, against the USNO almanac
+    // (as above, fetched 2026-12-09), within the same tolerance.
+    function offByMs(t: TimeStamp, utc: number): number {
+        return Math.abs(t.getTimestamp() - utc);
+    }
+
+    // 34.05 N 118.25 W (Los Angeles) on 21 JUN 2024: the local evening's sunset is at 03:08 UTC on 22 JUN
+    // (date=2024-06-22&coords=34.05,-118.25&tz=0: Set 03:08). Its UT runs past 24 h of the requested 21 JUN.
+    const LA = {lat: 34.05, lon: -118.25};
+    const JUN21 = TimeStamp.createDate(2024, 5, 21);
+
+    // The precondition of the pin below, true today: the time of day is right within the tolerance
+    it('gives the sunset of 21 JUN west of Greenwich at the right time of day', () => {
+        expect(offBy(calculateSunset(JUN21, LA, STANDARD_ZENITH)!, '03:08')).toBeLessThanOrEqual(TOLERANCE_S);
+    });
+
+    // Today the stamp lies on 21 JUN 03:08 UTC, a day early
+    it.fails('stamps the sunset of 21 JUN west of Greenwich on 22 JUN 03:08 UTC (#581)', () => {
+        expect(offByMs(calculateSunset(JUN21, LA, STANDARD_ZENITH)!, Date.UTC(2024, 5, 22, 3, 8))).toBeLessThanOrEqual(TOLERANCE_S * 1000);
+    });
+
+    // 34 S 151 E on 21 DEC 2024 (AEDT, UTC+11): the morning's rise is at 18:41 UTC on 20 DEC
+    // (date=2024-12-20&coords=-34,151&tz=0: Rise 18:41), the evening's set at 09:07 UTC on 21 DEC (the row of the
+    // almanac table above, date=2024-12-21: Set 09:07).
+    const SYD = {lat: -34, lon: 151};
+    const DEC21 = TimeStamp.createDate(2024, 11, 21);
+
+    // Right today, and to stay right: a fix of #581 that only moved UT into 0 to 24 h would put it on 21 DEC
+    it('stamps the sunrise of 21 DEC east of Greenwich on 20 DEC 18:41 UTC, before 0 h UT of the day', () => {
+        expect(offByMs(calculateSunrise(DEC21, SYD, STANDARD_ZENITH)!, Date.UTC(2024, 11, 20, 18, 41))).toBeLessThanOrEqual(TOLERANCE_S * 1000);
+    });
+
+    // Today the stamp lies on 20 DEC 09:07 UTC, a day early: the UT of the set is negative
+    it.fails('stamps the sunset of 21 DEC east of Greenwich on 21 DEC 09:07 UTC (#581)', () => {
+        expect(offByMs(calculateSunset(DEC21, SYD, STANDARD_ZENITH)!, Date.UTC(2024, 11, 21, 9, 7))).toBeLessThanOrEqual(TOLERANCE_S * 1000);
+    });
+});
+
 describe('the default zenith (#164)', () => {
     // The standard zenith is the reference of the USNO rows above, so a call without a zenith has to give the call with
     // the standard zenith to the millisecond. Northern and southern places, and a rise on the previous UTC day

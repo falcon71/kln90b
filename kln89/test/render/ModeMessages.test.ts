@@ -179,6 +179,95 @@ describe('the messages of a manual variation (4-47; the trainer, 2026-12-08, sec
     });
 });
 
+describe('the messages of a manual variation after a power-on (the KLN 89 trainer, 2026-12-09; design of session 15, section 16a)', () => {
+    /** From the frame at NAV 1 to SET 2 with the cursor on the variation field, as a pilot turns the knobs */
+    async function toVariationField(unit: HeadlessUnit): Promise<void> {
+        unit.panel.outer(3);
+        unit.panel.inner(1);
+        await unit.ticks();
+        unit.panel.crsr();
+        await unit.ticks();
+        for (let i = 0; i < 2; i++) {
+            unit.panel.outer(1);
+            await unit.ticks();
+        }
+    }
+
+    for (const read of [true, false]) {
+        it(`raises no variation message after a short power cycle with a manual value kept, the message ${read ? 'read' : 'unread'} at the power-off`, async () => {
+            const {unit, props} = await poweredUnit();
+            await toVariationField(unit);
+            unit.panel.clr();
+            await unit.ticks(CALC_TICK);
+            props.magvar.setManualMagvar(7);
+            await unit.ticks(CALC_TICK);
+            expect(texts(props)).toEqual([USER_DEFINED.join('/')]);
+            if (read) {
+                await readMessages(unit);
+            }
+
+            await powerCycleToFrame(unit, 1000);
+            await unit.ticks(2 * CALC_TICK);
+            expect(props.magvar.isManual()).toBe(true);
+            expect(props.magvar.getCurrentMagvar()).toBe(7);
+            expect(texts(props)).toEqual([]);
+            expect(await prompt(unit)).toBe('none');
+            unit.panel.msg();
+            await unit.ticks();
+            expect(unit.screen.text().join('').includes('User-Defined')).toBe(false);
+            expect(unit.errors).toEqual([]);
+        });
+    }
+
+    it('raises the message again once a manual value is set after the power-on', async () => {
+        const {unit, props} = await poweredUnit();
+        props.magvar.setManualMagvar(7);
+        await unit.ticks(CALC_TICK);
+        await powerCycleToFrame(unit, 1000);
+        await unit.ticks(2 * CALC_TICK);
+        expect(texts(props)).toEqual([]);
+
+        await toVariationField(unit);
+        unit.panel.clr();
+        await unit.ticks(CALC_TICK);
+        expect(props.magvar.isManual()).toBe(false);
+        expect(texts(props)).toEqual([]);
+        unit.panel.clr();
+        await unit.ticks(CALC_TICK);
+        expect(props.magvar.isManual()).toBe(true);
+        expect(texts(props)).toEqual([USER_DEFINED.join('/')]);
+        expect(await prompt(unit)).toBe('flashing');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('raises the true north message for a manual 0 set after the power-on', async () => {
+        const {unit, props} = await poweredUnit();
+        props.magvar.setManualMagvar(0);
+        await unit.ticks(CALC_TICK);
+        await powerCycleToFrame(unit, 1000);
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.magvar.isManual()).toBe(true);
+        expect(texts(props)).toEqual([]);
+
+        props.magvar.setManualMagvar(0);
+        await unit.ticks(CALC_TICK);
+        expect(texts(props)).toEqual([TRUE_NORTH.join('/')]);
+        expect(await prompt(unit)).toBe('flashing');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('lists the message after a power cycle of more than 5 minutes only once a value is set', async () => {
+        const {unit, props} = await poweredUnit();
+        props.magvar.setManualMagvar(7);
+        await unit.ticks(CALC_TICK);
+        await powerCycleToFrame(unit, 6 * 60_000);
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.magvar.isManual()).toBe(false);
+        expect(texts(props)).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 describe('OBS Waypoint > 200nm (B-4; section 3a)', () => {
     /** A Direct To to a waypoint `nm` NM away in bearing 9 true, two calculation ticks, OBS, no message listed */
     async function obsAt(nm: number): Promise<{ unit: HeadlessUnit, props: PageProps }> {

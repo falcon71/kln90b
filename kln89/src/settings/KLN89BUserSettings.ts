@@ -40,6 +40,40 @@ export type KLN89BUserSettingsTypes = CoreUserSettingsTypes & {
     vnavGroundspeed: number;
     /** The indicated altitude in feet that ALT 2's VNAV entry kept, 0 for none */
     vnavFromAltitude: number;
+    /** CAL 1: whether the trip runs on a flight plan (design of session 15, section 8) */
+    calTripFpl: boolean;
+    /** CAL 1: the plan, 0 to 25 (design of session 15, section 8) */
+    calTripPlan: number;
+    /** CAL 1: the From waypoint, an ICAO in the format V2, empty for none (design of session 15, section 8) */
+    calTripFrom: string;
+    /** CAL 1: From is the present position (design of session 15, section 8) */
+    calTripFromPPos: boolean;
+    /** CAL 1: the To waypoint, an ICAO in the format V2, empty for none (design of session 15, section 8) */
+    calTripTo: string;
+    /** CAL 1: To is the present position (design of session 15, section 8) */
+    calTripToPPos: boolean;
+    /** CAL 1: the ground speed in knots (design of session 15, section 8) */
+    calTripGs: number;
+    /** CAL 2: the fuel flow per hour (design of session 15, section 8) */
+    calFuelFlow: number;
+    /** CAL 2: the reserve fuel (design of session 15, section 8) */
+    calReserve: number;
+    /** CAL 4: the indicated altitude in feet (design of session 15, section 8) */
+    cal4Ind: number;
+    /** CAL 4: the barometer in inches (design of session 15, section 8) */
+    cal4Baro: number;
+    /** CAL 5: the pressure altitude in feet (design of session 15, section 8) */
+    calPrs: number;
+    /** CAL 5: whether the temperature is below zero (design of session 15, section 8) */
+    calTempNegative: boolean;
+    /** CAL 5: the magnitude of the temperature (design of session 15, section 8) */
+    calTempMagnitude: number;
+    /** CAL 6: the calibrated airspeed in knots (design of session 15, section 8) */
+    calCas: number;
+    /** CAL 7: the true airspeed in knots (design of session 15, section 8) */
+    cal7Tas: number;
+    /** CAL 7: the heading, magnetic (design of session 15, section 8) */
+    cal7Heading: number;
 }
 
 /** The orientations of NAV 4 */
@@ -179,6 +213,74 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
             },
             {
                 name: "vnavFromAltitude", //ALT 2: the indicated altitude in feet of the VNAV entry
+                defaultValue: 0,
+            },
+            {
+                name: "calTripFpl", //CAL 1: whether the trip runs on a flight plan
+                defaultValue: false,
+            },
+            {
+                name: "calTripPlan", //CAL 1: the plan, 0 to 25
+                defaultValue: 0,
+            },
+            {
+                name: "calTripFrom", //CAL 1: the From waypoint, an ICAO in the format V2, empty for none
+                defaultValue: '',
+            },
+            {
+                name: "calTripFromPPos", //CAL 1: From is the present position
+                defaultValue: false,
+            },
+            {
+                name: "calTripTo", //CAL 1: the To waypoint, an ICAO in the format V2, empty for none
+                defaultValue: '',
+            },
+            {
+                name: "calTripToPPos", //CAL 1: To is the present position
+                defaultValue: false,
+            },
+            {
+                name: "calTripGs", //CAL 1: the ground speed in knots
+                defaultValue: 0,
+            },
+            {
+                name: "calFuelFlow", //CAL 2: the fuel flow per hour
+                defaultValue: 0,
+            },
+            {
+                name: "calReserve", //CAL 2: the reserve fuel
+                defaultValue: 0,
+            },
+            {
+                name: "cal4Ind", //CAL 4: the indicated altitude in feet
+                defaultValue: 0,
+            },
+            {
+                name: "cal4Baro", //CAL 4: the barometer in inches
+                defaultValue: 29.92,
+            },
+            {
+                name: "calPrs", //CAL 5: the pressure altitude in feet
+                defaultValue: 0,
+            },
+            {
+                name: "calTempNegative", //CAL 5: whether the temperature is below zero
+                defaultValue: false,
+            },
+            {
+                name: "calTempMagnitude", //CAL 5: the magnitude of the temperature
+                defaultValue: 0,
+            },
+            {
+                name: "calCas", //CAL 6: the calibrated airspeed in knots
+                defaultValue: 0,
+            },
+            {
+                name: "cal7Tas", //CAL 7: the true airspeed in knots
+                defaultValue: 0,
+            },
+            {
+                name: "cal7Heading", //CAL 7: the heading, magnetic
                 defaultValue: 0,
             },
         ]);

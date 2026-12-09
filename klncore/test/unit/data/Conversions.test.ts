@@ -53,11 +53,18 @@ describe('density altitude', () => {
         expect(Math.abs(pressureAlt2DensityAlt(9000, 5) - 9912)).toBeLessThan(25);
     });
 
-    it('adds 118.6 ft per degree above ISA (characterization of the avform approximation)', () => {
-        // ISA at 5000 ft is 5.094 C, so 25 C is 19.906 C above it: 5000 + 118.6 * 19.906 = 7360.9.
-        // (The exact ISA value is 7262 ft; the approximation drifts on hot days.)
-        expect(pressureAlt2DensityAlt(5000, 25)).toBeCloseTo(7360.9, 0);
-        expect(pressureAlt2DensityAlt(0, 15)).toBeCloseTo(0, 6);
+    it('is the ISA density altitude (KLN 89 trainer 2026-12-09, #580)', () => {
+        // KLN 89 4-27, figures 4-87 and 4-88, and the KLN 89 trainer, 2026-12-09: PRS and TEMP in, DEN out
+        const den = (prs: number, sat: number) => Math.round(pressureAlt2DensityAlt(prs, sat) / 100) * 100;
+        expect(den(0, 0)).toBe(-1800);
+        expect(den(5000, 0)).toBe(4400);
+        expect(den(5000, 99)).toBe(14300);
+        expect(den(4000, 15)).toBe(4900);
+        expect(den(5200, -12)).toBe(3100);
+        expect(den(5500, 10)).toBe(6200);
+        expect(den(5500, 6)).toBe(5700);
+        // Source: ICAO standard atmosphere, computed by hand
+        expect(Math.abs(pressureAlt2DensityAlt(5000, 25) - 7262)).toBeLessThan(2);
     });
 });
 
@@ -68,6 +75,16 @@ describe('true airspeed (compressible, total air temperature)', () => {
         expect(Math.round(tas(139, 2))).toBe(158);
         expect(Math.round(tas(144, 2))).toBe(163);
         expect(Math.round(tas(144, 6))).toBe(164);
+    });
+
+    it('takes the temperature as static with recovery factor 0 (KLN 89 4-28, figures 4-89 and 4-90)', () => {
+        const tas = (cas: number, prs: number, sat: number) => Math.floor(mach2Tas(cas2Mach(cas, prs), sat, 0));
+        expect(tas(130, 5500, 6)).toBe(141);
+        expect(tas(130, 5500, 13)).toBe(143);
+        // The KLN 89 trainer, 2026-12-09
+        expect(tas(100, 4000, 15)).toBe(107);
+        expect(tas(100, 5000, 99)).toBe(124);
+        expect(tas(100, 5200, -12)).toBe(104);
     });
 
     it('agrees with the exact ISA computation to 0.2 kt', () => {

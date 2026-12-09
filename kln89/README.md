@@ -31,7 +31,10 @@ plan after it. ALT shows ALT 1, with the barometer setting and the minimum safe 
 descent or a climb (VNAV) by vertical speed and groundspeed to a waypoint of FPL 0 with an offset, counts down to its
 start, warns about 90 s before it and gives the advisory altitude, also on NAV 1. With altitude alerting enabled in the
 aircraft's `panel.xml` (it needs the aircraft's `kln_short_beep` sound), SET 9 switches the alert, and the unit sounds
-its tones around the selected altitude and lights the alert lamp output. The unit writes the sim's GPS SimVars, so an
+its tones around the selected altitude and lights the alert lamp output. The calculator pages CAL 1 to 8 plan a trip
+between two waypoints, from the present position or along a flight plan, with its time and the fuel it needs, set an
+alarm, count the time since the power-on, and work out the pressure and density altitude, the true airspeed, the wind
+and the sunrise and sunset at a waypoint. The unit writes the sim's GPS SimVars, so an
 autopilot in GPS mode follows the Direct To and the plan, and the outputs of the real unit: the TO/FROM flag, the RMI
 bearing, the
 WPT, MSG and altitude alert annunciators and the self test's values. It follows the aircraft's power, can be

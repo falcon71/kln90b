@@ -84,7 +84,17 @@ export class Timezones {
     }
 
     public current(): Zone {
-        const index = this.index();
+        return this.zoneAt(this.index());
+    }
+
+    /**
+     * The zone of an index of the list, LCL with the pilot's offset: CAL 8's zone of its own (4-29)
+     * @throws RangeError for an index outside the list
+     */
+    public zoneAt(index: number): Zone {
+        if (!Number.isInteger(index) || index < 0 || index >= ZONES.length) {
+            throw new RangeError(`The zone index ${index} is not in the list`);
+        }
         const definition = ZONES[index];
         return {
             code: definition.code,

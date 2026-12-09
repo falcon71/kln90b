@@ -85,6 +85,32 @@ describe('the storage of the KLN 89', () => {
         }
     });
 
+    it('saves the keys of the CAL pages under KLN89. and reads no key of the KLN 90B', async () => {
+        const read = vi.spyOn(globalThis as any, 'GetStoredData');
+        const prefix = 'KLN89.TEST.profile_1.';
+        const {unit, settings} = await bootWithSettings({storage: KLN90B_STORAGE});
+        unit.panel.power();
+        await unit.ticks(4);
+        const values: Record<string, boolean | number | string> = {
+            calTripFpl: true, calTripPlan: 3, calTripFrom: 'KABC', calTripFromPPos: true, calTripTo: 'KXYZ', calTripToPPos: true,
+            calTripGs: 123, calFuelFlow: 11, calReserve: 12, cal4Ind: 4500, cal4Baro: 30.1, calPrs: 5000, calTempNegative: true,
+            calTempMagnitude: 7, calCas: 140, cal7Tas: 150, cal7Heading: 270,
+        };
+        for (const [key, value] of Object.entries(values)) {
+            (settings.getSetting(key as any) as any).set(value);
+        }
+        await unit.ticks(4);
+
+        const storage = unit.storage();
+        for (const [key, value] of Object.entries(values)) {
+            expect(storage[prefix + key]).toBe(value);
+            expect(storage).not.toHaveProperty(`TEST.profile_1.${key}`);
+        }
+        for (const [key] of read.mock.calls) {
+            expect(key).toMatch(/^persistent-setting\.KLN89\./);
+        }
+    });
+
     it('keeps its own power cycle count under KLN89. and leaves the KLN 90B data of the aircraft alone', async () => {
         const read = vi.spyOn(globalThis as any, 'GetStoredData');
         const unit = await bootUnit({storage: KLN90B_STORAGE});

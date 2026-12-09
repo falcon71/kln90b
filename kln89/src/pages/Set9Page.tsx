@@ -5,9 +5,8 @@ import {CursorController} from "./CursorController";
 import {KnobSelect} from "../controls/selects/KnobSelect";
 import {StepField} from "../controls/selects/StepField";
 import {TextDisplay} from "../controls/displays/TextDisplay";
+import {METERS_PER_FOOT} from "../data/UnitFormat";
 
-/** Meters in a foot: the feet of a meter value convert through the same factor */
-const METERS_PER_FOOT = 0.3048;
 const WARN_MIN_FT = 200;
 const WARN_MAX_FT = 900;
 const WARN_MIN_M = 60;

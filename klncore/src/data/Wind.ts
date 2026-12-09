@@ -2,7 +2,7 @@ import {Degrees, Knots} from "@klncore/data/Units";
 import {NavMath} from "@microsoft/msfs-sdk";
 
 /**
- * #167, 5-2, 5-3: the TAS and wind apply to the direction of flight (what those pages show). The ground speed along a
+ * #167, KLN 90B 5-2, KLN 90B 5-3: the TAS and wind apply to the direction of flight (what those pages show). The ground speed along a
  * course is the math of it: the aircraft crabs into the wind to hold the course.
  * Returns null where the crosswind is stronger than the TAS (no heading holds the course) or no forward speed is left.
  * https://edwilliams.org/avform147.htm#Wind

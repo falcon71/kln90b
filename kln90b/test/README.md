@@ -825,9 +825,9 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
   guess (the turn-start bounds above).
 - **Independent physical or published sources are valid spec sources** when the test names them in a comment, next to
   the manual page where one exists: the ICAO standard atmosphere computed by hand (`Conversions.test.ts`, now in
-  `klncore/test/`), the wind triangle as a vector sum (`Wind.test.ts`), the USNO almanac with its URL (`Sun.test.ts`,
-  now in `klncore/test/`). The code's own source never is: `Conversions.ts` (now in `klncore/src/data/`) and `Wind.ts`
-  follow avform, and an expectation computed from avform restates the code.
+  `klncore/test/`), the wind triangle as a vector sum (`Wind.test.ts`, now in `klncore/test/`), the USNO almanac with
+  its URL (`Sun.test.ts`, now in `klncore/test/`). The code's own source never is: `Conversions.ts` and `Wind.ts` (both
+  now in `klncore/src/data/`) follow avform, and an expectation computed from avform restates the code.
 - **Pin known bugs with `it.fails('... (#NN)')`.** The test states the correct behavior, fails today, and turns red when
   someone fixes the bug, which is the signal to remove `.fails`. Reference the GitHub issue. The suite may hold none at
   a given time. Two examples from the history, each removed with its fix: the #445 pin (commit `a2ea5616`, in

@@ -19,8 +19,11 @@ const LOOKUP_SIZE = 99;
 export interface WaypointEditorOptions {
     /** What the closed field shows; null: the cells of `empty` */
     value: () => Facility | null;
-    /** The five cells of the closed field without a value; five blanks when not given (the underscores of INT 2) */
-    empty?: string;
+    /**
+     * The five cells of the closed field without a value; five blanks when not given (the underscores of INT 2). A
+     * function is read at each display tick (CAL 1's `P.Pos` or `_____`)
+     */
+    empty?: string | (() => string);
     /**
      * While true, the closed field presents its value for ENT, as a default of the Direct To page (3-33; the KLN 89
      * trainer, 2026-12-06): in reverse video instead of the underline, dark as a whole on the dark tick, and
@@ -38,6 +41,12 @@ export interface WaypointEditorOptions {
      * page. Not after `entered`. The rows of a flight plan drop their entry row here (#310)
      */
     closed?: () => void;
+    /**
+     * CLR while no entry is open and no approval waits: returns whether the owner handled it, and the cursor stays. CAL 1
+     * and CAL 2 put `P.Pos` in and take it out (4-22; the KLN 89 trainer, 2026-12-09). Without it CLR on the closed field
+     * does nothing
+     */
+    clearClosed?: () => boolean;
     /** True: WaypointConfirmPage before entered() */
     approval: boolean;
     /**
@@ -76,7 +85,8 @@ export interface WaypointEditorOptions {
  *   left out. One waypoint: go on with it. Several: the owner's `duplicates` chooses. None: the owner's `unknown`.
  *   Going on is the approval (WaypointConfirmPage) and then `entered`, or `entered` at once. The cursor stays on the
  *   field; the owner moves it.
- * - **CLR** closes the entry with the old value and the cursor stays; CRSR does the same and turns the cursor off.
+ * - **CLR** closes the entry with the old value and the cursor stays; CRSR does the same and turns the cursor off. On
+ *   the closed field CLR goes to the owner's `clearClosed`, when it has one.
  * - **A key of the PC keyboard** (keyboard mode) sets the cell under the cursor as a click to it would, and the cursor
  *   moves a cell right (keyboard()).
  * - **A presented value** (the option `presented`, the default of the Direct To page) shows in reverse video and goes
@@ -115,7 +125,11 @@ export class WaypointEditor implements Field {
     /** The text of the closed field */
     private closedText(): string {
         const value = this.options.value();
-        return value === null ? (this.options.empty ?? BLANK) : value.icaoStruct.ident.padEnd(CELLS, ' ').substring(0, CELLS);
+        if (value !== null) {
+            return value.icaoStruct.ident.padEnd(CELLS, ' ').substring(0, CELLS);
+        }
+        const empty = this.options.empty;
+        return typeof empty === 'function' ? empty() : (empty ?? BLANK);
     }
 
     /** Whether the closed field presents its value (WaypointEditorOptions.presented) */
@@ -393,14 +407,14 @@ export class WaypointEditor implements Field {
 
     public clear(): boolean {
         if (!this.open) {
-            return false;
+            return !this.awaiting && (this.options.clearClosed?.() ?? false);
         }
         this.close();
         return true;
     }
 
     public isClearAccepted(): boolean {
-        return this.open;
+        return this.open || (!this.awaiting && this.options.clearClosed !== undefined);
     }
 
     /**

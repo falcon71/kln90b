@@ -74,6 +74,11 @@ export class UnitFormat {
         return this.distanceSetting() === 'km' ? UnitType.KNOT.convertTo(kt, UnitType.KPH) : kt;
     }
 
+    /** The knots of a speed in the chosen unit, knots or km/h: the inverse of speed() */
+    public speedToKt(value: number): number {
+        return this.distanceSetting() === 'km' ? UnitType.KPH.convertTo(value, UnitType.KNOT) : value;
+    }
+
     /** An altitude in the chosen unit; the display rounds */
     public altitude(ft: number): number {
         return this.altitudeSetting() === 'm' ? UnitType.FOOT.convertTo(ft, UnitType.METER) : ft;
@@ -96,6 +101,53 @@ export class UnitFormat {
         const hPa = Math.round(UnitType.IN_HG.convertTo(inHg, UnitType.HPA));
         return `${hPa}${unit}`.padStart(6, ' ');
     }
+}
+
+/**
+ * The largest value of a speed field of three cells, and of a speed shown in three: the GS of CAL 1 and CAL 2 (design
+ * of session 15, section 13), CAL 6's TAS (the trainer, 2026-10-17: dashes above it) and CAL 7's speeds (a call)
+ */
+export const SPEED_FIELD_MAX = 999;
+
+/** Meters in a foot: the feet of a meter value convert through the same factor (ALT 1, ALT 2, SET 9, CAL 4 to 6) */
+export const METERS_PER_FOOT = 0.3048;
+
+/**
+ * The whole number a speed field of three cells shows for a stored speed: the knots, or in km of SET 8 the km/h, each
+ * rounded to the nearest whole and kept within 000 to 999 (design of session 15, section 13; the KLN 89 trainer,
+ * 2026-12-09, section 10: 21 kt shows `039`)
+ * @param kt the stored speed in knots
+ * @param unitFormat the units of SET 8
+ */
+export function speedFieldValue(kt: number, unitFormat: UnitFormat): number {
+    return Math.min(SPEED_FIELD_MAX, Math.max(0, Math.round(unitFormat.speed(kt))));
+}
+
+/**
+ * The knots of the value a speed field shows, which every computation uses, so that the value shown is the value used
+ * (the trainer, 2026-12-09, section 10: the ETE from 39 kph is `6:40` where 21 kt give `6:41`)
+ */
+export function speedFieldKt(kt: number, unitFormat: UnitFormat): number {
+    return unitFormat.speedToKt(speedFieldValue(kt, unitFormat));
+}
+
+/**
+ * One click of a speed field: the shown whole number one up or down, wrapping 999 to 000 and back, stored as its exact
+ * knots, so that the next display shows that number again and repeated clicks never stall on a rounding (design of
+ * session 15, section 13)
+ * @returns the new stored speed in knots
+ */
+export function stepSpeedField(kt: number, unitFormat: UnitFormat, direction: 1 | -1): number {
+    const values = SPEED_FIELD_MAX + 1;
+    return unitFormat.speedToKt((speedFieldValue(kt, unitFormat) + direction + values) % values);
+}
+
+/**
+ * A minimum safe altitude as ALT 1 and CAL 1 show it: the feet, or in meters of SET 8 the meters up to the next 10
+ * (3-59; design of session 14, section 8.2: 3500 ft show `1070m`, the KLN 89 trainer, 2026-12-09, section 10)
+ */
+export function safeAltitude(feet: number, unitFormat: UnitFormat): number {
+    return unitFormat.altitudeUnit() === 'm' ? Math.ceil(UnitType.FOOT.convertTo(feet, UnitType.METER) / 10) * 10 : feet;
 }
 
 /** The barometer field's range in hundredths of inHg, 22.00" to 32.99" (the KLN 89 trainer, 2026-12-09, section B) */

@@ -8,7 +8,7 @@ import {TripFuelFieldset} from "../../controls/selects/FuelFieldset";
 import {Alignment, RoundedDistanceDisplay} from "../../controls/displays/RoundedDistanceDisplay";
 import {DurationDisplay} from "../../controls/displays/DurationDisplay";
 import {TripFuelDisplay} from "../../controls/displays/FuelDisplay";
-import {calculateGroundspeedAlongCourse} from "../../data/Wind";
+import {calculateGroundspeedAlongCourse} from "@klncore/data/Wind";
 import {SelectField} from "../../controls/selects/SelectField";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {IcaoFixedLength} from "../../data/navdata/IcaoFixedLength";

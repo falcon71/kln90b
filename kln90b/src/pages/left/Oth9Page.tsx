@@ -5,7 +5,7 @@ import {NO_CURSOR_CONTROLLER} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {MachDisplay, SpeedDisplay} from "../../controls/displays/SpeedDisplay";
 import {BearingDisplay} from "../../controls/displays/BearingDisplay";
-import {calculateHeadwind, calculateWindDirection, calculateWindspeed} from "../../data/Wind";
+import {calculateHeadwind, calculateWindDirection, calculateWindspeed} from "@klncore/data/Wind";
 
 
 type Oth9PageTypes = {

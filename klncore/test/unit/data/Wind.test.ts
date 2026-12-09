@@ -13,8 +13,8 @@ import {
 
 describe('wind triangle', () => {
     // The ground speed along a course (#167): the aircraft crabs into the wind to hold the course, so the heading
-    // cancels the crosswind and the ground speed is what is left along the course. Math, not a page: the Pilot's
-    // Guide (5-3) says only that the TAS and wind are applied to the direction of flight.
+    // cancels the crosswind and the ground speed is what is left along the course. Math, not a page: the KLN 90B Pilot's
+    // Guide (KLN 90B 5-3) says only that the TAS and wind are applied to the direction of flight.
     describe('ground speed along a course (#167)', () => {
         // Source: the wind triangle by hand. Course 180, wind from 090 at 30 kt (a pure crosswind), TAS 150: the crab
         // angle is asin(30 / 150) = 11.54 deg and the speed along the course is sqrt(150^2 - 30^2) = 146.97 kt
@@ -22,8 +22,8 @@ describe('wind triangle', () => {
             expect(calculateGroundspeedAlongCourse(150, 180, 30, 90)).toBeCloseTo(146.969, 3);
         });
 
-        // 5-2: TAS 200 kt, wind 180 at 25 kt, flying 180: about 175 kt. Source of the exact value: by hand, 200 - 25
-        it('gives 175 kt for 200 kt TAS into a 25 kt headwind (5-2)', () => {
+        // KLN 90B 5-2: TAS 200 kt, wind 180 at 25 kt, flying 180: about 175 kt. Source of the exact value: by hand, 200 - 25
+        it('gives 175 kt for 200 kt TAS into a 25 kt headwind (KLN 90B 5-2)', () => {
             expect(calculateGroundspeedAlongCourse(200, 180, 25, 180)).toBeCloseTo(175, 6);
         });
 
@@ -50,8 +50,8 @@ describe('wind triangle', () => {
         });
     });
 
-    it('solves the wind from TAS, heading, ground speed and track (5-12)', () => {
-        // Source: the wind triangle as a vector sum, computed by hand (5-12: the unit solves the wind from these four).
+    it('solves the wind from TAS, heading, ground speed and track (KLN 90B 5-12)', () => {
+        // Source: the wind triangle as a vector sum, computed by hand (KLN 90B 5-12: the unit solves the wind from these four).
         // The ground vector of heading 090 at 100 kt in a wind from 045 at 30 kt: 81.593 kt on track 105.069
         expect(calculateWindspeed(100, 81.5926, 90, 105.0694)).toBeCloseTo(30, 2);
         expect(calculateWindDirection(100, 81.5926, 90, 105.0694)).toBeCloseTo(45, 1);
@@ -62,8 +62,8 @@ describe('wind triangle', () => {
         expect(dir).toBeGreaterThanOrEqual(0);
     });
 
-    it('gives the headwind component along the heading, negative for a tailwind (5-12 HDWND/TLWND)', () => {
-        // Source: the component of the wind vector along the heading, computed by hand (5-12)
+    it('gives the headwind component along the heading, negative for a tailwind (KLN 90B 5-12 HDWND/TLWND)', () => {
+        // Source: the component of the wind vector along the heading, computed by hand (KLN 90B 5-12)
         expect(calculateHeadwind(30, 45, 90)).toBeCloseTo(21.213, 2);
         expect(calculateHeadwind(25, 180, 180)).toBeCloseTo(25, 6);
         expect(calculateHeadwind(20, 270, 90)).toBeCloseTo(-20, 6);

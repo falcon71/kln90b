@@ -133,7 +133,8 @@ class AdjustCourseToMessage implements Message {
  * - `Magnetic Var Invalid` / `Nav Data Referenced` / `To True North` in Auto while the variation is not valid, outside the
  *   coverage or in OBS mode with the active waypoint outside it (KLNMagvar.isMagvarValid).
  * - `Nav Data Referenced` / `To True North` with a manual 0, `Nav Data Referenced To` / `User-Defined Mag Var` with any
- *   other manual value.
+ *   other manual value, both only once the pilot has set a manual value since the power-on (a kept one raises none; the
+ *   trainer, 2026-12-09, design of session 15, section 16a).
  * - `Mag Var for Published` / `VOR Being Used` with a manual value in OBS mode with a VOR active, whose published
  *   variation is then used (KLN89BMagvar.getMagvarForObs); the two before are not listed meanwhile.
  *
@@ -180,8 +181,11 @@ export class ModeMessages implements CalcTickable {
         this.publishedVor.flag = vorUsed;
         //In manual mode the current variation is the pilot's value (KLN89BMagvar.getCurrentMagvar)
         const manualZero = manual && this.magvar.getCurrentMagvar() === 0;
-        this.trueNorth.flag = manual && !vorUsed && manualZero;
-        this.userDefined.flag = manual && !vorUsed && !manualZero;
+        //Only for a value set since the power-on: a value kept over a short power-off raises none (the KLN 89 trainer,
+        //2026-12-09; design of session 15, section 16a)
+        const raised = this.magvar.isManualSetSincePowerOn();
+        this.trueNorth.flag = raised && !vorUsed && manualZero;
+        this.userDefined.flag = raised && !vorUsed && !manualZero;
 
         //Without a position the distance is null, which is no distance above 200 NM (the KLN 90B's #417)
         const dist = this.nav.distToActive;

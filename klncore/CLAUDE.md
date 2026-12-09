@@ -59,13 +59,16 @@ What is in `src/` now:
 - `settings/NavPlaneSettings.ts`: the plane settings the navigation engine reads (the OBS target, whether a LEG/OBS
   switch is installed), which each unit's plane settings meet.
 - `data/`: the sunrise and sunset, the time helpers, the type aliases of the units, the conversions of the air data
-  (`Conversions.ts`), `SavedWaypoint.ts`, a waypoint kept over a power cycle in a user setting as its V2 ICAO string
-  (#192), `StoredIcao.ts` (`parseIcaoStringV2`, the strict read of a stored V2 ICAO string of the user waypoint and
-  flight plan slots, which a V1 string fails, #575), `Text.ts`, which reduces a database text to the characters of
-  the display, `NumberFormat.ts` (`padInt`, `padFixed`, `withSign`), `AirportNameFormatter.ts`, the airport name shortened to the length the unit passes (KLN 90B
-  3-26, KLN 89 3-26), `SustainedCondition.ts` (a condition that has held without a break for a duration, on the time the
-  caller passes in), and `CountryMap.ts`, the states and countries of appendix D by region (`getCountry`). The KLN 89's
-  guide adds Macedonia to appendix D, which the KLN 89 maps itself (`kln89/src/data/Countries.ts`).
+  (`Conversions.ts`: the density altitude of the standard atmosphere since #580, and `mach2Tas` with a recovery factor,
+  1 for the KLN 90B's total temperature and 0 for the KLN 89's static one), the wind triangle (`Wind.ts`, moved from
+  the KLN 90B for the KLN 89's CAL 7), `SavedWaypoint.ts`, a waypoint kept over a power cycle in a user setting as
+  its V2 ICAO string (#192), `StoredIcao.ts` (`parseIcaoStringV2`, the strict read of a stored V2 ICAO string of the
+  user waypoint and flight plan slots, which a V1 string fails, #575), `Text.ts`, which reduces a database text to the
+  characters of the display, `NumberFormat.ts` (`padInt`, `padFixed`, `withSign`), `AirportNameFormatter.ts`, the
+  airport name shortened to the length the unit passes (KLN 90B 3-26, KLN 89 3-26), `SustainedCondition.ts` (a
+  condition that has held without a break for a duration, on the time the caller passes in), and `CountryMap.ts`, the
+  states and countries of appendix D by region (`getCountry`). The KLN 89's guide adds Macedonia to appendix D, which
+  the KLN 89 maps itself (`kln89/src/data/Countries.ts`).
 - `data/NavState.ts`: the state of the navigation engine (the mode, `NavMode`, the deviation, the distances, the
   approach and integrity state, the waypoint alert, `startPageWaypoint`, the waypoint of the first page after a
   start-up), with its rule for a power-on (`resetForPowerOn`); it holds the

@@ -17,8 +17,7 @@ async function oth10(o: { satC: number; tatC: number; pressureAltFt: number }): 
 }
 
 describe('OTH 10 page (characterization)', () => {
-    // The density altitude is the code's linear rule (a fixed number of feet per degree above the standard temperature),
-    // not the exact density altitude of the standard atmosphere, which would be about 80 ft lower here
+    // The density altitude is that of the standard atmosphere (#580); the earlier linear rule showed 14400 ft here
     it('characterization: 12340 ft at 8 °C', async () => {
         await oth10({satC: 8, tatC: 12, pressureAltFt: 12340});
 
@@ -28,7 +27,7 @@ describe('OTH 10 page (characterization)', () => {
           SAT    08°C
           TAT    12°C
           PRS 12300ft
-          DEN 14400ft"
+          DEN 14300ft"
         `);
     });
 });

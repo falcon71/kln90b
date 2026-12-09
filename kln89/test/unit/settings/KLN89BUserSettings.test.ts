@@ -4,6 +4,8 @@ import {EventBus} from '@microsoft/msfs-sdk';
 import {SURFACE_HRD_SFT} from '@klncore/data/navdata/NearestSurfaces';
 import {KLN89BUserSettings} from '../../../src/settings/KLN89BUserSettings';
 
+const CAL_KEYS = ['cal4Baro', 'cal4Ind', 'cal7Heading', 'cal7Tas', 'calCas', 'calFuelFlow', 'calPrs', 'calReserve', 'calTempMagnitude', 'calTempNegative', 'calTripFpl', 'calTripFrom', 'calTripFromPPos', 'calTripGs', 'calTripPlan', 'calTripTo', 'calTripToPPos'];
+
 describe('KLN89BUserSettings', () => {
     it('has the default of every setting', () => {
         const settings = new KLN89BUserSettings(new EventBus());
@@ -33,12 +35,29 @@ describe('KLN89BUserSettings', () => {
         expect(settings.getSetting('altAlertVolume').get()).toBe(99);
         expect(settings.getSetting('vnavGroundspeed').get()).toBe(0);
         expect(settings.getSetting('vnavFromAltitude').get()).toBe(0);
+        expect(settings.getSetting('calTripFpl').get()).toBe(false);
+        expect(settings.getSetting('calTripPlan').get()).toBe(0);
+        expect(settings.getSetting('calTripFrom').get()).toBe('');
+        expect(settings.getSetting('calTripFromPPos').get()).toBe(false);
+        expect(settings.getSetting('calTripTo').get()).toBe('');
+        expect(settings.getSetting('calTripToPPos').get()).toBe(false);
+        expect(settings.getSetting('calTripGs').get()).toBe(0);
+        expect(settings.getSetting('calFuelFlow').get()).toBe(0);
+        expect(settings.getSetting('calReserve').get()).toBe(0);
+        expect(settings.getSetting('cal4Ind').get()).toBe(0);
+        expect(settings.getSetting('cal4Baro').get()).toBe(29.92);
+        expect(settings.getSetting('calPrs').get()).toBe(0);
+        expect(settings.getSetting('calTempNegative').get()).toBe(false);
+        expect(settings.getSetting('calTempMagnitude').get()).toBe(0);
+        expect(settings.getSetting('calCas').get()).toBe(0);
+        expect(settings.getSetting('cal7Tas').get()).toBe(0);
+        expect(settings.getSetting('cal7Heading').get()).toBe(0);
     });
 
     it('declares exactly these settings', () => {
         const names = new KLN89BUserSettings(new EventBus()).getAllSettings().map(s => s.definition.name).sort();
-        expect(names).toEqual(['activeWaypoint', 'altAlertEnabled', 'altAlertVolume', 'altAlertWarn', 'altitudeUnit', 'baroUnit', 'barosetting', 'clockOffset', 'defaultFirstCharacter', 'distanceUnit',
+        expect(names).toEqual([...CAL_KEYS, 'activeWaypoint', 'altAlertEnabled', 'altAlertVolume', 'altAlertWarn', 'altitudeUnit', 'baroUnit', 'barosetting', 'clockOffset', 'defaultFirstCharacter', 'distanceUnit',
             'fastGpsAcquisition', 'lastAlmanacDownload', 'lastApt', 'lastEphemeris', 'lastInt', 'lastLatitude', 'lastLongitude', 'lastNdb', 'lastUsr',
-            'lastVor', 'localTimeOffset', 'nav4Apt', 'nav4Orientation', 'nav4Range', 'nav4Row3', 'nav4Vor', 'nearestAptMinRunwayLength', 'nearestAptSurface', 'powercycles', 'timezone', 'turnAnticipation', 'vnavFromAltitude', 'vnavGroundspeed']);
+            'lastVor', 'localTimeOffset', 'nav4Apt', 'nav4Orientation', 'nav4Range', 'nav4Row3', 'nav4Vor', 'nearestAptMinRunwayLength', 'nearestAptSurface', 'powercycles', 'timezone', 'turnAnticipation', 'vnavFromAltitude', 'vnavGroundspeed'].sort());
     });
 });

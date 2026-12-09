@@ -87,6 +87,9 @@ import {ModeMessages} from "./data/ModeMessages";
 import {FlightTimer} from "./data/FlightTimer";
 import {SignalOutputFillterTick} from "@klncore/services/SignalOutputFillterTick";
 import {LastWaypoints} from "./data/LastWaypoints";
+import {Trip} from "./data/Trip";
+import {CalTimers} from "./data/CalTimers";
+import {greatCircleNm} from "./data/ReferenceMeasure";
 
 /**
  * The key codes of the plus and the minus key of the main block, which the sim's KeyCode does not name. They are the
@@ -592,7 +595,18 @@ export class KLN89BCore {
         //has loaded. A grid that does not load is logged and leaves the dashes
         const msa = new MSA();
         const altitudeMinimums = new AltitudeMinimums(msa, gps, memory.nav, modeController, fpl0);
-        reportErrors(this.pendingCalls.track("msa.json", msa.init(INSTRUMENT_PATH)).then(() => altitudeMinimums.onMsaLoaded()), this.bus);
+        //The trip of CAL 1 and CAL 2 (4-21 to 4-25), over the same grid, with the distance of the waypoint pages so that
+        //CAL 1 agrees with them (design of session 15, section 8.2)
+        const trip = new Trip(userSettingManager, memory.cal, gps, magvar, msa, flightplans, greatCircleNm, facilityRepository);
+        reportErrors(this.pendingCalls.track("msa.json", msa.init(INSTRUMENT_PATH)).then(() => {
+            altitudeMinimums.onMsaLoaded();
+            trip.onMsaLoaded();
+        }), this.bus);
+
+        //CAL 3's alarm and elapsed time over the clock, its minutes stepped in the system zone (4-25, 4-26; design of
+        //session 15, section 9)
+        const timezones = new Timezones(userSettingManager);
+        const calTimers = new CalTimers(memory.cal, clock, this.messageHandler, () => timezones.current().offsetMinutes());
 
         const readyProps: PageProps = {
             bus: this.bus,
@@ -603,7 +617,7 @@ export class KLN89BCore {
             memory: memory,
             unitFormat: unitFormat,
             clock: clock,
-            timezones: new Timezones(userSettingManager),
+            timezones: timezones,
             airdata: airdata,
             indicator: indicator,
             database: new Database(() => clock.now()),
@@ -625,6 +639,8 @@ export class KLN89BCore {
             vnav: vnav,
             msa: msa,
             altitudeMinimums: altitudeMinimums,
+            trip: trip,
+            calTimers: calTimers,
         };
 
         //B-3: the course message after a Direct To, which reads the engine's desired track of the same tick
@@ -639,6 +655,10 @@ export class KLN89BCore {
         //course messages and the messages; the D-bar output at 16 Hz
         this.tickController.addCalculations([
             new InputsTick(indicator, gps, airdata, magvar),
+            //CAL 3's Elapsed and the alarm's expiry right after the receiver has stepped the clock (design of session 15, section 9)
+            calTimers,
+            //CAL 1 and CAL 2 follow P.Pos at the receiver's new position, while one of them shows (design of session 15, section 8.2)
+            trip,
             //4-16: the alert right after the inputs, over the selected altitude of ALT 2 and the indicated altitude of the air data
             new AltAlert(memory.altAlert, () => memory.vnav.selectedAltitude, planeSettings.output.altitudeAlertEnabled, airdata, this.audioGenerator, userSettingManager),
             ...nearestLists.tickables(),
@@ -689,6 +709,9 @@ export class KLN89BCore {
             for (const init of [listInits.apt, listInits.vor, listInits.ndb, listInits.int, listInits.usr]) {
                 reportErrors(init, this.bus);
             }
+            //The trip's waypoints load in the background, not awaited: a field shows `_____` until its waypoint is loaded
+            //(design of session 15, section 14)
+            reportErrors(trip.restore(facilityLoader), this.bus);
             //The last waypoint of each waypoint page loads now, so that a page shows it when it is first shown (the
             //maintainer's sim check, 2026-12-07)
             return preload.onPowerOn(listInits);

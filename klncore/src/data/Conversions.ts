@@ -24,23 +24,29 @@ function pressureAltCorr(baro: Inhg): Feet {
 }
 
 /**
- * https://edwilliams.org/avform147.htm#Altimetry
+ * The density altitude of the standard atmosphere: the density ratio from the pressure ratio at the pressure altitude
+ * and the temperature ratio at the static air temperature, converted back to an altitude. The earlier linear
+ * approximation (118.6 ft per degree) drifted on hot days: the KLN 89 shows 14300 ft at 5000 ft and 99 C, the
+ * approximation gave 16100 ft (KLN 90B 5-10, KLN 89 4-27, the KLN 89 trainer 2026-12-09, #580).
  * @param pressureAlt
  * @param sat
  */
 export function pressureAlt2DensityAlt(pressureAlt: Feet, sat: Celsius): Feet {
-    const T_s = 15 - 0.0019812 * pressureAlt;
-    return pressureAlt + 118.6 * (sat - T_s);
+    const pressureRatio = (1 - 6.8755856e-6 * pressureAlt) ** 5.2558797;
+    const temperatureRatio = (sat + 273.15) / 288.15;
+    const densityRatio = pressureRatio / temperatureRatio;
+    return 145442.16 * (1 - densityRatio ** 0.234969);
 }
 
 /**
  * https://edwilliams.org/avform147.htm#Mach
  * @param mach
- * @param tat
+ * @param tat the total air temperature; with a recovery factor of 0 the static one
+ * @param recoveryFactor how much of the ram rise the probe recovers: 1 for the KLN 90B (KLN 90B 5-11, total air
+ *     temperature), 0 for the KLN 89, whose temperature is the static one (KLN 89 4-28, the KLN 89 trainer 2026-12-09)
  */
-export function mach2Tas(mach: number, tat: Celsius) {
-    const K = 1;
-    const OAT = calcOat(tat, mach, K);
+export function mach2Tas(mach: number, tat: Celsius, recoveryFactor: number = 1) {
+    const OAT = calcOat(tat, mach, recoveryFactor);
     const CS = 38.967854 * Math.sqrt(UnitType.CELSIUS.convertTo(OAT, UnitType.KELVIN));
     return mach * CS;
 }

@@ -28,6 +28,8 @@ import {AudioGenerator} from "@klncore/services/AudioGenerator";
 import {Vnav} from "../data/Vnav";
 import {MSA} from "@klncore/services/MSA";
 import {AltitudeMinimums} from "../data/AltitudeMinimums";
+import {Trip} from "../data/Trip";
+import {CalTimers} from "../data/CalTimers";
 
 /**
  * State and services available to all pages: the one services bag, as on the KLN 90B. Every session adds to it.
@@ -78,6 +80,10 @@ export interface PageProps extends ComponentProps {
     msa: MSA;
     /** ALT 1's MSA and ESA, computed in the calculation tick while ALT 1 asks for them (3-59) */
     altitudeMinimums: AltitudeMinimums;
+    /** The trip CAL 1 and CAL 2 share, computed while either page asks (4-21 to 4-25) */
+    trip: Trip;
+    /** CAL 3's alarm and elapsed time, a calculation tickable over `memory.cal` (4-25, 4-26) */
+    calTimers: CalTimers;
 }
 
 /**
