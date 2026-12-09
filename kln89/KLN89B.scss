@@ -126,6 +126,21 @@ $glow: drop-shadow(0 0 1px $glow-rim) drop-shadow(0 0 3px $glow-near) drop-shado
   @include dot-matrix;
 }
 
+// Text in each of the display's fonts, so that the sim loads every font file at the start and not when a page first
+// uses it, which shows its text in a fallback font for a moment (src/controls/PageContainer.tsx). Transparent text
+// emits nothing and casts no halo: it stands outside the lit layer. Not hidden by display: none, which loads no font
+.font-preload {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-family: KLN89B, monospace;
+  font-size: $row-height;
+  line-height: $row-height;
+  white-space: pre;
+  color: transparent;
+  pointer-events: none;
+}
+
 // The unlit cells: a dark pattern over the dot matrix and over the lit layer, clear where a dot of the font is, so
 // that a lit dot fills one cell, and dark between the dots. It emits nothing; it shows where the halo lights it. Round
 // cells, not the columns of the reference photo (docs/font.md has the measurement and the maintainer's choice)
