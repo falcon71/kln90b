@@ -70,6 +70,16 @@ export class Interconnect implements AircraftInputPorts {
      */
     public readonly msgAnnunciator: OutputPort = new SimVarOutput("MSG annunciator");
     /**
+     * The altitude alert annunciator, P891-19 ALT ALERT: pulled low to sound a Sonalert or light a remote lamp, unless the
+     * pin is strapped to ground (Output.AltitudeAlertEnabled false) (IM 1-3, 2-5, 2-7, 2-62)
+     */
+    public readonly altitudeAlertAnnunciator: OutputPort = new SimVarOutput("altitude alert annunciator");
+    /**
+     * The altitude alert audio, P892-15 and P892-16: a 1 kHz tone to an audio panel input, its level set by the volume of
+     * SET 9 (IM 1-3, 1-4, 2-6)
+     */
+    public readonly altitudeAlertAudio: OutputPort = new SimVarOutput("altitude alert audio");
+    /**
      * The approach arm annunciator, P891-17, and the approach active annunciator, P891-18: pulled low to light a remote
      * lamp, sink up to 250 mA each; on in approach arm and approach active mode (IM 1-3, 2-5)
      */

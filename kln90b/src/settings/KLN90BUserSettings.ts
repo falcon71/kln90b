@@ -458,3 +458,4 @@ export function coreSettingsOf(userSettings: KLN90BUserSettings): UserSettingMan
     const unitSettings: UserSettingManager<KLN90BUserSettingsTypes> = userSettings;
     return unitSettings;
 }
+

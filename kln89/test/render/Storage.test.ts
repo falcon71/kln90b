@@ -57,6 +57,34 @@ describe('the storage of the KLN 89', () => {
         }
     });
 
+    it('saves the keys of the altitude alert under KLN89. and reads no key of the KLN 90B', async () => {
+        const read = vi.spyOn(globalThis as any, 'GetStoredData');
+        const prefix = 'KLN89.TEST.profile_1.';
+        const {unit, settings} = await bootWithSettings({storage: {...KLN90B_STORAGE, [prefix + 'altAlertWarn']: 500}});
+        unit.panel.power();
+        await unit.ticks(4);
+        expect(settings.getSetting('altAlertWarn').get()).toBe(500);
+        settings.getSetting('altAlertEnabled').set(true);
+        settings.getSetting('altAlertVolume').set(42);
+        settings.getSetting('vnavGroundspeed').set(120);
+        settings.getSetting('vnavFromAltitude').set(4500);
+        await unit.ticks(4);
+
+        const storage = unit.storage();
+        expect(storage[prefix + 'altAlertEnabled']).toBe(true);
+        expect(storage[prefix + 'altAlertWarn']).toBe(500);
+        expect(storage[prefix + 'altAlertVolume']).toBe(42);
+        expect(storage[prefix + 'vnavGroundspeed']).toBe(120);
+        expect(storage[prefix + 'vnavFromAltitude']).toBe(4500);
+        // None of the KLN 90B's keys of the aircraft is touched, and none is read
+        for (const key of ['altAlertEnabled', 'altAlertWarn', 'altAlertVolume', 'vnavGroundspeed', 'vnavFromAltitude']) {
+            expect(storage).not.toHaveProperty(`TEST.profile_1.${key}`);
+        }
+        for (const [key] of read.mock.calls) {
+            expect(key).toMatch(/^persistent-setting\.KLN89\./);
+        }
+    });
+
     it('keeps its own power cycle count under KLN89. and leaves the KLN 90B data of the aircraft alone', async () => {
         const read = vi.spyOn(globalThis as any, 'GetStoredData');
         const unit = await bootUnit({storage: KLN90B_STORAGE});

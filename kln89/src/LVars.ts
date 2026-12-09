@@ -62,3 +62,16 @@ export const LVAR_OBS_SOURCE = "L:KLN90B_ObsSource";
  * value, and the poll of SimVarSync reads it back
  */
 export const LVAR_GPS_SIMVARS = "L:KLN90B_WriteGpsSimvars";
+
+/**
+ * Number, 0 to 99: the volume of the altitude alert's tone, the setting of SET 9. The instrument cannot set the loudness
+ * of a sound, so the aircraft's sound.xml reads this LVar (the KLN 90B's, #197)
+ */
+export const LVAR_ALERT_VOLUME = "L:KLN90B_AlertVolume";
+
+/**
+ * Bool: whether the altitude alert sounds (#579), from the first of its tones to the end of the last. For a lamp or a
+ * Sonalert, as the real unit's ALT ALERT annunciator output (the KLN 90B's, with its name). Needs
+ * Output.AltitudeAlertEnabled for the tones; false while the unit is off
+ */
+export const LVAR_ALT_ALERT = "L:KLN90B_AltAlert";

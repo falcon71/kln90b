@@ -23,6 +23,8 @@ describe('the LVars', () => {
             LVAR_DISABLE: 'L:KLN90B_Disabled',
             LVAR_OBS_SOURCE: 'L:KLN90B_ObsSource',
             LVAR_GPS_SIMVARS: 'L:KLN90B_WriteGpsSimvars',
+            LVAR_ALERT_VOLUME: 'L:KLN90B_AlertVolume',
+            LVAR_ALT_ALERT: 'L:KLN90B_AltAlert',
         });
     });
 });

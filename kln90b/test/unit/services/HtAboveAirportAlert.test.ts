@@ -5,7 +5,7 @@ import {NavPageState} from '../../../src/data/VolatileMemory';
 import {KLN90PlaneSettings} from '../../../src/settings/KLN90BPlaneSettings';
 import {Sensors} from '../../../src/Sensors';
 import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
-import {LONG_BEEP_ID, SHORT_BEEP_ID} from '../../../src/services/AudioGenerator';
+import {LONG_BEEP_ID, SHORT_BEEP_ID} from '@klncore/services/AudioGenerator';
 import {airport, vor} from '@klncore/testing/navdata/builders';
 
 // 3-58: the height above airport alert. SET 5 enables it and sets an offset of 800 to 2000 ft. The unit puts a cylinder

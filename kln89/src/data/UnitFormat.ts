@@ -79,6 +79,11 @@ export class UnitFormat {
         return this.altitudeSetting() === 'm' ? UnitType.FOOT.convertTo(ft, UnitType.METER) : ft;
     }
 
+    /** The barometer setting's unit of SET 8 */
+    public baroUnit(): BaroUnit {
+        return this.baroSetting();
+    }
+
     /**
      * The barometer setting in the chosen unit, six cells: `29.92"`, `1013mB` or `1013hP`. The metric value is the
      * hectopascals rounded to a whole number; below four digits it is padded with blanks on the left.
@@ -91,4 +96,41 @@ export class UnitFormat {
         const hPa = Math.round(UnitType.IN_HG.convertTo(inHg, UnitType.HPA));
         return `${hPa}${unit}`.padStart(6, ' ');
     }
+}
+
+/** The barometer field's range in hundredths of inHg, 22.00" to 32.99" (the KLN 89 trainer, 2026-12-09, section B) */
+const BARO_MIN_CENTS = 2200;
+const BARO_MAX_CENTS = 3299;
+/** The same range in mB and hP: the whole numbers the inch ends show (the trainer, section B) */
+const BARO_MIN_HPA = 745;
+const BARO_MAX_HPA = 1117;
+
+/**
+ * One click of the barometer field of ALT 1 and of the Self Test page (3-3, 3-58; design of session 14, section 8.1; the
+ * KLN 89 trainer, 2026-12-09, section B): 0.01" in inHg, or one whole mB or hP of the value shown, wrapping at both ends
+ * of 22.00" to 32.99" (745 to 1117). The value is kept in inHg with two decimals (the trainer: 1013 hP read back as
+ * 29.91"); in mB and hP the next whole number is stored as its inches rounded to 0.01, which shows as that number again
+ * (an inch rounded by at most 0.005 is less than 0.2 hPa off), so that a click never stalls on a rounding
+ * @param inHg the stored setting
+ * @param unit the unit of SET 8
+ * @param direction the click
+ * @returns the new setting in inHg
+ */
+export function stepBaro(inHg: number, unit: BaroUnit, direction: 1 | -1): number {
+    if (unit === 'inHg') {
+        let cents = Math.round(inHg * 100) + direction;
+        if (cents > BARO_MAX_CENTS) {
+            cents = BARO_MIN_CENTS;
+        } else if (cents < BARO_MIN_CENTS) {
+            cents = BARO_MAX_CENTS;
+        }
+        return cents / 100;
+    }
+    let hPa = Math.round(UnitType.IN_HG.convertTo(inHg, UnitType.HPA)) + direction;
+    if (hPa > BARO_MAX_HPA) {
+        hPa = BARO_MIN_HPA;
+    } else if (hPa < BARO_MIN_HPA) {
+        hPa = BARO_MAX_HPA;
+    }
+    return Math.round(UnitType.HPA.convertTo(hPa, UnitType.IN_HG) * 100) / 100;
 }

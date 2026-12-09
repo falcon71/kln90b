@@ -59,6 +59,18 @@ differs from the KLN 90B's.
 | `L:KLN90B_WptLight` | bool | The WPT annunciator: true while the lamp is lit |
 | `L:KLN90B_MsgLight` | bool | The MSG annunciator: true while the lamp is lit |
 | `L:KLN90B_Rs232OutputTransmitted` | bool | True while the unit transmits on its RS-232 output |
+| `L:KLN90B_AltAlert` | bool | The altitude alert output (P891-19 ALT ALERT), for a lamp or a Sonalert: true from the first tone of the alert to the end of the last, and while the Self Test page shows. False while the unit is off, and always without `Output.AltitudeAlertEnabled` |
+| `L:KLN90B_AlertVolume` | number | The volume of SET 9, 0 to 99, for the level of the tones (P892-15 and P892-16 ALT ALERT AUDIO) |
+
+**The altitude alert's tones** are the sound `kln_short_beep`, which the aircraft must declare in the `AvionicSounds`
+section of its `sound.xml` (the KLN 90B's sound; its `kln_long_beep`, for the KLN 90B's height above airport alert, is
+not played by the KLN 89). The unit asks for one tone at a time and the next when the sim reports the end of the last:
+three tones 1000 ft before the altitude selected on ALT 2, two on reaching it, four on leaving the warn band of SET 9
+(with SET 9's Alert on and an altitude input: `Input.AltimeterInterfaced`), and five at the approval of the Self Test
+page's `Ok?`. Without `Output.AltitudeAlertEnabled` it plays none. The instrument cannot set the loudness of a sound,
+so an aircraft that wants SET 9's volume maps `L:KLN90B_AlertVolume` to a Wwise RTPC on the sound. An aircraft without
+`kln_short_beep` gets no report of an end: `L:KLN90B_AltAlert` then goes dark 3 s after a tone whose end is not
+reported, and the rest of the pattern is dropped.
 
 **`L:KLN90B_HSI_TF_FLAGS`** stands for three outputs of the real unit at once: the lateral flag (IM 1-3, 2-5), the
 superflag (IM 1-3, 2-6) and the TO/FROM pair (IM 1-4, 2-8). The real unit shows TO only while the desired course lies
@@ -92,12 +104,13 @@ aircraft reads this instead. A unit disabled for hot swapping keeps the value it
 
 **The self test** (3-3; IM 2-66 to 2-68): while the Self Test page shows, the outputs carry the fixed test values
 until the pilot approves `Ok?`: a distance of 34.5 nm, the deviation half scale right, FROM, the RMI bearing 130°,
-the desired track 315°, both approach lamps (`GPS APPROACH MODE` 3) and the WPT and MSG lamps lit steady. A start
-with the engine running shows no Self Test page and has no self test, unless its boot hung.
+the desired track 315°, both approach lamps (`GPS APPROACH MODE` 3) and the WPT and MSG lamps lit steady, and with
+`Output.AltitudeAlertEnabled` the altitude alert lamp too (IM 2-66), which then follows the five tones of the approval
+(IM 2-68). A start with the engine running shows no Self Test page and has no self test, unless its boot hung.
 
 At every power change the unit writes the null state of these LVars: 0 for the flag, the bearing and both lamps, false
-for `L:KLN90B_Rs232OutputTransmitted`. They stand for wires of the real unit, so they are written whatever
-`Output.WriteGPSSimVars` says.
+for `L:KLN90B_Rs232OutputTransmitted` and `L:KLN90B_AltAlert`; the tones that were left are dropped. They stand for
+wires of the real unit, so they are written whatever `Output.WriteGPSSimVars` says.
 
 ### Written by the aircraft
 
@@ -197,6 +210,7 @@ page at the start.
         </Input>
         <Output>
             <WriteGPSSimVars>true</WriteGPSSimVars>
+            <AltitudeAlertEnabled>false</AltitudeAlertEnabled>
         </Output>
     </Instrument>
 </PlaneHTMLConfig>
@@ -209,6 +223,7 @@ page at the start.
 | `Input.ObsSource` | 0, 1, 2 | 1 | Which indicator's selected course the unit reads; 0 is none. `L:KLN90B_ObsSource` overrides it |
 | `Input.ElectricitySimVar` | a SimVar name | empty | The bool SimVar of the aircraft's power (IM 1-1, 2-7). Empty: the unit follows only its knob. A name ending in `:<index>` takes the index from `L:KLN90B_ElectricitySimVarIndex` |
 | `Output.WriteGPSSimVars` | `true`, `false` | `true` | Whether the unit writes and claims the sim's GPS SimVars. Fictional. `L:KLN90B_WriteGpsSimvars` overrides it |
+| `Output.AltitudeAlertEnabled` | `true`, `false` | `false` | Whether altitude alerting is installed (IM 2-62: the ALT ALERT pin strapped to ground disables it). Without it the unit plays no tone and lights no `L:KLN90B_AltAlert` |
 
 Only `true` and `false` count as booleans. The keys of the air data computer and of the heading input do not exist yet.
 
@@ -220,8 +235,8 @@ Only `true` and `false` count as booleans. The keys of the air data computer and
 - **None of the KLN 90B's other ARINC 429 LVars:** no `L:KLN90B_XTK`, no integrity warning, no
   `Arinc429OutputTransmitted`. The RS-232 output's LVar takes the last one's place.
 - **No `AnnunTest`.** The KLN 89 has no lamp test signal; on the self test its lamp outputs light every lamp
-  themselves (`L:KLN90B_WptLight`, `L:KLN90B_MsgLight` and `GPS APPROACH MODE` 3). The KLN 90B's LVar is deprecated
-  there too (#451).
+  themselves (`L:KLN90B_WptLight`, `L:KLN90B_MsgLight`, `GPS APPROACH MODE` 3 and, with altitude alerting,
+  `L:KLN90B_AltAlert`). The KLN 90B's LVar is deprecated there too (#451).
 - **No brightness LVar, ever.** The KLN 90B has one for its external brightness knob. The KLN 89's brightness is
   automatic, with its minimum set on its own pages.
 - **No times.** `GPS WP ETE`, `GPS WP ETA`, `GPS ETE` and `GPS ETA` are not written: no output of the KLN 89 carries a
@@ -229,5 +244,4 @@ Only `true` and `false` count as booleans. The keys of the air data computer and
 - **No course output.** The KLN 89 drives no course pointer, so it writes no `K:VOR1_SET` and has no override of the
   course target.
 - **Not yet:** the approach lamps ARM and ACTV outside the self test, the GPS APR switch and the FCS LOC ENG discrete
-  come with the approach modes; the altitude alert lamp and its audio with altitude alerting; the heading input and
-  the air data computer with their keys.
+  come with the approach modes; the heading input and the air data computer with their keys.

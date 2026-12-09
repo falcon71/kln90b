@@ -4,6 +4,10 @@ import fs from 'fs';
 import path from 'path';
 import {fileURLToPath} from 'node:url';
 import {EPHEMERIS_SOURCE_DIR, generateEphemerisJson} from '../../tools/ephemeris.mjs';
+import {MSA_SOURCE} from '../../tools/msaAsset.mjs';
+
+/** The MSA grid the packages ship, which the fake serves for msa.json; tests read the expected values from it */
+export {MSA_SOURCE};
 
 /**
  * The frozen ephemeris sources the tests fly on (#550), absolute like EPHEMERIS_SOURCE_DIR, found from this file. Behavior
@@ -30,7 +34,8 @@ function ephemeris(source: EphemerisSource): string {
  * XMLHttpRequest for coui:// URLs, served from the unit's resources folder, which rollup copies into the package root,
  * where coui:// URLs point. The ephemeris file is not in resources/: it is generated as
  * the build does, from the frozen test sources unless a boot asks for the shipped ones. Used by GPSSatComputer
- * (ephemeris) and MSA.
+ * (ephemeris) and MSA. The MSA grid is not in resources/ either: the packages ship it from klncore/assets (msaAsset.mts), and
+ * the fake serves that file.
  */
 export class FakeXhr {
     public readonly requests: string[] = [];
@@ -80,8 +85,9 @@ export class FakeXhr {
                 setTimeout(() => {
                     const file = path.join(resources, this.url.replace(/^coui:\/\//, ''));
                     try {
-                        this.responseText = this.url.endsWith('Assets/gps_ephemeris.json')
-                            ? ephemeris(xhr.ephemerisSource) : fs.readFileSync(file, 'utf8');
+                        this.responseText = this.url.endsWith('Assets/gps_ephemeris.json') ? ephemeris(xhr.ephemerisSource)
+                            : this.url.endsWith('Assets/msa.json') ? fs.readFileSync(MSA_SOURCE, 'utf8')
+                                : fs.readFileSync(file, 'utf8');
                         this.response = this.responseText;
                         this.status = 200;
                     } catch {

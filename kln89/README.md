@@ -27,10 +27,15 @@ column the distance and the waypoint, with the waypoint alert before it. The pil
 FPL 0 shows the distance, the time, the ETA or the desired track beside its waypoints, and the ACT pages show the
 active waypoint and scan through the plan. The unit flies FPL 0: it sequences, anticipates the turns (SET 4 switches
 that off), alerts before each turn and tells the new course, and a Direct To to a waypoint of the plan continues the
-plan after it. The unit writes the sim's GPS SimVars, so an
+plan after it. ALT shows ALT 1, with the barometer setting and the minimum safe altitudes, and ALT 2, which plans a
+descent or a climb (VNAV) by vertical speed and groundspeed to a waypoint of FPL 0 with an offset, counts down to its
+start, warns about 90 s before it and gives the advisory altitude, also on NAV 1. With altitude alerting enabled in the
+aircraft's `panel.xml` (it needs the aircraft's `kln_short_beep` sound), SET 9 switches the alert, and the unit sounds
+its tones around the selected altitude and lights the alert lamp output. The unit writes the sim's GPS SimVars, so an
 autopilot in GPS mode follows the Direct To and the plan, and the outputs of the real unit: the TO/FROM flag, the RMI
 bearing, the
-WPT and MSG annunciators and the self test's values. It follows the aircraft's power, can be hot-swapped, and takes
+WPT, MSG and altitude alert annunciators and the self test's values. It follows the aircraft's power, can be
+hot-swapped, and takes
 runtime overrides; [docs/aircraft-interface.md](docs/aircraft-interface.md) lists its H events, LVars, SimVars and
 `panel.xml` keys for aircraft developers. In keyboard mode the PC keyboard types into the unit, as on the KLN 90B.
 Unlike the real unit, it has no search by name. After the start-up it shows the frame of its screen: the status column,

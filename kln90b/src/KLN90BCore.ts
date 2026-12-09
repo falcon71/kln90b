@@ -39,7 +39,7 @@ import {PageProps} from "./pages/Page";
 import {PageManager} from "./pages/PageManager";
 import {WelcomePage, WelcomePageProps} from "./pages/WelcomePage";
 import {NullPage} from "./pages/NullPage";
-import {LVAR_POWER} from "./LVars";
+import {LVAR_ALERT_VOLUME, LVAR_ALT_ALERT, LVAR_POWER} from "./LVars";
 import {TickController} from "@klncore/TickController";
 import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
 import {Sensors} from "./Sensors";
@@ -90,16 +90,16 @@ import {
 import {MessageHandler, OneTimeMessage} from "@klncore/data/MessageHandler";
 import {NavCalculator} from "@klncore/data/navdata/NavCalculator";
 import {AirspaceAlert} from "./data/navdata/AirspaceAlert";
-import {AudioGenerator} from "./services/AudioGenerator";
+import {AudioGenerator} from "@klncore/services/AudioGenerator";
 import {HtAboveAirportAlert} from "./services/HtAboveAirportAlert";
 import {coreSettingsOf, KLN90BUserSettings, KLN90BUserSettingsTypes} from "./settings/KLN90BUserSettings";
 import {wipeStorage} from "./settings/UserMemory";
-import {AltAlert} from "./services/AltAlert";
+import {AltAlert} from "@klncore/services/AltAlert";
 import {FlightplanStore, StoredFlightplans} from "@klncore/data/flightplan/FlightplanStore";
 import {KLN90B_DELETED_MESSAGES, KLN90BUserFlightplansSettings, NUM_FLIGHTPLANS} from "./settings/KLN90BUserFlightplans";
 import {Hardware} from "./Hardware";
 import {Timers} from "./services/Timers";
-import {MSA} from "./services/MSA";
+import {MSA} from "@klncore/services/MSA";
 import {Vnav} from "./services/Vnav";
 import {VnavAlert} from "./services/VnavAlert";
 import {TemporaryWaypointDeleter} from "./services/TemporaryWaypointDeleter";
@@ -214,6 +214,8 @@ export class KLN90BCore {
         this.hEventPublisher = new HEventPublisher(this.bus);
 
         this.bus.getSubscriber<PowerEvent>().on("powerEvent").handle(evt => {
+            //Every power change darkens the alert output and drops the tones that are left (#579)
+            this.audioGenerator?.silence();
             if (!evt.isPowered) {
                 this.messageHandler.clear();
             }
@@ -350,7 +352,12 @@ export class KLN90BCore {
         //Lots of coherent calls, might take a while
 
 
-        this.audioGenerator = new AudioGenerator(this.bus, this.planeSettings, this.userSettings);
+        this.audioGenerator = new AudioGenerator(this.bus, {
+            alertingInstalled: this.planeSettings.output.altitudeAlertEnabled,
+            onPattern: this.planeSettings.debugMode ? n => this.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", `BEEP: ${n}` as any) : undefined,
+            volumeSink: v => SimVar.SetSimVarValue(LVAR_ALERT_VOLUME, SimVarValueType.Number, v),
+            alertSink: active => SimVar.SetSimVarValue(LVAR_ALT_ALERT, SimVarValueType.Bool, active),
+        }, this.userSettings.getSetting("altAlertVolume"));
         const sensors = new Sensors(this.bus, this.userSettings, this.planeSettings, interconnect, this.audioGenerator, this.messageHandler, this.hardware, this.platform.createGpsMeasurement(), this.platform.createAntennaAttitude(), this.platform.createSignalRandom(), failures, eepromCalibration);
         const failureOutputs = new FailureOutputs(this.bus, failures, interconnect, sensors.out);
         //The boot's own null-state pass (SensorsOut.reset) does not write the flag LVar L:KLN90B_HSI_TF_FLAGS, so a
@@ -499,7 +506,7 @@ export class KLN90BCore {
                 new NavCalculator(sensors, memory.navPage, magvar, coreSettingsOf(this.userSettings), modeController, this.planeSettings),
                 airspaceAlert,
                 new HtAboveAirportAlert(memory.navPage, this.planeSettings, sensors, this.userSettings),
-                new AltAlert(memory, this.planeSettings, sensors, this.userSettings),
+                new AltAlert(memory.navPage, () => memory.navPage.nav4SelectedAltitude, this.planeSettings.output.altitudeAlertEnabled, sensors.in.airdata, this.audioGenerator!, coreSettingsOf(this.userSettings)),
                 new Timers(this.bus, sensors, this.userSettings, memory.dtPage),
                 vnav,
                 new VnavAlert(vnav, memory.navPage, this.pageManager, this.messageHandler),

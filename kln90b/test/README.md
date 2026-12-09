@@ -976,10 +976,12 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
 - **`ActiveWaypoint` replaces its `turnStack` array** (`clearTurnStack`) instead of emptying it. A reference captured once
   goes stale and can read as empty or unchanged while the unit has pushed turns; read `activeWaypoint.turnStack` through
   the property each time.
-- **`AudioGenerator` is observed at the bus level.** The SDK `SoundServer` reads `window` when it is built, so the tests
-  run at the render stage, give the generator its own `EventBus` and listen on the topic `sound_server_play_sound`, the
-  unit's request for a tone (`test/render/services/AudioGenerator.test.ts`). The `PLAY_INSTRUMENT_SOUND` call itself is
-  not seen: the SDK server makes it only in the in-game state (a `gamestate` attribute on `document.body`), and its own
+- **`AudioGenerator` is observed at the bus level.** The SDK `SoundServer` reads `window` when it is built, and the
+  core's unit stage has none, so the test (`klncore/test/unit/services/AudioGenerator.test.ts`, a unit test of the core)
+  gives `window` a stub object, a `document` with an `addEventListener` that does nothing, gives the generator its own
+  `EventBus` and listens on the topic `sound_server_play_sound`, the unit's request for a tone. The
+  `PLAY_INSTRUMENT_SOUND` call itself is not seen: the SDK server makes it only in the in-game state (a `gamestate`
+  attribute on `document.body`), and its own
   sound-end handling needs a `Name_Z` global, neither of which the harness provides (see the
   [next steps](../docs/test-next-steps.md)). The tests report the end of a tone by calling `AudioGenerator.onSoundEnd`
   themselves, as `KLN90B.onSoundEnd` does in the sim.

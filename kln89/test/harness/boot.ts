@@ -12,7 +12,8 @@ import {coreSimEnv} from '@klncore/testing/sim/install';
 import {mulberry32, seedRandom} from '@klncore/testing/sim/random';
 import {ExactMeasurement, SimulatedMeasurement} from '@klncore/gps/GpsMeasurement';
 import {LEVEL_ANTENNA} from '@klncore/gps/AntennaAttitude';
-import {KLN89BCore} from '../../src/KLN89BCore';
+import {PageProps} from '../../src/pages/Page';
+import {KLN89BCore, PropsReadyEvent} from '../../src/KLN89BCore';
 import {KLN89BPlatform} from '../../src/KLN89BPlatform';
 import {LVAR_SCAN} from '../../src/LVars';
 import {FrontPanel} from './FrontPanel';
@@ -87,6 +88,8 @@ export interface BootOptions {
 
 export interface HeadlessUnit {
     core: KLN89BCore;
+    /** The props the core published when its boot was done; throws before that */
+    props(): PageProps;
     panel: FrontPanel;
     screen: Screen;
     /** Advances the fake clock by display ticks (250 ms each); default 1 */
@@ -199,6 +202,8 @@ export async function bootUnit(options: BootOptions = {}): Promise<HeadlessUnit>
     randomSpy.mockImplementation(mulberry32(seed));
     const errors: Error[] = [];
     core.bus.getSubscriber<ErrorEvent>().on('error').handle(e => errors.push(e));
+    let props: PageProps | undefined;
+    core.bus.getSubscriber<PropsReadyEvent>().on('propsReady').handle(p => props = p);
     options.beforeInit?.(core);
     const booted = core.init(new DOMParser().parseFromString(options.panelXml ?? MINIMAL_PANEL_XML, 'text/xml'));
     if (options.waitForBoot ?? true) {
@@ -215,6 +220,12 @@ export async function bootUnit(options: BootOptions = {}): Promise<HeadlessUnit>
 
     return {
         core,
+        props: () => {
+            if (props === undefined) {
+                throw new Error('props: the boot is not done');
+            }
+            return props;
+        },
         errors,
         booted,
         navdata,

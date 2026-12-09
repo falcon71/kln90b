@@ -4,7 +4,7 @@ import {KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {Facility, FacilityType, FacilityUtils, UnitType} from "@microsoft/msfs-sdk";
 import {Sensors} from "../Sensors";
 import {KLN90BUserSettings} from "../settings/KLN90BUserSettings";
-import {LONG_BEEP_ID, SHORT_BEEP_ID} from "./AudioGenerator";
+import {LONG_BEEP_ID, SHORT_BEEP_ID} from "@klncore/services/AudioGenerator";
 
 /**
  * 3-58

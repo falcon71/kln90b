@@ -18,4 +18,11 @@ describe('the package path of the ephemeris file', () => {
         expect(fs.readFileSync('rollup.config.mjs', 'utf8')).toContain(
             'writePackagedEphemeris(userConfig.outputPath, EPHEMERIS_ASSETS_DIR, generateEphemerisJson(EPHEMERIS_SOURCE_DIR))');
     });
+
+    it('is the folder the build ships msa.json to, beside gps_ephemeris.json, where MSA.init loads it', () => {
+        expect(fs.readFileSync('rollup.config.mjs', 'utf8')).toContain('copyMsa(`${buildTargetDir}/${EPHEMERIS_ASSETS_DIR}`)');
+        expect(fs.readFileSync('../klncore/src/services/MSA.ts', 'utf8')).toContain('`coui://${basePath}/Assets/msa.json`');
+        // The core ships the file; a copy in the unit's resources would be copied into the package too
+        expect(fs.existsSync(`resources/${EPHEMERIS_ASSETS_DIR}/msa.json`)).toBe(false);
+    });
 });

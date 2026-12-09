@@ -36,6 +36,10 @@ export type KLN89BUserSettingsTypes = CoreUserSettingsTypes & {
     nav4Apt: boolean;
     /** NAV 4's row 3: 0 groundspeed, 1 ETE, 2 cross-track, 3 DTK */
     nav4Row3: 0 | 1 | 2 | 3;
+    /** The ground speed in knots that ALT 2's VNAV entry kept, 0 for none */
+    vnavGroundspeed: number;
+    /** The indicated altitude in feet that ALT 2's VNAV entry kept, 0 for none */
+    vnavFromAltitude: number;
 }
 
 /** The orientations of NAV 4 */
@@ -156,6 +160,26 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
             {
                 name: "nav4Row3",
                 defaultValue: 0 as 0 | 1 | 2 | 3,
+            },
+            {
+                name: "altAlertEnabled", //SET 9: Alert, ON or OFF, of the altitude alert (4-14)
+                defaultValue: false,
+            },
+            {
+                name: "altAlertWarn", //SET 9: Warn, the deviation in feet that sounds the four tones (4-14)
+                defaultValue: 300,
+            },
+            {
+                name: "altAlertVolume", //SET 9: the volume of the alert's tone
+                defaultValue: 99,
+            },
+            {
+                name: "vnavGroundspeed", //ALT 2: the ground speed in knots of the VNAV entry
+                defaultValue: 0,
+            },
+            {
+                name: "vnavFromAltitude", //ALT 2: the indicated altitude in feet of the VNAV entry
+                defaultValue: 0,
             },
         ]);
     }

@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {BootOptions, bootToSelfTest, HeadlessUnit, untilCalcTick} from '../../../harness/boot';
+import {BootOptions, bootToSelfTest, bootUnit, HeadlessUnit, untilCalcTick} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
 import {recordSounds} from '../../../harness/sounds';
 import {AIRDATA, ALTITUDE_ALERT, NO_ALTIMETER, panelXml} from '../../../harness/panelXml';
@@ -376,6 +376,69 @@ describe('approving the self-test page (spec)', () => {
         sounds.finishAll();
 
         expect(sounds.ids).toEqual(Array(5).fill('kln_short_beep'));
+    });
+
+    // #579: L:KLN90B_AltAlert is lit while the five tones sound (P901 pin 38 ALT ALERT, installation manual 1-8) and dark after
+    // the last, and after a power cycle
+    it('lights L:KLN90B_AltAlert during the five beeps (#579)', async () => {
+        const unit = await onSelfTestPage({panelXml: panelXml(ALTITUDE_ALERT(true))});
+        const sounds = recordSounds(unit);
+        await unit.panel.cursorTo('R', 'APPROVE?');
+        expect(unit.env.sim.get('L:KLN90B_AltAlert', 'bool')).toBe(0);
+
+        await unit.panel.ent();
+        expect(unit.env.sim.lastWrite('L:KLN90B_AltAlert')!.value).toBe(1);
+        sounds.finishAll();
+
+        expect(unit.env.sim.lastWrite('L:KLN90B_AltAlert')!.value).toBe(0);
+    });
+
+    it('darkens L:KLN90B_AltAlert at a power cycle while the beeps sound (#579)', async () => {
+        const unit = await onSelfTestPage({panelXml: panelXml(ALTITUDE_ALERT(true))});
+        await unit.panel.cursorTo('R', 'APPROVE?');
+        await unit.panel.ent();
+        expect(unit.env.sim.lastWrite('L:KLN90B_AltAlert')!.value).toBe(1);
+
+        await unit.panel.powerOff();
+        expect(unit.env.sim.lastWrite('L:KLN90B_AltAlert')!.value).toBe(0);
+        await unit.panel.powerCycle();
+
+        expect(unit.env.sim.get('L:KLN90B_AltAlert', 'bool')).toBe(0);
+    });
+
+    // #579: a power change drops the tones that are left (KLN90BCore silences the generator at every power event), so the
+    // end of the first tone, reported after the power-off, plays no second one
+    it('drops the rest of the five beeps at a power-off (#579)', async () => {
+        const unit = await onSelfTestPage({panelXml: panelXml(ALTITUDE_ALERT(true))});
+        const sounds = recordSounds(unit);
+        await unit.panel.cursorTo('R', 'APPROVE?');
+        await unit.panel.ent();
+        expect(sounds.ids).toEqual(['kln_short_beep']); // Precondition: the first tone sounds
+
+        await unit.panel.powerOff();
+        sounds.finishAll();
+
+        expect(sounds.ids).toEqual(['kln_short_beep']);
+    });
+
+    // The null state is written whether or not a pattern was lit, also without the alert installed: a 1 left by an earlier
+    // instrument must not stay lit
+    it('writes L:KLN90B_AltAlert dark at the boot over a stale 1 (#579)', async () => {
+        const unit = await bootUnit({simVars: [{name: 'L:KLN90B_AltAlert', unit: 'bool', value: true}]});
+
+        expect(unit.env.sim.get('L:KLN90B_AltAlert', 'bool')).toBe(0);
+    });
+
+    it('writes L:KLN90B_AltAlert dark at a power change with no pattern lit (#579)', async () => {
+        const unit = await bootUnit({panelXml: panelXml(ALTITUDE_ALERT(true))});
+        unit.env.sim.set('L:KLN90B_AltAlert', 'bool', true);
+
+        await unit.panel.powerOff();
+        expect(unit.env.sim.get('L:KLN90B_AltAlert', 'bool')).toBe(0);
+        unit.env.sim.set('L:KLN90B_AltAlert', 'bool', true);
+        await unit.panel.powerOn();
+
+        expect(unit.env.sim.get('L:KLN90B_AltAlert', 'bool')).toBe(0);
     });
 
     // 3-7 step 11: the beeps are heard only where the alert audio is used in the installation

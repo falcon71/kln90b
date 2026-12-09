@@ -1,15 +1,14 @@
 import {describe, expect, it} from 'vitest';
-import {EventBus} from '@microsoft/msfs-sdk';
-import {AltAlert} from '../../../src/services/AltAlert';
-import {AltAlertState, VolatileMemory} from '../../../src/data/VolatileMemory';
-import {KLN90PlaneSettings} from '../../../src/settings/KLN90BPlaneSettings';
-import {Sensors} from '../../../src/Sensors';
-import {KLN90BUserSettings} from '../../../src/settings/KLN90BUserSettings';
+import {DefaultUserSettingManager, EventBus} from '@microsoft/msfs-sdk';
+import {AltAlert, AltAlertState} from '../../../src/services/AltAlert';
+import {Airdata} from '../../../src/inputs/Airdata';
+import {AudioGenerator} from '../../../src/services/AudioGenerator';
+import {CoreUserSettingsTypes} from '../../../src/settings/CoreUserSettings';
 
-// 3-55 to 3-57: altitude alerting. ALERT ON/OFF and WARN are set on the ALT page and kept in the user settings
+// KLN 90B 3-55 to 3-57, KLN 89 4-16: altitude alerting. ALERT ON/OFF and WARN are set on the ALT page and kept in the user settings
 // altAlertEnabled and altAlertWarn (#259), SEL on NAV 4
 // (memory.navPage.nav4SelectedAltitude), IND is the indicated altitude. Tones: three short 1000 ft before SEL, two short
-// on reaching it, four short on a deviation of more than WARN, which is armed only by the "reached" alert (3-56).
+// on reaching it, four short on a deviation of more than WARN, which is armed only by the "reached" alert (KLN 90B 3-56).
 // The service is ticked once per second; the test calls tick() once per altitude.
 
 interface Rig {
@@ -20,7 +19,7 @@ interface Rig {
     at: (indFt: number | null) => void;
     memory: { navPage: { nav4SelectedAltitude: number, altAlertState: AltAlertState, altAlertArmedSel: number } };
     /** The ALT page's ALERT and WARN (#259) */
-    userSettings: KLN90BUserSettings;
+    userSettings: DefaultUserSettingManager<CoreUserSettingsTypes>;
 }
 
 function rig(opts: { sel: number, warn?: number, alertEnabled?: boolean, installed?: boolean }): Rig {
@@ -29,17 +28,17 @@ function rig(opts: { sel: number, warn?: number, alertEnabled?: boolean, install
         navPage: {nav4SelectedAltitude: opts.sel, altAlertState: AltAlertState.ARMED, altAlertArmedSel: 0},
     };
     // #259: ALERT and WARN are user settings. The rig's own bus keeps the tests of this file apart
-    const userSettings = new KLN90BUserSettings(new EventBus());
+    const userSettings = new DefaultUserSettingManager<CoreUserSettingsTypes>(new EventBus(), [
+        {name: 'altAlertEnabled', defaultValue: false},
+        {name: 'altAlertWarn', defaultValue: 300},
+    ]);
     userSettings.getSetting('altAlertEnabled').set(opts.alertEnabled ?? true);
     userSettings.getSetting('altAlertWarn').set(opts.warn ?? 300);
     let ind: number | null = null;
     const tones: number[] = [];
-    const sensors = {
-        in: {airdata: {getIndicatedAlt: () => ind}},
-        out: {audioGenerator: {shortBeeps: (n: number) => tones.push(n)}},
-    } as unknown as Sensors;
-    const settings = {output: {altitudeAlertEnabled: opts.installed ?? true}} as unknown as KLN90PlaneSettings;
-    const alert = new AltAlert(memory as unknown as VolatileMemory, settings, sensors, userSettings);
+    const airdata = {getIndicatedAlt: () => ind} as unknown as Airdata;
+    const audio = {shortBeeps: (n: number) => tones.push(n)} as unknown as AudioGenerator;
+    const alert = new AltAlert(memory.navPage, () => memory.navPage.nav4SelectedAltitude, opts.installed ?? true, airdata, audio, userSettings);
     return {
         alert, tones, memory, userSettings, at: (v) => {
             ind = v;
@@ -49,8 +48,8 @@ function rig(opts: { sel: number, warn?: number, alertEnabled?: boolean, install
 }
 
 describe('AltAlert', () => {
-    // 3-56: climbing to SEL 5000 ft: three tones at 4000 ft, nothing on the way up to 5000, two tones at 5000
-    it('gives three tones 1000 ft before SEL and two on reaching it, climbing (3-56)', () => {
+    // KLN 90B 3-56: climbing to SEL 5000 ft: three tones at 4000 ft, nothing on the way up to 5000, two tones at 5000
+    it('gives three tones 1000 ft before SEL and two on reaching it, climbing (KLN 90B 3-56)', () => {
         const r = rig({sel: 5000});
         r.at(3000);
         r.at(3900);
@@ -64,8 +63,8 @@ describe('AltAlert', () => {
         expect(r.tones).toEqual([3, 2]);
     });
 
-    // 3-56: the same descending onto SEL 5000 ft from above
-    it('gives three tones 1000 ft before SEL and two on reaching it, descending (3-56)', () => {
+    // KLN 90B 3-56: the same descending onto SEL 5000 ft from above
+    it('gives three tones 1000 ft before SEL and two on reaching it, descending (KLN 90B 3-56)', () => {
         const r = rig({sel: 5000});
         r.at(7000);
         r.at(6100);
@@ -85,8 +84,8 @@ describe('AltAlert', () => {
         expect(r.tones).toEqual([3, 2]);
     });
 
-    // 3-56: after "reached", leaving SEL by more than WARN (300 ft) gives four tones; 300 ft exactly is not more
-    it('gives four tones on a deviation of more than WARN after reaching SEL (3-56)', () => {
+    // KLN 90B 3-56: after "reached", leaving SEL by more than WARN (300 ft) gives four tones; 300 ft exactly is not more
+    it('gives four tones on a deviation of more than WARN after reaching SEL (KLN 90B 3-56)', () => {
         const r = rig({sel: 5000, warn: 300});
         r.at(4000);
         r.at(5000);
@@ -96,7 +95,7 @@ describe('AltAlert', () => {
         expect(r.tones).toEqual([3, 2, 4]);
     });
 
-    it('gives four tones on a deviation below SEL with WARN 500 (3-56)', () => {
+    it('gives four tones on a deviation below SEL with WARN 500 (KLN 90B 3-56)', () => {
         const r = rig({sel: 5000, warn: 500});
         r.at(4000);
         r.at(5000);
@@ -106,9 +105,9 @@ describe('AltAlert', () => {
         expect(r.tones).toEqual([3, 2, 4]);
     });
 
-    // 3-56 NOTE: the deviation alert is armed only by the "reached" alert. Climbing to 4800 and turning back down gives
+    // KLN 90B 3-56 NOTE: the deviation alert is armed only by the "reached" alert. Climbing to 4800 and turning back down gives
     // the three tones and nothing else.
-    it('gives no deviation tones before SEL was reached (3-56)', () => {
+    it('gives no deviation tones before SEL was reached (KLN 90B 3-56)', () => {
         const r = rig({sel: 5000, warn: 300});
         r.at(3000);
         r.at(4800);
@@ -117,9 +116,9 @@ describe('AltAlert', () => {
         expect(r.tones).toEqual([3]);
     });
 
-    // 3-56: a new SEL has not been reached, so it arms no deviation alert: at the old SEL nothing sounds, and the new SEL
+    // KLN 90B 3-56: a new SEL has not been reached, so it arms no deviation alert: at the old SEL nothing sounds, and the new SEL
     // gets its own three and two tones
-    it('re-arms for a new SEL without a deviation alert (3-56)', () => {
+    it('re-arms for a new SEL without a deviation alert (KLN 90B 3-56)', () => {
         const r = rig({sel: 5000});
         r.at(4000);
         r.at(5000);
@@ -131,8 +130,8 @@ describe('AltAlert', () => {
         expect(r.tones).toEqual([3, 2, 3, 2]);
     });
 
-    // 3-55: ALERT OFF on the ALT page
-    it('stays silent with ALERT OFF (3-55)', () => {
+    // KLN 90B 3-55: ALERT OFF on the ALT page
+    it('stays silent with ALERT OFF (KLN 90B 3-55)', () => {
         const r = rig({sel: 5000, alertEnabled: false});
         r.at(4000);
         r.at(5000);
@@ -140,17 +139,17 @@ describe('AltAlert', () => {
         expect(r.tones).toEqual([]);
     });
 
-    // 3-56: the alert needs an altitude input. 3-57: the installation can disable the feature.
+    // KLN 90B 3-56: the alert needs an altitude input. 3-57: the installation can disable the feature.
     // Without an input, SEL 500 is chosen so that a missing null check (which reads IND as 0, inside the window)
     // would sound.
-    it('stays silent without an altitude input (3-56)', () => {
+    it('stays silent without an altitude input (KLN 90B 3-56)', () => {
         const r = rig({sel: 500});
         r.at(null);
         r.at(null);
         expect(r.tones).toEqual([]);
     });
 
-    it('stays silent when the installation disables it (3-57)', () => {
+    it('stays silent when the installation disables it (KLN 90B 3-57)', () => {
         const r = rig({sel: 5000, installed: false});
         r.at(4000);
         r.at(5000);

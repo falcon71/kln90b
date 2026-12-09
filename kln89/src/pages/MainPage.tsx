@@ -32,6 +32,7 @@ import {NearestMenuPage} from "./NearestMenuPage";
 import {DirectToPage} from "./DirectToPage";
 import {MessagePage} from "./MessagePage";
 import {ModeField} from "../controls/ModeField";
+import {Alt1Page, Alt2Page, AltPage} from "./AltPage";
 
 export interface MainPageProps extends PageProps {
     /** The page the unit shows first */
@@ -517,6 +518,8 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
                 return this.obsPressed(page);
             case EVT_MSG:
                 return this.messagePressed(page);
+            case EVT_ALT:
+                return this.altPressed(page);
             case EVT_CLR:
                 return page.clear();
             case EVT_ENT:
@@ -741,17 +744,19 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
 
     /**
      * MSG over a page of the frame (KLN 89 3-17; design of session 8b, sections 7.3 and 7.4): pushes the message page on
-     * the overlay stack. A pushed page that NRST drops (closesForNearestMenu: the pages the NRST menu opened, the Direct
-     * To page, the menu itself) is dropped first, so that the second MSG returns to the page beneath it (the KLN 89
-     * trainer, 2026-12-06, for the Direct To page; a call for the others). Any other pushed page (an approval, a
-     * creation, the Duplicate Waypoint page) stays beneath the message page. A cursor that is on in the page is turned
-     * off first as by CRSR, as NRST does (a call: the trainer did not show MSG with the cursor on). During the start-up
-     * pages MSG does nothing: onOverlayEvent does not take it
+     * the overlay stack. A pushed page that MSG drops (closesForMessagePage, by default the pages NRST drops: the pages
+     * the NRST menu opened, the Direct To page, the menu itself) is dropped first, so that the second MSG returns to the
+     * page beneath it (the KLN 89 trainer, 2026-12-06, for the Direct To page; a call for the others). Any other pushed
+     * page (an approval, a creation, the Duplicate Waypoint page, the ALT pages) stays beneath the message page. A cursor
+     * that is on in the page is turned off first as by CRSR, as NRST does (a call: the trainer did not show MSG with the
+     * cursor on), except on a page that keeps it (keepsCursorUnderMessagePage: the ALT pages, which come back with
+     * their cursor on their field; the trainer, 2026-12-09, A5).
+     * During the start-up pages MSG does nothing: onOverlayEvent does not take it
      */
     public messagePressed(page: FourLinePage): boolean {
-        if (page.closesForNearestMenu()) {
+        if (page.closesForMessagePage()) {
             this.popPage(page);
-        } else if (page.isCursorActive()) {
+        } else if (page.isCursorActive() && !page.keepsCursorUnderMessagePage()) {
             page.cursorPressed();
         }
         this.pushOverlayPage(new MessagePage(this.props));
@@ -784,7 +789,9 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             case EVT_CURSOR: {
                 this.popOverlayPage();
                 const page = this.getPage();
-                if (!page.isCursorActive()) {
+                //A page that kept its cursor on beneath (keepsCursorUnderMessagePage, the ALT pages): CRSR acts on it as
+                //pressed there and turns it off (design of session 14, section 7; a call)
+                if (!page.isCursorActive() || page.keepsCursorUnderMessagePage()) {
                     page.cursorPressed();
                 }
                 return true;
@@ -799,12 +806,58 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             case EVT_NRST:
                 this.popOverlayPage();
                 return this.nearestPressed(this.getPage());
+            case EVT_ALT:
+                //The page closes and ALT acts on the page beneath, so that ALT, MSG, ALT gives ALT 2 (the KLN 89 trainer,
+                //2026-10-09 T2 and 2026-10-12)
+                this.popOverlayPage();
+                return this.altPressed(this.getPage());
             case EVT_CLR:
             case EVT_ENT:
                 return true;
             default:
                 return false;
         }
+    }
+
+    /**
+     * ALT over a page of the frame, of the tree or pushed (3-58, 4-15 step 8; design of session 14, section 7; the KLN 89
+     * trainer, 2026-12-09, report-session-14-alt.md, sections A1 and A5): ALT 1, then ALT 2, then back to the page before.
+     *
+     * - On ALT 1, ALT 2 replaces it with its cursor on the selected altitude; on ALT 2 it pops, and the page beneath shows
+     *   as it was, its cursor included.
+     * - A pushed page that NRST drops (closesForNearestMenu: the Direct To page, the NRST menu, the SUA, FSS and CTR pages)
+     *   is dropped first, so that the third ALT returns to the page beneath it (the trainer, for the Direct To page and the
+     *   menu; a call for the others), and ALT then acts on the page it uncovered by these rules: over ALT 1 it gives ALT 2,
+     *   over ALT 2 it pops it, so that the ALT pages never stack (a call).
+     * - Over any other page ALT 1 is pushed with its cursor on the barometer. An entry open in the page beneath is closed
+     *   with its old value first, as D-> closes it, and the page keeps its cursor (a call).
+     *
+     * Over the message page, onMessagePageEvent closes it first. During the start-up pages ALT does nothing:
+     * onOverlayEvent does not take it
+     */
+    public altPressed(page: FourLinePage): boolean {
+        if (page instanceof Alt1Page) {
+            this.popPage(page);
+            this.openAltPage(new Alt2Page(this.props, this));
+            return true;
+        }
+        if (page instanceof Alt2Page) {
+            this.popPage(page);
+            return true;
+        }
+        if (page.closesForNearestMenu()) {
+            this.popPage(page);
+            return this.altPressed(this.getPage());
+        }
+        this.closeOpenEntry(page);
+        this.openAltPage(new Alt1Page(this.props, this));
+        return true;
+    }
+
+    /** Pushes an ALT page with its cursor on its opening field (the trainer, A1) */
+    private openAltPage(page: AltPage): void {
+        this.pushPage(page);
+        page.openWithCursor();
     }
 
     /**

@@ -5,7 +5,9 @@ import {Flightplan, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan"
 import type {FromLeg} from "@klncore/data/flightplan/ActiveWaypoint";
 import {FlightTimerState, freshFlightTimer} from "./FlightTimer";
 import type {FplColumnChoice} from "./flightplan/FplColumn";
+import {AltAlertMemory, AltAlertState} from "@klncore/services/AltAlert";
 import type {KLN89BMagvarState} from "./navdata/KLN89BMagvar";
+import {freshVnavMemory, VnavMemory} from "./Vnav";
 
 /** The choices of the flight plan pages' column: FPL 0's own, and one the numbered plans share */
 export interface FplColumnChoices {
@@ -145,6 +147,16 @@ export class VolatileMemory {
      */
     public readonly fplColumn: FplColumnChoices = {fpl0: 'dis', numbered: 'dis'};
 
+    /** The progress of the altitude alert towards the selected altitude: armed, for 0, at every power-on (4-16) */
+    public readonly altAlert: AltAlertMemory = {altAlertState: AltAlertState.ARMED, altAlertArmedSel: 0};
+
+    /**
+     * ALT 2's VNAV: inactive, the selected altitude 0, the active waypoint, the offset and the vertical speed 0 at every
+     * power-on (the KLN 89 trainer, 2026-10-23 and 2026-12-09; design of session 14, section 14). The altitude alert reads
+     * its selected altitude
+     */
+    public readonly vnav: VnavMemory = freshVnavMemory();
+
     /** NAV 4's SUA, declutter, menu and AUTO state */
     public readonly nav4: Nav4State = freshNav4();
 
@@ -179,6 +191,9 @@ export class VolatileMemory {
         this.fplColumn.fpl0 = 'dis';
         this.fplColumn.numbered = 'dis';
         Object.assign(this.nav4, freshNav4());
+        this.altAlert.altAlertState = AltAlertState.ARMED;
+        this.altAlert.altAlertArmedSel = 0;
+        Object.assign(this.vnav, freshVnavMemory());
         //The page the unit starts on is the last active waypoint's, read before a Direct To can change it (the KLN 90B's
         //VolatileMemory.reset, #422)
         this.nav.startPageWaypoint = this.nav.activeWaypoint.lastactiveWaypoint;

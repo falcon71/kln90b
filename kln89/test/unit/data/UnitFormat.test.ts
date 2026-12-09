@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import {describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
-import {UnitFormat} from '../../../src/data/UnitFormat';
+import {stepBaro, UnitFormat} from '../../../src/data/UnitFormat';
 import {KLN89BUserSettings} from '../../../src/settings/KLN89BUserSettings';
 
 const UNIT_KPH = '\uE072\uE073';
@@ -83,5 +83,49 @@ describe("UnitFormat, NAV 4's range labels (the KLN 89 trainer, 2026-12-08, repo
         settings.getSetting('distanceUnit').set('km');
         // 11 NM are 20.37 km
         expect(format.rangeLabel(11)).toBe(20);
+    });
+});
+
+describe('stepBaro, one click of the barometer field (3-58; the KLN 89 trainer, 2026-12-09, section B)', () => {
+    it('steps 0.01 inHg both ways and wraps between 22.00 and 32.99', () => {
+        expect(stepBaro(29.92, 'inHg', 1)).toBe(29.93);
+        expect(stepBaro(29.92, 'inHg', -1)).toBe(29.91);
+        expect(stepBaro(32.99, 'inHg', 1)).toBe(22.00);
+        expect(stepBaro(22.00, 'inHg', -1)).toBe(32.99);
+    });
+
+    it('steps the shown whole mB or hP and stores its inches with two decimals', () => {
+        // 1013 hPa is 29.914 inHg: shown 1013, a click shows 1014 and stores 29.94 (1014 hPa = 29.944 inHg)
+        expect(stepBaro(29.91, 'hP', 1)).toBe(29.94);
+        expect(stepBaro(29.91, 'mB', -1)).toBe(29.88);
+        // 745 and 1117 are the ends, both ways
+        // 1117 hPa is 32.985 inHg: stored 32.98, which shows 1117 again
+        expect(stepBaro(22.00, 'hP', -1)).toBe(32.98);
+        expect(stepBaro(32.99, 'mB', 1)).toBe(22.00);
+    });
+
+    it('never stalls on a rounding: every click from 745 to 1117 shows the next whole hectopascal', () => {
+        const {format, settings} = formatOver();
+        settings.getSetting('baroUnit').set('hP');
+        let inHg = 22.00;
+        const shown: string[] = [format.baro(inHg)];
+        for (let i = 0; i < 1117 - 745; i++) {
+            inHg = stepBaro(inHg, 'hP', 1);
+            shown.push(format.baro(inHg));
+        }
+        const expected: string[] = [];
+        for (let hPa = 745; hPa <= 1117; hPa++) {
+            expected.push(`${hPa}hP`.padStart(6, ' '));
+        }
+        expect(shown).toEqual(expected);
+    });
+
+    it('names the unit of SET 8', () => {
+        const {format, settings} = formatOver();
+        expect(format.baroUnit()).toBe('inHg');
+        settings.getSetting('baroUnit').set('mB');
+        expect(format.baroUnit()).toBe('mB');
+        settings.getSetting('baroUnit').set('hP');
+        expect(format.baroUnit()).toBe('hP');
     });
 });

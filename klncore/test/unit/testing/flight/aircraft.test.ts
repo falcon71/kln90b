@@ -35,6 +35,26 @@ describe('Aircraft', () => {
         expect(a.trackTrue / 10).toBeCloseTo(3.0, 1);
     });
 
+    it('holds its altitude without a vertical speed', () => {
+        const a = new Aircraft({lat: 0, lon: 0, altitudeFt: 3000, groundspeedKt: 120, trackTrue: 0});
+        fly(a, 60, 0);
+        expect(a.altitudeFt).toBe(3000);
+    });
+
+    it('climbs and descends at its vertical speed', () => {
+        const a = new Aircraft({lat: 0, lon: 0, altitudeFt: 3000, groundspeedKt: 120, trackTrue: 0});
+        a.verticalSpeedFpm = 1000;
+        fly(a, 90, 0);
+        expect(a.altitudeFt).toBeCloseTo(4500, 6);
+        a.verticalSpeedFpm = -800;
+        a.step(15, 0);
+        expect(a.altitudeFt).toBeCloseTo(4300, 6);
+        const sim = new FakeSim();
+        a.writeTo(sim, 0);
+        expect(sim.get('PLANE ALTITUDE', 'feet')).toBeCloseTo(4300, 6);
+        expect(sim.get('PRESSURE ALTITUDE', 'feet')).toBeCloseTo(4300, 6);
+    });
+
     // #402: SimulatedMeasurement reads the ground velocity north (Z) and east (X)
     it('writes the ground velocity north and east', () => {
         const a = new Aircraft({lat: 0, lon: 0, altitudeFt: 3000, groundspeedKt: 120, trackTrue: 60});

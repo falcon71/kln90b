@@ -35,6 +35,7 @@ export const FIXED_OUTPUTS: Record<string, string> = {
     'GPS VERTICAL ERROR': 'Sim',
     'GPS HAS GLIDEPATH': 'Sim',
     'GPS OVERRIDDEN': 'Sim',
+    'L:KLN90B_ALTALERT': 'Sim',
     'L:KLN90B_ANNUNTEST': 'Sim',
     'L:KLN90B_ARINC429OUTPUTTRANSMITTED': 'Sim',
     'L:KLN90B_RS232OUTPUTTRANSMITTED': 'Sim',

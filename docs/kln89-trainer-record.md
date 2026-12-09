@@ -2502,3 +2502,35 @@ repository. Observed unless marked.)
     is gone and the active row has the Direct To's arrow.
   - Left behind as found: NAV 1, Leg, Direct To `CLI` with its message pending, FPL 0 empty, Auto, CDI 5.0, nm, SET 1
     GS 0 heading 355.
+
+**2026-12-09, session 14 of the KLN 89: the ALT button, ALT 1, ALT 2, NAV 1's VNAV line and SET 9** (agent check for session 14, the ALT button, ALT 1, ALT 2, NAV 1's VNAV line and SET 9; the KLN 89
+trainer, read dot by dot; about 110 minutes; the VM was not started, stopped or reset, the trainer was relaunched
+once; all readings in [kln89-trainer-data/2026-12-09/report-session-14-alt.md](kln89-trainer-data/2026-12-09/report-session-14-alt.md),
+screenshots in the maintainer's library, `2026-12-09/session-14-alt/`)
+- **The ALT button** (high): from any page ALT, ALT, ALT gives ALT 1, ALT 2 and the page you came from, with its
+  cursor state as it was. ALT 1 always opens with the cursor on the baro, ALT 2 on the selected altitude, wherever the
+  cursor was before. ALT on the Direct To page or the NEAREST menu drops them (the third ALT returns to the page
+  beneath); NRST from an ALT page and CLR return to the page beneath; D-> and MSG return to the ALT page; OBS stays on
+  it (session 13's rule). With the cursor off the inner knob toggles ALT 1 / ALT 2 and the outer knob leaves through
+  the page underneath (OR to FPL 0, OL to ACT 1 from NAV 1); CLR and ENT do nothing; CRSR lands on the first field
+  (ALT 2: the indicated altitude while Inactive). `Leg` is a stop on both pages. The status column shows the active
+  waypoint ident in row 1 (`------` with none).
+- **ALT 1** (high): the baro is one value, 0.01" (1 mB / hP) per click, at once, no ENT; 22.00" to 32.99" (745 to
+  1117 mB), wrapping both ways. ESA `-----ft` with nothing active (after a short lag), a value with a Direct To.
+- **ALT 2 fields** (high): indicated and selected altitude 100 ft per click, whole values, floor 0, no ENT; the
+  indicated altitude loses its colon and is no stop while VNAV runs. The waypoint is a selector from the active
+  waypoint over the later FPL 0 waypoints, stopping at both ends; blank but a stop with nothing active. Offset 1 NM,
+  -99 to +99 without wrap, the positive end capped by the next leg (+91 with a 92.2 NM leg; medium, one leg). GS 1 kt,
+  floor 0. VS 100 fpm, 0 to -9900, no positive values; turning it to 0 ends VNAV. ENT and CLR do nothing anywhere.
+- **Required VS rounds to the nearest 100 fpm** (high: the step from -0100 to -0200 fell between 149 and 151 fpm),
+  not truncated as read on 2026-11-27. A GS change rescaled the VS and kept the start point (the trainer holds the
+  angle; whether the unit does is open).
+- **Status texts** (high): `Vnv Inactive`, `Vnv Armed` (start more than 60 minutes away: 59:55 was still a countdown),
+  `Vnv in 09:17` (zero padded), `Vnv Alt 04500'`. NAV 1 line 4: `Vnv Off`, `Vnv Armed`, `Vnv  9:17` (blank padded, no
+  `in`), `Vnv  4500` / `Vnv 10500` (no apostrophe).
+- **SET 9** (high): `Altitude` / `Alert: OFF`; with ON, `Warn: ±200ft` (200 to 900 by 100, wrapping) and `Volume: 00`
+  (00 to 99, wrapping); with OFF only `Alert`; all at once, ENT does nothing.
+- Not seen: the tops of the altitude and GS ranges, the alert itself (the trainer has no altitude input), the VNAV
+  alert text.
+- Left behind: as found (NAV 1, Leg, Direct To `CLI`, FPL 0 empty, baro 29.92", units inches / ft / nm-kt, SET 9
+  OFF, ALT 2 all 0), except that the found message was read.

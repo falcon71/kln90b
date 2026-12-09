@@ -21,9 +21,10 @@ sources into its bundle. It grows on demand, when the KLN 89 needs something the
   every satellite's signal), `MemoryReceiverFailures`, the test double of the failure source, and `bootReceiver`
   (`receiverBoot.ts`), which boots the receiver without a unit: the bus, the settings, the sim's time and position and
   the fake XHR, with a power-on, a tick and a move for a test to drive it.
-  `testing/flight/` is the unit-independent part of the flight tests: the point-mass `Aircraft`, the `World` of
-  facilities and airspaces, the pilots (`pilots.ts`; the coupled autopilot reads the roll-command LVar the unit names),
-  the `FlightRecorder` and the textbook geometry for expectations (`geo.ts`). A unit's `Flight` boots the unit and
+  `testing/flight/` is the unit-independent part of the flight tests: the point-mass `Aircraft` (its altitude follows
+  its `verticalSpeedFpm`, 0 by default), the `World` of facilities and airspaces, the pilots (`pilots.ts`; the coupled
+  autopilot reads the roll-command LVar the unit names), the `FlightRecorder` and the textbook geometry for expectations
+  (`geo.ts`). A unit's `Flight` boots the unit and
   flies them. `testing/nav/fakeNav.ts` runs the navigation engine (`NavCalculator` and `ModeController` over a
   `NavState`) without a unit: a stub GPS (`StubGps`) the test moves, the recorded outputs (`RecordingNavOutputs`) and an
   empty FPL 0 of the sizes its option `sizes` names (the KLN 89's 20 and 35 by default), ticked by the test.
@@ -151,6 +152,23 @@ What is in `src/` now:
   and reports a refusal as the `navMessage` event, which each unit maps to its own text. `services/KLNNavmath.ts` has
   the navigation math: the point part of the way between two points, the bank angle of a standard turn and the distance
   to achieve a change of bank angle.
+- `services/AudioGenerator.ts`: the tone generator of the altitude alert and the height above airport alert. It asks the
+  SDK sound server for one tone at a time (`kln_short_beep`, `kln_long_beep`, which the aircraft's `sound.xml` must
+  declare) and plays the next when the sim reports the end of the previous one. The unit passes what it reads of itself
+  as options (`AudioGeneratorOptions`): whether alerting is installed, the sink of the SET 9 volume and the `alertSink`
+  of the alert output (#579), true from a pattern's first tone to the end of its last, false at `silence()` (each unit
+  calls it at every power change) and `TONE_BOUND_MS` (3 s, for every tone) after a requested tone whose end the sim
+  never reports (an aircraft without the sound), which drops the rest of the pattern. `testing/sounds.ts` records the
+  tones of a generator.
+- `services/AltAlert.ts`: the altitude alert (KLN 90B 3-56, KLN 89 4-16), a calculation tickable that asks the tone
+  generator for three tones 1000 ft before the selected altitude, two on reaching it and four on leaving the warn band
+  (#518 to #520). Its state is an `AltAlertMemory` the unit's volatile memory holds; the unit passes a function for
+  the selected altitude, whether alerting is installed, the `Airdata` and the generator, and the core's settings
+  `altAlertEnabled` and `altAlertWarn` (`CoreUserSettingsTypes`, with `altAlertVolume`).
+- `services/MSA.ts`: the minimum safe altitude of a position and the ESA of a leg or a route, from the one degree grid
+  `assets/msa.json` (KLN 90B 3-33, KLN 89 3-33). `init(basePath)` loads `coui://<basePath>/Assets/msa.json`; both units
+  ship the file there, beside the ephemeris file, through the rollup plugin `copyMsa` of `tools/msaAsset.mts`
+  (`MSA_SOURCE` is the file's path). `testing/sim/FakeXhr.ts` serves it from `assets/`, not from a unit's resources.
 - `settings/RemarksManager.ts`: the airport remarks, keyed by the waypoint's ICAO (#562). The unit passes the settings
   of its slots, their number and the line length (KLN 90B 3-47: 100 airports, lines of 11; the KLN 89 keeps 100
   waypoints with lines of 16, its trainer over the 14 of KLN 89 3-50). `migrate` converts the ident-keyed slots of

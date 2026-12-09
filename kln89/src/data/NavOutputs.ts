@@ -7,7 +7,7 @@ import {FilteredOutputs} from "@klncore/services/SignalOutputFillterTick";
 import {PowerEvent, PowerEventData} from "@klncore/PowerEvent";
 import {Interconnect, OutputPort} from "../Interconnect";
 import {Hardware} from "../Hardware";
-import {LVAR_GPS_WP_BEARING, LVAR_HSI_TF_FLAGS, LVAR_MSG_LIGHT, LVAR_RS232_OUTPUT_TRANSMITTED, LVAR_WPT_LIGHT} from "../LVars";
+import {LVAR_ALERT_VOLUME, LVAR_ALT_ALERT, LVAR_GPS_WP_BEARING, LVAR_HSI_TF_FLAGS, LVAR_MSG_LIGHT, LVAR_RS232_OUTPUT_TRANSMITTED, LVAR_WPT_LIGHT} from "../LVars";
 import {toFromOutput} from "./ToFromOutput";
 
 //"Real unit:" comments say how a real KLN 89 puts out each value. Pins and RS-232 items are those of the KLN 89's
@@ -35,6 +35,11 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
     private dtkTrue: Degrees | null = null;
 
     private readonly xtkFilter = new SignalOutputFilter();
+
+    /** Whether the tone generator's pattern sounds; one part of the altitude alert output (setAltitudeAlert) */
+    private alertPatternActive = false;
+    /** Whether the self test lights the lamp; the other part of the output (setAltitudeAlertSelfTest) */
+    private alertSelfTestLamp = false;
 
     constructor(bus: EventBus, private readonly interconnect: Interconnect, private readonly hardware: Hardware) {
         bus.getSubscriber<PowerEvent>().on("powerEvent").handle(evt => this.onPowerChange(evt));
@@ -70,6 +75,41 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         //(IM 1-3, 2-5). It flashes during the waypoint alert before a turn, is steady from the start of the turn, and
         //steady while the alert is on during the self test, which the engine sets (3-66, the sample flight manual supplement of IM appendix B)
         this.interconnect.wptAnnunciator.write(LVAR_WPT_LIGHT, SimVarValueType.Bool, lightOn);
+    }
+
+    /** Writes the SET 9 volume of the altitude alert's tone, 0 to 99; the tone generator calls it at its construction and at each change */
+    public setAlertVolume(volume: number): void {
+        //Real unit: the level of the tone on P892-15 and P892-16 ALT ALERT AUDIO, which the volume of SET 9 sets (IM 1-3,
+        //1-4, 2-6). The sim gauge cannot set the loudness of a sound, so the aircraft reads the setting from the LVar
+        this.interconnect.altitudeAlertAudio.write(LVAR_ALERT_VOLUME, SimVarValueType.Number, volume);
+    }
+
+    /**
+     * Says whether a pattern of the altitude alert's tones sounds; the tone generator's alert sink calls it. The output
+     * is lit while a pattern sounds or the self test lights the lamp, written in one place
+     */
+    public setAltitudeAlert(active: boolean): void {
+        this.alertPatternActive = active;
+        this.writeAltitudeAlert();
+    }
+
+    /**
+     * Says whether the self test lights the altitude alert annunciator; the status column's display tick calls it with the
+     * rule of the other two lamps, and with whether alerting is installed. A change only writes
+     */
+    public setAltitudeAlertSelfTest(lightOn: boolean): void {
+        if (lightOn === this.alertSelfTestLamp) {
+            return;
+        }
+        this.alertSelfTestLamp = lightOn;
+        this.writeAltitudeAlert();
+    }
+
+    private writeAltitudeAlert(): void {
+        //Real unit: the altitude alert annunciator, P891-19 ALT ALERT, pulled low to sound a Sonalert or light a remote lamp,
+        //unless the pin is strapped to ground (IM 1-3, 2-5, 2-7, 2-62). Active while the tones sound and during the self
+        //test (the sample flight manual supplement of IM appendix B)
+        this.interconnect.altitudeAlertAnnunciator.write(LVAR_ALT_ALERT, SimVarValueType.Bool, this.alertSelfTestLamp || this.alertPatternActive);
     }
 
     public setGpsOverriden(): void {
@@ -346,6 +386,9 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         this.interconnect.obiBus.write(LVAR_GPS_WP_BEARING, SimVarValueType.Radians, 0);
         this.setMessageLight(false);
         this.setWptAlertLight(false);
+        this.alertPatternActive = false;
+        this.alertSelfTestLamp = false;
+        this.writeAltitudeAlert();
         this.setRs232Transmitting(false);
         if (!this.hardware.isDisabled) {
             //A unit disabled for hot swapping has released the GPS to the unit that replaced it, so a power change does

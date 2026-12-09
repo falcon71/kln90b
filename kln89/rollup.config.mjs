@@ -11,6 +11,7 @@ import {
 	writePackagedEphemeris
 } from "../klncore/tools/ephemeris.mts";
 import {KLNCORE_FILTER_ROOT, klncoreAlias} from "../klncore/tools/rollupKlncore.mjs";
+import {copyMsa} from "../klncore/tools/msaAsset.mts";
 import {writePackageLayout} from "../klncore/tools/packageLayout.mts";
 import {coherentSyntax} from "../klncore/tools/coherentSyntax.mts";
 import {glyphsAsText} from "../klncore/tools/glyphsAsText.mjs";
@@ -64,6 +65,8 @@ export default {
 		// NAV 4's map draws from the pictures of font/map.glyphs, imported as text (src/controls/map/Nav4Map.tsx)
 		glyphsAsText(),
 		resolve(),
+		// msa.json of the core, beside the ephemeris file
+		copyMsa(`${buildTargetDir}/${EPHEMERIS_ASSETS_DIR}`),
 		copyResourcesAndUpdateManifest({
 			outputPath: buildTargetDir,
 		}),

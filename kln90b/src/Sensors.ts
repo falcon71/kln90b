@@ -18,10 +18,11 @@ import {KLN90BUserSettings, KLN90BUserSettingsTypes} from "./settings/KLN90BUser
 import {Airdata} from "@klncore/inputs/Airdata";
 import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
 import {CalcTickable} from "@klncore/TickController";
-import {AudioGenerator} from "./services/AudioGenerator";
+import {AudioGenerator} from "@klncore/services/AudioGenerator";
 import {MessageHandler, OneTimeMessage} from "@klncore/data/MessageHandler";
 import {NavMode, TO} from "./data/VolatileMemory";
 import {
+    LVAR_ALT_ALERT,
     LVAR_ANNUN_TEST,
     LVAR_GPS_WP_BEARING,
     LVAR_HSI_TF_FLAGS,
@@ -397,6 +398,17 @@ export class SensorsOut {
         //The boot claims the GPS SimVars, so a port failed in an earlier session writes its null state, as at a power
         //change (#458)
         this.interconnect.writeNullState('all', () => this.reset());
+        this.writeAltAlertNullState();
+    }
+
+    /**
+     * The altitude alert output is dark at the boot and at every power change, whether or not a pattern was lit (#579).
+     * The tone generator's sink writes it while a pattern sounds
+     */
+    public writeAltAlertNullState(): void {
+        //Real unit: P901 pin 38 ALT ALERT is open without power and between tones (installation manual 1-8, 2-7). No port of
+        //the interconnect carries it, so it goes through the sim port, which never fails
+        this.interconnect.sim.write(LVAR_ALT_ALERT, SimVarValueType.Bool, false);
     }
 
     public setObs(obsMag: number | null) {
@@ -1018,6 +1030,7 @@ export class Sensors implements CalcTickable {
         this.in.reset(evt);
         //A power change writes the null state of every port, a failed one too (#458): a power-on while failed leaves the
         //null state on the failed port, which writes nothing from then on
+        this.out.writeAltAlertNullState();
         this.interconnect.writeNullState('all', () => {
             this.out.reset();
             if (!evt.isPowered) {

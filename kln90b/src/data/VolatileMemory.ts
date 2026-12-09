@@ -19,6 +19,7 @@ import {
 import {Scanlist, Scanlists} from "@klncore/data/navdata/Scanlist";
 import {NearestWpt, unpackFacility} from "@klncore/data/navdata/NearestList";
 import {SavedWaypoint} from "@klncore/data/SavedWaypoint";
+import {AltAlertState} from "@klncore/services/AltAlert";
 import {coreSettingsOf, KLN90BUserSettings} from "../settings/KLN90BUserSettings";
 import {Degrees, Feet, Knots, NauticalMiles} from "@klncore/data/Units";
 import {isInMagvarCoverage} from "@klncore/data/navdata/MagvarCoverage";
@@ -106,17 +107,9 @@ export interface DtPageState {
     departureTime: TimeStamp | null;
 }
 
+export {AltAlertState};
 export {TO, FROM, NavMode, isObsMode, APR_RAIM_FLAG_DELAY} from "@klncore/data/NavState";
 export type {ToFrom} from "@klncore/data/NavState";
-
-/**
- * 3-56: the progress of the altitude alert towards the NAV 4 selected altitude. REACHED arms the deviation alert
- */
-export enum AltAlertState {
-    ARMED,
-    REACHING,
-    REACHED,
-}
 
 /**
  * The navigation state of the KLN 90B: the core part the navigation engine reads and writes (NavState), and the state

@@ -134,8 +134,9 @@ The chosen order has four deliberate departures from the guide's page order:
   `TickController.ts` (cut and moved to the core in session 1), `VolatileMemory.ts` (by the pattern above, when the
   first engine file that keeps state moves), `KeyboardService.ts` (session 4, which wrote the KLN 89's own),
   `PersistentMessages.ts` (sessions 8 and 17), `FlightplanUtils.ts` and `ModeController.ts` (session 8, which the
-  navigation calculation imports), `SimVarSync.ts` (session 9), `AudioGenerator.ts` (session 14), `VnavAlert.ts`
-  (session 14), `KlnEfbLoader.ts` and `EfbRouteResolver.ts` (session 21). `AudioGenerator.ts` no longer comes with
+  navigation calculation imports), `SimVarSync.ts` (session 9), `AudioGenerator.ts` (session 14, which cut it and
+  moved it), `VnavAlert.ts` (session 14, which copied it into the KLN 89 with VNAV), `KlnEfbLoader.ts` and
+  `EfbRouteResolver.ts` (session 21). `AudioGenerator.ts` no longer comes with
   session 2: `Sensors.ts`, which imports it, stayed in the KLN 90B, and session 2 cut `Airdata` and the indicator
   inputs out of it instead and moved them, with the input ports cut out of `Interconnect.ts`. Session 2 also moved
   `Conversions.ts`, `Database.ts` (cut to take a function for the time), `KLNFacilityLoader.ts`,
@@ -275,7 +276,7 @@ design says that it is one.
 | 10 and 11 | Flight plan pages, and flying the flight plan | done, 2026-12-08 |
 | 12 | The NAV 4 map | done, 2026-12-08 |
 | 13 | Leg and OBS mode, CDI scale, magnetic variation | done, 2026-12-09 |
-| 14 | Altitude pages, altitude alerting and VNAV | open |
+| 14 | Altitude pages, altitude alerting and VNAV | done, 2026-12-09 |
 | 15 | Calculator pages | open |
 | 16 | The remaining SET and OTH pages | open |
 | 17 | Airspace alerting and the message audit | open |
@@ -1618,6 +1619,117 @@ plan and the roadmap's block:
 
 ### 14. Altitude pages, altitude alerting and VNAV
 
+**Done 2026-12-09** on the branch `kln89-session14-alt`. The design is
+[docs/superpowers/specs/2026-12-09-session-14-alt-design.md](superpowers/specs/2026-12-09-session-14-alt-design.md),
+the plan [docs/superpowers/plans/2026-12-09-session-14-alt.md](superpowers/plans/2026-12-09-session-14-alt.md), and
+[docs/architecture.md](architecture.md) describes what was built (Core 1 to Core 8, Core 14, Core 16, UI 2 to UI 4,
+UI 7 to UI 9, UI 13, UI 14 and Part 3). The core changed first, each cut and each move a commit of its own, and the
+KLN 90B's tests passed with no assertion changed:
+
+- **The cuts and the moves:** `AudioGenerator` takes what it reads of the unit as options (`AudioGeneratorOptions`:
+  whether alerting is installed, the debug text `BEEP: n`, the sink of the SET 9 volume) and moved to
+  `klncore/src/services/`, its test to the core's unit stage and the generator part of the sound recorder to
+  `klncore/testing/sounds.ts`; `AltAlert` takes its state (`AltAlertMemory`, with the enum `AltAlertState`), a function
+  for the selected altitude, whether alerting is installed, the `Airdata` and the generator, reads `altAlertEnabled`
+  and `altAlertWarn` from the core's settings type, which gained them with `altAlertVolume`, and moved to the core;
+  `MSA` moved to the core and `msa.json` to `klncore/assets/`, which both units' builds now ship through the plugin
+  `copyMsa` of `klncore/tools/msaAsset.mts`, a test of each package holding it.
+- **#579** (`fixes #579`, an enhancement for both units): the tone generator's `alertSink` lights the alert output from
+  a pattern's first tone to the end of its last, darkened by a bound of 3 s after a tone whose end the sim never
+  reports and at `silence()`, which both units call at every power change; the KLN 90B writes `L:KLN90B_AltAlert` for
+  its P901-38, its null state at the boot and at every power change (`SensorsOut.writeAltAlertNullState`), and the
+  KLN 89 the same LVar for its P891-19.
+- **The core's test support:** the flight tests' `Aircraft` climbs and descends at its `verticalSpeedFpm` (0 by
+  default, so no flight of the KLN 90B changed).
+
+The KLN 89 then has the ALT button over any page of the frame and over the message page, ALT 1, ALT 2 and back; ALT 1
+with the barometer as a field in the unit of SET 8, the MSA of the present position and the ESA to the active
+waypoint and along FPL 0, also in OBS mode; ALT 2 with VNAV by vertical speed and groundspeed (`data/Vnav.ts`, the
+KLN 89's own class): the indicated altitude entered without an altitude input, the selected altitude, a waypoint of
+FPL 0 with an offset capped by the next leg, the groundspeed and the vertical speed with the required rate, the start
+by the cursor or by an entered rate, Armed, the countdown and the advisory altitude, the end with its reset, all in
+the units of SET 8; NAV 1's VNAV line and `Vnv Alert`; SET 9 with `Alert`, `Warn` and `Volume`, or `Feature
+Disabled`; the core's altitude alert with its three, two and four tones through the aircraft's `kln_short_beep`, the
+alert lamp and the volume LVar; the Self Test page's barometer field and its five tones, with the alert lamp in the
+self test; `Altitude Fail`; the panel key `Output.AltitudeAlertEnabled`, false by default; and flight tests of a VNAV
+descent to a waypoint of FPL 0 with an offset and of the alert's tones. Against the plan and the roadmap's block:
+
+- **For the maintainer at the close:**
+    - **Nothing of the session was seen in the sim:** the ALT button on the aircraft's bezel (the KLN 90B's
+      `KLN90B_ALT_Push`), ALT 1, ALT 2, SET 9 and NAV 1's VNAV line. **The tones and the lamp** need an aircraft whose
+      `sound.xml` declares `kln_short_beep` and a `panel.xml` instrument named `KLN89` with
+      `Output.AltitudeAlertEnabled` true; an aircraft built for the KLN 90B may have the sound, but its `KLN90B` instrument's
+      keys are not read, so the key must be added under `KLN89`. SET 9's volume reaches the sound only through the
+      aircraft's RTPC on `L:KLN90B_AlertVolume`.
+    - **#579 changes the released KLN 90B:** it now writes `L:KLN90B_AltAlert`. The KLN 90B wiki's page "External
+      Annunciators" needs the LVar; the maintainer edits it ("Left for later").
+    - **A vertical speed turned through intermediate values on ALT 2 can use up the arming's `Vnv Alert`:** every click
+      lays the path again, and a rate passed on the way can put the start within 90 s while ALT 2 shows, so that alert
+      falls due unseen and the final rate brings none (B-6, #418, #517). The flight test had to lengthen its route.
+      This is the KLN 90B's rule applied to every click; whether the real unit waits for the knob to rest is not
+      known.
+    - **The offset cap rests on one trainer reading** (ruling R6 below): a second leg length in the trainer would
+      settle the rule.
+    - **ALT 1 shown again after more than 2 s away shows dashes for up to a second** (design, section 8.2, corrected),
+      the price of computing the ESA only while ALT 1 shows.
+- **The maintainer's decisions of the session:** VNAV's groundspeed by option A (the entered rate and groundspeed set
+  the slope once, the path stays fixed in space, the countdown and the alert run on the GPS groundspeed); altitude
+  alerting off by default (`Output.AltitudeAlertEnabled` false), because the tones need the aircraft's sound; the
+  alert lamp built for both units as #579; `Altitude Fail` built here rather than in the audit of session 17; VNAV the
+  KLN 89's own class (approach A of the design's section 5).
+- **The rulings of the build** (the ledger of the session): R1, the KLN 89's `KLN89BNavOutputs` is the one writer of
+  the alert LVar, `selfTestLamp || patternActive`, the generator's sink setting the pattern part and the status
+  column's display tick the self-test part; R2, in a cut or a move "the KLN 90B's tests pass unchanged" means no
+  assertion changes, while a test's construction of the class under test and its import paths may follow the new
+  signature; R3, the bound of the never-ending pattern belongs to the task of #579, the plan's task number was a
+  typo; R4, the bound is armed again at each requested tone, not once per pattern, so that a long pattern whose ends
+  come late is not cut on the released KLN 90B; R5, the KLN 90B's alert LVar is not lit during its self-test page
+  (its lamp test is `L:KLN90B_AnnunTest`); R6, the offset cap is the next leg's whole NM less 1, the trainer's 92.2 NM
+  giving +91, read as the target staying a whole NM short of the next waypoint; R7, `Vnav` takes the setting of the
+  entered altitude as a seventh parameter, because the end's reset writes it; R8, no clamp of the advisory altitude
+  to the from altitude while VNAV is active (the KLN 90B's path altitude); R9 (the final review), `TONE_BOUND_MS` is
+  3000 ms for every tone, so that the bound cuts neither the KLN 90B's long tone of its height above airport alert nor
+  a late end report; R10 (the final review), the offset is not clamped when the default waypoint, the active one,
+  sequences: design section 9.1 clamps only at a chosen waypoint. The design was corrected, dated, where R4, R6, R8
+  and R9 ruled otherwise.
+- **Settled by the build** (design, section 18): the files `pages/AltPage.tsx` (the base `AltPage`, `Alt1Page`,
+  `Alt2Page`), `pages/Set9Page.tsx`, `data/Vnav.ts`, `data/VnavAlert.ts` and `data/AltitudeMinimums.ts`; the fields of
+  ALT 1, ALT 2, SET 9 and the Self Test page's barometer are one new control, `controls/selects/StepField.tsx`, whose
+  page owns the rule, and the barometer's rule is `stepBaro` of `data/UnitFormat.ts` (no `BaroField`); `MainPage`
+  tells the ALT pages apart by class for the cycle and asks page predicates for MSG
+  (`FourLinePage.closesForMessagePage`, `keepsCursorUnderMessagePage`); the ESA is computed in the calculation tick
+  for two ticks after ALT 1's display tick last asked; the lamp's bound is `TONE_BOUND_MS` (3000 ms, ruling R9) in the
+  generator; the metric MSA and ESA rounded up to 10 m, the advisory altitude to 10 m, the value right-aligned before
+  `m`.
+- **Deviations from the plan's files:** the KLN 90B's `Sensors.ts` writes the alert LVar's null state and the KLN 90B
+  harness's routing table (`test/harness/interconnect.ts`) names the LVar's port, both from the review of #579;
+  `test/harness/boot.ts` gained `HeadlessUnit.props()` for the KLN 89's `recordSounds(unit)`; `data/UnitFormat.ts`
+  gained `baroUnit()` and `stepBaro`; `StepField`'s width may be a function (the barometer has five cells in inHg,
+  four in mB and hP); `Vnav` gained `shownRate()`, the unrounded rate behind the shown one, so that a metric vertical
+  speed never stalls; `FourLinePage.keepsCursorUnderMessagePage` took the place of a class check in `MainPage`;
+  `AltPage.tsx` exports `splitCountdown` and `shownAdvisory` for NAV 1's line 4; `Altitude Fail` went into
+  `data/ModeMessages.ts`, one of the plan's two choices; `AltitudeMinimums` takes the receiver as `{coords,
+  isValid()}`, so that its unit test can take the fix away.
+- **Existing tests changed:** on the KLN 90B, only the construction of the classes cut (the `generator()` helper of
+  the generator's test and `AltAlert`'s test, both in the core since) and import paths (`HtAboveAirportAlert.test.ts`,
+  `KLN90BCore.init.test.ts`, `KLN90BCore.startup.test.ts`, and `Nav3Esa.test.ts`, which reads the grid from the core),
+  with new cases of #579 in `SelfTestRightPage.test.ts` and of the shipped grid in `packageFiles.test.ts`; the moved
+  tests of the core build their settings with the SDK's `DefaultUserSettingManager`, and the generator's stubs
+  `window`. On the KLN 89, `PageTrees.test.ts` (SET 9 built), `KLN89BPlaneSettings.test.ts` and
+  `KLN89BUserSettings.test.ts` (the new key and settings), and `SelfTestPage.test.ts`'s test of the knobs doing
+  nothing, now on a panel without an altitude input, because with one the outer knob reaches the barometer; the rest
+  only gained cases.
+- **The entries of "Left for later" under session 14** are done, all four: the barometer of the Self Test page as a
+  field, the tones at the approval of the self test, the alert's lamp and audio outputs with their pins and LVars
+  (#579), and the ESA of ALT 1 in OBS mode.
+- **The trainer check of the session** (2026-12-09, before the design): in
+  [the trainer record](../../docs/kln89-trainer-record.md) (the block of session 14) with its report
+  `docs/kln89-trainer-data/2026-12-09/report-session-14-alt.md`. Its open readings are in "Left for later".
+- **The tick cost:** a throwaway benchmark (Node on the maintainer's PC, the mean of 2000 runs): the ESA along a full
+  FPL 0 of 35 legs zig-zagging over the real grid 0.21 ms a calculation tick, one `Vnav.tick` to the last of 35
+  waypoints 0.005 ms; at ten times slower 2.1 ms and 0.05 ms, well under the bar of 33 ms.
+- **The calls of the session** are in "Left for later" ("No source: the calls of session 14").
+
 **Goal:** the ALT button.
 
 - **Guide:** 3-58 to 3-60 (ALT 1, minimum safe altitudes), 4-14 to 4-21 (altitude alerting, SET 9, VNAV).
@@ -1815,15 +1927,6 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-**Session 14:**
-
-- The barometer of the Self Test page as a field, with the barometer editor of ALT 1: the guide's step 4 on 3-3 hints
-  that the page has another field than `Ok?`.
-- The beeps at the approval of the self test, with the altitude alert's tones.
-- The altitude alert's lamp and audio outputs (design of session 9, section 2), with their pins of the installation
-  manual and their LVars in `LVars.ts`.
-- The ESA of ALT 1 in OBS mode, which session 13 left out (its design, section 2).
-
 **Session 16:**
 
 - The Fuel on Board page of the start-up (3-7).
@@ -1834,6 +1937,10 @@ What a session could not finish, under the session that will take it.
   it, as the KLN 90B's `L:KLN90B_HeadingInput` (design of session 9, section 2); `SimVarSync` has none until then.
 - The power monitor of SET 10 (design of session 9, section 2): the bus voltage reaches the unit only as the bool of
   `Input.ElectricitySimVar` until then.
+- ALT 1 and the Self Test page with a barometer from the air data computer: their barometer field turns read-only
+  (`baroSource` other than 0, as the KLN 90B's ALT page), so that ALT 1 has `Leg` as its one stop and the Self Test
+  page `Ok?`. No test holds either while the air data computer is a constant (design of session 14, section 8.1; the
+  review of session 14).
 
 **Session 17:**
 
@@ -1862,6 +1969,12 @@ What a session could not finish, under the session that will take it.
 - `kln90b/test/unit/harness/procedures.test.ts`, the test of the procedures harness that moved to the core in sessions
   10 and 11, stays in `kln90b` until `SidStar.ts` moves, which it converts with.
 
+**Session 18:**
+
+- ALT 1's ESA runs along FPL 0 from the active index to its last leg (`data/AltitudeMinimums.ts`), where the KLN 90B's
+  NAV 3 takes `getFutureLegs`, which stops at the missed approach point. The two are the same until an approach is in
+  FPL 0; decide then whether the ESA stops at the fence (the build of session 14).
+
 **Session 19:**
 
 - `DEGRD` on OTH 1 is judged against the en route limit of 2 NM (`EN_ROUTE_HAL_NM` in `Oth1Page.tsx`). Judge it
@@ -1881,6 +1994,8 @@ What a session could not finish, under the session that will take it.
   pilot saw, as the KLN 90B's `CdiScaleField` does (#260); no KLN 89 test holds a scale in ARM or APR.
 - The engine's `navMessage` `noApproach` has no text in the KLN 89 (`KLN89BCore`), and `Mag Var for Published
   Approach Being Used` (4-47) waits for an active approach waypoint (design of session 13, section 2).
+- `Press ALT To Set Baro`, the approach's reminder to set the barometer on ALT 1 (a non-goal of the design of session
+  14, section 2).
 
 **Session 21:**
 
@@ -1909,6 +2024,8 @@ What a session could not finish, under the session that will take it.
   messages (design of session 8b, section 2). The message handler and the page are there since session 8b.
   `User Data Base Lost` for stored user data that does not parse is error handling with the real unit's message, not
   the failure system, and came with sessions 10 and 11 (design, section 6.2).
+- `Altitude Fail` raised by a failed encoder: it is listed now only for a unit approved for IFR without an altitude
+  input, a constant of the configuration (design of session 14, section 13).
 
 **No session: a look in the sim.** The maintainer's next look at the KLN 89 in an aircraft, for what the tests cannot
 show (session 8b, design section 7.6): whether the dashes he saw on the waypoint pages in the sim are gone now that the
@@ -1916,6 +2033,14 @@ boot waits for the last active waypoint, and how long the Power-On page of a sta
 the sim's facility database initializes. And NAV 4 as the unit draws it, of which only the probes of its design were
 seen (design of session 12, section 4): the dots of `DotPainter` beside the font's, the canvas in the map layer, the
 text on the shifted grid with its underline, and the paint when the grid changed.
+
+**No session: the KLN 90B's wiki.** #579 gave the released KLN 90B the LVar `L:KLN90B_AltAlert` (its LVar comment
+links the page). The maintainer adds it to the wiki's page "External Annunciators" (session 14).
+
+**Known limit: a late end of a dropped tone** (the review of session 14). When the bound drops the rest of a pattern
+and the sim reports the end of the dropped tone later, the core's `AudioGenerator` counts that end against the next
+pattern, which then plays its next tone one end early. It cannot keep the lamp lit, and an aircraft without the sound
+reports no end at all; the class comment says so.
 
 **No source: a searching receiver on OTH 2.** Whether a searching KLN 89 lists the satellites it searches on OTH 2 is
 not known from any source (see "Against the plan" of block 3). The list of a unit with a fix looked right to the
@@ -2143,6 +2268,43 @@ whether that is the unit or the trainer; the ones digit's wrap and the outer kno
 entry; the threshold of `OBS Waypoint > 200nm`; the CDI scale after a clean power-on and with nothing active; FPL 0's
 ETE and ETA in OBS mode with a groundspeed; ACTIVATE in the hidden OBS mode (for the maintainer, block 13).
 
+**No source: the calls of session 14** (design, sections 7 to 15, the ledger of the build and the build). They stay as
+built until a source says otherwise: ALT dropping the SUA, FSS and CTR pages as it drops the Direct To page and the
+menu, and acting on the page it uncovered, so that the ALT pages never stack; an entry open beneath closed with its
+old value at ALT; the pulled inner knob with the cursor off on an ALT page acting on the page beneath; the keys after
+MSG over an ALT page, the cursor on (a knob moves the cursor or steps the field, CRSR turns it off); ALT in OBS mode
+opening on the page's opening field, not the course; the barometer read-only with an air data computer, `Leg` then
+ALT 1's one stop; the tops of 99900 ft (30440 m) for the altitudes, 999 for the groundspeed and 3010 m a minute for a
+metric vertical speed, and the offset in km up to the smaller of 99 and the cap's whole km; an altitude off the
+100 ft grid stepping to the next hundred in the click's direction, and SET 9's `Warn` likewise; no path at a
+groundspeed of 0 (`+0000`, the knob doing nothing), and an armed or active path keeping its slope when the
+groundspeed is turned to 0; a climb by symmetry with the descents (the sign `+`, the knob clockwise steepening); the
+vertical speed field `+0000` under the cursor while inactive, where the knob lays a path only in the steepening
+direction and only while the required rate is a number other than 0; the start by the cursor seen in the display
+tick, so that a cursor moved on and off between two display ticks starts nothing; the rate held after the start by
+the cursor the rounded one shown, the slope the unrounded one; the shown rate of an armed or active path dashed above
+9900 fpm, and a metric one that may show a little above 3010 m a minute after a new groundspeed; an input of ALT 2
+making VNAV inactive only when its value changes; a chosen waypoint that is no longer a later FPL 0 waypoint while
+VNAV is inactive becoming the active one, the offset clamped to its cap, while the offset is not clamped when the
+default waypoint, the active one, sequences (ruling R10); off the plan and in OBS mode the VNAV
+waypoint compared by the active waypoint's ICAO, so that a Direct To again to it keeps the path; `Vnv in --:--` and
+`Vnv Alt -----'` on ALT 2 and `Vnv --:--` and `Vnv -----` on NAV 1 while flagged; the advisory altitude in meters on
+both by SET 8, `m` in the unit cell; a message page or a start-up page over ALT 2 not counting as ALT 2 shown for
+`Vnv Alert`; SET 9's `Warn` in meters stored as the feet of the shown value, and the layout of `Feature Disabled`;
+the alert re-armed at each second's value of a selected altitude turned through values near the aircraft's;
+`Altitude Fail` listed from the approval of `Ok?` on, at every power-on, coming back read after a power cycle when it
+was read (the message handler's rule, #351); the five tones of the self test whatever SET 9's `Alert` says; the
+metric MSA and ESA rounded up to 10 m; the ESA along FPL 0 to its last leg; ALT 1's minimums dropped 2 s after its
+last look, dashes then for up to a second.
+
+**No source: open trainer questions of session 14.** Worth a look when the trainer is at hand: the offset cap with a
+second leg length, to tell the next leg's whole NM less 1 from other rules that give +91 at 92.2 NM; a climb on ALT 2
+(the sign and the knob's direction); the tops of the altitude and groundspeed ranges; ALT 2 at a groundspeed of 0;
+the pulled inner knob with the cursor off on an ALT page; ALT over the SUA, FSS and CTR pages; SET 9 in meters;
+whether a new groundspeed keeps the path's angle on the unit, as the trainer's did; the text of `Vnv Alert`, which the
+trainer never showed. `Feature Disabled` and the alert itself cannot be seen there: the trainer has alerting
+installed and no altitude input.
+
 **No session: a test.**
 
 - No test runs a scan step whose scan list rejects. By the code the error reaches the error page and the next step
@@ -2275,6 +2437,25 @@ ETE and ETA in OBS mode with a groundspeed; ACTIVATE in the hidden OBS mode (for
       flags only after they are computed again).
     - The OBS flights assert the TO/FROM band coarsely (`ToFromOutput.test.ts` holds it), and they boot with
       `Input.ObsSource` 0, where the unit's default is 1 (`test/harness/flight/Flight.ts` says so).
+- Session 14's untested paths (the reviews of 2026-12-09):
+    - The core's `testing/sounds.ts` has no core test of its own; the KLN 90B's and the KLN 89's tests hold it.
+    - The KLN 90B's wiring of the core's `AltAlert` in `KLN90BCore`: the function of the selected altitude was held
+      before the cut by the old `AltAlert` test, which read NAV 4's selected altitude from the memory, and is held
+      since the final review by the render test `kln90b/test/render/services/AltAlert.test.ts`; its
+      `alertingInstalled` set to true is an equivalent mutant (the generator plays nothing without alerting
+      installed).
+    - The package tests of `msa.json` read the rollup configs' text, as the ephemeris's do; the builds were checked by
+      hand.
+    - `Vnav`'s target distance of a sequenced waypoint with a positive offset is tested one leg behind only, not two or
+      more.
+    - The KLN 89's `alertingInstalled` argument of `AltAlert` in `KLN89BCore` is an equivalent mutant: set to true, it
+      leaves the suite green, because the generator plays nothing without alerting installed.
+    - `VnavAlert`'s test of the Armed state is an equivalent mutant: `Vnav` computes a time to the start only while
+      armed, so no test can tell the guard from the null time.
+    - `Lamps.test.ts` reads the alert LVar with `?? 0`, which an LVar never written would also pass.
+    - The flight of the alert groups the tones into patterns by a gap in time, which would merge two patterns less
+      than a second apart; the VNAV flight's bound of 100 ft from the advisory altitude holds the test's own pilot as
+      much as the unit.
 - Two matters of the KLN 90B from the reviews of #570 are GitHub issues: #573 (the whole-area cylinder of #523 sees
   only the sectors inside the alert's circle; pinned by an `it.fails`) and #574 (the alert reads the GPS state after
   the search's await, not the state its circle was built for; not test-observable cheaply, so not pinned).
@@ -2331,6 +2512,7 @@ work in that area next, if one will.
 | Keyboard input | 4 |
 | Navigation outputs the tests fly by / every other output, the RMI, the aircraft's power, the hot-swap switch and the overrides (the NAV/GPS switch is the aircraft's) | 8a / 9 |
 | Waypoint and message annunciators / approach annunciators and the GPS APR switch | 9 / 19 |
+| The altitude alert with its tones, its annunciator and its volume output; the Self Test page's barometer field and tones; `Altitude Fail` | 14 |
 | Approach modes, RAIM, DME arcs / SID and STAR | 19 / 20 |
 | Flight plan mirror, EFB route | 21 |
 | The unit's own names | 22, or earlier (see the block) |
@@ -2568,3 +2750,23 @@ work in that area next, if one will.
       meant, the next leg where the nearest was meant, a DTK near north where a null course reads as 0), and guards
       held from one side (the seam of `referenceMagvar`, the cursor kept on FPL 0 with it off, the leg change after a
       read message, row 3's flash under the cursor). A rule that picks one of two values needs a case where they differ.
+- **2026-12-09,** the close of session 14: block 14 done. The core's cuts and moves gave it the tone generator, the
+  altitude alert and the MSA grid with its file, and #579 gave both units the alert lamp; VNAV stayed the KLN 89's own
+  class. The maintainer's decisions of the session: VNAV's option A, altitude alerting off by default, the lamp for
+  both units as #579, `Altitude Fail` built here, and VNAV the KLN 89's own class. Every entry of "Left for later"
+  under session 14 is done; new entries under sessions 16, 18 and 19, the failure system, the KLN 90B's wiki, a known
+  limit of the generator, the untested paths of the session, its open trainer questions and its calls. The note on
+  `AudioGenerator.ts` and `VnavAlert.ts` in "What holds in every session" was corrected: the first was cut and moved,
+  the second copied. Learned:
+    - A flight that enters its values through the panel finds rules a render test does not: the VNAV flight's first
+      route failed `Vnv Alert`, because each click of the vertical speed lays the path again and a rate passed on the
+      way used up the arming's alert while ALT 2 showed. A flight test that turns a knob through values needs every
+      value it passes checked against the rules that act at each click.
+    - An output with two causes needs one writer: the alert lamp is lit by the tones and by the self test, and the
+      session ruled before the build that the outputs combine both parts, rather than two places writing one LVar
+      that would flicker.
+    - The reviews found the pattern of the sessions before, now in the rules whose effect is that nothing happens:
+      the guards that lay no path (a groundspeed of 0, equal altitudes, a flagged navigation) had no test, a mutation
+      of an altitude off the 100 ft grid survived, and the KLN 90B did not write its new alert LVar dark at the boot
+      and at a power change without a pattern. A rule whose effect is that nothing happens needs a test that asserts
+      the nothing, with an input that would otherwise act.
