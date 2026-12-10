@@ -1,5 +1,6 @@
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it} from 'vitest';
 import {AirportFacility, Facility} from '@microsoft/msfs-sdk';
+import {coreSimEnv} from '@klncore/testing/sim/install';
 import {pointBefore, pointFrom} from '@klncore/testing/navdata/geometry';
 import {KLNFixType, KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {HeadlessUnit} from '../harness/boot';
@@ -8,7 +9,7 @@ import {testDatabase} from '../harness/navdata';
 import {pageRows, showPage, testFacility} from '../harness/waypointPages';
 import {setFlightplan} from '../harness/flightplan';
 import {clearMessages, directTo, temporary} from '../harness/navigation';
-import {Position} from '../harness/geo';
+import {fromTo, Position} from '../harness/geo';
 import {approachLegs, approachWorld, setApproach} from '../harness/approaches';
 import {PageProps} from '../../src/pages/Page';
 import {ApproachLoadPlan, loadApproach, planApproachLoad} from '../../src/data/ApproachLoad';
@@ -248,6 +249,84 @@ describe('the adjacent duplicate while it is active (design 7.2; the trainer, 20
         expect(active.getFromWpt()!.icaoStruct.ident).toBe('ADAME');
         //No GPS Course is. The aircraft is within 30 NM of KUGN, so the load arms the approach, which asks for the
         //barometer (5-10; design of session 19a, section 7)
+        expect(texts(props)).toEqual([DELETED_UG, 'Press ALT To Set Baro']);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('the course message of a load that moves a pilot\'s Direct To (design of session 19a, section 8; ruling R4 of session 18)', () => {
+    afterEach(() => {
+        coreSimEnv().magvar = () => 0;
+    });
+
+    /**
+     * The world's variation, east positive: a tenth of the longitude, so that near KUGN it changes by a fraction of a
+     * degree and between HOME and KUGN by more than 5 degrees. The approach's variation is the one at its airport (the
+     * maintainer's call of 2026-12-10), computed here from this function
+     */
+    const VARIATION = (lat: number, lon: number): number => lon / 10;
+
+    it('near the airport the approach\'s variation is within a fraction of a degree of the aircraft\'s: no GPS Course is', async () => {
+        coreSimEnv().magvar = VARIATION;
+        const world0 = approachWorld();
+        //15 NM north east of UG, within 30 NM of KUGN
+        const position = pointFrom(at(world0.ug), 45, 15);
+        const {unit, props, world} = await loadUnit(w => [w.bae, w.c29, w.ug, w.kugn], position);
+        directTo(props, position, world.ug);
+        await unit.ticks(CALCULATION);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(2);
+        clearMessages(props);
+
+        await load(unit, props, world.kugn, 'NDB 23', 'UG');
+        expect(props.memory.nav.activeWaypoint.getActiveLeg()!.fixType).toBe(KLNFixType.IAF);
+        expect(isPilotDirectTo(props.memory.nav.activeWaypoint)).toBe(true);
+        await unit.ticks(CALCULATION);
+        expect(texts(props)).toEqual([DELETED_UG, 'Press ALT To Set Baro']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('far from it, with the approach\'s variation more than 5 degrees from the aircraft\'s, it posts GPS Course is with the approach\'s course', async () => {
+        coreSimEnv().magvar = VARIATION;
+        const {unit, props, world} = await loadUnit(w => [w.bae, w.c29, w.ug, w.kugn]);
+        directTo(props, HOME, world.ug);
+        await unit.ticks(CALCULATION);
+        clearMessages(props);
+        const kugn = VARIATION(world.kugn.lat, world.kugn.lon);
+        expect(Math.abs(kugn - VARIATION(HOME.lat, HOME.lon))).toBeGreaterThan(5);
+
+        await load(unit, props, world.kugn, 'NDB 23', 'UG');
+        expect(props.memory.nav.activeWaypoint.getActiveLeg()!.fixType).toBe(KLNFixType.IAF);
+        expect(isPilotDirectTo(props.memory.nav.activeWaypoint)).toBe(true);
+        await unit.ticks(CALCULATION);
+        //Not padded (`%u` of the program), computed here from the bearing and the variation at KUGN
+        const course = Math.round((((fromTo(HOME, at(world.ug)).bearing - kugn) % 360) + 360) % 360) % 360;
+        expect(texts(props)).toEqual([DELETED_UG, `GPS Course is ${course}\u00B0`]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a plan leg the load moves to the approach\'s copy posts nothing, also when the approach\'s variation moves its DTK by more than 5 degrees', async () => {
+        //10 E at KUGN itself, 0 everywhere else: the approach's variation differs from the aircraft's by 10 degrees
+        const step = (lat: number, lon: number): number => lat === world0.kugn.lat && lon === world0.kugn.lon ? 10 : 0;
+        const world0 = approachWorld();
+        coreSimEnv().magvar = step;
+        const adame = testFacility('ADAME', 'W');
+        //10 NM before UG on the leg from ADAME: the engine activates that leg (#551)
+        const position = pointBefore(at(adame), at(world0.ug), 10);
+        const {unit, props, world} = await loadUnit(w => [adame, w.ug, w.kugn], position);
+        const active = props.memory.nav.activeWaypoint;
+        expect(active.getActiveFplIdx()).toBe(1);
+        expect(active.isDctNavigation()).toBe(false);
+        const before = props.modeController.getDtkOrObsMagnetic()!;
+
+        await load(unit, props, world.kugn, 'NDB 23', 'UG');
+        await unit.ticks(CALCULATION);
+        expect(active.getActiveLeg()!.fixType).toBe(KLNFixType.IAF);
+        expect(active.isDctNavigation()).toBe(false);
+        //The DTK moved by the difference of the variations, computed from the function: more than 5 degrees
+        const moved = props.modeController.getDtkOrObsMagnetic()!;
+        const diff = ((moved - before) % 360 + 540) % 360 - 180;
+        expect(diff).toBeCloseTo(step(position.lat, position.lon) - step(world.kugn.lat, world.kugn.lon), 1);
+        expect(Math.abs(diff)).toBeGreaterThan(5);
         expect(texts(props)).toEqual([DELETED_UG, 'Press ALT To Set Baro']);
         expect(unit.errors).toEqual([]);
     });

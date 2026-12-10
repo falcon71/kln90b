@@ -6,6 +6,12 @@ import {OneTimeMessage} from "@klncore/data/MessageHandler";
 import {SidStar} from "@klncore/data/navdata/SidStar";
 import {PageProps} from "../pages/Page";
 
+/** The event of a load (loadApproach) */
+export interface ApproachLoadEvents {
+    /** An approach was loaded into FPL 0 */
+    approachLoaded: boolean;
+}
+
 /**
  * What loading an approach into FPL 0 does, decided before anything changes (planApproachLoad). The indices count in
  * FPL 0 without the legs of its old approach, which the load removes first
@@ -72,7 +78,9 @@ export function planApproachLoad(fpl0: Flightplan, active: ActiveWaypoint, airpo
  * `From FPL 0` for the duplicate, the ident left-aligned in five cells (the program's `%-5.5s`; the trainer's
  * `*UG    Deleted`), and `Redundant WPTs In FPL`. No message names the waypoints the room took (the trainer, run 3). Shows
  * no page: the caller shows FPL 0. The batch is finished also when an edit throws, so that FPL 0 goes on publishing its
- * changes to the store and the flight planner's mirror
+ * changes to the store and the flight planner's mirror. Last it publishes `approachLoaded`, by which CourseMessage judges
+ * a pilot's Direct To the load moved as a Direct To (design of session 19a, section 8): the move publishes no change of
+ * the active waypoint
  * @param props the services
  * @param legs the approach's legs, as planned
  * @param plan the plan of planApproachLoad, made just before
@@ -102,4 +110,6 @@ export function loadApproach(props: PageProps, legs: KLNFlightplanLeg[], plan: A
     if (plan.redundant) {
         props.messageHandler.addMessage(new OneTimeMessage(REDUNDANT_MESSAGE));
     }
+    //Not cached: a later subscriber must not take an old load for a new one
+    props.bus.getPublisher<ApproachLoadEvents>().pub('approachLoaded', true, false, false);
 }

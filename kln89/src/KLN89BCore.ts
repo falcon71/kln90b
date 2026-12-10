@@ -23,7 +23,7 @@ import {UnitFormat} from "./data/UnitFormat";
 import {ReceiverClock} from "./data/ReceiverClock";
 import {Timezones} from "./data/Timezones";
 import {ReferenceAirportSearch} from "./data/navdata/ReferenceAirport";
-import {KLN89BMagvar} from "./data/navdata/KLN89BMagvar";
+import {activeApproachAirport, KLN89BMagvar} from "./data/navdata/KLN89BMagvar";
 import {NearestVor} from "./data/navdata/NearestVor";
 import {Interconnect} from "./Interconnect";
 import {InputsTick} from "./InputsTick";
@@ -625,8 +625,9 @@ export class KLN89BCore {
         const preload = new LastWaypoints(userSettingManager, facilityLoader, memory, scanlists, this.bus);
         lastWaypoints = preload;
         //The variation of ORS 02 at the receiver's position, Auto or the pilot's manual value (4-46, 4-47); its state, with
-        //the active waypoint of OBS mode, is the memory's
-        const magvar = new KLN89BMagvar(() => gps.coords, memory.magvar);
+        //the active waypoint of OBS mode, is the memory's. While the active waypoint is one of an approach in FPL 0 the
+        //navigation takes the approach's variation (design of session 19a, section 8)
+        const magvar = new KLN89BMagvar(() => gps.coords, memory.magvar, () => activeApproachAirport(memory.nav.activeWaypoint));
         const modeController = new ModeController(this.bus, memory.nav, fpl0, planeSettings, sensors, magvar);
         //The engine reports what it did without a text; the KLN 89 says it in its scratchpad (C-1). OBS with nothing
         //active enters the hidden OBS mode and shows `No Act` / `Wpt` (#537; the KLN 89 trainer, 2026-12-08, section 12).
