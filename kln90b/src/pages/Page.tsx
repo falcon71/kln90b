@@ -15,7 +15,7 @@ import {Vnav} from "../services/Vnav";
 import {ModeController} from "@klncore/services/ModeController";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
-import {SidStar} from "../data/navdata/SidStar";
+import {SidStar} from "@klncore/data/navdata/SidStar";
 import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {PendingCalls} from "@klncore/services/PendingCalls";
 import {FailureDetector} from "../failures/FailureDetector";

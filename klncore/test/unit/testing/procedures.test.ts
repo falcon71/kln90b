@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {FixTypeFlags, LegTurnDirection, LegType, RnavTypeFlags} from '@microsoft/msfs-sdk';
 import {SidStar} from '../../../src/data/navdata/SidStar';
-import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
-import {approach, Leg, runwayFix, sid, star, withProcedures} from '@klncore/testing/navdata/procedures';
-import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
+import {airport, intersection, vor} from '../../../testing/navdata/builders';
+import {approach, Leg, runwayFix, sid, star, withProcedures} from '../../../testing/navdata/procedures';
+import {MemoryFacilityClient} from '../../../testing/navdata/MemoryFacilityClient';
 
 const fix = intersection('FIXAA', 47.1, 8.1);
 const RNAV = ApproachType.APPROACH_TYPE_RNAV;

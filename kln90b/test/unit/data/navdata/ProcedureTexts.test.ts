@@ -4,7 +4,7 @@ import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {airport, intersection} from '@klncore/testing/navdata/builders';
 import {approach, Leg, sid, star} from '@klncore/testing/navdata/procedures';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {SidStar} from '../../../../src/data/navdata/SidStar';
+import {SidStar} from '@klncore/data/navdata/SidStar';
 import {
     formatApproachListName,
     formatApproachName,

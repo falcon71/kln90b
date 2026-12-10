@@ -31,7 +31,7 @@ import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan"
 import {OneTimeMessage} from "@klncore/data/MessageHandler";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {NearestSelector} from "../../controls/selects/NearestSelector";
-import {RunwayChoice, SidStar} from "../../data/navdata/SidStar";
+import {RunwayChoice, SidStar} from "@klncore/data/navdata/SidStar";
 import {getWptSuffix} from "../../data/navdata/ProcedureTexts";
 import {deleteFrontLegs, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
 import {procedureAirportIndex} from "../../services/FlightplanUtils";

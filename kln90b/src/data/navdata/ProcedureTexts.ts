@@ -1,6 +1,6 @@
 import {AirportFacility, ApproachProcedure, Procedure, RunwayUtils} from "@microsoft/msfs-sdk";
 import {KLNFixType, KLNLegType} from "@klncore/data/flightplan/Flightplan";
-import {ProcedureNames} from "./SidStar";
+import {ProcedureNames} from "@klncore/data/navdata/SidStar";
 
 export function getWptSuffix(fixType: KLNFixType | undefined | null): string {
     switch (fixType) {

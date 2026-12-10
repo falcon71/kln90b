@@ -4,13 +4,13 @@ import {
     LegType, Procedure, RnavTypeFlags, RunwayTransition, RunwayUtils, UnitType,
 } from '@microsoft/msfs-sdk';
 import {ProcedureNames, RunwayChoice, SidStar} from '../../../../src/data/navdata/SidStar';
-import {KLNFixType, KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
-import {NavGps} from '@klncore/data/navdata/NavSensors';
-import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
-import {approach, Leg, sid, star} from '@klncore/testing/navdata/procedures';
-import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {EARTH_RADIUS_NM, pointFrom} from '@klncore/testing/flight/geo';
-import {identsOf} from '../../../harness/readers';
+import {KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {NavGps} from '../../../../src/data/navdata/NavSensors';
+import {airport, intersection, vor} from '../../../../testing/navdata/builders';
+import {approach, Leg, sid, star} from '../../../../testing/navdata/procedures';
+import {MemoryFacilityClient} from '../../../../testing/navdata/MemoryFacilityClient';
+import {EARTH_RADIUS_NM, pointFrom} from '../../../../testing/flight/geo';
+import {identsOf} from '../../../../testing/navdata/idents';
 
 /** Names that no unit uses, so that no test of SidStar asserts a unit's text */
 const TEST_NAMES: ProcedureNames = {

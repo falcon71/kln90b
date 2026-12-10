@@ -13,7 +13,7 @@ import {Hardware} from "../Hardware";
 import {EfbRouteResolver} from "./EfbRouteResolver";
 import {fitEfbRoute} from "./EfbRouteFit";
 import {findUsageInFlightplans} from "@klncore/data/flightplan/FlightplanEdit";
-import {SidStar} from "../data/navdata/SidStar";
+import {SidStar} from "@klncore/data/navdata/SidStar";
 import {ModeController} from "@klncore/services/ModeController";
 
 /**

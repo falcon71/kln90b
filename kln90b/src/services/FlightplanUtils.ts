@@ -1,7 +1,7 @@
 import {EventBus, Facility, ICAO} from "@microsoft/msfs-sdk";
 import {Flightplan, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
-import {SidStar} from "../data/navdata/SidStar";
+import {SidStar} from "@klncore/data/navdata/SidStar";
 import {Sensors} from "../Sensors";
 import {StatusLineMessageEvents} from "../controls/StatusLine";
 

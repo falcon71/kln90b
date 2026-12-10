@@ -27,15 +27,15 @@ import {
     UnitType,
     VorFacility,
 } from "@microsoft/msfs-sdk";
-import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType, ProcedureInformation} from "@klncore/data/flightplan/Flightplan";
-import {Degrees, NauticalMiles} from "@klncore/data/Units";
-import {roundBearing} from "@klncore/data/navdata/Bearing";
-import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
-import {padInt} from "@klncore/data/NumberFormat";
-import {NavGps} from "@klncore/data/navdata/NavSensors";
-import {NavState} from "@klncore/data/NavState";
-import {buildIcaoWithAirport, isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
-import {ArcData} from "@klncore/data/flightplan/ArcData";
+import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType, ProcedureInformation} from "../flightplan/Flightplan";
+import {Degrees, NauticalMiles} from "../Units";
+import {roundBearing} from "./Bearing";
+import {KLNMagvar} from "./KLNMagvar";
+import {padInt} from "../NumberFormat";
+import {NavGps} from "./NavSensors";
+import {NavState} from "../NavState";
+import {buildIcaoWithAirport, isCodedTerminalIntersection} from "./IcaoBuilder";
+import {ArcData} from "../flightplan/ArcData";
 
 /** #409 6-22, figure 6-35: an entry of the APT 7 runway list */
 export interface RunwayChoice {

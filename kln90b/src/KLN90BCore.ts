@@ -117,7 +117,7 @@ import {
     KLN90B_RAIM_NOT_AVAILABLE_TEXT,
 } from "./data/PersistentMessages";
 import {KLN90B_FLIGHTPLAN_SIZES} from "./data/flightplan/KLN90BFlightplanSizes";
-import {SidStar} from "./data/navdata/SidStar";
+import {SidStar} from "@klncore/data/navdata/SidStar";
 import {KLN90B_PROCEDURE_NAMES} from "./data/navdata/ProcedureTexts";
 import {SimVarSync} from "./SimVarSync";
 import {KeyboardEvent, KeyboardEventData, StatusLineMessage, StatusLineMessageEvents} from "./controls/StatusLine";
