@@ -13,6 +13,8 @@ import {LCL_INDEX} from "../data/Timezones";
 import {TimeStamp} from "@klncore/data/Time";
 import {TickController} from "@klncore/TickController";
 import {lockWhileFix} from "./ClockLock";
+import {OneTimeMessage} from "@klncore/data/MessageHandler";
+import {RECYCLE_POWER_TEXT, recycleMessageNeeded} from "../data/RecycleMessage";
 
 /** The cells of LCL's name line before its offset: `Local=UTC` (the trainer) */
 const LCL_PREFIX = 'Local=UTC';
@@ -52,6 +54,9 @@ type Set2Children = {
  *   and stays there after ENT on it (#218).
  * - The date and the time are the clock's in the selected zone. ENT on a date sets the date in the zone; ENT on a time
  *   starts the clock at the entered hour and minute with the seconds at 00 (3-61; the trainer).
+ * - A date or a time entered that takes the date to the other side of the data base's effective date than the date of
+ *   the power-on posts `Recycle Power to Use` (B-5; design of session 17, section 9, `data/RecycleMessage.ts`); an entry
+ *   back to the side of the power-on posts nothing. Only these entries post it, not the receiver's date.
  * - The freeze: while the cursor is on the date or on the time, the date and the time shown stand still, the seconds
  *   too, and show the clock again when the cursor goes on to the zone or is turned off. The clock itself runs on. The SET
  *   video on a real unit at 02:40 to 02:49 freezes on both fields; the trainer freezes on the date only, and the real unit
@@ -89,15 +94,13 @@ export class Set2Page extends FourLinePage {
         const shownInZone = () => props.timezones.toZone(this.shownTime());
         const date = new DateEditor(shownInZone, entered => {
             //A date entered is taken in the selected zone (the trainer). The freeze starts over, so that it shows
-            props.clock.set(props.timezones.withZoneDate(props.clock.now(), entered.year, entered.month, entered.day));
-            this.frozen = null;
+            this.setClock(props.timezones.withZoneDate(props.clock.now(), entered.year, entered.month, entered.day));
         });
         date.onInvalid = () => showScratchpad(props.bus, INVALID_DATE_MESSAGE);
         this.children = new UIElementChildren<Set2Children>({
             date,
             time: new TimeEditor(shownInZone, (hours, minutes) => {
-                props.clock.set(props.timezones.withZoneTime(props.clock.now(), hours, minutes));
-                this.frozen = null;
+                this.setClock(props.timezones.withZoneTime(props.clock.now(), hours, minutes));
             }),
             seconds: new TextDisplay(this.secondsText(false)),
             zone: new ZoneSelect(props.timezones),
@@ -109,6 +112,23 @@ export class Set2Page extends FourLinePage {
             this.children.get('offset').isReadonly = !this.isLcl();
         }, true);
         this.cursorController = new CursorController(this.children);
+    }
+
+    /**
+     * Sets the clock to an entered date or time, starts the freeze over and posts `Recycle Power to Use` when the entry
+     * takes the date to the other side of the effective date than the power-on (B-5). One that is listed unread is not
+     * listed twice, after an entry back and another one over again: the project's own choice, as RemarkRows'
+     * listFullMessage makes it, not a sourced behavior
+     */
+    private setClock(utc: TimeStamp): void {
+        const props = this.props;
+        const before = props.database.isEffective();
+        props.clock.set(utc);
+        this.frozen = null;
+        if (recycleMessageNeeded(props.memory.dbEffectiveAtPowerOn, before, props.database.isEffective())
+            && !props.messageHandler.getMessages().some(m => !m.seen && m.message[0] === RECYCLE_POWER_TEXT[0])) {
+            props.messageHandler.addMessage(new OneTimeMessage([...RECYCLE_POWER_TEXT]));
+        }
     }
 
     private isLcl(): boolean {

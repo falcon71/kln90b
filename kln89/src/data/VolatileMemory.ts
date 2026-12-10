@@ -165,6 +165,15 @@ export class VolatileMemory {
      */
     public selfTestFailed: boolean = false;
 
+    /**
+     * Whether the data base was effective at the date of this power-on (B-5; design of session 17, section 9): set by
+     * the boot after the reset of every power-on, again at the approval of the Initialization page's `Ok?`, from the
+     * date it shows then, and at a start with the engine running once its forced fix has replaced the date
+     * (KLN89BCore). A date or time entered on SET 2 that takes the date to the other side posts `Recycle Power to Use`
+     * (`data/RecycleMessage.ts`)
+     */
+    public dbEffectiveAtPowerOn: boolean = true;
+
     /** The departure and the flight time of NAV 3, kept until the next power-on (design of session 8b, section 9) */
     public readonly flightTimer: FlightTimerState = freshFlightTimer();
 

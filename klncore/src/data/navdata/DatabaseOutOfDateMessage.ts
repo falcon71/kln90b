@@ -3,9 +3,9 @@ import {Message} from "../MessageHandler";
 import {CalcTickable} from "../../TickController";
 
 /**
- * KLN 90B B-2, KLN 89 B-2: posted when the data base becomes out of date while the unit is on: a date entered on SET 2 or the self-test
- * page, the GPS correcting the date, or the end of the data base passing in flight. It is the only source of this
- * message (#175).
+ * KLN 90B B-2, KLN 89 B-2: posted when the data base becomes out of date while the unit is on: a date entered on SET 2
+ * or the self-test page (the KLN 89's Initialization page), the GPS correcting the date, or the end of the data base
+ * passing in flight. It is the only source of this message (#175).
  */
 export class DatabaseOutOfDateMessage implements Message, CalcTickable {
 
@@ -18,14 +18,14 @@ export class DatabaseOutOfDateMessage implements Message, CalcTickable {
     }
 
     public tick(): void {
-        const daabase = this.database();
-        if (daabase === null) {
+        const database = this.database();
+        if (database === null) {
             return;
         }
-        const dbValidNow = daabase.isAiracCurrent();
+        const dbValidNow = database.isAiracCurrent();
         if (this.wasValid && !dbValidNow) {
-            //3-16: it stays until the pilot has read it. The change from current to expired sets a latch instead of being the
-            //condition itself, which is computed in the calculation tick (#175)
+            //KLN 90B 3-16, KLN 89 3-17: it stays until the pilot has read it. The change from current to expired sets a
+            //latch instead of being the condition itself, which is computed in the calculation tick (#175)
             this.latched = true;
         }
         this.wasValid = dbValidNow;

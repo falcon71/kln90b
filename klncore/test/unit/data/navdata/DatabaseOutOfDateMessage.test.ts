@@ -43,13 +43,21 @@ describe('DatabaseOutOfDateMessage', () => {
         expect(message.isConditionValid()).toBe(false);
     });
 
-    it('is cleared by the power-off, and a data base that expired while off posts nothing', () => {
+    it('is cleared by the power-off', () => {
         const {state, message} = setup();
         message.tick();
         state.current = false;
         message.tick();
+        expect(message.isConditionValid()).toBe(true); // Precondition: posted
         message.onPowerOff();
         expect(message.isConditionValid()).toBe(false);
+    });
+
+    it('posts nothing for a data base that expired while the unit was off', () => {
+        const {state, message} = setup();
+        message.tick();
+        message.onPowerOff();
+        state.current = false;
         message.tick();
         expect(message.isConditionValid()).toBe(false);
     });
