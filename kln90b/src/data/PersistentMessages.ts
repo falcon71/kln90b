@@ -5,10 +5,10 @@ import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "./Coordinates";
 import {NavMath} from "@microsoft/msfs-sdk";
 import {NavMode, NavPageState, VolatileMemory} from "./VolatileMemory";
+import {NavState} from "@klncore/data/NavState";
 import {Battery} from "../failures/Battery";
 import {DatabaseOutOfDateMessage} from "@klncore/data/navdata/DatabaseOutOfDateMessage";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
-import {PageManager} from "../pages/PageManager";
 import {MainPage} from "../pages/MainPage";
 import {AltPage} from "../pages/left/AltPage";
 import {Message} from "@klncore/data/MessageHandler";
@@ -60,7 +60,10 @@ export function buildPersistentMessages(props: PageProps, integrity: IntegrityMe
         new IfRequiredSelectObsMessage([...KLN90B_IF_REQUIRED_SELECT_OBS_TEXT], props.memory.navPage, props.modeController),
         new MagvarMessage(props.magvar, props.memory.navPage),
         new Obs200NMMessage(props.memory.navPage, props.modeController),
-        new PressAltToSetBaroMessage([...KLN90B_PRESS_ALT_TO_SET_BARO_TEXT], props.memory.navPage, props.pageManager, props.planeSettings),
+        new PressAltToSetBaroMessage([...KLN90B_PRESS_ALT_TO_SET_BARO_TEXT], props.memory.navPage, () => {
+            const main = props.pageManager.getCurrentPage();
+            return main instanceof MainPage && main.getLeftPage() instanceof AltPage;
+        }, () => isBaroTransmitted(props.planeSettings)),
         //Both course messages are always built: Output.ObsTarget can change while the unit runs (L:KLN90B_ObsTarget,
         //SimVarSync), so each decides on every call which indicator case applies (#401)
         new AdjustCourseToMessage(props.sensors, props.modeController, props.memory.navPage, props.planeSettings),
@@ -340,7 +343,7 @@ export class ArmGPSApproachMessage implements Message {
 
     public seen: boolean = false;
 
-    constructor(public readonly message: string[], private readonly navstate: NavPageState) {
+    constructor(public readonly message: string[], private readonly navstate: NavState) {
     }
 
 
@@ -360,7 +363,7 @@ export class IfRequiredSelectObsMessage implements Message {
 
     public seen: boolean = false;
 
-    constructor(public readonly message: string[], private readonly navstate: NavPageState, private readonly modeController: ModeController) {
+    constructor(public readonly message: string[], private readonly navstate: NavState, private readonly modeController: ModeController) {
     }
 
 
@@ -417,7 +420,12 @@ export class PressAltToSetBaroMessage implements Message {
     private altShown = true;
 
 
-    constructor(public readonly message: string[], private readonly navState: NavPageState, private readonly pageManager: PageManager, private readonly planeSettings: KLN90PlaneSettings) {
+    /**
+     * @param altPageShown whether the unit's ALT page shows now
+     * @param baroTransmitted whether an air data computer sends the barometric pressure
+     */
+    constructor(public readonly message: string[], private readonly navState: NavState, private readonly altPageShown: () => boolean,
+                private readonly baroTransmitted: () => boolean) {
     }
 
     /**
@@ -430,7 +438,7 @@ export class PressAltToSetBaroMessage implements Message {
 
     public isConditionValid(): boolean {
         //6-8: Not displayed when an air data computer supplies the barometric pressure. The ALT page is read-only then
-        if (isBaroTransmitted(this.planeSettings)) {
+        if (this.baroTransmitted()) {
             return false;
         }
 
@@ -445,14 +453,8 @@ export class PressAltToSetBaroMessage implements Message {
             this.lastMode = mode;
         }
 
-        if (!this.altShown) {
-            const mainPage = this.pageManager.getCurrentPage();
-            if (mainPage instanceof MainPage) {
-                const leftPage = mainPage.getLeftPage();
-                if (leftPage instanceof AltPage) {
-                    this.altShown = true;
-                }
-            }
+        if (!this.altShown && this.altPageShown()) {
+            this.altShown = true;
         }
 
 
@@ -489,7 +491,7 @@ export class BadGeometryApproachMessage implements Message {
     public seen: boolean = false;
     private readonly held = new SustainedCondition(RAIM_MESSAGE_DELAY);
 
-    constructor(public readonly message: string[], private readonly gps: GPS, private readonly navState: NavPageState) {
+    constructor(public readonly message: string[], private readonly gps: GPS, private readonly navState: NavState) {
     }
 
     public isConditionValid(): boolean {
@@ -531,7 +533,7 @@ export class AprModeInhibitedMessage implements Message {
 
     public seen: boolean = false;
 
-    constructor(public readonly message: string[], private readonly navState: NavPageState) {
+    constructor(public readonly message: string[], private readonly navState: NavState) {
     }
 
     public isConditionValid(): boolean {
@@ -540,14 +542,14 @@ export class AprModeInhibitedMessage implements Message {
 }
 
 /**
- * B-3, 6-20: the navigation is flagged in APR for integrity (NavPageState.integrityFlag), and GPS APR brings it back for the
+ * B-3, 6-20: the navigation is flagged in APR for integrity (NavState.integrityFlag), and GPS APR brings it back for the
  * missed approach. It leaves with the flag, however that clears. #453
  */
 export class PressGpsAprMessage implements Message {
 
     public seen: boolean = false;
 
-    constructor(public readonly message: string[], private readonly navState: NavPageState) {
+    constructor(public readonly message: string[], private readonly navState: NavState) {
     }
 
     public isConditionValid(): boolean {
