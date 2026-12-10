@@ -858,3 +858,48 @@ describe('the alert after a failed search (#584)', () => {
         expect(t.attempts()).toBeGreaterThanOrEqual(3);
     });
 });
+
+// #585: the check after a search's answer does not ask again whether the alert is on and out of an approach mode, so an
+// answer that arrives after the alert was switched off posts a message, which the next tick ends (the prompt flashes)
+describe('an answer that arrives after the alert was switched off (#585)', () => {
+    const SEARCH_DELAY_MS = 1500;
+
+    function setup() {
+        startFakeClock(); //The boundaries are built in a queue on requestAnimationFrame
+        const moa = airspace('MOA-TEST', BoundaryType.MOA, [[47.1, 7.9], [47.1, 8.1], [46.9, 8.1], [46.9, 7.9]]);
+        const gps = {isValid: () => true, coords: new GeoPoint(47.0, 8.0), trackTrue: 0, groundspeed: 0};
+        let enabled = true;
+        const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? enabled : 500})} as unknown as UserSettingManager<CoreUserSettingsTypes>;
+        const navState = {navmode: NavMode.ENR_LEG, airspaceWarned: new Map(), airspaceEntered: new Map()} as unknown as NavState;
+        const handler = new MessageHandler();
+        const client = new MemoryFacilityClient([], [moa], SEARCH_DELAY_MS);
+        const airdata = {getIndicatedAlt: () => null} as unknown as Airdata;
+        const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, handler, client as unknown as FacilityClient, TEXTS);
+        return {alert, client, handler, setEnabled: (value: boolean) => enabled = value};
+    }
+
+    // The control of the pin below: the same answer, with the alert still on, posts the inside message
+    it('posts from the delayed answer while the alert is on', async () => {
+        const t = setup();
+        await t.alert.init();
+        t.alert.tick();
+        expect(t.client.boundarySearches).toHaveLength(1);
+        expect(t.handler.getMessages()).toEqual([]);
+
+        await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + 1000);
+
+        expect(t.handler.getMessages().map(m => m.message)).toEqual([['INSIDE SPC USE AIRSPACE']]);
+    });
+
+    it.fails('posts nothing from an answer that arrives after the alert was switched off (#585)', async () => {
+        const t = setup();
+        await t.alert.init();
+        t.alert.tick();
+        expect(t.client.boundarySearches).toHaveLength(1);
+
+        t.setEnabled(false);
+        await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + 1000);
+
+        expect(t.handler.getMessages()).toEqual([]);
+    });
+});
