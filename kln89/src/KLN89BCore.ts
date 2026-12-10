@@ -137,6 +137,12 @@ const SCANLIST_TYPES: readonly ScanlistType[] = ['apt', 'vor', 'ndb', 'int', 'su
 /** The scratchpad of OBS without an active waypoint (C-1; the KLN 89 trainer, 2026-12-08, section 12) */
 const NO_ACTIVE_WAYPOINT: ScratchpadMessage = ['No Act', 'Wpt'];
 
+/**
+ * The scratchpad of the GPS APR switch without an approach in FPL 0 (appendix C; the trainer program's text, design of
+ * session 19a, section 11). A unit not approved for approaches never has one, so its switch always shows this
+ */
+const NO_APPROACH: ScratchpadMessage = ['No Apr', 'In Fpl'];
+
 /** What the boot restores from the storage before it builds the engine (KLN89BCore.restoreStoredData) */
 interface RestoredData {
     /** The last active waypoint; null when none was stored, it is gone, or the restore hung */
@@ -600,10 +606,12 @@ export class KLN89BCore {
         const modeController = new ModeController(this.bus, memory.nav, fpl0, planeSettings, sensors, magvar);
         //The engine reports what it did without a text; the KLN 89 says it in its scratchpad (C-1). OBS with nothing
         //active enters the hidden OBS mode and shows `No Act` / `Wpt` (#537; the KLN 89 trainer, 2026-12-08, section 12).
-        //`noApproach` waits for the GPS APR switch (session 19)
+        //The GPS APR switch without an approach in FPL 0 shows `No Apr` / `In Fpl` (design of session 19a, section 5)
         this.bus.getSubscriber<NavEvents>().on("navMessage").handle(message => {
             if (message === "noActiveWaypoint") {
                 showScratchpad(this.bus, NO_ACTIVE_WAYPOINT);
+            } else if (message === "noApproach") {
+                showScratchpad(this.bus, NO_APPROACH);
             }
         });
 

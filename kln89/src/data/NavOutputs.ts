@@ -7,7 +7,7 @@ import {FilteredOutputs} from "@klncore/services/SignalOutputFillterTick";
 import {PowerEvent, PowerEventData} from "@klncore/PowerEvent";
 import {Interconnect, OutputPort} from "../Interconnect";
 import {Hardware} from "../Hardware";
-import {LVAR_ALERT_VOLUME, LVAR_ALT_ALERT, LVAR_GPS_WP_BEARING, LVAR_HSI_TF_FLAGS, LVAR_MSG_LIGHT, LVAR_RS232_OUTPUT_TRANSMITTED, LVAR_WPT_LIGHT} from "../LVars";
+import {LVAR_ALERT_VOLUME, LVAR_ALT_ALERT, LVAR_FCS_LOC_ENG, LVAR_GPS_WP_BEARING, LVAR_HSI_TF_FLAGS, LVAR_MSG_LIGHT, LVAR_RS232_OUTPUT_TRANSMITTED, LVAR_WPT_LIGHT} from "../LVars";
 import {toFromOutput} from "./ToFromOutput";
 
 //"Real unit:" comments say how a real KLN 89 puts out each value. Pins and RS-232 items are those of the KLN 89's
@@ -312,8 +312,9 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
 
     /**
      * The mode, written as the KLN 90B's SensorsOut.setMode writes it. The core's ModeController arms and activates an
-     * approach in FPL 0 since session 18 of the roadmap; the GPS APR switch comes with session 19
-     * @param isSelfTestActive GPS APPROACH MODE is 3 during the self test: both approach lamps on
+     * approach in FPL 0 since session 18 of the roadmap, and the GPS APR switch (MainPage.approachArmPressed) switches it
+     * since session 19a
+     * @param isSelfTestActive GPS APPROACH MODE is 3 during the self test, both approach lamps on, and FCS LOC ENG off
      * @param writeObs false while an external LEG/OBS switch sets the sim's OBS state
      */
     public setMode(mode: NavMode, isSelfTestActive: boolean, writeObs: boolean): void {
@@ -364,6 +365,11 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         }
         rs232.write('GPS IS APPROACH ACTIVE', SimVarValueType.Bool, approachActive);
         approachLamps.write('GPS APPROACH MODE', SimVarValueType.Enum, isSelfTestActive ? 3 : approachMode);
+        //Real unit: FCS LOC ENG, P892-17, active while the CDI scale is 0.3 NM and already during its change from 1.0
+        //(IM 2-7): approach active, in which the scale ramps from its value at the activation to 0.3 and stays there. A
+        //pin, not a GPS SimVar, so written whatever Output.WriteGPSSimVars says. 0 during the self test is a call of the
+        //design (session 19a, section 6): no source names a self-test value for it
+        this.interconnect.fcsLocEng.write(LVAR_FCS_LOC_ENG, SimVarValueType.Bool, !isSelfTestActive && mode === NavMode.APR_LEG);
     }
 
     public setAnnunTest(_lightOn: boolean): void {
@@ -384,6 +390,7 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         this.dtkTrue = null;
         this.interconnect.superflag.write(LVAR_HSI_TF_FLAGS, SimVarValueType.Enum, 0);
         this.interconnect.obiBus.write(LVAR_GPS_WP_BEARING, SimVarValueType.Radians, 0);
+        this.interconnect.fcsLocEng.write(LVAR_FCS_LOC_ENG, SimVarValueType.Bool, false);
         this.setMessageLight(false);
         this.setWptAlertLight(false);
         this.alertPatternActive = false;

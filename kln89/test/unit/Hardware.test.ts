@@ -26,6 +26,7 @@ describe('the LVars', () => {
             LVAR_ALERT_VOLUME: 'L:KLN90B_AlertVolume',
             LVAR_ALT_ALERT: 'L:KLN90B_AltAlert',
             LVAR_HEADING_INPUT: 'L:KLN90B_HeadingInput',
+            LVAR_FCS_LOC_ENG: 'L:KLN90B_FcsLocEng',
         });
     });
 });

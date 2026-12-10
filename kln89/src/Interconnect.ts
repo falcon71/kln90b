@@ -85,6 +85,11 @@ export class Interconnect implements AircraftInputPorts {
      */
     public readonly approachLamps: OutputPort = new SimVarOutput("approach annunciators");
     /**
+     * FCS LOC ENG, P892-17: a discrete for a flight control system, active while the deviation's scale is 0.3 NM, and
+     * already while it changes from 1.0 to 0.3 (IM 2-7)
+     */
+    public readonly fcsLocEng: OutputPort = new SimVarOutput("FCS LOC ENG");
+    /**
      * The general RS-232 output, P891-2: 9600 baud, 8 data bits, no parity, one stop bit, one block per item, every item
      * at least every 2 s (IM 2-4, A-8 to A-12). The KLN 89 has no configuration for it (IM 2-61 to 2-64 have none) and no
      * other data output, so it always carries the navigation data

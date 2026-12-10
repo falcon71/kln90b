@@ -36,7 +36,7 @@ The aircraft sends the KLN 90B's event strings; `src/HEvents.ts` maps each to a 
 | Outer knob left / right | `KLN90B_RightLargeKnob_Left` / `KLN90B_RightLargeKnob_Right` |
 | Inner knob left / right | `KLN90B_RightSmallKnob_Left` / `KLN90B_RightSmallKnob_Right` |
 | Inner knob pulled out / pushed in (toggle) | `KLN90B_RightScan_Toggle` |
-| GPS APR switch (an external switch, 3-67) | `KLN90B_ApprArm_Push`; nothing handles it before session 19 of the roadmap, though the approach modes run |
+| GPS APR switch (an external switch, 3-67) | `KLN90B_ApprArm_Push`: arms, disarms and cancels the approach mode (5-2, 5-3), below the GPS SimVars |
 | Keyboard mode, toggle (not on the real unit) | `KLN90B_RightKeyboard_Toggle` |
 
 The internal events `KLN89_Internal_Scan_Left`, `KLN89_Internal_Scan_Right` and `KLN89_Internal_Key` are the unit's
@@ -61,6 +61,7 @@ differs from the KLN 90B's.
 | `L:KLN90B_Rs232OutputTransmitted` | bool | True while the unit transmits on its RS-232 output |
 | `L:KLN90B_AltAlert` | bool | The altitude alert output (P891-19 ALT ALERT), for a lamp or a Sonalert: true from the first tone of the alert to the end of the last, and while the Self Test page shows. False while the unit is off, and always without `Output.AltitudeAlertEnabled` |
 | `L:KLN90B_AlertVolume` | number | The volume of SET 9, 0 to 99, for the level of the tones (P892-15 and P892-16 ALT ALERT AUDIO) |
+| `L:KLN90B_FcsLocEng` | bool | The FCS LOC ENG output (P892-17, IM 2-7) for a flight control system: true while the approach is active, the CDI scale on its way to 0.3 NM or there. False en route, in approach arm, during the self test and while the unit is off. The KLN 90B has no such LVar |
 
 **The altitude alert's tones** are the sound `kln_short_beep`, which the aircraft must declare in the `AvionicSounds`
 section of its `sound.xml` (the KLN 90B's sound; its `kln_long_beep`, for the KLN 90B's height above airport alert, is
@@ -106,10 +107,11 @@ aircraft reads this instead. A unit disabled for hot swapping keeps the value it
 until the pilot approves `Ok?`: a distance of 34.5 nm, the deviation half scale right, FROM, the RMI bearing 130°,
 the desired track 315°, both approach lamps (`GPS APPROACH MODE` 3) and the WPT and MSG lamps lit steady, and with
 `Output.AltitudeAlertEnabled` the altitude alert lamp too (IM 2-66), which then follows the five tones of the approval
-(IM 2-68). A start with the engine running shows no Self Test page and has no self test, unless its boot hung.
+(IM 2-68). `L:KLN90B_FcsLocEng` stays false, since no source names a test value for it (a call of the design of
+session 19a). A start with the engine running shows no Self Test page and has no self test, unless its boot hung.
 
 At every power change the unit writes the null state of these LVars: 0 for the flag, the bearing and both lamps, false
-for `L:KLN90B_Rs232OutputTransmitted` and `L:KLN90B_AltAlert`; the tones that were left are dropped. They stand for
+for `L:KLN90B_Rs232OutputTransmitted`, `L:KLN90B_AltAlert` and `L:KLN90B_FcsLocEng`; the tones that were left are dropped. They stand for
 wires of the real unit, so they are written whatever `Output.WriteGPSSimVars` says.
 
 ### Written by the aircraft
@@ -207,8 +209,17 @@ fictional, as `src/data/NavOutputs.ts` says at each write.
 
 The approach modes run by the core's rules: with an approach in FPL 0 the unit arms within 30 NM of its airport and
 activates 2 NM before the final approach fix, so `GPS APPROACH MODE` is 1 or 2 there and `GPS IS APPROACH ACTIVE`
-follows; without one it is 0, and 3 during the self test. Until the GPS APR switch is handled (the roadmap, session
-19), nothing but the approach's removal from FPL 0 disarms it.
+follows; without one it is 0, and 3 during the self test. `L:KLN90B_FcsLocEng` is true in approach active only.
+
+**The GPS APR switch** (`KLN90B_ApprArm_Push`; 5-2, 5-3) is an external switch: en route it arms the approach of FPL 0
+at any distance, the CDI scale changing to 1.0 NM only within 30 NM of the airport; in approach arm it disarms back
+to en route with the scale 5.0, and a second press arms again (5-2); in approach active it returns to approach arm
+with the scale 1.0. In OBS mode it switches between en route and approach arm the same way. That the unit does not arm
+a disarmed approach again by itself within 30 NM, but only at the next press, is the core's rule (#139, from KLN 90B
+6-1), not a statement of the KLN 89's guide. Without an approach in FPL 0, as always on a unit not approved for
+approaches, the scratchpad shows `No Apr` / `In Fpl` and nothing changes. It acts over any page without changing
+it, the message page included, which stays open, and does nothing while the start-up pages show: both are calls of
+the design (design of session 19a, section 5).
 
 In OBS mode (the OBS button, 4-35) `GPS WP DESIRED TRACK` and `GPS OBS VALUE` carry the OBS course, magnetic, and
 change at the press and at each click of the course on the unit, not only at the unit's next calculation. The unit
