@@ -1,9 +1,10 @@
 import {describe, expect, it} from 'vitest';
-import {BoundaryType, FacilityClient, GeoPoint, LodBoundary, UnitType} from '@microsoft/msfs-sdk';
-import {AirspaceAlert, alertSearchCircle, formatAirspaceTypeName} from '../../../../src/data/navdata/AirspaceAlert';
+import {BoundaryType, FacilityClient, GeoPoint, LodBoundary, UnitType, UserSettingManager} from '@microsoft/msfs-sdk';
+import {CoreUserSettingsTypes} from '@klncore/settings/CoreUserSettings';
+import {AirspaceAlert, alertSearchCircle} from '../../../../src/data/navdata/AirspaceAlert';
+import {formatAirspaceTypeName, KLN90B_AIRSPACE_TEXTS, KLN90B_ALERT_OPTIONS} from '../../../../src/data/navdata/AirspaceAlertTexts';
 import {AirspaceAlertMessage, InsideAirspaceMessage} from '../../../../src/data/StatusMessages';
 import {NavMode, NavPageState} from '../../../../src/data/VolatileMemory';
-import {KLN90BUserSettings} from '../../../../src/settings/KLN90BUserSettings';
 import {Sensors} from '../../../../src/Sensors';
 import {MessageHandler} from '@klncore/data/MessageHandler';
 import {groupAirspaceAreas} from '@klncore/data/navdata/AirspaceAreas';
@@ -67,11 +68,11 @@ describe('the alert\'s messages answer from flags (3-40, #412, #523)', () => {
             },
         };
         let enabled = true;
-        const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? enabled : 500})} as unknown as KLN90BUserSettings;
+        const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? enabled : 500})} as unknown as UserSettingManager<CoreUserSettingsTypes>;
         const sensors = {in: {gps}} as unknown as Sensors;
         const navState = {navmode: NavMode.ENR_LEG, airspaceWarned: new Map(), airspaceEntered: new Map()} as unknown as NavPageState;
         const handler = new MessageHandler();
-        const alert = new AirspaceAlert(settings, sensors, handler, {} as FacilityClient, navState);
+        const alert = new AirspaceAlert(settings, sensors.in.gps, sensors.in.airdata, navState, handler, {} as FacilityClient, KLN90B_AIRSPACE_TEXTS, KLN90B_ALERT_OPTIONS);
         return {
             area, pos, alert, handler, navState,
             setEnabled: (value: boolean) => enabled = value,

@@ -1,8 +1,7 @@
 import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
 import {
-    BitFlags,
     BoundaryAltitudeType,
-    BoundaryType,
+    BoundaryFacility,
     DefaultLodBoundaryCache,
     FacilityClient,
     FacilitySearchType,
@@ -11,15 +10,16 @@ import {
     NearestLodBoundarySearchSession,
     UnitType,
     UserSetting,
+    UserSettingManager,
 } from "@microsoft/msfs-sdk";
-import {KLN90BUserSettings} from "../../settings/KLN90BUserSettings";
-import {Sensors} from "../../Sensors";
+import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
+import {GPS} from "@klncore/gps/Gps";
+import {Airdata} from "@klncore/inputs/Airdata";
 import {MessageHandler} from "@klncore/data/MessageHandler";
 import {AirspaceAlertMessage, InsideAirspaceMessage} from "../StatusMessages";
-import {AirspaceArea, AirspaceAreas, distanceToAreaNm, intersectsArea, isInsideArea} from "@klncore/data/navdata/AirspaceAreas";
-import {isEnRouteBlock} from "@klncore/data/navdata/TerminalAirspace";
+import {AirspaceArea, AirspaceAreas, distanceToAreaNm, intersectsArea, isInsideArea, SectorKey} from "@klncore/data/navdata/AirspaceAreas";
 import {Feet} from "@klncore/data/Units";
-import {NavMode, NavPageState} from "../VolatileMemory";
+import {NavMode} from "@klncore/data/NavState";
 
 const ALERT_TICK_TIME = 10000;
 
@@ -42,18 +42,32 @@ export function alertSearchCircle(lat: number, lon: number, trackTrue: number, g
     return Math.max(5, tenMinNm / 2 + ALERT_DISTANCE_NM + groundspeedKt * ALERT_TICK_TIME / 3600000);
 }
 
-export const SPECIAL_USE_AIRSPACE_FILTER: number = BitFlags.union(
-    BitFlags.createFlag(BoundaryType.ClassB),
-    BitFlags.createFlag(BoundaryType.ClassC),
-    BitFlags.createFlag(BoundaryType.Alert),
-    BitFlags.createFlag(BoundaryType.Danger),
-    BitFlags.createFlag(BoundaryType.MOA),
-    BitFlags.createFlag(BoundaryType.Prohibited),
-    BitFlags.createFlag(BoundaryType.Restricted),
-    BitFlags.createFlag(BoundaryType.Training),
-    BitFlags.createFlag(BoundaryType.Warning),
-    //TODO are missing CTA, TMA and caut
-);
+/** The texts of the two messages, which are the unit's */
+export interface AirspaceAlertTexts {
+    /** The lines of the message that warns of an area */
+    alert(area: AirspaceArea): string[];
+    /** The lines of the message that the aircraft is inside an area */
+    inside(area: AirspaceArea): string[];
+}
+
+/** What differs between the units in the alert's rules */
+export interface AirspaceAlertOptions {
+    /** The boundary types the search asks for, as a BitFlags mask */
+    filter: number;
+    /** Whether a boundary the search found counts at all (#571) */
+    accepts(facility: BoundaryFacility): boolean;
+    /** How the sectors of one area are grouped (#523) */
+    sectorKey: SectorKey;
+    /** Whether the area is one cylinder below its highest ceiling (3-40, #352) */
+    isCylinder(area: AirspaceArea): boolean;
+}
+
+/** What the alert reads and writes of the unit's navigation state; the KLN 90B's NavPageState meets it */
+export interface AirspaceAlertNavState {
+    navmode: NavMode;
+    airspaceWarned: Map<string, AirspaceAlertMessage>;
+    airspaceEntered: Map<string, InsideAirspaceMessage>;
+}
 
 /**
  * 3-39
@@ -72,9 +86,11 @@ export class AirspaceAlert implements CalcTickable {
 
     private tickTimer: number = 0;
 
-    constructor(userSettings: KLN90BUserSettings, private sensors: Sensors, private messageHandler: MessageHandler, private readonly facilityLoader: FacilityClient, private readonly navState: NavPageState) {
-        this.enabled = userSettings.getSetting("airspaceAlertEnabled");
-        this.altBuffer = userSettings.getSetting("airspaceAlertBuffer");
+    constructor(settings: UserSettingManager<CoreUserSettingsTypes>, private readonly gps: GPS, private readonly airdata: Airdata, private readonly navState: AirspaceAlertNavState,
+                private readonly messageHandler: MessageHandler, private readonly facilityLoader: FacilityClient,
+                private readonly texts: AirspaceAlertTexts, private readonly options: AirspaceAlertOptions) {
+        this.enabled = settings.getSetting("airspaceAlertEnabled");
+        this.altBuffer = settings.getSetting("airspaceAlertBuffer");
     }
 
     public async init() {
@@ -82,9 +98,7 @@ export class AirspaceAlert implements CalcTickable {
 
 
         this.airspaceSession = new NearestLodBoundarySearchSession(DefaultLodBoundaryCache.getCache(), session, 0.5);
-        this.airspaceSession.setFilter(
-            SPECIAL_USE_AIRSPACE_FILTER,
-        );
+        this.airspaceSession.setFilter(this.options.filter);
     }
 
     public tick(): void {
@@ -99,7 +113,7 @@ export class AirspaceAlert implements CalcTickable {
             this.endMessagesByPosition();
         }
         //we run this one only every 10 seconds, because it is very expensive
-        if (this.tickTimer < ALERT_TICK_TIME || !this.sensors.in.gps.isValid() || !this.enabled.get() || this.isSearching || !this.airspaceSession || isApproachmode) {
+        if (this.tickTimer < ALERT_TICK_TIME || !this.gps.isValid() || !this.enabled.get() || this.isSearching || !this.airspaceSession || isApproachmode) {
             return;
         }
 
@@ -124,7 +138,7 @@ export class AirspaceAlert implements CalcTickable {
      * an alert ends once the aircraft is laterally inside its area, an inside message once it is laterally outside.
      */
     private endMessagesByPosition(): void {
-        const coords = this.sensors.in.gps.coords;
+        const coords = this.gps.coords;
         for (const message of this.navState.airspaceWarned.values()) {
             if (!message.ended && isInsideArea(message.area, coords.lat, coords.lon)) {
                 message.end();
@@ -159,11 +173,11 @@ export class AirspaceAlert implements CalcTickable {
      */
     private async refreshAirspaceList(): Promise<void> {
         this.isSearching = true;
-        const gps = this.sensors.in.gps;
+        const gps = this.gps;
         const radiusNm = alertSearchCircle(gps.coords.lat, gps.coords.lon, gps.trackTrue, gps.groundspeed, this.searchCenter);
         const airspaces = await this.airspaceSession!.searchNearest(this.searchCenter.lat, this.searchCenter.lon, UnitType.METER.convertFrom(radiusNm, UnitType.NMILE), ALERT_SEARCH_CAP);
         for (const airspace of airspaces.added) {
-            if (isEnRouteBlock(airspace.facility)) { //#571: Europe's en-route Class C blocks are no special use airspace (3-39)
+            if (!this.options.accepts(airspace.facility)) {
                 continue;
             }
             this.nearAirspaces.add(airspace);
@@ -177,10 +191,10 @@ export class AirspaceAlert implements CalcTickable {
     }
 
     private checkNearAirspaces() {
-        const posIn10Min = this.sensors.in.gps.coords.offset(this.sensors.in.gps.trackTrue, UnitType.NMILE.convertTo(this.sensors.in.gps.groundspeed / 6, UnitType.GA_RADIAN), new GeoPoint(0, 0));
-        const indicatedAlt = this.sensors.in.airdata.getIndicatedAlt();
+        const posIn10Min = this.gps.coords.offset(this.gps.trackTrue, UnitType.NMILE.convertTo(this.gps.groundspeed / 6, UnitType.GA_RADIAN), new GeoPoint(0, 0));
+        const indicatedAlt = this.airdata.getIndicatedAlt();
 
-        const areas = this.nearAirspaces.groupedAreas();
+        const areas = this.nearAirspaces.groupedAreas(this.options.sectorKey);
         const warned = this.navState.airspaceWarned;
         const entered = this.navState.airspaceEntered;
 
@@ -208,14 +222,14 @@ export class AirspaceAlert implements CalcTickable {
             entered.get(key)?.setArea(area);
             const isVerticallyInside = this.isVerticallyInsideArea(area, indicatedAlt);
             //#523: laterally, an area is inside, met or near when any of its sectors is
-            const isInside = isVerticallyInside && isInsideArea(area, this.sensors.in.gps.coords.lat, this.sensors.in.gps.coords.lon);
+            const isInside = isVerticallyInside && isInsideArea(area, this.gps.coords.lat, this.gps.coords.lon);
             //console.log("checking airspace inside", airspace, isVerticallyInside, isInside);
             if (isInside) {
                 //#412: entering ends the alert of the area (AVsoftech trainer, 2026-10-22), so leaving it within 2 NM alerts again
                 this.removeWarned(key);
                 //#412: a message that the live position has dropped since it was posted is posted anew
                 if (!entered.get(key)?.isConditionValid()) {
-                    const message = new InsideAirspaceMessage(["INSIDE SPC USE AIRSPACE", ...this.formatAirspaceAlertMessage(area)], area, key);
+                    const message = new InsideAirspaceMessage(this.texts.inside(area), area, key);
                     entered.get(key)?.end();
                     entered.set(key, message);
                     this.messageHandler.addMessage(message);
@@ -227,15 +241,15 @@ export class AirspaceAlert implements CalcTickable {
 
                 //3-40, B-1: the alert comes when the track of the next 10 minutes meets the area, or when the area is within 2 NM
                 const warn = isVerticallyInside && (
-                    intersectsArea(area, this.sensors.in.gps.coords.lat, this.sensors.in.gps.coords.lon, posIn10Min.lat, posIn10Min.lon)
-                    || distanceToAreaNm(area, this.sensors.in.gps.coords.lat, this.sensors.in.gps.coords.lon) <= ALERT_DISTANCE_NM
+                    intersectsArea(area, this.gps.coords.lat, this.gps.coords.lon, posIn10Min.lat, posIn10Min.lon)
+                    || distanceToAreaNm(area, this.gps.coords.lat, this.gps.coords.lon) <= ALERT_DISTANCE_NM
                 );
                 //console.log("checking airspace warning", airspace, isVerticallyInside, warn);
 
                 if (warn) {
                     //#412: a message that the live position has dropped since it was posted is posted anew
                     if (!warned.get(key)?.isConditionValid()) {
-                        const message = new AirspaceAlertMessage(["AIRSPACE ALERT:", ...this.formatAirspaceAlertMessage(area)], area, key);
+                        const message = new AirspaceAlertMessage(this.texts.alert(area), area, key);
                         warned.get(key)?.end();
                         warned.set(key, message);
                         this.messageHandler.addMessage(message);
@@ -252,7 +266,7 @@ export class AirspaceAlert implements CalcTickable {
             return true; //3-40: NOTE: If there is no altitude input to the KLN 90B, all altitudes will be regarded as being within the boundary of the SUA area
         }
 
-        if (isCylinderType(area.type)) {
+        if (this.options.isCylinder(area)) {
             //3-40, #352, #523: the whole area is one cylinder below the highest ceiling of its sectors
             const ceilingFt = highestCeilingFt(area);
             return ceilingFt === null || indicatedAltitude <= ceilingFt + this.altBuffer.get();
@@ -274,51 +288,13 @@ export class AirspaceAlert implements CalcTickable {
         return true;
     }
 
-    private formatAirspaceAlertMessage(area: AirspaceArea): string[] {
-        const type = formatAirspaceTypeName(area.type);
-        const maxStringlength = 22 - type.length; //Messages are intended
-        const name = area.name.substring(0, maxStringlength - 1).padEnd(maxStringlength) + type;
-
-        let lowLimit: number | null;
-        let highLimit: number | null;
-        if (isCylinderType(area.type)) {
-            //#352, figure 3-126: a cylinder shows its upper limit only; #523: the highest one of its sectors
-            const ceilingFt = highestCeilingFt(area);
-            lowLimit = null;
-            highLimit = ceilingFt === null ? null : Math.round(ceilingFt);
-        } else {
-            const airspace = area.sectors[0].facility;
-            lowLimit = airspace.minAltType === BoundaryAltitudeType.MSL ? Math.round(UnitType.METER.convertTo(airspace.minAlt, UnitType.FOOT)) : null;
-            highLimit = airspace.maxAltType === BoundaryAltitudeType.MSL ? Math.round(UnitType.METER.convertTo(airspace.maxAlt, UnitType.FOOT)) : null;
-        }
-
-        let altString = "";
-        if (lowLimit !== null && highLimit !== null) {
-            altString = `${lowLimit.toString()}ft to ${highLimit.toString()}ft`;
-        } else if (lowLimit !== null) {
-            altString = `ABOVE ${lowLimit.toString()}ft`;
-        } else if (highLimit !== null) {
-            altString = `BELOW ${highLimit.toString()}ft`;
-        }
-
-        return altString === "" ? [name] : [name, altString];
-    }
-
-}
-
-/**
- * 3-40: Class B and C are stored by their outer lateral boundary as a cylinder, so every altitude below the upper
- * limit counts as inside (#352)
- */
-function isCylinderType(type: BoundaryType): boolean {
-    return type === BoundaryType.ClassB || type === BoundaryType.ClassC;
 }
 
 /**
  * The highest ceiling of the sectors of an area in feet, or null if any sector's ceiling is not MSL (a ceiling above
  * ground is treated as unlimited, 3-39)
  */
-function highestCeilingFt(area: AirspaceArea): Feet | null {
+export function highestCeilingFt(area: AirspaceArea): Feet | null {
     let highest = -Infinity;
     for (let i = 0; i < area.sectors.length; i++) {
         const sector = area.sectors[i].facility;
@@ -328,29 +304,4 @@ function highestCeilingFt(area: AirspaceArea): Feet | null {
         highest = Math.max(highest, UnitType.METER.convertTo(sector.maxAlt, UnitType.FOOT));
     }
     return highest;
-}
-
-export function formatAirspaceTypeName(type: BoundaryType): string {
-    switch (type) {
-        case BoundaryType.ClassB:
-            return "CL B";
-        case BoundaryType.ClassC:
-            return "CL C";
-        case BoundaryType.Alert:
-            return "ALRT";
-        case BoundaryType.Danger:
-            return "DNGR";
-        case BoundaryType.MOA:
-            return "MOA";
-        case BoundaryType.Prohibited:
-            return "PROH";
-        case BoundaryType.Restricted:
-            return "REST";
-        case BoundaryType.Training:
-            return "TRNG";
-        case BoundaryType.Warning:
-            return "WARN";
-        default:
-            return "";
-    }
 }

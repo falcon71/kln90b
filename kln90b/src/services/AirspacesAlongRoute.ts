@@ -1,6 +1,6 @@
 import {GeoCircle, GeoPoint, LatLonInterface, LodBoundary, UnitType} from "@microsoft/msfs-sdk";
 import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
-import {SPECIAL_USE_AIRSPACE_FILTER} from "../data/navdata/AirspaceAlert";
+import {SPECIAL_USE_AIRSPACE_FILTER} from "../data/navdata/AirspaceAlertTexts";
 import {BoundaryUtils} from "@klncore/data/navdata/BoundaryUtils";
 import {AirspaceArea, groupAirspaceAreas, intersectsArea, isInsideArea} from "@klncore/data/navdata/AirspaceAreas";
 import {isEnRouteBlock} from "@klncore/data/navdata/TerminalAirspace";

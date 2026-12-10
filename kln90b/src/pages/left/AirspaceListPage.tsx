@@ -1,7 +1,7 @@
 import {BoundaryType, Facility, FSComponent, ICAO, LatLonInterface, NodeReference} from '@microsoft/msfs-sdk';
 import {SixLineHalfPage} from "../FiveSegmentPage";
 import {airspacesAlongRoute} from "../../services/AirspacesAlongRoute";
-import {formatAirspaceTypeName} from "../../data/navdata/AirspaceAlert";
+import {formatAirspaceTypeName} from "../../data/navdata/AirspaceAlertTexts";
 import type {AirspaceListResult} from "../../data/VolatileMemory";
 
 /**

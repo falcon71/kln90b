@@ -9,7 +9,8 @@ import {pointFrom} from '@klncore/testing/flight/geo';
 import {APR_ARM_SWITCH, NO_ALTIMETER, panelXml} from '../../../harness/panelXml';
 import {messages} from '../../../harness/readers';
 import {boxCopy, r6714e, R6714E_BOX} from '@klncore/testing/navdata/airspaceCopies';
-import {ALERT_SEARCH_CAP, SPECIAL_USE_AIRSPACE_FILTER} from '../../../../src/data/navdata/AirspaceAlert';
+import {ALERT_SEARCH_CAP} from '../../../../src/data/navdata/AirspaceAlert';
+import {SPECIAL_USE_AIRSPACE_FILTER} from '../../../../src/data/navdata/AirspaceAlertTexts';
 import {NavMode} from '../../../../src/data/VolatileMemory';
 
 /** REAL GPS acquisition: an engine-running boot with no stored position posts POSITION DIFFERS, which a FAST one no longer does (#468) */
