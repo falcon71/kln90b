@@ -2,6 +2,7 @@ import {Facility, FacilityType, FacilityUtils, LatLonInterface, MagVar, VorFacil
 import {Degrees} from "../Units";
 import {CalcTickable} from "../../TickController";
 import {isInMagvarCoverage} from "./MagvarCoverage";
+import {KLNFlightplanLeg} from "../flightplan/Flightplan";
 
 /**
  * What the variation needs from the unit that runs it: the pilot's variation and the waypoint of an OBS mode.
@@ -103,6 +104,15 @@ export class KLNMagvar implements CalcTickable {
 
     public getMagvarForCoordinates(coords: LatLonInterface): number {
         return MagVar.get(coords);
+    }
+
+    /**
+     * The variation of the DTK of a plan row, the leg to leg.wpt from prev.wpt, east positive: the variation at the
+     * waypoint before (getMagvarForCoordinates), as the KLN 90B uses it. A unit may override it for a leg of its
+     * own kind (the KLN 89 shows an approach's legs by the approach's variation, KLN 89 4-46 and 4-47 list its message)
+     */
+    public getMagvarForLeg(leg: KLNFlightplanLeg, prev: KLNFlightplanLeg): number {
+        return this.getMagvarForCoordinates(prev.wpt);
     }
 
 

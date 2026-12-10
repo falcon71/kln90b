@@ -34,7 +34,8 @@ const CACHED_POINT = new GeoPoint(0, 0);
  *
  * FPL 0: null before the active leg, the from waypoint included, and everywhere without an active leg. The active leg
  * has the distance and the ETE to the active waypoint and the active DTK (or the OBS course); the later legs the
- * cumulative distance, its ETE above 2 kt and their own DTK at the variation of the waypoint before. While the
+ * cumulative distance, its ETE above 2 kt and their own DTK at the variation the source gives for the leg
+ * (KLNMagvar.getMagvarForLeg: the variation at the waypoint before, unless a unit overrides it). While the
  * navigation is flagged, the active leg and the later ones are null (KLN 90B 4-16, figure 4-56).
  * A numbered plan: nothing beside its first waypoint, then the cumulative distance and the DTK, never an ETE.
  */
@@ -94,7 +95,7 @@ function legRow(legs: readonly KLNFlightplanLeg[], i: number, out: FlightplanCol
     if (CACHED_POINT.equals(next.wpt)) {
         dtkMag = out[i - 1].dtkMag;
     } else {
-        const magvar = sources.magvar.getMagvarForCoordinates(prev.wpt);
+        const magvar = sources.magvar.getMagvarForLeg(next, prev);
         dtkMag = sources.magvar.trueToMag(CACHED_POINT.bearingTo(next.wpt), magvar);
     }
     setRow(out[i], distanceTotal, ete, dtkMag);

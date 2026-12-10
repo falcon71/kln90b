@@ -227,6 +227,37 @@ describe('flightplanColumn', () => {
         expect(out[2].dis).toBeCloseTo(32, 2);
     });
 
+    // Design section 8 of session 19a: a row's variation comes from the overridable getMagvarForLeg, which gets the
+    // row's leg and the leg before; one leg's own variation changes that row alone
+    it('call: asks the variation of each row by its leg and the leg before', () => {
+        const nav = engine([A, B, C, D]);
+        const asked: [KLNFlightplanLeg, KLNFlightplanLeg][] = [];
+        class LegMagvar extends InventedMagvar {
+            public override getMagvarForLeg(leg: KLNFlightplanLeg, prev: KLNFlightplanLeg): number {
+                asked.push([leg, prev]);
+                return leg.wpt === C ? 30 : super.getMagvarForLeg(leg, prev);
+            }
+        }
+        const magvar = new LegMagvar(() => nav.gps.coords, {userMagvar: 0, obsWaypoint: () => null});
+        const fpl3 = new Flightplan(3, [A, B, C, D].map(user), nav.bus, nav.state.activeWaypoint.fpl0.sizes);
+        const out: FlightplanColumnValue[] = [];
+        flightplanColumn(fpl3, {nav: nav.state, modeController: nav.modeController, magvar, groundspeed: 120}, 3, out);
+
+        expectBearing(out[1].dtkMag, dtkMag(A, B));
+        expectBearing(out[2].dtkMag, norm360(courseDeg(B, C) - 30));
+        expectBearing(out[3].dtkMag, dtkMag(C, D));
+        const legs = fpl3.getLegs();
+        expect(asked).toEqual([[legs[1], legs[0]], [legs[2], legs[1]], [legs[3], legs[2]]]);
+        expect(asked[1][0]).toBe(legs[2]);
+        expect(asked[1][1]).toBe(legs[1]);
+
+        const fpl0Out: FlightplanColumnValue[] = [];
+        flightplanColumn(nav.state.activeWaypoint.fpl0, {nav: nav.state, modeController: nav.modeController, magvar, groundspeed: 120}, 3, fpl0Out);
+        expectBearing(fpl0Out[1].dtkMag, courseDeg(ON_AB, B));
+        expectBearing(fpl0Out[2].dtkMag, norm360(courseDeg(B, C) - 30));
+        expectBearing(fpl0Out[3].dtkMag, dtkMag(C, D));
+    });
+
     // The KLN 89's sizes, a plan of 20 waypoints; the fake's FPL 0 has them
     it('handles FPL 0 of 20 legs at the KLN 89\'s sizes', () => {
         const wpts: Facility[] = [];
