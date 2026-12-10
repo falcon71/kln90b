@@ -1,5 +1,6 @@
 import {CalcTickable, TICK_TIME_CALC} from "../../TickController";
 import {
+    ArrayTaskQueue,
     BitFlags,
     BoundaryFacility,
     BoundaryType,
@@ -9,7 +10,7 @@ import {
     GeoPoint,
     LodBoundary,
     NearestBoundarySearchSession,
-    NearestLodBoundarySearchSession,
+    ThrottledTaskQueueProcess,
     UnitType,
     UserSetting,
     UserSettingManager,
@@ -21,6 +22,7 @@ import {Message, MessageHandler} from "../MessageHandler";
 import {
     AirspaceArea,
     AirspaceAreas,
+    cachedAreaKey,
     distanceToAreaNm,
     groupAirspaceAreas,
     intersectsArea,
@@ -29,6 +31,7 @@ import {
 } from "./AirspaceAreas";
 import {isCylinderType, SUA_SEARCH_FILTER, SUA_SECTOR_KEY, SuaType, suaTypeOf, suaTypeOfArea, verticalPosition} from "./SuaRules";
 import {NavMode, NavState} from "../NavState";
+import {BoundaryUtils} from "./BoundaryUtils";
 
 const ALERT_TICK_TIME = 10000;
 
@@ -116,6 +119,12 @@ interface AreaSearch {
     readonly found: Map<number, LodBoundary>;
 }
 
+/** #573: whether the boundary is a cylinder one, which may be a sector of a cylinder area */
+function isCylinderFacility(facility: BoundaryFacility): boolean {
+    const type = suaTypeOf(facility);
+    return type !== null && isCylinderType(type);
+}
+
 /** #573: the center of the box of a boundary, a box across the date line included; the center of an area search */
 export function boxCenter(facility: BoundaryFacility, out: GeoPoint): GeoPoint {
     const west = facility.topLeft.long;
@@ -159,6 +168,58 @@ export function stepSearchCircle(lat: number, lon: number, trackTrue: number, gr
     out.set(lat, lon);
     out.offset(trackTrue, UnitType.NMILE.convertTo(centerNm, UnitType.GA_RADIAN), out);
     return {radiusNm: maxRadiusNm, full: false};
+}
+
+/** #583: the time of one frame that the boundaries of an answer may take, in ms, as in the SDK's NearestLodBoundarySearchSession */
+const FRAME_BUDGET_MS = 0.5;
+
+/**
+ * #583: the boundaries of the facilities of an answer that `keep` accepts, in the answer's order, from the SDK's LOD
+ * boundary cache, which the KLN 89's SUA list and NAV 4 share. The SDK's NearestLodBoundarySearchSession builds the LOD
+ * boundary of every facility of an answer, which with the sim's LODs takes about 1 ms for a Class E of 6200 vectors that
+ * the alert drops (the benchmark of session 17, task 17, 2026-12-10): a facility that keep drops is never built here. Each kept
+ * boundary takes three tasks of the frame budget, its LOD boundary, its area key (cachedAreaKey) and its rings
+ * (BoundaryUtils.rings), so that the alert's check after the answer finds them built and costs a fraction of what
+ * building them would (two toFixed per vector for the key). The promise resolves in the frame after the last task,
+ * so that the check does not run in the frame of a task; that is at most a frame later than the SDK's session.
+ */
+function buildBoundaries(facilities: readonly BoundaryFacility[], keep: (facility: BoundaryFacility) => boolean): Promise<LodBoundary[]> {
+    const cache = DefaultLodBoundaryCache.getCache();
+    const boundaries: LodBoundary[] = [];
+    const tasks: (() => void)[] = [];
+    for (let i = 0; i < facilities.length; i++) {
+        const facility = facilities[i];
+        if (!keep(facility)) {
+            continue;
+        }
+        const index = boundaries.length;
+        boundaries.push(undefined as unknown as LodBoundary);
+        tasks.push(
+            () => {
+                boundaries[index] = cache.get(facility);
+            },
+            //The cache answers by id, so its boundary may hold an earlier facility object of the same id: the key is the one
+            //of the facility that the grouping reads
+            () => cachedAreaKey(boundaries[index].facility),
+            () => BoundaryUtils.rings(boundaries[index]),
+        );
+    }
+    return new Promise<LodBoundary[]>(resolve => {
+        new ThrottledTaskQueueProcess(new ArrayTaskQueue(tasks), {
+            onStarted: () => undefined,
+            canContinue: (_frames: number, _dispatched: number, elapsedMs: number) => elapsedMs < FRAME_BUDGET_MS,
+            onPaused: () => undefined,
+            onFinished: () => {
+                nextFrame().then(() => resolve(boundaries));
+            },
+            onAborted: () => undefined,
+        }).start();
+    });
+}
+
+/** #583: resolves in the next frame */
+function nextFrame(): Promise<void> {
+    return new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 }
 
 /** The texts of the two messages, which are the unit's */
@@ -284,7 +345,7 @@ export class AirspaceAlert implements CalcTickable {
     private enabled: UserSetting<boolean>;
     private altBuffer: UserSetting<number>;
 
-    private airspaceSession: NearestLodBoundarySearchSession | undefined;
+    private airspaceSession: NearestBoundarySearchSession | undefined;
 
     private isSearching: boolean = false;
     private readonly searchCenter = new GeoPoint(0, 0);
@@ -302,16 +363,16 @@ export class AirspaceAlert implements CalcTickable {
     private readonly nearAirspaces = new AirspaceAreas(); //All boundaries near the plane, grouped into areas: copies (#410) and the sectors of a Class B or C (#523)
 
     //#573: the search for the rest of each cylinder area the circle holds, by the area's key, and its session
-    private areaSession: NearestLodBoundarySearchSession | undefined;
+    private areaSession: NearestBoundarySearchSession | undefined;
     private readonly areaSearches = new Map<string, AreaSearch>();
     private isAreaSearching: boolean = false;
     //The area search the session's last circle was for, and that circle's radius: a search for another area starts again
     //at STEP_RADIUS_NM, so that its first answer is small too (#583)
     private sessionSearch: AreaSearch | null = null;
     private sessionRadiusNm: number = 0;
-    //What the session's last answer holds, by id. The session reports only what changed since its previous answer, so a
-    //boundary that an earlier search, for another area or for this one before it left the circle, has found and that
-    //is still in the circle is not reported again
+    //The cylinder boundaries the session's last answer holds, by id; it drops the others before they are built (#583). The
+    //session reports only what changed since its previous answer, so a boundary that an earlier search, for another area
+    //or for this one before it left the circle, has found and that is still in the circle is not reported again
     private readonly sessionHeld = new Map<number, LodBoundary>();
     //The areas the user is warned of and the areas we are inside, each with its message, live on navState, reset at power-on (#412)
 
@@ -325,14 +386,11 @@ export class AirspaceAlert implements CalcTickable {
     }
 
     public async init() {
-        const session = await this.facilityLoader.startNearestSearchSessionWithIcaoStructs(FacilitySearchType.Boundary) as NearestBoundarySearchSession;
+        //#583: the facility sessions themselves, whose answers buildBoundaries builds into boundaries
+        this.airspaceSession = await this.facilityLoader.startNearestSearchSessionWithIcaoStructs(FacilitySearchType.Boundary) as NearestBoundarySearchSession;
+        this.airspaceSession.setBoundaryFilter(SUA_SEARCH_FILTER);
 
-
-        this.airspaceSession = new NearestLodBoundarySearchSession(DefaultLodBoundaryCache.getCache(), session, 0.5);
-        this.airspaceSession.setFilter(SUA_SEARCH_FILTER);
-
-        const areaSession = await this.facilityLoader.startNearestSearchSessionWithIcaoStructs(FacilitySearchType.Boundary) as NearestBoundarySearchSession;
-        this.areaSession = new NearestLodBoundarySearchSession(DefaultLodBoundaryCache.getCache(), areaSession, 0.5);
+        this.areaSession = await this.facilityLoader.startNearestSearchSessionWithIcaoStructs(FacilitySearchType.Boundary) as NearestBoundarySearchSession;
     }
 
     /** Returns the promise of an area search it starts, so that the tick controller reports its failure */
@@ -427,10 +485,9 @@ export class AirspaceAlert implements CalcTickable {
         this.isSearching = true;
         const radiusNm = this.nextSearchCircle();
         const airspaces = await this.airspaceSession!.searchNearest(this.searchCenter.lat, this.searchCenter.lon, UnitType.METER.convertFrom(radiusNm, UnitType.NMILE), ALERT_SEARCH_CAP);
-        for (const airspace of airspaces.added) {
-            if (suaTypeOf(airspace.facility) === null) {
-                continue;
-            }
+        //Only a boundary with a type counts (#582); the others are not built (#583), and their removal is a no-op
+        const added = await buildBoundaries(airspaces.added, facility => suaTypeOf(facility) !== null);
+        for (const airspace of added) {
             this.nearAirspaces.add(airspace);
         }
         for (const id of airspaces.removed) {
@@ -438,7 +495,7 @@ export class AirspaceAlert implements CalcTickable {
         }
         this.isSearching = false;
 
-        this.checkNearAirspaces();
+        await this.checkNearAirspaces();
     }
 
     /**
@@ -477,13 +534,16 @@ export class AirspaceAlert implements CalcTickable {
         if (this.sessionSearch !== search) {
             this.sessionSearch = search;
             this.sessionRadiusNm = 0;
-            session.setFilter(search.mask);
+            session.setBoundaryFilter(search.mask);
         }
         const radiusNm = Math.min(this.sessionRadiusNm + STEP_RADIUS_NM, search.targetNm);
         this.isAreaSearching = true;
         let result;
+        let added;
         try {
             result = await session.searchNearest(search.center.lat, search.center.lon, UnitType.METER.convertFrom(radiusNm, UnitType.NMILE), ALERT_SEARCH_CAP);
+            //Only a cylinder boundary can be a sector of the area; the others are not built (#583)
+            added = await buildBoundaries(result.added, isCylinderFacility);
         } finally {
             this.isAreaSearching = false;
         }
@@ -492,22 +552,19 @@ export class AirspaceAlert implements CalcTickable {
         for (const id of result.removed) {
             this.sessionHeld.delete(id);
         }
-        for (const boundary of result.added) {
+        for (const boundary of added) {
             this.sessionHeld.set(boundary.facility.id, boundary);
         }
         if (this.areaSearches.get(search.key) !== search) {
             return; //The circle no longer holds the area
         }
-        //Everything the circle of this search holds. A boundary that left an earlier circle of the search is still a
-        //sector of the area and stays in found
+        //Every cylinder boundary the circle of this search holds. A boundary that left an earlier circle of the search is
+        //still a sector of the area and stays in found
         for (const boundary of this.sessionHeld.values()) {
-            const type = suaTypeOf(boundary.facility);
-            if (type !== null && isCylinderType(type)) {
-                search.found.set(boundary.facility.id, boundary);
-            }
+            search.found.set(boundary.facility.id, boundary);
         }
         search.searchedNm = Math.max(search.searchedNm, radiusNm);
-        this.checkNearAirspaces();
+        await this.checkNearAirspaces();
     }
 
     /**
@@ -561,12 +618,16 @@ export class AirspaceAlert implements CalcTickable {
      * is decided against the moment of the last circle search, also when an area search's answer runs the check. The
      * inside message is decided by the present position, which the circle always holds; an area the aircraft is
      * laterally inside therefore gets no alert, which endMessagesByPosition would end in the next tick.
+     *
+     * #583: the check takes two frames, the groupings in the first and the judgement with the messages in the next, so that
+     * neither stacks on the other (the benchmark of session 17, task 17b). The judgement reads the present position and
+     * altitude of its own frame, as a check one frame later would; the moment of the circle is taken in the first
+     * frame, since a tick between the two may start the next circle search. The messages come at most two frames later
+     * than when the check ran in the frame of the answer's last boundary, within the same calculation tick.
      */
-    private checkNearAirspaces() {
-        const searched = this.lastSearchPosition;
+    private async checkNearAirspaces(): Promise<void> {
+        const searched = new GeoPoint(this.lastSearchPosition.lat, this.lastSearchPosition.lon);
         const posIn10Min = searched.offset(this.lastSearchTrackTrue, UnitType.NMILE.convertTo(this.lastSearchGroundspeedKt / 6, UnitType.GA_RADIAN), new GeoPoint(0, 0));
-        const coords = this.gps.coords;
-        const indicatedAlt = this.airdata.getIndicatedAlt();
 
         const boundaries = this.nearAirspaces.copies();
         const areaOf: AirspaceArea[] = [];
@@ -596,6 +657,10 @@ export class AirspaceAlert implements CalcTickable {
                 }
             }
         }
+
+        await nextFrame();
+        const coords = this.gps.coords;
+        const indicatedAlt = this.airdata.getIndicatedAlt();
         const warned = this.navState.airspaceWarned;
         const entered = this.navState.airspaceEntered;
 

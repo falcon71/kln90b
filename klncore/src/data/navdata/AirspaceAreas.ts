@@ -21,7 +21,12 @@ export function airspaceAreaKey(facility: BoundaryFacility): string {
  */
 const areaKeys = new WeakMap<BoundaryFacility, string>();
 
-function cachedAreaKey(facility: BoundaryFacility): string {
+/**
+ * The airspaceAreaKey of the facility, built on its first use and kept as long as the facility lives. The airspace
+ * alert asks for it as soon as a boundary arrives, a boundary per task of its frame budget, so that its check after
+ * the answer finds every key built (#583)
+ */
+export function cachedAreaKey(facility: BoundaryFacility): string {
     let key = areaKeys.get(facility);
     if (key === undefined) {
         key = airspaceAreaKey(facility);
@@ -228,18 +233,24 @@ function groupBoundaries(boundaries: LodBoundary[], areaOf: AirspaceArea[] | und
     //#523: the boundaries of each Class B or C type and name; a new one joins those whose boxes are near its own. Only a
     //bucket is compared, so the cost stays near-linear
     const membersOfSectorName = new Map<string, number[]>();
+    //Each boundary's sector key, asked once per grouping (#583)
+    const sectorNames: (string | null)[] = [];
     for (let i = 0; i < boundaries.length; i++) {
         areaSets.union(i, copySets.find(i));
         const facility = facilities[i];
         //A boundary without a key joins nothing by key, or every nameless sector around would be one area
         const sectorName = sectorKey(facility);
+        sectorNames.push(sectorName);
         if (sectorName !== null) {
             const members = membersOfSectorName.get(sectorName);
             if (members === undefined) {
                 membersOfSectorName.set(sectorName, [i]);
             } else {
                 for (let m = 0; m < members.length; m++) {
-                    if (boxDistanceNm(facility, facilities[members[m]]) <= SECTOR_JOIN_DISTANCE_NM) {
+                    //A member already in the boundary's area joins nothing new: the box distance, the most of a grouping's
+                    //time with many sectors of one name, is skipped (#583)
+                    if (areaSets.find(i) !== areaSets.find(members[m])
+                        && boxDistanceNm(facility, facilities[members[m]]) <= SECTOR_JOIN_DISTANCE_NM) {
                         areaSets.union(i, members[m]);
                     }
                 }
@@ -265,7 +276,7 @@ function groupBoundaries(boundaries: LodBoundary[], areaOf: AirspaceArea[] | und
         const boundary = boundaries[i];
         const key = cachedAreaKey(boundary.facility);
         const group = groups.get(root);
-        const sectorName = sectorKey(boundary.facility);
+        const sectorName = sectorNames[i];
         if (group === undefined) {
             groups.set(root, {key, sectorName, best: boundary, sectors: new Map([[copyRoot, boundary]])});
             continue;
@@ -385,10 +396,13 @@ export const SECTOR_JOIN_DISTANCE_NM = 10;
  */
 function boxDistanceNm(a: BoundaryFacility, b: BoundaryFacility): number {
     const latGap = Math.max(0, b.bottomRight.lat - a.topLeft.lat, a.bottomRight.lat - b.topLeft.lat);
-    const [aWest, aEast] = lonInterval(a);
-    const [bWest, bEast] = lonInterval(b);
+    //No arrays: the groupings compare many pairs of one name in a frame (#583)
+    const aWest = westOf(a);
+    const aEast = eastOf(a);
+    const bWest = westOf(b);
+    const bEast = eastOf(b);
     let lonGap = Infinity;
-    for (const shift of [-360, 0, 360]) {
+    for (let shift = -360; shift <= 360; shift += 360) {
         lonGap = Math.min(lonGap, Math.max(0, bWest + shift - aEast, aWest - (bEast + shift)));
     }
     const lat = Math.max(Math.abs(a.topLeft.lat), Math.abs(a.bottomRight.lat), Math.abs(b.topLeft.lat), Math.abs(b.bottomRight.lat));
@@ -396,12 +410,21 @@ function boxDistanceNm(a: BoundaryFacility, b: BoundaryFacility): number {
     return Math.hypot(latGap * 60, lonGapNm);
 }
 
-/** The west and east longitude of the box, the east one beyond 180 when the box crosses the date line */
-function lonInterval(facility: BoundaryFacility): [number, number] {
+/**
+ * The west longitude of the box. As in BoundaryUtils.isInside, a box wider than 180 degrees is one that crosses the date
+ * line: its west and east swap, and its east lies beyond 180 (eastOf)
+ */
+function westOf(facility: BoundaryFacility): number {
     const west = facility.topLeft.long;
     const east = facility.bottomRight.long;
-    //As in BoundaryUtils.isInside: a box wider than 180 degrees is one that crosses the date line
-    return east - west > 180 ? [east, west + 360] : [west, east];
+    return east - west > 180 ? east : west;
+}
+
+/** The east longitude of the box, beyond 180 when the box crosses the date line (westOf) */
+function eastOf(facility: BoundaryFacility): number {
+    const west = facility.topLeft.long;
+    const east = facility.bottomRight.long;
+    return east - west > 180 ? west + 360 : east;
 }
 
 /** Class B and C areas are held as several sectors that the grouping joins by name (#523) */

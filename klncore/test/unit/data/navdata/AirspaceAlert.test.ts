@@ -1,5 +1,5 @@
 import {describe, expect, it, onTestFinished, vi} from 'vitest';
-import {BitFlags, BoundaryFacility, BoundaryType, FacilityClient, FacilitySearchType, GeoPoint, LodBoundary, UnitType, UserSettingManager} from '@microsoft/msfs-sdk';
+import {BitFlags, BoundaryFacility, BoundaryType, DefaultLodBoundaryCache, FacilityClient, FacilitySearchType, GeoPoint, LodBoundary, UnitType, UserSettingManager} from '@microsoft/msfs-sdk';
 import {CoreUserSettingsTypes} from '../../../../src/settings/CoreUserSettings';
 import {AirspaceAlert, AirspaceAlertMessage, AirspaceAlertTexts, alertSearchCircle, boxCenter, InsideAirspaceMessage, JUMP_NM, STEP_PERIOD_MS, STEP_RADIUS_NM, stepSearchCircle} from '../../../../src/data/navdata/AirspaceAlert';
 import {NavMode, NavState} from '../../../../src/data/NavState';
@@ -513,6 +513,57 @@ describe("a cylinder's ceiling from all its sectors (KLN 90B 3-40, #573)", () =>
         expect(t.messages()).toEqual([['INSIDE 11500']]);
     });
 
+    /** The ids of the facilities whose LodBoundary the shared cache was asked for */
+    function spyBuilt(): Set<number> {
+        const built = new Set<number>();
+        const cache = DefaultLodBoundaryCache.getCache();
+        const get = cache.get.bind(cache);
+        const spy = vi.spyOn(cache, 'get').mockImplementation(facility => {
+            built.add(facility.id);
+            return get(facility);
+        });
+        onTestFinished(() => spy.mockRestore());
+        return built;
+    }
+
+    // #582, #583: a plain Class D and a Class E without the word TMA or CTA are no special use airspace (KLN 89 3-29); the
+    // alert drops them from its circle's answer before it builds them. The aircraft is inside both at 2000 ft, flying
+    // north at 120 kt toward a restricted area 5 to 8 NM ahead, whose alert shows that the answer was checked
+    it("drops a plain Class D and E from the circle's answer without building them (#582, #583)", async () => {
+        const classD = airspace('FRANKFURT', BoundaryType.ClassD, box(46.9, 47.1, 7.9, 8.1), {maxFt: 3500});
+        const classE = airspace('LANGEN E', BoundaryType.ClassE, box(46.8, 47.2, 7.8, 8.2), {maxFt: 9500});
+        const ahead = airspace('R-AHEAD', BoundaryType.Restricted, box(47 + 5 * NM_LAT, 47 + 8 * NM_LAT, 7.9, 8.1), {maxFt: 6000});
+        const t = setup({trackTrue: 0, groundspeedKt: 120, altitudeFt: 2000}, [classD, classE, ahead], {texts: NAMED_TEXTS});
+        const built = spyBuilt();
+        await t.alert.init();
+
+        await t.run(5);
+
+        expect(t.messages()).toEqual([['ALERT R-AHEAD 6000']]);
+        expect(built.has(ahead.id)).toBe(true); // Precondition: the spy sees what the alert builds
+        expect(built.has(classD.id)).toBe(false);
+        expect(built.has(classE.id)).toBe(false);
+    });
+
+    // #571, #573, #583: the search for the rest of a TMA asks for Class A to E (#582), so its answer also holds a sector of
+    // the same stem whose ceiling is above FL195, an en-route block that is no special use airspace. The area's ceiling
+    // ignores it and the alert does not build it. At 6000 ft the aircraft is inside the TMA below its 7000 ft
+    it("leaves a sector above FL195 out of the rest of a TMA without building it (#571, #573, #583)", async () => {
+        const enRoute = airspace('LONDON TMA 9', BoundaryType.ClassA, box(47.2, 47.4, 7.9, 8.1), {minFt: 3500, maxFt: 24500});
+        const t = setup({trackTrue: 180, groundspeedKt: 120, altitudeFt: 6000}, [
+            airspace('LONDON TMA 1', BoundaryType.ClassA, box(46.9, 47.1, 7.9, 8.1), {minFt: 2500, maxFt: 7000}),
+            enRoute,
+        ]);
+        const built = spyBuilt();
+        await t.alert.init();
+
+        await t.run(30);
+
+        expect(reached(t.areaSearches(), enRoute)).toBe(true); // Precondition: the area's search answered it
+        expect(t.messages()).toEqual([['INSIDE 7000']]);
+        expect(built.has(enRoute.id)).toBe(false);
+    });
+
     // #583: the sim hands an answer over in one piece and stalls the frame in proportion to its size. The search for the
     // rest of an area grows its circle by at most 5 NM per search from 5 NM, as the alert's own does, and asks only for
     // the area's class
@@ -778,6 +829,71 @@ describe("the alert decides on the moment its circle was built for (KLN 90B 3-40
         expect(circles.length).toBe(1); // Precondition: no circle was searched since
         expect(t.client.boundarySearches.length).toBeGreaterThan(1); // Precondition: the area was searched
         expect(t.valid()).toEqual(['AIRSPACE ALERT:']);
+    });
+
+    // #583: the check groups the areas in one frame and judges them in the next, and a tick between the two may start the
+    // next circle search, which takes a new moment. The check judges by the moment of the circle that holds the areas it
+    // grouped. The same Class B as above; the frames are run by hand, so that the tick of the next circle, 3 NM further
+    // south, falls between the two frames of the check of the area search's last answer
+    it("judges by the moment of its circle when the next circle starts between the check's two frames (#574, #583)", async () => {
+        const t = setup([airspace('BRAVO', BoundaryType.ClassB, box(47 + 1.5 * NM_LAT, 47 + 4 * NM_LAT, 7.95, 8.05), {minFt: 0, maxFt: 7000})],
+            {groundspeedKt: 0, searchDelayMs: 0});
+        const frames: FrameRequestCallback[] = [];
+        const raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(callback => frames.push(callback));
+        onTestFinished(() => raf.mockRestore());
+        const flush = async () => {
+            for (let i = 0; i < 20; i++) {
+                await Promise.resolve();
+            }
+        };
+        /** Runs the oldest frame requested */
+        const frame = async () => {
+            frames.shift()!(0);
+            await flush();
+        };
+        const tick = async () => {
+            t.alert.tick();
+            await flush();
+        };
+        const circles = () => t.client.boundarySearches.filter(s => s.mask === SUA_SEARCH_FILTER);
+        await t.alert.init();
+
+        await tick(); // The circle's search: at rest it is full at once, and searched again 10 ticks later
+        while (frames.length > 0) {
+            await frame();
+        }
+        // The steps of the area's search; the last one is the first whose radius is no multiple of 5 NM
+        let last;
+        for (let i = 0; i < 5; i++) {
+            await tick();
+            last = t.client.boundarySearches[t.client.boundarySearches.length - 1];
+            if (Math.abs(last.radiusNm / 5 - Math.round(last.radiusNm / 5)) > 1e-6) {
+                break;
+            }
+            while (frames.length > 0) {
+                await frame();
+            }
+        }
+        expect(last!.radiusNm).toBeGreaterThan(10); // Precondition: the last step waits for its frame
+        expect(last!.radiusNm).toBeLessThan(15);
+        const searches = t.client.boundarySearches.length;
+        for (let i = 0; i < 5; i++) {
+            await tick(); // The ticks run on while the answer waits for its frame
+        }
+        expect(t.client.boundarySearches).toHaveLength(searches); // Precondition: no search starts meanwhile
+        await frame(); // The boundaries of the answer
+        expect(frames).toHaveLength(1); // Precondition: the check has grouped, and waits for its second frame
+        expect(t.posted()).toEqual([]);
+
+        // The tick of the next circle, from 4.5 NM south of the area; its alert would not come
+        t.gps.coords.set(47 - 3 * NM_LAT, 8);
+        for (let i = 0; i < 10 && circles().length === 1; i++) {
+            await tick();
+        }
+        expect(circles()).toHaveLength(2); // Precondition
+        await frame(); // The check's second frame, before the new circle's answer is built
+
+        expect(t.posted()).toEqual(['AIRSPACE ALERT:']);
     });
 
     // A restricted area from 1 NM north: when the search starts, the aircraft is outside it and within 2 NM. While the sim
