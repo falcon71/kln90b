@@ -112,7 +112,7 @@ describe('Super NAV 1 page', () => {
         const unit = await onApproach();
 
         await superNav1(unit);
-        // The font draws the -i suffix as one glyph on the code point à (SidStar.getWptSuffix)
+        // The font draws the -i suffix as one glyph on the code point à (ProcedureTexts' getWptSuffix)
         expect(Screen.read().row(0).split('›')[1].trimEnd()).toBe('IAFAAà');
     });
 

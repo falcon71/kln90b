@@ -1984,6 +1984,20 @@ describe('SidStar.getKLNProcedureLegList', () => {
         expect(legs.map(l => l.procedure!.displayName)).toEqual(Array(4).fill('PROC ARRV4'));
     });
 
+    // The conversion's type reaches the unit's ProcedureNames: a names object that tells a SID from a STAR gets each
+    // conversion's own type.
+    it('passes the type of the conversion to ProcedureNames.procedureName', async () => {
+        const typed: ProcedureNames = {
+            approachName: TEST_NAMES.approachName,
+            procedureName: (proc, type) => (type === KLNLegType.SID ? 'SIDNAME ' : 'STARNAME ') + proc.name,
+        };
+        const typedStar = new SidStar(new MemoryFacilityClient(facs) as any, {coords: new GeoPoint(47, 8)} as any, typed);
+        const sidLegs = await typedStar.getKLNProcedureLegList(kprc, departure(), KLNLegType.SID, null, null);
+        const starLegs = await typedStar.getKLNProcedureLegList(kprc, arrival(), KLNLegType.STAR, null, null);
+        expect(sidLegs.map(l => l.procedure!.displayName)).toEqual(Array(2).fill('SIDNAME PORT9'));
+        expect(starLegs.map(l => l.procedure!.displayName)).toEqual(Array(2).fill('STARNAME ARRV4'));
+    });
+
     // The manual's example STAR has no runway part; the code appends it after the common route.
     it('appends the runway part of a STAR after the common route (characterization)', async () => {
         const legs = await convert(arrival(), KLNLegType.STAR, 0, 0);
