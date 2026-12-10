@@ -7,6 +7,7 @@ import {GPS} from '../../../../src/gps/Gps';
 import {Airdata} from '../../../../src/inputs/Airdata';
 import {MessageHandler} from '../../../../src/data/MessageHandler';
 import {groupAirspaceAreas} from '../../../../src/data/navdata/AirspaceAreas';
+import {BoundaryUtils} from '../../../../src/data/navdata/BoundaryUtils';
 import {airspace, distanceToBoxNm} from '../../../../testing/navdata/airspaces';
 import {highestCeilingFt, SUA_SEARCH_FILTER} from '../../../../src/data/navdata/SuaRules';
 import {MemoryFacilityClient} from '../../../../testing/navdata/MemoryFacilityClient';
@@ -59,7 +60,7 @@ describe('the alert\'s messages answer from flags (3-40, #412, #523)', () => {
         };
         let enabled = true;
         const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? enabled : 500})} as unknown as UserSettingManager<CoreUserSettingsTypes>;
-                const navState = {navmode: NavMode.ENR_LEG, airspaceWarned: new Map(), airspaceEntered: new Map()} as unknown as NavState;
+        const navState = {navmode: NavMode.ENR_LEG, airspaceWarned: new Map(), airspaceEntered: new Map()} as unknown as NavState;
         const handler = new MessageHandler();
         const alert = new AirspaceAlert(settings, gps as unknown as GPS, {} as Airdata, navState, handler, {} as FacilityClient, TEXTS);
         return {
@@ -755,6 +756,53 @@ describe("a cylinder's ceiling from all its sectors (KLN 90B 3-40, #573)", () =>
         const radii = t.areaSearches().map(s => Math.round(s.radiusNm * 100) / 100);
         expect(radii.slice(0, 2)).toEqual([5, 10]);
         expect(t.errors.map(e => (e as Error).message)).toEqual(['the sim refused the search']);
+        expect(t.messages()).toEqual([['INSIDE 10000']]);
+    });
+
+    // #583: the boundaries of an answer are built in tasks over several frames. A task that throws in a later frame, inside
+    // requestAnimationFrame, rejects the search's promise, which the tick returned: the error is reported and the area
+    // search goes on, instead of waiting for good. The clock of the frame budget gives each frame one task, so that the
+    // throwing task runs in a frame of its own
+    it('reports a frame task that throws in a later frame, and searches on (#573, #583)', async () => {
+        const t = setup({trackTrue: 180, groundspeedKt: 120, altitudeFt: 8000}, [
+            airspace('SEATTLE', BoundaryType.ClassB, box(46.9, 47.1, 7.9, 8.1), {minFt: 3000, maxFt: 7000}),
+            airspace('SEATTLE', BoundaryType.ClassB, box(47.2, 47.4, 7.9, 8.1), {minFt: 3000, maxFt: 10000}),
+        ]);
+        let now = 0;
+        const clock = vi.spyOn(performance, 'now').mockImplementation(() => now += 0.3);
+        const rings = BoundaryUtils.rings.bind(BoundaryUtils);
+        let ringCalls = 0;
+        let thrownInFrame = false;
+        let inFrame = false;
+        const raf = globalThis.requestAnimationFrame;
+        const frames = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(callback => raf(time => {
+            inFrame = true;
+            try {
+                callback(time);
+            } finally {
+                inFrame = false;
+            }
+        }));
+        //The circle's answer builds the low sector first; the second ring is the first of the area search's answer
+        const spy = vi.spyOn(BoundaryUtils, 'rings').mockImplementation(boundary => {
+            if (++ringCalls === 2) {
+                thrownInFrame = inFrame;
+                throw new Error('a frame task failed');
+            }
+            return rings(boundary);
+        });
+        onTestFinished(() => {
+            spy.mockRestore();
+            frames.mockRestore();
+            clock.mockRestore();
+        });
+        await t.alert.init();
+
+        await t.run(60);
+
+        expect(thrownInFrame).toBe(true); // Precondition: the task threw inside requestAnimationFrame
+        expect(t.errors.map(e => (e as Error).message)).toEqual(['a frame task failed']);
+        expect(t.areaSearches().length).toBeGreaterThanOrEqual(3);
         expect(t.messages()).toEqual([['INSIDE 10000']]);
     });
 

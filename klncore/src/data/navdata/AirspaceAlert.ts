@@ -181,7 +181,9 @@ const FRAME_BUDGET_MS = 0.5;
  * boundary takes three tasks of the frame budget, its LOD boundary, its area key (cachedAreaKey) and its rings
  * (BoundaryUtils.rings), so that the alert's check after the answer finds them built and costs a fraction of what
  * building them would (two toFixed per vector for the key). The promise resolves in the frame after the last task,
- * so that the check does not run in the frame of a task; that is at most a frame later than the SDK's session.
+ * so that the check does not run in the frame of a task; that is at most a frame later than the SDK's session. A task
+ * that throws aborts the queue and rejects the promise: in a later frame it runs inside requestAnimationFrame, where
+ * its error would otherwise reach no one and the promise would never settle, leaving the search waiting for good.
  */
 function buildBoundaries(facilities: readonly BoundaryFacility[], keep: (facility: BoundaryFacility) => boolean): Promise<LodBoundary[]> {
     const cache = DefaultLodBoundaryCache.getCache();
@@ -204,8 +206,16 @@ function buildBoundaries(facilities: readonly BoundaryFacility[], keep: (facilit
             () => BoundaryUtils.rings(boundaries[index]),
         );
     }
-    return new Promise<LodBoundary[]>(resolve => {
-        new ThrottledTaskQueueProcess(new ArrayTaskQueue(tasks), {
+    return new Promise<LodBoundary[]>((resolve, reject) => {
+        const guarded = tasks.map(task => () => {
+            try {
+                task();
+            } catch (error) {
+                queue.abort();
+                reject(error);
+            }
+        });
+        const queue = new ThrottledTaskQueueProcess(new ArrayTaskQueue(guarded), {
             onStarted: () => undefined,
             canContinue: (_frames: number, _dispatched: number, elapsedMs: number) => elapsedMs < FRAME_BUDGET_MS,
             onPaused: () => undefined,
@@ -213,7 +223,8 @@ function buildBoundaries(facilities: readonly BoundaryFacility[], keep: (facilit
                 nextFrame().then(() => resolve(boundaries));
             },
             onAborted: () => undefined,
-        }).start();
+        });
+        queue.start();
     });
 }
 
