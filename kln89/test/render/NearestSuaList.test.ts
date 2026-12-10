@@ -6,7 +6,7 @@ import {ActualFacilityClient} from '@klncore/data/navdata/KLNFacilityLoader';
 import {HeadlessUnit} from '../harness/boot';
 import {HOME, powerCycleToFrame, poweredUnit} from '../harness/pages';
 import {CALC_TICK, moveAircraft, NM} from '../harness/nearest';
-import {SUA_SEARCH_FILTER} from '../../src/data/navdata/SuaRules';
+import {SUA_SEARCH_FILTER} from '@klncore/data/navdata/SuaRules';
 import {PageProps} from '../../src/pages/Page';
 
 afterEach(() => {

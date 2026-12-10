@@ -6,7 +6,8 @@ import {PageProps, UIElementChildren} from "./Page";
 import {NearestResultPage} from "./NearestResultPage";
 import {RankField} from "../controls/RankField";
 import {DEGREE, formatBearing3, formatDistance4} from "../data/Format";
-import {suaLimits, suaName, suaTypeOfArea, verticalPosition} from "../data/navdata/SuaRules";
+import {suaTypeOfArea, verticalPosition} from "@klncore/data/navdata/SuaRules";
+import {suaLimits, suaName} from "../data/navdata/SuaTexts";
 import {PAGE_COLUMNS} from "../Screen";
 import type {MainPage} from "./MainPage";
 
@@ -28,9 +29,9 @@ type SuaChildren = {
  * one special use airspace of the five nearest, which the page holds. Cells of the page area:
  *
  * ```
- * KANSAS CITY        row 0: the name (SuaRules.suaName)
+ * KANSAS CITY        row 0: the name (SuaTexts.suaName)
  * CL B   1           row 1: the type in cells 0-3, the rank in cell 7, flashing (RankField's look, no cursor stop)
- *  Below 8000ft      row 2: the limits from cell 1 (SuaRules.suaLimits), SUA 1 only
+ *  Below 8000ft      row 2: the limits from cell 1 (SuaTexts.suaLimits), SUA 1 only
  *  012deg  ^   9.3nm row 3: the bearing line, SUA 1 only
  * ```
  *

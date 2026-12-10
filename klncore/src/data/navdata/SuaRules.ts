@@ -1,17 +1,12 @@
 import {BitFlags, BoundaryAltitudeType, BoundaryFacility, BoundaryType, UnitType} from "@microsoft/msfs-sdk";
-import {convertTextToKLNCharset} from "@klncore/data/Text";
-import {AirspaceArea, SectorKey} from "@klncore/data/navdata/AirspaceAreas";
-import {hasTerminalCeiling} from "@klncore/data/navdata/TerminalAirspace";
-import {UnitFormat} from "../UnitFormat";
+import {AirspaceArea, SectorKey} from "./AirspaceAreas";
+import {hasTerminalCeiling} from "./TerminalAirspace";
 
-/** The types the SUA pages show (3-29) */
+/** The types the SUA pages show (KLN 89 3-29) */
 export type SuaType = 'CL B' | 'CL C' | 'CTA' | 'TMA' | 'MOA' | 'REST' | 'PROH' | 'WARN' | 'ALRT' | 'DNGR' | 'TRNG';
 
-/** Where the aircraft is against an area vertically (3-69) */
+/** Where the aircraft is against an area vertically (KLN 89 3-69) */
 export type VerticalPosition = 'inside' | 'above' | 'below';
-
-/** The cells of the name on SUA 1 (3-30) */
-const NAME_CELLS = 16;
 
 /** The boundary types of the search: Class A to E, which hold the TMA and CTA, and the seven restrictive types (spec 6.1) */
 export const SUA_SEARCH_FILTER: number = BitFlags.union(
@@ -35,7 +30,8 @@ const WORD_PATTERNS: Record<'TMA' | 'CTA', RegExp> = {
     CTA: /(^|[^A-Z0-9])CTA(?![A-Z0-9])/,
 };
 
-function wordIndex(name: string, word: 'TMA' | 'CTA'): number {
+/** The index of the word as a whole word in the name, or -1 */
+export function wordIndex(name: string, word: 'TMA' | 'CTA'): number {
     const match = WORD_PATTERNS[word].exec(name.toUpperCase());
     return match === null ? -1 : match.index + match[1].length;
 }
@@ -56,11 +52,11 @@ function terminalWord(facility: BoundaryFacility): 'TMA' | 'CTA' | null {
 }
 
 /** The words of the name before the word, trimmed: LONDON TMA 8 gives LONDON */
-function stemOf(name: string, word: 'TMA' | 'CTA'): string {
+export function stemOf(name: string, word: 'TMA' | 'CTA'): string {
     return name.slice(0, wordIndex(name, word)).trim();
 }
 
-/** The type a boundary shows as by the table of spec 6.1, or null when it is no special use airspace (3-29) */
+/** The type a boundary shows as by the table of spec 6.1, or null when it is no special use airspace (KLN 89 3-29) */
 export function suaTypeOf(facility: BoundaryFacility): SuaType | null {
     switch (facility.type) {
         case BoundaryType.MOA:
@@ -118,49 +114,16 @@ export function suaTypeOfArea(area: AirspaceArea): SuaType {
     throw new Error(`The area ${area.name} has no special use airspace type`);
 }
 
-function isCylinder(type: SuaType): boolean {
+/** Whether the type is one cylinder below its highest ceiling: a Class B or C, a CTA or a TMA */
+export function isCylinderType(type: SuaType): boolean {
     return type === 'CL B' || type === 'CL C' || type === 'CTA' || type === 'TMA';
-}
-
-/** The words that repeat a type at the end of a name */
-const TYPE_WORDS: Record<SuaType, string[]> = {
-    'CL B': [], 'CL C': [], 'CTA': ['CTA'], 'TMA': ['TMA'], 'MOA': ['MOA'], 'REST': ['RESTRICTED'], 'PROH': ['PROHIBITED'],
-    'WARN': ['WARNING'], 'ALRT': ['ALERT'], 'DNGR': ['DANGER'], 'TRNG': ['TRAINING'],
-};
-
-/**
- * The name SUA 1 shows (3-30): at most 16 cells in the unit's character set. A TMA or CTA shows the stem, so that the
- * type is not shown twice; any other area its name without a trailing word that repeats its type (TRUMAN A MOA).
- */
-export function suaName(area: AirspaceArea): string {
-    const type = suaTypeOfArea(area);
-    let name = convertTextToKLNCharset(area.name).trim();
-    if (type === 'TMA' || type === 'CTA') {
-        //The area's name is the shortest over its copies; any sector's name has the word
-        const candidates = [area.name, ...area.sectors.map(sector => sector.facility.name)];
-        for (const candidate of candidates) {
-            if (wordIndex(candidate, type) >= 0) {
-                const stem = convertTextToKLNCharset(stemOf(candidate, type)).trim();
-                if (stem !== '') {
-                    name = stem;
-                }
-                break;
-            }
-        }
-    } else {
-        const words = name.split(' ');
-        if (words.length > 1 && TYPE_WORDS[type].includes(words[words.length - 1])) {
-            name = words.slice(0, -1).join(' ').trim();
-        }
-    }
-    return name.slice(0, NAME_CELLS);
 }
 
 function feet(meters: number): number {
     return Math.round(UnitType.METER.convertTo(meters, UnitType.FOOT));
 }
 
-/** The highest ceiling of the sectors in feet, or null when any sector's is not MSL: unlimited (3-39) */
+/** The highest ceiling of the sectors in feet, or null when any sector's is not MSL: unlimited (KLN 89 3-39) */
 function highestCeilingFt(area: AirspaceArea): number | null {
     let highest = -Infinity;
     for (const sector of area.sectors) {
@@ -190,49 +153,30 @@ function ceilingFt(facility: BoundaryFacility): number | null {
 }
 
 /**
- * Whether the aircraft is vertically inside the area, above it or below it (3-69, spec 6.4). A Class B or C, a CTA and
- * a TMA is one cylinder below its highest ceiling; any other area has its floor and its ceiling. Without an altitude
- * the aircraft is inside.
+ * The limits of an area in feet (KLN 89 3-30, spec 7.1): a cylinder has no floor and its highest ceiling; any other area its
+ * sector's floor, null for the surface or a floor at or below 0 ft MSL, and its ceiling, null for unlimited
  */
-export function verticalPosition(area: AirspaceArea, altitudeFt: number | null): VerticalPosition {
-    if (altitudeFt === null) {
-        return 'inside';
-    }
-    if (isCylinder(suaTypeOfArea(area))) {
-        const ceiling = highestCeilingFt(area);
-        return ceiling !== null && altitudeFt > ceiling ? 'above' : 'inside';
+export function suaLimitsFt(area: AirspaceArea): { floorFt: number | null; ceilingFt: number | null } {
+    if (isCylinderType(suaTypeOfArea(area))) {
+        return {floorFt: null, ceilingFt: highestCeilingFt(area)};
     }
     const facility = area.sectors[0].facility;
-    const floor = floorFt(facility);
-    if (floor !== null && altitudeFt < floor) {
-        return 'below';
-    }
-    const ceiling = ceilingFt(facility);
-    return ceiling !== null && altitudeFt > ceiling ? 'above' : 'inside';
+    return {floorFt: floorFt(facility), ceilingFt: ceilingFt(facility)};
 }
 
 /**
- * The limits SUA 1 shows in row 2 (3-30, figure 3-93, spec 7.1), the numbers in the altitude unit of SET 8: `Below
- * 8000ft` for a cylinder or a floor at the surface, `Above 7000ft` for an unlimited ceiling, `1000ft-17999ft` for both
- * limits (the builder's call, to fit 16 cells), and blank from the surface to unlimited.
+ * Whether the aircraft is vertically inside the area, above it or below it (KLN 89 3-69, spec 6.4). A Class B or C, a CTA and
+ * a TMA is one cylinder below its highest ceiling; any other area has its floor and its ceiling. Without an altitude
+ * the aircraft is inside. The buffer lowers the floor and raises the ceiling by that many feet (the airspace alert's
+ * 1000 ft, KLN 89 3-70, KLN 90B 3-40); a limit that is none stays none.
  */
-export function suaLimits(area: AirspaceArea, unitFormat: UnitFormat): string {
-    const text = (ft: number) => `${Math.round(unitFormat.altitude(ft))}${unitFormat.altitudeUnit()}`;
-    let floor: number | null;
-    let ceiling: number | null;
-    if (isCylinder(suaTypeOfArea(area))) {
-        floor = null;
-        ceiling = highestCeilingFt(area);
-    } else {
-        const facility = area.sectors[0].facility;
-        floor = floorFt(facility);
-        ceiling = ceilingFt(facility);
+export function verticalPosition(area: AirspaceArea, altitudeFt: number | null, bufferFt: number = 0): VerticalPosition {
+    if (altitudeFt === null) {
+        return 'inside';
     }
-    if (floor !== null && ceiling !== null) {
-        return `${text(floor)}-${text(ceiling)}`;
+    const limits = suaLimitsFt(area);
+    if (limits.floorFt !== null && altitudeFt < limits.floorFt - bufferFt) {
+        return 'below';
     }
-    if (ceiling !== null) {
-        return `Below ${text(ceiling)}`;
-    }
-    return floor !== null ? `Above ${text(floor)}` : '';
+    return limits.ceilingFt !== null && altitudeFt > limits.ceilingFt + bufferFt ? 'above' : 'inside';
 }
