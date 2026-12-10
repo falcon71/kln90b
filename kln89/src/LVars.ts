@@ -75,3 +75,10 @@ export const LVAR_ALERT_VOLUME = "L:KLN90B_AlertVolume";
  * Output.AltitudeAlertEnabled for the tones; false while the unit is off
  */
 export const LVAR_ALT_ALERT = "L:KLN90B_AltAlert";
+
+/**
+ * Bool, writable: whether the heading input is on. Fictional, a runtime override of the panel.xml key Input.HeadingInput,
+ * as on the KLN 90B: the parser seeds it, and the poll of SimVarSync reads it back. It takes effect only with an air data
+ * computer (Input.Airdata.IsInterfaced): the heading arrives inside its RS-232 formats (IM 2-68)
+ */
+export const LVAR_HEADING_INPUT = "L:KLN90B_HeadingInput";

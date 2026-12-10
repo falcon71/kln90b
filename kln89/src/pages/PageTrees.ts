@@ -8,6 +8,9 @@ import {Set5Page} from "./Set5Page";
 import {Set6Page} from "./Set6Page";
 import {Set8Page} from "./Set8Page";
 import {Set9Page} from "./Set9Page";
+import {Set10Page} from "./Set10Page";
+import {Set11Page} from "./Set11Page";
+import {Set3Page} from "./Set3Page";
 import {Oth1Page} from "./Oth1Page";
 import {Set1Page} from "./Set1Page";
 import {Set12Page} from "./Set12Page";
@@ -19,6 +22,9 @@ import {Int1Page, Int2Page} from "./IntPage";
 import {Usr1Page, Usr2Page, Usr3Page} from "./UsrPage";
 import {Oth4Page} from "./Oth4Page";
 import {Oth5Page} from "./Oth5Page";
+import {Oth6Page} from "./Oth6Page";
+import {FUEL_PAGES} from "./FuelPages";
+import {Airdata1Page, Airdata2Page} from "./AirdataPages";
 import {Nav1Page} from "./Nav1Page";
 import {Nav2Page} from "./Nav2Page";
 import {Nav3Page} from "./Nav3Page";
@@ -58,18 +64,36 @@ const SLOTS: Record<PageType, Slots> = {
     NAV: [Nav1Page, Nav2Page, Nav3Page, Nav4Page],
     FPL: [Fpl0Page, ...NUMBERED_FPL_PAGES],
     CAL: [Cal1Page, Cal2Page, Cal3Page, Cal4Page, Cal5Page, Cal6Page, Cal7Page, Cal8Page],
-    SET: [Set1Page, Set2Page, [3, 16], Set4Page, Set5Page, Set6Page, [7, 17], Set8Page, Set9Page, [10, 16], [11, 16], Set12Page],
-    OTH: [Oth1Page, Oth2Page, [3, 19], Oth4Page, Oth5Page, [6, 16]],
+    SET: [Set1Page, Set2Page, Set3Page, Set4Page, Set5Page, Set6Page, [7, 17], Set8Page, Set9Page, Set10Page, Set11Page, Set12Page],
+    OTH: [Oth1Page, Oth2Page, [3, 19], Oth4Page, Oth5Page, Oth6Page],
 };
 
-/** The page types in the order of PAGE_TYPES, the order of their names on the bezel */
-export const PAGE_TREE: PageTree = PAGE_TYPES.map(type =>
-    SLOTS[type].map(slot => typeof slot === 'function' ? slot : placeholderPage(type, slot[0], slot[1])));
+/**
+ * The OTH slots of a configuration (design 10 of session 16; 4-42, 4-45; IM 2-62, 2-63): the six every unit has, the fuel
+ * pages with a fuel computer, and the air data pages with an air data computer, which know their
+ * numbers from the configuration
+ * @param airdata whether an air data computer is interfaced
+ * @param fuel whether a fuel computer is interfaced
+ */
+function othSlots(airdata: boolean, fuel: boolean): Slots {
+    const fuelPages: BuiltPage[] = fuel ? FUEL_PAGES : [];
+    const airdataPages: BuiltPage[] = airdata ? [Airdata1Page, Airdata2Page] : [];
+    return [...SLOTS.OTH, ...fuelPages, ...airdataPages];
+}
+
+function buildTree(oth: Slots): PageTree {
+    return PAGE_TYPES.map(type =>
+        (type === 'OTH' ? oth : SLOTS[type]).map(slot => typeof slot === 'function' ? slot : placeholderPage(type, slot[0], slot[1])));
+}
+
+/** The page types in the order of PAGE_TYPES, the order of their names on the bezel: the tree of the default configuration */
+export const PAGE_TREE: PageTree = buildTree(othSlots(false, false));
 
 /**
- * The tree for a unit that is running. Later sessions take out the pages the aircraft does not have
+ * The tree for a unit that is running: the OTH slots by its configuration. Later sessions take out the pages the aircraft
+ * does not have
  * @param props the services of the unit
  */
 export function buildPageTree(props: PageProps): PageTree {
-    return PAGE_TREE;
+    return buildTree(othSlots(props.planeSettings.input.airdata.isInterfaced, props.planeSettings.input.fuelComputer.isInterfaced));
 }

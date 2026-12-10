@@ -31,11 +31,11 @@ async function flashCycle(unit: HeadlessUnit): Promise<{ text: string[], mask: s
     return reads;
 }
 
-/** A powered unit on SET 3, a placeholder page, with the cursor on its field */
-async function onSet3WithCursor(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+/** A powered unit on SET 7, a placeholder page, with the cursor on its field */
+async function onSet7WithCursor(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
     const {unit, props} = await poweredUnit();
     unit.panel.outer(3);
-    unit.panel.inner(2);
+    unit.panel.inner(6);
     unit.panel.crsr();
     await unit.ticks();
     expect(unit.screen.text()[3]).toBe('*CRSR*|                ');
@@ -58,7 +58,7 @@ describe('the overlay stack', () => {
     });
 
     it('shows the frame again when it is popped, with the same page and the cursor still on', async () => {
-        const {unit, props} = await onSet3WithCursor();
+        const {unit, props} = await onSet7WithCursor();
         const set3 = unit.screen.text();
         await showOverlayTestPage(unit, new FullScreenTestPage(props));
         expect(unit.screen.text()).toEqual(FULL_SCREEN_ROWS);

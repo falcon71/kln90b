@@ -144,7 +144,7 @@ type Alt1Children = {
  *
  * - The barometer is one value (stepBaro): 0.01" or one whole mB or hP a click, at once, wrapping; ENT and CLR do nothing.
  *   It is the core's Airdata.barometer, whose tick saves it. It is no field while an air data computer sends the
- *   barometer (session 16; none until then), as on the KLN 90B's ALT page (a call).
+ *   barometer (`Input.Airdata.IsInterfaced` with a `BaroSource` other than 0), as on the KLN 90B's ALT page (a call).
  * - The MSA and the ESA come from AltitudeMinimums, computed in the calculation tick while the page asks; dashes for
  *   null. In meters (the trainer, 2026-12-05: `1040m`) the value is rounded up to 10 m (a call: a minimum altitude
  *   never shown below its feet).

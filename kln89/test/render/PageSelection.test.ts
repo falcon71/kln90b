@@ -125,16 +125,16 @@ describe('the pages of a type', () => {
         expect(shown(unit)[0]).toBe('FPL 0 ');
     });
 
-    it('shows the placeholder on SET 3', async () => {
+    it('shows the placeholder on SET 7', async () => {
         const unit = await powered();
         unit.panel.outer(3);
-        unit.panel.inner(2);
+        unit.panel.inner(6);
         await unit.ticks();
         expect(unit.screen.text()).toEqual([
             '--.-nm|                ',
             '------|                ',
             '   Leg|' + FIELD,
-            'SET 3 |                ',
+            'SET 7 |                ',
         ]);
     });
 });

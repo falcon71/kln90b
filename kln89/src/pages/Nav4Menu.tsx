@@ -9,12 +9,13 @@ import {Nav4Orientation} from "../settings/KLN89BUserSettings";
 import {trackTrue} from "../controls/map/Nav4Map";
 
 /** The orientations in the order of the inner knob, clockwise (the KLN 89 trainer, 2026-12-08, section 7) */
-const ORIENTATIONS: readonly Nav4Orientation[] = ['N', 'DTK', 'TK'];
+const ORIENTATIONS: readonly Nav4Orientation[] = ['N', 'DTK', 'TK', 'HDG'];
 /** The orientation item with the cursor on it, four cells, all underlined: the letters and the arrow (section 7) */
 const ORIENTATION_TEXTS: Record<Nav4Orientation, string> = {
     N: `N${ORIENTATION_ARROW}  `,
     DTK: `DTK${ORIENTATION_ARROW}`,
     TK: `TK${ORIENTATION_ARROW} `,
+    HDG: `HDG${ORIENTATION_ARROW}`,
 };
 
 /** The base of an item of the menu: a data field's look, ENT and CLR not its own, no key of the keyboard */
@@ -115,10 +116,10 @@ class ToggleItem extends Nav4MenuItem {
 }
 
 /**
- * The orientation in cells 7 to 10: with the cursor on it the choice (`N`, `DTK` or `TK` and the up arrow, one dot
+ * The orientation in cells 7 to 10: with the cursor on it the choice (`N`, `DTK`, `TK` or `HDG` and the up arrow, one dot
  * column left of a normal glyph of its cell); with the cursor on another item the course that is up, magnetic, as three
- * digits and the degree sign, `---` and the sign without one (DTK up `095`, TK up at GS 0 `---`), and north up `N` and
- * the arrow (the trainer, section 7, dumps D1 to D5, F7). The inner knob steps N up, DTK up, TK up and wraps, both ways
+ * digits and the degree sign, `---` and the sign without one (DTK up `095`, TK up at GS 0 `---`, HDG up without a heading `---`), and north up `N` and
+ * the arrow (the trainer, section 7, dumps D1 to D5, F7). The inner knob steps N up, DTK up, TK up and, while a heading is provided, HDG up, and wraps, both ways
  */
 class OrientationItem extends Nav4MenuItem {
     constructor(props: PageProps, changed: () => void) {
@@ -146,12 +147,20 @@ class OrientationItem extends Nav4MenuItem {
         if (orientation === 'DTK') {
             return this.props.memory.nav.activeWaypoint.getActiveWpt() === null ? null : modeController.getDtkOrObsMagnetic();
         }
+        if (orientation === 'HDG') {
+            //Real unit: the heading input, magnetic (IM 2-68); dashes while none arrives (a call of design 14)
+            return this.props.indicator.isHeadingAvailable() ? this.props.indicator.headingGyro : null;
+        }
         return trackTrue(this.props) === null ? null : modeController.getTrackMag();
     }
 
     protected step(dir: 1 | -1): void {
-        const index = ORIENTATIONS.indexOf(this.orientation());
-        const next = ORIENTATIONS[(index + dir + ORIENTATIONS.length) % ORIENTATIONS.length];
+        //HDG is offered only while a heading is provided (3-43). A HDG the lost heading no longer backs is not in the
+        //cycle: the knob then steps on from N (clockwise) or back from TK (a call of design 14)
+        const choices = ORIENTATIONS.filter(o => o !== 'HDG' || this.props.indicator.isHeadingAvailable());
+        const index = choices.indexOf(this.orientation());
+        const next = index < 0 ? choices[dir === 1 ? 0 : choices.length - 1]
+            : choices[(index + dir + choices.length) % choices.length];
         this.props.userSettings.getSetting('nav4Orientation').set(next);
     }
 }

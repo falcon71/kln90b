@@ -6,7 +6,7 @@ import {HeadlessUnit} from '../harness/boot';
 import {testDatabase} from '../harness/navdata';
 import {destination} from '../harness/geo';
 import {directTo} from '../harness/navigation';
-import {LVAR_DISABLE, LVAR_GPS_SIMVARS, LVAR_OBS_SOURCE, LVAR_RS232_OUTPUT_TRANSMITTED} from '../../src/LVars';
+import {LVAR_DISABLE, LVAR_GPS_SIMVARS, LVAR_HEADING_INPUT, LVAR_OBS_SOURCE, LVAR_RS232_OUTPUT_TRANSMITTED} from '../../src/LVars';
 
 // The runtime overrides of the panel.xml keys Input.ObsSource and Output.WriteGPSSimVars (spec of session 9, section
 // 7.3): the parser seeds L:KLN90B_ObsSource and L:KLN90B_WriteGpsSimvars, and the poll of SimVarSync reads them back every
@@ -60,6 +60,30 @@ function nextIdsFrom(index: number): unknown[] {
 }
 
 describe('runtime overrides', () => {
+    const headingPanel = (airdata: boolean) => '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input>'
+        + `<Airdata><IsInterfaced>${airdata}</IsInterfaced></Airdata><HeadingInput>true</HeadingInput></Input></Instrument></PlaneHTMLConfig>`;
+
+    it('L:KLN90B_HeadingInput on without an air data computer leaves the heading off', async () => {
+        const {unit, props} = await poweredUnit({panelXml: headingPanel(false)});
+        coreSimEnv().sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 90);
+        await setLVar(unit, LVAR_HEADING_INPUT, true);
+        await unit.ticks(4);
+        expect(props.indicator.isHeadingAvailable()).toBe(false);
+    });
+
+    it('with an air data computer the LVar switches the heading', async () => {
+        const {unit, props} = await poweredUnit({panelXml: headingPanel(true)});
+        coreSimEnv().sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 90);
+        await unit.ticks(4);
+        expect(props.indicator.isHeadingAvailable()).toBe(true);
+        await setLVar(unit, LVAR_HEADING_INPUT, false);
+        await unit.ticks(4);
+        expect(props.indicator.isHeadingAvailable()).toBe(false);
+        await setLVar(unit, LVAR_HEADING_INPUT, true);
+        await unit.ticks(4);
+        expect(props.indicator.isHeadingAvailable()).toBe(true);
+    });
+
     it('ObsSource switches the indicator the course is read from', async () => {
         const {unit, props} = await poweredUnit({facilities: testDatabase()});
         const sim = coreSimEnv().sim;

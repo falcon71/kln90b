@@ -252,9 +252,9 @@ Turn-On page ticks during the boot (#416).
 `Sensors` (`src/Sensors.ts`) has `in: SensorsIn` (tick 1 Hz) and `out: SensorsOut` (writers). On `powerEvent` it
 calls `in.reset()` and `out.reset()`, and on a power-off also `out.setPoweredOff()`.
 
-`SensorsIn` holds an `IndicatorInputs` and an `Airdata`, both of the core (`klncore/src/inputs/`), which read through
-the core's `AircraftInputPorts` (`klncore/src/inputs/InputPort.ts`), implemented by the KLN 90B's `Interconnect`, and
-the core's `InputSettings` type, which `KLN90PlaneSettings` satisfies. `SensorsIn.tick()` reads:
+`SensorsIn` holds an `IndicatorInputs`, an `Airdata` and a `FuelComputer`, all of the core (`klncore/src/inputs/`),
+which read through the core's `AircraftInputPorts` (`klncore/src/inputs/InputPort.ts`), implemented by the KLN 90B's
+`Interconnect`, and the core's `InputSettings` type, which `KLN90PlaneSettings` satisfies. `SensorsIn.tick()` reads:
 
 - `GPS DRIVES NAV1`. When it is true, it reads `Nav OBS:{1|2}` according to `Input.ObsSource`. When it is false,
   `obsMag = null` ("the manual implies" OBS can only be read when the GPS is the nav source).
@@ -263,7 +263,10 @@ the core's `InputSettings` type, which `KLN90PlaneSettings` satisfies. `SensorsI
   its own gyro names in the key instead (#405); the LVar switches the input but keeps the SimVar.
 - Then `gps.tick()`, `fuelComputer.tick()` and `airdata.tick()`.
 
-`FuelComputer` (only if `Input.FuelComputer.IsInterfaced`) reads `FUEL TOTAL QUANTITY WEIGHT EX1`, `ENG FUEL FLOW PPH:n`
+`FuelComputer` (`klncore/src/inputs/FuelComputer.ts`, moved to the core for the KLN 89 in its session 16; the KLN 90B's
+plane settings meet the core's `FuelComputerSettings`, with the enums `FuelUnit` and `FuelType` of
+`klncore/src/inputs/FuelComputerSettings.ts`, and `Sensors` passes the largest entered fuel on board, `maxFob: 99999`,
+5-40, #531) reads, only if `Input.FuelComputer.IsInterfaced`, `FUEL TOTAL QUANTITY WEIGHT EX1`, `ENG FUEL FLOW PPH:n`
 and `GENERAL ENG FUEL USED SINCE START:n`, and converts them to the configured unit and fuel density. The KLN only knows
 1 or 2 engines; with more than 2 engines everything is summed into engine 1. With `FOBTransmitted` false the pilot
 enters the fuel on board on OTH 5 (`enterFob`), and nothing outside the unit knows it, so each tick subtracts the rise of

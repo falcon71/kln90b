@@ -37,4 +37,8 @@ export type CoreUserSettingsTypes = {
     altAlertWarn: number;
     /** The volume of the altitude alert's tone (AudioGenerator) */
     altAlertVolume: number;
+    /** The fuel on board the pilot entered, in the unit's fuel unit, kept over a power cycle (FuelComputer) */
+    fuelOnBoard: number;
+    /** The total fuel used at the last tick of the entered fuel on board's countdown, -1 for none (FuelComputer) */
+    fuelUsedSample: number;
 }

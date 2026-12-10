@@ -40,6 +40,12 @@ export type KLN89BUserSettingsTypes = CoreUserSettingsTypes & {
     vnavGroundspeed: number;
     /** The indicated altitude in feet that ALT 2's VNAV entry kept, 0 for none */
     vnavFromAltitude: number;
+    /** SET 10: whether the bus voltage alert is on; kept over a power cycle (the KLN 89 trainer, 2026-12-09; design of session 16, section 7) */
+    busAlertEnabled: boolean;
+    /** SET 11: the step 0 to 9 of the display's minimum brightness; 4 is the default (3-9, 3-10 figures 3-25 and 3-26; the KLN 89 trainer, 2026-12-09, for the kept setting) */
+    minBrightness: number;
+    /** The reserve fuel of OTH 7 and OTH 8, in the unit of the fuel computer, kept over a power cycle (design of session 16, section 11) */
+    fuelReserve: number;
     /** CAL 1: whether the trip runs on a flight plan (design of session 15, section 8) */
     calTripFpl: boolean;
     /** CAL 1: the plan, 0 to 25 (design of session 15, section 8) */
@@ -77,7 +83,7 @@ export type KLN89BUserSettingsTypes = CoreUserSettingsTypes & {
 }
 
 /** The orientations of NAV 4 */
-export type Nav4Orientation = 'N' | 'DTK' | 'TK';
+export type Nav4Orientation = 'N' | 'DTK' | 'TK' | 'HDG';
 
 export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSettingsTypes> {
 
@@ -213,6 +219,26 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
             },
             {
                 name: "vnavFromAltitude", //ALT 2: the indicated altitude in feet of the VNAV entry
+                defaultValue: 0,
+            },
+            {
+                name: "fuelOnBoard", //The fuel on board the pilot entered, kept over a power cycle (FuelComputer)
+                defaultValue: 0,
+            },
+            {
+                name: "fuelUsedSample", //The total fuel used at the last countdown tick, -1 for none (FuelComputer)
+                defaultValue: -1,
+            },
+            {
+                name: "busAlertEnabled", //SET 10: whether the bus voltage alert is on
+                defaultValue: false,
+            },
+            {
+                name: "minBrightness", //SET 11: the display's minimum brightness, step 0 to 9
+                defaultValue: 4,
+            },
+            {
+                name: "fuelReserve", //The reserve fuel of OTH 7 and OTH 8, in the unit of the fuel computer
                 defaultValue: 0,
             },
             {

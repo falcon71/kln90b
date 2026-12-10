@@ -32,8 +32,8 @@ interface Wind {
     trackTrue?: number;
 }
 
-async function cal7Unit(wind: Wind = {}, storage: Record<string, unknown> = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
-    const {unit, props} = await poweredUnit({storage});
+async function cal7Unit(wind: Wind = {}, storage: Record<string, unknown> = {}, panelXml?: string): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+    const {unit, props} = await poweredUnit({storage, panelXml});
     props.magvar.setManualMagvar(VARIATION_EAST);
     await showPage(unit, 'CAL', 7);
     await setWind(unit, props, wind);
@@ -248,5 +248,85 @@ describe('CAL 7, Review Focus 3: SET 8 in kph', () => {
     it('computes from the shown kph: TAS 107 kt shows 198, and a GS of 210.6 kph gives Tailwind 013, not the 012 of 198.16', async () => {
         const {unit} = await cal7Unit({tas: 107, heading: 0, gs: 210.6 * KT_PER_KPH, trackTrue: 355}, KM);
         expect(page(unit)[2]).toBe(`Tailwind 013${KPH}  `);
+    });
+});
+
+// ------------------------------------------------------------------------------------- CAL 7 with a heading input
+
+const HEADING_PANEL = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><Airdata><IsInterfaced>true</IsInterfaced></Airdata>'
+    + '<HeadingInput>true</HeadingInput></Input></Instrument></PlaneHTMLConfig>';
+
+/** The wind by an independent triangle of vectors: where it blows from and how fast */
+function windTriangle(tas: number, headingTrue: number, gs: number, trackTrue: number): { from: number, speed: number } {
+    const rad = Math.PI / 180;
+    const windE = gs * Math.sin(trackTrue * rad) - tas * Math.sin(headingTrue * rad);
+    const windN = gs * Math.cos(trackTrue * rad) - tas * Math.cos(headingTrue * rad);
+    const toward = (Math.atan2(windE, windN) / rad + 360) % 360;
+    return {from: (toward + 180) % 360, speed: Math.hypot(windE, windN)};
+}
+
+/** A unit with the heading input at 95 magnetic, CAL 7 shown, TAS 100, GS 120 on a track of 100 true, Hdg entered as 200 */
+async function headingUnit(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+    coreSimEnv().sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 95);
+    const booted = await cal7Unit({}, {}, HEADING_PANEL);
+    await setWind(booted.unit, booted.props, {tas: 100, heading: 200, gs: 120, trackTrue: 100});
+    return booted;
+}
+
+// Source: 4-29 for line 2 blank and the input's heading in the wind; the coming and going and the skipped stop are calls of design 14
+describe('CAL 7 with a heading input (4-29; design of session 16, section 14)', () => {
+    it('blanks line 2 and takes the wind from the value of the heading input made true at 5 W, not from the entered Hdg (4-29)', async () => {
+        const {unit, props} = await headingUnit();
+        expect(props.indicator.isHeadingAvailable()).toBe(true);
+        // 95 magnetic at 5 W is 090 true; the entered 200 would give 195 true
+        const wind = windTriangle(100, 90, 120, 100);
+        expect(wind.from).toBeCloseTo(318.9, 1);
+        expect(page(unit)).toEqual([
+            'TAS:     100kt  ',
+            ' '.repeat(16),
+            `Tailwind 020kt  `,
+            `${String(Math.round(wind.from)).padStart(3, '0')}${DEG}True ${String(Math.round(wind.speed)).padStart(3, '0')}kt  `,
+        ]);
+        expect(props.userSettings.getSetting('cal7Heading').get()).toBe(200);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('skips Hdg with the cursor: CRSR lands on TAS, the outer knob walks Leg and TAS only (a call of design 14)', async () => {
+        const {unit} = await headingUnit();
+        unit.panel.crsr();
+        const cells: string[][] = [await cursorCells(unit)];
+        for (const direction of [1, 1, -1, -1] as const) {
+            unit.panel.outer(direction);
+            cells.push(await cursorCells(unit));
+        }
+        expect(cells).toEqual([['r0 16-18'], ['r0 16-18'], ['r0 16-18'], ['r2 3-5'], ['r2 3-5']]);
+    });
+
+    it('brings Hdg and its stop back at the next tick when the heading goes, and hides them again when it returns (the KLN 90B rule #458, a call of design 14)', async () => {
+        const {unit, props} = await headingUnit();
+        const sim = coreSimEnv().sim;
+        sim.set('L:KLN90B_HeadingInput', 'bool', false);
+        await unit.advance(100);
+        await unit.ticks(CALC_TICK + 1);
+        expect(props.indicator.isHeadingAvailable()).toBe(false);
+        // The entered 200 magnetic is 195 true: its own wind
+        const wind = windTriangle(100, 195, 120, 100);
+        expect(page(unit)).toEqual([
+            'TAS:     100kt  ',
+            `Hdg:      200${DEG}  `,
+            'Tailwind 020kt  ',
+            `${String(Math.round(wind.from)).padStart(3, '0')}${DEG}True ${String(Math.round(wind.speed)).padStart(3, '0')}kt  `,
+        ]);
+        unit.panel.crsr();
+        unit.panel.outer(1);
+        expect(await cursorCells(unit)).toEqual(['r1 17-19']);
+        // The heading returns while the cursor stands on Hdg: the line goes and the cursor leaves it
+        sim.set('L:KLN90B_HeadingInput', 'bool', true);
+        await unit.advance(100);
+        await unit.ticks(CALC_TICK + 1);
+        expect(props.indicator.isHeadingAvailable()).toBe(true);
+        expect(page(unit)[1]).toBe(' '.repeat(16));
+        expect(await cursorCells(unit)).toEqual(['r0 16-18']);
+        expect(props.userSettings.getSetting('cal7Heading').get()).toBe(200);
     });
 });

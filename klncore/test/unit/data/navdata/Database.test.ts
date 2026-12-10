@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {FacilityLoader} from '@microsoft/msfs-sdk';
 import {Database} from '../../../../src/data/navdata/Database';
 import {TimeStamp} from '../../../../src/data/Time';
@@ -95,5 +95,37 @@ describe('Database expiration', () => {
 
         expect(expiration).toBeInstanceOf(TimeStamp);
         expect(expiration.getTimestamp()).toBe(1781222400000);
+    });
+});
+
+describe('Database cycle ident', () => {
+    // The literal is by the AIRAC calendar: cycle 2605 takes effect 14 MAY 2026, the sim's range MAY15JUN12/26 names it
+    it('is the YYCC ident of the cycle of the sim range (characterization)', () => {
+        coreSimEnv().sim.gameVars.set('FLIGHT NAVDATA DATE RANGE', DEFAULT_NAVDATA_RANGE);
+
+        expect(new Database(() => now).cycleIdent).toBe('2605');
+    });
+
+    it('is the next cycle for the next range (characterization)', () => {
+        clearStatic(FacilityLoader, 'databaseCycleCache', false);
+        coreSimEnv().sim.gameVars.set('FLIGHT NAVDATA DATE RANGE', 'JUN11JUL09/26');
+
+        expect(new Database(() => now).cycleIdent).toBe('2606');
+    });
+
+    it('is null when the SDK gives no ident of four digits (a call)', () => {
+        clearStatic(FacilityLoader, 'databaseCycleCache', false);
+        vi.spyOn(FacilityLoader, 'getDatabaseCycles').mockReturnValue({current: {ident: undefined}} as never);
+
+        expect(new Database(() => now).cycleIdent).toBeNull();
+        vi.restoreAllMocks();
+    });
+
+    it.each(['260', '26055', '26A5', ''])('is null for the ident %j, which is not four digits (a call)', ident => {
+        clearStatic(FacilityLoader, 'databaseCycleCache', false);
+        vi.spyOn(FacilityLoader, 'getDatabaseCycles').mockReturnValue({current: {ident}} as never);
+
+        expect(new Database(() => now).cycleIdent).toBeNull();
+        vi.restoreAllMocks();
     });
 });

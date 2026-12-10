@@ -62,6 +62,8 @@ export class IndicatorInputs {
      *   an EFIS 40/50 or a KA 90: BNR, bits 14-28 with a 180/32768 deg LSB, bit 29 = 1 for 180-360 deg (GAMA 11 pages 23,
      *   24)
      * - RS-232 IN, format C or D, bytes 100-102 magnetic heading (KLN 90B Installation manual A-13)
+     * The KLN 89 has no ARINC 429: its heading comes only over RS-232 IN, inside the fuel/air data format C or D (KLN 89
+     * Installation manual 2-68, A-1 to A-7)
      * A failed RS-232 input leaves the heading missing, as without a heading input (#458)
      */
     public readHeading(): boolean {

@@ -1,18 +1,16 @@
-// @vitest-environment happy-dom
 import {beforeEach, describe, expect, it} from 'vitest';
-import {EventBus} from '@microsoft/msfs-sdk';
-import {FuelComputer} from '../../src/Sensors';
-import {Interconnect, NO_FAILURES, PortFailureSource} from '../../src/Interconnect';
-import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from '../../src/settings/KLN90BPlaneSettings';
-import {KLN90BUserSettings} from '../../src/settings/KLN90BUserSettings';
-import {fuelComputer, panelXml} from '../harness/panelXml';
-import {simEnv} from '../harness/sim/install';
+import {DefaultUserSettingManager, EventBus, UnitType, UserSettingManager} from '@microsoft/msfs-sdk';
+import {FuelComputer} from '../../../src/inputs/FuelComputer';
+import {FuelComputerSettings, FuelType, FuelUnit} from '../../../src/inputs/FuelComputerSettings';
+import {AircraftInputPorts, SimVarInput} from '../../../src/inputs/InputPort';
+import {CoreUserSettingsTypes} from '../../../src/settings/CoreUserSettings';
+import {coreSimEnv} from '../../../testing/sim/install';
 
 /**
- * The fuel computer's unit and fuel type come from panel.xml (Input.FuelComputer.Unit and Input.FuelComputer.Type, the
- * contract of cfg/panel.xml and the wiki page panel.xml customization): the type selects the weight of a volume of
- * fuel, so the same pounds on board read as a different volume for each type. The expectations use the definitions of
- * the units, not the SDK's fuel units: a US gallon is 3.785411784 liters, an imperial gallon is 1.20095042 US gallons.
+ * The fuel computer's unit and fuel type come from the unit's plane settings (the KLN 90B's panel.xml keys
+ * Input.FuelComputer.Unit and Input.FuelComputer.Type): the type selects the weight of a volume of fuel, so the same
+ * pounds on board read as a different volume for each type. The expectations use the definitions of the units, not the
+ * SDK's fuel units: a US gallon is 3.785411784 liters, an imperial gallon is 1.20095042 US gallons.
  */
 
 const POUNDS_ON_BOARD = 1000;
@@ -20,22 +18,53 @@ const LITERS_PER_US_GALLON = 3.785411784;
 const US_GALLONS_PER_IMP_GALLON = 1.20095042;
 const TYPES = ['Avgas', 'JetA1', 'JetB'] as const;
 
-/** The fob the fuel computer reads for one panel.xml fuel unit and type, built through the parser as the unit does */
+function settingsFor(unit: string, type: string, fob = true, fuelUsed = true): FuelComputerSettings {
+    return {
+        input: {
+            fuelComputer: {
+                isInterfaced: true,
+                unit: unit as FuelUnit,
+                type: type as FuelType,
+                fobTransmitted: fob,
+                fuelUsedTransmitted: fuelUsed,
+            },
+        },
+    };
+}
+
+function newUserSettings(): DefaultUserSettingManager<CoreUserSettingsTypes> {
+    return new DefaultUserSettingManager<CoreUserSettingsTypes>(new EventBus(), [
+        {name: 'fuelOnBoard', defaultValue: 0},
+        {name: 'fuelUsedSample', defaultValue: -1},
+    ] as any);
+}
+
+function newPorts(isFailed: () => boolean = () => false): AircraftInputPorts {
+    const unused = new SimVarInput('unused');
+    return {
+        grayCode: unused,
+        rs232In: new SimVarInput('RS-232 IN', isFailed),
+        airdata: unused,
+        obs: unused,
+        heading: unused,
+        gpsDisplayed: unused,
+    };
+}
+
+/** The fob the fuel computer reads for one fuel unit and type */
 function fobFor(unit: string, type: string): number {
-    const settings = new KLN90BPlaneSettingsParser().parsePlaneSettings(
-        new DOMParser().parseFromString(panelXml(fuelComputer({unit, type})), 'text/xml'));
+    const settings = settingsFor(unit, type);
     // The fuel computer reads the number of engines in its constructor, so the sim has them before it is built
-    simEnv().sim.set('NUMBER OF ENGINES', 'number', 1);
-    simEnv().sim.set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', POUNDS_ON_BOARD);
-    const computer = new FuelComputer(settings, new Interconnect(settings), new KLN90BUserSettings(new EventBus()));
+    coreSimEnv().sim.set('NUMBER OF ENGINES', 'number', 1);
+    coreSimEnv().sim.set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', POUNDS_ON_BOARD);
+    const computer = new FuelComputer(settings, newPorts(), newUserSettings(), {maxFob: 99999});
     computer.tick();
     return computer.fob!; //Not null: nothing fails here
 }
 
 // Source: the panel.xml contract, cfg/panel.xml (Unit: GAL, IMP, L, KG or LB; Type: Avgas, JetA1 or JetB)
 describe('FuelComputer fob in the fuel unit of panel.xml', () => {
-    // The parser writes LVars, and the fake sim keeps what a test of the file wrote
-    beforeEach(() => simEnv().sim.reset());
+    beforeEach(() => coreSimEnv().sim.reset());
 
     it.each(TYPES)('reads %s in liters as the gallons times the liters of a US gallon', type => {
         const gallons = fobFor('GAL', type);
@@ -80,27 +109,26 @@ describe('FuelComputer fob in the fuel unit of panel.xml', () => {
  * board and the last sample are user settings, kept over a power cycle. Unit LB, so the pounds of the sim pass unchanged
  */
 describe('FuelComputer, an entered fuel on board (#530)', () => {
-    let panel: KLN90PlaneSettings;
-    let userSettings: KLN90BUserSettings;
+    let panel: FuelComputerSettings;
+    let userSettings: UserSettingManager<CoreUserSettingsTypes>;
     let rs232Failed: boolean;
     let computer: FuelComputer;
 
-    const failures: PortFailureSource = {...NO_FAILURES, isInputFailed: () => rs232Failed};
+    const ports = () => newPorts(() => rs232Failed);
     const build = (fob = false, fuelUsed = true) => {
-        panel = new KLN90BPlaneSettingsParser().parsePlaneSettings(
-            new DOMParser().parseFromString(panelXml(fuelComputer({unit: 'LB', fob, fuelUsed})), 'text/xml'));
-        return new FuelComputer(panel, new Interconnect(panel, failures), userSettings);
+        panel = settingsFor('LB', 'Avgas', fob, fuelUsed);
+        return new FuelComputer(panel, ports(), userSettings, {maxFob: 99999});
     };
     const used = (pounds: number) => {
-        simEnv().sim.set('GENERAL ENG FUEL USED SINCE START:1', 'pounds', pounds);
+        coreSimEnv().sim.set('GENERAL ENG FUEL USED SINCE START:1', 'pounds', pounds);
         computer.tick();
     };
     const power = (isPowered: boolean) => computer.reset({isPowered, timeSincePowerChange: 0});
     const storedFob = () => userSettings.getSetting('fuelOnBoard').get();
 
     beforeEach(() => {
-        simEnv().sim.set('NUMBER OF ENGINES', 'number', 1);
-        userSettings = new KLN90BUserSettings(new EventBus());
+        coreSimEnv().sim.set('NUMBER OF ENGINES', 'number', 1);
+        userSettings = newUserSettings();
         rs232Failed = false;
         computer = build();
     });
@@ -157,7 +185,7 @@ describe('FuelComputer, an entered fuel on board (#530)', () => {
         computer.enterFob(500);
         used(0);
         power(false);
-        simEnv().sim.set('GENERAL ENG FUEL USED SINCE START:1', 'pounds', 50); //Burned while the unit was off
+        coreSimEnv().sim.set('GENERAL ENG FUEL USED SINCE START:1', 'pounds', 50); //Burned while the unit was off
         power(true);
         expect(computer.fob).toBe(500);
         computer.tick();
@@ -235,11 +263,76 @@ describe('FuelComputer, an entered fuel on board (#530)', () => {
         expect(storedFob()).toBe(99999);
     });
 
+    it('clamps an entry to the maximum its unit passes in, not to a fixed value (a call: the option of the core class)', () => {
+        const small = new FuelComputer(panel, ports(), userSettings, {maxFob: 500});
+        small.enterFob(1000);
+        expect(small.fob).toBe(500);
+    });
+
+    // #530: a countdown that lowered the fuel on board by less than a whole unit since the last write has not stored it,
+    // so the write at power-off is what keeps it
+    it('stores the counted-down fuel on board and sample at power-off (#530)', () => {
+        computer.enterFob(500);
+        used(0);
+        used(0.4);
+        expect(computer.fob).toBeCloseTo(499.6, 6);
+        expect(storedFob()).toBe(500); //Not written since the entry
+        power(false);
+        expect(storedFob()).toBeCloseTo(499.6, 6);
+        expect(userSettings.getSetting('fuelUsedSample').get()).toBeCloseTo(0.4, 6);
+        computer = build();
+        expect(computer.fob).toBeCloseTo(499.6, 6);
+    });
+
+    // #458: a transmitted value is missing while the input fails, and comes back with it
+    it('reads a transmitted fuel on board as missing while the input fails (#458)', () => {
+        computer = build(true);
+        coreSimEnv().sim.set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', 300);
+        computer.tick();
+        expect(computer.fob).toBe(300);
+        rs232Failed = true;
+        computer.tick();
+        expect(computer.fob).toBeNull();
+        rs232Failed = false;
+        computer.tick();
+        expect(computer.fob).toBe(300);
+    });
+
     it('leaves a transmitted fuel on board alone', () => {
         computer = build(true);
-        simEnv().sim.set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', 300);
+        coreSimEnv().sim.set('FUEL TOTAL QUANTITY WEIGHT EX1', 'pounds', 300);
         used(0);
         used(30);
         expect(computer.fob).toBe(300);
+    });
+});
+
+describe('FuelComputer, the maximum of the unit', () => {
+    // A call: the option of the core class, so that each unit passes its own limit (design 16)
+    it("enterFob clamps to the option's maxFob", () => {
+        coreSimEnv().sim.set('NUMBER OF ENGINES', 'number', 1);
+        const computer = new FuelComputer(settingsFor('LB', 'Avgas', false), newPorts(), newUserSettings(), {maxFob: 9999});
+        computer.enterFob(12345);
+        expect(computer.fob).toBe(9999);
+        computer.enterFob(-1);
+        expect(computer.fob).toBe(0);
+    });
+});
+
+// Source: a call of the design (session 16): the conversion of the sim's pounds the fuel computer applies is public, for a
+// unit that enters the aircraft's fuel as the pilot's entry
+describe('FuelComputer.convertFromPounds', () => {
+    beforeEach(() => coreSimEnv().sim.reset());
+
+    it('converts 100 lb of Avgas into gallons as the SDK does', () => {
+        coreSimEnv().sim.set('NUMBER OF ENGINES', 'number', 1);
+        const computer = new FuelComputer(settingsFor('GAL', 'Avgas'), newPorts(), newUserSettings(), {maxFob: 99999});
+        expect(computer.convertFromPounds(100)).toBeCloseTo(UnitType.POUND.convertTo(100, UnitType.GALLON_AUTOGAS_FUEL), 9);
+    });
+
+    it('leaves pounds as they are in LB', () => {
+        coreSimEnv().sim.set('NUMBER OF ENGINES', 'number', 1);
+        const computer = new FuelComputer(settingsFor('LB', 'Avgas'), newPorts(), newUserSettings(), {maxFob: 99999});
+        expect(computer.convertFromPounds(100)).toBe(100);
     });
 });

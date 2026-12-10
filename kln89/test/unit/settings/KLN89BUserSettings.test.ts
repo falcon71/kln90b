@@ -35,6 +35,11 @@ describe('KLN89BUserSettings', () => {
         expect(settings.getSetting('altAlertVolume').get()).toBe(99);
         expect(settings.getSetting('vnavGroundspeed').get()).toBe(0);
         expect(settings.getSetting('vnavFromAltitude').get()).toBe(0);
+        expect(settings.getSetting('fuelOnBoard').get()).toBe(0);
+        expect(settings.getSetting('fuelUsedSample').get()).toBe(-1);
+        expect(settings.getSetting('fuelReserve').get()).toBe(0);
+        expect(settings.getSetting('busAlertEnabled').get()).toBe(false);
+        expect(settings.getSetting('minBrightness').get()).toBe(4);
         expect(settings.getSetting('calTripFpl').get()).toBe(false);
         expect(settings.getSetting('calTripPlan').get()).toBe(0);
         expect(settings.getSetting('calTripFrom').get()).toBe('');
@@ -56,8 +61,8 @@ describe('KLN89BUserSettings', () => {
 
     it('declares exactly these settings', () => {
         const names = new KLN89BUserSettings(new EventBus()).getAllSettings().map(s => s.definition.name).sort();
-        expect(names).toEqual([...CAL_KEYS, 'activeWaypoint', 'altAlertEnabled', 'altAlertVolume', 'altAlertWarn', 'altitudeUnit', 'baroUnit', 'barosetting', 'clockOffset', 'defaultFirstCharacter', 'distanceUnit',
-            'fastGpsAcquisition', 'lastAlmanacDownload', 'lastApt', 'lastEphemeris', 'lastInt', 'lastLatitude', 'lastLongitude', 'lastNdb', 'lastUsr',
-            'lastVor', 'localTimeOffset', 'nav4Apt', 'nav4Orientation', 'nav4Range', 'nav4Row3', 'nav4Vor', 'nearestAptMinRunwayLength', 'nearestAptSurface', 'powercycles', 'timezone', 'turnAnticipation', 'vnavFromAltitude', 'vnavGroundspeed'].sort());
+        expect(names).toEqual([...CAL_KEYS, 'activeWaypoint', 'altAlertEnabled', 'altAlertVolume', 'altAlertWarn', 'altitudeUnit', 'baroUnit', 'barosetting', 'busAlertEnabled', 'clockOffset', 'defaultFirstCharacter', 'distanceUnit',
+            'fastGpsAcquisition', 'fuelOnBoard', 'fuelReserve', 'fuelUsedSample', 'lastAlmanacDownload', 'lastApt', 'lastEphemeris', 'lastInt', 'lastLatitude', 'lastLongitude', 'lastNdb', 'lastUsr',
+            'lastVor', 'localTimeOffset', 'minBrightness', 'nav4Apt', 'nav4Orientation', 'nav4Range', 'nav4Row3', 'nav4Vor', 'nearestAptMinRunwayLength', 'nearestAptSurface', 'powercycles', 'timezone', 'turnAnticipation', 'vnavFromAltitude', 'vnavGroundspeed'].sort());
     });
 });

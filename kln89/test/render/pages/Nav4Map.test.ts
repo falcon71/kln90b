@@ -61,13 +61,15 @@ interface Nav4Options {
     airspaces?: BoundaryFacility[];
     /** Boots the unit without a fix. Default false */
     noFix?: boolean;
+    /** A panel.xml for the unit, for the heading input */
+    panelXml?: string;
 }
 
 /** A powered unit at MAP_HOME with the map's waypoints, the range and orientation given, and NAV 4 shown */
 async function nav4(options: Nav4Options = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
     const boot = options.noFix ? poweredUnitWithoutFix : poweredUnit;
     const booted = await boot({
-        position: MAP_HOME, facilities: [...testDatabase(), ...mapWaypoints()], airspaces: options.airspaces ?? [],
+        position: MAP_HOME, facilities: [...testDatabase(), ...mapWaypoints()], airspaces: options.airspaces ?? [], panelXml: options.panelXml,
     });
     const settings = booted.props.userSettings;
     settings.getSetting('nav4Range').set(options.range ?? 10);
@@ -609,6 +611,54 @@ describe('NAV 4: no map', () => {
         center(map, 56, 0, SQUARE);
         center(map, 56, 29, AIRPLANE);
         expect(mapRows()).toEqual(rowsOf(map));
+    });
+});
+
+describe('NAV 4: heading up (3-43; design of session 16, section 14)', () => {
+    const panel = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Input><Airdata><IsInterfaced>true</IsInterfaced></Airdata>'
+        + '<HeadingInput>true</HeadingInput></Input></Instrument></PlaneHTMLConfig>';
+
+    it('turns the map by the true heading and draws the airplane at row 29: a waypoint ahead of the heading is straight up (3-43 for the airplane; the rotation by the made-true heading is a call of design 14)', async () => {
+        // A variation of 5 east: the heading 85 magnetic is 90 true, due east, where EB lies at 10 NM
+        coreSimEnv().magvar = () => 5;
+        const {unit, props} = await nav4({orientation: 'HDG', panelXml: panel});
+        coreSimEnv().sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 85);
+        await unit.ticks(4);
+        await plan(unit, props, 'EB');
+        const map = blankMap();
+        center(map, 56, 0, SQUARE);
+        center(map, 56, 29, AIRPLANE);
+        expect(mapRows()).toEqual(rowsOf(map));
+    });
+
+    it('a heading 90 degrees off the waypoint puts it to the side, level with the airplane (independent geometry, a call of design 14)', async () => {
+        // Heading 0 true: EB, 10 NM east, lies 29 columns right of the aircraft, level with the airplane at row 29
+        const {unit, props} = await nav4({orientation: 'HDG', panelXml: panel});
+        coreSimEnv().sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 0);
+        await unit.ticks(4);
+        await plan(unit, props, 'EB');
+        // Only the symbols' boxes: EB's label stands beside its square
+        const map = blankMap();
+        center(map, 56, 29, AIRPLANE);
+        expect(part(mapRows(), 50, 22, 62, 36)).toEqual(part(rowsOf(map), 50, 22, 62, 36));
+        expect(part(mapRows(), 84, 28, 86, 30)).toEqual(['###', '###', '###']);
+    });
+
+    it('a lost heading draws exactly as north up, with the diamond, and the setting stays HDG (a call of design 14)', async () => {
+        const {unit, props} = await nav4({orientation: 'HDG', panelXml: panel});
+        const sim = coreSimEnv().sim;
+        sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 0);
+        await unit.ticks(4);
+        await plan(unit, props, 'EB');
+        sim.set('L:KLN90B_HeadingInput', 'bool', false);
+        await unit.advance(100);
+        await settle(unit);
+        expect(props.indicator.isHeadingAvailable()).toBe(false);
+        expect(props.userSettings.getSetting('nav4Orientation').get()).toBe('HDG');
+        const heldRows = mapRows();
+        // North up: EB 10 NM east is 20 columns right of the diamond at row 20
+        expect(part(heldRows, 50, 14, 62, 26)).toEqual(part(rowsOf(aircraftOnly()), 50, 14, 62, 26));
+        expect(part(heldRows, 75, 19, 77, 21)).toEqual(['###', '###', '###']);
     });
 });
 

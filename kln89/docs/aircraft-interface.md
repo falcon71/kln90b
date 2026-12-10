@@ -2,8 +2,8 @@
 
 For aircraft developers: every H event, LVar, SimVar and `panel.xml` key the KLN 89 reads or writes, and what each
 means. It stands in for the wiki pages the KLN 90B has, until the KLN 89's first release. Written at the close of
-roadmap session 9 (2026-12-07); `src/HEvents.ts`, `src/LVars.ts`, `src/data/NavOutputs.ts` and
-`src/settings/KLN89BPlaneSettings.ts` are the sources, and they win where this document and the code disagree.
+roadmap session 9 (2026-12-07), and brought up to date at the close of each session since; `src/HEvents.ts`,
+`src/LVars.ts`, `src/data/NavOutputs.ts` and `src/settings/KLN89BPlaneSettings.ts` are the sources, and they win where this document and the code disagree.
 
 Page numbers like `3-66` are pages of the *KLN 89/89B Pilot's Guide*; `IM 1-3` is a page of the *KLN 89/89B
 Installation Manual*. Neither manual is reproduced here; the pages say where to look.
@@ -123,8 +123,10 @@ flight. The unit polls them every 100 ms once its boot is done; before that it f
 | `L:KLN90B_ElectricitySimVarIndex` | number | The index of the SimVar of `Input.ElectricitySimVar`, for a name that ends in `:<index>` |
 | `L:KLN90B_ObsSource` | enum | Overrides `Input.ObsSource`: 0 none, 1 or 2 the indicator of NAV 1 or NAV 2 |
 | `L:KLN90B_WriteGpsSimvars` | bool | Overrides `Output.WriteGPSSimVars` |
+| `L:KLN90B_HeadingInput` | bool | Overrides `Input.HeadingInput`. Takes effect only where `panel.xml` configured the heading with `Input.Airdata.IsInterfaced` true: without both, the heading stays off whatever the LVar says |
 
-The unit seeds `L:KLN90B_ObsSource`, `L:KLN90B_WriteGpsSimvars` and, when the name has an index,
+The unit seeds `L:KLN90B_ObsSource`, `L:KLN90B_WriteGpsSimvars`, `L:KLN90B_HeadingInput` (true only when `panel.xml`
+configures the heading with the air data computer) and, when the name has an index,
 `L:KLN90B_ElectricitySimVarIndex` with the `panel.xml` values at its boot, so an aircraft writes them only to change
 them.
 
@@ -137,6 +139,11 @@ them.
   Switched on, it claims the GPS and writes the null state of the GPS SimVars once. While the unit is disabled a
   switch is only recorded, and the resume acts on it.
 - **`L:KLN90B_ObsSource`** takes effect at the unit's next read of the indicator.
+- **`L:KLN90B_HeadingInput`** takes effect at the next poll: the heading is then read, or not, from the next
+  calculation on. It cannot switch on a heading that `panel.xml` did not configure: the KLN 89 takes its heading only
+  inside the air data of its RS-232 input (IM 2-68), so without `Input.Airdata.IsInterfaced` and `Input.HeadingInput`
+  the heading stays off. With the heading gone, NAV 4 in HDG up draws north up, CAL 7 asks for the heading again and
+  the first air data page leaves its wind rows blank, each until the heading returns.
 
 ## SimVars
 
@@ -147,8 +154,22 @@ them.
 | The SimVar `Input.ElectricitySimVar` names | The aircraft's power (IM 1-1, 2-7), as a bool. The first reading after the boot applies at once; a later loss rides through a short interruption, as on the KLN 90B |
 | `GPS DRIVES NAV1` | Whether the GPS is displayed on the indicator |
 | `Nav OBS:1` or `Nav OBS:2` | The selected course, by `Input.ObsSource`, while the GPS is displayed. In OBS mode it is the OBS course, which the pilot then cannot set on the unit (4-37) |
-| `PRESSURE ALTITUDE` | The encoding altimeter, with `Input.AltimeterInterfaced` |
+| `PRESSURE ALTITUDE` | The encoding altimeter in steps of 100 ft, with `Input.AltimeterInterfaced` and no air data computer; with `Input.Airdata.IsInterfaced` the air data computer's pressure altitude, unrounded |
 | `ENG COMBUSTION:1` | Once at the start: a flight that starts with the engine running powers the unit on at once |
+| The SimVar `Input.BusVoltageSimVar` names, `ELECTRICAL MAIN BUS VOLTAGE` by default | The bus voltage in volts (P892-19, IM 1-1, 2-7), once a second while the unit is on, for SET 10 and `Low Bus Voltage` (3-67). A reading of 0 V or less, or above 99.9 V, counts as none: SET 10 shows dashes and the alert's delay does not run, so a SimVar the aircraft does not drive raises no alert. It is independent of `Input.ElectricitySimVar`, which alone switches the unit's power |
+| `AMBIENT LIGHT SENSOR` | Fictional: the photocell in the bezel (3-9), four times a second, for the display's brightness. The display follows it from SET 11's minimum at night (a value of 1 or less) to full brightness by day (2000 or more), smoothed over about 2 s. An aircraft whose sim does not provide it (MSFS 2020) reads a large value and shows full brightness |
+| With `Input.Airdata.IsInterfaced`: `AIRSPEED TRUE`, `AIRSPEED MACH`, `AMBIENT TEMPERATURE`, `TOTAL AIR TEMPERATURE` | The air data computer's TAS, Mach, SAT and TAT (RS-232 format C or D, IM A-1 to A-7), for the air data pages |
+| With `Input.Airdata.BaroSource` 1 or 2: `KOHLSMAN SETTING HG:1` or `:2` | The barometer setting the air data computer sends (RS-232 format D); ALT 1 and the Self Test page then show it read-only |
+| With the heading configured: `PLANE HEADING DEGREES GYRO`, or the SimVar `Input.HeadingInput` names | The magnetic heading (RS-232 format C or D, IM 2-68), for NAV 4's HDG up, CAL 7 and the wind of the first air data page |
+| With `Input.FuelComputer.IsInterfaced`: `NUMBER OF ENGINES` | Once at the boot: a twin's fuel pages list both engines, any other aircraft the total |
+| With `Input.FuelComputer.IsInterfaced`: `ENG FUEL FLOW PPH:n`, `GENERAL ENG FUEL USED SINCE START:n` | The fuel flow and the fuel used of each engine, converted to the fuel computer's unit (RS-232 formats A to D, IM A-1 to A-7), for OTH 7 to 10. The fuel used only with `Input.FuelComputer.FuelUsedTransmitted` |
+| With `Input.FuelComputer.FOBTransmitted`: `FUEL TOTAL QUANTITY WEIGHT EX1` | The fuel on board the fuel computer sends |
+| With `Input.FuelComputer.IsInterfaced` and no `Input.FuelComputer.FullFuel`: `FUEL TOTAL CAPACITY`, `FUEL WEIGHT PER GALLON` | Once at the boot: the aircraft's capacity, which stands in for the installer's full fuel quantity (MNT 1, IM 2-62) that `Full?` of the Fuel on Board page loads |
+| With `Input.FuelComputer.IsInterfaced` and `FOBTransmitted` false: `FUEL TOTAL QUANTITY WEIGHT` | Once, at a start with the engine running: the aircraft's fuel is entered as the pilot's fuel on board, which the pilot would have entered on the Fuel on Board page; the fuel used counts it down from there |
+
+The fuel computer converts the sim's pounds to its unit by `Input.FuelComputer.Type` for a volume. With
+`FOBTransmitted` false the pilot enters the fuel on board (on the Fuel on Board page of the start-up and on OTH 7), the
+unit keeps it over a power cycle and counts it down by the rise of the fuel used.
 
 ### Written: the GPS SimVars
 
@@ -207,6 +228,15 @@ page at the start.
             <AltimeterInterfaced>true</AltimeterInterfaced>
             <ObsSource>1</ObsSource>
             <ElectricitySimVar>CIRCUIT ON:12</ElectricitySimVar>
+            <BusVoltageSimVar>ELECTRICAL MAIN BUS VOLTAGE</BusVoltageSimVar>
+            <BusVoltageAlert>10</BusVoltageAlert>
+            <BusVoltageAlertDelay>15</BusVoltageAlertDelay>
+            <FuelComputer>
+                <IsInterfaced>false</IsInterfaced>
+            </FuelComputer>
+            <Airdata>
+                <IsInterfaced>false</IsInterfaced>
+            </Airdata>
         </Input>
         <Output>
             <WriteGPSSimVars>true</WriteGPSSimVars>
@@ -224,8 +254,20 @@ page at the start.
 | `Input.ElectricitySimVar` | a SimVar name | empty | The bool SimVar of the aircraft's power (IM 1-1, 2-7). Empty: the unit follows only its knob. A name ending in `:<index>` takes the index from `L:KLN90B_ElectricitySimVarIndex` |
 | `Output.WriteGPSSimVars` | `true`, `false` | `true` | Whether the unit writes and claims the sim's GPS SimVars. Fictional. `L:KLN90B_WriteGpsSimvars` overrides it |
 | `Output.AltitudeAlertEnabled` | `true`, `false` | `false` | Whether altitude alerting is installed (IM 2-62: the ALT ALERT pin strapped to ground disables it). Without it the unit plays no tone and lights no `L:KLN90B_AltAlert` |
+| `Input.FuelComputer.IsInterfaced` | `true`, `false` | `false` | MNT 1, fuel management system (IM 2-62). The other fuel keys without it are reported as a problem |
+| `Input.FuelComputer.Unit` | `GAL`, `IMP`, `L`, `KG`, `LB` | `GAL` | The unit of measure of the fuel computer's data (IM A-1, A-2) |
+| `Input.FuelComputer.Type` | `Avgas`, `JetA1`, `JetB` | `Avgas` | Fictional: converts the sim's pounds to volume |
+| `Input.FuelComputer.FOBTransmitted` | `true`, `false` | `true` | Whether the fuel computer has its own indicator for the fuel on board (IM 2-62); false, and the pilot enters it |
+| `Input.FuelComputer.FuelUsedTransmitted` | `true`, `false` | `true` | false = format A, which has no fuel used (IM A-1 to A-7) |
+| `Input.FuelComputer.FullFuel` | a whole number 0 to 9999 | none | MNT 1, the full fuel quantity in the unit of `Unit` (IM 2-62). Without it the aircraft's capacity is taken at the boot |
+| `Input.Airdata.IsInterfaced` | `true`, `false` | `false` | MNT 1, air data computer (IM 2-63) |
+| `Input.Airdata.BaroSource` | 0, 1, 2 | 0 | Whether the air data computer sends the barometer setting (RS-232 format D, IM A-1 to A-7): 1 or 2 the setting of altimeter 1 or 2, 0 = the pilot enters it. Without an air data computer it is reported as a problem and ignored |
+| `Input.HeadingInput` | `true`, `false`, or a SimVar name | `false` | The heading (RS-232 format C or D, IM 2-68, A-1 to A-7), `true` reading `PLANE HEADING DEGREES GYRO`. **On only with `Input.Airdata.IsInterfaced` true:** without it a problem is reported and the heading stays off. `L:KLN90B_HeadingInput` overrides it. The KLN 89 has no ARINC 429, so the KLN 90B's `Input.HeadingInterface` and `Input.Airdata.Interface` do not exist |
+| `Input.BusVoltageSimVar` | a SimVar name | `ELECTRICAL MAIN BUS VOLTAGE` | The SimVar of the bus voltage in volts (P892-19, IM 1-1, 2-7); a trailing `:<index>` is the SimVar's index |
+| `Input.BusVoltageAlert` | a number 0 to 33 | 10 | The alert voltage of the bus monitor (MNT 4, IM 2-64) |
+| `Input.BusVoltageAlertDelay` | a number 0 to 99 | 15 | The alert delay in seconds (MNT 4, IM 2-64) |
 
-Only `true` and `false` count as booleans. The keys of the air data computer and of the heading input do not exist yet.
+Only `true` and `false` count as booleans.
 
 ## What the KLN 89 does not have, and why
 
@@ -238,10 +280,10 @@ Only `true` and `false` count as booleans. The keys of the air data computer and
   themselves (`L:KLN90B_WptLight`, `L:KLN90B_MsgLight`, `GPS APPROACH MODE` 3 and, with altitude alerting,
   `L:KLN90B_AltAlert`). The KLN 90B's LVar is deprecated there too (#451).
 - **No brightness LVar, ever.** The KLN 90B has one for its external brightness knob. The KLN 89's brightness is
-  automatic, with its minimum set on its own pages.
+  automatic, by its photocell (`AMBIENT LIGHT SENSOR`, above), with its minimum set on SET 11.
 - **No times.** `GPS WP ETE`, `GPS WP ETA`, `GPS ETE` and `GPS ETA` are not written: no output of the KLN 89 carries a
   time to go or an arrival time (IM A-9 to A-12), and an autopilot does not need one.
 - **No course output.** The KLN 89 drives no course pointer, so it writes no `K:VOR1_SET` and has no override of the
   course target.
 - **Not yet:** the approach lamps ARM and ACTV outside the self test, the GPS APR switch and the FCS LOC ENG discrete
-  come with the approach modes; the heading input and the air data computer with their keys.
+  come with the approach modes.

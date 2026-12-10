@@ -1,5 +1,6 @@
 import {SimVarValueType} from "@microsoft/msfs-sdk";
 import {LVAR_ELECTRICITY_INDEX, LVAR_GPS_SIMVARS, LVAR_HEADING_INPUT, LVAR_OBS_SOURCE, LVAR_OBS_TARGET} from "../LVars";
+import {FuelType, FuelUnit} from "@klncore/inputs/FuelComputerSettings";
 import {PanelXmlReader} from "@klncore/settings/PanelXmlReader";
 
 /**
@@ -13,20 +14,6 @@ export const ELECTRICITY_INDEX = /:(\d+)$/;
  * simulation (#405)
  */
 export const DEFAULT_HEADING_SIMVAR = 'PLANE HEADING DEGREES GYRO';
-
-export const enum FuelUnit {
-    GAL = "GAL",
-    IMP = "IMP",
-    L = "L",
-    KG = "KG",
-    LB = "LB",
-}
-
-export const enum FuelType {
-    AVGAS = "Avgas",
-    JET_A1 = "JetA1",
-    JET_B = "JetB",
-}
 
 /**
  * The interface a device is wired to, when the real unit can take it on more than one (#451). The Interconnect routes

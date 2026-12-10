@@ -34,12 +34,16 @@ aircraft's `panel.xml` (it needs the aircraft's `kln_short_beep` sound), SET 9 s
 its tones around the selected altitude and lights the alert lamp output. The calculator pages CAL 1 to 8 plan a trip
 between two waypoints, from the present position or along a flight plan, with its time and the fuel it needs, set an
 alarm, count the time since the power-on, and work out the pressure and density altitude, the true airspeed, the wind
-and the sunrise and sunset at a waypoint. The unit writes the sim's GPS SimVars, so an
-autopilot in GPS mode follows the Direct To and the plan, and the outputs of the real unit: the TO/FROM flag, the RMI
-bearing, the
-WPT, MSG and altitude alert annunciators and the self test's values. It follows the aircraft's power, can be
-hot-swapped, and takes
-runtime overrides; [docs/aircraft-interface.md](docs/aircraft-interface.md) lists its H events, LVars, SimVars and
+and the sunrise and sunset at a waypoint. SET 3 runs the data base update as far as a unit without a data loader
+gets, SET 10 watches the aircraft's bus voltage, SET 11 sets the minimum brightness of a display that follows the light
+in the cockpit, and OTH 6 shows the numbers of the software. With a fuel computer configured in the aircraft's
+`panel.xml`, the fuel pages show the fuel on board, the fuel required to the destination, the reserve, the endurance,
+the range, the flows and the fuel used, and the start-up asks for the fuel on board when the computer does not send
+it; with an air data computer the air data pages show the TAS, Mach, the temperatures and the pressure and density
+altitude, and its heading input gives the wind, NAV 4's heading up and CAL 7's heading. The unit writes the sim's GPS
+SimVars, so an autopilot in GPS mode follows the Direct To and the plan, and the outputs of the real unit: the TO/FROM
+flag, the RMI bearing, the WPT, MSG and altitude alert annunciators and the self test's values. It follows the
+aircraft's power, can be hot-swapped, and takes runtime overrides; [docs/aircraft-interface.md](docs/aircraft-interface.md) lists its H events, LVars, SimVars and
 `panel.xml` keys for aircraft developers. In keyboard mode the PC keyboard types into the unit, as on the KLN 90B.
 Unlike the real unit, it has no search by name. After the start-up it shows the frame of its screen: the status column,
 the page bar and the page id. The knobs walk through the page types and their pages; every page that is not named here

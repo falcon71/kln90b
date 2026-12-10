@@ -2,6 +2,7 @@ import {EventBus, Facility, HEventPublisher, SimVarValueType, UserSettingManager
 import {PowerSupply} from "@klncore/PowerSupply";
 import {AudioGenerator} from "@klncore/services/AudioGenerator";
 import {TickController} from "@klncore/TickController";
+import {BrightnessManager} from "./services/BrightnessManager";
 import {ErrorEvent, reportErrors} from "@klncore/ErrorEvent";
 import {PanelXmlErrorEvent} from "./controls/PanelXmlErrorPage";
 import {KLN89BPlatform} from "./KLN89BPlatform";
@@ -13,7 +14,7 @@ import {NearestLists} from "./data/navdata/NearestLists";
 import {NearestStateTick} from "./data/navdata/NearestStates";
 import {NearestSuaList} from "./data/navdata/NearestSuaList";
 import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
-import {Approval, KLN89BPlaneSettingsParser} from "./settings/KLN89BPlaneSettings";
+import {Approval, KLN89BPlaneSettings, KLN89BPlaneSettingsParser} from "./settings/KLN89BPlaneSettings";
 import {PageProps} from "./pages/Page";
 import {PageManager} from "./pages/PageManager";
 import {Hardware} from "./Hardware";
@@ -38,6 +39,7 @@ import {
 import {FlightplanStore, StoredFlightplans} from "@klncore/data/flightplan/FlightplanStore";
 import {UserWaypointPersistor} from "./settings/UserWaypointPersistor";
 import {Airdata} from "@klncore/inputs/Airdata";
+import {FuelComputer} from "@klncore/inputs/FuelComputer";
 import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
@@ -84,6 +86,7 @@ import {NavEvents} from "@klncore/data/navdata/NavEvents";
 import {ScratchpadMessage, showScratchpad} from "./controls/StatusColumn";
 import {CourseMessage} from "./data/CourseMessage";
 import {ModeMessages} from "./data/ModeMessages";
+import {BusMonitor} from "./data/BusMonitor";
 import {FlightTimer} from "./data/FlightTimer";
 import {SignalOutputFillterTick} from "@klncore/services/SignalOutputFillterTick";
 import {LastWaypoints} from "./data/LastWaypoints";
@@ -97,6 +100,9 @@ import {greatCircleNm} from "./data/ReferenceMeasure";
  */
 const KEY_MAIN_PLUS = 187;
 const KEY_MAIN_MINUS = 189;
+
+/** The largest fuel on board, reserve and full fuel quantity: four digits (IM 2-62) */
+const MAX_FUEL = 9999;
 
 /** How often the pending facility calls are looked at, in ms */
 const PENDING_CHECK_MS = 1000;
@@ -380,6 +386,8 @@ export class KLN89BCore {
         const interconnect = new Interconnect(planeSettings);
         const airdata = new Airdata(userSettingManager, planeSettings, interconnect);
         const indicator = new IndicatorInputs(planeSettings, interconnect);
+        const fuelComputer = new FuelComputer(planeSettings, interconnect, userSettingManager, {maxFob: MAX_FUEL});
+        this.resolveFullFuel(planeSettings, fuelComputer);
 
         //The receiver, as the KLN 90B's SensorsIn builds it. Before the power supply, which publishes no power event
         //before it exists, so that the receiver's own handler of the power event always finds it built
@@ -403,6 +411,8 @@ export class KLN89BCore {
         //After the receiver's own handler, as the KLN 90B's Sensors does: the receiver has carried its clock over the time
         //off first, and its reset saves the clock and the position
         this.bus.getSubscriber<PowerEvent>().on("powerEvent").handle(() => gps.reset());
+        //As the KLN 90B's Sensors does: an entered fuel on board is stored at a power-off and read back at a power-on
+        this.bus.getSubscriber<PowerEvent>().on("powerEvent").handle(evt => fuelComputer.reset(evt));
 
         //The sensors of the core's navigation engine: the receiver, the indicator's course and the air data in, the GPS
         //SimVars out (spec of session 8a, section 7.1), each through the port of its interface (spec of session 9, section
@@ -482,7 +492,12 @@ export class KLN89BCore {
         //The display tick of 250 ms is the KLN 90B's; the KLN 89B is assumed to have the same (TickController.ts). The
         //display ticks run from here, so that the Power-On page flashes while the boot waits; the calculations are added
         //once their services exist, as in KLN90BCore
-        this.tickController = new TickController(this.bus, [this.pageManager], [], []);
+        //The display's brightness by its photocell ticks with the display, so that the lit layer is dimmed whatever page shows
+        const brightness = new BrightnessManager(this.userSettings.getSetting("minBrightness"), () => {
+            //Real unit: fictional, the photocell in the bezel's upper left (3-9), inside the unit, so no port of Interconnect
+            return SimVar.GetSimVarValue("AMBIENT LIGHT SENSOR", SimVarValueType.Number) as number;
+        });
+        this.tickController = new TickController(this.bus, [this.pageManager, brightness], [], []);
 
         this.hEventPublisher.startPublish();
 
@@ -499,6 +514,13 @@ export class KLN89BCore {
             //transition. Only after the power-on has returned: its power event resets the receiver and cancels a
             //forced acquisition asked before. The SDK delays it until the satellites are loaded
             gps.gpsSatComputer.acquireAndUseSatellites();
+            //The fuel computer reads the stored fuel on board at that power-on; a flight that starts with the engine running
+            //takes the aircraft's actual fuel in its place, as the pilot's entry. A transmitted fuel on board is read at the tick
+            const fuelSettings = planeSettings.input.fuelComputer;
+            if (fuelSettings.isInterfaced && !fuelSettings.fobTransmitted) {
+                //Real unit: fictional, the pilot's entry on the Fuel on Board page
+                fuelComputer.enterFobAtEngineStart(fuelComputer.convertFromPounds(SimVar.GetSimVarValue("FUEL TOTAL QUANTITY WEIGHT", SimVarValueType.Pounds)));
+            }
         }
 
         const facilityRepository = KLNFacilityRepository.getRepository(this.bus, MAX_USER_WAYPOINTS);
@@ -607,6 +629,9 @@ export class KLN89BCore {
         //session 15, section 9)
         const timezones = new Timezones(userSettingManager);
         const calTimers = new CalTimers(memory.cal, clock, this.messageHandler, () => timezones.current().offsetMinutes());
+        //3-67: the bus voltage monitor; its message is lasting and computed in its tick, before the handler reads it
+        const busMonitor = new BusMonitor(planeSettings, interconnect, userSettingManager.getSetting('busAlertEnabled'), () => gps.timeZulu.getTimestamp());
+        this.messageHandler.persistentMessages.push(busMonitor.message);
 
         const readyProps: PageProps = {
             bus: this.bus,
@@ -619,6 +644,7 @@ export class KLN89BCore {
             clock: clock,
             timezones: timezones,
             airdata: airdata,
+            fuelComputer: fuelComputer,
             indicator: indicator,
             database: new Database(() => clock.now()),
             facilityLoader: facilityLoader,
@@ -640,6 +666,7 @@ export class KLN89BCore {
             msa: msa,
             altitudeMinimums: altitudeMinimums,
             trip: trip,
+            busMonitor: busMonitor,
             calTimers: calTimers,
         };
 
@@ -654,7 +681,8 @@ export class KLN89BCore {
         //The navigation engine after the inputs and the nearest lists, in the KLN 90B's order, then NAV 3's flight timer, the
         //course messages and the messages; the D-bar output at 16 Hz
         this.tickController.addCalculations([
-            new InputsTick(indicator, gps, airdata, magvar),
+            new InputsTick(indicator, gps, airdata, fuelComputer, magvar),
+            busMonitor,
             //CAL 3's Elapsed and the alarm's expiry right after the receiver has stepped the clock (design of session 15, section 9)
             calTimers,
             //CAL 1 and CAL 2 follow P.Pos at the receiver's new position, while one of them shows (design of session 15, section 8.2)
@@ -754,6 +782,22 @@ export class KLN89BCore {
         } finally {
             window.clearTimeout(timer);
         }
+    }
+
+    /**
+     * A full fuel quantity the aircraft's configuration leaves out is the aircraft's capacity in the unit of the fuel
+     * computer, rounded to whole units and capped at four digits, written back on the settings object. Without a fuel
+     * computer nothing reads it
+     */
+    private resolveFullFuel(planeSettings: KLN89BPlaneSettings, fuelComputer: FuelComputer): void {
+        const fuel = planeSettings.input.fuelComputer;
+        if (!fuel.isInterfaced || fuel.fullFuel !== null) {
+            return;
+        }
+        //Real unit: fictional, the installer's full fuel quantity (MNT 1, second page, IM 2-62), taken from the aircraft
+        const gallons = SimVar.GetSimVarValue("FUEL TOTAL CAPACITY", "gallons");
+        const poundsPerGallon = SimVar.GetSimVarValue("FUEL WEIGHT PER GALLON", SimVarValueType.Pounds);
+        fuel.fullFuel = Math.min(Math.round(fuelComputer.convertFromPounds(gallons * poundsPerGallon)), MAX_FUEL);
     }
 
     /**

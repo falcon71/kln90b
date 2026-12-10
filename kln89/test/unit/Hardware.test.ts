@@ -25,6 +25,7 @@ describe('the LVars', () => {
             LVAR_GPS_SIMVARS: 'L:KLN90B_WriteGpsSimvars',
             LVAR_ALERT_VOLUME: 'L:KLN90B_AlertVolume',
             LVAR_ALT_ALERT: 'L:KLN90B_AltAlert',
+            LVAR_HEADING_INPUT: 'L:KLN90B_HeadingInput',
         });
     });
 });
