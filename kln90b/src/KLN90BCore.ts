@@ -548,7 +548,7 @@ export class KLN90BCore {
             this.messageHandler.addMessage(new OneTimeMessage(["USER DATA LOST"]));
         }
 
-        const sidstar = new SidStar(facilityLoader, sensors);
+        const sidstar = new SidStar(facilityLoader, sensors.in.gps);
 
         const approachesInstalled = this.planeSettings.input.externalSwitches.appArmSwitchInstalled; //#479: APT 8 (3-49)
         this.platform.getRouteManager().then(manager => {

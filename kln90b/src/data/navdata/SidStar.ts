@@ -29,11 +29,11 @@ import {
 } from "@microsoft/msfs-sdk";
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType, ProcedureInformation} from "@klncore/data/flightplan/Flightplan";
 import {Degrees, NauticalMiles} from "@klncore/data/Units";
-import {roundBearing} from "../Coordinates";
+import {roundBearing} from "@klncore/data/navdata/Bearing";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {padInt} from "@klncore/data/NumberFormat";
-import {Sensors} from "../../Sensors";
-import {NavPageState} from "../VolatileMemory";
+import {NavGps} from "@klncore/data/navdata/NavSensors";
+import {NavState} from "@klncore/data/NavState";
 import {buildIcaoWithAirport, isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
 import {ArcData} from "@klncore/data/flightplan/ArcData";
 
@@ -49,7 +49,7 @@ export class SidStar {
 
 
 
-    public constructor(private readonly facilityLoader: FacilityClient, private readonly sensors: Sensors) {
+    public constructor(private readonly facilityLoader: FacilityClient, private readonly gps: NavGps) {
     }
 
     /**
@@ -190,19 +190,19 @@ export class SidStar {
     /**
      * 6-17. Scan was pulled from the Super NAV 5 page to recalculate the arc entry based on the current track
      */
-    public static recalculateArcEntryData(leg: KLNFlightplanLeg, sensors: Sensors): ArcData | null {
+    public static recalculateArcEntryData(leg: KLNFlightplanLeg, gps: NavGps): ArcData | null {
         const arcData = leg.arcData!;
 
-        const track = sensors.in.gps.getTrackTrueRespectingGroundspeed();
+        const track = gps.getTrackTrueRespectingGroundspeed();
         if (track === null) {
             return null;
         }
 
-        const to = new GeoPoint(sensors.in.gps.coords.lat, sensors.in.gps.coords.lon);
+        const to = new GeoPoint(gps.coords.lat, gps.coords.lon);
         to.offset(track, UnitType.NMILE.convertTo(1000, UnitType.GA_RADIAN));
 
         const aircraftPath = new GeoCircle(new Float64Array(3), 0);
-        aircraftPath.setAsGreatCircle(sensors.in.gps.coords, to);
+        aircraftPath.setAsGreatCircle(gps.coords, to);
 
         const intersections: Float64Array[] = [];
 
@@ -212,8 +212,8 @@ export class SidStar {
             const p = new GeoPoint(0, 0);
             return p.setFromCartesian(int);
             })
-            .filter(p => Math.abs(NavMath.diffAngle(sensors.in.gps.coords.bearingTo(p), track)) <= 90) //We look at the intersections of two great circles. The closest intersection may actually be behind the plane
-            .sort((a, b) => a.distance(sensors.in.gps.coords) - b.distance(sensors.in.gps.coords)) //Max two, we want the closest one in front of the plane
+            .filter(p => Math.abs(NavMath.diffAngle(gps.coords.bearingTo(p), track)) <= 90) //We look at the intersections of two great circles. The closest intersection may actually be behind the plane
+            .sort((a, b) => a.distance(gps.coords) - b.distance(gps.coords)) //Max two, we want the closest one in front of the plane
         ;
 
         //getArcEntryData reverses the circle of every arc that is not a left-hand one, which turns its radius into pi minus the radius
@@ -289,7 +289,7 @@ export class SidStar {
     /**
      * 3-32, 6-18
      */
-    public static getVorIfWithin30NMOfArc(navState: NavPageState, fpl0: Flightplan): VorFacility | null {
+    public static getVorIfWithin30NMOfArc(navState: NavState, fpl0: Flightplan): VorFacility | null {
         const fplIdx = navState.activeWaypoint.getActiveFplIdx();
         if (fplIdx === -1) {
             return null;
@@ -908,7 +908,7 @@ export class SidStar {
 
         //Entry based on current position
         const entryPoint = new GeoPoint(0, 0);
-        circle.closest(this.sensors.in.gps.coords, entryPoint);
+        circle.closest(this.gps.coords, entryPoint);
 
         let radial = vorPoint.bearingTo(entryPoint);
         const dist = UnitType.METER.convertTo(convertedLeg.leg.rho, UnitType.NMILE);

@@ -5,7 +5,7 @@ import {
 } from '@microsoft/msfs-sdk';
 import {RunwayChoice, SidStar} from '../../../../src/data/navdata/SidStar';
 import {KLNFixType, KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
-import {Sensors} from '../../../../src/Sensors';
+import {NavGps} from '@klncore/data/navdata/NavSensors';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, sid, star} from '@klncore/testing/navdata/procedures';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
@@ -155,7 +155,7 @@ describe('SidStar.getRunwayChoices (#409, 6-22 figure 6-35)', () => {
     const c = intersection('RWYAC', 47.3, 8.3);
     const abc = vor('ABC', 47.3, 8.5);
     const sidStar = new SidStar(new MemoryFacilityClient([]) as any,
-                                {in: {gps: {coords: new GeoPoint(47, 8)}}} as any);
+                                {coords: new GeoPoint(47, 8)} as any);
     const rw = (r: RunwayTransition) => RunwayUtils.getRunwayNameString(r.runwayNumber, r.runwayDesignation, true, 'RW');
     const names = (c: RunwayChoice[]) => c.map(e => [e.name, e.members.map(rw)]);
     const ofSid = (p: Procedure) => sidStar.getRunwayChoices(p, KLNLegType.SID, null);
@@ -368,8 +368,8 @@ describe('SidStar.recalculateArcEntryData (9ce23bf, f4f5395, 1ef2a35)', () => {
         return {arcData: {beginRadial, endRadial, turnDirection, vor: vor('ABC', 0, 0), endFacility: arcEnd, circle, entryFacility: oldEntry, entryTerminal}} as unknown as KLNFlightplanLeg;
     }
 
-    function sensorsAt(lat: number, lon: number, track: number | null): Sensors {
-        return {in: {gps: {coords: new GeoPoint(lat, lon), getTrackTrueRespectingGroundspeed: () => track}}} as unknown as Sensors;
+    function sensorsAt(lat: number, lon: number, track: number | null): NavGps {
+        return {coords: new GeoPoint(lat, lon), getTrackTrueRespectingGroundspeed: () => track} as unknown as NavGps;
     }
 
     // 3 NM south and 5 NM east of the VOR, track 000. The meridian meets the arc at latitude +-0.1440798 (8.66 NM
@@ -524,7 +524,7 @@ describe('SidStar conversion of procedures to KLN legs', () => {
 
     const sidStar = (facs: Facility[], where: { lat: number; lon: number }) =>
         new SidStar(new MemoryFacilityClient(facs) as any,
-                    {in: {gps: {coords: new GeoPoint(where.lat, where.lon)}}} as any);
+                    {coords: new GeoPoint(where.lat, where.lon)} as any);
     const convert = (facs: Facility[], where: { lat: number; lon: number }, apt: AirportFacility, app: ApproachProcedure) =>
         sidStar(facs, where).getKLNApproachLegList(apt, app, app.transitions[0]);
     /** The radius in NM of the circle of a leg's arc; the circle's radius is a great-arc radian (geo.ts: EARTH_RADIUS_NM) */
@@ -752,7 +752,7 @@ describe('SidStar conversion of procedures to KLN legs', () => {
             const {app, facs} = arcApproachE(LEFT, 270, 180, 10);
             const where = at(275, 20);
             const legs = await convert(facs, where, kprc, app);
-            const sensors = {in: {gps: {coords: new GeoPoint(where.lat, where.lon), getTrackTrueRespectingGroundspeed: () => 95}}} as any;
+            const sensors = {coords: new GeoPoint(where.lat, where.lon), getTrackTrueRespectingGroundspeed: () => 95} as any;
 
             const data = SidStar.recalculateArcEntryData(legs[0], sensors);
 
@@ -785,7 +785,7 @@ describe('SidStar conversion of procedures to KLN legs', () => {
             const {app, facs} = arcApproach(turn, from, to);
             const where = at(225, 20);
             const legs = await convert(facs, where, kprc, app);
-            const sensors = {in: {gps: {coords: new GeoPoint(where.lat, where.lon), getTrackTrueRespectingGroundspeed: () => 45}}} as any;
+            const sensors = {coords: new GeoPoint(where.lat, where.lon), getTrackTrueRespectingGroundspeed: () => 45} as any;
 
             const data = SidStar.recalculateArcEntryData(legs[0], sensors)!;
 
@@ -812,7 +812,7 @@ describe('SidStar conversion of procedures to KLN legs', () => {
             });
             const where = at(225, 20);
             const legs = await convert([abcE, arcbg, arcen, fafaa, mapaa, kprc], where, kprc, app);
-            const sensors = {in: {gps: {coords: new GeoPoint(where.lat, where.lon), getTrackTrueRespectingGroundspeed: () => 45}}} as any;
+            const sensors = {coords: new GeoPoint(where.lat, where.lon), getTrackTrueRespectingGroundspeed: () => 45} as any;
 
             const data = SidStar.recalculateArcEntryData(legs[0], sensors)!;
 
@@ -1364,7 +1364,7 @@ const WORLD: Facility[] = [kprc, iafaa, ifaaa, fafaa, mapaa, misaa, mahaa, hldaa
 const FAR = {lat: 48, lon: 9};
 
 const sidStar = (facs: Facility[] = WORLD) =>
-    new SidStar(new MemoryFacilityClient(facs) as any, {in: {gps: {coords: new GeoPoint(FAR.lat, FAR.lon)}}} as any);
+    new SidStar(new MemoryFacilityClient(facs) as any, {coords: new GeoPoint(FAR.lat, FAR.lon)} as any);
 const convertApp = (app: ApproachProcedure, iafIdx: number | null = 0, apt: AirportFacility = kprc) =>
     sidStar().getKLNApproachLegList(apt, app, iafIdx === null ? null : app.transitions[iafIdx]);
 
@@ -1849,7 +1849,7 @@ describe('DME arcs in the conversion', () => {
     const convertAt = (app: ApproachProcedure, radial: number) => {
         const from = pointFrom({lat: abc.lat, lon: abc.lon}, radial, 20);
         return new SidStar(new MemoryFacilityClient(facs) as any,
-                           {in: {gps: {coords: new GeoPoint(from.lat, from.lon)}}} as any)
+                           {coords: new GeoPoint(from.lat, from.lon)} as any)
             .getKLNApproachLegList(kprc, app, app.transitions[0]);
     };
 
