@@ -20,7 +20,7 @@ const TEXTS: AirspaceAlertTexts = {
 };
 
 // KLN 90B 3-40: the alert looks 10 minutes ahead and 2 NM around; the search covers that circle and the way flown until the next one (#570)
-describe("the alert's search circle (3-40, #570)", () => {
+describe("the alert's search circle (KLN 90B 3-40, #570)", () => {
     it('is the aircraft and 5 NM at rest', () => {
         const out = new GeoPoint(0, 0);
 
@@ -42,7 +42,7 @@ describe("the alert's search circle (3-40, #570)", () => {
 });
 
 // The messages answer from flags that the alert computes in its own tick, which runs before the message handler's
-describe('the alert\'s messages answer from flags (3-40, #412, #523)', () => {
+describe('the alert\'s messages answer from flags (KLN 90B 3-40, #412, #523)', () => {
     const square: [number, number][] = [[47.1, 7.9], [47.1, 8.1], [46.9, 8.1], [46.9, 7.9]];
     const INSIDE = {lat: 47.0, lon: 8.0};
     const OUTSIDE = {lat: 48.0, lon: 8.0};

@@ -22,7 +22,8 @@ airports and special use airspaces, the declutter, its status row 3 of groundspe
 scan through FPL 0 that sets the Direct To default), OTH 1 (receiver state, GPS altitude, position error), OTH 2 (the
 satellites, with the pilot's deselection), SET 1 (the
 position by coordinates or by a waypoint's ident), SET 2 (date, time, zone, the magnetic variation), SET 3 (the data
-base update, as far as `Data Loader Not Ready`), SET 5 (the first character of an ident entry), SET 8 (units), SET 10
+base update, as far as `Data Loader Not Ready`), SET 5 (the first character of an ident entry), SET 7 (the airspace
+alert and its vertical buffer), SET 8 (units), SET 10
 (the bus voltage monitor), SET 11 (the display's minimum brightness), SET 12 (the page of fictitious settings, with
 fast GPS acquisition), APT 1
 to 6 (the airport, its runways, frequencies and remarks), VOR, NDB and INT 1 and 2, USR 0 to 3 (the user waypoints:
@@ -134,15 +135,20 @@ message page, and the messages so far are the course after a Direct To and at a 
 the course is not read), `Adj Nav Crs to` (while the read course is off the desired track), `OBS Waypoint > 200nm`,
 the messages of the magnetic variation (those of a manual value only once one was set since the power-on),
 `Vnv Alert`, `Altitude Fail` (approved for IFR without an altitude input), `Timer Expired`, `Low Bus Voltage`,
-`Airspace Alert` and `Inside SUA` (the core's airspace alert with the texts of the trainer's program), the
+`Airspace Alert` and `Inside SUA` (the core's airspace alert: about 10 minutes before the track enters a special use
+airspace or within 2 NM of one, and while inside it, stretched up and down by SET 7's buffer), `Data base Outdated`
+(the data base expiring while the unit is on), `Recycle Power to Use` (a date entered on SET 2 across the data base's
+effective date), `RAIM Not Available` and `Bad Satellite Geometry` en route, the
 full remark store, a last active waypoint or a plan's waypoint that is gone, the stored user data that did not parse
-(`User Data Base Lost`) and the failed self test of a hung boot.
+(`User Data Base Lost`) and the failed self test of a hung boot. Every built message and scratchpad text is the
+trainer program's ("The target").
 The date, the time offset, the zone, the last position, the units, the SET 5 character, the last waypoint of each
 waypoint page, the user waypoints, the remarks, the criteria of SET 6, the last active waypoint, the flight plans,
 the choice of SET 4, NAV 4's range, orientation, VOR and airport layers and row 3 choice, SET 9's alert, warn band and
 volume, ALT 2's groundspeed and entered indicated altitude, and the inputs of CAL 1, 2 and 4 to 7 (the trip with its
 waypoints, groundspeed, fuel flow and reserve, CAL 4's altitude and barometer, the pressure altitude, temperature and
-CAS of CAL 5 and 6, CAL 7's TAS and heading), SET 10's alert switch, SET 11's minimum brightness, and the fuel on
+CAS of CAL 5 and 6, CAL 7's TAS and heading), SET 7's alert switch and buffer, SET 10's alert switch, SET 11's minimum
+brightness, and the fuel on
 board the pilot entered with the fuel reserve are kept over a power cycle; the mode, the OBS course
 and the CDI scale start afresh at every power-on (Leg, 5.0 NM), and so do VNAV and ALT 2's other inputs, CAL 3's alarm
 and elapsed time, CAL 8 and the page shown within CAL, and the manual variation survives a power-off of 5 minutes or
@@ -233,6 +239,23 @@ document of `docs/`, not only in the roadmap.
   stands for a unit the pilot has set up, and the KLN 89 has no message that asks for it.
 - **From the KLN 90B, beyond the guide:** keyboard input, the EFB import and export of the route, the mirror of FPL 0
   in the sim's flight planner, hot swapping, and fast GPS acquisition on a page of fictitious settings.
+- **The trainer's program is the source of every message and scratchpad text** (design of session 17, section 8):
+  `Kln89.exe`, read from the VM's disk image (`docs/kln89-trainer-data/2026-12-06/report-session-8b-remarks.md` says
+  how), holds every message with its format and every scratchpad text in two rows of six cells. It is the unit's
+  software, so it beats the guide's figures and texts: a format such as `%5.5s` or `%u` settles a padding and an
+  alignment no figure shows. The audit of session 17 checked every built text against it (the roadmap's block 17 has
+  the table). Its fourth line of the airspace messages, the controlling facility, is left out (#210).
+- **The messages that wait for the failure system:** a message of appendix B that only a failure raises is not built
+  before the failure system: the failed lamp drivers and outputs (`APR Annunciator Fail`, the guide's `APR ACTV`, and
+  `APR ARM`, `MSG` and `WPT Annunciator Fail`, the `Check ... Annunciator` messages, `NAV Super Flag Failure`),
+  `Check Real Time Clock`, `GEN RS-232 Data In Error` and `No GEN RS-232 In Data` (the sim's data always arrives whole),
+  `No GPS Receiver Data`, `RCVR HW Error` and `RAIM Position Error` (the receiver and a faulty satellite),
+  `Internal Battery Low` and `User Data Lost` (the battery), the program's `Using Emergency Battery`, and
+  `Altitude Fail` of a failed encoder. Nothing in the unit can raise them until something can fail.
+- **The two messages of a moved waypoint are not possible:** `Position of _____ has Changed` and `Positions of Other
+  WPTs Have Changed` (B-4) need the position a stored plan or the last active waypoint had, and the unit stores a
+  waypoint by its ICAO only, the KLN 90B's format, and loads it from the data base, so a waypoint the data base moved
+  cannot be told from one that stayed (design of sessions 10 and 11). The KLN 90B has neither message either.
 - **The failure system of the KLN 90B comes after the first release.** Engine code in the core keeps its failure
   hooks; until then the KLN 89 passes in a source in which nothing fails.
 
@@ -316,8 +339,9 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   repository's changes: a search at the next calculation tick, and no waypoint the repository no longer holds in the
   meantime; the APT list filters again when the altitude unit of SET 8 changes) and `nearestSua`
   (`data/navdata/NearestSuaList.ts`: the five nearest special use airspaces around `gps.coords`, through a boundary
-  session of its own, every 16 s, the order set only by a search; the types and names by `data/navdata/SuaRules.ts`, the
-  sim's copies and sectors grouped into areas by the core's `AirspaceAreas` with the unit's `SUA_SECTOR_KEY`). **Its
+  session of its own, every 16 s, the order set only by a search; the types by the core's `SuaRules.ts` and the names by
+  `data/navdata/SuaTexts.ts`, the sim's copies and sectors grouped into areas by the core's `AirspaceAreas` with the
+  unit's `SUA_SECTOR_KEY`). **Its
   radius adapts,** because the sim hands an answer over in one piece and stalls the frame in proportion to its size (a
   first answer at 100 NM around London stalled about half a second): 25 NM at every power-on and after a jump of more
   than 10 NM, doubled at once while fewer than five areas lie within it, up to 200 NM, and halved when the fifth lies
@@ -425,7 +449,9 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   that the brightness follows the photocell whatever page shows. The calculation tick of 1 s runs `InputsTick`, in the
   KLN 90B's order: the core's `IndicatorInputs` (the indicator, then the heading), the receiver, and then
   `KLN89BMagvar` at the receiver's new position, with the air data and the fuel computer in between in the KLN 89's own
-  order (`InputsTick.ts`: `Airdata`, then the core's `FuelComputer`; the KLN 90B ticks the fuel computer first); after it `BusMonitor`, then
+  order (`InputsTick.ts`: `Airdata`, then the core's `FuelComputer`; the KLN 90B ticks the fuel computer first); after
+  it `forcedFixSide`, which takes the side of the data base's effective date of a start with the engine running once
+  its forced fix has come, then `BusMonitor`, then
   `CalTimers`, which sees this second's clock, and `Trip`, which follows `P.Pos` to the receiver's new position, then
   the core's `AltAlert` (the altitude alert, over `memory.altAlert` and ALT 2's selected altitude), the five nearest
   lists, each a calculation tickable that refreshes bearing and distance and searches when its period is up or a search
@@ -435,7 +461,8 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   `data/navdata/AirspaceAlertTexts.ts`, which take SET 8's altitude unit and which the alert gives an open message
   again at each check), then `Vnav`, which reads this second's distances, `VnavAlert` and `AltitudeMinimums`, NAV 3's flight
   timer (`data/FlightTimer.ts`), the course message (`data/CourseMessage.ts`), the lasting messages of the modes and the
-  variation (`data/ModeMessages.ts`), and last the message handler. The signal tick of 16 Hz writes
+  variation (`data/ModeMessages.ts`), the core's data base and RAIM messages, and last the message handler. The signal
+  tick of 16 Hz writes
   `GPS WP CROSS TRK`
   through the core's `SignalOutputFilter`. The inputs read through the unit's `Interconnect` (`src/Interconnect.ts`, the
   ports of the KLN 89's connector, none of which fails). The loops run only while the unit is powered, and so also while the
@@ -594,7 +621,13 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
       `Altitude Fail` (B-1, IM 2-71), a constant of the configuration (approved for IFR without
       `Input.AltimeterInterfaced`) listed from the approval of `Ok?` on; `Vnv Alert` is a one-time message of
       `data/VnavAlert.ts`, a calculation tickable after `Vnav` (below), and `Timer Expired` one of `CalTimers`;
-      `Low Bus Voltage` / `Check Charging System` is the lasting message of `BusMonitor` (above); APT 6
+      `Low Bus Voltage` / `Check Charging System` is the lasting message of `BusMonitor` (above); `Airspace Alert` and
+      `Inside SUA` are the messages of the core's airspace alert, which answer from flags the alert sets in its tick;
+      `Data base Outdated`, `RAIM Not Available` and `Bad Satellite Geometry` are the core's lasting messages with the
+      program's texts (`KLN89BCore`), whose conditions they compute in their own tick; `Recycle Power to Use` is a
+      one-time message SET 2 posts (`data/RecycleMessage.ts`) when an entered date crosses the data base's effective
+      date away from the side of the power-on's date (`memory.dbEffectiveAtPowerOn`, taken at every power-on, at the
+      Initialization page's `Ok?` and after the forced fix of a start with the engine running); APT 6
       and USR 3 list the message of a full remark store beside the scratchpad (`RemarkRows.ts`); the boot posts
       `WPT xxxxx Deleted` (the last active waypoint, a plan's waypoint), `Other WPTs Deleted`, `User Data Base Lost`
       and the message of a failed self test.
@@ -673,6 +706,10 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
       walks the type's pages and their screens (a one-slot type wraps its screens, `PageTreeController.moveSubpage`),
       the pulled one scans FPL 0, and the page id has the `+` by the shown page's screens (`ACT 1`, `ACT+5`).
     - `Set4Page` (slot SET 4) switches the core's `turnAnticipation` with a `KnobSelect` of `ENABLED` and `DISABLED`.
+    - `Set7Page` (slot SET 7, 3-70): `SUA ALERT`, a `KnobSelect` of `DISABLED` and `ENABLED` over the core's
+      `airspaceAlertEnabled`, and with `ENABLED` `Buffer:` with the plus-minus sign and a `StepField` of five digits
+      (`airspaceAlertBuffer`, 0 to 99900 ft by 100, or 0 to 30440 m by 10, stored in feet), both wrapping. The cells
+      are measured from figures 3-204 to 3-206.
     - `Set9Page` (slot SET 9, 4-14 to 4-16): `Alert` (a `KnobSelect` of `OFF` and `ON`), and with ON `Warn` (200 to
       900 ft by 100, or 60 to 270 m by 10, stored in feet) and `Volume` (00 to 99), both `StepField`s that wrap; the
       core's settings `altAlertEnabled`, `altAlertWarn` and `altAlertVolume`. Without `Output.AltitudeAlertEnabled` it
@@ -768,7 +805,8 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   `calTripPlan` (0), `calTripFrom` and `calTripTo` (a V2 ICAO, empty for none) with `calTripFromPPos` and
   `calTripToPPos` (false), and `calTripGs`, `calFuelFlow` and `calReserve` (0); CAL 4's `cal4Ind` (0, feet) and
   `cal4Baro` (29.92 inHg); `calPrs` (0, feet), `calTempNegative` (false), `calTempMagnitude` and `calCas` (0, knots),
-  which CAL 5 and CAL 6 share; CAL 7's `cal7Tas` (knots) and `cal7Heading` (magnetic), 0 each; SET 10's
+  which CAL 5 and CAL 6 share; CAL 7's `cal7Tas` (knots) and `cal7Heading` (magnetic), 0 each; SET 7's
+  `airspaceAlertEnabled` (true) and `airspaceAlertBuffer` (500 ft), names of the core's type, SET 10's
   `busAlertEnabled` (false) and SET 11's `minBrightness` (4), the fuel on board the pilot entered with its countdown's
   sample, `fuelOnBoard` (0, in the fuel computer's unit) and `fuelUsedSample` (-1 for none), names of the core's type,
   and the reserve of OTH 7 and OTH 8, `fuelReserve` (0), all kept because the trainer kept them over a relaunch

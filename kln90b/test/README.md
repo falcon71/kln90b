@@ -923,7 +923,8 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
   `GpsAcquisition.test.ts` holds these fields. After an
   upgrade run `test/render/GpsAcquisition.test.ts` first. The harness also relies on these SDK
   internals, and after an upgrade a change in one of them shows up as a confusing harness error, not as a named check:
-    - the boundary search: `NearestLodBoundarySearchSession` builds its `LodBoundary` objects in a throttled queue on
+    - the boundary search: `NearestLodBoundarySearchSession`, and the core airspace alert's `buildBoundaries` over the
+      SDK's `ThrottledTaskQueueProcess` (#583), build their `LodBoundary` objects in a throttled queue on
       `requestAnimationFrame` (the airspace tests advance the fake clock for it), and a facility with `lods: []` makes
       LOD 0 the exact ring (`klncore/testing/navdata/airspaces.ts`);
     - the SDK singletons `resetSingletons` (`singletons.ts`) clears by name through `clearStaticCaches` of

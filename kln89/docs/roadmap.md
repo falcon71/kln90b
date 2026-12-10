@@ -256,6 +256,8 @@ The trainer record has the details and the dates. In brief, so that no session s
 - **Fuel and air data:** the trainer feeds no fuel flow, no fuel used and no air data, so every computed value of the
   fuel and air data pages reads as dashes, and it has no heading input; it has no data loader either, so SET 3 never
   gets past `In progress...` there.
+- **The receiver:** the trainer simulates no satellites (OTH 1 `State -----`, OTH 2 dashed), so no acquisition, no
+  RAIM and no sky search can be raised there (2026-12-10).
 - **Kept data:** the trainer does not model the time a unit is off, so a rule that depends on how long the power was
   off (the 5 minutes of 4-47) comes from the guide. What it keeps over a relaunch, the unit keeps (CLAUDE.md, "The
   target"; the maintainer, 2026-12-09).
@@ -284,7 +286,7 @@ design says that it is one.
 | 14 | Altitude pages, altitude alerting and VNAV | done, 2026-12-09 |
 | 15 | Calculator pages | done, 2026-12-09 |
 | 16 | The remaining SET and OTH pages | done, 2026-12-10 |
-| 17 | Airspace alerting and the message audit | open |
+| 17 | Airspace alerting and the message audit | done, 2026-12-10 |
 | 18 | Loading approaches | open |
 | 19 | Flying approaches | open |
 | 20 | SID and STAR | open |
@@ -1966,14 +1968,241 @@ roadmap's block:
 
 ### 17. Airspace alerting and the message audit
 
+**Done 2026-12-10** on the branch `kln89-session-17`. The design is
+[docs/superpowers/specs/2026-12-10-session-17-airspace-messages-design.md](superpowers/specs/2026-12-10-session-17-airspace-messages-design.md),
+the plan [docs/superpowers/plans/2026-12-10-session-17-airspace-messages.md](superpowers/plans/2026-12-10-session-17-airspace-messages.md),
+and [docs/architecture.md](architecture.md) describes what was built (Core 2, 4, 6, 11 and 12, UI 7 to UI 9 and
+UI 13). **The maintainer widened the session for the KLN 90B:** both units run one airspace alert in the core, and the
+KLN 90B's alert bugs that the move carried were fixed on the way. The core changed first, each change a commit of its
+own:
+
+- **The cuts:** the KLN 90B's `AIRSPACE ALERT` and `INSIDE SPC USE AIRSPACE` answer from flags its alert computes in
+  its tick; the alert was cut free of its unit (the core's settings `airspaceAlertEnabled` and `airspaceAlertBuffer`,
+  the receiver and the air data in place of `Sensors`, its texts in `kln90b/src/data/navdata/AirspaceAlertTexts.ts`).
+  Then `DATA BASE OUT OF DATE`, `RAIM NOT AVAILABLE` and `BAD SATELLITE GEOMETRY / SEE EPE` were cut free of their
+  texts, their conditions computed in a calculation tick; the KLN 90B builds its `Database` where it did before, and
+  the data base message takes it through a getter.
+- **The moves:** the alert with its two message classes to `klncore/src/data/navdata/AirspaceAlert.ts`, its state on
+  the core's `NavState` (`airspaceWarned`, `airspaceEntered`); the SUA rules of the KLN 89 to
+  `klncore/src/data/navdata/SuaRules.ts` (the KLN 89 keeps its formatting in `data/navdata/SuaTexts.ts`); the data base
+  and RAIM messages to `klncore/src/data/navdata/DatabaseOutOfDateMessage.ts` and
+  `klncore/src/data/ReceiverIntegrityMessages.ts`, and the core's `Database` gained the cycle's effective date
+  (`effective`, `isEffective`). Every cut and move passed the KLN 90B's tests unchanged but for the lines named under
+  "Existing tests changed".
+- **The fixes of the KLN 90B,** each a `fixes` commit, which also hold for the KLN 89: #583 (a fresh session's search
+  circle grows in steps, so that no answer of the sim stalls the frame), #582 (TMAs and CTAs in the alert and the TRI
+  lists by the core's SUA rules), #573 (a Class B, C, TMA or CTA takes the ceiling of all its sectors, through a second
+  search around each cylinder area) and #574 (the alert decides on the position, track and groundspeed its circle was
+  built for). After the benchmark, `references #583`: the alert handles an answer of the sim within the frame budget.
+  Two new bugs of both units are pinned with `it.fails` in the core: #584 (the alert stops for good after one failed
+  search) and #585 (an answer that comes after the alert was switched off still posts).
+
+The KLN 89 then has its alert, `Airspace Alert` and `Inside SUA` with the texts of the trainer's program
+(`data/navdata/AirspaceAlertTexts.ts`), SET 7 (`pages/Set7Page.tsx`), `Data base Outdated`, `Recycle Power to Use`
+(`data/RecycleMessage.ts`, posted by SET 2), `RAIM Not Available` and `Bad Satellite Geometry`, a flight into a
+special use airspace (`test/flight/AirspaceAlert.test.ts`), and its built message and scratchpad texts checked
+against the trainer's program (the audit, below). Against the plan and the roadmap's block:
+
+- **For the maintainer at the close:**
+    - **The released KLN 90B** changes by #583, #582, #573 and #574 only. Visible to a pilot: the first search comes at
+      the first tick with a valid position, up to 10 s earlier after a power-on than before; TMAs and CTAs are alerted
+      and listed on TRI 2, 4 and 6; a Class B, C, TMA or CTA's messages wait until the search for its other sectors is
+      done (seconds in the US, longer for a large TMA). A TMA sector stored above FL195 has no type by the ruling of
+      #571, so a TMA whose ceiling is above FL195 (London's) is alerted below its lower sectors' ceiling only.
+    - **#584 also stops the area searches of #573** now, which wait for the circle's search; the issue has a comment
+      that says so, and that an area session that always fails shows the error page every second.
+    - **#586, the TRI pages' first answer (a bug of the KLN 90B, filed by the final review):** #572 gave the trip lists
+      circles of 25 NM with a cap of 5000, so no cap bounds their answer, and #582's wider filter roughly doubles the
+      stall of a TRI page's first answer. The design and this block had assumed a cap of 200 that bounds it.
+    - **A gap at the boundary,** older than the session and the same on both units: the alert ends in the tick that
+      finds the aircraft inside, and `Inside SUA` comes at the next search, up to 10 s later, with no message between
+      (`test/flight/AirspaceAlert.test.ts` asserts the order, not the gap).
+    - **The trainer's user data were reset** by the trainer check (the agent deleted `user.dat` without a backup): the
+      user waypoints, remarks and settings of earlier sessions there are gone.
+    - **Not seen in the sim:** the KLN 89's alert and SET 7. The sim was used for the measurements (below).
+- **The maintainer's decisions of the session** (the brainstorming of 2026-12-10, design section 3): the message is
+  the name, the type and the limits, nothing more, as #210 ruled (no controlling facility, no `See ... freq-PressCLR`,
+  no CLR jump to APT 5; the block's "jump from the message to the airport's frequencies" is dropped, #210 stays open
+  for both units); the en-route RAIM messages built here, not in session 19; the whole alert in the core with its
+  messages answering from flags, the KLN 90B's too; #582 filed and fixed here, and #573 and #574 fixed here; after the
+  sim's measurement, a fresh search circle that grows in steps (#583, filed this session); the two program-only messages
+  the trainer can show checked there and built only as it shows them; and, after the benchmark failed, **"Optimize it
+  now"** (Task 17b, below).
+- **The rulings of the build** (the ledger of the session): the KLN 89 ticks the alert right after `NavCalculator`,
+  before `Vnav`, the KLN 90B's place (R2); the core's alert gives an open message its lines again from the unit's texts
+  at each check, from the area the message was posted for, so that the KLN 90B's lines never change (#410) and the
+  KLN 89's follow a change of SET 8 (R3, the build); the KLN 89 defines the two core settings, true and 500 ft (R5);
+  one rule for every fresh start of the circle: a search's radius is at most the previous search's plus 5 NM, and a
+  move of more than 10 NM since the last search counts the previous radius as 0, which covers a power-on, a jump and a
+  rise of the groundspeed (R6); the alert applies the core's SUA rules itself, and `AirspaceAlertOptions` is gone (R7);
+  the program-only messages built nothing, since the trainer raised neither (R8); at a start with the engine running
+  the side of the effective date is taken again after the forced fix (R9). The core's vertical rule is the KLN 89's,
+  whole feet with a floor stored MSL at 0 ft or below as the surface (design section 5; `SuaRules.verticalPosition`
+  says why); #573 takes the second search among the issue's ways, because keeping the sectors once seen fails an
+  aircraft that starts in a low sector.
+- **Task 17b, against the plan:** the benchmark of Task 17 failed the bar (below), so the maintainer had the alert's
+  answer handling optimized in the session (2026-12-10). The alert opens its boundary sessions itself and builds the
+  boundaries of an answer in the SDK's throttled task queue with the frame budget of 0.5 ms: a facility the SUA rules
+  drop is never built, each kept one takes three tasks (its LOD boundary, its area key, its rings), and the check after
+  the answer runs over two frames, grouping in the first and judging in the second, with the circle's moment of #574
+  copied in the first. Behavior-neutral; no test's wait changed.
+- **Other changes to the plan:** Task 15 built nothing (R8); the plan's `kln89AlertOptions` was dropped with R7; the
+  core gained `areaStem` (the stem of a TMA or CTA, which both units' names use) and exports `cachedAreaKey`; the
+  data base and RAIM messages came to the core as new files, cut from the KLN 90B's `PersistentMessages.ts`, so git
+  shows no rename; `Recycle Power to Use` is not posted again while an unread copy is listed (the builder's choice,
+  as the remark message's); the design's "cap of 200 (#572)" was stale: #572 had already given the trip lists circles
+  of 25 NM with a cap of 5000 that is meant never to bite, so no cap bounds their answer, and #582's wider filter
+  roughly doubles the stall of a TRI page's first answer (#586, filed by the final review); #582's commit has the
+  measured sizes.
+- **The final review** (2026-12-10) fixed two bugs of both units in the core: a message that a search's answer posted
+  while the unit was off stayed listed for good after the next power-on (`NavState.resetForPowerOn` now ends the
+  messages of both maps before it clears them), and a frame task of #583's answer handling that threw in a later frame
+  left the alert's search waiting for good (the task now rejects the build). The KLN 90B's `VolatileMemory` no longer
+  clears the two maps itself, and its `VolatileMemory.test.ts` gives its stub message the `end` the reset calls. Should
+  the alert refuse to post from an answer that was in flight over a power-off? Left to #584 and #585: the alert knows
+  nothing of the power, and what it posts while the unit is off is ended at the power-on.
+- **Existing tests changed:** on the KLN 90B `KLN90BCore.init.test.ts` (the tick order gained the three messages),
+  `VolatileMemory.test.ts` (a kept TRI result's type is now its text), the unit tests of the alert moved to the core
+  and its type-name cases to `AirspaceAlertTexts.test.ts`, `PersistentMessages.test.ts`'s helper builds and ticks the
+  three messages, the render test of the alert imports the core's filter and its #573 pin became a passing test;
+  `AirspaceAlert.test.ts` and `AirspacesAlongRoute.test.ts` gained the cases of #582, #573 and #574. On the KLN 89 the
+  tests of the SUA rules moved to the core and its formatting cases to `SuaTexts.test.ts`; `NearestSuaList.test.ts`
+  boots with the alert off, so that every search with the SUA filter is the list's; `Services.test.ts` counts the
+  alert's first session among the hanging calls; `Cursor.test.ts`, `PageSelection.test.ts` and `PageStacks.test.ts`
+  moved their placeholder from SET 7 to OTH 3; `PageTrees.test.ts`, `KLN89BUserSettings.test.ts` and
+  `Storage.test.ts` gained SET 7 and its keys; and the audit's text fixes changed the expected texts of the course,
+  mode, flight plan, boot and Direct To tests.
+- **"Left for later" under session 17:** every entry is done. SET 7's switch and buffer are user settings
+  (`Storage.test.ts`); the alert leaves out the en-route blocks and searches the circle of the next 10 minutes,
+  because it is the KLN 90B's; the buffer stretches the alert and not SUA 1 (`test/render/AirspaceAlert.test.ts`);
+  the course message at a turn out of a Direct To comes, as the unit has it (the trainer check below). New entries:
+  `Turn Anticipation is` / `disabled for` under session 20, the approach messages left in the KLN 90B under session 19,
+  the messages that wait for the failure system, the calls of the session and its untested paths.
+- **The trainer check of the session** (2026-12-10): in [the trainer record](../../docs/kln89-trainer-record.md) (the
+  block of session 17), with its report `docs/kln89-trainer-data/2026-12-10/report-session-17.md`. `GPS Course is`
+  came at the turn after a Direct To to the plan's first and second waypoint (64 and 120 degrees), which does not
+  reproduce the reading of 2026-10-26; outside the variation's coverage the trainer lists `Magnetic Var Invalid` and
+  never `Outside Auto Magvar`; `Search-the-Sky` never came, since the trainer simulates no satellites. Nothing changed
+  in the unit.
+- **The checks in the sim** (2026-12-10, through the Coherent GT debugger, the KLN 90B's instrument page): before the
+  design, the frame's stall by the size of an answer of a fresh boundary session (design section 13: about 12 ms per
+  MB on the maintainer's PC, up to 297 ms for 21 MB at 40 NM around Frankfurt with the wide filter; only a session's
+  first answer is large); in the build, that the sim delivers the LODs with every boundary (four levels, a boundary of
+  2682 vectors with 500, 300, 200 and 100), so that the SDK's own simplification does not run.
+- **The tick cost** (a throwaway benchmark in Node over a synthetic Frankfurt circle, the real alert and the SDK's
+  task queue, with the sim's LODs; worst case on purpose: no altitude input and every cylinder area judged; the bar is
+  the worst frame times 10 under 33 ms). Before Task 17b: the frame of an answer of the largest step 6.64 ms (66 ms
+  times 10), the frame of an area search's answer 4.36 ms (44), both failing; the tick with 20 open messages 0.04 ms
+  (0.4). After it: 2.0 to 2.7 ms (20 to 27), 1.6 to 2.0 ms (16 to 20), the largest single task 1.0 to 1.8 ms, the tick
+  0.04 to 0.07 ms; the judging frame is now the largest, and it grows with the circle. #573's check costs 0.8 ms in
+  Node for five areas of 250 boundaries each. Without the sim's LODs the SDK's simplification of one large boundary
+  takes about 42 ms in one task, which no budget splits; the sim does not hand over that case.
+- **Done when:** the flight test flies into a restricted area and sees `Airspace Alert` before the boundary and
+  `Inside SUA` after it, nothing above the area, the buffer's stretch and the 2 NM rule beside it
+  (`test/flight/AirspaceAlert.test.ts`); the audit table has no open row outside sessions 18 to 20 and the failure
+  system.
+- **The calls of the session** are in "Left for later" ("No source: the calls of session 17").
+
+**The audit** (design section 11). Every "built" row was checked against the code, and every built KLN 89 text against
+the tables of the trainer's program, read from the VM's disk image (`Kln89.exe` at image offset 226392064; the message
+table at its offsets 0x59CC8 to 0x5A434, the scratchpad table from 0x5D604). Five texts differed and were corrected
+(`The KLN 89's message texts as the trainer's program has them`): `GPS Course is` and `Adj Nav Crs to` take the course
+unpadded (`%u`; the trainer showed `GPS Course is 30°` that day), `OBS Waypoint > %5.5s` gives `OBS Waypoint > 370km`
+in km where the unit had the guide's `>370 km`, `WPT %5.5s Deleted` right-aligns the ident in five cells, and the
+scratchpad `D>CRS` has a blank before the Direct To symbol and the course below it blank-padded (` %3u`). Every other
+built text is the program's. A "Where" names a file of `kln89/src/`, or of the core where it says so.
+
+*Appendix B*
+
+| Message | Status | Where or why |
+|---|---|---|
+| `XXXXX Deleted` / `From FPL 0` | session 18, 20 | a procedure loaded into FPL 0; the program left-aligns the ident (`%-5.5s`), the opposite of `WPT %5.5s Deleted` |
+| `Adj Nav Crs to XXX°` | built (13) | `data/ModeMessages.ts`; the number unpadded (text fixed by the audit) |
+| `Airspace Alert` | built (17) | the core's `data/navdata/AirspaceAlert.ts`, the texts `data/navdata/AirspaceAlertTexts.ts`; without the program's fourth line (#210) |
+| `All Wpt Remarks Used` / `Delete on OTH 5 Page` | built (5, 8b) | `pages/RemarkRows.ts`; the guide's `OTH 4` is the program's `OTH 5` (session 8b) |
+| `Altitude Fail` | built (14) | `data/ModeMessages.ts`; a failed encoder waits for the failure system |
+| `APR ACTV Annunciator` / `Fail`, `APR ARM Annunciator` / `Fail` | failure system | a failed lamp driver; the program has `APR Annunciator` / `Fail` for the first |
+| `Arm GPS Approach` | session 19 | the approach modes |
+| `Bad Satellite Geometry` / `And RAIM Not Available` | session 19 | approach active only |
+| `Bad Satellite Geometry` / `See EPE on OTH 1 page` | built (17) | the core's `data/ReceiverIntegrityMessages.ts`, the text in `KLN89BCore.ts` |
+| `Check APR ACTV` / `Annunciator`, `Check APR ARM` / `Annunciator` | failure system | an overcurrent on the lamp output |
+| `Check MSG Annunciator`, `Check WPT Annunciator` | failure system | an overcurrent on the lamp output |
+| `Check Real Time Clock` | failure system | a clock fault |
+| `Data base Error:Publ` / `Data Not Usable` / `Service Required` | built (8b) | `KLN89BCore.ts`, a hung boot |
+| `Data base Outdated` / `All Data Must Be` / `Confirmed Before Use` | built (17) | the core's `data/navdata/DatabaseOutOfDateMessage.ts`, the text in `KLN89BCore.ts` |
+| `GEN RS-232 Data In` / `Error` | failure system | the sim's data never arrives broken |
+| `GPS Course is XXX°` | built (8b) | `data/CourseMessage.ts`; the number unpadded (text fixed by the audit) |
+| `If Required Select OBS` | session 19 | a procedure turn or hold waypoint of an approach |
+| `Inside SUA` | built (17) | as `Airspace Alert` |
+| `Internal Battery Low:` / ... | failure system | the battery |
+| `Low Bus Voltage` / `Check Charging System` | built (16) | `data/BusMonitor.ts` |
+| `Mag Var for Published` / `Approach Being Used` | session 19 | an active approach waypoint |
+| `Magnetic Var Invalid` / `Nav Data Referenced` / `To True North` | built (13) | `data/ModeMessages.ts` |
+| `Mag Var for Published` / `VOR Being Used` | built (13) | `data/ModeMessages.ts` |
+| `MSG Annunciator Fail`, `WPT Annunciator Fail` | failure system | a failed lamp driver |
+| `Nav Data Referenced` / `To True North` | built (13) | `data/ModeMessages.ts` |
+| `Nav Data Referenced To` / `User-Defined Mag Var` | built (13) | `data/ModeMessages.ts` |
+| `NAV Super Flag Failure` | failure system | the output |
+| `No GEN RS-232 In Data` | failure system | the sim's data always arrives |
+| `No GPS Receiver Data` | failure system | the receiver |
+| `OBS Waypoint > 200nm` / `> 370km` | built (13) | `data/ModeMessages.ts`; the km text fixed by the audit |
+| `Other WPTs Deleted` | built (10, 11) | `settings/KLN89BUserFlightplans.ts` |
+| `Position of _____` / `_____ has Changed`, `Positions of Other` / `WPTs Have Changed` | not possible | the stored plans and the last active waypoint keep no position, so a moved waypoint cannot be found (design of sessions 10 and 11); the KLN 90B has neither |
+| `Press ALT To Set Baro` | session 19 | the approach arm mode |
+| `Press GPS APR for NAV` | session 19 | the approach modes |
+| `RAIM Not Available` / `APR Mode Inhibited` / `Predict RAIM on OTH 3` | session 19 | the RAIM prediction |
+| `RAIM Not Available` / `Cross Check Position` | built (17) | the core's `data/ReceiverIntegrityMessages.ts`, the text in `KLN89BCore.ts` |
+| `RAIM Position Error` / `Cross Check Position` | failure system | a faulty satellite |
+| `RCVR HW Error: XXXX` | failure system | the receiver |
+| `Recycle Power to Use` / `Valid Data Base Data` | built (17) | `data/RecycleMessage.ts`, posted by `pages/Set2Page.tsx`; the side of the power-on in `KLN89BCore.ts` and `pages/startup/InitializationPage.tsx` |
+| `Redundant WPTs In FPL` / ... | session 18 | an approach loaded |
+| `Timer Expired` | built (15) | `data/CalTimers.ts` |
+| `User Data Base Lost` | built (10, 11) | `KLN89BCore.ts`, stored data that does not parse; a battery loss waits for the failure system |
+| `User Data Lost` | failure system | the battery |
+| `Vnv Alert` | built (14) | `data/VnavAlert.ts` |
+| `WPT _____ Deleted` | built (8b, 10, 11) | the text in `settings/KLN89BUserFlightplans.ts`, posted by `KLN89BCore.ts` at the boot and by the core's `FlightplanStore`; the ident right-aligned (text fixed by the audit) |
+
+*Appendix C*
+
+| Text | Status | Where or why |
+|---|---|---|
+| `Active` / `Wpt` | built (8b) | `pages/Oth4Page.tsx` |
+| `D Base` / `Expire` | session 18 | an approach selected with an expired data base |
+| `D>CRS` / `XXX°` | built (13) | `pages/DirectToPage.tsx`; the cells fixed by the audit |
+| `Dup` / `Ident` | built (4) | `controls/selects/WaypointSelector.tsx` |
+| `Fpl Is` / `Full` | built (10, 11) | `controls/FlightplanList.tsx` |
+| `Invald` / `Add`, `Invald` / `Del` | session 18 | inside an approach |
+| `Invald` / `Ent` | built (2) | `controls/editors/DateEditor.tsx`, the dates of SET 2 and CAL 8; no other entry of the unit can be invalid |
+| `No Act` / `Wpt` | built (13) | `KLN89BCore.ts` |
+| `No Apr` / `In Fpl` | session 19 | the GPS APR switch |
+| `No` / `Intcpt` | session 19 | a DME arc |
+| `No` / `Nrst` | built (7a, 7b) | `pages/NearestMenuPage.tsx` |
+| `NoSuch` / `Wpt` | built (4) | `pages/startup/InitializationPage.tsx`, drawn by the page; every other untyped ident field creates a user waypoint for an unknown ident |
+| `Remrks` / `Full` | built (5) | `pages/RemarkRows.ts` |
+| `Used` / `In Fpl` | built (8b) | `pages/Oth4Page.tsx` |
+| `USR DB` / `Full` | built (6) | `data/UserWaypointCreation.ts` |
+
+*In the program, not in the guide* (the maintainer, 2026-12-10: check the two the trainer can show and build what it
+shows)
+
+| Text | Status | Where or why |
+|---|---|---|
+| `Search-the-Sky` / `Acquisition Started` | not built | the trainer did not raise it (2026-12-10: a far stored position, a loss of the user data); it simulates no satellites. The KLN 90's guide of ORS 01 defines it (B-2), the KLN 90B's and the KLN 89's guides dropped it, so it is likely a text the newer software never raises (ruling R8, above) |
+| `Outside Auto Magvar` / `Coverage Area` | not built | the trainer lists `Magnetic Var Invalid` outside the coverage and never this one (2026-12-10), which the unit already does (ruling R8, above) |
+| `Turn Anticipation is` / `disabled for XXXXX` | session 20 | presumably a fly-over waypoint of a SID or STAR; checked then |
+| `Using Emergency Battery` | failure system | the power hardware |
+| `InvVnv` / `Wpt` (scratchpad) | not built | found by the audit; no page of the guide raises it, and ALT 2 takes its waypoint from FPL 0 by the knob, so no entry is invalid |
+| `Invald` / `Freq` (scratchpad) | not built | found by the audit; no page of the KLN 89 takes a frequency entry |
+| `Airspace Alert` and `Inside SUA` with `See XXXX freq-PressCLR` | not built | the controlling facility and the CLR jump, a non-goal (#210) |
+| `Dummy` | not a message | the table's first entry |
+
 **Goal:** the airspace alert, and every message of the guide accounted for.
 
 - **Guide:** 3-68 to 3-71, appendix B, appendix C.
-- **Builds:** the alert before and inside special use airspace, with its buffer and the altitude rules; SET 7; the
-  jump from the message to the airport's frequencies. **The audit:** a table in the design with every message of
-  appendix B and every scratchpad text of appendix C, each marked as built (where), not possible in a sim (why),
-  waiting for the failure system (a message only a failure can raise), or waiting for sessions 18 to 20; the
-  messages still missing are built here.
+- **Builds:** the alert before and inside special use airspace, with its buffer and the altitude rules; SET 7. **The
+  audit:** a table in the design with every message of appendix B and every scratchpad text of appendix C, each
+  marked as built (where), not possible in a sim (why), waiting for the failure system (a message only a failure can
+  raise), or waiting for sessions 18 to 20; the messages still missing are built here.
 - **Starts from:** `AirspaceAlert.ts`, `AirspacesAlongRoute.ts`, the core's `AirspaceAreas.ts`, `SustainedCondition.ts`,
   `PersistentMessages.ts`, `pages/left/Set8Page`, `AirspaceListPage`.
 - **Watch:** the trainer cannot show airspace alerts at all; the sim's airspace data differs from the real
@@ -2118,24 +2347,6 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-**Session 17:**
-
-- SET 7's SUA alert and its vertical buffer are kept over a relaunch (the trainer, 2026-12-09,
-  `report-session-15-set9.md`): user settings when built.
-- The KLN 89's airspace alert leaves out the en-route blocks by the core's `hasTerminalCeiling` and `isEnRouteBlock`
-  (`klncore/src/data/navdata/TerminalAirspace.ts`, #571), as the SUA list (`SuaRules.ts`) and the KLN 90B's alert do,
-  and searches the circle of its next 10 minutes with a cap far above what it holds, as the KLN 90B's alert does since
-  #570 (`alertSearchCircle` and `ALERT_SEARCH_CAP` in `kln90b/src/data/navdata/AirspaceAlert.ts`): the sim cuts a
-  capped search in no order of distance.
-- The vertical buffer of SET 7 stretches the alert only (3-70), not SUA 1: its inside, above and below stay by the
-  area's own limits (design of session 7b, section 2).
-
-- The course message at a turn out of a Direct To to a plan waypoint: the unit posts it, as at every leg change of
-  the engine, where the trainer once saw none at a turn of 117 degrees (the trainer record, 2026-10-26, medium,
-  unexplained). Left open by the maintainer (2026-12-08), to be looked at again if there is time. Check it in the
-  trainer with the message audit (`data/CourseMessage.ts`, design of sessions 10 and 11,
-  section 11.3).
-
 **Session 18 or 20, whichever brings temporary waypoints:**
 
 - Filter the user waypoints by the region `USER_WAYPOINT` once temporary waypoints (region `XY`) reach the
@@ -2179,6 +2390,21 @@ What a session could not finish, under the session that will take it.
 - `Press ALT To Set Baro`, the approach's reminder to set the barometer on ALT 1 (a non-goal of the design of session
   14, section 2).
 
+- The approach messages of the receiver stay in the KLN 90B (`BadGeometryApproachMessage`,
+  `AprModeInhibitedMessage`, `PressGpsAprMessage` in `kln90b/src/data/PersistentMessages.ts`): move them to the core
+  when the KLN 89 needs them, as session 17 moved the en-route ones to `klncore/src/data/ReceiverIntegrityMessages.ts`
+  (design of session 17, section 9). The core's `RaimNotAvailableMessage` already judges by the alert limit of the mode
+  (`halForMode`).
+- The airspace alert's silence in the approach modes (3-71) is wired through `memory.nav.navmode` and held by the
+  core's unit tests only: a render test cannot set an approach mode, which the mode controller overwrites before the
+  alert ticks. Add one with the KLN 89's modes.
+
+**Session 20:**
+
+- `Turn Anticipation is` / `disabled for XXXXX`, a message of the trainer's program (0x5A392 of `Kln89.exe`) that
+  no guide lists: presumably at a fly-over waypoint of a SID or STAR, whose turn is not anticipated. Decide with the
+  procedures whether the unit raises it; the trainer's database has no SID (the audit of session 17).
+
 **Session 21:**
 
 - The `icao` field of a user waypoint restored by `UserWaypointPersistor` or created on the USR pages or the Save page
@@ -2208,6 +2434,12 @@ What a session could not finish, under the session that will take it.
   the failure system, and came with sessions 10 and 11 (design, section 6.2).
 - `Altitude Fail` raised by a failed encoder: it is listed now only for a unit approved for IFR without an altitude
   input, a constant of the configuration (design of session 14, section 13).
+- The messages of appendix B that only a failure raises (the audit of session 17, block 17; CLAUDE.md, "The target"):
+  the lamp drivers and outputs (`APR Annunciator Fail`, the guide's `APR ACTV Annunciator Fail`,
+  `APR ARM Annunciator Fail`, `MSG Annunciator Fail`, `WPT Annunciator Fail`, the `Check ... Annunciator` messages,
+  `NAV Super Flag Failure`), `Check Real Time Clock`, `GEN RS-232 Data In Error`, `No GEN RS-232 In Data`,
+  `No GPS Receiver Data`, `RCVR HW Error`, `RAIM Position Error`, `Internal Battery Low` and the program's
+  `Using Emergency Battery`, beside `User Data Lost` and the failed encoder's `Altitude Fail` above.
 
 **No source: a searching receiver on OTH 2.** Whether a searching KLN 89 lists the satellites it searches on OTH 2 is
 not known from any source (see "Against the plan" of block 3). The list of a unit with a fix looked right to the
@@ -2417,8 +2649,8 @@ line capped at 3000 NM each way; ETE and ETA with a groundspeed on FPL 0's activ
 column taking a manual variation on every row at once, where the trainer's later rows followed at the next edit; the
 outer knob counter-clockwise in the `Mag Var` entry back to the part before, and CLR during the entry dropping it; the
 first counter-clockwise click of the entry giving 9; `00°W` taken as ` 0°E`; in Auto outside N 74 / S 60 the OBS course
-true, also to a VOR (#190), while a reference keeps the core's rule; `Adj Nav Crs to` steady for
-up to a second after it is read, until the next calculation drops it.
+true, also to a VOR (#190), while a reference keeps the core's rule; `Adj Nav Crs to` steady for up to a second after
+it is read, until the next calculation drops it.
 
 **No source: open trainer questions of session 13.** Worth a look when the trainer is at hand: whether FPL 0's later
 `Dtk` rows follow a change of the variation only at the next edit of the plan, as the follow-up of 2026-12-08 saw, and
@@ -2521,6 +2753,28 @@ the groundspeed less the TAS (as CAL 7), its layout following the heading from t
 NAV 4's HDG up drawing as north up while the heading is lost, the setting kept, the item `---°`, the knob going to N
 clockwise and TK counter-clockwise, and NAV 4 staying available then; and the KLN 89 reporting the fuel keys and
 `BaroSource` without their computer, where the KLN 90B ignores them.
+
+**No source: the calls of session 17** (design, sections 5 to 9 and 14, the ledger of the build and the build). They
+stay as built until a source says otherwise: the KLN 90B's rules of the airspace alert taken for the KLN 89, since the
+trainer cannot show airspace (the search every 10 s over the circle of the next 10 minutes, the en-route blocks left
+out, the copies and sectors grouped into areas, entering an area ending its alert, a message the present position
+dropped posted anew, an area that left the search ending its messages; design section 6); the steps of a fresh search
+circle reaching little behind the aircraft, so that after a jump of more than 10 NM or a rise of the groundspeed of more
+than about 58 kt within one search period an open alert of an area beside or behind can end and come again within
+seconds; a Class B, C, TMA or CTA judged only once the search for its other sectors is done, its messages waiting
+meanwhile, longer behind other new areas; the gap of up to 10 s at the boundary between the alert's end and `Inside SUA`
+(both units, older than the session); a message's lines given again only at each check, so that a change of SET 8
+reaches a listed message up to 10 s later, and from the area it was posted for, so that a sector that joined since
+changes neither its name nor its limits; a limit wider than the format's digits widening the line, as printf does; the
+KLN 89's alert silent in the approach modes, wired but unreachable before session 19; SET 7's defaults `ENABLED` and 500
+ft (figure 3-205 and the KLN 90B; the trainer showed no factory value), its switch underlined over eight cells as SET
+9's, its buffer 0 to 99900 ft or 0 to 30440 m, both wrapping, a stored buffer outside the range not clamped in feet, and
+the buffer's row blank and no stop while `DISABLED` (a video of the real unit); `OBS Waypoint > 370km` in km, the five
+cells of `200nm`; `Recycle Power to Use` posted only by a pilot's entry on SET 2, not again while an unread copy is
+listed, its side of the effective date taken at the approval of the Initialization page, at the end of a boot by the
+knob, and at a start with the engine running after the forced fix (ruling R9 of block 17); `Data base Outdated` gone
+once read, and none at a power-on with the data base already expired (#175's rule); and the message page listing `Bad
+Satellite Geometry` above `RAIM Not Available`, the KLN 90B's order.
 
 **No session: a test.**
 
@@ -2699,9 +2953,32 @@ clockwise and TK counter-clockwise, and NAV 4 staying available then; and the KL
       too. Not confirmed.
     - On the KLN 90B no test holds end to end that a fuel unit of `panel.xml` reaches `fuelComputer.fob`; the parser's
       tests and the type check hold the parts.
-- Two matters of the KLN 90B from the reviews of #570 are GitHub issues: #573 (the whole-area cylinder of #523 sees
-  only the sectors inside the alert's circle; pinned by an `it.fails`) and #574 (the alert reads the GPS state after
-  the search's await, not the state its circle was built for; not test-observable cheaply, so not pinned).
+- Session 17's untested paths (the reviews of 2026-12-10):
+    - The core alert's end of an open message before it replaces the message's key survives a mutation alone: the
+      replaced message has ended already. The identity guard of an area search's answer is dead code since the
+      session's held set, and an area search that always fails reports its error at every calculation tick.
+    - `RaimNotAvailableMessage.onPowerOff`'s reset of its flag is near-equivalent: the handler reads the flags only
+      after the next tick has computed them again.
+    - `dbEffectiveAtPowerOn`'s default cannot be observed (every power-on sets it before an entry can run), and the
+      `seen` test of the `Recycle Power to Use` dedupe cannot be told from its absence (a read copy is dropped within a
+      second).
+    - The fix gate of the forced fix's side of the effective date and its clear at a power-off are held by no test: the
+      harness's forced fix comes before the first calculation. The side stays pending if the forced acquisition gives no
+      fix, which the KLN 89 cannot reach without the failure system; and after a failed self test at a start with the
+      engine running, an `Ok?` of the Initialization page approved before that first calculation would be overwritten.
+    - The boot's own `dbEffectiveAtPowerOn = database.isEffective()` at every power-on (`KLN89BCore.bootPowerOn`)
+      survives a mutation alone (the final review): a start by the knob reaches SET 2 only past the Initialization
+      page's `Ok?`, which takes the side again, and a start with the engine running takes it again at its forced fix,
+      which the harness gives before the first calculation. It stays as the defensive default for the one path that
+      keeps it, a forced acquisition that gives no fix; holding it needs a harness that can delay the forced fix.
+    - #574's test that an area the aircraft is already inside gets no alert passes on the code before the fix too: it
+      guards the design against the naive fix. The track half of "an area search's answer judged on the last circle's
+      moment" is held only because the three values are set together.
+    - The KLN 89's alert in the approach modes is held by the core's unit tests only (Session 19, above).
+- Matters of both units from the reviews of session 17 are GitHub issues, each pinned by an `it.fails` in
+  `klncore/test/unit/data/navdata/AirspaceAlert.test.ts`: #584 (the alert stops for good after one failed search, and
+  with it the area searches of #573) and #585 (an answer that comes after the alert was switched off still posts).
+  #573 and #574, which stood here, were fixed in session 17.
 
 ### Known bugs of the KLN 89
 
@@ -2744,6 +3021,7 @@ work in that area next, if one will.
 | OTH 1, 2 / 3 / 4, 5 / 6 | 3 / 19 / 6 / 16 |
 | Fuel and air data pages of OTH, the OTH page numbers by the configuration | 16 |
 | The display's brightness by its photocell, the bus voltage monitor and `Low Bus Voltage` | 16 |
+| The airspace alert; the messages of the data base and of RAIM en route | 17 |
 | ALT 1, ALT 2 | 14 |
 | NRST menu and the nearest lists of airports, VORs, NDBs, intersections and user waypoints / the SUA, FSS and CTR pages | 7a / 7b |
 | Direct To page / its ACTIVATE form | 8a / 13 |
@@ -3054,3 +3332,23 @@ work in that area next, if one will.
       its validity, the reserve's wrap, a negative temperature, a wind of 0, a wind in km, the `Tailwind` at a
       difference of 0, the heading's condition. A page that formats a computed value needs a test at each edge of its
       rule and with each sign, not only with the guide's example.
+- **2026-12-10,** the close of session 17: block 17 done. The plan changed in three places: the maintainer widened the
+  session for the KLN 90B, so the whole airspace alert moved to the core and #583, #582, #573 and #574 were fixed on the
+  way, with the data base and RAIM messages moved beside it; the block's jump from the message to the airport's
+  frequencies was dropped (#210); and the benchmark failed the bar, so the maintainer had the alert's answer handling
+  optimized in the session (Task 17b). The audit table is in block 17; it found five KLN 89 texts that differed from the
+  trainer's program and corrected them. Every entry of "Left for later" under session 17 is done; new entries are under
+  sessions 19 and 20, with the failure system, the calls of the session and its untested paths, and #584 and #585
+  replace #573 and #574 there. "What the trainer cannot show" now names the receiver. Learned:
+    - The trainer's program is the best source of a text the screen cannot show: its table has every message with its
+      format, and a format such as `%5.5s` or `%u` settles a padding no figure and no reading of the guide can. Five
+      texts of earlier sessions were padded, placed or worded by the figures, the guide or analogy, and all five
+      differed.
+    - A measurement before the design changed the design: the sim's answer stalled the frame in proportion to its
+      size, which the stepped circle of #583 answers; a benchmark after the build then found the JavaScript of one
+      answer over the bar, which the sim check of the LODs and the budgeted tasks of Task 17b answered. A tick cost is
+      measured on the path the sim really takes (here, with the sim's LODs), and the sim is asked which path that is.
+    - The reviews' surviving mutations were again the defaults and the guards that a harness never reaches: the
+      forced fix that lands before the first calculation, a default that every power-on overwrites, a dedupe of a copy
+      that is dropped within a second. Such a path needs a harness that can delay what it waits for, or it is named
+      as untested.

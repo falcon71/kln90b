@@ -184,6 +184,9 @@ Each is a `fixes #NN` commit of its own after the move, with its test and its do
   200 (#572), which bounds their answer, but the wider filter fills that cap sooner: in the US every added Class A, D
   or E boundary is dropped by the rule afterwards. The builder says in the commit what a trip circle returns in the
   measured regions; raising that cap is #572's fix, not #582's, unless the maintainer decides otherwise.
+  Correction (the final review, 2026-12-10): the premise was wrong. #572 is fixed with trip circles of 25 NM and a
+  cap of 5000, so no cap bounds their answer, and the wider filter roughly doubles the stall of a TRI page's first
+  answer. The controller filed it as #586 (a bug of the KLN 90B).
 - **#573: the cylinder's ceiling from the whole area.** A Class B, C, TMA or CTA shows and is judged by the highest
   ceiling of all its sectors, not only of those inside the alert's circle. The issue names the ways; the builder
   picks one, states it, and measures its cost. The constraint: an area's ceiling and its inside or above result must

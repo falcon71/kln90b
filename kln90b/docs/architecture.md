@@ -1317,9 +1317,15 @@ active waypoint while `navmode` is an OBS mode).
 **Alerts:**
 
 - `AirspaceAlert` (3-39; in the core, `klncore/src/data/navdata/AirspaceAlert.ts`) takes its texts from
-  `AirspaceAlertTexts.ts` and uses `NearestLodBoundarySearchSession` every 10 s. It applies the core's SUA rules
-  (`klncore/src/data/navdata/SuaRules.ts`, #582) itself, the KLN 89's SUA pages' too: the search asks for Class A to E and the
-  restrictive types (`SUA_SEARCH_FILTER`) and keeps a boundary only when `suaTypeOf` gives it a type, so a TMA or CTA,
+  `AirspaceAlertTexts.ts` and searches every 10 s. It opens its boundary sessions itself
+  (`NearestBoundarySearchSession`) and builds the boundaries of an answer in the SDK's `ThrottledTaskQueueProcess`, at
+  most 0.5 ms of a frame (`buildBoundaries`): a facility the SUA rules drop is never built, and each kept one takes
+  three tasks, its LOD boundary from the shared `DefaultLodBoundaryCache`, its area key and its rings, so that the check
+  after the answer finds them built; that check groups in the frame after the last task and judges in the next one, with
+  the circle's moment of #574 copied in the first (#583, after the benchmark of session 17 of the KLN 89, whose numbers
+  are in the KLN 89's roadmap, block 17). It applies the core's SUA rules (`klncore/src/data/navdata/SuaRules.ts`, #582)
+  itself, the KLN 89's SUA pages' too: the search asks for Class A to E and the restrictive types (`SUA_SEARCH_FILTER`)
+  and keeps a boundary only when `suaTypeOf` gives it a type, so a TMA or CTA,
   which the sim files as a Class A to E with the word in its name, counts (3-39), and a plain Class A, D or E does not.
   It searches only the circle of the next 10 minutes (`alertSearchCircle`: centered halfway along the 10-minute track,
   radius half of it plus the 2 NM plus 10 s of flight, never below 5 NM) with the cap `ALERT_SEARCH_CAP` of 5000,
@@ -1340,8 +1346,9 @@ active waypoint while `navmode` is an OBS mode).
   for, at the circle's answer and at every area search's answer until the next circle (#574): the circle covers that
   projection, while a turn during the sim's answer could swing the present one onto an area it does not hold. Whether
   the aircraft is inside is tested at the present position, which the circle always holds, so an area the aircraft is
-  laterally inside gets no alert that the next tick would end. The sim holds most areas two or three times, as boundaries with other names and ids
-  (#410), and a Class B or C area as several sectors with the same name and type (#523). In the MSFS 2024 navdata the
+  laterally inside gets no alert that the next tick would end. The sim holds most areas two or three times, as
+  boundaries with other names and ids (#410), and a Class B or C area as several sectors with the same name and type
+  (#523). In the MSFS 2024 navdata the
   copies also differ slightly (#548, sim check 2026-11-28): other vector counts, boxes about 0.001 degrees apart and
   limits a foot apart (a MOA with ceilings of 3999 and 4000 ft, one copy with another floor altitude type). So two
   boundaries are copies (`areCopies`) when they have the same type, floors and ceilings each within 50 ft (the altitude
@@ -1390,10 +1397,12 @@ active waypoint while `navmode` is an OBS mode).
   (`NavState.resetForPowerOn`), also one that a search's answer posted while the unit was off, so a condition that
   still holds posts its message again after a power cycle. Each check drops the keys of areas that left the search.
   Entering an area ends its alert, so leaving it within 2 NM alerts again. With the alert disabled on SET 8 or
-  inhibited in ARM/APR both maps are cleared and the open messages go. Each message also tests the live position
-  laterally (any sector of the area) on every message tick, so it goes at once when the aircraft enters (alert) or
-  leaves (inside), before the next check. A message whose condition has failed stays invalid, so a check that finds the
-  condition true again posts a new message (which flashes MSG), even when the aircraft was back across the edge before
+  inhibited in ARM/APR both maps are cleared and the open messages go. The alert's own tick, every second, also tests
+  the live position laterally (any sector of the area) and ends a message at once when the aircraft enters (alert) or
+  leaves (inside), before the next check; a message answers from that flag and reads no position (session 17 of the
+  KLN 89). The alert gives each open message its lines again from the texts at each check, from the area it was
+  posted for, so the KLN 90B's lines never change. A message whose condition has failed stays invalid, so a check that
+  finds the condition true again posts a new message (which flashes MSG), even when the aircraft was back across the edge before
   that check.
 - `BoundaryUtils` (`klncore/src/data/navdata/BoundaryUtils.ts`; `isInside`, `intersects`, `getIntersections`, `distanceToBoundaryNm`) works on a polyline per
   boundary, built once on first use and cached per `LodBoundary`, over every shape of LOD 0. Lines stay single segments;
@@ -1724,9 +1733,10 @@ read as V2 whatever `userDataFormat` says.
 ## Core 9. Messages, status line and annunciators
 
 - `data/MessageHandler.ts`: `Message {seen, message: string[], isConditionValid()}`.
-    - `OneTimeMessage` stays valid until it is seen. `AirspaceAlertMessage` and `InsideAirspaceMessage` do not
-      extend it: they are valid while their area is among the warned or entered areas of `NavPageState` and the live
-      position is outside or inside the area, any of its sectors (#412, #523).
+    - `OneTimeMessage` stays valid until it is seen. `AirspaceAlertMessage` and `InsideAirspaceMessage` (in the core's
+      `AirspaceAlert.ts`) do not extend it: they are valid until the alert ends them, which it does in its tick when
+      their area leaves the warned or entered areas or the live position is inside or outside the area, any of its
+      sectors (#412, #523); `isConditionValid()` only answers that flag.
     - `MessageHandler` (a 1 Hz tickable) keeps `activeMessages`. Each tick it drops invalid messages, adds
       `persistentMessages` whose condition becomes true, and resets their `seen` flag when the condition goes false.
       `KLN90BCore` calls `clear()` at every power-off (also a loss of electricity): the active messages go and the
@@ -1734,16 +1744,21 @@ read as V2 whatever `userDataFormat` says.
       flags (the maintainer's ruling, #351); one whose condition lapsed meanwhile is reset by the tick. `clear()` calls
       the optional `onPowerOff()` of each persistent message, for one that keeps state of the power-on in which it was
       posted.
-    - `DatabaseOutOfDateMessage` latches at the change from current to expired (a SET 2 or self-test date, the GPS
+    - `DatabaseOutOfDateMessage` (in the core, `klncore/src/data/navdata/DatabaseOutOfDateMessage.ts`, its text
+      passed in, its latch computed in its calculation tick from the `Database` it reads through a getter) latches at
+      the change from current to expired (a SET 2 or self-test date, the GPS
       correcting the date, the end passing in flight) and holds until it is seen; its `onPowerOff()` drops the latch and
       the last validity, so a power-up with the date already past the end posts nothing (#175; KLN 89 trainer,
       2026-10-18).
     - Messages are added with `messageHandler.addMessage(new OneTimeMessage(["LINE1","LINE2"]))`; each line holds at
       most about 22 to 23 characters.
-- `buildPersistentMessages(props)` creates: `AltitudeFailMessage`, `ArmGPSApproachMessage`, `DatabaseOutOfDateMessage`,
+- `buildPersistentMessages(props, integrity)` creates: `AltitudeFailMessage`, `ArmGPSApproachMessage`,
   `IfRequiredSelectObsMessage`, `MagvarMessage`, `Obs200NMMessage`, `PressAltToSetBaroMessage`, the
-  signal and RAIM messages of #453 (`SatelliteCoverageMessage`, `RaimNotAvailableMessage`, `BadGeometryMessage`,
-  `BadGeometryApproachMessage`, `AprModeInhibitedMessage`, `PressGpsAprMessage`; see Core 3 and Core 5), and both
+  signal and RAIM messages of #453 (`SatelliteCoverageMessage`, `BadGeometryApproachMessage`, `AprModeInhibitedMessage`,
+  `PressGpsAprMessage`; see Core 3 and Core 5), the messages of `integrity`, which `KLN90BCore` builds and ticks right
+  before the message handler (`DatabaseOutOfDateMessage`, and the core's `RaimNotAvailableMessage` and
+  `BadGeometryMessage` of `klncore/src/data/ReceiverIntegrityMessages.ts`, each with the KLN 90B's text and its
+  sustained condition computed in its tick), and both
   course messages, which decide on every call which indicator case applies, because `Output.ObsTarget` can change
   at run time (#401): `AdjustCourseToMessage` (`ADJ NAV IND CRS TO xxx°`) while `obsTarget===0`, and
   `AdjustCourseMessage` (`ADJ NAV IND CRS`) for a driven indicator. Neither is evaluated before the self-test is

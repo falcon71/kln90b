@@ -2651,3 +2651,25 @@ screenshots in the maintainer's library, `2026-12-09/session-16-oth/`)
 - Left behind: as found (running maximized on OTH 6, FOB 8, reserve 0000, SET 11 0, FPL 0 empty, nothing active),
   except the SET 1 position N 0°00.09' W 0°00.10' (found N 0°00.00' E 0°00.00'; ten seconds at 10 kt, too small for
   SET 1 to set back).
+**2026-12-10, session 17 of the KLN 89: the course message after a Direct To, the variation coverage and the sky
+search** (an agent check of about 90 minutes on the KLN 89 trainer, by mouse, read dot by dot; the VM was not started,
+stopped, reset or paused, the trainer was relaunched twice; the readings in
+[kln89-trainer-data/2026-12-10/report-session-17.md](kln89-trainer-data/2026-12-10/report-session-17.md), screenshots in
+the maintainer's library, `2026-12-10/session-17/`)
+- **`GPS Course is` at the turn after a Direct To** (high that it comes, medium on the rule): FPL 0 `BAE OSH GRB`, a
+  Direct To to `OSH` (turn of about 120° onto the next leg) and to `BAE`, the plan's first waypoint (turn of 64°),
+  flown at GS 999: both posted **`GPS Course is nnn°` with the leg switch** (`*GPS Course is 30°`, `*GPS Course is
+  352°`; the first caught in the frame of the switch). This does not reproduce the 2026-10-26 reading (117°, nothing);
+  no cause found.
+- **Outside the variation coverage** (high): SET 2 `Auto`, SET 1 at N 76 and at S 62: within about 2 s the `M` prompt
+  and the page **`Magnetic Var Invalid` / `Nav Data Referenced` / `To True North`**. **`Outside Auto Magvar` /
+  `Coverage Area` never came.** The message stays once read (the prompt comes back at once) and goes when a SET 1
+  position inside the coverage is entered. The 74°/60° edges were not walked.
+- **`Search-the-Sky` / `Acquisition Started`** (high that it did not come in these runs; medium on the reading): a
+  relaunch with the stored position at S 34 E 151 (Initialization shows the kept position, no message, `No Message`),
+  and a relaunch with the user data deleted (`*User Data Lost`, `*User Data Base Lost`, position N 0 E 0) raised
+  nothing about a sky search. The trainer has no satellites; the text is probably not raised by ORS 02.
+- Side readings: a SET 1 jump with a plan and a Direct To active posted `GPS Course is 318°` (low); the FOB start-up
+  page did not accept ENT on `Ok?` with `0000` (medium).
+- Left behind: as found (running maximized on OTH 6, FPL 0 empty, nothing active, FOB 8), SET 1 N 0°00.00' E 0°00.00'
+  heading 5; fresh user data (earlier user waypoints and remarks gone).
