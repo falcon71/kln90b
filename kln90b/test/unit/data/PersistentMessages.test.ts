@@ -1,14 +1,13 @@
 import {describe, expect, it} from 'vitest';
 import {
-    BadGeometryMessage,
     buildPersistentMessages,
-    DatabaseOutOfDateMessage,
     IntegrityMessages,
     KLN90B_BAD_GEOMETRY_TEXT,
     KLN90B_DATABASE_OUT_OF_DATE_TEXT,
     KLN90B_RAIM_NOT_AVAILABLE_TEXT,
-    RaimNotAvailableMessage,
 } from '../../../src/data/PersistentMessages';
+import {BadGeometryMessage, RaimNotAvailableMessage} from '@klncore/data/ReceiverIntegrityMessages';
+import {DatabaseOutOfDateMessage} from '@klncore/data/navdata/DatabaseOutOfDateMessage';
 import {MessageHandler} from '@klncore/data/MessageHandler';
 import {NavMode} from '../../../src/data/VolatileMemory';
 import {KLNFixType} from '@klncore/data/flightplan/Flightplan';

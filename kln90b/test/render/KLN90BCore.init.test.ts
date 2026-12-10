@@ -1,4 +1,5 @@
-import {BadGeometryMessage, DatabaseOutOfDateMessage, RaimNotAvailableMessage} from '../../src/data/PersistentMessages';
+import {BadGeometryMessage, RaimNotAvailableMessage} from '@klncore/data/ReceiverIntegrityMessages';
+import {DatabaseOutOfDateMessage} from '@klncore/data/navdata/DatabaseOutOfDateMessage';
 import {FailureTrigger} from '../../src/failures/FailureTrigger';
 import {FailureDetector} from '../../src/failures/FailureDetector';
 import {readFileSync} from 'node:fs';

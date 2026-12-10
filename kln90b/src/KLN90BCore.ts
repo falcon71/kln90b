@@ -17,6 +17,8 @@
  *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import {BadGeometryMessage, RaimNotAvailableMessage} from "@klncore/data/ReceiverIntegrityMessages";
+import {DatabaseOutOfDateMessage} from "@klncore/data/navdata/DatabaseOutOfDateMessage";
 import {
     DisplayComponent,
     EventBus,
@@ -109,13 +111,10 @@ import {Database} from "@klncore/data/navdata/Database";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {
     buildPersistentMessages,
-    BadGeometryMessage,
-    DatabaseOutOfDateMessage,
     IntegrityMessages,
     KLN90B_BAD_GEOMETRY_TEXT,
     KLN90B_DATABASE_OUT_OF_DATE_TEXT,
     KLN90B_RAIM_NOT_AVAILABLE_TEXT,
-    RaimNotAvailableMessage,
 } from "./data/PersistentMessages";
 import {KLN90B_FLIGHTPLAN_SIZES} from "./data/flightplan/KLN90BFlightplanSizes";
 import {SidStar} from "./data/navdata/SidStar";
