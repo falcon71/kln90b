@@ -9,6 +9,7 @@ import {cursorCells, enterIdent, esa5, GRB_AT, KEY, OBK_AT, page, simNm, tripUni
 import {Cal1Page} from '../../../src/pages/CalTripPage';
 import {moveUserWaypoint} from '../../../src/data/UserWaypointCreation';
 import {UserFacility} from '@microsoft/msfs-sdk';
+import {approachWorld, setApproach} from '../../harness/approaches';
 
 /*
  * CAL 1, the trip (4-21 to 4-23; the KLN 89 trainer, 2026-12-09, report-session-15-cal.md, sections 1 and 10; design of
@@ -398,5 +399,33 @@ describe('CAL 1, Review Focus 3: SET 8 in km and kph', () => {
         props.userSettings.getSetting('distanceUnit').set('nm');
         await unit.ticks();
         expect(page(unit)[3].substring(1, 6)).toBe('021kt');
+    });
+});
+
+// The trip of CAL 1 in Fpl mode runs over the whole plan, an approach included with its missed approach (the trainer,
+// 2026-12-10; design of session 18, sections 3 and 10): unlike ALT 1's ESA it does not stop at the MAP
+describe('CAL 1 in Fpl mode on FPL 0 with an approach (design of session 18, section 10)', () => {
+    it('sums every leg of FPL 0: the en route legs, the approach and its missed approach leg, and the legs after it', async () => {
+        const world = approachWorld();
+        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities], storage: {[KEY + 'calTripGs']: 120}});
+        setFlightplan(props, 0, [world.bae, world.kugn, world.ug]);
+        await setApproach(props, world.kugn, 'NDB 23', 'UG', 1);
+        expect(props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident))
+            .toEqual(['BAE', 'UG', 'UG', 'RW23', 'UG', 'KUGN', 'UG']);
+        await showPage(unit, 'CAL', 1);
+        props.trip.toggleMode();
+        props.userSettings.getSetting('calTripPlan').set(0);
+        props.trip.compute();
+        await unit.ticks();
+        // BAE to UG, UG to RW23 (the final), RW23 to UG (the missed approach), UG to KUGN and KUGN to UG
+        const nm = simNm(world.bae, world.ug) + simNm(world.ug, world.rw23) + simNm(world.rw23, world.ug)
+            + simNm(world.ug, world.kugn) + simNm(world.kugn, world.ug);
+        // The route crosses from BAE's sector N 43 W 89 of the shipped grid (2300 ft) to the 1800 ft of N 42 W 88
+        expect(page(unit).slice(0, 3)).toEqual([
+            `>Fpl:  0 BAE    `,
+            `      To UG     `,
+            `${whole4(nm)}nm ESA 2300'`,
+        ]);
+        expect(unit.errors).toEqual([]);
     });
 });

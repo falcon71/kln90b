@@ -27,17 +27,17 @@ import {
     UnitType,
     VorFacility,
 } from "@microsoft/msfs-sdk";
-import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType, ProcedureInformation} from "@klncore/data/flightplan/Flightplan";
-import {Degrees, NauticalMiles} from "@klncore/data/Units";
-import {roundBearing} from "../Coordinates";
-import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
-import {padInt} from "@klncore/data/NumberFormat";
-import {Sensors} from "../../Sensors";
-import {NavPageState} from "../VolatileMemory";
-import {buildIcaoWithAirport, isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
-import {ArcData} from "@klncore/data/flightplan/ArcData";
+import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType, ProcedureInformation} from "../flightplan/Flightplan";
+import {Degrees, NauticalMiles} from "../Units";
+import {roundBearing} from "./Bearing";
+import {KLNMagvar} from "./KLNMagvar";
+import {padInt} from "../NumberFormat";
+import {NavGps} from "./NavSensors";
+import {NavState} from "../NavState";
+import {buildIcaoWithAirport, isCodedTerminalIntersection} from "./IcaoBuilder";
+import {ArcData} from "../flightplan/ArcData";
 
-/** #409 6-22, figure 6-35: an entry of the APT 7 runway list */
+/** #409 KLN 90B 6-22, figure 6-35: an entry of the APT 7 runway list */
 export interface RunwayChoice {
     /** "RW14B" for parallels with the same legs, "RW14L" or "RW13" for a runway on its own */
     readonly name: string;
@@ -45,11 +45,20 @@ export interface RunwayChoice {
     readonly members: readonly RunwayTransition[];
 }
 
+/** The names a unit gives the converted procedures; they differ between the units, so the unit passes them in. */
+export interface ProcedureNames {
+    /** The header of an approach, the displayName of its legs */
+    approachName(app: ApproachProcedure, airport: AirportFacility): string;
+
+    /** The header of a SID or STAR, the displayName of its legs */
+    procedureName(proc: Procedure, type: KLNLegType): string;
+}
+
 export class SidStar {
 
 
 
-    public constructor(private readonly facilityLoader: FacilityClient, private readonly sensors: Sensors) {
+    public constructor(private readonly facilityLoader: FacilityClient, private readonly gps: NavGps, private readonly names: ProcedureNames) {
     }
 
     /**
@@ -67,142 +76,22 @@ export class SidStar {
         return false;
     }
 
-    public static getWptSuffix(fixType: KLNFixType | undefined | null): string {
-        switch (fixType) {
-            case KLNFixType.IAF:
-                return "à";
-            case KLNFixType.FAF:
-                return "á";
-            case KLNFixType.MAP:
-                return "ã";
-            case KLNFixType.MAHP:
-                return "â";
-            default:
-                return "";
-        }
-    }
-
     /**
-     * The name of the approach in the APT 8 list, always 8 characters: the type word padded to 5, the runway padded to 3.
-     * An approach with a runway never shows its suffix (krno-iap-list.jpg, a photo of a real unit: KRNO lists its X
-     * approaches as RNAV 17L, 17R, 35L and 35R). An approach without a runway shows the runway-less name instead
-     * (3-49, figure 3-149: VOR-A).
+     * KLN 90B 6-17. Scan was pulled from the Super NAV 5 page to recalculate the arc entry based on the current track
      */
-    public static formatApproachListName(app: ApproachProcedure): string {
-        if (app.runway === "") {
-            return SidStar.getRunwaylessApproachName(app).padEnd(8, " ");
-        }
-
-        let word: string;
-        switch (app.approachType) {
-            case ApproachType.APPROACH_TYPE_RNAV:
-                word = "RNAV";
-                break;
-            case ApproachType.APPROACH_TYPE_GPS: //AVsoftech KLN 90B trainer, 2026-10-22 (third-party)
-                word = "GPS";
-                break;
-            case ApproachType.APPROACH_TYPE_VOR:
-                word = "VOR";
-                break;
-            case ApproachType.APPROACH_TYPE_VORDME: //AVsoftech KLN 90B trainer, 2026-10-22 (third-party)
-                word = "VORD";
-                break;
-            case ApproachType.APPROACH_TYPE_NDB:
-            case ApproachType.APPROACH_TYPE_NDBDME: //Grouped with NDB, maintainer's ruling (#60)
-                word = "NDB";
-                break;
-            default:
-                throw new Error(`Unsupported approachtype: ${app}`);
-        }
-
-        return word.padEnd(5, " ") + SidStar.getApproachRunway(app).padEnd(3, " ");
-    }
-
-    /**
-     * The header of an approach: the first row of the APT 8 pages and the procedure header in the flight plan.
-     * 6-5: the first letter of the approach type, the runway, a dash and the airport. The suffix is not shown for an
-     * approach with a runway (krno-r35l-list.jpg, a photo of a real unit: R35L-KRNO). An approach without a runway
-     * shows the runway-less name (3-49, figure 3-149).
-     */
-    public static formatApproachName(app: ApproachProcedure, facility: AirportFacility): string {
-        let name: string;
-
-        if (app.runway === "") {
-            name = SidStar.getRunwaylessApproachName(app);
-        } else {
-            let letter: string;
-            switch (app.approachType) {
-                case ApproachType.APPROACH_TYPE_RNAV:
-                    letter = "R";
-                    break;
-                case ApproachType.APPROACH_TYPE_GPS: //AVsoftech KLN 90B trainer, 2026-10-22 (third-party)
-                    letter = "G";
-                    break;
-                case ApproachType.APPROACH_TYPE_VOR:
-                    letter = "V";
-                    break;
-                case ApproachType.APPROACH_TYPE_VORDME: //AVsoftech KLN 90B trainer, 2026-10-22 (third-party)
-                    letter = "D";
-                    break;
-                case ApproachType.APPROACH_TYPE_NDB:
-                case ApproachType.APPROACH_TYPE_NDBDME: //Grouped with NDB, maintainer's ruling (#60)
-                    letter = "N";
-                    break;
-                default:
-                    throw new Error(`Unsupported approachtype: ${app}`);
-            }
-            name = letter + SidStar.getApproachRunway(app);
-        }
-
-        //Figure 6-18, no padding with spaces in the name
-        return name + "-" + facility.icaoStruct.ident;
-    }
-
-    private static getApproachRunway(app: ApproachProcedure): string {
-        return RunwayUtils.getRunwayNameString(app.runwayNumber, app.runwayDesignator, true);
-    }
-
-    /**
-     * The name of an approach without a runway, shared by the list and the header so that they cannot drift apart.
-     * AVsoftech KLN 90B trainer, 2026-10-22 (third-party): VOR and VOR/DME are VOR-A, NDB is NDB-B and RNAV is RNVA,
-     * without a dash. The GPS form follows RNAV and NDB/DME follows NDB, both without a source. The trainer shows the
-     * KAAS VOR/DME-A as VOR-A; presumably the unit has no room for a six-character name. An empty suffix leaves the type
-     * word alone.
-     */
-    private static getRunwaylessApproachName(app: ApproachProcedure): string {
-        const suffix = app.approachSuffix;
-        switch (app.approachType) {
-            case ApproachType.APPROACH_TYPE_RNAV:
-                return "RNV" + suffix;
-            case ApproachType.APPROACH_TYPE_GPS:
-                return "GPS" + suffix;
-            case ApproachType.APPROACH_TYPE_VOR:
-            case ApproachType.APPROACH_TYPE_VORDME:
-                return suffix === "" ? "VOR" : "VOR-" + suffix;
-            case ApproachType.APPROACH_TYPE_NDB:
-            case ApproachType.APPROACH_TYPE_NDBDME:
-                return suffix === "" ? "NDB" : "NDB-" + suffix;
-            default:
-                throw new Error(`Unsupported approachtype: ${app}`);
-        }
-    }
-
-    /**
-     * 6-17. Scan was pulled from the Super NAV 5 page to recalculate the arc entry based on the current track
-     */
-    public static recalculateArcEntryData(leg: KLNFlightplanLeg, sensors: Sensors): ArcData | null {
+    public static recalculateArcEntryData(leg: KLNFlightplanLeg, gps: NavGps): ArcData | null {
         const arcData = leg.arcData!;
 
-        const track = sensors.in.gps.getTrackTrueRespectingGroundspeed();
+        const track = gps.getTrackTrueRespectingGroundspeed();
         if (track === null) {
             return null;
         }
 
-        const to = new GeoPoint(sensors.in.gps.coords.lat, sensors.in.gps.coords.lon);
+        const to = new GeoPoint(gps.coords.lat, gps.coords.lon);
         to.offset(track, UnitType.NMILE.convertTo(1000, UnitType.GA_RADIAN));
 
         const aircraftPath = new GeoCircle(new Float64Array(3), 0);
-        aircraftPath.setAsGreatCircle(sensors.in.gps.coords, to);
+        aircraftPath.setAsGreatCircle(gps.coords, to);
 
         const intersections: Float64Array[] = [];
 
@@ -212,8 +101,8 @@ export class SidStar {
             const p = new GeoPoint(0, 0);
             return p.setFromCartesian(int);
             })
-            .filter(p => Math.abs(NavMath.diffAngle(sensors.in.gps.coords.bearingTo(p), track)) <= 90) //We look at the intersections of two great circles. The closest intersection may actually be behind the plane
-            .sort((a, b) => a.distance(sensors.in.gps.coords) - b.distance(sensors.in.gps.coords)) //Max two, we want the closest one in front of the plane
+            .filter(p => Math.abs(NavMath.diffAngle(gps.coords.bearingTo(p), track)) <= 90) //We look at the intersections of two great circles. The closest intersection may actually be behind the plane
+            .sort((a, b) => a.distance(gps.coords) - b.distance(gps.coords)) //Max two, we want the closest one in front of the plane
         ;
 
         //getArcEntryData reverses the circle of every arc that is not a left-hand one, which turns its radius into pi minus the radius
@@ -237,7 +126,7 @@ export class SidStar {
 
 
             if (NavMath.bearingIsBetween(radial, start, end)) {
-                //6-17, the KLN 89 trainer, 2026-11-28: the new intercept is a terminal waypoint like the first one, of the same
+                //KLN 90B 6-17, the KLN 89 trainer, 2026-11-28: the new intercept is a terminal waypoint like the first one, of the same
                 //airport, and in no database (#542)
                 const entryFacility = SidStar.buildArcEntryFacility(arcData.vor, arcData.entryFacility.icaoStruct.airport, entryPoint, radial, dist);
 
@@ -251,7 +140,7 @@ export class SidStar {
                     turnDirection: arcData.turnDirection,
                     vor: arcData.vor,
                     circle: arcData.circle,
-                    entryTerminal: arcData.entryTerminal, //6-17: the new intercept keeps the letter of the first one
+                    entryTerminal: arcData.entryTerminal, //KLN 90B 6-17: the new intercept keeps the letter of the first one
                 }
             }
         }
@@ -287,9 +176,9 @@ export class SidStar {
     }
 
     /**
-     * 3-32, 6-18
+     * KLN 90B 3-32, 6-18
      */
-    public static getVorIfWithin30NMOfArc(navState: NavPageState, fpl0: Flightplan): VorFacility | null {
+    public static getVorIfWithin30NMOfArc(navState: NavState, fpl0: Flightplan): VorFacility | null {
         const fplIdx = navState.activeWaypoint.getActiveFplIdx();
         if (fplIdx === -1) {
             return null;
@@ -330,7 +219,7 @@ export class SidStar {
     }
 
     /**
-     * 6-6, 6-16, 6-17, the KLN 89 trainer, 2026-11-26 and 2026-11-28 (#542): the entry of a DME arc is a terminal
+     * KLN 90B 6-6, 6-16, 6-17, the KLN 89 trainer, 2026-11-26 and 2026-11-28 (#542): the entry of a DME arc is a terminal
      * intersection of the procedure's airport: it is no user waypoint, no ident lookup finds it, and only MOVE? changes
      * it. The nearestVor* fields carry the arc VOR, radial and distance of the entry; the page shows the nearest VOR (#490).
      * @param radialTrue the true radial from the arc VOR
@@ -361,14 +250,14 @@ export class SidStar {
     }
 
     /**
-     * 6-6: the name carries the magnetic radial from the arc VOR, with the VOR's own variation (#363)
+     * KLN 90B 6-6: the name carries the magnetic radial from the arc VOR, with the VOR's own variation (#363)
      */
     private static magneticRadial(radial: Degrees, vor: VorFacility): Degrees {
         return MagVar.trueToMagnetic(radial, KLNMagvar.getReferenceMagvar(vor));
     }
 
     /**
-     * 6-6, 6-16
+     * KLN 90B 6-6, 6-16
      * @param navaid
      * @param radial the magnetic radial from the VOR
      * @param dist
@@ -379,7 +268,7 @@ export class SidStar {
             const ALPHABET = [' ', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'];
 
             return `D${padInt(roundBearing(radial), 3)}${ALPHABET[rounded]}`;
-        } else { // 6-6: beyond 26 NM the first two letters of the DME ident and the radial
+        } else { // KLN 90B 6-6: beyond 26 NM the first two letters of the DME ident and the radial
             return `${navaid.substring(0, 2)}${padInt(roundBearing(radial), 3)}`;
         }
 
@@ -477,7 +366,7 @@ export class SidStar {
         legs.push(...app.finalLegs.map(leg => ({...leg})), ...missedLegs);
 
         const {legs: cleaned, askObsLegs, iafArcLegs} = this.filterOutDuplicates(legs.filter(leg => SidStar.isLegSupported(leg)));
-        const approachName = SidStar.formatApproachName(app, facility);
+        const approachName = this.names.approachName(app, facility);
         return await this.convertToKLN(facility, {
             displayName: approachName,
             procedureName: app.name,
@@ -504,7 +393,7 @@ export class SidStar {
 
         for (let i = 0; i < legs.length; i++) {
             const leg = legs[i];
-            //#382 6-16, 6-17: an IAF on an arc that goes on around the same navaid and radius is dropped like a step-down;
+            //#382 KLN 90B 6-16, 6-17: an IAF on an arc that goes on around the same navaid and radius is dropped like a step-down;
             //the arc stays one arc, and its entry carries the IAF
             const iafOnArc = i < legs.length - 1 && SidStar.isIafOnArc(leg, legs[i + 1]);
             if (!iafOnArc && (i === legs.length - 1 || BitFlags.isAny(leg.fixTypeFlags, BitFlags.union(FixTypeFlags.IAF, FixTypeFlags.FAF, FixTypeFlags.MAP, FixTypeFlags.MAHP)))) { //We always keep IAF, FAF, MAP!
@@ -536,11 +425,11 @@ export class SidStar {
                 } else if (iafOnArc) {
                     iafAtNextArc = true;
                 } else if (isAlreadyLastInList && this.shouldAskObs(leg.type)) {
-                    //#219 B-2, 6-10: the dropped hold or procedure turn leaves its OBS reminder on the kept leg, which
+                    //#219 KLN 90B B-2, 6-10: the dropped hold or procedure turn leaves its OBS reminder on the kept leg, which
                     //keeps its own type (an arc stays an arc)
                     askObsLegs.add(filtered[filtered.length - 1]);
                 } else if (nextIsSameWpt && this.shouldAskObs(leg.type)) {
-                    //#384 B-2, 6-10: the hold is dropped for the next leg to the same fix, which is kept and takes the
+                    //#384 KLN 90B B-2, 6-10: the hold is dropped for the next leg to the same fix, which is kept and takes the
                     //reminder
                     obsAtNextKept = leg;
                 }
@@ -551,7 +440,7 @@ export class SidStar {
     }
 
     /**
-     * #382 6-16, 6-17: an IAF on an arc that the next arc continues around the same navaid and radius. An arc fix that
+     * #382 KLN 90B 6-16, 6-17: an IAF on an arc that the next arc continues around the same navaid and radius. An arc fix that
      * is also a FAF, MAP or MAHP is kept as before (the real data has none).
      * @param leg
      * @param next the leg after it
@@ -563,7 +452,7 @@ export class SidStar {
     }
 
     /**
-     * #382 6-16, 6-17: the next kept arc takes the IAF dropped on it, and its entry carries the mark
+     * #382 KLN 90B 6-16, 6-17: the next kept arc takes the IAF dropped on it, and its entry carries the mark
      * @param iafAtNextArc whether an IAF dropped on an arc waits for its kept arc
      * @param modifiedLeg the leg the conversion keeps, as addArcInfoIfPrevIsSame returned it
      * @param iafArcLegs
@@ -578,7 +467,7 @@ export class SidStar {
     }
 
     /**
-     * #384 B-2, 6-10: the kept leg to the fix of a dropped hold or procedure turn asks for OBS in its place
+     * #384 KLN 90B B-2, 6-10: the kept leg to the fix of a dropped hold or procedure turn asks for OBS in its place
      * @param obsAtNextKept the dropped leg waiting for its kept leg, or null
      * @param leg the leg the conversion keeps
      * @param modifiedLeg what addArcInfoIfPrevIsSame returned for it: the leg itself, or the arc before it (#381)
@@ -594,7 +483,7 @@ export class SidStar {
     }
 
     /**
-     * #381 B-2, 6-10: the arc taken in place of a hold or procedure turn keeps the hold's OBS reminder
+     * #381 KLN 90B B-2, 6-10: the arc taken in place of a hold or procedure turn keeps the hold's OBS reminder
      * @param leg the leg the conversion keeps
      * @param modifiedLeg what addArcInfoIfPrevIsSame returned for it: the leg itself, or the arc before it
      * @param askObsLegs
@@ -606,7 +495,7 @@ export class SidStar {
     }
 
     /**
-     * 6-18: two arcs are one arc (step-downs) only around the same navaid and at the same radius (#131).
+     * KLN 90B 6-18: two arcs are one arc (step-downs) only around the same navaid and at the same radius (#131).
      * Arcs of another radius stay two arcs.
      */
     private static sameArc(a: FlightPlanLeg, b: FlightPlanLeg): boolean {
@@ -614,7 +503,7 @@ export class SidStar {
     }
 
     /**
-     * #413 6-16, 6-18: the index of the leg the conversion keeps. When addArcInfoIfPrevIsSame returned the arc before
+     * #413 KLN 90B 6-16, 6-18: the index of the leg the conversion keeps. When addArcInfoIfPrevIsSame returned the arc before
      * the leg (the arc's end fix is also the IF of the final), the arc is merged from there, not from the leg after it,
      * otherwise its first segment is lost.
      * @param leg the leg at index i
@@ -669,7 +558,7 @@ export class SidStar {
     public async getKLNProcedureLegList(facility: AirportFacility, proc: Procedure, type: KLNLegType, rwy: RunwayTransition | null, trans: EnrouteTransition | null): Promise<KLNFlightplanLeg[]> {
         const legs = this.procedureLegs(proc, type, rwy, trans);
         const {legs: cleaned, askObsLegs, iafArcLegs} = this.filterOutDuplicates(legs.filter(leg => SidStar.isLegSupported(leg)));
-        const procedureName = `${proc.name}-${type === KLNLegType.SID ? "SID" : "Æ"}`;
+        const procedureName = this.names.procedureName(proc, type);
         return await this.convertToKLN(facility, {
             displayName: procedureName,
             procedureName: proc.name,
@@ -713,7 +602,7 @@ export class SidStar {
     }
 
     /**
-     * #409 6-22, figure 6-35: the entries of the APT 7 runway list. The unit offers only the runways it can tell apart:
+     * #409 KLN 90B 6-22, figure 6-35: the entries of the APT 7 runway list. The unit offers only the runways it can tell apart:
      * the runway transitions of one runway number whose kept legs are the same are one entry, named RWnnB for parallels.
      * The AVsoftech KLN 90B trainer asks no runway for CHINS2 at KBFI, whose runways differ only in legs the unit drops
      * (2026-10-26): when every runway gives the same legs, the result is one entry holding all of them, and APT 7 skips
@@ -750,7 +639,7 @@ export class SidStar {
     }
 
     /**
-     * #409 figure 6-35: B for parallels, otherwise the runway's own name. The members of an entry with more than one
+     * #409 KLN 90B figure 6-35: B for parallels, otherwise the runway's own name. The members of an entry with more than one
      * number are never listed, so the first number names it
      */
     private static runwayChoiceName(members: RunwayTransition[]): string {
@@ -823,7 +712,7 @@ export class SidStar {
                     parentFacility: facility,
                     procedure: procedureInformation,
                     arcData: arcData,
-                    //#382 6-16, 6-17: the entry takes the mark of the start fix it replaces, or the IAF dropped on the arc
+                    //#382 KLN 90B 6-16, 6-17: the entry takes the mark of the start fix it replaces, or the IAF dropped on the arc
                     fixType: originalEntry?.fixType ?? (iafArcLegs.has(enrichedLeg.leg) ? KLNFixType.IAF : undefined),
                     flyOver: enrichedLeg.leg.flyOver,
                 });
@@ -861,7 +750,7 @@ export class SidStar {
     }
 
     /**
-     * B-2. KLN asks for OBS in holds and procedure turns
+     * KLN 90B B-2. KLN asks for OBS in holds and procedure turns
      * @param legType
      */
 
@@ -878,13 +767,13 @@ export class SidStar {
     }
 
     /**
-     * 6-16
+     * KLN 90B 6-16
      * "Normal" systems use the published CI point as an entry. The KLN-90B does not support that type.
      * Therefore, it generates an artificialy entry waypoint based on the radial of the current position to the VOR.
      * @param convertedLeg
-     * @param airportIdent the airport of the procedure: the entry is a terminal waypoint of it (6-6, #542)
+     * @param airportIdent the airport of the procedure: the entry is a terminal waypoint of it (KLN 90B 6-6, #542)
      * @param atBeginning enters at the published beginning, not abeam the aircraft: the arc follows an arc of another radius (#131)
-     * @param entryTerminal the ACT letter of the entry is T: the fix it replaces is a coded terminal fix, or there is none (4-10, #542)
+     * @param entryTerminal the ACT letter of the entry is T: the fix it replaces is a coded terminal fix, or there is none (KLN 90B 4-10, #542)
      */
     private async getArcEntryData(convertedLeg: { facility: Facility; leg: FlightPlanLeg }, airportIdent: string, atBeginning: boolean, entryTerminal: boolean): Promise<ArcData> {
         const vor = await this.facilityLoader.getFacility(FacilityType.VOR, convertedLeg.leg.originIcaoStruct);
@@ -908,7 +797,7 @@ export class SidStar {
 
         //Entry based on current position
         const entryPoint = new GeoPoint(0, 0);
-        circle.closest(this.sensors.in.gps.coords, entryPoint);
+        circle.closest(this.gps.coords, entryPoint);
 
         let radial = vorPoint.bearingTo(entryPoint);
         const dist = UnitType.METER.convertTo(convertedLeg.leg.rho, UnitType.NMILE);

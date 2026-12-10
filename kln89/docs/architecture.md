@@ -3,7 +3,7 @@
 Companion to the KLN 89B's [CLAUDE.md](../CLAUDE.md). It covers the wiring that takes several files to see. All paths
 are relative to the project folder `kln89/`, and the code lives under `src/`. What the unit shares with the KLN 90B is
 in the project `klncore/`, imported as `@klncore/…` (see the root [CLAUDE.md](../../CLAUDE.md) and
-[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 16
+[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 18
 (2026-12-10); check the code when this document and the code disagree, and update this document.
 
 The KLN 89B's code follows the structure of the KLN 90B's
@@ -18,8 +18,9 @@ what exists of it so far. Comments such as `3-12` in the code are page numbers i
   trip and timers, and the fuel computer, the bus monitor and the brightness.
 - Part 2, **UI**: the page model, page selection, the cursor and the fields, the status column, the screen, the error
   pages, the start-up, the editors and the selects, the built pages of the page tree (the CAL pages and the SET and
-  OTH pages of session 16 among them), the
-  waypoint pages and ident entry, keyboard mode, the NRST menu and the nearest pages, the messages, the ALT pages.
+  OTH pages of session 16 among them, and FPL 0 with an approach), the
+  waypoint pages and ident entry (APT 8 and the steps of an approach's selection among them), keyboard mode, the NRST
+  menu and the nearest pages, the messages, the ALT pages.
 - Part 3, **Tests**: the harness and its stages.
 - **Working assumptions**: what neither the guide nor the trainer settles.
 
@@ -96,7 +97,7 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
    their `init()` in the background (Core 11). Then it builds the **`PageProps`** (`src/pages/Page.tsx`): the one
    services bag every page and control receives, as on the KLN 90B. It holds the bus, the user settings, the plane
    settings, the page manager, the hardware and the memory, and the services `unitFormat` (Core 10), `clock` and
-   `timezones` (Core 9), `airdata` and `indicator` (Core 8), `gps` (Core 12), `database`, `facilityLoader`,
+   `timezones` (Core 9), `airdata` and `indicator` (Core 8), `gps` (Core 12), `database`, `facilityLoader`, `sidstar`,
    `facilityRepository`, `referenceAirport`, `scanlists`, `magvar`, `nearestVor`, `remarks`, `nearestUtils`,
    `nearestLists` and `nearestSua` (Core 11), `modeController` (Core 13), `messageHandler`, the core's
    `MessageHandler` of `klncore/src/data/MessageHandler.ts` (UI 13), `outputs`, the `KLN89BNavOutputs` (Core 14), and
@@ -440,8 +441,12 @@ the power supply's `onPowerOn` callback, before the first page is built (Core 1)
 only after a long interruption, a power-off of more than `RESET_TIME` (5 minutes) or a memory loss (the core's
 `isLongInterruption`, the KLN 90B's rule; the maintainer, 2026-12-06), and with it the manual variation, which goes
 back to Auto (4-47), and then calls `nav.resetForPowerOn()`, which puts the mode back to Leg and the CDI scale to
-5 NM and clears the airspace alert's warned and entered areas (Core 11). The
-KLN 89 has no procedures yet; the procedure parts of the KLN 90B's rule come with sessions 18 and 20.
+5 NM and clears the airspace alert's warned and entered areas (Core 11). **The approach** goes after the same long
+interruption (5-7; design of session 18, section 9), before the Direct To, in the KLN 90B's order (#423): the active
+procedure leg is dropped (`dropProcedureLeg`) and the procedures are removed from FPL 0 (`removeProcedures`), which is
+no edit and activates nothing, so that the first calculation tick with a fix activates the leg nearest the aircraft
+and not the one nearest the position stored at the power-off. A shorter power-off keeps the approach. The approach is
+never stored (`FlightplanStore` writes the en route legs only), so a restart of the sim loses it.
 
 **The pattern for engine state.** Its first case is `KLNMagvar` (session 4): it declares `MagvarState`, the
 pilot's variation and the waypoint of an OBS mode, and the KLN 89's memory holds one, widened by the manual mode of
@@ -594,6 +599,14 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   (`LastWaypoints`, UI 10), and the first list entry of a type with nothing saved once the list has answered; a page
   shown before that shows a blank ident and dashes. A rejected `init()` goes to the error page. `getNextWithPrefix` of
   the core steps within the idents of a prefix.
+- **The procedures** (design of session 18, sections 5 and 7): `props.sidstar`, the core's `SidStar` (moved from the
+  KLN 90B in this session; `klncore/CLAUDE.md`), built by `KLN89BCore` over the facility loader and the receiver with
+  the KLN 89's names, `KLN89B_PROCEDURE_NAMES` of `data/navdata/ApproachTexts.ts`. That file has the KLN 89's texts of
+  an approach (the trainer, 2026-12-10): `approachListName` (the type in six cells, `GPS`, `RNAV`, `VOR`, `VOR/D`,
+  `NDB`, `NDB/D`, with a hyphen for a circling approach, then the runway or the circling letter), `approachHeaderName`
+  (the same in eleven cells and the airport's ident) and `approachSuffix` (`i`, `f`, `m`, `h` for the IAF, FAF, MAP and
+  MAHP, plain lowercase letters); a SID or STAR is named `TRUDO1-STAR`, unused until session 20. The conversion runs
+  once per ENT of the approach's steps (UI 10), never in a tick.
 - **The magnetic model** (`props.magvar`, 4-46, 4-47 ORS 02; design of session 13, section 10):
   `data/navdata/KLN89BMagvar.ts`, a subclass of the core's `KLNMagvar` over the receiver's position (`gps.coords`) and
   `memory.magvar` (Core 6), a `KLN89BMagvarState`, the core's state with `manual`. It ticks in `InputsTick` (Core 2).
@@ -809,8 +822,14 @@ The core's navigation engine (`klncore/src/`: `NavState`, `ActiveWaypoint`, `Fli
   the ident `d` (`data/PilotDirectTo.ts`), by which NAV 1 and the course message tell them apart.
   `test/flight/ObsMode.test.ts` flies both mode changes on both sides of a waypoint and the course read from the
   indicator.
+- **The approach modes** (session 18; design, section 9a; 5-2 to 5-4): the `ModeController` arms an approach in FPL 0
+  by itself within 30 NM of its airport, ramps the scale to 1.0 NM, and activates it 2 NM before the FAF with the
+  scale of 0.3 NM, as the real unit does; the maintainer let the core's rules run rather than hold them off by an
+  option. There is no GPS APR switch before session 19, so an armed approach stays armed until it leaves FPL 0. Every
+  Direct To flown on the Direct To page calls `deactivateApproach()`, APR ACTV back to ARM (5-4 step 5; UI 9). NAV 1's
+  scale shows the mode's (`shownScale`), and `GPS APPROACH MODE` carries 1 or 2 (Core 14).
 - **The messages.** Of the engine's `navMessage` events (`NavEvents`), `KLN89BCore` shows `noActiveWaypoint` as
-  `No Act` / `Wpt` in the scratchpad (C-1); `noApproach` waits for the approach modes (session 19). The unit's own
+  `No Act` / `Wpt` in the scratchpad (C-1); `noApproach` waits for the GPS APR switch (session 19). The unit's own
   messages are UI 13.
 - `test/render/Navigation.test.ts` flies a Direct To on the booted unit and holds the SimVars, the 16 Hz cross track,
   the null state, the switch and the reset in place, and the outputs of Core 14.
@@ -838,7 +857,8 @@ lists them for aircraft developers.
   `GPS OVERRIDDEN`, the CDI scale and the active flags with the vertical constants, the desired track and track angle
   error, `GPS OBS VALUE`, the bearing, the distance, the position, ground speed and track with the variation, the
   flight plan index and count, the next and previous waypoint, and the mode (`K:GPS_OBS_ON`/`OFF`,
-  `GPS IS APPROACH ACTIVE`, `GPS APPROACH MODE`, 3 during the self test). `GPS WP CROSS TRK` comes from the core's
+  `GPS IS APPROACH ACTIVE`, `GPS APPROACH MODE`, 1 armed and 2 active since the approach modes run, 3 during the self
+  test). `GPS WP CROSS TRK` comes from the core's
   `SignalOutputFilter`, written by the 16 Hz signal tick. `setWPTETE` and `setDestETE` write nothing (no KLN 89 output
   carries a time), `setAnnunTest` writes nothing (the lamp outputs light themselves on the self test), and `setPos`
   leaves the integrity warning unused (an ARINC 429 bit of the KLN 90B).
@@ -984,8 +1004,9 @@ differ most and is the KLN 89's own class.
   so that only a shown ALT 1 costs (the ESA walks every leg of FPL 0) and ALT 1 shown again shows dashes rather than
   old values until the next calculation. The MSA is the grid at the receiver's position with a fix; the ESA is the
   KLN 90B's rule of its NAV 3 (#502): the highest MSA from the present position to the active waypoint, in Leg mode on
-  FPL 0 raised by the highest along FPL 0 from the active index to its last leg. Null (dashes) without a fix, without
-  an active waypoint for the ESA, outside the grid and until the grid has loaded (`onMsaLoaded`).
+  FPL 0 raised by the highest along FPL 0 from the active index to its last leg, or to an approach's missed approach
+  point and no further (design of session 18, section 10; the KLN 90B's `getFutureLegs` stops there too). Null (dashes)
+  without a fix, without an active waypoint for the ESA, outside the grid and until the grid has loaded (`onMsaLoaded`).
 - **Tick cost** (a throwaway benchmark of session 14, Node on the maintainer's PC): the ESA along a full FPL 0 of 35
   legs zig-zagging over the real grid 0.21 ms a calculation, one `Vnav.tick` to the last of 35 waypoints 0.005 ms;
   at ten times slower 2.1 ms and 0.05 ms.
@@ -1221,19 +1242,23 @@ ident has no match, the ident `0` of an empty store included), so that no tick s
 NRST menu shows the nearest waypoint there, so that USR 1 stands in USR 0 only without one) and makes the page it
 gives the base page; it throws when the type's first slot is not a page of the type.
 
-`pages/PageTrees.ts` has the tree: `buildPageTree(props)` builds it for the running unit with the OTH slots of its
-configuration (`othSlots`, design of session 16, section 10: OTH 1 to 6, then the fuel pages `FUEL_PAGES` with
-`Input.FuelComputer.IsInterfaced`, then `Airdata1Page` and `Airdata2Page` with `Input.Airdata.IsInterfaced`), and
-`PAGE_TREE` is the tree without either computer. Its table `SLOTS` has every page of every type: the class of a page
+`pages/PageTrees.ts` has the tree: `buildPageTree(props)` builds it for the running unit with the APT slots of its
+approval (`aptSlots`, design of session 18, section 6.1: APT 8 only with `Approval` `Approach`, `Apt8Page.isBuilt`;
+APT 7 on every unit) and the OTH slots of its configuration (`othSlots`, design of session 16, section 10: OTH 1 to 6,
+then the fuel pages `FUEL_PAGES` with `Input.FuelComputer.IsInterfaced`, then `Airdata1Page` and `Airdata2Page` with
+`Input.Airdata.IsInterfaced`), and `PAGE_TREE` is the tree of a unit approved for approaches without either
+computer. Its table `SLOTS` has every page of every type: the class of a page
 that is built, or the number of a page and the roadmap session that builds it. The built pages so far are NAV 1
 (`Nav1Page`), NAV 2 (`Nav2Page`), NAV 3 (`Nav3Page`), NAV 4 (`Nav4Page`), OTH 1 (`Oth1Page`), OTH 2 (`Oth2Page`), OTH 4
 (`Oth4Page`), OTH 5 (`Oth5Page`), OTH 6 (`Oth6Page`), the fuel pages (`Oth7Page` to `Oth10Page`) and the air data pages,
 SET 1 (`Set1Page`), SET 2 (`Set2Page`), SET 3 (`Set3Page`), SET 4 (`Set4Page`), SET 5 (`Set5Page`), SET 6 (`Set6Page`),
 SET 7 (`Set7Page`), SET 8 (`Set8Page`), SET 9 (`Set9Page`), SET 10 (`Set10Page`), SET 11 (`Set11Page`), SET 12
 (`Set12Page`), FPL 0 (`Fpl0Page`) and FPL 1 to 25 (`NUMBERED_FPL_PAGES`), CAL 1 to 8 (`Cal1Page` to `Cal8Page`), UI 9,
-and ACT (`ActPage`), APT 1 to 6 (`Apt1Page` to `Apt6Page`), VOR 1 and 2 (`Vor1Page`, `Vor2Page`), NDB 1 and 2
-(`Ndb1Page`, `Ndb2Page`), INT 1 and 2 (`Int1Page`, `Int2Page`) and USR 1 to 3 (`Usr1Page` to `Usr3Page`), UI 10. USR 0
-(`Usr0Page`) has no slot: it stands in the slot of the USR page it replaced. For every other slot
+and ACT (`ActPage`), APT 1 to 6 (`Apt1Page` to `Apt6Page`) and APT 8 (`Apt8Page`), VOR 1 and 2 (`Vor1Page`, `Vor2Page`),
+NDB 1 and 2 (`Ndb1Page`, `Ndb2Page`), INT 1 and 2 (`Int1Page`, `Int2Page`) and USR 1 to 3 (`Usr1Page` to `Usr3Page`), UI
+10. USR 0 (`Usr0Page`) has no slot: it stands in the slot of the USR page it replaced. APT 7 is the placeholder
+    `Apt7Page`,
+exported by `AptPage.tsx`, because the tree and the ACT pages of an airport share its class. For every other slot
 `placeholderPage(type, number, session)` in `pages/PlaceholderPage.tsx` is the factory that returns a class per slot. A
 placeholder shows one cyclic field in row 3 of the page area, `>Not built yet` and `>Session NN`, and keeps its choice
 in `memory.placeholderChoice`. Every waypoint type now has its pages, so no placeholder stands for a page in an approval
@@ -1352,12 +1377,15 @@ The column reads the engine's state (`memory.nav`, Core 13), the receiver and th
   (Core 10) in cells 4 and 5: tenths below 100 (` 9.9`, `14.7`), whole numbers from a value that rounds to 100.0
   (` 118`), the threshold of 100 in the unit shown, the value rounded, not truncated, and clamped at 9999; `--.-` with
   nothing active or without a fix, where the engine clears the distance.
-- **Row 1:** the active ident from cell 0, `------` with none; or, while the page in the page area shows the active
-  waypoint's ident (`FourLinePage.showsActiveWaypoint()`: NAV 1 always, a waypoint page whose shown waypoint is the
-  active one), the groundspeed right-aligned in four cells with its unit of SET 8 (`kt` or `k/h`), `  --` without a
-  fix. **The waypoint alert:** while `waypointAlert` is on and a waypoint is active, the ident gets the class `blink` on
-  the dark tick, its text unchanged; the groundspeed does not flash, because the page area shows the alert then (the
-  arrow of NAV 1 or of the waypoint page).
+- **Row 1:** the active ident from cell 0, an approach waypoint's with its suffix right after it in the six cells
+  (`UGf`, `RW23m`; `approachSuffix`, Core 11; the trainer, 2026-12-10) while the active leg is in FPL 0 (a Direct To
+  kept off the plan after its approach was deleted or replaced, core #67, shows the bare ident, as ACT row 0 does),
+  `------` with none; or, while the page in the
+  page area shows the active waypoint's ident (`FourLinePage.showsActiveWaypoint()`: NAV 1 always, a waypoint page whose
+  shown waypoint is the active one), the groundspeed right-aligned in four cells with its unit of SET 8 (`kt` or `k/h`),
+  `  --` without a fix. **The waypoint alert:** while `waypointAlert` is on and a waypoint is active, the ident gets the
+  class `blink` on the dark tick, its text unchanged; the groundspeed does not flash, because the page area shows the
+  alert then (the arrow of NAV 1 or of the waypoint page).
 - **Row 2:** two cells for a prompt, a blank, then the **mode field** (`controls/ModeField.tsx`, cells 3 to 5; design
   of session 13, sections 8.1 and 8.2): `Leg` in Leg mode and in the hidden OBS mode, else the OBS course,
   `getObsMag()` rounded by `roundBearing`, three zero-padded digits without a degree sign (`009`, `000` for north).
@@ -1639,7 +1667,9 @@ the one shown, wrapping; the cursor stays.
   Direct To of OBS mode and of OBS back to Leg on the TO side the arrow and the ident only (#495; `isPilotDirectTo`,
   Core 13); on a leg of FPL 0 the from
   ident in page-area cells 1 to 5, the arrow in cell 8 and the to ident from cell 10 (figure 3-111; the trainer's
-  screen logs; design of session 10, section 11.2). Line 2, a `CyclicField` whose texts are functions read at each tick:
+  screen logs; design of session 10, section 11.2). The to ident of an approach waypoint carries its suffix, on a plan
+  leg and during a Direct To (`UGi`; the trainer, 2026-12-10, follow-up A; ruling R8 of session 18), while the active
+  leg is in FPL 0, as in the status column; the from ident has none. Line 2, a `CyclicField` whose texts are functions read at each tick:
   the deviation
   indicator (`DeviationIndicator`, cells 3 to 13, the bar on the side to fly toward, by `xtkToActive` and
   `xtkScale`, `FLAG` with no deviation), `Fly L` or `R` with the cross track in the unit of SET 8 (`formatFly`: two
@@ -1692,8 +1722,10 @@ the one shown, wrapping; the cursor stays.
   waypoint (#154, #425), both by `setObsTrueOnUnit(..., true)`; with the course read from the indicator it is laid as
   read, and a Direct To shows `D>CRS` / `XXX°` in the scratchpad (figure 4-123, C-1: the Direct To symbol and the
   arrow before `CRS`, the course to set by the new waypoint's variation). ENT on a blank field under either title only
-  pops the page (#496). The page's Direct To flies from `pilotDirectToFrom` (`data/PilotDirectTo.ts`). The KLN 90B's
-  `deactivateApproach()` is not called until the approach modes come (the roadmap, session 19).
+  pops the page (#496). The page's Direct To flies from `pilotDirectToFrom` (`data/PilotDirectTo.ts`). Every Direct To
+  flown then calls the core's `deactivateApproach()`, as the KLN 90B's page does: APR ACTV goes back to ARM and the
+  scale of 1.0 NM, and ARM stays ARM, since the controller keeps an approach armed while it is loaded and the aircraft
+  within 30 NM (5-4 step 5, 5-2; ruling R9 of session 18; Core 13).
 - **`Nav2Page`** (3-39; the trainer, 2026-12-06; design of session 8b, section 8.1), the present position. Row 0 is the
   title `>PRESENT POSN`, a `CyclicField` of two choices with the same text: CLR with the cursor on it switches the
   Ref format and the lat/lon format, kept in `memory.nav2Format` over page changes and reset to Ref at a power-on.
@@ -1874,6 +1906,29 @@ cells):
   waypoint alert (`symbolFlashes`); the leg symbols stay lit. The rows are `controls/FlightplanRow.tsx`, cells 7 to 22,
   each part an element of its own (symbol, number, ident in three parts, gap, value, the label's `>` and choice), so
   that a look or the delete question changes classes of that part only.
+- **An approach in FPL 0** (5-7 to 5-9; the trainer, 2026-12-10, with its report
+  `docs/kln89-trainer-data/2026-12-10/report-session-18-approaches.md`; design of session 18, section 8; the list's
+  class comment has the rules): the functions of `FlightplanView.ts` take the items, the plan's rows in order before
+  the window, where they took a count: the plan index of each waypoint, `HEADER` in front of the approach's first
+  waypoint and `FENCE` after its missed approach point, and the entry row; the window's rules hold for them, the last
+  waypoint pinned, and a last waypoint the rows above show already is not pinned twice (an approach that ends with
+  its MAP). A plan that starts with the header has an empty row above it, so that the label has a row
+  (`hasLeadingEmpty`; the trainer's `or1`). The rows (`FlightplanRowContent.kind`: `leg`, `header`, `fence`) number on
+  across the approach, with `:` in cell 10 for an en route waypoint and a blank for an approach waypoint, whose
+  suffix stands right after its ident (in cell 16 after five letters, `LEESRi`); the header shows the approach's name
+  from cell 8 (`approachHeaderName`, the airport from cell 19) and the fence `*NO WPT SEQ` from cell 7. **The stops:**
+  the header is one, before the approach's rows, the fence none; the label's stop goes below the top row, or below the
+  row above it when the header has the top row, and the cursor coming to the label then scrolls one row up; a click
+  that skips the fence onto the pinned last waypoint scrolls one row only. With the cursor the header is the prompt
+  `CHANGE APPR?`, underlined over cells 8 to 22: ENT calls `onChangeApproach`, which FPL 0 sets to
+  `Apt8Page.showForChange` (APT 8 of the airport with the cursor on the loaded approach, UI 10), and CLR toggles it
+  with `DELETE APPR?`, whose ENT removes the approach (`removeProcedure(APP)`, an edit, so the engine activates the
+  nearest leg) with the cursor on the row after it; the outer knob drops `DELETE APPR?` and moves on, the inner knob
+  opens an en route entry in front of the header (T27). On an approach row the inner knob and a key give `Invald` /
+  ` Add ` and CLR `Invald` / ` Del `, also on an arc's entry, whose `MOVE ?` comes with session 19; an en route row
+  after the approach takes entries and deletions as any. With the cursor off and the approach's first leg active the
+  header takes the top row and draws the leg-from mark in cell 7 while the from waypoint's row is scrolled away (#239;
+  a call). A Direct To from an approach row flies that copy (`shownFplIdx`, #493).
 - **The column** (4-13, 4-14): the label (`>` in cell 19, the choice in 20 to 22) stands on the top list row and hides
   its value; it is a cursor stop with the data field's look, CLR steps the choice and wraps, and on the ETA the inner
   knob steps the zone of SET 2. The choices are FPL 0's `Dis`, `ETE`, the ETA under the zone's code and `Dtk` (`OBS` in
@@ -1899,7 +1954,9 @@ cells):
   `Fpl Is` / ` Full ` in the scratchpad, else, and always on a numbered plan, it pushes `pages/FplMakeRoomPage.tsx`
   (` Delete 1 Wpt`, ` to Make Room`, `in Flight Plan`, `Continue?`): ENT asks `roomSteps` again, deletes waypoint 1
   (`deleteFrontLegs`) and opens the entry with the click that asked applied; CLR and CRSR cancel; the knobs do
-  nothing; no timeout (#385); no page bar.
+  nothing; no timeout (#385); no page bar. Its keys are those of the abstract `pages/MakeRoomQuestionPage.tsx`, which
+  the approach's question (`ApproachMakeRoomPage`, UI 10) extends too, each with rows of its own (the maintainer's rule
+  of distinct pages per context).
 - **`pages/WaypointTypePage.tsx`** (4-3, figure 4-6): `XXXXX used as`, the waypoint's number and `1 En Route?`,
   `2 SID/STAR?`, two `Button`s with the cursor on the first; the outer knob picks, ENT answers (`SID/STAR?` stores the
   leg with `flyOver`, which the store keeps in its trailer), CLR and CRSR drop the entry, and a page destroyed
@@ -2161,6 +2218,56 @@ type shares.
 - Without an airport (a typed ident without a match, or before the list answered) APT 1 to 3 show dashes and APT 4
   to 6 `No Matching` / `Waypoint` on one sub-page, whose page id has no `+`.
 
+**APT 8 and the steps of an approach's selection** (3-52, 5-1, 5-5 to 5-10; the trainer, 2026-12-10, with its report
+`docs/kln89-trainer-data/2026-12-10/report-session-18-approaches.md`, which has every screen with its cells; design of
+session 18, sections 6 and 7; the class comments have the cells and the keys):
+
+- **`pages/Apt8Page.tsx`** (slot APT 8, over `AptPage`; only on a unit approved for approaches, UI 2): row 0 the
+  arrow, the ident (cells 8 to 11), the rank and `IAP` in cells 18 to 20, on ACT 8 the ACT row with `A`; rows 1 to 3
+  the approaches the core's `SidStar.isApproachRecognized` keeps, those to a runway first, then the circling ones,
+  each part alphabetical by `approachListName` (ruling R6 of session 18), the number in cell 8 and the name from cell
+  10. An airport without one shows `No Approach` / `In Data Base` / `For This Airport` and the list is no stop; an
+  ident without a match `No Matching` / `Waypoint`, as APT 4. CRSR puts the cursor on the first approach (its start
+  field) and shows `D Base` / `Expire` in the scratchpad while `database.isAiracCurrent()` is false (5-1), blocking
+  nothing. The outer knob moves through the approaches and stops on the last; counter-clockwise from the first it goes
+  through the ident's cells, last to first, to `Leg`, on ACT 8 straight to `Leg` (#546). The inner knob and CLR do
+  nothing on the list. `showForChange(props, airport, procedureName)` serves FPL 0's `CHANGE APPR?`: a new APT 8 of
+  the airport as the type's waypoint, the cursor on the loaded approach, without `D Base`, shown by
+  `MainPage.setPage`.
+- **`controls/PinnedList.tsx`**, the list of APT 8, the IAF list and the preview: a field with one stop per entry over
+  the rows it has, the last entry pinned on the last row and the others scrolling above it; on the last entry the rows
+  above show the entries right before it. Each row is three elements (the lead, the entry's cells under the cursor,
+  the rest). Its options say whether the outer knob leaves it at either end (`passesBefore`, `passesAfter`), where the
+  cursor comes onto it (`entersAt`), what ENT does and the cursor's look, which on all three keeps the underline lit
+  on the dark tick (a call). It holds the knobs while it has the cursor (`isEntered`).
+- **`pages/ApproachSteps.tsx`:** ENT on an approach calls `startApproachSteps`, which pushes the steps on the page stack
+  over APT 8 or ACT 8, each a page of `ApproachStepPage` under the page id beneath (`APT 8`, `ACT 8`):
+  `ApproachIafPage`, the IAF list (`IAF` in cell 9 of row 1), for an approach of two transitions or more;
+  `ApproachPreviewPage`, the approach converted from the chosen IAF (`props.sidstar.getKLNApproachLegList`, awaited once
+  per ENT; an answer is dropped when the page it started on no longer shows, `stillShown`), its waypoints with their
+  suffixes, the last pinned, and `ADD TO FPL 0?` with the cursor on it; and `ApproachReplacePage` (`Replace Existing` /
+  `Approach` / `APPROVE?`) when FPL 0 holds an approach. The step pages hold the selection, so a page change drops it.
+  CLR pops a step, the choice kept on the page beneath; CRSR turns the cursor off, and the knobs then pop the step and
+  act on the page beneath (MainPage's rule); no mode stop. `loadSelectedApproach` plans the load; null shows `Fpl Is` /
+  ` Full ` and the page stays; a load that needs room pushes `ApproachMakeRoomPage`, whose ENT plans again on the plan
+  of that moment (#222): `Fpl Is Full` when it cannot make room any more, the question again with the new count when the
+  count changed (R7), the load when none has to go (R7b), else the load; its CLR shows FPL 0 with nothing loaded. A
+  load closes every pushed page and shows FPL 0 with the cursor off (`MainPage.showFirstPage('FPL')`), from ACT 8 too.
+- **`data/ApproachLoad.ts`** (design section 7): `planApproachLoad(fpl0, active, airport, legs)` decides and changes
+  nothing. The indices count in FPL 0 without its old approach. The approach goes in front of the last occurrence of
+  its airport (the core's `procedureAirportIndex`, #480), else at the end, and the airport is never added (#536). The
+  en route waypoint right before that place that is the approach's first waypoint (the same ICAO) is the adjacent
+  duplicate, deleted also when it is active: the core's rules then move a Direct To to the approach's copy (#544) and
+  activate the nearest leg (#551). `redundant` is `SidStar.hasDuplicates` over the other en route waypoints, judged
+  after the adjacent deletion and before the room's. The room is the sum of the core's `roomSteps` (the approach's legs
+  count toward the 35 of FPL 0 only), null for `Fpl Is Full`. `loadApproach` makes the load one batch of FPL 0
+  (`removeProcedure(APP)`, the duplicate, the front legs, the approach's legs), finished in a `finally` so that FPL 0
+  goes on publishing after an error, and then posts the one-time messages `XXXXX Deleted` / `From FPL 0` (the ident
+  cut and padded to five cells, the program's `%-5.5s`) and `Redundant WPTs In FPL` / `Edit Enroute WPTs` / `As
+  Necessary` (B-1, B-5). No message names the waypoints the room took (the trainer).
+- **`pages/ApproachMakeRoomPage.tsx`**, over `MakeRoomQuestionPage` (UI 9): ` Delete 1 Wpt` or `Delete n Wpts`, `to
+  Make Room`, `in Flight Plan` and the prompt `CONTINUE?`, the program's texts in the trainer's cells.
+
 **The user waypoint pages** (`pages/UsrPage.tsx`, 3-56, 3-57, 4-30 to 4-35; the design of session 6,
 `docs/superpowers/specs/2026-12-05-session-6-user-waypoints-design.md`, section 6, has every layout with its cells):
 
@@ -2220,7 +2327,16 @@ type shares.
   (`hasMoreScreens()`: `ACT 1`, `ACT+5`). A shown page does not follow a sequencing or an edit of FPL 0 (#491, #552):
   after an edit that moves its waypoint it has no plan index (`shownFplIdx()` null) and a scan starts from an end.
   With nothing active it shows `No Active` / `Waypoint` (a call) and no page id number, and the active waypoint once
-  there is one. D-> defaults to the waypoint shown and flies its copy (#493, UI 9).
+  there is one. D-> defaults to the waypoint shown and flies its copy (#493, UI 9). **An airport's ACT pages**
+  (`pagesOf`) are APT 1 to 6, APT 7's placeholder and, by the approval, APT 8 as ACT 8, with `A` in cell 18 of its
+  row 0 where APT 8 has `IAP` (design of session 18, section 6.1); the inner page is a `FourLinePage`, since the
+  placeholder is no waypoint page, and CRSR goes to the page shown, so that ACT 8 shows `D Base` / `Expire`. **An
+  approach waypoint** (session 18): row 0 has its suffix right after the ident (`ActContext.suffix`, from the FPL 0 leg
+  of the shown copy; `2 UGi`, the trainer, 2026-12-10, follow-up B), and after an ident of five letters in cell 16, the
+  value losing its first cell, which every value leaves blank but an airport's elevation of seven cells (a call). An
+  intersection that exists only inside a procedure, a runway fix (ICAO type `R`) or a coded terminal fix (the core's
+  `isCodedTerminalIntersection`, the arc's entry included), shows `T` in cell 18, a named one `I`, also as an approach
+  waypoint (`IntPage.actValue`; the trainer, 2026-11-28, #542, and 2026-12-10, `4 RW23m T`).
 
 **The two ident controls** share the rules of a cell (`controls/IdentCells.ts`): the first cell offers `A` to `Z` and
 `0` to `9`, a later cell also a blank; `openingChar` gives the SET 5 character clockwise and the one before it
@@ -2581,7 +2697,8 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   texts in feet and meters (`data/AirspaceAlertTexts.test.ts`), the rule of `Recycle Power to Use`
   (`data/RecycleMessage.test.ts`), the composed glyphs of the deviation indicator (`font/DeviationGlyphs.test.ts`), its
   text and the harness's decoder (`controls/DeviationIndicator.test.ts`), the formats of NAV 1
-  (`pages/Nav1Format.test.ts`), the packing of the message page (`pages/MessagePage.test.ts`), the course message's rule
+  (`pages/Nav1Format.test.ts`), the KLN 89's approach names and suffixes (`data/navdata/ApproachTexts.test.ts`), the
+  packing of the message page (`pages/MessagePage.test.ts`), the course message's rule
   (`data/CourseMessage.test.ts`), the shared creation and the default ident of the Save page
   (`data/UserWaypointCreation.test.ts`), NAV 3's flight timer (`FlightTimer.test.ts`), the TO/FROM band
   (`data/ToFromOutput.test.ts`), the rules of the flight plan pages as pure functions: the window of the rows
@@ -2640,7 +2757,14 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   and the Self Test page with an air data barometer (`pages/AltPage.test.ts`, `SelfTestPage.test.ts`); the airspace
   alert with its buffer, SET 7's switch and the lines in meters (`AirspaceAlert.test.ts`), SET 7 cell by cell in both
   units (`Set7Page.test.ts`), `Data base Outdated` and `Recycle Power to Use` on each side of the effective date
-  (`DatabaseMessages.test.ts`) and the two RAIM messages (`RaimMessages.test.ts`).
+  (`DatabaseMessages.test.ts`) and the two RAIM messages (`RaimMessages.test.ts`); APT 8, ACT 8 and the steps of an
+  approach's selection with their cells, keys and `D Base` / `Expire` (`pages/Apt8Page.test.ts`),
+  the load's placement, duplicates, messages, room and arc entry (`ApproachLoad.test.ts`), FPL 0 with an approach, its
+  views from the trainer, its stops and its questions (`pages/FplApproach.test.ts`), the suffix in the status column,
+  on NAV 1 and on the ACT pages (`StatusColumn.test.ts`, `pages/Nav1Page.test.ts`, `pages/ActPage.test.ts`), the
+  approach over a power cycle (`PowerCycle.test.ts`), ALT 1's ESA and CAL 1's trip with an approach
+  (`pages/AltPage.test.ts`, `pages/Cal1Page.test.ts`) and the Direct To in the approach modes
+  (`pages/DirectToPage.test.ts`).
 
 - **flight** (happy-dom): `test/flight/`. Behavior over minutes of simulated time: a powered unit with its fix, an
   aircraft and a pilot over the core's `klncore/testing/flight/` (`Aircraft`, `World`, `geo`, `pilots`, the
@@ -2744,6 +2868,15 @@ classes are tested in `klncore`.
   circle bearing and distance), `destination` (the point at a bearing and distance, on the sim's earth by default),
   `expectedRows` (rows 2 to 4 for a waypoint seen from a reference), and `heldReferenceSearches`, which replaces the
   unit's nearest VOR search by one whose answers the test gives.
+- **`approaches.ts`** (session 18): `approachWorld()`, the trainer's Chicago airports and fixes as facilities of their
+  own, apart from `testDatabase()` so that no other test's scan changes (ruling R1 of session 18): KUGN with NDB 23
+  (its IAF, FAF and MAHP one fix) and RNAV 05 (an ident of five letters), KMKE with NDB 01L and 07R, KAUW with VOR/D 12
+  (three transitions, two of them DME arcs, its coded fixes carrying the airport in their ICAO) and the circling NDB-B
+  and VOR-A, KENW whose RNAV 25 ends with its MAP, KNOA without approaches and C29 for an en route waypoint; a test
+  boots with `testDatabase()` and the world's `facilities`; `approachLegs` converts an approach through
+  `props.sidstar`, `setApproach` sets one into FPL 0 in one batch, `showApt8` shows APT 8 of an airport, and
+  `loadApproachByPanel` loads one by the front panel, answering the replace question and leaving a room question to
+  the test, and `deleteApproachByPanel` deletes FPL 0's by its header's `DELETE APPR?`.
 - **`nearest.ts`:** `showNearest(unit, type, rank)` shows page 1 of the type with the waypoint of any rank of its
   nearest list as a nearest waypoint, as the menu does for rank 1; `moveAircraft(lat, lon)` moves the aircraft in the
   sim, which the receiver follows at the next calculation tick; `CALC_TICK` and `NM`.
@@ -2885,3 +3018,7 @@ KLN 90B, read from a figure where nothing better shows it, or chosen, and marked
   guide's; a bus voltage of 0 V as no reading; the engine-running fuel on board from the aircraft's fuel; the end of
   SET 3 at `Data Loader Not Ready`, whose place on the screen is a call; NAV 4's HDG up drawing north up while the
   heading is lost. The calls of session 16 are listed in the roadmap.
+- Session 18 (its design and the ledger of its build): APT 8's order, the approaches to a runway first and then the
+  circling ones, each part alphabetical (ruling R6); the circling DME names `VOR/D-` and `NDB/D-`; the from mark of
+  FPL 0's leg on the header's row; the room question asked again with a new count (R7); the suffix of an ident of five
+  letters in cell 16 on ACT row 0. The calls of session 18 are listed in the roadmap.

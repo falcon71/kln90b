@@ -7,6 +7,7 @@ import {VolatileMemory} from "../data/VolatileMemory";
 import {UnitFormat} from "../data/UnitFormat";
 import {Clock} from "../data/Clock";
 import {Timezones} from "../data/Timezones";
+import {SidStar} from "@klncore/data/navdata/SidStar";
 import {ReferenceAirportSearch} from "../data/navdata/ReferenceAirport";
 import {Airdata} from "@klncore/inputs/Airdata";
 import {FuelComputer} from "@klncore/inputs/FuelComputer";
@@ -54,6 +55,8 @@ export interface PageProps extends ComponentProps {
     indicator: IndicatorInputs;
     database: Database;
     facilityLoader: KLNFacilityLoader;
+    /** The core's converter of the sim's procedures to legs, with the KLN 89's names */
+    sidstar: SidStar;
     /** The core's repository of the user waypoints, the one facilityLoader reads them from; a change of it is saved */
     facilityRepository: KLNFacilityRepository;
     referenceAirport: ReferenceAirportSearch;

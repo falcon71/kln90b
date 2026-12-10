@@ -125,12 +125,16 @@ change what they mean; add new ones instead:
     - The flight plan's storage (`FlightplanStore`, with the fly-over trailer), its room logic (`roomSteps`,
       `insertLegIntoFpl` and the rest of `FlightplanEdit.ts`) and the values the D/T pages show beside its waypoints
       (`flightplanColumn`) are core code (`klncore/src/data/flightplan/`), as the fly-over rule of #77
-      (`klncore/src/data/navdata/FlyOverWaypoints.ts`); `services/FlightplanUtils.ts` keeps what only procedures need
-      (`moveArcEntry`, `procedureAirportIndex`).
+      (`klncore/src/data/navdata/FlyOverWaypoints.ts`), and so is `procedureAirportIndex` (#480, in `FlightplanEdit.ts`
+      since the KLN 89's session 18); `services/FlightplanUtils.ts` keeps `moveArcEntry`, which only the procedures
+      need.
     - The core's `NavCalculator.ts` (1 Hz): DTK/XTK, sequencing and turn anticipation, sim outputs.
     - The core's `ModeController.ts`: ENR/ARM/APR and LEG/OBS modes. OBS is a direct-to from a synthetic waypoint
       1000 NM away. Its messages reach the status line through `NAV_MESSAGES` of `KLN90BCore`.
-    - `SidStar.ts`: converts SDK procedures to KLN legs and filters out procedures with RF legs or RNP AR.
+    - The core's `SidStar.ts` (`klncore/src/data/navdata/`, moved there for the KLN 89 in its session 18): converts SDK
+      procedures to KLN legs and filters out procedures with RF legs or RNP AR. It takes the unit's names as a
+      `ProcedureNames`: the KLN 90B's approach names and suffix glyphs are `data/navdata/ProcedureTexts.ts`
+      (`KLN90B_PROCEDURE_NAMES`).
 - **Navdata:** always go through `KLNFacilityLoader`. It merges `KLNFacilityRepository` (user waypoints of *any* type;
   ICAO region `XX` = user, `XY` = temporary) with the sim database. Both, with `IcaoBuilder`, `Database` and
   `PendingCalls`, are in the core (`@klncore/data/navdata/…`, `@klncore/services/PendingCalls`); the tests' navdata

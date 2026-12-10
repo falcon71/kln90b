@@ -42,6 +42,8 @@ import {Airdata} from "@klncore/inputs/Airdata";
 import {FuelComputer} from "@klncore/inputs/FuelComputer";
 import {IndicatorInputs} from "@klncore/inputs/IndicatorInputs";
 import {Database} from "@klncore/data/navdata/Database";
+import {SidStar} from "@klncore/data/navdata/SidStar";
+import {KLN89B_PROCEDURE_NAMES} from "./data/navdata/ApproachTexts";
 import {KLNFacilityLoader} from "@klncore/data/navdata/KLNFacilityLoader";
 import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {Scanlists, ScanlistType} from "@klncore/data/navdata/Scanlist";
@@ -598,7 +600,7 @@ export class KLN89BCore {
         const modeController = new ModeController(this.bus, memory.nav, fpl0, planeSettings, sensors, magvar);
         //The engine reports what it did without a text; the KLN 89 says it in its scratchpad (C-1). OBS with nothing
         //active enters the hidden OBS mode and shows `No Act` / `Wpt` (#537; the KLN 89 trainer, 2026-12-08, section 12).
-        //`noApproach` waits for the approaches (session 19)
+        //`noApproach` waits for the GPS APR switch (session 19)
         this.bus.getSubscriber<NavEvents>().on("navMessage").handle(message => {
             if (message === "noActiveWaypoint") {
                 showScratchpad(this.bus, NO_ACTIVE_WAYPOINT);
@@ -680,6 +682,7 @@ export class KLN89BCore {
             indicator: indicator,
             database: database,
             facilityLoader: facilityLoader,
+            sidstar: new SidStar(facilityLoader, gps, KLN89B_PROCEDURE_NAMES),
             facilityRepository: facilityRepository,
             referenceAirport: new ReferenceAirportSearch(facilityLoader, magvar),
             gps: gps,

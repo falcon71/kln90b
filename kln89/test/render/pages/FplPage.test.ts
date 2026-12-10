@@ -876,6 +876,25 @@ describe('the cursor and the outer knob (design 7.2, 7.3; the trainer, Q2, Q3 an
         expect(await walk(empty.unit, 4)).toEqual(['Copy FPL 0?', '1', 'label', 'label']);
     });
 
+    it('during a Direct To to waypoint 1, clockwise from Leg the cursor goes to the label over the empty row, also from a scrolled view (the trainer, 2026-12-10, q5-fpl0-or1)', async () => {
+        const {unit, props} = await planUnit(0, TWENTY);
+        directTo(props, HOME, wpt('ZCD12'));
+        await showFpl(unit, 0);
+        unit.panel.crsr();
+        await unit.ticks();
+        await walk(unit, 6);
+        //Back up to Leg: the cursor's scroll leaves waypoint 1 on the top row, the empty row above it scrolled away
+        for (let i = 0; i < 12 && cursorAt(unit) !== 'mode'; i++) {
+            await walk(unit, -1);
+        }
+        expect(cursorAt(unit)).toBe('mode');
+        expect(numbers(unit)).toEqual(['1', '2', '3', '20']);
+        expect(await walk(unit, 1)).toEqual(['label']);
+        expect(pageRows(unit)[0]).toBe(BLANK.substring(0, 12) + '>Dis');
+        expect(numbers(unit)).toEqual(['', '1', '2', '20']);
+        expect(await walk(unit, 1)).toEqual(['1']);
+    });
+
     it('the outer knob on FPL 0: Leg, row 1, the label, row 2 ... row 20, and no wrap at either end', async () => {
         const {unit} = await planUnit(0, TWENTY);
         await showFpl(unit, 0);

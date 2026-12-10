@@ -18,7 +18,9 @@ import {
 } from '../harness/pages';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {PageProps} from '../../src/pages/Page';
-import {clearMessages, directTo, waypointAt} from '../harness/navigation';
+import {clearMessages, directTo, temporary, waypointAt} from '../harness/navigation';
+import {setFlightplan} from '../harness/flightplan';
+import {approachWorld, deleteApproachByPanel, loadApproachByPanel, setApproach} from '../harness/approaches';
 import {destination} from '../harness/geo';
 import {CALC_TICK} from '../harness/nearest';
 import {SCRATCHPAD_TICKS, showScratchpad} from '../../src/controls/StatusColumn';
@@ -615,5 +617,96 @@ describe('row 2 during a Direct To', () => {
         postMessage(props, lastingMessage(true));
         await unit.ticks();
         expect(status(unit)[2]).toBe(`${MESSAGE_PROMPT} Leg`);
+    });
+});
+
+describe('row 1 with an approach waypoint active: the ident and its suffix (design of session 18, section 8.3; the trainer, 2026-12-10)', () => {
+    /**
+     * A unit at 180 kt with FPL 0 `BAE [UGi UGf RW23m UGh] KUGN` (KUGN NDB 23 by the UG transition), and a Direct To to
+     * the plan's copy of the ident with the suffix given from 0.5 NM north-east of it (RW23m: 10 s to go, within the
+     * waypoint alert; the MAP is not sequenced past, so no turn anticipation moves the alert), on SET 2
+     */
+    async function approachActive(shape: 'UGf' | 'RW23m'): Promise<{ unit: HeadlessUnit, props: PageProps, world: ReturnType<typeof approachWorld> }> {
+        const world = approachWorld();
+        const near = destination(shape === 'UGf' ? world.ug : world.rw23, 45, 0.5);
+        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities], position: near});
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 180);
+        setFlightplan(props, 0, [world.bae, world.kugn]);
+        await setApproach(props, world.kugn, 'NDB 23', 'UG', 1);
+        await unit.ticks(CALC_TICK);
+        const fplIdx = shape === 'UGf' ? 2 : 3;
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(near), fplIdx);
+        await unit.ticks(2 * CALC_TICK);
+        clearMessages(props);
+        await toSet2(unit);
+        return {unit, props, world};
+    }
+
+    it('shows UGf with the FAF active, the suffix in the cell after the ident', async () => {
+        const {unit} = await approachActive('UGf');
+        expect(status(unit)[1]).toBe('UGf   ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows RW23m with the MAP active, the suffix in cell 4', async () => {
+        const {unit} = await approachActive('RW23m');
+        expect(status(unit)[1]).toBe('RW23m ');
+    });
+
+    it('flashes the suffix with the ident during the waypoint alert', async () => {
+        const {unit, props} = await approachActive('RW23m');
+        expect(props.memory.nav.waypointAlert).toBe(true);
+        const reads = await flashCycle(unit);
+        for (const read of reads) {
+            expect(read.text[1]).toBe('RW23m ');
+        }
+        expect(reads.map(read => read.mask[1]).sort()).toEqual([STATUS_NORMAL, STATUS_NORMAL, STATUS_NORMAL, 'BBBBBB']);
+    });
+
+    /**
+     * The approach left FPL 0 under the Direct To to its FAF, which stays as a Direct To off the plan (core #67). The
+     * suffix names the waypoint's place in FPL 0's approach (5-8), so the ident shows without it, as ACT row 0 shows a
+     * target off the plan (a call of session 18's final review: no trainer reading)
+     */
+    async function offPlanTo(unit: HeadlessUnit, props: PageProps, ident: string): Promise<void> {
+        await unit.ticks(2 * CALC_TICK);
+        const active = props.memory.nav.activeWaypoint;
+        expect(active.getActiveWpt()?.icaoStruct.ident).toBe(ident);
+        expect(active.getActiveFplIdx()).toBe(-1);
+        clearMessages(props);
+        await showPage(unit, 'SET', 2);
+    }
+
+    it('shows no suffix once DELETE APPR? has deleted the approach under a Direct To to its FAF', async () => {
+        const {unit, props} = await approachActive('UGf');
+        expect(status(unit)[1]).toBe('UGf   ');
+        await deleteApproachByPanel(unit);
+        expect(props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident)).toEqual(['BAE', 'KUGN']);
+        await offPlanTo(unit, props, 'UG');
+        expect(status(unit)[1]).toBe('UG    ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows no suffix once a replace has loaded an approach without the Direct To\'s fix', async () => {
+        const {unit, props, world} = await approachActive('UGf');
+        //RNAV 05, the second approach of KUGN's APT 8: LEESR, FF05, RW05 and WAUKE, no UG
+        await loadApproachByPanel(unit, world.kugn, 2);
+        expect(props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident)).toEqual(['BAE', 'LEESR', 'FF05', 'RW05', 'WAUKE', 'KUGN']);
+        await offPlanTo(unit, props, 'UG');
+        expect(status(unit)[1]).toBe('UG    ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows no suffix for the en route copy of the same fix', async () => {
+        const world = approachWorld();
+        const near = destination(world.ug, 45, 0.5);
+        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities], position: near});
+        setFlightplan(props, 0, [world.bae, world.ug, world.kugn]);
+        await unit.ticks(CALC_TICK);
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(near), 1);
+        await unit.ticks(2 * CALC_TICK);
+        clearMessages(props);
+        await toSet2(unit);
+        expect(status(unit)[1]).toBe('UG    ');
     });
 });

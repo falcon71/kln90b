@@ -29,7 +29,7 @@ import {isInDatabase} from "@klncore/data/navdata/DatabaseVor";
 import {StatusLineMessageEvents} from "../controls/StatusLine";
 import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {EfbSegment, ResolvedEfbRoute} from "./EfbRouteFit";
-import {SidStar} from "../data/navdata/SidStar";
+import {SidStar} from "@klncore/data/navdata/SidStar";
 
 /** A fix of the route: its facility, or the ident of one that cannot be loaded (reported as WAYPOINT xxx DELETED) */
 type ResolvedFix = { readonly facility: Facility } | { readonly missing: string };

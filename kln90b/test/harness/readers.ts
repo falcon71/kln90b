@@ -1,5 +1,6 @@
 import {Facility, FacilityType} from '@microsoft/msfs-sdk';
 import {HeadlessUnit} from './boot';
+import {identsOf} from '@klncore/testing/navdata/idents';
 import {KLNFlightplanLeg} from '@klncore/data/flightplan/Flightplan';
 
 /**
@@ -21,7 +22,7 @@ export const messages = (unit: HeadlessUnit): string[] =>
 export const messageLines = (unit: HeadlessUnit): string[][] =>
     unit.props.messageHandler.getMessages().map(m => m.message);
 
-export const identsOf = (legs: readonly KLNFlightplanLeg[]): string[] => legs.map(l => l.wpt.icaoStruct.ident);
+export {identsOf} from '@klncore/testing/navdata/idents';
 
 /** The idents of a flight plan of the unit, FPL 0 by default */
 export const fplIdents = (unit: HeadlessUnit, idx = 0): string[] =>

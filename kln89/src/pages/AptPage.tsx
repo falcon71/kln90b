@@ -22,9 +22,10 @@ import {reportErrors} from "@klncore/ErrorEvent";
 import {RemarkEditor} from "../controls/editors/RemarkEditor";
 import {RemarkRows} from "./RemarkRows";
 import {NearestLayout} from "./NearestLayout";
+import {placeholderPage} from "./PlaceholderPage";
 
 /**
- * The base of APT 1 to APT 6 (3-45 to 3-51; spec of session 5, section 6). One class per page and not one with
+ * The base of APT 1 to APT 6 and APT 8 (3-45 to 3-52; spec of session 5, section 6; Apt8Page.tsx). One class per page and not one with
  * sub-pages, as for the VOR pages: the page tree finds a slot by its class. The pages share the type's state, its scan
  * list and the last airport. A heliport is an airport like any other (section 6a).
  *
@@ -836,3 +837,10 @@ export class Apt6Page extends AptPage {
         this.remarkRows.setReadonly(this.facility === null);
     }
 }
+
+/**
+ * APT 7, the SIDs and STARs of an airport (3-51), a placeholder until session 20 builds it. Every unit has it, an en
+ * route unit too (5-1), so that APT 8 is one click counter-clockwise from APT 1 (5-5; design of session 18, section 6.1).
+ * The page tree and the ACT pages of an airport share the class
+ */
+export const Apt7Page = placeholderPage('APT', 7, 20);

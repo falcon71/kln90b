@@ -3,6 +3,7 @@ import {coreSimEnv} from '@klncore/testing/sim/install';
 import {FROM, TO} from '@klncore/data/NavState';
 import {HeadlessUnit} from '../../harness/boot';
 import {flashLooks, loseFix, powerCycleToFrame, poweredUnit} from '../../harness/pages';
+import {showPage} from '../../harness/waypointPages';
 import {PageProps} from '../../../src/pages/Page';
 import {directTo, temporary, waypointAt} from '../../harness/navigation';
 import {setFlightplan} from '../../harness/flightplan';
@@ -12,6 +13,7 @@ import {deviationText} from '../../../src/controls/displays/DeviationIndicator';
 import {decodeDeviation} from '../../harness/render/deviation';
 import {testDatabase} from '../../harness/navdata';
 import {VnavState} from '../../../src/data/Vnav';
+import {approachWorld, deleteApproachByPanel, setApproach} from '../../harness/approaches';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -152,6 +154,53 @@ describe('NAV 1, line 1 with FPL 0 (KLN 89 3-36, figure 3-111; the trainer, 2026
         expect(pageMask(looks.dark)[0]).toBe('........B.......');
         expect(pageMask(looks.lit)[0]).toBe('................');
         expect(page(unit)[0]).toBe(` KBGR   ${ACTIVE_ARROW} KAUG  `);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('NAV 1, line 1 with an approach waypoint active (design of session 18, section 8.3; the trainer, 2026-12-10, report follow-up A)', () => {
+    /**
+     * FPL 0 `BAE [UGi UGf RW23m UGh] KUGN` (KUGN NDB 23 by the UG transition), the aircraft halfway from BAE to UG: the
+     * leg BAE - UGi is the nearest and active
+     */
+    async function onApproachLeg(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const world = approachWorld();
+        const halfway = destination(world.bae, fromTo(world.bae, world.ug).bearing, fromTo(world.bae, world.ug).nm / 2);
+        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities], position: halfway});
+        setFlightplan(props, 0, [world.bae, world.kugn]);
+        await setApproach(props, world.kugn, 'NDB 23', 'UG', 1);
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(1);
+        return {unit, props};
+    }
+
+    it('shows the to ident of a plan leg with its suffix, the from ident of an en route waypoint without', async () => {
+        const {unit} = await onApproachLeg();
+        //The trainer: the from ident col 8, the arrow col 15, `UGi` col 17 (page cells 1, 8 and 10)
+        expect(page(unit)[0]).toBe(` BAE    ${ACTIVE_ARROW} UGi   `);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows the suffix after the Direct To symbol for a Direct To to an approach waypoint', async () => {
+        const {unit, props} = await onApproachLeg();
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(here(props)), 3);
+        await unit.ticks(2 * CALC_TICK);
+        //The trainer: the Direct To symbol col 14, the arrow col 15, the ident with its suffix col 17
+        expect(page(unit)[0]).toBe(`       ${DIRECT_TO}${ACTIVE_ARROW} RW23m `);
+    });
+
+    it('shows no suffix once DELETE APPR? has deleted the approach under a Direct To to its FAF, which stays off the plan', async () => {
+        const {unit, props} = await onApproachLeg();
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(here(props)), 2);
+        await unit.ticks(2 * CALC_TICK);
+        expect(page(unit)[0]).toBe(`       ${DIRECT_TO}${ACTIVE_ARROW} UGf   `);
+        await deleteApproachByPanel(unit);
+        await unit.ticks(2 * CALC_TICK);
+        //Core #67 keeps the Direct To off the plan; the suffix names a place in FPL 0's approach (5-8), which is gone (a
+        //call of session 18's final review, as ACT row 0 shows a target off the plan; no trainer reading)
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(-1);
+        await showPage(unit, 'NAV', 1);
+        expect(page(unit)[0]).toBe(`       ${DIRECT_TO}${ACTIVE_ARROW} UG    `);
         expect(unit.errors).toEqual([]);
     });
 });

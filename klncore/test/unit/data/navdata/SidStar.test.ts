@@ -3,14 +3,20 @@ import {
     AirportFacility, ApproachProcedure, Facility, FixTypeFlags, FlightPlan, FlightPlanLeg, GeoCircle, GeoPoint, ICAO, LegTurnDirection,
     LegType, Procedure, RnavTypeFlags, RunwayTransition, RunwayUtils, UnitType,
 } from '@microsoft/msfs-sdk';
-import {RunwayChoice, SidStar} from '../../../../src/data/navdata/SidStar';
-import {KLNFixType, KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
-import {Sensors} from '../../../../src/Sensors';
-import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
-import {approach, Leg, sid, star} from '@klncore/testing/navdata/procedures';
-import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
-import {EARTH_RADIUS_NM, pointFrom} from '@klncore/testing/flight/geo';
-import {identsOf} from '../../../harness/readers';
+import {ProcedureNames, RunwayChoice, SidStar} from '../../../../src/data/navdata/SidStar';
+import {KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {NavGps} from '../../../../src/data/navdata/NavSensors';
+import {airport, intersection, vor} from '../../../../testing/navdata/builders';
+import {approach, Leg, sid, star} from '../../../../testing/navdata/procedures';
+import {MemoryFacilityClient} from '../../../../testing/navdata/MemoryFacilityClient';
+import {EARTH_RADIUS_NM, pointFrom} from '../../../../testing/flight/geo';
+import {identsOf} from '../../../../testing/navdata/idents';
+
+/** Names that no unit uses, so that no test of SidStar asserts a unit's text */
+const TEST_NAMES: ProcedureNames = {
+    approachName: app => 'APP ' + app.name,
+    procedureName: proc => 'PROC ' + proc.name,
+};
 
 const fix = intersection('FIXAA', 47, 8);
 
@@ -155,7 +161,7 @@ describe('SidStar.getRunwayChoices (#409, 6-22 figure 6-35)', () => {
     const c = intersection('RWYAC', 47.3, 8.3);
     const abc = vor('ABC', 47.3, 8.5);
     const sidStar = new SidStar(new MemoryFacilityClient([]) as any,
-                                {in: {gps: {coords: new GeoPoint(47, 8)}}} as any);
+                                {coords: new GeoPoint(47, 8)} as any, TEST_NAMES);
     const rw = (r: RunwayTransition) => RunwayUtils.getRunwayNameString(r.runwayNumber, r.runwayDesignation, true, 'RW');
     const names = (c: RunwayChoice[]) => c.map(e => [e.name, e.members.map(rw)]);
     const ofSid = (p: Procedure) => sidStar.getRunwayChoices(p, KLNLegType.SID, null);
@@ -368,8 +374,8 @@ describe('SidStar.recalculateArcEntryData (9ce23bf, f4f5395, 1ef2a35)', () => {
         return {arcData: {beginRadial, endRadial, turnDirection, vor: vor('ABC', 0, 0), endFacility: arcEnd, circle, entryFacility: oldEntry, entryTerminal}} as unknown as KLNFlightplanLeg;
     }
 
-    function sensorsAt(lat: number, lon: number, track: number | null): Sensors {
-        return {in: {gps: {coords: new GeoPoint(lat, lon), getTrackTrueRespectingGroundspeed: () => track}}} as unknown as Sensors;
+    function sensorsAt(lat: number, lon: number, track: number | null): NavGps {
+        return {coords: new GeoPoint(lat, lon), getTrackTrueRespectingGroundspeed: () => track} as unknown as NavGps;
     }
 
     // 3 NM south and 5 NM east of the VOR, track 000. The meridian meets the arc at latitude +-0.1440798 (8.66 NM
@@ -524,7 +530,7 @@ describe('SidStar conversion of procedures to KLN legs', () => {
 
     const sidStar = (facs: Facility[], where: { lat: number; lon: number }) =>
         new SidStar(new MemoryFacilityClient(facs) as any,
-                    {in: {gps: {coords: new GeoPoint(where.lat, where.lon)}}} as any);
+                    {coords: new GeoPoint(where.lat, where.lon)} as any, TEST_NAMES);
     const convert = (facs: Facility[], where: { lat: number; lon: number }, apt: AirportFacility, app: ApproachProcedure) =>
         sidStar(facs, where).getKLNApproachLegList(apt, app, app.transitions[0]);
     /** The radius in NM of the circle of a leg's arc; the circle's radius is a great-arc radian (geo.ts: EARTH_RADIUS_NM) */
@@ -752,7 +758,7 @@ describe('SidStar conversion of procedures to KLN legs', () => {
             const {app, facs} = arcApproachE(LEFT, 270, 180, 10);
             const where = at(275, 20);
             const legs = await convert(facs, where, kprc, app);
-            const sensors = {in: {gps: {coords: new GeoPoint(where.lat, where.lon), getTrackTrueRespectingGroundspeed: () => 95}}} as any;
+            const sensors = {coords: new GeoPoint(where.lat, where.lon), getTrackTrueRespectingGroundspeed: () => 95} as any;
 
             const data = SidStar.recalculateArcEntryData(legs[0], sensors);
 
@@ -785,7 +791,7 @@ describe('SidStar conversion of procedures to KLN legs', () => {
             const {app, facs} = arcApproach(turn, from, to);
             const where = at(225, 20);
             const legs = await convert(facs, where, kprc, app);
-            const sensors = {in: {gps: {coords: new GeoPoint(where.lat, where.lon), getTrackTrueRespectingGroundspeed: () => 45}}} as any;
+            const sensors = {coords: new GeoPoint(where.lat, where.lon), getTrackTrueRespectingGroundspeed: () => 45} as any;
 
             const data = SidStar.recalculateArcEntryData(legs[0], sensors)!;
 
@@ -812,7 +818,7 @@ describe('SidStar conversion of procedures to KLN legs', () => {
             });
             const where = at(225, 20);
             const legs = await convert([abcE, arcbg, arcen, fafaa, mapaa, kprc], where, kprc, app);
-            const sensors = {in: {gps: {coords: new GeoPoint(where.lat, where.lon), getTrackTrueRespectingGroundspeed: () => 45}}} as any;
+            const sensors = {coords: new GeoPoint(where.lat, where.lon), getTrackTrueRespectingGroundspeed: () => 45} as any;
 
             const data = SidStar.recalculateArcEntryData(legs[0], sensors)!;
 
@@ -1364,129 +1370,9 @@ const WORLD: Facility[] = [kprc, iafaa, ifaaa, fafaa, mapaa, misaa, mahaa, hldaa
 const FAR = {lat: 48, lon: 9};
 
 const sidStar = (facs: Facility[] = WORLD) =>
-    new SidStar(new MemoryFacilityClient(facs) as any, {in: {gps: {coords: new GeoPoint(FAR.lat, FAR.lon)}}} as any);
+    new SidStar(new MemoryFacilityClient(facs) as any, {coords: new GeoPoint(FAR.lat, FAR.lon)} as any, TEST_NAMES);
 const convertApp = (app: ApproachProcedure, iafIdx: number | null = 0, apt: AirportFacility = kprc) =>
     sidStar().getKLNApproachLegList(apt, app, iafIdx === null ? null : app.transitions[iafIdx]);
-
-describe('SidStar approach names', () => {
-    const RNAV = ApproachType.APPROACH_TYPE_RNAV, GPS = ApproachType.APPROACH_TYPE_GPS, VOR = ApproachType.APPROACH_TYPE_VOR,
-        VORDME = ApproachType.APPROACH_TYPE_VORDME, NDB = ApproachType.APPROACH_TYPE_NDB, NDBDME = ApproachType.APPROACH_TYPE_NDBDME;
-    const app = (type: ApproachType, runway: string, suffix?: string) => approach({type, runway, suffix, final: [Leg.IF(fafaa)]});
-    const listName = (type: ApproachType, runway: string, suffix?: string) => SidStar.formatApproachListName(app(type, runway, suffix));
-    const header = (type: ApproachType, runway: string, suffix?: string, apt = kprc) => SidStar.formatApproachName(app(type, runway, suffix), apt);
-    // Invented positions; the idents are the airports the evidence names
-    const krno = airport('KRNO', 39.5, -119.8), ksmo = airport('KSMO', 34.0, -118.5),
-        kaas = airport('KAAS', 46.0, -100.0), ktrk = airport('KTRK', 39.3, -120.1);
-
-    // krno-iap-list.jpg (photo of a real unit, maintainer's "gps search" folder): the APT 8 list of KRNO shows RNAV 17L,
-    // 17R, 35L and 35R. These are the X approaches, the only ones the unit can fly; the others are filtered out. The
-    // suffix is not shown.
-    it('lists an RNAV approach with a runway without its suffix', () => {
-        expect(['17L', '17R', '35L', '35R'].map(r => listName(RNAV, r, 'X'))).toEqual(['RNAV 17L', 'RNAV 17R', 'RNAV 35L', 'RNAV 35R']);
-    });
-
-    // krno-r35l-list.jpg (photo of a real unit): the header of RNAV 35L at KRNO is R35L-KRNO, without the suffix.
-    it('titles an RNAV approach with a runway without its suffix', () => {
-        expect(header(RNAV, '35L', 'X', krno)).toBe('R35L-KRNO');
-    });
-
-    // 6-5: the approach header is the first letter of the approach type, the runway, a dash and the airport (figure 6-8
-    // shows V25R-KLAX, figure 6-24 is a VOR RWY 12 approach).
-    it.each([
-        ['VOR 25R', VOR, '25R', 'V25R-KPRC'],
-        ['NDB 24L', NDB, '24L', 'N24L-KPRC'],
-        ['RNAV 15C', RNAV, '15C', 'R15C-KPRC'],
-    ])('names the %s approach', (_n, type, runway, expected) => {
-        expect(header(type, runway)).toBe(expected);
-    });
-
-    // 3-49, figure 3-149: an approach without a runway is listed as VOR-A.
-    it('lists a VOR approach without a runway with its suffix', () => {
-        expect(listName(VOR, '', 'A')).toBe('VOR-A   ');
-    });
-
-    // AVsoftech KLN 90B trainer, checked by the maintainer on 2026-10-22. It is third-party and does not count as
-    // evidence (test/README.md).
-    describe('(characterization, AVsoftech KLN 90B trainer, 2026-10-22)', () => {
-        it('names a GPS approach with G', () => {
-            expect(listName(GPS, '27')).toBe('GPS  27 ');
-            expect(header(GPS, '27')).toBe('G27-KPRC');
-        });
-
-        it('names a VOR/DME approach with a runway VORD and D', () => {
-            expect(listName(VORDME, '12')).toBe('VORD 12 ');
-            expect(header(VORDME, '12')).toBe('D12-KPRC');
-        });
-
-        it('names a VOR/DME approach without a runway like a VOR approach (KAAS VOR/DME-A)', () => {
-            expect(listName(VORDME, '', 'A')).toBe('VOR-A   ');
-            expect(header(VORDME, '', 'A', kaas)).toBe('VOR-A-KAAS');
-        });
-
-        it('names an RNAV approach without a runway RNV and the suffix, without a dash (KTRK RNAV-A)', () => {
-            expect(listName(RNAV, '', 'A')).toBe('RNVA    ');
-            expect(header(RNAV, '', 'A', ktrk)).toBe('RNVA-KTRK');
-        });
-
-        it('names an NDB approach without a runway NDB-B', () => {
-            expect(listName(NDB, '', 'B')).toBe('NDB-B   ');
-        });
-    });
-
-    describe('(characterization, no source)', () => {
-        // The trainer showed only the list name NDB-B; the header is by analogy with VOR-A-KAAS
-        it('titles an NDB approach without a runway NDB-B and the airport', () => {
-            expect(header(NDB, '', 'B')).toBe('NDB-B-KPRC');
-        });
-
-        // Only RNAV has a photo (krno-r35l-list.jpg); the drop of the suffix for the other types follows the rule
-        it('drops the suffix of a VOR approach with a runway', () => {
-            expect(listName(VOR, '25R', 'Y')).toBe('VOR  25R');
-            expect(header(VOR, '25R', 'Y')).toBe('V25R-KPRC');
-        });
-
-        // What the code does: isApproachRecognized filters such a type out before any caller, so this is no claim about
-        // the real unit
-        it('throws for a type it does not name', () => {
-            expect(() => listName(ApproachType.APPROACH_TYPE_ILS, '27')).toThrow();
-            expect(() => header(ApproachType.APPROACH_TYPE_ILS, '27')).toThrow();
-        });
-
-        it('keeps the zero of a runway below 10', () => {
-            // No source for the zero
-            expect(listName(VOR, '09')).toBe('VOR  09 ');
-            expect(header(VOR, '09')).toBe('V09-KPRC');
-        });
-
-        // By analogy with RNVA; no runway-less GPS approach is in the trainer's database
-        it('names a GPS approach without a runway GPS and the suffix, without a dash', () => {
-            expect(listName(GPS, '', 'A')).toBe('GPSA    ');
-            expect(header(GPS, '', 'A')).toBe('GPSA-KPRC');
-        });
-
-        // The maintainer's ruling (#60): NDB/DME is named like NDB
-        it('names an NDB/DME approach like an NDB approach', () => {
-            expect(listName(NDBDME, '33')).toBe('NDB  33 ');
-            expect(header(NDBDME, '33')).toBe('N33-KPRC');
-            expect(listName(NDBDME, '', 'C')).toBe('NDB-C   ');
-        });
-
-        // Nobody knows what the real unit shows for such a pair. This is only what the rule produces, a guess with no
-        // evidence, and the pilot cannot tell the two apart.
-        it('names KSMO RNAV 03 Y and Z alike', () => {
-            expect([listName(RNAV, '03', 'Y'), listName(RNAV, '03', 'Z')]).toEqual(['RNAV 03 ', 'RNAV 03 ']);
-            expect([header(RNAV, '03', 'Y', ksmo), header(RNAV, '03', 'Z', ksmo)]).toEqual(['R03-KSMO', 'R03-KSMO']);
-        });
-
-        it('names an approach without a runway and without a suffix by its type word alone', () => {
-            expect(listName(VOR, '')).toBe('VOR     ');
-            expect(header(VOR, '')).toBe('VOR-KPRC');
-            expect(listName(RNAV, '')).toBe('RNV     ');
-            expect(listName(NDB, '')).toBe('NDB     ');
-            expect(listName(GPS, '')).toBe('GPS     ');
-        });
-    });
-});
 
 describe('SidStar.getKLNApproachLegList', () => {
     const rnav27 = () => approach({
@@ -1518,7 +1404,7 @@ describe('SidStar.getKLNApproachLegList', () => {
         const legs = await convertApp(rnav27(), 1);
         expect(legs.map(l => l.type)).toEqual(Array(6).fill(KLNLegType.APP));
         expect(legs.every(l => l.parentFacility === kprc)).toBe(true);
-        expect(legs.map(l => l.procedure!.displayName)).toEqual(Array(6).fill('R27L-KPRC'));
+        expect(legs.map(l => l.procedure!.displayName)).toEqual(Array(6).fill('APP RNAV 27L Y'));
     });
 
     // The EFB route sync answers the route request from these fields (KlnEfbSaver; CLAUDE.md "Public contract with
@@ -1849,7 +1735,7 @@ describe('DME arcs in the conversion', () => {
     const convertAt = (app: ApproachProcedure, radial: number) => {
         const from = pointFrom({lat: abc.lat, lon: abc.lon}, radial, 20);
         return new SidStar(new MemoryFacilityClient(facs) as any,
-                           {in: {gps: {coords: new GeoPoint(from.lat, from.lon)}}} as any)
+                           {coords: new GeoPoint(from.lat, from.lon)} as any, TEST_NAMES)
             .getKLNApproachLegList(kprc, app, app.transitions[0]);
     };
 
@@ -2079,7 +1965,7 @@ describe('SidStar.getKLNProcedureLegList', () => {
         const legs = await convert(departure(), KLNLegType.SID, 0, 0);
         expect(identsOf(legs)).toEqual(['DEPAA', 'COMAA', 'COMAB', 'TRNAA', 'TRNAB']);
         expect(legs.map(l => l.type)).toEqual(Array(5).fill(KLNLegType.SID));
-        expect(legs.map(l => l.procedure!.displayName)).toEqual(Array(5).fill('PORT9-SID'));
+        expect(legs.map(l => l.procedure!.displayName)).toEqual(Array(5).fill('PROC PORT9'));
     });
 
     // 6-21: some steps of the selection may not be necessary; a SID without a runway part starts at the common route.
@@ -2095,7 +1981,21 @@ describe('SidStar.getKLNProcedureLegList', () => {
         const legs = await convert(arrival(), KLNLegType.STAR, null, 0);
         expect(identsOf(legs)).toEqual(['TRNAB', 'TRNAA', 'COMAB', 'COMAA']);
         expect(legs.map(l => l.type)).toEqual(Array(4).fill(KLNLegType.STAR));
-        expect(legs.map(l => l.procedure!.displayName)).toEqual(Array(4).fill('ARRV4-Æ'));
+        expect(legs.map(l => l.procedure!.displayName)).toEqual(Array(4).fill('PROC ARRV4'));
+    });
+
+    // The conversion's type reaches the unit's ProcedureNames: a names object that tells a SID from a STAR gets each
+    // conversion's own type.
+    it('passes the type of the conversion to ProcedureNames.procedureName', async () => {
+        const typed: ProcedureNames = {
+            approachName: TEST_NAMES.approachName,
+            procedureName: (proc, type) => (type === KLNLegType.SID ? 'SIDNAME ' : 'STARNAME ') + proc.name,
+        };
+        const typedStar = new SidStar(new MemoryFacilityClient(facs) as any, {coords: new GeoPoint(47, 8)} as any, typed);
+        const sidLegs = await typedStar.getKLNProcedureLegList(kprc, departure(), KLNLegType.SID, null, null);
+        const starLegs = await typedStar.getKLNProcedureLegList(kprc, arrival(), KLNLegType.STAR, null, null);
+        expect(sidLegs.map(l => l.procedure!.displayName)).toEqual(Array(2).fill('SIDNAME PORT9'));
+        expect(starLegs.map(l => l.procedure!.displayName)).toEqual(Array(2).fill('STARNAME ARRV4'));
     });
 
     // The manual's example STAR has no runway part; the code appends it after the common route.

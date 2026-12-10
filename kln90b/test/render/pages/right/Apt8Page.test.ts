@@ -113,6 +113,33 @@ describe('APT 8 putting an approach into FPL 0', () => {
         ['SDFAA', KLNLegType.APP], ['MAPAA', KLNLegType.APP], ['KPRC', KLNLegType.USER],
     ];
 
+    // A load whose edit throws inside FPL 0's batch still finishes the batch, so that FPL 0 goes on publishing its edits
+    // to the store and the flight planner's mirror (the KLN 89's load, its session 18). The error reaches the error page
+    it('a load that throws inside the batch leaves FPL 0 publishing its later edits', async () => {
+        const {w, kprc, facilities} = twoApproaches();
+        const unit = await bootUnit({
+            facilities, position: w.north(40), storage: savedFlightplan(0, [w.enraa, kprc]),
+            panelXml: panelXml(APR_ARM_SWITCH),
+        });
+        await settle(unit);
+        const fpl0 = unit.props.memory.fplPage.flightplans[0];
+        const failure = new Error('an edit that fails inside the batch');
+        const insert = vi.spyOn(fpl0, 'insertLeg').mockImplementationOnce(() => {
+            throw failure;
+        });
+
+        await unit.panel.loadProcedure('APT 8');
+        insert.mockRestore();
+        expect(unit.errors).toEqual([failure]);
+        unit.errors.length = 0;
+
+        let published = 0;
+        unit.props.bus.getSubscriber<{ flightplanChanged: unknown }>().on('flightplanChanged').handle(() => published++);
+        published = 0;
+        fpl0.insertLeg(0, {wpt: w.enraa, type: KLNLegType.USER});
+        expect(published).toBe(1);
+    });
+
     // 6-4 steps 5 to 7: the approach is chosen from the list, its waypoints are shown and LOAD IN FPL puts them into FPL 0.
     // The sibling of the pin below: RNAV 18 is in FPL 0, the second approach is selected and shows its waypoints with the
     // cursor on LOAD IN FPL (the airport is in FPL 0, so there is no question to add it)

@@ -10,6 +10,7 @@ import {setText} from "../controls/FlightplanRow";
 import {FPL0_COLUMN, FplColumnChoice, NUMBERED_COLUMN} from "../data/flightplan/FplColumn";
 import {PAGE_COLUMNS} from "../Screen";
 import {KLN89B_FLIGHTPLAN_COUNT} from "../settings/KLN89BUserFlightplans";
+import {Apt8Page} from "./Apt8Page";
 
 type FplPageChildren = {
     header: FplHeader,
@@ -462,6 +463,8 @@ export class Fpl0Page extends FplPage {
             autoView: 'activeLeg',
             live: true,
             makeRoom: 'unlessInUse',
+            //ENT on CHANGE APPR?: APT 8 of the approach's airport, on the loaded approach (5-9; design of session 18, 6.8)
+            onChangeApproach: (airport, procedure) => Apt8Page.showForChange(props, airport, procedure.procedureName),
         }, (fpl, cursorOff) => new Fpl0Header(fpl, cursorOff));
     }
 

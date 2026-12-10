@@ -10,7 +10,7 @@ import {SuperNav5RangeSelector} from "./selects/SuperNav5RangeSelector";
 import {NavMode} from "../data/VolatileMemory";
 import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "../data/Coordinates";
-import {SidStar} from "../data/navdata/SidStar";
+import {getWptSuffix} from "../data/navdata/ProcedureTexts";
 import {isWaypointAlertSteady} from "@klncore/data/navdata/WaypointAlert";
 
 type SuperNav5LeftTypes = {
@@ -94,12 +94,18 @@ export class SuperNav5Left implements UiElement {
         }
     }
 
+    /**
+     * The active waypoint's ident, with its approach suffix only while it is a waypoint of FPL 0 (6-6, 6-7): a Direct To
+     * kept off the plan after its approach was deleted or replaced holds the approach's leg, but the waypoint is no
+     * approach waypoint any more (#587)
+     */
     private getIdent(): string {
-        const leg = this.props.memory.navPage.activeWaypoint.getActiveLeg();
+        const active = this.props.memory.navPage.activeWaypoint;
+        const leg = active.getActiveLeg();
         if (leg === null) {
             return "";
         }
-        return leg.wpt.icaoStruct.ident + SidStar.getWptSuffix(leg.fixType);
+        return leg.wpt.icaoStruct.ident + (active.getActiveFplIdx() === -1 ? "" : getWptSuffix(leg.fixType));
     }
 
     private getModeString(): string {

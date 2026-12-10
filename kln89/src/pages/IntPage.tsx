@@ -1,6 +1,7 @@
 import {Facility, FSComponent, IntersectionFacility, VNode, VorFacility} from "@microsoft/msfs-sdk";
 import {Scanlist} from "@klncore/data/navdata/Scanlist";
 import {reportErrors} from "@klncore/ErrorEvent";
+import {isCodedTerminalIntersection} from "@klncore/data/navdata/IcaoBuilder";
 import {PageProps, UIElementChildren} from "./Page";
 import {CursorController} from "./CursorController";
 import {ActContext, WaypointPage} from "./WaypointPage";
@@ -45,9 +46,16 @@ export abstract class IntPage extends WaypointPage<IntersectionFacility> {
         return 'INT';
     }
 
-    /** `I` in cell 18 of the ACT row (KLN 89 4-11; the video of the ACT pages at 01:00 and 04:20; the trainer, Q6) */
+    /**
+     * `I` in cell 18 of the ACT row (KLN 89 4-11; the video of the ACT pages at 01:00 and 04:20; the trainer, Q6), `T` for
+     * a fix that exists only inside a procedure: a coded terminal fix (CF12, MA12, D104U, also the arc entry D028U the
+     * conversion builds) and a runway fix (RW36m, RW23m). A named fix shows `I`, also as an approach row (HENNI). The
+     * KLN 89 trainer, 2026-11-28 (#542) and 2026-11-29 (#546), docs/kln89-trainer-record.md, and 2026-12-10, report
+     * follow-up B (`4 RW23m T`)
+     */
     protected actValue(facility: IntersectionFacility): string {
-        return '  I    ';
+        const icao = facility.icaoStruct;
+        return icao.type === 'R' || isCodedTerminalIntersection(icao) ? '  T    ' : '  I    ';
     }
 }
 

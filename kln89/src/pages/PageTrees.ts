@@ -16,7 +16,8 @@ import {Oth1Page} from "./Oth1Page";
 import {Set1Page} from "./Set1Page";
 import {Set12Page} from "./Set12Page";
 import {Oth2Page} from "./Oth2Page";
-import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page} from "./AptPage";
+import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page, Apt7Page} from "./AptPage";
+import {Apt8Page} from "./Apt8Page";
 import {Vor1Page, Vor2Page} from "./VorPage";
 import {Ndb1Page, Ndb2Page} from "./NdbPage";
 import {Int1Page, Int2Page} from "./IntPage";
@@ -55,7 +56,8 @@ type Slots = readonly (BuiltPage | readonly [number | null, number])[];
  * Placeholders until then
  */
 const SLOTS: Record<PageType, Slots> = {
-    APT: [Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page],
+    //APT 7 a placeholder on every unit; APT 8 only on a unit approved for approaches (aptSlots)
+    APT: [Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page, Apt7Page, Apt8Page],
     VOR: [Vor1Page, Vor2Page],
     NDB: [Ndb1Page, Ndb2Page],
     INT: [Int1Page, Int2Page],
@@ -82,19 +84,32 @@ function othSlots(airdata: boolean, fuel: boolean): Slots {
     return [...SLOTS.OTH, ...fuelPages, ...airdataPages];
 }
 
-function buildTree(oth: Slots): PageTree {
-    return PAGE_TYPES.map(type =>
-        (type === 'OTH' ? oth : SLOTS[type]).map(slot => typeof slot === 'function' ? slot : placeholderPage(type, slot[0], slot[1])));
+/**
+ * The APT slots of an approval (design of session 18, section 6.1): APT 8 only on a unit approved for approaches (5-1),
+ * as on the KLN 90B (KLN 90B 3-49); APT 7 on every unit (5-1: an en route unit has SIDs and STARs)
+ * @param approach whether the unit is approved for approaches (Apt8Page.isBuilt)
+ */
+function aptSlots(approach: boolean): Slots {
+    return approach ? SLOTS.APT : SLOTS.APT.filter(slot => slot !== Apt8Page);
 }
 
-/** The page types in the order of PAGE_TYPES, the order of their names on the bezel: the tree of the default configuration */
-export const PAGE_TREE: PageTree = buildTree(othSlots(false, false));
+function buildTree(apt: Slots, oth: Slots): PageTree {
+    return PAGE_TYPES.map(type =>
+        (type === 'OTH' ? oth : type === 'APT' ? apt : SLOTS[type]).map(slot => typeof slot === 'function' ? slot : placeholderPage(type, slot[0], slot[1])));
+}
 
 /**
- * The tree for a unit that is running: the OTH slots by its configuration. Later sessions take out the pages the aircraft
- * does not have
+ * The page types in the order of PAGE_TYPES, the order of their names on the bezel: the tree of the default
+ * configuration, which is approved for approaches
+ */
+export const PAGE_TREE: PageTree = buildTree(aptSlots(true), othSlots(false, false));
+
+/**
+ * The tree for a unit that is running: the APT slots by its approval, the OTH slots by its configuration. Later sessions
+ * take out the pages the aircraft does not have
  * @param props the services of the unit
  */
 export function buildPageTree(props: PageProps): PageTree {
-    return buildTree(othSlots(props.planeSettings.input.airdata.isInterfaced, props.planeSettings.input.fuelComputer.isInterfaced));
+    return buildTree(aptSlots(Apt8Page.isBuilt(props)),
+        othSlots(props.planeSettings.input.airdata.isInterfaced, props.planeSettings.input.fuelComputer.isInterfaced));
 }

@@ -2673,3 +2673,55 @@ the maintainer's library, `2026-12-10/session-17/`)
   page did not accept ENT on `Ok?` with `0000` (medium).
 - Left behind: as found (running maximized on OTH 6, FPL 0 empty, nothing active, FOB 8), SET 1 N 0°00.00' E 0°00.00'
   heading 5; fresh user data (earlier user waypoints and remarks gone).
+
+**2026-12-10, session 18: loading approaches** (an agent check of about 80 minutes on the KLN 89 trainer, by mouse,
+read dot by dot; the VM was not started, stopped, reset or paused, the trainer was relaunched twice after a system
+error; the readings with their cells in
+[kln89-trainer-data/2026-12-10/report-session-18-approaches.md](kln89-trainer-data/2026-12-10/report-session-18-approaches.md),
+screenshots in the maintainer's library, `2026-12-10/session-18-approaches/`; the aircraft at N 0 E 0 throughout)
+- **`D Base Expire` with the expired demo data base** (high): the scratchpad comes when the cursor is turned on on APT 8,
+  APT 7 and ACT 8, about 0.3 s after CRSR, for about 5 s, in reverse video over the status column's rows 2-3. It does
+  not come at the later steps (ENT on an approach, the IAF list, ENT on an IAF, `ADD TO FPL 0?`) nor when `CHANGE APPR?`
+  opens APT 8. It blocks nothing: an ENT while it shows opens the preview at once, and the scratchpad runs out over it.
+- **Overflow past 35** (high on what was seen, medium on the rule): 20 en route waypoints, the STAR TRUDO1 with inserted
+  rows and the KMKE NDB 01L approach. When the load would pass 35, the unit asks on the right page how many waypoints
+  it will delete to make room (`Delete 1 Wpt`, `Delete 2 Wpts`) with `CONTINUE?`; ENT deletes that many from the start
+  of FPL 0 and loads, with no message naming them; CLR goes back to FPL 0 with the plan unchanged and no approach. With
+  a Direct To to waypoint 2 and two to delete, there was no question: `Fpl Is Full` for about 4 s and nothing loaded.
+  So the deletion stops short of the active waypoint.
+- **A duplicate at a load** (high): the approach's IAF as the en route waypoint right before the airport is removed from
+  the en route part, the approach row stays, and the message reads the ident with `Deleted` and, on its second line,
+  `From FPL 0`. A non-adjacent copy (the IAF earlier, or the MAHP's fix as an en route waypoint before the approach or
+  after the airport) stays and posts `Redundant WPTs In FPL` with `Edit Enroute WPTs` and `As Necessary`; once it was
+  posted though the duplicate was among the waypoints deleted for room (medium). An IAF and a FAF on the same fix raise
+  nothing.
+- **CAL 1 and CAL 2 in Fpl mode** (high): the trip runs from the plan's first waypoint to its last through the approach,
+  the missed approach leg past `*NO WPT SEQ` and the en route waypoints after it (155 NM with the approach, 143 without,
+  equal to FPL 0's `Dis` differences; CAL 2's fuel the same). CLR, not the inner knob, toggles `Wpt` and `Fpl`. The ESA
+  on CAL 1 and ALT 1 did not change with the approach on this plan.
+- **Screens** (high): on APT 8 the approach type starts in one fixed column and the runway or circling letter in
+  another (`NDB- B`, `VOR- A`, `VOR/D 12`, `RNAV 05`, `NDB 01L`); ACT 8 shows `A` where APT 8 shows `IAP`. The IAF list
+  shows `IAF` before the first entry. The preview keeps the last waypoint (the MAHP) on its second row while the first
+  row scrolls. The replace question, `CHANGE APPR?`, `DELETE APPR?`, `*NO WPT SEQ` and the row numbering (en route with
+  a colon, STAR rows with a dot, approach rows with a blank) are read with their cells in the report. `CHANGE APPR?` ENT
+  opens APT 8 with the cursor on the loaded approach, which is otherwise not marked. The suffixes `i f m h` are the
+  ordinary lowercase glyphs, also in the status column.
+- **Program texts** (high, from the binary): the message `%-5.5s Deleted` / `From FPL 0` follows the message table's
+  last assumed entry; the program also holds `WPT %5.5s Deleted` and `Other WPTs Deleted`, not raised here, and an
+  airport question for procedures (`Add Approach And` / `Airport to Fpl 0`) that the unit never asks (the #536 record).
+- Trainer defect: twice `KLN 89B System Error`, `Error Code 016`, right after a Direct To to waypoint 1 of a plan holding
+  a STAR with inserted rows, when the outer knob turned from NAV 1 toward FPL; a relaunch drops the STAR.
+- **Follow-up, the adjacent IAF while it is active** (high, one run each): FPL 0 with the en route IAF `UG` right before
+  KUGN, then KUGN NDB 23. With a Direct To to the plan's `UG` (made from its FPL 0 row, and again typed on the Direct To
+  page), the load was not refused: the en route `UG` was removed with the `Deleted` / `From FPL 0` message, and the
+  Direct To went over to the approach's `UGi` (NAV 1 the Direct To symbol and `UGi`, the status column `UGi`, one arrow
+  on the `UGi` row), with a `GPS Course is` message for the new course. With the plan leg `ADAME` to `UG` active (the
+  aircraft placed on it by SET 1), the leg became `ADAME` to `UGi` (NAV 1 `ADAME`, arrow, `UGi`; the leg bracket in FPL 0
+  from `ADAME` across the approach header to `UGi`), the same message, no question and no scratchpad.
+- **Follow-up, APT 8's cursor stops** (high): on APT 8 (KUGN) the outer knob counter-clockwise from the first approach
+  goes to the airport ident, one stop per character from the last to the first, then to the mode field `Leg`, where it
+  stops. Clockwise it stops at the last approach. On ACT 8 the outer knob from the first approach goes straight to `Leg`
+  (the ident is not a stop there) and also stops at the last approach. The ACT scan lists the approach waypoints with
+  their suffixes as plan waypoints (`RW23m` with `T`).
+- Left behind: FPL 0 empty, nothing active, FPL 1 to FPL 3 and the user waypoint `Q` (all made in this check) deleted,
+  CAL 1/2 back to `Wpt`, GS and FF 000, SET 1 back at N 0 E 0; running maximized on NAV 1.

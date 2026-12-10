@@ -26,9 +26,9 @@ import {MainPage} from "../MainPage";
 import {Fpl0Page} from "../left/FplPage";
 import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {OneTimeMessage} from "@klncore/data/MessageHandler";
-import {SidStar} from "../../data/navdata/SidStar";
-import {deleteFrontLegs, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
-import {procedureAirportIndex} from "../../services/FlightplanUtils";
+import {SidStar} from "@klncore/data/navdata/SidStar";
+import {formatApproachListName, formatApproachName, getWptSuffix} from "../../data/navdata/ProcedureTexts";
+import {deleteFrontLegs, procedureAirportIndex, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
 import {ProcedureMakeRoomPage} from "../left/ProcedureMakeRoomPage";
 
 
@@ -265,25 +265,31 @@ export class Apt8Page extends WaypointPage<AirportFacility> {
     private loadNow(app: ApproachProcedure, iaf: ApproachTransition | null, facility: AirportFacility, legs: KLNFlightplanLeg[], deleteCount: number): void {
         const fpl0 = this.props.memory.fplPage.flightplans[0];
         fpl0.startBatchInsert();
-        fpl0.removeProcedure(KLNLegType.APP); //I don't think you can have two approaches at the same time
-        deleteFrontLegs(fpl0, deleteCount);
-        const fpl0Legs = fpl0.getLegs();
-        let idx = procedureAirportIndex(fpl0Legs, facility, KLNLegType.APP); //#480: in front of the last time it is in FPL 0
-        if (idx === -1) {
-            //Airport not in FPL?
-            idx = fpl0Legs.length;
-            fpl0.insertLeg(fpl0Legs.length, {wpt: facility, type: KLNLegType.USER});
-        }
+        //The batch is finished whatever happens inside it: an edit that throws would otherwise leave FPL 0 publishing
+        //nothing more, so that the store and the flight planner's mirror stop following it (the KLN 89's load, session 18
+        //of the KLN 89). The error still reaches the error page
+        try {
+            fpl0.removeProcedure(KLNLegType.APP); //I don't think you can have two approaches at the same time
+            deleteFrontLegs(fpl0, deleteCount);
+            const fpl0Legs = fpl0.getLegs();
+            let idx = procedureAirportIndex(fpl0Legs, facility, KLNLegType.APP); //#480: in front of the last time it is in FPL 0
+            if (idx === -1) {
+                //Airport not in FPL?
+                idx = fpl0Legs.length;
+                fpl0.insertLeg(fpl0Legs.length, {wpt: facility, type: KLNLegType.USER});
+            }
 
-        // 6-5, B-3: only the enroute waypoints count, not the legs of a procedure that is already loaded
-        if (SidStar.hasDuplicates(fpl0Legs.filter(leg => leg.type === KLNLegType.USER), legs)) {
-            this.props.messageHandler.addMessage(new OneTimeMessage(["REDUNDANT WPTS IN FPL", "EDIT ENROUTE WPTS", "AS NECESSARY"]));
-        }
+            // 6-5, B-3: only the enroute waypoints count, not the legs of a procedure that is already loaded
+            if (SidStar.hasDuplicates(fpl0Legs.filter(leg => leg.type === KLNLegType.USER), legs)) {
+                this.props.messageHandler.addMessage(new OneTimeMessage(["REDUNDANT WPTS IN FPL", "EDIT ENROUTE WPTS", "AS NECESSARY"]));
+            }
 
-        for (const leg of legs) {
-            fpl0.insertLeg(idx++, leg); //#222: the room was made before
+            for (const leg of legs) {
+                fpl0.insertLeg(idx++, leg); //#222: the room was made before
+            }
+        } finally {
+            fpl0.finishBatchInsert();
         }
-        fpl0.finishBatchInsert();
 
         this.currentApt8Page = new Apt8IAPPage({
             ...this.props,
@@ -406,7 +412,7 @@ class Apt8IAPPage extends WaypointPage<AirportFacility> {
             const approaches = recognized.map((app, idx) => new SimpleListItem<ApproachProcedure>({
                 bus: this.props.bus,
                 value: app,
-                fulltext: (idx + 1).toString().padStart(2, " ") + " " + SidStar.formatApproachListName(app),
+                fulltext: (idx + 1).toString().padStart(2, " ") + " " + formatApproachListName(app),
                 onEnter: this.selectApproach,
             }));
 
@@ -460,7 +466,7 @@ abstract class Apt8SelectorPage extends WaypointPage<AirportFacility> {
     }
 
     protected formatTitle(): string {
-        return SidStar.formatApproachName(this.app, unpackFacility(this.facility)!);
+        return formatApproachName(this.app, unpackFacility(this.facility)!);
     }
 
     protected getMemory(): WaypointPageState<AirportFacility> {
@@ -585,7 +591,7 @@ class Apt8PreviewPage extends Apt8SelectorPage {
         const waypoints = legs.map((leg, idx) => new SimpleListItem<KLNFlightplanLeg>({
             bus: this.props.bus,
             value: leg,
-            fulltext: `${(idx + 1).toString().padStart(2, " ")} ${leg.wpt.icaoStruct.ident}${SidStar.getWptSuffix(leg.fixType)}`.padEnd(11, " "), //6-10 the prefix is right after short identifiers
+            fulltext: `${(idx + 1).toString().padStart(2, " ")} ${leg.wpt.icaoStruct.ident}${getWptSuffix(leg.fixType)}`.padEnd(11, " "), //6-10 the prefix is right after short identifiers
         }));
 
         return UIElementChildren.forList(waypoints);

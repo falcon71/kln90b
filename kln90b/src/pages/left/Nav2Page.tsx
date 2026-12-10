@@ -7,7 +7,7 @@ import {DistanceDisplay} from "../../controls/displays/DistanceDisplay";
 import {BearingDisplay} from "../../controls/displays/BearingDisplay";
 import {LatitudeDisplay} from "../../controls/displays/LatitudeDisplay";
 import {LongitudeDisplay} from "../../controls/displays/LongitudeDisplay";
-import {SidStar} from "../../data/navdata/SidStar";
+import {SidStar} from "@klncore/data/navdata/SidStar";
 import {TICK_TIME_DISPLAY} from "@klncore/TickController";
 import {ErrorEvent} from "@klncore/ErrorEvent";
 import {bearingBetween} from "@klncore/data/navdata/Bearing";

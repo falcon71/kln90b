@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus, AirportFacility, Facility, ICAO} from '@microsoft/msfs-sdk';
 import {Flightplan, FlightplanSizes, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
-import {findUsageInFlightplans, insertLegIntoFpl, mayAddWaypointBefore, roomSteps} from '../../../../src/data/flightplan/FlightplanEdit';
+import {findUsageInFlightplans, insertLegIntoFpl, mayAddWaypointBefore, procedureAirportIndex, roomSteps} from '../../../../src/data/flightplan/FlightplanEdit';
 import {fakeNav} from '../../../../testing/nav/fakeNav';
 import {airport, intersection, vor} from '../../../../testing/navdata/builders';
 import {pointFrom} from '../../../../testing/navdata/geometry';
@@ -430,5 +430,26 @@ describe('findUsageInFlightplans', () => {
 
     it('does not match another type of the same ident', () => {
         expect(findUsageInFlightplans(wpt.icaoStruct, plans({4: [sameIdentNdb]}))).toBeNull();
+    });
+});
+
+describe('procedureAirportIndex', () => {
+    const apt = airport('KAAA', 47.0, 8.0);
+    const other = vor('XYZ', 47.5, 8.5);
+    // A round trip: the airport is the first and the last waypoint
+    const legs: KLNFlightplanLeg[] = [user(apt), user(other), user(apt)];
+
+    it('puts a SID after the first occurrence of the airport', () => {
+        expect(procedureAirportIndex(legs, apt, KLNLegType.SID)).toBe(0);
+    });
+
+    it('puts a STAR and an approach in front of the last occurrence', () => {
+        expect(procedureAirportIndex(legs, apt, KLNLegType.STAR)).toBe(2);
+        expect(procedureAirportIndex(legs, apt, KLNLegType.APP)).toBe(2);
+    });
+
+    it('returns -1 when the airport is not in the plan', () => {
+        expect(procedureAirportIndex([user(other)], apt, KLNLegType.SID)).toBe(-1);
+        expect(procedureAirportIndex([user(other)], apt, KLNLegType.APP)).toBe(-1);
     });
 });

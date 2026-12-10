@@ -9,6 +9,8 @@ import {isWptLightOn} from "@klncore/data/navdata/WaypointAlert";
 import {Field} from "../pages/CursorController";
 import {ACTIVE_ARROW, DEGREE, DIRECT_TO, formatSpeed} from "../data/Format";
 import {ModeField} from "./ModeField";
+import {KLNLegType} from "@klncore/data/flightplan/Flightplan";
+import {approachSuffix} from "../data/navdata/ApproachTexts";
 
 /** One or two lines of at most six cells; the status column centers them */
 export type ScratchpadMessage = readonly [string] | readonly [string, string];
@@ -291,7 +293,10 @@ export class StatusColumn implements UiElement {
     /**
      * Row 1: the groundspeed right-aligned with its unit in cells 4 and 5 while the page shows the active waypoint's
      * ident (FourLinePage.showsActiveWaypoint), also with nothing active; else the active ident from cell 0, or dashes
-     * (the KLN 89 trainer, 2026-12-06)
+     * (the KLN 89 trainer, 2026-12-06). An approach waypoint's ident carries its suffix right after it, in the six cells
+     * (`UGf`, `RW23m`; 5-8; the trainer, 2026-12-10; design of session 18, section 8.3), and flashes with it. Only while
+     * the active leg is in FPL 0: a Direct To kept off the plan after its approach was deleted or replaced (core #67)
+     * shows the bare ident, as ACT row 0 does (a call of session 18's final review; no trainer reading)
      */
     private row1(): string {
         if (this.shownPage().showsActiveWaypoint()) {
@@ -299,8 +304,13 @@ export class StatusColumn implements UiElement {
             const unitFormat = this.props.unitFormat;
             return formatSpeed(gps.isValid() ? unitFormat.speed(gps.groundspeed) : null, GROUNDSPEED_CELLS) + unitFormat.speedUnit();
         }
-        const active = this.props.memory.nav.activeWaypoint.getActiveWpt();
-        return active === null ? INVALID_IDENT : active.icaoStruct.ident.padEnd(STATUS_COLUMNS, ' ');
+        const activeWaypoint = this.props.memory.nav.activeWaypoint;
+        const active = activeWaypoint.getActiveLeg();
+        if (active === null) {
+            return INVALID_IDENT;
+        }
+        const suffix = active.type === KLNLegType.APP && activeWaypoint.getActiveFplIdx() !== -1 ? approachSuffix(active.fixType) : '';
+        return (active.wpt.icaoStruct.ident + suffix).padEnd(STATUS_COLUMNS, ' ');
     }
 
     /**

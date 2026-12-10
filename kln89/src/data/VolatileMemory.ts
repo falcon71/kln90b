@@ -242,6 +242,15 @@ export class VolatileMemory {
         //The Direct To is dropped after an interruption of more than 5 minutes only (KLN 89 4-47, as the KLN 90B 6-5; spec
         //of session 8b, section 7.6). The KLN 89 trainer models no time off, so it dropped it at every relaunch (#422)
         if (isLongInterruption(evt)) {
+            //5-7: the approach is deleted after more than 5 minutes off, in the KLN 90B's order (#423; design of session 18,
+            //section 9): its active leg is dropped, because the next read of the active leg after the removal would activate
+            //the leg nearest the position stored at the power-off; the first calculation tick with a fix activates the
+            //nearest one instead.
+            //The order of these two is not observable in the end state: removeProcedures is no edit (#551), so it activates
+            //nothing itself, and dropProcedureLeg after it still finds the removed leg active and drops it; the KLN 90B's
+            //order is kept for the sake of the comparison
+            this.nav.activeWaypoint.dropProcedureLeg();
+            this.flightplans[0].removeProcedures();
             this.nav.activeWaypoint.dropDirectTo();
             //The manual variation is dropped after the same 5 minutes and Auto returns; a shorter interruption keeps it
             //(4-47, Rev 4; design of session 13, section 10.1)

@@ -13,6 +13,8 @@ import {isPilotDirectTo} from "../data/PilotDirectTo";
 import {isDtkFlashing, shownDtkMag} from "../data/DesiredTrack";
 import {VnavState} from "../data/Vnav";
 import {shownAdvisory, splitCountdown} from "./AltPage";
+import {KLNLegType} from "@klncore/data/flightplan/Flightplan";
+import {approachSuffix} from "../data/navdata/ApproachTexts";
 
 /** The cells before the Direct To symbol in line 1, which hold the from ident of a plan leg: the symbol is in cell 14 of the screen */
 const LEAD_CELLS = 7;
@@ -176,15 +178,21 @@ export class Nav1Page extends FourLinePage {
 
     /**
      * Line 1: for a Direct To the arrow and the ident, after the Direct To symbol only for a Direct To of the pilot; for a
-     * plan leg the from ident, the arrow and the to ident; blanks with nothing active
+     * plan leg the from ident, the arrow and the to ident; blanks with nothing active. The to ident of an approach
+     * waypoint carries its suffix right after it (`UGi`; the trainer, 2026-12-10, report follow-up A, for a plan leg and
+     * a Direct To; design of session 18, section 8.3; no figure of chapter 5 shows NAV 1), only while the active leg is
+     * in FPL 0: a Direct To kept off the plan after its approach was deleted or replaced (core #67) shows the bare ident,
+     * as ACT row 0 does (a call of session 18's final review; no trainer reading). The from ident has none: no figure or
+     * reading shows an approach waypoint there
      */
     private line1(): { from: string, symbol: string, arrow: string, ident: string } {
         const activeWaypoint = this.props.memory.nav.activeWaypoint;
-        const active = activeWaypoint.getActiveWpt();
+        const active = activeWaypoint.getActiveLeg();
         if (active === null) {
             return {from: ' '.repeat(LEAD_CELLS), symbol: ' ', arrow: ' ', ident: ' '.repeat(IDENT_CELLS)};
         }
-        const ident = padIdent(active.icaoStruct.ident, IDENT_CELLS);
+        const suffix = active.type === KLNLegType.APP && activeWaypoint.getActiveFplIdx() !== -1 ? approachSuffix(active.fixType) : '';
+        const ident = padIdent(active.wpt.icaoStruct.ident + suffix, IDENT_CELLS);
         if (activeWaypoint.isDctNavigation()) {
             const symbol = isPilotDirectTo(activeWaypoint) ? DIRECT_TO : ' ';
             return {from: ' '.repeat(LEAD_CELLS), symbol, arrow: ACTIVE_ARROW, ident};
@@ -228,8 +236,8 @@ export class Nav1Page extends FourLinePage {
         const nav = this.props.memory.nav;
         const scales = selectableScales(nav); //ascending
         //The scale shown is always on the list, so the index is never -1: shownScale gives 0.3, 1 or 5, and only the
-        //approach modes (session 19) shorten the list, to [0.3, 1] while the scale is below 5 (shown as 1 or 0.3) and to
-        //[0.3] in APR (shown as 0.3). Session 19 checks this again with its modes; no guard, which nothing could reach
+        //approach modes shorten the list, to [0.3, 1] while the scale is below 5 (shown as 1 or 0.3) and to [0.3] in APR
+        //(shown as 0.3). The modes run since session 18; session 19, which flies them, checks the shortened lists
         const index = scales.indexOf(shownScale(nav));
         nav.xtkScale = scales[(index - step + scales.length) % scales.length];
         return true;

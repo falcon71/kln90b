@@ -11,7 +11,7 @@ import {BearingDisplay} from "../../controls/displays/BearingDisplay";
 import {SixLinePage} from "../FourSegmentPage";
 import {SuperDeviationBar} from "../../controls/displays/SuperDeviationBar";
 import {IcaoFixedLength} from "../../data/navdata/IcaoFixedLength";
-import {SidStar} from "../../data/navdata/SidStar";
+import {getWptSuffix} from "../../data/navdata/ProcedureTexts";
 
 
 type SuperNav1PageTypes = {
@@ -88,12 +88,18 @@ export class SuperNav1Page extends SixLinePage {
         this.children.get("brg").bearing = this.props.modeController.getBearingToActiveMag();
     }
 
+    /**
+     * The active waypoint's ident, with its approach suffix only while it is a waypoint of FPL 0 (6-6, 6-7): a Direct To
+     * kept off the plan after its approach was deleted or replaced holds the approach's leg, but the waypoint is no
+     * approach waypoint any more (#587)
+     */
     private getIdent(): string {
-        const leg = this.props.memory.navPage.activeWaypoint.getActiveLeg();
+        const active = this.props.memory.navPage.activeWaypoint;
+        const leg = active.getActiveLeg();
         if (leg === null) {
             return "";
         }
-        return leg.wpt.icaoStruct.ident + SidStar.getWptSuffix(leg.fixType);
+        return leg.wpt.icaoStruct.ident + (active.getActiveFplIdx() === -1 ? "" : getWptSuffix(leg.fixType));
     }
 
 }

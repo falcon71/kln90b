@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../harness/boot';
 import {approachWorld, standardRoute} from '../../harness/fixtures';
 import {courseDeg, finalCourseDeg, pointBefore} from '@klncore/testing/flight/geo';
-import {messages, turnStackLength} from '../../harness/readers';
+import {activeIdent, messages, turnStackLength} from '../../harness/readers';
 import {TICK_TIME_DISPLAY} from '@klncore/TickController';
 import {OneTimeMessage} from '@klncore/data/MessageHandler';
 import {blinkCycle} from '../../harness/render/blink';
@@ -328,5 +328,68 @@ describe('Super NAV 5 active ident at a turn (4-8, #437)', () => {
 
         const reads = [...await blinkCycle(() => SuperNav5.read().left[1]), ...await blinkCycle(() => SuperNav5.read().left[1])];
         expect(reads.map(r => r.trim())).toEqual(Array(8).fill('ABC'));
+    });
+});
+
+/** The approach of approachWorld() loaded, the aircraft 20 NM north of KPRC, the IAF IAFAA active */
+async function armedAt20(): Promise<{ unit: HeadlessUnit }> {
+    const w = approachWorld();
+    const unit = await bootUnit({
+        facilities: w.facilities, position: w.north(20), storage: savedFlightplan(0, [w.enraa, w.kprc]),
+        panelXml: panelXml(APR_ARM_SWITCH),
+    });
+    await settle(unit);
+    await unit.panel.loadProcedure('APT 8');
+    return {unit};
+}
+
+/** The approach of approachWorld() loaded and a Direct To the FAF FAFAA from its FPL 0 row (cursor on the row, D->, ENT, ENT) */
+async function directToFaf(): Promise<HeadlessUnit> {
+    const {unit} = await armedAt20();
+    await unit.panel.selectPage('L', 'FPL 0');
+    await unit.panel.cursor('L');
+    await unit.panel.cursorTo('L', 'FAFAAá');
+    await unit.panel.dct();
+    await unit.panel.ent();
+    await unit.panel.ent();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(activeIdent(unit)).toBe('FAFAA'); // Preconditions: the Direct To is active
+    expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(true);
+    return unit;
+}
+
+/**
+ * directToFaf, and the approach deleted (CLR on the header, ENT on DELETE APR?). The Direct To stays, off the plan (6-7)
+ */
+async function directToFafThenDeleteApproach(): Promise<HeadlessUnit> {
+    const unit = await directToFaf();
+    await unit.panel.selectPage('L', 'FPL 0');
+    await unit.panel.cursor('L');
+    await unit.panel.cursorTo('L', 'CHANGE APR?');
+    await unit.panel.clr();
+    expect(unit.panel.focused('L').text.trim()).toBe('DELETE APR?');
+    await unit.panel.ent();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(activeIdent(unit)).toBe('FAFAA'); // The Direct To survives the delete
+    expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(true);
+    await unit.panel.cursor('L'); // Cursor off, so that the pages can be selected
+    return unit;
+}
+
+// 6-6, 6-7: the suffix glyphs belong to the approach's waypoints. A Direct To to the FAF stays after DELETE APR, but the
+// waypoint is then no approach waypoint, and the left column of Super NAV 5 draws it without the FAF glyph (#587)
+describe('Super NAV 5 active ident after the approach is deleted under a Direct To (6-6, 6-7)', () => {
+    it('shows the suffix while the Direct To waypoint is a waypoint of FPL 0 (6-6)', async () => {
+        const unit = await directToFaf();
+        await showSuperNav5(unit);
+
+        expect(SuperNav5.read().left[1]).toBe('FAFAA\u00e1');
+    });
+
+    it('shows the Direct To waypoint without the approach suffix (6-6, 6-7, #587)', async () => {
+        const unit = await directToFafThenDeleteApproach();
+        await showSuperNav5(unit);
+
+        expect(SuperNav5.read().left[1]).toBe('FAFAA');
     });
 });

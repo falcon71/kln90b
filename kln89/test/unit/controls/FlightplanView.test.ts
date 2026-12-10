@@ -1,5 +1,8 @@
 import {describe, expect, it} from 'vitest';
-import {autoTop, BLANK_END as B, EMPTY_ROW as E, scrollTop, viewRows} from '../../../src/controls/FlightplanView';
+import {autoTop, BLANK_END as B, EMPTY_ROW as E, FENCE as F, HEADER as H, scrollTop, viewRows} from '../../../src/controls/FlightplanView';
+
+/** The items of a plan of n waypoints without an approach: their plan indices */
+const legs = (n: number): number[] => Array.from({length: n}, (_, i) => i);
 
 describe('viewRows, the trainer\'s views (Q3, Q4)', () => {
     it.each([
@@ -24,67 +27,121 @@ describe('viewRows, the trainer\'s views (Q3, Q4)', () => {
         [20, 4, 16, true, true, [15, 16, 17, 19]],
         [20, 4, 25, true, true, [17, 18, 19, B]],
     ])('n=%i rows=%i top=%i room=%s leadingEmpty=%s', (n, rows, top, room, leading, expected) => {
-        expect(viewRows(n, rows, top, room, leading)).toEqual(expected);
+        expect(viewRows(legs(n), rows, top, room, leading)).toEqual(expected);
     });
 
     it('shows the blank end at the bottom of a full plan with room', () => {
-        expect(viewRows(20, 4, 17, true, false)).toEqual([17, 18, 19, B]);
+        expect(viewRows(legs(20), 4, 17, true, false)).toEqual([17, 18, 19, B]);
     });
 });
 
 describe('autoTop', () => {
     it('puts the from waypoint of the active leg at the top', () => {
-        expect(autoTop(20, 1, false)).toEqual({top: 0, leadingEmpty: false});
-        expect(autoTop(20, 19, false)).toEqual({top: 18, leadingEmpty: false});
+        expect(autoTop(legs(20), 1, false)).toEqual({top: 0, leadingEmpty: false});
+        expect(autoTop(legs(20), 19, false)).toEqual({top: 18, leadingEmpty: false});
     });
 
     it('puts the from waypoint of a Direct To to a later waypoint at the top, as a leg does', () => {
-        expect(autoTop(20, 5, true)).toEqual({top: 4, leadingEmpty: false});
+        expect(autoTop(legs(20), 5, true)).toEqual({top: 4, leadingEmpty: false});
     });
 
     it('shows an empty row above a Direct To to the first waypoint', () => {
-        expect(autoTop(3, 0, true)).toEqual({top: 0, leadingEmpty: true});
+        expect(autoTop(legs(3), 0, true)).toEqual({top: 0, leadingEmpty: true});
     });
 
     it('starts at 0 for a Direct To off the plan and with nothing active', () => {
-        expect(autoTop(3, -1, true)).toEqual({top: 0, leadingEmpty: false});
-        expect(autoTop(3, -1, false)).toEqual({top: 0, leadingEmpty: false});
+        expect(autoTop(legs(3), -1, true)).toEqual({top: 0, leadingEmpty: false});
+        expect(autoTop(legs(3), -1, false)).toEqual({top: 0, leadingEmpty: false});
     });
 
     it('starts at 0 for the first leg active', () => {
-        expect(autoTop(3, 0, false)).toEqual({top: 0, leadingEmpty: false});
+        expect(autoTop(legs(3), 0, false)).toEqual({top: 0, leadingEmpty: false});
     });
 });
 
 describe('scrollTop', () => {
     it('clockwise lets the cursor go down to row rows - 2 and then scrolls', () => {
-        expect(scrollTop(0, 2, 4, 1, 20, false, false)).toBe(0);
-        expect(scrollTop(0, 3, 4, 1, 20, false, false)).toBe(1);
-        expect(scrollTop(1, 4, 4, 1, 20, false, false)).toBe(2);
+        expect(scrollTop(0, 2, 4, 1, legs(20), false, false)).toBe(0);
+        expect(scrollTop(0, 3, 4, 1, legs(20), false, false)).toBe(1);
+        expect(scrollTop(1, 4, 4, 1, legs(20), false, false)).toBe(2);
     });
 
     it('counter-clockwise keeps the cursor on row 0 and scrolls', () => {
-        expect(scrollTop(5, 4, 4, -1, 20, false, false)).toBe(4);
-        expect(scrollTop(5, 6, 4, -1, 20, false, false)).toBe(5);
+        expect(scrollTop(5, 4, 4, -1, legs(20), false, false)).toBe(4);
+        expect(scrollTop(5, 6, 4, -1, legs(20), false, false)).toBe(5);
     });
 
     it('never scrolls past the end of the sequence', () => {
-        expect(scrollTop(16, 20, 4, 1, 20, true, false)).toBe(17);
+        expect(scrollTop(16, 20, 4, 1, legs(20), true, false)).toBe(17);
     });
 
     it('does not scroll a sequence that fits, whatever the top was', () => {
-        expect(scrollTop(0, 2, 4, 1, 2, true, false)).toBe(0);
-        expect(scrollTop(3, 1, 4, -1, 2, true, false)).toBe(0);
+        expect(scrollTop(0, 2, 4, 1, legs(2), true, false)).toBe(0);
+        expect(scrollTop(3, 1, 4, -1, legs(2), true, false)).toBe(0);
     });
 
     it('keeps the top on a clockwise move inside the window', () => {
-        expect(scrollTop(5, 6, 4, 1, 20, false, false)).toBe(5);
+        expect(scrollTop(5, 6, 4, 1, legs(20), false, false)).toBe(5);
     });
 
     it('counts the leading empty row in the sequence', () => {
         //S has 20 positions for n = 19, 21 for n = 20: the largest tops are 16 and 17
-        expect(scrollTop(10, 25, 4, 1, 19, false, true)).toBe(16);
-        expect(scrollTop(0, 3, 4, 1, 20, false, true)).toBe(1);
-        expect(scrollTop(0, 20, 4, 1, 20, false, true)).toBe(17);
+        expect(scrollTop(10, 25, 4, 1, legs(19), false, true)).toBe(16);
+        expect(scrollTop(0, 3, 4, 1, legs(20), false, true)).toBe(1);
+        expect(scrollTop(0, 20, 4, 1, legs(20), false, true)).toBe(17);
+    });
+});
+
+/** KUGN NDB 23 on an empty FPL 0 (the KLN 89 trainer, 2026-12-10): the header, UGi UGf RW23m, the fence, UGh */
+const NDB_23 = [H, 0, 1, 2, F, 3];
+/** BAE C29, then NDB 23, then KUGN */
+const EN_ROUTE_AND_NDB_23 = [0, 1, H, 2, 3, 4, F, 5, 6];
+/** Three en route waypoints, then an approach that ends with its MAP: the fence is the last item (Review Focus 1) */
+const MAP_LAST = [0, 1, 2, H, 3, 4, 5, F];
+
+describe('the items of an approach (design of session 18, section 8.1; the trainer, 2026-12-10)', () => {
+    it.each([
+        //q1-ent-add: the from waypoint UGi on top, the header above it, UGh pinned in the bottom row
+        [2, [0, 1, 2, 3]],
+        //q5-fpl0-or1: the empty row that a plan starting with a header has, the header, UGi, UGh pinned
+        [0, [E, H, 0, 3]],
+        //or4, or6 and or7
+        [1, [H, 0, 1, 3]],
+        [3, [1, 2, F, 3]],
+        [4, [2, F, 3, B]],
+    ])('NDB 23 alone from top %i', (top, expected) => {
+        expect(viewRows(NDB_23, 4, top, true, false)).toEqual(expected);
+    });
+
+    it('pins the last waypoint, not the fence after it, and never twice', () => {
+        expect(viewRows(MAP_LAST, 4, 3, true, false)).toEqual([H, 3, 4, 5]);
+        expect(viewRows(MAP_LAST, 4, 4, true, false)).toEqual([3, 4, 5, F]);
+        expect(viewRows(MAP_LAST, 4, 5, true, false)).toEqual([4, 5, F, B]);
+        expect(viewRows(MAP_LAST, 4, 9, false, false)).toEqual([3, 4, 5, F]);
+    });
+
+    it('autoTop: the from waypoint on top, the header when the active waypoint is the approach\'s first (#239)', () => {
+        expect(autoTop(NDB_23, 1, true)).toEqual({top: 2, leadingEmpty: false});
+        expect(autoTop(EN_ROUTE_AND_NDB_23, 2, false)).toEqual({top: 2, leadingEmpty: false});
+        expect(autoTop(EN_ROUTE_AND_NDB_23, 2, true)).toEqual({top: 2, leadingEmpty: false});
+        expect(autoTop(EN_ROUTE_AND_NDB_23, 3, false)).toEqual({top: 3, leadingEmpty: false});
+        expect(autoTop(EN_ROUTE_AND_NDB_23, 6, false)).toEqual({top: 7, leadingEmpty: false});
+    });
+
+    it('autoTop: nothing active shows the first item, the header of a plan that starts with it (q5-fpl0-rnav05)', () => {
+        expect(autoTop(NDB_23, -1, false)).toEqual({top: 1, leadingEmpty: false});
+        expect(autoTop(NDB_23, 0, true)).toEqual({top: 0, leadingEmpty: true});
+    });
+
+    it('scrollTop: a click past the fence onto the pinned last waypoint scrolls one row (q5-fpl0-or6)', () => {
+        expect(scrollTop(2, 6, 4, 1, NDB_23, true, false)).toBe(3);
+        expect(scrollTop(3, 7, 4, 1, NDB_23, true, false)).toBe(4);
+    });
+
+    it('scrollTop: a click past the fence onto a waypoint the bottom row does not show puts it in row 2', () => {
+        expect(scrollTop(3, 7, 4, 1, EN_ROUTE_AND_NDB_23, true, false)).toBe(5);
+        expect(viewRows(EN_ROUTE_AND_NDB_23, 4, 5, true, false)).toEqual([4, F, 5, 6]);
+        //From the MAP that is last, past the fence, to the blank end
+        expect(scrollTop(4, 8, 4, 1, MAP_LAST, true, false)).toBe(5);
     });
 });
