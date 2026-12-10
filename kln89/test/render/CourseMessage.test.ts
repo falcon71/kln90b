@@ -51,11 +51,11 @@ async function recenter(unit: HeadlessUnit): Promise<void> {
     await unit.ticks();
 }
 
-/** The DTK NAV 1 shows in its line 3, three cells */
+/** The DTK NAV 1 shows in its line 3, without the blanks that pad it to three cells there */
 function nav1Dtk(unit: HeadlessUnit): string {
     const line3 = unit.screen.text()[2].substring(7);
     expect(line3).toMatch(/^DTK [ 0-9-]{3}\u00B0 TK /);
-    return line3.substring(4, 7);
+    return line3.substring(4, 7).trimStart();
 }
 
 function texts(props: PageProps): string[] {
@@ -92,7 +92,7 @@ describe('the course message after a Direct To (B-3; the trainer, 2026-12-06)', 
         expect([looks.lit[2].substring(0, 2), looks.dark[2].substring(0, 2)]).toEqual(['II', 'BB']);
         unit.panel.msg();
         await unit.ticks();
-        expect(unit.screen.text()).toEqual([`*GPS Course is ${dtk}\u00B0    `, BLANK_ROW, BLANK_ROW, BLANK_ROW]);
+        expect(unit.screen.text()).toEqual([`*GPS Course is ${dtk}\u00B0`.padEnd(23, ' '), BLANK_ROW, BLANK_ROW, BLANK_ROW]);
         expect(unit.errors).toEqual([]);
     });
 
@@ -153,7 +153,7 @@ describe('the course message after a Direct To (B-3; the trainer, 2026-12-06)', 
         expect(texts(props)).toEqual([`GPS Course is ${second}\u00B0`]);
         unit.panel.msg();
         await unit.ticks();
-        expect(unit.screen.text()).toEqual([`*GPS Course is ${second}\u00B0    `, BLANK_ROW, BLANK_ROW, BLANK_ROW]);
+        expect(unit.screen.text()).toEqual([`*GPS Course is ${second}\u00B0`.padEnd(23, ' '), BLANK_ROW, BLANK_ROW, BLANK_ROW]);
         expect(unit.errors).toEqual([]);
     });
 });
@@ -333,11 +333,11 @@ describe('the course message at a turn of the flight plan (B-3; the trainer, 202
         await planNorth(unit, props, 90);
         expect(texts(props)).toEqual([]);
         await flyUntilActive(unit, props, 0, 'WPT1');
-        expect(nav1Dtk(unit)).toBe(' 90');
-        expect(texts(props)).toEqual([`GPS Course is  90\u00B0`]);
+        expect(nav1Dtk(unit)).toBe('90');
+        expect(texts(props)).toEqual([`GPS Course is 90\u00B0`]);
         unit.panel.msg();
         await unit.ticks();
-        expect(unit.screen.text()[0]).toBe(`*GPS Course is  90\u00B0    `);
+        expect(unit.screen.text()[0]).toBe(`*GPS Course is 90\u00B0`.padEnd(23, ' '));
         expect(unit.errors).toEqual([]);
     });
 
@@ -346,8 +346,8 @@ describe('the course message at a turn of the flight plan (B-3; the trainer, 202
         props.userSettings.getSetting('turnAnticipation').set(false);
         await planNorth(unit, props, 10);
         await flyUntilActive(unit, props, 0, 'WPT1');
-        expect(nav1Dtk(unit)).toBe(' 10');
-        expect(texts(props)).toEqual([`GPS Course is  10\u00B0`]);
+        expect(nav1Dtk(unit)).toBe('10');
+        expect(texts(props)).toEqual([`GPS Course is 10\u00B0`]);
         expect(unit.errors).toEqual([]);
     });
 
@@ -355,7 +355,7 @@ describe('the course message at a turn of the flight plan (B-3; the trainer, 202
         const {unit, props} = await dtoUnit();
         await planNorth(unit, props, 4);
         await flyUntilActive(unit, props, 0, 'WPT1');
-        expect(nav1Dtk(unit)).toBe('  4');
+        expect(nav1Dtk(unit)).toBe('4');
         expect(texts(props)).toEqual([]);
         expect(unit.errors).toEqual([]);
     });
@@ -381,7 +381,7 @@ describe('the course message at a turn of the flight plan (B-3; the trainer, 202
         const {unit, props} = await dtoUnit();
         await planNorth(unit, props, 90, 180);
         await flyUntilActive(unit, props, 0, 'WPT1');
-        expect(texts(props)).toEqual([`GPS Course is  90\u00B0`]);
+        expect(texts(props)).toEqual([`GPS Course is 90\u00B0`]);
         await flyUntilActive(unit, props, 90, 'WPT2', 40);
         expect(nav1Dtk(unit)).toBe('180');
         expect(texts(props)).toEqual([`GPS Course is 180\u00B0`]);
@@ -549,7 +549,7 @@ describe('GPS Course is in the modes (B-3; section 3b)', () => {
         const {unit, props} = await dtoUnit();
         const adame = {lat: 47.72, lon: 8.40};
         const trueDtk = fromTo(here(props), adame).bearing;
-        const shown = (east: number) => String(Math.round((((trueDtk - east) % 360) + 360) % 360) % 360).padStart(3, ' ');
+        const shown = (east: number) => String(Math.round((((trueDtk - east) % 360) + 360) % 360) % 360);
         expect(shown(-5)).not.toBe(shown(0));
         await typedDirectTo(unit, 'ADAME');
         await unit.ticks(CALC_TICK);

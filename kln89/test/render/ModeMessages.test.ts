@@ -25,7 +25,7 @@ const TRUE_NORTH = ['Nav Data Referenced', 'To True North'];
 const USER_DEFINED = ['Nav Data Referenced To', 'User-Defined Mag Var'];
 const PUBLISHED_VOR = ['Mag Var for Published', 'VOR Being Used'];
 const OBS_200_NM = 'OBS Waypoint > 200nm';
-const OBS_370_KM = 'OBS Waypoint >370 km';
+const OBS_370_KM = 'OBS Waypoint > 370km';
 
 afterEach(() => {
     coreSimEnv().magvar = () => 0;
@@ -315,7 +315,7 @@ describe('OBS Waypoint > 200nm (B-4; section 3a)', () => {
         expect(texts(far.props)).toEqual([]);
     });
 
-    it('reads OBS Waypoint >370 km with SET 8 in km', async () => {
+    it('reads OBS Waypoint > 370km with SET 8 in km', async () => {
         const {unit, props} = await obsAt(201);
         props.userSettings.getSetting('distanceUnit').set('km');
         await unit.ticks(CALC_TICK);
@@ -362,11 +362,11 @@ describe('Adj Nav Crs to (4-10, B-1; section 11; the KLN 90B\'s rule, #434)', ()
         expect(props.gps.timeZulu.getTimestamp() - start).toBe(12_000);
         expect(texts(props)).toEqual([]);
         await unit.ticks(CALC_TICK);
-        expect(texts(props)).toEqual([`Adj Nav Crs to   0${D}`]);
+        expect(texts(props)).toEqual([`Adj Nav Crs to 0${D}`]);
         expect(await prompt(unit)).toBe('flashing');
         unit.panel.msg();
         await unit.ticks();
-        expect(unit.screen.text()).toEqual([`*Adj Nav Crs to   0${D}`.padEnd(23, ' '), BLANK_ROW, BLANK_ROW, BLANK_ROW]);
+        expect(unit.screen.text()).toEqual([`*Adj Nav Crs to 0${D}`.padEnd(23, ' '), BLANK_ROW, BLANK_ROW, BLANK_ROW]);
         expect(unit.errors).toEqual([]);
     });
 
@@ -379,7 +379,7 @@ describe('Adj Nav Crs to (4-10, B-1; section 11; the KLN 90B\'s rule, #434)', ()
     it('goes in the calculation after the course is within 5 degrees', async () => {
         const {unit, props} = await northUnit(354);
         await unit.ticks(14 * CALC_TICK);
-        expect(texts(props)).toEqual([`Adj Nav Crs to   0${D}`]);
+        expect(texts(props)).toEqual([`Adj Nav Crs to 0${D}`]);
         setIndicator(357);
         await unit.ticks(CALC_TICK);
         expect(texts(props)).toEqual([]);
@@ -389,13 +389,13 @@ describe('Adj Nav Crs to (4-10, B-1; section 11; the KLN 90B\'s rule, #434)', ()
     it('once read it goes, and comes back unread more than 12 s later while the course stays off', async () => {
         const {unit, props} = await northUnit(6);
         await unit.ticks(14 * CALC_TICK);
-        expect(texts(props)).toEqual([`Adj Nav Crs to   0${D}`]);
+        expect(texts(props)).toEqual([`Adj Nav Crs to 0${D}`]);
         await readMessages(unit);
         expect(texts(props)).toEqual([]);
         await unit.ticks(11 * CALC_TICK);
         expect(texts(props)).toEqual([]);
         await unit.ticks(2 * CALC_TICK);
-        expect(texts(props)).toEqual([`Adj Nav Crs to   0${D}`]);
+        expect(texts(props)).toEqual([`Adj Nav Crs to 0${D}`]);
         expect(await prompt(unit)).toBe('flashing');
         expect(unit.errors).toEqual([]);
     });
@@ -403,7 +403,7 @@ describe('Adj Nav Crs to (4-10, B-1; section 11; the KLN 90B\'s rule, #434)', ()
     it('the number follows the DTK: a manual 10 E makes it 350', async () => {
         const {unit, props} = await northUnit(20);
         await unit.ticks(14 * CALC_TICK);
-        expect(texts(props)).toEqual([`Adj Nav Crs to   0${D}`]);
+        expect(texts(props)).toEqual([`Adj Nav Crs to 0${D}`]);
         props.magvar.setManualMagvar(10);
         await unit.ticks(CALC_TICK);
         expect(texts(props)).toContain(`Adj Nav Crs to 350${D}`);
@@ -463,9 +463,9 @@ describe('Adj Nav Crs to (4-10, B-1; section 11; the KLN 90B\'s rule, #434)', ()
 
     it('posts at once at a leg change of the plan, with the new DTK, and no GPS Course is', async () => {
         const {unit, props} = await flyToLegChange();
-        expect(texts(props)).toEqual([`Adj Nav Crs to  90${D}`]);
+        expect(texts(props)).toEqual([`Adj Nav Crs to 90${D}`]);
         await unit.ticks(2 * CALC_TICK);
-        expect(texts(props)).toEqual([`Adj Nav Crs to  90${D}`]);
+        expect(texts(props)).toEqual([`Adj Nav Crs to 90${D}`]);
         expect(unit.errors).toEqual([]);
     });
 
@@ -477,7 +477,7 @@ describe('Adj Nav Crs to (4-10, B-1; section 11; the KLN 90B\'s rule, #434)', ()
             adjust!.seen = true;
         });
         const adjust = props.messageHandler.getMessages().find(m => m.message[0].startsWith('Adj Nav Crs to'));
-        expect(adjust?.message).toEqual([`Adj Nav Crs to  90${D}`]);
+        expect(adjust?.message).toEqual([`Adj Nav Crs to 90${D}`]);
         expect(adjust!.seen).toBe(false);
         expect(await prompt(unit)).toBe('flashing');
         expect(unit.errors).toEqual([]);

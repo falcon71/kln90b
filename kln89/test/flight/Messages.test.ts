@@ -56,7 +56,7 @@ describe('a flight from standstill: the course message and the flight timer', ()
         // The message lists the course NAV 1 shows (B-3)
         flight.unit.panel.msg();
         await flight.fly(0.25);
-        expect(flight.screen.text()).toEqual([`*GPS Course is ${dtk![1]}${DEGREE}    `, BLANK_ROW, BLANK_ROW, BLANK_ROW]);
+        expect(flight.screen.text()).toEqual([`*GPS Course is ${dtk![1].trimStart()}${DEGREE}`.padEnd(23, ' '), BLANK_ROW, BLANK_ROW, BLANK_ROW]);
         flight.unit.panel.msg();
         await flight.fly(0.25);
         expect(flight.screen.text()[3].substring(0, 6)).toBe('NAV 1 ');

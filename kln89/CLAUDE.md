@@ -589,7 +589,7 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
       is not read (B-3), and an unread one keeps the true track and shows it by the variation of the moment. The lasting
       messages of the modes and the variation are `data/ModeMessages.ts`, a calculation tickable after it that computes
       a flag per message, which `isConditionValid()` returns: `Adj Nav Crs to` (the KLN 90B's rule of a read course,
-      #434), `OBS Waypoint > 200nm` (`>370 km` in km), `Magnetic Var Invalid`, the two of a manual variation
+      #434), `OBS Waypoint > 200nm` (`OBS Waypoint > 370km` in km), `Magnetic Var Invalid`, the two of a manual variation
       (only once a manual value was set since the power-on), `Mag Var for Published` / `VOR Being Used`, and
       `Altitude Fail` (B-1, IM 2-71), a constant of the configuration (approved for IFR without
       `Input.AltimeterInterfaced`) listed from the approval of `Ok?` on; `Vnv Alert` is a one-time message of

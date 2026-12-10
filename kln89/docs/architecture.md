@@ -2431,7 +2431,7 @@ handler holds in its `persistentMessages`. Its pieces (spec of session 8b, secti
   at ENT on SET 2, a flag of `KLN89BMagvarState` the power-on's reset clears), so that a manual value kept over a short
   power-off lights no `M` (the trainer, 2026-12-09; design of session 15, section 16a); `Mag Var for Published`
   / `VOR Being Used` with a manual value in OBS mode with a VOR active, the two before not listed meanwhile;
-  `OBS Waypoint > 200nm` (`OBS Waypoint >370 km` with SET 8 in km) in OBS mode while the active waypoint is more than
+  `OBS Waypoint > 200nm` (`OBS Waypoint > 370km` with SET 8 in km) in OBS mode while the active waypoint is more than
   200 NM away. `Adj Nav Crs to XXX°` is the KLN 90B's rule of a read course (#434; the maintainer's decision): in
   Leg mode with a DTK, while the course is read and not during the self test, when the read course is more than 5
   degrees off the DTK, at once at a leg change (`legChangeDtkDelta`, posted unread) and otherwise after more than 12 s

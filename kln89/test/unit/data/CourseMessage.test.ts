@@ -94,7 +94,7 @@ function directTo(r: Rig, to: Facility): void {
 }
 
 /** The text of the message for a course in whole degrees, written independently of the unit's format */
-const text = (deg: number): string => `GPS Course is ${String(deg).padStart(3, ' ')}\u00B0`;
+const text = (deg: number): string => `GPS Course is ${deg}\u00B0`;
 
 /** The course from START to a waypoint in whole degrees */
 const courseTo = (wpt: Facility): number => Math.round(courseDeg(START, wpt));
@@ -124,11 +124,11 @@ describe('the course message (design of session 8b, section 7.5)', () => {
         expect(r.texts()).toEqual([text(124)]);
     });
 
-    it('a course below 100\u00B0 is padded with blanks, as NAV 1 shows it (characterization)', () => {
+    it('a course below 100\u00B0 is not padded, `%u` of the trainer\'s program (design of session 17, section 11)', () => {
         const r = rig();
         directTo(r, ahead('TGT', 3));
         r.tick();
-        expect(r.texts()).toEqual(['GPS Course is   3\u00B0']);
+        expect(r.texts()).toEqual(['GPS Course is 3\u00B0']);
     });
 
     it('a recentering on the same course posts nothing (the trainer, 2026-12-06: 0\u00B0)', () => {

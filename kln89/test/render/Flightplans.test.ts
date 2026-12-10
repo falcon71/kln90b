@@ -79,7 +79,7 @@ describe('the flight plans of the KLN 89 (design of session 10, section 6)', () 
         const stored = savedFlightplan(4, [wpt('KLO'), missing('ZZZ'), wpt('TRA')]);
         const {unit, props} = await poweredUnit({facilities: testDatabase(), storage: stored});
         expect(idents(props, 4)).toEqual(['KLO', 'TRA']);
-        expect(messages(props)).toEqual([['WPT ZZZ Deleted']]);
+        expect(messages(props)).toEqual([['WPT   ZZZ Deleted']]);
         // The read writes nothing: the slot keeps the waypoint until the plan changes
         expect(unit.storage()['KLN89.TEST.profile_1.fpl4']).toBe(stored['KLN89.TEST.profile_1.fpl4']);
     });
@@ -94,7 +94,7 @@ describe('the flight plans of the KLN 89 (design of session 10, section 6)', () 
         expect(idents(props, 7)).toEqual(['KLO']);
         // The first ten in the plan's order, then the others in one message (B-3); ZK and ZL are not named
         expect(messages(props)).toEqual([
-            ...gone.slice(0, 10).map(ident => [`WPT ${ident} Deleted`]),
+            ...gone.slice(0, 10).map(ident => [`WPT    ${ident} Deleted`]),
             ['Other WPTs Deleted'],
         ]);
     });

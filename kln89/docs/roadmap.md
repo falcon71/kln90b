@@ -2417,8 +2417,8 @@ line capped at 3000 NM each way; ETE and ETA with a groundspeed on FPL 0's activ
 column taking a manual variation on every row at once, where the trainer's later rows followed at the next edit; the
 outer knob counter-clockwise in the `Mag Var` entry back to the part before, and CLR during the entry dropping it; the
 first counter-clockwise click of the entry giving 9; `00°W` taken as ` 0°E`; in Auto outside N 74 / S 60 the OBS course
-true, also to a VOR (#190), while a reference keeps the core's rule; `Adj Nav Crs to` blank-padded as `GPS Course is`
-and steady for up to a second after it is read, until the next calculation drops it.
+true, also to a VOR (#190), while a reference keeps the core's rule; `Adj Nav Crs to` steady for
+up to a second after it is read, until the next calculation drops it.
 
 **No source: open trainer questions of session 13.** Worth a look when the trainer is at hand: whether FPL 0's later
 `Dtk` rows follow a change of the variation only at the next edit of the plan, as the follow-up of 2026-12-08 saw, and
