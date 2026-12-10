@@ -6,7 +6,7 @@ import {
     RaimNotAvailableMessage,
 } from '@klncore/data/ReceiverIntegrityMessages';
 import {DatabaseOutOfDateMessage} from '@klncore/data/navdata/DatabaseOutOfDateMessage';
-import {ArmGPSApproachMessage, IfRequiredSelectObsMessage, PressAltToSetBaroMessage} from '../../src/data/PersistentMessages';
+import {ArmGPSApproachMessage, IfRequiredSelectObsMessage, PressAltToSetBaroMessage} from '@klncore/data/ApproachMessages';
 import {FailureTrigger} from '../../src/failures/FailureTrigger';
 import {FailureDetector} from '../../src/failures/FailureDetector';
 import {readFileSync} from 'node:fs';

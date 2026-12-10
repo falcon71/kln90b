@@ -115,10 +115,9 @@ import {TemporaryWaypointDeleter} from "./services/TemporaryWaypointDeleter";
 import {ModeController} from "@klncore/services/ModeController";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
+import {ArmGPSApproachMessage, IfRequiredSelectObsMessage, PressAltToSetBaroMessage} from "@klncore/data/ApproachMessages";
 import {
-    ArmGPSApproachMessage,
     buildPersistentMessages,
-    IfRequiredSelectObsMessage,
     IntegrityMessages,
     KLN90B_APR_MODE_INHIBITED_TEXT,
     KLN90B_ARM_GPS_APPROACH_TEXT,
@@ -129,7 +128,6 @@ import {
     KLN90B_PRESS_ALT_TO_SET_BARO_TEXT,
     KLN90B_PRESS_GPS_APR_TEXT,
     KLN90B_RAIM_NOT_AVAILABLE_TEXT,
-    PressAltToSetBaroMessage,
 } from "./data/PersistentMessages";
 import {MainPage} from "./pages/MainPage";
 import {AltPage} from "./pages/left/AltPage";

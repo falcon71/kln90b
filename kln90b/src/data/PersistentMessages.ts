@@ -4,13 +4,12 @@ import {ModeController} from "@klncore/services/ModeController";
 import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "./Coordinates";
 import {NavMath} from "@microsoft/msfs-sdk";
-import {NavMode, NavPageState, VolatileMemory} from "./VolatileMemory";
-import {NavState} from "@klncore/data/NavState";
+import {NavPageState, VolatileMemory} from "./VolatileMemory";
 import {Battery} from "../failures/Battery";
 import {DatabaseOutOfDateMessage} from "@klncore/data/navdata/DatabaseOutOfDateMessage";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {Message} from "@klncore/data/MessageHandler";
-import {CalcTickable} from "@klncore/TickController";
+import {ArmGPSApproachMessage, IfRequiredSelectObsMessage, PressAltToSetBaroMessage} from "@klncore/data/ApproachMessages";
 import {KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {SustainedCondition} from "@klncore/data/SustainedCondition";
 import {
@@ -350,64 +349,6 @@ class AltitudeFailMessage implements Message {
     }
 }
 
-export class ArmGPSApproachMessage implements Message, CalcTickable {
-
-    public seen: boolean = false;
-    private condition: boolean = false;
-
-    constructor(public readonly message: string[], private readonly navstate: NavState) {
-    }
-
-
-    public tick(): void {
-        this.condition = this.holds();
-    }
-
-    public isConditionValid(): boolean {
-        return this.condition;
-    }
-
-    private holds(): boolean {
-        //B-1: near the FAF, also at the IAF copy of a fix that is IAF and FAF (#369)
-        const faf = this.navstate.activeWaypoint.getActiveFafLeg();
-        if (faf === null || !(this.navstate.navmode === NavMode.ENR_LEG || this.navstate.navmode === NavMode.ENR_OBS)) {
-            return false;
-        }
-
-        //Without a position (NAV flag) the distance is null, and null <= 3 would be true in JavaScript (#417)
-        return this.navstate.distToActive !== null && this.navstate.distToActive <= 3;
-    }
-}
-
-export class IfRequiredSelectObsMessage implements Message, CalcTickable {
-
-    public seen: boolean = false;
-    private condition: boolean = false;
-
-    constructor(public readonly message: string[], private readonly navstate: NavState, private readonly modeController: ModeController) {
-    }
-
-
-    public tick(): void {
-        this.condition = this.holds();
-    }
-
-    public isConditionValid(): boolean {
-        return this.condition;
-    }
-
-    private holds(): boolean {
-        const active = this.navstate.activeWaypoint.getActiveLeg();
-        if (active === null || active.askObs !== true || this.modeController.isObsModeActive()) {
-            return false;
-        }
-
-        //B-2, 6-10: 4 NM before the fix, which a unit without a position does not know (#417)
-        return this.navstate.distToActive !== null && this.navstate.distToActive <= 4;
-    }
-}
-
-
 class MagvarMessage implements Message {
 
     public readonly message: string[] = ["MAGNETIC VAR INVALID", "ALL DATA REFERENCED", "TO TRUE NORTH"];
@@ -441,67 +382,6 @@ class Obs200NMMessage implements Message {
         return this.navstate.distToActive! > 200;
     }
 }
-
-export class PressAltToSetBaroMessage implements Message, CalcTickable {
-
-    public seen: boolean = false;
-    private condition: boolean = false;
-    private lastMode: NavMode = NavMode.ENR_LEG;
-    private altShown = true;
-
-
-    /**
-     * @param altPageShown whether the unit's ALT page shows now
-     * @param baroTransmitted whether an air data computer sends the barometric pressure
-     */
-    constructor(public readonly message: string[], private readonly navState: NavState, private readonly altPageShown: () => boolean,
-                private readonly baroTransmitted: () => boolean) {
-    }
-
-    /**
-     * A power-on starts in ENR-LEG. The mode controller ticks first and may arm again before this message sees the
-     * ENR-LEG, which is still an arming (#513)
-     */
-    public onPowerOff(): void {
-        this.lastMode = NavMode.ENR_LEG;
-        this.condition = false;
-    }
-
-    public tick(): void {
-        this.condition = this.holds();
-    }
-
-    public isConditionValid(): boolean {
-        return this.condition;
-    }
-
-    /** Follows the mode for the arming and the ALT page for the answer, so it runs once per calculation tick */
-    private holds(): boolean {
-        //6-8: Not displayed when an air data computer supplies the barometric pressure. The ALT page is read-only then
-        if (this.baroTransmitted()) {
-            return false;
-        }
-
-        const mode = this.navState.navmode;
-        if (mode !== this.lastMode) {
-            //6-8, B-3: asked at the arming, which is the change from en route into an arm mode. A change between the
-            //arm modes or from approach active back to arm is no new arming (#513)
-            const wasEnroute = this.lastMode === NavMode.ENR_LEG || this.lastMode === NavMode.ENR_OBS;
-            if (wasEnroute && (mode === NavMode.ARM_OBS || mode === NavMode.ARM_LEG)) {
-                this.altShown = false;
-            }
-            this.lastMode = mode;
-        }
-
-        if (!this.altShown && this.altPageShown()) {
-            this.altShown = true;
-        }
-
-
-        return !this.altShown;
-    }
-}
-
 
 /**
  * B-4: the fix is lost in flight. It needs no delay, and it is not posted during the start-up search: the unit has to

@@ -1,8 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {
-    ArmGPSApproachMessage,
     buildPersistentMessages,
-    IfRequiredSelectObsMessage,
     IntegrityMessages,
     KLN90B_APR_MODE_INHIBITED_TEXT,
     KLN90B_ARM_GPS_APPROACH_TEXT,
@@ -13,8 +11,8 @@ import {
     KLN90B_PRESS_ALT_TO_SET_BARO_TEXT,
     KLN90B_PRESS_GPS_APR_TEXT,
     KLN90B_RAIM_NOT_AVAILABLE_TEXT,
-    PressAltToSetBaroMessage,
 } from '../../../src/data/PersistentMessages';
+import {ArmGPSApproachMessage, IfRequiredSelectObsMessage, PressAltToSetBaroMessage} from '@klncore/data/ApproachMessages';
 import {isBaroTransmitted} from '../../../src/settings/KLN90BPlaneSettings';
 import {
     AprModeInhibitedMessage,
