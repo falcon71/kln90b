@@ -161,3 +161,43 @@ async function directToKddd(): Promise<HeadlessUnit> {
     expect(unit.overlay()).toBeInstanceOf(SuperNav1Page);
     return unit;
 }
+
+/**
+ * The approach of approachWorld() loaded, a Direct To the FAF FAFAA from its FPL 0 row (cursor on the row, D->, ENT, ENT)
+ * and the approach deleted (CLR on the header, ENT on DELETE APR?). The Direct To stays, off the plan (6-7)
+ */
+async function directToFafThenDeleteApproach(): Promise<HeadlessUnit> {
+    const unit = await onApproach();
+    await unit.panel.selectPage('L', 'FPL 0');
+    await unit.panel.cursor('L');
+    await unit.panel.cursorTo('L', 'FAFAAá');
+    await unit.panel.dct();
+    await unit.panel.ent();
+    await unit.panel.ent();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(activeIdent(unit)).toBe('FAFAA'); // Preconditions: the Direct To is active
+    expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(true);
+
+    await unit.panel.selectPage('L', 'FPL 0');
+    await unit.panel.cursor('L');
+    await unit.panel.cursorTo('L', 'CHANGE APR?');
+    await unit.panel.clr();
+    expect(unit.panel.focused('L').text.trim()).toBe('DELETE APR?');
+    await unit.panel.ent();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(activeIdent(unit)).toBe('FAFAA'); // The Direct To survives the delete
+    expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(true);
+    await unit.panel.cursor('L'); // Cursor off, so that the pages can be selected
+    return unit;
+}
+
+// 6-6, 6-7: the suffix glyphs belong to the approach's waypoints. A Direct To to the FAF stays after DELETE APR, but the
+// waypoint is then no approach waypoint, and Super NAV 1 draws it without the FAF glyph (#587)
+describe('Super NAV 1 page after the approach is deleted under a Direct To (6-6, 6-7)', () => {
+    it('shows the Direct To waypoint without the approach suffix (6-6, 6-7, #587)', async () => {
+        const unit = await directToFafThenDeleteApproach();
+        await superNav1(unit);
+
+        expect(Screen.read().row(0).split('\u203a')[1].trimEnd()).toBe('FAFAA');
+    });
+});
