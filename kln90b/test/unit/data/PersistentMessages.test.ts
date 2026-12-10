@@ -1,5 +1,14 @@
 import {describe, expect, it} from 'vitest';
-import {buildPersistentMessages} from '../../../src/data/PersistentMessages';
+import {
+    BadGeometryMessage,
+    buildPersistentMessages,
+    DatabaseOutOfDateMessage,
+    IntegrityMessages,
+    KLN90B_BAD_GEOMETRY_TEXT,
+    KLN90B_DATABASE_OUT_OF_DATE_TEXT,
+    KLN90B_RAIM_NOT_AVAILABLE_TEXT,
+    RaimNotAvailableMessage,
+} from '../../../src/data/PersistentMessages';
 import {MessageHandler} from '@klncore/data/MessageHandler';
 import {NavMode} from '../../../src/data/VolatileMemory';
 import {KLNFixType} from '@klncore/data/flightplan/Flightplan';
@@ -166,11 +175,19 @@ function harness(w: World) {
         },
     } as unknown as PageProps;
     const handler = new MessageHandler();
-    handler.persistentMessages = buildPersistentMessages(props);
+    const integrity: IntegrityMessages = {
+        databaseOutOfDate: new DatabaseOutOfDateMessage([...KLN90B_DATABASE_OUT_OF_DATE_TEXT], () => props.database),
+        raimNotAvailable: new RaimNotAvailableMessage([...KLN90B_RAIM_NOT_AVAILABLE_TEXT], props.sensors.in.gps, props.memory.navPage),
+        badGeometry: new BadGeometryMessage([...KLN90B_BAD_GEOMETRY_TEXT], props.sensors.in.gps, props.memory.navPage),
+    };
+    handler.persistentMessages = buildPersistentMessages(props, integrity);
     return {
         handler,
         /** One calculation tick, then the texts of the messages on the MSG page, one string per message */
         tick(): string[] {
+            integrity.databaseOutOfDate.tick();
+            integrity.raimNotAvailable.tick();
+            integrity.badGeometry.tick();
             handler.tick();
             return handler.getMessages().map(m => m.message.join(' '));
         },

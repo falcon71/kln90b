@@ -107,7 +107,16 @@ import {TemporaryWaypointDeleter} from "./services/TemporaryWaypointDeleter";
 import {ModeController} from "@klncore/services/ModeController";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
-import {buildPersistentMessages} from "./data/PersistentMessages";
+import {
+    buildPersistentMessages,
+    BadGeometryMessage,
+    DatabaseOutOfDateMessage,
+    IntegrityMessages,
+    KLN90B_BAD_GEOMETRY_TEXT,
+    KLN90B_DATABASE_OUT_OF_DATE_TEXT,
+    KLN90B_RAIM_NOT_AVAILABLE_TEXT,
+    RaimNotAvailableMessage,
+} from "./data/PersistentMessages";
 import {KLN90B_FLIGHTPLAN_SIZES} from "./data/flightplan/KLN90BFlightplanSizes";
 import {SidStar} from "./data/navdata/SidStar";
 import {SimVarSync} from "./SimVarSync";
@@ -494,6 +503,15 @@ export class KLN90BCore {
 
         const failureDetector = this.failureDetector = new FailureDetector(failures, () => memory.failureDetection, interconnect.commanded, () => sensors.in.gps.simTimeUnix / 1000);
 
+        //Built where the props are, after the facility inits: its constructor reads the sim's data base cycles
+        let database: Database | null = null;
+        //Their conditions are computed in the calculation tick, right before the message handler asks them
+        const integrity: IntegrityMessages = {
+            databaseOutOfDate: new DatabaseOutOfDateMessage([...KLN90B_DATABASE_OUT_OF_DATE_TEXT], () => database),
+            raimNotAvailable: new RaimNotAvailableMessage([...KLN90B_RAIM_NOT_AVAILABLE_TEXT], sensors.in.gps, memory.navPage),
+            badGeometry: new BadGeometryMessage([...KLN90B_BAD_GEOMETRY_TEXT], sensors.in.gps, memory.navPage),
+        };
+
         this.tickManager.addCalculations(
             [
                 sensors,
@@ -511,6 +529,9 @@ export class KLN90BCore {
                 new Timers(this.bus, sensors, this.userSettings, memory.dtPage),
                 vnav,
                 new VnavAlert(vnav, memory.navPage, this.pageManager, this.messageHandler),
+                integrity.databaseOutOfDate,
+                integrity.raimNotAvailable,
+                integrity.badGeometry,
                 this.messageHandler,
                 new RollSteeringController(sensors, memory, this.planeSettings),
             ], [
@@ -560,13 +581,13 @@ export class KLN90BCore {
                 msa: msa,
                 vnav: vnav,
                 modeController: modeController,
-                database: new Database(() => sensors.in.gps.timeZulu),
+                database: database = new Database(() => sensors.in.gps.timeZulu),
                 magvar: magvar,
                 sidstar: sidstar,
                 pendingCalls: this.pendingCalls,
             };
 
-            this.messageHandler.persistentMessages = buildPersistentMessages(props);
+            this.messageHandler.persistentMessages = buildPersistentMessages(props, integrity);
 
             console.log("Props ready", props);
             this.bus.getPublisher<PropsReadyEvent>().pub("propsReady", props);

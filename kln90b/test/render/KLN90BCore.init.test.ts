@@ -1,3 +1,4 @@
+import {BadGeometryMessage, DatabaseOutOfDateMessage, RaimNotAvailableMessage} from '../../src/data/PersistentMessages';
 import {FailureTrigger} from '../../src/failures/FailureTrigger';
 import {FailureDetector} from '../../src/failures/FailureDetector';
 import {readFileSync} from 'node:fs';
@@ -89,13 +90,15 @@ describe('the order of the calculation tickables (spec, docs/architecture.md Cor
                 [HtAboveAirportAlert, 'HtAboveAirportAlert'], [AltAlert, 'AltAlert'], [FailureTrigger, 'FailureTrigger'], [FailureDetector, 'FailureDetector'], [Timers, 'Timers'],
                 [RollSteeringController, 'RollSteeringController'],
                 [SignalOutputFillterTick, 'SignalOutputFillterTick'], [VnavAlert, 'VnavAlert'],
+                [DatabaseOutOfDateMessage, 'DatabaseOutOfDateMessage'], [RaimNotAvailableMessage, 'RaimNotAvailableMessage'], [BadGeometryMessage, 'BadGeometryMessage'],
             ];
             return byClass.find(([cls]) => t instanceof cls)?.[1] ?? 'unknown';
         };
 
         expect(tickController.calcTickables.map(name)).toEqual([
             'sensors', 'FailureTrigger', 'FailureDetector', 'magvar', 'ndbNearestList', 'aptNearestList', 'vorNearestList', 'modeController',
-            'NavCalculator', 'airspaceAlert', 'HtAboveAirportAlert', 'AltAlert', 'Timers', 'vnav', 'VnavAlert', 'messageHandler',
+            'NavCalculator', 'airspaceAlert', 'HtAboveAirportAlert', 'AltAlert', 'Timers', 'vnav', 'VnavAlert',
+            'DatabaseOutOfDateMessage', 'RaimNotAvailableMessage', 'BadGeometryMessage', 'messageHandler',
             'RollSteeringController',
         ]);
         expect(tickController.signalTickables.map(name)).toEqual(['SignalOutputFillterTick']);
