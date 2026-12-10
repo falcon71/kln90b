@@ -94,8 +94,9 @@ export class AirspaceAlert implements CalcTickable {
         const isApproachmode = this.navState.navmode === NavMode.ARM_LEG || this.navState.navmode === NavMode.ARM_OBS || this.navState.navmode === NavMode.APR_LEG;
         if (!this.enabled.get() || isApproachmode) {
             //#412: the open messages go with their areas, and the first check after the alert is back posts them anew
-            this.navState.airspaceWarned.clear();
-            this.navState.airspaceEntered.clear();
+            this.clearMessages();
+        } else {
+            this.endMessagesByPosition();
         }
         //we run this one only every 10 seconds, because it is very expensive
         if (this.tickTimer < ALERT_TICK_TIME || !this.sensors.in.gps.isValid() || !this.enabled.get() || this.isSearching || !this.airspaceSession || isApproachmode) {
@@ -104,6 +105,52 @@ export class AirspaceAlert implements CalcTickable {
 
         this.tickTimer = 0;
         this.refreshAirspaceList();
+    }
+
+    /** Ends every open message and forgets it */
+    private clearMessages(): void {
+        for (const message of this.navState.airspaceWarned.values()) {
+            message.end();
+        }
+        for (const message of this.navState.airspaceEntered.values()) {
+            message.end();
+        }
+        this.navState.airspaceWarned.clear();
+        this.navState.airspaceEntered.clear();
+    }
+
+    /**
+     * The messages answer from flags, so the position is tested here, in every tick and before the message handler asks:
+     * an alert ends once the aircraft is laterally inside its area, an inside message once it is laterally outside.
+     */
+    private endMessagesByPosition(): void {
+        const coords = this.sensors.in.gps.coords;
+        for (const message of this.navState.airspaceWarned.values()) {
+            if (!message.ended && isInsideArea(message.area, coords.lat, coords.lon)) {
+                message.end();
+            }
+        }
+        for (const message of this.navState.airspaceEntered.values()) {
+            if (!message.ended && !isInsideArea(message.area, coords.lat, coords.lon)) {
+                message.end();
+            }
+        }
+    }
+
+    private removeWarned(key: string): void {
+        const message = this.navState.airspaceWarned.get(key);
+        if (message) {
+            message.end();
+            this.navState.airspaceWarned.delete(key);
+        }
+    }
+
+    private removeEntered(key: string): void {
+        const message = this.navState.airspaceEntered.get(key);
+        if (message) {
+            message.end();
+            this.navState.airspaceEntered.delete(key);
+        }
     }
 
     /**
@@ -145,12 +192,12 @@ export class AirspaceAlert implements CalcTickable {
         }
         for (const key of warned.keys()) {
             if (!keys.has(key)) {
-                warned.delete(key);
+                this.removeWarned(key);
             }
         }
         for (const key of entered.keys()) {
             if (!keys.has(key)) {
-                entered.delete(key);
+                this.removeEntered(key);
             }
         }
 
@@ -165,16 +212,17 @@ export class AirspaceAlert implements CalcTickable {
             //console.log("checking airspace inside", airspace, isVerticallyInside, isInside);
             if (isInside) {
                 //#412: entering ends the alert of the area (AVsoftech trainer, 2026-10-22), so leaving it within 2 NM alerts again
-                warned.delete(key);
+                this.removeWarned(key);
                 //#412: a message that the live position has dropped since it was posted is posted anew
                 if (!entered.get(key)?.isConditionValid()) {
-                    const message = new InsideAirspaceMessage(["INSIDE SPC USE AIRSPACE", ...this.formatAirspaceAlertMessage(area)], area, key, this.sensors, this.navState);
+                    const message = new InsideAirspaceMessage(["INSIDE SPC USE AIRSPACE", ...this.formatAirspaceAlertMessage(area)], area, key);
+                    entered.get(key)?.end();
                     entered.set(key, message);
                     this.messageHandler.addMessage(message);
                 }
 
             } else {
-                entered.delete(key);
+                this.removeEntered(key);
 
 
                 //3-40, B-1: the alert comes when the track of the next 10 minutes meets the area, or when the area is within 2 NM
@@ -187,12 +235,13 @@ export class AirspaceAlert implements CalcTickable {
                 if (warn) {
                     //#412: a message that the live position has dropped since it was posted is posted anew
                     if (!warned.get(key)?.isConditionValid()) {
-                        const message = new AirspaceAlertMessage(["AIRSPACE ALERT:", ...this.formatAirspaceAlertMessage(area)], area, key, this.sensors, this.navState);
+                        const message = new AirspaceAlertMessage(["AIRSPACE ALERT:", ...this.formatAirspaceAlertMessage(area)], area, key);
+                        warned.get(key)?.end();
                         warned.set(key, message);
                         this.messageHandler.addMessage(message);
                     }
                 } else {
-                    warned.delete(key);
+                    this.removeWarned(key);
                 }
             }
         }

@@ -1,6 +1,13 @@
 import {describe, expect, it} from 'vitest';
-import {BoundaryType, GeoPoint, UnitType} from '@microsoft/msfs-sdk';
-import {alertSearchCircle, formatAirspaceTypeName} from '../../../../src/data/navdata/AirspaceAlert';
+import {BoundaryType, FacilityClient, GeoPoint, LodBoundary, UnitType} from '@microsoft/msfs-sdk';
+import {AirspaceAlert, alertSearchCircle, formatAirspaceTypeName} from '../../../../src/data/navdata/AirspaceAlert';
+import {AirspaceAlertMessage, InsideAirspaceMessage} from '../../../../src/data/StatusMessages';
+import {NavMode, NavPageState} from '../../../../src/data/VolatileMemory';
+import {KLN90BUserSettings} from '../../../../src/settings/KLN90BUserSettings';
+import {Sensors} from '../../../../src/Sensors';
+import {MessageHandler} from '@klncore/data/MessageHandler';
+import {groupAirspaceAreas} from '@klncore/data/navdata/AirspaceAreas';
+import {airspace} from '@klncore/testing/navdata/airspaces';
 
 // 3-39: the abbreviations of the SUA types, as the AIRSPACE ALERT message and the TRI 2, 4 and 6 lists show them. CTA,
 // TMA and CAUT have no BoundaryType in the SDK, so they cannot occur.
@@ -39,5 +46,121 @@ describe("the alert's search circle (3-40, #570)", () => {
         expect(radiusNm).toBeCloseTo(12.5 + 2 + 150 * 10 / 3600, 6);
         const east = new GeoPoint(47, 8).offset(90, UnitType.NMILE.convertTo(12.5, UnitType.GA_RADIAN));
         expect(UnitType.GA_RADIAN.convertTo(out.distance(east), UnitType.NMILE)).toBeLessThan(1e-3);
+    });
+});
+
+// The messages answer from flags that the alert computes in its own tick, which runs before the message handler's
+describe('the alert\'s messages answer from flags (3-40, #412, #523)', () => {
+    const square: [number, number][] = [[47.1, 7.9], [47.1, 8.1], [46.9, 8.1], [46.9, 7.9]];
+    const INSIDE = {lat: 47.0, lon: 8.0};
+    const OUTSIDE = {lat: 48.0, lon: 8.0};
+
+    function setup() {
+        const area = groupAirspaceAreas([new LodBoundary(airspace('R-TEST', BoundaryType.Restricted, square))])[0];
+        const pos = {...OUTSIDE};
+        let coordsReads = 0;
+        const gps = {
+            isValid: () => true,
+            get coords() {
+                coordsReads++;
+                return pos;
+            },
+        };
+        let enabled = true;
+        const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? enabled : 500})} as unknown as KLN90BUserSettings;
+        const sensors = {in: {gps}} as unknown as Sensors;
+        const navState = {navmode: NavMode.ENR_LEG, airspaceWarned: new Map(), airspaceEntered: new Map()} as unknown as NavPageState;
+        const handler = new MessageHandler();
+        const alert = new AirspaceAlert(settings, sensors, handler, {} as FacilityClient, navState);
+        return {
+            area, pos, alert, handler, navState,
+            setEnabled: (value: boolean) => enabled = value,
+            reads: () => coordsReads,
+        };
+    }
+
+    it('ends an alert message in the tick the aircraft is laterally inside', () => {
+        const t = setup();
+        const message = new AirspaceAlertMessage(['AIRSPACE ALERT:'], t.area, t.area.key);
+        t.navState.airspaceWarned.set(t.area.key, message);
+        t.handler.addMessage(message);
+
+        t.alert.tick();
+        expect(message.isConditionValid()).toBe(true);
+
+        Object.assign(t.pos, INSIDE);
+        t.alert.tick();
+        expect(message.isConditionValid()).toBe(false);
+
+        Object.assign(t.pos, OUTSIDE);
+        t.alert.tick();
+        expect(message.isConditionValid()).toBe(false);
+    });
+
+    it('ends an inside message in the tick the aircraft is laterally outside', () => {
+        const t = setup();
+        Object.assign(t.pos, INSIDE);
+        const message = new InsideAirspaceMessage(['INSIDE SPC USE AIRSPACE'], t.area, t.area.key);
+        t.navState.airspaceEntered.set(t.area.key, message);
+
+        t.alert.tick();
+        expect(message.isConditionValid()).toBe(true);
+
+        Object.assign(t.pos, OUTSIDE);
+        t.alert.tick();
+        expect(message.isConditionValid()).toBe(false);
+
+        Object.assign(t.pos, INSIDE);
+        t.alert.tick();
+        expect(message.isConditionValid()).toBe(false);
+    });
+
+    it('ends the open messages in the tick the alert is switched off', () => {
+        const t = setup();
+        const warned = new AirspaceAlertMessage(['AIRSPACE ALERT:'], t.area, 'a');
+        const entered = new InsideAirspaceMessage(['INSIDE SPC USE AIRSPACE'], t.area, 'b');
+        t.navState.airspaceWarned.set('a', warned);
+        t.navState.airspaceEntered.set('b', entered);
+
+        t.setEnabled(false);
+        t.alert.tick();
+
+        expect(warned.isConditionValid()).toBe(false);
+        expect(entered.isConditionValid()).toBe(false);
+        expect(t.navState.airspaceWarned.size).toBe(0);
+        expect(t.navState.airspaceEntered.size).toBe(0);
+    });
+
+    it('ends the open messages in an approach mode (3-41)', () => {
+        const t = setup();
+        const warned = new AirspaceAlertMessage(['AIRSPACE ALERT:'], t.area, 'a');
+        t.navState.airspaceWarned.set('a', warned);
+
+        (t.navState as { navmode: NavMode }).navmode = NavMode.APR_LEG;
+        t.alert.tick();
+
+        expect(warned.isConditionValid()).toBe(false);
+    });
+
+    it('isConditionValid does not read the position', () => {
+        const t = setup();
+        const warned = new AirspaceAlertMessage(['AIRSPACE ALERT:'], t.area, 'a');
+        const entered = new InsideAirspaceMessage(['INSIDE SPC USE AIRSPACE'], t.area, 'b');
+        Object.assign(t.pos, INSIDE);
+        const before = t.reads();
+
+        expect(warned.isConditionValid()).toBe(true);
+        expect(entered.isConditionValid()).toBe(true);
+
+        expect(t.reads()).toBe(before);
+    });
+
+    it('keeps the message array writable', () => {
+        const t = setup();
+        const message = new AirspaceAlertMessage(['A'], t.area, 'a');
+
+        message.message = ['B'];
+
+        expect(message.message).toEqual(['B']);
     });
 });

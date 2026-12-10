@@ -1,6 +1,4 @@
-import {Sensors} from "../Sensors";
-import {AirspaceArea, isInsideArea} from "@klncore/data/navdata/AirspaceAreas";
-import {NavPageState} from "./VolatileMemory";
+import {AirspaceArea} from "@klncore/data/navdata/AirspaceAreas";
 import {Message} from "@klncore/data/MessageHandler";
 
 /**
@@ -34,51 +32,77 @@ export class ScratchpadMessage implements Message {
 
 /**
  * AIRSPACE ALERT stays while the alert still warns of the area (the warned areas map its key to this message) and the
- * aircraft is not laterally inside any sector of it (#523). Reading the message does not remove it (#412). The check of
- * the alert refreshes the warned areas every 10 seconds; the live position makes the message go at once when the
- * aircraft enters. Once its condition has failed, the message has left the MSG page for good and stays invalid, so the next check that finds the
- * area to warn of again posts a new one, even if the aircraft was back outside before that check.
+ * aircraft is not laterally inside any sector of it (#523). Reading the message does not remove it (#412). The alert
+ * ends it in its own tick, when it removes or replaces the key or when the aircraft is inside the area; the message
+ * only answers from that flag and reads no position. Once ended, it has left the MSG page for good and stays invalid,
+ * so the next check that finds the area to warn of again posts a new one, even if the aircraft was back outside before
+ * that check.
  */
 export class AirspaceAlertMessage implements Message {
 
     public seen: boolean = false;
-    private ended: boolean = false;
+    private _ended: boolean = false;
 
-    constructor(public readonly message: string[], private area: AirspaceArea, private readonly key: string, private readonly sensors: Sensors, private readonly navState: NavPageState) {
+    constructor(public message: string[], private _area: AirspaceArea, public readonly key: string) {
+    }
+
+    public get area(): AirspaceArea {
+        return this._area;
+    }
+
+    public get ended(): boolean {
+        return this._ended;
     }
 
     /** The alert hands each open message the area of its key on every check, so a sector that joined the search counts (#523) */
     public setArea(area: AirspaceArea): void {
-        this.area = area;
+        this._area = area;
+    }
+
+    /** Called by the alert, never by the message itself */
+    public end(): void {
+        this._ended = true;
     }
 
     public isConditionValid(): boolean {
         //TODO need to check that we are still closing in
-        this.ended = this.ended || this.navState.airspaceWarned.get(this.key) !== this || isInsideArea(this.area, this.sensors.in.gps.coords.lat, this.sensors.in.gps.coords.lon);
-        return !this.ended;
+        return !this._ended;
     }
 }
 
 /**
  * INSIDE SPC USE AIRSPACE stays while the aircraft is inside the area (the entered areas map its key to this message) and
- * laterally inside any sector of the area (#523). Reading the message does not remove it (#412). Like AIRSPACE ALERT, it
- * stays invalid once its condition has failed, so the next check that finds the aircraft inside again posts a new one.
+ * laterally inside any sector of the area (#523). Reading the message does not remove it (#412). Like AIRSPACE ALERT,
+ * the alert ends it in its own tick, and it stays invalid once ended, so the next check that finds the aircraft inside
+ * again posts a new one.
  */
 export class InsideAirspaceMessage implements Message {
 
     public seen: boolean = false;
-    private ended: boolean = false;
+    private _ended: boolean = false;
 
-    constructor(public readonly message: string[], private area: AirspaceArea, private readonly key: string, private readonly sensors: Sensors, private readonly navState: NavPageState) {
+    constructor(public message: string[], private _area: AirspaceArea, public readonly key: string) {
+    }
+
+    public get area(): AirspaceArea {
+        return this._area;
+    }
+
+    public get ended(): boolean {
+        return this._ended;
     }
 
     /** The alert hands each open message the area of its key on every check, so a sector that joined the search counts (#523) */
     public setArea(area: AirspaceArea): void {
-        this.area = area;
+        this._area = area;
+    }
+
+    /** Called by the alert, never by the message itself */
+    public end(): void {
+        this._ended = true;
     }
 
     public isConditionValid(): boolean {
-        this.ended = this.ended || this.navState.airspaceEntered.get(this.key) !== this || !isInsideArea(this.area, this.sensors.in.gps.coords.lat, this.sensors.in.gps.coords.lon);
-        return !this.ended;
+        return !this._ended;
     }
 }
