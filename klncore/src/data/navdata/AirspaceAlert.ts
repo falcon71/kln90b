@@ -182,7 +182,11 @@ export class AirspaceAlertMessage implements Message {
     public seen: boolean = false;
     private _ended: boolean = false;
 
+    /** The area as it was when the message was posted, whose texts the alert gives the message at each check */
+    public readonly postedArea: AirspaceArea;
+
     constructor(public message: string[], private _area: AirspaceArea, public readonly key: string) {
+        this.postedArea = _area;
     }
 
     public get area(): AirspaceArea {
@@ -220,7 +224,11 @@ export class InsideAirspaceMessage implements Message {
     public seen: boolean = false;
     private _ended: boolean = false;
 
+    /** The area as it was when the message was posted, whose texts the alert gives the message at each check */
+    public readonly postedArea: AirspaceArea;
+
     constructor(public message: string[], private _area: AirspaceArea, public readonly key: string) {
+        this.postedArea = _area;
     }
 
     public get area(): AirspaceArea {
@@ -381,6 +389,17 @@ export class AirspaceAlert implements CalcTickable {
             if (!message.ended && !isInsideArea(message.area, coords.lat, coords.lon)) {
                 message.end();
             }
+        }
+    }
+
+    /** Sets the lines of an open message from the text, when they differ, so that an unchanged message keeps its array */
+    private refreshLines(message: AirspaceAlertMessage | InsideAirspaceMessage, text: (area: AirspaceArea) => string[]): void {
+        if (message.ended) {
+            return;
+        }
+        const lines = text(message.postedArea);
+        if (lines.length !== message.message.length || lines.some((line, i) => line !== message.message[i])) {
+            message.message = lines;
         }
     }
 
@@ -591,6 +610,17 @@ export class AirspaceAlert implements CalcTickable {
             if (!keys.has(key)) {
                 this.removeEntered(key);
             }
+        }
+
+        //An open message's lines from the texts of the moment, for the area it was posted for: the KLN 89's limits follow
+        //the altitude unit of its SET 8 (KLN 89 3-58), which may change while the message is listed. The name and the
+        //limits stay those of the posting, so that a copy that leaves the search (#410) or a sector that joins (#523)
+        //changes no line; the KLN 90B's texts depend on the area alone, so its lines never change
+        for (const message of warned.values()) {
+            this.refreshLines(message, this.texts.alert);
+        }
+        for (const message of entered.values()) {
+            this.refreshLines(message, this.texts.inside);
         }
 
         for (const area of areas) {

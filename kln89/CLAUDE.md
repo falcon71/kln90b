@@ -133,7 +133,8 @@ The unit tells its messages: the `M` prompt of the status column flashes while a
 message page, and the messages so far are the course after a Direct To and at a turn of the plan (in Leg mode, while
 the course is not read), `Adj Nav Crs to` (while the read course is off the desired track), `OBS Waypoint > 200nm`,
 the messages of the magnetic variation (those of a manual value only once one was set since the power-on),
-`Vnv Alert`, `Altitude Fail` (approved for IFR without an altitude input), `Timer Expired`, `Low Bus Voltage`, the
+`Vnv Alert`, `Altitude Fail` (approved for IFR without an altitude input), `Timer Expired`, `Low Bus Voltage`,
+`Airspace Alert` and `Inside SUA` (the core's airspace alert with the texts of the trainer's program), the
 full remark store, a last active waypoint or a plan's waypoint that is gone, the stored user data that did not parse
 (`User Data Base Lost`) and the failed self test of a hung boot.
 The date, the time offset, the zone, the last position, the units, the SET 5 character, the last waypoint of each
@@ -430,7 +431,9 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   lists, each a calculation tickable that refreshes bearing and distance and searches when its period is up or a search
   was requested, then the SUA list, and last `NearestStateTick` (`data/navdata/NearestStates.ts`), which clears the
   nearest state of a type whose waypoint left its list, whatever page shows; then the core's `ModeController` and
-  `NavCalculator`, then `Vnav`, which reads this second's distances, `VnavAlert` and `AltitudeMinimums`, NAV 3's flight
+  `NavCalculator`, then the core's `AirspaceAlert` (3-69, 3-70; its state on `memory.nav`, its texts
+  `data/navdata/AirspaceAlertTexts.ts`, which take SET 8's altitude unit and which the alert gives an open message
+  again at each check), then `Vnav`, which reads this second's distances, `VnavAlert` and `AltitudeMinimums`, NAV 3's flight
   timer (`data/FlightTimer.ts`), the course message (`data/CourseMessage.ts`), the lasting messages of the modes and the
   variation (`data/ModeMessages.ts`), and last the message handler. The signal tick of 16 Hz writes
   `GPS WP CROSS TRK`

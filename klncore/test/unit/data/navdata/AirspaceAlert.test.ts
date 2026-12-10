@@ -210,7 +210,7 @@ describe("the alert's search circle grows in steps (KLN 90B 3-40, #583)", () => 
         expect(nm(out, full)).toBeLessThan(1e-6);
     });
 
-    function setup(groundspeedKt: number, airspaces: BoundaryFacility[] = []) {
+    function setup(groundspeedKt: number, airspaces: BoundaryFacility[] = [], texts: AirspaceAlertTexts = TEXTS) {
         startFakeClock(); //The boundaries are built in a queue on requestAnimationFrame
         const coords = new GeoPoint(START.lat, START.lon);
         const gps = {isValid: () => true, coords, trackTrue: 0, groundspeed: groundspeedKt};
@@ -219,12 +219,12 @@ describe("the alert's search circle grows in steps (KLN 90B 3-40, #583)", () => 
         const handler = new MessageHandler();
         const client = new MemoryFacilityClient([], airspaces);
         const airdata = {getIndicatedAlt: () => null} as unknown as Airdata;
-        const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, handler, client as unknown as FacilityClient, TEXTS);
+        const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, handler, client as unknown as FacilityClient, texts);
         let second = 0;
         /** The second of each search, counted from the first tick (1) */
         const at: number[] = [];
         return {
-            alert, client, navState, gps,
+            alert, client, navState, gps, handler,
             at,
             /** Ticks the alert once a second, as the calculation tick does; when flying, the aircraft first moves north by a second at its groundspeed */
             async run(seconds: number, flying = false) {
@@ -341,6 +341,66 @@ describe("the alert's search circle grows in steps (KLN 90B 3-40, #583)", () => 
 
         expect(t.radii()).toEqual([5]);
         expect([...t.navState.airspaceEntered.values()].map(m => m.message)).toEqual([['INSIDE SPC USE AIRSPACE']]);
+    });
+
+    // KLN 90B 3-41: inhibited during an approach; the KLN 89 has its approach modes from its session 19, and its mode
+    // controller sets the mode back to en route in a render test, so the inhibition is held here
+    it.each([NavMode.ARM_LEG, NavMode.ARM_OBS, NavMode.APR_LEG])('searches nothing and posts nothing in the approach mode %s (KLN 90B 3-41)', async mode => {
+        const moa = airspace('MOA-TEST', BoundaryType.MOA, [[47.1, 7.9], [47.1, 8.1], [46.9, 8.1], [46.9, 7.9]]);
+        const t = setup(480, [moa]);
+        await t.alert.init();
+        (t.navState as { navmode: NavMode }).navmode = mode;
+
+        await t.run(12);
+        expect(t.radii()).toEqual([]);
+        expect(t.handler.getMessages()).toEqual([]);
+
+        (t.navState as { navmode: NavMode }).navmode = NavMode.ENR_LEG;
+        await t.run(1);
+        expect(t.radii()).toEqual([5]);
+        expect(t.handler.getMessages().map(m => m.message)).toEqual([['INSIDE SPC USE AIRSPACE']]);
+    });
+
+    // The KLN 89's limits follow the altitude unit of its SET 8 (KLN 89 3-58), which may change while a message is listed:
+    // each check gives an open message the lines of the moment
+    it('refreshes the lines of an open message at each check, and keeps the message', async () => {
+        const moa = airspace('MOA-TEST', BoundaryType.MOA, [[47.1, 7.9], [47.1, 8.1], [46.9, 8.1], [46.9, 7.9]]);
+        let unit = 'ft';
+        const texts: AirspaceAlertTexts = {alert: () => ['ALERT', unit], inside: () => ['INSIDE', unit]};
+        const t = setup(0, [moa], texts);
+        await t.alert.init();
+        await t.run(1);
+        const message = t.navState.airspaceEntered.values().next().value!;
+        expect(message.message).toEqual(['INSIDE', 'ft']);
+
+        unit = 'm';
+        await t.run(1);
+        expect(message.message).toEqual(['INSIDE', 'ft']); //No check in this tick
+        await t.run(10);
+        expect(message.message).toEqual(['INSIDE', 'm']);
+        expect(t.handler.getMessages()).toEqual([message]);
+    });
+
+    // #410: a copy that leaves the search changes the area's name, but not the lines of a message posted for the area
+    it('refreshes the lines from the area the message was posted for (#410)', async () => {
+        const square: [number, number][] = [[47.1, 7.9], [47.1, 8.1], [46.9, 8.1], [46.9, 7.9]];
+        const alpha = airspace('R-4711 ALPHA', BoundaryType.Restricted, square);
+        const plain = airspace('R-4711', BoundaryType.Restricted, square);
+        let unit = 'ft';
+        const texts: AirspaceAlertTexts = {alert: area => ['ALERT', area.name, unit], inside: area => ['INSIDE', area.name, unit]};
+        const t = setup(0, [alpha, plain], texts);
+        await t.alert.init();
+        await t.run(1);
+        const message = t.navState.airspaceEntered.values().next().value!;
+        expect(message.message).toEqual(['INSIDE', 'R-4711', 'ft']);
+
+        t.client.removeAirspace(plain.id);
+        unit = 'm';
+        //Two checks: the first hands the message the area without the copy, the second refreshes the lines after that
+        await t.run(20);
+        expect(message.area.name).toBe('R-4711 ALPHA');
+        expect(message.message).toEqual(['INSIDE', 'R-4711', 'm']);
+        expect(t.handler.getMessages()).toEqual([message]);
     });
 });
 

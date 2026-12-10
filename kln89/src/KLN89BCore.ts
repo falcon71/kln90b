@@ -93,6 +93,8 @@ import {LastWaypoints} from "./data/LastWaypoints";
 import {Trip} from "./data/Trip";
 import {CalTimers} from "./data/CalTimers";
 import {greatCircleNm} from "./data/ReferenceMeasure";
+import {AirspaceAlert} from "@klncore/data/navdata/AirspaceAlert";
+import {kln89AirspaceTexts} from "./data/navdata/AirspaceAlertTexts";
 
 /**
  * The key codes of the plus and the minus key of the main block, which the sim's KeyCode does not name. They are the
@@ -606,6 +608,10 @@ export class KLN89BCore {
         //The five nearest special use airspaces, around the same position, with a boundary session of their own (3-30)
         const nearestSua = new NearestSuaList(facilityLoader, () => gps.coords);
         reportErrors(nearestSua.init(), this.bus);
+        //3-69, 3-70: the core's airspace alert with the KLN 89's texts, its state on the engine's (memory.nav, cleared at a
+        //power-on); its search sessions open in the background as the SUA list's
+        const airspaceAlert = new AirspaceAlert(userSettingManager, gps, airdata, memory.nav, this.messageHandler, facilityLoader, kln89AirspaceTexts(unitFormat));
+        reportErrors(airspaceAlert.init(), this.bus);
 
         //ALT 2's VNAV (4-17 to 4-21), over the engine's state and FPL 0. Its from altitude is the indicated altitude while the
         //unit has an altitude input, else the one entered on ALT 2 (4-17 note)
@@ -694,6 +700,8 @@ export class KLN89BCore {
             new NearestStateTick(nearestLists, memory),
             modeController,
             new NavCalculator(sensors, memory.nav, magvar, userSettingManager, modeController, planeSettings),
+            //3-69: after the engine, so that it sees this second's mode, and before the message handler
+            airspaceAlert,
             //After the engine, so that VNAV reads this second's distances (design of session 14, section 9.3)
             vnav,
             //4-19 step 7: the alert after VNAV, before the message handler

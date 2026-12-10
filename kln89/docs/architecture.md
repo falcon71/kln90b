@@ -196,7 +196,9 @@ ticks, at this second's clock, and then `Trip`, at the receiver's new position (
 the new indicated altitude (Core 16), then the five nearest lists, each a calculation tickable of
 its own at the receiver's new position (Core 11), then the SUA list (Core 11), and last `NearestStateTick`, which
 clears the nearest state of a type whose waypoint left its list (Core 6). Then the navigation engine runs,
-`ModeController` and then `NavCalculator`, in the KLN 90B's order (Core 13), then `Vnav`, which reads this second's
+`ModeController` and then `NavCalculator`, in the KLN 90B's order (Core 13), then the core's `AirspaceAlert`, which
+sees this second's mode and sets the flags of its messages before the handler asks (design of session 17, section 6;
+its texts are `data/navdata/AirspaceAlertTexts.ts`), then `Vnav`, which reads this second's
 distances, `VnavAlert` and `AltitudeMinimums` (Core 16), then NAV 3's `FlightTimer` (UI 9), the
 `CourseMessage`, which reads the engine's desired track of the same tick, the `ModeMessages`, which compute the
 flags of the lasting messages of the modes and the variation, and last the message handler (UI 13). The

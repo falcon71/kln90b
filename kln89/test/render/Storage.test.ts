@@ -108,6 +108,30 @@ describe('the storage of the KLN 89', () => {
         }
     });
 
+    // Source: the design of session 17, section 8: SET 7's alert and buffer are user settings (the trainer kept them)
+    it('saves the keys of the airspace alert under KLN89. and reads no key of the KLN 90B', async () => {
+        const read = vi.spyOn(globalThis as any, 'GetStoredData');
+        const prefix = 'KLN89.TEST.profile_1.';
+        const kln90b = {...KLN90B_STORAGE, 'TEST.profile_1.airspaceAlertEnabled': true, 'TEST.profile_1.airspaceAlertBuffer': 1000};
+        const {unit, settings} = await bootWithSettings({storage: kln90b});
+        unit.panel.power();
+        await unit.ticks(4);
+        expect(settings.getSetting('airspaceAlertEnabled').get()).toBe(true);
+        expect(settings.getSetting('airspaceAlertBuffer').get()).toBe(500);
+        settings.getSetting('airspaceAlertEnabled').set(false);
+        settings.getSetting('airspaceAlertBuffer').set(700);
+        await unit.ticks(4);
+
+        const storage = unit.storage();
+        expect(storage[prefix + 'airspaceAlertEnabled']).toBe(false);
+        expect(storage[prefix + 'airspaceAlertBuffer']).toBe(700);
+        expect(storage['TEST.profile_1.airspaceAlertEnabled']).toBe(true);
+        expect(storage['TEST.profile_1.airspaceAlertBuffer']).toBe(1000);
+        for (const [key] of read.mock.calls) {
+            expect(key).toMatch(/^persistent-setting\.KLN89\./);
+        }
+    });
+
     it('saves the keys of the CAL pages under KLN89. and reads no key of the KLN 90B', async () => {
         const read = vi.spyOn(globalThis as any, 'GetStoredData');
         const prefix = 'KLN89.TEST.profile_1.';

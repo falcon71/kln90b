@@ -3,8 +3,8 @@ import {BoundaryFacility, BoundaryType, FacilitySearchType} from '@microsoft/msf
 import {airspace, circularAirspace} from '@klncore/testing/navdata/airspaces';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {ActualFacilityClient} from '@klncore/data/navdata/KLNFacilityLoader';
-import {HeadlessUnit} from '../harness/boot';
-import {HOME, powerCycleToFrame, poweredUnit} from '../harness/pages';
+import {BootOptions, HeadlessUnit} from '../harness/boot';
+import {HOME, powerCycleToFrame, poweredUnit as poweredUnitWithAlert} from '../harness/pages';
 import {CALC_TICK, moveAircraft, NM} from '../harness/nearest';
 import {SUA_SEARCH_FILTER} from '@klncore/data/navdata/SuaRules';
 import {PageProps} from '../../src/pages/Page';
@@ -12,6 +12,14 @@ import {PageProps} from '../../src/pages/Page';
 afterEach(() => {
     vi.restoreAllMocks();
 });
+
+/**
+ * A powered unit with the airspace alert off: the alert searches with the list's filter too (the core's
+ * SUA_SEARCH_FILTER), so with it off every search with that filter is the list's
+ */
+function poweredUnit(options: BootOptions = {}) {
+    return poweredUnitWithAlert({...options, storage: {'KLN89.TEST.profile_1.airspaceAlertEnabled': false, ...options.storage}});
+}
 
 /** One second in display ticks */
 const SECOND = 4;
