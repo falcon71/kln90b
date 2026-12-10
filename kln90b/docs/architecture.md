@@ -1386,7 +1386,8 @@ active waypoint while `navmode` is an OBS mode).
   rest of its text, the name's cells and the limits line, is the KLN 90B's own.
 - AIRSPACE ALERT and INSIDE SPC USE AIRSPACE stay on the MSG page while their condition holds, and reading them does
   not remove them (#412). The warned and the entered areas live on `NavPageState` (`airspaceWarned`,
-  `airspaceEntered`), each key mapped to the message posted for it, and are reset at power-on, so a condition that
+  `airspaceEntered`), each key mapped to the message posted for it. A power-on ends their messages and clears them
+  (`NavState.resetForPowerOn`), also one that a search's answer posted while the unit was off, so a condition that
   still holds posts its message again after a power cycle. Each check drops the keys of areas that left the search.
   Entering an area ends its alert, so leaving it within 2 NM alerts again. With the alert disabled on SET 8 or
   inhibited in ARM/APR both maps are cleared and the open messages go. Each message also tests the live position

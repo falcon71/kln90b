@@ -116,9 +116,10 @@ export class NavState {
     public startPageWaypoint: Facility | null = null;
 
     /**
-     * The areas (AirspaceAreas keys) AIRSPACE ALERT warns of and the areas the aircraft is inside of, each with the message
-     * posted for it (KLN 90B 3-39). An airspace message is valid while its key maps to it, so the maps are the condition; both are
-     * reset at power-on (#412)
+     * The areas (AirspaceAreas keys) AIRSPACE ALERT warns of and the areas the aircraft is inside of, each with the
+     * message posted for it (KLN 90B 3-39, KLN 89 3-69). A message answers from its own flag, which the alert ends when
+     * it removes the key; the maps are the alert's only way to its open messages. A power-on ends every message of both
+     * maps and clears them (#412), also one that a search's answer posted while the unit was off
      */
     public readonly airspaceWarned = new Map<string, AirspaceAlertMessage>();
     public readonly airspaceEntered = new Map<string, InsideAirspaceMessage>();
@@ -161,7 +162,15 @@ export class NavState {
         this.legChangeDtkDelta = null; //A leg change before the power-off is not one of this power-on (#434)
         this.turnPlanCheckPhase = 0; //The check of the abeam plan runs from the power-on (#439)
         this.isSelfTestActive = false; //A power-off during the self-test ends it (#400)
-        this.airspaceWarned.clear(); //The power-off dropped the airspace messages (#412)
+        //The power-off dropped the airspace messages (#412). Each is ended before its key goes: a search's answer that
+        //came while the unit was off may have posted one after the handler was cleared, and it answers from its flag only
+        for (const message of this.airspaceWarned.values()) {
+            message.end();
+        }
+        for (const message of this.airspaceEntered.values()) {
+            message.end();
+        }
+        this.airspaceWarned.clear();
         this.airspaceEntered.clear();
         this.activeWaypoint.clearTurnStack(); //A turn started before the power-off is not kept, nor its plan or its own-turn flag (#375)
     }

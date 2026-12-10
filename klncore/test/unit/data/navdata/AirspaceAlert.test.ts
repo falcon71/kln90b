@@ -156,20 +156,65 @@ describe('the alert\'s messages answer from flags (3-40, #412, #523)', () => {
 });
 
 describe("the alert's state in NavState (#412)", () => {
-    it("is cleared by NavState.resetForPowerOn", () => {
-        const area = groupAirspaceAreas([new LodBoundary(airspace('R-TEST', BoundaryType.Restricted, [[47.1, 7.9], [47.1, 8.1], [46.9, 8.1], [46.9, 7.9]]))])[0];
+    /** A NavState with only the fields the alert and the power-on reset need */
+    function bareNavState(): NavState {
         const navState = Object.create(NavState.prototype) as NavState;
-        const activeWaypoint = {clearTurnStack: () => undefined};
         Object.assign(navState, {
-            activeWaypoint,
-            airspaceWarned: new Map([['a', new AirspaceAlertMessage(['A'], area, 'a')]]),
-            airspaceEntered: new Map([['b', new InsideAirspaceMessage(['B'], area, 'b')]]),
+            navmode: NavMode.ENR_LEG,
+            activeWaypoint: {clearTurnStack: () => undefined},
+            airspaceWarned: new Map(),
+            airspaceEntered: new Map(),
         });
+        return navState;
+    }
+
+    it("is cleared by NavState.resetForPowerOn, which ends the messages", () => {
+        const area = groupAirspaceAreas([new LodBoundary(airspace('R-TEST', BoundaryType.Restricted, [[47.1, 7.9], [47.1, 8.1], [46.9, 8.1], [46.9, 7.9]]))])[0];
+        const navState = bareNavState();
+        const warned = new AirspaceAlertMessage(['A'], area, 'a');
+        const entered = new InsideAirspaceMessage(['B'], area, 'b');
+        navState.airspaceWarned.set('a', warned);
+        navState.airspaceEntered.set('b', entered);
 
         navState.resetForPowerOn();
 
         expect(navState.airspaceWarned.size).toBe(0);
         expect(navState.airspaceEntered.size).toBe(0);
+        expect(warned.isConditionValid()).toBe(false);
+        expect(entered.isConditionValid()).toBe(false);
+    });
+
+    // A search's answer that comes after the power-off (the handler cleared, the ticks stopped) still posts. The
+    // message answers from its flag only, so the power-on must end it: the maps it is cleared from are the alert's only
+    // way to it, and the aircraft is far from the area afterwards
+    it("ends a message posted while the unit was off at the power-on (#412)", async () => {
+        const SEARCH_DELAY_MS = 1500;
+        startFakeClock(); //The boundaries are built in a queue on requestAnimationFrame
+        const moa = airspace('MOA-TEST', BoundaryType.MOA, [[47.1, 7.9], [47.1, 8.1], [46.9, 8.1], [46.9, 7.9]]);
+        const gps = {isValid: () => true, coords: new GeoPoint(47.0, 8.0), trackTrue: 0, groundspeed: 0};
+        const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? true : 500})} as unknown as UserSettingManager<CoreUserSettingsTypes>;
+        const navState = bareNavState();
+        const handler = new MessageHandler();
+        const client = new MemoryFacilityClient([], [moa], SEARCH_DELAY_MS);
+        const airdata = {getIndicatedAlt: () => null} as unknown as Airdata;
+        const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, handler, client as unknown as FacilityClient, TEXTS);
+        await alert.init();
+        alert.tick();
+        expect(client.boundarySearches).toHaveLength(1); // Precondition: the search waits for its answer
+
+        handler.clear(); // The power-off
+        await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + 1500);
+        expect(handler.getMessages().map(m => m.message)).toEqual([['INSIDE SPC USE AIRSPACE']]); // Precondition: posted while off
+
+        navState.resetForPowerOn(); // The power-on
+        gps.coords.set(49, 8);
+        for (let s = 0; s < 30; s++) {
+            alert.tick();
+            handler.tick();
+            await vi.advanceTimersByTimeAsync(1000);
+        }
+
+        expect(handler.getMessages().map(m => m.message)).toEqual([]);
     });
 });
 

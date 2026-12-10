@@ -521,10 +521,8 @@ export class VolatileMemory {
         this.navPage.superNav5ActualRange = 40;
         this.navPage.isSelfTestApproved = false; //Every power-on runs the self-test again (#330)
         this.navPage.rollSteeringLatch = null; //A turn chosen before the power-off is not kept (#100)
-        //#412: the power-off dropped the airspace messages, so the areas they stood for are forgotten too and the first check
-        //of the power-on posts them again when their condition still holds
-        this.navPage.airspaceWarned.clear();
-        this.navPage.airspaceEntered.clear();
+        //#412: the airspace messages and their areas are ended and forgotten by navPage.resetForPowerOn above, so that the
+        //first check of the power-on posts them again when their condition still holds
 
         this.calPage.cal6TimeZ = null;
         this.calPage.cal6FromTimezone = null;

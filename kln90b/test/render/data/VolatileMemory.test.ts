@@ -1453,7 +1453,8 @@ describe('the page states over a power-on (#192)', () => {
                 }
             }
         }
-        const message = {} as unknown as AirspaceAlertMessage & InsideAirspaceMessage; // Only its presence is read here
+        // Only its presence and its end are read here: the reset ends it before it forgets it
+        const message = {end: () => undefined} as unknown as AirspaceAlertMessage & InsideAirspaceMessage;
         memory.navPage.airspaceWarned.set('area', message);
         memory.navPage.airspaceEntered.set('area', message);
 
