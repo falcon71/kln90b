@@ -20,6 +20,12 @@ export interface WaypointEditorOptions {
     /** What the closed field shows; null: the cells of `empty` */
     value: () => Facility | null;
     /**
+     * The letter after the value's ident in the closed field, read at each display tick: the suffix of an approach copy
+     * the Direct To page's default names (`UGf`, `RW23m`; the KLN 89 trainer, 2026-12-10). Shown only while the ident
+     * and the suffix fit the five cells; none when not given
+     */
+    suffix?: () => string;
+    /**
      * The five cells of the closed field without a value; five blanks when not given (the underscores of INT 2). A
      * function is read at each display tick (CAL 1's `P.Pos` or `_____`)
      */
@@ -59,6 +65,13 @@ export interface WaypointEditorOptions {
      * chooses none: the Duplicate Waypoint page (MainPage.selectDuplicateWaypoint)
      */
     duplicates: (ident: string, facilities: Facility[]) => Promise<Facility | null>;
+    /**
+     * Asked once the ident has resolved to one waypoint (after `duplicates`), before the approval: false closes the entry
+     * with the old value, as no choice on the Duplicate Waypoint page does. The Direct To page asks here how an approach
+     * fix is used (ApproachWaypointUsePage; KLN 89 3-33 note; the KLN 89 trainer, 2026-12-10). Not asked for a waypoint
+     * the creation of a user waypoint made. Without it the entry goes on at once
+     */
+    chooseUse?: (facility: Facility) => Promise<boolean>;
 }
 
 /**
@@ -83,8 +96,8 @@ export interface WaypointEditorOptions {
  * - **ENT** waits for a fill-in that has not answered yet, as the real unit's fill-in is immediate, and then looks the
  *   filled ident up exactly, nearest to the present position first, the VORs that are not in the database
  *   left out. One waypoint: go on with it. Several: the owner's `duplicates` chooses. None: the owner's `unknown`.
- *   Going on is the approval (WaypointConfirmPage) and then `entered`, or `entered` at once. The cursor stays on the
- *   field; the owner moves it.
+ *   An owner's `chooseUse` is asked before going on with the waypoint. Going on is the approval (WaypointConfirmPage)
+ *   and then `entered`, or `entered` at once. The cursor stays on the field; the owner moves it.
  * - **CLR** closes the entry with the old value and the cursor stays; CRSR does the same and turns the cursor off. On
  *   the closed field CLR goes to the owner's `clearClosed`, when it has one.
  * - **A key of the PC keyboard** (keyboard mode) sets the cell under the cursor as a click to it would, and the cursor
@@ -126,7 +139,10 @@ export class WaypointEditor implements Field {
     private closedText(): string {
         const value = this.options.value();
         if (value !== null) {
-            return value.icaoStruct.ident.padEnd(CELLS, ' ').substring(0, CELLS);
+            const ident = value.icaoStruct.ident;
+            const withSuffix = ident + (this.options.suffix?.() ?? '');
+            //A five-letter ident keeps its cells and the suffix gives way (a call: the trainer showed no such default)
+            return (withSuffix.length <= CELLS ? withSuffix : ident).padEnd(CELLS, ' ').substring(0, CELLS);
         }
         const empty = this.options.empty;
         return typeof empty === 'function' ? empty() : (empty ?? BLANK);
@@ -337,6 +353,19 @@ export class WaypointEditor implements Field {
                 return EnterResult.Not_Handled;
             }
             if (facility === null) {
+                this.close();
+                return EnterResult.Handled_Keep_Focus;
+            }
+        }
+        if (this.options.chooseUse !== undefined) {
+            const chosen = await this.options.chooseUse(facility);
+            //Kept in step with the duplicates branch. No key of the panel reaches it: the use page holds the keys while it
+            //waits, and every way it ends answers before a new entry can start. Only a page destroyed meanwhile (a
+            //power-off, which cancels this editor) can, and then nothing more may happen
+            if (count !== this.searchCount) {
+                return EnterResult.Not_Handled;
+            }
+            if (!chosen) {
                 this.close();
                 return EnterResult.Handled_Keep_Focus;
             }

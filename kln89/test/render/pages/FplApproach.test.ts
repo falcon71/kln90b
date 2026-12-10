@@ -400,9 +400,9 @@ describe('FPL 0 with en route waypoints around the approach (report sections 2 a
         unit.panel.directTo();
         await unit.ticks();
         expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
-        //The Direct To page shows the ident as its field holds it, without the suffix (the unit as built; no trainer
-        //reading of this page with an approach waypoint); the copy shows in the plan index flown
-        expect(pageRows(unit)[2]).toBe('    UG          ');
+        //The default names the FAF's copy, with its suffix (the KLN 89 trainer, 2026-12-10, report-session-19a-approaches.md,
+        //section 1: `UGf` prefilled from FPL 0's row; ruling R6 of session 19a)
+        expect(pageRows(unit)[2]).toBe('    UGf         ');
         await press(unit, 'ent');
         const active = props.memory.nav.activeWaypoint;
         //BAE C29 UGi UGf RW23m UGh KUGN: the FAF is index 3, the IAF of the same fix index 2

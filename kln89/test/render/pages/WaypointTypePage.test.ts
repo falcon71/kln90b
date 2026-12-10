@@ -39,7 +39,7 @@ function database(): Facility[] {
 /** The waypoints of FPL 0 before the entry; the entry appends a third */
 const TWO = ['KLO', 'TRA'];
 /** The page area while the question shows for ZNAMD as waypoint 3 */
-const QUESTION = ['ZNAMD used as   ', ' 3 1 En Route?  ', '   2 SID/STAR?  ', ' '.repeat(16)];
+const QUESTION = ['ZNAMD Used as:  ', ' 3 1 En Route?  ', '   2 SID/STAR?  ', ' '.repeat(16)];
 
 function facility(props: PageProps, ident: string): Facility {
     return testDatabase().find(f => f.icaoStruct.ident === ident)!;
@@ -330,11 +330,19 @@ describe('the question ended otherwise inserts nothing', () => {
 });
 
 describe('the rows of figure 4-6', () => {
+    it('the title is the program\'s Used as: in cells 13 to 20, where the figure shows used as (design of session 19a, section 9.2)', async () => {
+        const {unit} = await asked();
+        const row0 = unit.screen.text()[0];
+        expect(row0.substring(7, 13)).toBe('ZNAMD ');
+        expect(row0.substring(13, 21)).toBe('Used as:');
+        expect(row0.substring(21)).toBe('  ');
+    });
+
     it('a two-digit number fills cells 7 and 8', async () => {
         const {unit, props} = await poweredUnit({facilities: database()});
         const answer = WaypointTypePage.ask(props, mainPage(unit), facility(props, 'ZNAMD'), 12);
         await unit.ticks();
-        expect(pageRows(unit).slice(0, 3)).toEqual(['ZNAMD used as   ', '12 1 En Route?  ', '   2 SID/STAR?  ']);
+        expect(pageRows(unit).slice(0, 3)).toEqual(['ZNAMD Used as:  ', '12 1 En Route?  ', '   2 SID/STAR?  ']);
         unit.panel.clr();
         expect(await answer).toBeNull();
     });
