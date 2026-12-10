@@ -6,6 +6,8 @@ export class Database {
 
 
     public readonly expirationDateString: string;
+    /** The moment the current cycle takes effect: the data base is not to be used before it (KLN 90B 2-3, KLN 89 2-3) */
+    public readonly effective: TimeStamp;
     /** The moment the next cycle takes effect: the data base is current up to it */
     public readonly expiration: TimeStamp;
 
@@ -22,6 +24,7 @@ export class Database {
     constructor(private now: () => TimeStamp) {
         const airac = FacilityLoader.getDatabaseCycles().current;
 
+        this.effective = TimeStamp.create(airac.effectiveTimestamp);
         this.expiration = TimeStamp.create(airac.expirationTimestamp);
         this.expirationDateString = AiracCycleFormatter.create('{expMinus({dd} {MON} {YY})}')(airac);
 
@@ -34,5 +37,9 @@ export class Database {
         return time.getTimestamp() <= this.expiration.getTimestamp();
     }
 
+    /** Whether the time is at or after the effective date of the current cycle */
+    public isEffective(time: TimeStamp = this.now()): boolean {
+        return time.getTimestamp() >= this.effective.getTimestamp();
+    }
 
 }

@@ -1,3 +1,5 @@
+import {BadGeometryMessage, RaimNotAvailableMessage} from '@klncore/data/ReceiverIntegrityMessages';
+import {DatabaseOutOfDateMessage} from '@klncore/data/navdata/DatabaseOutOfDateMessage';
 import {FailureTrigger} from '../../src/failures/FailureTrigger';
 import {FailureDetector} from '../../src/failures/FailureDetector';
 import {readFileSync} from 'node:fs';
@@ -9,7 +11,7 @@ import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClien
 import {PropsReadyEvent} from '../../src/KLN90BCore';
 import {WelcomePage} from '../../src/pages/WelcomePage';
 import {NavCalculator} from '@klncore/data/navdata/NavCalculator';
-import {AirspaceAlert} from '../../src/data/navdata/AirspaceAlert';
+import {AirspaceAlert} from '@klncore/data/navdata/AirspaceAlert';
 import {HtAboveAirportAlert} from '../../src/services/HtAboveAirportAlert';
 import {AltAlert} from '@klncore/services/AltAlert';
 import {VnavAlert} from '../../src/services/VnavAlert';
@@ -89,13 +91,15 @@ describe('the order of the calculation tickables (spec, docs/architecture.md Cor
                 [HtAboveAirportAlert, 'HtAboveAirportAlert'], [AltAlert, 'AltAlert'], [FailureTrigger, 'FailureTrigger'], [FailureDetector, 'FailureDetector'], [Timers, 'Timers'],
                 [RollSteeringController, 'RollSteeringController'],
                 [SignalOutputFillterTick, 'SignalOutputFillterTick'], [VnavAlert, 'VnavAlert'],
+                [DatabaseOutOfDateMessage, 'DatabaseOutOfDateMessage'], [RaimNotAvailableMessage, 'RaimNotAvailableMessage'], [BadGeometryMessage, 'BadGeometryMessage'],
             ];
             return byClass.find(([cls]) => t instanceof cls)?.[1] ?? 'unknown';
         };
 
         expect(tickController.calcTickables.map(name)).toEqual([
             'sensors', 'FailureTrigger', 'FailureDetector', 'magvar', 'ndbNearestList', 'aptNearestList', 'vorNearestList', 'modeController',
-            'NavCalculator', 'airspaceAlert', 'HtAboveAirportAlert', 'AltAlert', 'Timers', 'vnav', 'VnavAlert', 'messageHandler',
+            'NavCalculator', 'airspaceAlert', 'HtAboveAirportAlert', 'AltAlert', 'Timers', 'vnav', 'VnavAlert',
+            'DatabaseOutOfDateMessage', 'RaimNotAvailableMessage', 'BadGeometryMessage', 'messageHandler',
             'RollSteeringController',
         ]);
         expect(tickController.signalTickables.map(name)).toEqual(['SignalOutputFillterTick']);

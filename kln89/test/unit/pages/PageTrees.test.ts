@@ -19,6 +19,7 @@ import {Set8Page} from '../../../src/pages/Set8Page';
 import {Set4Page} from '../../../src/pages/Set4Page';
 import {Set5Page} from '../../../src/pages/Set5Page';
 import {Set6Page} from '../../../src/pages/Set6Page';
+import {Set7Page} from '../../../src/pages/Set7Page';
 import {Oth1Page} from '../../../src/pages/Oth1Page';
 import {Oth2Page} from '../../../src/pages/Oth2Page';
 import {Set1Page} from '../../../src/pages/Set1Page';
@@ -74,6 +75,7 @@ const BUILT: Record<string, unknown> = {
     'SET 4': Set4Page,
     'SET 5': Set5Page,
     'SET 6': Set6Page,
+    'SET 7': Set7Page,
     'OTH 1': Oth1Page,
     'OTH 2': Oth2Page,
     'OTH 4': Oth4Page,
@@ -118,7 +120,6 @@ const BUILT: Record<string, unknown> = {
 
 /** The session that builds each slot that is still a placeholder, by the page id without padding */
 const SESSIONS: Record<string, number> = {
-    'SET 7': 17,
     'OTH 3': 19,
 };
 

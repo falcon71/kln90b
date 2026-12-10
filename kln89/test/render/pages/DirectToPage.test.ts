@@ -1053,7 +1053,9 @@ describe('Direct To and ACTIVATE in OBS mode (4-39, 4-40; the trainer, 2026-12-0
             //KLO's course at the aircraft's position, magnetic by KLO's published 3 E, not the 123 read
             const crs = course3(courseAt(here(props), KLO), KLO.eastVariation);
             expect(crs).not.toBe('123');
-            expect(scratchpad(unit)).toEqual([`${DIRECT_TO_SYMBOL}CRS `, ` ${crs}${DEG} `]);
+            //The cells of the trainer's program: a blank before the symbol, the course blank-padded (design of session 17,
+            //section 11)
+            expect(scratchpad(unit)).toEqual([` ${DIRECT_TO_SYMBOL}CRS`, ` ${String(Number(crs)).padStart(3, ' ')}${DEG} `]);
             expect(unit.screen.mask().slice(2).map(row => row.substring(0, 6))).toEqual(['IIIIII', 'IIIIII']);
             //The course stays the one read, laid through KLO
             expect(props.modeController.getObsMag()).toBeCloseTo(123, 6);

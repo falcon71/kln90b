@@ -202,6 +202,37 @@ describe('groupAirspaceAreas (#523)', () => {
         expect(groupAirspaceAreas([a, b])).toHaveLength(count);
     });
 
+    // The box distance takes the short way round the globe, and a box wider than 180 degrees is one across the date line,
+    // as in BoundaryUtils.isInside (#9). At 51 N a tenth of a degree of longitude is 3.8 NM
+    describe('across the date line (#523, #583)', () => {
+        const box = (west: number, east: number): [number, number][] => [[51.1, west], [51.1, east], [50.9, east], [50.9, west]];
+
+        it('joins two Class C sectors of the same name on either side of 180 degrees, 3.8 NM apart', () => {
+            const a = boundary('ADAK', {maxFt: 4000}, box(179.7, 179.95), BoundaryType.ClassC);
+            const b = boundary('ADAK', {maxFt: 5000}, box(-179.95, -179.7), BoundaryType.ClassC);
+
+            expect(groupAirspaceAreas([a, b]).map(shape)).toEqual([{name: 'ADAK', type: BoundaryType.ClassC, sectors: [a, b]}]);
+        });
+
+        // The first sector's box runs from 179.9 E across the date line to 179.9 W, stored from -179.9 to 179.9; the
+        // second starts 1.9 NM east of it
+        it('joins a sector whose box crosses the date line with the sector east of it', () => {
+            const a = boundary('ADAK', {maxFt: 4000}, box(179.9, -179.9), BoundaryType.ClassC);
+            const b = boundary('ADAK', {maxFt: 5000}, box(-179.85, -179.6), BoundaryType.ClassC);
+            expect(a.facility.bottomRight.long - a.facility.topLeft.long).toBeGreaterThan(180); // Precondition
+
+            expect(groupAirspaceAreas([a, b]).map(shape)).toEqual([{name: 'ADAK', type: BoundaryType.ClassC, sectors: [a, b]}]);
+        });
+
+        // The control: the same crossing sector and one 34 NM east of it stay two areas
+        it('keeps a sector 34 NM east of a box across the date line apart', () => {
+            const a = boundary('ADAK', {maxFt: 4000}, box(179.9, -179.9), BoundaryType.ClassC);
+            const b = boundary('ADAK', {maxFt: 5000}, box(-179.0, -178.8), BoundaryType.ClassC);
+
+            expect(groupAirspaceAreas([a, b])).toHaveLength(2);
+        });
+    });
+
     it('keeps two restricted areas of the same name apart (#523)', () => {
         const a = boundary('R-4711', {}, west);
         const b = boundary('R-4711', {}, east);

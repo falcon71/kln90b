@@ -129,6 +129,48 @@ describe('special use airspaces along the route, TRI 4 (5-5)', () => {
     });
 });
 
+// #582: the sim files a TMA or CTA as a Class A to E with the word in its name; the lists show it under the words before
+// TMA or CTA, with its type (3-39). The areas are invented
+describe('TMAs and CTAs along the route (5-1, 5-4, #582)', () => {
+    /** A sector of 5 NM by 5 NM of the given class, centered alongNm NM along the route */
+    function sectorAt(name: string, type: BoundaryType, alongNm: number, maxFt: number): BoundaryFacility {
+        const square = squareAt(name, alongNm);
+        return airspace(name, type, square.vectors.slice(0, 4).map(v => [v.lat, v.lon] as [number, number]), {minFt: 2500, maxFt});
+    }
+
+    it('lists a TMA on TRI 2 (KLN 90B 5-1, #582)', async () => {
+        const unit = await bootWith([sectorAt('LONDON TMA 1', BoundaryType.ClassA, 10, 6000), sectorAt('LONDON TMA 2', BoundaryType.ClassD, 15, 11500)]);
+
+        await showTri2(unit);
+
+        expect(Screen.read().rows('L').slice(2, 6)).toEqual(['LONDON     ', ' TMA       ', '           ', '           ']);
+    });
+
+    it('lists a CTA on TRI 4 (KLN 90B 5-1, #582)', async () => {
+        const unit = await bootWith([sectorAt('ALPHA CTA', BoundaryType.ClassE, 20, 5500)]);
+
+        await showTri4(unit);
+
+        expect(Screen.read().rows('L').slice(2, 6)).toEqual(['ALPHA      ', ' CTA       ', '           ', '           ']);
+    });
+
+    it('does not list a Class E without TMA or CTA in its name (#582)', async () => {
+        const unit = await bootWith([sectorAt('ALPHA', BoundaryType.ClassE, 20, 5500), squareAt('R-FAR', 32)]);
+
+        await showTri2(unit);
+
+        expect(Screen.read().rows('L').slice(2, 6)).toEqual([...FIRST_AREA('R-FAR'), '           ', '           ']);
+    });
+
+    it('still leaves out a Class C above FL195 (#571)', async () => {
+        const unit = await bootWith([sectorAt('AIRSPACE CLASS C', BoundaryType.ClassC, 20, 66000), squareAt('R-FAR', 32)]);
+
+        await showTri2(unit);
+
+        expect(Screen.read().rows('L').slice(2, 6)).toEqual([...FIRST_AREA('R-FAR'), '           ', '           ']);
+    });
+});
+
 // The guide does not show a route without length (its examples are two different waypoints), so these pins are
 // characterization. The code searches the point of such a route, and an area holding that point is listed by the same
 // rule as any route start (the test above and "lists an area that holds the start of the route").

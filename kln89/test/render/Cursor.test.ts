@@ -28,13 +28,13 @@ const ALL_NORMAL = Array(4).fill('.'.repeat(23));
 const PLACEHOLDER_LIT = '........UUUUUUUUUUUUU..';
 const PLACEHOLDER_DARK = '........uuuuuuuuuuuuu..';
 
-/** A powered unit on SET 7, a placeholder page */
-async function onSet7(): Promise<HeadlessUnit> {
+/** A powered unit on OTH 3, a placeholder page */
+async function onOth3(): Promise<HeadlessUnit> {
     const {unit} = await poweredUnit();
-    unit.panel.outer(3);
-    unit.panel.inner(6);
+    unit.panel.outer(4);
+    unit.panel.inner(4);
     await unit.ticks();
-    expect(unit.screen.text()[3]).toBe('SET 7 |                ');
+    expect(unit.screen.text()[3]).toBe('OTH 3 |                ');
     return unit;
 }
 
@@ -69,7 +69,7 @@ function onModeField(unit: HeadlessUnit): boolean {
 
 describe('the cursor on a placeholder page', () => {
     it('underlines the field and shows *CRSR*; the text flashes dark on one tick in four, the underline stays', async () => {
-        const unit = await onSet7();
+        const unit = await onOth3();
         unit.panel.crsr();
         const reads = await flashCycle(unit);
         for (const read of reads) {
@@ -85,64 +85,62 @@ describe('the cursor on a placeholder page', () => {
         expect(reads.map(read => read.mask[2]).sort())
             .toEqual([PLACEHOLDER_LIT, PLACEHOLDER_LIT, PLACEHOLDER_LIT, PLACEHOLDER_DARK].sort());
         expect(reads.filter(read => read.mask[2] === PLACEHOLDER_DARK)).toHaveLength(1);
-        expect(unit.screen.pageBarColumn()).toBe(136);
+        expect(unit.screen.pageBarColumn()).toBe(151);
         expect(unit.errors).toEqual([]);
     });
 
     it('goes off with CRSR again: the page id is back and no cell is underlined', async () => {
-        const unit = await onSet7();
+        const unit = await onOth3();
         unit.panel.crsr();
         await unit.ticks();
         unit.panel.crsr();
         for (const read of await flashCycle(unit)) {
-            expect(read.text[3]).toBe('SET 7 |                ');
+            expect(read.text[3]).toBe('OTH 3 |                ');
             expect(read.mask).toEqual(ALL_NORMAL);
         }
     });
 
     it('steps the field with CLR and keeps the choice over a page change, until a power cycle', async () => {
-        const unit = await onSet7();
+        const unit = await onOth3();
         unit.panel.crsr();
         unit.panel.clr();
         await unit.ticks();
-        expect(placeholderField(unit)).toBe('>Session 17   ');
+        expect(placeholderField(unit)).toBe('>Session 19   ');
         unit.panel.clr();
         await unit.ticks();
         expect(placeholderField(unit)).toBe('>Not built yet');
         unit.panel.clr();
         await unit.ticks();
-        expect(placeholderField(unit)).toBe('>Session 17   ');
+        expect(placeholderField(unit)).toBe('>Session 19   ');
 
         unit.panel.crsr();
-        //OTH 3, another placeholder: it shows its own default, the choice belongs to the page
-        unit.panel.outer(1);
+        //A real page in between. No second placeholder is left, so this no longer shows that the choice belongs to its
+        //page; it shows that the choice survives a page change and is still there when it comes back
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(unit.screen.text()[3]).toBe('OTH+2 |                ');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(unit.screen.text()[3]).toBe('OTH 3 |                ');
+        expect(placeholderField(unit)).toBe('>Session 19   ');
+
+        await powerCycleToFrame(unit);
+        unit.panel.outer(4);
         unit.panel.inner(4);
         await unit.ticks();
         expect(unit.screen.text()[3]).toBe('OTH 3 |                ');
         expect(placeholderField(unit)).toBe('>Not built yet');
-        unit.panel.inner(-4);
-        unit.panel.outer(-1);
-        await unit.ticks();
-        expect(unit.screen.text()[3]).toBe('SET 7 |                ');
-        expect(placeholderField(unit)).toBe('>Session 17   ');
-
-        await powerCycleToFrame(unit);
-        unit.panel.outer(3);
-        unit.panel.inner(6);
-        await unit.ticks();
-        expect(unit.screen.text()[3]).toBe('SET 7 |                ');
-        expect(placeholderField(unit)).toBe('>Not built yet');
     });
 
     it('takes CLR only with the cursor on', async () => {
-        const unit = await onSet7();
+        const unit = await onOth3();
         unit.panel.clr();
         await unit.ticks();
         expect(placeholderField(unit)).toBe('>Not built yet');
     });
 
     it('leaves the field and the page alone when the inner knob turns with the cursor on', async () => {
-        const unit = await onSet7();
+        const unit = await onOth3();
         unit.panel.crsr();
         await unit.ticks();
         const before = unit.screen.text();
@@ -155,7 +153,7 @@ describe('the cursor on a placeholder page', () => {
     });
 
     it('stays on the one field clockwise and reaches Leg counter-clockwise, and the page stays (session 13, 8.3)', async () => {
-        const unit = await onSet7();
+        const unit = await onOth3();
         unit.panel.crsr();
         await unit.ticks();
         const before = unit.screen.text();
@@ -173,7 +171,7 @@ describe('the cursor on a placeholder page', () => {
         expect(onModeField(unit)).toBe(false);
         unit.panel.crsr();
         await unit.ticks();
-        expect(unit.screen.text()[3]).toBe('SET 7 |                ');
+        expect(unit.screen.text()[3]).toBe('OTH 3 |                ');
     });
 
     it('forgets the choice of NAV 1 at a power cycle before the first frame is drawn', async () => {
@@ -188,7 +186,7 @@ describe('the cursor on a placeholder page', () => {
     });
 
     it('is off after a power cycle with the cursor on (Review Focus 3)', async () => {
-        const unit = await onSet7();
+        const unit = await onOth3();
         unit.panel.crsr();
         await unit.ticks();
         await powerCycleToFrame(unit);
@@ -199,7 +197,7 @@ describe('the cursor on a placeholder page', () => {
     });
 
     it('changes nothing on the screen before the next display tick after CRSR and CLR', async () => {
-        const unit = await onSet7();
+        const unit = await onOth3();
         let text = unit.screen.text();
         let mask = unit.screen.mask();
         unit.panel.crsr();
@@ -214,7 +212,7 @@ describe('the cursor on a placeholder page', () => {
         expect(unit.screen.text()).toEqual(text);
         expect(unit.screen.mask()).toEqual(mask);
         await unit.ticks();
-        expect(placeholderField(unit)).toBe('>Session 17   ');
+        expect(placeholderField(unit)).toBe('>Session 19   ');
     });
 });
 

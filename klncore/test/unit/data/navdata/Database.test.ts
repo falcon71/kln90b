@@ -49,6 +49,30 @@ describe('Database validity', () => {
     });
 });
 
+describe('Database effective date', () => {
+    // KLN 90B 2-3, KLN 89 2-3: a cycle is effective from its date (14 MAY 2026 for cycle 2605)
+    it('is the effective date of the current cycle', () => {
+        expect(new Database(() => now).effective.getTimestamp()).toBe(Date.UTC(2026, 4, 14));
+    });
+
+    it('isEffective is false before the cycle\'s effective date and true from it', () => {
+        const db = new Database(() => now);
+
+        expect(db.isEffective(at('2026-05-13T23:59:00Z'))).toBe(false);
+        expect(db.isEffective(at('2026-05-14T00:00:00Z'))).toBe(true);
+        expect(db.isEffective(at('2026-07-01T00:00:00Z'))).toBe(true);
+    });
+
+    it('judges the GPS time when no time is given', () => {
+        const db = new Database(() => now);
+        expect(db.isEffective()).toBe(true);
+
+        now = at('2026-05-01T00:00:00Z');
+
+        expect(db.isEffective()).toBe(false);
+    });
+});
+
 describe('Database expiration date', () => {
     // KLN 90B 2-3: the old data are used up to the effective date of the next cycle, so the last valid day is the day before it
     // (10 JUN for a cycle whose successor is effective 11 JUN; that reading is our own, the guide gives no example

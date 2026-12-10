@@ -1,15 +1,14 @@
-import {BoundaryType, Facility, FSComponent, ICAO, LatLonInterface, NodeReference} from '@microsoft/msfs-sdk';
+import {Facility, FSComponent, ICAO, LatLonInterface, NodeReference} from '@microsoft/msfs-sdk';
 import {SixLineHalfPage} from "../FiveSegmentPage";
 import {airspacesAlongRoute} from "../../services/AirspacesAlongRoute";
-import {formatAirspaceTypeName} from "../../data/navdata/AirspaceAlert";
+import {formatAirspaceName, formatAirspaceTypeName} from "../../data/navdata/AirspaceAlertTexts";
 import type {AirspaceListResult} from "../../data/VolatileMemory";
 
 /**
  * The two display lines of one airspace: the first 11 characters of the name, then the rest of the name that still
- * fits and the type.
+ * fits and the type (3-39).
  */
-export function formatAreaLines(name: string, type: BoundaryType): [string, string] {
-    const typeName = formatAirspaceTypeName(type);
+export function formatAreaLines(name: string, typeName: string): [string, string] {
     let line2 = ` ${typeName}`;
     if (name.length > 11) {
         line2 = ` ${name.substring(11, 21 - line2.length)}${line2}`;
@@ -151,7 +150,8 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
             if (token !== this.searchToken) {
                 return;
             }
-            const areas = airspaces.map(a => ({name: a.name, type: a.type}));
+            //#582: a TMA or CTA by its stem, with its type
+            const areas = airspaces.map(a => ({name: formatAirspaceName(a), type: formatAirspaceTypeName(a)}));
             const result: AirspaceListResult = {routeKey: key, esa: esa, areas: areas};
             this.props.memory.triAirspaces[this.resultSlot] = result;
             this.show(esa, areas);
@@ -159,7 +159,7 @@ export abstract class AirspaceListPage extends SixLineHalfPage {
     }
 
     /** Builds the pages from the areas: the first holds the ESA and two areas, each later one three areas (#526) */
-    private show(esa: number | null, areas: { name: string, type: BoundaryType }[]): void {
+    private show(esa: number | null, areas: { name: string, type: string }[]): void {
         const areaLines = areas.map(a => formatAreaLines(a.name, a.type));
         const first: string[] = ["ESA " + (esa?.toString().padStart(5, " ") ?? "-----") + "ft"];
         for (const lines of areaLines.slice(0, 2)) {

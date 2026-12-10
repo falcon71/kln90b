@@ -6,6 +6,7 @@ import {Set2Page} from "./Set2Page";
 import {Set4Page} from "./Set4Page";
 import {Set5Page} from "./Set5Page";
 import {Set6Page} from "./Set6Page";
+import {Set7Page} from "./Set7Page";
 import {Set8Page} from "./Set8Page";
 import {Set9Page} from "./Set9Page";
 import {Set10Page} from "./Set10Page";
@@ -64,7 +65,7 @@ const SLOTS: Record<PageType, Slots> = {
     NAV: [Nav1Page, Nav2Page, Nav3Page, Nav4Page],
     FPL: [Fpl0Page, ...NUMBERED_FPL_PAGES],
     CAL: [Cal1Page, Cal2Page, Cal3Page, Cal4Page, Cal5Page, Cal6Page, Cal7Page, Cal8Page],
-    SET: [Set1Page, Set2Page, Set3Page, Set4Page, Set5Page, Set6Page, [7, 17], Set8Page, Set9Page, Set10Page, Set11Page, Set12Page],
+    SET: [Set1Page, Set2Page, Set3Page, Set4Page, Set5Page, Set6Page, Set7Page, Set8Page, Set9Page, Set10Page, Set11Page, Set12Page],
     OTH: [Oth1Page, Oth2Page, [3, 19], Oth4Page, Oth5Page, Oth6Page],
 };
 

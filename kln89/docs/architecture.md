@@ -191,21 +191,22 @@ indicator, then the heading, then ticks the receiver (Core 12), then the air dat
 18): the KLN 90B's `SensorsIn` ticks its fuel computer before the air data, and nothing here reads one from the other.
 Last it ticks `KLN89BMagvar` (Core 11) at the receiver's new position, as the KLN 90B ticks its model right after its
 sensors. The receiver's measurement reads the altitude of the tick before, by design.
-`onTicksStopped` is passed on to the receiver. After it `BusMonitor` reads the bus voltage (Core 18), then `CalTimers`
-ticks, at this second's clock, and then `Trip`, at the receiver's new position (Core 17), then the core's `AltAlert`, at
-the new indicated altitude (Core 16), then the five nearest lists, each a calculation tickable of
-its own at the receiver's new position (Core 11), then the SUA list (Core 11), and last `NearestStateTick`, which
-clears the nearest state of a type whose waypoint left its list (Core 6). Then the navigation engine runs,
-`ModeController` and then `NavCalculator`, in the KLN 90B's order (Core 13), then `Vnav`, which reads this second's
-distances, `VnavAlert` and `AltitudeMinimums` (Core 16), then NAV 3's `FlightTimer` (UI 9), the
-`CourseMessage`, which reads the engine's desired track of the same tick, the `ModeMessages`, which compute the
-flags of the lasting messages of the modes and the variation, and last the message handler (UI 13). The
-signal loop runs the core's
-`SignalOutputFillterTick`, which writes the D-bar output (Core 14). The loops run only while the unit is powered
-and not disabled for hot swapping (Core 15), so also while the
-start-up pages show. The display loop ticks the page manager and the `BrightnessManager` (Core 18). The display tick
-passes `blink`, true on every fourth tick: the dark phase of every flash (UI 5). Each tickable is wrapped in a try/catch
-that publishes the error.
+`onTicksStopped` is passed on to the receiver. After it `forcedFixSide` takes the side of the data base's effective date
+of a start with the engine running once its forced fix has come (UI 13), then `BusMonitor` reads the bus voltage (Core
+18), then `CalTimers` ticks, at this second's clock, and then `Trip`, at the receiver's new position (Core 17), then the
+core's `AltAlert`, at the new indicated altitude (Core 16), then the five nearest lists, each a calculation tickable of
+its own at the receiver's new position (Core 11), then the SUA list (Core 11), and last `NearestStateTick`, which clears
+the nearest state of a type whose waypoint left its list (Core 6). Then the navigation engine runs, `ModeController` and
+then `NavCalculator`, in the KLN 90B's order (Core 13), then the core's `AirspaceAlert`, which sees this second's mode
+and sets the flags of its messages before the handler asks (design of session 17, section 6; its texts are
+`data/navdata/AirspaceAlertTexts.ts`), then `Vnav`, which reads this second's distances, `VnavAlert` and
+`AltitudeMinimums` (Core 16), then NAV 3's `FlightTimer` (UI 9), the `CourseMessage`, which reads the engine's desired
+track of the same tick, the `ModeMessages`, which compute the flags of the lasting messages of the modes and the
+variation, the core's data base and RAIM messages, which compute theirs, and last the message handler (UI 13). The
+signal loop runs the core's `SignalOutputFillterTick`, which writes the D-bar output (Core 14). The loops run only while
+the unit is powered and not disabled for hot swapping (Core 15), so also while the start-up pages show. The display loop
+ticks the page manager and the `BrightnessManager` (Core 18). The display tick passes `blink`, true on every fourth
+tick: the dark phase of every flash (UI 5). Each tickable is wrapped in a try/catch that publishes the error.
 
 **The DOM changes only in a display tick.** An input handler changes state, and the next tick draws it. The three
 exceptions, the first two as on the KLN 90B:
@@ -304,6 +305,8 @@ tone generator (Core 16).
   | `fuelOnBoard` (core) | 0 | The fuel on board the pilot entered, in the fuel computer's unit (Core 18) |
   | `fuelUsedSample` (core) | -1 | The total fuel used at the last step of the entered fuel on board's countdown, -1 for none (#530) |
   | `fuelReserve` | 0 | The reserve of OTH 7 and OTH 8, in the fuel computer's unit (UI 9) |
+  | `airspaceAlertEnabled` (core) | true | SET 7: whether the airspace alert is on (figure 3-205, the KLN 90B's default; Core 11) |
+  | `airspaceAlertBuffer` (core) | 500 | SET 7's vertical buffer in feet, 0 to 99900, stored as the feet of the value shown (UI 9) |
 - `settings/KLN89BUserRemarkSettings.ts`: the airport remarks, a `DefaultUserSettingManager` of the core's
   `RemarkSettingsTypes` of their own, which `KLN89BSettingSaveManager` saves with the other settings under the same key.
   The slots `rmk0` up to `REMARK_SLOT_COUNT` (100, 3-50), each empty or the waypoint's V2 ICAO and three lines of
@@ -343,7 +346,8 @@ tone generator (Core 16).
   settings, SET 9's, ALT 2's and the CAL pages' are written under `KLN89.` keys, the KLN 90B's alert settings neither
   read nor written; and that `busAlertEnabled`, `fuelReserve`, `fuelOnBoard` and `fuelUsedSample` are written under
   `KLN89.` keys, the KLN 90B's of the same aircraft neither read nor written (`Set11Page.test.ts` reads
-  `minBrightness` from its `KLN89.` key). The CAL settings are the inputs the trainer kept over a relaunch
+  `minBrightness` from its `KLN89.` key); and that SET 7's two settings are written under `KLN89.` keys and the
+  KLN 90B's not read. The CAL settings are the inputs the trainer kept over a relaunch
   (kln89/CLAUDE.md, "The target").
 - **How a core class gets the settings.** A core class takes the SDK's `UserSettingManager` of the core's settings
   type. The unit passes its manager through a variable typed as `UserSettingManager<KLN89BUserSettingsTypes>`: the
@@ -409,26 +413,26 @@ page's cyclic field, by its page id; `aptPage`, `vorPage`, `ndbPage` and `intPag
 waypoint type (the waypoint shown, the ident the cells show, and the last match as the scan's start, UI 10); `usrPage`,
 the USR type's `UsrPageState`, which adds the creation in progress (`creation`, the values of the L/L template and the
 R/D form entered so far, null while none runs); `bearingTo`, the choice of `To` or `Fr` of each type's bearing line;
-`magvar`, the `KLN89BMagvarState` of `KLN89BMagvar` (the core's `MagvarState` with the manual mode, Core 11), whose
-OBS waypoint is the active waypoint while `isObsMode(nav.navmode)`; `nav`, the core's `NavState` of the navigation
-engine (Core 13), created once by the boot; `nav1Line2` and `nav1Line4`, the choices of NAV 1; `nav2Format`, NAV 2's
-format; `flightTimer`, the state of NAV 3's `FlightTimer` (the departure and the flight seconds); `fplColumn`, the
-column choice of FPL 0 and the one the numbered plans share (UI 9); `nav4`, NAV 4's `Nav4State` (its SUA layer, the
-declutter, whether the menu is open, the range AUTO uses with the engine's legs it was computed for, and whether AUTO
-showed when the cursor came; UI 9), so that the SUA layer is off at every power-on (the maintainer, 2026-12-08);
-`altAlert`, the core's `AltAlertMemory` of the altitude alert (armed, for the selected altitude 0) and `vnav`, ALT 2's
-`VnavMemory` (Core 16), both reset in place at every power-on (the trainer, 2026-10-23 and 2026-12-09); `cal`, the
-`CalMemory` of the CAL pages (Core 17): the loaded facilities of the trip's two ends, CAL 3's alarm (its UTC minute of
-the day and whether it is armed) and elapsed count with the last clock minute it saw, and CAL 8's waypoint, whether one
-was entered, its date and its zone, reset in place at every power-on (the trainer, 2026-12-09);
-`selfTestFailed`, set after the reset of the power-on a
-hung boot held up (Core 1); and `flightplans`, the 26 plans the boot built, which the memory holds and the reset
-leaves alone: they are kept over a power cycle through their slots (Core 4). A `WaypointPageState` also has the flag
-`nearest`, true
-while the waypoint was reached through the type's nearest list (UI 12): `NearestStateTick`
-(`data/navdata/NearestStates.ts`) clears it at every calculation tick for a type whose waypoint the list no longer
-holds, whatever page shows, and the reset clears it, so that a power cycle brings the type back plain on the same
-waypoint. State the unit keeps over a power cycle is a user setting instead.
+`magvar`, the `KLN89BMagvarState` of `KLN89BMagvar` (the core's `MagvarState` with the manual mode, Core 11), whose OBS
+waypoint is the active waypoint while `isObsMode(nav.navmode)`; `nav`, the core's `NavState` of the navigation engine
+(Core 13), created once by the boot; `nav1Line2` and `nav1Line4`, the choices of NAV 1; `nav2Format`, NAV 2's format;
+`flightTimer`, the state of NAV 3's `FlightTimer` (the departure and the flight seconds); `fplColumn`, the column choice
+of FPL 0 and the one the numbered plans share (UI 9); `nav4`, NAV 4's `Nav4State` (its SUA layer, the declutter, whether
+the menu is open, the range AUTO uses with the engine's legs it was computed for, and whether AUTO showed when the
+cursor came; UI 9), so that the SUA layer is off at every power-on (the maintainer, 2026-12-08); `altAlert`, the core's
+`AltAlertMemory` of the altitude alert (armed, for the selected altitude 0) and `vnav`, ALT 2's `VnavMemory` (Core 16),
+both reset in place at every power-on (the trainer, 2026-10-23 and 2026-12-09); `cal`, the `CalMemory` of the CAL pages
+(Core 17): the loaded facilities of the trip's two ends, CAL 3's alarm (its UTC minute of the day and whether it is
+armed) and elapsed count with the last clock minute it saw, and CAL 8's waypoint, whether one was entered, its date and
+its zone, reset in place at every power-on (the trainer, 2026-12-09); `selfTestFailed`, set after the reset of the
+power-on a hung boot held up (Core 1); `dbEffectiveAtPowerOn`, on which side of the data base's effective date the date
+of the power-on lay, for `Recycle Power to Use` (UI 13), set by every power-on, again by the Initialization page's `Ok?`
+and after the forced fix of a start with the engine running; and `flightplans`, the 26 plans the boot built, which the
+memory holds and the reset leaves alone: they are kept over a power cycle through their slots (Core 4). A
+`WaypointPageState` also has the flag `nearest`, true while the waypoint was reached through the type's nearest list (UI
+12): `NearestStateTick` (`data/navdata/NearestStates.ts`) clears it at every calculation tick for a type whose waypoint
+the list no longer holds, whatever page shows, and the reset clears it, so that a power cycle brings the type back plain
+on the same waypoint. State the unit keeps over a power cycle is a user setting instead.
 
 `reset` forgets everything, in place, so that every holder of a reference to the memory sees the reset; it runs in
 the power supply's `onPowerOn` callback, before the first page is built (Core 1). It first sets
@@ -436,7 +440,7 @@ the power supply's `onPowerOn` callback, before the first page is built (Core 1)
 only after a long interruption, a power-off of more than `RESET_TIME` (5 minutes) or a memory loss (the core's
 `isLongInterruption`, the KLN 90B's rule; the maintainer, 2026-12-06), and with it the manual variation, which goes
 back to Auto (4-47), and then calls `nav.resetForPowerOn()`, which puts the mode back to Leg and the CDI scale to
-5 NM. The
+5 NM and clears the airspace alert's warned and entered areas (Core 11). The
 KLN 89 has no procedures yet; the procedure parts of the KLN 90B's rule come with sessions 18 and 20.
 
 **The pattern for engine state.** Its first case is `KLNMagvar` (session 4): it declares `MagvarState`, the
@@ -571,7 +575,10 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   logged once. The KLN 89 shows no text for it, because no source has one (spec of session 2, section 11).
 - **The data base:** the core's `Database`, which takes a function that gives the time; the KLN 89 passes its clock.
   `expiration` is the moment the next cycle takes effect, and `isAiracCurrent()` compares it with the clock. The
-  Data Base page formats the date itself (UI 7).
+  Data Base page formats the date itself (UI 7). `effective` is the moment the cycle took effect, and `isEffective()`
+  compares it with the clock, for `Recycle Power to Use` (B-5, UI 13; design of session 17, section 9); the KLN 90B
+  does not read it. The boot builds one `Database`, in `PageProps` as `database`, which the data base message reads
+  too.
 - **The reference airport** (`data/navdata/ReferenceAirport.ts`, `props.referenceAirport`): `find(lat, lon)` is the
   nearest airport of any kind within `REACH_NM` (200 NM, the KLN 90B's nearest reach, an assumption), with the
   magnetic radial from it, by `props.magvar.referenceMagvar` (the variation at the airport, or a manual one), and the
@@ -665,17 +672,43 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
       search starts, so a rejected search waits for the period rather than retrying at every tick. An answer that
       comes after a power-on's reset installs its list but does not adapt the radius. The cap `SUA_SEARCH_CAP` (5000)
       lies far above what the radius holds, because the sim cuts a capped answer in no order of distance.
-    - **The rules** (`data/navdata/SuaRules.ts`, design section 6.1): `suaTypeOf` gives the type a boundary shows as,
-      `MOA`, `REST`, `PROH`, `WARN`, `ALRT`, `DNGR` and `TRNG` from the sim's types, `TMA` and `CTA` from the whole word
-      in the name of a Class A to E (`TMA` first), and `CL B` and `CL C`; null for anything else, and for a Class A to
-      E without the core's `hasTerminalCeiling` (an unlimited ceiling or one stored MSL above FL195: the en-route
-      blocks). `SUA_SECTOR_KEY` joins the sectors of a TMA or CTA by the word and the words before it, whatever class
-      each is filed under, and a Class B or C by its type and name. `suaTypeOfArea`, `suaName` (16 cells, a TMA or CTA
-      by its stem, a trailing word that repeats the type dropped), `verticalPosition` (3-69: Class B, C, TMA and CTA a
-      cylinder below their highest ceiling, any other area its floor and ceiling; a floor stored above ground or MSL
-      at 0 ft or below is the surface, a ceiling stored above ground or unlimited is unlimited; inside without an
-      altitude) and `suaLimits` (in the altitude unit of SET 8) are what SUA 1 shows.
+    - **The rules** (the core's `klncore/src/data/navdata/SuaRules.ts` since session 17, which both units' airspace
+      alerts and the KLN 90B's TRI lists use too; design of session 7b, section 6.1): `suaTypeOf` gives the type a
+      boundary shows as, `MOA`, `REST`, `PROH`, `WARN`, `ALRT`, `DNGR` and `TRNG` from the sim's types, `TMA` and `CTA`
+      from the whole word in the name of a Class A to E (`TMA` first), and `CL B` and `CL C`; null for anything else,
+      and for a Class A to E without the core's `hasTerminalCeiling` (an unlimited ceiling or one stored MSL above
+      FL195: the en-route blocks). `SUA_SECTOR_KEY` joins the sectors of a TMA or CTA by the word and the words before
+      it, whatever class each is filed under, and a Class B or C by its type and name. `suaTypeOfArea`,
+      `verticalPosition` (3-69: Class B, C, TMA and CTA a cylinder below their highest ceiling, any other area its floor
+      and ceiling; a floor stored above ground or MSL at 0 ft or below is the surface, a ceiling stored above ground or
+      unlimited is unlimited; inside without an altitude; in whole feet, with a buffer that stretches the area up and
+      down, 0 for SUA 1) and `suaLimitsFt` (the area's own limits) are the core's; `areaStem` gives the words before
+      `TMA` or `CTA`. The KLN 89's formatting is its own, `data/navdata/SuaTexts.ts`: `suaName` (16 cells, a TMA or CTA
+      by its stem, a trailing word that repeats the type dropped) and `suaLimits` (in the altitude unit of SET 8), what
+      SUA 1 shows.
     - The tick cost is in the roadmap's block 7b.
+- **The airspace alert** (3-68 to 3-71; design of session 17, sections 6 and 8): the core's `AirspaceAlert`
+  (`klncore/src/data/navdata/AirspaceAlert.ts`, moved from the KLN 90B in session 17), a calculation tickable after
+  the engine (Core 2), built by `KLN89BCore` over the receiver, the air data, `memory.nav` (its warned and entered
+  areas, cleared at every power-on, Core 6), the message handler, the facility loader, the core's settings
+  `airspaceAlertEnabled` and `airspaceAlertBuffer` (SET 7, UI 9) and the KLN 89's texts
+  (`data/navdata/AirspaceAlertTexts.ts`). Its `init()` opens its boundary sessions in the background, as the SUA
+  list's. Its rules are the KLN 90B's (kln90b/docs/architecture.md, "Alerts", has them in full) and for the KLN 89 a
+  working assumption, since the trainer cannot show airspace: a search of the circle of the next 10 minutes every 10 s,
+  grown in steps of 5 NM every 2 s after a fresh start (#583), by the core's SUA rules (above), the sectors of a
+  Class B, C, TMA or CTA completed by a second search before the area is judged (#573), the decision on the moment the
+  circle was built for (#574), `Airspace Alert` when the next 10 minutes of the track meet an area or it is within
+  2 NM, `Inside SUA` inside it, both stretched up and down by the buffer and neither in the approach modes. Its
+  messages answer from flags it sets in its tick, so their `isConditionValid()` is pure (UI 13). The answer of a
+  search is built into boundaries in budgeted tasks of 0.5 ms a frame and checked over two frames (Task 17b of
+  session 17, the roadmap's block 17 has the cost).
+    - **The texts** (`kln89AirspaceTexts(unitFormat)`), the formats of the trainer's program (`Kln89.exe`, design of
+      session 17, section 8): line 1 `Airspace Alert` or `Inside SUA`; line 2 the name by `suaName` in 16 cells, a
+      blank and the type right-aligned in 4; line 3 the area's own limits, never stretched by the buffer, in the unit
+      of SET 8: in feet in whole hundreds (`  500ft to 18000ft`, `Below  5000ft`, `Above  7000ft`), in meters in whole
+      tens (`  150m  to  5490m `), `Unlimited` from the surface to unlimited. No fourth line: the sim names no
+      controlling facility (#210). The alert gives an open message its lines again at each check, from the area it
+      was posted for, so that a listed message follows a change of SET 8.
 - **The time zone of a position:** the core's `TimezoneService`, the sim's `GET_TIMEZONE_INFO`, for APT 3.
 - **The remarks** (`props.remarks`): the core's `RemarksManager` over the unit's remark slots (Core 4), keyed by the
   waypoint's ICAO, of airports (APT 6) and user waypoints (USR 3). It refuses a new waypoint's remark when 100 are
@@ -728,6 +761,13 @@ solution and measurement; this section says how the KLN 89B uses it.
   `reselect`, `isDeselected`: the satellite keeps its channel and its signal and leaves the solution at the next tick,
   and a power-off forgets it), and a GPS altitude (`gpsAltitudeFt`, with the option `gpsAltitude`: the sim's altitude
   plus a vertical error from the same draws as the horizontal one, held without a fix). Both cost the KLN 90B nothing.
+- **The messages of RAIM en route** (B-2, B-5; design of session 17, section 9): the core's
+  `RaimNotAvailableMessage` and `BadGeometryMessage` (`klncore/src/data/ReceiverIntegrityMessages.ts`, moved from the
+  KLN 90B in session 17) with the texts of the trainer's program, `RAIM Not Available` / `Cross Check Position` and
+  `Bad Satellite Geometry` / `See EPE on OTH 1 page`: lasting messages of the handler, after more than 10 s of GPS time
+  without RAIM for the alert limit of the mode (`halForMode`), the second only for a geometry that fails the limit,
+  neither without a position; their conditions are computed in the calculation tick (Core 2, UI 13). The approach
+  messages of RAIM stay in the KLN 90B until session 19.
 - **The rows** of OTH 1 and OTH 2 come from `receiverState` and `receiverRows` (`klncore/src/gps/ReceiverStatus.ts`):
   the state, and per satellite its PRN, state, SNR, elevation, azimuth (true), whether it has been tracked since the
   power-on and whether the pilot deselected it.
@@ -1187,19 +1227,18 @@ configuration (`othSlots`, design of session 16, section 10: OTH 1 to 6, then th
 `PAGE_TREE` is the tree without either computer. Its table `SLOTS` has every page of every type: the class of a page
 that is built, or the number of a page and the roadmap session that builds it. The built pages so far are NAV 1
 (`Nav1Page`), NAV 2 (`Nav2Page`), NAV 3 (`Nav3Page`), NAV 4 (`Nav4Page`), OTH 1 (`Oth1Page`), OTH 2 (`Oth2Page`), OTH 4
-(`Oth4Page`), OTH 5 (`Oth5Page`), OTH 6 (`Oth6Page`), the fuel pages (`Oth7Page` to `Oth10Page`) and the air data
-pages, SET 1 (`Set1Page`), SET 2 (`Set2Page`), SET 3 (`Set3Page`), SET 4 (`Set4Page`), SET 5 (`Set5Page`), SET 6
-(`Set6Page`), SET 8 (`Set8Page`), SET 9 (`Set9Page`), SET 10 (`Set10Page`), SET 11 (`Set11Page`), SET 12
+(`Oth4Page`), OTH 5 (`Oth5Page`), OTH 6 (`Oth6Page`), the fuel pages (`Oth7Page` to `Oth10Page`) and the air data pages,
+SET 1 (`Set1Page`), SET 2 (`Set2Page`), SET 3 (`Set3Page`), SET 4 (`Set4Page`), SET 5 (`Set5Page`), SET 6 (`Set6Page`),
+SET 7 (`Set7Page`), SET 8 (`Set8Page`), SET 9 (`Set9Page`), SET 10 (`Set10Page`), SET 11 (`Set11Page`), SET 12
 (`Set12Page`), FPL 0 (`Fpl0Page`) and FPL 1 to 25 (`NUMBERED_FPL_PAGES`), CAL 1 to 8 (`Cal1Page` to `Cal8Page`), UI 9,
-and ACT (`ActPage`), APT 1 to 6
-(`Apt1Page` to `Apt6Page`), VOR 1 and 2 (`Vor1Page`, `Vor2Page`), NDB 1 and 2 (`Ndb1Page`,
-`Ndb2Page`), INT 1 and 2 (`Int1Page`, `Int2Page`) and USR 1 to 3 (`Usr1Page` to `Usr3Page`), UI 10. USR 0 (`Usr0Page`)
-has no slot: it stands in the slot of the USR page it replaced. For every other slot `placeholderPage(type, number,
-session)` in `pages/PlaceholderPage.tsx` is the factory that returns a class per slot. A placeholder shows one cyclic
-field in row 3 of the page area, `>Not built yet` and `>Session NN`, and keeps its choice in `memory.placeholderChoice`.
-Every waypoint type now has its pages, so no placeholder stands for a page in an approval any more; the placeholder
-still takes the ident of an approval, which no caller passes. **A session that builds a page puts its page class in its
-slot of `SLOTS`;** the factory and `PlaceholderPage.tsx` go with the last placeholder.
+and ACT (`ActPage`), APT 1 to 6 (`Apt1Page` to `Apt6Page`), VOR 1 and 2 (`Vor1Page`, `Vor2Page`), NDB 1 and 2
+(`Ndb1Page`, `Ndb2Page`), INT 1 and 2 (`Int1Page`, `Int2Page`) and USR 1 to 3 (`Usr1Page` to `Usr3Page`), UI 10. USR 0
+(`Usr0Page`) has no slot: it stands in the slot of the USR page it replaced. For every other slot
+`placeholderPage(type, number, session)` in `pages/PlaceholderPage.tsx` is the factory that returns a class per slot. A
+placeholder shows one cyclic field in row 3 of the page area, `>Not built yet` and `>Session NN`, and keeps its choice
+in `memory.placeholderChoice`. Every waypoint type now has its pages, so no placeholder stands for a page in an approval
+any more; the placeholder still takes the ident of an approval, which no caller passes. **A session that builds a page
+puts its page class in its slot of `SLOTS`;** the factory and `PlaceholderPage.tsx` go with the last placeholder.
 
 **`MainPage.onInteractionEvent`** while the frame shows:
 
@@ -1492,7 +1531,8 @@ itself with the Fuel on Board page (`MainPage.replaceOverlayPage`, the same pop 
   the distance in the unit of SET 8. The search runs when the page appears and after each accepted latitude or
   longitude; the reference is blank while it runs and without an airport in reach. A counter drops the result of an
   older search and of a search that ends after the page was left. The cursor starts on `Ok?`; turned off and on again it
-  is on the date. `Ok?` goes on to the VFR page with `Approval` `VFR`, else to the Data Base page.
+  is on the date. `Ok?` goes on to the VFR page with `Approval` `VFR`, else to the Data Base page, and takes the side
+  of the data base's effective date of the date it approves (`memory.dbEffectiveAtPowerOn`, UI 13; B-5).
 - **`VfrPage`** (3-6; the Self Test video): `GPS For VFR Use Only`, `GPS Approaches Disabled` and `Acknowledge?` on
   rows 1 to 3. CRSR does nothing.
 - **`DataBasePage`** (3-6, 3-7): `INTERNATIONAL Data Base`, the one place where the unit leaves the real one on
@@ -1693,16 +1733,19 @@ the one shown, wrapping; the cursor stays.
   The ETA's target is the core's `ActiveWaypoint.getDestination()`, the last waypoint of FPL 0 while a plan leg or a
   Direct To to a plan waypoint is active and the Direct To target off the plan, with the time `nav.eteToDest` (3-40;
   the trainer, 2026-12-06; design of session 10, section 12).
-- **`Set2Page`** (3-60, 3-61, 4-47; Rev 3's figures, the trainer, the SET video): `DATE` with the date, `TIME` with
-  the time, its seconds as a display and the zone, the zone's name line, and `Mag Var: >` with the `MagvarEditor`
-  (UI 8) in cells 10 to 13 of row 3. The fields are the date, the time, the zone, with LCL the offset inside the name
-  line, which is readonly with every other zone (a subscription to the setting `timezone` sets it; the page ends it
-  when it is destroyed), and last the variation. CRSR lands on the date; counter-clockwise from it the cursor goes to
-  the mode field and stops (UI 3). **The freeze:** while the cursor is on the date or the time, the page's tick keeps
-  the time of the first such tick (`frozen`) and both fields and the seconds show it; it ends when the cursor goes on
-  or off, and starts over after an accepted date or time. While a time entry is open the seconds read `00`. ENT on a
-  date that does not exist shows `Invald` / ` Ent  ` in the scratchpad. **The lock:** while the receiver has a fix the date
-  and the time are read-only and the cursor skips them (Core 9).
+- **`Set2Page`** (3-60, 3-61, 4-47; Rev 3's figures, the trainer, the SET video): `DATE` with the date, `TIME` with the
+  time, its seconds as a display and the zone, the zone's name line, and `Mag Var: >` with the `MagvarEditor` (UI 8) in
+  cells 10 to 13 of row 3. The fields are the date, the time, the zone, with LCL the offset inside the name line, which
+  is readonly with every other zone (a subscription to the setting `timezone` sets it; the page ends it when it is
+  destroyed), and last the variation. CRSR lands on the date; counter-clockwise from it the cursor goes to the mode
+  field and stops (UI 3). **The freeze:** while the cursor is on the date or the time, the page's tick keeps the time of
+  the first such tick (`frozen`) and both fields and the seconds show it; it ends when the cursor goes on or off, and
+  starts over after an accepted date or time. While a time entry is open the seconds read `00`. ENT on a date that does
+  not exist shows `Invald` / ` Ent  ` in the scratchpad. A date or time accepted sets the clock through `setClock`,
+  which posts `Recycle Power to Use` / `Valid Data Base Data` (B-5, UI 13) when the entry takes the date from the side
+  of the data base's effective date that the date of the power-on lay on to the other side (`recycleMessageNeeded` of
+  `data/RecycleMessage.ts`), unless an unread copy is listed. **The lock:** while the receiver has a fix the date and
+  the time are read-only and the cursor skips them (Core 9).
 - **`Oth1Page`** (3-62, 3-63): `State`, `GPS Alt` and `Estimated Posn` / `Error`, as text displays and no field, so
   CRSR puts the cursor on the mode field, its one stop. The state is `receiverState(gps, EN_ROUTE_HAL_NM)` (the en route
   limit of 2 NM, until the unit has phases of flight), as one of `INIT`, `ACQ`, `TRAN`, `NAV`, `NAV A`, `NAV D`, `DEGRD`
@@ -1743,6 +1786,13 @@ the one shown, wrapping; the cursor stays.
 - **`Set8Page`** (3-58; the trainer, the SET video): `SET UNITS:` and three `KnobSelect`s for `baroUnit`,
   `altitudeUnit` and `distanceUnit`. `km-k/h` uses the glyph `UNIT_KPH`. Counter-clockwise from the first field the
   cursor goes to the mode field, as on SET 2.
+- **`Set7Page`** (3-70, figures 3-204 to 3-206; the trainer, 2026-12-09; design of session 17, section 8): `SUA ALERT`
+  in row 0, a `KnobSelect` of `DISABLED` and `ENABLED` over the core's `airspaceAlertEnabled` in row 1, and with
+  `ENABLED` `Buffer:` with the plus-minus sign and a `StepField` of five digits and the unit (`airspaceAlertBuffer`,
+  0 to 99900 ft by 100; in meters of SET 8 0 to 30440 m by 10, stored as the feet of the shown value, as SET 9's
+  `Warn`), both wrapping, set at once, ENT and CLR doing nothing; with `DISABLED` row 2 is blank and no stop. The cells
+  are measured from the figures (the class comment). The cursor's order is `Leg`, the switch, the buffer. The core's
+  airspace alert reads both settings (Core 11).
 - **`Set9Page`** (4-14 to 4-16; the trainer, 2026-12-09; design of session 14, section 11.1): `Altitude` in row 0,
   `Alert:` with a `KnobSelect` of `OFF` and `ON` over the core's `altAlertEnabled`; with ON `Warn:` with the plus-minus
   sign and a `StepField` of 200 to 900 ft by 100 (`altAlertWarn`; in meters of SET 8 60 to 270 m by 10, stored as the
@@ -2387,9 +2437,11 @@ of 2026-12-06. The lists themselves are in Core 11.
 The message model is the core's (`klncore/src/data/MessageHandler.ts`, moved from the KLN 90B in session 8b): a
 `Message` has its lines, `seen` and `isConditionValid()`; a `OneTimeMessage` is dropped by the handler's tick once it
 was seen; the `MessageHandler` lists them newest last and is ticked last in the calculation tick (Core 2). The KLN 89
-builds one handler in `KLN89BCore`, passes it in `PageProps` as `messageHandler`, and clears it at every power-off.
-The lasting messages are those of the modes and the variation (`ModeMessages`, below) and `Low Bus Voltage`, which the
-handler holds in its `persistentMessages`. Its pieces (spec of session 8b, section 7):
+builds one handler in `KLN89BCore`, passes it in `PageProps` as `messageHandler`, and clears it at every power-off. The
+lasting messages are those of the modes and the variation (`ModeMessages`, below), `Low Bus Voltage` and the core's data
+base and RAIM messages, which the handler holds in its `persistentMessages`; the airspace alert adds its messages to the
+handler itself. Every text was checked against the table of the trainer's program (`Kln89.exe`; the audit of session 17,
+whose table is in the roadmap's block 17), which beats the guide's figures. Its pieces (spec of session 8b, section 7):
 
 - **The prompt** (UI 4): `messagePrompt(handler)` of `StatusColumn.tsx`, asked in every display tick, counts only the
   messages whose `isConditionValid()` holds. **A KLN 89 message's `isConditionValid()` must therefore be pure and
@@ -2418,26 +2470,45 @@ handler holds in its `persistentMessages`. Its pieces (spec of session 8b, secti
   **At a turn of the plan** (design of session 10, section 11.3; the trainer, 2026-10-26): when the engine's calculation
   marks a leg change by sequencing (`nav.legChangeDtkDelta`) of more than 5 degrees and the mode is not OBS, it posts
   the message with the new leg's desired track in that calculation, replacing an unread one; also at a turn out of a
-  Direct To to a plan waypoint, where the trainer once showed none (the roadmap, "Left for later").
+  Direct To to a plan waypoint (the trainer, 2026-12-10, at turns of 64 and 120 degrees; a reading of 2026-10-26 had
+  none). The number is not padded (`GPS Course is 30°`; the program's `%u`).
 - **The messages of the modes and the variation** (`data/ModeMessages.ts`; 4-10, 4-46, 4-47, B-1 to B-4; design of
   session 13, sections 10.4 and 11), a calculation tickable after the course message that computes a flag per message;
-  each `isConditionValid()` returns its flag, so the `M` follows at once. All but `Adj Nav Crs to` are a
-  `FlagMessage`: listed while its flag holds, steady once read, gone when the flag goes. `Magnetic Var Invalid` / `Nav
-  Data Referenced` / `To True North` in Auto while `isMagvarValid()` is false; `Nav Data Referenced` / `To True North`
-  with a manual 0; `Nav Data Referenced To` / `User-Defined Mag Var` with another manual value; these two only once a
-  manual value was set since the power-on (`KLN89BMagvar.isManualSetSincePowerOn()`: CLR from Auto or a value applied
-  at ENT on SET 2, a flag of `KLN89BMagvarState` the power-on's reset clears), so that a manual value kept over a short
-  power-off lights no `M` (the trainer, 2026-12-09; design of session 15, section 16a); `Mag Var for Published`
-  / `VOR Being Used` with a manual value in OBS mode with a VOR active, the two before not listed meanwhile;
-  `OBS Waypoint > 200nm` (`OBS Waypoint >370 km` with SET 8 in km) in OBS mode while the active waypoint is more than
-  200 NM away. `Adj Nav Crs to XXX°` is the KLN 90B's rule of a read course (#434; the maintainer's decision): in
-  Leg mode with a DTK, while the course is read and not during the self test, when the read course is more than 5
-  degrees off the DTK, at once at a leg change (`legChangeDtkDelta`, posted unread) and otherwise after more than 12 s
-  of the receiver's time; it goes in the calculation after the course is within 5 degrees, and once read it goes and
-  comes back unread more than 12 s later; its number follows the live DTK, blank-padded. `Altitude Fail` (B-1, IM
-  2-71; design of session 14, section 13) is a `FlagMessage` whose condition is a constant of the configuration, passed
-  in by `KLN89BCore` (`Approval` other than VFR and no `Input.AltimeterInterfaced`), listed while the Self Test page
-  does not show: from the approval of `Ok?` on, steady once read.
+  each `isConditionValid()` returns its flag, so the `M` follows at once. All but `Adj Nav Crs to` are a `FlagMessage`:
+  listed while its flag holds, steady once read, gone when the flag goes. `Magnetic Var Invalid` / `Nav Data Referenced`
+  / `To True North` in Auto while `isMagvarValid()` is false; `Nav Data Referenced` / `To True North` with a manual 0;
+  `Nav Data Referenced To` / `User-Defined Mag Var` with another manual value; these two only once a manual value was
+  set since the power-on (`KLN89BMagvar.isManualSetSincePowerOn()`: CLR from Auto or a value applied at ENT on SET 2, a
+  flag of `KLN89BMagvarState` the power-on's reset clears), so that a manual value kept over a short power-off lights no
+  `M` (the trainer, 2026-12-09; design of session 15, section 16a); `Mag Var for Published` / `VOR Being Used` with a
+  manual value in OBS mode with a VOR active, the two before not listed meanwhile; `OBS Waypoint > 200nm`
+  (`OBS Waypoint > 370km` with SET 8 in km) in OBS mode while the active waypoint is more than 200 NM away.
+  `Adj Nav Crs to XXX°` is the KLN 90B's rule of a read course (#434; the maintainer's decision): in Leg mode with a
+  DTK, while the course is read and not during the self test, when the read course is more than 5 degrees off the DTK,
+  at once at a leg change (`legChangeDtkDelta`, posted unread) and otherwise after more than 12 s of the receiver's
+  time; it goes in the calculation after the course is within 5 degrees, and once read it goes and comes back unread
+  more than 12 s later; its number follows the live DTK, not padded (the program's `%u`). `Altitude Fail` (B-1, IM 2-71;
+  design of session 14, section 13) is a `FlagMessage` whose condition is a constant of the configuration, passed in by
+  `KLN89BCore` (`Approval` other than VFR and no `Input.AltimeterInterfaced`), listed while the Self Test page does not
+  show: from the approval of `Ok?` on, steady once read.
+- **The airspace messages** (3-69, 3-70, B-1, B-3): `Airspace Alert` and `Inside SUA`, the core's
+  `AirspaceAlertMessage` and `InsideAirspaceMessage` with the KLN 89's three lines (Core 11). The alert posts them and
+  sets their flags in its tick; `isConditionValid()` returns the flag. They stay while their condition holds, also once
+  read (#412), and go when the aircraft enters the area (the alert) or leaves it (the inside message), when the area
+  leaves the search, and when SET 7 switches the alert off.
+- **`Data base Outdated`** / `All Data Must Be` / `Confirmed Before Use` (B-2): the core's `DatabaseOutOfDateMessage`
+  (`klncore/src/data/navdata/DatabaseOutOfDateMessage.ts`, #175), posted when the data base goes from current to
+  expired while the unit is on (a date entered on SET 2 or the Initialization page, the receiver's date, the end of the
+  cycle passing) and gone once read; none at a power-on with the data base already expired, which the Data Base page
+  shows.
+- **`Recycle Power to Use`** / `Valid Data Base Data` (B-5; `data/RecycleMessage.ts`): a one-time message SET 2 posts
+  for a date or time entered that takes the date across the data base's effective date from the side the date of the
+  power-on lay on, in either direction (UI 9). The side is `memory.dbEffectiveAtPowerOn` (Core 6): taken at every
+  power-on, again at the Initialization page's `Ok?` from the date it approves, and at a start with the engine running
+  after the forced fix has replaced the stored clock's date (`forcedFixSide` in `KLN89BCore`, Core 2). The receiver's
+  date never posts it, and an entry back to the side of the power-on posts nothing.
+- **`RAIM Not Available`** / `Cross Check Position` and **`Bad Satellite Geometry`** / `See EPE on OTH 1 page` (B-2,
+  B-5): the core's lasting messages of RAIM en route (Core 12).
 - **`Vnv Alert`** (4-19 step 7, B-6; `data/VnavAlert.ts`, a copy of the KLN 90B's): a one-time message posted once per
   arming of VNAV when its time to the start first falls to 90 s or less, unless ALT 2 shows at that moment (Core 16).
 - **`Timer Expired`** (4-26, B-6): a one-time message `CalTimers` posts when the clock reaches CAL 3's armed alarm,
@@ -2447,11 +2518,10 @@ handler holds in its `persistentMessages`. Its pieces (spec of session 8b, secti
   call: the guide says when it comes, not when it goes; Core 18).
 - **The other messages:** APT 6 and USR 3 list `All Wpt Remarks Used` / `Delete on OTH 5 Page` beside the scratchpad
   `Remrks` / `Full` when a new remark is refused, unless an unread one is listed (`pages/RemarkRows.ts`); the boot posts
-  `WPT xxxxx Deleted` for a last active waypoint or a plan's waypoint that cannot be loaded, `Other WPTs Deleted` after
-  ten of a plan, `User Data Base Lost` for stored user data that does not parse, and `Data base Error:Publ` /
-  `Data Not Usable` / `Service Required` for a hung boot (Core 1). Every text is the KLN 89's own, from the guide, the
-  trainer or its
-  program file.
+  `WPT xxxxx Deleted` (the ident right-aligned in five cells) for a last active waypoint or a plan's waypoint that
+  cannot be loaded, `Other WPTs Deleted` after ten of a plan, `User Data Base Lost` for stored user data that does not
+  parse, and `Data base Error:Publ` / `Data Not Usable` / `Service Required` for a hung boot (Core 1). Every text is the
+  KLN 89's own, from the guide, the trainer or its program file, and the program's table decides (above).
 
 ## UI 14. The ALT pages (`pages/AltPage.tsx`)
 
@@ -2500,24 +2570,26 @@ the cursor is off, the active waypoint's ident in row 1, and the mode field's st
 The tests run with Vitest in three stages, projects of `vitest.config.mts`; `test/setup.ts` installs the core's fakes
 of the sim's globals (`@klncore/testing/sim/`) for all of them:
 
-- **unit** (Node): `test/unit/`. The identity of the instrument, the H events, the hardware, the grid, the
-  stylesheet, the fonts and their document, the settings, the page tree, the cyclic field, the volatile memory, the
-  start-up's timing, the clock and the zones, the receiver's clock, the signal digit, the unit formats, the reference airport search over
-  the memory navdata, the cell rules of the ident controls, the formats of a position and the airport rows
+- **unit** (Node): `test/unit/`. The identity of the instrument, the H events, the hardware, the grid, the stylesheet,
+  the fonts and their document, the settings, the page tree, the cyclic field, the volatile memory, the start-up's
+  timing, the clock and the zones, the receiver's clock, the signal digit, the unit formats, the reference airport
+  search over the memory navdata, the cell rules of the ident controls, the formats of a position and the airport rows
   (`AirportRows.test.ts`), the user waypoint slots and their persistor (`UserWaypointPersistor.test.ts`, which also
   holds the repository's limit by behavior: the 501st add is refused and stored nowhere), and the page tree's slot
-  lookup (`PageTreeController.test.ts`), the rules of SET 6's length (`NearestCriteria.test.ts`), the SUA rules
-  (`data/SuaRules.test.ts`), the composed glyphs of the deviation indicator (`font/DeviationGlyphs.test.ts`), its
+  lookup (`PageTreeController.test.ts`), the rules of SET 6's length (`NearestCriteria.test.ts`), the formatting of the
+  SUA pages (`data/SuaTexts.test.ts`; the SUA rules are tested in the core since session 17), the airspace messages'
+  texts in feet and meters (`data/AirspaceAlertTexts.test.ts`), the rule of `Recycle Power to Use`
+  (`data/RecycleMessage.test.ts`), the composed glyphs of the deviation indicator (`font/DeviationGlyphs.test.ts`), its
   text and the harness's decoder (`controls/DeviationIndicator.test.ts`), the formats of NAV 1
-  (`pages/Nav1Format.test.ts`), the packing of the message page (`pages/MessagePage.test.ts`), the course message's
-  rule (`data/CourseMessage.test.ts`), the shared creation and the default ident of the Save page
+  (`pages/Nav1Format.test.ts`), the packing of the message page (`pages/MessagePage.test.ts`), the course message's rule
+  (`data/CourseMessage.test.ts`), the shared creation and the default ident of the Save page
   (`data/UserWaypointCreation.test.ts`), NAV 3's flight timer (`FlightTimer.test.ts`), the TO/FROM band
   (`data/ToFromOutput.test.ts`), the rules of the flight plan pages as pure functions: the window of the rows
   (`controls/FlightplanView.test.ts`) and the column's texts (`data/FplColumn.test.ts`), and NAV 4's ranges
   (`data/MapRanges.test.ts`), its geometry and AUTO's rule (`data/Nav4Geometry.test.ts`) and its painter
-  (`controls/DotPainter.test.ts`), the leading field of the cursor controller (`pages/CursorController.test.ts`),
-  the KLN 89's variation against its state (`data/KLN89BMagvar.test.ts`), VNAV (`Vnav.test.ts`, every rule of the
-  engine with the distances set by hand, so that each expectation is a literal), ALT 1's minimums over a test grid
+  (`controls/DotPainter.test.ts`), the leading field of the cursor controller (`pages/CursorController.test.ts`), the
+  KLN 89's variation against its state (`data/KLN89BMagvar.test.ts`), VNAV (`Vnav.test.ts`, every rule of the engine
+  with the distances set by hand, so that each expectation is a literal), ALT 1's minimums over a test grid
   (`AltitudeMinimums.test.ts`) and the barometer's steps in every unit (`data/UnitFormat.test.ts`); the calculator's
   formats (`data/CalFormat.test.ts`), the trip with its restore over a gated loader and a synthetic MSA grid
   (`data/Trip.test.ts`) and the alarm and the elapsed time over a fake clock (`data/CalTimers.test.ts`); the bus
@@ -2565,7 +2637,10 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   the full fuel and the engine-running fuel on board (`FuelComputer.test.ts`), the air data pages
   (`AirdataPages.test.ts`), the Fuel on Board page in the start-up (`StartupPages.test.ts`), NAV 4's heading up
   (`pages/Nav4Page.test.ts`, `pages/Nav4Map.test.ts`), CAL 7 with the heading input (`pages/Cal7Page.test.ts`) and ALT 1
-  and the Self Test page with an air data barometer (`pages/AltPage.test.ts`, `SelfTestPage.test.ts`).
+  and the Self Test page with an air data barometer (`pages/AltPage.test.ts`, `SelfTestPage.test.ts`); the airspace
+  alert with its buffer, SET 7's switch and the lines in meters (`AirspaceAlert.test.ts`), SET 7 cell by cell in both
+  units (`Set7Page.test.ts`), `Data base Outdated` and `Recycle Power to Use` on each side of the effective date
+  (`DatabaseMessages.test.ts`) and the two RAIM messages (`RaimMessages.test.ts`).
 
 - **flight** (happy-dom): `test/flight/`. Behavior over minutes of simulated time: a powered unit with its fix, an
   aircraft and a pilot over the core's `klncore/testing/flight/` (`Aircraft`, `World`, `geo`, `pilots`, the
@@ -2595,8 +2670,9 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   `AltitudeAlert.test.ts` a climb to the selected altitude and a descent out of the warn band with the three, two and
   four tones and the lamp, the sim's report of each tone's end emulated 200 ms after it; `CalWind.test.ts` CAL 7's
   wind every second through a tailwind and a headwind, the core's `Aircraft` having no wind, so that it flies the
-  ground vector of a triangle the test computes from plain vectors. The core's `Aircraft` climbs and descends at its
-  `verticalSpeedFpm`.
+  ground vector of a triangle the test computes from plain vectors; `AirspaceAlert.test.ts` a flight into a restricted
+  area with `Airspace Alert` before the boundary and `Inside SUA` after it, none above it, the buffer's stretch and
+  the 2 NM beside an area. The core's `Aircraft` climbs and descends at its `verticalSpeedFpm`.
 
 A behavior gets its test at the cheapest stage that sees it. The core's own
 classes are tested in `klncore`.

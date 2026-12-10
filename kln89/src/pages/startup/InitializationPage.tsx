@@ -145,6 +145,9 @@ export class InitializationPage extends FullScreenPage {
                 this.search();
             }),
             ok: new Button('Ok?', () => {
+                //B-5: the date approved is the date of the power-on that SET 2's entries are measured against (design of
+                //session 17, section 9)
+                props.memory.dbEffectiveAtPowerOn = props.database.isEffective();
                 //Replaces itself with the next start-up page; both take effect at the next display tick. The VFR page
                 //shows only with the approval VFR (3-6; spec of session 2, section 12)
                 const main = props.pageManager.getMainPage()!;

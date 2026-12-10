@@ -7,7 +7,7 @@ import {ModeController} from '@klncore/services/ModeController';
 import {GPS} from '@klncore/gps/Gps';
 import {KLN89BMagvar} from './navdata/KLN89BMagvar';
 import {UnitFormat} from './UnitFormat';
-import {DEGREE, formatBearing3} from './Format';
+import {DEGREE} from './Format';
 
 /**
  * How long the read course must be off before `Adj Nav Crs to` shows: the KLN 90B's 12 s (KA 90 Installation Manual pp.
@@ -89,10 +89,11 @@ class AdjustCourseToMessage implements Message {
             return;
         }
 
+        //Not padded: `%u` of the trainer's program (0x59CD0 of Kln89.exe; design of session 17, section 11)
         const whole = Math.round(dtk) % 360;
         if (whole !== this.shownDtk) {
             this.shownDtk = whole;
-            this.message[0] = `Adj Nav Crs to ${formatBearing3(whole)}${DEGREE}`;
+            this.message[0] = `Adj Nav Crs to ${whole}${DEGREE}`;
         }
 
         //The receiver replaces its time object on some ticks, so it is read through the receiver each time
@@ -138,7 +139,7 @@ class AdjustCourseToMessage implements Message {
  * - `Mag Var for Published` / `VOR Being Used` with a manual value in OBS mode with a VOR active, whose published
  *   variation is then used (KLN89BMagvar.getMagvarForObs); the two before are not listed meanwhile.
  *
- * `OBS Waypoint > 200nm` (B-4), `OBS Waypoint >370 km` with SET 8 in km, in OBS mode with the active waypoint more than
+ * `OBS Waypoint > 200nm` (B-4), `OBS Waypoint > 370km` with SET 8 in km, in OBS mode with the active waypoint more than
  * 200 NM away: at once, as the KLN 90B's `OBS WPT > 200NM`; gone in Leg mode (the trainer, 2026-12-08, section 3a).
  *
  * `Altitude Fail` (B-1, IM 2-71): the unit is approved for IFR and has no altitude input; a constant of the configuration,
@@ -190,8 +191,10 @@ export class ModeMessages implements CalcTickable {
         //Without a position the distance is null, which is no distance above 200 NM (the KLN 90B's #417)
         const dist = this.nav.distToActive;
         this.obsWaypoint.flag = obsMode && active !== null && dist !== null && dist > OBS_WAYPOINT_MAX_NM;
-        //B-4: the text in the distance unit of SET 8. 200 NM are 370 km
-        this.obsWaypoint.message[0] = this.unitFormat.distanceUnit() === 'km' ? 'OBS Waypoint >370 km' : 'OBS Waypoint > 200nm';
+        //B-4: the text in the distance unit of SET 8. 200 NM are 370 km. The trainer's program has `OBS Waypoint > %5.5s`
+        //(0x5A116 of Kln89.exe), so the guide's `>370 km` cannot be its text; the five cells in km are a call after
+        //`200nm` (design of session 17, section 11)
+        this.obsWaypoint.message[0] = this.unitFormat.distanceUnit() === 'km' ? 'OBS Waypoint > 370km' : 'OBS Waypoint > 200nm';
 
         //Not while the Self Test page shows: the message comes after the approval of Ok? (design of session 14, section 13)
         this.altitudeFail.flag = this.lacksAltitudeInput && !this.nav.isSelfTestActive;

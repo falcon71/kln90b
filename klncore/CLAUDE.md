@@ -72,7 +72,8 @@ What is in `src/` now:
 - `data/NavState.ts`: the state of the navigation engine (the mode, `NavMode`, the deviation, the distances, the
   approach and integrity state, the waypoint alert, `startPageWaypoint`, the waypoint of the first page after a
   start-up), with its rule for a power-on (`resetForPowerOn`); it holds the
-  `ActiveWaypoint`. The KLN 90B's `NavPageState` extends it with the state only its pages read.
+  `ActiveWaypoint` and the airspace alert's warned and entered areas (`airspaceWarned`, `airspaceEntered`). The KLN
+  90B's `NavPageState` extends it with the state only its pages read.
 - `data/flightplan/`: `ArcData.ts`, the type of a procedure's DME arc that the leg of its entry holds (the KLN 90B
   builds it in its `SidStar.ts`). `Flightplan.ts` is the flight plan: its legs and their types, the sizes the unit
   passes (`FlightplanSizes`, `legsFit`) and the events it publishes. `ActiveWaypoint.ts` holds the active leg of FPL 0
@@ -91,12 +92,21 @@ What is in `src/` now:
   cumulative distance, the ETE and the DTK, null where a unit shows nothing or dashes), computed in display ticks for
   the rows shown into objects the caller keeps; which of the two a null is stays each page's rule.
 - `data/MessageHandler.ts`: the message model of both units, `Message`, `OneTimeMessage` (dropped at the next tick once
-  read) and `MessageHandler`, a calculation tickable; each unit keeps its message page, its texts and its messages.
+  read) and `MessageHandler`, a calculation tickable; each unit keeps its message page and its texts. **A message of
+  the core answers from a flag:** its `isConditionValid()` computes nothing, and its condition is computed in a
+  calculation tick that runs before the handler's, because the KLN 89's status column asks every listed message in
+  every display tick. The core's messages so far take their text from the unit: the airspace alert's (below),
+  `DatabaseOutOfDateMessage` (`data/navdata/`, #175: posted when the data base expires while the unit is on, gone once
+  read; KLN 90B 3-16, KLN 89 3-17, B-2) and `data/ReceiverIntegrityMessages.ts`, `RaimNotAvailableMessage` and
+  `BadGeometryMessage` en route (#453; KLN 89 B-2, B-5), each a calculation tickable that the unit ticks right before
+  its handler; all three moved from the KLN 90B in session 17 of the KLN 89, whose approach messages stay in the
+  KLN 90B until the KLN 89 needs them.
 - `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with
   `KLNFacilityRepository`, the user waypoints of the unit, and `IcaoBuilder` has the ICAO conventions of the user and
   temporary waypoints. `Database` gives the cycle of the navdata: whether it is current, its expiration as a
-  `TimeStamp`, the KLN 90B's text of the expiry date, and the cycle's ident `YYCC` (`cycleIdent`, which the KLN 89's
-  OTH 6 shows). `DatabaseVor.ts` says which VORs are part of the database
+  `TimeStamp`, the KLN 90B's text of the expiry date, the cycle's ident `YYCC` (`cycleIdent`, which the KLN 89's
+  OTH 6 shows), and its effective date (`effective`, `isEffective`, which the KLN 89's `Recycle Power to Use` reads,
+  KLN 89 B-5). `DatabaseVor.ts` says which VORs are part of the database
   (`isInDatabase`, `firstInDatabase`: no localizer, VOT or TACAN). `Scanlist.ts` holds the scan lists of the waypoint
   pages: `Scanlists` builds the lists of the types the unit passes (all five by default, as the KLN 90B uses it; a type
   not built is an empty list that never searches), and `getNextWithPrefix` steps within the idents of a prefix (the KLN
@@ -117,7 +127,21 @@ What is in `src/` now:
   `{vorSearches: false}`, so that it opens none of the VOR sessions (it has a nearest VOR of its own), and its nearest
   special use airspaces use `AirspaceAreas` directly. `TerminalAirspace.ts` has the rule that leaves out the en-route
   blocks (`hasTerminalCeiling`, `isEnRouteBlock`: a Class B or C with an unlimited ceiling or one stored MSL above
-  FL195, #571). `NearestFss.ts` has the points of contact with a flight service station from the nearest airports
+  FL195, #571). `SuaRules.ts` (moved from the KLN 89 in its session 17) has the rules of special use airspace both
+  units use: the search filter (`SUA_SEARCH_FILTER`), the type a boundary shows as (`suaTypeOf`: the restrictive
+  types, Class B and C, a TMA or CTA by the word in the name of a Class A to E, null for anything else and for an
+  en-route block), the sector key (`SUA_SECTOR_KEY`), the stem of a TMA or CTA (`areaStem`), the limits
+  (`highestCeilingFt`, `suaLimitsFt`) and the vertical rule with a buffer (`verticalPosition`: a Class B, C, TMA or CTA
+  a cylinder below its highest ceiling, in whole feet, a floor stored MSL at 0 ft or below the surface); each unit
+  formats the names and limits itself. `AirspaceAlert.ts` is the airspace alert of both units (KLN 90B 3-39 to 3-41,
+  KLN 89 3-68 to 3-71; moved from the KLN 90B in session 17 of the KLN 89), a calculation tickable with its two
+  message classes: the unit passes its settings (`airspaceAlertEnabled`, `airspaceAlertBuffer`), the receiver, the air
+  data, the `NavState` that holds its state, the message handler, the facility loader and its texts
+  (`AirspaceAlertTexts`). It searches the circle of the next 10 minutes (#570), grown in steps after a fresh start
+  (#583), completes each Class B, C, TMA or CTA by a second search (#573), decides on the moment its circle was built
+  for (#574), builds an answer's boundaries in budgeted tasks of the frame and sets its messages' flags in its tick;
+  `kln90b/docs/architecture.md` ("Alerts") has its rules in full. `NearestFss.ts` has the points of contact with a
+  flight service station from the nearest airports
   (#534), `CenterFrequencies.ts` the frequencies of Center sectors, once each and sorted (#251). `Frequencies.ts`
   formats a frequency and tells an AFIS (#481). `RunwayTexts.ts` has the surface and lighting texts of a runway and
   `isTrueHeadingRunway`, a rule only the KLN 89 uses (KLN 89 3-48: a runway whose number fits its true direction within

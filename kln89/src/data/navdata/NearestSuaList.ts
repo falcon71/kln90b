@@ -7,7 +7,7 @@ import {
     AirspaceArea, AirspaceAreas, distanceToAreaNm, isInsideArea, nearestEdgePointOfArea,
 } from "@klncore/data/navdata/AirspaceAreas";
 import {bearingBetween} from "@klncore/data/navdata/Bearing";
-import {SUA_SEARCH_FILTER, SUA_SECTOR_KEY, suaTypeOf} from "./SuaRules";
+import {SUA_SEARCH_FILTER, SUA_SECTOR_KEY, suaTypeOf} from "@klncore/data/navdata/SuaRules";
 import {NEAREST_PERIOD_MS} from "./NearestLists";
 
 /** The radius of the first search after a power-on and after a jump, and the smallest one (spec 6.3) */

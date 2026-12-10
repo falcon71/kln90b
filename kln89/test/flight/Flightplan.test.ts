@@ -339,11 +339,11 @@ describe('FPL 0 flown with turn anticipation on (4-10; the trainer record, 2026-
         await showFpl0(flight);
         const first = await flyTurn(flight, TURNS[0]);
         // In the calculation that starts the turn, with the course of the next leg (B-3; the trainer, 2026-10-26)
-        expect(first.messagesAtTurnStart).toEqual([`GPS Course is  60${DEGREE}`]);
+        expect(first.messagesAtTurnStart).toEqual([`GPS Course is 60${DEGREE}`]);
         // MSG shows it, and MSG again returns to FPL 0; the message read is dropped
         flight.unit.panel.msg();
         await flight.fly(0.25);
-        expect(flight.screen.text()[0]).toBe(`*GPS Course is  60${DEGREE}    `);
+        expect(flight.screen.text()[0]).toBe(`*GPS Course is 60${DEGREE}`.padEnd(23, ' '));
         flight.unit.panel.msg();
         await flight.fly(1.25);
         expect(flight.screen.text()[3].substring(0, 6)).toBe('FPL 0 ');

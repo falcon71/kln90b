@@ -10,7 +10,6 @@ import {TextDisplay} from "../controls/displays/TextDisplay";
 import {showScratchpad} from "../controls/StatusColumn";
 import {ACTIVE_ARROW, DEGREE, DIRECT_TO} from "../data/Format";
 import {courseAtWaypoint} from "@klncore/data/navdata/ObsGeometry";
-import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "@klncore/data/navdata/Bearing";
 import {pilotDirectToFrom} from "../data/PilotDirectTo";
 
@@ -33,11 +32,12 @@ const DIRECT_TO_TITLE = 'DIRECT TO:';
  */
 const ACTIVATE_TITLE = 'ACTIVATE:'.padEnd(DIRECT_TO_TITLE.length, ' ');
 /**
- * Line 1 of the scratchpad after a Direct To in OBS mode with the course read from the indicator: the Direct To symbol,
- * two cells, and `CRS` (figure 4-123, which draws the symbol; C-1 lists the message as `D>CRS`, the guide's glyph of
- * the D-> key)
+ * Line 1 of the scratchpad after a Direct To in OBS mode with the course read from the indicator: a blank, the Direct To
+ * symbol, two cells, and `CRS` (figure 4-123, which draws the symbol; C-1 lists the message as `D>CRS`, the guide's
+ * glyph of the D-> key). The cells are the trainer's program's (0x5D6D4 of Kln89.exe: a blank, two glyphs and `CRS`,
+ * over ` %3u` and the degree sign, the course blank-padded; design of session 17, section 11)
  */
-const DIRECT_TO_COURSE = `${DIRECT_TO}${ACTIVE_ARROW}CRS`;
+const DIRECT_TO_COURSE = ` ${DIRECT_TO}${ACTIVE_ARROW}CRS`;
 
 /**
  * The Direct To page (3-32 to 3-35; the KLN 89 trainer, 2026-12-06; design of session 8a, section 7.2). D-> pushes it on
@@ -227,7 +227,7 @@ export class DirectToPage extends FourLinePage {
                 //held with the aircraft on the waypoint (#426), shown in the variation of the new waypoint: the number
                 //the pilot would see once it is set
                 const obsTrue = courseAtWaypoint(coords, facility) ?? modeController.getObsTrue();
-                showScratchpad(this.props.bus, [DIRECT_TO_COURSE, `${padInt(roundBearing(modeController.trueToObsMag(obsTrue)), 3)}${DEGREE}`]);
+                showScratchpad(this.props.bus, [DIRECT_TO_COURSE, `${String(roundBearing(modeController.trueToObsMag(obsTrue))).padStart(3, ' ')}${DEGREE}`]);
             }
         } else if (this.activateMode) {
             //4-40: ACTIVATE keeps the course and lays it through the new waypoint, so the bar is not recentered (#154). The

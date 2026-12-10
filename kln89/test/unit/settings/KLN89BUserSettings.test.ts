@@ -61,7 +61,7 @@ describe('KLN89BUserSettings', () => {
 
     it('declares exactly these settings', () => {
         const names = new KLN89BUserSettings(new EventBus()).getAllSettings().map(s => s.definition.name).sort();
-        expect(names).toEqual([...CAL_KEYS, 'activeWaypoint', 'altAlertEnabled', 'altAlertVolume', 'altAlertWarn', 'altitudeUnit', 'baroUnit', 'barosetting', 'busAlertEnabled', 'clockOffset', 'defaultFirstCharacter', 'distanceUnit',
+        expect(names).toEqual([...CAL_KEYS, 'activeWaypoint', 'airspaceAlertBuffer', 'airspaceAlertEnabled', 'altAlertEnabled', 'altAlertVolume', 'altAlertWarn', 'altitudeUnit', 'baroUnit', 'barosetting', 'busAlertEnabled', 'clockOffset', 'defaultFirstCharacter', 'distanceUnit',
             'fastGpsAcquisition', 'fuelOnBoard', 'fuelReserve', 'fuelUsedSample', 'lastAlmanacDownload', 'lastApt', 'lastEphemeris', 'lastInt', 'lastLatitude', 'lastLongitude', 'lastNdb', 'lastUsr',
             'lastVor', 'localTimeOffset', 'minBrightness', 'nav4Apt', 'nav4Orientation', 'nav4Range', 'nav4Row3', 'nav4Vor', 'nearestAptMinRunwayLength', 'nearestAptSurface', 'powercycles', 'timezone', 'turnAnticipation', 'vnavFromAltitude', 'vnavGroundspeed'].sort());
     });

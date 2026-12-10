@@ -20,9 +20,13 @@ export type KLN89BUserFlightplanSettingsTypes = {
     flightplanFormat: number;
 };
 
-/** B-3: a waypoint the data base no longer has is dropped from its plan; after ten of them, the others in one message */
+/**
+ * B-3: a waypoint the data base no longer has is dropped from its plan; after ten of them, the others in one message. The
+ * ident is right-aligned in five cells, `WPT %5.5s Deleted` of the trainer's program (0x5A406 of Kln89.exe; design of
+ * session 17, section 11)
+ */
 export const KLN89B_DELETED_MESSAGES: DeletedWaypointMessages = {
-    deleted: ident => new OneTimeMessage([`WPT ${ident} Deleted`]),
+    deleted: ident => new OneTimeMessage([`WPT ${ident.padStart(5, ' ')} Deleted`]),
     others: () => new OneTimeMessage(['Other WPTs Deleted']),
 };
 

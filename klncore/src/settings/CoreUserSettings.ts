@@ -41,4 +41,8 @@ export type CoreUserSettingsTypes = {
     fuelOnBoard: number;
     /** The total fuel used at the last tick of the entered fuel on board's countdown, -1 for none (FuelComputer) */
     fuelUsedSample: number;
+    /** Whether the airspace alert is on (AirspaceAlert) */
+    airspaceAlertEnabled: boolean;
+    /** The vertical buffer of the airspace alert in feet (AirspaceAlert) */
+    airspaceAlertBuffer: number;
 }

@@ -1,6 +1,5 @@
 import {
     AirportFacility,
-    BoundaryType,
     EventBus,
     Facility,
     FacilityClient,
@@ -27,7 +26,6 @@ import {Flightplan, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan"
 import {TimeStamp} from "@klncore/data/Time";
 import {CenterWaypoint} from "../pages/right/Ctr1Page";
 import type {FplPage} from "../pages/left/FplPage";
-import type {AirspaceAlertMessage, InsideAirspaceMessage} from "./StatusMessages";
 import {isLongInterruption, PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {Sensors} from "../Sensors";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
@@ -144,14 +142,6 @@ export class NavPageState extends NavState {
 
     //When operating outside the database coverage
     public userMagvar: Degrees = 0;
-
-    /**
-     * The areas (AirspaceAreas keys) AIRSPACE ALERT warns of and the areas the aircraft is inside of, each with the message
-     * posted for it. An airspace message is valid while its key maps to it, so the maps are the condition; both are reset
-     * at power-on (#412)
-     */
-    public readonly airspaceWarned = new Map<string, AirspaceAlertMessage>();
-    public readonly airspaceEntered = new Map<string, InsideAirspaceMessage>();
 
     constructor(bus: EventBus, userSettings: KLN90BUserSettings, sensors: NavSensors, fpl0: Flightplan, lastactiveWaypoint: Facility | null) {
         super(bus, coreSettingsOf(userSettings), sensors, fpl0, lastactiveWaypoint);
@@ -309,7 +299,8 @@ export interface CtrPageState {
 export interface AirspaceListResult {
     routeKey: string;
     esa: number | null;
-    areas: { name: string, type: BoundaryType }[];
+    /** Each area's name and type as the list shows them (#582: a TMA or CTA by its stem) */
+    areas: { name: string, type: string }[];
 }
 
 export interface TriAirspaceState {
@@ -530,10 +521,8 @@ export class VolatileMemory {
         this.navPage.superNav5ActualRange = 40;
         this.navPage.isSelfTestApproved = false; //Every power-on runs the self-test again (#330)
         this.navPage.rollSteeringLatch = null; //A turn chosen before the power-off is not kept (#100)
-        //#412: the power-off dropped the airspace messages, so the areas they stood for are forgotten too and the first check
-        //of the power-on posts them again when their condition still holds
-        this.navPage.airspaceWarned.clear();
-        this.navPage.airspaceEntered.clear();
+        //#412: the airspace messages and their areas are ended and forgotten by navPage.resetForPowerOn above, so that the
+        //first check of the power-on posts them again when their condition still holds
 
         this.calPage.cal6TimeZ = null;
         this.calPage.cal6FromTimezone = null;

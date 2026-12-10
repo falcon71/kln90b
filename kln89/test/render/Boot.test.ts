@@ -166,7 +166,7 @@ describe('the boot waits for the last active waypoint (spec of session 8b, secti
             facilities: testDatabase(),
             beforeInit: core => core.bus.getSubscriber<PropsReadyEvent>().on('propsReady').handle(p => props = p),
         });
-        expect(messages(props!)).toEqual([['WPT ZZZ Deleted']]);
+        expect(messages(props!)).toEqual([['WPT   ZZZ Deleted']]);
         expect(props!.memory.nav.startPageWaypoint).toBeNull();
     });
 });

@@ -1,7 +1,7 @@
 import {EventBus, Facility, HEventPublisher, SimVarValueType, UserSettingManager} from "@microsoft/msfs-sdk";
 import {PowerSupply} from "@klncore/PowerSupply";
 import {AudioGenerator} from "@klncore/services/AudioGenerator";
-import {TickController} from "@klncore/TickController";
+import {CalcTickable, TickController} from "@klncore/TickController";
 import {BrightnessManager} from "./services/BrightnessManager";
 import {ErrorEvent, reportErrors} from "@klncore/ErrorEvent";
 import {PanelXmlErrorEvent} from "./controls/PanelXmlErrorPage";
@@ -93,6 +93,10 @@ import {LastWaypoints} from "./data/LastWaypoints";
 import {Trip} from "./data/Trip";
 import {CalTimers} from "./data/CalTimers";
 import {greatCircleNm} from "./data/ReferenceMeasure";
+import {AirspaceAlert} from "@klncore/data/navdata/AirspaceAlert";
+import {kln89AirspaceTexts} from "./data/navdata/AirspaceAlertTexts";
+import {DatabaseOutOfDateMessage} from "@klncore/data/navdata/DatabaseOutOfDateMessage";
+import {BadGeometryMessage, RaimNotAvailableMessage} from "@klncore/data/ReceiverIntegrityMessages";
 
 /**
  * The key codes of the plus and the minus key of the main block, which the sim's KeyCode does not name. They are the
@@ -103,6 +107,13 @@ const KEY_MAIN_MINUS = 189;
 
 /** The largest fuel on board, reserve and full fuel quantity: four digits (IM 2-62) */
 const MAX_FUEL = 9999;
+
+/** B-2: the data base message's text as the KLN 89 trainer's program has it (design of session 17, section 8) */
+const DATABASE_OUTDATED_TEXT: readonly string[] = ['Data base Outdated', 'All Data Must Be', 'Confirmed Before Use'];
+/** B-5: the RAIM message's text as the KLN 89 trainer's program has it */
+const RAIM_NOT_AVAILABLE_TEXT: readonly string[] = ['RAIM Not Available', 'Cross Check Position'];
+/** B-2: the geometry message's text as the KLN 89 trainer's program has it; OTH 1 shows the EPE (3-63) */
+const BAD_GEOMETRY_TEXT: readonly string[] = ['Bad Satellite Geometry', 'See EPE on OTH 1 page'];
 
 /** How often the pending facility calls are looked at, in ms */
 const PENDING_CHECK_MS = 1000;
@@ -450,6 +461,9 @@ export class KLN89BCore {
         //Set only around the power supply's forced power-on of a start with the engine running, so that this one power-on
         //skips the start-up; a later power-on by the knob runs it
         let forcingReadyToUse = false;
+        //B-5: whether the side of the effective date of a start with the engine running waits for its forced fix, which
+        //replaces the stored clock's date (forcedFixSide below)
+        let forcedFixSidePending = false;
         this.powerSupply = new PowerSupply({
             bus: this.bus,
             userSettings: userSettingManager,
@@ -478,6 +492,7 @@ export class KLN89BCore {
             onPowerOff: () => {
                 try {
                     recordedPowerOn = null;
+                    forcedFixSidePending = false;
                     //An answer of the last waypoints that comes while the unit is off changes nothing
                     lastWaypoints?.onPowerOff();
                     //A message describes the power-on in which it was posted (MessageHandler.clear)
@@ -514,6 +529,7 @@ export class KLN89BCore {
             //transition. Only after the power-on has returned: its power event resets the receiver and cancels a
             //forced acquisition asked before. The SDK delays it until the satellites are loaded
             gps.gpsSatComputer.acquireAndUseSatellites();
+            forcedFixSidePending = true;
             //The fuel computer reads the stored fuel on board at that power-on; a flight that starts with the engine running
             //takes the aircraft's actual fuel in its place, as the pilot's entry. A transmitted fuel on board is read at the tick
             const fuelSettings = planeSettings.input.fuelComputer;
@@ -606,6 +622,10 @@ export class KLN89BCore {
         //The five nearest special use airspaces, around the same position, with a boundary session of their own (3-30)
         const nearestSua = new NearestSuaList(facilityLoader, () => gps.coords);
         reportErrors(nearestSua.init(), this.bus);
+        //3-69, 3-70: the core's airspace alert with the KLN 89's texts, its state on the engine's (memory.nav, cleared at a
+        //power-on); its search sessions open in the background as the SUA list's
+        const airspaceAlert = new AirspaceAlert(userSettingManager, gps, airdata, memory.nav, this.messageHandler, facilityLoader, kln89AirspaceTexts(unitFormat));
+        reportErrors(airspaceAlert.init(), this.bus);
 
         //ALT 2's VNAV (4-17 to 4-21), over the engine's state and FPL 0. Its from altitude is the indicated altitude while the
         //unit has an altitude input, else the one entered on ALT 2 (4-17 note)
@@ -632,6 +652,18 @@ export class KLN89BCore {
         //3-67: the bus voltage monitor; its message is lasting and computed in its tick, before the handler reads it
         const busMonitor = new BusMonitor(planeSettings, interconnect, userSettingManager.getSetting('busAlertEnabled'), () => gps.timeZulu.getTimestamp());
         this.messageHandler.persistentMessages.push(busMonitor.message);
+        //The data base of the navdata's cycle, read against the clock (2-3)
+        const database = new Database(() => clock.now());
+        //The messages of appendix B over the data base and the receiver (design of session 17, section 9), the core's with
+        //the texts of the trainer's program. Their conditions are computed in the calculation tick, right before the
+        //message handler asks them, as the KLN 90B ticks them: `Data base Outdated` (B-2) when the data base expires while
+        //the unit is on (#175), `RAIM Not Available` (B-5) and `Bad Satellite Geometry` (B-2) after more than 10 s
+        const receiverMessages = [
+            new DatabaseOutOfDateMessage([...DATABASE_OUTDATED_TEXT], () => database),
+            new RaimNotAvailableMessage([...RAIM_NOT_AVAILABLE_TEXT], gps, memory.nav),
+            new BadGeometryMessage([...BAD_GEOMETRY_TEXT], gps, memory.nav),
+        ];
+        this.messageHandler.persistentMessages.push(...receiverMessages);
 
         const readyProps: PageProps = {
             bus: this.bus,
@@ -646,7 +678,7 @@ export class KLN89BCore {
             airdata: airdata,
             fuelComputer: fuelComputer,
             indicator: indicator,
-            database: new Database(() => clock.now()),
+            database: database,
             facilityLoader: facilityLoader,
             facilityRepository: facilityRepository,
             referenceAirport: new ReferenceAirportSearch(facilityLoader, magvar),
@@ -678,10 +710,23 @@ export class KLN89BCore {
             planeSettings.approval !== Approval.VFR && !planeSettings.input.altimeterInterfaced);
         this.messageHandler.persistentMessages.push(...modeMessages.messages());
 
+        //B-5: a start with the engine running shows no Initialization page, so its side of the effective date is taken at
+        //the end of its boot (design of session 17, section 9), once the forced fix has replaced the stored clock's date:
+        //the side the unit runs on. In the first calculation after the fix, which no SET 2 entry can precede
+        const forcedFixSide: CalcTickable = {
+            tick: () => {
+                if (forcedFixSidePending && gps.hadFixSincePowerOn) {
+                    forcedFixSidePending = false;
+                    memory.dbEffectiveAtPowerOn = database.isEffective();
+                }
+            },
+        };
+
         //The navigation engine after the inputs and the nearest lists, in the KLN 90B's order, then NAV 3's flight timer, the
         //course messages and the messages; the D-bar output at 16 Hz
         this.tickController.addCalculations([
             new InputsTick(indicator, gps, airdata, fuelComputer, magvar),
+            forcedFixSide,
             busMonitor,
             //CAL 3's Elapsed and the alarm's expiry right after the receiver has stepped the clock (design of session 15, section 9)
             calTimers,
@@ -694,6 +739,8 @@ export class KLN89BCore {
             new NearestStateTick(nearestLists, memory),
             modeController,
             new NavCalculator(sensors, memory.nav, magvar, userSettingManager, modeController, planeSettings),
+            //3-69: after the engine, so that it sees this second's mode, and before the message handler
+            airspaceAlert,
             //After the engine, so that VNAV reads this second's distances (design of session 14, section 9.3)
             vnav,
             //4-19 step 7: the alert after VNAV, before the message handler
@@ -703,6 +750,7 @@ export class KLN89BCore {
             new FlightTimer(gps, clock, memory.flightTimer),
             courseMessage,
             modeMessages,
+            ...receiverMessages,
             this.messageHandler,
         ], [
             new SignalOutputFillterTick(navOutputs),
@@ -712,6 +760,9 @@ export class KLN89BCore {
         //last power-on left. Ends when the saved last waypoints of the waypoint pages have answered
         bootPowerOn = evt => {
             memory.reset(evt);
+            //B-5: the side of the effective date the date of the power-on lies on; the Initialization page's `Ok?` takes it
+            //again from the date it approves (design of session 17, section 9)
+            memory.dbEffectiveAtPowerOn = database.isEffective();
             //No course message for a Direct To kept over a short power-off (design of session 8b, section 7.5)
             courseMessage.onPowerOn();
             if (this.selfTestFailurePending) {

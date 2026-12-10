@@ -6,7 +6,7 @@ import {roundBearing} from "./Coordinates";
 import {NavMath} from "@microsoft/msfs-sdk";
 import {NavMode, NavPageState, VolatileMemory} from "./VolatileMemory";
 import {Battery} from "../failures/Battery";
-import {Database} from "@klncore/data/navdata/Database";
+import {DatabaseOutOfDateMessage} from "@klncore/data/navdata/DatabaseOutOfDateMessage";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {PageManager} from "../pages/PageManager";
 import {MainPage} from "../pages/MainPage";
@@ -14,7 +14,7 @@ import {AltPage} from "../pages/left/AltPage";
 import {Message} from "@klncore/data/MessageHandler";
 import {isBaroTransmitted, KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {SustainedCondition} from "@klncore/data/SustainedCondition";
-import {Raim, raimStatus} from "@klncore/gps/GpsSolution";
+import {BadGeometryMessage, RaimNotAvailableMessage, RAIM_MESSAGE_DELAY, RAIM_NOT_AVAILABLE, raimLost} from "@klncore/data/ReceiverIntegrityMessages";
 import {halForMode} from "@klncore/services/ModeController";
 import {GPS} from "@klncore/gps/Gps";
 import {FailureDetector} from "../failures/FailureDetector";
@@ -29,22 +29,26 @@ import {formatReceiverCode, ReceiverErrors} from "@klncore/gps/failures/Receiver
  */
 export const COURSE_MESSAGE_DELAY = 12_000;
 
-/**
- * How long the RAIM and satellite geometry conditions must hold before their messages show: more than 10 s. The Pilot's
- * Guide gives no time for it (the messages are on B-1 and B-3): the 10 s are our own choice, so that a short dropout of a
- * satellite posts nothing. The count is in GPS time, which stands still while the sim is paused and starts again at a jump
- * of the clock
- */
-export const RAIM_MESSAGE_DELAY = 10_000;
+/** The KLN 90B's texts of the data base and RAIM messages (B-1, B-2, B-3) */
+export const KLN90B_DATABASE_OUT_OF_DATE_TEXT = ["DATA BASE OUT OF DATE", "ALL DATA MUST BE", "CONFIRMED BEFORE USE"];
+export const KLN90B_RAIM_NOT_AVAILABLE_TEXT = ["RAIM NOT AVAILABLE", "CROSS CHECK POSITION"];
+export const KLN90B_BAD_GEOMETRY_TEXT = ["BAD SATELLITE GEOMETRY", "SEE EPE ON STA 2 PAGE"];
 
-export function buildPersistentMessages(props: PageProps): Message[] {
+/** The messages that compute their condition in a calculation tick, built by the unit and ticked right before the message handler */
+export interface IntegrityMessages {
+    readonly databaseOutOfDate: DatabaseOutOfDateMessage;
+    readonly raimNotAvailable: RaimNotAvailableMessage;
+    readonly badGeometry: BadGeometryMessage;
+}
+
+export function buildPersistentMessages(props: PageProps, integrity: IntegrityMessages): Message[] {
     return [
         new AltitudeFailMessage(props.planeSettings, props.failureDetector),
         new BatteryLowMessage(props.battery, props.memory),
         new ReceiverHardwareMessage(props.memory, props.sensors.in.gps.failures.receiverErrors),
         ...FAILURE_CATALOG.filter(d => d.message !== null).map(d => new FailureMessage(d.key, [...d.message!], props.failureDetector)),
         new ArmGPSApproachMessage(props.memory.navPage),
-        new DatabaseOutOfDateMessage(props.database),
+        integrity.databaseOutOfDate,
         new IfRequiredSelectObsMessage(props.memory.navPage, props.modeController),
         new MagvarMessage(props.magvar, props.memory.navPage),
         new Obs200NMMessage(props.memory.navPage, props.modeController),
@@ -54,8 +58,8 @@ export function buildPersistentMessages(props: PageProps): Message[] {
         new AdjustCourseToMessage(props.sensors, props.modeController, props.memory.navPage, props.planeSettings),
         new AdjustCourseMessage(props.sensors, props.memory.navPage, props.planeSettings),
         new SatelliteCoverageMessage(props.sensors.in.gps),
-        new RaimNotAvailableMessage(props.sensors.in.gps, props.memory.navPage),
-        new BadGeometryMessage(props.sensors.in.gps, props.memory.navPage),
+        integrity.raimNotAvailable,
+        integrity.badGeometry,
         new BadGeometryApproachMessage(props.sensors.in.gps, props.memory.navPage),
         new RaimPositionErrorMessage(props.sensors.in.gps, props.memory.navPage),
         new AprModeInhibitedMessage(props.memory.navPage),
@@ -345,48 +349,6 @@ class ArmGPSApproachMessage implements Message {
     }
 }
 
-/**
- * B-2: posted when the data base becomes out of date while the unit is on: a date entered on SET 2 or the self-test
- * page, the GPS correcting the date, or the end of the data base passing in flight. It is the only source of this
- * message (#175).
- */
-class DatabaseOutOfDateMessage implements Message {
-
-    public message: string[] = ["DATA BASE OUT OF DATE", "ALL DATA MUST BE", "CONFIRMED BEFORE USE"];
-    public seen: boolean = false;
-    private wasValid: boolean = false;
-    private latched: boolean = false;
-
-    constructor(private readonly daabase: Database) {
-    }
-
-
-    public isConditionValid(): boolean {
-        const dbValidNow = this.daabase.isAiracCurrent();
-        if (this.wasValid && !dbValidNow) {
-            //3-16: it stays until the pilot has read it. MessageHandler.tick asks a listed message twice per tick, so the
-            //change from current to expired sets a latch instead of being the condition itself (#175)
-            this.latched = true;
-        }
-        this.wasValid = dbValidNow;
-
-        if (this.seen) {
-            //Gone once read; only a new change from current to expired brings it back (KLN 89 trainer, 2026-10-18)
-            this.latched = false;
-        }
-
-        return this.latched;
-    }
-
-    public onPowerOff(): void {
-        //A date already past the end at power-up posts nothing (KLN 89 trainer, 2026-10-18), so the next power-on
-        //starts as the first one did (#175)
-        this.latched = false;
-        this.wasValid = false;
-    }
-}
-
-
 class IfRequiredSelectObsMessage implements Message {
 
     public message: string[] = ["IF REQUIRED SELECT OBS"];
@@ -510,71 +472,6 @@ class SatelliteCoverageMessage implements Message {
     public isConditionValid(): boolean {
         //#460: during a receiver failure the hardware message names the cause (design, "The #453 messages during a receiver failure")
         return !this.gps.failures.receiverFailed && this.gps.hadFixSincePowerOn && !this.gps.isValid();
-    }
-}
-
-/** The causes the RAIM messages test for, module constants so that a message check allocates nothing */
-const RAIM_NOT_AVAILABLE = (r: Raim): boolean => r !== Raim.Available;
-const RAIM_GEOMETRY = (r: Raim): boolean => r === Raim.Geometry;
-
-/**
- * Whether the position is valid and RAIM, for the alert limit of the mode (halForMode), fails for one of the causes. A unit
- * without a position has the coverage message instead, and a failed receiver neither: its hardware message names the cause
- * (#460)
- */
-function raimLost(gps: GPS, mode: NavMode, causes: (r: Raim) => boolean): boolean {
-    return !gps.failures.receiverFailed && gps.isValid() && causes(raimStatus(gps.solution, halForMode(mode)));
-}
-
-/**
- * B-3: RAIM is not available, for too few measurements (four satellites without an altitude input) or for a geometry that
- * fails the alert limit. It shows once that has held for more than RAIM_MESSAGE_DELAY of GPS time. A geometry that fails
- * the limit has the geometry message with it (BadGeometryMessage), and the approach modes have their own message
- * (BadGeometryApproachMessage). #453
- */
-class RaimNotAvailableMessage implements Message {
-
-    public readonly message: string[] = ["RAIM NOT AVAILABLE", "CROSS CHECK POSITION"];
-    public seen: boolean = false;
-    private readonly held = new SustainedCondition(RAIM_MESSAGE_DELAY);
-
-    constructor(private readonly gps: GPS, private readonly navState: NavPageState) {
-    }
-
-    public isConditionValid(): boolean {
-        const mode = this.navState.navmode;
-        //The GPS replaces its time object on some ticks, so it is read through the GPS each time. MessageHandler.tick
-        //asks twice per tick, and the time is the same for both
-        const holds = mode !== NavMode.APR_LEG && raimLost(this.gps, mode, RAIM_NOT_AVAILABLE);
-        return this.held.update(holds, this.gps.timeZulu.getTimestamp());
-    }
-
-    public onPowerOff(): void {
-        this.held.reset();
-    }
-}
-
-/**
- * B-1: the satellites are there, but their geometry does not give the alert limit of the mode, so RAIM cannot be used. It
- * comes with RaimNotAvailableMessage, which says what to do; this one says why and where to look (STA 2). #453
- */
-class BadGeometryMessage implements Message {
-
-    public readonly message: string[] = ["BAD SATELLITE GEOMETRY", "SEE EPE ON STA 2 PAGE"];
-    public seen: boolean = false;
-    private readonly held = new SustainedCondition(RAIM_MESSAGE_DELAY);
-
-    constructor(private readonly gps: GPS, private readonly navState: NavPageState) {
-    }
-
-    public isConditionValid(): boolean {
-        const mode = this.navState.navmode;
-        const holds = mode !== NavMode.APR_LEG && raimLost(this.gps, mode, RAIM_GEOMETRY);
-        return this.held.update(holds, this.gps.timeZulu.getTimestamp());
-    }
-
-    public onPowerOff(): void {
-        this.held.reset();
     }
 }
 

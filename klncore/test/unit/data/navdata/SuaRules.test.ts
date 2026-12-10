@@ -1,23 +1,14 @@
-// @vitest-environment happy-dom
 import {describe, expect, it} from 'vitest';
-import {BoundaryAltitudeType, BoundaryType, EventBus, LodBoundary} from '@microsoft/msfs-sdk';
-import {airspace} from '@klncore/testing/navdata/airspaces';
-import {groupAirspaceAreas} from '@klncore/data/navdata/AirspaceAreas';
+import {BoundaryAltitudeType, BoundaryType, LodBoundary} from '@microsoft/msfs-sdk';
+import {airspace} from '../../../../testing/navdata/airspaces';
+import {groupAirspaceAreas} from '../../../../src/data/navdata/AirspaceAreas';
 import {
-    SUA_SEARCH_FILTER, SUA_SECTOR_KEY, suaLimits, suaName, suaTypeOf, suaTypeOfArea, verticalPosition,
-} from '../../../src/data/navdata/SuaRules';
-import {UnitFormat} from '../../../src/data/UnitFormat';
-import {KLN89BUserSettings} from '../../../src/settings/KLN89BUserSettings';
+    areaStem, SUA_SEARCH_FILTER, SUA_SECTOR_KEY, suaLimitsFt, suaTypeOf, suaTypeOfArea, verticalPosition,
+} from '../../../../src/data/navdata/SuaRules';
 
 const SQUARE: [number, number][] = [[50, 0], [50, 0.2], [49.8, 0.2], [49.8, 0]];
 const NEXT_SQUARE: [number, number][] = [[50, 0.2], [50, 0.4], [49.8, 0.4], [49.8, 0.2]];
 const FL = (level: number) => level * 100;
-
-function unitFormat(altitudeUnit: 'ft' | 'm' = 'ft'): UnitFormat {
-    const settings = new KLN89BUserSettings(new EventBus());
-    settings.getSetting('altitudeUnit').set(altitudeUnit);
-    return new UnitFormat(settings);
-}
 
 function areaOf(...facilities: ReturnType<typeof airspace>[]) {
     return groupAirspaceAreas(facilities.map(facility => new LodBoundary(facility)), undefined, SUA_SECTOR_KEY)[0];
@@ -136,80 +127,7 @@ describe('grouping with SUA_SECTOR_KEY', () => {
             airspace('LONDON TMA 2', BoundaryType.ClassD, NEXT_SQUARE, {maxFt: FL(195)}));
         expect(area.sectors.length).toBe(2);
         expect(suaTypeOfArea(area)).toBe('TMA');
-        expect(suaName(area)).toBe('LONDON');
         expect(area.key).toBe('TMA|LONDON');
-    });
-});
-
-describe('suaName', () => {
-    it('drops a trailing word that repeats the type', () => {
-        expect(suaName(areaOf(airspace('TRUMAN A MOA', BoundaryType.MOA, SQUARE)))).toBe('TRUMAN A');
-    });
-
-    it('keeps a name that does not end in its type', () => {
-        expect(suaName(areaOf(airspace('R-4501E', BoundaryType.Restricted, SQUARE)))).toBe('R-4501E');
-    });
-
-    it('cuts a long name to 16 cells in the unit character set', () => {
-        expect(suaName(areaOf(airspace('ABCDEFGHIJKLMNOPQRST', BoundaryType.Warning, SQUARE)))).toBe('ABCDEFGHIJKLMNOP');
-        expect(suaName(areaOf(airspace('abc, d.e', BoundaryType.Warning, SQUARE)))).toBe('ABC DE');
-    });
-
-    it('keeps the type word when it is the whole name', () => {
-        expect(suaName(areaOf(airspace('MOA', BoundaryType.MOA, SQUARE)))).toBe('MOA');
-    });
-});
-
-describe('suaLimits, spec 7.1', () => {
-    it('shows a Class B as below its ceiling', () => {
-        expect(suaLimits(areaOf(airspace('KANSAS CITY', BoundaryType.ClassB, SQUARE, {minFt: 0, maxFt: 8000})), unitFormat())).toBe('Below 8000ft');
-    });
-
-    it('shows a cylinder by the highest ceiling of its sectors', () => {
-        const area = areaOf(
-            airspace('KANSAS CITY', BoundaryType.ClassB, SQUARE, {minFt: 0, maxFt: 8000}),
-            airspace('KANSAS CITY', BoundaryType.ClassB, NEXT_SQUARE, {minFt: 3000, maxFt: 12000}));
-        expect(suaLimits(area, unitFormat())).toBe('Below 12000ft');
-    });
-
-    it('shows a floor at the surface and a ceiling MSL as below', () => {
-        const area = areaOf(airspace('R-1', BoundaryType.Restricted, SQUARE, {minFt: 0, minType: BoundaryAltitudeType.AGL, maxFt: 4300}));
-        expect(suaLimits(area, unitFormat())).toBe('Below 4300ft');
-    });
-
-    it('shows a floor MSL and an unlimited ceiling as above', () => {
-        const area = areaOf(airspace('R-1', BoundaryType.Restricted, SQUARE, {minFt: 7000, maxFt: 0, maxType: BoundaryAltitudeType.Unlimited}));
-        expect(suaLimits(area, unitFormat())).toBe('Above 7000ft');
-    });
-
-    it('shows floor and ceiling MSL as both', () => {
-        expect(suaLimits(areaOf(airspace('R-1', BoundaryType.Restricted, SQUARE, {minFt: 1000, maxFt: 17999})), unitFormat())).toBe('1000ft-17999ft');
-    });
-
-    it('is blank from the surface to unlimited', () => {
-        const area = areaOf(airspace('R-1', BoundaryType.Restricted, SQUARE, {
-            minFt: 0, minType: BoundaryAltitudeType.AGL, maxFt: 0, maxType: BoundaryAltitudeType.Unlimited,
-        }));
-        expect(suaLimits(area, unitFormat())).toBe('');
-    });
-
-    it('counts a floor stored MSL at 0 ft as the surface', () => {
-        const below = areaOf(airspace('R-4501A', BoundaryType.Restricted, SQUARE, {minFt: 0, maxFt: 2199}));
-        expect(suaLimits(below, unitFormat())).toBe('Below 2199ft');
-        const open = areaOf(airspace('R-4501B', BoundaryType.Restricted, SQUARE, {minFt: 0, maxFt: 0, maxType: BoundaryAltitudeType.Unlimited}));
-        expect(suaLimits(open, unitFormat())).toBe('');
-    });
-
-    it('is blank for a cylinder with a ceiling above ground in one sector', () => {
-        const area = areaOf(
-            airspace('KANSAS CITY', BoundaryType.ClassB, SQUARE, {maxFt: 8000}),
-            airspace('KANSAS CITY', BoundaryType.ClassB, NEXT_SQUARE, {maxFt: 1000, maxType: BoundaryAltitudeType.AGL}));
-        expect(suaLimits(area, unitFormat())).toBe('');
-    });
-
-    it('writes the altitudes in meters of SET 8', () => {
-        expect(suaLimits(areaOf(airspace('KANSAS CITY', BoundaryType.ClassB, SQUARE, {minFt: 0, maxFt: 8000})), unitFormat('m'))).toBe('Below 2438m');
-        expect(suaLimits(areaOf(airspace('R-1', BoundaryType.Restricted, SQUARE, {minFt: 1000, maxFt: 17999})), unitFormat('m'))).toBe('305m-5486m');
     });
 });
 
@@ -259,5 +177,64 @@ describe('verticalPosition, spec 6.4', () => {
     it('takes the cylinder as unlimited when a sector has a ceiling above ground', () => {
         const area = areaOf(airspace('KANSAS CITY', BoundaryType.ClassB, SQUARE, {maxFt: 1000, maxType: BoundaryAltitudeType.AGL}));
         expect(verticalPosition(area, 15000)).toBe('inside');
+    });
+
+    it('stretches the limits by the buffer both ways (KLN 89 3-70)', () => {
+        const area = areaOf(airspace('TRUMAN A MOA', BoundaryType.MOA, SQUARE, {minFt: 5000, maxFt: 12000}));
+        expect(verticalPosition(area, 4000, 1000)).toBe('inside');
+        expect(verticalPosition(area, 13000, 1000)).toBe('inside');
+        expect(verticalPosition(area, 3999, 1000)).toBe('below');
+        expect(verticalPosition(area, 13001, 1000)).toBe('above');
+        expect(verticalPosition(area, 3999)).toBe('below');
+        expect(verticalPosition(area, 12001)).toBe('above');
+    });
+
+    it('stretches a cylinder\'s ceiling by the buffer and leaves a limit that is none', () => {
+        const cylinder = areaOf(airspace('KANSAS CITY', BoundaryType.ClassB, SQUARE, {minFt: 3000, maxFt: 8000}));
+        expect(verticalPosition(cylinder, 9000, 1000)).toBe('inside');
+        expect(verticalPosition(cylinder, 9001, 1000)).toBe('above');
+        expect(verticalPosition(cylinder, -500, 1000)).toBe('inside');
+        const unlimited = areaOf(airspace('R-2', BoundaryType.Restricted, SQUARE, {minFt: 7000, maxFt: 0, maxType: BoundaryAltitudeType.Unlimited}));
+        expect(verticalPosition(unlimited, 60000, 1000)).toBe('inside');
+        expect(verticalPosition(unlimited, 5999, 1000)).toBe('below');
+        expect(verticalPosition(unlimited, 6000, 1000)).toBe('inside');
+    });
+});
+
+describe('suaLimitsFt', () => {
+    it('gives a cylinder no floor and its highest ceiling', () => {
+        const area = areaOf(
+            airspace('KANSAS CITY', BoundaryType.ClassB, SQUARE, {minFt: 0, maxFt: 8000}),
+            airspace('KANSAS CITY', BoundaryType.ClassB, NEXT_SQUARE, {minFt: 3000, maxFt: 12000}));
+        expect(suaLimitsFt(area)).toEqual({floorFt: null, ceilingFt: 12000});
+    });
+
+    it('gives a restrictive area its floor and ceiling, null for the surface and for unlimited', () => {
+        expect(suaLimitsFt(areaOf(airspace('R-1', BoundaryType.Restricted, SQUARE, {minFt: 1000, maxFt: 17999}))))
+            .toEqual({floorFt: 1000, ceilingFt: 17999});
+        expect(suaLimitsFt(areaOf(airspace('R-4501A', BoundaryType.Restricted, SQUARE, {minFt: 0, maxFt: 2199}))))
+            .toEqual({floorFt: null, ceilingFt: 2199});
+        expect(suaLimitsFt(areaOf(airspace('R-2', BoundaryType.Restricted, SQUARE, {minFt: 7000, maxFt: 0, maxType: BoundaryAltitudeType.Unlimited}))))
+            .toEqual({floorFt: 7000, ceilingFt: null});
+    });
+});
+
+// #582: both units show a TMA or CTA by its stem (KLN 89 3-30; the KLN 90B by the same rule)
+describe('areaStem', () => {
+    it('gives the words before the word of the area\'s name', () => {
+        expect(areaStem(areaOf(airspace('SAINT GERMAIN CTA 3', BoundaryType.ClassD, SQUARE, {maxFt: 4500})), 'CTA')).toBe('SAINT GERMAIN');
+    });
+
+    // The copy LTMA has the shortest name, which gives the area its name and lacks the word; the sector's name has it
+    it('takes a sector\'s name when the area\'s name lacks the word', () => {
+        const area = areaOf(
+            airspace('LONDON TMA 1', BoundaryType.ClassA, SQUARE, {maxFt: FL(195)}),
+            airspace('LTMA', BoundaryType.ClassA, SQUARE, {maxFt: FL(195)}));
+        expect(area.name).toBe('LTMA'); // Precondition
+        expect(areaStem(area, 'TMA')).toBe('LONDON');
+    });
+
+    it('is null when no name has the word', () => {
+        expect(areaStem(areaOf(airspace('KANSAS CITY', BoundaryType.ClassB, SQUARE, {maxFt: 8000})), 'TMA')).toBeNull();
     });
 });

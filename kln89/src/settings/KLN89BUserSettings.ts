@@ -230,6 +230,14 @@ export class KLN89BUserSettings extends DefaultUserSettingManager<KLN89BUserSett
                 defaultValue: -1,
             },
             {
+                name: "airspaceAlertEnabled", //SET 7: whether the airspace alert is on (3-70, the core's AirspaceAlert)
+                defaultValue: true,
+            },
+            {
+                name: "airspaceAlertBuffer", //SET 7: the airspace alert's vertical buffer in feet (3-70, the core's AirspaceAlert)
+                defaultValue: 500,
+            },
+            {
                 name: "busAlertEnabled", //SET 10: whether the bus voltage alert is on
                 defaultValue: false,
             },

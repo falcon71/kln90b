@@ -5,7 +5,7 @@ import {NavState} from '@klncore/data/NavState';
 import {ActiveWaypointChangedEvents} from '@klncore/data/flightplan/ActiveWaypoint';
 import {KLNMagvar} from '@klncore/data/navdata/KLNMagvar';
 import {ModeController} from '@klncore/services/ModeController';
-import {DEGREE, formatBearing3} from './Format';
+import {DEGREE} from './Format';
 import {isPilotDirectTo} from './PilotDirectTo';
 
 /** B-3: the message comes when the desired track changes by more than this, in degrees */
@@ -46,11 +46,12 @@ class GpsCourseMessage implements Message {
     }
 
     public update(magvar: KLNMagvar): void {
-        //Rounded as NAV 1's line 3 shows the DTK
+        //Rounded as NAV 1's line 3 shows the DTK, and not padded: `%u` of the trainer's program (0x59CE5 of Kln89.exe;
+        //the trainer, 2026-12-10: `GPS Course is 30` with the degree sign; design of session 17, section 11)
         const whole = Math.round(magvar.trueToMag(this.trackTrue)) % 360;
         if (whole !== this.shown) {
             this.shown = whole;
-            this.message[0] = `GPS Course is ${formatBearing3(whole)}${DEGREE}`;
+            this.message[0] = `GPS Course is ${whole}${DEGREE}`;
         }
     }
 }
