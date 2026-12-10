@@ -1,13 +1,12 @@
-import {BadGeometryMessage, RaimNotAvailableMessage} from '@klncore/data/ReceiverIntegrityMessages';
-import {DatabaseOutOfDateMessage} from '@klncore/data/navdata/DatabaseOutOfDateMessage';
 import {
     AprModeInhibitedMessage,
-    ArmGPSApproachMessage,
     BadGeometryApproachMessage,
-    IfRequiredSelectObsMessage,
-    PressAltToSetBaroMessage,
+    BadGeometryMessage,
     PressGpsAprMessage,
-} from '../../src/data/PersistentMessages';
+    RaimNotAvailableMessage,
+} from '@klncore/data/ReceiverIntegrityMessages';
+import {DatabaseOutOfDateMessage} from '@klncore/data/navdata/DatabaseOutOfDateMessage';
+import {ArmGPSApproachMessage, IfRequiredSelectObsMessage, PressAltToSetBaroMessage} from '../../src/data/PersistentMessages';
 import {FailureTrigger} from '../../src/failures/FailureTrigger';
 import {FailureDetector} from '../../src/failures/FailureDetector';
 import {readFileSync} from 'node:fs';

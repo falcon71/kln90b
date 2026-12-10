@@ -1,7 +1,16 @@
 import {describe, expect, it} from 'vitest';
-import {BadGeometryMessage, RaimNotAvailableMessage} from '../../../src/data/ReceiverIntegrityMessages';
+import {
+    AprModeInhibitedMessage,
+    BadGeometryApproachMessage,
+    BadGeometryMessage,
+    PressGpsAprMessage,
+    RAIM_MESSAGE_DELAY,
+    RaimNotAvailableMessage,
+} from '../../../src/data/ReceiverIntegrityMessages';
 import {NavMode, NavState} from '../../../src/data/NavState';
 import {GPS} from '../../../src/gps/Gps';
+import {GpsGeometry} from '../../../src/gps/GpsSolution';
+import {FakeNav, fakeNav} from '../../../testing/nav/fakeNav';
 
 // The alert limit follows the flight phase (halForMode: 2 NM en route, 1 NM armed, 0.3 NM in the approach) and HPL =
 // max slope x 5 m x 5.3 (GpsSolution.ts). KLN 90B B-1 and B-3, KLN 89 B-2 and B-5. #453
@@ -149,5 +158,124 @@ describe('RaimNotAvailableMessage and BadGeometryMessage (#453)', () => {
         m.geometry.onPowerOff();
         expect(m.raim.isConditionValid()).toBe(false);
         expect(run(w, m, 5).raim).toBe(false);
+    });
+});
+
+// The approach messages of the receiver over the core's fake navigation (testing/nav/fakeNav.ts): its NavState and its
+// stub GPS, whose solution and time the test sets. The engine itself is not ticked: the messages read only the state
+// it writes, and the test writes that state directly
+describe('the approach messages of the receiver over the fake navigation', () => {
+    /** HPL 40 x 5 m x 5.3 = 0.57 NM: RAIM fails the 0.3 NM of the approach and holds the 1 NM of the armed approach */
+    const LOST_FOR_APPROACH: GpsGeometry = {
+        valid: true, satellites: 6, altitudeAided: false, measurements: 6, hdop: 1, cNorth: 0.5, cEast: 0.5, epeNm: 0.01, maxSlope: 40,
+    };
+
+    function approachNav(navmode: NavMode, solution: GpsGeometry) {
+        const nav = fakeNav({lat: 47, lon: 8, groundspeed: 120, trackTrue: 90});
+        nav.state.navmode = navmode;
+        (nav.gps as { solution: GpsGeometry }).solution = solution;
+        const gps = nav.gps as unknown as GPS;
+        return {nav, message: new BadGeometryApproachMessage(['T'], gps, nav.state)};
+    }
+
+    /** One tick per second of the stub's GPS time, and the answer after the last */
+    function runFor(nav: FakeNav, message: BadGeometryApproachMessage, seconds: number): boolean {
+        for (let i = 0; i < seconds; i++) {
+            nav.gps.timeZulu.setTimestamp(nav.gps.timeZulu.getTimestamp() + 1000);
+            message.tick();
+        }
+        return message.isConditionValid();
+    }
+
+    it('BadGeometryApproachMessage takes the message text first, as the unit gives it', () => {
+        expect(approachNav(NavMode.APR_LEG, LOST_FOR_APPROACH).message.message).toEqual(['T']);
+    });
+
+    // KLN 90B B-1, KLN 89 B-2: in the approach active mode. The first tick starts the count, so the condition has held
+    // 10 s after 11 ticks and more than 10 s after 12
+    it('BadGeometryApproachMessage shows in APR-LEG once RAIM for 0.3 NM has been lost for more than RAIM_MESSAGE_DELAY (KLN 90B B-1, KLN 89 B-2)', () => {
+        expect(RAIM_MESSAGE_DELAY).toBe(10_000);
+        const {nav, message} = approachNav(NavMode.APR_LEG, LOST_FOR_APPROACH);
+        expect(runFor(nav, message, 11)).toBe(false);
+        expect(runFor(nav, message, 1)).toBe(true);
+    });
+
+    it('BadGeometryApproachMessage shows for too few measurements in APR-LEG too (#453)', () => {
+        const {nav, message} = approachNav(NavMode.APR_LEG, {...LOST_FOR_APPROACH, maxSlope: 1, measurements: 4});
+        expect(runFor(nav, message, 12)).toBe(true);
+    });
+
+    it('BadGeometryApproachMessage does not show with RAIM available in APR-LEG (KLN 90B B-1, KLN 89 B-2)', () => {
+        const {nav, message} = approachNav(NavMode.APR_LEG, {...LOST_FOR_APPROACH, maxSlope: 1});
+        expect(runFor(nav, message, 30)).toBe(false);
+    });
+
+    // KLN 90B B-1, KLN 89 B-2: only in the approach active mode; outside it the en route messages say it
+    it('BadGeometryApproachMessage does not show outside APR-LEG, even with RAIM lost (KLN 90B B-1, KLN 89 B-2)', () => {
+        for (const mode of [NavMode.ENR_LEG, NavMode.ENR_OBS, NavMode.ARM_LEG, NavMode.ARM_OBS]) {
+            const {nav, message} = approachNav(mode, {...LOST_FOR_APPROACH, measurements: 4});
+            expect(runFor(nav, message, 30)).toBe(false);
+        }
+    });
+
+    it('BadGeometryApproachMessage computes in tick and starts its count again after the power-off (characterization)', () => {
+        const {nav, message} = approachNav(NavMode.APR_LEG, LOST_FOR_APPROACH);
+        expect(runFor(nav, message, 12)).toBe(true);
+        nav.state.navmode = NavMode.ARM_LEG;
+        expect(message.isConditionValid()).toBe(true); // Not ticked: asking changes nothing
+        nav.state.navmode = NavMode.APR_LEG;
+        message.onPowerOff();
+        expect(message.isConditionValid()).toBe(false);
+        expect(runFor(nav, message, 5)).toBe(false);
+    });
+
+    // KLN 90B B-3, KLN 89 B-5 and 5-27: the last check of the ACTV gate refused the switch
+    it('AprModeInhibitedMessage follows aprIntegrityInhibit, read in tick (KLN 90B B-3, KLN 89 B-5)', () => {
+        const nav = fakeNav({lat: 47, lon: 8, groundspeed: 120, trackTrue: 90});
+        const message = new AprModeInhibitedMessage(['T'], nav.state);
+        expect(message.message).toEqual(['T']);
+        message.tick();
+        expect(message.isConditionValid()).toBe(false);
+        nav.state.aprIntegrityInhibit = true;
+        expect(message.isConditionValid()).toBe(false); // Not ticked yet
+        message.tick();
+        expect(message.isConditionValid()).toBe(true);
+        nav.state.aprIntegrityInhibit = false;
+        message.tick();
+        expect(message.isConditionValid()).toBe(false);
+    });
+
+    it('AprModeInhibitedMessage does not show for the integrity flag alone (KLN 90B B-3, KLN 89 B-5)', () => {
+        const nav = fakeNav({lat: 47, lon: 8, groundspeed: 120, trackTrue: 90});
+        const message = new AprModeInhibitedMessage(['T'], nav.state);
+        nav.state.integrityFlag = true;
+        nav.state.aprIntegrityInhibit = false;
+        message.tick();
+        expect(message.isConditionValid()).toBe(false);
+    });
+
+    // KLN 90B B-3, KLN 89 B-5 and 5-29: the navigation is flagged in the approach for integrity
+    it('PressGpsAprMessage follows integrityFlag, read in tick (KLN 90B B-3, KLN 89 B-5)', () => {
+        const nav = fakeNav({lat: 47, lon: 8, groundspeed: 120, trackTrue: 90});
+        const message = new PressGpsAprMessage(['T'], nav.state);
+        expect(message.message).toEqual(['T']);
+        message.tick();
+        expect(message.isConditionValid()).toBe(false);
+        nav.state.integrityFlag = true;
+        expect(message.isConditionValid()).toBe(false); // Not ticked yet
+        message.tick();
+        expect(message.isConditionValid()).toBe(true);
+        nav.state.integrityFlag = false;
+        message.tick();
+        expect(message.isConditionValid()).toBe(false);
+    });
+
+    it('PressGpsAprMessage does not show for the refused ACTV gate alone (KLN 90B B-3, KLN 89 B-5)', () => {
+        const nav = fakeNav({lat: 47, lon: 8, groundspeed: 120, trackTrue: 90});
+        const message = new PressGpsAprMessage(['T'], nav.state);
+        nav.state.aprIntegrityInhibit = true;
+        nav.state.integrityFlag = false;
+        message.tick();
+        expect(message.isConditionValid()).toBe(false);
     });
 });

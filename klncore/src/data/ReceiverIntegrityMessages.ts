@@ -88,3 +88,79 @@ export class BadGeometryMessage implements Message, CalcTickable {
         this.condition = false;
     }
 }
+
+/**
+ * KLN 90B B-1, KLN 89 B-2: in the approach active mode (the 0.3 NM alert limit) the one message says both: the geometry
+ * and the missing RAIM, for too few measurements as well as for a geometry that fails the limit. It shows once that
+ * has held for more than RAIM_MESSAGE_DELAY of GPS time. Moved from the KLN 90B in session 19a of the KLN 89. #453
+ */
+export class BadGeometryApproachMessage implements Message, CalcTickable {
+
+    public seen: boolean = false;
+    private condition: boolean = false;
+    private readonly held = new SustainedCondition(RAIM_MESSAGE_DELAY);
+
+    constructor(public readonly message: string[], private readonly gps: GPS, private readonly navState: NavState) {
+    }
+
+    public tick(): void {
+        const mode = this.navState.navmode;
+        //The GPS replaces its time object on some ticks, so it is read through the GPS each time
+        const holds = mode === NavMode.APR_LEG && raimLost(this.gps, mode, RAIM_NOT_AVAILABLE);
+        this.condition = this.held.update(holds, this.gps.timeZulu.getTimestamp());
+    }
+
+    public isConditionValid(): boolean {
+        return this.condition;
+    }
+
+    public onPowerOff(): void {
+        this.held.reset();
+        this.condition = false;
+    }
+}
+
+/**
+ * KLN 90B B-3 and 6-20, KLN 89 B-5 and 5-27: the last ACTV check refused the switch, because RAIM is not available now
+ * or not predicted at the FAF or the MAP (ModeController.checkApproachIntegrity). It leaves once ACTV succeeds, the unit
+ * leaves ARM, or the gate stops checking (the FAF no longer active, or more than 2 NM from it): our own call for the
+ * end, the design of #453 (5.4). Moved from the KLN 90B in session 19a of the KLN 89. #453
+ */
+export class AprModeInhibitedMessage implements Message, CalcTickable {
+
+    public seen: boolean = false;
+    private condition: boolean = false;
+
+    constructor(public readonly message: string[], private readonly navState: NavState) {
+    }
+
+    public tick(): void {
+        this.condition = this.navState.aprIntegrityInhibit;
+    }
+
+    public isConditionValid(): boolean {
+        return this.condition;
+    }
+}
+
+/**
+ * KLN 90B B-3 and 6-20, KLN 89 B-5 and 5-29: the navigation is flagged in APR for integrity (NavState.integrityFlag),
+ * and GPS APR brings it back for the missed approach. It leaves with the flag, however that clears. Moved from the
+ * KLN 90B in session 19a of the KLN 89. #453
+ */
+export class PressGpsAprMessage implements Message, CalcTickable {
+
+    public seen: boolean = false;
+    private condition: boolean = false;
+
+    constructor(public readonly message: string[], private readonly navState: NavState) {
+    }
+
+    public tick(): void {
+        this.condition = this.navState.integrityFlag;
+    }
+
+    public isConditionValid(): boolean {
+        return this.condition;
+    }
+}

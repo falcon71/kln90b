@@ -13,7 +13,13 @@ import {Message} from "@klncore/data/MessageHandler";
 import {CalcTickable} from "@klncore/TickController";
 import {KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {SustainedCondition} from "@klncore/data/SustainedCondition";
-import {BadGeometryMessage, RaimNotAvailableMessage, RAIM_MESSAGE_DELAY, RAIM_NOT_AVAILABLE, raimLost} from "@klncore/data/ReceiverIntegrityMessages";
+import {
+    AprModeInhibitedMessage,
+    BadGeometryApproachMessage,
+    BadGeometryMessage,
+    PressGpsAprMessage,
+    RaimNotAvailableMessage,
+} from "@klncore/data/ReceiverIntegrityMessages";
 import {halForMode} from "@klncore/services/ModeController";
 import {GPS} from "@klncore/gps/Gps";
 import {FailureDetector} from "../failures/FailureDetector";
@@ -517,36 +523,6 @@ class SatelliteCoverageMessage implements Message {
 }
 
 /**
- * B-1: in an approach mode (the 0.3 NM alert limit) the one message says both: the geometry and the missing RAIM, for too
- * few measurements as well as for a geometry that fails the limit. #453
- */
-export class BadGeometryApproachMessage implements Message, CalcTickable {
-
-    public seen: boolean = false;
-    private condition: boolean = false;
-    private readonly held = new SustainedCondition(RAIM_MESSAGE_DELAY);
-
-    constructor(public readonly message: string[], private readonly gps: GPS, private readonly navState: NavState) {
-    }
-
-    public tick(): void {
-        const mode = this.navState.navmode;
-        //The GPS replaces its time object on some ticks, so it is read through the GPS each time
-        const holds = mode === NavMode.APR_LEG && raimLost(this.gps, mode, RAIM_NOT_AVAILABLE);
-        this.condition = this.held.update(holds, this.gps.timeZulu.getTimestamp());
-    }
-
-    public isConditionValid(): boolean {
-        return this.condition;
-    }
-
-    public onPowerOff(): void {
-        this.held.reset();
-        this.condition = false;
-    }
-}
-
-/**
  * B-3: RAIM has detected a range that is wrong (the faulty satellite, #460; a spoofer's fake satellites or the altitude
  * against them, #465) by the residual test, for the alert limit of the mode (halForMode, Gps.rangeErrorDetected). No delay:
  * a detected fault is an alarm, not a dropout (design, "The faulty satellite"). The unit detects the error and does not
@@ -562,48 +538,5 @@ class RaimPositionErrorMessage implements Message {
 
     public isConditionValid(): boolean {
         return this.gps.isValid() && this.gps.rangeErrorDetected(halForMode(this.navState.navmode));
-    }
-}
-
-/**
- * B-3, 6-20: the last ACTV check refused the switch, because RAIM is not available now or not predicted at the FAF or the
- * MAP (ModeController.checkApproachIntegrity). It leaves once ACTV succeeds, the unit leaves ARM, or the gate stops
- * checking (the FAF no longer active, or more than 2 NM from it): our own call for the end, design 5.4. #453
- */
-export class AprModeInhibitedMessage implements Message, CalcTickable {
-
-    public seen: boolean = false;
-    private condition: boolean = false;
-
-    constructor(public readonly message: string[], private readonly navState: NavState) {
-    }
-
-    public tick(): void {
-        this.condition = this.navState.aprIntegrityInhibit;
-    }
-
-    public isConditionValid(): boolean {
-        return this.condition;
-    }
-}
-
-/**
- * B-3, 6-20: the navigation is flagged in APR for integrity (NavState.integrityFlag), and GPS APR brings it back for the
- * missed approach. It leaves with the flag, however that clears. #453
- */
-export class PressGpsAprMessage implements Message, CalcTickable {
-
-    public seen: boolean = false;
-    private condition: boolean = false;
-
-    constructor(public readonly message: string[], private readonly navState: NavState) {
-    }
-
-    public tick(): void {
-        this.condition = this.navState.integrityFlag;
-    }
-
-    public isConditionValid(): boolean {
-        return this.condition;
     }
 }

@@ -1,8 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {
-    AprModeInhibitedMessage,
     ArmGPSApproachMessage,
-    BadGeometryApproachMessage,
     buildPersistentMessages,
     IfRequiredSelectObsMessage,
     IntegrityMessages,
@@ -16,10 +14,15 @@ import {
     KLN90B_PRESS_GPS_APR_TEXT,
     KLN90B_RAIM_NOT_AVAILABLE_TEXT,
     PressAltToSetBaroMessage,
-    PressGpsAprMessage,
 } from '../../../src/data/PersistentMessages';
 import {isBaroTransmitted} from '../../../src/settings/KLN90BPlaneSettings';
-import {BadGeometryMessage, RaimNotAvailableMessage} from '@klncore/data/ReceiverIntegrityMessages';
+import {
+    AprModeInhibitedMessage,
+    BadGeometryApproachMessage,
+    BadGeometryMessage,
+    PressGpsAprMessage,
+    RaimNotAvailableMessage,
+} from '@klncore/data/ReceiverIntegrityMessages';
 import {DatabaseOutOfDateMessage} from '@klncore/data/navdata/DatabaseOutOfDateMessage';
 import {MessageHandler} from '@klncore/data/MessageHandler';
 import {NavMode} from '../../../src/data/VolatileMemory';

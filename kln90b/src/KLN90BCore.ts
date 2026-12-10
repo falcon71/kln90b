@@ -17,7 +17,13 @@
  *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import {BadGeometryMessage, RaimNotAvailableMessage} from "@klncore/data/ReceiverIntegrityMessages";
+import {
+    AprModeInhibitedMessage,
+    BadGeometryApproachMessage,
+    BadGeometryMessage,
+    PressGpsAprMessage,
+    RaimNotAvailableMessage,
+} from "@klncore/data/ReceiverIntegrityMessages";
 import {DatabaseOutOfDateMessage} from "@klncore/data/navdata/DatabaseOutOfDateMessage";
 import {
     DisplayComponent,
@@ -110,9 +116,7 @@ import {ModeController} from "@klncore/services/ModeController";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {
-    AprModeInhibitedMessage,
     ArmGPSApproachMessage,
-    BadGeometryApproachMessage,
     buildPersistentMessages,
     IfRequiredSelectObsMessage,
     IntegrityMessages,
@@ -126,7 +130,6 @@ import {
     KLN90B_PRESS_GPS_APR_TEXT,
     KLN90B_RAIM_NOT_AVAILABLE_TEXT,
     PressAltToSetBaroMessage,
-    PressGpsAprMessage,
 } from "./data/PersistentMessages";
 import {MainPage} from "./pages/MainPage";
 import {AltPage} from "./pages/left/AltPage";

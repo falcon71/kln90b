@@ -104,8 +104,10 @@ What is in `src/` now:
   `DatabaseOutOfDateMessage` (`data/navdata/`, #175: posted when the data base expires while the unit is on, gone once
   read; KLN 90B 3-16, KLN 89 3-17, B-2) and `data/ReceiverIntegrityMessages.ts`, `RaimNotAvailableMessage` and
   `BadGeometryMessage` en route (#453; KLN 89 B-2, B-5), each a calculation tickable that the unit ticks right before
-  its handler; all three moved from the KLN 90B in session 17 of the KLN 89, whose approach messages stay in the
-  KLN 90B until the KLN 89 needs them.
+  its handler; all three moved from the KLN 90B in session 17 of the KLN 89. The receiver's messages of the approach
+  modes joined them in session 19a: `BadGeometryApproachMessage` (approach active, KLN 90B B-1, KLN 89 B-2),
+  `AprModeInhibitedMessage` (the ACTV gate refused, `aprIntegrityInhibit`; KLN 90B B-3, KLN 89 B-5) and
+  `PressGpsAprMessage` (the integrity flag in the approach, `integrityFlag`; KLN 90B B-3, KLN 89 B-5).
 - `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with
   `KLNFacilityRepository`, the user waypoints of the unit, and `IcaoBuilder` has the ICAO conventions of the user and
   temporary waypoints. `Database` gives the cycle of the navdata: whether it is current, its expiration as a
