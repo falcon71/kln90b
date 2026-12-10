@@ -1,9 +1,9 @@
 import {GeoCircle, GeoPoint, LatLonInterface, LodBoundary, UnitType} from "@microsoft/msfs-sdk";
 import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
-import {SPECIAL_USE_AIRSPACE_FILTER} from "../data/navdata/AirspaceAlertTexts";
 import {BoundaryUtils} from "@klncore/data/navdata/BoundaryUtils";
 import {AirspaceArea, groupAirspaceAreas, intersectsArea, isInsideArea} from "@klncore/data/navdata/AirspaceAreas";
 import {isEnRouteBlock} from "@klncore/data/navdata/TerminalAirspace";
+import {SUA_SEARCH_FILTER, SUA_SECTOR_KEY, suaTypeOf} from "@klncore/data/navdata/SuaRules";
 import {NauticalMiles} from "@klncore/data/Units";
 
 
@@ -90,9 +90,11 @@ export async function airspacesAlongRoute(route: LatLonInterface[], utils: Neare
     const copiesPerLeg: LodBoundary[][] = Array.from({length: route.length - 1}, (): LodBoundary[] => []);
     const copies = new Map<number, LodBoundary>();
     for (const leg of legs) {
-        const found = await utils.getAirspaceCopies(leg.coord.lat, leg.coord.lon, UnitType.METER.convertFrom(leg.searchRadius, UnitType.NMILE), ROUTE_SEARCH_CAP, SPECIAL_USE_AIRSPACE_FILTER);
+        //#582: the core's SUA rules, as the alert's: Class A to E and the restrictive types, kept only with an SUA type, so
+        //that TMAs and CTAs are listed (3-39, 5-1) and a plain Class A, D or E and Europe's en-route blocks (#571) are not
+        const found = await utils.getAirspaceCopies(leg.coord.lat, leg.coord.lon, UnitType.METER.convertFrom(leg.searchRadius, UnitType.NMILE), ROUTE_SEARCH_CAP, SUA_SEARCH_FILTER);
         for (const copy of found) {
-            if (isEnRouteBlock(copy.facility)) { //#571
+            if (suaTypeOf(copy.facility) === null) {
                 continue;
             }
             copiesPerLeg[leg.fromIdx].push(copy);
@@ -104,7 +106,7 @@ export async function airspacesAlongRoute(route: LatLonInterface[], utils: Neare
 
     const areaOf: AirspaceArea[] = [];
     const copyList = [...copies.values()];
-    groupAirspaceAreas(copyList, areaOf);
+    groupAirspaceAreas(copyList, areaOf, SUA_SECTOR_KEY); //#582: a TMA's or CTA's sectors join by their stem
     const areaOfCopy = new Map<number, AirspaceArea>();
     for (let i = 0; i < copyList.length; i++) {
         areaOfCopy.set(copyList[i].facility.id, areaOf[i]);

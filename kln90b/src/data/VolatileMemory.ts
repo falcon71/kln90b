@@ -1,6 +1,5 @@
 import {
     AirportFacility,
-    BoundaryType,
     EventBus,
     Facility,
     FacilityClient,
@@ -300,7 +299,8 @@ export interface CtrPageState {
 export interface AirspaceListResult {
     routeKey: string;
     esa: number | null;
-    areas: { name: string, type: BoundaryType }[];
+    /** Each area's name and type as the list shows them (#582: a TMA or CTA by its stem) */
+    areas: { name: string, type: string }[];
 }
 
 export interface TriAirspaceState {

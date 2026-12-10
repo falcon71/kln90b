@@ -1,12 +1,12 @@
 import {describe, expect, it, onTestFinished, vi} from 'vitest';
-import {BitFlags, BoundaryFacility, BoundaryType, FacilityClient, FacilitySearchType, GeoPoint, LodBoundary, UnitType, UserSettingManager} from '@microsoft/msfs-sdk';
+import {BoundaryFacility, BoundaryType, FacilityClient, FacilitySearchType, GeoPoint, LodBoundary, UnitType, UserSettingManager} from '@microsoft/msfs-sdk';
 import {CoreUserSettingsTypes} from '../../../../src/settings/CoreUserSettings';
-import {AirspaceAlert, AirspaceAlertMessage, AirspaceAlertOptions, AirspaceAlertTexts, alertSearchCircle, InsideAirspaceMessage, JUMP_NM, STEP_PERIOD_MS, STEP_RADIUS_NM, stepSearchCircle} from '../../../../src/data/navdata/AirspaceAlert';
+import {AirspaceAlert, AirspaceAlertMessage, AirspaceAlertTexts, alertSearchCircle, InsideAirspaceMessage, JUMP_NM, STEP_PERIOD_MS, STEP_RADIUS_NM, stepSearchCircle} from '../../../../src/data/navdata/AirspaceAlert';
 import {NavMode, NavState} from '../../../../src/data/NavState';
 import {GPS} from '../../../../src/gps/Gps';
 import {Airdata} from '../../../../src/inputs/Airdata';
 import {MessageHandler} from '../../../../src/data/MessageHandler';
-import {DEFAULT_SECTOR_KEY, groupAirspaceAreas} from '../../../../src/data/navdata/AirspaceAreas';
+import {groupAirspaceAreas} from '../../../../src/data/navdata/AirspaceAreas';
 import {airspace} from '../../../../testing/navdata/airspaces';
 import {MemoryFacilityClient} from '../../../../testing/navdata/MemoryFacilityClient';
 import {pointFrom} from '../../../../testing/navdata/geometry';
@@ -15,12 +15,6 @@ import {startFakeClock} from '../../../../testing/sim/clock';
 const TEXTS: AirspaceAlertTexts = {
     alert: () => ['AIRSPACE ALERT:'],
     inside: () => ['INSIDE SPC USE AIRSPACE'],
-};
-const OPTIONS: AirspaceAlertOptions = {
-    filter: 0,
-    accepts: (_facility: BoundaryFacility) => true,
-    sectorKey: DEFAULT_SECTOR_KEY,
-    isCylinder: () => true,
 };
 
 // KLN 90B 3-40: the alert looks 10 minutes ahead and 2 NM around; the search covers that circle and the way flown until the next one (#570)
@@ -66,7 +60,7 @@ describe('the alert\'s messages answer from flags (3-40, #412, #523)', () => {
         const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? enabled : 500})} as unknown as UserSettingManager<CoreUserSettingsTypes>;
                 const navState = {navmode: NavMode.ENR_LEG, airspaceWarned: new Map(), airspaceEntered: new Map()} as unknown as NavState;
         const handler = new MessageHandler();
-        const alert = new AirspaceAlert(settings, gps as unknown as GPS, {} as Airdata, navState, handler, {} as FacilityClient, TEXTS, OPTIONS);
+        const alert = new AirspaceAlert(settings, gps as unknown as GPS, {} as Airdata, navState, handler, {} as FacilityClient, TEXTS);
         return {
             area, pos, alert, handler, navState,
             setEnabled: (value: boolean) => enabled = value,
@@ -224,8 +218,7 @@ describe("the alert's search circle grows in steps (KLN 90B 3-40, #583)", () => 
         const handler = new MessageHandler();
         const client = new MemoryFacilityClient([], airspaces);
         const airdata = {getIndicatedAlt: () => null} as unknown as Airdata;
-        const options: AirspaceAlertOptions = {...OPTIONS, filter: BitFlags.union(BitFlags.createFlag(BoundaryType.MOA), BitFlags.createFlag(BoundaryType.Restricted))};
-        const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, handler, client as unknown as FacilityClient, TEXTS, options);
+        const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, handler, client as unknown as FacilityClient, TEXTS);
         let second = 0;
         /** The second of each search, counted from the first tick (1) */
         const at: number[] = [];
@@ -372,7 +365,7 @@ describe('the alert after a failed search (#584)', () => {
         const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? true : 500})} as unknown as UserSettingManager<CoreUserSettingsTypes>;
         const navState = {navmode: NavMode.ENR_LEG, airspaceWarned: new Map(), airspaceEntered: new Map()} as unknown as NavState;
         const airdata = {getIndicatedAlt: () => null} as unknown as Airdata;
-        const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, new MessageHandler(), failingClient as unknown as FacilityClient, TEXTS, OPTIONS);
+        const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, new MessageHandler(), failingClient as unknown as FacilityClient, TEXTS);
         const rejections: unknown[] = [];
         const collect = (reason: unknown) => rejections.push(reason);
         // Vitest stops reporting unhandled rejections while a second listener exists; this one takes the expected one

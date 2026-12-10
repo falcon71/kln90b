@@ -3,7 +3,7 @@ import {BoundaryAltitudeType, BoundaryType, LodBoundary} from '@microsoft/msfs-s
 import {airspace} from '../../../../testing/navdata/airspaces';
 import {groupAirspaceAreas} from '../../../../src/data/navdata/AirspaceAreas';
 import {
-    SUA_SEARCH_FILTER, SUA_SECTOR_KEY, suaLimitsFt, suaTypeOf, suaTypeOfArea, verticalPosition,
+    areaStem, SUA_SEARCH_FILTER, SUA_SECTOR_KEY, suaLimitsFt, suaTypeOf, suaTypeOfArea, verticalPosition,
 } from '../../../../src/data/navdata/SuaRules';
 
 const SQUARE: [number, number][] = [[50, 0], [50, 0.2], [49.8, 0.2], [49.8, 0]];
@@ -216,5 +216,25 @@ describe('suaLimitsFt', () => {
             .toEqual({floorFt: null, ceilingFt: 2199});
         expect(suaLimitsFt(areaOf(airspace('R-2', BoundaryType.Restricted, SQUARE, {minFt: 7000, maxFt: 0, maxType: BoundaryAltitudeType.Unlimited}))))
             .toEqual({floorFt: 7000, ceilingFt: null});
+    });
+});
+
+// #582: both units show a TMA or CTA by its stem (KLN 89 3-30; the KLN 90B by the same rule)
+describe('areaStem', () => {
+    it('gives the words before the word of the area\'s name', () => {
+        expect(areaStem(areaOf(airspace('SAINT GERMAIN CTA 3', BoundaryType.ClassD, SQUARE, {maxFt: 4500})), 'CTA')).toBe('SAINT GERMAIN');
+    });
+
+    // The copy LTMA has the shortest name, which gives the area its name and lacks the word; the sector's name has it
+    it('takes a sector\'s name when the area\'s name lacks the word', () => {
+        const area = areaOf(
+            airspace('LONDON TMA 1', BoundaryType.ClassA, SQUARE, {maxFt: FL(195)}),
+            airspace('LTMA', BoundaryType.ClassA, SQUARE, {maxFt: FL(195)}));
+        expect(area.name).toBe('LTMA'); // Precondition
+        expect(areaStem(area, 'TMA')).toBe('LONDON');
+    });
+
+    it('is null when no name has the word', () => {
+        expect(areaStem(areaOf(airspace('KANSAS CITY', BoundaryType.ClassB, SQUARE, {maxFt: 8000})), 'TMA')).toBeNull();
     });
 });

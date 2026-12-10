@@ -1315,8 +1315,11 @@ active waypoint while `navmode` is an OBS mode).
 
 **Alerts:**
 
-- `AirspaceAlert` (3-39; in the core, `klncore/src/data/navdata/AirspaceAlert.ts`) takes its texts, filter and rules
-  from `AirspaceAlertTexts.ts` and uses `NearestLodBoundarySearchSession` every 10 s with `SPECIAL_USE_AIRSPACE_FILTER`.
+- `AirspaceAlert` (3-39; in the core, `klncore/src/data/navdata/AirspaceAlert.ts`) takes its texts from
+  `AirspaceAlertTexts.ts` and uses `NearestLodBoundarySearchSession` every 10 s. It applies the core's SUA rules
+  (`klncore/src/data/navdata/SuaRules.ts`, #582) itself, the KLN 89's SUA pages' too: the search asks for Class A to E and the
+  restrictive types (`SUA_SEARCH_FILTER`) and keeps a boundary only when `suaTypeOf` gives it a type, so a TMA or CTA,
+  which the sim files as a Class A to E with the word in its name, counts (3-39), and a plain Class A, D or E does not.
   It searches only the circle of the next 10 minutes (`alertSearchCircle`: centered halfway along the 10-minute track,
   radius half of it plus the 2 NM plus 10 s of flight, never below 5 NM) with the cap `ALERT_SEARCH_CAP` of 5000,
   because the sim fills a capped search in no order of distance (#570), so the ceiling of a Class B or C cylinder comes
@@ -1326,9 +1329,10 @@ active waypoint while `navmode` is an OBS mode).
   at the session's first search (the first tick with a valid position) and after a move of more than `JUMP_NM` (10 NM)
   since the last search; a step's center lies on the way to the full circle's by the fraction of its radius. While the
   circle grows the alert searches every `STEP_PERIOD_MS` (2 s), once full every 10 s, and a fall of the groundspeed
-  shrinks it to the full circle at once. The alert decides on what has been found so far. A Class B
-  or C with an unlimited ceiling or one stored MSL above FL195 (Europe's en-route blocks, `isEnRouteBlock`, #571) is
-  skipped, here and in `AirspacesAlongRoute`; a ceiling stored above ground or of an unknown type stays. It is
+  shrinks it to the full circle at once. The alert decides on what has been found so far. A Class B,
+  C, TMA or CTA with an unlimited ceiling or one stored MSL above FL195 (Europe's en-route blocks, `hasTerminalCeiling`,
+  #571) has no type and is skipped, here and in `AirspacesAlongRoute`; a ceiling stored above ground or of an unknown
+  type stays. It is
   inhibited in ARM/APR modes and posts `AirspaceAlertMessage` / `InsideAirspaceMessage`. It warns when the 10-minute
   projection of the track meets the area or the area is within 2 NM (`ALERT_DISTANCE_NM`, 3-40, B-1, #189), with the
   vertical check applied to both. The sim holds most areas two or three times, as boundaries with other names and ids
@@ -1338,8 +1342,9 @@ active waypoint while `navmode` is an OBS mode).
   boundaries are copies (`areCopies`) when they have the same type, floors and ceilings each within 50 ft (the altitude
   types ignored) and bounding boxes within 0.01 degrees on each edge. The alert works on areas
   (`AirspaceAreas.groupedAreas()`, built by `groupAirspaceAreas`): a union-find over every held copy joins the copies
-  of each sector and, for Class B and C only, sectors with the same type and a non-empty name whose bounding boxes are
-  within 10 NM of each other (`SECTOR_JOIN_DISTANCE_NM`: generic names such as AIRSPACE CLASS C occur at unrelated
+  of each sector and sectors with the same key of `SUA_SECTOR_KEY` whose bounding boxes are within 10 NM of each other:
+  a Class B or C by its type and non-empty name, a TMA or CTA by the word and the words before it, whatever class each
+  sector is filed under (#582) (`SECTOR_JOIN_DISTANCE_NM`: generic names such as AIRSPACE CLASS C occur at unrelated
   airports, while an area's sectors touch). The Seattle sectors, each held as `ANM WA B SEATTLE (N)`, `SEATTLE AREA N`
   and `SEATTLE`, are joined through their copies named SEATTLE; Spokane and Fairchild AFB, adjacent Class C areas with
   their own names, stay two. The union-find chains the copy relation, so distinct areas of one type with limits within
@@ -1358,9 +1363,13 @@ active waypoint while `navmode` is an OBS mode).
   or leaving the alert's search keeps the area's messages; the longer names differ per sector (#548). Two unrelated
   areas of that type and name in one search also take the smallest copy key of their copies. On every check the alert hands each open message the current area of
   its key, so a sector that joined the search since the message was posted counts. An area is inside, met by the track or
-  within 2 NM when any of its sectors is (`isInsideArea`, `intersectsArea`, `distanceToAreaNm`). A Class B or C area is
-  one cylinder below the highest ceiling of its sectors (3-40), which the message shows; any other area has one sector
-  and keeps its own floor and ceiling.
+  within 2 NM when any of its sectors is (`isInsideArea`, `intersectsArea`, `distanceToAreaNm`). Vertically it is the
+  core's `verticalPosition` with the buffer of SET 8, in whole feet with a floor stored MSL at or below 0 ft as the
+  surface (the rule of `SuaRules.ts`, which says why). A Class B, C, TMA or CTA area is one cylinder below the highest
+  ceiling of its sectors (3-40, `highestCeilingFt`), which the message shows; any other area has one sector and keeps
+  its own floor and ceiling. The message shows the type by the core's texts (`CL B`, `CL C`, `CTA`, `TMA`, `MOA`,
+  `REST`, ...) and a TMA or CTA by the words before TMA or CTA (`areaStem`), so that the type does not show twice; the
+  rest of its text, the name's cells and the limits line, is the KLN 90B's own.
 - AIRSPACE ALERT and INSIDE SPC USE AIRSPACE stay on the MSG page while their condition holds, and reading them does
   not remove them (#412). The warned and the entered areas live on `NavPageState` (`airspaceWarned`,
   `airspaceEntered`), each key mapped to the message posted for it, and are reset at power-on, so a condition that
@@ -1456,10 +1465,12 @@ active waypoint while `navmode` is an OBS mode).
   (CTR 1) returns the airspaces whose box meets the search circle and leaves the geometry to the caller.
   `getAirspaceCopies` (TRI 2, 4 and 6) returns every copy the search holds: the map holds only what the latest search
   circle found, so `airspacesAlongRoute` collects the copies of all its leg searches, groups them once with
-  `groupAirspaceAreas` and lists `AirspaceArea`s in the order the route first meets them. A Class B or C area is listed
+  `groupAirspaceAreas` and lists `AirspaceArea`s in the order the route first meets them. They search and keep by the
+  alert's SUA rules and group by `SUA_SECTOR_KEY` (#582), so a TMA or CTA is listed, under its stem and with its type;
+  the wider filter makes each circle's answer larger (#572). A Class B, C, TMA or CTA area is listed
   once over all its sectors (#523), and any area once even when two leg searches hand out different copies of it
   (#410). The three pages share the base `AirspaceListPage` (`pages/left/`). It shows the ESA as dashes with COMPUTING while the search runs (#547) and
-  lists the areas (`{name, type}`) once it is done. Only the page's latest search draws its result and keeps it; a new
+  lists the areas (`{name, type}`, the texts it shows) once it is done. Only the page's latest search draws its result and keeps it; a new
   waypoint, a clear or another plan number outdates a running one (#524). Each page keeps its last result in
   `VolatileMemory.triAirspaces` together with a `routeKey` (the waypoints' ICAO and coordinates; TRI 6 adds the plan
   number and every leg, TRI 2 only its waypoint). Entering the page with the same route shows the kept result at once
@@ -1767,7 +1778,7 @@ read as V2 whatever `userDataFormat` says.
     - only `A-Z0-9 -` can be displayed
 - **Deliberate non-real additions:** `GPS COURSE TO STEER`, the roll-steering LVar for the autopilot, `bearingForAP` on
   arcs, the fast GPS acquisition setting (default on) and keyboard mode. Missing on purpose or not implemented: satellite
-  failures (#366), CTA/TMA in the SUA filter (TODO), and the third line of the SUA
+  failures (#366), and the third line of the SUA
   messages (the APT 4 reference for Class B/C and the controlling agency, #210: the sim's data has neither).
 - **Event bus topics** are typed by interfaces declared next to their owner. There is no central file:
     - `PowerEvent.powerEvent` (`@klncore/PowerEvent`, published by `PowerSupply`)

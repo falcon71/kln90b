@@ -214,7 +214,7 @@ export function groupAirspaceAreas(boundaries: Iterable<LodBoundary>, areaOf?: A
  */
 export type SectorKey = (facility: BoundaryFacility) => string | null;
 
-/** A Class B or C with a name: its type and name (#523). The KLN 90B keys its sectors this way */
+/** A Class B or C with a name: its type and name (#523). The key of a caller that passes none of its own */
 export const DEFAULT_SECTOR_KEY: SectorKey = facility =>
     isSectorType(facility.type) && facility.name !== "" ? `${facility.type}|${facility.name}` : null;
 

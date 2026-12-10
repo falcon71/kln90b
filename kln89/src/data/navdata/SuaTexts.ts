@@ -1,6 +1,6 @@
 import {convertTextToKLNCharset} from "@klncore/data/Text";
 import {AirspaceArea} from "@klncore/data/navdata/AirspaceAreas";
-import {stemOf, SuaType, suaLimitsFt, suaTypeOfArea, wordIndex} from "@klncore/data/navdata/SuaRules";
+import {areaStem, SuaType, suaLimitsFt, suaTypeOfArea} from "@klncore/data/navdata/SuaRules";
 import {UnitFormat} from "../UnitFormat";
 
 /** The cells of the name on SUA 1 (3-30) */
@@ -20,15 +20,11 @@ export function suaName(area: AirspaceArea): string {
     const type = suaTypeOfArea(area);
     let name = convertTextToKLNCharset(area.name).trim();
     if (type === 'TMA' || type === 'CTA') {
-        //The area's name is the shortest over its copies; any sector's name has the word
-        const candidates = [area.name, ...area.sectors.map(sector => sector.facility.name)];
-        for (const candidate of candidates) {
-            if (wordIndex(candidate, type) >= 0) {
-                const stem = convertTextToKLNCharset(stemOf(candidate, type)).trim();
-                if (stem !== '') {
-                    name = stem;
-                }
-                break;
+        const stem = areaStem(area, type);
+        if (stem !== null) {
+            const shown = convertTextToKLNCharset(stem).trim();
+            if (shown !== '') {
+                name = shown;
             }
         }
     } else {

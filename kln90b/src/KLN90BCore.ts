@@ -90,7 +90,7 @@ import {
 import {MessageHandler, OneTimeMessage} from "@klncore/data/MessageHandler";
 import {NavCalculator} from "@klncore/data/navdata/NavCalculator";
 import {AirspaceAlert} from "@klncore/data/navdata/AirspaceAlert";
-import {KLN90B_AIRSPACE_TEXTS, KLN90B_ALERT_OPTIONS} from "./data/navdata/AirspaceAlertTexts";
+import {KLN90B_AIRSPACE_TEXTS} from "./data/navdata/AirspaceAlertTexts";
 import {AudioGenerator} from "@klncore/services/AudioGenerator";
 import {HtAboveAirportAlert} from "./services/HtAboveAirportAlert";
 import {coreSettingsOf, KLN90BUserSettings, KLN90BUserSettingsTypes} from "./settings/KLN90BUserSettings";
@@ -467,7 +467,7 @@ export class KLN90BCore {
         failureOutputs.setPlannerSync(this.wtFlightplanSync);
         transmitterStatus.setStarted(() => memory.transmittersStarted);
 
-        const airspaceAlert = new AirspaceAlert(coreSettingsOf(this.userSettings), sensors.in.gps, sensors.in.airdata, memory.navPage, this.messageHandler, facilityLoader, KLN90B_AIRSPACE_TEXTS, KLN90B_ALERT_OPTIONS);
+        const airspaceAlert = new AirspaceAlert(coreSettingsOf(this.userSettings), sensors.in.gps, sensors.in.airdata, memory.navPage, this.messageHandler, facilityLoader, KLN90B_AIRSPACE_TEXTS);
         const vnav = new Vnav(memory.navPage, sensors, flightplans[0]);
 
         const navPage = memory.navPage;

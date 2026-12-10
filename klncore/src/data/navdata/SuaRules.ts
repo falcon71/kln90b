@@ -56,6 +56,24 @@ export function stemOf(name: string, word: 'TMA' | 'CTA'): string {
     return name.slice(0, wordIndex(name, word)).trim();
 }
 
+/**
+ * The stem of a TMA or CTA area: the words before the word in the first of the area's name and its sectors' names that
+ * holds it, or null when none does. The area's name is the shortest over its copies, which may lack the word; any
+ * sector's name has it. Both units show a TMA or CTA by its stem, so that the type does not show twice (KLN 89 3-30;
+ * the KLN 90B by the same rule, #582)
+ */
+export function areaStem(area: AirspaceArea, word: 'TMA' | 'CTA'): string | null {
+    if (wordIndex(area.name, word) >= 0) {
+        return stemOf(area.name, word);
+    }
+    for (const sector of area.sectors) {
+        if (wordIndex(sector.facility.name, word) >= 0) {
+            return stemOf(sector.facility.name, word);
+        }
+    }
+    return null;
+}
+
 /** The type a boundary shows as by the table of spec 6.1, or null when it is no special use airspace (KLN 89 3-29) */
 export function suaTypeOf(facility: BoundaryFacility): SuaType | null {
     switch (facility.type) {
@@ -123,8 +141,11 @@ function feet(meters: number): number {
     return Math.round(UnitType.METER.convertTo(meters, UnitType.FOOT));
 }
 
-/** The highest ceiling of the sectors in feet, or null when any sector's is not MSL: unlimited (KLN 89 3-39) */
-function highestCeilingFt(area: AirspaceArea): number | null {
+/**
+ * The highest ceiling of the sectors in whole feet, or null when any sector's is not MSL: unlimited (KLN 89 3-39, KLN 90B
+ * 3-39). Both units' texts of a cylinder's limits show it
+ */
+export function highestCeilingFt(area: AirspaceArea): number | null {
     let highest = -Infinity;
     for (const sector of area.sectors) {
         if (sector.facility.maxAltType !== BoundaryAltitudeType.MSL) {
@@ -165,10 +186,18 @@ export function suaLimitsFt(area: AirspaceArea): { floorFt: number | null; ceili
 }
 
 /**
- * Whether the aircraft is vertically inside the area, above it or below it (KLN 89 3-69, spec 6.4). A Class B or C, a CTA and
- * a TMA is one cylinder below its highest ceiling; any other area has its floor and its ceiling. Without an altitude
- * the aircraft is inside. The buffer lowers the floor and raises the ceiling by that many feet (the airspace alert's
- * 1000 ft, KLN 89 3-70, KLN 90B 3-40); a limit that is none stays none.
+ * Whether the aircraft is vertically inside the area, above it or below it (KLN 89 3-69, spec 6.4), for SUA 1 and for both
+ * units' airspace alert (KLN 90B 3-39 to 3-41, KLN 89 3-69, 3-70). A Class B or C, a CTA and a TMA is one cylinder below
+ * its highest ceiling; any other area has its floor and its ceiling. Without an altitude the aircraft is inside. The
+ * buffer lowers the floor and raises the ceiling by that many feet (the airspace alert's 1000 ft, KLN 89 3-70, KLN 90B
+ * 3-40); a limit that is none stays none.
+ *
+ * The rule of whole feet: the limits are rounded to whole feet, and a floor stored MSL at or below 0 ft is the surface.
+ * The KLN 90B's alert compared the unrounded limits and read such a floor as stored, which differs only within half a
+ * foot of a limit and below 0 ft MSL. This rule was taken because every earlier assertion of both units passes under it:
+ * the core's tests of the rules the KLN 89's SUA pages use hold the surface below a floor of 0 ft and a cylinder at its
+ * ceiling as inside, which the unrounded rule fails (a ceiling stored in meters comes back a fraction of a foot above
+ * it), while every assertion of the KLN 90B passes under either rule (#582).
  */
 export function verticalPosition(area: AirspaceArea, altitudeFt: number | null, bufferFt: number = 0): VerticalPosition {
     if (altitudeFt === null) {

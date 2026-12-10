@@ -1,7 +1,5 @@
 import {CalcTickable, TICK_TIME_CALC} from "../../TickController";
 import {
-    BoundaryAltitudeType,
-    BoundaryFacility,
     DefaultLodBoundaryCache,
     FacilityClient,
     FacilitySearchType,
@@ -16,8 +14,8 @@ import {CoreUserSettingsTypes} from "../../settings/CoreUserSettings";
 import {GPS} from "../../gps/Gps";
 import {Airdata} from "../../inputs/Airdata";
 import {Message, MessageHandler} from "../MessageHandler";
-import {AirspaceArea, AirspaceAreas, distanceToAreaNm, intersectsArea, isInsideArea, SectorKey} from "./AirspaceAreas";
-import {Feet} from "../Units";
+import {AirspaceArea, AirspaceAreas, distanceToAreaNm, intersectsArea, isInsideArea} from "./AirspaceAreas";
+import {SUA_SEARCH_FILTER, SUA_SECTOR_KEY, suaTypeOf, verticalPosition} from "./SuaRules";
 import {NavMode, NavState} from "../NavState";
 
 const ALERT_TICK_TIME = 10000;
@@ -88,18 +86,6 @@ export interface AirspaceAlertTexts {
     alert(area: AirspaceArea): string[];
     /** The lines of the message that the aircraft is inside an area */
     inside(area: AirspaceArea): string[];
-}
-
-/** What differs between the units in the alert's rules */
-export interface AirspaceAlertOptions {
-    /** The boundary types the search asks for, as a BitFlags mask */
-    filter: number;
-    /** Whether a boundary the search found counts at all (#571) */
-    accepts(facility: BoundaryFacility): boolean;
-    /** How the sectors of one area are grouped (#523) */
-    sectorKey: SectorKey;
-    /** Whether the area is one cylinder below its highest ceiling (KLN 90B 3-40, #352) */
-    isCylinder(area: AirspaceArea): boolean;
 }
 
 /**
@@ -180,7 +166,10 @@ export class InsideAirspaceMessage implements Message {
 }
 
 /**
- * KLN 90B 3-39
+ * KLN 90B 3-39, KLN 89 3-69. The alert applies the core's SUA rules (SuaRules.ts, #582) itself, for both units: the
+ * search asks for SUA_SEARCH_FILTER, a boundary counts only when suaTypeOf gives it a type (which leaves out a plain
+ * Class A, D or E and the en-route blocks, #571), and the sectors of one area join by SUA_SECTOR_KEY (#523). The vertical
+ * rule and the texts read the area's type by suaTypeOfArea, which needs that every boundary kept has a type.
  */
 export class AirspaceAlert implements CalcTickable {
     private enabled: UserSetting<boolean>;
@@ -204,7 +193,7 @@ export class AirspaceAlert implements CalcTickable {
 
     constructor(settings: UserSettingManager<CoreUserSettingsTypes>, private readonly gps: GPS, private readonly airdata: Airdata, private readonly navState: NavState,
                 private readonly messageHandler: MessageHandler, private readonly facilityLoader: FacilityClient,
-                private readonly texts: AirspaceAlertTexts, private readonly options: AirspaceAlertOptions) {
+                private readonly texts: AirspaceAlertTexts) {
         this.enabled = settings.getSetting("airspaceAlertEnabled");
         this.altBuffer = settings.getSetting("airspaceAlertBuffer");
     }
@@ -214,7 +203,7 @@ export class AirspaceAlert implements CalcTickable {
 
 
         this.airspaceSession = new NearestLodBoundarySearchSession(DefaultLodBoundaryCache.getCache(), session, 0.5);
-        this.airspaceSession.setFilter(this.options.filter);
+        this.airspaceSession.setFilter(SUA_SEARCH_FILTER);
     }
 
     public tick(): void {
@@ -292,7 +281,7 @@ export class AirspaceAlert implements CalcTickable {
         const radiusNm = this.nextSearchCircle();
         const airspaces = await this.airspaceSession!.searchNearest(this.searchCenter.lat, this.searchCenter.lon, UnitType.METER.convertFrom(radiusNm, UnitType.NMILE), ALERT_SEARCH_CAP);
         for (const airspace of airspaces.added) {
-            if (!this.options.accepts(airspace.facility)) {
+            if (suaTypeOf(airspace.facility) === null) {
                 continue;
             }
             this.nearAirspaces.add(airspace);
@@ -327,7 +316,7 @@ export class AirspaceAlert implements CalcTickable {
         const posIn10Min = this.gps.coords.offset(this.gps.trackTrue, UnitType.NMILE.convertTo(this.gps.groundspeed / 6, UnitType.GA_RADIAN), new GeoPoint(0, 0));
         const indicatedAlt = this.airdata.getIndicatedAlt();
 
-        const areas = this.nearAirspaces.groupedAreas(this.options.sectorKey);
+        const areas = this.nearAirspaces.groupedAreas(SUA_SECTOR_KEY);
         const warned = this.navState.airspaceWarned;
         const entered = this.navState.airspaceEntered;
 
@@ -353,7 +342,10 @@ export class AirspaceAlert implements CalcTickable {
             //#523: an open message tests the area as it is now, with the sectors that joined the search since it was posted
             warned.get(key)?.setArea(area);
             entered.get(key)?.setArea(area);
-            const isVerticallyInside = this.isVerticallyInsideArea(area, indicatedAlt);
+            //KLN 90B 3-39 to 3-41, KLN 89 3-69, 3-70: the core's vertical rule with the buffer; a Class B or C, a TMA and a
+            //CTA is one cylinder below its highest ceiling (KLN 90B 3-40, #352, #523, #582). Without an altitude input every
+            //altitude is inside (KLN 90B 3-40 NOTE)
+            const isVerticallyInside = verticalPosition(area, indicatedAlt, this.altBuffer.get()) === 'inside';
             //#523: laterally, an area is inside, met or near when any of its sectors is
             const isInside = isVerticallyInside && isInsideArea(area, this.gps.coords.lat, this.gps.coords.lon);
             //console.log("checking airspace inside", airspace, isVerticallyInside, isInside);
@@ -394,47 +386,4 @@ export class AirspaceAlert implements CalcTickable {
         }
     }
 
-    private isVerticallyInsideArea(area: AirspaceArea, indicatedAltitude: Feet | null): boolean {
-        if (indicatedAltitude === null) {
-            return true; //KLN 90B 3-40: NOTE: If there is no altitude input to the KLN 90B, all altitudes will be regarded as being within the boundary of the SUA area
-        }
-
-        if (this.options.isCylinder(area)) {
-            //KLN 90B 3-40, #352, #523: the whole area is one cylinder below the highest ceiling of its sectors
-            const ceilingFt = highestCeilingFt(area);
-            return ceilingFt === null || indicatedAltitude <= ceilingFt + this.altBuffer.get();
-        }
-
-        //Any other type is a single group of copies, so it has one sector
-        const airspace = area.sectors[0].facility;
-
-        //KLN 90B 3-39 MSL is checked. AGL means is treated as GND to unlimited
-        if (airspace.minAltType === BoundaryAltitudeType.MSL && indicatedAltitude < UnitType.METER.convertTo(airspace.minAlt, UnitType.FOOT) - this.altBuffer.get()) {
-            return false;
-        }
-
-        // noinspection RedundantIfStatementJS
-        if (airspace.maxAltType === BoundaryAltitudeType.MSL && indicatedAltitude > UnitType.METER.convertTo(airspace.maxAlt, UnitType.FOOT) + this.altBuffer.get()) {
-            return false;
-        }
-
-        return true;
-    }
-
-}
-
-/**
- * The highest ceiling of the sectors of an area in feet, or null if any sector's ceiling is not MSL (a ceiling above
- * ground is treated as unlimited, KLN 90B 3-39)
- */
-export function highestCeilingFt(area: AirspaceArea): Feet | null {
-    let highest = -Infinity;
-    for (let i = 0; i < area.sectors.length; i++) {
-        const sector = area.sectors[i].facility;
-        if (sector.maxAltType !== BoundaryAltitudeType.MSL) {
-            return null;
-        }
-        highest = Math.max(highest, UnitType.METER.convertTo(sector.maxAlt, UnitType.FOOT));
-    }
-    return highest;
 }

@@ -10,7 +10,7 @@ import {APR_ARM_SWITCH, NO_ALTIMETER, panelXml} from '../../../harness/panelXml'
 import {messages} from '../../../harness/readers';
 import {boxCopy, r6714e, R6714E_BOX} from '@klncore/testing/navdata/airspaceCopies';
 import {ALERT_SEARCH_CAP} from '@klncore/data/navdata/AirspaceAlert';
-import {SPECIAL_USE_AIRSPACE_FILTER} from '../../../../src/data/navdata/AirspaceAlertTexts';
+import {SUA_SEARCH_FILTER} from '@klncore/data/navdata/SuaRules';
 import {NavMode} from '../../../../src/data/VolatileMemory';
 
 /** REAL GPS acquisition: an engine-running boot with no stored position posts POSITION DIFFERS, which a FAST one no longer does (#468) */
@@ -379,7 +379,7 @@ describe('the vertical limits', () => {
     });
 });
 
-// 3-40: Class B and C (and CTA and TMA, not in the filter) are stored by their outer boundary as a cylinder, so every
+// 3-40: Class B and C (and CTA and TMA, #582, tested below) are stored by their outer boundary as a cylinder, so every
 // altitude below the upper limit counts as inside. Figure 3-126, on 3-39, shows such an alert with the upper limit only
 describe('Class B and C as cylinders (#352)', () => {
     async function insideOf(type: BoundaryType, altitudeFt: number) {
@@ -408,7 +408,7 @@ describe('Class B and C as cylinders (#352)', () => {
         expect(await insideOf(BoundaryType.ClassB, 11000)).toEqual([]);
     });
 
-    // The cylinder rule is for Class B and C only: any other type keeps its floor (3-39, 3-41)
+    // The cylinder rule is for Class B, C, TMA and CTA only: any other type keeps its floor (3-39, 3-41)
     // and its buffer
     it('does not alert below the floor and its buffer of a Danger area (3-39, 3-41, #352)', async () => {
         expect(await insideOf(BoundaryType.Danger, 1500)).toEqual([]);
@@ -1114,6 +1114,68 @@ describe('Europe\'s en-route Class C (#571)', () => {
     });
 });
 
+// #582: the sim files a TMA or CTA as a Class A to E with the word in its name. 3-39 lists both among the SUA types the
+// unit knows, and 3-40 stores them as Class B and C are, by their outer boundary as one cylinder below the upper limit.
+// The message names a TMA or CTA by the words before TMA or CTA, so that the type does not show twice (as the KLN 89's
+// SUA 1, KLN 89 3-30). The areas are invented
+describe('TMAs and CTAs (3-39, 3-40, #582)', () => {
+    // Two sectors one behind the other, 5 to 10 NM and 10 to 15 NM ahead, the second with the higher ceiling. The aircraft
+    // at 1500 ft is below the floor of both, also with the 500 ft buffer (2000 and 3000 ft), so it is inside only as a
+    // cylinder, whichever sector comes first
+    it('alerts for a TMA ahead as one cylinder below its highest ceiling (KLN 90B 3-39, 3-40, #582)', async () => {
+        const unit = await flying(0, [
+            airspace('LONDON TMA 1', BoundaryType.ClassA, box(47 + 5 * NM_LAT, 47 + 10 * NM_LAT, 7.9, 8.1), {minFt: 2500, maxFt: 6000}),
+            airspace('LONDON TMA 8', BoundaryType.ClassA, box(47 + 10 * NM_LAT, 47 + 15 * NM_LAT, 7.9, 8.1), {minFt: 3500, maxFt: 11500}),
+        ], {altitudeFt: 1500});
+
+        expect(sua(unit)).toEqual(['AIRSPACE ALERT: LONDON             TMA BELOW 11500ft']);
+    });
+
+    it('shows INSIDE SPC USE AIRSPACE in a CTA (#582)', async () => {
+        const unit = await bootUnit({
+            position: {lat: 47.0, lon: 8.0}, altitudeFt: 1200,
+            airspaces: [airspace('ALPHA CTA', BoundaryType.ClassD, square, {minFt: 2500, maxFt: 5500})],
+        });
+        await settle(unit);
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+
+        expect(sua(unit)).toEqual(['INSIDE SPC USE AIRSPACE ALPHA              CTA BELOW 5500ft']);
+    });
+
+    it('does not alert for a Class E without TMA or CTA in its name (#582)', async () => {
+        const unit = await bootUnit({
+            position: {lat: 47.0, lon: 8.0}, altitudeFt: 1200,
+            airspaces: [airspace('ALPHA', BoundaryType.ClassE, square, {minFt: 0, maxFt: 5500})],
+        });
+        await settle(unit);
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+
+        expect(sua(unit)).toEqual([]);
+    });
+
+    // #571 holds for a TMA as for a Class B or C: a sector with a ceiling stored MSL above FL195 is an en-route block and
+    // is left out, so the area's ceiling is that of its other sector
+    it('leaves out a TMA sector whose ceiling is above FL195 (#571, #582)', async () => {
+        const unit = await flying(0, [
+            airspace('LONDON TMA 1', BoundaryType.ClassA, box(47 + 5 * NM_LAT, 47 + 10 * NM_LAT, 7.9, 8.1), {minFt: 2500, maxFt: 6000}),
+            airspace('LONDON TMA 8', BoundaryType.ClassA, box(47 + 10 * NM_LAT, 47 + 15 * NM_LAT, 7.9, 8.1), {minFt: 3500, maxFt: 24500}),
+        ], {altitudeFt: 2000});
+
+        expect(sua(unit)).toEqual(['AIRSPACE ALERT: LONDON             TMA BELOW 6000ft']);
+    });
+
+    it('still leaves out a Class C above FL195 (#571)', async () => {
+        const unit = await bootUnit({
+            position: {lat: 47.0, lon: 8.0}, altitudeFt: 12000,
+            airspaces: [airspace('AIRSPACE CLASS C', BoundaryType.ClassC, square, {minFt: 10000, maxFt: 66000})],
+        });
+        await settle(unit);
+        await vi.advanceTimersByTimeAsync(NEAREST_SEARCH_WAIT_MS);
+
+        expect(sua(unit)).toEqual([]);
+    });
+});
+
 // #570: the sim fills a capped search in no order of distance (observed 2026-12-06), so the alert searches only the circle
 // of its next 10 minutes (3-40), with a cap far above what it holds
 describe("the alert's search (#570)", () => {
@@ -1123,7 +1185,7 @@ describe("the alert's search (#570)", () => {
         await moveAircraft(unit, {lat: 47.0, lon: 8.0}, {groundspeedKt: 150, trackTrue: 90});
         await vi.advanceTimersByTimeAsync(ALERT_PERIOD_MS);
 
-        const searches = unit.navdata.boundarySearches.filter(s => s.mask === SPECIAL_USE_AIRSPACE_FILTER);
+        const searches = unit.navdata.boundarySearches.filter(s => s.mask === SUA_SEARCH_FILTER);
         const last = searches[searches.length - 1];
         expect(last.maxItems).toBe(ALERT_SEARCH_CAP);
         expect(ALERT_SEARCH_CAP).toBe(5000);

@@ -9,7 +9,7 @@ import {activeIdent, fplIdents} from '../../harness/readers';
 import {bootOnStandardRoute} from '../../harness/worldBoot';
 import {Screen} from '../../harness/render/screen';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
-import {AirportFacility, BoundaryType, EventBus, Facility, FacilitySearchType, FlightPlanner, FlightPlannerOptions, ICAO, IcaoValue, IntersectionFacility, UserFacility} from '@microsoft/msfs-sdk';
+import {AirportFacility, EventBus, Facility, FacilitySearchType, FlightPlanner, FlightPlannerOptions, ICAO, IcaoValue, IntersectionFacility, UserFacility} from '@microsoft/msfs-sdk';
 import {isNearestWpt, unpackFacility} from '@klncore/data/navdata/NearestList';
 import {Leg, runwayFix, star, withProcedures} from '@klncore/testing/navdata/procedures';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
@@ -400,7 +400,7 @@ describe('VolatileMemory over a power cycle', () => {
         m.ctrPage.lastFplPage = {} as unknown as FplPage; // Only its presence is read here
         m.ctrPage.waypoints = [{idx: 1} as unknown as CenterWaypoint]; // Only its presence is read here
         m.ctrPage.computedLegs = [];
-        const kept = {routeKey: 'A', esa: 5000, areas: [{name: 'R-ONE', type: BoundaryType.Restricted}]};
+        const kept = {routeKey: 'A', esa: 5000, areas: [{name: 'R-ONE', type: 'REST'}]};
         m.triAirspaces.tri2 = kept; // #547
         m.triAirspaces.tri4 = kept;
         m.triAirspaces.tri6 = kept;
