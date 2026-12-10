@@ -9,10 +9,9 @@ import {NavState} from "@klncore/data/NavState";
 import {Battery} from "../failures/Battery";
 import {DatabaseOutOfDateMessage} from "@klncore/data/navdata/DatabaseOutOfDateMessage";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
-import {MainPage} from "../pages/MainPage";
-import {AltPage} from "../pages/left/AltPage";
 import {Message} from "@klncore/data/MessageHandler";
-import {isBaroTransmitted, KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
+import {CalcTickable} from "@klncore/TickController";
+import {KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {SustainedCondition} from "@klncore/data/SustainedCondition";
 import {BadGeometryMessage, RaimNotAvailableMessage, RAIM_MESSAGE_DELAY, RAIM_NOT_AVAILABLE, raimLost} from "@klncore/data/ReceiverIntegrityMessages";
 import {halForMode} from "@klncore/services/ModeController";
@@ -42,11 +41,20 @@ export const KLN90B_BAD_GEOMETRY_APPROACH_TEXT = ["BAD SATELLITE GEOMETRY", "AND
 export const KLN90B_APR_MODE_INHIBITED_TEXT = ["RAIM NOT AVAILABLE", "APR MODE INHIBITED", "PREDICT RAIM ON STA 5"];
 export const KLN90B_PRESS_GPS_APR_TEXT = ["PRESS GPS APR FOR NAV"];
 
-/** The messages that compute their condition in a calculation tick, built by the unit and ticked right before the message handler */
+/**
+ * The messages that compute their condition in a calculation tick, built by the unit and ticked right before the message
+ * handler: the data base and RAIM messages, and the approach messages
+ */
 export interface IntegrityMessages {
     readonly databaseOutOfDate: DatabaseOutOfDateMessage;
     readonly raimNotAvailable: RaimNotAvailableMessage;
     readonly badGeometry: BadGeometryMessage;
+    readonly armGpsApproach: ArmGPSApproachMessage;
+    readonly ifRequiredSelectObs: IfRequiredSelectObsMessage;
+    readonly pressAltToSetBaro: PressAltToSetBaroMessage;
+    readonly badGeometryApproach: BadGeometryApproachMessage;
+    readonly aprModeInhibited: AprModeInhibitedMessage;
+    readonly pressGpsApr: PressGpsAprMessage;
 }
 
 export function buildPersistentMessages(props: PageProps, integrity: IntegrityMessages): Message[] {
@@ -55,15 +63,12 @@ export function buildPersistentMessages(props: PageProps, integrity: IntegrityMe
         new BatteryLowMessage(props.battery, props.memory),
         new ReceiverHardwareMessage(props.memory, props.sensors.in.gps.failures.receiverErrors),
         ...FAILURE_CATALOG.filter(d => d.message !== null).map(d => new FailureMessage(d.key, [...d.message!], props.failureDetector)),
-        new ArmGPSApproachMessage([...KLN90B_ARM_GPS_APPROACH_TEXT], props.memory.navPage),
+        integrity.armGpsApproach,
         integrity.databaseOutOfDate,
-        new IfRequiredSelectObsMessage([...KLN90B_IF_REQUIRED_SELECT_OBS_TEXT], props.memory.navPage, props.modeController),
+        integrity.ifRequiredSelectObs,
         new MagvarMessage(props.magvar, props.memory.navPage),
         new Obs200NMMessage(props.memory.navPage, props.modeController),
-        new PressAltToSetBaroMessage([...KLN90B_PRESS_ALT_TO_SET_BARO_TEXT], props.memory.navPage, () => {
-            const main = props.pageManager.getCurrentPage();
-            return main instanceof MainPage && main.getLeftPage() instanceof AltPage;
-        }, () => isBaroTransmitted(props.planeSettings)),
+        integrity.pressAltToSetBaro,
         //Both course messages are always built: Output.ObsTarget can change while the unit runs (L:KLN90B_ObsTarget,
         //SimVarSync), so each decides on every call which indicator case applies (#401)
         new AdjustCourseToMessage(props.sensors, props.modeController, props.memory.navPage, props.planeSettings),
@@ -71,10 +76,10 @@ export function buildPersistentMessages(props: PageProps, integrity: IntegrityMe
         new SatelliteCoverageMessage(props.sensors.in.gps),
         integrity.raimNotAvailable,
         integrity.badGeometry,
-        new BadGeometryApproachMessage([...KLN90B_BAD_GEOMETRY_APPROACH_TEXT], props.sensors.in.gps, props.memory.navPage),
+        integrity.badGeometryApproach,
         new RaimPositionErrorMessage(props.sensors.in.gps, props.memory.navPage),
-        new AprModeInhibitedMessage([...KLN90B_APR_MODE_INHIBITED_TEXT], props.memory.navPage),
-        new PressGpsAprMessage([...KLN90B_PRESS_GPS_APR_TEXT], props.memory.navPage),
+        integrity.aprModeInhibited,
+        integrity.pressGpsApr,
     ];
 }
 
@@ -339,15 +344,24 @@ class AltitudeFailMessage implements Message {
     }
 }
 
-export class ArmGPSApproachMessage implements Message {
+export class ArmGPSApproachMessage implements Message, CalcTickable {
 
     public seen: boolean = false;
+    private condition: boolean = false;
 
     constructor(public readonly message: string[], private readonly navstate: NavState) {
     }
 
 
+    public tick(): void {
+        this.condition = this.holds();
+    }
+
     public isConditionValid(): boolean {
+        return this.condition;
+    }
+
+    private holds(): boolean {
         //B-1: near the FAF, also at the IAF copy of a fix that is IAF and FAF (#369)
         const faf = this.navstate.activeWaypoint.getActiveFafLeg();
         if (faf === null || !(this.navstate.navmode === NavMode.ENR_LEG || this.navstate.navmode === NavMode.ENR_OBS)) {
@@ -359,15 +373,24 @@ export class ArmGPSApproachMessage implements Message {
     }
 }
 
-export class IfRequiredSelectObsMessage implements Message {
+export class IfRequiredSelectObsMessage implements Message, CalcTickable {
 
     public seen: boolean = false;
+    private condition: boolean = false;
 
     constructor(public readonly message: string[], private readonly navstate: NavState, private readonly modeController: ModeController) {
     }
 
 
+    public tick(): void {
+        this.condition = this.holds();
+    }
+
     public isConditionValid(): boolean {
+        return this.condition;
+    }
+
+    private holds(): boolean {
         const active = this.navstate.activeWaypoint.getActiveLeg();
         if (active === null || active.askObs !== true || this.modeController.isObsModeActive()) {
             return false;
@@ -413,9 +436,10 @@ class Obs200NMMessage implements Message {
     }
 }
 
-export class PressAltToSetBaroMessage implements Message {
+export class PressAltToSetBaroMessage implements Message, CalcTickable {
 
     public seen: boolean = false;
+    private condition: boolean = false;
     private lastMode: NavMode = NavMode.ENR_LEG;
     private altShown = true;
 
@@ -434,9 +458,19 @@ export class PressAltToSetBaroMessage implements Message {
      */
     public onPowerOff(): void {
         this.lastMode = NavMode.ENR_LEG;
+        this.condition = false;
+    }
+
+    public tick(): void {
+        this.condition = this.holds();
     }
 
     public isConditionValid(): boolean {
+        return this.condition;
+    }
+
+    /** Follows the mode for the arming and the ALT page for the answer, so it runs once per calculation tick */
+    private holds(): boolean {
         //6-8: Not displayed when an air data computer supplies the barometric pressure. The ALT page is read-only then
         if (this.baroTransmitted()) {
             return false;
@@ -486,22 +520,29 @@ class SatelliteCoverageMessage implements Message {
  * B-1: in an approach mode (the 0.3 NM alert limit) the one message says both: the geometry and the missing RAIM, for too
  * few measurements as well as for a geometry that fails the limit. #453
  */
-export class BadGeometryApproachMessage implements Message {
+export class BadGeometryApproachMessage implements Message, CalcTickable {
 
     public seen: boolean = false;
+    private condition: boolean = false;
     private readonly held = new SustainedCondition(RAIM_MESSAGE_DELAY);
 
     constructor(public readonly message: string[], private readonly gps: GPS, private readonly navState: NavState) {
     }
 
-    public isConditionValid(): boolean {
+    public tick(): void {
         const mode = this.navState.navmode;
+        //The GPS replaces its time object on some ticks, so it is read through the GPS each time
         const holds = mode === NavMode.APR_LEG && raimLost(this.gps, mode, RAIM_NOT_AVAILABLE);
-        return this.held.update(holds, this.gps.timeZulu.getTimestamp());
+        this.condition = this.held.update(holds, this.gps.timeZulu.getTimestamp());
+    }
+
+    public isConditionValid(): boolean {
+        return this.condition;
     }
 
     public onPowerOff(): void {
         this.held.reset();
+        this.condition = false;
     }
 }
 
@@ -529,15 +570,20 @@ class RaimPositionErrorMessage implements Message {
  * MAP (ModeController.checkApproachIntegrity). It leaves once ACTV succeeds, the unit leaves ARM, or the gate stops
  * checking (the FAF no longer active, or more than 2 NM from it): our own call for the end, design 5.4. #453
  */
-export class AprModeInhibitedMessage implements Message {
+export class AprModeInhibitedMessage implements Message, CalcTickable {
 
     public seen: boolean = false;
+    private condition: boolean = false;
 
     constructor(public readonly message: string[], private readonly navState: NavState) {
     }
 
+    public tick(): void {
+        this.condition = this.navState.aprIntegrityInhibit;
+    }
+
     public isConditionValid(): boolean {
-        return this.navState.aprIntegrityInhibit;
+        return this.condition;
     }
 }
 
@@ -545,14 +591,19 @@ export class AprModeInhibitedMessage implements Message {
  * B-3, 6-20: the navigation is flagged in APR for integrity (NavState.integrityFlag), and GPS APR brings it back for the
  * missed approach. It leaves with the flag, however that clears. #453
  */
-export class PressGpsAprMessage implements Message {
+export class PressGpsAprMessage implements Message, CalcTickable {
 
     public seen: boolean = false;
+    private condition: boolean = false;
 
     constructor(public readonly message: string[], private readonly navState: NavState) {
     }
 
+    public tick(): void {
+        this.condition = this.navState.integrityFlag;
+    }
+
     public isConditionValid(): boolean {
-        return this.navState.integrityFlag;
+        return this.condition;
     }
 }

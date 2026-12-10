@@ -222,7 +222,7 @@ Turn-On page ticks during the boot (#416).
 | constant                                 | rate                                                                         | tickables                                                                                                                                                                                                        |
 |------------------------------------------|------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `TICK_TIME_DISPLAY = 250` ms (4 Hz)      | `DisplayTickable.tick(blink)`; `blink` is true one tick in four (1 Hz blink) | `[pageManager]`, which ticks the current page and controls                                                                                                                                                       |
-| `TICK_TIME_CALC = 1000` ms (1 Hz)        | `CalcTickable.tick()`                                                        | `sensors, FailureTrigger, FailureDetector, magvar, ndb/apt/vor NearestList, modeController, NavCalculator, airspaceAlert, HtAboveAirportAlert, AltAlert, Timers, vnav, VnavAlert, the data base, RAIM and geometry messages, messageHandler, RollSteeringController` (in this order; the order matters) |
+| `TICK_TIME_CALC = 1000` ms (1 Hz)        | `CalcTickable.tick()`                                                        | `sensors, FailureTrigger, FailureDetector, magvar, ndb/apt/vor NearestList, modeController, NavCalculator, airspaceAlert, HtAboveAirportAlert, AltAlert, Timers, vnav, VnavAlert, the data base, RAIM and geometry messages, the approach messages, messageHandler, RollSteeringController` (in this order; the order matters) |
 | `TICK_TIME_SIGNALS = 1000/16` ms (16 Hz) | `CalcTickable.tick()`                                                        | `SignalOutputFillterTick(sensors)`, which writes the smoothed `GPS WP CROSS TRK`                                                                                                                                 |
 
 - `CalcTickable.onTicksStopped?()` is called when the loops stop (power off, hot-swap disable), for a tickable that
@@ -1759,13 +1759,16 @@ read as V2 whatever `userDataFormat` says.
       2026-10-18).
     - Messages are added with `messageHandler.addMessage(new OneTimeMessage(["LINE1","LINE2"]))`; each line holds at
       most about 22 to 23 characters.
-- `buildPersistentMessages(props, integrity)` creates: `AltitudeFailMessage`, `ArmGPSApproachMessage`,
-  `IfRequiredSelectObsMessage`, `MagvarMessage`, `Obs200NMMessage`, `PressAltToSetBaroMessage`, the
-  signal and RAIM messages of #453 (`SatelliteCoverageMessage`, `BadGeometryApproachMessage`, `AprModeInhibitedMessage`,
-  `PressGpsAprMessage`; see Core 3 and Core 5), the messages of `integrity`, which `KLN90BCore` builds and ticks right
-  before the message handler (`DatabaseOutOfDateMessage`, and the core's `RaimNotAvailableMessage` and
-  `BadGeometryMessage` of `klncore/src/data/ReceiverIntegrityMessages.ts`, each with the KLN 90B's text and its
-  sustained condition computed in its tick), and both
+- `buildPersistentMessages(props, integrity)` creates: `AltitudeFailMessage`, `MagvarMessage`, `Obs200NMMessage`, the
+  signal and RAIM messages of #453 (`SatelliteCoverageMessage`; see Core 3 and Core 5), `RaimPositionErrorMessage` of
+  #460, the
+  messages of `integrity`, which `KLN90BCore` builds and ticks right before the message handler
+  (`DatabaseOutOfDateMessage`, the core's `RaimNotAvailableMessage` and `BadGeometryMessage` of
+  `klncore/src/data/ReceiverIntegrityMessages.ts`, and the approach messages `ArmGPSApproachMessage`,
+  `IfRequiredSelectObsMessage`, `PressAltToSetBaroMessage`, `BadGeometryApproachMessage`, `AprModeInhibitedMessage` and
+  `PressGpsAprMessage`, each with the KLN 90B's text and its condition computed in its tick; `PressAltToSetBaroMessage`
+  takes two functions from `KLN90BCore`, whether the ALT page shows and whether an air data computer sends the
+  barometer), and both
   course messages, which decide on every call which indicator case applies, because `Output.ObsTarget` can change
   at run time (#401): `AdjustCourseToMessage` (`ADJ NAV IND CRS TO xxx°`) while `obsTarget===0`, and
   `AdjustCourseMessage` (`ADJ NAV IND CRS`) for a driven indicator. Neither is evaluated before the self-test is

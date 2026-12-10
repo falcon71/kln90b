@@ -43,7 +43,7 @@ import {WelcomePage, WelcomePageProps} from "./pages/WelcomePage";
 import {NullPage} from "./pages/NullPage";
 import {LVAR_ALERT_VOLUME, LVAR_ALT_ALERT, LVAR_POWER} from "./LVars";
 import {TickController} from "@klncore/TickController";
-import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
+import {isBaroTransmitted, KLN90BPlaneSettingsParser, KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
 import {Sensors} from "./Sensors";
 import {Interconnect} from "./Interconnect";
 import {Failures} from "./failures/Failures";
@@ -110,12 +110,26 @@ import {ModeController} from "@klncore/services/ModeController";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {
+    AprModeInhibitedMessage,
+    ArmGPSApproachMessage,
+    BadGeometryApproachMessage,
     buildPersistentMessages,
+    IfRequiredSelectObsMessage,
     IntegrityMessages,
+    KLN90B_APR_MODE_INHIBITED_TEXT,
+    KLN90B_ARM_GPS_APPROACH_TEXT,
+    KLN90B_BAD_GEOMETRY_APPROACH_TEXT,
     KLN90B_BAD_GEOMETRY_TEXT,
     KLN90B_DATABASE_OUT_OF_DATE_TEXT,
+    KLN90B_IF_REQUIRED_SELECT_OBS_TEXT,
+    KLN90B_PRESS_ALT_TO_SET_BARO_TEXT,
+    KLN90B_PRESS_GPS_APR_TEXT,
     KLN90B_RAIM_NOT_AVAILABLE_TEXT,
+    PressAltToSetBaroMessage,
+    PressGpsAprMessage,
 } from "./data/PersistentMessages";
+import {MainPage} from "./pages/MainPage";
+import {AltPage} from "./pages/left/AltPage";
 import {KLN90B_FLIGHTPLAN_SIZES} from "./data/flightplan/KLN90BFlightplanSizes";
 import {SidStar} from "@klncore/data/navdata/SidStar";
 import {KLN90B_PROCEDURE_NAMES} from "./data/navdata/ProcedureTexts";
@@ -506,10 +520,20 @@ export class KLN90BCore {
         //Built where the props are, after the facility inits: its constructor reads the sim's data base cycles
         let database: Database | null = null;
         //Their conditions are computed in the calculation tick, right before the message handler asks them
+        const planeSettings = this.planeSettings;
         const integrity: IntegrityMessages = {
             databaseOutOfDate: new DatabaseOutOfDateMessage([...KLN90B_DATABASE_OUT_OF_DATE_TEXT], () => database),
             raimNotAvailable: new RaimNotAvailableMessage([...KLN90B_RAIM_NOT_AVAILABLE_TEXT], sensors.in.gps, memory.navPage),
             badGeometry: new BadGeometryMessage([...KLN90B_BAD_GEOMETRY_TEXT], sensors.in.gps, memory.navPage),
+            armGpsApproach: new ArmGPSApproachMessage([...KLN90B_ARM_GPS_APPROACH_TEXT], memory.navPage),
+            ifRequiredSelectObs: new IfRequiredSelectObsMessage([...KLN90B_IF_REQUIRED_SELECT_OBS_TEXT], memory.navPage, modeController),
+            pressAltToSetBaro: new PressAltToSetBaroMessage([...KLN90B_PRESS_ALT_TO_SET_BARO_TEXT], memory.navPage, () => {
+                const main = this.pageManager.getCurrentPage();
+                return main instanceof MainPage && main.getLeftPage() instanceof AltPage;
+            }, () => isBaroTransmitted(planeSettings)),
+            badGeometryApproach: new BadGeometryApproachMessage([...KLN90B_BAD_GEOMETRY_APPROACH_TEXT], sensors.in.gps, memory.navPage),
+            aprModeInhibited: new AprModeInhibitedMessage([...KLN90B_APR_MODE_INHIBITED_TEXT], memory.navPage),
+            pressGpsApr: new PressGpsAprMessage([...KLN90B_PRESS_GPS_APR_TEXT], memory.navPage),
         };
 
         this.tickManager.addCalculations(
@@ -532,6 +556,12 @@ export class KLN90BCore {
                 integrity.databaseOutOfDate,
                 integrity.raimNotAvailable,
                 integrity.badGeometry,
+                integrity.armGpsApproach,
+                integrity.ifRequiredSelectObs,
+                integrity.pressAltToSetBaro,
+                integrity.badGeometryApproach,
+                integrity.aprModeInhibited,
+                integrity.pressGpsApr,
                 this.messageHandler,
                 new RollSteeringController(sensors, memory, this.planeSettings),
             ], [

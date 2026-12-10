@@ -1,11 +1,24 @@
 import {describe, expect, it} from 'vitest';
 import {
+    AprModeInhibitedMessage,
+    ArmGPSApproachMessage,
+    BadGeometryApproachMessage,
     buildPersistentMessages,
+    IfRequiredSelectObsMessage,
     IntegrityMessages,
+    KLN90B_APR_MODE_INHIBITED_TEXT,
+    KLN90B_ARM_GPS_APPROACH_TEXT,
+    KLN90B_BAD_GEOMETRY_APPROACH_TEXT,
     KLN90B_BAD_GEOMETRY_TEXT,
     KLN90B_DATABASE_OUT_OF_DATE_TEXT,
+    KLN90B_IF_REQUIRED_SELECT_OBS_TEXT,
+    KLN90B_PRESS_ALT_TO_SET_BARO_TEXT,
+    KLN90B_PRESS_GPS_APR_TEXT,
     KLN90B_RAIM_NOT_AVAILABLE_TEXT,
+    PressAltToSetBaroMessage,
+    PressGpsAprMessage,
 } from '../../../src/data/PersistentMessages';
+import {isBaroTransmitted} from '../../../src/settings/KLN90BPlaneSettings';
 import {BadGeometryMessage, RaimNotAvailableMessage} from '@klncore/data/ReceiverIntegrityMessages';
 import {DatabaseOutOfDateMessage} from '@klncore/data/navdata/DatabaseOutOfDateMessage';
 import {MessageHandler} from '@klncore/data/MessageHandler';
@@ -178,6 +191,16 @@ function harness(w: World) {
         databaseOutOfDate: new DatabaseOutOfDateMessage([...KLN90B_DATABASE_OUT_OF_DATE_TEXT], () => props.database),
         raimNotAvailable: new RaimNotAvailableMessage([...KLN90B_RAIM_NOT_AVAILABLE_TEXT], props.sensors.in.gps, props.memory.navPage),
         badGeometry: new BadGeometryMessage([...KLN90B_BAD_GEOMETRY_TEXT], props.sensors.in.gps, props.memory.navPage),
+        // The approach messages as KLN90BCore builds them
+        armGpsApproach: new ArmGPSApproachMessage([...KLN90B_ARM_GPS_APPROACH_TEXT], props.memory.navPage),
+        ifRequiredSelectObs: new IfRequiredSelectObsMessage([...KLN90B_IF_REQUIRED_SELECT_OBS_TEXT], props.memory.navPage, props.modeController),
+        pressAltToSetBaro: new PressAltToSetBaroMessage([...KLN90B_PRESS_ALT_TO_SET_BARO_TEXT], props.memory.navPage, () => {
+            const main = props.pageManager.getCurrentPage();
+            return main instanceof MainPage && main.getLeftPage() instanceof AltPage;
+        }, () => isBaroTransmitted(props.planeSettings)),
+        badGeometryApproach: new BadGeometryApproachMessage([...KLN90B_BAD_GEOMETRY_APPROACH_TEXT], props.sensors.in.gps, props.memory.navPage),
+        aprModeInhibited: new AprModeInhibitedMessage([...KLN90B_APR_MODE_INHIBITED_TEXT], props.memory.navPage),
+        pressGpsApr: new PressGpsAprMessage([...KLN90B_PRESS_GPS_APR_TEXT], props.memory.navPage),
     };
     handler.persistentMessages = buildPersistentMessages(props, integrity);
     return {
@@ -187,6 +210,12 @@ function harness(w: World) {
             integrity.databaseOutOfDate.tick();
             integrity.raimNotAvailable.tick();
             integrity.badGeometry.tick();
+            integrity.armGpsApproach.tick();
+            integrity.ifRequiredSelectObs.tick();
+            integrity.pressAltToSetBaro.tick();
+            integrity.badGeometryApproach.tick();
+            integrity.aprModeInhibited.tick();
+            integrity.pressGpsApr.tick();
             handler.tick();
             return handler.getMessages().map(m => m.message.join(' '));
         },

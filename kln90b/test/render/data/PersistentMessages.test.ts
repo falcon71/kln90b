@@ -3,7 +3,7 @@ import {bootToSelfTest, bootUnit, HeadlessUnit, moveAircraft, settle} from '../.
 import {approachWorld, standardRoute} from '../../harness/fixtures';
 import {angleDiff, courseDeg, finalCourseDeg, pointBefore, pointFrom} from '@klncore/testing/flight/geo';
 import {savedFlightplan} from '../../harness/storage';
-import {AIRDATA, APR_ARM_SWITCH, NO_ALTIMETER, panelXml, VFR_ONLY} from '../../harness/panelXml';
+import {AIRDATA, APR_ARM_SWITCH, NO_ALTIMETER, PanelOptions, panelXml, VFR_ONLY} from '../../harness/panelXml';
 import {activeIdent, messages} from '../../harness/readers';
 import {Screen} from '../../harness/render/screen';
 import {NavMode} from '../../../src/data/VolatileMemory';
@@ -75,11 +75,11 @@ describe('MAGNETIC VAR INVALID (5-44, B-2)', () => {
 });
 
 describe('PRESS ALT TO SET BARO (6-8, B-3)', () => {
-    async function armedAt29() {
+    async function armedAt29(panel: PanelOptions = {}) {
         const w = approachWorld();
         const unit = await bootUnit({
             facilities: w.facilities, position: w.north(40),
-            panelXml: panelXml(APR_ARM_SWITCH),
+            panelXml: panelXml({...APR_ARM_SWITCH, ...panel}),
             storage: {...savedFlightplan(0, [w.enraa, w.kprc]), turnAnticipation: false},
         });
         await settle(unit);
@@ -107,6 +107,15 @@ describe('PRESS ALT TO SET BARO (6-8, B-3)', () => {
 
         expect(messages(unit)).not.toContain('PRESS ALT TO SET BARO');
         expect(unit.props.memory.navPage.navmode).toBe(NavMode.ARM_LEG); // Still armed: the ALT page answered it
+    });
+
+    // 6-8 (the note): not shown when an air data computer sends the baro; the unit's own wiring of that rule (#174)
+    it('does not show when an air data computer sends the baro (6-8) (#174)', async () => {
+        const unit = await armedAt29({...AIRDATA, 'Input.Airdata.BaroSource': 1});
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(messages(unit)).not.toContain('PRESS ALT TO SET BARO');
+        expect(unit.props.memory.navPage.navmode).toBe(NavMode.ARM_LEG); // Still armed: the arming did not ask
     });
 });
 
