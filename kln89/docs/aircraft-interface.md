@@ -36,7 +36,7 @@ The aircraft sends the KLN 90B's event strings; `src/HEvents.ts` maps each to a 
 | Outer knob left / right | `KLN90B_RightLargeKnob_Left` / `KLN90B_RightLargeKnob_Right` |
 | Inner knob left / right | `KLN90B_RightSmallKnob_Left` / `KLN90B_RightSmallKnob_Right` |
 | Inner knob pulled out / pushed in (toggle) | `KLN90B_RightScan_Toggle` |
-| GPS APR switch (an external switch, 3-67) | `KLN90B_ApprArm_Push`; nothing handles it before the approach modes exist |
+| GPS APR switch (an external switch, 3-67) | `KLN90B_ApprArm_Push`; nothing handles it before session 19 of the roadmap, though the approach modes run |
 | Keyboard mode, toggle (not on the real unit) | `KLN90B_RightKeyboard_Toggle` |
 
 The internal events `KLN89_Internal_Scan_Left`, `KLN89_Internal_Scan_Right` and `KLN89_Internal_Key` are the unit's
@@ -205,8 +205,10 @@ fictional, as `src/data/NavOutputs.ts` says at each write.
 | `K:GPS_OBS_ON`, `K:GPS_OBS_OFF` | The OBS mode, sent as events | RS-232 item t |
 | `GPS GSI SCALING`, `GPS VERTICAL ANGLE`, `GPS VERTICAL ANGLE ERROR`, `GPS VERTICAL ERROR`, `GPS HAS GLIDEPATH` | Constants, 0 and false | fictional: the vertical pins are reserved (IM 1-3, 2-5 to 2-7) |
 
-Until the approach modes are built, the mode is always en route, so `GPS APPROACH MODE` is 0 except during the self
-test and `GPS IS APPROACH ACTIVE` is false.
+The approach modes run by the core's rules: with an approach in FPL 0 the unit arms within 30 NM of its airport and
+activates 2 NM before the final approach fix, so `GPS APPROACH MODE` is 1 or 2 there and `GPS IS APPROACH ACTIVE`
+follows; without one it is 0, and 3 during the self test. Until the GPS APR switch is handled (the roadmap, session
+19), nothing but the approach's removal from FPL 0 disarms it.
 
 In OBS mode (the OBS button, 4-35) `GPS WP DESIRED TRACK` and `GPS OBS VALUE` carry the OBS course, magnetic, and
 change at the press and at each click of the course on the unit, not only at the unit's next calculation. The unit
@@ -285,5 +287,5 @@ Only `true` and `false` count as booleans.
   time to go or an arrival time (IM A-9 to A-12), and an autopilot does not need one.
 - **No course output.** The KLN 89 drives no course pointer, so it writes no `K:VOR1_SET` and has no override of the
   course target.
-- **Not yet:** the approach lamps ARM and ACTV outside the self test, the GPS APR switch and the FCS LOC ENG discrete
-  come with the approach modes.
+- **Not yet:** the GPS APR switch and the FCS LOC ENG discrete come with session 19, which also tests the approach
+  lamps ARM and ACTV (`GPS APPROACH MODE` 1 and 2) in flight.

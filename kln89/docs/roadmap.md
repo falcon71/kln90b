@@ -287,7 +287,7 @@ design says that it is one.
 | 15 | Calculator pages | done, 2026-12-09 |
 | 16 | The remaining SET and OTH pages | done, 2026-12-10 |
 | 17 | Airspace alerting and the message audit | done, 2026-12-10 |
-| 18 | Loading approaches | open |
+| 18 | Loading approaches | done, 2026-12-10 |
 | 19 | Flying approaches | open |
 | 20 | SID and STAR | open |
 | 21 | Flight plan mirror and EFB route | open |
@@ -2116,7 +2116,7 @@ built text is the program's. A "Where" names a file of `kln89/src/`, or of the c
 
 | Message | Status | Where or why |
 |---|---|---|
-| `XXXXX Deleted` / `From FPL 0` | session 18, 20 | a procedure loaded into FPL 0; the program left-aligns the ident (`%-5.5s`), the opposite of `WPT %5.5s Deleted` |
+| `XXXXX Deleted` / `From FPL 0` | built (18) for approaches, session 20 for SIDs and STARs | `data/ApproachLoad.ts`, the en route waypoint right before a loaded approach that is its first waypoint; the program left-aligns the ident (`%-5.5s`), the opposite of `WPT %5.5s Deleted` |
 | `Adj Nav Crs to XXX°` | built (13) | `data/ModeMessages.ts`; the number unpadded (text fixed by the audit) |
 | `Airspace Alert` | built (17) | the core's `data/navdata/AirspaceAlert.ts`, the texts `data/navdata/AirspaceAlertTexts.ts`; without the program's fourth line (#210) |
 | `All Wpt Remarks Used` / `Delete on OTH 5 Page` | built (5, 8b) | `pages/RemarkRows.ts`; the guide's `OTH 4` is the program's `OTH 5` (session 8b) |
@@ -2155,7 +2155,7 @@ built text is the program's. A "Where" names a file of `kln89/src/`, or of the c
 | `RAIM Position Error` / `Cross Check Position` | failure system | a faulty satellite |
 | `RCVR HW Error: XXXX` | failure system | the receiver |
 | `Recycle Power to Use` / `Valid Data Base Data` | built (17) | `data/RecycleMessage.ts`, posted by `pages/Set2Page.tsx`; the side of the power-on in `KLN89BCore.ts` and `pages/startup/InitializationPage.tsx` |
-| `Redundant WPTs In FPL` / ... | session 18 | an approach loaded |
+| `Redundant WPTs In FPL` / ... | built (18) | `data/ApproachLoad.ts`, an approach loaded |
 | `Timer Expired` | built (15) | `data/CalTimers.ts` |
 | `User Data Base Lost` | built (10, 11) | `KLN89BCore.ts`, stored data that does not parse; a battery loss waits for the failure system |
 | `User Data Lost` | failure system | the battery |
@@ -2167,11 +2167,11 @@ built text is the program's. A "Where" names a file of `kln89/src/`, or of the c
 | Text | Status | Where or why |
 |---|---|---|
 | `Active` / `Wpt` | built (8b) | `pages/Oth4Page.tsx` |
-| `D Base` / `Expire` | session 18 | an approach selected with an expired data base |
+| `D Base` / `Expire` | built (18) | `pages/Apt8Page.tsx`, CRSR on APT 8 and ACT 8 with an expired data base |
 | `D>CRS` / `XXX°` | built (13) | `pages/DirectToPage.tsx`; the cells fixed by the audit |
 | `Dup` / `Ident` | built (4) | `controls/selects/WaypointSelector.tsx` |
 | `Fpl Is` / `Full` | built (10, 11) | `controls/FlightplanList.tsx` |
-| `Invald` / `Add`, `Invald` / `Del` | session 18 | inside an approach |
+| `Invald` / `Add`, `Invald` / `Del` | built (18) | `controls/FlightplanList.tsx`, an approach row of FPL 0 |
 | `Invald` / `Ent` | built (2) | `controls/editors/DateEditor.tsx`, the dates of SET 2 and CAL 8; no other entry of the unit can be invalid |
 | `No Act` / `Wpt` | built (13) | `KLN89BCore.ts` |
 | `No Apr` / `In Fpl` | session 19 | the GPS APR switch |
@@ -2213,6 +2213,113 @@ shows)
 
 ### 18. Loading approaches
 
+**Done 2026-12-10** on the branch `kln89-session-18`. The design is
+[docs/superpowers/specs/2026-12-10-session-18-approaches-design.md](superpowers/specs/2026-12-10-session-18-approaches-design.md),
+the plan [docs/superpowers/plans/2026-12-10-session-18-approaches.md](superpowers/plans/2026-12-10-session-18-approaches.md),
+and [docs/architecture.md](architecture.md) describes what was built (Core 1, 6, 11, 13, 14 and 16, UI 2, UI 4, UI 9
+and UI 10). The core changed first, each change a commit of its own that changed nothing a pilot of the KLN 90B sees:
+
+- **The cuts in the KLN 90B:** `SidStar` takes the core's receiver (`NavGps`) and navigation state (`NavState`) and
+  imports the core's `roundBearing`; its texts went to the KLN 90B's `data/navdata/ProcedureTexts.ts` (the approach
+  names and the suffix glyphs as functions, and `KLN90B_PROCEDURE_NAMES`), which the unit passes to `SidStar` as its
+  `ProcedureNames`, so that `SidStar.ts` holds no unit text.
+- **The moves:** `SidStar.ts` whole to `klncore/src/data/navdata/SidStar.ts` (its SID and STAR half unused by the
+  KLN 89 until session 20), with `SidStar.test.ts`, the procedures harness test
+  (`klncore/test/unit/testing/procedures.test.ts`) and the reader `identsOf` they need
+  (`klncore/testing/navdata/idents.ts`), its comments naming their guide; then `procedureAirportIndex` (#480) to the
+  core's `FlightplanEdit.ts`, with tests of its own, since the KLN 90B had none.
+
+The KLN 89 then has its approach names and its `SidStar` (`data/navdata/ApproachTexts.ts`, `props.sidstar`), APT 8 and
+ACT 8 with the steps of an approach's selection (`pages/Apt8Page.tsx`, `pages/ApproachSteps.tsx`, the list control
+`controls/PinnedList.tsx`) and APT 7 as a placeholder, the load into FPL 0 with its messages and its question that
+makes room (`data/ApproachLoad.ts`, `pages/ApproachMakeRoomPage.tsx` over the new base
+`pages/MakeRoomQuestionPage.tsx`, which `FplMakeRoomPage` now extends too), FPL 0 with the approach (the header with
+`CHANGE APPR?` and `DELETE APPR?`, the numbers, the suffixes, the fence and `Invald Add` / `Invald Del`;
+`controls/FlightplanList.tsx`, `FlightplanRow.tsx`, `FlightplanView.ts`), the suffix in the status column, on NAV 1 and
+on ACT row 0, the approach dropped after more than 5 minutes off (`data/VolatileMemory.ts`), ALT 1's ESA to the missed
+approach point (`data/AltitudeMinimums.ts`) and the Direct To's cancel of APR ACTV (`pages/DirectToPage.tsx`). The
+core's approach modes run from this session on (design section 9a). Against the plan and the roadmap's block:
+
+- **For the maintainer at the close:**
+    - **The released KLN 90B** is unchanged in behavior: its commits of the session are cuts and moves only, and its
+      tests passed unchanged but for their imports and the lines named under "Existing tests changed".
+    - **The KLN 90B's `Apt8Page.loadNow`** opens FPL 0's batch (`startBatchInsert`) and finishes it without a
+      `finally`, the same unguarded batch the KLN 89's load had until the review of Task 7 put it in a `try` /
+      `finally` (`The approach load keeps FPL 0 publishing after an error`): an edit that throws inside the batch
+      would leave FPL 0 publishing nothing more to the store and the flight planner's mirror. #222's check of the room
+      again before the load guards the one way in that is known, and no reproduction was found. At the maintainer's
+      request it was guarded the same way in this session (`The KLN 90B's approach load keeps FPL 0 publishing after an
+      error`), without an issue. The KLN 90B's SID and STAR load (`Apt7Page.tsx`) has the same unguarded batch.
+    - **#587, filed by the final review and fixed at the maintainer's request** (a `fixes` commit, which changes the
+      released KLN 90B): its Super NAV 1 and Super NAV 5 kept the approach suffix of a Direct To target after the
+      approach was deleted from FPL 0. Both now show the suffix only while the active waypoint is in FPL 0, as the
+      KLN 89's status column, NAV 1 and ACT row 0 do (`SuperNav1Page.test.ts`, `SuperNav5Left.test.ts`).
+    - **The calls of the session to check** are in "Left for later" ("No source: the calls of session 18"). The ones a
+      pilot meets first: the order of APT 8's list (ruling R6), the circling DME names `VOR/D-` and `NDB/D-`, the room
+      question asked again with a new count (R7, R7b), and the from mark on FPL 0's header row.
+    - **Nothing was seen in the sim.** With an approach in FPL 0 the core's modes now arm within 30 NM of its airport
+      and activate before the FAF, and nothing but the approach's deletion disarms them until the GPS APR switch comes
+      in session 19.
+- **The maintainer's decisions of the session** (the brainstorming of 2026-12-10, design section 3): `SidStar.ts` moves
+  to the core whole (approach A); approaches with a DME arc load now, their entry the intercept computed at the load,
+  and `MOVE ?` waits for session 19; ALT 1's ESA stops at the missed approach point; the trip of CAL 1 and CAL 2 stays
+  over the whole plan, as the trainer showed; the approach modes arm and activate by the core's rules from this
+  session on, with no option to hold them off, and the Direct To's cancel of the approach mode comes here.
+- **The rulings of the build** (the ledger of the session): the tests' approach world (`test/harness/approaches.ts`)
+  places the trainer's Chicago airports and fixes as facilities of its own, never added to `testDatabase()`, so that
+  no other test's scan changes (R1); the deleted waypoint's message cuts and pads the ident to five cells (R2); the
+  KLN 89's tests that walk the APT and ACT pages change for APT 7 and APT 8 (R3); no `GPS Course is` after a load that
+  moves the active waypoint to the approach's copy (R4): the trainer's DTK changed by 7 degrees in all three active
+  cases, the plan leg's too, with neither fix moved, which the published variation of an approach waypoint explains
+  (4-47, session 19) and not the load, so design section 7.2 was corrected; an active adjacent duplicate with room
+  needed answers `Fpl Is Full`, which no trainer reading shows (R5); APT 8 lists the approaches to a runway first,
+  then the circling ones, each part alphabetical by the name as shown, because the trainer's KAUW (`VOR/D 12`,
+  `NDB- B`, `VOR- A`) fits no plain alphabetical order (R6; design section 6.2 corrected); the room question's ENT
+  plans again, and a plan that now needs another count asks again with it rather than deleting more than the question
+  named (R7), while one that needs none any more loads at once, there being no question of 0 (R7b); NAV 1's to ident
+  carries the suffix, by the trainer's follow-up A, though no figure of chapter 5 shows NAV 1 (R8); a Direct To in APR
+  ACTV goes to ARM, not to en route, and ARM stays ARM within 30 NM (R9: 5-4 step 5 and 5-2, the core's
+  `deactivateApproach`, the KLN 90B the same; design section 9a and the plan corrected). Task 2's moved name tests
+  grew by the three that hold the KLN 90B's literals apart from the conversion tests, accepted since nothing was lost.
+- **Other changes to the plan:** the review of Task 9 found the trainer's ACT scan (`2 UGi 379`) showing the suffix on
+  ACT row 0, which the plan had left out: built in a fix round (`ActContext.suffix`, `WaypointPage.rowZero`), and with
+  it, a cheap fix of the KLN 89 in the same area, the ACT letter `T` for a runway fix and a coded terminal fix
+  (`IntPage.actValue`; the trainer record of 2026-11-28, #542, and the check's `4 RW23m T`), where every intersection
+  showed `I`; design section 8.1 had the suffix in cell 16, and the trainer's screens put it right after the ident,
+  in cell 16 only after an ident of five letters (corrected in the build); the window's functions of
+  `FlightplanView.ts` take the items (the waypoints, the header, the fence and the entry row) where they took a count;
+  the steps' three lists are one new control (`controls/PinnedList.tsx`); `ActPage`'s inner page is a `FourLinePage`,
+  since APT 7's placeholder is no waypoint page, and CRSR goes to the page shown, for ACT 8's `D Base`; the review of
+  Task 7 put the load's batch into a `try` / `finally`; and the KLN 90B's harness reader `identsOf` moved to the core
+  for the moved tests, re-exported by `kln90b/test/harness/readers.ts`.
+- **Existing tests changed:** on the KLN 90B `SidStar.test.ts` (its receiver stubs became the `NavGps` the conversion
+  takes; its name assertions take the test's own `ProcedureNames`, and its tests of the approach names and the unit's
+  literals went to `ProcedureTexts.test.ts`), which then moved to the core with the procedures harness test, their
+  imports changed, and a comment of `SuperNav1Page.test.ts` that named `SidStar.getWptSuffix`. On the KLN 89
+  `FlightplanView.test.ts` (each count became the array of the items, the expectations unchanged), `PageTrees.test.ts`,
+  `AptPage.test.ts` and `ActPage.test.ts` (APT 7 and APT 8 in the walks, R3) and `test/harness/navdata.ts`, whose fake
+  approaches of KLIT and YSRI, a name and a type for APT 3, became circling approaches without legs, because APT 8 now
+  lists them and the conversion's filter reads their transitions; APT 3's rows are unchanged.
+- **"Left for later" under session 18:** every entry is done. ALT 1's ESA stops at the missed approach point
+  (`test/render/pages/AltPage.test.ts`); CAL 1 and CAL 2 keep the whole plan with an approach, which
+  `test/render/pages/Cal1Page.test.ts` holds; the entry of the temporary waypoints moved to session 20 unchanged,
+  because the conversion adds no waypoint to the repository (an arc's entry is a facility of its leg alone); the
+  procedures harness test moved with `SidStar.ts`. Under session 19 the Direct To's `deactivateApproach()` is done
+  (R9). New entries: under session 19 the modes running without the GPS APR switch, NAV 4's approach legs, the course
+  message after a load and the arc entry's `MOVE ?`; the calls of the session and its open trainer readings.
+- **The trainer check of the session** (2026-12-10): in [the trainer record](../../docs/kln89-trainer-record.md) (the
+  block of session 18), before the design, with its report
+  `docs/kln89-trainer-data/2026-12-10/report-session-18-approaches.md`, which has every screen with its cells and the
+  program's texts; its follow-ups read the adjacent IAF while it is active and APT 8's cursor stops. What it left open
+  is in "Left for later" ("No source: open trainer questions of session 18").
+- **The tick cost:** not measured. The conversion runs once per ENT in the input's handler, as the KLN 90B's; in a
+  tick only FPL 0's rows, which compute no more than before, and the ESA, which stops earlier (design section 13).
+- **Done when:** approaches of several kinds (an NDB approach whose IAF, FAF and MAHP are one fix, an RNAV approach
+  with an ident of five letters, a VOR/DME approach with several IAFs and DME arcs, circling NDB and VOR approaches)
+  load into FPL 0, are changed and deleted, and render tests hold the lists (`test/render/pages/Apt8Page.test.ts`,
+  `test/render/ApproachLoad.test.ts`, `test/render/pages/FplApproach.test.ts`).
+- **The calls of the session** are in "Left for later" ("No source: the calls of session 18").
+
 **Goal:** an approach can be selected and is part of FPL 0.
 
 - **Guide:** 5-1, 5-5 to 5-10 (selecting, terminal waypoints, changing and deleting), 3-52 (APT 8).
@@ -2235,8 +2342,8 @@ shows)
 
 - **Guide:** 5-2 to 5-4 (the modes, the scale, the GPS APR switch), 5-10 to 5-29 (the examples, DME arcs, problems,
   RAIM prediction), 3-66 (annunciators).
-- **Builds:** arming and activation with their conditions; the scale changes; the GPS APR switch and the ARM and
-  ACTV annunciators; no sequencing at the missed approach point and the Direct To default after it; the page that
+- **Builds:** the GPS APR switch and the ARM and ACTV annunciators; the arming and activation with their conditions
+  and the scale changes run since session 18 (the core's `ModeController`), and this session tests them in flight; no sequencing at the missed approach point and the Direct To default after it; the page that
   asks which use of an approach waypoint is meant when its ident is entered for a Direct To; the reminder
   messages; DME arcs with their intercept and its recomputation; the map's approach behavior; RAIM for the approach
   gate and OTH 3; the integrity messages; the magnetic variation of a published approach.
@@ -2255,7 +2362,7 @@ shows)
 - **Builds:** APT 7; the selection of a SID with its runway and transition, and of a STAR; the procedure in FPL 0
   with its header and its editable waypoints; changing and deleting it; the offer to add the airport; the handling
   of waypoints that would appear twice.
-- **Starts from:** `SidStar.ts`, `pages/right/Apt7Page`; the fly-over rule and its trailer are in the core since
+- **Starts from:** `klncore/src/data/navdata/SidStar.ts`, `pages/right/Apt7Page`; the fly-over rule and its trailer are in the core since
   sessions 10 and 11 (`klncore/src/data/navdata/FlyOverWaypoints.ts`, `klncore/src/data/flightplan/FlyOverTrailer.ts`),
   and the KLN 89 asks its waypoint type page already.
 - **Watch:** the trainer's database has no SID; the fly-over question stays limited to terminal fixes (the
@@ -2347,40 +2454,17 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-**Session 18 or 20, whichever brings temporary waypoints:**
-
-- Filter the user waypoints by the region `USER_WAYPOINT` once temporary waypoints (region `XY`) reach the
-  repository: `Oth4Page.entries` and `UsrPage.takeEmptyIdent` count every `FacilityType.USR`, a temporary waypoint
-  included, so it would be listed on OTH 4 and keep a fresh USR type from the ident `0`. The Save page's creation
-  (`data/UserWaypointCreation.ts`) already looks a user waypoint up by its region. The flight plans store references to
-  existing facilities, so they brought none (design of sessions 10 and 11, section 13). Carried over from sessions 8b
-  and 10.
-- `kln90b/test/unit/harness/procedures.test.ts`, the test of the procedures harness that moved to the core in sessions
-  10 and 11, stays in `kln90b` until `SidStar.ts` moves, which it converts with.
-
-**Session 18:**
-
-- ALT 1's ESA runs along FPL 0 from the active index to its last leg (`data/AltitudeMinimums.ts`), where the KLN 90B's
-  NAV 3 takes `getFutureLegs`, which stops at the missed approach point. The two are the same until an approach is in
-  FPL 0; decide then whether the ESA stops at the fence (the build of session 14).
-- CAL 1 and CAL 2 in Fpl mode take a plan whole, every leg from its first waypoint to its last (`data/Trip.ts`; the
-  trainer, 2026-12-09). With an approach in the plan, decide whether the trip's distance, ETE, fuel and ESA include the
-  approach's legs and the missed approach, or stop at the fence or the missed approach point (design of session 15,
-  section 8.2).
-
 **Session 19:**
 
 - `DEGRD` on OTH 1 is judged against the en route limit of 2 NM (`EN_ROUTE_HAL_NM` in `Oth1Page.tsx`). Judge it
   by the alert limit of the flight phase when the approach modes have phases.
 - The approach lamps ARM and ACTV in flight (P891-17 and -18, IM 1-3, 2-5), the GPS APR switch (`EVT_APPR_ARM`, which
-  nothing handles yet) and the FCS LOC ENG discrete (design of session 9, section 2). `GPS APPROACH MODE` already
-  carries the mode from `setMode` (`data/NavOutputs.ts`), 0 until the approach modes exist, 3 during the self test.
+  nothing handles yet) and the FCS LOC ENG discrete (design of session 9, section 2). `GPS APPROACH MODE` carries the
+  mode from `setMode` (`data/NavOutputs.ts`): 1 and 2 since the core's modes arm and activate (session 18), 3 during
+  the self test; no test holds it in ARM or ACTV.
 - The TO/FROM band is taken from `bearingToActive`, the bearing to the active waypoint, while the autopilot's bearing
   is `bearingForAP`, which differs only on a DME arc (the DTK there). Check on an arc which bearing the real unit's
   TO/FROM output follows; no test can tell the two before DME arcs exist (the review of session 9).
-- The Direct To page calls no `ModeController.deactivateApproach()`, which the KLN 90B's Direct To calls
-  (`kln90b/src/pages/left/DirectToPage.tsx`): the KLN 89 has no approach mode yet. Without it an armed or active
-  approach would stay over a Direct To, in Leg and in OBS mode (design of session 13, section 7.2; the build).
 - The CDI scale chosen by an approach mode: NAV 1's inner knob steps the core's `selectableScales` taken at the click
   and finds the scale shown by `shownScale` (`Nav1Page.stepScale`), which holds while the approach modes shorten the
   list only to lists that hold the scale shown. Check it with the modes, and whether the KLN 89 keeps the list the
@@ -2389,7 +2473,24 @@ What a session could not finish, under the session that will take it.
   Approach Being Used` (4-47) waits for an active approach waypoint (design of session 13, section 2).
 - `Press ALT To Set Baro`, the approach's reminder to set the barometer on ALT 1 (a non-goal of the design of session
   14, section 2).
-
+- The approach modes run without the GPS APR switch since session 18 (the maintainer, 2026-12-10; design of session
+  18, section 9a): the core's `ModeController` arms an approach in FPL 0 by itself within 30 NM of its airport and
+  activates it 2 NM before the FAF, with the scale changes, and until the switch comes there is no way to disarm it:
+  ARM ends only when the approach leaves FPL 0 (deleted, or dropped after more than 5 minutes off), and a Direct To in
+  ACTV returns to ARM (ruling R9 of session 18). The ARM and ACTV lamps follow the mode untested (above). Build the
+  switch, the lamps and the flight tests of arming and activation together.
+- NAV 4 draws an approach as it draws every leg of FPL 0: a DME arc as a straight line from its entry to its end fix,
+  and the missed approach as straight legs past the missed approach point (design of session 18, section 9a). The
+  guide's approach figures of NAV 4 (5-13, 5-17, 5-20) also show the suffixes on the map's labels, which the map does
+  not draw yet (the build of session 18).
+- The course message after an approach's load that moves the active waypoint to the approach's copy (a Direct To or a
+  plan leg to the en route waypoint the load deletes): the trainer posted `GPS Course is` after the Direct To cases,
+  its DTK changed by 7 degrees in all three cases although the fix is the same, which the published variation of an
+  approach waypoint explains (4-47). Until that variation exists the DTK does not change and no message comes (ruling
+  R4 of session 18; `test/render/ApproachLoad.test.ts`); check the message once it does.
+- `MOVE ?` on a DME arc's entry (5-22 to 5-27; the KLN 90B's `moveArcEntry`): until then CLR on the entry's row of
+  FPL 0 gives `Invald` / ` Del ` as on any approach row (design of session 18, section 2;
+  `controls/FlightplanList.tsx`), and the entry stays the intercept computed at the load.
 - The approach messages of the receiver stay in the KLN 90B (`BadGeometryApproachMessage`,
   `AprModeInhibitedMessage`, `PressGpsAprMessage` in `kln90b/src/data/PersistentMessages.ts`): move them to the core
   when the KLN 89 needs them, as session 17 moved the en-route ones to `klncore/src/data/ReceiverIntegrityMessages.ts`
@@ -2401,6 +2502,12 @@ What a session could not finish, under the session that will take it.
 
 **Session 20:**
 
+- Filter the user waypoints by the region `USER_WAYPOINT` once temporary waypoints (region `XY`) reach the
+  repository: `Oth4Page.entries` and `UsrPage.takeEmptyIdent` count every `FacilityType.USR`, a temporary waypoint
+  included, so it would be listed on OTH 4 and keep a fresh USR type from the ident `0`. The Save page's creation
+  (`data/UserWaypointCreation.ts`) already looks a user waypoint up by its region. The flight plans store references to
+  existing facilities, so they brought none (design of sessions 10 and 11, section 13). Carried over from sessions 8b
+  and 10.
 - `Turn Anticipation is` / `disabled for XXXXX`, a message of the trainer's program (0x5A392 of `Kln89.exe`) that
   no guide lists: presumably at a fly-over waypoint of a SID or STAR, whose turn is not anticipated. Decide with the
   procedures whether the unit raises it; the trainer's database has no SID (the audit of session 17).
@@ -2776,6 +2883,44 @@ knob, and at a start with the engine running after the forced fix (ruling R9 of 
 once read, and none at a power-on with the data base already expired (#175's rule); and the message page listing `Bad
 Satellite Geometry` above `RAIM Not Available`, the KLN 90B's order.
 
+**No source: the calls of session 18** (design, sections 6 to 10 and 15, the ledger of the build and the build). They
+stay as built until a source says otherwise: APT 8's order, the approaches to a runway first, then the circling ones,
+each part alphabetical by the name as shown (ruling R6 of block 18); the circling VOR/DME and NDB/DME approaches as
+`VOR/D-` and `NDB/D-`, the type's six cells with the letter in the runway's column (the trainer showed circling VOR
+and NDB approaches only); the sim's RNAV type shown as `RNAV` and its GPS type as `GPS`; no APT 8 and no ACT 8 on a
+unit not approved for approaches, and APT 7 a placeholder on every approval; `No Matching` / `Waypoint` on APT 8 for an
+ident without a match, as on APT 4; the cursor of APT 8's list, the IAF list and the preview keeping its underline lit
+on the dark tick, and `ADD TO FPL 0?` and `APPROVE?` going dark whole as prompts; a list longer than three showing, on
+its last entry, the entries right before it above the pinned row; the preview's outer knob stopping at the first
+waypoint counter-clockwise; the steps as pushed pages whose page id is the one beneath (`APT 8`, `ACT 8`), with
+`*CRSR*` while the cursor is on, CLR popping a step, CRSR turning the cursor off and the knobs then popping the step
+and acting on the page beneath, no mode stop, and the selection dropped by a page change; `Fpl Is Full` after the
+replace question showing over the preview; the room judged after the replace, on the plan without the old approach;
+an active adjacent duplicate with room needed answered by `Fpl Is Full` (R5); the room question's ENT asking again
+with a new count when the plan changed under it, and loading at once when no waypoint has to go any more (R7, R7b);
+the redundancy judged on the plan after the adjacent deletion and before the room's (one medium trainer reading); the
+core's room rule protecting the from waypoint of the active leg as well as the Direct To target; on FPL 0 the header's
+row drawing the leg-from mark in cell 7 while the from waypoint's row is scrolled away; an empty row above a header
+that starts the plan, for the label; counter-clockwise the label met twice in a full walk, after the top row and again
+over the empty row above the header; `DELETE APPR?` not an entry state, so that the outer knob drops it and moves on
+and the inner knob opens the entry in front of the header; the one-row scroll only for a click past the fence onto
+the pinned last waypoint; from `Leg` clockwise during a Direct To to waypoint 1 the cursor on the label over the empty
+row, also from a scrolled view; the suffix of an ident of five letters in cell 16 on ACT row 0 (the value then losing
+its first cell, which every value leaves blank but an airport's elevation of seven cells) and on FPL 0; NAV 1's from
+ident without a suffix; the status column and NAV 1 showing the active waypoint's suffix only while its leg is in
+FPL 0, so that a Direct To kept off the plan after its approach was deleted or replaced (core #67) shows the bare
+ident, as ACT row 0 does (the final review of the session); and the ACT letter `T` for every coded terminal fix and runway fix and `I` for a named fix,
+also as an approach waypoint, from one reading of a runway fix and the record's terminal fixes.
+
+**No source: open trainer questions of session 18.** Worth a look when the trainer is at hand: after the load onto an
+empty FPL 0, with the aircraft about 5300 NM away, the trainer showed `----` beside `RW23m` and `UGh` below the active
+`UGf` (the report's `q1-ent-add`), where the unit shows distances, as design section 8.1 has the column continue;
+unexplained and not chased. The counter-clockwise order of FPL 0's stops with en route rows before an approach (only
+the clockwise order was read); the inner knob on `DELETE APPR?`; and the scroll past the fence in a long plan with en
+route waypoints after the approach, since the one-row scroll rests on one screen (`or6`). What a Direct To to an
+approach waypoint becomes when `DELETE APPR?` deletes its approach: kept with the bare ident, as the unit does, or
+canceled.
+
 **No session: a test.**
 
 - No test runs a scan step whose scan list rejects. By the code the error reaches the error page and the next step
@@ -2975,6 +3120,11 @@ Satellite Geometry` above `RAIM Not Available`, the KLN 90B's order.
       guards the design against the naive fix. The track half of "an area search's answer judged on the last circle's
       moment" is held only because the three values are set together.
     - The KLN 89's alert in the approach modes is held by the core's unit tests only (Session 19, above).
+- Session 18's untested paths (the reviews of 2026-12-10):
+    - An active adjacent duplicate with room needed (ruling R5, `Fpl Is Full`) has no test; the comment at the
+      `roomSteps` call of `data/ApproachLoad.ts` says why the load refuses.
+    - The order of `dropProcedureLeg` and `removeProcedures` at a power-off of more than 5 minutes cannot be observed:
+      the review's mutation of it was equivalent, and `data/VolatileMemory.ts` says why the KLN 90B's order is kept.
 - Matters of both units from the reviews of session 17 are GitHub issues, each pinned by an `it.fails` in
   `klncore/test/unit/data/navdata/AirspaceAlert.test.ts`: #584 (the alert stops for good after one failed search, and
   with it the area searches of #573) and #585 (an answer that comes after the alert was switched off still posts).
@@ -3352,3 +3502,21 @@ work in that area next, if one will.
       forced fix that lands before the first calculation, a default that every power-on overwrites, a dedupe of a copy
       that is dropped within a second. Such a path needs a harness that can delay what it waits for, or it is named
       as untested.
+- **2026-12-10,** the close of session 18: block 18 done. The plan changed in three places: the review of Task 9 found
+  the suffix on ACT row 0 in the trainer's ACT scan, which the plan had left out, and it was built with the ACT letter
+  `T` of a terminal fix; the design was corrected four times by the build (the suffix right after the ident, the
+  course message after a load, the refusal of an active duplicate when room is needed, a Direct To from ACTV to ARM)
+  and once in the documents (APT 8's order, ruling R6); and the core's approach modes run from this session on, so
+  that the Direct To's cancel came here from session 19. The maintainer's decisions of the session: `SidStar.ts` to the
+  core whole, approaches with a DME arc loaded now, the ESA to the missed approach point, the trip over the whole plan,
+  and the modes running without an option. Every entry of "Left for later" under session 18 is done; the temporary
+  waypoints' entry moved to session 20; new entries are under session 19, the calls of the session, its open trainer
+  questions and its untested paths. Learned:
+    - A trainer reading of a change needs its cause found before it becomes a rule: the trainer's `GPS Course is`
+      after a load looked like the load's message, until its plan-leg case showed the same 7-degree change of the DTK
+      with no fix moved, which a variation explains (R4).
+    - A design's sentence about what the core does needs the core read: the design had a Direct To return the mode to
+      en route, where the core's `deactivateApproach`, the KLN 90B's and the guide's 5-4 all go to ARM (R9).
+    - A spec section that names "a figure or a reading" as its source sends the builder to the trainer's report as well
+      as the guide: the suffix on NAV 1 and on ACT row 0 were both in the report's follow-ups, and the second was found
+      only by a review.

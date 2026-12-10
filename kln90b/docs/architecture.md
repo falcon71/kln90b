@@ -91,8 +91,9 @@ topic and rendered by `controls/ErrorPage` as a full-screen error page with a Gi
       `userDataFormat=2` (see Core 7).
 7. Constructs `VolatileMemory`, `WTFlightplanSync`, `AirspaceAlert`, `Vnav`, `VnavAlert`, `KLNMagvar`, `ModeController`, then adds
    the calculations to the `TickController` (Core 2, `addCalculations`), then `SimVarSync`,
-   `MSA`, `TemporaryWaypointDeleter` and `SidStar`. The platform's route manager (in the sim
-   `FlightPlanRouteManager.getManager()`) then creates `KlnEfbSaver` and `KlnEfbLoader` (EFB route sync).
+   `MSA`, `TemporaryWaypointDeleter` and the core's `SidStar` with the unit's names (`KLN90B_PROCEDURE_NAMES`). The
+   platform's route manager (in the sim `FlightPlanRouteManager.getManager()`) then creates `KlnEfbSaver` and
+   `KlnEfbLoader` (EFB route sync).
 8. `Promise.all([nearestUtils.init(), nearestLists.init(), airspaceAlert.init(), msa.init(basePath)])` (the MSA file
    is tracked in `PendingCalls`) then builds the **`PageProps`**,
    sets `messageHandler.persistentMessages = buildPersistentMessages(props)` and publishes **`propsReady`** with the
@@ -1293,8 +1294,12 @@ active waypoint while `navmode` is an OBS mode).
   `CRS` message and the output to the indicator use it, and `getDtkOrObsMagnetic()` returns it in OBS mode. A knob
   click steps the course shown. The names say which values are magnetic.
 
-**SID/STAR/approaches** (`data/navdata/SidStar.ts`):
+**SID/STAR/approaches** (`klncore/src/data/navdata/SidStar.ts`, in the core since the KLN 89's session 18; the names
+in `data/navdata/ProcedureTexts.ts`):
 
+- `new SidStar(facilityLoader, gps, names)`: the core's receiver (`NavGps`, `sensors.in.gps`), from which it
+  recalculates an arc's entry, and the unit's `ProcedureNames`, `KLN90B_PROCEDURE_NAMES`, which give the header name
+  of an approach and of a SID or STAR (the `displayName` of the converted legs). `SidStar.ts` holds no unit text.
 - Converts SDK procedures into KLN legs. It keeps the IAF/FAF/MAP/MAHP and the last leg, drops step-downs, merges
   consecutive AF arcs around one navaid and radius (within 0.1 NM) and computes `ArcData` (VOR, radials, entry point,
   `GeoCircle`). Two arcs of different radius stay two arcs (#131): the first arc's end fix stays in the list and the
@@ -1311,8 +1316,10 @@ active waypoint while `navmode` is an OBS mode).
   goes through `moveArcEntry` (`services/FlightplanUtils.ts`), which stores the new entry with `Flightplan.setArcEntry` so that the `kln90b`
   flight planner follows (#134, #419), and then tells `ActiveWaypoint.onArcEntryMoved` which leg moved.
 - `isProcedureRecognized` filters out RNAV procedures as the real unit does.
-- Approach names are formatted as `R/V/N + rwy + suffix + -IDENT`.
-- Fix suffix glyphs are Latin-1 chars that map to custom font glyphs: IAF `à`, FAF `á`, MAP `ã`, MAHP `â`.
+- Approach names are formatted as `R/V/N + rwy + suffix + -IDENT` (`formatApproachName`, `formatApproachListName` of
+  `ProcedureTexts.ts`).
+- Fix suffix glyphs are Latin-1 chars that map to custom font glyphs: IAF `à`, FAF `á`, MAP `ã`, MAHP `â`
+  (`getWptSuffix` of `ProcedureTexts.ts`).
 
 **Alerts:**
 
