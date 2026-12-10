@@ -1,9 +1,13 @@
 import {CalcTickable, TICK_TIME_CALC} from "../../TickController";
 import {
+    BitFlags,
+    BoundaryFacility,
+    BoundaryType,
     DefaultLodBoundaryCache,
     FacilityClient,
     FacilitySearchType,
     GeoPoint,
+    LodBoundary,
     NearestBoundarySearchSession,
     NearestLodBoundarySearchSession,
     UnitType,
@@ -14,8 +18,16 @@ import {CoreUserSettingsTypes} from "../../settings/CoreUserSettings";
 import {GPS} from "../../gps/Gps";
 import {Airdata} from "../../inputs/Airdata";
 import {Message, MessageHandler} from "../MessageHandler";
-import {AirspaceArea, AirspaceAreas, distanceToAreaNm, intersectsArea, isInsideArea} from "./AirspaceAreas";
-import {SUA_SEARCH_FILTER, SUA_SECTOR_KEY, suaTypeOf, verticalPosition} from "./SuaRules";
+import {
+    AirspaceArea,
+    AirspaceAreas,
+    distanceToAreaNm,
+    groupAirspaceAreas,
+    intersectsArea,
+    isInsideArea,
+    SECTOR_JOIN_DISTANCE_NM,
+} from "./AirspaceAreas";
+import {isCylinderType, SUA_SEARCH_FILTER, SUA_SECTOR_KEY, SuaType, suaTypeOf, suaTypeOfArea, verticalPosition} from "./SuaRules";
 import {NavMode, NavState} from "../NavState";
 
 const ALERT_TICK_TIME = 10000;
@@ -59,6 +71,75 @@ export const STEP_PERIOD_MS = 2000;
  * in NM. The KLN 89's SUA list uses the same threshold.
  */
 export const JUMP_NM = 10;
+
+/**
+ * #573: the search for the rest of a cylinder area covers this much more than SECTOR_JOIN_DISTANCE_NM around the boxes
+ * of its sectors, in NM, for the flat approximation by which the grouping measures the distance between two boxes
+ */
+const AREA_SEARCH_MARGIN_NM = 1;
+
+/** #573: the classes the search for the rest of a cylinder area asks for: those its sectors may be filed under */
+const CLASS_A_TO_E = BitFlags.union(
+    BitFlags.createFlag(BoundaryType.ClassA),
+    BitFlags.createFlag(BoundaryType.ClassB),
+    BitFlags.createFlag(BoundaryType.ClassC),
+    BitFlags.createFlag(BoundaryType.ClassD),
+    BitFlags.createFlag(BoundaryType.ClassE),
+);
+
+function areaSearchMask(type: SuaType): number {
+    switch (type) {
+        case 'CL B':
+            return BitFlags.createFlag(BoundaryType.ClassB);
+        case 'CL C':
+            return BitFlags.createFlag(BoundaryType.ClassC);
+        default:
+            //A TMA's or CTA's sectors join by their stem, whatever class each is filed under (#582)
+            return CLASS_A_TO_E;
+    }
+}
+
+/**
+ * #573: the search for the rest of one cylinder area of the alert's circle, kept while the circle holds the area (by its
+ * key). Its circle stays centered on the box of the sectors the area had when it was first found and grows until it
+ * holds every box within SECTOR_JOIN_DISTANCE_NM of any sector found so far, which is every sector that can join them.
+ */
+interface AreaSearch {
+    readonly key: string;
+    readonly mask: number;
+    readonly center: GeoPoint;
+    /** The radius the search must reach, in NM; set by every check of the alert */
+    targetNm: number;
+    /** The largest radius searched so far, in NM */
+    searchedNm: number;
+    /** The cylinder boundaries the search found, by id: the area's own and those of its neighbors, which the grouping tells apart */
+    readonly found: Map<number, LodBoundary>;
+}
+
+/** #573: the center of the box of a boundary, a box across the date line included; the center of an area search */
+export function boxCenter(facility: BoundaryFacility, out: GeoPoint): GeoPoint {
+    const west = facility.topLeft.long;
+    let east = facility.bottomRight.long;
+    if (east - west > 180) {
+        //As in BoundaryUtils.isInside: a box wider than 180 degrees is one that crosses the date line
+        east -= 360;
+    }
+    return out.set((facility.topLeft.lat + facility.bottomRight.lat) / 2, (west + east) / 2);
+}
+
+/** The distance from the point to the farthest corner of any sector's box, in NM */
+function farthestCornerNm(area: AirspaceArea, center: GeoPoint): number {
+    let farthest = 0;
+    for (let i = 0; i < area.sectors.length; i++) {
+        const facility = area.sectors[i].facility;
+        const top = facility.topLeft.lat;
+        const bottom = facility.bottomRight.lat;
+        const left = facility.topLeft.long;
+        const right = facility.bottomRight.long;
+        farthest = Math.max(farthest, center.distance(top, left), center.distance(top, right), center.distance(bottom, left), center.distance(bottom, right));
+    }
+    return UnitType.GA_RADIAN.convertTo(farthest, UnitType.NMILE);
+}
 
 /**
  * #583: the circle of one step toward the full circle of alertSearchCircle. Its radius is maxRadiusNm (the previous
@@ -170,6 +251,26 @@ export class InsideAirspaceMessage implements Message {
  * search asks for SUA_SEARCH_FILTER, a boundary counts only when suaTypeOf gives it a type (which leaves out a plain
  * Class A, D or E and the en-route blocks, #571), and the sectors of one area join by SUA_SECTOR_KEY (#523). The vertical
  * rule and the texts read the area's type by suaTypeOfArea, which needs that every boundary kept has a type.
+ *
+ * #573: a Class B, C, TMA or CTA is one cylinder below the highest ceiling of all its sectors (KLN 90B 3-40), but the
+ * alert's circle (#570) holds only the sectors near the aircraft. Of the issue's ways, the alert takes a second search
+ * around each cylinder area its circle finds, on a session of its own, kept while the circle holds the area: the
+ * area's ceiling and whether the aircraft is inside or above it then do not depend on where in the area the aircraft
+ * is. Keeping the sectors of the areas once seen was not taken: an aircraft that starts in a low sector never sees the
+ * high one. The search grows its circle as the alert's own does (#583), by STEP_RADIUS_NM per search from that much,
+ * one search per calculation tick in which no search of the alert waits for its answer (the circle's goes first), and
+ * a failed one is reported through the tick and searched again; it asks only for the classes the area's
+ * sectors may be filed under (Class B, Class C, or Class A to E for a TMA or CTA), so that every answer of the sim is
+ * a narrow ring of one class or few. It stops once its circle holds SECTOR_JOIN_DISTANCE_NM around every sector found,
+ * and searches again only when a sector joins. A cylinder area is judged, and its messages posted, only once its search
+ * is done, so that no message names the ceiling of a part of the area; until then its open messages stay as they are.
+ * A Class B or C area in the US is done after a few searches, a large TMA after ten or more. Its cost: in the sim, the
+ * last 5 NM ring of a 40 NM circle holds about a quarter of the circle's answer, at most 1.5 MB (some 18 ms of stall on
+ * the maintainer's PC) around London by the measurement of the session 17 design (section 13, whose wide filter also
+ * holds the restrictive types), and far less for Class B or C alone; in the alert's
+ * check, for each cylinder area one grouping of its boundaries with all those its search found (each a cylinder
+ * boundary of the area's classes, its neighbors' too) and the corners of its sectors' boxes: 0.8 ms in Node for five
+ * areas with 250 boundaries each (a throwaway benchmark, 2026-12-10), which the check runs after every search.
  */
 export class AirspaceAlert implements CalcTickable {
     private enabled: UserSetting<boolean>;
@@ -187,6 +288,19 @@ export class AirspaceAlert implements CalcTickable {
     private searchPeriodMs: number = 0;
 
     private readonly nearAirspaces = new AirspaceAreas(); //All boundaries near the plane, grouped into areas: copies (#410) and the sectors of a Class B or C (#523)
+
+    //#573: the search for the rest of each cylinder area the circle holds, by the area's key, and its session
+    private areaSession: NearestLodBoundarySearchSession | undefined;
+    private readonly areaSearches = new Map<string, AreaSearch>();
+    private isAreaSearching: boolean = false;
+    //The area search the session's last circle was for, and that circle's radius: a search for another area starts again
+    //at STEP_RADIUS_NM, so that its first answer is small too (#583)
+    private sessionSearch: AreaSearch | null = null;
+    private sessionRadiusNm: number = 0;
+    //What the session's last answer holds, by id. The session reports only what changed since its previous answer, so a
+    //boundary that an earlier search, for another area or for this one before it left the circle, has found and that
+    //is still in the circle is not reported again
+    private readonly sessionHeld = new Map<number, LodBoundary>();
     //The areas the user is warned of and the areas we are inside, each with its message, live on navState, reset at power-on (#412)
 
     private tickTimer: number = 0;
@@ -204,9 +318,13 @@ export class AirspaceAlert implements CalcTickable {
 
         this.airspaceSession = new NearestLodBoundarySearchSession(DefaultLodBoundaryCache.getCache(), session, 0.5);
         this.airspaceSession.setFilter(SUA_SEARCH_FILTER);
+
+        const areaSession = await this.facilityLoader.startNearestSearchSessionWithIcaoStructs(FacilitySearchType.Boundary) as NearestBoundarySearchSession;
+        this.areaSession = new NearestLodBoundarySearchSession(DefaultLodBoundaryCache.getCache(), areaSession, 0.5);
     }
 
-    public tick(): void {
+    /** Returns the promise of an area search it starts, so that the tick controller reports its failure */
+    public tick(): Promise<void> | undefined {
         this.tickTimer += TICK_TIME_CALC;
 
         //KLN 90B 3-41 Inhibited during approach
@@ -217,13 +335,19 @@ export class AirspaceAlert implements CalcTickable {
         } else {
             this.endMessagesByPosition();
         }
-        //we run this one only every 10 seconds, because it is very expensive; every 2 s while the circle grows (#583)
-        if (this.tickTimer < this.searchPeriodMs || !this.gps.isValid() || !this.enabled.get() || this.isSearching || !this.airspaceSession || isApproachmode) {
-            return;
+        //#573: one search at a time, the circle's or an area's, so that never two answers of the sim come at once; the
+        //circle's goes first
+        if (!this.gps.isValid() || !this.enabled.get() || isApproachmode || this.isSearching || this.isAreaSearching) {
+            return undefined;
         }
-
-        this.tickTimer = 0;
-        this.refreshAirspaceList();
+        //we run this one only every 10 seconds, because it is very expensive; every 2 s while the circle grows (#583)
+        if (this.tickTimer >= this.searchPeriodMs && this.airspaceSession) {
+            this.tickTimer = 0;
+            this.refreshAirspaceList();
+            return undefined;
+        }
+        const next = this.areaSession ? this.nextAreaSearch() : null;
+        return next === null ? undefined : this.searchArea(next);
     }
 
     /** Ends every open message and forgets it */
@@ -312,20 +436,136 @@ export class AirspaceAlert implements CalcTickable {
         return step.radiusNm;
     }
 
+    /** #573: the first area search, in the order the areas were found, whose circle has not reached its target yet */
+    private nextAreaSearch(): AreaSearch | null {
+        for (const search of this.areaSearches.values()) {
+            if (search.searchedNm < search.targetNm) {
+                return search;
+            }
+        }
+        return null;
+    }
+
+    /** #573: one step of an area search, then a check of the areas with what it found */
+    private async searchArea(search: AreaSearch): Promise<void> {
+        const session = this.areaSession!;
+        if (this.sessionSearch !== search) {
+            this.sessionSearch = search;
+            this.sessionRadiusNm = 0;
+            session.setFilter(search.mask);
+        }
+        const radiusNm = Math.min(this.sessionRadiusNm + STEP_RADIUS_NM, search.targetNm);
+        this.isAreaSearching = true;
+        let result;
+        try {
+            result = await session.searchNearest(search.center.lat, search.center.lon, UnitType.METER.convertFrom(radiusNm, UnitType.NMILE), ALERT_SEARCH_CAP);
+        } finally {
+            this.isAreaSearching = false;
+        }
+        //A failed search has thrown above: the next tick searches the same circle again
+        this.sessionRadiusNm = radiusNm;
+        for (const id of result.removed) {
+            this.sessionHeld.delete(id);
+        }
+        for (const boundary of result.added) {
+            this.sessionHeld.set(boundary.facility.id, boundary);
+        }
+        if (this.areaSearches.get(search.key) !== search) {
+            return; //The circle no longer holds the area
+        }
+        //Everything the circle of this search holds. A boundary that left an earlier circle of the search is still a
+        //sector of the area and stays in found
+        for (const boundary of this.sessionHeld.values()) {
+            const type = suaTypeOf(boundary.facility);
+            if (type !== null && isCylinderType(type)) {
+                search.found.set(boundary.facility.id, boundary);
+            }
+        }
+        search.searchedNm = Math.max(search.searchedNm, radiusNm);
+        this.checkNearAirspaces();
+    }
+
+    /**
+     * #573: the area as the alert judges it: a cylinder area with every sector its area search found, which joins the
+     * area's boundaries by the grouping's rules; any other area as it is. Starts the area search of a cylinder area the
+     * circle has just found, and sets the target of its search
+     * @param area The area of the alert's circle
+     * @param boundaries Every boundary of the alert's circle that belongs to the area, every copy included
+     * @param held The ids of every boundary of the alert's circle
+     */
+    private wholeArea(area: AirspaceArea, boundaries: LodBoundary[], held: Set<number>): AirspaceArea {
+        const type = suaTypeOfArea(area);
+        if (!isCylinderType(type)) {
+            return area;
+        }
+        let search = this.areaSearches.get(area.key);
+        if (search === undefined) {
+            search = {
+                key: area.key, mask: areaSearchMask(type), center: boxCenter(area.sectors[0].facility, new GeoPoint(0, 0)),
+                targetNm: 0, searchedNm: 0, found: new Map(),
+            };
+            this.areaSearches.set(area.key, search);
+        }
+        let whole = area;
+        if (search.found.size > 0) {
+            const joined = boundaries.slice();
+            for (const boundary of search.found.values()) {
+                if (!held.has(boundary.facility.id)) {
+                    joined.push(boundary);
+                }
+            }
+            const areaOf: AirspaceArea[] = [];
+            groupAirspaceAreas(joined, areaOf, SUA_SECTOR_KEY);
+            //The area's boundaries are one area of the joined ones, which keeps the key, the name and the type of the circle's
+            whole = {key: area.key, name: area.name, type: area.type, sectors: areaOf[0].sectors};
+        }
+        search.targetNm = farthestCornerNm(whole, search.center) + SECTOR_JOIN_DISTANCE_NM + AREA_SEARCH_MARGIN_NM;
+        return whole;
+    }
+
+    /** #573: whether the area search of a cylinder area has reached its target; any other area needs none */
+    private isWhole(area: AirspaceArea): boolean {
+        const search = this.areaSearches.get(area.key);
+        return search === undefined || search.searchedNm >= search.targetNm;
+    }
+
     private checkNearAirspaces() {
         const posIn10Min = this.gps.coords.offset(this.gps.trackTrue, UnitType.NMILE.convertTo(this.gps.groundspeed / 6, UnitType.GA_RADIAN), new GeoPoint(0, 0));
         const indicatedAlt = this.airdata.getIndicatedAlt();
 
-        const areas = this.nearAirspaces.groupedAreas(SUA_SECTOR_KEY);
+        const boundaries = this.nearAirspaces.copies();
+        const areaOf: AirspaceArea[] = [];
+        const circleAreas = groupAirspaceAreas(boundaries, areaOf, SUA_SECTOR_KEY);
+        const boundariesOf = new Map<AirspaceArea, LodBoundary[]>();
+        const held = new Set<number>();
+        for (let i = 0; i < boundaries.length; i++) {
+            held.add(boundaries[i].facility.id);
+            const list = boundariesOf.get(areaOf[i]);
+            if (list === undefined) {
+                boundariesOf.set(areaOf[i], [boundaries[i]]);
+            } else {
+                list.push(boundaries[i]);
+            }
+        }
+        const keys = new Set<string>();
+        for (const area of circleAreas) {
+            keys.add(area.key);
+        }
+        //#573: a cylinder area with all its sectors; the searches of the areas the circle no longer holds end
+        const areas = circleAreas.map(area => this.wholeArea(area, boundariesOf.get(area)!, held));
+        for (const [key, search] of this.areaSearches) {
+            if (!keys.has(key)) {
+                this.areaSearches.delete(key);
+                if (this.sessionSearch === search) {
+                    this.sessionSearch = null;
+                }
+            }
+        }
         const warned = this.navState.airspaceWarned;
         const entered = this.navState.airspaceEntered;
 
         //#412: an area that left the search entirely is neither warned of nor entered any more; its key would keep its
         //message valid for good
-        const keys = new Set<string>();
-        for (const area of areas) {
-            keys.add(area.key);
-        }
         for (const key of warned.keys()) {
             if (!keys.has(key)) {
                 this.removeWarned(key);
@@ -342,6 +582,10 @@ export class AirspaceAlert implements CalcTickable {
             //#523: an open message tests the area as it is now, with the sectors that joined the search since it was posted
             warned.get(key)?.setArea(area);
             entered.get(key)?.setArea(area);
+            if (!this.isWhole(area)) {
+                //#573: judged once its area search is done; its open messages stay until then
+                continue;
+            }
             //KLN 90B 3-39 to 3-41, KLN 89 3-69, 3-70: the core's vertical rule with the buffer; a Class B or C, a TMA and a
             //CTA is one cylinder below its highest ceiling (KLN 90B 3-40, #352, #523, #582). Without an altitude input every
             //altitude is inside (KLN 90B 3-40 NOTE)

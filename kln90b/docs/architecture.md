@@ -241,7 +241,8 @@ Turn-On page ticks during the boot (#416).
   stop the later ones, and it does not search before its session exists (`init()` has resolved, #424): the first search
   runs at the first tick after it.
 - Expensive work throttles itself inside the 1 Hz tick: `NearestList` and `AirspaceAlert` search every 10 s (
-  `NEAREST_TICK_TIME`, `ALERT_TICK_TIME`; the alert every 2 s while its circle grows, #583); `GPS` and `Timers` save
+  `NEAREST_TICK_TIME`, `ALERT_TICK_TIME`; the alert every 2 s while its circle grows, #583, and the search for the rest
+  of a cylinder area once a second until it is done, #573); `GPS` and `Timers` save
   every 60 s.
 - Separate intervals: `SimVarSync` runs every 100 ms and always runs, even when powered off. `BrightnessManager` uses
   `Wait.awaitDelay` loops.
@@ -1322,9 +1323,9 @@ active waypoint while `navmode` is an OBS mode).
   which the sim files as a Class A to E with the word in its name, counts (3-39), and a plain Class A, D or E does not.
   It searches only the circle of the next 10 minutes (`alertSearchCircle`: centered halfway along the 10-minute track,
   radius half of it plus the 2 NM plus 10 s of flight, never below 5 NM) with the cap `ALERT_SEARCH_CAP` of 5000,
-  because the sim fills a capped search in no order of distance (#570), so the ceiling of a Class B or C cylinder comes
-  from the sectors inside the circle (#573). The sim hands a search's answer over in one piece and the frame stalls in
-  proportion to its size, and only a session's first answer is large, so the circle grows in steps (#583,
+  because the sim fills a capped search in no order of distance (#570). The sim hands a search's answer over in one
+  piece and the frame stalls in proportion to its size, and only a session's first answer is large, so the circle grows
+  in steps (#583,
   `stepSearchCircle`): a search's radius is at most the previous search's plus `STEP_RADIUS_NM` (5 NM), counted from 0
   at the session's first search (the first tick with a valid position) and after a move of more than `JUMP_NM` (10 NM)
   since the last search; a step's center lies on the way to the full circle's by the fraction of its radius. While the
@@ -1367,7 +1368,16 @@ active waypoint while `navmode` is an OBS mode).
   core's `verticalPosition` with the buffer of SET 8, in whole feet with a floor stored MSL at or below 0 ft as the
   surface (the rule of `SuaRules.ts`, which says why). A Class B, C, TMA or CTA area is one cylinder below the highest
   ceiling of its sectors (3-40, `highestCeilingFt`), which the message shows; any other area has one sector and keeps
-  its own floor and ceiling. The message shows the type by the core's texts (`CL B`, `CL C`, `CTA`, `TMA`, `MOA`,
+  its own floor and ceiling. The circle holds only the sectors near the aircraft, so the alert looks for the rest of
+  each such area it holds with a second search on a session of its own (#573), kept while the circle holds the area:
+  centered on the box of the sectors first found, for the area's classes only (Class B, Class C, or Class A to E for a
+  TMA or CTA), its radius growing by `STEP_RADIUS_NM` per search from 5 NM as the circle's does (#583), one search in
+  each calculation tick in which no search of the alert waits for its answer (the circle's goes first; a failed one
+  is reported through the tick and searched again), until it holds 10 NM (`SECTOR_JOIN_DISTANCE_NM`) and a
+  margin of 1 NM around every sector's box found so far. What it finds joins the area by the grouping's rules. Such an
+  area is judged, and its messages posted, only once that search is done, so that its ceiling and whether the
+  aircraft is inside or above it do not depend on where in the area the aircraft is; its open messages stay meanwhile.
+  The message shows the type by the core's texts (`CL B`, `CL C`, `CTA`, `TMA`, `MOA`,
   `REST`, ...) and a TMA or CTA by the words before TMA or CTA (`areaStem`), so that the type does not show twice; the
   rest of its text, the name's cells and the limits line, is the KLN 90B's own.
 - AIRSPACE ALERT and INSIDE SPC USE AIRSPACE stay on the MSG page while their condition holds, and reading them does

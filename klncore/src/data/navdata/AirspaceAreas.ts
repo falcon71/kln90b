@@ -377,7 +377,7 @@ const sectorEdge = new GeoPoint(0, 0);
  * #523: sectors of the same Class B or C type and name join only within this distance between their bounding boxes. The
  * sectors of one area touch, while generic names such as AIRSPACE CLASS C occur at unrelated airports
  */
-const SECTOR_JOIN_DISTANCE_NM = 10;
+export const SECTOR_JOIN_DISTANCE_NM = 10;
 
 /**
  * The distance between the bounding boxes of two boundaries in NM, 0 when they overlap. A flat approximation, good

@@ -1,15 +1,16 @@
 import {describe, expect, it, onTestFinished, vi} from 'vitest';
-import {BoundaryFacility, BoundaryType, FacilityClient, FacilitySearchType, GeoPoint, LodBoundary, UnitType, UserSettingManager} from '@microsoft/msfs-sdk';
+import {BitFlags, BoundaryFacility, BoundaryType, FacilityClient, FacilitySearchType, GeoPoint, LodBoundary, UnitType, UserSettingManager} from '@microsoft/msfs-sdk';
 import {CoreUserSettingsTypes} from '../../../../src/settings/CoreUserSettings';
-import {AirspaceAlert, AirspaceAlertMessage, AirspaceAlertTexts, alertSearchCircle, InsideAirspaceMessage, JUMP_NM, STEP_PERIOD_MS, STEP_RADIUS_NM, stepSearchCircle} from '../../../../src/data/navdata/AirspaceAlert';
+import {AirspaceAlert, AirspaceAlertMessage, AirspaceAlertTexts, alertSearchCircle, boxCenter, InsideAirspaceMessage, JUMP_NM, STEP_PERIOD_MS, STEP_RADIUS_NM, stepSearchCircle} from '../../../../src/data/navdata/AirspaceAlert';
 import {NavMode, NavState} from '../../../../src/data/NavState';
 import {GPS} from '../../../../src/gps/Gps';
 import {Airdata} from '../../../../src/inputs/Airdata';
 import {MessageHandler} from '../../../../src/data/MessageHandler';
 import {groupAirspaceAreas} from '../../../../src/data/navdata/AirspaceAreas';
-import {airspace} from '../../../../testing/navdata/airspaces';
+import {airspace, distanceToBoxNm} from '../../../../testing/navdata/airspaces';
+import {highestCeilingFt, SUA_SEARCH_FILTER} from '../../../../src/data/navdata/SuaRules';
 import {MemoryFacilityClient} from '../../../../testing/navdata/MemoryFacilityClient';
-import {pointFrom} from '../../../../testing/navdata/geometry';
+import {distanceNm, pointFrom} from '../../../../testing/navdata/geometry';
 import {startFakeClock} from '../../../../testing/sim/clock';
 
 const TEXTS: AirspaceAlertTexts = {
@@ -340,6 +341,301 @@ describe("the alert's search circle grows in steps (KLN 90B 3-40, #583)", () => 
 
         expect(t.radii()).toEqual([5]);
         expect([...t.navState.airspaceEntered.values()].map(m => m.message)).toEqual([['INSIDE SPC USE AIRSPACE']]);
+    });
+});
+
+// #573: since #523 a Class B, C, TMA or CTA is one cylinder below the highest ceiling of all its sectors (KLN 90B 3-40), and
+// since #570 the alert searches only the circle of its next 10 minutes, so it saw only the sectors in that circle. The
+// area's ceiling, and whether the aircraft is inside or above it, must not depend on where in the area the aircraft is.
+// The sectors are invented; the aircraft stands at 47 N 8 E
+describe("a cylinder's ceiling from all its sectors (KLN 90B 3-40, #573)", () => {
+    const NM_LAT = 1 / 60;
+    const NM_LON = 1 / (60 * Math.cos(47 * Math.PI / 180));
+    const box = (south: number, north: number, west: number, east: number): [number, number][] => [[north, west], [north, east], [south, east], [south, west]];
+    /** The texts name the ceiling the area has when the message is posted */
+    const CEILING_TEXTS: AirspaceAlertTexts = {
+        alert: area => [`ALERT ${highestCeilingFt(area)}`],
+        inside: area => [`INSIDE ${highestCeilingFt(area)}`],
+    };
+    /** The same with the area's name, for more than one area */
+    const NAMED_TEXTS: AirspaceAlertTexts = {
+        alert: area => [`ALERT ${area.name} ${highestCeilingFt(area)}`],
+        inside: area => [`INSIDE ${area.name} ${highestCeilingFt(area)}`],
+    };
+
+    function setup(o: { trackTrue: number, groundspeedKt: number, altitudeFt: number }, airspaces: BoundaryFacility[],
+                   x: { texts?: AirspaceAlertTexts, searchDelayMs?: number, client?: (client: MemoryFacilityClient) => unknown } = {}) {
+        startFakeClock(); //The boundaries are built in a queue on requestAnimationFrame
+        const gps = {isValid: () => true, coords: new GeoPoint(47, 8), trackTrue: o.trackTrue, groundspeed: o.groundspeedKt};
+        const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? true : 500})} as unknown as UserSettingManager<CoreUserSettingsTypes>;
+        const navState = {navmode: NavMode.ENR_LEG, airspaceWarned: new Map(), airspaceEntered: new Map()} as unknown as NavState;
+        const handler = new MessageHandler();
+        const client = new MemoryFacilityClient([], airspaces, x.searchDelayMs ?? 0);
+        const airdata = {getIndicatedAlt: () => o.altitudeFt} as unknown as Airdata;
+        const facilityClient = (x.client ? x.client(client) : client) as unknown as FacilityClient;
+        const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, handler, facilityClient, x.texts ?? CEILING_TEXTS);
+        /** The number of searches each tick started */
+        const perTick: number[] = [];
+        /** The errors of the promises the ticks returned, as the tick controller reports them */
+        const errors: unknown[] = [];
+        return {
+            alert, client, navState, handler, perTick, errors, gps,
+            async run(seconds: number) {
+                for (let i = 0; i < seconds; i++) {
+                    const before = client.boundarySearches.length;
+                    const result: unknown = alert.tick();
+                    if (result instanceof Promise) {
+                        result.catch(e => errors.push(e));
+                    }
+                    perTick.push(client.boundarySearches.length - before);
+                    await vi.advanceTimersByTimeAsync(1000);
+                }
+            },
+            /** The texts of the messages whose condition holds, sorted */
+            valid: () => handler.getMessages().filter(m => m.isConditionValid()).map(m => m.message.join(' ')).sort(),
+            /** The searches of the alert's circle */
+            circleSearches: () => client.boundarySearches.filter(s => s.mask === SUA_SEARCH_FILTER),
+            /** The other searches: those that look for the rest of an area */
+            areaSearches: () => client.boundarySearches.filter(s => s.mask !== SUA_SEARCH_FILTER),
+            messages: () => handler.getMessages().map(m => m.message),
+        };
+    }
+
+    /** Whether any of the searches' circles met the box of the airspace */
+    const reached = (searches: { lat: number, lon: number, radiusNm: number }[], airspace: BoundaryFacility) =>
+        searches.some(s => distanceToBoxNm(s.lat, s.lon, airspace) <= s.radiusNm);
+
+    // Flying south at 120 kt the circle (12.3 NM around a point 10 NM south) ends about 2 NM north of the aircraft; the
+    // sector with the higher ceiling starts 12 NM north of it. At 8000 ft the aircraft is above the ceiling of the sector
+    // it is in and its buffer, and below the area's
+    it("judges a Class B by its highest sector's ceiling when only a lower sector is in the circle (#573)", async () => {
+        const north = airspace('SEATTLE', BoundaryType.ClassB, box(47.2, 47.4, 7.9, 8.1), {minFt: 3000, maxFt: 10000});
+        const t = setup({trackTrue: 180, groundspeedKt: 120, altitudeFt: 8000}, [
+            airspace('SEATTLE', BoundaryType.ClassB, box(46.9, 47.1, 7.9, 8.1), {minFt: 3000, maxFt: 7000}),
+            north,
+        ]);
+        await t.alert.init();
+
+        await t.run(30);
+
+        expect(reached(t.circleSearches(), north)).toBe(false); // Precondition: the alert's circle never holds it
+        expect(t.messages()).toEqual([['INSIDE 10000']]);
+    });
+
+    // The aircraft flies north at 60 kt: the circle (7.2 NM around a point 5 NM north) ends 12.2 NM north. The sector
+    // ahead, 5 to 10 NM, has a ceiling of 7000 ft; the one behind it, 15 to 20 NM north, of 10000 ft. The alert at 5000
+    // ft comes for both, and must name the area's ceiling from the start, not the ceiling of the sectors found so far
+    it("posts the alert of a Class B only with the ceiling of all its sectors (#573)", async () => {
+        const behind = airspace('SEATTLE', BoundaryType.ClassB, box(47 + 15 * NM_LAT, 47 + 20 * NM_LAT, 7.9, 8.1), {minFt: 3000, maxFt: 10000});
+        const t = setup({trackTrue: 0, groundspeedKt: 60, altitudeFt: 5000}, [
+            airspace('SEATTLE', BoundaryType.ClassB, box(47 + 5 * NM_LAT, 47 + 10 * NM_LAT, 7.9, 8.1), {minFt: 3000, maxFt: 7000}),
+            behind,
+        ]);
+        await t.alert.init();
+
+        await t.run(30);
+
+        expect(reached(t.circleSearches(), behind)).toBe(false); // Precondition
+        expect(t.messages()).toEqual([['ALERT 10000']]);
+    });
+
+    // The sim files the sectors of one TMA under several classes; the stem joins them (#582). The sector in the circle is a
+    // Class A, the one with the higher ceiling, north of the circle, a Class D. At 8000 ft the aircraft is above the first
+    it('finds a sector of a TMA filed under another class (#573, #582)', async () => {
+        const t = setup({trackTrue: 180, groundspeedKt: 120, altitudeFt: 8000}, [
+            airspace('LONDON TMA 1', BoundaryType.ClassA, box(46.9, 47.1, 7.9, 8.1), {minFt: 2500, maxFt: 7000}),
+            airspace('LONDON TMA 8', BoundaryType.ClassD, box(47.2, 47.4, 7.9, 8.1), {minFt: 3500, maxFt: 11500}),
+        ]);
+        await t.alert.init();
+
+        await t.run(30);
+
+        expect(t.messages()).toEqual([['INSIDE 11500']]);
+    });
+
+    // #583: the sim hands an answer over in one piece and stalls the frame in proportion to its size. The search for the
+    // rest of an area grows its circle by at most 5 NM per search from 5 NM, as the alert's own does, and asks only for
+    // the area's class
+    it('looks for the rest of a Class B in steps of 5 NM, for Class B only (#573, #583)', async () => {
+        const t = setup({trackTrue: 180, groundspeedKt: 120, altitudeFt: 8000}, [
+            airspace('SEATTLE', BoundaryType.ClassB, box(46.9, 47.1, 7.9, 8.1), {minFt: 3000, maxFt: 7000}),
+            airspace('SEATTLE', BoundaryType.ClassB, box(47.2, 47.4, 7.9, 8.1), {minFt: 3000, maxFt: 10000}),
+        ]);
+        await t.alert.init();
+
+        await t.run(60);
+
+        const searches = t.areaSearches();
+        expect(searches.length).toBeGreaterThanOrEqual(5); // Precondition: the 10000 ft sector is 12 NM from the first one's center
+        expect(searches.map(s => s.mask)).toEqual(searches.map(() => BitFlags.createFlag(BoundaryType.ClassB)));
+        expect(searches[0].radiusNm).toBeCloseTo(5, 6);
+        for (let i = 1; i < searches.length; i++) {
+            expect(searches[i].radiusNm - searches[i - 1].radiusNm).toBeGreaterThan(0);
+            expect(searches[i].radiusNm - searches[i - 1].radiusNm).toBeLessThanOrEqual(5 + 1e-9);
+        }
+        // It stops once it holds 10 NM around every sector's box: the far corner of the north sector is 24 NM from the
+        // first sector's center
+        // The first sector's box center is 47 N 8 E; the last search reaches the north sector's far corner and 10 NM and a
+        // margin of 1 NM beyond
+        const last = searches[searches.length - 1];
+        expect(distanceNm({lat: last.lat, lon: last.lon}, {lat: 47, lon: 8})).toBeLessThan(1e-6);
+        expect(last.radiusNm).toBeCloseTo(distanceNm({lat: 47, lon: 8}, {lat: 47.4, lon: 8.1}) + 10 + 1, 3);
+        await t.run(30);
+        expect(t.areaSearches().length).toBe(searches.length);
+        // Never two answers of the sim in one tick
+        expect(Math.max(...t.perTick)).toBe(1);
+    });
+
+    // The search of an area ends when the alert's circle no longer holds it; found again, it starts again from 5 NM
+    it("ends the search of an area that left the alert's circle (#573)", async () => {
+        const here = airspace('SEATTLE', BoundaryType.ClassB, box(46.9, 47.1, 7.9, 8.1), {minFt: 3000, maxFt: 7000});
+        const t = setup({trackTrue: 180, groundspeedKt: 120, altitudeFt: 8000}, [here]);
+        await t.alert.init();
+        await t.run(3); // The circle's search, then the first steps of the area's
+        const started = t.areaSearches().length;
+        expect(started).toBeGreaterThan(0); // Precondition
+
+        t.client.removeAirspace(here.id);
+        await t.run(30);
+        const ended = t.areaSearches().length;
+        await t.run(30);
+        expect(t.areaSearches().length).toBe(ended);
+
+        t.client.addAirspace(here);
+        await t.run(30);
+        expect(t.areaSearches()[ended].radiusNm).toBeCloseTo(5, 6);
+        expect(t.messages()).toEqual([]); // At 8000 ft the aircraft is above the area, which is this sector alone
+    });
+
+    // The session of the area searches reports what changed since its last answer. Two Class B areas share it: ALPHA
+    // around the aircraft, its 10000 ft sector north of the circle; BRAVO 11 to 13 NM south, whose 7000 ft sector the
+    // track crosses and whose 10000 ft sector lies east of the circle, 3.7 NM from BRAVO's search center. ALPHA's search
+    // has found BRAVO's high sector already when BRAVO's starts, so that answer does not report it again
+    it('finds the sectors that the search of another area found before (#573)', async () => {
+        const t = setup({trackTrue: 180, groundspeedKt: 120, altitudeFt: 8000}, [
+            airspace('ALPHA', BoundaryType.ClassB, box(46.9, 47.1, 7.9, 8.1), {minFt: 3000, maxFt: 7000}),
+            airspace('ALPHA', BoundaryType.ClassB, box(47.2, 47.4, 7.9, 8.1), {minFt: 3000, maxFt: 10000}),
+            airspace('BRAVO', BoundaryType.ClassB, box(46.78, 46.82, 7.98, 8.6), {minFt: 3000, maxFt: 7000}),
+            airspace('BRAVO', BoundaryType.ClassB, box(46.78, 46.82, 8.38, 8.6), {minFt: 3000, maxFt: 10000}),
+        ], {texts: NAMED_TEXTS});
+        await t.alert.init();
+
+        await t.run(60);
+
+        expect(t.valid()).toEqual(['ALERT BRAVO 10000', 'INSIDE ALPHA 10000']);
+    });
+
+    // BRAVO alone: the alert comes; a jump to 49 N leaves the area, and the jump back finds it again. The session still
+    // held BRAVO's sectors from its last answer, so the new search's answer does not report them again
+    it('finds the sectors of an area that left the circle and came back (#573)', async () => {
+        const t = setup({trackTrue: 180, groundspeedKt: 120, altitudeFt: 8000}, [
+            airspace('BRAVO', BoundaryType.ClassB, box(46.78, 46.82, 7.98, 8.6), {minFt: 3000, maxFt: 7000}),
+            airspace('BRAVO', BoundaryType.ClassB, box(46.78, 46.82, 8.38, 8.6), {minFt: 3000, maxFt: 10000}),
+        ], {texts: NAMED_TEXTS});
+        await t.alert.init();
+        await t.run(60);
+        expect(t.valid()).toEqual(['ALERT BRAVO 10000']); // Precondition
+
+        t.gps.coords.set(49, 8);
+        await t.run(40);
+        expect(t.valid()).toEqual([]); // Precondition
+        t.gps.coords.set(47, 8);
+        await t.run(60);
+
+        expect(t.valid()).toEqual(['ALERT BRAVO 10000']);
+    });
+
+    // As above at 5000 ft, below both ceilings, but BRAVO's 10000 ft sector leaves the database while the session holds it.
+    // The session reports it as removed in the first answer after the jump back, so the area keeps only its 7000 ft sector;
+    // a boundary the session no longer holds is not copied into the area again
+    it('forgets a sector that the session of the area searches reported as removed (#573)', async () => {
+        const high = airspace('BRAVO', BoundaryType.ClassB, box(46.78, 46.82, 8.38, 8.6), {minFt: 3000, maxFt: 10000});
+        const t = setup({trackTrue: 180, groundspeedKt: 120, altitudeFt: 5000}, [
+            airspace('BRAVO', BoundaryType.ClassB, box(46.78, 46.82, 7.98, 8.6), {minFt: 3000, maxFt: 7000}),
+            high,
+        ], {texts: NAMED_TEXTS});
+        await t.alert.init();
+        await t.run(60);
+        expect(t.valid()).toEqual(['ALERT BRAVO 10000']); // Precondition: the area search has found the high sector
+
+        t.client.removeAirspace(high.id);
+        t.gps.coords.set(49, 8);
+        await t.run(40);
+        expect(t.valid()).toEqual([]); // Precondition
+        t.gps.coords.set(47, 8);
+        await t.run(60);
+
+        expect(t.valid()).toEqual(['ALERT BRAVO 7000']);
+    });
+
+    // A search the sim refuses is reported, as every tick's error, and the same circle is searched again
+    it('searches the same circle again after a failed area search, and reports the failure (#573)', async () => {
+        let areaSessions = 0;
+        let areaAttempts = 0;
+        const t = setup({trackTrue: 180, groundspeedKt: 120, altitudeFt: 8000}, [
+            airspace('SEATTLE', BoundaryType.ClassB, box(46.9, 47.1, 7.9, 8.1), {minFt: 3000, maxFt: 7000}),
+            airspace('SEATTLE', BoundaryType.ClassB, box(47.2, 47.4, 7.9, 8.1), {minFt: 3000, maxFt: 10000}),
+        ], {
+            client: client => ({
+                startNearestSearchSessionWithIcaoStructs: async (type: FacilitySearchType) => {
+                    const session = await client.startNearestSearchSessionWithIcaoStructs(type);
+                    if (areaSessions++ === 1) { //The alert opens the circle's session first, then the areas'
+                        const search = session.searchNearest.bind(session);
+                        session.searchNearest = (...args: unknown[]) => {
+                            areaAttempts++;
+                            return areaAttempts === 1 ? Promise.reject(new Error('the sim refused the search')) : search(...args);
+                        };
+                    }
+                    return session;
+                },
+            }),
+        });
+        await t.alert.init();
+
+        await t.run(30);
+
+        // The refused search reaches no session, so the first one recorded is its retry
+        expect(areaAttempts).toBeGreaterThan(1);
+        const radii = t.areaSearches().map(s => Math.round(s.radiusNm * 100) / 100);
+        expect(radii.slice(0, 2)).toEqual([5, 10]);
+        expect(t.errors.map(e => (e as Error).message)).toEqual(['the sim refused the search']);
+        expect(t.messages()).toEqual([['INSIDE 10000']]);
+    });
+
+    // The sim takes 2.5 s for each answer: no search starts while another one waits for its answer, so that never
+    // two answers arrive at once
+    it('starts no search while another waits for its answer (#573, #583)', async () => {
+        const t = setup({trackTrue: 180, groundspeedKt: 120, altitudeFt: 8000}, [
+            airspace('SEATTLE', BoundaryType.ClassB, box(46.9, 47.1, 7.9, 8.1), {minFt: 3000, maxFt: 7000}),
+            airspace('SEATTLE', BoundaryType.ClassB, box(47.2, 47.4, 7.9, 8.1), {minFt: 3000, maxFt: 10000}),
+        ], {searchDelayMs: 2500});
+        await t.alert.init();
+
+        await t.run(90);
+
+        const ticks = t.perTick.map((n, i) => n > 0 ? i : -1).filter(i => i >= 0);
+        expect(t.areaSearches().length).toBeGreaterThanOrEqual(5); // Precondition: both kinds of searches ran
+        for (let i = 1; i < ticks.length; i++) {
+            expect(ticks[i] - ticks[i - 1]).toBeGreaterThanOrEqual(3);
+        }
+        expect(t.messages()).toEqual([['INSIDE 10000']]);
+    });
+});
+
+describe("the center of an area search (#573)", () => {
+    it('is the center of the box', () => {
+        const center = boxCenter(airspace('X', BoundaryType.ClassB, [[47.1, 7.9], [47.1, 8.1], [46.9, 8.1], [46.9, 7.9]]), new GeoPoint(0, 0));
+
+        expect(center.lat).toBeCloseTo(47, 9);
+        expect(center.lon).toBeCloseTo(8, 9);
+    });
+
+    // A box across the date line is stored from its smallest to its largest longitude, wider than 180 degrees
+    it('is the center of a box across the date line', () => {
+        const center = boxCenter(airspace('X', BoundaryType.ClassB, [[51.1, 179.8], [51.1, -179.9], [50.9, -179.9], [50.9, 179.8]]), new GeoPoint(0, 0));
+
+        expect(center.lat).toBeCloseTo(51, 9);
+        expect(distanceNm({lat: center.lat, lon: center.lon}, {lat: 51, lon: 179.95})).toBeLessThan(1e-3);
     });
 });
 
