@@ -10,6 +10,7 @@ import {addUserWaypoint} from '../../harness/userWaypoints';
 import {PageProps} from '../../../src/pages/Page';
 import {ActPage} from '../../../src/pages/ActPage';
 import {REMARK_LINE_LENGTH} from '../../../src/settings/KLN89BUserRemarkSettings';
+import {approachWorld, setApproach} from '../../harness/approaches';
 
 const ARROW = '\u25B6';
 const BLANK = ' '.repeat(16);
@@ -125,14 +126,16 @@ describe('the ACT pages (4-11)', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('an airport\'s ACT 2 to ACT 6 show A in cell 18 (figure 4-41), and the walk wraps from ACT 6 to ACT 1 and back', async () => {
+    it('an airport\'s ACT 2 to ACT 6 and ACT 8 show A in cell 18 (figure 4-41), ACT 7 a placeholder, and the walk wraps from ACT 8 to ACT 1 and back', async () => {
         const {unit} = await actUnit(MIXED, 0);
         await showAct(unit);
-        for (const number of [2, 3, 4, 5, 6]) {
+        for (const number of [2, 3, 4, 5, 6, 7, 8]) {
             unit.panel.inner(1);
             await unit.ticks();
             expect(pageId(unit)).toBe(`ACT ${number} `);
-            expect(pageRows(unit)[0]).toBe(actRow(ARROW, 1, 'KFWA', letter('A')));
+            if (number !== 7) {
+                expect(pageRows(unit)[0]).toBe(actRow(ARROW, 1, 'KFWA', letter('A')));
+            }
         }
         unit.panel.inner(1);
         await unit.ticks();
@@ -140,7 +143,8 @@ describe('the ACT pages (4-11)', () => {
         expect(pageRows(unit)[0]).toBe(actRow(ARROW, 1, 'KFWA', '820ft'));
         unit.panel.inner(-1);
         await unit.ticks();
-        expect(pageId(unit)).toBe('ACT 6 ');
+        expect(pageId(unit)).toBe('ACT 8 ');
+        expect(unit.errors).toEqual([]);
     });
 
     it('the page id reads ACT 1 for an airport, and ACT+4 and ACT+5 through the screens of its pages 4 and 5', async () => {
@@ -156,11 +160,13 @@ describe('the ACT pages (4-11)', () => {
         expect(ids.filter(id => id === 'ACT+4 ').length).toBe(4);
         expect(ids.filter(id => id === 'ACT+5 ').length).toBeGreaterThan(1);
         expect(ids.filter((id, i) => i === 0 || ids[i - 1] !== id))
-            .toEqual(['ACT 1 ', 'ACT 2 ', 'ACT 3 ', 'ACT+4 ', 'ACT+5 ', 'ACT 6 ', 'ACT 1 ']);
-        //Back from ACT 1 to ACT 6, then to the last screen of ACT+5
-        unit.panel.inner(-1);
-        await unit.ticks();
-        expect(pageId(unit)).toBe('ACT 6 ');
+            .toEqual(['ACT 1 ', 'ACT 2 ', 'ACT 3 ', 'ACT+4 ', 'ACT+5 ', 'ACT 6 ', 'ACT 7 ', 'ACT 8 ', 'ACT 1 ']);
+        //Back from ACT 1 through ACT 8 and ACT 7 to ACT 6, then to the last screen of ACT+5
+        for (const id of ['ACT 8 ', 'ACT 7 ', 'ACT 6 ']) {
+            unit.panel.inner(-1);
+            await unit.ticks();
+            expect(pageId(unit)).toBe(id);
+        }
         unit.panel.inner(-1);
         await unit.ticks();
         expect(pageId(unit)).toBe('ACT+5 ');
@@ -496,3 +502,71 @@ describe('the ACT pages (4-11)', () => {
         expect(unit.errors).toEqual([]);
     });
 });
+
+// The suffix of an approach waypoint on the ACT row (design of session 18, section 8.3; the KLN 89 trainer, 2026-12-10,
+// report follow-up B: the ACT scan read `2 UGi 379`, `3 UGf 379`, `4 RW23m T`, `5 UGh 379`, `6 KUGN 730ft`, the ident
+// from cell 11). A fix that exists only inside a procedure shows `T` in place of `I`: a coded terminal fix and a runway
+// fix; a named fix shows `I`, also as an approach row (the trainer, 2026-11-28 and 2026-11-29, docs/kln89-trainer-record.md)
+describe('the ACT row of an approach waypoint (design of session 18, section 8.3)', () => {
+    /** FPL 0 `BAE`, the approach of the airport (KUGN by default) by the transition, the airport; the waypoint 2, the approach's first, active */
+    async function approachActUnit(name: string, transition: string, airport: 'kugn' | 'kauw' = 'kugn'): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const world = approachWorld();
+        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities]});
+        setFlightplan(props, 0, [world.bae, world[airport]]);
+        await setApproach(props, world[airport], name, transition, 1);
+        await unit.ticks(CALCULATION);
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(HOME), 1);
+        await unit.ticks(CALCULATION);
+        await showAct(unit);
+        return {unit, props};
+    }
+
+    it('shows the suffix right after the ident, on the active waypoint and through the scan', async () => {
+        const {unit} = await approachActUnit('NDB 23', 'UG');
+        expect(pageRows(unit)[0]).toBe(actRow(ARROW, 2, 'UGi', '379'));
+        unit.panel.pullScan();
+        const rows: string[] = [];
+        for (let i = 0; i < 4; i++) {
+            unit.panel.inner(1);
+            await unit.ticks();
+            rows.push(pageRows(unit)[0].substring(0, 10));
+        }
+        expect(rows).toEqual(['  3 UGf   ', '  4 RW23m ', '  5 UGh   ', '  6 KUGN  ']);
+        unit.panel.inner(-3);
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toBe(actRow(' ', 3, 'UGf', '379'));
+        //The runway fix with `T` (the trainer's `4 RW23m T`)
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(pageRows(unit)[0]).toBe(actRow(' ', 4, 'RW23m', letter('T')));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('KAUW VOR/D 12 by HENNI: HENNI, a named fix, with I; the coded terminal fixes CF12 and MA12 with T', async () => {
+        const {unit} = await approachActUnit('VOR/D 12', 'HENNI', 'kauw');
+        expect(pageRows(unit)[0]).toBe(`${ARROW} 2 HENNIi I    `);
+        unit.panel.pullScan();
+        const rows: string[] = [];
+        for (let i = 0; i < 3; i++) {
+            unit.panel.inner(1);
+            await unit.ticks();
+            rows.push(pageRows(unit)[0]);
+        }
+        expect(rows).toEqual([actRow(' ', 3, 'CF12', letter('T')), '  4 HENNIf I    ', actRow(' ', 5, 'MA12m', letter('T'))]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the arc entry the conversion builds (a coded terminal fix of the airport) shows T', async () => {
+        const {unit, props} = await approachActUnit('VOR/D 12', 'D104U', 'kauw');
+        const entry = props.memory.flightplans[0].getLegs()[1].wpt.icaoStruct.ident;
+        expect(entry).toMatch(/^D\d{3}U$/);
+        expect(pageRows(unit)[0]).toBe(`${ARROW} 2 ${entry}i T    `);
+    });
+
+    it('puts the suffix of a five-letter ident in cell 16, the value in its cells', async () => {
+        const {unit} = await approachActUnit('RNAV 05', 'LEESR');
+        expect(pageRows(unit)[0]).toBe(`${ARROW} 2 LEESRi I    `);
+        expect(unit.errors).toEqual([]);
+    });
+});
+

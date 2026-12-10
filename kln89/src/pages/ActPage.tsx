@@ -2,9 +2,10 @@ import {Facility, FacilityType, FSComponent, ICAO, NodeReference, VNode} from "@
 import {NO_CHILDREN, PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController} from "./CursorController";
-import {ActContext, WaypointPage} from "./WaypointPage";
+import {ActContext} from "./WaypointPage";
 import {UsrPageState} from "../data/VolatileMemory";
-import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page} from "./AptPage";
+import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page, Apt7Page} from "./AptPage";
+import {Apt8Page} from "./Apt8Page";
 import {Vor1Page, Vor2Page} from "./VorPage";
 import {Ndb1Page, Ndb2Page} from "./NdbPage";
 import {Int1Page, Int2Page} from "./IntPage";
@@ -12,6 +13,8 @@ import {Usr1Page, Usr2Page, Usr3Page} from "./UsrPage";
 import {PAGE_COLUMNS} from "../Screen";
 import {TickController} from "@klncore/TickController";
 import {ModeField} from "../controls/ModeField";
+import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
+import {approachSuffix} from "../data/navdata/ApproachTexts";
 
 /** A waypoint ACT can show: a waypoint of FPL 0 with its index, or the Direct To target outside the plan (fplIdx null) */
 interface ActEntry {
@@ -19,8 +22,11 @@ interface ActEntry {
     fplIdx: number | null;
 }
 
-/** Builds one page of a waypoint type as an ACT page */
-type ActPageBuilder = (props: PageProps, act: ActContext) => WaypointPage<any>;
+/**
+ * Builds one page of a waypoint type as an ACT page: a waypoint page, or the placeholder of a page not built yet (ACT 7
+ * of an airport)
+ */
+type ActPageBuilder = (props: PageProps, act: ActContext) => FourLinePage;
 
 const APT_PAGES: readonly ActPageBuilder[] = [
     (props, act) => new Apt1Page(props, null, act),
@@ -29,6 +35,12 @@ const APT_PAGES: readonly ActPageBuilder[] = [
     (props, act) => new Apt4Page(props, null, act),
     (props, act) => new Apt5Page(props, null, act),
     (props, act) => new Apt6Page(props, null, act),
+    props => new Apt7Page(props),
+];
+/** An airport's pages on a unit approved for approaches: ACT 8 after them (design of session 18, section 6.1) */
+const APT_PAGES_WITH_APPROACHES: readonly ActPageBuilder[] = [
+    ...APT_PAGES,
+    (props, act) => new Apt8Page(props, null, act),
 ];
 const VOR_PAGES: readonly ActPageBuilder[] = [
     (props, act) => new Vor1Page(props, null, act),
@@ -48,11 +60,11 @@ const USR_PAGES: readonly ActPageBuilder[] = [
     (props, act) => new Usr3Page(props, null, null, act),
 ];
 
-/** The pages of the waypoint's type, in the order of the type's own pages */
-function pagesOf(facility: Facility): readonly ActPageBuilder[] {
+/** The pages of the waypoint's type, in the order of the type's own pages; an airport's by the unit's approval */
+function pagesOf(props: PageProps, facility: Facility): readonly ActPageBuilder[] {
     switch (ICAO.getFacilityTypeFromValue(facility.icaoStruct)) {
         case FacilityType.Airport:
-            return APT_PAGES;
+            return Apt8Page.isBuilt(props) ? APT_PAGES_WITH_APPROACHES : APT_PAGES;
         case FacilityType.VOR:
             return VOR_PAGES;
         case FacilityType.NDB:
@@ -63,6 +75,14 @@ function pagesOf(facility: Facility): readonly ActPageBuilder[] {
             //Intersections, and the runway fixes of a plan's procedures
             return INT_PAGES;
     }
+}
+
+/**
+ * The suffix of the FPL 0 leg on an ACT page's row 0: an approach waypoint's (the trainer, 2026-12-10, report follow-up
+ * B), else empty, also for a Direct To target outside the plan (no leg)
+ */
+function actSuffix(leg: KLNFlightplanLeg | undefined): string {
+    return leg !== undefined && leg.type === KLNLegType.APP ? approachSuffix(leg.fixType) : '';
 }
 
 /** A text centered in a row of the page area, the odd blank on the right */
@@ -79,9 +99,11 @@ const NO_ACTIVE_ROWS = [' '.repeat(PAGE_COLUMNS), centered('No Active'), centere
 
 /**
  * The page type ACT (KLN 89 4-11, figures 4-38 to 4-41; design of session 10, section 9): the pages of the active
- * waypoint's type, ACT 1 to ACT n (an airport's six, a VOR's, an NDB's and an intersection's two, a user waypoint's
- * three). Each is the KLN 89's own waypoint page over an ActContext of this page's own, so that ACT changes no type's
- * state; this page holds it and shows it in its own place in the page area.
+ * waypoint's type, ACT 1 to ACT n, in the order of the type's own pages (an airport's with ACT 7's placeholder and,
+ * on a unit approved for approaches, ACT 8; design of session 18, section 6.1). Each is the KLN 89's own waypoint page
+ * over an ActContext of this page's own, so that ACT changes no type's state; this page holds it and shows it in its own
+ * place in the page area. CRSR goes to the page shown, so that ACT 8 shows `D Base` / `Expire` as APT 8 does (the
+ * KLN 89 trainer, 2026-12-10, section 1).
  *
  * - **Selecting ACT** builds a new page with ACT 1 of the active waypoint, also after a scan (#552; the video of the
  *   ACT pages at 02:40 and 11:20).
@@ -101,8 +123,8 @@ const NO_ACTIVE_ROWS = [' '.repeat(PAGE_COLUMNS), centered('No Active'), centere
 export class ActPage extends FourLinePage {
     readonly pageType = 'ACT';
     children: UIElementChildren<any> = NO_CHILDREN;
-    /** The waypoint page shown; null with nothing active */
-    private inner: WaypointPage<any> | null = null;
+    /** The waypoint page shown, or ACT 7's placeholder; null with nothing active */
+    private inner: FourLinePage | null = null;
     /** The waypoint shown; null with nothing active */
     private shown: ActEntry | null;
     /** The index of the type's page shown, 0 for ACT 1 */
@@ -138,6 +160,11 @@ export class ActPage extends FourLinePage {
         this.modeField = field;
         this.noActiveCursor.setLeadingField(field, () => field.showsCourse(), () => this.modeStopNow());
         this.inner?.setModeField(field);
+    }
+
+    /** CRSR is the page shown's (class comment); with nothing active the mode field's cursor */
+    public cursorPressed(): boolean {
+        return this.inner === null ? super.cursorPressed() : this.inner.cursorPressed();
     }
 
     render(): VNode {
@@ -192,7 +219,7 @@ export class ActPage extends FourLinePage {
         } else if (direction < 0 && inner.currentPage > 0) {
             inner.setCurrentPage(inner.currentPage - 1);
         } else {
-            const count = pagesOf(this.shown!.facility).length;
+            const count = pagesOf(this.props, this.shown!.facility).length;
             this.pageIdx = (this.pageIdx + direction + count) % count;
             this.build();
             if (direction < 0) {
@@ -210,7 +237,7 @@ export class ActPage extends FourLinePage {
             this.currentPage = 0;
             return;
         }
-        this.numPages = pagesOf(this.shown!.facility).length + inner.numPages - 1;
+        this.numPages = pagesOf(this.props, this.shown!.facility).length + inner.numPages - 1;
         this.currentPage = this.pageIdx + inner.currentPage;
     }
 
@@ -282,11 +309,12 @@ export class ActPage extends FourLinePage {
         const act: ActContext = {
             own: {facility: shown.facility, ident: shown.facility.icaoStruct.ident, lastMatch: null, nearest: false, creation: null} as UsrPageState,
             number: shown.fplIdx === null ? null : shown.fplIdx + 1,
+            suffix: actSuffix(shown.fplIdx === null ? undefined : this.fpl0Legs()[shown.fplIdx]),
         };
         //A waypoint turned active under the cursor on the mode field (old null): the page built shows with its own
         //cursor, which is off (a call). The cursor with nothing active is never shown again: the page keeps a waypoint
         const old = this.inner;
-        this.inner = pagesOf(shown.facility)[this.pageIdx](this.props, act);
+        this.inner = pagesOf(this.props, shown.facility)[this.pageIdx](this.props, act);
         if (this.modeField !== null) {
             this.inner.setModeField(this.modeField);
         }

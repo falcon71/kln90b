@@ -311,8 +311,8 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
     }
 
     /**
-     * The mode, written as the KLN 90B's SensorsOut.setMode writes it. While the KLN 89 has no approach mode (session 19
-     * of the roadmap) the mode is ENR_LEG or ENR_OBS
+     * The mode, written as the KLN 90B's SensorsOut.setMode writes it. The core's ModeController arms and activates an
+     * approach in FPL 0 since session 18 of the roadmap; the GPS APR switch comes with session 19
      * @param isSelfTestActive GPS APPROACH MODE is 3 during the self test: both approach lamps on
      * @param writeObs false while an external LEG/OBS switch sets the sim's OBS state
      */

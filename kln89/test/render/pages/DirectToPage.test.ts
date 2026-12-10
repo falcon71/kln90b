@@ -25,6 +25,8 @@ import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
 import {UserWaypointCreationPage} from '../../../src/pages/UserWaypointCreationPage';
 import {NearestMenuPage} from '../../../src/pages/NearestMenuPage';
 import {SelfTestPage} from '../../../src/pages/startup/SelfTestPage';
+import {NavMode} from '@klncore/data/NavState';
+import {approachWorld, setApproach} from '../../harness/approaches';
 
 /*
  * The Direct To page (KLN 89 3-32 to 3-35; the KLN 89 trainer, 2026-12-06, docs/kln89-trainer-data/2026-12-06/
@@ -1095,5 +1097,82 @@ describe('Direct To and ACTIVATE in OBS mode (4-39, 4-40; the trainer, 2026-12-0
         await dto(unit);
         expect(pageRows(unit)[0]).toBe(TITLE);
         expect(unit.errors).toEqual([]);
+    });
+});
+
+// The Direct To cancels APR ACTV (5-4, step 5; design of session 18, section 9a), as the KLN 90B's page does by
+// ModeController.deactivateApproach: the mode goes back to ARM and the scale to 1.0 NM. The modes are reached by the
+// controller's own calculation ticks: ARM within 30 NM of the approach's airport, ACTV 2 NM before the FAF, heading to
+// it, with the FAF active and integrity. A Direct To in ARM leaves the mode alone: the controller arms the approach by
+// itself while it is loaded and the aircraft is within 30 NM
+describe('the Direct To and the approach modes (5-4; design of session 18, section 9a)', () => {
+    /**
+     * FPL 0 `BAE [UGi UGf RW23m UGh] KUGN` (KUGN NDB 23 by the UG transition), the aircraft 1.95 NM before the FAF UG
+     * on the extended final course, standing; a Direct To to the plan's UGf set on the engine, so that the FAF is active.
+     * Then calculation ticks: the controller arms the approach
+     */
+    async function armedBeforeFaf() {
+        const world = approachWorld();
+        const final = fromTo(world.ug, world.rw23).bearing;
+        const gate = destination(world.ug, (final + 180) % 360, 1.95);
+        const {unit, props} = await dtoUnit({}, {facilities: [...testDatabase(), ...world.facilities], position: gate});
+        setFlightplan(props, 0, [world.bae, world.kugn]);
+        await setApproach(props, world.kugn, 'NDB 23', 'UG', 1);
+        await unit.ticks(CALC_TICK);
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(gate), 2);
+        await unit.ticks(2 * CALC_TICK);
+        clearMessages(props);
+        expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG); // The precondition: armed by the controller
+        return {unit, props, world, final, gate};
+    }
+
+    /** The aircraft moves in 1 s from 0.05 NM behind onto the point at 120 kt on the true track, then 1 s more */
+    async function flyOnto(unit: HeadlessUnit, to: Position, trackTrue: number): Promise<void> {
+        const sim = coreSimEnv().sim;
+        sim.set('GROUND VELOCITY', 'knots', 120);
+        const from = destination(to, (trackTrue + 180) % 360, 0.05);
+        moveAircraft(from.lat, from.lon);
+        await unit.advance(1000);
+        moveAircraft(to.lat, to.lon);
+        await unit.advance(1000);
+    }
+
+    /** D->, BAE typed, ENT and the approval's ENT: a Direct To to the plan's BAE, away from the FAF */
+    async function directToBae(unit: HeadlessUnit): Promise<void> {
+        await dto(unit);
+        await typeIdent(unit, 'BAE', ROW, FIELD);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        unit.panel.ent();
+        await unit.ticks();
+    }
+
+    afterEach(() => {
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
+    });
+
+    it('from APR ACTV returns the mode to ARM and the scale to 1.0 NM, and it stays there', async () => {
+        const {unit, props, final, gate} = await armedBeforeFaf();
+        await flyOnto(unit, gate, final);
+        await unit.ticks(CALC_TICK);
+        expect(props.memory.nav.navmode).toBe(NavMode.APR_LEG); // The precondition: activated by the controller
+        await directToBae(unit);
+        expect(activeIdent(props)).toBe('BAE');
+        expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
+        expect(props.memory.nav.xtkScale).toBe(1);
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
+        expect(props.memory.nav.xtkScale).toBe(1);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('in ARM leaves the mode armed', async () => {
+        const {unit, props} = await armedBeforeFaf();
+        await directToBae(unit);
+        expect(activeIdent(props)).toBe('BAE');
+        expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
     });
 });

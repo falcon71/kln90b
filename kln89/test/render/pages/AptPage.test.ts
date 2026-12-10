@@ -219,10 +219,10 @@ describe('APT 2', () => {
 });
 
 describe('the APT pages', () => {
-    it('the inner knob walks APT 1 to APT 6 for the same airport and wraps to APT 1', async () => {
+    it('the inner knob walks APT 1 to APT 8 for the same airport and wraps to APT 1', async () => {
         const {unit} = await aptUnit('KLIT');
         const ids: string[] = [];
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 8; i++) {
             unit.panel.inner(1);
             await unit.ticks();
             ids.push(pageId(unit));
@@ -230,7 +230,7 @@ describe('the APT pages', () => {
                 expect(pageRows(unit)[0]).toBe(' KLIT           ');
             }
         }
-        expect(ids).toEqual(['APT 2 ', 'APT 3 ', 'APT 4 ', 'APT 5 ', 'APT 6 ', 'APT 1 ']);
+        expect(ids).toEqual(['APT 2 ', 'APT 3 ', 'APT 4 ', 'APT 5 ', 'APT 6 ', 'APT 7 ', 'APT 8 ', 'APT 1 ']);
         expect(mainPage(unit).getPage()).toBeInstanceOf(Apt1Page);
         expect(pageRows(unit)[0]).toBe(' KLIT      260ft');
         unit.panel.inner(1);

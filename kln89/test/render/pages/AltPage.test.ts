@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {Facility} from '@microsoft/msfs-sdk';
+import {Facility, FixTypeFlags} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {pointFrom} from '@klncore/testing/navdata/geometry';
 import {AltAlertState} from '@klncore/services/AltAlert';
@@ -18,6 +18,11 @@ import {SelfTestPage} from '../../../src/pages/startup/SelfTestPage';
 import {Set1Page} from '../../../src/pages/Set1Page';
 import {showPage} from '../../harness/waypointPages';
 import {VnavState} from '../../../src/data/Vnav';
+import {KLNFixType} from '@klncore/data/flightplan/Flightplan';
+import {airport, intersection} from '@klncore/testing/navdata/builders';
+import {approach, Leg as ProcedureLeg, runwayFix, withProcedures} from '@klncore/testing/navdata/procedures';
+import {testDatabase} from '../../harness/navdata';
+import {approachLegs, setApproach} from '../../harness/approaches';
 
 /*
  * The ALT button, ALT 1 and ALT 2 (3-58, 3-59, 4-15 to 4-20; design of session 14, sections 7 to 9; the KLN 89
@@ -181,6 +186,82 @@ describe('ALT 1 (3-58, 3-59; the trainer, sections A2 and B)', () => {
         expect(await cursorCells(unit)).toEqual(['r2 3-5']);
         unit.panel.outer(-1);
         expect(await cursorCells(unit)).toEqual(['r2 3-5']);
+    });
+});
+
+/**
+ * An airport of ALT 1's ESA tests in the shipped grid around Lake Michigan, where the sector N 42 W 88 has 1800 ft, N 43
+ * W 88 2100 ft and N 43 W 89 2300 ft: KESA in N 43 W 88, its `RNAV 36` from the IAF ESAIA and the FAF ESAFF in N 42 W 88
+ * to the MAP RW36 in N 43 W 88, the missed approach to a hold at ESAMH in N 43 W 89; ENRSS south of ESAIA in N 42 W 88
+ */
+function esaWorld() {
+    const base = airport('KESA', 43.05, -87.5, {runwayHeading: 0});
+    const esaia = intersection('ESAIA', 42.70, -87.5);
+    const esaff = intersection('ESAFF', 42.85, -87.5);
+    const rw36 = runwayFix(base, '36');
+    const esamh = intersection('ESAMH', 43.30, -88.30);
+    const enrss = intersection('ENRSS', 42.40, -87.5);
+    const kesa = withProcedures(base, {
+        approaches: [approach({
+            type: ApproachType.APPROACH_TYPE_RNAV, runway: '36', name: 'RNAV 36',
+            transitions: [{name: 'ESAIA', legs: [ProcedureLeg.IF(esaia, FixTypeFlags.IAF)]}],
+            final: [ProcedureLeg.TF(esaff, FixTypeFlags.FAF), ProcedureLeg.TF(rw36, FixTypeFlags.MAP)],
+            missed: [ProcedureLeg.DF(esamh), ProcedureLeg.HM(esamh, 0)],
+        })],
+    });
+    return {kesa, esaia, esaff, rw36, esamh, enrss, facilities: [kesa, esaia, esaff, rw36, esamh, enrss] as Facility[]};
+}
+
+// ALT 1's ESA with an approach in FPL 0 walks to the MAP and no further (design of session 18, section 10; the KLN 90B's
+// NAV 3 by ActiveWaypoint.getFutureLegs). The aircraft is halfway from ENRSS to ESAIA, on the leg to the IAF
+describe("ALT 1's ESA with an approach: to the missed approach point (design of session 18, section 10)", () => {
+    async function esaUnit() {
+        const world = esaWorld();
+        const halfway = {lat: 42.55, lon: -87.5};
+        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities], position: halfway});
+        return {unit, props, world};
+    }
+
+    const legIdents = (props: PageProps) => props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident);
+
+    /** ALT 1 after its first calculation tick: its ESA row; the leg to ESAIA checked active */
+    async function esaRow(unit: HeadlessUnit, props: PageProps): Promise<string> {
+        await unit.advance(CALC_MS);
+        clearMessages(props);
+        expect(props.memory.nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident).toBe('ESAIA');
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(1);
+        unit.panel.alt();
+        await unit.ticks();
+        await unit.advance(CALC_MS);
+        expect(shownPage(unit)).toBeInstanceOf(Alt1Page);
+        return page(unit)[3];
+    }
+
+    it('takes the MAP\'s sector and leaves out the missed approach\'s higher one', async () => {
+        const {unit, props, world} = await esaUnit();
+        setFlightplan(props, 0, [world.enrss, world.kesa]);
+        await setApproach(props, world.kesa, 'RNAV 36', 'ESAIA', 1);
+        expect(legIdents(props)).toEqual(['ENRSS', 'ESAIA', 'ESAFF', 'RW36', 'ESAMH', 'KESA']);
+        expect(await esaRow(unit, props)).toBe('  ESA   2100ft  ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('is the same with the approach without its missed approach legs', async () => {
+        const {unit, props, world} = await esaUnit();
+        setFlightplan(props, 0, [world.enrss, world.kesa]);
+        const legs = await approachLegs(props, world.kesa, 'RNAV 36', 'ESAIA');
+        const fpl = props.memory.flightplans[0];
+        fpl.startBatchInsert();
+        legs.slice(0, legs.findIndex(leg => leg.fixType === KLNFixType.MAP) + 1).forEach((leg, i) => fpl.insertLeg(1 + i, leg));
+        fpl.finishBatchInsert();
+        expect(legIdents(props)).toEqual(['ENRSS', 'ESAIA', 'ESAFF', 'RW36', 'KESA']);
+        expect(await esaRow(unit, props)).toBe('  ESA   2100ft  ');
+    });
+
+    it('the same waypoints en route, with no MAP to stop at, take the missed approach\'s sector (the contrast)', async () => {
+        const {unit, props, world} = await esaUnit();
+        setFlightplan(props, 0, [world.enrss, world.esaia, world.esaff, world.rw36, world.esamh, world.kesa]);
+        expect(await esaRow(unit, props)).toBe('  ESA   2300ft  ');
     });
 });
 

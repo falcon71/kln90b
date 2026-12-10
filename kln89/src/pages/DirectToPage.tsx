@@ -70,6 +70,9 @@ const DIRECT_TO_COURSE = ` ${DIRECT_TO}${ACTIVE_ARROW}CRS`;
  *   back on the leg of FPL 0 nearest the aircraft (3-35, 4-12; the core's ActiveWaypoint.cancelDirectTo), with nothing
  *   active when FPL 0 is empty (the trainer). After every Direct To flown, every pushed page closes and NAV 1 shows (the
  *   trainer).
+ * - **The approach modes:** every Direct To flown cancels APR ACTV, back to ARM and the scale of 1.0 NM (5-4 step 5; the
+ *   core's ModeController.deactivateApproach, as the KLN 90B's page; design of session 18, section 9a). In ARM it changes
+ *   nothing: the controller keeps an approach armed while it is loaded and the aircraft within 30 NM (5-2).
  * - **The knobs with the cursor on:** the inner knob, pushed or pulled, types into the field; the outer knob moves within
  *   an open entry and does nothing else, so that no knob reaches the page beneath or the page tree (the trainer,
  *   2026-12-06: the outer knob never left the page). D-> on the page toggles ACTIVATE in OBS mode (below) and does
@@ -202,6 +205,9 @@ export class DirectToPage extends FourLinePage {
         } else {
             activeWaypoint.directTo(from, facility);
         }
+        //5-4 step 5: a Direct To cancels APR ACTV, back to ARM and the scale of 1.0 NM, as the KLN 90B's page does (design
+        //of session 18, section 9a)
+        this.props.modeController.deactivateApproach();
         if (this.props.modeController.isObsModeActive()) {
             this.layObsCourse(facility);
         }

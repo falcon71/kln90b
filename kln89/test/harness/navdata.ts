@@ -1,6 +1,6 @@
 import {
     AirportFacility, AirportPrivateType, AirportRunway, ApproachProcedure, Facility, FacilityFrequency, FacilityFrequencyType, ICAO,
-    RunwayLightingType, RunwaySurfaceType, VorType,
+    RnavTypeFlags, RunwayLightingType, RunwaySurfaceType, VorType,
 } from '@microsoft/msfs-sdk';
 import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
 
@@ -9,9 +9,16 @@ function dm(degrees: number, minutes: number): number {
     return degrees + minutes / 60;
 }
 
-/** Approaches of the types given, as a reader of the airport's list sees them: a name and the type */
+/**
+ * Approaches of the types given, as a reader of the airport's list sees them: a name and the type (APT 3), and the rest
+ * of a circling approach without legs, lettered from A, so that APT 8 lists the types it recognizes
+ */
 function approaches(...types: number[]): ApproachProcedure[] {
-    return types.map(approachType => ({name: 'APPROACH', approachType}) as unknown as ApproachProcedure);
+    return types.map((approachType, i) => ({
+        name: 'APPROACH', approachType, runway: '', approachSuffix: String.fromCharCode(65 + i), runwayNumber: 0,
+        runwayDesignator: RunwayDesignator.RUNWAY_DESIGNATOR_NONE, rnavTypeFlags: RnavTypeFlags.LNAV, rnpAr: false,
+        missedApproachRnpAr: false, transitions: [], finalLegs: [], missedLegs: [],
+    }) as unknown as ApproachProcedure);
 }
 
 /** A frequency of an airport as the sim gives it: the type, the frequency in MHz and the name */

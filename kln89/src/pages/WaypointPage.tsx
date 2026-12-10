@@ -25,6 +25,11 @@ export interface ActContext {
     own: WaypointPageState;
     /** The waypoint's number in FPL 0, from 1; null for a Direct To target outside the plan */
     number: number | null;
+    /**
+     * The suffix of an approach waypoint after the ident (`i`, `f`, `m`, `h`; ApproachTexts.approachSuffix), empty for
+     * any other waypoint and for a Direct To target outside the plan
+     */
+    suffix: string;
 }
 
 /** Events closer than this, in ms, in the same direction speed the scan up */
@@ -300,8 +305,11 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
      * Row 0 of the page: the page's own row, or on an ACT page the ACT row (KLN 89 4-11, figures 4-38 to 4-41; the KLN 89
      * trainer, 2026-12-07, Q6): cell 7 the active arrow while the waypoint is the active one, the waypoint's number in
      * FPL 0 right aligned in cells 8 and 9 (blank for a Direct To target outside the plan), cell 10 blank, the ident in
-     * 11 to 15 and the type's value in 16 to 22 (actValue). The row is drawn once: the ACT page's waypoint and number
-     * never change while it shows (#491); only the arrow follows the active waypoint
+     * 11 to 15 and the type's value in 16 to 22 (actValue). An approach waypoint's suffix follows its ident (`2 UGi 379`,
+     * `4 RW23m T`; the trainer, 2026-12-10, report follow-up B; design of session 18, section 8.3), after a five-letter
+     * ident in cell 16, which every value leaves blank but an elevation of seven cells, which no approach waypoint
+     * has (a call: the trainer showed no five-letter ident there). The row is drawn once: the ACT page's waypoint and
+     * number never change while it shows (#491); only the arrow follows the active waypoint
      * @param plain the page's own row 0 without its line break, the arrow cell first
      */
     protected rowZero(plain: VNode): VNode {
@@ -311,9 +319,9 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
         }
         const facility = this.facility;
         const number = act.number === null ? '  ' : String(act.number).padStart(2, ' ');
-        const ident = (facility === null ? '' : facility.icaoStruct.ident).padEnd(5, ' ');
+        const ident = (facility === null ? '' : facility.icaoStruct.ident + act.suffix).padEnd(5, ' ');
         const value = facility === null ? ' '.repeat(7) : this.actValue(facility);
-        return <span>{this.arrowCell()}{`${number} ${ident}${value}`}</span>;
+        return <span>{this.arrowCell()}{`${number} ${ident}${value.substring(ident.length - 5)}`}</span>;
     }
 
     /** The setting that keeps the type's last waypoint over a power cycle, as a V2 ICAO string */

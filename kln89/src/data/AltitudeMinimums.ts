@@ -2,7 +2,7 @@ import {LatLonInterface} from "@microsoft/msfs-sdk";
 import {CalcTickable} from "@klncore/TickController";
 import {Feet} from "@klncore/data/Units";
 import {NavState} from "@klncore/data/NavState";
-import {Flightplan} from "@klncore/data/flightplan/Flightplan";
+import {Flightplan, KLNFixType} from "@klncore/data/flightplan/Flightplan";
 import {MSA} from "@klncore/services/MSA";
 import {ModeController} from "@klncore/services/ModeController";
 
@@ -19,7 +19,8 @@ const ASKED_TICKS = 2;
  * - **MSA** is the core's grid at the present position while the receiver has a fix, else dashes (null).
  * - **ESA** is the KLN 90B's rule of its NAV 3 (#502), copied: dashes without a fix or an active waypoint; the highest MSA
  *   from the present position to the active waypoint in OBS mode and on a Direct To off the plan; in Leg mode on FPL 0
- *   the same, raised by the highest MSA along FPL 0 from the active waypoint to its last waypoint.
+ *   the same, raised by the highest MSA along FPL 0 from the active waypoint to its last waypoint, or to the missed
+ *   approach point of an approach (design of session 18, section 10).
  * - Both are dashes outside the grid (3-59) and until the grid has loaded (onMsaLoaded): the grid loads in the background
  *   at the boot, and an MSA without it throws.
  */
@@ -73,7 +74,7 @@ export class AltitudeMinimums implements CalcTickable {
         this.esaValue = this.calculateEsa();
     }
 
-    /** The KLN 90B's Nav3Page.calculateESA (#502), along FPL 0 to its last waypoint */
+    /** The KLN 90B's Nav3Page.calculateESA (#502), along FPL 0 to its last waypoint or its MAP */
     private calculateEsa(): Feet | null {
         const activeWaypoint = this.nav.activeWaypoint;
         const active = activeWaypoint.getActiveWpt();
@@ -90,6 +91,11 @@ export class AltitudeMinimums implements CalcTickable {
         this.route.length = 0;
         for (let i = activeIdx; i < legs.length; i++) {
             this.route.push(legs[i].wpt);
+            //To the missed approach point and no further, as the KLN 90B's NAV 3 (ActiveWaypoint.getFutureLegs; design of
+            //session 18, section 10)
+            if (legs[i].fixType === KLNFixType.MAP) {
+                break;
+            }
         }
         const alongRoute = this.grid.getMSAForRoute(this.route);
         //0 is a value: on the last leg the rest of the route is the last waypoint alone
