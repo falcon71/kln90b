@@ -1,5 +1,5 @@
-import {describe, expect, it, vi} from 'vitest';
-import {BitFlags, BoundaryFacility, BoundaryType, FacilityClient, GeoPoint, LodBoundary, UnitType, UserSettingManager} from '@microsoft/msfs-sdk';
+import {describe, expect, it, onTestFinished, vi} from 'vitest';
+import {BitFlags, BoundaryFacility, BoundaryType, FacilityClient, FacilitySearchType, GeoPoint, LodBoundary, UnitType, UserSettingManager} from '@microsoft/msfs-sdk';
 import {CoreUserSettingsTypes} from '../../../../src/settings/CoreUserSettings';
 import {AirspaceAlert, AirspaceAlertMessage, AirspaceAlertOptions, AirspaceAlertTexts, alertSearchCircle, InsideAirspaceMessage, JUMP_NM, STEP_PERIOD_MS, STEP_RADIUS_NM, stepSearchCircle} from '../../../../src/data/navdata/AirspaceAlert';
 import {NavMode, NavState} from '../../../../src/data/NavState';
@@ -347,5 +347,67 @@ describe("the alert's search circle grows in steps (KLN 90B 3-40, #583)", () => 
 
         expect(t.radii()).toEqual([5]);
         expect([...t.navState.airspaceEntered.values()].map(m => m.message)).toEqual([['INSIDE SPC USE AIRSPACE']]);
+    });
+});
+
+// #584: tick() starts refreshAirspaceList() without awaiting it, and isSearching is reset only after the search's await,
+// so a search that rejects leaves isSearching set and no later period searches again
+describe('the alert after a failed search (#584)', () => {
+    function setup() {
+        startFakeClock();
+        const client = new MemoryFacilityClient([], []);
+        let attempts = 0;
+        const failingClient = {
+            startNearestSearchSessionWithIcaoStructs: async (type: FacilitySearchType) => {
+                const session = await client.startNearestSearchSessionWithIcaoStructs(type);
+                const search = session.searchNearest.bind(session);
+                session.searchNearest = (...args: unknown[]) => {
+                    attempts++;
+                    return attempts === 1 ? Promise.reject(new Error('the sim refused the search')) : search(...args);
+                };
+                return session;
+            },
+        };
+        const gps = {isValid: () => true, coords: new GeoPoint(47, 8), trackTrue: 0, groundspeed: 0};
+        const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? true : 500})} as unknown as UserSettingManager<CoreUserSettingsTypes>;
+        const navState = {navmode: NavMode.ENR_LEG, airspaceWarned: new Map(), airspaceEntered: new Map()} as unknown as NavState;
+        const airdata = {getIndicatedAlt: () => null} as unknown as Airdata;
+        const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, new MessageHandler(), failingClient as unknown as FacilityClient, TEXTS, OPTIONS);
+        const rejections: unknown[] = [];
+        const collect = (reason: unknown) => rejections.push(reason);
+        // Vitest stops reporting unhandled rejections while a second listener exists; this one takes the expected one
+        process.on('unhandledRejection', collect);
+        onTestFinished(() => {
+            process.off('unhandledRejection', collect);
+        });
+        return {
+            alert,
+            attempts: () => attempts,
+            async run(seconds: number) {
+                for (let i = 0; i < seconds; i++) {
+                    alert.tick();
+                    await vi.advanceTimersByTimeAsync(1000);
+                }
+            },
+        };
+    }
+
+    // The precondition of the pin below: the first period searches, which is the search that rejects
+    it('searches in the first period', async () => {
+        const t = setup();
+        await t.alert.init();
+
+        await t.run(1);
+
+        expect(t.attempts()).toBe(1);
+    });
+
+    it.fails('searches again in a later period after a failed search (#584)', async () => {
+        const t = setup();
+        await t.alert.init();
+
+        await t.run(30); // At rest the circle is full at once, so a search every 10 s
+
+        expect(t.attempts()).toBeGreaterThanOrEqual(3);
     });
 });
