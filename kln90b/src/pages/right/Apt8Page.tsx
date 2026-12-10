@@ -28,8 +28,7 @@ import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan"
 import {OneTimeMessage} from "@klncore/data/MessageHandler";
 import {SidStar} from "@klncore/data/navdata/SidStar";
 import {formatApproachListName, formatApproachName, getWptSuffix} from "../../data/navdata/ProcedureTexts";
-import {deleteFrontLegs, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
-import {procedureAirportIndex} from "../../services/FlightplanUtils";
+import {deleteFrontLegs, procedureAirportIndex, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
 import {ProcedureMakeRoomPage} from "../left/ProcedureMakeRoomPage";
 
 
