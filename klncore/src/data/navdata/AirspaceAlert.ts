@@ -1,4 +1,4 @@
-import {CalcTickable, TICK_TIME_CALC} from "@klncore/TickController";
+import {CalcTickable, TICK_TIME_CALC} from "../../TickController";
 import {
     BoundaryAltitudeType,
     BoundaryFacility,
@@ -12,25 +12,24 @@ import {
     UserSetting,
     UserSettingManager,
 } from "@microsoft/msfs-sdk";
-import {CoreUserSettingsTypes} from "@klncore/settings/CoreUserSettings";
-import {GPS} from "@klncore/gps/Gps";
-import {Airdata} from "@klncore/inputs/Airdata";
-import {MessageHandler} from "@klncore/data/MessageHandler";
-import {AirspaceAlertMessage, InsideAirspaceMessage} from "../StatusMessages";
-import {AirspaceArea, AirspaceAreas, distanceToAreaNm, intersectsArea, isInsideArea, SectorKey} from "@klncore/data/navdata/AirspaceAreas";
-import {Feet} from "@klncore/data/Units";
-import {NavMode} from "@klncore/data/NavState";
+import {CoreUserSettingsTypes} from "../../settings/CoreUserSettings";
+import {GPS} from "../../gps/Gps";
+import {Airdata} from "../../inputs/Airdata";
+import {Message, MessageHandler} from "../MessageHandler";
+import {AirspaceArea, AirspaceAreas, distanceToAreaNm, intersectsArea, isInsideArea, SectorKey} from "./AirspaceAreas";
+import {Feet} from "../Units";
+import {NavMode, NavState} from "../NavState";
 
 const ALERT_TICK_TIME = 10000;
 
-/** 3-40, B-1: the alert is also given when the aircraft is this close to the area, in NM */
+/** KLN 90B 3-40, B-1: the alert is also given when the aircraft is this close to the area, in NM */
 const ALERT_DISTANCE_NM = 2;
 
 /** The cap of the alert's search. The sim fills a capped search in no order of distance, so the circle is small and the cap far above what it holds (#570) */
 export const ALERT_SEARCH_CAP = 5000;
 
 /**
- * The circle the alert searches (3-40: the next 10 minutes and 2 NM). Writes its center, halfway along the track of the
+ * The circle the alert searches (KLN 90B 3-40: the next 10 minutes and 2 NM). Writes its center, halfway along the track of the
  * next 10 minutes (groundspeed / 6 NM long), into out and returns its radius in NM: half that distance, plus the 2 NM,
  * plus the distance flown until the next search, never below 5 NM. An area outside it can be neither warned of nor
  * entered before the next search (#570).
@@ -58,19 +57,89 @@ export interface AirspaceAlertOptions {
     accepts(facility: BoundaryFacility): boolean;
     /** How the sectors of one area are grouped (#523) */
     sectorKey: SectorKey;
-    /** Whether the area is one cylinder below its highest ceiling (3-40, #352) */
+    /** Whether the area is one cylinder below its highest ceiling (KLN 90B 3-40, #352) */
     isCylinder(area: AirspaceArea): boolean;
 }
 
-/** What the alert reads and writes of the unit's navigation state; the KLN 90B's NavPageState meets it */
-export interface AirspaceAlertNavState {
-    navmode: NavMode;
-    airspaceWarned: Map<string, AirspaceAlertMessage>;
-    airspaceEntered: Map<string, InsideAirspaceMessage>;
+/**
+ * AIRSPACE ALERT stays while the alert still warns of the area (the warned areas map its key to this message) and the
+ * aircraft is not laterally inside any sector of it (#523). Reading the message does not remove it (#412). The alert
+ * ends it in its own tick, when it removes or replaces the key or when the aircraft is inside the area; the message
+ * only answers from that flag and reads no position. Once ended, it has left the MSG page for good and stays invalid,
+ * so the next check that finds the area to warn of again posts a new one, even if the aircraft was back outside before
+ * that check.
+ */
+export class AirspaceAlertMessage implements Message {
+
+    public seen: boolean = false;
+    private _ended: boolean = false;
+
+    constructor(public message: string[], private _area: AirspaceArea, public readonly key: string) {
+    }
+
+    public get area(): AirspaceArea {
+        return this._area;
+    }
+
+    public get ended(): boolean {
+        return this._ended;
+    }
+
+    /** The alert hands each open message the area of its key on every check, so a sector that joined the search counts (#523) */
+    public setArea(area: AirspaceArea): void {
+        this._area = area;
+    }
+
+    /** Called by the alert, never by the message itself */
+    public end(): void {
+        this._ended = true;
+    }
+
+    public isConditionValid(): boolean {
+        //TODO need to check that we are still closing in
+        return !this._ended;
+    }
 }
 
 /**
- * 3-39
+ * INSIDE SPC USE AIRSPACE stays while the aircraft is inside the area (the entered areas map its key to this message) and
+ * laterally inside any sector of the area (#523). Reading the message does not remove it (#412). Like AIRSPACE ALERT,
+ * the alert ends it in its own tick, and it stays invalid once ended, so the next check that finds the aircraft inside
+ * again posts a new one.
+ */
+export class InsideAirspaceMessage implements Message {
+
+    public seen: boolean = false;
+    private _ended: boolean = false;
+
+    constructor(public message: string[], private _area: AirspaceArea, public readonly key: string) {
+    }
+
+    public get area(): AirspaceArea {
+        return this._area;
+    }
+
+    public get ended(): boolean {
+        return this._ended;
+    }
+
+    /** The alert hands each open message the area of its key on every check, so a sector that joined the search counts (#523) */
+    public setArea(area: AirspaceArea): void {
+        this._area = area;
+    }
+
+    /** Called by the alert, never by the message itself */
+    public end(): void {
+        this._ended = true;
+    }
+
+    public isConditionValid(): boolean {
+        return !this._ended;
+    }
+}
+
+/**
+ * KLN 90B 3-39
  */
 export class AirspaceAlert implements CalcTickable {
     private enabled: UserSetting<boolean>;
@@ -86,7 +155,7 @@ export class AirspaceAlert implements CalcTickable {
 
     private tickTimer: number = 0;
 
-    constructor(settings: UserSettingManager<CoreUserSettingsTypes>, private readonly gps: GPS, private readonly airdata: Airdata, private readonly navState: AirspaceAlertNavState,
+    constructor(settings: UserSettingManager<CoreUserSettingsTypes>, private readonly gps: GPS, private readonly airdata: Airdata, private readonly navState: NavState,
                 private readonly messageHandler: MessageHandler, private readonly facilityLoader: FacilityClient,
                 private readonly texts: AirspaceAlertTexts, private readonly options: AirspaceAlertOptions) {
         this.enabled = settings.getSetting("airspaceAlertEnabled");
@@ -104,7 +173,7 @@ export class AirspaceAlert implements CalcTickable {
     public tick(): void {
         this.tickTimer += TICK_TIME_CALC;
 
-        //3-41 Inhibited during approach
+        //KLN 90B 3-41 Inhibited during approach
         const isApproachmode = this.navState.navmode === NavMode.ARM_LEG || this.navState.navmode === NavMode.ARM_OBS || this.navState.navmode === NavMode.APR_LEG;
         if (!this.enabled.get() || isApproachmode) {
             //#412: the open messages go with their areas, and the first check after the alert is back posts them anew
@@ -239,7 +308,7 @@ export class AirspaceAlert implements CalcTickable {
                 this.removeEntered(key);
 
 
-                //3-40, B-1: the alert comes when the track of the next 10 minutes meets the area, or when the area is within 2 NM
+                //KLN 90B 3-40, B-1: the alert comes when the track of the next 10 minutes meets the area, or when the area is within 2 NM
                 const warn = isVerticallyInside && (
                     intersectsArea(area, this.gps.coords.lat, this.gps.coords.lon, posIn10Min.lat, posIn10Min.lon)
                     || distanceToAreaNm(area, this.gps.coords.lat, this.gps.coords.lon) <= ALERT_DISTANCE_NM
@@ -263,11 +332,11 @@ export class AirspaceAlert implements CalcTickable {
 
     private isVerticallyInsideArea(area: AirspaceArea, indicatedAltitude: Feet | null): boolean {
         if (indicatedAltitude === null) {
-            return true; //3-40: NOTE: If there is no altitude input to the KLN 90B, all altitudes will be regarded as being within the boundary of the SUA area
+            return true; //KLN 90B 3-40: NOTE: If there is no altitude input to the KLN 90B, all altitudes will be regarded as being within the boundary of the SUA area
         }
 
         if (this.options.isCylinder(area)) {
-            //3-40, #352, #523: the whole area is one cylinder below the highest ceiling of its sectors
+            //KLN 90B 3-40, #352, #523: the whole area is one cylinder below the highest ceiling of its sectors
             const ceilingFt = highestCeilingFt(area);
             return ceilingFt === null || indicatedAltitude <= ceilingFt + this.altBuffer.get();
         }
@@ -275,7 +344,7 @@ export class AirspaceAlert implements CalcTickable {
         //Any other type is a single group of copies, so it has one sector
         const airspace = area.sectors[0].facility;
 
-        //3-39 MSL is checked. AGL means is treated as GND to unlimited
+        //KLN 90B 3-39 MSL is checked. AGL means is treated as GND to unlimited
         if (airspace.minAltType === BoundaryAltitudeType.MSL && indicatedAltitude < UnitType.METER.convertTo(airspace.minAlt, UnitType.FOOT) - this.altBuffer.get()) {
             return false;
         }
@@ -292,7 +361,7 @@ export class AirspaceAlert implements CalcTickable {
 
 /**
  * The highest ceiling of the sectors of an area in feet, or null if any sector's ceiling is not MSL (a ceiling above
- * ground is treated as unlimited, 3-39)
+ * ground is treated as unlimited, KLN 90B 3-39)
  */
 export function highestCeilingFt(area: AirspaceArea): Feet | null {
     let highest = -Infinity;

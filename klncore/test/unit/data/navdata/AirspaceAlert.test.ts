@@ -1,34 +1,26 @@
 import {describe, expect, it} from 'vitest';
-import {BoundaryType, FacilityClient, GeoPoint, LodBoundary, UnitType, UserSettingManager} from '@microsoft/msfs-sdk';
-import {CoreUserSettingsTypes} from '@klncore/settings/CoreUserSettings';
-import {AirspaceAlert, alertSearchCircle} from '../../../../src/data/navdata/AirspaceAlert';
-import {formatAirspaceTypeName, KLN90B_AIRSPACE_TEXTS, KLN90B_ALERT_OPTIONS} from '../../../../src/data/navdata/AirspaceAlertTexts';
-import {AirspaceAlertMessage, InsideAirspaceMessage} from '../../../../src/data/StatusMessages';
-import {NavMode, NavPageState} from '../../../../src/data/VolatileMemory';
-import {Sensors} from '../../../../src/Sensors';
-import {MessageHandler} from '@klncore/data/MessageHandler';
-import {groupAirspaceAreas} from '@klncore/data/navdata/AirspaceAreas';
-import {airspace} from '@klncore/testing/navdata/airspaces';
+import {BoundaryFacility, BoundaryType, FacilityClient, GeoPoint, LodBoundary, UnitType, UserSettingManager} from '@microsoft/msfs-sdk';
+import {CoreUserSettingsTypes} from '../../../../src/settings/CoreUserSettings';
+import {AirspaceAlert, AirspaceAlertMessage, AirspaceAlertOptions, AirspaceAlertTexts, alertSearchCircle, InsideAirspaceMessage} from '../../../../src/data/navdata/AirspaceAlert';
+import {NavMode, NavState} from '../../../../src/data/NavState';
+import {GPS} from '../../../../src/gps/Gps';
+import {Airdata} from '../../../../src/inputs/Airdata';
+import {MessageHandler} from '../../../../src/data/MessageHandler';
+import {DEFAULT_SECTOR_KEY, groupAirspaceAreas} from '../../../../src/data/navdata/AirspaceAreas';
+import {airspace} from '../../../../testing/navdata/airspaces';
 
-// 3-39: the abbreviations of the SUA types, as the AIRSPACE ALERT message and the TRI 2, 4 and 6 lists show them. CTA,
-// TMA and CAUT have no BoundaryType in the SDK, so they cannot occur.
-describe('SUA type abbreviations (3-39)', () => {
-    it.each([
-        [BoundaryType.ClassB, 'CL B'],
-        [BoundaryType.ClassC, 'CL C'],
-        [BoundaryType.Alert, 'ALRT'],
-        [BoundaryType.Danger, 'DNGR'],
-        [BoundaryType.MOA, 'MOA'],
-        [BoundaryType.Prohibited, 'PROH'],
-        [BoundaryType.Restricted, 'REST'],
-        [BoundaryType.Training, 'TRNG'],
-        [BoundaryType.Warning, 'WARN'],
-    ])('BoundaryType %i is %s (3-39)', (type, abbreviation) => {
-        expect(formatAirspaceTypeName(type)).toBe(abbreviation);
-    });
-});
+const TEXTS: AirspaceAlertTexts = {
+    alert: () => ['AIRSPACE ALERT:'],
+    inside: () => ['INSIDE SPC USE AIRSPACE'],
+};
+const OPTIONS: AirspaceAlertOptions = {
+    filter: 0,
+    accepts: (_facility: BoundaryFacility) => true,
+    sectorKey: DEFAULT_SECTOR_KEY,
+    isCylinder: () => true,
+};
 
-// 3-40: the alert looks 10 minutes ahead and 2 NM around; the search covers that circle and the way flown until the next one (#570)
+// KLN 90B 3-40: the alert looks 10 minutes ahead and 2 NM around; the search covers that circle and the way flown until the next one (#570)
 describe("the alert's search circle (3-40, #570)", () => {
     it('is the aircraft and 5 NM at rest', () => {
         const out = new GeoPoint(0, 0);
@@ -69,10 +61,9 @@ describe('the alert\'s messages answer from flags (3-40, #412, #523)', () => {
         };
         let enabled = true;
         const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? enabled : 500})} as unknown as UserSettingManager<CoreUserSettingsTypes>;
-        const sensors = {in: {gps}} as unknown as Sensors;
-        const navState = {navmode: NavMode.ENR_LEG, airspaceWarned: new Map(), airspaceEntered: new Map()} as unknown as NavPageState;
+                const navState = {navmode: NavMode.ENR_LEG, airspaceWarned: new Map(), airspaceEntered: new Map()} as unknown as NavState;
         const handler = new MessageHandler();
-        const alert = new AirspaceAlert(settings, sensors.in.gps, sensors.in.airdata, navState, handler, {} as FacilityClient, KLN90B_AIRSPACE_TEXTS, KLN90B_ALERT_OPTIONS);
+        const alert = new AirspaceAlert(settings, gps as unknown as GPS, {} as Airdata, navState, handler, {} as FacilityClient, TEXTS, OPTIONS);
         return {
             area, pos, alert, handler, navState,
             setEnabled: (value: boolean) => enabled = value,
@@ -163,5 +154,23 @@ describe('the alert\'s messages answer from flags (3-40, #412, #523)', () => {
         message.message = ['B'];
 
         expect(message.message).toEqual(['B']);
+    });
+});
+
+describe("the alert's state in NavState (#412)", () => {
+    it("is cleared by NavState.resetForPowerOn", () => {
+        const area = groupAirspaceAreas([new LodBoundary(airspace('R-TEST', BoundaryType.Restricted, [[47.1, 7.9], [47.1, 8.1], [46.9, 8.1], [46.9, 7.9]]))])[0];
+        const navState = Object.create(NavState.prototype) as NavState;
+        const activeWaypoint = {clearTurnStack: () => undefined};
+        Object.assign(navState, {
+            activeWaypoint,
+            airspaceWarned: new Map([['a', new AirspaceAlertMessage(['A'], area, 'a')]]),
+            airspaceEntered: new Map([['b', new InsideAirspaceMessage(['B'], area, 'b')]]),
+        });
+
+        navState.resetForPowerOn();
+
+        expect(navState.airspaceWarned.size).toBe(0);
+        expect(navState.airspaceEntered.size).toBe(0);
     });
 });

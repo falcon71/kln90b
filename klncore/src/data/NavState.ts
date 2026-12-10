@@ -5,6 +5,7 @@ import {Flightplan, KLNFlightplanLeg} from "./flightplan/Flightplan";
 import {ActiveWaypoint} from "./flightplan/ActiveWaypoint";
 import {NavSensors} from "./navdata/NavSensors";
 import {SustainedCondition} from "./SustainedCondition";
+import type {AirspaceAlertMessage, InsideAirspaceMessage} from "./navdata/AirspaceAlert";
 
 export const TO = true;
 export const FROM = false;
@@ -114,6 +115,14 @@ export class NavState {
      */
     public startPageWaypoint: Facility | null = null;
 
+    /**
+     * The areas (AirspaceAreas keys) AIRSPACE ALERT warns of and the areas the aircraft is inside of, each with the message
+     * posted for it (KLN 90B 3-39). An airspace message is valid while its key maps to it, so the maps are the condition; both are
+     * reset at power-on (#412)
+     */
+    public readonly airspaceWarned = new Map<string, AirspaceAlertMessage>();
+    public readonly airspaceEntered = new Map<string, InsideAirspaceMessage>();
+
     constructor(bus: EventBus, userSettings: UserSettingManager<CoreUserSettingsTypes>, sensors: NavSensors, fpl0: Flightplan, lastActiveWaypoint: Facility | null) {
         this.activeWaypoint = new ActiveWaypoint(bus, userSettings, sensors, fpl0, lastActiveWaypoint);
         this.startPageWaypoint = lastActiveWaypoint;
@@ -152,6 +161,8 @@ export class NavState {
         this.legChangeDtkDelta = null; //A leg change before the power-off is not one of this power-on (#434)
         this.turnPlanCheckPhase = 0; //The check of the abeam plan runs from the power-on (#439)
         this.isSelfTestActive = false; //A power-off during the self-test ends it (#400)
+        this.airspaceWarned.clear(); //The power-off dropped the airspace messages (#412)
+        this.airspaceEntered.clear();
         this.activeWaypoint.clearTurnStack(); //A turn started before the power-off is not kept, nor its plan or its own-turn flag (#375)
     }
 }

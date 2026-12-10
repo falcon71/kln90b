@@ -89,7 +89,7 @@ import {
 } from "./HEvents";
 import {MessageHandler, OneTimeMessage} from "@klncore/data/MessageHandler";
 import {NavCalculator} from "@klncore/data/navdata/NavCalculator";
-import {AirspaceAlert} from "./data/navdata/AirspaceAlert";
+import {AirspaceAlert} from "@klncore/data/navdata/AirspaceAlert";
 import {KLN90B_AIRSPACE_TEXTS, KLN90B_ALERT_OPTIONS} from "./data/navdata/AirspaceAlertTexts";
 import {AudioGenerator} from "@klncore/services/AudioGenerator";
 import {HtAboveAirportAlert} from "./services/HtAboveAirportAlert";

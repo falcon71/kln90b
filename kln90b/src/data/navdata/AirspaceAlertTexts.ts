@@ -1,7 +1,7 @@
 import {BitFlags, BoundaryAltitudeType, BoundaryType, UnitType} from "@microsoft/msfs-sdk";
 import {AirspaceArea, DEFAULT_SECTOR_KEY} from "@klncore/data/navdata/AirspaceAreas";
 import {isEnRouteBlock} from "@klncore/data/navdata/TerminalAirspace";
-import {AirspaceAlertOptions, AirspaceAlertTexts, highestCeilingFt} from "./AirspaceAlert";
+import {AirspaceAlertOptions, AirspaceAlertTexts, highestCeilingFt} from "@klncore/data/navdata/AirspaceAlert";
 
 export const SPECIAL_USE_AIRSPACE_FILTER: number = BitFlags.union(
     BitFlags.createFlag(BoundaryType.ClassB),

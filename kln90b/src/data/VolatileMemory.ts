@@ -27,7 +27,6 @@ import {Flightplan, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan"
 import {TimeStamp} from "@klncore/data/Time";
 import {CenterWaypoint} from "../pages/right/Ctr1Page";
 import type {FplPage} from "../pages/left/FplPage";
-import type {AirspaceAlertMessage, InsideAirspaceMessage} from "./StatusMessages";
 import {isLongInterruption, PowerEvent, PowerEventData, UserMemoryLostEvent} from "@klncore/PowerEvent";
 import {Sensors} from "../Sensors";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
@@ -144,14 +143,6 @@ export class NavPageState extends NavState {
 
     //When operating outside the database coverage
     public userMagvar: Degrees = 0;
-
-    /**
-     * The areas (AirspaceAreas keys) AIRSPACE ALERT warns of and the areas the aircraft is inside of, each with the message
-     * posted for it. An airspace message is valid while its key maps to it, so the maps are the condition; both are reset
-     * at power-on (#412)
-     */
-    public readonly airspaceWarned = new Map<string, AirspaceAlertMessage>();
-    public readonly airspaceEntered = new Map<string, InsideAirspaceMessage>();
 
     constructor(bus: EventBus, userSettings: KLN90BUserSettings, sensors: NavSensors, fpl0: Flightplan, lastactiveWaypoint: Facility | null) {
         super(bus, coreSettingsOf(userSettings), sensors, fpl0, lastactiveWaypoint);
