@@ -35,10 +35,51 @@ export const ALERT_SEARCH_CAP = 5000;
  * entered before the next search (#570).
  */
 export function alertSearchCircle(lat: number, lon: number, trackTrue: number, groundspeedKt: number, out: GeoPoint): number {
-    const tenMinNm = groundspeedKt / 6;
+    const centerNm = fullCenterDistanceNm(groundspeedKt);
     out.set(lat, lon);
-    out.offset(trackTrue, UnitType.NMILE.convertTo(tenMinNm / 2, UnitType.GA_RADIAN), out);
-    return Math.max(5, tenMinNm / 2 + ALERT_DISTANCE_NM + groundspeedKt * ALERT_TICK_TIME / 3600000);
+    out.offset(trackTrue, UnitType.NMILE.convertTo(centerNm, UnitType.GA_RADIAN), out);
+    return Math.max(5, centerNm + ALERT_DISTANCE_NM + groundspeedKt * ALERT_TICK_TIME / 3600000);
+}
+
+/** How far ahead of the aircraft the full circle is centered: halfway along the track of the next 10 minutes, in NM */
+function fullCenterDistanceNm(groundspeedKt: number): number {
+    return groundspeedKt / 6 / 2;
+}
+
+/**
+ * #583: a search's radius grows by at most this much over the previous search's, in NM. The sim hands a search's answer
+ * to the instrument in one piece and the frame stalls in proportion to its size; only the first answer after a fresh
+ * start is large, since later ones return what changed.
+ */
+export const STEP_RADIUS_NM = 5;
+
+/** #583: the time between two searches while the circle is below its full size, in ms */
+export const STEP_PERIOD_MS = 2000;
+
+/**
+ * #583: a move of more than this since the last search counts as a fresh start, whose circle grows from nothing again,
+ * in NM. The KLN 89's SUA list uses the same threshold.
+ */
+export const JUMP_NM = 10;
+
+/**
+ * #583: the circle of one step toward the full circle of alertSearchCircle. Its radius is maxRadiusNm (the previous
+ * search's radius plus STEP_RADIUS_NM), capped at the full circle's. Its center lies on the way from the aircraft to the
+ * full circle's center, moved by the fraction radius / full radius, so that it always holds the aircraft and most of the
+ * step before. Writes the center into out; full is true once the circle is the full one.
+ */
+export function stepSearchCircle(lat: number, lon: number, trackTrue: number, groundspeedKt: number, maxRadiusNm: number, out: GeoPoint): {
+    radiusNm: number;
+    full: boolean
+} {
+    const fullRadiusNm = alertSearchCircle(lat, lon, trackTrue, groundspeedKt, out);
+    if (maxRadiusNm >= fullRadiusNm) {
+        return {radiusNm: fullRadiusNm, full: true};
+    }
+    const centerNm = fullCenterDistanceNm(groundspeedKt) * maxRadiusNm / fullRadiusNm;
+    out.set(lat, lon);
+    out.offset(trackTrue, UnitType.NMILE.convertTo(centerNm, UnitType.GA_RADIAN), out);
+    return {radiusNm: maxRadiusNm, full: false};
 }
 
 /** The texts of the two messages, which are the unit's */
@@ -149,6 +190,12 @@ export class AirspaceAlert implements CalcTickable {
 
     private isSearching: boolean = false;
     private readonly searchCenter = new GeoPoint(0, 0);
+    //#583: the previous search of the session, from which the next one's circle grows; 0 before the session's first
+    private lastRadiusNm: number = 0;
+    private readonly lastSearchPosition = new GeoPoint(0, 0);
+    //The wait between two searches: STEP_PERIOD_MS while the circle grows, ALERT_TICK_TIME once it is full. The first
+    //tick searches
+    private searchPeriodMs: number = 0;
 
     private readonly nearAirspaces = new AirspaceAreas(); //All boundaries near the plane, grouped into areas: copies (#410) and the sectors of a Class B or C (#523)
     //The areas the user is warned of and the areas we are inside, each with its message, live on navState, reset at power-on (#412)
@@ -181,8 +228,8 @@ export class AirspaceAlert implements CalcTickable {
         } else {
             this.endMessagesByPosition();
         }
-        //we run this one only every 10 seconds, because it is very expensive
-        if (this.tickTimer < ALERT_TICK_TIME || !this.gps.isValid() || !this.enabled.get() || this.isSearching || !this.airspaceSession || isApproachmode) {
+        //we run this one only every 10 seconds, because it is very expensive; every 2 s while the circle grows (#583)
+        if (this.tickTimer < this.searchPeriodMs || !this.gps.isValid() || !this.enabled.get() || this.isSearching || !this.airspaceSession || isApproachmode) {
             return;
         }
 
@@ -242,8 +289,7 @@ export class AirspaceAlert implements CalcTickable {
      */
     private async refreshAirspaceList(): Promise<void> {
         this.isSearching = true;
-        const gps = this.gps;
-        const radiusNm = alertSearchCircle(gps.coords.lat, gps.coords.lon, gps.trackTrue, gps.groundspeed, this.searchCenter);
+        const radiusNm = this.nextSearchCircle();
         const airspaces = await this.airspaceSession!.searchNearest(this.searchCenter.lat, this.searchCenter.lon, UnitType.METER.convertFrom(radiusNm, UnitType.NMILE), ALERT_SEARCH_CAP);
         for (const airspace of airspaces.added) {
             if (!this.options.accepts(airspace.facility)) {
@@ -257,6 +303,24 @@ export class AirspaceAlert implements CalcTickable {
         this.isSearching = false;
 
         this.checkNearAirspaces();
+    }
+
+    /**
+     * #583: the circle of the next search, in searchCenter, and its radius. It grows by STEP_RADIUS_NM per search up to
+     * the full circle of alertSearchCircle (KLN 90B 3-40), from 0 at the session's first search and after a move of more
+     * than JUMP_NM since the last one. This bounds every answer of the sim, also after a power-on far from the last
+     * search, after the alert was off during a flight and after a sudden rise of the groundspeed. The alert decides on
+     * what has been found so far.
+     */
+    private nextSearchCircle(): number {
+        const coords = this.gps.coords;
+        const movedNm = UnitType.GA_RADIAN.convertTo(this.lastSearchPosition.distance(coords.lat, coords.lon), UnitType.NMILE);
+        const previousNm = movedNm > JUMP_NM ? 0 : this.lastRadiusNm;
+        const step = stepSearchCircle(coords.lat, coords.lon, this.gps.trackTrue, this.gps.groundspeed, previousNm + STEP_RADIUS_NM, this.searchCenter);
+        this.lastRadiusNm = step.radiusNm;
+        this.lastSearchPosition.set(coords.lat, coords.lon);
+        this.searchPeriodMs = step.full ? ALERT_TICK_TIME : STEP_PERIOD_MS;
+        return step.radiusNm;
     }
 
     private checkNearAirspaces() {

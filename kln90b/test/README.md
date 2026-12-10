@@ -457,8 +457,10 @@ expect(screen.half('L').split('\n')).toEqual([ 'PRESENT POS', /* ... */ ]);
   To) performs its last action after it: each click of the steps before is a display tick, so without it the phase of the
   calculation ticks moves with the click count and the test passes or fails by chance (#163, ModeControllerApproach).
 - **`NEAREST_SEARCH_WAIT_MS`** (`boot.ts`, 12 s) is how long a test advances the clock for the nearest lists to hold
-  their result. The nearest lists and the airspace alert search every 10 s (`NearestList.ts`, `AirspaceAlert.ts`), so
-  12 s leaves one search and the time its result needs; a wait below one search interval reads an empty list. Its
+  their result. The nearest lists search every 10 s (`NearestList.ts`), so 12 s leaves one search and the time its
+  result needs; a wait below one search interval reads an empty list. The airspace alert (the core's `AirspaceAlert.ts`)
+  searches at the first tick with a valid position, then every 2 s while its circle grows by 5 NM a step (#583), and
+  every 10 s once it is full; at the groundspeeds of its render tests (120 and 150 kt) the full circle is 3 steps. Its
   harness test covers the nearest airport list.
 - **Time to first fix.** `bootUnit({coldGps: true})` resets the GPS after a forced acquisition and erases the cached
   ephemeris, without a power-on, so the start model (`GpsSearch.ts`) does not run and `initializeFromTruth` writes nothing again, in

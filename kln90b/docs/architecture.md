@@ -241,7 +241,8 @@ Turn-On page ticks during the boot (#416).
   stop the later ones, and it does not search before its session exists (`init()` has resolved, #424): the first search
   runs at the first tick after it.
 - Expensive work throttles itself inside the 1 Hz tick: `NearestList` and `AirspaceAlert` search every 10 s (
-  `NEAREST_TICK_TIME`, `ALERT_TICK_TIME`); `GPS` and `Timers` save every 60 s.
+  `NEAREST_TICK_TIME`, `ALERT_TICK_TIME`; the alert every 2 s while its circle grows, #583); `GPS` and `Timers` save
+  every 60 s.
 - Separate intervals: `SimVarSync` runs every 100 ms and always runs, even when powered off. `BrightnessManager` uses
   `Wait.awaitDelay` loops.
 - Many quantities are integrated as `x += TICK_TIME_CALC/1000`: the flight timer, GPS time in take-home mode and the XTK
@@ -1314,11 +1315,18 @@ active waypoint while `navmode` is an OBS mode).
 
 **Alerts:**
 
-- `AirspaceAlert` (3-39) takes its texts, filter and rules from `AirspaceAlertTexts.ts` and uses `NearestLodBoundarySearchSession` every 10 s with `SPECIAL_USE_AIRSPACE_FILTER`. It searches only
-  the circle of the next 10 minutes (`alertSearchCircle`: centered halfway along the 10-minute track, radius half of it
-  plus the 2 NM plus 10 s of flight, never below 5 NM) with the cap `ALERT_SEARCH_CAP` of 5000, because the sim fills a
-  capped search in no order of distance (#570), so the ceiling of a Class B or C cylinder comes from the sectors inside
-  the circle (#573). A Class B
+- `AirspaceAlert` (3-39; in the core, `klncore/src/data/navdata/AirspaceAlert.ts`) takes its texts, filter and rules
+  from `AirspaceAlertTexts.ts` and uses `NearestLodBoundarySearchSession` every 10 s with `SPECIAL_USE_AIRSPACE_FILTER`.
+  It searches only the circle of the next 10 minutes (`alertSearchCircle`: centered halfway along the 10-minute track,
+  radius half of it plus the 2 NM plus 10 s of flight, never below 5 NM) with the cap `ALERT_SEARCH_CAP` of 5000,
+  because the sim fills a capped search in no order of distance (#570), so the ceiling of a Class B or C cylinder comes
+  from the sectors inside the circle (#573). The sim hands a search's answer over in one piece and the frame stalls in
+  proportion to its size, and only a session's first answer is large, so the circle grows in steps (#583,
+  `stepSearchCircle`): a search's radius is at most the previous search's plus `STEP_RADIUS_NM` (5 NM), counted from 0
+  at the session's first search (the first tick with a valid position) and after a move of more than `JUMP_NM` (10 NM)
+  since the last search; a step's center lies on the way to the full circle's by the fraction of its radius. While the
+  circle grows the alert searches every `STEP_PERIOD_MS` (2 s), once full every 10 s, and a fall of the groundspeed
+  shrinks it to the full circle at once. The alert decides on what has been found so far. A Class B
   or C with an unlimited ceiling or one stored MSL above FL195 (Europe's en-route blocks, `isEnRouteBlock`, #571) is
   skipped, here and in `AirspacesAlongRoute`; a ceiling stored above ground or of an unknown type stays. It is
   inhibited in ARM/APR modes and posts `AirspaceAlertMessage` / `InsideAirspaceMessage`. It warns when the 10-minute
