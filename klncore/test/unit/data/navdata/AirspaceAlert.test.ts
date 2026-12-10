@@ -639,6 +639,104 @@ describe("the center of an area search (#573)", () => {
     });
 });
 
+// #574: the alert builds its circle from the position, track and groundspeed of one moment and decides on the areas when
+// the sim answers. The circle covers the projection of that moment, so the alert (the next 10 minutes and 2 NM, KLN 90B
+// 3-40, B-1) is decided against it; the inside message on the live position, which the circle always holds. The sim
+// takes 2.5 s for the answer here, and the aircraft at 47 N 8 E flies at 120 kt (20 NM in 10 minutes). The first search
+// is a step of 5 NM (#583), 4 NM ahead
+describe("the alert decides on the moment its circle was built for (KLN 90B 3-40, #574)", () => {
+    const NM_LAT = 1 / 60;
+    const box = (south: number, north: number, west: number, east: number): [number, number][] => [[north, west], [north, east], [south, east], [south, west]];
+
+    function setup(airspaces: BoundaryFacility[], o: { groundspeedKt?: number, searchDelayMs?: number } = {}) {
+        startFakeClock(); //The boundaries are built in a queue on requestAnimationFrame
+        const gps = {isValid: () => true, coords: new GeoPoint(47, 8), trackTrue: 0, groundspeed: o.groundspeedKt ?? 120};
+        const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? true : 500})} as unknown as UserSettingManager<CoreUserSettingsTypes>;
+        const navState = {navmode: NavMode.ENR_LEG, airspaceWarned: new Map(), airspaceEntered: new Map()} as unknown as NavState;
+        const handler = new MessageHandler();
+        const client = new MemoryFacilityClient([], airspaces, o.searchDelayMs ?? 2500);
+        const airdata = {getIndicatedAlt: () => null} as unknown as Airdata; //Without an altitude input every altitude is inside (KLN 90B 3-40)
+        const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, handler, client as unknown as FacilityClient, TEXTS);
+        return {
+            alert, client, gps, navState,
+            async run(seconds: number) {
+                for (let i = 0; i < seconds; i++) {
+                    alert.tick();
+                    await vi.advanceTimersByTimeAsync(1000);
+                }
+            },
+            /** Every message posted, valid or not */
+            posted: () => handler.getMessages().map(m => m.message.join(' ')),
+            valid: () => handler.getMessages().filter(m => m.isConditionValid()).map(m => m.message.join(' ')),
+        };
+    }
+
+    // A restricted area 5 to 8 NM north: the track north meets it within 10 minutes, and it is more than 2 NM away. The
+    // pilot turns south while the sim answers; from the new track the projection misses the area
+    it("alerts an area that the snapshot's projection meets although the track turned during the search (#574)", async () => {
+        const t = setup([airspace('R-AHEAD', BoundaryType.Restricted, box(47 + 5 * NM_LAT, 47 + 8 * NM_LAT, 7.9, 8.1))]);
+        await t.alert.init();
+
+        await t.run(1); // The first search starts with the track north
+        expect(t.client.boundarySearches.length).toBe(1); // Precondition
+        t.gps.trackTrue = 180;
+        await t.run(2); // The answer arrives at 2.5 s
+
+        expect(t.client.boundarySearches.length).toBe(1); // Precondition: the check ran on the first search's answer
+        expect(t.posted()).toEqual(['AIRSPACE ALERT:']);
+        expect(t.valid()).toEqual(['AIRSPACE ALERT:']);
+    });
+
+    // The same area; the aircraft slows to 20 kt while the sim answers, and the projection of 3.3 NM misses the area
+    it("alerts an area that the snapshot's projection meets although the groundspeed fell during the search (#574)", async () => {
+        const t = setup([airspace('R-AHEAD', BoundaryType.Restricted, box(47 + 5 * NM_LAT, 47 + 8 * NM_LAT, 7.9, 8.1))]);
+        await t.alert.init();
+
+        await t.run(1);
+        t.gps.groundspeed = 20;
+        await t.run(2);
+
+        expect(t.client.boundarySearches.length).toBe(1); // Precondition: the check ran on the first search's answer
+        expect(t.valid()).toEqual(['AIRSPACE ALERT:']);
+    });
+
+    // A Class B is judged once the search for the rest of it is done (#573), at the check of an area search's answer. At
+    // rest the circle is full at once and searched every 10 s, so the area's steps answer in between. The area is 1.5 NM
+    // north when the circle is searched; then the aircraft is 3 NM further south, 4.5 NM from it. The area's check decides
+    // on the moment of the circle that holds it, where the area is within 2 NM
+    it("decides the check of an area search's answer on the moment of the last circle (#573, #574)", async () => {
+        const t = setup([airspace('BRAVO', BoundaryType.ClassB, box(47 + 1.5 * NM_LAT, 47 + 4 * NM_LAT, 7.95, 8.05), {minFt: 0, maxFt: 7000})],
+            {groundspeedKt: 0, searchDelayMs: 0});
+        await t.alert.init();
+
+        await t.run(1); // The circle's search
+        expect(t.posted()).toEqual([]); // Precondition: the area is not judged before its search is done
+        t.gps.coords.set(47 - 3 * NM_LAT, 8);
+        await t.run(7);
+
+        const circles = t.client.boundarySearches.filter(s => s.mask === SUA_SEARCH_FILTER);
+        expect(circles.length).toBe(1); // Precondition: no circle was searched since
+        expect(t.client.boundarySearches.length).toBeGreaterThan(1); // Precondition: the area was searched
+        expect(t.valid()).toEqual(['AIRSPACE ALERT:']);
+    });
+
+    // A restricted area from 1 NM north: when the search starts, the aircraft is outside it and within 2 NM. While the sim
+    // answers, it flies 1.5 NM north into the area. Only the inside message comes: an alert posted at the answer would
+    // be ended by the next tick, a message that flickers
+    it('posts no alert for an area the live position is already inside (#574)', async () => {
+        const t = setup([airspace('R-AHEAD', BoundaryType.Restricted, box(47 + NM_LAT, 47 + 8 * NM_LAT, 7.9, 8.1))]);
+        await t.alert.init();
+
+        await t.run(1);
+        expect(t.client.boundarySearches.length).toBe(1); // Precondition
+        t.gps.coords.set(47 + 1.5 * NM_LAT, 8);
+        await t.run(5);
+
+        expect(t.posted()).toEqual(['INSIDE SPC USE AIRSPACE']);
+        expect(t.valid()).toEqual(['INSIDE SPC USE AIRSPACE']);
+    });
+});
+
 // #584: tick() starts refreshAirspaceList() without awaiting it, and isSearching is reset only after the search's await,
 // so a search that rejects leaves isSearching set and no later period searches again
 describe('the alert after a failed search (#584)', () => {

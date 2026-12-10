@@ -282,7 +282,11 @@ export class AirspaceAlert implements CalcTickable {
     private readonly searchCenter = new GeoPoint(0, 0);
     //#583: the previous search of the session, from which the next one's circle grows; 0 before the session's first
     private lastRadiusNm: number = 0;
+    //The moment the circle of the last search was built for: its position, track and groundspeed. #574: the alert is
+    //decided against it, at the circle's answer and at every area search's until the next circle
     private readonly lastSearchPosition = new GeoPoint(0, 0);
+    private lastSearchTrackTrue: number = 0;
+    private lastSearchGroundspeedKt: number = 0;
     //The wait between two searches: STEP_PERIOD_MS while the circle grows, ALERT_TICK_TIME once it is full. The first
     //tick searches
     private searchPeriodMs: number = 0;
@@ -429,7 +433,9 @@ export class AirspaceAlert implements CalcTickable {
         const coords = this.gps.coords;
         const movedNm = UnitType.GA_RADIAN.convertTo(this.lastSearchPosition.distance(coords.lat, coords.lon), UnitType.NMILE);
         const previousNm = movedNm > JUMP_NM ? 0 : this.lastRadiusNm;
-        const step = stepSearchCircle(coords.lat, coords.lon, this.gps.trackTrue, this.gps.groundspeed, previousNm + STEP_RADIUS_NM, this.searchCenter);
+        this.lastSearchTrackTrue = this.gps.trackTrue;
+        this.lastSearchGroundspeedKt = this.gps.groundspeed;
+        const step = stepSearchCircle(coords.lat, coords.lon, this.lastSearchTrackTrue, this.lastSearchGroundspeedKt, previousNm + STEP_RADIUS_NM, this.searchCenter);
         this.lastRadiusNm = step.radiusNm;
         this.lastSearchPosition.set(coords.lat, coords.lon);
         this.searchPeriodMs = step.full ? ALERT_TICK_TIME : STEP_PERIOD_MS;
@@ -529,8 +535,18 @@ export class AirspaceAlert implements CalcTickable {
         return search === undefined || search.searchedNm >= search.targetNm;
     }
 
+    /**
+     * Judges the areas the circle holds. #574: the sim answers a search some time after its circle was built, and the
+     * circle covers the projection of that moment, not the aircraft's present one: a turn meanwhile can swing the present
+     * projection onto an area the circle does not hold, and off one it holds. So the alert (the next 10 minutes and 2 NM)
+     * is decided against the moment of the last circle search, also when an area search's answer runs the check. The
+     * inside message is decided by the present position, which the circle always holds; an area the aircraft is
+     * laterally inside therefore gets no alert, which endMessagesByPosition would end in the next tick.
+     */
     private checkNearAirspaces() {
-        const posIn10Min = this.gps.coords.offset(this.gps.trackTrue, UnitType.NMILE.convertTo(this.gps.groundspeed / 6, UnitType.GA_RADIAN), new GeoPoint(0, 0));
+        const searched = this.lastSearchPosition;
+        const posIn10Min = searched.offset(this.lastSearchTrackTrue, UnitType.NMILE.convertTo(this.lastSearchGroundspeedKt / 6, UnitType.GA_RADIAN), new GeoPoint(0, 0));
+        const coords = this.gps.coords;
         const indicatedAlt = this.airdata.getIndicatedAlt();
 
         const boundaries = this.nearAirspaces.copies();
@@ -591,7 +607,7 @@ export class AirspaceAlert implements CalcTickable {
             //altitude is inside (KLN 90B 3-40 NOTE)
             const isVerticallyInside = verticalPosition(area, indicatedAlt, this.altBuffer.get()) === 'inside';
             //#523: laterally, an area is inside, met or near when any of its sectors is
-            const isInside = isVerticallyInside && isInsideArea(area, this.gps.coords.lat, this.gps.coords.lon);
+            const isInside = isVerticallyInside && isInsideArea(area, coords.lat, coords.lon);
             //console.log("checking airspace inside", airspace, isVerticallyInside, isInside);
             if (isInside) {
                 //#412: entering ends the alert of the area (AVsoftech trainer, 2026-10-22), so leaving it within 2 NM alerts again
@@ -608,10 +624,12 @@ export class AirspaceAlert implements CalcTickable {
                 this.removeEntered(key);
 
 
-                //KLN 90B 3-40, B-1: the alert comes when the track of the next 10 minutes meets the area, or when the area is within 2 NM
+                //KLN 90B 3-40, B-1: the alert comes when the track of the next 10 minutes meets the area, or when the area is
+                //within 2 NM, from the moment of the circle (#574). Here the aircraft is laterally outside or vertically
+                //not inside, so no alert is posted that the next tick ends
                 const warn = isVerticallyInside && (
-                    intersectsArea(area, this.gps.coords.lat, this.gps.coords.lon, posIn10Min.lat, posIn10Min.lon)
-                    || distanceToAreaNm(area, this.gps.coords.lat, this.gps.coords.lon) <= ALERT_DISTANCE_NM
+                    intersectsArea(area, searched.lat, searched.lon, posIn10Min.lat, posIn10Min.lon)
+                    || distanceToAreaNm(area, searched.lat, searched.lon) <= ALERT_DISTANCE_NM
                 );
                 //console.log("checking airspace warning", airspace, isVerticallyInside, warn);
 

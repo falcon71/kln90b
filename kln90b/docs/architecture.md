@@ -1336,7 +1336,11 @@ active waypoint while `navmode` is an OBS mode).
   type stays. It is
   inhibited in ARM/APR modes and posts `AirspaceAlertMessage` / `InsideAirspaceMessage`. It warns when the 10-minute
   projection of the track meets the area or the area is within 2 NM (`ALERT_DISTANCE_NM`, 3-40, B-1, #189), with the
-  vertical check applied to both. The sim holds most areas two or three times, as boundaries with other names and ids
+  vertical check applied to both. Both are tested against the position, track and groundspeed the last circle was built
+  for, at the circle's answer and at every area search's answer until the next circle (#574): the circle covers that
+  projection, while a turn during the sim's answer could swing the present one onto an area it does not hold. Whether
+  the aircraft is inside is tested at the present position, which the circle always holds, so an area the aircraft is
+  laterally inside gets no alert that the next tick would end. The sim holds most areas two or three times, as boundaries with other names and ids
   (#410), and a Class B or C area as several sectors with the same name and type (#523). In the MSFS 2024 navdata the
   copies also differ slightly (#548, sim check 2026-11-28): other vector counts, boxes about 0.001 degrees apart and
   limits a foot apart (a MOA with ceilings of 3999 and 4000 ft, one copy with another floor altitude type). So two
