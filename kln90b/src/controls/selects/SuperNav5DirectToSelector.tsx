@@ -3,7 +3,7 @@ import {NO_CHILDREN, UiElement} from "../../pages/Page";
 import {Hardware} from "../../Hardware";
 import {Flightplan, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
 import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
-import {SidStar} from "../../data/navdata/SidStar";
+import {getWptSuffix} from "../../data/navdata/ProcedureTexts";
 import {Sensors} from "../../Sensors";
 import {moveArcEntry} from "../../services/FlightplanUtils";
 import type {FlightPlanWaypint} from "../FlightplanList";
@@ -53,7 +53,7 @@ export class SuperNav5DirectToSelector implements UiElement {
                 this.ref.instance.textContent = "MOVE ?";
             } else {
                 const leg = this.legs[this.idx];
-                this.ref.instance.textContent = (leg.wpt.icaoStruct.ident + SidStar.getWptSuffix(leg.fixType)).padEnd(6, " ");
+                this.ref.instance.textContent = (leg.wpt.icaoStruct.ident + getWptSuffix(leg.fixType)).padEnd(6, " ");
             }
 
         } else {

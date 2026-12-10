@@ -118,6 +118,7 @@ import {
 } from "./data/PersistentMessages";
 import {KLN90B_FLIGHTPLAN_SIZES} from "./data/flightplan/KLN90BFlightplanSizes";
 import {SidStar} from "./data/navdata/SidStar";
+import {KLN90B_PROCEDURE_NAMES} from "./data/navdata/ProcedureTexts";
 import {SimVarSync} from "./SimVarSync";
 import {KeyboardEvent, KeyboardEventData, StatusLineMessage, StatusLineMessageEvents} from "./controls/StatusLine";
 import {NavEvents, NavMessage} from "@klncore/data/navdata/NavEvents";
@@ -548,7 +549,7 @@ export class KLN90BCore {
             this.messageHandler.addMessage(new OneTimeMessage(["USER DATA LOST"]));
         }
 
-        const sidstar = new SidStar(facilityLoader, sensors.in.gps);
+        const sidstar = new SidStar(facilityLoader, sensors.in.gps, KLN90B_PROCEDURE_NAMES);
 
         const approachesInstalled = this.planeSettings.input.externalSwitches.appArmSwitchInstalled; //#479: APT 8 (3-49)
         this.platform.getRouteManager().then(manager => {

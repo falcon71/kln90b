@@ -10,7 +10,7 @@ import {SuperNav5RangeSelector} from "./selects/SuperNav5RangeSelector";
 import {NavMode} from "../data/VolatileMemory";
 import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "../data/Coordinates";
-import {SidStar} from "../data/navdata/SidStar";
+import {getWptSuffix} from "../data/navdata/ProcedureTexts";
 import {isWaypointAlertSteady} from "@klncore/data/navdata/WaypointAlert";
 
 type SuperNav5LeftTypes = {
@@ -99,7 +99,7 @@ export class SuperNav5Left implements UiElement {
         if (leg === null) {
             return "";
         }
-        return leg.wpt.icaoStruct.ident + SidStar.getWptSuffix(leg.fixType);
+        return leg.wpt.icaoStruct.ident + getWptSuffix(leg.fixType);
     }
 
     private getModeString(): string {

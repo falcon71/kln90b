@@ -11,7 +11,7 @@ import {TextDisplay} from "./displays/TextDisplay";
 import {SixLineHalfPage} from "../pages/FiveSegmentPage";
 import {FplWptEnterMode} from "./FlightplanList";
 import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
-import {SidStar} from "../data/navdata/SidStar";
+import {getWptSuffix} from "../data/navdata/ProcedureTexts";
 import {reportErrors} from "@klncore/ErrorEvent";
 import {isSidStarFlyOver} from "@klncore/data/navdata/FlyOverWaypoints";
 import {WaypointTypePage} from "../pages/left/WaypointTypePage";
@@ -77,7 +77,7 @@ export class FlightplanListItem implements Field, ListItem {
         this.type = this.props.leg?.type ?? KLNLegType.USER;
 
         if (this.type === KLNLegType.APP) {
-            const suffix = SidStar.getWptSuffix(this.props.leg?.fixType);
+            const suffix = getWptSuffix(this.props.leg?.fixType);
             this.wptIdent = (this.wpt!.icaoStruct.ident + suffix).padEnd(6, " ");
         } else {
             this.wptIdent = IcaoFixedLength.getIdentFromFacility(this.wpt);

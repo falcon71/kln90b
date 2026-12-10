@@ -11,7 +11,7 @@ import {BearingDisplay} from "../../controls/displays/BearingDisplay";
 import {SixLinePage} from "../FourSegmentPage";
 import {SuperDeviationBar} from "../../controls/displays/SuperDeviationBar";
 import {IcaoFixedLength} from "../../data/navdata/IcaoFixedLength";
-import {SidStar} from "../../data/navdata/SidStar";
+import {getWptSuffix} from "../../data/navdata/ProcedureTexts";
 
 
 type SuperNav1PageTypes = {
@@ -93,7 +93,7 @@ export class SuperNav1Page extends SixLinePage {
         if (leg === null) {
             return "";
         }
-        return leg.wpt.icaoStruct.ident + SidStar.getWptSuffix(leg.fixType);
+        return leg.wpt.icaoStruct.ident + getWptSuffix(leg.fixType);
     }
 
 }

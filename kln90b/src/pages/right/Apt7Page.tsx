@@ -32,6 +32,7 @@ import {OneTimeMessage} from "@klncore/data/MessageHandler";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {NearestSelector} from "../../controls/selects/NearestSelector";
 import {RunwayChoice, SidStar} from "../../data/navdata/SidStar";
+import {getWptSuffix} from "../../data/navdata/ProcedureTexts";
 import {deleteFrontLegs, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
 import {procedureAirportIndex} from "../../services/FlightplanUtils";
 import {ProcedureMakeRoomPage} from "../left/ProcedureMakeRoomPage";
@@ -951,7 +952,7 @@ class Apt7PreviewPage extends Apt7SelectorPage {
         const waypoints = legs.map((leg, idx) => new SimpleListItem<KLNFlightplanLeg>({
             bus: this.props.bus,
             value: leg,
-            fulltext: `${(idx + 1).toString().padStart(2, " ")} ${leg.wpt.icaoStruct.ident}${SidStar.getWptSuffix(leg.fixType)}`.padEnd(11, " "), //6-10 the prefix is right after short identifiers
+            fulltext: `${(idx + 1).toString().padStart(2, " ")} ${leg.wpt.icaoStruct.ident}${getWptSuffix(leg.fixType)}`.padEnd(11, " "), //6-10 the prefix is right after short identifiers
         }));
 
         return UIElementChildren.forList(waypoints);

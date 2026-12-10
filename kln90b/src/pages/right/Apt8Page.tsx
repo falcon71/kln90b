@@ -27,6 +27,7 @@ import {Fpl0Page} from "../left/FplPage";
 import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {OneTimeMessage} from "@klncore/data/MessageHandler";
 import {SidStar} from "../../data/navdata/SidStar";
+import {formatApproachListName, formatApproachName, getWptSuffix} from "../../data/navdata/ProcedureTexts";
 import {deleteFrontLegs, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
 import {procedureAirportIndex} from "../../services/FlightplanUtils";
 import {ProcedureMakeRoomPage} from "../left/ProcedureMakeRoomPage";
@@ -406,7 +407,7 @@ class Apt8IAPPage extends WaypointPage<AirportFacility> {
             const approaches = recognized.map((app, idx) => new SimpleListItem<ApproachProcedure>({
                 bus: this.props.bus,
                 value: app,
-                fulltext: (idx + 1).toString().padStart(2, " ") + " " + SidStar.formatApproachListName(app),
+                fulltext: (idx + 1).toString().padStart(2, " ") + " " + formatApproachListName(app),
                 onEnter: this.selectApproach,
             }));
 
@@ -460,7 +461,7 @@ abstract class Apt8SelectorPage extends WaypointPage<AirportFacility> {
     }
 
     protected formatTitle(): string {
-        return SidStar.formatApproachName(this.app, unpackFacility(this.facility)!);
+        return formatApproachName(this.app, unpackFacility(this.facility)!);
     }
 
     protected getMemory(): WaypointPageState<AirportFacility> {
@@ -585,7 +586,7 @@ class Apt8PreviewPage extends Apt8SelectorPage {
         const waypoints = legs.map((leg, idx) => new SimpleListItem<KLNFlightplanLeg>({
             bus: this.props.bus,
             value: leg,
-            fulltext: `${(idx + 1).toString().padStart(2, " ")} ${leg.wpt.icaoStruct.ident}${SidStar.getWptSuffix(leg.fixType)}`.padEnd(11, " "), //6-10 the prefix is right after short identifiers
+            fulltext: `${(idx + 1).toString().padStart(2, " ")} ${leg.wpt.icaoStruct.ident}${getWptSuffix(leg.fixType)}`.padEnd(11, " "), //6-10 the prefix is right after short identifiers
         }));
 
         return UIElementChildren.forList(waypoints);
