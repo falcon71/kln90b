@@ -129,7 +129,11 @@ What is in `src/` now:
   and the variation of the OBS course (`getMagvarForObs`: the active waypoint's own by `referenceMagvar` while the
   variation is valid, else the current one, #190, #371). `referenceMagvar`, `getMagvarForObs`, `getCurrentMagvar`,
   `getMagvarForCoordinates` and `tick` are overridable: the KLN 89's `KLN89BMagvar` overrides them for its manual
-  variation (KLN 89 4-46, 4-47), and the KLN 90B uses the class as it is. `MagvarCoverage.ts` has the latitudes where
+  variation (KLN 89 4-46, 4-47), and the KLN 90B uses the class as it is. One hook exists only to be overridden:
+  `getNavigationMagvar`, the variation of the navigation to the active waypoint, which `ModeController` asks for the
+  DTK, the bearing and the track in Leg mode and `NavCalculator` for its outputs and the self test's values. It
+  returns `getCurrentMagvar()`, so it changes nothing for the KLN 90B; `getCurrentMagvar`, the default of `trueToMag`
+  and `magToTrue`, keeps its meaning for every other caller (design of the KLN 89's session 19a, section 8). `MagvarCoverage.ts` has the latitudes where
   the model is valid. `CdiScale.ts` has the CDI scales the pilot can select in a mode (`selectableScales`) and the
   scale shown (`shownScale`; KLN 90B 5-38, KLN 89 4-41), which the KLN 90B's `CdiScaleField` and the KLN 89's NAV 1
   use. `NearestUtils.ts` has the nearest searches of the KLN

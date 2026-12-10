@@ -91,6 +91,16 @@ export class KLNMagvar implements CalcTickable {
         return this.isMagvarValid() ? this.dbMagvar : this.state.userMagvar;
     }
 
+    /**
+     * The variation of the navigation to the active waypoint, east positive: what the engine's DTK, bearing and track in
+     * Leg mode and its outputs are magnetic by. The present one here, as the KLN 90B uses it; a unit may override it (the
+     * KLN 89 navigates an approach by the approach's variation, whose message KLN 89 4-46 and 4-47 list).
+     * getCurrentMagvar, and with it the default of trueToMag and magToTrue, keeps its meaning for every other caller
+     */
+    public getNavigationMagvar(): number {
+        return this.getCurrentMagvar();
+    }
+
     public getMagvarForCoordinates(coords: LatLonInterface): number {
         return MagVar.get(coords);
     }

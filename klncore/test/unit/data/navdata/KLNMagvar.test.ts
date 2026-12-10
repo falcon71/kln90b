@@ -105,6 +105,12 @@ describe('KLNMagvar over a state of its own', () => {
         expect(build(47).magvar.getMagvarForObs(null)).toBe(12);
     });
 
+    // Design section 8 of session 19a: the hook of the navigation, which only a unit's subclass makes differ
+    it('call: gives the current variation as the navigation\'s, inside the coverage and outside', () => {
+        expect(build(47).magvar.getNavigationMagvar()).toBe(12);
+        expect(build(75).magvar.getNavigationMagvar()).toBe(5);
+    });
+
     it('asks the overridable referenceMagvar for the OBS while the variation is valid, and bypasses it when invalid', () => {
         class Overriding extends KLNMagvar {
             public override referenceMagvar(): number {

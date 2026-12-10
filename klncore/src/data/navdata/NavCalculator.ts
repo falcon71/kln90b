@@ -158,16 +158,18 @@ export class NavCalculator implements CalcTickable {
         this.legChange = false;
         nav.legChangeDtkDelta = null;
         if (nav.isSelfTestActive) {
+            //The fixed values are magnetic, by the variation the outputs write them with (setOutput)
+            const selfTestMagvar = this.magvar.getNavigationMagvar();
             nav.xtkToActive = -2.5;
             nav.steeringPath = null;
             nav.distToActive = 34.5;
-            nav.desiredTrack = this.magvar.magToTrue(315);
+            nav.desiredTrack = this.magvar.magToTrue(315, selfTestMagvar);
             nav.eteToActive = null;
             nav.distToDest = null;
             nav.eteToDest = null;
-            nav.bearingToActive = this.magvar.magToTrue(130);
+            nav.bearingToActive = this.magvar.magToTrue(130, selfTestMagvar);
             nav.bearingAtActive = nav.bearingToActive;
-            nav.bearingForAP = this.magvar.magToTrue(130);
+            nav.bearingForAP = this.magvar.magToTrue(130, selfTestMagvar);
             nav.toFrom = FROM;
             nav.waypointAlert = true;
             nav.xtkScale = 5;
@@ -872,14 +874,15 @@ export class NavCalculator implements CalcTickable {
     private setOutput() {
         const nav = this.navState;
         const obsOut = this.modeController.getDtkOrObsMagnetic();
-        const magvar = this.magvar.getCurrentMagvar();
+        const magvar = this.magvar.getNavigationMagvar();
         const track = this.sensors.in.gps.getTrackTrueRespectingGroundspeed();
 
         this.sensors.out.setGpsOverriden();
         this.sensors.out.setXTK(nav.xtkToActive, nav.xtkScale);
         this.sensors.out.setToFrom(nav.toFrom);
         this.sensors.out.setObs(obsOut);
-        //The GPS SimVars keep the frame of the aircraft, also in OBS mode (#371)
+        //The GPS SimVars keep the frame of the navigation (getNavigationMagvar: the aircraft's unless a unit overrides
+        //it), also in OBS mode (#371)
         this.sensors.out.setDesiredTrack(this.modeController.getDtkOrObsTrue(), track, magvar);
         this.sensors.out.setWpBearing(nav.bearingForAP, nav.bearingToActive, magvar);
         this.sensors.out.setDistance(nav.distToActive);

@@ -1,7 +1,7 @@
 import {DefaultUserSettingManager, EventBus, Facility, GeoPoint, GPSPredictionContext, LatLonInterface} from '@microsoft/msfs-sdk';
 import {NavGps, NavInputs, NavOutputs, NavSensors} from '../../src/data/navdata/NavSensors';
 import {NavCalculator} from '../../src/data/navdata/NavCalculator';
-import {KLNMagvar} from '../../src/data/navdata/KLNMagvar';
+import {KLNMagvar, MagvarState} from '../../src/data/navdata/KLNMagvar';
 import {NavMode, NavState} from '../../src/data/NavState';
 import {Flightplan, FlightplanSizes} from '../../src/data/flightplan/Flightplan';
 import {ModeController} from '../../src/services/ModeController';
@@ -163,6 +163,11 @@ export interface FakeNavOptions {
     turnAnticipation?: boolean;
     /** The sizes of FPL 0, the fake's own when left out (a unit's sizes make a test of the room logic hold its limits) */
     sizes?: FlightplanSizes;
+    /**
+     * Builds the engine's variation over the aircraft's position and the fake's state; a plain KLNMagvar when left
+     * out. A subclass lets a test hold which variation the engine asks
+     */
+    magvar?: (position: () => LatLonInterface, state: MagvarState) => KLNMagvar;
 }
 
 export interface FakeNav {
@@ -173,6 +178,8 @@ export interface FakeNav {
     modeController: ModeController;
     outputs: RecordingNavOutputs;
     gps: StubGps;
+    /** The engine's variation, never ticked */
+    magvar: KLNMagvar;
 
     /** Moves the aircraft; nothing is calculated until tick() */
     move(lat: number, lon: number): void;
@@ -183,8 +190,8 @@ export interface FakeNav {
 
 /**
  * The navigation engine of the core over fake sensors, with no unit: a stub GPS, a recording of the outputs, no OBS
- * input, no air data, an empty FPL 0, no LEG/OBS switch and the variation 0 (the variation's tick is not run). The
- * engine is driven tick by tick, the aircraft moved by the test
+ * input, no air data, an empty FPL 0, no LEG/OBS switch and the variation 0 (the variation's tick is not run, also
+ * for one the option `magvar` builds). The engine is driven tick by tick, the aircraft moved by the test
  */
 export function fakeNav(options: FakeNavOptions): FakeNav {
     const bus = new EventBus();
@@ -200,7 +207,8 @@ export function fakeNav(options: FakeNavOptions): FakeNav {
 
     const fpl0 = new Flightplan(0, [], bus, options.sizes ?? FAKE_FLIGHTPLAN_SIZES);
     const state = new NavState(bus, settings, sensors, fpl0, null);
-    const magvar = new KLNMagvar(() => gps.coords, {userMagvar: 0, obsWaypoint: () => null});
+    const magvarState: MagvarState = {userMagvar: 0, obsWaypoint: () => null};
+    const magvar = options.magvar !== undefined ? options.magvar(() => gps.coords, magvarState) : new KLNMagvar(() => gps.coords, magvarState);
     const modeController = new ModeController(bus, state, fpl0, planeSettings, sensors, magvar);
     const calculator = new NavCalculator(sensors, state, magvar, settings, modeController, planeSettings);
 
@@ -211,6 +219,7 @@ export function fakeNav(options: FakeNavOptions): FakeNav {
         modeController,
         outputs,
         gps,
+        magvar,
         move(lat: number, lon: number): void {
             gps.coords.set(lat, lon);
         },
