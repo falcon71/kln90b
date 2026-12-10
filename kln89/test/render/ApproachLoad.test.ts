@@ -246,7 +246,9 @@ describe('the adjacent duplicate while it is active (design 7.2; the trainer, 20
         expect(active.getActiveFplIdx()).toBe(1);
         expect(active.getActiveLeg()!.fixType).toBe(KLNFixType.IAF);
         expect(active.getFromWpt()!.icaoStruct.ident).toBe('ADAME');
-        expect(texts(props)).toEqual([DELETED_UG]);
+        //No GPS Course is. The aircraft is within 30 NM of KUGN, so the load arms the approach, which asks for the
+        //barometer (5-10; design of session 19a, section 7)
+        expect(texts(props)).toEqual([DELETED_UG, 'Press ALT To Set Baro']);
         expect(unit.errors).toEqual([]);
     });
 });

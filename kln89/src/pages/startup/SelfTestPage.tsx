@@ -10,6 +10,7 @@ import {TickController} from "@klncore/TickController";
 import {DEGREE} from "../../data/Format";
 import {StepField} from "../../controls/selects/StepField";
 import {stepBaro} from "../../data/UnitFormat";
+import {isBaroTransmitted} from "../../settings/KLN89BPlaneSettings";
 
 /** The distance the page shows, in nm (KLN 89 3-2, figure 3-4; the trainer) */
 const SELF_TEST_DISTANCE_NM = 34.5;
@@ -72,8 +73,7 @@ export class SelfTestPage extends FullScreenPage {
         //KLN 90B's SelfTestLeftPage and SelfTestRightPage do (spec of session 9, section 6)
         props.memory.nav.isSelfTestActive = true;
         const airdata = props.airdata;
-        const airdataInput = props.planeSettings.input.airdata;
-        const baroTransmitted = airdataInput.isInterfaced && airdataInput.baroSource !== 0;
+        const baroTransmitted = isBaroTransmitted(props.planeSettings);
         this.children = new UIElementChildren({
             cdi: new DeviationIndicator(SELF_TEST_DEVIATION_NM, FROM, SELF_TEST_FULL_SCALE_NM),
             //Before Ok?, so that the outer knob counter-clockwise from Ok? reaches it. Only with an altitude input

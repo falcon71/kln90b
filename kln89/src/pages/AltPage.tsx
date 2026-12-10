@@ -10,6 +10,7 @@ import {STATUS_COLUMNS} from "../Screen";
 import {EVT_SCAN_LEFT, EVT_SCAN_RIGHT} from "../HEvents";
 import {METERS_PER_FOOT, safeAltitude, stepBaro} from "../data/UnitFormat";
 import {VnavState} from "../data/Vnav";
+import {isBaroTransmitted} from "../settings/KLN89BPlaneSettings";
 
 /** The top of the altitude fields: five digits of feet, by 100 (design of session 14, section 9.1: a call) */
 const MAX_ALTITUDE_FT = 99900;
@@ -155,8 +156,7 @@ export class Alt1Page extends AltPage {
 
     constructor(props: PageProps, mainPage: MainPage) {
         super(props, mainPage);
-        const airdataInput = props.planeSettings.input.airdata;
-        const baroTransmitted = airdataInput.isInterfaced && airdataInput.baroSource !== 0;
+        const baroTransmitted = isBaroTransmitted(props.planeSettings);
         const airdata = props.airdata;
         this.children = new UIElementChildren<Alt1Children>({
             baro: new StepField(() => this.baroMetric() ? 4 : 5, () => this.baroText(),

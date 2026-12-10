@@ -14,7 +14,7 @@ import {NearestLists} from "./data/navdata/NearestLists";
 import {NearestStateTick} from "./data/navdata/NearestStates";
 import {NearestSuaList} from "./data/navdata/NearestSuaList";
 import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
-import {Approval, KLN89BPlaneSettings, KLN89BPlaneSettingsParser} from "./settings/KLN89BPlaneSettings";
+import {Approval, isBaroTransmitted, KLN89BPlaneSettings, KLN89BPlaneSettingsParser} from "./settings/KLN89BPlaneSettings";
 import {PageProps} from "./pages/Page";
 import {PageManager} from "./pages/PageManager";
 import {Hardware} from "./Hardware";
@@ -98,7 +98,15 @@ import {greatCircleNm} from "./data/ReferenceMeasure";
 import {AirspaceAlert} from "@klncore/data/navdata/AirspaceAlert";
 import {kln89AirspaceTexts} from "./data/navdata/AirspaceAlertTexts";
 import {DatabaseOutOfDateMessage} from "@klncore/data/navdata/DatabaseOutOfDateMessage";
-import {BadGeometryMessage, RaimNotAvailableMessage} from "@klncore/data/ReceiverIntegrityMessages";
+import {
+    AprModeInhibitedMessage,
+    BadGeometryApproachMessage,
+    BadGeometryMessage,
+    PressGpsAprMessage,
+    RaimNotAvailableMessage,
+} from "@klncore/data/ReceiverIntegrityMessages";
+import {ArmGPSApproachMessage, IfRequiredSelectObsMessage, PressAltToSetBaroMessage} from "@klncore/data/ApproachMessages";
+import {Alt1Page, Alt2Page} from "./pages/AltPage";
 
 /**
  * The key codes of the plus and the minus key of the main block, which the sim's KeyCode does not name. They are the
@@ -116,6 +124,22 @@ const DATABASE_OUTDATED_TEXT: readonly string[] = ['Data base Outdated', 'All Da
 const RAIM_NOT_AVAILABLE_TEXT: readonly string[] = ['RAIM Not Available', 'Cross Check Position'];
 /** B-2: the geometry message's text as the KLN 89 trainer's program has it; OTH 1 shows the EPE (3-63) */
 const BAD_GEOMETRY_TEXT: readonly string[] = ['Bad Satellite Geometry', 'See EPE on OTH 1 page'];
+/*
+ * The texts of the approach messages as the KLN 89 trainer's program has them (design of session 19a, section 11;
+ * docs/kln89-trainer-data/2026-12-10/report-session-19a-approaches.md, section 6)
+ */
+/** B-1: the FAF ahead with the approach not armed */
+const ARM_GPS_APPROACH_TEXT: readonly string[] = ['Arm GPS Approach'];
+/** B-3, 5-15: a course reversal may be flown at the fix ahead */
+const IF_REQUIRED_SELECT_OBS_TEXT: readonly string[] = ['If Required Select OBS'];
+/** B-5, 5-10: asked at the arming */
+const PRESS_ALT_TO_SET_BARO_TEXT: readonly string[] = ['Press ALT To Set Baro'];
+/** B-2: RAIM lost in the approach active mode */
+const BAD_GEOMETRY_APPROACH_TEXT: readonly string[] = ['Bad Satellite Geometry', 'And RAIM Not Available'];
+/** B-5, 5-27: the approach active mode refused for RAIM. OTH 3 comes with session 19b */
+const APR_MODE_INHIBITED_TEXT: readonly string[] = ['RAIM Not Available', 'APR Mode Inhibited', 'Predict RAIM on OTH 3'];
+/** B-5, 5-29: the navigation flagged in the approach active mode; the program writes `for`, as B-5 does, where 5-29 has `For` */
+const PRESS_GPS_APR_TEXT: readonly string[] = ['Press GPS APR for NAV'];
 
 /** How often the pending facility calls are looked at, in ms */
 const PENDING_CHECK_MS = 1000;
@@ -674,6 +698,27 @@ export class KLN89BCore {
             new BadGeometryMessage([...BAD_GEOMETRY_TEXT], gps, memory.nav),
         ];
         this.messageHandler.persistentMessages.push(...receiverMessages);
+        //The six messages of an approach (B-1 to B-5; design of session 19a, section 7), the core's with the program's texts,
+        //ticked with the receiver's right before the handler. `Press ALT To Set Baro` leaves once the ALT page shows: ALT 1
+        //or ALT 2 as the page area's page with no full-screen page over it, as VnavAlert reads ALT 2; never while an air
+        //data computer sends the barometer (5-10), the rule that makes ALT 1's barometer read-only
+        const altPageShown = () => {
+            const mainPage = this.pageManager.getMainPage();
+            if (mainPage === null || mainPage.getOverlayPage() !== null) {
+                return false;
+            }
+            const page = mainPage.getPage();
+            return page instanceof Alt1Page || page instanceof Alt2Page;
+        };
+        const approachMessages = [
+            new ArmGPSApproachMessage([...ARM_GPS_APPROACH_TEXT], memory.nav),
+            new IfRequiredSelectObsMessage([...IF_REQUIRED_SELECT_OBS_TEXT], memory.nav, modeController),
+            new PressAltToSetBaroMessage([...PRESS_ALT_TO_SET_BARO_TEXT], memory.nav, altPageShown, () => isBaroTransmitted(planeSettings)),
+            new BadGeometryApproachMessage([...BAD_GEOMETRY_APPROACH_TEXT], gps, memory.nav),
+            new AprModeInhibitedMessage([...APR_MODE_INHIBITED_TEXT], memory.nav),
+            new PressGpsAprMessage([...PRESS_GPS_APR_TEXT], memory.nav),
+        ];
+        this.messageHandler.persistentMessages.push(...approachMessages);
 
         const readyProps: PageProps = {
             bus: this.bus,
@@ -762,6 +807,7 @@ export class KLN89BCore {
             courseMessage,
             modeMessages,
             ...receiverMessages,
+            ...approachMessages,
             this.messageHandler,
         ], [
             new SignalOutputFillterTick(navOutputs),
