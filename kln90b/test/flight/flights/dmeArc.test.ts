@@ -252,8 +252,8 @@ async function inTurnBeforeArc(turnAt: 'WPTAA' | 'D184J', seconds: number) {
     await flight.flyUntil(() => flight.nav.activeIdent === turnAt && flight.unit.props.memory.navPage.activeWaypoint.ownTurnStarted,
         {timeout: 400, description: `the turn at ${turnAt}`});
     await flight.fly(seconds);
-    const move = () => moveArcEntry(flight.unit.props.bus, flight.unit.props.memory.fplPage.flightplans[0], 2,
-        flight.unit.props.memory.navPage.activeWaypoint, flight.unit.props.sensors);
+    const move = () => moveArcEntry(flight.unit.props.memory.fplPage.flightplans[0], 2,
+        flight.unit.props.memory.navPage.activeWaypoint, flight.unit.props.sensors.in.gps);
     return {flight, abc, aw: flight.unit.props.memory.navPage.activeWaypoint, move};
 }
 
@@ -275,14 +275,14 @@ describe('MOVE ? on the arc entry after the active waypoint (#441)', () => {
         // into it, still more than 0.3 NM before WPTAA, which a turn of the moved entry's few degrees has not reached
         expect(distanceNm(flight.aircraft, flight.world.pos('WPTAA'))).toBeGreaterThan(0.3);
 
-        expect(move()).toBe(true);
+        expect(move()).toBe('moved');
         expect(fplIdents(flight.unit)[2]).not.toBe('D184J');
     });
 
     it('drops the turn started onto the old entry when the entry is moved (#441)', async () => {
         const {flight, aw, move} = await inTurnToArcEntry();
         const oldEntries = [...aw.turnStack];
-        expect(move()).toBe(true);
+        expect(move()).toBe('moved');
         await flight.fly(1);
         expect(flight.nav.activeIdent).toBe('WPTAA');
         // The moved entry is on the leg's own line, so the new turn is small and its start is still ahead
@@ -308,14 +308,14 @@ describe('MOVE ? on the arc entry that is the active waypoint (#442)', () => {
         expect(turnStackLength(flight.unit)).toBeGreaterThan(0);
         const oldEntry = {...flight.unit.props.memory.fplPage.flightplans[0].getLegs()[2].wpt};
 
-        expect(move()).toBe(true);
+        expect(move()).toBe('moved');
         expect(distanceNm(oldEntry, flight.unit.props.memory.fplPage.flightplans[0].getLegs()[2].wpt)).toBeGreaterThan(0.2);
     });
 
     it('drops the turn started onto the old entry when the active entry is moved (#442)', async () => {
         const {flight, aw, move} = await inTurnOntoArc();
         const oldEntries = [...aw.turnStack];
-        expect(move()).toBe(true);
+        expect(move()).toBe('moved');
         const moved = flight.unit.props.memory.fplPage.flightplans[0].getLegs()[2].wpt;
         await flight.fly(1);
         expect(flight.nav.activeIdent).toBe(moved.icaoStruct.ident);

@@ -6,6 +6,7 @@ import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
 import {getWptSuffix} from "../../data/navdata/ProcedureTexts";
 import {Sensors} from "../../Sensors";
 import {moveArcEntry} from "../../services/FlightplanUtils";
+import {StatusLineMessageEvents} from "../StatusLine";
 import type {FlightPlanWaypint} from "../FlightplanList";
 
 export class SuperNav5DirectToSelector implements UiElement {
@@ -106,7 +107,9 @@ export class SuperNav5DirectToSelector implements UiElement {
             return false;
         }
 
-        moveArcEntry(this.bus, this.flightplan, this.idx, this.activeWpt, this.sensors);
+        if (moveArcEntry(this.flightplan, this.idx, this.activeWpt, this.sensors.in.gps) === 'noIntercept') {
+            this.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "NO INTRCEPT");
+        }
         this.isMovingArc = false;
 
         return true;

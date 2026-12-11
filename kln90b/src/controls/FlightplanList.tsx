@@ -377,7 +377,9 @@ class EditableFlightplan {
      */
     public moveArcEntry(idx: number) {
         const leg = this.legs[idx];
-        moveArcEntry(this.props.bus, this.flightplan, leg.origIdx, this.props.memory.navPage.activeWaypoint, this.props.sensors);
+        if (moveArcEntry(this.flightplan, leg.origIdx, this.props.memory.navPage.activeWaypoint, this.props.sensors.in.gps) === 'noIntercept') {
+            this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "NO INTRCEPT");
+        }
         this.syncLegsFromFlightplan();
         this.legs[idx].focusMe = true;
         this.buildList();
