@@ -2725,3 +2725,38 @@ screenshots in the maintainer's library, `2026-12-10/session-18-approaches/`; th
   their suffixes as plan waypoints (`RW23m` with `T`).
 - Left behind: FPL 0 empty, nothing active, FPL 1 to FPL 3 and the user waypoint `Q` (all made in this check) deleted,
   CAL 1/2 back to `Wpt`, GS and FF 000, SET 1 back at N 0 E 0; running maximized on NAV 1.
+
+**2026-12-10, session 19a: flying approaches** (an agent check of about 75 minutes on the KLN 89 trainer, by mouse,
+read dot by dot; the VM was not started, stopped, reset or paused, the trainer not relaunched; the readings with their
+cells in
+[kln89-trainer-data/2026-12-10/report-session-19a-approaches.md](kln89-trainer-data/2026-12-10/report-session-19a-approaches.md),
+screenshots in the maintainer's library, `2026-12-10/session-19a/`; KUGN NDB 23 and KMKE NDB 01L loaded)
+- **The use page exists** (high): with an approach in FPL 0, an ident that names more than one copy (`UG`: IAF, FAF and
+  MAHP of NDB 23) entered on the Direct To page brings, on ENT and before the waypoint page's approval, a page with the
+  bare ident, `Used as:`, the number of entries and one row per use (`1 IAF ?`, `2 FAF ?`, `3 MAHP ?`). The cursor
+  starts on entry 1 (also when another copy is active), the whole entry flashes, the outer knob moves it and stops at
+  the last, the inner knob does nothing, CLR returns to a blank Direct To page. ENT picks the copy, the waypoint page
+  follows for approval, and the Direct To goes to the chosen copy (`UGi`, `UGf`, `UGh`, shown with the suffix). A row
+  `En Route` is added only when the ident is also an en route waypoint of FPL 0; otherwise the plain waypoint cannot be
+  picked. A Direct To prefilled from a waypoint page with the bare ident brings the page too, and then executes without
+  the approval; a prefilled copy (from FPL 0's cursor, or the default past the MAP) executes on one ENT with no page.
+  An approach fix used once (`BAE`, the MAHP of KMKE NDB 01L) brings no page, and the Direct To goes to the approach's
+  copy `BAEh` (medium). An FPL 0 insert, CAL 1 and the waypoint pages' own ident fields never brought the page. The
+  program holds the labels `IAF`, `FAF`, `MAP`, `MAHP`, `SID/STAR`, `SID`, `STAR`, `En Route` and the row format.
+- **The approach's variation** (high on the readings, low on the cause): in Auto, a Direct To to an approach copy reads
+  a constant amount below the en route copy at the same spot, 7-8° for the IAF copy and 3-5° for the FAF and MAHP
+  copies (UG, MK; at 5300 NM and at 10 NM alike). With a manual variation the approach copies keep their values while
+  the en route copy and the waypoint pages follow the manual one; the message page then lists `Mag Var for Published`
+  / `Approach Being Used` while an approach copy is active and `Nav Data Referenced To` / `User-Defined Mag Var` while
+  an en route waypoint is, never both. In Auto the approach message was never listed.
+- **Arming** (high): the trainer draws no GPS APR switch or annunciator and never arms; NAV 1's CDI scale stayed 5.0
+  near KUGN with an approach waypoint active, and the inner knob still cycled 5.0, 1.0, .30. `Press ALT To Set Baro`
+  came once when a SET 1 jump put the aircraft within reach of KUGN with the approach loaded, and not again at later
+  Direct Tos or in flight (medium).
+- **`If Required Select OBS`** (medium, one flight): with a Direct To to the IAF `UGi`, posted between 4.0 and 3.8 NM
+  from it. At the IAF the unit went straight to the leg from `UGf` to `RW23m`, skipping the zero-length IAF-FAF leg.
+  `Arm GPS Approach` never came (no arming).
+- **Direct To default around the MAP** (medium): before the MAP the Direct To page offered the active `RW23m`; past it
+  (no sequencing, the distance counting up) it offered `UGh`, the first missed approach waypoint.
+- Left behind: FPL 0 empty, nothing active, SET 1 N 0 E 0 at 0 kt, SET 2 Auto, running maximized on NAV 1; changed:
+  SET 1 heading 050 (was 316), CAL 1 `Fr` `UG` (was blank).
