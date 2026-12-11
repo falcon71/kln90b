@@ -6,6 +6,7 @@ import {PageProps} from "../pages/Page";
 import {formatCourse3, formatEte, formatSpeed} from "../data/Format";
 import {isDtkFlashing, shownDtkMag} from "../data/DesiredTrack";
 import {XTK_LEFT, XTK_RIGHT} from "../Screen";
+import {shownArc} from "../data/ArcRadial";
 
 /** The cells of the value right of the marker `>` */
 const VALUE_CELLS = 5;
@@ -71,6 +72,11 @@ export function formatXtk(xtk: number | null): string {
  * screen is right whenever NAV 4 shows. OBS mode turned on and off again on another page leaves the setting on the DTK,
  * which the field never saw in OBS mode (the controller's ruling).
  *
+ * **A DME arc** (KLN 89 5-25, 5-26; the KLN 89 trainer, 2026-12-11, report-session-19b.md, A4; design of session 19b,
+ * 7.4): while `ARC` shows (`shownArc`), `followMode` forces the DTK, the setting with it, so that CLR changes nothing
+ * (the inner knob never does). Afterwards the field stays on the DTK (the trainer, medium, one run). The DTK flashes by the
+ * 10-degree rule as before (5-25 step 10).
+ *
  * The status column renders it (FourLinePage.statusRowField); the page lists it among its children. Its value stands in
  * two elements, the first two cells and the last three, so that the DTK's digits flash alone.
  */
@@ -123,10 +129,12 @@ export class Nav4Row3Field extends CyclicField {
         return true;
     }
 
-    /** In OBS mode a choice on the DTK becomes the groundspeed, the setting with it */
+    /** In OBS mode a choice on the DTK becomes the groundspeed, the setting with it; while `ARC` shows any choice the DTK */
     private followMode(): void {
         if (this.index === DTK && this.props.modeController.isObsModeActive()) {
             this.select(GROUNDSPEED);
+        } else if (this.index !== DTK && shownArc(this.props) !== null) {
+            this.select(DTK);
         }
     }
 }

@@ -3,7 +3,17 @@ import {TickController} from "@klncore/TickController";
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController, EnterResult, Field} from "./CursorController";
-import {ClearBox, drawnOrientation, Nav4Map, Nav4MapState, shiftedCellsBox, trackTrue, upTrue} from "../controls/map/Nav4Map";
+import {
+    ClearBox, drawnOrientation, isMapDrawn, Nav4Map, Nav4MapState, shiftedCellsBox, trackTrue, upTrue,
+} from "../controls/map/Nav4Map";
+import {moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
+import {KLNFixType, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
+import {ArcData} from "@klncore/data/flightplan/ArcData";
+import {arcRadialText, shownArc} from "../data/ArcRadial";
+import {DEGREE} from "../data/Format";
+import {approachSuffix} from "../data/navdata/ApproachTexts";
+import {NO_INTERCEPT} from "../controls/FlightplanList";
+import {showScratchpad} from "../controls/StatusColumn";
 import {chooseAutoRange} from "../data/Nav4Geometry";
 import {STATUS_COLUMNS} from "../Screen";
 import {Button} from "../controls/Button";
@@ -38,11 +48,18 @@ const RANGE_BOX = shiftedCellsBox(TEXT_CELL, TEXT_CELL + RANGE_CELLS - 1, 3);
 /** The box of a range text of 1 to 4 cells, by its length less one */
 const RANGE_TEXT_BOXES: readonly ClearBox[] = [1, 2, 3, 4].map(cells => shiftedCellsBox(TEXT_CELL, TEXT_CELL + cells - 1, 3));
 const MENU_BOXES: readonly ClearBox[] = [0, 1, 2, 3].map(row => shiftedCellsBox(TEXT_CELL, 13, row));
+/** The scan field's question of an arc entry: cell 17 blank, `MOVE?` in cells 18 to 22 (the program's text) */
+const MOVE_QUESTION = ' MOVE?';
 /** The first cell of the scan field: the ident in cells 17 to 21 of shifted row 3, the underline over cells 17 to 22 */
 const SCAN_CELL = 17;
 const SCAN_CELLS = 6;
-/** The box of the scan field: map columns 70 to 111, dot rows 31 to 39 (the trainer, section 9) */
+/**
+ * The box of the scan field: map columns 70 to 111, dot rows 31 to 39 (the trainer, section 9); also the box of `ARC`
+ * and its radial, which the scan field replaces (the trainer, 2026-12-11, A5)
+ */
 const SCAN_BOX = shiftedCellsBox(SCAN_CELL, SCAN_CELL + SCAN_CELLS - 1, 3);
+/** The radial of `ARC`: three digits in cells 19 to 21 of shifted row 3, the degree sign in cell 22 (the trainer, A5) */
+const RADIAL_CELL = 19;
 
 /** A waypoint the scan field shows: a waypoint of FPL 0 with its index, or the Direct To target off the plan (null) */
 interface ScanEntry {
@@ -86,7 +103,14 @@ class MenuPrompt extends Button {
  * when the active waypoint changes (the engine's new from or active leg, a Direct To, a sequencing) and at every redraw
  * while the groundspeed is valid and above 0, not on an edit of FPL 0 at rest (the trainer, section 2), and when the
  * menu changes the orientation, whose box it measures in (ruling 10 of session 12, a call of the design). The points are
- * the active waypoint and the next one of FPL 0, measured in the orientation of the map.
+ * the active waypoint and the next one of FPL 0, measured in the orientation of the map; while the active waypoint is an
+ * approach's missed approach point, the active waypoint alone (design of session 19b, 7.3).
+ *
+ * **`ARC`** (KLN 89 5-25; the KLN 89 trainer, 2026-12-11, report-session-19b.md, A5; design of session 19b, 7.4): while
+ * `shownArc` names a DME arc, the map darkens the box of cells 17 to 22 of shifted row 3 and draws `ARC` in its label
+ * font there, and the page shows the live radial from the arc's VOR in cells 19 to 22 (`arcRadialText` and the degree
+ * sign), both computed in each redraw; the pulled scan field replaces them. Row 3 is then forced to the DTK
+ * (`Nav4Row3Field`).
  *
  * **Its text and fields** (design of session 12, sections 7 and 8.6 to 8.9; the trainer, sections 2, 5 to 7, 10, 11, F4
  * to F6) stand on the map's shifted grid, and one in row 3 of the status column:
@@ -154,7 +178,7 @@ export class Nav4Page extends FourLinePage {
     /** Display ticks until the next redraw; 0 redraws in the next one */
     private ticksToRedraw = 0;
     private readonly state: Nav4MapState = {
-        range: 0, orientation: 'N', vor: false, apt: false, sua: false, declutter: false, clearBoxes: [],
+        range: 0, orientation: 'N', vor: false, apt: false, sua: false, declutter: false, clearBoxes: [], arcLabel: false,
     };
     //Reused by AUTO: a redraw allocates nothing per waypoint
     private readonly aircraft = new GeoPoint(0, 0);
@@ -180,8 +204,18 @@ export class Nav4Page extends FourLinePage {
     private scanShown: boolean;
     /** The waypoint of the scan field; null for a blank field and while it does not show */
     private scanned: ScanEntry | null = null;
+    /**
+     * The arc entry whose scan field asks ` MOVE?`, from CLR on it while the aircraft has a track until ENT or anything that
+     * ends the question; held as the leg, so that a change of FPL 0 that takes the leg away ends it (see pendingMove)
+     */
+    private moveLeg: KLNFlightplanLeg | null = null;
     /** The text in the scan field's cells */
     private scanText: string = '';
+    /** The arc whose `ARC` shows, as the last redraw found it (shownArc); null for none */
+    private arc: ArcData | null = null;
+    /** The radial of `ARC` with its degree sign as the last redraw computed it, live; null while no arc shows */
+    private radial: string | null = null;
+    private readonly radialRef: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();
 
     constructor(props: PageProps) {
         super(props);
@@ -232,6 +266,7 @@ export class Nav4Page extends FourLinePage {
                      data-column={String(TEXT_CELL)}>{this.range.render()}</pre>
                 <pre ref={this.scanRowRef} class={this.scanShown ? '' : 'd-none'} data-grid="map" data-row="3"
                      data-column={String(SCAN_CELL)}><span ref={this.scanRef} class="underlined">{this.fieldText()}</span></pre>
+                <pre ref={this.radialRef} class="d-none" data-grid="map" data-row="3" data-column={String(RADIAL_CELL)}></pre>
             </div>
         );
     }
@@ -258,6 +293,7 @@ export class Nav4Page extends FourLinePage {
     }
 
     public scanPushed(): void {
+        this.moveLeg = null;
         this.startScan(false);
     }
 
@@ -267,10 +303,16 @@ export class Nav4Page extends FourLinePage {
     }
 
     public scanLeft(): boolean {
+        if (this.endMove()) {
+            return true; //An inner click ends the question and steps nothing, as on FPL 0
+        }
         return this.scan(-1);
     }
 
     public scanRight(): boolean {
+        if (this.endMove()) {
+            return true;
+        }
         return this.scan(1);
     }
 
@@ -286,6 +328,7 @@ export class Nav4Page extends FourLinePage {
 
     /** CRSR turns the cursor on at the range, or off, which closes the menu */
     public cursorPressed(): boolean {
+        this.moveLeg = null; //The cursor takes ENT and CLR from the scan field
         const wasOn = this.cursorController.cursorActive;
         const handled = this.cursorController.toggleCursor();
         if (wasOn) {
@@ -303,6 +346,9 @@ export class Nav4Page extends FourLinePage {
      */
     public clear(): boolean {
         const cursor = this.cursorController;
+        if (this.scanShown && !cursor.cursorActive && this.clearScanned()) {
+            return true;
+        }
         if (cursor.getCurrentFocusedField() === this.row3) {
             return super.clear();
         }
@@ -315,6 +361,30 @@ export class Nav4Page extends FourLinePage {
         this.props.memory.nav4.declutter = !this.props.memory.nav4.declutter;
         this.mapChanged();
         return true;
+    }
+
+    /** The scan field's question takes ENT: the status column flashes the Ent prompt */
+    public isEnterAccepted(): boolean {
+        return this.pendingMove() !== null || super.isEnterAccepted();
+    }
+
+    /** ENT on ` MOVE?`: the core moves the entry; with no question it is the cursor's */
+    public enter(): Promise<EnterResult> {
+        const leg = this.pendingMove();
+        if (leg === null) {
+            return super.enter();
+        }
+        this.moveLeg = null;
+        const idx = this.props.memory.nav.activeWaypoint.fpl0.getLegs().indexOf(leg);
+        const result = moveArcEntry(this.props.memory.nav.activeWaypoint.fpl0, idx, this.props.memory.nav.activeWaypoint, this.props.gps);
+        if (result === 'noIntercept') {
+            showScratchpad(this.props.bus, NO_INTERCEPT);
+        } else if (result === 'moved') {
+            //The leg keeps its place and takes the new fix: the field follows it (KLN 89 5-24)
+            this.scanned = {facility: leg.wpt, fplIdx: idx};
+            this.mapChanged();
+        }
+        return Promise.resolve(EnterResult.Handled_Keep_Focus);
     }
 
     public hasPageBar(): boolean {
@@ -351,6 +421,15 @@ export class Nav4Page extends FourLinePage {
         }
         this.ticksToRedraw--;
         this.map.paint();
+        if (TickController.checkRef(this.radialRef)) {
+            //The scan field replaces the radial at once, ahead of the next redraw (the trainer, 2026-12-11, A5)
+            const radial = this.scanShown ? null : this.radial;
+            const element = this.radialRef.instance;
+            element.classList.toggle('d-none', radial === null);
+            if (radial !== null && element.textContent !== radial) {
+                element.textContent = radial;
+            }
+        }
         super.tick(blink);
     }
 
@@ -361,12 +440,13 @@ export class Nav4Page extends FourLinePage {
 
     /**
      * The boxes of the map that the page's text darkens (the trainer, section 9 and F4): the scan field's while it
-     * shows, and the open menu's, or `Menu?`'s while it shows and the range's. The array is the page's own, filled anew at every call
+     * shows, or the same box while `ARC` shows (the trainer, 2026-12-11, A5), and the open menu's, or `Menu?`'s while it
+     * shows and the range's. The array is the page's own, filled anew at every call
      */
     protected clearBoxes(): readonly ClearBox[] {
         const boxes = this.boxes;
         boxes.length = 0;
-        if (this.scanShown) {
+        if (this.scanShown || this.arc !== null) {
             boxes.push(SCAN_BOX);
         }
         if (this.props.memory.nav4.menuOpen) {
@@ -391,6 +471,7 @@ export class Nav4Page extends FourLinePage {
 
     /** Shows the scan field on the active waypoint, or removes it; its box changes the map */
     private startScan(pulled: boolean): void {
+        this.moveLeg = null;
         this.scanShown = pulled;
         this.scanned = pulled ? this.activeEntry() : null;
         this.mapChanged();
@@ -422,6 +503,56 @@ export class Nav4Page extends FourLinePage {
         const at = current === null ? (direction > 0 ? -1 : steps) : current.fplIdx ?? legs.length;
         const next = (at + direction + steps) % steps;
         this.scanned = next < legs.length ? {facility: legs[next].wpt, fplIdx: next} : {facility: offPlan!, fplIdx: null};
+        return true;
+    }
+
+    /** Ends the question; whether there was one (after pendingMove, so that a gone leg is no question) */
+    private endMove(): boolean {
+        const asked = this.pendingMove() !== null;
+        this.moveLeg = null;
+        return asked;
+    }
+
+    /**
+     * The arc entry the field asks about: null once the field no longer shows that leg, because the knob was pushed in,
+     * the field fell back to another waypoint or FPL 0 lost the leg (a call of the design: the KLN 90B's Super NAV 5 ends it
+     * the same way, #317)
+     */
+    private pendingMove(): KLNFlightplanLeg | null {
+        const leg = this.moveLeg;
+        if (leg === null) {
+            return null;
+        }
+        const scanned = this.scanShown ? this.validScanned() : null;
+        const legs = this.props.memory.nav.activeWaypoint.fpl0.getLegs();
+        if (scanned === null || scanned.fplIdx === null || legs[scanned.fplIdx] !== leg) {
+            this.moveLeg = null;
+        }
+        return this.moveLeg;
+    }
+
+    /**
+     * CLR with the field showing: a second CLR ends the question; on the entry of a DME arc it asks ` MOVE?` while the
+     * aircraft has a track and answers `No` / `Intcpt` at once without one (KLN 89 5-24; the trainer, 2026-12-11). Whether
+     * it was handled: any other waypoint is the declutter's CLR
+     */
+    private clearScanned(): boolean {
+        if (this.endMove()) {
+            return true;
+        }
+        const scanned = this.validScanned();
+        if (scanned === null || scanned.fplIdx === null) {
+            return false;
+        }
+        const leg = this.props.memory.nav.activeWaypoint.fpl0.getLegs()[scanned.fplIdx];
+        if (leg === undefined || leg.arcData === undefined) {
+            return false;
+        }
+        if (this.props.gps.getTrackTrueRespectingGroundspeed() === null) {
+            showScratchpad(this.props.bus, NO_INTERCEPT);
+        } else {
+            this.moveLeg = leg;
+        }
         return true;
     }
 
@@ -470,8 +601,17 @@ export class Nav4Page extends FourLinePage {
 
     /** The scan field's six cells: the ident left-aligned, blanks without one */
     private fieldText(): string {
+        if (this.pendingMove() !== null) {
+            return MOVE_QUESTION;
+        }
         const scanned = this.scanShown ? this.validScanned() : null;
-        return (scanned === null ? '' : scanned.facility.icaoStruct.ident).padEnd(SCAN_CELLS, ' ');
+        if (scanned === null) {
+            return ' '.repeat(SCAN_CELLS);
+        }
+        //An approach waypoint of FPL 0 carries its suffix, as on the status column
+        const leg = scanned.fplIdx === null ? undefined : this.props.memory.nav.activeWaypoint.fpl0.getLegs()[scanned.fplIdx];
+        const suffix = leg !== undefined && leg.type === KLNLegType.APP ? approachSuffix(leg.fixType) : '';
+        return (scanned.facility.icaoStruct.ident + suffix).padEnd(SCAN_CELLS, ' ');
     }
 
     /** `Menu?` shows while the cursor is on and the menu is closed (the trainer, section 6) */
@@ -508,6 +648,11 @@ export class Nav4Page extends FourLinePage {
         state.apt = settings.getSetting('nav4Apt').get();
         state.sua = memory.sua;
         state.declutter = memory.declutter;
+        //`ARC` and its live radial, computed in each redraw (design of session 19b, 7.4); neither while the map draws
+        //nothing, without a fix or in TK up without a track (row 3 stays forced by shownArc alone)
+        this.arc = isMapDrawn(this.props, state.orientation) ? shownArc(this.props) : null;
+        this.radial = this.arc === null ? null : arcRadialText(this.props, this.arc) + DEGREE;
+        state.arcLabel = this.arc !== null && !this.scanShown;
         state.clearBoxes = this.clearBoxes();
         return state;
     }
@@ -534,7 +679,9 @@ export class Nav4Page extends FourLinePage {
 
     /**
      * The active waypoint and the next waypoint of FPL 0, if there is one, as offsets from the aircraft in NM, right and
-     * up in the map's orientation. None without a fix or with nothing active
+     * up in the map's orientation; not the next one while the active waypoint is an approach's missed approach point, so
+     * that AUTO goes down to 1 NM near the MAP and stays there past it (the KLN 89 trainer, 2026-12-11, A6; design of
+     * session 19b, 7.3). None without a fix or with nothing active
      */
     private autoPoints(): readonly [number, number][] {
         this.points.length = 0;
@@ -548,7 +695,7 @@ export class Nav4Page extends FourLinePage {
         this.aircraft.set(gps.coords.lat, gps.coords.lon);
         this.addPoint(target, up ?? 0);
         const next = active.getFollowingLeg();
-        if (next !== null) {
+        if (next !== null && active.getActiveLeg()?.fixType !== KLNFixType.MAP) {
             this.addPoint(next.wpt, up ?? 0);
         }
         return this.points;

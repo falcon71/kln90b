@@ -33,6 +33,7 @@ import {MSA} from "@klncore/services/MSA";
 import {AltitudeMinimums} from "../data/AltitudeMinimums";
 import {Trip} from "../data/Trip";
 import {CalTimers} from "../data/CalTimers";
+import {RaimPredictionSeries} from "@klncore/gps/RaimPredictionSeries";
 
 /**
  * State and services available to all pages: the one services bag, as on the KLN 90B. Every session adds to it.
@@ -62,6 +63,8 @@ export interface PageProps extends ComponentProps {
     referenceAirport: ReferenceAirportSearch;
     /** The receiver of the core: the position, the clock behind `clock`, the satellites */
     readonly gps: GPS;
+    /** The core's RAIM prediction of OTH 3 over the receiver's prediction context, one prediction per calculation tick */
+    raimSeries: RaimPredictionSeries;
     /** The scan lists of the airports, VORs, NDBs, intersections and user waypoints */
     scanlists: Scanlists;
     /** The unit's variation at the receiver's position: Auto or the pilot's manual value (4-46, 4-47) */

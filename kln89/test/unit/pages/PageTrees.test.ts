@@ -22,6 +22,7 @@ import {Set6Page} from '../../../src/pages/Set6Page';
 import {Set7Page} from '../../../src/pages/Set7Page';
 import {Oth1Page} from '../../../src/pages/Oth1Page';
 import {Oth2Page} from '../../../src/pages/Oth2Page';
+import {Oth3Page} from '../../../src/pages/Oth3Page';
 import {Set1Page} from '../../../src/pages/Set1Page';
 import {Set12Page} from '../../../src/pages/Set12Page';
 import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page} from '../../../src/pages/AptPage';
@@ -79,6 +80,7 @@ const BUILT: Record<string, unknown> = {
     'SET 7': Set7Page,
     'OTH 1': Oth1Page,
     'OTH 2': Oth2Page,
+    'OTH 3': Oth3Page,
     'OTH 4': Oth4Page,
     'OTH 5': Oth5Page,
     'OTH 6': Oth6Page,
@@ -123,7 +125,6 @@ const BUILT: Record<string, unknown> = {
 /** The session that builds each slot that is still a placeholder, by the page id without padding */
 const SESSIONS: Record<string, number> = {
     'APT 7': 20,
-    'OTH 3': 19,
 };
 
 const SETTINGS = new KLN89BUserSettings(new EventBus());
@@ -142,6 +143,8 @@ const PROPS = {
     nearestVor: {find: () => Promise.resolve(null)},
     //NAV 4 reads the inner knob's position when it is built, for its scan field
     hardware: {isScanPulled: false},
+    //NAV 4's row 3 asks whether a DME arc forces its DTK when it is built, which it does not in OBS mode
+    modeController: {isObsModeActive: () => false},
     //CAL 7 asks whether a heading arrives when it is built
     indicator: {isHeadingAvailable: () => false},
     //OTH 4 and OTH 5 read their lists and follow their stores when they are built
@@ -149,6 +152,8 @@ const PROPS = {
     facilityRepository: {forEach: () => undefined},
     remarks: {getWaypointsWithRemarks: () => []},
     database: {cycleIdent: '2605'},
+    //OTH 3 starts its RAIM prediction when it is built, or stops it without a destination
+    raimSeries: {start: () => undefined, cancel: () => undefined, isRunning: () => false, isDone: () => false, results: () => []},
 } as unknown as PageProps;
 
 describe('PAGE_TREE', () => {
