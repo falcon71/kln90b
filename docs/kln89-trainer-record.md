@@ -2800,3 +2800,78 @@ take-home at 120 kt through the arc, the FAF and the MAP)
   0 kt the page kept a stale destination and ETA (medium; the 2026-11-25 block saw dashes).
 - Left behind: FPL 0 `ADAME BAE` with a Direct To ADAME, NAV 1, Leg mode, NAV 4 north up at range 20 with row 3 on the
   groundspeed, the zone UTC; changed: SET 1 about N 45°08.1' W 89°36.7' at 0 kt, heading 273.
+
+**2026-12-11** (session 20 of the KLN 89: the STAR TRUDO1, APT 7, ACT 7 and the STAR in FPL 0; the KLN 89 trainer; the VM
+was not started, stopped or reset; about 35 minutes, cut short by a trainer crash, then about 30 more minutes after the
+maintainer restarted the VM, ended by a second crash, then about 25 minutes after another restart, ended
+normally; the readings with their cells in
+[kln89-trainer-data/2026-12-11/report-session-20-star.md](kln89-trainer-data/2026-12-11/report-session-20-star.md),
+screenshots in the maintainer's library, `2026-12-11/session-20/`)
+- **APT 7 with a STAR** (high): `STAR` in row 0 cells 18-21 beside the ident (col 8), then one row per procedure with
+  its number in col 8 and the name from col 10. CRSR lands on the name (only the name underlined, flashing), with
+  `D Base` / `Expire` for about 5 s and then the `Ent` prompt. The outer knob counter-clockwise goes to the ident's
+  characters, last to first, then to `Leg`; the inner knob and CLR do nothing on the list. The page id is `APT 7`, and
+  `*CRSR*` with the cursor on.
+- **APT 7 without one** (high): `No SID/STAR` / `In Data Base` / `For This Airport` on rows 1-3 (KAUW, KMDZ); the cursor
+  stops only on the ident.
+- **The runway step has four runways** (high): RW01L, RW07R, RW19R, RW25L; the last one is held on the bottom row, so
+  RW19R shows only when the list scrolls. RW07R's route has four fixes, ending at TEELS.
+- **CLR steps back** (high): from the waypoints to the runway step with the cursor still on the chosen runway, then to the
+  list with the cursor on the STAR. Opening the STAR again starts at the first runway.
+- **The airport not in FPL 0** (high, one load): `Add STAR And` / `Airport to Fpl 0` / `APPROVE?` on rows 1-3 under the
+  selection header; CLR returns to `ADD TO FPL 0?`, ENT appends the STAR and the airport after the last waypoint and
+  shows FPL 0 with the cursor off. The unit at once re-oriented onto the leg into the STAR's first fix.
+- **Editing in FPL 0** (high, one pass): CRSR landed on the header as `CHANGE STAR?`. The inner knob on the header opens
+  an en route `:` insert in front of it; on the first STAR row a `.` insert; on the airport row right after the last
+  STAR row a `:` insert. `Del CAPPY ?` on a `.` row reads as on an en route row. The STAR's rows were deleted one by one
+  (the active one too, without a question), and the header stayed while one inserted row was left.
+- **Trainer defect:** ENT on the delete question of the STAR's last remaining row crashes the trainer (2 of 2 runs): once
+  an inserted waypoint that was the active leg's from waypoint, once the original fix TRUDO that was the active
+  waypoint. Windows then shows fault dialogs that Close does not clear. So it is open whether the header goes with the
+  last row.
+- **ACT 7** (high, one pass): row 0 as on the other ACT pages (arrow cell 7, the plan's number col 9, the ident col 11)
+  with `STAR` in cells 18-21 where ACT 4 and ACT 5 show `A`; the list as on APT 7, CRSR on the name with `D Base` /
+  `Expire`. No cursor stop on the ident: the outer knob goes from the name straight to `Leg`. A load from ACT 7 runs
+  the same steps and ends on FPL 0 with the cursor off.
+- **Empty FPL 0** (high, one run): the airport question is asked here too; ENT gives the STAR, then KMKE. The unit
+  oriented onto the last leg, CAPPY to KMKE.
+- **Duplicates at the load** (high on each case, one run each; medium on the rule): with `BAE TRUDO KMKE` and with
+  `BAE TRUDO` (airport question) the en route TRUDO was deleted with `TRUDO Deleted` / `From FPL 0`; with
+  `BAE CAPPY KMKE` and `TRUDO BAE KMKE` the copy stayed and `Redundant WPTs In FPL` / `Edit Enroute WPTs` /
+  `As Necessary` came. So far: only the STAR's first fix right in front of the place where the STAR goes is removed.
+  The STAR always went right in front of KMKE.
+- **STAR and approach** (high, one run per order): with KMKE in the plan neither load asks a question. In either order
+  the STAR ends up in front of the approach header and the approach in front of KMKE:
+  `BAE [STAR] [approach] KMKE`. An approach loaded onto `BAE KMKE` also goes in front of KMKE.
+- **The replace question** (high, two runs): `Replace Existing` / `STAR` / `APPROVE?` on rows 1-3 under the selection
+  header, asked for the same runway too. CLR returns to `ADD TO FPL 0?`; ENT replaces the STAR, drops inserted
+  waypoints (C29) and shows FPL 0 with the cursor off.
+- **`CHANGE STAR?` ENT** (high, two runs) opens APT 7 of the airport (page id `APT 7`) with the cursor on the STAR and
+  the `Ent` prompt at once, without `D Base` / `Expire`.
+- **`DELETE STAR?`** (high, four runs): CLR on `CHANGE STAR?` toggles between the two. ENT removes the header and all
+  STAR rows, inserted ones too; the en route waypoints and KMKE stay, the cursor goes to the row after the STAR, no
+  message.
+- **Direct To and NAV 1** (high): the Direct To page shows a STAR fix as the bare ident, no marker, and one ENT executes
+  it. NAV 1's leg line and the status column show bare idents on every kind of leg (`BAE → TRUDO`, `BONOT → TEELS`,
+  `CAPPY → KMKE`). A Direct To to a STAR fix stayed through `DELETE STAR?` (off the plan then) and a later load put the
+  arrow on the new STAR's copy.
+- **A STAR beside an approach without its airport** (high, one run per order; third run, no crash): an approach load
+  onto `ADAME BAE` appends the approach with no question and no airport (`Redundant WPTs In FPL` for BAE and BAEh). A
+  TRUDO1 load then asks **no question** and goes in front of the approach header:
+  `ADAME BAE [TRUDO1-STAR 3.TRUDO .. 7.CAPPY] [NDB 01L KMKE 8 MKi .. 11 BAEh]`, and **KMKE is never added**. No new
+  message came; the BAE/BAEh redundancy, already viewed, was not reported again.
+- **The STAR first, then the approach** (high, one run): the STAR load on `ADAME BAE` asks the airport question and
+  appends the STAR and KMKE; the approach then goes after the STAR and in front of KMKE, as in the run with KMKE in the
+  plan: `ADAME BAE [STAR] [approach] KMKE`.
+- **En route TRUDO right in front of the approach** (high, one run): `ADAME BAE TRUDO [approach]`, then TRUDO1: no
+  question, the en route TRUDO deleted with `TRUDO Deleted` / `From FPL 0`, the STAR in its place before the approach
+  header, no KMKE.
+- So far (medium on the rule): the STAR goes in front of an approach, else in front of the airport, else at the end; the
+  airport question and the appended airport come only when the plan has neither the airport nor an approach to it.
+  Open: whether an approach to another airport suppresses the question too (the demo data base has one STAR).
+- Found at the third run's start: FPL 0 held a STAR without TRUDO (`ADAME BAE [TRUDO1-STAR VEENA MATRU ..] KMKE`,
+  VEENA active) of unknown origin, and the knob was pulled (the inner knob on APT 7 changed the airport); both were
+  cleared before the checks.
+- Left behind: after the two crashes, a third run ended normally: FPL 0 `ADAME BAE` with no procedures, knob pushed,
+  cursor off, the trainer closed with the title-bar X (so `user.dat` was written); the `C:\kln89sim` Explorer window in
+  front. No user waypoints created, no settings changed.
