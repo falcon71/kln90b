@@ -102,8 +102,9 @@ change what they mean; add new ones instead:
   altitude input, and RAIM availability follows from the slope method against the alert limit of the flight phase.
   STA 1, STA 2, the messages and the approach gate use it (the rows and the state of STA 1 are `ReceiverStatus.ts`),
   and STA 5 and the gate predict it through an SDK prediction
-  context. `GpsFailures` (`failures/`, #460) blocks satellites for the receiver failures and puts a bias
-  on one satellite. Jamming and spoofing come from simulated ground transmitters (`GpsTransmitter.ts`,
+  context, STA 5 one prediction per calculation tick through the core's `RaimPredictionSeries` (#589).
+  `GpsFailures` (`failures/`, #460) blocks satellites for the receiver failures and puts a bias on one satellite.
+  Jamming and spoofing come from simulated ground transmitters (`GpsTransmitter.ts`,
   `failures/Transmitters.ts`, #465) whose levels raise the noise floor, and a spoofer's fake satellites take the unit's
   channels (`failures/FakeReceiver.ts`) and enter a mixed solution with a residual RAIM test (`failures/RangeErrors.ts`).
   Each satellite has its own SNR (`GpsSignal.ts`, #467: antenna tilt, block, fade, jitter, minus the transmitters' noise
@@ -126,8 +127,8 @@ change what they mean; add new ones instead:
       `insertLegIntoFpl` and the rest of `FlightplanEdit.ts`) and the values the D/T pages show beside its waypoints
       (`flightplanColumn`) are core code (`klncore/src/data/flightplan/`), as the fly-over rule of #77
       (`klncore/src/data/navdata/FlyOverWaypoints.ts`), and so is `procedureAirportIndex` (#480, in `FlightplanEdit.ts`
-      since the KLN 89's session 18); `services/FlightplanUtils.ts` keeps `moveArcEntry`, which only the procedures
-      need.
+      since the KLN 89's session 18), and so is `moveArcEntry`, which moves a DME arc's entry (`ArcEntryMove.ts`, since
+      the KLN 89's session 19b; its callers publish `NO INTRCEPT`).
     - The core's `NavCalculator.ts` (1 Hz): DTK/XTK, sequencing and turn anticipation, sim outputs.
     - The core's `ModeController.ts`: ENR/ARM/APR and LEG/OBS modes. OBS is a direct-to from a synthetic waypoint
       1000 NM away. Its messages reach the status line through `NAV_MESSAGES` of `KLN90BCore`.
