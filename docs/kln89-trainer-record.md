@@ -2760,3 +2760,43 @@ screenshots in the maintainer's library, `2026-12-10/session-19a/`; KUGN NDB 23 
   (no sequencing, the distance counting up) it offered `UGh`, the first missed approach waypoint.
 - Left behind: FPL 0 empty, nothing active, SET 1 N 0 E 0 at 0 kt, SET 2 Auto, running maximized on NAV 1; changed:
   SET 1 heading 050 (was 316), CAL 1 `Fr` `UG` (was blank).
+
+**2026-12-11, session 19b: DME arcs, NAV 4 with an approach, OTH 3** (an agent check of about 80 minutes and a
+follow-up of about 20 on the KLN 89 trainer, by mouse; screenshots and recordings in the maintainer's library,
+`2026-12-11/session-19b/`; the report `docs/kln89-trainer-data/2026-12-11/report-session-19b.md` has every screen with
+its cells and pixels. KAUW VOR/D 12 via D104U, the aircraft placed with SET 1 about AUW 027° 34 NM and flown by
+take-home at 120 kt through the arc, the FAF and the MAP)
+- **NAV 4's labels are bare idents** (high): `D025U`, `HENNI`, `MA12`, `AUW`; only the scan field shows the suffix.
+- **The arc** (high): a solid curve from the intercept to CF12, dashed from the intercept back to the published start
+  D104U, which has no square and no label. The dashes ran 6 to 14 dots with gaps of 4 to 7, by range and place (no rule
+  found, low). After `MOVE?` the dashed part followed the new intercept.
+- **No line from the MAP on** (high), before and after it is passed; the MAHP's square and label are drawn.
+- **A Direct To to an approach waypoint before the MAP** (high, the follow-up): the Direct To line from where it was
+  made, then the plan's legs from the target up to the MAP; the legs before the target are not drawn, their squares
+  and labels are. A Direct To to the MAP draws no line.
+- **`ARC` and the forced DTK** (high): `ARC` in the map's label font at map columns 70 to 82, rows 33 to 37, the radial
+  in three digits with leading zeros in cells 19 to 21 of the shifted row 3 and the degree sign in cell 22, the
+  aircraft's live radial from AUW; row 3 forced to `DTK`, CLR and the inner knob doing nothing. Both from the load (the
+  arc leg active 12 to 13 NM outside the arc) until HENNIf (the FAF) was sequenced, and also with a Direct To to CF12
+  or HENNIf; not with a Direct To to MA12m. The scan field replaces the radial. Afterwards row 3 stayed on `DTK`
+  (medium, one run).
+- **AUTO** (high): 12, 10, 7 before the FAF, then 5, 3, 2 and 1 NM at 0.9 NM before the MAP, staying at 1 past it.
+- **`MOVE?` on NAV 4's scan field** (high): CLR on the arc entry (`D025Ui`) while moving gives ` MOVE?` in cells 17 to
+  22, the text flashing with the underline lit, `Ent` in the status column; a second CLR cancels; ENT moved the
+  intercept (`D347Ui`). At 0 kt CLR gives `No` / `Intcpt` at once. CLR on CF12 and HENNIf did nothing visible.
+- **`MOVE?` on FPL 0** (high, the follow-up): CLR on the arc entry's row puts `MOVE?` in cells 11 to 15 with cell 16
+  blank (the suffix gone), the bracket, the number and the column unchanged; the whole field flashes, its six-cell
+  underline included; `Ent` in status row 2. A second CLR cancels with the cursor kept; an inner click cancels without
+  `Invald Add`; an outer click cancels and moves on. ENT moved the intercept about 3 NM outside the arc (`D348Ui`, the
+  cursor kept), and twice at 7 to 9 NM gave `No` / `Intcpt` with the entry kept (why, unknown).
+- **NAV 1 on the arc** showed `To` every time it was read (medium on "all along").
+- **OTH 3** (high): `RAIM @Dest:` with the ident from cell 18 (`MA12m`, only `MA12` flashing), `ETA:` with the time in
+  cells 13 to 17 and the zone in 19 to 21, then `RAIM Calc` / `In Progress`, which never changed (no satellites). The
+  cursor walks the destination, the ETA (one field) and the zone and stops there; counter-clockwise to `Leg`. The default
+  destination is the MAP of a loaded approach, else the last waypoint of FPL 0, or a Direct To target off the plan; the
+  ETA is NAV 3's. A typed `AUW` went through VOR 1's approval, not the use page, the ETA became the direct one and the
+  cursor went to the ETA. The ETA's first click opens `00:__`, ENT accepts (` 0:19`) and goes to the zone; the zone is
+  the system zone. An ETA earlier than now was taken without a word. Leaving and returning brings the defaults back. At
+  0 kt the page kept a stale destination and ETA (medium; the 2026-11-25 block saw dashes).
+- Left behind: FPL 0 `ADAME BAE` with a Direct To ADAME, NAV 1, Leg mode, NAV 4 north up at range 20 with row 3 on the
+  groundspeed, the zone UTC; changed: SET 1 about N 45°08.1' W 89°36.7' at 0 kt, heading 273.
