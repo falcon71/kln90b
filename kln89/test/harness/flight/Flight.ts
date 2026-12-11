@@ -62,7 +62,7 @@ interface MonitorFailure {
 /**
  * A simulated flight of the KLN 89: the headless unit, an aircraft, a pilot and the world, after the KLN 90B's Flight
  * (kln90b/test/harness/flight/Flight.ts). Time only moves in fly and flyUntil. The KLN 89 has no roll steering output,
- * no approach modes and no heading input yet, so this flight has neither the jump nor the coupled autopilot.
+ * so this flight has no coupled autopilot and boots without the heading input that autopilot needs; it has no jump.
  *
  * Monitors and the recorder sample once per simulated second, so they can miss a transient shorter than a second.
  */

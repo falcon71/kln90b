@@ -55,7 +55,7 @@ differs from the KLN 90B's.
 | `L:KLN90B_Power` | bool | The position of the power knob, for its animation |
 | `L:KLN90B_RightScan` | bool | True while the inner knob is pulled out, for its animation |
 | `L:KLN90B_HSI_TF_FLAGS` | enum | The TO/FROM output and its flag, the table below |
-| `L:KLN90B_GPS_WP_BEARING` | radians | The bearing to the active waypoint for an RMI, magnetic with the variation at the aircraft; 0 without one |
+| `L:KLN90B_GPS_WP_BEARING` | radians | The bearing to the active waypoint for an RMI, magnetic with the variation at the aircraft, or the approach's while an approach waypoint is active; 0 without one |
 | `L:KLN90B_WptLight` | bool | The WPT annunciator: true while the lamp is lit |
 | `L:KLN90B_MsgLight` | bool | The MSG annunciator: true while the lamp is lit |
 | `L:KLN90B_Rs232OutputTransmitted` | bool | True while the unit transmits on its RS-232 output |
@@ -111,8 +111,8 @@ the desired track 315°, both approach lamps (`GPS APPROACH MODE` 3) and the WPT
 session 19a). A start with the engine running shows no Self Test page and has no self test, unless its boot hung.
 
 At every power change the unit writes the null state of these LVars: 0 for the flag, the bearing and both lamps, false
-for `L:KLN90B_Rs232OutputTransmitted`, `L:KLN90B_AltAlert` and `L:KLN90B_FcsLocEng`; the tones that were left are dropped. They stand for
-wires of the real unit, so they are written whatever `Output.WriteGPSSimVars` says.
+for `L:KLN90B_Rs232OutputTransmitted`, `L:KLN90B_AltAlert` and `L:KLN90B_FcsLocEng`; the tones that were left are
+dropped. They stand for wires of the real unit, so they are written whatever `Output.WriteGPSSimVars` says.
 
 ### Written by the aircraft
 
@@ -198,7 +198,7 @@ fictional, as `src/data/NavOutputs.ts` says at each write.
 | `GPS POSITION LAT`, `GPS POSITION LON` | The position | RS-232 items A and B |
 | `GPS GROUND SPEED` | The groundspeed | RS-232 item D |
 | `GPS GROUND MAGNETIC TRACK`, `GPS GROUND TRUE TRACK` | The track | RS-232 item C; the true form is fictional |
-| `GPS MAGVAR` | The variation at the aircraft | RS-232 item Q |
+| `GPS MAGVAR` | The variation at the aircraft, or the approach's while an approach waypoint is active, which the magnetic values above follow (a call of the design of session 19a, section 8) | RS-232 item Q |
 | `GPS WP NEXT ID`, `GPS WP NEXT LAT`, `GPS WP NEXT LON` | The active waypoint | RS-232 item K and item w |
 | `GPS WP PREV VALID`, `GPS WP PREV ID`, `GPS WP PREV LAT`, `GPS WP PREV LON` | The waypoint before it | RS-232 item w |
 | `GPS FLIGHT PLAN WP COUNT`, `GPS FLIGHT PLAN WP INDEX` | The legs of the active flight plan and the active one | RS-232 item w |
@@ -298,5 +298,3 @@ Only `true` and `false` count as booleans.
   time to go or an arrival time (IM A-9 to A-12), and an autopilot does not need one.
 - **No course output.** The KLN 89 drives no course pointer, so it writes no `K:VOR1_SET` and has no override of the
   course target.
-- **Not yet:** the GPS APR switch and the FCS LOC ENG discrete come with session 19, which also tests the approach
-  lamps ARM and ACTV (`GPS APPROACH MODE` 1 and 2) in flight.

@@ -288,7 +288,8 @@ design says that it is one.
 | 16 | The remaining SET and OTH pages | done, 2026-12-10 |
 | 17 | Airspace alerting and the message audit | done, 2026-12-10 |
 | 18 | Loading approaches | done, 2026-12-10 |
-| 19 | Flying approaches | open |
+| 19a | Flying approaches: the modes, the messages and the Direct To | done, 2026-12-10 |
+| 19b | Flying approaches: DME arcs, NAV 4 and OTH 3 | open |
 | 20 | SID and STAR | open |
 | 21 | Flight plan mirror and EFB route | open |
 | 22 | The unit's own identity and release preparation | open |
@@ -2122,8 +2123,8 @@ built text is the program's. A "Where" names a file of `kln89/src/`, or of the c
 | `All Wpt Remarks Used` / `Delete on OTH 5 Page` | built (5, 8b) | `pages/RemarkRows.ts`; the guide's `OTH 4` is the program's `OTH 5` (session 8b) |
 | `Altitude Fail` | built (14) | `data/ModeMessages.ts`; a failed encoder waits for the failure system |
 | `APR ACTV Annunciator` / `Fail`, `APR ARM Annunciator` / `Fail` | failure system | a failed lamp driver; the program has `APR Annunciator` / `Fail` for the first |
-| `Arm GPS Approach` | session 19 | the approach modes |
-| `Bad Satellite Geometry` / `And RAIM Not Available` | session 19 | approach active only |
+| `Arm GPS Approach` | built (19a) | the core's `data/ApproachMessages.ts`, the text in `KLN89BCore.ts`; the FAF 3 NM ahead with the approach not armed |
+| `Bad Satellite Geometry` / `And RAIM Not Available` | built (19a) | the core's `data/ReceiverIntegrityMessages.ts`, the text in `KLN89BCore.ts`; approach active only |
 | `Bad Satellite Geometry` / `See EPE on OTH 1 page` | built (17) | the core's `data/ReceiverIntegrityMessages.ts`, the text in `KLN89BCore.ts` |
 | `Check APR ACTV` / `Annunciator`, `Check APR ARM` / `Annunciator` | failure system | an overcurrent on the lamp output |
 | `Check MSG Annunciator`, `Check WPT Annunciator` | failure system | an overcurrent on the lamp output |
@@ -2132,11 +2133,11 @@ built text is the program's. A "Where" names a file of `kln89/src/`, or of the c
 | `Data base Outdated` / `All Data Must Be` / `Confirmed Before Use` | built (17) | the core's `data/navdata/DatabaseOutOfDateMessage.ts`, the text in `KLN89BCore.ts` |
 | `GEN RS-232 Data In` / `Error` | failure system | the sim's data never arrives broken |
 | `GPS Course is XXX°` | built (8b) | `data/CourseMessage.ts`; the number unpadded (text fixed by the audit) |
-| `If Required Select OBS` | session 19 | a procedure turn or hold waypoint of an approach |
+| `If Required Select OBS` | built (19a) | the core's `data/ApproachMessages.ts`, the text in `KLN89BCore.ts`; a procedure turn or hold waypoint of an approach, the missed approach's hold included (ruling R4 of block 19a) |
 | `Inside SUA` | built (17) | as `Airspace Alert` |
 | `Internal Battery Low:` / ... | failure system | the battery |
 | `Low Bus Voltage` / `Check Charging System` | built (16) | `data/BusMonitor.ts` |
-| `Mag Var for Published` / `Approach Being Used` | session 19 | an active approach waypoint |
+| `Mag Var for Published` / `Approach Being Used` | built (19a) | `data/ModeMessages.ts`; a manual variation set since the power-on with an approach waypoint active |
 | `Magnetic Var Invalid` / `Nav Data Referenced` / `To True North` | built (13) | `data/ModeMessages.ts` |
 | `Mag Var for Published` / `VOR Being Used` | built (13) | `data/ModeMessages.ts` |
 | `MSG Annunciator Fail`, `WPT Annunciator Fail` | failure system | a failed lamp driver |
@@ -2148,9 +2149,9 @@ built text is the program's. A "Where" names a file of `kln89/src/`, or of the c
 | `OBS Waypoint > 200nm` / `> 370km` | built (13) | `data/ModeMessages.ts`; the km text fixed by the audit |
 | `Other WPTs Deleted` | built (10, 11) | `settings/KLN89BUserFlightplans.ts` |
 | `Position of _____` / `_____ has Changed`, `Positions of Other` / `WPTs Have Changed` | not possible | the stored plans and the last active waypoint keep no position, so a moved waypoint cannot be found (design of sessions 10 and 11); the KLN 90B has neither |
-| `Press ALT To Set Baro` | session 19 | the approach arm mode |
-| `Press GPS APR for NAV` | session 19 | the approach modes |
-| `RAIM Not Available` / `APR Mode Inhibited` / `Predict RAIM on OTH 3` | session 19 | the RAIM prediction |
+| `Press ALT To Set Baro` | built (19a) | the core's `data/ApproachMessages.ts`, the text in `KLN89BCore.ts`; the arming |
+| `Press GPS APR for NAV` | built (19a) | the core's `data/ReceiverIntegrityMessages.ts`, the text in `KLN89BCore.ts`; the navigation flagged in approach active; `for` as the program and B-5 write it, where 5-29 has `For` |
+| `RAIM Not Available` / `APR Mode Inhibited` / `Predict RAIM on OTH 3` | built (19a) | the core's `data/ReceiverIntegrityMessages.ts`, the text in `KLN89BCore.ts`; the gate of approach active refused; OTH 3 comes with session 19b |
 | `RAIM Not Available` / `Cross Check Position` | built (17) | the core's `data/ReceiverIntegrityMessages.ts`, the text in `KLN89BCore.ts` |
 | `RAIM Position Error` / `Cross Check Position` | failure system | a faulty satellite |
 | `RCVR HW Error: XXXX` | failure system | the receiver |
@@ -2174,8 +2175,8 @@ built text is the program's. A "Where" names a file of `kln89/src/`, or of the c
 | `Invald` / `Add`, `Invald` / `Del` | built (18) | `controls/FlightplanList.tsx`, an approach row of FPL 0 |
 | `Invald` / `Ent` | built (2) | `controls/editors/DateEditor.tsx`, the dates of SET 2 and CAL 8; no other entry of the unit can be invalid |
 | `No Act` / `Wpt` | built (13) | `KLN89BCore.ts` |
-| `No Apr` / `In Fpl` | session 19 | the GPS APR switch |
-| `No` / `Intcpt` | session 19 | a DME arc |
+| `No Apr` / `In Fpl` | built (19a) | `KLN89BCore.ts`, the GPS APR switch without an approach in FPL 0 |
+| `No` / `Intcpt` | session 19b | a DME arc |
 | `No` / `Nrst` | built (7a, 7b) | `pages/NearestMenuPage.tsx` |
 | `NoSuch` / `Wpt` | built (4) | `pages/startup/InitializationPage.tsx`, drawn by the page; every other untyped ident field creates a user waypoint for an unknown ident |
 | `Remrks` / `Full` | built (5) | `pages/RemarkRows.ts` |
@@ -2336,23 +2337,165 @@ core's approach modes run from this session on (design section 9a). Against the 
 - **Done when:** approaches of several kinds load into FPL 0, can be changed and deleted, and render tests hold the
   lists.
 
-### 19. Flying approaches
+### 19a. Flying approaches: the modes, the messages and the Direct To
 
-**Goal:** the approach modes, with their integrity checks.
+**Done 2026-12-10** on the branch `kln89-session-19a`. The maintainer split the old block 19 into 19a and 19b at the
+start of the session. The design is
+[docs/superpowers/specs/2026-12-10-session-19a-flying-approaches-design.md](superpowers/specs/2026-12-10-session-19a-flying-approaches-design.md),
+the plan [docs/superpowers/plans/2026-12-10-session-19a-flying-approaches.md](superpowers/plans/2026-12-10-session-19a-flying-approaches.md),
+and [docs/architecture.md](architecture.md) describes what was built (Core 1 to 3, Core 11 to 14, UI 2, UI 4, UI 9 and
+UI 13, and Part 3). The core changed first, each change a commit of its own that changed nothing a pilot of the KLN 90B
+sees:
 
-- **Guide:** 5-2 to 5-4 (the modes, the scale, the GPS APR switch), 5-10 to 5-29 (the examples, DME arcs, problems,
-  RAIM prediction), 3-66 (annunciators).
-- **Builds:** the GPS APR switch and the ARM and ACTV annunciators; the arming and activation with their conditions
-  and the scale changes run since session 18 (the core's `ModeController`), and this session tests them in flight; no sequencing at the missed approach point and the Direct To default after it; the page that
-  asks which use of an approach waypoint is meant when its ident is entered for a Direct To; the reminder
-  messages; DME arcs with their intercept and its recomputation; the map's approach behavior; RAIM for the approach
-  gate and OTH 3; the integrity messages; the magnetic variation of a published approach.
-- **Starts from:** `ModeController.ts` (the approach modes), `GpsSolution.ts` (the prediction),
-  `pages/left/Sta5Page`, the KLN 90B's approach flight tests, `klncore/testing/gps/predictionStub.ts`.
+- **The cuts in the KLN 90B:** its six approach messages (`ARM GPS APPROACH`, `IF REQUIRED SELECT OBS`, `PRESS ALT TO
+  SET BARO`, the approach's `BAD SATELLITE GEOMETRY`, `APR MODE INHIBITED` and `PRESS GPS APR`) took their texts from
+  the unit, then read the core's `NavState` and `ModeController` in place of the unit's state (the barometer's
+  reminder takes two functions: whether the unit's ALT page shows and whether an air data computer sends the
+  barometer), and then compute their conditions in the calculation tick and answer from a flag, as session 17 made the
+  en route ones.
+- **The moves:** the receiver's three to the core's `klncore/src/data/ReceiverIntegrityMessages.ts`, beside the en
+  route ones, and the three reminders to the new `klncore/src/data/ApproachMessages.ts`, with core unit tests of their
+  rules over the core's fake navigation and comments that name both guides.
+- **The two hooks of the variation** (design section 8): `KLNMagvar.getNavigationMagvar()`, which the core's
+  `ModeController` and `NavCalculator` ask for the navigation to the active waypoint, and `getMagvarForLeg(leg, prev)`,
+  which `flightplanColumn` asks for a row's DTK. Both return what the core used before, and the KLN 90B overrides
+  neither.
+
+The KLN 89 then has the GPS APR switch with `No Apr` / `In Fpl` (`MainPage.approachArmPressed`, `KLN89BCore.ts`), the
+lamps tested in flight and FCS LOC ENG as `L:KLN90B_FcsLocEng` (`data/NavOutputs.ts`, `Interconnect.fcsLocEng`), the six
+approach messages with the program's texts (`KLN89BCore.ts`), OTH 1's `DEGRD` by the alert limit of the mode
+(`Oth1Page.tsx`), NAV 1's CDI scale tested in ARM and ACTV, the approach's variation (`data/navdata/KLN89BMagvar.ts`)
+with `Mag Var for Published` / `Approach Being Used` (`data/ModeMessages.ts`) and the course message after a load
+(`data/CourseMessage.ts`, the event `approachLoaded` of `data/ApproachLoad.ts`), the Direct To default past the missed
+approach point (`pages/DirectToPage.tsx`, 3-33 rule 4), the default's suffix, and the page that asks how an approach
+fix is used (`pages/ApproachWaypointUsePage.tsx` over the new base `pages/UsedAsPage.tsx`, which `WaypointTypePage` now
+extends too; `data/ApproachWaypointUses.ts`), and flight tests of the whole approach (`test/flight/Approach.test.ts`).
+Against the plan and the roadmap's block:
+
+- **For the maintainer at the close:**
+    - **The released KLN 90B** is unchanged in behavior: its commits of the session are cuts, moves and the two hooks.
+      Its tests passed unchanged but for their imports and two harnesses: `test/unit/data/PersistentMessages.test.ts`
+      builds and ticks the six messages, and `test/render/KLN90BCore.init.test.ts` lists them in the tick order. No
+      behavior assertion changed (ruling R3). A KLN 90B render test was added: `PRESS ALT TO SET BARO` does not show
+      while an air data computer sends the barometer (`test/render/data/PersistentMessages.test.ts`).
+    - **The switch in ACTV before the FAF** returns to ARM, and the next calculation activates again, since the
+      conditions of ACTV still hold. This is the open #162 of both units (ruling R7): the AVsoftech trainer showed the
+      same, and 5-2 forbids a return to ACTV only past the FAF. No new issue. The flights press the switch, D-> and OBS
+      past the FAF.
+    - **The ACTV scale** rises from 0.300 to 0.312 for the one calculation past the FAF before the sequencing, by
+      #163's ruled rule that the scale follows the distance to the FAF both ways (ruling R8).
+    - **The approach's variation** is the SDK's `MagVar` at the approach's airport, the maintainer's decision after the
+      sim check (below). The trainer's approach copies read 3 to 8 degrees below the en route copy, different per copy,
+      for no known cause; that is not modeled, so the unit's DTK on an approach copy differs from the trainer's by those
+      degrees.
+    - **The Direct To default names its copy with the suffix** (`UGf`, `RW23m`, `UGh`; ruling R6, the trainer), a fix on
+      the side of session 18's bare ident. `FplApproach.test.ts`'s session-18 expectation of `UG` from the FAF's row
+      became `UGf`.
+    - **A failing flight's recording** cannot be written on Windows when the test's title is long: the core's
+      `klncore/testing/flight/Recorder.ts` names the file after the title, and the path grows past the limit (ENOENT).
+      Seen in the build; a matter of the test harness of both units for the final review.
+    - **Nothing was seen in the sim** but the sim check of the variation before the design: the switch, the lamps,
+      FCS LOC ENG and the messages are held by tests.
+    - **The calls of the session to check** are in "Left for later" ("No source: the calls of session 19a"). The ones a
+      pilot meets first: the switch over the message page, `Press ALT To Set Baro` kept while the message page covers
+      ALT 1, the approach's variation on FPL 0's approach rows whenever the approach is loaded, and the course message
+      after a load.
+- **The maintainer's decisions of the session** (the brainstorming of 2026-12-10, design section 3): session 19 split
+  into 19a (the modes, the lamps, the messages, the variation, the flight tests and the Direct To around an approach)
+  and 19b (DME arcs, NAV 4's approach drawing, OTH 3); all six approach messages moved to the core with the texts passed
+  in (approach A); FCS LOC ENG built as `L:KLN90B_FcsLocEng`; and the approach's variation the SDK's `MagVar` at the
+  approach's airport (option 1), since the airports' own `magvar` in the sim's navdata was 0, sign-flipped, wrong or of
+  an old epoch at more than half of the 44 airports the sim check read (design section 3).
+- **The rulings of the build** (the ledger of the session): the KLN 90B's two harnesses changed with the third cut, no
+  behavior assertion with them (R3); `If Required Select OBS` comes also before the missed approach's hold, as the
+  guide's examples have it 4 NM before the holding point (R4: 5-17 step 10, 5-26 step 17; 5-15's note is about the
+  course reversal at the IAF); the use page's keys: CLR, CRSR, NRST and MSG answer nothing and pop it, and D->, OBS and
+  ALT act as over the Duplicate Waypoint page pushed from the Direct To page (R5); the Direct To default that names an
+  approach copy shows its suffix (R6, the trainer); the switch in ACTV before the FAF is #162 (R7); the scale's rise
+  past the FAF is #163's rule (R8). A finding of the core at an IAF that is also the FAF would have been pinned and
+  filed (R2): there was none, since the core goes from `MKi` straight to the leg `MKf` to `RW01Lm`, as the trainer did
+  at `UGi`.
+- **Other changes to the plan:** ALT 1 and the Self Test page each wrote the rule of a barometer sent by an air data
+  computer out; it is now one function, `isBaroTransmitted` of `settings/KLN89BPlaneSettings.ts`, which the message uses
+  too. The load did not arm the course message, since its move of a pilot's Direct To to the approach's copy publishes
+  no change of the active waypoint, so the event `approachLoaded` was built (design section 8 asked for that case). The
+  core's fake navigation (`klncore/testing/nav/fakeNav.ts`) got the option `magvar`, a factory of a subclass.
+  `approachWorld()` got KRAC `RNAV 04`, a test airport with a hold at its IAF for `If Required Select OBS`, not one of
+  the trainer's. The airspace alert's silence is flown in ARM only; ACTV is held by the core's unit tests. The editor's
+  hook `chooseUse` and its option `suffix` were the builder's way (design section 15). The design's line on `Press GPS
+  APR for NAV` said the program writes `for` where the guide writes `For`; B-5 writes `for` too, only 5-29 has `For`
+  (corrected in the design by the documents' commit).
+- **Existing tests changed:** on the KLN 90B the two harnesses above, and the imports of
+  `KLN90BCore.init.test.ts` and `PersistentMessages.test.ts` after the move. On the KLN 89 `ApproachLoad.test.ts` (a
+  load within 30 NM now arms, so `Press ALT To Set Baro` is listed beside the load's message), `FplApproach.test.ts`
+  (`UGf`, R6), `WaypointTypePage.test.ts` (the title `Used as:`), `KLN89BMagvar.test.ts` and `ReferenceAirport.test.ts`
+  (the variation's constructor) and `Hardware.test.ts` (the new LVar's name).
+- **"Left for later" under session 19:** what design section 13 gave 19a is done. `DEGRD` follows the mode's alert
+  limit (`Oth1Page.test.ts`); the switch, the lamps and FCS LOC ENG are built and flown (`ApproachModes.test.ts`,
+  `test/flight/Approach.test.ts`); NAV 1's scale holds in ARM and ACTV, and no list of the scales the pilot saw is kept
+  (a call); `noApproach` shows `No Apr` / `In Fpl`, and `Mag Var for Published` / `Approach Being Used` is built
+  (`ApproachVariation.test.ts`); `Press ALT To Set Baro` comes at the arming (`ApproachMessages.test.ts`); the modes
+  run with the switch and are flown; the course message after a load posts by the 5-degree rule
+  (`ApproachLoad.test.ts`); the receiver's approach messages are in the core; the airspace alert is silent in ARM in
+  flight. The rest moved to session 19b. New entries: OTH 3 named by `APR Mode Inhibited` under session 19b, the calls
+  of the session and its untested paths.
+- **The trainer check of the session** (2026-12-10): in [the trainer record](../../docs/kln89-trainer-record.md) (the
+  block of session 19a), before the design, with its report
+  `docs/kln89-trainer-data/2026-12-10/report-session-19a-approaches.md`, which has every screen with its cells. It
+  found the use page (high), the approach copies' own variation and its message (high on the readings), the default
+  past the MAP and `If Required Select OBS` 4 NM before the IAF (medium), and the program's texts. The trainer cannot
+  arm, so the switch, the lamps, `Arm GPS Approach` and the cancels rest on the guide.
+- **The sim check** (2026-12-10, before the design, the maintainer started the sim): the airports' own `magvar` of the
+  sim's navdata against the SDK's `MagVar` at 44 airports (design section 3).
+- **The tick cost** (a throwaway benchmark in Node, 1000 calls of `ModeController.tick()` at the ACTV gate, each running
+  the whole check): the gate with the live RAIM and both RAIM predictions, its costly case, took 1.6 ms at the worst
+  (the first, cold calls; p99 0.19 ms), 16 ms at the bar of 10 times, under one frame of 30 fps (33 ms). It runs at
+  most every 10 s while the gate refuses (`APR_INTEGRITY_RETRY`), or once when it passes; a refusal by the live RAIM
+  runs no prediction. OTH 3's prediction is session 19b's.
+- **Done when:** the flights of `test/flight/Approach.test.ts` cover a full approach (arming at 30 NM with the ramp to
+  1.0, activation 2 NM before the FAF with FCS LOC ENG and the ramp to 0.3, no sequencing at the missed approach point,
+  D-> past it offering the missed approach and ENT flying it in ARM), the cancels (the switch in ARM and in ACTV, D->
+  and OBS in ACTV, the approach deleted in ARM and in ACTV), the integrity cases, `If Required Select OBS` before an
+  IAF with a hold, and the airspace alert's silence in ARM. The plan's sequencing on through the missed approach
+  after its first waypoint is not flown. The arc of the old block's "Done when" goes to 19b.
+- **The calls of the session** are in "Left for later" ("No source: the calls of session 19a").
+
+**Goal:** a loaded approach can be flown.
+
+- **Guide:** 5-2 to 5-4 (the modes, the scale, the GPS APR switch), 5-10 to 5-21 (the examples), 5-27 to 5-29
+  (approach problems), 3-32 and 3-33 (the Direct To's default and the use page), 4-46 and 4-47 (the published
+  variation), appendices B and C; IM 1-3, 2-5 and 2-7 (the lamps, FCS LOC ENG).
+- **Builds:** the GPS APR switch and `No Apr` / `In Fpl`; the ARM and ACTV lamps in flight and FCS LOC ENG; the six
+  approach messages in the core; the approach's variation and its message; the Direct To default past the missed
+  approach point and the page that asks which use of an approach fix is meant; OTH 1's `DEGRD` and NAV 1's scale under
+  the modes; flight tests of the arming, the activation, the missed approach and the cancels.
+- **Starts from:** `ModeController.ts` (the approach modes, since session 18), `PersistentMessages.ts` (the approach
+  messages), the KLN 90B's approach flight tests, `klncore/testing/gps/predictionStub.ts`.
 - **Watch:** the trainer shows neither mode; the KLN 89 shows the modes only on the annunciators.
-- **Tick cost:** measure the RAIM prediction.
-- **Done when:** flight tests cover a full approach with a missed approach, arming, activation, the cancel cases
-  and an arc.
+- **Tick cost:** measure the ACTV gate's RAIM predictions.
+- **Done when:** flight tests cover a full approach with a missed approach, arming, activation and the cancel cases.
+
+### 19b. Flying approaches: DME arcs, NAV 4 and OTH 3
+
+**Goal:** the DME arcs, the map of an approach and the RAIM prediction: what block 19 had and session 19a left out
+(design of session 19a, section 2).
+
+- **Guide:** 5-22 to 5-27 (DME arcs: the intercept, `MOVE ?`, the recomputation), 5-13, 5-17 and 5-20 (NAV 4 with an
+  approach), 5-27 and 5-28 (OTH 3, the RAIM prediction).
+- **Builds:** the DME arcs: `MOVE ?` on the arc's entry in FPL 0 and on NAV 4, `No` / `Intcpt` (C-1), the intercept's
+  recomputation and the core's `moveArcEntry`; NAV 4's approach drawing (the arc drawn, dashed before its entry, no
+  lines past the missed approach point, the suffixes on the labels, `ARC` and the forced DTK of row 3, AUTO down to
+  1 NM); OTH 3 with its RAIM prediction, which `APR Mode Inhibited` already names; the TO/FROM band on an arc; the
+  course message after a load where an arc is concerned.
+- **Starts from:** the KLN 90B's `moveArcEntry` and its FPL 0 and NAV 4 pages of an arc, `GpsSolution.ts` (the
+  prediction), `pages/left/Sta5Page`, `klncore/testing/gps/predictionStub.ts`, session 19a's flight tests and the
+  approach world (`test/harness/approaches.ts`: KAUW `VOR/D 12` has two DME arcs).
+- **Watch:** the trainer's demo approaches include DME arcs (KAUW), but it cannot arm; the arc's entry is the intercept
+  computed at the load since session 18; the TO/FROM band follows `bearingToActive`, the autopilot's bearing
+  `bearingForAP`, which differ only on an arc.
+- **Tick cost:** measure OTH 3's RAIM prediction.
+- **Done when:** a flight test flies an approach with a DME arc, and render tests hold `MOVE ?`, `No` / `Intcpt`, NAV 4
+  with an approach and OTH 3.
 
 ### 20. SID and STAR
 
@@ -2454,51 +2597,22 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-**Session 19:**
+**Session 19b:**
 
-- `DEGRD` on OTH 1 is judged against the en route limit of 2 NM (`EN_ROUTE_HAL_NM` in `Oth1Page.tsx`). Judge it
-  by the alert limit of the flight phase when the approach modes have phases.
-- The approach lamps ARM and ACTV in flight (P891-17 and -18, IM 1-3, 2-5), the GPS APR switch (`EVT_APPR_ARM`, which
-  nothing handles yet) and the FCS LOC ENG discrete (design of session 9, section 2). `GPS APPROACH MODE` carries the
-  mode from `setMode` (`data/NavOutputs.ts`): 1 and 2 since the core's modes arm and activate (session 18), 3 during
-  the self test; no test holds it in ARM or ACTV.
 - The TO/FROM band is taken from `bearingToActive`, the bearing to the active waypoint, while the autopilot's bearing
   is `bearingForAP`, which differs only on a DME arc (the DTK there). Check on an arc which bearing the real unit's
   TO/FROM output follows; no test can tell the two before DME arcs exist (the review of session 9).
-- The CDI scale chosen by an approach mode: NAV 1's inner knob steps the core's `selectableScales` taken at the click
-  and finds the scale shown by `shownScale` (`Nav1Page.stepScale`), which holds while the approach modes shorten the
-  list only to lists that hold the scale shown. Check it with the modes, and whether the KLN 89 keeps the list the
-  pilot saw, as the KLN 90B's `CdiScaleField` does (#260); no KLN 89 test holds a scale in ARM or APR.
-- The engine's `navMessage` `noApproach` has no text in the KLN 89 (`KLN89BCore`), and `Mag Var for Published
-  Approach Being Used` (4-47) waits for an active approach waypoint (design of session 13, section 2).
-- `Press ALT To Set Baro`, the approach's reminder to set the barometer on ALT 1 (a non-goal of the design of session
-  14, section 2).
-- The approach modes run without the GPS APR switch since session 18 (the maintainer, 2026-12-10; design of session
-  18, section 9a): the core's `ModeController` arms an approach in FPL 0 by itself within 30 NM of its airport and
-  activates it 2 NM before the FAF, with the scale changes, and until the switch comes there is no way to disarm it:
-  ARM ends only when the approach leaves FPL 0 (deleted, or dropped after more than 5 minutes off), and a Direct To in
-  ACTV returns to ARM (ruling R9 of session 18). The ARM and ACTV lamps follow the mode untested (above). Build the
-  switch, the lamps and the flight tests of arming and activation together.
 - NAV 4 draws an approach as it draws every leg of FPL 0: a DME arc as a straight line from its entry to its end fix,
   and the missed approach as straight legs past the missed approach point (design of session 18, section 9a). The
   guide's approach figures of NAV 4 (5-13, 5-17, 5-20) also show the suffixes on the map's labels, which the map does
   not draw yet (the build of session 18).
-- The course message after an approach's load that moves the active waypoint to the approach's copy (a Direct To or a
-  plan leg to the en route waypoint the load deletes): the trainer posted `GPS Course is` after the Direct To cases,
-  its DTK changed by 7 degrees in all three cases although the fix is the same, which the published variation of an
-  approach waypoint explains (4-47). Until that variation exists the DTK does not change and no message comes (ruling
-  R4 of session 18; `test/render/ApproachLoad.test.ts`); check the message once it does.
 - `MOVE ?` on a DME arc's entry (5-22 to 5-27; the KLN 90B's `moveArcEntry`): until then CLR on the entry's row of
   FPL 0 gives `Invald` / ` Del ` as on any approach row (design of session 18, section 2;
   `controls/FlightplanList.tsx`), and the entry stays the intercept computed at the load.
-- The approach messages of the receiver stay in the KLN 90B (`BadGeometryApproachMessage`,
-  `AprModeInhibitedMessage`, `PressGpsAprMessage` in `kln90b/src/data/PersistentMessages.ts`): move them to the core
-  when the KLN 89 needs them, as session 17 moved the en-route ones to `klncore/src/data/ReceiverIntegrityMessages.ts`
-  (design of session 17, section 9). The core's `RaimNotAvailableMessage` already judges by the alert limit of the mode
-  (`halForMode`).
-- The airspace alert's silence in the approach modes (3-71) is wired through `memory.nav.navmode` and held by the
-  core's unit tests only: a render test cannot set an approach mode, which the mode controller overwrites before the
-  alert ticks. Add one with the KLN 89's modes.
+- `RAIM Not Available` / `APR Mode Inhibited` / `Predict RAIM on OTH 3` names OTH 3, which is a placeholder until this
+  session builds it with its RAIM prediction (design of session 19a, section 7.2).
+- The course message after an approach's load as far as a DME arc is concerned (a non-goal of the design of session
+  19a, section 2): session 19a holds the load's course message with approaches of fixes only (`ApproachLoad.test.ts`).
 
 **Session 20:**
 
@@ -2921,6 +3035,33 @@ route waypoints after the approach, since the one-row scroll rests on one screen
 approach waypoint becomes when `DELETE APPR?` deletes its approach: kept with the bare ident, as the unit does, or
 canceled.
 
+**No source: the calls of session 19a** (design, sections 5 to 10 and 15, the ledger of the build and the build). They
+stay as built until a source says otherwise: the GPS APR switch doing nothing during the start-up pages and acting over
+any page of the frame without changing it, an open entry and the cursor kept, and over the message page, which stays
+open; FCS LOC ENG 0 during the self test; OTH 1's `DEGRD` judged by the alert limit of the mode (`halForMode`: 2 NM en
+route, 1 NM armed, 0.3 NM active); no list of the CDI scales the pilot saw (the KLN 90B's #260); `Press ALT To Set
+Baro` gone once ALT 1 or ALT 2 shows in the page area, kept while the message page covers it, and asked again after a
+short power cycle that arms again (#513); `If Required Select OBS` also before the missed approach's hold (ruling R4 of
+block 19a); the switch in approach active before the FAF giving ARM and the next calculation activating again (#162,
+R7), and the scale's rise from 0.300 to 0.312 for one calculation past the FAF (#163, R8); the approach's variation
+for the navigation only (the engine's DTK, bearing and track to the active waypoint in Leg mode, the OBS course to it
+and the outputs), by the core's two hooks, everything else keeping the variation at the aircraft or the manual value;
+its value the SDK's `MagVar` at the approach's airport (the maintainer's decision), held in Auto, over a manual value
+and outside the model's coverage, cached for one airport, with the trainer's different values per copy not modeled;
+FPL 0's approach rows taking the approach's variation whenever the approach is loaded, active or not; the approach's
+message listed in place of `Mag Var for Published` / `VOR Being Used` with an approach VOR active in OBS mode, and
+`Magnetic Var Invalid` not listed while an approach waypoint is active; a load arming the course message for any
+pilot's Direct To in Leg mode (`approachLoaded`), so that a replace that drops the targeted copy, or a Direct To the
+load links into the plan (#555), may post by the 5-degree rule, a load before the first track with a pilot's Direct
+To posts at the first fix, and a pilot's own edit that moves a Direct To onto an approach copy (#544) arms nothing; the
+use page's entries without an intermediate fix that has no suffix, `En Route` flying the first en route copy of FPL
+0, the outer knob stopping at the first entry counter-clockwise, its keys those of R5 (NRST popping it, where the
+Duplicate Waypoint page stays under the menu), no use page for SET 1 (not tried on the trainer), and none for a
+default that names its copy (an ACT page, NAV 4's scan, the active waypoint; the trainer tried FPL 0's row only); the
+fly-over page's title `Used as:`, the program's one string for both pages, where figure 4-6 shows `used as`; a
+five-letter approach ident in the Direct To field keeping its five cells and dropping the suffix; and a blank Direct
+To default past the missed approach point when nothing follows it in FPL 0.
+
 **No session: a test.**
 
 - No test runs a scan step whose scan list rejects. By the code the error reaches the error page and the next step
@@ -3119,12 +3260,27 @@ canceled.
     - #574's test that an area the aircraft is already inside gets no alert passes on the code before the fix too: it
       guards the design against the naive fix. The track half of "an area search's answer judged on the last circle's
       moment" is held only because the three values are set together.
-    - The KLN 89's alert in the approach modes is held by the core's unit tests only (Session 19, above).
+    - The KLN 89's alert in the approach modes is flown in ARM since session 19a (`test/flight/Approach.test.ts`); in
+      ACTV it is held by the core's unit tests only.
 - Session 18's untested paths (the reviews of 2026-12-10):
     - An active adjacent duplicate with room needed (ruling R5, `Fpl Is Full`) has no test; the comment at the
       `roomSteps` call of `data/ApproachLoad.ts` says why the load refuses.
     - The order of `dropProcedureLeg` and `removeProcedures` at a power-off of more than 5 minutes cannot be observed:
       the review's mutation of it was equivalent, and `data/VolatileMemory.ts` says why the KLN 90B's order is kept.
+- Session 19a's untested paths (the reviews of 2026-12-10):
+    - The flights stop at the missed approach's first waypoint: the plan's sequencing on through the missed approach
+      after it is not flown.
+    - `CourseMessage.approachLoaded`'s guard of a pilot's Direct To survives a mutation alone: a plan leg the load moved
+      is disarmed by the active leg's later `activeWaypointChanged` anyway. It bites only with the load's order changed.
+    - `WaypointEditor`'s guard after `chooseUse` (a page destroyed meanwhile, by a power-off, which cancels the editor)
+      survives a mutation alone: closing an editor already canceled changes nothing.
+    - A five-letter approach ident in the Direct To field (the suffix dropped), the blank default past a missed
+      approach point that ends FPL 0, and an active waypoint off the plan while the approach holds the same fix (the
+      default never asks) have no test.
+    - The KLN 90B's `IF REQUIRED SELECT OBS` has no end-to-end test; its wiring is held by the pinned tick order and
+      the unit harness only.
+    - KRAC `RNAV 04` of the approach world gives its IAF a hold by the database pattern of an `IF` and an `HF` leg, as
+      the core's `SidStar.test.ts` has it (#219); whether the sim's navdata flags a hold this way is not verified.
 - Matters of both units from the reviews of session 17 are GitHub issues, each pinned by an `it.fails` in
   `klncore/test/unit/data/navdata/AirspaceAlert.test.ts`: #584 (the alert stops for good after one failed search, and
   with it the area searches of #573) and #585 (an answer that comes after the alert was switched off still posts).
@@ -3168,13 +3324,13 @@ work in that area next, if one will.
 | CAL 1 to 8 / CAL 7 with the heading input | 15 / 16 |
 | SET 1 / 2 / 3 / 4 / 5 / 6 | 3 / 2 (magnetic variation: 13) / 16 / 10 and 11 / 4 / 7a |
 | SET 7 / 8 / 9 / 10 / 11 / 12 | 17 / 2 / 14 / 16 / 16 / 3 (the fictitious settings) |
-| OTH 1, 2 / 3 / 4, 5 / 6 | 3 / 19 / 6 / 16 |
+| OTH 1, 2 / 3 / 4, 5 / 6 | 3 / 19b / 6 / 16 |
 | Fuel and air data pages of OTH, the OTH page numbers by the configuration | 16 |
 | The display's brightness by its photocell, the bus voltage monitor and `Low Bus Voltage` | 16 |
 | The airspace alert; the messages of the data base and of RAIM en route | 17 |
 | ALT 1, ALT 2 | 14 |
 | NRST menu and the nearest lists of airports, VORs, NDBs, intersections and user waypoints / the SUA, FSS and CTR pages | 7a / 7b |
-| Direct To page / its ACTIVATE form | 8a / 13 |
+| Direct To page / its ACTIVATE form / its default past the missed approach point and the page that asks how an approach fix is used | 8a / 13 / 19a |
 | Leg and OBS mode: the OBS button, the mode field of the status column, NAV 1's CDI scale | 13 |
 | Duplicate Waypoint page | 4 |
 | The approval of a waypoint: VOR, NDB and INT / airport / user waypoint | 4 / 5 / 6 |
@@ -3183,9 +3339,9 @@ work in that area next, if one will.
 | Messages of appendices B and C | with their function; audit in 17 |
 | Keyboard input | 4 |
 | Navigation outputs the tests fly by / every other output, the RMI, the aircraft's power, the hot-swap switch and the overrides (the NAV/GPS switch is the aircraft's) | 8a / 9 |
-| Waypoint and message annunciators / approach annunciators and the GPS APR switch | 9 / 19 |
+| Waypoint and message annunciators / approach annunciators, FCS LOC ENG and the GPS APR switch | 9 / 19a |
 | The altitude alert with its tones, its annunciator and its volume output; the Self Test page's barometer field and tones; `Altitude Fail` | 14 |
-| Approach modes, RAIM, DME arcs / SID and STAR | 19 / 20 |
+| Approach modes, their messages and the approach's variation / DME arcs, NAV 4 with an approach, OTH 3's RAIM prediction / SID and STAR | 19a / 19b / 20 |
 | Flight plan mirror, EFB route | 21 |
 | The unit's own names | 22, or earlier (see the block) |
 
@@ -3520,3 +3676,19 @@ work in that area next, if one will.
     - A spec section that names "a figure or a reading" as its source sends the builder to the trainer's report as well
       as the guide: the suffix on NAV 1 and on ACT row 0 were both in the report's follow-ups, and the second was found
       only by a review.
+- **2026-12-10,** the close of session 19a: block 19a done. The maintainer split block 19 at the start of the session
+  into 19a (the modes, the lamps, the messages, the variation, the flight tests and the Direct To around an approach)
+  and 19b (DME arcs, NAV 4's approach drawing, OTH 3), so the table has both rows and each a block. The plan changed in
+  three places: the load did not arm the course message, so the event `approachLoaded` was built; the rule of a
+  barometer sent by an air data computer became one function; and the Direct To default got the suffix of its copy, a
+  fix on the side from the trainer (R6). The design was corrected once (`Press GPS APR for NAV`: B-5 writes `for` like
+  the program). The audit table of block 17 marks the rows of the session built; `No` / `Intcpt` waits for 19b. What
+  design section 13 gave 19a of "Left for later" under session 19 is done; the rest is under session 19b, with OTH 3
+  named by a message; new entries are the calls of the session and its untested paths. Learned:
+    - A design that rests on the sim's navdata asks the sim first: the airports' own variation looked like the
+      published one of 4-47, and the sim check found it 0, sign-flipped or old at more than half of 44 airports, which
+      changed the design before a line was built.
+    - A flight that checks a mode one calculation after a press checks the controller, not the press: the controller
+      arms within 30 NM by itself and hid a wrong mode after OBS in ACTV, and a retry restored at an arbitrary moment
+      hid a wrong period. Check a state at once and again after a calculation, and time a retry from the check it
+      follows.

@@ -22,37 +22,42 @@ cursor parked on its rank follows the nearest airport, and SET 6 sets the shorte
 airports. The NRST menu also leads to the nearest special use airspaces, flight service stations and Center frequencies.
 The unit navigates: D-> and ENT fly a Direct To to the waypoint shown or to any waypoint typed in, NAV 1 shows the
 deviation indicator, the cross track, the desired track and the track, the bearing and the time en route, and the status
-column the distance and the waypoint, with the waypoint alert before it. The pilot builds and edits FPL 0 and the
-25 stored flight plans on the FPL pages, copies, activates (also inverted) and deletes them, and the unit keeps them;
-FPL 0 shows the distance, the time, the ETA or the desired track beside its waypoints, and the ACT pages show the
-active waypoint and scan through the plan. The unit flies FPL 0: it sequences, anticipates the turns (SET 4 switches
-that off), alerts before each turn and tells the new course, and a Direct To to a waypoint of the plan continues the
-plan after it. On a unit approved for approaches APT 8 lists an airport's non-precision approaches: the pilot picks one
-and its initial approach fix, and the unit loads it into FPL 0, where it can be changed and deleted, with its fixes
-marked as the real unit marks them; the approach modes arm and activate by themselves, and flying the approach comes
-later. ALT shows ALT 1, with the barometer setting and the minimum safe altitudes, and ALT 2, which plans a
-descent or a climb (VNAV) by vertical speed and groundspeed to a waypoint of FPL 0 with an offset, counts down to its
-start, warns about 90 s before it and gives the advisory altitude, also on NAV 1. With altitude alerting enabled in the
-aircraft's `panel.xml` (it needs the aircraft's `kln_short_beep` sound), SET 9 switches the alert, and the unit sounds
-its tones around the selected altitude and lights the alert lamp output. The calculator pages CAL 1 to 8 plan a trip
-between two waypoints, from the present position or along a flight plan, with its time and the fuel it needs, set an
-alarm, count the time since the power-on, and work out the pressure and density altitude, the true airspeed, the wind
-and the sunrise and sunset at a waypoint. SET 3 runs the data base update as far as a unit without a data loader
-gets, SET 10 watches the aircraft's bus voltage, SET 11 sets the minimum brightness of a display that follows the light
-in the cockpit, and OTH 6 shows the numbers of the software. With a fuel computer configured in the aircraft's
-`panel.xml`, the fuel pages show the fuel on board, the fuel required to the destination, the reserve, the endurance,
-the range, the flows and the fuel used, and the start-up asks for the fuel on board when the computer does not send
-it; with an air data computer the air data pages show the TAS, Mach, the temperatures and the pressure and density
-altitude, and its heading input gives the wind, NAV 4's heading up and CAL 7's heading. The unit writes the sim's GPS
-SimVars, so an autopilot in GPS mode follows the Direct To and the plan, and the outputs of the real unit: the TO/FROM
-flag, the RMI bearing, the WPT, MSG and altitude alert annunciators and the self test's values. It follows the
-aircraft's power, can be hot-swapped, and takes runtime overrides; [docs/aircraft-interface.md](docs/aircraft-interface.md) lists its H events, LVars, SimVars and
-`panel.xml` keys for aircraft developers. In keyboard mode the PC keyboard types into the unit, as on the KLN 90B.
-Unlike the real unit, it has no search by name. After the start-up it shows the frame of its screen: the status column,
-the page bar and the page id. The knobs walk through the page types and their pages; every page that is not named here
-is a placeholder that names the roadmap session that builds it. [docs/architecture.md](docs/architecture.md) describes
-the code, [docs/font.md](docs/font.md) the display and its font, and [docs/roadmap.md](docs/roadmap.md) is the plan from
-here to the first release.
+column the distance and the waypoint, with the waypoint alert before it. The pilot builds and edits FPL 0 and the 25
+stored flight plans on the FPL pages, copies, activates (also inverted) and deletes them, and the unit keeps them; FPL 0
+shows the distance, the time, the ETA or the desired track beside its waypoints, and the ACT pages show the active
+waypoint and scan through the plan. The unit flies FPL 0: it sequences, anticipates the turns (SET 4 switches that off),
+alerts before each turn and tells the new course, and a Direct To to a waypoint of the plan continues the plan after it.
+On a unit approved for approaches APT 8 lists an airport's non-precision approaches: the pilot picks one and its initial
+approach fix, and the unit loads it into FPL 0, where it can be changed and deleted, with its fixes marked as the real
+unit marks them. The unit flies the approach: it arms within 30 NM of the airport and activates before the final
+approach fix with the CDI scale narrowing, does not sequence past the missed approach point, and offers the missed
+approach at the next D->; the aircraft's GPS APR switch arms, disarms and cancels it, the approach annunciators and the
+FCS LOC ENG output follow the mode, the unit reminds the pilot of what the approach needs and tells of lost integrity,
+an approach waypoint uses the approach's own magnetic variation, and a Direct To to a fix the approach uses more than
+once asks which use is meant. Moving a DME arc's entry, the approach on NAV 4 and the RAIM prediction of OTH 3 come
+later. ALT shows ALT 1, with the barometer setting and the minimum safe altitudes, and ALT 2, which plans a descent or a
+climb (VNAV) by vertical speed and groundspeed to a waypoint of FPL 0 with an offset, counts down to its start, warns
+about 90 s before it and gives the advisory altitude, also on NAV 1. With altitude alerting enabled in the aircraft's
+`panel.xml` (it needs the aircraft's `kln_short_beep` sound), SET 9 switches the alert, and the unit sounds its tones
+around the selected altitude and lights the alert lamp output. The calculator pages CAL 1 to 8 plan a trip between two
+waypoints, from the present position or along a flight plan, with its time and the fuel it needs, set an alarm, count
+the time since the power-on, and work out the pressure and density altitude, the true airspeed, the wind and the sunrise
+and sunset at a waypoint. SET 3 runs the data base update as far as a unit without a data loader gets, SET 10 watches
+the aircraft's bus voltage, SET 11 sets the minimum brightness of a display that follows the light in the cockpit, and
+OTH 6 shows the numbers of the software. With a fuel computer configured in the aircraft's `panel.xml`, the fuel pages
+show the fuel on board, the fuel required to the destination, the reserve, the endurance, the range, the flows and the
+fuel used, and the start-up asks for the fuel on board when the computer does not send it; with an air data computer the
+air data pages show the TAS, Mach, the temperatures and the pressure and density altitude, and its heading input gives
+the wind, NAV 4's heading up and CAL 7's heading. The unit writes the sim's GPS SimVars, so an autopilot in GPS mode
+follows the Direct To and the plan, and the outputs of the real unit: the TO/FROM flag, the RMI bearing, the WPT, MSG,
+approach and altitude alert annunciators, FCS LOC ENG and the self test's values. It follows the aircraft's power, can
+be hot-swapped, and takes runtime overrides; [docs/aircraft-interface.md](docs/aircraft-interface.md) lists its H
+events, LVars, SimVars and `panel.xml` keys for aircraft developers. In keyboard mode the PC keyboard types into the
+unit, as on the KLN 90B. Unlike the real unit, it has no search by name. After the start-up it shows the frame of its
+screen: the status column, the page bar and the page id. The knobs walk through the page types and their pages; every
+page that is not named here is a placeholder that names the roadmap session that builds it.
+[docs/architecture.md](docs/architecture.md) describes the code, [docs/font.md](docs/font.md) the display and its font,
+and [docs/roadmap.md](docs/roadmap.md) is the plan from here to the first release.
 
 ## Building and testing
 

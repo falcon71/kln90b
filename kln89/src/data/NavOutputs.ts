@@ -172,7 +172,8 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
     }
 
     /**
-     * GPS WP DESIRED TRACK is the DTK, magnetic with the variation at the aircraft, and GPS WP TRACK ANGLE ERROR that
+     * GPS WP DESIRED TRACK is the DTK, magnetic with the variation of the navigation (KLN89BMagvar.getNavigationMagvar:
+     * the variation at the aircraft, or an approach's while its waypoint is active), and GPS WP TRACK ANGLE ERROR that
      * course less the track, computed in true (the KLN 90B's SensorsOut.setDesiredTrack)
      */
     public setDesiredTrack(dtkTrue: Degrees | null, actualTrack: Degrees | null, magvar: Degrees): void {
@@ -201,7 +202,7 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
      * with the course and the bearing of the same calculation
      * @param bearingForAP the bearing for the autopilot, true; on a DME arc the DTK
      * @param bearingToActive the bearing to the active waypoint, true
-     * @param magvar the variation at the aircraft
+     * @param magvar the variation of the navigation: at the aircraft, or an approach's while its waypoint is active
      */
     public setWpBearing(bearingForAP: Degrees | null, bearingToActive: Degrees | null, magvar: Degrees): void {
         //The L:KLN90B_* outputs stand for pins of the unit, so they are written whatever Output.WriteGPSSimVars says
