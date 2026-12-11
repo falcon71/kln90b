@@ -1,4 +1,4 @@
-import {describe, expect, it, vi} from 'vitest';
+import {describe, expect, it, MockInstance, vi} from 'vitest';
 import {BootOptions, bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {NO_ALTIMETER, panelXml} from '../../../harness/panelXml';
 import {GPSSatelliteState} from '@microsoft/msfs-sdk';
@@ -217,6 +217,53 @@ describe('STA 5 page, the defaults of the RAIM prediction (6-20)', () => {
         //The DOP of a fresh context reads 0, which counts as available: only predict() makes the bars mean something
         expect(predict.mock.invocationCallOrder).toEqual(setPosition.mock.invocationCallOrder.map(n => n + 1));
     });
+
+    // #589: one prediction is costly, so the seven run one per calculation tick (1 Hz) and not in one frame; the page
+    // still shows COMPUTING for its calculation time
+    it('computes the seven predictions in seven calculation ticks, not in one (#589)', async () => {
+        const {unit} = await onStandardRouteAtSta5();
+        const predict = vi.spyOn(unit.props.sensors.in.gps.raimPrediction, 'predict');
+        await unit.panel.selectPage('L', 'STA 5');
+
+        let max = 0;
+        let previous = predict.mock.calls.length; // the page's own start may have let a tick run already
+        for (let second = 0; second < 12; second++) {
+            await vi.advanceTimersByTimeAsync(1000);
+            max = Math.max(max, predict.mock.calls.length - previous);
+            previous = predict.mock.calls.length;
+        }
+
+        expect(predict.mock.calls).toHaveLength(7);
+        expect(max).toBe(1);
+    });
+
+    // #589: the 10 s are only the calculation time shown; the bars need the finished series too. A series that is slower
+    // than that (a slow prediction context) keeps COMPUTING, and no bar shows before its samples are computed
+    it('keeps COMPUTING after its 10 s while the series is not done, and shows the bars once it is (#589)', async () => {
+        const {unit} = await onStandardRouteAtSta5();
+        const tick = vi.spyOn(unit.props.raimSeries, 'tick').mockImplementation(() => {}); // no sample is computed
+        await unit.panel.selectPage('L', 'STA 5');
+
+        await vi.advanceTimersByTimeAsync(15_000);
+        expect(unit.props.raimSeries.isDone()).toBe(false); // Precondition: the series is still waiting
+        expect(Screen.read().rows('L')[4]).toBe(' COMPUTING ');
+
+        tick.mockRestore();
+        await vi.advanceTimersByTimeAsync(9_000);
+        expect(unit.props.raimSeries.isDone()).toBe(true);
+        expect(Screen.read().rows('L')[4]).toBe('  èèèèèèè  ');
+    });
+
+    it('shows the bars after its 10 s as before (#589)', async () => {
+        const {unit} = await onStandardRouteAtSta5();
+        await unit.panel.selectPage('L', 'STA 5');
+
+        await vi.advanceTimersByTimeAsync(9_000);
+        expect(Screen.read().rows('L')[4]).toBe(' COMPUTING ');
+
+        await vi.advanceTimersByTimeAsync(1_500);
+        expect(Screen.read().rows('L')[4]).toBe('  èèèèèèè  ');
+    });
 });
 
 // 6-20: the unit keeps the default ETA up to date. The KLN 89 trainer's OTH 3 (2026-11-25, docs/kln89-trainer-record.md)
@@ -254,13 +301,13 @@ describe('STA 5 page, the ETA kept up to date (6-20, #473)', () => {
     it('refreshes the default ETA while the page is shown, and predicts again (6-20, #473)', async () => {
         const unit = await atSta5();
 
+        const setPosition = vi.spyOn(unit.props.sensors.in.gps.raimPrediction, 'setPosition');
         await moveAircraft(unit, here, {groundspeedKt: 60});
         await vi.advanceTimersByTimeAsync(1000);
 
         expect(shownEta()).toBe(hhmmAt(routeEtaMs(60)));
         expect(Screen.read().rows('L')[4]).toBe(' COMPUTING ');
         const refreshed = shownEta();
-        const setPosition = vi.spyOn(unit.props.sensors.in.gps.raimPrediction, 'setPosition');
         await vi.advanceTimersByTimeAsync(11_000);
         expect(setPosition.mock.calls).toHaveLength(7);
         expect(hhmmAt(setPosition.mock.calls[3][3])).toBe(refreshed);
@@ -427,8 +474,9 @@ describe('the RAIM prediction context', () => {
 describe('STA 5 page, the ETA in a time zone other than UTC (#472)', () => {
     const EST = {timezone: 5};
 
-    async function predictedUtcHhmm(unit: HeadlessUnit): Promise<string> {
-        const setPosition = vi.spyOn(unit.props.sensors.in.gps.raimPrediction, 'setPosition');
+    /** The spy is on from before the page opens when a calculation tick (#589) may run before this helper does */
+    async function predictedUtcHhmm(unit: HeadlessUnit, spy?: MockInstance): Promise<string> {
+        const setPosition = spy ?? vi.spyOn(unit.props.sensors.in.gps.raimPrediction, 'setPosition');
         await vi.advanceTimersByTimeAsync(11_000);
         const times = setPosition.mock.calls.map(c => c[3]);
         expect(times).toHaveLength(7); // Precondition: one prediction for the ETA and its six offsets
@@ -451,11 +499,12 @@ describe('STA 5 page, the ETA in a time zone other than UTC (#472)', () => {
     it('predicts for the default ETA shown in EST (6-20, #472)', async () => {
         const unit = await bootOnStandardRoute({storage: EST});
         await moveAircraft(unit, {lat: 47.01, lon: 8.02}, {groundspeedKt: 120, trackTrue: 50});
+        const setPosition = vi.spyOn(unit.props.sensors.in.gps.raimPrediction, 'setPosition');
         await unit.panel.selectPage('L', 'STA 5');
         const shown = Screen.read().rows('L')[2].slice(6, 11);
         expect(Screen.read().rows('L')[3]).toBe('        EST'); // Precondition
 
-        expect(await predictedUtcHhmm(unit)).toBe(plusFiveHours(shown));
+        expect(await predictedUtcHhmm(unit, setPosition)).toBe(plusFiveHours(shown));
     });
 
     it('predicts for an ETA entered over the default in EST (6-20, #472)', async () => {
@@ -486,6 +535,7 @@ describe('STA 5 page, the ETA in a time zone other than UTC (#472)', () => {
     it('shows the ETA entered in EST in UTC when the time zone is changed to UTC (6-20, #472)', async () => {
         const unit = await bootOnStandardRoute({storage: EST});
         await moveAircraft(unit, {lat: 47.01, lon: 8.02}, {groundspeedKt: 0});
+        const setPosition = vi.spyOn(unit.props.sensors.in.gps.raimPrediction, 'setPosition');
         await unit.panel.selectPage('L', 'STA 5');
         const entered = await enterEtaHour(unit, 15);
         expect(Screen.read().maskRows('L')[3]).toBe('........III'); // Precondition: the cursor moved on to the time zone
@@ -493,6 +543,6 @@ describe('STA 5 page, the ETA in a time zone other than UTC (#472)', () => {
         await settle(unit);
 
         expect(Screen.read().rows('L').slice(2, 4)).toEqual([`ETA:  ${plusFiveHours(entered)}`, '        UTC']);
-        expect(await predictedUtcHhmm(unit)).toBe(plusFiveHours(entered));
+        expect(await predictedUtcHhmm(unit, setPosition)).toBe(plusFiveHours(entered));
     });
 });

@@ -101,7 +101,7 @@ topic and rendered by `controls/ErrorPage` as a full-screen error page with a Gi
 
 **`PageProps` is the central context object** (interface in `pages/Page.tsx`). It is passed to every page and control
 and contains:
-`ref, bus, userSettings, planeSettings, sensors, pageManager, messageHandler, hardware, memory (VolatileMemory), facilityLoader,
+`ref, bus, userSettings, planeSettings, sensors, raimSeries (#589, STA 5's RAIM prediction, one prediction per calculation tick), pageManager, messageHandler, hardware, memory (VolatileMemory), facilityLoader,
 facilityRepository, nearestLists, nearestUtils, remarksManager, scanLists, msa, vnav, modeController, database, magvar, sidstar,
 pendingCalls`. The failure simulation adds `failures`, `battery`, `failureDetector` and `eepromCalibration` (after `planeSettings`).
 The power-on callback that `KLN90BCore` passes to `PowerSupply` shows `WelcomePage` with a reduced `WelcomePageProps`
@@ -222,7 +222,7 @@ Turn-On page ticks during the boot (#416).
 | constant                                 | rate                                                                         | tickables                                                                                                                                                                                                        |
 |------------------------------------------|------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `TICK_TIME_DISPLAY = 250` ms (4 Hz)      | `DisplayTickable.tick(blink)`; `blink` is true one tick in four (1 Hz blink) | `[pageManager]`, which ticks the current page and controls                                                                                                                                                       |
-| `TICK_TIME_CALC = 1000` ms (1 Hz)        | `CalcTickable.tick()`                                                        | `sensors, FailureTrigger, FailureDetector, magvar, ndb/apt/vor NearestList, modeController, NavCalculator, airspaceAlert, HtAboveAirportAlert, AltAlert, Timers, vnav, VnavAlert, the data base, RAIM and geometry messages, the approach messages, messageHandler, RollSteeringController` (in this order; the order matters) |
+| `TICK_TIME_CALC = 1000` ms (1 Hz)        | `CalcTickable.tick()`                                                        | `sensors, raimSeries, FailureTrigger, FailureDetector, magvar, ndb/apt/vor NearestList, modeController, NavCalculator, airspaceAlert, HtAboveAirportAlert, AltAlert, Timers, vnav, VnavAlert, the data base, RAIM and geometry messages, the approach messages, messageHandler, RollSteeringController` (in this order; the order matters) |
 | `TICK_TIME_SIGNALS = 1000/16` ms (16 Hz) | `CalcTickable.tick()`                                                        | `SignalOutputFillterTick(sensors)`, which writes the smoothed `GPS WP CROSS TRK`                                                                                                                                 |
 
 - `CalcTickable.onTicksStopped?()` is called when the loops stop (power off, hot-swap disable), for a tickable that

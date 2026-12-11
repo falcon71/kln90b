@@ -96,6 +96,7 @@ import {
     EVT_R_SCAN_RIGHT,
 } from "./HEvents";
 import {MessageHandler, OneTimeMessage} from "@klncore/data/MessageHandler";
+import {RaimPredictionSeries} from "@klncore/gps/RaimPredictionSeries";
 import {NavCalculator} from "@klncore/data/navdata/NavCalculator";
 import {AirspaceAlert} from "@klncore/data/navdata/AirspaceAlert";
 import {KLN90B_AIRSPACE_TEXTS} from "./data/navdata/AirspaceAlertTexts";
@@ -537,9 +538,13 @@ export class KLN90BCore {
             pressGpsApr: new PressGpsAprMessage([...KLN90B_PRESS_GPS_APR_TEXT], memory.navPage),
         };
 
+        //#589: STA 5's RAIM prediction, one prediction per calculation tick, ticked right after the receiver
+        const raimSeries = new RaimPredictionSeries(sensors.in.gps.raimPrediction);
+
         this.tickManager.addCalculations(
             [
                 sensors,
+                raimSeries,
                 this.failureTrigger,
                 failureDetector,
                 magvar,
@@ -599,6 +604,7 @@ export class KLN90BCore {
                 failureDetector: failureDetector,
                 eepromCalibration: eepromCalibration,
                 sensors: sensors,
+                raimSeries: raimSeries,
                 pageManager: this.pageManager,
                 messageHandler: this.messageHandler,
                 hardware: this.hardware,
