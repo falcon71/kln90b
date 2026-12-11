@@ -741,7 +741,7 @@ describe('the leg-change marker (4-8, #434, #436)', () => {
     });
 
     // An FPL 0 edit that changes the active leg is no leg change either: moving the entry of an active DME arc
-    // (FlightplanUtils.moveArcEntry, 6-18) recalculates the active path, stood in for here by its call in the second after
+    // (ArcEntryMove.moveArcEntry, 6-18) recalculates the active path, stood in for here by its call in the second after
     // a sequencing without a turn. The sequencing itself is marked in its own calculation (#407, checked in the KLN 89
     // trainer, 2026-10-27: no lag), before the recalculation; the recalculation marks nothing after it
     it('does not mark the recalculation of a leg in the second after its sequencing', async () => {

@@ -5,7 +5,7 @@ import {Flightplan, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan"
 import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
 import {getWptSuffix} from "../../data/navdata/ProcedureTexts";
 import {Sensors} from "../../Sensors";
-import {moveArcEntry} from "../../services/FlightplanUtils";
+import {moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
 import {StatusLineMessageEvents} from "../StatusLine";
 import type {FlightPlanWaypint} from "../FlightplanList";
 

@@ -447,7 +447,7 @@ describe('ActiveWaypoint.getActiveFafLeg', () => {
     });
 });
 
-// KLN 90B 6-17: MOVE ? moves a DME arc entry in place (Flightplan.setArcEntry), so FlightplanUtils.moveArcEntry tells the active
+// KLN 90B 6-17: MOVE ? moves a DME arc entry in place (Flightplan.setArcEntry), so ArcEntryMove.moveArcEntry tells the active
 // waypoint which leg moved (the design, docs/superpowers/specs/2026-10-28-arc-entry-move-design.md)
 describe('ActiveWaypoint.onArcEntryMoved (KLN 90B 6-17)', () => {
     /** A turn entry of no particular geometry: the tests only follow the objects */

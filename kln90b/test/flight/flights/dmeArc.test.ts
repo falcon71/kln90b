@@ -8,7 +8,7 @@ import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures
 import {APR_ARM_SWITCH, HEADING_INPUT, panelXml} from '../../harness/panelXml';
 import {savedFlightplan} from '../../harness/storage';
 import {fplIdents, turnStackLength} from '../../harness/readers';
-import {moveArcEntry} from '../../../src/services/FlightplanUtils';
+import {moveArcEntry} from '@klncore/data/flightplan/ArcEntryMove';
 import {angleBetween, angleDiff, courseDeg, crossTrackNm, distanceNm, EARTH_RADIUS_NM, pointFrom} from '@klncore/testing/flight/geo';
 
 const RNAV = ApproachType.APPROACH_TYPE_RNAV;
@@ -231,7 +231,7 @@ describe('roll steering near the VOR of a DME arc (#100)', () => {
  * enters the arc at the point of the arc closest to the aircraft then (6-16), the radial 184 here, which is about 58
  * degrees right of the leg as seen from WPTAA, so FPL 0 holds the entry D184J at index 2. The autopilot flies until the
  * own turn of the waypoint `turnAt` has started, and `seconds` more. `move` is MOVE ? on the entry: the entry is
- * recalculated on the aircraft's track, as FlightplanUtils.moveArcEntry does (6-17)
+ * recalculated on the aircraft's track, as ArcEntryMove.moveArcEntry does (6-17)
  */
 async function inTurnBeforeArc(turnAt: 'WPTAA' | 'D184J', seconds: number) {
     const {world, abc, kprc} = arcWorld(LegTurnDirection.Right);

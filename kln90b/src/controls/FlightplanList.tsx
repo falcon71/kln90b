@@ -16,7 +16,7 @@ import {FlightplanArrow} from "./displays/FlightplanArrow";
 import {NavPageState} from "../data/VolatileMemory";
 import type {MainPage} from "../pages/MainPage";
 import {deleteFrontLegs, insertLegIntoFpl, isArcEnd, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
-import {moveArcEntry} from "../services/FlightplanUtils";
+import {moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
 import {FplInsertMakeRoomPage} from "../pages/left/FplInsertMakeRoomPage";
 import {MakeRoomPage} from "../pages/left/MakeRoomPage";
 import {RefMakeRoomPage} from "../pages/left/RefMakeRoomPage";
