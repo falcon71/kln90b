@@ -34,9 +34,11 @@ approach fix with the CDI scale narrowing, does not sequence past the missed app
 approach at the next D->; the aircraft's GPS APR switch arms, disarms and cancels it, the approach annunciators and the
 FCS LOC ENG output follow the mode, the unit reminds the pilot of what the approach needs and tells of lost integrity,
 an approach waypoint uses the approach's own magnetic variation, and a Direct To to a fix the approach uses more than
-once asks which use is meant. Moving a DME arc's entry, the approach on NAV 4 and the RAIM prediction of OTH 3 come
-later. ALT shows ALT 1, with the barometer setting and the minimum safe altitudes, and ALT 2, which plans a descent or a
-climb (VNAV) by vertical speed and groundspeed to a waypoint of FPL 0 with an offset, counts down to its start, warns
+once asks which use is meant. On a DME arc the pilot can move the arc's intercept onto the present track from FPL 0
+or NAV 4, NAV 4 draws the approach with its arc and shows the arc's radial while it is flown, and OTH 3 predicts RAIM
+at the destination for its ETA. ALT shows ALT 1, with the barometer setting and the minimum safe altitudes, and ALT 2,
+which plans a descent or a climb (VNAV) by vertical speed and groundspeed to a waypoint of FPL 0 with an offset, counts
+down to its start, warns
 about 90 s before it and gives the advisory altitude, also on NAV 1. With altitude alerting enabled in the aircraft's
 `panel.xml` (it needs the aircraft's `kln_short_beep` sound), SET 9 switches the alert, and the unit sounds its tones
 around the selected altitude and lights the alert lamp output. The calculator pages CAL 1 to 8 plan a trip between two

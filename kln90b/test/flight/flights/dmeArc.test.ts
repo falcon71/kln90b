@@ -8,7 +8,7 @@ import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures
 import {APR_ARM_SWITCH, HEADING_INPUT, panelXml} from '../../harness/panelXml';
 import {savedFlightplan} from '../../harness/storage';
 import {fplIdents, turnStackLength} from '../../harness/readers';
-import {moveArcEntry} from '../../../src/services/FlightplanUtils';
+import {moveArcEntry} from '@klncore/data/flightplan/ArcEntryMove';
 import {angleBetween, angleDiff, courseDeg, crossTrackNm, distanceNm, EARTH_RADIUS_NM, pointFrom} from '@klncore/testing/flight/geo';
 
 const RNAV = ApproachType.APPROACH_TYPE_RNAV;
@@ -231,7 +231,7 @@ describe('roll steering near the VOR of a DME arc (#100)', () => {
  * enters the arc at the point of the arc closest to the aircraft then (6-16), the radial 184 here, which is about 58
  * degrees right of the leg as seen from WPTAA, so FPL 0 holds the entry D184J at index 2. The autopilot flies until the
  * own turn of the waypoint `turnAt` has started, and `seconds` more. `move` is MOVE ? on the entry: the entry is
- * recalculated on the aircraft's track, as FlightplanUtils.moveArcEntry does (6-17)
+ * recalculated on the aircraft's track, as ArcEntryMove.moveArcEntry does (6-17)
  */
 async function inTurnBeforeArc(turnAt: 'WPTAA' | 'D184J', seconds: number) {
     const {world, abc, kprc} = arcWorld(LegTurnDirection.Right);
@@ -252,8 +252,8 @@ async function inTurnBeforeArc(turnAt: 'WPTAA' | 'D184J', seconds: number) {
     await flight.flyUntil(() => flight.nav.activeIdent === turnAt && flight.unit.props.memory.navPage.activeWaypoint.ownTurnStarted,
         {timeout: 400, description: `the turn at ${turnAt}`});
     await flight.fly(seconds);
-    const move = () => moveArcEntry(flight.unit.props.bus, flight.unit.props.memory.fplPage.flightplans[0], 2,
-        flight.unit.props.memory.navPage.activeWaypoint, flight.unit.props.sensors);
+    const move = () => moveArcEntry(flight.unit.props.memory.fplPage.flightplans[0], 2,
+        flight.unit.props.memory.navPage.activeWaypoint, flight.unit.props.sensors.in.gps);
     return {flight, abc, aw: flight.unit.props.memory.navPage.activeWaypoint, move};
 }
 
@@ -275,14 +275,14 @@ describe('MOVE ? on the arc entry after the active waypoint (#441)', () => {
         // into it, still more than 0.3 NM before WPTAA, which a turn of the moved entry's few degrees has not reached
         expect(distanceNm(flight.aircraft, flight.world.pos('WPTAA'))).toBeGreaterThan(0.3);
 
-        expect(move()).toBe(true);
+        expect(move()).toBe('moved');
         expect(fplIdents(flight.unit)[2]).not.toBe('D184J');
     });
 
     it('drops the turn started onto the old entry when the entry is moved (#441)', async () => {
         const {flight, aw, move} = await inTurnToArcEntry();
         const oldEntries = [...aw.turnStack];
-        expect(move()).toBe(true);
+        expect(move()).toBe('moved');
         await flight.fly(1);
         expect(flight.nav.activeIdent).toBe('WPTAA');
         // The moved entry is on the leg's own line, so the new turn is small and its start is still ahead
@@ -308,14 +308,14 @@ describe('MOVE ? on the arc entry that is the active waypoint (#442)', () => {
         expect(turnStackLength(flight.unit)).toBeGreaterThan(0);
         const oldEntry = {...flight.unit.props.memory.fplPage.flightplans[0].getLegs()[2].wpt};
 
-        expect(move()).toBe(true);
+        expect(move()).toBe('moved');
         expect(distanceNm(oldEntry, flight.unit.props.memory.fplPage.flightplans[0].getLegs()[2].wpt)).toBeGreaterThan(0.2);
     });
 
     it('drops the turn started onto the old entry when the active entry is moved (#442)', async () => {
         const {flight, aw, move} = await inTurnOntoArc();
         const oldEntries = [...aw.turnStack];
-        expect(move()).toBe(true);
+        expect(move()).toBe('moved');
         const moved = flight.unit.props.memory.fplPage.flightplans[0].getLegs()[2].wpt;
         await flight.fly(1);
         expect(flight.nav.activeIdent).toBe(moved.icaoStruct.ident);

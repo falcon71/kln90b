@@ -5,7 +5,7 @@ import {airspace} from '@klncore/testing/navdata/airspaces';
 import {HeadlessUnit} from '../../harness/boot';
 import {mainPage, poweredUnit, poweredUnitWithoutFix, showTestPage} from '../../harness/pages';
 import {PageProps} from '../../../src/pages/Page';
-import {directTo, temporary} from '../../harness/navigation';
+import {directTo, temporary, waypointAt} from '../../harness/navigation';
 import {setFlightplan} from '../../harness/flightplan';
 import {CALC_TICK, moveAircraft} from '../../harness/nearest';
 import {
@@ -14,7 +14,11 @@ import {
 import {
     AIRPLANE, blankMap, center, column, DIAMOND, label, litBox, mapRows, part, PLUS, rowsOf, SQUARE, VOR_BOX,
 } from '../../harness/render/map';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {Nav4Page} from '../../../src/pages/Nav4Page';
+import {destination, fromTo, Position, SIM_EARTH_NM} from '../../harness/geo';
+import {approachWorld, setApproach} from '../../harness/approaches';
+import {showPage} from '../../harness/waypointPages';
 import {ClearBox, Nav4Map} from '../../../src/controls/map/Nav4Map';
 import type {Nav4Orientation} from '../../../src/settings/KLN89BUserSettings';
 
@@ -769,5 +773,377 @@ describe('NAV 4: the page (the KLN 89 trainer, 2026-12-04 section 6 and 2026-12-
         const redraw = vi.spyOn(Nav4Map.prototype, 'redraw');
         await unit.ticks(4 * CALC_TICK);
         expect(redraw).toHaveBeenCalledTimes(4);
+    });
+});
+
+/*
+ * NAV 4 with an approach (KLN 89 3-41, 5-13 to 5-27; the KLN 89 trainer, 2026-12-11, report-session-19b.md, A1 to A6 and
+ * F2; design of session 19b, section 7): KAUW VOR/D 12 via D104U, whose DME arc of 21 NM around AUW turns left from the
+ * 104 radial through 000 to CF12 on the 300 radial. The expected pixels are computed here from the waypoints by geo.ts,
+ * north up: a point's bearing and distance from the aircraft, R = 20 pixels, independent of the map's projection. The
+ * views are chosen so that no label covers what a test reads.
+ */
+describe('NAV 4 with an approach (the KLN 89 trainer, 2026-12-11; design of session 19b, section 7)', () => {
+    const RAD = Math.PI / 180;
+    const ARC_NM = 21;
+    const RANGE = 10;
+    /** A gap of two dark pixels or more along the circle; a line's neighbors are at most a diagonal, 1.41, apart */
+    const GAP = 1.9;
+    const at = (facility: { lat: number, lon: number }): Position => ({lat: facility.lat, lon: facility.lon});
+    const fromAuw = (radial: number, nm: number): Position => destination(at(approachWorld().auw), radial, nm);
+    /** The aircraft's position, as the receiver gives it to the map */
+    const here = (props: PageProps): Position => ({lat: props.gps.coords.lat, lon: props.gps.coords.lon});
+
+    /** The pixel of a point on the map north up at the range, 10 NM by default, the aircraft on (56, 20) */
+    function pixelOf(aircraft: Position, point: Position, range = RANGE): [number, number] {
+        const {bearing, nm} = fromTo(aircraft, point, SIM_EARTH_NM);
+        const perPixel = range / 20;
+        return [56 + nm * Math.sin(bearing * RAD) / perPixel, 20 - nm * Math.cos(bearing * RAD) / perPixel];
+    }
+
+    /** Whether a pixel of the 3 by 3 around the point is lit */
+    function litNear(rows: readonly string[], [x, y]: [number, number]): boolean {
+        for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+                const row = rows[Math.round(y) + dy];
+                if (row !== undefined && row[Math.round(x) + dx] === '#') {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Whether the pixel of the point is lit */
+    function litAt(rows: readonly string[], [x, y]: [number, number]): boolean {
+        return rows[Math.round(y)]?.[Math.round(x)] === '#';
+    }
+
+    /** Points of a line from `a` to `b`, by default its middle, from 30 to 70 percent */
+    function middle(a: [number, number], b: [number, number], ts: readonly number[] = [0.3, 0.4, 0.5, 0.6, 0.7]): [number, number][] {
+        return ts.map(t => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])] as [number, number]);
+    }
+
+    /**
+     * The lit pixels within 1.5 pixels of the arc's circle between two radials, clockwise from `from` to `to`, as their
+     * radials from AUW in the order of the walk
+     */
+    function arcPixels(rows: readonly string[], aircraft: Position, from: number, to: number, range = RANGE): number[] {
+        const [cx, cy] = pixelOf(aircraft, at(approachWorld().auw), range);
+        const radius = ARC_NM / (range / 20);
+        const span = (to - from + 360) % 360;
+        const found: number[] = [];
+        rows.forEach((row, y) => {
+            for (let x = 0; x < row.length; x++) {
+                const dx = x - cx;
+                const dy = y - cy;
+                if (row[x] !== '#' || Math.abs(Math.hypot(dx, dy) - radius) > 1.5) {
+                    continue;
+                }
+                const radial = (Math.atan2(dx, -dy) / RAD + 360) % 360;
+                if ((radial - from + 360) % 360 <= span) {
+                    found.push(radial);
+                }
+            }
+        });
+        return found.sort((a, b) => ((a - from + 360) % 360) - ((b - from + 360) % 360));
+    }
+
+    /** The gaps between neighbors of arcPixels and at both ends of the sector, in pixels along the circle */
+    function gaps(radials: readonly number[], from: number, to: number, range = RANGE): number[] {
+        const radius = ARC_NM / (range / 20);
+        const along = [0, ...radials.map(radial => (radial - from + 360) % 360), (to - from + 360) % 360];
+        return along.slice(1).map((value, i) => (value - along[i]) * RAD * radius);
+    }
+
+    /**
+     * A unit at the position, KAUW VOR/D 12 via D104U loaded there into FPL 0 (the entry where the load puts it, the
+     * nearest leg active), NAV 4 north up at the range, 10 NM by default
+     */
+    async function approachMap(loadAt: Position, range = RANGE): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const world = approachWorld();
+        const {unit, props} = await poweredUnit({position: loadAt, facilities: [...testDatabase(), ...world.facilities]});
+        props.userSettings.getSetting('nav4Range').set(range);
+        props.userSettings.getSetting('nav4Orientation').set('N');
+        await setApproach(props, world.kauw, 'VOR/D 12', 'D104U');
+        await settle(unit);
+        await showPage(unit, 'NAV', 4);
+        await settle(unit);
+        return {unit, props};
+    }
+
+    /** The aircraft moved there, and the map after it */
+    async function moveTo(unit: HeadlessUnit, position: Position): Promise<void> {
+        moveAircraft(position.lat, position.lon);
+        await settle(unit);
+    }
+
+    /** The plan flown to MA12, the MAP: two sequencings from the arc leg the load activated */
+    async function toMap(unit: HeadlessUnit, props: PageProps): Promise<void> {
+        const active = props.memory.nav.activeWaypoint;
+        expect(active.getActiveFplIdx()).toBe(1);
+        active.sequenceToNextWaypoint();
+        active.sequenceToNextWaypoint();
+        await settle(unit);
+        expect([active.isDctNavigation(), active.getActiveWpt()!.icaoStruct.ident]).toEqual([false, 'MA12']);
+    }
+
+    /** The center of the square nearest to the point, within a pixel; throws without one */
+    function squareAt(rows: readonly string[], [x, y]: [number, number]): [number, number] {
+        for (const dy of [0, -1, 1]) {
+            for (const dx of [0, -1, 1]) {
+                const cx = Math.round(x) + dx;
+                const cy = Math.round(y) + dy;
+                if (part(rows, cx - 1, cy - 1, cx + 1, cy + 1).join('') === SQUARE.join('')) {
+                    return [cx, cy];
+                }
+            }
+        }
+        throw new Error(`squareAt: no square at ${x}, ${y}`);
+    }
+
+    const idents = (props: PageProps) => props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident);
+    /** On the arc's 350 radial, between the entry and CF12: the entry on the map at the right */
+    const ON_SOLID = () => fromAuw(350, ARC_NM);
+    /** On the 060 radial, on the dashed part */
+    const ON_DASHED = () => fromAuw(60, ARC_NM);
+    /** On the 120 radial, past D104U */
+    const PAST_START = () => fromAuw(120, ARC_NM);
+    /** The final course, HENNI to MA12, true */
+    const finalCourse = () => fromTo(at(approachWorld().henni), at(approachWorld().ma12), SIM_EARTH_NM).bearing;
+
+    it('draws the arc solid from the entry to CF12, a curve and not its chord (A2, high)', async () => {
+        const {unit, props} = await approachMap(fromAuw(20, 45));
+        expect(idents(props)).toEqual(['D020U', 'CF12', 'HENNI', 'MA12', 'AUW']);
+        await moveTo(unit, ON_SOLID());
+        const rows = mapRows();
+        const aircraft = here(props);
+        // From the left edge to the diamond's ring, and from it to the entry's square's ring: no gap of a pixel
+        for (const [from, to] of [[318, 345], [355, 15]]) {
+            expect(Math.max(...gaps(arcPixels(rows, aircraft, from, to), from, to)), `${from} to ${to}`).toBeLessThan(1.5);
+        }
+        for (const radial of [320, 330, 340, 0, 5, 10, 15]) {
+            expect(litNear(rows, pixelOf(aircraft, fromAuw(radial, ARC_NM))), `radial ${radial}`).toBe(true);
+        }
+        // The chord from the entry to CF12 lies up to 4 pixels inside the arc: dark below the aircraft, where the entry's
+        // label does not reach
+        const entry = pixelOf(aircraft, fromAuw(20, ARC_NM));
+        const cf12 = pixelOf(aircraft, fromAuw(300, ARC_NM));
+        expect(middle(entry, cf12, [0.5, 0.6, 0.7]).filter(point => litNear(rows, point))).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('draws the arc as a curve again after the range changed from 250 to 2 NM (the arcs are resampled by the range)', async () => {
+        // The first map at 250 NM, where the arc's samples lie about 25 NM apart, then 2 NM on the arc
+        const {unit, props} = await approachMap(fromAuw(20, 45), 250);
+        await moveTo(unit, ON_SOLID());
+        props.userSettings.getSetting('nav4Range').set(2);
+        await settle(unit);
+        const rows = mapRows();
+        const aircraft = here(props);
+        // Left and right of the diamond and its ring: no gap of a pixel, and a lit pixel at every point of the circle
+        for (const [from, to] of [[342, 347.5], [352.5, 358]]) {
+            expect(Math.max(...gaps(arcPixels(rows, aircraft, from, to, 2), from, to, 2)), `${from} to ${to}`).toBeLessThan(1.5);
+        }
+        for (const radial of [342, 344, 346, 354, 356, 358]) {
+            expect(litNear(rows, pixelOf(aircraft, fromAuw(radial, ARC_NM), 2)), `radial ${radial}`).toBe(true);
+        }
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('darkens the box of ARC: only ARC is lit there, the dashes beyond the entry run under it (A1, A5: the field clips labels)', async () => {
+        const {unit, props} = await approachMap(fromAuw(20, 45));
+        await moveTo(unit, ON_SOLID());
+        expect(props.memory.nav.activeWaypoint.getActiveWpt()!.icaoStruct.ident).toBe('CF12');
+        const rows = mapRows();
+        // The dashes reach the box's top row from above: the 040 radial lies just above it, the 050 radial in it
+        const [, top] = pixelOf(here(props), fromAuw(40, ARC_NM));
+        const [, inside] = pixelOf(here(props), fromAuw(50, ARC_NM));
+        expect([top < 31, inside > 31 && inside < 39]).toEqual([true, true]);
+        expect(arcPixels(rows, here(props), 30, 42).length).toBeGreaterThan(0);
+        // In the box, cells 17 to 22 of shifted row 3: ARC alone, its A as the trainer's, its lit dots in columns 70 to 81
+        expect(litBox(rows, (x, y) => x < 70 || y < 31)).toEqual({left: 70, top: 33, right: 81, bottom: 37});
+        expect(part(rows, 70, 33, 72, 37)).toEqual(['.#.', '#.#', '#.#', '###', '#.#']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('dashes the arc from the entry back to D104U (A2, high; the dashes are the core\'s, design 7.2)', async () => {
+        const {unit, props} = await approachMap(fromAuw(20, 45));
+        await moveTo(unit, ON_DASHED());
+        const rows = mapRows();
+        // From the entry's square's ring to the diamond's, and from it down to the bottom edge: lit dashes and dark gaps
+        const sectors = [[28, 54], [66, 85]];
+        const lit = sectors.flatMap(([from, to]) => arcPixels(rows, here(props), from, to));
+        const dark = sectors.flatMap(([from, to]) => gaps(arcPixels(rows, here(props), from, to), from, to).slice(1, -1).filter(gap => gap > GAP));
+        expect(lit.length).toBeGreaterThan(15);
+        expect(dark.length).toBeGreaterThanOrEqual(3);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('draws nothing beyond D104U, which has no symbol (A2, high)', async () => {
+        const {unit, props} = await approachMap(fromAuw(20, 45));
+        await moveTo(unit, PAST_START());
+        const rows = mapRows();
+        const aircraft = here(props);
+        // The dashes reach toward D104U, and nothing is lit on the circle past it, but for the diamond on the 120 radial
+        expect(arcPixels(rows, aircraft, 90, 103).length).toBeGreaterThan(0);
+        expect(arcPixels(rows, aircraft, 106, 114)).toEqual([]);
+        expect(arcPixels(rows, aircraft, 126, 160)).toEqual([]);
+        const [x, y] = pixelOf(aircraft, fromAuw(104, ARC_NM)).map(Math.round);
+        expect(part(rows, x - 2, y - 2, x + 2, y + 2).join('').split('#').length - 1).toBeLessThanOrEqual(3);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('draws no dashed part when the entry is the published start (Review Focus 4: the aircraft outside the radials, 5-23)', async () => {
+        // South of AUW, outside the arc's radials: the load puts the entry on D104U itself
+        const {unit, props} = await approachMap(fromAuw(180, 3));
+        expect(idents(props)[0]).toBe('D104U');
+        await moveTo(unit, ON_DASHED());
+        let rows = mapRows();
+        // Where the dashes were, the solid arc
+        for (const [from, to] of [[28, 54], [66, 85]]) {
+            expect(Math.max(...gaps(arcPixels(rows, here(props), from, to), from, to)), `${from} to ${to}`).toBeLessThan(1.5);
+        }
+        // D104U has its square now, as the entry; nothing on the circle beyond it
+        await moveTo(unit, PAST_START());
+        rows = mapRows();
+        squareAt(rows, pixelOf(here(props), fromAuw(104, ARC_NM)));
+        expect(arcPixels(rows, here(props), 108, 114)).toEqual([]);
+        expect(arcPixels(rows, here(props), 126, 160)).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('draws no line from the MAP on, before and after it is passed; HENNI to MA12 is drawn (A3, high)', async () => {
+        const {unit, props} = await approachMap(fromAuw(20, 45));
+        await toMap(unit, props);
+        const world = approachWorld();
+        for (const [name, nm] of [['before', -1.5], ['after', 3]] as const) {
+            await moveTo(unit, destination(at(world.ma12), finalCourse(), nm));
+            expect(props.memory.nav.activeWaypoint.getActiveWpt()!.icaoStruct.ident).toBe('MA12');
+            const rows = mapRows();
+            const aircraft = here(props);
+            const henni = pixelOf(aircraft, at(world.henni));
+            const ma12 = pixelOf(aircraft, at(world.ma12));
+            const auw = pixelOf(aircraft, at(world.auw));
+            expect(middle(henni, ma12).filter(point => !litNear(rows, point)), `${name}: HENNI to MA12`).toEqual([]);
+            // The pixels themselves: MA12's label may stand one column beside the leg
+            expect(middle(ma12, auw, [0.4, 0.5, 0.6, 0.7]).filter(point => litAt(rows, point)), `${name}: MA12 to AUW`).toEqual([]);
+            // The MAHP's square
+            squareAt(rows, auw);
+        }
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('draws no line past the MAP to a waypoint that follows the missed approach (the stop is the MAP, not the leg)', async () => {
+        const {unit, props} = await approachMap(fromAuw(20, 45));
+        const world = approachWorld();
+        // An en route waypoint after the MAHP: its leg from AUW is not the approach's and is not drawn either
+        const after = destination(at(world.auw), 250, 5);
+        const fpl = props.memory.flightplans[0];
+        fpl.insertLeg(fpl.getLegs().length, {wpt: waypointAt('AFTER', after), type: KLNLegType.USER});
+        await settle(unit);
+        expect(idents(props)).toEqual(['D020U', 'CF12', 'HENNI', 'MA12', 'AUW', 'AFTER']);
+        await toMap(unit, props);
+        await moveTo(unit, destination(at(world.ma12), finalCourse(), -1.5));
+        const rows = mapRows();
+        const aircraft = here(props);
+        const auw = pixelOf(aircraft, at(world.auw));
+        const end = pixelOf(aircraft, after);
+        expect(end[0]).toBeGreaterThan(0);
+        expect(middle(auw, end, [0.3, 0.4, 0.5, 0.6, 0.7]).filter(point => litAt(rows, point))).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it("draws the MAHP's square and its bare label, AUW (A1, A3, high)", async () => {
+        const {unit, props} = await approachMap(fromAuw(20, 45));
+        await toMap(unit, props);
+        await moveTo(unit, destination(at(approachWorld().ma12), finalCourse(), 1.5));
+        const rows = mapRows();
+        const [x, y] = squareAt(rows, pixelOf(here(props), at(approachWorld().auw)));
+        // Below the aircraft and right of it: the label down-right, from cx + 3, rows cy + 3 to cy + 7, and nothing after it
+        const expected = blankMap();
+        label(expected, x + 3, y + 3, 'AUW');
+        expect(part(rows, x + 3, y + 3, x + 15 + 3, y + 7)).toEqual(part(rowsOf(expected), x + 3, y + 3, x + 15 + 3, y + 7));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('labels the approach waypoints with their bare idents: HENNI, not HENNIf (A1, high)', async () => {
+        const {unit, props} = await approachMap(fromAuw(20, 45));
+        // South-east of HENNI: its label up-left, away from the aircraft, and MA12's up-right
+        await moveTo(unit, destination(at(approachWorld().henni), 120, 3));
+        const rows = mapRows();
+        const [x, y] = squareAt(rows, pixelOf(here(props), at(approachWorld().henni)));
+        // Up-left: the last lit column cx - 2 (I of three columns), rows cy - 7 to cy - 3; H, E, N and N as the trainer's
+        // letters before it, and nothing left of the H, where a longer label would begin
+        const width = 3 + 1 + 3 + 1 + 4 + 1 + 4 + 1 + 3;
+        const left = x - 2 - width + 1;
+        expect(litBox(rows, (px, py) => px < left - 1 || px > x - 2 || py < y - 7 || py > y - 3)).toEqual({left, top: y - 7, right: x - 2, bottom: y - 3});
+        const expected = blankMap();
+        label(expected, left, y - 7, 'HENN');
+        expect(part(rows, left, y - 7, left + 16, y - 3)).toEqual(part(rowsOf(expected), left, y - 7, left + 16, y - 3));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a Direct To to CF12: its line from where it was made, the legs from CF12 up to the MAP, no arc (F2, high)', async () => {
+        const {unit, props} = await approachMap(fromAuw(20, 45));
+        await moveTo(unit, ON_SOLID());
+        const made = here(props);
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(made), 1);
+        await settle(unit);
+        let rows = mapRows();
+        // No solid arc right of the diamond; the entry keeps its square
+        expect(arcPixels(rows, made, 356, 15)).toEqual([]);
+        squareAt(rows, pixelOf(made, fromAuw(20, ARC_NM)));
+        // No dashed part either
+        await moveTo(unit, ON_DASHED());
+        rows = mapRows();
+        expect(arcPixels(rows, here(props), 66, 85)).toEqual([]);
+        // From near HENNI: the Direct To's line, CF12 to HENNI, HENNI to MA12, and nothing from MA12 to AUW
+        const world = approachWorld();
+        await moveTo(unit, destination(at(world.henni), 255, 2));
+        rows = mapRows();
+        const aircraft = here(props);
+        const [cf12, henni, ma12, auw] = [world.cf12, world.henni, world.ma12, world.auw].map(wpt => pixelOf(aircraft, at(wpt)));
+        expect(middle(cf12, henni).filter(point => !litNear(rows, point)), 'CF12 to HENNI').toEqual([]);
+        expect(middle(henni, ma12).filter(point => !litNear(rows, point)), 'HENNI to MA12').toEqual([]);
+        expect(middle(ma12, auw, [0.4, 0.5, 0.6, 0.7]).filter(point => litAt(rows, point)), 'MA12 to AUW').toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a Direct To to the MAP draws its line and no leg (a call of the design, 7.1: one rule for every target)', async () => {
+        const {unit, props} = await approachMap(fromAuw(20, 45));
+        const world = approachWorld();
+        // Made 5 NM north of MA12: the line straight down to its square
+        await moveTo(unit, destination(at(world.ma12), 0, 5));
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(here(props)), 3);
+        await settle(unit);
+        const rows = mapRows();
+        const aircraft = here(props);
+        const [x, y] = squareAt(rows, pixelOf(aircraft, at(world.ma12)));
+        expect(x).toBe(56);
+        // Between the diamond's ring and the square's
+        expect(columnOf(rows, 56, 24, y - 3)).toBe('#'.repeat(y - 3 - 24 + 1));
+        const [henni, ma12, auw] = [world.henni, world.ma12, world.auw].map(wpt => pixelOf(aircraft, at(wpt)));
+        expect(litNear(rows, [(henni[0] + ma12[0]) / 2, (henni[1] + ma12[1]) / 2]), 'HENNI to MA12').toBe(false);
+        expect(litNear(rows, [(ma12[0] + auw[0]) / 2, (ma12[1] + auw[1]) / 2]), 'MA12 to AUW').toBe(false);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('AUTO picks 1 NM near the MAP and keeps it past the MAP, the MAHP left out (A6, high; design 7.3)', async () => {
+        const {unit, props} = await approachMap(fromAuw(20, 45));
+        props.userSettings.getSetting('nav4Range').set(0);
+        await toMap(unit, props);
+        const ma12 = at(approachWorld().ma12);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 90);
+        try {
+            await moveTo(unit, destination(ma12, finalCourse(), -0.9));
+            expect(props.memory.nav4.autoRangeNm).toBe(1);
+            await moveTo(unit, destination(ma12, finalCourse(), 0.5));
+            expect(props.memory.nav.activeWaypoint.getActiveWpt()!.icaoStruct.ident).toBe('MA12');
+            expect(props.memory.nav4.autoRangeNm).toBe(1);
+        } finally {
+            coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
+        }
+        expect(unit.errors).toEqual([]);
     });
 });

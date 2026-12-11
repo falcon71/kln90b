@@ -107,6 +107,7 @@ import {
 } from "@klncore/data/ReceiverIntegrityMessages";
 import {ArmGPSApproachMessage, IfRequiredSelectObsMessage, PressAltToSetBaroMessage} from "@klncore/data/ApproachMessages";
 import {Alt1Page, Alt2Page} from "./pages/AltPage";
+import {RaimPredictionSeries} from "@klncore/gps/RaimPredictionSeries";
 
 /**
  * The key codes of the plus and the minus key of the main block, which the sim's KeyCode does not name. They are the
@@ -683,6 +684,9 @@ export class KLN89BCore {
         //CAL 3's alarm and elapsed time over the clock, its minutes stepped in the system zone (4-25, 4-26; design of
         //session 15, section 9)
         const timezones = new Timezones(userSettingManager);
+        //OTH 3's RAIM prediction (5-27, 5-28): one prediction per calculation tick over the receiver's prediction context,
+        //ticked right after the inputs (design of session 19b, section 5.2)
+        const raimSeries = new RaimPredictionSeries(gps.raimPrediction);
         const calTimers = new CalTimers(memory.cal, clock, this.messageHandler, () => timezones.current().offsetMinutes());
         //3-67: the bus voltage monitor; its message is lasting and computed in its tick, before the handler reads it
         const busMonitor = new BusMonitor(planeSettings, interconnect, userSettingManager.getSetting('busAlertEnabled'), () => gps.timeZulu.getTimestamp());
@@ -740,6 +744,7 @@ export class KLN89BCore {
             facilityRepository: facilityRepository,
             referenceAirport: new ReferenceAirportSearch(facilityLoader, magvar),
             gps: gps,
+            raimSeries: raimSeries,
             scanlists: scanlists,
             magvar: magvar,
             nearestVor: new NearestVor(facilityLoader),
@@ -783,6 +788,7 @@ export class KLN89BCore {
         //course messages and the messages; the D-bar output at 16 Hz
         this.tickController.addCalculations([
             new InputsTick(indicator, gps, airdata, fuelComputer, magvar),
+            raimSeries,
             forcedFixSide,
             busMonitor,
             //CAL 3's Elapsed and the alarm's expiry right after the receiver has stepped the clock (design of session 15, section 9)

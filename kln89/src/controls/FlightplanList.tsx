@@ -1,5 +1,6 @@
 import {AirportFacility, Facility, FSComponent, VNode} from "@microsoft/msfs-sdk";
 import {reportErrors} from "@klncore/ErrorEvent";
+import {moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType, ProcedureInformation} from "@klncore/data/flightplan/Flightplan";
 import {deleteFrontLegs, insertLegIntoFpl, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
 import {flightplanColumn, FlightplanColumnValue, FlightplanColumnSources} from "@klncore/data/flightplan/FlightplanColumn";
@@ -58,6 +59,11 @@ const FPL_FULL: ScratchpadMessage = ['Fpl Is', 'Full'];
 const INVALID_ADD: ScratchpadMessage = ['Invald', 'Add'];
 /** The refusal to delete an approach waypoint (design of session 18, section 8.2; the program's text) */
 const INVALID_DEL: ScratchpadMessage = ['Invald', 'Del'];
+/**
+ * The answer of MOVE? when the present track does not meet the arc, and of CLR on an arc entry without a track (KLN 89 5-25;
+ * the trainer, 2026-11-26 and the follow-up of 2026-12-11; the program's text). NAV 4's scan field posts it too
+ */
+export const NO_INTERCEPT: ScratchpadMessage = ['No', 'Intcpt'];
 /** The header's prompts with the cursor on it, cells 8 to 22 (the trainer, 2026-12-10; design of session 18, 8.2; the program's texts) */
 const CHANGE_APPROACH = 'CHANGE APPR?';
 const DELETE_APPROACH = 'DELETE APPR?';
@@ -181,6 +187,12 @@ export class FlightplanList implements MultiStopField {
     private entry: Entry | null = null;
     /** Whether the waypoint row under the cursor asks the delete question (design 7.5) */
     private question = false;
+    /**
+     * The arc entry whose row asks `MOVE? `, from CLR on it while the aircraft has a track until ENT or anything that ends
+     * the question; held as the leg, so that a change of FPL 0 that takes the leg away ends the question (KLN 89 5-24; the
+     * trainer, 2026-12-11)
+     */
+    private moveLeg: KLNFlightplanLeg | null = null;
     /** Whether the approach's header under the cursor reads `DELETE APPR?` rather than `CHANGE APPR?` */
     private approachQuestion = false;
     /** The items of the window, refilled by items() */
@@ -226,7 +238,7 @@ export class FlightplanList implements MultiStopField {
 
     /** An entry is open (or waits for its approval and the insert), or the delete question shows */
     public get isEntered(): boolean {
-        return this.entry !== null || this.question;
+        return this.entry !== null || this.question || this.moveLeg !== null;
     }
 
     /**
@@ -472,6 +484,9 @@ export class FlightplanList implements MultiStopField {
         this.computeView();
         const fpl = this.options.fpl;
         const legs = fpl.getLegs();
+        if (this.moveLeg !== null && legs.indexOf(this.moveLeg) === -1) {
+            this.moveLeg = null; //FPL 0 changed under the question: the leg is gone (the trainer, 2026-12-11)
+        }
         const items = this.items();
         const shown = viewRows(items, this.rows, this.top, this.blankEndShown(), this.leadingEmpty);
 
@@ -525,6 +540,7 @@ export class FlightplanList implements MultiStopField {
                 setContent(content, this.symbol(idx), idx + 1, '', value);
                 setWaypointCells(content, legs[idx]);
                 content.question = this.question && onRow && idx === cursorValue;
+                content.move = this.moveLeg !== null && legs[idx] === this.moveLeg;
             }
             content.symbolFlashes = alert && content.symbol === ACTIVE_ARROW;
             //The header's row cannot hold the label (the trainer, 2026-12-10, q5-fpl0-or4 and q5-fpl0-rnav05)
@@ -646,8 +662,9 @@ export class FlightplanList implements MultiStopField {
         if (this.entry !== null) {
             return direction === 1 ? this.editor.outerRight() : this.editor.outerLeft();
         }
-        if (this.question) {
+        if (this.question || this.moveLeg !== null) {
             this.question = false;
+            this.moveLeg = null; //An outer click ends MOVE? and moves the cursor on (the trainer, 2026-12-11)
             return this.stepStop(direction);
         }
         return false;
@@ -678,6 +695,10 @@ export class FlightplanList implements MultiStopField {
                 return true; //The entry waits for its approval or for the step after it
             }
             return direction === 1 ? this.editor.innerRight() : this.editor.innerLeft();
+        }
+        if (this.moveLeg !== null) {
+            this.moveLeg = null; //An inner click ends MOVE? silently: no Invald / Add, no entry (the trainer, 2026-12-11)
+            return true;
         }
         if (this.isApproachLeg(this.valueAt(this.stop))) {
             showScratchpad(this.props.bus, INVALID_ADD);
@@ -816,7 +837,7 @@ export class FlightplanList implements MultiStopField {
         if (this.entry !== null) {
             return this.editor.isEnterAccepted();
         }
-        return this.question || this.onHeader();
+        return this.question || this.moveLeg !== null || this.onHeader();
     }
 
     /** Whether the cursor is on an approach's header */
@@ -837,6 +858,10 @@ export class FlightplanList implements MultiStopField {
             this.enterHeader();
             return Promise.resolve(EnterResult.Handled_Keep_Focus);
         }
+        if (this.moveLeg !== null) {
+            this.enterMove(this.moveLeg);
+            return Promise.resolve(EnterResult.Handled_Keep_Focus);
+        }
         if (!this.question) {
             return Promise.resolve(EnterResult.Not_Handled);
         }
@@ -855,6 +880,22 @@ export class FlightplanList implements MultiStopField {
             this.reveal(this.stop);
         }
         return Promise.resolve(EnterResult.Handled_Keep_Focus);
+    }
+
+    /**
+     * ENT on `MOVE? `: the core moves the entry to the intercept of the present track with the arc and the row shows the
+     * new ident, the cursor staying; a track that misses the arc posts `No` / `Intcpt` and keeps the entry (KLN 89 5-24,
+     * 5-25; the trainer, 2026-11-26 and 2026-12-11). The question ends either way
+     */
+    private enterMove(leg: KLNFlightplanLeg): void {
+        this.moveLeg = null;
+        const idx = this.options.fpl.getLegs().indexOf(leg);
+        if (idx === -1) {
+            return;
+        }
+        if (moveArcEntry(this.options.fpl, idx, this.props.memory.nav.activeWaypoint, this.props.gps) === 'noIntercept') {
+            showScratchpad(this.props.bus, NO_INTERCEPT);
+        }
     }
 
     /**
@@ -891,7 +932,9 @@ export class FlightplanList implements MultiStopField {
      * CLR: on the label it steps the column's choice, and from the last to the first (4-4, 4-13; the trainer, Q5); in an
      * open entry it closes the entry, and the entry row drops (#310); on a waypoint row it asks the delete question, and
      * on the question it drops it (4-6). On the approach's header it turns `CHANGE APPR?` into `DELETE APPR?` and back
-     * (T26); on an approach waypoint it refuses with `Invald` / `Del` (design of session 18, section 8.2)
+     * (T26); on an approach waypoint it refuses with `Invald` / `Del` (design of session 18, section 8.2), except on the
+     * entry of a DME arc, which asks `MOVE? ` while the aircraft has a track (enterMove) and answers `No` / `Intcpt` at
+     * once without one (KLN 89 5-24; the trainer, 2026-12-11), and on `MOVE? ` a second CLR ends it
      */
     clear(): boolean {
         if (this.stop === LABEL) {
@@ -906,13 +949,24 @@ export class FlightplanList implements MultiStopField {
             this.question = false;
             return true;
         }
+        if (this.moveLeg !== null) {
+            this.moveLeg = null; //A second CLR ends MOVE?, the cursor kept
+            return true;
+        }
         if (this.onHeader()) {
             this.approachQuestion = !this.approachQuestion;
             return true;
         }
         const idx = this.cursorLeg();
         if (idx !== null && this.isApproachLeg(idx)) {
-            showScratchpad(this.props.bus, INVALID_DEL);
+            const leg = this.options.fpl.getLegs()[idx];
+            if (leg.arcData === undefined) {
+                showScratchpad(this.props.bus, INVALID_DEL);
+            } else if (this.props.gps.getTrackTrueRespectingGroundspeed() === null) {
+                showScratchpad(this.props.bus, NO_INTERCEPT); //No track: no question (the trainer)
+            } else {
+                this.moveLeg = leg;
+            }
             return true;
         }
         if (idx !== null) {
@@ -923,7 +977,7 @@ export class FlightplanList implements MultiStopField {
     }
 
     isClearAccepted(): boolean {
-        if (this.stop === LABEL || this.question) {
+        if (this.stop === LABEL || this.question || this.moveLeg !== null) {
             return true;
         }
         if (this.entry !== null) {
@@ -948,6 +1002,10 @@ export class FlightplanList implements MultiStopField {
         if (!cellOffers(0, key)) {
             return false;
         }
+        if (this.moveLeg !== null) {
+            this.moveLeg = null; //As the inner knob: MOVE? ends silently
+            return true;
+        }
         if (this.isApproachLeg(this.valueAt(this.stop))) {
             showScratchpad(this.props.bus, INVALID_ADD);
             return true;
@@ -965,6 +1023,7 @@ export class FlightplanList implements MultiStopField {
      */
     public closeEntry(): void {
         this.question = false;
+        this.moveLeg = null;
         this.approachQuestion = false;
         this.editor.setFocused(false);
         this.entry = null;
@@ -978,6 +1037,7 @@ export class FlightplanList implements MultiStopField {
     setFocused(focused: boolean): void {
         if (!focused) {
             this.question = false;
+            this.moveLeg = null;
             this.approachQuestion = false;
             this.editor.setFocused(false);
             this.entry = null;

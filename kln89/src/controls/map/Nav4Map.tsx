@@ -2,6 +2,7 @@ import {
     Facility, FSComponent, GeoCircle, GeoPoint, ICAO, IcaoValue, LatLonInterface, MapProjection, NodeReference, UnitType, VNode,
 } from "@microsoft/msfs-sdk";
 import {PixelGrid} from "@klncore/map/PixelGrid";
+import {KLNFixType, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
 import {MapGlyphs} from "@klncore/map/MapGlyphs";
 import {CoordinateMapDrawContext, MapPixelContext} from "@klncore/map/MapDrawContext";
 import {PageProps} from "../../pages/Page";
@@ -73,7 +74,20 @@ export interface Nav4MapState {
     declutter: boolean;
     /** The boxes of the map's text, darkened after everything is drawn */
     clearBoxes: readonly ClearBox[];
+    /** Draws `ARC` after the boxes, at map columns 70 to 81 and dot rows 33 to 37 (Nav4Page, the radial beside it) */
+    arcLabel: boolean;
 }
+
+/**
+ * `ARC` in the map's label font, its lit dots at map columns 70 to 81 and dot rows 33 to 37, in the box of cells 17 and 18
+ * of shifted row 3, which the page darkens (the KLN 89 trainer, 2026-12-11, report-session-19b.md, A5: `A` at dot columns
+ * 119 to 121 and `R` at 123 to 126, rows 33 to 37; its `C` at 128 to 131 is one column wider than the label font's `C`
+ * of three columns, which the trainer showed in session 12, so the label font's `C` is kept). The left column of the
+ * pictures, which the `A` leaves dark
+ */
+const ARC_LABEL = 'ARC';
+const ARC_LABEL_LEFT = 69;
+const ARC_LABEL_TOP = 33;
 
 /**
  * The true track that TK up turns the map by, while the unit has one: a fix and a groundspeed at which the receiver
@@ -114,6 +128,16 @@ export function upTrue(props: PageProps, orientation: Nav4Orientation): number |
 }
 
 /**
+ * Whether the map draws anything: not without a fix (a call of the design of session 12, 8.3) and not in TK up without a
+ * track (the trainer, 2026-12-08, F7). The page shows the text that belongs to the map's drawing, the radial of `ARC`,
+ * by the same condition
+ * @param orientation the orientation the map draws (drawnOrientation)
+ */
+export function isMapDrawn(props: PageProps, orientation: Nav4Orientation): boolean {
+    return props.gps.isValid() && upTrue(props, orientation) !== null;
+}
+
+/**
  * For the tests: the grid each NAV 4 canvas was drawn from last, by canvas element (test/harness/render/map.ts,
  * mapRows). It holds a grid only while its canvas exists.
  */
@@ -130,6 +154,28 @@ const PAINTER = new DotPainter();
 class Nav4PixelContext extends MapPixelContext {
     constructor(grid: PixelGrid, private readonly pictures: MapGlyphs) {
         super(grid, pictures, {shorten: 0});
+    }
+
+    /**
+     * A text in the label font at a fixed place, without the placement and the dark box of a label: its lit dots only
+     * @param left the left column of the first picture
+     * @param top the row of the label's first lit row
+     */
+    public drawFixedLabel(left: number, top: number, text: string): void {
+        const pictures = this.pictures;
+        let origin = left;
+        for (let i = 0; i < text.length; i++) {
+            const glyph = pictures.glyph(text[i]);
+            for (let row = 0; row < pictures.labelHeight; row++) {
+                const pixels = glyph.rows[pictures.labelTop + row];
+                for (let column = 0; column < pixels.length; column++) {
+                    if (pixels[column] === '#') {
+                        this.grid.plot(origin + column, top + row);
+                    }
+                }
+            }
+            origin += glyph.width;
+        }
     }
 
     protected symbolTop(centerY: number, text: string): number {
@@ -155,8 +201,9 @@ class Nav4PixelContext extends MapPixelContext {
  * trainer, sections 3 and 4, F1):
  *
  * 1. The SUA outlines (at ranges up to 160 NM, 3-43) and every line: in Leg mode every leg of FPL 0, the flown ones
- *    too; during a Direct To the line from where it was made to its target, and for a target in FPL 0 the legs after
- *    it; in OBS mode only the OBS line through the active waypoint from edge to edge, no leg of FPL 0 (drawObsLine);
+ *    too, up to an approach's missed approach point, a DME arc as its arc (drawLines); during a Direct To the line from
+ *    where it was made to its target, and for a target in FPL 0 the legs after it up to the MAP; in OBS mode only the
+ *    OBS line through the active waypoint from edge to edge, no leg of FPL 0 (drawObsLine);
  *    nothing active, no line. Lines run from center to center; the outlines cut them one pixel short. FPL 0's
  *    waypoints and the layers are the same in both modes (a call of the design of session 13, section 7.3: the
  *    trainer was read for the lines only).
@@ -164,7 +211,7 @@ class Nav4PixelContext extends MapPixelContext {
  *    To's target left out (it is drawn as the square). Before the plan: a call of the design.
  * 3. FPL 0's waypoints in plan order, a waypoint twice once, then a Direct To target off the plan: the filled square.
  * 4. The aircraft, last: the diamond north up and DTK up, the airplane TK up.
- * 5. The boxes of the map's text, dark (`Nav4MapState.clearBoxes`).
+ * 5. The boxes of the map's text, dark (`Nav4MapState.clearBoxes`), and `ARC` in its box (`Nav4MapState.arcLabel`).
  *
  * Every symbol but the aircraft has its ident as a label at the corner that faces away from the aircraft. A symbol is
  * drawn when its center is on the map, else not at all; its lines run to the edge. Nothing at all is drawn without a fix
@@ -177,7 +224,14 @@ export class Nav4Map {
     private readonly mask = new PixelGrid(NAV4_WIDTH, NAV4_HEIGHT);
     private readonly pixels: Nav4PixelContext;
     private readonly projection = new MapProjection(NAV4_WIDTH, NAV4_HEIGHT);
-    private readonly lines: CoordinateMapDrawContext;
+    /**
+     * The lines, built anew when the projection's range changes: the context takes the distance its arcs are resampled at
+     * from the projection's range when it is built (a context built before the first projection would draw an arc as its
+     * chord). The projection's range follows the map's range and its orientation (`pixelsPerRange`)
+     */
+    private lines: CoordinateMapDrawContext;
+    /** The projection's range, in great-arc radians, that `lines` was built with */
+    private linesProjectionRange = -1;
     private readonly projected = new Float64Array(2);
     //Reused by the OBS line: a redraw allocates nothing for it
     private readonly obsCircle = new GeoCircle(new Float64Array(3), 0);
@@ -205,14 +259,15 @@ export class Nav4Map {
     public redraw(state: Nav4MapState): void {
         this.pixels.reset();
         this.register();
-        if (!this.props.gps.isValid()) {
-            return;
-        }
-        const up = upTrue(this.props, state.orientation);
+        const up = isMapDrawn(this.props, state.orientation) ? upTrue(this.props, state.orientation) : null;
         if (up === null) {
             return;
         }
         nav4Projection(this.projection, this.props.gps.coords, state.range, state.orientation, up);
+        if (this.projection.getRange() !== this.linesProjectionRange) {
+            this.lines = new CoordinateMapDrawContext(this.pixels, this.projection);
+            this.linesProjectionRange = this.projection.getRange();
+        }
         const aircraft = aircraftPixel(state.orientation);
         const ax = aircraft[0];
         const ay = aircraft[1];
@@ -239,6 +294,9 @@ export class Nav4Map {
                     this.grid.darken(x, y);
                 }
             }
+        }
+        if (state.arcLabel) {
+            this.pixels.drawFixedLabel(ARC_LABEL_LEFT, ARC_LABEL_TOP, ARC_LABEL);
         }
     }
 
@@ -269,7 +327,14 @@ export class Nav4Map {
         return canvas;
     }
 
-    /** The legs and the Direct To line (the trainer, section 3), or in OBS mode the OBS line */
+    /**
+     * The legs and the Direct To line (the trainer, section 3), or in OBS mode the OBS line. With an approach in FPL 0 (the
+     * KLN 89 trainer, 2026-12-11, report-session-19b.md, A2, A3 and F2; design of session 19b, section 7.1): no leg from
+     * the missed approach point on, before and after it is passed (5-13 to 5-20), so also none after a Direct To past
+     * it; a DME arc as the arc (drawLeg). A Direct To draws its line from where it was made and, for a target in FPL 0, the
+     * legs from the target up to the MAP; a Direct To to the MAP its line alone (the trainer once drew none there, perhaps
+     * past the MAP: the design's call is one rule for every target)
+     */
     private drawLines(rangeNm: number): void {
         const active = this.props.memory.nav.activeWaypoint;
         const target = active.getActiveWpt();
@@ -292,9 +357,32 @@ export class Nav4Map {
                 return;
             }
         }
-        for (let i = first; i + 1 < legs.length; i++) {
-            this.lines.drawLine(legs[i].wpt, legs[i + 1].wpt);
+        for (let i = 0; i + 1 < legs.length; i++) {
+            if (legs[i].fixType === KLNFixType.MAP) {
+                return;
+            }
+            if (i >= first) {
+                this.drawLeg(legs[i], legs[i + 1]);
+            }
         }
+    }
+
+    /**
+     * A leg of FPL 0. A DME arc (the leg from an entry with `arcData` to its end fix) is the arc, solid from the entry to the
+     * end fix, and dashed from its published start to the entry when the two differ, as the KLN 90B's NAV 5 draws it; the
+     * published start has no symbol (KLN 89 5-22 to 5-24; the trainer, 2026-12-11, A2). The dashes are the core's
+     * pattern (a call of the design, 7.2: the trainer's ran 6 to 14 dots with gaps of 4 to 7, no rule found)
+     */
+    private drawLeg(from: KLNFlightplanLeg, to: KLNFlightplanLeg): void {
+        const arc = from.arcData;
+        if (arc === undefined) {
+            this.lines.drawLine(from.wpt, to.wpt);
+            return;
+        }
+        if (!GeoPoint.equals(arc.beginPoint, arc.entryFacility)) {
+            this.lines.drawArc(arc.circle, arc.beginPoint, arc.entryFacility, true);
+        }
+        this.lines.drawArc(arc.circle, arc.entryFacility, arc.endPoint);
     }
 
     /**

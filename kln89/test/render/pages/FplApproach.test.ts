@@ -9,7 +9,8 @@ import {testDatabase} from '../../harness/navdata';
 import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
 import {blankEndRow, fplRow, setFlightplan} from '../../harness/flightplan';
 import {directTo, temporary} from '../../harness/navigation';
-import {fromTo, Position, SIM_EARTH_NM} from '../../harness/geo';
+import {destination, fromTo, Position, SIM_EARTH_NM} from '../../harness/geo';
+import {moveAircraft} from '../../harness/nearest';
 import {approachLegs, approachWorld, setApproach} from '../../harness/approaches';
 import {PageProps} from '../../../src/pages/Page';
 import {FplPage} from '../../../src/pages/FplPage';
@@ -432,7 +433,7 @@ describe('FPL 0 with en route waypoints around the approach (report sections 2 a
 });
 
 describe('the arc entry of KAUW VOR/D 12', () => {
-    it('CLR on the arc\'s entry refuses with Invald / Del', async () => {
+    it('CLR on the arc\'s entry without a track answers No / Intcpt at once (MOVE? needs a track; its tests are below)', async () => {
         const {unit, props} = await approachUnit([], w => w.kauw, 'VOR/D 12', 'D104U');
         await directToOffPlan(unit, props);
         await showFpl0(unit);
@@ -441,7 +442,212 @@ describe('the arc entry of KAUW VOR/D 12', () => {
         await press(unit, 'crsr');
         await walkTo(unit, '1');
         await press(unit, 'clr');
+        expect(scratchpad(unit)).toEqual(['  No  ', 'Intcpt']);
+        await press(unit, 'ent');
+        expect(shapes(props)).toEqual(before);
+    });
+});
+
+/** The Ent prompt in cells 0 and 1 of status row 2 */
+const ENT_PROMPT = '\uE010\uE011';
+
+describe('MOVE? on the arc entry of KAUW VOR/D 12 (KLN 89 5-24, 5-25; the trainer, 2026-11-26 and the follow-up of 2026-12-11)', () => {
+    /**
+     * The place of the aircraft: 30 NM out on the 20 radial of AUW, north-northeast of it. The arc of D104U turns left
+     * from the 104 radial through 000 to the 300 radial, so the 20 radial is on it
+     */
+    const radial20 = () => destination(at(approachWorld().auw), 20, 45);
+    /** Where it moves from after the load: 30 NM out on the 340 radial, which is on the arc too */
+    const radial340 = () => destination(at(approachWorld().auw), 340, 45);
+    /** The entry the load makes: the track of the aircraft at the load, 20 radial inbound, meets the arc on the 20 radial */
+    const LOADED = 'D020Ui';
+
+    /**
+     * FPL 0 with the arc D104U, the aircraft 30 NM out on the 340 radial of AUW and then 0.5 NM on at 120 knots toward
+     * the VOR (or away from it), so that the receiver's track is the bearing of that move. FPL 0 shown, no cursor
+     */
+    async function movingUnit(toward: boolean = true) {
+        const start = radial340();
+        const u = await approachUnit([], w => w.kauw, 'VOR/D 12', 'D104U', radial20());
+        expect(shapes(u.props)[0]).toBe(LOADED);
+        await directToOffPlan(u.unit, u.props);
+        moveAircraft(start.lat, start.lon);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 120);
+        await u.unit.ticks(CALCULATION);
+        const bearing = fromTo(start, at(u.world.auw), SIM_EARTH_NM).bearing;
+        const next = destination(start, toward ? bearing : bearing + 180, 0.5);
+        moveAircraft(next.lat, next.lon);
+        await u.unit.ticks(CALCULATION);
+        await showFpl0(u.unit);
+        //The course message of the teleport would take the message prompt of status row 2 from the Ent prompt (StatusColumn)
+        u.props.messageHandler.clear();
+        await u.unit.ticks();
+        return u;
+    }
+
+    /** The row of the waypoint of the number, cells 7 to 22 */
+    function rowOf(unit: HeadlessUnit, number: number): string {
+        const row = pageRows(unit).find(r => r.substring(1, 3).trim() === String(number));
+        expect(row, `row ${number} in ${JSON.stringify(pageRows(unit))}`).toBeDefined();
+        return row!;
+    }
+
+    async function cursorOnRow(unit: HeadlessUnit, number: number): Promise<void> {
+        await press(unit, 'crsr');
+        await walkTo(unit, String(number));
+    }
+
+    /** What the flashing question looks like in cells 7 to 22: `MOVE? ` in 11 to 16, all of it underlined and dark as a whole */
+    const MOVE_LIT = '....UUUUUU.' + '.....';
+    const MOVE_DARK = '....BBBBBB.' + '.....';
+
+    it('asks MOVE? on CLR on the arc entry while the aircraft moves: cells 11 to 16, the Ent prompt, the whole field flashing', async () => {
+        const {unit, props} = await movingUnit();
+        await cursorOnRow(unit, 1);
+        expect(rowOf(unit, 1).substring(0, 10)).toBe(`  1 ${LOADED}`);
+        const before = shapes(props);
+        const quiet = scratchpad(unit);
+        await press(unit, 'clr');
+        const looks = await flashLooks(unit);
+        const r = looks.text.findIndex(row => row.substring(8, 10) === ' 1');
+        expect(looks.text[r].substring(7, 18)).toBe('  1 MOVE?  ');
+        expect(looks.lit[r].substring(7)).toBe(MOVE_LIT);
+        expect(looks.dark[r].substring(7)).toBe(MOVE_DARK);
+        expect(looks.text[2].substring(0, 2)).toBe(ENT_PROMPT);
+        //The Ent prompt takes the first cells of status row 2; no message was posted below it
+        expect(scratchpad(unit)[1]).toBe(quiet[1]);
+        expect(shapes(props)).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('moves the entry on ENT and shows its new ident; the cursor stays on it', async () => {
+        const {unit, props, world} = await movingUnit();
+        await cursorOnRow(unit, 1);
+        const quiet = scratchpad(unit);
+        await press(unit, 'clr');
+        await press(unit, 'ent');
+        // Flying toward the VOR along the 340 radial, the track meets the 21 NM arc on that radial (magnetic = true: the VOR's variation is 0)
+        const radial = fromTo(at(world.auw), radial340(), SIM_EARTH_NM).bearing;
+        const expected = `D${String(Math.round(radial)).padStart(3, '0')}Ui`;
+        expect(expected).toBe('D340Ui');
+        expect(shapes(props)[0]).toBe(expected);
+        expect(rowOf(unit, 1).substring(0, 10)).toBe(`  1 ${expected}`);
+        const entry = props.memory.flightplans[0].getLegs()[0];
+        expect(nm(at(world.auw), at(entry.wpt))).toBeCloseTo(21, 1);
+        expect(fromTo(at(world.auw), at(entry.wpt), SIM_EARTH_NM).bearing).toBeCloseTo(radial, 0);
+        expect(cursorAt(unit)).toBe('1');
+        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+        expect(scratchpad(unit)).toEqual(quiet);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('answers No / Intcpt on ENT for a track that misses the arc; the entry is kept and the question ends', async () => {
+        const {unit, props} = await movingUnit(false);
+        await cursorOnRow(unit, 1);
+        const before = shapes(props);
+        const entry = props.memory.flightplans[0].getLegs()[0];
+        await press(unit, 'clr');
+        expect(rowOf(unit, 1).substring(4, 10)).toBe('MOVE? ');
+        await press(unit, 'ent');
+        expect(scratchpad(unit)).toEqual(['  No  ', 'Intcpt']);
+        expect(shapes(props)).toEqual(before);
+        expect(props.memory.flightplans[0].getLegs()[0]).toBe(entry);
+        expect(rowOf(unit, 1).substring(0, 10)).toBe(`  1 ${LOADED}`);
+        expect(cursorAt(unit)).toBe('1');
+        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+    });
+
+    it('answers No / Intcpt at once on CLR without a track, and asks nothing', async () => {
+        const {unit, props} = await movingUnit();
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
+        await unit.ticks(CALCULATION);
+        await cursorOnRow(unit, 1);
+        await press(unit, 'clr');
+        expect(scratchpad(unit)).toEqual(['  No  ', 'Intcpt']);
+        expect(rowOf(unit, 1).substring(0, 10)).toBe(`  1 ${LOADED}`);
+        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+        await press(unit, 'ent');
+        expect(shapes(props)[0]).toBe(LOADED);
+    });
+
+    it('withdraws MOVE? on a second CLR (the cursor kept) and on the inner knob (silently, no entry opens)', async () => {
+        const {unit, props} = await movingUnit();
+        await cursorOnRow(unit, 1);
+        const rows = pageRows(unit);
+        const quiet = scratchpad(unit);
+        await press(unit, 'clr');
+        await press(unit, 'clr');
+        expect(pageRows(unit)).toEqual(rows);
+        expect(cursorAt(unit)).toBe('1');
+        expect(scratchpad(unit)).toEqual(quiet);
+
+        await press(unit, 'clr');
+        expect(rowOf(unit, 1).substring(4, 10)).toBe('MOVE? ');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(pageRows(unit)).toEqual(rows);
+        expect(cursorAt(unit)).toBe('1');
+        expect(scratchpad(unit)).toEqual(quiet);
+        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+        await press(unit, 'ent');
+        expect(shapes(props)[0]).toBe(LOADED);
+    });
+
+    it('withdraws MOVE? on the outer knob and moves the cursor on', async () => {
+        const {unit, props} = await movingUnit();
+        await cursorOnRow(unit, 1);
+        await press(unit, 'clr');
+        unit.panel.outer(1);
+        await unit.ticks();
+        expect(rowOf(unit, 1).substring(0, 10)).toBe(`  1 ${LOADED}`);
+        expect(cursorAt(unit)).toBe('2');
+        await press(unit, 'ent');
+        expect(shapes(props)[0]).toBe(LOADED);
+    });
+
+    it('ends MOVE? when the approach is deleted while it is open: ENT afterwards moves nothing', async () => {
+        const {unit, props, world} = await movingUnit();
+        await cursorOnRow(unit, 1);
+        await press(unit, 'clr');
+        props.memory.flightplans[0].removeProcedure(KLNLegType.APP);
+        await unit.ticks(CALCULATION);
+        expect(shapes(props)).toEqual([]);
+        // The question is gone with the leg: its Ent prompt too
+        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+        // A new load of the same approach puts an arc entry at index 0 again
+        await setApproach(props, world.kauw, 'VOR/D 12', 'D104U');
+        await unit.ticks(CALCULATION);
+        const loaded = props.memory.flightplans[0].getLegs()[0];
+        const loadedIdent = shapes(props)[0];
+        expect(loaded.arcData).toBeDefined();
+        expect(unit.screen.text().some(row => row.includes('MOVE?'))).toBe(false);
+        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+        await press(unit, 'ent');
+        expect(props.memory.flightplans[0].getLegs()[0]).toBe(loaded);
+        expect(shapes(props)[0]).toBe(loadedIdent);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ends MOVE? when the cursor goes off (CRSR): the row shows the ident again and nothing asks', async () => {
+        const {unit, props} = await movingUnit();
+        await cursorOnRow(unit, 1);
+        await press(unit, 'clr');
+        expect(rowOf(unit, 1).substring(4, 10)).toBe('MOVE? ');
+        await press(unit, 'crsr');
+        expect(rowOf(unit, 1).substring(0, 10)).toBe(`  1 ${LOADED}`);
+        expect(unit.screen.text().some(row => row.includes('MOVE?'))).toBe(false);
+        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+        expect(shapes(props)[0]).toBe(LOADED);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('keeps Invald / Del on the other approach rows, also while the aircraft moves', async () => {
+        const {unit, props} = await movingUnit();
+        await cursorOnRow(unit, 2);
+        const before = shapes(props);
+        await press(unit, 'clr');
         expect(scratchpad(unit)).toEqual(['Invald', ' Del  ']);
+        expect(unit.screen.text().some(row => row.includes('MOVE?'))).toBe(false);
         await press(unit, 'ent');
         expect(shapes(props)).toEqual(before);
     });

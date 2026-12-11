@@ -5,10 +5,11 @@ import {digits, Editor, twoDigits} from "./Editor";
 export const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 /**
- * The scratchpad after ENT on a date that does not exist (the KLN 89 trainer, SET 2: `Invald` over ` Ent  `, centered by
- * the column)
+ * The scratchpad of an entry the unit refuses (the trainer program's text, `Kln89.exe` 0x5D62B): after ENT on a date that
+ * does not exist (the KLN 89 trainer, SET 2: `Invald` over ` Ent  `, centered by the column), and on OTH 3 after an ident
+ * nothing has (design of session 19b, section 8.2: a call)
  */
-export const INVALID_DATE_MESSAGE = ['Invald', 'Ent'] as const;
+export const INVALID_ENTRY_MESSAGE = ['Invald', 'Ent'] as const;
 
 /** A date as the pilot entered it */
 export interface CalendarDate {

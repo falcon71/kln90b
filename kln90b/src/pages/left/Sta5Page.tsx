@@ -16,7 +16,6 @@ import {SelectField} from "../../controls/selects/SelectField";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {TimeStamp, TIMEZONES, UTC} from "@klncore/data/Time";
 import {HOURS_TO_SECONDS} from "@klncore/services/KLNNavmath";
-import {predictRaim} from "@klncore/gps/GpsSolution";
 import {halForMode} from "@klncore/services/ModeController";
 import {NavMode} from "../../data/VolatileMemory";
 
@@ -49,6 +48,9 @@ export class Sta5Page extends SixLineHalfPage {
     private timezoneSetting: UserSetting<number>;
 
     private refDebounce = new DebounceTimer();
+    /** The calculation time of the running prediction is up (#589) */
+    private timeUp = false;
+    private showingResult = false;
 
     constructor(props: PageProps) {
         super(props);
@@ -91,7 +93,17 @@ export class Sta5Page extends SixLineHalfPage {
 
     tick(blink: boolean): void {
         this.refreshDefaultEta();
+        this.showBars();
         super.tick(blink);
+    }
+
+    /** The bars appear once the calculation time is up and the series is done (#589). The results are read each time */
+    private showBars(): void {
+        if (this.showingResult || !this.timeUp || !this.props.raimSeries.isDone()) {
+            return;
+        }
+        this.showingResult = true;
+        this.children.get("result").text = "  " + this.props.raimSeries.results().map(available => available ? "è" : "é").join("");
     }
 
     /**
@@ -174,6 +186,8 @@ export class Sta5Page extends SixLineHalfPage {
         this.refDebounce.clear();
         if (this.wpt === null || this.etaZulu === null) {
             this.children.get("result").text = "  ççççççç";
+            this.props.raimSeries.cancel();
+            this.timeUp = false;
             return;
         }
 
@@ -186,24 +200,20 @@ export class Sta5Page extends SixLineHalfPage {
         this.children.get("result").text = " COMPUTING";
 
         const wpt = this.wpt;
-        const prediction = this.props.sensors.in.gps.raimPrediction;
 
-        this.refDebounce.schedule(async () => { //we need to simulate the calculation time anyway
-            await prediction.awaitInit();
-            let result = "";
-            //#453, 6-20: RAIM for the approach limit, with the altitude input when the unit has one (design 5.2, 5.5).
-            //#471: the altitude input reaches the receiver over the host's link, which rcvrInit (IM C-4, 0400) blocks for the
-            //power-on, so the receiver has no altitude aiding (5-29), and the prediction must not assume it either
-            const altitudeAided = this.props.sensors.in.airdata.pressureAltitude !== null
-                && !this.props.sensors.in.gps.failures.receiverErrors.hostBlocked;
-            for (let timeOffset = -15; timeOffset <= 15; timeOffset += 5) {
-                //6-19, 6-20: the satellite geometry at the destination at the ETA and around it (#214)
-                const isRaimAvailable = predictRaim(prediction, wpt.lat, wpt.lon, actualTimeStamp + timeOffset * 60 * 1000, altitudeAided, halForMode(NavMode.APR_LEG));
+        //#453, 6-20: RAIM for the approach limit, with the altitude input when the unit has one (design 5.2, 5.5).
+        //#471: the altitude input reaches the receiver over the host's link, which rcvrInit (IM C-4, 0400) blocks for the
+        //power-on, so the receiver has no altitude aiding (5-29), and the prediction must not assume it either
+        const altitudeAided = this.props.sensors.in.airdata.pressureAltitude !== null
+            && !this.props.sensors.in.gps.failures.receiverErrors.hostBlocked;
+        //#589: the seven predictions run one per calculation tick; the page still shows COMPUTING for its calculation time
+        //6-19, 6-20: the satellite geometry at the destination at the ETA and around it (#214)
+        this.props.raimSeries.start(wpt.lat, wpt.lon, actualTimeStamp, altitudeAided, halForMode(NavMode.APR_LEG));
+        this.showingResult = false;
+        this.timeUp = false;
 
-                result += isRaimAvailable ? "è" : "é";
-            }
-
-            this.children.get("result").text = "  " + result;
+        this.refDebounce.schedule(() => { //we need to simulate the calculation time anyway
+            this.timeUp = true;
         }, RAIM_CALCULATION_TIME);
     }
 

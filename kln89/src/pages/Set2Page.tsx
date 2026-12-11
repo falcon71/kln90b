@@ -2,7 +2,7 @@ import {FSComponent, NodeReference, Subscription, VNode} from "@microsoft/msfs-s
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController} from "./CursorController";
-import {DateEditor, INVALID_DATE_MESSAGE} from "../controls/editors/DateEditor";
+import {DateEditor, INVALID_ENTRY_MESSAGE} from "../controls/editors/DateEditor";
 import {TimeEditor} from "../controls/editors/TimeEditor";
 import {OffsetEditor} from "../controls/editors/OffsetEditor";
 import {MagvarEditor} from "../controls/editors/MagvarEditor";
@@ -96,7 +96,7 @@ export class Set2Page extends FourLinePage {
             //A date entered is taken in the selected zone (the trainer). The freeze starts over, so that it shows
             this.setClock(props.timezones.withZoneDate(props.clock.now(), entered.year, entered.month, entered.day));
         });
-        date.onInvalid = () => showScratchpad(props.bus, INVALID_DATE_MESSAGE);
+        date.onInvalid = () => showScratchpad(props.bus, INVALID_ENTRY_MESSAGE);
         this.children = new UIElementChildren<Set2Children>({
             date,
             time: new TimeEditor(shownInZone, (hours, minutes) => {

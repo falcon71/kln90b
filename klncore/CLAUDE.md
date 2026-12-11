@@ -14,8 +14,9 @@ sources into its bundle. It grows on demand, when the KLN 89 needs something the
   static caches and a singleton by name between two booted units; and the navdata fakes (`testing/navdata/`):
   `MemoryFacilityClient`, the facility client over a list of facilities and airspaces, the builders `airport()`, `vor()`,
   `ndb()` and `intersection()`, the airspace builders (`airspaces.ts`) with copies of real areas (`airspaceCopies.ts`),
-  and the distance helpers they need (`geometry.ts`, with `pointFrom`). `testing/sim/timezone.ts` has `answerTimezone`,
-  the answer to the sim's time zone call. `testing/sim/FakeXhr.ts` serves a unit's `coui://` files
+  and the distance helpers they need (`geometry.ts`, with `pointFrom`), and `arcRoute.ts`, a plan with a DME arc of
+  10 NM around a station, for the core's tests of the active waypoint and of `moveArcEntry`. `testing/sim/timezone.ts`
+  has `answerTimezone`, the answer to the sim's time zone call. `testing/sim/FakeXhr.ts` serves a unit's `coui://` files
   from the resources folder the unit passes in, and the ephemeris. `testing/gps/` has the receiver's test support: the
   stub prediction satellites, the antenna gain of a transmitter, the allocation counter, `forceNoiseRise` (a noise rise on
   every satellite's signal), `MemoryReceiverFailures`, the test double of the failure source, and `bootReceiver`
@@ -93,6 +94,9 @@ What is in `src/` now:
   `isArcEnd`, `findUsageInFlightplans` (the plan that holds a waypoint) and `procedureAirportIndex` (#480: where a
   procedure goes, a SID after the first occurrence of its airport, a STAR or an approach in front of the last; KLN 90B
   6-22, the KLN 89 trainer; moved from the KLN 90B's `FlightplanUtils.ts` in session 18 of the KLN 89).
+  `ArcEntryMove.ts` has `moveArcEntry`, the move of a DME arc's entry onto the present track (KLN 90B 6-17, 6-18;
+  KLN 89 5-24, 5-25), which returns its outcome, `moved`, `noIntercept` or `gone`, and leaves the scratchpad or status
+  line text to the unit (moved from the KLN 90B in session 19b of the KLN 89).
   `FlightplanColumn.ts` has the values beside a plan's waypoints (`flightplanColumn`: the
   cumulative distance, the ETE and the DTK, null where a unit shows nothing or dashes), computed in display ticks for
   the rows shown into objects the caller keeps; which of the two a null is stays each page's rule.
@@ -255,7 +259,9 @@ What is in `src/` now:
   signal model (`GpsSignal.ts`, `GpsTransmitter.ts`, `AntennaAttitude.ts`), the solution and its RAIM
   (`GpsSolution.ts`), the simulated measurement with its error model and position filter (`GpsMeasurement.ts`,
   `GpsErrorModel.ts`, `GpsPositionFilter.ts`) and the rows and the state of the status page (`ReceiverStatus.ts`:
-  `receiverRows` and `receiverState`, which each unit maps to its own texts). Two additions are for the KLN 89 and cost
+  `receiverRows` and `receiverState`, which each unit maps to its own texts), and `RaimPredictionSeries.ts`, a
+  calculation tickable that runs the seven predictions of a RAIM prediction one per calculation tick, for the KLN 90B's
+  STA 5 and the KLN 89's OTH 3 (#589). Two additions are for the KLN 89 and cost
   the KLN 90B nothing: the pilot's deselection of a satellite (`GPS.deselect`, `reselect` and `isDeselected`, which the
   KLN 90B never calls) and a GPS altitude (the option `gpsAltitude`, which makes the geometry write the vertical
   coefficients and the measurement give an altitude; the KLN 90B passes no option). `gps/failures/`

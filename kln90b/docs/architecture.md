@@ -101,7 +101,7 @@ topic and rendered by `controls/ErrorPage` as a full-screen error page with a Gi
 
 **`PageProps` is the central context object** (interface in `pages/Page.tsx`). It is passed to every page and control
 and contains:
-`ref, bus, userSettings, planeSettings, sensors, pageManager, messageHandler, hardware, memory (VolatileMemory), facilityLoader,
+`ref, bus, userSettings, planeSettings, sensors, raimSeries (#589, STA 5's RAIM prediction, one prediction per calculation tick), pageManager, messageHandler, hardware, memory (VolatileMemory), facilityLoader,
 facilityRepository, nearestLists, nearestUtils, remarksManager, scanLists, msa, vnav, modeController, database, magvar, sidstar,
 pendingCalls`. The failure simulation adds `failures`, `battery`, `failureDetector` and `eepromCalibration` (after `planeSettings`).
 The power-on callback that `KLN90BCore` passes to `PowerSupply` shows `WelcomePage` with a reduced `WelcomePageProps`
@@ -222,7 +222,7 @@ Turn-On page ticks during the boot (#416).
 | constant                                 | rate                                                                         | tickables                                                                                                                                                                                                        |
 |------------------------------------------|------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `TICK_TIME_DISPLAY = 250` ms (4 Hz)      | `DisplayTickable.tick(blink)`; `blink` is true one tick in four (1 Hz blink) | `[pageManager]`, which ticks the current page and controls                                                                                                                                                       |
-| `TICK_TIME_CALC = 1000` ms (1 Hz)        | `CalcTickable.tick()`                                                        | `sensors, FailureTrigger, FailureDetector, magvar, ndb/apt/vor NearestList, modeController, NavCalculator, airspaceAlert, HtAboveAirportAlert, AltAlert, Timers, vnav, VnavAlert, the data base, RAIM and geometry messages, the approach messages, messageHandler, RollSteeringController` (in this order; the order matters) |
+| `TICK_TIME_CALC = 1000` ms (1 Hz)        | `CalcTickable.tick()`                                                        | `sensors, raimSeries, FailureTrigger, FailureDetector, magvar, ndb/apt/vor NearestList, modeController, NavCalculator, airspaceAlert, HtAboveAirportAlert, AltAlert, Timers, vnav, VnavAlert, the data base, RAIM and geometry messages, the approach messages, messageHandler, RollSteeringController` (in this order; the order matters) |
 | `TICK_TIME_SIGNALS = 1000/16` ms (16 Hz) | `CalcTickable.tick()`                                                        | `SignalOutputFillterTick(sensors)`, which writes the smoothed `GPS WP CROSS TRK`                                                                                                                                 |
 
 - `CalcTickable.onTicksStopped?()` is called when the loops stop (power off, hot-swap disable), for a tickable that
@@ -592,7 +592,10 @@ prediction context of the main computer.
   SDK's HDOP is not used, since it is -1 with three satellites plus the altitude.
 - **STA 5** (`Sta5Page.calculateRaim`, #453) predicts RAIM for the destination at its ETA and at offsets around it, against
   the approach limit of 0.3 NM and with the altitude row when the unit has an altitude input. The same `predictRaim`
-  serves the ACTV gate (Core 5).
+  serves the ACTV gate (Core 5). The seven predictions run through the core's `RaimPredictionSeries`
+  (`klncore/src/gps/RaimPredictionSeries.ts`, `raimSeries` in `PageProps`, ticked right after `sensors`), one per
+  calculation tick, which the KLN 89's OTH 3 uses too (#589): the page starts the series, keeps its 10 s of `COMPUTING`
+  (`RAIM_CALCULATION_TIME`), and shows the bars in the first display tick after the 10 s are up and the series is done.
 - `isValid()` is true one calculation tick after the first valid solution, and stays true while the solution is valid.
   The tick in between is TRAN (`isTransition()`, 5-29, #215). A forced acquisition (the engine-running start)
   is accepted at once, without TRAN (`acceptForcedSolution`, called by `KLNGPSSatComputer.acquireAndUseSatellites`).
@@ -968,10 +971,11 @@ Flightplan really is dead simple".
   down the plan keeps the instance and changes nothing. This is the maintainer's rule (c), checked in the KLN 89
   trainer, 2026-10-27 (docs/superpowers/specs/2026-10-27-sequencing-406-407-408-design.md, section 2.3).
 - MOVE ? on a DME arc entry (6-17) changes the leg in place (`Flightplan.setArcEntry`), so no instance check sees it.
-  `moveArcEntry` calls `onArcEntryMoved(idx)` instead, which decides by the moved index: the active waypoint gets its
-  path calculated again (`recalculatePath`) and then the #408 handling as well, and a turn left over from the previous
+  The core's `moveArcEntry` (`klncore/src/data/flightplan/ArcEntryMove.ts`) calls `onArcEntryMoved(idx)` instead, which
+  decides by the moved index: the active waypoint gets its path calculated again (`recalculatePath`) and then the #408
+  handling as well, and a turn left over from the previous
   waypoint is dropped too, because it was made onto the old active leg (#442, the design's and the maintainer's call;
-  the KLN 89 trainer offers no MOVE ?). The leg after it gets the #408 handling (`onFollowingLegChanged`, #441). `from` is a
+  the KLN 89 trainer does offer MOVE ?: CLR on the arc entry gives it, trainer checks of 2026-11-26 and 2026-12-11). The leg after it gets the #408 handling (`onFollowingLegChanged`, #441). `from` is a
   copy made at the activation, so a move of the entry of the active arc makes it again from the plan (#420); a Direct
   To keeps its own origin. A move of any other entry changes nothing in `ActiveWaypoint`
   (docs/superpowers/specs/2026-10-28-arc-entry-move-design.md).
@@ -1313,8 +1317,14 @@ in `data/navdata/ProcedureTexts.ts`):
   recalculated from the current position (`recalculateArcEntryData`). `ArcData.entryTerminal` gives its ACT letter: the
   entry takes the letter of the start fix or IAF it replaces (`T` after a coded terminal fix, `I` after an en-route one,
   `T` when it replaces none), as the KLN 89 trainer shows (#542). MOVE ? on the entry (6-17, Super NAV 5 and FPL 0)
-  goes through `moveArcEntry` (`services/FlightplanUtils.ts`), which stores the new entry with `Flightplan.setArcEntry` so that the `kln90b`
-  flight planner follows (#134, #419), and then tells `ActiveWaypoint.onArcEntryMoved` which leg moved.
+  goes through the core's `moveArcEntry` (`klncore/src/data/flightplan/ArcEntryMove.ts`, moved from
+  `services/FlightplanUtils.ts` in the KLN 89's session 19b), which stores the new entry with `Flightplan.setArcEntry`
+  so that the `kln90b` flight planner follows (#134, #419), then tells `ActiveWaypoint.onArcEntryMoved` which leg moved,
+  and returns `moved`, `noIntercept` or `gone` (the leg no longer an arc's entry); its two callers, `FlightplanList.tsx`
+  and `SuperNav5DirectToSelector.tsx`, publish `NO INTRCEPT` on `noIntercept`. With turn anticipation off the end fix of
+  an arc with more than 180 degrees ahead is sequenced at once (#590), and with it on one with more than 180 degrees
+  less the turn at the end fix ahead (#591); both are pinned in
+  `klncore/test/unit/data/navdata/NavCalculatorArc.test.ts`.
 - `isProcedureRecognized` filters out RNAV procedures as the real unit does.
 - Approach names are formatted as `R/V/N + rwy + suffix + -IDENT` (`formatApproachName`, `formatApproachListName` of
   `ProcedureTexts.ts`).

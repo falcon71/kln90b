@@ -32,7 +32,7 @@ const SAMPLE_PANEL_XML = readFileSync('cfg/panel.xml', 'utf8');
  * The members of PageProps, the services bag every page and control receives, as docs/architecture.md (Core 1) lists
  * them, in that order. Sorted for the comparison
  */
-const PAGE_PROPS = ['ref', 'bus', 'userSettings', 'planeSettings', 'failures', 'battery', 'failureDetector', 'eepromCalibration', 'sensors', 'pageManager', 'messageHandler',
+const PAGE_PROPS = ['ref', 'bus', 'userSettings', 'planeSettings', 'failures', 'battery', 'failureDetector', 'eepromCalibration', 'sensors', 'raimSeries', 'pageManager', 'messageHandler',
     'hardware', 'memory', 'facilityLoader', 'facilityRepository', 'nearestLists', 'nearestUtils', 'remarksManager',
     'scanLists', 'msa', 'vnav', 'modeController', 'database', 'magvar', 'sidstar', 'pendingCalls'];
 
@@ -86,7 +86,7 @@ describe('the order of the calculation tickables (spec, docs/architecture.md Cor
 
         const name = (t: unknown): string => {
             const byIdentity: [unknown, string][] = [
-                [p.sensors, 'sensors'], [p.magvar, 'magvar'],
+                [p.sensors, 'sensors'], [p.raimSeries, 'raimSeries'], [p.magvar, 'magvar'],
                 [p.nearestLists.ndbNearestList, 'ndbNearestList'], [p.nearestLists.aptNearestList, 'aptNearestList'],
                 [p.nearestLists.vorNearestList, 'vorNearestList'], [p.modeController, 'modeController'],
                 [p.vnav, 'vnav'], [p.messageHandler, 'messageHandler'],
@@ -107,7 +107,7 @@ describe('the order of the calculation tickables (spec, docs/architecture.md Cor
         };
 
         expect(tickController.calcTickables.map(name)).toEqual([
-            'sensors', 'FailureTrigger', 'FailureDetector', 'magvar', 'ndbNearestList', 'aptNearestList', 'vorNearestList', 'modeController',
+            'sensors', 'raimSeries', 'FailureTrigger', 'FailureDetector', 'magvar', 'ndbNearestList', 'aptNearestList', 'vorNearestList', 'modeController',
             'NavCalculator', 'airspaceAlert', 'HtAboveAirportAlert', 'AltAlert', 'Timers', 'vnav', 'VnavAlert',
             'DatabaseOutOfDateMessage', 'RaimNotAvailableMessage', 'BadGeometryMessage',
             'ArmGPSApproachMessage', 'IfRequiredSelectObsMessage', 'PressAltToSetBaroMessage', 'BadGeometryApproachMessage',

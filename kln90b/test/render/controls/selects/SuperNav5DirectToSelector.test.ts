@@ -8,6 +8,7 @@ import {showSuperNav5, SuperNav5} from '../../../harness/render/superNav5';
 import {fplIdents} from '../../../harness/readers';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
 import {savedFlightplan} from '../../../harness/storage';
+import {collectStatusMessages} from '../../../harness/statusLine';
 import {bootOnStandardRoute} from '../../../harness/worldBoot';
 import {KLNFixType} from '@klncore/data/flightplan/Flightplan';
 
@@ -99,6 +100,42 @@ describe.each([
         expect(courseDeg(abc, entry.wpt)).toBeCloseTo(205.05, 1);
         expect(distanceNm(abc, entry.wpt)).toBeCloseTo(10, 2);
         expect(fplIdents(unit)).toEqual(['D205J', endIdent, fafIdent, 'MAPAA', 'KPRC']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    // 6-18: a track that does not meet the arc gives NO INTRCEPT and changes nothing. Pinned for the window as the plan
+    // list pins it (test/render/controls/FlightplanList.test.ts)
+    it('publishes NO INTRCEPT on ENT when the present track misses the arc, and the entry stays (6-18)', async () => {
+        const unit = await bootUnit({
+            facilities: [airportWithArc, ...arcFacilities], position: at(225, 10), storage: savedFlightplan(0, [airportWithArc]),
+            panelXml: panelXml(APR_ARM_SWITCH),
+        });
+        await settle(unit);
+        await unit.panel.loadProcedure('APT 8');
+        expect(fplIdents(unit)).toEqual(['D225J', endIdent, fafIdent, 'MAPAA', 'KPRC']);
+
+        // 15 NM out on the 200 radial, flying 330: the track misses the 10 NM circle
+        const start = at(200, 15);
+        await moveAircraft(unit, start, {groundspeedKt: 0});
+        await moveAircraft(unit, pointFrom(start, 330, 0.05), {groundspeedKt: 120});
+
+        await showSuperNav5(unit, {waitMs: 0});
+        await unit.panel.scan();
+        await vi.advanceTimersByTimeAsync(250);
+        await unit.panel.inner('R', -1);
+        await vi.advanceTimersByTimeAsync(250);
+        expect(SuperNav5.read().directTo).toBe('D225Jà');
+        await unit.panel.clr();
+        await vi.advanceTimersByTimeAsync(250);
+        expect(SuperNav5.read().directTo).toBe('MOVE ?');
+
+        const seen = collectStatusMessages(unit);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(seen).toEqual(['NO INTRCEPT']);
+        expect(SuperNav5.read().directTo).toBe('D225Jà');
+        expect(fplIdents(unit)).toEqual(['D225J', endIdent, fafIdent, 'MAPAA', 'KPRC']);
         expect(unit.errors).toEqual([]);
     });
 });

@@ -101,10 +101,12 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
    `facilityRepository`, `referenceAirport`, `scanlists`, `magvar`, `nearestVor`, `remarks`, `nearestUtils`,
    `nearestLists` and `nearestSua` (Core 11), `modeController` (Core 13), `messageHandler`, the core's
    `MessageHandler` of `klncore/src/data/MessageHandler.ts` (UI 13), `outputs`, the `KLN89BNavOutputs` (Core 14), and
-   `audio`, `vnav`, `msa` and `altitudeMinimums` (Core 16), `trip` and `calTimers` (Core 17), and `fuelComputer` and
-   `busMonitor` (Core 18). The core's MSA grid starts to load here, in the
+   `audio`, `vnav`, `msa` and `altitudeMinimums` (Core 16), `trip` and `calTimers` (Core 17), `fuelComputer` and
+   `busMonitor` (Core 18), and `raimSeries`, the core's `RaimPredictionSeries` over the receiver's prediction context
+   (Core 12). The core's MSA grid starts to load here, in the
    background, tracked by the pending calls as `msa.json`; nothing waits for it. Every session adds to it.
-10. Adds the calculations to the `TickController`: `InputsTick`, `BusMonitor`, `CalTimers`, `Trip`, `AltAlert`, the
+10. Adds the calculations to the `TickController`: `InputsTick`, the `RaimPredictionSeries`, `forcedFixSide`,
+    `BusMonitor`, `CalTimers`, `Trip`, `AltAlert`, the
     five nearest lists, the SUA list,
     `NearestStateTick`, `ModeController`, `NavCalculator`, `Vnav`, `VnavAlert`, `AltitudeMinimums`, NAV 3's
     `FlightTimer`, the `CourseMessage`, the `ModeMessages`, the core's data base, RAIM and approach messages and last
@@ -193,18 +195,19 @@ heading, then ticks the receiver (Core 12), then the air data (Core 8) and the f
 `SensorsIn` ticks its fuel computer before the air data, and nothing here reads one from the other. Last it ticks
 `KLN89BMagvar` (Core 11) at the receiver's new position, as the KLN 90B ticks its model right after its sensors. The
 receiver's measurement reads the altitude of the tick before, by design. `onTicksStopped` is passed on to the receiver.
-After it `forcedFixSide` takes the side of the data base's effective date of a start with the engine running once its
-forced fix has come (UI 13), then `BusMonitor` reads the bus voltage (Core 18), then `CalTimers` ticks, at this second's
-clock, and then `Trip`, at the receiver's new position (Core 17), then the core's `AltAlert`, at the new indicated
-altitude (Core 16), then the five nearest lists, each a calculation tickable of its own at the receiver's new position
-(Core 11), then the SUA list (Core 11), and last `NearestStateTick`, which clears the nearest state of a type whose
-waypoint left its list (Core 6). Then the navigation engine runs, `ModeController` and then `NavCalculator`, in the KLN
-90B's order (Core 13), then the core's `AirspaceAlert`, which sees this second's mode and sets the flags of its messages
-before the handler asks (design of session 17, section 6; its texts are `data/navdata/AirspaceAlertTexts.ts`), then
-`Vnav`, which reads this second's distances, `VnavAlert` and `AltitudeMinimums` (Core 16), then NAV 3's `FlightTimer`
-(UI 9), the `CourseMessage`, which reads the engine's desired track of the same tick, the `ModeMessages`, which compute
-the flags of the lasting messages of the modes and the variation, the core's data base and RAIM messages and its
-approach messages, which compute theirs, and last the message handler (UI 13). The signal loop runs the core's
+After it the core's `RaimPredictionSeries` computes at most one sample of a running series, at the receiver's new state
+(Core 12), then `forcedFixSide` takes the side of the data base's effective date of a start with the engine running once
+its forced fix has come (UI 13), then `BusMonitor` reads the bus voltage (Core 18), then `CalTimers` ticks, at this
+second's clock, and then `Trip`, at the receiver's new position (Core 17), then the core's `AltAlert`, at the new
+indicated altitude (Core 16), then the five nearest lists, each a calculation tickable of its own at the receiver's new
+position (Core 11), then the SUA list (Core 11), and last `NearestStateTick`, which clears the nearest state of a type
+whose waypoint left its list (Core 6). Then the navigation engine runs, `ModeController` and then `NavCalculator`, in
+the KLN 90B's order (Core 13), then the core's `AirspaceAlert`, which sees this second's mode and sets the flags of its
+messages before the handler asks (design of session 17, section 6; its texts are `data/navdata/AirspaceAlertTexts.ts`),
+then `Vnav`, which reads this second's distances, `VnavAlert` and `AltitudeMinimums` (Core 16), then NAV 3's
+`FlightTimer` (UI 9), the `CourseMessage`, which reads the engine's desired track of the same tick, the `ModeMessages`,
+which compute the flags of the lasting messages of the modes and the variation, the core's data base and RAIM messages
+and its approach messages, which compute theirs, and last the message handler (UI 13). The signal loop runs the core's
 `SignalOutputFillterTick`, which writes the D-bar output (Core 14). The loops run only while the unit is powered and not
 disabled for hot swapping (Core 15), so also while the start-up pages show. The display loop ticks the page manager and
 the `BrightnessManager` (Core 18). The display tick passes `blink`, true on every fourth tick: the dark phase of every
@@ -803,6 +806,14 @@ solution and measurement; this section says how the KLN 89B uses it.
   predictions (the core's `ModeController`, #453), at most every `APR_INTEGRITY_RETRY` (10 s) while it refuses; the
   tick cost was measured at the close (the roadmap, block 19a). OTH 1's `DEGRD` is judged by the alert limit of the
   mode (`halForMode`, UI 9).
+- **The RAIM prediction series** (`klncore/src/gps/RaimPredictionSeries.ts`; design of session 19b, section 5.2; the
+  KLN 90B's #589): a calculation tickable over the receiver's `raimPrediction` that runs the seven predictions of a RAIM
+  prediction, the ETA less 15 minutes to the ETA plus 15 in steps of 5 (5-28, figures 5-29 and 5-30), one
+  `predictRaim` per calculation tick and none before the context's `awaitInit` has answered. `start(lat, lon, etaMs,
+  altitudeAided, halNm)` drops a running series; `results()` is the live array of the seven answers, null for one not
+  yet computed, `isDone()` and `cancel()`. `KLN89BCore` builds one, ticks it right after `InputsTick` (Core 2) and puts
+  it in `PageProps` as `raimSeries`; OTH 3 starts it and cancels it when it goes (UI 9), as the KLN 90B's STA 5 does
+  with its own. The tick cost is in the roadmap's block 19b.
 - **The rows** of OTH 1 and OTH 2 come from `receiverState` and `receiverRows` (`klncore/src/gps/ReceiverStatus.ts`):
   the state, and per satellite its PRN, state, SNR, elevation, azimuth (true), whether it has been tracked since the
   power-on and whether the pilot deselected it.
@@ -858,6 +869,16 @@ The core's navigation engine (`klncore/src/`: `NavState`, `ActiveWaypoint`, `Fli
   the navigation by `getNavigationMagvar`, the approach's while an approach waypoint is active (Core 11).
   `test/flight/Approach.test.ts` flies the arming, the activation, the missed approach, the cancels and the integrity
   cases.
+- **DME arcs** (session 19b; 5-22 to 5-27): the engine flies an arc's leg as on the KLN 90B, and its entry is the
+  intercept the conversion computed at the load (session 18). `MOVE?` on FPL 0 and on NAV 4 (UI 9) calls the core's
+  `moveArcEntry(fpl, idx, activeWpt, gps)` (`klncore/src/data/flightplan/ArcEntryMove.ts`, moved from the KLN 90B in
+  session 19b without its status line text), which recomputes the intercept on the present track
+  (`SidStar.recalculateArcEntryData`), stores it with `Flightplan.setArcEntry`, tells the active waypoint
+  (`onArcEntryMoved`) and returns `moved`, `noIntercept` or `gone` (the leg no longer an arc's entry); the unit shows
+  `No` / `Intcpt` on `noIntercept`. Two bugs of the core's sequencing on an arc are open and pinned in
+  `klncore/test/unit/data/navdata/NavCalculatorArc.test.ts`: with turn anticipation off an arc with more than 180
+  degrees ahead sequences its end fix at once (#590), and with it on one with more than 180 degrees less the turn at the
+  end fix ahead does (#591), so `test/flight/DmeArc.test.ts` starts on AUW's 020 radial.
 - **The messages.** Of the engine's `navMessage` events (`NavEvents`), `KLN89BCore` shows `noActiveWaypoint` as
   `No Act` / `Wpt` in the scratchpad (C-1) and `noApproach`, the switch without an approach in FPL 0, as `No Apr` /
   `In Fpl` (the program's text; on a unit not approved for approaches the switch always answers so). The unit's own
@@ -899,7 +920,10 @@ lists them for aircraft developers.
   within 85 degrees of its reciprocal, and -1 in the band between (IM 1-4, 2-8; the maintainer, 2026-12-07). The
   engine's own TO/FROM, shared with the KLN 90B, splits at 90 degrees, so the band is the KLN 89's output stage:
   `setToFrom` and `setDesiredTrack` only keep their values, and `setWpBearing`, the last of the three in
-  `NavCalculator.setOutput`, writes the LVar once per calculation from the true course and the true bearing.
+  `NavCalculator.setOutput`, writes the LVar once per calculation from the true course and the true bearing. On a DME
+  arc the bearing is that to the arc's end fix (the maintainer, 2026-12-11; A-1), whose angle to the arc's tangent is
+  half the arc still to fly: TO with less than 170 degrees ahead, neither between 170 and 190, FROM beyond; the flights
+  of `DmeArc.test.ts` hold TO along the KAUW arc.
 - **FCS LOC ENG** (P892-17, IM 2-7; design of session 19a, section 6): `setMode` writes `L:KLN90B_FcsLocEng` on
   `fcsLocEng`, true in approach active, in which the scale ramps from its value at the activation to 0.3 NM and stays
   there; IM 2-7 has the output on already while the scale changes from 1.0 NM. False otherwise and during the self test
@@ -1289,16 +1313,18 @@ then the fuel pages `FUEL_PAGES` with `Input.FuelComputer.IsInterfaced`, then `A
 `Input.Airdata.IsInterfaced`), and `PAGE_TREE` is the tree of a unit approved for approaches without either
 computer. Its table `SLOTS` has every page of every type: the class of a page
 that is built, or the number of a page and the roadmap session that builds it. The built pages so far are NAV 1
-(`Nav1Page`), NAV 2 (`Nav2Page`), NAV 3 (`Nav3Page`), NAV 4 (`Nav4Page`), OTH 1 (`Oth1Page`), OTH 2 (`Oth2Page`), OTH 4
-(`Oth4Page`), OTH 5 (`Oth5Page`), OTH 6 (`Oth6Page`), the fuel pages (`Oth7Page` to `Oth10Page`) and the air data pages,
-SET 1 (`Set1Page`), SET 2 (`Set2Page`), SET 3 (`Set3Page`), SET 4 (`Set4Page`), SET 5 (`Set5Page`), SET 6 (`Set6Page`),
+(`Nav1Page`), NAV 2 (`Nav2Page`), NAV 3 (`Nav3Page`), NAV 4 (`Nav4Page`), OTH 1 (`Oth1Page`), OTH 2 (`Oth2Page`), OTH 3
+(`Oth3Page`), OTH 4 (`Oth4Page`), OTH 5 (`Oth5Page`), OTH 6 (`Oth6Page`), the fuel pages (`Oth7Page` to `Oth10Page`) and
+the air data pages, SET 1 (`Set1Page`), SET 2 (`Set2Page`), SET 3 (`Set3Page`), SET 4 (`Set4Page`), SET 5 (`Set5Page`),
+SET 6 (`Set6Page`),
 SET 7 (`Set7Page`), SET 8 (`Set8Page`), SET 9 (`Set9Page`), SET 10 (`Set10Page`), SET 11 (`Set11Page`), SET 12
 (`Set12Page`), FPL 0 (`Fpl0Page`) and FPL 1 to 25 (`NUMBERED_FPL_PAGES`), CAL 1 to 8 (`Cal1Page` to `Cal8Page`), UI 9,
 and ACT (`ActPage`), APT 1 to 6 (`Apt1Page` to `Apt6Page`) and APT 8 (`Apt8Page`), VOR 1 and 2 (`Vor1Page`, `Vor2Page`),
 NDB 1 and 2 (`Ndb1Page`, `Ndb2Page`), INT 1 and 2 (`Int1Page`, `Int2Page`) and USR 1 to 3 (`Usr1Page` to `Usr3Page`), UI
 10. USR 0 (`Usr0Page`) has no slot: it stands in the slot of the USR page it replaced. APT 7 is the placeholder
     `Apt7Page`,
-exported by `AptPage.tsx`, because the tree and the ACT pages of an airport share its class. For every other slot
+exported by `AptPage.tsx`, because the tree and the ACT pages of an airport share its class; it is the last placeholder
+since session 19b built OTH 3. `SLOTS` still takes the number and the session of a page not built, for which
 `placeholderPage(type, number, session)` in `pages/PlaceholderPage.tsx` is the factory that returns a class per slot. A
 placeholder shows one cyclic field in row 3 of the page area, `>Not built yet` and `>Session NN`, and keeps its choice
 in `memory.placeholderChoice`. Every waypoint type now has its pages, so no placeholder stands for a page in an approval
@@ -1649,9 +1675,11 @@ dated checks in the trainer record; the class comment names them.
   forgotten at a turn of the knob, a change of part and the end of the entry. Matching ignores case. The sign of
   `OffsetEditor` is typed with the plus and the minus key.
 - **The editors:** `DateEditor` (`04 DEC 26`: the day 01 to 31 as one value, the month, the two year digits; checked
-  only at ENT, where a date that does not exist shows `INVALID_DATE_MESSAGE`, `Invald` / `Ent`, on SET 2 and CAL 8;
-  a two-digit year is 1988 to 2087), `TimeEditor` (`2252`: the hours as one value, the tens of the
-  minutes, the minutes), `LatitudeEditor` and `LongitudeEditor` (the hemisphere, which opens on `N` or `W`, the
+  only at ENT, where a date that does not exist shows `INVALID_ENTRY_MESSAGE`, `Invald` / `Ent`, on SET 2 and CAL 8,
+  which OTH 3 also shows for an ident nothing has (UI 9); a two-digit year is 1988 to 2087), `TimeEditor` (`2252`: the
+  hours as one value, the tens of the minutes, the minutes; with the option `colon`, OTH 3's ETA, five cells with the
+  hours blank-padded, ` 0:19`, opening as `00:__`, and `--:--` for no value), `LatitudeEditor` and `LongitudeEditor`
+  (the hemisphere, which opens on `N` or `W`, the
   degrees, then the minutes digit by digit; `DegreesMinutes.ts` has what both share), and `OffsetEditor` (LCL's offset
   on SET 2: the sign, which opens on `+`, the hours 00 to 12, the minutes 00 or 30), `RemarkEditor`, a line of an
   airport remark on APT 6 (below), and the radial and the distance of USR 2 (session 6): `RadialEditor` (`313.3°`,
@@ -1861,6 +1889,32 @@ the one shown, wrapping; the cursor stays.
   is on, the rows keep their order: a satellite that leaves drops out and the rows below move up, a new one is
   appended. The tick that lays out the rows also lets the cursor controller drop a field that has gone. A digit of
   the keyboard toggles the deselection as an inner step does (a call); the number cannot be typed.
+- **`Oth3Page`** (5-27, 5-28, figures 5-27 to 5-30; the trainer, 2026-12-11, its report's section B; design of session
+  19b, section 8), the RAIM prediction at the destination, with the mode field's stop and in the tree whatever the
+  approval (a call, as the KLN 90B's STA 5). Row 0 `RAIM @Dest:` and the destination in cells 18 to 22, a
+  `WaypointEditor` over all types with the approval, no use page and no creation: an ident nothing has gives
+  `INVALID_ENTRY_MESSAGE`, `Invald` / `Ent`, and keeps the old value (a call); the option `steadySuffix` shows a
+  default's suffix in a span of its own that stays lit while the ident flashes (`MA12m`). Row 1 `ETA:` with a
+  `TimeEditor` with the colon in cells 13 to 17 (` 0:19`, open `00:__`, `--:--` without one) and the system zone in a
+  `ZoneSelect` in cells 19 to 21, whose change starts no series. The cursor walks the destination, the ETA and the zone
+  and stops there; counter-clockwise from the destination it goes to `Leg`. **The defaults:** the engine's
+  `getDestination()` (the MAP of an approach with its suffix, else the last waypoint of FPL 0, or a Direct To target off
+  the plan) and now plus `eteToDest`, kept to the millisecond and shown truncated to the minute, dashed where NAV 3
+  dashes its ETA; while both are defaults they follow the engine once its ETA is more than 2 minutes off (#473's rule of
+  the
+  KLN 90B's STA 5), and they are kept while no ETE exists (the trainer kept a stale destination and ETA at 0 kt; ruling
+  R6 of session 19b). An entered destination sets the ETA direct from the present position (above 2 kt) and moves the
+  cursor to the ETA; an entered ETA is in the zone shown and, earlier than the current minute, the next day's (5-27);
+  either ends the refresh. **The series:** the page starts `props.raimSeries` (Core 12) at its build, at an entry and
+  at a refresh, for the destination at the ETA's minute with the altitude aiding of the gate of ACTV and
+  `halForMode(APR_LEG)`, and cancels it in `destroy()`; it keeps nothing, so a visit shows the defaults and a new
+  series. Rows 2 and 3 show `   RAIM Info  ` / ` Not Available` without a destination or an ETA, `   RAIM Calc    ` /
+  `  In Progress   ` while the series runs, and then the first interval of `raimIntervals` (`data/RaimIntervals.ts`:
+  the samples merged into runs of one answer, each from its first sample's time to the next run's first sample, the
+  last to its last sample; nothing while a sample is null), `     Available  ` or ` Not Available  ` over its times
+  `HH:MM-HH:MM` in the zone shown (cells 11 to 21, hours `%2u`). Each further screen holds two intervals and hides the
+  field rows (`d-none`), its only stop `Leg`; the page id shows `OTH+3` while there is more than one screen, the pushed
+  inner knob walking them, and a new series goes back to the first screen (calls of the design, section 8.4).
 - **`Set1Page`** (3-19, 3-20): `INIT POS:` with the ident field in cells 16 to 20, a `LatitudeEditor` and a
   `LongitudeEditor` showing the pair entered, else the receiver's coordinates, and `Ok?` in the cells 12 to 14 only
   while the cursor is on. The ident field is a `WaypointEditor` with the approval and `'creation'` (UI 10) and the
@@ -1986,9 +2040,19 @@ cells):
   with `DELETE APPR?`, whose ENT removes the approach (`removeProcedure(APP)`, an edit, so the engine activates the
   nearest leg) with the cursor on the row after it; the outer knob drops `DELETE APPR?` and moves on, the inner knob
   opens an en route entry in front of the header (T27). On an approach row the inner knob and a key give `Invald` /
-  ` Add ` and CLR `Invald` / ` Del `, also on an arc's entry, whose `MOVE ?` comes with session 19b; an en route row
-  after the approach takes entries and deletions as any. With the cursor off and the approach's first leg active the
-  header takes the top row and draws the leg-from mark in cell 7 while the from waypoint's row is scrolled away (#239;
+  ` Add ` and CLR `Invald` / ` Del `, but for a DME arc's entry; an en route row after the approach takes entries and
+  deletions as any. **`MOVE?` on the arc's entry** (5-22 to 5-27; the trainer's follow-up of 2026-12-11; design of
+  session 19b, section 6.1): CLR on the row of an entry with `arcData` asks `MOVE? ` (the program's six cells) in cells
+  11 to 16 while the receiver gives a track (`getTrackTrueRespectingGroundspeed`, the track the recomputation takes):
+  `FlightplanRow`'s field `move` hides the ident and the suffix and keeps the bracket, the number and the column, the
+  whole field flashing as a prompt with its underline, and the Ent prompt shows; without a track `No` / `Intcpt`
+  (`NO_INTERCEPT`, exported for NAV 4) comes at once. The list holds the question as the leg (`moveLeg`), so that it
+  ends when FPL 0 no longer holds that leg (the display tick, `closeEntry`, the focus lost). ENT calls the core's
+  `moveArcEntry` (Core 13): `moved` shows the new entry (`D348Ui`) with the cursor on the row, `noIntercept` gives
+  `No` / `Intcpt` with the entry kept; a second CLR ends the question with the cursor kept, an inner click ends it
+  silently, an outer click ends it and moves on. Every other approach row keeps `Invald` / ` Del `. With the cursor off
+  and the approach's first leg active the header takes the top row and draws the leg-from mark in cell 7 while the from
+  waypoint's row is scrolled away (#239;
   a call). A Direct To from an approach row flies that copy (`shownFplIdx`, #493).
 - **The column** (4-13, 4-14): the label (`>` in cell 19, the choice in 20 to 22) stands on the top list row and hides
   its value; it is a cursor stop with the data field's look, CLR steps the choice and wraps, and on the ETA the inner
@@ -2064,7 +2128,9 @@ cells):
   With the cursor on the field it shows the value right-aligned in four cells, `AUTO` as such; off it, the value
   left-aligned from cell 7, AUTO the range it uses. From an AUTO that showed when the cursor came the knob steps to
   the neighbors of the range AUTO uses (`memory.nav4.autoShownAtCursor`). **AUTO** is `chooseAutoRange` of
-  `data/Nav4Geometry.ts`: the smallest range at which the active waypoint and the next one of FPL 0 lie within 2.15 R
+  `data/Nav4Geometry.ts`: the smallest range at which the active waypoint and the next one of FPL 0 (`autoPoints`;
+  while the missed approach point is active, no next one, so that AUTO comes down to 1 NM near the MAP and stays there
+  past it, the trainer, 2026-12-11) lie within 2.15 R
   right and left of the aircraft (the trainer, F3) and 0.9 R above and below (a call), measured by great circle in the
   map's orientation; a range is kept until a waypoint passes 2.6 R or 1 R (calls), and left downward as soon as a
   smaller one fits; 10 before anything was active (a call). The page computes it again when the engine's from leg or
@@ -2092,8 +2158,9 @@ cells):
   font's) onto each lit pixel with `drawImage` (font.md, "The NAV 4 map"). It draws, each later thing cutting the earlier
   with its dark outline: the SUA outlines (`controls/map/SuaOutline.ts`: an area's sectors filled into a mask, its
   border plotted, so that the borders between sectors and the map's edges do not show; at ranges up to 160 NM, 3-43),
-  the legs (every leg of FPL 0 in Leg mode, the flown ones too; during a Direct To the line from where it was made and,
-  for a target in FPL 0, the legs after it), the nine nearest airports and VORs of `props.nearestLists` (a plan
+  the legs (every leg of FPL 0 in Leg mode, the flown ones too, up to the missed approach point; during a Direct To
+  the line from where it was made and, for a target in FPL 0, the legs after it up to the MAP; below, "An approach"),
+  the nine nearest airports and VORs of `props.nearestLists` (a plan
   waypoint or the Direct To's target left out, rulings 8 and 9 of the session), FPL 0's waypoints in plan order, each
   once, and an off-plan target, then the aircraft (the diamond, the airplane in TK and HDG up), and last the boxes of
   the text (`shiftedCellsBox`). Every symbol but the aircraft has its ident as a label at the corner away from the
@@ -2105,8 +2172,16 @@ cells):
   engine) and in the next display tick after an input that changes the map (`mapChanged`).
 - **The scan** (3-44): the pull turns the cursor off, closes the menu and shows the active waypoint in the scan field;
   the pulled knob steps through FPL 0, wrapping, with an off-plan Direct To target between the last and the first;
-  the push removes it. `shownWaypoint()` and `shownFplIdx()` give the field's waypoint with its index, so that D-> flies
-  that copy (#493); with the knob pushed in, the active waypoint. A field whose waypoint FPL 0 no longer holds at its
+  the push removes it. The field shows an approach waypoint of FPL 0 with its suffix (`D020Ui`, `MA12m`), while the
+  map's labels stay bare. `shownWaypoint()` and `shownFplIdx()` give the field's waypoint with its index, so that D->
+  flies that copy (#493); with the knob pushed in, the active waypoint. **`MOVE?`** (design of session 19b, section
+  6.2): CLR with the field shown and the cursor off on an arc's entry of FPL 0 shows ` MOVE?` in cells 17 to 22 (cell 17
+  blank), the text flashing over its lit underline, and the Ent prompt (`isEnterAccepted`), or `No` / `Intcpt` at once
+  without a track; CLR on any other waypoint toggles the declutter as before. The question holds the leg
+  (`pendingMove`), so that the leg's going ends it; ENT calls the core's `moveArcEntry`, and on `moved` the field
+  follows
+  the leg's new fix. A second CLR, CRSR, an inner click (which steps nothing), the knob pushed in and a new scan end it.
+  A field whose waypoint FPL 0 no longer holds at its
   index falls back to the active waypoint at once. `shownAgain()` puts the field back on the active waypoint when the
   Direct To page closes over NAV 4, and the tick takes up a pull or a push under a full-screen page.
 - **OBS mode** (3-41; the trainer, 2026-12-08; design of session 13, section 7.3): `drawLines` draws only the OBS line
@@ -2119,6 +2194,32 @@ cells):
   it, at its render, in each display tick and before CLR. In Leg mode the DTK's three digits flash while the read
   course is more than 10 degrees off it (`isDtkFlashing`, as NAV 1), not while the cursor is on row 3, where the field
   keeps the data field's look. CRSR in OBS mode lands on the course, then row 3, `Menu?` and the range.
+- **An approach** (5-13 to 5-25; the trainer, 2026-12-11, with its report
+  `docs/kln89-trainer-data/2026-12-11/report-session-19b.md` and its follow-up; design of session 19b, section 7). The
+  labels are bare idents (`D025U`, `HENNI`, `MA12`, `AUW`). `drawLines` stops at the first leg whose from waypoint is
+  the missed approach point (`fixType` MAP), before and after the MAP is passed, so nothing is drawn after a Direct To
+  past it either; the missed approach's waypoints keep their squares and labels. A Direct To to a waypoint of FPL 0
+  draws its line and the legs from its target up to the MAP; a Direct To to the MAP its line alone (a call: the trainer
+  once drew none). **An arc leg** (`drawLeg`, the leg into an entry with `arcData` to its end fix) is the core's
+  `drawArc`: solid from the entry to `endPoint`, and dashed from the published start `beginPoint` back to the entry
+  when the two differ, in the core's dash pattern (3 lit, 3 dark; the trainer's dashes followed no rule found); the
+  published start has no symbol. A Direct To to the entry draws the arc leg with its dashed part (ruling R5 of session
+  19b). The `CoordinateMapDrawContext` takes the resample distance of an arc from the projection's range when it is
+  built, so `redraw` builds it again whenever `projection.getRange()` changed (`linesProjectionRange`); built once, at
+  the range of the constructor, it drew every arc as its chord. **`ARC` and the forced DTK** (5-25 steps 9 and 10):
+  `shownArc(props)` of `data/ArcRadial.ts` names the arc while, in Leg mode, the active waypoint is the arc's end fix or
+  the FPL 0 waypoint right after it, reached by the plan or by a Direct To to that copy, or the arc's entry with the
+  aircraft within 30 NM of the arc's whole circle (a call; with two arcs in a row the arc whose end fix is active first,
+  then the entry of the next, then the arc two legs back); null off the plan and in OBS mode. While it names one and
+  `isMapDrawn(props, orientation)` holds (a fix and a direction up), `Nav4Page.mapState` hands the arc to the map,
+  whose `Nav4MapState.arcLabel` draws `ARC` after the text boxes in the label font (`Nav4PixelContext.drawFixedLabel`,
+  map columns 70 to 81, rows 33 to 37, its box dark), and the page shows the radial in cells 19 to 22 of the shifted
+  row 3 (`arcRadialText`: the bearing from `arc.vor` to the aircraft, magnetic by `props.magvar.referenceMagvar`, the
+  VOR's published variation, as the entry's name takes it, three digits by `roundBearing`, `000` at north, #263, and the
+  degree sign; `---` without a fix or on the VOR), computed in each redraw and hidden at once while the scan field
+  shows. Row 3 (`Nav4Row3Field.followMode`) selects the DTK, the setting with it, while `shownArc` names an arc, whether
+  the map draws or not; CLR and the inner knob do nothing then, and the field stays on the DTK afterwards (the trainer,
+  one run). The DTK flashes by the 10-degree rule as before.
 
 **The CAL pages** (4-21 to 4-30; the trainer, 2026-12-09, with its report
 `docs/kln89-trainer-data/2026-12-09/report-session-15-cal.md` of the repository root; design of session 15). One class
@@ -2451,7 +2552,10 @@ and in what they search, so they are two classes:
   closes with the old value, CRSR too with the cursor off; a counter drops every answer an input after it made stale.
   Two options of session 15: `clearClosed`, called at CLR while no entry is open and no approval waits, hands CLR on
   the closed field to the owner (CAL 1's and CAL 2's `P.Pos` and back), and `empty` may be a function read in each
-  tick (`P.Pos` or `_____`); without them nothing changes.
+  tick (`P.Pos` or `_____`); without them nothing changes. The option `suffix` (session 19a) shows an approach copy's
+  suffix after a default ident while both fit the five cells, and `steadySuffix` (session 19b, OTH 3) puts it and the
+  blanks after it in a fourth span that keeps its underline with the cursor and never goes dark, so that only the ident
+  flashes; without it the suffix flashes with the ident, as on the Direct To page.
 
 **The approval** (`pages/WaypointConfirmPage.tsx`, 3-19) is pushed on the page stack by
 `MainPage.showWaypointConfirmation`, which takes the entry as an `ApprovalEntry` (`{cancel(): void}`, so that a field
@@ -2730,7 +2834,7 @@ session 8b, section 7):
   receiver's of `ReceiverIntegrityMessages.ts` (Core 12): **`Bad Satellite Geometry`** / `And RAIM Not Available` (B-2)
   in ACTV after RAIM for 0.3 NM is lost for more than `RAIM_MESSAGE_DELAY`; **`RAIM Not Available`** / `APR Mode
   Inhibited` / `Predict RAIM on OTH 3` (B-5, 5-27) while the gate of ACTV refused (`aprIntegrityInhibit`), the mode
-  kept in ARM; OTH 3 is a placeholder until session 19b; **`Press GPS APR for NAV`** (B-5, 5-29; the program writes
+  kept in ARM; OTH 3 predicts RAIM (UI 9); **`Press GPS APR for NAV`** (B-5, 5-29; the program writes
   `for`) while the navigation is flagged in ACTV (`integrityFlag`), gone when the switch brings it back in ARM.
 - **`Vnv Alert`** (4-19 step 7, B-6; `data/VnavAlert.ts`, a copy of the KLN 90B's): a one-time message posted once per
   arming of VNAV when its time to the start first falls to 90 s or less, unless ALT 2 shows at that moment (Core 16).
@@ -2820,8 +2924,9 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   monitor's delay, recovery and invalid readings (`data/BusMonitor.test.ts`), the fuel arithmetic
   (`data/FuelPlanning.test.ts`), OTH 6's numbers (`pages/Oth6Page.test.ts`), the brightness curve and its smoothing
   (`services/BrightnessManager.test.ts`), the parser's keys of session 16 with their problems and `isBaroTransmitted`
-  (`settings/KLN89BPlaneSettings.test.ts`), and the uses of an approach fix (`data/ApproachWaypointUses.test.ts`, over
-  the core's `SidStar` and a bare plan).
+  (`settings/KLN89BPlaneSettings.test.ts`), the uses of an approach fix (`data/ApproachWaypointUses.test.ts`, over
+  the core's `SidStar` and a bare plan), and OTH 3's intervals from plain samples with literal times
+  (`data/RaimIntervals.test.ts`, figure 5-29's case among them).
 - **render** (happy-dom): `test/render/`. A booted unit on the fake clock, its screen read by position: among them
   the start-up step by step (`PowerOn.test.ts`), each start-up page, the editors (`editors/`), OTH 1, OTH 2, SET 1,
   SET 2, SET 5, SET 8 and SET 12, the waypoint pages, the airport pages (`AptPage.test.ts`, `Apt6Page.test.ts`), the
@@ -2878,7 +2983,15 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   ARM and ACTV (`pages/Nav1Page.test.ts`), the approach's variation on NAV 1, FPL 0 and the waypoint pages with its
   messages, against `MagVar` at the airport computed by the test (`ApproachVariation.test.ts`), the course message of a
   load (`ApproachLoad.test.ts`), the use page with its cells, keys and ways in (`pages/ApproachWaypointUsePage.test.ts`)
-  and the Direct To default around the missed approach point with its suffix (`pages/DirectToPage.test.ts`).
+  and the Direct To default around the missed approach point with its suffix (`pages/DirectToPage.test.ts`); `MOVE?`
+  and `No` / `Intcpt` on FPL 0's arc entry (`pages/FplApproach.test.ts`) and in NAV 4's scan field
+  (`pages/Nav4Page.test.ts`), NAV 4 with an approach read by `mapRows` against pixels the test computes by `geo.ts` (the
+  arc solid and as a curve, also after a change of the range, its dashed part, nothing from the MAP on, the bare labels,
+  the Direct Tos, AUTO past the MAP; `pages/Nav4Map.test.ts`) and `ARC` with its radial and the forced DTK
+  (`pages/Nav4Page.test.ts`, the VOR given a published variation other than the model's); and OTH 3 over spies on the
+  receiver's prediction context, so that the series' own code runs, its expected intervals literal strings
+  (`Oth3Page.test.ts`: the cells, the defaults and their refresh, the entries, the next day, the screens, the series and
+  the tick order).
 
 - **flight** (happy-dom): `test/flight/`. Behavior over minutes of simulated time: a powered unit with its fix, an
   aircraft and a pilot over the core's `klncore/testing/flight/` (`Aircraft`, `World`, `geo`, `pilots`, the
@@ -2919,7 +3032,13 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   cancels (the switch in ARM and ACTV, D-> and OBS in ACTV, the approach deleted in ARM and ACTV, each checked at once
   and after a calculation, since the controller arms within 30 NM by itself), the integrity cases by a spied solution
   (the gate refused and retried, RAIM lost in ACTV, the flag and the switch), and the airspace alert's silence in ARM;
-  a monitor holds the lamps and FCS LOC ENG every second. The core's `Aircraft` climbs and descends at its
+  a monitor holds the lamps and FCS LOC ENG every second. `DmeArc.test.ts` flies KAUW `VOR/D 12` by its DME arc from
+  AUW's 020 radial (design of session 19b, section 12; the arc cannot be flown from its published start, #591), every
+  expectation from `geo.ts`: the intercept at the load, `ARC` and the forced DTK by a monitor every second while the
+  arc's entry, its end fix and the FAF are active, TO along the arc with the aircraft on the circle, the turns onto the
+  arc and at CF12, ARM, ACTV and the MAP; `MOVE?` on FPL 0 on a heading toward the arc, with the engine's DTK and
+  distance on the new entry and the new intercept flown; and the course message after the pilot's Direct Tos and at
+  the leg changes, never along the arc and not at the load. The core's `Aircraft` climbs and descends at its
   `verticalSpeedFpm`.
 
 A behavior gets its test at the cheapest stage that sees it. The core's own
@@ -3154,3 +3273,10 @@ KLN 90B, read from a figure where nothing better shows it, or chosen, and marked
   page, and nothing during the start-up pages; FCS LOC ENG 0 during the self test; `DEGRD` by the mode's alert limit;
   the use page's keys of ruling R5 and its entries without an intermediate fix; the fly-over page's title `Used as:`.
   The calls of session 19a are listed in the roadmap.
+- Session 19b (its design and the ledger of its build): `ARC` and the forced DTK also while the arc's entry is active
+  within 30 NM of the arc's circle; the radial by the VOR's published variation, `000` at north (ruling R4); the core's
+  dash pattern for the arc's dashed part; AUTO without the leg after the MAP; the Direct To's line to the MAP drawn;
+  `No` / `Intcpt` without a track by the recomputation's own track; OTH 3's destination without a use page or a
+  creation, its `RAIM Info` / `Not Available`, its intervals' cells and its fields on the first screen only, all from
+  the guide's figures where the trainer, simulating no satellites, showed no result. The calls of session 19b are
+  listed in the roadmap.

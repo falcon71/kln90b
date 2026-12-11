@@ -22,6 +22,7 @@ import {Vor1Page, Vor2Page} from "./VorPage";
 import {Ndb1Page, Ndb2Page} from "./NdbPage";
 import {Int1Page, Int2Page} from "./IntPage";
 import {Usr1Page, Usr2Page, Usr3Page} from "./UsrPage";
+import {Oth3Page} from "./Oth3Page";
 import {Oth4Page} from "./Oth4Page";
 import {Oth5Page} from "./Oth5Page";
 import {Oth6Page} from "./Oth6Page";
@@ -68,7 +69,8 @@ const SLOTS: Record<PageType, Slots> = {
     FPL: [Fpl0Page, ...NUMBERED_FPL_PAGES],
     CAL: [Cal1Page, Cal2Page, Cal3Page, Cal4Page, Cal5Page, Cal6Page, Cal7Page, Cal8Page],
     SET: [Set1Page, Set2Page, Set3Page, Set4Page, Set5Page, Set6Page, Set7Page, Set8Page, Set9Page, Set10Page, Set11Page, Set12Page],
-    OTH: [Oth1Page, Oth2Page, [3, 19], Oth4Page, Oth5Page, Oth6Page],
+    //OTH 3 whatever the approval, as the KLN 90B's STA 5 (design of session 19b, section 8.4)
+    OTH: [Oth1Page, Oth2Page, Oth3Page, Oth4Page, Oth5Page, Oth6Page],
 };
 
 /**

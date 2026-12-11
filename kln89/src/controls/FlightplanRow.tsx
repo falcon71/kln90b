@@ -43,17 +43,25 @@ export interface FlightplanRowContent {
     entryCursor: number | null;
     /** Whether the row asks the delete question `Del XXXXX ?` in cells 7 to 17, the value kept (4-6; #318) */
     question: boolean;
+    /**
+     * Whether the row of a DME arc's entry asks `MOVE? ` in cells 11 to 16 in place of its ident and suffix, the symbol,
+     * the number and the value kept (KLN 89 5-24; the trainer, 2026-11-26 and 2026-12-11)
+     */
+    move: boolean;
 }
 
 /** A row with nothing */
 export const EMPTY_CONTENT: FlightplanRowContent = {
     kind: 'leg', symbol: ' ', symbolFlashes: false, number: null, separator: ':', ident: '     ', suffix: ' ',
     header: ' '.repeat(15), headerFocused: false, value: '     ', label: null, labelFocused: false, identFocused: false,
-    entryCursor: null, question: false,
+    entryCursor: null, question: false, move: false,
 };
 
 /** The fence after an approach's MAP, from cell 7 (5-8; the trainer, 2026-12-10, the program's text) */
 const FENCE_TEXT = '*NO WPT SEQ';
+
+/** Cells 11 to 16 of the move question (the program's text, `MOVE? `) */
+const MOVE_TEXT = 'MOVE? ';
 
 /** Cell 17, between the suffix and the value */
 const GAP = ' ';
@@ -69,6 +77,7 @@ const BEFORE_LABEL = ' ';
  *  F   1    :  KMKE              >Dis      F leg-from; the label: > in 19, the choice in 20 to 22, over the value
  *  T   2    :  BAE                 63      T leg-to; the value right-aligned to 22
  *  Del BAE   ?                     63      the delete question in 7 to 17, the value kept (#318)
+ *      1   MOVE?   ...  63      the move question of an arc entry in 11 to 16, the rest kept (KLN 89 5-24)
  *      NDB   23   KUGN                     an approach's header: cells 8 to 22 one text
  *      3       UGi                144      an approach waypoint: a blank separator, the suffix after the ident
  *      4       LEESR  i           150      the suffix of a five-letter ident in cell 16
@@ -79,7 +88,9 @@ const BEFORE_LABEL = ' ';
  * question) changes classes of that part only. The value and the label share the cells 18 to 22: on the label's row the
  * value's element holds only cell 18, and without a label the label's elements are hidden. The delete question hides the
  * cells 7 to 17 (the symbol, the number, the ident, the suffix and the gap) and stands in their place, so that no two
- * elements share a cell; the fence does the same, and the header hides every cell from 8 on but its own. The ident is
+ * elements share a cell; the move question hides the ident and the suffix only, cells 11 to 16, and stands in theirs;
+ * the fence hides cells 7 to 17 as the delete question does, and the header hides every cell from 8 on but its own.
+ * The ident is
  * three elements, as the open entry of a WaypointEditor draws itself: the cells before the entry's cursor, the cell under
  * it, and the cells after it; without an entry the first holds all five. The row holds its line break, so that hiding the
  * row (FlightplanList.setRows) hides its line.
@@ -100,6 +111,7 @@ export class FlightplanRow implements UiElement {
     private readonly activeRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly afterRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly suffixRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    private readonly moveRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly questionRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly fenceRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly headerRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
@@ -129,11 +141,12 @@ export class FlightplanRow implements UiElement {
                 <span ref={this.symbolRef} class={hiddenUnless(parts.symbol)}>{c.symbol}</span>
                 <span ref={this.mainRef} class={hiddenUnless(parts.main)}>
                     <span ref={this.numberRef}>{numberCells(c)}</span>
-                    <span ref={this.identRef} class={c.identFocused ? 'underlined' : ''}>{c.ident}</span>
+                    <span ref={this.identRef} class={joinClasses(c.identFocused ? 'underlined' : '', hiddenUnless(parts.ident))}>{c.ident}</span>
                     <span ref={this.activeRef}></span>
                     <span ref={this.afterRef}></span>
                 </span>
-                <span ref={this.suffixRef} class={hiddenUnless(parts.main)}>{c.suffix}</span>
+                <span ref={this.suffixRef} class={hiddenUnless(parts.ident)}>{c.suffix}</span>
+                <span ref={this.moveRef} class={hiddenUnless(parts.move)}>{MOVE_TEXT}</span>
                 <span ref={this.questionRef} class={hiddenUnless(parts.question)}>{questionText(c)}</span>
                 <span ref={this.fenceRef} class={hiddenUnless(parts.fence)}>{FENCE_TEXT}</span>
                 <span ref={this.headerRef} class={hiddenUnless(parts.header)}>{c.header}</span>
@@ -148,7 +161,7 @@ export class FlightplanRow implements UiElement {
 
     public tick(blink: boolean): void {
         if (!TickController.checkRef(this.rowRef, this.symbolRef, this.mainRef, this.numberRef, this.identRef, this.activeRef,
-            this.afterRef, this.suffixRef, this.questionRef, this.fenceRef, this.headerRef, this.gapRef, this.valueRef,
+            this.afterRef, this.suffixRef, this.moveRef, this.questionRef, this.fenceRef, this.headerRef, this.gapRef, this.valueRef,
             this.markRef, this.labelRef)) {
             return;
         }
@@ -157,7 +170,10 @@ export class FlightplanRow implements UiElement {
         this.rowRef.instance.classList.toggle('d-none', !this.visible);
         this.symbolRef.instance.classList.toggle('d-none', !parts.symbol);
         this.mainRef.instance.classList.toggle('d-none', !parts.main);
-        this.suffixRef.instance.classList.toggle('d-none', !parts.main);
+        this.suffixRef.instance.classList.toggle('d-none', !parts.ident);
+        this.moveRef.instance.classList.toggle('d-none', !parts.move);
+        //The whole field flashes, its underline over cells 11 to 16 too (the trainer, 2026-12-11)
+        showFieldLook(this.moveRef.instance, parts.move, blink, CursorLook.AllDark);
         this.questionRef.instance.classList.toggle('d-none', !parts.question);
         this.fenceRef.instance.classList.toggle('d-none', !parts.fence);
         this.headerRef.instance.classList.toggle('d-none', !parts.header);
@@ -190,6 +206,10 @@ export class FlightplanRow implements UiElement {
      */
     private tickIdent(blink: boolean): void {
         const c = this.content;
+        const shown = shownParts(c).ident;
+        this.identRef.instance.classList.toggle('d-none', !shown);
+        this.activeRef.instance.classList.toggle('d-none', !shown);
+        this.afterRef.instance.classList.toggle('d-none', !shown);
         const open = c.entryCursor !== null;
         const cursor = c.entryCursor ?? 0;
         setText(this.identRef.instance, open ? c.ident.substring(0, cursor) : c.ident);
@@ -208,6 +228,10 @@ interface ShownParts {
     symbol: boolean;
     /** The number, the ident, the suffix and the gap: cells 8 to 17 of a waypoint's row */
     main: boolean;
+    /** The ident and the suffix, cells 11 to 16: the move question takes their place */
+    ident: boolean;
+    /** The move question of an arc entry, cells 11 to 16 */
+    move: boolean;
     question: boolean;
     fence: boolean;
     header: boolean;
@@ -222,12 +246,18 @@ function shownParts(c: FlightplanRowContent): ShownParts {
     return {
         symbol: c.kind === 'header' || waypoint,
         main: waypoint,
+        ident: waypoint && !c.move,
+        move: waypoint && c.move,
         question: c.kind === 'leg' && c.question,
         fence: c.kind === 'fence',
         header: c.kind === 'header',
         value: c.kind !== 'header',
         label: c.kind !== 'header' && c.label !== null,
     };
+}
+
+function joinClasses(...classes: string[]): string {
+    return classes.filter(c => c !== '').join(' ');
 }
 
 function hiddenUnless(shown: boolean): string {

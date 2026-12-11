@@ -19,8 +19,8 @@ and the Save page that stores it as a user waypoint), NAV 3 (the time, the depar
 of FPL 0 and the flight time), NAV 4 (the moving map: FPL 0's route and waypoints with their labels, the aircraft,
 north, desired track, track or, with a heading input, heading up, the range with AUTO, the menu with the nearest VORs,
 airports and special use airspaces, the declutter, its status row 3 of groundspeed, ETE, cross-track or DTK, and the
-scan through FPL 0 that sets the Direct To default), OTH 1 (receiver state, GPS altitude, position error), OTH 2 (the
-satellites, with the pilot's deselection), SET 1 (the
+scan through FPL 0 that sets the Direct To default; an approach below), OTH 1 (receiver state, GPS altitude, position
+error), OTH 2 (the satellites, with the pilot's deselection), OTH 3 (the RAIM prediction, below), SET 1 (the
 position by coordinates or by a waypoint's ident), SET 2 (date, time, zone, the magnetic variation), SET 3 (the data
 base update, as far as `Data Loader Not Ready`), SET 5 (the first character of an ident entry), SET 7 (the airspace
 alert and its vertical buffer), SET 8 (units), SET 10
@@ -82,7 +82,10 @@ the airport, deleting an en route waypoint right before it that is its first way
 and telling of any other duplicate (`Redundant WPTs In FPL`). FPL 0 shows the approach under a header, whose
 `CHANGE APPR?` opens APT 8 on it and whose `DELETE APPR?` deletes it, its waypoints numbered on with a blank separator,
 their suffixes `i`, `f`, `m` and `h`, and the fence `*NO WPT SEQ` after the missed approach point; nothing is added in
-it or deleted from it (`Invald` / `Add`, `Invald` / `Del`). The status column, NAV 1 and the ACT pages show the active
+it or deleted from it (`Invald` / `Add`, `Invald` / `Del`), but CLR on a DME arc's entry asks `MOVE?` while the
+aircraft moves, and ENT moves the intercept onto the present track by the core's `moveArcEntry` (5-22 to 5-27), or
+gives `No` / `Intcpt` when the track meets no arc, as CLR does at once without a track; NAV 4's scan field asks the
+same. The status column, NAV 1 and the ACT pages show the active
 waypoint's suffix while its leg is in FPL 0, and a Direct To kept off the plan after its approach went shows the bare
 ident. **The approach is flown** (5-2 to 5-4, 5-10 to 5-21, 5-27 to 5-29) by the core's approach modes: an approach in
 FPL 0 arms within 30 NM of its airport and activates 2 NM before the FAF, with the scale changes, and the unit does
@@ -92,7 +95,18 @@ approach's deletion cancel the modes as the guide says. The aircraft sees ARM an
 final approach on the FCS LOC ENG output. The unit lists the approach's reminders and the messages of its integrity
 (below), judges OTH 1's `DEGRD` by the alert limit of the mode, and NAV 1's CDI scale follows the mode, which allows no
 less sensitive scale in ARM and ACTV (4-41). While an approach's waypoint is active the navigation takes the
-approach's own variation (below). Past the missed approach point the Direct To default is the next waypoint of FPL 0,
+approach's own variation (below). **NAV 4 draws the approach** as the trainer does (5-13 to 5-25): the arc solid from
+its entry to its end fix and dashed back to its published start, no line from the missed approach point on, a Direct
+To's line and the target's legs up to the MAP, the labels with bare idents; AUTO comes down to 1 NM and leaves the leg
+after the MAP out while the MAP is active; and while the arc is flown, from the entry within 30 NM of the arc to its
+end fix and the leg after it, `ARC` and the aircraft's live radial from the arc's VOR show in the map's lower right
+corner, where the pulled scan field takes their place, and row 3 is forced to the DTK. The TO/FROM output on an arc
+takes the bearing to its end fix (the maintainer, A-1).
+**OTH 3** (5-27, 5-28) predicts RAIM at the destination, by default NAV 3's with its ETA (the MAP of an approach,
+with its suffix), or at an entered waypoint and ETA in the system zone: `RAIM Calc` / `In Progress` while the
+core's prediction series runs, one prediction per calculation tick, then the intervals of `Available` and `Not
+Available` from 15 minutes before the ETA to 15 after, over as many screens as they need.
+Past the missed approach point the Direct To default is the next waypoint of FPL 0,
 the first of the missed approach (3-33 rule 4), and a default that names an approach copy shows its suffix; an ident
 entered on the Direct To page that the approach in FPL 0 uses more than once, counting an en route copy, asks on a
 page of its own which use is meant (`Used as:`, 3-33).
@@ -404,7 +418,10 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   and drops the Direct To only after a power-off of more than 5 minutes or a memory loss (the core's
   `isLongInterruption`, the KLN 90B's rule), after it has dropped the active procedure leg and removed the approach
   from FPL 0 (`dropProcedureLeg`, `removeProcedures`, the KLN 90B's order, #423; 5-7). `messageHandler` is the core's
-  `MessageHandler`, which `KLN89BCore` ticks last in the calculation tick and clears at every power-off. `audio` is the
+  `MessageHandler`, which `KLN89BCore` ticks last in the calculation tick and clears at every power-off. `raimSeries`
+  is the core's `RaimPredictionSeries` over the receiver's `raimPrediction`, the seven predictions of a RAIM prediction
+  one per calculation tick, which OTH 3 starts when it is built and cancels when it goes (design of session 19b,
+  section 5.2). `audio` is the
   core's `AudioGenerator`, built right after the outputs with `Output.AltitudeAlertEnabled`, the volume sink and the
   alert sink of the outputs; the sim's report of a tone's end reaches it through `KLN89B.onSoundEnd` and
   `KLN89BCore.onSoundEnd`, and every power event silences it. `vnav` is ALT 2's VNAV (`data/Vnav.ts`, the KLN 89's own
@@ -501,7 +518,8 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   KLN 90B's order: the core's `IndicatorInputs` (the indicator, then the heading), the receiver, and then
   `KLN89BMagvar` at the receiver's new position, with the air data and the fuel computer in between in the KLN 89's own
   order (`InputsTick.ts`: `Airdata`, then the core's `FuelComputer`; the KLN 90B ticks the fuel computer first); after
-  it `forcedFixSide`, which takes the side of the data base's effective date of a start with the engine running once
+  it the core's `RaimPredictionSeries`, which computes at most one sample of a running series, then `forcedFixSide`,
+  which takes the side of the data base's effective date of a start with the engine running once
   its forced fix has come, then `BusMonitor`, then
   `CalTimers`, which sees this second's clock, and `Trip`, which follows `P.Pos` to the receiver's new position, then
   the core's `AltAlert` (the altitude alert, over `memory.altAlert` and ALT 2's selected altitude), the five nearest
@@ -764,7 +782,24 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
       computed once per calculation tick and at once after an input, and painted when it changed; its text (the range,
       `Menu?`, the menu, the scan field) is on the shifted grid of its map layer, and status row 3 is its field
       (`Nav4Row3Field`). AUTO (`data/Nav4Geometry.ts`, `chooseAutoRange`) covers the active waypoint and the next one
-      of FPL 0. The SUA layer, the declutter, the open menu and AUTO's state are `memory.nav4`. In OBS mode the map
+      of FPL 0, but not the leg after the missed approach point while the MAP is active (`autoPoints`), so that it
+      stays at 1 NM near and past the MAP. **An approach** (5-13 to 5-25; design of session 19b, section 7; the
+      trainer, 2026-12-11): `drawLines` stops at the first leg from the MAP, before and after it is passed; a Direct To
+      draws its line and, for a target in FPL 0, the legs from the target up to the MAP; an arc leg is drawn as the arc
+      by the core's `drawArc`, solid from the entry to the end fix and dashed from the published start to the entry
+      when they differ; the labels are bare idents. The drawing context (`CoordinateMapDrawContext`) is built again
+      whenever the projection's range changes, since it takes its resample distance of arcs from the range. While
+      `shownArc` (`data/ArcRadial.ts`) names an arc (Leg mode, the active waypoint the arc's end fix or the FPL 0
+      waypoint right after it, by the plan or a Direct To to that copy, or the entry within 30 NM of the arc's circle)
+      and the map draws (`isMapDrawn`), the map draws `ARC` in its label font (map columns 70 to 81, rows 33 to 37) and
+      the page the live radial (`arcRadialText`: from the arc's VOR by its published variation, three digits and the
+      degree sign in cells 19 to 22 of the shifted row 3, hidden while the scan field shows), and row 3
+      (`Nav4Row3Field.followMode`) is forced to the DTK while `shownArc` names one, the setting with it, CLR and the
+      inner knob doing nothing; it stays on the DTK afterwards. **`MOVE?` in the scan field:** CLR on an arc's entry of
+      FPL 0 while the inner knob is pulled shows ` MOVE?` with the Ent prompt (or `No` / `Intcpt` at once without a
+      track), held as the leg; ENT calls the core's `moveArcEntry` and the field follows the new entry, which it shows
+      with its suffix, as every approach waypoint; a second CLR, CRSR, an inner click, the knob pushed in and the leg's
+      going end it. The SUA layer, the declutter, the open menu and AUTO's state are `memory.nav4`. In OBS mode the map
       draws the OBS line through the active waypoint, the engine's laid leg extended across the map, and no leg of
       FPL 0; row 3 skips the DTK, and a row 3 on the DTK turns to the groundspeed, the setting with it, when NAV 4 sees
       OBS mode (the trainer, 2026-12-08). **Heading up** (`HDG`, 3-43; IM 2-68) is offered by the menu after `TK` only
@@ -793,9 +828,14 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
       `onChangeApproach` (FPL 0's shows APT 8 on the loaded approach, `Apt8Page.showForChange`) and whose CLR toggles
       `DELETE APPR?`, whose ENT removes the approach (`removeProcedure`, an edit); the inner knob on it opens an en
       route entry in front of it. On an approach row the inner knob and a key refuse with `Invald` / ` Add ` and CLR
-      with `Invald` / ` Del `, an arc's entry included until session 19b brings `MOVE ?`. With the cursor off and the
-      approach's first leg active, the header takes the top row and draws the leg-from mark while the from waypoint's
-      row is scrolled away (#239; a call).
+      with `Invald` / ` Del `, but on a DME arc's entry CLR asks `MOVE? ` in cells 11 to 16 of the row while the
+      aircraft has a track (`FlightplanRow`'s field `move`, the whole field flashing as a prompt, the Ent prompt), held
+      as the leg (`moveLeg`), and gives `No` / `Intcpt` (`NO_INTERCEPT`) at once without one; ENT calls the core's
+      `moveArcEntry` (`klncore/src/data/flightplan/ArcEntryMove.ts`: `moved`, the row showing the new entry, or
+      `noIntercept`, `No` / `Intcpt` with the entry kept); a second CLR ends it with the cursor kept, an inner click
+      silently, an outer click moving on, and so does the leg's going (design of session 19b, section 6.1). With the
+      cursor off and the approach's first leg active, the header takes the top row and draws the leg-from mark while the
+      from waypoint's row is scrolled away (#239; a call).
     - **ACT pages.** `ActPage` (the one slot of ACT) holds a waypoint page of the active waypoint's type over a state
       of its own (`ActContext`), so that it changes no type's state; the waypoint pages draw the ACT row 0 themselves
       (`WaypointPage.rowZero`, `actValue`) and make their ident fields read-only there (#546). The pushed inner knob
@@ -914,6 +954,20 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
       5's rounding (`resultValue` of `CalAirPages.tsx`). `buildPageTree(props)` builds the OTH slots by the
       configuration (`othSlots`, design 10): OTH 1 to 6, then the fuel pages with a fuel computer, then the air data
       pages with an air data computer, the inner knob wrapping from the last to OTH 1.
+    - **OTH 3** (`pages/Oth3Page.tsx`, 5-27, 5-28; design of session 19b, section 8; the trainer, 2026-12-11), in the
+      tree whatever the approval, with the mode field's stop; it keeps nothing, so a visit shows its defaults again.
+      `RAIM @Dest:` with a `WaypointEditor` over all types with the approval and no creation (an ident nothing has gives
+      `INVALID_ENTRY_MESSAGE`, `Invald` / `Ent`), whose option `steadySuffix` keeps the default's suffix lit while the
+      ident flashes; `ETA:` with a `TimeEditor` given the option `colon` (` 0:19`, open `00:__`); and the system zone in
+      a `ZoneSelect`. The defaults are `getDestination()` with its suffix and now plus `eteToDest`, dashed without one,
+      followed while both are defaults and the ETA is more than 2 minutes off (#473's rule), and kept while the ETE is
+      gone; an entered destination sets the direct ETA, and an entered ETA earlier than now is the next day's. The page
+      starts `props.raimSeries` at its build, at ENT on either field and at each refresh, for the destination at the
+      ETA with the approach's alert limit and the altitude aiding of the gate of ACTV, and cancels it when it goes.
+      Rows 2 and 3 show `RAIM Info` / `Not Available` without a destination or an ETA, `RAIM Calc` / `In Progress`
+      while the series runs, then the first interval of `data/RaimIntervals.ts` (`raimIntervals`: the samples merged
+      into intervals of one answer, each with its times in the zone shown); further intervals go two to a screen, the
+      page id `OTH+3`, the fields on the first screen only.
 - **Settings:** the user settings are saved per aircraft model under `KLN89.<ATC MODEL>.profile_1`: so far the
   power cycles, the barometer setting, the receiver's clock offset, the zone and the offset of LCL, the last position,
   the receiver's almanac and ephemeris records, fast GPS acquisition, the three units of SET 8, the character of SET 5

@@ -6,7 +6,7 @@ import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController} from "./CursorController";
 import {WaypointEditor} from "../controls/editors/WaypointEditor";
-import {CalendarDate, DateEditor, INVALID_DATE_MESSAGE} from "../controls/editors/DateEditor";
+import {CalendarDate, DateEditor, INVALID_ENTRY_MESSAGE} from "../controls/editors/DateEditor";
 import {ZoneSelect, ZoneSetting} from "../controls/selects/ZoneSelect";
 import {TextDisplay} from "../controls/displays/TextDisplay";
 import {showScratchpad} from "../controls/StatusColumn";
@@ -118,7 +118,7 @@ export class Cal8Page extends FourLinePage {
         const date = new DateEditor(() => this.shownDate(), entered => {
             this.props.memory.cal.cal8Date = entered;
         });
-        date.onInvalid = () => showScratchpad(props.bus, INVALID_DATE_MESSAGE);
+        date.onInvalid = () => showScratchpad(props.bus, INVALID_ENTRY_MESSAGE);
         //The order of the fields is the cursor's
         this.children = new UIElementChildren<Cal8Children>({
             wpt: new WaypointEditor(props, {

@@ -16,7 +16,7 @@ import {FlightplanArrow} from "./displays/FlightplanArrow";
 import {NavPageState} from "../data/VolatileMemory";
 import type {MainPage} from "../pages/MainPage";
 import {deleteFrontLegs, insertLegIntoFpl, isArcEnd, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
-import {moveArcEntry} from "../services/FlightplanUtils";
+import {moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
 import {FplInsertMakeRoomPage} from "../pages/left/FplInsertMakeRoomPage";
 import {MakeRoomPage} from "../pages/left/MakeRoomPage";
 import {RefMakeRoomPage} from "../pages/left/RefMakeRoomPage";
@@ -377,7 +377,9 @@ class EditableFlightplan {
      */
     public moveArcEntry(idx: number) {
         const leg = this.legs[idx];
-        moveArcEntry(this.props.bus, this.flightplan, leg.origIdx, this.props.memory.navPage.activeWaypoint, this.props.sensors);
+        if (moveArcEntry(this.flightplan, leg.origIdx, this.props.memory.navPage.activeWaypoint, this.props.sensors.in.gps) === 'noIntercept') {
+            this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "NO INTRCEPT");
+        }
         this.syncLegsFromFlightplan();
         this.legs[idx].focusMe = true;
         this.buildList();

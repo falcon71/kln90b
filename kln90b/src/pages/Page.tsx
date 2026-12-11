@@ -1,3 +1,4 @@
+import {RaimPredictionSeries} from "@klncore/gps/RaimPredictionSeries";
 import {ComponentProps, DisplayComponent, EventBus, FacilityClient, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {PageManager} from "./PageManager";
 import {KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
@@ -41,6 +42,8 @@ export interface PageProps extends ComponentProps {
     failureDetector: FailureDetector;
     eepromCalibration: EepromCalibration;
     sensors: Sensors;
+    /** #589: the RAIM prediction of STA 5, computed one prediction per calculation tick */
+    raimSeries: RaimPredictionSeries;
     pageManager: PageManager;
     messageHandler: MessageHandler;
     hardware: Hardware;

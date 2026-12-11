@@ -404,7 +404,7 @@ export class ActiveWaypoint {
     }
 
     /**
-     * KLN 90B 6-17: MOVE ? has moved the entry of the DME arc at `idx` in FPL 0 (FlightplanUtils.moveArcEntry). The leg changed
+     * KLN 90B 6-17: MOVE ? has moved the entry of the DME arc at `idx` in FPL 0 (ArcEntryMove.moveArcEntry). The leg changed
      * in place (Flightplan.setArcEntry), so neither instance check of assertToMatchesFplIdx sees it, and what depends on
      * the entry is updated here (the design, docs/superpowers/specs/2026-10-28-arc-entry-move-design.md):
      * - the active waypoint (#442): its path is calculated again, and its turn by the same rule as below. That rule was

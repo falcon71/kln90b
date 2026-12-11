@@ -5,11 +5,13 @@ import {loseFix, mainPage, powerCycleToFrame, poweredUnit} from '../../harness/p
 import {PageProps} from '../../../src/pages/Page';
 import {directTo, temporary, waypointAt} from '../../harness/navigation';
 import {setFlightplan} from '../../harness/flightplan';
-import {destination, Position} from '../../harness/geo';
+import {destination, fromTo, Position, SIM_EARTH_NM} from '../../harness/geo';
 import {CALC_TICK, moveAircraft} from '../../harness/nearest';
 import {MAP_HOME, mapPixelPoint, mapWaypoints, testDatabase} from '../../harness/navdata';
 import {mapRows, part, VOR_BOX} from '../../harness/render/map';
-import {pageRows} from '../../harness/waypointPages';
+import {pageRows, showPage} from '../../harness/waypointPages';
+import {approachWorld, setApproach} from '../../harness/approaches';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {Nav4Page} from '../../../src/pages/Nav4Page';
 import {Nav4Map} from '../../../src/controls/map/Nav4Map';
 import {Nav3Page} from '../../../src/pages/Nav3Page';
@@ -1592,6 +1594,468 @@ describe("NAV 4's orientation menu with a heading input (design of session 16, s
         expect(Nav4Page.isAvailable(props)).toBe(true);
         await openMenu(unit);
         expect(unit.screen.mapText()[3]).toBe(shifted(`---${DEGREE}`));
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('NAV 4: MOVE? on the arc entry in the scan field (KLN 89 5-24, 5-25; the trainer, 2026-12-11; design of session 19b, 6.2)', () => {
+    afterEach(() => {
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
+    });
+
+    const at = (facility: { lat: number, lon: number }): Position => ({lat: facility.lat, lon: facility.lon});
+    /** 30 NM out on the 20 radial of AUW, where the load makes the entry D020Ui, and the 340 radial it moves from */
+    const radial20 = () => destination(at(approachWorld().auw), 20, 45);
+    const radial340 = () => destination(at(approachWorld().auw), 340, 45);
+    const LOADED = 'D020Ui';
+    /** The scratchpad of status rows 2 and 3 */
+    const scratchpad = (unit: HeadlessUnit) => unit.screen.text().slice(2).map(row => row.substring(0, 6));
+
+    /**
+     * KAUW VOR/D 12 via D104U in FPL 0, the Direct To KLO off the plan, the aircraft 0.5 NM on at 120 knots from the 340
+     * radial toward the VOR (or away), NAV 4 shown with the knob pulled on the arc entry
+     */
+    async function scanUnit(toward: boolean = true) {
+        const world = approachWorld();
+        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities, ...mapWaypoints()], position: radial20()});
+        await setApproach(props, world.kauw, 'VOR/D 12', 'D104U');
+        await unit.ticks(CALC_TICK);
+        directTo(props, radial20(), mapWaypoints()[0]);
+        await unit.ticks(CALC_TICK);
+        const start = radial340();
+        moveAircraft(start.lat, start.lon);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 120);
+        await unit.ticks(CALC_TICK);
+        const bearing = fromTo(start, at(world.auw), SIM_EARTH_NM).bearing;
+        const next = destination(start, toward ? bearing : bearing + 180, 0.5);
+        moveAircraft(next.lat, next.lon);
+        await unit.ticks(CALC_TICK);
+        props.userSettings.getSetting('nav4Range').set(10);
+        await showPage(unit, 'NAV', 4);
+        unit.panel.pullScan();
+        await unit.ticks();
+        await scanTo(unit, 0);
+        props.messageHandler.clear();
+        await unit.ticks();
+        return {unit, props, world};
+    }
+
+    /** Steps the pulled knob until the field shows the plan's waypoint of the index */
+    async function scanTo(unit: HeadlessUnit, idx: number): Promise<void> {
+        const page = mainPage(unit).getPage() as Nav4Page;
+        for (let i = 0; i < 12 && page.shownFplIdx() !== idx; i++) {
+            unit.panel.inner(1);
+            await unit.ticks();
+        }
+        expect(page.shownFplIdx()).toBe(idx);
+    }
+
+    const field = (unit: HeadlessUnit) => unit.screen.mapText()[3].substring(17);
+    const shapes = (props: PageProps) => props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident);
+
+    it('shows the arc entry with its suffix in the scan field', async () => {
+        const {unit, props} = await scanUnit();
+        expect(props.memory.flightplans[0].getLegs()[0].arcData).toBeDefined();
+        expect(field(unit)).toBe(LOADED);
+        expect(unit.screen.mapMask()[3].substring(17)).toBe('UUUUUU');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('asks  MOVE? on CLR while moving: the text flashes, the underline stays lit, the Ent prompt shows', async () => {
+        const {unit, props} = await scanUnit();
+        const before = shapes(props);
+        unit.panel.clr();
+        const read = await looks(unit);
+        expect(read.map[3].substring(17)).toBe(' MOVE?');
+        expect(read.litMap[3].substring(17)).toBe('UUUUUU');
+        expect(read.darkMap[3].substring(17)).toBe('uuuuuu');
+        expect(read.text[2].substring(0, 2)).toBe(ENT_PROMPT);
+        expect(shapes(props)).toEqual(before);
+        expect(props.memory.nav4.declutter).toBe(false);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('moves the entry on ENT: the field shows the new ident with its suffix', async () => {
+        const {unit, props, world} = await scanUnit();
+        const entry = props.memory.flightplans[0].getLegs()[0];
+        unit.panel.clr();
+        await unit.ticks();
+        unit.panel.ent();
+        await unit.ticks();
+        const radial = fromTo(at(world.auw), radial340(), SIM_EARTH_NM).bearing;
+        const expected = `D${String(Math.round(radial)).padStart(3, '0')}Ui`;
+        expect(expected).toBe('D340Ui');
+        expect(field(unit)).toBe(expected);
+        expect(props.memory.flightplans[0].getLegs()[0]).toBe(entry);
+        expect(entry.wpt.icaoStruct.ident + 'i').toBe(expected);
+        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('answers No / Intcpt on ENT when the track misses the arc, and the question ends', async () => {
+        const {unit, props} = await scanUnit(false);
+        const before = shapes(props);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(field(unit)).toBe(' MOVE?');
+        unit.panel.ent();
+        await unit.ticks();
+        expect(scratchpad(unit)).toEqual(['  No  ', 'Intcpt']);
+        expect(field(unit)).toBe(LOADED);
+        expect(shapes(props)).toEqual(before);
+        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+    });
+
+    it('answers No / Intcpt at once without a track, and asks nothing', async () => {
+        const {unit, props} = await scanUnit();
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
+        await unit.ticks(CALC_TICK);
+        props.messageHandler.clear();
+        const before = shapes(props);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(scratchpad(unit)).toEqual(['  No  ', 'Intcpt']);
+        expect(field(unit)).toBe(LOADED);
+        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(shapes(props)).toEqual(before);
+        expect(field(unit)).toBe(LOADED);
+    });
+
+    it('withdraws it on a second CLR, an inner click and the knob pushed in', async () => {
+        const {unit, props} = await scanUnit();
+        const before = shapes(props);
+        // A second CLR
+        unit.panel.clr();
+        await unit.ticks();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(field(unit)).toBe(LOADED);
+        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+        expect(props.memory.nav4.declutter).toBe(false);
+        // An inner click ends it and steps nothing
+        unit.panel.clr();
+        await unit.ticks();
+        expect(field(unit)).toBe(' MOVE?');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(field(unit)).toBe(LOADED);
+        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+        // The knob pushed in, and pulled again onto the entry
+        unit.panel.clr();
+        await unit.ticks();
+        unit.panel.pushScan();
+        await unit.ticks();
+        unit.panel.pullScan();
+        await unit.ticks();
+        await scanTo(unit, 0);
+        expect(field(unit)).toBe(LOADED);
+        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(field(unit)).toBe(LOADED);
+        expect(shapes(props)).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ends it on CRSR: the field shows the ident, nothing asks, and an ENT afterwards changes no arc entry', async () => {
+        const {unit, props} = await scanUnit();
+        const before = shapes(props);
+        const entry = props.memory.flightplans[0].getLegs()[0];
+        unit.panel.clr();
+        await unit.ticks();
+        expect(field(unit)).toBe(' MOVE?');
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(field(unit)).toBe(LOADED);
+        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.memory.flightplans[0].getLegs()[0]).toBe(entry);
+        expect(shapes(props)).toEqual(before);
+        expect(field(unit)).toBe(LOADED);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ends it when the scanned waypoint goes', async () => {
+        const {unit, props, world} = await scanUnit();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(field(unit)).toBe(' MOVE?');
+        props.memory.flightplans[0].removeProcedure(KLNLegType.APP);
+        await unit.ticks(CALC_TICK);
+        expect(field(unit)).not.toBe(' MOVE?');
+        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+        // A new load puts an arc entry at index 0 again: it is another leg, and nothing asks
+        await setApproach(props, world.kauw, 'VOR/D 12', 'D104U');
+        await unit.ticks(CALC_TICK);
+        await scanTo(unit, 0);
+        const loaded = props.memory.flightplans[0].getLegs()[0];
+        const ident = shapes(props)[0];
+        expect(loaded.arcData).toBeDefined();
+        expect(field(unit)).not.toBe(' MOVE?');
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.memory.flightplans[0].getLegs()[0]).toBe(loaded);
+        expect(shapes(props)[0]).toBe(ident);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ends it when FPL 0 replaces the entry\'s leg at the same index, with no tick or field read in between', async () => {
+        const {unit, props, world} = await scanUnit();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(field(unit)).toBe(' MOVE?');
+        // A load of FPL 0 (an EFB route) puts another leg object with the same fix at the same index: only the identity of
+        // the leg tells it from the one that was asked about; the ident does not
+        const legs = props.memory.flightplans[0].getLegs();
+        const old = legs[0];
+        const loaded = Object.assign(Object.create(Object.getPrototypeOf(old)), old);
+        legs[0] = loaded;
+        expect(loaded).not.toBe(old);
+        expect(loaded.arcData).toBeDefined();
+        expect(shapes(props)[0]).toBe('D020U');
+        await unit.ticks();
+        expect(field(unit)).not.toBe(' MOVE?');
+        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+        const ident = shapes(props)[0];
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.memory.flightplans[0].getLegs()[0]).toBe(loaded);
+        expect(shapes(props)[0]).toBe(ident);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('does what it did before on CLR on CF12: the declutter toggles, nothing asks', async () => {
+        const {unit, props} = await scanUnit();
+        await scanTo(unit, 1);
+        expect(field(unit)).toBe('CF12  ');
+        expect(props.memory.nav4.declutter).toBe(false);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(props.memory.nav4.declutter).toBe(true);
+        expect(field(unit)).toBe('CF12  ');
+        expect(scratchpad(unit)).not.toContainEqual('Intcpt');
+        expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+    });
+});
+
+describe('NAV 4: ARC and the forced DTK of a DME arc (KLN 89 5-25, 5-26; the trainer, 2026-12-11, report-session-19b.md, A4, A5, F2; design of session 19b, 7.4)', () => {
+    afterEach(() => {
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
+    });
+
+    /** AUW's published variation in this test: 6 degrees east, which the sim stores west positive */
+    const EAST = 6;
+    const at = (facility: { lat: number, lon: number }): Position => ({lat: facility.lat, lon: facility.lon});
+    const fromAuw = (radialTrue: number, nm: number): Position => destination(at(approachWorld().auw), radialTrue, nm);
+    /** `A` of the map's labels, as the trainer showed it (render/map.ts) */
+    const LABEL_A = ['.#.', '#.#', '#.#', '###', '#.#'];
+
+    /**
+     * The approach world with AUW's published variation 6 degrees east, a model variation of 3 degrees west elsewhere, KAUW
+     * VOR/D 12 via D104U loaded 45 NM out on AUW's true 020 radial, where the load puts the entry and activates the arc
+     * leg to CF12, and NAV 4 shown north up at 10 NM, row 3 on the groundspeed
+     */
+    async function arcUnit(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const world = approachWorld();
+        const auw = {...world.auw, magneticVariation: -EAST};
+        const facilities = world.facilities.map(facility => facility === world.auw ? auw : facility);
+        coreSimEnv().magvar = () => -3;
+        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...facilities], position: fromAuw(20, 45)});
+        props.userSettings.getSetting('nav4Range').set(10);
+        props.userSettings.getSetting('nav4Orientation').set('N');
+        props.userSettings.getSetting('nav4Row3').set(0);
+        await setApproach(props, world.kauw, 'VOR/D 12', 'D104U');
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident)).toEqual(['D014U', 'CF12', 'HENNI', 'MA12', 'AUW']);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(1);
+        await showPage(unit, 'NAV', 4);
+        await unit.ticks(2 * CALC_TICK);
+        return {unit, props};
+    }
+
+    /** The radial of the aircraft from AUW, magnetic by AUW's variation, as the trainer's three digits and the degree sign */
+    function expectedRadial(props: PageProps): string {
+        const magnetic = (fromTo(at(approachWorld().auw), here(props), SIM_EARTH_NM).bearing - EAST + 360) % 360;
+        return String(Math.round(magnetic) % 360).padStart(3, '0') + DEGREE;
+    }
+
+    /** Cells 17 to 22 of shifted row 3 */
+    const corner = (unit: HeadlessUnit) => unit.screen.mapText()[3].substring(17);
+    /** The map under cells 17 to 22 of shifted row 3: `ARC` alone, its lit box and its `A` */
+    function arcLabelShown(): boolean {
+        const rows = mapRows();
+        const box = part(rows, 70, 31, 111, 39);
+        const lit = box.flatMap((row, y) => [...row].map((dot, x) => dot === '#' ? [x + 70, y + 31] : null).filter(dot => dot !== null));
+        const xs = lit.map(dot => dot![0]);
+        const ys = lit.map(dot => dot![1]);
+        return lit.length > 0 && Math.min(...xs) === 70 && Math.max(...xs) === 81 && Math.min(...ys) === 33 && Math.max(...ys) === 37
+            && part(rows, 70, 33, 72, 37).join('|') === LABEL_A.join('|');
+    }
+    const boxDark = () => part(mapRows(), 70, 31, 111, 39).every(row => row === '.'.repeat(42));
+
+    async function moveTo(unit: HeadlessUnit, position: Position): Promise<void> {
+        moveAircraft(position.lat, position.lon);
+        await unit.ticks(2 * CALC_TICK);
+    }
+
+    it('shows ARC and the live radial while the arc leg is active, by the VOR\'s published variation (A5)', async () => {
+        const {unit, props} = await arcUnit();
+        expect(expectedRadial(props)).toBe(`014${DEGREE}`);
+        expect(corner(unit)).toBe(`  014${DEGREE}`);
+        expect(arcLabelShown()).toBe(true);
+        // Live: on the true 030 radial 25 NM out
+        await moveTo(unit, fromAuw(30, 25));
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(1);
+        expect(expectedRadial(props)).toBe(`024${DEGREE}`);
+        expect(corner(unit)).toBe(`  024${DEGREE}`);
+        expect(arcLabelShown()).toBe(true);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows it on the leg after the arc and not after the FAF; by a Direct To to CF12 or HENNI, not to MA12 (A4, A5, F2)', async () => {
+        const {unit, props} = await arcUnit();
+        const active = props.memory.nav.activeWaypoint;
+        active.sequenceToNextWaypoint();
+        await unit.ticks(2 * CALC_TICK);
+        expect(active.getActiveWpt()!.icaoStruct.ident).toBe('HENNI');
+        expect(corner(unit)).toBe(`  014${DEGREE}`);
+        expect(arcLabelShown()).toBe(true);
+        // The FAF sequenced: MA12 active
+        active.sequenceToNextWaypoint();
+        await unit.ticks(2 * CALC_TICK);
+        expect(active.getActiveWpt()!.icaoStruct.ident).toBe('MA12');
+        expect(corner(unit)).toBe(' '.repeat(6));
+        expect(boxDark()).toBe(true);
+
+        for (const [idx, shown] of [[1, true], [2, true], [3, false]] as const) {
+            active.directToFlightplanIndex(temporary(here(props)), idx);
+            await unit.ticks(2 * CALC_TICK);
+            expect(corner(unit), `a Direct To to ${idx}`).toBe(shown ? `  014${DEGREE}` : ' '.repeat(6));
+            expect(arcLabelShown(), `a Direct To to ${idx}`).toBe(shown);
+        }
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows it with the entry active within 30 NM of the arc, not beyond (5-25; a call of the design, 7.4)', async () => {
+        const {unit, props} = await arcUnit();
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(here(props)), 0);
+        // 24 NM outside the arc
+        await unit.ticks(2 * CALC_TICK);
+        expect(corner(unit)).toBe(`  014${DEGREE}`);
+        // 29 NM outside and 31 NM outside
+        await moveTo(unit, fromAuw(20, 50));
+        expect(corner(unit)).toBe(`  014${DEGREE}`);
+        await moveTo(unit, fromAuw(20, 52));
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(0);
+        expect(corner(unit)).toBe(' '.repeat(6));
+        expect(boxDark()).toBe(true);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows 000 at north, as the entry names and every bearing of the unit, never 360 or -01 (Review Focus 5; #263)', async () => {
+        const {unit, props} = await arcUnit();
+        // True 5.6 is magnetic 359.6, true 6.4 magnetic 0.4, true 4.4 magnetic 358.4
+        for (const [radialTrue, shown] of [[5.6, '000'], [6.4, '000'], [4.4, '358']] as const) {
+            await moveTo(unit, fromAuw(radialTrue, 25));
+            expect(expectedRadial(props), `true ${radialTrue}`).toBe(shown + DEGREE);
+            expect(corner(unit), `true ${radialTrue}`).toBe(`  ${shown}${DEGREE}`);
+        }
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('gives way to the scan field, and comes back when the knob is pushed in (A5)', async () => {
+        const {unit} = await arcUnit();
+        unit.panel.pullScan();
+        await unit.ticks();
+        expect(corner(unit)).toBe('CF12  ');
+        await unit.ticks(2 * CALC_TICK);
+        expect(corner(unit)).toBe('CF12  ');
+        expect(boxDark()).toBe(true);
+        unit.panel.pushScan();
+        await unit.ticks();
+        expect(corner(unit)).toBe(`  014${DEGREE}`);
+        await unit.ticks(2 * CALC_TICK);
+        expect(arcLabelShown()).toBe(true);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows no radial while the map draws nothing: without a fix, and in TK up without a track; the scan field as before', async () => {
+        const {unit, props} = await arcUnit();
+        expect(corner(unit)).toBe(`  014${DEGREE}`);
+        // TK up at rest: no track, no map (the trainer, F7); NAV 4 shown stays shown
+        props.userSettings.getSetting('nav4Orientation').set('TK');
+        await unit.ticks(2 * CALC_TICK);
+        expect(mapRows().every(row => row === '.'.repeat(112))).toBe(true);
+        expect(corner(unit)).toBe(' '.repeat(6));
+        props.userSettings.getSetting('nav4Orientation').set('N');
+        await unit.ticks(2 * CALC_TICK);
+        expect(corner(unit)).toBe(`  014${DEGREE}`);
+        // Without a fix
+        loseFix(props);
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.gps.isValid()).toBe(false);
+        expect(mapRows().every(row => row === '.'.repeat(112))).toBe(true);
+        expect(corner(unit)).toBe(' '.repeat(6));
+        // The scan field shows and goes as before
+        unit.panel.pullScan();
+        await unit.ticks();
+        expect(corner(unit)).toBe('CF12  ');
+        unit.panel.pushScan();
+        await unit.ticks();
+        expect(corner(unit)).toBe(' '.repeat(6));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('shows nothing in OBS mode, and row 3 is not forced there', async () => {
+        const {unit, props} = await arcUnit();
+        unit.panel.obs();
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(corner(unit)).toBe(' '.repeat(6));
+        expect(row3(unit)).toBe('>  0kt');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('forces DTK while ARC shows, the setting with it; CLR and the inner knob do nothing (A4)', async () => {
+        const {unit, props} = await arcUnit();
+        expect(row3(unit).substring(0, 3)).toBe(`>${LABEL_DTK}`);
+        expect(props.userSettings.getSetting('nav4Row3').get()).toBe(3);
+        unit.panel.crsr();
+        unit.panel.outer(-2);
+        await unit.ticks();
+        const dtk = row3(unit);
+        for (let i = 0; i < 3; i++) {
+            unit.panel.clr();
+            await unit.ticks();
+            expect(row3(unit)).toBe(dtk);
+        }
+        unit.panel.inner(1);
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(row3(unit)).toBe(dtk);
+        expect(props.userSettings.getSetting('nav4Row3').get()).toBe(3);
+        expect(props.memory.nav4.declutter).toBe(false);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('stays on DTK afterwards, and CLR cycles again (A4, medium)', async () => {
+        const {unit, props} = await arcUnit();
+        const active = props.memory.nav.activeWaypoint;
+        active.sequenceToNextWaypoint();
+        active.sequenceToNextWaypoint();
+        await unit.ticks(2 * CALC_TICK);
+        expect(corner(unit)).toBe(' '.repeat(6));
+        expect(row3(unit).substring(0, 3)).toBe(`>${LABEL_DTK}`);
+        unit.panel.crsr();
+        unit.panel.outer(-2);
+        await unit.ticks();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(row3(unit)).toBe('>  0kt');
+        expect(props.userSettings.getSetting('nav4Row3').get()).toBe(0);
         expect(unit.errors).toEqual([]);
     });
 });

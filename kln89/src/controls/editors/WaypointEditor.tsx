@@ -26,6 +26,12 @@ export interface WaypointEditorOptions {
      */
     suffix?: () => string;
     /**
+     * Whether the suffix stays lit while the ident flashes under the cursor: OTH 3's destination (`MA12m`, only `MA12`
+     * flashing; the KLN 89 trainer, 2026-12-11). False when not given: the suffix is part of the field's text and flashes
+     * with it (the Direct To page's default)
+     */
+    steadySuffix?: boolean;
+    /**
      * The five cells of the closed field without a value; five blanks when not given (the underscores of INT 2). A
      * function is read at each display tick (CAL 1's `P.Pos` or `_____`)
      */
@@ -126,6 +132,8 @@ export class WaypointEditor implements Field {
     private readonly beforeRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly activeRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
     private readonly afterRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
+    /** The steady suffix of the closed field and the cells after it (WaypointEditorOptions.steadySuffix) */
+    private readonly suffixRef: NodeReference<HTMLSpanElement> = FSComponent.createRef<HTMLSpanElement>();
 
     constructor(private readonly props: PageProps, private readonly options: WaypointEditorOptions) {
     }
@@ -135,17 +143,27 @@ export class WaypointEditor implements Field {
         return this.open || this.awaiting;
     }
 
-    /** The text of the closed field */
-    private closedText(): string {
+    /**
+     * The closed field's text in two parts: the cells that flash under the cursor, and a steady suffix with the cells
+     * after it (WaypointEditorOptions.steadySuffix), else an empty second part
+     */
+    private closedParts(): [string, string] {
         const value = this.options.value();
         if (value !== null) {
             const ident = value.icaoStruct.ident;
-            const withSuffix = ident + (this.options.suffix?.() ?? '');
-            //A five-letter ident keeps its cells and the suffix gives way (a call: the trainer showed no such default)
-            return (withSuffix.length <= CELLS ? withSuffix : ident).padEnd(CELLS, ' ').substring(0, CELLS);
+            const suffix = this.options.suffix?.() ?? '';
+            const withSuffix = ident + suffix;
+            if (withSuffix.length > CELLS) {
+                //A five-letter ident keeps its cells and the suffix gives way (a call: the trainer showed no such default)
+                return [ident.padEnd(CELLS, ' ').substring(0, CELLS), ''];
+            }
+            if (this.options.steadySuffix === true && suffix !== '') {
+                return [ident, suffix.padEnd(CELLS - ident.length, ' ')];
+            }
+            return [withSuffix.padEnd(CELLS, ' '), ''];
         }
         const empty = this.options.empty;
-        return typeof empty === 'function' ? empty() : (empty ?? BLANK);
+        return [typeof empty === 'function' ? empty() : (empty ?? BLANK), ''];
     }
 
     /** Whether the closed field presents its value (WaypointEditorOptions.presented) */
@@ -154,23 +172,29 @@ export class WaypointEditor implements Field {
     }
 
     public render(): VNode {
+        const [main, steady] = this.closedParts();
         return (<span>
-            <span ref={this.beforeRef} class={this.isPresented() ? 'inverted' : this.isFocused ? 'underlined' : ''}>{this.closedText()}</span>
+            <span ref={this.beforeRef} class={this.isPresented() ? 'inverted' : this.isFocused ? 'underlined' : ''}>{main}</span>
             <span ref={this.activeRef}></span>
             <span ref={this.afterRef}></span>
+            <span ref={this.suffixRef} class={this.isFocused ? 'underlined' : ''}>{steady}</span>
         </span>);
     }
 
     public tick(blink: boolean): void {
-        if (!TickController.checkRef(this.beforeRef, this.activeRef, this.afterRef)) {
+        if (!TickController.checkRef(this.beforeRef, this.activeRef, this.afterRef, this.suffixRef)) {
             return;
         }
-        const [before, active, after] = this.open
-            ? [this.cells.substring(0, this.cursor), this.cells.charAt(this.cursor), this.cells.substring(this.cursor + 1)]
-            : [this.closedText(), '', ''];
+        const [main, steady] = this.closedParts();
+        const [before, active, after, suffix] = this.open
+            ? [this.cells.substring(0, this.cursor), this.cells.charAt(this.cursor), this.cells.substring(this.cursor + 1), '']
+            : [main, '', '', steady];
         WaypointEditor.show(this.beforeRef.instance, before);
         WaypointEditor.show(this.activeRef.instance, active);
         WaypointEditor.show(this.afterRef.instance, after);
+        WaypointEditor.show(this.suffixRef.instance, suffix);
+        //The steady suffix keeps its underline and its letter lit on the dark tick (the trainer, 2026-12-11: only MA12 flashed)
+        this.suffixRef.instance.classList.toggle('underlined', this.isFocused && !this.open && suffix !== '');
 
         //A presented value is in reverse video and goes dark as a whole, as the approval's ident (the trainer, 2026-12-06)
         const presented = this.isPresented();

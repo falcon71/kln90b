@@ -289,7 +289,7 @@ design says that it is one.
 | 17 | Airspace alerting and the message audit | done, 2026-12-10 |
 | 18 | Loading approaches | done, 2026-12-10 |
 | 19a | Flying approaches: the modes, the messages and the Direct To | done, 2026-12-10 |
-| 19b | Flying approaches: DME arcs, NAV 4 and OTH 3 | open |
+| 19b | Flying approaches: DME arcs, NAV 4 and OTH 3 | done, 2026-12-11 |
 | 20 | SID and STAR | open |
 | 21 | Flight plan mirror and EFB route | open |
 | 22 | The unit's own identity and release preparation | open |
@@ -2151,7 +2151,7 @@ built text is the program's. A "Where" names a file of `kln89/src/`, or of the c
 | `Position of _____` / `_____ has Changed`, `Positions of Other` / `WPTs Have Changed` | not possible | the stored plans and the last active waypoint keep no position, so a moved waypoint cannot be found (design of sessions 10 and 11); the KLN 90B has neither |
 | `Press ALT To Set Baro` | built (19a) | the core's `data/ApproachMessages.ts`, the text in `KLN89BCore.ts`; the arming |
 | `Press GPS APR for NAV` | built (19a) | the core's `data/ReceiverIntegrityMessages.ts`, the text in `KLN89BCore.ts`; the navigation flagged in approach active; `for` as the program and B-5 write it, where 5-29 has `For` |
-| `RAIM Not Available` / `APR Mode Inhibited` / `Predict RAIM on OTH 3` | built (19a) | the core's `data/ReceiverIntegrityMessages.ts`, the text in `KLN89BCore.ts`; the gate of approach active refused; OTH 3 comes with session 19b |
+| `RAIM Not Available` / `APR Mode Inhibited` / `Predict RAIM on OTH 3` | built (19a) | the core's `data/ReceiverIntegrityMessages.ts`, the text in `KLN89BCore.ts`; the gate of approach active refused; OTH 3 with its prediction built in session 19b (`pages/Oth3Page.tsx`) |
 | `RAIM Not Available` / `Cross Check Position` | built (17) | the core's `data/ReceiverIntegrityMessages.ts`, the text in `KLN89BCore.ts` |
 | `RAIM Position Error` / `Cross Check Position` | failure system | a faulty satellite |
 | `RCVR HW Error: XXXX` | failure system | the receiver |
@@ -2173,10 +2173,10 @@ built text is the program's. A "Where" names a file of `kln89/src/`, or of the c
 | `Dup` / `Ident` | built (4) | `controls/selects/WaypointSelector.tsx` |
 | `Fpl Is` / `Full` | built (10, 11) | `controls/FlightplanList.tsx` |
 | `Invald` / `Add`, `Invald` / `Del` | built (18) | `controls/FlightplanList.tsx`, an approach row of FPL 0 |
-| `Invald` / `Ent` | built (2) | `controls/editors/DateEditor.tsx`, the dates of SET 2 and CAL 8; no other entry of the unit can be invalid |
+| `Invald` / `Ent` | built (2, 19b) | `INVALID_ENTRY_MESSAGE` of `controls/editors/DateEditor.tsx`: the dates of SET 2 and CAL 8, and on OTH 3 an ident nothing has (19b) |
 | `No Act` / `Wpt` | built (13) | `KLN89BCore.ts` |
 | `No Apr` / `In Fpl` | built (19a) | `KLN89BCore.ts`, the GPS APR switch without an approach in FPL 0 |
-| `No` / `Intcpt` | session 19b | a DME arc |
+| `No` / `Intcpt` | built (19b) | `NO_INTERCEPT` of `controls/FlightplanList.tsx`, also posted by `pages/Nav4Page.tsx`: CLR on a DME arc's entry without a track, or ENT on `MOVE?` when the track meets no arc (the core's `moveArcEntry`) |
 | `No` / `Nrst` | built (7a, 7b) | `pages/NearestMenuPage.tsx` |
 | `NoSuch` / `Wpt` | built (4) | `pages/startup/InitializationPage.tsx`, drawn by the page; every other untyped ident field creates a user waypoint for an unknown ident |
 | `Remrks` / `Full` | built (5) | `pages/RemarkRows.ts` |
@@ -2192,6 +2192,7 @@ shows)
 | `Outside Auto Magvar` / `Coverage Area` | not built | the trainer lists `Magnetic Var Invalid` outside the coverage and never this one (2026-12-10), which the unit already does (ruling R8, above) |
 | `Turn Anticipation is` / `disabled for XXXXX` | session 20 | presumably a fly-over waypoint of a SID or STAR; checked then |
 | `Using Emergency Battery` | failure system | the power hardware |
+| `No RAIM Function` / `In This Unit` | not built | OTH 3's text of the KLN 89 without the B, which this unit is not (design of session 19b, section 8.6) |
 | `InvVnv` / `Wpt` (scratchpad) | not built | found by the audit; no page of the guide raises it, and ALT 2 takes its waypoint from FPL 0 by the knob, so no entry is invalid |
 | `Invald` / `Freq` (scratchpad) | not built | found by the audit; no page of the KLN 89 takes a frequency entry |
 | `Airspace Alert` and `Inside SUA` with `See XXXX freq-PressCLR` | not built | the controlling facility and the CLR jump, a non-goal (#210) |
@@ -2477,6 +2478,115 @@ Against the plan and the roadmap's block:
 
 ### 19b. Flying approaches: DME arcs, NAV 4 and OTH 3
 
+**Done 2026-12-11** on the branch `kln89-session-19b`. The design is
+[docs/superpowers/specs/2026-12-11-session-19b-arcs-nav4-oth3-design.md](superpowers/specs/2026-12-11-session-19b-arcs-nav4-oth3-design.md),
+the plan [docs/superpowers/plans/2026-12-11-session-19b-arcs-nav4-oth3.md](superpowers/plans/2026-12-11-session-19b-arcs-nav4-oth3.md),
+and [docs/architecture.md](architecture.md) describes what was built (Core 1, Core 2, Core 12 to 14, UI 8, UI 9, UI 13
+and Part 3). The core changed first, each change a commit of its own:
+
+- **The cut and the move of `moveArcEntry`:** the KLN 90B's function lost its status line text and its `Sensors`: it
+  takes the core's `NavGps` and returns its outcome (`moved`, `noIntercept` or `gone`, the leg no longer an arc's
+  entry), and its two callers publish `NO INTRCEPT` on `noIntercept`, as the function did. It then moved to
+  `klncore/src/data/flightplan/ArcEntryMove.ts`, with core tests of its outcomes over the arc of
+  `klncore/testing/navdata/arcRoute.ts`, a fixture taken out of `ActiveWaypoint.test.ts`.
+- **The RAIM prediction series** (`klncore/src/gps/RaimPredictionSeries.ts`): the seven predictions of a RAIM
+  prediction, the ETA less 15 minutes to the ETA plus 15 in steps of 5, one `predictRaim` per calculation tick, so that
+  no tick runs more than one. Each unit builds one over its receiver's prediction context, ticks it right after its
+  inputs and hands it to its pages as `raimSeries`; the page that shows starts its own series.
+- **STA 5 on the series** (`fixes #589`, the maintainer's decision): it starts the series where it scheduled its timer,
+  keeps its 10 s and its `COMPUTING`, and shows the bars once the 10 s are up and the series is done.
+
+The KLN 89 then has `MOVE?` on a DME arc's entry in FPL 0 (`controls/FlightplanRow.tsx`, `controls/FlightplanList.tsx`)
+and in NAV 4's scan field (`pages/Nav4Page.tsx`), and `No` / `Intcpt` at once without a track; NAV 4's drawing of an
+approach (`controls/map/Nav4Map.tsx`: the arc, dashed before its entry, no line from the missed approach point on, a
+Direct To's legs up to it), AUTO without the leg after the MAP, and `ARC` with the live radial and the forced DTK of row
+3 while the arc is flown (`data/ArcRadial.ts`, `controls/Nav4Row3Field.tsx`); OTH 3 with its RAIM prediction
+(`pages/Oth3Page.tsx`, `data/RaimIntervals.ts`), for which `WaypointEditor` got the option `steadySuffix` and
+`TimeEditor` the option `colon`; and flight tests of the arc approach (`test/flight/DmeArc.test.ts`). Against the plan
+and the roadmap's block:
+
+- **For the maintainer at the close:**
+    - **The released KLN 90B** changes in one place a pilot can see: STA 5's bars come in the next display tick after
+      its 10 s, up to 250 ms later than before, because the page waits for the series as well (#589). Its other
+      commits are the cut and the move. Its tests passed unchanged but for their imports, `dmeArc.test.ts`'s four
+      `toBe(true)` that the return type made `toBe('moved')` (ruling R3), three STA 5 tests whose spy now stands before
+      the page's start, their timing setup only (R2), and `KLN90BCore.init.test.ts`, which lists `raimSeries` in the
+      props and in the tick order.
+    - **Two bugs of the core, in both units,** found by the session's checks and filed, each pinned by an `it.fails` in
+      `klncore/test/unit/data/navdata/NavCalculatorArc.test.ts`, not fixed: **#590**, with turn anticipation off a DME
+      arc with more than 180 degrees ahead sequences its end fix at once (the engine's TO/FROM splits at 90 degrees in
+      `tickWithoutTurn`); and **#591**, with turn anticipation on an arc's end fix is sequenced at once when more than
+      180 degrees less the turn at the end fix lie ahead, since the bisector of that turn is taken as a straight line.
+      The published KAUW D104U arc, 164 degrees from its start with a turn of 90 degrees onto the final, cannot be
+      flown from its start: the flights start on AUW's 020 radial, 80 degrees of arc (ruling R7).
+    - **The TO/FROM output on an arc** stays on the bearing to the active waypoint, the arc's end fix (the maintainer's
+      decision; A-1 draws the bearing straight to the waypoint): the angle to the arc's tangent is half the arc still
+      to fly, so the output shows TO with less than 170 degrees ahead, neither between 170 and 190, and FROM beyond.
+      The flights hold TO along the KAUW arc.
+    - **`ARC`'s radial reads `000` at north**, not the plan's `360` (ruling R4): the design has it as the entry's name
+      takes it, and `roundBearing` gives `000` there by design (#263). One line of `arcRadialText` and its test if the
+      maintainer wants `360`.
+    - **The map's labels are bare idents** (the trainer, high): the roadmap's line that the guide's figures show the
+      suffixes on them was wrong. Only the scan field shows a suffix, now that of every approach waypoint.
+    - **The trainer once drew no line after a Direct To to the MAP**; the unit draws the Direct To's line there too, one
+      rule for every target (design section 7.1).
+    - **Nothing was seen in the sim:** the arcs, NAV 4 and OTH 3 rest on the trainer, the guide and the tests.
+    - **The calls of the session to check** are in "Left for later" ("No source: the calls of session 19b"). The ones a
+      pilot meets first: `ARC` and the forced DTK already while the entry is active within 30 NM of the arc's circle,
+      row 3 staying on the DTK after the arc, and OTH 3's result, which the trainer could never show.
+- **The maintainer's decisions of the session** (the brainstorming of 2026-12-11, design section 3): approach A,
+  `moveArcEntry` and the RAIM prediction series in the core; STA 5 spreading its predictions as OTH 3 does, filed as
+  #589 and fixed in the session; and the TO/FROM output kept on the bearing to the active waypoint.
+- **The rulings of the build** (the ledger of the session): the trainer check of the session and its follow-up copied
+  into the repository by the controller (R1); the existing STA 5 tests changed in their timing setup only, never in an
+  assertion (R2); `toBe('moved')` in `dmeArc.test.ts` (R3); `000` at north (R4); a Direct To to the arc's entry draws
+  the arc leg with its dashed part, which marks where the published arc starts, as the trainer drew it whenever it
+  drew the arc (R5); OTH 3 dashes the ETA when it is built without one (the record of 2026-11-25) and keeps what it
+  shows while it is shown and the ETE goes (the reading of 2026-12-11), both at once (R6); the bisector bug an issue
+  and a pin, and the flights on the 020 radial (R7); the course message after a load with an arc can only stay quiet,
+  since a load moves a pilot's Direct To only to the approach's copy of an adjacent duplicate, which an arc's entry
+  never is, so flight 3 holds that nothing posts at the load and session 19a's render test the positive case (R8).
+- **Other changes to the plan:** NAV 4's drawing context is built again whenever the projection's range changes,
+  because the core's context takes the resample distance of an arc from the range it is built at, and NAV 4 built it
+  once, which would have drawn every arc as its chord. `ARC` and the radial show only while the map draws
+  (`isMapDrawn`: a fix and a direction up), row 3 stays forced by `shownArc` alone. "Within 30 NM of the arc" is the
+  distance to the arc's whole circle. `ARC` is lit in map columns 70 to 81, not to 82, since the label font's `C` is
+  three columns wide. NAV 4's scan field shows the suffix of every approach waypoint, and CRSR and an inner click end
+  its question too. OTH 3 needed the two editor options above; `INVALID_DATE_MESSAGE` became `INVALID_ENTRY_MESSAGE`,
+  which SET 2, CAL 8 and OTH 3 share, since an ident nothing has gives `Invald` / `Ent` on OTH 3; and OTH 3 cancels its
+  series when it goes. OTH 3 was the last placeholder of its type, so the placeholder tests moved to APT 7, the one
+  left.
+- **Existing tests changed:** on the KLN 90B those above, and its `NavCalculator.test.ts` (an import and a comment); in
+  the core `ActiveWaypoint.test.ts` (its arc fixture taken out). On the KLN 89 `FplApproach.test.ts` (CLR on the arc's
+  entry without a track gives `No` / `Intcpt`, where it gave `Invald` / `Del`), `PageTrees.test.ts` (the stub's
+  `modeController`, OTH 3 built, `raimSeries` in the props), and `Cursor.test.ts`, `PageSelection.test.ts` and
+  `PageStacks.test.ts` (the placeholder they use, APT 7 in place of OTH 3).
+- **"Left for later" under session 19b:** every entry is done. The TO/FROM band stays on the bearing to the active
+  waypoint and is held in flight (`test/flight/DmeArc.test.ts`); NAV 4 draws the arc with its dashed part and nothing
+  from the MAP on (`Nav4Map.test.ts`), and its labels stay bare, the entry's line on the suffixes being wrong; `MOVE?`
+  and `No` / `Intcpt` are built on FPL 0 and NAV 4 (`FplApproach.test.ts`, `Nav4Page.test.ts`, `DmeArc.test.ts`); OTH 3
+  is built (`Oth3Page.test.ts`, `RaimIntervals.test.ts`); the course message posts at the leg changes onto the arc and
+  off it, never along it, and nothing at a load (`DmeArc.test.ts`, R8). New entries: the calls of the session, its open
+  trainer questions and its untested paths.
+- **The trainer check of the session** (2026-12-11): in [the trainer record](../../docs/kln89-trainer-record.md) (the
+  block of session 19b), before the design, with its report `docs/kln89-trainer-data/2026-12-11/report-session-19b.md`,
+  which has every screen with its cells and pixels, and a follow-up on FPL 0's `MOVE?` and the Direct Tos on NAV 4. It
+  found the bare labels, the arc's drawing, no line from the MAP on, when `ARC` and the forced DTK show, AUTO down to
+  1 NM, `MOVE?` on both pages and OTH 3's fields (high). The trainer simulates no satellites, so OTH 3's result rests
+  on the guide's figures 5-29 and 5-30.
+- **The tick cost** (a throwaway benchmark in Node on the maintainer's PC): `predictRaim` on the unit's real prediction
+  context, 1000 calls over six places and a day of times: the cold first call 0.39 ms, p99 0.11 ms, the worst 1.29 ms,
+  12.9 ms at the bar of 10 times, under one frame of 30 fps (33 ms); the series runs one per calculation tick, for OTH 3
+  or STA 5. NAV 4's redraw with the KAUW arc in view, 300 redraws: p99 0.29 ms, the worst 0.70 ms, 7.0 ms at 10 times;
+  by range the smallest, 1 NM, costs most (its worst 2.0 ms), since the arc off the map is resampled finely. OTH 3
+  allocates a little in each display tick (the future legs, the times), negligible against the bar.
+- **Done when:** `test/flight/DmeArc.test.ts` flies KAUW `VOR/D 12` by its arc from AUW's 020 radial to the missed
+  approach point (the intercept at the load, `ARC` and the forced DTK, ARM at 30 NM, the turn onto the arc, TO along
+  it, the turn at CF12, ACTV before the FAF, the MAP), `MOVE?` on a heading toward the arc with the new intercept flown,
+  and the course message; render tests hold `MOVE?` and `No` / `Intcpt` on FPL 0 and NAV 4, NAV 4 with an approach and
+  OTH 3. The arc is not flown from its published start (#591).
+- **The calls of the session** are in "Left for later" ("No source: the calls of session 19b").
+
 **Goal:** the DME arcs, the map of an approach and the RAIM prediction: what block 19 had and session 19a left out
 (design of session 19a, section 2).
 
@@ -2484,8 +2594,9 @@ Against the plan and the roadmap's block:
   approach), 5-27 and 5-28 (OTH 3, the RAIM prediction).
 - **Builds:** the DME arcs: `MOVE ?` on the arc's entry in FPL 0 and on NAV 4, `No` / `Intcpt` (C-1), the intercept's
   recomputation and the core's `moveArcEntry`; NAV 4's approach drawing (the arc drawn, dashed before its entry, no
-  lines past the missed approach point, the suffixes on the labels, `ARC` and the forced DTK of row 3, AUTO down to
-  1 NM); OTH 3 with its RAIM prediction, which `APR Mode Inhibited` already names; the TO/FROM band on an arc; the
+  lines past the missed approach point, the labels with bare idents (the trainer, 2026-12-11; this line first read
+  suffixes into the guide's figures), `ARC` and the forced DTK of row 3, AUTO down to 1 NM); OTH 3 with its RAIM
+  prediction, which `APR Mode Inhibited` already names; the TO/FROM band on an arc; the
   course message after a load where an arc is concerned.
 - **Starts from:** the KLN 90B's `moveArcEntry` and its FPL 0 and NAV 4 pages of an arc, `GpsSolution.ts` (the
   prediction), `pages/left/Sta5Page`, `klncore/testing/gps/predictionStub.ts`, session 19a's flight tests and the
@@ -2596,23 +2707,6 @@ issue.
 ### Unfinished work
 
 What a session could not finish, under the session that will take it.
-
-**Session 19b:**
-
-- The TO/FROM band is taken from `bearingToActive`, the bearing to the active waypoint, while the autopilot's bearing
-  is `bearingForAP`, which differs only on a DME arc (the DTK there). Check on an arc which bearing the real unit's
-  TO/FROM output follows; no test can tell the two before DME arcs exist (the review of session 9).
-- NAV 4 draws an approach as it draws every leg of FPL 0: a DME arc as a straight line from its entry to its end fix,
-  and the missed approach as straight legs past the missed approach point (design of session 18, section 9a). The
-  guide's approach figures of NAV 4 (5-13, 5-17, 5-20) also show the suffixes on the map's labels, which the map does
-  not draw yet (the build of session 18).
-- `MOVE ?` on a DME arc's entry (5-22 to 5-27; the KLN 90B's `moveArcEntry`): until then CLR on the entry's row of
-  FPL 0 gives `Invald` / ` Del ` as on any approach row (design of session 18, section 2;
-  `controls/FlightplanList.tsx`), and the entry stays the intercept computed at the load.
-- `RAIM Not Available` / `APR Mode Inhibited` / `Predict RAIM on OTH 3` names OTH 3, which is a placeholder until this
-  session builds it with its RAIM prediction (design of session 19a, section 7.2).
-- The course message after an approach's load as far as a DME arc is concerned (a non-goal of the design of session
-  19a, section 2): session 19a holds the load's course message with approaches of fixes only (`ApproachLoad.test.ts`).
 
 **Session 20:**
 
@@ -3062,6 +3156,35 @@ fly-over page's title `Used as:`, the program's one string for both pages, where
 five-letter approach ident in the Direct To field keeping its five cells and dropping the suffix; and a blank Direct
 To default past the missed approach point when nothing follows it in FPL 0.
 
+**No source: the calls of session 19b** (design, sections 6 to 8 and 16, the ledger of the build and the build). They
+stay as built until a source says otherwise: `No` / `Intcpt` without a track decided by the track the recomputation
+takes (`getTrackTrueRespectingGroundspeed`), so that the two never disagree; NAV 4's question ended by a second CLR,
+CRSR, the knob pushed in and an inner click, which steps nothing; FPL 0's question held as the leg, so that an edit of
+FPL 0 that keeps the arc entry's leg leaves it open; the core's dashes (3 lit, 3 dark) where the trainer's ran 6 to 14
+dots with gaps of 4 to 7 and no rule was found; a Direct To to the arc's entry drawing the arc leg with its dashed part
+(ruling R5 of block 19b), and a Direct To to the MAP drawing its line, where the trainer once drew none; AUTO without
+the leg after the MAP while the MAP is active; `ARC` and the forced DTK also while the entry is active and the aircraft
+within 30 NM of the arc's whole circle (5-25; the trainer's load activated the arc leg at once); with two arcs in a
+row, the arc whose end fix is active first, then the entry of the next within 30 NM, then the arc two legs back; the
+radial by the VOR's published variation, `000` at north (R4), and `---` without a fix or on the VOR; `ARC` and the
+radial hidden while the map draws nothing, row 3 forced still; row 3 staying on the DTK after the arc (one medium
+reading); OTH 3's destination without the use page or a creation, an ident nothing has giving `Invald` / `Ent` and the
+old value kept; only the ident of OTH 3's destination flashing, the suffix lit (`steadySuffix`), while the Direct To
+page's suffix flashes with its ident as before; the default destination following the engine only while an ETE
+exists, else kept, a dashed ETA filling in once an ETE exists; the default ETA kept to the millisecond for the
+2-minute rule of #473, shown and predicted at the minute; a direct ETA only above 2 kt, the KLN 90B's; an entered ETA
+in the current minute counting as today; the ETA dashed where NAV 3 dashes it; `RAIM Info` / `Not Available` without a
+destination or an ETA; the intervals' cells and hours (`%2u`), from figures 5-29 and 5-30; a new series back on the
+first screen; a change of the zone starting no series; the fields on the first screen only, a later screen with
+`Leg` as its one stop and rows 2 and 3 blank after an odd last interval; OTH 3 in the page tree whatever the approval;
+and OTH 3 cancelling its series when it goes.
+
+**No source: open trainer questions of session 19b.** Worth a look when the trainer is at hand: why ENT on FPL 0's
+`MOVE?` gave `No` / `Intcpt` twice at 7 to 9 NM outside the arc, with the entry kept, where it moved the intercept at
+about 3 NM (the follow-up); whether the trainer's missing line after a Direct To to the MAP was a reading past the MAP
+(one reading); and whether row 3 stays on the DTK after every arc (one run). OTH 3's result cannot be read there: the
+trainer has no satellites.
+
 **No session: a test.**
 
 - No test runs a scan step whose scan list rejects. By the code the error reaches the error page and the next step
@@ -3281,6 +3404,23 @@ To default past the missed approach point when nothing follows it in FPL 0.
       the unit harness only.
     - KRAC `RNAV 04` of the approach world gives its IAF a hold by the database pattern of an `IF` and an `HF` leg, as
       the core's `SidStar.test.ts` has it (#219); whether the sim's navdata flags a hold this way is not verified.
+- Session 19b's untested paths (the reviews of 2026-12-11):
+    - The core's `RaimPredictionSeries`: a `predictRaim` that throws would stall the series on the same sample, a
+      rejected `awaitInit` leaves it never running (STA 5's wait had no catch either), and the position of a sample is
+      asserted for the first and the last sample only.
+    - The KLN 90B's Super NAV 5 publishing `NO INTRCEPT` on `noIntercept` was held by no mutation at the final review;
+      a test of `SuperNav5DirectToSelector.test.ts` holds it now. STA 5 does not cancel the series when it is left, which
+      the next start discards.
+    - FPL 0's `MOVE?` ended by a key of keyboard mode has no test. Held at the final review: its end by CRSR on FPL 0
+      and on NAV 4, and the drop in the display tick when the approach is removed (the Ent prompt gone too). OTH 3's
+      refresh on a changed suffix alone has no test: the engine finds a Direct To's facility in FPL 0 and keeps the
+      approach copy, so the test world has no bare copy of the same facility.
+    - NAV 4's test of the question ended by a replaced leg replaces the leg in the array `getLegs()` returns, so it
+      would
+      go blind if `getLegs()` returned a copy.
+    - NAV 4's drawing context rebuilt by the projection's range rather than the map's survives a mutation alone: the
+      orientation changes the arcs' resample distance by a factor of 1.45, which lights no other pixel on the grid.
+    - The flights fly the arc from AUW's 020 radial, not from its published start, because of #591.
 - Matters of both units from the reviews of session 17 are GitHub issues, each pinned by an `it.fails` in
   `klncore/test/unit/data/navdata/AirspaceAlert.test.ts`: #584 (the alert stops for good after one failed search, and
   with it the area searches of #573) and #585 (an answer that comes after the alert was switched off still posts).
@@ -3692,3 +3832,19 @@ work in that area next, if one will.
       arms within 30 NM by itself and hid a wrong mode after OBS in ACTV, and a retry restored at an arbitrary moment
       hid a wrong period. Check a state at once and again after a calculation, and time a retry from the check it
       follows.
+- **2026-12-11,** the close of session 19b: block 19b done. The plan changed in four places: NAV 4's drawing context
+  is built again at a change of the range, without which every arc was its chord; `ARC`'s radial reads `000` at north,
+  where the plan had `360` (R4); OTH 3's refusal of an unknown ident shares the scratchpad of the dates, renamed
+  `INVALID_ENTRY_MESSAGE`; and the flights start on the 020 radial, because the arc cannot be flown from its start
+  (#591). The block's line that the guide's figures show suffixes on NAV 4's labels was wrong and is corrected (the
+  trainer). The audit table of block 17 marks `No` / `Intcpt` built and has OTH 3's `No RAIM Function` as not built.
+  Every entry of "Left for later" under session 19b is done; new entries are the calls of the session, its open trainer
+  questions and its untested paths. Two bugs of the core went to GitHub, #590 and #591, each with a pin; #589 was filed
+  and fixed in the session. Learned:
+    - A check the design asked for, the engine's TO/FROM on a long arc, found #590, and a flight's starting point on the
+      guide's picture found #591: the published arc is a case no test had flown. When a flight has to move to pass,
+      the reason becomes an issue and a pin first, and the flight's comment names it.
+    - A premise of the plan about a format needs the code read: the plan took `360` for the north radial from the
+      entry's name, which `roundBearing` gives as `000` by design (#263).
+    - A mutation of a map is judged by the pixels it changes: the context rebuilt by the map's range lit the same
+      pixels as by the projection's, so it is named equivalent with its reason, not taken for a pass.
