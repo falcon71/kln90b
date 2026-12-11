@@ -9,6 +9,7 @@ import {
     mainPage,
     NAV1_EMPTY,
     NoBarTestPage,
+    PlaceholderTestPage,
     poweredUnit,
     ScanTestPage,
     ScreensTestPage,
@@ -31,11 +32,10 @@ async function flashCycle(unit: HeadlessUnit): Promise<{ text: string[], mask: s
     return reads;
 }
 
-/** A powered unit on APT 7, a placeholder page, with the cursor on its field */
-async function onApt7WithCursor(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+/** A powered unit with the placeholder test page pushed over NAV 1, with the cursor on its field */
+async function onPlaceholderWithCursor(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
     const {unit, props} = await poweredUnit();
-    unit.panel.outer(-6);
-    unit.panel.inner(-2);
+    await showTestPage(unit, new PlaceholderTestPage(props));
     unit.panel.crsr();
     await unit.ticks();
     expect(unit.screen.text()[3]).toBe('*CRSR*|                ');
@@ -58,8 +58,8 @@ describe('the overlay stack', () => {
     });
 
     it('shows the frame again when it is popped, with the same page and the cursor still on', async () => {
-        const {unit, props} = await onApt7WithCursor();
-        const apt7 = unit.screen.text();
+        const {unit, props} = await onPlaceholderWithCursor();
+        const placeholder = unit.screen.text();
         await showOverlayTestPage(unit, new FullScreenTestPage(props));
         expect(unit.screen.text()).toEqual(FULL_SCREEN_ROWS);
 
@@ -68,7 +68,7 @@ describe('the overlay stack', () => {
         expect(mainPage(unit).getOverlayPage()).toBeNull();
         const reads = await flashCycle(unit);
         for (const read of reads) {
-            expect(read.text).toEqual(apt7);
+            expect(read.text).toEqual(placeholder);
         }
         expect(reads.map(read => read.mask[2]).sort()).toEqual([
             '........UUUUUUUUUUUUU..', '........UUUUUUUUUUUUU..', '........UUUUUUUUUUUUU..', '........uuuuuuuuuuuuu..',

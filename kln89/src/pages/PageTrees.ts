@@ -1,7 +1,6 @@
 import {PAGE_TYPES, PageType} from "../Screen";
 import {PageProps} from "./Page";
 import {PageSlot, PageTree} from "./PageTreeController";
-import {placeholderPage} from "./PlaceholderPage";
 import {Set2Page} from "./Set2Page";
 import {Set4Page} from "./Set4Page";
 import {Set5Page} from "./Set5Page";
@@ -16,7 +15,8 @@ import {Oth1Page} from "./Oth1Page";
 import {Set1Page} from "./Set1Page";
 import {Set12Page} from "./Set12Page";
 import {Oth2Page} from "./Oth2Page";
-import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page, Apt7Page} from "./AptPage";
+import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page} from "./AptPage";
+import {Apt7Page} from "./Apt7Page";
 import {Apt8Page} from "./Apt8Page";
 import {Vor1Page, Vor2Page} from "./VorPage";
 import {Ndb1Page, Ndb2Page} from "./NdbPage";
@@ -41,23 +41,14 @@ import {Cal7Page} from "./Cal7Page";
 import {Cal8Page} from "./Cal8Page";
 
 /**
- * A page that is built: its class, which names its type and number, and may tell by a static `isAvailable` whether the
- * knobs select it now (PageSlot)
+ * The slots of a page type in the order the inner knob walks them: the class of each page, which names its type and
+ * number, and may tell by a static `isAvailable` whether the knobs select it now (PageSlot)
  */
-type BuiltPage = PageSlot;
+type Slots = readonly PageSlot[];
 
-/**
- * The slots of a page type in the order the inner knob walks them: a page that is built, or the number of a page and the
- * session that builds it
- */
-type Slots = readonly (BuiltPage | readonly [number | null, number])[];
-
-/**
- * The pages of every page type: the pages that are built, and for every other one the roadmap session that builds it.
- * Placeholders until then
- */
+/** The pages of every page type */
 const SLOTS: Record<PageType, Slots> = {
-    //APT 7 a placeholder on every unit; APT 8 only on a unit approved for approaches (aptSlots)
+    //APT 7 on every unit; APT 8 only on a unit approved for approaches (aptSlots)
     APT: [Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page, Apt7Page, Apt8Page],
     VOR: [Vor1Page, Vor2Page],
     NDB: [Ndb1Page, Ndb2Page],
@@ -81,8 +72,8 @@ const SLOTS: Record<PageType, Slots> = {
  * @param fuel whether a fuel computer is interfaced
  */
 function othSlots(airdata: boolean, fuel: boolean): Slots {
-    const fuelPages: BuiltPage[] = fuel ? FUEL_PAGES : [];
-    const airdataPages: BuiltPage[] = airdata ? [Airdata1Page, Airdata2Page] : [];
+    const fuelPages: PageSlot[] = fuel ? FUEL_PAGES : [];
+    const airdataPages: PageSlot[] = airdata ? [Airdata1Page, Airdata2Page] : [];
     return [...SLOTS.OTH, ...fuelPages, ...airdataPages];
 }
 
@@ -96,8 +87,7 @@ function aptSlots(approach: boolean): Slots {
 }
 
 function buildTree(apt: Slots, oth: Slots): PageTree {
-    return PAGE_TYPES.map(type =>
-        (type === 'OTH' ? oth : type === 'APT' ? apt : SLOTS[type]).map(slot => typeof slot === 'function' ? slot : placeholderPage(type, slot[0], slot[1])));
+    return PAGE_TYPES.map(type => type === 'OTH' ? oth : type === 'APT' ? apt : SLOTS[type]);
 }
 
 /**

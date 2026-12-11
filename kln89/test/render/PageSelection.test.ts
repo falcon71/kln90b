@@ -9,8 +9,7 @@ import {PAGE_TREE} from '../../src/pages/PageTrees';
 import {PageSlot} from '../../src/pages/PageTreeController';
 import {PAGE_TYPES} from '../../src/Screen';
 import {Nav4Page} from '../../src/pages/Nav4Page';
-
-const FIELD = '>Not built yet  ';
+import {Apt7Page} from '../../src/pages/Apt7Page';
 
 /**
  * The id in row 4 and the bar column of the screen. NAV 4 has neither (design of session 12, section 7): it is named
@@ -125,15 +124,17 @@ describe('the pages of a type', () => {
         expect(shown(unit)[0]).toBe('FPL 0 ');
     });
 
-    it('shows the placeholder on APT 7', async () => {
+    it('shows APT 7', async () => {
         const unit = await powered();
         unit.panel.outer(-6);
         unit.panel.inner(-2);
         await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Apt7Page);
+        //No airport in the unit's database: the ident without a match (design of session 20, section 5.2)
         expect(unit.screen.text()).toEqual([
             '--.-nm|                ',
-            '------|                ',
-            '   Leg|' + FIELD,
+            '------|  No Matching   ',
+            '   Leg|   Waypoint     ',
             'APT 7 |                ',
         ]);
     });

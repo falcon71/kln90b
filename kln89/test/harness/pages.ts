@@ -210,6 +210,40 @@ export class FieldsTestPage extends FourLinePage {
     }
 }
 
+/** The texts of {@link PlaceholderTestPage}'s field, as wide as the longer: the page shows the first at the start */
+const PLACEHOLDER_TEXTS = ['Not built yet', 'Session 20   '];
+
+/**
+ * The page every slot of the page tree had until its session built it, outside the tree since session 20 built the last
+ * one (APT 7), for the generic tests of the cursor and the page stacks: blank rows and one cyclic field in row 2,
+ * `>Not built yet` or after CLR `>Session 20` (3-17 for the cyclic field), the choice the page's own. Its page id is
+ * `APT 1`, so that the bar stands over APT, as it did over the placeholder of APT 7
+ */
+export class PlaceholderTestPage extends FourLinePage {
+    readonly pageType = 'APT';
+    readonly pageNumber = 1;
+    readonly children: UIElementChildren<{ field: CyclicField }>;
+    readonly cursorController: CursorController;
+    /** The choice of the field */
+    public choice = 0;
+
+    constructor(props: PageProps) {
+        super(props);
+        this.children = new UIElementChildren({
+            field: new CyclicField(PLACEHOLDER_TEXTS, 0, index => this.choice = index),
+        });
+        this.cursorController = new CursorController(this.children);
+    }
+
+    render(): VNode {
+        return pre(
+            `${rest(0)}\n${rest(0)}\n`,
+            this.children.get('field').render(), `${rest(14)}\n`,
+            rest(0),
+        );
+    }
+}
+
 /** A button that records the turns of the inner knob it gets, and takes them */
 export class InnerKnobButton extends Button {
     /** +1 for a clockwise click, -1 for a counterclockwise one */

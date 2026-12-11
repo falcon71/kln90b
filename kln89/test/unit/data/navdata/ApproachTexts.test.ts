@@ -6,6 +6,7 @@ import {
     approachListName,
     approachSuffix,
     KLN89B_PROCEDURE_NAMES,
+    sidStarSelectionHeader,
 } from '../../../../src/data/navdata/ApproachTexts';
 
 function app(approachType: ApproachType, runwayNumber: number, designator: RunwayDesignator, suffix = ''): ApproachProcedure {
@@ -70,7 +71,21 @@ describe('the KLN 89 approach names', () => {
 
     it('names procedures and approaches for the core', () => {
         expect(KLN89B_PROCEDURE_NAMES.procedureName({name: 'TRUDO1'} as Procedure, KLNLegType.STAR)).toBe('TRUDO1-STAR');
-        expect(KLN89B_PROCEDURE_NAMES.procedureName({name: 'ABC2'} as Procedure, KLNLegType.SID)).toBe('ABC2-SID');
+        expect(KLN89B_PROCEDURE_NAMES.procedureName({name: 'ABC2'} as Procedure, KLNLegType.SID)).toBe('  ABC2-SID');
         expect(KLN89B_PROCEDURE_NAMES.approachName(app(ApproachType.APPROACH_TYPE_NDB, 23, NONE), airport('KUGN'))).toBe('NDB   23   KUGN');
+    });
+
+    it('names a SID or STAR cut to six and right-aligned in six cells', () => {
+        const name = (n: string, type: KLNLegType) => KLN89B_PROCEDURE_NAMES.procedureName({name: n} as Procedure, type);
+        expect(name('TRUDO1', KLNLegType.STAR)).toBe('TRUDO1-STAR');
+        expect(name('PORTE9', KLNLegType.SID)).toBe('PORTE9-SID');
+        expect(name('AQN4', KLNLegType.STAR)).toBe('  AQN4-STAR');
+        expect(name('ABCDEFG1', KLNLegType.SID)).toBe('ABCDEF-SID');
+    });
+
+    it('writes row 0 of a SID or STAR step with the name in 12 cells and the airport in 4', () => {
+        expect(sidStarSelectionHeader('TRUDO1-STAR', airport('KMKE'))).toBe('TRUDO1-STAR KMKE');
+        expect(sidStarSelectionHeader('PORTE9-SID', airport('KSFO'))).toBe('PORTE9-SID  KSFO');
+        expect(sidStarSelectionHeader('PORTE9-SID', airport('C29'))).toBe('PORTE9-SID  C29 ');
     });
 });

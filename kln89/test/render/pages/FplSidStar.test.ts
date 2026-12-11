@@ -1,0 +1,958 @@
+import {afterEach, describe, expect, it} from 'vitest';
+import {AirportFacility, Facility} from '@microsoft/msfs-sdk';
+import {coreSimEnv} from '@klncore/testing/sim/install';
+import {pointBefore} from '@klncore/testing/navdata/geometry';
+import {airport, intersection} from '@klncore/testing/navdata/builders';
+import {Leg, star, withProcedures} from '@klncore/testing/navdata/procedures';
+import {KLNFixType, KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
+import {BootOptions, HeadlessUnit} from '../../harness/boot';
+import {flashLooks, HOME, mainPage, poweredUnit} from '../../harness/pages';
+import {testDatabase} from '../../harness/navdata';
+import {pageMask, pageRows, showPage, testFacility} from '../../harness/waypointPages';
+import {blankEndRow, fplRow, setFlightplan} from '../../harness/flightplan';
+import {clearMessages, directTo, temporary} from '../../harness/navigation';
+import {destination, fromTo, Position, SIM_EARTH_NM} from '../../harness/geo';
+import {moveAircraft} from '../../harness/nearest';
+import {approachLegs} from '../../harness/approaches';
+import {sidStarLegs, sidStarWorld} from '../../harness/sidStars';
+import {PageProps} from '../../../src/pages/Page';
+import {FplPage} from '../../../src/pages/FplPage';
+import {Apt7Page} from '../../../src/pages/Apt7Page';
+import {Apt8Page} from '../../../src/pages/Apt8Page';
+import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
+import {FplMakeRoomPage} from '../../../src/pages/FplMakeRoomPage';
+import {WaypointTypePage} from '../../../src/pages/WaypointTypePage';
+
+// FPL 0 with a SID and a STAR beside an approach (design of session 20, sections 8.1, 8.2 and 8.5; the KLN 89 trainer,
+// 2026-12-11, report of session 20, sections 7, F4, F6 and F7). The approach's own rows are session 18's
+// (FplApproach.test.ts); texts and cells are the trainer's unless a test says it holds a call of the design. The trainer
+// showed a STAR only: a SID's header, prompts and rows are the design's (8.1, 8.2) and the program's texts
+
+type World = ReturnType<typeof sidStarWorld>;
+
+const LEG_FROM = '\u250C';
+const LEG_TO = '\u2514';
+/** One calculation tick of 1 s, in display ticks */
+const CALCULATION = 4;
+/** A navdata cycle that ended long before the test's clock: the data base is expired */
+const EXPIRED_RANGE = 'MAR19APR16/26';
+
+/** The SID's header with the cursor off: the name right-aligned in cells 8 to 13, `-SID` from 14 (design 8.1, figure 5-37) */
+const KENOS3_HEADER = ' KENOS3-SID     ';
+/** The STAR's header: ` TRUDO1-STAR` with `TRUDO1` from cell 8 (the trainer, section 7 and F4) */
+const TRUDO1_HEADER = ' TRUDO1-STAR    ';
+/** The approach's header (the trainer, F4: `NDB` col 8, `01L` col 14, `KMKE` col 19) */
+const NDB_01L_HEADER = ' NDB   01L  KMKE';
+/** The fence after the MAP */
+const FENCE = '*NO WPT SEQ     ';
+/**
+ * The headers' prompts under the cursor, from cell 8: the STAR's the trainer's (section 7, F6: `CHANGE` col 8, `STAR?` col
+ * 15-19), the SID's the design's (8.2) with the program's texts, the approach's session 18's
+ */
+const CHANGE_SID = ' CHANGE SID?    ';
+const CHANGE_STAR = ' CHANGE STAR?   ';
+const DELETE_STAR = ' DELETE STAR?   ';
+const DELETE_SID = ' DELETE SID?    ';
+const CHANGE_APPR = ' CHANGE APPR?   ';
+/** The prompt's look: underlined over cells 8 to 22, the whole field dark on the dark tick (the trainer, section 7, F6) */
+const PROMPT_LIT = '.' + 'U'.repeat(15);
+const PROMPT_DARK = '.' + 'B'.repeat(15);
+
+/** A row of a SID or STAR waypoint: the `.` separator in cell 10, the bare ident from 11 (design 8.1; the trainer, section 7) */
+function sidStarRow(cell7: string, number: number, ident: string, value: string): string {
+    return `${cell7}${String(number).padStart(2)}.${ident.padEnd(5)}  ${value.padStart(5)}`;
+}
+
+function sidStarLabelRow(cell7: string, number: number, ident: string): string {
+    return sidStarRow(cell7, number, ident, '').substring(0, 12) + '>Dis';
+}
+
+function labelRow(cell7: string, number: number, ident: string): string {
+    return fplRow(cell7, number, ident, '').substring(0, 12) + '>Dis';
+}
+
+/** A row of an approach waypoint: the blank separator, the ident with its suffix (session 18) */
+function appRow(cell7: string, number: number, identAndSuffix: string, value: string): string {
+    return `${cell7}${String(number).padStart(2)} ${identAndSuffix.padEnd(6)} ${value.padStart(5)}`;
+}
+
+function appLabelRow(cell7: string, number: number, identAndSuffix: string): string {
+    return appRow(cell7, number, identAndSuffix, '').substring(0, 12) + '>Dis';
+}
+
+const at = (facility: Facility): Position => ({lat: facility.lat, lon: facility.lon});
+const nm = (from: Position, to: Position): number => fromTo(from, to, SIM_EARTH_NM).nm;
+const whole = (value: number): string => String(Math.round(value));
+
+/** The idents of FPL 0 with the type of each leg, read from the legs here */
+function plan(props: PageProps): string[] {
+    const types = {[KLNLegType.USER]: ':', [KLNLegType.SID]: 'S', [KLNLegType.STAR]: 'T', [KLNLegType.APP]: 'A'};
+    return props.memory.flightplans[0].getLegs().map(leg => types[leg.type] + leg.wpt.icaoStruct.ident);
+}
+
+/** Inserts the legs into FPL 0 at the index by the core's insertLeg, in one batch, as setApproach does */
+function insertLegs(props: PageProps, index: number, legs: KLNFlightplanLeg[]): void {
+    const fpl = props.memory.flightplans[0];
+    fpl.startBatchInsert();
+    legs.forEach((leg, i) => fpl.insertLeg(index + i, leg));
+    fpl.finishBatchInsert();
+}
+
+/** A unit on the test database and the SID/STAR world, the world's airports replaced by those of `airports` */
+async function worldUnit(world: World, options: BootOptions = {}, airports: AirportFacility[] = []) {
+    const replaced = (f: Facility) => airports.some(a => a.icaoStruct.ident === f.icaoStruct.ident);
+    const facilities = [...testDatabase(), ...world.facilities.filter(f => !replaced(f)), ...airports];
+    return poweredUnit({...options, facilities});
+}
+
+async function showFpl0(unit: HeadlessUnit): Promise<void> {
+    await showPage(unit, 'FPL', 0);
+    await unit.ticks(CALCULATION);
+}
+
+/** A Direct To off the plan, so that no leg of FPL 0 is active and every value is dashed (4-8) */
+async function directToOffPlan(unit: HeadlessUnit, props: PageProps): Promise<void> {
+    directTo(props, HOME, testFacility('KLO', 'V'));
+    await unit.ticks(CALCULATION);
+}
+
+/**
+ * FPL 0 `KUGN [KENOS3 RW05 LEESR] BAE [TRUDO1 01L] [NDB 01L by MK] KMKE`, a Direct To off the plan, FPL 0 shown with the
+ * cursor off. The STAR's CAPPY carries the fix type IAF, as the conversion of a real STAR may set one on a SID's or a
+ * STAR's leg, so that its row shows whether a suffix is drawn there
+ */
+async function threeUnit(options: BootOptions = {}) {
+    const world = sidStarWorld();
+    const {unit, props} = await worldUnit(world, options);
+    setFlightplan(props, 0, [world.kugn, world.bae, world.kmke]);
+    insertLegs(props, 2, await approachLegs(props, world.kmke, 'NDB 01L', 'MK'));
+    const star = await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null);
+    insertLegs(props, 2, star.map(leg => leg.wpt.icaoStruct.ident === 'CAPPY' ? {...leg, fixType: KLNFixType.IAF} : leg));
+    insertLegs(props, 1, await sidStarLegs(props, world.kugn, 'KENOS3', KLNLegType.SID, '05', 'LEESR'));
+    expect(plan(props)).toEqual([
+        ':KUGN', 'SRW05', 'SDAREN', 'SKENOS', 'SLEESR', ':BAE', 'TTRUDO', 'TVEENA', 'TMATRU', 'TBUKKI', 'TCAPPY',
+        'AMK', 'AMK', 'ARW01L', 'ABAE', ':KMKE',
+    ]);
+    await unit.ticks(CALCULATION);
+    await directToOffPlan(unit, props);
+    await showFpl0(unit);
+    return {unit, props, world};
+}
+
+/**
+ * The trainer's FPL 0 of section 7 and F6, `ADAME BAE [TRUDO1 01L] KMKE`, a Direct To off the plan, FPL 0 shown
+ * @param kmke the KMKE the STAR is built from and the database holds
+ */
+async function starUnit(world: World = sidStarWorld(), kmke: AirportFacility = world.kmke, options: BootOptions = {}) {
+    const {unit, props} = await worldUnit(world, options, [kmke]);
+    const adame = testDatabase().find(f => f.icaoStruct.ident === 'ADAME')!;
+    setFlightplan(props, 0, [adame, world.bae, kmke]);
+    insertLegs(props, 2, await sidStarLegs(props, kmke, 'TRUDO1', KLNLegType.STAR, '01L', null));
+    await unit.ticks(CALCULATION);
+    await directToOffPlan(unit, props);
+    await showFpl0(unit);
+    return {unit, props, world};
+}
+
+/**
+ * Where the cursor is: 'label', a header's text (`CHANGE STAR?`), the number of a waypoint row or the blank end, 'mode'
+ * on the frame's mode field, null with the cursor off
+ */
+function cursorAt(unit: HeadlessUnit): string | null {
+    const rows = pageRows(unit);
+    const mask = pageMask(unit);
+    for (let r = 0; r < 4; r++) {
+        if (mask[r] === '.............UUU') {
+            return 'label';
+        }
+        if (mask[r] === '....UUUUU.......') {
+            return rows[r].substring(1, 3).trim();
+        }
+        if (/^\.[UB]{15}$/.test(mask[r])) {
+            return rows[r].trim();
+        }
+    }
+    expect(mask.join('')).not.toMatch(/[UuB]/);
+    return /^[UuB]{3}$/.test(unit.screen.mask()[2].substring(3, 6)) ? 'mode' : null;
+}
+
+async function walk(unit: HeadlessUnit, clicks: number): Promise<(string | null)[]> {
+    const where: (string | null)[] = [];
+    for (let i = 0; i < Math.abs(clicks); i++) {
+        unit.panel.outer(Math.sign(clicks));
+        await unit.ticks();
+        where.push(cursorAt(unit));
+    }
+    return where;
+}
+
+/** Turns the outer knob, clockwise by default, until the cursor is where wanted */
+async function walkTo(unit: HeadlessUnit, wanted: string, direction: 1 | -1 = 1): Promise<void> {
+    for (let i = 0; i < 40 && cursorAt(unit) !== wanted; i++) {
+        unit.panel.outer(direction);
+        await unit.ticks();
+    }
+    expect(cursorAt(unit)).toBe(wanted);
+}
+
+async function press(unit: HeadlessUnit, key: 'clr' | 'ent' | 'crsr'): Promise<void> {
+    unit.panel[key]();
+    await unit.ticks();
+}
+
+function pageId(unit: HeadlessUnit): string {
+    return unit.screen.text()[3].substring(0, 6);
+}
+
+function scratchpad(unit: HeadlessUnit): string[] {
+    return unit.screen.text().slice(2).map(row => row.substring(0, 6));
+}
+
+function messages(props: PageProps): string[] {
+    return props.messageHandler.getMessages().map(m => m.message.join('/'));
+}
+
+describe('FPL 0 with a SID, a STAR and an approach (design of session 20, section 8.1; the STAR\'s rows the trainer\'s, section 7 and F4)', () => {
+    it('cursor off: KUGN, the SID\'s header from cell 8, its `.` rows, KMKE pinned', async () => {
+        const {unit} = await threeUnit();
+        expect(pageRows(unit)).toEqual([
+            labelRow(' ', 1, 'KUGN'),
+            KENOS3_HEADER,
+            sidStarRow(' ', 2, 'RW05', '----'),
+            fplRow(' ', 16, 'KMKE', '----'),
+        ]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the stops: each header before its procedure\'s rows, the numbers running on across the three', async () => {
+        const {unit} = await threeUnit();
+        await press(unit, 'crsr');
+        expect(cursorAt(unit)).toBe('label');
+        expect(await walk(unit, 21)).toEqual([
+            'CHANGE SID?', '2', '3', '4', '5', '6', 'CHANGE STAR?', '7', '8', '9', '10', '11', 'CHANGE APPR?',
+            '12', '13', '14', '15', '16', '17', '17', '17',
+        ]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the rows on the way: `5.LEESR 6:BAE`, the STAR\'s header, `7.TRUDO`, `11.CAPPY` bare with its IAF type, the approach as in session 18', async () => {
+        const {unit} = await threeUnit();
+        await press(unit, 'crsr');
+        await walkTo(unit, 'CHANGE STAR?');
+        expect(pageRows(unit)).toEqual([
+            sidStarLabelRow(' ', 5, 'LEESR'),
+            fplRow(' ', 6, 'BAE', '----'),
+            CHANGE_STAR,
+            fplRow(' ', 16, 'KMKE', '----'),
+        ]);
+        expect(await walk(unit, 1)).toEqual(['7']);
+        expect(pageRows(unit)).toEqual([
+            labelRow(' ', 6, 'BAE'),
+            TRUDO1_HEADER,
+            sidStarRow(' ', 7, 'TRUDO', '----'),
+            fplRow(' ', 16, 'KMKE', '----'),
+        ]);
+        await walkTo(unit, '12');
+        expect(pageRows(unit)).toEqual([
+            sidStarLabelRow(' ', 11, 'CAPPY'),
+            NDB_01L_HEADER,
+            appRow(' ', 12, 'MKi', '----'),
+            fplRow(' ', 16, 'KMKE', '----'),
+        ]);
+        //Past the fence onto BAEh, which the bottom row does not show: BAEh in row 2 (session 18)
+        await walkTo(unit, '15');
+        expect(pageRows(unit)).toEqual([
+            appLabelRow(' ', 14, 'RW01Lm'),
+            FENCE,
+            appRow(' ', 15, 'BAEh', '----'),
+            fplRow(' ', 16, 'KMKE', '----'),
+        ]);
+        await walkTo(unit, '17');
+        expect(pageRows(unit)).toEqual([FENCE.substring(0, 12) + '>Dis', appRow(' ', 15, 'BAEh', '----'), fplRow(' ', 16, 'KMKE', '----'), blankEndRow(17)]);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('the cursor on a header (design of session 20, section 8.2; the STAR\'s the trainer\'s, section 7, F5 and F6)', () => {
+    it('ENT on CHANGE STAR? behind a SID acts on the STAR: APT 7 of KMKE on its STAR screen, the cursor on TRUDO1 (design 8.2)', async () => {
+        const {unit, props} = await threeUnit();
+        await press(unit, 'crsr');
+        await walkTo(unit, 'CHANGE STAR?');
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Apt7Page);
+        expect(props.memory.aptPage.facility?.icaoStruct.ident).toBe('KMKE');
+        //KMKE has a SID and two STARs: the STAR screen, RYDER4 before TRUDO1
+        expect(pageRows(unit)).toEqual([' KMKE      STAR ', ' 1 RYDER4       ', ' 2 TRUDO1       ', ' '.repeat(16)]);
+        expect(pageMask(unit)[2].replace(/B/g, 'U')).toBe('...UUUUUU.......');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ENT on CHANGE APPR? behind a SID and a STAR acts on the approach: APT 8 of KMKE, the cursor on NDB 01L', async () => {
+        const {unit, props} = await threeUnit();
+        await press(unit, 'crsr');
+        await walkTo(unit, 'CHANGE APPR?');
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Apt8Page);
+        expect(props.memory.aptPage.facility?.icaoStruct.ident).toBe('KMKE');
+        expect(pageRows(unit)).toEqual([' KMKE      IAP  ', ' 1 NDB   01L    ', ' 2 NDB   07R    ', ' '.repeat(16)]);
+        expect(pageMask(unit)[1].replace(/B/g, 'U')).toMatch(/^\.\.\.U+\.*$/);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('only the header under the cursor shows its prompt: a one-leg STAR right before the approach, each header in turn', async () => {
+        const world = sidStarWorld();
+        const {unit, props} = await worldUnit(world);
+        setFlightplan(props, 0, [world.bae, world.kmke]);
+        insertLegs(props, 1, await approachLegs(props, world.kmke, 'NDB 01L', 'MK'));
+        insertLegs(props, 1, (await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null)).slice(-1));
+        expect(plan(props)).toEqual([':BAE', 'TCAPPY', 'AMK', 'AMK', 'ARW01L', 'ABAE', ':KMKE']);
+        await unit.ticks(CALCULATION);
+        await directToOffPlan(unit, props);
+        await showFpl0(unit);
+        await press(unit, 'crsr');
+        await walkTo(unit, 'CHANGE APPR?');
+        expect(pageRows(unit)).toEqual([TRUDO1_HEADER, sidStarRow(' ', 2, 'CAPPY', '----'), CHANGE_APPR, fplRow(' ', 7, 'KMKE', '----')]);
+        expect(await walk(unit, -2)).toEqual(['2', 'CHANGE STAR?']);
+        expect(pageRows(unit)).toEqual([CHANGE_STAR, sidStarRow(' ', 2, 'CAPPY', '----'), NDB_01L_HEADER, fplRow(' ', 7, 'KMKE', '----')]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a STAR\'s header on the top row holds no label: counter-clockwise the label scrolls one row up over it (as session 18\'s q5-fpl0-or1)', async () => {
+        const world = sidStarWorld();
+        const {unit, props} = await worldUnit(world);
+        setFlightplan(props, 0, [world.kmke]);
+        insertLegs(props, 0, await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null));
+        expect(plan(props)).toEqual(['TTRUDO', 'TVEENA', 'TMATRU', 'TBUKKI', 'TCAPPY', ':KMKE']);
+        //A Direct To to VEENA: its from waypoint TRUDO on the top row, the header and the empty row above it scrolled away
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(HOME), 1);
+        await unit.ticks(CALCULATION);
+        await showFpl0(unit);
+        expect(pageRows(unit)[0].substring(0, 9)).toBe('  1.TRUDO');
+        await press(unit, 'crsr');
+        expect(cursorAt(unit)).toBe('label');
+        expect(await walk(unit, -4)).toEqual(['1', 'CHANGE STAR?', 'label', 'mode']);
+        expect(await walk(unit, 1)).toEqual(['label']);
+        expect(pageRows(unit).slice(0, 2)).toEqual(['            >Dis', TRUDO1_HEADER]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CHANGE STAR? is a prompt: CHANGE in 8, STAR? in 15 to 19, underlined 8 to 22, dark as a whole; CLR DELETE STAR? and back', async () => {
+        const {unit} = await starUnit();
+        await press(unit, 'crsr');
+        await walkTo(unit, 'CHANGE STAR?');
+        const r = pageRows(unit).indexOf(CHANGE_STAR);
+        let looks = await flashLooks(unit);
+        expect(looks.text[r].substring(7)).toBe(CHANGE_STAR);
+        expect(looks.lit[r].substring(7)).toBe(PROMPT_LIT);
+        expect(looks.dark[r].substring(7)).toBe(PROMPT_DARK);
+        await press(unit, 'clr');
+        looks = await flashLooks(unit);
+        expect(looks.text[r].substring(7)).toBe(DELETE_STAR);
+        expect(looks.lit[r].substring(7)).toBe(PROMPT_LIT);
+        expect(looks.dark[r].substring(7)).toBe(PROMPT_DARK);
+        await press(unit, 'clr');
+        expect(pageRows(unit)[r]).toBe(CHANGE_STAR);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ENT on DELETE STAR? removes the STAR with its inserted row, KMKE stays, the cursor on KMKE\'s row, no message (F6)', async () => {
+        const {unit, props, world} = await starUnit();
+        //C29 inserted into the STAR in front of MATRU, as a STAR leg (the trainer's `C29` of F6)
+        const matru = props.memory.flightplans[0].getLegs()[4];
+        expect(matru.wpt.icaoStruct.ident).toBe('MATRU');
+        insertLegs(props, 4, [{wpt: world.c29, type: KLNLegType.STAR, procedure: matru.procedure, parentFacility: matru.parentFacility}]);
+        await unit.ticks(CALCULATION);
+        expect(plan(props)).toEqual([':ADAME', ':BAE', 'TTRUDO', 'TVEENA', 'TC29', 'TMATRU', 'TBUKKI', 'TCAPPY', ':KMKE']);
+        clearMessages(props);
+        await press(unit, 'crsr');
+        await walkTo(unit, 'CHANGE STAR?');
+        await press(unit, 'clr');
+        await press(unit, 'ent');
+        await unit.ticks(CALCULATION);
+        expect(plan(props)).toEqual([':ADAME', ':BAE', ':KMKE']);
+        expect(cursorAt(unit)).toBe('3');
+        expect(pageRows(unit)).toEqual([labelRow(' ', 1, 'ADAME'), fplRow(' ', 2, 'BAE', '----'), fplRow(' ', 3, 'KMKE', '----'), blankEndRow(4)]);
+        expect(messages(props)).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ENT on DELETE STAR? puts the cursor on the approach\'s header that followed it; DELETE SID? on BAE (design 8.2)', async () => {
+        const {unit, props} = await threeUnit();
+        await press(unit, 'crsr');
+        await walkTo(unit, 'CHANGE STAR?');
+        await press(unit, 'clr');
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual([':KUGN', 'SRW05', 'SDAREN', 'SKENOS', 'SLEESR', ':BAE', 'AMK', 'AMK', 'ARW01L', 'ABAE', ':KMKE']);
+        expect(cursorAt(unit)).toBe('CHANGE APPR?');
+
+        await walkTo(unit, 'CHANGE SID?', -1);
+        await press(unit, 'clr');
+        expect(pageRows(unit)).toContain(DELETE_SID);
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual([':KUGN', ':BAE', 'AMK', 'AMK', 'ARW01L', 'ABAE', ':KMKE']);
+        expect(cursorAt(unit)).toBe('2');
+        expect(pageRows(unit)).toContain(labelRow(' ', 2, 'BAE'));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ENT on CHANGE STAR? shows APT 7 of KMKE with the cursor on TRUDO1 and no D Base; APT 7 once the cursor is off (F5)', async () => {
+        const world = sidStarWorld();
+        //KMKE with STARs only, as the trainer's (section 1): RYDER4 first in the list, so that the cursor's place is TRUDO1's
+        const kmke = {...world.kmke, departures: []} as AirportFacility;
+        const {unit, props} = await starUnit(world, kmke, {navdataRange: EXPIRED_RANGE});
+        await press(unit, 'crsr');
+        await walkTo(unit, 'CHANGE STAR?');
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual([':ADAME', ':BAE', 'TTRUDO', 'TVEENA', 'TMATRU', 'TBUKKI', 'TCAPPY', ':KMKE']);
+        const page = mainPage(unit).getPage();
+        expect(page).toBeInstanceOf(Apt7Page);
+        expect(props.memory.aptPage.facility?.icaoStruct.ident).toBe('KMKE');
+        expect(pageRows(unit)).toEqual([' KMKE      STAR ', ' 1 RYDER4       ', ' 2 TRUDO1       ', ' '.repeat(16)]);
+        expect(pageMask(unit)[2].replace(/B/g, 'U')).toBe('...UUUUUU.......');
+        expect(scratchpad(unit)).not.toEqual(['D Base', 'Expire']);
+        await unit.ticks(8);
+        expect(scratchpad(unit)).not.toEqual(['D Base', 'Expire']);
+        await press(unit, 'crsr');
+        expect(pageId(unit)).toBe('APT 7 ');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ENT on CHANGE SID? shows the SID screen of KUGN, APT+7, on UGN7; CHANGE APPR? still APT 8 (design 8.2)', async () => {
+        const world = sidStarWorld();
+        const {unit, props} = await worldUnit(world);
+        setFlightplan(props, 0, [world.kugn, world.bae, world.kmke]);
+        insertLegs(props, 2, await approachLegs(props, world.kmke, 'NDB 01L', 'MK'));
+        insertLegs(props, 1, await sidStarLegs(props, world.kugn, 'UGN7', KLNLegType.SID, '05', 'DUBOK'));
+        await unit.ticks(CALCULATION);
+        await directToOffPlan(unit, props);
+        await showFpl0(unit);
+        //The name right-aligned in six cells from cell 8 (design 8.1)
+        expect(pageRows(unit)[1]).toBe('   UGN7-SID     ');
+        await press(unit, 'crsr');
+        await walkTo(unit, 'CHANGE SID?');
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Apt7Page);
+        expect(props.memory.aptPage.facility?.icaoStruct.ident).toBe('KUGN');
+        expect(pageRows(unit)).toEqual([' KUGN      SID  ', ' 1 KENOS3       ', ' 2 UGN7         ', ' '.repeat(16)]);
+        expect(pageMask(unit)[2].replace(/B/g, 'U')).toBe('...UUUUUU.......');
+        await press(unit, 'crsr');
+        expect(pageId(unit)).toBe('APT+7 ');
+
+        await showFpl0(unit);
+        await press(unit, 'crsr');
+        await walkTo(unit, 'CHANGE APPR?');
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Apt8Page);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the inner knob on the STAR\'s header opens an en route `:` entry in front of it; ENT puts the waypoint before the STAR (section 7)', async () => {
+        const {unit, props} = await starUnit();
+        await press(unit, 'crsr');
+        await walkTo(unit, 'CHANGE STAR?');
+        unit.panel.inner(1);
+        await unit.ticks();
+        //The trainer: `3:` with the fill-in ADAME, KMKE renumbered to 9
+        expect(pageRows(unit)).toEqual([labelRow(' ', 1, 'ADAME'), fplRow(' ', 2, 'BAE', '----'), fplRow(' ', 3, 'ADAME', '----'), fplRow(' ', 9, 'KMKE', '----')]);
+        //CLR cancels, the cursor back on the header
+        await press(unit, 'clr');
+        expect(cursorAt(unit)).toBe('CHANGE STAR?');
+        unit.panel.inner(1);
+        await unit.ticks();
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect(plan(props)).toEqual([':ADAME', ':BAE', ':ADAME', 'TTRUDO', 'TVEENA', 'TMATRU', 'TBUKKI', 'TCAPPY', ':KMKE']);
+        expect(cursorAt(unit)).toBe('CHANGE STAR?');
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('the STAR\'s first waypoint active with the cursor off (#239 for every header, design 8.1)', () => {
+    it('the STAR\'s header takes the top row with the from mark, BAE scrolled away; CRSR scrolls it back for the label', async () => {
+        const world = sidStarWorld();
+        //10 NM before TRUDO on the leg from BAE: the engine activates the leg to the STAR's first waypoint (#551)
+        const position = pointBefore(at(world.bae), at(world.trudo), 10);
+        const {unit, props} = await worldUnit(world, {position});
+        setFlightplan(props, 0, [world.bae, world.kmke]);
+        insertLegs(props, 1, await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null));
+        await unit.ticks(2 * CALCULATION);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(1);
+        expect(props.memory.nav.activeWaypoint.isDctNavigation()).toBe(false);
+        await showFpl0(unit);
+        const trudo = nm(position, at(world.trudo));
+        const veena = trudo + nm(at(world.trudo), at(world.veena));
+        const kmke = veena + nm(at(world.veena), at(world.matru)) + nm(at(world.matru), at(world.bukki))
+            + nm(at(world.bukki), at(world.cappy)) + nm(at(world.cappy), at(world.kmke));
+        expect(pageRows(unit)).toEqual([
+            LEG_FROM + TRUDO1_HEADER.substring(1),
+            sidStarRow(LEG_TO, 2, 'TRUDO', whole(trudo)),
+            sidStarRow(' ', 3, 'VEENA', whole(veena)),
+            fplRow(' ', 7, 'KMKE', whole(kmke)),
+        ]);
+
+        await press(unit, 'crsr');
+        expect(cursorAt(unit)).toBe('label');
+        expect(pageRows(unit)).toEqual([
+            labelRow(LEG_FROM, 1, 'BAE'),
+            TRUDO1_HEADER,
+            sidStarRow(LEG_TO, 2, 'TRUDO', whole(trudo)),
+            fplRow(' ', 7, 'KMKE', whole(kmke)),
+        ]);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+/** The STAR RYDER4's header with the cursor off (design 8.1) */
+const RYDER4_HEADER = ' RYDER4-STAR    ';
+/** The Ent prompt in cells 0 and 1 of status row 2 */
+const ENT_PROMPT = '\uE010\uE011';
+
+/** Where the cursor stops from the mode field clockwise to the end of the list, the cursor put on the mode field first */
+async function allStops(unit: HeadlessUnit): Promise<(string | null)[]> {
+    await walkTo(unit, 'mode', -1);
+    const where: (string | null)[] = [];
+    for (let i = 0; i < 40; i++) {
+        unit.panel.outer(1);
+        await unit.ticks();
+        const now = cursorAt(unit);
+        if (now === where[where.length - 1]) {
+            break;
+        }
+        where.push(now);
+    }
+    return where;
+}
+
+describe('adding a waypoint to a STAR (5-33; design of session 20, section 8.3; the trainer, section 7)', () => {
+    it('the inner knob on 3.TRUDO opens a `.` entry after the header; ENT ENT puts the waypoint in as a leg of the STAR, the cursor on 4.TRUDO', async () => {
+        const {unit, props} = await starUnit();
+        await press(unit, 'crsr');
+        await walkTo(unit, '3');
+        unit.panel.inner(1);
+        await unit.ticks();
+        //The trainer: `3.` with the dot and the fill-in ADAME, in front of TRUDO and after the STAR's header
+        expect(pageRows(unit)).toEqual([labelRow(' ', 2, 'BAE'), TRUDO1_HEADER, sidStarRow(' ', 3, 'ADAME', '----'), fplRow(' ', 9, 'KMKE', '----')]);
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect(plan(props)).toEqual([':ADAME', ':BAE', 'TADAME', 'TTRUDO', 'TVEENA', 'TMATRU', 'TBUKKI', 'TCAPPY', ':KMKE']);
+        expect(cursorAt(unit)).toBe('4');
+        expect(pageRows(unit)).toContain(sidStarRow(' ', 3, 'ADAME', '----'));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a typed C29 goes in as a leg of the STAR (its procedure and airport), with one STAR header over it', async () => {
+        const {unit, props} = await starUnit();
+        unit.panel.keyboard();
+        await unit.ticks();
+        await walkTo(unit, '3');
+        unit.panel.type('C29');
+        await unit.ticks();
+        expect(pageRows(unit)).toEqual([labelRow(' ', 2, 'BAE'), TRUDO1_HEADER, sidStarRow(' ', 3, 'C29', '----'), fplRow(' ', 9, 'KMKE', '----')]);
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual([':ADAME', ':BAE', 'TC29', 'TTRUDO', 'TVEENA', 'TMATRU', 'TBUKKI', 'TCAPPY', ':KMKE']);
+        const legs = props.memory.flightplans[0].getLegs();
+        expect(legs[2].procedure).toBe(legs[3].procedure);
+        expect(legs[2].parentFacility).toBe(legs[3].parentFacility);
+        expect(legs[2].procedure!.displayName).toBe('TRUDO1-STAR');
+        expect(legs[2].parentFacility!.icaoStruct.ident).toBe('KMKE');
+        expect(cursorAt(unit)).toBe('4');
+        //Not split under a second header: one STAR header, in front of C29
+        expect(await allStops(unit)).toEqual(['1', 'label', '2', 'CHANGE STAR?', '3', '4', '5', '6', '7', '8', '9', '10']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the inner knob or a key on KMKE right after the STAR\'s last row opens an en route `:` entry, which goes in after the STAR', async () => {
+        const {unit, props} = await starUnit();
+        await press(unit, 'crsr');
+        await walkTo(unit, '8');
+        unit.panel.inner(1);
+        await unit.ticks();
+        //The trainer: `8:` with the colon (its `9:`, one waypoint more in its plan)
+        expect(pageRows(unit)).toContain(fplRow(' ', 8, 'ADAME', '----'));
+        await press(unit, 'clr');
+        expect(cursorAt(unit)).toBe('8');
+        await press(unit, 'crsr');
+        unit.panel.keyboard();
+        await unit.ticks();
+        await walkTo(unit, '8');
+        unit.panel.type('A');
+        await unit.ticks();
+        expect(pageRows(unit)).toContain(fplRow(' ', 8, 'ADAME', '----'));
+        await press(unit, 'ent');
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual([':ADAME', ':BAE', 'TTRUDO', 'TVEENA', 'TMATRU', 'TBUKKI', 'TCAPPY', ':ADAME', ':KMKE']);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('adding a waypoint to a SID (a call of the design, section 8.3: the trainer showed no SID)', () => {
+    it('the inner knob on 2.RW05 opens a `.` entry after KENOS3-SID; ENT ENT puts the waypoint in as a leg of the SID, one SID header over it', async () => {
+        const {unit, props} = await threeUnit();
+        await press(unit, 'crsr');
+        await walkTo(unit, '2');
+        unit.panel.inner(1);
+        await unit.ticks();
+        const rows = pageRows(unit);
+        expect(rows[rows.indexOf(KENOS3_HEADER) + 1]).toBe(sidStarRow(' ', 2, 'ADAME', '----'));
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        await press(unit, 'ent');
+        expect(plan(props).slice(0, 4)).toEqual([':KUGN', 'SADAME', 'SRW05', 'SDAREN']);
+        const legs = props.memory.flightplans[0].getLegs();
+        expect(legs[1].procedure).toBe(legs[2].procedure);
+        expect(legs[1].parentFacility).toBe(legs[2].parentFacility);
+        expect(legs[1].procedure!.displayName).toBe('KENOS3-SID');
+        expect(legs[1].parentFacility!.icaoStruct.ident).toBe('KUGN');
+        expect(cursorAt(unit)).toBe('3');
+        expect((await allStops(unit)).filter(stop => stop === 'CHANGE SID?')).toEqual(['CHANGE SID?']);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('the fly-over question on an entry in front of a STAR row (4-3; design of session 20, section 8.3)', () => {
+    it('SID/STAR? on a fix another STAR flies over makes a fly-over leg of the STAR, under its one header', async () => {
+        //KFLY's STAR FLY1 flies over its terminal fix ZFLY, so that the core's isSidStarFlyOver answers true for ZFLY
+        const zfly = intersection('ZFLY', 42.7, -88.3, {region: 'K5', airport: 'KFLY'});
+        const kfly = withProcedures(airport('KFLY', 42.9, -88.4, {region: 'K5'}), {
+            arrivals: [star('FLY1', {common: [Leg.TF(zfly, 0, true)]})],
+        });
+        const world = sidStarWorld();
+        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities, zfly, kfly]});
+        const adame = testDatabase().find(f => f.icaoStruct.ident === 'ADAME')!;
+        setFlightplan(props, 0, [adame, world.bae, world.kmke]);
+        insertLegs(props, 2, await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null));
+        await unit.ticks(CALCULATION);
+        await directToOffPlan(unit, props);
+        await showFpl0(unit);
+        unit.panel.keyboard();
+        await unit.ticks();
+        await walkTo(unit, '4');
+        unit.panel.type('ZFLY');
+        await unit.ticks();
+        expect(pageRows(unit)).toContain(sidStarRow(' ', 4, 'ZFLY', '----'));
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointTypePage);
+        //Clockwise to SID/STAR?, then ENT
+        unit.panel.outer(1);
+        await unit.ticks();
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect(plan(props)).toEqual([':ADAME', ':BAE', 'TTRUDO', 'TZFLY', 'TVEENA', 'TMATRU', 'TBUKKI', 'TCAPPY', ':KMKE']);
+        const legs = props.memory.flightplans[0].getLegs();
+        expect(legs[3].flyOver).toBe(true);
+        expect(legs[3].procedure).toBe(legs[2].procedure);
+        expect(legs[3].parentFacility).toBe(legs[2].parentFacility);
+        expect((await allStops(unit)).filter(stop => stop === 'CHANGE STAR?')).toEqual(['CHANGE STAR?']);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('deleting a waypoint of a STAR (design of session 20, section 8.4; the trainer, section 7 and F8)', () => {
+    it('CLR on 7.CAPPY asks `Del CAPPY ?`: Del in 7, the ident from 11, ? in 17; ENT deletes it, the cursor on KMKE that followed', async () => {
+        const {unit, props} = await starUnit();
+        await press(unit, 'crsr');
+        await walkTo(unit, '7');
+        await press(unit, 'clr');
+        const looks = await flashLooks(unit);
+        const r = looks.text.findIndex(row => row.substring(7, 10) === 'Del');
+        expect(looks.text[r].substring(7, 18)).toBe('Del CAPPY ?');
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual([':ADAME', ':BAE', 'TTRUDO', 'TVEENA', 'TMATRU', 'TBUKKI', ':KMKE']);
+        expect(cursorAt(unit)).toBe('7');
+        expect(pageRows(unit)).toContain(fplRow(' ', 7, 'KMKE', '----'));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the active STAR row TRUDO is deleted the same way, without a question of its own; the cursor on VEENA', async () => {
+        const world = sidStarWorld();
+        const position = pointBefore(at(world.bae), at(world.trudo), 10);
+        const {unit, props} = await worldUnit(world, {position});
+        setFlightplan(props, 0, [world.bae, world.kmke]);
+        insertLegs(props, 1, await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null));
+        await unit.ticks(2 * CALCULATION);
+        expect(props.memory.nav.activeWaypoint.getActiveLeg()?.wpt.icaoStruct.ident).toBe('TRUDO');
+        await showFpl0(unit);
+        await press(unit, 'crsr');
+        await walkTo(unit, '2');
+        await press(unit, 'clr');
+        expect(pageRows(unit).some(row => row.startsWith('Del TRUDO ?'))).toBe(true);
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual([':BAE', 'TVEENA', 'TMATRU', 'TBUKKI', 'TCAPPY', ':KMKE']);
+        expect(cursorAt(unit)).toBe('2');
+        await unit.ticks(CALCULATION);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('deleting every row of the STAR leaves no header; the cursor on KMKE after the last (#592, the maintainer\'s ruling: a call, the trainer crashed, F8)', async () => {
+        const {unit, props} = await starUnit();
+        await press(unit, 'crsr');
+        await walkTo(unit, '3');
+        for (let i = 0; i < 5; i++) {
+            await press(unit, 'clr');
+            await press(unit, 'ent');
+            expect(cursorAt(unit)).toBe('3');
+        }
+        expect(plan(props)).toEqual([':ADAME', ':BAE', ':KMKE']);
+        expect(pageRows(unit)).not.toContain(TRUDO1_HEADER);
+        expect(pageRows(unit).some(row => row.substring(1, 8) === ' 3:KMKE')).toBe(true);
+        expect(await allStops(unit)).toEqual(['1', 'label', '2', '3', '4']);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('a DME arc of a STAR (#509, #511; KLN 89 5-24, 5-25; design of session 20, section 8.4)', () => {
+    afterEach(() => {
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
+    });
+
+    /** 30 NM out on the 120 radial of BAE, outside RYDER4's arc of 20 NM from the 090 to the 150 radial */
+    const radial120 = (world: World) => destination(at(world.bae), 120, 30);
+
+    /**
+     * FPL 0 `ADAME BAE [RYDER4 via RBELL: the arc's entry, its end fix D150K, RYDER] KMKE`, a Direct To off the plan, FPL 0
+     * shown. With `moving`, the aircraft 0.5 NM on at 120 knots from the 120 radial toward BAE, so that its track meets
+     * the arc on that radial
+     */
+    async function arcUnit(moving: boolean) {
+        const world = sidStarWorld();
+        const {unit, props} = await worldUnit(world);
+        const adame = testDatabase().find(f => f.icaoStruct.ident === 'ADAME')!;
+        setFlightplan(props, 0, [adame, world.bae, world.kmke]);
+        insertLegs(props, 2, await sidStarLegs(props, world.kmke, 'RYDER4', KLNLegType.STAR, null, 'RBELL'));
+        await unit.ticks(CALCULATION);
+        await directToOffPlan(unit, props);
+        if (moving) {
+            const start = radial120(world);
+            moveAircraft(start.lat, start.lon);
+            coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 120);
+            await unit.ticks(CALCULATION);
+            const next = destination(start, fromTo(start, at(world.bae), SIM_EARTH_NM).bearing, 0.5);
+            moveAircraft(next.lat, next.lon);
+            await unit.ticks(CALCULATION);
+        }
+        await showFpl0(unit);
+        clearMessages(props);
+        await unit.ticks();
+        const legs = props.memory.flightplans[0].getLegs();
+        expect(legs[2].arcData).toBeDefined();
+        expect(plan(props).slice(3)).toEqual(['TD150K', 'TRYDER', ':KMKE']);
+        return {unit, props, world, entry: legs[2]};
+    }
+
+    it('CLR on the arc\'s entry without a track answers No / Intcpt at once and asks nothing; ENT then changes nothing', async () => {
+        const {unit, props} = await arcUnit(false);
+        const before = plan(props);
+        await press(unit, 'crsr');
+        await walkTo(unit, '3');
+        await press(unit, 'clr');
+        expect(scratchpad(unit)).toEqual(['  No  ', 'Intcpt']);
+        expect(pageRows(unit).some(row => row.includes('MOVE?'))).toBe(false);
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('CLR on the arc\'s entry with a track asks `MOVE? ` in its row with the Ent prompt; ENT moves the entry onto the track', async () => {
+        const {unit, props, world, entry} = await arcUnit(true);
+        await press(unit, 'crsr');
+        await walkTo(unit, '3');
+        await press(unit, 'clr');
+        const looks = await flashLooks(unit);
+        const r = looks.text.findIndex(row => row.substring(8, 10) === ' 3');
+        expect(looks.text[r].substring(7, 18)).toBe('  3.MOVE?  ');
+        expect(looks.text[2].substring(0, 2)).toBe(ENT_PROMPT);
+        await press(unit, 'ent');
+        const legs = props.memory.flightplans[0].getLegs();
+        expect(legs[2]).toBe(entry);
+        expect(nm(at(world.bae), at(entry.wpt))).toBeCloseTo(20, 0);
+        expect(fromTo(at(world.bae), at(entry.wpt), SIM_EARTH_NM).bearing).toBeCloseTo(120, 0);
+        expect(plan(props).slice(3)).toEqual(['TD150K', 'TRYDER', ':KMKE']);
+        expect(cursorAt(unit)).toBe('3');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('ENT on `Del D150K ?`, the arc\'s end fix, deletes the entry with it; the cursor on RYDER (#511)', async () => {
+        const {unit, props} = await arcUnit(false);
+        await press(unit, 'crsr');
+        await walkTo(unit, '4');
+        await press(unit, 'clr');
+        expect(pageRows(unit).some(row => row.startsWith('Del D150K ?'))).toBe(true);
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual([':ADAME', ':BAE', 'TRYDER', ':KMKE']);
+        expect(cursorAt(unit)).toBe('3');
+        expect(pageRows(unit)).toContain(RYDER4_HEADER);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('the inner knob and a key on the arc\'s end fix refuse with Invald / Add and open nothing (#511)', async () => {
+        const {unit, props} = await arcUnit(false);
+        const before = plan(props);
+        await press(unit, 'crsr');
+        await walkTo(unit, '4');
+        const rows = pageRows(unit);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(scratchpad(unit)).toEqual(['Invald', ' Add  ']);
+        expect(pageRows(unit)).toEqual(rows);
+        await press(unit, 'crsr');
+        clearMessages(props);
+        unit.panel.keyboard();
+        await unit.ticks();
+        await walkTo(unit, '4');
+        unit.panel.type('A');
+        await unit.ticks();
+        expect(scratchpad(unit)).toEqual(['Invald', ' Add  ']);
+        expect(pageRows(unit)).toEqual(rows);
+        expect(plan(props)).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('the room an entry needs by its type (design of session 20, section 8.3: a SID or STAR entry toward the 35 only, an en route one toward both; #221)', () => {
+    /** Twenty en route waypoints of the test database, KLO left out, the Direct To's target off the plan */
+    const TWENTY = ['ZCD12', 'ZNAMD', 'ZNEAR', 'ZZAA', 'ZZTF', 'ZZSH', 'BADAN', 'TRA', 'ADAME', 'ZUE',
+        'TRA', 'ZUE', 'TRA', 'ZUE', 'TRA', 'ZUE', 'TRA', 'ZUE', 'TRA', 'ADAME'];
+
+    /** FPL 0 of the en route waypoints with the STAR's legs inserted at the index, a Direct To off the plan, FPL 0 shown */
+    async function roomUnit(enRoute: Facility[], at: number, starLegs: (legs: KLNFlightplanLeg[]) => KLNFlightplanLeg[]) {
+        const world = sidStarWorld();
+        const {unit, props} = await worldUnit(world);
+        setFlightplan(props, 0, enRoute);
+        insertLegs(props, at, starLegs(await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null)));
+        await unit.ticks(CALCULATION);
+        await directToOffPlan(unit, props);
+        await showFpl0(unit);
+        return {unit, props, world};
+    }
+
+    /** FPL 0 at 20 en route and 25 in all: `1:ZCD12 .. 19:TRA [TRUDO1 20.TRUDO .. 24.CAPPY] 25:ADAME` */
+    const twentyUnit = () => roomUnit(TWENTY.map(ident => testFacility(ident)), 19, legs => legs);
+
+    /** FPL 0 at 35 with 3 en route: `1:ADAME 2:BAE [TRUDO1 32 legs] 35:KMKE` */
+    async function fullUnit() {
+        const world = sidStarWorld();
+        const adame = testDatabase().find(f => f.icaoStruct.ident === 'ADAME')!;
+        const u = await roomUnit([adame, world.bae, world.kmke], 2,
+            legs => Array.from({length: 32}, (_, i) => ({...legs[i % legs.length]})));
+        expect(props35(u.props)).toEqual({all: 35, enRoute: 3});
+        return u;
+    }
+
+    function props35(props: PageProps): { all: number, enRoute: number } {
+        const legs = props.memory.flightplans[0].getLegs();
+        return {all: legs.length, enRoute: legs.filter(leg => leg.type === KLNLegType.USER).length};
+    }
+
+    it('at 20 en route: the inner knob in front of the STAR\'s header asks the room question, on a STAR row it opens the `.` entry at once', async () => {
+        const {unit, props} = await twentyUnit();
+        await press(unit, 'crsr');
+        await walkTo(unit, 'CHANGE STAR?');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+        await press(unit, 'clr');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        await walkTo(unit, '20');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect(pageRows(unit)).toContain(sidStarRow(' ', 20, 'ADAME', '----'));
+        await press(unit, 'ent');
+        await press(unit, 'ent');
+        expect(props35(props)).toEqual({all: 26, enRoute: 20});
+        expect(plan(props).slice(18, 22)).toEqual([':TRA', 'TADAME', 'TTRUDO', 'TVEENA']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('at 20 en route a key does the same as the inner knob: the room question in front of the header, the entry at once on a STAR row', async () => {
+        const {unit} = await twentyUnit();
+        unit.panel.keyboard();
+        await unit.ticks();
+        await walkTo(unit, 'CHANGE STAR?');
+        unit.panel.type('A');
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+        await press(unit, 'clr');
+        await walkTo(unit, '20');
+        unit.panel.type('A');
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        expect(pageRows(unit)).toContain(sidStarRow(' ', 20, 'ADAME', '----'));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('at 35 with 3 en route: the inner knob on a STAR row asks the room question, and its ENT makes room for a leg of the STAR', async () => {
+        const {unit, props} = await fullUnit();
+        await press(unit, 'crsr');
+        await walkTo(unit, '3');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        //ADAME went from the front; the entry stands in front of TRUDO, now number 2, after the header
+        expect(pageRows(unit)).toContain(TRUDO1_HEADER);
+        await press(unit, 'ent');
+        await press(unit, 'ent');
+        expect(props35(props)).toEqual({all: 35, enRoute: 2});
+        expect(plan(props).slice(0, 3)).toEqual([':BAE', 'TADAME', 'TTRUDO']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('at 20 en route and 35 in all behind a Direct To to the SID\'s second leg: a STAR entry may take the SID\'s first leg, an en route one finds the plan full', async () => {
+        const world = sidStarWorld();
+        const {unit, props} = await worldUnit(world);
+        //`[KENOS3 1.RW05 2.DAREN 3.KENOS 4.LEESR] 5:ZCD12 .. 24:ADAME [TRUDO1 25.TRUDO .. 35]`: the SID's airport deleted
+        setFlightplan(props, 0, TWENTY.map(ident => testFacility(ident)));
+        const star = await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null);
+        insertLegs(props, 20, Array.from({length: 11}, (_, i) => ({...star[i % star.length]})));
+        insertLegs(props, 0, await sidStarLegs(props, world.kugn, 'KENOS3', KLNLegType.SID, '05', 'LEESR'));
+        expect(props35(props)).toEqual({all: 35, enRoute: 20});
+        //A Direct To to DAREN: RW05 may go to make room, DAREN may not (C-1)
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(HOME), 1);
+        await unit.ticks(CALCULATION);
+        await showFpl0(unit);
+        await press(unit, 'crsr');
+        await walkTo(unit, '5');
+        clearMessages(props);
+        unit.panel.inner(1);
+        await unit.ticks();
+        //The en route entry needs one en route waypoint gone, and RW05 and DAREN in front of it cannot all go
+        expect(scratchpad(unit)).toEqual(['Fpl Is', ' Full ']);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplPage);
+        await walkTo(unit, '30');
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+        await press(unit, 'ent');
+        await press(unit, 'ent');
+        await press(unit, 'ent');
+        expect(props35(props)).toEqual({all: 35, enRoute: 20});
+        expect(plan(props).slice(0, 2)).toEqual(['SDAREN', 'SKENOS']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('at 35 with 3 en route a key on a STAR row asks the same; an en route entry asks too, the 35 counting it as well', async () => {
+        const {unit} = await fullUnit();
+        unit.panel.keyboard();
+        await unit.ticks();
+        await walkTo(unit, '3');
+        unit.panel.type('A');
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+        await press(unit, 'clr');
+        await walkTo(unit, '2', -1);
+        unit.panel.type('A');
+        await unit.ticks();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(FplMakeRoomPage);
+        expect(unit.errors).toEqual([]);
+    });
+});

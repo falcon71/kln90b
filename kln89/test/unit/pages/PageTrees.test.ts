@@ -1,6 +1,5 @@
 import {describe, expect, it} from 'vitest';
 import {PAGE_TREE} from '../../../src/pages/PageTrees';
-import {PlaceholderPageClass} from '../../../src/pages/PlaceholderPage';
 import {PageProps} from '../../../src/pages/Page';
 import {fakeNav} from '@klncore/testing/nav/fakeNav';
 import {VolatileMemory} from '../../../src/data/VolatileMemory';
@@ -26,6 +25,7 @@ import {Oth3Page} from '../../../src/pages/Oth3Page';
 import {Set1Page} from '../../../src/pages/Set1Page';
 import {Set12Page} from '../../../src/pages/Set12Page';
 import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page} from '../../../src/pages/AptPage';
+import {Apt7Page} from '../../../src/pages/Apt7Page';
 import {Apt8Page} from '../../../src/pages/Apt8Page';
 import {Vor1Page, Vor2Page} from '../../../src/pages/VorPage';
 import {Ndb1Page, Ndb2Page} from '../../../src/pages/NdbPage';
@@ -95,6 +95,7 @@ const BUILT: Record<string, unknown> = {
     'APT 4': Apt4Page,
     'APT 5': Apt5Page,
     'APT 6': Apt6Page,
+    'APT 7': Apt7Page,
     'APT 8': Apt8Page,
     'VOR 1': Vor1Page,
     'VOR 2': Vor2Page,
@@ -120,11 +121,6 @@ const BUILT: Record<string, unknown> = {
     'CAL 7': Cal7Page,
     'CAL 8': Cal8Page,
     ...Object.fromEntries(NUMBERED_FPL_PAGES.map((cls, i) => ['FPL ' + (i + 1), cls])),
-};
-
-/** The session that builds each slot that is still a placeholder, by the page id without padding */
-const SESSIONS: Record<string, number> = {
-    'APT 7': 20,
 };
 
 const SETTINGS = new KLN89BUserSettings(new EventBus());
@@ -171,19 +167,13 @@ describe('PAGE_TREE', () => {
         expect(new Set(all).size).toBe(all.length);
     });
 
-    it('has the built pages in their slots, and names the session that builds every other slot', () => {
-        const sessions: Record<string, number> = {};
+    it('has the built pages in their slots, every slot a page (the placeholders gone with session 20)', () => {
         const built: Record<string, unknown> = {};
         for (const cls of PAGE_TREE.flat()) {
             const page = new cls(PROPS);
             const id = page.pageType + (page.pageNumber === null ? '' : ' ' + page.pageNumber);
-            if ('session' in cls) {
-                sessions[id] = (cls as PlaceholderPageClass).session;
-            } else {
-                built[id] = cls;
-            }
+            built[id] = cls;
         }
         expect(built).toEqual(BUILT);
-        expect(sessions).toEqual(SESSIONS);
     });
 });

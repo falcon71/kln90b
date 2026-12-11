@@ -2,7 +2,7 @@ import {Facility, ICAO} from "@microsoft/msfs-sdk";
 import {Flightplan, KLNFixType, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 
 /** The label of a use, as the program shows it on the use page (the KLN 89 trainer, 2026-12-10) */
-export type WaypointUseLabel = 'IAF' | 'FAF' | 'MAP' | 'MAHP' | 'En Route';
+export type WaypointUseLabel = 'IAF' | 'FAF' | 'MAP' | 'MAHP' | 'SID' | 'STAR' | 'En Route';
 
 /** One way FPL 0 uses a waypoint: the label and the index in FPL 0 of the copy that a Direct To with it flies */
 export interface WaypointUse {
@@ -46,6 +46,17 @@ export function approachWaypointUses(fpl0: Flightplan, facility: Facility): Wayp
     }
     if (uses.length === 0) {
         return uses;
+    }
+    //A call of the design (session 20, section 9.1): a SID's and a STAR's copy are uses of their own, the first copy of
+    //each, after the approach's uses and before En Route (the program's order of its labels); the trigger stays the
+    //approach's use
+    for (const [legType, label] of [[KLNLegType.SID, 'SID'], [KLNLegType.STAR, 'STAR']] as const) {
+        for (let i = 0; i < legs.length; i++) {
+            if (legs[i].type === legType && isFix(i)) {
+                uses.push({label, fplIdx: i});
+                break;
+            }
+        }
     }
     for (let i = 0; i < legs.length; i++) {
         if (legs[i].type === KLNLegType.USER && isFix(i)) {

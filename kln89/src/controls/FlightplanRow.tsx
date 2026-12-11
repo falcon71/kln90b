@@ -4,8 +4,9 @@ import {NO_CHILDREN, UiElement} from "../pages/Page";
 import {CursorLook, showFieldLook} from "./FieldLook";
 
 /**
- * The kind of a row: a waypoint (also the blank end, the entry row and a row with nothing), an approach's header, or the
- * fence after its MAP (design of session 18, section 8.1)
+ * The kind of a row: a waypoint (also the blank end, the entry row and a row with nothing), a procedure's header (an
+ * approach's, a SID's or a STAR's), or the fence after an approach's MAP (design of session 18, section 8.1, and of
+ * session 20, section 8.1)
  */
 export type FlightplanRowKind = 'leg' | 'header' | 'fence';
 
@@ -18,8 +19,11 @@ export interface FlightplanRowContent {
     symbolFlashes: boolean;
     /** The waypoint's number, 1 for the first; null for a row with nothing */
     number: number | null;
-    /** Cell 10: `:` after an en route waypoint's number, a blank after an approach waypoint's (5-9) */
-    separator: ':' | ' ';
+    /**
+     * Cell 10: `:` after an en route waypoint's number, a blank after an approach waypoint's (5-9), `.` after a SID's or a
+     * STAR's (5-33; a STAR's the trainer's, 2026-12-11, section 7; a SID's design of session 20, section 8.1)
+     */
+    separator: ':' | ' ' | '.';
     /**
      * Cells 11 to 15: the ident with the suffix of an approach waypoint after it (5-8), `_____` for the blank end
      * position, blanks for a row with nothing; on the entry row the cells of the open entry
@@ -27,7 +31,7 @@ export interface FlightplanRowContent {
     ident: string;
     /** Cell 16: the suffix of an approach waypoint whose ident fills the five cells before it, else a blank */
     suffix: string;
-    /** Cells 8 to 22 of a header row: the approach's name, or the prompt under the cursor */
+    /** Cells 8 to 22 of a header row: the procedure's name, or the prompt under the cursor */
     header: string;
     /** Whether the cursor is on the header row: a prompt, underlined over cells 8 to 22 */
     headerFocused: boolean;
@@ -69,8 +73,9 @@ const GAP = ' ';
 const BEFORE_LABEL = ' ';
 
 /**
- * One row of a flight plan list (KLN 89 4-2, 4-6, 4-9, 5-7 to 5-9; the trainer, 2026-12-07, Q5, and 2026-12-10; design of
- * session 10, sections 7.1, 7.4 and 7.5, and of session 18, section 8.1), cells 7 to 22 of the screen:
+ * One row of a flight plan list (KLN 89 4-2, 4-6, 4-9, 5-7 to 5-9, 5-33; the trainer, 2026-12-07, Q5, 2026-12-10 and
+ * 2026-12-11; design of session 10, sections 7.1, 7.4 and 7.5, of session 18, section 8.1, and of session 20, section
+ * 8.1), cells 7 to 22 of the screen:
  *
  * ```
  *  7  8-9  10  11-15  16  17  18-22
@@ -78,6 +83,8 @@ const BEFORE_LABEL = ' ';
  *  T   2    :  BAE                 63      T leg-to; the value right-aligned to 22
  *  Del BAE   ?                     63      the delete question in 7 to 17, the value kept (#318)
  *      1   MOVE?   ...  63      the move question of an arc entry in 11 to 16, the rest kept (KLN 89 5-24)
+ *      TRUDO1-STAR                         a STAR's or a SID's header: cells 8 to 22 one text, the name right-aligned in 8-13
+ *      7    .  TRUDO               61      a SID's or a STAR's waypoint: the `.` separator, the bare ident
  *      NDB   23   KUGN                     an approach's header: cells 8 to 22 one text
  *      3       UGi                144      an approach waypoint: a blank separator, the suffix after the ident
  *      4       LEESR  i           150      the suffix of a five-letter ident in cell 16
@@ -95,8 +102,9 @@ const BEFORE_LABEL = ' ';
  * it, and the cells after it; without an entry the first holds all five. The row holds its line break, so that hiding the
  * row (FlightplanList.setRows) hides its line.
  *
- * The header under the cursor is a prompt (`CHANGE APPR?`, `DELETE APPR?`), underlined over its 15 cells and dark as a
- * whole on the dark tick, as the delete question (the trainer, 2026-12-10, q5-fpl0-or2: the whole row dark).
+ * The header under the cursor is a prompt (`CHANGE APPR?`, `DELETE APPR?`, `CHANGE STAR?` and the others), underlined
+ * over its 15 cells and dark as a whole on the dark tick, as the delete question (the trainer, 2026-12-10, q5-fpl0-or2:
+ * the whole row dark; 2026-12-11, section 7, for the STAR's).
  */
 export class FlightplanRow implements UiElement {
     readonly children = NO_CHILDREN;

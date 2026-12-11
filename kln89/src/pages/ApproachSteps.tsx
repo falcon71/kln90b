@@ -1,16 +1,16 @@
 import {AirportFacility, ApproachProcedure, ApproachTransition, FSComponent, VNode} from "@microsoft/msfs-sdk";
 import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {PageProps, UIElementChildren} from "./Page";
-import {FourLinePage} from "./FourLinePage";
+import {ProcedureStepPage} from "./ProcedureStepPage";
 import {CursorController} from "./CursorController";
 import type {MainPage} from "./MainPage";
 import {PinnedList} from "../controls/PinnedList";
 import {Button} from "../controls/Button";
 import {CursorLook} from "../controls/FieldLook";
-import {showScratchpad} from "../controls/StatusColumn";
 import {approachHeaderName, approachSuffix} from "../data/navdata/ApproachTexts";
 import {ApproachLoadPlan, loadApproach, planApproachLoad} from "../data/ApproachLoad";
 import {ApproachMakeRoomPage} from "./ApproachMakeRoomPage";
+import {loadOrAskRoom} from "./ProcedureMakeRoomPage";
 
 /** What the steps of an approach's selection hold: the airport and the approach, chosen on APT 8 or ACT 8 */
 export interface ApproachSelection {
@@ -20,11 +20,6 @@ export interface ApproachSelection {
     readonly pageType: 'APT' | 'ACT';
 }
 
-/**
- * The scratchpad of a load that cannot make room (C; the trainer, 2026-12-10, section 2, run 2). ` Full ` with its blanks is
- * the program's text verbatim (0x5D693 of Kln89.exe; report of session 18, section 6), not a padding of this code
- */
-const FPL_FULL: [string, string] = ['Fpl Is', ' Full '];
 /** The cells of an IAF's ident on the IAF list */
 const IAF_CELLS = 5;
 /** The cells of a waypoint's ident with its suffix on the preview */
@@ -65,93 +60,36 @@ async function showPreview(props: PageProps, mainPage: MainPage, selection: Appr
 /**
  * Loads the approach into FPL 0 (design of session 18, sections 6.5 and 7): planned on the plan of the moment
  * (planApproachLoad); a load that cannot make room shows `Fpl Is` / ` Full ` and changes nothing, the page shown staying
- * (the trainer, run 2). A load that needs room asks first (ApproachMakeRoomPage), and its ENT plans again on the plan of
- * that moment, which may have changed while the question showed (#222 of the KLN 90B): a plan that now cannot make room
- * shows `Fpl Is Full`; one that needs another number of waypoints loads nothing and asks again with the new count, so
- * that no more waypoints go than the question named (the controller's ruling R7 of session 18), and one that needs none
- * any more loads (a call: nothing goes that the question did not name). Its CLR shows FPL 0 with nothing loaded (the
- * trainer, run 3). A load shows FPL 0 with the cursor off, every pushed page closed, scrolled to the active leg (the
- * trainer, #274; 2026-11-30), also from ACT 8
+ * (the trainer, run 2). A load that needs room asks first (ApproachMakeRoomPage), and its ENT plans again (loadOrAskRoom,
+ * shared with the SID's and STAR's load). A load shows FPL 0 with the cursor off, every pushed page closed, scrolled to
+ * the active leg (the trainer, #274; 2026-11-30), also from ACT 8
  */
 function loadSelectedApproach(props: PageProps, mainPage: MainPage, airport: AirportFacility, legs: KLNFlightplanLeg[]): void {
-    const plan = (): ApproachLoadPlan | null =>
-        planApproachLoad(props.memory.flightplans[0], props.memory.nav.activeWaypoint, airport, legs);
-    const load = (planned: ApproachLoadPlan): void => {
-        loadApproach(props, legs, planned);
-        mainPage.showFirstPage('FPL');
-    };
-    const planned = plan();
-    if (planned === null) {
-        showScratchpad(props.bus, FPL_FULL);
-        return;
-    }
-    if (planned.deleteFront === 0) {
-        load(planned);
-        return;
-    }
-    const ask = (count: number): void => mainPage.pushPage(new ApproachMakeRoomPage(props, count, () => {
-        const now = plan();
-        if (now === null) {
-            showScratchpad(props.bus, FPL_FULL);
-        } else if (now.deleteFront !== count && now.deleteFront > 0) {
-            ask(now.deleteFront);
-        } else {
-            load(now);
-        }
-    }, () => mainPage.showFirstPage('FPL')));
-    ask(planned.deleteFront);
+    loadOrAskRoom(props, mainPage,
+        (): ApproachLoadPlan | null => planApproachLoad(props.memory.flightplans[0], props.memory.nav.activeWaypoint, airport, legs),
+        planned => {
+            loadApproach(props, legs, planned);
+            mainPage.showFirstPage('FPL');
+        },
+        (count, onContinue, onCancel) => new ApproachMakeRoomPage(props, count, onContinue, onCancel));
 }
 
 /**
- * The base of the steps of an approach's selection (design of session 18, section 6.7): pages pushed on the page stack
- * over APT 8 or ACT 8, one class per step, each holding its part of the selection, so that a page change, which closes
- * every pushed page, drops it. Row 0 of every step is the approach's header from cell 8: the type in 8 to 13, the runway
- * or letter from 14, the airport from 19 (the trainer, 2026-12-10, section 5).
- *
- * The builder's calls (design 15; the trainer showed the steps with their cursor on only):
- * - **The page id** is the page beneath's, `APT 8` or `ACT 8`, with the page bar over its type: the steps stand in that
- *   page. While the cursor is on the column shows `*CRSR*`, as everywhere.
- * - **CLR** steps back one step, the cursor on or off: the page pops, and the page beneath shows as it was, its cursor on
- *   the choice made there (#273; the trainer: CLR on the preview returned to the approach list on the chosen approach).
- * - **CRSR** turns the cursor off and on, on the step's start field. With it off, ENT does nothing, and the knobs close
- *   the step and act on the page beneath, as on every pushed page that does not take a knob (MainPage); the pulled inner
- *   knob does nothing.
- * - **The mode field** is no stop: the outer knob stays within the step.
+ * The base of the steps of an approach's selection (design of session 18, section 6.7), over ProcedureStepPage, which
+ * has what the steps of every procedure share (the page id, CLR, CRSR, no mode stop). Row 0 of every step is the
+ * approach's header from cell 8: the type in 8 to 13, the runway or letter from 14, the airport from 19 (the trainer,
+ * 2026-12-10, section 5).
  */
-abstract class ApproachStepPage extends FourLinePage {
+abstract class ApproachStepPage extends ProcedureStepPage {
     readonly pageNumber = 8;
-    readonly pageType: 'APT' | 'ACT';
-    /** False once the page is closed or the unit turned off */
-    private alive = true;
 
-    protected constructor(props: PageProps, protected readonly mainPage: MainPage, protected readonly selection: ApproachSelection) {
-        super(props);
-        this.pageType = selection.pageType;
+    protected constructor(props: PageProps, mainPage: MainPage, protected readonly selection: ApproachSelection) {
+        super(props, mainPage, selection.pageType);
     }
 
     /** Row 0: the approach's header from cell 8, as on FPL 0 (approachHeaderName) */
     protected headerRow(): string {
         return ` ${approachHeaderName(this.selection.app, this.selection.airport).padEnd(15, ' ').substring(0, 15)}\n`;
-    }
-
-    /** Whether the step still shows on top, for an answer that comes after an input */
-    protected stillShown(): boolean {
-        return this.alive && this.mainPage.getPage() === this;
-    }
-
-    /** CLR steps back: the page pops (class comment) */
-    public clear(): boolean {
-        this.mainPage.popPage(this);
-        return true;
-    }
-
-    public hasModeStop(): boolean {
-        return false;
-    }
-
-    public destroy(): void {
-        this.alive = false;
-        super.destroy();
     }
 }
 

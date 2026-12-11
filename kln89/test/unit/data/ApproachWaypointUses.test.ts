@@ -104,3 +104,60 @@ describe('approachWaypointUses: the calls of the design (design of session 19a, 
         expect(approachWaypointUses(fpl0, world.mk)).toEqual([]);
     });
 });
+
+// The SID and STAR copies are uses of their own: the labels are the program's table (0x60EE0 to 0x60F1F, design of
+// session 20, section 9.1), their place after the approach's uses and before En Route is a call of the design (no
+// trainer reading shows it)
+describe('approachWaypointUses: a SID\'s and a STAR\'s copy (a call of the design, design of session 20, section 9.1)', () => {
+    /** KMKE NDB 01L in FPL 0, whose IAF and FAF are MK, with the legs given in front of it */
+    async function kmkePlan(front: { wpt: Facility, type: KLNLegType.SID | KLNLegType.STAR }[]) {
+        const {world, fpl0, props} = plan([]);
+        await setApproach(props, world.kmke, 'NDB 01L', 'MK');
+        front.forEach((leg, i) => fpl0.insertLeg(i, leg));
+        return {world, fpl0};
+    }
+
+    it('a STAR ending at the approach\'s IAF: IAF, FAF and STAR, with the index of the STAR copy', async () => {
+        const {world, fpl0} = await kmkePlan([{wpt: approachWorld().mk, type: KLNLegType.STAR}]);
+        expect(idents(fpl0)).toEqual(['MK', 'MK', 'MK', 'RW01L', 'BAE']);
+        expect(approachWaypointUses(fpl0, world.mk).map(use => [use.label, use.fplIdx])).toEqual([
+            ['IAF', 1], ['FAF', 2], ['STAR', 0],
+        ]);
+    });
+
+    it('a SID copy is SID, listed before STAR; each type names its first copy', async () => {
+        const mk = approachWorld().mk;
+        const {world, fpl0} = await kmkePlan([
+            {wpt: mk, type: KLNLegType.SID}, {wpt: mk, type: KLNLegType.SID},
+            {wpt: mk, type: KLNLegType.STAR}, {wpt: mk, type: KLNLegType.STAR},
+        ]);
+        expect(approachWaypointUses(fpl0, world.mk).map(use => [use.label, use.fplIdx])).toEqual([
+            ['IAF', 4], ['FAF', 5], ['SID', 0], ['STAR', 2],
+        ]);
+    });
+
+    it('an en route copy after the STAR: IAF, FAF, STAR and En Route last', async () => {
+        const {world, fpl0} = await kmkePlan([{wpt: approachWorld().mk, type: KLNLegType.STAR}]);
+        fpl0.insertLeg(5, {wpt: world.mk, type: KLNLegType.USER});
+        expect(approachWaypointUses(fpl0, world.mk).map(use => [use.label, use.fplIdx])).toEqual([
+            ['IAF', 1], ['FAF', 2], ['STAR', 0], ['En Route', 5],
+        ]);
+    });
+
+    it('a STAR fix the approach does not use has no use', async () => {
+        const {world, fpl0} = await kmkePlan([{wpt: approachWorld().ug, type: KLNLegType.STAR}]);
+        expect(approachWaypointUses(fpl0, world.ug)).toEqual([]);
+    });
+
+    it('a SID or STAR copy of another fix is no use of MK', async () => {
+        const world = approachWorld();
+        const {fpl0} = await kmkePlan([{wpt: world.ug, type: KLNLegType.SID}, {wpt: world.ug, type: KLNLegType.STAR}]);
+        expect(approachWaypointUses(fpl0, world.mk).map(use => [use.label, use.fplIdx])).toEqual([['IAF', 2], ['FAF', 3]]);
+    });
+
+    it('a STAR copy with no approach in FPL 0 has no use (the trigger is the approach)', () => {
+        const {world, fpl0} = plan([]);
+        fpl0.insertLeg(0, {wpt: world.mk, type: KLNLegType.STAR});
+        expect(approachWaypointUses(fpl0, world.mk)).toEqual([]);
+    });
+});

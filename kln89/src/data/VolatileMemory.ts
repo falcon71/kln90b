@@ -123,9 +123,6 @@ function freshNav4(): Nav4State {
  */
 export class VolatileMemory {
 
-    /** The choice of each placeholder page's cyclic field, by its page id */
-    public readonly placeholderChoice: Map<string, number> = new Map();
-
     public readonly vorPage: WaypointPageState = freshWaypointPage();
     public readonly ndbPage: WaypointPageState = freshWaypointPage();
     public readonly intPage: WaypointPageState = freshWaypointPage();
@@ -211,7 +208,6 @@ export class VolatileMemory {
 
     /** Forgets everything, in place */
     public reset(evt: PowerEventData): void {
-        this.placeholderChoice.clear();
         Object.assign(this.vorPage, freshWaypointPage());
         Object.assign(this.ndbPage, freshWaypointPage());
         Object.assign(this.intPage, freshWaypointPage());
