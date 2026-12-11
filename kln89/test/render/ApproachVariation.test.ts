@@ -450,7 +450,8 @@ describe('FPL 0\'s DTK column (design of session 19a, section 8)', () => {
         ]);
         props.magvar.setManualMagvar(MANUAL);
         await directToLeg(unit, props, AWAY, 0);
-        const views = await fpl0Views(unit, props, 0);
+        //The STAR's header and the empty row above it take two rows (design of session 20, 8.1): GM shows once the cursor scrolls
+        const views = await fpl0Views(unit, props, 2);
         const bearingTrue = fromTo(at(world.mk), at(world.gm)).bearing;
         expect(dtk(bearingTrue, MANUAL)).not.toBe(dtk(bearingTrue, variationAt(at(world.kmke))));
         expect(valueOf(views, 'GM')).toBe(dtk(bearingTrue, MANUAL));

@@ -11,7 +11,9 @@ import {CALC_TICK, moveAircraft} from '../harness/nearest';
 import {nearestRank} from '../../src/data/navdata/NearestStates';
 import {Apt5Page} from '../../src/pages/AptPage';
 import {intersection} from '@klncore/testing/navdata/builders';
-import {approachWorld, setApproach} from '../harness/approaches';
+import {approachLegs, approachWorld, setApproach} from '../harness/approaches';
+import {sidStarLegs, sidStarWorld} from '../harness/sidStars';
+import {KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {setFlightplan} from '../harness/flightplan';
 import {destination, fromTo} from '../harness/geo';
 
@@ -183,5 +185,60 @@ describe('the approach over a power cycle (5-7; the KLN 90B 6-5, #94, #423; desi
         // ENRZZ - BAE, not BAE - KUGN, which is the nearest leg to where the aircraft was turned off
         expect(activeIdent(props)).toBe('BAE');
         expect(props.memory.nav.activeWaypoint.isDctNavigation()).toBe(false);
+    });
+});
+
+describe('a SID, a STAR and an approach over a power cycle (5-32; design of session 20, section 8.5)', () => {
+    /** Inserts the legs into FPL 0 at the index by the core's insertLeg, in one batch, as setApproach does */
+    function insertLegs(props: PageProps, index: number, legs: KLNFlightplanLeg[]): void {
+        const fpl = props.memory.flightplans[0];
+        fpl.startBatchInsert();
+        legs.forEach((leg, i) => fpl.insertLeg(index + i, leg));
+        fpl.finishBatchInsert();
+    }
+
+    /** The idents of FPL 0 with the type of each leg (`:` en route, `S` SID, `T` STAR, `A` approach), read from the legs here */
+    function plan(props: PageProps): string[] {
+        const types = {[KLNLegType.USER]: ':', [KLNLegType.SID]: 'S', [KLNLegType.STAR]: 'T', [KLNLegType.APP]: 'A'};
+        return props.memory.flightplans[0].getLegs().map(leg => types[leg.type] + leg.wpt.icaoStruct.ident);
+    }
+
+    /**
+     * FPL 0 `KUGN [KENOS3 RW05 LEESR] BAE [TRUDO1 01L, C29 inserted in front of MATRU] [NDB 01L by MK] KMKE`; C29 is a STAR
+     * leg, with the type, the procedure and the airport of the row it stands in front of (design 8.3)
+     */
+    async function threeLoaded() {
+        const world = sidStarWorld();
+        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities]});
+        setFlightplan(props, 0, [world.kugn, world.bae, world.kmke]);
+        insertLegs(props, 2, await approachLegs(props, world.kmke, 'NDB 01L', 'MK'));
+        insertLegs(props, 2, await sidStarLegs(props, world.kmke, 'TRUDO1', KLNLegType.STAR, '01L', null));
+        insertLegs(props, 1, await sidStarLegs(props, world.kugn, 'KENOS3', KLNLegType.SID, '05', 'LEESR'));
+        const matru = props.memory.flightplans[0].getLegs()[8];
+        expect(matru.wpt.icaoStruct.ident).toBe('MATRU');
+        insertLegs(props, 8, [{wpt: world.c29, type: KLNLegType.STAR, procedure: matru.procedure, parentFacility: matru.parentFacility}]);
+        await unit.ticks(2 * CALC_TICK);
+        return {unit, props};
+    }
+
+    const ALL = [
+        ':KUGN', 'SRW05', 'SDAREN', 'SKENOS', 'SLEESR', ':BAE', 'TTRUDO', 'TVEENA', 'TC29', 'TMATRU', 'TBUKKI', 'TCAPPY',
+        'AMK', 'AMK', 'ARW01L', 'ABAE', ':KMKE',
+    ];
+
+    it('keeps all three over 1 minute off', async () => {
+        const {unit, props} = await threeLoaded();
+        expect(plan(props)).toEqual(ALL);
+        await powerCycleToFrame(unit, MINUTE);
+        expect(plan(props)).toEqual(ALL);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('drops all three with the inserted STAR row after 6 minutes off: only the en route waypoints stay', async () => {
+        const {unit, props} = await threeLoaded();
+        expect(plan(props)).toEqual(ALL);
+        await powerCycleToFrame(unit, 6 * MINUTE);
+        expect(plan(props)).toEqual([':KUGN', ':BAE', ':KMKE']);
+        expect(unit.errors).toEqual([]);
     });
 });

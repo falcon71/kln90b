@@ -126,7 +126,7 @@ describe('the ACT pages (4-11)', () => {
         expect(unit.errors).toEqual([]);
     });
 
-    it('an airport\'s ACT 2 to ACT 6 and ACT 8 show A in cell 18 (figure 4-41), ACT 7 a placeholder, and the walk wraps from ACT 8 to ACT 1 and back', async () => {
+    it('an airport\'s ACT 2 to ACT 6 and ACT 8 show A in cell 18 (figure 4-41), ACT 7 none without a SID or STAR (a call following APT 7), and the walk wraps from ACT 8 to ACT 1 and back', async () => {
         const {unit} = await actUnit(MIXED, 0);
         await showAct(unit);
         for (const number of [2, 3, 4, 5, 6, 7, 8]) {
@@ -137,6 +137,15 @@ describe('the ACT pages (4-11)', () => {
                 expect(pageRows(unit)[0]).toBe(actRow(ARROW, 1, 'KFWA', letter('A')));
             }
         }
+        //Back to ACT 7: KFWA has no SID or STAR, so cells 16 to 22 stay blank and the rows are APT 7's of an airport without
+        //one (a call following APT 7: the trainer, 2026-12-11, showed those rows on APT 7 only, section 2)
+        unit.panel.inner(-1);
+        await unit.ticks();
+        expect(pageId(unit)).toBe('ACT 7 ');
+        expect(pageRows(unit)).toEqual([actRow(ARROW, 1, 'KFWA', ''), '   No SID/STAR  ', '  In Data Base  ', 'For This Airport']);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(pageId(unit)).toBe('ACT 8 ');
         unit.panel.inner(1);
         await unit.ticks();
         expect(pageId(unit)).toBe('ACT 1 ');

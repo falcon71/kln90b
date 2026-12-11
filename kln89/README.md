@@ -36,7 +36,9 @@ FCS LOC ENG output follow the mode, the unit reminds the pilot of what the appro
 an approach waypoint uses the approach's own magnetic variation, and a Direct To to a fix the approach uses more than
 once asks which use is meant. On a DME arc the pilot can move the arc's intercept onto the present track from FPL 0
 or NAV 4, NAV 4 draws the approach with its arc and shows the arc's radial while it is flown, and OTH 3 predicts RAIM
-at the destination for its ETA. ALT shows ALT 1, with the barometer setting and the minimum safe altitudes, and ALT 2,
+at the destination for its ETA. APT 7 lists an airport's SIDs and STARs: the pilot picks one with its runway and
+transition, and the unit loads it into FPL 0, asking to add the airport where the plan lacks it, and the pilot can
+change it, add waypoints to it and delete them. ALT shows ALT 1, with the barometer setting and the minimum safe altitudes, and ALT 2,
 which plans a descent or a climb (VNAV) by vertical speed and groundspeed to a waypoint of FPL 0 with an offset, counts
 down to its start, warns
 about 90 s before it and gives the advisory altitude, also on NAV 1. With altitude alerting enabled in the aircraft's
@@ -56,8 +58,7 @@ approach and altitude alert annunciators, FCS LOC ENG and the self test's values
 be hot-swapped, and takes runtime overrides; [docs/aircraft-interface.md](docs/aircraft-interface.md) lists its H
 events, LVars, SimVars and `panel.xml` keys for aircraft developers. In keyboard mode the PC keyboard types into the
 unit, as on the KLN 90B. Unlike the real unit, it has no search by name. After the start-up it shows the frame of its
-screen: the status column, the page bar and the page id. The knobs walk through the page types and their pages; every
-page that is not named here is a placeholder that names the roadmap session that builds it.
+screen: the status column, the page bar and the page id. The knobs walk through the page types and their pages.
 [docs/architecture.md](docs/architecture.md) describes the code, [docs/font.md](docs/font.md) the display and its font,
 and [docs/roadmap.md](docs/roadmap.md) is the plan from here to the first release.
 

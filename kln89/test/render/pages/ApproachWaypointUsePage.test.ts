@@ -331,18 +331,16 @@ describe('the use page of an approach fix (the trainer, 2026-12-10, section 1)',
 });
 
 describe('the use page and FPL 0 (design of session 19a, section 9.2)', () => {
-    it('a fix used once by the approach flies the approach\'s copy by its index, not an earlier copy of a STAR: BAE flies BAEh at 4', async () => {
+    it('a fix the approach uses once, with a STAR copy before it, asks MAHP or STAR (a call of the design, session 20, section 9.1); MAHP flies the approach\'s copy at 4, STAR the copy at 0', async () => {
         const {unit, props, world} = await useUnit({kmke: true});
         props.memory.flightplans[0].insertLeg(0, {wpt: world.bae, type: KLNLegType.STAR});
         await unit.ticks(CALC_TICK);
         clearMessages(props);
         expect(props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident)).toEqual(['BAE', 'MK', 'MK', 'RW01L', 'BAE']);
-        const ask = vi.spyOn(ApproachWaypointUsePage, 'ask');
         await typedDirectTo(unit, 'BAE');
-        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
-        unit.panel.ent();
-        await unit.ticks();
-        expect(ask).not.toHaveBeenCalled();
+        expectUsePage(unit);
+        expect(pageRows(unit)).toEqual(['BAE   Used as:  ', ' 2 1 MAHP    ?  ', '   2 STAR    ?  ', ' '.repeat(16)]);
+        await chooseAndApprove(unit, 0);
         expect(active(props)).toEqual({ident: 'BAE', fplIdx: 4});
         expect(unit.errors).toEqual([]);
     });
@@ -486,3 +484,50 @@ describe('the other keys on the use page (ruling R5 of session 19a: the fly-over
     });
 });
 
+describe('the use page with a STAR copy of an approach fix (a call of the design, design of session 20, section 9.1: the labels are the program\'s, the placement is not shown by the trainer)', () => {
+    /** KMKE NDB 01L in FPL 0 with a STAR copy of MK in front of it, at index 0 */
+    async function starUnit() {
+        const ctx = await useUnit({kmke: true});
+        ctx.props.memory.flightplans[0].insertLeg(0, {wpt: ctx.world.mk, type: KLNLegType.STAR});
+        await ctx.unit.ticks(CALC_TICK);
+        clearMessages(ctx.props);
+        return ctx;
+    }
+
+    it('MK typed: STAR is the third entry after IAF and FAF, and ENT on it flies the STAR\'s copy at index 0', async () => {
+        const {unit, props} = await starUnit();
+        await typedDirectTo(unit, 'MK');
+        expectUsePage(unit);
+        expect(pageRows(unit)).toEqual(['MK    Used as:  ', ' 3 1 IAF     ?  ', '   2 FAF     ?  ', '   3 STAR    ?  ']);
+        await chooseAndApprove(unit, 2);
+        expect(active(props)).toEqual({ident: 'MK', fplIdx: 0});
+        expect(props.memory.nav.activeWaypoint.isDctNavigation()).toBe(true);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('with an en route copy too: four entries, En Route after STAR', async () => {
+        const {unit, props} = await starUnit();
+        const fpl0 = props.memory.flightplans[0];
+        fpl0.insertLeg(fpl0.getLegs().length, {wpt: approachWorld().mk, type: KLNLegType.USER});
+        await unit.ticks(CALC_TICK);
+        await typedDirectTo(unit, 'MK');
+        expectUsePage(unit);
+        unit.panel.outer(3);
+        await unit.ticks();
+        expect(pageRows(unit)).toEqual(['MK    Used as:  ', ' 4 2 FAF     ?  ', '   3 STAR    ?  ', '   4 En Route?  ']);
+    });
+
+    it('a STAR copy of a fix the approach does not use gives no use page, also with a SID copy: the plain approval', async () => {
+        const {unit, props, world} = await useUnit({kmke: true});
+        //A SID and a STAR copy: without the approach's use as the trigger they would be two uses and ask
+        props.memory.flightplans[0].insertLeg(0, {wpt: world.ug, type: KLNLegType.STAR});
+        props.memory.flightplans[0].insertLeg(0, {wpt: world.ug, type: KLNLegType.SID});
+        await unit.ticks(CALC_TICK);
+        clearMessages(props);
+        expect(props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident)).toEqual(['UG', 'UG', 'MK', 'MK', 'RW01L', 'BAE']);
+        const ask = vi.spyOn(ApproachWaypointUsePage, 'ask');
+        await typedDirectTo(unit, 'UG');
+        expect(ask).not.toHaveBeenCalled();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+    });
+});

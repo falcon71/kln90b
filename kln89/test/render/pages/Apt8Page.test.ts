@@ -12,6 +12,7 @@ import {BootOptions} from '../../harness/boot';
 import {GatedFacilityClient} from '../../harness/GatedFacilityClient';
 import {MemoryFacilityClient} from '@klncore/testing/navdata/MemoryFacilityClient';
 import {PageProps} from '../../../src/pages/Page';
+import {Apt7Page} from '../../../src/pages/Apt7Page';
 import {Apt8Page} from '../../../src/pages/Apt8Page';
 import {ApproachIafPage, ApproachPreviewPage, ApproachReplacePage} from '../../../src/pages/ApproachSteps';
 import {ApproachMakeRoomPage} from '../../../src/pages/ApproachMakeRoomPage';
@@ -98,7 +99,7 @@ function kauwWithFour(world: World): AirportFacility {
 }
 
 describe('the slots (design 6.1)', () => {
-    it('APT 7 is a placeholder and APT 8 one click counter-clockwise from APT 1 on a unit approved for approaches', async () => {
+    it('APT 7 before APT 8, one click counter-clockwise from APT 1 on a unit approved for approaches', async () => {
         const {unit} = await worldUnit();
         await showPage(unit, 'APT', 1);
         await turn(unit, 'inner', -1);
@@ -106,7 +107,7 @@ describe('the slots (design 6.1)', () => {
         expect(mainPage(unit).getPage()).toBeInstanceOf(Apt8Page);
         await turn(unit, 'inner', -1);
         expect(pageId(unit)).toBe('APT 7 ');
-        expect(pageRows(unit)[2]).toBe('>Not built yet  ');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Apt7Page);
         expect(unit.errors).toEqual([]);
     });
 

@@ -7,7 +7,7 @@ import {KLNMagvar} from '@klncore/data/navdata/KLNMagvar';
 import {ModeController} from '@klncore/services/ModeController';
 import {DEGREE} from './Format';
 import {isPilotDirectTo} from './PilotDirectTo';
-import {ApproachLoadEvents} from './ApproachLoad';
+import {ProcedureLoadEvents} from './ProcedureLoad';
 
 /** B-3: the message comes when the desired track changes by more than this, in degrees */
 const COURSE_CHANGE_DEG = 5;
@@ -70,8 +70,9 @@ class GpsCourseMessage implements Message {
  * track changed by more than 5 degrees or nothing was active before, and disarms. Any other change of the active
  * waypoint (a cancel, a sequencing, a plan's activation, the flag) disarms it: the core publishes `activeWaypointChanged`
  * for all of them, so a Direct To is told by the active waypoint's own flag, and the pilot's from the engine's by
- * `isPilotDirectTo`. A load of an approach arms it too while a pilot's Direct To is active, which the load may have moved
- * to the approach's copy without such an event (approachLoaded; design of session 19a, section 8).
+ * `isPilotDirectTo`. A load of an approach, a SID or a STAR arms it too while a pilot's Direct To is active, which the
+ * load may have moved to the procedure's copy without such an event (procedureLoaded; design of session 19a, section 8;
+ * design of session 20, section 7.3).
  *
  * At a turn of the flight plan it posts in the calculation in which the engine moves on to the next leg by itself (the
  * start of an anticipated turn, or the sequencing without one: the engine's legChangeDtkDelta), when that changes the
@@ -96,7 +97,7 @@ export class CourseMessage implements CalcTickable {
     constructor(bus: EventBus, private readonly nav: NavState, private readonly modeController: ModeController, private readonly magvar: KLNMagvar,
                 private readonly handler: MessageHandler) {
         bus.getSubscriber<ActiveWaypointChangedEvents>().on('activeWaypointChanged').handle(() => this.activeWaypointChanged());
-        bus.getSubscriber<ApproachLoadEvents>().on('approachLoaded').handle(() => this.approachLoaded());
+        bus.getSubscriber<ProcedureLoadEvents>().on('procedureLoaded').handle(() => this.procedureLoaded());
     }
 
     public tick(): void {
@@ -157,13 +158,13 @@ export class CourseMessage implements CalcTickable {
     }
 
     /**
-     * An approach was loaded into FPL 0. A pilot's Direct To that the load moved to the approach's copy is judged as a
-     * Direct To (design of session 19a, section 8; ruling R4 of session 18: the trainer posted `GPS Course is` when a load
-     * moved a pilot's Direct To): armed with the track before, it posts when the approach's variation changed the DTK by
-     * more than 5 degrees. The move itself publishes no change of the active waypoint. A Direct To the load left where it
-     * was keeps its DTK and posts nothing
+     * An approach, a SID or a STAR was loaded into FPL 0. A pilot's Direct To that the load moved to the procedure's copy
+     * is judged as a Direct To (design of session 19a, section 8; ruling R4 of session 18: the trainer posted `GPS Course
+     * is` when a load moved a pilot's Direct To; design of session 20, section 7.3): armed with the track before, it posts
+     * when the DTK changed by more than 5 degrees, as by an approach's variation. The move itself publishes no change of
+     * the active waypoint. A Direct To the load left where it was keeps its DTK and posts nothing
      */
-    private approachLoaded(): void {
+    private procedureLoaded(): void {
         if (isPilotDirectTo(this.nav.activeWaypoint) && !this.modeController.isObsModeActive()) {
             this.armed = true;
             this.formerTrack = this.lastTrack;

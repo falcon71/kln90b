@@ -4,7 +4,8 @@ import {FourLinePage} from "./FourLinePage";
 import {CursorController} from "./CursorController";
 import {ActContext} from "./WaypointPage";
 import {UsrPageState} from "../data/VolatileMemory";
-import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page, Apt7Page} from "./AptPage";
+import {Apt1Page, Apt2Page, Apt3Page, Apt4Page, Apt5Page, Apt6Page} from "./AptPage";
+import {Apt7Page} from "./Apt7Page";
 import {Apt8Page} from "./Apt8Page";
 import {Vor1Page, Vor2Page} from "./VorPage";
 import {Ndb1Page, Ndb2Page} from "./NdbPage";
@@ -22,10 +23,7 @@ interface ActEntry {
     fplIdx: number | null;
 }
 
-/**
- * Builds one page of a waypoint type as an ACT page: a waypoint page, or the placeholder of a page not built yet (ACT 7
- * of an airport)
- */
+/** Builds one page of a waypoint type as an ACT page */
 type ActPageBuilder = (props: PageProps, act: ActContext) => FourLinePage;
 
 const APT_PAGES: readonly ActPageBuilder[] = [
@@ -35,7 +33,7 @@ const APT_PAGES: readonly ActPageBuilder[] = [
     (props, act) => new Apt4Page(props, null, act),
     (props, act) => new Apt5Page(props, null, act),
     (props, act) => new Apt6Page(props, null, act),
-    props => new Apt7Page(props),
+    (props, act) => new Apt7Page(props, null, act),
 ];
 /** An airport's pages on a unit approved for approaches: ACT 8 after them (design of session 18, section 6.1) */
 const APT_PAGES_WITH_APPROACHES: readonly ActPageBuilder[] = [
@@ -99,11 +97,11 @@ const NO_ACTIVE_ROWS = [' '.repeat(PAGE_COLUMNS), centered('No Active'), centere
 
 /**
  * The page type ACT (KLN 89 4-11, figures 4-38 to 4-41; design of session 10, section 9): the pages of the active
- * waypoint's type, ACT 1 to ACT n, in the order of the type's own pages (an airport's with ACT 7's placeholder and,
- * on a unit approved for approaches, ACT 8; design of session 18, section 6.1). Each is the KLN 89's own waypoint page
- * over an ActContext of this page's own, so that ACT changes no type's state; this page holds it and shows it in its own
- * place in the page area. CRSR goes to the page shown, so that ACT 8 shows `D Base` / `Expire` as APT 8 does (the
- * KLN 89 trainer, 2026-12-10, section 1).
+ * waypoint's type, ACT 1 to ACT n, in the order of the type's own pages (an airport's with ACT 7, its SIDs and STARs,
+ * and, on a unit approved for approaches, ACT 8; design of session 18, section 6.1; design of session 20, section 5.1).
+ * Each is the KLN 89's own waypoint page over an ActContext of this page's own, so that ACT changes no type's state; this
+ * page holds it and shows it in its own place in the page area. CRSR goes to the page shown, so that ACT 8 shows
+ * `D Base` / `Expire` as APT 8 does (the KLN 89 trainer, 2026-12-10, section 1).
  *
  * - **Selecting ACT** builds a new page with ACT 1 of the active waypoint, also after a scan (#552; the video of the
  *   ACT pages at 02:40 and 11:20).
@@ -123,7 +121,7 @@ const NO_ACTIVE_ROWS = [' '.repeat(PAGE_COLUMNS), centered('No Active'), centere
 export class ActPage extends FourLinePage {
     readonly pageType = 'ACT';
     children: UIElementChildren<any> = NO_CHILDREN;
-    /** The waypoint page shown, or ACT 7's placeholder; null with nothing active */
+    /** The waypoint page shown; null with nothing active */
     private inner: FourLinePage | null = null;
     /** The waypoint shown; null with nothing active */
     private shown: ActEntry | null;

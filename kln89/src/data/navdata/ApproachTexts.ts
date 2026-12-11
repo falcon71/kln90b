@@ -62,7 +62,24 @@ export function approachSuffix(fixType: KLNFixType | undefined): string {
     }
 }
 
+/**
+ * The name of a SID or STAR as FPL 0's header and the legs' display name have it: the name right-aligned in six cells,
+ * then `-SID` or `-STAR` (the trainer, 2026-12-11, showed a six-letter name only; the cut of a longer name to six
+ * characters is a call of the design of session 20, section 8.1)
+ */
+export function procedureDisplayName(proc: Procedure, type: KLNLegType): string {
+    return `${proc.name.substring(0, 6).padStart(6, " ")}-${type === KLNLegType.SID ? "SID" : "STAR"}`;
+}
+
+/**
+ * Row 0 of a SID or STAR step from cell 7, 16 cells: the name as the header shows it padded to 12 and the airport's
+ * ident in 4 (the trainer, 2026-12-11; design of session 20, section 6.2)
+ */
+export function sidStarSelectionHeader(displayName: string, airport: AirportFacility): string {
+    return displayName.padEnd(12, " ").substring(0, 12) + airport.icaoStruct.ident.padEnd(4, " ").substring(0, 4);
+}
+
 export const KLN89B_PROCEDURE_NAMES: ProcedureNames = {
     approachName: approachHeaderName,
-    procedureName: (proc: Procedure, type: KLNLegType): string => `${proc.name}-${type === KLNLegType.SID ? "SID" : "STAR"}`,
+    procedureName: procedureDisplayName,
 };

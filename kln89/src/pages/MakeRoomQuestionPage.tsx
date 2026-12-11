@@ -10,7 +10,8 @@ type MakeRoomQuestionChildren = {
 
 /**
  * The keys of a question whether waypoints may go from the front of a full flight plan, which the questions of an en
- * route waypoint (FplMakeRoomPage) and of an approach (ApproachMakeRoomPage) share. Each is a page of its own with its own
+ * route waypoint (FplMakeRoomPage) and of a procedure's load (ProcedureMakeRoomPage: ApproachMakeRoomPage,
+ * SidStarMakeRoomPage) share. Each is a page of its own with its own
  * rows (the maintainer's rule of distinct pages per context); this base has only what they do alike. Pushed on the page
  * stack; the whole page area is the question, its prompt the one field, with the cursor on it:
  *

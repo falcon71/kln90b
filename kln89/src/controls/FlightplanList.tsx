@@ -2,11 +2,11 @@ import {AirportFacility, Facility, FSComponent, VNode} from "@microsoft/msfs-sdk
 import {reportErrors} from "@klncore/ErrorEvent";
 import {moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType, ProcedureInformation} from "@klncore/data/flightplan/Flightplan";
-import {deleteFrontLegs, insertLegIntoFpl, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
+import {deleteFrontLegs, insertLegIntoFpl, isArcEnd, mayAddWaypointBefore, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
 import {flightplanColumn, FlightplanColumnValue, FlightplanColumnSources} from "@klncore/data/flightplan/FlightplanColumn";
 import {NO_CHILDREN, PageProps} from "../pages/Page";
 import {EnterResult, Field} from "../pages/CursorController";
-import {autoTop, BLANK_END, EMPTY_ROW, FENCE, hasLeadingEmpty, HEADER, scrollTop, viewRows} from "./FlightplanView";
+import {autoTop, BLANK_END, EMPTY_ROW, FENCE, hasLeadingEmpty, headerItem, headerType, isHeader, scrollTop, viewRows} from "./FlightplanView";
 import {EMPTY_CONTENT, FlightplanRow, FlightplanRowContent} from "./FlightplanRow";
 import {CellKind, columnCells, columnLabel, fpl0CellKind, FplColumnChoice, nextChoice} from "../data/flightplan/FplColumn";
 import {ZONES} from "../data/Timezones";
@@ -39,10 +39,11 @@ export interface FlightplanListOptions {
      */
     makeRoom: 'unlessInUse' | 'always';
     /**
-     * ENT on `CHANGE APPR?`, the header of FPL 0's approach under the cursor (5-9; design of session 18, section 6.8):
-     * the approach's airport and the approach as loaded. Absent, ENT there does nothing
+     * ENT on `CHANGE APPR?`, `CHANGE SID?` or `CHANGE STAR?`, the header of a procedure of FPL 0 under the cursor (5-9;
+     * design of session 18, section 6.8, and of session 20, section 8.2): the procedure's airport, the procedure as
+     * loaded and its type. Absent, ENT there does nothing
      */
-    onChangeApproach?: (airport: AirportFacility, procedure: ProcedureInformation) => void;
+    onChangeProcedure?: (airport: AirportFacility, procedure: ProcedureInformation, type: KLNLegType) => void;
 }
 
 /** The page area's lines the list can take: all four, the top one given to a header with three list rows */
@@ -64,16 +65,32 @@ const INVALID_DEL: ScratchpadMessage = ['Invald', 'Del'];
  * the trainer, 2026-11-26 and the follow-up of 2026-12-11; the program's text). NAV 4's scan field posts it too
  */
 export const NO_INTERCEPT: ScratchpadMessage = ['No', 'Intcpt'];
-/** The header's prompts with the cursor on it, cells 8 to 22 (the trainer, 2026-12-10; design of session 18, 8.2; the program's texts) */
-const CHANGE_APPROACH = 'CHANGE APPR?';
-const DELETE_APPROACH = 'DELETE APPR?';
+/**
+ * The word of a header's prompts by the procedure's type, after `CHANGE ` and `DELETE ` in cells 8 to 22: `APPR?` the
+ * trainer's (2026-12-10; design of session 18, 8.2), `STAR?` the trainer's (2026-12-11, section 7 and F6), `SID?` the
+ * design's (session 20, 8.2) with the program's texts (0x60B53 to 0x60B73), which the trainer never showed
+ */
+const PROMPT_WORDS: Readonly<Record<number, string>> = {[KLNLegType.APP]: 'APPR?', [KLNLegType.SID]: 'SID?', [KLNLegType.STAR]: 'STAR?'};
 /** The cells of a header row's text, 8 to 22 */
 const HEADER_CELLS = 15;
 
-/** An open entry: the plan index the waypoint goes to, and whether that is the blank end position */
+/**
+ * What the leg of an entry's waypoint takes from the row the entry stands in front of (design of session 20, section
+ * 8.3): a SID's or a STAR's type, procedure and airport, else the en route type
+ */
+type LegTemplate = Pick<KLNFlightplanLeg, 'type' | 'procedure' | 'parentFacility'>;
+
+/** The template of an en route entry */
+const EN_ROUTE: LegTemplate = {type: KLNLegType.USER};
+
+/**
+ * An open entry: the plan index the waypoint goes to, whether that is the blank end position, and what its leg takes
+ * from the row it stands in front of
+ */
 interface Entry {
     readonly at: number;
     readonly append: boolean;
+    readonly template: LegTemplate;
 }
 
 /**
@@ -154,11 +171,25 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  *   label does not show, and the cursor coming to the label scrolls one row up (the trainer, q5-fpl0-or1 and or4).
  *   The stops: the header is one, before the approach rows; the fence is none. With the cursor the header reads
  *   `CHANGE APPR?`, a prompt; CLR toggles it with `DELETE APPR?`, whose ENT removes the approach (an edit), the cursor
- *   on the row after it; ENT on `CHANGE APPR?` calls `onChangeApproach`. The inner knob on the header opens an en route
+ *   on the row after it; ENT on `CHANGE APPR?` calls `onChangeProcedure`. The inner knob on the header opens an en route
  *   entry in front of it (T27, the KLN 90B's #377); on an approach row it refuses with `Invald` / `Add`, and CLR there
- *   with `Invald` / `Del`, the arc's entry included. **A call:** with the cursor off and the approach's first waypoint
- *   active, the header takes the top row and the from waypoint is scrolled away (#239); the trainer record does not
- *   settle cell 7 there, so the header's row draws the leg-from symbol while the from waypoint's row is not shown.
+ *   with `Invald` / `Del`, except on a DME arc's entry, where CLR asks `MOVE? `. **A call:** with the cursor off and the
+ *   approach's first waypoint active, the header takes the top row and the from waypoint is scrolled away (#239); the
+ *   trainer record does not settle cell 7 there, so the header's row draws the leg-from symbol while the from waypoint's
+ *   row is not shown.
+ * - **A SID and a STAR in FPL 0** (5-33; design of session 20, sections 8.1 and 8.2; the STAR's the trainer's, 2026-12-11,
+ *   section 7, F4 to F6, the SID's the design's and the program's texts): each has a header of its own in front of its first waypoint, with every rule of the approach's header
+ *   above: the name (` TRUDO1-STAR`), `CHANGE SID?` / `CHANGE STAR?` with `DELETE SID?` / `DELETE STAR?`, ENT on
+ *   `CHANGE` calling `onChangeProcedure` with the type, the en route entry in front of it and the leg-from mark of #239.
+ *   Their rows have the separator `.` and bare idents. A header item is a type's (`headerItem`), so FPL 0 may show three.
+ * - **Editing a SID or a STAR** (5-33; design of session 20, sections 8.3 and 8.4; the trainer, 2026-12-11, section 7):
+ *   an entry in front of a SID's or a STAR's row makes a leg of that procedure (its type, procedure and airport; the
+ *   entry row after the header with `.`), any other entry an en route leg; the room question takes the entry's type
+ *   (#221: a procedure's leg counts toward the 35 only). Nothing goes in front of a DME arc's end fix (#511, `Invald` /
+ *   `Add`). CLR on a SID's or a STAR's row asks `Del XXXXX ?` as on an en route row, and ENT on an arc's end fix deletes
+ *   the arc's entry with it (#511); CLR on the entry of any procedure's arc asks `MOVE? ` (#509). The last row of a
+ *   procedure takes its header with it, since a header stands only in front of a procedure's first leg (#592; the
+ *   maintainer's ruling, 2026-12-11: the real unit is not known).
  */
 export class FlightplanList implements MultiStopField {
     /** The rows are the list's own and ticked by it, so that no walk order matters */
@@ -193,8 +224,8 @@ export class FlightplanList implements MultiStopField {
      * trainer, 2026-12-11)
      */
     private moveLeg: KLNFlightplanLeg | null = null;
-    /** Whether the approach's header under the cursor reads `DELETE APPR?` rather than `CHANGE APPR?` */
-    private approachQuestion = false;
+    /** Whether the header under the cursor reads `DELETE ...?` rather than `CHANGE ...?` */
+    private headerQuestion = false;
     /** The items of the window, refilled by items() */
     private readonly itemBuffer: number[] = [];
 
@@ -271,20 +302,25 @@ export class FlightplanList implements MultiStopField {
 
     /**
      * The window's items (FlightplanView): the plan's waypoints by their index, the entry row in front of the waypoint it
-     * is inserted before (or after the last, for an append), the header in front of an approach's first waypoint and the
-     * fence after its MAP. One array, refilled at each call
+     * is inserted before (or after the last, for an append), the header of its type in front of each procedure's first
+     * waypoint (design of session 20, section 8.1) and the fence after an approach's MAP. One array, refilled at each call
      */
     private items(): number[] {
         const items = this.itemBuffer;
         items.length = 0;
         const legs = this.options.fpl.getLegs();
         const entryAt = this.entry !== null ? this.entry.at : -1;
+        //An entry of a SID's or a STAR's leg stands after the header of its procedure, an en route one in front of it
+        const inProcedure = this.entry !== null && this.entry.template.type !== KLNLegType.USER;
         for (let i = 0; i < legs.length; i++) {
-            if (i === entryAt) {
+            if (i === entryAt && !inProcedure) {
                 items.push(ENTRY_ROW);
             }
-            if (startsApproach(legs, i)) {
-                items.push(HEADER);
+            if (startsProcedure(legs, i)) {
+                items.push(headerItem(legs[i].type));
+            }
+            if (i === entryAt && inProcedure) {
+                items.push(ENTRY_ROW);
             }
             items.push(i);
             if (legs[i].type === KLNLegType.APP && legs[i].fixType === KLNFixType.MAP) {
@@ -303,14 +339,15 @@ export class FlightplanList implements MultiStopField {
     }
 
     /**
-     * Whether the blank end position shows: the plan takes another waypoint (4-2; #241), the entry row counted as one;
-     * an entry at the blank end stands in its place
+     * Whether the blank end position shows: the plan takes another waypoint (4-2; #241), the entry row counted as one of
+     * its type; an entry at the blank end stands in its place
      */
     private blankEndShown(): boolean {
         if (this.entry === null) {
             return this.hasRoom();
         }
-        return !this.entry.append && this.options.fpl.fits(2, 0);
+        const enRoute = this.entry.template.type === KLNLegType.USER ? 1 : 0;
+        return !this.entry.append && this.options.fpl.fits(1 + enRoute, 1 - enRoute);
     }
 
     /** The length of the sequence S: [EMPTY_ROW if leading], the items, [BLANK_END if shown] */
@@ -318,7 +355,7 @@ export class FlightplanList implements MultiStopField {
         return (this.hasLeadingEmpty(items) ? 1 : 0) + items.length + (this.blankEndShown() ? 1 : 0);
     }
 
-    /** What the position of the sequence holds: a plan index, BLANK_END, EMPTY_ROW, ENTRY_ROW, HEADER or FENCE */
+    /** What the position of the sequence holds: a plan index, BLANK_END, EMPTY_ROW, ENTRY_ROW, a header or FENCE */
     private valueAt(position: number, items: readonly number[] = this.items()): number {
         const index = this.hasLeadingEmpty(items) ? position - 1 : position;
         if (index < 0) {
@@ -327,7 +364,7 @@ export class FlightplanList implements MultiStopField {
         return index < items.length ? items[index] : BLANK_END;
     }
 
-    /** The position in the sequence of the value (a plan index, ENTRY_ROW, HEADER or BLANK_END); -1 where none holds it */
+    /** The position in the sequence of the value (a plan index, ENTRY_ROW, a header or BLANK_END); -1 where none holds it */
     private positionOfValue(value: number): number {
         const items = this.items();
         for (let position = 0; position < this.sequenceLength(items); position++) {
@@ -344,12 +381,21 @@ export class FlightplanList implements MultiStopField {
     }
 
     /**
+     * Whether an entry in front of the row of the value is refused with `Invald` / `Add`: an approach row (design of
+     * session 18, 8.2), and the end fix of a DME arc of any procedure, since nothing goes between an arc's entry and its
+     * end fix (#511; the core's mayAddWaypointBefore; design of session 20, section 8.3)
+     */
+    private refusesEntry(value: number): boolean {
+        return this.isApproachLeg(value) || (value >= 0 && !mayAddWaypointBefore(this.options.fpl.getLegs(), value));
+    }
+
+    /**
      * The position in the sequence below which the label's stop comes: the top visible row, or the row above it where
      * the top row is a header, whose row cannot hold the label (showLabel scrolls to it)
      */
     private labelRow(items: readonly number[]): number {
         const top = this.topRowIdx();
-        return this.valueAt(top, items) === HEADER ? top - 1 : top;
+        return isHeader(this.valueAt(top, items)) ? top - 1 : top;
     }
 
     /**
@@ -407,7 +453,7 @@ export class FlightplanList implements MultiStopField {
             return false;
         }
         this.stop = stops[next];
-        this.approachQuestion = false;
+        this.headerQuestion = false;
         this.scrollToStop(direction);
         return true;
     }
@@ -441,7 +487,7 @@ export class FlightplanList implements MultiStopField {
      */
     private showLabel(): void {
         const top = this.topRowIdx();
-        if (this.valueAt(top) === HEADER) {
+        if (isHeader(this.valueAt(top))) {
             this.scrollTo(top - 1);
         }
     }
@@ -523,12 +569,14 @@ export class FlightplanList implements MultiStopField {
             } else if (idx === ENTRY_ROW) {
                 const open = this.editor.openEntryCells();
                 setContent(content, ' ', entryAt + 1, open !== null ? open.cells : '     ', ENTRY_DASHES);
+                //`.` in front of a SID's or a STAR's row (the trainer, 2026-12-11, section 7: `3.`), else `:`
+                content.separator = this.entry!.template.type === KLNLegType.USER ? ':' : '.';
                 content.entryCursor = open !== null ? open.cursor : null;
-            } else if (idx === HEADER) {
+            } else if (isHeader(idx)) {
                 content.kind = 'header';
-                content.symbol = this.headerSymbol(shown);
-                content.headerFocused = onRow && cursorValue === HEADER;
-                content.header = this.headerText(legs, content.headerFocused);
+                content.symbol = this.headerSymbol(shown, headerType(idx));
+                content.headerFocused = onRow && cursorValue === idx;
+                content.header = this.headerText(legs, headerType(idx), content.headerFocused);
             } else if (idx === FENCE) {
                 content.kind = 'fence';
             } else if (idx >= entryAt) {
@@ -544,34 +592,37 @@ export class FlightplanList implements MultiStopField {
             }
             content.symbolFlashes = alert && content.symbol === ACTIVE_ARROW;
             //The header's row cannot hold the label (the trainer, 2026-12-10, q5-fpl0-or4 and q5-fpl0-rnav05)
-            const labelLine = line === offset && idx !== HEADER;
+            const labelLine = line === offset && !isHeader(idx);
             content.label = labelLine ? label : null;
             content.labelFocused = labelLine && this.isFocused && this.stop === LABEL;
-            content.identFocused = onRow && idx === cursorValue && idx !== HEADER;
+            content.identFocused = onRow && idx === cursorValue && !isHeader(idx);
             row.tick(blink);
         }
     }
 
     /**
-     * Cells 8 to 22 of the approach's header: with the cursor its prompt, `CHANGE APPR?` or after CLR `DELETE APPR?`
-     * (the trainer, 2026-12-10; T26); else the approach's name, the conversion's displayName (`NDB   23   KUGN`, type in
-     * cell 8, runway in 14, airport in 19)
+     * Cells 8 to 22 of a procedure's header: with the cursor its prompt, `CHANGE APPR?` or after CLR `DELETE APPR?` (the
+     * trainer, 2026-12-10; T26), `CHANGE STAR?` / `DELETE STAR?` (the trainer, 2026-12-11, section 7 and F6) and
+     * `CHANGE SID?` / `DELETE SID?` (design of session 20, section 8.2, and the program's texts; the trainer showed no SID);
+     * else the procedure's name, the conversion's displayName: an approach's `NDB   23   KUGN` (type in cell 8, runway in
+     * 14, airport in 19), a SID's or a STAR's name right-aligned in cells 8 to 13 and `-SID` or `-STAR` from 14 (a STAR's
+     * ` TRUDO1-STAR`, the trainer, section 7; a SID's `PORTE9-SID`, figure 5-37 and design of session 20, section 8.1)
      */
-    private headerText(legs: KLNFlightplanLeg[], focused: boolean): string {
+    private headerText(legs: KLNFlightplanLeg[], type: KLNLegType, focused: boolean): string {
         if (focused) {
-            return (this.approachQuestion ? DELETE_APPROACH : CHANGE_APPROACH).padEnd(HEADER_CELLS, ' ');
+            return `${this.headerQuestion ? 'DELETE' : 'CHANGE'} ${PROMPT_WORDS[type]}`.padEnd(HEADER_CELLS, ' ');
         }
-        const first = legs[firstApproachLeg(legs)];
+        const first = legs[firstLegOf(legs, type)];
         return (first?.procedure?.displayName ?? '').padEnd(HEADER_CELLS, ' ').substring(0, HEADER_CELLS);
     }
 
     /**
-     * Cell 7 of the header's row (a call, the class comment): the leg-from symbol while the active leg is the plan leg to
-     * the approach's first waypoint and the row of its from waypoint is not shown, so that the leg keeps its from mark
-     * with the from waypoint scrolled away (the trainer, 2026-10-15, #239)
+     * Cell 7 of a header's row (a call, the class comment): the leg-from symbol while the active leg is the plan leg to
+     * the procedure's first waypoint and the row of its from waypoint is not shown, so that the leg keeps its from mark
+     * with the from waypoint scrolled away (the trainer, 2026-10-15, #239; every header, design of session 20, 8.1)
      */
-    private headerSymbol(shown: readonly number[]): string {
-        const first = firstApproachLeg(this.options.fpl.getLegs());
+    private headerSymbol(shown: readonly number[], type: KLNLegType): string {
+        const first = firstLegOf(this.options.fpl.getLegs(), type);
         const fromMark = first > 0 && this.symbol(first) === LEG_TO && shown.indexOf(first - 1) === -1;
         return fromMark ? LEG_FROM : ' ';
     }
@@ -680,11 +731,12 @@ export class FlightplanList implements MultiStopField {
 
     /**
      * The inner knob. On the label it steps the zone of the ETA (stepZone). In an open entry it steps the cell under the
-     * entry's cursor. On a waypoint row, an approach's header or the blank end position it starts an entry, its first
+     * entry's cursor. On a waypoint row, a procedure's header or the blank end position it starts an entry, its first
      * click giving the SET 5 character with its fill-in (#374): at the blank end an append, on a waypoint or the header an
      * entry row in front of it (4-5; T27); on the delete question it drops the question first (#317 b). A full plan
-     * answers the click first (startEntry). On an approach waypoint it refuses with `Invald` / `Add` and opens nothing
-     * (the trainer, 2026-10-15; design of session 18, 8.2)
+     * answers the click first (startEntry). On an approach waypoint and on a DME arc's end fix it refuses with
+     * `Invald` / `Add` and opens nothing (the trainer, 2026-10-15; design of session 18, 8.2; #511, design of session
+     * 20, 8.3)
      */
     private turnInner(direction: 1 | -1): boolean {
         if (this.stop === LABEL) {
@@ -700,12 +752,12 @@ export class FlightplanList implements MultiStopField {
             this.moveLeg = null; //An inner click ends MOVE? silently: no Invald / Add, no entry (the trainer, 2026-12-11)
             return true;
         }
-        if (this.isApproachLeg(this.valueAt(this.stop))) {
+        if (this.refusesEntry(this.valueAt(this.stop))) {
             showScratchpad(this.props.bus, INVALID_ADD);
             return true;
         }
         this.question = false;
-        this.approachQuestion = false;
+        this.headerQuestion = false;
         return this.startEntry(editor => direction === 1 ? editor.innerRight() : editor.innerLeft());
     }
 
@@ -723,60 +775,74 @@ export class FlightplanList implements MultiStopField {
     }
 
     /**
-     * Starts an entry at the stop of the cursor and gives the editor its first input. A plan without room answers first,
-     * before any character (design 7.7; the trainer, Q1): FPL 0 refuses with `Fpl Is Full` while waypoint 1 cannot go
-     * (roomSteps gives null), and nothing else changes; otherwise the make-room question (FplMakeRoomPage), whose ENT
-     * deletes the front waypoints roomSteps names (waypoint 1 on a numbered plan) and opens the entry on the same
-     * waypoint, now one number up, with this first input applied: the trainer's "last ident used" pending after the
-     * question was the fill-in of the click that asked (a reading of the trainer, Q1 c)
+     * Starts an entry at the stop of the cursor and gives the editor its first input. The entry's leg is of the SID or
+     * STAR whose row the cursor is on, else en route (design of session 20, section 8.3). A plan without room for that
+     * leg answers first, before any character (design 7.7; the trainer, Q1): FPL 0 refuses with `Fpl Is Full` while
+     * waypoint 1 cannot go (roomSteps gives null), and nothing else changes; otherwise the make-room question
+     * (FplMakeRoomPage), whose ENT deletes the front waypoints roomSteps names (waypoint 1 on a numbered plan) and opens
+     * the entry on the same waypoint, now one number up, with this first input applied: the trainer's "last ident used"
+     * pending after the question was the fill-in of the click that asked (a reading of the trainer, Q1 c)
      * @param first the first input: a click of the inner knob or a key of the PC keyboard
      * @returns false where the cursor is on no row that takes an entry
      */
     private startEntry(first: (editor: WaypointEditor) => void): boolean {
         const value = this.valueAt(this.stop);
         const legs = this.options.fpl.getLegs();
-        //In front of the header, the approach's first waypoint: the waypoint goes in before the approach (T27; #377)
-        const at = value === BLANK_END ? legs.length : value === HEADER ? firstApproachLeg(legs) : value;
+        //In front of a header, the procedure's first waypoint, which follows it: the waypoint goes in before the procedure
+        //(T27; #377; the trainer, 2026-12-11, section 7: `3:` in front of the STAR's header)
+        const at = value === BLANK_END ? legs.length : isHeader(value) ? this.valueAt(this.stop + 1) : value;
         if (at < 0) {
             return false;
         }
-        if (this.hasRoom()) {
-            this.openEntry(at, first);
+        //In front of a SID's or a STAR's row the waypoint becomes a leg of that procedure; in front of a header, an en
+        //route row, the row after an approach or at the blank end an en route one (design of session 20, section 8.3)
+        const row = value >= 0 ? legs[value] : undefined;
+        const template: LegTemplate = row !== undefined && (row.type === KLNLegType.SID || row.type === KLNLegType.STAR)
+            ? {type: row.type, procedure: row.procedure, parentFacility: row.parentFacility}
+            : EN_ROUTE;
+        //The room by the entry's type: a SID's or a STAR's leg counts toward the 35 only (#221; design of session 20,
+        //8.3)
+        const enRoute = template.type === KLNLegType.USER ? 1 : 0;
+        if (this.options.fpl.fits(enRoute, 1 - enRoute)) {
+            this.openEntry(at, template, first);
             return true;
         }
-        if (this.frontStepsToDelete() === null) {
+        if (this.frontStepsToDelete(enRoute) === null) {
             showScratchpad(this.props.bus, FPL_FULL);
             return true;
         }
         const mainPage = this.props.pageManager.getMainPage()!;
         mainPage.pushPage(new FplMakeRoomPage(this.props, mainPage, () => {
             //Asked again at ENT: the active leg or a Direct To may have put waypoint 1 in use while the question showed
-            const count = this.frontStepsToDelete();
+            const count = this.frontStepsToDelete(enRoute);
             if (count === null) {
                 showScratchpad(this.props.bus, FPL_FULL);
                 return;
             }
             deleteFrontLegs(this.options.fpl, count);
-            this.openEntry(Math.max(0, at - count), first);
+            this.openEntry(Math.max(0, at - count), template, first);
         }, () => undefined));
         return true;
     }
 
     /**
      * The legs to delete from the front of a full plan for one more waypoint: waypoint 1 on a numbered plan; on FPL 0 the
-     * first step of roomSteps, or null while waypoint 1 is in use by the active leg or the Direct To (C-1)
+     * first step of roomSteps for the entry's type (an en route waypoint, or a leg of a SID or STAR, which counts toward
+     * the 35 only; #221, design of session 20, section 8.3), or null while waypoint 1 is in use by the active leg or the
+     * Direct To (C-1)
+     * @param enRoute 1 for an en route entry, 0 for a SID's or a STAR's
      */
-    private frontStepsToDelete(): number | null {
+    private frontStepsToDelete(enRoute: number): number | null {
         if (this.options.makeRoom === 'always') {
             return 1;
         }
-        const steps = roomSteps(this.options.fpl.getLegs(), this.props.memory.nav.activeWaypoint, 1, 0);
+        const steps = roomSteps(this.options.fpl.getLegs(), this.props.memory.nav.activeWaypoint, enRoute, 1 - enRoute);
         return steps === null ? null : steps[0];
     }
 
     /** Opens the entry row at the plan index, with the cursor on it, and gives the editor its first input */
-    private openEntry(at: number, first: (editor: WaypointEditor) => void): void {
-        this.entry = {at, append: at === this.options.fpl.getLegs().length};
+    private openEntry(at: number, template: LegTemplate, first: (editor: WaypointEditor) => void): void {
+        this.entry = {at, append: at === this.options.fpl.getLegs().length, template};
         this.stop = this.positionOfValue(ENTRY_ROW);
         this.reveal(this.stop);
         first(this.editor);
@@ -784,7 +850,7 @@ export class FlightplanList implements MultiStopField {
 
     /**
      * The approved waypoint of the entry goes into the plan through the core's insertLegIntoFpl, so that the engine
-     * (#551) and the store follow it; the cursor goes to the row after it: the waypoint or the approach's header it was
+     * (#551) and the store follow it; the cursor goes to the row after it: the waypoint or the procedure's header it was
      * inserted in front of (the trainer, 2026-10-15 and 2026-12-07), or the new blank end position (4-2). The leg comes
      * from legFor, which may ask the pilot first and drop the entry
      */
@@ -816,12 +882,16 @@ export class FlightplanList implements MultiStopField {
 
     /**
      * The leg of an approved waypoint, or null where the entry drops without one: the step between the approval and the
-     * insert. A fix that a SID or STAR flies over (the core's isSidStarFlyOver, #77) asks how it is flown first
-     * (WaypointTypePage; KLN 89 4-3, design 8): SID/STAR? makes the leg a fly-over, which the store keeps in its trailer;
-     * CLR drops the entry. An entry that ended while the airport was loading asks nothing; insertEntered drops it
+     * insert, the entry's template with the facility. A fix that a SID or STAR flies over (the core's
+     * isSidStarFlyOver, #77) asks how it is flown first (WaypointTypePage; KLN 89 4-3, design 8): SID/STAR? makes the
+     * leg a fly-over, which the store keeps in its trailer for an en route leg (a SID's or a STAR's leg is never
+     * stored); CLR drops the entry. An entry that ended while the airport was loading asks nothing; insertEntered drops
+     * it
      */
     private async legFor(entry: Entry, facility: Facility): Promise<KLNFlightplanLeg | null> {
-        const plain: KLNFlightplanLeg = {wpt: facility, type: KLNLegType.USER};
+        //The leg the entry makes: en route, or of the SID or STAR whose row it stood in front of (design of session 20,
+        //8.3)
+        const plain: KLNFlightplanLeg = {...entry.template, wpt: facility};
         // The parentheses are needed: Coherent GT cannot parse an await right after a prefix operator (the build checks)
         if (!(await isSidStarFlyOver(facility, this.props.facilityLoader)) || this.entry !== entry) {
             return plain;
@@ -830,7 +900,7 @@ export class FlightplanList implements MultiStopField {
         if (sidStar === null) {
             return null;
         }
-        return sidStar ? {wpt: facility, type: KLNLegType.USER, flyOver: true} : plain;
+        return sidStar ? {...plain, flyOver: true} : plain;
     }
 
     isEnterAccepted(): boolean {
@@ -840,15 +910,16 @@ export class FlightplanList implements MultiStopField {
         return this.question || this.moveLeg !== null || this.onHeader();
     }
 
-    /** Whether the cursor is on an approach's header */
+    /** Whether the cursor is on a procedure's header */
     private onHeader(): boolean {
-        return this.isFocused && this.stop !== LABEL && this.valueAt(this.stop) === HEADER;
+        return this.isFocused && this.stop !== LABEL && isHeader(this.valueAt(this.stop));
     }
 
     /**
      * ENT: in an open entry the editor's (the look-up, then the approval); on the delete question it deletes the
-     * waypoint, and the cursor goes to the row that moved up into its place (#242), else to the blank end position or
-     * the last row left; on the approach's header the header's prompt (enterHeader)
+     * waypoint, a DME arc's end fix with the arc's entry (#511), and the cursor goes to the row that moved up into its
+     * place (#242), else to the blank end position or the last row left; on a procedure's header the header's prompt
+     * (enterHeader)
      */
     enter(): Promise<EnterResult> {
         if (this.entry !== null) {
@@ -870,12 +941,20 @@ export class FlightplanList implements MultiStopField {
         if (idx !== null) {
             const items = this.items();
             const k = items.indexOf(idx);
-            //The row after it, by what it holds: a waypoint one index lower after the deletion, a header, the blank end
+            //The end fix of a DME arc goes with its entry in front of it (#511; design of session 20, section 8.4)
+            const arc = isArcEnd(this.options.fpl.getLegs(), idx);
+            //The row after it, by what it holds: a waypoint one index lower after the deletion (two after an arc's), a
+            //header, the blank end. The last row of a procedure takes its header with it (#592; design of session 20,
+            //8.4)
             let next = k + 1 < items.length ? items[k + 1] : BLANK_END;
             if (next >= 0) {
-                next--;
+                next -= arc ? 2 : 1;
             }
-            this.options.fpl.deleteLeg(idx);
+            if (arc) {
+                this.options.fpl.deleteArc(idx);
+            } else {
+                this.options.fpl.deleteLeg(idx);
+            }
             this.stop = this.stopOfValue(next);
             this.reveal(this.stop);
         }
@@ -899,31 +978,39 @@ export class FlightplanList implements MultiStopField {
     }
 
     /**
-     * ENT on the approach's header (the trainer, 2026-12-10; design of session 18, section 8.2): `DELETE APPR?` removes the
-     * approach, an edit after which the engine activates the nearest leg (#551), and the cursor goes to the row after
-     * it, the waypoint that followed the approach or the blank end; `CHANGE APPR?` hands the approach to the page
-     * (onChangeApproach), which shows APT 8 of its airport (design 6.8)
+     * ENT on a procedure's header (the trainer, 2026-12-10 for the approach, 2026-12-11, F5 and F6, for the STAR; design
+     * of session 18, section 8.2, and of session 20, section 8.2): `DELETE ...?` removes the procedure of the header's
+     * type with every leg of it, an edit after which the engine activates the nearest leg (#551), posts nothing, and the
+     * cursor goes to the row that followed the procedure, the waypoint or the next procedure's header, else the blank end;
+     * `CHANGE ...?` hands the procedure to the page (onChangeProcedure), which shows APT 8 or APT 7 of its airport
      */
     private enterHeader(): void {
         const fpl = this.options.fpl;
         const legs = fpl.getLegs();
-        const first = firstApproachLeg(legs);
+        const type = headerType(this.valueAt(this.stop));
+        const first = firstLegOf(legs, type);
         if (first < 0) {
             return;
         }
-        if (!this.approachQuestion) {
+        if (!this.headerQuestion) {
             const leg = legs[first];
-            this.options.onChangeApproach?.(leg.parentFacility!, leg.procedure!);
+            this.options.onChangeProcedure?.(leg.parentFacility!, leg.procedure!, type);
             return;
         }
-        this.approachQuestion = false;
-        let after = first;
-        while (after < legs.length && legs[after].type === KLNLegType.APP) {
-            after++;
+        this.headerQuestion = false;
+        //The row that followed the procedure, by what it holds: a waypoint, whose index drops by the procedure's legs in
+        //front of it, the next procedure's header, or the blank end
+        const items = this.items();
+        let k = items.indexOf(headerItem(type)) + 1;
+        while (k < items.length && (items[k] === FENCE || (items[k] >= 0 && legs[items[k]].type === type))) {
+            k++;
         }
-        //The waypoint after the approach takes the index of its first waypoint
-        const next = after < legs.length ? first : BLANK_END;
-        fpl.removeProcedure(KLNLegType.APP);
+        let next = k < items.length ? items[k] : BLANK_END;
+        if (next >= 0) {
+            const removed = legs.slice(0, next).filter(leg => leg.type === type).length;
+            next -= removed;
+        }
+        fpl.removeProcedure(type);
         this.stop = this.stopOfValue(next);
         this.reveal(this.stop);
     }
@@ -931,10 +1018,11 @@ export class FlightplanList implements MultiStopField {
     /**
      * CLR: on the label it steps the column's choice, and from the last to the first (4-4, 4-13; the trainer, Q5); in an
      * open entry it closes the entry, and the entry row drops (#310); on a waypoint row it asks the delete question, and
-     * on the question it drops it (4-6). On the approach's header it turns `CHANGE APPR?` into `DELETE APPR?` and back
-     * (T26); on an approach waypoint it refuses with `Invald` / `Del` (design of session 18, section 8.2), except on the
-     * entry of a DME arc, which asks `MOVE? ` while the aircraft has a track (enterMove) and answers `No` / `Intcpt` at
-     * once without one (KLN 89 5-24; the trainer, 2026-12-11), and on `MOVE? ` a second CLR ends it
+     * on the question it drops it (4-6). On a procedure's header it turns `CHANGE ...?` into `DELETE ...?` and back
+     * (T26; the trainer, 2026-12-11, F6); on the entry of any procedure's DME arc it asks `MOVE? ` while the aircraft
+     * has a track (enterMove) and answers `No` / `Intcpt` at once without one (KLN 89 5-24; the trainer, 2026-12-11;
+     * #509, design of session 20, section 8.4), and on `MOVE? ` a second CLR ends it; on another approach waypoint it
+     * refuses with `Invald` / `Del` (design of session 18, section 8.2)
      */
     clear(): boolean {
         if (this.stop === LABEL) {
@@ -954,19 +1042,22 @@ export class FlightplanList implements MultiStopField {
             return true;
         }
         if (this.onHeader()) {
-            this.approachQuestion = !this.approachQuestion;
+            this.headerQuestion = !this.headerQuestion;
             return true;
         }
         const idx = this.cursorLeg();
-        if (idx !== null && this.isApproachLeg(idx)) {
-            const leg = this.options.fpl.getLegs()[idx];
-            if (leg.arcData === undefined) {
-                showScratchpad(this.props.bus, INVALID_DEL);
-            } else if (this.props.gps.getTrackTrueRespectingGroundspeed() === null) {
+        const leg = idx !== null ? this.options.fpl.getLegs()[idx] : undefined;
+        if (leg?.arcData !== undefined) {
+            //The entry of any procedure's DME arc (#509; design of session 20, section 8.4)
+            if (this.props.gps.getTrackTrueRespectingGroundspeed() === null) {
                 showScratchpad(this.props.bus, NO_INTERCEPT); //No track: no question (the trainer)
             } else {
                 this.moveLeg = leg;
             }
+            return true;
+        }
+        if (idx !== null && this.isApproachLeg(idx)) {
+            showScratchpad(this.props.bus, INVALID_DEL);
             return true;
         }
         if (idx !== null) {
@@ -1006,12 +1097,12 @@ export class FlightplanList implements MultiStopField {
             this.moveLeg = null; //As the inner knob: MOVE? ends silently
             return true;
         }
-        if (this.isApproachLeg(this.valueAt(this.stop))) {
+        if (this.refusesEntry(this.valueAt(this.stop))) {
             showScratchpad(this.props.bus, INVALID_ADD);
             return true;
         }
         this.question = false;
-        this.approachQuestion = false;
+        this.headerQuestion = false;
         return this.startEntry(editor => editor.keyboard(key));
     }
 
@@ -1024,7 +1115,7 @@ export class FlightplanList implements MultiStopField {
     public closeEntry(): void {
         this.question = false;
         this.moveLeg = null;
-        this.approachQuestion = false;
+        this.headerQuestion = false;
         this.editor.setFocused(false);
         this.entry = null;
         this.editor.setFocused(this.isFocused);
@@ -1038,7 +1129,7 @@ export class FlightplanList implements MultiStopField {
         if (!focused) {
             this.question = false;
             this.moveLeg = null;
-            this.approachQuestion = false;
+            this.headerQuestion = false;
             this.editor.setFocused(false);
             this.entry = null;
         } else if (!this.isFocused) {
@@ -1053,26 +1144,35 @@ export class FlightplanList implements MultiStopField {
 }
 
 /**
- * Cells 10 to 16 of a waypoint's row: the separator, `:` for an en route waypoint and a blank for an approach waypoint
- * (the trainer, 2026-12-10, report section 2), and the ident in 11 to 15 with an approach waypoint's suffix right
- * after it (5-8: `UGi`, `RW23m`), in cell 16 after an ident of five letters (`LEESRi`, the trainer's q5-fpl0-rnav05)
+ * Cells 10 to 16 of a waypoint's row: the separator, `:` for an en route waypoint, a blank for an approach waypoint (the
+ * trainer, 2026-12-10, report section 2) and `.` for a SID's or a STAR's (5-33; a STAR's the trainer's, 2026-12-11,
+ * section 7; a SID's design of session 20, section 8.1), and the ident in 11 to 15 with an approach waypoint's suffix
+ * right after it (5-8: `UGi`, `RW23m`), in cell 16 after an ident of five letters (`LEESRi`, the trainer's
+ * q5-fpl0-rnav05); a SID's or a STAR's ident is bare whatever its fix type (a STAR's the trainer's, section 7; design 8.1)
  */
 function setWaypointCells(content: FlightplanRowContent, leg: KLNFlightplanLeg): void {
     const approach = leg.type === KLNLegType.APP;
     const cells = (leg.wpt.icaoStruct.ident + (approach ? approachSuffix(leg.fixType) : '')).padEnd(6, ' ');
-    content.separator = approach ? ' ' : ':';
+    content.separator = approach ? ' ' : leg.type === KLNLegType.USER ? ':' : '.';
     content.ident = cells.substring(0, 5);
     content.suffix = cells.charAt(5);
 }
 
-/** Whether the leg at the index is the first of an approach: the header's place (design of session 18, section 8.1) */
-function startsApproach(legs: readonly KLNFlightplanLeg[], index: number): boolean {
-    return legs[index].type === KLNLegType.APP && (index === 0 || legs[index - 1].type !== KLNLegType.APP);
+/**
+ * Whether the leg at the index is the first of a procedure: a leg that is not en route and whose type differs from the
+ * leg's before it, the place of a header (design of session 18, section 8.1, and of session 20, section 8.1)
+ */
+function startsProcedure(legs: readonly KLNFlightplanLeg[], index: number): boolean {
+    const type = legs[index].type;
+    return type !== KLNLegType.USER && (index === 0 || legs[index - 1].type !== type);
 }
 
-/** The index of the approach's first waypoint, -1 without an approach. FPL 0 holds one approach at most: a load replaces it */
-function firstApproachLeg(legs: readonly KLNFlightplanLeg[]): number {
-    return legs.findIndex(leg => leg.type === KLNLegType.APP);
+/**
+ * The index of the first waypoint of the procedure of the type, -1 without one. FPL 0 holds one procedure of a type at
+ * most: a load replaces it
+ */
+function firstLegOf(legs: readonly KLNFlightplanLeg[], type: KLNLegType): number {
+    return legs.findIndex(leg => leg.type === type);
 }
 
 function setContent(content: FlightplanRowContent, symbol: string, number: number, ident: string, value: string): void {

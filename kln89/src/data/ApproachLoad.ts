@@ -1,16 +1,10 @@
-import {AirportFacility, ICAO} from "@microsoft/msfs-sdk";
+import {AirportFacility} from "@microsoft/msfs-sdk";
 import {Flightplan, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
 import {deleteFrontLegs, procedureAirportIndex, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
-import {OneTimeMessage} from "@klncore/data/MessageHandler";
 import {SidStar} from "@klncore/data/navdata/SidStar";
 import {PageProps} from "../pages/Page";
-
-/** The event of a load (loadApproach) */
-export interface ApproachLoadEvents {
-    /** An approach was loaded into FPL 0 */
-    approachLoaded: boolean;
-}
+import {adjacentDuplicate, postLoadMessages, publishProcedureLoaded} from "./ProcedureLoad";
 
 /**
  * What loading an approach into FPL 0 does, decided before anything changes (planApproachLoad). The indices count in
@@ -26,9 +20,6 @@ export interface ApproachLoadPlan {
     /** Whether another en route waypoint is a waypoint of the approach: `Redundant WPTs In FPL` */
     redundant: boolean;
 }
-
-/** B-5: the program's text (the trainer, 2026-12-10, report of session 18, section 3b) */
-const REDUNDANT_MESSAGE = ['Redundant WPTs In FPL', 'Edit Enroute WPTs', 'As Necessary'];
 
 /**
  * Decides the load of an approach into FPL 0 (design of session 18, section 7), the KLN 89's own rules over the core's
@@ -54,10 +45,8 @@ export function planApproachLoad(fpl0: Flightplan, active: ActiveWaypoint, airpo
     const airportAt = procedureAirportIndex(kept, airport, KLNLegType.APP);
     const insertAt = airportAt === -1 ? kept.length : airportAt;
 
-    const before = kept[insertAt - 1];
-    const adjacentDuplicate = before !== undefined && before.type === KLNLegType.USER && legs.length > 0
-    && ICAO.valueEquals(before.wpt.icaoStruct, legs[0].wpt.icaoStruct) ? insertAt - 1 : null;
-    const remaining = adjacentDuplicate === null ? kept : kept.filter((_, i) => i !== adjacentDuplicate);
+    const duplicate = adjacentDuplicate(kept, insertAt, legs);
+    const remaining = duplicate === null ? kept : kept.filter((_, i) => i !== duplicate);
 
     const redundant = SidStar.hasDuplicates(remaining.filter(leg => leg.type === KLNLegType.USER), legs);
     //The core's room rule: the active leg is looked for in the plan as it will be, so an active adjacent duplicate lets
@@ -66,7 +55,7 @@ export function planApproachLoad(fpl0: Flightplan, active: ActiveWaypoint, airpo
     if (steps === null) {
         return null;
     }
-    return {insertAt, adjacentDuplicate, deleteFront: steps.reduce((sum, size) => sum + size, 0), redundant};
+    return {insertAt, adjacentDuplicate: duplicate, deleteFront: steps.reduce((sum, size) => sum + size, 0), redundant};
 }
 
 /**
@@ -74,13 +63,12 @@ export function planApproachLoad(fpl0: Flightplan, active: ActiveWaypoint, airpo
  * approach's legs out, the adjacent duplicate deleted, the front legs deleted, the approach inserted. After it the engine
  * follows the edit by the core's rules (ActiveWaypoint): a Direct To to the deleted duplicate moves to the approach's
  * copy (#544), and a plan leg to it gives way to the nearest leg, the one to the approach's copy while the aircraft is on
- * the old leg (#551), which is what the trainer showed (follow-up A). Then the one-time messages: `XXXXX Deleted` /
- * `From FPL 0` for the duplicate, the ident left-aligned in five cells (the program's `%-5.5s`; the trainer's
- * `*UG    Deleted`), and `Redundant WPTs In FPL`. No message names the waypoints the room took (the trainer, run 3). Shows
- * no page: the caller shows FPL 0. The batch is finished also when an edit throws, so that FPL 0 goes on publishing its
- * changes to the store and the flight planner's mirror. Last it publishes `approachLoaded`, by which CourseMessage judges
- * a pilot's Direct To the load moved as a Direct To (design of session 19a, section 8): the move publishes no change of
- * the active waypoint
+ * the old leg (#551), which is what the trainer showed (follow-up A). Then the one-time messages (postLoadMessages:
+ * `XXXXX Deleted` / `From FPL 0` for the duplicate and `Redundant WPTs In FPL`; no message names the waypoints the room
+ * took, the trainer, run 3). Shows no page: the caller shows FPL 0. The batch is finished also when an edit throws, so
+ * that FPL 0 goes on publishing its changes to the store and the flight planner's mirror. Last it publishes
+ * `procedureLoaded` (publishProcedureLoaded), by which CourseMessage judges a pilot's Direct To the load moved as a Direct
+ * To (design of session 19a, section 8): the move publishes no change of the active waypoint
  * @param props the services
  * @param legs the approach's legs, as planned
  * @param plan the plan of planApproachLoad, made just before
@@ -104,12 +92,6 @@ export function loadApproach(props: PageProps, legs: KLNFlightplanLeg[], plan: A
         fpl0.finishBatchInsert();
     }
 
-    if (deleted !== null) {
-        props.messageHandler.addMessage(new OneTimeMessage([`${deleted.substring(0, 5).padEnd(5, ' ')} Deleted`, 'From FPL 0']));
-    }
-    if (plan.redundant) {
-        props.messageHandler.addMessage(new OneTimeMessage(REDUNDANT_MESSAGE));
-    }
-    //Not cached: a later subscriber must not take an old load for a new one
-    props.bus.getPublisher<ApproachLoadEvents>().pub('approachLoaded', true, false, false);
+    postLoadMessages(props, deleted, plan.redundant);
+    publishProcedureLoaded(props);
 }

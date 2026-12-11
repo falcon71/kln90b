@@ -11,6 +11,7 @@ import {MAP_HOME, mapPixelPoint, mapWaypoints, testDatabase} from '../../harness
 import {mapRows, part, VOR_BOX} from '../../harness/render/map';
 import {pageRows, showPage} from '../../harness/waypointPages';
 import {approachWorld, setApproach} from '../../harness/approaches';
+import {sidStarLegs, sidStarWorld} from '../../harness/sidStars';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {Nav4Page} from '../../../src/pages/Nav4Page';
 import {Nav4Map} from '../../../src/controls/map/Nav4Map';
@@ -1838,6 +1839,61 @@ describe('NAV 4: MOVE? on the arc entry in the scan field (KLN 89 5-24, 5-25; th
         expect(field(unit)).toBe('CF12  ');
         expect(scratchpad(unit)).not.toContainEqual('Intcpt');
         expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
+    });
+});
+
+describe('NAV 4: MOVE? on the arc entry of a STAR in the scan field (#509: the entry of any arc; design of session 20, section 8.4)', () => {
+    afterEach(() => {
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
+    });
+
+    const at = (facility: { lat: number, lon: number }): Position => ({lat: facility.lat, lon: facility.lon});
+    const field = (unit: HeadlessUnit) => unit.screen.mapText()[3].substring(17);
+
+    it('asks  MOVE? on CLR on RYDER4\'s arc entry while moving, and ENT moves the entry onto the track', async () => {
+        const world = sidStarWorld();
+        //30 NM out on the 120 radial of BAE, outside the arc of 20 NM from the 090 to the 150 radial
+        const start = destination(at(world.bae), 120, 30);
+        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities, ...mapWaypoints()], position: start});
+        setFlightplan(props, 0, [world.kmke]);
+        const fpl = props.memory.flightplans[0];
+        const legs = await sidStarLegs(props, world.kmke, 'RYDER4', KLNLegType.STAR, null, 'RBELL');
+        fpl.startBatchInsert();
+        legs.forEach((leg, i) => fpl.insertLeg(i, leg));
+        fpl.finishBatchInsert();
+        await unit.ticks(CALC_TICK);
+        directTo(props, start, mapWaypoints()[0]);
+        await unit.ticks(CALC_TICK);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 120);
+        await unit.ticks(CALC_TICK);
+        const next = destination(start, fromTo(start, at(world.bae), SIM_EARTH_NM).bearing, 0.5);
+        moveAircraft(next.lat, next.lon);
+        await unit.ticks(CALC_TICK);
+        props.userSettings.getSetting('nav4Range').set(10);
+        await showPage(unit, 'NAV', 4);
+        unit.panel.pullScan();
+        await unit.ticks();
+        const page = mainPage(unit).getPage() as Nav4Page;
+        for (let i = 0; i < 12 && page.shownFplIdx() !== 0; i++) {
+            unit.panel.inner(1);
+            await unit.ticks();
+        }
+        expect(page.shownFplIdx()).toBe(0);
+        const entry = fpl.getLegs()[0];
+        expect(entry.arcData).toBeDefined();
+        expect(field(unit)).toBe(entry.wpt.icaoStruct.ident.padEnd(6, ' '));
+        props.messageHandler.clear();
+        await unit.ticks();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(field(unit)).toBe(' MOVE?');
+        expect(unit.screen.text()[2].substring(0, 2)).toBe(ENT_PROMPT);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(fpl.getLegs()[0]).toBe(entry);
+        expect(fromTo(at(world.bae), at(entry.wpt), SIM_EARTH_NM).bearing).toBeCloseTo(120, 0);
+        expect(field(unit)).toBe(entry.wpt.icaoStruct.ident.padEnd(6, ' '));
+        expect(unit.errors).toEqual([]);
     });
 });
 

@@ -1,6 +1,6 @@
 import {Facility, FSComponent, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {TickController} from "@klncore/TickController";
-import {Flightplan} from "@klncore/data/flightplan/Flightplan";
+import {Flightplan, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {NO_CHILDREN, PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController, EnterResult} from "./CursorController";
@@ -11,6 +11,7 @@ import {FPL0_COLUMN, FplColumnChoice, NUMBERED_COLUMN} from "../data/flightplan/
 import {PAGE_COLUMNS} from "../Screen";
 import {KLN89B_FLIGHTPLAN_COUNT} from "../settings/KLN89BUserFlightplans";
 import {Apt8Page} from "./Apt8Page";
+import {Apt7Page, SidStarType} from "./Apt7Page";
 
 type FplPageChildren = {
     header: FplHeader,
@@ -463,8 +464,12 @@ export class Fpl0Page extends FplPage {
             autoView: 'activeLeg',
             live: true,
             makeRoom: 'unlessInUse',
-            //ENT on CHANGE APPR?: APT 8 of the approach's airport, on the loaded approach (5-9; design of session 18, 6.8)
-            onChangeApproach: (airport, procedure) => Apt8Page.showForChange(props, airport, procedure.procedureName),
+            //ENT on CHANGE APPR?: APT 8 of the approach's airport, on the loaded approach (5-9; design of session 18, 6.8);
+            //on CHANGE SID? or CHANGE STAR?: APT 7 of the airport on the type's screen, on the loaded procedure (design of
+            //session 20, 8.2; the STAR's the trainer's, 2026-12-11, F5)
+            onChangeProcedure: (airport, procedure, type) => type === KLNLegType.APP
+                ? Apt8Page.showForChange(props, airport, procedure.procedureName)
+                : Apt7Page.showForChange(props, airport, procedure.procedureName, type as SidStarType),
         }, (fpl, cursorOff) => new Fpl0Header(fpl, cursorOff));
     }
 

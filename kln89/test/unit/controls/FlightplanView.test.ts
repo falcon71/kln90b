@@ -1,5 +1,9 @@
 import {describe, expect, it} from 'vitest';
-import {autoTop, BLANK_END as B, EMPTY_ROW as E, FENCE as F, HEADER as H, scrollTop, viewRows} from '../../../src/controls/FlightplanView';
+import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
+import {
+    autoTop, BLANK_END as B, EMPTY_ROW as E, FENCE as F, HEADER_APP as H, HEADER_SID as HS, HEADER_STAR as HT, hasLeadingEmpty, headerItem, headerType, isHeader,
+    scrollTop, viewRows,
+} from '../../../src/controls/FlightplanView';
 
 /** The items of a plan of n waypoints without an approach: their plan indices */
 const legs = (n: number): number[] => Array.from({length: n}, (_, i) => i);
@@ -143,5 +147,51 @@ describe('the items of an approach (design of session 18, section 8.1; the train
         expect(viewRows(EN_ROUTE_AND_NDB_23, 4, 5, true, false)).toEqual([4, F, 5, 6]);
         //From the MAP that is last, past the fence, to the blank end
         expect(scrollTop(4, 8, 4, 1, MAP_LAST, true, false)).toBe(5);
+    });
+});
+
+/**
+ * `KUGN [SID 1 2 3 4] BAE [STAR 6 7 8 9 10] [NDB 01L 11 12 13 F 14] KMKE`, the plan of FplSidStar.test.ts: three headers
+ * (design of session 20, section 8.1)
+ */
+const THREE = [0, HS, 1, 2, 3, 4, 5, HT, 6, 7, 8, 9, 10, H, 11, 12, 13, F, 14, 15];
+/** A STAR alone, as a load onto an empty FPL 0 makes it before its airport is added */
+const STAR_FIRST = [HT, 0, 1, 2];
+
+describe('the header items of a SID, a STAR and an approach (design of session 20, section 8.1)', () => {
+    it('isHeader takes the three headers and nothing else', () => {
+        expect([H, HS, HT].map(isHeader)).toEqual([true, true, true]);
+        expect([B, E, F, -3, 0, 5].map(isHeader)).toEqual([false, false, false, false, false, false]);
+    });
+
+    it('headerItem and headerType map each procedure type to its header and back', () => {
+        expect(headerItem(KLNLegType.APP)).toBe(-4);
+        expect(headerItem(KLNLegType.SID)).toBe(-6);
+        expect(headerItem(KLNLegType.STAR)).toBe(-7);
+        expect(headerType(-4)).toBe(KLNLegType.APP);
+        expect(headerType(-6)).toBe(KLNLegType.SID);
+        expect(headerType(-7)).toBe(KLNLegType.STAR);
+        expect(() => headerItem(KLNLegType.USER)).toThrow();
+        expect(() => headerType(F)).toThrow();
+    });
+
+    it('a plan that starts with any header has the empty row above it, one that starts with a waypoint none', () => {
+        expect(hasLeadingEmpty(STAR_FIRST, false)).toBe(true);
+        expect(hasLeadingEmpty([HS, 0, 1], false)).toBe(true);
+        expect(hasLeadingEmpty(THREE, false)).toBe(false);
+        expect(viewRows(STAR_FIRST, 4, 0, true, false)).toEqual([E, HT, 0, 2]);
+    });
+
+    it('the window passes the three headers in order, the last waypoint pinned', () => {
+        expect(viewRows(THREE, 4, 0, true, false)).toEqual([0, HS, 1, 15]);
+        expect(viewRows(THREE, 4, 5, true, false)).toEqual([4, 5, HT, 15]);
+        expect(viewRows(THREE, 4, 11, true, false)).toEqual([9, 10, H, 15]);
+    });
+
+    it('autoTop: the header on top when the active waypoint is the first of a SID or a STAR (#239)', () => {
+        expect(autoTop(THREE, 6, false)).toEqual({top: 7, leadingEmpty: false});
+        expect(autoTop(THREE, 1, false)).toEqual({top: 1, leadingEmpty: false});
+        expect(autoTop(THREE, 7, false)).toEqual({top: 8, leadingEmpty: false});
+        expect(autoTop(STAR_FIRST, 0, false)).toEqual({top: 1, leadingEmpty: false});
     });
 });
