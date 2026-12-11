@@ -7,6 +7,7 @@ import {CoreUserSettingsTypes} from '../../../../src/settings/CoreUserSettings';
 import {NavSensors} from '../../../../src/data/navdata/NavSensors';
 import {airport, intersection, vor} from '../../../../testing/navdata/builders';
 import {courseDeg, pointFrom} from '../../../../testing/navdata/geometry';
+import {ARC_STATION, arcRoute} from '../../../../testing/navdata/arcRoute';
 
 // The sizes of the KLN 90B: 30 en-route legs (KLN 90B 4-1, 4-4); 45 for FPL 0 is the maintainer's ruling (see
 // kln90b/src/data/flightplan/KLN90BFlightplanSizes.ts), not a page of the guide. The unit passes its own sizes.
@@ -187,30 +188,6 @@ describe('ActiveWaypoint.activateFpl0 on an out-and-back plan', () => {
         expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('OUT');
     });
 });
-
-const ARC_STATION = vor('STN', 47.0, 8.0);
-
-/**
- * The legs `before`, then the arc P to Q that runs 10 NM around the VOR STN from the west radial to the north radial, and
- * R 30 NM east of Q. The arc data is the arc leg P's, so the arc entry is at index `before.length`
- */
-function arcRoute(before: Facility[] = []) {
-    const station = ARC_STATION;
-    const p = pointFrom(station, 270, 10);
-    const q = pointFrom(station, 0, 10);
-    const r = pointFrom(q, 90, 30);
-    const P = vor('PPP', p.lat, p.lon);
-    const Q = vor('QQQ', q.lat, q.lon);
-    const R = vor('RRR', r.lat, r.lon);
-    // Only circle is read by findClosestLegIdx; the other fields are filled in as far as they are known
-    const arcData = {
-        beginRadial: 270, beginPoint: p, entryFacility: P, endRadial: 0, endFacility: Q, endPoint: q,
-        vor: station,
-        // A right arc (270 to 000 clockwise): SidStar reverses the circle of every arc that is not a left arc
-        circle: GeoCircle.createFromPoint(station, NM(10)).reverse(),
-    } as unknown as ArcData;
-    return {station, legs: [...before.map(user), {...user(P), arcData}, user(Q), user(R)] as KLNFlightplanLeg[]};
-}
 
 /**
  * The arc data of `arc` with its entry moved to `radial` at 10 NM, keeping the same circle object, as
