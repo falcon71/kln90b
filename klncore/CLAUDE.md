@@ -104,8 +104,16 @@ What is in `src/` now:
   `DatabaseOutOfDateMessage` (`data/navdata/`, #175: posted when the data base expires while the unit is on, gone once
   read; KLN 90B 3-16, KLN 89 3-17, B-2) and `data/ReceiverIntegrityMessages.ts`, `RaimNotAvailableMessage` and
   `BadGeometryMessage` en route (#453; KLN 89 B-2, B-5), each a calculation tickable that the unit ticks right before
-  its handler; all three moved from the KLN 90B in session 17 of the KLN 89, whose approach messages stay in the
-  KLN 90B until the KLN 89 needs them.
+  its handler; all three moved from the KLN 90B in session 17 of the KLN 89. The receiver's messages of the approach
+  modes joined them in session 19a: `BadGeometryApproachMessage` (approach active, KLN 90B B-1, KLN 89 B-2),
+  `AprModeInhibitedMessage` (the ACTV gate refused, `aprIntegrityInhibit`; KLN 90B B-3, KLN 89 B-5) and
+  `PressGpsAprMessage` (the integrity flag in the approach, `integrityFlag`; KLN 90B B-3, KLN 89 B-5).
+  `data/ApproachMessages.ts` has the reminders of an approach, moved from the KLN 90B in the same session and built
+  the same way: `ArmGPSApproachMessage` (the FAF 3 NM ahead with the approach not armed; KLN 90B B-1, KLN 89 B-1),
+  `IfRequiredSelectObsMessage` (a course reversal leg, `askObs`, 4 NM ahead in Leg mode; KLN 90B B-2, KLN 89 B-3) and
+  `PressAltToSetBaroMessage` (set at the arming from en route, #513, gone once the unit's ALT page shows, never while
+  an air data computer sends the barometer; KLN 90B 6-8, KLN 89 5-10). The unit passes the last two functions: whether
+  its ALT page shows and whether the barometer is sent.
 - `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with
   `KLNFacilityRepository`, the user waypoints of the unit, and `IcaoBuilder` has the ICAO conventions of the user and
   temporary waypoints. `Database` gives the cycle of the navdata: whether it is current, its expiration as a
@@ -121,7 +129,13 @@ What is in `src/` now:
   and the variation of the OBS course (`getMagvarForObs`: the active waypoint's own by `referenceMagvar` while the
   variation is valid, else the current one, #190, #371). `referenceMagvar`, `getMagvarForObs`, `getCurrentMagvar`,
   `getMagvarForCoordinates` and `tick` are overridable: the KLN 89's `KLN89BMagvar` overrides them for its manual
-  variation (KLN 89 4-46, 4-47), and the KLN 90B uses the class as it is. `MagvarCoverage.ts` has the latitudes where
+  variation (KLN 89 4-46, 4-47), and the KLN 90B uses the class as it is. Two hooks exist only to be overridden,
+  and change nothing for the KLN 90B (design of the KLN 89's session 19a, section 8): `getNavigationMagvar`, the
+  variation of the navigation to the active waypoint, which `ModeController` asks for the DTK, the bearing and the track
+  in Leg mode and `NavCalculator` for its outputs and the self test's values, returns `getCurrentMagvar()`;
+  `getCurrentMagvar`, the default of `trueToMag` and `magToTrue`, keeps its meaning for every other caller.
+  `getMagvarForLeg(leg, prev)`, the variation of a plan row's DTK, which `flightplanColumn` asks with the row's leg and
+  the leg before, returns `getMagvarForCoordinates(prev.wpt)`. `MagvarCoverage.ts` has the latitudes where
   the model is valid. `CdiScale.ts` has the CDI scales the pilot can select in a mode (`selectableScales`) and the
   scale shown (`shownScale`; KLN 90B 5-38, KLN 89 4-41), which the KLN 90B's `CdiScaleField` and the KLN 89's NAV 1
   use. `NearestUtils.ts` has the nearest searches of the KLN

@@ -7,6 +7,12 @@ import {mainPage, poweredUnit, poweredUnitWithoutFix, startedUnit} from '../harn
 import {BootOptions, HeadlessUnit} from '../harness/boot';
 import {PageProps} from '../../src/pages/Page';
 import {Oth1Page} from '../../src/pages/Oth1Page';
+import {NavMode} from '@klncore/data/NavState';
+import {testDatabase} from '../harness/navdata';
+import {setFlightplan} from '../harness/flightplan';
+import {destination} from '../harness/geo';
+import {temporary} from '../harness/navigation';
+import {approachWorld, setApproach} from '../harness/approaches';
 
 const KEY = 'KLN89.TEST.profile_1.';
 const DOTS = '.'.repeat(23);
@@ -246,5 +252,72 @@ describe('OTH 1', () => {
         expect(onLeg()).toBe(false);
         expect(unit.screen.text()[3].substring(0, 6)).toBe('OTH 1 ');
         expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('OTH 1, DEGRD by the alert limit of the mode (design of session 19a, section 10)', () => {
+    /**
+     * OTH 1 of a unit with FPL 0 `BAE [UGi UGf RW23m UGh] KUGN`, the aircraft 40 NM south of KUGN, where the controller
+     * arms nothing by itself, the FAF UGf active by a Direct To, so that the mode set by the test holds
+     */
+    async function approachOth1(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const world = approachWorld();
+        const at = destination(world.kugn, 180, 40);
+        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities], position: at});
+        setFlightplan(props, 0, [world.bae, world.kugn]);
+        await setApproach(props, world.kugn, 'NDB 23', 'UG', 1);
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(at), 2);
+        await unit.advance(1000);
+        await toOth1(unit);
+        return {unit, props};
+    }
+
+    /** The mode set, a calculation tick, and the state's row; the mode must have held */
+    async function stateIn(unit: HeadlessUnit, props: PageProps, mode: NavMode): Promise<string> {
+        props.memory.nav.navmode = mode;
+        await unit.advance(1000);
+        expect(props.memory.nav.navmode).toBe(mode);
+        return page(unit)[0];
+    }
+
+    /** A solution of six satellites whose protection level is maxSlope x 5 m x 5.3 (RaimMessages.test.ts) */
+    function spySlope(props: PageProps, maxSlope: number): void {
+        const geometry: GpsGeometry = {valid: true, satellites: 6, altitudeAided: false, measurements: 6, hdop: 1, cNorth: 0.5, cEast: 0.5, epeNm: 0.01, maxSlope};
+        vi.spyOn(props.gps, 'solution', 'get').mockReturnValue(geometry);
+    }
+
+    const NOT_DEGRADED = /^State {5,7}(NAV D|NAV) $/;
+
+    it('asks for the state with 2 NM en route, 1 NM armed and 0.3 NM active (halForMode)', async () => {
+        const {unit, props} = await approachOth1();
+        const spy = vi.spyOn(status, 'receiverState');
+        const limits: number[] = [];
+        for (const mode of [NavMode.ENR_LEG, NavMode.ARM_LEG, NavMode.APR_LEG, NavMode.ENR_OBS, NavMode.ARM_OBS]) {
+            await stateIn(unit, props, mode);
+            const call = spy.mock.lastCall!;
+            expect(call[0]).toBe(props.gps);
+            limits.push(call[1]);
+        }
+        expect(limits).toEqual([2, 1, 0.3, 2, 1]);
+    });
+
+    it('a protection level of 0.57 NM shows DEGRD in ACTV only', async () => {
+        const {unit, props} = await approachOth1();
+        // HPL 40 x 5 m x 5.3 = 0.57 NM: within 2 NM and 1 NM, beyond 0.3 NM
+        spySlope(props, 40);
+        expect(await stateIn(unit, props, NavMode.ENR_LEG)).toMatch(NOT_DEGRADED);
+        expect(await stateIn(unit, props, NavMode.ARM_LEG)).toMatch(NOT_DEGRADED);
+        expect(await stateIn(unit, props, NavMode.APR_LEG)).toBe('State     DEGRD ');
+        expect(await stateIn(unit, props, NavMode.ARM_LEG)).toMatch(NOT_DEGRADED);
+    });
+
+    it('a protection level of 1.14 NM shows DEGRD armed and active, not en route', async () => {
+        const {unit, props} = await approachOth1();
+        // HPL 80 x 5 m x 5.3 = 1.14 NM: within 2 NM, beyond 1 NM
+        spySlope(props, 80);
+        expect(await stateIn(unit, props, NavMode.ENR_LEG)).toMatch(NOT_DEGRADED);
+        expect(await stateIn(unit, props, NavMode.ARM_LEG)).toBe('State     DEGRD ');
+        expect(await stateIn(unit, props, NavMode.APR_LEG)).toBe('State     DEGRD ');
+        expect(await stateIn(unit, props, NavMode.ENR_LEG)).toMatch(NOT_DEGRADED);
     });
 });

@@ -138,6 +138,12 @@ class AdjustCourseToMessage implements Message {
  *   trainer, 2026-12-09, design of session 15, section 16a).
  * - `Mag Var for Published` / `VOR Being Used` with a manual value in OBS mode with a VOR active, whose published
  *   variation is then used (KLN89BMagvar.getMagvarForObs); the two before are not listed meanwhile.
+ * - `Mag Var for Published` / `Approach Being Used` (4-46, 4-47) with a manual value set since the power-on while the
+ *   active waypoint is one of an approach in FPL 0, whose variation the navigation then uses
+ *   (KLN89BMagvar.usesApproachVariation); the two of a manual value are not listed meanwhile, and in Auto nothing is (the
+ *   KLN 89 trainer, 2026-12-10, report-session-19a-approaches.md section 2). The design's calls (session 19a, section
+ *   8): it is listed in place of the VOR's message with an approach VOR active in OBS mode, and `Magnetic Var Invalid` is
+ *   not listed while an approach's waypoint is active, since the navigation is then not referenced to true north.
  *
  * `OBS Waypoint > 200nm` (B-4), `OBS Waypoint > 370km` with SET 8 in km, in OBS mode with the active waypoint more than
  * 200 NM away: at once, as the KLN 90B's `OBS WPT > 200NM`; gone in Leg mode (the trainer, 2026-12-08, section 3a).
@@ -153,6 +159,8 @@ export class ModeMessages implements CalcTickable {
     private readonly trueNorth = new FlagMessage(['Nav Data Referenced', 'To True North']);
     private readonly userDefined = new FlagMessage(['Nav Data Referenced To', 'User-Defined Mag Var']);
     private readonly publishedVor = new FlagMessage(['Mag Var for Published', 'VOR Being Used']);
+    /** The program's text (0x5A2DD of Kln89.exe; design of session 19a, section 11) */
+    private readonly publishedApproach = new FlagMessage(['Mag Var for Published', 'Approach Being Used']);
     private readonly obsWaypoint = new FlagMessage(['OBS Waypoint > 200nm']);
     /** B-1, IM 2-71: its condition is a constant of the configuration, set once in the constructor */
     private readonly altitudeFail = new FlagMessage(['Altitude Fail']);
@@ -169,7 +177,7 @@ export class ModeMessages implements CalcTickable {
 
     /** The lasting messages, for the message handler's persistent list */
     public messages(): Message[] {
-        return [this.invalid, this.trueNorth, this.userDefined, this.publishedVor, this.obsWaypoint, this.altitudeFail, this.adjustCourse];
+        return [this.invalid, this.trueNorth, this.userDefined, this.publishedVor, this.publishedApproach, this.obsWaypoint, this.altitudeFail, this.adjustCourse];
     }
 
     public tick(): void {
@@ -177,16 +185,20 @@ export class ModeMessages implements CalcTickable {
         const obsMode = this.modeController.isObsModeActive();
 
         const manual = this.magvar.isManual();
-        const vorUsed = manual && obsMode && active !== null && this.magvar.usesPublishedVorVariation(active);
-        this.invalid.flag = !manual && !this.magvar.isMagvarValid();
+        //An approach's waypoint active: the navigation takes the approach's variation, whose message replaces the others
+        //(design of session 19a, section 8)
+        const approach = this.magvar.usesApproachVariation();
+        const vorUsed = manual && obsMode && active !== null && this.magvar.usesPublishedVorVariation(active) && !approach;
+        this.invalid.flag = !manual && !this.magvar.isMagvarValid() && !approach;
         this.publishedVor.flag = vorUsed;
         //In manual mode the current variation is the pilot's value (KLN89BMagvar.getCurrentMagvar)
         const manualZero = manual && this.magvar.getCurrentMagvar() === 0;
         //Only for a value set since the power-on: a value kept over a short power-off raises none (the KLN 89 trainer,
         //2026-12-09; design of session 15, section 16a)
         const raised = this.magvar.isManualSetSincePowerOn();
-        this.trueNorth.flag = raised && !vorUsed && manualZero;
-        this.userDefined.flag = raised && !vorUsed && !manualZero;
+        this.trueNorth.flag = raised && !vorUsed && manualZero && !approach;
+        this.userDefined.flag = raised && !vorUsed && !manualZero && !approach;
+        this.publishedApproach.flag = raised && approach;
 
         //Without a position the distance is null, which is no distance above 200 NM (the KLN 90B's #417)
         const dist = this.nav.distToActive;

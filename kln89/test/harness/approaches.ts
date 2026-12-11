@@ -44,6 +44,9 @@ const RIGHT = RunwayDesignator.RUNWAY_DESIGNATOR_RIGHT;
  *   airport in their ICAO, as the sim's procedure fixes have it); `HENNI` is a named intersection.
  * - **KENW**: `RNAV 25`, whose last leg is its MAP: no missed approach, so FPL 0 ends with the fence (Review Focus 1 of
  *   the plan of session 18; a test airport, not the trainer's).
+ * - **KRAC**: `RNAV 04`, whose IAF `RACIA` has a hold (an `IF` and an `HF` at the fix), which the conversion drops and
+ *   whose reminder it keeps on the IAF (`askObs`, KLN 89 5-15, B-3), the FAF `RACFF`, the MAP `RW04`, no missed approach
+ *   (a test airport for the flight of `If Required Select OBS`, not the trainer's).
  * - **KNOA**: an airport without approaches. **C29** an airport for an en route waypoint, as the trainer's plans.
  */
 export function approachWorld() {
@@ -141,16 +144,30 @@ export function approachWorld() {
         })],
     });
 
+    const kracBase = airport('KRAC', 42.7613, -87.8139, {name: 'BATTEN INTL', city: 'RACINE, Wisconsin', runwayHeading: 40});
+    const rw04 = runwayFix(kracBase, '04');
+    const raciaAt = pointFrom(kracBase, 220, 10);
+    const racia = intersection('RACIA', raciaAt.lat, raciaAt.lon);
+    const racffAt = pointFrom(kracBase, 220, 5);
+    const racff = intersection('RACFF', racffAt.lat, racffAt.lon);
+    const krac = withProcedures(kracBase, {
+        approaches: [approach({
+            type: ApproachType.APPROACH_TYPE_RNAV, runway: '04', name: 'RNAV 04',
+            transitions: [{name: 'RACIA', legs: [Leg.IF(racia, FixTypeFlags.IAF), Leg.HF(racia, 40)]}],
+            final: [Leg.TF(racff, FixTypeFlags.FAF), Leg.TF(rw04, FixTypeFlags.MAP)],
+        })],
+    });
+
     const knoa = airport('KNOA', 43.3000, -88.0000, {name: 'NO APPROACH FIELD'});
     const c29 = airport('C29', dm(43, 6.95), -dm(89, 31.87), {name: 'MIDDLETON MUNI', city: 'MIDDLETON, Wisconsin'});
 
     return {
         bae, kugn, ug, rw23, rw05, leesr, ff05, wauke, kmke, mk, gm, rw01l, rw07r,
-        kauw, auw, d104u, d271u, cf12, henni, ma12, kenw, rw25, enwia, enwff, knoa, c29,
+        kauw, auw, d104u, d271u, cf12, henni, ma12, kenw, rw25, enwia, enwff, krac, rw04, racia, racff, knoa, c29,
         /** Every facility of the world but BAE, which testDatabase() holds: add them to it */
         facilities: [
             kugn, ug, rw23, rw05, leesr, ff05, wauke, kmke, mk, gm, rw01l, rw07r,
-            kauw, auw, d104u, d271u, cf12, henni, ma12, kenw, rw25, enwia, enwff, knoa, c29,
+            kauw, auw, d104u, d271u, cf12, henni, ma12, kenw, rw25, enwia, enwff, krac, rw04, racia, racff, knoa, c29,
         ] as Facility[],
     };
 }

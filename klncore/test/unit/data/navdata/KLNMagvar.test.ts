@@ -2,6 +2,7 @@ import {afterEach, describe, expect, it} from 'vitest';
 import {KLNMagvar, MagvarState} from '../../../../src/data/navdata/KLNMagvar';
 import {airport, intersection, ndb, vor} from '../../../../testing/navdata/builders';
 import {coreSimEnv} from '../../../../testing/sim/install';
+import {KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
 
 // getReferenceMagvar (#280): the variation that turns a true radial from a reference into the magnetic one, east
 // positive. The sim stores a VOR's variation with west positive (builders.ts, Nav2Page), so a VOR stored as -10 is 10 E.
@@ -103,6 +104,30 @@ describe('KLNMagvar over a state of its own', () => {
 
     it('takes the current variation for the OBS without a waypoint', () => {
         expect(build(47).magvar.getMagvarForObs(null)).toBe(12);
+    });
+
+    // Design section 8 of session 19a: the hook of the navigation, which only a unit's subclass makes differ
+    it('call: gives the current variation as the navigation\'s, inside the coverage and outside', () => {
+        expect(build(47).magvar.getNavigationMagvar()).toBe(12);
+        expect(build(75).magvar.getNavigationMagvar()).toBe(5);
+    });
+
+    // Design section 8 of session 19a: the variation of a plan row's DTK, the model at the waypoint before
+    it('call: gives a leg the variation at the waypoint before, by getMagvarForCoordinates', () => {
+        const {magvar} = build(47);
+        coreSimEnv().magvar = (lat: number) => lat > 47.4 ? 15 : 4;
+        const north: KLNFlightplanLeg = {wpt: airport('KNNN', 47.5, 10.5), type: KLNLegType.USER};
+        const south: KLNFlightplanLeg = {wpt: airport('KSSS', 46, 10.5), type: KLNLegType.USER};
+
+        expect(magvar.getMagvarForLeg(north, south)).toBe(4);
+        expect(magvar.getMagvarForLeg(south, north)).toBe(15);
+
+        class Overriding extends KLNMagvar {
+            public override getMagvarForCoordinates(): number {
+                return 99;
+            }
+        }
+        expect(new Overriding(() => ({lat: 47, lon: 10}), {userMagvar: 0, obsWaypoint: () => null}).getMagvarForLeg(north, south)).toBe(99);
     });
 
     it('asks the overridable referenceMagvar for the OBS while the variation is valid, and bypasses it when invalid', () => {

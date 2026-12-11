@@ -2,6 +2,7 @@ import {Facility, FacilityType, FacilityUtils, LatLonInterface, MagVar, VorFacil
 import {Degrees} from "../Units";
 import {CalcTickable} from "../../TickController";
 import {isInMagvarCoverage} from "./MagvarCoverage";
+import {KLNFlightplanLeg} from "../flightplan/Flightplan";
 
 /**
  * What the variation needs from the unit that runs it: the pilot's variation and the waypoint of an OBS mode.
@@ -91,8 +92,27 @@ export class KLNMagvar implements CalcTickable {
         return this.isMagvarValid() ? this.dbMagvar : this.state.userMagvar;
     }
 
+    /**
+     * The variation of the navigation to the active waypoint, east positive: what the engine's DTK, bearing and track in
+     * Leg mode and its outputs are magnetic by. The present one here, as the KLN 90B uses it; a unit may override it (the
+     * KLN 89 navigates an approach by the approach's variation, whose message KLN 89 4-46 and 4-47 list).
+     * getCurrentMagvar, and with it the default of trueToMag and magToTrue, keeps its meaning for every other caller
+     */
+    public getNavigationMagvar(): number {
+        return this.getCurrentMagvar();
+    }
+
     public getMagvarForCoordinates(coords: LatLonInterface): number {
         return MagVar.get(coords);
+    }
+
+    /**
+     * The variation of the DTK of a plan row, the leg to leg.wpt from prev.wpt, east positive: the variation at the
+     * waypoint before (getMagvarForCoordinates), as the KLN 90B uses it. A unit may override it for a leg of its
+     * own kind (the KLN 89 shows an approach's legs by the approach's variation, KLN 89 4-46 and 4-47 list its message)
+     */
+    public getMagvarForLeg(leg: KLNFlightplanLeg, prev: KLNFlightplanLeg): number {
+        return this.getMagvarForCoordinates(prev.wpt);
     }
 
 

@@ -19,7 +19,7 @@ afterEach(() => {
 function build(aircraftLat: number, state: Partial<KLN89BMagvarState> = {}): { state: KLN89BMagvarState, magvar: KLN89BMagvar } {
     coreSimEnv().magvar = () => -5;
     const full: KLN89BMagvarState = {userMagvar: 0, manual: false, setSincePowerOn: false, obsWaypoint: () => null, ...state};
-    const magvar = new KLN89BMagvar(() => ({lat: aircraftLat, lon: 10}), full);
+    const magvar = new KLN89BMagvar(() => ({lat: aircraftLat, lon: 10}), full, () => null);
     magvar.tick();
     return {state: full, magvar};
 }

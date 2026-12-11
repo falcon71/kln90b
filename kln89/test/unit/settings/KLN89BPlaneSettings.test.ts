@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import {beforeEach, describe, expect, it} from 'vitest';
 import {coreSimEnv} from '@klncore/testing/sim/install';
-import {Approval, INSTRUMENT_NAME, KLN89BPlaneSettingsParser} from '../../../src/settings/KLN89BPlaneSettings';
+import {Approval, INSTRUMENT_NAME, isBaroTransmitted, KLN89BPlaneSettingsParser} from '../../../src/settings/KLN89BPlaneSettings';
 import {saveKey} from '../../../src/settings/KLN89BUserSettings';
 import {LVAR_ELECTRICITY_INDEX, LVAR_GPS_SIMVARS, LVAR_HEADING_INPUT, LVAR_OBS_SOURCE} from '../../../src/LVars';
 
@@ -213,6 +213,13 @@ describe('KLN89BPlaneSettingsParser, the keys of session 16', () => {
         expect(problems[0]).toContain('Input.Airdata.BaroSource');
         expect(settings.input.airdata).toEqual({isInterfaced: false, baroSource: 1});
         expect(parse('<Airdata><IsInterfaced>true</IsInterfaced><BaroSource>1</BaroSource></Airdata>').problems).toEqual([]);
+    });
+
+    // ALT 1, the Self Test page and Press ALT To Set Baro (5-10) take the barometer as sent only with the computer itself
+    it('isBaroTransmitted: a BaroSource without the air data computer sends no barometer (a call of the KLN 89, design 13)', () => {
+        expect(isBaroTransmitted(parse('<Airdata><BaroSource>1</BaroSource></Airdata>').settings)).toBe(false);
+        expect(isBaroTransmitted(parse('<Airdata><IsInterfaced>true</IsInterfaced><BaroSource>1</BaroSource></Airdata>').settings)).toBe(true);
+        expect(isBaroTransmitted(parse('<Airdata><IsInterfaced>true</IsInterfaced><BaroSource>0</BaroSource></Airdata>').settings)).toBe(false);
     });
 
     it('BusVoltageAlert 40 and Delay 120 are rejected to their defaults', () => {

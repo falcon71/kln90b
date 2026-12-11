@@ -7,6 +7,7 @@ import {KLNMagvar} from '@klncore/data/navdata/KLNMagvar';
 import {ModeController} from '@klncore/services/ModeController';
 import {DEGREE} from './Format';
 import {isPilotDirectTo} from './PilotDirectTo';
+import {ApproachLoadEvents} from './ApproachLoad';
 
 /** B-3: the message comes when the desired track changes by more than this, in degrees */
 const COURSE_CHANGE_DEG = 5;
@@ -48,7 +49,9 @@ class GpsCourseMessage implements Message {
     public update(magvar: KLNMagvar): void {
         //Rounded as NAV 1's line 3 shows the DTK, and not padded: `%u` of the trainer's program (0x59CE5 of Kln89.exe;
         //the trainer, 2026-12-10: `GPS Course is 30` with the degree sign; design of session 17, section 11)
-        const whole = Math.round(magvar.trueToMag(this.trackTrue)) % 360;
+        //By the variation of the navigation, as NAV 1 shows the DTK: an approach's while its waypoint is active (design of
+        //session 19a, section 8)
+        const whole = Math.round(magvar.trueToMag(this.trackTrue, magvar.getNavigationMagvar())) % 360;
         if (whole !== this.shown) {
             this.shown = whole;
             this.message[0] = `GPS Course is ${whole}${DEGREE}`;
@@ -67,7 +70,8 @@ class GpsCourseMessage implements Message {
  * track changed by more than 5 degrees or nothing was active before, and disarms. Any other change of the active
  * waypoint (a cancel, a sequencing, a plan's activation, the flag) disarms it: the core publishes `activeWaypointChanged`
  * for all of them, so a Direct To is told by the active waypoint's own flag, and the pilot's from the engine's by
- * `isPilotDirectTo`.
+ * `isPilotDirectTo`. A load of an approach arms it too while a pilot's Direct To is active, which the load may have moved
+ * to the approach's copy without such an event (approachLoaded; design of session 19a, section 8).
  *
  * At a turn of the flight plan it posts in the calculation in which the engine moves on to the next leg by itself (the
  * start of an anticipated turn, or the sequencing without one: the engine's legChangeDtkDelta), when that changes the
@@ -92,6 +96,7 @@ export class CourseMessage implements CalcTickable {
     constructor(bus: EventBus, private readonly nav: NavState, private readonly modeController: ModeController, private readonly magvar: KLNMagvar,
                 private readonly handler: MessageHandler) {
         bus.getSubscriber<ActiveWaypointChangedEvents>().on('activeWaypointChanged').handle(() => this.activeWaypointChanged());
+        bus.getSubscriber<ApproachLoadEvents>().on('approachLoaded').handle(() => this.approachLoaded());
     }
 
     public tick(): void {
@@ -148,6 +153,20 @@ export class CourseMessage implements CalcTickable {
             this.formerTrack = this.lastTrack;
         } else {
             this.armed = false;
+        }
+    }
+
+    /**
+     * An approach was loaded into FPL 0. A pilot's Direct To that the load moved to the approach's copy is judged as a
+     * Direct To (design of session 19a, section 8; ruling R4 of session 18: the trainer posted `GPS Course is` when a load
+     * moved a pilot's Direct To): armed with the track before, it posts when the approach's variation changed the DTK by
+     * more than 5 degrees. The move itself publishes no change of the active waypoint. A Direct To the load left where it
+     * was keeps its DTK and posts nothing
+     */
+    private approachLoaded(): void {
+        if (isPilotDirectTo(this.nav.activeWaypoint) && !this.modeController.isObsModeActive()) {
+            this.armed = true;
+            this.formerTrack = this.lastTrack;
         }
     }
 

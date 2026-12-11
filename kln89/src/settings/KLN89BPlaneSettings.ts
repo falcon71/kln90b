@@ -71,6 +71,14 @@ export interface KLN89BPlaneSettings extends InputSettings, NavPlaneSettings, Fu
     };
 }
 
+/**
+ * Whether an air data computer sends the barometer (`Input.Airdata.IsInterfaced` with a `BaroSource` other than 0): ALT 1
+ * and the Self Test page then show it read-only, and `Press ALT To Set Baro` is not posted (5-10's note)
+ */
+export function isBaroTransmitted(settings: KLN89BPlaneSettings): boolean {
+    return settings.input.airdata.isInterfaced && settings.input.airdata.baroSource !== 0;
+}
+
 export class KLN89BPlaneSettingsParser {
 
     private reader: PanelXmlReader = new PanelXmlReader(null, INSTRUMENT_NAME);

@@ -1,5 +1,12 @@
-import {BadGeometryMessage, RaimNotAvailableMessage} from '@klncore/data/ReceiverIntegrityMessages';
+import {
+    AprModeInhibitedMessage,
+    BadGeometryApproachMessage,
+    BadGeometryMessage,
+    PressGpsAprMessage,
+    RaimNotAvailableMessage,
+} from '@klncore/data/ReceiverIntegrityMessages';
 import {DatabaseOutOfDateMessage} from '@klncore/data/navdata/DatabaseOutOfDateMessage';
+import {ArmGPSApproachMessage, IfRequiredSelectObsMessage, PressAltToSetBaroMessage} from '@klncore/data/ApproachMessages';
 import {FailureTrigger} from '../../src/failures/FailureTrigger';
 import {FailureDetector} from '../../src/failures/FailureDetector';
 import {readFileSync} from 'node:fs';
@@ -92,6 +99,9 @@ describe('the order of the calculation tickables (spec, docs/architecture.md Cor
                 [RollSteeringController, 'RollSteeringController'],
                 [SignalOutputFillterTick, 'SignalOutputFillterTick'], [VnavAlert, 'VnavAlert'],
                 [DatabaseOutOfDateMessage, 'DatabaseOutOfDateMessage'], [RaimNotAvailableMessage, 'RaimNotAvailableMessage'], [BadGeometryMessage, 'BadGeometryMessage'],
+                [ArmGPSApproachMessage, 'ArmGPSApproachMessage'], [IfRequiredSelectObsMessage, 'IfRequiredSelectObsMessage'],
+                [PressAltToSetBaroMessage, 'PressAltToSetBaroMessage'], [BadGeometryApproachMessage, 'BadGeometryApproachMessage'],
+                [AprModeInhibitedMessage, 'AprModeInhibitedMessage'], [PressGpsAprMessage, 'PressGpsAprMessage'],
             ];
             return byClass.find(([cls]) => t instanceof cls)?.[1] ?? 'unknown';
         };
@@ -99,7 +109,9 @@ describe('the order of the calculation tickables (spec, docs/architecture.md Cor
         expect(tickController.calcTickables.map(name)).toEqual([
             'sensors', 'FailureTrigger', 'FailureDetector', 'magvar', 'ndbNearestList', 'aptNearestList', 'vorNearestList', 'modeController',
             'NavCalculator', 'airspaceAlert', 'HtAboveAirportAlert', 'AltAlert', 'Timers', 'vnav', 'VnavAlert',
-            'DatabaseOutOfDateMessage', 'RaimNotAvailableMessage', 'BadGeometryMessage', 'messageHandler',
+            'DatabaseOutOfDateMessage', 'RaimNotAvailableMessage', 'BadGeometryMessage',
+            'ArmGPSApproachMessage', 'IfRequiredSelectObsMessage', 'PressAltToSetBaroMessage', 'BadGeometryApproachMessage',
+            'AprModeInhibitedMessage', 'PressGpsAprMessage', 'messageHandler',
             'RollSteeringController',
         ]);
         expect(tickController.signalTickables.map(name)).toEqual(['SignalOutputFillterTick']);

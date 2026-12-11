@@ -303,7 +303,7 @@ export class ModeController implements CalcTickable {
         if (this.isObsModeActive()) {
             return this.getObsMag();
         }
-        return this.magvar.trueToMag(this.navState.desiredTrack);
+        return this.magvar.trueToMag(this.navState.desiredTrack, this.magvar.getNavigationMagvar());
     }
 
     public getDtkOrObsTrue(): number | null {
@@ -352,26 +352,27 @@ export class ModeController implements CalcTickable {
     /**
      * The bearing to the active waypoint as NAV 1 and its relatives show it, magnetic. In OBS mode it is the bearing at the
      * waypoint with the variation of the waypoint, the frame of the OBS course (the KLN 89 trainer, 2026-10-25, #371);
-     * in LEG mode the bearing at the aircraft with the variation there. Null without a bearing
+     * in LEG mode the bearing at the aircraft with the variation of the navigation (getNavigationMagvar: the variation
+     * there, unless a unit overrides it). Null without a bearing
      */
     public getBearingToActiveMag(): Degrees | null {
         if (this.isObsModeActive()) {
             return this.magvar.trueToMag(this.navState.bearingAtActive, this.magvar.getMagvarForObs(this.navState.activeWaypoint.getActiveWpt()));
         }
-        return this.magvar.trueToMag(this.navState.bearingToActive);
+        return this.magvar.trueToMag(this.navState.bearingToActive, this.magvar.getNavigationMagvar());
     }
 
     /**
      * The actual track as NAV 3 and its relatives show it, magnetic, null below the ground speed for a track (KLN 90B 3-32). In
      * OBS mode with the variation of the active waypoint (the KLN 89 trainer, 2026-10-25, #371), in LEG mode with the
-     * variation at the aircraft
+     * variation of the navigation (getNavigationMagvar: the variation at the aircraft, unless a unit overrides it)
      */
     public getTrackMag(): Degrees | null {
         const track = this.sensors.in.gps.getTrackTrueRespectingGroundspeed();
         if (this.isObsModeActive()) {
             return this.magvar.trueToMag(track, this.magvar.getMagvarForObs(this.navState.activeWaypoint.getActiveWpt()));
         }
-        return this.magvar.trueToMag(track);
+        return this.magvar.trueToMag(track, this.magvar.getNavigationMagvar());
     }
 
     private forceSwitchToEnrObsMode() {

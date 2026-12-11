@@ -1,9 +1,11 @@
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it} from 'vitest';
 import {Facility, ICAO, UserFacilityUtils} from '@microsoft/msfs-sdk';
 import {FakeNav, fakeNav} from '../../../../testing/nav/fakeNav';
 import {intersection} from '../../../../testing/navdata/builders';
 import {courseDeg, distanceNm, finalCourseDeg, LatLon, pointBefore, pointFrom} from '../../../../testing/flight/geo';
 import {FROM, TO} from '../../../../src/data/NavState';
+import {KLNMagvar} from '../../../../src/data/navdata/KLNMagvar';
+import {coreSimEnv} from '../../../../testing/sim/install';
 
 const START: LatLon = {lat: 47, lon: 8};
 const TARGET = intersection('TARGT', 47, 8.5);
@@ -102,5 +104,91 @@ describe('the navigation engine over fake sensors', () => {
         expect(nav.state.toFrom).toBe(FROM);
         expect(nav.state.waypointAlert).toBe(false);
         expect(Math.abs(nav.state.distToActive! - 1)).toBeLessThan(0.01);
+    });
+});
+
+/** A variation whose navigation hook differs from the present variation by 20 degrees, east positive */
+class NavigationPlus20 extends KLNMagvar {
+    public override getNavigationMagvar(): number {
+        return this.getCurrentMagvar() + 20;
+    }
+}
+
+/** The angle a minus b, wrapped to (-180, 180] */
+function angleDiff(a: number, b: number): number {
+    return ((a - b) % 360 + 540) % 360 - 180;
+}
+
+// Design section 8 of session 19a (a call of the design, no guide page): the engine asks the variation of its
+// navigation by a hook of its own, getNavigationMagvar, in Leg mode and for its outputs; the OBS course keeps
+// getMagvarForObs, and trueToMag's default stays the present variation for every other caller. The variation model is 5
+// E everywhere here, the hook's 25 E
+describe('the navigation engine asks the variation of its navigation by getNavigationMagvar', () => {
+    afterEach(() => {
+        coreSimEnv().magvar = () => 0;
+    });
+
+    function hooked(): FakeNav {
+        coreSimEnv().magvar = () => 5;
+        const nav = fakeNav({
+            lat: START.lat, lon: START.lon, groundspeed: GS, trackTrue: courseDeg(START, TARGET),
+            magvar: (position, state) => new NavigationPlus20(position, state),
+        });
+        nav.magvar.tick();
+        directTo(nav, TARGET);
+        nav.tick();
+        return nav;
+    }
+
+    it('call: the Leg mode\'s DTK, bearing and track are magnetic by the hook\'s variation', () => {
+        const nav = hooked();
+        expect(nav.magvar.getCurrentMagvar()).toBe(5); // precondition: the present variation is not the hook's
+
+        expect(angleDiff(nav.state.desiredTrack!, nav.modeController.getDtkOrObsMagnetic()!)).toBeCloseTo(25, 6);
+        expect(angleDiff(nav.state.bearingToActive!, nav.modeController.getBearingToActiveMag()!)).toBeCloseTo(25, 6);
+        expect(angleDiff(courseDeg(START, TARGET), nav.modeController.getTrackMag()!)).toBeCloseTo(25, 6);
+    });
+
+    it('call: the outputs carry the hook\'s variation', () => {
+        const nav = hooked();
+
+        expect(angleDiff(nav.state.desiredTrack!, nav.outputs.obsOut!)).toBeCloseTo(25, 6);
+        expect(nav.outputs.lastArgs('setDesiredTrack')![2]).toBe(25);
+        expect(nav.outputs.lastArgs('setWpBearing')![2]).toBe(25);
+        expect(nav.outputs.lastArgs('setPos')![3]).toBe(25);
+    });
+
+    // The engine's fixed self test values, 315 and 130 magnetic, stay those whatever the variation of the navigation
+    it('call: the self test writes its fixed magnetic values by the hook\'s variation', () => {
+        const nav = hooked();
+        nav.state.isSelfTestActive = true;
+        nav.tick();
+
+        expect(nav.outputs.obsOut).toBeCloseTo(315, 6);
+        const [dtkTrue, , dtkMagvar] = nav.outputs.lastArgs('setDesiredTrack')!;
+        expect(dtkMagvar).toBe(25);
+        expect(dtkTrue).toBeCloseTo(340, 6);
+        const [bearingForApTrue, bearingTrue, bearingMagvar] = nav.outputs.lastArgs('setWpBearing')!;
+        expect(bearingMagvar).toBe(25);
+        expect(bearingTrue).toBeCloseTo(155, 6);
+        expect(bearingForApTrue).toBeCloseTo(155, 6);
+    });
+
+    it('call: the OBS course keeps the variation of the OBS, not the hook\'s', () => {
+        const nav = hooked();
+        nav.modeController.switchToEnrObsMode();
+        nav.tick();
+        expect(nav.modeController.isObsModeActive()).toBe(true); // precondition
+
+        expect(angleDiff(nav.modeController.getObsTrue(), nav.modeController.getDtkOrObsMagnetic()!)).toBeCloseTo(5, 6);
+        expect(angleDiff(courseDeg(START, TARGET), nav.modeController.getTrackMag()!)).toBeCloseTo(5, 6);
+        expect(angleDiff(nav.state.bearingAtActive!, nav.modeController.getBearingToActiveMag()!)).toBeCloseTo(5, 6);
+    });
+
+    it('call: trueToMag\'s default stays the present variation', () => {
+        const nav = hooked();
+
+        expect(nav.magvar.trueToMag(100)).toBeCloseTo(95, 6);
+        expect(nav.magvar.magToTrue(100)).toBeCloseTo(105, 6);
     });
 });

@@ -169,7 +169,7 @@ describe('the airspace alert of the KLN 89 (3-69, 3-70, B-1)', () => {
         ]);
     });
 
-    // KLN 90B 3-41: no alert in an approach mode. The KLN 89 has none before its session 19, and its mode controller sets
-    // a mode written into memory.nav back to en route before the alert ticks, so the core's unit test holds the
-    // inhibition (klncore/test/unit/data/navdata/AirspaceAlert.test.ts)
+    // KLN 90B 3-41: no alert in an approach mode. A mode written into memory.nav here is set back to en route by the mode
+    // controller before the alert ticks, so the core's unit test holds the inhibition
+    // (klncore/test/unit/data/navdata/AirspaceAlert.test.ts), and test/flight/Approach.test.ts flies it in ARM
 });

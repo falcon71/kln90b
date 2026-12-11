@@ -14,7 +14,7 @@ import {NearestLists} from "./data/navdata/NearestLists";
 import {NearestStateTick} from "./data/navdata/NearestStates";
 import {NearestSuaList} from "./data/navdata/NearestSuaList";
 import {NearestUtils} from "@klncore/data/navdata/NearestUtils";
-import {Approval, KLN89BPlaneSettings, KLN89BPlaneSettingsParser} from "./settings/KLN89BPlaneSettings";
+import {Approval, isBaroTransmitted, KLN89BPlaneSettings, KLN89BPlaneSettingsParser} from "./settings/KLN89BPlaneSettings";
 import {PageProps} from "./pages/Page";
 import {PageManager} from "./pages/PageManager";
 import {Hardware} from "./Hardware";
@@ -23,7 +23,7 @@ import {UnitFormat} from "./data/UnitFormat";
 import {ReceiverClock} from "./data/ReceiverClock";
 import {Timezones} from "./data/Timezones";
 import {ReferenceAirportSearch} from "./data/navdata/ReferenceAirport";
-import {KLN89BMagvar} from "./data/navdata/KLN89BMagvar";
+import {activeApproachAirport, KLN89BMagvar} from "./data/navdata/KLN89BMagvar";
 import {NearestVor} from "./data/navdata/NearestVor";
 import {Interconnect} from "./Interconnect";
 import {InputsTick} from "./InputsTick";
@@ -98,7 +98,15 @@ import {greatCircleNm} from "./data/ReferenceMeasure";
 import {AirspaceAlert} from "@klncore/data/navdata/AirspaceAlert";
 import {kln89AirspaceTexts} from "./data/navdata/AirspaceAlertTexts";
 import {DatabaseOutOfDateMessage} from "@klncore/data/navdata/DatabaseOutOfDateMessage";
-import {BadGeometryMessage, RaimNotAvailableMessage} from "@klncore/data/ReceiverIntegrityMessages";
+import {
+    AprModeInhibitedMessage,
+    BadGeometryApproachMessage,
+    BadGeometryMessage,
+    PressGpsAprMessage,
+    RaimNotAvailableMessage,
+} from "@klncore/data/ReceiverIntegrityMessages";
+import {ArmGPSApproachMessage, IfRequiredSelectObsMessage, PressAltToSetBaroMessage} from "@klncore/data/ApproachMessages";
+import {Alt1Page, Alt2Page} from "./pages/AltPage";
 
 /**
  * The key codes of the plus and the minus key of the main block, which the sim's KeyCode does not name. They are the
@@ -116,6 +124,22 @@ const DATABASE_OUTDATED_TEXT: readonly string[] = ['Data base Outdated', 'All Da
 const RAIM_NOT_AVAILABLE_TEXT: readonly string[] = ['RAIM Not Available', 'Cross Check Position'];
 /** B-2: the geometry message's text as the KLN 89 trainer's program has it; OTH 1 shows the EPE (3-63) */
 const BAD_GEOMETRY_TEXT: readonly string[] = ['Bad Satellite Geometry', 'See EPE on OTH 1 page'];
+/*
+ * The texts of the approach messages as the KLN 89 trainer's program has them (design of session 19a, section 11;
+ * docs/kln89-trainer-data/2026-12-10/report-session-19a-approaches.md, section 6)
+ */
+/** B-1: the FAF ahead with the approach not armed */
+const ARM_GPS_APPROACH_TEXT: readonly string[] = ['Arm GPS Approach'];
+/** B-3, 5-15: a course reversal may be flown at the fix ahead */
+const IF_REQUIRED_SELECT_OBS_TEXT: readonly string[] = ['If Required Select OBS'];
+/** B-5, 5-10: asked at the arming */
+const PRESS_ALT_TO_SET_BARO_TEXT: readonly string[] = ['Press ALT To Set Baro'];
+/** B-2: RAIM lost in the approach active mode */
+const BAD_GEOMETRY_APPROACH_TEXT: readonly string[] = ['Bad Satellite Geometry', 'And RAIM Not Available'];
+/** B-5, 5-27: the approach active mode refused for RAIM. OTH 3 comes with session 19b */
+const APR_MODE_INHIBITED_TEXT: readonly string[] = ['RAIM Not Available', 'APR Mode Inhibited', 'Predict RAIM on OTH 3'];
+/** B-5, 5-29: the navigation flagged in the approach active mode; the program writes `for`, as B-5 does, where 5-29 has `For` */
+const PRESS_GPS_APR_TEXT: readonly string[] = ['Press GPS APR for NAV'];
 
 /** How often the pending facility calls are looked at, in ms */
 const PENDING_CHECK_MS = 1000;
@@ -136,6 +160,12 @@ const SCANLIST_TYPES: readonly ScanlistType[] = ['apt', 'vor', 'ndb', 'int', 'su
 
 /** The scratchpad of OBS without an active waypoint (C-1; the KLN 89 trainer, 2026-12-08, section 12) */
 const NO_ACTIVE_WAYPOINT: ScratchpadMessage = ['No Act', 'Wpt'];
+
+/**
+ * The scratchpad of the GPS APR switch without an approach in FPL 0 (appendix C; the trainer program's text, design of
+ * session 19a, section 11). A unit not approved for approaches never has one, so its switch always shows this
+ */
+const NO_APPROACH: ScratchpadMessage = ['No Apr', 'In Fpl'];
 
 /** What the boot restores from the storage before it builds the engine (KLN89BCore.restoreStoredData) */
 interface RestoredData {
@@ -595,15 +625,18 @@ export class KLN89BCore {
         const preload = new LastWaypoints(userSettingManager, facilityLoader, memory, scanlists, this.bus);
         lastWaypoints = preload;
         //The variation of ORS 02 at the receiver's position, Auto or the pilot's manual value (4-46, 4-47); its state, with
-        //the active waypoint of OBS mode, is the memory's
-        const magvar = new KLN89BMagvar(() => gps.coords, memory.magvar);
+        //the active waypoint of OBS mode, is the memory's. While the active waypoint is one of an approach in FPL 0 the
+        //navigation takes the approach's variation (design of session 19a, section 8)
+        const magvar = new KLN89BMagvar(() => gps.coords, memory.magvar, () => activeApproachAirport(memory.nav.activeWaypoint));
         const modeController = new ModeController(this.bus, memory.nav, fpl0, planeSettings, sensors, magvar);
         //The engine reports what it did without a text; the KLN 89 says it in its scratchpad (C-1). OBS with nothing
         //active enters the hidden OBS mode and shows `No Act` / `Wpt` (#537; the KLN 89 trainer, 2026-12-08, section 12).
-        //`noApproach` waits for the GPS APR switch (session 19)
+        //The GPS APR switch without an approach in FPL 0 shows `No Apr` / `In Fpl` (design of session 19a, section 5)
         this.bus.getSubscriber<NavEvents>().on("navMessage").handle(message => {
             if (message === "noActiveWaypoint") {
                 showScratchpad(this.bus, NO_ACTIVE_WAYPOINT);
+            } else if (message === "noApproach") {
+                showScratchpad(this.bus, NO_APPROACH);
             }
         });
 
@@ -666,6 +699,27 @@ export class KLN89BCore {
             new BadGeometryMessage([...BAD_GEOMETRY_TEXT], gps, memory.nav),
         ];
         this.messageHandler.persistentMessages.push(...receiverMessages);
+        //The six messages of an approach (B-1 to B-5; design of session 19a, section 7), the core's with the program's texts,
+        //ticked with the receiver's right before the handler. `Press ALT To Set Baro` leaves once the ALT page shows: ALT 1
+        //or ALT 2 as the page area's page with no full-screen page over it, as VnavAlert reads ALT 2; never while an air
+        //data computer sends the barometer (5-10), the rule that makes ALT 1's barometer read-only
+        const altPageShown = () => {
+            const mainPage = this.pageManager.getMainPage();
+            if (mainPage === null || mainPage.getOverlayPage() !== null) {
+                return false;
+            }
+            const page = mainPage.getPage();
+            return page instanceof Alt1Page || page instanceof Alt2Page;
+        };
+        const approachMessages = [
+            new ArmGPSApproachMessage([...ARM_GPS_APPROACH_TEXT], memory.nav),
+            new IfRequiredSelectObsMessage([...IF_REQUIRED_SELECT_OBS_TEXT], memory.nav, modeController),
+            new PressAltToSetBaroMessage([...PRESS_ALT_TO_SET_BARO_TEXT], memory.nav, altPageShown, () => isBaroTransmitted(planeSettings)),
+            new BadGeometryApproachMessage([...BAD_GEOMETRY_APPROACH_TEXT], gps, memory.nav),
+            new AprModeInhibitedMessage([...APR_MODE_INHIBITED_TEXT], memory.nav),
+            new PressGpsAprMessage([...PRESS_GPS_APR_TEXT], memory.nav),
+        ];
+        this.messageHandler.persistentMessages.push(...approachMessages);
 
         const readyProps: PageProps = {
             bus: this.bus,
@@ -754,6 +808,7 @@ export class KLN89BCore {
             courseMessage,
             modeMessages,
             ...receiverMessages,
+            ...approachMessages,
             this.messageHandler,
         ], [
             new SignalOutputFillterTick(navOutputs),

@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {coreSimEnv} from '@klncore/testing/sim/install';
-import {FROM, TO} from '@klncore/data/NavState';
+import {FROM, NavMode, TO} from '@klncore/data/NavState';
 import {HeadlessUnit} from '../../harness/boot';
 import {flashLooks, loseFix, powerCycleToFrame, poweredUnit} from '../../harness/pages';
 import {showPage} from '../../harness/waypointPages';
@@ -202,6 +202,77 @@ describe('NAV 1, line 1 with an approach waypoint active (design of session 18, 
         await showPage(unit, 'NAV', 1);
         expect(page(unit)[0]).toBe(`       ${DIRECT_TO}${ACTIVE_ARROW} UG    `);
         expect(unit.errors).toEqual([]);
+    });
+});
+
+describe('NAV 1, the CDI scale in the approach modes (4-40, 4-41; design of session 19a, section 10)', () => {
+    /**
+     * NAV 1 of a unit with FPL 0 `BAE [UGi UGf RW23m UGh] KUGN`, the aircraft `nm` south of KUGN, the FAF UGf active by a
+     * Direct To and a calculation tick for the controller, the cursor on line 2 and line 2 on the CDI scale
+     */
+    async function scaleUnit(nm: number): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+        const world = approachWorld();
+        const at = destination(world.kugn, 180, nm);
+        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities], position: at});
+        setFlightplan(props, 0, [world.bae, world.kugn]);
+        await setApproach(props, world.kugn, 'NDB 23', 'UG', 1);
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(at), 2);
+        await unit.ticks(CALC_TICK);
+        unit.panel.crsr();
+        unit.panel.clr();
+        unit.panel.clr();
+        await unit.ticks();
+        expect(page(unit)[1]).toMatch(/^>CDI Scale:/);
+        return {unit, props};
+    }
+
+    /** The inner knob's clicks on the CDI scale, line 2 after each */
+    async function clicks(unit: HeadlessUnit, steps: (1 | -1)[]): Promise<string[]> {
+        const shown: string[] = [];
+        for (const step of steps) {
+            unit.panel.inner(step);
+            await unit.ticks();
+            shown.push(page(unit)[1]);
+        }
+        return shown;
+    }
+
+    it('armed by the switch beyond 30 NM it keeps 5.0, and once left 5.0 cannot be chosen again (the core\'s selectableScales, #160)', async () => {
+        const {unit, props} = await scaleUnit(40);
+        unit.panel.apprArm();
+        await unit.ticks(CALC_TICK);
+        expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
+        expect(page(unit)[1]).toBe('>CDI Scale:5.0nm');
+        expect(await clicks(unit, [1, 1, 1, -1, -1])).toEqual([
+            '>CDI Scale:1.0nm', '>CDI Scale:.30nm', '>CDI Scale:1.0nm', '>CDI Scale:.30nm', '>CDI Scale:1.0nm',
+        ]);
+        expect(props.memory.nav.xtkScale).toBe(1);
+        expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
+    });
+
+    it('armed within 30 NM the knob steps only 1.0 and .30 (4-41); 1.0 shows through the ramp (the core\'s shownScale, #160)', async () => {
+        const {unit, props} = await scaleUnit(20);
+        await unit.ticks(5 * CALC_TICK);
+        expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
+        expect(props.memory.nav.xtkScale).toBeGreaterThan(1); // The precondition: the ramp from 5.0 is under way
+        expect(props.memory.nav.xtkScale).toBeLessThan(5);
+        expect(page(unit)[1]).toBe('>CDI Scale:1.0nm');
+        expect(await clicks(unit, [1, 1, -1, -1])).toEqual([
+            '>CDI Scale:.30nm', '>CDI Scale:1.0nm', '>CDI Scale:.30nm', '>CDI Scale:1.0nm',
+        ]);
+        expect(props.memory.nav.xtkScale).toBe(1);
+    });
+
+    it('active it shows .30, and the knob keeps .30 (4-41)', async () => {
+        // 20 NM south of KUGN, far more than 2 NM from the FAF: ACTV set by the test holds and nothing ramps
+        const {unit, props} = await scaleUnit(20);
+        props.memory.nav.navmode = NavMode.APR_LEG;
+        props.memory.nav.xtkScale = 0.3;
+        await unit.ticks(CALC_TICK);
+        expect(props.memory.nav.navmode).toBe(NavMode.APR_LEG);
+        expect(page(unit)[1]).toBe('>CDI Scale:.30nm');
+        expect(await clicks(unit, [1, 1, -1])).toEqual(['>CDI Scale:.30nm', '>CDI Scale:.30nm', '>CDI Scale:.30nm']);
+        expect(props.memory.nav.xtkScale).toBe(0.3);
     });
 });
 

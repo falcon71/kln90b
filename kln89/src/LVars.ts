@@ -82,3 +82,10 @@ export const LVAR_ALT_ALERT = "L:KLN90B_AltAlert";
  * computer (Input.Airdata.IsInterfaced): the heading arrives inside its RS-232 formats (IM 2-68)
  */
 export const LVAR_HEADING_INPUT = "L:KLN90B_HeadingInput";
+
+/**
+ * Bool: the FCS LOC ENG output, P892-17, for a flight control system (IM 2-7): true while the approach is active, the
+ * CDI scale then on its way from its value at the activation to 0.3 NM or there. False en route, in approach arm, during
+ * the self test and while the unit is off
+ */
+export const LVAR_FCS_LOC_ENG = "L:KLN90B_FcsLocEng";

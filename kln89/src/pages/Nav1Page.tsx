@@ -237,7 +237,7 @@ export class Nav1Page extends FourLinePage {
         const scales = selectableScales(nav); //ascending
         //The scale shown is always on the list, so the index is never -1: shownScale gives 0.3, 1 or 5, and only the
         //approach modes shorten the list, to [0.3, 1] while the scale is below 5 (shown as 1 or 0.3) and to [0.3] in APR
-        //(shown as 0.3). The modes run since session 18; session 19, which flies them, checks the shortened lists
+        //(shown as 0.3). The render tests of session 19a hold the shortened lists in ARM and ACTV (Nav1Page.test.ts)
         const index = scales.indexOf(shownScale(nav));
         nav.xtkScale = scales[(index - step + scales.length) % scales.length];
         return true;

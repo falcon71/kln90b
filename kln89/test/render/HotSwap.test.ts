@@ -7,6 +7,9 @@ import {testDatabase} from '../harness/navdata';
 import {destination} from '../harness/geo';
 import {directTo} from '../harness/navigation';
 import {showPage} from '../harness/waypointPages';
+import {setFlightplan} from '../harness/flightplan';
+import {approachWorld, setApproach} from '../harness/approaches';
+import {NavMode} from '@klncore/data/NavState';
 import {LVAR_DISABLE, LVAR_HSI_TF_FLAGS, LVAR_POWER, LVAR_RS232_OUTPUT_TRANSMITTED} from '../../src/LVars';
 
 // Hot swap (spec of session 9, section 7.2): L:KLN90B_Disabled takes the unit out of the aircraft without a power-off.
@@ -164,6 +167,27 @@ describe('hot swap', () => {
         await setDisabled(unit, true);
         await setDisabled(unit, false);
         expect(writeCount('GPS OVERRIDDEN')).toBe(0);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a disabled unit ignores the GPS APR switch; put back, it takes it', async () => {
+        const world = approachWorld();
+        const at = destination(world.kugn, 180, 40);
+        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities], position: at});
+        setFlightplan(props, 0, [world.bae, world.kugn]);
+        await setApproach(props, world.kugn, 'NDB 23', 'UG', 1);
+        await unit.ticks(4);
+        expect(props.memory.nav.navmode).toBe(NavMode.ENR_LEG);
+
+        await setDisabled(unit, true);
+        unit.panel.apprArm();
+        await unit.advance(1000);
+        expect(props.memory.nav.navmode).toBe(NavMode.ENR_LEG);
+
+        await setDisabled(unit, false);
+        unit.panel.apprArm();
+        await unit.ticks();
+        expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
         expect(unit.errors).toEqual([]);
     });
 });

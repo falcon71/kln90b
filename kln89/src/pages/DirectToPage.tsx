@@ -12,6 +12,11 @@ import {ACTIVE_ARROW, DEGREE, DIRECT_TO} from "../data/Format";
 import {courseAtWaypoint} from "@klncore/data/navdata/ObsGeometry";
 import {roundBearing} from "@klncore/data/navdata/Bearing";
 import {pilotDirectToFrom} from "../data/PilotDirectTo";
+import {KLNFixType, KLNLegType} from "@klncore/data/flightplan/Flightplan";
+import {approachSuffix} from "../data/navdata/ApproachTexts";
+import {FROM} from "@klncore/data/NavState";
+import {approachWaypointUses} from "../data/ApproachWaypointUses";
+import {ApproachWaypointUsePage} from "./ApproachWaypointUsePage";
 
 type DirectToChildren = {
     title: TextDisplay,
@@ -51,7 +56,10 @@ const DIRECT_TO_COURSE = ` ${DIRECT_TO}${ACTIVE_ARROW}CRS`;
  *
  * - **The default ident** (3-33): the waypoint the page beneath shows (FourLinePage.shownWaypoint: the waypoint under
  *   the cursor on FPL 0, rule 1; a waypoint page, nearest and ACT included, rule 3), else the active waypoint (rule 4),
- *   else blank. Rule 2: NAV 4 offers the waypoint of its scan field (Nav4Page). A default from FPL 0, an ACT page or
+ *   else blank; with the missed approach point active and passed (`toFrom` FROM) the waypoint after it in FPL 0, the
+ *   first of the missed approach, with its index (rule 4; 5-4 step 6; the KLN 89 trainer, 2026-12-10,
+ *   report-session-19a-approaches.md, section 5: `RW23m` before it, `UGh` past it, flown by one ENT). Rule 2: NAV 4
+ *   offers the waypoint of its scan field (Nav4Page). A default from FPL 0, an ACT page or
  *   NAV 4, and the active waypoint of a plan leg or a Direct To to a plan waypoint, keeps its index in FPL 0
  *   (FourLinePage.shownFplIdx), and flying that
  *   default unchanged flies that copy of a waypoint the plan holds twice (#493: the KLN 89 trainer, 2026-11-27, for the
@@ -61,6 +69,18 @@ const DIRECT_TO_COURSE = ` ${DIRECT_TO}${ACTIVE_ARROW}CRS`;
  *   field shows five dashes over its underline, and on the dark tick of the flash the dashes go dark and the underline
  *   stays lit, the look of a data field; no reverse video, no prompt (the trainer, 2026-12-07,
  *   docs/kln89-trainer-data/2026-12-07/report-direct-to-cursor.md, section 1).
+ * - **An approach fix** (3-33 note; the trainer, 2026-12-10, section 1; design of session 19a, section 9.2): an ident
+ *   that FPL 0's approach uses (data/ApproachWaypointUses.ts) is flown to the approach's copy. Used once (`BAE` as the
+ *   MAHP only), that copy at once; used in two ways or more, an en route copy of FPL 0 counted as one, the page that
+ *   asks how it is used comes first (ApproachWaypointUsePage), and the copy chosen is flown; its CLR leaves the field
+ *   blank. It comes for a typed ident, after the Duplicate Waypoint page and before the approval (the editor's
+ *   `chooseUse`), and for ENT on a default from a waypoint page, which names no copy, and then the Direct To flies at
+ *   once after it. Never for a default that names its copy (FPL 0's row, an ACT page, NAV 4's scan, the missed approach
+ *   past the MAP) nor for the active waypoint's default (the trainer: `UGf` from FPL 0, `UGh` past the MAP; a call
+ *   for the active waypoint off the plan). A use whose copy FPL 0 no longer holds at ENT flies the facility (fly).
+ * - **A default that names an approach copy** shows its suffix after the ident (`UGf` from FPL 0's row, `RW23m` before
+ *   the MAP, `UGh` past it; the trainer, sections 1 and 5); a default from a waypoint page and a typed ident show the
+ *   bare ident (defaultSuffix).
  * - **CLR** blanks a default or an open entry; on a blank field it pops the page, and the page beneath shows as it was,
  *   its cursor on the same field or off (the trainer).
  * - **ENT** on a default flies it at once, with no approval, also the active waypoint (the recentering, 3-34). ENT on a
@@ -104,6 +124,13 @@ export class DirectToPage extends FourLinePage {
     private default: Facility | null;
     /** The index in FPL 0 of the default's copy (#493); null for a default outside the plan */
     private readonly defaultFplIdx: number | null;
+    /**
+     * Whether ENT on the default asks how an approach fix is used: a default from the page beneath that names no copy
+     * of FPL 0 (a waypoint page), not the active waypoint's (design of session 19a, section 9.2)
+     */
+    private readonly defaultAsks: boolean;
+    /** The index in FPL 0 of the copy the entry's waypoint is flown to, by its use (chooseUse); null for the facility */
+    private entryFplIdx: number | null = null;
     /** The title `ACTIVATE:` in OBS mode, toggled by D-> on the page (4-40) */
     private activateMode: boolean = false;
 
@@ -115,28 +142,42 @@ export class DirectToPage extends FourLinePage {
     constructor(props: PageProps, private readonly mainPage: MainPage, beneath: FourLinePage) {
         super(props);
         const shown = beneath.shownWaypoint();
+        const activeWaypoint = props.memory.nav.activeWaypoint;
+        const active = activeWaypoint.getActiveLeg();
+        const activeIdx = activeWaypoint.getActiveFplIdx();
         if (shown !== null) {
             this.default = shown;
             this.defaultFplIdx = beneath.shownFplIdx();
+            this.defaultAsks = this.defaultFplIdx === null;
+        } else if (active !== null && activeIdx >= 0 && active.fixType === KLNFixType.MAP && props.memory.nav.toFrom === FROM) {
+            //Rule 4 past the MAP: the leg after it, with its index, so that ENT flies that copy and the plan continues
+            //after it (3-33, 5-4 step 6; the trainer, 2026-12-10, section 5). Blank when FPL 0 ends with the MAP, as the
+            //KLN 90B's page (a call)
+            const following = activeWaypoint.getFollowingLeg();
+            this.default = following?.wpt ?? null;
+            this.defaultFplIdx = following === null ? null : activeIdx + 1;
+            this.defaultAsks = false;
         } else {
-            const activeWaypoint = props.memory.nav.activeWaypoint;
             this.default = activeWaypoint.getActiveWpt();
-            const activeIdx = activeWaypoint.getActiveFplIdx();
             this.defaultFplIdx = this.default !== null && activeIdx >= 0 ? activeIdx : null;
+            this.defaultAsks = false;
         }
         this.children = new UIElementChildren<DirectToChildren>({
             title: new TextDisplay(DIRECT_TO_TITLE),
             ident: new WaypointEditor(props, {
                 value: () => this.default,
+                suffix: () => this.defaultSuffix(),
                 empty: DASHES,
                 presented: () => this.default !== null,
                 opened: () => {
                     this.default = null;
+                    this.entryFplIdx = null;
                 },
-                entered: facility => this.fly(facility, null),
+                entered: facility => this.fly(facility, this.entryFplIdx),
                 approval: true,
                 unknown: 'creation',
                 duplicates: (ident, facilities) => mainPage.selectDuplicateWaypoint(ident, facilities),
+                chooseUse: facility => this.chooseUse(facility),
             }),
         });
         this.cursorController = new CursorController(this.children);
@@ -173,7 +214,17 @@ export class DirectToPage extends FourLinePage {
         if (this.children.get('ident').isEntered) {
             return this.cursorController.enter();
         }
-        if (this.default !== null) {
+        if (this.default !== null && this.defaultAsks) {
+            //A default from a waypoint page names no copy: an approach fix asks how it is used first, and the Direct To
+            //then flies at once, without the approval (the trainer, 2026-12-10, section 1: `MK` from NDB 2)
+            const facility = this.default;
+            const fplIdx = await this.useOf(facility);
+            if (fplIdx === undefined) {
+                this.default = null; //CLR on the use page: the field is blank (the trainer)
+            } else {
+                this.fly(facility, fplIdx);
+            }
+        } else if (this.default !== null) {
             this.fly(this.default, this.defaultFplIdx);
         } else {
             //3-35: the cancel. The leg of FPL 0 nearest the aircraft becomes active; with FPL 0 empty nothing is. In OBS
@@ -185,6 +236,54 @@ export class DirectToPage extends FourLinePage {
             this.mainPage.popPage(this);
         }
         return EnterResult.Handled_Keep_Focus;
+    }
+
+    /**
+     * The suffix of the approach copy the default names by its index (`UGf` from FPL 0's row, `RW23m` before the MAP,
+     * `UGh` past it; the KLN 89 trainer, 2026-12-10, report-session-19a-approaches.md, sections 1 and 5), as FPL 0 and
+     * the status column show it (approachSuffix). None for a default without an index (a waypoint page), for an en route
+     * copy, and for an index FPL 0 no longer holds the waypoint at
+     */
+    private defaultSuffix(): string {
+        if (this.default === null || this.defaultFplIdx === null) {
+            return '';
+        }
+        const leg = this.props.memory.nav.activeWaypoint.fpl0.getLegs()[this.defaultFplIdx];
+        if (leg === undefined || leg.type !== KLNLegType.APP || !ICAO.valueEquals(leg.wpt.icaoStruct, this.default.icaoStruct)) {
+            return '';
+        }
+        return approachSuffix(leg.fixType);
+    }
+
+    /**
+     * The editor's `chooseUse`: the use of a typed ident, whose copy the approval's ENT then flies
+     * @returns false when the pilot chose none on the use page: the entry closes and the field is blank
+     */
+    private async chooseUse(facility: Facility): Promise<boolean> {
+        this.entryFplIdx = null;
+        const fplIdx = await this.useOf(facility);
+        if (fplIdx === undefined) {
+            return false;
+        }
+        this.entryFplIdx = fplIdx;
+        return true;
+    }
+
+    /**
+     * How FPL 0's approach uses a waypoint (data/ApproachWaypointUses.ts; 3-33 note; the trainer, 2026-12-10, section 1):
+     * not at all, the facility is flown; once, that copy; in two ways or more, the copy the pilot chooses on the use page
+     * @returns the index in FPL 0 of the copy to fly, null for the facility, undefined when the pilot chose none
+     */
+    private async useOf(facility: Facility): Promise<number | null | undefined> {
+        const uses = approachWaypointUses(this.props.memory.nav.activeWaypoint.fpl0, facility);
+        if (uses.length === 0) {
+            return null;
+        }
+        if (uses.length === 1) {
+            return uses[0].fplIdx;
+        }
+        const use = await ApproachWaypointUsePage.ask(this.props, this.mainPage, facility, uses);
+        return use === null ? undefined : use.fplIdx;
     }
 
     /**

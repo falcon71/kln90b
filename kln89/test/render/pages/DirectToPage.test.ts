@@ -25,8 +25,10 @@ import {WaypointConfirmPage} from '../../../src/pages/WaypointConfirmPage';
 import {UserWaypointCreationPage} from '../../../src/pages/UserWaypointCreationPage';
 import {NearestMenuPage} from '../../../src/pages/NearestMenuPage';
 import {SelfTestPage} from '../../../src/pages/startup/SelfTestPage';
-import {NavMode} from '@klncore/data/NavState';
+import {FROM, NavMode, TO} from '@klncore/data/NavState';
+import {ApproachWaypointUsePage} from '../../../src/pages/ApproachWaypointUsePage';
 import {approachWorld, setApproach} from '../../harness/approaches';
+import {KLNFixType, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 
 /*
  * The Direct To page (KLN 89 3-32 to 3-35; the KLN 89 trainer, 2026-12-06, docs/kln89-trainer-data/2026-12-06/
@@ -1174,5 +1176,174 @@ describe('the Direct To and the approach modes (5-4; design of session 18, secti
         expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
         await unit.ticks(2 * CALC_TICK);
         expect(props.memory.nav.navmode).toBe(NavMode.ARM_LEG);
+    });
+});
+
+// The Direct To around an approach (design of session 19a, section 9; the KLN 89 trainer, 2026-12-10,
+// report-session-19a-approaches.md, sections 1 and 5). FPL 0 holds KUGN NDB 23 by the UG transition, `UGi UGf RW23m UGh`
+// at the indices 0 to 3, the trainer's plan. The use page itself is ApproachWaypointUsePage.test.ts's
+describe('the Direct To around an approach (design of session 19a, section 9)', () => {
+    /** The index of UGf, the FAF, and of RW23m, the MAP */
+    const FAF_IDX = 1;
+    const MAP_IDX = 2;
+
+    /** A unit at the position whose FPL 0 holds KUGN NDB 23, after a calculation tick */
+    async function approachUnit(position: (w: ReturnType<typeof approachWorld>) => Position) {
+        const world = approachWorld();
+        const {unit, props} = await dtoUnit({}, {facilities: [...testDatabase(), ...world.facilities], position: position(world)});
+        await setApproach(props, world.kugn, 'NDB 23', 'UG');
+        await unit.ticks(CALC_TICK);
+        return {unit, props, world};
+    }
+
+    /** A Direct To to the leg of FPL 0 at the index, from the point given, and two calculation ticks */
+    async function activate(unit: HeadlessUnit, props: PageProps, from: Position, index: number): Promise<void> {
+        props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary(from), index);
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(index);
+    }
+
+    /** Spies on the use page: whether it was asked */
+    function spyAsk() {
+        return vi.spyOn(ApproachWaypointUsePage, 'ask');
+    }
+
+    it('no use page from FPL 0\'s row on UGf: the default UGf with its suffix, and one ENT flies it (the trainer, section 1, q1-h-dto-ent-3)', async () => {
+        const {unit, props} = await approachUnit(w => destination(w.ug, 180, 40));
+        await showPage(unit, 'FPL', 0);
+        //The engine flies the nearest leg, to RW23m: CRSR puts the cursor on the label beside UGf, and the outer knob
+        //counter-clockwise goes up to the row of UGf
+        unit.panel.crsr();
+        await unit.ticks();
+        for (let i = 0; i < 10 && mainPage(unit).getPage().shownFplIdx() !== FAF_IDX; i++) {
+            unit.panel.outer(-1);
+            await unit.ticks();
+        }
+        expect(mainPage(unit).getPage().shownFplIdx()).toBe(FAF_IDX);
+        const ask = spyAsk();
+        await dto(unit);
+        //The default with its suffix, in reverse video over cells 11 to 15 (the trainer, section 1, q1-h-dto-from-ugf-2)
+        const looks = await flashLooks(unit);
+        expect(looks.text[2].substring(7)).toBe(fieldRow('UGf'));
+        expect(looks.lit[2].substring(7)).toBe(fieldMask('I'));
+        unit.panel.ent();
+        await unit.ticks();
+        expect(ask).not.toHaveBeenCalled();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(FAF_IDX);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('no use page from an ACT page: the scanned UGf is flown (a call of the design: the default names its copy)', async () => {
+        const {unit, props, world} = await approachUnit(w => destination(w.ug, 180, 40));
+        await activate(unit, props, destination(world.ug, 180, 40), 0);
+        //ACT from NAV 1 by the outer knob to the left, then the pulled inner knob to the next waypoint of FPL 0
+        await showPage(unit, 'NAV', 1);
+        unit.panel.outer(-1);
+        await unit.ticks();
+        unit.panel.pullScan();
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(mainPage(unit).getPage().shownFplIdx()).toBe(FAF_IDX);
+        const ask = spyAsk();
+        await dto(unit);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(ask).not.toHaveBeenCalled();
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(FAF_IDX);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('no use page from NAV 4\'s scan: the scanned UGf is flown (a call of the design: the default names its copy)', async () => {
+        const {unit, props} = await approachUnit(w => destination(w.ug, 180, 40));
+        await showPage(unit, 'NAV', 4);
+        unit.panel.pullScan();
+        for (let i = 0; i < 10 && mainPage(unit).getPage().shownFplIdx() !== FAF_IDX; i++) {
+            unit.panel.inner(1);
+            await unit.ticks();
+        }
+        expect(mainPage(unit).getPage().shownFplIdx()).toBe(FAF_IDX);
+        const ask = spyAsk();
+        await dto(unit);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(ask).not.toHaveBeenCalled();
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(FAF_IDX);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('no use page for the active waypoint\'s default: UGf with its suffix, and the recentering keeps it (a call of the design for the page; the suffix as the default from FPL 0)', async () => {
+        const {unit, props, world} = await approachUnit(w => destination(w.ug, 180, 40));
+        await activate(unit, props, destination(world.ug, 180, 40), FAF_IDX);
+        await showPage(unit, 'SET', 2);
+        const ask = spyAsk();
+        await dto(unit);
+        expect(pageRows(unit)[2]).toBe(fieldRow('UGf'));
+        unit.panel.ent();
+        await unit.ticks();
+        expect(ask).not.toHaveBeenCalled();
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(FAF_IDX);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a default whose index FPL 0 no longer holds its waypoint at shows the bare ident: UGf, then RNAV 05 replaces NDB 23 and FF05f lands at its index, UG (a call of the design: defaultSuffix)', async () => {
+        const {unit, props, world} = await approachUnit(w => destination(w.ug, 180, 40));
+        await activate(unit, props, destination(world.ug, 180, 40), FAF_IDX);
+        await showPage(unit, 'SET', 2);
+        await dto(unit);
+        expect(pageRows(unit)[2]).toBe(fieldRow('UGf'));
+        //While the page shows, the approach is replaced: RNAV 05's FAF, FF05, is now the approach leg at the index
+        props.memory.flightplans[0].removeProcedure(KLNLegType.APP);
+        await setApproach(props, world.kugn, 'RNAV 05', 'LEESR');
+        await unit.ticks();
+        const leg = props.memory.flightplans[0].getLegs()[FAF_IDX];
+        expect(leg.type).toBe(KLNLegType.APP);
+        expect(leg.wpt.icaoStruct.ident).toBe('FF05');
+        expect(leg.fixType).toBe(KLNFixType.FAF);
+        expect(mainPage(unit).getPage()).toBeInstanceOf(DirectToPage);
+        expect(pageRows(unit)[2]).toBe(fieldRow('UG'));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a default from a waypoint page names no copy and shows the bare ident: NDB 1 showing UG gives UG (design of session 19a, section 9.2)', async () => {
+        const {unit, world} = await approachUnit(w => destination(w.ug, 180, 40));
+        await showPage(unit, 'NDB', 1);
+        (mainPage(unit).getPage() as Ndb1Page).showWaypoint(world.ug);
+        await unit.ticks();
+        await dto(unit);
+        expect(pageRows(unit)[2]).toBe(fieldRow('UG'));
+    });
+
+    it('before the MAP the default is RW23m with its suffix, the MAP itself (the trainer, section 5, q5-dto-before-map-1)', async () => {
+        const {unit, props, world} = await approachUnit(w => destination(w.rw23, fromTo(w.ug, w.rw23).bearing + 180, 2.3));
+        await activate(unit, props, {lat: world.ug.lat, lon: world.ug.lon}, MAP_IDX);
+        expect(props.memory.nav.toFrom).toBe(TO);
+        await showPage(unit, 'SET', 2);
+        await dto(unit);
+        expect(pageRows(unit)[2]).toBe(fieldRow('RW23m'));
+        unit.panel.ent();
+        await unit.ticks();
+        expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBe(MAP_IDX);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('past the MAP the default is UGh, the copy after the MAP by its index, the first waypoint of the missed approach, and one ENT flies UGh (3-33 rule 4; the trainer, section 5, q5-dto-past-map-1)', async () => {
+        const {unit, props, world} = await approachUnit(w => destination(w.rw23, fromTo(w.ug, w.rw23).bearing, 0.8));
+        await activate(unit, props, {lat: world.ug.lat, lon: world.ug.lon}, MAP_IDX);
+        //The unit does not sequence past the MAP (the fence): the MAP stays active, the aircraft on its FROM side
+        expect(props.memory.nav.toFrom).toBe(FROM);
+        await showPage(unit, 'SET', 2);
+        const ask = spyAsk();
+        await dto(unit);
+        expect(pageRows(unit)[2]).toBe(fieldRow('UGh'));
+        unit.panel.ent();
+        await unit.ticks();
+        expect(ask).not.toHaveBeenCalled();
+        expect(mainPage(unit).getPage()).toBeInstanceOf(Nav1Page);
+        const active = props.memory.nav.activeWaypoint;
+        expect(active.getActiveFplIdx()).toBe(MAP_IDX + 1);
+        expect(active.getActiveWpt()?.icaoStruct.ident).toBe('UG');
+        expect(active.isDctNavigation()).toBe(true);
+        expect(unit.errors).toEqual([]);
     });
 });

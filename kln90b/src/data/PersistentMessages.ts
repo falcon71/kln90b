@@ -4,17 +4,21 @@ import {ModeController} from "@klncore/services/ModeController";
 import {padInt} from "@klncore/data/NumberFormat";
 import {roundBearing} from "./Coordinates";
 import {NavMath} from "@microsoft/msfs-sdk";
-import {NavMode, NavPageState, VolatileMemory} from "./VolatileMemory";
+import {NavPageState, VolatileMemory} from "./VolatileMemory";
 import {Battery} from "../failures/Battery";
 import {DatabaseOutOfDateMessage} from "@klncore/data/navdata/DatabaseOutOfDateMessage";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
-import {PageManager} from "../pages/PageManager";
-import {MainPage} from "../pages/MainPage";
-import {AltPage} from "../pages/left/AltPage";
 import {Message} from "@klncore/data/MessageHandler";
-import {isBaroTransmitted, KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
+import {ArmGPSApproachMessage, IfRequiredSelectObsMessage, PressAltToSetBaroMessage} from "@klncore/data/ApproachMessages";
+import {KLN90PlaneSettings} from "../settings/KLN90BPlaneSettings";
 import {SustainedCondition} from "@klncore/data/SustainedCondition";
-import {BadGeometryMessage, RaimNotAvailableMessage, RAIM_MESSAGE_DELAY, RAIM_NOT_AVAILABLE, raimLost} from "@klncore/data/ReceiverIntegrityMessages";
+import {
+    AprModeInhibitedMessage,
+    BadGeometryApproachMessage,
+    BadGeometryMessage,
+    PressGpsAprMessage,
+    RaimNotAvailableMessage,
+} from "@klncore/data/ReceiverIntegrityMessages";
 import {halForMode} from "@klncore/services/ModeController";
 import {GPS} from "@klncore/gps/Gps";
 import {FailureDetector} from "../failures/FailureDetector";
@@ -34,11 +38,28 @@ export const KLN90B_DATABASE_OUT_OF_DATE_TEXT = ["DATA BASE OUT OF DATE", "ALL D
 export const KLN90B_RAIM_NOT_AVAILABLE_TEXT = ["RAIM NOT AVAILABLE", "CROSS CHECK POSITION"];
 export const KLN90B_BAD_GEOMETRY_TEXT = ["BAD SATELLITE GEOMETRY", "SEE EPE ON STA 2 PAGE"];
 
-/** The messages that compute their condition in a calculation tick, built by the unit and ticked right before the message handler */
+/** The KLN 90B's texts of the approach messages (B-1, B-2, B-3) */
+export const KLN90B_ARM_GPS_APPROACH_TEXT = ["ARM GPS APPROACH"];
+export const KLN90B_IF_REQUIRED_SELECT_OBS_TEXT = ["IF REQUIRED SELECT OBS"];
+export const KLN90B_PRESS_ALT_TO_SET_BARO_TEXT = ["PRESS ALT TO SET BARO"];
+export const KLN90B_BAD_GEOMETRY_APPROACH_TEXT = ["BAD SATELLITE GEOMETRY", "AND RAIM NOT AVAILABLE"];
+export const KLN90B_APR_MODE_INHIBITED_TEXT = ["RAIM NOT AVAILABLE", "APR MODE INHIBITED", "PREDICT RAIM ON STA 5"];
+export const KLN90B_PRESS_GPS_APR_TEXT = ["PRESS GPS APR FOR NAV"];
+
+/**
+ * The messages that compute their condition in a calculation tick, built by the unit and ticked right before the message
+ * handler: the data base and RAIM messages, and the approach messages
+ */
 export interface IntegrityMessages {
     readonly databaseOutOfDate: DatabaseOutOfDateMessage;
     readonly raimNotAvailable: RaimNotAvailableMessage;
     readonly badGeometry: BadGeometryMessage;
+    readonly armGpsApproach: ArmGPSApproachMessage;
+    readonly ifRequiredSelectObs: IfRequiredSelectObsMessage;
+    readonly pressAltToSetBaro: PressAltToSetBaroMessage;
+    readonly badGeometryApproach: BadGeometryApproachMessage;
+    readonly aprModeInhibited: AprModeInhibitedMessage;
+    readonly pressGpsApr: PressGpsAprMessage;
 }
 
 export function buildPersistentMessages(props: PageProps, integrity: IntegrityMessages): Message[] {
@@ -47,12 +68,12 @@ export function buildPersistentMessages(props: PageProps, integrity: IntegrityMe
         new BatteryLowMessage(props.battery, props.memory),
         new ReceiverHardwareMessage(props.memory, props.sensors.in.gps.failures.receiverErrors),
         ...FAILURE_CATALOG.filter(d => d.message !== null).map(d => new FailureMessage(d.key, [...d.message!], props.failureDetector)),
-        new ArmGPSApproachMessage(props.memory.navPage),
+        integrity.armGpsApproach,
         integrity.databaseOutOfDate,
-        new IfRequiredSelectObsMessage(props.memory.navPage, props.modeController),
+        integrity.ifRequiredSelectObs,
         new MagvarMessage(props.magvar, props.memory.navPage),
         new Obs200NMMessage(props.memory.navPage, props.modeController),
-        new PressAltToSetBaroMessage(props.memory.navPage, props.pageManager, props.planeSettings),
+        integrity.pressAltToSetBaro,
         //Both course messages are always built: Output.ObsTarget can change while the unit runs (L:KLN90B_ObsTarget,
         //SimVarSync), so each decides on every call which indicator case applies (#401)
         new AdjustCourseToMessage(props.sensors, props.modeController, props.memory.navPage, props.planeSettings),
@@ -60,10 +81,10 @@ export function buildPersistentMessages(props: PageProps, integrity: IntegrityMe
         new SatelliteCoverageMessage(props.sensors.in.gps),
         integrity.raimNotAvailable,
         integrity.badGeometry,
-        new BadGeometryApproachMessage(props.sensors.in.gps, props.memory.navPage),
+        integrity.badGeometryApproach,
         new RaimPositionErrorMessage(props.sensors.in.gps, props.memory.navPage),
-        new AprModeInhibitedMessage(props.memory.navPage),
-        new PressGpsAprMessage(props.memory.navPage),
+        integrity.aprModeInhibited,
+        integrity.pressGpsApr,
     ];
 }
 
@@ -328,48 +349,6 @@ class AltitudeFailMessage implements Message {
     }
 }
 
-class ArmGPSApproachMessage implements Message {
-
-    public message: string[] = ["ARM GPS APPROACH"];
-    public seen: boolean = false;
-
-    constructor(private readonly navstate: NavPageState) {
-    }
-
-
-    public isConditionValid(): boolean {
-        //B-1: near the FAF, also at the IAF copy of a fix that is IAF and FAF (#369)
-        const faf = this.navstate.activeWaypoint.getActiveFafLeg();
-        if (faf === null || !(this.navstate.navmode === NavMode.ENR_LEG || this.navstate.navmode === NavMode.ENR_OBS)) {
-            return false;
-        }
-
-        //Without a position (NAV flag) the distance is null, and null <= 3 would be true in JavaScript (#417)
-        return this.navstate.distToActive !== null && this.navstate.distToActive <= 3;
-    }
-}
-
-class IfRequiredSelectObsMessage implements Message {
-
-    public message: string[] = ["IF REQUIRED SELECT OBS"];
-    public seen: boolean = false;
-
-    constructor(private readonly navstate: NavPageState, private readonly modeController: ModeController) {
-    }
-
-
-    public isConditionValid(): boolean {
-        const active = this.navstate.activeWaypoint.getActiveLeg();
-        if (active === null || active.askObs !== true || this.modeController.isObsModeActive()) {
-            return false;
-        }
-
-        //B-2, 6-10: 4 NM before the fix, which a unit without a position does not know (#417)
-        return this.navstate.distToActive !== null && this.navstate.distToActive <= 4;
-    }
-}
-
-
 class MagvarMessage implements Message {
 
     public readonly message: string[] = ["MAGNETIC VAR INVALID", "ALL DATA REFERENCED", "TO TRUE NORTH"];
@@ -404,58 +383,6 @@ class Obs200NMMessage implements Message {
     }
 }
 
-class PressAltToSetBaroMessage implements Message {
-
-    public readonly message: string[] = ["PRESS ALT TO SET BARO"];
-    public seen: boolean = false;
-    private lastMode: NavMode = NavMode.ENR_LEG;
-    private altShown = true;
-
-
-    constructor(private readonly navState: NavPageState, private readonly pageManager: PageManager, private readonly planeSettings: KLN90PlaneSettings) {
-    }
-
-    /**
-     * A power-on starts in ENR-LEG. The mode controller ticks first and may arm again before this message sees the
-     * ENR-LEG, which is still an arming (#513)
-     */
-    public onPowerOff(): void {
-        this.lastMode = NavMode.ENR_LEG;
-    }
-
-    public isConditionValid(): boolean {
-        //6-8: Not displayed when an air data computer supplies the barometric pressure. The ALT page is read-only then
-        if (isBaroTransmitted(this.planeSettings)) {
-            return false;
-        }
-
-        const mode = this.navState.navmode;
-        if (mode !== this.lastMode) {
-            //6-8, B-3: asked at the arming, which is the change from en route into an arm mode. A change between the
-            //arm modes or from approach active back to arm is no new arming (#513)
-            const wasEnroute = this.lastMode === NavMode.ENR_LEG || this.lastMode === NavMode.ENR_OBS;
-            if (wasEnroute && (mode === NavMode.ARM_OBS || mode === NavMode.ARM_LEG)) {
-                this.altShown = false;
-            }
-            this.lastMode = mode;
-        }
-
-        if (!this.altShown) {
-            const mainPage = this.pageManager.getCurrentPage();
-            if (mainPage instanceof MainPage) {
-                const leftPage = mainPage.getLeftPage();
-                if (leftPage instanceof AltPage) {
-                    this.altShown = true;
-                }
-            }
-        }
-
-
-        return !this.altShown;
-    }
-}
-
-
 /**
  * B-4: the fix is lost in flight. It needs no delay, and it is not posted during the start-up search: the unit has to
  * have had a fix since it was powered on. It goes with the fix, which is the unit accepting the position (isValid), not the
@@ -476,30 +403,6 @@ class SatelliteCoverageMessage implements Message {
 }
 
 /**
- * B-1: in an approach mode (the 0.3 NM alert limit) the one message says both: the geometry and the missing RAIM, for too
- * few measurements as well as for a geometry that fails the limit. #453
- */
-class BadGeometryApproachMessage implements Message {
-
-    public readonly message: string[] = ["BAD SATELLITE GEOMETRY", "AND RAIM NOT AVAILABLE"];
-    public seen: boolean = false;
-    private readonly held = new SustainedCondition(RAIM_MESSAGE_DELAY);
-
-    constructor(private readonly gps: GPS, private readonly navState: NavPageState) {
-    }
-
-    public isConditionValid(): boolean {
-        const mode = this.navState.navmode;
-        const holds = mode === NavMode.APR_LEG && raimLost(this.gps, mode, RAIM_NOT_AVAILABLE);
-        return this.held.update(holds, this.gps.timeZulu.getTimestamp());
-    }
-
-    public onPowerOff(): void {
-        this.held.reset();
-    }
-}
-
-/**
  * B-3: RAIM has detected a range that is wrong (the faulty satellite, #460; a spoofer's fake satellites or the altitude
  * against them, #465) by the residual test, for the alert limit of the mode (halForMode, Gps.rangeErrorDetected). No delay:
  * a detected fault is an alarm, not a dropout (design, "The faulty satellite"). The unit detects the error and does not
@@ -515,40 +418,5 @@ class RaimPositionErrorMessage implements Message {
 
     public isConditionValid(): boolean {
         return this.gps.isValid() && this.gps.rangeErrorDetected(halForMode(this.navState.navmode));
-    }
-}
-
-/**
- * B-3, 6-20: the last ACTV check refused the switch, because RAIM is not available now or not predicted at the FAF or the
- * MAP (ModeController.checkApproachIntegrity). It leaves once ACTV succeeds, the unit leaves ARM, or the gate stops
- * checking (the FAF no longer active, or more than 2 NM from it): our own call for the end, design 5.4. #453
- */
-class AprModeInhibitedMessage implements Message {
-
-    public readonly message: string[] = ["RAIM NOT AVAILABLE", "APR MODE INHIBITED", "PREDICT RAIM ON STA 5"];
-    public seen: boolean = false;
-
-    constructor(private readonly navState: NavPageState) {
-    }
-
-    public isConditionValid(): boolean {
-        return this.navState.aprIntegrityInhibit;
-    }
-}
-
-/**
- * B-3, 6-20: the navigation is flagged in APR for integrity (NavPageState.integrityFlag), and GPS APR brings it back for the
- * missed approach. It leaves with the flag, however that clears. #453
- */
-class PressGpsAprMessage implements Message {
-
-    public readonly message: string[] = ["PRESS GPS APR FOR NAV"];
-    public seen: boolean = false;
-
-    constructor(private readonly navState: NavPageState) {
-    }
-
-    public isConditionValid(): boolean {
-        return this.navState.integrityFlag;
     }
 }

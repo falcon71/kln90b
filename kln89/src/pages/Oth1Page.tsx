@@ -4,9 +4,8 @@ import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController} from "./CursorController";
 import {TextDisplay} from "../controls/displays/TextDisplay";
+import {halForMode} from "@klncore/services/ModeController";
 
-/** The alert limit of the en route phase in NM, which decides DEGRD (the unit has no phase of flight yet) */
-const EN_ROUTE_HAL_NM = 2;
 const DASHES = '-----';
 /** The cells of the value: the altitude in 9 to 13, the error in 8 to 12 */
 const VALUE_CELLS = 5;
@@ -40,7 +39,8 @@ type Oth1Children = {
  * row 4   Error  0.02nm      the error right-aligned in 8-12, the unit from 13
  * ```
  *
- * - The state is the receiver's own decision with the en route alert limit (ReceiverStatus.ts). `FAILR` needs a failure
+ * - The state is the receiver's own decision with the alert limit of the mode, `halForMode`: 2 NM en route, 1 NM armed,
+ *   0.3 NM active (ReceiverStatus.ts; design of session 19a, section 10). `FAILR` needs a failure
  *   and cannot show until the unit has a failure system.
  * - The altitude and the error show dashes without a fix (the video of a real unit). The units come from SET 8 through
  *   UnitFormat; `m` is padded to the two cells of `ft`.
@@ -101,7 +101,7 @@ export class Oth1Page extends FourLinePage {
         super.tick(blink);
         const c = this.children;
         //receiverState allocates its rows on each call; judged small: at most eight rows, four times a second, only while OTH 1 shows
-        c.get('state').text = STATE_TEXTS[receiverState(this.props.gps, EN_ROUTE_HAL_NM)].padStart(VALUE_CELLS, ' ');
+        c.get('state').text = STATE_TEXTS[receiverState(this.props.gps, halForMode(this.props.memory.nav.navmode))].padStart(VALUE_CELLS, ' ');
         c.get('altitude').text = this.altitudeText();
         c.get('error').text = this.errorText();
     }

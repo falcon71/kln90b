@@ -8,6 +8,7 @@ import {PageTreeController} from "./PageTreeController";
 import {buildPageTree} from "./PageTrees";
 import {
     EVT_ALT,
+    EVT_APPR_ARM,
     EVT_CLR,
     EVT_CURSOR,
     EVT_DCT,
@@ -438,6 +439,10 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
      */
     onInteractionEvent(evt: string): boolean {
         this.tellUncoveredPage();
+        //The GPS APR switch is no key of a page: it goes to the mode controller whatever shows (approachArmPressed)
+        if (evt === EVT_APPR_ARM) {
+            return this.approachArmPressed();
+        }
         const overlay = this.getOverlayPage();
         if (overlay !== null) {
             return this.onOverlayEvent(overlay, evt);
@@ -824,6 +829,26 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
             default:
                 return false;
         }
+    }
+
+    /**
+     * The external GPS APR switch (5-2, 5-3; design of session 19a, section 5): the core's ModeController arms the approach
+     * of FPL 0 en route (at any distance; the scale changes only within 30 NM), disarms it in ARM with the scale 5.0 until
+     * the next press, and returns ACTV to ARM with the scale 1.0; in OBS mode the same between en route and ARM. Without an
+     * approach in FPL 0 it reports `noApproach`, which KLN89BCore shows as `No Apr` / `In Fpl`.
+     *
+     * It is not a key of the page, so no page is asked and none changes: it acts over any page of the frame, the pushed
+     * ones included, and over the message page, which stays open (a call of the session). During the start-up pages, every
+     * other full-screen page, it does nothing at all, as OBS (a call of the design)
+     * @returns true: the event is the unit's
+     */
+    public approachArmPressed(): boolean {
+        const overlay = this.getOverlayPage();
+        if (overlay !== null && !(overlay instanceof MessagePage)) {
+            return true;
+        }
+        this.props.modeController.armApproachPressed();
+        return true;
     }
 
     /**

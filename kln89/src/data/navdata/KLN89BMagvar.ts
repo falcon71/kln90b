@@ -1,5 +1,7 @@
-import {Facility, FacilityType, FacilityUtils, LatLonInterface} from "@microsoft/msfs-sdk";
+import {AirportFacility, Facility, FacilityType, FacilityUtils, ICAO, IcaoValue, LatLonInterface, MagVar} from "@microsoft/msfs-sdk";
 import {KLNMagvar, MagvarState} from "@klncore/data/navdata/KLNMagvar";
+import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
+import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 
 /**
  * The state of the KLN 89's variation: the core's, with the manual mode. `userMagvar` is the pilot's value, east
@@ -19,6 +21,23 @@ export interface KLN89BMagvarState extends MagvarState {
 }
 
 /**
+ * The airport of the approach whose waypoint is active, or null: the active leg is a leg of an approach in FPL 0, the
+ * missed approach included, also as the target of a Direct To to the approach's copy (design of session 19a, section 8).
+ * A Direct To kept off the plan after its approach was deleted still holds the approach's leg, but is no longer in FPL 0
+ * (getActiveFplIdx -1), so it is no approach waypoint
+ */
+export function activeApproachAirport(active: ActiveWaypoint): AirportFacility | null {
+    if (active.getActiveFplIdx() < 0) {
+        return null;
+    }
+    const leg = active.getActiveLeg();
+    if (leg === null || leg.type !== KLNLegType.APP) {
+        return null;
+    }
+    return leg.parentFacility ?? null;
+}
+
+/**
  * The magnetic variation of the KLN 89B, ORS 02 (4-46, 4-47; design of session 13, sections 10.1 and 10.2):
  * - Auto: the model at the receiver's position inside the coverage, true north outside it (the core would take the
  *   pilot's value there, which this unit keeps while Auto is on).
@@ -26,12 +45,63 @@ export interface KLN89BMagvarState extends MagvarState {
  *   model. It reaches every magnetic number but what belongs to a VOR (the KLN 89 trainer, 2026-12-08, design section
  *   3b): a VOR's published variation stays for its radials and for the OBS course to it (the trainer, 2026-10-25). The
  *   runway numbers of APT 4 never ask this class (AptPage).
+ * - An approach: while the active waypoint is one of an approach in FPL 0 the unit navigates by the approach's own
+ *   variation, in Auto and over a manual value, also outside the coverage (4-46, 4-47 list its message; the KLN 89
+ *   trainer, 2026-12-10, report-session-19a-approaches.md section 2: an approach copy kept its course over a manual
+ *   value). Its value is the SDK's MagVar at the approach's airport, the maintainer's call of 2026-12-10 (design of
+ *   session 19a, sections 3 and 8: the airports' own published values in the sim's navdata were too often wrong). It
+ *   reaches only the navigation, a closed list: getNavigationMagvar (the engine's DTK, bearing and track in Leg mode and
+ *   its outputs), getMagvarForObs and FPL 0's rows of the approach's legs (getMagvarForLeg). getCurrentMagvar, and with
+ *   it the waypoint pages, CAL 7, the air data page, NAV 4's heading up, the SUA page and SET 2, keeps the variation at
+ *   the aircraft or the manual value.
  * `isMagvarValid` stays the core's: it decides Auto and its message.
  */
 export class KLN89BMagvar extends KLNMagvar {
 
-    constructor(position: () => LatLonInterface, private readonly kln89State: KLN89BMagvarState) {
+    /** The airport of the last approach variation asked and its value: getMagvarForLeg runs per row in display ticks */
+    private cachedAirport: IcaoValue | null = null;
+    private cachedMagvar: number = 0;
+
+    /**
+     * @param approachAirport the airport of the approach whose waypoint is active, or null (activeApproachAirport)
+     */
+    constructor(position: () => LatLonInterface, private readonly kln89State: KLN89BMagvarState,
+                private readonly approachAirport: () => AirportFacility | null) {
         super(position, kln89State);
+    }
+
+    /** Whether the active waypoint is one of an approach in FPL 0, whose variation the navigation then uses */
+    public usesApproachVariation(): boolean {
+        return this.approachAirport() !== null;
+    }
+
+    /**
+     * The variation of an approach, east positive: the SDK's MagVar at its airport (the maintainer's call of 2026-12-10,
+     * design of session 19a, section 8), taken once per airport and held
+     */
+    public approachMagvar(airport: AirportFacility): number {
+        if (this.cachedAirport === null || !ICAO.valueEquals(this.cachedAirport, airport.icaoStruct)) {
+            this.cachedAirport = airport.icaoStruct;
+            this.cachedMagvar = MagVar.get(airport);
+        }
+        return this.cachedMagvar;
+    }
+
+    /** The approach's variation while its waypoint is active, else the variation at the aircraft or the manual value */
+    public override getNavigationMagvar(): number {
+        const airport = this.approachAirport();
+        return airport === null ? this.getCurrentMagvar() : this.approachMagvar(airport);
+    }
+
+    /**
+     * FPL 0's row of an approach's leg takes the approach's variation, whether or not the approach is active; an en route
+     * row the core's rule, or the manual value (getMagvarForCoordinates; design of session 19a, section 8)
+     */
+    public override getMagvarForLeg(leg: KLNFlightplanLeg, prev: KLNFlightplanLeg): number {
+        if (leg.type === KLNLegType.APP && leg.parentFacility !== undefined) {
+            return this.approachMagvar(leg.parentFacility);
+        }
+        return super.getMagvarForLeg(leg, prev);
     }
 
     public isManual(): boolean {
@@ -100,9 +170,14 @@ export class KLN89BMagvar extends KLNMagvar {
     /**
      * In manual mode the rule of a reference, also outside the coverage: with a VOR active, its published variation is
      * used for the OBS course (4-47; the KLN 89 trainer, 2026-10-25), else the manual value. In Auto the core's rule
-     * (true north outside the coverage, also for a VOR, #190)
+     * (true north outside the coverage, also for a VOR, #190). With an approach's waypoint active, a VOR too, the
+     * approach's variation (design of session 19a, section 8)
      */
     public override getMagvarForObs(wpt: Facility | null): number {
+        const airport = this.approachAirport();
+        if (airport !== null) {
+            return this.approachMagvar(airport);
+        }
         if (this.kln89State.manual) {
             return wpt === null ? this.kln89State.userMagvar : this.referenceMagvar(wpt);
         }

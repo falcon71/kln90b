@@ -389,8 +389,9 @@ describe("the alert's search circle grows in steps (KLN 90B 3-40, #583)", () => 
         expect([...t.navState.airspaceEntered.values()].map(m => m.message)).toEqual([['INSIDE SPC USE AIRSPACE']]);
     });
 
-    // KLN 90B 3-41: inhibited during an approach; the KLN 89 has its approach modes from its session 19, and its mode
-    // controller sets the mode back to en route in a render test, so the inhibition is held here
+    // KLN 90B 3-41: inhibited during an approach; the KLN 89 runs its approach modes since its session 18 and flies them
+    // since its session 19a, and its mode controller sets the mode back to en route in a render test, so the inhibition
+    // is held here
     it.each([NavMode.ARM_LEG, NavMode.ARM_OBS, NavMode.APR_LEG])('searches nothing and posts nothing in the approach mode %s (KLN 90B 3-41)', async mode => {
         const moa = airspace('MOA-TEST', BoundaryType.MOA, [[47.1, 7.9], [47.1, 8.1], [46.9, 8.1], [46.9, 7.9]]);
         const t = setup(480, [moa]);
