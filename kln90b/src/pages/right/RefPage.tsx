@@ -19,7 +19,7 @@ import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {mayAddWaypointBefore} from "@klncore/data/flightplan/FlightplanEdit";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
 import {reportErrors} from "@klncore/ErrorEvent";
-import {getUniqueIdent} from "../../data/navdata/UniqueIdentGenerator";
+import {getUniqueIdent} from "@klncore/data/navdata/UniqueIdentGenerator";
 import {buildIcao, buildIcaoStruct, TEMPORARY_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 
 type RefPageTypes = {
