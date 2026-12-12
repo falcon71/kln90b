@@ -1,4 +1,4 @@
-import {FlightplanSizes, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
+import {FlightplanSizes, KLNFlightplanLeg} from "../data/flightplan/Flightplan";
 
 /** §4: a part of the route, in route order */
 export type EfbSegment =
