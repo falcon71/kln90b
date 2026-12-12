@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {LVAR_ROLL_COMMAND} from '../../../src/LVars';
+import {DEFAULT_LVARS} from '../../../src/LVars';
 import {SimulatedMeasurement} from '@klncore/gps/GpsMeasurement';
 import {GpsPositionFilter} from '@klncore/gps/GpsPositionFilter';
 import {KLN90BPlatform} from '../../../src/KLN90BPlatform';
@@ -306,7 +306,7 @@ describe('simulated GPS receiver (#402)', () => {
     });
 
     it('does not weave on roll steering', async () => {
-        const m = routeMetrics(await flyStandardRoute({simulatedGps: true, pilot: coupledAutopilot(LVAR_ROLL_COMMAND), roll: f => -f.sim.get(LVAR_ROLL_COMMAND, 'degrees')}));
+        const m = routeMetrics(await flyStandardRoute({simulatedGps: true, pilot: coupledAutopilot(DEFAULT_LVARS.ROLL_COMMAND), roll: f => -f.sim.get(DEFAULT_LVARS.ROLL_COMMAND, 'degrees')}));
 
         // Design 6.8: roll steering steers on the measured track as it is. The margins are a tenth of a degree of bank and
         // a few meters, far below what a pilot notices, and above the Doppler noise of the measured track

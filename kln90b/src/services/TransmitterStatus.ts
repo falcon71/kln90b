@@ -1,5 +1,5 @@
+import {LVarNames} from "../LVars";
 import {EventBus, SimVarValueType} from "@microsoft/msfs-sdk";
-import {LVAR_ARINC429_OUTPUT_TRANSMITTED, LVAR_RS232_OUTPUT_TRANSMITTED} from "../LVars";
 import type {Interconnect} from "../Interconnect";
 import type {FailureChangedEvents, Failures} from "../failures/Failures";
 import type {PowerEvent} from "@klncore/PowerEvent";
@@ -40,7 +40,7 @@ export class TransmitterStatus {
     private isStarted: () => boolean = () => false;
 
     constructor(bus: EventBus, private readonly failures: Failures, private readonly interconnect: Interconnect,
-                private readonly isPowered: () => boolean) {
+                private readonly isPowered: () => boolean, private readonly lvars: LVarNames) {
         this.write(false);
         bus.getSubscriber<PowerEvent>().on("powerEvent").handle(() => {
             //A power-on is always the start of a boot, whatever the memory of the last power-on still says
@@ -59,9 +59,9 @@ export class TransmitterStatus {
         const running = started && this.isPowered();
         //Real unit: fictional, no pin says whether a transmitter sends (see LVars.ts). Through the sim port, which never
         //fails, and outside any null-state pass, which would drop the write
-        this.interconnect.sim.write(LVAR_ARINC429_OUTPUT_TRANSMITTED, SimVarValueType.Bool,
+        this.interconnect.sim.write(this.lvars.ARINC429_OUTPUT_TRANSMITTED, SimVarValueType.Bool,
             running && !this.failures.isOutputFailed('arinc429Tx'));
-        this.interconnect.sim.write(LVAR_RS232_OUTPUT_TRANSMITTED, SimVarValueType.Bool,
+        this.interconnect.sim.write(this.lvars.RS232_OUTPUT_TRANSMITTED, SimVarValueType.Bool,
             running && this.interconnect.navData === this.interconnect.rs232Out && !this.failures.isOutputFailed('rs232Out'));
     }
 }

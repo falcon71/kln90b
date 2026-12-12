@@ -13,7 +13,7 @@ import {savedFlightplan, setFlightplan} from '../harness/flightplan';
 import {temporary} from '../harness/navigation';
 import {sidStarWorld} from '../harness/sidStars';
 import {PageProps} from '../../src/pages/Page';
-import {LVAR_DISABLE, LVAR_GPS_SIMVARS} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 
 // The mirror of FPL 0 in the SDK flight planner "kln89" (design of session 21, sections 5.2 and 9): the window of FPL 0
 // that the general RS-232 output sends (P891-2, KLN 89 IM 2-4, A-11 to A-13), written only with Output.WriteGPSSimVars,
@@ -260,7 +260,7 @@ describe('the planner kln89 (design of session 21, section 5.2)', () => {
         const {unit} = await unitOnPlan({panelXml: NO_GPS_SIMVARS});
         expectEmpty(planner(unit)); // Precondition
 
-        await setLVar(unit, LVAR_GPS_SIMVARS, true);
+        await setLVar(unit, DEFAULT_LVARS.GPS_SIMVARS, true);
         const plan = planner(unit).getFlightPlan(0);
         expect(identsOf(plan)).toEqual(['KUGN', 'KEEPR', 'GEEBO', 'BRIWY', 'KMKE']);
         expect(plan.activeLateralLeg).toBe(2);
@@ -269,14 +269,14 @@ describe('the planner kln89 (design of session 21, section 5.2)', () => {
 
     it('a unit put back after hot swapping writes it', async () => {
         const {unit, props, world} = await unitOnPlan();
-        await setLVar(unit, LVAR_DISABLE, true);
+        await setLVar(unit, DEFAULT_LVARS.DISABLE, true);
 
         // An edit behind the active leg while the unit is out: the planner keeps what it had
         setFlightplan(props, 0, [world.kugn, world.keepr, world.geebo, world.briwy, world.hartl, world.kmke]);
         await unit.ticks(CALCULATION);
         expect(identsOf(planner(unit).getFlightPlan(0))).toEqual(['KUGN', 'KEEPR', 'GEEBO', 'BRIWY', 'KMKE']);
 
-        await setLVar(unit, LVAR_DISABLE, false);
+        await setLVar(unit, DEFAULT_LVARS.DISABLE, false);
         const plan = planner(unit).getFlightPlan(0);
         expect(identsOf(plan)).toEqual(['KUGN', 'KEEPR', 'GEEBO', 'BRIWY', 'HARTL', 'KMKE']);
         expect(plan.activeLateralLeg).toBe(2);

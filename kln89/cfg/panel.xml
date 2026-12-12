@@ -1,0 +1,38 @@
+<PlaneHTMLConfig>
+    <Instrument>
+        <Name>KLN89</Name>
+        <!-- An invalid value is not used: the unit falls back to the default and lists the value on a page at start-up. Only true and false count as booleans -->
+        <Approval>Approach</Approval> <!-- VFR, EnRoute or Approach: what the unit is approved for. Only a unit approved for approaches has the APT 8 page and loads approaches -->
+        <LVarPrefix>KLN90B_</LVarPrefix> <!-- The prefix of every LVar of the unit: L:KLN90B_Power becomes L:<LVarPrefix>Power, and so on for all of them. Letters, digits and _ only. For an aircraft that takes the KLN 89 or the KLN 90B as an attachment and reads both by the same names. The comments in this file name the LVars with the default prefix -->
+        <FlightPlannerId>kln89</FlightPlannerId> <!-- The id of the Working Title flight planner that mirrors FPL 0. Letters, digits and _ only -->
+        <Input>
+            <AltimeterInterfaced>true</AltimeterInterfaced> <!-- true if an encoding altimeter is connected. Required for IFR. Irrelevant when Airdata.IsInterfaced is true -->
+            <ObsSource>1</ObsSource> <!-- 0 to disable, otherwise 1 or 2: the CDI or HSI whose selected course the unit reads. Synced with L:KLN90B_ObsSource -->
+            <ElectricitySimVar>CIRCUIT ON:1</ElectricitySimVar> <!-- This boolean SimVar tells the unit whether it receives electricity. Without the key the unit follows only its power knob. If an index is used, it is synced with L:KLN90B_ElectricitySimVarIndex -->
+            <HeadingInput>false</HeadingInput> <!-- true, when the unit receives the heading from PLANE HEADING DEGREES GYRO. Instead of true, the name of another SimVar in degrees, like L:MY_GYRO_HEADING. Needs Airdata.IsInterfaced true: the heading arrives with the air data. For HDG up on NAV 4 and the wind. Synced with L:KLN90B_HeadingInput -->
+            <BusVoltageSimVar>ELECTRICAL MAIN BUS VOLTAGE</BusVoltageSimVar> <!-- The SimVar of the bus voltage in volts, shown on SET 10 -->
+            <BusVoltageAlert>10</BusVoltageAlert> <!-- 0 to 33: the voltage below which the unit alerts, when the pilot has switched the alert on -->
+            <BusVoltageAlertDelay>15</BusVoltageAlertDelay> <!-- 0 to 99: for how many seconds the voltage must stay below it -->
+            <Airdata>
+                <IsInterfaced>false</IsInterfaced> <!-- true for an air data computer: adds the air data pages and also provides the altitude -->
+                <!-- Only with IsInterfaced true; the unit reports the key otherwise
+                <BaroSource>0</BaroSource> 1 or 2 if the baro setting of the respective altimeter is transmitted
+                -->
+            </Airdata>
+            <FuelComputer>
+                <IsInterfaced>false</IsInterfaced> <!-- true for a fuel computer: adds the fuel pages -->
+                <!-- Only with IsInterfaced true; the unit reports the keys otherwise
+                <Unit>GAL</Unit> GAL, IMP, L, KG or LB
+                <Type>Avgas</Type> Avgas, JetA1 or JetB
+                <FOBTransmitted>true</FOBTransmitted> false for a fuel computer without its own fuel on board: the pilot enters it at start-up and on OTH 7
+                <FuelUsedTransmitted>true</FuelUsedTransmitted> false for a fuel computer that does not transmit the fuel used
+                <FullFuel>100</FullFuel> 0 to 9999, the full fuel quantity in the unit above. Without the key the aircraft's fuel capacity is used
+                -->
+            </FuelComputer>
+        </Input>
+        <Output>
+            <AltitudeAlertEnabled>false</AltitudeAlertEnabled> <!-- true if altitude alerting is installed. You then need an AvionicSounds entry for kln_short_beep in your sound.xml. The SET 9 volume is in L:KLN90B_AlertVolume (0 to 99), for an RTPC on the sound -->
+            <WriteGPSSimVars>true</WriteGPSSimVars> <!-- if true, the unit writes the GPS SimVars, which can be used for the HSI, the autopilot etc., and the flight planner. Synced with L:KLN90B_WriteGpsSimvars -->
+        </Output>
+    </Instrument>
+</PlaneHTMLConfig>

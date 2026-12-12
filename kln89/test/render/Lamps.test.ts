@@ -9,7 +9,7 @@ import {testDatabase} from '../harness/navdata';
 import {destination} from '../harness/geo';
 import {Message} from '@klncore/data/MessageHandler';
 import {SimVarOutput} from '../../src/Interconnect';
-import {LVAR_ALT_ALERT, LVAR_MSG_LIGHT, LVAR_WPT_LIGHT} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -61,39 +61,39 @@ describe('the MSG lamp', () => {
         const lamp: number[] = [];
         const promptDark: boolean[] = [];
         for (let i = 0; i < 4; i++) {
-            lamp.push(...values(await lampPerTick(unit, LVAR_MSG_LIGHT, 1)));
+            lamp.push(...values(await lampPerTick(unit, DEFAULT_LVARS.MSG_LIGHT, 1)));
             promptDark.push(unit.screen.mask()[2].startsWith('BB'));
         }
         expect(promptDark.filter(dark => dark)).toHaveLength(1);
         expect(lamp).toEqual(promptDark.map(dark => dark ? 0 : 1));
         message.seen = true;
-        expect(values(await lampPerTick(unit, LVAR_MSG_LIGHT))).toEqual([1, 1, 1, 1]);
+        expect(values(await lampPerTick(unit, DEFAULT_LVARS.MSG_LIGHT))).toEqual([1, 1, 1, 1]);
     });
 
     it('is steady with only read messages whose condition holds', async () => {
         const {unit, props} = await poweredUnit();
         props.messageHandler.addMessage(lasting(true));
-        expect(values(await lampPerTick(unit, LVAR_MSG_LIGHT))).toEqual([1, 1, 1, 1]);
+        expect(values(await lampPerTick(unit, DEFAULT_LVARS.MSG_LIGHT))).toEqual([1, 1, 1, 1]);
     });
 
     it('is off without a message', async () => {
         const {unit} = await poweredUnit();
-        expect(values(await lampPerTick(unit, LVAR_MSG_LIGHT))).toEqual([0, 0, 0, 0]);
+        expect(values(await lampPerTick(unit, DEFAULT_LVARS.MSG_LIGHT))).toEqual([0, 0, 0, 0]);
     });
 
     it('is steady under a full-screen page, where the column is hidden', async () => {
         const {unit, props} = await poweredUnit();
         props.messageHandler.addMessage(lasting(true));
         await showOverlayTestPage(unit, new FullScreenTestPage(props));
-        expect(values(await lampPerTick(unit, LVAR_MSG_LIGHT))).toEqual([1, 1, 1, 1]);
+        expect(values(await lampPerTick(unit, DEFAULT_LVARS.MSG_LIGHT))).toEqual([1, 1, 1, 1]);
     });
 
     it('is steady during the self test, with no message', async () => {
         const {unit, props} = await poweredUnit();
         props.memory.nav.isSelfTestActive = true;
-        expect(values(await lampPerTick(unit, LVAR_MSG_LIGHT))).toEqual([1, 1, 1, 1]);
+        expect(values(await lampPerTick(unit, DEFAULT_LVARS.MSG_LIGHT))).toEqual([1, 1, 1, 1]);
         props.memory.nav.isSelfTestActive = false;
-        expect(values(await lampPerTick(unit, LVAR_MSG_LIGHT))).toEqual([0, 0, 0, 0]);
+        expect(values(await lampPerTick(unit, DEFAULT_LVARS.MSG_LIGHT))).toEqual([0, 0, 0, 0]);
     });
 });
 
@@ -101,7 +101,7 @@ describe('the WPT lamp', () => {
     it('flashes during the waypoint alert', async () => {
         const {unit, props} = await inAlert();
         expect(props.memory.nav.waypointAlert).toBe(true);
-        const reads = values(await lampPerTick(unit, LVAR_WPT_LIGHT));
+        const reads = values(await lampPerTick(unit, DEFAULT_LVARS.WPT_LIGHT));
         expect(reads).toContain(0);
         expect(reads).toContain(1);
     });
@@ -112,13 +112,13 @@ describe('the WPT lamp', () => {
         directTo(props, HOME, wpt);
         await unit.ticks(8);
         expect(props.memory.nav.waypointAlert).toBe(false);
-        expect(values(await lampPerTick(unit, LVAR_WPT_LIGHT))).toEqual([0, 0, 0, 0]);
+        expect(values(await lampPerTick(unit, DEFAULT_LVARS.WPT_LIGHT))).toEqual([0, 0, 0, 0]);
     });
 
     it('is steady during the self test while the alert is on', async () => {
         const {unit, props} = await inAlert();
         props.memory.nav.isSelfTestActive = true;
-        expect(values(await lampPerTick(unit, LVAR_WPT_LIGHT))).toEqual([1, 1, 1, 1]);
+        expect(values(await lampPerTick(unit, DEFAULT_LVARS.WPT_LIGHT))).toEqual([1, 1, 1, 1]);
     });
 });
 
@@ -133,8 +133,8 @@ describe('the ports of the lamps', () => {
         const {unit, props} = await inAlert();
         props.messageHandler.addMessage(lasting(false));
         await unit.ticks(4);
-        expect(new Set(ports[LVAR_WPT_LIGHT])).toEqual(new Set(['WPT annunciator']));
-        expect(new Set(ports[LVAR_MSG_LIGHT])).toEqual(new Set(['MSG annunciator']));
+        expect(new Set(ports[DEFAULT_LVARS.WPT_LIGHT])).toEqual(new Set(['WPT annunciator']));
+        expect(new Set(ports[DEFAULT_LVARS.MSG_LIGHT])).toEqual(new Set(['MSG annunciator']));
     });
 });
 
@@ -143,11 +143,11 @@ describe('both lamps', () => {
         const {unit, props} = await inAlert();
         props.memory.nav.isSelfTestActive = true;
         await unit.ticks(4);
-        expect(lastValue(LVAR_MSG_LIGHT)).toBe(1);
-        expect(lastValue(LVAR_WPT_LIGHT)).toBe(1);
+        expect(lastValue(DEFAULT_LVARS.MSG_LIGHT)).toBe(1);
+        expect(lastValue(DEFAULT_LVARS.WPT_LIGHT)).toBe(1);
         unit.panel.power();
-        expect(lastValue(LVAR_MSG_LIGHT)).toBe(0);
-        expect(lastValue(LVAR_WPT_LIGHT)).toBe(0);
+        expect(lastValue(DEFAULT_LVARS.MSG_LIGHT)).toBe(0);
+        expect(lastValue(DEFAULT_LVARS.WPT_LIGHT)).toBe(0);
     });
 });
 
@@ -158,15 +158,15 @@ describe('the altitude alert lamp during the self test (IM 2-66; design of sessi
     it('is lit while the Self Test page shows with alerting installed', async () => {
         const {unit} = await startedUnit({panelXml: PANEL_WITH_ALERT});
         await unit.ticks(4);
-        expect(lastValue(LVAR_ALT_ALERT)).toBe(1);
-        expect(lastValue(LVAR_MSG_LIGHT)).toBe(1);
+        expect(lastValue(DEFAULT_LVARS.ALT_ALERT)).toBe(1);
+        expect(lastValue(DEFAULT_LVARS.MSG_LIGHT)).toBe(1);
     });
 
     it('stays dark without alerting installed, while the MSG lamp is lit', async () => {
         const {unit} = await startedUnit({panelXml: PANEL_WITHOUT_ALERT});
         await unit.ticks(4);
-        expect(lastValue(LVAR_MSG_LIGHT)).toBe(1);
-        expect(lastValue(LVAR_ALT_ALERT) ?? 0).toBe(0);
+        expect(lastValue(DEFAULT_LVARS.MSG_LIGHT)).toBe(1);
+        expect(lastValue(DEFAULT_LVARS.ALT_ALERT) ?? 0).toBe(0);
     });
 
     it('goes dark with the approval of Ok? and lights again only for the five tones', async () => {
@@ -176,16 +176,16 @@ describe('the altitude alert lamp during the self test (IM 2-66; design of sessi
         unit.panel.ent();
         await unit.ticks();
         // The tones sound: the lamp follows the pattern
-        expect(lastValue(LVAR_ALT_ALERT)).toBe(1);
+        expect(lastValue(DEFAULT_LVARS.ALT_ALERT)).toBe(1);
         sounds.finishAll();
         await unit.ticks(2);
-        expect(lastValue(LVAR_ALT_ALERT)).toBe(0);
+        expect(lastValue(DEFAULT_LVARS.ALT_ALERT)).toBe(0);
     });
 
     it('goes dark at a power-off during the self test', async () => {
         const {unit} = await startedUnit({panelXml: PANEL_WITH_ALERT});
         await unit.ticks(4);
         unit.panel.power();
-        expect(lastValue(LVAR_ALT_ALERT)).toBe(0);
+        expect(lastValue(DEFAULT_LVARS.ALT_ALERT)).toBe(0);
     });
 });

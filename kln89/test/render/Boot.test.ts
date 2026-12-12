@@ -13,7 +13,7 @@ import {SelfTestPage} from '../../src/pages/startup/SelfTestPage';
 import {POWER_ON_ROWS} from '../../src/pages/StartupTiming';
 import {InitializationPage} from '../../src/pages/startup/InitializationPage';
 import {coreSimEnv} from '@klncore/testing/sim/install';
-import {LVAR_MSG_LIGHT, LVAR_WPT_LIGHT} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 import {CALC_TICK} from '../harness/nearest';
 
 // The boot waits for the last active waypoint under the Power-On page, and a boot that hangs fails the self test (spec of
@@ -299,8 +299,8 @@ describe('the self test after a hung boot (spec of session 9, section 6)', () =>
         expect(unit.screen.text()[3]).toBe('ANNUN ON     Fail  Ok? ');
         expect(props()!.memory.nav.isSelfTestActive).toBe(true);
         await unit.ticks(2 * CALC_TICK);
-        expect(written(LVAR_MSG_LIGHT)).toBe(1);
-        expect(written(LVAR_WPT_LIGHT)).toBe(1);
+        expect(written(DEFAULT_LVARS.MSG_LIGHT)).toBe(1);
+        expect(written(DEFAULT_LVARS.WPT_LIGHT)).toBe(1);
         expect(written('GPS APPROACH MODE')).toBe(3);
     });
 
@@ -314,8 +314,8 @@ describe('the self test after a hung boot (spec of session 9, section 6)', () =>
         await unit.ticks(2 * CALC_TICK);
         expect(written('GPS APPROACH MODE')).toBe(3);
         expect(written('GPS WP DISTANCE')! / 1852).toBeCloseTo(34.5, 6);
-        expect(written(LVAR_MSG_LIGHT)).toBe(1);
-        expect(written(LVAR_WPT_LIGHT)).toBe(1);
+        expect(written(DEFAULT_LVARS.MSG_LIGHT)).toBe(1);
+        expect(written(DEFAULT_LVARS.WPT_LIGHT)).toBe(1);
 
         unit.panel.ent();
         await unit.ticks();
@@ -324,7 +324,7 @@ describe('the self test after a hung boot (spec of session 9, section 6)', () =>
         await unit.ticks(2 * CALC_TICK);
         expect(written('GPS APPROACH MODE')).toBe(0);
         expect(written('GPS WP DISTANCE')).toBe(0);
-        expect(written(LVAR_WPT_LIGHT)).toBe(0);
+        expect(written(DEFAULT_LVARS.WPT_LIGHT)).toBe(0);
     });
 });
 

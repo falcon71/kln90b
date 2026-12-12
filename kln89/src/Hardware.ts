@@ -1,5 +1,5 @@
 import {SimVarValueType} from "@microsoft/msfs-sdk";
-import {LVAR_SCAN} from "./LVars";
+import {LVarNames} from "./LVars";
 
 /**
  * The physical state of the unit that has no connector pin: the position of the inner knob, and whether the unit is
@@ -27,15 +27,25 @@ export class Hardware {
      */
     public isDisabled: boolean = false;
 
-    constructor() {
-        SimVar.SetSimVarValue(LVAR_SCAN, SimVarValueType.Bool, this.isScanPulled);
+    /** Null until the boot has parsed panel.xml, which names the LVars' prefix (#578) */
+    private lvars: LVarNames | null = null;
+
+    /**
+     * Gives the unit the names of its LVars and writes the knob's position, which before was only kept: the prefix of
+     * the names is a key of panel.xml, which the boot reads after the first events can arrive (#578)
+     */
+    public setLVars(lvars: LVarNames): void {
+        this.lvars = lvars;
+        SimVar.SetSimVarValue(lvars.SCAN, SimVarValueType.Bool, this.isScanPulled);
     }
 
     /** Writes the LVar only when the position changes */
     public setScanPulled(pulled: boolean): void {
         if (pulled !== this.isScanPulled) {
             this.isScanPulled = pulled;
-            SimVar.SetSimVarValue(LVAR_SCAN, SimVarValueType.Bool, pulled);
+            if (this.lvars !== null) {
+                SimVar.SetSimVarValue(this.lvars.SCAN, SimVarValueType.Bool, pulled);
+            }
         }
     }
 

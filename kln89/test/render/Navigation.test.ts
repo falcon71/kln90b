@@ -9,7 +9,7 @@ import {moveAircraft} from '../harness/nearest';
 import {directTo} from '../harness/navigation';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {bootUnit} from '../harness/boot';
-import {LVAR_GPS_WP_BEARING, LVAR_HSI_TF_FLAGS} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -196,18 +196,18 @@ describe('the navigation engine of the KLN 89B', () => {
         const wpt = zzsh();
         directTo(props, HOME, wpt);
         await unit.ticks(4);
-        expect(written(LVAR_HSI_TF_FLAGS)).toBe(1);
+        expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(1);
 
         const past = destination(wpt, fromTo(HOME, wpt).bearing, 5);
         moveAircraft(past.lat, past.lon);
         await unit.ticks(4);
-        expect(written(LVAR_HSI_TF_FLAGS)).toBe(2);
+        expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(2);
 
         // A power-off of more than 5 minutes drops the Direct To
         await powerCycleToFrame(unit, 6 * 60 * 1000);
         await unit.ticks(4);
         expect(props.memory.nav.activeWaypoint.getActiveWpt()).toBeNull();
-        expect(written(LVAR_HSI_TF_FLAGS)).toBe(0);
+        expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(0);
     });
 
     it('abeam the waypoint the TO/FROM output is -1 while the deviation stays valid', async () => {
@@ -220,7 +220,7 @@ describe('the navigation engine of the KLN 89B', () => {
         await unit.ticks(4);
 
         expect(props.memory.nav.toFrom).not.toBeNull();
-        expect(written(LVAR_HSI_TF_FLAGS)).toBe(-1);
+        expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(-1);
         expect(written('GPS IS ACTIVE WAY POINT')).toBe(1);
         expect(written('GPS IS ACTIVE FLIGHT PLAN')).toBe(1);
     });
@@ -233,7 +233,7 @@ describe('the navigation engine of the KLN 89B', () => {
             const {unit, props} = await poweredUnit({facilities: testDatabase()});
             directTo(props, HOME, wpt);
             await unit.ticks(4);
-            expect(degrees(LVAR_GPS_WP_BEARING)).toBeCloseTo(expected, 1);
+            expect(degrees(DEFAULT_LVARS.GPS_WP_BEARING)).toBeCloseTo(expected, 1);
         }
         {
             const {unit, props} = await poweredUnit({
@@ -242,8 +242,8 @@ describe('the navigation engine of the KLN 89B', () => {
             });
             directTo(props, HOME, wpt);
             await unit.ticks(4);
-            expect(degrees(LVAR_GPS_WP_BEARING)).toBeCloseTo(expected, 1);
-            expect(written(LVAR_HSI_TF_FLAGS)).toBe(1);
+            expect(degrees(DEFAULT_LVARS.GPS_WP_BEARING)).toBeCloseTo(expected, 1);
+            expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(1);
             expect(gpsWrites()).toEqual([]);
         }
     });
@@ -308,15 +308,15 @@ describe('the navigation engine of the KLN 89B', () => {
         });
         directTo(props, HOME, zzsh());
         await unit.ticks(4);
-        expect(written(LVAR_HSI_TF_FLAGS)).toBe(1);
+        expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(1);
         // About 355 magnetic: far from the null state's 0
-        expect(degrees(LVAR_GPS_WP_BEARING)).toBeGreaterThan(300);
+        expect(degrees(DEFAULT_LVARS.GPS_WP_BEARING)).toBeGreaterThan(300);
 
         unit.panel.power();
         await unit.ticks();
 
-        expect(written(LVAR_HSI_TF_FLAGS)).toBe(0);
-        expect(written(LVAR_GPS_WP_BEARING)).toBe(0);
+        expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(0);
+        expect(written(DEFAULT_LVARS.GPS_WP_BEARING)).toBe(0);
         expect(gpsWrites()).toEqual([]);
     });
 

@@ -4,7 +4,7 @@ import {HeadlessUnit} from '../harness/boot';
 import {loseFix, poweredUnit} from '../harness/pages';
 import {CALC_TICK} from '../harness/nearest';
 import {KEY} from '../harness/trip';
-import {LVAR_HEADING_INPUT} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 import {PageProps} from '../../src/pages/Page';
 
 async function setLVar(unit: HeadlessUnit, name: string, value: boolean): Promise<void> {
@@ -205,7 +205,7 @@ describe('the first air data page', () => {
     it('follows the heading from tick to tick: the lines blank when the heading goes (a call, design 14)', async () => {
         const {unit} = await airUnit("OTH 7", {...AIR, heading: 100}, {heading: true});
         expect(rows(unit)[3].startsWith('Wind')).toBe(true);
-        await setLVar(unit, LVAR_HEADING_INPUT, false);
+        await setLVar(unit, DEFAULT_LVARS.HEADING_INPUT, false);
         await unit.ticks(CALC_TICK + 1);
         expect(rows(unit).slice(2, 4)).toEqual([' '.repeat(16), ' '.repeat(16)]);
     });

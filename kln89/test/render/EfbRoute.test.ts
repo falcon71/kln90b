@@ -19,7 +19,7 @@ import {DirectToPage} from '../../src/pages/DirectToPage';
 import {Nav1Page} from '../../src/pages/Nav1Page';
 import {MessagePage} from '../../src/pages/MessagePage';
 import {SelfTestPage} from '../../src/pages/startup/SelfTestPage';
-import {LVAR_DISABLE} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 
 // The EFB route (design of session 21, sections 6, 7, 9 and 11): a route the EFB syncs loads into FPL 0 with the KLN 89's
 // sizes, texts and pages, and the EFB's route request is answered from FPL 0. Both stand for the flight plan of the
@@ -130,7 +130,7 @@ async function fpl0Rows(unit: HeadlessUnit, stops: number): Promise<string[]> {
 
 /** Takes the unit out by L:KLN90B_Disabled or puts it back; the poll of SimVarSync reads it every 100 ms */
 async function setDisabled(unit: HeadlessUnit, disabled: boolean): Promise<void> {
-    coreSimEnv().sim.set(LVAR_DISABLE, 'bool', disabled);
+    coreSimEnv().sim.set(DEFAULT_LVARS.DISABLE, 'bool', disabled);
     await unit.advance(100);
 }
 

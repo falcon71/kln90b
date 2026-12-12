@@ -3,7 +3,7 @@
 Simulations of the Bendix/King KLN 90B and KLN 89B GPS units for Microsoft Flight Simulator 2024.
 
 **Pilots:** downloads and documentation for the KLN 90B are on the [home page](https://falcon71.github.io/kln90b/).
-The KLN 89B is in early development and not released.
+The KLN 89B is in development and not released yet.
 
 ## Projects
 

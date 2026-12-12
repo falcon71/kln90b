@@ -6,7 +6,7 @@ import {Flight} from '../harness/flight/Flight';
 import {decodeDeviation, DecodedDeviation} from '../harness/render/deviation';
 import {loseFix} from '../harness/pages';
 import {coreSimEnv} from '@klncore/testing/sim/install';
-import {LVAR_GPS_WP_BEARING, LVAR_HSI_TF_FLAGS, LVAR_WPT_LIGHT} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 
 /*
  * Flights of a Direct To (KLN 89 3-32 to 3-35, 4-9; the KLN 89 trainer, 2026-12-06,
@@ -178,7 +178,7 @@ describe('a Direct To in flight (KLN 89 3-32 to 3-35; the trainer, 2026-12-06)',
         await flight.flyUntil(() => {
             const toGo = alongToGo(flight, wpt);
             const dist = distanceNm(flight.aircraft, wpt);
-            const lamp = read(LVAR_WPT_LIGHT);
+            const lamp = read(DEFAULT_LVARS.WPT_LIGHT);
             if (flight.nav.waypointAlert && onset === null) {
                 onset = flight.t;
             }
@@ -191,11 +191,11 @@ describe('a Direct To in flight (KLN 89 3-32 to 3-35; the trainer, 2026-12-06)',
                 lampOffInAlert ||= lamp === 0;
             }
             if (flight.t - t0 > 20 && dist > 2) {
-                const flags = read(LVAR_HSI_TF_FLAGS);
+                const flags = read(DEFAULT_LVARS.HSI_TF_FLAGS);
                 if (flags !== 1) {
                     problems.push(`TF flags ${flags} at ${dist.toFixed(2)} NM`);
                 }
-                const bearing = read(LVAR_GPS_WP_BEARING);
+                const bearing = read(DEFAULT_LVARS.GPS_WP_BEARING);
                 const expected = courseDeg(flight.aircraft, wpt);
                 if (!(angleBetween(bearing! * 180 / Math.PI, expected) < 2)) {
                     problems.push(`bearing ${bearing! * 180 / Math.PI} expected ${expected.toFixed(1)}`);
@@ -209,8 +209,8 @@ describe('a Direct To in flight (KLN 89 3-32 to 3-35; the trainer, 2026-12-06)',
         expect(lampOffInAlert, 'the lamp dark in the alert').toBe(true);
 
         await flight.flyUntil(() => distanceNm(flight.aircraft, wpt) > 3, {timeout: 120, description: '3 NM past the waypoint', stepSeconds: 1 / 16});
-        expect(read(LVAR_HSI_TF_FLAGS)).toBe(2);
-        expect(read(LVAR_WPT_LIGHT)).toBe(0);
+        expect(read(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(2);
+        expect(read(DEFAULT_LVARS.WPT_LIGHT)).toBe(0);
     });
 
     it('the recentering after a jump off the course: D->, ENT lays a new course from the aircraft and it is flown (3-34)', async () => {

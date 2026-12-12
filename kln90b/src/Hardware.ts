@@ -1,4 +1,4 @@
-import {LVAR_RIGHT_SCAN} from "./LVars";
+import {LVarNames} from "./LVars";
 import {SimVarValueType} from "@microsoft/msfs-sdk";
 
 export class Hardware {
@@ -22,16 +22,26 @@ export class Hardware {
      */
     public isDisabled: boolean = false;
 
-    constructor() {
+    /** Null until the boot has parsed panel.xml, which names the LVars' prefix (#578) */
+    private lvars: LVarNames | null = null;
+
+    /**
+     * Gives the unit the names of its LVars and writes the knob's position, which before was only kept: the prefix of
+     * the names is a key of panel.xml, which the boot reads after the first events can arrive (#578)
+     */
+    public setLVars(lvars: LVarNames): void {
+        this.lvars = lvars;
         //Real unit: fictional as a signal. L:KLN90B_RightScan is the position of the front-panel right inner knob (pulled
         //out = scan), which has no connector pin
-        SimVar.SetSimVarValue(LVAR_RIGHT_SCAN, SimVarValueType.Bool, this.isScanPulled);
+        SimVar.SetSimVarValue(lvars.RIGHT_SCAN, SimVarValueType.Bool, this.isScanPulled);
     }
 
     public setScanPulled(scanPulled: boolean): void{
         if(scanPulled !== this.isScanPulled){
             this.isScanPulled = scanPulled;
-            SimVar.SetSimVarValue(LVAR_RIGHT_SCAN, SimVarValueType.Bool, scanPulled);
+            if (this.lvars !== null) {
+                SimVar.SetSimVarValue(this.lvars.RIGHT_SCAN, SimVarValueType.Bool, scanPulled);
+            }
         }
     }
 

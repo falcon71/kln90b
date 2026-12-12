@@ -47,7 +47,6 @@ import {PageProps} from "./pages/Page";
 import {PageManager} from "./pages/PageManager";
 import {WelcomePage, WelcomePageProps} from "./pages/WelcomePage";
 import {NullPage} from "./pages/NullPage";
-import {LVAR_ALERT_VOLUME, LVAR_ALT_ALERT, LVAR_POWER} from "./LVars";
 import {TickController} from "@klncore/TickController";
 import {isBaroTransmitted, KLN90BPlaneSettingsParser, KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
 import {Sensors} from "./Sensors";
@@ -330,6 +329,8 @@ export class KLN90BCore {
         //The xml is not available before init!
         const planeSettingsParser = new KLN90BPlaneSettingsParser();
         this.planeSettings = planeSettingsParser.parsePlaneSettings(xmlConfig);
+        const lvars = this.planeSettings.lvars;
+        this.hardware.setLVars(lvars);
         const failures = new Failures(this.bus, KLN90BFailureSettings.getManager(this.bus), this.planeSettings);
         //The battery ages once per session, from the sim date of the last one (#461)
         const battery = new Battery(KLN90BFailureSettings.getManager(this.bus), failures);
@@ -368,7 +369,7 @@ export class KLN90BCore {
             events: {toggle: EVT_POWER, on: EVT_POWER_ON, off: EVT_POWER_OFF},
             //Real unit: fictional as a signal. L:KLN90B_Power is the position of the front-panel power knob, which has no
             //connector pin. The supply itself is P901 pin 40 (Input.ElectricitySimVar, SimVarSync)
-            powerLVar: LVAR_POWER,
+            powerLVar: this.planeSettings.lvars.POWER,
             batteryFailed: () => failures.isActive('battery'),
             onPowerOn: () => this.pageManager.setCurrentPage(WelcomePage, welcomePageProps),
             onPowerOff: () => this.pageManager.setCurrentPage(NullPage, {}),
@@ -383,8 +384,8 @@ export class KLN90BCore {
         this.audioGenerator = new AudioGenerator(this.bus, {
             alertingInstalled: this.planeSettings.output.altitudeAlertEnabled,
             onPattern: this.planeSettings.debugMode ? n => this.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", `BEEP: ${n}` as any) : undefined,
-            volumeSink: v => SimVar.SetSimVarValue(LVAR_ALERT_VOLUME, SimVarValueType.Number, v),
-            alertSink: active => SimVar.SetSimVarValue(LVAR_ALT_ALERT, SimVarValueType.Bool, active),
+            volumeSink: v => SimVar.SetSimVarValue(lvars.ALERT_VOLUME, SimVarValueType.Number, v),
+            alertSink: active => SimVar.SetSimVarValue(lvars.ALT_ALERT, SimVarValueType.Bool, active),
         }, this.userSettings.getSetting("altAlertVolume"));
         const sensors = new Sensors(this.bus, this.userSettings, this.planeSettings, interconnect, this.audioGenerator, this.messageHandler, this.hardware, this.platform.createGpsMeasurement(), this.platform.createAntennaAttitude(), this.platform.createSignalRandom(), failures, eepromCalibration);
         const failureOutputs = new FailureOutputs(this.bus, failures, interconnect, sensors.out);
@@ -392,7 +393,7 @@ export class KLN90BCore {
         //superflag failed in an earlier session would leave what the LVar held, after an instrument reload say. This
         //writes only failed ports, so it changes nothing while nothing is failed (#459, design "The superflag port")
         failureOutputs.writeFailedNullStates();
-        const transmitterStatus = new TransmitterStatus(this.bus, failures, interconnect, () => this.powerSupply!.isPoweredOn());
+        const transmitterStatus = new TransmitterStatus(this.bus, failures, interconnect, () => this.powerSupply!.isPoweredOn(), this.planeSettings.lvars);
 
         //The display ticks run from the start of the boot, so that the Turn-On page shows and checks the boot while it is
         //still under way (#416). The calculations are added once their services exist
@@ -490,7 +491,7 @@ export class KLN90BCore {
 
         const memory = new VolatileMemory(this.bus, this.userSettings, facilityLoader, sensors, scanlists, flightplans, lastActiveWaypoint, failures);
 
-        this.wtFlightplanSync = new WTFlightplanSync(this.bus, facilityLoader, "kln90b", memory.navPage.activeWaypoint, {
+        this.wtFlightplanSync = new WTFlightplanSync(this.bus, facilityLoader, this.planeSettings.flightPlannerId, memory.navPage.activeWaypoint, {
             writesGpsSimVars: () => interconnect.writesGpsSimVars,
             isSending: () => this.powerSupply!.isPoweredOn() && interconnect.gps(interconnect.navData).isTransmitting,
             isDisabled: () => this.hardware.isDisabled,

@@ -16,7 +16,7 @@ import {FakeRouteManager} from '@klncore/testing/efb';
 import {PageProps} from '../../src/pages/Page';
 import {KLN89BCore, PropsReadyEvent} from '../../src/KLN89BCore';
 import {KLN89BPlatform} from '../../src/KLN89BPlatform';
-import {LVAR_SCAN} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 import {FrontPanel} from './FrontPanel';
 import {Screen} from './render/screen';
 
@@ -239,7 +239,7 @@ export async function bootUnit(options: BootOptions = {}): Promise<HeadlessUnit>
         errors,
         booted,
         navdata,
-        panel: new FrontPanel(evt => core.onInteractionEvent([evt]), () => Boolean(env.sim.get(LVAR_SCAN, 'bool'))),
+        panel: new FrontPanel(evt => core.onInteractionEvent([evt]), () => Boolean(env.sim.get(DEFAULT_LVARS.SCAN, 'bool'))),
         screen: new Screen(screenRoot),
         ticks: count => vi.advanceTimersByTimeAsync((count ?? 1) * TICK_TIME_DISPLAY).then(() => undefined),
         advance: ms => vi.advanceTimersByTimeAsync(ms).then(() => undefined),

@@ -6,7 +6,7 @@ import {angleBetween, courseDeg, crossTrackNm, distanceNm, finalCourseDeg, LatLo
 import {Flight, READ_COURSE_PANEL} from '../harness/flight/Flight';
 import {savedFlightplan} from '../harness/flightplan';
 import {pageRows} from '../harness/waypointPages';
-import {LVAR_HSI_TF_FLAGS} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 
 /*
  * Flights of OBS mode (the roadmap's "done when" of session 13; design of session 13, sections 7 and 13): both mode
@@ -92,7 +92,7 @@ function simDegrees(flight: Flight, name: string): number {
 }
 
 function tfFlags(flight: Flight): number {
-    return Number(flight.sim.lastWrite(LVAR_HSI_TF_FLAGS)?.value ?? NaN);
+    return Number(flight.sim.lastWrite(DEFAULT_LVARS.HSI_TF_FLAGS)?.value ?? NaN);
 }
 
 function obsValueWrites(flight: Flight): number {

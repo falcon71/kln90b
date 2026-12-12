@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {bootUnit} from '../harness/boot';
 import {powerCycleToFrame, poweredUnit, startedUnit, START_UP_MS} from '../harness/pages';
 import {coreSimEnv} from '@klncore/testing/sim/install';
-import {LVAR_RS232_OUTPUT_TRANSMITTED} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -11,7 +11,7 @@ afterEach(() => {
 const NO_GPS_SIMVARS = '<PlaneHTMLConfig><Instrument><Name>KLN89</Name><Output><WriteGPSSimVars>false</WriteGPSSimVars></Output></Instrument></PlaneHTMLConfig>';
 
 function transmitted(): number | undefined {
-    const write = coreSimEnv().sim.lastWrite(LVAR_RS232_OUTPUT_TRANSMITTED);
+    const write = coreSimEnv().sim.lastWrite(DEFAULT_LVARS.RS232_OUTPUT_TRANSMITTED);
     return write === undefined ? undefined : Number(write.value);
 }
 

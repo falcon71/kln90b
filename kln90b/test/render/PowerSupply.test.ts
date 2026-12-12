@@ -102,7 +102,7 @@ describe('Power_On and Power_Off H events (public contract) (#51)', () => {
     });
 });
 
-// Public contract: the doc comment of LVAR_POWER in LVars.ts says the LVar is the position of the power switch and that the
+// Public contract: the doc comment of POWER in LVars.ts says the LVar is the position of the power switch and that the
 // unit itself is still off when electricity is not available. The screen is asserted, not the opacity.
 describe('L:KLN90B_Power reports the switch, not the powered state (public contract)', () => {
     it('is 1 while the unit has no electricity and shows nothing', async () => {

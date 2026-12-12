@@ -181,7 +181,7 @@ The chosen order has four deliberate departures from the guide's page order:
 ## How a session runs
 
 1. **Fork** a development branch from `kln89`.
-2. **Read:** the three CLAUDE.md files, this roadmap (the block, and "Left for later" for work and bugs in its area),
+2. **Read:** the three CLAUDE.md files and the reference files they name for the block's area, this roadmap (the block, and "Left for later" for work and bugs in its area),
    the guide pages the block names, the entries of [the trainer record](../../docs/kln89-trainer-record.md) for the
    area (it was written for the KLN 90B, but every check in it was made on a KLN 89), and the KLN 90B code the block
    starts from with its section of `kln90b/docs/architecture.md`.
@@ -194,8 +194,9 @@ The chosen order has four deliberate departures from the guide's page order:
    never start or stop the virtual machine. Every check adds a dated block to the trainer record.
 5. **Build:** the moves to the core first, then the KLN 89's code with its tests.
 6. **Close:** mark the block done in the table below with the date, enter into "Left for later" what was left and
-   the bugs that were not fixed, correct this roadmap where the session learned better, bring CLAUDE.md,
-   `docs/architecture.md` and the README up to date. What a later reader must know after this roadmap is retired
+   the bugs that were not fixed, correct this roadmap where the session learned better, bring CLAUDE.md, its
+   reference files (`docs/features.md`, `docs/decisions.md`, `docs/architecture-brief.md`), `docs/architecture.md`
+   and the README up to date. What a later reader must know after this roadmap is retired
    goes into those documents, not only here.
 7. **Squash and merge,** once the maintainer approves: bring the branch down to about a dozen commits as "The
    commits of a session" says, then merge it into `kln89`.
@@ -294,7 +295,7 @@ design says that it is one.
 | 19b | Flying approaches: DME arcs, NAV 4 and OTH 3 | done, 2026-12-11 |
 | 20 | SID and STAR | done, 2026-12-11 |
 | 21 | Flight plan mirror and EFB route | done, 2026-12-12 |
-| 22 | The unit's own identity and release preparation | open |
+| 22 | Release preparation and the configurable names (#578); the unit's own identity went to #595 | done, 2026-12-12 |
 | 23 | Final review | open |
 
 ### 1. The frame
@@ -2848,6 +2849,30 @@ and the answer wired in `KLN89BCore` (`buildEfbRoute`) with `MainPage.showFplAft
 
 ### 22. The unit's own identity and release preparation
 
+**Done on 2026-12-12, without the identity change** (design:
+`docs/superpowers/specs/2026-12-12-session-22-release-preparation-design.md` of the repository root). An aircraft
+developer was found, but the aircraft will take time, so **the first version of the KLN 89 keeps the KLN 90B's
+identity** (the maintainer, 2026-12-12), and the identity change is GitHub issue #595. The block below is kept as it
+was planned. What the session did instead and beside it:
+
+- **#578 in both units:** the `panel.xml` keys `LVarPrefix` (the prefix of every LVar, default `KLN90B_` in both
+  units) and `FlightPlannerId` (default `kln90b` and `kln89`), so that an aircraft that takes either unit as an
+  attachment reads both by one set of names. Each unit's `LVars.ts` builds its names from the prefix (`lvarNames`),
+  the plane settings carry them (`lvars`, `flightPlannerId`), and `Hardware` gets them from the boot after the
+  parse. Tests hold the default names by their literals and that a unit with another prefix writes and reads nothing
+  under the default one.
+- **Release preparation:** the sample `kln89/cfg/panel.xml`, which a test holds, and a README for human visitors with
+  the `panel.cfg` entry. **No documentation for aircraft developers or pilots was written:** it is worked on in the
+  home page project (the maintainer). The public contract is not written into CLAUDE.md yet: the names are still
+  borrowed, and #595 says that they become contract with the unit's own identity.
+- **The documents:** the three project `CLAUDE.md` files and the root one were cut down to their rules, and what an
+  agent reads on demand moved to reference files: `kln89/docs/features.md`, `decisions.md`,
+  `architecture-brief.md`, `testing.md` and `borrowed-identity.md`, `kln90b/docs/architecture-brief.md` and
+  `klncore/docs/contents.md`. Where this roadmap says "CLAUDE.md" for what the unit does, its target or its wiring,
+  those files are meant now.
+- **What comes next** (the maintainer, 2026-12-12): open GitHub issues of earlier sessions, then session 23, which
+  ends the initial implementation. From then on the KLN 89 is worked on through GitHub issues.
+
 **Goal:** the KLN 89B can be released: under its own names, or as a first test version under the KLN 90B's.
 
 **This block has two parts that can be done apart, and its place in the order is not fixed.** The maintainer will
@@ -2897,6 +2922,8 @@ It checks:
   90B's identity.
 - **What must outlive the roadmap:** every rule and decision of this document that is still needed is in CLAUDE.md
   or in a document of `docs/`.
+- **The identity:** the first version keeps the KLN 90B's (session 22); the borrowed names are not findings, and
+  #595 is their issue.
 - **The documents:** CLAUDE.md, `docs/architecture.md`, the README and the font document say what the code does.
 
 **Done when:** the review is written as a dated record in `docs/`, every finding and every entry still in "Left
@@ -2918,14 +2945,11 @@ issue.
 
 What a session could not finish, under the session that will take it.
 
-**Session 22:**
+**No session (it was session 22's, which did not take it; the final review makes it an issue):**
 
 - A bulk `KLNFacilityRepository.addAll` for both units' restores: one insert into the k-d tree (`insertAll`) and one
   sync event for all the waypoints, instead of one of each per waypoint. The KLN 89's restore reads its slots in
   bit-reversed order to keep the tree from rebuilding, which a bulk insert makes unnecessary.
-- The bus topic `KLNfacilityrepo_sync` of the core's `KLNFacilityRepository`: two units in one aircraft would share
-  it and see each other's user waypoints. Decide with the unit's own identity whether the KLN 89 gets a topic of its
-  own.
 
 **After the first release, with the failure system:**
 
@@ -4118,3 +4142,13 @@ work in that area next, if one will.
       `afterPowerEvent`.
     - A pre-flight scan of the plan against its own Global Constraints found two move steps that edited comments, which
       a move may not; checking the plan before the build is cheaper than a squash that loses a rename.
+- **2026-12-12, session 22:** done without the identity change, which is issue #595: the first version of the KLN 89
+  keeps the KLN 90B's identity (the maintainer). The session took #578 in both units instead (the `panel.xml` keys
+  `LVarPrefix` and `FlightPlannerId`), added the sample `kln89/cfg/panel.xml`, rewrote the README for visitors, and
+  cut the CLAUDE.md files down to their rules, with reference files for the rest (block 22 names them). No developer
+  documentation, by the maintainer's word. Of "Left for later", the repository's bus topic went into #595 and the bulk
+  `addAll` stays for the final review. Learned:
+    - A sample file needs a test that changes each of its keys in the sample's own text: the first sample listed the
+      keys of computers that were not interfaced, which the unit reports as problems, and only the test said so.
+    - A constant that becomes a value read at boot moves the first write of whatever was built before the parse:
+      `Hardware` wrote its LVar in its constructor, before `panel.xml` was read.

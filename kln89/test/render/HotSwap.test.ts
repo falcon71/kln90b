@@ -10,7 +10,7 @@ import {showPage} from '../harness/waypointPages';
 import {setFlightplan} from '../harness/flightplan';
 import {approachWorld, setApproach} from '../harness/approaches';
 import {NavMode} from '@klncore/data/NavState';
-import {LVAR_DISABLE, LVAR_HSI_TF_FLAGS, LVAR_POWER, LVAR_RS232_OUTPUT_TRANSMITTED} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 
 // Hot swap (spec of session 9, section 7.2): L:KLN90B_Disabled takes the unit out of the aircraft without a power-off.
 // The poll of SimVarSync reads it every 100 ms, so each test advances 100 ms after setting it
@@ -40,7 +40,7 @@ function gpsWritesFrom(index: number): { name: string, value: unknown }[] {
 }
 
 async function setDisabled(unit: HeadlessUnit, disabled: boolean): Promise<void> {
-    coreSimEnv().sim.set(LVAR_DISABLE, 'bool', disabled);
+    coreSimEnv().sim.set(DEFAULT_LVARS.DISABLE, 'bool', disabled);
     await unit.advance(100);
 }
 
@@ -59,7 +59,7 @@ async function navigatingUnit(panelXml?: string) {
     directTo(booted.props, destination(HOME, 270, 1), zzsh());
     await booted.unit.ticks(8);
     expect(written('GPS WP NEXT ID')).toBe('ZZSH');
-    expect(written(LVAR_HSI_TF_FLAGS)).toBe(1);
+    expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(1);
     return booted;
 }
 
@@ -71,7 +71,7 @@ describe('hot swap', () => {
         await setDisabled(unit, true);
         expect(written('GPS OVERRIDDEN')).toBe(0);
         // A disabled unit keeps the value it had (spec of session 9, section 4.3)
-        expect(written(LVAR_RS232_OUTPUT_TRANSMITTED)).toBe(1);
+        expect(written(DEFAULT_LVARS.RS232_OUTPUT_TRANSMITTED)).toBe(1);
 
         const distances = writeCount('GPS WP DISTANCE');
         const page = mainPage(unit).getPage();
@@ -83,7 +83,7 @@ describe('hot swap', () => {
         unit.panel.power();
         unit.panel.inner(1);
         await unit.ticks(8);
-        expect(Boolean(coreSimEnv().sim.get(LVAR_POWER, 'bool'))).toBe(true);
+        expect(Boolean(coreSimEnv().sim.get(DEFAULT_LVARS.POWER, 'bool'))).toBe(true);
         expect(mainPage(unit).getPage()).toBe(page);
         expect(unit.screen.text()).toEqual(screen);
         expect(writeCount('GPS WP DISTANCE')).toBe(distances);
@@ -148,9 +148,9 @@ describe('hot swap', () => {
         coreSimEnv().sim.set('L:TEST_POWER', 'bool', false);
         await unit.advance(2000);
 
-        expect(written(LVAR_HSI_TF_FLAGS)).toBe(0);
+        expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(0);
         // A power change writes it false also while disabled, as the KLN 90B's TransmitterStatus
-        expect(written(LVAR_RS232_OUTPUT_TRANSMITTED)).toBe(0);
+        expect(written(DEFAULT_LVARS.RS232_OUTPUT_TRANSMITTED)).toBe(0);
         expect(writeCount('GPS OVERRIDDEN')).toBe(claims);
         expect(written('GPS OVERRIDDEN')).toBe(0);
         expect(gpsWritesFrom(from)).toEqual([]);

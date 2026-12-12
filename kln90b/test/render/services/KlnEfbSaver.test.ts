@@ -364,7 +364,7 @@ describe('KlnEfbSaver route contents', () => {
         expect(fplIdents(unit)).toEqual(['KAAA', 'KBBB']); // Not changed either, since nothing was built
     });
 
-    // The Hot Swapping wiki page ("Hot Swapping and Package Detection") and LVars.ts LVAR_DISABLE: a unit disabled for
+    // The Hot Swapping wiki page ("Hot Swapping and Package Detection") and LVars.ts DISABLE: a unit disabled for
     // hot swapping has handed its outputs to the GPS that replaced it, so that GPS answers the EFB, not the KLN (#353)
     it('leaves a route request unanswered while the unit is disabled for hot swapping (#353)', async () => {
         const unit = await bootUnit({facilities: [kaaa, kbbb], efb: true, storage: savedFlightplan(0, [kaaa, kbbb])});

@@ -10,7 +10,7 @@ import {testDatabase} from '../harness/navdata';
 import {POWER_ON_ROWS} from '../../src/pages/StartupTiming';
 import {NullPage} from '../../src/pages/NullPage';
 import {SelfTestPage} from '../../src/pages/startup/SelfTestPage';
-import {LVAR_ELECTRICITY_INDEX, LVAR_POWER, LVAR_SCAN} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 import {EVT_INNER_RIGHT, EVT_OUTER_RIGHT, EVT_POWER, EVT_SCAN_RIGHT} from '../../src/HEvents';
 
 afterEach(() => {
@@ -37,7 +37,7 @@ describe('the power knob', () => {
         await unit.ticks(4);
         expect(unit.screen.text()).toEqual([BLANK, BLANK, BLANK, BLANK]);
         expect(unit.screen.pageBarColumn()).toBeNull();
-        expect(lvar(LVAR_POWER)).toBe(false);
+        expect(lvar(DEFAULT_LVARS.POWER)).toBe(false);
     });
 
     it('starts the start-up when it is turned on: the screen stays dark, and the frame at NAV 1 follows the start-up pages', async () => {
@@ -46,7 +46,7 @@ describe('the power knob', () => {
         unit.panel.power();
         expect(unit.screen.text()).toEqual([BLANK, BLANK, BLANK, BLANK]);
         expect(unit.screen.pageBarColumn()).toBeNull();
-        expect(lvar(LVAR_POWER)).toBe(true);
+        expect(lvar(DEFAULT_LVARS.POWER)).toBe(true);
         await unit.ticks(4);
         expect(unit.screen.text()).toEqual([BLANK, BLANK, BLANK, BLANK]);
         await unit.advance(START_UP_MS - 1000);
@@ -70,7 +70,7 @@ describe('the power knob', () => {
         unit.panel.power();
         expect(unit.screen.text()).toEqual([BLANK, BLANK, BLANK, BLANK]);
         expect(unit.screen.pageBarColumn()).toBeNull();
-        expect(lvar(LVAR_POWER)).toBe(false);
+        expect(lvar(DEFAULT_LVARS.POWER)).toBe(false);
         await unit.ticks(4);
         expect(tick).not.toHaveBeenCalled();
         expect(unit.screen.text()).toEqual([BLANK, BLANK, BLANK, BLANK]);
@@ -162,7 +162,7 @@ describe('the aircraft\'s power', () => {
         await unit.advance(200);
         expectOff(unit);
         // The knob stays on: the power alone switched the unit
-        expect(lvar(LVAR_POWER)).toBe(true);
+        expect(lvar(DEFAULT_LVARS.POWER)).toBe(true);
 
         setSim('L:TEST_POWER', 1);
         await unit.advance(100);
@@ -189,14 +189,14 @@ describe('the aircraft\'s power', () => {
     it('the index override switches the circuit', async () => {
         const unit = await bootUnit({panelXml: electricityXml('L:TEST_BUS:1')});
         // The parser seeded the override with the index of panel.xml
-        expect(coreSimEnv().sim.get(LVAR_ELECTRICITY_INDEX, 'number')).toBe(1);
+        expect(coreSimEnv().sim.get(DEFAULT_LVARS.ELECTRICITY_INDEX, 'number')).toBe(1);
         setSim('L:TEST_BUS:1', 1);
         setSim('L:TEST_BUS:2', 0);
         unit.panel.power();
         await unit.advance(START_UP_MS);
         expect(mainPage(unit).getOverlayPage()).toBeInstanceOf(SelfTestPage);
 
-        coreSimEnv().sim.set(LVAR_ELECTRICITY_INDEX, 'number', 2);
+        coreSimEnv().sim.set(DEFAULT_LVARS.ELECTRICITY_INDEX, 'number', 2);
         await unit.advance(1400);
         expect(mainPage(unit).getOverlayPage()).toBeInstanceOf(SelfTestPage);
         await unit.advance(200);
@@ -266,7 +266,7 @@ describe('input the unit does not take', () => {
             [`Event ${EVT_POWER} ignored, the page manager is not initialized`],
             [`Event ${EVT_OUTER_RIGHT} ignored, the page manager is not initialized`],
         ]);
-        expect(lvar(LVAR_POWER)).toBe(false);
+        expect(lvar(DEFAULT_LVARS.POWER)).toBe(false);
 
         unit.panel.outer(1);
         unit.panel.inner(-1);
@@ -296,10 +296,10 @@ describe('the inner knob pulled out', () => {
         unit.core.bus.getSubscriber<HEvent>().on('hEvent').handle(e => events.push(e));
 
         unit.panel.pullScan();
-        expect(lvar(LVAR_SCAN)).toBe(true);
+        expect(lvar(DEFAULT_LVARS.SCAN)).toBe(true);
         unit.panel.inner(1);
         unit.panel.pushScan();
-        expect(lvar(LVAR_SCAN)).toBe(false);
+        expect(lvar(DEFAULT_LVARS.SCAN)).toBe(false);
         unit.panel.inner(1);
         // EVT_SCAN itself reaches the bus too, as every H event does
         expect(events.filter(e => e === EVT_SCAN_RIGHT || e === EVT_INNER_RIGHT)).toEqual([EVT_SCAN_RIGHT, EVT_INNER_RIGHT]);
@@ -310,9 +310,9 @@ describe('the inner knob pulled out', () => {
         const unit = await bootUnit();
         unit.panel.pullScan();
         unit.panel.pullScan();
-        expect(lvar(LVAR_SCAN)).toBe(true);
+        expect(lvar(DEFAULT_LVARS.SCAN)).toBe(true);
         unit.panel.pushScan();
         unit.panel.pushScan();
-        expect(lvar(LVAR_SCAN)).toBe(false);
+        expect(lvar(DEFAULT_LVARS.SCAN)).toBe(false);
     });
 });

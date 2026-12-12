@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
+/// <reference types="node" />
+import {readFileSync} from 'node:fs';
 import {beforeEach, describe, expect, it} from 'vitest';
 import {coreSimEnv} from '@klncore/testing/sim/install';
-import {Approval, INSTRUMENT_NAME, isBaroTransmitted, KLN89BPlaneSettingsParser} from '../../../src/settings/KLN89BPlaneSettings';
+import {Approval, INSTRUMENT_NAME, isBaroTransmitted, KLN89BPlaneSettings, KLN89BPlaneSettingsParser} from '../../../src/settings/KLN89BPlaneSettings';
 import {saveKey} from '../../../src/settings/KLN89BUserSettings';
-import {LVAR_ELECTRICITY_INDEX, LVAR_GPS_SIMVARS, LVAR_HEADING_INPUT, LVAR_OBS_SOURCE} from '../../../src/LVars';
+import {DEFAULT_LVARS} from '../../../src/LVars';
 
 /** A panel.xml document with one instrument of the given name and the given keys (XML text) */
 function panelXml(name: string, keys: string): Document {
@@ -23,6 +25,8 @@ describe('KLN89BPlaneSettingsParser', () => {
         const parser = new KLN89BPlaneSettingsParser();
         const defaults = {
             approval: Approval.Approach,
+            lvars: DEFAULT_LVARS,
+            flightPlannerId: 'kln89',
             input: {
                 altimeterInterfaced: true,
                 obsSource: 1,
@@ -71,28 +75,28 @@ describe('KLN89BPlaneSettingsParser', () => {
 
     it('seeds the index override with the index of Input.ElectricitySimVar, as a number', () => {
         new KLN89BPlaneSettingsParser().parsePlaneSettings(panelXml('KLN89', '<Input><ElectricitySimVar>ELECTRICAL MAIN BUS VOLTAGE:1</ElectricitySimVar></Input>'));
-        expect(coreSimEnv().sim.lastWrite(LVAR_ELECTRICITY_INDEX)!.value).toBe(1);
+        expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.ELECTRICITY_INDEX)!.value).toBe(1);
     });
 
     it('writes no index override for a name without an index, nor without the key', () => {
         const parser = new KLN89BPlaneSettingsParser();
         parser.parsePlaneSettings(panelXml('KLN89', '<Input><ElectricitySimVar>L:MY_AVIONICS_BUS</ElectricitySimVar></Input>'));
         parser.parsePlaneSettings(panelXml('KLN89', ''));
-        expect(coreSimEnv().sim.lastWrite(LVAR_ELECTRICITY_INDEX)).toBeUndefined();
+        expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.ELECTRICITY_INDEX)).toBeUndefined();
     });
 
     it('seeds the overrides of the course source and the GPS SimVars with Input.ObsSource and Output.WriteGPSSimVars', () => {
         const parser = new KLN89BPlaneSettingsParser();
         parser.parsePlaneSettings(panelXml('KLN89', '<Input><ObsSource>2</ObsSource></Input><Output><WriteGPSSimVars>false</WriteGPSSimVars></Output>'));
-        expect(coreSimEnv().sim.lastWrite(LVAR_OBS_SOURCE)!.value).toBe(2);
-        expect(coreSimEnv().sim.lastWrite(LVAR_GPS_SIMVARS)!.value).toBe(0);
+        expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.OBS_SOURCE)!.value).toBe(2);
+        expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.GPS_SIMVARS)!.value).toBe(0);
         parser.parsePlaneSettings(panelXml('KLN89', '<Input><ObsSource>0</ObsSource></Input>'));
-        expect(coreSimEnv().sim.lastWrite(LVAR_OBS_SOURCE)!.value).toBe(0);
-        expect(coreSimEnv().sim.lastWrite(LVAR_GPS_SIMVARS)!.value).toBe(1);
+        expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.OBS_SOURCE)!.value).toBe(0);
+        expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.GPS_SIMVARS)!.value).toBe(1);
         // The defaults are seeded too
         parser.parsePlaneSettings(null);
-        expect(coreSimEnv().sim.lastWrite(LVAR_OBS_SOURCE)!.value).toBe(1);
-        expect(coreSimEnv().sim.lastWrite(LVAR_GPS_SIMVARS)!.value).toBe(1);
+        expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.OBS_SOURCE)!.value).toBe(1);
+        expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.GPS_SIMVARS)!.value).toBe(1);
     });
 
     it('reads Approval: VFR, EnRoute and Approach', () => {
@@ -194,9 +198,9 @@ describe('KLN89BPlaneSettingsParser, the keys of session 16', () => {
 
     it('seeds L:KLN90B_HeadingInput with the live flag', () => {
         parse('<Airdata><IsInterfaced>true</IsInterfaced></Airdata><HeadingInput>true</HeadingInput>');
-        expect(coreSimEnv().sim.lastWrite(LVAR_HEADING_INPUT)!.value).toBe(1);
+        expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.HEADING_INPUT)!.value).toBe(1);
         parse('<HeadingInput>true</HeadingInput>');
-        expect(coreSimEnv().sim.lastWrite(LVAR_HEADING_INPUT)!.value).toBe(0);
+        expect(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.HEADING_INPUT)!.value).toBe(0);
     });
 
     it('fuel keys without IsInterfaced are a problem (a call of the KLN 89, design 13)', () => {
@@ -267,5 +271,104 @@ describe('KLN89BPlaneSettingsParser, the keys of session 16', () => {
 describe('saveKey', () => {
     it('starts with the prefix of the KLN 89 and ends with the profile', () => {
         expect(saveKey('TT:ATCCOM.AC_MODEL_C172')).toBe('KLN89.TT:ATCCOM.AC_MODEL_C172.profile_1');
+    });
+
+    // #578: an aircraft that takes either KLN unit as an attachment gives both one prefix and one planner id
+    describe('LVarPrefix and FlightPlannerId (#578)', () => {
+        it('names every LVar with the prefix of LVarPrefix and seeds the runtime overrides under it', () => {
+            const sim = coreSimEnv().sim;
+            sim.reset(); // The writes of the tests before
+            const settings = new KLN89BPlaneSettingsParser().parsePlaneSettings(panelXml('KLN89',
+                '<LVarPrefix>GPS_</LVarPrefix><Input><ObsSource>2</ObsSource><ElectricitySimVar>CIRCUIT ON:3</ElectricitySimVar></Input>'));
+
+            expect(Object.values(settings.lvars).every(name => name.startsWith('L:GPS_'))).toBe(true);
+            expect(settings.lvars.POWER).toBe('L:GPS_Power');
+            expect(sim.lastWrite('L:GPS_ObsSource')!.value).toBe(2);
+            expect(sim.lastWrite('L:GPS_WriteGpsSimvars')!.value).toBe(1);
+            expect(sim.lastWrite('L:GPS_HeadingInput')!.value).toBe(0);
+            expect(sim.lastWrite('L:GPS_ElectricitySimVarIndex')!.value).toBe(3);
+            expect(sim.writes.filter(w => w.name.startsWith('L:KLN90B_'))).toEqual([]);
+        });
+
+        it('takes the planner id of FlightPlannerId', () => {
+            expect(new KLN89BPlaneSettingsParser().parsePlaneSettings(panelXml('KLN89', '<FlightPlannerId>gps</FlightPlannerId>')).flightPlannerId).toBe('gps');
+        });
+
+        it.each(['MY PREFIX', 'L:GPS_', 'GPS-', ''])('rejects the prefix "%s" and keeps the default', prefix => {
+            const parser = new KLN89BPlaneSettingsParser();
+            const settings = parser.parsePlaneSettings(panelXml('KLN89', `<LVarPrefix>${prefix}</LVarPrefix>`));
+
+            expect(settings.lvars).toEqual(DEFAULT_LVARS);
+            expect(parser.problems).toEqual([`LVarPrefix: "${prefix}" is not a name of letters, digits and _. The default KLN90B_ is used.`]);
+        });
+
+        it('rejects a planner id that is no name and keeps the default', () => {
+            const parser = new KLN89BPlaneSettingsParser();
+            const settings = parser.parsePlaneSettings(panelXml('KLN89', '<FlightPlannerId>my plan</FlightPlannerId>'));
+
+            expect(settings.flightPlannerId).toBe('kln89');
+            expect(parser.problems).toEqual(['FlightPlannerId: "my plan" is not a name of letters, digits and _. The default kln89 is used.']);
+        });
+    });
+
+    // cfg/panel.xml is the sample for aircraft developers: every key with its default, but for the electricity
+    describe('the sample cfg/panel.xml', () => {
+        const sample = readFileSync('cfg/panel.xml', 'utf8');
+        const parseSample = (text: string) => {
+            const parser = new KLN89BPlaneSettingsParser();
+            return {parser, settings: parser.parsePlaneSettings(new DOMParser().parseFromString(text, 'text/xml'))};
+        };
+
+        it('parses without a problem to the defaults, except the electricity SimVar', () => {
+            const defaults = new KLN89BPlaneSettingsParser().parsePlaneSettings(null);
+            const {parser, settings} = parseSample(sample);
+
+            expect(parser.problems).toEqual([]);
+            expect(settings).toEqual({...defaults, input: {...defaults.input, electricitySimVar: 'CIRCUIT ON:1'}});
+        });
+
+        // A default in the sample passes the test above even when its tag is misspelled, so each key is changed in the
+        // sample's own text to a value that is not its default, and must then arrive
+        it.each([
+            ['<Approval>Approach</Approval>', '<Approval>VFR</Approval>', (s: KLN89BPlaneSettings) => s.approval, Approval.VFR],
+            ['<LVarPrefix>KLN90B_</LVarPrefix>', '<LVarPrefix>GPS_</LVarPrefix>', (s: KLN89BPlaneSettings) => s.lvars.POWER, 'L:GPS_Power'],
+            ['<FlightPlannerId>kln89</FlightPlannerId>', '<FlightPlannerId>gps</FlightPlannerId>', (s: KLN89BPlaneSettings) => s.flightPlannerId, 'gps'],
+            ['<AltimeterInterfaced>true</AltimeterInterfaced>', '<AltimeterInterfaced>false</AltimeterInterfaced>', (s: KLN89BPlaneSettings) => s.input.altimeterInterfaced, false],
+            ['<ObsSource>1</ObsSource>', '<ObsSource>2</ObsSource>', (s: KLN89BPlaneSettings) => s.input.obsSource, 2],
+            ['<BusVoltageSimVar>ELECTRICAL MAIN BUS VOLTAGE</BusVoltageSimVar>', '<BusVoltageSimVar>L:BUS</BusVoltageSimVar>', (s: KLN89BPlaneSettings) => s.input.busVoltageSimVar, 'L:BUS'],
+            ['<BusVoltageAlert>10</BusVoltageAlert>', '<BusVoltageAlert>24</BusVoltageAlert>', (s: KLN89BPlaneSettings) => s.input.busVoltageAlert, 24],
+            ['<BusVoltageAlertDelay>15</BusVoltageAlertDelay>', '<BusVoltageAlertDelay>5</BusVoltageAlertDelay>', (s: KLN89BPlaneSettings) => s.input.busVoltageAlertDelay, 5],
+            ['<AltitudeAlertEnabled>false</AltitudeAlertEnabled>', '<AltitudeAlertEnabled>true</AltitudeAlertEnabled>', (s: KLN89BPlaneSettings) => s.output.altitudeAlertEnabled, true],
+            ['<WriteGPSSimVars>true</WriteGPSSimVars>', '<WriteGPSSimVars>false</WriteGPSSimVars>', (s: KLN89BPlaneSettings) => s.output.writeGPSSimVars, false],
+        ] as const)('carries the key %s', (tag, changed, read, expected) => {
+            expect(sample.split(tag).length - 1).toBe(1);
+            expect(read(parseSample(sample.replace(tag, changed)).settings)).toBe(expected);
+        });
+
+        it('carries the keys of the air data computer, the heading and the fuel computer', () => {
+            // The sample keeps the keys of a computer in a comment, since the unit reports them without the computer. The
+            // comment's two lines are taken away, which leaves the keys with their explanations as text between them
+            const open = /^ *<!-- Only with IsInterfaced true; the unit reports the keys? otherwise\r?\n/gm;
+            const close = /^ *-->\r?\n/gm;
+            expect(sample.match(open)).toHaveLength(2);
+            expect(sample.match(close)).toHaveLength(2);
+            const change = (text: string, from: string, to: string) => {
+                expect(text.split(from).length - 1).toBe(1);
+                return text.replace(from, to);
+            };
+            let text = sample.replace(open, '').replace(close, '').replace(/<IsInterfaced>false<\/IsInterfaced>/g, '<IsInterfaced>true</IsInterfaced>');
+            text = change(text, '<HeadingInput>false</HeadingInput>', '<HeadingInput>true</HeadingInput>');
+            text = change(text, '<BaroSource>0</BaroSource>', '<BaroSource>2</BaroSource>');
+            text = change(text, '<Unit>GAL</Unit>', '<Unit>LB</Unit>');
+            text = change(text, '<Type>Avgas</Type>', '<Type>JetA1</Type>');
+            text = change(text, '<FOBTransmitted>true</FOBTransmitted>', '<FOBTransmitted>false</FOBTransmitted>');
+            text = change(text, '<FuelUsedTransmitted>true</FuelUsedTransmitted>', '<FuelUsedTransmitted>false</FuelUsedTransmitted>');
+            const {parser, settings} = parseSample(text);
+
+            expect(parser.problems).toEqual([]);
+            expect(settings.input.airdata).toEqual({isInterfaced: true, baroSource: 2});
+            expect(settings.input.headingInput).toBe(true);
+            expect(settings.input.fuelComputer).toEqual({isInterfaced: true, unit: 'LB', type: 'JetA1', fobTransmitted: false, fuelUsedTransmitted: false, fullFuel: 100});
+        });
     });
 });

@@ -49,6 +49,12 @@ included.
 Every LVar has the KLN 90B's name of it and is named in `src/LVars.ts`. The tables say where the KLN 89's value
 differs from the KLN 90B's.
 
+**The prefix `KLN90B_` is the default of the `panel.xml` key `LVarPrefix`** (#578, as on the KLN 90B): with another
+prefix every LVar below is `L:<prefix><name>`, `L:GPS_Power` for the prefix `GPS_`, and the unit reads and writes
+none under `KLN90B_`. An aircraft that takes either KLN unit as an attachment gives both one prefix and reads them by
+one set of names; an aircraft that hot swaps the two keeps a prefix per unit. This document names the LVars with the
+default prefix.
+
 ### Written by the unit
 
 | LVar | Unit | Meaning |
@@ -229,7 +235,8 @@ does not sequence in OBS mode, so the active waypoint stays until the pilot chan
 ## The flight planner `kln89`
 
 The unit mirrors FPL 0 into a flight planner of the SDK, so that a moving map or other avionics of the aircraft can
-read the route it flies: `FlightPlanner.getPlanner('kln89', bus)`. The layout is the KLN 90B's (its wiki's page on
+read the route it flies: `FlightPlanner.getPlanner('kln89', bus)`. The id `kln89` is the default of the `panel.xml`
+key `FlightPlannerId` (#578, as on the KLN 90B, whose default is `kln90b`). The layout is the KLN 90B's (its wiki's page on
 accessing the flight plan), under the KLN 89's own id: an aircraft built for the KLN 90B reads the KLN 89 by changing
 only the id. The content is what the real unit's general RS-232 output (P891-2, IM 2-4) sends as its flight plan,
 which IM A-11 to A-13 describe: in Leg mode at most 25 waypoints, nothing after a fence, and with a DME arc only the
@@ -254,7 +261,7 @@ waypoints after it; nothing in OBS mode. In the planner:
 - **The gates:** **only with `Output.WriteGPSSimVars`** (`L:KLN90B_WriteGpsSimvars` at runtime); without it the unit
   never touches the planner, not even to empty it. While the unit is off both plans are empty. While it is disabled
   for hot swapping it writes nothing, and the put-back writes it once. The KLN 89's data output cannot fail.
-- **The planner `kln90b`** is not created by the KLN 89.
+- **The planner `kln90b`** is not created by the KLN 89, unless `FlightPlannerId` names it.
 
 ## The EFB route
 
@@ -291,11 +298,15 @@ every key has its default. A dotted key is a nested element: `Input.ElectricityS
 `<Input><ElectricitySimVar>…</ElectricitySimVar></Input>`. A rejected value gets its default and is listed on an error
 page at the start.
 
+[cfg/panel.xml](../cfg/panel.xml) is the sample with every key and its default. In short:
+
 ```xml
 <PlaneHTMLConfig>
     <Instrument>
         <Name>KLN89</Name>
         <Approval>Approach</Approval>
+        <LVarPrefix>KLN90B_</LVarPrefix>
+        <FlightPlannerId>kln89</FlightPlannerId>
         <Input>
             <AltimeterInterfaced>true</AltimeterInterfaced>
             <ObsSource>1</ObsSource>
@@ -321,6 +332,8 @@ page at the start.
 | Key | Values | Default | Meaning |
 |---|---|---|---|
 | `Approval` | `VFR`, `EnRoute`, `Approach` | `Approach` | What the unit is approved for (1-2). The real unit's factory setting is VFR |
+| `LVarPrefix` | letters, digits and `_` | `KLN90B_` | The prefix of every LVar of the unit (#578): `L:<prefix>Power` and so on. Fictional. The KLN 90B has the same key |
+| `FlightPlannerId` | letters, digits and `_` | `kln89` | The id of the SDK flight planner that mirrors FPL 0 (#578). Fictional. The KLN 90B has the same key, with the default `kln90b` |
 | `Input.AltimeterInterfaced` | `true`, `false` | `true` | Whether an encoding altimeter is connected |
 | `Input.ObsSource` | 0, 1, 2 | 1 | Which indicator's selected course the unit reads; 0 is none. `L:KLN90B_ObsSource` overrides it |
 | `Input.ElectricitySimVar` | a SimVar name | empty | The bool SimVar of the aircraft's power (IM 1-1, 2-7). Empty: the unit follows only its knob. A name ending in `:<index>` takes the index from `L:KLN90B_ElectricitySimVarIndex` |

@@ -3,6 +3,8 @@
         <Name>KLN90B</Name>
         <!-- An invalid value is not used: the unit falls back to the default and lists the value on a message at start-up -->
         <VFROnly>false</VFROnly> <!-- true, if this instrument is not rated for IFR -->
+        <LVarPrefix>KLN90B_</LVarPrefix> <!-- The prefix of every LVar of the unit: L:KLN90B_Power becomes L:<LVarPrefix>Power, and so on for all of them. Letters, digits and _ only. For an aircraft that takes the KLN 90B or the KLN 89 as an attachment and reads both by the same names. The comments in this file name the LVars with the default prefix -->
+        <FlightPlannerId>kln90b</FlightPlannerId> <!-- The id of the Working Title flight planner that mirrors FPL 0. Letters, digits and _ only -->
         <Input>
             <AltimeterInterfaced>true</AltimeterInterfaced> <!-- true if the altimeter is interfaced via gray code. Required for IFR. Irrelevant when Airdata.IsInterfaced is set to true  -->
             <ObsSource>1</ObsSource> <!-- 0 to disable, otherwise 1 or 2. Required for approach approval. Synced with L:KLN90B_ObsSource -->

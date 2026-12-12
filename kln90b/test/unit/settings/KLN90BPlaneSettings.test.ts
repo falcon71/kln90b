@@ -3,6 +3,7 @@
 import {readFileSync} from 'node:fs';
 import {beforeEach, describe, expect, it} from 'vitest';
 import {KLN90BPlaneSettingsParser, KLN90PlaneSettings} from '../../../src/settings/KLN90BPlaneSettings';
+import {DEFAULT_FLIGHT_PLANNER_ID, DEFAULT_LVARS, lvarNames} from '../../../src/LVars';
 import {simEnv} from '../../harness/sim/install';
 
 /**
@@ -15,6 +16,8 @@ const sample = readFileSync('cfg/panel.xml', 'utf8');
 
 const DEFAULTS = {
     takeHomeMode: false, basePath: 'html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B', debugMode: false, vfrOnly: false,
+        lvars: DEFAULT_LVARS,
+        flightPlannerId: DEFAULT_FLIGHT_PLANNER_ID,
     input: {
         altimeterInterfaced: true, obsSource: 1, headingInput: false, headingSimVar: 'PLANE HEADING DEGREES GYRO', electricitySimVar: '',
         airdata: {isInterfaced: false, baroSource: 0, interface: 'RS232'},
@@ -398,5 +401,62 @@ describe('panel.xml parser', () => {
     // omits the key gets no altitude alerter, and SET 9 shows FEATURE DISABLED
     it('defaults AltitudeAlertEnabled to false (#141)', () => {
         expect(parse('<PlaneHTMLConfig></PlaneHTMLConfig>').output.altitudeAlertEnabled).toBe(false);
+    });
+
+    // #578: an aircraft that takes either KLN unit as an attachment gives both one prefix and one planner id. The
+    // expected names are literals: lvarNames would move with a bug in itself
+    describe('LVarPrefix and FlightPlannerId (#578)', () => {
+        it('names every LVar with the default prefix KLN90B_ and the planner kln90b without the keys', () => {
+            const settings = parse(kln(''));
+
+            expect(settings.flightPlannerId).toBe('kln90b');
+            expect(Object.values(settings.lvars).every(name => name.startsWith('L:KLN90B_'))).toBe(true);
+            expect(settings.lvars.POWER).toBe('L:KLN90B_Power');
+            expect(settings.lvars.GPS_WP_BEARING).toBe('L:KLN90B_GPS_WP_BEARING');
+        });
+
+        it('names every LVar with the prefix of LVarPrefix, the suffixes unchanged', () => {
+            const custom = parse(kln('<LVarPrefix>GPS_</LVarPrefix>')).lvars;
+
+            const suffixes = (names: object, prefix: string) => Object.entries(names).map(([key, name]) => {
+                expect(name.startsWith(prefix)).toBe(true);
+                return [key, name.slice(prefix.length)];
+            });
+            expect(suffixes(custom, 'L:GPS_')).toEqual(suffixes(DEFAULT_LVARS, 'L:KLN90B_'));
+            expect(custom.POWER).toBe('L:GPS_Power');
+            expect(custom.DISABLE).toBe('L:GPS_Disabled');
+        });
+
+        it('seeds the runtime overrides under the prefix and leaves the default names alone', () => {
+            parse(kln('<LVarPrefix>GPS_</LVarPrefix><Input><ObsSource>2</ObsSource><ElectricitySimVar>CIRCUIT ON:3</ElectricitySimVar></Input>'));
+            const sim = simEnv().sim;
+
+            expect(sim.lastWrite('L:GPS_ObsSource')!.value).toBe(2);
+            expect(sim.lastWrite('L:GPS_ObsTarget')!.value).toBe(0);
+            expect(sim.lastWrite('L:GPS_HeadingInput')!.value).toBe(0);
+            expect(sim.lastWrite('L:GPS_WriteGpsSimvars')!.value).toBe(1);
+            expect(sim.lastWrite('L:GPS_ElectricitySimVarIndex')!.value).toBe(3);
+            expect(sim.writes.filter(w => w.name.startsWith('L:KLN90B_'))).toEqual([]);
+        });
+
+        it('takes the planner id of FlightPlannerId', () => {
+            expect(parse(kln('<FlightPlannerId>gps</FlightPlannerId>')).flightPlannerId).toBe('gps');
+        });
+
+        it.each(['MY PREFIX', 'L:GPS_', 'GPS-', ''])('rejects the prefix "%s" and keeps the default', prefix => {
+            const parser = new KLN90BPlaneSettingsParser();
+            const settings = parser.parsePlaneSettings(new DOMParser().parseFromString(kln(`<LVarPrefix>${prefix}</LVarPrefix>`), 'text/xml'));
+
+            expect(settings.lvars).toEqual(DEFAULT_LVARS);
+            expect(parser.problems).toEqual([`LVarPrefix: "${prefix}" is not a name of letters, digits and _. The default KLN90B_ is used.`]);
+        });
+
+        it('rejects a planner id that is no name and keeps the default', () => {
+            const parser = new KLN90BPlaneSettingsParser();
+            const settings = parser.parsePlaneSettings(new DOMParser().parseFromString(kln('<FlightPlannerId>my plan</FlightPlannerId>'), 'text/xml'));
+
+            expect(settings.flightPlannerId).toBe('kln90b');
+            expect(parser.problems).toEqual(['FlightPlannerId: "my plan" is not a name of letters, digits and _. The default kln90b is used.']);
+        });
     });
 });

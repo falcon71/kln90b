@@ -61,7 +61,6 @@ import {PowerEvent, PowerEventData} from "@klncore/PowerEvent";
 import {MessageHandler, OneTimeMessage} from "@klncore/data/MessageHandler";
 import {restoreLastActiveWaypoint} from "@klncore/data/flightplan/LastActiveWaypoint";
 import {INSTRUMENT_PATH} from "./BorrowedIdentity";
-import {LVAR_POWER} from "./LVars";
 import {VERSION} from "./Version";
 import {
     EVT_CLR,
@@ -429,6 +428,7 @@ export class KLN89BCore {
     private async asyncInit(xmlConfig: Document | null): Promise<void> {
         const planeSettingsParser = new KLN89BPlaneSettingsParser();
         const planeSettings = planeSettingsParser.parsePlaneSettings(xmlConfig);
+        this.hardware.setLVars(planeSettings.lvars);
 
         this.pageManager.Init(this.bus);
         //The page that shows the problems exists only after Init
@@ -472,7 +472,7 @@ export class KLN89BCore {
         //The sensors of the core's navigation engine: the receiver, the indicator's course and the air data in, the GPS
         //SimVars out (spec of session 8a, section 7.1), each through the port of its interface (spec of session 9, section
         //4). The outputs claim the GPS and write their null state at the boot and at every power change
-        const navOutputs = new KLN89BNavOutputs(this.bus, interconnect, this.hardware);
+        const navOutputs = new KLN89BNavOutputs(this.bus, interconnect, this.hardware, planeSettings.lvars);
         //The tone generator of the core. The sim has no sound of the unit's own: the aircraft's sound.xml plays the tones
         this.audioGenerator = new AudioGenerator(this.bus, {
             alertingInstalled: planeSettings.output.altitudeAlertEnabled,
@@ -513,7 +513,7 @@ export class KLN89BCore {
             userSettings: userSettingManager,
             events: {toggle: EVT_POWER, on: EVT_POWER_ON, off: EVT_POWER_OFF},
             //The position of the power knob, borrowed for an aircraft built for the KLN 90B (LVars.ts)
-            powerLVar: LVAR_POWER,
+            powerLVar: planeSettings.lvars.POWER,
             //Nothing fails before the failure system comes, after the first release (kln89/CLAUDE.md)
             batteryFailed: () => false,
             //The power supply calls back from its handler of the bus, and the bus only logs what a handler throws, so
@@ -653,7 +653,7 @@ export class KLN89BCore {
         //activeWaypointChanged writes the planner (the course laid at OBS, the Direct To or the plan's leg back at Leg).
         //Without an active waypoint, while FPL 0 has fewer than two legs or two of the same waypoint, NavCalculator
         //publishes it at every calculation, and the planner is written again each time (#593)
-        const plannerSync = new WTFlightplanSync(this.bus, facilityLoader, "kln89", memory.nav.activeWaypoint, {
+        const plannerSync = new WTFlightplanSync(this.bus, facilityLoader, planeSettings.flightPlannerId, memory.nav.activeWaypoint, {
             writesGpsSimVars: () => interconnect.writesGpsSimVars,
             isSending: () => this.powerSupply!.isPoweredOn(),
             isDisabled: () => this.hardware.isDisabled,

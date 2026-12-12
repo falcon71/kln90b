@@ -5,7 +5,7 @@ import {Screen} from '../render/screen';
 import {HEADING_INPUT, panelXml} from '../panelXml';
 import {Aircraft, AircraftInit, AircraftOptions} from '@klncore/testing/flight/Aircraft';
 import {coupledAutopilot, Pilot} from '@klncore/testing/flight/pilots';
-import {LVAR_ROLL_COMMAND} from '../../../src/LVars';
+import {DEFAULT_LVARS} from '../../../src/LVars';
 import {World} from '@klncore/testing/flight/World';
 import {distanceNm, LatLon} from '@klncore/testing/flight/geo';
 import {FlightRecorder} from '@klncore/testing/flight/Recorder';
@@ -100,7 +100,7 @@ export class Flight {
             facilities: world.all(), airspaces: world.airspaces(), position: {lat: aircraft.lat, lon: aircraft.lon}, altitudeFt: aircraft.altitudeFt,
             magvar: (lat, lon) => world.magvar(lat, lon),
         });
-        const flight = new Flight(unit, world, new Aircraft(aircraft, aircraftOptions), pilot ?? coupledAutopilot(LVAR_ROLL_COMMAND));
+        const flight = new Flight(unit, world, new Aircraft(aircraft, aircraftOptions), pilot ?? coupledAutopilot(DEFAULT_LVARS.ROLL_COMMAND));
         flight.installBuiltInMonitors();
         flight.installLoops();
         onTestFailed(() => {
