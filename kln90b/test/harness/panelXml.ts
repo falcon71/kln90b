@@ -5,7 +5,7 @@
  * therefore a closed list, and test/unit/harness/panelXml.test.ts parses each one.
  */
 export const PANEL_KEYS = [
-    'TakeHomeMode', 'BasePath', 'VFROnly',
+    'TakeHomeMode', 'BasePath', 'VFROnly', 'LVarPrefix', 'FlightPlannerId',
     'Input.AltimeterInterfaced', 'Input.ObsSource', 'Input.HeadingInput', 'Input.ElectricitySimVar',
     'Input.Airdata.IsInterfaced', 'Input.Airdata.BaroSource',
     'Input.FuelComputer.IsInterfaced', 'Input.FuelComputer.Unit', 'Input.FuelComputer.Type',

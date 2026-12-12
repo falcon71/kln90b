@@ -1,3 +1,4 @@
+import {DEFAULT_FLIGHT_PLANNER_ID, DEFAULT_LVARS} from "../../../src/LVars";
 import {describe, expect, it} from 'vitest';
 import {FAILURE_CATALOG, FailureKey, failureSettingName} from '../../../src/failures/FailureCatalog';
 import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../../../src/settings/KLN90BPlaneSettings';
@@ -6,6 +7,8 @@ import {DataInterface, KLN90PlaneSettings, ObsInterface, RmiInterface} from '../
 function plane(change: (s: KLN90PlaneSettings) => void = () => undefined): KLN90PlaneSettings {
     const s: KLN90PlaneSettings = {
         takeHomeMode: false, basePath: '', debugMode: false, vfrOnly: false,
+        lvars: DEFAULT_LVARS,
+        flightPlannerId: DEFAULT_FLIGHT_PLANNER_ID,
         input: {
             altimeterInterfaced: true, obsSource: 1, headingInput: false, headingSimVar: '', electricitySimVar: '',
             airdata: {isInterfaced: false, baroSource: 0, interface: DataInterface.RS232},

@@ -14,7 +14,7 @@ import {pageMask, pageRows, showPage} from '../harness/waypointPages';
 import {mainPage} from '../harness/pages';
 import {mapRows, part} from '../harness/render/map';
 import {isPilotDirectTo} from '../../src/data/PilotDirectTo';
-import {LVAR_HSI_TF_FLAGS} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 import {DirectToPage} from '../../src/pages/DirectToPage';
 import {Nav4Page} from '../../src/pages/Nav4Page';
 
@@ -116,7 +116,7 @@ function turnStarted(flight: Flight): boolean {
 
 /** The TO/FROM output, L:KLN90B_HSI_TF_FLAGS: 1 TO, 2 FROM, -1 neither, 0 flagged (data/ToFromOutput.ts) */
 function toFromOutput(): number {
-    return Number(coreSimEnv().sim.lastWrite(LVAR_HSI_TF_FLAGS)?.value ?? NaN);
+    return Number(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.HSI_TF_FLAGS)?.value ?? NaN);
 }
 
 /** The tangent of the arc at a point on it, flown counterclockwise: the course to AUW plus 90 */

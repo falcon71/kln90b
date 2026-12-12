@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {poweredUnit, startedUnit} from '../harness/pages';
 import {CALC_TICK} from '../harness/nearest';
-import {LVAR_GPS_WP_BEARING, LVAR_HSI_TF_FLAGS, LVAR_MSG_LIGHT, LVAR_WPT_LIGHT} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 import {HeadlessUnit} from '../harness/boot';
 import {SelfTestPage} from '../../src/pages/startup/SelfTestPage';
 import {InitializationPage} from '../../src/pages/startup/InitializationPage';
@@ -211,11 +211,11 @@ describe('the self test on the outputs (3-3; IM 2-66 to 2-68; spec of session 9,
         expect(written('GPS WP CROSS TRK')! / METERS_PER_NM).toBeCloseTo(2.5, 2);
         expect(written('GPS CDI SCALING')! / METERS_PER_NM).toBeCloseTo(5, 6);
         //DTK 315 against the bearing 130: FROM
-        expect(written(LVAR_HSI_TF_FLAGS)).toBe(2);
-        expect(written(LVAR_GPS_WP_BEARING)! * 180 / Math.PI).toBeCloseTo(130, 6);
+        expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(2);
+        expect(written(DEFAULT_LVARS.GPS_WP_BEARING)! * 180 / Math.PI).toBeCloseTo(130, 6);
         expect(written('GPS APPROACH MODE')).toBe(3);
-        expect(await writesPerTick(unit, LVAR_MSG_LIGHT, 4)).toEqual([[1], [1], [1], [1]]);
-        expect(await writesPerTick(unit, LVAR_WPT_LIGHT, 4)).toEqual([[1], [1], [1], [1]]);
+        expect(await writesPerTick(unit, DEFAULT_LVARS.MSG_LIGHT, 4)).toEqual([[1], [1], [1], [1]]);
+        expect(await writesPerTick(unit, DEFAULT_LVARS.WPT_LIGHT, 4)).toEqual([[1], [1], [1], [1]]);
         expect(unit.errors).toEqual([]);
     });
 
@@ -230,8 +230,8 @@ describe('the self test on the outputs (3-3; IM 2-66 to 2-68; spec of session 9,
         await unit.ticks(2 * CALC_TICK);
         expect(written('GPS APPROACH MODE')).toBe(0);
         expect(written('GPS WP DISTANCE')).toBe(0);
-        expect(written(LVAR_MSG_LIGHT)).toBe(0);
-        expect(written(LVAR_WPT_LIGHT)).toBe(0);
+        expect(written(DEFAULT_LVARS.MSG_LIGHT)).toBe(0);
+        expect(written(DEFAULT_LVARS.WPT_LIGHT)).toBe(0);
         expect(unit.errors).toEqual([]);
     });
 
@@ -242,8 +242,8 @@ describe('the self test on the outputs (3-3; IM 2-66 to 2-68; spec of session 9,
         const modes = coreSimEnv().sim.writes.filter(write => write.name === 'GPS APPROACH MODE').map(write => Number(write.value));
         expect(modes.length).toBeGreaterThan(0);
         expect(modes).not.toContain(3);
-        expect(written(LVAR_MSG_LIGHT)).toBe(0);
-        expect(written(LVAR_WPT_LIGHT)).toBe(0);
+        expect(written(DEFAULT_LVARS.MSG_LIGHT)).toBe(0);
+        expect(written(DEFAULT_LVARS.WPT_LIGHT)).toBe(0);
     });
 });
 

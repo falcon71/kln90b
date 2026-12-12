@@ -14,7 +14,7 @@ import {CALC_TICK} from '../harness/nearest';
 import {approachWorld, deleteApproachByPanel, setApproach} from '../harness/approaches';
 import {PageProps} from '../../src/pages/Page';
 import {NdbPage} from '../../src/pages/NdbPage';
-import {LVAR_GPS_WP_BEARING} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 
 afterEach(() => {
     coreSimEnv().magvar = () => 0;
@@ -231,11 +231,11 @@ describe('the outputs by the approach\'s variation (design of session 19a, secti
         expect(angleBetween(approach, aircraft)).toBeGreaterThan(5);
 
         await directToLeg(unit, props, AWAY, 2);
-        expect(angleBetween(writtenDegrees(LVAR_GPS_WP_BEARING), approach)).toBeLessThan(0.5);
+        expect(angleBetween(writtenDegrees(DEFAULT_LVARS.GPS_WP_BEARING), approach)).toBeLessThan(0.5);
         expect(angleBetween(writtenDegrees('GPS WP DESIRED TRACK'), approach)).toBeLessThan(0.5);
 
         await directToLeg(unit, props, AWAY, 0);
-        expect(angleBetween(writtenDegrees(LVAR_GPS_WP_BEARING), aircraft)).toBeLessThan(0.5);
+        expect(angleBetween(writtenDegrees(DEFAULT_LVARS.GPS_WP_BEARING), aircraft)).toBeLessThan(0.5);
         expect(angleBetween(writtenDegrees('GPS WP DESIRED TRACK'), aircraft)).toBeLessThan(0.5);
         expect(unit.errors).toEqual([]);
     });

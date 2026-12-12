@@ -3,7 +3,7 @@ import {simVarKey} from '@klncore/testing/sim/FakeSim';
 import {World} from '@klncore/testing/flight/World';
 import {Flight} from '../harness/flight/Flight';
 import {recordSounds} from '../harness/sounds';
-import {LVAR_ALT_ALERT} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 
 /*
  * The altitude alert in flight (the roadmap's "done when" of session 14; design of session 14, sections 11.2 and 12;
@@ -38,7 +38,7 @@ describe('the altitude alert (4-16)', () => {
             aircraft: {lat: 47, lon: 8, altitudeFt: 3000, groundspeedKt: 120, trackTrue: 0},
         });
         const unit = flight.unit;
-        const lamp = () => flight.sim.get(LVAR_ALT_ALERT, 'bool') === 1;
+        const lamp = () => flight.sim.get(DEFAULT_LVARS.ALT_ALERT, 'bool') === 1;
         const sounds = recordSounds(unit);
         // Every tone as it is requested, with the aircraft's altitude and the lamp; the sim reports its end later
         const tones: Tone[] = [];
@@ -91,7 +91,7 @@ describe('the altitude alert (4-16)', () => {
         expect(left).toBeGreaterThan(4625);
         // The lamp lit at every tone, and dark again after each pattern
         expect(tones.every(tone => tone.lampLit)).toBe(true);
-        const lampWrites = flight.sim.writes.slice(lampWritesBefore).filter(w => w.name === simVarKey(LVAR_ALT_ALERT)).map(w => w.value);
+        const lampWrites = flight.sim.writes.slice(lampWritesBefore).filter(w => w.name === simVarKey(DEFAULT_LVARS.ALT_ALERT)).map(w => w.value);
         expect(lampWrites).toEqual([1, 0, 1, 0, 1, 0]);
         expect(lamp()).toBe(false);
     });

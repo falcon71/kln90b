@@ -691,7 +691,7 @@ describe('EFB route import without a gate (characterization)', () => {
     });
 });
 
-// The Hot Swapping wiki page ("Hot Swapping and Package Detection") and LVars.ts LVAR_DISABLE: with L:KLN90B_Disabled
+// The Hot Swapping wiki page ("Hot Swapping and Package Detection") and LVars.ts DISABLE: with L:KLN90B_Disabled
 // set the device is disabled completely, so that another unit can take over. The EFB sync must not change its flight plan
 describe('EFB route import while the unit is disabled for hot swapping (public contract)', () => {
     /** The unit is booted and settled, with SimVarSync having read the LVar */

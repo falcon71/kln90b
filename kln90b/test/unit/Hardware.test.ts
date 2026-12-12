@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {Hardware} from '../../src/Hardware';
+import {DEFAULT_LVARS, lvarNames} from '../../src/LVars';
 import {simEnv} from '../harness/sim/install';
 
 describe('Hardware', () => {
@@ -8,6 +9,7 @@ describe('Hardware', () => {
         // The fake sim keeps what an earlier test wrote; lastWrite must find this test's writes
         simEnv().sim.reset();
         const hw = new Hardware();
+        hw.setLVars(DEFAULT_LVARS);
 
         hw.setScanPulled(true);
         expect(simEnv().sim.lastWrite('L:KLN90B_RightScan')!.value).toBe(1);
@@ -25,8 +27,27 @@ describe('Hardware', () => {
         sim.set('L:KLN90B_RightScan', 'bool', true);
 
         const hw = new Hardware();
+        hw.setLVars(DEFAULT_LVARS);
 
         expect(hw.isScanPulled).toBe(false);
         expect(sim.get('L:KLN90B_RightScan', 'bool')).toBe(0);
+    });
+
+    // #578: the prefix of the LVars is a key of panel.xml, which the boot reads after the first H events can arrive. A
+    // knob pulled before that is kept and written once the names are known, under the aircraft's prefix
+    it('writes nothing before it has the names, and then the kept position under the prefix (#578)', () => {
+        const sim = simEnv().sim;
+        sim.reset();
+        const hw = new Hardware();
+
+        hw.setScanPulled(true);
+        expect(sim.writes).toEqual([]);
+
+        hw.setLVars(lvarNames('GPS_'));
+        expect(sim.lastWrite('L:GPS_RightScan')!.value).toBe(1);
+        expect(sim.lastWrite('L:KLN90B_RightScan')).toBeUndefined();
+
+        hw.setScanPulled(false);
+        expect(sim.lastWrite('L:GPS_RightScan')!.value).toBe(0);
     });
 });

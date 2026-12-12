@@ -28,7 +28,7 @@ describe('external OBS course and L:KLN90B_ObsSource', () => {
 
     // The setup of the test below: the unit reads 51 and takes the switch to 0 over from the LVar.
     // Public contract: Input.ObsSource of the panel.xml sample (cfg/panel.xml, "synced with L:KLN90B_ObsSource") and the
-    // LVars.ts doc comment of LVAR_OBS_SOURCE (changes Input.ObsSource on the fly).
+    // LVars.ts doc comment of OBS_SOURCE (changes Input.ObsSource on the fly).
     it('reads the external course and takes ObsSource 0 from the LVar (#123)', async () => {
         const unit = await bootWithExternalCourse();
         expect(unit.props.sensors.in.obsMag).toBe(51);
@@ -51,7 +51,7 @@ describe('external OBS course and L:KLN90B_ObsSource', () => {
         expect(unit.props.sensors.in.obsMag).toBeNull();
     });
 
-    // Public contract: the LVars.ts doc comment of LVAR_OBS_SOURCE; the panel.xml sample (cfg/panel.xml) says 0
+    // Public contract: the LVars.ts doc comment of OBS_SOURCE; the panel.xml sample (cfg/panel.xml) says 0
     // disables the input
     it('has no external course with ObsSource 0 from the panel.xml', async () => {
         const unit = await bootUnit({panelXml: panelXml(NO_OBS)});

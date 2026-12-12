@@ -1,7 +1,6 @@
 import {EventBus, HEvent, MathUtils, SimVarValueType, Wait} from "@microsoft/msfs-sdk";
 import {PowerEvent, PowerEventData} from "@klncore/PowerEvent";
 import {KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
-import {LVAR_BRIGHTNESS} from "./LVars";
 import {EVT_BRT_DEC, EVT_BRT_INC} from "./HEvents";
 
 const BRIGHTNESS_STEP = 0.05;
@@ -36,7 +35,7 @@ export class BrightnessManager {
 
         //Real unit: fictional as a signal. L:KLN90B_Brightness is the position of the front-panel brightness knob, which
         //has no connector pin. P901 pins 28, 29 and 32 dim only the panel lighting (Installation manual 2-6)
-        this.brightnessSetting = SimVar.GetSimVarValue(LVAR_BRIGHTNESS, SimVarValueType.Number);
+        this.brightnessSetting = SimVar.GetSimVarValue(this.planeSetting.lvars.BRIGHTNESS, SimVarValueType.Number);
         if(this.brightnessSetting === 0){
             this.setBrightness(1); //Initialize with 1
         }
@@ -77,7 +76,7 @@ export class BrightnessManager {
     private updateLvar(): void{
         this.simVarWritten = false;
         //Real unit: fictional, the brightness knob's position (see the constructor)
-        SimVar.SetSimVarValue(LVAR_BRIGHTNESS, SimVarValueType.Number, this.brightnessSetting).then(() => this.simVarWritten = true);
+        SimVar.SetSimVarValue(this.planeSetting.lvars.BRIGHTNESS, SimVarValueType.Number, this.brightnessSetting).then(() => this.simVarWritten = true);
     }
 
 

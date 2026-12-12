@@ -1,15 +1,6 @@
 import {SimVarValueType} from "@microsoft/msfs-sdk";
 import {PowerSupply} from "@klncore/PowerSupply";
 import {ELECTRICITY_INDEX, KLN90PlaneSettings} from "./settings/KLN90BPlaneSettings";
-import {
-    LVAR_BRIGHTNESS,
-    LVAR_DISABLE,
-    LVAR_ELECTRICITY_INDEX,
-    LVAR_GPS_SIMVARS,
-    LVAR_HEADING_INPUT,
-    LVAR_OBS_SOURCE,
-    LVAR_OBS_TARGET,
-} from "./LVars";
 import {TickController} from "@klncore/TickController";
 import {ModeController} from "@klncore/services/ModeController";
 import {PageManager} from "./pages/PageManager";
@@ -34,7 +25,7 @@ export class SimVarSync {
         if (this.settings.input.electricitySimVar) {
             if (ELECTRICITY_INDEX.test(this.settings.input.electricitySimVar)) {
                 //Real unit: fictional, a runtime override of the index of Input.ElectricitySimVar
-                const index = SimVar.GetSimVarValue(LVAR_ELECTRICITY_INDEX, SimVarValueType.Number);
+                const index = SimVar.GetSimVarValue(this.settings.lvars.ELECTRICITY_INDEX, SimVarValueType.Number);
                 this.settings.input.electricitySimVar = this.settings.input.electricitySimVar.replace(ELECTRICITY_INDEX, `:${index}`);
             }
 
@@ -44,7 +35,7 @@ export class SimVarSync {
 
         //The only read of L:KLN90B_Disabled: everything else reads hardware.isDisabled (#138)
         //Real unit: fictional, the unit is taken out of the aircraft for hot swapping
-        this.setDisabled(!!SimVar.GetSimVarValue(LVAR_DISABLE, SimVarValueType.Bool));
+        this.setDisabled(!!SimVar.GetSimVarValue(this.settings.lvars.DISABLE, SimVarValueType.Bool));
 
         if (this.settings.input.externalSwitches.legObsSwitchInstalled && !this.hardware.isDisabled) {
             //SensorsIn would be a better place for this, but this would create a circle reference between sensors and modecontroller
@@ -58,11 +49,11 @@ export class SimVarSync {
         //Real unit: fictional, runtime overrides of the panel.xml keys Input.ObsSource, Output.ObsTarget,
         //Input.HeadingInput and Output.WriteGPSSimVars. The interfaces they stand for are on those keys
         //(KLN90BPlaneSettingsParser)
-        this.settings.input.obsSource = SimVar.GetSimVarValue(LVAR_OBS_SOURCE, SimVarValueType.Number);
-        this.settings.output.obsTarget = SimVar.GetSimVarValue(LVAR_OBS_TARGET, SimVarValueType.Number);
-        this.settings.input.headingInput = !!SimVar.GetSimVarValue(LVAR_HEADING_INPUT, SimVarValueType.Bool);
+        this.settings.input.obsSource = SimVar.GetSimVarValue(this.settings.lvars.OBS_SOURCE, SimVarValueType.Number);
+        this.settings.output.obsTarget = SimVar.GetSimVarValue(this.settings.lvars.OBS_TARGET, SimVarValueType.Number);
+        this.settings.input.headingInput = !!SimVar.GetSimVarValue(this.settings.lvars.HEADING_INPUT, SimVarValueType.Bool);
 
-        const writeGpsSimvars = !!SimVar.GetSimVarValue(LVAR_GPS_SIMVARS, SimVarValueType.Bool);
+        const writeGpsSimvars = !!SimVar.GetSimVarValue(this.settings.lvars.GPS_SIMVARS, SimVarValueType.Bool);
         if (writeGpsSimvars !== this.settings.output.writeGPSSimVars) {
             this.settings.output.writeGPSSimVars = writeGpsSimvars;
             if (!this.hardware.isDisabled) { //A disabled unit has released the GPS for hot swapping, setDisabled claims it again
@@ -78,7 +69,7 @@ export class SimVarSync {
             }
         }
         //Real unit: fictional, the front-panel brightness knob's position (see BrightnessManager)
-        this.brightnessManager.setBrightnessExternal(SimVar.GetSimVarValue(LVAR_BRIGHTNESS, SimVarValueType.Number));
+        this.brightnessManager.setBrightnessExternal(SimVar.GetSimVarValue(this.settings.lvars.BRIGHTNESS, SimVarValueType.Number));
 
     }
 

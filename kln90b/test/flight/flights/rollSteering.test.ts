@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {Facility} from '@microsoft/msfs-sdk';
-import {LVAR_ROLL_COMMAND} from '../../../src/LVars';
+import {DEFAULT_LVARS} from '../../../src/LVars';
 import {Flight} from '../../harness/flight/Flight';
 import {ManualPilot} from '@klncore/testing/flight/pilots';
 import {World} from '@klncore/testing/flight/World';
@@ -55,7 +55,7 @@ interface Sample {
     dtkTrue: number | null;
 }
 
-const roll = (flight: Flight) => flight.sim.get(LVAR_ROLL_COMMAND, 'degrees');
+const roll = (flight: Flight) => flight.sim.get(DEFAULT_LVARS.ROLL_COMMAND, 'degrees');
 
 /**
  * Flies a scenario and measures it. One sample at the start event and one after each second: the roll command is

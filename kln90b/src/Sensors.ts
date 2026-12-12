@@ -19,17 +19,6 @@ import {CalcTickable} from "@klncore/TickController";
 import {AudioGenerator} from "@klncore/services/AudioGenerator";
 import {MessageHandler, OneTimeMessage} from "@klncore/data/MessageHandler";
 import {NavMode, TO} from "./data/VolatileMemory";
-import {
-    LVAR_ALT_ALERT,
-    LVAR_ANNUN_TEST,
-    LVAR_GPS_WP_BEARING,
-    LVAR_HSI_TF_FLAGS,
-    LVAR_INTEGRITY_WARNING,
-    LVAR_MSG_LIGHT,
-    LVAR_ROLL_COMMAND,
-    LVAR_WPT_LIGHT,
-    LVAR_XTK,
-} from "./LVars";
 import {GPS} from "@klncore/gps/Gps";
 import {GpsMeasurement} from "@klncore/gps/GpsMeasurement";
 import {AntennaAttitudeSource} from "@klncore/gps/AntennaAttitude";
@@ -155,7 +144,7 @@ export class SensorsOut {
     public writeAltAlertNullState(): void {
         //Real unit: P901 pin 38 ALT ALERT is open without power and between tones (installation manual 1-8, 2-7). No port of
         //the interconnect carries it, so it goes through the sim port, which never fails
-        this.interconnect.sim.write(LVAR_ALT_ALERT, SimVarValueType.Bool, false);
+        this.interconnect.sim.write(this.options.lvars.ALT_ALERT, SimVarValueType.Bool, false);
     }
 
     public setObs(obsMag: number | null) {
@@ -204,7 +193,7 @@ export class SensorsOut {
         //  (GAMA 11 page 12)
         //- RS-232 OUT, item G cross track error: R or L for the aircraft right or left of course, then nm x 100
         //  (Installation manual A-5)
-        this.interconnect.arinc429Tx.write(LVAR_XTK, SimVarValueType.NM, xtk ?? 0);
+        this.interconnect.arinc429Tx.write(this.options.lvars.XTK, SimVarValueType.NM, xtk ?? 0);
         this.xtkFilter.setValue(xtk === null ? 0 : -xtk, scaling);
         this.writeGpsXtk(xtk, scaling);
     }
@@ -252,9 +241,9 @@ export class SensorsOut {
         //for the failure detector, because a failed port drops the write before it sees the value
         this.interconnect.commanded.record('superflag', toFrom !== null);
         if (toFrom === null) {
-            this.interconnect.superflag.write(LVAR_HSI_TF_FLAGS, SimVarValueType.Enum, 0);
+            this.interconnect.superflag.write(this.options.lvars.HSI_TF_FLAGS, SimVarValueType.Enum, 0);
         } else {
-            this.interconnect.superflag.write(LVAR_HSI_TF_FLAGS, SimVarValueType.Enum, toFrom === TO ? 1 : 2);
+            this.interconnect.superflag.write(this.options.lvars.HSI_TF_FLAGS, SimVarValueType.Enum, toFrom === TO ? 1 : 2);
         }
     }
 
@@ -314,9 +303,9 @@ export class SensorsOut {
         //  at the aircraft in LEG mode, the radial with the waypoint's variation +/-180 in OBS mode (Installation manual
         //  A-5, A-6)
         if (bearingToActive === null) {
-            this.interconnect.rmi.write(LVAR_GPS_WP_BEARING, SimVarValueType.Radians, 0);
+            this.interconnect.rmi.write(this.options.lvars.GPS_WP_BEARING, SimVarValueType.Radians, 0);
         } else {
-            this.interconnect.rmi.write(LVAR_GPS_WP_BEARING, SimVarValueType.Radians, UnitType.DEGREE.convertTo(MagVar.trueToMagnetic(bearingToActive, magvar), UnitType.RADIAN));
+            this.interconnect.rmi.write(this.options.lvars.GPS_WP_BEARING, SimVarValueType.Radians, UnitType.DEGREE.convertTo(MagVar.trueToMagnetic(bearingToActive, magvar), UnitType.RADIAN));
         }
         this.writeGpsWpBearing(bearingForAP, magvar);
     }
@@ -357,7 +346,7 @@ export class SensorsOut {
         //Real unit: ARINC 429 transmitter, label 261 GPS discrete word bit 24 GPS integrity, 1 = fail (GAMA 11 page 18).
         //The caller passes true when the position has no fix, or RAIM is unavailable at the alert limit of the current
         //flight phase (#453). No analog or RS-232 output carries it
-        this.interconnect.arinc429Tx.write(LVAR_INTEGRITY_WARNING, SimVarValueType.Bool, integretyWarning);
+        this.interconnect.arinc429Tx.write(this.options.lvars.INTEGRITY_WARNING, SimVarValueType.Bool, integretyWarning);
         this.writeGpsPos(pos, speed, track, magvar);
     }
 
@@ -512,7 +501,7 @@ export class SensorsOut {
         //- ARINC 429 transmitter, label 275 bit 27 message alert, 1 = on (GAMA 11 page 19)
         //- RS-232 OUT, item t GPS discretes, character b: N new message, P persistent message, dashed otherwise
         //  (Installation manual A-6)
-        this.interconnect.msgAnnunciator.write(LVAR_MSG_LIGHT, SimVarValueType.Bool, lightOn);
+        this.interconnect.msgAnnunciator.write(this.options.lvars.MSG_LIGHT, SimVarValueType.Bool, lightOn);
     }
 
     public setWptAlertLight(lightOn: boolean) {
@@ -522,14 +511,14 @@ export class SensorsOut {
         //- ARINC 429 transmitter, label 275 bit 11 waypoint alert, 1 = on (GAMA 11 page 19)
         //- RS-232 OUT, item t GPS discretes, character a: W waypoint alert, T in turn, dashed otherwise (Installation
         //  manual A-6)
-        this.interconnect.wptAnnunciator.write(LVAR_WPT_LIGHT, SimVarValueType.Bool, lightOn);
+        this.interconnect.wptAnnunciator.write(this.options.lvars.WPT_LIGHT, SimVarValueType.Bool, lightOn);
     }
 
     public setAnnunTest(lightOn: boolean) {
         //Real unit: fictional as one signal. On the self-test page the unit pulls all four annunciator outputs low, P901
         //pins 14 WPT, 15 MSG, 16 APPROACH ACTIVE and 17 APPROACH ARM (Installation manual 2-69). The OBS and LEG lamps of
         //the GPS CRS switch are not the KLN's
-        this.interconnect.sim.write(LVAR_ANNUN_TEST, SimVarValueType.Bool, lightOn);
+        this.interconnect.sim.write(this.options.lvars.ANNUN_TEST, SimVarValueType.Bool, lightOn);
     }
 
     /**
@@ -613,9 +602,9 @@ export class SensorsOut {
         //  commands 0, 5 deg right, 0 (2-70)
         //- analog roll steering, converted from label 121 by a KA 90 (KA 90 manual 1-2)
         if (bankAngle === null) {
-            this.interconnect.arinc429Tx.write(LVAR_ROLL_COMMAND, SimVarValueType.Degree, 0);
+            this.interconnect.arinc429Tx.write(this.options.lvars.ROLL_COMMAND, SimVarValueType.Degree, 0);
         } else {
-            this.interconnect.arinc429Tx.write(LVAR_ROLL_COMMAND, SimVarValueType.Degree, bankAngle);
+            this.interconnect.arinc429Tx.write(this.options.lvars.ROLL_COMMAND, SimVarValueType.Degree, bankAngle);
         }
         this.writeGpsCourseToSteer(courseToSteer);
     }
@@ -661,10 +650,10 @@ export class SensorsOut {
         //Real unit: without power the annunciator pins are open, the 429 transmitter is silent and the analog outputs
         //are flagged; each output's interface is on its setter above
         this.writeDigitalLVarNullState();
-        this.interconnect.superflag.write(LVAR_HSI_TF_FLAGS, SimVarValueType.Enum, 0);
-        this.interconnect.msgAnnunciator.write(LVAR_MSG_LIGHT, SimVarValueType.Bool, false);
-        this.interconnect.wptAnnunciator.write(LVAR_WPT_LIGHT, SimVarValueType.Bool, false);
-        this.interconnect.sim.write(LVAR_ANNUN_TEST, SimVarValueType.Bool, false);
+        this.interconnect.superflag.write(this.options.lvars.HSI_TF_FLAGS, SimVarValueType.Enum, 0);
+        this.interconnect.msgAnnunciator.write(this.options.lvars.MSG_LIGHT, SimVarValueType.Bool, false);
+        this.interconnect.wptAnnunciator.write(this.options.lvars.WPT_LIGHT, SimVarValueType.Bool, false);
+        this.interconnect.sim.write(this.options.lvars.ANNUN_TEST, SimVarValueType.Bool, false);
     }
 
     /**
@@ -672,10 +661,10 @@ export class SensorsOut {
      * digital cross track. reset() zeroes them with the GPS SimVars
      */
     private writeDigitalLVarNullState(): void {
-        this.interconnect.arinc429Tx.write(LVAR_ROLL_COMMAND, SimVarValueType.Degree, 0);
-        this.interconnect.arinc429Tx.write(LVAR_INTEGRITY_WARNING, SimVarValueType.Bool, false);
-        this.interconnect.rmi.write(LVAR_GPS_WP_BEARING, SimVarValueType.Radians, 0);
-        this.interconnect.arinc429Tx.write(LVAR_XTK, SimVarValueType.NM, 0);
+        this.interconnect.arinc429Tx.write(this.options.lvars.ROLL_COMMAND, SimVarValueType.Degree, 0);
+        this.interconnect.arinc429Tx.write(this.options.lvars.INTEGRITY_WARNING, SimVarValueType.Bool, false);
+        this.interconnect.rmi.write(this.options.lvars.GPS_WP_BEARING, SimVarValueType.Radians, 0);
+        this.interconnect.arinc429Tx.write(this.options.lvars.XTK, SimVarValueType.NM, 0);
     }
 
     public setGpsOverriden(): void {

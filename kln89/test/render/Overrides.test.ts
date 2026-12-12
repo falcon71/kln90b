@@ -6,7 +6,7 @@ import {HeadlessUnit} from '../harness/boot';
 import {testDatabase} from '../harness/navdata';
 import {destination} from '../harness/geo';
 import {directTo} from '../harness/navigation';
-import {LVAR_DISABLE, LVAR_GPS_SIMVARS, LVAR_HEADING_INPUT, LVAR_OBS_SOURCE, LVAR_RS232_OUTPUT_TRANSMITTED} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 
 // The runtime overrides of the panel.xml keys Input.ObsSource and Output.WriteGPSSimVars (spec of session 9, section
 // 7.3): the parser seeds L:KLN90B_ObsSource and L:KLN90B_WriteGpsSimvars, and the poll of SimVarSync reads them back every
@@ -66,7 +66,7 @@ describe('runtime overrides', () => {
     it('L:KLN90B_HeadingInput on without an air data computer leaves the heading off', async () => {
         const {unit, props} = await poweredUnit({panelXml: headingPanel(false)});
         coreSimEnv().sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 90);
-        await setLVar(unit, LVAR_HEADING_INPUT, true);
+        await setLVar(unit, DEFAULT_LVARS.HEADING_INPUT, true);
         await unit.ticks(4);
         expect(props.indicator.isHeadingAvailable()).toBe(false);
     });
@@ -76,10 +76,10 @@ describe('runtime overrides', () => {
         coreSimEnv().sim.set('PLANE HEADING DEGREES GYRO', 'degrees', 90);
         await unit.ticks(4);
         expect(props.indicator.isHeadingAvailable()).toBe(true);
-        await setLVar(unit, LVAR_HEADING_INPUT, false);
+        await setLVar(unit, DEFAULT_LVARS.HEADING_INPUT, false);
         await unit.ticks(4);
         expect(props.indicator.isHeadingAvailable()).toBe(false);
-        await setLVar(unit, LVAR_HEADING_INPUT, true);
+        await setLVar(unit, DEFAULT_LVARS.HEADING_INPUT, true);
         await unit.ticks(4);
         expect(props.indicator.isHeadingAvailable()).toBe(true);
     });
@@ -93,11 +93,11 @@ describe('runtime overrides', () => {
         await unit.ticks(4);
         expect(props.indicator.obsMag).toBe(100);
 
-        await setLVar(unit, LVAR_OBS_SOURCE, 2);
+        await setLVar(unit, DEFAULT_LVARS.OBS_SOURCE, 2);
         await unit.ticks(4);
         expect(props.indicator.obsMag).toBe(200);
 
-        await setLVar(unit, LVAR_OBS_SOURCE, 0);
+        await setLVar(unit, DEFAULT_LVARS.OBS_SOURCE, 0);
         await unit.ticks(4);
         expect(props.indicator.obsMag).toBeNull();
         expect(unit.errors).toEqual([]);
@@ -108,7 +108,7 @@ describe('runtime overrides', () => {
 
         // Off: the release, through the sim port, and nothing else of the GPS
         let from = writeIndex();
-        await setLVar(unit, LVAR_GPS_SIMVARS, false);
+        await setLVar(unit, DEFAULT_LVARS.GPS_SIMVARS, false);
         // The 16 Hz tick may write the deviation in the 100 ms before the poll; the release is the last GPS write
         const writes = gpsWritesFrom(from);
         expect(writes.filter(write => write.name === 'GPS OVERRIDDEN')).toEqual([{name: 'GPS OVERRIDDEN', value: 0}]);
@@ -120,7 +120,7 @@ describe('runtime overrides', () => {
 
         // On: the claim first, the null state once, then the ticks write the live values over it
         from = writeIndex();
-        await setLVar(unit, LVAR_GPS_SIMVARS, true);
+        await setLVar(unit, DEFAULT_LVARS.GPS_SIMVARS, true);
         expect(gpsWritesFrom(from)[0]).toEqual({name: 'GPS OVERRIDDEN', value: 1});
         expect(nextIdsFrom(from)).toEqual(['']);
         expect(gpsWritesFrom(from).find(write => write.name === 'GPS WP CROSS TRK')).toEqual({name: 'GPS WP CROSS TRK', value: 0});
@@ -131,12 +131,12 @@ describe('runtime overrides', () => {
         expect(written('GPS OVERRIDDEN')).toBe(1);
 
         // Off again: a power cycle writes no GPS SimVar either, neither the claim nor the null state of onPowerChange
-        await setLVar(unit, LVAR_GPS_SIMVARS, false);
+        await setLVar(unit, DEFAULT_LVARS.GPS_SIMVARS, false);
         from = writeIndex();
         coreSimEnv().sim.set('L:TEST_POWER', 'bool', false);
         await unit.advance(2000); // Past the ride-through of 1500 ms
         // The power event came: it writes the RS-232 output's LVar false
-        expect(written(LVAR_RS232_OUTPUT_TRANSMITTED)).toBe(0);
+        expect(written(DEFAULT_LVARS.RS232_OUTPUT_TRANSMITTED)).toBe(0);
         coreSimEnv().sim.set('L:TEST_POWER', 'bool', true);
         await unit.advance(200);
         await unit.ticks(8);
@@ -146,19 +146,19 @@ describe('runtime overrides', () => {
 
     it('WriteGpsSimvars switched on while disabled does not claim the GPS; the resume does', async () => {
         const {unit} = await navigatingUnit();
-        await setLVar(unit, LVAR_DISABLE, true);
+        await setLVar(unit, DEFAULT_LVARS.DISABLE, true);
         expect(written('GPS OVERRIDDEN')).toBe(0);
 
         // A switch either way while disabled writes no GPS SimVar: the GPS stays released to the unit that replaced it
         const from = writeIndex();
-        await setLVar(unit, LVAR_GPS_SIMVARS, false);
-        await setLVar(unit, LVAR_GPS_SIMVARS, true);
+        await setLVar(unit, DEFAULT_LVARS.GPS_SIMVARS, false);
+        await setLVar(unit, DEFAULT_LVARS.GPS_SIMVARS, true);
         await unit.ticks(4);
         expect(gpsWritesFrom(from)).toEqual([]);
 
         // The resume claims it and writes the null state once
         const resume = writeIndex();
-        await setLVar(unit, LVAR_DISABLE, false);
+        await setLVar(unit, DEFAULT_LVARS.DISABLE, false);
         expect(gpsWritesFrom(resume)[0]).toEqual({name: 'GPS OVERRIDDEN', value: 1});
         expect(nextIdsFrom(resume)).toEqual(['']);
         expect(unit.errors).toEqual([]);
@@ -166,13 +166,13 @@ describe('runtime overrides', () => {
 
     it('WriteGpsSimvars switched off while disabled is kept: the resume writes no GPS SimVar', async () => {
         const {unit} = await navigatingUnit();
-        await setLVar(unit, LVAR_DISABLE, true);
+        await setLVar(unit, DEFAULT_LVARS.DISABLE, true);
         expect(written('GPS OVERRIDDEN')).toBe(0);
-        await setLVar(unit, LVAR_GPS_SIMVARS, false);
+        await setLVar(unit, DEFAULT_LVARS.GPS_SIMVARS, false);
 
         // Neither the claim nor the null state, and the ticks that resume write none either
         const resume = writeIndex();
-        await setLVar(unit, LVAR_DISABLE, false);
+        await setLVar(unit, DEFAULT_LVARS.DISABLE, false);
         await unit.ticks(8);
         expect(gpsWritesFrom(resume)).toEqual([]);
         expect(written('GPS OVERRIDDEN')).toBe(0);

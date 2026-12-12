@@ -1,3 +1,4 @@
+import {LVarNames} from "../LVars";
 import {EventBus, Facility, LatLonInterface, MagVar, NavMath, SimVarValueType, UnitType} from "@microsoft/msfs-sdk";
 import {NavOutputs} from "@klncore/data/navdata/NavSensors";
 import {NavMode} from "@klncore/data/NavState";
@@ -7,7 +8,6 @@ import {FilteredOutputs} from "@klncore/services/SignalOutputFillterTick";
 import {PowerEvent, PowerEventData} from "@klncore/PowerEvent";
 import {Interconnect, OutputPort} from "../Interconnect";
 import {Hardware} from "../Hardware";
-import {LVAR_ALERT_VOLUME, LVAR_ALT_ALERT, LVAR_FCS_LOC_ENG, LVAR_GPS_WP_BEARING, LVAR_HSI_TF_FLAGS, LVAR_MSG_LIGHT, LVAR_RS232_OUTPUT_TRANSMITTED, LVAR_WPT_LIGHT} from "../LVars";
 import {toFromOutput} from "./ToFromOutput";
 
 //"Real unit:" comments say how a real KLN 89 puts out each value. Pins and RS-232 items are those of the KLN 89's
@@ -41,7 +41,7 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
     /** Whether the self test lights the lamp; the other part of the output (setAltitudeAlertSelfTest) */
     private alertSelfTestLamp = false;
 
-    constructor(bus: EventBus, private readonly interconnect: Interconnect, private readonly hardware: Hardware) {
+    constructor(bus: EventBus, private readonly interconnect: Interconnect, private readonly hardware: Hardware, private readonly lvars: LVarNames) {
         bus.getSubscriber<PowerEvent>().on("powerEvent").handle(evt => this.onPowerChange(evt));
         //The boot claims the GPS SimVars and writes their null state, as the KLN 90B's SensorsOut constructor, so that a
         //GPS-coupled autopilot does not follow another unit's values until the first power change (spec of session 9,
@@ -58,7 +58,7 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
     public setRs232Transmitting(on: boolean): void {
         //Real unit: fictional, no pin says whether a transmitter sends. Through the sim port, which never fails, and not
         //through gps(): the LVar is no GPS SimVar, so it is written without Output.WriteGPSSimVars too
-        this.interconnect.sim.write(LVAR_RS232_OUTPUT_TRANSMITTED, SimVarValueType.Bool, on);
+        this.interconnect.sim.write(this.lvars.RS232_OUTPUT_TRANSMITTED, SimVarValueType.Bool, on);
     }
 
     /** Lights or darkens the MSG annunciator; the status column's display tick calls it, which knows the flash phase */
@@ -66,7 +66,7 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         //Real unit: the MSG annunciator, P891-16, pulled low (sinks up to 250 mA) to light a remote lamp, open when off
         //(IM 1-3, 2-5). It is on whenever the M prompt is on (3-66): flashing with an unread message, steady with only read
         //ones, and steady during the self test (the sample flight manual supplement of IM appendix B)
-        this.interconnect.msgAnnunciator.write(LVAR_MSG_LIGHT, SimVarValueType.Bool, lightOn);
+        this.interconnect.msgAnnunciator.write(this.lvars.MSG_LIGHT, SimVarValueType.Bool, lightOn);
     }
 
     /** Lights or darkens the WPT annunciator; the status column's display tick calls it, which knows the flash phase */
@@ -74,14 +74,14 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         //Real unit: the WPT annunciator, P891-15, pulled low (sinks up to 250 mA) to light a remote lamp, open when off
         //(IM 1-3, 2-5). It flashes during the waypoint alert before a turn, is steady from the start of the turn, and
         //steady while the alert is on during the self test, which the engine sets (3-66, the sample flight manual supplement of IM appendix B)
-        this.interconnect.wptAnnunciator.write(LVAR_WPT_LIGHT, SimVarValueType.Bool, lightOn);
+        this.interconnect.wptAnnunciator.write(this.lvars.WPT_LIGHT, SimVarValueType.Bool, lightOn);
     }
 
     /** Writes the SET 9 volume of the altitude alert's tone, 0 to 99; the tone generator calls it at its construction and at each change */
     public setAlertVolume(volume: number): void {
         //Real unit: the level of the tone on P892-15 and P892-16 ALT ALERT AUDIO, which the volume of SET 9 sets (IM 1-3,
         //1-4, 2-6). The sim gauge cannot set the loudness of a sound, so the aircraft reads the setting from the LVar
-        this.interconnect.altitudeAlertAudio.write(LVAR_ALERT_VOLUME, SimVarValueType.Number, volume);
+        this.interconnect.altitudeAlertAudio.write(this.lvars.ALERT_VOLUME, SimVarValueType.Number, volume);
     }
 
     /**
@@ -109,7 +109,7 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         //Real unit: the altitude alert annunciator, P891-19 ALT ALERT, pulled low to sound a Sonalert or light a remote lamp,
         //unless the pin is strapped to ground (IM 1-3, 2-5, 2-7, 2-62). Active while the tones sound and during the self
         //test (the sample flight manual supplement of IM appendix B)
-        this.interconnect.altitudeAlertAnnunciator.write(LVAR_ALT_ALERT, SimVarValueType.Bool, this.alertSelfTestLamp || this.alertPatternActive);
+        this.interconnect.altitudeAlertAnnunciator.write(this.lvars.ALT_ALERT, SimVarValueType.Bool, this.alertSelfTestLamp || this.alertPatternActive);
     }
 
     public setGpsOverriden(): void {
@@ -210,10 +210,10 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         //FROM, TO within 85 degrees of the bearing, FROM within 85 degrees of its reciprocal (IM 1-4, 2-8). Its 0 is the
         //lateral flag, P891-10 against P891-11 (IM 1-3, 2-5), so it goes out on the superflag port, with the superflag
         //P892-9 (IM 1-3, 2-6). -1 is the band between, in which the pair shows neither (data/ToFromOutput.ts)
-        this.interconnect.superflag.write(LVAR_HSI_TF_FLAGS, SimVarValueType.Enum, toFromOutput(this.toFrom, this.dtkTrue, bearingToActive));
+        this.interconnect.superflag.write(this.lvars.HSI_TF_FLAGS, SimVarValueType.Enum, toFromOutput(this.toFrom, this.dtkTrue, bearingToActive));
         //Real unit: the OBI bus, P891-7 sync, P891-8 clock, P891-9 data: the bearing to the active waypoint, serial, for
         //the manufacturer's RMIs, or as sine and cosine through a KDA 692 (IM 1-2, 2-4, 2-5). Magnetic, as RS-232 item L
-        this.interconnect.obiBus.write(LVAR_GPS_WP_BEARING, SimVarValueType.Radians, bearingToActive === null ? 0 : UnitType.DEGREE.convertTo(MagVar.trueToMagnetic(bearingToActive, magvar), UnitType.RADIAN));
+        this.interconnect.obiBus.write(this.lvars.GPS_WP_BEARING, SimVarValueType.Radians, bearingToActive === null ? 0 : UnitType.DEGREE.convertTo(MagVar.trueToMagnetic(bearingToActive, magvar), UnitType.RADIAN));
         this.writeGpsWpBearing(bearingForAP, magvar);
     }
 
@@ -370,7 +370,7 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         //(IM 2-7): approach active, in which the scale ramps from its value at the activation to 0.3 and stays there. A
         //pin, not a GPS SimVar, so written whatever Output.WriteGPSSimVars says. 0 during the self test is a call of the
         //design (session 19a, section 6): no source names a self-test value for it
-        this.interconnect.fcsLocEng.write(LVAR_FCS_LOC_ENG, SimVarValueType.Bool, !isSelfTestActive && mode === NavMode.APR_LEG);
+        this.interconnect.fcsLocEng.write(this.lvars.FCS_LOC_ENG, SimVarValueType.Bool, !isSelfTestActive && mode === NavMode.APR_LEG);
     }
 
     public setAnnunTest(_lightOn: boolean): void {
@@ -389,9 +389,9 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         //Output.WriteGPSSimVars says, as the KLN 90B's setPoweredOff
         this.toFrom = null;
         this.dtkTrue = null;
-        this.interconnect.superflag.write(LVAR_HSI_TF_FLAGS, SimVarValueType.Enum, 0);
-        this.interconnect.obiBus.write(LVAR_GPS_WP_BEARING, SimVarValueType.Radians, 0);
-        this.interconnect.fcsLocEng.write(LVAR_FCS_LOC_ENG, SimVarValueType.Bool, false);
+        this.interconnect.superflag.write(this.lvars.HSI_TF_FLAGS, SimVarValueType.Enum, 0);
+        this.interconnect.obiBus.write(this.lvars.GPS_WP_BEARING, SimVarValueType.Radians, 0);
+        this.interconnect.fcsLocEng.write(this.lvars.FCS_LOC_ENG, SimVarValueType.Bool, false);
         this.setMessageLight(false);
         this.setWptAlertLight(false);
         this.alertPatternActive = false;

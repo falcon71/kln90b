@@ -1,3 +1,4 @@
+import {DEFAULT_FLIGHT_PLANNER_ID, DEFAULT_LVARS} from "../../../src/LVars";
 import {beforeEach, describe, expect, it} from 'vitest';
 import {EventBus} from '@microsoft/msfs-sdk';
 import {Failures, FailureChangedEvents} from '../../../src/failures/Failures';
@@ -12,6 +13,8 @@ import {mulberry32} from '@klncore/testing/sim/random';
 function plane(): KLN90PlaneSettings {
     return {
         takeHomeMode: false, basePath: '', debugMode: false, vfrOnly: false,
+        lvars: DEFAULT_LVARS,
+        flightPlannerId: DEFAULT_FLIGHT_PLANNER_ID,
         input: {
             altimeterInterfaced: true, obsSource: 1, headingInput: false, headingSimVar: '', electricitySimVar: '',
             airdata: {isInterfaced: false, baroSource: 0, interface: DataInterface.RS232},

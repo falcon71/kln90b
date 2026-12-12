@@ -13,7 +13,7 @@ import {testDatabase} from '../harness/navdata';
 import {savedFlightplan} from '../harness/flightplan';
 import {pageRows, showPage} from '../harness/waypointPages';
 import {mainPage} from '../harness/pages';
-import {LVAR_FCS_LOC_ENG, LVAR_HSI_TF_FLAGS} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 import {DirectToPage} from '../../src/pages/DirectToPage';
 import {Nav1Page} from '../../src/pages/Nav1Page';
 
@@ -75,7 +75,7 @@ function written(name: string): number {
 
 /** The approach lamps and FCS LOC ENG: [GPS APPROACH MODE, L:KLN90B_FcsLocEng] */
 function lamps(): number[] {
-    return [written('GPS APPROACH MODE'), written(LVAR_FCS_LOC_ENG)];
+    return [written('GPS APPROACH MODE'), written(DEFAULT_LVARS.FCS_LOC_ENG)];
 }
 
 /** A solution of the given count and slope in place of the receiver's (RaimMessages.test.ts, ApproachMessages.test.ts) */
@@ -437,7 +437,7 @@ describe('the integrity of the approach (5-27 to 5-29, B-2, B-5)', () => {
         const {flight} = await loadedMkeFlight(4);
         await flyToActv(flight);
         await flight.fly(1);
-        expect(written(LVAR_HSI_TF_FLAGS)).toBe(1);
+        expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(1);
         spySolution(flight, 6, HPL_ARM_ONLY);
         const t0 = flight.t;
 
@@ -453,7 +453,7 @@ describe('the integrity of the approach (5-27 to 5-29, B-2, B-5)', () => {
         expect(mode(flight)).toBe(NavMode.APR_LEG);
         await flight.fly(1);
         expect(approachMessages(flight)).toEqual([BAD_GEOMETRY_APPROACH, SET_BARO, PRESS_GPS_APR]);
-        expect(written(LVAR_HSI_TF_FLAGS)).toBe(0);
+        expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(0);
 
         flight.unit.panel.apprArm();
         expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ARM_LEG, 1]);
@@ -461,7 +461,7 @@ describe('the integrity of the approach (5-27 to 5-29, B-2, B-5)', () => {
         expect([mode(flight), flight.nav.xtkScale]).toEqual([NavMode.ARM_LEG, 1]);
         expect(flight.props.memory.nav.integrityFlag).toBe(false);
         expect(approachMessages(flight)).toEqual([SET_BARO]);
-        expect(written(LVAR_HSI_TF_FLAGS)).toBe(1);
+        expect(written(DEFAULT_LVARS.HSI_TF_FLAGS)).toBe(1);
         expect(lamps()).toEqual([1, 0]);
     });
 });

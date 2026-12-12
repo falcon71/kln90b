@@ -2,7 +2,6 @@ import {SimVarValueType} from "@microsoft/msfs-sdk";
 import {PowerSupply} from "@klncore/PowerSupply";
 import {TickController} from "@klncore/TickController";
 import {ELECTRICITY_INDEX, KLN89BPlaneSettings} from "./settings/KLN89BPlaneSettings";
-import {LVAR_DISABLE, LVAR_ELECTRICITY_INDEX, LVAR_GPS_SIMVARS, LVAR_HEADING_INPUT, LVAR_OBS_SOURCE} from "./LVars";
 import {Interconnect} from "./Interconnect";
 import {Hardware} from "./Hardware";
 import {KLN89BNavOutputs} from "./data/NavOutputs";
@@ -35,7 +34,7 @@ export class SimVarSync {
         if (this.settings.input.electricitySimVar) {
             if (ELECTRICITY_INDEX.test(this.settings.input.electricitySimVar)) {
                 //Real unit: fictional, a runtime override of the index of Input.ElectricitySimVar
-                const index = SimVar.GetSimVarValue(LVAR_ELECTRICITY_INDEX, SimVarValueType.Number);
+                const index = SimVar.GetSimVarValue(this.settings.lvars.ELECTRICITY_INDEX, SimVarValueType.Number);
                 this.settings.input.electricitySimVar = this.settings.input.electricitySimVar.replace(ELECTRICITY_INDEX, `:${index}`);
             }
 
@@ -46,18 +45,18 @@ export class SimVarSync {
 
         //The only read of L:KLN90B_Disabled: everything else reads hardware.isDisabled (the KLN 90B's #138)
         //Real unit: fictional, the unit is taken out of the aircraft for hot swapping
-        this.setDisabled(!!SimVar.GetSimVarValue(LVAR_DISABLE, SimVarValueType.Bool));
+        this.setDisabled(!!SimVar.GetSimVarValue(this.settings.lvars.DISABLE, SimVarValueType.Bool));
 
         //Real unit: fictional, runtime overrides of the panel.xml keys Input.ObsSource and Output.WriteGPSSimVars. The
         //interfaces they stand for are on those keys (KLN89BPlaneSettingsParser). The settings object is the one parsed at
         //the boot: IndicatorInputs and Interconnect.gps() read it at each access (spec of session 9, section 7.3)
-        this.settings.input.obsSource = SimVar.GetSimVarValue(LVAR_OBS_SOURCE, SimVarValueType.Number);
-        this.setWriteGpsSimVars(!!SimVar.GetSimVarValue(LVAR_GPS_SIMVARS, SimVarValueType.Bool));
+        this.settings.input.obsSource = SimVar.GetSimVarValue(this.settings.lvars.OBS_SOURCE, SimVarValueType.Number);
+        this.setWriteGpsSimVars(!!SimVar.GetSimVarValue(this.settings.lvars.GPS_SIMVARS, SimVarValueType.Bool));
 
         //Real unit: fictional, a runtime override of Input.HeadingInput. The heading comes inside the air data of the RS-232
         //input (IM 2-68), so it follows the LVar only where panel.xml configured it with the air data computer
         this.settings.input.headingInput = this.settings.input.headingConfigured
-            && !!SimVar.GetSimVarValue(LVAR_HEADING_INPUT, SimVarValueType.Bool);
+            && !!SimVar.GetSimVarValue(this.settings.lvars.HEADING_INPUT, SimVarValueType.Bool);
     }
 
     /**

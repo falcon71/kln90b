@@ -24,7 +24,7 @@ async function onRoute(xml?: string) {
     return {unit, kaaa, abc, mid, dtk: courseDeg(mid, abc)};
 }
 
-// Public contract: the Autopilot wiki page and the doc comment of LVAR_ROLL_COMMAND in LVars.ts: the roll command is in
+// Public contract: the Autopilot wiki page and the doc comment of DEFAULT_LVARS.ROLL_COMMAND in LVars.ts: the roll command is in
 // degrees, a left bank is positive and a right bank negative. The Installation Manual (2-69) lets the unit give roll
 // steering only with a heading input; these tests run with HeadingInput on, the case without follows below (#143).
 describe('L:KLN90B_RollCommand (public contract)', () => {

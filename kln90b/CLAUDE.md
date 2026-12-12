@@ -56,7 +56,9 @@ change what they mean; add new ones instead:
 - **LVars** in `src/LVars.ts`. Some are read-only outputs and some are writable runtime overrides of panel.xml
   options.
 - **panel.xml `PlaneHTMLConfig` keys**, parsed in `src/settings/KLN90BPlaneSettings.ts`. `cfg/panel.xml` is the documented
-  sample.
+  sample. Two of them name the other interfaces (#578): `LVarPrefix` is the prefix of every LVar (default `KLN90B_`;
+  `lvarNames` of `src/LVars.ts` builds the names once, and the code reads them from `planeSettings.lvars`, never a
+  literal), and `FlightPlannerId` the id of the SDK flight planner (default `kln90b`). The defaults are the contract.
 - **GPS SimVars** written when `Output.WriteGPSSimVars` is set (`SensorsOut` in `Sensors.ts`). The SDK `FlightPlanner`
   id `"kln90b"`
   is mirrored from FPL 0 by the core's `WTFlightplanSync` with the KLN 90B's content (`services/KLN90BPlannerContent.ts`),

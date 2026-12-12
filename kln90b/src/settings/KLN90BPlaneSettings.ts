@@ -1,5 +1,5 @@
 import {SimVarValueType} from "@microsoft/msfs-sdk";
-import {LVAR_ELECTRICITY_INDEX, LVAR_GPS_SIMVARS, LVAR_HEADING_INPUT, LVAR_OBS_SOURCE, LVAR_OBS_TARGET} from "../LVars";
+import {DEFAULT_FLIGHT_PLANNER_ID, DEFAULT_LVAR_PREFIX, NAME_PATTERN, LVarNames, lvarNames} from "../LVars";
 import {FuelType, FuelUnit} from "@klncore/inputs/FuelComputerSettings";
 import {PanelXmlReader} from "@klncore/settings/PanelXmlReader";
 
@@ -40,6 +40,10 @@ export interface KLN90PlaneSettings {
     basePath: string,
     debugMode: boolean; //Skips test pages, GPS available immediately
     vfrOnly: boolean;
+    /** The names of the unit's LVars, built from LVarPrefix (#578) */
+    lvars: LVarNames;
+    /** The id of the SDK flight planner that mirrors FPL 0 (FlightPlannerId, #578) */
+    flightPlannerId: string;
     input: {
         altimeterInterfaced: boolean; //example for no input: https://youtu.be/S1lt2W95bLA?t=176
         obsSource: number;
@@ -128,6 +132,10 @@ export class KLN90BPlaneSettingsParser {
             //Real unit: P901 pin 30 APPROACH ARM SELECT strapped to pin 16 APPROACH ACTIVE, sampled at power-up. Interconnect
             //drawing, figure 2-17 sheet 8 (Installation manual 2-57), "VFR ONLY"
             vfrOnly: reader.getBoolean("VFROnly", false),
+            //Real unit: fictional. The prefix of every LVar of the unit and the id of its SDK flight planner, so that an
+            //aircraft that takes either KLN unit as an attachment reads both by one set of names (#578)
+            lvars: lvarNames(this.getName("LVarPrefix", DEFAULT_LVAR_PREFIX)),
+            flightPlannerId: this.getName("FlightPlannerId", DEFAULT_FLIGHT_PLANNER_ID),
             input: {
                 //Real unit: an altitude source, any of
                 //- Gray code from an encoding altimeter: P901 pins 41-50 = D4, A1, A2, A4, B1, B2, B4, C1, C2, C4 (no D1/D2
@@ -288,16 +296,28 @@ export class KLN90BPlaneSettingsParser {
         //Real unit: fictional. The runtime overrides start from the panel.xml values; SimVarSync reads them back. A real
         //installation's wiring can only change through a relay, as the NAV/GPS switching does (figure 2-17 sheets 4 to 6,
         //Installation manual 2-49 to 2-53)
-        SimVar.SetSimVarValue(LVAR_OBS_SOURCE, SimVarValueType.Number, options.input.obsSource);
-        SimVar.SetSimVarValue(LVAR_OBS_TARGET, SimVarValueType.Number, options.output.obsTarget);
-        SimVar.SetSimVarValue(LVAR_HEADING_INPUT, SimVarValueType.Bool, options.input.headingInput);
-        SimVar.SetSimVarValue(LVAR_GPS_SIMVARS, SimVarValueType.Bool, options.output.writeGPSSimVars);
+        SimVar.SetSimVarValue(options.lvars.OBS_SOURCE, SimVarValueType.Number, options.input.obsSource);
+        SimVar.SetSimVarValue(options.lvars.OBS_TARGET, SimVarValueType.Number, options.output.obsTarget);
+        SimVar.SetSimVarValue(options.lvars.HEADING_INPUT, SimVarValueType.Bool, options.input.headingInput);
+        SimVar.SetSimVarValue(options.lvars.GPS_SIMVARS, SimVarValueType.Bool, options.output.writeGPSSimVars);
         const electricityIndex = ELECTRICITY_INDEX.exec(options.input.electricitySimVar);
         if (electricityIndex !== null) {
-            SimVar.SetSimVarValue(LVAR_ELECTRICITY_INDEX, SimVarValueType.Number, Number(electricityIndex[1]));
+            SimVar.SetSimVarValue(options.lvars.ELECTRICITY_INDEX, SimVarValueType.Number, Number(electricityIndex[1]));
         }
 
         return options;
+    }
+
+    /**
+     * A name the sim takes as part of an LVar or as a flight planner id: letters, digits and the underscore, at least
+     * one (#578)
+     */
+    private getName(key: string, defaultValue: string): string {
+        const text = this.reader.getText(key)?.trim();
+        if (text === undefined) {
+            return defaultValue;
+        }
+        return NAME_PATTERN.test(text) ? text : this.reader.reject(key, text, "a name of letters, digits and _", defaultValue);
     }
 
     /**

@@ -20,7 +20,7 @@ import {NearestMenuPage} from '../../src/pages/NearestMenuPage';
 import {Set1Page} from '../../src/pages/Set1Page';
 import {pageRows, showPage} from '../harness/waypointPages';
 import {ScratchpadEvents, ScratchpadMessage} from '../../src/controls/StatusColumn';
-import {LVAR_FCS_LOC_ENG} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 
 /** The index of UGf in FPL 0 `BAE [UGi UGf RW23m UGh] KUGN`: the FAF */
 const FAF_IDX = 2;
@@ -219,12 +219,12 @@ describe('the GPS APR switch (5-2, 5-3; design of session 19a, section 5)', () =
         unit.panel.apprArm();
         await unit.ticks(SECOND);
         expect(props.memory.nav.navmode).toBe(NavMode.ARM_OBS);
-        expect([written('GPS APPROACH MODE'), written(LVAR_FCS_LOC_ENG)]).toEqual([1, 0]);
+        expect([written('GPS APPROACH MODE'), written(DEFAULT_LVARS.FCS_LOC_ENG)]).toEqual([1, 0]);
         unit.panel.apprArm();
         await unit.ticks(SECOND);
         expect(props.memory.nav.navmode).toBe(NavMode.ENR_OBS);
         expect(props.memory.nav.xtkScale).toBe(5);
-        expect([written('GPS APPROACH MODE'), written(LVAR_FCS_LOC_ENG)]).toEqual([0, 0]);
+        expect([written('GPS APPROACH MODE'), written(DEFAULT_LVARS.FCS_LOC_ENG)]).toEqual([0, 0]);
     });
 });
 
@@ -241,7 +241,7 @@ describe('the approach lamps and FCS LOC ENG (IM 1-3, 2-5, 2-7; design of sessio
         const {unit, props, at} = await approachUnit(40);
         await fafActive(unit, props, at);
 
-        const outputs = () => [written('GPS APPROACH MODE'), written(LVAR_FCS_LOC_ENG)];
+        const outputs = () => [written('GPS APPROACH MODE'), written(DEFAULT_LVARS.FCS_LOC_ENG)];
         await mode(unit, props, NavMode.ENR_LEG);
         expect(outputs()).toEqual([0, 0]);
         await mode(unit, props, NavMode.ARM_LEG);
@@ -262,9 +262,9 @@ describe('the approach lamps and FCS LOC ENG (IM 1-3, 2-5, 2-7; design of sessio
         const {unit, props, at} = await approachUnit(40, '<Output><WriteGPSSimVars>false</WriteGPSSimVars></Output>');
         await fafActive(unit, props, at);
         await mode(unit, props, NavMode.APR_LEG);
-        expect(written(LVAR_FCS_LOC_ENG)).toBe(1);
+        expect(written(DEFAULT_LVARS.FCS_LOC_ENG)).toBe(1);
         await mode(unit, props, NavMode.ARM_LEG);
-        expect(written(LVAR_FCS_LOC_ENG)).toBe(0);
+        expect(written(DEFAULT_LVARS.FCS_LOC_ENG)).toBe(0);
         expect(coreSimEnv().sim.writeCount('GPS APPROACH MODE')).toBe(0);
     });
 
@@ -272,11 +272,11 @@ describe('the approach lamps and FCS LOC ENG (IM 1-3, 2-5, 2-7; design of sessio
         const {unit, props, at} = await approachUnit(40);
         await fafActive(unit, props, at);
         await mode(unit, props, NavMode.APR_LEG);
-        expect([written('GPS APPROACH MODE'), written(LVAR_FCS_LOC_ENG)]).toEqual([2, 1]);
+        expect([written('GPS APPROACH MODE'), written(DEFAULT_LVARS.FCS_LOC_ENG)]).toEqual([2, 1]);
 
         unit.panel.power();
         await unit.ticks();
-        expect([written('GPS APPROACH MODE'), written(LVAR_FCS_LOC_ENG)]).toEqual([0, 0]);
+        expect([written('GPS APPROACH MODE'), written(DEFAULT_LVARS.FCS_LOC_ENG)]).toEqual([0, 0]);
 
         // A short power-off: the approach stays in FPL 0, and the mode starts afresh en route, beyond 30 NM. On the Self
         // Test page both lamps are on and FCS LOC ENG off
@@ -285,7 +285,7 @@ describe('the approach lamps and FCS LOC ENG (IM 1-3, 2-5, 2-7; design of sessio
         await unit.advance(START_UP_MS);
         await unit.ticks(SECOND);
         expect(mainPage(unit).getOverlayPage()).toBeInstanceOf(SelfTestPage);
-        expect([written('GPS APPROACH MODE'), written(LVAR_FCS_LOC_ENG)]).toEqual([3, 0]);
+        expect([written('GPS APPROACH MODE'), written(DEFAULT_LVARS.FCS_LOC_ENG)]).toEqual([3, 0]);
         for (let page = 0; page < 3; page++) {
             unit.panel.ent();
             await unit.ticks();
@@ -293,6 +293,6 @@ describe('the approach lamps and FCS LOC ENG (IM 1-3, 2-5, 2-7; design of sessio
         expect(mainPage(unit).getOverlayPage()).toBeNull();
         await unit.ticks(SECOND);
         expect(props.memory.nav.navmode).toBe(NavMode.ENR_LEG);
-        expect([written('GPS APPROACH MODE'), written(LVAR_FCS_LOC_ENG)]).toEqual([0, 0]);
+        expect([written('GPS APPROACH MODE'), written(DEFAULT_LVARS.FCS_LOC_ENG)]).toEqual([0, 0]);
     });
 });

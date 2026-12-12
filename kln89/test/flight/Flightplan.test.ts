@@ -8,7 +8,7 @@ import {Flight, UNREAD_COURSE_PANEL} from '../harness/flight/Flight';
 import {savedFlightplan} from '../harness/flightplan';
 import {pageRows, showPage} from '../harness/waypointPages';
 import {mainPage} from '../harness/pages';
-import {LVAR_WPT_LIGHT} from '../../src/LVars';
+import {DEFAULT_LVARS} from '../../src/LVars';
 import {Set4Page} from '../../src/pages/Set4Page';
 
 /*
@@ -136,7 +136,7 @@ function isDirectTo(flight: Flight): boolean {
 }
 
 function lamp(): number {
-    return Number(coreSimEnv().sim.lastWrite(LVAR_WPT_LIGHT)?.value ?? NaN);
+    return Number(coreSimEnv().sim.lastWrite(DEFAULT_LVARS.WPT_LIGHT)?.value ?? NaN);
 }
 
 /** The status column's row 1: the active ident from cell 0 on a page that does not show the active waypoint */

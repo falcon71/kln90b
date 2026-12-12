@@ -142,7 +142,7 @@ power with its ride-through, the power cycle count, the memory loss and the powe
 
 - the bus and the user settings, through a variable typed as the SDK's `UserSettingManager` of
   `KLN89BUserSettingsTypes` (Core 4 says why);
-- the three power events of `src/HEvents.ts` and the knob LVar `LVAR_POWER` (`src/LVars.ts`);
+- the three power events of `src/HEvents.ts` and the knob LVar `lvars.POWER` of the plane settings (`src/LVars.ts`, whose names take the prefix of `panel.xml`, #578);
 - the failure hook `batteryFailed: () => false` (Core 7);
 - the two callbacks, which run before the power event and get its data:
     - **`onPowerOn`:** before the boot is done it only records the power-on; after it, it runs `bootPowerOn(evt)`:
@@ -242,7 +242,7 @@ The sim delivers an H event as `BaseInstrument.onInteractionEvent(args)`; `KLN89
 
 1. **The scan rewrite.** While the inner knob is pulled out (`Hardware.isScanPulled`), `EVT_INNER_LEFT` and
    `EVT_INNER_RIGHT` become the internal events `EVT_SCAN_LEFT` and `EVT_SCAN_RIGHT` (3-23), and `EVT_SCAN` pushes
-   the knob in; otherwise `EVT_SCAN` pulls it out. `Hardware` (`src/Hardware.ts`) writes the LVar `LVAR_SCAN`
+   the knob in; otherwise `EVT_SCAN` pulls it out. `Hardware` (`src/Hardware.ts`) writes the LVar `lvars.SCAN`, once the boot has given it the names (`setLVars`, #578),
    (`L:KLN90B_RightScan`) only when the position changes, so that the knob moves in the cockpit.
 2. **The event log.** Every event is logged unfiltered: the event as it came and the event after the rewrite.
 3. `hEventPublisher.dispatchHEvent([evt])` puts the event on the bus `hEvent` topic, where `PowerSupply` listens for

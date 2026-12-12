@@ -3,7 +3,7 @@ import {PanelXmlReader} from "@klncore/settings/PanelXmlReader";
 import {InputSettings} from "@klncore/inputs/InputSettings";
 import {FuelComputerSettings, FuelType, FuelUnit} from "@klncore/inputs/FuelComputerSettings";
 import {NavPlaneSettings} from "@klncore/settings/NavPlaneSettings";
-import {LVAR_ELECTRICITY_INDEX, LVAR_GPS_SIMVARS, LVAR_HEADING_INPUT, LVAR_OBS_SOURCE} from "../LVars";
+import {DEFAULT_FLIGHT_PLANNER_ID, DEFAULT_LVAR_PREFIX, LVarNames, lvarNames, NAME_PATTERN} from "../LVars";
 
 /** The name of the instrument in the PlaneHTMLConfig of panel.xml: the unit's own, not borrowed */
 export const INSTRUMENT_NAME = "KLN89";
@@ -44,6 +44,10 @@ export const ELECTRICITY_INDEX = /:(\d+)$/;
 /** Every key comes with the function that reads it */
 export interface KLN89BPlaneSettings extends InputSettings, NavPlaneSettings, FuelComputerSettings {
     approval: Approval;
+    /** The names of the unit's LVars, built from LVarPrefix (#578) */
+    lvars: LVarNames;
+    /** The id of the SDK flight planner that mirrors FPL 0 (FlightPlannerId, #578) */
+    flightPlannerId: string;
     input: InputSettings["input"] & NavPlaneSettings["input"] & FuelComputerSettings["input"] & {
         fuelComputer: {
             /** The full fuel quantity of MNT 1 in the unit's unit; null takes the aircraft's capacity at the boot */
@@ -112,6 +116,10 @@ export class KLN89BPlaneSettingsParser {
         const settings: KLN89BPlaneSettings = {
             //1-2: the real unit's factory setting is VFR; the default gives an aircraft without the key the full unit
             approval: Approval[reader.getChoice("Approval", APPROVALS, "Approach")],
+            //Fictional, as on the KLN 90B: the prefix of every LVar of the unit and the id of its SDK flight planner, so
+            //that an aircraft that takes either KLN unit as an attachment reads both by one set of names (#578)
+            lvars: lvarNames(this.getName("LVarPrefix", DEFAULT_LVAR_PREFIX)),
+            flightPlannerId: this.getName("FlightPlannerId", DEFAULT_FLIGHT_PLANNER_ID),
             input: {
                 //Whether an encoding altimeter is connected (install manual, as the KLN 90B's key)
                 altimeterInterfaced: reader.getBoolean("Input.AltimeterInterfaced", true),
@@ -179,15 +187,27 @@ export class KLN89BPlaneSettingsParser {
         //Real unit: fictional. The runtime overrides start from the panel.xml values, as KLN90BPlaneSettingsParser seeds
         //its own; SimVarSync reads them back. A real installation's wiring does not change in flight. The seeding writes
         //over what an earlier unit of the same flight left, as the KLN 90B's does (spec of session 9, section 7.3)
-        SimVar.SetSimVarValue(LVAR_OBS_SOURCE, SimVarValueType.Number, settings.input.obsSource);
-        SimVar.SetSimVarValue(LVAR_GPS_SIMVARS, SimVarValueType.Bool, settings.output.writeGPSSimVars);
-        SimVar.SetSimVarValue(LVAR_HEADING_INPUT, SimVarValueType.Bool, settings.input.headingInput);
+        SimVar.SetSimVarValue(settings.lvars.OBS_SOURCE, SimVarValueType.Number, settings.input.obsSource);
+        SimVar.SetSimVarValue(settings.lvars.GPS_SIMVARS, SimVarValueType.Bool, settings.output.writeGPSSimVars);
+        SimVar.SetSimVarValue(settings.lvars.HEADING_INPUT, SimVarValueType.Bool, settings.input.headingInput);
         const electricityIndex = ELECTRICITY_INDEX.exec(settings.input.electricitySimVar);
         if (electricityIndex !== null) {
-            SimVar.SetSimVarValue(LVAR_ELECTRICITY_INDEX, SimVarValueType.Number, Number(electricityIndex[1]));
+            SimVar.SetSimVarValue(settings.lvars.ELECTRICITY_INDEX, SimVarValueType.Number, Number(electricityIndex[1]));
         }
 
         return settings;
+    }
+
+    /**
+     * A name the sim takes as part of an LVar or as a flight planner id: letters, digits and the underscore, at least
+     * one (#578)
+     */
+    private getName(key: string, defaultValue: string): string {
+        const text = this.reader.getText(key)?.trim();
+        if (text === undefined) {
+            return defaultValue;
+        }
+        return NAME_PATTERN.test(text) ? text : this.reader.reject(key, text, "a name of letters, digits and _", defaultValue);
     }
 
     /**

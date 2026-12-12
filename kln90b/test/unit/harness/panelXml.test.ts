@@ -19,6 +19,8 @@ const CASES: Record<PanelKey, [string | number | boolean, (s: KLN90PlaneSettings
     'TakeHomeMode': [true, s => s.takeHomeMode],
     'BasePath': ['custom/path', s => s.basePath],
     'VFROnly': [true, s => s.vfrOnly],
+    'LVarPrefix': ['GPS_', s => s.lvars.POWER.slice(2, -'Power'.length)],
+    'FlightPlannerId': ['gps', s => s.flightPlannerId],
     'Input.AltimeterInterfaced': [false, s => s.input.altimeterInterfaced],
     'Input.ObsSource': [0, s => s.input.obsSource],
     'Input.HeadingInput': [true, s => s.input.headingInput],
