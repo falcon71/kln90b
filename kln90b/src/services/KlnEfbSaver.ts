@@ -10,26 +10,22 @@ import {
     RunwayUtils,
 } from "@microsoft/msfs-sdk";
 import {Flightplan, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
-import {Interconnect} from "../Interconnect";
 import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
-import {Hardware} from "../Hardware";
 
 /**
  * Sends routes from the KLN to the EFB
  */
 export class KlnEfbSaver {
 
-    constructor(private readonly interconnect: Interconnect, private readonly flightPlanRouteManager: FlightPlanRouteManager, private readonly fpl0: Flightplan, private readonly hardware: Hardware) {
+    /**
+     * @param answers whether the unit answers a route request now; false: no reply
+     */
+    constructor(private readonly flightPlanRouteManager: FlightPlanRouteManager, private readonly fpl0: Flightplan, private readonly answers: () => boolean) {
         this.flightPlanRouteManager.avionicsRouteRequested.on(this.handleAvionicsRouteRequested.bind(this));
     }
 
     private handleAvionicsRouteRequested(sender: FlightPlanRouteManager, requestId: number): void {
-        //Real unit: the route stands for the flight plan the unit sends as navigation data (see WTFlightplanSync)
-        if (!this.interconnect.gps(this.interconnect.navData).isTransmitting) {
-            return;
-        }
-        if (this.hardware.isDisabled) {
-            //#353: the GPS that replaced the unit for hot swapping answers the EFB
+        if (!this.answers()) {
             return;
         }
 
