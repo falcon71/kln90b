@@ -7,6 +7,7 @@ import {Interconnect} from "./Interconnect";
 import {Hardware} from "./Hardware";
 import {KLN89BNavOutputs} from "./data/NavOutputs";
 import {PageManager} from "./pages/PageManager";
+import {WTFlightplanSync} from "@klncore/services/WTFlightplanSync";
 
 /** The period of the poll, the KLN 90B's */
 export const SYNC_TICK = 100;
@@ -24,7 +25,8 @@ export class SimVarSync {
                 private readonly tickController: TickController,
                 private readonly hardware: Hardware,
                 private readonly outputs: KLN89BNavOutputs,
-                private readonly pageManager: PageManager) {
+                private readonly pageManager: PageManager,
+                private readonly plannerSync: WTFlightplanSync) {
         window.setInterval(this.tick.bind(this), SYNC_TICK);
     }
 
@@ -59,10 +61,11 @@ export class SimVarSync {
     }
 
     /**
-     * Switches the GPS SimVars on or off, as the KLN 90B's SimVarSync without its flight planner and its failure outputs:
-     * a change claims or releases the GPS and, to on, writes the null state of the GPS SimVars once, so that the next
-     * tick writes the real values over what the sim's own GPS wrote. A disabled unit writes neither: it has released
-     * the GPS for hot swapping, and setDisabled claims it again on the resume
+     * Switches the GPS SimVars on or off, as the KLN 90B's SimVarSync without its failure outputs: a change claims or
+     * releases the GPS and, to on, writes the null state of the GPS SimVars once, so that the next tick writes the real
+     * values over what the sim's own GPS wrote, and syncs the planner kln89, which was not written while the option was
+     * off (design of session 21, section 9). A disabled unit does none of it: it has released the GPS for hot swapping,
+     * and setDisabled claims it again and syncs the planner on the resume
      */
     private setWriteGpsSimVars(writeGpsSimVars: boolean): void {
         if (writeGpsSimVars === this.settings.output.writeGPSSimVars) {
@@ -77,13 +80,14 @@ export class SimVarSync {
         this.interconnect.sim.write('GPS OVERRIDDEN', SimVarValueType.Bool, writeGpsSimVars);
         if (writeGpsSimVars) {
             this.outputs.writeGpsNullState();
+            this.plannerSync.sync();
         }
     }
 
     /**
-     * Takes the unit out for hot swapping or puts it back, as the KLN 90B's SimVarSync.setDisabled without its flight
-     * planner and its failure outputs (spec of session 9, section 7.2). The ticks stop, which also stops the receiver's
-     * tracking (InputsTick.onTicksStopped), and resume where they left off
+     * Takes the unit out for hot swapping or puts it back, as the KLN 90B's SimVarSync.setDisabled without its failure
+     * outputs (spec of session 9, section 7.2; design of session 21, section 9). The ticks stop, which also stops the
+     * receiver's tracking (InputsTick.onTicksStopped), and resume where they left off
      */
     private setDisabled(disabled: boolean): void {
         if (disabled === this.hardware.isDisabled) {
@@ -103,6 +107,9 @@ export class SimVarSync {
             //The claim again, and the null state of the GPS SimVars once, so that the next tick writes the real values
             //over what the other unit wrote; nothing without Output.WriteGPSSimVars
             this.outputs.claimGps();
+            //The planner kln89 was not written while the unit was out (the KLN 90B's #398); nothing without
+            //Output.WriteGPSSimVars, which sync() reads itself
+            this.plannerSync.sync();
         }
     }
 }

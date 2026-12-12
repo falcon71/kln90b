@@ -9,27 +9,26 @@ import {
     ICAO,
     RunwayUtils,
 } from "@microsoft/msfs-sdk";
-import {Flightplan, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
-import {Interconnect} from "../Interconnect";
-import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
-import {Hardware} from "../Hardware";
+import {Flightplan, KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
+import {isUserWaypoint} from "../data/navdata/IcaoBuilder";
 
 /**
  * Sends routes from the KLN to the EFB
  */
 export class KlnEfbSaver {
 
-    constructor(private readonly interconnect: Interconnect, private readonly flightPlanRouteManager: FlightPlanRouteManager, private readonly fpl0: Flightplan, private readonly hardware: Hardware) {
+    /**
+     * @param answers whether the unit answers a route request now; false: no reply
+     */
+    constructor(private readonly flightPlanRouteManager: FlightPlanRouteManager, private readonly fpl0: Flightplan, private readonly answers: () => boolean) {
         this.flightPlanRouteManager.avionicsRouteRequested.on(this.handleAvionicsRouteRequested.bind(this));
     }
 
     private handleAvionicsRouteRequested(sender: FlightPlanRouteManager, requestId: number): void {
-        //Real unit: the route stands for the flight plan the unit sends as navigation data (see WTFlightplanSync)
-        if (!this.interconnect.gps(this.interconnect.navData).isTransmitting) {
-            return;
-        }
-        if (this.hardware.isDisabled) {
-            //#353: the GPS that replaced the unit for hot swapping answers the EFB
+        //Real unit: the route stands for the flight plan the unit sends on its flight plan output: the KLN 90B on its
+        //nav data port, the KLN 89 on its general RS-232 output (KLN 89 IM A-8 to A-13). The unit decides whether it
+        //sends at all (its power, its hot swapping) and passes that in as answers()
+        if (!this.answers()) {
             return;
         }
 

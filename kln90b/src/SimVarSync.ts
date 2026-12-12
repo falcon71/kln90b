@@ -14,7 +14,7 @@ import {TickController} from "@klncore/TickController";
 import {ModeController} from "@klncore/services/ModeController";
 import {PageManager} from "./pages/PageManager";
 import {BrightnessManager} from "./BrightnessManager";
-import {WTFlightplanSync} from "./services/WTFlightplanSync";
+import {WTFlightplanSync} from "@klncore/services/WTFlightplanSync";
 import {Hardware} from "./Hardware";
 import {Interconnect} from "./Interconnect";
 import {FailureOutputs} from "./failures/FailureOutputs";

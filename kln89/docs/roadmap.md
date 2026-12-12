@@ -136,7 +136,8 @@ The chosen order has four deliberate departures from the guide's page order:
   `PersistentMessages.ts` (sessions 8 and 17), `FlightplanUtils.ts` and `ModeController.ts` (session 8, which the
   navigation calculation imports), `SimVarSync.ts` (session 9), `AudioGenerator.ts` (session 14, which cut it and
   moved it), `VnavAlert.ts` (session 14, which copied it into the KLN 89 with VNAV), `KlnEfbLoader.ts` and
-  `EfbRouteResolver.ts` (session 21). `AudioGenerator.ts` no longer comes with
+  `EfbRouteResolver.ts` (session 21, which cut both and moved them with the rest of the EFB route and the planner's
+  writer). `AudioGenerator.ts` no longer comes with
   session 2: `Sensors.ts`, which imports it, stayed in the KLN 90B, and session 2 cut `Airdata` and the indicator
   inputs out of it instead and moved them, with the input ports cut out of `Interconnect.ts`. Session 2 also moved
   `Conversions.ts`, `Database.ts` (cut to take a function for the time), `KLNFacilityLoader.ts`,
@@ -292,7 +293,7 @@ design says that it is one.
 | 19a | Flying approaches: the modes, the messages and the Direct To | done, 2026-12-10 |
 | 19b | Flying approaches: DME arcs, NAV 4 and OTH 3 | done, 2026-12-11 |
 | 20 | SID and STAR | done, 2026-12-11 |
-| 21 | Flight plan mirror and EFB route | open |
+| 21 | Flight plan mirror and EFB route | done, 2026-12-12 |
 | 22 | The unit's own identity and release preparation | open |
 | 23 | Final review | open |
 
@@ -2731,6 +2732,109 @@ Against the plan and the roadmap's block:
 
 ### 21. Flight plan mirror and EFB route
 
+**Done 2026-12-12** on the branch `kln89-session-21`. The design is
+[docs/superpowers/specs/2026-12-12-session-21-efb-mirror-design.md](superpowers/specs/2026-12-12-session-21-efb-mirror-design.md),
+the plan [docs/superpowers/plans/2026-12-12-session-21-efb-mirror.md](superpowers/plans/2026-12-12-session-21-efb-mirror.md),
+and [docs/architecture.md](architecture.md) describes what was built (Core 1, Core 11, Core 15, Core 19, UI 9, UI 10
+and Part 3), [docs/aircraft-interface.md](aircraft-interface.md) what an aircraft sees. The KLN 90B's EFB test support
+(`FakeRouteManager`, `efbRoute`) moved to `klncore/testing/efb.ts`, and its ident generator to
+`klncore/src/data/navdata/UniqueIdentGenerator.ts`; six classes of the KLN 90B moved to `klncore/src/services/` with
+their unit tests, five of them first cut so that the unit passes its difference, each cut and each move a commit of
+its own:
+`EfbRouteFit.ts` (the plan's sizes), `EfbRouteResolver.ts` (a callback for a full store in place of the status line's
+message), `TemporaryWaypointDeleter.ts` (no cut), `KlnEfbSaver.ts` (one gate function in place of `Interconnect` and
+`Hardware`), `KlnEfbLoader.ts` (`EfbLoaderOptions`: the gate, the sizes, the messages, the approach page, the page
+shown and the callback of a full store) and `WTFlightplanSync.ts` (the planner's id, the `PlannerGates` and a
+`PlannerContent`; the KLN 90B's selection stayed in `kln90b/src/services/KLN90BPlannerContent.ts`). The core has new
+tests of each. The KLN 89 then has the route manager on its platform (`KLN89BPlatform.getRouteManager`), its planner
+content (`data/PlannerContent.ts`: `legWindow`, `kln89PlannerContent`, `MAX_SENT`), the mirror `kln89`, the import
+and the answer wired in `KLN89BCore` (`buildEfbRoute`) with `MainPage.showFplAfterImport`, the planner's syncs in
+`SimVarSync`, the deleter of temporary waypoints, OTH 4 and `UsrPage.takeEmptyIdent` counting only the region
+`USER_WAYPOINT`, and the harness's `routeManager` option. Against the plan and the roadmap's block:
+
+- **For the maintainer at the close:**
+    - **The released KLN 90B:** its planner `kln90b`, its layout, its content and its EFB route sync are unchanged by
+      design (section 2), and its suites pass with no test changed but the harness's `platform.ts`, which re-exports
+      the EFB test support from the core, and the two unit tests that moved with their files. One difference inside a
+      batch (a ruling of Task 8): with a DME arc behind the active leg, plan 0's batch now adds only the legs after the
+      arc, where it added every leg and removed a segment; the final plan, the number of batches and the UUIDs drawn are
+      the same, only the leg and segment events within the batch differ. If an aircraft listens to those, the content
+      function would have to replay the old calls. The writer also asks `writesGpsSimVars` on every path now (commit
+      d83ef545), which the KLN 90B's `isSending` already included.
+    - **The planner is written once a second without an active waypoint, #593** (found in Task 11, for both units):
+      while no waypoint is active and FPL 0 has fewer than two legs or two of the same waypoint, `ActiveWaypoint`'s
+      `activateFpl0` returns `flag()` at every calculation, which publishes `activeWaypointChanged` and saves the last
+      active waypoint, and each unit's planner is written again each time. With two or more distinct legs it activates
+      one, so the repetition is limited to those cases. It touches the core the KLN 90B runs, so it was filed at the
+      final review as #593 (both units), and a core test pins it with `it.fails`
+      (`klncore/test/unit/data/navdata/NavEngine.test.ts`).
+    - **The planner keeps a moved user waypoint at its old position, #594** (found by the final review, for both
+      units): the writer hears only `flightplanChanged` of FPL 0, `activeWaypointChanged` and the power event, and a
+      move on USR 1 or USR 2 publishes none of them. FPL 0's leg follows the move (it holds the repository's own
+      object), the planner's copy does not until the next of those events. Filed as #594 and pinned with `it.fails` in
+      `test/render/FlightplanMirror.test.ts`.
+    - **A route sent while the unit is off loses its SID, STAR and approach at the first power-on of a session,** by
+      the KLN 90B's decision (its EFB design, `kln90b/docs/superpowers/specs/2026-10-24-efb-route-import-design.md`,
+      sections 2 and 9): a fresh sim session counts as a long interruption, which deletes the procedures (5-7). The
+      KLN 89 follows it (the wiki's FAQ advises loading a route with the unit on, design section 9), and
+      `test/render/EfbRoute.test.ts` holds it (the final review's ruling). A change needs the maintainer's word.
+    - **An aircraft built for the KLN 90B reads the planner `kln90b`,** which the KLN 89 never creates: its moving map
+      sees the KLN 89's route once it reads `kln89` (the design's intent, section 1: reader code that differs only in
+      the id). The EFB route needs no change in the aircraft.
+    - **The temporary waypoints are a departure from the real unit** by the maintainer's decision (section 3), as on
+      the KLN 90B: a lat/lon leg of a route becomes a waypoint of region `XY`, shown on the USR pages, hidden from
+      OTH 4 and deleted at a power event once unused.
+    - **Nothing was seen in the sim:** the planner, the import and the answer rest on the KLN 90B's behavior and the
+      tests. The drafts of the wiki's lines for the KLN 89 (the FAQ's route loading, "Accessing the Flight Plan" with the
+      id `kln89` and the window) were handed to the maintainer at the close; nothing of the wiki was changed.
+    - **The calls of the session to check** are in "Left for later" ("No source: the calls of session 21").
+- **The maintainer's decisions of the session** (the brainstorming of 2026-12-12, design section 3): the mirror in the
+  KLN 90B's layout with the KLN 89's content, the window of A-13 in plan 0 and the Direct To in plan 1 (option A of
+  three); temporary waypoints for the lat/lon and point-bearing-distance legs, as on the KLN 90B (option A of three); a
+  temporary waypoint changed as a user waypoint on the USR pages (option A of two); the shared code moved to the core
+  with each unit's difference passed in (approach A); and the assumptions of the brainstorming confirmed: the KLN 90B's
+  fit at the KLN 89's sizes, the KLN 90B's gates, plan 0 kept around the target's leg during a Direct To, FPL 0 shown
+  after an import with nothing done to the pages during the start-up, and the KLN 89's texts. The KLN 90B's mirror keeps
+  sending the whole of FPL 0, without the 32 of its install manual (the maintainer, 2026-12-12).
+- **The rulings of the build** (the ledger of the session): the comment edits that two move steps of the plan carried
+  went into the core-test commit after each move, so that a move changes only import lines (pre-flight); the test of a
+  temporary waypoint moved on USR 1 asserts parity with a stored user waypoint, and the build found that FPL 0 follows
+  both, since its leg holds the repository's own object, which the move changes in place (pre-flight, Task 12); the
+  writer's extra commit that asks `writesGpsSimVars` on every path stays, since `PlannerGates` promises that the
+  option off leaves the planner alone (Task 8); plan 0's batch with an arc behind the active leg (above, Task 8); and
+  `PlannerModeWatch`, the calculation tickable the plan had for a change between Leg and OBS mode, was removed: the
+  engine sets the mode before it changes the active waypoint, so `activeWaypointChanged` already writes the planner at
+  the press, its removal left every test green, and the OBS test now reads the planner right after each press with no
+  calculation in between (Task 11; the design's section 5.2 has an as-built note).
+- **Other changes to the plan:** the preload of the waypoint pages' last waypoints (`data/LastWaypoints.ts`) starts one
+  microtask after its call, after the power event, as the KLN 90B's `VolatileMemory.afterPowerEvent`: wiring the
+  deleter made the USR pages come back on a temporary waypoint the power-on deleted (the Direct To's target after more
+  than 5 minutes off), found and fixed in Task 12 with its test; `showFplAfterImport` puts FPL 0 beneath the message
+  page rather than leaving the page alone (Task 10); the boot passes its own array of the plans to the import, whose
+  option is mutable where `memory.flightplans` is read-only (Task 10); and the reviews added the test that the import
+  loads with `Output.WriteGPSSimVars` off (Task 10, commit c86ce3c3), the core test of the import over the units'
+  `KLNFacilityLoader` instead of a patched repository (Task 7), the type check of the resolver's core test (Task 4),
+  the core test of an emptied plan 0 (Task 8) and six boundary tests of the window and of plan 1 (Task 9).
+- **Existing tests changed:** on the KLN 89 none; `Storage.test.ts` got a case (a temporary waypoint writes no user
+  waypoint slot). On the KLN 90B none but the harness's `platform.ts` (above). On the core the moved
+  `UniqueIdentGenerator.test.ts` (its imports) and `EfbRouteFit.test.ts` (its imports, the sizes passed, and cases at
+  the KLN 89's sizes).
+- **"Left for later" under session 21:** both entries are done: the filter of the user waypoints by the region
+  `USER_WAYPOINT` (`Oth4Page.entries`, `UsrPage.takeEmptyIdent`; every other reader of the repository's `USR`
+  facilities was checked and filters already or only follows a waypoint it holds), and the V2 string in a user
+  waypoint's `icao` field, closed by design section 5.2: the planner takes `fixIcaoStruct` only, and the answer and
+  the resolver read `icaoStruct`. New entries: the calls of the session.
+- **No trainer check:** the guide and the trainer have no EFB and no sim planner; the source of the content is the
+  install manual (A-11 to A-13) and the KLN 90B's contract.
+- **The tick cost:** none measured (design section 13). The import and the answer run on the route manager's events and
+  the mirror on the plan's and the active waypoint's events, none in a tick; the one repeated write is the one without
+  an active waypoint (above).
+- **Done when:** a route sent from the EFB and FPL 0 read back by it give the same route
+  (`test/render/EfbRoute.test.ts`, `a route sent and read back is the same route`, a temporary waypoint among its legs
+  and no second one made), with the import's and the answer's cases in the same file, the planner in
+  `test/render/FlightplanMirror.test.ts` and `test/unit/data/PlannerContent.test.ts`, the temporary waypoints in
+  `test/render/TemporaryWaypoints.test.ts`, and the moved classes in the core's `test/unit/services/`.
+
 **Goal:** the sim sees FPL 0, and the EFB's route reaches the unit.
 
 - **Guide:** none; the KLN 90B's contract and wiki are the model.
@@ -2813,19 +2917,6 @@ issue.
 ### Unfinished work
 
 What a session could not finish, under the session that will take it.
-
-**Session 21:**
-
-- Filter the user waypoints by the region `USER_WAYPOINT` once temporary waypoints (region `XY`) reach the
-  repository: `Oth4Page.entries` and `UsrPage.takeEmptyIdent` count every `FacilityType.USR`, a temporary waypoint
-  included, so it would be listed on OTH 4 and keep a fresh USR type from the ident `0`. The Save page's creation
-  (`data/UserWaypointCreation.ts`) already looks a user waypoint up by its region. The flight plans store references to
-  existing facilities, so they brought none (design of sessions 10 and 11, section 13). Carried over from sessions 8b
-  and 10.
-- The `icao` field of a user waypoint restored by `UserWaypointPersistor` or created on the USR pages or the Save page
-  (`data/UserWaypointCreation.ts`) holds the V2 string, not the V1 string the SDK's facilities carry there. Check every
-  reader of the field before the flight planner's mirror uses it, or fill it with the V1 string. Carried over from
-  session 8b.
 
 **Session 22:**
 
@@ -3307,6 +3398,19 @@ the step beneath, whose cursor is on, takes the knob.
 STAR, TRUDO1 at KMKE, without transitions, so `APT+7`, a SID's screens, a transition list and an approach to another
 airport standing for the STAR's were never seen; and it crashes at the ENT that deletes a STAR's last remaining row,
 so what the header does then is the question of #592, for a pilot with a real unit.
+
+**No source: the calls of session 21** (design, sections 5 to 9, the ledger of the build and the build). They stay as
+built until a source says otherwise: during a Direct To to a waypoint of FPL 0 plan 0 keeps the Leg window around the
+target's leg, and for a target off the plan plan 0 is empty (the real unit sends only the Direct To); plan 1 stops at
+the next missed approach point or DME arc entry, with it, and at 24 waypoints after the from point (the manual's rule
+of a Direct To states neither); the planner is empty while the unit is off, the KLN 90B's rule (#458); the answer to a
+route request and the import also while the unit is off, and the import whatever `Output.WriteGPSSimVars` says, as on
+the KLN 90B; the approach of a route only on `Approval` `Approach`, the counterpart of the KLN 90B's arm switch; FPL 0
+shown after an import with every pushed page closed, beneath the message page when that shows, and the pages left alone
+during the start-up pages; a temporary waypoint moved on USR 1 or USR 2 and given a remark on USR 3 as a user
+waypoint, and NAV 2's Save page making a second waypoint of a temporary waypoint's ident, which the Duplicate Waypoint
+page tells apart; the USR scan list (the core's `Scanlists`, `FacilitySearchType.User`) reaches temporary waypoints too,
+as design 8's rule allows (reachable as a waypoint, never listed as a stored one), a call the final review found.
 
 **No session: a test.**
 
@@ -4000,3 +4104,17 @@ work in that area next, if one will.
       differs. A rule read from a few runs names the cases it did not see (an approach to another airport) as calls.
     - A guard of a late answer is judged against everything that can change while it waits: APT 7's checked the page,
       the airport and the top page, and the review found the screen of the same page missing.
+- **2026-12-12,** the close of session 21: block 21 done. The session moved six classes of the KLN 90B to the core, five of
+  them cut first, with its ident generator and its EFB test support, each cut and each move a commit of its own, and the
+  KLN 90B's tests pass unchanged but for the harness's re-export. The plan changed in two places: the watch of the mode
+  went (ruling of Task 11), and the preload of the waypoint pages waits for the power event, a fix on the side that the
+  deleter's wiring needed. The design got one as-built note (section 5.2, when the planner is written). Both entries of
+  "Left for later" under session 21 are done; new entries are the calls of the session. Learned:
+    - A mutation that the whole suite survives can say that the design's premise is wrong, not the tests: the watch of
+      the mode stayed green when removed because the engine already publishes the event it waited for, and a test that
+      reads the planner right after the press, without a calculation, is what holds the behavior.
+    - A new subscriber of the power event is checked against what the callbacks before the event read: the deleter ran
+      after a preload that had already found the waypoint it deleted, the KLN 90B's old hazard of
+      `afterPowerEvent`.
+    - A pre-flight scan of the plan against its own Global Constraints found two move steps that edited comments, which
+      a move may not; checking the plan before the build is cheaper than a squash that loses a rename.

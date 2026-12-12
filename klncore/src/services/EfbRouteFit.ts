@@ -1,5 +1,4 @@
-import {KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
-import {KLN90B_FLIGHTPLAN_SIZES} from "../data/flightplan/KLN90BFlightplanSizes";
+import {FlightplanSizes, KLNFlightplanLeg} from "../data/flightplan/Flightplan";
 
 /** §4: a part of the route, in route order */
 export type EfbSegment =
@@ -24,8 +23,8 @@ export interface EfbFitResult {
 }
 
 /**
- * Fits an EFB route into FPL 0 (design §4, "The rules"). FPL 0 is loaded start to finish, within the limits of 30
- * en-route legs (4-1) and 45 legs in all (#221).
+ * Fits an EFB route into FPL 0 (design §4, "The rules"). FPL 0 is loaded start to finish, within the limits of `sizes`:
+ * the en-route legs (KLN 90B: 30, 4-1) and the legs in all (KLN 90B: 45, #221).
  *
  * - The destination keeps its place: it takes one en-route and one total leg, whatever comes before it.
  * - An en-route part (`user`) is cut leg by leg, a SID, STAR or approach (`procedure`) is taken whole or not at all.
@@ -34,10 +33,10 @@ export interface EfbFitResult {
  * - An `invalid` procedure is skipped and the walk goes on, and a `missing` fix is dropped without a cut. Both are
  *   reported in `deleted`, as is everything after a cut.
  */
-export function fitEfbRoute(route: ResolvedEfbRoute): EfbFitResult {
+export function fitEfbRoute(route: ResolvedEfbRoute, sizes: FlightplanSizes): EfbFitResult {
     const reserve = route.destination === null ? 0 : 1;
-    const maxEnRoute = KLN90B_FLIGHTPLAN_SIZES.enRouteLegs - reserve;
-    const maxTotal = KLN90B_FLIGHTPLAN_SIZES.fpl0Legs - reserve;
+    const maxEnRoute = sizes.enRouteLegs - reserve;
+    const maxTotal = sizes.fpl0Legs - reserve;
 
     const legs: KLNFlightplanLeg[] = [];
     const deleted: string[] = [];

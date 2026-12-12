@@ -94,13 +94,21 @@ export class LastWaypoints {
     }
 
     /**
-     * Starts the loads, after the memory reset of a power-on
+     * Starts the loads, after the memory reset of a power-on and after the other handlers of its power event
      * @param listInits the builds of the scan lists this power-on started, which answer with the list's first entry
      * @returns ends when each type's saved waypoint has answered, taken or not; the first entry of a type without one
      * may still load. Never rejects
      */
     public onPowerOn(listInits: Readonly<Record<WaypointKind, Promise<IcaoValue | null>>>): Promise<void> {
         const generation = ++this.generation;
+        //The power event follows this call (PowerSupply's onPowerOn), and the core's TemporaryWaypointDeleter deletes in
+        //it the temporary waypoints no plan uses (design of session 21, section 8). The repository answers a lookup at
+        //once, so without the wait a saved temporary waypoint would be restored while it is deleted (the KLN 90B's
+        //VolatileMemory.afterPowerEvent)
+        return Promise.resolve().then(() => this.load(generation, listInits));
+    }
+
+    private load(generation: number, listInits: Readonly<Record<WaypointKind, Promise<IcaoValue | null>>>): Promise<void> {
         const savedLoads: Promise<void>[] = [];
         for (const kind of Object.keys(WAYPOINT_KINDS) as WaypointKind[]) {
             const saved = this.preloadSaved(kind, generation, listInits[kind]);

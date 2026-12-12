@@ -59,12 +59,17 @@ change what they mean; add new ones instead:
   sample.
 - **GPS SimVars** written when `Output.WriteGPSSimVars` is set (`SensorsOut` in `Sensors.ts`). The SDK `FlightPlanner`
   id `"kln90b"`
-  is mirrored from FPL 0 by `WTFlightplanSync`, but only while the unit is on and its data output works: a power-off or a
-  failed data output empties it.
+  is mirrored from FPL 0 by the core's `WTFlightplanSync` with the KLN 90B's content (`services/KLN90BPlannerContent.ts`),
+  but only while the unit is on and its data output works: a power-off or a failed data output empties it.
 - **The EFB route sync** through the SDK `FlightPlanRouteManager`: the synced route is loaded into FPL 0
-  (`KlnEfbLoader`) with its SID, STAR and approach where the unit can take them, and the route request is answered
-  from FPL 0 in the SDK's `FlightPlanRoute` format (`KlnEfbSaver`), but only with `Output.WriteGPSSimVars` set. A
-  synced route is ignored while the data output has failed.
+  (the core's `KlnEfbLoader`, over its `EfbRouteResolver` and `fitEfbRoute`) with its SID, STAR and approach where
+  the unit can take them, and the route request is answered from FPL 0 in the SDK's `FlightPlanRoute` format (the
+  core's `KlnEfbSaver`), but only with `Output.WriteGPSSimVars` set. A synced route is ignored while the data output
+  has failed. **These classes are in `klncore/src/services/`** since the KLN 89's session 21, with the core's
+  `TemporaryWaypointDeleter` and `getUniqueIdent` (`klncore/src/data/navdata/UniqueIdentGenerator.ts`), and the KLN 89
+  runs them too: `KLN90BCore` passes the KLN 90B's
+  id, gates, sizes, texts and page as their options, so a change in the core changes both units, and the KLN 90B's
+  tests of the contract stay in `test/`.
 - **Persisted user data** (setting keys, the V2 waypoint and flight-plan string formats). Users keep their data
   across versions. Add keys with defaults; never repurpose a key or break the V2 loaders. The V1 format of version 1
   is no longer read (#575): such data fails the restore and is wiped with `USER DATA LOST`.

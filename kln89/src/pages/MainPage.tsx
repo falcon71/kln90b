@@ -852,6 +852,20 @@ export class MainPage extends DisplayComponent<MainPageProps> implements Page {
     }
 
     /**
+     * FPL 0 after the import of an EFB route (design of session 21, section 6): every pushed page closes and FPL 0 shows
+     * with the cursor off, as after an approach's load. During the start-up pages, every other full-screen page, the
+     * pages are left alone, as by the GPS APR switch (approachArmPressed); FPL 0 is loaded all the same, and its page
+     * shows the new plan once the start-up pages are closed. Over the message page FPL 0 becomes the page beneath it
+     */
+    public showFplAfterImport(): void {
+        const overlay = this.getOverlayPage();
+        if (overlay !== null && !(overlay instanceof MessagePage)) {
+            return;
+        }
+        this.showFirstPage('FPL');
+    }
+
+    /**
      * ALT over a page of the frame, of the tree or pushed (3-58, 4-15 step 8; design of session 14, section 7; the KLN 89
      * trainer, 2026-12-09, report-session-14-alt.md, sections A1 and A5): ALT 1, then ALT 2, then back to the page before.
      *

@@ -2,7 +2,7 @@ import {EventBus} from "@microsoft/msfs-sdk";
 import {Interconnect} from "../Interconnect";
 import {SensorsOut} from "../Sensors";
 import {FailureChangedEvents, Failures} from "./Failures";
-import {WTFlightplanSync} from "../services/WTFlightplanSync";
+import {WTFlightplanSync} from "@klncore/services/WTFlightplanSync";
 import {FAILURE_CATALOG, FailedOutputPort} from "./FailureCatalog";
 
 /** Every output port a failure of the catalog takes */

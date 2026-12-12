@@ -3,8 +3,8 @@
 Companion to the KLN 89B's [CLAUDE.md](../CLAUDE.md). It covers the wiring that takes several files to see. All paths
 are relative to the project folder `kln89/`, and the code lives under `src/`. What the unit shares with the KLN 90B is
 in the project `klncore/`, imported as `@klncore/…` (see the root [CLAUDE.md](../../CLAUDE.md) and
-[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 20
-(2026-12-11); check the code when this document and the code disagree, and update this document.
+[klncore/CLAUDE.md](../../klncore/CLAUDE.md)). It describes the code as of the close of roadmap session 21
+(2026-12-12); check the code when this document and the code disagree, and update this document.
 
 The KLN 89B's code follows the structure of the KLN 90B's
 ([kln90b/docs/architecture.md](../../kln90b/docs/architecture.md)): the same kinds of classes with matching names and
@@ -15,7 +15,7 @@ what exists of it so far. Comments such as `3-12` in the code are page numbers i
 - Part 1, **Core**: boot, ticks, input, settings and storage, aircraft configuration, volatile memory, failure hooks,
   the aircraft inputs, the clock and the zones, the units, the navdata, the receiver, the navigation engine, the
   outputs to the aircraft, `SimVarSync`, the altitude alert, VNAV and the minimum safe altitudes, the calculator's
-  trip and timers, and the fuel computer, the bus monitor and the brightness.
+  trip and timers, the fuel computer, the bus monitor and the brightness, and the flight plan mirror and the EFB route.
 - Part 2, **UI**: the page model, page selection, the cursor and the fields, the status column, the screen, the error
   pages, the start-up, the editors and the selects, the built pages of the page tree (the CAL pages and the SET and
   OTH pages of session 16 among them, and FPL 0 with an approach, a SID and a STAR), the
@@ -41,7 +41,8 @@ what the core needs from outside the sim's global APIs (`SimVar`, `Coherent` and
 `facilityClient(bus)`, the navdata source behind the facility loader (Core 11), and the receiver's three
 (`createGpsMeasurement`, `createAntennaAttitude`, `createSignalRandom`, Core 12). The sim passes `SIM_PLATFORM`: the
 SDK's `FacilityLoader` as the client, the simulated measurement, the antenna attitude from the sim's SimVars and
-`Math.random`. The tests pass the core's `MemoryFacilityClient`, and the exact measurement unless a boot opts in.
+`Math.random`, and the SDK's `FlightPlanRouteManager.getManager()` as the route manager of the EFB route
+(`getRouteManager()`, Core 19). The tests pass the core's `MemoryFacilityClient`, and the exact measurement unless a boot opts in.
 
 **The constructor** (before the aircraft configuration is available):
 
@@ -92,8 +93,9 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
    the build).
 9. Builds the `VolatileMemory` over the engine's `NavState` on FPL 0 of the restored plans (`memory.flightplans`,
    which the `ModeController` gets too) with the restored waypoint as its last active waypoint (Core 13), the
+   core's `TemporaryWaypointDeleter` right after the memory (Core 19), the
    `ReceiverClock` (Core 9), the scan lists, the magnetic model (`KLN89BMagvar`, Core 11), the `ModeController`,
-   and the remark store, whose `dropMissing` then runs in the background (#563, Core 11): after the restore of the user
+   the core's `WTFlightplanSync` of the planner `kln89` right after it (Core 19), and the remark store, whose `dropMissing` then runs in the background (#563, Core 11): after the restore of the user
    waypoints, or their remarks would be dropped as missing. It builds the nearest lists and the SUA list and starts
    their `init()` in the background (Core 11). Then it builds the **`PageProps`** (`src/pages/Page.tsx`): the one
    services bag every page and control receives, as on the KLN 90B. It holds the bus, the user settings, the plane
@@ -122,7 +124,8 @@ it. The KLN 89B's parser cannot throw today. `asyncInit` does, in order:
     `LAST_WAYPOINTS_WAIT_MS` (10 s, shorter than the hang time, because a load that hangs here fails nothing), so that
     the frame never shows a waypoint page before its waypoint. After a hang the failed self test shows at once. A
     type's first list entry, for a type with nothing saved, is not awaited. Then it builds `SimVarSync` (Core 15),
-    whose poll of the aircraft's power, the hot-swap switch and the overrides starts here.
+    whose poll of the aircraft's power, the hot-swap switch and the overrides starts here, and the EFB route
+    (`buildEfbRoute`, Core 19), whose import and answer are built once the platform's route manager has answered.
 12. Publishes **`propsReady`** (`PropsReadyEvent`) with the props.
 
 **A hung boot fails the self test** (spec of session 8b, section 7.6; as the KLN 90B's Turn-On page, #416). At the hang
@@ -147,7 +150,8 @@ power with its ride-through, the power cycle count, the memory loss and the powe
       (above), then `nearestLists.requestSearch()`, so that each nearest list searches at the next calculation tick
       (Core 11), the SUA list's `onPowerOn()`, the `init()` of every scan list, not awaited, its error to
       `reportErrors` (Core 11), and last the preload of each waypoint page's last waypoint (`LastWaypoints.onPowerOn`,
-      UI 10), whose promise of the saved waypoints `bootPowerOn` returns. Then, in both cases,
+      UI 10), whose promise of the saved waypoints `bootPowerOn` returns. The preload starts one microtask later,
+      after the power event, so that the deleter of the temporary waypoints (Core 19) has run first. Then, in both cases,
       `pageManager.startPowerOn(props, forced)` (props null while the boot is not done; `forced` for the power-on of
       a start with the engine running). The memory is reset here and not on the power event, because the callback
       runs first and the first page must not be built on what the last power-on left. The boot's end runs the
@@ -568,7 +572,10 @@ The navdata classes come from the core (`klncore/src/data/navdata/`, `klncore/sr
   (`settings/KLN89BUserWaypoints.ts`, 2-3, 2-8); a later call with another limit throws, and an add beyond the limit
   throws `Repository is full`, which the USR pages turn into `USR DB` / `Full` (UI 10). It syncs over the bus topic
   `KLNfacilityrepo_sync`, which two units in one aircraft would share (the roadmap, session 22). The KLN 89's user
-  waypoints are positions only (`UserFacilityType.LAT_LONG`, the region of `USER_WAYPOINT`).
+  waypoints are positions only (`UserFacilityType.LAT_LONG`, the region of `USER_WAYPOINT`). The temporary waypoints of
+  an EFB route (region `TEMPORARY_WAYPOINT`, `XY`; Core 19) are in the same repository and count toward its limit, but
+  only the region `USER_WAYPOINT` is a stored user waypoint: OTH 4 lists only it, the USR type's empty store counts
+  only it (UI 10), the nearest USR list and the persistor take only it.
 - **The persistor** (`settings/UserWaypointPersistor.ts`, the KLN 89's own): `restore()` at the boot reads every slot
   into the repository, before the scan lists and the remark check read it; its own adds are not written back. A slot
   that does not parse makes it add nothing and return false, and the boot then wipes the user waypoints (`wipe()`),
@@ -987,14 +994,16 @@ taken out. Each poll, in order:
   `Hardware.isDisabled`, the one flag every gate reads (the KLN 90B's #138), switches the `TickController` (whose stop
   calls `InputsTick.onTicksStopped`, which stops the receiver's tracking) and ends keyboard mode
   (`PageManager.resetKeyboard`). Disabling releases `GPS OVERRIDDEN` through `gps()`; enabling calls
-  `outputs.claimGps()`. While disabled, `KLN89BCore.onInteractionEvent` drops every event (Core 3) and a power change
+  `outputs.claimGps()` and then `sync()` of the planner `kln89` (Core 19), which wrote nothing while the unit was
+  out. While disabled, `KLN89BCore.onInteractionEvent` drops every event (Core 3) and a power change
   does not claim the GPS (Core 14).
 - **The overrides:** `L:KLN90B_ObsSource` into `settings.input.obsSource`, which `IndicatorInputs` reads at its next
   read; `L:KLN90B_HeadingInput` into `settings.input.headingInput`, but only together with `headingConfigured`
   (Core 5), so that the LVar cannot switch on a heading without the air data computer; `L:KLN90B_WriteGpsSimvars` into
   `setWriteGpsSimVars`, which stores a change in `settings.output.writeGPSSimVars` and, unless the unit is disabled,
   writes `GPS OVERRIDDEN` through the `sim` port (so that the release reaches the sim although the option is off) and,
-  to on, `outputs.writeGpsNullState()`. A switch while disabled is only stored; the resume acts on it. The settings
+  to on, `outputs.writeGpsNullState()` and `sync()` of the planner `kln89` (Core 19), which was not written while
+  the option was off. A switch while disabled is only stored; the resume acts on it. The settings
   object is the one parsed at the boot (Core 5), mutated in place.
 
 Tests: `Power.test.ts` (the electricity SimVar with the ride-through, a short loss during the start-up, the index
@@ -1175,6 +1184,78 @@ Session 16 (`docs/superpowers/specs/2026-12-09-session-16-set-oth-design.md`).
   large value. After a power-off the display eases from the smoothed value it had (a ruling of the build).
 - **Tick cost:** a few SimVar reads per calculation tick (the bus voltage, the fuel computer's flows and fuel used)
   and one per display tick (the sensor); no benchmark (design, section 16).
+
+## Core 19. The flight plan mirror and the EFB route
+
+Session 21 (its design, `docs/superpowers/specs/2026-12-12-session-21-efb-mirror-design.md`) gave the KLN 89 the two
+sim features of the KLN 90B beyond the guide, through the KLN 90B's classes, moved to the core in that session with
+each unit's difference passed in (`klncore/CLAUDE.md` has the classes). The KLN 90B's id, layout and content are
+unchanged; `kln90b/src/services/KLN90BPlannerContent.ts` is its content.
+
+- **The mirror** (`klncore/src/services/WTFlightplanSync.ts`, built in step 9): the SDK planner `kln89`
+  (`FlightPlanner.getPlanner` with a `FlightPathCalculator` under the same id, `initSyncRole: 'primary'`), the unit's
+  own id from the start. The writer takes its gates and its content from the unit:
+    - The gates: `writesGpsSimVars` is `interconnect.writesGpsSimVars`, read at each call (without it the planner is
+      left alone entirely, the empty plans included); `isSending` is the power supply's `isPoweredOn()`, because the
+      KLN 89's data output cannot fail (a unit that is off empties the planner); `isDisabled` is
+      `Hardware.isDisabled` (a disabled unit writes nothing). `SimVarSync` calls `sync()` when the option comes on and
+      when the unit is put back (Core 15).
+    - The content is `kln89PlannerContent` (`data/PlannerContent.ts`, a pure function over FPL 0, the active waypoint
+      and the mode): the flight plan of the general RS-232 output (P891-2; IM 2-4, A-11 to A-13). In Leg mode plan 0
+      holds the window of FPL 0 (`legWindow`): from the end fix of the last DME arc behind the active leg, or the start,
+      to the next arc entry, the MAP or the end, whichever comes first, and of that at most `MAX_SENT` (25) waypoints,
+      the front left out but never the first waypoint of the active leg, so the end is cut then; its lateral leg is the
+      active waypoint's index in the window, its Direct To data -1. During a Direct To (`isDctNavigation()`, the
+      return from OBS to Leg among them) plan 0 keeps that window around the target's leg, with the target's index in
+      it as its Direct To data, and is empty for a target off the plan; plan 1, the active plan, holds an IF at the
+      from point without an ident, the target and, for a target of FPL 0, the legs after it up to and with the next MAP
+      or arc entry, 24 at most after the from point. In OBS mode both plans are empty and plan 1 is deleted. Each
+      waypoint is a DF leg with `fixIcaoStruct` only; the SDK derives the V1 `fixIcao` itself.
+    - **When it is written:** at every `flightplanChanged` of FPL 0, every `activeWaypointChanged`, every power event
+      and every `sync()`. A change between Leg and OBS mode needs no event of its own: the engine sets the mode first and
+      then changes the active waypoint, whose event writes the planner (the as-built note of the design, section 5.2).
+      Without an active waypoint, while FPL 0 has fewer than two legs or two of the same waypoint, `NavCalculator`
+      publishes the event at every calculation, and the planner is written again each time (#593). A user waypoint
+      moved on the USR pages fires none of these events: FPL 0's leg follows the move, the planner keeps its copy at
+      the old position until the next of them (#594, pinned in `test/render/FlightplanMirror.test.ts`).
+- **The import** (`klncore/src/services/KlnEfbLoader.ts` over the core's `EfbRouteResolver` and `fitEfbRoute`), built
+  by `buildEfbRoute` at the end of the boot. It subscribes to the route manager's `syncedAvionicsRoute` without an
+  initial call, so a route synced before the boot was done is not loaded and the FPL 0 restored from storage is never
+  overwritten by it. Its options: the KLN 89's sizes (`KLN89B_FLIGHTPLAN_SIZES`) and messages
+  (`KLN89B_DELETED_MESSAGES`), the approach only on `Approval` `Approach` (APT 8's approval; a SID and a STAR on
+  every approval), `accepts`, false only while the unit is disabled (the route is dropped, not loaded later; the KLN 89
+  ignores `Output.WriteGPSSimVars` here, as the KLN 90B does), `onUserDatabaseFull`, the scratchpad's `USR DB` /
+  `Full` (`USR_DB_FULL` of `data/UserWaypointCreation.ts`), and `showFpl0`, `MainPage.showFplAfterImport`: every
+  pushed page closed and FPL 0 shown with the cursor off, beneath the message page when that shows, and nothing over
+  the start-up pages or another full-screen page; while the unit is off there is no `MainPage`, and FPL 0 is loaded
+  all the same. The load is `Flightplan.loadLegs` and `modeController.onFpl0Replaced()`; the newest route wins.
+- **The answer** (`klncore/src/services/KlnEfbSaver.ts`) to the EFB's `avionicsRouteRequested`, from FPL 0, while
+  `interconnect.writesGpsSimVars` holds and the unit is not disabled, also while the unit is off.
+- **Temporary waypoints** (design, section 8): the resolver makes a lat/lon or point-bearing-distance leg a user
+  facility of region `XY` in the repository, named by the core's `getUniqueIdent`
+  (`klncore/src/data/navdata/UniqueIdentGenerator.ts`), or takes a held user or temporary waypoint the leg names (#187).
+  The USR pages, the ACT pages, the Direct To page and the plan pages take it as a user waypoint, and a move on USR 1
+  (and USR 2, the same function, untested) moves FPL 0's leg too, which holds the repository's own object; OTH 4 and the
+  USR type's empty store leave it out (Core 11). The core's `TemporaryWaypointDeleter`, built right after the memory,
+  deletes at every power event each one no flight plan uses and that is not the active waypoint, after the power-on's
+  reset has dropped the procedures and, after more than 5 minutes off, the Direct To. Nothing stores them: FPL 0's slot
+  names one by its ICAO, and the next boot reports it as `WPT xxxxx Deleted`.
+- **Tick cost:** none. The import and the answer run on the route manager's events, the mirror on the plan's and the
+  active waypoint's events, none in a tick; without an active waypoint, while FPL 0 has fewer than two legs or two of
+  the same waypoint, the event comes once per calculation, and the planner is written again each time (#593).
+
+Tests: `test/unit/data/PlannerContent.test.ts` (the window at 25 and 26 waypoints, the active leg at its first row, the
+MAP and the arcs on both sides, plan 1 of a Direct To on and off the plan, OBS mode),
+`test/render/FlightplanMirror.test.ts` (the planner read through `FlightPlanner.getPlanner('kln89', bus)`: plan 0, the
+window of 25 from an EFB route, a Direct To, OBS mode and the hidden OBS mode read right after each press, a power
+cycle, the stored FPL 0 at a start before any calculation, the option off and switched on, hot swapping, no planner
+`kln90b`, and the pin of #594), `test/render/EfbRoute.test.ts` (a route with its SID, STAR and approach, with the option
+off, on an en route approval, of 22 en route waypoints, FPL 0 shown after it, under the message page, during the
+start-up pages, while the unit is off with its procedures gone at the first power-on, and while it is disabled, a full
+store, the answer and its two gates, and a route sent and read back), `test/render/TemporaryWaypoints.test.ts` (OTH 4,
+the ident `0`, the USR pages, a move on USR 1, the deletion at a power-on with a waypoint of FPL 1 and the Direct To's
+target kept, and the USR pages after a deletion) and a case of `Storage.test.ts` (no user waypoint slot for a temporary
+waypoint). The core's classes are tested in `klncore`.
 
 # Part 2: UI
 
@@ -1982,7 +2063,8 @@ the one shown, wrapping; the cursor stays.
   ` Used ` / `In Fpl` (3-65, appendix C; the scratchpad's 5 s, design section 10); OTH 4 also follows
   `flightplanChanged`. ENT on the
   question removes the waypoint from the repository, which the persistor, the scan list and the remark store follow;
-  a USR type that showed it goes to the ident `0` with no creation, so that it shows USR 0.
+  a USR type that showed it goes to the ident `0` with no creation, so that it shows USR 0. It lists only the region
+  `USER_WAYPOINT`: the temporary waypoints of an EFB route are not the pilot's (Core 19).
 - **`Oth5Page`** (3-66): `Wpts w/Remarks`, every waypoint of the remark store, a remark cleared to blank lines included,
   with `A` for an airport or `U` for a user waypoint in cell 19, following the store's `changed` event. ENT on the
   question deletes the remark (`deleteRemarks`); the waypoint stays and its APT 6 or USR 3 shows `[Remarks]` again
@@ -2369,7 +2451,10 @@ type shares.
   nothing. An answer fills the state only while the state is fresh and the power-on that asked is current: a change
   of the pilot's, a power-off or a later power-on drops it. Once the list has answered, the scan is synced to the
   waypoint the state shows then, because the list's build undoes an earlier sync. A start with the engine running
-  waits for the saved waypoints (Core boot, step 11); by the knob the start-up pages cover the load. **The page's
+  waits for the saved waypoints (Core boot, step 11); by the knob the start-up pages cover the load. The loads start
+  one microtask after the call, after the power event's other handlers, as the KLN 90B's
+  `VolatileMemory.afterPowerEvent`: the repository answers a lookup at once, so a saved temporary waypoint that the
+  power event deletes (Core 19) would otherwise come back on the USR pages. **The page's
   fallback:** a page shown while its type's state is still fresh shows a blank ident and the dashes, and the scan does
   nothing; once the type's list has its first entry the page's display tick loads the waypoint by the same rule
   (`restoreSavedWaypoint`, `loadListEntry`), once per page instance. An empty list leaves the dashes.
@@ -2549,7 +2634,8 @@ SID's screens are the STAR's layout with the program's texts, calls of the desig
   asks a new page first (`standIn`), so that no tick shows the page USR 0 replaces. USR 0 names the replaced page's
   class as its `slotClass()`, so the type keeps that page number, and its `innerKnobWalksPages()` is false: the inner
   knob does nothing there. A fresh state while no user waypoint is stored takes the ident `0`, so the type shows USR
-  0 with the choices (the maintainer, 2026-12-05). A module-level map of the newest page over each state
+  0 with the choices (the maintainer, 2026-12-05); a temporary waypoint does not count as stored
+  (`UsrPage.takeEmptyIdent`, Core 19). A module-level map of the newest page over each state
   (`newestPage`) tells a page that another USR page replaced from one the pilot left: only leaving the type forgets
   the typed ident and the creation.
 - **USR 0**: the ident and `USR at:`, and the prompts `User Pos L/L?`, `User Pos R/D?` and `Present Pos?`. ENT on the
@@ -3092,7 +3178,10 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   (`pages/Nav4Page.test.ts`), the SIDs and STARs over a power cycle (`PowerCycle.test.ts`) and the use page with a SID's
   and a STAR's copy (`pages/ApproachWaypointUsePage.test.ts`). The unit stage has the load's placement, duplicates and
   room (`data/ProcedureLoad.test.ts`, over a fake engine), the SID and STAR names (`data/navdata/ApproachTexts.test.ts`)
-  and the world of `sidStars.ts` (`harness/sidStars.test.ts`).
+  and the world of `sidStars.ts` (`harness/sidStars.test.ts`). Session 21's: the planner `kln89`
+  (`FlightplanMirror.test.ts`), the EFB route (`EfbRoute.test.ts`) and the temporary waypoints
+  (`TemporaryWaypoints.test.ts`), with the planner's content in the unit stage (`data/PlannerContent.test.ts`);
+  Core 19 has their cases.
 
 - **flight** (happy-dom): `test/flight/`. Behavior over minutes of simulated time: a powered unit with its fix, an
   aircraft and a pilot over the core's `klncore/testing/flight/` (`Aircraft`, `World`, `geo`, `pilots`, the
@@ -3161,7 +3250,9 @@ classes are tested in `klncore`.
   (default false: the unit boots off; true powers it on at once, without the start-up), `waitForBoot` (default true:
   `bootUnit` returns once the boot is done; false for a test whose facility client holds the restore of the last
   active waypoint back, which finds the boot's promise in `HeadlessUnit.booted`), and the receiver's: `position`,
-  the sim's position and the stored last position (default none, 0/0), `almanac`, whether a current almanac is stored
+  the sim's position and the stored last position (default none, 0/0), `routeManager`, the core's `FakeRouteManager`
+  (`@klncore/testing/efb`, with `efbRoute`, which builds a route) as the EFB's route manager (without it the
+  platform's `getRouteManager()` never answers, as in a sim without an EFB; `poweredUnit` and `startedUnit` pass it on), `almanac`, whether a current almanac is stored
   (default false), `fastGps`, the stored `fastGpsAcquisition`, `simulatedGps`, which opts in to the simulated
   measurement instead of the exact one, and `seed`, the seed of `Math.random` (default 1). The platform of the boot gives a level
   antenna and `mulberry32(7)` for the signals, and `test/setup.ts` installs the core's fake XHR over `kln89/resources`,

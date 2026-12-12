@@ -1,10 +1,10 @@
-import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
+import {KLNFacilityRepository} from "../data/navdata/KLNFacilityRepository";
 import {EventBus, FacilityType, ICAO, UserFacility} from "@microsoft/msfs-sdk";
-import {PowerEvent} from "@klncore/PowerEvent";
-import {Flightplan} from "@klncore/data/flightplan/Flightplan";
-import {TEMPORARY_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
-import {findUsageInFlightplans} from "@klncore/data/flightplan/FlightplanEdit";
-import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
+import {PowerEvent} from "../PowerEvent";
+import {Flightplan} from "../data/flightplan/Flightplan";
+import {TEMPORARY_WAYPOINT} from "../data/navdata/IcaoBuilder";
+import {findUsageInFlightplans} from "../data/flightplan/FlightplanEdit";
+import {ActiveWaypoint} from "../data/flightplan/ActiveWaypoint";
 
 export class TemporaryWaypointDeleter {
 
@@ -13,7 +13,7 @@ export class TemporaryWaypointDeleter {
     }
 
     /**
-     * 5-22, 5-26. The active waypoint is spared, as OTH 3 refuses to delete it (ACTIVE WPT, C-1): a Direct To survives a short
+     * KLN 90B 5-22, 5-26. The active waypoint is spared, as OTH 3 refuses to delete it (ACTIVE WPT, C-1): a Direct To survives a short
      * power-off (#193, #422)
      * @private
      */

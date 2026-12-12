@@ -1,4 +1,4 @@
-import {EventBus, FacilityLoader, FacilityRepository} from "@microsoft/msfs-sdk";
+import {EventBus, FacilityLoader, FacilityRepository, FlightPlanRouteManager} from "@microsoft/msfs-sdk";
 import {ActualFacilityClient} from "@klncore/data/navdata/KLNFacilityLoader";
 import {GpsMeasurement, SimulatedMeasurement} from "@klncore/gps/GpsMeasurement";
 import {AntennaAttitudeSource, SimVarAntennaAttitude} from "@klncore/gps/AntennaAttitude";
@@ -29,6 +29,12 @@ export interface KLN89BPlatform {
      * The random source of the satellites' signal fades and estimate noise
      */
     createSignalRandom(): () => number;
+
+    /**
+     * The EFB's route manager, which syncs a route into FPL 0 and asks for the unit's route, as on the KLN 90B
+     * (KLN90BPlatform)
+     */
+    getRouteManager(): Promise<FlightPlanRouteManager>;
 }
 
 export const SIM_PLATFORM: KLN89BPlatform = {
@@ -36,4 +42,5 @@ export const SIM_PLATFORM: KLN89BPlatform = {
     createGpsMeasurement: () => new SimulatedMeasurement(),
     createAntennaAttitude: () => new SimVarAntennaAttitude(),
     createSignalRandom: () => Math.random,
+    getRouteManager: () => FlightPlanRouteManager.getManager(),
 };

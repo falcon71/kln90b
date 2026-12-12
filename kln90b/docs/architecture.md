@@ -843,13 +843,18 @@ each documented with its pins. One `Interconnect` is built in `KLN90BCore.init()
       tick: the MSG light flashes while there are unread messages, the WPT light as `isWptLightOn` decides) and
       `setAnnunTest` (from NavCalculator, deprecated).
 - Other outputs:
-    - `WTFlightplanSync` mirrors FPL 0 into an SDK `FlightPlanner` with id `"kln90b"` (`initSyncRole:'primary'`): plan 0
+    - `WTFlightplanSync` (`klncore/src/services/WTFlightplanSync.ts`, in the core since the KLN 89's session 21, which
+      passes its own id, gates and content; `KLN90BCore` passes `"kln90b"`, its gates and
+      `services/KLN90BPlannerContent.ts`) mirrors FPL 0 into an SDK `FlightPlanner` with id `"kln90b"` (`initSyncRole:'primary'`): plan 0
       is DF legs and plan 1 is a direct-to plan "like the Garmins". Data stops after the MAP or an arc ("Install manual:
       We do not return data after a fence"). This happens only when `writeGPSSimVars` is set and the unit is on with a working nav data port (see "The
       planner rule" above), and `SimVarSync` calls `WTFlightplanSync.sync()` once when
       `L:KLN90B_WriteGpsSimvars` switches it on at runtime. While `Hardware.isDisabled` is set nothing is written,
       whatever asks for the sync, and `SimVarSync.setDisabled` syncs once on the resume (#398).
-    - `KlnEfbSaver` answers EFB `avionicsRouteRequested` (only with `writeGPSSimVars` set); `KlnEfbLoader` loads
+    - `KlnEfbSaver`, `KlnEfbLoader`, `EfbRouteResolver`, `EfbRouteFit` and `TemporaryWaypointDeleter` are in
+      `klncore/src/services/` since the KLN 89's session 21; `KLN90BCore` passes the KLN 90B's gates, sizes
+      (`KLN90B_FLIGHTPLAN_SIZES`), texts and page as their options.
+      `KlnEfbSaver` answers EFB `avionicsRouteRequested` (only with `writeGPSSimVars` set); `KlnEfbLoader` loads
       `syncedAvionicsRoute` into FPL 0 in two steps (#195): `EfbRouteResolver` does every lookup and turns the route
       into ordered segments, then the pure `fitEfbRoute` applies the limits (`KLN90B_FLIGHTPLAN_SIZES`, the
       destination's place reserved) and returns the legs and the idents to report as `WAYPOINT xxx DELETED`. Lat/lon
@@ -1480,7 +1485,8 @@ in `data/navdata/ProcedureTexts.ts`):
       waypoint that is a coded terminal intersection and cannot be loaded at boot posts no `WAYPOINT xxx DELETED`, since a
       sim restart removes procedures anyway (6-5).
     - `buildIcao*` string variants are `@deprecated`; use `buildIcaoStruct*` (`IcaoValue`).
-      `UniqueIdentGenerator.getUniqueIdent` appends letters or digits to avoid duplicates.
+      The core's `getUniqueIdent` (`klncore/src/data/navdata/UniqueIdentGenerator.ts`) appends letters or digits to
+      avoid duplicates.
 - `Scanlists` / `FacilityLoaderScanlist` (`klncore/src/data/navdata/Scanlist.ts`, in the core since the KLN 89's
   session 4, 3-21; the KLN 90B builds all five lists and does not use the core's `getNextWithPrefix`) implement alphabetical scanning with
   outer-knob scrolling. Instead of holding all ICAOs, they keep a moving window cache filled by `searchByIdent`, plus an
