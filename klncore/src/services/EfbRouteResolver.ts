@@ -21,13 +21,13 @@ import {
     UserFacility,
     UserFacilityType,
 } from "@microsoft/msfs-sdk";
-import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
-import {getUniqueIdent} from "@klncore/data/navdata/UniqueIdentGenerator";
-import {buildIcao, buildIcaoStruct, isCodedTerminalIntersection, TEMPORARY_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
-import {isInDatabase} from "@klncore/data/navdata/DatabaseVor";
-import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
-import {EfbSegment, ResolvedEfbRoute} from "@klncore/services/EfbRouteFit";
-import {SidStar} from "@klncore/data/navdata/SidStar";
+import {KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
+import {getUniqueIdent} from "../data/navdata/UniqueIdentGenerator";
+import {buildIcao, buildIcaoStruct, isCodedTerminalIntersection, TEMPORARY_WAYPOINT} from "../data/navdata/IcaoBuilder";
+import {isInDatabase} from "../data/navdata/DatabaseVor";
+import {KLNFacilityRepository} from "../data/navdata/KLNFacilityRepository";
+import {EfbSegment, ResolvedEfbRoute} from "./EfbRouteFit";
+import {SidStar} from "../data/navdata/SidStar";
 
 /** A fix of the route: its facility, or the ident of one that cannot be loaded (reported as WAYPOINT xxx DELETED) */
 type ResolvedFix = { readonly facility: Facility } | { readonly missing: string };

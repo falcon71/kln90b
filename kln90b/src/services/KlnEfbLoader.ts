@@ -10,7 +10,7 @@ import {PageManager} from "../pages/PageManager";
 import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {Interconnect} from "../Interconnect";
 import {Hardware} from "../Hardware";
-import {EfbRouteResolver} from "./EfbRouteResolver";
+import {EfbRouteResolver} from "@klncore/services/EfbRouteResolver";
 import {StatusLineMessageEvents} from "../controls/StatusLine";
 import {fitEfbRoute} from "@klncore/services/EfbRouteFit";
 import {findUsageInFlightplans} from "@klncore/data/flightplan/FlightplanEdit";
