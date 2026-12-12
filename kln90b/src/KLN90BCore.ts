@@ -112,7 +112,7 @@ import {Timers} from "./services/Timers";
 import {MSA} from "@klncore/services/MSA";
 import {Vnav} from "./services/Vnav";
 import {VnavAlert} from "./services/VnavAlert";
-import {TemporaryWaypointDeleter} from "./services/TemporaryWaypointDeleter";
+import {TemporaryWaypointDeleter} from "@klncore/services/TemporaryWaypointDeleter";
 import {ModeController} from "@klncore/services/ModeController";
 import {Database} from "@klncore/data/navdata/Database";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
