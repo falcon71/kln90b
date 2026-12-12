@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {EfbSegment, fitEfbRoute} from '../../../src/services/EfbRouteFit';
+import {KLN90B_FLIGHTPLAN_SIZES} from '../../../src/data/flightplan/KLN90BFlightplanSizes';
 import {intersection} from '@klncore/testing/navdata/builders';
 import {identsOf} from '../../harness/readers';
 
@@ -23,7 +24,7 @@ const dest = (ident: string): KLNFlightplanLeg => leg(ident, KLNLegType.USER);
 describe('fitEfbRoute', () => {
     // §4 of docs/superpowers/specs/2026-10-24-efb-route-import-design.md
     it('loads a route that fits whole', () => {
-        const result = fitEfbRoute({segments: [user('KAAA', 'A', 'B', 'C')], destination: dest('KBBB')});
+        const result = fitEfbRoute({segments: [user('KAAA', 'A', 'B', 'C')], destination: dest('KBBB')}, KLN90B_FLIGHTPLAN_SIZES);
 
         expect(identsOf(result.legs)).toEqual(['KAAA', 'A', 'B', 'C', 'KBBB']);
         expect(result.deleted).toEqual([]);
@@ -31,14 +32,14 @@ describe('fitEfbRoute', () => {
 
     // 4-1: 30 en-route waypoints. The destination keeps its place, whatever comes before it
     it('cuts the en-route part and keeps the destination (#195)', () => {
-        const result = fitEfbRoute({segments: [user('KAAA', ...fixes('W', 30))], destination: dest('KBBB')});
+        const result = fitEfbRoute({segments: [user('KAAA', ...fixes('W', 30))], destination: dest('KBBB')}, KLN90B_FLIGHTPLAN_SIZES);
 
         expect(identsOf(result.legs)).toEqual(['KAAA', ...fixes('W', 28), 'KBBB']);
         expect(result.deleted).toEqual(['W29', 'W30']);
     });
 
     it('cuts at the 30th en-route leg without a destination', () => {
-        const result = fitEfbRoute({segments: [user(...fixes('W', 31))], destination: null});
+        const result = fitEfbRoute({segments: [user(...fixes('W', 31))], destination: null}, KLN90B_FLIGHTPLAN_SIZES);
 
         expect(identsOf(result.legs)).toEqual(fixes('W', 30));
         expect(result.deleted).toEqual(['W31']);
@@ -49,7 +50,7 @@ describe('fitEfbRoute', () => {
         const result = fitEfbRoute({
             segments: [user('KAAA'), proc(KLNLegType.SID, ...fixes('S', 15)), user(...fixes('W', 28))],
             destination: dest('KBBB'),
-        });
+        }, KLN90B_FLIGHTPLAN_SIZES);
 
         expect(result.legs.length).toBe(45);
         expect(identsOf(result.legs)).toEqual(['KAAA', ...fixes('S', 15), ...fixes('W', 28), 'KBBB']);
@@ -66,7 +67,7 @@ describe('fitEfbRoute', () => {
                 proc(KLNLegType.APP, 'P01', 'P02'), // would fit alone, but the STAR did not: no gap
             ],
             destination: dest('KBBB'),
-        });
+        }, KLN90B_FLIGHTPLAN_SIZES);
 
         expect(identsOf(result.legs)).toEqual(['KAAA', ...fixes('S', 10), ...fixes('W', 27), 'KBBB']);
         expect(result.deleted).toEqual([...fixes('T', 8), 'P01', 'P02']);
@@ -76,14 +77,14 @@ describe('fitEfbRoute', () => {
         const result = fitEfbRoute({
             segments: [user('KAAA'), invalid('S1', 'S2'), user('A'), proc(KLNLegType.STAR, 'T1')],
             destination: dest('KBBB'),
-        });
+        }, KLN90B_FLIGHTPLAN_SIZES);
 
         expect(identsOf(result.legs)).toEqual(['KAAA', 'A', 'T1', 'KBBB']);
         expect(result.deleted).toEqual(['S1', 'S2']);
     });
 
     it('reports a missing fix without cutting', () => {
-        const result = fitEfbRoute({segments: [user('A'), missing('ZZZ'), user('B')], destination: dest('KBBB')});
+        const result = fitEfbRoute({segments: [user('A'), missing('ZZZ'), user('B')], destination: dest('KBBB')}, KLN90B_FLIGHTPLAN_SIZES);
 
         expect(identsOf(result.legs)).toEqual(['A', 'B', 'KBBB']);
         expect(result.deleted).toEqual(['ZZZ']);
@@ -93,7 +94,7 @@ describe('fitEfbRoute', () => {
         const result = fitEfbRoute({
             segments: [user('KAAA', ...fixes('W', 29)), missing('ZZZ'), invalid('T1')],
             destination: dest('KBBB'),
-        });
+        }, KLN90B_FLIGHTPLAN_SIZES);
 
         expect(identsOf(result.legs)).toEqual(['KAAA', ...fixes('W', 28), 'KBBB']);
         expect(result.deleted).toEqual(['W29', 'ZZZ', 'T1']);
@@ -104,7 +105,7 @@ describe('fitEfbRoute', () => {
         const result = fitEfbRoute({
             segments: [user('KAAA', ...fixes('W', 28)), proc(KLNLegType.STAR, ...fixes('T', 15))],
             destination: dest('KBBB'),
-        });
+        }, KLN90B_FLIGHTPLAN_SIZES);
 
         expect(result.legs.length).toBe(45);
         expect(identsOf(result.legs)).toEqual(['KAAA', ...fixes('W', 28), ...fixes('T', 15), 'KBBB']);
@@ -115,7 +116,7 @@ describe('fitEfbRoute', () => {
         const result = fitEfbRoute({
             segments: [user('KAAA', ...fixes('W', 28)), proc(KLNLegType.STAR, ...fixes('T', 16))],
             destination: dest('KBBB'),
-        });
+        }, KLN90B_FLIGHTPLAN_SIZES);
 
         expect(identsOf(result.legs)).toEqual(['KAAA', ...fixes('W', 28), 'KBBB']);
         expect(result.deleted).toEqual(fixes('T', 16));
@@ -125,7 +126,7 @@ describe('fitEfbRoute', () => {
         const result = fitEfbRoute({
             segments: [user('KAAA', ...fixes('W', 30)), proc(KLNLegType.STAR, 'T01', 'T02')],
             destination: dest('KBBB'),
-        });
+        }, KLN90B_FLIGHTPLAN_SIZES);
 
         expect(identsOf(result.legs)).toEqual(['KAAA', ...fixes('W', 28), 'KBBB']);
         expect(result.deleted).toEqual(['W29', 'W30', 'T01', 'T02']);
@@ -141,7 +142,7 @@ describe('fitEfbRoute', () => {
                 user('X01'), // 38 legs and 28 en route so far: there is room for one more
             ],
             destination: dest('KBBB'),
-        });
+        }, KLN90B_FLIGHTPLAN_SIZES);
 
         expect(identsOf(result.legs)).toEqual(['KAAA', ...fixes('S', 10), ...fixes('W', 27), 'KBBB']);
         expect(result.deleted).toEqual([...fixes('T', 8), 'X01']);
@@ -151,7 +152,7 @@ describe('fitEfbRoute', () => {
         const result = fitEfbRoute({
             segments: [user('KAAA'), proc(KLNLegType.SID, ...fixes('S', 15)), user(...fixes('W', 28))],
             destination: dest('KBBB'),
-        });
+        }, KLN90B_FLIGHTPLAN_SIZES);
 
         const types = result.legs.map(l => l.type);
         expect(types[0]).toBe(KLNLegType.USER);

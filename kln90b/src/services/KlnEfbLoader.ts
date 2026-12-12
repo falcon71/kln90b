@@ -64,7 +64,7 @@ export class KlnEfbLoader {
             return;
         }
 
-        const fit = fitEfbRoute(resolved);
+        const fit = fitEfbRoute(resolved, KLN90B_FLIGHTPLAN_SIZES);
         console.log("Route loaded", fit.legs);
         this.fpl0.loadLegs(fit.legs); //#378: with the procedures
         //#503: a synced route replaces FPL 0 as USE? does (the maintainer, 2026-11-26). A cleared route (null, above) only
