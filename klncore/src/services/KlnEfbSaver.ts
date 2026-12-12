@@ -9,8 +9,8 @@ import {
     ICAO,
     RunwayUtils,
 } from "@microsoft/msfs-sdk";
-import {Flightplan, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
-import {isUserWaypoint} from "@klncore/data/navdata/IcaoBuilder";
+import {Flightplan, KLNFlightplanLeg, KLNLegType} from "../data/flightplan/Flightplan";
+import {isUserWaypoint} from "../data/navdata/IcaoBuilder";
 
 /**
  * Sends routes from the KLN to the EFB

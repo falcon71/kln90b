@@ -143,7 +143,7 @@ import {ErrorEvent, reportErrors} from "@klncore/ErrorEvent";
 import {PanelXmlErrorEvent} from "./controls/PanelXmlErrorPage";
 import {SignalOutputFillterTick} from "@klncore/services/SignalOutputFillterTick";
 import {RollSteeringController} from "./services/RollSteeringController";
-import {KlnEfbSaver} from "./services/KlnEfbSaver";
+import {KlnEfbSaver} from "@klncore/services/KlnEfbSaver";
 import {KlnEfbLoader} from "./services/KlnEfbLoader";
 import {WTFlightplanSync} from "./services/WTFlightplanSync";
 import {BrightnessManager} from "./BrightnessManager";
