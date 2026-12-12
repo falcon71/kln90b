@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import {onTestFinished, vi} from 'vitest';
-import {BoundaryFacility, EventBus, Facility} from '@microsoft/msfs-sdk';
+import {BoundaryFacility, EventBus, Facility, FlightPlanRouteManager} from '@microsoft/msfs-sdk';
 import {ErrorEvent} from '@klncore/ErrorEvent';
 import {TICK_TIME_DISPLAY} from '@klncore/TickController';
 import {DEFAULT_NAVDATA_RANGE, startFakeClock} from '@klncore/testing/sim/clock';
@@ -12,6 +12,7 @@ import {coreSimEnv} from '@klncore/testing/sim/install';
 import {mulberry32, seedRandom} from '@klncore/testing/sim/random';
 import {ExactMeasurement, SimulatedMeasurement} from '@klncore/gps/GpsMeasurement';
 import {LEVEL_ANTENNA} from '@klncore/gps/AntennaAttitude';
+import {FakeRouteManager} from '@klncore/testing/efb';
 import {PageProps} from '../../src/pages/Page';
 import {KLN89BCore, PropsReadyEvent} from '../../src/KLN89BCore';
 import {KLN89BPlatform} from '../../src/KLN89BPlatform';
@@ -84,6 +85,11 @@ export interface BootOptions {
      * test whose facility client holds that call back passes false and finds the boot's promise in `booted`. Default true
      */
     waitForBoot?: boolean;
+    /**
+     * The EFB's route manager, which syncs routes to the unit and asks for its route. Default none: getRouteManager never
+     * resolves, like a sim with no EFB attached, as the KLN 90B's fake platform
+     */
+    routeManager?: FakeRouteManager;
 }
 
 export interface HeadlessUnit {
@@ -194,6 +200,10 @@ export async function bootUnit(options: BootOptions = {}): Promise<HeadlessUnit>
         //A level antenna whatever the SimVars say, so that no satellite's signal depends on the attitude
         createAntennaAttitude: () => LEVEL_ANTENNA,
         createSignalRandom: () => signalRandom,
+        //The unit uses only the members FakeRouteManager has
+        getRouteManager: () => options.routeManager === undefined
+            ? new Promise<FlightPlanRouteManager>(() => undefined)
+            : Promise.resolve(options.routeManager as unknown as FlightPlanRouteManager),
     };
     const core = new KLN89BCore(platform);
     //The constructor built the user settings, and the SDK's UserSetting draws Math.random once per setting. Starting the

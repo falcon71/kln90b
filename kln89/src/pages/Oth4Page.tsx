@@ -29,8 +29,8 @@ const USED_WPT_REFUSAL: ScratchpadMessage = ['Used', 'In Fpl'];
  *   `0` for FPL 0 (the trainer, #253). The active arrow wins the cell. CLR on such a waypoint shows `Used` / `In Fpl` and
  *   asks nothing (3-65, C-1), for the scratchpad's 5 s; `Active` / `Wpt` comes first for the active waypoint. The rows
  *   follow an edit of a plan while the page shows.
- * - The list is every user waypoint of the repository; it follows the repository's sync topic, also a change by another
- *   instrument.
+ * - The list is every user waypoint of the repository, without the temporary waypoints of an EFB route (design of
+ *   session 21, section 8); it follows the repository's sync topic, also a change by another instrument.
  * - ENT on the question removes the waypoint from the repository, which the persistor, the scan list and the remark
  *   store follow: its remark goes with it (#563). The USR type that shows the deleted waypoint goes to the ident `0`,
  *   with no creation, so that it shows USR 0 (spec section 6.1; the maintainer, 2026-12-05; the trainer: back on USR
@@ -46,7 +46,13 @@ export class Oth4Page extends WaypointListPage {
 
     protected entries(): IcaoValue[] {
         const icaos: IcaoValue[] = [];
-        this.props.facilityRepository.forEach((facility: Facility) => icaos.push(facility.icaoStruct), [FacilityType.USR]);
+        //A temporary waypoint of an EFB route (region TEMPORARY_WAYPOINT) is reachable as a waypoint, but is none of the
+        //pilot's stored user waypoints (design of session 21, section 8)
+        this.props.facilityRepository.forEach((facility: Facility) => {
+            if (facility.icaoStruct.region === USER_WAYPOINT) {
+                icaos.push(facility.icaoStruct);
+            }
+        }, [FacilityType.USR]);
         return icaos;
     }
 

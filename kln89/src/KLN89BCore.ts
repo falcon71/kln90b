@@ -29,6 +29,12 @@ import {Interconnect} from "./Interconnect";
 import {InputsTick} from "./InputsTick";
 import {AltAlert} from "@klncore/services/AltAlert";
 import {SimVarSync} from "./SimVarSync";
+import {KlnEfbSaver} from "@klncore/services/KlnEfbSaver";
+import {KlnEfbLoader} from "@klncore/services/KlnEfbLoader";
+import {TemporaryWaypointDeleter} from "@klncore/services/TemporaryWaypointDeleter";
+import {WTFlightplanSync} from "@klncore/services/WTFlightplanSync";
+import {kln89PlannerContent} from "./data/PlannerContent";
+import {USR_DB_FULL} from "./data/UserWaypointCreation";
 import {KLN89BUserWaypointSettings, KLN89BUserWaypointSettingsTypes, MAX_USER_WAYPOINTS} from "./settings/KLN89BUserWaypoints";
 import {
     KLN89B_DELETED_MESSAGES,
@@ -37,6 +43,7 @@ import {
     KLN89BUserFlightplanSettingsTypes,
 } from "./settings/KLN89BUserFlightplans";
 import {FlightplanStore, StoredFlightplans} from "@klncore/data/flightplan/FlightplanStore";
+import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {UserWaypointPersistor} from "./settings/UserWaypointPersistor";
 import {Airdata} from "@klncore/inputs/Airdata";
 import {FuelComputer} from "@klncore/inputs/FuelComputer";
@@ -205,6 +212,10 @@ export class KLN89BCore {
     private audioGenerator: AudioGenerator | undefined;
     /** The poll of the aircraft's SimVars, built when the boot is done */
     private simVarSync: SimVarSync | undefined;
+    /** The answer to the EFB's route request, built once the route manager has answered */
+    private efbSaver: KlnEfbSaver | undefined;
+    /** The import of the EFB's route into FPL 0, built once the route manager has answered */
+    private efbLoader: KlnEfbLoader | undefined;
     /** The facility calls the boot starts, so that a call that hangs can be named (#416) */
     private readonly pendingCalls = new PendingCalls();
     /** The messages of the message page (spec of session 8b, section 7.1) */
@@ -620,6 +631,11 @@ export class KLN89BCore {
         //FPL 0 is the plan the engine flies, passed by instance to the engine's state and its mode controller
         const fpl0 = flightplans[0];
         const memory = new VolatileMemory(new NavState(this.bus, userSettingManager, sensors, fpl0, restored.waypoint), flightplans);
+        //The temporary waypoints of an EFB route are deleted at every power event when no plan uses them and they are not
+        //the active waypoint, as on the KLN 90B (KLN 90B 5-22; design of session 21, section 8). After the memory, whose
+        //reset of a power-on runs in onPowerOn, before the power event the deleter handles: the procedures and, after more
+        //than 5 minutes off, the Direct To are gone first, the KLN 90B's order (#94, #422)
+        new TemporaryWaypointDeleter(facilityRepository, this.bus, flightplans, memory.nav.activeWaypoint);
 
         const clock = new ReceiverClock(gps);
         const scanlists = new Scanlists(facilityLoader, this.bus, SCANLIST_TYPES);
@@ -630,6 +646,18 @@ export class KLN89BCore {
         //navigation takes the approach's variation (design of session 19a, section 8)
         const magvar = new KLN89BMagvar(() => gps.coords, memory.magvar, () => activeApproachAirport(memory.nav.activeWaypoint));
         const modeController = new ModeController(this.bus, memory.nav, fpl0, planeSettings, sensors, magvar);
+        //The mirror of FPL 0 in the SDK planner kln89 (design of session 21, sections 5.2 and 9): the KLN 90B's writer with
+        //the KLN 89's content. Real unit: the flight plan of the general RS-232 output (P891-2; IM 2-4, A-11 to A-13), the
+        //KLN 89's only data output, which cannot fail, so it sends while the unit is on. A change between Leg and OBS mode
+        //needs no event of its own: the engine sets the mode first and then changes the active waypoint, whose
+        //activeWaypointChanged writes the planner (the course laid at OBS, the Direct To or the plan's leg back at Leg).
+        //Without an active waypoint, while FPL 0 has fewer than two legs or two of the same waypoint, NavCalculator
+        //publishes it at every calculation, and the planner is written again each time (#593)
+        const plannerSync = new WTFlightplanSync(this.bus, facilityLoader, "kln89", memory.nav.activeWaypoint, {
+            writesGpsSimVars: () => interconnect.writesGpsSimVars,
+            isSending: () => this.powerSupply!.isPoweredOn(),
+            isDisabled: () => this.hardware.isDisabled,
+        }, kln89PlannerContent(memory.nav.activeWaypoint, () => modeController.isObsModeActive()));
         //The engine reports what it did without a text; the KLN 89 says it in its scratchpad (C-1). OBS with nothing
         //active enters the hidden OBS mode and shows `No Act` / `Wpt` (#537; the KLN 89 trainer, 2026-12-08, section 12).
         //The GPS APR switch without an approach in FPL 0 shows `No Apr` / `In Fpl` (design of session 19a, section 5)
@@ -880,10 +908,58 @@ export class KLN89BCore {
         //The poll starts when the boot is done, as the KLN 90B builds its SimVarSync after the awaits of its boot (spec of
         //session 9, section 7.1): the Power-On page's own timer and the boot's continuation do not stop with the ticks.
         //Until here the unit follows its knob and the engine-running start; the first poll reads the power one SYNC_TICK (100 ms) after it
-        this.simVarSync = new SimVarSync(this.powerSupply, planeSettings, interconnect, this.tickController, this.hardware, navOutputs, this.pageManager);
+        this.simVarSync = new SimVarSync(this.powerSupply, planeSettings, interconnect, this.tickController, this.hardware, navOutputs, this.pageManager, plannerSync);
+        this.buildEfbRoute(readyProps, flightplans, interconnect);
         console.log(`KLN 89B ${VERSION} ready`);
 
         this.bus.getPublisher<PropsReadyEvent>().pub("propsReady", readyProps);
+    }
+
+    /**
+     * The EFB route (design of session 21, sections 6, 7 and 9): the import of a synced route into FPL 0 and the answer
+     * to the EFB's route request, the KLN 90B's classes with the KLN 89's sizes, texts, gates and page. Built at the end of
+     * the boot, as the KLN 90B's: the import subscribes without an initial call, so a route synced before is not seen and
+     * the restored FPL 0 is never overwritten by it.
+     *
+     * Real unit: the route stands for the flight plan of the general RS-232 output (P891-2; IM 2-4, A-8 to A-13), the
+     * KLN 89's only data output, which cannot fail. The unit answers and loads while it is off, as the KLN 90B does
+     * @param flightplans FPL 0 to FPL 25 as the boot created them, the array of memory.flightplans
+     */
+    private buildEfbRoute(props: PageProps, flightplans: Flightplan[], interconnect: Interconnect): void {
+        reportErrors(this.platform.getRouteManager().then(manager => {
+            this.efbSaver = new KlnEfbSaver(manager, flightplans[0], () => {
+                //Real unit: the flight plan of the general RS-232 output (P891-2; IM 2-4, A-8 to A-13). Sent with
+                //Output.WriteGPSSimVars only; the GPS that replaced a disabled unit answers the EFB (hot swapping)
+                return interconnect.writesGpsSimVars && !this.hardware.isDisabled;
+            });
+            this.efbLoader = new KlnEfbLoader({
+                bus: this.bus,
+                facilityLoader: props.facilityLoader,
+                messageHandler: this.messageHandler,
+                routeManager: manager,
+                flightplans,
+                facilityRepository: props.facilityRepository,
+                sidstar: props.sidstar,
+                modeController: props.modeController,
+                sizes: KLN89B_FLIGHTPLAN_SIZES,
+                deletedMessages: KLN89B_DELETED_MESSAGES,
+                //APT 8, which only a unit approved for approaches has (5-1); APT 7 loads a SID and a STAR on every approval
+                approachesInstalled: props.planeSettings.approval === Approval.Approach,
+                accepts: () => {
+                    if (this.hardware.isDisabled) { //The state SimVarSync keeps, not the LVar
+                        //A route synced for the GPS that replaced the unit must not change the FPL 0 of the unit taken out.
+                        //It is dropped, not loaded when the unit is put back
+                        console.log("Ignoring route, because the unit is disabled for hot swapping");
+                        return false;
+                    }
+                    return true;
+                },
+                //Null while the unit is off: FPL 0 is loaded, no page changes
+                showFpl0: () => this.pageManager.getMainPage()?.showFplAfterImport(),
+                //Appendix C: the scratchpad's text of a full user data base
+                onUserDatabaseFull: () => showScratchpad(this.bus, USR_DB_FULL),
+            });
+        }), this.bus);
     }
 
     /** Waits for the promise, at most the time given; it never rejects */

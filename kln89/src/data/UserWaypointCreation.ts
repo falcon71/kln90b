@@ -10,7 +10,7 @@ import {ScratchpadMessage, showScratchpad} from "../controls/StatusColumn";
  */
 
 /** The scratchpad message of a creation in a full user data base (appendix C) */
-const USR_DB_FULL: ScratchpadMessage = ['USR DB', 'Full'];
+export const USR_DB_FULL: ScratchpadMessage = ['USR DB', 'Full'];
 /** The message of the error KLNFacilityRepository.add throws when it holds its limit of user waypoints */
 const REPOSITORY_FULL = 'Repository is full';
 /** The highest number of the Save page's default idents, USR01 to USR99 */

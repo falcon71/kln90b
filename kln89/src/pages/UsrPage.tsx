@@ -29,6 +29,7 @@ import {RadialEditor} from "../controls/editors/RadialEditor";
 import {DistanceEditor} from "../controls/editors/DistanceEditor";
 import {measureFromReference} from "../data/ReferenceMeasure";
 import {moveUserWaypoint, storeUserWaypoint} from "../data/UserWaypointCreation";
+import {USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 
 /** The glyph of a cell that is not entered: the underscore of the editors */
 const NOT_ENTERED = '_';
@@ -202,14 +203,26 @@ export abstract class UsrPage extends WaypointPage<UserFacility> {
     /**
      * The empty state: a fresh state while no user waypoint is stored takes the ident `0`, which shows USR 0 (the
      * maintainer, 2026-12-05). Read from the repository and not from the scan list, which is empty until it is built at
-     * a power-on
+     * a power-on. A temporary waypoint of an EFB route is none of the pilot's stored user waypoints and does not count
+     * (design of session 21, section 8)
      */
     private takeEmptyIdent(): void {
         const state = this.state();
         if (!this.isApproval() && state.facility === null && state.ident === '' && state.lastMatch === null
-            && this.props.facilityRepository.size([FacilityType.USR]) === 0) {
+            && !this.anyUserWaypointStored()) {
             state.ident = '0';
         }
+    }
+
+    /** Whether the repository holds a user waypoint of region USER_WAYPOINT; the repository's size counts by type only */
+    private anyUserWaypointStored(): boolean {
+        let stored = false;
+        this.props.facilityRepository.forEach(facility => {
+            if (facility.icaoStruct.region === USER_WAYPOINT) {
+                stored = true;
+            }
+        }, [FacilityType.USR]);
+        return stored;
     }
 
     /**

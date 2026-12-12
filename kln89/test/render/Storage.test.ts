@@ -5,11 +5,12 @@ import {PropsReadyEvent} from '../../src/KLN89BCore';
 import {PageProps} from '../../src/pages/Page';
 import {KLN89BUserSettings} from '../../src/settings/KLN89BUserSettings';
 import {KLNFacilityRepository} from '@klncore/data/navdata/KLNFacilityRepository';
-import {USER_WAYPOINT} from '@klncore/data/navdata/IcaoBuilder';
+import {TEMPORARY_WAYPOINT, USER_WAYPOINT} from '@klncore/data/navdata/IcaoBuilder';
+import {efbRoute, FakeRouteManager} from '@klncore/testing/efb';
 import {MAX_USER_WAYPOINTS} from '../../src/settings/KLN89BUserWaypoints';
 import {REMARK_LINE_LENGTH} from '../../src/settings/KLN89BUserRemarkSettings';
 import {testDatabase} from '../harness/navdata';
-import {HOME} from '../harness/pages';
+import {HOME, poweredUnit} from '../harness/pages';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 
 afterEach(() => {
@@ -544,6 +545,31 @@ describe('the storage of the KLN 89', () => {
         for (const [key] of read.mock.calls) {
             expect(key).toMatch(/^persistent-setting\.KLN89\./);
         }
+    });
+
+    it('a temporary waypoint writes no user waypoint slot', async () => {
+        //A lat/lon leg of an EFB route becomes a temporary waypoint, region XY, which is not stored (design of session 21,
+        //section 8): FPL 0's slot names it by its ICAO, and the next boot reports it deleted
+        vi.spyOn(console, 'log').mockImplementation(() => undefined);
+        const manager = new FakeRouteManager();
+        const {unit, props} = await poweredUnit({facilities: testDatabase(), routeManager: manager});
+        const zqa = ICAO.value('U', USER_WAYPOINT, '', 'ZQA');
+        props.facilityRepository.add({
+            icao: ICAO.valueToStringV2(zqa), icaoStruct: zqa, name: '', lat: 47.25, lon: 8.5, region: USER_WAYPOINT, city: '',
+            isTemporary: false, userFacilityType: UserFacilityType.LAT_LONG,
+        } as UserFacility);
+        manager.sync(efbRoute({enroute: [{lat: 47.5, lon: 8.25}]}));
+        await unit.ticks(2);
+        const cust = props.facilityRepository.get(ICAO.value('U', TEMPORARY_WAYPOINT, '', 'CUST'))!;
+        expect(props.memory.flightplans[0].getLegs().map(leg => leg.wpt)).toEqual([cust]);
+        //A move on USR 1 changes it as a user waypoint (moveUserWaypoint)
+        props.facilityRepository.update(cust, waypoint => waypoint.lat = 47.75);
+        await unit.ticks(4);
+
+        const storage = unit.storage();
+        const slots = Object.entries(storage).filter(([key, value]) => /^KLN89\.TEST\.profile_1\.usr\d+$/.test(key) && value !== '');
+        expect(slots).toEqual([['KLN89.TEST.profile_1.usr0', ICAO.valueToStringV2(zqa) + ';47.2500000;8.5000000']]);
+        expect(storage['KLN89.TEST.profile_1.fpl0']).toBe(ICAO.valueToStringV2(cust.icaoStruct));
     });
 
     it("neither reads nor writes the KLN 90B's fpl keys of the same aircraft", async () => {
