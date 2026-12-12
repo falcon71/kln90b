@@ -11,6 +11,7 @@ import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository
 import {Interconnect} from "../Interconnect";
 import {Hardware} from "../Hardware";
 import {EfbRouteResolver} from "./EfbRouteResolver";
+import {StatusLineMessageEvents} from "../controls/StatusLine";
 import {fitEfbRoute} from "@klncore/services/EfbRouteFit";
 import {findUsageInFlightplans} from "@klncore/data/flightplan/FlightplanEdit";
 import {SidStar} from "@klncore/data/navdata/SidStar";
@@ -30,7 +31,8 @@ export class KlnEfbLoader {
 
     constructor(private readonly bus: EventBus, facilityLoader: FacilityClient, private readonly messageHandler: MessageHandler, private readonly flightPlanRouteManager: FlightPlanRouteManager, private readonly flightplans: Flightplan[], private readonly pageManager: PageManager, private readonly facilityRepository: KLNFacilityRepository, private readonly hardware: Hardware, sidstar: SidStar, private readonly interconnect: Interconnect, approachesInstalled: boolean, private readonly modeController: ModeController) {
         this.fpl0 = flightplans[0];
-        this.resolver = new EfbRouteResolver(bus, facilityLoader, facilityRepository, sidstar, approachesInstalled);
+        this.resolver = new EfbRouteResolver(facilityLoader, facilityRepository, sidstar, approachesInstalled,
+            () => bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "USR DB FULL"));
         this.flightPlanRouteManager.syncedAvionicsRoute.sub(this.loadRoute.bind(this));
     }
 

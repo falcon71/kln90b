@@ -6,7 +6,6 @@ import {
     AirwayType,
     DeepReadonly,
     EnrouteTransition,
-    EventBus,
     Facility,
     FacilityClient,
     FacilityType,
@@ -26,7 +25,6 @@ import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan"
 import {getUniqueIdent} from "@klncore/data/navdata/UniqueIdentGenerator";
 import {buildIcao, buildIcaoStruct, isCodedTerminalIntersection, TEMPORARY_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 import {isInDatabase} from "@klncore/data/navdata/DatabaseVor";
-import {StatusLineMessageEvents} from "../controls/StatusLine";
 import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {EfbSegment, ResolvedEfbRoute} from "@klncore/services/EfbRouteFit";
 import {SidStar} from "@klncore/data/navdata/SidStar";
@@ -76,8 +74,10 @@ export class EfbRouteResolver {
     /**
      * @param approachesInstalled whether the installation has the approach arm switch (Input.ExternalSwitches.AppArmSwitchInstalled).
      * Without it the unit has no APT 8 (3-49, #133), so the pilot could not load an approach (#479)
+     * @param onUserDatabaseFull called when the repository refuses a temporary waypoint because the user data base is
+     * full; the unit tells the pilot in its own way
      */
-    constructor(private readonly bus: EventBus, private readonly facilityLoader: FacilityClient, private readonly facilityRepository: KLNFacilityRepository, private readonly sidstar: SidStar, private readonly approachesInstalled: boolean) {
+    constructor(private readonly facilityLoader: FacilityClient, private readonly facilityRepository: KLNFacilityRepository, private readonly sidstar: SidStar, private readonly approachesInstalled: boolean, private readonly onUserDatabaseFull: () => void) {
     }
 
     public async resolve(route: ReadonlyFlightPlanRoute): Promise<EfbRouteResolution> {
@@ -380,7 +380,7 @@ export class EfbRouteResolver {
             created.push(facility);
             return {facility};
         } catch (e) {
-            this.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "USR DB FULL");
+            this.onUserDatabaseFull();
             console.error(e);
             return {missing: EfbRouteResolver.reportedIdent(ident)};
         }
