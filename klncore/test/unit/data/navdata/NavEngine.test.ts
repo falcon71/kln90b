@@ -5,6 +5,7 @@ import {intersection} from '../../../../testing/navdata/builders';
 import {courseDeg, distanceNm, finalCourseDeg, LatLon, pointBefore, pointFrom} from '../../../../testing/flight/geo';
 import {FROM, TO} from '../../../../src/data/NavState';
 import {KLNMagvar} from '../../../../src/data/navdata/KLNMagvar';
+import {Flightplan, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
 import {coreSimEnv} from '../../../../testing/sim/install';
 
 const START: LatLon = {lat: 47, lon: 8};
@@ -190,5 +191,43 @@ describe('the navigation engine asks the variation of its navigation by getNavig
 
         expect(nav.magvar.trueToMag(100)).toBeCloseTo(95, 6);
         expect(nav.magvar.magToTrue(100)).toBeCloseTo(105, 6);
+    });
+});
+
+/** The engine at START with FPL 0 of one leg, TARGET, and nothing active */
+function oneLegEngine(): FakeNav {
+    const nav = engine(false);
+    const fpl0 = (nav.state.activeWaypoint as unknown as { fpl0: Flightplan }).fpl0;
+    fpl0.insertLeg(0, {wpt: TARGET, type: KLNLegType.USER});
+    return nav;
+}
+
+/** Counts the activeWaypointChanged events the engine publishes from now on */
+function countActiveWaypointChanged(nav: FakeNav): { count: number } {
+    const counter = {count: 0};
+    nav.bus.getSubscriber<{ activeWaypointChanged: number }>().on('activeWaypointChanged').handle(() => counter.count++);
+    return counter;
+}
+
+// #593: with nothing active the calculation asks activateFpl0, which cannot activate a leg in FPL 0 of fewer than two
+// legs (or of two of the same waypoint), and then publishes activeWaypointChanged and saves the last active waypoint
+// again, in every calculation tick
+describe('the navigation engine without an active waypoint and FPL 0 of one leg', () => {
+    it('stays without an active waypoint over two calculations (precondition of the #593 pin)', () => {
+        const nav = oneLegEngine();
+        nav.tick();
+        nav.tick();
+
+        expect(nav.state.activeWaypoint.getActiveLeg()).toBeNull();
+        expect(nav.state.activeWaypoint.isDctNavigation()).toBe(false);
+    });
+
+    it.fails('publishes activeWaypointChanged at most once over two calculations (#593)', () => {
+        const nav = oneLegEngine();
+        const changes = countActiveWaypointChanged(nav);
+        nav.tick();
+        nav.tick();
+
+        expect(changes.count).toBeLessThanOrEqual(1);
     });
 });
