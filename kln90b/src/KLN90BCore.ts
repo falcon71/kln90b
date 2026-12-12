@@ -133,6 +133,7 @@ import {
 import {MainPage} from "./pages/MainPage";
 import {AltPage} from "./pages/left/AltPage";
 import {KLN90B_FLIGHTPLAN_SIZES} from "./data/flightplan/KLN90BFlightplanSizes";
+import {Fpl0Page} from "./pages/left/FplPage";
 import {SidStar} from "@klncore/data/navdata/SidStar";
 import {KLN90B_PROCEDURE_NAMES} from "./data/navdata/ProcedureTexts";
 import {SimVarSync} from "./SimVarSync";
@@ -594,7 +595,41 @@ export class KLN90BCore {
                 //#353: the GPS that replaced the unit for hot swapping answers the EFB
                 return interconnect.gps(interconnect.navData).isTransmitting && !this.hardware.isDisabled;
             });
-            this.efbLoader = new KlnEfbLoader(this.bus, facilityLoader, this.messageHandler, manager, flightplans, this.pageManager, facilityRepository, this.hardware, sidstar, interconnect, approachesInstalled, modeController);
+            this.efbLoader = new KlnEfbLoader({
+                bus: this.bus,
+                facilityLoader,
+                messageHandler: this.messageHandler,
+                routeManager: manager,
+                flightplans,
+                facilityRepository,
+                sidstar,
+                modeController,
+                sizes: KLN90B_FLIGHTPLAN_SIZES,
+                deletedMessages: KLN90B_DELETED_MESSAGES,
+                approachesInstalled,
+                accepts: () => {
+                    if (this.hardware.isDisabled) { //#188. The state SimVarSync keeps, not the LVar (#353)
+                        //A route that is synced for the GPS that replaced the KLN must not change the FPL 0 of the suspended KLN. The route is dropped, not loaded on resume
+                        console.log("Ignoring route, because the unit is disabled for hot swapping");
+                        return false;
+                    }
+
+                    if (!interconnect.navData.isTransmitting) {
+                        //#458: a failed nav data port is ignored in both directions. The port itself, not the gps() gate: the
+                        //loader loads whatever Output.WriteGPSSimVars says
+                        console.log("Ignoring route, because the nav data port is failed");
+                        return false;
+                    }
+                    return true;
+                },
+                showFpl0: () => {
+                    const currentPage = this.pageManager.getCurrentPage();
+                    if (currentPage instanceof MainPage) { //We might still be on the self-test page
+                        currentPage.replaceLeftBasePage(new Fpl0Page(currentPage.props));
+                    }
+                },
+                onUserDatabaseFull: () => this.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "USR DB FULL"),
+            });
         });
 
         Promise.all([nearestUtils.init(), nearestLists.init(), airspaceAlert.init(), this.pendingCalls.track("msa.json", msa.init(this.planeSettings.basePath))]).then(() => {
