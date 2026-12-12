@@ -145,7 +145,7 @@ import {PanelXmlErrorEvent} from "./controls/PanelXmlErrorPage";
 import {SignalOutputFillterTick} from "@klncore/services/SignalOutputFillterTick";
 import {RollSteeringController} from "./services/RollSteeringController";
 import {KlnEfbSaver} from "@klncore/services/KlnEfbSaver";
-import {KlnEfbLoader} from "./services/KlnEfbLoader";
+import {KlnEfbLoader} from "@klncore/services/KlnEfbLoader";
 import {WTFlightplanSync} from "./services/WTFlightplanSync";
 import {BrightnessManager} from "./BrightnessManager";
 import {PendingCalls, trackFacilityClient} from "@klncore/services/PendingCalls";

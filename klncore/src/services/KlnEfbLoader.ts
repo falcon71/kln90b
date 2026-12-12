@@ -1,13 +1,13 @@
 import {EventBus, Facility, FacilityClient, FlightPlanRouteManager, ReadonlyFlightPlanRoute} from "@microsoft/msfs-sdk";
-import {Flightplan, FlightplanSizes} from "@klncore/data/flightplan/Flightplan";
-import {MessageHandler} from "@klncore/data/MessageHandler";
-import {DeletedWaypointMessages, postDeletedMessages} from "@klncore/data/flightplan/FlightplanStore";
-import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
-import {EfbRouteResolver} from "@klncore/services/EfbRouteResolver";
-import {fitEfbRoute} from "@klncore/services/EfbRouteFit";
-import {findUsageInFlightplans} from "@klncore/data/flightplan/FlightplanEdit";
-import {SidStar} from "@klncore/data/navdata/SidStar";
-import {ModeController} from "@klncore/services/ModeController";
+import {Flightplan, FlightplanSizes} from "../data/flightplan/Flightplan";
+import {MessageHandler} from "../data/MessageHandler";
+import {DeletedWaypointMessages, postDeletedMessages} from "../data/flightplan/FlightplanStore";
+import {KLNFacilityRepository} from "../data/navdata/KLNFacilityRepository";
+import {EfbRouteResolver} from "./EfbRouteResolver";
+import {fitEfbRoute} from "./EfbRouteFit";
+import {findUsageInFlightplans} from "../data/flightplan/FlightplanEdit";
+import {SidStar} from "../data/navdata/SidStar";
+import {ModeController} from "./ModeController";
 
 /** What a unit passes to the import of an EFB route: its parts, its limits and its differences */
 export interface EfbLoaderOptions {
