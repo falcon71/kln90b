@@ -146,7 +146,7 @@ import {SignalOutputFillterTick} from "@klncore/services/SignalOutputFillterTick
 import {RollSteeringController} from "./services/RollSteeringController";
 import {KlnEfbSaver} from "@klncore/services/KlnEfbSaver";
 import {KlnEfbLoader} from "@klncore/services/KlnEfbLoader";
-import {WTFlightplanSync} from "./services/WTFlightplanSync";
+import {WTFlightplanSync} from "@klncore/services/WTFlightplanSync";
 import {kln90bPlannerContent} from "./services/KLN90BPlannerContent";
 import {BrightnessManager} from "./BrightnessManager";
 import {PendingCalls, trackFacilityClient} from "@klncore/services/PendingCalls";

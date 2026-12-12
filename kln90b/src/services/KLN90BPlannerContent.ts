@@ -1,7 +1,7 @@
 import {Facility} from "@microsoft/msfs-sdk";
 import {KLNFixType} from "@klncore/data/flightplan/Flightplan";
 import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
-import {PlannerContent, PlannerPlans} from "./WTFlightplanSync";
+import {PlannerContent, PlannerPlans} from "@klncore/services/WTFlightplanSync";
 
 /**
  * What the KLN 90B's SDK planner "kln90b" holds: the whole of FPL 0 in plan 0, cut at a fence and an arc as the unit's

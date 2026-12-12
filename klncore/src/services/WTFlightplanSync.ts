@@ -1,4 +1,4 @@
-import {FlightplanEvents} from "@klncore/data/flightplan/Flightplan";
+import {FlightplanEvents} from "../data/flightplan/Flightplan";
 import {
     EventBus,
     Facility,
@@ -12,8 +12,8 @@ import {
     LatLonInterface,
     LegType,
 } from "@microsoft/msfs-sdk";
-import {ActiveWaypoint, ActiveWaypointChangedEvents} from "@klncore/data/flightplan/ActiveWaypoint";
-import {PowerEvent} from "@klncore/PowerEvent";
+import {ActiveWaypoint, ActiveWaypointChangedEvents} from "../data/flightplan/ActiveWaypoint";
+import {PowerEvent} from "../PowerEvent";
 
 
 const DTO_PLAN_INDEX = 1;
