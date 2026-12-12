@@ -147,6 +147,7 @@ import {RollSteeringController} from "./services/RollSteeringController";
 import {KlnEfbSaver} from "@klncore/services/KlnEfbSaver";
 import {KlnEfbLoader} from "@klncore/services/KlnEfbLoader";
 import {WTFlightplanSync} from "./services/WTFlightplanSync";
+import {kln90bPlannerContent} from "./services/KLN90BPlannerContent";
 import {BrightnessManager} from "./BrightnessManager";
 import {PendingCalls, trackFacilityClient} from "@klncore/services/PendingCalls";
 import KEY_ENTER = KeyCode.KEY_ENTER;
@@ -489,7 +490,11 @@ export class KLN90BCore {
 
         const memory = new VolatileMemory(this.bus, this.userSettings, facilityLoader, sensors, scanlists, flightplans, lastActiveWaypoint, failures);
 
-        this.wtFlightplanSync = new WTFlightplanSync(this.bus, facilityLoader, interconnect, memory.navPage.activeWaypoint, this.hardware, () => this.powerSupply!.isPoweredOn());
+        this.wtFlightplanSync = new WTFlightplanSync(this.bus, facilityLoader, "kln90b", memory.navPage.activeWaypoint, {
+            writesGpsSimVars: () => interconnect.writesGpsSimVars,
+            isSending: () => this.powerSupply!.isPoweredOn() && interconnect.gps(interconnect.navData).isTransmitting,
+            isDisabled: () => this.hardware.isDisabled,
+        }, kln90bPlannerContent(memory.navPage.activeWaypoint));
         failureOutputs.setPlannerSync(this.wtFlightplanSync);
         transmitterStatus.setStarted(() => memory.transmittersStarted);
 
