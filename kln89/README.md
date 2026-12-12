@@ -56,9 +56,11 @@ the wind, NAV 4's heading up and CAL 7's heading. The unit writes the sim's GPS 
 follows the Direct To and the plan, and the outputs of the real unit: the TO/FROM flag, the RMI bearing, the WPT, MSG,
 approach and altitude alert annunciators, FCS LOC ENG and the self test's values. It follows the aircraft's power, can
 be hot-swapped, and takes runtime overrides; [docs/aircraft-interface.md](docs/aircraft-interface.md) lists its H
-events, LVars, SimVars and `panel.xml` keys for aircraft developers. In keyboard mode the PC keyboard types into the
-unit, as on the KLN 90B. Unlike the real unit, it has no search by name. After the start-up it shows the frame of its
-screen: the status column, the page bar and the page id. The knobs walk through the page types and their pages.
+events, LVars, SimVars and `panel.xml` keys for aircraft developers. As the KLN 90B does, it mirrors FPL 0 into the
+sim's flight planner (under the id `kln89`) for the aircraft's moving map, loads a route sent from the EFB into FPL 0
+with its SID, STAR and approach, and answers the EFB's request for its route. In keyboard mode the PC keyboard types
+into the unit, as on the KLN 90B. Unlike the real unit, it has no search by name. After the start-up it shows the frame
+of its screen: the status column, the page bar and the page id. The knobs walk through the page types and their pages.
 [docs/architecture.md](docs/architecture.md) describes the code, [docs/font.md](docs/font.md) the display and its font,
 and [docs/roadmap.md](docs/roadmap.md) is the plan from here to the first release.
 

@@ -192,6 +192,13 @@ fixed values of the self test while the Self Test page shows. It follows the air
 ride-through, can be taken out for hot swapping, and takes the runtime overrides of its course source and of the GPS
 SimVars. [docs/aircraft-interface.md](docs/aircraft-interface.md) lists every H event, LVar, SimVar and `panel.xml`
 key for aircraft developers.
+**The flight plan mirror and the EFB route** (the KLN 90B's features beyond the guide; design of session 21): with
+`Output.WriteGPSSimVars` FPL 0 is mirrored into the sim's flight planner `kln89` with what the flight plan of the
+general RS-232 output carries (IM A-11 to A-13): plan 0 the window of FPL 0 of at most 25 waypoints around the active
+leg, cut at a DME arc and after the missed approach point, plan 1 the Direct To, the active plan while one is flown,
+both empty in OBS mode and while the unit is off. A route the EFB sends loads into FPL 0 with its SID, STAR and
+approach where APT 7 and APT 8 would load them, fitted to the KLN 89's sizes, its lat/lon and point-bearing-distance
+legs as temporary waypoints, and FPL 0 shows; the EFB's route request is answered from FPL 0.
 The unit tells its messages: the `M` prompt of the status column flashes while a message is unread, MSG shows the
 message page, and the messages so far are the course after a Direct To and at a turn of the plan (in Leg mode, while
 the course is not read), `Adj Nav Crs to` (while the read course is off the desired track), `OBS Waypoint > 200nm`,
@@ -306,6 +313,13 @@ document of `docs/`, not only in the roadmap.
   stands for a unit the pilot has set up, and the KLN 89 has no message that asks for it.
 - **From the KLN 90B, beyond the guide:** keyboard input, the EFB import and export of the route, the mirror of FPL 0
   in the sim's flight planner, hot swapping, and fast GPS acquisition on a page of fictitious settings.
+- **The temporary waypoints of an EFB route** (the maintainer, 2026-12-12; design of session 21, sections 3 and 8): a
+  lat/lon or point-bearing-distance leg of a route becomes a temporary waypoint (region `XY`), as on the KLN 90B,
+  although the guide knows only user waypoints: pilots import many lat/lon waypoints from external planners, and
+  deleting them by hand after every import would be impractical. A temporary waypoint is a user waypoint on the USR
+  pages, which may move it and give it a remark, but OTH 4 does not list it, it does not count as a stored user
+  waypoint (the ident `0` of the USR type), it is not stored, and every power event deletes it once no flight plan
+  uses it and it is not the active waypoint.
 - **The trainer's program is the source of every message and scratchpad text** (design of session 17, section 8):
   `Kln89.exe`, read from the VM's disk image (`docs/kln89-trainer-data/2026-12-06/report-session-8b-remarks.md` says
   how), holds every message with its format and every scratchpad text in two rows of six cells. It is the unit's
@@ -362,7 +376,9 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   one on by the knob, with a position and an almanac stored, and runs the start-up to the Self Test page, where the
   receiver searches; `powerCycleToFrame(unit, offMs)` turns a unit off for a time and on and closes the start-up pages
   with ENT, so that the frame shows at its first page. A boot waits until it is done unless the test opts out
-  (`waitForBoot: false`, with `HeadlessUnit.booted`), for a restore a `GatedFacilityClient` holds back. A test of
+  (`waitForBoot: false`, with `HeadlessUnit.booted`), for a restore a `GatedFacilityClient` holds back. A boot given
+  `routeManager`, the core's `FakeRouteManager` (`klncore/testing/efb.ts`, with `efbRoute`, which builds a route),
+  has the EFB; without it the platform's route manager never answers, as in a sim without an EFB. A test of
   a page that sets the clock or the position uses the unit without a fix: a fix replaces both at the next tick. The
   tests of waypoints use the test database of `navdata.ts` (`testDatabase()`, and `duplicateWaypoints()` for the longer
   lists of the Duplicate Waypoint page) and add to it rather than build facilities of their own; `GatedFacilityClient`
@@ -499,6 +515,21 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   facility call that has not answered after 60 s; the scan lists, the nearest lists and the SUA list start in the
   background and are not awaited. A start with the engine running also waits for the saved last waypoints of the
   waypoint pages (below), at most `LAST_WAYPOINTS_WAIT_MS` (10 s), which fails nothing; not after a hang.
+  **The mirror and the EFB route** (design of session 21; docs/architecture.md, Core 19), the KLN 90B's classes, in
+  the core since session 21: the core's `TemporaryWaypointDeleter` is built right after the memory, so that at a
+  power-on it runs after the memory's reset has dropped the procedures and, after a long power-off, the Direct To; the
+  core's `WTFlightplanSync` of the planner `kln89` right after the mode controller, with the gates
+  `interconnect.writesGpsSimVars`, the power supply's `isPoweredOn()` (the KLN 89's data output cannot fail) and
+  `Hardware.isDisabled`, and the content `kln89PlannerContent` (`data/PlannerContent.ts`, the window `legWindow` of
+  `MAX_SENT` 25); it is written at every change of FPL 0, of the active waypoint (a change between Leg and OBS mode
+  among them, since the engine sets the mode before it changes the active waypoint) and at every power event, and
+  `SimVarSync` gets it for the syncs of the override and the put-back. `buildEfbRoute`, after `SimVarSync` at the end of the boot, builds the core's
+  `KlnEfbSaver` and `KlnEfbLoader` once `KLN89BPlatform.getRouteManager()` has answered: the answer gated on
+  `Output.WriteGPSSimVars` and a unit not disabled, the import on a unit not disabled only, with the KLN 89's sizes
+  and messages, the approach on `Approval` `Approach` only, `USR DB` / `Full` for a full store and
+  `MainPage.showFplAfterImport`, which shows FPL 0 unless the start-up pages or another full-screen page but the
+  message page show. The import subscribes without an initial call, so a route synced before the boot was done is not
+  loaded.
 - **Power and start-up:** the power supply calls back before its power event: at a power-on the memory is reset first
   and then the page manager starts the `PowerOnPage`, which runs the dark screen, the animation, the logo and the
   Power-On page by its own timer (`pages/StartupTiming.ts` has the times) and then starts `MainPage` with the Self
@@ -517,7 +548,9 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   (`PageManager.startMainPage`). Every power-on also builds the scan lists in
   the background, and loads the last waypoint of each waypoint page into the type's state (`data/LastWaypoints.ts`:
   the saved one, else the list's first entry once the list has answered), so that a page shows its waypoint when it
-  is first shown; a start with the engine running holds the Power-On page for the saved ones, at most
+  is first shown, starting one microtask after the power event's other handlers, so that the deleter of the temporary
+  waypoints runs first (the KLN 90B's `VolatileMemory.afterPowerEvent`); a start with the engine running holds the
+  Power-On page for the saved ones, at most
   `LAST_WAYPOINTS_WAIT_MS`, unless the restore of the last active waypoint and the plans hung. A waypoint page shown
   before its
   type's load has answered shows a blank ident and dashes and loads the waypoint itself by the same rule once its list
@@ -535,7 +568,8 @@ NAV 1 by the GPS, unless it names a panel such as `READ_COURSE_PANEL`). The harn
   `settings.input.obsSource`, `L:KLN90B_HeadingInput` into `settings.input.headingInput` (only where
   `headingConfigured` holds) and `L:KLN90B_WriteGpsSimvars` into `settings.output.writeGPSSimVars`, mutating the
   settings object parsed at the boot, which `IndicatorInputs` and `Interconnect.gps()` read at each access; a change of
-  the latter claims or releases the GPS (not while disabled) and, to on, writes the null state once. The parser seeds
+  the latter claims or releases the GPS (not while disabled) and, to on, writes the null state once and syncs the
+  planner `kln89`, which the put-back syncs too. The parser seeds
   these LVars from `panel.xml`, and `L:KLN90B_ElectricitySimVarIndex` for a name that ends in `:<index>`.
 - **Ticks:** the core's `TickController` runs the display at 250 ms; every fourth tick is the dark phase of every
   flash. Its display tickables are the page manager and `BrightnessManager` (below, "The display and its font"), so

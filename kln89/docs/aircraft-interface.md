@@ -1,9 +1,10 @@
 # The KLN 89's interface to the aircraft
 
-For aircraft developers: every H event, LVar, SimVar and `panel.xml` key the KLN 89 reads or writes, and what each
-means. It stands in for the wiki pages the KLN 90B has, until the KLN 89's first release. Written at the close of
-roadmap session 9 (2026-12-07), and brought up to date at the close of each session since; `src/HEvents.ts`,
-`src/LVars.ts`, `src/data/NavOutputs.ts` and `src/settings/KLN89BPlaneSettings.ts` are the sources, and they win where this document and the code disagree.
+For aircraft developers: every H event, LVar, SimVar and `panel.xml` key the KLN 89 reads or writes, the flight planner
+it writes and the EFB route it takes and gives, and what each means. It stands in for the wiki pages the KLN 90B has,
+until the KLN 89's first release. Written at the close of roadmap session 9 (2026-12-07), and brought up to date at the
+close of each session since; `src/HEvents.ts`, `src/LVars.ts`, `src/data/NavOutputs.ts` and
+`src/settings/KLN89BPlaneSettings.ts` are the sources, and they win where this document and the code disagree.
 
 Page numbers like `3-66` are pages of the *KLN 89/89B Pilot's Guide*; `IM 1-3` is a page of the *KLN 89/89B
 Installation Manual*. Neither manual is reproduced here; the pages say where to look.
@@ -225,6 +226,64 @@ In OBS mode (the OBS button, 4-35) `GPS WP DESIRED TRACK` and `GPS OBS VALUE` ca
 change at the press and at each click of the course on the unit, not only at the unit's next calculation. The unit
 does not sequence in OBS mode, so the active waypoint stays until the pilot changes it.
 
+## The flight planner `kln89`
+
+The unit mirrors FPL 0 into a flight planner of the SDK, so that a moving map or other avionics of the aircraft can
+read the route it flies: `FlightPlanner.getPlanner('kln89', bus)`. The layout is the KLN 90B's (its wiki's page on
+accessing the flight plan), under the KLN 89's own id: an aircraft built for the KLN 90B reads the KLN 89 by changing
+only the id. The content is what the real unit's general RS-232 output (P891-2, IM 2-4) sends as its flight plan,
+which IM A-11 to A-13 describe: in Leg mode at most 25 waypoints, nothing after a fence, and with a DME arc only the
+straight stretch around the active waypoint; during a Direct To the from point and the target with the plan's
+waypoints after it; nothing in OBS mode. In the planner:
+
+| Mode | Plan 0 | Plan 1 | Active plan |
+|---|---|---|---|
+| Leg | The window of FPL 0, below; its lateral leg the active waypoint's index in the window, its Direct To data -1 | none | 0 |
+| A Direct To (also the return from OBS to Leg, which the unit flies as one) | The Leg window around the target's leg when the target is a waypoint of FPL 0, with the target's index as its Direct To data; empty for a target off the plan | An IF at the from point without an ident, then the target and, for a target of FPL 0, its waypoints after it up to and with the next missed approach point or DME arc entry, 24 at most after the from point; lateral leg and Direct To data 1 | 1 |
+| OBS | empty | deleted | 0 |
+
+- **The window of 25** (IM A-13, paraphrased): it starts after the end fix of the last DME arc behind the active leg,
+  or at FPL 0's start, and ends at the next DME arc entry or missed approach point ahead, or at FPL 0's end. When that
+  is more than 25 waypoints, the front is left out, but never the first waypoint of the active leg: then the active
+  leg's first waypoint and the 24 after it are sent, and the end is left out.
+- **Each waypoint is a DF leg** with the fix's ICAO (`fixIcaoStruct`) and position: the real output carries no leg
+  type. A user waypoint has region `XX`, a temporary waypoint of an EFB route region `XY` (below).
+- **When it is written:** at every change of FPL 0, of the active waypoint (which a sequencing, a Direct To and a
+  change between Leg and OBS mode each bring), at every power change, when `L:KLN90B_WriteGpsSimvars` switches the
+  option on and when the unit is put back after hot swapping.
+- **The gates:** **only with `Output.WriteGPSSimVars`** (`L:KLN90B_WriteGpsSimvars` at runtime); without it the unit
+  never touches the planner, not even to empty it. While the unit is off both plans are empty. While it is disabled
+  for hot swapping it writes nothing, and the put-back writes it once. The KLN 89's data output cannot fail.
+- **The planner `kln90b`** is not created by the KLN 89.
+
+## The EFB route
+
+The unit takes part in the EFB's route sync through the SDK's `FlightPlanRouteManager`, as the KLN 90B does:
+
+- **The import.** A route the EFB syncs is loaded into FPL 0: the departure airport, the SID, the en route fixes with
+  their airways expanded, the STAR, the approach and the destination, fitted into the KLN 89's plan (20 en route
+  waypoints, 35 in FPL 0 with the procedures). The destination keeps its place; a procedure goes in whole or not at
+  all; at the first part that does not fit, it and everything after it are left out, except the destination, and each
+  waypoint left out is posted as `WPT xxxxx Deleted` (past ten `Other WPTs Deleted`). A SID and a STAR load on every
+  approval; the approach only with `Approval` `Approach`, the approval that has APT 8. A cleared route empties FPL 0
+  and keeps a Direct To. After the load FPL 0 shows with every pushed page closed, beneath the message page when that
+  shows; during the start-up pages and while the unit is off the pages are left alone, and FPL 0 is loaded all the
+  same. **The import does not depend on `Output.WriteGPSSimVars`**, and a route that arrives while the unit is
+  disabled for hot swapping is dropped, not loaded later. **A route sent before the unit's boot is done is not
+  loaded:** the unit takes the routes synced from the end of its boot on, so the FPL 0 it restored is never
+  overwritten by an older route.
+- **Temporary waypoints.** A lat/lon or point-bearing-distance leg becomes a temporary waypoint (ICAO region `XY`),
+  named from the first four characters of the leg's name, or `CUST`, made unique with a letter; a lat/lon leg that
+  names a user or temporary waypoint the unit holds takes that waypoint. The USR pages show it as a user waypoint; OTH 4
+  does not list it, and the unit does not store it. Every power change deletes each one no flight plan uses and that is
+  not the active waypoint, so a sim restart loses them: the next boot reports such a waypoint of FPL 0 as
+  `WPT xxxxx Deleted`. Load a route with the unit on (the KLN 90B's wiki advises the same). A full user data base
+  (500) shows `USR DB` / `Full`.
+- **The answer.** The EFB's route request is answered from FPL 0 **only with `Output.WriteGPSSimVars`** and while
+  the unit is not disabled, also while it is off: the departure airport when FPL 0 starts with an airport, the
+  destination when it ends with one, the en route waypoints, a user or temporary waypoint as a lat/lon leg whose ICAO
+  names it, so that it comes back as itself, and the SID, STAR and approach with their runways and transitions.
+
 ## `panel.xml`
 
 The unit reads the `<Instrument>` of the aircraft's `PlaneHTMLConfig` whose `<Name>` is **`KLN89`**. Without one,
@@ -265,7 +324,7 @@ page at the start.
 | `Input.AltimeterInterfaced` | `true`, `false` | `true` | Whether an encoding altimeter is connected |
 | `Input.ObsSource` | 0, 1, 2 | 1 | Which indicator's selected course the unit reads; 0 is none. `L:KLN90B_ObsSource` overrides it |
 | `Input.ElectricitySimVar` | a SimVar name | empty | The bool SimVar of the aircraft's power (IM 1-1, 2-7). Empty: the unit follows only its knob. A name ending in `:<index>` takes the index from `L:KLN90B_ElectricitySimVarIndex` |
-| `Output.WriteGPSSimVars` | `true`, `false` | `true` | Whether the unit writes and claims the sim's GPS SimVars. Fictional. `L:KLN90B_WriteGpsSimvars` overrides it |
+| `Output.WriteGPSSimVars` | `true`, `false` | `true` | Whether the unit writes and claims the sim's GPS SimVars, writes the flight planner `kln89` and answers the EFB's route request (the import of a route does not ask it). Fictional. `L:KLN90B_WriteGpsSimvars` overrides it |
 | `Output.AltitudeAlertEnabled` | `true`, `false` | `false` | Whether altitude alerting is installed (IM 2-62: the ALT ALERT pin strapped to ground disables it). Without it the unit plays no tone and lights no `L:KLN90B_AltAlert` |
 | `Input.FuelComputer.IsInterfaced` | `true`, `false` | `false` | MNT 1, fuel management system (IM 2-62). The other fuel keys without it are reported as a problem |
 | `Input.FuelComputer.Unit` | `GAL`, `IMP`, `L`, `KG`, `LB` | `GAL` | The unit of measure of the fuel computer's data (IM A-1, A-2) |

@@ -34,6 +34,11 @@ sources into its bundle. It grows on demand, when the KLN 89 needs something the
   `test/unit/testing/procedures.test.ts`, converts through `SidStar` and moved from the KLN 90B with it, as did the
   reader it uses, `identsOf` (`testing/navdata/idents.ts`: the idents of legs, which the KLN 90B's harness
   re-exports).
+  `testing/efb.ts` (moved from the KLN 90B's harness in session 21 of the KLN 89, which the KLN 90B's `platform.ts`
+  re-exports) has the EFB's side: `FakeRouteManager`, the members of the SDK's `FlightPlanRouteManager` that the
+  import and the answer use (`sync(route)` emits a synced route, `request()` asks for the unit's route, whose answer
+  lands in `replies`), and `efbRoute`, which builds a route of airports, procedures and en route legs (a facility,
+  a lat/lon, a point-bearing-distance, an airway exit or the present position) as the EFB names them.
   `testing/fixtures/ephemeris-2022/` is the frozen ephemeris the tests fly on.
   It never ships: the rollup alias does not resolve it.
 - `tools/` is build tooling both units use: the rollup alias plugin, the plugin that imports a glyph table as text
@@ -120,7 +125,8 @@ What is in `src/` now:
   its ALT page shows and whether the barometer is sent.
 - `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with
   `KLNFacilityRepository`, the user waypoints of the unit, and `IcaoBuilder` has the ICAO conventions of the user and
-  temporary waypoints. `Database` gives the cycle of the navdata: whether it is current, its expiration as a
+  temporary waypoints. `UniqueIdentGenerator.ts` (`getUniqueIdent`, `getUniqueIdentWithNumbers`; from the KLN 90B in
+  session 21 of the KLN 89) makes an ident unique with the first free letter or digit, for a temporary waypoint. `Database` gives the cycle of the navdata: whether it is current, its expiration as a
   `TimeStamp`, the KLN 90B's text of the expiry date, the cycle's ident `YYCC` (`cycleIdent`, which the KLN 89's
   OTH 6 shows), and its effective date (`effective`, `isEffective`, which the KLN 89's `Recycle Power to Use` reads,
   KLN 89 B-5). `DatabaseVor.ts` says which VORs are part of the database
@@ -228,6 +234,33 @@ What is in `src/` now:
   `assets/msa.json` (KLN 90B 3-33, KLN 89 3-33). `init(basePath)` loads `coui://<basePath>/Assets/msa.json`; both units
   ship the file there, beside the ephemeris file, through the rollup plugin `copyMsa` of `tools/msaAsset.mts`
   (`MSA_SOURCE` is the file's path). `testing/sim/FakeXhr.ts` serves it from `assets/`, not from a unit's resources.
+- **The flight plan mirror and the EFB route** (`services/`; moved from the KLN 90B in session 21 of the KLN 89, whose
+  design, `kln89/docs/superpowers/specs/2026-12-12-session-21-efb-mirror-design.md`, has the cuts). Each unit passes
+  its difference; the KLN 90B's public contract (`kln90b/CLAUDE.md`) rests on them:
+    - `WTFlightplanSync.ts`: the writer of the SDK planner that mirrors FPL 0. It takes the planner's id (`"kln90b"`,
+      `"kln89"`), the gates of a `PlannerGates` (`writesGpsSimVars`, read at each call, false leaving the planner alone
+      entirely, #142; `isSending`, false emptying it, #458; `isDisabled`, writing nothing, #398) and the content, a
+      `PlannerContent` that gives the `PlannerPlans` for an active index: plan 0's waypoints, its lateral leg and its
+      Direct To data, and plan 1, a `PlannerDirectTo` of a from point without an ident and the target's legs, or null,
+      which deletes plan 1. Every waypoint is a DF leg of `fixIcaoStruct`. It writes at every `flightplanChanged` of
+      FPL 0, `activeWaypointChanged` and power event, and at `sync()`, which a unit calls when the option comes on and
+      when it is put back. The KLN 90B's content is `kln90b/src/services/KLN90BPlannerContent.ts`, the KLN 89's
+      `kln89/src/data/PlannerContent.ts` (KLN 89 installation manual A-11 to A-13).
+    - `KlnEfbLoader.ts`: the import of the route the EFB syncs into FPL 0, which subscribes to the route manager's
+      `syncedAvionicsRoute` without an initial call. Its `EfbLoaderOptions` carry the unit's sizes and deleted
+      messages, whether the approach page is installed (`approachesInstalled`: KLN 90B APT 8 with the arm switch,
+      #479; KLN 89 APT 8 on an approach approval), `accepts` (false drops the route; the unit logs why),
+      `showFpl0` and `onUserDatabaseFull`. The newest route wins. `EfbRouteResolver.ts` looks everything up and
+      turns the route into segments, with the SID, STAR and approach by the core's `SidStar` (#378), the airways
+      expanded, and lat/lon and point-bearing-distance legs as temporary waypoints of region `XY`, or a held user or
+      temporary waypoint the leg names (#187); a full store calls the unit's callback. `EfbRouteFit.ts` (`fitEfbRoute`,
+      pure) fits the segments into the sizes the unit passes, the destination's place reserved, a procedure whole or
+      not at all, and names the waypoints left out (#195).
+    - `KlnEfbSaver.ts`: the answer to the EFB's route request from FPL 0, while the unit's gate function answers true,
+      a user or temporary waypoint as a lat/lon leg of type `U` (#187).
+    - `TemporaryWaypointDeleter.ts`: at every power event, deletes each temporary waypoint (region `XY`) that no
+      flight plan uses and that is not the active waypoint (KLN 90B 5-22, 5-26). A unit builds it after its volatile
+      memory, whose power-on reset runs first.
 - `settings/RemarksManager.ts`: the airport remarks, keyed by the waypoint's ICAO (#562). The unit passes the settings
   of its slots, their number and the line length (KLN 90B 3-47: 100 airports, lines of 11; the KLN 89 keeps 100
   waypoints with lines of 16, its trainer over the 14 of KLN 89 3-50). `migrate` converts the ident-keyed slots of

@@ -290,7 +290,8 @@ the leg or on the arc and shows Super NAV 5 stays in the test file that needs it
 
 ## The EFB
 
-`FakeRouteManager` (`platform.ts`) stands in for the SDK's `FlightPlanRouteManager`, with the members the unit uses
+`FakeRouteManager` (`klncore/testing/efb.ts`, which `platform.ts` re-exports with `efbRoute`) stands in for the SDK's
+`FlightPlanRouteManager`, with the members the unit uses
 (`KlnEfbLoader`, `KlnEfbSaver`). `bootUnit({efb: true})` attaches one as `unit.efb`; without it the route manager never
 resolves, like a sim with no EFB.
 
