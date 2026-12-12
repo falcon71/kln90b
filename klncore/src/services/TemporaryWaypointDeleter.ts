@@ -13,7 +13,7 @@ export class TemporaryWaypointDeleter {
     }
 
     /**
-     * 5-22, 5-26. The active waypoint is spared, as OTH 3 refuses to delete it (ACTIVE WPT, C-1): a Direct To survives a short
+     * KLN 90B 5-22, 5-26. The active waypoint is spared, as OTH 3 refuses to delete it (ACTIVE WPT, C-1): a Direct To survives a short
      * power-off (#193, #422)
      * @private
      */

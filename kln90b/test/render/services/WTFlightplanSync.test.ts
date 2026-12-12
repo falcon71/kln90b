@@ -108,6 +108,8 @@ describe('the "kln90b" flight planner on the standard route', () => {
         await vi.advanceTimersByTimeAsync(2000);
         expect(planner.activePlanIndex).toBe(1); // Precondition: the direct-to is on plan 1
         expect(planner.getFlightPlan(0).activeLateralLeg).toBe(1); // Precondition: ABC
+        // Plan 0's Direct To data marks the target, ABC, in plan 0's only segment (KLN90BPlannerContent, plan0DirectTo)
+        expect(planner.getFlightPlan(0).directToData).toEqual({segmentIndex: 0, segmentLegIndex: 1});
 
         insertLeg(unit, 1, xray);
         await vi.advanceTimersByTimeAsync(1000);
@@ -115,6 +117,7 @@ describe('the "kln90b" flight planner on the standard route', () => {
         expect(identsOf(planner.getFlightPlan(0))).toEqual(['KAAA', 'XRAY', 'ABC', 'KBBB']);
         expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(2);
         expect(planner.getFlightPlan(0).activeLateralLeg).toBe(2);
+        expect(planner.getFlightPlan(0).directToData).toEqual({segmentIndex: 0, segmentLegIndex: 2});
         expect(planner.activePlanIndex).toBe(1);
         expect(unit.errors).toEqual([]);
     });
@@ -143,6 +146,8 @@ describe('the "kln90b" flight planner on the standard route', () => {
         expect(planner.activePlanIndex).toBe(0);
         expect(planner.hasFlightPlan(1)).toBe(false);
         expect(identsOf(planner.getFlightPlan(0))).toEqual(['KAAA', 'ABC', 'KBBB']);
+        // Back on a plan leg, plan 0 has no Direct To data
+        expect(planner.getFlightPlan(0).directToData).toEqual({segmentIndex: -1, segmentLegIndex: -1});
     });
 
     // The planner mirrors FPL 0 only: an edit of another flight plan must not overwrite plan 0

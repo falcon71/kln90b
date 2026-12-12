@@ -25,6 +25,9 @@ export class KlnEfbSaver {
     }
 
     private handleAvionicsRouteRequested(sender: FlightPlanRouteManager, requestId: number): void {
+        //Real unit: the route stands for the flight plan the unit sends on its flight plan output: the KLN 90B on its
+        //nav data port, the KLN 89 on its general RS-232 output (KLN 89 IM A-8 to A-13). The unit decides whether it
+        //sends at all (its power, its hot swapping) and passes that in as answers()
         if (!this.answers()) {
             return;
         }

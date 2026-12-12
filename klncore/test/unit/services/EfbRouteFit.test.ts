@@ -162,3 +162,36 @@ describe('fitEfbRoute', () => {
         expect(types.slice(16)).toEqual(Array(29).fill(KLNLegType.USER));
     });
 });
+
+describe('fitEfbRoute at the KLN 89 sizes', () => {
+    const KLN89_SIZES = {enRouteLegs: 20, fpl0Legs: 35};
+
+    it('keeps 19 of 21 en route fixes and the destination at the KLN 89\'s sizes', () => {
+        const result = fitEfbRoute({segments: [user(...fixes('W', 21))], destination: dest('KBBB')}, KLN89_SIZES);
+
+        expect(identsOf(result.legs)).toEqual([...fixes('W', 19), 'KBBB']);
+        expect(result.deleted).toEqual(['W20', 'W21']);
+    });
+
+    it('takes a procedure that fills FPL 0 to 34 legs with the destination', () => {
+        const result = fitEfbRoute({
+            segments: [user(...fixes('W', 10)), proc(KLNLegType.STAR, ...fixes('T', 24))],
+            destination: dest('KBBB'),
+        }, KLN89_SIZES);
+
+        expect(result.legs.length).toBe(35);
+        expect(identsOf(result.legs)).toEqual([...fixes('W', 10), ...fixes('T', 24), 'KBBB']);
+        expect(result.deleted).toEqual([]);
+    });
+
+    it('cuts a procedure that would make 36 legs', () => {
+        const result = fitEfbRoute({
+            segments: [user(...fixes('W', 10)), proc(KLNLegType.STAR, ...fixes('T', 25))],
+            destination: dest('KBBB'),
+        }, KLN89_SIZES);
+
+        expect(result.legs.length).toBe(11);
+        expect(identsOf(result.legs)).toEqual([...fixes('W', 10), 'KBBB']);
+        expect(result.deleted).toEqual(fixes('T', 25));
+    });
+});

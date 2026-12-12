@@ -71,14 +71,14 @@ export class WTFlightplanSync {
      */
     constructor(bus: EventBus, facilityLoader: FacilityClient, private readonly id: string, private readonly activeWaypoint: ActiveWaypoint, private readonly gates: PlannerGates, private readonly content: PlannerContent) {
         bus.getSubscriber<FlightplanEvents>().on("flightplanChanged").handle(klnPlan => {
-            if (klnPlan.idx !== 0 || !this.gates.isSending()) {
+            if (klnPlan.idx !== 0 || !this.isWriting()) {
                 return;
             }
 
             this.syncToWTFlightplan(this.activeWaypoint.getActiveFplIdx());
         });
         bus.getSubscriber<ActiveWaypointChangedEvents>().on("activeWaypointChanged").handle(activeIdx => {
-            if (!this.gates.isSending()) {
+            if (!this.isWriting()) {
                 return;
             }
 
@@ -117,9 +117,10 @@ export class WTFlightplanSync {
 
     /**
      * Mirrors FPL 0 right away, or empties the planner while the unit is off or the nav data port is failed (#458).
-     * L:KLN90B_WriteGpsSimvars switches the option on at runtime, and the planner would stay
-     * empty or stale until the next change otherwise. SimVarSync also calls it when the unit is put back after hot
-     * swapping (#398), and the KLN 90B's FailureOutputs at a failure and a repair of the nav data port.
+     * Each unit's SimVarSync calls it when the unit's runtime override switches Output.WriteGPSSimVars on (the KLN 90B's
+     * L:KLN90B_WriteGpsSimvars; the KLN 89 borrows the same LVar for now), since the planner would stay empty or stale
+     * until the next change otherwise, and when the unit is put back after hot swapping (#398); the KLN 90B's
+     * FailureOutputs at a failure and a repair of the nav data port.
      * With Output.WriteGPSSimVars off it writes nothing at all, not even the empty plans: the unit leaves the planner
      * alone then (#142), and the rule above holds only while the option is set (#458)
      */
@@ -132,6 +133,14 @@ export class WTFlightplanSync {
             return;
         }
         this.syncToWTFlightplan(this.activeWaypoint.getActiveFplIdx());
+    }
+
+    /**
+     * Whether a change of FPL 0 or of the active waypoint reaches the planner: only with Output.WriteGPSSimVars set
+     * (#142) and while the unit sends (#458). The KLN 90B's isSending is false without the option anyway
+     */
+    private isWriting(): boolean {
+        return this.gates.writesGpsSimVars() && this.gates.isSending();
     }
 
     private syncEmpty() {
