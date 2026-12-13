@@ -47,8 +47,10 @@ export function dbNumber(cycleIdent: string | null): string {
  *  SW REVISION
  *  Host 000000-0-1
  *  Rcvr 01621-0001
- *  DB 23-0882605
+ *  DB   23-0882605
  * ```
+ *
+ * The numbers of all three rows end in the page's last cell.
  *
  * No field of its own: CRSR puts the cursor on the mode field `Leg` of the frame, its only stop.
  */
@@ -67,7 +69,7 @@ export class Oth6Page extends FourLinePage {
         const db = dbNumber(this.props.database.cycleIdent);
         return (
             <pre>
-                {' SW REVISION    \n Host '}{hostVersion(VERSION)}{'\n Rcvr '}{RECEIVER_NUMBER}{'\n DB '}{db}{'  '}
+                {' SW REVISION    \n Host '}{hostVersion(VERSION)}{'\n Rcvr '}{RECEIVER_NUMBER}{'\n DB   '}{db}
             </pre>
         );
     }

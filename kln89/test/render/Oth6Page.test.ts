@@ -27,7 +27,7 @@ describe('OTH 6', () => {
         const {unit} = await poweredUnit({navdataRange: 'MAY15JUN12/26'});
         await toOth6(unit);
 
-        expect(page(unit)).toEqual([' SW REVISION    ', ' Host 000000-0-1', ' Rcvr 01621-0001', ' DB 23-0882605  ']);
+        expect(page(unit)).toEqual([' SW REVISION    ', ' Host 000000-0-1', ' Rcvr 01621-0001', ' DB   23-0882605']);
     });
 
     it('dashes the data base cycle when it is unknown (design 9)', async () => {
@@ -35,6 +35,6 @@ describe('OTH 6', () => {
         Object.defineProperty(props.database, 'cycleIdent', {value: null});
         await toOth6(unit);
 
-        expect(page(unit)[3]).toBe(' DB 23-088----  ');
+        expect(page(unit)[3]).toBe(' DB   23-088----');
     });
 });
