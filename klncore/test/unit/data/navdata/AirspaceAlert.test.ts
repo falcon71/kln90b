@@ -1112,8 +1112,9 @@ describe('the alert after a failed search (#584)', () => {
     });
 });
 
-// #585: the check after a search's answer does not ask again whether the alert is on and out of an approach mode, so an
-// answer that arrives after the alert was switched off posts a message, which the next tick ends (the prompt flashes)
+// #585: the check after a search's answer asks again whether the alert is on and out of an approach mode (KLN 90B 3-41,
+// KLN 89 3-71), so an answer that arrives after the alert was switched off posts no message that the next tick would end
+// (a prompt that flashes)
 describe('an answer that arrives after the alert was switched off (#585)', () => {
     const SEARCH_DELAY_MS = 1500;
 
@@ -1128,7 +1129,33 @@ describe('an answer that arrives after the alert was switched off (#585)', () =>
         const client = new MemoryFacilityClient([], [moa], SEARCH_DELAY_MS);
         const airdata = {getIndicatedAlt: () => null} as unknown as Airdata;
         const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, handler, client as unknown as FacilityClient, TEXTS);
-        return {alert, client, handler, setEnabled: (value: boolean) => enabled = value};
+        return {alert, client, handler, navState, setEnabled: (value: boolean) => enabled = value};
+    }
+
+    /**
+     * #583: the check groups the areas in one frame and judges them in the next. Starts a search and runs the frames by
+     * hand until the check of its answer waits for its second frame; returns the function that runs that frame
+     */
+    async function toSecondFrameOfCheck(t: ReturnType<typeof setup>): Promise<() => Promise<void>> {
+        const frames: FrameRequestCallback[] = [];
+        const raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(callback => frames.push(callback));
+        onTestFinished(() => raf.mockRestore());
+        const flush = async () => {
+            for (let i = 0; i < 20; i++) {
+                await Promise.resolve();
+            }
+        };
+        await t.alert.init();
+        t.alert.tick();
+        await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS);
+        expect(frames).toHaveLength(1); // Precondition: the answer's boundaries are built, and wait for the frame after
+        frames.shift()!(0);
+        await flush();
+        expect(frames).toHaveLength(1); // Precondition: the check has grouped, and waits for its second frame
+        return async () => {
+            frames.shift()!(0);
+            await flush();
+        };
     }
 
     // The control of the pin below: the same answer, with the alert still on, posts the inside message
@@ -1144,7 +1171,7 @@ describe('an answer that arrives after the alert was switched off (#585)', () =>
         expect(t.handler.getMessages().map(m => m.message)).toEqual([['INSIDE SPC USE AIRSPACE']]);
     });
 
-    it.fails('posts nothing from an answer that arrives after the alert was switched off (#585)', async () => {
+    it('posts nothing from an answer that arrives after the alert was switched off (#585)', async () => {
         const t = setup();
         await t.alert.init();
         t.alert.tick();
@@ -1152,6 +1179,39 @@ describe('an answer that arrives after the alert was switched off (#585)', () =>
 
         t.setEnabled(false);
         await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + 1000);
+
+        expect(t.handler.getMessages()).toEqual([]);
+    });
+
+    it('posts nothing from an answer that arrives after an approach mode began (KLN 90B 3-41, KLN 89 3-71, #585)', async () => {
+        const t = setup();
+        await t.alert.init();
+        t.alert.tick();
+        expect(t.client.boundarySearches).toHaveLength(1);
+
+        t.navState.navmode = NavMode.APR_LEG;
+        await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + 1000);
+
+        expect(t.handler.getMessages()).toEqual([]);
+    });
+
+    // The control of the test below: the check's second frame posts while the alert stays on
+    it('posts in the second frame of the check (#583)', async () => {
+        const t = setup();
+        const secondFrame = await toSecondFrameOfCheck(t);
+        expect(t.handler.getMessages()).toEqual([]); // Precondition: nothing is posted before the second frame
+
+        await secondFrame();
+
+        expect(t.handler.getMessages().map(m => m.message)).toEqual([['INSIDE SPC USE AIRSPACE']]);
+    });
+
+    it('posts nothing when the alert is switched off between the two frames of the check (#583, #585)', async () => {
+        const t = setup();
+        const secondFrame = await toSecondFrameOfCheck(t);
+
+        t.setEnabled(false);
+        await secondFrame();
 
         expect(t.handler.getMessages()).toEqual([]);
     });

@@ -420,9 +420,8 @@ export class AirspaceAlert implements CalcTickable {
     public tick(): Promise<void> | undefined {
         this.tickTimer += TICK_TIME_CALC;
 
-        //KLN 90B 3-41 Inhibited during approach
-        const isApproachmode = this.navState.navmode === NavMode.ARM_LEG || this.navState.navmode === NavMode.ARM_OBS || this.navState.navmode === NavMode.APR_LEG;
-        if (!this.enabled.get() || isApproachmode) {
+        const inhibited = this.isInhibited();
+        if (inhibited) {
             //#412: the open messages go with their areas, and the first check after the alert is back posts them anew
             this.clearMessages();
         } else {
@@ -430,7 +429,7 @@ export class AirspaceAlert implements CalcTickable {
         }
         //#573: one search at a time, the circle's or an area's, so that never two answers of the sim come at once; the
         //circle's goes first
-        if (!this.gps.isValid() || !this.enabled.get() || isApproachmode || this.isSearching || this.isAreaSearching) {
+        if (!this.gps.isValid() || inhibited || this.isSearching || this.isAreaSearching) {
             return undefined;
         }
         //we run this one only every 10 seconds, because it is very expensive; every 2 s while the circle grows (#583)
@@ -441,6 +440,15 @@ export class AirspaceAlert implements CalcTickable {
         }
         const next = this.areaSession ? this.nextAreaSearch() : null;
         return next === null ? undefined : this.searchArea(next);
+    }
+
+    /**
+     * Whether the alert is switched off (SET 8 on the KLN 90B, SET 7 on the KLN 89), or inhibited in an approach arm or
+     * active mode (KLN 90B 3-41, KLN 89 3-71)
+     */
+    private isInhibited(): boolean {
+        const mode = this.navState.navmode;
+        return !this.enabled.get() || mode === NavMode.ARM_LEG || mode === NavMode.ARM_OBS || mode === NavMode.APR_LEG;
     }
 
     /** Ends every open message and forgets it */
@@ -694,6 +702,11 @@ export class AirspaceAlert implements CalcTickable {
         }
 
         await nextFrame();
+        if (this.isInhibited()) {
+            //#585: the alert was switched off or an approach mode began while the search waited for its answer. The tick
+            //has ended the open messages or ends them next, and the first check after the alert is back posts them anew
+            return;
+        }
         const coords = this.gps.coords;
         const indicatedAlt = this.airdata.getIndicatedAlt();
         const warned = this.navState.airspaceWarned;
