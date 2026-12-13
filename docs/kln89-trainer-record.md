@@ -2900,3 +2900,31 @@ the maintainer's library, `2026-12-13/581-sun/`)
   `13 DEC 26` as the default date, same times; the year `26` cannot be entered back, and `BAE` is now an entered
   waypoint); `W64` and `E64` deleted on OTH 4, which is empty; the USR page group no longer on the found USR 0 page
   with the ident `0`.
+
+**2026-12-13, how the MSA of ALT 1 is laid out (#196)** (an agent check of about 70 minutes on the KLN 89 trainer by
+mouse, every screen read dot by dot; the VM was not started, stopped, reset or paused, the trainer was not relaunched;
+the trainer's data base was read from the VM's disk image, read-only; screenshots and the frame readings in the
+maintainer's library, `2026-12-13/msa-grid/`)
+- **The data base holds a plain Grid MORA of 1° cells on whole degrees.** The trainer's `C_NAVDB.DAT` is encrypted with
+  the data-card cipher of the KLN 89B; decrypted, it holds one table of 1° cells keyed by whole-degree latitude rows and
+  30° longitude blocks, 30 cells per record, as in an ARINC 424 Grid MORA record. No offset, no finer cells, and in
+  its rows (40° to 47° N) the cells do not widen with latitude. Over 40° to 48° N and 83° to 95° W half of its cells
+  equal the FAA's Grid MORA of today (CIFP cycle 2613) and most of the rest lie a few hundred feet below it (N44: W89-90 3700, W88-89 3200, W87-88 3200, W86-87 2600,
+  W85-86 4100). The decoded data stays outside the repository.
+- **ALT 1's MSA is the highest cell within 5 NM north, south, east and west of the present position: a box, not a
+  circle.** At GS 0 near the cell N44-45 W85-86 (4100 ft; 2900 ft south, 3400 ft east):
+  - 4.90 NM south of it (N 43°55.10' W 85°30.00') `4100ft`; 5.10 NM south (N 43°54.90') `2900ft`.
+  - 3.4 NM south and 3.4 NM east of its corner N44 W85 (4.8 NM away) `4100ft`; 4.0 and 4.0 NM (5.66 NM away)
+    `4100ft`; 4.9 and 4.9 NM (6.9 NM away) `4100ft`. A circle of 5 NM would have given 3400 ft for the last two.
+  - Each jump was 22 NM or more, and the distance to BAE confirmed that it applied.
+- **The flight confirms it.** Flown at GS 999 along the great circle from N45°08' W89°37' to BAE, with ALT 1 recorded
+  about twice a second: the MSA changed at 119.0, 63.0 to 62.7 and 53.0 to 52.7 NM from BAE, where "highest cell
+  within 5 NM" predicts 119.2, 62.7 and 52.9 NM, and the cell under the aircraft alone 124.7, 74.6 and 58.4 NM.
+- This explains the check of 2026-10-26 (#392): the 4100/2600 edge at W 86°07.00' at N 44°30' lies 5 NM west of the
+  85-86 W cell, and the area reaches farther west at higher latitudes because 5 NM span more minutes of longitude there.
+  The east-west reach at that edge was between 6.99' and 7.00' of longitude, a little less than 5 NM computed with a
+  spherical earth (7.01'); the exact earth model was not found.
+- Open: CAL 1's `ESA 3500'` from OBK to GRB (2026-12-09) is not explained by this rule: the cells within 5 NM of that
+  leg reach 3200 ft, and 3500 ft is the cell N41-42 W87-88, 13 NM south of OBK.
+- Left behind: running maximized on ALT 1 with the cursor on the barometer, Direct To BAE active, SET 1 at
+  N 43°55.10' W 84°53.20', GS 0, HDG 161.
