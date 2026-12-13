@@ -2,6 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit} from '../../harness/boot';
 import {muteConsoleError} from '../../harness/console';
 import {ErrorEvent} from '@klncore/ErrorEvent';
+import {PowerEvent, PowerEventData} from '@klncore/PowerEvent';
 
 function errorWithStack(message: string): Error {
     const e = new Error(message);
@@ -95,5 +96,47 @@ describe('error page, the paths that reach it (characterization)', () => {
 
         expect(isShown()).toBe(true);
         expect(page().querySelector('.errormessage')!.textContent!.startsWith('Error: input boom')).toBe(true);
+    });
+});
+
+// The power supply switches the page from its handler of the bus, and the bus only logs what a handler throws (#558)
+describe('error page, the page switch of a power change (#558)', () => {
+    function recordPowerEvents(unit: HeadlessUnit): PowerEventData[] {
+        const events: PowerEventData[] = [];
+        unit.core.bus.getSubscriber<PowerEvent>().on('powerEvent').handle(evt => events.push(evt));
+        events.length = 0; //The bus hands a new handler its cached last event at once
+        return events;
+    }
+
+    it('shows an error thrown while the page of a power-off is built, and the unit still goes off', async () => {
+        muteConsoleError();
+        const unit = await bootUnit();
+        const events = recordPowerEvents(unit);
+        vi.spyOn(unit.props.pageManager, 'setCurrentPage').mockImplementationOnce(() => {
+            throw new Error('power-off boom');
+        });
+
+        await unit.panel.powerOff();
+
+        expect(isShown()).toBe(true);
+        expect(page().querySelector('.errormessage')!.textContent!.startsWith('Error: power-off boom')).toBe(true);
+        expect(events.map(e => e.isPowered)).toEqual([false]);
+    });
+
+    it('shows an error thrown while the Turn-On page is built, and the unit still goes on', async () => {
+        muteConsoleError();
+        const unit = await bootUnit();
+        await unit.panel.powerOff();
+        const events = recordPowerEvents(unit);
+        vi.spyOn(unit.props.pageManager, 'setCurrentPage').mockImplementationOnce(() => {
+            throw new Error('power-on boom');
+        });
+        expect(isShown()).toBe(false);
+
+        await unit.panel.power();
+
+        expect(isShown()).toBe(true);
+        expect(page().querySelector('.errormessage')!.textContent!.startsWith('Error: power-on boom')).toBe(true);
+        expect(events.map(e => e.isPowered)).toEqual([true]);
     });
 });

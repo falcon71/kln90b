@@ -112,7 +112,9 @@ until `propsReady` arrives; `KLN90BCore` then swaps in the full props for the ne
 - The class is in the core and knows no unit. `KLN90BCore` passes it the bus, the user settings (as the SDK's
   `UserSettingManager` of the core's `CoreUserSettingsTypes`, for `powercycles`), the three power H events, the LVar
   `L:KLN90B_Power`, the failure hook `batteryFailed` and two callbacks, `onPowerOn` and `onPowerOff`, which run before
-  the power event and get its data. The KLN 90B's callbacks show `WelcomePage` and the `NullPage`. Its tests that need
+  the power event and get its data. The KLN 90B's callbacks show `WelcomePage` and the `NullPage`. They run inside a
+  handler of the bus, which only logs what a handler throws, so they publish an exception of the page switch on the
+  `error` topic themselves, and the power event follows all the same (#558). Its tests that need
   no unit are in `klncore/test/unit/PowerSupply.test.ts`; `test/render/PowerSupply.test.ts` boots the whole unit.
 - State is `powerSwitchOn` (the knob, mirrored to `L:KLN90B_Power`) AND `electricityAvailable`. `SimVarSync` sets
   `electricityAvailable` every 100 ms from `Input.ElectricitySimVar`; if that option is empty, power is always

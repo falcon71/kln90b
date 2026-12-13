@@ -324,6 +324,18 @@ export class KLN90BCore {
 
     }
 
+    /** Runs the action and shows on the error page what it throws, for code that a handler of the bus calls (#558) */
+    private reportErrors(action: () => void): void {
+        try {
+            action();
+        } catch (e) {
+            console.error(e);
+            if (e instanceof Error) {
+                this.bus.getPublisher<ErrorEvent>().pub("error", e);
+            }
+        }
+    }
+
     private async asyncInit(xmlConfig: Document) {
 
         //The xml is not available before init!
@@ -371,8 +383,11 @@ export class KLN90BCore {
             //connector pin. The supply itself is P901 pin 40 (Input.ElectricitySimVar, SimVarSync)
             powerLVar: this.planeSettings.lvars.POWER,
             batteryFailed: () => failures.isActive('battery'),
-            onPowerOn: () => this.pageManager.setCurrentPage(WelcomePage, welcomePageProps),
-            onPowerOff: () => this.pageManager.setCurrentPage(NullPage, {}),
+            //The power supply calls back from its handler of the bus, and the bus only logs what a handler throws, so
+            //both callbacks publish their errors themselves. The power event follows all the same: the unit is on or
+            //off whatever page failed, and the ticks of a powered unit run (#558)
+            onPowerOn: () => this.reportErrors(() => this.pageManager.setCurrentPage(WelcomePage, welcomePageProps)),
+            onPowerOff: () => this.reportErrors(() => this.pageManager.setCurrentPage(NullPage, {})),
         });
         this.bus.getSubscriber<PropsReadyEvent>().on("propsReady").handle(props => welcomePageProps = props);
 
