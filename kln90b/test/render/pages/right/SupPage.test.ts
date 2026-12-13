@@ -1033,7 +1033,7 @@ describe('SUP page of a waypoint at its reference VOR (#569)', () => {
         expect(rows[3].slice(5, 9)).toBe(' 0.0'); // the digits only: the format has its own tests (#282)
     });
 
-    it.fails('dashes the radial instead of showing NaN (the KLN 89 trainer, 2026-12-05, #569)', async () => {
+    it('dashes the radial instead of showing NaN (the KLN 89 trainer, 2026-12-05, #569)', async () => {
         await onReference();
 
         expect(rightRows()[2]).toBe('RAD: ___._°');
@@ -1042,7 +1042,7 @@ describe('SUP page of a waypoint at its reference VOR (#569)', () => {
     // The distance 10.0 NM is typed from a waypoint with no radial: the radial is NaN, so is the offset, and the
     // coordinate rows show garbage ("S °.'"). With the radial dashed nothing can move the waypoint, which the
     // coordinates keep.
-    it.fails('keeps the position of the waypoint when a distance is typed (#569)', async () => {
+    it('keeps the position of the waypoint when a distance is typed (#569)', async () => {
         const unit = await onReference();
         await unit.panel.cursor('R');
         await unit.panel.cursorTo('R', '0.0'); // DIS

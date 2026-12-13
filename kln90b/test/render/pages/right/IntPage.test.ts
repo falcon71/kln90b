@@ -989,3 +989,57 @@ describe('INT page terminal waypoints (#542)', () => {
         expect(unit.errors).toEqual([]);
     });
 });
+
+// #569, as on the SUP page: a user intersection exactly at its reference has no radial (the KLN 89 trainer, 2026-12-05,
+// on USR: the radial is dashed and the distance 0.0; the 89 has no user INT)
+describe('stored user intersection at its reference VOR (#569)', () => {
+    /** QQI lies exactly on MKC, the only VOR, so MKC is its reference */
+    async function onReference(): Promise<HeadlessUnit> {
+        const unit = await bootUnit({
+            facilities: [mkc()], position: {lat: 47, lon: 8}, storage: savedUserWaypoints([{kind: 'int', ident: 'QQI', lat: 47.0, lon: 11.0}]),
+        });
+        await unit.panel.selectPage('R', 'INT  ');
+        await vi.advanceTimersByTimeAsync(9000);
+        return unit;
+    }
+
+    it('dashes the radial and shows the distance 0.0', async () => {
+        await onReference();
+
+        const rows = Screen.read().rows('R');
+        expect(rows.slice(0, 3)).toEqual([' QQI       ', 'REF:  MKC  ', 'RAD: ___._°']);
+        expect(rows[3].slice(5, 9)).toBe(' 0.0');
+    });
+
+    // With no radial nothing can move the waypoint: the typed 10.0 NM keeps its position
+    it('keeps the position of the waypoint when a distance is typed', async () => {
+        const unit = await onReference();
+        await unit.panel.cursor('R');
+        await unit.panel.cursorTo('R', '0.0'); // DIS
+        expect(unit.panel.focused('R').row).toBe(3); // precondition: the DIS field
+        await unit.panel.type('R', '0100');
+        await unit.panel.ent();
+
+        expect(unit.takeRejections()).toEqual([]);
+        const [w] = userTuples(unit);
+        expect([w[3], w[4]]).toEqual([47.0, 11.0]);
+        expect(Screen.read().rows('R').slice(4)).toEqual(["N 47°00.00'", "E 11°00.00'"]);
+    });
+
+    // Sibling: a radial typed after it places the waypoint at the typed distance on that radial
+    it('moves the waypoint once a radial is typed after the distance', async () => {
+        const unit = await onReference();
+        await unit.panel.cursor('R');
+        await unit.panel.cursorTo('R', '0.0'); // DIS
+        await unit.panel.type('R', '0100');
+        await unit.panel.ent();
+        await unit.panel.cursorTo('R', '___._'); // RAD
+        await unit.panel.type('R', '0000');
+        await unit.panel.ent();
+
+        const p = pointFrom({lat: 47.0, lon: 11.0}, 0, 10.0);
+        const [w] = userTuples(unit);
+        expect(w[3]).toBeCloseTo(p.lat, 6);
+        expect(w[4]).toBeCloseTo(p.lon, 6);
+    });
+});
