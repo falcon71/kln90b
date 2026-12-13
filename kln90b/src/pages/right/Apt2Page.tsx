@@ -242,8 +242,10 @@ export class Apt2DBPage extends WaypointPage<AirportFacility> {
             return null;
         }
 
+        // 3-43: rounded to 10 ft. The database holds meters, so 815 ft come back as 814.9999 ft: rounding to whole feet
+        // first lets every elevation that ends in 5 ft round up, not up or down by the float error (#565)
         // @ts-ignore
-        return Math.round(UnitType.METER.convertTo(apt.altitude, UnitType.FOOT) / 10) * 10;
+        return Math.round(Math.round(UnitType.METER.convertTo(apt.altitude, UnitType.FOOT)) / 10) * 10;
     }
 
     private formatCity(apt: AirportFacility): string {
