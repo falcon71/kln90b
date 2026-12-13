@@ -41,7 +41,13 @@ export default defineConfig({
             },
             {
                 extends: true,
-                test: {name: 'render', environment: 'happy-dom', include: ['test/render/**/*.test.ts'], setupFiles: ['test/harness/setup/dom.ts']},
+                // #559: a render test boots a whole unit. Idle that takes well under a second, but the first test of a file
+                // also pays the cold start, and on a loaded machine (a full run, CI) such tests took more than Vitest's
+                // default of 5 s and failed with a timeout, then passed when run again
+                test: {
+                    name: 'render', environment: 'happy-dom', include: ['test/render/**/*.test.ts'],
+                    setupFiles: ['test/harness/setup/dom.ts'], testTimeout: 30_000,
+                },
             },
             {
                 extends: true,

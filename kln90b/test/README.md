@@ -909,9 +909,11 @@ recording (an `it.fails` until #100 was fixed), so a broken flight cannot be mis
   `fastGpsAcquisition: false` and empty storage, or posts a message of its own with
   `unit.props.messageHandler.addMessage(new OneTimeMessage([...]))` when its storage holds the position
   (`Set1Page.test.ts`).
-- **Long render tests need their own timeout.** The render stage keeps Vitest's 5 s default. A test that advances
-  minutes of simulated time with every tick running can pass alone and time out while other suites load the machine,
-  which makes a mutation run report a false kill. Give such a test a per-test timeout (the CAL 6 tests in
+- **Long render tests need their own timeout.** The render stage's timeout is 30 s (`vitest.config.mts`), not
+  Vitest's 5 s default: on a loaded machine a test that only boots a unit, above all the first test of a file, which
+  pays the cold start, took more than 5 s and failed now and then (#559). A test that advances minutes of simulated
+  time with every tick running can pass alone and still time out while other suites load the machine, which makes a
+  mutation run report a false kill. Give such a test a per-test timeout of its own (the CAL 6 tests in
   `VolatileMemory.test.ts`).
 - **One live unit per test.** `bootUnit` refuses a second boot in the same test, because the singletons allow one unit
   at a time. A singleton the teardown does not know shows up as a test that passes alone and fails in its file.
