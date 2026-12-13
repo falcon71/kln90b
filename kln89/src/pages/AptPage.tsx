@@ -19,6 +19,9 @@ import {
 } from "./AirportRows";
 import {TimezoneService} from "@klncore/services/TimezoneService";
 import {reportErrors} from "@klncore/ErrorEvent";
+
+/** APT 5 of an airport without comm frequencies: the program's strings, 16 cells each (the KLN 89 trainer, 2026-12-13, #598). */
+const NO_COMM_ROWS: readonly string[] = ['  COMM Freq     ', '  Data Not      ', '  Available     '];
 import {RemarkEditor} from "../controls/editors/RemarkEditor";
 import {RemarkRows} from "./RemarkRows";
 import {NearestLayout} from "./NearestLayout";
@@ -687,7 +690,8 @@ type Apt5Children = {
  *
  * Three frequencies per sub-page, in the sim's order (AirportRows.frequencyRows). The trainer's part-time `*` in cell 11
  * and the sector and use texts on a row of their own are not shown: the sim has neither (spec section 4). An airport
- * without comm frequencies shows blank rows (a call). The cursor stops on the ident's cells only.
+ * without comm frequencies shows a three-line notice, as the trainer and its program do (NO_COMM_ROWS; the KLN 89
+ * trainer, 2026-12-13, #598). The cursor stops on the ident's cells only.
  */
 export class Apt5Page extends AptListPage<string> {
     readonly pageNumber = 5;
@@ -735,6 +739,12 @@ export class Apt5Page extends AptListPage<string> {
 
     protected drawEntries(entries: string[]): void {
         const c = this.children;
+        if (entries.length === 0) {
+            c.get('row1').text = NO_COMM_ROWS[0];
+            c.get('row2').text = NO_COMM_ROWS[1];
+            c.get('row3').text = NO_COMM_ROWS[2];
+            return;
+        }
         c.get('row1').text = entries[0] ?? BLANK_ROW;
         c.get('row2').text = entries[1] ?? BLANK_ROW;
         c.get('row3').text = entries[2] ?? BLANK_ROW;

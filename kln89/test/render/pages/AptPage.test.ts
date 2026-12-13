@@ -751,7 +751,7 @@ describe('APT 5', () => {
     });
 
     //The KLN 89 trainer, 2026-12-13, with a modified data base in which Y72 has no frequencies
-    it.fails('without comm frequencies shows COMM Freq, Data Not, Available (#598)', async () => {
+    it('without comm frequencies shows COMM Freq, Data Not, Available (#598)', async () => {
         //ZYTL has only an ILS frequency, KAIG none
         const notice = ['  COMM Freq     ', '  Data Not      ', '  Available     '];
         const {unit} = await aptUnit('ZYTL', 5);
