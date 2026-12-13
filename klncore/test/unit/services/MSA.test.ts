@@ -117,6 +117,15 @@ describe('MSA.getMSA', () => {
         expect(msa.getMSA({lat: -16.5, lon: 180})).toBe(sector(-17, -180));
     });
 
+    // KLN 89 trainer, 2026-12-13 (#597): ALT 1 shows the highest cell that reaches into a box of 5 NM north, south,
+    // east and west of the position; 4.90 NM beside a higher cell read it, 5.10 NM read the own cell. 47.0817N lies
+    // 4.9 NM north of the higher sector from 46N 8E, inside the sector from 47N 8E; 47.085N lies 5.1 NM north of it.
+    it.fails('gives the higher sector 4.9 NM south of the position, not its own (#597)', () => {
+        expect(sector(46, 8)).toBeGreaterThan(sector(47, 8));
+        expect(msa.getMSA({lat: 47 + 5.1 / 60, lon: 8.5})).toBe(sector(47, 8));
+        expect(msa.getMSA({lat: 47 + 4.9 / 60, lon: 8.5})).toBe(sector(46, 8));
+    });
+
     // 3-33: the sibling of the test above: the two columns differ at 17S, and 179.5W reads column 0
     it('reads the sector from 180W just east of the date line (sibling of #182, 3-33)', () => {
         expect(sector(-17, -180)).not.toBe(GRID[-17 + 56][360]);
