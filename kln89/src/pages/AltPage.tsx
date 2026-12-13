@@ -61,10 +61,14 @@ export abstract class AltPage extends FourLinePage {
 
     /**
      * ALT opens the page with the cursor on its opening field (A1: also after the cursor had been elsewhere or off), also
-     * in OBS mode, where the cursor would start on the course (a call: the trainer opened the pages in Leg mode only)
+     * in OBS mode, where the cursor would start on the course (a call: the trainer opened the pages in Leg mode only).
+     * A page without any stop opens with the cursor off: ALT 1 with the barometer from an air data computer while the
+     * unit reads the course from the indicator, so that `Leg` is no stop either (the maintainer, 2026-12-13)
      */
     public openWithCursor(): void {
-        this.cursorController.setCursorActive(true);
+        if (!this.cursorController.cursorActive && !this.cursorController.toggleCursor()) {
+            return;
+        }
         this.cursorController.focusField(this.openingField());
     }
 

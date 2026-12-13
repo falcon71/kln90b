@@ -294,6 +294,26 @@ describe('ALT 1 with the barometer from the air data computer (design of session
     });
 });
 
+describe('ALT 1 with the barometer from the air data computer and the course read from the indicator', () => {
+    it('has no stop, since Leg is none either: ALT opens it with the cursor off, CRSR does nothing (the maintainer, 2026-12-13)', async () => {
+        const {unit, props} = await poweredUnit({position: ALT1_POS, panelXml: BARO_TRANSMITTED});
+        const sim = coreSimEnv().sim;
+        sim.set('GPS DRIVES NAV1', 'bool', true);
+        sim.set('NAV OBS:1', 'degrees', 123);
+        await unit.advance(2 * CALC_MS);
+        expect(props.modeController.isObsReadFromIndicator()).toBe(true);
+        unit.panel.alt();
+        await unit.ticks();
+        expect(shownPage(unit)).toBeInstanceOf(Alt1Page);
+        expect(await cursorCells(unit)).toEqual([]);
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('ALT 1 ');
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(await cursorCells(unit)).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 // ---------------------------------------------------------------------------------------------------------------- ALT 2
 
 /** The waypoint of the Direct To of ALT 2's tests, north of HOME at the distance the test gives */

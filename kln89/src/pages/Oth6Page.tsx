@@ -52,7 +52,7 @@ export function dbNumber(cycleIdent: string | null): string {
  *
  * The numbers of all three rows end in the page's last cell.
  *
- * No field of its own: CRSR puts the cursor on the mode field `Leg` of the frame, its only stop.
+ * No field of its own: CRSR puts the cursor on the mode field `Leg` of the frame, its only stop, while the course is not read from the indicator.
  */
 export class Oth6Page extends FourLinePage {
     readonly pageType = 'OTH';

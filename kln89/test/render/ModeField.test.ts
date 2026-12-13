@@ -206,6 +206,19 @@ describe('the mode field in Leg mode with the course read from the indicator', (
         expect(row3(unit)).toBe('*CRSR*');
     });
 
+    it('the hidden OBS mode without an active waypoint acts as Leg: no stop either', async () => {
+        const {unit, props} = await poweredUnit();
+        await indicatorReadable(unit, props);
+        props.modeController.setExternalObsMode(true);
+        //Past the scratchpad's No Act / Wpt over rows 2 and 3 (ObsMode.test.ts)
+        await unit.ticks(SCRATCHPAD_TICKS + 1);
+        expect(props.modeController.isObsModeActive()).toBe(true);
+        expect(mode(unit)).toBe('Leg');
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        expect(onLine2(await flashLooks(unit))).toBe(true);
+    });
+
     it('with the indicator switched back to NAV, Leg is a stop again', async () => {
         const {unit, props} = await poweredUnit();
         await indicatorReadable(unit, props);

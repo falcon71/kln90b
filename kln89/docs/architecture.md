@@ -1998,7 +1998,7 @@ the one shown, wrapping; the cursor stays.
   the samples merged into runs of one answer, each from its first sample's time to the next run's first sample, the
   last to its last sample; nothing while a sample is null), `     Available  ` or ` Not Available  ` over its times
   `HH:MM-HH:MM` in the zone shown (cells 11 to 21, hours `%2u`). Each further screen holds two intervals and hides the
-  field rows (`d-none`), its only stop `Leg`; the page id shows `OTH+3` while there is more than one screen, the pushed
+  field rows (`d-none`), its only stop `Leg` (none while the course is read from the indicator); the page id shows `OTH+3` while there is more than one screen, the pushed
   inner knob walking them, and a new series goes back to the first screen (calls of the design, section 8.4).
 - **`Set1Page`** (3-19, 3-20): `INIT POS:` with the ident field in cells 16 to 20, a `LatitudeEditor` and a
   `LongitudeEditor` showing the pair entered, else the receiver's coordinates, and `Ok?` in the cells 12 to 14 only
@@ -2031,7 +2031,7 @@ the one shown, wrapping; the cursor stays.
   feet of the shown value, so that a click always steps the shown value) and `Volume:` with a `StepField` of 00 to 99
   (`altAlertVolume`), both wrapping, set at once, ENT doing nothing; with OFF rows 2 and 3 are blank and no stops. The
   cursor's order is `Leg`, Alert, Warn, Volume. Without `Output.AltitudeAlertEnabled` the page shows `Altitude`,
-  `Alert` and `Feature Disabled` (4-16) and has no field, so `Leg` is its one stop; the stored settings stay.
+  `Alert` and `Feature Disabled` (4-16) and has no field, so `Leg` is its one stop, while the course is not read from the indicator; the stored settings stay.
 - **`Set12Page`**, the page of fictitious settings, which the real unit does not have: its eleven SET pages are taken,
   so it stands after SET 11, as the KLN 90B puts its page after its last real one. `SIM SETTINGS` and `GPS Acq:` with a
   `KnobSelect` of `Real` and `Fast` over `fastGpsAcquisition`; a change to Fast calls `GPS.startFast()` after saving
@@ -3053,7 +3053,8 @@ the cursor is off, the active waypoint's ident in row 1, and the mode field's st
 - **`Alt1Page`** (3-58, 3-59): `BARO:` with the barometer, a `StepField` over `Airdata.barometer` stepped by `stepBaro`
   (UI 8) in the unit of SET 8 (`29.92"`, `1013mB`, `1013hP`), read-only while an air data computer sends it
   (`Input.Airdata.IsInterfaced` with a `BaroSource` other than 0; `AltPage.test.ts` holds it), so that the page then
-  has `Leg` as its one stop; `MSA` and `ESA` from `props.altitudeMinimums`
+  has `Leg` as its one stop (none while the course is read from the indicator: ALT then opens the page with
+  the cursor off); `MSA` and `ESA` from `props.altitudeMinimums`
   (Core 16), right-aligned with `ft`, or rounded up to 10 m with `m` in meters (a minimum never shown below its feet),
   `-----` for null.
 - **`Alt2Page`** (4-17 to 4-20): the state line in row 0 (`Vnv Inactive`, `Vnv Armed` above 3599.5 s, `Vnv in mm:ss`,

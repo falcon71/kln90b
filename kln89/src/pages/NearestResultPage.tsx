@@ -16,7 +16,7 @@ import type {MainPage} from "./MainPage";
  *   dispatch again).
  * - The inner knob, pushed, walks the screens of the page, wrapping; with one screen it does nothing.
  * - The scan, CLR and ENT do nothing. (The pulled inner knob of the SUA pages is theirs to add.)
- * - CRSR puts the cursor on the mode field `Leg` of the frame, the page's one stop, with `*CRSR*` in place of the page
+ * - CRSR puts the cursor on the mode field `Leg` of the frame, the page's one stop (while the course is not read from the indicator), with `*CRSR*` in place of the page
  *   id, and the outer knob keeps it there; CRSR again turns it off (the KLN 89 trainer, 2026-12-06, FSS and CTR; design
  *   of session 13, section 8.2). With the cursor on, the knobs go to the mode field (MainPage).
  * - NRST closes the page and opens the menu in its place (MainPage.nearestPressed), so that CLR on the menu returns to
@@ -29,7 +29,7 @@ export abstract class NearestResultPage extends FourLinePage {
     readonly pageType = null;
     readonly pageNumber = null;
     readonly children = NO_CHILDREN;
-    /** Over no field of the page: the mode field of the frame is its one stop (FourLinePage.setModeField) */
+    /** Over no field of the page: the mode field of the frame is its one stop, while the course is not read from the indicator (FourLinePage.setModeField) */
     readonly cursorController: CursorController = new CursorController(NO_CHILDREN);
 
     private readonly rowsRef: NodeReference<HTMLPreElement> = FSComponent.createRef<HTMLPreElement>();

@@ -67,7 +67,8 @@ before you change what the unit does in an area it names,** and add a decision h
   2026-12-13): the trainer, which reads no indicator, is the only source of the stop, and the guide (4-35 to 4-39)
   names none. The stop is taken to belong to the course field, editable only while the indicator cannot be read, so
   `Leg` follows the course's rule: with the GPS as the indicator's source and its course received, `Leg` is read-only,
-  and a page without own fields (OTH 1, ACT 2, FSS, CTR) then has no cursor.
+  and a page without own fields (OTH 1, ACT 2, FSS, CTR, OTH 6, the air data and fuel pages, ALT 1 with the
+  barometer from an air data computer) then has no cursor.
 - **No contact through a VOR on the FSS page** (`Tx` / `Rec`, figure 3-97): the sim has no remote outlets. The
   contacts are the FSS and AFIS frequencies of the nearest airports, as on the KLN 90B's OTH 1 (#534).
 - **No take-home mode** (4-48), neither its warning page nor the speed and heading fields of SET 1. The KLN 90B

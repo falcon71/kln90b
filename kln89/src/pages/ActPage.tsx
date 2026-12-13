@@ -131,7 +131,7 @@ export class ActPage extends FourLinePage {
     /** The frame's mode field, which MainPage handed over and every page shown gets; null before */
     private modeField: ModeField | null = null;
     /**
-     * The cursor with nothing active, over no field: the mode field is its one stop, as on ACT 2 of an airport (design of
+     * The cursor with nothing active, over no field: the mode field is its one stop (while the course is not read from the indicator), as on ACT 2 of an airport (design of
      * session 13, section 8.2; a call: the trainer was not tried with nothing active)
      */
     private readonly noActiveCursor = new CursorController(NO_CHILDREN);
