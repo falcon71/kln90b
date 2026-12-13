@@ -1631,12 +1631,12 @@ read as V2 whatever `userDataFormat` says.
 - Persist triggers: waypoints persist on any `KLNfacilityrepo_sync` Add/Remove/Update (all 250 slots are rewritten);
   flight plans persist on `flightplanChanged`.
 - Remarks (`klncore/src/settings/RemarksManager.ts`, in the core since the KLN 89's session 5; the unit passes its
-  slots, `NUM_REMARKS` and the line length of 11): keyed by the waypoint's ICAO (#562), stored as `V2 ICAO string (19 chars) + 3×11
+  slots, `NUM_REMARKS` and the line length of 11): keyed by the waypoint's ICAO (#562) as its V2 string with a database airport's region left empty (a user waypoint keeps XX or XY, #596), stored as `V2 ICAO string (19 chars) + 3×11
   chars` (`remarkFormat` 2). The slots of earlier versions (`remarkFormat` 0) are `ident(blank-padded to 4 chars) + 3×11
   chars`: the constructor reads them, and `migrate`, which `KLN90BCore` calls after the restore of the user waypoints,
   keys each by the first airport the facility loader finds for the ident (a user or a database airport; none: the
   database airport's ICAO, no region), then writes all slots as format 2. Until then a save writes no slot. Publishes
-  `changed` (`RemarksChangedEvent`) with the V2 string. A remark whose lines are all blank stays, listed and counted
+  `changed` (`RemarksChangedEvent`) with that key. A remark whose lines are all blank stays, listed and counted
   for RMKS FULL, until `deleteRemarks` (OTH 4) removes it (#567). A remark goes with its waypoint (#563): the manager
   deletes the remark of a user waypoint the repository's sync topic reports removed, and `dropMissing`, which
   `KLN90BCore` chains after `migrate`, drops once per boot the remark of a user waypoint the repository lacks and of a

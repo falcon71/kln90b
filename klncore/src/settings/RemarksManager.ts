@@ -6,7 +6,7 @@ import {isUserWaypointIcao} from "../data/navdata/IcaoBuilder";
 import {sameWaypoint} from "../data/navdata/WaypointIdentity";
 
 export interface RemarksChangedEvent {
-    /** The V2 ICAO string of the waypoint whose remarks changed */
+    /** The remark key of the waypoint whose remarks changed: its V2 ICAO string, with a database airport's region left empty (#596) */
     changed: string;
 }
 
@@ -20,8 +20,20 @@ const FORMAT_0_IDENT_LENGTH = 4;
 type RemarkLines = [string, string, string];
 
 /**
+ * The key of a remark (#596): the V2 ICAO string, with the region left empty for an airport that is not a user waypoint.
+ * One database airport arrives with an empty region (the ident search) and with its own (`K1`, a load; sim, 2026-12-13),
+ * which is the one waypoint of `sameWaypoint`; a user airport keeps its region and so stays another waypoint (#564).
+ */
+function remarkKey(icao: IcaoValue): string {
+    if (icao.type === 'A' && !isUserWaypointIcao(icao)) {
+        return ICAO.valueToStringV2(ICAO.value('A', '', icao.airport, icao.ident));
+    }
+    return ICAO.valueToStringV2(icao);
+}
+
+/**
  * The settings of the slots a unit passes in: the slots rmk0 to rmk<slotCount - 1> and the format of the slots (#562).
- * A slot holds the waypoint's V2 ICAO string followed by the three lines, or in format 0 the ident padded to 4 characters.
+ * A slot holds the waypoint's V2 ICAO string (a database airport without its region, #596) followed by the three lines, or in format 0 the ident padded to 4 characters.
  */
 export type RemarkSettingsTypes = {
     [slot: `rmk${number}`]: string;
@@ -41,7 +53,7 @@ export interface RemarksOptions {
  * The slots of earlier versions hold the ident; they are read by the constructor and keyed by migrate.
  */
 export class RemarksManager {
-    /** By the V2 ICAO string */
+    /** By the V2 ICAO string, with a database airport's region left empty; a user waypoint keeps its XX or XY (#596) */
     private remarks: {
         [icaoV2: string]: RemarkLines;
     } = {};
@@ -86,7 +98,7 @@ export class RemarksManager {
      * deleteRemarks removes it (KLN 89 trainer, 2026-12-05; KLN 90B 3-47, KLN 89 3-50, 3-51 describe no other way out of the list).
      */
     public saveRemarks(icao: IcaoValue, remarks: RemarkLines) {
-        const key = ICAO.valueToStringV2(icao);
+        const key = remarkKey(icao);
         //KLN 90B 3-47, C-2; KLN 89 3-50: the remarks of up to 100 airports. Only a new airport can overflow the list; a change or a delete of
         //an airport in a full list always fits (#92)
         if (!this.remarks.hasOwnProperty(key) && this.count() >= this.slotCount) {
@@ -98,7 +110,7 @@ export class RemarksManager {
 
     /** Removes the airport's remarks from the list (KLN 90B 3-47: OTH 4; KLN 89 3-50, 3-51) */
     public deleteRemarks(icao: IcaoValue): void {
-        const key = ICAO.valueToStringV2(icao);
+        const key = remarkKey(icao);
         delete this.remarks[key];
         this.storeAndPublish(key);
     }
@@ -112,7 +124,7 @@ export class RemarksManager {
     }
 
     public getRemarks(icao: IcaoValue): RemarkLines {
-        const key = ICAO.valueToStringV2(icao);
+        const key = remarkKey(icao);
         if (this.remarks.hasOwnProperty(key)) {
             return this.remarks[key];
         }
@@ -134,11 +146,11 @@ export class RemarksManager {
      * `[Remarks]` for an airport without one, and three blank lines for a blank one, the KLN 89 trainer 2026-12-05)
      */
     public hasRemarks(icao: IcaoValue): boolean {
-        return this.remarks.hasOwnProperty(ICAO.valueToStringV2(icao));
+        return this.remarks.hasOwnProperty(remarkKey(icao));
     }
 
     /**
-     * The waypoints with remarks, sorted by ident (KLN 90B 3-47), and those of one ident by the V2 string
+     * The waypoints with remarks, sorted by ident (KLN 90B 3-47), and those of one ident by the remark key (the V2 string, with a database airport's region left empty, #596)
      */
     public getWaypointsWithRemarks(): IcaoValue[] {
         return Object.keys(this.remarks)
@@ -161,7 +173,7 @@ export class RemarksManager {
         const found = await Promise.all(pending.map(p => RemarksManager.findAirport(loader, p.ident)));
         if (this.pending === pending) { //Else the user memory was lost meanwhile (#461)
             pending.forEach((p, i) => {
-                const key = ICAO.valueToStringV2(found[i]);
+                const key = remarkKey(found[i]);
                 if (!this.remarks.hasOwnProperty(key)) { //A remark saved meanwhile is newer
                     this.remarks[key] = p.lines;
                 }
@@ -252,7 +264,11 @@ export class RemarksManager {
             const rmk = this.manager.getSetting(`rmk${i}`).get();
             if (rmk !== "") {
                 if (isV2) {
-                    this.remarks[rmk.substring(0, ICAO_V2_LENGTH)] = this.splitLines(rmk.substring(ICAO_V2_LENGTH));
+                    //#596: a slot saved with a database region is keyed without it; the lower slot keeps a key two slots share
+                    const key = remarkKey(ICAO.stringV2ToValue(rmk.substring(0, ICAO_V2_LENGTH)));
+                    if (!this.remarks.hasOwnProperty(key)) {
+                        this.remarks[key] = this.splitLines(rmk.substring(ICAO_V2_LENGTH));
+                    }
                 } else {
                     const ident = rmk.substring(0, FORMAT_0_IDENT_LENGTH).trim(); //The ident is padded with blanks to 4 characters (#140)
                     this.pending!.push({ident, lines: this.splitLines(rmk.substring(FORMAT_0_IDENT_LENGTH))});
