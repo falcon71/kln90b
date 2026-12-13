@@ -31,6 +31,16 @@ const VEC3_CACHE = new Float64Array(3);
  */
 const OBS_SAME_COURSE_EPSILON = 1e-6;
 
+/** Events of the mode controller */
+export interface ModeEvents {
+    /**
+     * #593: the unit switched between Leg and OBS mode; true for OBS. Published after the switch is done. Without an
+     * active waypoint (the hidden OBS mode, #537) the switch changes no active waypoint and publishes no
+     * activeWaypointChanged, so this is the one event that tells of it
+     */
+    obsModeChanged: boolean;
+}
+
 /**
  * The horizontal alert limit of the flight phase in NM for the RAIM check (TSO-C129 values, see the design of #453, 5.2):
  * 2 NM en route, 1 NM while the approach is armed, 0.3 NM with the approach active
@@ -147,6 +157,7 @@ export class ModeController implements CalcTickable {
      * KLN 90B 5-36 When the user switched to ENR-LEG via the MOD 1 page
      */
     public switchToEnrLegMode() {
+        const wasObs = this.isObsModeActive();
         this.navState.navmode = this.navState.navmode === NavMode.ARM_OBS ? NavMode.ARM_LEG : NavMode.ENR_LEG;
 
         const active = this.navState.activeWaypoint.getActiveWpt();
@@ -171,6 +182,9 @@ export class ModeController implements CalcTickable {
                     this.navState.activeWaypoint.directTo(from, active);
                 }
             }
+        }
+        if (wasObs) {
+            this.publishObsModeChanged();
         }
     }
 
@@ -377,6 +391,7 @@ export class ModeController implements CalcTickable {
     }
 
     private forceSwitchToEnrObsMode() {
+        const wasObs = this.isObsModeActive();
         this.navState.activeWaypoint.clearTurnStack();
 
         if (this.navState.navmode === NavMode.APR_LEG) {
@@ -388,6 +403,16 @@ export class ModeController implements CalcTickable {
         }
 
         this.layObsCourseOnActiveLeg();
+        if (!wasObs) {
+            this.publishObsModeChanged();
+        }
+    }
+
+    /**
+     * Not cached: a subscriber made later, as at a boot, hears no switch that happened before it
+     */
+    private publishObsModeChanged(): void {
+        this.bus.getPublisher<ModeEvents>().pub("obsModeChanged", this.isObsModeActive(), false, false);
     }
 
     /**

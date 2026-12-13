@@ -209,9 +209,10 @@ function countActiveWaypointChanged(nav: FakeNav): { count: number } {
     return counter;
 }
 
-// #593: with nothing active the calculation asks activateFpl0, which cannot activate a leg in FPL 0 of fewer than two
-// legs (or of two of the same waypoint), and then publishes activeWaypointChanged and saves the last active waypoint
-// again, in every calculation tick
+// #593: with nothing active the calculation asks activateFpl0 in every calculation tick, which cannot activate a leg in
+// FPL 0 of fewer than two legs (or of two of the same waypoint) and flags. The flag publishes activeWaypointChanged only
+// when something was active, so the planner is not written again each second. (The issue also named a save of the last
+// active waypoint at each flag; it never saved anything, since nothing is active then.)
 describe('the navigation engine without an active waypoint and FPL 0 of one leg', () => {
     it('stays without an active waypoint over two calculations (precondition of the #593 pin)', () => {
         const nav = oneLegEngine();
@@ -222,12 +223,32 @@ describe('the navigation engine without an active waypoint and FPL 0 of one leg'
         expect(nav.state.activeWaypoint.isDctNavigation()).toBe(false);
     });
 
-    it.fails('publishes activeWaypointChanged at most once over two calculations (#593)', () => {
+    it('publishes no activeWaypointChanged over two calculations (#593)', () => {
         const nav = oneLegEngine();
         const changes = countActiveWaypointChanged(nav);
         nav.tick();
         nav.tick();
 
-        expect(changes.count).toBeLessThanOrEqual(1);
+        expect(changes.count).toBe(0);
+    });
+
+    // Counted from the start: the bus replays the last value to a new subscriber
+    it('publishes the flag once when a Direct To off the plan is cancelled (#593)', () => {
+        const nav = oneLegEngine();
+        const changes = countActiveWaypointChanged(nav);
+        nav.tick();
+        expect(changes.count).toBe(0);
+
+        directTo(nav, OTHER);
+        nav.tick();
+        expect(nav.state.activeWaypoint.getActiveWpt()).toBe(OTHER); // Precondition: the Direct To is active
+        expect(changes.count).toBe(1);
+
+        nav.state.activeWaypoint.cancelDirectTo();
+        nav.tick();
+        nav.tick();
+
+        expect(changes.count).toBe(2);
+        expect(nav.state.activeWaypoint.getActiveLeg()).toBeNull();
     });
 });

@@ -293,6 +293,27 @@ describe('the course message (design of session 8b, section 7.5)', () => {
         expect(r.texts()).toEqual([]);
     });
 
+    // #593: the flag publishes its event only when something was active, so the track the ticks record from the OBS
+    // course of the hidden OBS mode (#537) is forgotten by the tick itself while nothing is active
+    it('the hidden OBS mode leaves no track: a Direct To on its course after it posts the course', () => {
+        const r = rig();
+        const a = ahead('A', 124);
+        r.nav.modeController.setExternalObsMode(true);
+        r.nav.modeController.setObsTrue(124);
+        r.tick();
+        r.tick();
+        expect(r.nav.modeController.isObsModeActive()).toBe(true); // Precondition: the hidden OBS mode
+        expect(r.nav.state.activeWaypoint.getActiveWpt()).toBeNull(); // Precondition
+        r.nav.modeController.setExternalObsMode(false);
+        r.tick();
+        r.tick();
+
+        directTo(r, a);
+        r.tick();
+
+        expect(r.texts()).toEqual([text(124)]);
+    });
+
     it('a Direct To dropped at a power-on forgets the last track: the next Direct To posts any course', () => {
         const r = rig();
         directTo(r, NORTH);

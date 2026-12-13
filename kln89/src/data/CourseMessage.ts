@@ -111,7 +111,13 @@ export class CourseMessage implements CalcTickable {
         if (this.nav.isSelfTestActive) {
             return;
         }
-        //Null without a fix, without a path and with nothing active; nothing active is told by the flag's event below
+        //Nothing active: the track is forgotten here, in every tick. The flag's event comes only when something was active
+        //(#593), and in the hidden OBS mode (#537) the OBS course is a track without an active waypoint
+        if (this.nav.activeWaypoint.getActiveWpt() === null) {
+            this.lastTrack = null;
+            return;
+        }
+        //Null without a fix and without a path
         const track = this.modeController.getDtkOrObsMagnetic();
         if (track === null) {
             return;
