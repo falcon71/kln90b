@@ -30,6 +30,7 @@ import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {buildIcao, buildIcaoStruct, isCodedTerminalIntersection, isUserWaypoint, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
+import {bearingBetween} from "@klncore/data/navdata/Bearing";
 
 
 type IntPageTypes = {
@@ -252,7 +253,8 @@ export class IntPage extends WaypointPage<IntersectionFacility | RunwayFacility>
         this.dis = UnitType.GA_RADIAN.convertTo(intCoords.distance(refCoords), UnitType.NMILE);
         //5-19, figure 5-76 The radial is the initial bearing at the VOR
         //#280: the radial is magnetic, with the variation of the reference (5-44)
-        this.rad = this.props.magvar.trueToMag(refCoords.bearingTo(intCoords), KLNMagvar.getReferenceMagvar(ref));
+        //#569: a waypoint exactly at its reference has no radial, which is dashed (the KLN 89 trainer, 2026-12-05)
+        this.rad = this.props.magvar.trueToMag(bearingBetween(refCoords, intCoords), KLNMagvar.getReferenceMagvar(ref));
     }
 
     private calculateRef() {
@@ -312,9 +314,10 @@ export class IntPage extends WaypointPage<IntersectionFacility | RunwayFacility>
         const facility = unpackFacility(this.facility);
         if (facility) {
             this.dis = dist;
-            if (this.ref === null) {
+            if (this.ref === null || this.rad === null) {
                 //No reference VOR (none within range, or the REF calculation still runs): the distance is shown but moves
                 //nothing. Checked in the KLN 89 trainer, 2026-10-12 (#286)
+                //#569: neither does it on a waypoint at its reference, which has no radial to move along
                 this.requiresRedraw = true;
                 return;
             }
