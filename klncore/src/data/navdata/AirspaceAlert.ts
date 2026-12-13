@@ -119,6 +119,17 @@ interface AreaSearch {
     readonly found: Map<number, LodBoundary>;
 }
 
+/** #583, #584: the circle of a search of the alert and the moment it is built for; the alert stores it once it is answered */
+interface SearchCircle {
+    readonly radiusNm: number;
+    /** Whether the circle is the full one of alertSearchCircle */
+    readonly full: boolean;
+    readonly lat: number;
+    readonly lon: number;
+    readonly trackTrue: number;
+    readonly groundspeedKt: number;
+}
+
 /** #573: whether the boundary is a cylinder one, which may be a sector of a cylinder area */
 function isCylinderFacility(facility: BoundaryFacility): boolean {
     const type = suaTypeOf(facility);
@@ -339,7 +350,8 @@ export class InsideAirspaceMessage implements Message {
  * is. Keeping the sectors of the areas once seen was not taken: an aircraft that starts in a low sector never sees the
  * high one. The search grows its circle as the alert's own does (#583), by STEP_RADIUS_NM per search from that much,
  * one search per calculation tick in which no search of the alert waits for its answer (the circle's goes first), and
- * a failed one is reported through the tick and searched again; it asks only for the classes the area's
+ * a failed one is reported through the tick and searched again in the next tick, as a failed search of the circle is
+ * (#584); it asks only for the classes the area's
  * sectors may be filed under (Class B, Class C, or Class A to E for a TMA or CTA), so that every answer of the sim is
  * a narrow ring of one class or few. It stops once its circle holds SECTOR_JOIN_DISTANCE_NM around every sector found,
  * and searches again only when a sector joins. A cylinder area is judged, and its messages posted, only once its search
@@ -424,8 +436,8 @@ export class AirspaceAlert implements CalcTickable {
         //we run this one only every 10 seconds, because it is very expensive; every 2 s while the circle grows (#583)
         if (this.tickTimer >= this.searchPeriodMs && this.airspaceSession) {
             this.tickTimer = 0;
-            this.refreshAirspaceList();
-            return undefined;
+            //#584: returned, so that the tick controller reports a failed search
+            return this.refreshAirspaceList();
         }
         const next = this.areaSession ? this.nextAreaSearch() : null;
         return next === null ? undefined : this.searchArea(next);
@@ -493,40 +505,52 @@ export class AirspaceAlert implements CalcTickable {
      * @private
      */
     private async refreshAirspaceList(): Promise<void> {
+        const circle = this.nextSearchCircle();
         this.isSearching = true;
-        const radiusNm = this.nextSearchCircle();
-        const airspaces = await this.airspaceSession!.searchNearest(this.searchCenter.lat, this.searchCenter.lon, UnitType.METER.convertFrom(radiusNm, UnitType.NMILE), ALERT_SEARCH_CAP);
-        //Only a boundary with a type counts (#582); the others are not built (#583), and their removal is a no-op
-        const added = await buildBoundaries(airspaces.added, facility => suaTypeOf(facility) !== null);
+        let airspaces;
+        let added;
+        try {
+            airspaces = await this.airspaceSession!.searchNearest(this.searchCenter.lat, this.searchCenter.lon, UnitType.METER.convertFrom(circle.radiusNm, UnitType.NMILE), ALERT_SEARCH_CAP);
+            //Only a boundary with a type counts (#582); the others are not built (#583), and their removal is a no-op
+            added = await buildBoundaries(airspaces.added, facility => suaTypeOf(facility) !== null);
+        } catch (error) {
+            //#584: the next tick searches the same circle again, and the tick controller reports the error
+            this.tickTimer = this.searchPeriodMs;
+            throw error;
+        } finally {
+            this.isSearching = false;
+        }
+        //#584: only an answered search takes its step, and its circle's moment is the one the alert is decided on (#574)
+        this.lastRadiusNm = circle.radiusNm;
+        this.lastSearchPosition.set(circle.lat, circle.lon);
+        this.lastSearchTrackTrue = circle.trackTrue;
+        this.lastSearchGroundspeedKt = circle.groundspeedKt;
+        this.searchPeriodMs = circle.full ? ALERT_TICK_TIME : STEP_PERIOD_MS;
         for (const airspace of added) {
             this.nearAirspaces.add(airspace);
         }
         for (const id of airspaces.removed) {
             this.nearAirspaces.remove(id);
         }
-        this.isSearching = false;
 
         await this.checkNearAirspaces();
     }
 
     /**
-     * #583: the circle of the next search, in searchCenter, and its radius. It grows by STEP_RADIUS_NM per search up to
-     * the full circle of alertSearchCircle (KLN 90B 3-40), from 0 at the session's first search and after a move of more
-     * than JUMP_NM since the last one. This bounds every answer of the sim, also after a power-on far from the last
-     * search, after the alert was off during a flight and after a sudden rise of the groundspeed. The alert decides on
-     * what has been found so far.
+     * #583: the circle of the next search, in searchCenter, its radius and the moment it is built for. It grows by
+     * STEP_RADIUS_NM per search up to the full circle of alertSearchCircle (KLN 90B 3-40), from 0 at the session's first
+     * search and after a move of more than JUMP_NM since the last one. This bounds every answer of the sim, also after a
+     * power-on far from the last search, after the alert was off during a flight and after a sudden rise of the
+     * groundspeed. The alert decides on what has been found so far. The caller stores the circle once it is answered (#584).
      */
-    private nextSearchCircle(): number {
+    private nextSearchCircle(): SearchCircle {
         const coords = this.gps.coords;
         const movedNm = UnitType.GA_RADIAN.convertTo(this.lastSearchPosition.distance(coords.lat, coords.lon), UnitType.NMILE);
         const previousNm = movedNm > JUMP_NM ? 0 : this.lastRadiusNm;
-        this.lastSearchTrackTrue = this.gps.trackTrue;
-        this.lastSearchGroundspeedKt = this.gps.groundspeed;
-        const step = stepSearchCircle(coords.lat, coords.lon, this.lastSearchTrackTrue, this.lastSearchGroundspeedKt, previousNm + STEP_RADIUS_NM, this.searchCenter);
-        this.lastRadiusNm = step.radiusNm;
-        this.lastSearchPosition.set(coords.lat, coords.lon);
-        this.searchPeriodMs = step.full ? ALERT_TICK_TIME : STEP_PERIOD_MS;
-        return step.radiusNm;
+        const trackTrue = this.gps.trackTrue;
+        const groundspeedKt = this.gps.groundspeed;
+        const step = stepSearchCircle(coords.lat, coords.lon, trackTrue, groundspeedKt, previousNm + STEP_RADIUS_NM, this.searchCenter);
+        return {radiusNm: step.radiusNm, full: step.full, lat: coords.lat, lon: coords.lon, trackTrue, groundspeedKt};
     }
 
     /** #573: the first area search, in the order the areas were found, whose circle has not reached its target yet */

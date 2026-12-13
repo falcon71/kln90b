@@ -1007,10 +1007,12 @@ describe("the alert decides on the moment its circle was built for (KLN 90B 3-40
     });
 });
 
-// #584: tick() starts refreshAirspaceList() without awaiting it, and isSearching is reset only after the search's await,
-// so a search that rejects leaves isSearching set and no later period searches again
+// #584: a circle search that the sim refuses is reported through the promise the tick returns, as a failed area search
+// is (#573), and the next tick searches the same circle again. Only an answered search takes its step of the circle
+// (#583). A refused search reaches no session of the fake client, so its record holds only the answered ones
 describe('the alert after a failed search (#584)', () => {
-    function setup() {
+    /** The search of the attempt failingAttempt is refused */
+    function setup(groundspeedKt = 0, failingAttempt = 1) {
         startFakeClock();
         const client = new MemoryFacilityClient([], []);
         let attempts = 0;
@@ -1020,36 +1022,43 @@ describe('the alert after a failed search (#584)', () => {
                 const search = session.searchNearest.bind(session);
                 session.searchNearest = (...args: unknown[]) => {
                     attempts++;
-                    return attempts === 1 ? Promise.reject(new Error('the sim refused the search')) : search(...args);
+                    return attempts === failingAttempt ? Promise.reject(new Error('the sim refused the search')) : search(...args);
                 };
                 return session;
             },
         };
-        const gps = {isValid: () => true, coords: new GeoPoint(47, 8), trackTrue: 0, groundspeed: 0};
+        const gps = {isValid: () => true, coords: new GeoPoint(47, 8), trackTrue: 0, groundspeed: groundspeedKt};
         const settings = {getSetting: (name: string) => ({get: () => name === 'airspaceAlertEnabled' ? true : 500})} as unknown as UserSettingManager<CoreUserSettingsTypes>;
         const navState = {navmode: NavMode.ENR_LEG, airspaceWarned: new Map(), airspaceEntered: new Map()} as unknown as NavState;
         const airdata = {getIndicatedAlt: () => null} as unknown as Airdata;
         const alert = new AirspaceAlert(settings, gps as unknown as GPS, airdata, navState, new MessageHandler(), failingClient as unknown as FacilityClient, TEXTS);
-        const rejections: unknown[] = [];
-        const collect = (reason: unknown) => rejections.push(reason);
-        // Vitest stops reporting unhandled rejections while a second listener exists; this one takes the expected one
-        process.on('unhandledRejection', collect);
-        onTestFinished(() => {
-            process.off('unhandledRejection', collect);
-        });
+        /** The errors of the promises the ticks returned, as the tick controller reports them */
+        const errors: unknown[] = [];
+        let second = 0;
+        /** The second of each attempt, counted from the first tick (1) */
+        const at: number[] = [];
         return {
-            alert,
+            alert, client, errors, at,
             attempts: () => attempts,
+            radii: () => client.boundarySearches.map(s => Math.round(s.radiusNm * 100) / 100),
             async run(seconds: number) {
                 for (let i = 0; i < seconds; i++) {
-                    alert.tick();
+                    second++;
+                    const before = attempts;
+                    const result: unknown = alert.tick();
+                    if (attempts > before) {
+                        at.push(second);
+                    }
+                    if (result instanceof Promise) {
+                        result.catch(e => errors.push(e));
+                    }
                     await vi.advanceTimersByTimeAsync(1000);
                 }
             },
         };
     }
 
-    // The precondition of the pin below: the first period searches, which is the search that rejects
+    // The precondition of the tests below: the first period searches, which is the search that rejects
     it('searches in the first period', async () => {
         const t = setup();
         await t.alert.init();
@@ -1059,13 +1068,47 @@ describe('the alert after a failed search (#584)', () => {
         expect(t.attempts()).toBe(1);
     });
 
-    it.fails('searches again in a later period after a failed search (#584)', async () => {
+    it('searches again in the next tick after a failed search (#584)', async () => {
         const t = setup();
         await t.alert.init();
 
-        await t.run(30); // At rest the circle is full at once, so a search every 10 s
+        await t.run(2);
 
-        expect(t.attempts()).toBeGreaterThanOrEqual(3);
+        expect(t.attempts()).toBe(2);
+    });
+
+    it('reports the failed search through the tick, and searches on (#584)', async () => {
+        const t = setup();
+        await t.alert.init();
+
+        await t.run(30); // At rest the circle is full at once, so a search every 10 s after the retry
+
+        expect(t.errors.map(e => (e as Error).message)).toEqual(['the sim refused the search']);
+        expect(t.attempts()).toBe(4);
+    });
+
+    // #583: the circle grows by 5 NM per answered search. The refused first search of 5 NM takes no step, so the first
+    // answered one is the same circle
+    it('searches the circle of the failed search again (#583, #584)', async () => {
+        const t = setup(480);
+        await t.alert.init();
+
+        await t.run(5);
+
+        expect(t.radii().slice(0, 2)).toEqual([5, 10]);
+    });
+
+    // The first search is answered and the circle grows every 2 s. The second, of 10 NM in second 3, is refused: the next
+    // tick searches the 10 NM again, and the circle grows on from there
+    it('searches again in the next tick after a later search failed, with the same circle (#583, #584)', async () => {
+        const t = setup(480, 2);
+        await t.alert.init();
+
+        await t.run(6);
+
+        expect(t.at).toEqual([1, 3, 4, 6]);
+        expect(t.radii()).toEqual([5, 10, 15]);
+        expect(t.errors.map(e => (e as Error).message)).toEqual(['the sim refused the search']);
     });
 });
 
