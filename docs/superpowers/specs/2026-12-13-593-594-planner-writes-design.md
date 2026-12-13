@@ -62,5 +62,6 @@ holds moves (#594).
 
 ## Docs
 
-`kln89/docs/architecture.md`, `kln89/docs/roadmap.md` and the comment in `kln89/src/KLN89BCore.ts` lose their notes of
-the bugs, each in the commit of its fix.
+`kln89/docs/architecture.md`, `klncore/docs/contents.md` and the comment in `kln89/src/KLN89BCore.ts` follow the fixes,
+each in the commit of its fix. The roadmap's session 21 block and the session 21 design are dated records and stay as
+written.
