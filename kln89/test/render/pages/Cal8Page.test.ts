@@ -23,8 +23,9 @@ import {moveUserWaypoint} from '../../../src/data/UserWaypointCreation';
  * FIELD, LITTLE ROCK, N 34 43.74 W 92 13.47). The times are literals: the core's algorithm (held against the almanac
  * in klncore's Sun.test.ts) truncated to the minute, each within a minute of the U.S. Naval Observatory's almanac
  * (aa.usno.navy.mil, "Sun and Moon rise/set for one day" at tz=0, fetched 2026-12-09): KLIT on 01 JUN 2026 rise 10:57
- * and set 01:16 UTC, on 21 JUN 2026 rise 10:56 and set 01:25 UTC. The rise of 01 JUN, 10:56.9 UTC, tells the
- * truncation from a rounding. A zone shifts the hhmm by its offset whatever the time of day, so the expectations in
+ * and set 01:16 UTC, on 21 JUN 2026 rise 10:56 and set 01:25 UTC. The rise of 01 JUN, 10:56.98 UTC, tells the
+ * truncation from a rounding; it lies about a second before the minute, so a change of the core's moment of the date
+ * (#581) can move it. A zone shifts the hhmm by its offset whatever the time of day, so the expectations in
  * other zones are these literals shifted by hand.
  */
 
@@ -33,9 +34,9 @@ const CDT = ZONES.findIndex(zone => zone.code === 'CDT');
 const EDT = ZONES.findIndex(zone => zone.code === 'EDT');
 const EST = ZONES.findIndex(zone => zone.code === 'EST');
 
-/** KLIT on 01 JUN 26 in CST (UTC-6): rise 10:56.9 UTC, set 01:16.8 UTC, truncated (USNO 10:57 and 01:16) */
+/** KLIT on 01 JUN 26 in CST (UTC-6): rise 10:56.98 UTC, set 01:16.2 UTC, truncated (USNO 10:57 and 01:16) */
 const KLIT_JUN01_CST = ['SUNRISE   0456  ', 'SUNSET    1916  '];
-/** KLIT on 21 JUN 26 in CDT (UTC-5): rise 10:56.0 UTC, set 01:25.3 UTC, truncated (USNO 10:56 and 01:25) */
+/** KLIT on 21 JUN 26 in CDT (UTC-5): rise 10:55.9 UTC, set 01:25.1 UTC, truncated (USNO 10:56 and 01:25) */
 const KLIT_JUN21_CDT = ['SUNRISE   0555  ', 'SUNSET    2025  '];
 
 /**
@@ -125,8 +126,8 @@ describe('CAL 8, the waypoint', () => {
         props.memory.nav.activeWaypoint.directToFlightplanIndex(temporary({lat: 47, lon: 8}), 1);
         await unit.ticks(2 * CALC_TICK);
         expect(props.memory.nav.activeWaypoint.getActiveWpt()?.icaoStruct.ident).toBe('KLIT');
-        // LWSK, N 41 57.67 E 21 37.27, on 01 JUN in CST: 03:00 and 18:02 UTC
-        expect(page(unit)).toEqual(['LWSK            ', '01 JUN 26  CST  ', 'SUNRISE   2100  ', 'SUNSET    1202  ']);
+        // LWSK, N 41 57.67 E 21 37.27, on 01 JUN in CST: 03:00 and 18:01 UTC
+        expect(page(unit)).toEqual(['LWSK            ', '01 JUN 26  CST  ', 'SUNRISE   2100  ', 'SUNSET    1201  ']);
     });
 
     it('keeps an entered waypoint over a change of the destination; the approval moves the cursor to the date', async () => {
@@ -140,7 +141,7 @@ describe('CAL 8, the waypoint', () => {
         setFlightplan(props, 0, [testFacility('BAE', 'V'), testFacility('LWSK', 'A')]);
         await unit.ticks(2 * CALC_TICK);
         expect(props.memory.nav.activeWaypoint.getDestination()?.icaoStruct.ident).toBe('LWSK');
-        // TRA's field and times on 01 JUN in CST (03:32 and 19:15 UTC), not LWSK's (2100 and 1202)
+        // TRA's field and times on 01 JUN in CST (03:32 and 19:15 UTC), not LWSK's (2100 and 1201)
         expect(page(unit)).toEqual(['TRA             ', '01 JUN 26  CST  ', 'SUNRISE   2132  ', 'SUNSET    1315  ']);
     });
 

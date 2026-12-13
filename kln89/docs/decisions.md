@@ -69,6 +69,13 @@ before you change what the unit does in an area it names,** and add a decision h
   `Leg` follows the course's rule: with the GPS as the indicator's source and its course received, `Leg` is read-only,
   and a page without own fields (OTH 1, ACT 2, FSS, CTR, OTH 6, the air data and fuel pages, ALT 1 with the
   barometer from an air data computer) then has no cursor.
+- **Sunrise and sunset come from one sun per date** (the maintainer, 2026-12-13, #581): far from the zone's meridian
+  the trainer computes the sun once per date, whatever the longitude, which the core's Almanac algorithm (`Sun.ts`)
+  reproduces at 03:15 UTC of the date, and not the waypoint's own local day the algorithm had. Both units follow it,
+  since the core serves both. At the places of the guides' figures the two rules differ by up to about a minute: the
+  KLN 90B's figure 5-49 (KORD) now fits, and the set of 10 MAR at KATL (5-15) comes out 7 s before its minute, the
+  algorithm's precision against the unit's own. Where nothing shows it, the time stamp lies on the date asked for, in
+  the zone the date is given in, as the page shows it.
 - **No contact through a VOR on the FSS page** (`Tx` / `Rec`, figure 3-97): the sim has no remote outlets. The
   contacts are the FSS and AFIS frequencies of the nearest airports, as on the KLN 90B's OTH 1 (#534).
 - **No take-home mode** (4-48), neither its warning page nor the speed and heading fields of SET 1. The KLN 90B

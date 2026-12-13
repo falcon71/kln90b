@@ -2875,3 +2875,28 @@ screenshots in the maintainer's library, `2026-12-11/session-20/`)
 - Left behind: after the two crashes, a third run ended normally: FPL 0 `ADAME BAE` with no procedures, knob pushed,
   cursor off, the trainer closed with the title-bar X (so `user.dat` was written); the `C:\kln89sim` Explorer window in
   front. No user waypoints created, no settings changed.
+
+**2026-12-13, CAL 8: which day's sunrise and sunset far from the zone's meridian (#581)** (an agent check of about
+90 minutes on the KLN 89 trainer, by mouse, every screen read dot by dot; the VM was not started, stopped, reset or
+paused, the trainer was not relaunched; all readings in
+[kln89-trainer-data/2026-12-13/report-581-sun.md](kln89-trainer-data/2026-12-13/report-581-sun.md), screenshots in
+the maintainer's library, `2026-12-13/581-sun/`)
+- Two user waypoints made by latitude and longitude, accepted at once: `W64` at N 64°00.00' W165°00.00' and `E64` at
+  N 64°00.00' E165°00.00'. Each was entered on CAL 8, then the dates 17 to 24 MAR with the year `26`, which every
+  entry shows as `00` after ENT (the years `00` and `99` gave the same times as `26`).
+- **UTC, 17 to 24 MAR** (SUNRISE / SUNSET as shown): `W64` `1709`/`0506`, `1706`/`0509`, `1702`/`0512`,
+  `1659`/`0515`, `1655`/`0518`, `1652`/`0521`, `1648`/`0524`, `1645`/`0527`; `E64` `1909`/`0706`, `1906`/`0709`,
+  `1902`/`0712`, `1859`/`0715`, `1855`/`0718`, `1852`/`0721`, `1848`/`0724`, `1845`/`0727`. On every date the `E64`
+  times are the `W64` times plus 2 h 00 min. Repeated readings of a date gave the same values.
+- **The zone list**, in knob order, wrapping: `UTC GST GDT ATS ATD EST EDT CST CDT MST MDT PST PDT AKS AKD HAS HAD SST
+  SDT LCL`; no zone east of UTC. On 20 and 21 MAR every zone was read at both waypoints: each showed the UTC pair
+  shifted by a whole number of hours with the minutes unchanged (`GST` -3, `GDT` -2, `ATS` -4, `ATD` -3, `EST` -5,
+  `EDT` -4, `CST` -6, `CDT` -5, `MST` -7, `MDT` -6, `PST` -8, `PDT` -7, `AKS` -9, `AKD` -8, `HAS` -10, `HAD` -9,
+  `SST` -11, `SDT` -10, `LCL` 0), and the date row never changed. For example `W64` 20 MAR: `UTC` `1659`/`0515`,
+  `CST` `1059`/`2315`, `AKS` `0759`/`2015`, `SST` `0559`/`1815`; `E64` 21 MAR: `UTC` `1855`/`0718`, `PST`
+  `1055`/`2318`, `SST` `0755`/`2018`. The full tables are in the report.
+- No `Never`, no dashes, no blank times.
+- Left behind: running maximized on CAL 8, cursor off, `BAE` / `13 DEC 00  UTC` / `1316` / `2218` (found:
+  `13 DEC 26` as the default date, same times; the year `26` cannot be entered back, and `BAE` is now an entered
+  waypoint); `W64` and `E64` deleted on OTH 4, which is empty; the USR page group no longer on the found USR 0 page
+  with the ident `0`.
