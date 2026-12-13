@@ -169,6 +169,55 @@ describe('the mode field in Leg mode', () => {
     });
 });
 
+/** The indicator shows the GPS with its course at 123, two calculation ticks: the unit reads the course from it */
+async function indicatorReadable(unit: HeadlessUnit, props: PageProps): Promise<void> {
+    const sim = coreSimEnv().sim;
+    sim.set('GPS DRIVES NAV1', 'bool', true);
+    sim.set('NAV OBS:1', 'degrees', 123);
+    await unit.ticks(2 * CALC_TICK);
+    expect(props.modeController.isObsReadFromIndicator()).toBe(true);
+}
+
+/*
+ * Leg is a stop only while the unit cannot read the course from the indicator, as the OBS course (the maintainer,
+ * 2026-12-13): the trainer, the only source of the stop, reads no indicator
+ */
+describe('the mode field in Leg mode with the course read from the indicator', () => {
+    it('shows Leg and is no stop: CRSR lands on line 2, the outer knob counter-clockwise stays there', async () => {
+        const {unit, props} = await poweredUnit();
+        await indicatorReadable(unit, props);
+        expect(props.modeController.isObsModeActive()).toBe(false);
+        expect(mode(unit)).toBe('Leg');
+        unit.panel.crsr();
+        expect(onLine2(await flashLooks(unit))).toBe(true);
+        unit.panel.outer(-1);
+        expect(onLine2(await flashLooks(unit))).toBe(true);
+        expect(row3(unit)).toBe('*CRSR*');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('a cursor on Leg moves to line 2 once the course becomes readable', async () => {
+        const {unit, props} = await poweredUnit();
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        expect((await flashLooks(unit)).lit).toEqual(ON_MODE_LIT);
+        await indicatorReadable(unit, props);
+        expect(onLine2(await flashLooks(unit))).toBe(true);
+        expect(row3(unit)).toBe('*CRSR*');
+    });
+
+    it('with the indicator switched back to NAV, Leg is a stop again', async () => {
+        const {unit, props} = await poweredUnit();
+        await indicatorReadable(unit, props);
+        coreSimEnv().sim.set('GPS DRIVES NAV1', 'bool', false);
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.modeController.isObsReadFromIndicator()).toBe(false);
+        unit.panel.crsr();
+        unit.panel.outer(-1);
+        expect((await flashLooks(unit)).lit).toEqual(ON_MODE_LIT);
+    });
+});
+
 describe('the mode field in OBS mode (through the engine)', () => {
     it('shows the OBS course in three digits, zero padded, north 000 and never 360', async () => {
         const {unit, props} = await poweredUnit();

@@ -19,6 +19,8 @@ const LEG = 'Leg';
  * field of the page's cursor (CursorController.setLeadingField), so that it is a stop in front of the page's own fields.
  *
  * - **`Leg`** is a stop that does nothing: the inner knob, pushed or pulled, CLR, ENT and the keys of keyboard mode.
+ *   It is a stop only while the unit cannot read the course from the indicator, as the course (the maintainer,
+ *   2026-12-13): the trainer, which reads no indicator, is the only source of the stop.
  * - **The OBS course set on the unit** is a stop whose inner knob, pushed or pulled, steps the course one whole magnetic
  *   degree a click (`ModeController.stepObs`; the trainer, 2026-10-07, 2026-10-25 and 2026-12-08); CLR, ENT and the keys
  *   do nothing (as the KLN 90B's `ObsDtkElement.keyboard`).
@@ -46,9 +48,9 @@ export class ModeField implements Field {
         return this.props.modeController.isObsModeActive() && this.props.memory.nav.activeWaypoint.getActiveWpt() !== null;
     }
 
-    /** No stop while it shows the course the unit reads from the indicator */
+    /** No stop while the unit reads the course from the indicator, in OBS mode as in Leg mode (the maintainer, 2026-12-13) */
     public get isReadonly(): boolean {
-        return this.showsCourse() && this.props.modeController.isObsReadFromIndicator();
+        return this.props.modeController.isObsReadFromIndicator();
     }
 
     /** `Leg` or the OBS course */

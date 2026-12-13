@@ -1540,7 +1540,8 @@ The column reads the engine's state (`memory.nav`, Core 13), the receiver and th
   The column owns the one field, renders it inside its row and ticks it in every display tick, so that its text
   follows the mode under every page; its look comes from the shown page's cursor
   (`cursorController.hasCursorOnLeadingField()`), the data field's (UI 3). On `Leg` the knobs, CLR, ENT and the keys
-  do nothing; on a course set on the unit the inner knob, pushed or pulled, steps it one whole magnetic degree a click
+  do nothing, and `Leg` is read-only and no stop while the course is read from the indicator (the maintainer,
+  2026-12-13); on a course set on the unit the inner knob, pushed or pulled, steps it one whole magnetic degree a click
   (`modeController.stepObs`), and CLR, ENT and the keys do nothing; a course read from the indicator
   (`isObsReadFromIndicator()`) is read-only and no stop (4-37). `MainPage` hands the field to every page that enters
   the page area (UI 3). **The OBS button** (`MainPage.obsPressed`, 4-35 to 4-37): into OBS mode
