@@ -1212,10 +1212,11 @@ unchanged; `kln90b/src/services/KLN90BPlannerContent.ts` is its content.
       or arc entry, 24 at most after the from point. In OBS mode both plans are empty and plan 1 is deleted. Each
       waypoint is a DF leg with `fixIcaoStruct` only; the SDK derives the V1 `fixIcao` itself.
     - **When it is written:** at every `flightplanChanged` of FPL 0, every `activeWaypointChanged`, every power event
-      and every `sync()`. A change between Leg and OBS mode needs no event of its own: the engine sets the mode first and
-      then changes the active waypoint, whose event writes the planner (the as-built note of the design, section 5.2).
-      Without an active waypoint, while FPL 0 has fewer than two legs or two of the same waypoint, `NavCalculator`
-      publishes the event at every calculation, and the planner is written again each time (#593). A user waypoint
+      and every `sync()`. A change between Leg and OBS mode with an active waypoint needs no event of its own: the
+      engine sets the mode first and then changes the active waypoint, whose event writes the planner (the as-built note
+      of the design, section 5.2). The core's flag publishes that event only when something was active, so a
+      calculation without an active waypoint writes nothing, and the hidden OBS mode (#537), entered and left without
+      one, writes the planner on the mode controller's `obsModeChanged` (#593). A user waypoint
       moved on the USR pages fires none of these events: FPL 0's leg follows the move, the planner keeps its copy at
       the old position until the next of them (#594, pinned in `test/render/FlightplanMirror.test.ts`).
 - **The import** (`klncore/src/services/KlnEfbLoader.ts` over the core's `EfbRouteResolver` and `fitEfbRoute`), built
@@ -1241,8 +1242,7 @@ unchanged; `kln90b/src/services/KLN90BPlannerContent.ts` is its content.
   reset has dropped the procedures and, after more than 5 minutes off, the Direct To. Nothing stores them: FPL 0's slot
   names one by its ICAO, and the next boot reports it as `WPT xxxxx Deleted`.
 - **Tick cost:** none. The import and the answer run on the route manager's events, the mirror on the plan's and the
-  active waypoint's events, none in a tick; without an active waypoint, while FPL 0 has fewer than two legs or two of
-  the same waypoint, the event comes once per calculation, and the planner is written again each time (#593).
+  active waypoint's events, none in a tick (#593).
 
 Tests: `test/unit/data/PlannerContent.test.ts` (the window at 25 and 26 waypoints, the active leg at its first row, the
 MAP and the arcs on both sides, plan 1 of a Direct To on and off the plan, OBS mode),

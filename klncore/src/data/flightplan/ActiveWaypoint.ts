@@ -440,17 +440,22 @@ export class ActiveWaypoint {
     }
 
     /**
-     * Deativates (flags) navigation
+     * Deativates (flags) navigation. #593: activeWaypointChanged only when something was active. NavCalculator asks
+     * activateFpl0 in every calculation while nothing is active, and an FPL 0 that has no leg to activate flags each time;
+     * the event would rewrite the SDK planner once a second. Nothing is saved: with nothing active there is no last
+     * active waypoint to save
      * @private
      */
     private flag(): null {
+        const wasFlagged = this.fplIdx === -1 && this.to === null && !this.isDirectTo;
         this.setActiveIdx(-1);
         this.from = null;
         this.fromPlanLeg = null;
         this.to = null;
         this.isDirectTo = false;
-        this.saveLastActiveWaypoint();
-        this.publisher.pub("activeWaypointChanged", this.fplIdx);
+        if (!wasFlagged) {
+            this.publisher.pub("activeWaypointChanged", this.fplIdx);
+        }
         return null;
     }
 

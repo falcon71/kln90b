@@ -84,7 +84,7 @@ import {KLN89BNavOutputs} from "./data/NavOutputs";
 import {KLN89B_FLIGHTPLAN_SIZES} from "./data/flightplan/KLN89BFlightplanSizes";
 import {NavSensors} from "@klncore/data/navdata/NavSensors";
 import {NavState} from "@klncore/data/NavState";
-import {ModeController} from "@klncore/services/ModeController";
+import {ModeController, ModeEvents} from "@klncore/services/ModeController";
 import {NavCalculator} from "@klncore/data/navdata/NavCalculator";
 import {Vnav} from "./data/Vnav";
 import {VnavAlert} from "./data/VnavAlert";
@@ -651,13 +651,18 @@ export class KLN89BCore {
         //KLN 89's only data output, which cannot fail, so it sends while the unit is on. A change between Leg and OBS mode
         //needs no event of its own: the engine sets the mode first and then changes the active waypoint, whose
         //activeWaypointChanged writes the planner (the course laid at OBS, the Direct To or the plan's leg back at Leg).
-        //Without an active waypoint, while FPL 0 has fewer than two legs or two of the same waypoint, NavCalculator
-        //publishes it at every calculation, and the planner is written again each time (#593)
+        //Without an active waypoint the hidden OBS mode (#537) changes no active waypoint, and its switch writes the
+        //planner on obsModeChanged: the content is empty in OBS mode (#593)
         const plannerSync = new WTFlightplanSync(this.bus, facilityLoader, planeSettings.flightPlannerId, memory.nav.activeWaypoint, {
             writesGpsSimVars: () => interconnect.writesGpsSimVars,
             isSending: () => this.powerSupply!.isPoweredOn(),
             isDisabled: () => this.hardware.isDisabled,
         }, kln89PlannerContent(memory.nav.activeWaypoint, () => modeController.isObsModeActive()));
+        this.bus.getSubscriber<ModeEvents>().on("obsModeChanged").handle(() => {
+            if (memory.nav.activeWaypoint.getActiveWpt() === null) {
+                plannerSync.sync();
+            }
+        });
         //The engine reports what it did without a text; the KLN 89 says it in its scratchpad (C-1). OBS with nothing
         //active enters the hidden OBS mode and shows `No Act` / `Wpt` (#537; the KLN 89 trainer, 2026-12-08, section 12).
         //The GPS APR switch without an approach in FPL 0 shows `No Apr` / `In Fpl` (design of session 19a, section 5)

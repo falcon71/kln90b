@@ -217,7 +217,8 @@ support, to see what already exists,** and add a line when something moves in.
   `setExternalObsMode`
   is the KLN 90B's GPS CRS switch and the KLN 89's OBS button, which enters the hidden OBS mode without an active
   waypoint (#537). `halForMode` gives the RAIM alert limit of a mode. It reads the plane settings of `NavPlaneSettings`
-  and reports a refusal as the `navMessage` event, which each unit maps to its own text. `services/KLNNavmath.ts` has
+  and reports a refusal as the `navMessage` event, which each unit maps to its own text, and a switch between Leg and
+  OBS as `obsModeChanged` (#593), the one event of a switch that changes no active waypoint. `services/KLNNavmath.ts` has
   the navigation math: the point part of the way between two points, the bank angle of a standard turn and the distance
   to achieve a change of bank angle.
 - `services/AudioGenerator.ts`: the tone generator of the altitude alert and the height above airport alert. It asks the
