@@ -2375,7 +2375,8 @@ from the value shown.
   and `Never` (#543 of the KLN 90B). The date a `DateEditor` applied at ENT, and the zone a `ZoneSelect` over CAL 8's
   own zone (UI 8), both in `memory.cal`, set at the first view after a power-on to today in the system zone and the
   system zone. `SUNRISE` and `SUNSET` from the core's `Sun.ts` for the calendar date, shown in the zone, truncated to
-  the minute (the stamp's UTC day can be a day off, #581; the page shows only the time of day, which is right);
+  the minute: one sun per date, computed at 03:15 UTC of the date whatever the longitude, and each time stamped on the
+  date in the zone the date is given in (the trainer, 2026-12-13, #581);
   `Never` where the sun does not rise or set and without a waypoint. A zone change never moves the date (#390 of the
   KLN 90B).
 

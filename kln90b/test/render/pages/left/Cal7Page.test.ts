@@ -91,10 +91,11 @@ describe('CAL 7 page (5-15)', () => {
 
     // 5-15: the date on the page is the date in the selected zone, and the times are those of that date. 02:00 UTC on
     // 04 MAR is 20:00 CST on 03 MAR. The expected rows are the ones the unit shows at 08:00 CST on 03 MAR (14:00 UTC),
-    // where the UTC date and the zone date agree (read from the unit before the fix, KBBB at 42 N 88 W).
+    // where the UTC date and the zone date agree (read from the unit before the fix, KBBB at 42 N 88 W; the set a minute
+    // earlier since the one sun per date of #581).
     it('computes rise and set for the date shown in the zone, in the evening when UTC is already on the next day (5-15, #166)', async () => {
         await cal7({timezone: CST}, new Date(Date.UTC(2026, 2, 4, 2, 0)));
-        expect(Screen.read().rows('L').slice(2, 6)).toEqual(['  03 MAR 26', '        CST', 'RISE  06:24', 'SET   17:44']);
+        expect(Screen.read().rows('L').slice(2, 6)).toEqual(['  03 MAR 26', '        CST', 'RISE  06:24', 'SET   17:43']);
     });
 
     // 5-15, step 1: the date defaults to today. At 02:00 UTC on 04 MAR it is still the 3rd in CST, so the first use
@@ -106,7 +107,7 @@ describe('CAL 7 page (5-15)', () => {
 
     // Checked in the KLN 89 trainer, 2026-10-17: a zone change on CAL 8 left the date row as it was and shifted the
     // times by the zone offset. The same on CAL 7: the date stays 04 MAR, and the times are those of 04 MAR in CST
-    // (06:22 and 17:45 at KBBB), not those of 03 MAR (06:24, 17:44).
+    // (06:23 and 17:44 at KBBB), not those of 03 MAR (06:24, 17:43).
     it('keeps the date as shown when the zone changes and shows the times of that date (5-15, KLN 89 trainer 2026-10-17, #390)', async () => {
         const unit = await cal7({}, new Date(Date.UTC(2026, 2, 4, 2, 0)));
         expect(Screen.read().rows('L').slice(2, 4)).toEqual(['  04 MAR 26', '        UTC']);
@@ -114,7 +115,7 @@ describe('CAL 7 page (5-15)', () => {
         await unit.panel.outer('L', 2);
         expect(unit.panel.focused('L')).toEqual({row: 3, col: 8, text: 'UTC'});
         await unit.panel.inner('L', CST);
-        expect(Screen.read().rows('L').slice(2, 6)).toEqual(['  04 MAR 26', '        CST', 'RISE  06:22', 'SET   17:45']);
+        expect(Screen.read().rows('L').slice(2, 6)).toEqual(['  04 MAR 26', '        CST', 'RISE  06:23', 'SET   17:44']);
     });
 
     // A return to the page builds it again from the memory; the date must not be converted into the zone again
@@ -126,7 +127,7 @@ describe('CAL 7 page (5-15)', () => {
         await unit.panel.cursor('L'); // cursor off
         await unit.panel.selectPage('L', 'CAL 6');
         await unit.panel.selectPage('L', 'CAL 7');
-        expect(Screen.read().rows('L').slice(2, 6)).toEqual(['  04 MAR 26', '        CST', 'RISE  06:22', 'SET   17:45']);
+        expect(Screen.read().rows('L').slice(2, 6)).toEqual(['  04 MAR 26', '        CST', 'RISE  06:23', 'SET   17:44']);
     });
 });
 

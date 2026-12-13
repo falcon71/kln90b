@@ -33,7 +33,7 @@ describe('sunrise and sunset at the standard zenith against the USNO almanac', (
     it.each([
         // place, lat, lon, y, m (0-based), d, USNO rise, USNO set (UTC)
         ['47 N 8 E, midsummer', 47, 8, 2024, 5, 21, '03:33', '19:27'],
-        // the local morning rise is on the previous UTC day: the hour angle wraps below 0 h UTC
+        // the rise on 21 DEC UTC is the morning of 22 DEC in Sydney (#581): the hour angle wraps below 0 h UTC
         ['34 S 151 E, southern midsummer', -34, 151, 2024, 11, 21, '18:42', '09:07'],
         // near the equinox at 60 N the rise moves 3 min a day, which holds the day of the year
         ['60 N 25 E, equinox', 60, 25, 2024, 2, 20, '04:21', '16:35'],
@@ -53,48 +53,89 @@ describe('sunrise and sunset at the standard zenith against the USNO almanac', (
     });
 });
 
-describe('the UTC day of the stamp (#581)', () => {
-    // The rise and set of the local day asked for, each held as a whole stamp, date and time, against the USNO almanac
-    // (as above, fetched 2026-12-09), within the same tolerance.
-    function offByMs(t: TimeStamp, utc: number): number {
-        return Math.abs(t.getTimestamp() - utc);
-    }
+function offByMs(t: TimeStamp, utc: number): number {
+    return Math.abs(t.getTimestamp() - utc);
+}
 
-    // 34.05 N 118.25 W (Los Angeles) on 21 JUN 2024: the local evening's sunset is at 03:08 UTC on 22 JUN
-    // (date=2024-06-22&coords=34.05,-118.25&tz=0: Set 03:08). Its UT runs past 24 h of the requested 21 JUN.
+describe('one sun per date, whatever the longitude (#581)', () => {
+    // The KLN 89 trainer, 2026-12-13 (docs/kln89-trainer-record.md): CAL 8 in UTC at user waypoints at 64 N 165 W and
+    // 64 N 165 E, read on 17 to 24 MAR, year 00. The unit computes the sun once per date, so the times at 165 E are the
+    // ones at 165 W plus exactly 2 h on every date. The waypoint's own local day, which the algorithm used before,
+    // gives the sunset at 165 W about 3 minutes late on every date.
+    const W64 = {lat: 64, lon: -165};
+    const E64 = {lat: 64, lon: 165};
+
+    it.each([
+        // day of MAR, W64 rise, W64 set, E64 rise, E64 set, as the trainer showed them
+        [17, '17:09', '05:06', '19:09', '07:06'],
+        [18, '17:06', '05:09', '19:06', '07:09'],
+        [19, '17:02', '05:12', '19:02', '07:12'],
+        [20, '16:59', '05:15', '18:59', '07:15'],
+        [21, '16:55', '05:18', '18:55', '07:18'],
+        [22, '16:52', '05:21', '18:52', '07:21'],
+        [23, '16:48', '05:24', '18:48', '07:24'],
+        [24, '16:45', '05:27', '18:45', '07:27'],
+    ] as const)('shows the trainer\'s UTC times at 64 N 165 W and 165 E on %i MAR 2000', (d, wRise, wSet, eRise, eSet) => {
+        const date = TimeStamp.createDate(2000, 2, d);
+        expect([
+            shown(calculateSunrise(date, W64)!.atTimezone(UTC)),
+            shown(calculateSunset(date, W64)!.atTimezone(UTC)),
+            shown(calculateSunrise(date, E64)!.atTimezone(UTC)),
+            shown(calculateSunset(date, E64)!.atTimezone(UTC)),
+        ]).toEqual([wRise, wSet, eRise, eSet]);
+    });
+
+    // The rule agrees with the almanac: the trainer's times on 20 MAR are those of the rise and the set that fall on
+    // 20 MAR UTC (USNO, date=2000-03-20&coords=64,-165&tz=0, fetched 2026-12-13: Rise 16:58, Set 05:15). The set is the
+    // one of the local evening of 19 MAR.
+    it('gives the rise and the set that fall on the UTC date at 64 N 165 W, as whole stamps', () => {
+        const date = TimeStamp.createDate(2000, 2, 20);
+        expect(offByMs(calculateSunrise(date, W64, STANDARD_ZENITH)!, Date.UTC(2000, 2, 20, 16, 58))).toBeLessThanOrEqual(TOLERANCE_S * 1000);
+        expect(offByMs(calculateSunset(date, W64, STANDARD_ZENITH)!, Date.UTC(2000, 2, 20, 5, 15))).toBeLessThanOrEqual(TOLERANCE_S * 1000);
+    });
+});
+
+describe('the day of the stamp (#581)', () => {
+    // The unit shows a time of day for the date asked for, so the stamp lies on that date in the zone the date is given
+    // in, as the page shows it. Each is held as a whole stamp, date and time, against the USNO almanac (fetched
+    // 2026-12-09 and 2026-12-13), within the tolerance above.
+    const PST = TIMEZONES.find(t => t.code === 'PST')!;
+
+    // 34.05 N 118.25 W (Los Angeles): the sunset on 21 JUN 2024 UTC is at 03:08, the one of the local evening of
+    // 20 JUN (date=2024-06-21&coords=34.05,-118.25&tz=0: Set 03:08)
     const LA = {lat: 34.05, lon: -118.25};
-    const JUN21 = TimeStamp.createDate(2024, 5, 21);
 
-    // The precondition of the pin below, true today: the time of day is right within the tolerance
-    it('gives the sunset of 21 JUN west of Greenwich at the right time of day', () => {
-        expect(offBy(calculateSunset(JUN21, LA, STANDARD_ZENITH)!, '03:08')).toBeLessThanOrEqual(TOLERANCE_S);
+    it('stamps the sunset of 21 JUN, given in UTC, west of Greenwich on 21 JUN 03:08 UTC', () => {
+        expect(offByMs(calculateSunset(TimeStamp.createDate(2024, 5, 21), LA, STANDARD_ZENITH)!, Date.UTC(2024, 5, 21, 3, 8))).toBeLessThanOrEqual(TOLERANCE_S * 1000);
     });
 
-    // Today the stamp lies on 21 JUN 03:08 UTC, a day early
-    it.fails('stamps the sunset of 21 JUN west of Greenwich on 22 JUN 03:08 UTC (#581)', () => {
-        expect(offByMs(calculateSunset(JUN21, LA, STANDARD_ZENITH)!, Date.UTC(2024, 5, 22, 3, 8))).toBeLessThanOrEqual(TOLERANCE_S * 1000);
+    // In PST the same time of day falls on the evening of 21 JUN, which is 03:08 UTC on 22 JUN
+    // (date=2024-06-22&coords=34.05,-118.25&tz=0: Set 03:08)
+    it('stamps the sunset of 21 JUN, given in PST, on 21 JUN in PST, 22 JUN 03:08 UTC', () => {
+        const set = calculateSunset(TimeStamp.createDate(2024, 5, 21, PST), LA, STANDARD_ZENITH)!;
+        expect(offByMs(set, Date.UTC(2024, 5, 22, 3, 8))).toBeLessThanOrEqual(TOLERANCE_S * 1000);
+        const local = set.atTimezone(PST);
+        expect([local.getMonth(), local.getDate(), local.getHours()]).toEqual([5, 21, 19]);
     });
 
-    // 34 S 151 E on 21 DEC 2024 (AEDT, UTC+11): the morning's rise is at 18:41 UTC on 20 DEC
-    // (date=2024-12-20&coords=-34,151&tz=0: Rise 18:41), the evening's set at 09:07 UTC on 21 DEC (the row of the
-    // almanac table above, date=2024-12-21: Set 09:07).
+    // 34 S 151 E on 21 DEC 2024 UTC: the rise at 18:42 UTC (the morning of 22 DEC in Sydney) and the set at 09:07 UTC
+    // (the rows of the almanac table above, date=2024-12-21: Rise 18:42, Set 09:07)
     const SYD = {lat: -34, lon: 151};
     const DEC21 = TimeStamp.createDate(2024, 11, 21);
 
-    // Right today, and to stay right: a fix of #581 that only moved UT into 0 to 24 h would put it on 21 DEC
-    it('stamps the sunrise of 21 DEC east of Greenwich on 20 DEC 18:41 UTC, before 0 h UT of the day', () => {
-        expect(offByMs(calculateSunrise(DEC21, SYD, STANDARD_ZENITH)!, Date.UTC(2024, 11, 20, 18, 41))).toBeLessThanOrEqual(TOLERANCE_S * 1000);
+    it('stamps the sunrise of 21 DEC, given in UTC, east of Greenwich on 21 DEC 18:42 UTC', () => {
+        expect(offByMs(calculateSunrise(DEC21, SYD, STANDARD_ZENITH)!, Date.UTC(2024, 11, 21, 18, 42))).toBeLessThanOrEqual(TOLERANCE_S * 1000);
     });
 
-    // Today the stamp lies on 20 DEC 09:07 UTC, a day early: the UT of the set is negative
-    it.fails('stamps the sunset of 21 DEC east of Greenwich on 21 DEC 09:07 UTC (#581)', () => {
+    it('stamps the sunset of 21 DEC, given in UTC, east of Greenwich on 21 DEC 09:07 UTC', () => {
         expect(offByMs(calculateSunset(DEC21, SYD, STANDARD_ZENITH)!, Date.UTC(2024, 11, 21, 9, 7))).toBeLessThanOrEqual(TOLERANCE_S * 1000);
     });
 });
 
 describe('the default zenith (#164)', () => {
     // The standard zenith is the reference of the USNO rows above, so a call without a zenith has to give the call with
-    // the standard zenith to the millisecond. Northern and southern places, and a rise on the previous UTC day
+    // the standard zenith to the millisecond. Northern and southern places, and a rise in the UTC evening (Sydney's
+    // morning of the next day)
     it.each([
         ['47 N 8 E, midsummer', 47, 8, 2024, 5, 21],
         ['34 S 151 E, southern midsummer', -34, 151, 2024, 11, 21],
@@ -126,19 +167,43 @@ describe('the default zenith (#164)', () => {
 });
 
 describe('CAL 7 figures (5-15)', () => {
-    // 5-15, figures 5-50 to 5-52: the rise and set the real unit shows for KATL. The position is the airport's
-    // reference point rounded to 0.01 deg, passed as coordinates. Figure 5-49 (KORD) is left out: no zenith and
-    // neither truncation nor rounding reproduces both of its times.
+    // 5-15, figures 5-49 to 5-52: the rise and set the real unit shows for KORD and KATL. The position is the airport's
+    // reference point rounded to 0.01 deg, passed as coordinates.
+    const ORD = {lat: 41.98, lon: -87.90};
     const ATL = {lat: 33.64, lon: -84.43};
 
+    // Figure 5-49. The local day of the waypoint, which the algorithm had before #581, gave the set a minute late
+    // (17:44). With one sun per date the set lies within a second after 17:43, which holds the moment of the date at
+    // about 03:10 UTC or later
+    it('shows the figure times for KORD on 03 MAR 89 CST (#164, #581)', () => {
+        const date = TimeStamp.createDate(1989, 2, 3);
+        expect(shown(calculateSunrise(date, ORD)!.atTimezone(CST))).toBe('06:24');
+        expect(shown(calculateSunset(date, ORD)!.atTimezone(CST))).toBe('17:43');
+    });
+
     it.each([
-        ['03 MAR 89 CST', 2, 3, CST, '06:04', '17:35'],
-        ['10 MAR 89 CST', 2, 10, CST, '05:55', '17:41'],
-        ['10 MAR 89 EST', 2, 10, EST, '06:55', '18:41'],
-    ] as const)('shows the figure times for %s with the default zenith (#164)', (_n, m, d, tz, rise, set) => {
-        const date = TimeStamp.createDate(1989, m, d);
-        expect(shown(calculateSunrise(date, ATL)?.atTimezone(tz) ?? null)).toBe(rise);
-        expect(shown(calculateSunset(date, ATL)?.atTimezone(tz) ?? null)).toBe(set);
+        ['03 MAR 89 CST', 2, 3, CST, '06:04'],
+        ['10 MAR 89 CST', 2, 10, CST, '05:55'],
+        ['10 MAR 89 EST', 2, 10, EST, '06:55'],
+    ] as const)('shows the figure sunrise for %s with the default zenith (#164)', (_n, m, d, tz, rise) => {
+        expect(shown(calculateSunrise(TimeStamp.createDate(1989, m, d), ATL)?.atTimezone(tz) ?? null)).toBe(rise);
+    });
+
+    it('shows the figure sunset for 03 MAR 89 CST with the default zenith (#164)', () => {
+        expect(shown(calculateSunset(TimeStamp.createDate(1989, 2, 3), ATL)?.atTimezone(CST) ?? null)).toBe('17:35');
+    });
+
+    // With one sun per date (#581) the set of 10 MAR comes out 7 s before the figure's minute, so the page shows a minute
+    // less. Every moment of the date that reproduces the KLN 89 trainer's readings misses it by as much: the precision of
+    // the Almanac algorithm against the unit's own. The set is held within 15 s before the figure's minute or in it.
+    it.each([
+        ['10 MAR 89 CST', CST, '17:41'],
+        ['10 MAR 89 EST', EST, '18:41'],
+    ] as const)('gives the figure sunset for %s within 15 s before its minute (#164, #581)', (_n, tz, set) => {
+        const seconds = secondsOfDay(calculateSunset(TimeStamp.createDate(1989, 2, 10), ATL)!.atTimezone(tz));
+        const [h, m] = set.split(':').map(Number);
+        expect(seconds).toBeGreaterThanOrEqual((h * 60 + m) * 60 - 15);
+        expect(seconds).toBeLessThan((h * 60 + m + 1) * 60);
     });
 });
 

@@ -6,6 +6,19 @@ import {LatLonInterface, NavMath} from "@microsoft/msfs-sdk";
 /** The standard zenith of sunrise and sunset: 90 degrees plus 50 arc minutes for the refraction and the sun's semi-diameter */
 const STANDARD_ZENITH: Degrees = 90 + 50 / 60;
 
+/**
+ * The moment of a date at which this algorithm computes the sun, in hours after 0 h UTC of that date: a parameter fitted
+ * to the unit, not the unit's own moment. The unit computes the sun once per date, the same for every longitude, and the
+ * longitude only moves the times of day (the KLN 89 trainer, 2026-12-13, #581: at 64 N 165 E every time was the one at
+ * 64 N 165 W plus exactly 2 h, and a zone change shifted the times by whole hours only). Fitted to that check's readings,
+ * which the trainer computes for the year 2000 whatever year is entered: any moment from about 02:00 to 03:30 UTC gives
+ * every reading to the truncated minute, while the waypoint's own local day, which the algorithm had, gave the sunset at
+ * 64 N 165 W about 3 minutes late. From about 03:10 the moment also gives the KLN 90B's figure 5-49 (KORD, 5-15), whose
+ * set lies within a second of its minute; the trainer's readings leave about 2 s at 03:15. At the places of the guides'
+ * figures (KLN 90B 5-15, KLN 89 4-29, 4-30) the two rules differ by up to about a minute, so a figure's minute can move.
+ */
+const SUN_HOUR_UTC = 3.25;
+
 export function calculateSunrise(date: TimeStamp, coords: LatLonInterface, zenith: Degrees = STANDARD_ZENITH) {
     return calculateSunriseSet(date, coords, zenith, true);
 }
@@ -18,19 +31,15 @@ export function calculateSunset(date: TimeStamp, coords: LatLonInterface, zenith
  * https://edwilliams.org/sunrise_sunset_algorithm.htm
  */
 function calculateSunriseSet(date: TimeStamp, coords: LatLonInterface, zenith: Degrees, isRise: boolean): TimeStamp | null {
-    //#166, 5-15: the calendar date in the stamp's own zone is the day asked for, not the UTC date of the stamp
+    //#166, KLN 90B 5-15, KLN 89 4-29: the calendar date in the stamp's own zone is the day asked for, not the UTC date
+    //of the stamp
     //1. first calculate the day of the year
     const N = calcDayOfYear(date);
 
-    //2. convert the longitude to hour value and calculate an approximate time
+    //2. convert the longitude to hour value. #581: the time is the one moment of the date at which the unit computes its
+    //sun, not the approximate time of the event at this longitude
     const lngHour = coords.lon / 15;
-
-    let t: number;
-    if (isRise) {
-        t = N + ((6 - lngHour) / 24);
-    } else {
-        t = N + ((18 - lngHour) / 24);
-    }
+    const t = N + SUN_HOUR_UTC / 24;
 
     //3. calculate the Sun's mean anomaly
     const M = (0.9856 * t) - 3.289;
@@ -83,13 +92,19 @@ function calculateSunriseSet(date: TimeStamp, coords: LatLonInterface, zenith: D
 
 
     //9. adjust back to UTC
-    const UT = (T - lngHour) % 24;
-    //NOTE: UT potentially needs to be adjusted into the range [0,24) by adding/subtracting 24
+    const UT = T - lngHour;
 
-    const hours = Math.floor(UT);
-    const minutes = (UT - hours) * 60;
-    //From the start of the day: the seconds of the date are not an input (5-15)
-    return TimeStamp.create(Date.UTC(date.getYear(), date.getMonth(), date.getDate()) + (hours * 60 + minutes) * 60000);
+    //#581: the unit gives a time of day for the date asked for, so the stamp lies on that date in the zone the date is
+    //given in, as the page shows it: the date and the time of day. A zone change then shifts the time and keeps the date
+    //(the KLN 89 trainer, 2026-12-13). From the start of the day: the seconds of the date are not an input (KLN 90B 5-15)
+    const offset = date.tz.offset;
+    const zoneHours = mod(UT + offset, 24);
+    return TimeStamp.create(Date.UTC(date.getYear(), date.getMonth(), date.getDate()) + (zoneHours - offset) * 3600000);
+}
+
+/** a modulo n, in [0, n) */
+function mod(a: number, n: number): number {
+    return ((a % n) + n) % n;
 }
 
 function calcDayOfYear(date: TimeStamp) {
