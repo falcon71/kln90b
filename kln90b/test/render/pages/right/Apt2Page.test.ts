@@ -18,13 +18,19 @@ describe('APT 2 page', () => {
         expect(rows[3]).toBe('ELV  1230ft');
     });
 
-    // 3-43: rounded to 10 ft, so 815 ft are 820. The meters of the database convert back to 814.9999 ft, which the page
-    // rounds down (#565)
-    it.fails('shows an airport elevation of 815 ft as 820 (#565)', async () => {
-        const unit = await bootUnit({facilities: [airport('KAAA', 47.1, 8.0, {elevationFt: 815})]});
+    // 3-43: rounded to 10 ft, so an elevation that ends in 5 ft rounds up. The meters of the database convert 815 ft back
+    // to 814.9999 ft and 5285 ft to 5285.0001 ft; both round up all the same (#565)
+    it.each([
+        [5, 'ELV    10ft'],
+        [815, 'ELV   820ft'],
+        [825, 'ELV   830ft'],
+        [1015, 'ELV  1020ft'],
+        [5285, 'ELV  5290ft'],
+    ])('shows an airport elevation of %i ft rounded up to the next 10 ft (#565)', async (elevationFt, row) => {
+        const unit = await bootUnit({facilities: [airport('KAAA', 47.1, 8.0, {elevationFt})]});
         await unit.panel.selectPage('R', 'APT 2');
 
-        expect(Screen.read().rows('R')[3]).toBe('ELV   820ft');
+        expect(Screen.read().rows('R')[3]).toBe(row);
     });
 });
 
