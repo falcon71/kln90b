@@ -274,8 +274,9 @@ and [font.md](font.md) the display's.
       without own fields, and in OBS mode on every page that takes it. A page opts out by `hasModeStop()` false (the
       Direct To, Duplicate Waypoint, approval, make-room and waypoint type pages), and `modeStopNow()` false takes the
       stop away for a while (NAV 4's open menu); a page that takes the stop needs a controller of its own, since
-      `NO_CURSOR_CONTROLLER` refuses a leading field. On `Leg` the knobs, CLR, ENT and the keys do nothing; on a course
-      set on the unit the inner knob, pushed or pulled, steps it one magnetic degree a click (`stepObs`); a course read
+      `NO_CURSOR_CONTROLLER` refuses a leading field. On `Leg` the knobs, CLR, ENT and the keys do nothing; while the unit
+      reads the course from the indicator (`isObsReadFromIndicator()`), `Leg` is read-only too, so no stop, and a page
+      without own fields then has no cursor (the maintainer, 2026-12-13). On a course set on the unit the inner knob, pushed or pulled, steps it one magnetic degree a click (`stepObs`); a course read
       from the indicator is read-only, so no stop. **`MainPage.obsPressed`** takes OBS over any page of the frame and
       over the message page, which it closes first; during the start-up pages it does nothing. Into OBS mode it calls
       `cursorToCourse`: an open entry closed, the cursor on and on the course, unless the course is read or the page
@@ -592,7 +593,8 @@ and [font.md](font.md) the display's.
       nothing; NRST drops them; MSG keeps them beneath the message page with their cursor on. ALT 1's barometer is the
       core's `Airdata.barometer`, stepped by `stepBaro` (0.01" or 1 mB or hP a click, wrapping at 22.00" and 32.99"),
       read-only when an air data computer sends it (`Input.Airdata.IsInterfaced` with a `BaroSource` other than 0;
-      the Self Test page's barometer likewise), so that ALT 1 has `Leg` as its one stop; its MSA and ESA come from
+      the Self Test page's barometer likewise), so that ALT 1 has `Leg` as its one stop (none
+      while the course is read from the indicator: ALT then opens it with the cursor off); its MSA and ESA come from
       `AltitudeMinimums`, which computes them in the calculation tick for two ticks after ALT 1's display tick last
       asked, so that ALT 1 shown again after more than 2 s shows dashes until the next calculation. The ESA is the
       KLN 90B's rule of its NAV 3 (#502): to the active waypoint in OBS mode and off the plan, else on along FPL 0 to

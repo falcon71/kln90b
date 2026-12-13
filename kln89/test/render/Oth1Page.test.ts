@@ -12,6 +12,7 @@ import {testDatabase} from '../harness/navdata';
 import {setFlightplan} from '../harness/flightplan';
 import {destination} from '../harness/geo';
 import {temporary} from '../harness/navigation';
+import {CALC_TICK} from '../harness/nearest';
 import {approachWorld, setApproach} from '../harness/approaches';
 
 const KEY = 'KLN89.TEST.profile_1.';
@@ -229,6 +230,20 @@ describe('OTH 1', () => {
         expect(page(unit)[1]).toBe('GPS Alt 37629m  ');
         await flyAt(unit, 999999);
         expect(page(unit)[1]).toBe('GPS Alt 99999m  ');
+    });
+
+    it('with the course read from the indicator Leg is no stop, so CRSR does nothing (the maintainer, 2026-12-13)', async () => {
+        const {unit, props} = await oth1Unit();
+        const sim = coreSimEnv().sim;
+        sim.set('GPS DRIVES NAV1', 'bool', true);
+        sim.set('NAV OBS:1', 'degrees', 123);
+        await unit.ticks(2 * CALC_TICK);
+        expect(props.modeController.isObsReadFromIndicator()).toBe(true);
+        unit.panel.crsr();
+        await unit.ticks();
+        expect(unit.screen.text()[3].substring(0, 6)).toBe('OTH 1 ');
+        expect(unit.screen.mask()[2].substring(3, 6)).toBe('...');
+        expect(unit.errors).toEqual([]);
     });
 
     it('has no field of its own: CRSR puts the cursor on Leg, its only stop; the outer knob keeps it there (the trainer, 2026-12-08)', async () => {

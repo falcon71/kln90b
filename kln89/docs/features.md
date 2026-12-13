@@ -132,8 +132,8 @@ behavior, #592: the real unit is not known); CLR on the entry of any procedure's
 are flown as plan legs, a fly-over fix without turn anticipation, and a power-off of more than 5 minutes drops them
 with the approach.
 **Leg and OBS mode:** OBS switches between the two modes, on both sides of a waypoint, by the engine's rules (4-35 to
-4-39). The mode field in status row 2 shows `Leg` or the OBS course and is a cursor stop in front of the own fields of
-nearly every page (not of the Direct To page, the Duplicate Waypoint page, the approval and the questions of a full plan
+4-39). The mode field in status row 2 shows `Leg` or the OBS course and, while the unit cannot read the course from the
+indicator, is a cursor stop in front of the own fields of nearly every page (not of the Direct To page, the Duplicate Waypoint page, the approval and the questions of a full plan
 and of a waypoint's type, as the trainer shows them). The OBS course is laid through the active waypoint and held true;
 it is read from the indicator while the unit can read it, and is then display only, and otherwise it is set on the unit
 with the inner knob, the cursor going to it at OBS and at CRSR (ORS 02, 4-37). Without an active waypoint OBS shows

@@ -46,7 +46,7 @@ type Oth1Children = {
  *   UnitFormat; `m` is padded to the two cells of `ft`.
  * - A value that does not fit its five cells is clamped, a call: `99999`, `-9999` and `99.99`.
  * - No field of its own: CRSR puts the cursor on the mode field `Leg` of the frame, its only stop (the KLN 89 trainer,
- *   2026-12-08; design of session 13, section 8.2). The page is redrawn in each display tick.
+ *   2026-12-08; design of session 13, section 8.2), while the course is not read from the indicator. The page is redrawn in each display tick.
  */
 export class Oth1Page extends FourLinePage {
     readonly pageType = 'OTH';

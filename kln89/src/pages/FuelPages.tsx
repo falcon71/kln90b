@@ -253,7 +253,7 @@ abstract class TotalsPage extends FourLinePage {
             row2: new TextDisplay(BLANK),
             row3: new TextDisplay(BLANK),
         });
-        //No field of its own: CRSR puts the cursor on the mode field, the page's one stop
+        //No field of its own: CRSR puts the cursor on the mode field, the page's one stop, while the course is not read from the indicator
         this.cursorController = new CursorController(new UIElementChildren<Record<string, never>>({}));
     }
 
