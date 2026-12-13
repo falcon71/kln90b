@@ -1,4 +1,4 @@
-import {Facility, FSComponent, ICAO, VNode} from "@microsoft/msfs-sdk";
+import {Facility, FSComponent, VNode} from "@microsoft/msfs-sdk";
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController, EnterResult} from "./CursorController";
@@ -17,6 +17,7 @@ import {approachSuffix} from "../data/navdata/ApproachTexts";
 import {FROM} from "@klncore/data/NavState";
 import {approachWaypointUses} from "../data/ApproachWaypointUses";
 import {ApproachWaypointUsePage} from "./ApproachWaypointUsePage";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 type DirectToChildren = {
     title: TextDisplay,
@@ -249,7 +250,7 @@ export class DirectToPage extends FourLinePage {
             return '';
         }
         const leg = this.props.memory.nav.activeWaypoint.fpl0.getLegs()[this.defaultFplIdx];
-        if (leg === undefined || leg.type !== KLNLegType.APP || !ICAO.valueEquals(leg.wpt.icaoStruct, this.default.icaoStruct)) {
+        if (leg === undefined || leg.type !== KLNLegType.APP || !sameWaypoint(leg.wpt.icaoStruct, this.default.icaoStruct)) {
             return '';
         }
         return approachSuffix(leg.fixType);
@@ -299,7 +300,7 @@ export class DirectToPage extends FourLinePage {
         const from = pilotDirectToFrom(coords);
         const activeWaypoint = this.props.memory.nav.activeWaypoint;
         const leg = fplIdx === null ? undefined : activeWaypoint.fpl0.getLegs()[fplIdx];
-        if (fplIdx !== null && leg !== undefined && ICAO.valueEquals(leg.wpt.icaoStruct, facility.icaoStruct)) {
+        if (fplIdx !== null && leg !== undefined && sameWaypoint(leg.wpt.icaoStruct, facility.icaoStruct)) {
             activeWaypoint.directToFlightplanIndex(from, fplIdx);
         } else {
             activeWaypoint.directTo(from, facility);

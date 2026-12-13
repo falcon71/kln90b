@@ -18,6 +18,7 @@ import {TimeStamp, TIMEZONES, UTC} from "@klncore/data/Time";
 import {HOURS_TO_SECONDS} from "@klncore/services/KLNNavmath";
 import {halForMode} from "@klncore/services/ModeController";
 import {NavMode} from "../../data/VolatileMemory";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 
 type Sta5PageTypes = {
@@ -120,7 +121,7 @@ export class Sta5Page extends SixLineHalfPage {
             return;
         }
         const destination = this.props.memory.navPage.activeWaypoint.getDestination();
-        if (this.wpt === null || destination === null || !ICAO.valueEquals(this.wpt.icaoStruct, destination.icaoStruct)) {
+        if (this.wpt === null || destination === null || !sameWaypoint(this.wpt.icaoStruct, destination.icaoStruct)) {
             return;
         }
         const eteToDest = this.props.memory.navPage.eteToDest;

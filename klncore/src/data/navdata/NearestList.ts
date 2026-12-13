@@ -25,6 +25,7 @@ import {CoreUserSettingsTypes} from "../../settings/CoreUserSettings";
 import {SURFACE_HRD, SURFACE_HRD_SFT} from "./NearestSurfaces";
 import {CalcTickable, TICK_TIME_CALC} from "../../TickController";
 import {bearingBetween} from "./Bearing";
+import {sameWaypoint} from "./WaypointIdentity";
 
 const MAX_ITEMS = 9;
 //#207: the 90B guide gives no radius; the KLN 89's is 200 NM, and the maintainer ruled the same
@@ -142,7 +143,7 @@ export abstract class NearestList<SearchType extends NearestSearchType, FacType 
 
         for (const removedIcao of diff.removed) {
             for (let i = this.nearestList.length - 1; i >= 0; i--) {
-                if (ICAO.valueEquals(this.nearestList[i].facility.icaoStruct, removedIcao)) {
+                if (sameWaypoint(this.nearestList[i].facility.icaoStruct, removedIcao)) {
                     this.nearestList[i].index = -1;
                     this.nearestList.splice(i, 1);
                 }

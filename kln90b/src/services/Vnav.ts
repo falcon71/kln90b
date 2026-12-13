@@ -3,9 +3,10 @@ import {Sensors} from "../Sensors";
 import {CalcTickable} from "@klncore/TickController";
 import {Flightplan} from "@klncore/data/flightplan/Flightplan";
 import {Degrees, Feet, NauticalMiles, Seconds} from "@klncore/data/Units";
-import {Facility, GeoPoint, ICAO, UnitType} from "@microsoft/msfs-sdk";
+import {Facility, GeoPoint, UnitType} from "@microsoft/msfs-sdk";
 import {HOURS_TO_SECONDS} from "@klncore/services/KLNNavmath";
 import {padInt} from "@klncore/data/NumberFormat";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 export const enum VnavState {
     Inactive,
@@ -141,9 +142,9 @@ export class Vnav implements CalcTickable {
             return false;
         }
         if (fplIdx === -1 || isObsMode(this.navState.navmode)) { //Direct to or OBS, wpt must be the active waypoint
-            return ICAO.valueEquals(wpt.icaoStruct, active.icaoStruct)
+            return sameWaypoint(wpt.icaoStruct, active.icaoStruct)
         } else {
-            const isFutureWpt = this.fpl0.getLegs().filter((_, idx) => idx >= fplIdx).some(l => ICAO.valueEquals(l.wpt.icaoStruct, wpt.icaoStruct));
+            const isFutureWpt = this.fpl0.getLegs().filter((_, idx) => idx >= fplIdx).some(l => sameWaypoint(l.wpt.icaoStruct, wpt.icaoStruct));
             if (!isFutureWpt) {
                 return false;
             }
@@ -233,7 +234,7 @@ export class Vnav implements CalcTickable {
             return null;
         }
         const activeWpt = this.navState.activeWaypoint.getActiveWpt()!;
-        if (ICAO.valueEquals(activeWpt.icaoStruct, target.icaoStruct)) {
+        if (sameWaypoint(activeWpt.icaoStruct, target.icaoStruct)) {
             return this.navState.distToActive - this.navState.nav4VnavDist;
         } else {
             let dist = this.navState.distToActive - this.navState.nav4VnavDist;
@@ -243,7 +244,7 @@ export class Vnav implements CalcTickable {
                 const prev = legs[i - 1];
                 const next = legs[i];
                 dist += UnitType.GA_RADIAN.convertTo(new GeoPoint(prev.wpt.lat, prev.wpt.lon).distance(next.wpt), UnitType.NMILE);
-                if (ICAO.valueEquals(next.wpt.icaoStruct, target.icaoStruct)) {
+                if (sameWaypoint(next.wpt.icaoStruct, target.icaoStruct)) {
                     return dist;
                 }
             }

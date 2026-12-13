@@ -51,6 +51,11 @@ export interface AirportOptions {
     /** The facility's region (Facility.region, filled by the sim since SU2). Default K1 */
     region?: string;
     /**
+     * The region of the airport's icaoStruct. Default empty, the form an ident search returns; a load and a nearest
+     * search return the airport's own region, e.g. K1 (sim, 2026-12-13)
+     */
+    icaoRegion?: string;
+    /**
      * Zero or more runways. Absent: one runway from runwayHeading, runwayLengthFt and surface. An empty array is a
      * heliport (the nearest filters treat it specially, see MemoryFacilityClient).
      */
@@ -88,7 +93,7 @@ function derivedClass(runways: AirportRunway[]): AirportClass {
 }
 
 export function airport(ident: string, lat: number, lon: number, opts: AirportOptions = {}): AirportFacility {
-    const icaoStruct = ICAO.value('A', '', '', ident);
+    const icaoStruct = ICAO.value('A', opts.icaoRegion ?? '', '', ident);
     const elevationFt = opts.elevationFt ?? 0;
     const runwayOptions = opts.runways ?? [{heading: opts.runwayHeading, lengthFt: opts.runwayLengthFt, surface: opts.surface}];
     const runways = runwayOptions.map(o => runway(lat, lon, elevationFt, o));
@@ -102,6 +107,13 @@ export function airport(ident: string, lat: number, lon: number, opts: AirportOp
         altitude: UnitType.FOOT.convertTo(elevationFt, UnitType.METER),
         loadedDataFlags: AirportFacilityDataFlags.All, holdingPatterns: [], transitionAlt: 0, transitionLevel: 0, iata: '',
     } as unknown as AirportFacility;
+}
+
+/** A user airport (region XX): the same airport, with the unit's user region in its ICAO and its region */
+export function userAirport(ident: string, lat: number, lon: number, opts: AirportOptions = {}): AirportFacility {
+    const fac = airport(ident, lat, lon, opts);
+    const icaoStruct = ICAO.value('A', 'XX', '', ident);
+    return {...fac, icaoStruct, icao: ICAO.valueToStringV1(icaoStruct), region: 'XX'};
 }
 
 export interface VorOptions {

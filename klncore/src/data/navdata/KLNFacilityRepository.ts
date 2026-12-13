@@ -11,6 +11,7 @@ import {
     IcaoValue,
 } from "@microsoft/msfs-sdk";
 import {isUserWaypoint} from "./IcaoBuilder";
+import {waypointKey} from "./WaypointIdentity";
 
 /** Facility types for which {@link KLNFacilityRepository} supports spatial searches. */
 export declare type KLNRepoSearchableFacilityTypes =
@@ -201,7 +202,7 @@ export class KLNFacilityRepository {
             return undefined;
         }
 
-        return this.repos.get(ICAO.getFacilityTypeFromValue(icao))?.get(ICAO.getUid(icao));
+        return this.repos.get(ICAO.getFacilityTypeFromValue(icao))?.get(waypointKey(icao));
     }
 
     /**
@@ -343,7 +344,8 @@ export class KLNFacilityRepository {
             this.repos.set(facilityType, repo = new Map<string, Facility>());
         }
 
-        const uid = ICAO.getUid(fac.icaoStruct);
+        // #564: a user airport and the database airport of its ident are two entries, with two sets of topics
+        const uid = waypointKey(fac.icaoStruct);
 
         const existing = repo.get(uid);
 
@@ -387,7 +389,7 @@ export class KLNFacilityRepository {
             return;
         }
 
-        const uid = ICAO.getUid(icao);
+        const uid = waypointKey(icao);
 
         const facilityInRepo = repo.get(uid);
 

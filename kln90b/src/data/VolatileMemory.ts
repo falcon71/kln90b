@@ -33,6 +33,7 @@ import {NavState} from "@klncore/data/NavState";
 import type {FailureDetectionState} from "../failures/FailureDetector";
 import type {Failures} from "../failures/Failures";
 import {FAILURE_CATALOG} from "../failures/FailureCatalog";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 /**
  * The state of a waypoint page type (APT, VOR, NDB, INT, SUP). The waypoint it shows is kept over a power cycle (KLN 89
@@ -61,11 +62,11 @@ export class WaypointPageState<T extends Facility> {
      */
     public clear(icao: IcaoValue): void {
         const shown = unpackFacility(this._facility);
-        if (shown !== null && ICAO.valueEquals(shown.icaoStruct, icao)) {
+        if (shown !== null && sameWaypoint(shown.icaoStruct, icao)) {
             this.facility = null;
             this.ident = this.emptyIdent;
         }
-        if (this.lastMatch !== null && ICAO.valueEquals(this.lastMatch.icaoStruct, icao)) {
+        if (this.lastMatch !== null && sameWaypoint(this.lastMatch.icaoStruct, icao)) {
             this.lastMatch = null;
         }
     }
@@ -199,13 +200,13 @@ export class TriPageState {
      * @param icao The removed waypoint
      */
     public clear(icao: IcaoValue): void {
-        if (this._tri1To !== null && ICAO.valueEquals(this._tri1To.icaoStruct, icao)) {
+        if (this._tri1To !== null && sameWaypoint(this._tri1To.icaoStruct, icao)) {
             this.tri1To = null;
         }
-        if (this._tri3From !== null && ICAO.valueEquals(this._tri3From.icaoStruct, icao)) {
+        if (this._tri3From !== null && sameWaypoint(this._tri3From.icaoStruct, icao)) {
             this.tri3From = null;
         }
-        if (this._tri3To !== null && ICAO.valueEquals(this._tri3To.icaoStruct, icao)) {
+        if (this._tri3To !== null && sameWaypoint(this._tri3To.icaoStruct, icao)) {
             this.tri3To = null;
         }
     }
@@ -417,7 +418,7 @@ export class VolatileMemory {
         this.supPage.clear(icao);
         this.triPage.clear(icao);
         //An entered waypoint stays entered: the field stays empty until the pilot enters another (cal7WptEntered)
-        if (this.calPage.cal7Wpt !== null && ICAO.valueEquals(this.calPage.cal7Wpt.icaoStruct, icao)) {
+        if (this.calPage.cal7Wpt !== null && sameWaypoint(this.calPage.cal7Wpt.icaoStruct, icao)) {
             this.calPage.cal7Wpt = null;
         }
     }

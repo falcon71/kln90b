@@ -1,4 +1,4 @@
-import {AirportFacility, Facility, FSComponent, ICAO, NodeReference, VNode} from '@microsoft/msfs-sdk';
+import {AirportFacility, Facility, FSComponent, NodeReference, VNode} from '@microsoft/msfs-sdk';
 import {PageProps, UiElement, UIElementChildren} from '../pages/Page';
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {List} from "./List";
@@ -20,6 +20,7 @@ import {moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
 import {FplInsertMakeRoomPage} from "../pages/left/FplInsertMakeRoomPage";
 import {MakeRoomPage} from "../pages/left/MakeRoomPage";
 import {RefMakeRoomPage} from "../pages/left/RefMakeRoomPage";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 export const enum FplWptEnterMode {
     ROTATE_LEFT, //Rotate inner cursor
@@ -528,7 +529,7 @@ class EditableFlightplan {
                 const procedureStays = pending.leg === undefined || this.flightplan.getLegs().some(l =>
                     l.procedure?.displayName === pending.leg!.procedure?.displayName
                     && l.parentFacility !== undefined && pending.leg!.parentFacility !== undefined
-                    && ICAO.valueEquals(l.parentFacility.icaoStruct, pending.leg!.parentFacility.icaoStruct));
+                    && sameWaypoint(l.parentFacility.icaoStruct, pending.leg!.parentFacility.icaoStruct));
                 const leg = procedureStays ? pending.leg : undefined;
                 this.legs.splice(at, 0, {wpt: null, leg: leg, origIdx: -1, focusMe: true});
             } else {

@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {bootUnit, HeadlessUnit, settle} from '../../../harness/boot';
-import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
+import {airport, intersection, ndb, userAirport, vor} from '@klncore/testing/navdata/builders';
 import {Screen} from '../../../harness/render/screen';
 import {distanceNm} from '@klncore/testing/flight/geo';
 
@@ -176,5 +176,25 @@ describe('DUPLICATE WAYPOINT page layout', () => {
         await vi.advanceTimersByTimeAsync(500);
 
         expect(items(Screen.read().rows('L'))).toEqual(['1 INT CHE?', '2 APT USA?']);
+    });
+});
+
+// #564, 3-15: a user airport and a database airport of one ident are two waypoints, so the entry offers the page
+describe('DUPLICATE WAYPOINT page for a user airport of a database airport\'s ident (#564)', () => {
+    it('lists both airports named KAAA (3-15)', async () => {
+        const unit = await bootUnit({
+            facilities: [airport('KAAA', 47.1, 8.0, {name: 'DATABASE FIELD'}), airport('KBBB', 47.3, 8.0)],
+            position: {lat: 47.0, lon: 8.0},
+        });
+        await settle(unit);
+        unit.props.facilityRepository.add(userAirport('KAAA', 47.5, 8.0));
+        await unit.panel.dct();
+        await unit.panel.enterIdent('L', 'KAAA');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+
+        const rows = Screen.read().rows('L');
+        expect(rows[0].trim().split(/ +/)).toEqual(['KAAA', '2']);
+        expect(items(rows)).toEqual(['1 APT USA?', '2 APT ?']); // The user airport has no area, the nearer database airport comes first
     });
 });

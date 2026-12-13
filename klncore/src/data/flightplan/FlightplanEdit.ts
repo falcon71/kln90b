@@ -1,6 +1,7 @@
-import {Facility, ICAO, IcaoValue} from "@microsoft/msfs-sdk";
+import {Facility, IcaoValue} from "@microsoft/msfs-sdk";
 import {Flightplan, KLNFlightplanLeg, KLNLegType, legsFit} from "./Flightplan";
 import {ActiveWaypoint} from "./ActiveWaypoint";
+import {sameWaypoint} from "../navdata/WaypointIdentity";
 
 /**
  * #148: the index of the first leg of `legs` that must stay: legs before it may be deleted to make room. During a
@@ -33,14 +34,14 @@ export function roomSteps(legs: KLNFlightplanLeg[], activeWaypoint: ActiveWaypoi
             return null;
         }
         const first = legs[start];
-        if (keep !== null && ICAO.valueEquals(first.wpt.icaoStruct, keep.icaoStruct)) {
+        if (keep !== null && sameWaypoint(first.wpt.icaoStruct, keep.icaoStruct)) {
             return null;
         }
         let size = 1;
         if (first.type === KLNLegType.USER) {
             while (start + size < legs.length && legs[start + size].type === KLNLegType.SID
             && legs[start + size].parentFacility !== undefined
-            && ICAO.valueEquals(legs[start + size].parentFacility!.icaoStruct, first.wpt.icaoStruct)) {
+            && sameWaypoint(legs[start + size].parentFacility!.icaoStruct, first.wpt.icaoStruct)) {
                 size++;
             }
         }
@@ -109,7 +110,7 @@ export function insertLegIntoFpl(fpl: Flightplan, activeWaypoint: ActiveWaypoint
  */
 export function findUsageInFlightplans(icao: IcaoValue, flightplans: readonly Flightplan[]): number | null {
     for (const flightplan of flightplans) {
-        if (flightplan.getLegs().some(leg => ICAO.valueEquals(leg.wpt.icaoStruct, icao))) {
+        if (flightplan.getLegs().some(leg => sameWaypoint(leg.wpt.icaoStruct, icao))) {
             return flightplan.idx;
         }
     }
@@ -122,7 +123,7 @@ export function findUsageInFlightplans(icao: IcaoValue, flightplans: readonly Fl
  * a round trip and whichever leg is active (checked in the KLN 89 trainer, 2026-11-25, which holds for both units)
  */
 export function procedureAirportIndex(legs: KLNFlightplanLeg[], airport: Facility, type: KLNLegType): number {
-    const isAirport = (leg: KLNFlightplanLeg) => ICAO.valueEquals(leg.wpt.icaoStruct, airport.icaoStruct);
+    const isAirport = (leg: KLNFlightplanLeg) => sameWaypoint(leg.wpt.icaoStruct, airport.icaoStruct);
     if (type === KLNLegType.SID) {
         return legs.findIndex(isAirport);
     }

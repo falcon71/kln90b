@@ -11,10 +11,12 @@ support, to see what already exists,** and add a line when something moves in.
 - `testing/` is test support for all projects, imported as `@klncore/testing/…`: the fakes of the sim globals
   (`testing/sim/`), without which the SDK does not even load in Node, with `staticCaches.ts`, which clears the SDK's
   static caches and a singleton by name between two booted units; and the navdata fakes (`testing/navdata/`):
-  `MemoryFacilityClient`, the facility client over a list of facilities and airspaces, the builders `airport()`, `vor()`,
+  `MemoryFacilityClient`, the facility client over a list of facilities and airspaces (its ident search answers an
+  airport without a region, like the sim), the builders `airport()` (`AirportOptions.icaoRegion` sets the region of its
+  ICAO), `userAirport()`, `vor()`,
   `ndb()` and `intersection()`, the airspace builders (`airspaces.ts`) with copies of real areas (`airspaceCopies.ts`),
   and the distance helpers they need (`geometry.ts`, with `pointFrom`), and `arcRoute.ts`, a plan with a DME arc of
-  10 NM around a station, for the core's tests of the active waypoint and of `moveArcEntry`. `testing/sim/timezone.ts`
+  10 NM around a station, for the core's tests of the active waypoint and of `moveArcEntry`. `testing/sourceScan.ts` has `directIcaoComparisons`, the guard behind each project's WaypointIdentitySources test: it lists the direct `ICAO.valueEquals` and `ICAO.getUid` calls of a source tree. `testing/sim/timezone.ts`
   has `answerTimezone`, the answer to the sim's time zone call. `testing/sim/FakeXhr.ts` serves a unit's `coui://` files
   from the resources folder the unit passes in, and the ephemeris. `testing/gps/` has the receiver's test support: the
   stub prediction satellites, the antenna gain of a transmitter, the allocation counter, `forceNoiseRise` (a noise rise on
@@ -124,7 +126,9 @@ support, to see what already exists,** and add a line when something moves in.
   its ALT page shows and whether the barometer is sent.
 - `data/navdata/`: the access to the navdata. `KLNFacilityLoader` merges the sim's database with
   `KLNFacilityRepository`, the user waypoints of the unit, and `IcaoBuilder` has the ICAO conventions of the user and
-  temporary waypoints. `UniqueIdentGenerator.ts` (`getUniqueIdent`, `getUniqueIdentWithNumbers`; from the KLN 90B in
+  temporary waypoints. `WaypointIdentity.ts` is the rule of waypoint identity (#564): a user airport and a database airport of
+  one ident are two waypoints, while one database airport arrives with and without its region (`sameWaypoint`,
+  `waypointKey`, `compareWaypointsOfOneIdent`). `UniqueIdentGenerator.ts` (`getUniqueIdent`, `getUniqueIdentWithNumbers`; from the KLN 90B in
   session 21 of the KLN 89) makes an ident unique with the first free letter or digit, for a temporary waypoint. `Database` gives the cycle of the navdata: whether it is current, its expiration as a
   `TimeStamp`, the KLN 90B's text of the expiry date, the cycle's ident `YYCC` (`cycleIdent`, which the KLN 89's
   OTH 6 shows), and its effective date (`effective`, `isEffective`, which the KLN 89's `Recycle Power to Use` reads,

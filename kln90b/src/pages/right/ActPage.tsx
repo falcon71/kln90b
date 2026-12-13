@@ -13,6 +13,7 @@ import {PageProps, UIElementChildren} from "../Page";
 import {PageTreeController} from "../PageTreeController";
 import {buildWaypointPageTree} from "../WaypointPageTree";
 import {KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 
 type ActPagePageTypes = {
@@ -102,7 +103,7 @@ export class ActPagePage extends WaypointPage<Facility> {
         }
         //An edit in front of the last waypoint can leave the page with an index FPL 0 no longer has
         const leg = this.props.memory.fplPage.flightplans[0].getLegs()[this.activeIdx];
-        return leg !== undefined && ICAO.valueEquals(leg.wpt.icaoStruct, shown.icaoStruct) ? this.activeIdx : null;
+        return leg !== undefined && sameWaypoint(leg.wpt.icaoStruct, shown.icaoStruct) ? this.activeIdx : null;
     }
 
     public getScanlist(): Scanlist {
@@ -186,7 +187,7 @@ export class ActPagePage extends WaypointPage<Facility> {
             }
         } else {
             if (this.facility === null //We now have a new active waypoint
-                || !ICAO.valueEquals(expectedWaypoint.icaoStruct, unpackFacility(this.facility)!.icaoStruct) //Or the current waypoint no longer matches the active waypoint
+                || !sameWaypoint(expectedWaypoint.icaoStruct, unpackFacility(this.facility)!.icaoStruct) //Or the current waypoint no longer matches the active waypoint
                 || this.isPageIdxStale() //Or an edit left the page with a number FPL 0 no longer has for it (#545, #552)
             ) {
                 this.rebuildPage(this.props.memory.navPage.activeWaypoint.getActiveFplIdx());

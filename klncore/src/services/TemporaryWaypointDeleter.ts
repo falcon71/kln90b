@@ -1,10 +1,11 @@
 import {KLNFacilityRepository} from "../data/navdata/KLNFacilityRepository";
-import {EventBus, FacilityType, ICAO, UserFacility} from "@microsoft/msfs-sdk";
+import {EventBus, FacilityType, UserFacility} from "@microsoft/msfs-sdk";
 import {PowerEvent} from "../PowerEvent";
 import {Flightplan} from "../data/flightplan/Flightplan";
 import {TEMPORARY_WAYPOINT} from "../data/navdata/IcaoBuilder";
 import {findUsageInFlightplans} from "../data/flightplan/FlightplanEdit";
 import {ActiveWaypoint} from "../data/flightplan/ActiveWaypoint";
+import {sameWaypoint} from "../data/navdata/WaypointIdentity";
 
 export class TemporaryWaypointDeleter {
 
@@ -26,7 +27,7 @@ export class TemporaryWaypointDeleter {
             const userFac = fac as UserFacility;
             //Region XY marks this as temporary. isTemporary can't be used, because that is not persisted
             if (userFac.icaoStruct.region === TEMPORARY_WAYPOINT && findUsageInFlightplans(userFac.icaoStruct, this.flightplans) === null
-                && (active === null || !ICAO.valueEquals(active.icaoStruct, userFac.icaoStruct))) {
+                && (active === null || !sameWaypoint(active.icaoStruct, userFac.icaoStruct))) {
                 console.log("Deleting unused waypoint:", userFac);
                 this.repo.remove(userFac);
             }

@@ -18,6 +18,7 @@ import {FROM} from "../../data/VolatileMemory";
 import {FlightPlanWaypint, isFlightPlanWaypint} from "../../controls/FlightplanList";
 import {courseAtWaypoint} from "@klncore/data/navdata/ObsGeometry";
 import {ActPagePage} from "../right/ActPage";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 
 type DirectToPageTypes = {
@@ -111,7 +112,7 @@ export class DirectToPage extends SixLineHalfPage {
             const from = UserFacilityUtils.createFromLatLon(ICAO.value("U", "XX", "", "d"), this.props.sensors.in.gps.coords.lat, this.props.sensors.in.gps.coords.lon, true);
             //FPL 0 can change while the page is open (an EFB route sync), so the index may no longer name the waypoint
             const leg = this.flightPlanIndex === null ? undefined : this.props.memory.fplPage.flightplans[0].getLegs()[this.flightPlanIndex];
-            if (this.flightPlanIndex !== null && leg !== undefined && ICAO.valueEquals(leg.wpt.icaoStruct, waypoint.icaoStruct)) {
+            if (this.flightPlanIndex !== null && leg !== undefined && sameWaypoint(leg.wpt.icaoStruct, waypoint.icaoStruct)) {
                 this.props.memory.navPage.activeWaypoint.directToFlightplanIndex(from, this.flightPlanIndex);
             } else {
                 this.props.memory.navPage.activeWaypoint.directTo(from, waypoint);

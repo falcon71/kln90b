@@ -3,7 +3,7 @@ import {EventBus, AirportFacility, Facility, ICAO} from '@microsoft/msfs-sdk';
 import {Flightplan, FlightplanSizes, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
 import {findUsageInFlightplans, insertLegIntoFpl, mayAddWaypointBefore, procedureAirportIndex, roomSteps} from '../../../../src/data/flightplan/FlightplanEdit';
 import {fakeNav} from '../../../../testing/nav/fakeNav';
-import {airport, intersection, vor} from '../../../../testing/navdata/builders';
+import {airport, intersection, userAirport, vor} from '../../../../testing/navdata/builders';
 import {pointFrom} from '../../../../testing/navdata/geometry';
 
 const user = (wpt: Facility): KLNFlightplanLeg => ({wpt, type: KLNLegType.USER});
@@ -430,6 +430,15 @@ describe('findUsageInFlightplans', () => {
 
     it('does not match another type of the same ident', () => {
         expect(findUsageInFlightplans(wpt.icaoStruct, plans({4: [sameIdentNdb]}))).toBeNull();
+    });
+
+    // #564; KLN 90B 5-22, 5-26: deleting the user airport is not blocked by a plan that holds the database airport
+    it('keeps a user airport apart from the database airport of its ident', () => {
+        const db = airport('KAAA', 47.0, 8.0);
+        const usr = userAirport('KAAA', 47.0, 8.0);
+        expect(findUsageInFlightplans(usr.icaoStruct, plans({2: [db]}))).toBeNull();
+        expect(findUsageInFlightplans(db.icaoStruct, plans({2: [usr]}))).toBeNull();
+        expect(findUsageInFlightplans(usr.icaoStruct, plans({5: [db], 6: [usr]}))).toBe(6);
     });
 });
 

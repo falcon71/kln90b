@@ -1,4 +1,4 @@
-import {FSComponent, ICAO, MagVar, VNode, VorClass, VorFacility, VorType} from '@microsoft/msfs-sdk';
+import {FSComponent, MagVar, VNode, VorClass, VorFacility, VorType} from '@microsoft/msfs-sdk';
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
@@ -15,6 +15,7 @@ import {CoordOrNearestView} from "../../controls/CoordOrNearestView";
 import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 import {convertTextToKLNCharset} from "@klncore/data/Text";
 import {buildIcao, buildIcaoStruct, isUserWaypoint, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 
 type VorPageTypes = {
@@ -176,7 +177,7 @@ export class VorPage extends WaypointPage<VorFacility> {
         const facility = unpackFacility(this.facility);
         if (facility) {
             const activeWpt = this.props.memory.navPage.activeWaypoint.getActiveWpt();
-            if (activeWpt !== null && ICAO.valueEquals(activeWpt.icaoStruct, facility.icaoStruct)) {
+            if (activeWpt !== null && sameWaypoint(activeWpt.icaoStruct, facility.icaoStruct)) {
                 this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "IN ACT LIST");
                 this.children.get("magvar").setValue(-facility.magneticVariation); // C-1: the stored variation stays, so the field shows it again
                 return;

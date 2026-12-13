@@ -36,6 +36,7 @@ import {NavGps} from "./NavSensors";
 import {NavState} from "../NavState";
 import {buildIcaoWithAirport, isCodedTerminalIntersection} from "./IcaoBuilder";
 import {ArcData} from "../flightplan/ArcData";
+import {sameWaypoint, waypointKey} from "./WaypointIdentity";
 
 /** #409 KLN 90B 6-22, figure 6-35: an entry of the APT 7 runway list */
 export interface RunwayChoice {
@@ -69,7 +70,7 @@ export class SidStar {
 
     public static hasDuplicates(fplLegs: KLNFlightplanLeg[], procedureLegs: KLNFlightplanLeg[]): boolean {
         for (const fplLeg of fplLegs) {
-            if (procedureLegs.some(leg => ICAO.valueEquals(leg.wpt.icaoStruct, fplLeg.wpt.icaoStruct))) {
+            if (procedureLegs.some(leg => sameWaypoint(leg.wpt.icaoStruct, fplLeg.wpt.icaoStruct))) {
                 return true;
             }
         }
@@ -410,8 +411,8 @@ export class SidStar {
                 const next = legs[i + 1];
                 const bothAreAF = leg.type === LegType.AF && next.type === LegType.AF && SidStar.sameArc(leg, next); //The KLN does not support step down fixes. We merge multiple arcs of one navaid and radius (#131)
 
-                const nextIsSameWpt = ICAO.valueEquals(next.fixIcaoStruct, leg.fixIcaoStruct);
-                const isAlreadyLastInList = filtered.length > 0 && ICAO.valueEquals(filtered[filtered.length - 1].fixIcaoStruct, leg.fixIcaoStruct);
+                const nextIsSameWpt = sameWaypoint(next.fixIcaoStruct, leg.fixIcaoStruct);
+                const isAlreadyLastInList = filtered.length > 0 && sameWaypoint(filtered[filtered.length - 1].fixIcaoStruct, leg.fixIcaoStruct);
                 if (!bothAreAF && !nextIsSameWpt && !isAlreadyLastInList) { //We prefer the following WPT, because those might be holds
                     let modifiedLeg = leg;
                     if (i > 0) {
@@ -475,7 +476,7 @@ export class SidStar {
      * @return what is still waiting for its kept leg
      */
     private keepObsOfDroppedLeg(obsAtNextKept: FlightPlanLeg | null, leg: FlightPlanLeg, modifiedLeg: FlightPlanLeg, askObsLegs: Set<FlightPlanLeg>): FlightPlanLeg | null {
-        if (obsAtNextKept === null || !ICAO.valueEquals(obsAtNextKept.fixIcaoStruct, leg.fixIcaoStruct)) {
+        if (obsAtNextKept === null || !sameWaypoint(obsAtNextKept.fixIcaoStruct, leg.fixIcaoStruct)) {
             return obsAtNextKept;
         }
         askObsLegs.add(modifiedLeg);
@@ -499,7 +500,7 @@ export class SidStar {
      * Arcs of another radius stay two arcs.
      */
     private static sameArc(a: FlightPlanLeg, b: FlightPlanLeg): boolean {
-        return ICAO.valueEquals(a.originIcaoStruct, b.originIcaoStruct) && Math.abs(a.rho - b.rho) <= UnitType.NMILE.convertTo(0.1, UnitType.METER);
+        return sameWaypoint(a.originIcaoStruct, b.originIcaoStruct) && Math.abs(a.rho - b.rho) <= UnitType.NMILE.convertTo(0.1, UnitType.METER);
     }
 
     /**
@@ -535,7 +536,7 @@ export class SidStar {
      * @private
      */
     private addArcInfoIfPrevIsSame(prevLeg: FlightPlanLeg, currentLeg: FlightPlanLeg): FlightPlanLeg {
-        if (!ICAO.valueEquals(prevLeg.fixIcaoStruct, currentLeg.fixIcaoStruct) || prevLeg.type !== LegType.AF) {
+        if (!sameWaypoint(prevLeg.fixIcaoStruct, currentLeg.fixIcaoStruct) || prevLeg.type !== LegType.AF) {
             return currentLeg;
         }
 
@@ -658,9 +659,9 @@ export class SidStar {
         return kept.map(leg => {
             const askObs = this.shouldAskObs(leg.type) || askObsLegs.has(leg);
             const arc = leg.type === LegType.AF
-                ? [ICAO.getUid(leg.originIcaoStruct), leg.rho, leg.course, leg.theta, leg.turnDirection, iafArcLegs.has(leg)].join(",")
+                ? [waypointKey(leg.originIcaoStruct), leg.rho, leg.course, leg.theta, leg.turnDirection, iafArcLegs.has(leg)].join(",")
                 : "";
-            return [ICAO.getUid(leg.fixIcaoStruct), arc, askObs, leg.flyOver || askObs, this.getKLNFixType(leg)].join(";");
+            return [waypointKey(leg.fixIcaoStruct), arc, askObs, leg.flyOver || askObs, this.getKLNFixType(leg)].join(";");
         }).join("/");
     }
 

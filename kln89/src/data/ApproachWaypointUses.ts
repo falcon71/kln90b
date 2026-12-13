@@ -1,5 +1,6 @@
-import {Facility, ICAO} from "@microsoft/msfs-sdk";
+import {Facility} from "@microsoft/msfs-sdk";
 import {Flightplan, KLNFixType, KLNLegType} from "@klncore/data/flightplan/Flightplan";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 /** The label of a use, as the program shows it on the use page (the KLN 89 trainer, 2026-12-10) */
 export type WaypointUseLabel = 'IAF' | 'FAF' | 'MAP' | 'MAHP' | 'SID' | 'STAR' | 'En Route';
@@ -34,7 +35,7 @@ const FIX_TYPE_LABELS: readonly [KLNFixType, WaypointUseLabel][] = [
  */
 export function approachWaypointUses(fpl0: Flightplan, facility: Facility): WaypointUse[] {
     const legs = fpl0.getLegs();
-    const isFix = (i: number) => ICAO.valueEquals(legs[i].wpt.icaoStruct, facility.icaoStruct);
+    const isFix = (i: number) => sameWaypoint(legs[i].wpt.icaoStruct, facility.icaoStruct);
     const uses: WaypointUse[] = [];
     for (const [fixType, label] of FIX_TYPE_LABELS) {
         for (let i = 0; i < legs.length; i++) {

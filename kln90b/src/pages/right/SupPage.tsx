@@ -29,6 +29,7 @@ import {TickController} from "@klncore/TickController";
 import {buildIcao, buildIcaoStruct, isUserWaypoint, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
 import type {MainPage} from "../MainPage";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 
 type SupPageTypes = {
@@ -134,7 +135,7 @@ export class SupPage extends WaypointPage<UserFacility> {
         const pageBelow = "getRightPage" in mainPage ? (mainPage as MainPage).getRightPage() : null;
         const newReferenceWaypoint = pageBelow !== null && "newReferenceWaypoint" in pageBelow ? (pageBelow as { newReferenceWaypoint: Facility | null }).newReferenceWaypoint : null;
         this.showsStoredReference = "callingEditor" in props && facility !== null && newReferenceWaypoint !== null
-            && ICAO.valueEquals(newReferenceWaypoint.icaoStruct, facility.icaoStruct);
+            && sameWaypoint(newReferenceWaypoint.icaoStruct, facility.icaoStruct);
 
         if (this.activeIdx !== -1 || this.onCreated !== null) {
             this.children.get("sup").setReadonly(true);

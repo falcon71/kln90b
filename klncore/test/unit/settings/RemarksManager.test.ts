@@ -5,7 +5,7 @@ import {UserMemoryLostEvent} from '../../../src/PowerEvent';
 import {ActualFacilityClient, KLNFacilityLoader} from '../../../src/data/navdata/KLNFacilityLoader';
 import {KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
 import {MemoryFacilityClient} from '../../../testing/navdata/MemoryFacilityClient';
-import {airport} from '../../../testing/navdata/builders';
+import {airport, userAirport} from '../../../testing/navdata/builders';
 
 // Persisted user data, docs/architecture.md Core 7: an airport's remarks are stored in the slots rmk0 to rmk99. The
 // setting remarkFormat names the slots' format (#562): 0, the versions before, is the ident (padded to 4 characters)
@@ -30,7 +30,7 @@ const remarkSettings = buildSlots(bus, NUM_REMARKS);
 const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
 const formatSetting = remarkSettings.getSetting('remarkFormat');
 
-/** The ICAO of a database airport of the ident, as the sim and the navdata builders give it: no region */
+/** The ICAO of a database airport of the ident, as the ident search and the navdata builders give it: no region. A load gives the airport's own region (`K1`), sim 2026-12-13 */
 const apt = (ident: string): IcaoValue => ICAO.value('A', '', '', ident);
 /** The idents of the waypoints with remarks, in the manager's order */
 const idents = (manager: RemarksManager): string[] => manager.getWaypointsWithRemarks().map(icao => icao.ident);
@@ -143,6 +143,72 @@ describe('remarks of two airports of one ident (#562)', () => {
 
         reloaded.deleteRemarks(user);
         expect(reloaded.getWaypointsWithRemarks()).toEqual([apt('KAAA')]);
+    });
+});
+
+// #596: one database airport arrives with an empty region (ident search) and with its own (a load); the remark is one
+describe('remarks of one airport in both region forms (#596)', () => {
+    const k1 = ICAO.value('A', 'K1', '', 'KAAA');
+    const lines: [string, string, string] = ['LINE1      ', 'LINE2      ', 'LINE3      '];
+    const newManager = () => new RemarksManager(bus, remarkSettings, {slotCount: NUM_REMARKS, lineLength: 11});
+
+    it('finds the converted remark of a format-0 slot by the airport as the sim loads it', async () => {
+        formatSetting.set(0);
+        setSlot(0, 'KAAALINE1      LINE2      LINE3      ');
+        const manager = newManager();
+
+        await manager.migrate(loaderWith(airport('KAAA', 47, 8)));
+
+        expect(manager.getRemarks(k1)).toEqual(lines);
+        expect(slot(0)).toBe('A          KAAA    LINE1      LINE2      LINE3      ');
+    });
+
+    it('finds a remark saved with the region by the airport without it, and the reverse', () => {
+        const manager = newManager();
+        manager.saveRemarks(k1, lines);
+        expect(manager.getRemarks(apt('KAAA'))).toEqual(lines);
+        expect(manager.hasRemarks(apt('KAAA'))).toBe(true);
+        expect(slot(0)).toBe('A          KAAA    LINE1      LINE2      LINE3      ');
+        manager.deleteRemarks(apt('KAAA'));
+        expect(manager.hasRemarks(k1)).toBe(false);
+
+        manager.saveRemarks(apt('KAAA'), lines);
+        expect(manager.getRemarks(k1)).toEqual(lines);
+        expect(manager.hasRemarks(k1)).toBe(true);
+        manager.deleteRemarks(k1);
+        expect(manager.hasRemarks(apt('KAAA'))).toBe(false);
+        expect(manager.getWaypointsWithRemarks()).toEqual([]);
+    });
+
+    it('finds a format-2 slot written with the region by the airport without it', () => {
+        setSlot(0, ICAO.valueToStringV2(k1) + lines.join(''));
+
+        const manager = newManager();
+
+        expect(manager.getRemarks(apt('KAAA'))).toEqual(lines);
+        expect(manager.hasRemarks(apt('KAAA'))).toBe(true);
+        expect(manager.getWaypointsWithRemarks()).toEqual([apt('KAAA')]);
+    });
+
+    it('keeps the lower slot when two slots are one airport, and counts one remark', () => {
+        setSlot(0, ICAO.valueToStringV2(k1) + lines.join(''));
+        setSlot(1, v2('KAAA') + 'OTHER      OTHER      OTHER      ');
+
+        const manager = newManager();
+
+        expect(manager.getRemarks(apt('KAAA'))).toEqual(lines);
+        expect(manager.getWaypointsWithRemarks()).toHaveLength(1);
+    });
+
+    it('keeps the remark of a user airport apart from that of the database airport of its ident', () => {
+        const manager = newManager();
+        const user = ICAO.value('A', 'XX', '', 'KAAA');
+        manager.saveRemarks(user, ['USER       ', '           ', '           ']);
+        manager.saveRemarks(k1, lines);
+
+        expect(manager.getRemarks(user)).toEqual(['USER       ', '           ', '           ']);
+        expect(manager.getRemarks(apt('KAAA'))).toEqual(lines);
+        expect(newManager().getWaypointsWithRemarks()).toHaveLength(2);
     });
 });
 
@@ -674,6 +740,21 @@ describe('remarks of waypoints that no longer exist (#563)', () => {
         expect(published).toEqual([v2('KZZZ')]);
         expect(idents(manager)).toEqual(['KAAA']);
         expect(slot(0)).toBe(v2('KAAA') + lines.join(''));
+        expect(slot(1)).toBe('');
+    });
+
+    it('dropMissing drops the database airport of an ident whose database airport is gone, keeps the user airport (#596)', async () => {
+        const manager = newManager();
+        const userIcao = ICAO.value('A', 'XX', '', 'KAAA');
+        manager.saveRemarks(apt('KAAA'), lines);
+        manager.saveRemarks(userIcao, lines);
+        repo.add(userAirport('KAAA', 47, 8));
+
+        await manager.dropMissing(loaderWith(), repo);
+
+        expect(manager.hasRemarks(apt('KAAA'))).toBe(false);
+        expect(manager.hasRemarks(userIcao)).toBe(true);
+        expect(slot(0)).toBe(ICAO.valueToStringV2(userIcao) + lines.join(''));
         expect(slot(1)).toBe('');
     });
 

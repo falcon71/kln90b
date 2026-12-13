@@ -8,6 +8,7 @@ import {StatusLineMessage} from "../../controls/StatusLine";
 import {WaypointDeleteListItem} from "../../controls/WaypointDeleteListItem";
 import {IcaoFixedLength} from "../../data/navdata/IcaoFixedLength";
 import {findUsageInFlightplans} from "@klncore/data/flightplan/FlightplanEdit";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 
 type Oth3PageTypes = {
@@ -137,7 +138,7 @@ export class Oth3Page extends SixLineHalfPage {
 
     private beforeDeleteFacility(facility: Facility): StatusLineMessage | null {
         const activeWpt = this.props.memory.navPage.activeWaypoint.getActiveWpt();
-        if (activeWpt !== null && ICAO.valueEquals(activeWpt.icaoStruct, facility.icaoStruct)) {
+        if (activeWpt !== null && sameWaypoint(activeWpt.icaoStruct, facility.icaoStruct)) {
             return "ACTIVE WPT";
         } else if (findUsageInFlightplans(facility.icaoStruct, this.props.memory.fplPage.flightplans) !== null) {
             return "USED IN FPL";

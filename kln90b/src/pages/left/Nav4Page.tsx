@@ -1,4 +1,4 @@
-import {Facility, FSComponent, ICAO, VNode} from '@microsoft/msfs-sdk';
+import {Facility, FSComponent, VNode} from '@microsoft/msfs-sdk';
 import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, PageSide, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
@@ -9,6 +9,7 @@ import {WaypointEditor} from "../../controls/editors/WaypointEditor";
 import {Nav4AngleFieldset, VnavDistanceFieldset} from "../../controls/selects/VnavFieldsets";
 import {VnavState} from "../../services/Vnav";
 import {StatusLineMessageEvents} from "../../controls/StatusLine";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 
 type Nav4PageTypes = {
@@ -147,7 +148,7 @@ abstract class Nav4Page extends SixLineHalfPage {
         }
         //Only a different waypoint cancels VNAV; the same one entered again keeps it (#73)
         const current = this.props.vnav.getVnavWaypoint();
-        const same = current !== null && ICAO.valueEquals(wpt.icaoStruct, current.icaoStruct);
+        const same = current !== null && sameWaypoint(wpt.icaoStruct, current.icaoStruct);
         this.props.memory.navPage.nav4VnavWpt = wpt;
         if (!same) {
             this.props.vnav.disarmVnav();

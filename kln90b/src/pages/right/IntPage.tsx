@@ -29,6 +29,7 @@ import {ActiveArrow} from "../../controls/displays/ActiveArrow";
 import {TextDisplay} from "../../controls/displays/TextDisplay";
 import {buildIcao, buildIcaoStruct, isCodedTerminalIntersection, isUserWaypoint, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 import {KLNMagvar} from "@klncore/data/navdata/KLNMagvar";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 
 type IntPageTypes = {
@@ -148,7 +149,7 @@ export class IntPage extends WaypointPage<IntersectionFacility | RunwayFacility>
     private hasTerminalLetter(facility: Facility): boolean {
         const fplIdx = this.getActiveArrowFplIdx(); //the page's idx counts the Direct To as 0
         const leg = fplIdx === null ? undefined : this.props.memory.fplPage.flightplans[0].getLegs()[fplIdx];
-        if (leg !== undefined && leg.arcData !== undefined && ICAO.valueEquals(leg.wpt.icaoStruct, facility.icaoStruct)) {
+        if (leg !== undefined && leg.arcData !== undefined && sameWaypoint(leg.wpt.icaoStruct, facility.icaoStruct)) {
             return leg.arcData.entryTerminal;
         }
         return isCodedTerminalIntersection(facility.icaoStruct);

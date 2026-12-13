@@ -3,6 +3,7 @@ import {
     IntersectionFacility, LegType, NearestSearchResults, UnitType, VorFacility,
 } from '@microsoft/msfs-sdk';
 import {distanceToBoxNm} from './geometry';
+import {isUserWaypoint} from '../../src/data/navdata/IcaoBuilder';
 
 const SEARCH_TYPES: Partial<Record<FacilitySearchType, FacilityType[]>> = {
     [FacilitySearchType.Airport]: [FacilityType.Airport],
@@ -280,7 +281,9 @@ export class MemoryFacilityClient {
         return Promise.resolve(this.all()
             .filter(f => f.icaoStruct.ident.startsWith(ident))
             .filter(f => types === undefined || types.includes(ICAO.getFacilityTypeFromValue(f.icaoStruct)))
-            .map(f => f.icaoStruct)
+            // The sim's ident search returns an airport with an empty region, a load the airport's own (2026-12-13)
+            .map(f => ICAO.getFacilityTypeFromValue(f.icaoStruct) === FacilityType.Airport && !isUserWaypoint(f)
+                ? ICAO.value('A', '', f.icaoStruct.airport, f.icaoStruct.ident) : f.icaoStruct)
             .sort((a, b) => a.ident.localeCompare(b.ident))
             .slice(0, maxItems));
     }

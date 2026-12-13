@@ -1,4 +1,4 @@
-import {FSComponent, ICAO, VNode} from "@microsoft/msfs-sdk";
+import {FSComponent, VNode} from "@microsoft/msfs-sdk";
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
 import {CursorController} from "./CursorController";
@@ -11,6 +11,7 @@ import {
     rangeDistance,
 } from "../data/FuelPlanning";
 import {row} from "./AirdataPages";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 /** The cells of a page row */
 const ROW = 16;
@@ -41,7 +42,7 @@ function destinationRow(props: PageProps): string {
         return row('', [1, '-----'], [ROW - unit.length, unit]);
     }
     const active = activeWaypoint.getActiveWpt();
-    const isActive = active !== null && ICAO.valueEquals(destination.icaoStruct, active.icaoStruct);
+    const isActive = active !== null && sameWaypoint(destination.icaoStruct, active.icaoStruct);
     return row('', [0, isActive ? ACTIVE_ARROW : ' '], [1, destination.icaoStruct.ident], [ROW - unit.length, unit]);
 }
 

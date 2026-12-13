@@ -12,6 +12,7 @@ import {DOT_HEIGHT_PX, DOT_WIDTH_PX, PAGE_AREA_COLUMN} from "../../Screen";
 import {DotPainter} from "./DotPainter";
 import {plotAreaOutline} from "./SuaOutline";
 import MAP_GLYPH_TABLE from "../../../font/map.glyphs";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 /**
  * The pictures of the map's symbols and labels, from font/map.glyphs, parsed once when the instrument loads. A picture
@@ -451,14 +452,14 @@ export class Nav4Map {
             return true;
         }
         const target = this.props.memory.nav.activeWaypoint.getActiveWpt();
-        return target !== null && ICAO.valueEquals(target.icaoStruct, icao);
+        return target !== null && sameWaypoint(target.icaoStruct, icao);
     }
 
     /** Whether one of the first `count` waypoints of FPL 0 is the waypoint */
     private isBefore(icao: IcaoValue, count: number): boolean {
         const legs = this.props.memory.flightplans[0].getLegs();
         for (let i = 0; i < count; i++) {
-            if (ICAO.valueEquals(legs[i].wpt.icaoStruct, icao)) {
+            if (sameWaypoint(legs[i].wpt.icaoStruct, icao)) {
                 return true;
             }
         }
