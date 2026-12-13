@@ -2928,3 +2928,27 @@ maintainer's library, `2026-12-13/msa-grid/`)
   leg reach 3200 ft, and 3500 ft is the cell N41-42 W87-88, 13 NM south of OBK.
 - Left behind: running maximized on ALT 1 with the cursor on the barometer, Direct To BAE active, SET 1 at
   N 43°55.10' W 84°53.20', GS 0, HDG 161.
+
+**2026-12-13, APT 5 of an airport without comm frequencies (#598)** (a check of about 3 hours on the KLN 89 trainer,
+with modified copies of its data base; the VM was not started, stopped, reset or paused, the trainer was relaunched for
+each data base; screenshots in the maintainer's library, `2026-12-13/apt5-no-freq/`)
+- **The trainer's data base can be modified.** Its `C_NAVDB.DAT` holds a block checksum, as the KLN 89B data card does;
+  a file edited without updating it is refused after the initialization page with `Data Base Error` / `Not Usable` /
+  `Change or Reload DB`. With the checksum updated the trainer starts normally (`OSHKOSH DEMO` / `Data Base` /
+  `Expired 03 MAR 1997`) and uses the edit: with every Grid MORA cell of N43 to N45 between W60 and W90 set to 9900 ft,
+  ALT 1 at N 43°55.10' W 84°53.20' showed `MSA 9900ft` (4100 ft with the original). How to build such files and the
+  rules for using them are in Claude's local notes (root CLAUDE.md, "Modified trainer data bases"); the decoded data
+  stays outside the repository.
+- **No frequencies:** with the frequency list of Y72 (BLOYER) removed, APT 5 of Y72 showed, from the page area's first
+  cell: ` Y72` / `  COMM Freq` / `  Data Not` / `  Available`, page id `APT 5` without `+`. With the original data base
+  the same page shows `MCOM 122.90` / `CTAF 122.90` / `PCL 122.90`. The trainer's program draws the three texts in rows
+  1 to 3 whenever the airport's frequency list is empty. Our APT 5 draws blank rows there (#598).
+- One frequency of the data base can fill up to three rows: its type with the frequency, then `CTAF` and `PCL` with the
+  same frequency when the entry is marked as the CTAF or as carrying pilot-controlled lighting (Y72 above; also Y78
+  `UNIC` / `CTAF` / `PCL 122.80`).
+- An airport's list ends at an entry marked as its last, not at the next airport's list: emptying Y72's list by
+  pointing it at the next airport's entries made Y72 show the next airport's frequency. An airport without
+  frequencies has no list at all.
+- Left behind: the original data base restored and checked byte for byte; running maximized on APT 5 of Y72, which
+  shows its original frequency; the modified files and their index in `C:\kln89sim\Modified DBs\`; the VM's second
+  DVD drive empty again.

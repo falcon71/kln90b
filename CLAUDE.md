@@ -121,6 +121,19 @@ npm test -w klncore         # one project (klncore | kln90b | kln89); the same w
   `docs/kln89-trainer-data/<date>/`. **Its screenshots never go into the repository** (the maintainer, 2026-12-06):
   they go to the maintainer's local library of trainer screenshots, one folder per date and check, which Claude's local
   memory names, and a report names them by their file names there.
+- **Modified trainer data bases** (the maintainer, 2026-12-13). The trainer's data base (`C:\kln89sim\C_NAVDB.DAT` in
+  the VM) can be decrypted, edited and written back, to test a case the demo data lacks. The tools and the format
+  notes are local, outside the repository, and Claude's local memory names where they are. Each one builds a file from
+  a read-only copy of the original. The rules for every session:
+    - **Save every modified file in the VM** in `C:\kln89sim\Modified DBs\`, under a unique 8.3 name. Add its entry
+      to `readme.txt` there: what changed, why, which script built it and what the trainer showed. The readme is the
+      index, so that a later session can reuse the file.
+    - **Restore the original at the end of the session** from `C:\kln89sim\DB Backup\C_NAVDB.DAT`, and check it with
+      `fc /b`.
+    - **Never commit decoded data, a modified data base or the cipher code.** The data is Jeppesen/AlliedSignal's.
+      The cipher comes from a third-party tool under a non-commercial license.
+    - Getting a file into the VM means mounting an ISO in its empty DVD drive. That changes the VM's settings, so
+      ask the maintainer first, unless they have granted VM access for the session.
 - **Tick cost is the sim's frame time.** The sim stalls while instrument JS runs, so a long calculation tick is a
   freeze the pilot feels. Users run much slower PCs than the maintainer's, and Xbox Series S and PlayStation, none of
   which can be measured. The working bar: the worst case of one tick's work, assumed 10× slower than Node on the
