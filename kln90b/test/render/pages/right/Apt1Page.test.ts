@@ -2,7 +2,8 @@ import {describe, expect, it, vi} from 'vitest';
 import {AirportFacility, AirportPrivateType, BoundaryType, RunwayLightingType} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, NEAREST_SEARCH_WAIT_MS, settle} from '../../../harness/boot';
 import {Screen} from '../../../harness/render/screen';
-import {airport, intersection, ndb, vor} from '@klncore/testing/navdata/builders';
+import {airport, intersection, ndb, userAirport, vor} from '@klncore/testing/navdata/builders';
+import {collectStatusMessages} from '../../../harness/statusLine';
 import {airspace} from '@klncore/testing/navdata/airspaces';
 import {savedFlightplan, storedSetting} from '../../../harness/storage';
 
@@ -761,5 +762,35 @@ describe('APT 1 page creating a user airport', () => {
         await unit.panel.ent();
 
         expect(Screen.read().status().mode).toBe('ENT LAT/LON');
+    });
+});
+
+// #564, 3-21 and C-1: a user airport of a database airport's ident is another waypoint. The maintainer's rule: the page
+// lists the first one and the second is reached by scanning
+describe('APT 1 page with a user airport of a database airport\'s ident (#564)', () => {
+    it('shows the database airport with DUP IDENT, and a scan step reaches the user airport and back (3-21, C-1)', async () => {
+        const unit = await bootUnit({
+            facilities: [airport('KAAA', 47.1, 8.0, {name: 'DATABASE FIELD'}), airport('KBBB', 47.3, 8.0)],
+            position: {lat: 47.0, lon: 8.0},
+        });
+        await unit.panel.selectPage('R', 'APT 1');
+        unit.props.facilityRepository.add(userAirport('KAAA', 47.5, 8.0, {name: 'USER FIELD'}));
+        await settle(unit);
+        await unit.panel.cursor('R');
+        const messages = collectStatusMessages(unit);
+
+        await unit.panel.enterIdent('R', 'KAAA');
+        expect(Screen.read().rows('R').slice(0, 2)).toEqual([' KAAA      ', 'DATABASE FI']);
+        expect(messages).toEqual(['DUP IDENT']);
+        await unit.panel.cursor('R');
+        await unit.panel.scan();
+
+        await unit.panel.inner('R', 1);
+        await vi.advanceTimersByTimeAsync(400);
+        expect(Screen.read().rows('R').slice(0, 2)).toEqual([' KAAA      ', 'USER FIELD ']);
+
+        await unit.panel.inner('R', -1);
+        await vi.advanceTimersByTimeAsync(400);
+        expect(Screen.read().rows('R').slice(0, 2)).toEqual([' KAAA      ', 'DATABASE FI']);
     });
 });

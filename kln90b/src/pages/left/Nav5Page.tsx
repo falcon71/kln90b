@@ -1,4 +1,4 @@
-import {FSComponent, GeoPoint, ICAO, UnitType, UserSetting, VNode} from '@microsoft/msfs-sdk';
+import {FSComponent, GeoPoint, UnitType, UserSetting, VNode} from '@microsoft/msfs-sdk';
 import {SixLineHalfPage} from "../FiveSegmentPage";
 import {PageProps, UIElementChildren} from "../Page";
 import {CursorController} from "../CursorController";
@@ -13,6 +13,7 @@ import {KLNFixType, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan"
 import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
 import {NauticalMiles} from "@klncore/data/Units";
 import {knownMapRange, MAP_RANGES} from "../../data/MapRanges";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 type Nav5PageTypes = {
     canvas: Canvas,
@@ -223,7 +224,7 @@ export class Nav5Page extends SixLineHalfPage {
             const leg = legs[i];
             const nextLeg = legs[i + 1];
 
-            if (nextLeg === undefined || !ICAO.valueEquals(leg.wpt.icaoStruct, nextLeg.wpt.icaoStruct)) { //Don't draw the same waypoint twice
+            if (nextLeg === undefined || !sameWaypoint(leg.wpt.icaoStruct, nextLeg.wpt.icaoStruct)) { //Don't draw the same waypoint twice
                 ctx.drawIcon(leg.wpt, (i + 1).toString());
             }
         }

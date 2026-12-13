@@ -31,6 +31,7 @@ import {SuperNav5DirectToSelector} from "../../controls/selects/SuperNav5DirectT
 import {NauticalMiles} from "@klncore/data/Units";
 import {MAP_RANGES} from "../../data/MapRanges";
 import type {FlightPlanWaypint} from "../../controls/FlightplanList";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 /** 3-38: an airport's runways with two ends, and the index of the longest of them */
 interface RunwayDiagram {
@@ -346,7 +347,7 @@ export class SuperNav5Page extends SevenLinePage {
     private flightplanWaypointsDrawn(legs: KLNFlightplanLeg[]): KLNFlightplanLeg[] {
         this.planWaypoints.length = 0;
         for (let i = 0; i < legs.length; i++) {
-            if (i + 1 >= legs.length || !ICAO.valueEquals(legs[i].wpt.icaoStruct, legs[i + 1].wpt.icaoStruct)) {
+            if (i + 1 >= legs.length || !sameWaypoint(legs[i].wpt.icaoStruct, legs[i + 1].wpt.icaoStruct)) {
                 this.planWaypoints.push(legs[i]);
             }
         }
@@ -409,15 +410,15 @@ export class SuperNav5Page extends SevenLinePage {
      */
     private drawStar(ctx: CoordinateMapDrawContext, star: Facility, legs: KLNFlightplanLeg[]) {
         ctx.drawIcon(star, "%");
-        if (!legs.some(leg => ICAO.valueEquals(leg.wpt.icaoStruct, star.icaoStruct))) {
+        if (!legs.some(leg => sameWaypoint(leg.wpt.icaoStruct, star.icaoStruct))) {
             ctx.drawLabel(star, star.icaoStruct.ident, "%");
         }
     }
 
     /** Whether the airport is drawn as a nearest airport: not when FPL 0 or the star draws it already (#499) */
     private isNearestAirportDrawn(airport: AirportFacility, legs: KLNFlightplanLeg[], star: Facility | null): boolean {
-        return !legs.some(leg => ICAO.valueEquals(leg.wpt.icaoStruct, airport.icaoStruct))
-            && (star === null || !ICAO.valueEquals(star.icaoStruct, airport.icaoStruct));
+        return !legs.some(leg => sameWaypoint(leg.wpt.icaoStruct, airport.icaoStruct))
+            && (star === null || !sameWaypoint(star.icaoStruct, airport.icaoStruct));
     }
 
     /**
@@ -517,8 +518,8 @@ export class SuperNav5Page extends SevenLinePage {
             //3-37, figures 3-121 and 3-122, #233: a waypoint of FPL 0 is drawn and labeled once, by the flight plan, as
             //drawAirports does for airports, and the active waypoint outside FPL 0 once, as the star (#499). By ICAO: the
             //plan and the nearest list load their facilities separately
-            if (legs.some(leg => ICAO.valueEquals(leg.wpt.icaoStruct, wpt.facility.icaoStruct))
-                || (star !== null && ICAO.valueEquals(star.icaoStruct, wpt.facility.icaoStruct))) {
+            if (legs.some(leg => sameWaypoint(leg.wpt.icaoStruct, wpt.facility.icaoStruct))
+                || (star !== null && sameWaypoint(star.icaoStruct, wpt.facility.icaoStruct))) {
                 continue;
             }
             ctx.drawIcon(wpt.facility, icon);

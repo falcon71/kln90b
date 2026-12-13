@@ -1,4 +1,4 @@
-import {Facility, FSComponent, GeoPoint, ICAO, LatLonInterface, NodeReference, UnitType, VNode} from "@microsoft/msfs-sdk";
+import {Facility, FSComponent, GeoPoint, LatLonInterface, NodeReference, UnitType, VNode} from "@microsoft/msfs-sdk";
 import {TickController} from "@klncore/TickController";
 import {PageProps, UIElementChildren} from "./Page";
 import {FourLinePage} from "./FourLinePage";
@@ -22,6 +22,7 @@ import {Nav4Row3Field} from "../controls/Nav4Row3Field";
 import {Nav4Menu} from "./Nav4Menu";
 import {CursorLook, showFieldLook} from "../controls/FieldLook";
 import type {Nav4Orientation} from "../settings/KLN89BUserSettings";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 /**
  * The map is computed every fourth display tick: once per calculation tick of 1 s (design of session 12, section 8.5).
@@ -577,10 +578,10 @@ export class Nav4Page extends FourLinePage {
         if (scanned.fplIdx === null) {
             const target = active.getActiveWpt();
             valid = active.getActiveFplIdx() === -1 && target !== null
-                && ICAO.valueEquals(target.icaoStruct, scanned.facility.icaoStruct);
+                && sameWaypoint(target.icaoStruct, scanned.facility.icaoStruct);
         } else {
             const leg = active.fpl0.getLegs()[scanned.fplIdx];
-            valid = leg !== undefined && ICAO.valueEquals(leg.wpt.icaoStruct, scanned.facility.icaoStruct);
+            valid = leg !== undefined && sameWaypoint(leg.wpt.icaoStruct, scanned.facility.icaoStruct);
         }
         if (!valid) {
             this.scanned = this.activeEntry();

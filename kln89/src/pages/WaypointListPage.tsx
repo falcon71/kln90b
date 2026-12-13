@@ -5,6 +5,7 @@ import {FourLinePage} from "./FourLinePage";
 import {CursorController, EnterResult, Field} from "./CursorController";
 import {CursorLook, showFieldLook} from "../controls/FieldLook";
 import {ScratchpadMessage, showScratchpad} from "../controls/StatusColumn";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 /** The rows of entries under the header */
 const VISIBLE_ROWS = 3;
@@ -114,7 +115,7 @@ class ListRow implements Field {
      */
     public follow(): void {
         const entry = this.entry();
-        if (this.asked !== null && (entry === null || !ICAO.valueEquals(entry, this.asked))) {
+        if (this.asked !== null && (entry === null || !sameWaypoint(entry, this.asked))) {
             this.drop();
         }
     }

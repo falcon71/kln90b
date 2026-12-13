@@ -3,7 +3,8 @@ import {EventBus, Facility, FacilityType, ICAO, UnitType, UserFacility, UserFaci
 import {
     FacilityRepositorySyncData, FacilityRepositorySyncType, KLNFacilityRepository,
 } from '../../../../src/data/navdata/KLNFacilityRepository';
-import {vor} from '../../../../testing/navdata/builders';
+import {waypointKey} from '../../../../src/data/navdata/WaypointIdentity';
+import {userAirport, vor} from '../../../../testing/navdata/builders';
 import {clearStatic} from '../../../../testing/sim/staticCaches';
 
 /** The limit the KLN 90B passes; the tests below name it as 250 */
@@ -155,6 +156,38 @@ describe('KLNFacilityRepository add, update and remove', () => {
         expect(repo.get(ICAO.value('V', 'K1', '', 'ABC'))).toBeUndefined();
         expect(repo.get(ICAO.value('N', 'XX', '', 'ABC'))).toBeUndefined();
         expect(repo.get(ICAO.value('V', 'XX', '', 'ABC'))?.lat).toBe(47);
+    });
+});
+
+// #564: a user airport and the database airport of its ident are two waypoints
+describe('KLNFacilityRepository user airport and database airport of one ident (#564)', () => {
+    const dbIcao = ICAO.value('A', '', '', 'KAAA');
+
+    it('finds the user airport only by its user region', () => {
+        const user = userAirport('KAAA', 10, 8);
+        repo.add(user);
+
+        expect(repo.get(ICAO.value('A', '', '', 'KAAA'))).toBeUndefined();
+        expect(repo.get(ICAO.value('A', 'K1', '', 'KAAA'))).toBeUndefined();
+        expect(repo.get(ICAO.value('A', 'XX', '', 'KAAA'))).toBe(user);
+    });
+
+    it('leaves the topics of the database airport alone when the user airport is replaced or goes', () => {
+        const user = userAirport('KAAA', 10, 8);
+        repo.add(user);
+        const received: string[] = [];
+        const sub = bus.getSubscriber<any>();
+        sub.on(`facility_changed_${waypointKey(dbIcao)}`).handle(() => received.push('changed'));
+        sub.on(`facility_removed_${waypointKey(dbIcao)}`).handle(() => received.push('removed'));
+        const own: string[] = [];
+        sub.on(`facility_changed_${waypointKey(user.icaoStruct)}`).handle(() => own.push('changed'));
+        sub.on(`facility_removed_${waypointKey(user.icaoStruct)}`).handle(() => own.push('removed'));
+
+        repo.add(userAirport('KAAA', 11, 8));
+        repo.remove(user.icaoStruct);
+
+        expect(received).toEqual([]);
+        expect(own).toEqual(['changed', 'removed']);
     });
 });
 

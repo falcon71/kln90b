@@ -1,7 +1,8 @@
-import {Facility, ICAO} from "@microsoft/msfs-sdk";
+import {Facility} from "@microsoft/msfs-sdk";
 import {CalcTickable} from "@klncore/TickController";
 import {NearestLists, NearestType} from "./NearestLists";
 import {VolatileMemory, WaypointPageState} from "../VolatileMemory";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 /**
  * The 1-based rank of the waypoint in the type's nearest list, by its ICAO, or null when the list does not hold it
@@ -12,7 +13,7 @@ import {VolatileMemory, WaypointPageState} from "../VolatileMemory";
 export function nearestRank(lists: NearestLists, type: NearestType, facility: Facility): number | null {
     const list = lists.list(type);
     for (let i = 0; i < list.length; i++) {
-        if (ICAO.valueEquals(list[i].facility.icaoStruct, facility.icaoStruct)) {
+        if (sameWaypoint(list[i].facility.icaoStruct, facility.icaoStruct)) {
             return i + 1;
         }
     }

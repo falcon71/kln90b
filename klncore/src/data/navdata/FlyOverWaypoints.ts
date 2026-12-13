@@ -1,4 +1,5 @@
 import {Facility, FacilityClient, FacilityType, FlightPlanLeg, ICAO, Procedure} from '@microsoft/msfs-sdk';
+import {sameWaypoint} from "./WaypointIdentity";
 
 function legsOf(procedure: Procedure): FlightPlanLeg[] {
     const legs = [...procedure.commonLegs];
@@ -42,7 +43,7 @@ export async function isSidStarFlyOver(fix: Facility, facilityLoader: FacilityCl
 
     for (const procedure of [...airport.departures, ...airport.arrivals]) {
         for (const leg of legsOf(procedure)) {
-            if (leg.flyOver && ICAO.valueEquals(leg.fixIcaoStruct, fix.icaoStruct)) {
+            if (leg.flyOver && sameWaypoint(leg.fixIcaoStruct, fix.icaoStruct)) {
                 return true;
             }
         }

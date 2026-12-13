@@ -13,6 +13,7 @@ import {nearestRank} from "../data/navdata/NearestStates";
 import {RankField} from "../controls/RankField";
 import {ACTIVE_ARROW} from "../data/Format";
 import {isFresh, loadListEntry, restoreSavedWaypoint} from "../data/LastWaypoints";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 type ScrollDirection = -1 | 1;
 
@@ -451,7 +452,7 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
         const shown = this.facility;
         const activeWaypoint = this.props.memory.nav.activeWaypoint;
         const active = activeWaypoint.getActiveWpt();
-        if (shown === null || active === null || !ICAO.valueEquals(shown.icaoStruct, active.icaoStruct)) {
+        if (shown === null || active === null || !sameWaypoint(shown.icaoStruct, active.icaoStruct)) {
             return false;
         }
         const act = this.act;
@@ -610,7 +611,7 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
         }
         if (rank === null) {
             const first = this.scanlist().start();
-            if (direction > 0 || list.length === 0 || first === null || !ICAO.valueEquals(this.scanStart(state), first)) {
+            if (direction > 0 || list.length === 0 || first === null || !sameWaypoint(this.scanStart(state), first)) {
                 return false;
             }
             this.showNearest(list[list.length - 1].facility as T);
@@ -631,7 +632,7 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
         if (first === null || shown === null) {
             return true;
         }
-        if (ICAO.valueEquals(first, shown.icaoStruct)) {
+        if (sameWaypoint(first, shown.icaoStruct)) {
             //The last rank is the first entry: the same waypoint, plain
             this.scanHandler.cancel();
             this.changeFacility(shown, shown.icaoStruct.ident);
@@ -660,10 +661,10 @@ export abstract class WaypointPage<T extends Facility> extends FourLinePage {
                 return;
             }
             const shown = this.facility;
-            if (shown !== null && ICAO.valueEquals(icao, shown.icaoStruct)) {
+            if (shown !== null && sameWaypoint(icao, shown.icaoStruct)) {
                 return; //The end of the list
             }
-            if (shown === null && ICAO.valueEquals(icao, start)) {
+            if (shown === null && sameWaypoint(icao, start)) {
                 return; //Nothing to step to from the typed ident
             }
             const facility = await this.props.facilityLoader.tryGetFacility(ICAO.getFacilityTypeFromValue(icao), icao);

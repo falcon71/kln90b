@@ -35,7 +35,7 @@ import {
     VorType,
 } from "@microsoft/msfs-sdk";
 import {KLNFacilityRepository, KLNRepoSearchableFacilityTypes} from "./KLNFacilityRepository";
-import {isCodedTerminalIntersection} from "./IcaoBuilder";
+import {isCodedTerminalIntersection, isUserWaypointIcao} from "./IcaoBuilder";
 
 /**
  * #542: the most results asked of the sim's ident search while looking past coded terminal intersections. The longest
@@ -454,6 +454,13 @@ export class KLNFacilityLoader implements FacilityClient {
         const repo = this.getFacilityFromRepo(type, icao);
         if (repo) {
             return Promise.resolve(repo);
+        }
+        // #564: a user airport lives in the repository alone. The sim ignores the region it is asked with and would
+        // answer a user airport's ICAO with the database airport of the ident (sim, 2026-12-13), so an ICAO of the user
+        // region that the repository does not have (a deleted user airport) is unknown. Only an airport's uid ignores
+        // the region; the sim rejects the ICAO of any other type in the user region by itself.
+        if (type === FacilityType.Airport && isUserWaypointIcao(icao)) {
+            return null;
         }
         // The database rejects for an ICAO it does not know, but the FacilityClient interface answers null.
         return this.actualFacilityLoader.getFacility(type, icao).catch(() => null);

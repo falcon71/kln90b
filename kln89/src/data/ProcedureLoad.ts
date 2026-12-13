@@ -5,6 +5,7 @@ import {deleteFrontLegs, procedureAirportIndex, roomSteps} from "@klncore/data/f
 import {OneTimeMessage} from "@klncore/data/MessageHandler";
 import {SidStar} from "@klncore/data/navdata/SidStar";
 import type {PageProps} from "../pages/Page";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 /** The event of a load of a procedure (loadApproach, loadSidStar) */
 export interface ProcedureLoadEvents {
@@ -34,7 +35,7 @@ const REDUNDANT_MESSAGE = ['Redundant WPTs In FPL', 'Edit Enroute WPTs', 'As Nec
 export function adjacentDuplicate(kept: KLNFlightplanLeg[], insertAt: number, legs: KLNFlightplanLeg[]): number | null {
     const before = kept[insertAt - 1];
     return before !== undefined && before.type === KLNLegType.USER && legs.length > 0
-    && ICAO.valueEquals(before.wpt.icaoStruct, legs[0].wpt.icaoStruct) ? insertAt - 1 : null;
+    && sameWaypoint(before.wpt.icaoStruct, legs[0].wpt.icaoStruct) ? insertAt - 1 : null;
 }
 
 /**
@@ -101,7 +102,7 @@ function placeSidStar(kept: KLNFlightplanLeg[], airport: AirportFacility, type: 
         return airportAt === -1 ? {insertAt: 0, addAirport: 'start'} : {insertAt: airportAt + 1, addAirport: null};
     }
     const isApproachTo = (leg: KLNFlightplanLeg): boolean => leg.type === KLNLegType.APP && leg.parentFacility !== undefined
-        && ICAO.valueEquals(leg.parentFacility.icaoStruct, airport.icaoStruct);
+        && sameWaypoint(leg.parentFacility.icaoStruct, airport.icaoStruct);
     if (airportAt !== -1) {
         let insertAt = airportAt;
         while (insertAt > 0 && isApproachTo(kept[insertAt - 1])) {

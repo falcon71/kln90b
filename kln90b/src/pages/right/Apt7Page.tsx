@@ -35,6 +35,7 @@ import {RunwayChoice, SidStar} from "@klncore/data/navdata/SidStar";
 import {getWptSuffix} from "../../data/navdata/ProcedureTexts";
 import {deleteFrontLegs, procedureAirportIndex, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
 import {ProcedureMakeRoomPage} from "../left/ProcedureMakeRoomPage";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 
 export interface Apt7PageProps extends PageProps {
@@ -446,7 +447,7 @@ export class Apt7Page extends WaypointPage<AirportFacility> {
             return;
         }
 
-        if (fpl0Legs.some(wpt => ICAO.valueEquals(wpt.wpt.icaoStruct, facility.icaoStruct))) {
+        if (fpl0Legs.some(wpt => sameWaypoint(wpt.wpt.icaoStruct, facility.icaoStruct))) {
             this.load(proc, rwy, trans, legs);
             return;
         }
@@ -494,7 +495,7 @@ export class Apt7Page extends WaypointPage<AirportFacility> {
     /** #222: the steps `roomSteps` gives for this load: the legs of FPL 0 without the procedure of `type`, the airport if it is missing */
     private roomFor(type: KLNLegType, facility: AirportFacility, legs: KLNFlightplanLeg[]): number[] | null {
         const remaining = this.props.memory.fplPage.flightplans[0].getLegs().filter(leg => leg.type !== type);
-        const addAirport = !remaining.some(leg => ICAO.valueEquals(leg.wpt.icaoStruct, facility.icaoStruct));
+        const addAirport = !remaining.some(leg => sameWaypoint(leg.wpt.icaoStruct, facility.icaoStruct));
         return roomSteps(remaining, this.props.memory.navPage.activeWaypoint, addAirport ? 1 : 0, legs.length, facility);
     }
 

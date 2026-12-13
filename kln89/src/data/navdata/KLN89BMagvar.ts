@@ -1,7 +1,8 @@
-import {AirportFacility, Facility, FacilityType, FacilityUtils, ICAO, IcaoValue, LatLonInterface, MagVar} from "@microsoft/msfs-sdk";
+import {AirportFacility, Facility, FacilityType, FacilityUtils, IcaoValue, LatLonInterface, MagVar} from "@microsoft/msfs-sdk";
 import {KLNMagvar, MagvarState} from "@klncore/data/navdata/KLNMagvar";
 import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
 import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 /**
  * The state of the KLN 89's variation: the core's, with the manual mode. `userMagvar` is the pilot's value, east
@@ -80,7 +81,7 @@ export class KLN89BMagvar extends KLNMagvar {
      * design of session 19a, section 8), taken once per airport and held
      */
     public approachMagvar(airport: AirportFacility): number {
-        if (this.cachedAirport === null || !ICAO.valueEquals(this.cachedAirport, airport.icaoStruct)) {
+        if (this.cachedAirport === null || !sameWaypoint(this.cachedAirport, airport.icaoStruct)) {
             this.cachedAirport = airport.icaoStruct;
             this.cachedMagvar = MagVar.get(airport);
         }

@@ -7,7 +7,7 @@ import {
 import {ActualFacilityClient, KLNFacilityLoader} from '../../../../src/data/navdata/KLNFacilityLoader';
 import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
 import {MemoryFacilityClient} from '../../../../testing/navdata/MemoryFacilityClient';
-import {airport, intersection, ndb, vor} from '../../../../testing/navdata/builders';
+import {airport, intersection, ndb, userAirport, vor} from '../../../../testing/navdata/builders';
 import {clearStatic} from '../../../../testing/sim/staticCaches';
 
 /** The limit of user waypoints these tests pass to the repository */
@@ -22,13 +22,6 @@ function setup(database: Facility[], user: Facility[] = []): { repo: KLNFacility
     const loader = new KLNFacilityLoader(new MemoryFacilityClient(database) as unknown as ActualFacilityClient, repo);
     return {repo, loader};
 }
-
-/** A user airport (region XX), with the builder's runway options */
-const userAirport = (ident: string, lat: number, lon: number, opts: Parameters<typeof airport>[3] = {}): Facility => {
-    const fac = airport(ident, lat, lon, opts);
-    const icaoStruct = ICAO.value('A', 'XX', '', ident);
-    return {...fac, icaoStruct, icao: ICAO.valueToStringV1(icaoStruct), region: 'XX'};
-};
 
 /** A supplemental waypoint (region XX) */
 const sup = (ident: string, lat: number, lon: number): UserFacility => ({
@@ -194,15 +187,42 @@ describe('KLNFacilityLoader.getFacility', () => {
         await expect(loader.getFacility(FacilityType.VOR, ICAO.value('V', 'K1', '', 'NONE'))).rejects.toThrow();
     });
 
-    // #564: the loader finds a facility by the ident and the type in the repository first, so a user airport of the
-    // ident answers for the database airport's ICAO as well
-    it.fails('loads the database airport by its ICAO while a user airport of the same ident exists (#564)', async () => {
+    // #564: the loader tells a user airport from the database airport of its ident, so the database airport's ICAO
+    // is answered by the database while a user airport of the same ident exists
+    it('loads the database airport by its ICAO while a user airport of the same ident exists (#564)', async () => {
         const database = airport('KAAA', 47, 8);
         const {loader} = setup([database], [userAirport('KAAA', 10, 8)]);
 
         const loaded = await loader.getFacility(FacilityType.Airport, database.icaoStruct);
 
         expect(loaded.lat).toBe(47);
+    });
+
+    // #564: a user-region ICAO is answered by the repository alone. The sim ignores the region it is asked with and
+    // would answer with the database airport (sim, 2026-12-13).
+    it('answers null for a user airport that the repository no longer has, not with the database airport (#564)', async () => {
+        const {loader} = setup([airport('KAAA', 47, 8)]);
+
+        await expect(loader.tryGetFacility(FacilityType.Airport, ICAO.value('A', 'XX', '', 'KAAA'))).resolves.toBeNull();
+    });
+
+    it('finds both the user airport and the database airport of one ident by the ident, nearest first (#564)', async () => {
+        const {loader} = setup([airport('KAAA', 47, 8)], [userAirport('KAAA', 10, 8)]);
+
+        const found = await loader.findNearestFacilitiesByIdent(FacilitySearchType.Airport, 'KAAA', 10, 8, 99);
+
+        expect(found.map(f => f.lat)).toEqual([10, 47]);
+    });
+
+    // The sim's ident search returns an airport with an empty region, a load with the airport's own (K1)
+    it('answers like the sim: the ident search gives the empty region, a load the airport\'s own (#564)', async () => {
+        const client = new MemoryFacilityClient([airport('KAAA', 47, 8, {icaoRegion: 'K1'})]);
+
+        const searched = await client.searchByIdentWithIcaoStructs(FacilitySearchType.Airport, 'KAAA');
+        const loaded = await client.getFacility(FacilityType.Airport, searched[0]);
+
+        expect(searched.map(i => i.region)).toEqual(['']);
+        expect(loaded.icaoStruct.region).toBe('K1');
     });
 
     // The FacilityClient interface the SDK's FlightPathCalculator calls (WTFlightplanSync) promises null for a facility

@@ -1,9 +1,10 @@
-import {Facility, GeoPoint, ICAO, UnitType, UserSetting} from "@microsoft/msfs-sdk";
+import {Facility, GeoPoint, UnitType, UserSetting} from "@microsoft/msfs-sdk";
 import {CalcTickable} from "@klncore/TickController";
 import {FROM, isObsMode, NavState} from "@klncore/data/NavState";
 import {Flightplan, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan";
 import {Feet, Knots, NauticalMiles, Seconds} from "@klncore/data/Units";
 import {HOURS_TO_SECONDS} from "@klncore/services/KLNNavmath";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 export const enum VnavState {
     Inactive,
@@ -261,7 +262,7 @@ export class Vnav implements CalcTickable {
         }
         const current = this.memory.waypointLeg ?? legs[0];
         let idx = legs.indexOf(current);
-        if (idx === -1 && !this.isOnPlan() && ICAO.valueEquals(current.wpt.icaoStruct, legs[0].wpt.icaoStruct)) {
+        if (idx === -1 && !this.isOnPlan() && sameWaypoint(current.wpt.icaoStruct, legs[0].wpt.icaoStruct)) {
             //Off the plan and in OBS mode the waypoint counts, as targetDistance compares it
             idx = 0;
         }
@@ -431,7 +432,7 @@ export class Vnav implements CalcTickable {
         const onPlan = this.isOnPlan();
         //On FPL 0 the leg object counts, so that one ident twice is told apart; off the plan and in OBS mode the
         //waypoint, as the KLN 90B compares it, so that a Direct To again to the same waypoint keeps the path
-        const isActive = onPlan ? leg === active : ICAO.valueEquals(leg.wpt.icaoStruct, active.wpt.icaoStruct);
+        const isActive = onPlan ? leg === active : sameWaypoint(leg.wpt.icaoStruct, active.wpt.icaoStruct);
         if (isActive) {
             if (offset !== 0 && this.nav.toFrom === FROM) {
                 //Past a waypoint the unit does not sequence (OBS mode, the last waypoint of FPL 0, a Direct To off the

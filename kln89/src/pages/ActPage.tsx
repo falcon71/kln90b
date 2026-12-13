@@ -16,6 +16,7 @@ import {TickController} from "@klncore/TickController";
 import {ModeField} from "../controls/ModeField";
 import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {approachSuffix} from "../data/navdata/ApproachTexts";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 /** A waypoint ACT can show: a waypoint of FPL 0 with its index, or the Direct To target outside the plan (fplIdx null) */
 interface ActEntry {
@@ -264,7 +265,7 @@ export class ActPage extends FourLinePage {
             return true;
         }
         let at = entries.findIndex(entry => entry.fplIdx === shown.fplIdx
-            && ICAO.valueEquals(entry.facility.icaoStruct, shown.facility.icaoStruct));
+            && sameWaypoint(entry.facility.icaoStruct, shown.facility.icaoStruct));
         if (at === -1) {
             //The waypoint shown left the plan or the Direct To: the scan starts at either end
             at = direction > 0 ? -1 : entries.length;
@@ -340,7 +341,7 @@ export class ActPage extends FourLinePage {
             return null;
         }
         const leg = this.fpl0Legs()[shown.fplIdx];
-        return leg !== undefined && ICAO.valueEquals(leg.wpt.icaoStruct, shown.facility.icaoStruct) ? shown.fplIdx : null;
+        return leg !== undefined && sameWaypoint(leg.wpt.icaoStruct, shown.facility.icaoStruct) ? shown.fplIdx : null;
     }
 
     public hasMoreScreens(): boolean {

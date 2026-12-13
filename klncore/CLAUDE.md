@@ -73,6 +73,9 @@ when something moves in.
   `batteryFailed`, and a `SimVarInput` takes the function that says whether its part has failed. The KLN 90B passes
   its failure system; the KLN 89 passes a source in which nothing fails, until its failure system comes after its
   first release. No move removes a hook.
+- **Waypoints are compared with `sameWaypoint` and keyed with `waypointKey`** (`src/data/navdata/WaypointIdentity.ts`),
+  never with `ICAO.valueEquals` or `ICAO.getUid`: a user airport and a database airport of one ident are two waypoints,
+  while one database airport arrives with and without its region (#564). A test in each project enforces it.
 - The tools in `tools/` are loaded by the rollup configs through Node's type stripping: erasable TypeScript syntax
   only, and no imports from `src/`.
   `tsconfig.base.json` sets `module: es2020`, so that the tools and the test support may use `import.meta`; the type

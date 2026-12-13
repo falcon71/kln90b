@@ -4,7 +4,7 @@ import {FacilityLoaderScanlist, MAX_SCROLL_SPEED, ScanlistFacilityClient, Scanli
 import {ActualFacilityClient, KLNFacilityLoader} from '../../../../src/data/navdata/KLNFacilityLoader';
 import {KLNFacilityRepository} from '../../../../src/data/navdata/KLNFacilityRepository';
 import {MemoryFacilityClient} from '../../../../testing/navdata/MemoryFacilityClient';
-import {airport, intersection, ndb, vor} from '../../../../testing/navdata/builders';
+import {airport, intersection, ndb, userAirport, vor} from '../../../../testing/navdata/builders';
 import {clearStatic} from '../../../../testing/sim/staticCaches';
 
 // The user waypoint limit of the KLN 90B (250), the unit this test data and these expectations were written for
@@ -1233,6 +1233,55 @@ describe('FacilityLoaderScanlist of the user waypoints', () => {
         await managerJob(list);
 
         expect((await list.getNext(ICAO.value('U', 'XX', '', 'USRA'), 1))?.ident).toBe('USRB');
+    });
+});
+
+// #564: KLN 90B 3-15 and KLN 89 3-15..3-16: a user airport and a database airport of one ident are two waypoints, so the APT
+// scan list steps from one to the other. A database airport is still one waypoint in its load and search forms (#430).
+describe('a user airport and a database airport of one ident (#564)', () => {
+    async function aptList(withUser: boolean) {
+        clearStatic(KLNFacilityRepository, 'INSTANCE', false);
+        const bus = new EventBus();
+        const repo = KLNFacilityRepository.getRepository(bus, MAX_USER_WAYPOINTS);
+        if (withUser) {
+            repo.add(userAirport('KAAA', 47, 8));
+        }
+        const client = new MemoryFacilityClient([airport('KAAA', 47, 8, {icaoRegion: 'K1'}), airport('KAAB', 47.1, 8)]);
+        const loader = new KLNFacilityLoader(client as unknown as ActualFacilityClient, repo);
+        const list = new FacilityLoaderScanlist(FacilitySearchType.Airport, loader, bus);
+        await list.init();
+        await managerJob(list);
+        return list;
+    }
+    const databaseKaaa = () => ICAO.value('A', 'K1', '', 'KAAA');
+    const searchKaaa = () => ICAO.value('A', '', '', 'KAAA');
+    const userKaaa = () => ICAO.value('A', 'XX', '', 'KAAA');
+
+    it('scans forward from the database airport to the user airport and on to the next ident', async () => {
+        const list = await aptList(true);
+        const user = await list.getNext(databaseKaaa(), 1);
+        expect([user?.ident, user?.region]).toEqual(['KAAA', 'XX']);
+        expect((await list.getNext(userKaaa(), 1))?.ident).toBe('KAAB');
+    });
+
+    it('scans backward from the next ident to the user airport and on to the database airport', async () => {
+        const list = await aptList(true);
+        const user = await list.getNext(ICAO.value('A', '', '', 'KAAB'), -1);
+        expect([user?.ident, user?.region]).toEqual(['KAAA', 'XX']);
+        const database = await list.getNext(userKaaa(), -1);
+        expect(database?.ident).toBe('KAAA');
+        expect(database?.region).not.toBe('XX');
+    });
+
+    it('scans forward from the database airport in its search form to the user airport', async () => {
+        const list = await aptList(true);
+        expect((await list.getNext(searchKaaa(), 1))?.region).toBe('XX');
+    });
+
+    it('still takes the database airport in its load form and its search form as one waypoint without a user airport (#430)', async () => {
+        const list = await aptList(false);
+        expect((await list.getNext(databaseKaaa(), 1))?.ident).toBe('KAAB');
+        expect((await list.getNext(searchKaaa(), 1))?.ident).toBe('KAAB');
     });
 });
 

@@ -3,6 +3,7 @@ import {UserMemoryLostEvent} from "../PowerEvent";
 import {KLNFacilityLoader} from "../data/navdata/KLNFacilityLoader";
 import {FacilityRepositorySyncData, FacilityRepositorySyncType, KLNFacilityRepository} from "../data/navdata/KLNFacilityRepository";
 import {isUserWaypointIcao} from "../data/navdata/IcaoBuilder";
+import {sameWaypoint} from "../data/navdata/WaypointIdentity";
 
 export interface RemarksChangedEvent {
     /** The V2 ICAO string of the waypoint whose remarks changed */
@@ -195,7 +196,7 @@ export class RemarksManager {
             }
             try {
                 const results = await loader.searchByIdentWithIcaoStructs(type, entry.icao.ident);
-                return !results.some(found => ICAO.valueEquals(found, entry.icao));
+                return !results.some(found => sameWaypoint(found, entry.icao));
             } catch (e) {
                 console.warn("Remarks: the search for", entry.key, "failed, its remark is kept", e);
                 return false;

@@ -1,4 +1,4 @@
-import {Facility, FacilityType, IcaoValue, ICAO, Subscription} from "@microsoft/msfs-sdk";
+import {Facility, FacilityType, IcaoValue, Subscription} from "@microsoft/msfs-sdk";
 import {KLNFacilityRepository} from "@klncore/data/navdata/KLNFacilityRepository";
 import {buildIcaoStruct, USER_WAYPOINT} from "@klncore/data/navdata/IcaoBuilder";
 import {PageProps} from "./Page";
@@ -7,6 +7,7 @@ import {ScratchpadMessage} from "../controls/StatusColumn";
 import {ACTIVE_ARROW} from "../data/Format";
 import {findUsageInFlightplans} from "@klncore/data/flightplan/FlightplanEdit";
 import {FlightplanEvents} from "@klncore/data/flightplan/Flightplan";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 /** The refusal to delete the active waypoint (the trainer, 2026-12-06): the scratchpad centers the short second line */
 const ACTIVE_WPT_REFUSAL: ScratchpadMessage = ['Active', 'Wpt'];
@@ -81,7 +82,7 @@ export class Oth4Page extends WaypointListPage {
     /** Whether the waypoint is the active one, read at each call (the display tick) */
     private isActive(icao: IcaoValue): boolean {
         const active = this.props.memory.nav.activeWaypoint.getActiveWpt();
-        return active !== null && ICAO.valueEquals(active.icaoStruct, icao);
+        return active !== null && sameWaypoint(active.icaoStruct, icao);
     }
 
     protected questionText(icao: IcaoValue): string {
@@ -90,9 +91,9 @@ export class Oth4Page extends WaypointListPage {
 
     protected delete(icao: IcaoValue): void {
         const usr = this.props.memory.usrPage;
-        if (usr.facility !== null && ICAO.valueEquals(usr.facility.icaoStruct, icao)) {
+        if (usr.facility !== null && sameWaypoint(usr.facility.icaoStruct, icao)) {
             const zeroIcao = buildIcaoStruct('U', USER_WAYPOINT, '0');
-            const zero = ICAO.valueEquals(zeroIcao, icao) ? undefined : this.props.facilityRepository.get(zeroIcao);
+            const zero = sameWaypoint(zeroIcao, icao) ? undefined : this.props.facilityRepository.get(zeroIcao);
             Object.assign(usr, {facility: zero ?? null, ident: '0', lastMatch: null, nearest: false, creation: null});
         }
         this.props.facilityRepository.remove(icao);

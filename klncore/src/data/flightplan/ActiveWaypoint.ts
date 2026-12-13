@@ -15,6 +15,7 @@ import {CoreUserSettingsTypes} from "../../settings/CoreUserSettings";
 import {NavSensors} from "../navdata/NavSensors";
 import {segmentDistanceToNearerEnd} from "../navdata/SequencingGeometry";
 import {Degrees} from "../Units";
+import {sameWaypoint} from "../navdata/WaypointIdentity";
 
 
 export interface FromLeg {
@@ -184,7 +185,7 @@ export class ActiveWaypoint {
             path: CACHED_CIRCLE,
         };
         const legs = this.fpl0.getLegs();
-        const fplIdx = legs.findIndex(leg => ICAO.valueEquals(leg.wpt.icaoStruct, to.icaoStruct));
+        const fplIdx = legs.findIndex(leg => sameWaypoint(leg.wpt.icaoStruct, to.icaoStruct));
         if (fplIdx > -1) {
             this.to = legs[fplIdx]; //We need to keep the meta information like the suffix
         } else {
@@ -376,7 +377,7 @@ export class ActiveWaypoint {
             return active;
         }
         const next = this.getFollowingLeg();
-        if (active.fixType === KLNFixType.IAF && next?.fixType === KLNFixType.FAF && ICAO.valueEquals(next.wpt.icaoStruct, active.wpt.icaoStruct)) {
+        if (active.fixType === KLNFixType.IAF && next?.fixType === KLNFixType.FAF && sameWaypoint(next.wpt.icaoStruct, active.wpt.icaoStruct)) {
             return next;
         }
         return null;
@@ -595,7 +596,7 @@ export class ActiveWaypoint {
                 //#544: where another copy of the deleted target remains, the Direct To moves to it, with the same from point
                 //and path (checked in the KLN 89 trainer, 2026-11-27). The first of several copies is the design's call
                 const to = this.to;
-                this.fplIdx = legs.findIndex(leg => ICAO.valueEquals(leg.wpt.icaoStruct, to.wpt.icaoStruct));
+                this.fplIdx = legs.findIndex(leg => sameWaypoint(leg.wpt.icaoStruct, to.wpt.icaoStruct));
                 if (this.fplIdx !== -1) {
                     this.to = legs[this.fplIdx];
                 }
@@ -639,7 +640,7 @@ export class ActiveWaypoint {
      */
     private linkDirectToAddedTarget(to: KLNFlightplanLeg): void {
         const legs = this.fpl0.getLegs();
-        const idx = legs.findIndex(leg => ICAO.valueEquals(leg.wpt.icaoStruct, to.wpt.icaoStruct));
+        const idx = legs.findIndex(leg => sameWaypoint(leg.wpt.icaoStruct, to.wpt.icaoStruct));
         if (idx === -1) {
             return;
         }

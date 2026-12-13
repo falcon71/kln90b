@@ -19,6 +19,7 @@ import {KLNMagvar} from "../data/navdata/KLNMagvar";
 import {roundBearing} from "../data/navdata/Bearing";
 import {predictRaim, Raim, raimStatus} from "../gps/GpsSolution";
 import {HOURS_TO_SECONDS} from "./KLNNavmath";
+import {sameWaypoint} from "../data/navdata/WaypointIdentity";
 
 const VEC3_CACHE = new Float64Array(3);
 
@@ -183,12 +184,12 @@ export class ModeController implements CalcTickable {
         const legs = this.fpl0.getLegs();
         const leg = legs[idx];
         const next = legs[idx + 1];
-        if (leg.fixType === KLNFixType.IAF && next?.fixType === KLNFixType.FAF && ICAO.valueEquals(next.wpt.icaoStruct, leg.wpt.icaoStruct)) {
+        if (leg.fixType === KLNFixType.IAF && next?.fixType === KLNFixType.FAF && sameWaypoint(next.wpt.icaoStruct, leg.wpt.icaoStruct)) {
             return idx + 1;
         }
         if (leg.fixType === KLNFixType.MAHP) {
             //KLN 90B 6-19: the missed approach holding point is also the FAF, which lies earlier in the plan
-            return legs.findIndex(l => l.fixType === KLNFixType.FAF && ICAO.valueEquals(l.wpt.icaoStruct, leg.wpt.icaoStruct));
+            return legs.findIndex(l => l.fixType === KLNFixType.FAF && sameWaypoint(l.wpt.icaoStruct, leg.wpt.icaoStruct));
         }
         return -1;
     }

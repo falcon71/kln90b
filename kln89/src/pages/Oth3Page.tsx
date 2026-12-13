@@ -1,4 +1,4 @@
-import {Facility, FSComponent, ICAO, NodeReference, UnitType, VNode} from "@microsoft/msfs-sdk";
+import {Facility, FSComponent, NodeReference, UnitType, VNode} from "@microsoft/msfs-sdk";
 import {TickController} from "@klncore/TickController";
 import {TimeStamp, UTC} from "@klncore/data/Time";
 import {KLNLegType} from "@klncore/data/flightplan/Flightplan";
@@ -16,6 +16,7 @@ import {INVALID_ENTRY_MESSAGE} from "../controls/editors/DateEditor";
 import {approachSuffix} from "../data/navdata/ApproachTexts";
 import {formatEte, INVALID_ETE} from "../data/Format";
 import {RaimInterval, raimIntervals} from "../data/RaimIntervals";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 const MINUTE_MS = 60000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -259,7 +260,7 @@ export class Oth3Page extends FourLinePage {
             return;
         }
         const shown = this.destination;
-        const sameDestination = shown !== null && ICAO.valueEquals(shown.facility.icaoStruct, destination.facility.icaoStruct)
+        const sameDestination = shown !== null && sameWaypoint(shown.facility.icaoStruct, destination.facility.icaoStruct)
             && shown.suffix === destination.suffix;
         if (sameDestination && this.etaMs !== null && Math.abs(eta - this.etaMs) <= ETA_REFRESH_THRESHOLD) {
             return;

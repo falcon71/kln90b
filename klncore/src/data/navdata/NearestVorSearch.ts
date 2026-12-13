@@ -10,6 +10,7 @@ import {
     VorFacility,
 } from "@microsoft/msfs-sdk";
 import {Latitude, Longitude} from "../Units";
+import {waypointKey} from "./WaypointIdentity";
 
 export type VorSearchSession = NearestSearchSessionTypeMap<NearestIcaoSearchSessionDataType.Struct>[FacilitySearchType.Vor];
 
@@ -40,13 +41,13 @@ export class NearestVorSearch {
         const distanceMeters = UnitType.NMILE.convertTo(this.radiusNM, UnitType.METER);
         const diff = await this.session.searchNearest(lat, lon, distanceMeters, 1);
         for (const icao of diff.removed) {
-            this.results.delete(ICAO.getUid(icao));
+            this.results.delete(waypointKey(icao));
         }
         //A VOR the database cannot load is left out (#95)
         const added = await Promise.all(diff.added.map(icao => this.facilityLoader.tryGetFacility(FacilityType.VOR, icao)));
         for (const vor of added) {
             if (vor !== null) {
-                this.results.set(ICAO.getUid(vor.icaoStruct), vor);
+                this.results.set(waypointKey(vor.icaoStruct), vor);
             }
         }
 

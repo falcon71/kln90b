@@ -1,7 +1,8 @@
 import {NO_CHILDREN, UiElement} from "../../pages/Page";
-import {FSComponent, ICAO, IcaoValue, NodeReference, VNode} from "@microsoft/msfs-sdk";
+import {FSComponent, IcaoValue, NodeReference, VNode} from "@microsoft/msfs-sdk";
 import {TickController} from "@klncore/TickController";
 import {NavPageState} from "../../data/VolatileMemory";
+import {sameWaypoint} from "@klncore/data/navdata/WaypointIdentity";
 
 /**
  * 3-29, 3-42, 4-8
@@ -36,7 +37,7 @@ export class ActiveArrow implements UiElement {
             if (this.fplIdx !== null) {
                 isActive = this.fplIdx === this.navPageState.activeWaypoint.getActiveFplIdx(); //#294
             } else {
-                isActive = this.icao !== null && ICAO.valueEquals(this.icao, activeWpt.icaoStruct);
+                isActive = this.icao !== null && sameWaypoint(this.icao, activeWpt.icaoStruct);
             }
             if (isActive) {
                 this.ref.instance.innerText = "›";

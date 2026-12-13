@@ -3,6 +3,7 @@ import {KLNFacilityRepository} from "./KLNFacilityRepository";
 import {filterInDatabase, firstInDatabase, lastInDatabase} from "./DatabaseVor";
 import type {KLNFacilityLoader} from "./KLNFacilityLoader";
 import {isCodedTerminalIntersection} from "./IcaoBuilder";
+import {compareWaypointsOfOneIdent, sameWaypoint, waypointKey} from "./WaypointIdentity";
 
 const TARGET_CACHE_SIZE = 1000;
 const MAXIMUM_CACHE_SIZE = TARGET_CACHE_SIZE * 1.5;
@@ -279,7 +280,7 @@ export class FacilityLoaderScanlist implements Scanlist {
      * @private
      */
     private indexOfIcaoInCache(icao: IcaoValue): number {
-        const uidToSearch = ICAO.getUid(icao);
+        const uidToSearch = waypointKey(icao);
 
         let start = 0;
         let end = this.icaoListCache.length - 1;
@@ -287,7 +288,7 @@ export class FacilityLoaderScanlist implements Scanlist {
         while (start <= end) {
             const mid = Math.floor((start + end) / 2);
             const midIcao = this.icaoListCache[mid];
-            const midUid = ICAO.getUid(midIcao);
+            const midUid = waypointKey(midIcao);
 
             if (midUid === uidToSearch) {
                 return mid;
@@ -561,7 +562,7 @@ export class FacilityLoaderScanlist implements Scanlist {
         //#201: a prefix may be searched again. The sim returns new objects each time, so equal ICAOs are found by their uid
         const byUid = new Map<string, IcaoValue>();
         for (const icao of cache) {
-            byUid.set(ICAO.getUid(icao), icao);
+            byUid.set(waypointKey(icao), icao);
         }
         const unique: IcaoValue[] = [];
         byUid.forEach(icao => unique.push(icao));
@@ -570,12 +571,10 @@ export class FacilityLoaderScanlist implements Scanlist {
 
     private listSortFunction(aIcao: IcaoValue, bIcao: IcaoValue): number {
         if (aIcao.ident === bIcao.ident) {
-            //#430: the order agrees with the uid the cache is searched by. The sim's search gives an airport no region, the
-            //loaded facility gives it one; both are the same airport
-            if (ICAO.valueEquals(aIcao, bIcao)) {
-                return 0;
-            }
-            return ICAO.valueToStringV2(aIcao).localeCompare(ICAO.valueToStringV2(bIcao));
+            //#430: the order agrees with the key the cache is searched by. The sim's search gives an airport no region, the
+            //loaded facility gives it one; both are the same airport. #564: a user airport is another waypoint than the
+            //database airport of its ident and sorts after it (KLN 90B 3-15, KLN 89 3-15..3-16)
+            return compareWaypointsOfOneIdent(aIcao, bIcao);
         }
 
         return aIcao.ident.localeCompare(bIcao.ident);
@@ -626,7 +625,7 @@ export class FacilityLoaderScanlist implements Scanlist {
             if (this.superseded(generation)) {
                 return;
             }
-            if (lastEntry !== null && !ICAO.valueEquals(lastEntry, lastResult)) {
+            if (lastEntry !== null && !sameWaypoint(lastEntry, lastResult)) {
                 index.push(lastEntry);
             }
         }
