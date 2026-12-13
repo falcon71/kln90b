@@ -16,8 +16,8 @@ holds moves (#594).
   not: `saveLastActiveWaypoint` saves only an active waypoint, and `flag()` has just set it to null, so that call in
   `flag()` never saves anything.
 - The listeners of `activeWaypointChanged` are `WTFlightplanSync` and the KLN 89's `CourseMessage`. `CourseMessage`
-  forgets its track at the first flag event, and its tick records no track while nothing is active, so it needs no
-  repetition.
+  forgets its track at the first flag event. (As built: this design said its tick records no track while nothing is
+  active. That is wrong in the hidden OBS mode, where the OBS course is a track; see "As built".)
 - **#594.** Every page of both units that moves a user waypoint goes through `KLNFacilityRepository.update`, which
   publishes one `KLNfacilityrepo_sync` event of type `Update` with the facility.
 
@@ -65,3 +65,18 @@ holds moves (#594).
 `kln89/docs/architecture.md`, `klncore/docs/contents.md` and the comment in `kln89/src/KLN89BCore.ts` follow the fixes,
 each in the commit of its fix. The roadmap's session 21 block and the session 21 design are dated records and stay as
 written.
+
+## As built
+
+Two things the design missed, both found while executing it, and both relied on the repeated flag event that #593
+removes:
+
+- **The KLN 89's hidden OBS mode (#537) emptied and refilled its planner** only through that event: a switch between Leg
+  and OBS without an active waypoint changes no active waypoint. The core's `ModeController` now publishes
+  `obsModeChanged` (a non-cached `ModeEvents` event) when it switches sides, and the KLN 89, whose planner content reads
+  the mode, writes its planner on it while nothing is active. The KLN 90B's content does not read the mode, so it does
+  not subscribe.
+- **The KLN 89's `CourseMessage` kept the OBS course of the hidden OBS mode as its last track** (found by the final
+  review), so the next Direct To on that course posted no `GPS Course is`. Its tick now forgets the track while nothing
+  is active.
+
