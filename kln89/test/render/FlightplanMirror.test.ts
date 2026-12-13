@@ -340,11 +340,11 @@ function firstLegPosition(unit: HeadlessUnit): (number | undefined)[] {
     return [leg.lat, leg.lon];
 }
 
-// #594: the writer hears only flightplanChanged, activeWaypointChanged and the power event, and a move of a user waypoint
-// on USR 1 publishes none of them. FPL 0's leg follows the move, since it holds the repository's own object, which the
-// move changes in place; the planner's DF leg copied the position when it was written
+// #594: a move of a user waypoint on USR 1 publishes no event of the plan. FPL 0's leg follows the move, since it holds
+// the repository's own object, which the move changes in place; the planner's DF leg copied the position when it was
+// written, and the writer writes it again on the repository's update of a waypoint it holds
 describe('the planner kln89 after a user waypoint of FPL 0 is moved on USR 1', () => {
-    it('FPL 0 follows the move and the planner held the waypoint before it (precondition of the #594 pin)', async () => {
+    it('FPL 0 follows the move and the planner held the waypoint before it', async () => {
         const {unit, props} = await unitWithUserWaypoint();
         expect(props.memory.nav.activeWaypoint.getActiveFplIdx()).toBeGreaterThan(0);
         expect(identsOf(planner(unit).getFlightPlan(0))).toEqual(['ZQA', 'KLO', 'TRA']);
@@ -357,7 +357,7 @@ describe('the planner kln89 after a user waypoint of FPL 0 is moved on USR 1', (
         expect(unit.errors).toEqual([]);
     });
 
-    it.fails('the planner\'s leg follows the move (#594)', async () => {
+    it('the planner\'s leg follows the move (#594)', async () => {
         const {unit} = await unitWithUserWaypoint();
         await moveZqaToNorth44(unit);
 

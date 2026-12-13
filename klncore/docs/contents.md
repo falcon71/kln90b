@@ -247,8 +247,9 @@ support, to see what already exists,** and add a line when something moves in.
       `PlannerContent` that gives the `PlannerPlans` for an active index: plan 0's waypoints, its lateral leg and its
       Direct To data, and plan 1, a `PlannerDirectTo` of a from point without an ident and the target's legs, or null,
       which deletes plan 1. Every waypoint is a DF leg of `fixIcaoStruct`. It writes at every `flightplanChanged` of
-      FPL 0, `activeWaypointChanged` and power event, and at `sync()`, which a unit calls when the option comes on and
-      when it is put back. The KLN 90B's content is `kln90b/src/services/KLN90BPlannerContent.ts`, the KLN 89's
+      FPL 0, `activeWaypointChanged`, power event and the repository's `Update` of a waypoint the planner holds (a user
+      waypoint moved in place, #594), and at `sync()`, which a unit calls when the option comes on and when it is put
+      back. The KLN 90B's content is `kln90b/src/services/KLN90BPlannerContent.ts`, the KLN 89's
       `kln89/src/data/PlannerContent.ts` (KLN 89 installation manual A-11 to A-13).
     - `KlnEfbLoader.ts`: the import of the route the EFB syncs into FPL 0, which subscribes to the route manager's
       `syncedAvionicsRoute` without an initial call. Its `EfbLoaderOptions` carry the unit's sizes and deleted

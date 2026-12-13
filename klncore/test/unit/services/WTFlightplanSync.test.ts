@@ -8,6 +8,7 @@ import {fakeNav, FakeNav} from '../../../testing/nav/fakeNav';
 import {airport, intersection} from '../../../testing/navdata/builders';
 import {MemoryFacilityClient} from '../../../testing/navdata/MemoryFacilityClient';
 import {clearStaticCaches} from '../../../testing/sim/staticCaches';
+import {FacilityRepositorySyncType, KLNFacilityRepository} from '../../../src/data/navdata/KLNFacilityRepository';
 
 /** An id no unit uses */
 const ID = 'test-planner';
@@ -18,6 +19,9 @@ const kbbb = airport('KBBB', 48.2, 9.2);
 const xray = intersection('XRAY', 47.2, 8.7);
 
 const identsOf = (plan: FlightPlan): string[] => [...plan.legs()].map(l => l.leg.fixIcaoStruct.ident);
+
+/** ABC moved in place, as a user waypoint's page moves it: the same waypoint at a new position */
+const abcMoved = intersection('ABC', 47.6, 9.0);
 
 /** Plan 0 of the given waypoints with the second active, no Direct To */
 const legPlans = (plan0: Facility[]): PlannerPlans => ({plan0, plan0Lateral: 1, plan0DirectTo: -1, directTo: null});
@@ -31,6 +35,12 @@ describe('WTFlightplanSync', () => {
     let sync: WTFlightplanSync;
 
     const planner = (): FlightPlanner => FlightPlanner.getPlanner(ID, bus, {} as FlightPlannerOptions);
+    /** The repository's sync event of KLNFacilityRepository.update (#594) */
+    const repositoryUpdate = (...facs: Facility[]) => bus.getPublisher<any>().pub(KLNFacilityRepository.SYNC_TOPIC, {type: FacilityRepositorySyncType.Update, facs}, false, false);
+    const legPosition = (planIndex: number, legIndex: number): number[] => {
+        const leg = planner().getFlightPlan(planIndex).getLeg(legIndex).leg;
+        return [leg.lat!, leg.lon!];
+    };
     const powerEvent = (isPowered: boolean) => bus.getPublisher<PowerEvent>().pub('powerEvent', {isPowered, timeSincePowerChange: 0}, false, false);
 
     beforeEach(() => {
@@ -164,5 +174,62 @@ describe('WTFlightplanSync', () => {
 
         expect(identsOf(planner().getFlightPlan(0))).toEqual(['KAAA', 'ABC', 'KBBB']);
         expect(content).not.toHaveBeenCalled();
+    });
+    // #594: a user waypoint moved on its page changes the repository's facility in place, which FPL 0 holds, and fires
+    // no event of the plan; the planner's DF leg copied the position when it was written
+    it('an update of a waypoint of plan 0 writes its new position (#594)', () => {
+        sync.sync();
+        expect(legPosition(0, 1)).toEqual([47.5, 8.9]); // Precondition
+        plans = legPlans([kaaa, abcMoved, kbbb]);
+
+        repositoryUpdate(abcMoved);
+
+        expect(legPosition(0, 1)).toEqual([47.6, 9.0]);
+    });
+
+    it('an update of the Direct To target off the plan writes plan 1 (#594)', () => {
+        const from = {lat: 46.9, lon: 7.9};
+        plans = {...legPlans([kaaa, abc, kbbb]), directTo: {from, legs: [xray]}};
+        sync.sync();
+        expect(legPosition(1, 1)).toEqual([47.2, 8.7]); // Precondition
+        const xrayMoved = intersection('XRAY', 47.3, 8.8);
+        plans = {...legPlans([kaaa, abc, kbbb]), directTo: {from, legs: [xrayMoved]}};
+
+        repositoryUpdate(xrayMoved);
+
+        expect(legPosition(1, 1)).toEqual([47.3, 8.8]);
+    });
+
+    it('an update of a waypoint the planner does not hold writes nothing (#594)', () => {
+        sync.sync();
+        plans = legPlans([xray]);
+
+        repositoryUpdate(intersection('ZZZ', 46, 7));
+
+        expect(identsOf(planner().getFlightPlan(0))).toEqual(['KAAA', 'ABC', 'KBBB']);
+    });
+
+    it.each([
+        ['without writesGpsSimVars', () => gates.writes = false],
+        ['while the unit does not send', () => gates.sending = false],
+        ['while disabled', () => gates.disabled = true],
+    ])('an update writes nothing %s (#594)', (_name, gate) => {
+        sync.sync();
+        plans = legPlans([kaaa, abcMoved, kbbb]);
+        gate();
+
+        repositoryUpdate(abcMoved);
+
+        expect(legPosition(0, 1)).toEqual([47.5, 8.9]);
+    });
+
+    it('an add or a removal in the repository writes nothing (#594)', () => {
+        sync.sync();
+        plans = legPlans([kaaa, abcMoved, kbbb]);
+
+        bus.getPublisher<any>().pub(KLNFacilityRepository.SYNC_TOPIC, {type: FacilityRepositorySyncType.Add, facs: [abcMoved]}, false, false);
+        bus.getPublisher<any>().pub(KLNFacilityRepository.SYNC_TOPIC, {type: FacilityRepositorySyncType.Remove, facs: [abcMoved.icaoStruct]}, false, false);
+
+        expect(legPosition(0, 1)).toEqual([47.5, 8.9]);
     });
 });

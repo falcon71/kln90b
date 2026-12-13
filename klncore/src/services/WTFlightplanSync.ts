@@ -14,6 +14,8 @@ import {
 } from "@microsoft/msfs-sdk";
 import {ActiveWaypoint, ActiveWaypointChangedEvents} from "../data/flightplan/ActiveWaypoint";
 import {PowerEvent} from "../PowerEvent";
+import {FacilityRepositorySyncData, FacilityRepositorySyncType, KLNFacilityRepository} from "../data/navdata/KLNFacilityRepository";
+import {sameWaypoint} from "../data/navdata/WaypointIdentity";
 
 
 const DTO_PLAN_INDEX = 1;
@@ -84,6 +86,20 @@ export class WTFlightplanSync {
 
             this.syncToWTFlightplan(activeIdx);
         });
+        //#594: a user waypoint moved on its page (the KLN 90B's user waypoint pages, the KLN 89's USR 1 and USR 2) is
+        //changed in place by KLNFacilityRepository.update, which FPL 0 holds and which fires no event of the plan. The
+        //planner's DF leg copied the position, so it is written again when it holds the waypoint. An add or a removal
+        //that changes FPL 0 comes with flightplanChanged
+        bus.getSubscriber<any>().on(KLNFacilityRepository.SYNC_TOPIC).handle((data: FacilityRepositorySyncData) => {
+            if (data.type !== FacilityRepositorySyncType.Update || !this.isWriting()) {
+                return;
+            }
+            const activeIdx = this.activeWaypoint.getActiveFplIdx();
+            const plans = this.content(activeIdx);
+            if (data.facs.some(fac => this.holds(plans, fac))) {
+                this.syncToWTFlightplan(activeIdx);
+            }
+        });
 
         const calculator = new FlightPathCalculator(
             facilityLoader,
@@ -141,6 +157,14 @@ export class WTFlightplanSync {
      */
     private isWriting(): boolean {
         return this.gates.writesGpsSimVars() && this.gates.isSending();
+    }
+
+    /**
+     * Whether the planner holds the waypoint, in plan 0 or in the Direct To's legs (#594)
+     */
+    private holds(plans: PlannerPlans, fac: Facility): boolean {
+        const isFac = (wpt: Facility) => sameWaypoint(wpt.icaoStruct, fac.icaoStruct);
+        return plans.plan0.some(isFac) || (plans.directTo !== null && plans.directTo.legs.some(isFac));
     }
 
     private syncEmpty() {
