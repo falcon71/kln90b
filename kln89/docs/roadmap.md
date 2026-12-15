@@ -3399,7 +3399,9 @@ and OTH 3 cancelling its series when it goes.
 `MOVE?` gave `No` / `Intcpt` twice at 7 to 9 NM outside the arc, with the entry kept, where it moved the intercept at
 about 3 NM (the follow-up); whether the trainer's missing line after a Direct To to the MAP was a reading past the MAP
 (one reading); and whether row 3 stays on the DTK after every arc (one run). OTH 3's result cannot be read there: the
-trainer has no satellites.
+trainer has no satellites. Since 2026-12-15 also when `ARC` and the forced DTK start: the program seems to show them while
+any waypoint in front of the arc is active, and to hold the limit of 30 NM also with the end fix active (read, not seen),
+where our unit starts with the arc's entry.
 
 **No source: the calls of session 20** (design, sections 5 to 9 and 14, the ledger of the build and the build). They
 stay as built until a source says otherwise: APT 7 and ACT 7 on every approval, a unit approved for VFR only included;
