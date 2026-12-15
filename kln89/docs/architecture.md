@@ -887,10 +887,11 @@ The core's navigation engine (`klncore/src/`: `NavState`, `ActiveWaypoint`, `Fli
   session 19b without its status line text), which recomputes the intercept on the present track
   (`SidStar.recalculateArcEntryData`), stores it with `Flightplan.setArcEntry`, tells the active waypoint
   (`onArcEntryMoved`) and returns `moved`, `noIntercept` or `gone` (the leg no longer an arc's entry); the unit shows
-  `No` / `Intcpt` on `noIntercept`. Two bugs of the core's sequencing on an arc are open and pinned in
-  `klncore/test/unit/data/navdata/NavCalculatorArc.test.ts`: with turn anticipation off an arc with more than 180
-  degrees ahead sequences its end fix at once (#590), and with it on one with more than 180 degrees less the turn at the
-  end fix ahead does (#591), so `test/flight/DmeArc.test.ts` starts on AUW's 020 radial.
+  `No` / `Intcpt` on `noIntercept`. With turn anticipation on, the arc's end fix is sequenced at the bisector of its
+  turn, which counts on an arc only while the aircraft crosses it forward by more than 5 degrees (#591; the trainer's
+  program, 2026-12-15); `kln90b/docs/architecture.md` (`NavCalculator`) has the rule. An arc with more than 180
+  degrees ahead sequences its end fix at once, with turn anticipation on or off (the trainer dropped it within seconds,
+  2026-12-15); with it off `klncore/test/unit/data/navdata/NavCalculatorArc.test.ts` pins it as open (#590).
 - **The messages.** Of the engine's `navMessage` events (`NavEvents`), `KLN89BCore` shows `noActiveWaypoint` as
   `No Act` / `Wpt` in the scratchpad (C-1) and `noApproach`, the switch without an approach in FPL 0, as `No Apr` /
   `In Fpl` (the program's text; on a unit not approved for approaches the switch always answers so). The unit's own
@@ -3227,7 +3228,7 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   and after a calculation, since the controller arms within 30 NM by itself), the integrity cases by a spied solution
   (the gate refused and retried, RAIM lost in ACTV, the flag and the switch), and the airspace alert's silence in ARM;
   a monitor holds the lamps and FCS LOC ENG every second. `DmeArc.test.ts` flies KAUW `VOR/D 12` by its DME arc from
-  AUW's 020 radial (design of session 19b, section 12; the arc cannot be flown from its published start, #591), every
+  AUW's 020 radial (design of session 19b, section 12), and from its 100 radial, 160 degrees round to CF12 (#591), every
   expectation from `geo.ts`: the intercept at the load, `ARC` and the forced DTK by a monitor every second while the
   arc's entry, its end fix and the FAF are active, TO along the arc with the aircraft on the circle, the turns onto the
   arc and at CF12, ARM, ACTV and the MAP; `MOVE?` on FPL 0 on a heading toward the arc, with the engine's DTK and

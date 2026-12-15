@@ -13,6 +13,12 @@ import {bankeAngleForStandardTurn} from "../../services/KLNNavmath";
  */
 export const LEAD_CAP_TIME: Seconds = 60;
 
+/**
+ * #591: an aircraft crosses the bisector of a turn forward only by more than this angle to the line (the program of the
+ * KLN 89 trainer, 2026-12-15)
+ */
+const MIN_FORWARD_CROSSING_ANGLE: Degrees = 5;
+
 const SECONDS_PER_HOUR = 3600;
 const DEG2RAD = Math.PI / 180;
 
@@ -92,6 +98,11 @@ export function alongTrackDistance(path: GeoCircle, wpt: LatLonInterface, pos: L
     return UnitType.GA_RADIAN.convertTo(signed, UnitType.NMILE);
 }
 
+/** The mean of the inbound and the next course: the direction across the bisector of the turn, not normalized */
+function meanCourse(inboundDtk: Degrees, nextDtk: Degrees): Degrees {
+    return inboundDtk + NavMath.diffAngle(inboundDtk, nextDtk) / 2;
+}
+
 /**
  * The signed distance of the position from the bisector of the turn at the waypoint: the great circle through the
  * waypoint, perpendicular to the mean of the inbound and next course. Negative on the inbound side, positive past it.
@@ -101,11 +112,56 @@ export function alongTrackDistance(path: GeoCircle, wpt: LatLonInterface, pos: L
  * @param pos
  */
 export function bisectorSide(wpt: LatLonInterface, inboundDtk: Degrees, nextDtk: Degrees, pos: LatLonInterface): NauticalMiles {
-    const mean = inboundDtk + NavMath.diffAngle(inboundDtk, nextDtk) / 2;
-    BISECTOR_CACHE.setAsGreatCircle(wpt, NavMath.normalizeHeading(mean + 90));
+    BISECTOR_CACHE.setAsGreatCircle(wpt, NavMath.normalizeHeading(meanCourse(inboundDtk, nextDtk) + 90));
     //GeoCircle.distance is positive away from the circle's center, which is on the left of a great circle's direction
     //of travel. The inbound side is on the right of the line (bearing mean + 90), so the sign flips
     return -UnitType.GA_RADIAN.convertTo(BISECTOR_CACHE.distance(pos), UnitType.NMILE);
+}
+
+/**
+ * #591: whether the track crosses the bisector of the turn (bisectorSide) from the inbound side to the next leg's, by more
+ * than MIN_FORWARD_CROSSING_ANGLE. On the far part of a DME arc the aircraft is past the line, but moves back toward it
+ * @param inboundDtk
+ * @param nextDtk
+ * @param track
+ */
+export function crossesBisectorForward(inboundDtk: Degrees, nextDtk: Degrees, track: Degrees): boolean {
+    return Math.cos((track - meanCourse(inboundDtk, nextDtk)) * DEG2RAD) > Math.sin(MIN_FORWARD_CROSSING_ANGLE * DEG2RAD);
+}
+
+/**
+ * #591: whether the position lies between the ends of a DME arc leg with more than half of the circle still to fly to its
+ * end, where the end lies behind the aircraft (FROM) although it has not been reached. Not past the end or before the
+ * start, and never on an arc of 180 degrees or less. The position is projected onto the circle first
+ * @param arc the circle of the arc, in the direction it is flown
+ * @param from the start of the leg
+ * @param to the waypoint at its end
+ * @param pos
+ */
+export function moreThanHalfCircleAhead(arc: GeoCircle, from: LatLonInterface, to: LatLonInterface, pos: LatLonInterface): boolean {
+    arc.closest(pos, PROJECTED_CACHE);
+    arc.closest(to, WPT_PROJECTED_CACHE);
+    //The equality tolerance makes a position at the end 0 and not the whole circle
+    return arc.angleAlong(PROJECTED_CACHE, WPT_PROJECTED_CACHE, Math.PI, GeoCircle.ANGULAR_TOLERANCE) > Math.PI
+        && isPointOnArcBetween(arc, from, to, PROJECTED_CACHE);
+}
+
+/**
+ * #591: whether the position lies before the start of a DME arc leg and not past its end: on the part of the circle that the
+ * arc leaves out, nearer to the start than to the end along it. The position and the ends are projected onto the circle first
+ * @param arc the circle of the arc, in the direction it is flown
+ * @param from the start of the leg
+ * @param to the waypoint at its end
+ * @param pos
+ */
+export function isBeforeStartOfArc(arc: GeoCircle, from: LatLonInterface, to: LatLonInterface, pos: LatLonInterface): boolean {
+    arc.closest(pos, PROJECTED_CACHE);
+    arc.closest(from, ARC_FROM_CACHE);
+    arc.closest(to, ARC_TO_CACHE);
+    //The equality tolerance makes a position at the start 0 and not the whole circle. On the arc the start lies further ahead
+    //than the whole part left out
+    const toStart = arc.angleAlong(PROJECTED_CACHE, ARC_FROM_CACHE, Math.PI, GeoCircle.ANGULAR_TOLERANCE);
+    return toStart > 0 && toStart < arc.angleAlong(ARC_TO_CACHE, ARC_FROM_CACHE, Math.PI) / 2;
 }
 
 /**

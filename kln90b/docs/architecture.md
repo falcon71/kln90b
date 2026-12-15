@@ -1151,6 +1151,21 @@ sim.
       they are flown over (#444). It does not read the waypoint alert, so a turn still on the stack from the previous
       waypoint cannot sequence the next one. Since a turn ends only past the bisector, a turn's normal end comes in or
       after the calculation that sequences its waypoint.
+    - **On a DME arc's leg the bisector counts only while the track also crosses it forward by more than 5 degrees**
+      (`crossesBisectorForward`, #591; the program of the KLN 89 trainer, 2026-12-15). The bisector is a straight line
+      that meets the arc's circle a second time, 180 degrees less the turn before the end fix for a turn toward the VOR:
+      with more of the arc ahead the aircraft is past the line, but flies back toward it. A track that does not cross
+      the line forward keeps the end fix active on the leg; off the leg `tickOffLeg` sequences it as any waypoint. A
+      Direct To to the end fix is a straight leg, for which the side alone counts.
+      **Before the start of the arc, with more than 180 degrees to its end fix,** neither the turn at the end fix nor its
+      sequencing comes, although the along-track distance is negative there (`isBeforeStartOfArc`: off the arc and nearer
+      to its start than to its end along the circle; the design's call). The aircraft flies on to the arc, and past the end
+      fix nothing changes. The abeam turn at the end fix also needs the end fix reached along the arc, within the distance
+      of one calculation, because off the circle TO/FROM reads FROM from slightly less than 180 degrees ahead on.
+      **With more than 180 degrees of the arc ahead the end fix is sequenced at once,** before any turn starts
+      (`moreThanHalfCircleAhead`: between the arc's ends and more than half the circle before its end; not at the MAP, and
+      within 4 NM of the arc), as without turn anticipation (#590): the real unit cannot fly such an arc and drops its
+      end fix within seconds (the KLN 89 trainer, 2026-12-15).
 - Without turn anticipation, and with it for a turn of more than 175° (#444), it sequences on FROM.
 - **The MAP is never auto-sequenced.**
 - Waypoint alert thresholds: on the turn plan `WPT_ALERT_WITH_TURN_ANTI` (20 s) before the turn point at the
@@ -1328,10 +1343,10 @@ in `data/navdata/ProcedureTexts.ts`):
   `services/FlightplanUtils.ts` in the KLN 89's session 19b), which stores the new entry with `Flightplan.setArcEntry`
   so that the `kln90b` flight planner follows (#134, #419), then tells `ActiveWaypoint.onArcEntryMoved` which leg moved,
   and returns `moved`, `noIntercept` or `gone` (the leg no longer an arc's entry); its two callers, `FlightplanList.tsx`
-  and `SuperNav5DirectToSelector.tsx`, publish `NO INTRCEPT` on `noIntercept`. With turn anticipation off the end fix of
-  an arc with more than 180 degrees ahead is sequenced at once (#590), and with it on one with more than 180 degrees
-  less the turn at the end fix ahead (#591); both are pinned in
-  `klncore/test/unit/data/navdata/NavCalculatorArc.test.ts`.
+  and `SuperNav5DirectToSelector.tsx`, publish `NO INTRCEPT` on `noIntercept`. The end fix of an arc
+  with more than 180 degrees ahead is sequenced at once, with turn anticipation off (#590, pinned in
+  `klncore/test/unit/data/navdata/NavCalculatorArc.test.ts`) and on; with it on the bisector counts on an arc only while
+  the aircraft crosses it forward (#591, `NavCalculator` above).
 - `isProcedureRecognized` filters out RNAV procedures as the real unit does.
 - Approach names are formatted as `R/V/N + rwy + suffix + -IDENT` (`formatApproachName`, `formatApproachListName` of
   `ProcedureTexts.ts`).

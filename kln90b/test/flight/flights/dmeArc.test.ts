@@ -15,14 +15,15 @@ const RNAV = ApproachType.APPROACH_TYPE_RNAV;
 
 /**
  * A DME arc around ABC from the 180 to the 270 radial (right, clockwise) or from the 270 to the 180 radial (left,
- * counterclockwise), the same south-west quarter. FAFAA lies on the radial of the arc's end, halfway to the VOR; MAPAA
- * and the airport are 1 NM from the VOR on that radial.
+ * counterclockwise), the same south-west quarter, or from `startRadial` to the same end. FAFAA lies on the radial of the
+ * arc's end, halfway to the VOR; MAPAA and the airport are 1 NM from the VOR on that radial.
  */
-function arcWorld(turn: LegTurnDirection, o: { radiusNm?: number } = {}) {
+function arcWorld(turn: LegTurnDirection, o: { radiusNm?: number, startRadial?: number } = {}) {
     const radius = o.radiusNm ?? 10;
     const abc = vor('ABC', 47.3, 8.3);
     const at = (bearing: number, nm: number) => pointFrom(abc, bearing, nm);
-    const [from, to] = turn === LegTurnDirection.Right ? [180, 270] : [270, 180];
+    const [quarterFrom, to] = turn === LegTurnDirection.Right ? [180, 270] : [270, 180];
+    const from = o.startRadial ?? quarterFrom;
     const arcbg = intersection('ARCBG', at(from, radius).lat, at(from, radius).lon);
     const arcen = intersection('ARCEN', at(to, radius).lat, at(to, radius).lon);
     const fafaa = intersection('FAFAA', at(to, radius / 2).lat, at(to, radius / 2).lon);
@@ -48,7 +49,7 @@ function arcWorld(turn: LegTurnDirection, o: { radiusNm?: number } = {}) {
  * Starts on the arc at `radial`, on its tangent (the course to the VOR plus 90 for a left arc, minus 90 for a right
  * one), loads the approach through APT 8 and flies 2 s, so the unit has converted the arc and made ARCEN active.
  */
-async function loadedOnArc(turn: LegTurnDirection, radial: number, o: { radiusNm?: number, groundspeedKt?: number } = {}) {
+async function loadedOnArc(turn: LegTurnDirection, radial: number, o: { radiusNm?: number, startRadial?: number, groundspeedKt?: number } = {}) {
     const w = arcWorld(turn, o);
     const p = w.at(radial, o.radiusNm ?? 10);
     const track = (courseDeg(p, w.abc) + (turn === LegTurnDirection.Left ? 90 : -90) + 360) % 360;
@@ -112,6 +113,33 @@ describe('DME arc flown', () => {
         // The arc is 80 degrees of 10 NM, 13.96 NM or 419 s at 120 kt, less the anticipation of the turn at its end
         // (measured 415 s)
         await flight.flyUntilActive('FAFAA', {timeout: 540});
+        expect(flight.unit.errors).toEqual([]);
+    });
+
+    // Spec: Pilot's Guide 6-18. The bisector of the turn at the arc end is a straight line that meets the circle again 90
+    // degrees before ARCEN, so an aircraft with more of the arc ahead lies past it. On an arc it counts only while the
+    // aircraft crosses it forward (the KLN 89 trainer, 2026-12-15)
+    it('flies an arc with 125 degrees ahead to its end fix (#591)', async () => {
+        const {flight, abc, arcen} = await loadedOnArc(LegTurnDirection.Right, 145, {radiusNm: 5, startRadial: 140, groundspeedKt: 180});
+        expect(fplIdents(flight.unit)).toEqual(['D145E', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC']);
+        expect(flight.nav.activeIdent).toBe('ARCEN');
+
+        const loadedAt = flight.t;
+        let checked = 0;
+        flight.monitor('on the 5 NM circle before the turn at ARCEN', f => {
+            // Quiet for the first 20 s, while the aircraft settles on the arc, and from the turn at the arc end on, which
+            // cuts the corner
+            if (f.nav.activeIdent !== 'ARCEN' || turnStackLength(f.unit) > 0 || f.t - loadedAt < 20) return true;
+            checked++;
+            const off = distanceNm(abc, f.aircraft) - 5;
+            return Math.abs(off) < 0.3 || `${off.toFixed(2)} NM off the 5 NM circle at ${(f.t - loadedAt).toFixed(0)} s`;
+        });
+
+        // 125 degrees of 5 NM are 10.9 NM, 218 s at 180 kt
+        await flight.flyUntil(() => flight.nav.activeIdent !== 'ARCEN', {timeout: 300, description: 'ARCEN sequenced'});
+        expect(flight.nav.activeIdent).toBe('FAFAA');
+        expect(distanceNm(flight.aircraft, arcen)).toBeLessThan(1.5);
+        expect(checked).toBeGreaterThan(150);
         expect(flight.unit.errors).toEqual([]);
     });
 

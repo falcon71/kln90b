@@ -2521,7 +2521,8 @@ and the roadmap's block:
       `tickWithoutTurn`); and **#591**, with turn anticipation on an arc's end fix is sequenced at once when more than
       180 degrees less the turn at the end fix lie ahead, since the bisector of that turn is taken as a straight line.
       The published KAUW D104U arc, 164 degrees from its start with a turn of 90 degrees onto the final, cannot be
-      flown from its start: the flights start on AUW's 020 radial, 80 degrees of arc (ruling R7).
+      flown from its start: the flights start on AUW's 020 radial, 80 degrees of arc (ruling R7). #591 is fixed since
+      2026-12-15: on an arc the bisector counts only while the aircraft crosses it forward, as in the trainer's program.
     - **The TO/FROM output on an arc** stays on the bearing to the active waypoint, the arc's end fix (the maintainer's
       decision; A-1 draws the bearing straight to the waypoint): the angle to the arc's tangent is half the arc still
       to fly, so the output shows TO with less than 170 degrees ahead, neither between 170 and 190, and FROM beyond.
@@ -2587,7 +2588,8 @@ and the roadmap's block:
   approach point (the intercept at the load, `ARC` and the forced DTK, ARM at 30 NM, the turn onto the arc, TO along
   it, the turn at CF12, ACTV before the FAF, the MAP), `MOVE?` on a heading toward the arc with the new intercept flown,
   and the course message; render tests hold `MOVE?` and `No` / `Intcpt` on FPL 0 and NAV 4, NAV 4 with an approach and
-  OTH 3. The arc is not flown from its published start (#591).
+  OTH 3. The arc is not flown from its published start (#591; since its fix of 2026-12-15 a flight starts on the 100
+  radial).
 - **The calls of the session** are in "Left for later" ("No source: the calls of session 19b").
 
 **Goal:** the DME arcs, the map of an approach and the RAIM prediction: what block 19 had and session 19a left out
@@ -3674,7 +3676,6 @@ as design 8's rule allows (reachable as a waypoint, never listed as a stored one
       go blind if `getLegs()` returned a copy.
     - NAV 4's drawing context rebuilt by the projection's range rather than the map's survives a mutation alone: the
       orientation changes the arcs' resample distance by a factor of 1.45, which lights no other pixel on the grid.
-    - The flights fly the arc from AUW's 020 radial, not from its published start, because of #591.
 - Session 20's untested paths (the reviews of 2026-12-11):
     - `ProcedureStepPage.stillShown`'s `alive` survives a mutation alone: a destroyed step is never the top page, so
       the check of the top page fails already. It was the same in session 18's `ApproachStepPage`.
