@@ -1,15 +1,37 @@
 import {Facility, GeoCircle, LatLonInterface, LegTurnDirection, VorFacility} from "@microsoft/msfs-sdk";
 import {Degrees} from "../Units";
 
-/** A DME arc of a procedure, held by the leg of its entry (the KLN 90B builds it in SidStar) */
+/** A DME arc of a procedure, held by the leg of its start: the published start fix or the computed entry (SidStar builds it) */
 export interface ArcData {
-    beginRadial: Degrees, //The published beginning radial, true (#365)
-    beginPoint: LatLonInterface, //Published Coordinates of the beginning
-    entryFacility: Facility, //The point where the aircraft will enter the arc. Somewhere between begin and end
+    /**
+     * The radial of `beginPoint`, true: the one of the start fix, or the published beginning radial when the arc has no start
+     * fix (#365). The two differ by rounding and by the VOR's variation. An entry is computed between this radial and
+     * `endRadial`, so that it always lies on the arc from `beginPoint` to `endPoint` (#603)
+     */
+    beginRadial: Degrees,
+    /**
+     * The published beginning, on the circle: the point next to the start fix, or the one on the beginning radial when the
+     * arc has no start fix
+     */
+    beginPoint: LatLonInterface,
+    /** The waypoint where the aircraft enters the arc, the leg's own: the published start fix or a computed one */
+    entryFacility: Facility,
+    /**
+     * The entry on the circle, for courses and maps: a published start fix can lie slightly off it (#603), and
+     * `GeoCircle.bearingAt` throws for a point off the circle. It is the same point as `beginPoint` while the arc is entered
+     * at its published beginning
+     */
+    entryPoint: LatLonInterface,
+    /**
+     * Whether MOVE ? may move the entry (KLN 90B 6-17, KLN 89 5-24): the load found the arc at the beginning of an approach or
+     * a STAR. Set at the load and kept by a move; no later edit of the plan changes it (the KLN 89 trainer, 2026-12-15,
+     * docs/kln89-trainer-record.md, #603)
+     */
+    movable: boolean,
 
-    endRadial: Degrees, //True (#365)
+    endRadial: Degrees, //The radial of endPoint and thus of the end fix, true, not the published one (#365, #603)
     endFacility: Facility, //The end waypoint of the arc
-    endPoint: LatLonInterface,
+    endPoint: LatLonInterface, //The end fix on the circle
 
     turnDirection: LegTurnDirection,
 
@@ -20,7 +42,7 @@ export interface ArcData {
     /**
      * The ACT page shows T for the entry when true, I when false. KLN 90B 4-10, 6-16, 6-17, the KLN 89 trainer,
      * 2026-11-28: the entry takes the letter of the start fix or IAF it replaces (T after a coded terminal fix, I after an
-     * en-route one); it is true when it replaces none, as for an arc after an arc (#542)
+     * en-route one), and a start fix that stays has its own; it is true for a computed start that replaces none (#542)
      */
     entryTerminal: boolean,
 }

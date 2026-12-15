@@ -83,29 +83,33 @@ the airport, deleting an en route waypoint right before it that is its first way
 and telling of any other duplicate (`Redundant WPTs In FPL`). FPL 0 shows the approach under a header, whose
 `CHANGE APPR?` opens APT 8 on it and whose `DELETE APPR?` deletes it, its waypoints numbered on with a blank separator,
 their suffixes `i`, `f`, `m` and `h`, and the fence `*NO WPT SEQ` after the missed approach point; nothing is added in
-it or deleted from it (`Invald` / `Add`, `Invald` / `Del`), but CLR on a DME arc's entry asks `MOVE?` while the
-aircraft moves, and ENT moves the intercept onto the present track by the core's `moveArcEntry` (5-22 to 5-27), or
-gives `No` / `Intcpt` when the track meets no arc, as CLR does at once without a track; NAV 4's scan field asks the
-same. The status column, NAV 1 and the ACT pages show the active
-waypoint's suffix while its leg is in FPL 0, and a Direct To kept off the plan after its approach went shows the bare
-ident. **The approach is flown** (5-2 to 5-4, 5-10 to 5-21, 5-27 to 5-29) by the core's approach modes: an approach in
-FPL 0 arms within 30 NM of its airport and activates 2 NM before the FAF, with the scale changes, and the unit does
-not sequence past the missed approach point. The external GPS APR switch arms the approach of FPL 0 at any distance,
-disarms it in ARM and returns ACTV to ARM, and shows `No Apr` / `In Fpl` without an approach; D->, OBS and the
+it or deleted from it (`Invald` / `Add`, `Invald` / `Del`), but CLR on the start of a DME arc that begins the
+approach asks `MOVE?` while the aircraft is faster than 30 kt, and ENT moves the intercept onto the present track by the
+core's `moveArcEntry` (5-22 to 5-27), or gives `No` / `Intcpt` when the track meets no arc, as CLR does at once at 30 kt
+or below; NAV 4's scan field asks the same. Such an arc starts at the intercept of the present radial, or, when the
+approach is loaded outside the arc's radials, at its published start fix; an arc behind another waypoint starts at its
+published start fix, or at a computed waypoint when that other waypoint is off the arc's circle, and its start cannot be
+moved (#603; the trainer, 2026-12-15). The status column, NAV 1 and the ACT pages
+show the active waypoint's suffix while its leg is in FPL 0, and a Direct To kept off the plan after its approach went
+shows the bare ident. **The approach is flown** (5-2 to 5-4, 5-10 to 5-21, 5-27 to 5-29) by the core's approach modes:
+an approach in FPL 0 arms within 30 NM of its airport and activates 2 NM before the FAF, with the scale changes, and the
+unit does not sequence past the missed approach point. The external GPS APR switch arms the approach of FPL 0 at any
+distance, disarms it in ARM and returns ACTV to ARM, and shows `No Apr` / `In Fpl` without an approach; D->, OBS and the
 approach's deletion cancel the modes as the guide says. The aircraft sees ARM and ACTV on the approach lamps and the
 final approach on the FCS LOC ENG output. The unit lists the approach's reminders and the messages of its integrity
 (below), judges OTH 1's `DEGRD` by the alert limit of the mode, and NAV 1's CDI scale follows the mode, which allows no
 less sensitive scale in ARM and ACTV (4-41). While an approach's waypoint is active the navigation takes the
 approach's own variation (below). **NAV 4 draws the approach** as the trainer does (5-13 to 5-25): the arc solid from
-its entry to its end fix and dashed back to its published start, no line from the missed approach point on, a Direct
-To's line and the target's legs up to the MAP, the labels with bare idents; AUTO comes down to 1 NM and leaves the leg
-after the MAP out while the MAP is active; and while the arc is flown, from the entry within 30 NM of the arc to its
-end fix and the leg after it, `ARC` and the aircraft's live radial from the arc's VOR show in the map's lower right
-corner, where the pulled scan field takes their place, and row 3 is forced to the DTK. The TO/FROM output on an arc
-takes the bearing to its end fix (the maintainer, A-1).
-**OTH 3** (5-27, 5-28) predicts RAIM at the destination, by default NAV 3's with its ETA (the MAP of an approach,
-with its suffix), or at an entered waypoint and ETA in the system zone: `RAIM Calc` / `In Progress` while the
-core's prediction series runs, one prediction per calculation tick, then the intervals of `Available` and `Not
+its entry to its end fix and, where the entry is not the published start, dashed back to that, no line from the missed
+approach point on, a Direct To's line and the target's legs up to the MAP, the labels with bare idents; AUTO comes down
+to 1 NM and leaves the leg after the MAP out while the MAP is active; and while the arc is flown, from the entry within
+30 NM of the arc to its end fix and the leg after it, `ARC` and the aircraft's live radial from the arc's VOR show in
+the map's lower right corner, where the pulled scan field takes their place, and row 3 is forced to the DTK. The TO/FROM
+output on an arc shows TO up to the arc's end fix, without the band in which it shows neither (the maintainer,
+2026-12-15). An arc with more than 180 degrees still to fly is dropped at once for the leg after it, as the real unit
+cannot fly one (#590). **OTH 3** (5-27, 5-28) predicts RAIM at the destination, by default NAV 3's with its ETA (the MAP
+of an approach, with its suffix), or at an entered waypoint and ETA in the system zone: `RAIM Calc` / `In Progress`
+while the core's prediction series runs, one prediction per calculation tick, then the intervals of `Available` and `Not
 Available` from 15 minutes before the ETA to 15 after, over as many screens as they need.
 Past the missed approach point the Direct To default is the next waypoint of FPL 0,
 the first of the missed approach (3-33 rule 4), and a default that names an approach copy shows its suffix; an ident
@@ -128,7 +132,9 @@ bare idents; `CHANGE SID?` / `CHANGE STAR?` opens APT 7 on it, `DELETE SID?` / `
 waypoints inserted into it. A waypoint inserted in front of a SID's or STAR's row becomes a leg of that procedure,
 counting toward the 35 only; one in front of a header or of the row after a procedure's last row is en route. CLR
 deletes a SID's or STAR's waypoint as an en route one, and the last row takes its header with it (the KLN 90B's
-behavior, #592: the real unit is not known); CLR on the entry of any procedure's DME arc asks `MOVE?`. The procedures
+behavior, #592: the real unit is not known); on a DME arc CLR deletes nothing: the start of an arc that begins a STAR
+asks `MOVE?` as on an approach, every other start fix, a SID's too, and every end fix answers `Invald` / `Del`, and the
+rows of the two fixes have a blank in place of the `.` (#603; the trainer, 2026-12-15). The procedures
 are flown as plan legs, a fly-over fix without turn anticipation, and a power-off of more than 5 minutes drops them
 with the approach.
 **Leg and OBS mode:** OBS switches between the two modes, on both sides of a waypoint, by the engine's rules (4-35 to

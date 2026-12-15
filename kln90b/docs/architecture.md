@@ -982,7 +982,8 @@ Flightplan really is dead simple".
   decides by the moved index: the active waypoint gets its path calculated again (`recalculatePath`) and then the #408
   handling as well, and a turn left over from the previous
   waypoint is dropped too, because it was made onto the old active leg (#442, the design's and the maintainer's call;
-  the KLN 89 trainer does offer MOVE ?: CLR on the arc entry gives it, trainer checks of 2026-11-26 and 2026-12-11). The leg after it gets the #408 handling (`onFollowingLegChanged`, #441). `from` is a
+  the KLN 89 trainer does offer MOVE ?: CLR on the arc entry gives it, trainer checks of 2026-11-26, 2026-12-11 and
+  2026-12-15). The leg after it gets the #408 handling (`onFollowingLegChanged`, #441). `from` is a
   copy made at the activation, so a move of the entry of the active arc makes it again from the plan (#420); a Direct
   To keeps its own origin. A move of any other entry changes nothing in `ActiveWaypoint`
   (docs/superpowers/specs/2026-10-28-arc-entry-move-design.md).
@@ -1046,7 +1047,9 @@ sim.
 - XTK uses the top of the turn stack during turns (4-8) and the leg circle otherwise.
 - DTK is the bearing at the closest point. `bearingForAP` equals the DTK on arcs, a workaround so the autopilot tracks
   DME arcs.
-- TO/FROM is defined as `|bearing - dtk| <= 90`.
+- TO/FROM is defined as `|bearing - dtk| <= 90`. On a DME arc, where the angle is half the arc still to fly, that is TO up
+  to 180 degrees ahead and FROM beyond. `setToFrom` also tells the outputs whether the DTK is the tangent of an arc
+  (`onArc`), which only the KLN 89's output uses.
 - In OBS mode there is no sequencing (5-35); the waypoint alert is still computed, as for a waypoint without a turn
   (#147).
 - Sequencing (not in OBS mode, GS > 2):
@@ -1151,6 +1154,22 @@ sim.
       they are flown over (#444). It does not read the waypoint alert, so a turn still on the stack from the previous
       waypoint cannot sequence the next one. Since a turn ends only past the bisector, a turn's normal end comes in or
       after the calculation that sequences its waypoint.
+    - **On a DME arc's leg the bisector counts only while the track also crosses it forward by more than 5 degrees**
+      (`crossesBisectorForward`, #591; the program of the KLN 89 trainer, 2026-12-15). The bisector is a straight line
+      that meets the arc's circle a second time, 180 degrees less the turn before the end fix for a turn toward the VOR:
+      with more of the arc ahead the aircraft is past the line, but flies back toward it. A track that does not cross
+      the line forward keeps the end fix active on the leg; off the leg `tickOffLeg` sequences it as any waypoint. A
+      Direct To to the end fix is a straight leg, for which the side alone counts.
+      **Before the start of the arc, with more than 180 degrees to its end fix,** neither the turn at the end fix nor its
+      sequencing comes, although the along-track distance is negative there (`isBeforeStartOfArc`: off the arc and nearer
+      to its start than to its end along the circle; the design's call). The aircraft flies on to the arc, and past the end
+      fix nothing changes. The abeam turn at the end fix also needs the end fix reached along the arc, within the distance
+      of one calculation, because off the circle TO/FROM reads FROM from slightly less than 180 degrees ahead on.
+      **With more than 180 degrees of the arc ahead the end fix is sequenced at once,** before any turn starts
+      (`moreThanHalfCircleAhead`: between the arc's ends and more than half the circle before its end; not at the MAP, and
+      within 4 NM of the arc), as without turn anticipation, where FROM does it. This is a limit of the real unit and not
+      a bug (the maintainer, #590): it cannot fly such an arc and drops its end fix within seconds (the KLN 89 trainer,
+      2026-12-15).
 - Without turn anticipation, and with it for a turn of more than 175° (#444), it sequences on FROM.
 - **The MAP is never auto-sequenced.**
 - Waypoint alert thresholds: on the turn plan `WPT_ALERT_WITH_TURN_ANTI` (20 s) before the turn point at the
@@ -1313,25 +1332,48 @@ in `data/navdata/ProcedureTexts.ts`):
   of an approach and of a SID or STAR (the `displayName` of the converted legs). `SidStar.ts` holds no unit text.
 - Converts SDK procedures into KLN legs. It keeps the IAF/FAF/MAP/MAHP and the last leg, drops step-downs, merges
   consecutive AF arcs around one navaid and radius (within 0.1 NM) and computes `ArcData` (VOR, radials, entry point,
-  `GeoCircle`). Two arcs of different radius stay two arcs (#131): the first arc's end fix stays in the list and the
-  second arc starts at a generated entry at its published beginning. An IAF on an arc that continues around the same
-  navaid and radius is dropped like a step-down, and the arc entry carries the IAF (#382, 6-16, 6-17).
+  `GeoCircle`). Two arcs of different radius stay two arcs (#131): the first arc's end fix stays in the list, and the
+  second arc starts at it when it lies on the second circle too, otherwise at a generated waypoint at its published
+  beginning. An IAF on an arc that continues around the same navaid and radius is dropped like a step-down, and the
+  arc's start carries the IAF (#382, 6-16, 6-17).
+- **The start of a DME arc** (6-16, 6-17; the KLN 89 trainer, 2026-12-15, `docs/kln89-trainer-record.md` of the
+  repository, #603). The waypoint in front of the arc is its start fix when it lies on the arc's circle, within 0.3 NM;
+  one farther off stays a waypoint of its own, and the arc gets a generated start at its published beginning. An arc
+  that begins an approach or a STAR is *movable* (`ArcData.movable`): loaded with the aircraft inside the arc's radials
+  it starts at a generated entry on the present radial, outside them, or on the start fix's own radial, at the published
+  start fix, with its name, and MOVE ? may move either. Every other arc, in a SID or behind another waypoint, starts at
+  its published start fix, or at the generated start when it has none on its circle, and is not movable.
+  The property is set at the load, and no later edit of FPL 0 changes it. **The arc's radials** (`beginRadial`,
+  `endRadial`) are those of its two fixes, not the published ones, which differ from them by rounding and by the VOR's
+  variation: an entry between a published radial and its fix would be off the arc, and the maps would draw nearly the
+  whole circle. Only an arc without a start fix begins at its published radial. A published start fix can lie slightly
+  off the circle, so courses and maps take `ArcData.entryPoint`, the entry on the circle. NAV 5 and Super NAV 5
+  draw the arc solid from there and dashed from the published beginning (`beginPoint`) to it when the two differ, so not
+  while the published start is the entry.
+- **The fixes of an arc in FPL 0** (#603, the same trainer check). CLR on a movable start asks MOVE ?, or answers
+  `NO INTRCEPT` at once when the aircraft is not in motion (`canMoveArcEntry`: above 30 kt, with a track); on every
+  other start fix and on every end fix it answers `INVALID DEL` (`isArcFix`), as on an approach waypoint, so CLR
+  never takes an arc apart. Nothing goes between the two (`mayAddWaypointBefore`, `INVALID ADD`, #511).
+  Their rows have a blank after the number, where the other rows of a SID or STAR have `.`. Super NAV 5's scan window
+  offers MOVE ? for the same waypoint by the same speed rule; on any other fix of an arc its CLR is the page's.
 - The sim sets no MAHP flag, so the MAHP is derived: the hold (HA, HF or HM) that ends the missed approach gets the
   flag on the conversion's copy of the leg (#220). A missed approach that ends otherwise has none.
-- The arc entry point is a terminal intersection (6-5): an `IntersectionFacility` of type `W` that carries the
+- A generated arc entry is a terminal intersection (6-5): an `IntersectionFacility` of type `W` that carries the
   procedure's airport in its ICAO. It is generated and held by the leg and the flight plan only, in no database and not
   in `KLNFacilityRepository`, so no lookup finds it and `TemporaryWaypointDeleter` has nothing to delete. It is
   recalculated from the current position (`recalculateArcEntryData`). `ArcData.entryTerminal` gives its ACT letter: the
   entry takes the letter of the start fix or IAF it replaces (`T` after a coded terminal fix, `I` after an en-route one,
-  `T` when it replaces none), as the KLN 89 trainer shows (#542). MOVE ? on the entry (6-17, Super NAV 5 and FPL 0)
-  goes through the core's `moveArcEntry` (`klncore/src/data/flightplan/ArcEntryMove.ts`, moved from
-  `services/FlightplanUtils.ts` in the KLN 89's session 19b), which stores the new entry with `Flightplan.setArcEntry`
-  so that the `kln90b` flight planner follows (#134, #419), then tells `ActiveWaypoint.onArcEntryMoved` which leg moved,
-  and returns `moved`, `noIntercept` or `gone` (the leg no longer an arc's entry); its two callers, `FlightplanList.tsx`
-  and `SuperNav5DirectToSelector.tsx`, publish `NO INTRCEPT` on `noIntercept`. With turn anticipation off the end fix of
-  an arc with more than 180 degrees ahead is sequenced at once (#590), and with it on one with more than 180 degrees
-  less the turn at the end fix ahead (#591); both are pinned in
-  `klncore/test/unit/data/navdata/NavCalculatorArc.test.ts`.
+  `T` when it replaces none), as the KLN 89 trainer shows (#542); a start fix that stays has its own. MOVE ? on the
+  entry (6-17, Super NAV 5 and FPL 0) goes through the core's `moveArcEntry`
+  (`klncore/src/data/flightplan/ArcEntryMove.ts`, moved from `services/FlightplanUtils.ts` in the KLN 89's session 19b),
+  which stores the new entry with `Flightplan.setArcEntry` so that the `kln90b` flight planner follows (#134, #419),
+  then tells `ActiveWaypoint.onArcEntryMoved` which leg moved, and returns `moved`, `noIntercept` or `gone` (the leg no
+  longer a movable entry); its two callers, `FlightplanList.tsx` and `SuperNav5DirectToSelector.tsx`, publish
+  `NO INTRCEPT` on `noIntercept`, which it also returns when the aircraft has
+  slowed down to 30 kt since the question. The end fix of an arc with more than 180 degrees ahead is sequenced at once,
+  with turn anticipation on or off, a limit of the real unit (#590,
+  `klncore/test/unit/data/navdata/NavCalculatorArc.test.ts`); with it on the bisector counts on an arc only while
+  the aircraft crosses it forward (#591, `NavCalculator` above).
 - `isProcedureRecognized` filters out RNAV procedures as the real unit does.
 - Approach names are formatted as `R/V/N + rwy + suffix + -IDENT` (`formatApproachName`, `formatApproachListName` of
   `ProcedureTexts.ts`).

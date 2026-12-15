@@ -520,9 +520,9 @@ describe('the "kln90b" flight planner behind a fence', () => {
         const plan = plannerOf(unit).getFlightPlan(0);
 
         expect(unit.errors).toEqual([]);
-        expect(fplIdents(unit)).toEqual(['ENRWP', 'D270J', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC']);
+        expect(fplIdents(unit)).toEqual(['ENRWP', 'ARCBG', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC']);
         expect(aw.getActiveFplIdx()).toBe(1);
-        expect(identsOf(plan)).toEqual(['ENRWP', 'D270J']);
+        expect(identsOf(plan)).toEqual(['ENRWP', 'ARCBG']);
         expect(plan.activeLateralLeg).toBe(1);
     });
 
@@ -673,7 +673,7 @@ describe('the "kln90b" flight planner after a procedure leaves FPL 0', () => {
 describe('the "kln90b" flight planner after the entry of a DME arc is moved (6-17, #419)', () => {
     /**
      * The arc world of SuperNav5DirectToSelector.test.ts with an en-route fix ENRWP west of the arc in front of the
-     * approach. The approach is loaded 25 NM out on the 270 radial of ABC, ahead of the arc, so that the entry D270J is the
+     * approach. The approach is loaded 25 NM out on the 270 radial of ABC, ahead of the arc, so that the entry ARCBG is the
      * active leg and the planner sends the legs up to it. The aircraft then flies track 100: it meets the
      * arc 15 NM ahead, and MOVE ? moves the entry to D253J.
      */
@@ -688,9 +688,9 @@ describe('the "kln90b" flight planner after the entry of a DME arc is moved (6-1
         await unit.panel.loadProcedure('APT 8');
         await moveAircraft(unit, pointFrom(w.at(270, 25), 100, 0.05), {groundspeedKt: 120});
         const plan = plannerOf(unit).getFlightPlan(0);
-        expect(fplIdents(unit)).toEqual(['ENRWP', 'D270J', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC']); // Precondition
+        expect(fplIdents(unit)).toEqual(['ENRWP', 'ARCBG', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC']); // Precondition
         expect(unit.props.memory.navPage.activeWaypoint.getActiveFplIdx()).toBe(1); // Precondition: the entry is active
-        expect(identsOf(plan)).toEqual(['ENRWP', 'D270J']); // Precondition: the planner has the old entry
+        expect(identsOf(plan)).toEqual(['ENRWP', 'ARCBG']); // Precondition: the planner has the old entry
         return {unit, plan};
     }
 
@@ -725,7 +725,7 @@ describe('the "kln90b" flight planner after the entry of a DME arc is moved (6-1
         await showSuperNav5(unit, {waitMs: 0});
         await unit.panel.scan();
         await vi.advanceTimersByTimeAsync(250);
-        expect(SuperNav5.read().directTo).toBe('D270Jà'); // The window opens on the active leg, which is the entry
+        expect(SuperNav5.read().directTo).toBe('ARCBGà'); // The window opens on the active leg, which is the entry
 
         await unit.panel.clr();
         await vi.advanceTimersByTimeAsync(250);
@@ -739,7 +739,7 @@ describe('the "kln90b" flight planner after the entry of a DME arc is moved (6-1
         const {unit, plan} = await arcUnit();
         await unit.panel.selectPage('L', 'FPL 0');
         await unit.panel.cursor('L');
-        await unit.panel.cursorTo('L', 'D270Jà');
+        await unit.panel.cursorTo('L', 'ARCBGà');
 
         await unit.panel.clr();
         await unit.panel.ent();

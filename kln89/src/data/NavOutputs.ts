@@ -31,6 +31,8 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
 
     /** The engine's TO/FROM of this calculation, kept for the band of the TO/FROM output (setWpBearing) */
     private toFrom: boolean | null = null;
+    /** Whether the desired course of this calculation is the tangent of a DME arc, kept for the TO/FROM output (setWpBearing) */
+    private onArc = false;
     /** The desired course of this calculation, true, kept for the band of the TO/FROM output (setWpBearing) */
     private dtkTrue: Degrees | null = null;
 
@@ -153,11 +155,12 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
     }
 
     /**
-     * Only keeps the engine's value: the TO/FROM output needs the course and the bearing too, which the engine hands
+     * Only keeps the engine's values: the TO/FROM output needs the course and the bearing too, which the engine hands
      * over later in the same calculation, so setWpBearing writes it
      */
-    public setToFrom(toFrom: boolean | null): void {
+    public setToFrom(toFrom: boolean | null, onArc: boolean): void {
         this.toFrom = toFrom;
+        this.onArc = onArc;
     }
 
     /**
@@ -209,8 +212,9 @@ export class KLN89BNavOutputs implements NavOutputs, FilteredOutputs {
         //Real unit: the TO/FROM pair, P892-32 +TO against P892-33 +FROM, 100 to 900 mV positive for TO and negative for
         //FROM, TO within 85 degrees of the bearing, FROM within 85 degrees of its reciprocal (IM 1-4, 2-8). Its 0 is the
         //lateral flag, P891-10 against P891-11 (IM 1-3, 2-5), so it goes out on the superflag port, with the superflag
-        //P892-9 (IM 1-3, 2-6). -1 is the band between, in which the pair shows neither (data/ToFromOutput.ts)
-        this.interconnect.superflag.write(this.lvars.HSI_TF_FLAGS, SimVarValueType.Enum, toFromOutput(this.toFrom, this.dtkTrue, bearingToActive));
+        //P892-9 (IM 1-3, 2-6). -1 is the band between, in which the pair shows neither, and which a DME arc does not have
+        //(data/ToFromOutput.ts)
+        this.interconnect.superflag.write(this.lvars.HSI_TF_FLAGS, SimVarValueType.Enum, toFromOutput(this.toFrom, this.dtkTrue, bearingToActive, this.onArc));
         //Real unit: the OBI bus, P891-7 sync, P891-8 clock, P891-9 data: the bearing to the active waypoint, serial, for
         //the manufacturer's RMIs, or as sine and cosine through a KDA 692 (IM 1-2, 2-4, 2-5). Magnetic, as RS-232 item L
         this.interconnect.obiBus.write(this.lvars.GPS_WP_BEARING, SimVarValueType.Radians, bearingToActive === null ? 0 : UnitType.DEGREE.convertTo(MagVar.trueToMagnetic(bearingToActive, magvar), UnitType.RADIAN));

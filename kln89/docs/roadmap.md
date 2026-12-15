@@ -2179,7 +2179,7 @@ built text is the program's. A "Where" names a file of `kln89/src/`, or of the c
 | `Invald` / `Ent` | built (2, 19b) | `INVALID_ENTRY_MESSAGE` of `controls/editors/DateEditor.tsx`: the dates of SET 2 and CAL 8, and on OTH 3 an ident nothing has (19b) |
 | `No Act` / `Wpt` | built (13) | `KLN89BCore.ts` |
 | `No Apr` / `In Fpl` | built (19a) | `KLN89BCore.ts`, the GPS APR switch without an approach in FPL 0 |
-| `No` / `Intcpt` | built (19b) | `NO_INTERCEPT` of `controls/FlightplanList.tsx`, also posted by `pages/Nav4Page.tsx`: CLR on a DME arc's entry without a track, or ENT on `MOVE?` when the track meets no arc (the core's `moveArcEntry`) |
+| `No` / `Intcpt` | built (19b) | `NO_INTERCEPT` of `controls/FlightplanList.tsx`, also posted by `pages/Nav4Page.tsx`: CLR on a DME arc's movable entry at 30 kt or below or without a track, or ENT on `MOVE?` then or when the track meets no arc (the core's `canMoveArcEntry` and `moveArcEntry`, #603) |
 | `No` / `Nrst` | built (7a, 7b) | `pages/NearestMenuPage.tsx` |
 | `NoSuch` / `Wpt` | built (4) | `pages/startup/InitializationPage.tsx`, drawn by the page; every other untyped ident field creates a user waypoint for an unknown ident |
 | `Remrks` / `Full` | built (5) | `pages/RemarkRows.ts` |
@@ -2521,11 +2521,15 @@ and the roadmap's block:
       `tickWithoutTurn`); and **#591**, with turn anticipation on an arc's end fix is sequenced at once when more than
       180 degrees less the turn at the end fix lie ahead, since the bisector of that turn is taken as a straight line.
       The published KAUW D104U arc, 164 degrees from its start with a turn of 90 degrees onto the final, cannot be
-      flown from its start: the flights start on AUW's 020 radial, 80 degrees of arc (ruling R7).
+      flown from its start: the flights start on AUW's 020 radial, 80 degrees of arc (ruling R7). #591 is fixed since
+      2026-12-15: on an arc the bisector counts only while the aircraft crosses it forward, as in the trainer's program.
+      #590 is a limit of the real unit, which cannot fly such an arc (the trainer, 2026-12-15), so it stays and its pin
+      is a passing test.
     - **The TO/FROM output on an arc** stays on the bearing to the active waypoint, the arc's end fix (the maintainer's
       decision; A-1 draws the bearing straight to the waypoint): the angle to the arc's tangent is half the arc still
       to fly, so the output shows TO with less than 170 degrees ahead, neither between 170 and 190, and FROM beyond.
-      The flights hold TO along the KAUW arc.
+      The flights hold TO along the KAUW arc. Replaced on 2026-12-15 by the maintainer: on an arc the output follows the
+      engine's TO/FROM, without the band ([docs/decisions.md](decisions.md)).
     - **`ARC`'s radial reads `000` at north**, not the plan's `360` (ruling R4): the design has it as the entry's name
       takes it, and `roundBearing` gives `000` there by design (#263). One line of `arcRadialText` and its test if the
       maintainer wants `360`.
@@ -2587,7 +2591,8 @@ and the roadmap's block:
   approach point (the intercept at the load, `ARC` and the forced DTK, ARM at 30 NM, the turn onto the arc, TO along
   it, the turn at CF12, ACTV before the FAF, the MAP), `MOVE?` on a heading toward the arc with the new intercept flown,
   and the course message; render tests hold `MOVE?` and `No` / `Intcpt` on FPL 0 and NAV 4, NAV 4 with an approach and
-  OTH 3. The arc is not flown from its published start (#591).
+  OTH 3. The arc is not flown from its published start (#591; since its fix of 2026-12-15 a flight starts on the 100
+  radial).
 - **The calls of the session** are in "Left for later" ("No source: the calls of session 19b").
 
 **Goal:** the DME arcs, the map of an approach and the RAIM prediction: what block 19 had and session 19a left out
@@ -3373,33 +3378,34 @@ five-letter approach ident in the Direct To field keeping its five cells and dro
 To default past the missed approach point when nothing follows it in FPL 0.
 
 **No source: the calls of session 19b** (design, sections 6 to 8 and 16, the ledger of the build and the build). They
-stay as built until a source says otherwise: `No` / `Intcpt` without a track decided by the track the recomputation
-takes (`getTrackTrueRespectingGroundspeed`), so that the two never disagree; NAV 4's question ended by a second CLR,
-CRSR, the knob pushed in and an inner click, which steps nothing; FPL 0's question held as the leg, so that an edit of
-FPL 0 that keeps the arc entry's leg leaves it open; the core's dashes (3 lit, 3 dark) where the trainer's ran 6 to 14
-dots with gaps of 4 to 7 and no rule was found; a Direct To to the arc's entry drawing the arc leg with its dashed part
-(ruling R5 of block 19b), and a Direct To to the MAP drawing its line, where the trainer once drew none; AUTO without
-the leg after the MAP while the MAP is active; `ARC` and the forced DTK also while the entry is active and the aircraft
-within 30 NM of the arc's whole circle (5-25; the trainer's load activated the arc leg at once); with two arcs in a
-row, the arc whose end fix is active first, then the entry of the next within 30 NM, then the arc two legs back; the
-radial by the VOR's published variation, `000` at north (R4), and `---` without a fix or on the VOR; `ARC` and the
-radial hidden while the map draws nothing, row 3 forced still; row 3 staying on the DTK after the arc (one medium
-reading); OTH 3's destination without the use page or a creation, an ident nothing has giving `Invald` / `Ent` and the
-old value kept; only the ident of OTH 3's destination flashing, the suffix lit (`steadySuffix`), while the Direct To
-page's suffix flashes with its ident as before; the default destination following the engine only while an ETE
-exists, else kept, a dashed ETA filling in once an ETE exists; the default ETA kept to the millisecond for the
-2-minute rule of #473, shown and predicted at the minute; a direct ETA only above 2 kt, the KLN 90B's; an entered ETA
-in the current minute counting as today; the ETA dashed where NAV 3 dashes it; `RAIM Info` / `Not Available` without a
-destination or an ETA; the intervals' cells and hours (`%2u`), from figures 5-29 and 5-30; a new series back on the
-first screen; a change of the zone starting no series; the fields on the first screen only, a later screen with
-`Leg` as its one stop and rows 2 and 3 blank after an odd last interval; OTH 3 in the page tree whatever the approval;
-and OTH 3 cancelling its series when it goes.
+stay as built until a source says otherwise (when `No` / `Intcpt` comes at once is known since 2026-12-15: at 30 kt or
+below, #603): NAV 4's question ended by a second CLR, CRSR, the knob pushed in and an inner click, which steps nothing;
+FPL 0's question held as the leg, so that an edit of FPL 0 that keeps the arc entry's leg leaves it open; the core's
+dashes (3 lit, 3 dark) where the trainer's ran 6 to 14 dots with gaps of 4 to 7 and no rule was found; a Direct To to
+the arc's entry drawing the arc leg with its dashed part (ruling R5 of block 19b), and a Direct To to the MAP drawing
+its line, where the trainer once drew none; AUTO without the leg after the MAP while the MAP is active; `ARC` and the
+forced DTK also while the entry is active and the aircraft within 30 NM of the arc's whole circle (5-25; the trainer's
+load activated the arc leg at once); with two arcs in a row, the arc whose end fix is active first, then the entry of
+the next within 30 NM, then the arc two legs back; the radial by the VOR's published variation, `000` at north (R4), and
+`---` without a fix or on the VOR; `ARC` and the radial hidden while the map draws nothing, row 3 forced still; row 3
+staying on the DTK after the arc (one medium reading); OTH 3's destination without the use page or a creation, an ident
+nothing has giving `Invald` / `Ent` and the old value kept; only the ident of OTH 3's destination flashing, the suffix
+lit (`steadySuffix`), while the Direct To page's suffix flashes with its ident as before; the default destination
+following the engine only while an ETE exists, else kept, a dashed ETA filling in once an ETE exists; the default ETA
+kept to the millisecond for the 2-minute rule of #473, shown and predicted at the minute; a direct ETA only above 2 kt,
+the KLN 90B's; an entered ETA in the current minute counting as today; the ETA dashed where NAV 3 dashes it; `RAIM Info`
+/ `Not Available` without a destination or an ETA; the intervals' cells and hours (`%2u`), from figures 5-29 and 5-30; a
+new series back on the first screen; a change of the zone starting no series; the fields on the first screen only, a
+later screen with `Leg` as its one stop and rows 2 and 3 blank after an odd last interval; OTH 3 in the page tree
+whatever the approval; and OTH 3 cancelling its series when it goes.
 
 **No source: open trainer questions of session 19b.** Worth a look when the trainer is at hand: why ENT on FPL 0's
 `MOVE?` gave `No` / `Intcpt` twice at 7 to 9 NM outside the arc, with the entry kept, where it moved the intercept at
 about 3 NM (the follow-up); whether the trainer's missing line after a Direct To to the MAP was a reading past the MAP
 (one reading); and whether row 3 stays on the DTK after every arc (one run). OTH 3's result cannot be read there: the
-trainer has no satellites.
+trainer has no satellites. Since 2026-12-15 also when `ARC` and the forced DTK start: the program seems to show them while
+any waypoint in front of the arc is active, and to hold the limit of 30 NM also with the end fix active (read, not seen),
+where our unit starts with the arc's entry.
 
 **No source: the calls of session 20** (design, sections 5 to 9 and 14, the ledger of the build and the build). They
 stay as built until a source says otherwise: APT 7 and ACT 7 on every approval, a unit approved for VFR only included;
@@ -3411,8 +3417,8 @@ approach's preview; the replace question before the airport question; `Fpl Is Fu
 airport question when no room can be made (ruling R6 of block 20); a SID and its airport added at the start of FPL 0;
 an approach to another airport not standing for the STAR's, which then goes with its airport to the end, after that
 approach; the en route room question's ` Delete 1 Wpt` when an airport goes with its SID, and a load's count with a
-SID's legs; no adjacent duplicate for a SID; `Invald` / ` Add ` in front of a DME arc's end fix; a SID's header, prompts
-and rows as the STAR's (`CHANGE SID?`, `DELETE SID?`, the `.` separator, bare idents); an en route entry asking the room
+SID's legs; no adjacent duplicate for a SID; a SID's header, prompts and rows as the STAR's (`CHANGE SID?`,
+`DELETE SID?`, the `.` separator, bare idents); an en route entry asking the room
 question at 35 waypoints as a SID's or STAR's entry does (R7); the use page's `SID` and `STAR`, the first copy of each
 type, after the approach's uses and before `En Route`; `ARC` and the forced DTK on a SID's or STAR's arc; and, as on the
 approach's steps, the outer knob with the cursor off on a step over another step popping the top step only, so that
@@ -3672,7 +3678,6 @@ as design 8's rule allows (reachable as a waypoint, never listed as a stored one
       go blind if `getLegs()` returned a copy.
     - NAV 4's drawing context rebuilt by the projection's range rather than the map's survives a mutation alone: the
       orientation changes the arcs' resample distance by a factor of 1.45, which lights no other pixel on the grid.
-    - The flights fly the arc from AUW's 020 radial, not from its published start, because of #591.
 - Session 20's untested paths (the reviews of 2026-12-11):
     - `ProcedureStepPage.stillShown`'s `alive` survives a mutation alone: a destroyed step is never the top page, so
       the check of the top page fails already. It was the same in session 18's `ApproachStepPage`.

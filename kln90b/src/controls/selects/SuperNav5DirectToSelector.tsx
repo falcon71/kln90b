@@ -5,7 +5,7 @@ import {Flightplan, KLNFlightplanLeg} from "@klncore/data/flightplan/Flightplan"
 import {ActiveWaypoint} from "@klncore/data/flightplan/ActiveWaypoint";
 import {getWptSuffix} from "../../data/navdata/ProcedureTexts";
 import {Sensors} from "../../Sensors";
-import {moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
+import {canMoveArcEntry, moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
 import {StatusLineMessageEvents} from "../StatusLine";
 import type {FlightPlanWaypint} from "../FlightplanList";
 
@@ -89,16 +89,25 @@ export class SuperNav5DirectToSelector implements UiElement {
         }
     }
 
+    /**
+     * 6-17: CLR on the start of a DME arc that begins an approach or a STAR asks MOVE ?, and answers NO INTRCEPT at once at
+     * 30 kt or below or without a track; a second CLR withdraws the question. On any other waypoint, the other fixes of an
+     * arc included, the CLR is the page's (the KLN 89 trainer, 2026-12-15, docs/kln89-trainer-record.md, #603)
+     */
     public clear(): boolean {
-        if (this.legs.length === 0) {
-            return false;
+        if (this.isMovingArc) {
+            this.isMovingArc = false;
+            return true;
         }
-        const leg = this.legs[this.idx];
-        if (leg.arcData === undefined) {
+        if (this.legs.length === 0 || this.legs[this.idx].arcData?.movable !== true) {
             return false;
         }
 
-        this.isMovingArc = !this.isMovingArc;
+        if (canMoveArcEntry(this.sensors.in.gps)) {
+            this.isMovingArc = true;
+        } else {
+            this.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "NO INTRCEPT");
+        }
         return true;
     }
 

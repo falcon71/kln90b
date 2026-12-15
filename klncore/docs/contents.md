@@ -84,8 +84,9 @@ support, to see what already exists,** and add a line when something moves in.
   start-up), with its rule for a power-on (`resetForPowerOn`); it holds the
   `ActiveWaypoint` and the airspace alert's warned and entered areas (`airspaceWarned`, `airspaceEntered`). The KLN
   90B's `NavPageState` extends it with the state only its pages read.
-- `data/flightplan/`: `ArcData.ts`, the type of a procedure's DME arc that the leg of its entry holds (`SidStar.ts`
-  builds it, below). `Flightplan.ts` is the flight plan: its legs and their types, the sizes the unit
+- `data/flightplan/`: `ArcData.ts`, the type of a procedure's DME arc that the leg of its start holds (`SidStar.ts`
+  builds it, below): among others whether MOVE ? may move the entry (`movable`, #603) and the entry on the arc's circle
+  (`entryPoint`), since a published start fix can lie slightly off it. `Flightplan.ts` is the flight plan: its legs and their types, the sizes the unit
   passes (`FlightplanSizes`, `legsFit`) and the events it publishes. `ActiveWaypoint.ts` holds the active leg of FPL 0
   or a Direct To, the turn plan with its stack, and the sequencing of the plan; it keeps the active waypoint in the
   setting `activeWaypoint`. `DestinationDistance.ts` has the distance to the destination along the future legs
@@ -97,11 +98,12 @@ support, to see what already exists,** and add a line when something moves in.
   flags (`FlyOverTrailer.ts`); a slot that does not parse rejects the read (#575). `FlightplanEdit.ts` has the edits
   both units make: `roomSteps` (which waypoints must go from the front of a full FPL 0, never one of the active leg or
   the Direct To target; KLN 90B C-1, KLN 89 C-1), `deleteFrontLegs`, `insertLegIntoFpl`, `mayAddWaypointBefore`,
-  `isArcEnd`, `findUsageInFlightplans` (the plan that holds a waypoint) and `procedureAirportIndex` (#480: where a
+  `isArcEnd` and `isArcFix` (the fixes of a DME arc), `findUsageInFlightplans` (the plan that holds a waypoint) and `procedureAirportIndex` (#480: where a
   procedure goes, a SID after the first occurrence of its airport, a STAR or an approach in front of the last; KLN 90B
   6-22, the KLN 89 trainer; moved from the KLN 90B's `FlightplanUtils.ts` in session 18 of the KLN 89).
   `ArcEntryMove.ts` has `moveArcEntry`, the move of a DME arc's entry onto the present track (KLN 90B 6-17, 6-18;
-  KLN 89 5-24, 5-25), which returns its outcome, `moved`, `noIntercept` or `gone`, and leaves the scratchpad or status
+  KLN 89 5-24, 5-25), and `canMoveArcEntry`, the speed and track it needs (above 30 kt, #603). The move returns its
+  outcome, `moved`, `noIntercept` or `gone` (also for a start that is not movable), and leaves the scratchpad or status
   line text to the unit (moved from the KLN 90B in session 19b of the KLN 89).
   `FlightplanColumn.ts` has the values beside a plan's waypoints (`flightplanColumn`: the
   cumulative distance, the ETE and the DTK, null where a unit shows nothing or dashes), computed in display ticks for
@@ -193,15 +195,19 @@ support, to see what already exists,** and add a line when something moves in.
   whole from the KLN 90B in session 18 of the KLN 89, its SID and STAR half unused by the KLN 89 until its session 20)
   converts the sim's SIDs, STARs and approaches into legs of a flight plan and filters out those the units cannot fly
   (RF legs, RNP AR): it keeps the IAF, FAF, MAP and MAHP, derives the MAHP, merges and converts the DME arcs with their
-  entry, recomputed from the receiver it takes as `NavGps`, and finds duplicates between a plan and a procedure
+  start (#603: the published start fix, the entry on the present radial where the arc begins an approach or a STAR, or
+  a computed start at the published beginning when the waypoint in front is not on the arc's circle), the entry
+  recomputed from the receiver it takes as `NavGps`, and finds duplicates between a plan and a procedure
   (`hasDuplicates`). It holds no unit text: the unit passes its `ProcedureNames`, the header names of an approach and
   of a SID or STAR, which fill the legs' `displayName` (the KLN 90B's `ProcedureTexts.ts`, the KLN 89's
   `ApproachTexts.ts`); each unit draws its suffixes itself. `kln90b/docs/architecture.md` ("SID/STAR/approaches")
   has its rules in full.
   `SequencingGeometry.ts` has the geometry of waypoint sequencing: the turn lead, the distance along a leg and from the
-  bisector of a turn, and the distance to a leg. `WaypointAlert.ts` says whether the waypoint alert is steady and
-  whether the WPT light is on. `NavCalculator.ts` is the navigation calculation of the calculation tick: the DTK, the
-  XTK and its scale, the sequencing and turn anticipation, the waypoint alert and the outputs it writes. `NavSensors.ts`
+  bisector of a turn, whether a track crosses that bisector forward, whether more than half the circle of a DME arc lies
+  ahead or the aircraft is before its start, and the distance to a leg. `WaypointAlert.ts` says whether the waypoint
+  alert is steady and whether the WPT light is on. `NavCalculator.ts` is the navigation calculation of the calculation
+  tick: the DTK, the XTK and its scale, the sequencing and turn anticipation, the waypoint alert and the outputs it
+  writes. `NavSensors.ts`
   declares what the engine reads and writes, `NavInputs` (the receiver as `NavGps`, the indicator's course, the air
   data) and `NavOutputs`, which each unit implements (the KLN 90B's `Sensors` as it is, the KLN 89's
   `KLN89BNavOutputs`); `NavEvents.ts` has the `navMessage` event by which `ModeController` reports what the KLN 90B

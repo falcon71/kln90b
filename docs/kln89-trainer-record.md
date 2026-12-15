@@ -2991,3 +2991,51 @@ arc of the airport's VOR/D 12).
 - Left behind: the original data base restored and checked byte for byte, the trainer started with it once and closed;
   its user data put back as found; the modified file and its index entry in `C:\kln89sim\Modified DBs\`; the VM's second
   DVD drive empty again.
+
+**2026-12-15, long DME arcs, and the rows of an arc (#590, #591, #603)** (an agent check of about 2.5 hours on the KLN 89
+trainer with a modified copy of its data base, `ARCLONG.DAT`, and a reading of the trainer's program; the VM was not
+started, stopped, reset or paused; screenshots in the maintainer's library, `2026-12-15/long-arcs/`). KAUW got STARs with
+10 NM arcs clockwise around AUW to `D300J` (radial 300), 130, 170 and 220 degrees long, followed by AUW (a 90-degree turn
+inbound) or by a fix along the tangent, STARs with the published arc `D104U` to `CF12`, and a fix in front of the arc of
+VOR-A's transition STE.
+- **An arc of up to 170 degrees keeps its end fix active** (high): flown with 155 to 139 degrees ahead and over the last
+  34 degrees; NAV 1 with the tangent as desired track, the direct distance (19.5 NM at 155 degrees) and TO.
+- **The turn off an arc starts at a fixed place, whatever the ground speed** (high): with turn anticipation the desired
+  track changed 1.6 NM before `D300J` at 119 kt and at 239 kt. The program builds this turn with the path: it takes the
+  point of the arc next to the point on the turn's bisector 0.2 times the arc's length, at most 2.0 NM, from the end fix.
+  The end fix is sequenced on the bisector, as on straight legs. With the next leg along the tangent there is no
+  anticipation; the fix is sequenced at the fix.
+- **Turn anticipation off: sequenced at the end radial** (high; `D300J` 0.1 NM, then AUW on the bearing of the radial).
+- **Off the arc:** 2.1 NM outside it was sequenced about 1 degree before the end radial; 2.1 NM inside about 17 degrees
+  before it, and 0.8 NM inside, with anticipation, 4 degrees before it, where the program has the bisector of the turn.
+- **The program's rule for an arc leg** (high): the end fix is passed at the perpendicular to the arc's inbound tangent
+  (the end radial), or past the bisector. On an arc the bisector counts only while the aircraft also crosses it forward by
+  more than 5 degrees, so that the far part of the circle does not count. Without "on course" (reached within 1 NM and
+  60 degrees, kept up to 5 NM) the nearest leg is searched again every 10 calculations.
+- **TO/FROM is not a comparison of bearing and desired track** (high): NAV 1 showed TO with the two 165 degrees apart. In
+  the program it is FROM only past the last waypoint. The analog output was not seen.
+- **The unit cannot fly an arc of more than 180 degrees** (high): on the 220-degree arc the desired track pointed the wrong
+  way round (188 instead of about 8 degrees), and with 205 degrees ahead the end fix was dropped within seconds. Only
+  NAV 4 drew it right.
+- **`MOVE?` belongs to the fix that the load put at the start of the arc** (high):
+  - An approach with a fix in front of the arc keeps the published start `D104G`, also loaded from inside the arc's
+    radials (the IAF `D104G` gave `D127Gi` at the same place), with `Invald` / ` Del ` on CLR.
+  - A STAR that begins with the arc, loaded from outside its radials, kept `D104U`; at 119 kt `MOVE?`, and ENT moved it to
+    `D079U`.
+  - Later edits change nothing: `D104U` behind a deleted STE stays `Invald` / ` Del `, and an entry with a waypoint
+    inserted in front of it still asks `MOVE?`.
+  - NAV 4's scan field offers ` MOVE?` for the same fix only; on the start of a later STAR arc, of a SID arc and of a later
+    approach arc, and on the end fix, CLR does nothing.
+- **"In motion" starts above 30 kt and ends below 30 kt** (high): 31 kt `MOVE?`, then 30 kt `MOVE?`, 29 kt `No` / `Intcpt`,
+  then 30 kt `No` / `Intcpt`.
+- **Cell 10 is blank on every row of an approach**, arc or not (high). On ACT 1 the entry has the type of the
+  published start fix (program; seen: `D098U` and `D104U` `T`, the kept `D104G` `I`); ACT 2 gives AUW, 98.3 and 104.0 degrees, 21.0 NM.
+- **Outside the arc's radials the published start fix keeps its own name** (high, read from the program): the load names the
+  entry after the radial only inside them. In the data every start fix had the name of its radial anyway. The previews of
+  APT 7 and APT 8 use the same code.
+- Outcome (the maintainer, 2026-12-15): both units take the unit's rule for the end fix (#591), drop an arc with more than
+  180 degrees ahead as the unit does (#590), and follow the rest for #603. The fixed start of the turn is filed as #605.
+- Open: an arc as the last leg, a turn outbound off an arc, the turn onto an arc, the HSI's TO/FROM output.
+- Left behind: the original data base restored and checked byte for byte, the trainer started with it once and closed, its
+  user data put back as found; the modified file and its index entry in `C:\kln89sim\Modified DBs\`; the VM's second DVD
+  drive empty again.

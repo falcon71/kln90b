@@ -1,9 +1,10 @@
 import {describe, expect, it} from 'vitest';
 import {EventBus, AirportFacility, Facility, ICAO} from '@microsoft/msfs-sdk';
 import {Flightplan, FlightplanSizes, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
-import {findUsageInFlightplans, insertLegIntoFpl, mayAddWaypointBefore, procedureAirportIndex, roomSteps} from '../../../../src/data/flightplan/FlightplanEdit';
+import {findUsageInFlightplans, insertLegIntoFpl, isArcEnd, isArcFix, mayAddWaypointBefore, procedureAirportIndex, roomSteps} from '../../../../src/data/flightplan/FlightplanEdit';
 import {fakeNav} from '../../../../testing/nav/fakeNav';
 import {airport, intersection, userAirport, vor} from '../../../../testing/navdata/builders';
+import {arcRoute} from '../../../../testing/navdata/arcRoute';
 import {pointFrom} from '../../../../testing/navdata/geometry';
 
 const user = (wpt: Facility): KLNFlightplanLeg => ({wpt, type: KLNLegType.USER});
@@ -278,6 +279,38 @@ describe('mayAddWaypointBefore, the en-route legs (characterization)', () => {
         const legs = [A, B, C].map(user);
         expect(mayAddWaypointBefore(legs, 1)).toBe(true);
         expect(mayAddWaypointBefore(legs, 2)).toBe(true);
+    });
+});
+
+// #511, #603: in a STAR (or a SID) only the end fix of a DME arc refuses a waypoint in front of it. The start fix takes one, as
+// the KLN 89 trainer showed on 2026-12-15 (docs/kln89-trainer-record.md)
+describe('mayAddWaypointBefore, the fixes of a DME arc in a STAR', () => {
+    it('allows a waypoint in front of the start fix and behind the end fix, and none between the two', () => {
+        const legs = arcRoute([A]).legs.map((leg, i) => i === 0 ? leg : {...leg, type: KLNLegType.STAR});
+        expect(identsOf(legs)).toEqual(['KAAA', 'PPP', 'QQQ', 'RRR']); // The arc is PPP to QQQ
+        expect([1, 2, 3].map(i => mayAddWaypointBefore(legs, i))).toEqual([true, false, true]);
+    });
+
+    it('allows a waypoint in front of an arc that begins the plan', () => {
+        const legs = arcRoute([]).legs.map(leg => ({...leg, type: KLNLegType.STAR}));
+        expect([0, 1].map(i => mayAddWaypointBefore(legs, i))).toEqual([true, false]);
+    });
+});
+
+// #603: the start fix of a DME arc holds the arc data, its end fix follows it
+describe('isArcFix and isArcEnd', () => {
+    it('are true for the fixes of an arc only: the waypoints around it are none', () => {
+        const {legs} = arcRoute([A]); // KAAA, the arc PPP to QQQ, RRR
+        expect(identsOf(legs)).toEqual(['KAAA', 'PPP', 'QQQ', 'RRR']);
+        expect([-1, 0, 1, 2, 3, 4].map(i => isArcFix(legs, i))).toEqual([false, false, true, true, false, false]);
+        expect([-1, 0, 1, 2, 3, 4].map(i => isArcEnd(legs, i))).toEqual([false, false, false, true, false, false]);
+    });
+
+    it('take the fix between two arcs for a fix of an arc, and for the end of one', () => {
+        const {legs} = arcRoute([]);
+        legs[1].arcData = legs[0].arcData; // QQQ ends one arc and starts the next one, which ends at RRR
+        expect([0, 1, 2].map(i => isArcFix(legs, i))).toEqual([true, true, true]);
+        expect([0, 1, 2].map(i => isArcEnd(legs, i))).toEqual([false, true, true]);
     });
 });
 

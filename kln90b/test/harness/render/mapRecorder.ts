@@ -4,7 +4,7 @@ import {CoordinateMapDrawContext, MapPixelContext} from '@klncore/map/MapDrawCon
 
 /**
  * Records what the maps (NAV 5, Super NAV 5, APT 3) draw, one frame per redraw, at the level of the drawing context:
- * which symbol or label is drawn at which point, and which flight plan legs are drawn as lines or arrows. The calls
+ * which symbol or label is drawn at which point, and which flight plan legs are drawn as lines, arrows or arcs. The calls
  * still draw, so the canvas is unchanged. A point is named after the first entry of `names` it equals (to 1e-6
  * degrees), and written as "lat,lon" otherwise. `pixels` holds the pixel position of every symbol of the frame
  * (MapPixelContext.drawIcon: the center in map pixels, 4 canvas pixels each).
@@ -37,6 +37,8 @@ export function recordMap(names: Record<string, LatLonInterface> = {}) {
     wrap(geo, 'drawFlightplanLine', (a: LatLonInterface, b: LatLonInterface) => frame.push(`line ${name(a)} ${name(b)}`));
     wrap(geo, 'drawFlightplanArrow', (a: LatLonInterface, b: LatLonInterface) => frame.push(`arrow ${name(a)} ${name(b)}`));
     wrap(geo, 'drawLine', (a: LatLonInterface, b: LatLonInterface) => frame.push(`plain ${name(a)} ${name(b)}`));
+    wrap(geo, 'drawArc', (_circle: unknown, a: LatLonInterface, b: LatLonInterface, dashed = false) => frame.push(`${dashed ? 'dashed' : 'arc'} ${name(a)} ${name(b)}`));
+    wrap(geo, 'drawArcWithArrow', (_circle: unknown, a: LatLonInterface, b: LatLonInterface) => frame.push(`arcarrow ${name(a)} ${name(b)}`));
     wrap(geo, 'fill', () => {
         last = {drawn: frame, pixels};
         frame = [];

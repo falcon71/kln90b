@@ -410,8 +410,9 @@ export class ActiveWaypoint {
      * the entry is updated here (the design, docs/superpowers/specs/2026-10-28-arc-entry-move-design.md):
      * - the active waypoint (#442): its path is calculated again, and its turn by the same rule as below. That rule was
      *   checked in the KLN 89 trainer for an edit of the next leg; applying it to a moved active waypoint is the design's
-     *   call, as the trainer offers no MOVE ? at all. Unlike there, a turn left over from the previous waypoint, such as
-     *   the run-out of its abeam turn, goes too, because it was made onto the old active leg (the maintainer, 2026-10-28);
+     *   call (the trainer does offer MOVE ?, checks of 2026-11-26, 2026-12-11 and 2026-12-15). Unlike there, a turn left
+     *   over from the previous waypoint, such as the run-out of its abeam turn, goes too, because it was made onto the old
+     *   active leg (the maintainer, 2026-10-28);
      * - the leg after the active waypoint (#441): the turn is computed again by the rule of an edit of the next leg
      *   (onFollowingLegChanged, #408);
      * - the leg before the active waypoint, the entry of the active arc (#420): the from waypoint, a copy made at the

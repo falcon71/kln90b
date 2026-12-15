@@ -284,8 +284,11 @@ aircraft on the first leg has KDDD active. `arcWorld()` returns
 `{abc, at, arcbg, arcen, fafaa, mapaa, kprc, facilities}`: a left DME arc of 10 NM around the VOR ABC from its 270 to
 its 180 radial (ARCBG to ARCEN), then FAFAA and the MAP MAPAA, in an RNAV approach to runway 27 of KPRC with the
 transition ARCBG. `at(bearing, nm)` is the point nm NM from ABC on a true bearing, so `at(225, 10)` lies on the arc.
-Boot with `panelXml(APR_ARM_SWITCH)`, store `[kprc]` in FPL 0 and load the approach with
-`unit.panel.loadProcedure('APT 8')`; the arc is the active leg then. Both are pure worlds with fresh objects on every call and no boot: the boot sequence that puts the aircraft on
+`arcWorld({lead: true})` has a waypoint WPTAA in front of ARCBG, so that the arc does not begin the approach (#603), and
+`startNm` puts ARCBG off the circle, `startRadial` off the arc's published radial. `arcStarWorld({lead?, type?})` has the same arc in a STAR or a SID of KPRC, loaded
+with `unit.panel.loadProcedure('APT 7')`. Boot with `panelXml(APR_ARM_SWITCH)`, store `[kprc]` in FPL 0 and load the
+approach with `unit.panel.loadProcedure('APT 8')`; the arc is the active leg then. Both are pure worlds with fresh
+objects on every call and no boot: the boot sequence that puts the aircraft on
 the leg or on the arc and shows Super NAV 5 stays in the test file that needs it.
 
 ## The EFB
@@ -342,15 +345,17 @@ pages accept. `SidStar` is in the core since the KLN 89's session 18, and the ha
   `{ident: 'KPRC'}`: the helper first enters that ident on APT 1. A test that needs another entry or a transition
   question does the sequence by hand (`selectPage`, `cursor`, `ent`). `test/render/harness/procedures.test.ts` does
   both.
-- A DME arc is converted to an entry waypoint `Dnnnx` (a terminal intersection of the procedure's airport, held by the
-  leg only, in no repository) and the arc's end fix. The entry is the point of the arc closest to
-  the GPS position at load time (the beginning of the arc when that point is outside it), so the position the unit boots
-  at decides the entry. The arc's radials are true bearings: keep `magvar` at 0 or account for it. The arc must not be the
-  first leg that survives the conversion, which replaces the leg before the arc with the entry.
-  Boot on the arc, so that the arc leg is the closest and becomes active.
+- A DME arc is converted to its start and its end fix. An arc that begins an approach or a STAR starts, with the
+  aircraft inside the arc's radials at the load, at an entry waypoint `Dnnnx` (a terminal intersection of the
+  procedure's airport, held by the leg only, in no repository), the point of the arc closest to the GPS position; so the
+  position the unit boots at decides the entry. Outside the radials, in a SID and behind another waypoint the published
+  start fix stays with its name (#603). A waypoint more than 0.3 NM off the arc's circle is no start fix: it stays, and
+  the arc starts at a generated waypoint at its published beginning. The arc's radials are true bearings: keep `magvar`
+  at 0 or account for it. Boot on the arc, so that the arc leg is the closest and becomes active.
   A test that recalculates the entry (MOVE? on Super NAV 5) can use a left or a right arc.
   Two arcs around one navaid with radii more than 0.1 NM apart stay two arcs: the first arc's end fix stays in the
-  list, and the second arc starts at a generated entry at its published beginning (#131).
+  list, and the second arc starts at a generated waypoint at its published beginning (#131), unless the end fix lies on
+  its circle too, within 0.3 NM (#603).
 - `Leg.TF(fix, FixTypeFlags.IAF)` and its siblings set the fix types. `SidStar` keeps a leg flagged IAF, FAF, MAP or MAHP
   even when its fix repeats, and drops an unflagged repeat. A missed approach that ends in a hold (HA, HF or HM) gets
   the MAHP flag without a flagged leg in the test data (#220); one that ends otherwise has none.
@@ -632,9 +637,9 @@ expect(screen.half('L').split('\n')).toEqual([ 'PRESENT POS', /* ... */ ]);
   (`render/mapRecorder.ts`), installed before the boot, records per redraw what NAV 5, Super NAV 5 and APT 3 draw:
   `drawn` lists the symbols, labels and flight plan lines of the last complete redraw by point, `pixels` the symbols by
   pixel, and `reset()` forgets the frame. A point is named after the entry of `names` it equals, so pass the facilities
-  of the test. The spies pass every call on, so the map still draws. It records symbols, labels and straight lines
-  (`icon`, `label`, `line`, `arrow`, `plain`); the arcs of a DME arc leg (`drawArc`, `drawArcWithArrow`) are not
-  recorded, so read them from the map.
+  of the test. The spies pass every call on, so the map still draws. It records symbols, labels, straight lines
+  (`icon`, `label`, `line`, `arrow`, `plain`) and the arcs of a DME arc leg by their two ends (`arc`, `arcarrow` for the
+  active leg's, `dashed` for the part in front of a moved entry).
 - `Screen` skips `<canvas>` subtrees (their fallback text). It throws on Super NAV 5, a `SevenLinePage` made of
   CSS-positioned `<pre>` blocks: use `SuperNav5.read()` (`render/superNav5.ts`), which returns
   `{left, msg, range, right, directTo}`. `right` and `directTo` are `null` while hidden (the right cursor and the pulled

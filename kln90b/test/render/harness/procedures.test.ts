@@ -131,7 +131,8 @@ describe('procedures through APT 8 (harness)', () => {
         expect(courseDeg(abc, entry.wpt)).toBeCloseTo(225, 1);
     });
 
-    it('enters at the beginning of the arc when the aircraft is outside it', async () => {
+    // 6-16, the KLN 89 trainer, 2026-12-15 (#603): the published start fix itself is the entry there, with its name and mark
+    it('enters at the published start fix of the arc when the aircraft is outside it', async () => {
         const abc = vor('ABC', 47.3, 8.3);
         const at = (bearing: number, nm: number) => pointFrom({lat: abc.lat, lon: abc.lon}, bearing, nm);
         const arcbg = intersection('ARCBG', at(270, 10).lat, at(270, 10).lon);
@@ -159,8 +160,10 @@ describe('procedures through APT 8 (harness)', () => {
         await unit.panel.ent();
 
         const legs = fpl0(unit).filter(l => l.type === KLNLegType.APP);
-        expect(identsOf(legs)).toEqual(['D270J', 'ARCEN', 'FAFAA', 'MAPAA']);
+        expect(identsOf(legs)).toEqual(['ARCBG', 'ARCEN', 'FAFAA', 'MAPAA']);
         expect(courseDeg(abc, legs[0].wpt)).toBeCloseTo(270, 1);
+        expect(legs[0].fixType).toBe(KLNFixType.IAF);
+        expect(legs[0].arcData!.vor.icaoStruct.ident).toBe('ABC');
     });
 });
 

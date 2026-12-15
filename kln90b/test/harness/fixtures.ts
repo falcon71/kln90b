@@ -178,31 +178,31 @@ export function variationNear(place: LatLon, degrees: number): (lat: number, lon
 }
 
 /**
- * The DME arc of arcWorld in a STAR instead of an approach (#509, #511): KPRC carries the STAR ARCS1 with the transition
- * ARCBG (ARCBG, the left arc of 10 NM around ABC to ARCEN, then FAFAA) and no approach. Store [kprc] in FPL 0 and load the
- * STAR with unit.panel.loadProcedure('APT 7'). Fresh objects on every call.
+ * The DME arc of arcWorld in a STAR or a SID instead of an approach (#509, #603): KPRC carries ARCS1 with one transition
+ * (ARCBG, the left arc of 10 NM around ABC to ARCEN, then FAFAA) and no approach. With `lead` the waypoint WPTAA, 25 NM west
+ * of ABC, is in front of ARCBG, so that the arc does not begin the procedure. Store [kprc] in FPL 0 and load the
+ * procedure with unit.panel.loadProcedure('APT 7'). Fresh objects on every call.
  */
-export function arcStarWorld() {
+export function arcStarWorld(o: { lead?: boolean, type?: 'STAR' | 'SID' } = {}) {
     const abc = vor('ABC', 47.3, 8.3);
     const at = (bearing: number, nm: number) => pointFrom(abc, bearing, nm);
+    const wptaa = intersection('WPTAA', at(270, 25).lat, at(270, 25).lon);
     const arcbg = intersection('ARCBG', at(270, 10).lat, at(270, 10).lon);
     const arcen = intersection('ARCEN', at(180, 10).lat, at(180, 10).lon);
     const fafaa = intersection('FAFAA', 47.1, 8.7);
-    const kprc = withProcedures(airport('KPRC', 47.0, 8.0), {
-        arrivals: [star('ARCS1', {
-            transitions: [{
-                name: 'ARCBG', legs: [
-                    Leg.IF(arcbg),
-                    Leg.AF(arcen, abc, {radiusNm: 10, fromRadial: 270, toRadial: 180, turn: LegTurnDirection.Left}),
-                    Leg.TF(fafaa),
-                ],
-            }],
-        })],
-    });
+    const transitions = [{
+        name: 'ARCBG', legs: [
+            ...(o.lead ? [Leg.IF(wptaa), Leg.TF(arcbg)] : [Leg.IF(arcbg)]),
+            Leg.AF(arcen, abc, {radiusNm: 10, fromRadial: 270, toRadial: 180, turn: LegTurnDirection.Left}),
+            Leg.TF(fafaa),
+        ],
+    }];
+    const kprc = withProcedures(airport('KPRC', 47.0, 8.0),
+        o.type === 'SID' ? {departures: [sid('ARCS1', {transitions})]} : {arrivals: [star('ARCS1', {transitions})]});
     return {
-        abc, at, arcbg, arcen, fafaa, kprc,
+        abc, at, wptaa, arcbg, arcen, fafaa, kprc,
         /** Every facility the world needs, for bootUnit({facilities}) */
-        facilities: [kprc, abc, arcbg, arcen, fafaa],
+        facilities: [kprc, abc, wptaa, arcbg, arcen, fafaa],
     };
 }
 
@@ -211,21 +211,26 @@ export function arcStarWorld() {
  * to the 180 radial through the south-west, from ARCBG to ARCEN, then FAFAA (47.1, 8.7) and the MAP MAPAA (47.0, 8.7),
  * in an RNAV approach to runway 27 of KPRC (47.0, 8.0) with the transition ARCBG. `at(bearing, nm)` is the point nm NM
  * from ABC on that true bearing, so `at(225, 10)` is on the arc. Store [kprc] in FPL 0 and load the approach with
- * unit.panel.loadProcedure('APT 8'); the arc is the active leg then. Fresh objects on every call.
+ * unit.panel.loadProcedure('APT 8'); the arc is the active leg then. With `lead` the IAF is WPTAA, 25 NM west of ABC, in
+ * front of ARCBG, so that the arc does not begin the approach. `startNm` is the distance of ARCBG from ABC (default 10,
+ * on the circle), and `startRadial` its radial, with the arc published from the 270 radial all the same. Fresh objects on
+ * every call.
  */
-export function arcWorld() {
+export function arcWorld(o: { lead?: boolean, startNm?: number, startRadial?: number } = {}) {
     const abc = vor('ABC', 47.3, 8.3);
     const at = (bearing: number, nm: number) => pointFrom(abc, bearing, nm);
-    const arcbg = intersection('ARCBG', at(270, 10).lat, at(270, 10).lon);
+    const start = at(o.startRadial ?? 270, o.startNm ?? 10);
+    const arcbg = intersection('ARCBG', start.lat, start.lon);
     const arcen = intersection('ARCEN', at(180, 10).lat, at(180, 10).lon);
     const fafaa = intersection('FAFAA', 47.1, 8.7);
     const mapaa = intersection('MAPAA', 47.0, 8.7);
+    const wptaa = intersection('WPTAA', at(270, 25).lat, at(270, 25).lon);
     const kprc = withProcedures(airport('KPRC', 47.0, 8.0), {
         approaches: [approach({
             type: ApproachType.APPROACH_TYPE_RNAV, runway: '27',
             transitions: [{
                 name: 'ARCBG', legs: [
-                    Leg.IF(arcbg, FixTypeFlags.IAF),
+                    ...(o.lead ? [Leg.IF(wptaa, FixTypeFlags.IAF), Leg.TF(arcbg)] : [Leg.IF(arcbg, FixTypeFlags.IAF)]),
                     Leg.AF(arcen, abc, {radiusNm: 10, fromRadial: 270, toRadial: 180, turn: LegTurnDirection.Left}),
                     Leg.TF(fafaa, FixTypeFlags.FAF),
                 ],
@@ -236,6 +241,6 @@ export function arcWorld() {
     return {
         abc, at, arcbg, arcen, fafaa, mapaa, kprc,
         /** Every facility the world needs, for bootUnit({facilities}) */
-        facilities: [kprc, abc, arcbg, arcen, fafaa, mapaa],
+        facilities: [kprc, abc, ...(o.lead ? [wptaa] : []), arcbg, arcen, fafaa, mapaa],
     };
 }

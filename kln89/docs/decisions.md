@@ -76,6 +76,22 @@ before you change what the unit does in an area it names,** and add a decision h
   KLN 90B's figure 5-49 (KORD) now fits, and the set of 10 MAR at KATL (5-15) comes out 7 s before its minute, the
   algorithm's precision against the unit's own. Where nothing shows it, the time stamp lies on the date asked for, in
   the zone the date is given in, as the page shows it.
+- **An arc with more than 180 degrees ahead is dropped** (the maintainer, 2026-12-15, #590, for both units): its end fix
+  is sequenced at once, because the real unit cannot fly such an arc (the trainer dropped the end fix within seconds). It
+  is a limit of the unit and no bug. How the failure looks in detail in the trainer, a desired track that points the wrong
+  way round on the whole arc, is not copied.
+- **`MOVE?` needs more than 30 kt** (2026-12-15, #603, for both units): the trainer's state "in motion" starts above 30
+  kt and ends below 30 kt, so at exactly 30 kt it keeps what it had. Both units have the one limit, which no pilot can
+  tell from it.
+- **A waypoint more than 0.3 NM off a DME arc's circle is not its start fix** (2026-12-15, #603, for both units): the
+  sim's navdata often connects the last fix to the arc by a leg without a fix, which the unit drops. Such a waypoint
+  stays a row of its own, and the arc starts at a computed waypoint at its published beginning, which `MOVE?` does not
+  move.
+- **The TO/FROM output on a DME arc follows the unit's TO/FROM, without the band in which it shows neither** (the
+  maintainer, 2026-12-15): the trainer's NAV 1 showed TO with the desired track and the bearing 165 degrees apart, and
+  its program never compares the two. This replaces the ruling of 2026-12-11, which took the band from the bearing to
+  the arc's end fix on an arc too. The trainer does not show the output itself. On a straight leg and in OBS mode the
+  band of IM 1-4 and 2-8 stays.
 - **No contact through a VOR on the FSS page** (`Tx` / `Rec`, figure 3-97): the sim has no remote outlets. The
   contacts are the FSS and AFIS frequencies of the nearest airports, as on the KLN 90B's OTH 1 (#534).
 - **No take-home mode** (4-48), neither its warning page nor the speed and heading fields of SET 1. The KLN 90B

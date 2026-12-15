@@ -15,7 +15,7 @@ import {TickController} from "@klncore/TickController";
 import {FlightplanArrow} from "./displays/FlightplanArrow";
 import {NavPageState} from "../data/VolatileMemory";
 import type {MainPage} from "../pages/MainPage";
-import {deleteFrontLegs, insertLegIntoFpl, isArcEnd, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
+import {deleteFrontLegs, insertLegIntoFpl, isArcEnd, isArcFix, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
 import {moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
 import {FplInsertMakeRoomPage} from "../pages/left/FplInsertMakeRoomPage";
 import {MakeRoomPage} from "../pages/left/MakeRoomPage";
@@ -360,13 +360,7 @@ class EditableFlightplan {
     }
 
     public deleteLeg(idx: number) {
-        if (isArcEnd(this.flightplan.getLegs(), idx)) {
-            //#511: the end fix of a DME arc goes with its entry, and the cursor goes to the waypoint that followed it
-            this.flightplan.deleteArc(idx);
-            idx--;
-        } else {
-            this.flightplan.deleteLeg(idx);
-        }
+        this.flightplan.deleteLeg(idx);
         this.syncLegsFromFlightplan();
         this.legs[idx].focusMe = true;
         this.buildList();
@@ -627,6 +621,7 @@ class EditableFlightplan {
                 onMoveArc: this.moveArcEntry.bind(this),
                 onBeforeDelete: () => null,
                 arcEnd: leg.origIdx !== -1 && isArcEnd(this.flightplan.getLegs(), leg.origIdx),
+                arcFix: leg.origIdx !== -1 && isArcFix(this.flightplan.getLegs(), leg.origIdx),
                 askRoom: this.askRoom.bind(this),
                 cursorController: this.cursorController,
             });

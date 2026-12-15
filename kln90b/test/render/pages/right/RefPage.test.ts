@@ -563,7 +563,7 @@ describe('REF page, the legs into a STAR waypoint of FPL 0 (characterization)', 
 });
 
 describe('REF page, the legs of a STAR DME arc in FPL 0 (#511)', () => {
-    // The arc entry and its end fix stay together (the maintainer's ruling of 2026-11-28), so the reference waypoint
+    // Nothing goes between the two fixes of an arc (the KLN 89 trainer, 2026-12-15), so the reference waypoint
     // never goes between them, as it never goes between two approach waypoints (#377). TXR lies inside the arc beside the
     // chord from the entry D225J to the end fix ARCEN; the next leg its perpendicular meets is FAFAA to KPRC
     it('puts no reference waypoint between the arc entry and its end fix (#511)', async () => {

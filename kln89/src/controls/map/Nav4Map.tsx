@@ -371,7 +371,8 @@ export class Nav4Map {
     /**
      * A leg of FPL 0. A DME arc (the leg from an entry with `arcData` to its end fix) is the arc, solid from the entry to the
      * end fix, and dashed from its published start to the entry when the two differ, as the KLN 90B's NAV 5 draws it; the
-     * published start has no symbol (KLN 89 5-22 to 5-24; the trainer, 2026-12-11, A2). The dashes are the core's
+     * published start then has no symbol (KLN 89 5-22 to 5-24; the trainer, 2026-12-11, A2). Drawn on the arc's circle
+     * (`entryPoint`), since a published start fix can lie slightly off it (#603). The dashes are the core's
      * pattern (a call of the design, 7.2: the trainer's ran 6 to 14 dots with gaps of 4 to 7, no rule found)
      */
     private drawLeg(from: KLNFlightplanLeg, to: KLNFlightplanLeg): void {
@@ -380,10 +381,10 @@ export class Nav4Map {
             this.lines.drawLine(from.wpt, to.wpt);
             return;
         }
-        if (!GeoPoint.equals(arc.beginPoint, arc.entryFacility)) {
-            this.lines.drawArc(arc.circle, arc.beginPoint, arc.entryFacility, true);
+        if (!GeoPoint.equals(arc.beginPoint, arc.entryPoint)) {
+            this.lines.drawArc(arc.circle, arc.beginPoint, arc.entryPoint, true);
         }
-        this.lines.drawArc(arc.circle, arc.entryFacility, arc.endPoint);
+        this.lines.drawArc(arc.circle, arc.entryPoint, arc.endPoint);
     }
 
     /**

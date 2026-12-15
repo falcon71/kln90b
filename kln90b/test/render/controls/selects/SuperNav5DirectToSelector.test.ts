@@ -1,9 +1,11 @@
 import {describe, expect, it, vi} from 'vitest';
 import {FixTypeFlags, LegTurnDirection} from '@microsoft/msfs-sdk';
-import {bootUnit, moveAircraft, settle} from '../../../harness/boot';
+import {bootUnit, HeadlessUnit, moveAircraft, NEAREST_SEARCH_WAIT_MS, settle} from '../../../harness/boot';
 import {distanceNm, courseDeg, pointFrom} from '@klncore/testing/flight/geo';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
 import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
+import {arcStarWorld} from '../../../harness/fixtures';
+import {recordMap} from '../../../harness/render/mapRecorder';
 import {showSuperNav5, SuperNav5} from '../../../harness/render/superNav5';
 import {fplIdents} from '../../../harness/readers';
 import {APR_ARM_SWITCH, panelXml} from '../../../harness/panelXml';
@@ -191,6 +193,95 @@ describe('Super NAV 5 direct-to window on a DME arc with an IAF on it', () => {
         await vi.advanceTimersByTimeAsync(500);
         expect(SuperNav5.read().directTo).toBe('D205Jà'); // 6-17: the moved entry is still the IAF, past the dropped STEPD
         expect(unit.props.memory.fplPage.flightplans[0].getLegs()[0].fixType).toBe(KLNFixType.IAF);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
+// The KLN 89 trainer, 2026-12-15 (docs/kln89-trainer-record.md): the window offers MOVE ? for the same waypoint as FPL 0 and by
+// the same speed rule, the start of an arc that begins an approach or a STAR above 30 kt; on any other fix of an arc CLR
+// does what it does on any waypoint
+describe('Super NAV 5 direct-to window on the fixes of a DME arc (#603)', () => {
+    /**
+     * The procedure loaded inside the arc's radials, the aircraft then at `speed` on the 200 radial with a track of 010, which
+     * meets the arc at the 205 radial; Super NAV 5 with the knob pulled and the window on the leg `idx` of FPL 0. `map`
+     * records the map with ABC, the arc's VOR, which the declutter hides
+     */
+    async function scannedTo(idx: number, ident: string, o: { speed: number, world?: ReturnType<typeof arcStarWorld> }) {
+        const w = o.world ?? arcStarWorld();
+        const map = recordMap({ABC: w.abc});
+        const unit = await bootUnit({
+            facilities: w.facilities, position: w.at(225, 10),
+            storage: {...savedFlightplan(0, [w.kprc]), superNav5Vor: 3}, // 3 = TLH: every VOR
+        });
+        await settle(unit);
+        await unit.panel.loadProcedure('APT 7');
+        await fly(unit, o.speed);
+        await showSuperNav5(unit, {waitMs: NEAREST_SEARCH_WAIT_MS});
+        await unit.panel.scan();
+        await vi.advanceTimersByTimeAsync(250);
+        await unit.panel.inner('R', idx - unit.props.memory.navPage.activeWaypoint.getActiveFplIdx());
+        await vi.advanceTimersByTimeAsync(250);
+        expect(SuperNav5.read().directTo).toBe(ident.padEnd(6)); // Precondition
+        expect(map.drawn).toContain('icon ) ABC'); // Precondition
+        return {unit, map, seen: collectStatusMessages(unit)};
+    }
+
+    async function fly(unit: HeadlessUnit, speed: number) {
+        await moveAircraft(unit, at(200, 15), {groundspeedKt: 0});
+        await moveAircraft(unit, pointFrom(at(200, 15), 10, 0.05), {groundspeedKt: speed});
+    }
+
+    async function clr(unit: HeadlessUnit) {
+        await unit.panel.clr();
+        await vi.advanceTimersByTimeAsync(250);
+    }
+
+    it('asks MOVE ? at 31 kt for the entry of the arc that begins a STAR', async () => {
+        const {unit, seen} = await scannedTo(0, 'D225J', {speed: 31});
+        await clr(unit);
+        expect(SuperNav5.read().directTo).toBe('MOVE ?');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(fplIdents(unit)).toEqual(['D205J', 'ARCEN', 'FAFAA', 'KPRC']);
+        expect(seen).toEqual([]);
+    });
+
+    it('answers NO INTRCEPT at once at 30 kt, without a question and without the declutter', async () => {
+        const {unit, map, seen} = await scannedTo(0, 'D225J', {speed: 30});
+        await clr(unit);
+        expect(SuperNav5.read().directTo).toBe('D225J ');
+        expect(seen).toEqual(['NO INTRCEPT']);
+        expect(map.drawn).toContain('icon ) ABC');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(fplIdents(unit)).toEqual(['D225J', 'ARCEN', 'FAFAA', 'KPRC']);
+    });
+
+    it('withdraws MOVE ? on a second CLR when the aircraft has slowed down to 20 kt, without a message', async () => {
+        const {unit, seen} = await scannedTo(0, 'D225J', {speed: 120});
+        await clr(unit);
+        await fly(unit, 20);
+        expect(SuperNav5.read().directTo).toBe('MOVE ?'); // Precondition
+        await clr(unit);
+        expect(SuperNav5.read().directTo).toBe('D225J ');
+        expect(seen).toEqual([]);
+    });
+
+    it.each([
+        ['the start of a STAR\'s later arc', {lead: true}, 1, 'ARCBG', ['WPTAA', 'ARCBG', 'ARCEN', 'FAFAA', 'KPRC']],
+        ['the start of a SID\'s arc', {type: 'SID'}, 1, 'ARCBG', ['KPRC', 'ARCBG', 'ARCEN', 'FAFAA']],
+        ['the end fix of an arc', {}, 1, 'ARCEN', ['D225J', 'ARCEN', 'FAFAA', 'KPRC']],
+    ] as const)('declutters the map on CLR on %s and asks nothing', async (_name, options, idx, ident, plan) => {
+        const {unit, map, seen} = await scannedTo(idx, ident, {speed: 120, world: arcStarWorld(options)});
+        expect(fplIdents(unit)).toEqual(plan); // Precondition
+        await clr(unit);
+        await vi.advanceTimersByTimeAsync(250);
+        expect(SuperNav5.read().directTo).toBe(ident.padEnd(6));
+        expect(map.drawn).not.toContain('icon ) ABC');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(fplIdents(unit)).toEqual(plan);
+        expect(seen).toEqual([]);
         expect(unit.errors).toEqual([]);
     });
 });

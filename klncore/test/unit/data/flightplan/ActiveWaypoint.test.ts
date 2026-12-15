@@ -195,7 +195,7 @@ describe('ActiveWaypoint.activateFpl0 on an out-and-back plan', () => {
  */
 function movedArcData(arc: ArcData, radial: number): ArcData {
     const point = pointFrom(ARC_STATION, radial, 10);
-    return {...arc, beginRadial: radial, beginPoint: point, entryFacility: intersection(`D${radial}J`, point.lat, point.lon)} as unknown as ArcData;
+    return {...arc, entryPoint: point, entryFacility: intersection(`D${radial}J`, point.lat, point.lon)};
 }
 
 /** A point `nm` out on `radial` of the arc's VOR */
@@ -1331,14 +1331,16 @@ describe('ActiveWaypoint after an FPL 0 edit with a plan leg active (KLN 89 trai
         expect(aw.turnStack).toEqual([runOut]);
     });
 
-    // deleteArc is an edit (#511): deleting the arc PPP - QQQ behind the active leg joins BBB - RRR, through the aircraft.
+    // Removing the procedure is an edit (#511, #551), as the pilot removes a DME arc, whose fixes refuse CLR (#603): without the arc PPP - QQQ behind
+    // the active leg BBB - RRR joins, through the aircraft.
     // AAA and BBB lie 80 and 50 NM out on the west radial of the arc's VOR; the aircraft moves onto the joining leg without
     // an edit while AAA - BBB is active
-    it('activates the joining leg when an arc behind the active leg is deleted', () => {
+    it('activates the joining leg when the procedure with the arc behind the active leg is deleted', () => {
         const aPos = onRadial(270, 80);
         const bPos = onRadial(270, 50);
         const route = arcRoute([vor('AAA', aPos.lat, aPos.lon), vor('BBB', bPos.lat, bPos.lon)]);
-        const {aw, fpl, coords} = activeWaypointWith(route.legs, pointFrom(aPos, 90, 10));
+        const legs = route.legs.map((leg, i) => i === 2 || i === 3 ? {...leg, type: KLNLegType.STAR} : leg); // PPP and QQQ
+        const {aw, fpl, coords} = activeWaypointWith(legs, pointFrom(aPos, 90, 10));
         aw.activateFpl0();
         expect(aw.getActiveFplIdx()).toBe(1); // Precondition: BBB is active
         const rLeg = route.legs[4].wpt;
@@ -1346,7 +1348,7 @@ describe('ActiveWaypoint after an FPL 0 edit with a plan leg active (KLN 89 trai
         coords.set(onJoin.lat, onJoin.lon);
         expect(aw.getActiveFplIdx()).toBe(1); // No edit, no re-orientation
 
-        fpl.deleteArc(3);
+        fpl.removeProcedure(KLNLegType.STAR);
 
         expect(identsOf(fpl.getLegs())).toEqual(['AAA', 'BBB', 'RRR']); // Precondition
         expect(aw.getActiveFplIdx()).toBe(2);

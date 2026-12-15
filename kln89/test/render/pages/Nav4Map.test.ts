@@ -2,6 +2,8 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {BoundaryFacility, BoundaryType, Facility} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {airspace} from '@klncore/testing/navdata/airspaces';
+import {intersection} from '@klncore/testing/navdata/builders';
+import {moveArcEntry} from '@klncore/data/flightplan/ArcEntryMove';
 import {HeadlessUnit} from '../../harness/boot';
 import {mainPage, poweredUnit, poweredUnitWithoutFix, showTestPage} from '../../harness/pages';
 import {PageProps} from '../../../src/pages/Page';
@@ -784,6 +786,10 @@ describe('NAV 4: the page (the KLN 89 trainer, 2026-12-04 section 6 and 2026-12-
  * views are chosen so that no label covers what a test reads.
  */
 describe('NAV 4 with an approach (the KLN 89 trainer, 2026-12-11; design of session 19b, section 7)', () => {
+    afterEach(() => {
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
+    });
+
     const RAD = Math.PI / 180;
     const ARC_NM = 21;
     const RANGE = 10;
@@ -858,11 +864,14 @@ describe('NAV 4 with an approach (the KLN 89 trainer, 2026-12-11; design of sess
 
     /**
      * A unit at the position, KAUW VOR/D 12 via D104U loaded there into FPL 0 (the entry where the load puts it, the
-     * nearest leg active), NAV 4 north up at the range, 10 NM by default
+     * nearest leg active), NAV 4 north up at the range, 10 NM by default, D104U at the distance from AUW, on the arc's
+     * circle by default
      */
-    async function approachMap(loadAt: Position, range = RANGE): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+    async function approachMap(loadAt: Position, range = RANGE, d104uNm = ARC_NM): Promise<{ unit: HeadlessUnit, props: PageProps }> {
         const world = approachWorld();
-        const {unit, props} = await poweredUnit({position: loadAt, facilities: [...testDatabase(), ...world.facilities]});
+        const start = intersection('D104U', fromAuw(104, d104uNm).lat, fromAuw(104, d104uNm).lon, {airport: 'KAUW'});
+        const facilities = world.facilities.map(f => f === world.d104u ? start : f);
+        const {unit, props} = await poweredUnit({position: loadAt, facilities: [...testDatabase(), ...facilities]});
         props.userSettings.getSetting('nav4Range').set(range);
         props.userSettings.getSetting('nav4Orientation').set('N');
         await setApproach(props, world.kauw, 'VOR/D 12', 'D104U');
@@ -903,6 +912,7 @@ describe('NAV 4 with an approach (the KLN 89 trainer, 2026-12-11; design of sess
     }
 
     const idents = (props: PageProps) => props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident);
+    const nmFromAuw = (point: Position) => fromTo(at(approachWorld().auw), at(point), SIM_EARTH_NM).nm;
     /** On the arc's 350 radial, between the entry and CF12: the entry on the map at the right */
     const ON_SOLID = () => fromAuw(350, ARC_NM);
     /** On the 060 radial, on the dashed part */
@@ -1010,6 +1020,37 @@ describe('NAV 4 with an approach (the KLN 89 trainer, 2026-12-11; design of sess
         squareAt(rows, pixelOf(here(props), fromAuw(104, ARC_NM)));
         expect(arcPixels(rows, here(props), 108, 114)).toEqual([]);
         expect(arcPixels(rows, here(props), 126, 160)).toEqual([]);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('draws no dashed part and no error with a published start 0.2 NM off the arc\'s circle (#603)', async () => {
+        const {unit, props} = await approachMap(fromAuw(180, 3), RANGE, ARC_NM + 0.2);
+        expect(idents(props)[0]).toBe('D104U');
+        expect(nmFromAuw(props.memory.flightplans[0].getLegs()[0].wpt)).toBeCloseTo(21.2, 2);
+        await moveTo(unit, ON_DASHED());
+        const rows = mapRows();
+        for (const [from, to] of [[28, 54], [66, 85]]) {
+            expect(Math.max(...gaps(arcPixels(rows, here(props), from, to), from, to)), `${from} to ${to}`).toBeLessThan(1.5);
+        }
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('dashes the arc from a published start 0.2 NM off the circle to the entry that MOVE? made of it (#603)', async () => {
+        const {unit, props} = await approachMap(fromAuw(180, 3), RANGE, ARC_NM + 0.2);
+        // Toward AUW on the 020 radial at 120 knots: the track meets the arc there
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 120);
+        await moveTo(unit, fromAuw(20, 45));
+        await moveTo(unit, fromAuw(20, 44.5));
+        const {flightplans, nav} = props.memory;
+        expect(moveArcEntry(flightplans[0], 0, nav.activeWaypoint, props.gps)).toBe('moved');
+        expect(idents(props)[0]).toBe('D020U');
+        await moveTo(unit, ON_DASHED());
+        const sectors = [[28, 54], [66, 85]];
+        const rows = mapRows();
+        const dark = sectors.flatMap(([from, to]) => gaps(arcPixels(rows, here(props), from, to), from, to).slice(1, -1).filter(gap => gap > GAP));
+        expect(dark.length).toBeGreaterThanOrEqual(3);
+        await moveTo(unit, ON_SOLID());
+        expect(Math.max(...gaps(arcPixels(mapRows(), here(props), 318, 345), 318, 345))).toBeLessThan(1.5);
         expect(unit.errors).toEqual([]);
     });
 

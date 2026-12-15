@@ -26,10 +26,9 @@ import {Nav4Page} from '../../src/pages/Nav4Page';
  * to AUWh. The load puts the entry where the arc lies closest to the aircraft (KLN 89 5-24; the core's SidStar).
  *
  * The aircraft comes from the north-north-east, 36 NM out on AUW's 020 radial, so that the arc from the entry is 80
- * degrees long. From farther round the core sequences CF12 at once as the arc leg becomes active: the bisector of the
- * turn at CF12 (NavCalculator, bisectorSide) is a straight line, and with more than 180 degrees less the turn at CF12
- * (here 90) of the arc ahead the aircraft lies past it: #591, a bug of the core both units run, found by this flight
- * (2026-12-11).
+ * degrees long, or in one flight from the east on the 100 radial, with 160 degrees of arc. There the aircraft lies past
+ * the bisector of the turn at CF12, a straight line that meets the circle again 90 degrees before CF12: on an arc it
+ * counts only while the aircraft crosses it forward (#591; the KLN 89 trainer, 2026-12-15).
  *
  * The world has no magnetic variation, AUW none either, so every magnetic number is the true one. Every expected
  * position, radial and course comes from klncore/testing/flight/geo.ts, not from the unit's code.
@@ -42,6 +41,9 @@ const BLANK_CORNER = ' '.repeat(6);
 
 const ARC_NM = 21;
 const START_RADIAL = 20;
+/** The start radial and the ground speed of the flight round the long arc (#591) */
+const LONG_ARC_RADIAL = 100;
+const LONG_ARC_GS = 240;
 const START_NM = 36;
 /** The vector of the MOVE? flight, true, and the radial at which it meets the arc (trackMeetsArc) */
 const VECTOR = 230;
@@ -58,19 +60,20 @@ interface ArcFlight {
 }
 
 /**
- * Boots the unit with FPL 0 `NEAST KAUW` and the aircraft 36 NM out on AUW's 020 radial, on the leg from NEAST, 5 NM
- * behind it, to KAUW, flying it, or flying the track the options give with the pilot they give
+ * Boots the unit with FPL 0 `NEAST KAUW` and the aircraft 36 NM out on AUW's 020 radial at 120 kt, or on the radial and at
+ * the ground speed the options give, on the leg from NEAST, 5 NM behind it, to KAUW, flying it, or flying the track the
+ * options give with the pilot they give
  */
-async function arcFlight(o: { trackTrue?: number, pilot?: Pilot } = {}): Promise<ArcFlight> {
+async function arcFlight(o: { trackTrue?: number, pilot?: Pilot, radial?: number, groundspeedKt?: number } = {}): Promise<ArcFlight> {
     const world = approachWorld();
-    const start = pointFrom(world.auw, START_RADIAL, START_NM);
+    const start = pointFrom(world.auw, o.radial ?? START_RADIAL, START_NM);
     const toKauw = courseDeg(start, world.kauw);
     const neastAt = pointFrom(start, toKauw + 180, 5);
     const neast = intersection('NEAST', neastAt.lat, neastAt.lon);
     const flight = await Flight.start({
         world: new World().add(...testDatabase(), ...world.facilities, neast),
         storage: savedFlightplan(0, [neast, world.kauw] as Facility[]),
-        aircraft: {lat: start.lat, lon: start.lon, altitudeFt: 3000, groundspeedKt: GS, trackTrue: o.trackTrue ?? toKauw},
+        aircraft: {lat: start.lat, lon: start.lon, altitudeFt: 3000, groundspeedKt: o.groundspeedKt ?? GS, trackTrue: o.trackTrue ?? toKauw},
         pilot: o.pilot,
     });
     await flight.flyUntil(() => flight.nav.activeIdent !== null, {timeout: 5, description: 'a waypoint active'});
@@ -396,6 +399,24 @@ describe('KAUW VOR/D 12 via D104U (5-24 to 5-26; design 19b, 7.4, 9, 12)', () =>
         // The monitors held what they watch: the arc's 80 degrees take about 880 s at 120 kt
         expect(arcLeg.checked).toBeGreaterThan(700);
         expect(arcSeconds.shown).toBeGreaterThan(1200);
+    });
+    // 5-24, 5-25: the arc from near its published start, the 104 radial, with nearly all of it ahead
+    it('flies the arc from the 100 radial to its end fix, 160 degrees round (#591)', async () => {
+        const m = await arcFlight({radial: LONG_ARC_RADIAL, groundspeedKt: LONG_ARC_GS});
+        const {flight, world} = m;
+        await loadArc(m, 'D100U');
+        const arcLeg = watchArcLeg(m);
+        await flight.flyUntil(() => flight.nav.activeIdent === 'CF12', {timeout: 400, description: 'the arc leg'});
+        const since = flight.t;
+        // Nearly all of the arc is ahead, far more than the 90 degrees at which the bisector meets it again
+        expect(norm360(courseDeg(world.auw, flight.aircraft) - 300)).toBeGreaterThan(155);
+
+        // 160 degrees of 21 NM are 58.6 NM, 880 s at 240 kt
+        await flight.flyUntil(() => flight.nav.activeIdent !== 'CF12', {timeout: 1000, description: 'CF12 sequenced'});
+        expect(flight.nav.activeIdent).toBe('HENNI');
+        expect(distanceNm(flight.aircraft, world.cf12)).toBeLessThan(4);
+        // The monitor held TO and the circle all along the arc
+        expect(arcLeg.checked).toBeGreaterThan(750);
     });
     it('moves the intercept by MOVE? on a heading toward the arc and flies the new one (5-24, 5-25; design 6.1)', async () => {
         // Vectored: a heading of 230 true from the start, the wings level, toward the arc west of the 020 radial

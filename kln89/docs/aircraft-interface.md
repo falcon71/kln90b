@@ -89,9 +89,12 @@ does not have:
 | Value | Flag | TO/FROM indicator | When |
 |---|---|---|---|
 | 0 | in view | empty | Flagged: no valid navigation (nothing active, no fix), or the unit off |
-| 1 | out of view | TO | The desired course within 85° of the bearing to the active waypoint |
-| 2 | out of view | FROM | The desired course within 85° of the reciprocal of that bearing |
+| 1 | out of view | TO | The desired course within 85° of the bearing to the active waypoint; on a DME arc, up to its end fix |
+| 2 | out of view | FROM | The desired course within 85° of the reciprocal of that bearing; on a DME arc, past its end fix |
 | -1 | out of view | empty | Valid, while the desired course is between 85° and 95° off the bearing to the active waypoint, on either side |
+
+On a DME arc there is no band, so the LVar is never -1 there, although the desired course, the tangent of the arc, lies
+up to 90° off the bearing to the end fix.
 
 In OBS mode the desired course is the OBS course, so the band is taken from the course the pilot sets, and turning it
 can show TO, FROM or neither on the same side of the waypoint.

@@ -1,5 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import {LegTurnDirection, VorFacility} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
+import {Leg, sid, star, withProcedures} from '@klncore/testing/navdata/procedures';
 import {HeadlessUnit} from '../../harness/boot';
 import {loseFix, mainPage, powerCycleToFrame, poweredUnit} from '../../harness/pages';
 import {PageProps} from '../../../src/pages/Page';
@@ -1842,29 +1844,48 @@ describe('NAV 4: MOVE? on the arc entry in the scan field (KLN 89 5-24, 5-25; th
     });
 });
 
-describe('NAV 4: MOVE? on the arc entry of a STAR in the scan field (#509: the entry of any arc; design of session 20, section 8.4)', () => {
+describe('NAV 4: CLR in the scan field on the fixes of a STAR\'s or a SID\'s DME arc (#509, #603; the trainer, 2026-12-15)', () => {
     afterEach(() => {
         coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
     });
 
     const at = (facility: { lat: number, lon: number }): Position => ({lat: facility.lat, lon: facility.lon});
     const field = (unit: HeadlessUnit) => unit.screen.mapText()[3].substring(17);
+    const scratchpad = (unit: HeadlessUnit) => unit.screen.text().slice(2).map(row => row.substring(0, 6));
+    const idents = (props: PageProps) => props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident);
 
-    it('asks  MOVE? on CLR on RYDER4\'s arc entry while moving, and ENT moves the entry onto the track', async () => {
+    /**
+     * FPL 0 of the arc of 20 NM from the 090 (RBELL) to the 150 radial (D150K) of BAE, RYDER and KMKE, loaded 30 NM out on
+     * the 120 radial, inside the arc's radials; then half a mile toward BAE at the groundspeed, a Direct To off the plan,
+     * and NAV 4 with the knob pulled on the leg `idx`
+     * @param lead KEEPR in front of RBELL, so that the arc does not begin the procedure
+     */
+    async function scanUnit(speed: number, idx: number, o: { lead?: boolean, type?: KLNLegType.SID | KLNLegType.STAR } = {}) {
         const world = sidStarWorld();
-        //30 NM out on the 120 radial of BAE, outside the arc of 20 NM from the 090 to the 150 radial
         const start = destination(at(world.bae), 120, 30);
-        const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities, ...mapWaypoints()], position: start});
-        setFlightplan(props, 0, [world.kmke]);
+        const transitions = [{
+            name: 'RBELL', legs: [
+                ...(o.lead ? [Leg.IF(world.keepr), Leg.TF(world.rbellFix)] : [Leg.IF(world.rbellFix)]),
+                Leg.AF(world.arcEndFix, world.bae as VorFacility, {radiusNm: 20, fromRadial: 90, toRadial: 150, turn: LegTurnDirection.Right}),
+                Leg.TF(world.ryder),
+            ],
+        }];
+        const type = o.type ?? KLNLegType.STAR;
+        const kmke = withProcedures(world.kmke, type === KLNLegType.SID
+            ? {departures: [sid('RYDER4', {transitions})]} : {arrivals: [star('RYDER4', {transitions})]});
+        const {unit, props} = await poweredUnit({
+            facilities: [...testDatabase(), ...world.facilities.filter(f => f !== world.kmke), kmke, ...mapWaypoints()], position: start,
+        });
+        setFlightplan(props, 0, [kmke]);
         const fpl = props.memory.flightplans[0];
-        const legs = await sidStarLegs(props, world.kmke, 'RYDER4', KLNLegType.STAR, null, 'RBELL');
+        const legs = await sidStarLegs(props, kmke, 'RYDER4', type, null, 'RBELL');
         fpl.startBatchInsert();
         legs.forEach((leg, i) => fpl.insertLeg(i, leg));
         fpl.finishBatchInsert();
         await unit.ticks(CALC_TICK);
         directTo(props, start, mapWaypoints()[0]);
         await unit.ticks(CALC_TICK);
-        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 120);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', speed);
         await unit.ticks(CALC_TICK);
         const next = destination(start, fromTo(start, at(world.bae), SIM_EARTH_NM).bearing, 0.5);
         moveAircraft(next.lat, next.lon);
@@ -1874,25 +1895,82 @@ describe('NAV 4: MOVE? on the arc entry of a STAR in the scan field (#509: the e
         unit.panel.pullScan();
         await unit.ticks();
         const page = mainPage(unit).getPage() as Nav4Page;
-        for (let i = 0; i < 12 && page.shownFplIdx() !== 0; i++) {
+        for (let i = 0; i < 12 && page.shownFplIdx() !== idx; i++) {
             unit.panel.inner(1);
             await unit.ticks();
         }
-        expect(page.shownFplIdx()).toBe(0);
-        const entry = fpl.getLegs()[0];
-        expect(entry.arcData).toBeDefined();
-        expect(field(unit)).toBe(entry.wpt.icaoStruct.ident.padEnd(6, ' '));
+        expect(page.shownFplIdx()).toBe(idx);
         props.messageHandler.clear();
         await unit.ticks();
+        return {unit, props, world};
+    }
+
+    it('asks  MOVE? at 31 kt on the entry of the arc that begins the STAR, and ENT moves the entry onto the track', async () => {
+        const {unit, props, world} = await scanUnit(31, 0);
+        const entry = props.memory.flightplans[0].getLegs()[0];
+        expect(entry.arcData).toBeDefined();
+        expect(field(unit)).toBe(entry.wpt.icaoStruct.ident.padEnd(6, ' '));
         unit.panel.clr();
         await unit.ticks();
         expect(field(unit)).toBe(' MOVE?');
         expect(unit.screen.text()[2].substring(0, 2)).toBe(ENT_PROMPT);
+        const old = entry.wpt;
         unit.panel.ent();
         await unit.ticks();
-        expect(fpl.getLegs()[0]).toBe(entry);
+        expect(props.memory.flightplans[0].getLegs()[0]).toBe(entry);
+        expect(entry.wpt).not.toBe(old);
         expect(fromTo(at(world.bae), at(entry.wpt), SIM_EARTH_NM).bearing).toBeCloseTo(120, 0);
         expect(field(unit)).toBe(entry.wpt.icaoStruct.ident.padEnd(6, ' '));
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('answers No / Intcpt at once at 30 kt, and neither asks nor declutters', async () => {
+        const {unit, props} = await scanUnit(30, 0);
+        const before = idents(props);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(scratchpad(unit)).toEqual(['  No  ', 'Intcpt']);
+        expect(field(unit)).toBe(before[0].padEnd(6, ' '));
+        expect(props.memory.nav4.declutter).toBe(false);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(idents(props)).toEqual(before);
+    });
+
+    it('withdraws  MOVE? on a second CLR when the aircraft has slowed down to 20 kt, without a message and without the declutter', async () => {
+        const {unit, props} = await scanUnit(120, 0);
+        const before = idents(props);
+        unit.panel.clr();
+        await unit.ticks();
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 20);
+        await unit.ticks(2 * CALC_TICK);
+        expect(field(unit)).toBe(' MOVE?'); // The question is still open
+        unit.panel.clr();
+        await unit.ticks();
+        expect(field(unit)).toBe(before[0].padEnd(6, ' '));
+        expect(scratchpad(unit)).not.toContain('Intcpt');
+        expect(props.memory.nav4.declutter).toBe(false);
+        unit.panel.ent();
+        await unit.ticks();
+        expect(idents(props)).toEqual(before);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it.each([
+        ['the start of the STAR\'s later arc', {lead: true}, 1, ['KEEPR', 'RBELL', 'D150K', 'RYDER', 'KMKE']],
+        ['the start of the SID\'s arc', {type: KLNLegType.SID}, 0, ['RBELL', 'D150K', 'RYDER', 'KMKE']],
+        ['the end fix of the STAR\'s arc', {}, 1, ['D118T', 'D150K', 'RYDER', 'KMKE']],
+    ] as const)('declutters on CLR on %s as on any waypoint, and asks nothing', async (_name, options, idx, plan) => {
+        const {unit, props} = await scanUnit(120, idx, options);
+        expect(idents(props)).toEqual(plan);
+        unit.panel.clr();
+        await unit.ticks();
+        expect(props.memory.nav4.declutter).toBe(true);
+        expect(field(unit)).toBe(plan[idx].padEnd(6, ' '));
+        expect(scratchpad(unit)).not.toContainEqual('Intcpt');
+        unit.panel.ent();
+        await unit.ticks();
+        expect(idents(props)).toEqual(plan);
         expect(unit.errors).toEqual([]);
     });
 });
