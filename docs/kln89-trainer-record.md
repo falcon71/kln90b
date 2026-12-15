@@ -2952,3 +2952,42 @@ each data base; screenshots in the maintainer's library, `2026-12-13/apt5-no-fre
 - Left behind: the original data base restored and checked byte for byte; running maximized on APT 5 of Y72, which
   shows its original frequency; the modified files and their index in `C:\kln89sim\Modified DBs\`; the VM's second
   DVD drive empty again.
+
+**2026-12-15, a DME arc in a SID or STAR (#509, #511)** (a check of about 40 minutes on the KLN 89 trainer with a
+modified copy of its data base, `ARCSID.DAT`, and a reading of the trainer's program; the VM was not started, stopped,
+reset or paused; screenshots in the maintainer's library, `2026-12-15/sidstar-arc/`). The demo data has no such arc, so
+KAUW got a SID and three STARs around AUW: `SIDAR1` and `ARCNA1` (D104G, 7 NM arc clockwise to D271G, HENNI), `ARCTW1`
+(STE, D104G, arc to D159G, arc to D271G, HENNI) and `ARCUP1` (STE, D104U, 21 NM arc counterclockwise to CF12, HENNI; the
+arc of the airport's VOR/D 12).
+- **The unit supports arcs in a SID and in a STAR** (high). The data format has an arc record for a SID's or STAR's leg
+  of its own, with the same content as an approach's, and the program has a decoder for it. All four load from APT 7.
+  NAV 4 draws the arc as a curve, forces row 4 to `DTK` and shows the radial (`ARC 125°`); NAV 1's desired track is the
+  arc's tangent (`DTK 222°` there). After a `MOVE?` the published part in front of the entry is dashed.
+- **CLR on the arc's start fix** depends on where the arc is (high; observed, and the program's condition):
+  - `ARCNA1`, a STAR that begins with the arc: the entry is computed. At 0 kt and at 30 kt `No` / `Intcpt` at once
+    (three times, at 30 kt on a track of 358° toward the arc); at 60 kt `MOVE?`, and ENT moved `D104G` to `D184G`. A
+    load on the 181 radial listed `D181G` on APT 7 and put `D182G` into FPL 0. From outside the arc's radials the load
+    kept `D104G`.
+  - `ARCTW1` and `ARCUP1`, STARs with a fix in front of the arc, and `SIDAR1`, a SID that begins with it: the start fix
+    stays the published one and answers `Invald` / ` Del `. No `MOVE?`, and the load on the 184 radial kept `D104G`.
+  - The program: a load replaces the first waypoint by the computed entry only when the second one ends an arc, for an
+    approach and for a STAR, never for a SID. `MOVE?` is for this computed entry only. It needs the state "in motion",
+    which starts above 30 kt.
+- **CLR on the arc's end fix: always `Invald` / ` Del `** (high; `ARCNA1`, `ARCTW1`, `ARCUP1`, `SIDAR1`). Only
+  `DELETE STAR?` was seen to remove an arc. Control: `HENNI`, a row of the same STAR, asked `Del HENNI ?`.
+- **The inner knob on the end fix: `Invald` / ` Add `** (high; the same four), so nothing goes between the two. In front
+  of the start fix and on `HENNI` an entry opens.
+  - One exception: `D159G` of `ARCTW1`, the end of one arc and the start of the next, refused CLR but took an insert:
+    `ADAME` went between `D104G` and `D159G`, inside the first arc. Both fixes of that arc still drew as arc rows. What
+    is then flown was not looked at.
+    The maintainer doubts that a KLN data base ever codes two arcs in a row, which would explain the oversight. Our units
+    do not follow this exception (2026-12-15).
+- **The rows of an arc have a blank in cell 10** (`1 D104G`, `2 D271G`) where a SID's or STAR's other rows have `.`
+  (`3.HENNI`) (high). The computed entry has no suffix (`D184G`, where an approach's has `i`).
+- Two arcs in a row are three rows: the fix between them is one row.
+- Compared with the assumptions of 2026-11-28: nothing between the two holds (but for the fix between two arcs); `MOVE?`
+  holds only for a STAR that begins with the arc; deleting the end fix with the entry does not, since neither can be deleted.
+- Outcome: filed as #603 for both units (the maintainer, 2026-12-15).
+- Left behind: the original data base restored and checked byte for byte, the trainer started with it once and closed;
+  its user data put back as found; the modified file and its index entry in `C:\kln89sim\Modified DBs\`; the VM's second
+  DVD drive empty again.
