@@ -1,8 +1,8 @@
 import {AirportFacility, Facility, FSComponent, VNode} from "@microsoft/msfs-sdk";
 import {reportErrors} from "@klncore/ErrorEvent";
-import {moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
+import {canMoveArcEntry, moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType, ProcedureInformation} from "@klncore/data/flightplan/Flightplan";
-import {deleteFrontLegs, insertLegIntoFpl, isArcEnd, mayAddWaypointBefore, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
+import {deleteFrontLegs, insertLegIntoFpl, isArcFix, mayAddWaypointBefore, roomSteps} from "@klncore/data/flightplan/FlightplanEdit";
 import {flightplanColumn, FlightplanColumnValue, FlightplanColumnSources} from "@klncore/data/flightplan/FlightplanColumn";
 import {NO_CHILDREN, PageProps} from "../pages/Page";
 import {EnterResult, Field} from "../pages/CursorController";
@@ -61,8 +61,9 @@ const INVALID_ADD: ScratchpadMessage = ['Invald', 'Add'];
 /** The refusal to delete an approach waypoint (design of session 18, section 8.2; the program's text) */
 const INVALID_DEL: ScratchpadMessage = ['Invald', 'Del'];
 /**
- * The answer of MOVE? when the present track does not meet the arc, and of CLR on an arc entry without a track (KLN 89 5-25;
- * the trainer, 2026-11-26 and the follow-up of 2026-12-11; the program's text). NAV 4's scan field posts it too
+ * The answer of MOVE? when the present track does not meet the arc, and of CLR on an arc entry at 30 kt or below or without a
+ * track (KLN 89 5-25; the trainer, 2026-11-26, the follow-up of 2026-12-11 and 2026-12-15; the program's text). NAV 4's scan
+ * field posts it too
  */
 export const NO_INTERCEPT: ScratchpadMessage = ['No', 'Intcpt'];
 /**
@@ -173,21 +174,23 @@ export function isMultiStopField(field: Field): field is MultiStopField {
  *   `CHANGE APPR?`, a prompt; CLR toggles it with `DELETE APPR?`, whose ENT removes the approach (an edit), the cursor
  *   on the row after it; ENT on `CHANGE APPR?` calls `onChangeProcedure`. The inner knob on the header opens an en route
  *   entry in front of it (T27, the KLN 90B's #377); on an approach row it refuses with `Invald` / `Add`, and CLR there
- *   with `Invald` / `Del`, except on a DME arc's entry, where CLR asks `MOVE? `. **A call:** with the cursor off and the
- *   approach's first waypoint active, the header takes the top row and the from waypoint is scrolled away (#239); the
- *   trainer record does not settle cell 7 there, so the header's row draws the leg-from symbol while the from waypoint's
- *   row is not shown.
+ *   with `Invald` / `Del`, except on the start of a DME arc that begins the approach, where CLR asks `MOVE? `. **A
+ *   call:** with the cursor off and the approach's first waypoint active, the header takes the top row and the from
+ *   waypoint is scrolled away (#239); the trainer record does not settle cell 7 there, so the header's row draws the
+ *   leg-from symbol while the from waypoint's row is not shown.
  * - **A SID and a STAR in FPL 0** (5-33; design of session 20, sections 8.1 and 8.2; the STAR's the trainer's, 2026-12-11,
  *   section 7, F4 to F6, the SID's the design's and the program's texts): each has a header of its own in front of its first waypoint, with every rule of the approach's header
  *   above: the name (` TRUDO1-STAR`), `CHANGE SID?` / `CHANGE STAR?` with `DELETE SID?` / `DELETE STAR?`, ENT on
  *   `CHANGE` calling `onChangeProcedure` with the type, the en route entry in front of it and the leg-from mark of #239.
- *   Their rows have the separator `.` and bare idents. A header item is a type's (`headerItem`), so FPL 0 may show three.
+ *   Their rows have bare idents and the separator `.`, a blank on the start and the end fix of a DME arc (the trainer,
+ *   2026-12-15, #603). A header item is a type's (`headerItem`), so FPL 0 may show three.
  * - **Editing a SID or a STAR** (5-33; design of session 20, sections 8.3 and 8.4; the trainer, 2026-12-11, section 7):
  *   an entry in front of a SID's or a STAR's row makes a leg of that procedure (its type, procedure and airport; the
  *   entry row after the header with `.`), any other entry an en route leg; the room question takes the entry's type
  *   (#221: a procedure's leg counts toward the 35 only). Nothing goes in front of a DME arc's end fix (#511, `Invald` /
- *   `Add`). CLR on a SID's or a STAR's row asks `Del XXXXX ?` as on an en route row, and ENT on an arc's end fix deletes
- *   the arc's entry with it (#511); CLR on the entry of any procedure's arc asks `MOVE? ` (#509). The last row of a
+ *   `Add`). CLR on a SID's or a STAR's row asks `Del XXXXX ?` as on an en route row, but on the fixes of a DME arc (the
+ *   trainer, 2026-12-15, #603): on the start of an arc that begins a STAR it asks `MOVE? ` (#509), and any other start fix
+ *   and every end fix refuse with `Invald` / `Del`, so that CLR on a waypoint never takes an arc apart. The last row of a
  *   procedure takes its header with it, since a header stands only in front of a procedure's first leg (#592; the
  *   maintainer's ruling, 2026-12-11: the real unit is not known).
  */
@@ -219,7 +222,7 @@ export class FlightplanList implements MultiStopField {
     /** Whether the waypoint row under the cursor asks the delete question (design 7.5) */
     private question = false;
     /**
-     * The arc entry whose row asks `MOVE? `, from CLR on it while the aircraft has a track until ENT or anything that ends
+     * The arc entry whose row asks `MOVE? `, from CLR on it while the aircraft is in motion until ENT or anything that ends
      * the question; held as the leg, so that a change of FPL 0 that takes the leg away ends the question (KLN 89 5-24; the
      * trainer, 2026-12-11)
      */
@@ -582,11 +585,11 @@ export class FlightplanList implements MultiStopField {
             } else if (idx >= entryAt) {
                 //After the entry row: one number on, and dashed while the entry is open (4-4 figures)
                 setContent(content, this.symbol(idx), idx + 2, '', ENTRY_DASHES);
-                setWaypointCells(content, legs[idx]);
+                setWaypointCells(content, legs, idx);
             } else {
                 const value = columnCells(choice, this.cellKind(idx, choice, obsMode), this.column[idx], this.props.unitFormat, zoneNow);
                 setContent(content, this.symbol(idx), idx + 1, '', value);
-                setWaypointCells(content, legs[idx]);
+                setWaypointCells(content, legs, idx);
                 content.question = this.question && onRow && idx === cursorValue;
                 content.move = this.moveLeg !== null && legs[idx] === this.moveLeg;
             }
@@ -917,9 +920,8 @@ export class FlightplanList implements MultiStopField {
 
     /**
      * ENT: in an open entry the editor's (the look-up, then the approval); on the delete question it deletes the
-     * waypoint, a DME arc's end fix with the arc's entry (#511), and the cursor goes to the row that moved up into its
-     * place (#242), else to the blank end position or the last row left; on a procedure's header the header's prompt
-     * (enterHeader)
+     * waypoint, and the cursor goes to the row that moved up into its place (#242), else to the blank end position
+     * or the last row left; on a procedure's header the header's prompt (enterHeader)
      */
     enter(): Promise<EnterResult> {
         if (this.entry !== null) {
@@ -941,20 +943,13 @@ export class FlightplanList implements MultiStopField {
         if (idx !== null) {
             const items = this.items();
             const k = items.indexOf(idx);
-            //The end fix of a DME arc goes with its entry in front of it (#511; design of session 20, section 8.4)
-            const arc = isArcEnd(this.options.fpl.getLegs(), idx);
-            //The row after it, by what it holds: a waypoint one index lower after the deletion (two after an arc's), a
-            //header, the blank end. The last row of a procedure takes its header with it (#592; design of session 20,
-            //8.4)
+            //The row after it, by what it holds: a waypoint one index lower after the deletion, a header, the blank end. The
+            //last row of a procedure takes its header with it (#592; design of session 20, 8.4)
             let next = k + 1 < items.length ? items[k + 1] : BLANK_END;
             if (next >= 0) {
-                next -= arc ? 2 : 1;
+                next--;
             }
-            if (arc) {
-                this.options.fpl.deleteArc(idx);
-            } else {
-                this.options.fpl.deleteLeg(idx);
-            }
+            this.options.fpl.deleteLeg(idx);
             this.stop = this.stopOfValue(next);
             this.reveal(this.stop);
         }
@@ -1019,10 +1014,11 @@ export class FlightplanList implements MultiStopField {
      * CLR: on the label it steps the column's choice, and from the last to the first (4-4, 4-13; the trainer, Q5); in an
      * open entry it closes the entry, and the entry row drops (#310); on a waypoint row it asks the delete question, and
      * on the question it drops it (4-6). On a procedure's header it turns `CHANGE ...?` into `DELETE ...?` and back
-     * (T26; the trainer, 2026-12-11, F6); on the entry of any procedure's DME arc it asks `MOVE? ` while the aircraft
-     * has a track (enterMove) and answers `No` / `Intcpt` at once without one (KLN 89 5-24; the trainer, 2026-12-11;
-     * #509, design of session 20, section 8.4), and on `MOVE? ` a second CLR ends it; on another approach waypoint it
-     * refuses with `Invald` / `Del` (design of session 18, section 8.2)
+     * (T26; the trainer, 2026-12-11, F6); on the start of a DME arc that begins an approach or a STAR it asks `MOVE? ` while
+     * the aircraft is in motion (enterMove) and answers `No` / `Intcpt` at once at 30 kt or below or without a track (KLN 89
+     * 5-24; the trainer, 2026-12-11 and 2026-12-15; #509, #603), and on `MOVE? ` a second CLR ends it; on another approach
+     * waypoint (design of session 18, section 8.2) and on every other fix of an arc (the trainer, 2026-12-15, #603) it
+     * refuses with `Invald` / `Del`
      */
     clear(): boolean {
         if (this.stop === LABEL) {
@@ -1046,17 +1042,17 @@ export class FlightplanList implements MultiStopField {
             return true;
         }
         const idx = this.cursorLeg();
-        const leg = idx !== null ? this.options.fpl.getLegs()[idx] : undefined;
-        if (leg?.arcData !== undefined) {
-            //The entry of any procedure's DME arc (#509; design of session 20, section 8.4)
-            if (this.props.gps.getTrackTrueRespectingGroundspeed() === null) {
-                showScratchpad(this.props.bus, NO_INTERCEPT); //No track: no question (the trainer)
-            } else {
+        const legs = this.options.fpl.getLegs();
+        const leg = idx !== null ? legs[idx] : undefined;
+        if (leg?.arcData?.movable === true) {
+            if (canMoveArcEntry(this.props.gps)) {
                 this.moveLeg = leg;
+            } else {
+                showScratchpad(this.props.bus, NO_INTERCEPT); //Not in motion: no question (the trainer)
             }
             return true;
         }
-        if (idx !== null && this.isApproachLeg(idx)) {
+        if (idx !== null && (this.isApproachLeg(idx) || isArcFix(legs, idx))) {
             showScratchpad(this.props.bus, INVALID_DEL);
             return true;
         }
@@ -1145,15 +1141,17 @@ export class FlightplanList implements MultiStopField {
 
 /**
  * Cells 10 to 16 of a waypoint's row: the separator, `:` for an en route waypoint, a blank for an approach waypoint (the
- * trainer, 2026-12-10, report section 2) and `.` for a SID's or a STAR's (5-33; a STAR's the trainer's, 2026-12-11,
- * section 7; a SID's design of session 20, section 8.1), and the ident in 11 to 15 with an approach waypoint's suffix
+ * trainer, 2026-12-10, report section 2) and for the start and the end fix of a SID's or a STAR's DME arc (the trainer,
+ * 2026-12-15, #603), and `.` for its other waypoints (5-33; a STAR's the trainer's, 2026-12-11, section 7; a SID's design of
+ * session 20, section 8.1), and the ident in 11 to 15 with an approach waypoint's suffix
  * right after it (5-8: `UGi`, `RW23m`), in cell 16 after an ident of five letters (`LEESRi`, the trainer's
  * q5-fpl0-rnav05); a SID's or a STAR's ident is bare whatever its fix type (a STAR's the trainer's, section 7; design 8.1)
  */
-function setWaypointCells(content: FlightplanRowContent, leg: KLNFlightplanLeg): void {
+function setWaypointCells(content: FlightplanRowContent, legs: KLNFlightplanLeg[], idx: number): void {
+    const leg = legs[idx];
     const approach = leg.type === KLNLegType.APP;
     const cells = (leg.wpt.icaoStruct.ident + (approach ? approachSuffix(leg.fixType) : '')).padEnd(6, ' ');
-    content.separator = approach ? ' ' : leg.type === KLNLegType.USER ? ':' : '.';
+    content.separator = approach || isArcFix(legs, idx) ? ' ' : leg.type === KLNLegType.USER ? ':' : '.';
     content.ident = cells.substring(0, 5);
     content.suffix = cells.charAt(5);
 }

@@ -56,7 +56,7 @@ export function roomSteps(legs: KLNFlightplanLeg[], activeWaypoint: ActiveWaypoi
 
 /**
  * #349, #377 KLN 90B 6-7: whether a waypoint may be added on the leg to the plan index `toIdx`: not between two approach
- * waypoints, and not between the entry of a DME arc and its end fix (#511). The leg into the IAF and the leg from the
+ * waypoints, and not between the start of a DME arc and its end fix (#511). The leg into the IAF and the leg from the
  * approach to the airport may take one
  */
 export function mayAddWaypointBefore(legs: KLNFlightplanLeg[], toIdx: number): boolean {
@@ -64,12 +64,20 @@ export function mayAddWaypointBefore(legs: KLNFlightplanLeg[], toIdx: number): b
 }
 
 /**
- * #511: whether the leg at `idx` is the end fix of a DME arc. A procedure load puts the end fix right after the entry,
- * which holds the arc data (SidStar), and the two stay together (the maintainer's ruling of 2026-11-28): deleting the
- * end fix deletes the entry with it (Flightplan.deleteArc), and nothing is added between them
+ * #511: whether the leg at `idx` is the end fix of a DME arc. A procedure load puts the end fix right after the arc's start,
+ * which holds the arc data (SidStar), and the two stay together: nothing is added between them (the KLN 89 trainer,
+ * 2026-12-15, docs/kln89-trainer-record.md)
  */
 export function isArcEnd(legs: KLNFlightplanLeg[], idx: number): boolean {
     return idx > 0 && legs[idx - 1]?.arcData !== undefined;
+}
+
+/**
+ * #603, the KLN 89 trainer, 2026-12-15: whether the leg at `idx` is the start or the end fix of a DME arc, which the pilot cannot
+ * delete from FPL 0 and whose row has a blank after its number. The fix between two arcs is both
+ */
+export function isArcFix(legs: KLNFlightplanLeg[], idx: number): boolean {
+    return legs[idx]?.arcData !== undefined || isArcEnd(legs, idx);
 }
 
 /** #148: deletes `count` legs from the front of the plan */

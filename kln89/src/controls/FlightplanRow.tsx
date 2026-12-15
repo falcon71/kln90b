@@ -21,7 +21,8 @@ export interface FlightplanRowContent {
     number: number | null;
     /**
      * Cell 10: `:` after an en route waypoint's number, a blank after an approach waypoint's (5-9), `.` after a SID's or a
-     * STAR's (5-33; a STAR's the trainer's, 2026-12-11, section 7; a SID's design of session 20, section 8.1)
+     * STAR's (5-33; a STAR's the trainer's, 2026-12-11, section 7; a SID's design of session 20, section 8.1), but a blank
+     * after the start and the end fix of its DME arc (the trainer, 2026-12-15, #603)
      */
     separator: ':' | ' ' | '.';
     /**

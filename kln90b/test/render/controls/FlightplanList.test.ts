@@ -731,7 +731,7 @@ describe('FlightplanList, MOVE ? on a SID/STAR DME arc entry (6-17, #509)', () =
     });
 });
 
-describe('FlightplanList, the DME arc entry and end fix stay together (#511)', () => {
+describe('FlightplanList, nothing goes between the fixes of a DME arc (#511)', () => {
     /** FPL 0 with the STAR ARCS1 loaded, the aircraft on the arc at the 225 radial, the left cursor on the end fix ARCEN */
     async function onArcEnd() {
         const w = arcStarWorld();
@@ -746,54 +746,6 @@ describe('FlightplanList, the DME arc entry and end fix stay together (#511)', (
         await unit.panel.cursorTo('L', 'ARCEN');
         return {unit, w};
     }
-    const fpl0Legs = (unit: HeadlessUnit) => unit.props.memory.fplPage.flightplans[0].getLegs();
-
-    // 4-5: the end fix asks the ordinary DEL question; the entry is computed and the end fix stands for the arc
-    it('asks DEL for the end fix of the arc (4-5, #511)', async () => {
-        const {unit} = await onArcEnd();
-
-        await unit.panel.clr();
-
-        expect(unit.panel.focused('L').text).toBe('DEL ARCEN ?');
-    });
-
-    // The maintainer's ruling of 2026-11-28: the arc entry and its end fix stay together, so deleting the end fix
-    // deletes the entry with it, and no circle is left on a leg whose end is not on it
-    it('deletes the arc entry with its end fix (#511)', async () => {
-        const {unit} = await onArcEnd();
-
-        await unit.panel.clr();
-        await unit.panel.ent();
-        await vi.advanceTimersByTimeAsync(500);
-
-        expect(fplIdents(unit)).toEqual(['FAFAA', 'KPRC']);
-        expect(fpl0Legs(unit).some(leg => leg.arcData !== undefined)).toBe(false);
-        expect(unit.errors).toEqual([]);
-    });
-
-    // One edit, one publish, so that the flight planner mirror is rebuilt once (#419)
-    it('publishes the paired delete once (#511)', async () => {
-        const {unit} = await onArcEnd();
-        await unit.panel.clr();
-        let published = 0;
-        unit.props.bus.getSubscriber<FlightplanEvents>().on('flightplanChanged').handle(() => published++);
-        published = 0; // the bus replays the last publish to a new handler
-
-        await unit.panel.ent();
-
-        expect(published).toBe(1);
-    });
-
-    // As after any DEL, the cursor goes to the waypoint that took the deleted one's place
-    it('puts the cursor on the waypoint that followed the end fix (#511)', async () => {
-        const {unit} = await onArcEnd();
-
-        await unit.panel.clr();
-        await unit.panel.ent();
-
-        expect(unit.panel.focused('L').text.trim()).toBe('FAFAA');
-    });
-
     // Nothing goes between the entry and the end fix: the inner knob on the end fix is refused as on an approach
     // waypoint (6-7, C-1)
     it('answers INVALID ADD to the inner knob on the end fix (C-1, #511)', async () => {
@@ -850,25 +802,203 @@ describe('FlightplanList, the DME arc entry and end fix stay together (#511)', (
         expect(fplIdents(unit)).toEqual(['D225J', 'ARCEN', 'FAFAA', 'KPRC']);
         expect(unit.panel.focused('L').text.trim()).toBe('ARCEN');
     });
+});
 
-    // The arc is the active leg here (the entry the from waypoint, ARCEN active). With both gone, the unit takes the
-    // closest leg, as when the from waypoint is deleted (#440): here the only leg left, FAFAA to KPRC. No path stays on
-    // the circle
-    it('takes the closest leg when the active arc is deleted (#511)', async () => {
-        const {unit} = await onArcEnd();
-        const active = unit.props.memory.navPage.activeWaypoint;
-        expect(active.getActiveWpt()!.icaoStruct.ident).toBe('ARCEN'); // Precondition: the arc is the active leg
-        expect(active.getFromWpt()!.icaoStruct.ident).toBe('D225J');
-        const circle = fpl0Legs(unit)[0].arcData!.circle;
+// KLN 89 trainer, 2026-12-15 (docs/kln89-trainer-record.md): MOVE ? belongs to the start of an arc that begins an approach or
+// a STAR, above 30 kt; every other fix of an arc refuses the deletion, so CLR on a waypoint never takes an arc apart
+describe('FlightplanList, CLR on the fixes of a DME arc (#603)', () => {
+    /**
+     * FPL 0 [KPRC] with the procedure loaded at `loadAt` (default on the arc, radial 225), FPL 0 on the left with the
+     * cursor on `row`. `speed` then moves the aircraft to the 200 radial on a track of 010, which meets the arc at the
+     * 205 radial
+     */
+    async function onRow(row: string, o: {
+        world?: ReturnType<typeof arcStarWorld> | ReturnType<typeof arcWorld>, page?: 'APT 7' | 'APT 8', loadAt?: [number, number], speed?: number, plan: string[],
+    }) {
+        const w = o.world ?? arcStarWorld();
+        const [radial, nm] = o.loadAt ?? [225, 10];
+        const unit = await bootUnit({
+            facilities: w.facilities, position: w.at(radial, nm), storage: savedFlightplan(0, [w.kprc]),
+            panelXml: panelXml(APR_ARM_SWITCH),
+        });
+        await settle(unit);
+        await unit.panel.loadProcedure(o.page ?? 'APT 7');
+        expect(fplIdents(unit)).toEqual(o.plan); // Precondition
+        if (o.speed !== undefined) {
+            await fly(unit, w, o.speed);
+        }
+        await unit.panel.selectPage('L', 'FPL 0');
+        await unit.panel.cursor('L');
+        await unit.panel.cursorTo('L', row);
+        return {unit, w};
+    }
+
+    async function fly(unit: HeadlessUnit, w: { at: (bearing: number, nm: number) => { lat: number, lon: number } }, speed: number) {
+        await moveAircraft(unit, w.at(200, 15), {groundspeedKt: 0});
+        await moveAircraft(unit, pointFrom(w.at(200, 15), 10, 0.05), {groundspeedKt: speed});
+    }
+
+    const showsQuestion = () => left().some(r => r.includes('MOVE') || r.includes('DEL '));
+
+    /** CLR and then ENT: INVALID DEL, no question, and the plan as it was */
+    async function expectRefused(unit: HeadlessUnit) {
+        const plan = fplIdents(unit);
+        const seen = collectStatusMessages(unit);
+        await unit.panel.selectPage('R', 'NAV 2'); // ENT takes no waypoint of the right page (3-15)
+        await unit.panel.clr();
+        expect(seen).toEqual(['INVALID DEL']);
+        expect(showsQuestion()).toBe(false);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(fplIdents(unit)).toEqual(plan);
+        expect(seen).toEqual(['INVALID DEL']);
+        expect(unit.errors).toEqual([]);
+    }
+
+    const ENTERED = ['D225J', 'ARCEN', 'FAFAA', 'KPRC'];
+    const PUBLISHED = ['ARCBG', 'ARCEN', 'FAFAA', 'KPRC'];
+    const LED = ['WPTAA', 'ARCBG', 'ARCEN', 'FAFAA', 'KPRC'];
+
+    it('asks MOVE ? at 31 kt, and ENT moves the entry', async () => {
+        const {unit} = await onRow('D225J', {speed: 31, plan: ENTERED});
+        const seen = collectStatusMessages(unit);
 
         await unit.panel.clr();
+        expect(unit.panel.focused('L').text).toBe('MOVE      ?');
         await unit.panel.ent();
-        await vi.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(500);
 
-        expect(active.getActiveWpt()!.icaoStruct.ident).toBe('KPRC'); // the only leg left: FAFAA to KPRC
-        expect(active.getFromWpt()!.icaoStruct.ident).toBe('FAFAA');
-        expect(active.getFromLeg()!.path).not.toBe(circle);
-        expect(unit.errors).toEqual([]);
+        expect(seen).toEqual([]);
+        expect(fplIdents(unit)).toEqual(['D205J', 'ARCEN', 'FAFAA', 'KPRC']);
+    });
+
+    it('answers NO INTRCEPT at once at 30 kt, without a question', async () => {
+        const {unit} = await onRow('D225J', {speed: 30, plan: ENTERED});
+        await unit.panel.selectPage('R', 'NAV 2');
+        const seen = collectStatusMessages(unit);
+
+        await unit.panel.clr();
+
+        expect(seen).toEqual(['NO INTRCEPT']);
+        expect(showsQuestion()).toBe(false);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(seen).toEqual(['NO INTRCEPT']);
+        expect(fplIdents(unit)).toEqual(ENTERED);
+    });
+
+    it('answers NO INTRCEPT on ENT when the aircraft has slowed down to 20 kt since the question', async () => {
+        const {unit, w} = await onRow('D225J', {speed: 120, plan: ENTERED});
+        const seen = collectStatusMessages(unit);
+        await unit.panel.clr();
+        await fly(unit, w, 20);
+        expect(unit.panel.focused('L').text).toBe('MOVE      ?'); // Precondition: the question is still open
+
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(seen).toEqual(['NO INTRCEPT']);
+        expect(showsQuestion()).toBe(false);
+        expect(fplIdents(unit)).toEqual(ENTERED);
+    });
+
+    // 4-5: the second CLR withdraws the question, also when the aircraft has slowed down since
+    it('withdraws MOVE ? on a second CLR at 20 kt without a message', async () => {
+        const {unit, w} = await onRow('D225J', {speed: 120, plan: ENTERED});
+        const seen = collectStatusMessages(unit);
+        await unit.panel.clr();
+        await fly(unit, w, 20);
+
+        await unit.panel.clr();
+
+        expect(seen).toEqual([]);
+        expect(showsQuestion()).toBe(false);
+    });
+
+    // Loaded outside the arc's radials the published start fix stays with its name, and it moves all the same
+    it('keeps ARCBG of a STAR loaded outside the radials, asks MOVE ? on it and names the moved entry by its radial', async () => {
+        const {unit} = await onRow('ARCBG', {loadAt: [45, 20], speed: 120, plan: PUBLISHED});
+
+        await unit.panel.clr();
+        expect(unit.panel.focused('L').text).toBe('MOVE      ?');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(fplIdents(unit)).toEqual(['D205J', 'ARCEN', 'FAFAA', 'KPRC']);
+        expect(unit.panel.focused('L').text).toBe('D205J');
+    });
+
+    it('refuses the deletion of the end fix of the arc', async () => {
+        const {unit} = await onRow('ARCEN', {speed: 120, plan: ENTERED});
+        await expectRefused(unit);
+    });
+
+    it('refuses the deletion of the start fix of a STAR\'s later arc, loaded inside its radials', async () => {
+        const {unit} = await onRow('ARCBG', {world: arcStarWorld({lead: true}), speed: 120, plan: LED});
+        await expectRefused(unit);
+    });
+
+    // An approach row answers INVALID DEL whatever it is, and so does the start of an arc that does not begin the approach
+    it('refuses the deletion of the start fix of an approach\'s later arc, whose rows keep their blank', async () => {
+        const plan = ['WPTAA', 'ARCBG', 'ARCEN', 'FAFAA', 'MAPAA', 'KPRC'];
+        const {unit} = await onRow('ARCBG', {world: arcWorld({lead: true}), page: 'APT 8', speed: 120, plan});
+        expect(left().map(r => r.substring(2))).toEqual(expect.arrayContaining(['2 ARCBG  ', '3 ARCEN  ', '4 FAFAAá ', '5 MAPAAã ']));
+        const seen = collectStatusMessages(unit);
+        await unit.panel.clr();
+        expect(seen).toEqual(['INVALID DEL']);
+        expect(showsQuestion()).toBe(false);
+    });
+
+    it.each(['ARCBG', 'ARCEN'])('refuses the deletion of %s, a fix of the arc that begins a SID', async row => {
+        const {unit} = await onRow(row, {world: arcStarWorld({type: 'SID'}), speed: 120, plan: ['KPRC', 'ARCBG', 'ARCEN', 'FAFAA']});
+        await expectRefused(unit);
+    });
+
+    // The arc's property is set at the load: neither a deleted nor an inserted waypoint in front of it changes it
+    it('still refuses the start of a later arc after the waypoint in front of it was deleted', async () => {
+        const {unit} = await onRow('WPTAA', {world: arcStarWorld({lead: true}), speed: 120, plan: LED});
+        await unit.panel.clr();
+        expect(unit.panel.focused('L').text).toBe('DEL WPTAA ?');
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(fplIdents(unit)).toEqual(PUBLISHED); // Precondition: the arc's start is the first row now
+        await unit.panel.cursorTo('L', 'ARCBG');
+
+        await expectRefused(unit);
+    });
+
+    it('still asks MOVE ? after a waypoint was inserted in front of the entry', async () => {
+        const {unit} = await onRow('D225J', {world: arcStarWorld(), speed: 120, plan: ENTERED});
+        await unit.panel.enterIdent('L', 'WPTAA');
+        await unit.panel.ent();
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(fplIdents(unit)).toEqual(['WPTAA', ...ENTERED]); // Precondition
+        await unit.panel.cursorTo('L', 'D225J');
+
+        await unit.panel.clr();
+
+        expect(unit.panel.focused('L').text).toBe('MOVE      ?');
+    });
+
+    // The separator: a blank on the two fixes of an arc, `.` on the other rows of a SID or STAR, `:` en route
+    it('shows a blank after the number of the arc\'s fixes in a STAR', async () => {
+        await onRow('WPTAA', {world: arcStarWorld({lead: true}), plan: LED});
+        expect(left().slice(1).map(r => r.substring(2))).toEqual(['1.WPTAA  ', '2 ARCBG  ', '3 ARCEN  ', '4.FAFAA  ', '5:KPRC   ']);
+    });
+
+    // The rows below an open insert row are one number on, and the arc's fixes keep their blank
+    it('keeps the blank on the arc\'s fixes while an entry is open above the arc', async () => {
+        const {unit} = await onRow('ARCBG', {world: arcStarWorld({lead: true}), plan: LED});
+        await unit.panel.inner('L', 1);
+        expect(fplIdents(unit)).toEqual(LED); // Precondition: the insert row is not in the plan
+        // Row 2 is the insert row, a leg of the STAR, with the first waypoint the knob offers
+        expect(left().slice(1).map(r => r.substring(2))).toEqual(['1.WPTAA  ', '2.ABC    ', '3 ARCBG  ', '4 ARCEN  ', '6:KPRC   ']);
+    });
+
+    it('shows a blank after the number of the arc\'s fixes in a SID', async () => {
+        await onRow('ARCBG', {world: arcStarWorld({type: 'SID'}), plan: ['KPRC', 'ARCBG', 'ARCEN', 'FAFAA']});
+        expect([1, 3, 4, 5].map(i => left()[i].substring(2))).toEqual(['1:KPRC   ', '2 ARCBG  ', '3 ARCEN  ', '4.FAFAA  ']);
     });
 });
 

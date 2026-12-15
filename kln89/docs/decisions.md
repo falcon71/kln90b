@@ -80,6 +80,13 @@ before you change what the unit does in an area it names,** and add a decision h
   is sequenced at once, because the real unit cannot fly such an arc (the trainer dropped the end fix within seconds). It
   is a limit of the unit and no bug. How the failure looks in detail in the trainer, a desired track that points the wrong
   way round on the whole arc, is not copied.
+- **`MOVE?` needs more than 30 kt** (2026-12-15, #603, for both units): the trainer's state "in motion" starts above 30
+  kt and ends below 30 kt, so at exactly 30 kt it keeps what it had. Both units have the one limit, which no pilot can
+  tell from it.
+- **A waypoint more than 0.3 NM off a DME arc's circle is not its start fix** (2026-12-15, #603, for both units): the
+  sim's navdata often connects the last fix to the arc by a leg without a fix, which the unit drops. Such a waypoint
+  stays a row of its own, and the arc starts at a computed waypoint at its published beginning, which `MOVE?` does not
+  move.
 - **The TO/FROM output on a DME arc follows the unit's TO/FROM, without the band in which it shows neither** (the
   maintainer, 2026-12-15): the trainer's NAV 1 showed TO with the desired track and the bearing 165 degrees apart, and
   its program never compares the two. This replaces the ruling of 2026-12-11, which took the band from the bearing to

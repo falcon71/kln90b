@@ -451,25 +451,26 @@ and [font.md](font.md) the display's.
       stays at 1 NM near and past the MAP. **An approach** (5-13 to 5-25; design of session 19b, section 7; the
       trainer, 2026-12-11): `drawLines` stops at the first leg from the MAP, before and after it is passed; a Direct To
       draws its line and, for a target in FPL 0, the legs from the target up to the MAP; an arc leg is drawn as the arc
-      by the core's `drawArc`, solid from the entry to the end fix and dashed from the published start to the entry
-      when they differ; the labels are bare idents. The drawing context (`CoordinateMapDrawContext`) is built again
-      whenever the projection's range changes, since it takes its resample distance of arcs from the range. While
-      `shownArc` (`data/ArcRadial.ts`) names an arc (Leg mode, the active waypoint the arc's end fix or the FPL 0
-      waypoint right after it, by the plan or a Direct To to that copy, or the entry within 30 NM of the arc's circle)
-      and the map draws (`isMapDrawn`), the map draws `ARC` in its label font (map columns 70 to 81, rows 33 to 37) and
-      the page the live radial (`arcRadialText`: from the arc's VOR by its published variation, three digits and the
-      degree sign in cells 19 to 22 of the shifted row 3, hidden while the scan field shows), and row 3
-      (`Nav4Row3Field.followMode`) is forced to the DTK while `shownArc` names one, the setting with it, CLR and the
-      inner knob doing nothing; it stays on the DTK afterwards. **`MOVE?` in the scan field:** CLR on an arc's entry of
-      FPL 0 while the inner knob is pulled shows ` MOVE?` with the Ent prompt (or `No` / `Intcpt` at once without a
-      track), held as the leg; ENT calls the core's `moveArcEntry` and the field follows the new entry, which it shows
-      with its suffix, as every approach waypoint; a second CLR, CRSR, an inner click, the knob pushed in and the leg's
-      going end it. The SUA layer, the declutter, the open menu and AUTO's state are `memory.nav4`. In OBS mode the map
-      draws the OBS line through the active waypoint, the engine's laid leg extended across the map, and no leg of
-      FPL 0; row 3 skips the DTK, and a row 3 on the DTK turns to the groundspeed, the setting with it, when NAV 4 sees
-      OBS mode (the trainer, 2026-12-08). **Heading up** (`HDG`, 3-43; IM 2-68) is offered by the menu after `TK` only
-      while `indicator.isHeadingAvailable()`: the map turns by the input's heading made true and draws the airplane, as
-      in TK up. HDG kept while the heading is lost draws exactly as north up (`drawnOrientation`), the setting kept, the
+      by the core's `drawArc`, solid from the entry on the circle (`entryPoint`) to the end fix and dashed from the
+      published start to the entry when they differ; the labels are bare idents. The drawing context
+      (`CoordinateMapDrawContext`) is built again whenever the projection's range changes, since it takes its resample
+      distance of arcs from the range. While `shownArc` (`data/ArcRadial.ts`) names an arc (Leg mode, the active
+      waypoint the arc's end fix or the FPL 0 waypoint right after it, by the plan or a Direct To to that copy, or the
+      entry within 30 NM of the arc's circle) and the map draws (`isMapDrawn`), the map draws `ARC` in its label font
+      (map columns 70 to 81, rows 33 to 37) and the page the live radial (`arcRadialText`: from the arc's VOR by its
+      published variation, three digits and the degree sign in cells 19 to 22 of the shifted row 3, hidden while the
+      scan field shows), and row 3 (`Nav4Row3Field.followMode`) is forced to the DTK while `shownArc` names one, the
+      setting with it, CLR and the inner knob doing nothing; it stays on the DTK afterwards. **`MOVE?` in the scan
+      field:** CLR on a movable arc entry of FPL 0 (below) while the inner knob is pulled shows ` MOVE?` with the Ent
+      prompt (or `No` / `Intcpt` at once when the aircraft is not in motion), held as the leg; ENT calls the core's
+      `moveArcEntry` and the field follows the new entry, which it shows with its suffix, as every approach waypoint; a
+      second CLR, CRSR, an inner click, the knob pushed in and the leg's going end it. The SUA layer, the declutter, the
+      open menu and AUTO's state are `memory.nav4`. In OBS mode the map draws the OBS line through the active waypoint,
+      the engine's laid leg extended across the map, and no leg of FPL 0; row 3 skips the DTK, and a row 3 on the DTK
+      turns to the groundspeed, the setting with it, when NAV 4 sees OBS mode (the trainer, 2026-12-08). **Heading up**
+      (`HDG`, 3-43; IM 2-68) is offered by the menu after `TK` only while `indicator.isHeadingAvailable()`: the map
+      turns by the input's heading made true and draws the airplane, as in TK up. HDG kept while the heading is lost
+      draws exactly as north up (`drawnOrientation`), the setting kept, the
       menu showing `---°`; the knob steps from it to N clockwise and to TK counter-clockwise (calls of the session).
     - **Flight plan pages.** `FplPage.tsx` has `Fpl0Page` and `NumberedFplPage` (one class per slot,
       `NUMBERED_FPL_PAGES`), which share the list control `controls/FlightplanList.tsx` (rows by
@@ -493,9 +494,10 @@ and [font.md](font.md) the display's.
       `onChangeProcedure` (FPL 0's shows APT 8 on the loaded approach, `Apt8Page.showForChange`) and whose CLR toggles
       `DELETE APPR?`, whose ENT removes the approach (`removeProcedure`, an edit); the inner knob on it opens an en
       route entry in front of it. On an approach row the inner knob and a key refuse with `Invald` / ` Add ` and CLR
-      with `Invald` / ` Del `, but on a DME arc's entry CLR asks `MOVE? ` in cells 11 to 16 of the row while the
-      aircraft has a track (`FlightplanRow`'s field `move`, the whole field flashing as a prompt, the Ent prompt), held
-      as the leg (`moveLeg`), and gives `No` / `Intcpt` (`NO_INTERCEPT`) at once without one; ENT calls the core's
+      with `Invald` / ` Del `, but on the start of a DME arc that begins the approach (`arcData.movable`, #603) CLR
+      asks `MOVE? ` in cells 11 to 16 of the row while the aircraft is in motion (the core's `canMoveArcEntry`: above
+      30 kt, with a track; `FlightplanRow`'s field `move`, the whole field flashing as a prompt, the Ent prompt), held
+      as the leg (`moveLeg`), and gives `No` / `Intcpt` (`NO_INTERCEPT`) at once otherwise; ENT calls the core's
       `moveArcEntry` (`klncore/src/data/flightplan/ArcEntryMove.ts`: `moved`, the row showing the new entry, or
       `noIntercept`, `No` / `Intcpt` with the entry kept); a second CLR ends it with the cursor kept, an inner click
       silently, an outer click moving on, and so does the leg's going (design of session 19b, section 6.1). With the
@@ -507,12 +509,13 @@ and [font.md](font.md) the display's.
       core's `displayName` by `procedureDisplayName`), reads `CHANGE SID?` / `CHANGE STAR?` with the cursor, whose ENT
       calls `onChangeProcedure` (FPL 0's shows APT 7 on the screen of the type, `Apt7Page.showForChange`), and toggles
       `DELETE SID?` / `DELETE STAR?` by CLR, whose ENT removes the procedure (`removeProcedure(type)`) with the cursor
-      on the row that followed it. Its rows have the separator `.` and bare idents. An entry takes a template from the
-      row under the cursor (`LegTemplate`): in front of a SID's or STAR's row a leg of that procedure (its type,
-      `procedure` and `parentFacility`), drawn after its header with `.`, its room judged toward the 35 only; anywhere
-      else an en route leg with `:`. Nothing goes in front of a DME arc's end fix (`mayAddWaypointBefore`, #511). CLR
-      on a SID's or STAR's row asks `Del XXXXX ?`, ENT on an arc's end fix deleting the arc's entry too (`deleteArc`),
-      and CLR on the entry of any procedure's arc asks `MOVE? `. The last row of a procedure takes its header with it
+      on the row that followed it. Its rows have the separator `.`, a blank on the two fixes of a DME
+      arc (#603), and bare idents. An entry takes a template from the row under the cursor (`LegTemplate`): in front of
+      a SID's or STAR's row a leg of that procedure (its type, `procedure` and `parentFacility`), drawn after its header
+      with `.`, its room judged toward the 35 only; anywhere else an en route leg with `:`. Nothing goes in front of a
+      DME arc's end fix (`mayAddWaypointBefore`, #511). CLR on a SID's or STAR's row asks `Del XXXXX ?`, but on the
+      start of an arc that begins a STAR `MOVE? `, and on every other fix of an arc it refuses with `Invald` / ` Del `
+      (`isArcFix`, #603). The last row of a procedure takes its header with it
       (#592).
     - **ACT pages.** `ActPage` (the one slot of ACT) holds a waypoint page of the active waypoint's type over a state
       of its own (`ActContext`), so that it changes no type's state; the waypoint pages draw the ACT row 0 themselves

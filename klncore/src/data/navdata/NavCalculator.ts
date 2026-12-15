@@ -232,7 +232,7 @@ export class NavCalculator implements CalcTickable {
                     nextDtk = nextPath.bearingAt(toLeg.wpt);
                 } else {
                     nextPath = toLeg.arcData.circle;
-                    nextDtk = toLeg.arcData.circle.bearingAt(toLeg.arcData.entryFacility);
+                    nextDtk = toLeg.arcData.circle.bearingAt(toLeg.arcData.entryPoint); //The waypoint itself can lie off the circle (#603)
                 }
                 const turnAngle = Math.abs(NavMath.diffAngle(fromDtk, nextDtk));
                 const turnDirection = NavMath.getTurnDirection(fromDtk, nextDtk);

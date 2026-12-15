@@ -11,6 +11,7 @@ import {TextDisplay} from "./displays/TextDisplay";
 import {SixLineHalfPage} from "../pages/FiveSegmentPage";
 import {FplWptEnterMode} from "./FlightplanList";
 import {KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
+import {canMoveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
 import {getWptSuffix} from "../data/navdata/ProcedureTexts";
 import {reportErrors} from "@klncore/ErrorEvent";
 import {isSidStarFlyOver} from "@klncore/data/navdata/FlyOverWaypoints";
@@ -30,6 +31,7 @@ export interface FlightplanListItemProps extends PageProps {
     //#380: true when the addition that is about to open asks first to make room; `retry` repeats it on the rebuilt row
     askRoom: (idx: number, retry: () => void) => boolean,
     arcEnd: boolean, //#511: the end fix of a DME arc, nothing is added in front of it
+    arcFix: boolean, //#603: the start or the end fix of a DME arc
     parent: SixLineHalfPage,
     cursorController: CursorController,
 }
@@ -93,7 +95,7 @@ export class FlightplanListItem implements Field, ListItem {
                 break;
             case KLNLegType.SID:
             case KLNLegType.STAR:
-                colon = ".";
+                colon = this.props.arcFix ? " " : "."; //#603, the KLN 89 trainer, 2026-12-15: a blank on the fixes of an arc
                 break;
             case KLNLegType.USER:
                 colon = ":";
@@ -406,14 +408,24 @@ export class FlightplanListItem implements Field, ListItem {
             }
             return handled;
         }
-        //6-17: on the first waypoint of a DME arc in FPL 0, CLR asks MOVE ? and a second CLR withdraws it (4-5). Any arc
-        //entry asks it, of an approach or of a SID or STAR, as Super NAV 5 does (#509)
-        if (this.props.fplIdx === 0 && this.props.leg?.arcData !== undefined) {
-            this.isMoving = !this.isMoving;
-            this.isEntered = this.isMoving;
+        if (this.isMoving) { //4-5: a second CLR withdraws MOVE ?
+            this.isMoving = false;
+            this.isEntered = false;
             return true;
         }
-        if (this.type === KLNLegType.APP) {
+        //6-17, #509, #603: on the start of a DME arc that begins an approach or a STAR, CLR asks MOVE ?, and answers NO INTRCEPT
+        //at once at 30 kt or below or without a track (the KLN 89 trainer, 2026-12-15, docs/kln89-trainer-record.md)
+        if (this.props.fplIdx === 0 && this.props.leg?.arcData?.movable === true) {
+            if (canMoveArcEntry(this.props.sensors.in.gps)) {
+                this.isMoving = true;
+                this.isEntered = true;
+            } else {
+                this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "NO INTRCEPT");
+            }
+            return true;
+        }
+        //#603: every other fix of a DME arc refuses the deletion as an approach waypoint does (the KLN 89 trainer, 2026-12-15)
+        if (this.type === KLNLegType.APP || this.props.arcFix) {
             this.props.bus.getPublisher<StatusLineMessageEvents>().pub("statusLineMessage", "INVALID DEL");
             return true;
         }
@@ -436,8 +448,8 @@ export class FlightplanListItem implements Field, ListItem {
     }
 
     /**
-     * 6-7, C-1: nothing is added in front of an approach waypoint, nor in front of the end fix of a DME arc, which stays
-     * with its entry (the maintainer's ruling of 2026-11-28, #511). Refused before the question for room (#380)
+     * 6-7, C-1: nothing is added in front of an approach waypoint, nor between the two fixes of a DME arc, so not in front
+     * of its end fix (#511; the KLN 89 trainer, 2026-12-15). Refused before the question for room (#380)
      * @param adds false when the key adds nothing anyway (an ENT with no waypoint to take, #504): the end fix then lets
      * it have no effect, while an approach waypoint refuses it as before
      * @return true when the addition was refused with INVALID ADD

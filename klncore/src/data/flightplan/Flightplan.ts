@@ -30,9 +30,9 @@ export interface KLNFlightplanLeg {
     readonly type: KLNLegType,
     readonly parentFacility?: AirportFacility,
     readonly procedure?: ProcedureInformation,
-    readonly flyOver?: boolean,
+    flyOver?: boolean,
     readonly fixType?: KLNFixType,
-    readonly askObs?: boolean,
+    askObs?: boolean,
     arcData?: ArcData,
 }
 
@@ -73,7 +73,7 @@ export class Flightplan {
     private readonly publisher: Publisher<FlightplanEvents>;
     private publishingEnabled = true;
     /**
-     * #551: counts the structural edits of this plan: inserts and deletes of legs and arcs, the pilot's removal of a
+     * #551: counts the structural edits of this plan: inserts and deletes of legs, the pilot's removal of a
      * procedure, and loading new legs. ActiveWaypoint compares it with the count it last saw, since an edit further down
      * FPL 0 changes none of the legs it compares by instance, and in Leg mode every edit makes the leg nearest the aircraft
      * active (checked in the KLN 89 trainer, 2026-11-29). Not counted: an arc entry moved in place (setArcEntry, which
@@ -125,12 +125,15 @@ export class Flightplan {
     /**
      * KLN 90B 6-17: replaces the entry of the DME arc at `idx`, when MOVE ? has moved it. The leg changes in place, so the active
      * waypoint, which holds the leg object, sees the new entry. Publishes like insertLeg, so that the flight planner mirror
-     * follows (#419); inside a batch it does not
+     * follows (#419); inside a batch it does not. #603: the OBS reminder and the fly-over belong to the published start fix (a
+     * hold), so the new entry, a computed point of the arc, has neither; the fix type stays
      */
     public setArcEntry(idx: number, arcData: ArcData): void {
         const leg = this.legs[idx];
         leg.arcData = arcData;
         leg.wpt = arcData.entryFacility;
+        leg.askObs = false;
+        leg.flyOver = false;
         if (this.publishingEnabled) {
             this.publisher.pub("flightplanChanged", this);
         }
@@ -138,18 +141,6 @@ export class Flightplan {
 
     public deleteLeg(idx: number) {
         this.legs.splice(idx, 1);
-        this.editCount++;
-        if (this.publishingEnabled) {
-            this.publisher.pub("flightplanChanged", this);
-        }
-    }
-
-    /**
-     * #511: deletes the DME arc whose end fix is at `endIdx`: the end fix and the entry in front of it, in one edit with
-     * one publish (none inside a batch, as deleteLeg)
-     */
-    public deleteArc(endIdx: number) {
-        this.legs.splice(endIdx - 1, 2);
         this.editCount++;
         if (this.publishingEnabled) {
             this.publisher.pub("flightplanChanged", this);

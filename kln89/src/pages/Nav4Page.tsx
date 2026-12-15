@@ -6,7 +6,7 @@ import {CursorController, EnterResult, Field} from "./CursorController";
 import {
     ClearBox, drawnOrientation, isMapDrawn, Nav4Map, Nav4MapState, shiftedCellsBox, trackTrue, upTrue,
 } from "../controls/map/Nav4Map";
-import {moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
+import {canMoveArcEntry, moveArcEntry} from "@klncore/data/flightplan/ArcEntryMove";
 import {KLNFixType, KLNFlightplanLeg, KLNLegType} from "@klncore/data/flightplan/Flightplan";
 import {ArcData} from "@klncore/data/flightplan/ArcData";
 import {arcRadialText, shownArc} from "../data/ArcRadial";
@@ -206,7 +206,7 @@ export class Nav4Page extends FourLinePage {
     /** The waypoint of the scan field; null for a blank field and while it does not show */
     private scanned: ScanEntry | null = null;
     /**
-     * The arc entry whose scan field asks ` MOVE?`, from CLR on it while the aircraft has a track until ENT or anything that
+     * The arc entry whose scan field asks ` MOVE?`, from CLR on it while the aircraft is in motion until ENT or anything that
      * ends the question; held as the leg, so that a change of FPL 0 that takes the leg away ends it (see pendingMove)
      */
     private moveLeg: KLNFlightplanLeg | null = null;
@@ -533,9 +533,10 @@ export class Nav4Page extends FourLinePage {
     }
 
     /**
-     * CLR with the field showing: a second CLR ends the question; on the entry of a DME arc it asks ` MOVE?` while the
-     * aircraft has a track and answers `No` / `Intcpt` at once without one (KLN 89 5-24; the trainer, 2026-12-11). Whether
-     * it was handled: any other waypoint is the declutter's CLR
+     * CLR with the field showing: a second CLR ends the question; on the start of a DME arc that begins an approach or a STAR
+     * it asks ` MOVE?` while the aircraft is in motion and answers `No` / `Intcpt` at once at 30 kt or below or without a
+     * track (KLN 89 5-24; the trainer, 2026-12-11 and 2026-12-15, #603). Whether it was handled: any other waypoint, the
+     * other fixes of an arc included, is the declutter's CLR
      */
     private clearScanned(): boolean {
         if (this.endMove()) {
@@ -546,13 +547,13 @@ export class Nav4Page extends FourLinePage {
             return false;
         }
         const leg = this.props.memory.nav.activeWaypoint.fpl0.getLegs()[scanned.fplIdx];
-        if (leg === undefined || leg.arcData === undefined) {
+        if (leg?.arcData?.movable !== true) {
             return false;
         }
-        if (this.props.gps.getTrackTrueRespectingGroundspeed() === null) {
-            showScratchpad(this.props.bus, NO_INTERCEPT);
-        } else {
+        if (canMoveArcEntry(this.props.gps)) {
             this.moveLeg = leg;
+        } else {
+            showScratchpad(this.props.bus, NO_INTERCEPT);
         }
         return true;
     }

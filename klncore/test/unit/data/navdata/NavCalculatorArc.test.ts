@@ -22,8 +22,8 @@ function rightArc(startRadial: number, endRadial: number) {
     const P = vor('PPP', p.lat, p.lon);
     const Q = vor('QQQ', q.lat, q.lon);
     const arcData = {
-        beginRadial: startRadial, beginPoint: p, entryFacility: P, endRadial, endFacility: Q, endPoint: q,
-        turnDirection: LegTurnDirection.Right, vor: STATION, entryTerminal: true,
+        beginRadial: startRadial, beginPoint: p, entryPoint: p, entryFacility: P, endRadial, endFacility: Q, endPoint: q,
+        turnDirection: LegTurnDirection.Right, vor: STATION, entryTerminal: true, movable: true,
         circle: GeoCircle.createFromPoint(STATION, UnitType.NMILE.convertTo(RADIUS_NM, UnitType.GA_RADIAN)).reverse(),
     } as unknown as ArcData;
     return {p, q, P, Q, arcData};
@@ -158,6 +158,68 @@ describe('the engine tells the TO/FROM output whether the DTK is the tangent of 
         nav.tick();
         expect(nav.state.desiredTrack).toBeNull();
         expect(nav.outputs.lastArgs('setToFrom')).toEqual([null, false]);
+    });
+});
+
+// #603: the published start fix of an arc stays in the plan, and it can lie slightly off the arc's circle. The course at the
+// start of the arc is that of the point of the circle next to the fix: the circle has no course at the fix itself
+describe('the engine on the leg to the start fix of a DME arc that lies 0.2 NM outside the circle (#603)', () => {
+    it('starts the turn onto the arc, with the course of the arc next to the fix', () => {
+        const {p, Q, arcData} = rightArc(270, 130);
+        const off = pointFrom(STATION, 270, RADIUS_NM + 0.2);
+        const P = vor('PPP', off.lat, off.lon);
+        arcData.entryFacility = P;
+        const s = pointFrom(p, 270, 10);
+        const pos = pointFrom(off, 270, 0.5); //The lead of a turn of 90 degrees at 120 kt is 0.64 NM
+        const nav = navWithLegs([{wpt: vor('SSS', s.lat, s.lon), type: KLNLegType.USER}, {wpt: P, type: KLNLegType.USER, arcData}, {wpt: Q, type: KLNLegType.USER}],
+            {lat: pos.lat, lon: pos.lon, groundspeed: 120, trackTrue: 90, turnAnticipation: true});
+        expect(nav.state.activeWaypoint.getActiveWpt()).toBe(P);
+
+        nav.tick();
+
+        expect(nav.state.activeWaypoint.getActiveWpt()).toBe(P);
+        expect(nav.state.activeWaypoint.ownTurnStarted).toBe(true);
+        expect(Math.cos(nav.state.desiredTrack! * Math.PI / 180)).toBeGreaterThan(0.999); //North, the tangent of the right arc on the 270 radial
+    });
+});
+
+// KLN 90B 6-16 to 6-18, KLN 89 5-22 to 5-25: the aircraft joins the arc at its entry, here 60 degrees past the published
+// beginning, so the turn is the one onto the arc's course at the entry
+describe('the engine on the leg to an entry well past the published beginning of a DME arc (#603)', () => {
+    /**
+     * A right arc from the 270 to the 130 radial, entered on the 330 radial, where its course is 060 (000 at its beginning).
+     * A leg of 10 NM east to the entry, so a left turn of 30 degrees. The aircraft on that leg, the distance before the entry
+     */
+    function beforeEntry(nm: number): FakeNav {
+        const {Q, arcData} = rightArc(270, 130);
+        const e = pointFrom(STATION, 330, RADIUS_NM);
+        const E = vor('EEE', e.lat, e.lon);
+        arcData.entryFacility = E;
+        arcData.entryPoint = e;
+        const s = pointFrom(e, 270, 10);
+        const pos = pointFrom(e, 270, nm);
+        const nav = navWithLegs([{wpt: vor('SSS', s.lat, s.lon), type: KLNLegType.USER}, {wpt: E, type: KLNLegType.USER, arcData}, {wpt: Q, type: KLNLegType.USER}],
+            {lat: pos.lat, lon: pos.lon, groundspeed: 120, trackTrue: 90, turnAnticipation: true});
+        expect(nav.state.activeWaypoint.getActiveWpt()).toBe(E);
+        nav.tick();
+        expect(nav.state.activeWaypoint.getActiveWpt()).toBe(E);
+        return nav;
+    }
+
+    it('turns by 30 degrees onto the course of the arc at the entry, 060', () => {
+        const nav = beforeEntry(0.15);
+        expect(nav.state.activeWaypoint.ownTurnStarted).toBe(true);
+        expect(Math.abs(nav.state.desiredTrack! - 60)).toBeLessThan(1);
+        const turn = nav.state.activeWaypoint.turnStack[0].turnBisector!;
+        expect(Math.abs(turn.inboundDtk - 90)).toBeLessThan(0.5);
+        expect(Math.abs(turn.nextDtk - 60)).toBeLessThan(0.5);
+    });
+
+    it('starts the turn at its short lead, not at that of the turn onto the course at the beginning', () => {
+        // At 120 kt the radius is 0.64 NM: the lead is 0.17 NM for 30 degrees and 0.64 NM for the 90 degrees onto 000
+        const nav = beforeEntry(0.6);
+        expect(nav.state.activeWaypoint.ownTurnStarted).toBe(false);
+        expect(Math.abs(nav.state.desiredTrack! - 90)).toBeLessThan(0.5);
     });
 });
 

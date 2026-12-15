@@ -881,15 +881,21 @@ The core's navigation engine (`klncore/src/`: `NavState`, `ActiveWaypoint`, `Fli
   the navigation by `getNavigationMagvar`, the approach's while an approach waypoint is active (Core 11).
   `test/flight/Approach.test.ts` flies the arming, the activation, the missed approach, the cancels and the integrity
   cases.
-- **DME arcs** (session 19b; 5-22 to 5-27): the engine flies an arc's leg as on the KLN 90B, and its entry is the
-  intercept the conversion computed at the load (session 18). `MOVE?` on FPL 0 and on NAV 4 (UI 9) calls the core's
-  `moveArcEntry(fpl, idx, activeWpt, gps)` (`klncore/src/data/flightplan/ArcEntryMove.ts`, moved from the KLN 90B in
+- **DME arcs** (session 19b; 5-22 to 5-27): the engine flies an arc's leg as on the KLN 90B. Where an arc starts
+  is decided by the conversion at the load (#603; the trainer, 2026-12-15; `kln90b/docs/architecture.md`, "The start of
+  a DME arc"): an arc that begins an approach or a STAR is movable and starts at the intercept on the present radial,
+  or, loaded outside the arc's radials, at its published start fix; every other arc starts at its published start fix,
+  or, with none in front of it or one more than 0.3 NM off the arc's circle, at a computed waypoint at its published
+  beginning, and is not movable. The arc's radials are those of its fixes.
+  `MOVE?` on FPL 0 and on NAV 4 (UI 9) calls the core's `moveArcEntry(fpl, idx, activeWpt, gps)`
+  (`klncore/src/data/flightplan/ArcEntryMove.ts`, moved from the KLN 90B in
   session 19b without its status line text), which recomputes the intercept on the present track
   (`SidStar.recalculateArcEntryData`), stores it with `Flightplan.setArcEntry`, tells the active waypoint
-  (`onArcEntryMoved`) and returns `moved`, `noIntercept` or `gone` (the leg no longer an arc's entry); the unit shows
-  `No` / `Intcpt` on `noIntercept`. With turn anticipation on, the arc's end fix is sequenced at the bisector of its
-  turn, which counts on an arc only while the aircraft crosses it forward by more than 5 degrees (#591; the trainer's
-  program, 2026-12-15); `kln90b/docs/architecture.md` (`NavCalculator`) has the rule. An arc with more than 180
+  (`onArcEntryMoved`) and returns `moved`, `noIntercept` or `gone` (the leg no longer a movable entry); the unit shows
+  `No` / `Intcpt` on `noIntercept`, also when the aircraft has slowed down to 30 kt since the question. With turn
+  anticipation on, the arc's end fix is sequenced at the bisector of its turn, which counts on an arc only while the
+  aircraft crosses it forward by more than 5 degrees (#591; the trainer's program, 2026-12-15);
+  `kln90b/docs/architecture.md` (`NavCalculator`) has the rule. An arc with more than 180
   degrees ahead sequences its end fix at once, with turn anticipation on or off. That is a limit of the real unit, which
   cannot fly such an arc (the trainer dropped its end fix within seconds, 2026-12-15; the maintainer, #590), and
   `klncore/test/unit/data/navdata/NavCalculatorArc.test.ts` holds it.
@@ -2133,12 +2139,13 @@ cells):
   with `DELETE APPR?`, whose ENT removes the approach (`removeProcedure(APP)`, an edit, so the engine activates the
   nearest leg) with the cursor on the row after it; the outer knob drops `DELETE APPR?` and moves on, the inner knob
   opens an en route entry in front of the header (T27). On an approach row the inner knob and a key give `Invald` /
-  ` Add ` and CLR `Invald` / ` Del `, but for a DME arc's entry; an en route row after the approach takes entries and
-  deletions as any. **`MOVE?` on the arc's entry** (5-22 to 5-27; the trainer's follow-up of 2026-12-11; design of
-  session 19b, section 6.1): CLR on the row of an entry with `arcData` asks `MOVE? ` (the program's six cells) in cells
-  11 to 16 while the receiver gives a track (`getTrackTrueRespectingGroundspeed`, the track the recomputation takes):
+  ` Add ` and CLR `Invald` / ` Del `, but for the start of a DME arc that begins the approach; an en route row after the
+  approach takes entries and deletions as any. **`MOVE?` on the arc's entry** (5-22 to 5-27; the trainer's follow-up of
+  2026-12-11 and its check of 2026-12-15; design of session 19b, section 6.1; #603): CLR on the row of a movable start
+  (`arcData.movable`) asks `MOVE? ` (the program's six cells) in cells 11 to 16 while the aircraft is in motion (the
+  core's `canMoveArcEntry`: above 30 kt, with the track the recomputation takes):
   `FlightplanRow`'s field `move` hides the ident and the suffix and keeps the bracket, the number and the column, the
-  whole field flashing as a prompt with its underline, and the Ent prompt shows; without a track `No` / `Intcpt`
+  whole field flashing as a prompt with its underline, and the Ent prompt shows; otherwise `No` / `Intcpt`
   (`NO_INTERCEPT`, exported for NAV 4) comes at once. The list holds the question as the leg (`moveLeg`), so that it
   ends when FPL 0 no longer holds that leg (the display tick, `closeEntry`, the focus lost). ENT calls the core's
   `moveArcEntry` (Core 13): `moved` shows the new entry (`D348Ui`) with the cursor on the row, `noIntercept` gives
@@ -2154,7 +2161,8 @@ cells):
   `FlightplanView.ts`, whose window functions take any header), so FPL 0 may show three, and every rule of the
   approach's header holds for each: the empty row above a plan that starts with one, the label's row, the leg-from mark
   of #239. A SID's or a STAR's header shows the procedure's `displayName` from cell 8 (` TRUDO1-STAR`, Core 11); its
-  rows have the separator `.` in cell 10 and bare idents, never a suffix. With the cursor it reads `CHANGE SID?` or
+  rows have the separator `.` in cell 10, a blank on the start and the end fix of a DME arc (the trainer, 2026-12-15,
+  #603), and bare idents, never a suffix. With the cursor it reads `CHANGE SID?` or
   `CHANGE STAR?` (the trainer's for the STAR, the program's for the SID), CLR toggling `DELETE SID?` / `DELETE STAR?`;
   ENT on `CHANGE` calls `onChangeProcedure`, which FPL 0 maps to `Apt7Page.showForChange` on the screen of the type
   with the cursor on the loaded procedure and no `D Base` / `Expire` (UI 10); ENT on `DELETE` removes the procedure
@@ -2166,11 +2174,12 @@ cells):
   blank end) gives the en route template and `:`. The room question takes the entry's type: a procedure's leg counts
   toward the 35 only, an en route one toward the 20 and the 35 (`roomSteps` with the type, #221, ruling R7 of session
   20). Nothing goes in front of a DME arc's end fix (`mayAddWaypointBefore`, #511): `Invald` / ` Add `. CLR on a SID's
-  or a STAR's row asks `Del XXXXX ?` as on an en route row, the active row too; ENT on an arc's end fix deletes the
-  arc's entry with it (`deleteArc`, #511). CLR on the entry of any procedure's DME arc asks `MOVE? ` (#509), on FPL 0 and
-  in NAV 4's scan field. **The last row of a procedure** takes its header with it, since a header stands only in front
-  of a procedure's first leg: the KLN 90B's behavior, which the maintainer chose (2026-12-11) until a pilot's check of a
-  real KLN 89 answers #592; the trainer crashed at that ENT in both runs.
+  or a STAR's row asks `Del XXXXX ?` as on an en route row, the active row too, but not on the fixes of a DME arc (the
+  trainer, 2026-12-15, #603): on the start of an arc that begins a STAR it asks `MOVE? ` (#509), on FPL 0 and in NAV 4's
+  scan field, and on any other start fix and on every end fix it answers `Invald` / ` Del ` (`isArcFix`). A SID's arc is
+  never movable. So CLR on a waypoint never takes an arc apart; `DELETE STAR?` removes it with the procedure. **The last row of a procedure** takes its header with it,
+  since a header stands only in front of a procedure's first leg: the KLN 90B's behavior, which the maintainer chose
+  (2026-12-11) until a pilot's check of a real KLN 89 answers #592; the trainer crashed at that ENT in both runs.
 - **The column** (4-13, 4-14): the label (`>` in cell 19, the choice in 20 to 22) stands on the top list row and hides
   its value; it is a cursor stop with the data field's look, CLR steps the choice and wraps, and on the ETA the inner
   knob steps the zone of SET 2. The choices are FPL 0's `Dis`, `ETE`, the ETA under the zone's code and `Dtk` (`OBS` in
@@ -2293,9 +2302,10 @@ cells):
   the push removes it. The field shows an approach waypoint of FPL 0 with its suffix (`D020Ui`, `MA12m`), while the
   map's labels stay bare. `shownWaypoint()` and `shownFplIdx()` give the field's waypoint with its index, so that D->
   flies that copy (#493); with the knob pushed in, the active waypoint. **`MOVE?`** (design of session 19b, section
-  6.2): CLR with the field shown and the cursor off on an arc's entry of FPL 0 shows ` MOVE?` in cells 17 to 22 (cell 17
-  blank), the text flashing over its lit underline, and the Ent prompt (`isEnterAccepted`), or `No` / `Intcpt` at once
-  without a track; CLR on any other waypoint toggles the declutter as before. The question holds the leg
+  6.2): CLR with the field shown and the cursor off on a movable arc entry of FPL 0 shows ` MOVE?` in cells 17 to 22
+  (cell 17 blank), the text flashing over its lit underline, and the Ent prompt (`isEnterAccepted`), or `No` / `Intcpt`
+  at once when the aircraft is not in motion (`canMoveArcEntry`, as on FPL 0); CLR on any other waypoint, the other
+  fixes of an arc included (#603), toggles the declutter as before. The question holds the leg
   (`pendingMove`), so that the leg's going ends it; ENT calls the core's `moveArcEntry`, and on `moved` the field
   follows
   the leg's new fix. A second CLR, CRSR, an inner click (which steps nothing), the knob pushed in and a new scan end it.
@@ -2319,9 +2329,10 @@ cells):
   past it either; the missed approach's waypoints keep their squares and labels. A Direct To to a waypoint of FPL 0
   draws its line and the legs from its target up to the MAP; a Direct To to the MAP its line alone (a call: the trainer
   once drew none). **An arc leg** (`drawLeg`, the leg into an entry with `arcData` to its end fix) is the core's
-  `drawArc`: solid from the entry to `endPoint`, and dashed from the published start `beginPoint` back to the entry
-  when the two differ, in the core's dash pattern (3 lit, 3 dark; the trainer's dashes followed no rule found); the
-  published start has no symbol. A Direct To to the entry draws the arc leg with its dashed part (ruling R5 of session
+  `drawArc`: solid from the entry on the circle (`entryPoint`, since a published start fix can lie slightly off it,
+  #603) to `endPoint`, and dashed from the published start `beginPoint` back to the entry when the two differ, in the
+  core's dash pattern (3 lit, 3 dark; the trainer's dashes followed no rule found); the published start then has no
+  symbol. A Direct To to the entry draws the arc leg with its dashed part (ruling R5 of session
   19b). The `CoordinateMapDrawContext` takes the resample distance of an arc from the projection's range when it is
   built, so `redraw` builds it again whenever `projection.getRange()` changed (`linesProjectionRange`); built once, at
   the range of the constructor, it drew every arc as its chord. **`ARC` and the forced DTK** (5-25 steps 9 and 10):
@@ -3183,13 +3194,13 @@ of the sim's globals (`@klncore/testing/sim/`) for all of them:
   (`pages/Apt7Page.test.ts`, `pages/ActPage.test.ts`), the steps of a SID's and a STAR's selection in each type's
   order with the skips, CLR back and the late answers (`pages/SidStarSteps.test.ts`), the questions and the load by
   the panel (`SidStarLoad.test.ts`), FPL 0 with all three procedures: the headers, `CHANGE` and `DELETE`, the entries
-  into a SID or STAR with their type, the deletions, the last row, the arc's `MOVE?` and end fix, the room by the
-  entry's type and the fly-over question (`pages/FplSidStar.test.ts`), NAV 4's `MOVE?` on a STAR's arc
-  (`pages/Nav4Page.test.ts`), the SIDs and STARs over a power cycle (`PowerCycle.test.ts`) and the use page with a SID's
-  and a STAR's copy (`pages/ApproachWaypointUsePage.test.ts`). The unit stage has the load's placement, duplicates and
-  room (`data/ProcedureLoad.test.ts`, over a fake engine), the SID and STAR names (`data/navdata/ApproachTexts.test.ts`)
-  and the world of `sidStars.ts` (`harness/sidStars.test.ts`). Session 21's: the planner `kln89`
-  (`FlightplanMirror.test.ts`), the EFB route (`EfbRoute.test.ts`) and the temporary waypoints
+  into a SID or STAR with their type, the deletions, the last row, CLR on an arc's fixes and their separator, the room
+  by the entry's type and the fly-over question (`pages/FplSidStar.test.ts`), NAV 4's CLR on the fixes of a STAR's and a
+  SID's arc (`pages/Nav4Page.test.ts`), the SIDs and STARs over a power cycle (`PowerCycle.test.ts`) and the use page
+  with a SID's and a STAR's copy (`pages/ApproachWaypointUsePage.test.ts`). The unit stage has the load's placement,
+  duplicates and room (`data/ProcedureLoad.test.ts`, over a fake engine), the SID and STAR names
+  (`data/navdata/ApproachTexts.test.ts`) and the world of `sidStars.ts` (`harness/sidStars.test.ts`). Session 21's: the
+  planner `kln89` (`FlightplanMirror.test.ts`), the EFB route (`EfbRoute.test.ts`) and the temporary waypoints
   (`TemporaryWaypoints.test.ts`), with the planner's content in the unit stage (`data/PlannerContent.test.ts`);
   Core 19 has their cases.
 

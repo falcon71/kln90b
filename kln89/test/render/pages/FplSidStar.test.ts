@@ -1,9 +1,9 @@
 import {afterEach, describe, expect, it} from 'vitest';
-import {AirportFacility, Facility} from '@microsoft/msfs-sdk';
+import {AirportFacility, Facility, LegTurnDirection, VorFacility} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {pointBefore} from '@klncore/testing/navdata/geometry';
 import {airport, intersection} from '@klncore/testing/navdata/builders';
-import {Leg, star, withProcedures} from '@klncore/testing/navdata/procedures';
+import {Leg, sid, star, withProcedures} from '@klncore/testing/navdata/procedures';
 import {KLNFixType, KLNFlightplanLeg, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {BootOptions, HeadlessUnit} from '../../harness/boot';
 import {flashLooks, HOME, mainPage, poweredUnit} from '../../harness/pages';
@@ -504,8 +504,6 @@ describe('the STAR\'s first waypoint active with the cursor off (#239 for every 
     });
 });
 
-/** The STAR RYDER4's header with the cursor off (design 8.1) */
-const RYDER4_HEADER = ' RYDER4-STAR    ';
 /** The Ent prompt in cells 0 and 1 of status row 2 */
 const ENT_PROMPT = '\uE010\uE011';
 
@@ -708,92 +706,229 @@ describe('deleting a waypoint of a STAR (design of session 20, section 8.4; the 
     });
 });
 
-describe('a DME arc of a STAR (#509, #511; KLN 89 5-24, 5-25; design of session 20, section 8.4)', () => {
+describe('a DME arc of a STAR or a SID (#509, #511, #603; KLN 89 5-24, 5-25; the trainer, 2026-12-15)', () => {
     afterEach(() => {
         coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
     });
 
-    /** 30 NM out on the 120 radial of BAE, outside RYDER4's arc of 20 NM from the 090 to the 150 radial */
+    /** On the 120 radial of BAE, 30 NM out: outside RYDER4's arc of 20 NM, inside its radials 090 to 150 */
     const radial120 = (world: World) => destination(at(world.bae), 120, 30);
 
+    interface ArcOptions {
+        /** The place of the aircraft at the load: on the 120 radial, by default, or on the 300 radial, outside the arc's */
+        outside?: boolean;
+        /** A waypoint KEEPR in front of RBELL, so that the arc does not begin the STAR */
+        lead?: boolean;
+        /** The arc in a SID, which it begins */
+        sid?: boolean;
+        /** After the load, the groundspeed of an aircraft on the 130 radial whose track to BAE meets the arc there */
+        speed?: number;
+    }
+
     /**
-     * FPL 0 `ADAME BAE [RYDER4 via RBELL: the arc's entry, its end fix D150K, RYDER] KMKE`, a Direct To off the plan, FPL 0
-     * shown. With `moving`, the aircraft 0.5 NM on at 120 knots from the 120 radial toward BAE, so that its track meets
-     * the arc on that radial
+     * FPL 0 `ADAME BAE [the arc from RBELL or the computed entry to D150K, RYDER] KMKE`, a Direct To off the plan, FPL 0
+     * shown with the cursor off
      */
-    async function arcUnit(moving: boolean) {
+    async function arcUnit(o: ArcOptions = {}) {
         const world = sidStarWorld();
-        const {unit, props} = await worldUnit(world);
+        const transitions = [{
+            name: 'RBELL', legs: [
+                ...(o.lead ? [Leg.IF(world.keepr), Leg.TF(world.rbellFix)] : [Leg.IF(world.rbellFix)]),
+                Leg.AF(world.arcEndFix, world.bae as VorFacility, {radiusNm: 20, fromRadial: 90, toRadial: 150, turn: LegTurnDirection.Right}),
+                Leg.TF(world.ryder),
+            ],
+        }];
+        const kmke = withProcedures(world.kmke, o.sid ? {departures: [sid('RYDER4', {transitions})]} : {arrivals: [star('RYDER4', {transitions})]});
+        const type = o.sid ? KLNLegType.SID : KLNLegType.STAR;
+        const position = o.outside ? destination(at(world.bae), 300, 30) : radial120(world);
+        const {unit, props} = await worldUnit(world, {position}, [kmke]);
         const adame = testDatabase().find(f => f.icaoStruct.ident === 'ADAME')!;
-        setFlightplan(props, 0, [adame, world.bae, world.kmke]);
-        insertLegs(props, 2, await sidStarLegs(props, world.kmke, 'RYDER4', KLNLegType.STAR, null, 'RBELL'));
+        setFlightplan(props, 0, [adame, world.bae, kmke]);
+        insertLegs(props, 2, await sidStarLegs(props, kmke, 'RYDER4', type, null, 'RBELL'));
         await unit.ticks(CALCULATION);
         await directToOffPlan(unit, props);
-        if (moving) {
-            const start = radial120(world);
-            moveAircraft(start.lat, start.lon);
-            coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 120);
-            await unit.ticks(CALCULATION);
-            const next = destination(start, fromTo(start, at(world.bae), SIM_EARTH_NM).bearing, 0.5);
-            moveAircraft(next.lat, next.lon);
-            await unit.ticks(CALCULATION);
+        if (o.speed !== undefined) {
+            await fly(unit, world, o.speed);
         }
         await showFpl0(unit);
         clearMessages(props);
         await unit.ticks();
-        const legs = props.memory.flightplans[0].getLegs();
-        expect(legs[2].arcData).toBeDefined();
-        expect(plan(props).slice(3)).toEqual(['TD150K', 'TRYDER', ':KMKE']);
-        return {unit, props, world, entry: legs[2]};
+        return {unit, props, world};
     }
 
-    it('CLR on the arc\'s entry without a track answers No / Intcpt at once and asks nothing; ENT then changes nothing', async () => {
-        const {unit, props} = await arcUnit(false);
-        const before = plan(props);
+    /** The aircraft from 30 NM out on the 130 radial half a mile toward BAE, at the groundspeed */
+    async function fly(unit: HeadlessUnit, world: World, speed: number) {
+        const start = destination(at(world.bae), 130, 30);
+        moveAircraft(start.lat, start.lon);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', speed);
+        await unit.ticks(CALCULATION);
+        const next = destination(start, fromTo(start, at(world.bae), SIM_EARTH_NM).bearing, 0.5);
+        moveAircraft(next.lat, next.lon);
+        await unit.ticks(CALCULATION);
+    }
+
+    //The entry's ident has the magnetic radial by BAE's published variation of 2 degrees east: 118 and 128
+    const ENTERED = [':ADAME', ':BAE', 'TD118T', 'TD150K', 'TRYDER', ':KMKE'];
+    const PUBLISHED = [':ADAME', ':BAE', 'TRBELL', 'TD150K', 'TRYDER', ':KMKE'];
+    const LED = [':ADAME', ':BAE', 'TKEEPR', 'TRBELL', 'TD150K', 'TRYDER', ':KMKE'];
+    const asksAnything = (unit: HeadlessUnit) => pageRows(unit).some(row => row.includes('MOVE?') || row.includes('Del '));
+
+    async function clrOn(unit: HeadlessUnit, row: string): Promise<void> {
         await press(unit, 'crsr');
-        await walkTo(unit, '3');
+        await walkTo(unit, row);
         await press(unit, 'clr');
-        expect(scratchpad(unit)).toEqual(['  No  ', 'Intcpt']);
-        expect(pageRows(unit).some(row => row.includes('MOVE?'))).toBe(false);
+    }
+
+    /** CLR on the row, then ENT: `Invald` / ` Del `, no question, FPL 0 as it was */
+    async function expectRefused(unit: HeadlessUnit, props: PageProps, row: string): Promise<void> {
+        const before = plan(props);
+        await walkTo(unit, row);
+        clearMessages(props);
+        await press(unit, 'clr');
+        expect(scratchpad(unit)).toEqual(['Invald', ' Del  ']);
+        expect(asksAnything(unit)).toBe(false);
         await press(unit, 'ent');
         expect(plan(props)).toEqual(before);
+        expect(cursorAt(unit)).toBe(row);
+        expect(unit.errors).toEqual([]);
+    }
+
+    it.each([['without a track', undefined], ['at 30 kt', 30]])('CLR on the entry %s answers No / Intcpt at once and asks nothing; ENT then changes nothing', async (_name, speed) => {
+        const {unit, props} = await arcUnit({speed});
+        expect(plan(props)).toEqual(ENTERED);
+        await clrOn(unit, '3');
+        expect(scratchpad(unit)).toEqual(['  No  ', 'Intcpt']);
+        expect(asksAnything(unit)).toBe(false);
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual(ENTERED);
         expect(unit.errors).toEqual([]);
     });
 
-    it('CLR on the arc\'s entry with a track asks `MOVE? ` in its row with the Ent prompt; ENT moves the entry onto the track', async () => {
-        const {unit, props, world, entry} = await arcUnit(true);
-        await press(unit, 'crsr');
-        await walkTo(unit, '3');
-        await press(unit, 'clr');
+    it('CLR on the entry at 31 kt asks `MOVE? ` in its row with the Ent prompt; ENT moves the entry onto the track', async () => {
+        const {unit, props} = await arcUnit({speed: 31});
+        const entry = props.memory.flightplans[0].getLegs()[2];
+        await clrOn(unit, '3');
         const looks = await flashLooks(unit);
         const r = looks.text.findIndex(row => row.substring(8, 10) === ' 3');
-        expect(looks.text[r].substring(7, 18)).toBe('  3.MOVE?  ');
+        expect(looks.text[r].substring(7, 18)).toBe('  3 MOVE?  ');
         expect(looks.text[2].substring(0, 2)).toBe(ENT_PROMPT);
         await press(unit, 'ent');
-        const legs = props.memory.flightplans[0].getLegs();
-        expect(legs[2]).toBe(entry);
-        expect(nm(at(world.bae), at(entry.wpt))).toBeCloseTo(20, 0);
-        expect(fromTo(at(world.bae), at(entry.wpt), SIM_EARTH_NM).bearing).toBeCloseTo(120, 0);
-        expect(plan(props).slice(3)).toEqual(['TD150K', 'TRYDER', ':KMKE']);
+        expect(props.memory.flightplans[0].getLegs()[2]).toBe(entry);
+        expect(plan(props)).toEqual([':ADAME', ':BAE', 'TD128T', 'TD150K', 'TRYDER', ':KMKE']);
         expect(cursorAt(unit)).toBe('3');
         expect(unit.errors).toEqual([]);
     });
 
-    it('ENT on `Del D150K ?`, the arc\'s end fix, deletes the entry with it; the cursor on RYDER (#511)', async () => {
-        const {unit, props} = await arcUnit(false);
+    it('ENT on `MOVE? ` answers No / Intcpt when the aircraft has slowed down to 20 kt, and keeps the entry', async () => {
+        const {unit, props, world} = await arcUnit({speed: 120});
+        await clrOn(unit, '3');
+        await fly(unit, world, 20);
+        expect(pageRows(unit).some(row => row.includes('MOVE?'))).toBe(true); // The question is still open
+        clearMessages(props);
+        await press(unit, 'ent');
+        expect(scratchpad(unit)).toEqual(['  No  ', 'Intcpt']);
+        expect(asksAnything(unit)).toBe(false);
+        expect(plan(props)).toEqual(ENTERED);
+    });
+
+    it('a STAR loaded outside the arc\'s radials keeps RBELL; CLR asks `MOVE? ` on it and ENT names it by its radial', async () => {
+        const {unit, props} = await arcUnit({outside: true, speed: 120});
+        expect(plan(props)).toEqual(PUBLISHED);
+        await clrOn(unit, '3');
+        expect(pageRows(unit).some(row => row.startsWith('  3 MOVE?'))).toBe(true);
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual([':ADAME', ':BAE', 'TD128T', 'TD150K', 'TRYDER', ':KMKE']);
+    });
+
+    it('CLR on the arc\'s end fix refuses with Invald / Del', async () => {
+        const {unit, props} = await arcUnit({speed: 120});
         await press(unit, 'crsr');
+        await expectRefused(unit, props, '4');
+    });
+
+    it('CLR on the start fix of a STAR\'s later arc refuses, also loaded inside its radials and after the waypoint in front is deleted', async () => {
+        const {unit, props} = await arcUnit({lead: true, speed: 120});
+        expect(plan(props)).toEqual(LED);
+        await press(unit, 'crsr');
+        await expectRefused(unit, props, '4');
+        await walkTo(unit, '3', -1);
+        await press(unit, 'clr');
+        expect(pageRows(unit).some(row => row.startsWith('Del KEEPR ?'))).toBe(true);
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual(PUBLISHED);
+        await expectRefused(unit, props, '3');
+    });
+
+    it('CLR on both fixes of the arc that begins a SID refuses', async () => {
+        const {unit, props} = await arcUnit({sid: true, speed: 120});
+        expect(plan(props)).toEqual([':ADAME', ':BAE', 'SRBELL', 'SD150K', 'SRYDER', ':KMKE']);
+        await press(unit, 'crsr');
+        await expectRefused(unit, props, '3');
+        await expectRefused(unit, props, '4');
+    });
+
+    it('a second CLR withdraws `MOVE? ` when the aircraft has slowed down to 20 kt, without a message', async () => {
+        const {unit, props, world} = await arcUnit({speed: 120});
+        await press(unit, 'crsr');
+        await walkTo(unit, '3');
+        const quiet = scratchpad(unit);
+        await press(unit, 'clr');
+        await fly(unit, world, 20);
+        clearMessages(props);
+        expect(pageRows(unit).some(row => row.includes('MOVE?'))).toBe(true); // The question is still open
+        await press(unit, 'clr');
+        expect(asksAnything(unit)).toBe(false);
+        expect(scratchpad(unit)).toEqual(quiet);
+        expect(cursorAt(unit)).toBe('3');
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual(ENTERED);
+    });
+
+    it('the inner knob on the entry opens a `.` entry in front of it, the arc\'s rows below keep their blank; after its ENT the entry still asks `MOVE? `', async () => {
+        const {unit, props} = await arcUnit({speed: 120});
+        await press(unit, 'crsr');
+        //From below, so that the window has the row under the cursor on top and both fixes of the arc in view
+        await walkTo(unit, '6');
+        await walkTo(unit, '3', -1);
+        unit.panel.inner(1);
+        await unit.ticks();
+        expect(pageRows(unit).map(row => row.substring(1, 9))).toEqual([' 3.ADAME', ' 4 D118T', ' 5 D150K', ' 7:KMKE ']);
+        await press(unit, 'ent');
+        expect(mainPage(unit).getPage()).toBeInstanceOf(WaypointConfirmPage);
+        await press(unit, 'ent');
+        expect(plan(props)).toEqual([':ADAME', ':BAE', 'TADAME', 'TD118T', 'TD150K', 'TRYDER', ':KMKE']);
+        clearMessages(props);
         await walkTo(unit, '4');
         await press(unit, 'clr');
-        expect(pageRows(unit).some(row => row.startsWith('Del D150K ?'))).toBe(true);
-        await press(unit, 'ent');
-        expect(plan(props)).toEqual([':ADAME', ':BAE', 'TRYDER', ':KMKE']);
-        expect(cursorAt(unit)).toBe('3');
-        expect(pageRows(unit)).toContain(RYDER4_HEADER);
+        expect(pageRows(unit).some(row => row.startsWith('  4 MOVE?'))).toBe(true);
         expect(unit.errors).toEqual([]);
+    });
+
+    it('the separator of cell 10 is a blank on the arc\'s two fixes and `.` on the other rows, in a STAR and in a SID', async () => {
+        for (const options of [{lead: true}, {sid: true}]) {
+            const {unit, props} = await arcUnit(options);
+            const separators = new Map<string, string>();
+            await press(unit, 'crsr');
+            for (let clicks = 0; clicks < 9; clicks++) {
+                for (const row of pageRows(unit)) {
+                    if (/^.[ \d]\d/.test(row)) {
+                        separators.set(row.substring(4, 9).trim(), row[3]);
+                    }
+                }
+                unit.panel.outer(1);
+                await unit.ticks();
+            }
+            separators.delete('_____');
+            const expected = plan(props).map(leg => {
+                const ident = leg.substring(1);
+                return [ident, ident === 'RBELL' || ident === 'D150K' ? ' ' : leg[0] === ':' ? ':' : '.'];
+            });
+            expect([...separators].sort()).toEqual(expected.sort());
+        }
     });
 
     it('the inner knob and a key on the arc\'s end fix refuse with Invald / Add and open nothing (#511)', async () => {
-        const {unit, props} = await arcUnit(false);
+        const {unit, props} = await arcUnit();
         const before = plan(props);
         await press(unit, 'crsr');
         await walkTo(unit, '4');

@@ -33,8 +33,8 @@ export const Leg = {
         FlightPlan.createLeg({type: LegType.PI, fixIcaoStruct: icaoOf(fix), course: courseMag, turnDirection: turn, fixTypeFlags: flags}),
     /**
      * DME arc to endFix around navaid. fromRadial (course) and toRadial (theta) are magnetic radials, and SidStar converts
-     * them with the VOR's own variation (with the builders' default variation of 0 they are the true radials too). The arc
-     * must not be the first leg that survives filtering (the conversion replaces the leg before it with the entry).
+     * them with the VOR's own variation (with the builders' default variation of 0 they are the true radials too). The leg
+     * before the arc is its start fix when it lies on the circle (#603).
      */
     AF: (endFix: Fix, navaid: VorFacility, o: { radiusNm: number; fromRadial: number; toRadial: number; turn: LegTurnDirection; flags?: number }) =>
         FlightPlan.createLeg({

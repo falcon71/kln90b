@@ -294,6 +294,10 @@ export class SuperNav5Page extends SevenLinePage {
         return MAP_RANGES.find((r) => r >= distance) ?? 1000;
     }
 
+    /**
+     * The legs of FPL 0. A DME arc is drawn on its circle (`entryPoint`, #603: a published start fix can lie slightly off
+     * it), dashed from its published beginning to an entry that the load or MOVE ? put further along it (6-17)
+     */
     private drawFlightplan(ctx: CoordinateMapDrawContext, legs: KLNFlightplanLeg[], activeWaypoint: ActiveWaypoint) {
         const actIdx = activeWaypoint.getActiveFplIdx();
         for (let i = 1; i < legs.length; i++) {
@@ -308,10 +312,10 @@ export class SuperNav5Page extends SevenLinePage {
                         ctx.drawFlightplanLine(prevleg.wpt, leg.wpt);
                     } else {
                         const point = new GeoPoint(prevleg.arcData.beginPoint.lat, prevleg.arcData.beginPoint.lon);
-                        if (!point.equals(prevleg.arcData.entryFacility)) {
-                            ctx.drawArc(prevleg.arcData.circle, prevleg.arcData.beginPoint, prevleg.arcData.entryFacility, true);
+                        if (!point.equals(prevleg.arcData.entryPoint)) {
+                            ctx.drawArc(prevleg.arcData.circle, prevleg.arcData.beginPoint, prevleg.arcData.entryPoint, true);
                         }
-                        ctx.drawArc(prevleg.arcData.circle, prevleg.arcData.entryFacility, prevleg.arcData.endPoint);
+                        ctx.drawArc(prevleg.arcData.circle, prevleg.arcData.entryPoint, prevleg.arcData.endPoint);
                     }
                 }
             } else {
@@ -323,13 +327,13 @@ export class SuperNav5Page extends SevenLinePage {
                     }
                 } else {
                     const point = new GeoPoint(prevleg.arcData.beginPoint.lat, prevleg.arcData.beginPoint.lon);
-                    if (!point.equals(prevleg.arcData.entryFacility)) {
-                        ctx.drawArc(prevleg.arcData.circle, prevleg.arcData.beginPoint, prevleg.arcData.entryFacility, true);
+                    if (!point.equals(prevleg.arcData.entryPoint)) {
+                        ctx.drawArc(prevleg.arcData.circle, prevleg.arcData.beginPoint, prevleg.arcData.entryPoint, true);
                     }
                     if (actIdx === i) {
-                        ctx.drawArcWithArrow(prevleg.arcData.circle, prevleg.arcData.entryFacility, prevleg.arcData.endPoint);
+                        ctx.drawArcWithArrow(prevleg.arcData.circle, prevleg.arcData.entryPoint, prevleg.arcData.endPoint);
                     } else {
-                        ctx.drawArc(prevleg.arcData.circle, prevleg.arcData.entryFacility, prevleg.arcData.endPoint);
+                        ctx.drawArc(prevleg.arcData.circle, prevleg.arcData.entryPoint, prevleg.arcData.endPoint);
                     }
                 }
             }

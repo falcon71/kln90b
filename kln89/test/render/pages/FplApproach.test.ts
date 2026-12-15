@@ -1,7 +1,8 @@
 import {afterEach, describe, expect, it} from 'vitest';
-import {AirportFacility, Facility} from '@microsoft/msfs-sdk';
+import {AirportFacility, Facility, FixTypeFlags, LegTurnDirection} from '@microsoft/msfs-sdk';
 import {coreSimEnv} from '@klncore/testing/sim/install';
 import {pointBefore} from '@klncore/testing/navdata/geometry';
+import {approach, Leg, withProcedures} from '@klncore/testing/navdata/procedures';
 import {KLNFixType, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {HeadlessUnit} from '../../harness/boot';
 import {flashLooks, HOME, mainPage, poweredUnit} from '../../harness/pages';
@@ -466,13 +467,13 @@ describe('MOVE? on the arc entry of KAUW VOR/D 12 (KLN 89 5-24, 5-25; the traine
      * FPL 0 with the arc D104U, the aircraft 30 NM out on the 340 radial of AUW and then 0.5 NM on at 120 knots toward
      * the VOR (or away from it), so that the receiver's track is the bearing of that move. FPL 0 shown, no cursor
      */
-    async function movingUnit(toward: boolean = true) {
+    async function movingUnit(toward: boolean = true, speed = 120) {
         const start = radial340();
         const u = await approachUnit([], w => w.kauw, 'VOR/D 12', 'D104U', radial20());
         expect(shapes(u.props)[0]).toBe(LOADED);
         await directToOffPlan(u.unit, u.props);
         moveAircraft(start.lat, start.lon);
-        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 120);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', speed);
         await u.unit.ticks(CALCULATION);
         const bearing = fromTo(start, at(u.world.auw), SIM_EARTH_NM).bearing;
         const next = destination(start, toward ? bearing : bearing + 180, 0.5);
@@ -568,6 +569,48 @@ describe('MOVE? on the arc entry of KAUW VOR/D 12 (KLN 89 5-24, 5-25; the traine
         expect(unit.screen.text()[2].substring(0, 2)).not.toBe(ENT_PROMPT);
         await press(unit, 'ent');
         expect(shapes(props)[0]).toBe(LOADED);
+    });
+
+    it.each([[31, 'MOVE? '], [30, LOADED]])('at %i kt CLR shows `%s` in the row (the trainer, 2026-12-15, #603: in motion above 30 kt)', async (speed, cells) => {
+        const {unit, props} = await movingUnit(true, speed);
+        await cursorOnRow(unit, 1);
+        await press(unit, 'clr');
+        expect(rowOf(unit, 1).substring(4, 10)).toBe(cells);
+        expect(scratchpad(unit)[1] === 'Intcpt').toBe(speed === 30);
+        expect(shapes(props)[0]).toBe(LOADED);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('refuses CLR with Invald / Del on the start of an arc that does not begin the approach (the trainer, 2026-12-15, #603)', async () => {
+        // HENNI in front of D104U: loaded inside the arc's radials the published start stays, and it cannot be moved
+        const withLead = (w: ReturnType<typeof approachWorld>) => withProcedures(w.kauw, {approaches: [approach({
+            type: ApproachType.APPROACH_TYPE_VORDME, runway: '12', name: 'VOR/D 12',
+            transitions: [{
+                name: 'HENNI', legs: [
+                    Leg.IF(w.henni, FixTypeFlags.IAF), Leg.TF(w.d104u),
+                    Leg.AF(w.cf12, w.auw, {radiusNm: 21, fromRadial: 104, toRadial: 300, turn: LegTurnDirection.Left}),
+                ],
+            }],
+            final: [Leg.IF(w.cf12), Leg.TF(w.henni, FixTypeFlags.FAF), Leg.TF(w.ma12, FixTypeFlags.MAP)],
+        })]});
+        const {unit, props} = await approachUnit([], withLead, 'VOR/D 12', 'HENNI', radial20());
+        await directToOffPlan(unit, props);
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 120);
+        await unit.ticks(CALCULATION);
+        const next = destination(radial20(), 200, 0.5);
+        moveAircraft(next.lat, next.lon);
+        await unit.ticks(CALCULATION);
+        await showFpl0(unit);
+        props.messageHandler.clear();
+        expect(shapes(props)).toEqual(['HENNIi', 'D104U', 'CF12', 'HENNIf', 'MA12m']);
+        await cursorOnRow(unit, 2);
+        expect(rowOf(unit, 2).substring(0, 10)).toBe('  2 D104U ');
+        await press(unit, 'clr');
+        expect(scratchpad(unit)).toEqual(['Invald', ' Del  ']);
+        expect(unit.screen.text().some(row => row.includes('MOVE?'))).toBe(false);
+        await press(unit, 'ent');
+        expect(shapes(props)).toEqual(['HENNIi', 'D104U', 'CF12', 'HENNIf', 'MA12m']);
+        expect(unit.errors).toEqual([]);
     });
 
     it('withdraws MOVE? on a second CLR (the cursor kept) and on the inner knob (silently, no entry opens)', async () => {
