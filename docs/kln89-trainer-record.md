@@ -2980,11 +2980,14 @@ arc of the airport's VOR/D 12).
   - One exception: `D159G` of `ARCTW1`, the end of one arc and the start of the next, refused CLR but took an insert:
     `ADAME` went between `D104G` and `D159G`, inside the first arc. Both fixes of that arc still drew as arc rows. What
     is then flown was not looked at.
+    The maintainer doubts that a KLN data base ever codes two arcs in a row, which would explain the oversight. Our units
+    do not follow this exception (2026-12-15).
 - **The rows of an arc have a blank in cell 10** (`1 D104G`, `2 D271G`) where a SID's or STAR's other rows have `.`
   (`3.HENNI`) (high). The computed entry has no suffix (`D184G`, where an approach's has `i`).
 - Two arcs in a row are three rows: the fix between them is one row.
 - Compared with the assumptions of 2026-11-28: nothing between the two holds (but for the fix between two arcs); `MOVE?`
   holds only for a STAR that begins with the arc; deleting the end fix with the entry does not, since neither can be deleted.
+- Outcome: filed as #603 for both units (the maintainer, 2026-12-15).
 - Left behind: the original data base restored and checked byte for byte, the trainer started with it once and closed;
   its user data put back as found; the modified file and its index entry in `C:\kln89sim\Modified DBs\`; the VM's second
   DVD drive empty again.
