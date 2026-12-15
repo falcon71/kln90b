@@ -210,7 +210,8 @@ and [font.md](font.md) the display's.
   `L:KLN90B_*` output never does, so it is written whatever that key says. The outputs claim the GPS (`GPS OVERRIDDEN`)
   and write its null state at the boot and at every power change, and write the null state of the LVars at every
   power change. `L:KLN90B_HSI_TF_FLAGS` is 0 flagged, 1 TO, 2 FROM and -1 valid with neither, by the real unit's band
-  of 85 degrees (`data/ToFromOutput.ts`, written in `setWpBearing`, the last of the engine's calls in a calculation);
+  of 85 degrees (`data/ToFromOutput.ts`, written in `setWpBearing`, the last of the engine's calls in a calculation),
+  which a DME arc does not have: there it is the engine's TO/FROM;
   `L:KLN90B_GPS_WP_BEARING` is the RMI's magnetic bearing; `GPS OBS VALUE` and the mode are written as the KLN 90B
   writes them, `GPS APPROACH MODE` 1 in ARM, 2 in ACTV and 3 during the self test; `L:KLN90B_FcsLocEng` is true in
   ACTV only, false during the self test (a call) and at every power change. In OBS mode `GPS OBS VALUE` and `GPS WP

@@ -890,8 +890,9 @@ The core's navigation engine (`klncore/src/`: `NavState`, `ActiveWaypoint`, `Fli
   `No` / `Intcpt` on `noIntercept`. With turn anticipation on, the arc's end fix is sequenced at the bisector of its
   turn, which counts on an arc only while the aircraft crosses it forward by more than 5 degrees (#591; the trainer's
   program, 2026-12-15); `kln90b/docs/architecture.md` (`NavCalculator`) has the rule. An arc with more than 180
-  degrees ahead sequences its end fix at once, with turn anticipation on or off (the trainer dropped it within seconds,
-  2026-12-15); with it off `klncore/test/unit/data/navdata/NavCalculatorArc.test.ts` pins it as open (#590).
+  degrees ahead sequences its end fix at once, with turn anticipation on or off. That is a limit of the real unit, which
+  cannot fly such an arc (the trainer dropped its end fix within seconds, 2026-12-15; the maintainer, #590), and
+  `klncore/test/unit/data/navdata/NavCalculatorArc.test.ts` holds it.
 - **The messages.** Of the engine's `navMessage` events (`NavEvents`), `KLN89BCore` shows `noActiveWaypoint` as
   `No Act` / `Wpt` in the scratchpad (C-1) and `noApproach`, the switch without an approach in FPL 0, as `No Apr` /
   `In Fpl` (the program's text; on a unit not approved for approaches the switch always answers so). The unit's own
@@ -933,10 +934,14 @@ lists them for aircraft developers.
   within 85 degrees of its reciprocal, and -1 in the band between (IM 1-4, 2-8; the maintainer, 2026-12-07). The
   engine's own TO/FROM, shared with the KLN 90B, splits at 90 degrees, so the band is the KLN 89's output stage:
   `setToFrom` and `setDesiredTrack` only keep their values, and `setWpBearing`, the last of the three in
-  `NavCalculator.setOutput`, writes the LVar once per calculation from the true course and the true bearing. On a DME
-  arc the bearing is that to the arc's end fix (the maintainer, 2026-12-11; A-1), whose angle to the arc's tangent is
-  half the arc still to fly: TO with less than 170 degrees ahead, neither between 170 and 190, FROM beyond; the flights
-  of `DmeArc.test.ts` hold TO along the KAUW arc.
+  `NavCalculator.setOutput`, writes the LVar once per calculation from the true course and the true bearing. **On a DME
+  arc the output follows the engine's TO/FROM, without the band** (the maintainer, 2026-12-15, in place of the ruling of
+  2026-12-11): the angle between the arc's tangent and the bearing to its end fix is half the arc still to fly, so the
+  band would show neither from 170 degrees ahead on, where the trainer's NAV 1 showed TO with the two 165 degrees apart.
+  The output then shows TO up to 180 degrees ahead. `NavCalculator` says so by the second argument of `setToFrom`,
+  `onArc`: true while the path the DTK is taken from is no great circle, so from the start of a turn onto the arc to the
+  start of the turn off it, and false in OBS mode, in the self test and while flagged. The flights of `DmeArc.test.ts`
+  hold TO along the KAUW arc.
 - **FCS LOC ENG** (P892-17, IM 2-7; design of session 19a, section 6): `setMode` writes `L:KLN90B_FcsLocEng` on
   `fcsLocEng`, true in approach active, in which the scale ramps from its value at the activation to 0.3 NM and stays
   there; IM 2-7 has the output on already while the scale changes from 1.0 NM. False otherwise and during the self test
@@ -971,8 +976,8 @@ lists them for aircraft developers.
   `Output.WriteGPSSimVars` says, as the
   KLN 90B's `setPoweredOff`, and reset the D-bar
   filter at a power-off.
-- Tests: `test/unit/data/ToFromOutput.test.ts` (the band on both sides, 0 when flagged), `Navigation.test.ts` (the
-  outputs on a flown Direct To, the null states, the claim at the boot, no times), `Lamps.test.ts` (each lamp's rule
+- Tests: `test/unit/data/ToFromOutput.test.ts` (the band on both sides, none on a DME arc, 0 when flagged),
+  `Navigation.test.ts` (the outputs on a flown Direct To, the null states, the claim at the boot, no times), `Lamps.test.ts` (each lamp's rule
   and port, the alert lamp in the self test), `AltitudeAlert.test.ts` (the volume LVar, the tones and the alert lamp),
   `Rs232Transmitted.test.ts`, `SelfTestPage.test.ts` and `Boot.test.ts` (the self test's values and lamps),
   `ApproachModes.test.ts` (the GPS APR switch, `No Apr` / `In Fpl`, `GPS APPROACH MODE` and FCS LOC ENG against the

@@ -1046,7 +1046,9 @@ sim.
 - XTK uses the top of the turn stack during turns (4-8) and the leg circle otherwise.
 - DTK is the bearing at the closest point. `bearingForAP` equals the DTK on arcs, a workaround so the autopilot tracks
   DME arcs.
-- TO/FROM is defined as `|bearing - dtk| <= 90`.
+- TO/FROM is defined as `|bearing - dtk| <= 90`. On a DME arc, where the angle is half the arc still to fly, that is TO up
+  to 180 degrees ahead and FROM beyond. `setToFrom` also tells the outputs whether the DTK is the tangent of an arc
+  (`onArc`), which only the KLN 89's output uses.
 - In OBS mode there is no sequencing (5-35); the waypoint alert is still computed, as for a waypoint without a turn
   (#147).
 - Sequencing (not in OBS mode, GS > 2):
@@ -1164,8 +1166,9 @@ sim.
       of one calculation, because off the circle TO/FROM reads FROM from slightly less than 180 degrees ahead on.
       **With more than 180 degrees of the arc ahead the end fix is sequenced at once,** before any turn starts
       (`moreThanHalfCircleAhead`: between the arc's ends and more than half the circle before its end; not at the MAP, and
-      within 4 NM of the arc), as without turn anticipation (#590): the real unit cannot fly such an arc and drops its
-      end fix within seconds (the KLN 89 trainer, 2026-12-15).
+      within 4 NM of the arc), as without turn anticipation, where FROM does it. This is a limit of the real unit and not
+      a bug (the maintainer, #590): it cannot fly such an arc and drops its end fix within seconds (the KLN 89 trainer,
+      2026-12-15).
 - Without turn anticipation, and with it for a turn of more than 175° (#444), it sequences on FROM.
 - **The MAP is never auto-sequenced.**
 - Waypoint alert thresholds: on the turn plan `WPT_ALERT_WITH_TURN_ANTI` (20 s) before the turn point at the
@@ -1344,8 +1347,8 @@ in `data/navdata/ProcedureTexts.ts`):
   so that the `kln90b` flight planner follows (#134, #419), then tells `ActiveWaypoint.onArcEntryMoved` which leg moved,
   and returns `moved`, `noIntercept` or `gone` (the leg no longer an arc's entry); its two callers, `FlightplanList.tsx`
   and `SuperNav5DirectToSelector.tsx`, publish `NO INTRCEPT` on `noIntercept`. The end fix of an arc
-  with more than 180 degrees ahead is sequenced at once, with turn anticipation off (#590, pinned in
-  `klncore/test/unit/data/navdata/NavCalculatorArc.test.ts`) and on; with it on the bisector counts on an arc only while
+  with more than 180 degrees ahead is sequenced at once, with turn anticipation on or off, a limit of the real unit
+  (#590, `klncore/test/unit/data/navdata/NavCalculatorArc.test.ts`); with it on the bisector counts on an arc only while
   the aircraft crosses it forward (#591, `NavCalculator` above).
 - `isProcedureRecognized` filters out RNAV procedures as the real unit does.
 - Approach names are formatted as `R/V/N + rwy + suffix + -IDENT` (`formatApproachName`, `formatApproachListName` of

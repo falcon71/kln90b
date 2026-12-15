@@ -3,8 +3,8 @@ import {Facility, GeoCircle, ICAO, LegTurnDirection, UnitType, UserFacilityUtils
 import {TurnPlan} from '../../../../src/data/flightplan/ActiveWaypoint';
 import {ArcData} from '../../../../src/data/flightplan/ArcData';
 import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
-import {FROM} from '../../../../src/data/NavState';
-import {FakeNav, fakeNav} from '../../../../testing/nav/fakeNav';
+import {TO} from '../../../../src/data/NavState';
+import {FakeNav, fakeNav, FakeNavOptions} from '../../../../testing/nav/fakeNav';
 import {vor} from '../../../../testing/navdata/builders';
 import {courseDeg, distanceNm, finalCourseDeg, LatLon, pointFrom} from '../../../../testing/navdata/geometry';
 import {coreSimEnv} from '../../../../testing/sim/install';
@@ -12,41 +12,152 @@ import {coreSimEnv} from '../../../../testing/sim/install';
 const STATION = vor('STN', 47.0, 8.0);
 const RADIUS_NM = 12;
 
+/**
+ * A right arc of 12 NM around STN, clockwise from PPP on the start radial to QQQ on the end radial. SidStar reverses the
+ * circle of every arc that is not a left arc
+ */
+function rightArc(startRadial: number, endRadial: number) {
+    const p = pointFrom(STATION, startRadial, RADIUS_NM);
+    const q = pointFrom(STATION, endRadial, RADIUS_NM);
+    const P = vor('PPP', p.lat, p.lon);
+    const Q = vor('QQQ', q.lat, q.lon);
+    const arcData = {
+        beginRadial: startRadial, beginPoint: p, entryFacility: P, endRadial, endFacility: Q, endPoint: q,
+        turnDirection: LegTurnDirection.Right, vor: STATION, entryTerminal: true,
+        circle: GeoCircle.createFromPoint(STATION, UnitType.NMILE.convertTo(RADIUS_NM, UnitType.GA_RADIAN)).reverse(),
+    } as unknown as ArcData;
+    return {p, q, P, Q, arcData};
+}
+
+/** The engine with the legs in FPL 0, the one closest to the aircraft active, nothing calculated yet */
+function navWithLegs(legs: KLNFlightplanLeg[], aircraft: FakeNavOptions): FakeNav {
+    coreSimEnv().magvar = () => 0;
+    const nav = fakeNav(aircraft);
+    const fpl0 = (nav.state.activeWaypoint as unknown as { fpl0: Flightplan }).fpl0;
+    for (const leg of legs) {
+        fpl0.insertLeg(fpl0.getLegs().length, leg);
+    }
+    nav.state.activeWaypoint.activateFpl0();
+    return nav;
+}
+
+/**
+ * Turn anticipation off, a right arc from the 270 radial to the 130 radial, 220 degrees, then a leg of 30 NM east from its
+ * end fix QQQ to RRR. The aircraft on the arc, `ahead` degrees before QQQ, flying clockwise along it at 120 kt; the arc
+ * leg active, nothing calculated yet
+ * @param copies how many copies of QQQ end the plan in place of RRR
+ */
+function longArc(ahead: number, copies = 0) {
+    const {q, P, Q, arcData} = rightArc(270, 130);
+    const r = pointFrom(q, 90, 30);
+    const R = vor('RRR', r.lat, r.lon);
+    const after = copies === 0 ? [R] : new Array<Facility>(copies).fill(Q);
+    const radial = (130 - ahead + 360) % 360;
+    const pos = pointFrom(STATION, radial, RADIUS_NM);
+    const nav = navWithLegs([{wpt: P, type: KLNLegType.USER, arcData}, ...[Q, ...after].map(wpt => ({wpt, type: KLNLegType.USER}))],
+        {lat: pos.lat, lon: pos.lon, groundspeed: 120, trackTrue: (radial + 90) % 360, turnAnticipation: false});
+    expect(nav.state.activeWaypoint.getActiveWpt()).toBe(Q); // Precondition: the arc to its end fix is active
+    return {nav, Q, R};
+}
+
 // KLN 90B 4-9, KLN 89 A-1: a waypoint is sequenced once the aircraft is past it (FROM). On a DME arc the DTK is the tangent
 // of the arc and the line to the end fix makes half the arc still to fly with it, so with more than 180 degrees ahead
-// the TO/FROM comparison at 90 degrees reads FROM while the aircraft still flies toward the end fix
-describe('the engine on a DME arc of more than 180 degrees', () => {
-    it.fails('keeps the arc end fix active while more than 180 degrees of the arc lie ahead (#590)', () => {
-        coreSimEnv().magvar = () => 0;
-        // A right arc around STN from the 270 radial to the 130 radial, 220 degrees clockwise; SidStar reverses the circle
-        // of every arc that is not a left arc
-        const p = pointFrom(STATION, 270, RADIUS_NM);
-        const q = pointFrom(STATION, 130, RADIUS_NM);
-        const P = vor('PPP', p.lat, p.lon);
-        const Q = vor('QQQ', q.lat, q.lon);
-        const arcData = {
-            beginRadial: 270, beginPoint: p, entryFacility: P, endRadial: 130, endFacility: Q, endPoint: q,
-            turnDirection: LegTurnDirection.Right, vor: STATION, entryTerminal: true,
-            circle: GeoCircle.createFromPoint(STATION, UnitType.NMILE.convertTo(RADIUS_NM, UnitType.GA_RADIAN)).reverse(),
-        } as unknown as ArcData;
-        const r = pointFrom(q, 90, 30);
-        const R = vor('RRR', r.lat, r.lon);
-        const legs: KLNFlightplanLeg[] = [{wpt: P, type: KLNLegType.USER, arcData}, {wpt: Q, type: KLNLegType.USER}, {wpt: R, type: KLNLegType.USER}];
-
-        // On the arc at the 290 radial, 20 degrees after its entry, flying clockwise along it at 120 kt
-        const pos = pointFrom(STATION, 290, RADIUS_NM);
-        const nav = fakeNav({lat: pos.lat, lon: pos.lon, groundspeed: 120, trackTrue: 20, turnAnticipation: false});
-        const fpl0 = (nav.state.activeWaypoint as unknown as { fpl0: Flightplan }).fpl0;
-        for (const leg of legs) {
-            fpl0.insertLeg(fpl0.getLegs().length, leg);
+// the TO/FROM comparison at 90 degrees reads FROM. That is a limit of the real unit: the KLN 89 trainer cannot fly such
+// an arc and dropped its end fix within seconds with 205 degrees ahead, and it kept one with up to 155 degrees ahead
+// (docs/kln89-trainer-record.md, 2026-12-15). The same with turn anticipation on: the tests of #591 below
+describe('the engine on a DME arc of more than 180 degrees, turn anticipation off', () => {
+    it('sequences the end fix at once with more than 180 degrees of the arc ahead, as the real unit cannot fly such an arc (#590)', () => {
+        for (const ahead of [181, 200]) {
+            const {nav, R} = longArc(ahead);
+            nav.tick();
+            expect(nav.state.activeWaypoint.getActiveWpt(), `${ahead} degrees ahead`).toBe(R);
         }
-        nav.state.activeWaypoint.activateFpl0();
-        expect(nav.state.activeWaypoint.getActiveWpt()).toBe(Q); // Precondition: the arc to its end fix is active
+    });
 
+    it.each([170, 179])('keeps the end fix active, TO, with %d degrees of the arc ahead', ahead => {
+        const {nav, Q} = longArc(ahead);
         nav.tick();
-
         expect(nav.state.activeWaypoint.getActiveWpt()).toBe(Q);
-        expect(nav.state.toFrom).not.toBe(FROM);
+        expect(nav.state.toFrom).toBe(TO);
+    });
+});
+
+// The KLN 89 trainer showed TO with the desired track of an arc and the bearing 165 degrees apart
+// (docs/kln89-trainer-record.md, 2026-12-15), so a unit whose output has a band between TO and FROM needs to know that the
+// DTK is the tangent of an arc
+describe('the engine tells the TO/FROM output whether the DTK is the tangent of a DME arc', () => {
+    /**
+     * A leg of 10 NM east to PPP, then a right arc from the 270 to the 130 radial, whose tangent at PPP is 000: a left turn
+     * of 90 degrees. The aircraft on the leg, the distance before PPP, at 120 kt, turn anticipation on
+     */
+    function beforeArc(nm: number): FakeNav {
+        const {p, P, Q, arcData} = rightArc(270, 130);
+        const s = pointFrom(p, 270, 10);
+        const pos = pointFrom(p, 270, nm);
+        const nav = navWithLegs([{wpt: vor('SSS', s.lat, s.lon), type: KLNLegType.USER}, {wpt: P, type: KLNLegType.USER, arcData}, {wpt: Q, type: KLNLegType.USER}],
+            {lat: pos.lat, lon: pos.lon, groundspeed: 120, trackTrue: 90, turnAnticipation: true});
+        expect(nav.state.activeWaypoint.getActiveWpt()).toBe(P);
+        nav.tick();
+        expect(nav.state.activeWaypoint.getActiveWpt()).toBe(P);
+        return nav;
+    }
+
+    it('it is along the arc, 170 degrees before its end', () => {
+        const {nav} = longArc(170);
+        nav.tick();
+        expect(nav.outputs.lastArgs('setToFrom')).toEqual([true, true]);
+    });
+
+    it('it is not on the leg after the arc, from the calculation that sequences the end fix', () => {
+        const {nav, R} = longArc(200);
+        nav.tick();
+        expect(nav.state.activeWaypoint.getActiveWpt()).toBe(R);
+        expect(nav.outputs.lastArgs('setToFrom')).toEqual([true, false]);
+        nav.tick();
+        expect(nav.outputs.lastArgs('setToFrom')).toEqual([true, false]);
+    });
+
+    it('it is not on the leg to the arc, and it is from the start of the turn onto the arc', () => {
+        expect(beforeArc(5).outputs.lastArgs('setToFrom')).toEqual([true, false]);
+
+        // The lead of a turn of 90 degrees at 120 kt is 0.64 NM
+        const nav = beforeArc(0.6);
+        expect(nav.state.activeWaypoint.ownTurnStarted).toBe(true);
+        expect(nav.outputs.lastArgs('setToFrom')![1]).toBe(true);
+    });
+
+    it('it is not in OBS mode on the end fix of the arc', () => {
+        const {nav, Q} = longArc(170);
+        nav.tick();
+        expect(nav.outputs.lastArgs('setToFrom')![1]).toBe(true);
+        nav.modeController.switchToEnrObsMode();
+        nav.tick();
+        expect(nav.modeController.isObsModeActive()).toBe(true);
+        expect(nav.state.activeWaypoint.getActiveWpt()).toBe(Q);
+        expect(nav.outputs.lastArgs('setToFrom')![1]).toBe(false);
+    });
+
+    it('it is not in the self test', () => {
+        const {nav} = longArc(170);
+        nav.tick();
+        nav.state.isSelfTestActive = true;
+        nav.tick();
+        expect(nav.outputs.lastArgs('setToFrom')).toEqual([false, false]);
+    });
+
+    it('it is not while the navigation is flagged', () => {
+        const {nav} = longArc(170);
+        nav.tick();
+        nav.gps.isValid = () => false;
+        nav.tick();
+        expect(nav.outputs.lastArgs('setToFrom')).toEqual([null, false]);
+    });
+
+    it('it is not when the sequencing of the end fix leaves no course: two copies of it end the plan', () => {
+        const {nav} = longArc(200, 2);
+        nav.tick();
+        expect(nav.state.desiredTrack).toBeNull();
+        expect(nav.outputs.lastArgs('setToFrom')).toEqual([null, false]);
     });
 });
 
@@ -87,15 +198,7 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
      * calculated yet
      */
     function atArc(ahead: number, o: ArcOptions = {}) {
-        coreSimEnv().magvar = () => 0;
-        const p = pointFrom(STATION, START_RADIAL, RADIUS_NM);
-        const P = vor('PPP', p.lat, p.lon);
-        const Q = vor('QQQ', Q_POS.lat, Q_POS.lon);
-        const arcData = {
-            beginRadial: START_RADIAL, beginPoint: p, entryFacility: P, endRadial: END_RADIAL, endFacility: Q, endPoint: Q_POS,
-            turnDirection: LegTurnDirection.Right, vor: STATION, entryTerminal: true,
-            circle: GeoCircle.createFromPoint(STATION, UnitType.NMILE.convertTo(RADIUS_NM, UnitType.GA_RADIAN)).reverse(),
-        } as unknown as ArcData;
+        const {P, Q, arcData} = rightArc(START_RADIAL, END_RADIAL);
         const r = pointFrom(STATION, END_RADIAL, o.next === 'outbound' ? RADIUS_NM * 2 : RADIUS_NM / 2);
         const R = vor('RRR', r.lat, r.lon);
         const legs: KLNFlightplanLeg[] = [{wpt: P, type: KLNLegType.USER, arcData}, {wpt: Q, type: KLNLegType.USER, fixType: o.fixType}, {wpt: R, type: KLNLegType.USER}];
@@ -108,12 +211,7 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
 
         const radial = END_RADIAL - ahead;
         const pos = pointFrom(STATION, radial, RADIUS_NM + (o.outside ?? 0));
-        const nav = fakeNav({lat: pos.lat, lon: pos.lon, groundspeed: GS, trackTrue: o.track ?? (radial + 90 + 360) % 360, turnAnticipation: true});
-        const fpl0 = (nav.state.activeWaypoint as unknown as { fpl0: Flightplan }).fpl0;
-        for (const leg of legs) {
-            fpl0.insertLeg(fpl0.getLegs().length, leg);
-        }
-        nav.state.activeWaypoint.activateFpl0();
+        const nav = navWithLegs(legs, {lat: pos.lat, lon: pos.lon, groundspeed: GS, trackTrue: o.track ?? (radial + 90 + 360) % 360, turnAnticipation: true});
         expect(nav.state.activeWaypoint.getActiveWpt()).toBe(Q); // Precondition: the arc to its end fix is active
         return {nav, Q, R};
     }

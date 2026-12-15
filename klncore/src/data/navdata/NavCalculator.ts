@@ -138,6 +138,12 @@ export class NavCalculator implements CalcTickable {
      */
     private legChange = false;
 
+    /**
+     * Whether the DTK of this calculation is the tangent of a DME arc, for the TO/FROM output (NavOutputs.setToFrom).
+     * updateCourse sets it, and it is cleared before each pass, so it is false without a DTK
+     */
+    private onArc = false;
+
 
     constructor(private readonly sensors: NavSensors, private readonly navState: NavState, private readonly magvar: KLNMagvar, userSettings: UserSettingManager<CoreUserSettingsTypes>, private readonly modeController: ModeController, private readonly planeSettings: NavPlaneSettings) {
         this.turnAnticipation = userSettings.getSetting("turnAnticipation");
@@ -157,6 +163,7 @@ export class NavCalculator implements CalcTickable {
         const previousDtk = nav.desiredTrack;
         this.legChange = false;
         nav.legChangeDtkDelta = null;
+        this.onArc = false;
         if (nav.isSelfTestActive) {
             //The fixed values are magnetic, by the variation the outputs write them with (setOutput)
             const selfTestMagvar = this.magvar.getNavigationMagvar();
@@ -374,6 +381,7 @@ export class NavCalculator implements CalcTickable {
         //when they changed the active leg or the turn in use. The end-of-turn pop is not run again
         let shown = leg;
         if (activeWaypoint.getFromLeg() !== fromLegBefore || activeWaypoint.turnStack[activeWaypoint.turnStack.length - 1] !== turnBefore) {
+            this.onArc = false;
             const after = this.updateActiveLeg(true);
             if (after === null) {
                 this.setLegChangeDtkDelta(previousDtk);
@@ -547,6 +555,7 @@ export class NavCalculator implements CalcTickable {
             //#433: on the VOR of the DME arc the DTK at the end of the arc
             dtk = dtkAtClosest(pathForDtk, this.sensors.in.gps.coords) ?? pathForDtk.bearingAt(pathForDtk.closest(leg.toLeg.wpt, VEC3_CACHE));
             nav.desiredTrack = dtk;
+            this.onArc = !pathForDtk.isGreatCircle();
 
             if (legPath.isGreatCircle()) {
                 nav.bearingForAP = nav.bearingToActive;
@@ -918,7 +927,7 @@ export class NavCalculator implements CalcTickable {
 
         this.sensors.out.setGpsOverriden();
         this.sensors.out.setXTK(nav.xtkToActive, nav.xtkScale);
-        this.sensors.out.setToFrom(nav.toFrom);
+        this.sensors.out.setToFrom(nav.toFrom, this.onArc);
         this.sensors.out.setObs(obsOut);
         //The GPS SimVars keep the frame of the navigation (getNavigationMagvar: the aircraft's unless a unit overrides
         //it), also in OBS mode (#371)

@@ -225,6 +225,20 @@ describe('the navigation engine of the KLN 89B', () => {
         expect(written('GPS IS ACTIVE FLIGHT PLAN')).toBe(1);
     });
 
+    it('on a DME arc the TO/FROM output shows the engine\'s TO and FROM without the band', async () => {
+        const {props} = await poweredUnit({facilities: testDatabase()});
+        const output = (toFrom: boolean, bearing: number, onArc: boolean) => {
+            props.outputs.setToFrom(toFrom, onArc);
+            props.outputs.setDesiredTrack(0, null, 0);
+            props.outputs.setWpBearing(bearing, bearing, 0);
+            return written(DEFAULT_LVARS.HSI_TF_FLAGS);
+        };
+        expect(output(true, 87, true)).toBe(1);
+        expect(output(true, 87, false)).toBe(-1);
+        expect(output(false, 93, true)).toBe(2);
+        expect(output(false, 93, false)).toBe(-1);
+    });
+
     it('the RMI bearing is the magnetic bearing to the active waypoint, written also without Output.WriteGPSSimVars', async () => {
         coreSimEnv().magvar = () => 5;
         const wpt = zzsh();

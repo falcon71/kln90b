@@ -102,7 +102,8 @@ To's line and the target's legs up to the MAP, the labels with bare idents; AUTO
 after the MAP out while the MAP is active; and while the arc is flown, from the entry within 30 NM of the arc to its
 end fix and the leg after it, `ARC` and the aircraft's live radial from the arc's VOR show in the map's lower right
 corner, where the pulled scan field takes their place, and row 3 is forced to the DTK. The TO/FROM output on an arc
-takes the bearing to its end fix (the maintainer, A-1).
+shows TO up to the arc's end fix, without the band in which it shows neither (the maintainer, 2026-12-15). An arc with
+more than 180 degrees still to fly is dropped at once for the leg after it, as the real unit cannot fly one (#590).
 **OTH 3** (5-27, 5-28) predicts RAIM at the destination, by default NAV 3's with its ETA (the MAP of an approach,
 with its suffix), or at an entered waypoint and ETA in the system zone: `RAIM Calc` / `In Progress` while the
 core's prediction series runs, one prediction per calculation tick, then the intervals of `Available` and `Not

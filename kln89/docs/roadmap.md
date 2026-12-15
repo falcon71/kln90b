@@ -2523,10 +2523,13 @@ and the roadmap's block:
       The published KAUW D104U arc, 164 degrees from its start with a turn of 90 degrees onto the final, cannot be
       flown from its start: the flights start on AUW's 020 radial, 80 degrees of arc (ruling R7). #591 is fixed since
       2026-12-15: on an arc the bisector counts only while the aircraft crosses it forward, as in the trainer's program.
+      #590 is a limit of the real unit, which cannot fly such an arc (the trainer, 2026-12-15), so it stays and its pin
+      is a passing test.
     - **The TO/FROM output on an arc** stays on the bearing to the active waypoint, the arc's end fix (the maintainer's
       decision; A-1 draws the bearing straight to the waypoint): the angle to the arc's tangent is half the arc still
       to fly, so the output shows TO with less than 170 degrees ahead, neither between 170 and 190, and FROM beyond.
-      The flights hold TO along the KAUW arc.
+      The flights hold TO along the KAUW arc. Replaced on 2026-12-15 by the maintainer: on an arc the output follows the
+      engine's TO/FROM, without the band ([docs/decisions.md](decisions.md)).
     - **`ARC`'s radial reads `000` at north**, not the plan's `360` (ruling R4): the design has it as the entry's name
       takes it, and `roundBearing` gives `000` there by design (#263). One line of `arcRadialText` and its test if the
       maintainer wants `360`.

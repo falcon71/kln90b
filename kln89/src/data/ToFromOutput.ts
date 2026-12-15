@@ -1,4 +1,5 @@
 import {Degrees} from "@klncore/data/Units";
+import {TO} from "@klncore/data/NavState";
 
 /**
  * The value of L:KLN90B_HSI_TF_FLAGS: 0 flagged, 1 TO, 2 FROM, -1 valid but neither TO nor FROM
@@ -23,14 +24,23 @@ const TO_FROM_BAND: Degrees = 85;
  * the band is computed here, in the output stage, from the course and the bearing; both are true, so the variation
  * cancels.
  *
- * @param toFrom the engine's TO/FROM; null is flagged and gives 0. Otherwise it only says that the output is valid: the
- * band comes from the angles
+ * On a DME arc the output follows the engine's TO/FROM, without the band (the maintainer, 2026-12-15): the course is the
+ * tangent of the arc there, and its angle to the bearing is half the arc still to fly, so the band would show neither from
+ * 170 degrees of arc ahead on. The KLN 89 trainer's NAV 1 showed TO with the two 165 degrees apart, and its program never
+ * compares them (docs/kln89-trainer-record.md, 2026-12-15). The trainer does not show the output itself.
+ *
+ * @param toFrom the engine's TO/FROM; null is flagged and gives 0. Off an arc it otherwise only says that the output is
+ * valid: the band comes from the angles
  * @param courseTrue the desired course, the DTK or the OBS course, true
  * @param bearingTrue the bearing to the active waypoint, true
+ * @param onArc whether the course is the tangent of a DME arc
  */
-export function toFromOutput(toFrom: boolean | null, courseTrue: Degrees | null, bearingTrue: Degrees | null): ToFromState {
+export function toFromOutput(toFrom: boolean | null, courseTrue: Degrees | null, bearingTrue: Degrees | null, onArc: boolean): ToFromState {
     if (toFrom === null || courseTrue === null || bearingTrue === null) {
         return 0;
+    }
+    if (onArc) {
+        return toFrom === TO ? 1 : 2;
     }
     //The angle between the two, 0 to 180
     const diff = ((courseTrue - bearingTrue) % 360 + 360) % 360;
