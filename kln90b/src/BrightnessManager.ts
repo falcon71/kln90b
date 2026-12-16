@@ -15,7 +15,7 @@ export class BrightnessManager {
     private brightnessSetting = 1; //Position of the knob
     private possibleBrightness = 0; //Depends on power
     private container: HTMLElement;
-    private simVarWritten: boolean = false;
+    private simVarWritten: boolean = true; //False only while a write of our own is under way. Every other value of the LVar is the aircraft's (#600)
     private powerGeneration = 0; //Counts the power events, so that the ramp of an earlier power-on can tell it was overtaken
 
     constructor(bus: EventBus, private readonly planeSetting: KLN90PlaneSettings) {
