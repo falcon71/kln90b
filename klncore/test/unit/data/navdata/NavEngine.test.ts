@@ -47,6 +47,19 @@ describe('the navigation engine over fake sensors', () => {
         expect(Math.abs(nav.outputs.last('setDesiredTrack')! - courseDeg(START, TARGET))).toBeLessThan(0.1);
     });
 
+    // Both units compute it here; which of them writes it is theirs (the KLN 90B does, the KLN 89 does not)
+    it('the arrival times go out in seconds since midnight UTC and are not wrapped after midnight, as in the SDK (#599)', () => {
+        const nav = engine(false);
+        nav.gps.timeZulu.setTimestamp(Date.UTC(2022, 5, 1, 23, 55, 0)); // 86100 s since midnight
+        directTo(nav, TARGET);
+        nav.tick();
+
+        const ete = distanceNm(START, TARGET) / GS * 3600; // About ten minutes
+        expect(ete).toBeGreaterThan(400); // Precondition: the arrival is after midnight
+        expect(Math.abs(nav.outputs.lastArgs('setWPTETE')![1]! - (86100 + ete))).toBeLessThan(2);
+        expect(Math.abs(nav.outputs.lastArgs('setDestETE')![1]! - (86100 + ete))).toBeLessThan(2);
+    });
+
     it('a second Direct To replaces the active one', () => {
         const nav = engine(false);
         directTo(nav, TARGET);

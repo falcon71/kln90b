@@ -167,6 +167,12 @@ Every time you spot a bug, whether in code you read, in a test or during a revie
   concerns both units, as a bug in core code both run does, gets both. This holds for every issue, not only for
   bugs, and from now on, although the KLN 89's bugs are still handled locally (below): a list of issues can then be
   read per unit. An issue without a unit label is incomplete.
+- **The unit label says where a bug was found, not which units have it** (the maintainer, 2026-12-16). Whoever fixes or
+  reports a bug always checks the other units of this repository for the same problem: the core code all of them run,
+  a copy or a counterpart of the class, and what the unit does with the value. An affected unit is fixed and pinned
+  too. A unit that is not affected gets a pin where a test can hold it, and the answer to the maintainer says why it is
+  not affected. #599 was labeled `KLN 90B` only, while its computation is core code. **In doubt whether another unit is
+  affected, or whether it is truly different there, ask the maintainer** before deciding it.
 - **Do not fix it on the side** of unrelated work. Pin it with an `it.fails('… (#NN)')` test where a test can observe it
   (see [kln90b/test/README.md](kln90b/test/README.md)), so the pin turns red once the bug is fixed.
 - Cite manual pages in issues; never copy manual text into them (see below).

@@ -28,6 +28,8 @@ const SETTING_PREFIX = 'persistent-setting.';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface BootOptions {
+    /** The fake clock's start, inside the navdata cycle DEFAULT_NAVDATA_RANGE. Default DEFAULT_START (sim/clock.ts) */
+    start?: Date;
     /** A PlaneHTMLConfig document. Default MINIMAL_PANEL_XML */
     panelXml?: string;
     /**
@@ -156,7 +158,7 @@ export async function bootUnit(options: BootOptions = {}): Promise<HeadlessUnit>
     live = true;
 
     const env = coreSimEnv();
-    startFakeClock();
+    startFakeClock(options.start);
     const seed = options.seed ?? 1;
     const randomSpy = seedRandom(seed);
     restoreRandom = () => randomSpy.mockRestore();

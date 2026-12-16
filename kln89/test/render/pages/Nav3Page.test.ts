@@ -38,8 +38,8 @@ function here(props: PageProps): Position {
 }
 
 /** A unit with a fix at NAV 3, at 0 kt */
-async function nav3Unit(): Promise<{ unit: HeadlessUnit, props: PageProps }> {
-    const booted = await poweredUnit();
+async function nav3Unit(start?: Date): Promise<{ unit: HeadlessUnit, props: PageProps }> {
+    const booted = await poweredUnit({start});
     coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
     await showPage(booted.unit, 'NAV', 3);
     await booted.unit.ticks(2 * CALC_TICK);
@@ -104,6 +104,16 @@ describe('NAV 3, the cells (the trainer, 2026-12-06)', () => {
         coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 0);
         await unit.ticks(2 * CALC_TICK);
         expect(pageRows(unit)[2]).toBe('ETA OBK    ---- ');
+    });
+
+    // The page shows a time of day; the KLN 90B's SimVar GPS ETA, which is not wrapped, is another matter (#599)
+    it('the ETA after midnight UTC is the time of the next day', async () => {
+        const {unit, props} = await nav3Unit(new Date('2026-06-01T23:55:00Z'));
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 120);
+        await directToAhead(unit, props, 'OBK');
+        expect(pageRows(unit)[0]).toBe('Time  UTC  2355 '); // Precondition: it is still before midnight
+        // directToAhead's arrival, 10 minutes and 40 seconds after the full minute
+        expect(pageRows(unit)[2]).toBe('ETA OBK    0005 ');
     });
 
     it('the ETA is dashed where NAV 1\'s ETE is: from 100 hours on (a call: the KLN 90B\'s rule)', async () => {

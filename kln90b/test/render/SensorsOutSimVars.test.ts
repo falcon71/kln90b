@@ -242,8 +242,8 @@ describe('GPS SimVars for a known state', () => {
 
     const sim = (unit: HeadlessUnit) => unit.env.sim;
 
-    async function bootKnownState(xml?: string) {
-        const unit = await bootOnStandardRoute({position: p, magvar: MAGVAR, panelXml: xml});
+    async function bootKnownState(xml?: string, start?: Date) {
+        const unit = await bootOnStandardRoute({position: p, magvar: MAGVAR, panelXml: xml, start});
         await moveAircraft(unit, p, {groundspeedKt: 120, trackTrue});
         await vi.advanceTimersByTimeAsync(4000); // The 16 Hz XTK filter converges on a constant input
         expect(unit.errors).toEqual([]);
@@ -295,6 +295,21 @@ describe('GPS SimVars for a known state', () => {
 
         expect(Math.abs(sim(unit).get('GPS WP ETE', 'seconds') - eteWp)).toBeLessThan(1);
         expect(Math.abs(sim(unit).get('GPS ETE', 'seconds') - eteDest)).toBeLessThan(1);
+        expect(Math.abs(sim(unit).get('GPS WP ETA', 'seconds') - (now + eteWp))).toBeLessThan(1.5);
+        expect(Math.abs(sim(unit).get('GPS ETA', 'seconds') - (now + eteDest))).toBeLessThan(1.5);
+    });
+
+    // The SDK's GpsSynchronizer writes the time to go plus E:ZULU TIME and does not wrap the sum, so the Working Title
+    // units write more than 86400 s for an arrival after midnight UTC, and an aircraft that shows a time of day has to wrap it
+    it('does not wrap the arrival times at midnight UTC, as the SDK does not (#599)', async () => {
+        const unit = await bootKnownState(undefined, new Date('2026-06-01T23:55:00Z'));
+        const toAbc = distanceNm(p, route.abc);
+        const eteWp = toAbc / 120 * 3600; // About 10 minutes
+        const eteDest = (toAbc + distanceNm(route.abc, route.kbbb)) / 120 * 3600;
+        const now = (Date.now() - Date.UTC(2026, 5, 1)) / 1000; // Seconds since the midnight before the boot
+
+        expect(now).toBeLessThan(86_400); // Precondition: it is still before midnight
+        expect(now + eteWp).toBeGreaterThan(86_400 + 60); // Precondition: both arrivals are after midnight
         expect(Math.abs(sim(unit).get('GPS WP ETA', 'seconds') - (now + eteWp))).toBeLessThan(1.5);
         expect(Math.abs(sim(unit).get('GPS ETA', 'seconds') - (now + eteDest))).toBeLessThan(1.5);
     });
