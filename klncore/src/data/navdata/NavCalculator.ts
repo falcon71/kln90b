@@ -921,8 +921,10 @@ export class NavCalculator implements CalcTickable {
 
     private setOutput() {
         const nav = this.navState;
-        const obsOut = this.modeController.getDtkOrObsMagnetic();
         const magvar = this.magvar.getNavigationMagvar();
+        //KLN 90B 3-4: the fixed course of the self-test goes out in OBS mode too, not the selected course (#604)
+        const dtkTrue = nav.isSelfTestActive ? nav.desiredTrack : this.modeController.getDtkOrObsTrue();
+        const obsOut = nav.isSelfTestActive ? this.magvar.trueToMag(nav.desiredTrack, magvar) : this.modeController.getDtkOrObsMagnetic();
         const track = this.sensors.in.gps.getTrackTrueRespectingGroundspeed();
 
         this.sensors.out.setGpsOverriden();
@@ -931,7 +933,7 @@ export class NavCalculator implements CalcTickable {
         this.sensors.out.setObs(obsOut);
         //The GPS SimVars keep the frame of the navigation (getNavigationMagvar: the aircraft's unless a unit overrides
         //it), also in OBS mode (#371)
-        this.sensors.out.setDesiredTrack(this.modeController.getDtkOrObsTrue(), track, magvar);
+        this.sensors.out.setDesiredTrack(dtkTrue, track, magvar);
         this.sensors.out.setWpBearing(nav.bearingForAP, nav.bearingToActive, magvar);
         this.sensors.out.setDistance(nav.distToActive);
         this.sensors.out.setWPTETE(nav.eteToActive, this.eteToEta(nav.eteToActive));

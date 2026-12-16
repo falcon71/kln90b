@@ -187,6 +187,8 @@ until `propsReady` arrives; `KLN90BCore` then swaps in the full props for the ne
   `isSelfTestActive` it also covers the Turn-On page; ADJ NAV IND CRS is not evaluated before it (#330).
 - While `isSelfTestActive` is set:
     - `NavCalculator` outputs fixed test values (XTK -2.5, DIS 34.5, DTK 315 mag, FROM, waypoint alert on).
+      The course outputs carry the 315 in OBS mode too, and `ModeController` writes no OBS course at once then (3-4,
+      #604); the selected course is kept and goes out again after the approval.
     - `RollSteeringController` sweeps 0 to -5 degrees of bank, but only with a heading input (without one the roll
       command stays 0, 2-69, #143).
     - `SensorsOut.setMode` writes `GPS APPROACH MODE = 3`, which lights the ARM and ACTV lamps, and the WPT and MSG
