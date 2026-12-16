@@ -315,6 +315,18 @@ export class CursorController implements CursorHandler {
         }
     }
 
+    /**
+     * Drops the open entry of the field under the cursor: an edit gets its old value back, a question is withdrawn. The
+     * cursor stays where it is, also when the list replaced the field (#483, #607)
+     */
+    public dropOpenEntry(): void {
+        const field = this.getCurrentFocusedField();
+        if (field?.isEntered) {
+            field.setFocused(false);
+            this.refocus();
+        }
+    }
+
     public clear(): boolean {
         const field = this.getCurrentFocusedField();
         if (field === null) {

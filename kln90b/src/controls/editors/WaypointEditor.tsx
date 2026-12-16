@@ -154,6 +154,14 @@ export class WaypointEditor extends Editor<Facility | null> {
     }
 
     /**
+     * True when the field is blank with nothing left to clear: no waypoint, no ident being typed, at most the CLR of the
+     * ident waiting for ENT (#607)
+     */
+    public isBlank(): boolean {
+        return this.isAwaitingConfirmation ? this.valueToConfirm === null : !this.isEntered && this.value === null;
+    }
+
+    /**
      * #262: true while the SUP page that creates the typed ident is on the right stack, shown or covered by a page it
      * pushed (the approval of a REF waypoint). FlightplanListItem.clear reads it before and after CLR: true before and
      * false after means CLR canceled the creation

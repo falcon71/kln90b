@@ -2136,6 +2136,9 @@ read as V2 whatever `userDataFormat` says.
   a step (a procedure load into a full FPL 0 asks it from such a step; an FPL 0 insert can ask it next to one). The CLR of a
   waypoint editor whose creation page is open (`WaypointEditor.clear`, which closes an open entry on the right first,
   #307) asks `hasOpenEntry()` only of the creation page or a page pushed above it, so APT 7 and APT 8 never reach it.
+  `DirectToPage.clear` blanks a default or an entry, and on the blank field, with the cursor on, it closes the page
+  (the KLN 89 trainer, 2026-12-16, #607). The page beneath keeps its cursor, but an entry or a question left open there
+  is dropped (`CursorController.dropOpenEntry`), so that the next ENT does not act on it (#483).
 - `EVT_MSG` → push `MessagePage`, or call `MessagePage.msg()` to page through. It pops itself after the last page.
 - `EVT_DCT` → close the MSG page first if it is shown (#335), then push `DirectToPage` left, or `directToPressed()` if
   it is already shown (toggles ACTIVATE in OBS).

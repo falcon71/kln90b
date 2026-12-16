@@ -81,6 +81,22 @@ export class DirectToPage extends SixLineHalfPage {
         this.children.get("title").text = this.activateMode ? "ACTIVATE:" : "DIRECT TO:";
     }
 
+    /**
+     * CLR blanks a default or an entry (3-29). On the blank field it closes the page, and with the cursor off this page
+     * does nothing (checked in the KLN 89 trainer, 2026-12-16, #607). The page beneath shows with its cursor on the same
+     * field or off (the trainer, 2026-12-07). An entry or a question left open there is dropped, as ENT does, which turns
+     * that cursor off: the next ENT must not act on it (#483)
+     */
+    public clear(): boolean {
+        if (this.cursorController.cursorActive && this.children.get("wpt").isBlank()) {
+            const mainPage = this.props.pageManager.getCurrentPage() as MainPage;
+            mainPage.popLeftPage();
+            mainPage.getLeftPage().getCursorController().dropOpenEntry();
+            return true;
+        }
+        return super.clear();
+    }
+
     public tick(blink: boolean): void {
         super.tick(blink);
 
