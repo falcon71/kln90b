@@ -262,6 +262,44 @@ describe('self-test outputs with a magnetic variation (spec)', () => {
     });
 });
 
+// 3-4: OBS OUT is always 315°, so also with the external LEG/OBS switch in OBS, where the outputs otherwise carry the
+// selected course (#604)
+describe('self-test course outputs with the external LEG/OBS switch in OBS (#604)', () => {
+    it('drives the course pointer and the GPS SimVars to 315°, and the selected course comes back after the approval (3-4)', async () => {
+        const unit = await bootUnit({
+            magvar: 10,
+            engineRunning: false,
+            panelXml: panelXml({'Input.ExternalSwitches.LegObsSwitchInstalled': true, 'Input.ObsSource': 1, 'Output.ObsTarget': 1}),
+            simVars: [
+                {name: 'GPS OBS ACTIVE', unit: 'bool', value: true},
+                {name: 'Nav OBS:1', unit: 'degrees', value: 77},
+            ],
+        });
+        const sim = unit.env.sim;
+        sim.applyObsKeyEvents = true;
+        await unit.panel.powerOn();
+        await vi.advanceTimersByTimeAsync(25000);
+        expect(Screen.read().rows('L')).toContain('   OUT 315°'); // Precondition: the self-test page is showing
+        expect(unit.props.modeController.isObsModeActive()).toBe(true); // Precondition: the switch is in OBS
+        const from = sim.keyEvents.length;
+        await vi.advanceTimersByTimeAsync(3000);
+
+        const sent = sim.keyEvents.slice(from).filter(k => k.name === 'K:VOR1_SET').map(k => k.value);
+        expect(sent).toEqual([315, 315, 315]);
+        expect(sim.get('GPS OBS VALUE', 'degrees')).toBeCloseTo(315, 6);
+        expect(sim.get('GPS WP DESIRED TRACK', 'degrees')).toBeCloseTo(315, 6);
+        expect(Screen.read().rows('L').slice(2, 4)).toEqual(['OBS IN 315°', '   OUT 315°']);
+
+        await unit.panel.cursorTo('R', 'APPROVE?');
+        await unit.panel.ent(); // APPROVE?, which leads to the OBS warning page (3-7)
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(Screen.read().text()).toContain('SYSTEM IS IN OBS MODE');
+        expect(sim.get('GPS OBS VALUE', 'degrees')).toBeCloseTo(77, 6);
+        expect(sim.get('Nav OBS:1', 'degrees')).toBeCloseTo(77, 6);
+        expect(unit.errors).toEqual([]);
+    });
+});
+
 /**
  * The self-test page of a unit that was last used at its present position (no POSITION DIFFERS message), with an
  * indicator it reads on 242°, as in figure 3-4

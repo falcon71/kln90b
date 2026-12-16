@@ -291,7 +291,7 @@ export class ModeController implements CalcTickable {
      */
     public setObsTrueOnUnit(obsTrue: Degrees, force: boolean = false): void {
         this.setObsTrue(obsTrue, force);
-        this.sensors.out.setObs(this.getObsMag());
+        this.writeObsOutput();
     }
 
     /**
@@ -299,7 +299,17 @@ export class ModeController implements CalcTickable {
      */
     public setObsOnUnit(obsMag: Degrees, force: boolean = false): void {
         this.setObs(obsMag, force);
-        this.sensors.out.setObs(this.getObsMag());
+        this.writeObsOutput();
+    }
+
+    /**
+     * Writes the OBS course at once. Not during the self-test, whose fixed course NavCalculator writes (KLN 90B 3-4,
+     * #604): the external switch can enter OBS mode then
+     */
+    private writeObsOutput(): void {
+        if (!this.navState.isSelfTestActive) {
+            this.sensors.out.setObs(this.getObsMag());
+        }
     }
 
     /**

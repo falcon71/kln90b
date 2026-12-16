@@ -175,6 +175,40 @@ describe('the navigation engine asks the variation of its navigation by getNavig
         expect(bearingForApTrue).toBeCloseTo(155, 6);
     });
 
+    // #604: in OBS mode too, where the outputs otherwise carry the selected course with the variation of the OBS
+    it('the self test writes its fixed course in OBS mode too, and the selected course comes back after it (#604)', () => {
+        const nav = hooked();
+        nav.modeController.switchToEnrObsMode();
+        nav.modeController.setObs(77);
+        nav.state.isSelfTestActive = true;
+        nav.tick();
+
+        expect(nav.modeController.isObsModeActive()).toBe(true); // precondition
+        expect(nav.outputs.obsOut).toBeCloseTo(315, 6);
+        const [dtkTrue, , dtkMagvar] = nav.outputs.lastArgs('setDesiredTrack')!;
+        expect(dtkMagvar).toBe(25);
+        expect(dtkTrue).toBeCloseTo(340, 6);
+
+        nav.state.isSelfTestActive = false;
+        nav.tick();
+        expect(nav.outputs.obsOut).toBeCloseTo(77, 6);
+        expect(nav.outputs.last('setDesiredTrack')).toBeCloseTo(82, 6); // 77 magnetic with the OBS variation of 5 E
+    });
+
+    // #604: entering OBS writes the course of the leg at once, without waiting for the tick
+    it('entering OBS mode during the self test writes no course of the leg (#604)', () => {
+        const nav = hooked();
+        nav.state.isSelfTestActive = true;
+        nav.tick();
+        const before = nav.outputs.calls.length;
+        nav.modeController.setExternalObsMode(true);
+        nav.tick();
+
+        expect(nav.modeController.isObsModeActive()).toBe(true); // precondition
+        const sent = nav.outputs.calls.slice(before).filter(c => c.method === 'setObs').map(c => Math.round(c.args[0] as number));
+        expect(sent).toEqual([315]);
+    });
+
     it('call: the OBS course keeps the variation of the OBS, not the hook\'s', () => {
         const nav = hooked();
         nav.modeController.switchToEnrObsMode();
