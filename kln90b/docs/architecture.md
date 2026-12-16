@@ -741,7 +741,8 @@ on them.
           at the boot, at every power change, when the boot ends and at every failure change, through the `sim` port and
           outside any null-state pass. For an EFIS that takes the nav data and the MSG annunciation over the bus.
     - Writable by aircraft:
-        - `L:KLN90B_Brightness` (0 to 1)
+        - `L:KLN90B_Brightness` (0 to 1). Followed from the first poll on, so a write during the boot counts (#600). The
+          poll is ignored only while a write of the unit's own is under way (`BrightnessManager.simVarWritten`).
         - `L:KLN90B_Disabled` (hot swap)
         - `L:KLN90B_ObsSource`, `L:KLN90B_ObsTarget`, `L:KLN90B_HeadingInput`, `L:KLN90B_ElectricitySimVarIndex`,
           `L:KLN90B_WriteGpsSimvars`.

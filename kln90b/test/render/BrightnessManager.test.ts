@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
-import {bootUnit, HeadlessUnit} from '../harness/boot';
+import {bootUnit, HeadlessUnit, startUnit} from '../harness/boot';
 import {Screen} from '../harness/render/screen';
 
 // Spec test of the public contract with aircraft; the source is the contract itself (CLAUDE.md, "Public contract", and
@@ -37,6 +37,49 @@ describe('L:KLN90B_Brightness (public contract) (#52)', () => {
         await vi.advanceTimersByTimeAsync(300);
 
         expect(unit.display.opacity()).toBeCloseTo(0.4, 5);
+    });
+
+    // The same contract for an aircraft that writes while the instrument loads: the unit has read the LVar, but its poll
+    // (SimVarSync) only starts at the end of the boot. 0.5 is an LVar that a reload of the instrument kept, 0 one that
+    // nobody has written yet, which the unit sets to its default of 1
+    it.each([0.5, 0])('takes over a write during the boot, and follows later writes, with the LVar at %d before (#600)', async before => {
+        const unit = await startUnit({simVars: [{name: 'L:KLN90B_Brightness', unit: 'number', value: before}]}, 0);
+        const opacity = () => parseFloat(document.getElementById('InstrumentsContainer')!.style.opacity);
+
+        unit.env.sim.set('L:KLN90B_Brightness', 'number', 0.3);
+        await vi.advanceTimersByTimeAsync(15_000); // the boot and its fade-in are done
+        expect(opacity()).toBeCloseTo(0.3, 5);
+        expect(unit.env.sim.get('L:KLN90B_Brightness', 'number')).toBe(0.3);
+
+        unit.env.sim.set('L:KLN90B_Brightness', 'number', 0.8);
+        await vi.advanceTimersByTimeAsync(300);
+        expect(opacity()).toBeCloseTo(0.8, 5);
+    });
+
+    // A write of the unit reaches the LVar later, and the poll of every 100 ms reads the old value until then. It is not
+    // a write by the aircraft and must not turn the knob back
+    it('keeps the turn of a brightness event while its own write to the LVar is under way', async () => {
+        const unit = await bootUnit({simVars: [{name: 'L:KLN90B_Brightness', unit: 'number', value: 0.5}]});
+        await vi.advanceTimersByTimeAsync(5000); // the fade-in of the boot is done
+        const write = SimVar.SetSimVarValue;
+        const spy = vi.spyOn(SimVar, 'SetSimVarValue').mockImplementation(async (name: string, ...args: any[]) => {
+            if (name === 'L:KLN90B_Brightness') {
+                await new Promise(resolve => setTimeout(resolve, 450));
+            }
+            return (write as any)(name, ...args);
+        });
+        try {
+            unit.send('KLN90B_Brt_Inc');
+            await vi.advanceTimersByTimeAsync(350);
+            expect(unit.env.sim.get('L:KLN90B_Brightness', 'number')).toBe(0.5); // Precondition: not written yet
+            expect(unit.display.opacity()).toBeCloseTo(0.55, 5);
+
+            await vi.advanceTimersByTimeAsync(350);
+            expect(unit.env.sim.get('L:KLN90B_Brightness', 'number')).toBeCloseTo(0.55, 5);
+            expect(unit.display.opacity()).toBeCloseTo(0.55, 5);
+        } finally {
+            spy.mockRestore();
+        }
     });
 });
 
