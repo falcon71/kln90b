@@ -10,6 +10,8 @@ import {Screen} from '../../../harness/render/screen';
 import {activeIdent, userWaypoints} from '../../../harness/readers';
 import {pointFrom} from '@klncore/testing/flight/geo';
 import {MainPage} from '../../../../src/pages/MainPage';
+import {AltPage} from '../../../../src/pages/left/AltPage';
+import {Nav4RightPage} from '../../../../src/pages/left/Nav4Page';
 import {blinkCycle} from '../../../harness/render/blink';
 import {collectStatusMessages} from '../../../harness/statusLine';
 import {EVT_ENT, EVT_POWER_OFF} from '../../../../src/HEvents';
@@ -48,9 +50,12 @@ describe('Direct To page', () => {
         ]);
     });
 
-    it('stays usable when CLR clears the blank DIR page and the cursor is pressed (#12)', async () => {
+    it('stays usable when CLR blanks the DIR page and the cursor is pressed (#12)', async () => {
         // 3-29: CLR on the DIR page clears the entry
-        const unit = await bootUnit();
+        const unit = await bootUnit({
+            facilities: [kaaa, abc, kbbb], position: {lat: 47.1, lon: 8.0}, storage: savedFlightplan(0, [kaaa, abc, kbbb]),
+        });
+        await settle(unit);
         await unit.panel.dct();
         await unit.panel.clr();
         await unit.panel.cursor('L');
@@ -59,17 +64,6 @@ describe('Direct To page', () => {
         const screen = Screen.read();
         expect(screen.status().left).toBe('DIR');
         expect(screen.rows('L')[0]).toBe('DIRECT TO: ');
-    });
-
-    it('returns to NAV 2 when CLR and ENT leave the blank DIR page (sanity check, does not guard #12)', async () => {
-        const unit = await bootUnit();
-        await unit.panel.dct();
-        await unit.panel.clr();
-        await unit.panel.ent();
-
-        expect(unit.errors).toEqual([]);
-        expect(Screen.read().status().left).toBe('NAV 2');
-        expect(unit.props.memory.navPage.activeWaypoint.getActiveWpt()).toBeNull();
     });
 
     it('shows a blank DIR page when there is nothing to suggest (#49)', async () => {
@@ -745,5 +739,197 @@ describe('DIRECT TO page with a waypoint twice in FPL 0 (#493)', () => {
         expect(unit.errors).toEqual([]);
         expect(activeIdent(unit)).toBe('XYZ');
         expect(aw.getActiveFplIdx()).toBe(-1);
+    });
+});
+
+// The KLN 89 trainer (the maintainer, 2026-12-16): CLR on a default or an entry blanks the field, CLR on the blank field
+// closes the page, and CLR does nothing while the cursor is off
+describe('CLR on the DIRECT TO page (checked in the KLN 89 trainer, 2026-12-16, #607)', () => {
+    const BLANK_PAGE = ['DIRECT TO: ', '           ', '           '];
+    const top = () => Screen.read().rows('L').slice(0, 3);
+
+    /** The plan KAAA, ABC, KBBB with the aircraft on the first leg and the given pages shown: ABC is active */
+    async function onFirstLeg(left: string, right: string): Promise<HeadlessUnit> {
+        const unit = await bootUnit({
+            facilities: [kaaa, abc, kbbb], position: {lat: 47.1, lon: 8.0}, storage: savedFlightplan(0, [kaaa, abc, kbbb]),
+        });
+        await settle(unit);
+        await unit.panel.selectPage('R', right);
+        await unit.panel.selectPage('L', left);
+        return unit;
+    }
+
+    it('blanks the default with the first CLR and closes the page with the second', async () => {
+        const unit = await onFirstLeg('NAV 2', 'NAV 1');
+        await unit.panel.dct();
+        expect(top()[2]).toBe('   ABC     '); // Precondition: the default
+
+        await unit.panel.clr();
+        expect(top()).toEqual(BLANK_PAGE);
+
+        await unit.panel.clr();
+        expect(Screen.read().status()).toMatchObject({left: 'NAV 2', right: 'NAV 1'});
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('closes the page with one CLR when there is no default', async () => {
+        const unit = await bootUnit();
+        await unit.panel.dct();
+        expect(top()).toEqual(BLANK_PAGE); // Precondition
+
+        await unit.panel.clr();
+
+        expect(Screen.read().status().left).toBe('NAV 2');
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('keeps an active Direct To when CLR closes the page, unlike ENT on the blank field (3-29)', async () => {
+        const unit = await onFirstLeg('NAV 2', 'NAV 1');
+        await unit.panel.directTo('KBBB');
+
+        await unit.panel.dct();
+        await unit.panel.clr();
+        await unit.panel.clr();
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(Screen.read().status().left).toBe('NAV 2');
+        expect(activeIdent(unit)).toBe('KBBB');
+        expect(unit.props.memory.navPage.activeWaypoint.isDctNavigation()).toBe(true);
+    });
+
+    it('blanks an identifier that is being typed first', async () => {
+        const unit = await bootUnit();
+        await unit.panel.dct();
+        await unit.panel.enterIdent('L', 'KBBB');
+        expect(top()[2]).toBe('   KBBB    '); // Precondition
+
+        await unit.panel.clr();
+        expect(top()).toEqual(BLANK_PAGE);
+
+        await unit.panel.clr();
+        expect(Screen.read().status().left).toBe('NAV 2');
+    });
+
+    it('does nothing while the cursor is off', async () => {
+        const unit = await onFirstLeg('NAV 2', 'NAV 1');
+        await unit.panel.dct();
+        await unit.panel.cursor('L');
+        const before = Screen.read().rows('L');
+
+        await unit.panel.clr();
+        await unit.panel.clr();
+
+        expect(Screen.read().status().left).toBe('DIR');
+        expect(Screen.read().rows('L')).toEqual(before);
+    });
+
+    it('blanks the waypoint that shows again after the cursor was off and on before it closes the page', async () => {
+        const unit = await onFirstLeg('NAV 2', 'NAV 1');
+        await unit.panel.dct();
+        await unit.panel.cursor('L');
+        await unit.panel.cursor('L');
+        expect(top()[2]).toBe('   ABC     '); // Precondition
+
+        await unit.panel.clr();
+        expect(top()).toEqual(BLANK_PAGE);
+
+        await unit.panel.clr();
+        expect(Screen.read().status().left).toBe('NAV 2');
+    });
+
+    it('does not close a blank page while the cursor is off', async () => {
+        const unit = await bootUnit();
+        await unit.panel.dct();
+        await unit.panel.cursor('L');
+
+        await unit.panel.clr();
+        expect(Screen.read().status().left).toBe('DIR');
+
+        await unit.panel.cursor('L');
+        await unit.panel.clr();
+        expect(Screen.read().status().left).toBe('NAV 2');
+    });
+
+    // The KLN 89 trainer, 2026-12-07: the page beneath shows as it was, its cursor on the same field
+    it('brings FPL 0 back with its cursor on the same waypoint', async () => {
+        const unit = await onFirstLeg('FPL 0', 'NAV 1');
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 2);
+        const before = unit.panel.focused('L');
+        expect(before.text).toContain('KBBB'); // Precondition
+
+        await unit.panel.dct();
+        await unit.panel.clr();
+        await unit.panel.clr();
+
+        expect(unit.panel.focused('L')).toEqual(before);
+        expect(Screen.read().status().right).toBe('NAV 1');
+        expect(unit.errors).toEqual([]);
+    });
+
+    // As ENT on the blank field does: nothing that was open beneath the page waits for the next ENT (#483)
+    it('drops an insert that was being typed on FPL 0 and keeps the cursor there', async () => {
+        const unit = await onFirstLeg('FPL 0', 'NAV 1');
+        await unit.panel.cursor('L');
+        await unit.panel.outer('L', 3); // the blank position behind KBBB
+        const before = unit.panel.focused('L');
+        const plan = () => Screen.read().rows('L').map(r => r.slice(2)); // without the arrow, which a later tick draws
+        const rows = plan();
+        await unit.panel.enterIdent('L', 'ABC');
+        expect(plan()).not.toEqual(rows); // Precondition: the open entry
+
+        await unit.panel.dct();
+        await unit.panel.clr();
+        await unit.panel.clr();
+
+        expect(plan()).toEqual(rows);
+        expect(unit.panel.focused('L')).toEqual(before);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(unit.props.memory.fplPage.flightplans[0].getLegs().map(l => l.wpt.icaoStruct.ident)).toEqual(['KAAA', 'ABC', 'KBBB']);
+        expect(unit.errors).toEqual([]);
+    });
+
+    it('brings Super NAV 1 back', async () => {
+        const unit = await onFirstLeg('NAV 1', 'NAV 1');
+        expect(unit.overlay()).toBeInstanceOf(SuperNav1Page); // Precondition
+        await unit.panel.dct();
+        await unit.panel.clr();
+        expect(unit.overlay()).toBeNull();
+
+        await unit.panel.clr();
+
+        expect(unit.overlay()).toBeInstanceOf(SuperNav1Page);
+    });
+
+    // The KLN 89 trainer, 2026-10-09 (T6)
+    it('returns to the altitude page that D-> was pressed on', async () => {
+        const unit = await bootUnit();
+        await unit.panel.alt();
+        await unit.panel.dct();
+        expect(top()).toEqual(BLANK_PAGE); // Precondition
+
+        await unit.panel.clr();
+
+        const main = unit.props.pageManager.getCurrentPage() as MainPage;
+        expect(top()[0]).toBe(' ALTITUDE  ');
+        expect(main.getLeftPage()).toBeInstanceOf(AltPage);
+        expect(main.getRightPage()).toBeInstanceOf(Nav4RightPage); // The altitude page's right side is still there
+    });
+
+    // The KLN 89 trainer, 2026-10-15 (#262): CLR on the creation choices leaves a blank field, and the next CLR the page
+    it('closes the page after a canceled creation of a user waypoint', async () => {
+        const unit = await bootUnit();
+        await unit.panel.dct();
+        await unit.panel.enterIdent('L', 'QQQQ');
+        await unit.panel.ent();
+        expect(Screen.read().rows('R')[2]).toBe('CREATE NEW '); // Precondition
+
+        await unit.panel.clr();
+        expect(top()).toEqual(BLANK_PAGE);
+
+        await unit.panel.clr();
+        expect(Screen.read().status().left).toBe('NAV 2');
+        expect(unit.errors).toEqual([]);
     });
 });

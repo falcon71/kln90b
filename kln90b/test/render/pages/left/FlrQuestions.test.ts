@@ -135,7 +135,7 @@ describe.each(QUESTIONS)('$page: the question is withdrawn (#483)', q => {
         expect(q.acted(unit)).toBe(false);
     });
 
-    // 3-29: D->, CLR, ENT leaves the blank DIR page
+    // CLR closes the blank DIR page, and the cursor is on its field again (#607)
     it('when Direct To is opened over the page and left', async () => {
         const unit = await asked(q);
 
@@ -143,11 +143,12 @@ describe.each(QUESTIONS)('$page: the question is withdrawn (#483)', q => {
         await vi.advanceTimersByTimeAsync(500);
         expect(rows()[0]).toBe('DIRECT TO:'); // Precondition
         await unit.panel.clr();
-        await unit.panel.ent();
         await vi.advanceTimersByTimeAsync(1000);
 
-        expect(Screen.read().status().left).toBe(q.page);
         expect(rows()[q.row]).toBe(q.text);
+        expect(unit.panel.focused('L').text.trim()).toBe(q.text);
+        await unit.panel.ent();
+        await vi.advanceTimersByTimeAsync(1000);
         expect(q.acted(unit)).toBe(false);
         expect(unit.errors).toEqual([]);
     });

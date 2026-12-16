@@ -3039,3 +3039,9 @@ VOR-A's transition STE.
 - Left behind: the original data base restored and checked byte for byte, the trainer started with it once and closed, its
   user data put back as found; the modified file and its index entry in `C:\kln89sim\Modified DBs\`; the VM's second DVD
   drive empty again.
+
+**2026-12-16, CLR on the Direct To page** (the maintainer's own check on the KLN 89 trainer, reported in #607)
+- **With a default:** D-> fills the default waypoint, the first CLR clears it, and the second CLR closes the page.
+- **Without a default** a single CLR closes the page.
+- **With the cursor off** CLR has no effect.
+- Outcome: the KLN 90B follows it (#607); the KLN 89 did so already.
