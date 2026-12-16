@@ -67,8 +67,16 @@ export interface NavOutputs {
 
     setDistance(distance: NauticalMiles | null): void;
 
+    /**
+     * @param ete time to go to the active waypoint
+     * @param eta seconds since today's midnight UTC, above 86400 for an arrival after midnight (#599)
+     */
     setWPTETE(ete: Seconds | null, eta: Seconds | null): void;
 
+    /**
+     * @param ete time to go to the destination
+     * @param eta as in setWPTETE
+     */
     setDestETE(ete: Seconds | null, eta: Seconds | null): void;
 
     setPos(pos: LatLonInterface | null, speed: Knots | null, track: Degrees | null, magvar: Degrees, integrityWarning: boolean): void;

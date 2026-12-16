@@ -955,6 +955,11 @@ export class NavCalculator implements CalcTickable {
         this.sensors.out.setAnnunTest(nav.isSelfTestActive);
     }
 
+    /**
+     * The arrival time in seconds since today's midnight UTC. Deliberately not wrapped at 86400: the SDK's GpsSynchronizer
+     * writes GPS ETA and GPS WP ETA as the time to go plus E:ZULU TIME, so an arrival after midnight is more than a day
+     * there too, and a reader that shows a time of day has to wrap it (#599)
+     */
     private eteToEta(ete: Seconds | null): Seconds | null {
         if (ete === null) {
             return null;

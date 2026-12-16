@@ -827,7 +827,8 @@ each documented with its pins. One `Interconnect` is built in `KLN90BCore.init()
     - `GPS OVERRIDDEN` (set to true every tick)
     - `GPS CDI SCALING`, `GPS IS ACTIVE FLIGHT PLAN`, `GPS IS ACTIVE WAY POINT`, `GPS OBS VALUE`
     - `GPS WP DESIRED TRACK`, `GPS WP TRACK ANGLE ERROR`, `GPS WP BEARING` (+TRUE), `GPS WP DISTANCE`, `GPS WP ETE`,
-      `GPS WP ETA`, `GPS ETE`, `GPS ETA`
+      `GPS WP ETA`, `GPS ETE`, `GPS ETA`. The two ETAs are seconds since today's midnight UTC and are not wrapped, as in
+      the SDK's `GpsSynchronizer`: an arrival after midnight is more than 86400 s, and the reader wraps it (#599)
     - `GPS COURSE TO STEER` (radians; "real KLN does not have this"; `setRollCommand` writes the roll command LVar
       regardless; the course is 0 without a heading input, and without a path, #143)
     - `GPS MAGVAR`, `GPS POSITION LAT/LON`, `GPS GROUND SPEED`, `GPS GROUND TRUE/MAGNETIC TRACK`

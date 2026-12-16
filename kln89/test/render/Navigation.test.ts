@@ -169,11 +169,14 @@ describe('the navigation engine of the KLN 89B', () => {
     });
 
     it('writes no time to go: GPS WP ETE, GPS WP ETA, GPS ETE and GPS ETA are never written', async () => {
-        const {unit, props} = await poweredUnit({facilities: testDatabase()});
+        // Minutes before midnight UTC, so that the arrival after it is not written either, wrapped or not (#599)
+        const {unit, props} = await poweredUnit({facilities: testDatabase(), start: new Date('2026-06-01T23:55:00Z')});
+        coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 120);
         directTo(props, HOME, zzsh());
         await unit.ticks(8);
-        // The engine has a time to go: only the output is missing
-        expect(props.memory.nav.distToActive).not.toBeNull();
+        // The engine has a time to go, 18 NM at 120 kt: only the output is missing
+        expect(props.memory.nav.eteToActive).toBeGreaterThan(500);
+        expect(props.memory.nav.eteToDest).toBeGreaterThan(500);
         await powerCycleToFrame(unit);
         await unit.ticks(4);
 

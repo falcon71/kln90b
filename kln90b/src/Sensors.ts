@@ -407,7 +407,8 @@ export class SensorsOut {
         //  page 2)
         //There is no RS-232 item for it.
         //Real unit: GPS WP ETA is fictional. The unit only sends the time itself, ARINC 429 label 150 GMT: BNR, bits 12-17
-        //seconds, 18-23 minutes, 24-28 hours (GAMA 11 page 14)
+        //seconds, 18-23 minutes, 24-28 hours (GAMA 11 page 14). It is not wrapped at midnight UTC, as the SDK's
+        //GpsSynchronizer does not wrap it: an arrival after midnight is more than 86400 s (#599)
         if (ete === null) {
             gpsArinc429Tx.write('GPS WP ETE', SimVarValueType.Seconds, 0);
         } else {
@@ -425,7 +426,7 @@ export class SensorsOut {
         //Real unit: GPS ETE is ARINC 429 transmitter label 352 time to destination via the flight plan: BNR, bits 17-28
         //minutes with a 1 min LSB, bit 29 always 0 (GAMA 11 page 25). No RS-232 item; RS-232 item l is only the distance
         //to the destination (Installation manual A-6).
-        //Real unit: GPS ETA is fictional, as GPS WP ETA is (setWPTETE)
+        //Real unit: GPS ETA is fictional and not wrapped at midnight UTC, like GPS WP ETA (setWPTETE)
         if (ete === null) {
             gpsArinc429Tx.write('GPS ETE', SimVarValueType.Seconds, 0);
         } else {
