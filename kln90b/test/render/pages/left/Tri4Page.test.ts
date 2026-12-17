@@ -27,14 +27,14 @@ async function tri4(o: { coldGps?: boolean } = {}): Promise<HeadlessUnit> {
 }
 
 describe('TRI 4 page (characterization)', () => {
-    // The leg is sampled at its start (47.0N, sector 11400 ft) and 40 NM on (46.33N, the sector from 46N 8E, 15900 ft),
-    // which the msa.json grid holds; the ESA is the higher of the two.
+    // Both ends lie on corners of the sectors of the shipped grid, so the ESA is the highest of the sectors on both sides of
+    // 8E from 45N to 48N: the one from 45N 7E, 17600 ft (#597)
     it('shows the ESA between the two waypoints of TRI 3 (characterization)', async () => {
         const unit = await tri4();
         expect(unit.errors).toEqual([]);
         expect(Screen.read().half('L')).toMatchInlineSnapshot(`
           "KAAA -KBBB 
-          ESA 15900ft
+          ESA 17600ft
                      
                      
                      
@@ -88,7 +88,7 @@ describe('TRI 4 page (#524)', () => {
         expect(unit.errors).toEqual([]);
         expect(seen.filter(row => row.includes('R-ONE'))).toEqual([]);
         // The search of KCCC did land: its ESA is there and no area
-        expect(Screen.read().rows('L').slice(0, 6)).toEqual(['KAAA -KCCC ', 'ESA 11400ft', '           ', '           ', '           ', '           ']);
+        expect(Screen.read().rows('L').slice(0, 6)).toEqual(['KAAA -KCCC ', 'ESA 17300ft', '           ', '           ', '           ', '           ']);
     });
 });
 

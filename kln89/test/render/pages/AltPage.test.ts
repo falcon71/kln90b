@@ -20,6 +20,7 @@ import {showPage} from '../../harness/waypointPages';
 import {VnavState} from '../../../src/data/Vnav';
 import {KLNFixType} from '@klncore/data/flightplan/Flightplan';
 import {airport, intersection} from '@klncore/testing/navdata/builders';
+import {setMsaSectors} from '@klncore/testing/nav/msaGrid';
 import {approach, Leg as ProcedureLeg, runwayFix, withProcedures} from '@klncore/testing/navdata/procedures';
 import {testDatabase} from '../../harness/navdata';
 import {approachLegs, setApproach} from '../../harness/approaches';
@@ -83,15 +84,17 @@ function shownPage(unit: HeadlessUnit) {
 // ---------------------------------------------------------------------------------------------------------------- ALT 1
 
 /**
- * Near Little Rock, where the shipped grid has 2800 ft in the aircraft's sector (N 34 W 93) and 3200 ft in the sector
- * north of it (N 35 W 93), so that the trainer's values show (section B)
+ * A test grid with 2800 ft in the aircraft's sector (N 34 W 93) and 3200 ft in the sector north of it (N 35 W 93), so
+ * that the trainer's values show (section B)
  */
+const ALT1_SECTORS = {'34/-93': 2800, '35/-93': 3200};
 const ALT1_POS = {lat: 34.5, lon: -92.5};
 const CLI = waypointAt('CLI', {lat: 35.5, lon: -92.5});
 
 /** A powered unit near Little Rock, with a Direct To CLI unless `active` is false, at ALT 1 after its first calculation tick */
 async function alt1Unit(active: boolean = true, storage: Record<string, unknown> = {}): Promise<{ unit: HeadlessUnit, props: PageProps }> {
     const booted = await poweredUnit({position: ALT1_POS, storage});
+    setMsaSectors(booted.props.msa, ALT1_SECTORS);
     if (active) {
         directTo(booted.props, ALT1_POS, CLI);
     }
@@ -190,8 +193,8 @@ describe('ALT 1 (3-58, 3-59; the trainer, sections A2 and B)', () => {
 });
 
 /**
- * An airport of ALT 1's ESA tests in the shipped grid around Lake Michigan, where the sector N 42 W 88 has 1800 ft, N 43
- * W 88 2100 ft and N 43 W 89 2300 ft: KESA in N 43 W 88, its `RNAV 36` from the IAF ESAIA and the FAF ESAFF in N 42 W 88
+ * An airport of ALT 1's ESA tests over a test grid, where the sector N 42 W 88 has 1800 ft, N 43 W 88 2100 ft and N 43
+ * W 89 2300 ft: KESA in N 43 W 88, its `RNAV 36` from the IAF ESAIA and the FAF ESAFF in N 42 W 88
  * to the MAP RW36 in N 43 W 88, the missed approach to a hold at ESAMH in N 43 W 89; ENRSS south of ESAIA in N 42 W 88
  */
 function esaWorld() {
@@ -219,6 +222,7 @@ describe("ALT 1's ESA with an approach: to the missed approach point (design of 
         const world = esaWorld();
         const halfway = {lat: 42.55, lon: -87.5};
         const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities], position: halfway});
+        setMsaSectors(props.msa, {'42/-88': 1800, '43/-88': 2100, '43/-89': 2300});
         return {unit, props, world};
     }
 
@@ -1016,7 +1020,11 @@ describe("KLN89BCore's wiring of VNAV and the minimums", () => {
     });
 
     it('loads the MSA grid in the background', async () => {
-        const {unit} = await alt1Unit();
-        expect(page(unit)[2]).toBe('  MSA   2800ft  ');
+        // The shipped grid's value of the sector N 34 W 93, near Little Rock
+        const {unit} = await poweredUnit({position: ALT1_POS});
+        unit.panel.alt();
+        await unit.ticks();
+        await unit.advance(CALC_MS);
+        expect(page(unit)[2]).toBe('  MSA   3100ft  ');
     });
 });

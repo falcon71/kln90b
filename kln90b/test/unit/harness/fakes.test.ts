@@ -224,7 +224,7 @@ describe('FakeXhr', () => {
         await done;
         expect(stateInCallback).toBe(4);
         expect(req.status).toBe(200);
-        expect(Array.isArray(JSON.parse(req.responseText))).toBe(true);
+        expect(JSON.parse(req.responseText).format).toBe('msa-grid');
         expect(xhr.requests).toContain(url);
     });
 

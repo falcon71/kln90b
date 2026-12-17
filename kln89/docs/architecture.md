@@ -1092,13 +1092,14 @@ differ most and is the KLN 89's own class.
   calculation tickable after `VnavAlert`: ALT 1's display tick asks `msa()` and `esa()` and gets the values of the last
   calculation, and the tickable computes them for two more calculation ticks after the last ask and then drops them,
   so that only a shown ALT 1 costs (the ESA walks every leg of FPL 0) and ALT 1 shown again shows dashes rather than
-  old values until the next calculation. The MSA is the grid at the receiver's position with a fix; the ESA is the
+  old values until the next calculation. The MSA is the grid's
+  `getMSA` at the receiver's position with a fix, the highest cell within about 5 NM (#597); the ESA is the
   KLN 90B's rule of its NAV 3 (#502): the highest MSA from the present position to the active waypoint, in Leg mode on
   FPL 0 raised by the highest along FPL 0 from the active index to its last leg, or to an approach's missed approach
   point and no further (design of session 18, section 10; the KLN 90B's `getFutureLegs` stops there too). Null (dashes)
   without a fix, without an active waypoint for the ESA, outside the grid and until the grid has loaded (`onMsaLoaded`).
 - **Tick cost** (a throwaway benchmark of session 14, Node on the maintainer's PC): the ESA along a full FPL 0 of 35
-  legs zig-zagging over the real grid 0.21 ms a calculation, one `Vnav.tick` to the last of 35 waypoints 0.005 ms;
+  legs zig-zagging over the real grid 0.21 ms a calculation (with the walk of #597, 2026-12-17, 0.03 ms), one `Vnav.tick` to the last of 35 waypoints 0.005 ms;
   at ten times slower 2.1 ms and 0.05 ms.
 
 ## Core 17. The calculator: the trip and the timers
@@ -1147,7 +1148,7 @@ are the KLN 89's own (UI 9); two classes hold what outlives them:
   `Timer Expired`; a jump of the clock over the minute fires nothing, and the alarm stays armed for that minute of the
   next day. `Elapsed` counts one minute for each change of the clock's minute it sees (`lastClockMinute`, an absolute
   minute), so that a jump counts one; `resetElapsed()` is CLR. A power-on's reset clears both.
-- **Tick cost:** not measured. The trip's ESA along a plan is the walk of ALT 1's ESA (0.21 ms for 35 legs, Core 16)
+- **Tick cost:** not measured. The trip's ESA along a plan is the walk of ALT 1's ESA (0.03 ms for 35 legs, Core 16)
   and runs only while CAL 1 or CAL 2 asked; `CalTimers` compares a few numbers; CAL 7's wind and CAL 8's sun times are
   computed in their pages' display ticks.
 

@@ -12,9 +12,9 @@ import {activeIdent} from '../../../harness/readers';
 // FPL 0 to the destination. Except for the test of the route part, all waypoints and the aircraft lie in the one sector
 // from 47N 8E, so the expected ESA is that sector's value whatever the leg sampling does (#97, the 40 NM sampling gap).
 // The values are read from the shipped grid.
-const GRID: number[][] = JSON.parse(readFileSync(MSA_SOURCE, 'utf-8'));
-const SECTOR_47N_8E = GRID[47 + 56][8 + 180];
-const SECTOR_46N_8E = GRID[46 + 56][8 + 180];
+const GRID: number[][] = JSON.parse(readFileSync(MSA_SOURCE, 'utf-8')).rows; // hundreds of feet, from 60S 180W
+const SECTOR_47N_8E = GRID[47 + 60][8 + 180] * 100;
+const SECTOR_46N_8E = GRID[46 + 60][8 + 180] * 100;
 
 async function nav3Esa(legs: ReturnType<typeof airport>[], position: { lat: number, lon: number }) {
     const unit = await bootUnit({facilities: legs, position, storage: savedFlightplan(0, legs)});
@@ -36,16 +36,15 @@ describe('NAV 3 ESA in Leg mode', () => {
         expect(esaRow).toBe(`ESA ${SECTOR_47N_8E}ft`);
     });
 
-    // 3-33: the ESA includes the sectors of the rest of the route. The aircraft is in the sector from 47N 8E, 9 NM short
-    // of the active KBBB, which lies in the higher sector from 46N 8E, as does KCCC. The leg to KBBB is read at its start
-    // only, so the higher sector reaches the display through the route part (KBBB to KCCC) alone, and every leg is under
-    // 40 NM, so that neither #97 nor the gap of the end point decides the value.
+    // 3-33: the ESA includes the sectors of the rest of the route. The aircraft and the active KBBB are in
+    // the sector from 47N 8E, more than 5 NM from the higher one from 46N 8E (#597), in which KCCC lies. So the higher
+    // sector reaches the display through the route part (KBBB to KCCC) alone.
     it('shows the highest sector of the rest of the route (3-33)', async () => {
         const kaaa = airport('KAAA', 47.2, 8.4);
-        const kbbb = airport('KBBB', 46.9, 8.5);
+        const kbbb = airport('KBBB', 47.4, 8.5);
         const kccc = airport('KCCC', 46.7, 8.6);
         expect(SECTOR_46N_8E).toBeGreaterThan(SECTOR_47N_8E);
-        const {unit, esaRow} = await nav3Esa([kaaa, kbbb, kccc], {lat: 47.05, lon: 8.45});
+        const {unit, esaRow} = await nav3Esa([kaaa, kbbb, kccc], {lat: 47.3, lon: 8.45});
 
         expect(activeIdent(unit)).toBe('KBBB');
         expect(esaRow).toBe(`ESA ${SECTOR_46N_8E}ft`);

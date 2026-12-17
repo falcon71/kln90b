@@ -10,6 +10,7 @@ import {Cal1Page} from '../../../src/pages/CalTripPage';
 import {moveUserWaypoint} from '../../../src/data/UserWaypointCreation';
 import {UserFacility} from '@microsoft/msfs-sdk';
 import {approachWorld, setApproach} from '../../harness/approaches';
+import {setMsaSectors} from '@klncore/testing/nav/msaGrid';
 
 /*
  * CAL 1, the trip (4-21 to 4-23; the KLN 89 trainer, 2026-12-09, report-session-15-cal.md, sections 1 and 10; design of
@@ -408,6 +409,7 @@ describe('CAL 1 in Fpl mode on FPL 0 with an approach (design of session 18, sec
     it('sums every leg of FPL 0: the en route legs, the approach and its missed approach leg, and the legs after it', async () => {
         const world = approachWorld();
         const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities], storage: {[KEY + 'calTripGs']: 120}});
+        setMsaSectors(props.msa, {'43/-89': 2300, '42/-88': 1800});
         setFlightplan(props, 0, [world.bae, world.kugn, world.ug]);
         await setApproach(props, world.kugn, 'NDB 23', 'UG', 1);
         expect(props.memory.flightplans[0].getLegs().map(leg => leg.wpt.icaoStruct.ident))
@@ -420,7 +422,7 @@ describe('CAL 1 in Fpl mode on FPL 0 with an approach (design of session 18, sec
         // BAE to UG, UG to RW23 (the final), RW23 to UG (the missed approach), UG to KUGN and KUGN to UG
         const nm = simNm(world.bae, world.ug) + simNm(world.ug, world.rw23) + simNm(world.rw23, world.ug)
             + simNm(world.ug, world.kugn) + simNm(world.kugn, world.ug);
-        // The route crosses from BAE's sector N 43 W 89 of the shipped grid (2300 ft) to the 1800 ft of N 42 W 88
+        // The route crosses from BAE's sector N 43 W 89 of the test grid (2300 ft) to the 1800 ft of N 42 W 88
         expect(page(unit).slice(0, 3)).toEqual([
             `>Fpl:  0 BAE    `,
             `      To UG     `,

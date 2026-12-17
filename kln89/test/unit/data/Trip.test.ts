@@ -4,6 +4,7 @@ import {fakeNav} from '@klncore/testing/nav/fakeNav';
 import {intersection} from '@klncore/testing/navdata/builders';
 import {Flightplan, KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {MSA} from '@klncore/services/MSA';
+import {msaOf} from '@klncore/testing/nav/msaGrid';
 import {fuelRequired, Trip, tripEteSeconds} from '../../../src/data/Trip';
 import {formatFuel, formatTripEte} from '../../../src/data/CalFormat';
 import {CalMemory} from '../../../src/data/VolatileMemory';
@@ -18,18 +19,6 @@ import {fromTo} from '../../harness/geo';
  * ALPHA (sector 0/0, 1000 ft) to BRAVO (0/2, 3000 ft) crosses 0/1 (2000 ft); BRAVO to CHRLY (0/4, 4500 ft) crosses 0/3
  * (5000 ft). XRAY lies north, off every plan.
  */
-
-function testGrid(sectors: Record<string, number>): number[][] {
-    const grid: number[][] = [];
-    for (let lat = -56; lat < 75; lat++) {
-        const row: number[] = [];
-        for (let lon = -180; lon <= 180; lon++) {
-            row.push(sectors[`${lat}/${lon}`] ?? 1000);
-        }
-        grid.push(row);
-    }
-    return grid;
-}
 
 const SECTORS: Record<string, number> = {'0/1': 2000, '0/2': 3000, '0/3': 5000, '0/4': 4500, '1/0': 4000};
 
@@ -67,8 +56,7 @@ function rig(fpl0: Flightplan | null = null): Rig {
     const fix = {valid: true, coords: {lat: 0.5, lon: 0.5}};
     const gps = {get coords() { return fix.coords; }, isValid: () => fix.valid};
     const magvar = {getMagvarForCoordinates: (c: LatLonInterface) => c.lat === ALPHA.lat && c.lon === ALPHA.lon ? ALPHA_EAST : ELSEWHERE_EAST};
-    const grid = new MSA();
-    (grid as unknown as { msaTable: number[][] }).msaTable = testGrid(SECTORS);
+    const grid = msaOf(SECTORS);
     const plans: Flightplan[] = [];
     for (let idx = 0; idx <= 25; idx++) {
         plans.push(idx === 0 && fpl0 !== null ? fpl0 : new Flightplan(idx, [], bus, KLN89B_FLIGHTPLAN_SIZES));

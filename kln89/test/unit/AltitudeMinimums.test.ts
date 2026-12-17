@@ -4,6 +4,7 @@ import {fakeNav, FakeNav} from '@klncore/testing/nav/fakeNav';
 import {intersection} from '@klncore/testing/navdata/builders';
 import {KLNLegType} from '@klncore/data/flightplan/Flightplan';
 import {MSA} from '@klncore/services/MSA';
+import {msaOf} from '@klncore/testing/nav/msaGrid';
 import {AltitudeMinimums} from '../../src/data/AltitudeMinimums';
 
 /*
@@ -16,19 +17,6 @@ import {AltitudeMinimums} from '../../src/data/AltitudeMinimums';
  * CHRLY crosses 0/2 to 0/4, and only it crosses 0/3 (5000); CHRLY to DELTA crosses 0/4 and 0/5 (6000 at DELTA, the
  * highest). XRAY lies north in sector 1/0 (4000), off the plan.
  */
-
-/** The grid as msa.json holds it: a row per degree of latitude from S 56, a column per degree of longitude from W 180 */
-function testGrid(sectors: Record<string, number>): number[][] {
-    const grid: number[][] = [];
-    for (let lat = -56; lat < 75; lat++) {
-        const row: number[] = [];
-        for (let lon = -180; lon <= 180; lon++) {
-            row.push(sectors[`${lat}/${lon}`] ?? 1000);
-        }
-        grid.push(row);
-    }
-    return grid;
-}
 
 const SECTORS: Record<string, number> = {'0/-1': 9000, '0/1': 2000, '0/2': 3000, '0/3': 5000, '0/4': 4500, '0/5': 6000, '1/0': 4000};
 
@@ -48,9 +36,7 @@ interface Rig {
 /** The minimums over the test grid, loaded, with FPL 0 WEST, BRAVO, CHRLY, DELTA active on the leg to BRAVO */
 function rig(plan: boolean = true, sectors: Record<string, number> = SECTORS): Rig {
     const nav = fakeNav({lat: 0.5, lon: 0.5, groundspeed: 0, trackTrue: 90});
-    const msa = new MSA();
-    // The grid msa.json would give, set where MSA.init puts it
-    (msa as unknown as { msaTable: number[][] }).msaTable = testGrid(sectors);
+    const msa = msaOf(sectors);
     const fpl0 = nav.state.activeWaypoint.fpl0;
     if (plan) {
         [WEST, BRAVO, CHRLY, DELTA].forEach((wpt, idx) => fpl0.insertLeg(idx, {wpt, type: KLNLegType.USER}));
