@@ -20,7 +20,7 @@ describe('TRI 6 page (characterization)', () => {
         // (11600), which the 40 NM steps of the service used to miss (#181)
         expect(Screen.read().half('L')).toMatchInlineSnapshot(`
           "FP 0       
-          ESA 11600ft
+          ESA 12100ft
                      
                      
                      

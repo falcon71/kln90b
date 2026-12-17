@@ -34,7 +34,7 @@ describe('TRI 4 page (characterization)', () => {
         expect(unit.errors).toEqual([]);
         expect(Screen.read().half('L')).toMatchInlineSnapshot(`
           "KAAA -KBBB 
-          ESA 15900ft
+          ESA 16400ft
                      
                      
                      
@@ -88,7 +88,7 @@ describe('TRI 4 page (#524)', () => {
         expect(unit.errors).toEqual([]);
         expect(seen.filter(row => row.includes('R-ONE'))).toEqual([]);
         // The search of KCCC did land: its ESA is there and no area
-        expect(Screen.read().rows('L').slice(0, 6)).toEqual(['KAAA -KCCC ', 'ESA 11400ft', '           ', '           ', '           ', '           ']);
+        expect(Screen.read().rows('L').slice(0, 6)).toEqual(['KAAA -KCCC ', 'ESA 11800ft', '           ', '           ', '           ', '           ']);
     });
 });
 

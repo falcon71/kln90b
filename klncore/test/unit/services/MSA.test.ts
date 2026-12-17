@@ -2,7 +2,7 @@
 import {beforeAll, describe, expect, it} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {GeoCircle, GeoPoint} from '@microsoft/msfs-sdk';
-import {legLatitudeRange, MSA} from '../../../src/services/MSA';
+import {legLatitudeRange, MSA, MsaGrid} from '../../../src/services/MSA';
 import {installFakeXhr} from '../../../testing/sim/FakeXhr';
 import {MSA_SOURCE} from '../../../tools/msaAsset.mjs';
 import {distanceNm, pointFrom} from '../../../testing/flight/geo';
@@ -13,12 +13,12 @@ const BASE_PATH = 'html_ui/Pages/VCockpit/Instruments/NavSystems/GPS/KLN90B';
 installFakeXhr({resourcesDir: '.'});
 
 describe('MSA with duplicate waypoints (#8 4cbe2b5)', () => {
-    // The grid value is read from the first-degree grid in klncore/assets/msa.json (row 47 + 56, column 8 + 180).
+    // The grid value is read from the first-degree grid in klncore/assets/msa.json (row 47 + 60, column 8 + 180, in hundreds of feet).
     // It is data the project ships and no manual page states it, so the value is characterization.
     it('(characterization) gives the grid value of the cell around 47.5N 8.5E', async () => {
         const msa = new MSA();
         await msa.init(BASE_PATH);
-        expect(msa.getMSA({lat: 47.5, lon: 8.5})).toBe(11400);
+        expect(msa.getMSA({lat: 47.5, lon: 8.5})).toBe(11800);
     });
 
     // 3-33: the route's ESA is the highest MSA along the route. A leg between two identical waypoints has no length,
@@ -27,29 +27,29 @@ describe('MSA with duplicate waypoints (#8 4cbe2b5)', () => {
         const msa = new MSA();
         await msa.init(BASE_PATH);
         const p = {lat: 47.5, lon: 8.5};
-        expect(msa.getMSAFromTo(p, {...p})).toBe(11400);
+        expect(msa.getMSAFromTo(p, {...p})).toBe(11800);
     });
 
     it('gives the MSA of the point for a route that consists of two identical waypoints', async () => {
         const msa = new MSA();
         await msa.init(BASE_PATH);
         const p = {lat: 47.5, lon: 8.5};
-        expect(msa.getMSAForRoute([p, {...p}])).toBe(11400);
+        expect(msa.getMSAForRoute([p, {...p}])).toBe(11800);
     });
 });
 
 // 3-33: the MSA is the Grid MORA of the one degree by one degree sector around the position, dashed where it is not
 // defined; the ESA is the highest sector MSA from the present position to the active waypoint (and on along FPL 0 in
-// Leg mode). The project ships its own grid (klncore/assets/msa.json, generated from a DEM, see MSA.ts), which
+// Leg mode). The project ships its own grid (klncore/assets/msa.json, generated from open data, see MSA.ts), which
 // the service reads through FakeXhr. Expected values come from the file, read here with fs, never from the service.
 
-const GRID: number[][] = JSON.parse(readFileSync(MSA_SOURCE, 'utf-8'));
+const GRID: MsaGrid = JSON.parse(readFileSync(MSA_SOURCE, 'utf-8'));
 
 /**
- * The file entry of the sector whose south-west corner is (lat, lon), whole degrees. The layout (row 0 = 56S, column 0
+ * The file entry of the sector whose south-west corner is (lat, lon), whole degrees. The layout (row 0 = 60S, column 0
  * = 180W) is anchored on geography by the first test below, not taken from MSA.ts.
  */
-const sector = (lat: number, lon: number) => GRID[lat + 56][lon + 180];
+const sector = (lat: number, lon: number) => GRID.rows[lat + 60][lon + 180] * 100;
 
 let msa: MSA;
 beforeAll(async () => {
@@ -60,11 +60,11 @@ beforeAll(async () => {
 describe('MSA grid file (characterization of the shipped data)', () => {
     // Anchors the layout of the file on two summits, independent of the service: the highest sector of the whole grid
     // is the one of Mount Everest (27.99N 86.93E, 29032 ft), and the highest sector of the Andes block around
-    // Aconcagua (32.65S 70.01W, 22838 ft) is the one that contains it. 131 rows from 56S to 74N, 361 columns from 180W.
+    // Aconcagua (32.65S 70.01W, 22838 ft) is the one that contains it. 134 rows from 60S, 360 columns from 180W.
     it('has its highest sectors where Everest and Aconcagua are (characterization)', () => {
-        expect(GRID.length).toBe(131);
-        expect(GRID.every(r => r.length === 361)).toBe(true);
-        const max = Math.max(...GRID.flat());
+        expect(GRID.rows.length).toBe(134);
+        expect(GRID.rows.every(r => r.length === 360)).toBe(true);
+        const max = Math.max(...GRID.rows.flat()) * 100;
         expect(sector(27, 86)).toBe(max);
         expect(max).toBeGreaterThanOrEqual(29032);
         const andes = [-34, -33, -32].flatMap(lat => [-72, -71, -70].map(lon => sector(lat, lon)));
@@ -100,19 +100,20 @@ describe('MSA.getMSA', () => {
         expect(msa.getMSA({lat: 47, lon: 8})).toBe(sector(47, 8));
     });
 
-    // characterization: the shipped grid covers 56S to 75N; outside it the service returns null, which the pages show
-    // as dashes. The unit itself navigates from 60S to 74N, so the grid ends before the southern limit (the
-    // enhancement issue for the data south of 56S covers that).
-    it('has no MSA south of 56S and from 75N (characterization)', () => {
-        expect(msa.getMSA({lat: -56, lon: 10})).toBe(sector(-56, 10));
-        expect(msa.getMSA({lat: -56.01, lon: 10})).toBeNull();
-        expect(msa.getMSA({lat: 74.99, lon: 10})).toBe(sector(74, 10));
-        expect(msa.getMSA({lat: 75, lon: 10})).toBeNull();
+    // KLN 90B 3-1: the unit navigates from 60S to 74N; KLN 90B 3-33, KLN 89 3-59: outside that area the MSA is dashed,
+    // which is null here. The South Sandwich Islands (Montagu at 58.4S 26.4W, 4495 ft) lie in the part the old grid
+    // lacked: their sector is neither dashes nor open water
+    it('has an MSA from 60S to 74N and none beyond (#196)', () => {
+        expect(msa.getMSA({lat: -60, lon: 10})).toBe(1000);
+        expect(msa.getMSA({lat: -60.01, lon: 10})).toBeNull();
+        expect(msa.getMSA({lat: 73.99, lon: -40.5})).toBe(sector(73, -41));
+        expect(msa.getMSA({lat: 74, lon: -40.5})).toBeNull();
+        expect(msa.getMSA({lat: -58.5, lon: -26.5})).toBeGreaterThanOrEqual(5500);
     });
 
     // 3-33: 180E and 180W are the same meridian, so a position on it lies in the sector from 180W (column 0) by the
-    // north-east rule above. The file has a 361st column, all 1000 ft, which the service read for lon = 180 exactly.
-    // At 17S the two differ (Fiji).
+    // north-east rule above. The old file had a 361st column, all 1000 ft,
+    // which the service read for lon = 180 exactly; the file of #196 has none. The sector from 17S 180W is Fiji's.
     it('gives the sector from 180W for a position on the date line at 180E (#182)', () => {
         expect(msa.getMSA({lat: -16.5, lon: 180})).toBe(sector(-17, -180));
     });
@@ -126,9 +127,9 @@ describe('MSA.getMSA', () => {
         expect(msa.getMSA({lat: 47 + 4.9 / 60, lon: 8.5})).toBe(sector(46, 8));
     });
 
-    // 3-33: the sibling of the test above: the two columns differ at 17S, and 179.5W reads column 0
+    // 3-33: the sibling of the test above: 179.5W reads column 0, which differs from the last column, from 179E
     it('reads the sector from 180W just east of the date line (sibling of #182, 3-33)', () => {
-        expect(sector(-17, -180)).not.toBe(GRID[-17 + 56][360]);
+        expect(sector(-17, -180)).not.toBe(sector(-17, 179));
         expect(msa.getMSA({lat: -16.5, lon: -179.5})).toBe(sector(-17, -180));
     });
 });
@@ -200,7 +201,7 @@ describe('MSA.getMSAFromTo (the ESA of one leg)', () => {
 
     // characterization: a leg with an end outside the grid has no ESA (dashes), because one sample is undefined
     it('has no ESA for a leg that starts outside the grid (characterization)', () => {
-        expect(msa.getMSAFromTo({lat: -57, lon: 10}, {lat: -55, lon: 10})).toBeNull();
+        expect(msa.getMSAFromTo({lat: -61, lon: 10}, {lat: -59, lon: 10})).toBeNull();
     });
 });
 
@@ -225,7 +226,7 @@ describe('MSA.getMSAForRoute', () => {
 
     // characterization: a leg outside the grid makes the whole route's ESA null
     it('returns null when a leg is outside the grid (characterization)', () => {
-        const p = {lat: -57, lon: 10};
+        const p = {lat: -61, lon: 10};
         expect(msa.getMSAForRoute([{lat: 46.5, lon: 7.5}, {lat: 46.5, lon: 7.5}, p, {...p}])).toBeNull();
     });
 });

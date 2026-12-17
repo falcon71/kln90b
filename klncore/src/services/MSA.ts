@@ -33,24 +33,37 @@ export function legLatitudeRange(coord0: LatLonInterface, coord1: LatLonInterfac
 }
 
 /**
- * 3-33
- * Since the sim does not expose MSAs, we have to rely on our own data. The data was generated using a DEM and
- * does not account for obstacles.
+ * The grid of assets/msa.json: rows[i][j] is the 1-degree cell whose south edge is south + i and whose west edge is
+ * west + j, in hundreds of feet. The file's header also holds its license, which must stay with the data (#196).
+ */
+export interface MsaGrid {
+    readonly south: number;
+    readonly north: number;
+    readonly west: number;
+    readonly rows: number[][];
+}
+
+/**
+ * KLN 90B 3-33, KLN 89 3-59
+ * Since the sim does not expose MSAs, we have to rely on our own data: a Grid MORA from the open terrain and obstacle
+ * data of https://github.com/falcon71/msa-generator, for flight simulation only. It covers the units' navigation area
+ * from 60S to 74N (KLN 90B 3-1, #196); outside it there is no MSA.
  */
 export class MSA {
 
-    private msaTable: number[][] | undefined;
+    private grid: MsaGrid | undefined;
     private GEOPOINTCACHE: GeoPoint = new GeoPoint(0, 0);
     private readonly PATH = new GeoCircle(new Float64Array(3), 0);
     private readonly GRID_LINE = new GeoCircle(new Float64Array(3), 0);
     private readonly CROSSINGS = [new Float64Array(3), new Float64Array(3)];
 
     public getMSA(coord: LatLonInterface): Feet | null {
-        if (coord.lat >= 75 || coord.lat < -56) {
+        const grid = this.grid!;
+        if (coord.lat >= grid.north || coord.lat < grid.south) {
             return null;
         }
-        const latTable = this.msaTable![Math.floor(coord.lat) + 56];
-        return latTable[(Math.floor(coord.lon) + 180) % 360]; //180E is 180W, the file's 361st column is only a filler
+        const row = grid.rows[Math.floor(coord.lat) - grid.south];
+        return row[(Math.floor(coord.lon) - grid.west) % 360] * 100; //180E is 180W
     }
 
     /**
@@ -126,7 +139,7 @@ export class MSA {
             request.onreadystatechange = () => {
                 if (request.readyState === XMLHttpRequest.DONE) {
                     if (request.status === 200) {
-                        this.msaTable = JSON.parse(request.responseText);
+                        this.grid = JSON.parse(request.responseText);
                         resolve();
                     } else {
                         reject(`Could not initialize msa table: ${request.status}`);

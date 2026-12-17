@@ -30,6 +30,8 @@ support, to see what already exists,** and add a line when something moves in.
   flies them. `testing/nav/fakeNav.ts` runs the navigation engine (`NavCalculator` and `ModeController` over a
   `NavState`) without a unit: a stub GPS (`StubGps`) the test moves, the recorded outputs (`RecordingNavOutputs`) and an
   empty FPL 0 of the sizes its option `sizes` names (the KLN 89's 20 and 35 by default), ticked by the test.
+  `testing/nav/msaGrid.ts` gives an `MSA` service over a test grid of named 1-degree cells (`msaOf`), or puts one into a
+  booted unit's (`setMsaSectors`), so that a test does not depend on the shipped data.
   `testing/navdata/procedures.ts` builds SIDs, STARs and approaches that the core's `SidStar` conversion accepts,
   and airports that carry them (`withProcedures`); kln90b/test/README.md, "Procedures", has its use. Its own test,
   `test/unit/testing/procedures.test.ts`, converts through `SidStar` and moved from the KLN 90B with it, as did the
@@ -243,7 +245,9 @@ support, to see what already exists,** and add a line when something moves in.
 - `services/MSA.ts`: the minimum safe altitude of a position and the ESA of a leg or a route, from the one degree grid
   `assets/msa.json` (KLN 90B 3-33, KLN 89 3-33). `init(basePath)` loads `coui://<basePath>/Assets/msa.json`; both units
   ship the file there, beside the ephemeris file, through the rollup plugin `copyMsa` of `tools/msaAsset.mts`
-  (`MSA_SOURCE` is the file's path). `testing/sim/FakeXhr.ts` serves it from `assets/`, not from a unit's resources.
+  (`MSA_SOURCE` is the file's path). The file comes
+  from https://github.com/falcon71/msa-generator and is copied here unchanged, because its header holds the license
+  (ODbL 1.0) and the notices that must stay with the data; the READMEs repeat them (#196). `testing/sim/FakeXhr.ts` serves it from `assets/`, not from a unit's resources.
 - **The flight plan mirror and the EFB route** (`services/`; moved from the KLN 90B in session 21 of the KLN 89, whose
   design, `kln89/docs/superpowers/specs/2026-12-12-session-21-efb-mirror-design.md`, has the cuts). Each unit passes
   its difference; the KLN 90B's public contract (`kln90b/CLAUDE.md`) rests on them:

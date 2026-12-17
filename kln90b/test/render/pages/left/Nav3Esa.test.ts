@@ -12,9 +12,9 @@ import {activeIdent} from '../../../harness/readers';
 // FPL 0 to the destination. Except for the test of the route part, all waypoints and the aircraft lie in the one sector
 // from 47N 8E, so the expected ESA is that sector's value whatever the leg sampling does (#97, the 40 NM sampling gap).
 // The values are read from the shipped grid.
-const GRID: number[][] = JSON.parse(readFileSync(MSA_SOURCE, 'utf-8'));
-const SECTOR_47N_8E = GRID[47 + 56][8 + 180];
-const SECTOR_46N_8E = GRID[46 + 56][8 + 180];
+const GRID: number[][] = JSON.parse(readFileSync(MSA_SOURCE, 'utf-8')).rows; // hundreds of feet, from 60S 180W
+const SECTOR_47N_8E = GRID[47 + 60][8 + 180] * 100;
+const SECTOR_46N_8E = GRID[46 + 60][8 + 180] * 100;
 
 async function nav3Esa(legs: ReturnType<typeof airport>[], position: { lat: number, lon: number }) {
     const unit = await bootUnit({facilities: legs, position, storage: savedFlightplan(0, legs)});

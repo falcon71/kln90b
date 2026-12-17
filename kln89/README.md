@@ -91,3 +91,16 @@ information.
 ## License
 
 This project is licensed under The GNU Lesser General Public License v3.0.
+
+### Minimum safe altitude data
+
+The minimum safe altitudes ([msa.json](../klncore/assets/msa.json)) are **for flight simulation only, not for real-world navigation**. They are
+derived from open elevation and obstacle data by the [MSA generator](https://github.com/falcon71/msa-generator) and are
+not validated aeronautical data. The file is not under the LGPL but under the
+[Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Its notices:
+
+- © OpenStreetMap contributors (ODbL 1.0)
+- produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved
+- produced using Copernicus WorldDEM™-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved
+- The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30
+- The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM™-90

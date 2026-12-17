@@ -48,7 +48,7 @@ describe('TRI 2 page (characterization)', () => {
         expect(unit.errors).toEqual([]);
         expect(Screen.read().half('L')).toMatchInlineSnapshot(`
           "P.POS-KBBB 
-          ESA 11400ft
+          ESA 11800ft
           R-ONE      
            REST      
                      
