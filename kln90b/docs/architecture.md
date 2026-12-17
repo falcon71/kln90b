@@ -1491,7 +1491,7 @@ in `data/navdata/ProcedureTexts.ts`):
 - `AltAlert` keeps its state (armed, reaching, reached, and the SEL it belongs to) in `memory.navPage`, so a power-on
   resets it. A SEL of 0 means no altitude selected, and the alert stays silent (#518). ALERT OFF resets it to armed, so
   switching it on again starts as a new SEL does; a lost altitude input keeps it (#519).
-- `MSA` (in `klncore/src/services`) is a lat/lon 1-degree grid from `Assets/msa.json` (the file is `klncore/assets/msa.json`, shipped by the build) (Grid MORA from open terrain and obstacle data, 60° S to 74° N; the file's header gives the bounds and the license, the values are hundreds of feet); `getMSAForRoute` gives the ESA.
+- `MSA` (in `klncore/src/services`) is a lat/lon 1-degree grid from `Assets/msa.json` (the file is `klncore/assets/msa.json`, shipped by the build) (Grid MORA from open terrain and obstacle data, 60° S to 74° N; the file's header gives the bounds and the license, the values are hundreds of feet). `getMSA` gives the highest cell within about 5 NM north, south, east and west; `getMSAFromTo` walks a leg as the KLN 89 trainer does, its sampling slip included (#597, [contents.md](../../klncore/docs/contents.md)); `getMSAForRoute` is the highest of the legs.
 - `Timers` keeps the flight timer (GS > 30 kt or power-on, depending on the `flightTimer` setting) and the persisted
   `totalTime`.
 

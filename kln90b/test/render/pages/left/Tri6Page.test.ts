@@ -16,11 +16,10 @@ describe('TRI 6 page (characterization)', () => {
         await unit.panel.selectPage('L', 'TRI 6');
         await vi.advanceTimersByTimeAsync(2000); // The airspace search is asynchronous
         expect(unit.errors).toEqual([]);
-        // The leg from ABC (47.5N 8.9E) to KBBB (48.2N 9.2E) crosses 9E at 47.73N into the sector from 47N 9E
-        // (11600), which the 40 NM steps of the service used to miss (#181)
+        // KAAA lies on the corner 47N 8E, so its MSA is the highest of the four sectors there: 46N 7E, 17300 ft (#597)
         expect(Screen.read().half('L')).toMatchInlineSnapshot(`
           "FP 0       
-          ESA 12100ft
+          ESA 17300ft
                      
                      
                      

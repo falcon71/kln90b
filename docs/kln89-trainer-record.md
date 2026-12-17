@@ -3045,3 +3045,34 @@ VOR-A's transition STE.
 - **Without a default** a single CLR closes the page.
 - **With the cursor off** CLR has no effect.
 - Outcome: the KLN 90B follows it (#607); the KLN 89 did so already.
+
+**2026-12-17, how far the ESA reaches (#597)** (ten trips between airports and VORs on CAL 1, read dot by dot, and a reading
+of the trainer's program; the original data base, the VM was not started, stopped, reset or paused; screenshots in the
+maintainer's library, `2026-12-17/esa-reach/`)
+- **The MSA in the program** (high): the highest Grid MORA cell that reaches into ±0.083183° of latitude (4.99 NM) and that
+  divided by the cosine of the latitude in longitude. It explains the edge of 2026-10-26 between 6.99' and 7.00'.
+- **The ESA of a leg is the highest of that boxed MSA at sample points** (high): both ends, each crossing of a
+  whole-degree parallel and meridian, and after each crossing the point of the line closest to the next cell corner. A leg
+  of 5 degrees or more (latitude plus longitude) is first cut into pieces along its great circle.
+- **A slip in the program** (high): where latitude or longitude falls along the walk, the corner is taken one degree too
+  far. The sample can lie beyond the end of the leg, or miss a cell within reach.
+- A model of the routine, run on the trainer's own grid before the trips were entered, gave the screen's value ten times
+  out of ten. In feet, with "reach" for the highest boxed MSA anywhere along the leg and "crossed" for the crossed cells
+  alone:
+
+  | Trip | CAL 1 | Model | Reach | Crossed |
+  |---|---|---|---|---|
+  | KVOK to Y72 | 4200 | 4200 | 4200 | 3300 |
+  | KIMT to Y55 | 4500 | 4500 | 4500 | 3400 |
+  | 45C to KOSH | 3700 | 3700 | 3700 | 2800 |
+  | KMWC to KENW, and KENW to KMWC | 3500 | 3500 | 2900 | 2800 |
+  | KPWK to C81 | 3500 | 3500 | 2700 | 2700 |
+  | OBK to GRB | 3500 | 3500 | 3200 | 3200 |
+  | KRAC to KUES | 2800 | 2800 | 2900 | 2800 |
+  | KMNM to 92C | 3200 | 3200 | 3400 | 3200 |
+  | 58C to 61C | 2800 | 2800 | 3400 | 2800 |
+
+- This settles the open point of 2026-12-13: `ESA 3500'` from OBK to GRB is the slip, which reads near 41° N, south of OBK.
+- Not checked on screen: a leg over the date line. In the program the MSA there would take a whole row around the earth.
+- Outcome (the maintainer, 2026-12-17): both units copy the routine, the slip included; the date line is not copied.
+- Left behind: running on CAL 1 with OBK to GRB, the position and the plans untouched.

@@ -1,8 +1,9 @@
 /// <reference types="node" />
-import {beforeAll, describe, expect, it} from 'vitest';
+import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {readFileSync} from 'node:fs';
-import {GeoCircle, GeoPoint} from '@microsoft/msfs-sdk';
-import {legLatitudeRange, MSA, MsaGrid} from '../../../src/services/MSA';
+import {LatLonInterface} from '@microsoft/msfs-sdk';
+import {MSA, MsaGrid} from '../../../src/services/MSA';
+import {msaOf} from '../../../testing/nav/msaGrid';
 import {installFakeXhr} from '../../../testing/sim/FakeXhr';
 import {MSA_SOURCE} from '../../../tools/msaAsset.mjs';
 import {distanceNm, pointFrom} from '../../../testing/flight/geo';
@@ -57,6 +58,29 @@ beforeAll(async () => {
     await msa.init(BASE_PATH);
 });
 
+describe('MSA.init', () => {
+    // The boot shows its error page for a load that fails
+    it('rejects when the file cannot be loaded', async () => {
+        const missing = class {
+            static readonly DONE = 4;
+            readonly readyState = 4;
+            readonly status = 404;
+            readonly responseText = '{}';
+            onreadystatechange: (() => void) | null = null;
+            open(): void {}
+            send(): void {
+                this.onreadystatechange!();
+            }
+        };
+        vi.stubGlobal('XMLHttpRequest', missing);
+        try {
+            await expect(new MSA().init(BASE_PATH)).rejects.toContain('404');
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+});
+
 describe('MSA grid file (characterization of the shipped data)', () => {
     // Anchors the layout of the file on two summits, independent of the service: the highest sector of the whole grid
     // is the one of Mount Everest (27.99N 86.93E, 29032 ft), and the highest sector of the Andes block around
@@ -86,18 +110,17 @@ describe('MSA.getMSA', () => {
         expect(msa.getMSA({lat: -32.65, lon: -70.01})).toBe(sector(-33, -71));
     });
 
-    // 3-33: sectors are one degree: just south of 47N lies the sector from 46N, which differs from the one from 47N
-    it('changes sector at a whole degree of latitude and longitude (3-33)', () => {
-        expect(sector(46, 8)).not.toBe(sector(47, 8));
-        expect(sector(47, 7)).not.toBe(sector(47, 8));
-        expect(msa.getMSA({lat: 46.9999, lon: 8.5})).toBe(sector(46, 8));
-        expect(msa.getMSA({lat: 47.0001, lon: 8.5})).toBe(sector(47, 8));
-        expect(msa.getMSA({lat: 47.5, lon: 7.9999})).toBe(sector(47, 7));
+    // 3-33: sectors are one degree: the middles of the sectors from 46N 8E, 47N 8E and 47N 7E read three values
+    it('gives the sector of a position in the middle of it (3-33)', () => {
+        expect(new Set([sector(46, 8), sector(47, 8), sector(47, 7)]).size).toBe(3);
+        expect(msa.getMSA({lat: 46.5, lon: 8.5})).toBe(sector(46, 8));
+        expect(msa.getMSA({lat: 47.5, lon: 8.5})).toBe(sector(47, 8));
+        expect(msa.getMSA({lat: 47.5, lon: 7.5})).toBe(sector(47, 7));
     });
 
-    // characterization: a position exactly on a whole degree belongs to the sector north and east of it
-    it('puts a position on a sector corner into the sector north-east of it (characterization)', () => {
-        expect(msa.getMSA({lat: 47, lon: 8})).toBe(sector(47, 8));
+    // KLN 89 trainer, 2026-12-13 (#597): the reach of 5 NM takes in all four sectors at a corner
+    it('gives the highest of the four sectors at a corner (#597)', () => {
+        expect(msa.getMSA({lat: 47, lon: 8})).toBe(Math.max(sector(47, 8), sector(46, 8), sector(47, 7), sector(46, 7)));
     });
 
     // KLN 90B 3-1: the unit navigates from 60S to 74N; KLN 90B 3-33, KLN 89 3-59: outside that area the MSA is dashed,
@@ -111,26 +134,66 @@ describe('MSA.getMSA', () => {
         expect(msa.getMSA({lat: -58.5, lon: -26.5})).toBeGreaterThanOrEqual(5500);
     });
 
-    // 3-33: 180E and 180W are the same meridian, so a position on it lies in the sector from 180W (column 0) by the
-    // north-east rule above. The old file had a 361st column, all 1000 ft,
-    // which the service read for lon = 180 exactly; the file of #196 has none. The sector from 17S 180W is Fiji's.
-    it('gives the sector from 180W for a position on the date line at 180E (#182)', () => {
-        expect(msa.getMSA({lat: -16.5, lon: 180})).toBe(sector(-17, -180));
-    });
-
-    // KLN 89 trainer, 2026-12-13 (#597): ALT 1 shows the highest cell that reaches into a box of 5 NM north, south,
-    // east and west of the position; 4.90 NM beside a higher cell read it, 5.10 NM read the own cell. 47.0817N lies
-    // 4.9 NM north of the higher sector from 46N 8E, inside the sector from 47N 8E; 47.085N lies 5.1 NM north of it.
-    it.fails('gives the higher sector 4.9 NM south of the position, not its own (#597)', () => {
-        expect(sector(46, 8)).toBeGreaterThan(sector(47, 8));
-        expect(msa.getMSA({lat: 47 + 5.1 / 60, lon: 8.5})).toBe(sector(47, 8));
-        expect(msa.getMSA({lat: 47 + 4.9 / 60, lon: 8.5})).toBe(sector(46, 8));
+    // 180E and 180W are the same meridian. The old file had a 361st column, all 1000 ft, which the service read for
+    // lon = 180 exactly (#182); the file of #196 has none, and the reach of 5 NM takes in the sectors on both sides (Fiji)
+    it('gives the higher of the sectors on both sides for a position on the date line at 180E (#182, #597)', () => {
+        expect(msa.getMSA({lat: -16.5, lon: 180})).toBe(Math.max(sector(-17, -180), sector(-17, 179)));
     });
 
     // 3-33: the sibling of the test above: 179.5W reads column 0, which differs from the last column, from 179E
     it('reads the sector from 180W just east of the date line (sibling of #182, 3-33)', () => {
         expect(sector(-17, -180)).not.toBe(sector(-17, 179));
         expect(msa.getMSA({lat: -16.5, lon: -179.5})).toBe(sector(-17, -180));
+    });
+});
+
+// KLN 89 trainer, ALT 1, 2026-12-13 and 2026-10-26 (docs/kln89-trainer-record.md): the MSA is the highest cell within about
+// 5 NM north, south, east and west, a box and not a circle. The values around N44 W86 are the trainer's readings there
+describe('MSA.getMSA reaches 5 NM around the position (#597)', () => {
+    const trainer = msaOf({'44/-86': 4100, '43/-86': 2900, '43/-85': 2900, '44/-85': 3400, '44/-87': 2600});
+
+    it.each([
+        ['4.90 NM south of the higher cell', 43 + 55.10 / 60, -85.5, 4100],
+        ['5.10 NM south of it', 43 + 54.90 / 60, -85.5, 2900],
+        ['4 NM south and 4 NM east of its corner', 43 + 56 / 60, -(84 + 54.44 / 60), 4100],
+        ['4.9 NM south and 4.9 NM east of its corner, outside a circle of 5 NM', 43 + 55.10 / 60, -(84 + 53.20 / 60), 4100],
+        ['6.99 minutes of longitude west of it', 44.5, -(86 + 6.99 / 60), 4100],
+        ['7.00 minutes of longitude west of it', 44.5, -(86 + 7.00 / 60), 2600],
+    ])('%s', (_name, lat, lon, expected) => {
+        expect(trainer.getMSA({lat, lon})).toBe(expected);
+    });
+
+    it('reaches north and east as it does south and west', () => {
+        const north = msaOf({'10/20': 5000});
+        expect(north.getMSA({lat: 9.92, lon: 20.5})).toBe(5000);
+        expect(north.getMSA({lat: 9.91, lon: 20.5})).toBe(1000);
+        expect(north.getMSA({lat: 11.08, lon: 20.5})).toBe(5000);
+        expect(north.getMSA({lat: 11.09, lon: 20.5})).toBe(1000);
+        expect(north.getMSA({lat: 10.5, lon: 19.92})).toBe(5000);
+        expect(north.getMSA({lat: 10.5, lon: 19.91})).toBe(1000);
+        expect(north.getMSA({lat: 10.5, lon: 21.08})).toBe(5000);
+        expect(north.getMSA({lat: 10.5, lon: 21.09})).toBe(1000);
+    });
+
+    it('reaches over the date line from both sides, and no farther', () => {
+        const fiji = msaOf({'-17/-180': 5000, '-18/179': 7000, '-17/0': 9000});
+        expect(fiji.getMSA({lat: -16.5, lon: 179.95})).toBe(5000);
+        expect(fiji.getMSA({lat: -16.5, lon: 179.8})).toBe(1000);
+        expect(fiji.getMSA({lat: -17.5, lon: -179.95})).toBe(7000);
+        expect(fiji.getMSA({lat: -17.5, lon: -179.8})).toBe(1000);
+    });
+
+    it('gives no MSA for a position that is not a number', () => {
+        expect(msaOf({}).getMSA({lat: NaN, lon: 10})).toBeNull();
+        expect(msaOf({}).getMSA({lat: 10, lon: NaN})).toBeNull();
+    });
+
+    it('does not count what lies beyond the coverage', () => {
+        const edges = msaOf({'-60/10': 2000, '73/10': 3000});
+        expect(edges.getMSA({lat: -59.95, lon: 10.5})).toBe(2000);
+        expect(edges.getMSA({lat: 73.95, lon: 10.5})).toBe(3000);
+        expect(edges.getMSA({lat: 74, lon: 10.5})).toBeNull();
+        expect(edges.getMSA({lat: -60.01, lon: 10.5})).toBeNull();
     });
 });
 
@@ -177,24 +240,12 @@ describe('MSA.getMSAFromTo (the ESA of one leg)', () => {
         expect(msa.getMSAFromTo(p, {...p})).toBe(sector(46, 7));
     });
 
-    // characterization (the corner rule of MSA.getMSA): the leg runs south-west from the corner 42N 11E and lies in the
-    // sector from 41N 10E after its start, which belongs to the sector from 42N 11E like a position there. A start
-    // read as a point offset along the leg can round to the other side of the grid lines and miss that sector (#181)
-    it('counts the sector of a start on a corner of sectors (characterization, #181)', () => {
-        expect(sector(42, 11)).toBeGreaterThan(sector(41, 10));
-        expect(msa.getMSAFromTo({lat: 42, lon: 11}, {lat: 41.6, lon: 10.7})).toBe(sector(42, 11));
-    });
-
-    // characterization (the corner rule of MSA.getMSA): the leg between 45.6N 10.7E and the corner 46N 11E lies in the
-    // sector from 45N 10E except for the corner, which belongs to the sector from 46N 11E. The grid lines through the
-    // corner cross the leg at the corner itself; a cut there would leave a piece of no length whose middle rounds to
-    // either side of the grid lines, into the higher sector from 46N 10E or from 45N 11E, which the leg never enters.
-    // Flown both ways, so the corner is once the end and once the start (#181)
-    it('counts no sector beside an end on a corner of sectors (characterization, #181)', () => {
+    // KLN 89 trainer, 2026-12-17 (#597): the ends read their MSA, which at a corner is the highest of four sectors
+    it('counts the four sectors at an end on a corner (#597)', () => {
         const corner = {lat: 46, lon: 11};
         const other = {lat: 45.6, lon: 10.7};
-        const expected = Math.max(sector(45, 10), sector(46, 11));
-        expect(Math.max(sector(46, 10), sector(45, 11))).toBeGreaterThan(expected);
+        const expected = Math.max(sector(45, 10), sector(46, 11), sector(46, 10), sector(45, 11));
+        expect(expected).toBeGreaterThan(Math.max(sector(45, 10), sector(46, 11)));
         expect(msa.getMSAFromTo(other, corner)).toBe(expected);
         expect(msa.getMSAFromTo(corner, other)).toBe(expected);
     });
@@ -206,16 +257,14 @@ describe('MSA.getMSAFromTo (the ESA of one leg)', () => {
 });
 
 describe('MSA.getMSAForRoute', () => {
-    // 3-33: the ESA along the route is the highest MSA of its legs. The route is A, B, B: a leg of about 13 NM from A
-    // in the sector from 47N 7E to B in the higher sector from 46N 8E, then a leg without length at B. Under 40 NM the
-    // first leg is sampled at its start only (the gap of the pin above), so neither that gap nor #97 decides the
-    // result: the second leg brings B's sector in.
+    // 3-33: the ESA along the route is the highest MSA of its legs. The route is A, B, B: from A in the sector from 47N 8E
+    // to B in the higher sector from 46N 8E, then a leg without length at B (#8)
     it('gives the highest MSA of its legs (3-33)', () => {
-        const a = {lat: 47.1, lon: 7.9};
-        const b = {lat: 46.9, lon: 8.1};
-        expect(distanceNm(a, b)).toBeLessThan(40);
-        expect(sector(46, 8)).toBeGreaterThan(sector(47, 7));
+        const a = {lat: 47.2, lon: 8.4};
+        const b = {lat: 46.8, lon: 8.5};
+        expect(sector(46, 8)).toBeGreaterThan(sector(47, 8));
         expect(msa.getMSAForRoute([a, b, {...b}])).toBe(sector(46, 8));
+        expect(msa.getMSAForRoute([a, {...a}])).toBe(sector(47, 8));
     });
 
     // characterization: a route of one waypoint has no legs; the service returns 0, not null. NAV 3 reads 0 as "no
@@ -231,64 +280,113 @@ describe('MSA.getMSAForRoute', () => {
     });
 });
 
-describe('legLatitudeRange', () => {
-    // The great circle through 60N 0E and 60N 40E peaks halfway, at 20E: atan(tan 60 / cos 20) = 61.52 degrees
-    it('reaches the vertex of a leg along a parallel', () => {
-        const [min, max] = legLatitudeRange({lat: 60, lon: 0}, {lat: 60, lon: 40});
-        expect(min).toBeCloseTo(60, 6);
-        expect(max).toBeCloseTo(61.52, 2);
-    });
-
-    it('reaches the southern vertex in the southern hemisphere', () => {
-        const [min, max] = legLatitudeRange({lat: -60, lon: 0}, {lat: -60, lon: 40});
-        expect(min).toBeCloseTo(-61.52, 2);
-        expect(max).toBeCloseTo(-60, 6);
-    });
-
-    it('is the range of the end points when the vertex lies outside the leg', () => {
-        const [min, max] = legLatitudeRange({lat: 46, lon: 8}, {lat: 47, lon: 9});
-        expect(min).toBeCloseTo(46, 6);
-        expect(max).toBeCloseTo(47, 6);
-    });
-
-    // The equator is a great circle without a vertex: every point of it is the closest to either pole
-    it('stays on the equator for a leg along it', () => {
-        expect(legLatitudeRange({lat: 0, lon: 10}, {lat: 0, lon: 20})).toEqual([0, 0]);
-    });
-});
-
-/**
- * The independent oracle: the highest MSA of 20000 points along the great circle of the leg. It uses the SDK GeoCircle
- * on purpose: the instrument's path is the SDK great circle, and sampling it densely is independent of the cut logic
- */
-function denseEsa(from: { lat: number, lon: number }, to: { lat: number, lon: number }): number | null {
-    const circle = new GeoCircle(new Float64Array(3), 0).setAsGreatCircle(from, to);
-    const length = new GeoPoint(from.lat, from.lon).distance(to);
-    const p = new GeoPoint(0, 0);
-    let esa: number | null = 0;
-    for (let i = 0; i <= 20000; i++) {
-        circle.offsetDistanceAlong(from, length * i / 20000, p);
-        const m = msa.getMSA(p);
-        esa = m === null || esa === null ? null : Math.max(esa, m);
+/** The cells whose value decides the ESA of a leg: one cell at a time is the only high one of a test grid */
+function cellsRead(from: LatLonInterface, to: LatLonInterface): string {
+    const service = msaOf({});
+    const rows = (service as unknown as { grid: MsaGrid }).grid.rows;
+    const read: string[] = [];
+    for (let i = 0; i < rows.length; i++) {
+        for (let j = 0; j < rows[i].length; j++) {
+            rows[i][j] = 90;
+            if (service.getMSAFromTo(from, to) === 9000) {
+                read.push(`${i - 60}/${j - 180}`);
+            }
+            rows[i][j] = 10;
+        }
     }
-    return esa;
+    return read.join(' ');
 }
 
-describe('MSA.getMSAFromTo against a dense sampling of the leg (3-33, #181)', () => {
+// The expected cells come from a model of the KLN 89 trainer's routine, written from its program in another language. The
+// model gave the ESA the trainer shows on CAL 1 for ten trips out of ten (2026-12-17, docs/kln89-trainer-record.md); the
+// first four legs are trips of that check. Where a latitude or longitude falls along the walk the routine looks one degree
+// too far; that slip is copied on purpose (the maintainer, 2026-12-17)
+describe('MSA.getMSAFromTo reads the cells the KLN 89 trainer reads (#597)', () => {
     it.each([
-        ['30 NM south from 47.2N 8.5E', {lat: 47.2, lon: 8.5}, pointFrom({lat: 47.2, lon: 8.5}, 180, 30)],
-        ['along 46.5N from 5.5E to 9.5E', {lat: 46.5, lon: 5.5}, {lat: 46.5, lon: 9.5}],
-        ['60N 0E to 60N 40E over the vertex', {lat: 60, lon: 0}, {lat: 60, lon: 40}],
-        ['diagonal 45.1N 6.9E to 47.9N 10.1E', {lat: 45.1, lon: 6.9}, {lat: 47.9, lon: 10.1}],
-        ['across the date line at 52N', {lat: 52, lon: 175}, {lat: 53, lon: -170}],
-        ['ABC to KBBB of the TRI 6 world', {lat: 47.5, lon: 8.9}, {lat: 48.2, lon: 9.2}],
-        // The piece from the start to the cut at 8E runs from the sector from 44N 7E (14500) across 45N into the higher
-        // one from 45N 7E (17100); the middle of that piece lies south of 45N, so only the cut at 45N finds 17100
-        ['44.3N 7.3E to 45.5N 8.1E across a parallel off the middle of its piece', {lat: 44.3, lon: 7.3}, {lat: 45.5, lon: 8.1}],
-        ['35.9N 3.1E to 35.95N 15.1E over its vertex north of both ends', {lat: 35.9, lon: 3.1}, {lat: 35.95, lon: 15.1}],
-        ['35.9N 42E to 35.95N 53.9E, ending past a whole meridian', {lat: 35.9, lon: 42}, {lat: 35.95, lon: 53.9}],
-        ['35.9N 105.4E to 35.95N 130.4E, starting before a whole meridian', {lat: 35.9, lon: 105.4}, {lat: 35.95, lon: 130.4}],
-    ])('gives the highest sector of %s (3-33, #181)', (_name, from, to) => {
-        expect(msa.getMSAFromTo(from, to)).toBe(denseEsa(from, to));
+        ['KMWC to KENW, the slip reads 41/-88 (trainer 3500 ft)', {lat: 43.111, lon: -88.034}, {lat: 42.596, lon: -87.928},
+            '40/-88 41/-88 42/-89 42/-88 43/-89 43/-88'],
+        ['58C to 61C, the slip misses 43/-90 (trainer 2800 ft, not 3400)', {lat: 42.873, lon: -89.076}, {lat: 42.963, lon: -88.818},
+            '42/-90 42/-89 43/-89'],
+        ['KVOK to Y72, the cell north within 5 NM (trainer 4200 ft)', {lat: 43.933, lon: -90.267}, {lat: 43.975, lon: -90.483},
+            '43/-91 44/-91'],
+        ['OBK to GRB, the slip reads 41/-88 (trainer 3500 ft)', {lat: 42.224, lon: -87.952}, {lat: 44.555, lon: -88.195},
+            '40/-88 41/-88 42/-89 42/-88 43/-89 43/-88 44/-89'],
+        ['north-east', {lat: 44.3, lon: 7.3}, {lat: 45.5, lon: 8.1},
+            '44/7 45/7 45/8'],
+        ['south-west, the same leg back', {lat: 45.5, lon: 8.1}, {lat: 44.3, lon: 7.3},
+            '44/7 45/7 45/8'],
+        ['south-east', {lat: 45.4, lon: 7.2}, {lat: 44.2, lon: 8.6},
+            '43/8 44/7 44/8 45/7'],
+        ['steep south-east', {lat: 46.7, lon: 7.8}, {lat: 43.6, lon: 8.4},
+            '43/8 44/8 45/7 45/8 46/7 46/8'],
+        ['shallow south-east', {lat: 45.15, lon: 5.3}, {lat: 44.85, lon: 9.4},
+            '44/6 44/7 44/8 44/9 45/5 45/6 45/7 45/8'],
+        ['due south', {lat: 47.2, lon: 8.5}, {lat: 46.7, lon: 8.5},
+            '46/8 47/8'],
+        ['due west', {lat: 46.5, lon: 9.5}, {lat: 46.5, lon: 5.5},
+            '46/5 46/6 46/7 46/8 46/9'],
+        ['southern and western', {lat: -32.3, lon: -71.6}, {lat: -33.4, lon: -70.2},
+            '-34/-71 -33/-72 -33/-71'],
+        ['over the equator and Greenwich', {lat: -0.6, lon: -0.7}, {lat: 0.8, lon: 1.3},
+            '-1/-1 -1/0 0/-1 0/0 0/1'],
+        ['long, over its vertex', {lat: 60.2, lon: 0.3}, {lat: 60.2, lon: 40.3},
+            '60/0 60/1 60/2 60/3 60/4 60/5 60/6 60/7 60/33 60/34 60/35 60/36 60/37 60/38 60/39 60/40 61/5 61/6 61/7 61/8 61/9 61/10 61/11 61/12 61/13 61/14 61/15 61/16 61/17 61/18 61/19 61/20 61/21 61/22 61/23 61/24 61/25 61/26 61/27 61/28 61/29 61/30 61/31 61/32 61/33 61/34'],
+        ['long, north-west', {lat: 34.1, lon: -118.3}, {lat: 48.3, lon: -135.2},
+            '33/-119 33/-118 34/-120 34/-119 35/-121 35/-120 36/-122 36/-121 36/-120 37/-123 37/-122 37/-121 38/-124 38/-123 38/-122 39/-125 39/-124 39/-123 40/-126 40/-125 41/-127 41/-126 42/-128 42/-127 43/-130 43/-129 43/-128 44/-131 44/-130 44/-129 45/-132 45/-131 46/-134 46/-133 46/-132 47/-135 47/-134 48/-136 48/-135'],
+        ['near the east edge of its sector', {lat: 44.3, lon: 8.9}, {lat: 44.6, lon: 8.91},
+            '44/8 44/9'],
+        ['clear of all edges', {lat: 44.3, lon: 8.5}, {lat: 44.6, lon: 8.6},
+            '44/8'],
+        ['long, due north: one piece', {lat: 58, lon: -79}, {lat: 63, lon: -79},
+            '57/-80 57/-79 58/-80 58/-79 59/-80 59/-79 60/-80 60/-79 61/-80 61/-79 62/-80 62/-79 63/-80 63/-79'],
+        ['a cell only the crossing of a meridian reads', {lat: -36.8626, lon: 5.2477}, {lat: -36.9585, lon: 4.8581},
+            '-38/4 -38/5 -37/4 -37/5'],
+        ['a cell only the point beside a parallel reads', {lat: -17.1034, lon: -58.2409}, {lat: -16.8992, lon: -58.0614},
+            '-18/-59 -18/-58 -17/-59 -17/-58'],
+        ['the slip beside a parallel', {lat: -8.0022, lon: 15.1223}, {lat: -7.8707, lon: 14.9728},
+            '-9/15 -8/14 -8/15'],
+        ['more than ten pieces', {lat: 67.4179, lon: -84.6895}, {lat: 38.9817, lon: -107.725},
+            '38/-108 39/-108 40/-108 40/-107 41/-108 41/-107 42/-107 42/-106 43/-107 43/-106 44/-106 44/-105 45/-106 45/-105 46/-105 46/-104 47/-105 47/-104 48/-104 48/-103 49/-104 49/-103 50/-103 50/-102 51/-103 51/-102 52/-102 52/-101 53/-101 53/-100 54/-101 54/-100 55/-100 55/-99 56/-99 56/-98 57/-98 57/-97 58/-97 58/-96 59/-96 59/-95 60/-96 60/-95 60/-94 61/-94 61/-93 62/-93 62/-92 63/-92 63/-91 63/-90 64/-91 64/-90 64/-89 65/-89 65/-88 65/-87 66/-88 66/-87 66/-86 67/-86 67/-85'],
+        ['almost along a parallel', {lat: -23.2979, lon: 170.0037}, {lat: -23.5335, lon: 169.9475},
+            '-24/169 -24/170 -23/169 -23/170'],
+        ['an end on a whole degree', {lat: 49.9, lon: 99.6}, {lat: 50, lon: 99.7},
+            '49/99 50/99'],
+        ['a cell only the end of a piece reads', {lat: 34.3556, lon: 114.6221}, {lat: 31.7266, lon: 117.4453},
+            '31/117 32/115 32/116 32/117 33/114 33/115 33/116 34/114 34/115'],
+        ['steep and long, in pieces', {lat: 45.4344, lon: -32.9921}, {lat: 32.3419, lon: -33.3986},
+            '32/-34 33/-34 34/-34 35/-34 36/-34 37/-34 38/-34 39/-34 40/-34 41/-34 42/-34 42/-33 43/-34 43/-33 44/-34 44/-33 45/-34 45/-33 46/-34 46/-33'],
+    ])('%s', (_name, from, to, cells) => {
+        expect(cellsRead(from, to)).toBe(cells);
+    });
+
+    it('reads the same cells over the date line as elsewhere, in both directions', () => {
+        const shifted = cellsRead({lat: 51.8, lon: -4.6}, {lat: 53.3, lon: 2.7}); // 180 degrees east of the leg below
+        const there = cellsRead({lat: 51.8, lon: 175.4}, {lat: 53.3, lon: -177.3});
+        const back = cellsRead({lat: 53.3, lon: -177.3}, {lat: 51.8, lon: 175.4});
+        const onTheOtherSide = shifted.split(' ').map(c => c.split('/').map(Number))
+            .map(([lat, lon]) => `${lat}/${lon < 0 ? lon + 180 : lon - 180}`);
+        expect(there.split(' ').sort()).toEqual(onTheOtherSide.sort());
+        expect(there.split(' ')).toContain('52/179');
+        expect(there.split(' ')).toContain('52/-180');
+        expect(back).toBe(there);
+    });
+
+    // KLN 90B 3-33, KLN 89 3-59: dashes outside the coverage. A leg between 73.5N 0E and 73.5N 60E rises to 75.6N
+    it('has no ESA for a leg that leaves the coverage between its ends', () => {
+        expect(msaOf({}).getMSAFromTo({lat: 73.5, lon: 0}, {lat: 73.5, lon: 60})).toBeNull();
+    });
+
+    // The latitude at the meridian of the end, computed again there, rounds to a hair below 60S
+    it('keeps its ESA for a leg that ends on 60S and on a whole meridian', () => {
+        const from = {lat: -57.43483230717117, lon: 92.48953202983157};
+        expect(msaOf({}).getMSAFromTo(from, {lat: -60, lon: 94})).toBe(1000);
+        expect(msaOf({}).getMSAFromTo({lat: -60, lon: 94}, from)).toBe(1000);
+    });
+
+    // South-east from 58.6S 10.9E the slip looks beyond the next parallel, past 60S: that point is no part of the leg
+    it('keeps its ESA where only the slip looks outside the coverage', () => {
+        const from = {lat: -58.6, lon: 10.9};
+        const to = {lat: -59.9, lon: 11.1};
+        expect(msaOf({'-60/11': 3000}).getMSAFromTo(from, to)).toBe(3000);
     });
 });

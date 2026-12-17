@@ -1,35 +1,15 @@
 import {Feet} from "@klncore/data/Units";
-import {GeoCircle, GeoPoint, LatLonInterface} from "@microsoft/msfs-sdk";
-
-/** Crossings closer than this to an end of a leg are the end itself, in great-arc radians (about 6 mm, #181) */
-const END_TOLERANCE = 1e-9;
+import {GeoPoint, LatLonInterface} from "@microsoft/msfs-sdk";
 
 /**
- * Returns the lowest and the highest latitude of the great circle leg from coord0 to coord1: the end points, and the
- * vertex of the great circle where it lies inside the leg (#181)
+ * How far the MSA reaches around a position, in degrees of latitude: 4.99 NM. The value of the KLN 89 trainer's program
+ * (2026-12-17), which its ALT 1 confirms (2026-10-26, 2026-12-13; #597)
  */
-export function legLatitudeRange(coord0: LatLonInterface, coord1: LatLonInterface): [number, number] {
-    let min = Math.min(coord0.lat, coord1.lat);
-    let max = Math.max(coord0.lat, coord1.lat);
-    const path = new GeoCircle(new Float64Array(3), 0).setAsGreatCircle(coord0, coord1);
-    const length = new GeoPoint(coord0.lat, coord0.lon).distance(coord1);
-    const n = path.center;
-    const k = Math.sqrt(1 - n[2] * n[2]); // the cosine of the latitude of the circle's pole
-    if (k > 1e-9) {
-        //the northern vertex is the point of the circle closest to the north pole, the southern one its antipode
-        const north = new Float64Array([-n[2] * n[0] / k, -n[2] * n[1] / k, k]);
-        const south = new Float64Array([-north[0], -north[1], -north[2]]);
-        const vertexLat = Math.asin(k) * Avionics.Utils.RAD2DEG;
-        const alongNorth = path.distanceAlong(coord0, north, 1e-9);
-        if (alongNorth > 0 && alongNorth < length) {
-            max = Math.max(max, vertexLat);
-        }
-        const alongSouth = path.distanceAlong(coord0, south, 1e-9);
-        if (alongSouth > 0 && alongSouth < length) {
-            min = Math.min(min, -vertexLat);
-        }
-    }
-    return [min, max];
+const REACH = 0.083183;
+
+/** The difference of two longitudes in degrees, the short way round */
+function shortWay(dLon: number): number {
+    return dLon > 180 ? dLon - 360 : dLon < -180 ? dLon + 360 : dLon;
 }
 
 /**
@@ -52,73 +32,143 @@ export interface MsaGrid {
 export class MSA {
 
     private grid: MsaGrid | undefined;
-    private GEOPOINTCACHE: GeoPoint = new GeoPoint(0, 0);
-    private readonly PATH = new GeoCircle(new Float64Array(3), 0);
-    private readonly GRID_LINE = new GeoCircle(new Float64Array(3), 0);
-    private readonly CROSSINGS = [new Float64Array(3), new Float64Array(3)];
 
+    /** The highest MSA of the leg being walked, null once the leg has left the grid */
+    private walked: Feet | null = 0;
+
+    /**
+     * KLN 90B 3-33, KLN 89 3-59; the KLN 89 trainer (2026-12-13, #597): the MSA is the highest cell that reaches into a box
+     * of REACH north, south, east and west of the position. Null outside the grid; rows beyond its edge do not count.
+     */
     public getMSA(coord: LatLonInterface): Feet | null {
+        return this.boxed(coord.lat, coord.lon);
+    }
+
+    private boxed(lat: number, lon: number): Feet | null {
         const grid = this.grid!;
-        if (coord.lat >= grid.north || coord.lat < grid.south) {
+        if (!(lat < grid.north && lat >= grid.south) || isNaN(lon)) {
             return null;
         }
-        const row = grid.rows[Math.floor(coord.lat) - grid.south];
-        return row[(Math.floor(coord.lon) - grid.west) % 360] * 100; //180E is 180W
+        const reachLon = REACH / Math.cos(lat * Avionics.Utils.DEG2RAD);
+        const north = Math.min(lat + REACH, grid.north);
+        let msa = 0;
+        for (let i = Math.max(Math.floor(lat - REACH), grid.south); i < north; i++) {
+            const row = grid.rows[i - grid.south];
+            for (let j = Math.floor(lon - reachLon); j < lon + reachLon; j++) {
+                msa = Math.max(msa, row[((j - grid.west) % 360 + 360) % 360]); //180E is 180W
+            }
+        }
+        return msa * 100;
     }
 
     /**
-     * 3-33: the ESA of a leg is the highest MSA of the 1-degree sectors it passes through. #181: the great circle of the
-     * leg is cut at every whole-degree meridian and parallel it crosses; each piece between two cuts lies in one sector,
-     * so its middle reads that sector
+     * KLN 90B 3-33, KLN 89 3-59: the ESA of a leg is the highest MSA along it. This is the routine of the KLN 89 trainer's
+     * program, read on 2026-12-17 and confirmed by ten trips on its CAL 1 (docs/kln89-trainer-record.md, #597): the great
+     * circle in pieces of about 5 degrees, each walked as a straight line in latitude and longitude.
      */
     public getMSAFromTo(coord0: LatLonInterface, coord1: LatLonInterface): Feet | null {
         if (GeoPoint.equals(coord0, coord1)) {
             return this.getMSA(coord0);
         }
-        const path = this.PATH.setAsGreatCircle(coord0, coord1);
-        const length = this.GEOPOINTCACHE.set(coord0).distance(coord1);
-        const cuts = [0, length];
-        const addCuts = () => {
-            const count = path.intersection(this.GRID_LINE, this.CROSSINGS);
-            for (let i = 0; i < count; i++) {
-                const along = path.distanceAlong(coord0, this.CROSSINGS[i], 1e-9);
-                //A crossing at an end point is no cut (an end point on a whole degree is common, e.g. 50N 30W): the
-                //piece of no length before it would read a point on the grid line, in either sector by rounding
-                if (along > END_TOLERANCE && along < length - END_TOLERANCE) {
-                    cuts.push(along);
-                }
+        this.walked = 0;
+        //Longitudes run on past 180 degrees, so that a leg over the date line is walked as any other
+        const dLon = shortWay(coord1.lon - coord0.lon);
+        const size = Math.abs(coord1.lat - coord0.lat) + Math.abs(dLon);
+        const pieces = Math.abs(dLon) < 0.01 ? 1 : Math.min(29, Math.floor(0.2 * size + 1));
+        const tan0 = Math.tan(coord0.lat * Avionics.Utils.DEG2RAD);
+        const tan1 = Math.tan(coord1.lat * Avionics.Utils.DEG2RAD);
+
+        let lat = coord0.lat;
+        let lon = coord0.lon;
+        this.look(lat, lon);
+        for (let i = 1; i <= pieces; i++) {
+            let nextLat = coord1.lat;
+            const along = dLon * i / pieces;
+            if (i < pieces) {
+                //The great circle's latitude at this longitude
+                const toEnd = Math.sin((dLon - along) * Avionics.Utils.DEG2RAD);
+                const fromStart = Math.sin(along * Avionics.Utils.DEG2RAD);
+                nextLat = Math.atan((tan0 * toEnd + tan1 * fromStart) / Math.sin(dLon * Avionics.Utils.DEG2RAD)) * Avionics.Utils.RAD2DEG;
             }
-        };
+            const nextLon = coord0.lon + along;
+            this.walkPiece(lat, lon, nextLat, nextLon);
+            this.look(nextLat, nextLon);
+            lat = nextLat;
+            lon = nextLon;
+        }
+        return this.walked;
+    }
 
-        //the parallels within the leg's latitudes (the vertex included), as small circles around the north pole
-        const [minLat, maxLat] = legLatitudeRange(coord0, coord1);
-        for (let lat = Math.max(-89, Math.ceil(minLat)); lat <= Math.min(89, Math.floor(maxLat)); lat++) {
-            this.GRID_LINE.set(new Float64Array([0, 0, 1]), (90 - lat) * Avionics.Utils.DEG2RAD);
-            addCuts();
+    /** Counts the MSA of a point of the leg; a point outside the grid leaves the leg without an ESA */
+    private look(lat: number, lon: number): void {
+        const msa = this.boxed(lat, lon);
+        this.walked = msa === null || this.walked === null ? null : Math.max(this.walked, msa);
+    }
+
+    /** Counts the MSA of a point beside a crossing. It may lie beyond the leg's end, so outside the grid it does not count */
+    private lookAtCorner(lat: number, lon: number): void {
+        const msa = this.boxed(lat, lon);
+        if (msa !== null && this.walked !== null) {
+            this.walked = Math.max(this.walked, msa);
         }
-        //the meridians between the two longitudes, the short way round
-        const dLon = ((coord1.lon - coord0.lon) % 360 + 540) % 360 - 180;
-        const lonFrom = Math.min(coord0.lon, coord0.lon + dLon);
-        const lonTo = Math.max(coord0.lon, coord0.lon + dLon);
-        for (let lon = Math.ceil(lonFrom); lon <= Math.floor(lonTo); lon++) {
-            const l = lon * Avionics.Utils.DEG2RAD;
-            this.GRID_LINE.set(new Float64Array([-Math.sin(l), Math.cos(l), 0]), Math.PI / 2);
-            addCuts();
+    }
+
+    /**
+     * Looks at every whole-degree parallel and meridian a piece crosses, and after each crossing at the point of the line
+     * that lies closest to the next corner of the cells.
+     *
+     * Where the other coordinate falls along the walk, the routine takes the corner one degree too far: floor(x) - 1, not
+     * floor(x). It then looks beyond the next corner, possibly past the end of the leg, and may miss a cell within reach. **This
+     * is the trainer's own slip, copied on purpose** (the maintainer, 2026-12-17): OBK to GRB shows ESA 3500 there from a
+     * cell south of OBK (3200 without the slip), and 58C to 61C shows 2800 (3400 without it).
+     */
+    private walkPiece(lat0: number, lon0: number, lat1: number, lon1: number): void {
+        const length = Math.hypot(lat1 - lat0, lon1 - lon0);
+        if (length === 0) {
+            return;
         }
 
-        cuts.sort((a, b) => a - b);
-        let msa: number | null = 0;
-        const sample = (coord: LatLonInterface) => {
-            const msa2 = this.getMSA(coord);
-            msa = msa2 === null || msa === null ? null : Math.max(msa, msa2);
-        };
-        //The end points read their own sectors; a point offset along the path could land a hair beside a grid line
-        sample(coord0);
-        sample(coord1);
-        for (let i = 1; i < cuts.length; i++) {
-            sample(path.offsetDistanceAlong(coord0, (cuts[i - 1] + cuts[i]) / 2, this.GEOPOINTCACHE));
+        //The parallels, northward
+        const north = lat0 <= lat1;
+        const latEnd = north ? lat1 : lat0;
+        const lonEnd = north ? lon1 : lon0;
+        let lat = north ? lat0 : lat1;
+        let lon = north ? lon0 : lon1;
+        let slope = latEnd - lat < 0.01 ? 0 : (lonEnd - lon) / (latEnd - lat);
+        //Distance to a corner in the one coordinate -> way along the line in the other
+        const projection = (latEnd - lat) / length * (lonEnd - lon) / length;
+        for (let parallel = Math.floor(lat) + 1; parallel < latEnd; parallel++) {
+            lon += (parallel - lat) * slope;
+            lat = parallel;
+            this.look(lat, lon);
+            const corner = Math.floor(lon) + (lon < lonEnd ? 1 : -1);
+            const dLat = (corner - lon) * projection;
+            if (lat + dLat > latEnd) {
+                break;
+            }
+            lat += dLat;
+            lon += dLat * slope;
+            this.lookAtCorner(lat, lon);
         }
-        return msa;
+
+        //The meridians, eastward
+        const east = lon0 <= lon1;
+        const latEast = east ? lat1 : lat0;
+        const lonEast = east ? lon1 : lon0;
+        lat = east ? lat0 : lat1;
+        lon = east ? lon0 : lon1;
+        slope = lonEast - lon < 0.01 ? 0 : (latEast - lat) / (lonEast - lon);
+        for (let meridian = Math.floor(lon) + 1; meridian <= Math.floor(lonEast); meridian++) {
+            lat += (meridian - lon) * slope;
+            lon = meridian;
+            //At an end on 60S rounding can put the crossing a hair outside the grid
+            this.look(Math.min(Math.max(lat, Math.min(lat0, lat1)), Math.max(lat0, lat1)), lon);
+            const corner = Math.floor(lat) + (lat < latEast ? 1 : -1);
+            const dLon = (corner - lat) * projection;
+            lon += dLon;
+            lat += dLon * slope;
+            this.lookAtCorner(lat, lon);
+        }
     }
 
     public getMSAForRoute(coords: LatLonInterface[]): Feet | null {

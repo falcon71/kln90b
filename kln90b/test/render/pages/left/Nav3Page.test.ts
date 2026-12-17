@@ -13,7 +13,7 @@ import {Nav3Page} from '../../../../src/pages/left/Nav3Page';
 
 describe('NAV 3 page', () => {
     // The same waypoint twice in a row (#19, #8) gives a route leg without length. The ESA is the highest MSA along the
-    // rest of the route, so the page asks the MSA service for that leg too. 17300 is the value the shipped MSA grid gives
+    // rest of the route, so the page asks the MSA service for that leg too. 18100 is the value the shipped MSA grid gives
     // for this route (KAAA is at 46N 7E), copied once from the screen: characterization of the grid data.
     it('shows the ESA with the same waypoint twice in FPL 0 and raises no error (#8 4cbe2b5) (characterization)', async () => {
         const kaaa = airport('KAAA', 46, 7);
@@ -37,7 +37,7 @@ describe('NAV 3 page', () => {
         expect(unit.errors).toEqual([]);
         const rows = Screen.read().rows('L');
         expect(rows[0]).toBe('KAAA ›ABC  ');
-        expect(rows[5]).toBe('ESA 17300ft');
+        expect(rows[5]).toBe('ESA 18100ft');
     });
 });
 

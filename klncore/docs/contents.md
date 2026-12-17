@@ -243,11 +243,16 @@ support, to see what already exists,** and add a line when something moves in.
   the selected altitude, whether alerting is installed, the `Airdata` and the generator, and the core's settings
   `altAlertEnabled` and `altAlertWarn` (`CoreUserSettingsTypes`, with `altAlertVolume`).
 - `services/MSA.ts`: the minimum safe altitude of a position and the ESA of a leg or a route, from the one degree grid
-  `assets/msa.json` (KLN 90B 3-33, KLN 89 3-33). `init(basePath)` loads `coui://<basePath>/Assets/msa.json`; both units
+  `assets/msa.json` (KLN 90B 3-33, KLN 89 3-59). `init(basePath)` loads `coui://<basePath>/Assets/msa.json`; both units
   ship the file there, beside the ephemeris file, through the rollup plugin `copyMsa` of `tools/msaAsset.mts`
   (`MSA_SOURCE` is the file's path). The file comes
   from https://github.com/falcon71/msa-generator and is copied here unchanged, because its header holds the license
-  (ODbL 1.0) and the notices that must stay with the data; the READMEs repeat them (#196). `testing/sim/FakeXhr.ts` serves it from `assets/`, not from a unit's resources.
+  (ODbL 1.0) and the notices that must stay with the data; the READMEs repeat them (#196). `testing/sim/FakeXhr.ts` serves it
+  from `assets/`, not from a unit's resources. Both the MSA and the ESA follow the program of the KLN 89 trainer (#597):
+  the MSA is the highest cell within about 5 NM north, south, east and west; the ESA of a leg is the highest MSA at its
+  ends, at each whole-degree line it crosses and at a point beside each crossing. Where a coordinate falls along the walk
+  that point lies one degree too far, so the ESA can be higher or lower than the highest MSA along the leg. That is the
+  trainer's slip, copied on purpose (the maintainer, 2026-12-17); do not correct it.
 - **The flight plan mirror and the EFB route** (`services/`; moved from the KLN 90B in session 21 of the KLN 89, whose
   design, `kln89/docs/superpowers/specs/2026-12-12-session-21-efb-mirror-design.md`, has the cuts). Each unit passes
   its difference; the KLN 90B's public contract (`kln90b/CLAUDE.md`) rests on them:
