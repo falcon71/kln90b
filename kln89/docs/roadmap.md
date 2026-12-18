@@ -188,10 +188,11 @@ The chosen order has four deliberate departures from the guide's page order:
 3. **Brainstorm** with the maintainer and write the design to `docs/superpowers/specs/` and the plan to
    `docs/superpowers/plans/` of this project (the root `docs/superpowers/` when the core is concerned as much as the
    unit).
-4. **Check the trainer only when there is a need:** when the guide and the trainer record leave open what the unit
-   does. Not to confirm what they already say. The maintainer keeps the virtual machine and the trainer open during
-   a session, so an agent can be sent for a check at any time. Agents may start, use and stop the trainer; they
-   never start or stop the virtual machine. Every check adds a dated block to the trainer record.
+4. **Check in the trainer what is not settled:** what the guide and the trainer record leave open about the unit is
+   checked in the trainer first, before the design builds on it and before it is put to the maintainer as a
+   question. Not to confirm what they already say. The trainer runs on the maintainer's PC, and agents start, use
+   and stop it at any time without asking. The virtual machine is only a backup and needs the maintainer's
+   permission (the root CLAUDE.md). Every check adds a dated block to the trainer record.
 5. **Build:** the moves to the core first, then the KLN 89's code with its tests.
 6. **Close:** mark the block done in the table below with the date, enter into "Left for later" what was left and
    the bugs that were not fixed, correct this roadmap where the session learned better, bring CLAUDE.md, its

@@ -298,10 +298,10 @@ several tests need it (section 5); a gap that serves one test is listed here ins
 - **Flip the pins when the bugs are fixed:** remove `.fails` from the tests that `grep -rn "it.fails" test/` lists, each
   of which names its issue. A change that touches other tests: raising the ride-through of #332 (1.5 s) much further
   needs the 3 s waits of the circuit tests raised.
-- **Open questions for the KLN 89 trainer** (the maintainer starts the VM): duplicate idents on a waypoint
-  page (2026-10-08, T20, not done), and the empty top row of FPL 0 with the first waypoint active (above). #162 and
-  #163 are no open questions: the trainer shows neither ARM nor ACTV, so the maintainer's rulings settle them and the
-  tests hold them as characterizations.
+- **Open questions for the KLN 89 trainer** (it runs on the maintainer's PC, so a session checks them itself):
+  duplicate idents on a waypoint page (2026-10-08, T20, not done), and the empty top row of FPL 0 with the first
+  waypoint active (above). #162 and #163 are no open questions: the trainer shows neither ARM nor ACTV, so the
+  maintainer's rulings settle them and the tests hold them as characterizations.
   The prompt while the MSG page shows and an airport below sea level cannot be asked on the 89. What the 90B shows on
   an empty MSG page is no open question: the maintainer ruled the blank page is kept (#325), and `MessagePage.test.ts`
   holds it. The Super NAV 5 prompt once all messages are read is no open question: the maintainer

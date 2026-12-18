@@ -121,19 +121,32 @@ npm test -w klncore         # one project (klncore | kln90b | kln89); the same w
   `docs/kln89-trainer-data/<date>/`. **Its screenshots never go into the repository** (the maintainer, 2026-12-06):
   they go to the maintainer's local library of trainer screenshots, one folder per date and check, which Claude's local
   memory names, and a report names them by their file names there.
-- **Modified trainer data bases** (the maintainer, 2026-12-13). The trainer's data base (`C:\kln89sim\C_NAVDB.DAT` in
-  the VM) can be decrypted, edited and written back, to test a case the demo data lacks. The tools and the format
-  notes are local, outside the repository, and Claude's local memory names where they are. Each one builds a file from
-  a read-only copy of the original. The rules for every session:
-    - **Save every modified file in the VM** in `C:\kln89sim\Modified DBs\`, under a unique 8.3 name. Add its entry
-      to `readme.txt` there: what changed, why, which script built it and what the trainer showed. The readme is the
-      index, so that a later session can reuse the file.
-    - **Restore the original at the end of the session** from `C:\kln89sim\DB Backup\C_NAVDB.DAT`, and check it with
-      `fc /b`.
+- **The KLN 89 trainer runs on the maintainer's PC,** without the virtual machine it needed until 2026-12-18. Claude's
+  local memory names its folder and the tools that press its keys and read its screen as text. The rules (the
+  maintainer, 2026-12-18):
+    - **Agents use the trainer at any time, without asking:** they start it, drive it, close it and start it again.
+    - **An assumption that is not already settled is checked in the trainer first,** before a design, a fix or an
+      issue builds on it, and before it is put to the maintainer as a question. Settled means that the Pilot's
+      Guide, the trainer record or a ruling of the maintainer says it; what they say is not checked again.
+    - **The virtual machine is only a backup:** for when the local trainer does not work, and for the third-party
+      KLN 90B trainer, which runs only there. The maintainer no longer keeps it open. Every use of it needs the
+      maintainer's permission first, and agents never start or stop it.
+- **Modified trainer data bases** (the maintainer, 2026-12-13 and 2026-12-18). The trainer's data base (`C_NAVDB.DAT`)
+  can be decrypted, edited and written back, to test a case the demo data lacks. The tools and the format notes are
+  local, outside the repository, and Claude's local memory names where they are. Each one builds a file from a
+  read-only copy of the original. The rules for every session:
+    - **Agents may swap the local trainer's data base at any time, without asking.**
+    - **Restore the original at the end of the session,** and check that it is the original: the local swap tool
+      compares its checksum and says so.
+    - **Keep every modified file** in the local tool folder, under a unique 8.3 name, with the script that built it.
+      Add its entry to the `readme.txt` index there: what changed, why, which script built it and what the trainer
+      showed. The readme is the index, so that a later session can reuse the file.
     - **Never commit decoded data, a modified data base or the cipher code.** The data is Jeppesen/AlliedSignal's.
       The cipher comes from a third-party tool under a non-commercial license.
-    - Getting a file into the VM means mounting an ISO in its empty DVD drive. That changes the VM's settings, so
-      ask the maintainer first, unless they have granted VM access for the session.
+    - In the virtual machine, once the maintainer has allowed its use, the same rules hold for its copy: the
+      modified files and their `readme.txt` are in `C:\kln89sim\Modified DBs\`, and the original is restored from
+      `C:\kln89sim\DB Backup\C_NAVDB.DAT` and checked with `fc /b`. Getting a file in means mounting an ISO, which
+      changes the virtual machine's settings and needs its own permission.
 - **Tick cost is the sim's frame time.** The sim stalls while instrument JS runs, so a long calculation tick is a
   freeze the pilot feels. Users run much slower PCs than the maintainer's, and Xbox Series S and PlayStation, none of
   which can be measured. The working bar: the worst case of one tick's work, assumed 10× slower than Node on the

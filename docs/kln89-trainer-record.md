@@ -1,10 +1,11 @@
 # KLN 89 trainer record
 
 A dated record of the checks made on the KLN 89 trainer, the evidence that decides where the KLN 90B Pilot's Guide is
-silent ([test/README.md](../kln90b/test/README.md), section 5). Each block is true on its date: a new check adds a block, and an old
-block is not edited. The trainer runs in a virtual machine that the maintainer starts. Each check is paraphrased, with
-its confidence where it was not high and the issue it led to. The 89 has one knob pair, a four-line screen and its own
-layout, so section 5 of the testing guide decides how far a check counts for the 90B.
+silent ([test/README.md](../kln90b/test/README.md), section 5). Each block is true on its date: a new check adds a
+block, and an old block is not edited. Until 2026-12-18 the trainer ran in a virtual machine that the maintainer
+started; since then it runs on the maintainer's PC itself. Each check is paraphrased, with its confidence where it was
+not high and the issue it led to. The 89 has one knob pair, a four-line screen and its own layout, so section 5 of the
+testing guide decides how far a check counts for the 90B.
 
 A test cites a check as "checked in the KLN 89 trainer, *date*", and the checks of 2026-10-08 and 2026-10-09 by id as
 well (`T4`). The two days have separate series that both start at T1, so a `T<n>` is read together with the date on

@@ -114,11 +114,12 @@ before you change what the unit does in an area it names,** and add a decision h
   waypoint (the ident `0` of the USR type), it is not stored, and every power event deletes it once no flight plan
   uses it and it is not the active waypoint.
 - **The trainer's program is the source of every message and scratchpad text** (design of session 17, section 8):
-  `Kln89.exe`, read from the VM's disk image (`docs/kln89-trainer-data/2026-12-06/report-session-8b-remarks.md` says
-  how), holds every message with its format and every scratchpad text in two rows of six cells. It is the unit's
-  software, so it beats the guide's figures and texts: a format such as `%5.5s` or `%u` settles a padding and an
-  alignment no figure shows. The audit of session 17 checked every built text against it (the roadmap's block 17 has
-  the table). Its fourth line of the airspace messages, the controlling facility, is left out (#210).
+  `Kln89.exe`, read as a file (`docs/kln89-trainer-data/2026-12-06/report-session-8b-remarks.md` says how it was first
+  read, from the virtual machine's disk image), holds every message with its format and every scratchpad text in two
+  rows of six cells. It is the unit's software, so it beats the guide's figures and texts: a format such as `%5.5s` or
+  `%u` settles a padding and an alignment no figure shows. The audit of session 17 checked every built text against it
+  (the roadmap's block 17 has the table). Its fourth line of the airspace messages, the controlling facility, is left
+  out (#210).
 - **The messages that wait for the failure system:** a message of appendix B that only a failure raises is not built
   before the failure system: the failed lamp drivers and outputs (`APR Annunciator Fail`, the guide's `APR ACTV`, and
   `APR ARM`, `MSG` and `WPT Annunciator Fail`, the `Check ... Annunciator` messages, `NAV Super Flag Failure`),

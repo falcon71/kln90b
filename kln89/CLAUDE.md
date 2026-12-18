@@ -59,12 +59,14 @@ A change of behavior, wiring or a decision is written into its reference file in
 - Take from the KLN 90B what the KLN 89 needs, when it needs it, by the rules of the root file: move it to `klncore`
   when it is the same or nearly the same in both units, otherwise subclass, pass a strategy, or copy the class here
   and change it.
-- **A session brainstorms its design with the maintainer first,** and may check the KLN 89 trainer at its start.
-  **Check the trainer only when there is a need:** when the Pilot's Guide and the trainer record leave open what the
-  unit does, not to confirm what they already say. The roadmap lists what the trainer cannot show.
-- **The trainer during a session.** The maintainer keeps the virtual machine and the trainer open while a session
-  works, so an agent can be sent for a quick check at any time. Agents have the maintainer's standing permission to
-  start, use and stop the KLN 89 trainer at will. They never start or stop the virtual machine. A check adds a dated
+- **A session brainstorms its design with the maintainer first.** **What the Pilot's Guide and the trainer record
+  leave open is checked in the KLN 89 trainer first,** before the design builds on it and before it is put to the
+  maintainer as a question (the maintainer, 2026-12-18). The trainer is not asked to confirm what they already say.
+  The roadmap lists what the trainer cannot show.
+- **The trainer during a session.** The trainer runs on the maintainer's PC, and agents start, use and stop it at any
+  time, without asking. The virtual machine it ran in until 2026-12-18 is only a backup: the maintainer no longer
+  keeps it open, every use of it needs the maintainer's permission first, and agents never start or stop it. The
+  root CLAUDE.md has these rules in full, with those for the trainer's data base. A check adds a dated
   block to [docs/kln89-trainer-record.md](../docs/kln89-trainer-record.md), and keeps its screenshots out of the
   repository (the root CLAUDE.md).
 - **Tests** run with Vitest in the stages `unit` (Node, `test/unit/`), `render` (happy-dom, `test/render/`, reads
