@@ -138,15 +138,13 @@ npm test -w klncore         # one project (klncore | kln90b | kln89); the same w
     - **Agents may swap the local trainer's data base at any time, without asking.**
     - **Restore the original at the end of the session,** and check that it is the original: the local swap tool
       compares its checksum and says so.
-    - **Keep every modified file** in the local tool folder, under a unique 8.3 name, with the script that built it.
-      Add its entry to the `readme.txt` index there: what changed, why, which script built it and what the trainer
-      showed. The readme is the index, so that a later session can reuse the file.
     - **Never commit decoded data, a modified data base or the cipher code.** The data is Jeppesen/AlliedSignal's.
       The cipher comes from a third-party tool under a non-commercial license.
-    - In the virtual machine, once the maintainer has allowed its use, the same rules hold for its copy: the
-      modified files and their `readme.txt` are in `C:\kln89sim\Modified DBs\`, and the original is restored from
-      `C:\kln89sim\DB Backup\C_NAVDB.DAT` and checked with `fc /b`. Getting a file in means mounting an ISO, which
-      changes the virtual machine's settings and needs its own permission.
+    - In the virtual machine, once the maintainer has allowed its use, the rules of 2026-12-13 hold for its copy:
+      every modified file is saved in `C:\kln89sim\Modified DBs\` under a unique 8.3 name with an entry in the
+      `readme.txt` there, and the original is restored from `C:\kln89sim\DB Backup\C_NAVDB.DAT` and checked with
+      `fc /b`. Getting a file in means mounting an ISO, which changes the virtual machine's settings and needs its
+      own permission.
 - **Tick cost is the sim's frame time.** The sim stalls while instrument JS runs, so a long calculation tick is a
   freeze the pilot feels. Users run much slower PCs than the maintainer's, and Xbox Series S and PlayStation, none of
   which can be measured. The working bar: the worst case of one tick's work, assumed 10× slower than Node on the
