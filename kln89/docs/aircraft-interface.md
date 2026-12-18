@@ -313,7 +313,7 @@ page at the start.
         <Input>
             <AltimeterInterfaced>true</AltimeterInterfaced>
             <ObsSource>1</ObsSource>
-            <ElectricitySimVar>CIRCUIT ON:12</ElectricitySimVar>
+            <ElectricitySimVar>CIRCUIT ON:1</ElectricitySimVar>
             <BusVoltageSimVar>ELECTRICAL MAIN BUS VOLTAGE</BusVoltageSimVar>
             <BusVoltageAlert>10</BusVoltageAlert>
             <BusVoltageAlertDelay>15</BusVoltageAlertDelay>
