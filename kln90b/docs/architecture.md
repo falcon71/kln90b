@@ -1060,8 +1060,10 @@ sim.
     - With `turnAnticipation` on and the waypoint not fly-over or duplicated, it takes the lead from `turnLead`
       (`SequencingGeometry.ts`, #404, checked in the KLN 89 trainer, 2026-10-20). The lead is r·tan(θ/2), where r is the
       standard-rate radius with the bank limited to 25° (`bankeAngleForStandardTurn(gs)`, `services/KLNNavmath.ts`). It
-      is capped at 60 s of ground speed (`LEAD_CAP_TIME`) and at half the inbound leg. The inbound leg
-      (`inboundLegLength`) is the distance between the waypoints, along the arc for a DME arc, and from where a Direct To
+      is capped at 60 s of ground speed (`LEAD_CAP_TIME`) and at half of the shorter of the inbound and the
+      outbound leg (#612, checked in the KLN 89 trainer, 2026-12-26), so the circles of two turns between straight legs do not overlap (the second
+      one's roll-in reaches into the first). A leg
+      (`legLength`) is the distance between the waypoints, along the arc for a DME arc, and from where a Direct To
       was activated.
     - A turn of more than `MAX_ANTICIPATED_TURN_ANGLE` (175°, the course leaving the waypoint minus the course arriving
       at it, compared with a margin of 0.001° for the rounding of the courses) is not anticipated (#444, checked in the

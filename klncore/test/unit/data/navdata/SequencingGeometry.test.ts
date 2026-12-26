@@ -6,7 +6,7 @@ import {
     bisectorSide,
     crossesBisectorForward,
     dtkAtClosest,
-    inboundLegLength,
+    legLength,
     isBeforeStartOfArc,
     LEAD_CAP_TIME,
     moreThanHalfCircleAhead,
@@ -25,30 +25,40 @@ describe('turnLead (KLN 89 trainer, 2026-10-20)', () => {
     });
 
     it('is r·tan(θ/2) below the caps: 120° at 239 kt', () => {
-        const t = turnLead(239, 120, 30);
+        const t = turnLead(239, 120, 30, 30);
         // 25° bank radius: 239² / (11.26 · tan 25°) ft ÷ 3.2808 = 3316 m = 1.790 NM (the constants of NavMath.turnRadius)
         expect(t.lead).toBeCloseTo(3.10, 2);   // 1.790 NM × tan 60°
         expect(t.radius).toBeCloseTo(1.790, 2);
     });
 
     it('caps the lead at 60 s of ground speed: 150° at 239 kt', () => {
-        const t = turnLead(239, 150, 30);
+        const t = turnLead(239, 150, 30, 30);
         expect(t.lead).toBeCloseTo(3.983, 2);  // 239 / 60; uncapped 6.66
         expect(t.radius).toBeCloseTo(3.983 / Math.tan(75 * Math.PI / 180), 2);  // 1.067, tangent to both legs
     });
 
     it('caps the lead at half the inbound leg: 171° after 2.0 NM at 119 kt', () => {
-        const t = turnLead(119, 171, 2.0);
+        const t = turnLead(119, 171, 2.0, 30);
         expect(t.lead).toBeCloseTo(1.0, 2);
         expect(t.radius).toBeCloseTo(1.0 / Math.tan(85.5 * Math.PI / 180), 3);
     });
 
+    // The leads the KLN 89 trainer flew on 2026-12-26 (report-straight-turns.md, sections 3 and 7), whichever leg is the short one
+    it.each([
+        [119, 90, 14, 1, 0.5, 0.5], [239, 90, 14, 1, 0.5, 0.5], [119, 90, 1, 14, 0.5, 0.5], [119, 90, 1, 1, 0.5, 0.5],
+        [119, 150, 14, 3, 1.5, 0.402], [239, 150, 14, 3, 1.5, 0.402], [239, 120, 14, 4, 2.0, 1.155],
+    ])('caps the lead at half of the shorter leg: %d kt, %d°, legs of %d and %d NM: lead %f, radius %f (#612)', (gs, turn, inbound, outbound, lead, radius) => {
+        const t = turnLead(gs, turn, inbound, outbound);
+        expect(t.lead).toBeCloseTo(lead, 2);
+        expect(t.radius).toBeCloseTo(radius, 2);
+    });
+
     it('uses the standard-rate radius below 25° of bank: 120° at 119 kt', () => {
-        expect(turnLead(119, 120, 30).lead).toBeCloseTo(1.09, 1);  // 0.628 NM × tan 60°
+        expect(turnLead(119, 120, 30, 30).lead).toBeCloseTo(1.09, 1);  // 0.628 NM × tan 60°
     });
 
     it('has no lead for a straight-on course, but keeps the radius: 0° at 239 kt', () => {
-        const t = turnLead(239, 0, 30);
+        const t = turnLead(239, 0, 30, 30);
         expect(t.lead).toBe(0);
         expect(t.radius).toBeCloseTo(1.790, 2);
     });
@@ -160,12 +170,12 @@ describe('segmentDistance', () => {
     });
 });
 
-describe('inboundLegLength (#404)', () => {
+describe('legLength (#404)', () => {
     it('is the great-circle distance between the ends of a great-circle leg: 47 N from 8 E to 9 E', () => {
         const A = {lat: 47, lon: 8};
         const B = {lat: 47, lon: 9};
-        expect(inboundLegLength(A, GeoCircle.createGreatCircle(A, B), B)).toBeCloseTo(distanceNm(A, B), 3);
-        expect(inboundLegLength(A, GeoCircle.createGreatCircle(A, B), B)).toBeCloseTo(40.99, 2);  // 60 arcmin × cos 47°, at 1.0018 NM per arcmin on the SDK's sphere
+        expect(legLength(A, GeoCircle.createGreatCircle(A, B), B)).toBeCloseTo(distanceNm(A, B), 3);
+        expect(legLength(A, GeoCircle.createGreatCircle(A, B), B)).toBeCloseTo(40.99, 2);  // 60 arcmin × cos 47°, at 1.0018 NM per arcmin on the SDK's sphere
     });
 
     describe('on a DME arc of 10 NM around (47 N, 9 E), counterclockwise from the east to the north point', () => {
@@ -173,11 +183,11 @@ describe('inboundLegLength (#404)', () => {
         const arc = GeoCircle.createFromPoint(center, UnitType.NMILE.convertTo(10, UnitType.GA_RADIAN));
 
         it('is the length along the arc, a quarter circle of 15.71 NM, not the 14.14 NM chord', () => {
-            expect(inboundLegLength(pointFrom(center, 90, 10), arc, pointFrom(center, 0, 10))).toBeCloseTo(15.71, 2);  // 10 NM × π / 2
+            expect(legLength(pointFrom(center, 90, 10), arc, pointFrom(center, 0, 10))).toBeCloseTo(15.71, 2);  // 10 NM × π / 2
         });
 
         it('counts an end off the arc at its radial: the start 1 NM outside it', () => {
-            expect(inboundLegLength(pointFrom(center, 90, 11), arc, pointFrom(center, 0, 10))).toBeCloseTo(15.71, 2);
+            expect(legLength(pointFrom(center, 90, 11), arc, pointFrom(center, 0, 10))).toBeCloseTo(15.71, 2);
         });
     });
 });

@@ -189,13 +189,13 @@ function rollInNm(groundspeedKt: number): number {
 
 /**
  * The lead of a turn, derived from its definition: r·tan(θ/2) with r the radius at the standard-rate bank limited to 25°
- * (r = V² / (11.26 · tan(bank)) ft, V in knots), capped at 60 s of ground speed and at half the inbound leg (checked in
- * the KLN 89 trainer, 2026-10-20, docs/kln89-trainer-record.md)
+ * (r = V² / (11.26 · tan(bank)) ft, V in knots), capped at 60 s of ground speed and at half of the shorter of the two
+ * legs (checked in the KLN 89 trainer, 2026-10-20 and 2026-12-26, docs/kln89-trainer-record.md)
  */
-function leadNm(groundspeedKt: number, turnDeg: number, inboundNm: number): number {
+function leadNm(groundspeedKt: number, turnDeg: number, shorterLegNm: number): number {
     const bank = Math.min(Math.atan(groundspeedKt / 362.1) / DEG, 25);
     const r = groundspeedKt ** 2 / (11.26 * Math.tan(bank * DEG)) / 6076.12;
-    return Math.min(r * Math.tan(turnDeg / 2 * DEG), groundspeedKt * 60 / 3600, inboundNm / 2);
+    return Math.min(r * Math.tan(turnDeg / 2 * DEG), groundspeedKt * 60 / 3600, shorterLegNm / 2);
 }
 
 /** The rounding of the aircraft's position against the GPS position the calculation used: a display tick of flight */
@@ -234,20 +234,20 @@ async function bootShortLegAfterTurn(groundspeedKt: number, legNm: number) {
 
 // The final review of the waypoint sequencing, 2026-10-21: DEF's own turn could not start while ABC's turn circle was
 // still on the turn stack, and DEF's sequencing at its bisector is armed by DEF's own turn. A leg to DEF shorter than
-// ABC's lead plus DEF's turn point therefore delayed DEF's turn until ABC's circle ended (the lead past ABC), and on a
-// leg shorter than ABC's lead DEF was sequenced past DEF. A waypoint's own turn now supersedes the leftover at its own
-// turn point. No trainer check covers this case; the expectations are the rules of the trainer record
+// ABC's lead plus DEF's turn point therefore delayed DEF's turn until ABC's circle ended (the lead past ABC). A waypoint's
+// own turn now supersedes the leftover at its own turn point. Since #612 both leads are at most half the leg, so ABC's
+// circle ends where DEF's begins, and only DEF's roll-in reaches into it. No trainer check covers the roll-in; the expectations are the rules of the trainer record
 // (docs/kln89-trainer-record.md, 2026-10-20) applied to DEF: the turn at its turn point, the sequencing at its bisector
 describe('a turn left over from the previous waypoint at the turn point (2026-10-21 review, #375, #404)', () => {
     for (const {groundspeedKt, legNm} of [{groundspeedKt: 120, legNm: 2.0}, {groundspeedKt: 239, legNm: 5.0}]) {
         it(`starts DEF's turn at its own turn point and sequences DEF at its bisector, a ${legNm} NM leg at ${groundspeedKt} kt`, async () => {
             const {flight, w2, next, bisectorRay, alongBeforeDef} = await bootShortLegAfterTurn(groundspeedKt, legNm);
             const aw = flight.unit.props.memory.navPage.activeWaypoint;
-            // DEF's lead is capped at half the leg, and the roll-in comes on top. ABC's lead (120°, not capped by the 28 NM
-            // leg) reaches past DEF's turn point: ABC's circle ends that far past ABC
+            // Both leads are capped at half the leg between ABC and DEF, and DEF's roll-in comes on top: ABC's circle ends inside
+            // DEF's turn point
             const turnPoint = leadNm(groundspeedKt, 120, legNm) + rollInNm(groundspeedKt);
             expect(leadNm(groundspeedKt, 120, legNm)).toBeCloseTo(legNm / 2, 6);
-            expect(leadNm(groundspeedKt, 120, 28), 'ABC\'s circle ends inside DEF\'s turn point').toBeGreaterThan(legNm - turnPoint + 0.1);
+            expect(leadNm(groundspeedKt, 120, legNm), 'ABC\'s circle ends inside DEF\'s turn point').toBeGreaterThan(legNm - turnPoint + 0.1);
 
             await flight.flyUntilActive('DEF', {timeout: 300});
             // Preconditions: DEF becomes active (at ABC's bisector) before its turn point, with ABC's turn on the stack
@@ -276,34 +276,31 @@ describe('a turn left over from the previous waypoint at the turn point (2026-10
         });
     }
 
-    it('starts DEF\'s turn and sequences DEF at once when DEF becomes active past both, before DEF, a 1.0 NM leg at 120 kt', async () => {
-        // The reviewer's probe: ABC's lead is 1.10 NM, longer than the 1.0 NM leg, so ABC's circle ends 0.1 NM past DEF.
-        // DEF becomes active at ABC's bisector, already inside DEF's turn point (0.5 NM, half the leg, plus the roll-in)
-        // and already past DEF's bisector: after two right turns the middle of ABC's turn lies beyond it. DEF's turn then
-        // starts at once, and DEF is sequenced at once by it, before DEF. Before the fix DEF was sequenced 0.1 NM past
-        // DEF, when ABC's circle ended, and its turn was flown from behind
+    // #612: on a 1.0 NM leg the circles of both turns have a radius of 0.29 NM, 0.5 / tan 60, which at 120 kt needs 53 degrees of
+    // bank, so the aircraft swings wide. The turns still follow each other and DEF is not skipped. Until #612 ABC's lead was 1.10
+    // NM, and DEF was sequenced in the calculation after it became active
+    it('flies both turns one after the other on a leg shorter than the lead of an unlimited turn, 1.0 NM at 120 kt (#612)', async () => {
         const {flight, w2, next, inbound, alongBeforeDef} = await bootShortLegAfterTurn(120, 1.0);
-        const turnPoint = leadNm(120, 120, 1.0) + rollInNm(120);
-        expect(leadNm(120, 120, 28)).toBeGreaterThan(1.0 + 0.05);
-
+        const aw = flight.unit.props.memory.navPage.activeWaypoint;
+        const turnPoint = 0.5 + rollInNm(120);
         await flight.flyUntilActive('DEF', {timeout: 300});
-        // Preconditions: inside DEF's turn point, and on the next leg's side of DEF's bisector, the line through DEF on the
-        // mean course plus 90° (000 for the right turn from 210 to 330), whose next leg's side is its left
-        expect(alongBeforeDef()).toBeLessThan(turnPoint);
-        expect(alongBeforeDef()).toBeGreaterThan(0.3);
-        const mean = inbound + angleDiffSigned(inbound, next) / 2;
-        expect(crossTrackNm(flight.aircraft, w2, mean + 90), 'past DEF\'s bisector').toBeLessThan(0);
+        expect(aw.ownTurnStarted).toBe(false);
+        expect(alongBeforeDef()).toBeGreaterThan(turnPoint + 120 / 3600);
 
-        await flight.flyUntil(() => flight.nav.activeIdent !== 'DEF', {timeout: 30, description: 'DEF sequenced'});
+        await flight.flyUntil(() => flight.nav.activeIdent !== 'DEF' || aw.ownTurnStarted, {timeout: 60, description: 'the start of the turn at DEF'});
+        expect(flight.nav.activeIdent).toBe('DEF');
+        expect(alongBeforeDef()).toBeLessThanOrEqual(turnPoint + 120 / 3600 + POSITION_TOLERANCE_NM);
+        expect(alongBeforeDef()).toBeGreaterThanOrEqual(turnPoint - POSITION_TOLERANCE_NM);
+
+        await flight.flyUntil(() => flight.nav.activeIdent !== 'DEF', {timeout: 60, description: 'DEF sequenced'});
         expect(flight.nav.activeIdent).toBe('KBBB');
-        expect(alongBeforeDef(), 'sequenced before DEF').toBeGreaterThan(0.3);
-        // By DEF's own turn, which is on the stack: the DTK is DEF's next leg's in the calculation of the sequencing (#407,
-        // checked in the KLN 89 trainer, 2026-10-27: no lag at any sequencing)
-        expect(angleBetween(flight.nav.dtkTrue, next)).toBeLessThan(1);
-        expect(turnStackLength(flight.unit)).toBeGreaterThan(0);
-        // And nothing of ABC's turn is left under it
+        // In the calculation that finds the aircraft past DEF's bisector, whose next leg's side is its left
+        const past = -crossTrackNm(flight.aircraft, w2, inbound + angleDiffSigned(inbound, next) / 2 + 90);
+        expect(past).toBeGreaterThan(-0.005);
+        expect(past).toBeLessThan(120 / 3600 + POSITION_TOLERANCE_NM);
         await expectDtkUntilStackEmpty(flight, next);
     });
+
 });
 
 /**

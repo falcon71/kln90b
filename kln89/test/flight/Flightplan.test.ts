@@ -18,7 +18,7 @@ import {Set4Page} from '../../src/pages/Set4Page';
  * flights hold the KLN 89's use of it: SET 4, the course message (B-3), FPL 0's arrow, NAV 1's leg line, the status
  * column and the WPT lamp. Every expected distance, course and time comes from klncore/testing/flight/geo.ts and the
  * rules of the trainer record (docs/kln89-trainer-record.md, 2026-10-20: the lead r * tan(turn / 2), capped at 60 s of
- * groundspeed and half the inbound leg; the alert 20 s before the turn with anticipation on, 36 s before the waypoint
+ * groundspeed and half the shorter leg; the alert 20 s before the turn with anticipation on, 36 s before the waypoint
  * with it off), not from the unit's code. The world has no magnetic variation, so magnetic courses are the true ones.
  */
 
@@ -65,7 +65,7 @@ function bankDeg(groundspeedKt: number): number {
 
 /**
  * The lead of a turn by the trainer record (2026-10-20): r * tan(turn / 2) with r the radius at the standard-rate bank
- * (r = V^2 / (11.26 * tan(bank)) ft, V in knots), capped at 60 s of groundspeed and half the inbound leg
+ * (r = V^2 / (11.26 * tan(bank)) ft, V in knots), capped at 60 s of groundspeed and half the shorter leg
  */
 function leadNm(groundspeedKt: number, turn: Turn): number {
     const r = groundspeedKt ** 2 / (11.26 * Math.tan(bankDeg(groundspeedKt) * DEG)) / 6076.12;

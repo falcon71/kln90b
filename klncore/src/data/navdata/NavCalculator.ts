@@ -14,7 +14,7 @@ import {bankeAngleForStandardTurn, distanceToAchieveBankAngleChange, HOURS_TO_SE
 import {FromLeg, TurnBisector, TurnPlan, TurnStackEntry} from "../flightplan/ActiveWaypoint";
 import {courseAtWaypoint} from "./ObsGeometry";
 import {bearingBetween} from "./Bearing";
-import {alongTrackDistance, arcTurn, ArcTurn, bisectorSide, crossesBisectorForward, dtkAtClosest, inboundLegLength, isBeforeStartOfArc, moreThanHalfCircleAhead, segmentDistance, turnLead} from "./SequencingGeometry";
+import {alongTrackDistance, arcTurn, ArcTurn, bisectorSide, crossesBisectorForward, dtkAtClosest, legLength, isBeforeStartOfArc, moreThanHalfCircleAhead, segmentDistance, turnLead} from "./SequencingGeometry";
 
 
 //KLN 90B 4-8
@@ -240,10 +240,10 @@ export class NavCalculator implements CalcTickable {
                 const anticipated = (arcTurnHere?.turnAngle ?? turnAngle) <= MAX_ANTICIPATED_TURN_ANGLE + TURN_ANGLE_MARGIN;
                 const ownArcTurn = arcTurnHere !== null && anticipated && this.bankForRadius(arcTurnHere.radius) <= MAX_BANK_ANGLE ? arcTurnHere : null;
                 const turnDirection = NavMath.getTurnDirection(fromDtk, nextDtk);
-                //#404: the lead is capped at 60 s of ground speed and half the inbound leg, and a capped turn is flown on
+                //#404, #612: the lead is capped at 60 s of ground speed and half the shorter leg, and a capped turn is flown on
                 //the tighter circle tangent to both legs (checked in the KLN 89 trainer, 2026-10-20)
                 const {lead, radius: turnRadius} = ownArcTurn === null
-                    ? turnLead(this.sensors.in.gps.groundspeed, turnAngle, inboundLegLength(fromLeg.wpt, fromLeg.path, toLeg.wpt))
+                    ? turnLead(this.sensors.in.gps.groundspeed, turnAngle, legLength(fromLeg.wpt, fromLeg.path, toLeg.wpt), legLength(toLeg.wpt, nextPath, followingLeg.wpt))
                     : {lead: alongTrackDistance(legPath, toLeg.wpt, ownArcTurn.startOfTurn), radius: ownArcTurn.radius};
                 //The roll-in on top of the lead is a deliberate departure from the trainer, which adds none: the unit
                 //calculates at 1 Hz and can start a turn up to a second late, and the sim's autopilot and aircraft need
@@ -910,9 +910,9 @@ export class NavCalculator implements CalcTickable {
         const offArc = !fromLeg.path.isGreatCircle();
         const next = toLeg.arcData;
         if (offArc && next === undefined) {
-            return arcTurn(fromLeg.path, inboundLegLength(fromLeg.wpt, fromLeg.path, toLeg.wpt), toLeg.wpt, nextDtk, 'off');
+            return arcTurn(fromLeg.path, legLength(fromLeg.wpt, fromLeg.path, toLeg.wpt), toLeg.wpt, nextDtk, 'off');
         } else if (!offArc && next !== undefined) {
-            return arcTurn(next.circle, inboundLegLength(next.entryPoint, next.circle, next.endPoint), toLeg.wpt, fromDtk, 'onto');
+            return arcTurn(next.circle, legLength(next.entryPoint, next.circle, next.endPoint), toLeg.wpt, fromDtk, 'onto');
         }
         return null;
     }

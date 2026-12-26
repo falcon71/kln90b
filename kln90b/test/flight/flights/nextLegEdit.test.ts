@@ -19,7 +19,7 @@ const bankDeg = (gs: number) => Math.min(Math.atan(gs / 362.1) / DEG, 25);
 const rollInNm = (gs: number) => bankDeg(gs) / 5 * gs / 3600;
 /**
  * The uncapped lead r·tan(θ/2), with r = V² / (11.26 · tan(bank)) ft (V in knots, the pilot's formula): r is 0.635 NM at
- * 120 kt. None of the turns here reaches the caps of 60 s of ground speed or half the inbound leg
+ * 120 kt. None of the turns here reaches the caps of 60 s of ground speed or half the shorter leg
  */
 const leadNm = (gs: number, turnDeg: number) => gs ** 2 / (11.26 * Math.tan(bankDeg(gs) * DEG)) / 6076.12 * Math.tan(turnDeg / 2 * DEG);
 /** The turn point: the along-track distance before the waypoint at which the turn of the turn plan starts */

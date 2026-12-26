@@ -51,28 +51,31 @@ export interface TurnLead {
 
 /**
  * The lead distance of a turn and the radius of the turn flown with it. The lead is r·tan(θ/2) for the standard-rate
- * (at most 25° bank) radius r, capped at LEAD_CAP_TIME of ground speed and at half the inbound leg. A capped turn is
- * flown on a tighter circle that is still tangent to both legs (checked in the KLN 89 trainer, 2026-10-20).
+ * (at most 25° bank) radius r, capped at LEAD_CAP_TIME of ground speed and at half of the shorter of the two legs. A capped
+ * turn is flown on a tighter circle that is still tangent to both legs (checked in the KLN 89 trainer, 2026-10-20, and for the
+ * outbound leg 2026-12-26, #612). So the circles of two turns never overlap on the leg between them; the roll-in in front of the second one still
+ * reaches into the first.
  * @param groundspeed
  * @param turnAngle the size of the turn, 0 to 180
  * @param inboundLeg length of the leg that is flown into the waypoint
+ * @param outboundLeg length of the leg that is flown after it
  */
-export function turnLead(groundspeed: Knots, turnAngle: Degrees, inboundLeg: NauticalMiles): TurnLead {
+export function turnLead(groundspeed: Knots, turnAngle: Degrees, inboundLeg: NauticalMiles, outboundLeg: NauticalMiles): TurnLead {
     const r = UnitType.METER.convertTo(NavMath.turnRadius(groundspeed, bankeAngleForStandardTurn(groundspeed)), UnitType.NMILE);
     const tanHalf = Math.tan(turnAngle / 2 * DEG2RAD);
     const uncapped = r * tanHalf;
-    const lead = Math.min(uncapped, groundspeed * LEAD_CAP_TIME / SECONDS_PER_HOUR, inboundLeg / 2);
+    const lead = Math.min(uncapped, groundspeed * LEAD_CAP_TIME / SECONDS_PER_HOUR, Math.min(inboundLeg, outboundLeg) / 2);
     return {lead: lead, radius: lead < uncapped ? lead / tanHalf : r};
 }
 
 /**
- * #404: the length of the leg flown into the waypoint, for the cap of the lead at half of it, or of a DME arc (#605): the distance between its
+ * #404: the length of a leg, for the cap of the lead at half of it (#612: the leg after the waypoint too), or of a DME arc (#605): the distance between its
  * ends, or for a DME arc the length along the arc in its own direction, an end off the circle counting at its radial
  * @param from the start of the leg; for a Direct To where it was activated
  * @param path the path of the leg: its great circle, or the circle of the DME arc
  * @param to the waypoint at its end
  */
-export function inboundLegLength(from: LatLonInterface, path: GeoCircle, to: LatLonInterface): NauticalMiles {
+export function legLength(from: LatLonInterface, path: GeoCircle, to: LatLonInterface): NauticalMiles {
     if (path.isGreatCircle()) {
         return UnitType.GA_RADIAN.convertTo(GeoPoint.distance(from, to), UnitType.NMILE);
     }
