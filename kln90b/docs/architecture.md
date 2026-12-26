@@ -977,9 +977,9 @@ Flightplan really is dead simple".
   compares it by instance once the active leg has matched, also for a Direct To to an FPL 0 waypoint. When it differs
   (an insert after the active waypoint, a delete of the next waypoint, a procedure load that replaces the next leg),
   `onFollowingLegChanged()` drops the waypoint's own started turn (`ownTurnStarted` and the stack, which holds only that
-  turn then) and clears an `AT_LEAD` plan, so that `NavCalculator` decides and starts the turn again for the new
-  geometry. An `AT_ABEAM` plan and a leftover of the previous waypoint's turn, such as its run-out, stay. An edit further
-  down the plan keeps the instance and changes nothing. This is the maintainer's rule (c), checked in the KLN 89
+  turn then) and clears the plan, so that `NavCalculator` decides and starts the turn again for the new
+  geometry. A leftover of the previous waypoint's turn, such as its run-out, stays. An edit further
+  down the plan keeps the instance and only opens the plan of a turn that has not started (#614). This is the maintainer's rule (c), checked in the KLN 89
   trainer, 2026-10-27 (docs/superpowers/specs/2026-10-27-sequencing-406-407-408-design.md, section 2.3).
 - MOVE ? on a DME arc entry (6-17) changes the leg in place (`Flightplan.setArcEntry`), so no instance check sees it.
   The core's `moveArcEntry` (`klncore/src/data/flightplan/ArcEntryMove.ts`) calls `onArcEntryMoved(idx)` instead, which
@@ -1009,7 +1009,8 @@ Flightplan really is dead simple".
   stays:
     - unchanged at `fplIdx`: the #408 check of the following leg runs;
     - moved by an edit in front of the from waypoint (`legs[idx - 1]` is still `fromPlanLeg`): `followActiveLeg` (#440)
-      sets the new index, and the from waypoint, the plan and the waypoint's own started turn stay. A turn left over from
+      sets the new index, and the from waypoint and the waypoint's own started turn stay. The plan of a turn that has not
+      started is decided again, with the on-course state carried over (#614). A turn left over from
       the waypoint just sequenced is dropped, except the run-out of an abeam turn. Then the #408 check runs. Checked in
       the KLN 89 trainer, 2026-10-28 (3a'', 3b, 3b', 3c, 3d), all with the aircraft on the active leg.
   The active waypoint or the from waypoint deleted (3e), or a waypoint inserted between them (3f, whose leg was the
@@ -1069,10 +1070,9 @@ sim.
     - A turn of more than `MAX_ANTICIPATED_TURN_ANGLE` (175°, the course leaving the waypoint minus the course arriving
       at it, compared with a margin of 0.001° for the rounding of the courses) is not anticipated (#444, checked in the
       KLN 89 trainer, 2026-10-29: lead turns up to 175.00°, fly-overs from 175.26° on, also 0.72 NM inside a 176.1° turn).
-      It gets no turn plan, and on the leg it is flown over as a waypoint without a turn (`tickWithoutTurn`): no turn at
+      It gets no turn plan and is flown over as a waypoint without a turn (`tickWithoutTurn`): no turn at
       the lead or the abeam line, no sequencing at the inside bisector, the DTK on the inbound leg, the sequencing at
-      FROM, and the 36 s alert of 4-9 although turn anticipation is on. Off the leg the off-leg rule below stays (the
-      design's call; the trainer flew these turns only within 1 NM of the leg).
+      FROM, and the 36 s alert of 4-9 although turn anticipation is on, however far from the leg.
     - The turn point is the lead plus the roll-in (`distanceToAchieveBankAngleChange`, the planned bank at 5 deg/s), measured
       along the track: the along-track distance to the waypoint (`alongTrackDistance`), which on course is the straight
       distance. The trainer adds no roll-in, so this is a deliberate departure: a 1 Hz calculation, autopilot lag, and
@@ -1100,51 +1100,37 @@ sim.
           [sim-flight-record.md](sim-flight-record.md)); 6-18 warns of autopilots on an arc. The GPS SimVars carry the DTK the unit
           shows, never another one for the autopilot. Roll steering flies the circle precisely.
         - Two arcs in a row have today's turn of straight legs between them (the design's call: the trainer's rule was only read).
-    - Two regimes, chosen in every calculation by the cross track to the active leg's own path (not a turn circle)
-      against `OFF_LEG_XTK` (4.0 NM, #157, checked in the KLN 89 trainer, 2026-10-20; not latched, so the regime can
-      change from one calculation to the next). On the leg (|XTK| ≤ 4.0 NM) the turn plan, the turn start and the
-      bisector sequencing below apply. Off the leg (`tickOffLeg`) there is no turn anticipation: a turn of the active
-      waypoint's own that has started is dropped (`ActiveWaypoint.dropOwnTurn`, which keeps `turnPlan`, so the turn
-      starts again by the plan once the aircraft is back on the leg), and a turn left over from the previous waypoint
-      runs to its end. The waypoint is sequenced as soon as the next leg's segment is at least as close as the active
-      leg's (`segmentDistance`, which measures past a leg's end to its from waypoint; the nearer-end measure of
-      `findClosestLegIdx` gives the same point here; for a Direct To the active leg starts where it was
-      activated): on the outside of the turn at the abeam line, on the inside at the inside bisector, however far from
-      the waypoint. Not at the MAP.
-    - The turn plan (`ActiveWaypoint.turnPlan`, #157, #438, checked in the KLN 89 trainer, 2026-10-20 to 2026-10-29;
-      docs/superpowers/specs/2026-10-29-turn-plan-decision-design.md, section 3.1) follows the cross track to the
-      active leg (`NavCalculator.updateTurnPlan`). There is no decision point: an undecided plan (a new leg, after an
-      activation, a sequencing, a Direct To, or a #408 edit that clears it) is decided in the leg's first calculation,
-      however far the turn point is, `AT_LEAD` with at most `turnPlanGate(gs)` of cross track, otherwise `AT_ABEAM`.
-      The gate is `TURN_PLAN_MAX_XTK_TIME` (83 s) of the ground speed of the calculation, at most `TURN_PLAN_MAX_XTK`
-      (4.9 NM) and at least `TURN_PLAN_MIN_XTK` (1.0 NM, the design's call). From then on `AT_LEAD` becomes `AT_ABEAM`
-      in the first calculation beyond the gate. `AT_ABEAM` becomes `AT_LEAD` only at a check every
-      `TURN_PLAN_CHECK_PERIOD` (12 s) that finds the cross track below `TURN_PLAN_RECAPTURE_XTK` (1.0 NM; #439, checked
-      in the KLN 89 trainer, 2026-10-28 and 2026-10-29, section 3.2 of the design): the turn circle then starts at the
-      turn point, or at once when the aircraft is past it. The check runs free: `NavPageState.turnPlanCheckPhase`, the
-      seconds since the last one, advances in every calculation whatever the leg and the plan and starts again at a
-      power-on, because the trainer's delays spread over the whole period on passes started alike. The period is the
-      design's call within the trainer's 11 to 12 s. The floor of the gate keeps it above the 1.0 NM, so the two rules
-      cannot toggle the plan. A jump of the position, a GPS fix after a search or an edit of the active waypoint shows
-      up as a new cross track, so it needs no hook. Two calls are the design's: an aircraft that drifts off the leg
-      loses the turn plan beyond the gate (the trainer could not fly this), and a jump that brings an aircraft on the
-      abeam plan within the gate keeps the abeam plan until the 1.0 NM check. The plan is updated off the leg too, so at
-      239 kt a turn plan holds between 4.0 and 4.9 NM and turns at the lead once back on the leg. It is not updated
-      while the waypoint's own turn is flown (`ownTurnStarted`), so the turn of no size, once started, stays.
-    - On `AT_LEAD` the turn starts at the turn point along the track, whatever the cross track is by then.
+    - **The on-course state** (`NavState.onCourse`, #614, the program of the KLN 89 trainer, flown 2026-12-26;
+      docs/superpowers/specs/2026-12-26-614-on-course-design.md of the repository root) decides whether a turn has a lead. It is one state for all legs,
+      worked out at the end of every calculation (`NavCalculator.updateOnCourse`), in OBS mode too: gained with less than 1.0 NM
+      of cross track, kept below 5.0 NM, both only with the track less than 60° from the course of the path the cross track belongs
+      to (the leg, the OBS course, the tangent of the turn's circle, or for a turn of no size a right angle to the waypoint). No
+      sequencing, Direct To, edit or jump resets it. A power-on does, so an aircraft that never came within 1.0 NM of its leg gets
+      no anticipated turn. Without a track or a cross track it is kept.
+    - **The turn plan** (`ActiveWaypoint.turnPlan`, `NavCalculator.updateTurnPlan`) is `AT_LEAD` while the unit is on course and otherwise
+      `AT_ABEAM`. It is decided with the state of the calculation before: when a leg becomes active, after an edit of FPL 0, at the end of a
+      turn, and at every tenth calculation (`TURN_PLAN_CHECK_PERIOD`, counted by `NavState.turnPlanCheckPhase` from the power-on on,
+      whatever the leg), but not during a turn. So a change of the state acts up to ten calculations later. The size of the lead
+      follows the ground speed in every calculation (the design's call).
+    - **The limit of the cross track** (`NavCalculator.turnXtkLimit`): 4.0 NM, and 1.0 NM in Leg mode with the approach armed or active.
+      A turn ends in the calculation after its XTK exceeds it, and when turn anticipation is switched off (`endTurnAtLimit`,
+      `ActiveWaypoint.endTurn`): its waypoint is sequenced if it was not yet, and the next leg is flown. With more cross track to
+      the leg where a turn would start none is started: the waypoint is sequenced there, at the lead without the roll-in, or at the
+      abeam line. There is no other rule for an aircraft far from the leg.
+    - On `AT_LEAD` the turn starts at the turn point along the track, whatever the cross track is by then, up to the limit above.
     - On `AT_ABEAM` it starts at the abeam line (TO turns FROM) as the abeam turn, a turn of no size: one
       `TurnStackEntry` with `abeamTurnSign` set, whose XTK is that sign times the distance to the waypoint (FLY L for a
       left turn) and whose DTK is the next leg's. No end-of-turn test pops it. Roll steering steers on the next leg at
       once (the aircraft is farther from a circle of no size than its radius). This is the real unit's dogleg: it only
-      happens when a waypoint is passed up to 4 NM off course, and a default autopilot coupled then steers back toward
+      happens when a waypoint is passed off course, and a default autopilot coupled then steers back toward
       the waypoint until the bisector.
     - When its waypoint is sequenced, `ActiveWaypoint.setActiveIdx` replaces the abeam turn by its run-out
       (`TurnStackEntry.runOut`, `isRunOut`, #406): an entry whose path and DTK path are the new leg and whose switch
       point is the old waypoint. So XTK and DTK are the new leg's, and the entry on the stack keeps the waypoint alert
       on. It ends (`NavCalculator.isPastEndOfRunOut`) once the aircraft is past the abeam line of the old waypoint on
       the new leg, within the tick ahead: the far end of a turn of no size, as the turn circle ends at its far end
-      (checked in the KLN 89 trainer, 2026-10-27: no track angle, cross track or time ends it). It also ends more than
-      `OFF_LEG_XTK` from the active leg (the design's call). It stands for the leg that was active when it was made, so
+      (checked in the KLN 89 trainer, 2026-10-27: no track angle, cross track or time ends it). It also ends at the
+      limit of the cross track. It stands for the leg that was active when it was made, so
       any later change of the active index drops it: the next waypoint's own turn replaces it like any leftover turn, a
       sequencing of the next waypoint without a turn of its own drops it (`setActiveIdx`), and a Direct To clears it
       with the stack. Leftover turn circles are kept as before. Roll steering does not treat it as a turn circle.
@@ -1158,22 +1144,17 @@ sim.
     - The turn circle carries the turn's bisector (`TurnStackEntry.turnBisector`). It ends once the aircraft is past its
       midpoint and past the circle's end point (the lead past the waypoint) along the next leg, within the tick ahead.
       Past the midpoint means on the next leg's side of the bisector, with the GPS track within 90° of the next leg.
-    - It also ends when the aircraft is more than `OFF_LEG_XTK` (4.0 NM) from the active leg: the inbound leg until the
-      waypoint is sequenced, the next leg afterwards.
     - The midpoint condition keeps a turn near 175°, the largest one anticipated (#444), from ending where it starts,
       where the start lies barely before the end point along the next leg. After that the aircraft moves away from the
       end point along the next leg until the turn is nearly complete.
     - The end-point condition keeps a lagging aircraft from ending the turn as it moves away from the end point at first.
-    - Measuring the 4.0 NM to the active leg keeps a fast aircraft, which starts the turn lead · sin θ from the next leg,
-      from ending it at once.
     - The turn is pushed once per active waypoint: pushing it (`ActiveWaypoint.startOwnTurn`) sets `ownTurnStarted`, and
-      a turn that ended while its waypoint is still active is not started again (#375), except one dropped off the leg
-      (#157).
+      a turn that ended while its waypoint is still active is not started again (#375).
     - The waypoint's own turn supersedes a turn left over from the previous waypoint: at its turn point (by the plan) it
       replaces whatever is still on the stack. A leg shorter than the previous turn's lead plus this turn point otherwise
       delayed the turn, and the bisector sequencing it arms, until the previous circle ended (the final review of
       2026-10-21; no trainer evidence).
-    - On the leg it sequences when the aircraft is past the bisector of the turn (`bisectorSide >= 0`), on every plan
+    - It sequences when the aircraft is past the bisector of the turn (`bisectorSide >= 0`), on every plan
       (#375, checked in the KLN 89 trainer, 2026-10-20; the plan no longer arms it, #443). On course that is the middle
       of the turn; for a big turn it lies well before the waypoint. It is a state, not a crossing, so an aircraft already
       past the line sequences at once. On the inside of a turn that can be before the turn point and before the abeam
@@ -1186,7 +1167,7 @@ sim.
       (`crossesBisectorForward`, #591; the program of the KLN 89 trainer, 2026-12-15). The bisector is a straight line
       that meets the arc's circle a second time, 180 degrees less the turn before the end fix for a turn toward the VOR:
       with more of the arc ahead the aircraft is past the line, but flies back toward it. A track that does not cross
-      the line forward keeps the end fix active on the leg; off the leg `tickOffLeg` sequences it as any waypoint. A
+      the line forward keeps the end fix active. A
       Direct To to the end fix is a straight leg, for which the side alone counts.
       **Before the start of the arc, with more than 180 degrees to its end fix,** neither the turn at the end fix nor its
       sequencing comes, although the along-track distance is negative there (`isBeforeStartOfArc`: off the arc and nearer
@@ -1194,8 +1175,7 @@ sim.
       fix nothing changes. The abeam turn at the end fix also needs the end fix reached along the arc, within the distance
       of one calculation, because off the circle TO/FROM reads FROM from slightly less than 180 degrees ahead on.
       **With more than 180 degrees of the arc ahead the end fix is sequenced at once,** before any turn starts
-      (`moreThanHalfCircleAhead`: between the arc's ends and more than half the circle before its end; not at the MAP, and
-      within 4 NM of the arc), as without turn anticipation, where FROM does it. This is a limit of the real unit and not
+      (`moreThanHalfCircleAhead`: between the arc's ends and more than half the circle before its end; not at the MAP), as without turn anticipation, where FROM does it. This is a limit of the real unit and not
       a bug (the maintainer, #590): it cannot fly such an arc and drops its end fix within seconds (the KLN 89 trainer,
       2026-12-15).
 - Without turn anticipation, and with it for a turn of more than 175° (#444), it sequences on FROM.
@@ -1206,14 +1186,13 @@ sim.
   along-track closure rate, or once inside the turn point, and not with the plan (#438, checked in the KLN 89 trainer,
   2026-10-29), while the aircraft is TO the waypoint (so it ends past the MAP, where no turn is started). It is a
   condition of each calculation, so a #408 edit that moves the turn point farther away pauses it. On the abeam
-  plan `WPT_ALERT_ABEAM_TURN` (15 s) before the abeam line at the along-track closure rate, none with the plan
-  (checked in the KLN 89 trainer, 2026-10-20); off the leg `WPT_ALERT_OFF_LEG` (36 s) before the abeam line at the closure rate on the outside of the
-  turn and none on the inside, where the inside bisector sequences first (#157, checked in the KLN 89 trainer,
-  2026-10-20). These two hold only before the abeam line, so they end past the MAP, where nothing is sequenced and no
+  plan 15 s before the abeam line at the along-track closure rate, none with the plan
+  (checked in the KLN 89 trainer, 2026-10-20). With more cross track than the limit both take 36 s in place of the 15 s (#614,
+  `NavCalculator.alertTime`); on the inside of a turn the bisector normally sequences first. The alert before the abeam line holds only before that line, so it ends past the MAP, where nothing is sequenced and no
   turn is started. All stay on while a turn is on the stack, so the alert ends at the end of the turn in use: past the
   turn circle's end point, or after an abeam turn at the end of its run-out, past the old waypoint's abeam line on the
   new leg (#406). Before a waypoint without a turn 15 s with turn anticipation
-  on (`WPT_ALERT_NO_TURN_WITH_TURN_ANTI`, #372, measured in the KLN 89 trainer) or 36 s with it off
+  on (`WPT_ALERT_WITH_TURN_ANTI`, #372, measured in the KLN 89 trainer) or 36 s with it off or beyond the limit
   (`WPT_ALERT_WITHOUT_TURN_ANTI`). A turn of more than 175° flown over takes the 36 s with turn anticipation on too
   (#444, checked in the KLN 89 trainer, 2026-10-29: 36 to 39 s before the waypoint), and so does a fly-over (#613, checked
   2026-12-26; as the last waypoint too, the design's call), but not in OBS mode, which has 15 s for every waypoint. The alert of a waypoint without a

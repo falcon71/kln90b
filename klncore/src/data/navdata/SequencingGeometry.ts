@@ -267,23 +267,8 @@ export function isBeforeStartOfArc(arc: GeoCircle, from: LatLonInterface, to: La
 }
 
 /**
- * The distance from the position to the leg from to: the perpendicular distance while the foot of the perpendicular
- * lies between the ends, otherwise the distance to from. The measure of the off-leg sequencing
- * (NavCalculator.tickOffLeg), which compares the active and the next leg: there it gives the same sequencing point as
- * segmentDistanceToNearerEnd, since past the abeam line both legs tie at the waypoint and that check sequences on a
- * tie. The leg search measures to the nearer end instead (#554).
- * @param from
- * @param to
- * @param arc the circle of a DME arc leg, or undefined for a great circle leg
- * @param pos
- */
-export function segmentDistance(from: LatLonInterface, to: LatLonInterface, arc: GeoCircle | undefined, pos: LatLonInterface): NauticalMiles {
-    return legDistance(from, to, arc, pos, false);
-}
-
-/**
- * The distance from the position to the leg from to, as segmentDistance, but to the nearer end where the foot of the
- * perpendicular lies outside the leg. The leg search of ActiveWaypoint (findClosestLegIdx, #554) and its edit check
+ * The distance from the position to the leg from to: the perpendicular distance while the foot of the perpendicular lies between the
+ * ends, otherwise the distance to the nearer end. The leg search of ActiveWaypoint (findClosestLegIdx, #554) and its edit check
  * (isClosestLeg, #551) measure so: past the last waypoint the KLN 89 activated the last leg, where the distance to its
  * from waypoint would have picked another (checked in the KLN 89 trainer, 2026-11-30, 7 runs). On the abeam plan, past
  * the active waypoint's abeam line on the outside of the turn, the inbound leg and the next leg are then both as far as
@@ -295,10 +280,6 @@ export function segmentDistance(from: LatLonInterface, to: LatLonInterface, arc:
  * @param pos
  */
 export function segmentDistanceToNearerEnd(from: LatLonInterface, to: LatLonInterface, arc: GeoCircle | undefined, pos: LatLonInterface): NauticalMiles {
-    return legDistance(from, to, arc, pos, true);
-}
-
-function legDistance(from: LatLonInterface, to: LatLonInterface, arc: GeoCircle | undefined, pos: LatLonInterface, toNearerEnd: boolean): NauticalMiles {
     FROM_GEOPOINT_CACHE.set(from);
     let circle: GeoCircle;
     if (arc === undefined) {
@@ -312,16 +293,8 @@ function legDistance(from: LatLonInterface, to: LatLonInterface, arc: GeoCircle 
     const between = arc === undefined
         ? isPointOnCircleBetween(FROM_GEOPOINT_CACHE, to, PROJECTED_CACHE)
         : isPointOnArcBetween(circle, from, to, PROJECTED_CACHE);
-    //The closest point is not between from and to, so the distance between the position and from (or the nearer end) is
-    //used instead
-    let distance: number;
-    if (between) {
-        distance = PROJECTED_CACHE.distance(pos);
-    } else if (toNearerEnd) {
-        distance = Math.min(FROM_GEOPOINT_CACHE.distance(pos), PROJECTED_CACHE.set(to).distance(pos));
-    } else {
-        distance = FROM_GEOPOINT_CACHE.distance(pos);
-    }
+    const distance = between ? PROJECTED_CACHE.distance(pos)
+        : Math.min(FROM_GEOPOINT_CACHE.distance(pos), PROJECTED_CACHE.set(to).distance(pos));
     return UnitType.GA_RADIAN.convertTo(distance, UnitType.NMILE);
 }
 

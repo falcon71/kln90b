@@ -21,7 +21,7 @@ interface TurnOptions {
     legs?: (legs: KLNFlightplanLeg[]) => void;
 }
 
-/** AAA, BBB and CCC with the turn at BBB, the aircraft `before` NM before BBB on course, BBB active, nothing calculated yet */
+/** AAA, BBB and CCC with the turn at BBB, the aircraft `before` NM before BBB, on course before (#614), BBB active, nothing calculated yet */
 function beforeTurn(before: number, o: TurnOptions): FakeNav {
     coreSimEnv().magvar = () => 0;
     const a = pointFrom(B_POS, 270, o.inbound ?? 30);
@@ -34,6 +34,7 @@ function beforeTurn(before: number, o: TurnOptions): FakeNav {
     legs.forEach((leg, i) => fpl0.insertLeg(i, leg));
     nav.state.activeWaypoint.activateFpl0();
     expect(nav.state.activeWaypoint.getActiveWpt()!.icaoStruct.ident).toBe('BBB');
+    nav.state.onCourse = true;
     return nav;
 }
 

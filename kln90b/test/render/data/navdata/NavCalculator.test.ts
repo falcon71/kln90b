@@ -1,4 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
+import {establishOnCourse} from '@klncore/testing/nav/onCourse';
 import {Facility, FixTypeFlags, LegTurnDirection} from '@microsoft/msfs-sdk';
 import {bootUnit, HeadlessUnit, moveAircraft, settle} from '../../../harness/boot';
 import {airport, intersection, vor} from '@klncore/testing/navdata/builders';
@@ -105,10 +106,11 @@ describe('an approach whose IAF and FAF are the same fix (6-10)', () => {
 
 const nav = (unit: HeadlessUnit) => unit.props.memory.navPage;
 
-/** The standard route KAAA, ABC, KBBB as FPL 0, settled on KAAA; ABC is active */
+/** The standard route KAAA, ABC, KBBB as FPL 0, settled on KAAA; ABC is active and the unit on course (#614) */
 async function onStandardRoute(storage: Record<string, unknown> = {}) {
     const unit = await bootOnStandardRoute({storage});
     expect(activeIdent(unit)).toBe('ABC'); // Precondition
+    establishOnCourse(nav(unit));
     return {unit, ...standardRoute()};
 }
 
@@ -656,11 +658,12 @@ describe('the leg-change marker (4-8, #434, #436)', () => {
         expect(records[0].delta).toBeNull();
     });
 
-    // The abeam plan (checked in the KLN 89 trainer, 2026-10-20): 3.5 NM right of the leg, beyond the gate of 2.77 NM at
-    // 120 kt (#438), the turn starts at the abeam line, and the DTK is the next leg's from there. That start is the leg change; the sequencing at the
+    // The abeam plan (checked in the KLN 89 trainer, 2026-10-20): 3.5 NM right of the leg, never on course (#614),
+    // the turn starts at the abeam line, and the DTK is the next leg's from there. That start is the leg change; the sequencing at the
     // bisector after it is not
     it('marks the start of the abeam turn, once', async () => {
         const {unit, kaaa, abc} = await onStandardRoute();
+        nav(unit).onCourse = false;
         const records = await flyPoints(unit, alongFirstLeg(kaaa, abc, 3, 3, 3.5));
 
         expect(records.some(r => r.plan === TurnPlan.AT_ABEAM)).toBe(true); // Preconditions: the abeam plan, sequenced
@@ -675,8 +678,8 @@ describe('the leg-change marker (4-8, #434, #436)', () => {
         expect(records[markedAt].delta!).toBeGreaterThan(30);
     });
 
-    // #157: more than 4.0 NM off the leg the unit sequences once the next leg's segment is as close as the active one
-    // (checked in the KLN 89 trainer, 2026-10-20). That sequencing has no turn, so it is a leg change
+    // #157, #614: more than 4.0 NM off the leg the unit flies no turn and sequences where it would start (checked in the KLN 89
+    // trainer, 2026-10-20 and 2026-12-26). That sequencing is a leg change
     it('marks the sequencing off the leg, once (#157)', async () => {
         const {unit, kaaa, abc} = await onStandardRoute();
         const records = await flyPoints(unit, alongFirstLeg(kaaa, abc, 3, 3, 5));
@@ -810,6 +813,7 @@ async function starWithTurnAt(flyOver: boolean) {
     const legs = nav(unit).activeWaypoint.fpl0.getLegs();
     expect(fplIdents(unit)).toEqual(['ENRAA', 'STRAA', 'FLYOV', 'STRCC', 'KDST']); // Preconditions
     expect(legs[2].flyOver === true).toBe(flyOver);
+    establishOnCourse(nav(unit));
     expect(activeIdent(unit)).toBe('FLYOV');
     return {unit, straa, flyov, strcc};
 }
@@ -873,6 +877,7 @@ async function onFinal(storage: Record<string, unknown>) {
     await settle(unit);
     await unit.panel.loadProcedure('APT 8');
     expect(activeIdent(unit)).toBe('MAPAA'); // Precondition
+    establishOnCourse(nav(unit));
     return {unit, mapaa, fafaa};
 }
 
@@ -917,17 +922,16 @@ describe('no sequencing past the MAP (6-7)', () => {
         }
     });
 
-    // #157: the alerts timed to the abeam line, off the leg (36 s on the outside of the turn) and on the abeam plan (15 s),
-    // hold only before the abeam line. Past it a waypoint off the leg on the outside is sequenced and the abeam plan has
-    // its abeam turn on the stack, but at the MAP neither happens, so the alert ends there. West of the final is the
-    // outside of the left turn to MAHAA. Placed 3 NM west the aircraft is on the leg with the abeam plan (beyond the gate
-    // of 2.77 NM at 120 kt, #438), 5 NM west it is off the leg
+    // #157, #614: the alerts timed to the abeam line, 36 s with more than the limit of cross track and 15 s below it, hold only before
+    // the abeam line. Past it a waypoint is sequenced or has its abeam turn on the stack, but at the MAP neither happens, so the
+    // alert ends there. West of the final is the outside of the left turn to MAHAA. The unit is off course
     for (const {westNm, alertBeforeNm, regime} of [
-        {westNm: 5, alertBeforeNm: 1.0, regime: 'off the leg'}, // 30 s before the abeam line at 120 kt, within 36 s
+        {westNm: 5, alertBeforeNm: 1.0, regime: 'beyond the limit of the cross track'}, // 30 s before the abeam line at 120 kt, within 36 s
         {westNm: 3, alertBeforeNm: 0.4, regime: 'on the abeam plan'}, // 12 s, within 15 s
     ]) {
         it(`with turn anticipation ${regime}: the waypoint alert ends past the MAP (#157)`, async () => {
             const {unit, mapaa} = await onFinal({});
+            nav(unit).onCourse = false;
 
             await moveAircraft(unit, pointFrom(pointFrom(mapaa, 0, alertBeforeNm), 270, westNm), {groundspeedKt: 120, trackTrue: 180});
             expect(activeIdent(unit)).toBe('MAPAA');
@@ -943,16 +947,15 @@ describe('no sequencing past the MAP (6-7)', () => {
         });
     }
 
-    // #157: off the leg the unit sequences as soon as the next leg's segment is at least as close as the active one, but
-    // not at the MAP. Past the MAP the final's segment is measured to FAFAA, 6 NM away or more, while the leg to MAHAA is
-    // closer: on the outside (west) its end MAPAA, on the inside (east) the leg itself
-    it('with turn anticipation off the leg: MAPAA stays active past the MAP where the missed approach leg is closer (#157)', async () => {
+    // #157: far beside the leg a waypoint changes at its abeam line or at the bisector, but not the MAP, also where the leg to MAHAA is
+    // closer than the final: on the outside (west) its end MAPAA, on the inside (east) the leg itself
+    it('with turn anticipation far beside the leg: MAPAA stays active past the MAP where the missed approach leg is closer (#157)', async () => {
         const {unit, mapaa, fafaa} = await onFinal({});
         const mahaa = pointFrom(mapaa, 90, 5);
 
         for (const [pastNm, eastNm] of [[1, -5], [3, -5], [1, 4.5]]) {
             const pos = pointFrom(pointFrom(mapaa, 180, pastNm), eastNm > 0 ? 90 : 270, Math.abs(eastNm));
-            // Preconditions, in the plane: off the leg, and the missed approach leg closer than FAFAA
+            // Preconditions, in the plane: more than 4 NM off the leg, and the missed approach leg closer than FAFAA
             const missedLegNm = eastNm > 0 ? pastNm : distanceNm(pos, mapaa);
             expect(Math.abs(eastNm)).toBeGreaterThan(4);
             expect(missedLegNm).toBeLessThan(distanceNm(pos, fafaa) - 1);
@@ -1228,8 +1231,7 @@ describe('a NAV flag and a power-up keep the CDI scale (characterization, #159)'
 
 // 5-33 (item 3): in flight plan operation the next leg becomes active as the aircraft reaches a waypoint; 4-8: with turn
 // anticipation it sequences after the midpoint of the transition. Held positions along a line parallel to the leg, 1.5 NM
-// right of it. With turn anticipation the unit decides on the turn plan in its first calculation, because 1.5 NM is
-// within the gate of 2.77 NM at 120 kt (#438), starts the turn at the turn point along the track and sequences past the
+// right of it. With turn anticipation the unit, on course before (#614), starts the turn at the turn point along the track and sequences past the
 // bisector of the turn, about 0.5 NM past abeam (checked in the KLN 89 trainer, 2026-10-20, #157). Before that, the
 // straight distance to ABC never came within the alert range of the turn (about 1 NM at 120 kt), and the waypoint was
 // never sequenced.
@@ -1257,14 +1259,11 @@ describe('passing a waypoint off course', () => {
     });
 });
 
-// #157: off the leg (more than 4.0 NM from it) the unit sequences as soon as the next leg's segment is at least as close
-// as the active one (checked in the KLN 89 trainer, 2026-10-20), and on a DME arc the active leg is the arc, as for the
-// leg search of findClosestLegIdx (#121): the distance to it is the radial offset while the foot lies on the arc and
-// otherwise the distance to its start. The arc world's left arc of 10 NM around ABC ends at ARCEN on the 180 radial, and
-// loaded with the aircraft on the arc at the 260 radial the active leg starts at the arc intercept there (6-17). The leg
-// after it runs east to FAFAA, so from these positions its nearest point is ARCEN. The chord from the intercept to ARCEN
-// would give the opposite answer at both positions
-describe('passing a DME arc off the leg (#157, #121)', () => {
+// #157, #614: off course the end fix of a DME arc changes at the arc's end radial or at the bisector of the turn there, crossed forward,
+// however far from the arc (checked in the KLN 89 trainer, 2026-12-15 and 2026-12-26). The arc world's left arc of 10 NM around ABC ends at
+// ARCEN on the 180 radial, and loaded with the aircraft on the arc at the 260 radial the active leg starts at the arc
+// intercept there (6-17). The leg after it runs east to FAFAA, along the tangent
+describe('passing the end of a DME arc 5 NM beside it (#157, #614)', () => {
     const loadedOnArc = async () => {
         const w = arcWorld();
         const unit = await bootUnit({
@@ -1275,42 +1274,18 @@ describe('passing a DME arc off the leg (#157, #121)', () => {
         await unit.panel.loadProcedure('APT 8');
         await vi.advanceTimersByTimeAsync(1000);
         expect(activeIdent(unit)).toBe('ARCEN'); // Precondition: the arc leg is active
-        const start = activeWaypoint(unit).getFromWpt()!;
-        // Precondition: it starts on the arc at the 260 radial
-        expect(distanceNm(w.abc, start)).toBeCloseTo(10, 1);
-        expect(angleBetween(courseDeg(w.abc, start), 260)).toBeLessThan(1);
-        /** The distance to the chord from the start to ARCEN, or to the start where the foot lies outside the chord */
-        const chordDistance = (pos: { lat: number; lon: number }) => {
-            const course = courseDeg(start, w.arcen);
-            const along = distanceNm(start, pos) * Math.cos((courseDeg(start, pos) - course) * Math.PI / 180);
-            return along >= 0 && along <= distanceNm(start, w.arcen) ? Math.abs(crossTrackNm(pos, start, course)) : distanceNm(start, pos);
-        };
-        return {unit, start, chordDistance, ...w};
+        return {unit, ...w};
     };
 
-    it('sequences 5 NM inside the arc past its end, where ARCEN is closer than the arc', async () => {
-        const {unit, start, chordDistance, ...w} = await loadedOnArc();
-        // On the 175 radial the foot lies past the arc's end, so the arc is measured to its start, 10.8 NM away; ARCEN is
-        // 5.0 NM away. The chord would be 4.1 NM away
-        const pos = w.at(175, 5);
-        expect(distanceNm(pos, w.abc)).toBeLessThan(10 - 4); // off the leg
-        expect(distanceNm(pos, w.arcen)).toBeLessThan(distanceNm(pos, start) - 5);
-        expect(chordDistance(pos)).toBeLessThan(distanceNm(pos, w.arcen) - 0.5);
-
-        await moveAircraft(unit, pos, {groundspeedKt: 120, trackTrue: 90});
+    it('sequences 5 NM inside the arc past its end radial', async () => {
+        const {unit, ...w} = await loadedOnArc();
+        await moveAircraft(unit, w.at(175, 5), {groundspeedKt: 120, trackTrue: 90});
         expect(activeIdent(unit)).toBe('FAFAA');
     });
 
-    it('keeps ARCEN 5 NM outside the arc short of its end, where the arc is closer than ARCEN', async () => {
-        const {unit, chordDistance, ...w} = await loadedOnArc();
-        // On the 190 radial the foot lies on the arc, 5.0 NM away; ARCEN is 5.4 NM away. The chord's foot would lie past
-        // ARCEN, so it would be measured to the start, 14.9 NM away
-        const pos = w.at(190, 15);
-        expect(distanceNm(pos, w.abc)).toBeGreaterThan(10 + 4); // off the leg
-        expect(distanceNm(pos, w.abc) - 10).toBeLessThan(distanceNm(pos, w.arcen) - 0.3);
-        expect(chordDistance(pos)).toBeGreaterThan(distanceNm(pos, w.arcen) + 5);
-
-        await moveAircraft(unit, pos, {groundspeedKt: 120, trackTrue: 90});
+    it('keeps ARCEN 5 NM outside the arc short of its end radial', async () => {
+        const {unit, ...w} = await loadedOnArc();
+        await moveAircraft(unit, w.at(190, 15), {groundspeedKt: 120, trackTrue: 90});
         expect(activeIdent(unit)).toBe('ARCEN');
     });
 });

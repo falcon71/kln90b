@@ -1,6 +1,6 @@
 import {CalcTickable, TICK_TIME_CALC} from "../../TickController";
 import {NavSensors} from "./NavSensors";
-import {FROM, NavState, TO} from "../NavState";
+import {FROM, NavMode, NavState, TO} from "../NavState";
 import {FlightPathUtils, GeoCircle, GeoPoint, NavMath, UnitType, UserSetting, UserSettingManager} from "@microsoft/msfs-sdk";
 import {CoreUserSettingsTypes} from "../../settings/CoreUserSettings";
 import {NavPlaneSettings} from "../../settings/NavPlaneSettings";
@@ -14,90 +14,48 @@ import {distanceToAchieveBankAngleChange, HOURS_TO_SECONDS, MAX_BANK_ANGLE} from
 import {FromLeg, TurnBisector, TurnPlan, TurnStackEntry} from "../flightplan/ActiveWaypoint";
 import {courseAtWaypoint} from "./ObsGeometry";
 import {bearingBetween} from "./Bearing";
-import {alongTrackDistance, arcTurn, ArcTurn, bisectorSide, crossesBisectorForward, dtkAtClosest, legLength, isBeforeStartOfArc, MIN_TURN_ANGLE, moreThanHalfCircleAhead, plannedBank, segmentDistance, turnLead} from "./SequencingGeometry";
+import {alongTrackDistance, arcTurn, ArcTurn, bisectorSide, crossesBisectorForward, dtkAtClosest, legLength, isBeforeStartOfArc, MIN_TURN_ANGLE, moreThanHalfCircleAhead, plannedBank, turnLead} from "./SequencingGeometry";
 
 
 /**
- * #613: the waypoint alert before an anticipated turn starts this long before it, and longer by the bank of the turn divided by
- * WPT_ALERT_BANK_RATE: 16 to 23 s, 18 and more except for small turns (KLN 90B 4-8, KLN 89 4-9; checked in the KLN 89 trainer, 2026-12-26,
- * docs/kln89-trainer-record.md)
+ * The waypoint alert with turn anticipation starts this long before the turn, the abeam line or the waypoint (#372, #614; the KLN 89
+ * trainer, 2026-10-14 and 2026-12-26). The guides give 36 s for a Direct To (KLN 90B 3-29) without this distinction. #613: before an anticipated turn
+ * it is longer by the bank of the turn divided by WPT_ALERT_BANK_RATE: 16 to 23 s, 18 and more except for small turns (KLN 90B 4-8, KLN 89
+ * 4-9; checked in the KLN 89 trainer, 2026-12-26, docs/kln89-trainer-record.md)
  */
 const WPT_ALERT_WITH_TURN_ANTI: Seconds = 15;
 /** Degrees of bank a second, the roll rate the alert before a turn allows for (#613) */
 const WPT_ALERT_BANK_RATE = 3;
-const WPT_ALERT_WITHOUT_TURN_ANTI = 36;
-//#372: a waypoint without a turn while turn anticipation is enabled. Checked in the KLN 89 trainer, 2026-10-14; the
-//guide gives 36 s for a Direct To (KLN 90B 3-29) without this distinction
-const WPT_ALERT_NO_TURN_WITH_TURN_ANTI = 15;
+/**
+ * The same without turn anticipation (KLN 90B 4-9, KLN 89 4-10), and with it at more cross track than turnXtkLimit (#614)
+ */
+const WPT_ALERT_WITHOUT_TURN_ANTI: Seconds = 36;
 
 const VEC3_CACHE = new Float64Array(3);
 const TO_GEOPOINT_CACHE = new GeoPoint(0, 0);
 
 /**
- * The cross track to a leg beyond which the aircraft counts as off the leg (checked in the KLN 89 trainer, 2026-10-20:
- * the unit compares |XTK| to the active leg against a fixed 4.0 NM at both speeds)
+ * #614: the unit is on course with a cross track below ON_COURSE_GAIN_XTK, and stays so below ON_COURSE_KEEP_XTK, in both cases only while the
+ * track is less than ON_COURSE_MAX_TRACK_ANGLE from the desired track (read in the KLN 89 trainer's program and flown, 2026-12-26,
+ * docs/kln89-trainer-record.md; the design, docs/superpowers/specs/2026-12-26-614-on-course-design.md, section 3.1)
  */
-export const OFF_LEG_XTK: NauticalMiles = 4.0;
+const ON_COURSE_GAIN_XTK: NauticalMiles = 1.0;
+const ON_COURSE_KEEP_XTK: NauticalMiles = 5.0;
+const ON_COURSE_MAX_TRACK_ANGLE: Degrees = 60;
 
 /**
- * #438: the gate of the turn plan grows with the ground speed. Up to this long of it in cross track to the leg the turn
- * starts at the lead (TurnPlan.AT_LEAD), beyond it at the abeam line (TurnPlan.AT_ABEAM). Checked in the KLN 89 trainer,
- * 2026-10-28 and 2026-10-29: lead with 1.30 NM and abeam with 1.48 at 60 kt, lead with 2.7 and abeam with 2.8 at 119 kt,
- * a bracket of 82 to 85 s
+ * #614: the lead of a turn follows the on-course state at every tenth calculation, a second each. The count runs free from the power-on,
+ * whatever the leg (the KLN 89 trainer, 2026-12-26)
  */
-export const TURN_PLAN_MAX_XTK_TIME: Seconds = 83;
+const TURN_PLAN_CHECK_PERIOD: Seconds = 10;
 
 /**
- * #438: the cap of the turn plan's gate. Checked in the KLN 89 trainer, 2026-10-29: lead with 4.8 and abeam with 5.0 NM
- * at 239 kt. A cap of 5.0 NM with a strict comparison fits as well
+ * #614: a turn ends once its cross track is above this, and none is started with more of it to the leg. The alert of such a waypoint is
+ * the one without turn anticipation. Less in the approach modes (the KLN 89 trainer, 2026-12-26: 4.0 NM flown en route, 1.0 NM flown
+ * in an armed approach and read in the program for the active one)
  */
-export const TURN_PLAN_MAX_XTK: NauticalMiles = 4.9;
-
-/**
- * #438: the floor of the turn plan's gate. It keeps the gate above the 1.0 NM below which the abeam plan becomes the turn
- * plan (the design, docs/superpowers/specs/2026-10-29-turn-plan-decision-design.md, section 3.2), so that below about
- * 43 kt, on the ground included, the plan cannot flip at every check (the design's call)
- */
-export const TURN_PLAN_MIN_XTK: NauticalMiles = 1.0;
-
-/**
- * #438: the cross track to the active leg up to which the active waypoint takes the turn plan: TURN_PLAN_MAX_XTK_TIME of
- * the ground speed, at least TURN_PLAN_MIN_XTK and at most TURN_PLAN_MAX_XTK
- * @param groundspeed the ground speed of the calculation
- */
-export function turnPlanGate(groundspeed: Knots): NauticalMiles {
-    return Math.min(Math.max(groundspeed * TURN_PLAN_MAX_XTK_TIME / HOURS_TO_SECONDS, TURN_PLAN_MIN_XTK), TURN_PLAN_MAX_XTK);
-}
-
-/**
- * #439: below this cross track to the active leg the abeam plan becomes the turn plan, at the check of
- * TURN_PLAN_CHECK_PERIOD. Checked in the KLN 89 trainer, 2026-10-28 and 2026-10-29: the normal turn followed the first
- * reading of 0.99 NM in 20 starts at 60 and 119 kt and two at 239 kt, and never came without a reading below 1.0
- */
-export const TURN_PLAN_RECAPTURE_XTK: NauticalMiles = 1.0;
-
-/**
- * #439: the period of the check that turns the abeam plan into the turn plan. Checked in the KLN 89 trainer, 2026-10-28:
- * a periodic check, not a filter, of about 11 trainer seconds (11 to 12 s of real time, the trainer running slow).
- * Identical passes switched 4.0, 10.5 and 10.0 s after the first reading below 1.0 NM, and the delays seen ran from 2 to
- * 12 s. 12 s within that is the design's call. The check runs free from the power-on, whatever the leg and the plan,
- * because passes started alike gave different delays
- */
-export const TURN_PLAN_CHECK_PERIOD: Seconds = 12;
-
-/**
- * On the abeam plan the waypoint alert starts this long before the abeam line, at the along-track closure rate, and not
- * with the plan (checked in the KLN 89 trainer, 2026-10-20: 14 to 16 s)
- */
-export const WPT_ALERT_ABEAM_TURN: Seconds = 15;
-
-/**
- * Off the leg (more than OFF_LEG_XTK from it) the waypoint alert starts this long before the abeam line, at the
- * along-track closure rate, on the outside of the turn (checked in the KLN 89 trainer, 2026-10-20: 37 to 39 s before
- * the sequencing, the same as the alert with turn anticipation off, KLN 90B 4-9). There is none on the inside, where the
- * sequencing comes at the inside bisector
- */
-export const WPT_ALERT_OFF_LEG: Seconds = 36;
+const TURN_MAX_XTK: NauticalMiles = 4.0;
+const TURN_MAX_XTK_APPROACH: NauticalMiles = 1.0;
 
 /**
  * #444: the largest turn angle (the course leaving the waypoint minus the course arriving at it) at which the unit
@@ -158,9 +116,9 @@ export class NavCalculator implements CalcTickable {
 
     tick(): void {
         const nav = this.navState;
-        //#439: the check of the abeam plan runs free, in every calculation of the power-on whatever the state, so its
-        //phase does not restart at a new leg (TURN_PLAN_CHECK_PERIOD). Whether it also runs in the self-test, with the GPS
-        //invalid or in OBS mode, no trainer check shows; running on is the design's call
+        //#614: the count of the tenth calculation runs free, in every calculation of the power-on whatever the state, so it does
+        //not restart at a new leg (TURN_PLAN_CHECK_PERIOD). That it also runs in the self-test and with the GPS invalid is the
+        //design's call
         nav.turnPlanCheckPhase += TICK_TIME_CALC / 1000;
         if (nav.turnPlanCheckPhase >= TURN_PLAN_CHECK_PERIOD) {
             nav.turnPlanCheckPhase = 0;
@@ -196,6 +154,8 @@ export class NavCalculator implements CalcTickable {
             return;
         }
 
+        this.endTurnAtLimit();
+
         const leg = this.updateActiveLeg(false);
         if (leg === null) {
             this.setOutput();
@@ -206,7 +166,7 @@ export class NavCalculator implements CalcTickable {
         //The distance flown in one calculation tick
         const tickDistance = this.sensors.in.gps.groundspeed / HOURS_TO_SECONDS / 1000 * TICK_TIME_CALC;
 
-        this.popEndedTurn(legPath, tickDistance);
+        this.popEndedTurn(tickDistance);
         this.updateCourse(leg);
 
         //#407: what the decisions below may change, which then shows in this calculation
@@ -218,7 +178,7 @@ export class NavCalculator implements CalcTickable {
         if (this.modeController.isObsModeActive()) {
             //KLN 90B 5-35: no sequencing in OBS mode; the alert as for a waypoint without a turn (#147, checked in the KLN 89
             //trainer, 2026-10-14)
-            nav.waypointAlert = this.sensors.in.gps.groundspeed > 2 && this.isAlertWithoutTurn(this.alertTimeWithoutTurn());
+            nav.waypointAlert = this.sensors.in.gps.groundspeed > 2 && this.isAlertWithoutTurn(this.alertTime());
         } else if (this.sensors.in.gps.groundspeed > 2) {
             TO_GEOPOINT_CACHE.set(toLeg.wpt);
             const followingLeg = activeWaypoint.getFollowingLeg();
@@ -268,35 +228,29 @@ export class NavCalculator implements CalcTickable {
                 //The turn starts at an along-track distance, measured along the inbound leg: on course it is the straight
                 //distance, off course it is not (checked in the KLN 89 trainer, 2026-10-20)
                 const along = alongTrackDistance(legPath, toLeg.wpt, this.sensors.in.gps.coords);
-                //#157: the cross track to the active leg's own path, not to a turn circle, decides every calculation
-                //whether the aircraft is on the leg or off it (checked in the KLN 89 trainer, 2026-10-20: not latched).
-                //#438: it also updates the turn plan, on the leg and off it
-                const legXtk = UnitType.GA_RADIAN.convertTo(legPath.distance(this.sensors.in.gps.coords), UnitType.NMILE);
                 //#444: a turn of more than MAX_ANTICIPATED_TURN_ANGLE is not anticipated (checked in the KLN 89 trainer,
-                //2026-10-29). On the leg it is flown over as without turn anticipation (KLN 90B 4-9): no turn plan, no turn at the
+                //2026-10-29). It is flown over as without turn anticipation (KLN 90B 4-9): no turn plan, no turn at the
                 //lead or the abeam line, no sequencing at the inside bisector, the DTK on the inbound leg up to the
                 //waypoint, which is sequenced at its abeam line (FROM), and the alert of WPT_ALERT_WITHOUT_TURN_ANTI
                 //before it, although turn anticipation is on: the trainer's alert started 36 to 39 s before the
-                //waypoint and ended with the sequencing. Off the leg the off-leg rule stays (the design's call: the
-                //trainer flew near-reversal turns only within 1 NM of the leg)
-                if (anticipated) {
-                    this.updateTurnPlan(Math.abs(legXtk));
-                }
-
-                if (Math.abs(legXtk) > OFF_LEG_XTK) {
-                    this.tickOffLeg(fromLeg, toLeg, followingLeg, legPath, legXtk, along, turnDirection);
-                } else if (!anticipated) {
+                //waypoint and ended with the sequencing
+                if (!anticipated) {
                     this.tickWithoutTurn(toLeg, WPT_ALERT_WITHOUT_TURN_ANTI);
                 } else {
-                    //On the leg (the design, docs/superpowers/specs/2026-10-20-waypoint-sequencing-design.md, section 3.3)
+                    this.updateTurnPlan();
+                    //#614: with more cross track than a turn may have, the turn would end where it starts. So none is started: the
+                    //waypoint is sequenced there, on course at the lead (flown at 4.5 NM in the KLN 89 trainer, 2026-12-26) and
+                    //otherwise at the abeam line. Without a turn there is no roll-in either
+                    const beyondLimit = this.isBeyondTurnLimit(legPath);
+                    const start = beyondLimit ? lead : turnPoint;
+                    let passed = false;
+
                     //We have reached the start of the turn but not the waypoint yet. XTK will now follow a curved path and DTK will indicate the next path
                     //#404: also when the leg became active with the aircraft already inside the lead (a Direct To, a short
                     //leg): the turn is started at once and flown, the waypoint is not skipped (checked in the KLN 89 trainer,
                     //2026-10-20; this replaces the skip of #76)
                     //#375: the waypoint's own turn is started once. A turn that ended while the waypoint is still active is
-                    //not started again, which flipped the DTK between the legs every tick. #157: a turn dropped off the leg
-                    //(tickOffLeg) is the exception: it starts again by the plan once the aircraft is back on the leg
-                    //(the design, section 3.2)
+                    //not started again, which flipped the DTK between the legs every tick
                     //The waypoint's own turn supersedes a turn left over from the previous waypoint once its turn point is
                     //reached by the plan: the leftover entries are dropped (ActiveWaypoint.startOwnTurn). Waiting for the
                     //leftover to end delayed the turn, and the sequencing at the bisector that the turn arms, whenever the
@@ -317,8 +271,17 @@ export class NavCalculator implements CalcTickable {
                     const arcNotReached = !legPath.isGreatCircle() && along < 0
                         && isBeforeStartOfArc(legPath, fromLeg.wpt, toLeg.wpt, this.sensors.in.gps.coords);
                     if (toLeg.fixType !== KLNFixType.MAP && !activeWaypoint.ownTurnStarted && !arcAbandoned && !arcNotReached) {
-                        if (activeWaypoint.turnPlan === TurnPlan.AT_LEAD
-                            && along <= turnPoint + tickDistance) { //Distance is within the next tick, we rather start the turn a little too early than too late
+                        const atLead = activeWaypoint.turnPlan === TurnPlan.AT_LEAD
+                            && along <= start + tickDistance; //Distance is within the next tick, we rather start the turn a little too early than too late
+                        //#591: on an arc the end fix must also have been reached along it. Off the circle TO/FROM reads FROM from
+                        //slightly less than 180 degrees ahead on (179.86 at 47 degrees of latitude, 3.5 NM off), because the
+                        //earth is round. At the end fix FROM can come a few meters before the end radial for the same reason,
+                        //hence the distance of one calculation: the turn starts with FROM there, as at any waypoint
+                        const atAbeam = activeWaypoint.turnPlan === TurnPlan.AT_ABEAM && nav.toFrom === FROM
+                            && (legPath.isGreatCircle() || along <= tickDistance);
+                        if (beyondLimit) {
+                            passed = atLead || atAbeam;
+                        } else if (atLead) {
                             const fromPath = new GeoCircle(fromLeg.path.center, fromLeg.path.radius);
 
                             //KLN 90B 4-8 We save information on how this turn was calculated
@@ -339,18 +302,12 @@ export class NavCalculator implements CalcTickable {
                                 new TurnStackEntry(fromPath, startOfTurn, nextPath, undefined, null, false, fixedDtk));
                             this.legChange = true; //KLN 90B 4-8: the DTK switches to the next leg with the turn (#434)
                             console.log("turn: moving to next wpt", toLeg.wpt, activeWaypoint.getActiveWpt(), along, turnPoint);
-                        } else if (activeWaypoint.turnPlan === TurnPlan.AT_ABEAM && nav.toFrom === FROM
-                            && (legPath.isGreatCircle() || along <= tickDistance)) {
-                            //#591: on an arc the end fix must also have been reached along it. Off the circle TO/FROM reads FROM from
-                            //slightly less than 180 degrees ahead on (179.86 at 47 degrees of latitude, 3.5 NM off), because the
-                            //earth is round. At the end fix FROM can come a few meters before the end radial for the same reason,
-                            //hence the distance of one calculation: the turn starts with FROM there, as at any waypoint
-                            //
+                        } else if (atAbeam) {
                             //The abeam turn reproduces the real unit: on the abeam plan the turn starts at the abeam line as a
                             //turn of no size at the waypoint, XTK is the distance to the waypoint with the sign of the side the
                             //turn goes to, and DTK is the next leg's, until the bisector (line 2 equal to the distance for 35 to
-                            //115 s, checked in the KLN 89 trainer, 2026-10-20). It only happens when a waypoint is passed up to
-                            //4 NM off course, in practice when hand flying; a default autopilot coupled at that moment steers
+                            //115 s, checked in the KLN 89 trainer, 2026-10-20). It only happens when a waypoint is passed off
+                            //course, in practice when hand flying; a default autopilot coupled at that moment steers
                             //back toward the waypoint until the bisector. Roll steering steers on the next leg at once, because
                             //the aircraft is farther from a circle of no size than its radius (steeringPath)
                             activeWaypoint.startOwnTurn(TurnStackEntry.abeamTurn(toLeg.wpt, nextPath, turnDirection));
@@ -359,7 +316,7 @@ export class NavCalculator implements CalcTickable {
                         }
                     }
 
-                    nav.waypointAlert = this.isAlertWithTurn(legPath, along, turnPoint, turnAngle < MIN_TURN_ANGLE ? Infinity : turnRadius); //Arrow flashes until end of turn and the light remains on until end of turn: https://youtu.be/S1lt2W95bLA?si=C45kt8pik15Iodoy&t=2245
+                    nav.waypointAlert = this.isAlertWithTurn(legPath, along, start, turnAngle < MIN_TURN_ANGLE ? Infinity : turnRadius); //Arrow flashes until end of turn and the light remains on until end of turn: https://youtu.be/S1lt2W95bLA?si=C45kt8pik15Iodoy&t=2245
 
                     //#375: sequenced where the aircraft crosses the bisector of the turn, the line through the waypoint that
                     //halves the angle between the legs: on course the middle of the turn, for a big turn well before the
@@ -384,7 +341,7 @@ export class NavCalculator implements CalcTickable {
                             : {wpt: ownArcTurn.corner, inboundDtk: ownArcTurn.inboundDtk, nextDtk: ownArcTurn.nextDtk});
                     if (toLeg.fixType !== KLNFixType.MAP //don't move missed approach waypoint!
                         && !arcNotReached
-                        && (arcAbandoned
+                        && (passed || arcAbandoned
                             || bisectorSide(bisector.wpt, bisector.inboundDtk, bisector.nextDtk, this.sensors.in.gps.coords) >= 0
                             && (legPath.isGreatCircle() || this.isCrossingBisectorForward(bisector.inboundDtk, bisector.nextDtk)))) {
                         this.sequenceToNextWaypoint();
@@ -396,7 +353,7 @@ export class NavCalculator implements CalcTickable {
                 //#613: a fly-over has the alert of a waypoint without turn anticipation with it on too (KLN 90B 4-9, KLN 89 4-10;
                 //checked in the KLN 89 trainer, 2026-12-26), also as the last waypoint (the design's call: the trainer's program flies
                 //every fly-over so, but none was flown as the last one)
-                this.tickWithoutTurn(toLeg, toLeg.flyOver === true ? WPT_ALERT_WITHOUT_TURN_ANTI : this.alertTimeWithoutTurn());
+                this.tickWithoutTurn(toLeg, toLeg.flyOver === true ? WPT_ALERT_WITHOUT_TURN_ANTI : this.alertTime());
             }
         } else {
             nav.waypointAlert = false;
@@ -423,6 +380,8 @@ export class NavCalculator implements CalcTickable {
         //#373, #100: the path roll steering follows, taken after the sequencing of this tick (which may have changed the
         //leg), so that a turn pushed in this tick is steered in this tick
         nav.steeringPath = this.steeringPath(shown.legPath);
+
+        this.updateOnCourse(shown.legPath);
 
         this.setLegChangeDtkDelta(previousDtk);
         this.setOutput();
@@ -477,6 +436,7 @@ export class NavCalculator implements CalcTickable {
                 //is never started toward a copy of the waypoint), which has set the flag already; the line stays
                 //so that the leg change is marked here too should that ever change
                 this.legChange = true;
+                this.updateTurnPlan(); //As at every sequencing (sequenceToNextWaypoint, #614)
             }
             toLeg = activeWaypoint.getActiveLeg()!;
             fromLeg = activeWaypoint.getFromLeg()!;
@@ -523,18 +483,17 @@ export class NavCalculator implements CalcTickable {
      * (#407), so an entry pushed by the decisions cannot end in the calculation that pushed it. The abeam turn has no end
      * of its own: at the sequencing of its waypoint it becomes its run-out (ActiveWaypoint.setActiveIdx, #406), which
      * ends by isPastEndOfRunOut
-     * @param legPath the path of the active leg
      * @param tickDistance the distance flown in one calculation tick
      */
-    private popEndedTurn(legPath: GeoCircle, tickDistance: NauticalMiles): void {
+    private popEndedTurn(tickDistance: NauticalMiles): void {
         const activeWaypoint = this.navState.activeWaypoint;
         if (activeWaypoint.turnStack.length === 0) {
             return;
         }
         const turnStackEntry = activeWaypoint.turnStack[activeWaypoint.turnStack.length - 1];
         const distFromCurrent = UnitType.GA_RADIAN.convertTo(this.sensors.in.gps.coords.distance(turnStackEntry.switchPoint), UnitType.NMILE);
-        if (turnStackEntry.isRunOut ? this.isPastEndOfRunOut(turnStackEntry, tickDistance, legPath)
-            : turnStackEntry.abeamTurnSign === null && (turnStackEntry.turnBisector !== undefined ? this.isPastEndOfTurn(turnStackEntry, turnStackEntry.turnBisector, tickDistance, legPath)
+        if (turnStackEntry.isRunOut ? this.isPastEndOfRunOut(turnStackEntry, tickDistance)
+            : turnStackEntry.abeamTurnSign === null && (turnStackEntry.turnBisector !== undefined ? this.isPastEndOfTurn(turnStackEntry, turnStackEntry.turnBisector, tickDistance)
             : distFromCurrent <= tickDistance || distFromCurrent > this.lastTurnStackDistance!)) {
             console.debug("Reached end of turn", distFromCurrent, this.lastTurnStackDistance, activeWaypoint.turnStack);
             //We have reached the end of the turn, XTK will now use the normal leg again
@@ -544,6 +503,7 @@ export class NavCalculator implements CalcTickable {
                 this.lastTurnStackDistance = UnitType.GA_RADIAN.convertTo(this.sensors.in.gps.coords.distance(nextEntry.switchPoint), UnitType.NMILE);
             } else {
                 this.lastTurnStackDistance = null;
+                activeWaypoint.onTurnEnded();
             }
         } else {
             this.lastTurnStackDistance = distFromCurrent;
@@ -647,12 +607,13 @@ export class NavCalculator implements CalcTickable {
     }
 
     /**
-     * The alert time of a waypoint without a turn: no following leg, a waypoint followed by a copy of itself, or turn
-     * anticipation off. 15 s with turn anticipation on (#372), 36 s with it off (KLN 90B 4-9, KLN 89 4-10). Not for a fly-over (#613) and a turn
-     * of more than MAX_ANTICIPATED_TURN_ANGLE (#444), whose alerts take the 36 s whatever the setting
+     * How long before the turn, the abeam line or the waypoint the alert starts: 15 s with turn anticipation on (#372), and 36 s with it off
+     * (KLN 90B 4-9, KLN 89 4-10) or with more cross track than turnXtkLimit (#614). Not for a fly-over (#613) and a turn of more than
+     * MAX_ANTICIPATED_TURN_ANGLE (#444), whose alerts take the 36 s whatever the setting
+     * @param beyondLimit whether the cross track is above the limit, by default that of the path in use
      */
-    private alertTimeWithoutTurn(): Seconds {
-        return this.turnAnticipation.get() ? WPT_ALERT_NO_TURN_WITH_TURN_ANTI : WPT_ALERT_WITHOUT_TURN_ANTI;
+    private alertTime(beyondLimit = Math.abs(this.navState.xtkToActive ?? 0) > this.turnXtkLimit()): Seconds {
+        return this.turnAnticipation.get() && !beyondLimit ? WPT_ALERT_WITH_TURN_ANTI : WPT_ALERT_WITHOUT_TURN_ANTI;
     }
 
     /**
@@ -667,112 +628,112 @@ export class NavCalculator implements CalcTickable {
     }
 
     /**
-     * #438: where the anticipated turn of the active waypoint starts follows the cross track to the active leg (the
-     * design, docs/superpowers/specs/2026-10-29-turn-plan-decision-design.md, section 3.1). An undecided plan is decided
-     * at once, however far the turn point is: at the lead (TurnPlan.AT_LEAD) with at most turnPlanGate of cross track,
-     * otherwise at the abeam line (TurnPlan.AT_ABEAM). The plan is undecided at the first calculation of a leg: after an
-     * activation, a sequencing, a Direct To, and an edit of the next leg that drops a turn plan (#408). Checked in the
-     * KLN 89 trainer, 2026-10-28 and 2026-10-29: decided at the first calculation of a leg, with no window before the turn
-     * point (every window tried was refuted by a later pass).
-     *
-     * From then on a turn plan becomes the abeam plan in the first calculation beyond the gate. An abeam plan becomes the
-     * turn plan only at a check of TURN_PLAN_CHECK_PERIOD that finds the cross track below TURN_PLAN_RECAPTURE_XTK (#439;
-     * checked in the KLN 89 trainer, 2026-10-28 and 2026-10-29; the design, section 3.2): the turn circle then starts at the
-     * turn point, or at once past it. The gate is never below that threshold, so the two cannot toggle the plan from one
-     * check to the next. The trainer decides again at a re-initialization: a jump of the position and an edit of the
-     * active waypoint (checked in the KLN 89 trainer, 2026-10-29). Each shows up here as a new cross track, and beyond
-     * the gate it gives the abeam plan in the same calculation, as the trainer did. A GPS fix after a search does the
-     * same by analogy (the design's call: the trainer does not lose its fix). Two more calls are the design's, not the
-     * trainer's:
-     * - the drift case: an aircraft that leaves the leg in flight, with no re-initialization, loses the turn plan once it
-     *   is beyond the gate. The trainer's take-home flying re-intercepts from any offset, so it could not show this;
-     * - a jump that brings an aircraft on the abeam plan within the gate keeps the abeam plan until the check below
-     *   1.0 NM, where the trainer would decide again and take the turn plan. No trainer pass shows this direction.
-     * The alternative to both is the plan latched until the next activation or re-initialization, which needs a hook for
-     * each re-initialization. The gate takes the ground speed of the calculation, so slowing down alone can turn a turn
-     * plan into the abeam plan (the design's call; the trainer flew every pass at a constant speed).
-     *
-     * The plan is also updated off the leg (more than OFF_LEG_XTK from it), where tickOffLeg runs: at 239 kt a turn plan
-     * holds between 4.0 and 4.9 NM, and the turn starts at the lead once the aircraft is back on the leg (checked in the
-     * KLN 89 trainer, 2026-10-28 and 2026-10-29, Y2 and G48). Not once the waypoint's own turn has started: a started turn
-     * is not planned again, whatever the cross track, and only tickOffLeg drops it
-     * @param legXtk the absolute cross track to the active leg
+     * #614: decides whether the turn at the active waypoint has a lead (TurnPlan.AT_LEAD) or starts at the abeam line (TurnPlan.AT_ABEAM): it has one
+     * while the unit is on course (leadAllowed). Decided when it is open, which it is on a new leg, after an edit of FPL 0 and at the end of a turn
+     * (ActiveWaypoint), and again at every tenth calculation, but not during a turn. So a change of the state acts up to ten
+     * calculations later (read in the KLN 89 trainer's program and flown, 2026-12-26, docs/kln89-trainer-record.md; the design,
+     * docs/superpowers/specs/2026-12-26-614-on-course-design.md, section 3.2). It explains what was fitted in October (#438, #439). The size
+     * of the lead follows the ground speed in every calculation (the design's call; the trainer: every tenth)
      */
-    private updateTurnPlan(legXtk: NauticalMiles): void {
+    private updateTurnPlan(): void {
         const activeWaypoint = this.navState.activeWaypoint;
         if (activeWaypoint.ownTurnStarted) {
             return;
         }
-        if (activeWaypoint.turnPlan === null) {
-            activeWaypoint.turnPlan = legXtk <= turnPlanGate(this.sensors.in.gps.groundspeed) ? TurnPlan.AT_LEAD : TurnPlan.AT_ABEAM;
-        } else if (activeWaypoint.turnPlan === TurnPlan.AT_LEAD && legXtk > turnPlanGate(this.sensors.in.gps.groundspeed)) {
-            activeWaypoint.turnPlan = TurnPlan.AT_ABEAM;
-        } else if (activeWaypoint.turnPlan === TurnPlan.AT_ABEAM && this.navState.turnPlanCheckPhase === 0
-            && legXtk < TURN_PLAN_RECAPTURE_XTK) {
-            //#439: the turn plan from the check below 1.0 NM on, so the turn circle starts at the turn point, or at once
-            //when the aircraft is inside it already (the design, section 3.2)
-            activeWaypoint.turnPlan = TurnPlan.AT_LEAD;
+        if (activeWaypoint.turnPlan === null || (this.navState.turnPlanCheckPhase === 0 && activeWaypoint.turnStack.length === 0)) {
+            activeWaypoint.turnPlan = this.leadAllowed() ? TurnPlan.AT_LEAD : TurnPlan.AT_ABEAM;
         }
     }
 
+    /** #614: whether a turn is anticipated, by the on-course state of the calculation before */
+    private leadAllowed(): boolean {
+        return this.navState.onCourse;
+    }
+
     /**
-     * #157: off the leg, more than OFF_LEG_XTK from it, the active waypoint has no anticipated turn and no turn path
-     * (checked in the KLN 89 trainer, 2026-10-20, the runs E, F and R1 to R8; the design, sections 3.2 and 3.4). A turn
-     * of its own that has started is dropped, so XTK and DTK fall back to the leg; a turn left over from the previous
-     * waypoint runs to its end. The waypoint is sequenced as soon as the next leg's segment is at least as close as the
-     * active leg's (segmentDistance; the nearer-end measure of the leg search, #554, gives the same point): on the
-     * outside of the turn at the abeam line, on the inside at the inside bisector, however far from the waypoint (11 NM
-     * in R7). Whether a tie
-     * sequences cannot be told at 1 Hz. The alert starts WPT_ALERT_OFF_LEG before the abeam line on the outside and stays
-     * off on the inside (the trainer gave none in R7 and R8), and a leftover turn keeps it on (#156)
-     * @param fromLeg the start of the active leg, for a Direct To where it was activated
-     * @param toLeg the active waypoint
-     * @param followingLeg the leg after it
+     * #614: works out the on-course state from the cross track this calculation shows and the course of the path it belongs to: the active leg, the
+     * OBS course, the tangent of the turn's circle, or for a turn of no size the direction at a right angle to the waypoint. One state for
+     * all legs, which a sequencing, a Direct To or an edit does not reset. Without a track or a cross track it is kept (the design's call)
      * @param legPath the path of the active leg
-     * @param legXtk the cross track to the active leg, positive on its right
-     * @param along the along-track distance to the active waypoint
-     * @param turnDirection the direction of the turn at the active waypoint
      */
-    private tickOffLeg(fromLeg: FromLeg, toLeg: KLNFlightplanLeg, followingLeg: KLNFlightplanLeg, legPath: GeoCircle, legXtk: NauticalMiles,
-                       along: NauticalMiles, turnDirection: "left" | "right"): void {
-        const activeWaypoint = this.navState.activeWaypoint;
-        if (activeWaypoint.ownTurnStarted) {
-            activeWaypoint.dropOwnTurn();
-            //No roll-in distance is left to follow. A circle on top of the stack was normally popped first, earlier in this
-            //calculation, by the 4.0 NM end in isPastEndOfTurn
-            this.lastTurnStackDistance = null;
-        }
-
-        //The outside of the turn is the side away from it: the right of the leg for a left turn
-        const outside = turnDirection === "left" ? legXtk > 0 : legXtk < 0;
-        this.navState.waypointAlert = activeWaypoint.turnStack.length > 0
-            || (outside && this.isWithinTimeOfAlong(legPath, along, WPT_ALERT_OFF_LEG));
-
-        if (toLeg.fixType === KLNFixType.MAP) { //don't move missed approach waypoint!
+    private updateOnCourse(legPath: GeoCircle): void {
+        const nav = this.navState;
+        const track = this.sensors.in.gps.getTrackTrueRespectingGroundspeed();
+        const course = this.courseOfPath(legPath);
+        if (track === null || course === null || nav.xtkToActive === null) {
             return;
         }
+        nav.onCourse = Math.abs(nav.xtkToActive) < (nav.onCourse ? ON_COURSE_KEEP_XTK : ON_COURSE_GAIN_XTK)
+            && Math.abs(NavMath.diffAngle(course, track)) < ON_COURSE_MAX_TRACK_ANGLE;
+    }
+
+    /**
+     * The course of the path that the cross track is measured to, next to the aircraft; null where it has none
+     * @param legPath the path of the active leg
+     */
+    private courseOfPath(legPath: GeoCircle): Degrees | null {
+        const turnStack = this.navState.activeWaypoint.turnStack;
         const pos = this.sensors.in.gps.coords;
-        const activeDistance = segmentDistance(fromLeg.wpt, toLeg.wpt, fromLeg.path.isGreatCircle() ? undefined : fromLeg.path, pos);
-        const nextDistance = segmentDistance(toLeg.wpt, followingLeg.wpt, toLeg.arcData?.circle, pos);
-        if (nextDistance <= activeDistance) {
-            this.sequenceToNextWaypoint();
-            console.log("off the leg: moving to next wpt", toLeg.wpt, activeWaypoint.getActiveWpt());
+        if (turnStack.length === 0) {
+            return dtkAtClosest(legPath, pos);
+        }
+        const entry = turnStack[turnStack.length - 1];
+        if (entry.abeamTurnSign === null) {
+            return dtkAtClosest(entry.path, pos);
+        }
+        //abeamTurnSign is -1 for a right turn, which goes clockwise around the waypoint
+        const toWpt = bearingBetween(pos, entry.switchPoint);
+        return toWpt === null ? null : toWpt + 90 * entry.abeamTurnSign;
+    }
+
+    /**
+     * #614: the cross track above which a turn ends and none is started (TURN_MAX_XTK). In OBS mode, which has no turns, it only selects the time of
+     * the alert; that an armed OBS mode has the one of en route is the design's call
+     */
+    private turnXtkLimit(): NauticalMiles {
+        const mode = this.navState.navmode;
+        return mode === NavMode.ARM_LEG || mode === NavMode.APR_LEG ? TURN_MAX_XTK_APPROACH : TURN_MAX_XTK;
+    }
+
+    /** #614: whether the aircraft is farther from the active leg than a turn may be from its path */
+    private isBeyondTurnLimit(legPath: GeoCircle): boolean {
+        return Math.abs(UnitType.GA_RADIAN.convertTo(legPath.distance(this.sensors.in.gps.coords), UnitType.NMILE)) > this.turnXtkLimit();
+    }
+
+    /**
+     * #614: a turn ends at once when the cross track of the calculation before was above turnXtkLimit, or when turn anticipation was switched off
+     * (read in the KLN 89 trainer's program and flown, 2026-12-26). The next leg is flown from this calculation on, so the waypoint of
+     * the turn is sequenced if it was not yet
+     */
+    private endTurnAtLimit(): void {
+        const activeWaypoint = this.navState.activeWaypoint;
+        activeWaypoint.getActiveLeg(); //An edit of FPL 0 can drop the turn first
+        if (activeWaypoint.turnStack.length === 0) {
+            return;
+        }
+        if (!this.turnAnticipation.get() || Math.abs(this.navState.xtkToActive ?? 0) > this.turnXtkLimit()) {
+            activeWaypoint.endTurn();
+            this.lastTurnStackDistance = null;
         }
     }
 
     /**
      * Sequences the active waypoint, and marks the sequencing as a leg change of this calculation (legChange, #434) when
-     * no turn of the waypoint's own was started: the sequencing without a turn (KLN 90B 4-9), also the one off the leg. After an
+     * no turn of the waypoint's own was started: the sequencing without a turn (KLN 90B 4-9). After an
      * own turn the DTK switched at the turn start, which was the leg change (KLN 90B 4-8), so the sequencing at the bisector is
-     * none; when the turn started in this same calculation, that start has marked it already
+     * none; when the turn started in this same calculation, that start has marked it already.
+     * #614: the lead of the new leg follows the on-course state on the leg that was flown, before updateOnCourse meets the new one
      */
     private sequenceToNextWaypoint(): void {
         const activeWaypoint = this.navState.activeWaypoint;
         const withoutTurn = !activeWaypoint.ownTurnStarted;
         const idx = activeWaypoint.getActiveFplIdx();
         activeWaypoint.sequenceToNextWaypoint();
-        if (withoutTurn && activeWaypoint.getActiveFplIdx() !== idx) {
-            this.legChange = true;
+        if (activeWaypoint.getActiveFplIdx() !== idx) {
+            this.updateTurnPlan();
+            if (withoutTurn) {
+                this.legChange = true;
+            }
         }
     }
 
@@ -790,9 +751,8 @@ export class NavCalculator implements CalcTickable {
     /**
      * Whether the aircraft will reach a point ahead on the active leg within the time, at the closure rate along the leg
      * (closureAlong). False while the aircraft does not close on the point, and once it is past it. For the abeam line of the active waypoint (alongToPoint the
-     * along-track distance to the waypoint): past it the waypoint is sequenced off the leg on the outside, and the abeam
-     * turn is on the stack on the abeam plan, but at the MAP neither happens, and the alert would otherwise stay on
-     * through the whole missed approach (#157)
+     * along-track distance to the waypoint): past it the waypoint is sequenced or the abeam turn is on the stack, but at the MAP
+     * neither happens, and the alert would otherwise stay on through the whole missed approach (#157)
      * @param legPath the path of the active leg
      * @param alongToPoint the along-track distance to the point, negative past it
      * @param time
@@ -820,31 +780,33 @@ export class NavCalculator implements CalcTickable {
      * The waypoint alert of a waypoint with a turn to anticipate (KLN 90B 4-8). On the turn plan it starts
      * WPT_ALERT_WITH_TURN_ANTI and a second for each WPT_ALERT_BANK_RATE of the turn's bank (#613) before the turn point at the
      * closure rate along the leg, or once the aircraft is inside the turn point, and not with the plan, which is decided as
-     * soon as the leg is active (#438; checked in the KLN 89 trainer, 2026-10-29 and 2026-12-26). The bank is the one of the
+     * soon as the leg is active (#614; checked in the KLN 89 trainer, 2026-10-29 and 2026-12-26). The bank is the one of the
      * turn's circle at that closure, at most MAX_BANK_ANGLE. The trainer has no roll-in; here the time counts back from the
      * turn point with it, where the DTK changes (the design's call). It is a
      * condition of each calculation, so an edit of the next leg that moves the turn point farther away pauses it
      * (#408, the trainer's a3 and a4, 2026-10-27). It holds while the aircraft is TO the waypoint: without a turn (at the
      * MAP, or when the aircraft turned away before the turn point) it ends once the waypoint is behind. On the abeam plan
-     * it starts WPT_ALERT_ABEAM_TURN before the abeam line, at the closure rate along the leg, and not while the aircraft
-     * does not close on the line (checked in the KLN 89 trainer, 2026-10-20). It stays on while a turn is flown, also a
+     * it starts WPT_ALERT_WITH_TURN_ANTI before the abeam line, at the closure rate along the leg, and not while the aircraft
+     * does not close on the line (checked in the KLN 89 trainer, 2026-10-20). With more cross track than turnXtkLimit both start at
+     * WPT_ALERT_WITHOUT_TURN_ANTI (#614; flown at 2 NM in an armed approach, 2026-12-26). It stays on while a turn is flown, also a
      * turn of the previous waypoint (#156) or the run-out of its abeam turn (#406)
      * @param legPath the path of the active leg
      * @param along the along-track distance to the active waypoint
-     * @param turnPoint the along-track distance to the active waypoint at which the turn of the turn plan starts
+     * @param start the along-track distance to the active waypoint at which the turn of the turn plan starts
      * @param turnRadius the radius of that turn, Infinity for a next leg straight ahead, which needs no bank
      */
-    private isAlertWithTurn(legPath: GeoCircle, along: NauticalMiles, turnPoint: NauticalMiles, turnRadius: NauticalMiles): boolean {
+    private isAlertWithTurn(legPath: GeoCircle, along: NauticalMiles, start: NauticalMiles, turnRadius: NauticalMiles): boolean {
         const activeWaypoint = this.navState.activeWaypoint;
         if (activeWaypoint.turnStack.length > 0) {
             return true;
         }
+        const alertTime = this.alertTime(this.isBeyondTurnLimit(legPath));
         if (activeWaypoint.turnPlan === TurnPlan.AT_LEAD) {
             const bank = Math.min(this.bankForRadius(turnRadius, this.closureAlong(legPath)), MAX_BANK_ANGLE);
             return this.navState.toFrom === TO
-                && (along <= turnPoint || this.isWithinTimeOfAlong(legPath, along - turnPoint, WPT_ALERT_WITH_TURN_ANTI + bank / WPT_ALERT_BANK_RATE));
+                && (along <= start || this.isWithinTimeOfAlong(legPath, along - start, alertTime + bank / WPT_ALERT_BANK_RATE));
         }
-        return activeWaypoint.turnPlan === TurnPlan.AT_ABEAM && this.isWithinTimeOfAlong(legPath, along, WPT_ALERT_ABEAM_TURN);
+        return activeWaypoint.turnPlan === TurnPlan.AT_ABEAM && this.isWithinTimeOfAlong(legPath, along, alertTime);
     }
 
     /**
@@ -858,20 +820,13 @@ export class NavCalculator implements CalcTickable {
      * flown (turnLead.test.ts, the 180° turn). After that the aircraft moves away from the end point along the next leg
      * until the turn is nearly complete. A capped turn is tighter than the aircraft can fly, so the aircraft moves away
      * from the end point at first: the distance to it, which ends the roll-in, would end the turn as soon as it began.
-     * The turn also ends when the aircraft is more than OFF_LEG_XTK from the active leg: the inbound leg until the
-     * waypoint is sequenced, the next leg afterwards (the spec's section 3.2; for the waypoint's own turn tickOffLeg
-     * drops the rest of it in the same calculation). Measured to the next leg instead, a fast
-     * aircraft would be off it at the start of the turn already (lead · sin θ)
+     * Too much cross track ends it as well (endTurnAtLimit)
      * @param entry the turn circle
      * @param bisector its turnBisector
      * @param tickDistance the distance flown in one calculation tick
-     * @param activeLegPath the path of the active leg
      */
-    private isPastEndOfTurn(entry: TurnStackEntry, bisector: TurnBisector, tickDistance: NauticalMiles, activeLegPath: GeoCircle): boolean {
+    private isPastEndOfTurn(entry: TurnStackEntry, bisector: TurnBisector, tickDistance: NauticalMiles): boolean {
         const pos = this.sensors.in.gps.coords;
-        if (Math.abs(UnitType.GA_RADIAN.convertTo(activeLegPath.distance(pos), UnitType.NMILE)) > OFF_LEG_XTK) {
-            return true;
-        }
         const track = this.sensors.in.gps.getTrackTrueRespectingGroundspeed();
         if (track === null || bisectorSide(bisector.wpt, bisector.inboundDtk, bisector.nextDtk, pos) < 0) {
             return false;
@@ -885,17 +840,13 @@ export class NavCalculator implements CalcTickable {
      * #406: the run-out of an abeam turn ends once the aircraft is past the abeam line of the old waypoint on the new leg
      * (within the tick ahead, as the end of a turn circle), the far end of the turn of no size (checked in the KLN 89
      * trainer, 2026-10-27: R2, R6 and a10 ended 0.02 to 0.17 NM before that line). A track angle, a cross track or a time
-     * does not end it: an aircraft that does not progress along the new leg keeps the alert on (run a1). It also ends
-     * when the aircraft is more than OFF_LEG_XTK from the active leg, as a turn circle does (the design's call, not flown
-     * in the trainer)
+     * does not end it: an aircraft that does not progress along the new leg keeps the alert on (run a1), up to the limit that ends
+     * every turn (endTurnAtLimit)
      * @param entry the run-out (TurnStackEntry.runOut)
      * @param tickDistance the distance flown in one calculation tick
-     * @param activeLegPath the path of the active leg
      */
-    private isPastEndOfRunOut(entry: TurnStackEntry, tickDistance: NauticalMiles, activeLegPath: GeoCircle): boolean {
-        const pos = this.sensors.in.gps.coords;
-        return alongTrackDistance(entry.pathForDtk, entry.switchPoint, pos) <= tickDistance
-            || Math.abs(UnitType.GA_RADIAN.convertTo(activeLegPath.distance(pos), UnitType.NMILE)) > OFF_LEG_XTK;
+    private isPastEndOfRunOut(entry: TurnStackEntry, tickDistance: NauticalMiles): boolean {
+        return alongTrackDistance(entry.pathForDtk, entry.switchPoint, this.sensors.in.gps.coords) <= tickDistance;
     }
 
     /**

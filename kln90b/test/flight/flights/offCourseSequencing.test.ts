@@ -7,7 +7,7 @@ import {angleBetween, courseDeg, crossTrackNm, distanceNm, EARTH_RADIUS_NM, LatL
 import {turnStackLength} from '../../harness/readers';
 import {ManualPilot, Pilot, scriptedPath} from '@klncore/testing/flight/pilots';
 import {TurnPlan} from '@klncore/data/flightplan/ActiveWaypoint';
-import {turnPlanGate} from '@klncore/data/navdata/NavCalculator';
+import {establishOnCourse} from '@klncore/testing/nav/onCourse';
 
 const DEG = Math.PI / 180;
 
@@ -90,9 +90,9 @@ function bankToward(trackTrue: number, target: number): number {
 
 /**
  * The abeam pass starts at ABEAM_PASS[0] and converges at 45° on the line to ABEAM_PASS[1], from 8.5 NM right of the leg:
- * beyond the gate of the turn plan (4.9 NM at 239 kt), so the abeam plan from the first calculation (#438). It turns
+ * never on course (#614), so the abeam plan from the first calculation. It turns
  * onto the inbound course ABEAM_PASS_TURN_AT before WWW, and flies on about 1.4 NM right of the leg: above the 1.0 NM
- * below which the abeam plan becomes the turn plan (#439), with a margin for the roll-out
+ * below which the unit gets on course and the turn its lead, with a margin for the roll-out
  */
 const ABEAM_PASS: LatLon[] = [at(9.75, 8.5), at(4.25, 3.0)];
 /** Where the abeam pass turns from its converging course onto the inbound course, before WWW */
@@ -126,9 +126,9 @@ const alongPastOnNext = (pos: LatLon) => distanceNm(W_POS, pos) * Math.cos((cour
  * default, a 120° left turn) and is `kbbbNm` long (20 NM by default), and KBBB has a turn of its own onto KCCC,
  * `kbbbTurn` (40° right by default, negative to the left), so that its turn anticipation reads the turn plan too. The
  * aircraft starts at `path[0]` at `gs` (239 kt by default) toward `path[1]`. `pilot` flies it, a scripted path through
- * the rest of `path` if not given
+ * the rest of `path` if not given. The unit was on course before, or with `onCourse` false never (#614)
  */
-async function boot(path: LatLon[], pilot?: Pilot, next = NEXT, kbbbNm = 20, kbbbTurn = 40, gs = GS) {
+async function boot(path: LatLon[], pilot?: Pilot, next = NEXT, kbbbNm = 20, kbbbTurn = 40, gs = GS, onCourse = true) {
     const w = vor('WWW', W_POS.lat, W_POS.lon);
     const a0 = pointFrom(W_POS, INBOUND + 180, 30);
     const a = airport('KAAA', a0.lat, a0.lon);
@@ -141,126 +141,66 @@ async function boot(path: LatLon[], pilot?: Pilot, next = NEXT, kbbbNm = 20, kbb
         world, storage: savedFlightplan(0, [a, w, b, c]), pilot: pilot ?? scriptedPath(path.slice(1)),
         aircraft: {lat: path[0].lat, lon: path[0].lon, altitudeFt: 3000, groundspeedKt: gs, trackTrue: courseDeg(path[0], path[1])},
     });
+    if (onCourse) {
+        establishOnCourse(flight.unit.props.memory.navPage);
+    }
     await flight.flyUntil(() => flight.nav.activeIdent !== null, {timeout: 30, description: 'a waypoint active'});
     expect(flight.nav.activeIdent).toBe('WWW');
     return {flight, aw: flight.unit.props.memory.navPage.activeWaypoint};
 }
 
-// #438: the turn plan follows the cross track (checked in the KLN 89 trainer, 2026-10-29, docs/kln89-trainer-record.md;
-// the design, docs/superpowers/specs/2026-10-29-turn-plan-decision-design.md, section 3.1). The plan is decided at the
-// first calculation of a leg, however far the turn point is, by a gate that grows with the ground speed: the turn plan
-// up to 83 s of it and at most 4.9 NM of cross track, the abeam plan beyond. From then on a turn plan becomes the abeam
-// plan once the cross track is beyond the gate, and an abeam plan stays. The turn plan's alert starts by the
-// along-track closure before the turn point (#613), not with the plan
-describe('the turn plan follows the cross track (#438)', () => {
-    it('computes the gate as 83 s of ground speed, capped at 4.9 NM and floored at 1.0 NM', () => {
-        // The trainer's brackets: lead with 1.30 and abeam with 1.48 NM at 60 kt, lead with 2.7 and abeam with 2.8 at
-        // 119 kt, lead with 4.8 and abeam with 5.0 at 239 kt. The floor is the design's call (section 3.1)
-        expect(turnPlanGate(60)).toBeCloseTo(1.383, 3);
-        expect(turnPlanGate(119)).toBeCloseTo(2.744, 3);
-        expect(turnPlanGate(239)).toBeCloseTo(4.9, 3);
-        expect(turnPlanGate(20)).toBeCloseTo(1.0, 3);
-    });
-
+// #614: whether the turn has a lead follows one on-course state (checked in the KLN 89 trainer, 2026-12-26,
+// docs/kln89-trainer-record.md; the design, docs/superpowers/specs/2026-12-26-614-on-course-design.md, section 3): gained below 1.0 NM of cross track, kept
+// below 5.0 NM, both only with the track within 60 degrees of the leg. The lead follows it at every tenth calculation. It replaced
+// the gate of 83 s of ground speed (#438), which came from the trainer's own autopilot. The core's NavCalculatorOnCourse.test.ts holds
+// the limits; here are the flights with the whole unit
+describe('the lead follows the on-course state (#438, #614)', () => {
     it('decides at the first calculation, far before the turn point', async () => {
-        // Parallel 4.5 NM right of the leg 20 NM before WWW: within the gate of 4.9 NM at 239 kt, so the turn plan,
-        // although off the leg (more than 4.0 NM). The turn point is 3.43 NM before WWW, and its alert is not due
+        // Parallel 4.5 NM right of the leg 20 NM before WWW, on course before: a lead, although no turn is flown at more than 4.0 NM.
+        // The turn point is 3.43 NM before WWW, and its alert is not due
         const {flight, aw} = await boot([at(20, 4.5), at(-20, 4.5)], new ManualPilot());
         expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
         expect(gpsAlongBefore(flight)).toBeGreaterThan(19);
         expect(flight.nav.waypointAlert).toBe(false);
     });
 
-    it('takes the abeam plan beyond the gate at 239 kt', async () => {
-        // 5.3 NM right, beyond the 4.9 NM (the trainer's G50: abeam with 5.0 NM at a leg change at 239 kt)
-        const {flight, aw} = await boot([at(20, 5.3), at(-20, 5.3)], new ManualPilot());
-        expect(aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
-        expect(gpsAlongBefore(flight)).toBeGreaterThan(19);
-    });
-
-    // The gate of the calculation's ground speed: 2.744 NM at 119 kt, where the trainer was lead with 2.7 and abeam with
-    // 2.8 NM. 2.6 and 2.9 NM keep clear of it by the trainer's bracket
+    // The trainer's G48 and G50: a lead with 4.8 and 4.95 NM, none with 5.05. 2.9 NM at 119 kt lay beyond the old gate; the trainer
+    // had a lead there too when the track was held (2026-12-26, 3.5 NM at 119 kt, 3.0 NM at 60 kt)
     it.each([
-        [2.6, TurnPlan.AT_LEAD],
-        [2.9, TurnPlan.AT_ABEAM],
-    ])('decides %s NM off the leg at 119 kt by the gate of that speed (KLN 89 trainer, 2026-10-28)', async (xtk, plan) => {
-        const {flight, aw} = await boot([at(20, xtk), at(-20, xtk)], new ManualPilot(), NEXT, 20, 40, 119);
-        expect(aw.turnPlan).toBe(plan);
-        expect(gpsAlongBefore(flight)).toBeGreaterThan(19);
+        [239, 4.8, true], [239, 5.2, false], [119, 2.9, true], [119, 4.8, true], [60, 3.0, true],
+    ])('at %d kt parallel %s NM off the leg, on course before: a lead %s', async (gs, xtk, lead) => {
+        const {flight, aw} = await boot([at(20, xtk), at(-20, xtk)], new ManualPilot(), NEXT, 20, 40, gs);
+        await flight.fly(11);
+        expect(gpsAlongBefore(flight)).toBeGreaterThan(18);
+        expect(aw.turnPlan).toBe(lead ? TurnPlan.AT_LEAD : TurnPlan.AT_ABEAM);
     });
 
-    it('turns a lead plan into an abeam plan once the aircraft is beyond the gate (the drift case, the design\'s call)', async () => {
-        // 2.0 NM right 15 NM before WWW on a track 20° right of the leg: the turn plan at first, then diverging 0.023 NM
-        // a second, beyond 4.9 NM about 7 NM before WWW, before the turn point. The trainer could not show this: its
-        // take-home flying re-intercepts the leg from any offset (docs/kln89-trainer-record.md, 2026-10-29)
+    it.each([[1.2, false], [0.8, true]])('at 119 kt parallel %s NM off the leg, never on course before: a lead %s', async (xtk, lead) => {
+        const {flight, aw} = await boot([at(20, xtk), at(-20, xtk)], new ManualPilot(), NEXT, 20, 40, 119, false);
+        expect(aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
+        await flight.fly(11);
+        expect(aw.turnPlan).toBe(lead ? TurnPlan.AT_LEAD : TurnPlan.AT_ABEAM);
+    });
+
+    it.each([239, 119])('keeps the lead while the aircraft drifts from the leg, up to 5.0 NM, at %d kt (KLN 89 trainer, 2026-12-26)', async gs => {
+        // The drift case, which the design of 2026-10-29 decided the other way without evidence: flown in the trainer with 25 degrees
+        // and 119 kt, the lead stayed. 2.0 NM right 15 NM before WWW on a track 20° right of the leg, beyond 5.0 NM 8.8 NM farther on
         const start = at(15, 2.0);
-        const {flight, aw} = await boot([start, pointFrom(start, INBOUND + 20, 30)], new ManualPilot());
-        expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
-
-        // Sampled once a second, at the GPS position each calculation used: the turn plan within the gate, the abeam plan
-        // in the first calculation beyond it
-        const gate = turnPlanGate(GS);
-        const samples: string[] = [];
-        let lead = 0;
-        let abeam = 0;
-        for (let s = 0; gpsXtkRight(flight) < gate + 5 * GS * Math.sin(20 * DEG) / 3600; s++) {
-            const xtk = gpsXtkRight(flight);
-            samples.push(`${xtk.toFixed(3)}:${aw.turnPlan}`);
-            expect(s, samples.join(' ')).toBeLessThan(300);
-            if (xtk < gate - GPS_TOLERANCE_NM) {
-                expect(aw.turnPlan, samples.join(' ')).toBe(TurnPlan.AT_LEAD);
-                lead++;
-            } else if (xtk > gate + GPS_TOLERANCE_NM) {
-                expect(aw.turnPlan, samples.join(' ')).toBe(TurnPlan.AT_ABEAM);
-                abeam++;
-            }
-            await flight.fly(1);
-        }
-        expect(lead, samples.join(' ')).toBeGreaterThan(60);
-        expect(abeam, samples.join(' ')).toBeGreaterThan(3);
-        expect(gpsAlongBefore(flight), 'before the turn point').toBeGreaterThan(TP + 1);
-        expect(flight.nav.activeIdent).toBe('WWW');
-    });
-
-    it('turns a lead plan into an abeam plan beyond the gate of the ground speed, 2.744 NM at 119 kt (the drift case, the design\'s call)', async () => {
-        // The drift case below the cap: at 119 kt the gate is 83 s of the ground speed, 2.744 NM, not the 4.9 NM of
-        // 239 kt. 2.0 NM right 10 NM before WWW on a track 20° right of the leg: the turn plan at first, then diverging
-        // 0.011 NM a second, beyond 2.744 NM about 8 NM before WWW. The pass ends at 3.3 NM, within 4.0 NM of the leg and
-        // far before the turn point of the 120° turn at 119 kt (1.2 NM before WWW)
-        const gs = 119;
-        const gate = 2.744;
-        const start = at(10, 2.0);
         const {flight, aw} = await boot([start, pointFrom(start, INBOUND + 20, 30)], new ManualPilot(), NEXT, 20, 40, gs);
-        expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
-
-        // Sampled once a second, at the GPS position each calculation used: the turn plan within the gate, the abeam plan
-        // in the first calculation beyond it
-        const samples: string[] = [];
-        let lead = 0;
-        let abeam = 0;
-        for (let s = 0; gpsXtkRight(flight) < 3.3; s++) {
-            const xtk = gpsXtkRight(flight);
-            samples.push(`${xtk.toFixed(3)}:${aw.turnPlan}`);
-            expect(s, samples.join(' ')).toBeLessThan(300);
-            if (xtk < gate - GPS_TOLERANCE_NM) {
-                expect(aw.turnPlan, samples.join(' ')).toBe(TurnPlan.AT_LEAD);
-                lead++;
-            } else if (xtk > gate + GPS_TOLERANCE_NM) {
-                expect(aw.turnPlan, samples.join(' ')).toBe(TurnPlan.AT_ABEAM);
-                abeam++;
-            }
-            await flight.fly(1);
-        }
-        expect(lead, samples.join(' ')).toBeGreaterThan(50);
-        expect(abeam, samples.join(' ')).toBeGreaterThan(30);
-        expect(gpsAlongBefore(flight), 'before the turn point').toBeGreaterThan(5);
-        expect(flight.nav.activeIdent).toBe('WWW');
+        const samples = await sampleCalcs(flight, s => s.plan !== TurnPlan.AT_LEAD || s.ident !== 'WWW', 400);
+        const log = describeSamples(samples);
+        const lost = samples.findIndex(s => s.xtk >= 5.0);
+        const last = samples.length - 1;
+        expect(samples[last].ident).toBe('WWW');
+        expect(lost, log).toBeGreaterThan(60);
+        // The state goes in the calculation beyond 5.0 NM, and the lead at the next tenth one after it
+        expect(last - lost, log).toBeGreaterThanOrEqual(1);
+        expect(last - lost, log).toBeLessThanOrEqual(10);
+        expect(samples[last].along, 'before the turn point').toBeGreaterThan(TP + 1);
     });
 
-    it('stays abeam between the gate and 1.0 NM', async () => {
-        // 5.5 NM right 18 NM before WWW, beyond the gate: the abeam plan. Converging at 30° onto a parallel about 1.5 NM
-        // right of the leg: within the gate from about 17 NM before WWW on, and above the 1.0 NM below which the abeam plan
-        // becomes the turn plan (#439)
+    it('stays without a lead between 1.0 and 5.0 NM, never on course before', async () => {
+        // Converging at 30° from 5.5 NM right 18 NM before WWW onto a parallel about 1.5 NM right of the leg, above the 1.0 NM
         let onParallel = false;
         const pilot: Pilot = {
             commandedBank: ({aircraft}) => {
@@ -269,22 +209,20 @@ describe('the turn plan follows the cross track (#438)', () => {
             },
         };
         const start = at(18, 5.5);
-        const {flight, aw} = await boot([start, pointFrom(start, INBOUND - 30, 30)], pilot);
+        const {flight, aw} = await boot([start, pointFrom(start, INBOUND - 30, 30)], pilot, NEXT, 20, 40, GS, false);
         expect(aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
 
         // Every second up to the turn start: the abeam plan, and no turn at the turn point
         const samples: string[] = [];
-        let withinGate = 0;
         for (let s = 0; turnStackLength(flight.unit) === 0 && flight.nav.activeIdent === 'WWW'; s++) {
             const xtk = gpsXtkRight(flight);
             samples.push(`${gpsAlongBefore(flight).toFixed(2)}:${xtk.toFixed(2)}:${aw.turnPlan}`);
             expect(s, samples.join(' ')).toBeLessThan(400);
             expect(aw.turnPlan, samples.join(' ')).toBe(TurnPlan.AT_ABEAM);
             expect(xtk, samples.join(' ')).toBeGreaterThan(1.2);
-            if (xtk < turnPlanGate(GS)) withinGate++;
             await flight.fly(1);
         }
-        expect(withinGate, 'seconds within the gate').toBeGreaterThan(200);
+        expect(samples.length, 'seconds without a lead').toBeGreaterThan(200);
         // The turn starts at the abeam line, as the turn of no size
         expect(flight.nav.activeIdent).toBe('WWW');
         const startAlong = alongBefore(flight.aircraft);
@@ -294,9 +232,9 @@ describe('the turn plan follows the cross track (#438)', () => {
     });
 
     it('keeps a started lead turn whatever the cross track below 4.0 NM', async () => {
-        // A 150° left turn (onto 275) at 119 kt, passed parallel 2.5 NM right of the leg (the outside), within the gate of
-        // 2.744 NM: the turn plan. The lead is capped at 60 s of ground speed, 1.98 NM, and the turn point lies 2.10 NM
-        // before WWW. Once there the pilot diverges 20° right to 3.3 NM, beyond the gate, then turns left onto 335 toward
+        // A 150° left turn (onto 275) at 119 kt, passed parallel 2.5 NM right of the leg (the outside), on course before:
+        // the turn plan. The lead is capped at 60 s of ground speed, 1.98 NM, and the turn point lies 2.10 NM
+        // before WWW. Once there the pilot diverges 20° right to 3.3 NM, then turns left onto 335 toward
         // the leg and crosses the outside bisector ray (080) near WWW, within 4.0 NM throughout
         const gs = 119;
         const tp = Math.min(leadNm(gs, 150), gs * 60 / 3600) + rollInNm(gs);
@@ -327,12 +265,12 @@ describe('the turn plan follows the cross track (#438)', () => {
             expect(aw.turnPlan, samples.join(' ')).toBe(TurnPlan.AT_LEAD);
             await flight.fly(1);
         }
-        expect(maxXtk, 'precondition: beyond the gate in the turn').toBeGreaterThan(turnPlanGate(gs) + 0.3);
+        expect(maxXtk, 'precondition: far off the leg in the turn').toBeGreaterThan(3.0);
         expect(flight.nav.activeIdent).toBe('KBBB');
     });
 
     it('starts the lead plan\'s alert by the closure before the turn point, not at the decision', async () => {
-        // On 035, converging at 30°, from 4.5 NM right 10 NM before WWW: within the gate, so the turn plan from the first
+        // On 035, converging at 30°, from 4.5 NM right 10 NM before WWW: on course, so the turn plan from the first
         // calculation, 1.4 NM right where the alert is due and 0.70 NM at the turn point. The closure along the leg is 239 kt ×
         // cos 30°, 207 kt, at which the turn's circle needs 19.2° of bank: 21.4 s and 1.230 NM, not the 23.3 s and 1.549 NM of the
         // ground speed (4-8; checked in the KLN 89 trainer, 2026-10-29 and 2026-12-26, #613)
@@ -362,34 +300,33 @@ describe('the turn plan follows the cross track (#438)', () => {
         expect(flight.nav.waypointAlert).toBe(true);
     });
 
-    it('takes the abeam plan in the calculation after a jump beyond the gate onto the same leg (KLN 89 trainer, 2026-10-28, 2026-10-29)', async () => {
-        // Parallel 2.0 NM right 18 NM before WWW: the turn plan. A jump to 5.5 NM right of the same leg, beyond the gate
-        // of 4.9 NM at 239 kt: the trainer decides again at a SET 1 jump onto the same leg, and here the new cross track
-        // gives the abeam plan in the first calculation after the jump, with no hook for the jump
+    it('loses the lead after a jump beyond 5.0 NM onto the same leg (KLN 89 trainer, 2026-10-28, 2026-12-26)', async () => {
+        // Parallel 2.0 NM right 18 NM before WWW: the turn plan. A jump to 5.5 NM right of the same leg: off course in the first
+        // calculation after it, and without a lead from the next tenth one on, with no hook for the jump
         const {flight, aw} = await boot([at(18, 2.0), at(-20, 2.0)], new ManualPilot());
         expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
         flight.teleport(at(alongBefore(flight.aircraft), 5.5));
         await flight.fly(1);
         expect(Math.abs(gpsXtkRight(flight) - 5.5), 'precondition: the calculation used the jumped position').toBeLessThan(0.05);
+        expect(flight.unit.props.memory.navPage.onCourse).toBe(false);
+        await flight.fly(10);
         expect(flight.nav.activeIdent).toBe('WWW');
         expect(aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
     });
 
-    it('keeps a jump closer than the gate on the abeam plan (the design\'s call)', async () => {
-        // Parallel 5.5 NM right: the abeam plan. A jump to 3.0 NM right, within the gate: the trainer decides again at a
-        // re-initialization of the position, which would give the turn plan, but no trainer pass shows this direction. The
-        // emulation keeps the abeam plan until the 1.0 NM check (#439): it is rare in the sim, and covering it needs a hook
-        // for the jump (the design, section 3.1)
-        const {flight, aw} = await boot([at(18, 5.5), at(-20, 5.5)], new ManualPilot());
+    it('stays without a lead after a jump closer to the leg, above 1.0 NM (KLN 89 trainer, 2026-12-26)', async () => {
+        // Parallel 5.5 NM right, off course. A jump to 2.0 NM right: the state carries over a jump, and off course stays off above
+        // 1.0 NM (flown with a SET 1 position, report-straight-turns.md, section 1.4)
+        const {flight, aw} = await boot([at(18, 5.5), at(-20, 5.5)], new ManualPilot(), NEXT, 20, 40, GS, false);
         expect(aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
-        flight.teleport(at(alongBefore(flight.aircraft), 3.0));
-        await flight.fly(3);
-        expect(Math.abs(gpsXtkRight(flight) - 3.0), 'precondition: 3.0 NM right').toBeLessThan(0.05);
+        flight.teleport(at(alongBefore(flight.aircraft), 2.0));
+        await flight.fly(12);
+        expect(Math.abs(gpsXtkRight(flight) - 2.0), 'precondition: 2.0 NM right').toBeLessThan(0.05);
         expect(aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
     });
 
-    it('keeps a lead plan between 4.0 and 4.9 NM at 239 kt and turns at the lead once back on the leg', async () => {
-        // Parallel 4.6 NM right 10 NM before WWW: within the gate but off the leg, the turn plan. From 8 NM before WWW it
+    it('keeps the lead between 4.0 and 5.0 NM at 239 kt and turns there once closer', async () => {
+        // Parallel 4.6 NM right 10 NM before WWW: on course before, the turn plan. From 8 NM before WWW it
         // converges at 20°, back within 4.0 NM about 6.3 NM before WWW and 2.9 NM right at the turn point, where the turn
         // starts (checked in the KLN 89 trainer, 2026-10-28 and 2026-10-29, Y2 and G48: lead with 4.5 and 4.8 NM off the leg)
         const {flight, aw} = await boot([at(10, 4.6), at(-20, 4.6)], trackPilot(8, INBOUND, INBOUND - 20));
@@ -414,7 +351,7 @@ describe('the turn plan follows the cross track (#438)', () => {
 
 // #439: the passes below fly a 150° left turn (onto 275) at 119 kt, the turn of the started-lead-turn test above. The lead
 // is capped at 60 s of ground speed, 1.98 NM, and flown on the tighter circle tangent to both legs; the turn point lies
-// 2.10 NM before WWW and the gate is 2.744 NM
+// 2.10 NM before WWW
 const GS_439 = 119;
 const NEXT_439 = INBOUND - 150 + 360;
 const LEAD_439 = Math.min(leadNm(GS_439, 150), GS_439 * 60 / 3600);
@@ -428,15 +365,15 @@ const RADIUS_439 = LEAD_439 / Math.tan(75 * DEG);
 const CENTER_439 = pointFrom(at(LEAD_439, 0), INBOUND - 90, RADIUS_439);
 
 /**
- * The converging pass of #439: from 4.3 NM right of the leg, beyond the gate of 2.744 NM, so the abeam plan from the first
- * calculation (#438), on a straight track 20° toward the leg (045) that comes to 1.0 NM right `crossAlong` before WWW.
+ * The converging pass of #439: from 4.3 NM right of the leg, never on course, so the abeam plan from the first
+ * calculation (#614), on a straight track 20° toward the leg (045) that comes to 1.0 NM right `crossAlong` before WWW.
  * The cross track falls by 0.011 NM and the along-track distance by 0.031 NM a calculation. `pilot` flies it, the straight
  * track throughout if not given
  */
 async function bootConvergingPass(crossAlong: number, pilot?: Pilot) {
     const start = at(crossAlong + 3.3 / Math.tan(20 * DEG), 4.3);
-    const booted = await boot([start, pointFrom(start, INBOUND - 20, 30)], pilot ?? trackPilot(-100, INBOUND - 20, INBOUND - 20), NEXT_439, 20, 40, GS_439);
-    expect(gpsXtkRight(booted.flight), 'precondition: beyond the gate at the first calculation').toBeGreaterThan(turnPlanGate(GS_439) + 0.3);
+    const booted = await boot([start, pointFrom(start, INBOUND - 20, 30)], pilot ?? trackPilot(-100, INBOUND - 20, INBOUND - 20), NEXT_439, 20, 40, GS_439, false);
+    expect(gpsXtkRight(booted.flight), 'precondition: off course at the first calculation').toBeGreaterThan(4.0);
     expect(booted.aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
     return booted;
 }
@@ -475,29 +412,28 @@ const describeSamples = (samples: CalcSample[]) =>
     samples.map(s => `${s.along.toFixed(2)}:${s.xtk.toFixed(3)}:${s.plan}:${s.started ? 'T' : '-'}:${s.alert ? 'A' : '-'}`).join(' ');
 
 /**
- * The first sample at or after `from` whose calculation runs the check of the abeam plan, every 12 s, with the check
- * phase set to `phase` before the first sample: sample i is the calculation i + 1 after that, and the check runs where
- * the seconds since the last check come to 12
+ * The first sample at or after `from` whose calculation is a tenth one, in which the lead follows the on-course state, with the count
+ * set to `phase` before the first sample: sample i is the calculation i + 1 after that, and the tenth one is where the count comes
+ * to 10
  */
 function nextCheck(phase: number, from: number): number {
     let i = from;
-    while ((phase + i + 1) % 12 !== 0) i++;
+    while ((phase + i + 1) % 10 !== 0) i++;
     return i;
 }
 
 /** The distance of the GPS position the last calculation used to the circle of the capped 150° turn at WWW */
 const distToTurnCircle = (flight: Flight) => Math.abs(distanceNm(flight.unit.props.sensors.in.gps.coords, CENTER_439) - RADIUS_439);
 
-// #439: on the abeam plan the unit flies the normal turn once the cross track to the inbound leg is below 1.0 NM, at a
-// check that runs every 11 to 12 s whatever the leg (checked in the KLN 89 trainer, 2026-10-28, P1 to P3, r1 to r5, a13
-// to a16, and 2026-10-29 at 239 kt; docs/kln89-trainer-record.md; the design,
-// docs/superpowers/specs/2026-10-29-turn-plan-decision-design.md, section 3.2). The plan then becomes the turn plan: past
+// #439: on the abeam plan the unit flies the normal turn once the cross track to the inbound leg is below 1.0 NM (checked in the
+// KLN 89 trainer, 2026-10-28, P1 to P3, r1 to r5, a13 to a16, and 2026-10-29 at 239 kt; docs/kln89-trainer-record.md): it is on
+// course then, and the lead follows at the next tenth calculation, whatever the leg (#614, 2026-12-26). The plan then becomes the turn plan: past
 // the turn point the turn circle starts at once, before it at the turn point. Above 1.0 NM, and once the turn of no size
-// has started, the abeam plan stays. The period of 12 s is the design's call within the trainer's 11 to 12
-describe('the abeam plan switches to the normal turn (#439)', () => {
-    it('starts the normal turn within one check period once the cross track is below 1.0 NM, past the turn point', async () => {
-        // Below 1.0 NM 1.0 NM before WWW, 1.1 NM past the turn point: the switch comes at most 11 calculations later, at
-        // most 0.34 NM on, before the abeam line
+// has started, the abeam plan stays
+describe('the abeam plan switches to the normal turn (#439, #614)', () => {
+    it('starts the normal turn within ten calculations once the cross track is below 1.0 NM, past the turn point', async () => {
+        // Below 1.0 NM 1.0 NM before WWW, 1.1 NM past the turn point: the unit is on course then, and the lead comes at the next tenth
+        // calculation, at most 0.31 NM on, before the abeam line
         const {flight, aw} = await bootConvergingPass(1.0);
         const samples = await sampleCalcs(flight, s => s.started || s.ident !== 'WWW', 600);
         const log = describeSamples(samples);
@@ -507,7 +443,8 @@ describe('the abeam plan switches to the normal turn (#439)', () => {
         // The abeam plan up to the first calculation below 1.0 NM
         samples.slice(0, below).forEach(s => expect(s.plan, log).toBe(TurnPlan.AT_ABEAM));
         expect(samples[start].ident, log).toBe('WWW');
-        expect(start - below, log).toBeLessThanOrEqual(11);
+        expect(start - below, log).toBeGreaterThanOrEqual(1);
+        expect(start - below, log).toBeLessThanOrEqual(10);
         // The turn starts in the calculation of the switch, at once
         expect(samples[start - 1].plan, log).toBe(TurnPlan.AT_ABEAM);
         // Past the turn point and before the abeam line
@@ -539,10 +476,10 @@ describe('the abeam plan switches to the normal turn (#439)', () => {
     // point where the alert is due, about 20 s of closure before the turn point, in one and after it in the other
     it.each([
         ['at its time of closure before the turn point, after the switch', 6, true],
-        ['at the switch, past its time of closure before the turn point', 11, false],
+        ['at the switch, past its time of closure before the turn point', 7, false],
     ])('starts the turn at the turn point when the switch comes before it, the alert %s', async (_, phase, switchFirst) => {
         // Below 1.0 NM where the along-track distance to WWW is the lead plus 1.0 NM, 0.88 NM before the turn point: the
-        // switch comes at most 0.34 NM later, before the turn point
+        // switch comes at most 0.31 NM later, before the turn point
         const {flight} = await bootConvergingPass(LEAD_439 + 1.0);
         flight.unit.props.memory.navPage.turnPlanCheckPhase = phase;
         const samples = await sampleCalcs(flight, s => s.started || s.ident !== 'WWW', 600);
@@ -555,7 +492,7 @@ describe('the abeam plan switches to the normal turn (#439)', () => {
         const start = samples.length - 1;
         expect(samples[start].ident, log).toBe('WWW');
         expect(below, log).toBeGreaterThanOrEqual(0);
-        expect(switched, `below 1.0 NM at ${below}`).toBe(nextCheck(phase, below));
+        expect(switched, `below 1.0 NM at ${below}`).toBe(nextCheck(phase, below + 1));
         expect(samples[switched].along, 'precondition: the switch before the turn point').toBeGreaterThan(TP_439 + 2 * TICK_439);
         if (switchFirst) {
             expect(switched, 'precondition: the switch before the alert is due').toBeLessThan(withinTime);
@@ -574,8 +511,8 @@ describe('the abeam plan switches to the normal turn (#439)', () => {
     });
 
     it('flies the zero-size turn when the cross track stays at or above 1.0 NM', async () => {
-        // The converging pass, onto the inbound course once 1.25 NM right: parallel about 1.2 NM right of the leg, within
-        // the gate for several checks
+        // The converging pass, onto the inbound course once 1.25 NM right: parallel about 1.2 NM right of the leg for several
+        // tenth calculations
         let onParallel = false;
         const pilot: Pilot = {
             commandedBank: ({aircraft}) => {
@@ -590,8 +527,8 @@ describe('the abeam plan switches to the normal turn (#439)', () => {
         const nearest = Math.min(...samples.map(s => s.xtk));
         expect(nearest, 'precondition: at or above 1.0 NM, with a margin').toBeGreaterThan(1.1);
         expect(nearest, 'precondition: close to 1.0 NM').toBeLessThan(1.3);
-        expect(samples.filter(s => s.xtk < turnPlanGate(GS_439)).length, 'precondition: several checks within the gate')
-            .toBeGreaterThan(5 * 12);
+        expect(samples.filter(s => s.xtk < 1.3).length, 'precondition: close to 1.0 NM for several tenth calculations')
+            .toBeGreaterThan(3 * 10);
         // The turn of no size at the abeam line, within one calculation of it
         const last = samples[samples.length - 1];
         expect(last.ident).toBe('WWW');
@@ -632,20 +569,19 @@ describe('the abeam plan switches to the normal turn (#439)', () => {
             return s.ident !== 'WWW';
         }, 200);
         expect(after[after.length - 1].ident).toBe('KBBB');
-        expect(after.filter(s => s.ident === 'WWW' && s.xtk < 1.0).length, 'precondition: below 1.0 NM for more than two check periods')
-            .toBeGreaterThan(24);
+        expect(after.filter(s => s.ident === 'WWW' && s.xtk < 1.0).length, 'precondition: below 1.0 NM for more than two of the ten calculations')
+            .toBeGreaterThan(20);
     });
 
     /** The sample of the first calculation below 1.0 NM in the passes below, the same in both */
     const BELOW_439 = 292;
     // Two passes alike up to the check phase, set before their calculations 6 s apart (one unit per test, so a pass each):
-    // the switch of each comes at the first check from the first calculation below 1.0 NM on, at most 11 calculations
-    // later, so the delays of the two differ by 6 s (the trainer: identical passes switched 4.0, 10.5 and 10.0 s after the
-    // first reading below 1.0)
+    // the switch of each comes at the first tenth calculation after the first one below 1.0 NM, at most 10 later, so the
+    // delays of the two differ (the trainer: identical passes switched 4.0, 10.5 and 10.0 s after the first reading below 1.0)
     it.each([
         [0, 7],
         [6, 1],
-    ])('checks every 12 s whatever the leg (the check phase set to %s, a switch %s s after the first calculation below 1.0 NM)', async (phase, delay) => {
+    ])('follows at every tenth calculation whatever the leg (the count set to %s, a switch %s s after the first calculation below 1.0 NM)', async (phase, delay) => {
         const {flight} = await bootConvergingPass(LEAD_439 + 2.0);
         const navPage = flight.unit.props.memory.navPage;
         navPage.turnPlanCheckPhase = phase;
@@ -656,7 +592,7 @@ describe('the abeam plan switches to the normal turn (#439)', () => {
         expect(samples[switched].ident, log).toBe('WWW');
         expect(samples[switched].started, 'precondition: switched before the turn point').toBe(false);
         expect(below, 'precondition: the passes alike').toBe(BELOW_439);
-        expect(switched, log).toBe(nextCheck(phase, below));
+        expect(switched, log).toBe(nextCheck(phase, below + 1));
         expect(switched - below).toBe(delay);
 
         // The check runs on over the sequencing of WWW and the activation of KBBB: a step of one a calculation
@@ -668,33 +604,15 @@ describe('the abeam plan switches to the normal turn (#439)', () => {
         await flight.fly(1);
         phases.push(navPage.turnPlanCheckPhase);
         expect(flight.nav.activeIdent).toBe('KBBB');
-        phases.slice(1).forEach((p, i) => expect(p, phases.join(' ')).toBe((phases[i] + 1) % 12));
-    });
-
-    it('holds the gate at 1.0 NM at 20 kt, so the plan does not toggle', async () => {
-        // 20 kt, the ground speed of a taxi (the unit sees only the ground speed), 0.6 NM right of the leg: 83 s of the
-        // ground speed are 0.46 NM, below the cross track, but the gate is floored at 1.0 NM (#438, the design's call).
-        // Without the floor the plan would turn abeam beyond the gate and back to the turn plan at every check below
-        // 1.0 NM (the design, Review Focus 3)
-        expect(20 * 83 / 3600).toBeLessThan(0.6);
-        const {flight, aw} = await boot([at(5, 0.6), at(-20, 0.6)], new ManualPilot(), NEXT, 20, 40, 20);
-        const plans: (TurnPlan | null)[] = [];
-        for (let s = 0; s < 60; s++) {
-            await flight.fly(1);
-            plans.push(aw.turnPlan);
-        }
-        expect(flight.nav.activeIdent).toBe('WWW');
-        expect(Math.abs(gpsXtkRight(flight) - 0.6)).toBeLessThan(0.05);
-        expect(plans.every(p => p === TurnPlan.AT_LEAD), plans.join(' ')).toBe(true);
+        phases.slice(1).forEach((p, i) => expect(p, phases.join(' ')).toBe((phases[i] + 1) % 10));
     });
 });
 
 // The turn start off course within 4.0 NM of the leg (checked in the KLN 89 trainer, 2026-10-20,
 // docs/kln89-trainer-data/2026-10-20/report-turn-start.md): on the turn plan the unit starts the turn where the
 // along-track distance to the waypoint is the lead, on the abeam plan it waits for the abeam line and turns there on a
-// turn of no size. Which plan applies follows the cross track (#438, the tests above): at 239 kt the turn plan up to
-// 4.9 NM, and an abeam plan, decided beyond that, kept while the aircraft comes closer. The tests keep clear of the gate
-// and stay above the 1.0 NM below which the abeam plan becomes the turn plan (#439)
+// turn of no size. Which plan applies follows the on-course state (#614, the tests above). The tests without a lead stay above
+// the 1.0 NM below which the unit gets on course
 describe('the turn start off course on the leg (#157)', () => {
     it('derives the turn point of the 120° turn at 239 kt', () => {
         // The literals of the brief, so that a wrong derivation above cannot move both sides: L 3.10, roll-in 0.332
@@ -703,8 +621,8 @@ describe('the turn start off course on the leg (#157)', () => {
         expect(TP).toBeCloseTo(3.43, 2);
     });
 
-    it('takes the turn plan within the gate and starts the turn at the lead distance along the track 1.4 NM off course (KLN 89 trainer, 2026-10-20)', async () => {
-        // Converging at 30° from 4.5 NM right 12 NM before WWW (the outside of the turn), within the gate: the turn plan
+    it('takes the turn plan on course and starts the turn at the lead distance along the track 1.4 NM off course (KLN 89 trainer, 2026-10-20)', async () => {
+        // Converging at 30° from 4.5 NM right 12 NM before WWW (the outside of the turn), on course: the turn plan
         // from the first calculation. 7.0 NM before WWW it turns onto a parallel about 1.4 NM right of the leg. The
         // trainer's T3 and T8 turned at T with 1.1 to 1.2 NM of cross track, outside
         const start = at(12, 4.5);
@@ -735,28 +653,28 @@ describe('the turn start off course on the leg (#157)', () => {
         expect(Math.abs(xtkRight(flight.aircraft))).toBeGreaterThan(1.0);
         expect(angleBetween(flight.nav.dtkTrue, NEXT)).toBeLessThan(1);
 
-        // WWW is sequenced past the bisector. The plan belongs to WWW: the sequencing clears it, and KBBB, 20 NM away,
-        // takes its own in its first calculation, by the cross track to its own leg, small there: the turn plan (#438).
-        // Once the turn at WWW has left the stack (the aircraft flies on, away from the leg to KBBB, until it is 4.0 NM
-        // off it, still within the gate) there is no alert for KBBB
+        // The aircraft flies on along 065 and does not turn. 1.4 NM right of the leg it is 4.0 NM from the turn's circle, whose
+        // center lies 3.10 NM before WWW and 1.79 NM left of the leg, 1.73 NM past WWW, before the outside bisector ray (2.4 NM past).
+        // So the turn ends there and takes WWW with it. On the leg to KBBB the aircraft is off course, 120° off the DTK, so KBBB has no
+        // lead after at most ten calculations (#614), and there is no alert for it
         await flight.flyUntil(() => flight.nav.activeIdent !== 'WWW', {timeout: 120, description: 'WWW sequenced'});
         expect(flight.nav.activeIdent).toBe('KBBB');
-        expect(pastBisector(flight.aircraft)).toBe(true);
-        expect(aw.turnPlan).toBeNull();
-        await flight.flyUntil(() => turnStackLength(flight.unit) === 0, {timeout: 300, description: 'the turn at WWW left the stack'});
-        await flight.fly(1);
+        expect(pastBisector(flight.aircraft)).toBe(false);
+        expect(Math.abs(alongBefore(flight.aircraft) + 1.73)).toBeLessThan(0.25);
+        expect(turnStackLength(flight.unit)).toBe(0);
+        await flight.fly(11);
         expect(flight.nav.activeIdent).toBe('KBBB');
-        expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
+        expect(aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
         expect(flight.nav.waypointAlert).toBe(false);
     });
 
-    it('takes the abeam plan beyond the gate and keeps it while the cross track falls, above 1.0 NM (KLN 89 trainer, 2026-10-20, 2026-10-28, 2026-10-29)', async () => {
+    it('takes the abeam plan off course and keeps it while the cross track falls, above 1.0 NM (KLN 89 trainer, 2026-10-20, 2026-10-28, 2026-10-29)', async () => {
         // The abeam pass: decided on the abeam plan 8.5 NM right in the first calculation, then about 1.4 NM right of the
-        // leg on the inbound course, well within the gate. The trainer kept the abeam plan as the cross track fell, and
+        // leg on the inbound course. The trainer kept the abeam plan as the cross track fell, and
         // waited for the abeam line, as long as it stayed above 1.0 NM (2026-10-28: without a reading below 1.0 NM the
         // turn of no size came at the abeam line; below 1.0 NM the turn plan, #439). The turn onto the inbound course
         // comes early enough for the aircraft to be on the parallel at the alert, which the 15 s are measured on
-        const {flight, aw} = await boot(ABEAM_PASS, trackPilot(ABEAM_PASS_TURN_AT, INBOUND - 45, INBOUND));
+        const {flight, aw} = await boot(ABEAM_PASS, trackPilot(ABEAM_PASS_TURN_AT, INBOUND - 45, INBOUND), NEXT, 20, 40, GS, false);
         const dtkOnInbound = () => angleBetween(flight.nav.dtkTrue, INBOUND) < 1;
         expect(aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
 
@@ -782,7 +700,7 @@ describe('the turn start off course on the leg (#157)', () => {
         expect(alertAlong).toBeGreaterThanOrEqual(15 * TICK_NM - TICK_NM - GPS_TOLERANCE_NM);
         expect(alertAlong).toBeLessThanOrEqual(15 * TICK_NM + GPS_TOLERANCE_NM);
         const xtkAtAlert = xtkRight(flight.aircraft);
-        expect(xtkAtAlert, 'within the gate at the alert').toBeLessThan(2.0);
+        expect(xtkAtAlert, 'close to the leg at the alert').toBeLessThan(2.0);
         expect(xtkAtAlert, 'above the 1.0 NM of the turn plan (#439), with a margin').toBeGreaterThan(1.2);
 
         // The turn starts at the abeam line, within one calculation of it. It is measured where the turn goes onto the
@@ -842,7 +760,7 @@ describe('the turn start off course on the leg (#157)', () => {
     // docs/kln89-trainer-record.md and kln89-trainer-data/2026-10-27/report.md: the 2026-10-20 runs R2 and R6 re-read,
     // 53 s and 41 s after the sequencing, and run a8). Until then line 2 shows the XTK of the new leg (R6)
     it('keeps the alert after an abeam turn until the aircraft is past the waypoint\'s abeam line on the next leg (KLN 89 trainer, 2026-10-27, R2, R6, a8; #406)', async () => {
-        const {flight, aw} = await boot(ABEAM_PASS, onToNextPilot());
+        const {flight, aw} = await boot(ABEAM_PASS, onToNextPilot(), NEXT, 20, 40, GS, false);
         let planAtWww: TurnPlan | null = null;
         await flight.flyUntil(() => {
             if (flight.nav.activeIdent === 'WWW') planAtWww = aw.turnPlan;
@@ -897,9 +815,11 @@ describe('the turn start off course on the leg (#157)', () => {
         const kbbbNm = 0.4;
         const tpKbbb = kbbbNm / 2 + rollInNm(GS);
         expect(kbbbNm / 2).toBeLessThan(leadNm(GS, 40)); // Precondition: the lead is capped at half the leg
-        const {flight, aw} = await boot(ABEAM_PASS, onToNextPilot(), NEXT, kbbbNm, -40);
+        const {flight, aw} = await boot(ABEAM_PASS, onToNextPilot(), NEXT, kbbbNm, -40, GS, false);
         await flight.flyUntil(() => flight.nav.activeIdent !== 'WWW', {timeout: 300, description: 'WWW sequenced'});
         expect(flight.nav.activeIdent).toBe('KBBB');
+        // On course by hand: about 2 NM off the leg the unit would not get so, and KBBB would have no lead (#614)
+        establishOnCourse(flight.unit.props.memory.navPage);
 
         let runOutBefore = false;
         const samples: string[] = [];
@@ -927,17 +847,15 @@ describe('the turn start off course on the leg (#157)', () => {
     // A run-out stands for the leg that was active when it was made, so the next change of the active waypoint drops it
     // (the design's call, not flown in the trainer). Here the next waypoint is sequenced on its own abeam plan, without
     // a turn of its own: a 30° left turn at WWW onto 035, passed parallel 3.5 NM right of the inbound leg at 119 kt,
-    // beyond the gate of 2.744 NM, so that WWW takes the abeam plan; KBBB 0.5 NM on, with a 90° right turn onto 125. From
+    // never on course, so that WWW takes the abeam plan; KBBB 0.5 NM on, with a 90° right turn onto 125. From
     // WWW's abeam line the aircraft flies 035 about 3 NM right of the leg to KBBB, the inside of KBBB's turn: KBBB takes
     // the abeam plan too, and the aircraft is past KBBB's inside bisector at once, while WWW's abeam line on the leg to
-    // KBBB is still ahead. Kept, the run-out of WWW showed the DTK and XTK of the leg to KBBB with KCCC active. At 239 kt
-    // the gate (4.9 NM) lies beyond the 4.0 NM of the leg, so a leg taken this close is never decided on the abeam plan
-    // (#438)
+    // KBBB is still ahead. Kept, the run-out of WWW showed the DTK and XTK of the leg to KBBB with KCCC active
     it('drops the run-out when the next waypoint is sequenced without a turn of its own (the design\'s call)', async () => {
         const next = 35;
         const gs = 119;
         const tickNm = gs / 3600;
-        const {flight, aw} = await boot([at(10, 3.5), at(-20, 3.5)], onToNextPilot(next, false), next, 0.5, 90, gs);
+        const {flight, aw} = await boot([at(10, 3.5), at(-20, 3.5)], onToNextPilot(next, false), next, 0.5, 90, gs, false);
         await flight.flyUntil(() => flight.nav.activeIdent !== 'WWW', {timeout: 600, description: 'WWW sequenced'});
         expect(flight.nav.activeIdent).toBe('KBBB');
         expect(aw.turnStack.map(e => e.isRunOut), 'precondition: the run-out of WWW').toEqual([true]);
@@ -954,9 +872,8 @@ describe('the turn start off course on the leg (#157)', () => {
         expect(flight.nav.activeIdent).toBe('KCCC');
         expect(runOutBefore, 'precondition: the run-out on the stack up to the sequencing of KBBB').toBe(true);
         expect(ownTurnBefore, 'precondition: KBBB has no turn of its own').toBe(false);
-        // Precondition: on the leg to KBBB, but beyond the gate of the turn plan, so KBBB is decided on the abeam plan in
-        // its first calculation, and sequenced there past its inside bisector
-        expect(xtkToKbbbBefore).toBeGreaterThan(turnPlanGate(gs) + 0.1);
+        // Precondition: off course on the leg to KBBB, so KBBB is on the abeam plan, and sequenced past its inside bisector
+        expect(xtkToKbbbBefore).toBeGreaterThan(1.0);
         expect(xtkToKbbbBefore).toBeLessThan(4.0 - 0.1);
         // Precondition: WWW's abeam line on the leg to KBBB is more than a tick ahead, so the run-out did not end by itself
         const pos = flight.aircraft;
@@ -982,7 +899,7 @@ describe('the turn start off course on the leg (#157)', () => {
     // The design, Review Focus 3: a Direct To clears the run-out with the rest of the turn stack, and the alert follows
     // the Direct To's own rule: KCCC, the last waypoint, is more than 20 NM away
     it('clears the run-out at a Direct To', async () => {
-        const {flight, aw} = await boot(ABEAM_PASS, trackPilot(ABEAM_PASS_TURN_AT, INBOUND - 45, INBOUND));
+        const {flight, aw} = await boot(ABEAM_PASS, trackPilot(ABEAM_PASS_TURN_AT, INBOUND - 45, INBOUND), NEXT, 20, 40, GS, false);
         await flight.flyUntil(() => flight.nav.activeIdent !== 'WWW', {timeout: 300, description: 'WWW sequenced'});
         expect(flight.nav.activeIdent).toBe('KBBB');
         expect(turnStackLength(flight.unit), 'precondition: the run-out on the stack').toBe(1);
@@ -995,12 +912,12 @@ describe('the turn start off course on the leg (#157)', () => {
     });
 
     it('times the abeam alert by the closure along the leg on a converging track (KLN 89 trainer, 2026-10-20)', async () => {
-        // A straight 30° convergence on 035, from 7.1 NM right 9.75 NM before WWW, beyond the gate: the abeam plan from the
-        // first calculation (#438). 1.5 NM right at the abeam line, above the 1.0 NM of the turn plan (#439). 15 s at the
+        // A straight 30° convergence on 035, from 7.1 NM right 9.75 NM before WWW, never on course: the abeam plan from the
+        // first calculation (#614). 1.5 NM right at the abeam line, above the 1.0 NM of the turn plan (#439). 15 s at the
         // closure along the leg, 239 kt × cos 30°, are 0.862 NM: the alert starts there, not at the 0.996 NM of 15 s at
         // the ground speed
         const start = at(9.75, 1.5 + 9.75 * Math.tan(30 * DEG));
-        const {flight, aw} = await boot([start, at(0, 1.5)], trackPilot(-100, INBOUND - 30, INBOUND - 30));
+        const {flight, aw} = await boot([start, at(0, 1.5)], trackPilot(-100, INBOUND - 30, INBOUND - 30), NEXT, 20, 40, GS, false);
         await flight.flyUntil(() => flight.nav.waypointAlert || flight.nav.activeIdent !== 'WWW', {timeout: 300, description: 'the alert at WWW'});
         expect(flight.nav.activeIdent).toBe('WWW');
         expect(aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
@@ -1014,7 +931,7 @@ describe('the turn start off course on the leg (#157)', () => {
     it('gives the abeam turn of a right turn the FLY R sign', async () => {
         // The 120° turn to the right instead (onto 185), passed on its outside: the abeam pass mirrored, the abeam plan
         // from 8.5 NM left of the leg and about 1.4 NM left at the abeam line. XTK is minus the distance to WWW
-        const {flight, aw} = await boot([at(9.75, -8.5), at(4.25, -3.0)], trackPilot(ABEAM_PASS_TURN_AT, INBOUND + 45, INBOUND), INBOUND + 120);
+        const {flight, aw} = await boot([at(9.75, -8.5), at(4.25, -3.0)], trackPilot(ABEAM_PASS_TURN_AT, INBOUND + 45, INBOUND), INBOUND + 120, 20, 40, GS, false);
         expect(aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
         await flight.flyUntil(() => turnStackLength(flight.unit) > 0 || flight.nav.activeIdent !== 'WWW', {timeout: 300, description: 'the turn start at WWW'});
         expect(flight.nav.activeIdent).toBe('WWW');
@@ -1026,7 +943,7 @@ describe('the turn start off course on the leg (#157)', () => {
     });
 
     it('sequences on the turn plan at the inside bisector before the turn point, with no turn (by the rule of the KLN 89 trainer\'s I3\'b, 2026-10-29; #443)', async () => {
-        // A 150° left turn (onto 275) at 239 kt, passed parallel 2.0 NM inside, within the gate: the turn plan from the
+        // A 150° left turn (onto 275) at 239 kt, passed parallel 2.0 NM inside, on course: the turn plan from the
         // first calculation. The lead is capped at 60 s, 3.98 NM, so the turn point is 4.31 NM before WWW. The inside
         // bisector ray (260) lies a · tan 15° from the leg, so the aircraft crosses it 2.0 / tan 15° = 7.46 NM before WWW,
         // well before the turn point: WWW is sequenced there, with no turn and no alert, by the rule the trainer showed in
@@ -1069,7 +986,7 @@ describe('the turn start off course on the leg (#157)', () => {
     });
 
     it('sequences at 119 kt where an aircraft diverging 60° across the inside bisector of the turn plan crosses it (KLN 89 trainer, 2026-10-29, I3\'b; #443)', async () => {
-        // Mirrors I3'b: the 150° left turn at 119 kt, 2.3 NM inside 9 NM before WWW, within the gate of 2.744 NM: the
+        // Mirrors I3'b: the 150° left turn at 119 kt, 2.3 NM inside 9 NM before WWW, on course before: the
         // turn plan. The bisector lies 9 · tan 15° = 2.41 NM left of the leg there, so the aircraft starts just before it
         // and, flying 60° left of the leg, crosses it about 8.95 NM before WWW, at 2.4 NM. The lead is capped at 60 s,
         // 1.98 NM, so the turn point lies 2.1 NM before WWW: the crossing is far before it
@@ -1088,7 +1005,6 @@ describe('the turn start off course on the leg (#157)', () => {
         const tickNm = gs / 3600;
         expect(xtk - along * tan15, 'past the bisector').toBeGreaterThanOrEqual(-GPS_TOLERANCE_NM);
         expect(xtk - along * tan15, 'within one tick of it').toBeLessThanOrEqual(tickNm * Math.sin(60 * DEG) + tickNm * Math.cos(60 * DEG) * tan15 + GPS_TOLERANCE_NM);
-        expect(xtk).toBeLessThan(2.744); // Still the turn plan's range
         expect(turnStackLength(flight.unit), 'no turn').toBe(0);
         expect(flight.nav.waypointAlert).toBe(false);
     });
@@ -1137,8 +1053,7 @@ describe('the turn start off course on the leg (#157)', () => {
     });
 
     it('sequences on the abeam plan on the inside at the bisector, before the abeam line (KLN 89 trainer, 2026-10-29, I3\'a, I3\'c; #443)', async () => {
-        // On the inside, 3.5 NM left of the leg on the abeam plan. At 239 kt the abeam plan needs a cross track beyond the
-        // gate of 4.9 NM, beyond the leg's 4.0 NM (#438): from 5.5 NM left 15 NM before WWW the aircraft converges at 20°
+        // On the inside, 3.5 NM left of the leg on the abeam plan, never on course: from 5.5 NM left 15 NM before WWW the aircraft converges at 20°
         // and flies on parallel 3.5 NM left of the leg from about 9.5 NM before WWW, keeping the abeam plan. WWW is
         // sequenced where the aircraft crosses the inside bisector ray (275), 3.5 / tan 30° = 6.06 NM before WWW, before
         // the abeam line and with no turn, as the trainer did in I3'a and I3'c (2026-10-29: sequenced at the crossing,
@@ -1152,7 +1067,7 @@ describe('the turn start off course on the leg (#157)', () => {
             },
         };
         const start = at(15, -5.5);
-        const {flight, aw} = await boot([start, pointFrom(start, INBOUND + 20, 30)], pilot);
+        const {flight, aw} = await boot([start, pointFrom(start, INBOUND + 20, 30)], pilot, NEXT, 20, 40, GS, false);
         expect(aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
         let dtkSwitchedEarly = false;
         await flight.flyUntil(() => {
@@ -1398,16 +1313,15 @@ describe('near-reversal turns are flown over (#444)', () => {
 });
 
 // The sequencing off the leg (checked in the KLN 89 trainer, 2026-10-20,
-// docs/kln89-trainer-data/2026-10-20/report-off-course.md): more than 4.0 NM from the active leg the unit anticipates no
-// turn and sequences as soon as the next leg's segment is at least as close as the active leg's. On the outside of the
-// turn that is the abeam line (the trainer's E, F, R1, R3, R4), on the inside the inside bisector (R7, R8). The alert
-// starts 36 s before the abeam line on the outside, and there is none before a sequencing on the inside. The regime is
-// evaluated every calculation: in R2 and R6 the off-the-leg alert stopped when the cross track fell to 4.0 NM, and the
-// abeam plan's alert started 15 s before the abeam line
+// docs/kln89-trainer-data/2026-10-20/report-off-course.md): with more than 4.0 NM of cross track the unit flies no turn. Off
+// course the waypoint changes at the abeam line (the trainer's E, F, R1, R3, R4), on the inside at the bisector (R7, R8).
+// The alert starts 36 s before the abeam line, so on the inside the bisector normally comes first. It is evaluated every
+// calculation: in R2 and R6 the alert stopped when the cross track fell to 4.0 NM, and started again 15 s before the abeam line. It is no
+// regime of its own: a turn with so much cross track ends at once (#614, the KLN 89 trainer, 2026-12-26)
 describe('the sequencing off the leg (#157)', () => {
     it('sequences at the abeam line when passed 6 NM off the leg on the outside, without a turn (KLN 89 trainer, 2026-10-20)', async () => {
         // Parallel 6.0 NM right of the leg, the outside of the 120° left turn, as the trainer's E (6.9 NM)
-        const {flight} = await boot([at(9.75, 6.0), at(-20, 6.0)]);
+        const {flight} = await boot([at(9.75, 6.0), at(-20, 6.0)], undefined, NEXT, 20, 40, GS, false);
         let dtkSwitched = false;
         let turnStarted = false;
         const watch = () => {
@@ -1463,32 +1377,36 @@ describe('the sequencing off the leg (#157)', () => {
         expect(alerted, 'no alert before the sequencing (R7, R8)').toBe(false);
     });
 
-    it('gives no alert on the inside, also where the inside bisector lies within 36 s of the abeam line (R8)', async () => {
-        // A 31° right turn (onto 096), as the trainer's R8, passed parallel 5.0 NM right of the leg, the inside. The inside
-        // bisector ray (170.5) is 5 · tan 15.5° = 1.39 NM before the abeam line, 21 s at 239 kt: an alert 36 s before the
-        // abeam line would start 15 s before the sequencing. 9 NM inside the 120° turn the bisector comes far earlier
-        const bisectorAlong = 5.0 * Math.tan(15.5 * DEG);
-        expect(36 * TICK_NM - bisectorAlong).toBeGreaterThan(10 * TICK_NM); // Precondition
-        const {flight} = await boot([at(12, 5.0), at(-20, 5.0)], undefined, INBOUND + 31);
-        let alerted = false;
+    // A 31° right turn (onto 096), as the trainer's R8, passed parallel 5.3 NM right of the leg, the inside, off course. The inside
+    // bisector ray (170.5) is 5.3 · tan 15.5° = 1.47 NM before the abeam line. At 119 kt, as R8 was flown, 36 s are 1.19 NM, so
+    // WWW is sequenced before its alert is due: R8 had none. At 239 kt they are 2.39 NM: the alert is due 0.92 NM before the
+    // sequencing, by the trainer's rule, which has no exception for the inside (#614; flown 1 s of it in an armed approach)
+    it.each([[119, false], [239, true]])('at %d kt on the inside of a small turn, 5.3 NM off: an alert before the sequencing at the bisector %s (R8)', async (gs, expected) => {
+        const bisectorAlong = 5.3 * Math.tan(15.5 * DEG);
+        expect(36 * gs / 3600 > bisectorAlong).toBe(expected); // Precondition
+        const {flight} = await boot([at(8, 5.3), at(-20, 5.3)], undefined, INBOUND + 31, 20, 40, gs, false);
+        let alertAlong: number | null = null;
         await flight.flyUntil(() => {
-            alerted ||= flight.nav.activeIdent === 'WWW' && flight.nav.waypointAlert;
+            if (flight.nav.activeIdent === 'WWW' && flight.nav.waypointAlert) alertAlong ??= gpsAlongBefore(flight);
             return flight.nav.activeIdent !== 'WWW';
-        }, {timeout: 300, description: 'WWW sequenced'});
+        }, {timeout: 400, description: 'WWW sequenced'});
         expect(flight.nav.activeIdent).toBe('KBBB');
         expect(angleBetween(courseDeg(W_POS, flight.aircraft), 170.5)).toBeLessThan(3);
         const along = gpsAlongBefore(flight);
-        expect(along).toBeGreaterThanOrEqual(bisectorAlong - TICK_NM - 0.02);
+        expect(along).toBeGreaterThanOrEqual(bisectorAlong - gs / 3600 - 0.02);
         expect(along).toBeLessThanOrEqual(bisectorAlong + 0.02);
-        expect(alerted, 'no alert before the sequencing (R7, R8)').toBe(false);
+        if (expected) {
+            expect(Math.abs(alertAlong! - 35.5 * gs / 3600)).toBeLessThan(0.6 * gs / 3600);
+        } else {
+            expect(alertAlong).toBeNull();
+        }
     });
 
-    it('keeps the abeam plan of an aircraft beyond the gate off the leg when it comes back on the leg (R6)', async () => {
+    it('keeps an aircraft without a lead that comes back within 4.0 NM of the leg, and changes the time of the alert (R6)', async () => {
         // A 150° right turn (onto 215) at 239 kt, as the trainer's R6: the lead is capped at 60 s, so the turn point is
         // 4.31 NM before WWW. A straight line on the outside, 6.2 NM left 5 NM before WWW (R6's start) and 3.0 NM left at
-        // the abeam line (R6's 3.0), converging at atan(3.2 / 5) = 32.6°: 8.8 NM off the leg at the start, beyond the gate
-        // of 4.9 NM, so the abeam plan from the first calculation (#438; the 2026-10-29 analysis keeps R6 abeam with its
-        // 6.2 NM), back within 4.0 NM 1.56 NM before the abeam line
+        // the abeam line (R6's 3.0), converging at atan(3.2 / 5) = 32.6°: 8.8 NM off the leg at the start, off course,
+        // so the abeam plan from the first calculation (#614; the trainer's R6 lost the state at 6.2 NM), back within 4.0 NM 1.56 NM before the abeam line
         const slope = 3.2 / 5;
         const lineXtk = (alongNm: number) => -(3.0 + slope * alongNm);
         const course = INBOUND + Math.atan(slope) / DEG;
@@ -1499,21 +1417,21 @@ describe('the sequencing off the leg (#157)', () => {
         expect(lead).toBeCloseTo(3.983, 3); // The literals of the brief: capped
         expect(rollInNm(GS)).toBeCloseTo(0.332, 3);
 
-        const {flight, aw} = await boot([at(9, lineXtk(9)), at(0, lineXtk(0))], trackPilot(-100, course, course), INBOUND + 150);
+        const {flight, aw} = await boot([at(9, lineXtk(9)), at(0, lineXtk(0))], trackPilot(-100, course, course), INBOUND + 150, 20, 40, GS, false);
         let dtkSwitched = false;
         let secondsWithinTurnPoint = 0;
         const watch = () => {
             // Before the abeam turn: the calculation that starts it shows the next leg's DTK already (#407)
             dtkSwitched ||= flight.nav.activeIdent === 'WWW' && turnStackLength(flight.unit) === 0 && angleBetween(flight.nav.dtkTrue, INBOUND) >= 1;
             if (distanceNm(flight.aircraft, W_POS) < tp) secondsWithinTurnPoint += 0.25;
-            // The abeam plan throughout, also within 4.0 NM and the gate
+            // The abeam plan throughout, also within 4.0 NM
             expect(aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
         };
 
-        // Decided off the leg, beyond the gate, in the first calculation: the abeam plan
+        // Decided off course in the first calculation: the abeam plan
         expect(flight.nav.activeIdent).toBe('WWW');
         expect(aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
-        expect(gpsXtkRight(flight)).toBeLessThan(-turnPlanGate(GS));
+        expect(gpsXtkRight(flight)).toBeLessThan(-5.0);
 
         // The alert off the leg: 36 s before the abeam line at the along-track closure, 4.29 NM off the leg
         await flight.flyUntil(() => {
@@ -1561,11 +1479,10 @@ describe('the sequencing off the leg (#157)', () => {
         expect(aw.turnStack[0].abeamTurnSign).toBe(-1);
     });
 
-    it('drops its own turn when the aircraft goes more than 4 NM off the leg', async () => {
-        // Parallel 1.0 NM right of the leg, the outside of the 120° left turn: the turn plan. After the DTK switch the
-        // pilot banks 25° to the right, away from the turn, on a circle of 1.79 NM: more than 4.0 NM off the leg about
-        // 1.8 NM before WWW, and never past the abeam line. At most 4.58 NM off, within the gate of 4.9 NM, so the turn
-        // plan stays (#438)
+    it('ends its own turn and takes the next leg when the aircraft goes more than 4.0 NM from the turn (KLN 89 trainer, 2026-12-26)', async () => {
+        // Parallel 1.0 NM right of the leg, the outside of the 120° left turn: the turn plan. After the DTK switch the pilot banks
+        // 25° to the right, away from the turn. The trainer dropped the turn of its drift pass when the XTK passed 4.0 NM, and the
+        // waypoint with it: the XTK is the distance to the turn's circle, and the next calculation takes the next leg
         const pilot = new ManualPilot();
         const {flight, aw} = await boot([at(9.75, 1.0), at(0, 1.0)], pilot);
         await flight.flyUntil(() => turnStackLength(flight.unit) > 0 || flight.nav.activeIdent !== 'WWW', {timeout: 300, description: 'the turn start at WWW'});
@@ -1575,29 +1492,20 @@ describe('the sequencing off the leg (#157)', () => {
         expect(angleBetween(flight.nav.dtkTrue, NEXT)).toBeLessThan(1); // Precondition: the turn has started
         pilot.bank = 25;
 
-        // Beyond 4.0 NM: the DTK falls back to the leg's and nothing is on the stack
-        await flight.flyUntil(() => xtkRight(flight.aircraft) > 4.1 || flight.nav.activeIdent !== 'WWW', {timeout: 120, description: 'beyond 4.0 NM'});
-        let samples = 0;
-        let maxXtk = 0;
-        while (xtkRight(flight.aircraft) > 4.05) {
-            maxXtk = Math.max(maxXtk, xtkRight(flight.aircraft));
-            expect(flight.nav.activeIdent).toBe('WWW');
-            expect(turnStackLength(flight.unit), `${xtkRight(flight.aircraft).toFixed(2)} NM off the leg`).toBe(0);
-            expect(angleBetween(flight.nav.dtkTrue, INBOUND)).toBeLessThan(1);
-            expect(alongBefore(flight.aircraft), 'before the abeam line').toBeGreaterThan(0);
-            expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
-            samples++;
+        const xtks: number[] = [];
+        while (flight.nav.activeIdent === 'WWW') {
+            expect(turnStackLength(flight.unit)).toBeGreaterThan(0);
+            xtks.push(Math.abs(flight.nav.xtkNm!));
+            expect(xtks.length).toBeLessThan(200);
             await flight.fly(1);
         }
-        expect(samples, 'seconds beyond 4.0 NM').toBeGreaterThan(30);
-        expect(maxXtk, 'precondition: within the gate').toBeLessThan(turnPlanGate(GS) - 0.1);
-
-        // Back on the leg the turn plan, which is kept, applies again (the design, section 3.2): the circle brings the
-        // aircraft back to the turn point on the inbound course, and the turn starts there again
-        await flight.flyUntil(() => turnStackLength(flight.unit) > 0 || flight.nav.activeIdent !== 'WWW', {timeout: 120, description: 'the turn started again'});
-        expect(flight.nav.activeIdent).toBe('WWW');
-        expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
-        expect(Math.abs(gpsXtkRight(flight))).toBeLessThan(4.0);
-        expect(gpsAlongBefore(flight)).toBeLessThanOrEqual(TP + TICK_NM + GPS_TOLERANCE_NM);
+        const log = xtks.map(x => x.toFixed(2)).join(' ');
+        expect(flight.nav.activeIdent).toBe('KBBB');
+        expect(xtks[xtks.length - 1], log).toBeGreaterThan(4.0);
+        expect(xtks.slice(0, -1).filter(x => x > 4.0), log).toEqual([]);
+        expect(pastBisector(flight.aircraft), 'precondition: not sequenced at the bisector').toBe(false);
+        expect(turnStackLength(flight.unit)).toBe(0);
+        expect(angleBetween(flight.nav.dtkTrue, NEXT)).toBeLessThan(1);
+        expect(Math.abs(flight.nav.xtkNm! - crossTrackNm(flight.unit.props.sensors.in.gps.coords, W_POS, NEXT))).toBeLessThan(0.02);
     });
 });

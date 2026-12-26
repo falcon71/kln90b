@@ -1,4 +1,5 @@
 import {describe, expect, it, vi} from 'vitest';
+import {establishOnCourse} from '@klncore/testing/nav/onCourse';
 import {BootOptions, bootToSelfTest, bootUnit, HeadlessUnit, moveAircraft, settle, untilCalcTick} from '../harness/boot';
 import {Screen} from '../harness/render/screen';
 import {approachWorld, legWorld, standardRoute, variationNear} from '../harness/fixtures';
@@ -419,6 +420,7 @@ describe('L:KLN90B_WptLight during the waypoint alert (public contract)', () => 
         const {kaaa, abc} = standardRoute();
         const unit = await bootOnStandardRoute({magvar: 0});
         const sim = unit.env.sim;
+        establishOnCourse(unit.props.memory.navPage);
         await moveAircraft(unit, pointBefore(kaaa, abc, startNm), {groundspeedKt: 120, trackTrue: courseDeg(kaaa, abc)});
         for (let i = 0; i < steps; i++) {
             if (i > 0) {

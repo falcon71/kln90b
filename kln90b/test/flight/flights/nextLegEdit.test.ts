@@ -252,10 +252,10 @@ describe('an edit of the leg after the active waypoint (#408)', () => {
 
     // The ruling on the brief: the original next leg and the inserted one both turn right (KBBB on 150, a 60° turn, SPB
     // on 210, a 120° turn), and the aircraft passes ABC north of the inbound leg, outside both turns, as in a8 (132° right,
-    // then 150° right). It converges at 80° to the leg from 12 NM north of it, beyond the gate of the turn plan (2.77 NM
-    // at 120 kt): the abeam plan from the first calculation (#438). At 0.8 NM before ABC it turns onto the inbound course
-    // about 1.5 NM north of the leg, and SPB is inserted there: inside SPB's turn point (1.22 NM) and within the gate, so
-    // that a plan decided again at the edit would turn at once (a8: 1.7 NM off, al 0.70)
+    // then 150° right). It converges at 80° to the leg from 12 NM north of it, never on course: the abeam plan from
+    // the first calculation (#614). At 0.8 NM before ABC it turns onto the inbound course
+    // about 1.5 NM north of the leg, and SPB is inserted there: inside SPB's turn point (1.22 NM). The edit
+    // decides the plan again with the on-course state carried over, which is off above 1.0 NM, so no turn starts (a8: 1.7 NM off, al 0.70)
     it('keeps the abeam plan when the next leg is changed (KLN 89 trainer, 2026-10-27, a8, a16)', async () => {
         const {flight, aw, spb, spr} = await bootAbeamPass();
 
@@ -474,14 +474,14 @@ describe('an edit in front of the active waypoint (#440)', () => {
         expect(flight.nav.waypointAlert).toBe(false);
     });
 
-    // 3c: the abeam plan was kept through a delete of a flown waypoint with 1.5 NM of cross track, where a plan decided
-    // again would have been the turn plan (the gate is 2.77 NM at 120 kt)
+    // 3c: the abeam plan was kept through a delete of a flown waypoint with 1.5 NM of cross track: the unit was off
+    // course, and an edit does not change that (#614)
     it('keeps the abeam plan through a delete in front (KLN 89 trainer, 2026-10-28, 3c)', async () => {
         const {flight, aw} = await bootAbeamPass({withFront: true});
         expect(aw.getActiveFplIdx(), 'precondition: ABC is leg 2, behind KFRT and KAAA').toBe(2);
         await flight.flyUntil(() => alongBefore(flight.aircraft) <= ABEAM_TURN_AT - 0.02, {timeout: 600, description: '0.8 NM before ABC'});
         const xtkNorth = -crossTrackNm(flight.aircraft, ABC_POS, 90);
-        expect(xtkNorth, 'within the gate of the turn plan, so that a new decision would give the turn plan').toBeLessThan(2.5);
+        expect(xtkNorth, 'close to the leg').toBeLessThan(2.5);
         expect(xtkNorth, 'above the 1.0 NM of the turn plan (#439), with a margin').toBeGreaterThan(1.2);
         expect(aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
         expect(turnStackLength(flight.unit)).toBe(0);
@@ -669,9 +669,9 @@ const ABEAM_TURN_AT = 0.8;
 /**
  * The abeam pass of the ruling on the brief: FPL 0 is KAAA ABC KBBB with KBBB on 150 from ABC (a 60° right turn). The
  * aircraft converges on 170, 80° to the leg, on the line that is 3.6 NM north of it 1.16 NM before ABC, from 12 NM north
- * of the leg, beyond the gate of the turn plan (2.77 NM at 120 kt), and turns onto the inbound course 090 at
- * ABEAM_TURN_AT, rolling out about 1.15 NM north of the leg: above the 1.0 NM below which the abeam plan becomes the turn
- * plan (#439). It returns once the abeam plan is decided, in the first calculation (#438). `withFront` is boot's
+ * of the leg, never on course, and turns onto the inbound course 090 at
+ * ABEAM_TURN_AT, rolling out about 1.15 NM north of the leg: above the 1.0 NM below which the unit gets on course and the turn its
+ * lead (#614). It returns once the abeam plan is decided, in the first calculation. `withFront` is boot's
  */
 async function bootAbeamPass(o: { withFront?: boolean } = {}) {
     const course = 170;

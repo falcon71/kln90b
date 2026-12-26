@@ -1,4 +1,5 @@
 import {describe, expect, it} from 'vitest';
+import {establishOnCourse} from '@klncore/testing/nav/onCourse';
 import {Facility} from '@microsoft/msfs-sdk';
 import {DEFAULT_LVARS} from '../../../src/LVars';
 import {Flight} from '../../harness/flight/Flight';
@@ -329,11 +330,11 @@ const CAPPED_150_RADIUS_NM = CAPPED_150_LEAD_NM / Math.tan(75 * Math.PI / 180);
  * 2026-10-20). The aircraft is put on a 005 track (the inbound 050 less 45°, closing from the right, the inside of the
  * turn) aimed at the point 2.0 NM right of the leg and 1.5 NM before ABC, 2.5 NM from it, and placed 0.6 NM before that
  * point: about 2.0 NM before ABC along the leg and 2.5 NM right of it. That is inside its turn point, and the unit
- * decides the plan in its first calculation: with 2.5 NM of cross track, within the gate of 2.77 NM at 120 kt (#438), the
- * turn plan, so the turn starts at once (checked in the KLN 89 trainer, 2026-10-20, #157), with the aircraft about
+ * was on course before and stays so (#614: less than 5 NM off, 45° to the leg), so it has a lead and
+ * the turn starts at once (checked in the KLN 89 trainer, 2026-10-20, #157), with the aircraft about
  * 2.5 NM inside the inbound leg, outside the turn circle on its far side by more than its radius. Placed 2 NM before the
- * aim point, as before #157, the aircraft would be about 3.4 NM right of the leg, beyond the gate, and take the abeam
- * plan; inside this turn it is past the bisector there, so ABC would be sequenced without a turn. The stored BASELINE of S10 was flown from that old placement with the old controller; the placement moved
+ * aim point, as before #157, the aircraft would be about 3.4 NM right of the leg, inside this turn past the bisector
+ * there, so ABC would be sequenced without a turn. The stored BASELINE of S10 was flown from that old placement with the old controller; the placement moved
  * because the old one no longer starts a turn, and the comparison keeps the baseline's numbers (the controller's ruling,
  * 2026-10-21). The start event is the DTK switch, the target the leg ABC - KBBB. `fallback` reports whether NavCalculator
  * steers on the next leg at the start event (the roll steering design, section 4A).
@@ -351,6 +352,7 @@ function turnStartOnInterceptInside(durationS: number): Scenario {
                 aircraft: {lat: boot.lat, lon: boot.lon, altitudeFt: 3000, groundspeedKt: 120, trackTrue: courseDeg(boot, abc)},
             });
             await flight.flyUntilActive('ABC', {timeout: 30});
+            establishOnCourse(flight.unit.props.memory.navPage); // The jump below keeps it: less than 5 NM off, 45° to the leg (#614)
             const aim = pointFrom(pointBefore(kaaa, abc, 1.5), inbound + 90, 2.0);
             const track = inbound - 45;
             await place(flight, pointFrom(aim, track + 180, 0.6), track);

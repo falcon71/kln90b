@@ -1,4 +1,5 @@
 import {describe, expect, it} from 'vitest';
+import {establishOnCourse} from '@klncore/testing/nav/onCourse';
 import {Flight} from '../../harness/flight/Flight';
 import {World} from '@klncore/testing/flight/World';
 import {airport, vor} from '@klncore/testing/navdata/builders';
@@ -104,40 +105,41 @@ describe('the sequencing of an anticipated turn at its bisector (#375)', () => {
         expect(alongBeforeNm(w, flight.aircraft)).toBeGreaterThan(3);
     });
 
-    it('keeps the DTK on the next leg when the aircraft cuts the corner of a 150° turn at 300 kt (#375, #404)', async () => {
-        // Hand flown: 0.7 NM inside the right turn onto 240, already flying 160 toward the next leg as the turn starts
-        // (about 5.4 NM from ABC: the lead is capped at 60 s, 5.0 NM, plus the roll-in). There the aircraft is past the
+    it('keeps the DTK on the next leg when the aircraft cuts the corner of a 140° turn at 300 kt (#375, #404)', async () => {
+        // Hand flown: 1.6 NM inside the right turn onto 230, already flying 145 toward the next leg as the turn starts
+        // (about 5.4 NM from ABC: the lead is capped at 60 s, 5.0 NM, plus the roll-in). On course before, and still so: 55° off
+        // the leg (#614; at 60° there would be no lead, so a turn of 150° cannot be cut like this). There the aircraft is past the
         // turn's end point along the next leg and its track is within 90° of it, but it is still on the inbound side of
-        // the bisector (the line through ABC on 255, halfway between 270 and 240): the turn may end only past the
+        // the bisector (the line through ABC on 250, halfway between 270 and 230): the turn may end only past the
         // bisector, where ABC is sequenced in the same calculation. A turn that ended while ABC was still active must not
         // be started again either, which flipped the DTK between the two legs every second
         const lead = 300 * 60 / 3600;
-        // The point 0.7 NM south of the inbound leg 5.45 NM before ABC, and the start 3 NM before it on 160
-        const turnStart = {x: -5.45, y: -0.7};
-        const startX = turnStart.x - 3 * Math.sin(160 * DEG);
-        const startY = turnStart.y - 3 * Math.cos(160 * DEG);
+        // The point 1.6 NM south of the inbound leg 5.45 NM before ABC, and the start 3 NM before it on 145
+        const turnStart = {x: -5.45, y: -1.6};
+        const startX = turnStart.x - 3 * Math.sin(145 * DEG);
+        const startY = turnStart.y - 3 * Math.cos(145 * DEG);
         const start = pointFrom(abcPosition(), (Math.atan2(startX, startY) / DEG + 360) % 360, Math.hypot(startX, startY));
-        const {flight, w} = await bootBeforeTurnAt(start, 160, 300, 240, new ManualPilot());
+        const {flight, w} = await bootBeforeTurnAt(start, 145, 300, 230, new ManualPilot());
+        establishOnCourse(flight.unit.props.memory.navPage);
 
         await flight.flyUntil(() => flight.nav.activeIdent !== 'ABC' || turnStackLength(flight.unit) > 0, {timeout: 60, description: 'start of the turn at ABC'});
         expect(flight.nav.activeIdent).toBe('ABC');
-        // Preconditions at the turn start: on the inbound side of the bisector (right of 255 through ABC), past the end
-        // point along the next leg, the track within 90° of the next leg, and within 1 NM of the inbound leg
+        // Preconditions at the turn start: on the inbound side of the bisector (right of 250 through ABC), past the end
+        // point along the next leg, and the track within 90° of the next leg
         const ac = flight.aircraft;
-        expect(crossTrackNm(ac, w, 255), 'inbound side of the bisector').toBeGreaterThan(0.2);
-        expect(distanceNm(w, ac) * Math.cos((courseDeg(w, ac) - 240) * DEG), 'past the end point along the next leg').toBeGreaterThan(lead);
-        expect(angleBetween(ac.trackTrue, 240)).toBeLessThan(90);
-        expect(Math.abs(crossTrackNm(ac, w, 90))).toBeLessThan(1);
+        expect(crossTrackNm(ac, w, 250), 'inbound side of the bisector').toBeGreaterThan(0.2);
+        expect(distanceNm(w, ac) * Math.cos((courseDeg(w, ac) - 230) * DEG), 'past the end point along the next leg').toBeGreaterThan(lead);
+        expect(angleBetween(ac.trackTrue, 230)).toBeLessThan(90);
 
         // #407: the DTK is the next leg's in the calculation of the turn start (checked in the KLN 89 trainer,
         // 2026-10-27: no lag at any turn start)
-        expect(angleBetween(flight.nav.dtkTrue, 240), 'DTK on the next leg at the turn start').toBeLessThan(1);
+        expect(angleBetween(flight.nav.dtkTrue, 230), 'DTK on the next leg at the turn start').toBeLessThan(1);
 
         // Each second for 30 s from the turn start
         const samples: { ident: string | null; stack: number; dtk: number | null; side: number }[] = [];
         for (let s = 0; s < 30; s++) {
             await flight.fly(1);
-            samples.push({ident: flight.nav.activeIdent, stack: turnStackLength(flight.unit), dtk: flight.nav.dtkTrue, side: crossTrackNm(flight.aircraft, w, 255)});
+            samples.push({ident: flight.nav.activeIdent, stack: turnStackLength(flight.unit), dtk: flight.nav.dtkTrue, side: crossTrackNm(flight.aircraft, w, 250)});
         }
         const all = JSON.stringify(samples.map(s => `${s.ident}:${s.stack}:${s.dtk?.toFixed(0)}:${s.side.toFixed(2)}`));
         // ABC is sequenced at the bisector, and KBBB stays active
@@ -153,7 +155,7 @@ describe('the sequencing of an anticipated turn at its bisector (#375)', () => {
         // calculation shows the DTK of the new active leg, which is the turn's next leg: the one-calculation lag behind
         // the sequencing, in which it showed the inbound leg, is gone (#407, checked in the KLN 89 trainer, 2026-10-27)
         expect(samples.slice(0, kbbbFrom).every(s => s.stack > 0), all).toBe(true);
-        expect(samples.filter(s => angleBetween(s.dtk, 240) >= 1), all).toEqual([]);
+        expect(samples.filter(s => angleBetween(s.dtk, 230) >= 1), all).toEqual([]);
     });
 });
 

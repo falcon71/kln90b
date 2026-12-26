@@ -1,0 +1,515 @@
+import {describe, expect, it} from 'vitest';
+import {Facility, GeoCircle, ICAO, UnitType, UserFacilityUtils} from '@microsoft/msfs-sdk';
+import {TurnPlan} from '../../../../src/data/flightplan/ActiveWaypoint';
+import {Flightplan, KLNFixType, KLNFlightplanLeg, KLNLegType} from '../../../../src/data/flightplan/Flightplan';
+import {NavMode} from '../../../../src/data/NavState';
+import {FakeNav, fakeNav} from '../../../../testing/nav/fakeNav';
+import {vor} from '../../../../testing/navdata/builders';
+import {courseDeg, distanceNm, LatLon, pointFrom} from '../../../../testing/navdata/geometry';
+import {coreSimEnv} from '../../../../testing/sim/install';
+
+// KLN 90B 4-8, 4-9, KLN 89 4-9, 4-10. The numbers are those of the KLN 89 trainer, 2026-12-26 (docs/kln89-trainer-record.md, the
+// reports report-straight-turns.md, sections 1, 2 and 4, and report-on-course.md)
+
+const W: LatLon = {lat: 47, lon: 8};
+/** The course of the leg into WWW */
+const IN = 20;
+const DEG = Math.PI / 180;
+
+interface Setup {
+    /** Before WWW along the leg; negative past it */
+    along: number;
+    /** Right of the leg, negative left of it */
+    right?: number;
+    gs?: number;
+    /** The track, degrees right of the leg's course */
+    off?: number;
+    /** The turn at WWW, positive right */
+    turn?: number;
+    onCourse?: boolean;
+    anticipation?: boolean;
+    fixType?: KLNFixType;
+    flyOver?: boolean;
+    /** The plan ends at WWW */
+    last?: boolean;
+    outbound?: number;
+}
+
+function at(along: number, right: number): LatLon {
+    const onLeg = pointFrom(W, along >= 0 ? IN + 180 : IN, Math.abs(along));
+    return right === 0 ? onLeg : pointFrom(onLeg, right > 0 ? IN + 90 : IN - 90, Math.abs(right));
+}
+
+/**
+ * SSS, 25 NM, WWW, `outbound` NM (20) after a turn of `turn` degrees (90 right) NNN, then 20 NM straight on OOO. The aircraft on
+ * the leg to WWW, 120 kt, the state on course as given (on), nothing calculated yet. The counter of the tenth calculation at 0
+ */
+function setup(o: Setup): FakeNav {
+    coreSimEnv().magvar = () => 0;
+    const pos = at(o.along, o.right ?? 0);
+    const nav = fakeNav({
+        ...pos, groundspeed: o.gs ?? 120, trackTrue: (IN + (o.off ?? 0) + 360) % 360, turnAnticipation: o.anticipation ?? true,
+    });
+    const out = (IN + (o.turn ?? 90) + 360) % 360;
+    const n = pointFrom(W, out, o.outbound ?? 20);
+    const s = pointFrom(W, IN + 180, 25);
+    const e = pointFrom(n, out, 20);
+    const legs: KLNFlightplanLeg[] = [vor('SSS', s.lat, s.lon), vor('WWW', W.lat, W.lon), vor('NNN', n.lat, n.lon), vor('OOO', e.lat, e.lon)]
+        .map((wpt, i) => ({wpt, type: KLNLegType.USER, ...(i === 1 ? {fixType: o.fixType, flyOver: o.flyOver} : {})}));
+    const fpl0 = plan(nav);
+    legs.slice(0, o.last ? 2 : 4).forEach((leg, i) => fpl0.insertLeg(i, leg));
+    nav.state.onCourse = o.onCourse ?? true;
+    nav.state.activeWaypoint.directToFlightplanIndex(legs[0].wpt, 1); // WWW active whatever the position
+    nav.state.activeWaypoint['isDirectTo'] = false;
+    expect(active(nav)).toBe('WWW');
+    return nav;
+}
+
+const plan = (nav: FakeNav) => (nav.state.activeWaypoint as unknown as {fpl0: Flightplan}).fpl0;
+const active = (nav: FakeNav) => nav.state.activeWaypoint.getActiveWpt()!.icaoStruct.ident;
+const turnPlan = (nav: FakeNav) => nav.state.activeWaypoint.turnPlan;
+const alongNow = (nav: FakeNav) => -distanceNm(W, nav.gps.coords) * Math.cos((courseDeg(W, nav.gps.coords) - IN) * DEG);
+
+/** Flies a second on the track of the GPS, then calculates */
+function fly(nav: FakeNav): void {
+    const pos = pointFrom(nav.gps.coords, nav.gps.trackTrue, nav.gps.groundspeed / 3600);
+    nav.move(pos.lat, pos.lon);
+    nav.tick();
+}
+
+/** Flies until `done`, at most `max` seconds; the along-track distance to go then */
+function flyUntil(nav: FakeNav, done: () => boolean, max = 1200): number {
+    for (let t = 0; t < max; t++) {
+        fly(nav);
+        if (done()) {
+            return alongNow(nav);
+        }
+    }
+    throw new Error('flyUntil: it never happened');
+}
+
+/** The lead of 90 degrees at 120 kt, 0.6365 NM (3 degrees a second), and the roll-in: 18.34 degrees at 5 a second, 0.122 NM */
+const LEAD = 120 / 3600 / (3 * DEG);
+const TURN_POINT = LEAD + Math.atan(120 / 362.1) / DEG / 5 * 120 / 3600;
+const SECOND = 120 / 3600;
+
+describe('the on-course state (#614)', () => {
+    const after = (o: Setup) => {
+        const nav = setup(o);
+        nav.tick();
+        return nav.state.onCourse;
+    };
+
+    it.each([
+        // gained below 1 NM
+        [0, 0, false, true], [0.98, 0, false, true], [-0.98, 0, false, true], [1.02, 0, false, false], [-1.02, 0, false, false],
+        // kept below 5 NM
+        [1.02, 0, true, true], [4.98, 0, true, true], [-4.98, 0, true, true], [5.02, 0, true, false], [-5.02, 0, true, false],
+        // the track less than 60 degrees off, in both cases and to either side
+        [0, 59.5, false, true], [0, -59.5, false, true], [0, 60.5, false, false], [0, -60.5, false, false],
+        [3, 59.5, true, true], [3, 60.5, true, false], [3, -60.5, true, false], [0, 180, true, false],
+    ])('%d NM right of the leg on a track %d degrees off it, %s before: %s', (right, off, before, expected) => {
+        expect(after({along: 15, right, off, onCourse: before})).toBe(expected);
+    });
+
+    it('is worked out against the tangent of the circle in a turn, not against the leg', () => {
+        const nav = setup({along: 3});
+        flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
+        // 80 degrees into the turn on its circle: 80 off the leg, on the tangent
+        const start = at(LEAD, 0);
+        const center = pointFrom(start, IN + 90, LEAD);
+        const pos = pointFrom(center, IN - 90 + 80, LEAD);
+        nav.gps.trackTrue = IN + 80;
+        nav.move(pos.lat, pos.lon);
+        nav.tick();
+        expect(nav.state.activeWaypoint.turnStack.length).toBeGreaterThan(0);
+        nav.move(pos.lat, pos.lon);
+        nav.tick();
+        expect(nav.state.onCourse).toBe(true);
+        nav.gps.trackTrue = IN; // on the leg's course there, 80 off the tangent
+        nav.tick();
+        expect(nav.state.onCourse).toBe(false);
+    });
+
+    it('is worked out at a right angle to the waypoint in a turn of no size', () => {
+        for (const [turn, right] of [[90, -2], [-90, 2]]) {
+            // 2 NM abeam on the outside: the tangent there is the leg's course; a mile on it has turned by 27 degrees
+            const nav = setup({along: 0.05, right, turn, onCourse: false});
+            flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted, 5);
+            nav.state.onCourse = true;
+            nav.gps.trackTrue = (IN + (turn > 0 ? 55 : -55) + 360) % 360;
+            nav.tick();
+            expect(nav.state.onCourse, `turn ${turn}, 55 degrees`).toBe(true);
+            nav.gps.trackTrue = (IN + (turn > 0 ? 65 : -65) + 360) % 360;
+            nav.tick();
+            expect(nav.state.onCourse, `turn ${turn}, 65 degrees`).toBe(false);
+        }
+    });
+
+    it('is worked out in OBS mode against the OBS course', () => {
+        const nav = setup({along: 15, right: 0.5, onCourse: false});
+        nav.modeController.switchToEnrObsMode();
+        nav.tick();
+        expect(nav.modeController.isObsModeActive()).toBe(true);
+        expect(nav.state.onCourse).toBe(true);
+        nav.gps.trackTrue = IN + 90;
+        nav.tick();
+        expect(nav.state.onCourse).toBe(false);
+    });
+
+    it.each([true, false])('is kept at a standstill, where there is no track (%s)', before => {
+        const nav = setup({along: 15, onCourse: before});
+        nav.gps.groundspeed = 0;
+        nav.gps.getTrackTrueRespectingGroundspeed = () => null;
+        nav.tick();
+        expect(nav.state.onCourse).toBe(before);
+    });
+
+    it('is kept while the navigation is flagged and in the self-test', () => {
+        const nav = setup({along: 15, right: 3});
+        nav.gps.isValid = () => false;
+        nav.tick();
+        expect(nav.state.onCourse).toBe(true);
+        nav.gps.isValid = () => true;
+        nav.state.isSelfTestActive = true;
+        nav.tick();
+        expect(nav.state.onCourse).toBe(true);
+    });
+
+    it('is worked out against the leg, not the circle, in the roll-in before a turn', () => {
+        // 0.72 NM inside the turn, beyond the center of its circle, whose tangent runs backward there
+        const nav = setup({along: 1, right: 0.72});
+        flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
+        expect(nav.state.activeWaypoint.turnStack).toHaveLength(2);
+        expect(nav.state.onCourse).toBe(true);
+    });
+
+    it('is worked out in the calculation of a leg change too, against the new leg', () => {
+        const nav = setup({along: 0.5, flyOver: true});
+        flyUntil(nav, () => {
+            if (active(nav) === 'WWW') {
+                expect(nav.state.onCourse).toBe(true);
+            }
+            return active(nav) === 'NNN';
+        });
+        expect(nav.state.onCourse).toBe(false); // 90 degrees off the new leg
+    });
+
+    it('is kept on the VOR of an arc, where the path has no course', () => {
+        const nav = setup({along: 5});
+        const circle = GeoCircle.createFromPoint(nav.gps.coords, UnitType.NMILE.convertTo(4.5, UnitType.GA_RADIAN));
+        nav.state.xtkToActive = 4.5;
+        nav.state.onCourse = false;
+        nav.calculator['updateOnCourse'](circle);
+        expect(nav.state.onCourse).toBe(false);
+        nav.state.onCourse = true;
+        nav.calculator['updateOnCourse'](circle);
+        expect(nav.state.onCourse).toBe(true);
+    });
+
+    it('carries over a Direct To, an edit and a jump to less than 5 NM, and is off after a power-on', () => {
+        const nav = setup({along: 15, right: 3});
+        nav.tick();
+        const here = nav.gps.coords;
+        nav.state.activeWaypoint.directToFlightplanIndex(UserFacilityUtils.createFromLatLon(ICAO.value('U', 'XX', '', ''), here.lat, here.lon, true), 1);
+        expect(nav.state.onCourse).toBe(true);
+        const far = vor('FAR', 48, 9);
+        plan(nav).insertLeg(4, {wpt: far as Facility, type: KLNLegType.USER});
+        nav.tick();
+        expect(nav.state.onCourse).toBe(true);
+        const aside = pointFrom(nav.gps.coords, IN - 90, 1.5);
+        nav.move(aside.lat, aside.lon);
+        nav.tick();
+        expect(Math.abs(nav.state.xtkToActive!)).toBeGreaterThan(1.3);
+        expect(nav.state.onCourse).toBe(true);
+        nav.state.resetForPowerOn();
+        expect(nav.state.onCourse).toBe(false);
+        expect(nav.state.turnPlanCheckPhase).toBe(0);
+    });
+});
+
+describe('the lead of a turn follows the on-course state (#614)', () => {
+    it('is decided at the first calculation of a leg with the state of the calculation before', () => {
+        // 5.5 NM off, on course before: the lead at first, the state is lost at the end of that calculation
+        const nav = setup({along: 15, right: 5.5});
+        nav.tick();
+        expect(turnPlan(nav)).toBe(TurnPlan.AT_LEAD);
+        expect(nav.state.onCourse).toBe(false);
+
+        const off = setup({along: 15, right: 0.5, onCourse: false});
+        off.tick();
+        expect(turnPlan(off)).toBe(TurnPlan.AT_ABEAM);
+        expect(off.state.onCourse).toBe(true);
+    });
+
+    it.each([[true, 0.5], [false, 1.5]])('follows a change of the state at every tenth calculation (gained: %s)', (gained, right) => {
+        const nav = setup({along: 15, right, onCourse: !gained, off: gained ? 0 : 70});
+        const plans: (TurnPlan | null)[] = [];
+        for (let i = 0; i < 12; i++) {
+            nav.tick();
+            plans.push(turnPlan(nav));
+        }
+        const [old, now] = gained ? [TurnPlan.AT_ABEAM, TurnPlan.AT_LEAD] : [TurnPlan.AT_LEAD, TurnPlan.AT_ABEAM];
+        expect(plans).toEqual([...new Array(9).fill(old), now, now, now]);
+    });
+
+    it('counts the ten calculations on while the GPS is invalid (the design\'s call)', () => {
+        const nav = setup({along: 15});
+        nav.gps.isValid = () => false;
+        for (let i = 0; i < 7; i++) {
+            nav.tick();
+        }
+        expect(nav.state.turnPlanCheckPhase).toBe(7);
+    });
+
+    // The sequencing beyond the limit, on course, is one without a turn: the lead of the next leg is the state's on the leg before
+    it('is decided at a sequencing with the state on the leg just flown', () => {
+        const nav = setup({along: 0.8, right: -4.5});
+        flyUntil(nav, () => active(nav) === 'NNN');
+        expect(turnPlan(nav)).toBe(TurnPlan.AT_LEAD);
+        expect(nav.state.onCourse).toBe(false); // 90 degrees off the new leg already
+        nav.state.turnPlanCheckPhase = 1;
+        nav.tick();
+        expect(turnPlan(nav)).toBe(TurnPlan.AT_LEAD); // until the tenth calculation
+        nav.state.turnPlanCheckPhase = 9;
+        nav.tick();
+        expect(turnPlan(nav)).toBe(TurnPlan.AT_ABEAM);
+    });
+
+    it('is decided so past a duplicated waypoint too', () => {
+        const nav = setup({along: 0.5});
+        plan(nav).insertLeg(2, {wpt: plan(nav).getLegs()[1].wpt, type: KLNLegType.USER});
+        nav.state.onCourse = true;
+        flyUntil(nav, () => active(nav) === 'NNN');
+        expect(turnPlan(nav)).toBe(TurnPlan.AT_LEAD);
+        expect(nav.state.onCourse).toBe(false);
+    });
+
+    it('does not follow the state in the turn onto the leg either', () => {
+        const nav = setup({along: 1});
+        flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
+        const past = pointFrom(W, IN + 90, 0.1);
+        nav.move(past.lat, past.lon);
+        nav.tick();
+        expect(active(nav)).toBe('NNN');
+        const before = turnPlan(nav);
+        expect(before).toBe(TurnPlan.AT_LEAD);
+        nav.gps.trackTrue = IN - 90;
+        for (let i = 0; i < 12; i++) {
+            nav.tick();
+            expect(nav.state.activeWaypoint.turnStack.length).toBeGreaterThan(0);
+        }
+        expect(nav.state.onCourse).toBe(false);
+        expect(turnPlan(nav)).toBe(before);
+    });
+
+    it('is decided again at an edit of FPL 0, with the state carried over', () => {
+        const nav = setup({along: 15, right: 0.5, onCourse: false});
+        nav.tick();
+        expect(turnPlan(nav)).toBe(TurnPlan.AT_ABEAM);
+        plan(nav).insertLeg(4, {wpt: vor('FAR', 48, 9), type: KLNLegType.USER});
+        nav.tick();
+        expect(active(nav)).toBe('WWW');
+        expect(turnPlan(nav)).toBe(TurnPlan.AT_LEAD);
+    });
+
+    // The flights of report-straight-turns.md, section 1.4, that separate the rule from the one it replaced. A turn of 90 degrees
+    it.each<[string, Setup, boolean]>([
+        ['parallel 3.5 NM outside, on course before', {along: 4, right: -3.5}, true],
+        ['the same mirrored', {along: 4, right: 3.5, turn: -90}, true],
+        ['60 kt, parallel 3.0 NM outside, on course before', {along: 4, right: -3, gs: 60}, true],
+        ['parallel 1.5 NM outside, never on course', {along: 4, right: -1.5, onCourse: false}, false],
+        ['parallel 0.9 NM outside, never on course', {along: 4, right: -0.9, onCourse: false}, true],
+        ['239 kt, parallel 3.9 NM outside, on course before', {along: 6, right: -3.9, gs: 239}, true],
+    ])('%s: a turn at the lead %s', (_name, o, lead) => {
+        const nav = setup(o);
+        const along = flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
+        const second = (o.gs ?? 120) / 3600;
+        expect(nav.state.activeWaypoint.turnStack[0].abeamTurnSign === null).toBe(lead);
+        if (lead) {
+            // The lead of 90 degrees is the radius: 0.318 NM at 60 kt, 0.6365 at 120, 1.785 at 239; the roll-in on top
+            const [l, bank] = o.gs === 60 ? [0.318, 9.4] : o.gs === 239 ? [1.785, 25] : [LEAD, 18.34];
+            expect(along).toBeGreaterThan(l + bank / 5 * second - 0.01);
+            expect(along).toBeLessThan(l + bank / 5 * second + second + 0.01);
+        } else {
+            expect(Math.abs(along)).toBeLessThan(second + 0.005);
+        }
+    });
+
+    it.each([[70, false], [50, true]])('drifting from 1 NM outside on a track %d degrees off: a turn at the lead %s', (off, lead) => {
+        // The flown pair: at 70 degrees the state goes at once, at 50 it stays
+        const start = setup({along: off === 70 ? 0.95 : 2.0, right: -1, off: -off});
+        const along = flyUntil(start, () => start.state.activeWaypoint.ownTurnStarted || active(start) !== 'WWW');
+        expect(active(start)).toBe('WWW');
+        expect(start.state.activeWaypoint.turnStack[0].abeamTurnSign === null).toBe(lead);
+        expect(along > 0.6).toBe(lead);
+    });
+
+    it('is not changed while the turn is flown', () => {
+        const nav = setup({along: 1, right: -0.5});
+        flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
+        nav.gps.trackTrue = IN - 90; // away from the turn: the state is lost
+        for (let i = 0; i < 25; i++) {
+            fly(nav);
+            expect(turnPlan(nav)).toBe(TurnPlan.AT_LEAD);
+        }
+        expect(nav.state.onCourse).toBe(false);
+        expect(active(nav)).toBe('WWW');
+    });
+
+    it('is decided again once the turn onto the leg has ended', () => {
+        // NNN is active from the bisector on, 0.5 NM of leg to go in the turn; the counter is held off its tenth calculation
+        const nav = setup({along: 1});
+        flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
+        const out = IN + 90;
+        const past = (nm: number) => { const p = pointFrom(W, out, nm); nav.move(p.lat, p.lon); nav.gps.trackTrue = out; nav.state.turnPlanCheckPhase = 1; nav.tick(); };
+        past(0.1);
+        expect(active(nav)).toBe('NNN');
+        expect(nav.state.activeWaypoint.turnStack.length).toBeGreaterThan(0);
+        nav.state.onCourse = false;
+        nav.state.activeWaypoint.turnPlan = TurnPlan.AT_LEAD;
+        past(LEAD + 0.1);
+        expect(nav.state.activeWaypoint.turnStack).toEqual([]);
+        expect(turnPlan(nav)).toBe(TurnPlan.AT_ABEAM);
+    });
+});
+
+describe('the limit of the cross track in a turn (#614)', () => {
+    const inApproach = (nav: FakeNav, mode: NavMode) => { nav.state.navmode = mode; return nav; };
+    // Without a mode controller, which would leave the approach mode again: there is no approach in the plan
+    const tick = (nav: FakeNav) => nav.calculator.tick();
+
+    /** Flies parallel to the leg until WWW is no longer active: whether a turn was started, where it changed, where the alert began */
+    function pass(nav: FakeNav) {
+        let alert: number | null = null;
+        let turned = false;
+        for (let t = 0; t < 600; t++) {
+            const pos = pointFrom(nav.gps.coords, nav.gps.trackTrue, nav.gps.groundspeed / 3600);
+            nav.move(pos.lat, pos.lon);
+            tick(nav);
+            if (active(nav) !== 'WWW') {
+                return {changed: alongNow(nav), turned, alert, stack: nav.state.activeWaypoint.turnStack.length};
+            }
+            turned ||= nav.state.activeWaypoint.ownTurnStarted;
+            alert ??= nav.state.waypointAlert ? alongNow(nav) : null;
+        }
+        throw new Error('WWW is never sequenced');
+    }
+
+    it('above 4.0 NM on course the waypoint changes at the lead, without a turn and without a roll-in (flown at 4.5 NM)', () => {
+        const {changed, turned, alert, stack} = pass(setup({along: 4, right: -4.5}));
+        expect(turned).toBe(false);
+        expect(stack).toBe(0);
+        expect(changed).toBeGreaterThan(LEAD - 0.005);
+        expect(changed).toBeLessThan(LEAD + SECOND + 0.005);
+        // 36 s and a third of 18.34 degrees of bank, 42.1 s
+        expect(alert!).toBeGreaterThan(LEAD + 41.1 * SECOND - 0.01);
+        expect(alert!).toBeLessThan(LEAD + 42.2 * SECOND + 0.01);
+    });
+
+    it('above 4.0 NM off course the waypoint changes at the abeam line, with an alert of 36 s', () => {
+        const {changed, turned, alert, stack} = pass(setup({along: 4, right: -6, onCourse: false}));
+        expect(turned).toBe(false);
+        expect(stack).toBe(0);
+        expect(Math.abs(changed)).toBeLessThan(SECOND + 0.005);
+        expect(alert!).toBeGreaterThan(35 * SECOND - 0.01);
+        expect(alert!).toBeLessThan(36 * SECOND + 0.01);
+    });
+
+    it('the leg change at the limit switches the DTK in the same calculation and counts as one', () => {
+        const nav = setup({along: 1.0, right: -4.5});
+        flyUntil(nav, () => active(nav) === 'NNN');
+        expect(nav.state.desiredTrack!).toBeCloseTo(IN + 90, 0);
+        expect(nav.state.legChangeDtkDelta!).toBeCloseTo(90, 0);
+    });
+
+    it.each([
+        [NavMode.ARM_LEG, 0.9, true], [NavMode.ARM_LEG, 1.1, false], [NavMode.APR_LEG, 0.9, true], [NavMode.APR_LEG, 1.1, false],
+        [NavMode.ENR_LEG, 1.1, true], [NavMode.ENR_LEG, 3.9, true], [NavMode.ENR_LEG, 4.1, false],
+    ])('mode %d, %d NM outside, on course: a turn %s', (mode, outside, expected) => {
+        const {turned, alert} = pass(inApproach(setup({along: 4, right: -outside}), mode));
+        expect(turned).toBe(expected);
+        // 21.1 s before the turn point, or 42.1 s before the lead
+        const [from, seconds] = expected ? [TURN_POINT, 21.1] : [LEAD, 42.1];
+        expect(Math.abs((alert! - from) / SECOND - seconds)).toBeLessThan(1.3);
+    });
+
+    it.each([[NavMode.ENR_LEG, 4.0], [NavMode.APR_LEG, 1.0], [NavMode.ARM_LEG, 1.0]])('mode %d: a turn ends in the calculation after its XTK exceeds %d NM', (mode, limit) => {
+        const nav = inApproach(setup({along: 1}), mode);
+        for (let t = 0; t < 30 && !nav.state.activeWaypoint.ownTurnStarted; t++) {
+            const pos = pointFrom(nav.gps.coords, IN, SECOND);
+            nav.move(pos.lat, pos.lon);
+            tick(nav);
+        }
+        // Beside the start of the circle on the outside, so that the XTK is the distance from the leg
+        for (const [outside, ident] of [[limit - 0.05, 'WWW'], [limit + 0.05, 'WWW'], [limit + 0.05, 'NNN']] as const) {
+            const pos = at(LEAD, -outside);
+            nav.move(pos.lat, pos.lon);
+            tick(nav);
+            expect(active(nav), `${outside} NM`).toBe(ident);
+            expect(nav.state.activeWaypoint.turnStack.length > 0).toBe(ident === 'WWW');
+        }
+        expect(nav.state.desiredTrack!).toBeCloseTo(IN + 90, 0);
+        expect(nav.state.legChangeDtkDelta).toBeNull(); // The DTK switched at the turn's start
+    });
+
+    it('drops what is left of a turn after its waypoint has changed, and keeps the next one active', () => {
+        const nav = setup({along: 1});
+        flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
+        const past = pointFrom(W, IN + 90, 0.1);
+        nav.move(past.lat, past.lon);
+        nav.tick();
+        expect(active(nav)).toBe('NNN');
+        expect(nav.state.activeWaypoint.turnStack.length).toBeGreaterThan(0);
+        const far = pointFrom(past, IN, 4.5);
+        nav.move(far.lat, far.lon);
+        nav.tick();
+        nav.tick();
+        expect(nav.state.activeWaypoint.turnStack).toEqual([]);
+        expect(active(nav)).toBe('NNN');
+        expect(nav.state.waypointAlert).toBe(false);
+    });
+
+    it('decides the lead again where the limit ends the turn onto the leg', () => {
+        const nav = setup({along: 1});
+        flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
+        const past = pointFrom(W, IN + 90, 0.1);
+        nav.move(past.lat, past.lon);
+        nav.tick();
+        expect(turnPlan(nav)).toBe(TurnPlan.AT_LEAD);
+        const far = pointFrom(past, IN, 5.5);
+        nav.move(far.lat, far.lon);
+        nav.state.turnPlanCheckPhase = 1;
+        nav.tick();
+        expect(nav.state.onCourse).toBe(false);
+        expect(turnPlan(nav)).toBe(TurnPlan.AT_LEAD);
+        nav.tick();
+        expect(nav.state.activeWaypoint.turnStack).toEqual([]);
+        expect(turnPlan(nav)).toBe(TurnPlan.AT_ABEAM);
+    });
+
+    it.each([false, true])('ends a turn when turn anticipation is switched off in it (after the waypoint changed: %s)', later => {
+        const nav = setup({along: 1});
+        flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
+        if (later) {
+            const past = pointFrom(W, IN + 90, 0.1);
+            nav.move(past.lat, past.lon);
+            nav.tick();
+        }
+        expect(active(nav)).toBe(later ? 'NNN' : 'WWW');
+        nav.calculator['turnAnticipation'].set(false);
+        nav.tick();
+        expect(active(nav)).toBe('NNN');
+        expect(nav.state.activeWaypoint.turnStack).toEqual([]);
+        expect(nav.state.waypointAlert).toBe(false);
+    });
+
+    it('starts no turn and changes no waypoint at the MAP', () => {
+        const nav = setup({along: 1, right: -4.5, fixType: KLNFixType.MAP});
+        for (let t = 0; t < 90; t++) {
+            fly(nav);
+        }
+        expect(active(nav)).toBe('WWW');
+        expect(nav.state.waypointAlert).toBe(false);
+    });
+});

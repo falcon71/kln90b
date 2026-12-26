@@ -29,7 +29,7 @@ function rightArc(startRadial: number, endRadial: number) {
     return {p, q, P, Q, arcData};
 }
 
-/** The engine with the legs in FPL 0, the one closest to the aircraft active, nothing calculated yet */
+/** The engine with the legs in FPL 0, the one closest to the aircraft active, on course before (#614), nothing calculated yet */
 function navWithLegs(legs: KLNFlightplanLeg[], aircraft: FakeNavOptions): FakeNav {
     coreSimEnv().magvar = () => 0;
     const nav = fakeNav(aircraft);
@@ -38,6 +38,7 @@ function navWithLegs(legs: KLNFlightplanLeg[], aircraft: FakeNavOptions): FakeNa
         fpl0.insertLeg(fpl0.getLegs().length, leg);
     }
     nav.state.activeWaypoint.activateFpl0();
+    nav.state.onCourse = true;
     return nav;
 }
 
@@ -238,6 +239,8 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
         next?: NextLeg;
         track?: number;
         outside?: number;
+        /** Whether the unit was on course before; it was unless given (#614) */
+        onCourse?: boolean;
         /** The fix type of QQQ */
         fixType?: KLNFixType;
         /** The length of the arc in degrees, from another start to QQQ */
@@ -288,6 +291,7 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
         const pos = pointFrom(STATION, radial, RADIUS_NM + (o.outside ?? 0));
         const nav = navWithLegs(legs, {lat: pos.lat, lon: pos.lon, groundspeed: GS, trackTrue: o.track ?? (radial + 90 + 360) % 360, turnAnticipation: true});
         expect(nav.state.activeWaypoint.getActiveWpt()).toBe(Q); // Precondition: the arc to its end fix is active
+        nav.state.onCourse = o.onCourse ?? true;
         return {nav, Q, R};
     }
 
@@ -346,11 +350,11 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
         expect(nav.state.activeWaypoint.turnStack).toEqual([]);
     });
 
-    // Beyond the gate of the turn plan, 2.8 NM at 120 kt, and within the 4 NM of the leg: the turn would start abeam QQQ
+    // Not on course before (#614), and within the 4 NM of the leg: the turn would start abeam QQQ
     it.each([
         [110, 3.5], [130, 3.5], [175, 3.5], [110, -3.5], [130, -3.5], [175, -3.5],
     ])('keeps the end fix active on the abeam plan with %d degrees ahead, %d NM outside the arc', (ahead, outside) => {
-        const {nav, Q} = onArc(ahead, {outside});
+        const {nav, Q} = onArc(ahead, {outside, onCourse: false});
         expect(nav.state.activeWaypoint.getActiveWpt()).toBe(Q);
         expect(nav.state.activeWaypoint.turnPlan).toBe(TurnPlan.AT_ABEAM);
         expect(nav.state.activeWaypoint.turnStack).toEqual([]);
@@ -372,10 +376,10 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
     describe('before the start of the arc, more than 180 degrees before its end fix', () => {
         it.each<[number, number, ArcOptions]>([
             [165, 185, {}], [165, 200, {}], [165, 185, {next: 'outbound'}], [165, 185, {outside: 2}], [178, 181, {}],
-            [165, 185, {outside: 3.5}], [165, 185, {outside: -3.5}], // the abeam plan
+            [165, 185, {outside: 3.5, onCourse: false}], [165, 185, {outside: -3.5, onCourse: false}], // the abeam plan
             [165, 185, {track: ACROSS}],
             [300, 301, {}], // the end fix only 59 degrees behind
-            [240, 260, {}], [240, 260, {outside: 3.5}], [240, 260, {track: ACROSS}], // the arc is abandoned only on it (#590)
+            [240, 260, {}], [240, 260, {outside: 3.5, onCourse: false}], [240, 260, {track: ACROSS}], // the arc is abandoned only on it (#590)
         ])('starts no turn and keeps the end fix, on an arc of %d degrees %d degrees before its end, %o', (length, ahead, o) => {
             const {nav, Q} = onArc(ahead, {...o, length});
             expect(nav.state.activeWaypoint.turnStack).toEqual([]);
@@ -417,7 +421,7 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
     // the earth is round: inside this arc from 179.92 degrees on, so TO/FROM reads FROM there already
     describe('on the abeam plan slightly less than 180 degrees before the end fix, where TO/FROM reads FROM', () => {
         it.each([['before the start of an arc of 165 degrees', 165], ['on an arc of 240 degrees', 240]])('starts no turn %s', (_where, length) => {
-            const {nav, Q} = onArc(179.95, {length, outside: -3.5});
+            const {nav, Q} = onArc(179.95, {length, outside: -3.5, onCourse: false});
             expect(nav.state.toFrom).toBe(false); // Precondition: FROM
             expect(nav.state.activeWaypoint.turnPlan).toBe(TurnPlan.AT_ABEAM);
             expect(nav.state.activeWaypoint.ownTurnStarted).toBe(false);
@@ -432,7 +436,7 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
             const turned: number[] = [];
             for (let i = 0; i < 20; i++) {
                 const ahead = 184 - i * 0.01;
-                const {nav} = atArc(ahead, {length: 165, outside: -3.9, track: (END_RADIAL - ahead + 90 - 45 + 360) % 360});
+                const {nav} = atArc(ahead, {length: 165, outside: -3.9, onCourse: false, track: (END_RADIAL - ahead + 90 - 45 + 360) % 360});
                 for (let t = 0; t < 60; t++) {
                     const pos = pointFrom(nav.gps.coords, nav.gps.trackTrue, GS / 3600);
                     nav.move(pos.lat, pos.lon);
@@ -450,7 +454,7 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
     it('starts the abeam turn at the end fix in the calculation in which TO/FROM turns to FROM', () => {
         for (let i = 0; i < 20; i++) {
             const step = GS / 3600 / (RADIUS_NM + 3.5) * 180 / Math.PI; // The degrees of one second, 3.5 NM outside the arc
-            const {nav} = atArc((5 + i / 20) * step, {outside: 3.5});
+            const {nav} = atArc((5 + i / 20) * step, {outside: 3.5, onCourse: false});
             for (let t = 0; t < 10; t++) {
                 const radial = END_RADIAL - (5 + i / 20 - t) * step;
                 const pos = pointFrom(STATION, radial, RADIUS_NM + 3.5);
@@ -493,7 +497,7 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
     });
 
     it('starts the abeam turn past the end radial outside the arc', () => {
-        const {nav, Q} = onArc(0.5, {outside: 3.5});
+        const {nav, Q} = onArc(0.5, {outside: 3.5, onCourse: false});
         expect(nav.state.activeWaypoint.turnStack).toEqual([]);
 
         const past = pointFrom(STATION, END_RADIAL + 0.5, RADIUS_NM + 3.5);
@@ -520,16 +524,19 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
         expect(pastBisector(after.pos, ACROSS_CIRCLE, CORNER)).toBeGreaterThan(-0.002);
     });
 
-    it('keeps the end fix past the bisector on a track back across it, and sequences it off the leg', () => {
+    it('keeps the end fix past the bisector on a track back across it, and sequences it once it is too far from the turn', () => {
         const {nav, Q, R} = atArc(20, {track: 85});
         const past = pointFrom(Q_POS, ACROSS, 1);
         nav.move(past.lat, past.lon);
         nav.tick();
         expect(nav.state.activeWaypoint.getActiveWpt()).toBe(Q);
 
-        // 5.5 NM inside the arc, 10 degrees past its end and about 1 NM from the next leg
-        const off = pointFrom(STATION, END_RADIAL + 10, RADIUS_NM - 5.5);
+        // 7 NM inside the arc, 10 degrees past its end. Past the end fix its turn has started, and the calculation after the one
+        // that shows more than 4.0 NM of cross track ends it (#614)
+        const off = pointFrom(STATION, END_RADIAL + 10, RADIUS_NM - 7);
         nav.move(off.lat, off.lon);
+        nav.tick();
+        expect(nav.state.activeWaypoint.getActiveWpt()).toBe(Q);
         nav.tick();
         expect(nav.state.activeWaypoint.getActiveWpt()).toBe(R);
     });

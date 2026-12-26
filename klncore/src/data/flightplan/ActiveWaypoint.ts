@@ -105,9 +105,8 @@ export interface TurnBisector {
 
 /**
  * Where the anticipated turn of the active waypoint starts (the design,
- * docs/superpowers/specs/2026-10-20-waypoint-sequencing-design.md, section 3.3). NavCalculator decides it at the first
- * calculation of the leg and updates it by the cross track from then on (#438, #439, the design,
- * docs/superpowers/specs/2026-10-29-turn-plan-decision-design.md, sections 3.1 and 3.2)
+ * docs/superpowers/specs/2026-10-20-waypoint-sequencing-design.md, section 3.3). NavCalculator decides it by the on-course state
+ * (NavCalculator.updateTurnPlan, #614, the design, docs/superpowers/specs/2026-12-26-614-on-course-design.md, section 3.2)
  */
 export enum TurnPlan {
     /** At the lead plus the roll-in before the waypoint; at a DME arc at the start of the turn's own circle (#605) */
@@ -155,8 +154,8 @@ export class ActiveWaypoint {
      */
     public ownTurnStarted: boolean = false;
     /**
-     * The turn plan of the active waypoint, null until NavCalculator decides it in the first calculation of the leg. It
-     * follows the cross track from then on (#438) and is not changed while the waypoint's own turn is flown
+     * The turn plan of the active waypoint, null while it is open: on a new leg, after an edit of FPL 0 and at the end of a turn. NavCalculator
+     * decides it in the next calculation (#614)
      */
     public turnPlan: TurnPlan | null = null;
     private publisher: Publisher<ActiveWaypointChangedEvents>;
@@ -576,6 +575,10 @@ export class ActiveWaypoint {
     private assertToMatchesFplIdx(): void {
         const edited = this.fpl0.editCount !== this.seenEditCount;
         this.seenEditCount = this.fpl0.editCount;
+        if (edited && !this.ownTurnStarted) {
+            //#614: any edit decides the lead again, with the on-course state carried over (the KLN 89 trainer, 2026-12-26)
+            this.turnPlan = null;
+        }
         if (this.fplIdx === -1 && edited && this.isDirectTo && this.to !== null) {
             this.linkDirectToAddedTarget(this.to);
             return;
@@ -664,9 +667,9 @@ export class ActiveWaypoint {
     /**
      * #440: the active leg moved to `idx` by an edit in front of the from waypoint, and the unit goes on with it (checked in
      * the KLN 89 trainer, 2026-10-28, docs/kln89-trainer-record.md):
-     * - the plan is kept (3c: an abeam plan with 1.5 NM of cross track, where a new decision would have given the turn
-     *   plan), and so is the waypoint's own started turn (3a'', one pass, medium). While ownTurnStarted the stack holds
-     *   only that turn (startOwnTurn);
+     * - the waypoint's own started turn is kept (3a'', one pass, medium). While ownTurnStarted the stack holds only that turn
+     *   (startOwnTurn). The plan of a turn not started is decided again with the on-course state carried over, which kept the
+     *   abeam plan of 3c at 1.5 NM (#614);
      * - a turn left over from the waypoint just sequenced goes: its alert stopped at once, and line 2 was the cross track
      *   to the leg (3b, 3b'), so the DTK and XTK follow the active leg again;
      * - the run-out of an abeam turn (#406) stays, and its alert with it (3d, one pass, medium; there the alert ended
@@ -712,11 +715,11 @@ export class ActiveWaypoint {
      *   at its own lead, at once when the aircraft is already inside it, and sequences at its bisector (a2, a6, a11).
      *   When the active waypoint is now the last one there is no turn, and it gets the alert of a waypoint without one
      *   (a9);
-     * - a plan to turn at the lead is decided again by the normal rule, in the next calculation (#438), so the old lead
-     *   does nothing, and the alert, timed to the new turn point, pauses when that is still too far away (a3, a4);
-     * - a plan to turn at the abeam line is kept (a8, a16): there was no turn at the new lead with the aircraft inside it
-     *   and only 1.0 to 1.7 NM off. An abeam turn that had started is dropped with the rest of the own turn and starts
-     *   again onto the new next leg, the plan being kept and the aircraft past the abeam line. The KLN 89 trainer did so
+     * - the plan is decided again in the next calculation, with the on-course state carried over (#614). So the old lead does
+     *   nothing, and the alert, timed to the new turn point, pauses when that is still too far away (a3, a4). Off course it stays
+     *   without a lead (a8, a16): there was no turn at the new lead with the aircraft inside it and only 1.0 to 1.7 NM off. An
+     *   abeam turn that had started is dropped with the rest of the own turn and starts again onto the new next leg, the
+     *   aircraft being past the abeam line. The KLN 89 trainer did so
      *   (2026-11-29, abeam check, 2 runs): the DTK turned to the new next leg in the first frame, the turn stayed one of
      *   no size with the alert flashing, and the waypoint was sequenced at the new turn's bisector;
      * - what is left on the stack of the previous waypoint's turn, such as the run-out of its abeam turn (#406), is not
@@ -727,9 +730,7 @@ export class ActiveWaypoint {
             this.turnStack = [];
             this.ownTurnStarted = false;
         }
-        if (this.turnPlan === TurnPlan.AT_LEAD) {
-            this.turnPlan = null;
-        }
+        this.turnPlan = null;
     }
 
     /**
@@ -752,17 +753,22 @@ export class ActiveWaypoint {
     }
 
     /**
-     * #157: off the leg (more than 4.0 NM from it) the active waypoint has no anticipated turn, so a turn of its own that
-     * has started is dropped (the design, docs/superpowers/specs/2026-10-20-waypoint-sequencing-design.md, section 3.2).
-     * While ownTurnStarted the stack holds only that turn, because startOwnTurn replaces the stack. The turnPlan is kept,
-     * and NavCalculator goes on updating it by the cross track off the leg too (#438): a turn plan applies again when the
-     * aircraft comes back on the leg, unless it went beyond the gate of the turn plan meanwhile
+     * #614: the turn on the stack ends before its end, because of its cross track or because turn anticipation was switched off
+     * (NavCalculator.endTurnAtLimit): the waypoint is sequenced when the turn is its own, and the active leg is flown
      */
-    public dropOwnTurn(): void {
-        //A circle on top of the stack was normally popped earlier in the same calculation by its 4.0 NM end
-        //(NavCalculator.isPastEndOfTurn); this clears what is left, such as the roll-in before the circle
+    public endTurn(): void {
+        if (this.ownTurnStarted) {
+            this.sequenceToNextWaypoint();
+        }
         this.turnStack = [];
-        this.ownTurnStarted = false;
+        this.onTurnEnded();
+    }
+
+    /** #614: no turn is flown any more: the lead of the active waypoint is decided again */
+    public onTurnEnded(): void {
+        if (!this.ownTurnStarted) {
+            this.turnPlan = null;
+        }
     }
 
     /**

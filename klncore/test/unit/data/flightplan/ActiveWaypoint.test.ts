@@ -460,7 +460,7 @@ describe('ActiveWaypoint.onArcEntryMoved (KLN 90B 6-17)', () => {
         expect(aw.turnPlan).toBeNull();
     });
 
-    it('keeps an abeam plan and a leftover of the previous turn when the entry after the active waypoint moves (#441)', () => {
+    it('keeps a leftover of the previous turn when the entry after the active waypoint moves, and opens an abeam plan (#441, #614)', () => {
         const {aw, fpl, legs} = entryAfterActive();
         const leftover = anyTurn();
         aw.turnStack.push(leftover);
@@ -469,7 +469,7 @@ describe('ActiveWaypoint.onArcEntryMoved (KLN 90B 6-17)', () => {
         fpl.setArcEntry(2, movedArcData(legs[2].arcData!, 280));
         aw.onArcEntryMoved(2);
 
-        expect(aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
+        expect(aw.turnPlan).toBeNull(); // Decided again with the on-course state carried over (#614)
         expect(aw.turnStack).toHaveLength(1);
         expect(aw.turnStack[0]).toBe(leftover);
     });
@@ -555,14 +555,14 @@ describe('ActiveWaypoint.onArcEntryMoved on the active entry (KLN 90B 6-17, #442
         expect(Math.abs(aw.getFromLeg()!.path.distance(oldEntry))).toBeGreaterThan(NM(1));
     });
 
-    it('keeps an abeam plan when the active entry moves (#442)', () => {
+    it('opens an abeam plan when the active entry moves (#442, #614)', () => {
         const {aw, fpl, legs} = entryActive();
         aw.turnPlan = TurnPlan.AT_ABEAM;
 
         fpl.setArcEntry(1, movedArcData(legs[1].arcData!, 280));
         aw.onArcEntryMoved(1);
 
-        expect(aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
+        expect(aw.turnPlan).toBeNull(); // Decided again with the on-course state carried over (#614)
     });
 
     // Unlike an edit of the next leg (#408, #441), the move changes the active leg itself, and a turn left over from the
@@ -740,8 +740,9 @@ describe('ActiveWaypoint through an edit in front of the active waypoint (#440)'
         expect(published).toEqual([1]);
     });
 
-    // 3b, 3b': a turn circle left over from the waypoint just sequenced goes; 3c: the plan stays
-    it("drops a turn circle left over from the previous waypoint and keeps the plan (KLN 89 trainer, 3b, 3b', 3c)", () => {
+    // 3b, 3b': a turn circle left over from the waypoint just sequenced goes. 3c kept the abeam plan at 1.5 NM, because the unit was off
+    // course and stays so above 1.0 NM (#614; nextLegEdit.test.ts of the KLN 90B holds it with the engine)
+    it("drops a turn circle left over from the previous waypoint and opens the plan (KLN 89 trainer, 3b, 3b'; #614)", () => {
         const {aw, fpl} = activeOnBC();
         aw.turnStack.push(anyTurn(), anyTurn());
         aw.turnPlan = TurnPlan.AT_ABEAM;
@@ -751,7 +752,7 @@ describe('ActiveWaypoint through an edit in front of the active waypoint (#440)'
         expect(aw.getActiveFplIdx()).toBe(1);
         expect(aw.turnStack).toEqual([]);
         expect(aw.ownTurnStarted).toBe(false);
-        expect(aw.turnPlan).toBe(TurnPlan.AT_ABEAM);
+        expect(aw.turnPlan).toBeNull(); // Decided again with the on-course state carried over (#614)
     });
 
     // 3d: the run-out of a zero-size abeam turn stays (one pass, medium)
@@ -778,7 +779,7 @@ describe('ActiveWaypoint through an edit in front of the active waypoint (#440)'
         expect(aw.getActiveFplIdx()).toBe(3);
         expect(aw.getActiveWpt()!.icaoStruct.ident).toBe('DEF');
         expect(aw.getFromLeg()).toBe(from);
-        expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
+        expect(aw.turnPlan).toBeNull(); // Decided again with the on-course state carried over (#614)
         expect(published).toEqual([3]);
     });
 
@@ -913,7 +914,7 @@ describe('ActiveWaypoint through an edit in front of the active waypoint (#440)'
         expect(aw.getFromWpt()).toBe(origin);
         expect(aw.turnStack).toHaveLength(2);
         expect(aw.turnStack[1]).toBe(leftover);
-        expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
+        expect(aw.turnPlan).toBeNull(); // Decided again with the on-course state carried over (#614)
     });
 });
 
@@ -1043,12 +1044,12 @@ describe('ActiveWaypoint when the active SID or STAR is replaced by one of the s
         expect(aw.isDctNavigation()).toBe(true);
         expect(aw.getFromWpt()).toBe(origin);
         expect(aw.turnStack).toEqual([leftover]);
-        expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
+        expect(aw.turnPlan).toBeNull(); // Decided again with the on-course state carried over (#614)
     });
 
     // KAAA SIDA1 SIDA2 ABC DEF GHI with the aircraft 20 NM along ABC - DEF: DEF (index 4) is active from ABC, and the
     // same SID swap leaves the FROM's leg as it was
-    it('changes nothing when the SID is replaced while an en-route leg further down is active', () => {
+    it('keeps the leg when the SID is replaced while an en-route leg further down is active', () => {
         const legs = [user(A), sid('SIDA1', pointFrom(A, 0, 10)), sid('SIDA2', sidA2), user(B), user(C), user(D)];
         const {aw, fpl} = activeWaypointWith(legs, pointFrom(B, 0, 20));
         aw.activateFpl0();
@@ -1064,7 +1065,7 @@ describe('ActiveWaypoint when the active SID or STAR is replaced by one of the s
         expect(aw.getActiveFplIdx()).toBe(4);
         expect(aw.getFromLeg()).toBe(from);
         expect(aw.turnStack).toEqual([leftover]);
-        expect(aw.turnPlan).toBe(TurnPlan.AT_LEAD);
+        expect(aw.turnPlan).toBeNull(); // Decided again with the on-course state carried over (#614)
     });
 });
 
