@@ -91,3 +91,11 @@ describe('the start of a turn before a short leg (#612)', () => {
         expectStart(fly(4, {gs: 240, turn: 90, legs}).turnNm, 1.745 + rollIn(25, 240), 240);
     });
 });
+
+// KLN 90B 4-8, KLN 89 4-9; the KLN 89 trainer, 2026-12-26. The bank is at most the turn angle, and the roll-in is that of this bank
+describe('the start of a small turn (#615)', () => {
+    it.each([[240, 10, 0.418], [240, 5, 0.421], [120, 10, 0.105], [240, -10, 0.418]])('at %d kt a turn of %d degrees has a lead of %f NM and a short roll-in', (gs, turn, lead) => {
+        const {turnNm} = fly(3, {gs, turn});
+        expectStart(turnNm, lead + rollIn(Math.abs(turn), gs), gs);
+    });
+});

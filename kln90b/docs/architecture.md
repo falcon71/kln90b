@@ -1059,7 +1059,8 @@ sim.
 - Sequencing (not in OBS mode, GS > 2):
     - With `turnAnticipation` on and the waypoint not fly-over or duplicated, it takes the lead from `turnLead`
       (`SequencingGeometry.ts`, #404, checked in the KLN 89 trainer, 2026-10-20). The lead is r·tan(θ/2), where r is the
-      standard-rate radius with the bank limited to 25° (`bankeAngleForStandardTurn(gs)`, `services/KLNNavmath.ts`). It
+      radius at the planned bank (`plannedBank`): standard rate (`bankeAngleForStandardTurn(gs)`, `services/KLNNavmath.ts`), at
+      most 25°, at most the turn angle and at least 3° (#615, checked in the KLN 89 trainer, 2026-12-26). It
       is capped at 60 s of ground speed (`LEAD_CAP_TIME`) and at half of the shorter of the inbound and the
       outbound leg (#612, checked in the KLN 89 trainer, 2026-12-26), so the circles of two turns between straight legs do not overlap (the second
       one's roll-in reaches into the first). A leg
@@ -1072,7 +1073,7 @@ sim.
       the lead or the abeam line, no sequencing at the inside bisector, the DTK on the inbound leg, the sequencing at
       FROM, and the 36 s alert of 4-9 although turn anticipation is on. Off the leg the off-leg rule below stays (the
       design's call; the trainer flew these turns only within 1 NM of the leg).
-    - The turn point is the lead plus the roll-in (`distanceToAchieveBankAngleChange`, the bank at 5 deg/s), measured
+    - The turn point is the lead plus the roll-in (`distanceToAchieveBankAngleChange`, the planned bank at 5 deg/s), measured
       along the track: the along-track distance to the waypoint (`alongTrackDistance`), which on course is the straight
       distance. The trainer adds no roll-in, so this is a deliberate departure: a 1 Hz calculation, autopilot lag, and
       SimVars that the display shares. Users reported overshoots before the roll-in was added. The sim flights of

@@ -10,11 +10,11 @@ import {Raim, raimStatus} from "../../gps/GpsSolution";
 import {KLNFixType, KLNFlightplanLeg} from "../flightplan/Flightplan";
 import {KLNMagvar} from "./KLNMagvar";
 import {calcDistToDestination} from "../flightplan/DestinationDistance";
-import {bankeAngleForStandardTurn, distanceToAchieveBankAngleChange, HOURS_TO_SECONDS, MAX_BANK_ANGLE} from "../../services/KLNNavmath";
+import {distanceToAchieveBankAngleChange, HOURS_TO_SECONDS, MAX_BANK_ANGLE} from "../../services/KLNNavmath";
 import {FromLeg, TurnBisector, TurnPlan, TurnStackEntry} from "../flightplan/ActiveWaypoint";
 import {courseAtWaypoint} from "./ObsGeometry";
 import {bearingBetween} from "./Bearing";
-import {alongTrackDistance, arcTurn, ArcTurn, bisectorSide, crossesBisectorForward, dtkAtClosest, legLength, isBeforeStartOfArc, moreThanHalfCircleAhead, segmentDistance, turnLead} from "./SequencingGeometry";
+import {alongTrackDistance, arcTurn, ArcTurn, bisectorSide, crossesBisectorForward, dtkAtClosest, legLength, isBeforeStartOfArc, moreThanHalfCircleAhead, plannedBank, segmentDistance, turnLead} from "./SequencingGeometry";
 
 
 //KLN 90B 4-8
@@ -257,7 +257,7 @@ export class NavCalculator implements CalcTickable {
                 //#605: none for the circle of a turn at a DME arc (the maintainer, 2026-12-26). It is wide and needs little bank, so
                 //an autopilot ends up inside it and not outside, and the turn starts where the trainer starts it
                 const rollIn = ownArcTurn === null
-                    ? distanceToAchieveBankAngleChange(bankeAngleForStandardTurn(this.sensors.in.gps.groundspeed), this.sensors.in.gps.groundspeed) : 0;
+                    ? distanceToAchieveBankAngleChange(plannedBank(this.sensors.in.gps.groundspeed, turnAngle), this.sensors.in.gps.groundspeed) : 0;
                 const turnPoint = lead + rollIn;
                 //The turn starts at an along-track distance, measured along the inbound leg: on course it is the straight
                 //distance, off course it is not (checked in the KLN 89 trainer, 2026-10-20)

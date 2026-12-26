@@ -10,6 +10,7 @@ import {
     isBeforeStartOfArc,
     LEAD_CAP_TIME,
     moreThanHalfCircleAhead,
+    plannedBank,
     segmentDistance,
     turnLead,
 } from '../../../../src/data/navdata/SequencingGeometry';
@@ -57,10 +58,25 @@ describe('turnLead (KLN 89 trainer, 2026-10-20)', () => {
         expect(turnLead(119, 120, 30, 30).lead).toBeCloseTo(1.09, 1);  // 0.628 NM × tan 60°
     });
 
-    it('has no lead for a straight-on course, but keeps the radius: 0° at 239 kt', () => {
+    it('has no lead for a straight-on course, and the radius of the smallest bank: 0° at 239 kt', () => {
         const t = turnLead(239, 0, 30, 30);
         expect(t.lead).toBe(0);
-        expect(t.radius).toBeCloseTo(1.790, 2);
+        expect(t.radius).toBeCloseTo(15.93, 1); // 239² / (11.26 · tan 3°) ft
+    });
+
+    // The radii and leads the KLN 89 trainer flew on 2026-12-26 (report-straight-turns.md, section 7); from about 18 degrees on at
+    // 119 kt and 25 at 239 kt they are those of the standard rate
+    it.each([
+        [119, 5, 2.373, 0.104], [119, 10, 1.176, 0.103], [119, 30, 0.631, 0.169],
+        [239, 5, 9.571, 0.418], [239, 10, 4.745, 0.415], [239, 19.4, 2.373, 0.406], [239, 30, 1.795, 0.481],
+    ])('flies a small turn on a wide circle: %d kt, %f°: radius %f, lead %f (#615)', (gs, turn, radius, lead) => {
+        const t = turnLead(gs, turn, 30, 30);
+        expect(Math.abs(t.radius / radius - 1)).toBeLessThan(0.01);
+        expect(Math.abs(t.lead - lead)).toBeLessThan(0.005);
+    });
+
+    it.each([[240, 90, 25], [240, 25.1, 25], [240, 12, 12], [240, 1, 3], [120, 90, 18.3], [120, 10, 10], [10, 90, 3]])('plans %d kt and %f° with %f° of bank (#615)', (gs, turn, bank) => {
+        expect(plannedBank(gs, turn)).toBeCloseTo(bank, 1);
     });
 });
 

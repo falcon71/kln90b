@@ -49,9 +49,23 @@ export interface TurnLead {
     radius: NauticalMiles;
 }
 
+/** #615: the smallest bank a turn is planned with (the program of the KLN 89 trainer, 2026-12-26) */
+const MIN_PLANNED_BANK: Degrees = 3;
+
 /**
- * The lead distance of a turn and the radius of the turn flown with it. The lead is r·tan(θ/2) for the standard-rate
- * (at most 25° bank) radius r, capped at LEAD_CAP_TIME of ground speed and at half of the shorter of the two legs. A capped
+ * #615: the bank a turn between straight legs is planned with: standard rate, at most 25°, and at most the size of the turn, so
+ * that a small turn is flown on a wide circle (KLN 90B 4-8, KLN 89 4-9; checked in the KLN 89 trainer, 2026-12-26,
+ * docs/kln89-trainer-record.md)
+ * @param groundspeed
+ * @param turnAngle the size of the turn, 0 to 180
+ */
+export function plannedBank(groundspeed: Knots, turnAngle: Degrees): Degrees {
+    return Math.max(Math.min(bankeAngleForStandardTurn(groundspeed), turnAngle), MIN_PLANNED_BANK);
+}
+
+/**
+ * The lead distance of a turn and the radius of the turn flown with it. The lead is r·tan(θ/2) for the radius r
+ * at plannedBank, capped at LEAD_CAP_TIME of ground speed and at half of the shorter of the two legs. A capped
  * turn is flown on a tighter circle that is still tangent to both legs (checked in the KLN 89 trainer, 2026-10-20, and for the
  * outbound leg 2026-12-26, #612). So the circles of two turns never overlap on the leg between them; the roll-in in front of the second one still
  * reaches into the first.
@@ -61,7 +75,7 @@ export interface TurnLead {
  * @param outboundLeg length of the leg that is flown after it
  */
 export function turnLead(groundspeed: Knots, turnAngle: Degrees, inboundLeg: NauticalMiles, outboundLeg: NauticalMiles): TurnLead {
-    const r = UnitType.METER.convertTo(NavMath.turnRadius(groundspeed, bankeAngleForStandardTurn(groundspeed)), UnitType.NMILE);
+    const r = UnitType.METER.convertTo(NavMath.turnRadius(groundspeed, plannedBank(groundspeed, turnAngle)), UnitType.NMILE);
     const tanHalf = Math.tan(turnAngle / 2 * DEG2RAD);
     const uncapped = r * tanHalf;
     const lead = Math.min(uncapped, groundspeed * LEAD_CAP_TIME / SECONDS_PER_HOUR, Math.min(inboundLeg, outboundLeg) / 2);
