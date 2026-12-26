@@ -1198,7 +1198,8 @@ sim.
   `NavCalculator.alertTime`); on the inside of a turn the bisector normally sequences first. The alert before the abeam line holds only before that line, so it ends past the MAP, where nothing is sequenced and no
   turn is started. All stay on while a turn is on the stack, so the alert ends at the end of the turn in use: past the
   turn circle's end point, or after an abeam turn at the end of its run-out, past the old waypoint's abeam line on the
-  new leg (#406). Before a waypoint without a turn 15 s with turn anticipation
+  new leg (#406). Before a waypoint without a turn, at the closure along the leg or in OBS mode along the
+  OBS course (#622, the KLN 89 trainer, 2026-12-26), 15 s with turn anticipation
   on (`WPT_ALERT_WITH_TURN_ANTI`, #372, measured in the KLN 89 trainer) or 36 s with it off or beyond the limit
   (`WPT_ALERT_WITHOUT_TURN_ANTI`). A turn of more than 175° flown over takes the 36 s with turn anticipation on too
   (#444, checked in the KLN 89 trainer, 2026-10-29: 36 to 39 s before the waypoint), and so does a fly-over (#613, checked

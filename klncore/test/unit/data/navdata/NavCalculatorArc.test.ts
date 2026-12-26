@@ -245,6 +245,8 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
         anticipation?: boolean;
         /** The fix type of QQQ */
         fixType?: KLNFixType;
+        /** QQQ is flown over */
+        flyOver?: boolean;
         /** The length of the arc in degrees, from another start to QQQ */
         length?: number;
     }
@@ -281,7 +283,7 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
         const {P, Q, arcData} = rightArc(START_RADIAL, END_RADIAL);
         const r = pointFrom(STATION, END_RADIAL, o.next === 'outbound' ? RADIUS_NM * 2 : RADIUS_NM / 2);
         const R = vor('RRR', r.lat, r.lon);
-        const legs: KLNFlightplanLeg[] = [{wpt: P, type: KLNLegType.USER, arcData}, {wpt: Q, type: KLNLegType.USER, fixType: o.fixType}, {wpt: R, type: KLNLegType.USER}];
+        const legs: KLNFlightplanLeg[] = [{wpt: P, type: KLNLegType.USER, arcData}, {wpt: Q, type: KLNLegType.USER, fixType: o.fixType, flyOver: o.flyOver}, {wpt: R, type: KLNLegType.USER}];
         if (o.length !== undefined) {
             const beginRadial = (END_RADIAL - o.length + 360) % 360;
             const start = pointFrom(STATION, beginRadial, RADIUS_NM);
@@ -498,6 +500,20 @@ describe('the engine on a DME arc with turn anticipation, a turn of 90 degrees a
     it.each([[110, 0], [130, -1.5], [150, 0], [175, 0]])('without turn anticipation keeps the end fix with %d degrees ahead, %d NM outside the arc (#616)', (ahead, outside) => {
         const {nav, Q} = onArc(ahead, {outside, anticipation: false});
         expect(nav.state.activeWaypoint.getActiveWpt()).toBe(Q);
+    });
+
+    // KLN 90B 4-9, KLN 89 4-10: 36 s at a fly-over and without turn anticipation, counted along the arc (#622). The KLN 89 trainer's
+    // alert came 1.22 NM before the end fix on the arc at 119 kt, 36.9 s (2026-12-26)
+    it.each<[string, ArcOptions]>([['a fly-over', {flyOver: true}], ['no turn anticipation', {anticipation: false}]])('alerts 36 s before the end fix along the arc: %s', (_name, o) => {
+        const alertAt = (seconds: number) => onArc(seconds * GS / 3600 / RADIUS_NM * 180 / Math.PI, o).nav.state.waypointAlert;
+        expect(alertAt(35.5)).toBe(true);
+        expect(alertAt(36.5)).toBe(false);
+        expect(alertAt(300)).toBe(false);
+    });
+
+    it('gives no alert at a flown-over end fix with more than half of the circle ahead, nor past it at the MAP', () => {
+        expect(onArc(181, {flyOver: true, fixType: KLNFixType.MAP}).nav.state.waypointAlert).toBe(false);
+        expect(onArc(-1, {flyOver: true, fixType: KLNFixType.MAP}).nav.state.waypointAlert).toBe(false);
     });
 
     // The line goes through the corner of the turn whatever the ground speed, onto an arc and off it. By hand: off the arc the corner is

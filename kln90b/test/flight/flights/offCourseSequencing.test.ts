@@ -1194,7 +1194,7 @@ describe('near-reversal turns are flown over (#444)', () => {
             const samples = await flyToSequencing(flight, 200);
             const all = JSON.stringify(samples.map(s => `${s.alert}:${s.secondsTo.toFixed(2)}`));
             expect(samples[0].secondsTo, 'precondition: started well before the alert').toBeGreaterThan(80);
-            // The ETE the unit compares is the same distance over the same ground speed, so a small tolerance suffices
+            // On course the closure along the leg is the ground speed and the distance the direct one, so a small tolerance suffices
             expect(samples.filter(s => s.alert && s.secondsTo > 36 + 0.05), 'no alert before 36 s: ' + all).toEqual([]);
             expect(samples.filter(s => !s.alert && s.secondsTo <= 36 - 0.05), 'the alert from 36 s on: ' + all).toEqual([]);
             expect(samples.filter(s => s.secondsTo <= 36 - 0.05).length, 'precondition: samples within 36 s').toBeGreaterThan(100);

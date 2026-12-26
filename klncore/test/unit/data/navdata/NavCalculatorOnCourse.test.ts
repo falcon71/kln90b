@@ -511,6 +511,17 @@ describe('the limit of the cross track in a turn (#614)', () => {
         expect(turnPlan(nav)).toBe(TurnPlan.AT_ABEAM);
     });
 
+    it.each([[NavMode.ARM_LEG, true], [NavMode.APR_LEG, true], [NavMode.ENR_LEG, false], [NavMode.ARM_OBS, false]])('mode %d: 20 s before the last waypoint, 2 NM beside the leg, an alert %s', (mode, alert) => {
+        const nav = inApproach(setup({along: 20 * SECOND, right: 2, last: true}), NavMode.ENR_LEG);
+        if (mode === NavMode.ARM_OBS) {
+            nav.modeController.switchToEnrObsMode();
+        }
+        inApproach(nav, mode);
+        tick(nav);
+        expect(active(nav)).toBe('WWW');
+        expect(nav.state.waypointAlert).toBe(alert);
+    });
+
     it.each([false, true])('ends a turn when turn anticipation is switched off in it (after the waypoint changed: %s)', later => {
         const nav = setup({along: 1});
         flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
@@ -867,5 +878,85 @@ describe('the bisector without turn anticipation (#616)', () => {
             fly(nav);
         }
         expect(active(nav)).toBe('WWW');
+    });
+});
+
+// The KLN 89 trainer, 2026-12-26 (report-on-course.md, section 3): the alert counts the closure along the leg to the abeam line, so it is as
+// long 2 NM beside the leg as on it, in OBS mode along the OBS course
+describe('the alert of a waypoint without an anticipated turn counts along the leg (#622)', () => {
+    /** The seconds before the abeam line at which the alert is first on, flown parallel to the leg, and whether it is off past the line */
+    function alertBefore(o: Partial<Setup>, obs = false): { seconds: number, past: boolean } {
+        const nav = setup({along: 2, ...o});
+        if (obs) {
+            nav.modeController.switchToEnrObsMode();
+        }
+        const along = flyUntil(nav, () => nav.state.waypointAlert);
+        expect(active(nav)).toBe('WWW');
+        flyUntil(nav, () => alongNow(nav) < -0.02);
+        const closure = Math.cos((o.off ?? 0) * DEG) * SECOND;
+        return {seconds: along / closure, past: nav.state.waypointAlert};
+    }
+
+    it.each<[string, Partial<Setup>, number, boolean]>([
+        ['a fly-over on the leg', {flyOver: true}, 36, false],
+        ['a fly-over, 1 NM beside', {flyOver: true, right: 1}, 36, false],
+        ['a fly-over, 2 NM beside', {flyOver: true, right: -2}, 36, false],
+        ['a turn of 176 degrees, 2 NM beside', {turn: 176, right: -2}, 36, false],
+        ['no anticipation, 2 NM outside', {anticipation: false, right: -2}, 36, false],
+        ['the last waypoint, 2 NM beside', {last: true, right: 2}, 15, false],
+        ['the last waypoint, 4.5 NM beside', {last: true, right: 4.5}, 36, false],
+        ['the last waypoint, 8 NM beside', {last: true, right: -8}, 36, false],
+        ['the last waypoint, on a track 40 degrees off', {last: true, right: 1, off: -40}, 15, false],
+        ['OBS mode, on the course', {}, 15, true],
+        ['OBS mode, 1 NM beside', {right: 1}, 15, true],
+        ['OBS mode, 2 NM beside', {right: -2}, 15, true],
+        ['OBS mode without anticipation, 2 NM beside', {right: 2, anticipation: false}, 36, true],
+        ['OBS mode, 4.5 NM beside (read, not flown)', {right: 4.5}, 36, true],
+    ])('%s', (_name, o, expected, obs) => {
+        const {seconds, past} = alertBefore(o, obs);
+        expect(seconds).toBeLessThan(expected + 0.1);
+        expect(seconds).toBeGreaterThan(expected - 1.1);
+        expect(past).toBe(false);
+    });
+
+    it('counts along the line of a Direct To to a waypoint outside the plan too', () => {
+        const nav = setup({along: 4});
+        const here = nav.gps.coords;
+        // The point of WWW under another ident, so that no plan leg matches
+        nav.state.activeWaypoint.directTo(UserFacilityUtils.createFromLatLon(ICAO.value('U', 'XX', '', ''), here.lat, here.lon, true), vor('OFF', W.lat, W.lon));
+        nav.tick();
+        expect(nav.state.activeWaypoint.getActiveFplIdx()).toBe(-1);
+        const beside = at(2, 1.5);
+        nav.move(beside.lat, beside.lon);
+        const along = flyUntil(nav, () => nav.state.waypointAlert);
+        expect(along / SECOND).toBeLessThan(15.1);
+        expect(along / SECOND).toBeGreaterThan(13.9);
+    });
+
+    // #426: the waypoint is reached, not passed, with the aircraft exactly on it, where the along-track distance comes out up to 0.0001 NM off
+    it('is on exactly on the last waypoint, and off 0.005 NM past it', () => {
+        for (let course = 0; course < 360; course += 15) {
+            const nav = setup({along: 1, last: true});
+            nav.state.activeWaypoint.directTo(vor('FRM', pointFrom(W, course + 180, 30).lat, pointFrom(W, course + 180, 30).lon), vor('OFF', W.lat, W.lon));
+            nav.gps.trackTrue = course;
+            nav.move(W.lat, W.lon);
+            nav.tick();
+            expect(nav.state.waypointAlert, `course ${course}`).toBe(true);
+            const past = pointFrom(W, course, 0.005);
+            nav.move(past.lat, past.lon);
+            nav.tick();
+            expect(nav.state.waypointAlert, `course ${course}, past it`).toBe(false);
+        }
+    });
+
+    it('gives none while the aircraft flies away from the waypoint, or stands still', () => {
+        for (const o of [{off: 180}, {off: 100}]) {
+            const nav = setup({along: 0.3, last: true, ...o});
+            nav.tick();
+            expect(nav.state.waypointAlert).toBe(false);
+        }
+        const still = setup({along: 0.3, last: true, gs: 0});
+        still.tick();
+        expect(still.state.waypointAlert).toBe(false);
     });
 });

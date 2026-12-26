@@ -623,12 +623,12 @@ describe('row 2 during a Direct To', () => {
 describe('row 1 with an approach waypoint active: the ident and its suffix (design of session 18, section 8.3; the trainer, 2026-12-10)', () => {
     /**
      * A unit at 180 kt with FPL 0 `BAE [UGi UGf RW23m UGh] KUGN` (KUGN NDB 23 by the UG transition), and a Direct To to
-     * the plan's copy of the ident with the suffix given from 0.5 NM north-east of it (RW23m: 10 s to go, within the
+     * the plan's copy of the ident with the suffix given from 0.5 NM south of it, on the way to it (RW23m: 10 s to go, within the
      * waypoint alert; the MAP is not sequenced past, so no turn anticipation moves the alert), on SET 2
      */
     async function approachActive(shape: 'UGf' | 'RW23m'): Promise<{ unit: HeadlessUnit, props: PageProps, world: ReturnType<typeof approachWorld> }> {
         const world = approachWorld();
-        const near = destination(shape === 'UGf' ? world.ug : world.rw23, 45, 0.5);
+        const near = destination(shape === 'UGf' ? world.ug : world.rw23, 180, 0.5);
         const {unit, props} = await poweredUnit({facilities: [...testDatabase(), ...world.facilities], position: near});
         coreSimEnv().sim.set('GROUND VELOCITY', 'knots', 180);
         setFlightplan(props, 0, [world.bae, world.kugn]);

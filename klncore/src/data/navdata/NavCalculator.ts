@@ -24,6 +24,11 @@ import {alongTrackDistance, arcTurn, ArcTurn, bisectorSide, crossesBisectorForwa
  * 4-9; checked in the KLN 89 trainer, 2026-12-26, docs/kln89-trainer-record.md)
  */
 const WPT_ALERT_WITH_TURN_ANTI: Seconds = 15;
+/**
+ * The waypoint is reached and not passed up to this far past it, 2 m: the along-track distance of an aircraft right on it comes out up to
+ * about 0.0001 NM negative (#426)
+ */
+const ON_WAYPOINT_NM: NauticalMiles = 0.001;
 /** Degrees of bank a second, the roll rate the alert before a turn allows for (#613) */
 const WPT_ALERT_BANK_RATE = 3;
 /**
@@ -181,7 +186,7 @@ export class NavCalculator implements CalcTickable {
         if (this.modeController.isObsModeActive()) {
             //KLN 90B 5-35: no sequencing in OBS mode; the alert as for a waypoint without a turn (#147, checked in the KLN 89
             //trainer, 2026-10-14)
-            nav.waypointAlert = this.sensors.in.gps.groundspeed > 2 && this.isAlertWithoutTurn(this.alertTime());
+            nav.waypointAlert = this.sensors.in.gps.groundspeed > 2 && this.isAlertWithoutTurn(leg, this.alertTime());
         } else if (this.sensors.in.gps.groundspeed > 2) {
             TO_GEOPOINT_CACHE.set(toLeg.wpt);
             const followingLeg = activeWaypoint.getFollowingLeg();
@@ -247,7 +252,7 @@ export class NavCalculator implements CalcTickable {
                 //before it, although turn anticipation is on: the trainer's alert started 36 to 39 s before the
                 //waypoint and ended with the sequencing
                 if (!anticipated) {
-                    this.tickWithoutTurn(toLeg, WPT_ALERT_WITHOUT_TURN_ANTI, false);
+                    this.tickWithoutTurn(leg, WPT_ALERT_WITHOUT_TURN_ANTI, false);
                 } else if (!this.turnAnticipation.get()) {
                     this.updateTurnPlan(); //No lead, also in the first calculations after it is switched on again (#614)
                     const bisector = bisectorAt(arcTurnHere);
@@ -259,7 +264,7 @@ export class NavCalculator implements CalcTickable {
                     //Without a turn nothing holds the bisector back (#621), so a long arc or a short leg after a sharp turn can be sequenced
                     //right after it became active, also on course. The real unit does that: it dropped an arc of 170 degrees one second after
                     //turns of 90 and of 120 degrees onto it, and flew one of 120 degrees (2026-12-26, report-on-course.md, section 2)
-                    this.tickWithoutTurn(toLeg, this.alertTime(), !activeWaypoint.isDctNavigation() && this.isPastBisector(bisector, legPath));
+                    this.tickWithoutTurn(leg, this.alertTime(), !activeWaypoint.isDctNavigation() && this.isPastBisector(bisector, legPath));
                 } else {
                     this.updateTurnPlan();
                     //#614: with more cross track than a turn may have, the turn would end where it starts. So none is started: the
@@ -299,7 +304,7 @@ export class NavCalculator implements CalcTickable {
                             && (legPath.isGreatCircle() || along <= tickDistance)
                             //#624: on the inside of the turn, past the bisector already, it is sequenced there without a turn (below). The turn of no
                             //size is one of the outside: its XTK would jump to the other side
-                            && !(nav.xtkToActive! * (turnDirection === "right" ? 1 : -1) > 0.001 && this.isPastBisector(bisectorAt(ownArcTurn), legPath));
+                            && !(nav.xtkToActive! * (turnDirection === "right" ? 1 : -1) > ON_WAYPOINT_NM && this.isPastBisector(bisectorAt(ownArcTurn), legPath));
                         if (beyondLimit) {
                             passed = atLead || atAbeam;
                         } else if (atLead) {
@@ -373,7 +378,7 @@ export class NavCalculator implements CalcTickable {
                 //#613: a fly-over has the alert of a waypoint without turn anticipation with it on too (KLN 90B 4-9, KLN 89 4-10;
                 //checked in the KLN 89 trainer, 2026-12-26), also as the last waypoint (the design's call: the trainer's program flies
                 //every fly-over so, but none was flown as the last one)
-                this.tickWithoutTurn(toLeg, toLeg.flyOver === true ? WPT_ALERT_WITHOUT_TURN_ANTI : this.alertTime(), false);
+                this.tickWithoutTurn(leg, toLeg.flyOver === true ? WPT_ALERT_WITHOUT_TURN_ANTI : this.alertTime(), false);
             }
         } else {
             nav.waypointAlert = false;
@@ -614,14 +619,15 @@ export class NavCalculator implements CalcTickable {
     /**
      * A waypoint without a turn to anticipate: the waypoint alert of isAlertWithoutTurn, and the sequencing
      * once the aircraft is past the waypoint's abeam line (FROM, KLN 90B 4-9) or past the bisector (#616). Not at the MAP
-     * @param toLeg the active waypoint
+     * @param leg the active leg
      * @param alertTime how long before the waypoint the alert starts
      * @param pastBisector whether the aircraft is past the bisector of the turn; false where the abeam line alone counts, at a fly-over, a
      * turn of more than MAX_ANTICIPATED_TURN_ANGLE, on a Direct To and without a next leg
      */
-    private tickWithoutTurn(toLeg: KLNFlightplanLeg, alertTime: Seconds, pastBisector: boolean): void {
+    private tickWithoutTurn(leg: ActiveLeg, alertTime: Seconds, pastBisector: boolean): void {
         const nav = this.navState;
-        nav.waypointAlert = this.isAlertWithoutTurn(alertTime);
+        const toLeg = leg.toLeg;
+        nav.waypointAlert = this.isAlertWithoutTurn(leg, alertTime);
         if (toLeg.fixType !== KLNFixType.MAP && (nav.toFrom === FROM || pastBisector)) {
             this.sequenceToNextWaypoint();
             console.log("moving to next wpt", toLeg.wpt, nav.activeWaypoint.getActiveWpt());
@@ -639,14 +645,19 @@ export class NavCalculator implements CalcTickable {
     }
 
     /**
-     * The waypoint alert for a waypoint without a turn to anticipate, from alertTime before it at the ground speed. It
+     * The waypoint alert for a waypoint without a turn to anticipate, from alertTime before its abeam line. #622: it counts the closure along
+     * the leg, in OBS mode along the OBS course, not the direct distance, so beside a straight leg it is as long as on it (flown in the KLN 89
+     * trainer up to 2 NM beside the leg and the OBS course, 2026-12-26, docs/kln89-trainer-record.md; KLN 90B 4-9, KLN 89 4-10). On a DME
+     * arc the distance counts along the arc itself, so inside it the alert is shorter and outside it longer. The 36 s with more cross
+     * track than turnXtkLimit are read for OBS mode, not flown. It
      * ends once the waypoint is passed (#372). The turn onto the last leg is still being flown after the sequencing, so the
      * alert stays on until it ends (#156)
+     * @param leg the active leg
      * @param alertTime how long before the waypoint the alert starts
      */
-    private isAlertWithoutTurn(alertTime: Seconds): boolean {
-        const nav = this.navState;
-        return (nav.toFrom === TO && nav.eteToActive! <= alertTime) || nav.activeWaypoint.turnStack.length > 0;
+    private isAlertWithoutTurn(leg: ActiveLeg, alertTime: Seconds): boolean {
+        return this.navState.activeWaypoint.turnStack.length > 0
+            || this.isWithinTimeOfAlong(leg.legPath, alongTrackDistance(leg.legPath, leg.toLeg.wpt, this.sensors.in.gps.coords), alertTime);
     }
 
     /**
@@ -794,7 +805,7 @@ export class NavCalculator implements CalcTickable {
      */
     private isWithinTimeOfAlong(legPath: GeoCircle, alongToPoint: NauticalMiles, time: Seconds): boolean {
         const closure = this.closureAlong(legPath);
-        return alongToPoint >= 0 && closure > 0 && alongToPoint / closure * HOURS_TO_SECONDS <= time;
+        return alongToPoint >= -ON_WAYPOINT_NM && closure > 0 && alongToPoint / closure * HOURS_TO_SECONDS <= time;
     }
 
     /**
