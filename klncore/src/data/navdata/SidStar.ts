@@ -733,7 +733,7 @@ export class SidStar {
                         procedure: procedureInformation,
                         arcData: arcData,
                         fixType: fixType,
-                        flyOver: enrichedLeg.leg.flyOver,
+                        flyOver: false, //#606: the arc leg's flag is that of its end fix, below
                     });
                 }
             }

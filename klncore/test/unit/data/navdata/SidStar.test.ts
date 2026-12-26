@@ -911,6 +911,18 @@ describe('SidStar conversion of procedures to KLN legs', () => {
             expect(hold.arcData).toBeDefined();
         });
 
+        // KLN 90B 4-8, 6-16 to 6-18, KLN 89 5-22 to 5-25: the flag of an arc leg belongs to its end fix
+        it.each(LOADS)('%s: a start computed at the published beginning is no fly-over when the end fix is one (#606)', async kind => {
+            const off = fixAt('OFFAA', 270, 12); // not on the arc's circle
+            const legs = await load(kind, [Leg.IF(off), {...arcLegTo(arcen), flyOver: true}], 225, [off, arcen]);
+            expect(legs.map(l => [l.wpt.icaoStruct.ident, l.flyOver])).toEqual([['OFFAA', false], ['D270J', false], ['ARCEN', true]]);
+        });
+
+        it.each<Load>(['approach', 'STAR'])('%s: the entry on the present radial is no fly-over when the end fix is one (#606)', async kind => {
+            const legs = await load(kind, [{...arcLegTo(arcen), flyOver: true}], 225, [arcen]);
+            expect(legs.map(l => [l.wpt.icaoStruct.ident, l.flyOver])).toEqual([['D225J', false], ['ARCEN', true]]);
+        });
+
         it('a kept start fix without a mark takes the one of an IAF dropped on the arc (#382), one with a mark keeps it', async () => {
             const arcbg = fixAt('ARCBG', 270, 10);
             const step = fixAt('STEPF', 225, 10);
