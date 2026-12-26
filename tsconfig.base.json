@@ -1,12 +1,9 @@
 {
   "compilerOptions": {
-    "incremental": false, /* Enables incremental builds */
     "target": "es2017", /* Specifies the ES2017 target, compatible with Coherent GT */
     "module": "es2020", /* es2020 allows import.meta, which the ephemeris tool and the XHR fake use to find their own folders */
-    "strict": true, /* Enables strict type checking, highly recommended but optional */
-    "esModuleInterop": true, /* Emits additional JS to work with CommonJS modules */
+    "strict": true,
     "skipLibCheck": true, /* Skip type checking on library .d.ts files */
-    "forceConsistentCasingInFileNames": true, /* Ensures correct import casing */
     "moduleResolution": "bundler",
     /* Enables compatibility with MSFS SDK bare global imports */
     "jsxFactory": "FSComponent.buildComponent", /* Required for FSComponent framework JSX */
