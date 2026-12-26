@@ -204,8 +204,8 @@ support, to see what already exists,** and add a line when something moves in.
   of a SID or STAR, which fill the legs' `displayName` (the KLN 90B's `ProcedureTexts.ts`, the KLN 89's
   `ApproachTexts.ts`); each unit draws its suffixes itself. `kln90b/docs/architecture.md` ("SID/STAR/approaches")
   has its rules in full.
-  `SequencingGeometry.ts` has the geometry of waypoint sequencing: the turn lead, the distance along a leg and from the
-  bisector of a turn, whether a track crosses that bisector forward, whether more than half the circle of a DME arc lies
+  `SequencingGeometry.ts` has the geometry of waypoint sequencing: the turn lead, the circle of a turn between a DME arc
+  and a straight leg (`arcTurn`, #605), the distance along a leg and from the bisector of a turn, whether a track crosses that bisector forward, whether more than half the circle of a DME arc lies
   ahead or the aircraft is before its start, and the distance to a leg. `WaypointAlert.ts` says whether the waypoint
   alert is steady and whether the WPT light is on. `NavCalculator.ts` is the navigation calculation of the calculation
   tick: the DTK, the XTK and its scale, the sequencing and turn anticipation, the waypoint alert and the outputs it

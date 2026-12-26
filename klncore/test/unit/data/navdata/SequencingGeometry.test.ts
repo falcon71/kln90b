@@ -1,7 +1,8 @@
 import {describe, expect, it} from 'vitest';
-import {GeoCircle, UnitType} from '@microsoft/msfs-sdk';
+import {GeoCircle, GeoPoint, NavMath, UnitType} from '@microsoft/msfs-sdk';
 import {
     alongTrackDistance,
+    arcTurn,
     bisectorSide,
     crossesBisectorForward,
     dtkAtClosest,
@@ -257,5 +258,79 @@ describe('dtkAtClosest (#433)', () => {
 
     it('is null on the center', () => {
         expect(dtkAtClosest(circle(), W)).toBeNull();
+    });
+});
+
+// KLN 90B 4-8, 6-18, KLN 89 4-9, 5-25; #605. The radius and the lead from the corner of the circle as the KLN 89 trainer flew
+// them (2026-12-26, docs/kln89-trainer-data/2026-12-26/report-arc-turns.md), and the straight distance from the start of the
+// turn to the fix. The arc is 60 degrees of 10 NM unless the row says otherwise; a turn to the right is positive
+describe('arcTurn: the turn onto and off a DME arc (#605)', () => {
+    const vorPos = {lat: 45, lon: -90};
+    const nm = (x: number) => UnitType.NMILE.convertTo(x, UnitType.GA_RADIAN);
+    const toNm = (x: number) => UnitType.GA_RADIAN.convertTo(x, UnitType.NMILE);
+
+    function build(dir: 'right' | 'left', side: 'onto' | 'off', turn: number, radius = 10, sweep = 60, fixOff = 0) {
+        const circle = GeoCircle.createFromPoint(new GeoPoint(vorPos.lat, vorPos.lon), nm(radius));
+        if (dir === 'right') circle.reverse();
+        const fix = new GeoPoint(vorPos.lat, vorPos.lon).offset(200, nm(radius + fixOff));
+        const arcCourse = dir === 'right' ? 290 : 110; // the tangent on the 200 radial
+        const straight = (side === 'onto' ? arcCourse - turn : arcCourse + turn + 720) % 360;
+        const result = arcTurn(circle, radius * sweep * Math.PI / 180, fix, straight, side);
+        return {circle, fix, straight, turn: result!};
+    }
+
+    it.each<['right' | 'left', 'onto' | 'off', number, number, number, number, number, number]>([
+        ['right', 'onto', 90, 10, 60, 1.40, 1.65, 1.51],
+        ['right', 'onto', -90, 10, 60, 1.40, 1.24, 1.32],
+        ['right', 'off', 90, 10, 60, 1.40, 1.65, 1.63],
+        ['right', 'off', -90, 10, 60, 1.40, 1.24, 1.23],
+        ['left', 'onto', -30, 10, 60, 2.01, 0.61, 0.57],
+        ['left', 'off', 120, 10, 60, 1.04, 1.51, 1.56],
+        ['right', 'onto', -120, 10, 60, 1.04, 1.51, 1.64],
+        ['right', 'onto', 120, 10, 60, 0.94, 2.05, 1.81],
+        ['right', 'onto', 90, 10, 20, 0.49, 0.52, 0.51],
+        ['right', 'off', -90, 7, 130, 1.39, 1.18, 1.16],
+    ])('%s arc, %s it, a turn of %d degrees, %d NM, %d degrees long: radius %f, lead %f, start %f NM from the fix', (dir, side, angle, radius, sweep, r, lead, toFix) => {
+        const {circle, fix, straight, turn} = build(dir, side, angle, radius, sweep);
+        expect(Math.abs(turn.radius - r)).toBeLessThan(0.01);
+        expect(Math.abs(toNm(turn.corner.distance(turn.startOfTurn)) - lead)).toBeLessThan(0.01);
+        expect(Math.abs(toNm(turn.corner.distance(turn.endOfTurn)) - lead)).toBeLessThan(0.01);
+        expect(Math.abs(toNm(fix.distance(turn.startOfTurn)) - toFix)).toBeLessThan(0.02);
+
+        // Both ends lie on their legs, and one radius from the same center on the inside of the turn
+        const [onArc, onLeg] = side === 'onto' ? [turn.endOfTurn, turn.startOfTurn] : [turn.startOfTurn, turn.endOfTurn];
+        const [arcDtk, legDtk] = side === 'onto' ? [turn.nextDtk, turn.inboundDtk] : [turn.inboundDtk, turn.nextDtk];
+        expect(Math.abs(toNm(circle.distance(onArc)))).toBeLessThan(0.001);
+        expect(Math.abs(toNm(new GeoCircle(new Float64Array(3), 0).setAsGreatCircle(fix, straight).distance(onLeg)))).toBeLessThan(0.005);
+        expect(legDtk).toBeCloseTo(straight, 6);
+        const inside = Math.sign(angle) * 90;
+        const center = onArc.copy().offset(arcDtk + inside, nm(turn.radius));
+        expect(Math.abs(toNm(center.distance(onLeg)) - turn.radius)).toBeLessThan(0.005);
+        // The course at the point of contact is the arc's there: the radial plus or minus 90 degrees
+        const radial = new GeoPoint(vorPos.lat, vorPos.lon).bearingTo(onArc);
+        expect(Math.abs(NavMath.diffAngle(arcDtk, radial + (dir === 'right' ? 90 : -90)))).toBeLessThan(0.2);
+    });
+
+    it.each([0.09, -0.09])('takes the projection of a fix %d NM off the circle, as the rounding of the published distance leaves it (#603)', fixOff => {
+        const on = build('right', 'onto', 90).turn;
+        const off = build('right', 'onto', 90, 10, 60, fixOff).turn;
+        expect(off.radius).toBeCloseTo(on.radius, 2);
+        expect(toNm(off.startOfTurn.distance(on.startOfTurn))).toBeLessThan(0.01);
+    });
+
+    it.each([0.11, -0.11, 0.3])('is null for a fix %d NM off the circle: the circle would miss the leg to the fix', fixOff => {
+        expect(build('right', 'onto', 30, 10, 60, fixOff).turn).toBeNull();
+        expect(build('left', 'off', 30, 10, 60, fixOff).turn).toBeNull();
+    });
+
+    // The turn on the circle is alpha larger in the direction of the arc, 9.4 degrees at 90 and 11.4 at 173, and as much smaller against it
+    it.each<['right' | 'left', number, number]>([['right', 90, 99.4], ['right', -90, 90], ['left', -173, 184.4], ['left', 173, 173]])('%s arc, a turn of %d degrees: the larger angle is %f', (dir, angle, larger) => {
+        expect(Math.abs(build(dir, 'off', angle).turn.turnAngle - larger)).toBeLessThan(0.2);
+        expect(Math.abs(build(dir, 'onto', angle).turn.turnAngle - larger)).toBeLessThan(0.2);
+    });
+
+    it('is null where the straight leg runs along the tangent', () => {
+        expect(build('right', 'off', 0).turn).toBeNull();
+        expect(build('left', 'onto', 0.3).turn).toBeNull();
     });
 });
