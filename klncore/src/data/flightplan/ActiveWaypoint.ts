@@ -713,7 +713,7 @@ export class ActiveWaypoint {
      *   When the active waypoint is now the last one there is no turn, and it gets the alert of a waypoint without one
      *   (a9);
      * - a plan to turn at the lead is decided again by the normal rule, in the next calculation (#438), so the old lead
-     *   does nothing, and the alert, timed to the new turn point, pauses when that is more than 20 s away (a3, a4);
+     *   does nothing, and the alert, timed to the new turn point, pauses when that is still too far away (a3, a4);
      * - a plan to turn at the abeam line is kept (a8, a16): there was no turn at the new lead with the aircraft inside it
      *   and only 1.0 to 1.7 NM off. An abeam turn that had started is dropped with the rest of the own turn and starts
      *   again onto the new next leg, the plan being kept and the aircraft past the abeam line. The KLN 89 trainer did so

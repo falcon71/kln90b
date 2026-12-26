@@ -99,3 +99,93 @@ describe('the start of a small turn (#615)', () => {
         expectStart(turnNm, lead + rollIn(Math.abs(turn), gs), gs);
     });
 });
+
+// KLN 90B 4-8, 4-9, KLN 89 4-9, 4-10; the KLN 89 trainer, 2026-12-26 (report-straight-turns.md, section 4): 15 s and a third of the
+// bank of the turn's circle before the turn, 18.1 s at 60 kt, 21.0 at 119 kt and 23.3 from about 170 kt on. Here before the
+// turn point with the roll-in, where the turn starts
+describe('the waypoint alert before a turn (#613)', () => {
+    /** The time from the alert to the turn point; the alert starts in the first calculation within its time, so up to 1 s late */
+    function expectAlert(o: TurnOptions, seconds: number, turnPoint: number): void {
+        const {alertNm} = fly(4.5, o);
+        expect(alertNm).not.toBeNull();
+        const before = (alertNm! - turnPoint) / o.gs * 3600;
+        expect(before).toBeGreaterThan(seconds - 1.2);
+        expect(before).toBeLessThan(seconds + 0.2);
+    }
+
+    /** The lead at the standard rate, by hand: GS² / (11.26 · tan(bank)) ft times tan(turn / 2) */
+    const lead = (gs: number, turn: number) => gs ** 2 / (11.26 * Math.tan(standardBank(gs) * Math.PI / 180)) / 6076.12 * Math.tan(turn / 2 * Math.PI / 180);
+
+    it.each([[60, 90, 18.1], [119, 30, 21.0], [119, 90, 21.0], [180, 90, 23.3], [239, 90, 23.3], [239, -90, 23.3]])('starts by the bank of the turn: %d kt, %d degrees: %f s', (gs, turn, seconds) => {
+        expectAlert({gs, turn}, seconds, lead(gs, Math.abs(turn)) + rollIn(standardBank(gs), gs));
+    });
+
+    // 15 s and a third of 10 degrees; the lead of 10 degrees at 119 kt is 0.103 NM (#615)
+    it('starts later before a small turn: 119 kt, 10 degrees: 18.3 s', () => {
+        expectAlert({gs: 119, turn: 10}, 18.3, 0.103 + rollIn(10, 119));
+    });
+
+    // The circle of 0.5 NM needs 21.9 degrees at 119 kt, where the standard rate is 18.2
+    it('starts earlier before a turn that a short leg makes tighter: 119 kt, 90 degrees: 22.3 s', () => {
+        expectAlert({gs: 119, turn: 90, outbound: 1}, 22.3, 0.5 + rollIn(standardBank(119), 119));
+    });
+
+    // The same circle needs 59 degrees at 239 kt; the time counts 25 at most
+    it('counts at most 25 degrees of bank: 239 kt, 90 degrees before a leg of 1 NM: 23.3 s', () => {
+        expectAlert({gs: 239, turn: 90, outbound: 1}, 23.3, 0.5 + rollIn(25, 239));
+    });
+
+    // The closure along the leg is half the ground speed of 200 kt, so the bank for the circle of 25 degrees is 6.6 degrees
+    it('takes the bank and the time at the closure along the leg', () => {
+        const turnPoint = lead(200, 90) + rollIn(25, 200);
+        const alertAt = (seconds: number) => {
+            const nav = beforeTurn(turnPoint + seconds * 100 / 3600, {gs: 200, turn: 90});
+            nav.gps.trackTrue = 90 + 60;
+            nav.tick();
+            return nav.state.waypointAlert;
+        };
+        expect(alertAt(16.9)).toBe(true);
+        expect(alertAt(17.6)).toBe(false);
+    });
+
+    it.each([['a fly-over', true, 36], ['a waypoint with the next leg straight ahead', false, 15]])('%s with turn anticipation on: %s, %d s before it', (_name, flyOver, seconds) => {
+        const alertAt = (s: number) => {
+            const nav = beforeTurn(s * 120 / 3600, {gs: 120, turn: flyOver ? 90 : 0, legs: l => l[1].flyOver = flyOver as boolean});
+            nav.tick();
+            return nav.state.waypointAlert;
+        };
+        // The next leg straight ahead still has the roll-in of the smallest bank, 0.6 s
+        const limit = flyOver ? seconds as number : 15.6;
+        expect(alertAt(limit - 0.4)).toBe(true);
+        expect(alertAt(limit + 0.4)).toBe(false);
+    });
+
+    it('gives a fly-over 36 s as the last waypoint too, and another last waypoint 15 s', () => {
+        for (const [flyOver, seconds] of [[true, 36], [false, 15]] as const) {
+            const alertAt = (s: number) => {
+                const nav = beforeTurn(s * 120 / 3600, {gs: 120, turn: 0, legs: l => {
+                    l.pop();
+                    l[1].flyOver = flyOver;
+                }});
+                nav.tick();
+                return nav.state.waypointAlert;
+            };
+            expect(alertAt(seconds - 0.5), `fly-over ${flyOver}`).toBe(true);
+            expect(alertAt(seconds + 0.5), `fly-over ${flyOver}`).toBe(false);
+        }
+    });
+
+    // KLN 90B 5-35, #147: no sequencing in OBS mode, and one alert time for every waypoint (the design's call for a fly-over)
+    it('keeps the 15 s in OBS mode for a fly-over', () => {
+        const alertAt = (s: number) => {
+            const nav = beforeTurn(s * 120 / 3600, {gs: 120, turn: 90, legs: l => l[1].flyOver = true});
+            nav.tick();
+            nav.modeController.switchToEnrObsMode();
+            nav.tick();
+            expect(nav.modeController.isObsModeActive()).toBe(true);
+            return nav.state.waypointAlert;
+        };
+        expect(alertAt(14.5)).toBe(true);
+        expect(alertAt(16)).toBe(false);
+    });
+});

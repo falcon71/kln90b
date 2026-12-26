@@ -102,8 +102,8 @@ export function legLength(from: LatLonInterface, path: GeoCircle, to: LatLonInte
 const ARC_TURN_OFFSET_PER_LENGTH = 0.2;
 const MAX_ARC_TURN_OFFSET: NauticalMiles = 2.0;
 
-/** #605: a smaller turn at a DME arc has no circle of its own: next to none is flown (the design's call) */
-const MIN_ARC_TURN_ANGLE: Degrees = 0.5;
+/** A smaller change of the course is no turn (the KLN 89 trainer, 2026-12-26, has none below about half a degree) */
+export const MIN_TURN_ANGLE: Degrees = 0.5;
 
 /**
  * #605: how far off the arc's circle the waypoint may lie. The published distance of an arc is rounded to a tenth of a mile, and
@@ -155,7 +155,7 @@ export function arcTurn(arc: GeoCircle, arcLength: NauticalMiles, fix: LatLonInt
     const arcCourse = arc.bearingAt(fixOnArc);
     const turn = side === 'onto' ? NavMath.diffAngle(straightCourse, arcCourse) : NavMath.diffAngle(arcCourse, straightCourse);
     const half = Math.abs(turn) / 2 * DEG2RAD;
-    if (2 * half < MIN_ARC_TURN_ANGLE * DEG2RAD) {
+    if (2 * half < MIN_TURN_ANGLE * DEG2RAD) {
         return null;
     }
     const r = UnitType.GA_RADIAN.convertTo(FlightPathUtils.getTurnRadiusFromCircle(arc), UnitType.NMILE);
