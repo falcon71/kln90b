@@ -49,6 +49,9 @@ const ON_COURSE_MAX_TRACK_ANGLE: Degrees = 60;
  */
 const TURN_PLAN_CHECK_PERIOD: Seconds = 10;
 
+/** #611: a turn has a lead only above this ground speed (read in the KLN 89 trainer's program, and flown at 49.5 and 50.5 kt, 2026-12-26) */
+const MIN_LEAD_GROUNDSPEED: Knots = 50;
+
 /**
  * #614: a turn ends once its cross track is above this, and none is started with more of it to the leg. The alert of such a waypoint is
  * the one without turn anticipation. Less in the approach modes (the KLN 89 trainer, 2026-12-26: 4.0 NM flown en route, 1.0 NM flown
@@ -324,7 +327,7 @@ export class NavCalculator implements CalcTickable {
                     //also before the turn has started: on the inside of a turn the aircraft crosses the bisector before
                     //the turn point, and is sequenced there with no turn and no alert, on the abeam plan and on the turn
                     //plan alike (checked in the KLN 89 trainer, 2026-10-29, passes I3'a, I3'b and I3'c of the inside check).
-                    //On course and on the outside of a turn the turn starts before the bisector is reached, so nothing
+                    //With a lead on course, and on the outside of a turn, the turn starts before the bisector is reached, so nothing
                     //changes there. The test is a state, not a crossing, so an aircraft already past the line sequences
                     //at once. It does not read the waypoint alert: a turn still on the stack from the previous waypoint
                     //keeps the alert on, and the abeam test that read it sequenced a waypoint 13 NM away.
@@ -629,7 +632,7 @@ export class NavCalculator implements CalcTickable {
 
     /**
      * #614: decides whether the turn at the active waypoint has a lead (TurnPlan.AT_LEAD) or starts at the abeam line (TurnPlan.AT_ABEAM): it has one
-     * while the unit is on course (leadAllowed). Decided when it is open, which it is on a new leg, after an edit of FPL 0 and at the end of a turn
+     * while the unit is on course and fast enough (leadAllowed). Decided when it is open, which it is on a new leg, after an edit of FPL 0 and at the end of a turn
      * (ActiveWaypoint), and again at every tenth calculation, but not during a turn. So a change of the state acts up to ten
      * calculations later (read in the KLN 89 trainer's program and flown, 2026-12-26, docs/kln89-trainer-record.md; the design,
      * docs/superpowers/specs/2026-12-26-614-on-course-design.md, section 3.2). It explains what was fitted in October (#438, #439). The size
@@ -645,9 +648,12 @@ export class NavCalculator implements CalcTickable {
         }
     }
 
-    /** #614: whether a turn is anticipated, by the on-course state of the calculation before */
+    /**
+     * #614, #611: whether a turn is anticipated: by the on-course state of the calculation before, and the ground speed (the design's call: at a leg
+     * change the trainer takes its component along the leg just left)
+     */
     private leadAllowed(): boolean {
-        return this.navState.onCourse;
+        return this.navState.onCourse && this.sensors.in.gps.groundspeed > MIN_LEAD_GROUNDSPEED;
     }
 
     /**

@@ -513,3 +513,99 @@ describe('the limit of the cross track in a turn (#614)', () => {
         expect(nav.state.waypointAlert).toBe(false);
     });
 });
+
+// The KLN 89 trainer, 2026-12-26 (report-straight-turns.md, section 2): no lead at 48 and 49.5 kt, a normal turn at 50.5 and 52 kt;
+// the program compares "above 50 kt"
+describe('no lead at 50 kt and below (#611)', () => {
+    it.each([[48, false], [49.5, false], [50, false], [50.5, true], [52, true]])('at %d kt on course: a turn at the lead %s', (gs, lead) => {
+        const nav = setup({along: 0.7, gs});
+        const along = flyUntil(nav, () => nav.state.activeWaypoint.turnStack.length > 0);
+        // The roll-in and the circle, or the turn of no size alone
+        expect(nav.state.activeWaypoint.turnStack).toHaveLength(lead ? 2 : 1);
+        expect(active(nav)).toBe(lead ? 'WWW' : 'NNN');
+        // The lead of 90 degrees at 50.5 kt is 0.268 NM and the roll-in 0.022 NM. Without one the turn starts at the waypoint
+        if (lead) {
+            expect(along).toBeGreaterThan(0.28);
+        } else {
+            expect(Math.abs(along)).toBeLessThan(gs / 3600 + 0.002);
+        }
+    });
+
+    it('alerts 15 s before the waypoint', () => {
+        const alertAt = (seconds: number) => {
+            const nav = setup({along: seconds * 48 / 3600, gs: 48});
+            nav.tick();
+            return nav.state.waypointAlert;
+        };
+        expect(alertAt(14.5)).toBe(true);
+        expect(alertAt(15.5)).toBe(false);
+    });
+
+    it.each([[120, 45, TurnPlan.AT_ABEAM], [45, 120, TurnPlan.AT_LEAD]])('from %d to %d kt: the lead changes at the tenth calculation', (before, after, expected) => {
+        const nav = setup({along: 5, gs: before});
+        nav.tick();
+        nav.gps.groundspeed = after;
+        const plans: (TurnPlan | null)[] = [];
+        for (let i = 2; i <= 10; i++) {
+            nav.tick();
+            plans.push(turnPlan(nav));
+        }
+        expect(plans.slice(0, 8).every(p => p !== expected)).toBe(true);
+        expect(plans[8]).toBe(expected);
+    });
+
+    // No hysteresis: 52 to 48 kt loses the lead, and 48 to 52 kt gains it
+    it.each([[52, 48, TurnPlan.AT_ABEAM], [48, 52, TurnPlan.AT_LEAD]])('has no hysteresis: from %d to %d kt', (before, after, expected) => {
+        const nav = setup({along: 5, gs: before});
+        nav.tick();
+        expect(turnPlan(nav)).not.toBe(expected);
+        nav.gps.groundspeed = after;
+        for (let i = 0; i < 10; i++) {
+            nav.tick();
+        }
+        expect(turnPlan(nav)).toBe(expected);
+    });
+
+    it('compares the ground speed, not its component along the leg (the design\'s call)', () => {
+        const nav = setup({along: 5, gs: 60, off: 40}); // 46 kt along the leg
+        nav.tick();
+        expect(turnPlan(nav)).toBe(TurnPlan.AT_LEAD);
+    });
+
+    it('starts the turn at the lead when the aircraft slows down after the last tenth calculation before it', () => {
+        // The lead of 90 degrees at 49 kt is 0.260 NM, the roll-in 0.021 NM
+        const nav = setup({along: 0.33, gs: 52});
+        nav.tick();
+        nav.gps.groundspeed = 49;
+        const along = flyUntil(nav, () => nav.state.activeWaypoint.turnStack.length > 0, 8);
+        expect(active(nav)).toBe('WWW');
+        expect(along).toBeGreaterThan(0.27);
+    });
+
+    it('a started turn is flown to its end at 45 kt, with the alert', () => {
+        const nav = setup({along: 1});
+        flyUntil(nav, () => nav.state.activeWaypoint.ownTurnStarted);
+        const circle = nav.state.activeWaypoint.turnStack[0];
+        nav.gps.groundspeed = 45;
+        // To the start of the circle, then around it: 45 kt on a radius of LEAD are 1.125 degrees a second
+        flyUntil(nav, () => alongNow(nav) <= LEAD);
+        const rate = 45 / 3600 / LEAD / DEG;
+        let changedAt: number | null = null;
+        let turned = 0;
+        while (nav.state.activeWaypoint.turnStack.length > 0) {
+            expect(nav.state.activeWaypoint.turnStack[0]).toBe(circle);
+            expect(nav.state.waypointAlert).toBe(true);
+            turned = Math.min(turned + rate, 90);
+            expect(turned).toBeGreaterThan(0);
+            nav.gps.trackTrue = IN + turned - rate / 2;
+            fly(nav);
+            if (changedAt === null && active(nav) === 'NNN') {
+                changedAt = turned;
+            }
+        }
+        // The waypoint changes in the middle of the turn, and the turn ends after 90 degrees
+        expect(Math.abs(changedAt! - 45)).toBeLessThan(2.5);
+        expect(turned).toBeGreaterThan(86);
+        expect(nav.state.waypointAlert).toBe(false);
+    });
+});

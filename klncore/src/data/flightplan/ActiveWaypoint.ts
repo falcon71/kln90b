@@ -105,8 +105,8 @@ export interface TurnBisector {
 
 /**
  * Where the anticipated turn of the active waypoint starts (the design,
- * docs/superpowers/specs/2026-10-20-waypoint-sequencing-design.md, section 3.3). NavCalculator decides it by the on-course state
- * (NavCalculator.updateTurnPlan, #614, the design, docs/superpowers/specs/2026-12-26-614-on-course-design.md, section 3.2)
+ * docs/superpowers/specs/2026-10-20-waypoint-sequencing-design.md, section 3.3). NavCalculator decides it by the on-course state and
+ * the ground speed (NavCalculator.updateTurnPlan, #614, the design, docs/superpowers/specs/2026-12-26-614-on-course-design.md, section 3.2)
  */
 export enum TurnPlan {
     /** At the lead plus the roll-in before the waypoint; at a DME arc at the start of the turn's own circle (#605) */

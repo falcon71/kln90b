@@ -659,6 +659,14 @@ describe('the engine in the turns onto and off a DME arc (#605)', () => {
         expect(radius).toBeCloseTo(where === 'onto' ? ONTO.radiusNm : OFF.radiusNm, 2);
     });
 
+    // The KLN 89 trainer, 2026-12-26 (report-arc-turns.md, section 1.2): a normal turn at 52 kt, no lead at 45 kt
+    it.each<['onto' | 'off', number, boolean]>([['onto', 45, false], ['onto', 52, true], ['off', 45, false], ['off', 52, true]])('%s the arc at %d kt, inside the start of the circle: a turn %s (#611)', (where, gs, started) => {
+        const nav = start(where, 0.8, gs);
+        nav.tick();
+        expect(nav.state.activeWaypoint.ownTurnStarted).toBe(started);
+        expect(nav.state.activeWaypoint.getActiveWpt()!.icaoStruct.ident).toBe(where === 'onto' ? 'PPP' : 'QQQ');
+    });
+
     // At 25 degrees of bank the radius at 240 kt is 1.805 NM, the lead of 90 degrees; the roll-in 5 s, 0.333 NM. The circle
     // would need 32 degrees (the maintainer, 2026-12-26: a fast aircraft keeps the turn of straight legs)
     it.each(['onto', 'off'] as const)('gives an aircraft too fast for the circle the turn of straight legs %s the arc', where => {

@@ -1107,8 +1107,8 @@ sim.
       to (the leg, the OBS course, the tangent of the turn's circle, or for a turn of no size a right angle to the waypoint). No
       sequencing, Direct To, edit or jump resets it. A power-on does, so an aircraft that never came within 1.0 NM of its leg gets
       no anticipated turn. Without a track or a cross track it is kept.
-    - **The turn plan** (`ActiveWaypoint.turnPlan`, `NavCalculator.updateTurnPlan`) is `AT_LEAD` while the unit is on course and otherwise
-      `AT_ABEAM`. It is decided with the state of the calculation before: when a leg becomes active, after an edit of FPL 0, at the end of a
+    - **The turn plan** (`ActiveWaypoint.turnPlan`, `NavCalculator.updateTurnPlan`) is `AT_LEAD` while the unit is on course and above 50 kt (#611,
+      the KLN 89 trainer, 2026-12-26), and otherwise `AT_ABEAM`. It is decided with the state of the calculation before: when a leg becomes active, after an edit of FPL 0, at the end of a
       turn, and at every tenth calculation (`TURN_PLAN_CHECK_PERIOD`, counted by `NavState.turnPlanCheckPhase` from the power-on on,
       whatever the leg), but not during a turn. So a change of the state acts up to ten calculations later. The size of the lead
       follows the ground speed in every calculation (the design's call).
@@ -1158,8 +1158,8 @@ sim.
       (#375, checked in the KLN 89 trainer, 2026-10-20; the plan no longer arms it, #443). On course that is the middle
       of the turn; for a big turn it lies well before the waypoint. It is a state, not a crossing, so an aircraft already
       past the line sequences at once. On the inside of a turn that can be before the turn point and before the abeam
-      line, with no turn started and no alert (checked in the KLN 89 trainer, 2026-10-29, I3'a, I3'b and I3'c); on course
-      and on the outside the turn starts before the bisector is reached. Turns above 175° never reach this test, since
+      line, with no turn started and no alert (checked in the KLN 89 trainer, 2026-10-29, I3'a, I3'b and I3'c); with a lead on
+      course, and on the outside, the turn starts before the bisector is reached. Turns above 175° never reach this test, since
       they are flown over (#444). It does not read the waypoint alert, so a turn still on the stack from the previous
       waypoint cannot sequence the next one. Since a turn ends only past the bisector, a turn's normal end comes in or
       after the calculation that sequences its waypoint.
