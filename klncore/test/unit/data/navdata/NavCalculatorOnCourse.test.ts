@@ -59,8 +59,12 @@ function setup(o: Setup): FakeNav {
     const fpl0 = plan(nav);
     legs.slice(0, o.last ? 2 : 4).forEach((leg, i) => fpl0.insertLeg(i, leg));
     nav.state.onCourse = o.onCourse ?? true;
-    nav.state.activeWaypoint.directToFlightplanIndex(legs[0].wpt, 1); // WWW active whatever the position
-    nav.state.activeWaypoint['isDirectTo'] = false;
+    // The plan leg to WWW active whatever the position, where the nearest leg could be another
+    const aw = nav.state.activeWaypoint;
+    aw.activateFpl0();
+    aw.getActiveLeg();
+    aw['setActiveIdx'](1);
+    aw['setFplData'](1);
     expect(active(nav)).toBe('WWW');
     return nav;
 }
@@ -301,6 +305,25 @@ describe('the lead of a turn follows the on-course state (#614)', () => {
         }
         expect(nav.state.onCourse).toBe(false);
         expect(turnPlan(nav)).toBe(before);
+    });
+
+    it('is none while turn anticipation is off, and comes back at a tenth calculation', () => {
+        // On course, then off course with the setting off: switched on again just before the old turn point there is no turn at the lead
+        const nav = setup({along: 5, right: -2});
+        nav.tick();
+        expect(turnPlan(nav)).toBe(TurnPlan.AT_LEAD);
+        nav.calculator['turnAnticipation'].set(false);
+        for (let i = 0; i < 10; i++) {
+            nav.tick();
+        }
+        expect(nav.state.onCourse).toBe(true);
+        expect(turnPlan(nav)).toBe(TurnPlan.AT_ABEAM);
+        nav.calculator['turnAnticipation'].set(true);
+        nav.state.turnPlanCheckPhase = 0;
+        for (let i = 1; i <= 10; i++) {
+            nav.tick();
+            expect(turnPlan(nav)).toBe(i === 10 ? TurnPlan.AT_LEAD : TurnPlan.AT_ABEAM);
+        }
     });
 
     it('is decided again at an edit of FPL 0, with the state carried over', () => {
@@ -784,5 +807,65 @@ describe('the next bisector while the turn onto the leg is flown (#621)', () => 
         place(LEAD + 0.05);
         expect(active(nav)).toBe('PPP');
         expect(nav.state.activeWaypoint.turnStack).toEqual([]);
+    });
+});
+
+// The KLN 89 trainer, 2026-12-26 (report-straight-turns.md, section 4, and report-on-course.md): without turn anticipation the bisector
+// sequences as well as the abeam line, but not at a fly-over and a turn of more than 175 degrees
+describe('the bisector without turn anticipation (#616)', () => {
+    /** Flies parallel to the leg until the waypoint changes: the distance to go then */
+    const changesAt = (o: Partial<Setup>) => {
+        const nav = setup({along: 3, anticipation: false, ...o});
+        const along = flyUntil(nav, () => {
+            expect(nav.state.activeWaypoint.turnStack).toEqual([]);
+            return active(nav) !== 'WWW';
+        });
+        expect(active(nav)).toBe('NNN');
+        expect(nav.state.desiredTrack!).toBeCloseTo((IN + (o.turn ?? 90) + 360) % 360, 0);
+        return along;
+    };
+
+    it.each<[string, Partial<Setup>, number]>([
+        ['1.5 NM inside a right turn of 90 degrees', {right: 1.5}, 1.5],
+        ['1.5 NM inside a left turn of 90 degrees', {right: -1.5, turn: -90}, 1.5],
+        ['1.5 NM inside a turn of 60 degrees', {right: 1.5, turn: 60}, 1.5 * Math.tan(30 * DEG)],
+        ['1.5 NM inside, on course or not', {right: 1.5, onCourse: false}, 1.5],
+        ['5 NM inside a turn of 30 degrees', {right: 5, turn: 30}, 5 * Math.tan(15 * DEG)],
+        ['1.5 NM outside', {right: -1.5}, 0],
+        ['on course', {}, 0],
+        ['a fly-over, 1.5 NM inside', {right: 1.5, flyOver: true}, 0],
+        ['a turn of 176 degrees, 0.5 NM inside', {right: 0.5, turn: 176}, 0],
+        ['a fly-over with turn anticipation, 1.5 NM inside', {right: 1.5, flyOver: true, anticipation: true}, 0],
+    ])('%s', (_name, o, expected) => {
+        const along = changesAt(o);
+        expect(along).toBeLessThan(expected + 0.005);
+        expect(along).toBeGreaterThan(expected - SECOND - 0.005);
+    });
+
+    it('counts the abeam line alone on a Direct To (KLN 89 trainer, 2026-12-26)', () => {
+        const nav = setup({along: 3, anticipation: false});
+        const here = nav.gps.coords;
+        nav.state.activeWaypoint.directToFlightplanIndex(UserFacilityUtils.createFromLatLon(ICAO.value('U', 'XX', '', ''), here.lat, here.lon, true), 1);
+        nav.tick();
+        const beside = at(2.5, 1.5);
+        nav.move(beside.lat, beside.lon);
+        const along = flyUntil(nav, () => active(nav) !== 'WWW');
+        expect(Math.abs(along)).toBeLessThan(SECOND + 0.005);
+    });
+
+    it('marks the leg change at the bisector, for the course message (KLN 90B 4-8, B-1)', () => {
+        const nav = setup({along: 2, right: 1.5, anticipation: false});
+        flyUntil(nav, () => active(nav) !== 'WWW');
+        expect(nav.state.legChangeDtkDelta!).toBeCloseTo(90, 0);
+        fly(nav);
+        expect(nav.state.legChangeDtkDelta).toBeNull();
+    });
+
+    it('does not sequence the MAP', () => {
+        const nav = setup({along: 3, right: 1.5, anticipation: false, fixType: KLNFixType.MAP});
+        for (let t = 0; t < 150; t++) {
+            fly(nav);
+        }
+        expect(active(nav)).toBe('WWW');
     });
 });

@@ -1181,7 +1181,11 @@ sim.
       (`moreThanHalfCircleAhead`: between the arc's ends and more than half the circle before its end; not at the MAP), as without turn anticipation, where FROM does it. This is a limit of the real unit and not
       a bug (the maintainer, #590): it cannot fly such an arc and drops its end fix within seconds (the KLN 89 trainer,
       2026-12-15).
-- Without turn anticipation, and with it for a turn of more than 175° (#444), it sequences on FROM.
+- Without turn anticipation it sequences on FROM or past the bisector, which on the inside of a turn comes first (#616, the KLN 89 trainer,
+  2026-12-26; on an arc with the forward crossing of #591, the line through the corner of the turn there). A turn of more than 175° (#444)
+  and a fly-over are sequenced on FROM alone, with turn anticipation on or off, and so is a Direct To with it off.
+  **A limit of the real unit:** with turn anticipation off no turn holds the bisector back (#621), so an arc of about 150° and more joined by a
+  turn of 90° is dropped a second after it became active, also exactly on course, as the KLN 89 trainer does (2026-12-26).
 - **The MAP is never auto-sequenced.**
 - Waypoint alert thresholds: on the turn plan `WPT_ALERT_WITH_TURN_ANTI` (15 s) plus a third of the turn's bank in
   seconds (18.1 s at 60 kt, 21.1 s at 120 kt, 23.3 s from about 170 kt on; #613, checked in the KLN 89 trainer, 2026-12-26: the bank

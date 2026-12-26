@@ -186,8 +186,7 @@ export class NavCalculator implements CalcTickable {
             TO_GEOPOINT_CACHE.set(toLeg.wpt);
             const followingLeg = activeWaypoint.getFollowingLeg();
 
-            if (this.turnAnticipation.get()
-                && followingLeg !== null
+            if (followingLeg !== null
                 && toLeg.flyOver !== true
                 && !TO_GEOPOINT_CACHE.equals(followingLeg.wpt))  //Based on the KLN 89 trainer, it will overfly the waypoint, if it is duplicated
             {
@@ -209,6 +208,10 @@ export class NavCalculator implements CalcTickable {
                 const anticipated = (arcTurnHere?.turnAngle ?? turnAngle) <= MAX_ANTICIPATED_TURN_ANGLE + TURN_ANGLE_MARGIN;
                 const ownArcTurn = arcTurnHere !== null && anticipated && this.bankForRadius(arcTurnHere.radius) <= MAX_BANK_ANGLE ? arcTurnHere : null;
                 const turnDirection = NavMath.getTurnDirection(fromDtk, nextDtk);
+                //#605: the bisector of a turn at a DME arc goes through the corner of its circle
+                const bisectorAt = (arcTurn: ArcTurn | null): TurnBisector => arcTurn === null
+                    ? {wpt: new GeoPoint(toLeg.wpt.lat, toLeg.wpt.lon), inboundDtk: fromDtk, nextDtk: nextDtk}
+                    : {wpt: arcTurn.corner, inboundDtk: arcTurn.inboundDtk, nextDtk: arcTurn.nextDtk};
                 //#404, #612: the lead is capped at 60 s of ground speed and half the shorter leg, and a capped turn is flown on
                 //the tighter circle tangent to both legs (checked in the KLN 89 trainer, 2026-10-20)
                 const {lead, radius: turnRadius} = ownArcTurn === null
@@ -231,6 +234,12 @@ export class NavCalculator implements CalcTickable {
                 //The turn starts at an along-track distance, measured along the inbound leg: on course it is the straight
                 //distance, off course it is not (checked in the KLN 89 trainer, 2026-10-20)
                 const along = alongTrackDistance(legPath, toLeg.wpt, this.sensors.in.gps.coords);
+                //#591: before the start of an arc (the leg was activated there, or a large turn leads onto it) more than 180
+                //degrees can lie ahead as well, also of a shorter arc, and the along-track distance is negative although the
+                //end fix has not been reached. Nothing of the end fix is due there, neither its turn nor its sequencing: the
+                //aircraft flies on to the arc (the design's call, no trainer check)
+                const arcNotReached = !legPath.isGreatCircle() && along < 0
+                    && isBeforeStartOfArc(legPath, fromLeg.wpt, toLeg.wpt, this.sensors.in.gps.coords);
                 //#444: a turn of more than MAX_ANTICIPATED_TURN_ANGLE is not anticipated (checked in the KLN 89 trainer,
                 //2026-10-29). It is flown over as without turn anticipation (KLN 90B 4-9): no turn plan, no turn at the
                 //lead or the abeam line, no sequencing at the inside bisector, the DTK on the inbound leg up to the
@@ -238,7 +247,19 @@ export class NavCalculator implements CalcTickable {
                 //before it, although turn anticipation is on: the trainer's alert started 36 to 39 s before the
                 //waypoint and ended with the sequencing
                 if (!anticipated) {
-                    this.tickWithoutTurn(toLeg, WPT_ALERT_WITHOUT_TURN_ANTI);
+                    this.tickWithoutTurn(toLeg, WPT_ALERT_WITHOUT_TURN_ANTI, false);
+                } else if (!this.turnAnticipation.get()) {
+                    this.updateTurnPlan(); //No lead, also in the first calculations after it is switched on again (#614)
+                    const bisector = bisectorAt(arcTurnHere);
+                    //#616: without turn anticipation no turn is flown, but the bisector of the turn counts beside the abeam line, so on the inside
+                    //of a turn the waypoint is sequenced before it (KLN 90B 4-9; flown in the KLN 89 trainer 1.5 NM inside turns off a
+                    //straight leg and off a DME arc, 2026-12-26, docs/kln89-trainer-record.md). At an arc the line goes through the corner
+                    //of the turn there whatever the ground speed, since no circle has to be flown. Not on a Direct To, where the abeam
+                    //line alone counts (flown 1.5 NM inside in the trainer, 2026-12-26).
+                    //Without a turn nothing holds the bisector back (#621), so a long arc or a short leg after a sharp turn can be sequenced
+                    //right after it became active, also on course. The real unit does that: it dropped an arc of 170 degrees one second after
+                    //turns of 90 and of 120 degrees onto it, and flew one of 120 degrees (2026-12-26, report-on-course.md, section 2)
+                    this.tickWithoutTurn(toLeg, this.alertTime(), !activeWaypoint.isDctNavigation() && this.isPastBisector(bisector, legPath));
                 } else {
                     this.updateTurnPlan();
                     //#614: with more cross track than a turn may have, the turn would end where it starts. So none is started: the
@@ -267,12 +288,6 @@ export class NavCalculator implements CalcTickable {
                     //distance is negative there, so the turn at the end fix would start at once
                     const arcAbandoned = !legPath.isGreatCircle()
                         && moreThanHalfCircleAhead(legPath, fromLeg.wpt, toLeg.wpt, this.sensors.in.gps.coords);
-                    //#591: before the start of an arc (the leg was activated there, or a large turn leads onto it) more than 180
-                    //degrees can lie ahead as well, also of a shorter arc, and the along-track distance is negative although the
-                    //end fix has not been reached. Nothing of the end fix is due there, neither its turn nor its sequencing: the
-                    //aircraft flies on to the arc (the design's call, no trainer check)
-                    const arcNotReached = !legPath.isGreatCircle() && along < 0
-                        && isBeforeStartOfArc(legPath, fromLeg.wpt, toLeg.wpt, this.sensors.in.gps.coords);
                     if (toLeg.fixType !== KLNFixType.MAP && !activeWaypoint.ownTurnStarted && !arcAbandoned && !arcNotReached) {
                         const atLead = activeWaypoint.turnPlan === TurnPlan.AT_LEAD
                             && along <= start + tickDistance; //Distance is within the next tick, we rather start the turn a little too early than too late
@@ -284,7 +299,7 @@ export class NavCalculator implements CalcTickable {
                             && (legPath.isGreatCircle() || along <= tickDistance)
                             //#624: on the inside of the turn, past the bisector already, it is sequenced there without a turn (below). The turn of no
                             //size is one of the outside: its XTK would jump to the other side
-                            && !(nav.xtkToActive! * (turnDirection === "right" ? 1 : -1) > 0.001 && bisectorSide(toLeg.wpt, fromDtk, nextDtk, this.sensors.in.gps.coords) >= 0);
+                            && !(nav.xtkToActive! * (turnDirection === "right" ? 1 : -1) > 0.001 && this.isPastBisector(bisectorAt(ownArcTurn), legPath));
                         if (beyondLimit) {
                             passed = atLead || atAbeam;
                         } else if (atLead) {
@@ -297,9 +312,7 @@ export class NavCalculator implements CalcTickable {
                             const turnCircle = this.calculateTurnCircle(turnRadius, startOfTurn, ownArcTurn?.inboundDtk ?? fromDtk, turnDirection);
                             const endOfTurn = ownArcTurn?.endOfTurn ?? new GeoPoint(toLeg.wpt.lat, toLeg.wpt.lon)
                                 .offset(nextDtk, UnitType.NMILE.convertTo(lead, UnitType.GA_RADIAN));
-                            const turnBisector: TurnBisector = ownArcTurn === null
-                                ? {wpt: new GeoPoint(toLeg.wpt.lat, toLeg.wpt.lon), inboundDtk: fromDtk, nextDtk: nextDtk}
-                                : {wpt: ownArcTurn.corner, inboundDtk: ownArcTurn.inboundDtk, nextDtk: ownArcTurn.nextDtk};
+                            const turnBisector = bisectorAt(ownArcTurn);
                             const fixedDtk = ownArcTurn !== null && toLeg.arcData !== undefined ? ownArcTurn.nextDtk : null;
                             //Since we add a few seconds before the turn to reach the desired bank angle, we need to keep the old path for a short moment
                             this.lastTurnStackDistance = UnitType.GA_RADIAN.convertTo(this.sensors.in.gps.coords.distance(startOfTurn), UnitType.NMILE);
@@ -345,16 +358,12 @@ export class NavCalculator implements CalcTickable {
                     //crosses it forward. The real unit does not look at the next waypoint before a turn has ended (flown in the KLN 89
                     //trainer with turns of 120 to 140 degrees onto arcs of 160 and 170, 2026-12-26, docs/kln89-trainer-record.md)
                     const turnOntoLegFlown = activeWaypoint.turnStack.length > 0 && !activeWaypoint.ownTurnStarted;
-                    //#605: the bisector of a turn at a DME arc goes through the corner of its circle. A turn that has started
-                    //keeps its own, whatever the ground speed is by then
+                    //#605: a turn that has started keeps its own bisector, whatever the ground speed is by then
                     const bisector: TurnBisector = (activeWaypoint.ownTurnStarted ? activeWaypoint.turnStack.find(entry => entry.turnBisector !== undefined)?.turnBisector : undefined)
-                        ?? (ownArcTurn === null ? {wpt: TO_GEOPOINT_CACHE.set(toLeg.wpt), inboundDtk: fromDtk, nextDtk: nextDtk}
-                            : {wpt: ownArcTurn.corner, inboundDtk: ownArcTurn.inboundDtk, nextDtk: ownArcTurn.nextDtk});
+                        ?? bisectorAt(ownArcTurn);
                     if (toLeg.fixType !== KLNFixType.MAP //don't move missed approach waypoint!
                         && !arcNotReached
-                        && (passed || !turnOntoLegFlown && (arcAbandoned
-                            || bisectorSide(bisector.wpt, bisector.inboundDtk, bisector.nextDtk, this.sensors.in.gps.coords) >= 0
-                            && (legPath.isGreatCircle() || this.isCrossingBisectorForward(bisector.inboundDtk, bisector.nextDtk))))) {
+                        && (passed || !turnOntoLegFlown && (arcAbandoned || this.isPastBisector(bisector, legPath)))) {
                         this.sequenceToNextWaypoint();
                         console.log("moving to next wpt", toLeg.wpt, activeWaypoint.getActiveWpt());
                     }
@@ -364,7 +373,7 @@ export class NavCalculator implements CalcTickable {
                 //#613: a fly-over has the alert of a waypoint without turn anticipation with it on too (KLN 90B 4-9, KLN 89 4-10;
                 //checked in the KLN 89 trainer, 2026-12-26), also as the last waypoint (the design's call: the trainer's program flies
                 //every fly-over so, but none was flown as the last one)
-                this.tickWithoutTurn(toLeg, toLeg.flyOver === true ? WPT_ALERT_WITHOUT_TURN_ANTI : this.alertTime());
+                this.tickWithoutTurn(toLeg, toLeg.flyOver === true ? WPT_ALERT_WITHOUT_TURN_ANTI : this.alertTime(), false);
             }
         } else {
             nav.waypointAlert = false;
@@ -603,15 +612,17 @@ export class NavCalculator implements CalcTickable {
     }
 
     /**
-     * A waypoint without a turn to anticipate, on the leg: the waypoint alert of isAlertWithoutTurn, and the sequencing
-     * once the aircraft is past the waypoint's abeam line (FROM, KLN 90B 4-9). Not at the MAP
+     * A waypoint without a turn to anticipate: the waypoint alert of isAlertWithoutTurn, and the sequencing
+     * once the aircraft is past the waypoint's abeam line (FROM, KLN 90B 4-9) or past the bisector (#616). Not at the MAP
      * @param toLeg the active waypoint
      * @param alertTime how long before the waypoint the alert starts
+     * @param pastBisector whether the aircraft is past the bisector of the turn; false where the abeam line alone counts, at a fly-over, a
+     * turn of more than MAX_ANTICIPATED_TURN_ANGLE, on a Direct To and without a next leg
      */
-    private tickWithoutTurn(toLeg: KLNFlightplanLeg, alertTime: Seconds): void {
+    private tickWithoutTurn(toLeg: KLNFlightplanLeg, alertTime: Seconds, pastBisector: boolean): void {
         const nav = this.navState;
         nav.waypointAlert = this.isAlertWithoutTurn(alertTime);
-        if (toLeg.fixType !== KLNFixType.MAP && nav.toFrom === FROM) {
+        if (toLeg.fixType !== KLNFixType.MAP && (nav.toFrom === FROM || pastBisector)) {
             this.sequenceToNextWaypoint();
             console.log("moving to next wpt", toLeg.wpt, nav.activeWaypoint.getActiveWpt());
         }
@@ -657,11 +668,11 @@ export class NavCalculator implements CalcTickable {
     }
 
     /**
-     * #614, #611: whether a turn is anticipated: by the on-course state of the calculation before, and the ground speed (the design's call: at a leg
-     * change the trainer takes its component along the leg just left)
+     * #614, #611: whether a turn is anticipated: with turn anticipation on, by the on-course state of the calculation before, and the ground speed
+     * (the design's call: at a leg change the trainer takes its component along the leg just left)
      */
     private leadAllowed(): boolean {
-        return this.navState.onCourse && this.sensors.in.gps.groundspeed > MIN_LEAD_GROUNDSPEED;
+        return this.turnAnticipation.get() && this.navState.onCourse && this.sensors.in.gps.groundspeed > MIN_LEAD_GROUNDSPEED;
     }
 
     /**
@@ -749,6 +760,16 @@ export class NavCalculator implements CalcTickable {
                 this.legChange = true;
             }
         }
+    }
+
+    /**
+     * Whether the aircraft is past the bisector of the turn at the active waypoint, and on a DME arc also crosses it forward (#591)
+     * @param turn the bisector
+     * @param legPath the path of the active leg
+     */
+    private isPastBisector(turn: TurnBisector, legPath: GeoCircle): boolean {
+        return bisectorSide(turn.wpt, turn.inboundDtk, turn.nextDtk, this.sensors.in.gps.coords) >= 0
+            && (legPath.isGreatCircle() || this.isCrossingBisectorForward(turn.inboundDtk, turn.nextDtk));
     }
 
     /**
